@@ -22,29 +22,29 @@ Class of LintRule is MissingDestroyRule{
 
 	local Function of Boolean is isMemAllocCall(Expression is expr){
 		local Boolean is ok: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && (cd:name == 'alloc' || cd:name == 'calloc') } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is t){
 							if { t == 'Mem' } then { ok: true; }
 						}
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
 	local Function of String is targetFieldName(Expression is expr){
 		local String is res: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){ res: n; },
 			Expression:FieldAccess: local Function(Expression is _t, String is f){ res: f; },
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() == 2 && segs:get(index: 0) == ':' } then { res: segs:get(index: 1); }
 			}
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -74,7 +74,7 @@ Class of LintRule is MissingDestroyRule{
 			if { m:kind == MemberKind:METHOD } then {
 				local Int is si: 0;
 				while { si < m:body:length() } {
-					match(on: m:body:get(index: si), when: [
+					match m:body:get(index: si) when [
 						Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 							local String is fn: targetFieldName(expr: lhs);
 							if { fn != '' && classFields:has(key: fn) && isMemAllocCall(expr: rhs) } then {
@@ -85,7 +85,7 @@ Class of LintRule is MissingDestroyRule{
 								));
 							}
 						}
-					], default: {});
+					] default {}
 					si++;
 				}
 			}

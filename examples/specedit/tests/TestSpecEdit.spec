@@ -25,7 +25,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testEditorViewModelMultiTabLifecycle(){
-		local EditorViewModel is vm: EditorViewModel();
+		local EditorViewModel is vm: ();
 		Assert:isFalse(vm:hasOpenDocument());
 		Assert:areEqualInt(0, vm:documents:length());
 
@@ -52,7 +52,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testAboutViewModelStats(){
-		local AboutViewModel is avm: AboutViewModel();
+		local AboutViewModel is avm: ();
 		Assert:isFalse(avm:open:current());
 		avm:requestOpen();
 		Assert:isTrue(avm:open:current());
@@ -60,19 +60,19 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testHeadlessEditorViewRenders(){
-		local EditorViewModel is vm: EditorViewModel();
+		local EditorViewModel is vm: ();
 		local SuitApp is app: EditorView(vm: vm):build();
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
 
 	Function is testScrollViewClipsHoverAndMenuClicks(){
-		local Theme is theme: Theme();
+		local Theme is theme: ();
 		local Array of MenuEntry is fileItems: Array();
 		fileItems:add(item: MenuEntry(label: 'New', onSelect: local Function(){}));
 		local Array of MenuEntry is menus: Array();
 		menus:add(item: MenuEntry(label: 'File', children: fileItems));
-		local MenuBar is menuBar: MenuBar(menus: menus, useOsMenuBar: false, drawChrome: true);
+		local MenuBar is menuBar: (menus: menus, useOsMenuBar: false, drawChrome: true);
 
 		local Array of TreeNode is nodes: Array();
 		local Int is i: 0;
@@ -81,13 +81,13 @@ Class of SpecUnitTest is TestSpecEdit{
 			i: i + 1;
 		}
 
-		local TreeView is treeView: TreeView();
+		local TreeView is treeView: ();
 		treeView:setRoots(roots: nodes);
-		local Panel is leftPane: Panel(child: treeView, widthPt: 140.0, heightPt: 140.0);
-		local Panel is rightPane: Panel(widthPt: 260.0, heightPt: 140.0);
+		local Panel is leftPane: (child: treeView, widthPt: 140.0, heightPt: 140.0);
+		local Panel is rightPane: (widthPt: 260.0, heightPt: 140.0);
 
-		local Row is bodyRow: Row(children: Array([leftPane as Node, rightPane as Node]));
-		local Column is root: Column(children: Array([menuBar as Node, bodyRow as Node]));
+		local Row is bodyRow: (children: Array([leftPane as Node, rightPane as Node]));
+		local Column is root: (children: Array([menuBar as Node, bodyRow as Node]));
 
 		root:applyTheme(theme: theme);
 		root:measure(c: Constraints(minW: 400, maxW: 400, minH: 200, maxH: 200));

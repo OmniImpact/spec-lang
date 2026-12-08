@@ -129,7 +129,7 @@ Class of Node is ProgressBar{
 			if { fillRadPx > trackH / 2 } then { fillRadPx: trackH / 2; }
 			local Float is fillRadPt: if({ sf > 0.0 }, { (fillRadPx as Float) / sf }, { 0.0 });
 			local Material is acc: activeTheme:accent;
-			local Material is barMat: Material(
+			local Material is barMat: (
 				name: 'progressBarFill',
 				background: acc:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: fillRadPt),

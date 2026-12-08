@@ -11,14 +11,14 @@ Class of SpecUnitTest is TestCleoPi{
 	];
 
 	Function is testEstimatePiAndFormat(){
-		local PiStats is st: PiStats();
+		local PiStats is st: ();
 		local Float is pi: st:estimatePi(hits: 785, samples: 1000);
 		Assert:areEqualString('3.140', st:piText(value: pi));
 		Assert:areEqualString('0.000', st:piText(value: st:estimatePi(hits: 0, samples: 0)));
 	}
 
 	Function is testViewModelTelemetryAndDomainGrid(){
-		local CleoPiViewModel is vm: CleoPiViewModel(threads: 2, points: 1000, gridWidth: 10, gridHeight: 10);
+		local CleoPiViewModel is vm: (threads: 2, points: 1000, gridWidth: 10, gridHeight: 10);
 		Assert:isFalse(vm:telemetry:isWorkerActive(threadIndex: 0));
 
 		vm:telemetry:setWorkerActive(threadIndex: 0, active: true);
@@ -32,7 +32,7 @@ Class of SpecUnitTest is TestCleoPi{
 		Assert:areEqualString('250/1000 points', vm:progressText());
 		Assert:areClose(0.25, vm:progressFraction(), 0.001);
 
-		local DomainGrid is grid: DomainGrid(width: 10, height: 10);
+		local DomainGrid is grid: (width: 10, height: 10);
 		Assert:areEqualInt(0, grid:markerAt(col: 5, row: 5, threads: 2, telemetry: vm:telemetry));
 		Assert:isTrue(grid:renderRow(row: 5, threads: 2, telemetry: vm:telemetry):length() > 0);
 	}

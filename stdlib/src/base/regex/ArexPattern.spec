@@ -97,7 +97,7 @@ Class is ArexPattern{
 		Boolean is enableLookaround: false,
 		Boolean is enableBackreference: false
 	){
-		local ArexPattern is compiled: ArexPattern:init();
+		local ArexPattern is compiled: ();
 		compiled:configureAndCompile(
 			pattern: pattern,
 			flags: flags,

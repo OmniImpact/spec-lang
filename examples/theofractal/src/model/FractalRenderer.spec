@@ -28,10 +28,12 @@ Class is FractalRenderer{
 		local [Float] is pal: [];
 		local [Float] is cov: [];
 		local [Float] is glow: [];
-		while([Int is py: 0], { py < h }, {
+		local Int is py: 0;
+		while { py < h } {
 			local Int is row0: (py * 2) * sw;
 			local Int is row1: (py * 2 + 1) * sw;
-			while([Int is px: 0], { px < w }, {
+			local Int is px: 0;
+			while { px < w } {
 				local Int is sx: px * 2;
 				local Int is i00: row0 + sx;
 				local Int is i10: row0 + sx + 1;
@@ -63,9 +65,9 @@ Class is FractalRenderer{
 					glow:push(item: (g00 * c00 + g10 * c10 + g01 * c01 + g11 * c11) / cSum);
 				}
 				px++;
-			});
+			}
 			py++;
-		});
+		}
 		return SampleGrid(paletteT: pal, coverage: cov, edgeGlow: glow);
 	}
 
@@ -73,7 +75,8 @@ Class is FractalRenderer{
 	Function of [Int] is colorizeSamples(SampleGrid is samples, ColorTheme is theme, Float is offset: 0.0){
 		local [Int] is pixels: [];
 		local Int is n: samples:length();
-		while([Int is i: 0], { i < n }, {
+		local Int is i: 0;
+		while { i < n } {
 			pixels:push(item: color32ForSample(
 				paletteT: samples:paletteT:get(index: i),
 				coverage: samples:coverage:get(index: i),
@@ -82,7 +85,7 @@ Class is FractalRenderer{
 				offset: offset
 			));
 			i++;
-		});
+		}
 		return pixels;
 	}
 

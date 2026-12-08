@@ -12,7 +12,7 @@ Class of Widget is ListView{
 	[String] is items: [];
 	Int is selectedIdx: 0;
 	Int is scrollY: 0;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	TheoColor is fg: TheoColor:none();
 	TheoColor is selectedFg: TheoColor:none();
 	TheoColor is selectedBg: TheoColor:none();
@@ -90,7 +90,7 @@ Class of Widget is ListView{
 		TheoColor is selectedBg: TheoColor:none(),
 		Boolean | BoolEmitter is visible: true
 	){
-		local ListView is lv: ListView(
+		local ListView is lv: (
 			items: items:current(),
 			selectedIdx: selectedIdx,
 			focusTarget: focusTarget,

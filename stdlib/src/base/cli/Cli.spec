@@ -31,7 +31,7 @@ Class is Cli{
 			return;
 		}
 		if { bundlePath != '' } then {
-			local Bundle is b: Bundle(autoLoad: true);
+			local Bundle is b: (autoLoad: true);
 			if { b:isBundled() && b:has(path: bundlePath) } then {
 				local String is txt: b:readText(path: bundlePath, default: '');
 				if { txt != '' } then {
@@ -70,7 +70,7 @@ Class is Cli{
 			ensureDefaultHelp();
 			return;
 		}
-		local Json is j: Json();
+		local Json is j: ();
 		local Map of Any is root: j:parseObjectText(text: jsonText);
 		appName: j:getString(obj: root, key: 'name');
 		appVersion: j:getString(obj: root, key: 'version');
@@ -81,7 +81,7 @@ Class is Cli{
 		local Int is i: 0;
 		while { i < optsArr:length() } {
 			local Map of Any is o: j:getObjectAt(arr: optsArr, index: i);
-			local CliOption is opt: CliOption(
+			local CliOption is opt: (
 				shortName: j:getString(obj: o, key: 'short'),
 				longName: j:getString(obj: o, key: 'long'),
 				optType: j:getString(obj: o, key: 'type', default: 'string'),

@@ -12,19 +12,19 @@ Class is MaterialLayer{
 	Float is shadowGrowPt: 0.0;
 	Float is shadowOffsetXPt: 0.0;
 	Float is shadowOffsetYPt: 0.0;
-	Color is shadowColor: Color(r: 0, g: 0, b: 0, a: 90);
+	Color is shadowColor: (r: 0, g: 0, b: 0, a: 90);
 
 	Float is innerShadowBlurPt: 0.0;
 	Float is innerShadowOffsetXPt: 0.0;
 	Float is innerShadowOffsetYPt: 0.0;
-	Color is innerShadowColor: Color(r: 0, g: 0, b: 0, a: 60);
+	Color is innerShadowColor: (r: 0, g: 0, b: 0, a: 60);
 
 	Float is glowBlurPt: 0.0;
 	Float is glowSpreadPt: 0.0;
-	Color is glowColor: Color(r: 255, g: 255, b: 255, a: 0);
+	Color is glowColor: (r: 255, g: 255, b: 255, a: 0);
 
 	Float is innerGlowBlurPt: 0.0;
-	Color is innerGlowColor: Color(r: 255, g: 255, b: 255, a: 0);
+	Color is innerGlowColor: (r: 255, g: 255, b: 255, a: 0);
 
 	Boolean is inheritFromAnchor: false;
 

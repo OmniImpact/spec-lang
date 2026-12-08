@@ -15,7 +15,7 @@ Class is Type{
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
-	held Type is EMPTY: Type(name: '');
+	held Type is EMPTY: (name: '');
 
 	## Base type identifier (e.g. Int, String, Array).
 	String is name: '';
@@ -31,7 +31,7 @@ Class is Type{
 	## @param params: Generic type arguments.
 	## @return: The new [Type].
 	held Function of Type is withParams(String is name, [Type] is params){
-		local Type is t: Type(name: name);
+		local Type is t: (name: name);
 		t:params: params;
 		return t;
 	}

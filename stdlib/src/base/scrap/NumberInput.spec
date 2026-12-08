@@ -25,17 +25,17 @@ Class of Node is NumberInput{
 	Boolean is focused: false;
 	Function is onChange: local Function(Float is next){};
 
-	local Rect is minusRect: Rect();
-	local Rect is plusRect: Rect();
+	local Rect is minusRect: ();
+	local Rect is plusRect: ();
 	local Int is hoverZone: 0;
 	Boolean is editing: false;
 	String is editBuffer: '';
 	Boolean is allSelected: false;
-	TextCursor is caret: TextCursor();
+	TextCursor is caret: ();
 	Boolean is caretVisible: true;
 	local Int is lastClickMs: 0;
 	local Int is clickStreak: 0;
-	local Time is clock: Time();
+	local Time is clock: ();
 
 	## Initializes a new [NumberInput] instance with [value], [minVal], [maxVal], [step], ....
 	replace Function is init(
@@ -223,7 +223,7 @@ Class of Node is NumberInput{
 		local Int is centerX: bounds:x + bw + 1;
 		local Int is centerW: bounds:width - (bw * 2) - 2;
 		if { centerW > 0 && ch > 0 } then {
-			local Material is numFill: Material(
+			local Material is numFill: (
 				name: 'numCenterFill',
 				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),

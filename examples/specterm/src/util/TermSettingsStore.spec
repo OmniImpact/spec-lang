@@ -20,7 +20,7 @@ Class is TermSettingsStore{
 	held Float is MIN_FONT_PT: 8.0;
 	held Float is MAX_FONT_PT: 32.0;
 
-	local AppConfig is config: AppConfig(appName: TermStrings:APP_CONFIG_NAME, fileName: TermStrings:SETTINGS_FILE);
+	local AppConfig is config: (appName: TermStrings:APP_CONFIG_NAME, fileName: TermStrings:SETTINGS_FILE);
 	String is overridePath: '';
 	String is themeName: TermStrings:VAL_DARK;
 	Float is uiScale: TermSettingsStore:DEFAULT_SCALE;
@@ -37,9 +37,9 @@ Class is TermSettingsStore{
 			if { fileExists(path: overridePath) } then {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
 				if { raw:trim() != '' } then {
-					match(on: Json():parseMapResult(text: raw), when: [
+					match Json():parseMapResult(text: raw) when [
 						Result:Ok: local Function(Map of Any is m){ obj: m; }
-					], default: {});
+					] default {}
 				}
 			}
 		} else {
@@ -63,7 +63,7 @@ Class is TermSettingsStore{
 	## Loads all saved preferences from disk.
 	Function is loadAll(){
 		local Map of Any is obj: readSettingsMap();
-		local Json is j: Json();
+		local Json is j: ();
 		local String is t: j:getString(obj: obj, key: TermStrings:KEY_THEME, default: TermStrings:VAL_DARK):trim():toLower();
 		themeName: if({ t == TermStrings:VAL_LIGHT }, { TermStrings:VAL_LIGHT }, { TermStrings:VAL_DARK });
 		local Float is s: j:getFloat(obj: obj, key: TermStrings:KEY_SCALE, default: TermSettingsStore:DEFAULT_SCALE);

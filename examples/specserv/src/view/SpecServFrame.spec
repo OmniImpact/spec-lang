@@ -9,22 +9,22 @@ Class of Frame, SpecServHost is SpecServFrame{
 		['specserv', 'vm', [SpecServHost, SpecServViewModel]]
 	];
 
-	SpecServViewModel is vm: SpecServViewModel();
+	SpecServViewModel is vm: ();
 
-	FocusTarget is sitesFocus: FocusTarget(initial: true);
-	FocusTarget is nameFocus: FocusTarget();
-	FocusTarget is dirFocus: FocusTarget();
-	FocusTarget is portFocus: FocusTarget();
-	FocusTarget is cfgPathFocus: FocusTarget();
-	FocusTarget is addFocus: FocusTarget();
-	FocusTarget is updateFocus: FocusTarget();
-	FocusTarget is toggleFocus: FocusTarget();
-	FocusTarget is removeFocus: FocusTarget();
-	FocusTarget is saveFocus: FocusTarget();
-	FocusTarget is loadFocus: FocusTarget();
-	FocusTarget is startStopFocus: FocusTarget();
-	FocusTarget is quitFocus: FocusTarget();
-	FocusTarget is logFocus: FocusTarget();
+	FocusTarget is sitesFocus: (initial: true);
+	FocusTarget is nameFocus: ();
+	FocusTarget is dirFocus: ();
+	FocusTarget is portFocus: ();
+	FocusTarget is cfgPathFocus: ();
+	FocusTarget is addFocus: ();
+	FocusTarget is updateFocus: ();
+	FocusTarget is toggleFocus: ();
+	FocusTarget is removeFocus: ();
+	FocusTarget is saveFocus: ();
+	FocusTarget is loadFocus: ();
+	FocusTarget is startStopFocus: ();
+	FocusTarget is quitFocus: ();
+	FocusTarget is logFocus: ();
 
 	Array of ListView is siteLists: Array();
 	Array of ListView is logLists: Array();
@@ -36,7 +36,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 	Array of TextLine is statusLines: Array();
 	Array of Panel is logPanels: Array();
 
-	replace Function is init(SpecServViewModel is vm: SpecServViewModel()){
+	replace Function is init(SpecServViewModel is vm: ()){
 		:vm: vm;
 		vm:bindHost(host: :);
 	}
@@ -148,7 +148,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 
 	replace Function of Widget is ui(){
 		local SpecServViewModel is model: vm;
-		local TextLine is statusLine: TextLine(value: formattedStatus(), bold: true);
+		local TextLine is statusLine: (value: formattedStatus(), bold: true);
 		statusLines: Array([statusLine]);
 
 		local ListView is siteList: ListView:fromArray(
@@ -166,16 +166,16 @@ Class of Frame, SpecServHost is SpecServFrame{
 		siteList:selectedIdx: model:selectedIndex;
 		siteLists: Array([siteList]);
 
-		local TextInput is nameIn: TextInput(value: model:draftName, placeholder: 'Site Name', focusTarget: nameFocus);
-		local TextInput is dirIn: TextInput(value: model:draftDirectory, placeholder: 'Directory path', focusTarget: dirFocus);
-		local TextInput is portIn: TextInput(value: model:draftPort, placeholder: 'Port (default 47321)', focusTarget: portFocus);
-		local TextInput is cfgIn: TextInput(value: model:configPath, placeholder: 'specserv.json', focusTarget: cfgPathFocus);
+		local TextInput is nameIn: (value: model:draftName, placeholder: 'Site Name', focusTarget: nameFocus);
+		local TextInput is dirIn: (value: model:draftDirectory, placeholder: 'Directory path', focusTarget: dirFocus);
+		local TextInput is portIn: (value: model:draftPort, placeholder: 'Port (default 47321)', focusTarget: portFocus);
+		local TextInput is cfgIn: (value: model:configPath, placeholder: 'specserv.json', focusTarget: cfgPathFocus);
 		nameInputs: Array([nameIn]);
 		dirInputs: Array([dirIn]);
 		portInputs: Array([portIn]);
 		cfgInputs: Array([cfgIn]);
 
-		local Button is startBtn: Button(
+		local Button is startBtn: (
 			label: if({ model:serversRunning }, { ' Stop ' }, { ' Start ' }),
 			focusTarget: startStopFocus,
 			onClick: {
@@ -269,7 +269,7 @@ Class of Frame, SpecServHost is SpecServFrame{
 			])
 		);
 
-		local Panel is logPanel: Panel(
+		local Panel is logPanel: (
 			border: true,
 			padX: 1,
 			padY: 0,

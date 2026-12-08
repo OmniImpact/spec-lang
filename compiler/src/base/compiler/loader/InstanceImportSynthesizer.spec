@@ -14,7 +14,7 @@ Class is InstanceImportSynthesizer{
 	];
 
 	Loader is loader;
-	local ErrorText is errText: ErrorText();
+	local ErrorText is errText: ();
 
 	replace Function is init(Loader is loader){
 		:loader: loader;
@@ -29,15 +29,15 @@ Class is InstanceImportSynthesizer{
 			times c:members:length() { (Int is mi)
 				local Member is m: c:members:get(index: mi);
 				if { m:name == 'using' && m:hasInit } then {
-					match(on: m:initExpr, when: [
+					match m:initExpr when [
 						Expression:ArrayLit: local Function([Expression] is items){
 							times items:length() { (Int is ii)
-								match(on: items:get(index: ii), when: [
+								match items:get(index: ii) when [
 									Expression:ArrayLit: local Function([Expression] is subItems){
 										local String is pkgPrefix: '';
 										times subItems:length() { (Int is si)
 											local Expression is seg: subItems:get(index: si);
-											match(on: seg, when: [
+											match seg when [
 												Expression:StringLit: local Function(String is value){
 													if { value != '*' } then {
 														if { pkgPrefix == '' } then {
@@ -53,24 +53,24 @@ Class is InstanceImportSynthesizer{
 												Expression:ArrayLit: local Function([Expression] is grpItems){
 													times grpItems:length() { (Int is gi)
 														local Expression is g: grpItems:get(index: gi);
-														match(on: g, when: [
+														match g when [
 															Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 																synthesizeFor(c: c, asExpr: g, pkgPrefix: pkgPrefix);
 															},
 															else: {}
-														]);
+														]
 													}
 												},
 												else: {}
-											]);
+											]
 										}
 									},
 									else: {}
-								]);
+								]
 							}
 						},
 						else: {}
-					]);
+					]
 				}
 			}
 			times c:members:length() { (Int is mi)
@@ -104,21 +104,21 @@ Class is InstanceImportSynthesizer{
 			return;
 		}
 		visited:set(key: curKey, value: 'true');
-		each(list: cur:baseClasses, action: local Function(String is baseName){
+		each cur:baseClasses { (String is baseName)
 			local ClassInfo is base: loader:findLoadedBaseClass(childCls: cur, baseName: baseName);
 			if { base:name != '' } then {
 				times base:members:length() { (Int is mi)
 					local Member is m: base:members:get(index: mi);
 					if { m:name == 'using' && m:hasInit } then {
-						match(on: m:initExpr, when: [
+						match m:initExpr when [
 							Expression:ArrayLit: local Function([Expression] is items){
 								times items:length() { (Int is ii)
-									match(on: items:get(index: ii), when: [
+									match items:get(index: ii) when [
 										Expression:ArrayLit: local Function([Expression] is subItems){
 											local String is pkgPrefix: '';
 											times subItems:length() { (Int is si)
 												local Expression is seg: subItems:get(index: si);
-												match(on: seg, when: [
+												match seg when [
 													Expression:StringLit: local Function(String is value){
 														if { value != '*' } then {
 															if { pkgPrefix == '' } then {
@@ -134,29 +134,29 @@ Class is InstanceImportSynthesizer{
 													Expression:ArrayLit: local Function([Expression] is grpItems){
 														times grpItems:length() { (Int is gi)
 															local Expression is g: grpItems:get(index: gi);
-															match(on: g, when: [
+															match g when [
 																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 																	synthesizeFor(c: target, asExpr: g, pkgPrefix: pkgPrefix);
 																},
 																else: {}
-															]);
+															]
 														}
 													},
 													else: {}
-												]);
+												]
 											}
 										},
 										else: {}
-									]);
+									]
 								}
 							},
 							else: {}
-						]);
+						]
 					}
 				}
 				synthesizeInheritedImportsFrom(target: target, cur: base, visited: visited);
 			}
-		});
+		}
 	}
 
 	## Synthesizes the hidden field for one as-entry when its target is
@@ -169,13 +169,13 @@ Class is InstanceImportSynthesizer{
 	Function is synthesizeFor(ClassInfo is c, Expression is asExpr, String is pkgPrefix: ''){
 		local String is targetName: '';
 		local [NamedArg] is asArgs: [];
-		match(on: asExpr, when: [
+		match asExpr when [
 			Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 				targetName: className;
 				asArgs: args;
 			},
 			else: {}
-		]);
+		]
 		local ClassInfo is target: if({ pkgPrefix != '' }, {
 			loader:findLoadedClassInNamespace(name: targetName, nsJoined: pkgPrefix);
 		}, {
@@ -191,7 +191,8 @@ Class is InstanceImportSynthesizer{
 		local String is fieldName: if({ alias != '' }, { alias }, { '_import_' . targetName });
 		local Boolean is already: false;
 		local [Member] is members: c:members;
-		while([Int is mi: 0], { !already && mi < members:length() }, {
+		local Int is mi: 0;
+		while { !already && mi < members:length() } {
 			local Member is m: members:get(index: mi);
 			if { m:name == fieldName } then {
 				# an inherited-import synthesis
@@ -200,12 +201,12 @@ Class is InstanceImportSynthesizer{
 				# DECLARED member with that name is still a collision.
 				local Boolean is isCallInit: false;
 				if { m:kind == MemberKind:FIELD && m:hasInit } then {
-					match(on: m:initExpr, when: [
+					match m:initExpr when [
 						Expression:Call: local Function(CallData is call){
 							isCallInit: true;
 						},
 						else: {}
-					]);
+					]
 				}
 				if { isCallInit } then {
 					already: true;
@@ -214,15 +215,15 @@ Class is InstanceImportSynthesizer{
 				}
 			}
 			mi++;
-		});
+		}
 		if { already } then {
 			return;
 		}
-		local Member is field: Member(kind: MemberKind:FIELD);
+		local Member is field: (kind: MemberKind:FIELD);
 		field:name: fieldName;
 		field:memberType: Type(name: targetName);
 		local Expression is recv: Expression:Ident(name: targetName);
-		local CallData is callData: CallData(target: recv, name: 'init', args: asArgs);
+		local CallData is callData: (target: recv, name: 'init', args: asArgs);
 		local Expression is ctor: Expression:Call(call: callData);
 		field:hasInit: true;
 		field:initExpr: ctor;
@@ -237,13 +238,14 @@ Class is InstanceImportSynthesizer{
 	## @return: true when field-ful.
 	Function of Boolean is isFieldFul(ClassInfo is c){
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < c:members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
 				found: true;
 			}
 			mi++;
-		});
+		}
 		return found;
 	}
 }

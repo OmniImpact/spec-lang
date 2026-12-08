@@ -5,7 +5,6 @@
 Class of SpecUnitTest is TestTlsCrypto{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'math', 'crypto', as Sha256()],
 		['base', 'math', 'crypto', as X25519()],
@@ -22,21 +21,21 @@ Class of SpecUnitTest is TestTlsCrypto{
 	local Function of Array of Int is strBytes(String is s){
 		local Array of Int is out: Array();
 		local Int is i: 0;
-		while({ i < s:byteLength() }, {
+		while { i < s:byteLength() } {
 			out:add(item: s:byteAt(index: i, default: 0));
 			i: i + 1;
-		});
+		}
 		return out;
 	}
 
 	local Function of Array of Int is hexBytes(String is hex){
 		local Array of Int is out: Array();
 		local Int is i: 0;
-		while({ i + 1 < hex:length() }, {
+		while { i + 1 < hex:length() } {
 			local String is pair: hex:substring(start: i, end: i + 2);
 			out:add(item: pair:parseInt(base: 16, default: 0));
 			i: i + 2;
-		});
+		}
 		return out;
 	}
 
@@ -119,7 +118,7 @@ Class of SpecUnitTest is TestTlsCrypto{
 		Assert:isFalse(TlsVerifier:patternMatchesHost(pattern: '*.weather.gov', host: 'weather.gov'));
 
 		# SAN takes precedence over CN when present
-		local X509Cert is cert: X509Cert:init();
+		local X509Cert is cert: ();
 		cert:valid: true;
 		cert:commonName: 'fallback.example.com';
 		cert:sanDnsNames:add(item: '*.weather.gov');
@@ -127,7 +126,7 @@ Class of SpecUnitTest is TestTlsCrypto{
 		Assert:isFalse(TlsVerifier:matchesHost(cert: cert, host: 'fallback.example.com'));
 
 		# CN fallback when no SAN entries exist
-		local X509Cert is cnOnly: X509Cert:init();
+		local X509Cert is cnOnly: ();
 		cnOnly:valid: true;
 		cnOnly:commonName: 'fallback.example.com';
 		Assert:isTrue(TlsVerifier:matchesHost(cert: cnOnly, host: 'fallback.example.com'));

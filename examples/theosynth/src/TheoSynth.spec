@@ -15,12 +15,12 @@ Class is TheoSynth{
 
 	replace Function is init(){
 		Cli():parseOrExit();
-		local TheoApp is app: TheoApp();
-		local SynthViewModel is vm: SynthViewModel(onQuit: {
+		local TheoApp is app: ();
+		local SynthViewModel is vm: (onQuit: {
 			app:quit();
 		});
-		local SynthFrame is frame: SynthFrame(vm: vm);
-		local TheoScreen is screen: TheoScreen(root: frame);
+		local SynthFrame is frame: (vm: vm);
+		local TheoScreen is screen: (root: frame);
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
 				vm:startAudio(scope: scope);

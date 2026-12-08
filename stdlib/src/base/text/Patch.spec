@@ -59,11 +59,11 @@ Class is Patch{
 			times h:lines:length() { (Int is li)
 				local String is ln: h:lines:get(index: li);
 				local String is prefix: ln:charAt(index: 0, default: ' ');
-				match(on: prefix, when: [
+				match prefix when [
 					'-': { parts:add(item: Ansi:color256(code: 203, text: ln)); },
 					'+': { parts:add(item: Ansi:color256(code: 114, text: ln)); },
 					else: { parts:add(item: Ansi:color256(code: 245, text: ln)); }
-				]);
+				]
 			}
 		}
 		return parts:join(separator: "\n") . "\n";

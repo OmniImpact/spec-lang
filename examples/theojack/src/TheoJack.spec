@@ -16,17 +16,17 @@ Class is TheoJack{
 
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
-		local TheoApp is app: TheoApp();
-		local OptionsStorage is storage: OptionsStorage();
+		local TheoApp is app: ();
+		local OptionsStorage is storage: ();
 		local [HomeViewModel] is homeVms: [];
 		local [TheoScreen] is screens: [];
-		local HomeViewModel is homeVm: HomeViewModel(
+		local HomeViewModel is homeVm: (
 			initialStyle: storage:cardStyle,
 			onOpenPlay: {
 				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local GameViewModel is gvm: GameViewModel(
+					local GameViewModel is gvm: (
 						startingAmount: storage:startingAmount,
 						maxRounds: storage:numRounds,
 						cardStyle: hvm:cardStyle:current(),
@@ -39,7 +39,7 @@ Class is TheoJack{
 				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local RulesViewModel is rvm: RulesViewModel(
+					local RulesViewModel is rvm: (
 						cardStyle: hvm:cardStyle:current(),
 						onDone: { scr:pop(); }
 					);
@@ -50,7 +50,7 @@ Class is TheoJack{
 				if { screens:length() > 0 && homeVms:length() > 0 } then {
 					local TheoScreen is scr: screens:get(index: 0);
 					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local OptionsViewModel is ovm: OptionsViewModel(
+					local OptionsViewModel is ovm: (
 						storage: storage,
 						initialStyle: hvm:cardStyle:current(),
 						initialAmount: storage:startingAmount,
@@ -67,8 +67,8 @@ Class is TheoJack{
 			onQuit: { app:quit(); }
 		);
 		homeVms:push(item: homeVm);
-		local HomeFrame is home: HomeFrame(vm: homeVm);
-		local TheoScreen is screen: TheoScreen(root: home);
+		local HomeFrame is home: (vm: homeVm);
+		local TheoScreen is screen: (root: home);
 		screens:push(item: screen);
 		app:run(screen: screen);
 	}

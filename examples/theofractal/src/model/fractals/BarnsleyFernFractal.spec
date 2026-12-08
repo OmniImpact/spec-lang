@@ -226,8 +226,8 @@ Class of Fractal is BarnsleyFernFractal{
 		local Int is branchCount: branches:length() / 7;
 		if { branchCount <= 0 } then { return; }
 
-		local Vector is branchVec: Vector(length: branchCount * 7);
-		local Vector is cumVec: Vector(length: branchCount);
+		local Vector is branchVec: (length: branchCount * 7);
+		local Vector is cumVec: (length: branchCount);
 		local Int is branchPtr: branchVec:dataAddr();
 		local Int is cumPtr: cumVec:dataAddr();
 		local Float is totalW: 0.0;

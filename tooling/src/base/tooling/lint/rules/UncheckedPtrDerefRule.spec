@@ -28,15 +28,15 @@ Class of LintRule is UncheckedPtrDerefRule{
 
 	local Function of String is identName(Expression is expr){
 		local String is res: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){ res: n; }
-		], default: {});
+		] default {}
 		return res;
 	}
 
 	local Function of Boolean is exprHasZeroCheck(Expression is expr, String is name){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				if { op == '!=' || op == '==' || op == '<=' || op == '>' } then {
 					if { identName(expr: l) == name || identName(expr: r) == name } then {
@@ -61,13 +61,13 @@ Class of LintRule is UncheckedPtrDerefRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is stmtHasZeroCheck(Statement is stmt, String is name){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){ found: exprHasZeroCheck(expr: e, name: name); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { found: exprHasZeroCheck(expr: ie, name: name); }
@@ -76,12 +76,12 @@ Class of LintRule is UncheckedPtrDerefRule{
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if { he } then { found: exprHasZeroCheck(expr: e, name: name); }
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function is scanExpr(Expression is expr, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && isMemDerefMethod(name: cd:name) && identName(expr: cd:target) == 'Mem' } then {
 					local Int is ai: 0;
@@ -129,13 +129,13 @@ Class of LintRule is UncheckedPtrDerefRule{
 				scanExpr(expr: l, ptrParams: ptrParams, methodBody: methodBody, issues: issues);
 				scanExpr(expr: r, ptrParams: ptrParams, methodBody: methodBody, issues: issues);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is scanStmt(Statement is stmt, Map of String is ptrParams, [Statement] is methodBody, [LintIssue] is issues){
 		local Int is prevLine: currentLine;
 		if { stmt:line > 0 } then { currentLine: stmt:line; }
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){ scanExpr(expr: e, ptrParams: ptrParams, methodBody: methodBody, issues: issues); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { scanExpr(expr: ie, ptrParams: ptrParams, methodBody: methodBody, issues: issues); }
@@ -144,7 +144,7 @@ Class of LintRule is UncheckedPtrDerefRule{
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if { he } then { scanExpr(expr: e, ptrParams: ptrParams, methodBody: methodBody, issues: issues); }
 			}
-		], default: {});
+		] default {}
 		currentLine: prevLine;
 	}
 

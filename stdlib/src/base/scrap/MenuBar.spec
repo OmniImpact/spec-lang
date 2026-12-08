@@ -24,11 +24,11 @@ Class of Node is MenuBar{
 	Boolean is overflowOpen: false;
 	Int is viewportW: 1080;
 	Int is viewportH: 700;
-	Rect is popup1Rect: Rect();
-	Rect is popup2Rect: Rect();
-	Rect is overflowBtnRect: Rect();
+	Rect is popup1Rect: ();
+	Rect is popup2Rect: ();
+	Rect is overflowBtnRect: ();
 
-	local Flex is trailingRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
+	local Flex is trailingRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
 	local Array of Rect is topRects: Array();
 	local Int is visibleTopCount: 0;
 	local Int is hoverTopIndex: -1;
@@ -36,7 +36,7 @@ Class of Node is MenuBar{
 	local Int is hoverSubIndex: -1;
 	local Int is hoverSub2Index: -1;
 	local Boolean is suppressNextRelease: false;
-	local AnimState is subAnim: AnimState();
+	local AnimState is subAnim: ();
 	local Int is closingIndex: -1;
 	local Boolean is closingOverflow: false;
 	local Int is closingSubIndex: -1;
@@ -727,7 +727,7 @@ Class of Node is MenuBar{
 		local Material is btn: activeTheme:button;
 		local MaterialEdge is ed: btn:resolvedEdge();
 		local Float is radPt: if({ sf > 0.0 }, { ((sz as Float) * 0.5) / sf }, { (sz as Float) * 0.5 });
-		local Material is circMat: Material(
+		local Material is circMat: (
 			name: 'menuRadioOuter',
 			background: btn:resolvedBackground(),
 			edge: MaterialEdge(style: ed:style, thicknessPt: ed:thicknessPt, color: ed:color, cornerRadiusPt: radPt),

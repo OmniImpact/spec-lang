@@ -32,7 +32,7 @@ Class of LintRule is InitShorthandRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		}
@@ -69,29 +69,31 @@ Class of LintRule is InitShorthandRule{
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local String is saved: curClassName;
 		curClassName: classDef:name;
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD } then {
 				if { m:name != 'init' } then {
-					while([Int is si: 0], { si < m:body:length() }, {
+					local Int is si: 0;
+					while { si < m:body:length() } {
 						checkStatement(stmt: m:body:get(index: si), issues: issues);
 						si++;
-					});
+					}
 				}
 			}
 			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 		curClassName: saved;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name == 'init' } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is tname){
 							if { tname != ':' && tname != curClassName } then {
 								local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
@@ -102,10 +104,10 @@ Class of LintRule is InitShorthandRule{
 								));
 							}
 						}
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

@@ -22,7 +22,7 @@ Class is LintRunner{
 	held String is SPEC_EXT: '.spec';
 	held String is DOT_PREFIX: '.';
 
-	Linter is linter: Linter();
+	Linter is linter: ();
 
 	replace Function is init(){
 		linter: Linter();
@@ -54,10 +54,10 @@ Class is LintRunner{
 
 	## Lints a single `.spec` file at [path] using [activeLinter].
 	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path){
-		local LintFileResult is res: LintFileResult(path: path);
+		local LintFileResult is res: (path: path);
 		local String is source: fileRead(path: path, default: '');
-		local Lexer is lexer: Lexer(source: source);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: source);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
@@ -104,13 +104,13 @@ Class is LintRunner{
 	## Computes non-overlapping fixes and a unified [Patch] for [path] without modifying disk.
 	Function of LintFixFileResult is planFixesForFile(String is path, String is ruleFilter: ''){
 		local String is source: fileRead(path: path, default: '');
-		local LintFixFileResult is res: LintFixFileResult(
+		local LintFixFileResult is res: (
 			path: path,
 			originalSource: source,
 			updatedSource: source
 		);
-		local Lexer is lexer: Lexer(source: source);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: source);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
@@ -179,7 +179,7 @@ Class is LintRunner{
 	Function of LintReport is lintDirectories(Array of String is dirs){
 		local Int is startMs: Time:monotonicMs();
 		local String is rootLabel: if({ dirs:length() > 0 }, { dirs:get(index: 0) }, { '' });
-		local LintReport is report: LintReport(rootDir: rootLabel);
+		local LintReport is report: (rootDir: rootLabel);
 		local Array of String is files: Array();
 		local Int is di: 0;
 		while { di < dirs:length() } {
@@ -213,13 +213,13 @@ Class is LintRunner{
 				results:add(item: LintFileResult());
 				ri: ri + 1;
 			}
-			local SpinLock is qLock: SpinLock();
+			local SpinLock is qLock: ();
 			local Array of Int is nextIdx: Array([0]);
-			local ReadOnly of LintRunner is roSelf: ReadOnly(value: :);
-			local ReadOnly of Array of String is roFiles: ReadOnly(value: files);
-			local ReadOnly of Array of LintFileResult is roResults: ReadOnly(value: results);
-			local ReadOnly of SpinLock is roLock: ReadOnly(value: qLock);
-			local ReadOnly of Array of Int is roNext: ReadOnly(value: nextIdx);
+			local ReadOnly of LintRunner is roSelf: (value: :);
+			local ReadOnly of Array of String is roFiles: (value: files);
+			local ReadOnly of Array of LintFileResult is roResults: (value: results);
+			local ReadOnly of SpinLock is roLock: (value: qLock);
+			local ReadOnly of Array of Int is roNext: (value: nextIdx);
 			ThreadScope:open(
 				onError: local Function of Boolean(Any is _e){ return false; },
 				body: local Function(ThreadScope is scope){
@@ -227,7 +227,7 @@ Class is LintRunner{
 					local Int is ti: 0;
 					while { ti < threads } {
 						tasks:add(item: scope:spawn(task: local Function(){
-							local Linter is threadLinter: Linter();
+							local Linter is threadLinter: ();
 							local Boolean is more: true;
 							while { more } {
 								roLock:get():lock();

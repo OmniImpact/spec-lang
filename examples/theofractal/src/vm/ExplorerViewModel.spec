@@ -11,7 +11,7 @@ Class is ExplorerViewModel{
 		['base', 'sys', as Time()]
 	];
 
-	FractalRegistry is registry: FractalRegistry();
+	FractalRegistry is registry: ();
 	Array of Fractal is activeFractal: Array();
 	ColorTheme is selectedTheme: ColorTheme:GRAYSCALE;
 	Boolean is antialiasing: false;
@@ -19,12 +19,12 @@ Class is ExplorerViewModel{
 	Float is paletteOffset: 0.0;
 	Int is rotateStartMs: 0;
 	Int is lastPaletteTickMs: 0;
-	FractalViewport is viewport: FractalViewport();
-	FractalRenderer is renderer: FractalRenderer();
+	FractalViewport is viewport: ();
+	FractalRenderer is renderer: ();
 
 	Boolean is helpOpen: false;
 
-	SampleGrid is cachedSamples: SampleGrid();
+	SampleGrid is cachedSamples: ();
 	[Int] is cachedPixels: [];
 	Int is cachedW: 0;
 	Int is cachedH: 0;

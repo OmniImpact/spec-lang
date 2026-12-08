@@ -38,7 +38,7 @@ Class is IrClosureAndCallLowerer{
 		local Array of String is captures: collectAnonCaptures(params: params, body: body);
 		local String is envStructName: "__env_{{anonId}}";
 		if { captures:length() > 0 } then {
-			local IrStruct is envSt: IrStruct(name: envStructName);
+			local IrStruct is envSt: (name: envStructName);
 			envSt:addField(name: '_type_name', ty: IrType:Ptr);
 			envSt:addField(name: '_vtable', ty: IrType:Ptr);
 			times captures:length() { (Int is ci)
@@ -205,7 +205,7 @@ Class is IrClosureAndCallLowerer{
 		b:curFnRetSem: SemTypes:fromAstType(t: retTypeNode);
 		b:localSemTypes: Map();
 
-		local IrFunction is fn: IrFunction(name: fnName, retType: retTy);
+		local IrFunction is fn: (name: fnName, retType: retTy);
 		fn:sourceFile: srcFile;
 		fn:line: b:currentLine;
 		fn:addParam(name: '%env', ty: IrType:Ptr);
@@ -295,7 +295,7 @@ Class is IrClosureAndCallLowerer{
 		Map of Boolean is savedIsArc,
 		Map of Boolean is savedBoxed
 	){
-		local IrFunction is dFn: IrFunction(name: destroyName, retType: IrType:Void);
+		local IrFunction is dFn: (name: destroyName, retType: IrType:Void);
 		dFn:sourceFile: srcFile;
 		dFn:line: b:currentLine;
 		dFn:addParam(name: '%env', ty: IrType:Ptr);
@@ -319,7 +319,7 @@ Class is IrClosureAndCallLowerer{
 		b:mod:addFunction(fn: dFn);
 
 		local String is visitName: envStructName . '_visit';
-		local IrFunction is vFn: IrFunction(name: visitName, retType: IrType:Void);
+		local IrFunction is vFn: (name: visitName, retType: IrType:Void);
 		vFn:sourceFile: srcFile;
 		vFn:line: b:currentLine;
 		vFn:addParam(name: '%env', ty: IrType:Ptr);
@@ -623,7 +623,7 @@ Class is IrClosureAndCallLowerer{
 
 	local Function of String is resolveCollidingRecvStruct(Expression is target, String is recvType, String is recvStruct){
 		local String is res: recvStruct;
-		match(on: target, when: [
+		match target when [
 			Expression:FieldAccess: local Function(Expression is objExpr, String is _mem){
 				local String is objBase: objExpr:getSemType():baseName();
 				local String is objKey: if({ objBase != '' }, { b:cStructName(qname: objBase) }, { '' });
@@ -631,7 +631,7 @@ Class is IrClosureAndCallLowerer{
 					objKey: b:structToQName:get(key: objKey, default: objKey);
 				}
 				if { objKey == '' || !b:clsMap:has(key: objKey) } then {
-					match(on: objExpr, when: [
+					match objExpr when [
 						Expression:FieldAccess: local Function(Expression is innerObj, String is _im){
 							local String is innerBase: innerObj:getSemType():baseName();
 							if { innerBase != '' } then { objKey: b:cStructName(qname: innerBase); }
@@ -646,7 +646,7 @@ Class is IrClosureAndCallLowerer{
 								}
 							}
 						}
-					], default: {});
+					] default {}
 					if { objKey != '' && !b:clsMap:has(key: objKey) && b:structToQName:has(key: objKey) } then {
 						objKey: b:structToQName:get(key: objKey, default: objKey);
 					}
@@ -674,7 +674,7 @@ Class is IrClosureAndCallLowerer{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -756,8 +756,8 @@ Class is IrClosureAndCallLowerer{
 	local Function of Boolean is isScalarPrimitiveName(String is nm){
 		return match(on: nm, when: [
 			['Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
-			 'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
-			 'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
+				'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+				'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
 			else: { false }
 		]);
 	}
@@ -845,7 +845,7 @@ Class is IrClosureAndCallLowerer{
 		if { !hasRecv } then {
 			local String is pathCName: '';
 			local String is pathWithNm: '';
-			match(on: call:target, when: [
+			match call:target when [
 				Expression:Ident: local Function(String is tname){
 					if { tname != ':' && !b:localSlots:has(key: tname) } then {
 						pathCName: tname;
@@ -856,7 +856,7 @@ Class is IrClosureAndCallLowerer{
 					pathCName: Array(segs):join(separator: '_');
 					if { pathCName != '' } then { pathWithNm: "{{pathCName}}_{{nm}}"; }
 				}
-			], default: {});
+			] default {}
 			staticTargetName: pathCName;
 			local Boolean is isVariantCtor: (pathWithNm != '') && (b:mod:findStruct(name: pathWithNm):name != '');
 			if { nm == 'init' || isVariantCtor } then {
@@ -1160,13 +1160,14 @@ Class is IrClosureAndCallLowerer{
 	){
 		if { p:paramType:name == 'Array' || b:specBaseMap:get(key: p:paramType:name, default: '') == 'Array' } then {
 			local [Expression] is vItems: [];
-			while([Int is vi: pi], { vi < callArgs:length() }, {
+			local Int is vi: pi;
+			while { vi < callArgs:length() } {
 				local NamedArg is vna: callArgs:get(index: vi);
 				if { vna:name == '' } then {
 					vItems:push(item: vna:value);
 				}
 				vi++;
-			});
+			}
 			local Expression is arrExpr: Expression:ArrayLit(items: vItems);
 			arrExpr:setSemType(st: SemTypes:fromAstType(t: p:paramType));
 			argTypes:push(item: IrType:Ptr);
@@ -1179,12 +1180,12 @@ Class is IrClosureAndCallLowerer{
 				local SemType is lSem: lastNa:value:getSemType();
 				local Boolean is isMapExpr: lSem:isMap() || b:isMapRecvType(specType: lSem:baseName());
 				if { !isMapExpr } then {
-					match(on: lastNa:value, when: [
+					match lastNa:value when [
 						Expression:Ident: local Function(String is idName){
 							isMapExpr: b:isMapRecvType(specType: b:localSpecTypes:get(key: idName, default: ''));
 						},
 						else: {}
-					]);
+					]
 				}
 				if { isMapExpr } then {
 					argTypes:push(item: IrType:Ptr);
@@ -1241,7 +1242,7 @@ Class is IrClosureAndCallLowerer{
 		if { pty == IrType:Void } then { pty: IrType:Ptr; }
 		local Boolean is found: false;
 		local Int is ai: 0;
-		local NamedArg is matched: NamedArg(name: '', value: Expression:Unknown);
+		local NamedArg is matched: (name: '', value: Expression:Unknown);
 		while { ai < callArgs:length() && !found } {
 			local NamedArg is na: callArgs:get(index: ai);
 			if { na:name == p:name || (na:name == '' && ai == pi) } then {

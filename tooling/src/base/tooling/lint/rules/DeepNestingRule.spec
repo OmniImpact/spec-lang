@@ -46,7 +46,7 @@ Class of LintRule is DeepNestingRule{
 	}
 
 	local Function is walkExpr(Expression is expr, Int is depth){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local Int is nextDepth: depth;
 				if { isControlCall(name: cd:name) } then {
@@ -77,13 +77,13 @@ Class of LintRule is DeepNestingRule{
 				walkExpr(expr: l, depth: depth);
 				walkExpr(expr: r, depth: depth);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is walkStmt(Statement is stmt, Int is depth){
 		local Int is prevLine: currentLine;
 		if { stmt:line > 0 } then { currentLine: stmt:line; }
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { walkExpr(expr: ie, depth: depth); }
 			},
@@ -96,7 +96,7 @@ Class of LintRule is DeepNestingRule{
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if { he } then { walkExpr(expr: e, depth: depth); }
 			}
-		], default: {});
+		] default {}
 		currentLine: prevLine;
 	}
 

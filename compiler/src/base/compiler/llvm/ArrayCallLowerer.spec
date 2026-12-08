@@ -27,11 +27,11 @@ Class of CallLowerer is ArrayCallLowerer{
 
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		local Boolean is isArrInit: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is tn){
 				if { call:name == 'init' && call:args:length() <= 1 && (tn == 'Array' || b:specBaseMap:get(key: tn, default: '') == 'Array') } then { isArrInit: true; }
 			}
-		], default: {});
+		] default {}
 		if { isArrInit } then { return true; }
 		local SemType is recvSem: call:target:getSemType();
 		local String is recvType: recvSem:toKey();
@@ -88,7 +88,7 @@ Class of CallLowerer is ArrayCallLowerer{
 			}
 			local Int is ekInt: if({ !elemSem:isEmpty() && (b:isArcTypeSem(st: elemSem) || elemSem:isAny()) }, { 1 }, { 0 });
 			if { elemSem:isEmpty() && call:args:length() == 1 } then {
-				match(on: call:args:get(index: 0):value, when: [
+				match call:args:get(index: 0):value when [
 					Expression:ArrayLit: local Function([Expression] is litItems){
 						if { litItems:length() > 0 } then {
 							local Boolean is allPtr: true;
@@ -103,7 +103,7 @@ Class of CallLowerer is ArrayCallLowerer{
 							if { allPtr } then { ekInt: 1; }
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			local String is dst: b:nextTmp();
 			b:emit(inst: IrInst:AllocObj(dst: dst, structName: arrStruct, destroyFn: b:destroyFnFor(structName: arrStruct)));

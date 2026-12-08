@@ -12,14 +12,14 @@ Class of Frame is RulesFrame{
 		['theojack', 'view', CardView]
 	];
 
-	RulesViewModel is vm: RulesViewModel();
-	FocusTarget is doneFocus: FocusTarget(initial: true);
+	RulesViewModel is vm: ();
+	FocusTarget is doneFocus: (initial: true);
 
 	local Function of Array of Widget is buildContentWidgets(){
 		local Array of Widget is out: Array();
 		times vm:items:length() { (Int is i)
 			local RuleItem is item: vm:items:get(index: i);
-			match(on: item:kind, when: [
+			match item:kind when [
 				RuleKind:HEADER: {
 					out:add(item: TextLine(
 						value: item:text,
@@ -50,7 +50,7 @@ Class of Frame is RulesFrame{
 					}
 					out:add(item: Row(gap: 2, children: rowKids));
 				}
-			]);
+			]
 		}
 		return out;
 	}

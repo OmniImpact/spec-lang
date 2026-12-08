@@ -38,7 +38,7 @@ Class is TypeError{
 	##
 	## @return: Multi-line diagnostic text.
 	replace Function of String is toString(){
-		local Error is e: Error(message: message, location: :getLocation());
+		local Error is e: (message: message, location: :getLocation());
 		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: line, col: col);
 		return e:toString();
 	}

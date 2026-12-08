@@ -33,6 +33,6 @@ Class is TestResult{
 	##
 	## @param testName: The "ClassName.methodName" identity.
 	replace Function is init(String is testName){
-		:name: testName;
+		name: testName;
 	}
 }

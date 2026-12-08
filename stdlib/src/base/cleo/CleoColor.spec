@@ -20,14 +20,14 @@ Class is CleoColor{
 
 	## Computes/returns default (`CleoColor`).
 	Function of CleoColor is default(){
-		local CleoColor is c: CleoColor:init();
+		local CleoColor is c: ();
 		c:kind: 0;
 		return c;
 	}
 
 	## Computes/returns ansi (`CleoColor`) from [code].
 	Function of CleoColor is ansi(Int is code){
-		local CleoColor is c: CleoColor:init();
+		local CleoColor is c: ();
 		c:kind: 1;
 		c:code: code;
 		return c;
@@ -35,7 +35,7 @@ Class is CleoColor{
 
 	## Computes/returns rgb (`CleoColor`) from [r], [g], [b].
 	Function of CleoColor is rgb(Int is r, Int is g, Int is b){
-		local CleoColor is c: CleoColor:init();
+		local CleoColor is c: ();
 		c:kind: 2;
 		c:r: r;
 		c:g: g;

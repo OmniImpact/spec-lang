@@ -8,9 +8,9 @@ Class is BlackjackGame{
 		['theojack', 'model', [Deck, GamePhase, Hand]]
 	];
 
-	Deck is deck: Deck();
-	Hand is dealerHand: Hand();
-	Hand is playerHand: Hand();
+	Deck is deck: ();
+	Hand is dealerHand: ();
+	Hand is playerHand: ();
 	Int is startingAmount: 500;
 	Int is bankroll: 500;
 	Int is maxRounds: 10;

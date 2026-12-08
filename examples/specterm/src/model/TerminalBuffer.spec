@@ -49,7 +49,7 @@ Class is TerminalBuffer{
 		:rows: if({ rows > 0 }, { rows }, { 24 });
 		screen: Array();
 		scrollback: Array();
-		repeat :rows {
+		repeat (:rows) {
 			screen:add(item: makeBlankRow(width: :cols));
 		}
 	}
@@ -279,7 +279,7 @@ Class is TerminalBuffer{
 
 	## Erases cells in the display (`0` = cursor to end, `1` = start to cursor, `2`/`3` = entire screen).
 	Function is eraseDisplay(Int is mode){
-		match(when: [
+		match [
 			{ mode == 2 || mode == 3 }: {
 				times rows { (Int is r)
 					screen:set(index: r, item: makeBlankRow(width: cols));
@@ -298,7 +298,7 @@ Class is TerminalBuffer{
 				eraseLine(mode: 1);
 			},
 			else: {}
-		]);
+		]
 	}
 
 	## Erases cells in the current line (`0` = cursor to end, `1` = start to cursor, `2` = whole line).

@@ -15,7 +15,7 @@ Class of SuitView is MaterialPlaygroundView{
 
 	held Function of Node is build(ShowcaseViewModel is vm){
 		local Array of Material is allMats: vm:allThemeMaterials();
-		local Material is playgroundMat: Material(
+		local Material is playgroundMat: (
 			name: 'playground',
 			background: MaterialBackground(fill: LinearFill(
 				colorA: Color(r: 52, g: 92, b: 168),

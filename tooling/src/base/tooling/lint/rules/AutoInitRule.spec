@@ -25,39 +25,39 @@ Class of LintRule is AutoInitRule{
 
 	local Function of String is selfFieldName(Expression is target){
 		local String is name: '';
-		match(on: target, when: [
+		match target when [
 			Expression:Ident: local Function(String is n){
 				name: n;
 			},
 			Expression:FieldAccess: local Function(Expression is recv, String is field){
-				match(on: recv, when: [
+				match recv when [
 					Expression:Ident: local Function(String is rn){
 						if { rn == ':' } then { name: field; }
 					}
-				], default: {});
+				] default {}
 			},
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() == 2 && segs:get(index: 0) == ':' } then {
 					name: segs:get(index: 1);
 				}
 			}
-		], default: {});
+		] default {}
 		return name;
 	}
 
 	local Function of String is bareIdentName(Expression is expr){
 		local String is name: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){
 				name: n;
 			}
-		], default: {});
+		] default {}
 		return name;
 	}
 
 	local Function of Boolean is isNonZeroDefault(Expression is expr){
 		local Boolean is nonZero: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:BoolLit: local Function(Boolean is b){
 				if { b } then { nonZero: true; }
 			},
@@ -73,7 +73,7 @@ Class of LintRule is AutoInitRule{
 			Expression:Call: local Function(CallData is _cd){
 				nonZero: true;
 			}
-		], default: {});
+		] default {}
 		return nonZero;
 	}
 
@@ -84,7 +84,8 @@ Class of LintRule is AutoInitRule{
 		local Map of String is fields: Map();
 		local Boolean is hasUninitializedField: false;
 		local Int is initCount: 0;
-		while([Int is fi: 0], { fi < classDef:members:length() }, {
+		local Int is fi: 0;
+		while { fi < classDef:members:length() } {
 			local Member is fm: classDef:members:get(index: fi);
 			if({ fm:kind == MemberKind:FIELD && fm:name != 'namespace' && fm:name != 'using' && !fm:hasModifier(kw: Keyword:LOCAL) &&
 				!fm:hasModifier(kw: Keyword:HELD) }, {
@@ -95,15 +96,17 @@ Class of LintRule is AutoInitRule{
 				initCount++;
 			}
 			fi++;
-		});
+		}
 		if { hasUninitializedField } then { return; }
 
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { initCount == 1 && m:kind == MemberKind:METHOD && m:name == 'init' && m:params:length() > 0 && m:body:length() > 0 } then {
 				local Map of String is paramNames: Map();
 				local Boolean is allParamsMatchFields: true;
-				while([Int is pi: 0], { pi < m:params:length() }, {
+				local Int is pi: 0;
+				while { pi < m:params:length() } {
 					local Parameter is p: m:params:get(index: pi);
 					local String is pn: p:name;
 					paramNames:set(key: pn, value: '1');
@@ -111,13 +114,14 @@ Class of LintRule is AutoInitRule{
 						allParamsMatchFields: false;
 					}
 					pi++;
-				});
+				}
 
 				if { allParamsMatchFields } then {
 					local Boolean is allFieldAssigns: true;
-					while([Int is si: 0], { si < m:body:length() }, {
+					local Int is si: 0;
+					while { si < m:body:length() } {
 						local Boolean is okStmt: false;
-						match(on: m:body:get(index: si), when: [
+						match m:body:get(index: si) when [
 							Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 								local String is fName: selfFieldName(target: lhs);
 								local String is pName: bareIdentName(expr: rhs);
@@ -125,12 +129,12 @@ Class of LintRule is AutoInitRule{
 									okStmt: true;
 								}
 							}
-						], default: {});
+						] default {}
 						if { !okStmt } then {
 							allFieldAssigns: false;
 						}
 						si++;
-					});
+					}
 
 					if { allFieldAssigns } then {
 						issues:push(item: LintIssue(
@@ -145,6 +149,6 @@ Class of LintRule is AutoInitRule{
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 	}
 }

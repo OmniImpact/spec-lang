@@ -298,7 +298,7 @@ Class is GenericAstTransformer{
 
 	local Function of Type is rebuildResolvedType(Array of String is rawParts, Map of Type is subst, Boolean is bareContainers){
 		local [Type] is stack: [];
-		rangeStep(start: rawParts:length() - 1, end: -1, step: -1, worker: local Function(Int is idx){
+		rangeStep (rawParts:length() - 1) (-1) (-1) { (Int is idx)
 			local String is seg: rawParts:get(index: idx, default: '');
 			if { subst:has(key: seg) } then {
 				stack:push(item: gs:cloneType(t: subst:get(key: seg, default: Type(name: seg))));
@@ -314,7 +314,7 @@ Class is GenericAstTransformer{
 					stack:push(item: Type(name: seg));
 				}
 			}
-		});
+		}
 		if { stack:length() == 0 } then {
 			return Type(name: '');
 		}
@@ -335,7 +335,7 @@ Class is GenericAstTransformer{
 
 	Function of Parameter is transformParam(Parameter is p){
 		local Type is newPT: :transformType(t: p:paramType);
-		local Parameter is np: Parameter(name: p:name, paramType: newPT);
+		local Parameter is np: (name: p:name, paramType: newPT);
 		np:isVariadic: p:isVariadic;
 		if { p:hasDefault } then {
 			np:setDefault(expr: :transformExpr(expr: p:defaultExpr));
@@ -363,7 +363,7 @@ Class is GenericAstTransformer{
 				# rewrite the head so the emitter constructs the SPEC class's
 				# variant (concrete layout, matching typename).
 				if { hi && nvt:name != '' && vt:name != nvt:name } then {
-					match(on: nie, when: [
+					match nie when [
 						Expression:Path: local Function([String] is psegs){
 							if { psegs:length() >= 2 && vt:name != '' && psegs:get(index: 0) == vt:name } then {
 								local [String] is nsegs: [nvt:name];
@@ -374,7 +374,7 @@ Class is GenericAstTransformer{
 								nie:setSemType(st: gs:cachedSemType(t: nvt));
 							}
 						}
-					], default: {});
+					] default {}
 				}
 				return Statement:VarDecl(modifiers: mods, varType: nvt, varName: vn, initExpr: nie, hasInit: hi);
 			},
@@ -406,7 +406,7 @@ Class is GenericAstTransformer{
 	}
 
 	local Function of Type is inferGenericMethodArgType(Member is gm, String is tpName, [NamedArg] is nargs){
-		local Type is boundType: Type(name: '');
+		local Type is boundType: (name: '');
 		local Int is pi: 0;
 		while { pi < gm:params:length() && boundType:name == '' } {
 			local Parameter is p: gm:params:get(index: pi);
@@ -415,7 +415,7 @@ Class is GenericAstTransformer{
 				if { p:paramType:name == 'Function' && p:paramType:params:length() > 0 } then {
 					local Type is pRet: p:paramType:params:get(index: 0);
 					if { pRet:name == tpName } then {
-						match(on: na:value, when: [
+						match na:value when [
 							Expression:AnonFn: local Function(Type is fnRet, [Parameter] is _ps, [Statement] is _bd){
 								if { fnRet:name == 'Function' && fnRet:params:length() > 0 } then {
 									boundType: fnRet:params:get(index: 0);
@@ -425,7 +425,7 @@ Class is GenericAstTransformer{
 									}
 								}
 							}
-						], default: {});
+						] default {}
 						local SemType is naSem: na:value:getSemType();
 						if { boundType:name == '' && naSem:hasFunctionReturn() } then {
 							boundType: naSem:functionReturn():toAstType();
@@ -546,7 +546,7 @@ Class is GenericAstTransformer{
 			local NamedArg is na: call:args:get(index: ai);
 			nargs:push(item: NamedArg(name: na:name, value: transformExpr(expr: na:value)));
 		}
-		match(on: ntarget, when: [
+		match ntarget when [
 			Expression:Ident: local Function(String is tname){
 				if { gs:templates:has(key: tname) } then {
 					local String is newResBase: newResSem:baseName();
@@ -588,7 +588,7 @@ Class is GenericAstTransformer{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		local String is callName: call:name;
 		local Int is ovIdx: call:overloadIndex;
 		local String is recvCls: ntarget:getSemType():toKey();
@@ -616,7 +616,7 @@ Class is GenericAstTransformer{
 				callName: gs:ensureSpecializedMethod(ownerClassName: recvCls, methodName: gm:name, argType: specBound);
 				local Map of Type is retSubst: Map();
 				retSubst:set(key: tpName, value: specBound);
-				local GenericAstTransformer is retTx: GenericAstTransformer(
+				local GenericAstTransformer is retTx: (
 					gs: gs, subst: retSubst, tplParams: tplParams, selfTemplateName: selfTemplateName, selfSpecName: selfSpecName
 				);
 				local Type is specRet: retTx:transformType(t: gm:memberType);
@@ -630,7 +630,7 @@ Class is GenericAstTransformer{
 				ovIdx: 0;
 			}
 		}
-		local CallData is ncall: CallData(target: ntarget, name: callName, args: nargs);
+		local CallData is ncall: (target: ntarget, name: callName, args: nargs);
 		ncall:bareProvider: call:bareProvider;
 		ncall:isBareCall: call:isBareCall;
 		ncall:scopedRemainder: call:scopedRemainder;
@@ -644,7 +644,7 @@ Class is GenericAstTransformer{
 		if { m:name == 'using' || m:name == 'namespace' || m:name == 'castable' } then {
 			return m;
 		}
-		local Member is nm: Member(kind: m:kind);
+		local Member is nm: (kind: m:kind);
 		nm:setLine(line: m:line);
 		nm:setSourceFile(file: m:sourceFile);
 		nm:name: m:name;
@@ -680,7 +680,7 @@ Class is GenericAstTransformer{
 			times sub:members:length() { (Int is smi)
 				subMembers:push(item: :transformMember(m: sub:members:get(index: smi)));
 			}
-			local ClassInfo is nsub: ClassInfo(name: sub:name, baseClass: sub:baseClass, members: subMembers);
+			local ClassInfo is nsub: (name: sub:name, baseClass: sub:baseClass, members: subMembers);
 			nsub:withBaseClasses(name: sub:name, baseClasses: sub:baseClasses, members: subMembers);
 			nsub:setLine(line: sub:line);
 			nsub:setSourceFile(file: sub:sourceFile);
@@ -690,7 +690,7 @@ Class is GenericAstTransformer{
 			} else {
 				nsub:setOuter(name: sub:outerName);
 			}
-			local Member is nest: Member(kind: MemberKind:CLASS);
+			local Member is nest: (kind: MemberKind:CLASS);
 			nest:setLine(line: m:line);
 			nest:setSourceFile(file: m:sourceFile);
 			nest:name: m:name;

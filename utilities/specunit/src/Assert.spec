@@ -11,13 +11,9 @@ Class is Assert{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitState],
-		['specunit', CheckRecord],
-		['specunit', AssertHelper],
+		['specunit', [SpecUnitState, CheckRecord, AssertHelper]],
 		['base', 'core', SpecError],
-		['base', 'sys', FileError],
-		['base', 'sys', File],
-		['base', 'sys', Process],
+		['base', 'sys', [FileError, File, Process]],
 		['base', 'struct', Array]
 	];
 
@@ -27,7 +23,7 @@ Class is Assert{
 	##
 	## @return: The directory path ('bin' or '/tmp').
 	held Function of String is tempDir(){
-		local AssertHelper is helper: AssertHelper:init();
+		local AssertHelper is helper: ();
 		return helper:resolveTempDir();
 	}
 
@@ -44,7 +40,7 @@ Class is Assert{
 	##
 	## @return: The binary path (e.g. 'bin/spec' or 'bin/spec.exe').
 	held Function of String is specBin(){
-		local AssertHelper is helper: AssertHelper:init();
+		local AssertHelper is helper: ();
 		return helper:resolveSpecBin();
 	}
 
@@ -53,9 +49,9 @@ Class is Assert{
 	## @param source: The Spec code snippet to compile.
 	## @param expect: The expected diagnostic substring.
 	held Function is compilerRejects(String is source, String is expect){
-		local Process is proc: Process:init();
-		local File is files: File:init();
-		local AssertHelper is helper: AssertHelper:init();
+		local Process is proc: ();
+		local File is files: ();
+		local AssertHelper is helper: ();
 		local String is stem: helper:nextStem();
 		local String is tmp: helper:workPath(suffix: '.spec', stem: stem);
 		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
@@ -70,7 +66,7 @@ Class is Assert{
 
 		local Boolean is ok: status != 0 && output:contains(needle: expect);
 		local String is msg: 'expected compile error containing \'' . expect . '\', exit ' . (status as String) . ', got: ' . output;
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: ok, msg: msg));
+		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
 	}
 
 	## Asserts that compiling [filePath] fails with a diagnostic containing [expect].
@@ -78,9 +74,9 @@ Class is Assert{
 	## @param filePath: The Spec file to compile.
 	## @param expect: The expected diagnostic substring.
 	held Function is compilerRejectsFile(String is filePath, String is expect){
-		local Process is proc: Process:init();
-		local File is files: File:init();
-		local AssertHelper is helper: AssertHelper:init();
+		local Process is proc: ();
+		local File is files: ();
+		local AssertHelper is helper: ();
 		local String is stem: helper:nextStem();
 		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
 		local String is bin: helper:resolveSpecBin();
@@ -93,7 +89,7 @@ Class is Assert{
 
 		local Boolean is ok: status != 0 && output:contains(needle: expect);
 		local String is msg: 'expected compile error for ' . filePath . ' containing \'' . expect . '\', exit ' . (status as String) . ', got: ' . output;
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: ok, msg: msg));
+		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
 	}
 
 	## Asserts that compiling and running [source] aborts with [expect].
@@ -101,7 +97,7 @@ Class is Assert{
 	## @param source: The Spec code snippet to run.
 	## @param expect: The expected runtime error substring.
 	held Function is runFails(String is source, String is expect){
-		local AssertHelper is helper: AssertHelper:init();
+		local AssertHelper is helper: ();
 		SpecUnitState:checks:add(item: helper:runSnippetCheck(source: source, expect: expect, expectZeroExit: false));
 	}
 
@@ -110,7 +106,7 @@ Class is Assert{
 	## @param source: The Spec code snippet to run.
 	## @param expect: The expected runtime output substring.
 	held Function is runSucceeds(String is source, String is expect){
-		local AssertHelper is helper: AssertHelper:init();
+		local AssertHelper is helper: ();
 		SpecUnitState:checks:add(item: helper:runSnippetCheck(source: source, expect: expect, expectZeroExit: true));
 	}
 
@@ -118,7 +114,7 @@ Class is Assert{
 	##
 	## @param message: The failure message.
 	held Function is fail(String is message){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: false, msg: message));
+		SpecUnitState:checks:add(item: CheckRecord(ok: false, msg: message));
 	}
 
 	## Integer equality: [expected] must equal [actual].
@@ -126,7 +122,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualInt(Int is expected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: expected == actual, msg: 'expected ' . (expected as String) . ', got ' . (actual as String) . ' (areEqualInt)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: 'expected ' . (expected as String) . ', got ' . (actual as String) . ' (areEqualInt)'));
 	}
 
 	## Integer inequality: [notExpected] must differ from [actual].
@@ -134,7 +130,7 @@ Class is Assert{
 	## @param notExpected: The forbidden value.
 	## @param actual: The actual value.
 	held Function is areNotEqualInt(Int is notExpected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: notExpected != actual, msg: 'expected anything but ' . (actual as String) . ' (areNotEqualInt)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: 'expected anything but ' . (actual as String) . ' (areNotEqualInt)'));
 	}
 
 	## String equality: [expected] must equal [actual].
@@ -142,7 +138,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualString(String is expected, String is actual){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: expected == actual, msg: 'expected \'' . expected . '\', got \'' . actual . '\' (areEqualString)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: 'expected \'' . expected . '\', got \'' . actual . '\' (areEqualString)'));
 	}
 
 	## Float closeness within [delta] — never raw == on doubles.
@@ -151,20 +147,20 @@ Class is Assert{
 	## @param actual: The actual value.
 	## @param delta: The inclusive tolerance.
 	held Function is areClose(Float is expected, Float is actual, Float is delta){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: !((expected - actual) > delta || (actual - expected) > delta), msg: 'expected ' . (expected as String) . ' +/- ' . (delta as String) . ', got ' . (actual as String) . ' (areClose)'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: !((expected - actual) > delta || (actual - expected) > delta), msg: 'expected ' . (expected as String) . ' +/- ' . (delta as String) . ', got ' . (actual as String) . ' (areClose)'));
 	}
 
 	## Boolean truth.
 	##
 	## @param condition: The condition that must hold.
 	held Function is isTrue(Boolean is condition){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: condition, msg: 'isTrue failed'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: condition, msg: 'isTrue failed'));
 	}
 
 	## Boolean falsity.
 	##
 	## @param condition: The condition that must not hold.
 	held Function is isFalse(Boolean is condition){
-		SpecUnitState:checks:add(item: CheckRecord:init(ok: !condition, msg: 'isFalse failed'));
+		SpecUnitState:checks:add(item: CheckRecord(ok: !condition, msg: 'isFalse failed'));
 	}
 }

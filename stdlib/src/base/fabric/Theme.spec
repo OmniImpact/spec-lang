@@ -14,16 +14,16 @@ Class is Theme{
 	];
 
 	## Baseline theme colors
-	Color is background: Color(r: 26, g: 28, b: 34);
-	Color is surface: Color(r: 38, g: 41, b: 49);
-	Color is primary: Color(r: 232, g: 235, b: 240);
-	Color is secondary: Color(r: 152, g: 152, b: 152);
-	Color is accent: Color(r: 85, g: 85, b: 85);
-	Color is highlight: Color(r: 130, g: 130, b: 130);
-	Color is detail: Color(r: 76, g: 76, b: 76);
-	Color is positive: Color(r: 76, g: 175, b: 80);
-	Color is negative: Color(r: 239, g: 83, b: 80);
-	Color is neutral: Color(r: 146, g: 152, b: 166);
+	Color is background: (r: 26, g: 28, b: 34);
+	Color is surface: (r: 38, g: 41, b: 49);
+	Color is primary: (r: 232, g: 235, b: 240);
+	Color is secondary: (r: 152, g: 152, b: 152);
+	Color is accent: (r: 85, g: 85, b: 85);
+	Color is highlight: (r: 130, g: 130, b: 130);
+	Color is detail: (r: 76, g: 76, b: 76);
+	Color is positive: (r: 76, g: 175, b: 80);
+	Color is negative: (r: 239, g: 83, b: 80);
+	Color is neutral: (r: 146, g: 152, b: 166);
 
 	## Derived ARGB surface/foreground/syntax tokens (populated by deriveTokens)
 	Int is windowBg: 0;
@@ -181,7 +181,7 @@ Class is Theme{
 
 	## Computes/returns for preset (`Theme`) from [preset], [baseTextPt].
 	held Function of Theme is forPreset(ThemePreset is preset, Float is baseTextPt: Theme:DEFAULT_BASE_TEXT_PT){
-		local Theme is t: Theme();
+		local Theme is t: ();
 		t:setBaseTextPt(pt: baseTextPt);
 		t:applyPreset(preset: preset);
 		return t;
@@ -816,7 +816,7 @@ Class is Theme{
 
 	## Executes apply preset with [preset].
 	Function is applyPreset(ThemePreset is preset){
-		match(on: preset, when: [
+		match preset when [
 			ThemePreset:LIGHT: {
 				background: Color(r: 255, g: 255, b: 255, a: 255);
 				surface: Color(r: 238, g: 238, b: 238, a: 255);
@@ -853,7 +853,7 @@ Class is Theme{
 				negative: Color(r: 198, g: 40, b: 40, a: 255);
 				neutral: Color(r: 115, g: 115, b: 115, a: 255);
 			}
-		]);
+		]
 		customPanelBorderColor: 0;
 		customDividerColor: 0;
 		customButtonBorderColor: 0;
@@ -974,7 +974,7 @@ Class is Theme{
 		Color is negative: Color(r: 239, g: 83, b: 80),
 		Color is neutral: Color(r: 140, g: 148, b: 164)
 	){
-		local Theme is t: Theme();
+		local Theme is t: ();
 		t:background: background;
 		t:surface: surface;
 		t:primary: primary;
@@ -1187,7 +1187,7 @@ Class is Theme{
 		local Float is bri: j:getFloat(obj: m, key: 'brightness', default: fallback:effectBrightness());
 		local Float is tint: j:getFloat(obj: m, key: 'tintShiftDeg', default: fallback:effectTintShiftDeg());
 		local Float is sat: j:getFloat(obj: m, key: 'saturationShift', default: fallback:effectSaturationShift());
-		local FillStyleParams is params: FillStyleParams(
+		local FillStyleParams is params: (
 			bounds: gb,
 			colorA: ca,
 			colorB: cb,
@@ -1282,15 +1282,15 @@ Class is Theme{
 
 	## Restores theme properties from a JSON string produced by [toJson], returning true on valid JSON object.
 	Function of Boolean is fromJson(String is json){
-		local Json is j: Json();
+		local Json is j: ();
 		local Map of Any is obj: Map();
 		local Boolean is ok: false;
-		match(on: j:parseMapResult(text: json), when: [
+		match j:parseMapResult(text: json) when [
 			Result:Ok: local Function(Map of Any is m){
 				obj: m;
 				ok: true;
 			}
-		], default: {});
+		] default {}
 		if { !ok } then { return false; }
 
 		background: colorFromMap(j: j, obj: obj, key: 'background', fallback: background);

@@ -17,8 +17,8 @@ Class of Node is ColorSelector{
 
 	held Array of Int is hueLutCache: Array();
 
-	Color is color: Color(r: 100, g: 180, b: 255);
-	Color is currentColor: Color(r: 100, g: 180, b: 255);
+	Color is color: (r: 100, g: 180, b: 255);
+	Color is currentColor: (r: 100, g: 180, b: 255);
 	Boolean is hasCurrent: false;
 	Boolean is linear: false;
 	Boolean is compact: false;

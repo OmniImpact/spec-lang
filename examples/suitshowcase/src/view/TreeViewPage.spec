@@ -13,7 +13,7 @@ Class of SuitView is TreeViewPage{
 	];
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local TextEmitter is statusEm: TextEmitter(initial: 'Click to select, double-click or press Enter to activate, or click arrows to expand.');
+		local TextEmitter is statusEm: (initial: 'Click to select, double-click or press Enter to activate, or click arrows to expand.');
 
 		local Array of TreeNode is roots: Array([
 			TreeNode(

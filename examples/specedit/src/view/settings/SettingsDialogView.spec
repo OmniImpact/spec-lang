@@ -14,12 +14,12 @@ Class of Dialog is SettingsDialogView{
 		['specedit', 'view', 'settings', [AppearanceSettingsView, LocationsSettingsView, InterfaceSettingsView]]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
-	AppearanceSettingsView is appearanceView: AppearanceSettingsView(vm: SettingsViewModel());
-	LocationsSettingsView is locationsView: LocationsSettingsView(vm: SettingsViewModel());
-	InterfaceSettingsView is interfaceView: InterfaceSettingsView(vm: SettingsViewModel());
+	SettingsViewModel is vm: ();
+	AppearanceSettingsView is appearanceView: (vm: SettingsViewModel());
+	LocationsSettingsView is locationsView: (vm: SettingsViewModel());
+	InterfaceSettingsView is interfaceView: (vm: SettingsViewModel());
 	Array of SettingsCategory is categories: SpecEditStrings:settingsCategories();
-	NavStack is navStack: NavStack();
+	NavStack is navStack: ();
 
 	replace Function is init(SettingsViewModel is vm){
 		:vm: vm;
@@ -59,7 +59,7 @@ Class of Dialog is SettingsDialogView{
 		categories:each(action: local Function(SettingsCategory is cat){
 			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
 		});
-		local SectionV is categorySection: SectionV(
+		local SectionV is categorySection: (
 			segmented: true,
 			options: catLabels,
 			selectedIndex: vm:selectedCategoryIdx,
@@ -70,7 +70,7 @@ Class of Dialog is SettingsDialogView{
 			}
 		);
 
-		local Button is closeBtn: Button(
+		local Button is closeBtn: (
 			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
 			tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
 			onClick: local Function(){ vm:closeSettings(); }

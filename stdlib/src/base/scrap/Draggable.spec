@@ -11,7 +11,7 @@ Class of Node is Draggable{
 		['base', 'scrap', [DragDropState, Gripper, ParsedEvent]]
 	];
 
-	Node is child: Node();
+	Node is child: ();
 	String is payload: '';
 	String is dragLabel: '';
 	Boolean is showGrip: true;

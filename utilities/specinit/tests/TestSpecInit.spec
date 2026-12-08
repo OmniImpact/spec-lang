@@ -5,7 +5,6 @@ Class of SpecUnitTest is TestSpecInit{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'data', as Json()],
 		['base', 'sys', as File()],

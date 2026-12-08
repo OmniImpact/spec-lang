@@ -14,7 +14,7 @@ Class of Widget is Button{
 	Int is width: 0;
 	Int is padX: 0;
 	Int is padY: 0;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	TheoColor is fg: TheoColor:none();
 	TheoColor is bg: TheoColor:none();
 	TheoColor is focusFg: TheoColor:none();

@@ -31,14 +31,14 @@ Class is ThreadingChecker{
 			local NamedArg is arg: call:args:get(index: ai);
 			if { arg:name == 'onError' } then {
 				hasOnErrorArg: true;
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is fnRetT, [Parameter] is _p, [Statement] is _b){
 						local String is rt: tc:resolveReturnType(t: fnRetT);
 						if { rt != Primitive:BOOLEAN:value() } then {
 							tc:addError(line: tc:currentLine, msg: "ThreadScope:open 'onError' handler must return Boolean (true if handled, false to keep bubbling), found '{{rt}}'.");
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			ai++;
 		}
@@ -123,7 +123,7 @@ Class is ThreadingChecker{
 	}
 
 	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name == ':' || name == 'self' } then {
 					reportUnsafeSelfCapture(reported: reported);
@@ -156,7 +156,7 @@ Class is ThreadingChecker{
 					scanSpawnExpr(expr: c:args:get(index: ai):value, shadowed: shadowed, reported: reported);
 				}
 				local Boolean is handledTarget: false;
-				match(on: c:target, when: [
+				match c:target when [
 					Expression:Ident: local Function(String is tname){
 						if { tname == ':' || tname == 'self' } then {
 							handledTarget: true;
@@ -168,7 +168,7 @@ Class is ThreadingChecker{
 						}
 					},
 					else: {}
-				]);
+				]
 				if { !handledTarget } then {
 					scanSpawnExpr(expr: c:target, shadowed: shadowed, reported: reported);
 				}
@@ -218,12 +218,12 @@ Class is ThreadingChecker{
 				scanSpawnStmts(stmts: innerBody, shadowed: innerShadowed, reported: reported);
 			},
 			else: {}
-		]);
+		]
 	}
 
 	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported){
 		times stmts:length() { (Int is si)
-			match(on: stmts:get(index: si), when: [
+			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { hasInit } then {
 						scanSpawnExpr(expr: initExpr, shadowed: shadowed, reported: reported);
@@ -248,7 +248,7 @@ Class is ThreadingChecker{
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 	}
 
@@ -259,7 +259,7 @@ Class is ThreadingChecker{
 		times call:args:length() { (Int is ai)
 			local NamedArg is arg: call:args:get(index: ai);
 			if { arg:name == argName || (arg:name == '' && call:args:length() == 1) } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
 						local Map of Boolean is shadowed: Map();
 						times params:length() { (Int is pi)
@@ -269,7 +269,7 @@ Class is ThreadingChecker{
 						scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported);
 					},
 					else: {}
-				]);
+				]
 			}
 		}
 	}

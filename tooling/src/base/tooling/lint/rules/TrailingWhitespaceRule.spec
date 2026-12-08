@@ -27,7 +27,7 @@ Class of LintRule is TrailingWhitespaceRule{
 
 	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
 		local [LintFix] is fixes: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Int is lineNum: 0;
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
@@ -56,7 +56,7 @@ Class of LintRule is TrailingWhitespaceRule{
 	}
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Int is lineNum: 0;
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){

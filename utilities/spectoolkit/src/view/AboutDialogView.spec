@@ -15,7 +15,7 @@ Class of SuitView is AboutDialogView{
 
 	## Builds the About [Dialog] bound to [open] and [theme].
 	held Function of Dialog is build(BoolEmitter is open, Theme is theme, Function is onClose){
-		local Button is okBtn: Button(
+		local Button is okBtn: (
 			label: BrowserStrings:BTN_OK,
 			selected: true,
 			padXPt: 18.0,

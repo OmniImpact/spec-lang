@@ -10,8 +10,8 @@ Class of Widget is PianoBoard{
 		['theosynth', 'vm', SynthViewModel]
 	];
 
-	SynthViewModel is vm: SynthViewModel();
-	FocusTarget is focusTarget: FocusTarget(initial: true);
+	SynthViewModel is vm: ();
+	FocusTarget is focusTarget: (initial: true);
 	Int is mousePressedIdx: -1;
 
 	replace Function of Float is flexWeight(){ 1.0 }
@@ -124,7 +124,8 @@ Class of Widget is PianoBoard{
 		local Int is kh: keyHeight();
 		local Int is ox: boardOriginX() + 7;
 		local Int is oy: boardOriginY();
-		while([Int is r: 0], { r < 3 }, {
+		local Int is r: 0;
+		while { r < 3 } {
 			local Int is ry: oy + r * (kh + 1);
 			if { y >= ry && y < ry + kh } then {
 				local Int is relX: x - ox;
@@ -136,7 +137,7 @@ Class of Widget is PianoBoard{
 				}
 			}
 			r++;
-		});
+		}
 		return -1;
 	}
 

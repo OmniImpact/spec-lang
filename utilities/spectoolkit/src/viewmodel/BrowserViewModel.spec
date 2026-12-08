@@ -19,34 +19,34 @@ Class is BrowserViewModel{
 		['spectoolkit', 'viewmodel', BrowserHost]
 	];
 
-	DocIndex is docIndex: DocIndex();
-	NavHistory is history: NavHistory();
-	RecentHistoryStore is recentStore: RecentHistoryStore();
-	SettingsStore is settingsStore: SettingsStore();
-	Theme is theme: Theme();
+	DocIndex is docIndex: ();
+	NavHistory is history: ();
+	RecentHistoryStore is recentStore: ();
+	SettingsStore is settingsStore: ();
+	Theme is theme: ();
 	String is currentDocDir: '.';
 	String is projectDir: '';
 
-	TextEmitter is markdownText: TextEmitter(initial: '');
-	TextEmitter is navTitle: TextEmitter(initial: BrowserStrings:INITIAL_NAV_TITLE);
-	TextEmitter is indexSummary: TextEmitter(initial: BrowserStrings:INITIAL_INDEX_SUMMARY);
-	TextEmitter is statusText: TextEmitter(initial: BrowserStrings:INITIAL_STATUS);
-	TextEmitter is pendingAnchor: TextEmitter(initial: '');
+	TextEmitter is markdownText: (initial: '');
+	TextEmitter is navTitle: (initial: BrowserStrings:INITIAL_NAV_TITLE);
+	TextEmitter is indexSummary: (initial: BrowserStrings:INITIAL_INDEX_SUMMARY);
+	TextEmitter is statusText: (initial: BrowserStrings:INITIAL_STATUS);
+	TextEmitter is pendingAnchor: (initial: '');
 
-	BoolEmitter is dirDialogOpen: BoolEmitter(initial: false);
-	BoolEmitter is aboutDialogOpen: BoolEmitter(initial: false);
-	BoolEmitter is indexingActive: BoolEmitter(initial: false);
-	BoolEmitter is searchingActive: BoolEmitter(initial: false);
-	BoolEmitter is canBack: BoolEmitter(initial: false);
-	BoolEmitter is canForward: BoolEmitter(initial: false);
-	BoolEmitter is hasTabs: BoolEmitter(initial: false);
-	BoolEmitter is hasSearchResults: BoolEmitter(initial: false);
-	BoolEmitter is searchExpanded: BoolEmitter(initial: false);
-	BoolEmitter is fullColorEmoji: BoolEmitter(initial: false);
-	BoolEmitter is lintingActive: BoolEmitter(initial: false);
-	BoolEmitter is hasLintReport: BoolEmitter(initial: false);
-	TextEmitter is lintSummary: TextEmitter(initial: BrowserStrings:LINT_IDLE);
-	LintReport is lintReport: LintReport();
+	BoolEmitter is dirDialogOpen: (initial: false);
+	BoolEmitter is aboutDialogOpen: (initial: false);
+	BoolEmitter is indexingActive: (initial: false);
+	BoolEmitter is searchingActive: (initial: false);
+	BoolEmitter is canBack: (initial: false);
+	BoolEmitter is canForward: (initial: false);
+	BoolEmitter is hasTabs: (initial: false);
+	BoolEmitter is hasSearchResults: (initial: false);
+	BoolEmitter is searchExpanded: (initial: false);
+	BoolEmitter is fullColorEmoji: (initial: false);
+	BoolEmitter is lintingActive: (initial: false);
+	BoolEmitter is hasLintReport: (initial: false);
+	TextEmitter is lintSummary: (initial: BrowserStrings:LINT_IDLE);
+	LintReport is lintReport: ();
 	Array of Array of String is lintBreakdownRows: Array();
 	Function is onLintBreakdownChange: local Function(){};
 	Function is onProjectFilesChanged: local Function(String is _path){};
@@ -54,10 +54,10 @@ Class is BrowserViewModel{
 	Function is onRequestUnitDiscovery: local Function(String is _dir){};
 	Boolean is pendingLintRefresh: false;
 	Boolean is pendingUnitRefresh: false;
-	BoolEmitter is unitRunning: BoolEmitter(initial: false);
+	BoolEmitter is unitRunning: (initial: false);
 	Boolean is unitDiscoveringActive: false;
-	BoolEmitter is hasUnitSuites: BoolEmitter(initial: false);
-	TextEmitter is unitSummary: TextEmitter(initial: BrowserStrings:UNIT_IDLE);
+	BoolEmitter is hasUnitSuites: (initial: false);
+	TextEmitter is unitSummary: (initial: BrowserStrings:UNIT_IDLE);
 	String is unitRootDir: '';
 	Array of SpecUnitSuiteWork is unitSuites: Array();
 	Boolean is unitHasRun: false;
@@ -71,7 +71,7 @@ Class is BrowserViewModel{
 	Array of SearchHit is searchHits: Array();
 	String is lastSearchQuery: '';
 
-	BrowserHost is host: BrowserHost();
+	BrowserHost is host: ();
 
 	replace Function is init(){
 		theme:applyPreset(preset: settingsStore:loadThemePreset());
@@ -289,7 +289,7 @@ Class is BrowserViewModel{
 			return;
 		}
 
-		local DocTabState is st: DocTabState(
+		local DocTabState is st: (
 			kind: DocTabKind:DOC,
 			title: titleForTarget(targetId: baseId),
 			currentDocDir: docDirForTarget(targetId: baseId, fallbackDir: currentDocDir)
@@ -312,7 +312,7 @@ Class is BrowserViewModel{
 			hitsCopy:add(item: searchHits:get(index: i));
 			i: i + 1;
 		}
-		local DocTabState is st: DocTabState(
+		local DocTabState is st: (
 			kind: DocTabKind:SEARCH,
 			title: "Search: {{lastSearchQuery}}",
 			searchQuery: lastSearchQuery,
@@ -394,7 +394,7 @@ Class is BrowserViewModel{
 			}
 			i: i + 1;
 		}
-		local DocTabState is st: DocTabState(
+		local DocTabState is st: (
 			kind: DocTabKind:LINT,
 			title: BrowserStrings:LINT_TAB_TITLE,
 			lintReport: lintReport
@@ -489,7 +489,7 @@ Class is BrowserViewModel{
 		if { existing >= 0 } then {
 			activeTabIndex: existing;
 		} else {
-			local DocTabState is st: DocTabState(
+			local DocTabState is st: (
 				kind: DocTabKind:TEST_RUNNER,
 				title: BrowserStrings:UNIT_TAB_TITLE,
 				projectRoot: unitRootDir,
@@ -728,7 +728,7 @@ Class is BrowserViewModel{
 	Function of Boolean is openProjectSync(String is dirPath){
 		local String is normDir: prepareOpenDirectory(dirPath: dirPath);
 		if { normDir == '' } then { return false; }
-		local DocIndex is idx: DocIndex();
+		local DocIndex is idx: ();
 		idx:indexDirectory(dir: normDir);
 		applyCompletedIndex(completed: idx);
 		return true;

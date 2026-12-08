@@ -19,8 +19,8 @@ Class is CleoPiViewModel{
 	Int is gridWidth: 44;
 	Int is gridHeight: 20;
 
-	PiTelemetry is telemetry: PiTelemetry();
-	local PiStats is stats: PiStats();
+	PiTelemetry is telemetry: ();
+	local PiStats is stats: ();
 
 	Int is startedAtMs: 0;
 	Int is curSamples: 0;
@@ -157,7 +157,7 @@ Class is CleoPiViewModel{
 			return hits;
 		};
 
-		local Parallel is par: Parallel();
+		local Parallel is par: ();
 		local Int is totalHits: 0;
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){

@@ -46,14 +46,14 @@ Class is Lexer{
 	local [Error] is errors: [];
 
 	## Well-known names.
-	local WellKnown is names: WellKnown:init();
+	local WellKnown is names: ();
 
 	## Stateless character classification (letters, digits, case). Public
 	## for the same reason as the cursor: the digit scan loops consult it.
-	Chars is chars: Chars:init();
+	Chars is chars: ();
 
 	## Message wordings, owned by composition.
-	local ErrorText is errText: ErrorText:init();
+	local ErrorText is errText: ();
 
 	## Initializes a lexer over the given source text.
 	##
@@ -73,7 +73,7 @@ Class is Lexer{
 	##
 	## @param msg: Error description.
 	Function is addError(String is msg){
-		local Error is e: Error(message: "Line {{line}}: {{msg}}");
+		local Error is e: (message: "Line {{line}}: {{msg}}");
 		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: line, col: col);
 		errors:push(item: e);
 	}
@@ -102,7 +102,7 @@ Class is Lexer{
 			:skipWhitespaceAndComments();
 			if { pos < length } then {
 				local String is ch: source:charAt(index: pos, default: '');
-				match(when: [
+				match [
 					{ ch == '"' || ch == '\'' }: {
 						local String is triple: source:substring(start: pos, end: pos + 3);
 						if { triple == "'''" } then {
@@ -128,7 +128,7 @@ Class is Lexer{
 					else: {
 						tokens:push(item: :readSymbol());
 					}
-				]);
+				]
 			}
 		}
 		tokens:push(item: Token(kind: TokenKind:EOF, value: '', line: line, col: col));
@@ -298,7 +298,7 @@ Class is Lexer{
 		if { text == names:boolTrue() || text == 'false' } then {
 			kind: TokenKind:BOOL;
 		}
-		local Token is t: Token(kind: kind, value: text:intern(), line: startLine, col: startCol);
+		local Token is t: (kind: kind, value: text:intern(), line: startLine, col: startCol);
 		if { kw != Keyword:NONE } then {
 			t:setKeyword(kw: kw);
 		}
@@ -599,7 +599,7 @@ Class is Lexer{
 		local Operator is op: Operator:of(pair);
 		if { op != Operator:NONE } then {
 			:advance();
-			local Token is t: Token(kind: TokenKind:SYMBOL, value: pair:intern(), line: startLine, col: startCol);
+			local Token is t: (kind: TokenKind:SYMBOL, value: pair:intern(), line: startLine, col: startCol);
 			t:setOperator(op: op);
 			return t;
 		}

@@ -117,18 +117,18 @@ Class of SpecOptimizer is InlineHintPass{
 			local Int is userFields: st:fieldNames:length() - 2;
 			if { userFields < 0 } then { userFields: 0; }
 			local Int is userMethods: 0;
-			each(list: st:metaMethodNames, action: local Function(String is umName){
+			each st:metaMethodNames { (String is umName)
 				if { umName != 'init' && umName != 'toString' && umName != 'className' && umName != 'equals' && umName != 'hashCode' } then {
 					userMethods++;
 				}
-			});
+			}
 			if { userFields > 0 && userFields >= userMethods } then {
-				each(list: st:metaMethodFns, action: local Function(String is mf){
+				each st:metaMethodFns { (String is mf)
 					if { mf != '' && mf != 'null' } then { modelFnSet:set(key: mf, value: true); }
-				});
-				each(list: st:vtableFns, action: local Function(String is vf){
+				}
+				each st:vtableFns { (String is vf)
 					if { vf != '' && vf != 'null' } then { modelFnSet:set(key: vf, value: true); }
-				});
+				}
 			}
 		}
 

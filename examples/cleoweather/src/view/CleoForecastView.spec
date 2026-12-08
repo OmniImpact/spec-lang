@@ -47,7 +47,7 @@ Class is CleoForecastView{
 	## Fetches and displays the NWS forecast for the city currently selected in [vm].
 	Function is show(WeatherViewModel is vm){
 		local String is url: vm:forecastUrl();
-		local Cleo is ui: Cleo(
+		local Cleo is ui: (
 			title: ' cleoweather ',
 			titleColor: ansi(code: 255),
 			titleBgColor: ansi(code: 24),
@@ -83,11 +83,11 @@ Class is CleoForecastView{
 			body: local Function(ThreadScope is scope){
 				ui:start(scope: scope);
 				local Task of HttpResponse is fetchTask: vm:fetchForecast(scope: scope, onDone: {
-					match(when: [
+					match [
 						{ vm:fetchError != '' }: { statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'failed'); },
 						{ !vm:report:isOk() }:   { statusSec:resolveSlot(index: reqSlot, badge: '✖', text: url, color: ansi(code: 203), rightText: 'parse error'); },
 						else:                    { statusSec:resolveSlot(index: reqSlot, badge: '●', text: url, color: ansi(code: 82), rightText: "HTTP {{vm:httpStatusCode}}"); }
-					]);
+					]
 					renderPeriods(fcSec: fcSec, vm: vm);
 				});
 				fetchTask:await();

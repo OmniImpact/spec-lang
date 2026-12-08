@@ -10,9 +10,9 @@ Class of LineStyle is BorderStyleBox{
 
 	Float is radiusPt: 0.0;
 	Boolean is hasRadius: false;
-	ShadowStyle is shadow: ShadowStyle(specified: false);
+	ShadowStyle is shadow: (specified: false);
 	Boolean is hasShadow: false;
-	ShadowStyle is innerShadow: ShadowStyle(inset: true, specified: false);
+	ShadowStyle is innerShadow: (inset: true, specified: false);
 	Boolean is hasInnerShadow: false;
 
 	## Initializes a new [BorderStyleBox] instance with [widthPt], [color].

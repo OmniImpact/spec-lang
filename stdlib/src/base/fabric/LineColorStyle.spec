@@ -8,11 +8,11 @@ Class is LineColorStyle{
 		['base', 'fabric', Color]
 	];
 
-	Color is lineColor: Color(r: 120, g: 130, b: 150);
+	Color is lineColor: (r: 120, g: 130, b: 150);
 	Boolean is hasColor: false;
 
 	## Initializes a new [LineColorStyle] instance with [color].
-	replace Function is init(Color is color: Color(r: 0, g: 0, b: 0, a: 0), Boolean is hasColor: false){
+	replace Function is init(Color is color: (r: 0, g: 0, b: 0, a: 0), Boolean is hasColor: false){
 		if { hasColor || color:alpha() > 0 } then {
 			lineColor: color;
 			:hasColor: true;

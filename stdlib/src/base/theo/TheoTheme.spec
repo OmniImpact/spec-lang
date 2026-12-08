@@ -27,5 +27,5 @@ Class is TheoTheme{
 	TheoColor is buttonHoverBg: TheoColor:ansi(code: 242);
 	TheoColor is scrollTrackColor: TheoColor:ansi(code: 240);
 	TheoColor is scrollThumbColor: TheoColor:ansi(code: 250);
-	SyntaxTheme is syntaxTheme: SyntaxTheme();
+	SyntaxTheme is syntaxTheme: ();
 }

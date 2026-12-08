@@ -20,7 +20,7 @@ Class of Instrument is PluckInstrument{
 	Function of Vector is makeNoiseDelayLine(Float is freqHz, Int is rate){
 		local Int is delayLen: toInt(value: round(value: toFloat(value: rate) / freqHz));
 		if { delayLen < 2 } then { delayLen: 2; }
-		local Vector is dl: Vector(length: delayLen);
+		local Vector is dl: (length: delayLen);
 		times delayLen { (Int is i)
 			seed: (seed * 1103515245 + 12345) % 2147483647;
 			if { seed < 0 } then { seed: -seed; }

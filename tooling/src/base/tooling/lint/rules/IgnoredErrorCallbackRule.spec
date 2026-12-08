@@ -45,14 +45,14 @@ Class of LintRule is IgnoredErrorCallbackRule{
 	}
 
 	local Function is checkCallExpr(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name != 'fileRemove' && cd:name != 'fileDelete' } then {
 					local Int is ai: 0;
 					while { ai < cd:args:length() } {
 						local NamedArg is arg: cd:args:get(index: ai);
 						if { arg:name == 'onError' } then {
-							match(on: arg:value, when: [
+							match arg:value when [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									if { body:length() == 0 } then {
 										local Int is ln: if({ expr:line > 0 }, { expr:line }, { currentLine });
@@ -63,24 +63,24 @@ Class of LintRule is IgnoredErrorCallbackRule{
 										));
 									}
 								}
-							], default: {});
+							] default {}
 						}
 						ai++;
 					}
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
 		local Int is prevLine: currentLine;
 		if { stmt:line > 0 } then { currentLine: stmt:line; }
 		if { currentMethod != 'destroy' && currentMethod != 'close' } then {
-			match(on: stmt, when: [
+			match stmt when [
 				Statement:Expr: local Function(Expression is e){
 					checkCallExpr(expr: e, issues: issues);
 				}
-			], default: {});
+			] default {}
 		}
 		traverseStatement(stmt: stmt, issues: issues);
 		currentLine: prevLine;

@@ -378,7 +378,7 @@ Class is Xml{
 
 	## Parses strict XML [input], returning `Result:Ok(XmlNode)` or `Result:Err(SpecError of XmlError)`.
 	Function of Result[XmlNode, XmlError] is parse(String is input){
-		local SpecError of XmlError is failErr: SpecError(kind: XmlError:SYNTAX_ERROR, description: '');
+		local SpecError of XmlError is failErr: (kind: XmlError:SYNTAX_ERROR, description: '');
 		local XmlNode is root: try(
 			body: local Function of XmlNode(){
 				return parseInternal(input: input, isHtml: false);

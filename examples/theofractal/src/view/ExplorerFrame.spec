@@ -11,14 +11,14 @@ Class of Frame is ExplorerFrame{
 		['theofractal', 'view', [FractalCanvas, HelpDialog]]
 	];
 
-	ExplorerViewModel is vm: ExplorerViewModel();
-	FocusTarget is quitFocus: FocusTarget();
-	FocusTarget is fractalFocus: FocusTarget(initial: true);
-	FocusTarget is themeFocus: FocusTarget();
-	FocusTarget is aaFocus: FocusTarget();
-	FocusTarget is rotateFocus: FocusTarget();
-	FocusTarget is helpFocus: FocusTarget();
-	FocusTarget is helpCloseFocus: FocusTarget(initial: true);
+	ExplorerViewModel is vm: ();
+	FocusTarget is quitFocus: ();
+	FocusTarget is fractalFocus: (initial: true);
+	FocusTarget is themeFocus: ();
+	FocusTarget is aaFocus: ();
+	FocusTarget is rotateFocus: ();
+	FocusTarget is helpFocus: ();
+	FocusTarget is helpCloseFocus: (initial: true);
 
 	Array of Dropdown is fractalPickers: Array();
 	Array of Dropdown is themePickers: Array();
@@ -28,7 +28,7 @@ Class of Frame is ExplorerFrame{
 	Array of Panel is bottomPanels: Array();
 	Array of Overlay is helpOverlays: Array();
 
-	replace Function is init(ExplorerViewModel is vm: ExplorerViewModel()){
+	replace Function is init(ExplorerViewModel is vm: ()){
 		:vm: vm;
 		vm:onRenderChanged: {
 			syncRotateSwitch();
@@ -89,7 +89,7 @@ Class of Frame is ExplorerFrame{
 				onClick: { :vm:openHelp(); }
 			)
 		]);
-		local Overlay is hOv: Overlay(
+		local Overlay is hOv: (
 			closeOnEsc: true,
 			closeOnBackdrop: true,
 			onClose: { :vm:closeHelp(); },
@@ -128,7 +128,7 @@ Class of Frame is ExplorerFrame{
 	}
 
 	replace Function of Widget is ui(){
-		local Panel is bottomPanel: Panel(
+		local Panel is bottomPanel: (
 			border: true,
 			padX: 1,
 			padY: 0,

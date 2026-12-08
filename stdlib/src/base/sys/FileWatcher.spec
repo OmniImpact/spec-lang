@@ -23,7 +23,7 @@ Class is FileWatcher{
 	Int is fallbackPollMs: 500;
 	Boolean is forceFallback: false;
 	Array of String is ignoreDirs: Array(['.git', 'bin', '.cache']);
-	Emitter is onChange: Emitter();
+	Emitter is onChange: ();
 	FileWatchBackend is activeBackend: FileWatchBackend:FALLBACK;
 
 	local Int is watchHandle: 0;
@@ -146,7 +146,7 @@ Class is FileWatcher{
 			if { forceAll || (nowMs - lastMs) >= debounceMs } then {
 				local Int is kCode: pendingKind:get(key: p, default: 1);
 				local FileInfo is info: Dir:fileInfo(path: p);
-				local FileWatchEvent is ev: FileWatchEvent(
+				local FileWatchEvent is ev: (
 					path: p,
 					kind: :kindFromCode(code: kCode),
 					backend: activeBackend,
@@ -169,7 +169,7 @@ Class is FileWatcher{
 
 	## Subscribes [handler] (`Function(FileWatchEvent is ev)`) to coalesced file change events.
 	Function of Collector is subscribe(Function is handler){
-		local FileWatchCollector is col: FileWatchCollector(handler: handler);
+		local FileWatchCollector is col: (handler: handler);
 		return onChange:attach(collector: col);
 	}
 
@@ -283,7 +283,7 @@ Class is FileWatcher{
 	## Starts watching and spawns the background polling loop inside [scope]. Call [stop] to terminate.
 	Function of Task of Void is startAsync(ThreadScope is scope){
 		:start();
-		local ReadOnly of FileWatcher is roWatcher: ReadOnly(value: :);
+		local ReadOnly of FileWatcher is roWatcher: (value: :);
 		return scope:spawn(task: local Function(){
 			local FileWatcher is w: roWatcher:get();
 			while { !w:stopRequested } {

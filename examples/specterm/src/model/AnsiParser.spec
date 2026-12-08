@@ -10,7 +10,7 @@ Class is AnsiParser{
 	];
 
 	AnsiParseState is state: AnsiParseState:NORMAL;
-	TerminalPalette is palette: TerminalPalette();
+	TerminalPalette is palette: ();
 	String is csiBuf: '';
 	String is oscBuf: '';
 	String is utf8Pending: '';
@@ -28,9 +28,9 @@ Class is AnsiParser{
 				utf8Pending: data:substring(start: i, end: n);
 				return;
 			}
-			match(on: state, when: [
+			match state when [
 				AnsiParseState:NORMAL: {
-					match(when: [
+					match [
 						{ cp == 27 }: { state: AnsiParseState:ESC; },
 						{ cp == 13 }: { buf:carriageReturn(); },
 						{ cp == 10 }: { buf:newline(); },
@@ -38,10 +38,10 @@ Class is AnsiParser{
 						{ cp == 9 }: { buf:tab(); },
 						{ cp < 32 || cp == 127 }: {},
 						else: { buf:putChar(ch: data:substring(start: i, end: i + step)); }
-					]);
+					]
 				},
 				AnsiParseState:ESC: {
-					match(when: [
+					match [
 						{ cp == 91 }: { state: AnsiParseState:CSI; csiBuf: ''; },
 						{ cp == 93 }: { state: AnsiParseState:OSC; oscBuf: ''; },
 						{ cp == 40 || cp == 41 || cp == 42 || cp == 43 || cp == 35 }: {
@@ -50,7 +50,7 @@ Class is AnsiParser{
 						{ cp == 55 }: { buf:saveCursor(); state: AnsiParseState:NORMAL; },
 						{ cp == 56 }: { buf:restoreCursor(); state: AnsiParseState:NORMAL; },
 						else: { state: AnsiParseState:NORMAL; }
-					]);
+					]
 				},
 				AnsiParseState:ESC_INTERMEDIATE: {
 					state: AnsiParseState:NORMAL;
@@ -65,7 +65,7 @@ Class is AnsiParser{
 					}
 				},
 				AnsiParseState:OSC: {
-					match(when: [
+					match [
 						{ cp == 7 }: {
 							dispatchOsc(raw: oscBuf, buf: buf);
 							state: AnsiParseState:NORMAL;
@@ -73,14 +73,14 @@ Class is AnsiParser{
 						},
 						{ cp == 27 }: { state: AnsiParseState:OSC_ESC; },
 						else: { oscBuf: "{{oscBuf}}{{data:substring(start: i, end: i + step)}}"; }
-					]);
+					]
 				},
 				AnsiParseState:OSC_ESC: {
 					if { cp == 92 } then { dispatchOsc(raw: oscBuf, buf: buf); }
 					state: AnsiParseState:NORMAL;
 					oscBuf: '';
 				}
-			]);
+			]
 			i: i + step;
 		}
 	}
@@ -137,7 +137,7 @@ Class is AnsiParser{
 			local Boolean is enable: finalByte == 104;
 			local Boolean is disable: finalByte == 108;
 			if { !enable && !disable } then { return; }
-			match(when: [
+			match [
 				{ p0 == 25 }: { buf:cursorVisible: enable; },
 				{ p0 == 1049 || p0 == 47 }: {
 					if { enable } then { buf:enterAltScreen(); } else { buf:leaveAltScreen(); }
@@ -149,12 +149,12 @@ Class is AnsiParser{
 				},
 				{ p0 == 1006 }: { buf:mouseSgr: enable; },
 				else: {}
-			]);
+			]
 			return;
 		}
 
 		local Int is count: if({ p0 > 0 }, { p0 }, { 1 });
-		match(when: [
+		match [
 			{ finalByte == 104 && p0 == 4 }: { buf:insertMode: true; },
 			{ finalByte == 108 && p0 == 4 }: { buf:insertMode: false; },
 			{ finalByte == 109 }: { applySgr(nums: nums, buf: buf); },
@@ -181,7 +181,7 @@ Class is AnsiParser{
 			{ finalByte == 117 }: { buf:restoreCursor(); },
 			{ finalByte == 83 }: { repeat count { buf:scrollUp(); } },
 			else: {}
-		]);
+		]
 	}
 
 	local Function of Int is applyOneSgr(Array of Int is nums, Int is idx, TerminalBuffer is buf){

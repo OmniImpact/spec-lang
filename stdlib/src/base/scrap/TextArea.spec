@@ -24,21 +24,21 @@ Class of Node is TextArea{
 	Int is selAnchor: 0;
 	Int is scrollY: 0;
 	Int is maxScrollY: 0;
-	local ScrollPhysics is scrollPhys: ScrollPhysics();
+	local ScrollPhysics is scrollPhys: ();
 	Boolean is focused: false;
 	Boolean is hovered: false;
 	Boolean is borderless: false;
 	Boolean is borderEffect: true;
 	Function is onChange: local Function(String is next){};
 
-	TextCursor is caret: TextCursor();
+	TextCursor is caret: ();
 	Boolean is caretVisible: true;
 	local Int is lastClickMs: 0;
 	local Int is clickStreak: 0;
 	local Int is lastClickPos: -1;
 	local Boolean is selectingDrag: false;
-	local Time is clock: Time();
-	UndoHistory is history: UndoHistory(maxSteps: 100);
+	local Time is clock: ();
+	UndoHistory is history: (maxSteps: 100);
 
 	## Initializes a new [TextArea] instance with [text], [placeholder], [minLines], [minWidthPt], ....
 	replace Function is init(

@@ -12,8 +12,8 @@ Class is TermRenamePopover{
 		['specterm', 'util', TermStrings]
 	];
 
-	Popover is popover: Popover();
-	TextInput is input: TextInput();
+	Popover is popover: ();
+	TextInput is input: ();
 	Int is targetIndex: -1;
 	Function is onRename: local Function(Int is _idx, String is _name){};
 	Function is onClose: local Function(){};
@@ -48,7 +48,7 @@ Class is TermRenamePopover{
 			onSubmit: local Function(String is _val){ commitRename(); }
 		);
 
-		local Row is btnRow: Row(
+		local Row is btnRow: (
 			gapPt: 6.0,
 			flexFlags: Array([true, false, false]),
 			children: Array([
@@ -58,7 +58,7 @@ Class is TermRenamePopover{
 			])
 		);
 
-		local Column is content: Column(
+		local Column is content: (
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
 			children: Array([

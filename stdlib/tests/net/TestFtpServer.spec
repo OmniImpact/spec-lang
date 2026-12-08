@@ -5,21 +5,21 @@ Class of SpecUnitTest is TestFtpServer{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'struct', Array],
-		['base', 'net', [Socket, NetError, FtpServer]],
+		['base', 'net', [Socket, FtpServer]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
 	];
 
 	local Function of Int is parsePasvPort(String is reply){
 		local Int is lp: reply:indexOf(search: '(', default: -1);
 		local Int is rp: reply:indexOf(search: ')', default: -1);
-		if({ lp < 0 || rp <= lp }, { return -1; });
+		if { lp < 0 || rp <= lp } then { return -1; }
 		local String is inside: reply:substring(start: lp + 1, end: rp);
 		local Array of String is parts: inside:split(delimiter: ',');
-		if({ parts:length() < 6 }, { return -1; });
+		if { parts:length() < 6 } then { return -1; }
 		local Int is p1: parts:get(index: 4, default: '0'):parseInt(default: 0);
 		local Int is p2: parts:get(index: 5, default: '0'):parseInt(default: 0);
 		return p1 * 256 + p2;
@@ -29,7 +29,7 @@ Class of SpecUnitTest is TestFtpServer{
 		local String is root: Uri:systemTempDir() . '/spec_ftp_test_' . (Process:getPid() as String);
 		Process:execute(command: 'mkdir', args: Array(['-p', root]));
 
-		local FtpServer is srv: FtpServer:init(rootDir: root, pasvHost: '127.0.0.1', timeoutMs: 5000);
+		local FtpServer is srv: (rootDir: root, pasvHost: '127.0.0.1', timeoutMs: 5000);
 		srv:setCredentials(username: 'alice', password: 'secret');
 		Assert:isTrue(srv:listen(host: '127.0.0.1', port: 0));
 		local Int is port: srv:localPort();
@@ -42,7 +42,7 @@ Class of SpecUnitTest is TestFtpServer{
 		local Boolean is sizeOk: false;
 		local Boolean is deleOk: false;
 
-		local ReadOnly of FtpServer is roSrv: ReadOnly(value: srv);
+		local ReadOnly of FtpServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
@@ -50,7 +50,7 @@ Class of SpecUnitTest is TestFtpServer{
 					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
-					local Socket is c: Socket:init():connect(host: '127.0.0.1', port: port, timeoutMs: 5000);
+					local Socket is c: Socket():connect(host: '127.0.0.1', port: port, timeoutMs: 5000);
 					c:setTimeout(timeoutMs: 5000);
 					local String is greet: c:receiveString(maxBytes: 1024);
 					Assert:isTrue(greet:startsWith(prefix: '220'));
@@ -79,7 +79,7 @@ Class of SpecUnitTest is TestFtpServer{
 					local Int is dp1: :parsePasvPort(reply: pasv1);
 					c:sendString(text: "STOR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
-					local Socket is d1: Socket:init():connect(host: '127.0.0.1', port: dp1, timeoutMs: 5000);
+					local Socket is d1: Socket():connect(host: '127.0.0.1', port: dp1, timeoutMs: 5000);
 					d1:sendString(text: 'ftp-payload-123');
 					d1:close();
 					c:receiveString(maxBytes: 1024);
@@ -94,7 +94,7 @@ Class of SpecUnitTest is TestFtpServer{
 					local Int is dp2: :parsePasvPort(reply: c:receiveString(maxBytes: 1024));
 					c:sendString(text: "LIST\r\n");
 					c:receiveString(maxBytes: 1024);
-					local Socket is d2: Socket:init():connect(host: '127.0.0.1', port: dp2, timeoutMs: 5000);
+					local Socket is d2: Socket():connect(host: '127.0.0.1', port: dp2, timeoutMs: 5000);
 					listOut: d2:receiveString(maxBytes: 4096);
 					d2:close();
 					c:receiveString(maxBytes: 1024);
@@ -104,7 +104,7 @@ Class of SpecUnitTest is TestFtpServer{
 					local Int is dp3: :parsePasvPort(reply: c:receiveString(maxBytes: 1024));
 					c:sendString(text: "RETR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
-					local Socket is d3: Socket:init():connect(host: '127.0.0.1', port: dp3, timeoutMs: 5000);
+					local Socket is d3: Socket():connect(host: '127.0.0.1', port: dp3, timeoutMs: 5000);
 					downloaded: d3:receiveString(maxBytes: 4096);
 					d3:close();
 					c:receiveString(maxBytes: 1024);

@@ -19,7 +19,7 @@ Class is TlsClient{
 		['base', 'sys', as Mem()]
 	];
 
-	local Socket is sock: Socket:init();
+	local Socket is sock: ();
 	local Boolean is connected: false;
 	local String is lastErr: '';
 	local TlsError is lastKind: TlsError:CONNECT_FAILED;

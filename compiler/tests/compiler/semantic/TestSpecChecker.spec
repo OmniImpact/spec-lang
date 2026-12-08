@@ -57,33 +57,37 @@ Class of SpecUnitTest is TestSpecChecker{
 			local Lexer is plex: Lexer(source: fileRead(path: path, default: ''));
 			local Parser is ppar: Parser(tokens: plex:tokenize());
 			local ProgramNode is pprog: ppar:parseProgram();
-			while([Int is ci: 0], { ci < pprog:classes:length() }, {
+			local Int is ci: 0;
+			while { ci < pprog:classes:length() } {
 				all:push(item: pprog:classes:get(index: ci));
 				ci++;
-			});
+			}
 		});
 		local Lexer is lx: Lexer(source: src);
 		local Parser is p: Parser(tokens: lx:tokenize());
 		local ProgramNode is prog: p:parseProgram();
-		while([Int is ci: 0], { ci < prog:classes:length() }, {
+		local Int is ci: 0;
+		while { ci < prog:classes:length() } {
 			all:push(item: prog:classes:get(index: ci));
 			ci++;
-		});
-		while([Int is ci: 0], { ci < all:length() }, {
+		}
+		ci: 0;
+		while { ci < all:length() } {
 			local ClassInfo is c: all:get(index: ci);
 			Conditional:if(check: { c:baseClasses:length() == 0 && c:baseClass == '' && c:name != 'Any' && c:name != 'Stringable' && c:baseClass != 'Enum' }, then: {
 				c:withBaseClasses(name: c:name, baseClasses: ['Any'], members: c:members);
 			});
 			ci++;
-		});
+		}
 		prog: ProgramNode(classes: all);
 		local Array of String is msgs: Array();
 		Conditional:if(check: { p:hasErrors() }, then: {
 			local [Error] is pErrs: p:getErrors();
-			while([Int is pei: 0], { pei < pErrs:length() }, {
+			local Int is pei: 0;
+			while { pei < pErrs:length() } {
 				msgs:add(item: pErrs:get(index: pei):getMessage());
 				pei++;
-			});
+			}
 			return msgs;
 		});
 		local TypeChecker is tc: TypeChecker:init();

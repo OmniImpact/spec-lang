@@ -26,7 +26,8 @@ Class of LintRule is HeldErrorStateRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD } then {
 				local String is n: m:name;
@@ -44,6 +45,6 @@ Class of LintRule is HeldErrorStateRule{
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 	}
 }

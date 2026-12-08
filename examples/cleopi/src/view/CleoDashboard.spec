@@ -12,14 +12,14 @@ Class is CleoDashboard{
 		['cleopi', 'vm', CleoPiViewModel]
 	];
 
-	local CleoPiViewModel is vm: CleoPiViewModel();
-	local DomainGrid is grid: DomainGrid();
+	local CleoPiViewModel is vm: ();
+	local DomainGrid is grid: ();
 
-	local Cleo is ui: Cleo();
-	local CleoSection is domainSec: CleoSection();
-	local CleoSection is wSec: CleoSection();
-	local CleoSection is sSec: CleoSection();
-	local CleoSection is pSec: CleoSection();
+	local Cleo is ui: ();
+	local CleoSection is domainSec: ();
+	local CleoSection is wSec: ();
+	local CleoSection is sSec: ();
+	local CleoSection is pSec: ();
 	local [Int] is domainSlots: [];
 	local Int is wBarSlot: 0;
 	local Int is estSlot: 0;

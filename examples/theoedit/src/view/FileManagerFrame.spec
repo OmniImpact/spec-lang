@@ -14,10 +14,10 @@ Class of Frame is FileManagerFrame{
 
 	FileManagerViewModel is vm;
 
-	FocusTarget is listFocus: FocusTarget(initial: true);
-	FocusTarget is inputFocus: FocusTarget();
-	FocusTarget is okFocus: FocusTarget();
-	FocusTarget is cancelFocus: FocusTarget();
+	FocusTarget is listFocus: (initial: true);
+	FocusTarget is inputFocus: ();
+	FocusTarget is okFocus: ();
+	FocusTarget is cancelFocus: ();
 
 	replace Function is init(FileManagerViewModel is vm){
 		:vm: vm;

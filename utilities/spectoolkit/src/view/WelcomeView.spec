@@ -10,9 +10,9 @@ Class of SuitView is WelcomeView{
 		['spectoolkit', 'util', [BrowserIcons, BrowserStrings]]
 	];
 
-	Node is rootNode: Node();
-	Column is recentCol: Column(gapPt: 4.0, crossAlign: Align:STRETCH);
-	Label is recentHeader: Label(text: BrowserStrings:RECENT_PROJECTS_HEADER, bold: true, muted: true);
+	Node is rootNode: ();
+	Column is recentCol: (gapPt: 4.0, crossAlign: Align:STRETCH);
+	Label is recentHeader: (text: BrowserStrings:RECENT_PROJECTS_HEADER, bold: true, muted: true);
 
 	local Function of Button is makeRecentButton(String is dirPath, Function is onPickRecent){
 		return Button(
@@ -53,8 +53,8 @@ Class of SuitView is WelcomeView{
 		Function is onOpenProject,
 		Function is onPickRecent
 	){
-		local WelcomeView is out: WelcomeView();
-		local Button is openBtn: Button(
+		local WelcomeView is out: ();
+		local Button is openBtn: (
 			label: BrowserStrings:BTN_OPEN_PROJECT,
 			selected: true,
 			padXPt: 20.0,
@@ -62,13 +62,13 @@ Class of SuitView is WelcomeView{
 			onClick: onOpenProject
 		);
 
-		local ScrollView is recentScroll: ScrollView(
+		local ScrollView is recentScroll: (
 			child: out:recentCol,
 			showEndCaps: false,
 			showJumpButtons: false
 		);
 
-		local Column is cardCol: Column(
+		local Column is cardCol: (
 			gapPt: 10.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([false, false, false, false, false, false, true]),
@@ -100,7 +100,7 @@ Class of SuitView is WelcomeView{
 			])
 		);
 
-		local Panel is card: Panel(
+		local Panel is card: (
 			child: cardCol,
 			widthPt: 480.0,
 			heightPt: 420.0,

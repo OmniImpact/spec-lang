@@ -148,7 +148,7 @@ Class of SpecOptimizer is ArcPeepholePass{
 		i: 0;
 		while { i < n } {
 			local IrInst is inst: blk:insts:get(index: i);
-			match(on: inst, when: [
+			match inst when [
 				IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 					if { nullRegs:has(key: val) } then {
 						nullSlots:set(key: slot, value: true);
@@ -172,7 +172,7 @@ Class of SpecOptimizer is ArcPeepholePass{
 					}
 				},
 				else: { }
-			]);
+			]
 			i++;
 		}
 

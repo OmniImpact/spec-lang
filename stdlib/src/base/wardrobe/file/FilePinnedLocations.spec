@@ -25,7 +25,7 @@ Class is FilePinnedLocations{
 
 	## Computes/returns config path (`String`).
 	Function of String is configPath(){
-		local Uri is u: Uri();
+		local Uri is u: ();
 		local String is appDir: u:appConfigDir(appName: 'spec');
 		if { Dir():isDir(path: appDir) } then {
 			return appDir . '/pinned.json';
@@ -150,11 +150,11 @@ Class is FilePinnedLocations{
 			addDefaults();
 			return;
 		}
-		local Json is j: Json();
+		local Json is j: ();
 		local Array is arr: Array();
-		match(on: j:parseArrayResult(text: raw), when: [
+		match j:parseArrayResult(text: raw) when [
 			Result:Ok: local Function(Array is v){ arr: v; }
-		], default: {});
+		] default {}
 		local Int is i: 0;
 		while { i < arr:length() } {
 			local Map of Any is obj: j:getObjectAt(arr: arr, index: i);
@@ -172,7 +172,7 @@ Class is FilePinnedLocations{
 
 	## Executes save.
 	Function is save(){
-		local Json is j: Json();
+		local Json is j: ();
 		local Array of String is entries: Array();
 		local Int is i: 0;
 		while { i < paths:length() } {

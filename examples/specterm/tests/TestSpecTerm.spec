@@ -21,8 +21,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies TerminalBuffer writing, wrapping, scrollback, erase, and resize.
 	Function is testTerminalBufferWrapScrollAndResize(){
-		local TerminalBuffer is buf: TerminalBuffer(cols: 6, rows: 3);
-		local AnsiParser is parser: AnsiParser();
+		local TerminalBuffer is buf: (cols: 6, rows: 3);
+		local AnsiParser is parser: ();
 		parser:feed(chunk: "123456AB\r\nLine2\r\nLine3\r\nLine4", buf: buf);
 
 		Assert:isTrue(buf:scrollback:length() >= 1);
@@ -43,15 +43,15 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies AnsiParser handles SGR colors (16/256/RGB), cursor moves, erase, and OSC title.
 	Function is testAnsiParserSgrCursorAndOsc(){
-		local TerminalBuffer is buf: TerminalBuffer(cols: 40, rows: 10);
-		local AnsiParser is parser: AnsiParser();
+		local TerminalBuffer is buf: (cols: 40, rows: 10);
+		local AnsiParser is parser: ();
 		local String is esc: String:fromCodePoint(code: 27);
 		local String is bel: String:fromCodePoint(code: 7);
 
 		parser:feed(chunk: "{{esc}}]2;SpecShell{{bel}}{{esc}}[1;31mRed{{esc}}[0m {{esc}}[38;2;10;20;30mRGB{{esc}}[0m", buf: buf);
 		Assert:areEqualString('SpecShell', buf:title);
 		Assert:areEqualString('Red RGB', buf:rowText(rowIdx: 0));
-		local TerminalPalette is pal: TerminalPalette();
+		local TerminalPalette is pal: ();
 		local TerminalCell is redCell: buf:screen:get(index: 0):get(index: 0);
 		Assert:isTrue(redCell:bold);
 		Assert:areEqualInt(pal:ansi16(idx: 1), redCell:fgArgb);
@@ -66,7 +66,7 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies POSIX Pty spawns a real shell command, captures output, resizes, and closes cleanly.
 	Function is testPtySpawnReadWriteAndClose(){
-		local Pty is pty: Pty();
+		local Pty is pty: ();
 		local Boolean is ok: pty:spawn(
 			command: '/bin/sh',
 			args: Array(['-c', 'echo hello_specterm_pty']),
@@ -93,9 +93,9 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies TerminalView measures, arranges, paints, and handles scroll events cleanly.
 	Function is testTerminalViewMeasurePaintAndEvents(){
-		local TerminalViewModel is vm: TerminalViewModel();
+		local TerminalViewModel is vm: ();
 		vm:parser:feed(chunk: "Welcome to SpecTerm\r\n> ", buf: vm:buffer);
-		local TerminalView is tv: TerminalView(vm: vm);
+		local TerminalView is tv: (vm: vm);
 		tv:viewportH: 400;
 		local Size is sz: tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 400));
 		Assert:areEqualInt(640, sz:width);
@@ -105,8 +105,8 @@ Class of SpecUnitTest is TestSpecTerm{
 		Assert:isTrue(vm:buffer:cols >= 40);
 		Assert:isTrue(vm:buffer:rows >= 15);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 640, height: 400);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 640, height: 400);
+		local DrawContext is ctx: (canvas: canvas);
 		tv:paint(ctx: ctx);
 		# Overwrite-mode cursor (solid block) paints cleanly too
 		tv:overwriteMode: true;
@@ -124,8 +124,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies multi-byte UTF-8 box-drawing characters occupy one cell each without corruption.
 	Function is testUtf8BoxDrawingAndInsertDeleteEditing(){
-		local TerminalBuffer is buf: TerminalBuffer(cols: 20, rows: 5);
-		local AnsiParser is parser: AnsiParser();
+		local TerminalBuffer is buf: (cols: 20, rows: 5);
+		local AnsiParser is parser: ();
 		local String is esc: String:fromCodePoint(code: 27);
 
 		# 5 UTF-8 box characters must advance cursorCol by exactly 5 (not 15 bytes)
@@ -145,12 +145,12 @@ Class of SpecUnitTest is TestSpecTerm{
 	## Verifies TermSettingsStore theme/scale/font persistence and TermMenuBar construction.
 	Function is testSettingsStoreAndMenuBar(){
 		local String is tmpPath: '/tmp/test_specterm_settings.json';
-		local TermSettingsStore is store: TermSettingsStore(overridePath: tmpPath);
+		local TermSettingsStore is store: (overridePath: tmpPath);
 		store:saveThemePreset(preset: ThemePreset:LIGHT);
 		store:saveUiScale(scale: 1.5);
 		store:saveFontPt(pt: 16.0);
 
-		local TermSettingsStore is reloaded: TermSettingsStore(overridePath: tmpPath);
+		local TermSettingsStore is reloaded: (overridePath: tmpPath);
 		reloaded:loadAll();
 		Assert:isTrue(reloaded:currentThemePreset() == ThemePreset:LIGHT);
 		Assert:isTrue(reloaded:uiScale > 1.49 && reloaded:uiScale < 1.51);
@@ -176,8 +176,8 @@ Class of SpecUnitTest is TestSpecTerm{
 	## Verifies Cleo --pretty live frame rendering: synchronized output, cursor-up rewind,
 	## eraseLine, 256-color fg+bg, dim SGR, ESC(B charset designation, and split UTF-8 chunks.
 	Function is testCleoPrettyLiveFrameUpdates(){
-		local TerminalBuffer is buf: TerminalBuffer(cols: 20, rows: 10);
-		local AnsiParser is parser: AnsiParser();
+		local TerminalBuffer is buf: (cols: 20, rows: 10);
+		local AnsiParser is parser: ();
 		local String is esc: String:fromCodePoint(code: 27);
 
 		# Frame 1: 4-line Cleo box (width 20) with sync-update, 256-color fg+bg, dim, and ESC(B
@@ -207,8 +207,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies alternate screen buffer (?1049h/?1049l) and save/restore cursor (ESC 7/8).
 	Function is testAltScreenEnterLeaveAndSaveRestoreCursor(){
-		local TerminalBuffer is buf: TerminalBuffer(cols: 30, rows: 6);
-		local AnsiParser is parser: AnsiParser();
+		local TerminalBuffer is buf: (cols: 30, rows: 6);
+		local AnsiParser is parser: ();
 		local String is esc: String:fromCodePoint(code: 27);
 
 		parser:feed(chunk: "MainLine0\r\nMainLine1", buf: buf);
@@ -235,10 +235,10 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies ScrollView integration: full content height, touchpad scrolling, and snap-to-bottom.
 	Function is testTerminalViewScrollViewAndTouchpad(){
-		local TerminalViewModel is vm: TerminalViewModel();
-		local TerminalView is tv: TerminalView(vm: vm);
+		local TerminalViewModel is vm: ();
+		local TerminalView is tv: (vm: vm);
 		tv:viewportH: 300;
-		local ScrollView is sv: ScrollView(
+		local ScrollView is sv: (
 			child: tv,
 			compact: true,
 			showEndCaps: true,
@@ -268,8 +268,8 @@ Class of SpecUnitTest is TestSpecTerm{
 		Assert:isTrue(sv:onEvent(ev: InputEvent:PointerAxis(axis: 0, delta: -40, precise: true)));
 		Assert:isTrue(sv:scrollY < bottomY);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 640, height: 300);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 640, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
 		tv:viewportTopY: sv:bounds:y;
 		sv:paint(ctx: ctx);
 		canvas:dispose();
@@ -277,8 +277,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies Ctrl control-code forwarding (e.g. Ctrl+C, Ctrl+Q) and SGR mouse reporting for TUI apps.
 	Function is testCtrlSequencesAndSgrMouseReporting(){
-		local TerminalViewModel is vm: TerminalViewModel();
-		local TerminalView is tv: TerminalView(vm: vm);
+		local TerminalViewModel is vm: ();
+		local TerminalView is tv: (vm: vm);
 		tv:viewportH: 300;
 		tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 300));
 		tv:arrange(bounds: Rect(x: 0, y: 0, width: 640, height: 300));
@@ -335,18 +335,18 @@ Class of SpecUnitTest is TestSpecTerm{
 
 		# Geometric box-drawing & block-element painting
 		vm:parser:feed(chunk: "╭─╮\r\n│█│\r\n╰─╯", buf: vm:buffer);
-		local SuitCanvas is canvas: SuitCanvas(width: 640, height: 300);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 640, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
 		tv:paint(ctx: ctx);
 		canvas:dispose();
 	}
 
 	## Verifies standalone TabBar, TermRenamePopover, full-height layout, and TermStatusBar toggles.
 	Function is testStatusBarAndFullHeightTabbedLayout(){
-		local TermTab is tab1: TermTab(title: 'Shell 1', vm: TerminalViewModel());
-		local TermTab is tab2: TermTab(title: 'Shell 2', vm: TerminalViewModel());
+		local TermTab is tab1: (title: 'Shell 1', vm: TerminalViewModel());
+		local TermTab is tab2: (title: 'Shell 2', vm: TerminalViewModel());
 		tab2:scroll:visible: false;
-		local TabBar is tb: TabBar(
+		local TabBar is tb: (
 			tabs: Array([tab1:title, tab2:title]),
 			selectedIndex: 0,
 			closable: true,
@@ -354,7 +354,7 @@ Class of SpecUnitTest is TestSpecTerm{
 		);
 		local Int is renamedIdx: -1;
 		local String is renamedTitle: '';
-		local TermRenamePopover is pop: TermRenamePopover(
+		local TermRenamePopover is pop: (
 			anchor: tb as Node,
 			onRename: local Function(Int is idx, String is nextTitle){
 				renamedIdx: idx;
@@ -362,7 +362,7 @@ Class of SpecUnitTest is TestSpecTerm{
 			},
 			onClose: {}
 		);
-		local ZStack is host: ZStack(children: Array([tab1:scroll as Node, tab2:scroll as Node]));
+		local ZStack is host: (children: Array([tab1:scroll as Node, tab2:scroll as Node]));
 		local TermStatusBar is sb: TermStatusBar:build(
 			onToggleScrollLock: { tab1:scrollLocked: !tab1:scrollLocked; },
 			onToggleInsertMode: { tab1:vm:buffer:insertMode: !tab1:vm:buffer:insertMode; }
@@ -377,7 +377,7 @@ Class of SpecUnitTest is TestSpecTerm{
 			onAbout: {}
 		);
 
-		local Column is rootCol: Column(gapPt: 0.0, crossAlign: Align:STRETCH);
+		local Column is rootCol: (gapPt: 0.0, crossAlign: Align:STRETCH);
 		rootCol:addChildFlex(child: mb:menuBar as Node, expand: false);
 		rootCol:addChildFlex(child: pop:popover as Node, expand: false);
 		rootCol:addChildFlex(child: host as Node, expand: true);

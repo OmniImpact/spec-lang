@@ -25,7 +25,7 @@ Class of LintRule is BlankLinesRule{
 		local Int is lineNum: 0;
 		local Int is blankRun: 0;
 		local Boolean is reportedRun: false;
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Array of String is srcLines: source:lines();
 
 		srcLines:each(action: local Function(String is line){

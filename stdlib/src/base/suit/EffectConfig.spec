@@ -12,7 +12,7 @@ Class is EffectConfig{
 	Float is saturationShift: 0.0;
 	Float is tintShiftDeg: 0.0;
 	Float is glowBoostPt: 0.0;
-	Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0);
+	Color is accentColor: (r: 0, g: 0, b: 0, a: 0);
 
 	## True when this effect has no visual adjustments.
 	Function of Boolean is isIdentity(){

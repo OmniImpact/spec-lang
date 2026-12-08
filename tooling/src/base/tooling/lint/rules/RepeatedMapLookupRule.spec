@@ -22,14 +22,14 @@ Class of LintRule is RepeatedMapLookupRule{
 
 	local Function of String is identName(Expression is expr){
 		local String is res: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){ res: n; }
-		], default: {});
+		] default {}
 		return res;
 	}
 
 	local Function is collectMapCalls(Expression is expr, String is methodName, [String] is outKeys){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && cd:name == methodName && cd:args:length() >= 1 } then {
 					local String is recv: identName(expr: cd:target);
@@ -51,17 +51,17 @@ Class of LintRule is RepeatedMapLookupRule{
 			Expression:Unary: local Function(String is _op, Expression is op){
 				collectMapCalls(expr: op, methodName: methodName, outKeys: outKeys);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function of Boolean is blockHasGet(Expression is expr, String is pairKey){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				local [String] is gets: [];
 				local Int is si: 0;
 				while { si < body:length() } {
-					match(on: body:get(index: si), when: [
+					match body:get(index: si) when [
 						Statement:Expr: local Function(Expression is e){ collectMapCalls(expr: e, methodName: 'get', outKeys: gets); },
 						Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 							if { hi } then { collectMapCalls(expr: ie, methodName: 'get', outKeys: gets); }
@@ -70,7 +70,7 @@ Class of LintRule is RepeatedMapLookupRule{
 						Statement:Return: local Function(Expression is e, Boolean is he){
 							if { he } then { collectMapCalls(expr: e, methodName: 'get', outKeys: gets); }
 						}
-					], default: {});
+					] default {}
 					si++;
 				}
 				local Int is gi: 0;
@@ -79,26 +79,26 @@ Class of LintRule is RepeatedMapLookupRule{
 					gi++;
 				}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name == 'if' && cd:args:length() >= 2 } then {
 					local [String] is hasKeys: [];
-					match(on: cd:args:get(index: 0):value, when: [
+					match cd:args:get(index: 0):value when [
 						Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 							if { body:length() == 1 } then {
-								match(on: body:get(index: 0), when: [
+								match body:get(index: 0) when [
 									Statement:Expr: local Function(Expression is ce){
 										collectMapCalls(expr: ce, methodName: 'has', outKeys: hasKeys);
 									}
-								], default: {});
+								] default {}
 							}
 						}
-					], default: {});
+					] default {}
 					if { hasKeys:length() > 0 } then {
 						local Expression is thenBr: cd:args:get(index: 1):value;
 						local Int is hi: 0;
@@ -117,7 +117,7 @@ Class of LintRule is RepeatedMapLookupRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

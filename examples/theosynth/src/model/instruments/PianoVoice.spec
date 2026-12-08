@@ -9,10 +9,10 @@ Class of InstrumentVoice is PianoVoice{
 		['base', 'math', Vector]
 	];
 
-	Vector is dl1: Vector(length: 0);
+	Vector is dl1: (length: 0);
 	Int is pos1: 0;
 	Float is prev1: 0.0;
-	Vector is dl2: Vector(length: 0);
+	Vector is dl2: (length: 0);
 	Int is pos2: 0;
 	Float is prev2: 0.0;
 	Float is body: 0.0;

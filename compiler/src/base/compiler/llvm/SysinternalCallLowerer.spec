@@ -30,7 +30,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 		if { call:bareProvider:endsWith(suffix: ':sysinternal:' . domain) } then { return true; }
 		local Boolean is isPathMatch: false;
 		local Boolean is isIdentMatch: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
 				if { n >= 2 && segs:get(index: n - 1) == domain && segs:get(index: n - 2) == 'sysinternal' } then {
@@ -40,7 +40,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 			Expression:Ident: local Function(String is tn){
 				if { tn == domain } then { isIdentMatch: true; }
 			}
-		], default: {});
+		] default {}
 		if { isPathMatch } then { return true; }
 		if { domain == 'Console' || domain == 'Terminal' || domain == 'Reflection' || domain == 'Mem' } then {
 			if { isIdentMatch || call:bareProvider == domain } then { return true; }
@@ -53,7 +53,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 		local SemType is rtSem: call:target:getSemType();
 		if { rtSem:baseName() == clsName || rtSem:leafName() == clsName } then { return true; }
 		local Boolean is ok: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is tn){
 				if { tn == clsName } then { ok: true; }
 			},
@@ -62,7 +62,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 					ok: true;
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -81,7 +81,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 			return rtSem:leafName();
 		}
 		local String is res: '';
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is n){ res: n; },
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() > 0 } then {
@@ -89,7 +89,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 				}
 			},
 			Expression:FieldAccess: local Function(Expression is t, String is fn){ res: fn; }
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -163,7 +163,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 			}
 		}
 		if { cand == '' } then {
-			match(on: call:target, when: [
+			match call:target when [
 				Expression:Path: local Function([String] is segs){
 					local Int is n: segs:length();
 					if { n >= 2 && segs:get(index: n - 2) == 'sysinternal' } then {
@@ -175,7 +175,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 						cand: tn;
 					}
 				}
-			], default: {});
+			] default {}
 		}
 		if { cand == '' && (call:bareProvider == 'Console' || call:bareProvider == 'Terminal') } then {
 			cand: call:bareProvider;

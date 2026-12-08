@@ -37,13 +37,13 @@ Class is LocationLoader{
 		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: raw);
 		local Map of Any is root: Map();
 		local Boolean is ok: false;
-		match(on: rootR, when: [
+		match rootR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				root: v;
 				ok: true;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is _e){ }
-		]);
+		]
 		if { !ok } then { return out; }
 
 		local Array is statesArr: getArray(obj: root, key: 'states');

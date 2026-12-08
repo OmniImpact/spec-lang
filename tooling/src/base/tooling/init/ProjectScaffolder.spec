@@ -50,11 +50,11 @@ Class is ProjectScaffolder{
 			local Boolean is isDigit: code >= 48 && code <= 57;
 			if { isLower || isUpper || isDigit } then {
 				if { out == '' && isDigit } then { out: 'p'; }
-				match(when: [
+				match [
 					{ capNext && isLower }: { out: "{{out}}{{String:fromCharCode(code: code - 32)}}"; },
 					{ !capNext && isUpper && !isPascal }: { out: "{{out}}{{String:fromCharCode(code: code + 32)}}"; },
 					else: { out: "{{out}}{{ch}}"; }
-				]);
+				]
 				capNext: false;
 			} else {
 				capNext: true;
@@ -165,7 +165,7 @@ Class is ProjectScaffolder{
 
 	## Scaffolds a new Spec application or library at [targetPath] and returns a [ScaffoldResult].
 	Function of ScaffoldResult is scaffold(String is targetPath, Boolean is isLib: false, Boolean is force: false){
-		local ScaffoldResult is res: ScaffoldResult();
+		local ScaffoldResult is res: ();
 		res:targetPath: targetPath;
 		res:modeLabel: if({ isLib }, { 'library' }, { 'application' });
 

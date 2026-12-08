@@ -13,15 +13,15 @@ Class of SuitView is OverlaysView{
 	];
 
 	held Function of Node is build(ShowcaseViewModel is _vm){
-		local TextEmitter is toastStatusEm: TextEmitter(initial: 'Click a button to trigger a live Toast banner.');
-		local Toast is liveToast: Toast(
+		local TextEmitter is toastStatusEm: (initial: 'Click a button to trigger a live Toast banner.');
+		local Toast is liveToast: (
 			title: 'Ready',
 			message: 'This toast auto-hides after 4 seconds or when dismissed.',
 			kind: ToastKind:INFO,
 			autoHideMs: 4000,
 			onDismiss: { toastStatusEm:emit(value: 'Toast dismissed.'); }
 		);
-		local TextEmitter is popStatusEm: TextEmitter(initial: 'Popover state: closed');
+		local TextEmitter is popStatusEm: (initial: 'Popover state: closed');
 
 		ScrollView(
 			child: Padding(

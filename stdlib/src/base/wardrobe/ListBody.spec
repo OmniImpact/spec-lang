@@ -86,7 +86,7 @@ Class of Node is ListBody{
 		local Array of AnimTrack is nextOffs: Array();
 		local Int is ai: 0;
 		while { ai < n } {
-			local AnimTrack is tr: AnimTrack();
+			local AnimTrack is tr: ();
 			local Int is oldPos: ai;
 			if { ai == toIdx } then {
 				oldPos: fromIdx;

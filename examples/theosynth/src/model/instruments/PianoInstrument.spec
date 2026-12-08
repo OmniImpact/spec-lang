@@ -11,7 +11,7 @@ Class of Instrument is PianoInstrument{
 		['base', 'math', [as Math(), Vector]]
 	];
 
-	PluckInstrument is pluckBase: PluckInstrument();
+	PluckInstrument is pluckBase: ();
 
 	replace Function of Waveform is waveform(){ Waveform:PIANO }
 

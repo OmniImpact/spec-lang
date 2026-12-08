@@ -9,7 +9,7 @@ Class is RulesViewModel{
 		['theojack', 'util', RulesLoader]
 	];
 
-	RulesLoader is loader: RulesLoader();
+	RulesLoader is loader: ();
 	CardStyle is cardStyle: CardStyle:WIREFRAME;
 	[RuleItem] is items: [];
 	Function is onDone: {};

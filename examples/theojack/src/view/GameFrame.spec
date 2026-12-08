@@ -11,16 +11,16 @@ Class of Frame is GameFrame{
 		['theojack', 'view', CardView]
 	];
 
-	GameViewModel is vm: GameViewModel();
-	FocusTarget is primaryFocus: FocusTarget(initial: true);
-	FocusTarget is secondaryFocus: FocusTarget();
-	FocusTarget is doubleFocus: FocusTarget();
-	FocusTarget is homeFocus: FocusTarget();
-	FocusTarget is dialogActionFocus: FocusTarget(initial: true);
-	FocusTarget is dialogHomeFocus: FocusTarget();
+	GameViewModel is vm: ();
+	FocusTarget is primaryFocus: (initial: true);
+	FocusTarget is secondaryFocus: ();
+	FocusTarget is doubleFocus: ();
+	FocusTarget is homeFocus: ();
+	FocusTarget is dialogActionFocus: (initial: true);
+	FocusTarget is dialogHomeFocus: ();
 	Array of Overlay is resultOverlays: Array();
 
-	replace Function is init(GameViewModel is vm: GameViewModel()){
+	replace Function is init(GameViewModel is vm: ()){
 		:vm: vm;
 		vm:onStateChanged: {
 			rebuild();
@@ -68,7 +68,7 @@ Class of Frame is GameFrame{
 
 	local Function is syncResultOverlay(){
 		if { vm:isResultShown() } then {
-			local Overlay is ov: Overlay(
+			local Overlay is ov: (
 				closeOnEsc: false,
 				closeOnBackdrop: false,
 				content: resultDialog()

@@ -27,7 +27,7 @@ Class of SuitView is TestRunnerTabView{
 		BrowserWorkers is workers,
 		SuitApp is app
 	){
-		local TestRunnerViewModel is runnerVm: TestRunnerViewModel(rootDir: rootDir, suites: suites);
+		local TestRunnerViewModel is runnerVm: (rootDir: rootDir, suites: suites);
 		local Array of Array of String is tableRows: runnerVm:initialTableRows();
 		local Array of ProgressBar is suiteBars: Array();
 		local Int is i: 0;
@@ -36,20 +36,20 @@ Class of SuitView is TestRunnerTabView{
 			i: i + 1;
 		}
 
-		local Label is outputTitleLbl: Label(text: BrowserStrings:UNIT_OUTPUT_PLACEHOLDER, bold: true, wrap: true);
-		local Label is classDocLbl: Label(text: '', muted: true, wrap: true);
+		local Label is outputTitleLbl: (text: BrowserStrings:UNIT_OUTPUT_PLACEHOLDER, bold: true, wrap: true);
+		local Label is classDocLbl: (text: '', muted: true, wrap: true);
 		classDocLbl:visible: false;
-		local Column is accordionCol: Column(gapPt: 6.0, crossAlign: Align:STRETCH);
-		local ScrollView is outputScroll: ScrollView(
+		local Column is accordionCol: (gapPt: 6.0, crossAlign: Align:STRETCH);
+		local ScrollView is outputScroll: (
 			child: accordionCol,
 			compact: true,
 			showEndCaps: true,
 			showJumpButtons: false
 		);
 
-		local GridFlexH is splitPane: GridFlexH(spacingPt: 6.0, movable: true);
+		local GridFlexH is splitPane: (spacingPt: 6.0, movable: true);
 
-		local Button is closeOutBtn: Button(
+		local Button is closeOutBtn: (
 			label: BrowserStrings:BTN_CLOSE_GLYPH,
 			compact: true,
 			padXPt: 6.0,
@@ -60,7 +60,7 @@ Class of SuitView is TestRunnerTabView{
 				app:requestUiRedraw();
 			}
 		);
-		local Row is outHeaderRow: Row(
+		local Row is outHeaderRow: (
 			gapPt: 6.0,
 			crossAlign: Align:START,
 			flexFlags: Array([true, false]),
@@ -69,7 +69,7 @@ Class of SuitView is TestRunnerTabView{
 				closeOutBtn as Node
 			])
 		);
-		local Panel is headerPanel: Panel(
+		local Panel is headerPanel: (
 			child: Column(
 				gapPt: 4.0,
 				crossAlign: Align:STRETCH,
@@ -77,18 +77,18 @@ Class of SuitView is TestRunnerTabView{
 			),
 			paddingPt: 8.0
 		);
-		local Panel is resultsPanel: Panel(
+		local Panel is resultsPanel: (
 			child: outputScroll,
 			paddingPt: 6.0
 		);
-		local Column is outputPanel: Column(
+		local Column is outputPanel: (
 			gapPt: 6.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, true]),
 			children: Array([headerPanel as Node, resultsPanel as Node])
 		);
 
-		local TableView is grid: TableView(
+		local TableView is grid: (
 			columns: Array([BrowserStrings:UNIT_COL_SUITE, BrowserStrings:UNIT_COL_PROGRESS, BrowserStrings:UNIT_COL_RESULTS]),
 			colWidthsPt: Array([240.0, 140.0, 180.0]),
 			rows: tableRows,
@@ -123,7 +123,7 @@ Class of SuitView is TestRunnerTabView{
 					}, {
 						Label(text: msgText, wrap: true) as Node
 					});
-					local Accordion is acc: Accordion(
+					local Accordion is acc: (
 						title: cr:name,
 						expanded: true,
 						child: bodyNode
@@ -152,8 +152,8 @@ Class of SuitView is TestRunnerTabView{
 		splitPane:addPanel(panel: GridFlexPanel(child: grid, minSizePt: 260.0, flex: true));
 		splitPane:addPanel(panel: GridFlexPanel(child: outputPanel, minSizePt: 240.0, flex: true, visible: false));
 
-		local ProgressBar is overallBar: ProgressBar(value: 0.0, showPercent: true, minWidthPt: 160.0, heightPt: 16.0);
-		local Button is runStopBtn: Button(
+		local ProgressBar is overallBar: (value: 0.0, showPercent: true, minWidthPt: 160.0, heightPt: 16.0);
+		local Button is runStopBtn: (
 			label: BrowserStrings:UNIT_BTN_RUN,
 			compact: false,
 			padXPt: 14.0
@@ -246,14 +246,14 @@ Class of SuitView is TestRunnerTabView{
 			}
 		};
 
-		local Row is bottomControls: Row(
+		local Row is bottomControls: (
 			gapPt: 8.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([true, false]),
 			children: Array([overallBar as Node, runStopBtn as Node])
 		);
 
-		local Column is col: Column(
+		local Column is col: (
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([true, false]),

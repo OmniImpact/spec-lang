@@ -10,9 +10,9 @@ Class is HomeViewModel{
 		['theojack', 'model', [Card, CardStyle]]
 	];
 
-	Card is heroCard: Card();
-	EnumEmitter of CardStyle is cardStyle: EnumEmitter(initial: CardStyle:WIREFRAME);
-	BoolEmitter is aboutOpen: BoolEmitter(initial: false);
+	Card is heroCard: ();
+	EnumEmitter of CardStyle is cardStyle: (initial: CardStyle:WIREFRAME);
+	BoolEmitter is aboutOpen: (initial: false);
 	Int is lastCardMs: 0;
 	Function is onCardChanged: local Function(Card is _c){};
 	Function is onOpenPlay: {};

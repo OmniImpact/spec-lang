@@ -9,7 +9,7 @@ Class of Node is Center{
 	];
 
 	## Initializes a new [Center] instance with [child].
-	replace Function is init(Node is child: Node()){
+	replace Function is init(Node is child: ()){
 		addChild(child: child);
 	}
 
@@ -18,7 +18,7 @@ Class of Node is Center{
 		if { children:length() == 0 } then {
 			return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 		}
-		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
+		local Constraints is loose: (minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 		local Size is cs: children:get(index: 0):measure(c: loose);
 		return Size(width: c:clampW(w: cs:width), height: c:clampH(h: cs:height));
 	}

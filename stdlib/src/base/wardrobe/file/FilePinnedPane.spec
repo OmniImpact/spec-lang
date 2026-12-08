@@ -12,16 +12,16 @@ Class of Node is FilePinnedPane{
 		['base', 'wardrobe', 'file', FilePinnedLocations]
 	];
 
-	FilePinnedLocations is pinned: FilePinnedLocations();
+	FilePinnedLocations is pinned: ();
 	String is curDir: '.';
 	Float is widthPt: 132.0;
 	Boolean is dragOver: false;
 
 	Array of Button is itemButtons: Array();
-	Column is listCol: Column(gapPt: 3.0);
-	ScrollView is listScroll: ScrollView();
-	Label is hdrLabel: Label();
-	Column is rootCol: Column(gapPt: 0.0);
+	Column is listCol: (gapPt: 3.0);
+	ScrollView is listScroll: ();
+	Label is hdrLabel: ();
+	Column is rootCol: (gapPt: 0.0);
 
 	Function is onSelectPin: local Function(String is _path){};
 	Function is onPinnedChanged: local Function(){};
@@ -53,7 +53,7 @@ Class of Node is FilePinnedPane{
 			local Boolean is isCur: pinPath == curDir;
 			local Boolean is canUnpin: !pinned:isDefaultAt(index: idx);
 
-			local Button is btn: Button(
+			local Button is btn: (
 				label: pinName,
 				compact: true,
 				expand: true,

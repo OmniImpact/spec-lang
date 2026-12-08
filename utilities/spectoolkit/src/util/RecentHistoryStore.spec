@@ -13,7 +13,7 @@ Class is RecentHistoryStore{
 	held Int is MAX_RECENT: 10;
 
 	Array of String is entries: Array();
-	local AppConfig is config: AppConfig(appName: 'spectoolkit', fileName: 'recent.txt');
+	local AppConfig is config: (appName: 'spectoolkit', fileName: 'recent.txt');
 
 	replace Function is init(String is appName: 'spectoolkit', String is fileName: 'recent.txt'){
 		config: AppConfig(appName: appName, fileName: fileName);

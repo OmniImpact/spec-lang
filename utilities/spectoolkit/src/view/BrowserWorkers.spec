@@ -27,13 +27,13 @@ Class is BrowserWorkers{
 	Channel of String is unitDiscReqChannel: Channel:bounded(capacity: 4);
 	Channel of UnitProgressEvent is unitProgressChannel: Channel:bounded(capacity: 512);
 	Channel of UnitRunRequest is unitRunReqChannel: Channel:bounded(capacity: 4);
-	UnitWorkerListener is unitListener: UnitWorkerListener();
+	UnitWorkerListener is unitListener: ();
 	Function is onUnitProgress: local Function(UnitProgressEvent is _ev){};
 
 	## Spawns persistent background index, search, lint, and SpecUnit worker threads on [scope].
 	Function is start(ThreadScope is scope, SuitApp is app, BrowserViewModel is vm){
-		local ReadOnly of SuitApp is roApp: ReadOnly(value: app);
-		local ReadOnly of BrowserViewModel is roVm: ReadOnly(value: vm);
+		local ReadOnly of SuitApp is roApp: (value: app);
+		local ReadOnly of BrowserViewModel is roVm: (value: vm);
 		local Channel of String is idxReq: indexReqChannel;
 		local Channel of DocIndex is idxOut: indexChannel;
 		local Channel of String is srchReq: searchReqChannel;
@@ -46,7 +46,7 @@ Class is BrowserWorkers{
 		local Channel of UnitProgressEvent is uProgOut: unitProgressChannel;
 		unitListener:progressChannel: uProgOut;
 		unitListener:roApp: roApp;
-		local ReadOnly of UnitWorkerListener is roListener: ReadOnly(value: unitListener);
+		local ReadOnly of UnitWorkerListener is roListener: (value: unitListener);
 
 		scope:spawn(task: local Function(){
 			local Boolean is keepGoing: true;
@@ -55,7 +55,7 @@ Class is BrowserWorkers{
 				if { dirToIndex == '' } then {
 					keepGoing: false;
 				} else {
-					local DocIndex is bg: DocIndex();
+					local DocIndex is bg: ();
 					bg:indexDirectory(dir: dirToIndex);
 					idxOut:send(item: bg);
 					roApp:get():requestUiRedraw();
@@ -78,7 +78,7 @@ Class is BrowserWorkers{
 		});
 
 		scope:spawn(task: local Function(){
-			local LintRunner is runner: LintRunner();
+			local LintRunner is runner: ();
 			local Boolean is keepGoing: true;
 			while { keepGoing } {
 				local String is dirToLint: lntReq:receive(default: '');
@@ -93,7 +93,7 @@ Class is BrowserWorkers{
 		});
 
 		scope:spawn(task: local Function(){
-			local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
+			local SpecUnitBatchRunner is runner: ();
 			local Boolean is keepGoing: true;
 			while { keepGoing } {
 				local String is dirToDiscover: uDiscReq:receive(default: '');
@@ -108,7 +108,7 @@ Class is BrowserWorkers{
 		});
 
 		scope:spawn(task: local Function(){
-			local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
+			local SpecUnitBatchRunner is runner: ();
 			local Boolean is keepGoing: true;
 			while { keepGoing } {
 				local UnitRunRequest is req: uRunReq:receive(default: UnitRunRequest());

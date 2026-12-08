@@ -28,7 +28,7 @@ Class of Node is TreeBody{
 	Int is animStartIdx: -1;
 	Int is animEndIdx: -1;
 	Boolean is animCollapsing: false;
-	AnimTrack is revealT: AnimTrack(initial: 1.0);
+	AnimTrack is revealT: (initial: 1.0);
 	local String is lastClickId: '';
 	local Int is lastClickMs: 0;
 

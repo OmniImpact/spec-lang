@@ -53,14 +53,14 @@ Class is OverloadResolver{
 			# may still reach a held function — a bare class-name root,
 			# never self or an instance-typed name.
 			local String is sigRoot: '';
-			match(on: cd:target, when: [
+			match cd:target when [
 				Expression:Ident: local Function(String is name){ sigRoot: name; },
 				Expression:Path: local Function([String] is segments){
 					if { segments:length() > 0 } then {
 						sigRoot: segments:get(index: 0);
 					}
 				}
-			], default: {});
+			] default {}
 			local Boolean is isKnownClassRoot: sigRoot != '' && sigRoot != tc:names:selfIdent()
 				&& !tc:localVars:has(key: sigRoot) && !tc:fieldTypes:has(key: sigRoot)
 				&& tc:registeredClasses:has(key: sigRoot);
@@ -117,7 +117,8 @@ Class is OverloadResolver{
 			if { isPublicRequiredField } then {
 				local String is fTypeStr: tc:formatVarTypeString(t: fm:memberType);
 				local Boolean is supplied: false;
-				while([Int is ai: 0], { !supplied && ai < cd:args:length() }, {
+				local Int is ai: 0;
+				while { !supplied && ai < cd:args:length() } {
 					local NamedArg is a: cd:args:get(index: ai);
 					if { a:name == fm:name } then {
 						local String is argT: a:value:getSemType():toKey();
@@ -126,7 +127,7 @@ Class is OverloadResolver{
 						}
 					}
 					ai++;
-				});
+				}
 				if { !supplied } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{tc:displayType(t: fTypeStr)}}' in constructor call.");
 				}
@@ -367,30 +368,34 @@ Class is OverloadResolver{
 		if { allPos } then {
 			if { vp:paramType:name != 'Array' && wantCount != 0 } then { return false; }
 			local Boolean is fixedOk: true;
-			while([Int is pi: wantCount], { fixedOk && pi < fixedCount }, {
+			local Int is pi: wantCount;
+			while { fixedOk && pi < fixedCount } {
 				if { !m:params:get(index: pi):hasDefault } then { fixedOk: false; }
 				pi++;
-			});
+			}
 			return fixedOk;
 		}
 		if { vp:paramType:name != 'Map' } then { return false; }
 		local Boolean is fixedMatch: true;
-		while([Int is fi: 0], { fixedMatch && fi < fixedCount }, {
+		local Int is fi: 0;
+		while { fixedMatch && fi < fixedCount } {
 			local Parameter is fp: m:params:get(index: fi);
 			local Boolean is present: false;
-			while([Int is pai: 0], { !present && pai < args:length() }, {
+			local Int is pai: 0;
+			while { !present && pai < args:length() } {
 				if { args:get(index: pai):name == fp:name } then { present: true; }
 				pai++;
-			});
+			}
 			if { !present && !fp:hasDefault } then { fixedMatch: false; }
 			fi++;
-		});
+		}
 		return fixedMatch;
 	}
 
 	Function of Boolean is matchesNamedOverloadCandidate(Member is m, [NamedArg] is args, Boolean is isScoped){
 		local Boolean is namesMatch: true;
-		while([Int is nai: 0], { namesMatch && nai < args:length() }, {
+		local Int is nai: 0;
+		while { namesMatch && nai < args:length() } {
 			local NamedArg is a: args:get(index: nai);
 			local Boolean is known: false;
 			times m:params:length() { (Int is mpi)
@@ -400,16 +405,17 @@ Class is OverloadResolver{
 			}
 			if { !known } then { namesMatch: false; }
 			nai++;
-		});
+		}
 		if { !namesMatch } then { return false; }
 		times m:params:length() { (Int is npIdx)
 			local Parameter is p: m:params:get(index: npIdx);
 			if { namesMatch && !(isScoped && npIdx == m:params:length() - 1) } then {
 				local Boolean is present: false;
-				while([Int is pai: 0], { !present && pai < args:length() }, {
+				local Int is pai: 0;
+				while { !present && pai < args:length() } {
 					if { args:get(index: pai):name == p:name } then { present: true; }
 					pai++;
-				});
+				}
 				if { !present && !p:hasDefault } then { namesMatch: false; }
 			}
 		}
@@ -427,10 +433,11 @@ Class is OverloadResolver{
 		}
 		if { allPos } then {
 			local Boolean is tailDefaulted: true;
-			while([Int is pi: wantCount], { tailDefaulted && pi < m:params:length() }, {
+			local Int is pi: wantCount;
+			while { tailDefaulted && pi < m:params:length() } {
 				if { !m:params:get(index: pi):hasDefault } then { tailDefaulted: false; }
 				pi++;
-			});
+			}
 			return tailDefaulted;
 		}
 		return matchesNamedOverloadCandidate(m: m, args: args, isScoped: isScoped);
@@ -462,7 +469,7 @@ Class is OverloadResolver{
 		String is baseName,
 		String is methodName
 	){
-		local Member is none: Member(kind: MemberKind:METHOD);
+		local Member is none: (kind: MemberKind:METHOD);
 		local [Member] is exact: [];
 		times survivors:length() { (Int is si)
 			local Member is m: survivors:get(index: si);
@@ -513,7 +520,7 @@ Class is OverloadResolver{
 	}
 
 	Function of Member is selectOverload(String is className, String is methodName, Expression is expr){
-		local Member is none: Member(kind: MemberKind:METHOD);
+		local Member is none: (kind: MemberKind:METHOD);
 		local String is baseName: tc:memberLookupRoot(className: className);
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
@@ -597,15 +604,17 @@ Class is OverloadResolver{
 
 	Function of Boolean is hasDuplicateNamedArg([NamedArg] is args){
 		local Boolean is dupArg: false;
-		while([Int is ai: 0], { !dupArg && ai < args:length() }, {
-			while([Int is aj: ai + 1], { !dupArg && aj < args:length() }, {
+		local Int is ai: 0;
+		while { !dupArg && ai < args:length() } {
+			local Int is aj: ai + 1;
+			while { !dupArg && aj < args:length() } {
 				if { args:get(index: ai):name == args:get(index: aj):name } then {
 					dupArg: true;
 				}
 				aj++;
-			});
+			}
 			ai++;
-		});
+		}
 		return dupArg;
 	}
 	## Collects the same-name METHOD members of the nearest declaring
@@ -655,12 +664,12 @@ Class is OverloadResolver{
 			ownerAcc:add(item: cls:qualifiedName());
 			return;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 			if { bCls:name != '' } then {
 				collectOverloadGroup(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
 			}
-		});
+		}
 	}
 
 	## §as: true when [m]'s last parameter is the open scope
@@ -912,7 +921,7 @@ Class is OverloadResolver{
 	## @param idx: The stamped overload index.
 	## @return: The member, or an empty node when absent.
 	Function of Member is lookupOverloadedMember(String is className, String is methodName, Int is idx){
-		local Member is none: Member(kind: MemberKind:METHOD);
+		local Member is none: (kind: MemberKind:METHOD);
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
 		collectOverloadGroup(className: tc:memberLookupRoot(className: className), methodName: methodName, acc: group, ownerAcc: ownerAcc);

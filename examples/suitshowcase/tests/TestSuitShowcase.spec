@@ -25,7 +25,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 	}
 
 	Function is testViewModelStateAndTheme(){
-		local ShowcaseViewModel is vm: ShowcaseViewModel();
+		local ShowcaseViewModel is vm: ();
 		Assert:isFalse(vm:isDarkTheme);
 		Assert:areEqualInt(9, vm:allThemeMaterials():length());
 
@@ -42,7 +42,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 	}
 
 	Function is testAboutViewModel(){
-		local AboutViewModel is avm: AboutViewModel();
+		local AboutViewModel is avm: ();
 		Assert:isFalse(avm:open:current());
 		Assert:isTrue(avm:processStatsText:current():contains(needle: 'PID '));
 		avm:requestOpen();
@@ -52,7 +52,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 	}
 
 	Function is testHeadlessShowcaseRenders(){
-		local ShowcaseViewModel is vm: ShowcaseViewModel();
+		local ShowcaseViewModel is vm: ();
 		local SuitApp is app: ShowcaseView:build(vm: vm);
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);

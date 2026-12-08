@@ -25,7 +25,7 @@ Class of LintRule is BraceAlignmentRule{
 		local Int is stmtTabs: 0;
 		local Boolean is prevOpen: false;
 		local [Int] is openTabs: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Array of String is srcLines: source:lines();
 		srcLines:each(action: local Function(String is line){
 			lineNum: lineNum + 1;
@@ -72,14 +72,14 @@ Class of LintRule is BraceAlignmentRule{
 
 			times masked:length() { (Int is ci)
 				local String is ch: masked:charAt(index: ci, default: '');
-				match(on: ch, when: [
+				match ch when [
 					'{': { openTabs:push(item: pushTabs); },
 					'}': {
 						if { openTabs:length() > 0 } then {
 							openTabs:pop();
 						}
 					}
-				]);
+				]
 			}
 
 			local String is tail: masked;

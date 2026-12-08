@@ -34,8 +34,8 @@ Class is SuitApp{
 	String is iconSvg: '';
 	Int is targetFps: 0;
 
-	LayerCompositor is compositor: LayerCompositor();
-	InputQueue is inputQueue: InputQueue();
+	LayerCompositor is compositor: ();
+	InputQueue is inputQueue: ();
 
 	Function is onInput: local Function(InputEvent is ev){};
 	Function is onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){};
@@ -49,7 +49,7 @@ Class is SuitApp{
 	Boolean is interceptClose: false;
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
-	local SpinLock is stateLock: SpinLock:init();
+	local SpinLock is stateLock: ();
 	local Channel of String is clipWriteCh: Channel:unbounded();
 	local Channel of Boolean is clipReqCh: Channel:unbounded();
 	local Channel of String is clipRespCh: Channel:unbounded();
@@ -58,13 +58,13 @@ Class is SuitApp{
 	local Int is targetW: 1024;
 	local Int is targetH: 680;
 	local Float is targetScale: 1.0;
-	local Node is rootNode: Node();
+	local Node is rootNode: ();
 	local Boolean is hasRoot: false;
-	local Theme is activeTheme: Theme();
+	local Theme is activeTheme: ();
 	local Boolean is hasTheme: false;
-	local MenuBar is activeMenuBar: MenuBar();
+	local MenuBar is activeMenuBar: ();
 	local Boolean is hasMenuBar: false;
-	local DrawContext is defaultDrawCtx: DrawContext(canvas: SuitCanvas:EMPTY);
+	local DrawContext is defaultDrawCtx: (canvas: SuitCanvas:EMPTY);
 	local Array of Dialog is dialogs: Array();
 	local Float is appliedScale: 0.0;
 	local Int is targetCursor: 0;
@@ -72,7 +72,7 @@ Class is SuitApp{
 	local Int is uiRenderUs: 0;
 	local Int is uiRenderGen: 0;
 	local Int is windowThreadId: 0;
-	local SuitWindow is activeWin: SuitWindow();
+	local SuitWindow is activeWin: ();
 	local Boolean is hasActiveWin: false;
 	local Boolean is inputConsumed: false;
 	local [SuitView] is activeViewSlot: [];
@@ -120,7 +120,7 @@ Class is SuitApp{
 		onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
 			renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
 		};
-		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
+		local ReadOnly of SuitApp is roSelf: (value: :);
 		local SuitClipboard is clip: SuitClipboard:shared;
 		clip:osWrite: local Function(String is txt){
 			roSelf:get():setClipboard(text: txt);
@@ -173,7 +173,7 @@ Class is SuitApp{
 		rootNode: root;
 		hasRoot: true;
 		appliedScale: 0.0;
-		local ReadOnly of SuitApp is roSelf: ReadOnly(value: :);
+		local ReadOnly of SuitApp is roSelf: (value: :);
 		root:setOnInvalidate(fn: { roSelf:get():requestUiRedraw(); });
 		requestUiRedraw();
 		return :;
@@ -274,20 +274,20 @@ Class is SuitApp{
 				if { hasRoot } then {
 					overlayWasOpen: rootNode:hasOpenOverlay();
 					if { !overlayWasOpen } then {
-						match(on: ev, when: [
+						match ev when [
 							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
 								if { keyboardNav && pressed && (button == 1 || button == 272) } then {
 									if { FocusNav:shared:syncClick(root: rootNode, x: x, y: y) } then { requestUiRedraw(); }
 								}
 							},
 							else: {}
-						]);
+						]
 					}
 				}
 				inputConsumed: false;
 				onInput(ev);
 				if { hasRoot } then {
-					match(on: ev, when: [
+					match ev when [
 						InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
 							local Int is curShape: 0;
 							if { entered } then {
@@ -323,7 +323,7 @@ Class is SuitApp{
 						else: local Function(){
 							local Int is _noop: 0;
 						}
-					]);
+					]
 				}
 				i: i + 1;
 			}
@@ -531,7 +531,7 @@ Class is SuitApp{
 	Function is run(Int is durationMs: 0){
 		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
 		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
-		local SuitWindow is win: SuitWindow(
+		local SuitWindow is win: (
 			title: title,
 			width: openW,
 			height: openH,
@@ -557,7 +557,7 @@ Class is SuitApp{
 		uiDirty: true;
 		stateLock:unlock();
 
-		local SuitCanvas is presentCanvas: SuitCanvas(width: targetW, height: targetH);
+		local SuitCanvas is presentCanvas: (width: targetW, height: targetH);
 		presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
 		win:present(canvas: presentCanvas);
 
@@ -566,8 +566,8 @@ Class is SuitApp{
 		local Float is smoothFps: 60.0;
 		local Int is lastAppliedCursor: 0;
 
-		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
-		local ReadOnly of SvgRenderer is roSvg: ReadOnly(value: SvgRenderer:shared);
+		local ReadOnly of SuitApp is roApp: (value: :);
+		local ReadOnly of SvgRenderer is roSvg: (value: SvgRenderer:shared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			roSvg:get():enableAsync(enabled: true);
 			local Task of Void is svgTask: scope:spawn(task: local Function(){
@@ -645,12 +645,12 @@ Class is SuitApp{
 		uiDirty: true;
 		stateLock:unlock();
 
-		local SuitCanvas is presentCanvas: SuitCanvas(width: hw, height: hh);
+		local SuitCanvas is presentCanvas: (width: hw, height: hh);
 		local Int is composites: 0;
 		local Int is startMs: Time:monotonicMs();
 
-		local ReadOnly of SuitApp is roApp: ReadOnly(value: :);
-		local ReadOnly of SvgRenderer is roSvg: ReadOnly(value: SvgRenderer:shared);
+		local ReadOnly of SuitApp is roApp: (value: :);
+		local ReadOnly of SvgRenderer is roSvg: (value: SvgRenderer:shared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			roSvg:get():enableAsync(enabled: true);
 			local Task of Void is svgTask: scope:spawn(task: local Function(){

@@ -93,7 +93,7 @@ Class of LintRule is CompactUsingRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		}
@@ -191,17 +191,17 @@ Class of LintRule is CompactUsingRule{
 				local Map of String is pkgDisplay: Map();
 				local [String] is pkgOrder: [];
 
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						times items:length() { (Int is ii)
 							local Expression is item: items:get(index: ii);
-							match(on: item, when: [
+							match item when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local [String] is nsSegs: [];
 									local Boolean is hasTarget: false;
 									local Boolean is isWildcard: false;
 									times segs:length() { (Int is si)
-										match(on: segs:get(index: si), when: [
+										match segs:get(index: si) when [
 											Expression:StringLit: local Function(String is s){
 												if { s == '*' } then {
 													isWildcard: true;
@@ -215,7 +215,7 @@ Class of LintRule is CompactUsingRule{
 											Expression:ArrayLit: local Function([Expression] is _grp){
 												hasTarget: true;
 											}
-										], default: {});
+										] default {}
 									}
 									if { nsSegs:length() > 0 && hasTarget && !isWildcard } then {
 										local Array of String is keyParts: Array();
@@ -237,12 +237,12 @@ Class of LintRule is CompactUsingRule{
 										}
 									}
 								}
-							], default: {});
+							] default {}
 						}
 					}
-				], default: {});
+				] default {}
 
-				each(list: pkgOrder, action: local Function(String is key){
+				each pkgOrder { (String is key)
 					local Int is count: pkgCounts:get(key: key, default: 0);
 					if { count >= 3 } then {
 						local Int is line: pkgFirstLine:get(key: key, default: m:line);
@@ -254,7 +254,7 @@ Class of LintRule is CompactUsingRule{
 							message: "Importing {{count}} items separately from '{{key}}'; use compact grouped syntax: [{{disp}}, [A, B, ...]]."
 						));
 					}
-				});
+				}
 			}
 			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);

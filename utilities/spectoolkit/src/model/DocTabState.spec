@@ -14,13 +14,13 @@ Class is DocTabState{
 
 	DocTabKind is kind: DocTabKind:DOC;
 	String is title: '';
-	NavHistory is history: NavHistory();
+	NavHistory is history: ();
 	String is currentDocDir: '.';
 	String is searchQuery: '';
 	Array of SearchHit is searchHits: Array();
-	LintReport is lintReport: LintReport();
+	LintReport is lintReport: ();
 	String is projectRoot: '';
 	Array of SpecUnitSuiteWork is unitSuites: Array();
-	TextEmitter is markdown: TextEmitter(initial: '');
-	TextEmitter is pendingAnchor: TextEmitter(initial: '');
+	TextEmitter is markdown: (initial: '');
+	TextEmitter is pendingAnchor: (initial: '');
 }

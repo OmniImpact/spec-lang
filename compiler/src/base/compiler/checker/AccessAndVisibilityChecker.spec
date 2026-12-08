@@ -72,14 +72,14 @@ Class is AccessAndVisibilityChecker{
 			return true;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && importsAsAnywhere(clsName: tc:classLookupKey(cls: bCls), targetName: targetName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -116,14 +116,14 @@ Class is AccessAndVisibilityChecker{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						times items:length() { (Int is ii)
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is subItems){
 									times subItems:length() { (Int is si)
 										local Expression is seg: subItems:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												if { seg:usingAsAlias == '' } then {
 													local Boolean is already: false;
@@ -143,7 +143,7 @@ Class is AccessAndVisibilityChecker{
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
 													local Expression is gseg: grpItems:get(index: gi);
-													match(on: gseg, when: [
+													match gseg when [
 														Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 															if { gseg:usingAsAlias == '' } then {
 																local Boolean is already: false;
@@ -161,27 +161,27 @@ Class is AccessAndVisibilityChecker{
 															}
 														},
 														else: {}
-													]);
+													]
 												}
 											},
 											else: {}
-										]);
+										]
 									}
 								},
 								else: {}
-							]);
+							]
 						}
 					},
 					else: {}
-				]);
+				]
 			}
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 			if { bCls:name != '' } then {
 				collectBareProviders(clsName: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited, acc: acc);
 			}
-		});
+		}
 	}
 
 	## the per-scope nested-type
@@ -232,13 +232,13 @@ Class is AccessAndVisibilityChecker{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						times items:length() { (Int is ii)
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									times segs:length() { (Int is si)
-										match(on: segs:get(index: si), when: [
+										match segs:get(index: si) when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												local ClassInfo is provCls: tc:findClass(name: className);
 												if { provCls:name != '' } then {
@@ -250,21 +250,21 @@ Class is AccessAndVisibilityChecker{
 													}
 												}
 											}
-										], default: {});
+										] default {}
 									}
 								}
-							], default: {});
+							] default {}
 						}
 					}
-				], default: {});
+				] default {}
 			}
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 			if { bCls:name != '' } then {
 				collectNestedScopeEntries(clsName: tc:classLookupKey(cls: bCls), visited: visited);
 			}
-		});
+		}
 	}
 
 	## Adds one qualified identity under its bare name, deduplicating.
@@ -315,14 +315,14 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && declaresOrInherits(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -349,25 +349,26 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && m:name == methodName } then {
 				found: true;
 			}
 			mi++;
-		});
+		}
 		if { found } then {
 			return true;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && declaresOrInherits(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -396,14 +397,14 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && nearestGroupOverloaded(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -443,14 +444,14 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && nearestGroupOverloaded(className: tc:classLookupKey(cls: bCls), methodName: methodName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -462,34 +463,38 @@ Class is AccessAndVisibilityChecker{
 	## iteration closure's early `return` compiles to a loop `break`.
 	local Function is checkOverloadGroupLegality(ClassInfo is c, Member is m){
 		local [Member] is members: c:members;
-		while([Int is a: 0], { a < members:length() }, {
+		local Int is a: 0;
+		while { a < members:length() } {
 			local Member is ma: members:get(index: a);
 			if { ma:kind == MemberKind:METHOD && ma:name == m:name } then {
-				while([Int is b: a + 1], { b < members:length() }, {
+				local Int is b: a + 1;
+				while { b < members:length() } {
 					local Member is mb: members:get(index: b);
 					if { mb:kind == MemberKind:METHOD && mb:name == m:name && checkerSameSignature(a: ma, b: mb) } then {
 						tc:addError(line: m:line, msg: "Methods '{{m:name}}' in class '{{c:name}}' declare identical signatures; overloads must differ (§I.1).");
 					}
 					b++;
-				});
+				}
 			}
 			a++;
-		});
+		}
 		local Boolean is nonConcrete: false;
-		while([Int is gi: 0], { !nonConcrete && gi < members:length() }, {
+		local Int is gi: 0;
+		while { !nonConcrete && gi < members:length() } {
 			local Member is g: members:get(index: gi);
 			if { g:kind == MemberKind:METHOD && g:name == m:name } then {
 				local Boolean is sharesArity: overloadSharesArity(members: members, target: g, name: m:name);
-				while([Int is gpi: 0], { gpi < g:params:length() && !nonConcrete }, {
+				local Int is gpi: 0;
+				while { gpi < g:params:length() && !nonConcrete } {
 					local String is pt: g:params:get(index: gpi):paramType:name;
 					if { pt == '' || pt == Primitive:ANY:value() || (sharesArity && tc:strListHas(xs: c:typeParams, target: pt)) } then {
 						nonConcrete: true;
 					}
 					gpi++;
-				});
+				}
 			}
 			gi++;
-		});
+		}
 		if { nonConcrete } then {
 			tc:addError(line: m:line, msg: "Overloaded method '{{m:name}}' must declare concrete parameter types (§I.3).");
 		}
@@ -499,27 +504,30 @@ Class is AccessAndVisibilityChecker{
 	}
 
 	local Function of Boolean is overloadSharesArity([Member] is members, Member is target, String is name){
-		while([Int is oi: 0], { oi < members:length() }, {
+		local Int is oi: 0;
+		while { oi < members:length() } {
 			local Member is other: members:get(index: oi);
 			if { other != target && other:kind == MemberKind:METHOD && other:name == name && other:params:length() == target:params:length() } then {
 				return true;
 			}
 			oi++;
-		});
+		}
 		return false;
 	}
 
 	local Function is checkClassOverloadLegality(ClassInfo is c){
 		local [Member] is members: c:members;
-		while([Int is i: 0], { i < members:length() }, {
+		local Int is i: 0;
+		while { i < members:length() } {
 			local Member is m: members:get(index: i);
 			if { m:kind == MemberKind:METHOD } then {
 				local Boolean is earlier: false;
-				while([Int is ei: 0], { !earlier && ei < i }, {
+				local Int is ei: 0;
+				while { !earlier && ei < i } {
 					local Member is g: members:get(index: ei);
 					if { g:kind == MemberKind:METHOD && g:name == m:name } then { earlier: true; }
 					ei++;
-				});
+				}
 				if { !earlier } then {
 					local Int is groupSize: 0;
 					times members:length() { (Int is gi)
@@ -532,7 +540,7 @@ Class is AccessAndVisibilityChecker{
 				}
 			}
 			i++;
-		});
+		}
 	}
 
 	Function is checkOverloadLegality(){
@@ -553,14 +561,15 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		local Boolean is same: true;
-		while([Int is idx: 0], { same && idx < a:params:length() }, {
+		local Int is idx: 0;
+		while { same && idx < a:params:length() } {
 			local Parameter is pa: a:params:get(index: idx);
 			local Parameter is pb: b:params:get(index: idx);
 			if { pa:name != pb:name || tc:formatTypeString(t: pa:paramType) != tc:formatTypeString(t: pb:paramType) } then {
 				same: false;
 			}
 			idx++;
-		});
+		}
 		return same;
 	}
 
@@ -629,19 +638,21 @@ Class is AccessAndVisibilityChecker{
 				if { c:name == targetName || c:qualifiedName() == targetName } then {
 					return true;
 				}
-				while([Int is mi: 0], { !granted && mi < c:members:length() }, {
+				local Int is mi: 0;
+				while { !granted && mi < c:members:length() } {
 					local Member is m: c:members:get(index: mi);
 					if { m:name == 'using' && m:hasInit } then {
-						match(on: m:initExpr, when: [
+						match m:initExpr when [
 							Expression:ArrayLit: local Function([Expression] is items){
-								while([Int is ii: 0], { !granted && ii < items:length() }, {
-									match(on: items:get(index: ii), when: [
+								local Int is ii: 0;
+								while { !granted && ii < items:length() } {
+									match items:get(index: ii) when [
 										Expression:ArrayLit: local Function([Expression] is segs){
 											local String is terminal: '';
 											local Array of String is terminals: Array();
 											local Array of String is nsSegs: Array();
 											times segs:length() { (Int is si)
-												match(on: segs:get(index: si), when: [
+												match segs:get(index: si) when [
 													Expression:Ident: local Function(String is s){
 														terminal: s;
 													},
@@ -650,14 +661,14 @@ Class is AccessAndVisibilityChecker{
 													},
 													Expression:ArrayLit: local Function([Expression] is grpItems){
 														times grpItems:length() { (Int is gi)
-															match(on: grpItems:get(index: gi), when: [
+															match grpItems:get(index: gi) when [
 																Expression:Ident: local Function(String is gs){
 																	terminals:add(item: gs);
 																},
 																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 																	terminals:add(item: gclassName);
 																}
-															], default: {});
+															] default {}
 														}
 													},
 													Expression:StringLit: local Function(String is s){
@@ -665,8 +676,8 @@ Class is AccessAndVisibilityChecker{
 															nsSegs:add(item: s);
 														}
 													}
-												], default: {
-												});
+												] default {
+												}
 											}
 											# The as-form and plain type import both grant the class
 											# itself (type annotations, construction, static/instance
@@ -684,16 +695,16 @@ Class is AccessAndVisibilityChecker{
 												granted: true;
 											}
 										}
-									], default: {
-									});
+									] default {
+									}
 									ii++;
-								});
+								}
 							}
-						], default: {
-						});
+						] default {
+						}
 					}
 					mi++;
-				});
+				}
 			}
 			pci++;
 		}
@@ -736,19 +747,21 @@ Class is AccessAndVisibilityChecker{
 			return true;
 		}
 		local Boolean is granted: false;
-		while([Int is mi: 0], { !granted && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { !granted && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { !granted && ii < items:length() }, {
-							match(on: items:get(index: ii), when: [
+						local Int is ii: 0;
+						while { !granted && ii < items:length() } {
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is terminal: '';
 									local Array of String is terminals: Array();
 									local Array of String is nsSegs: Array();
 									times segs:length() { (Int is si)
-										match(on: segs:get(index: si), when: [
+										match segs:get(index: si) when [
 											Expression:Ident: local Function(String is s){
 												terminal: s;
 											},
@@ -757,14 +770,14 @@ Class is AccessAndVisibilityChecker{
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
-													match(on: grpItems:get(index: gi), when: [
+													match grpItems:get(index: gi) when [
 														Expression:Ident: local Function(String is gs){
 															terminals:add(item: gs);
 														},
 														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 															terminals:add(item: gclassName);
 														}
-													], default: {});
+													] default {}
 												}
 											},
 											Expression:StringLit: local Function(String is s){
@@ -772,7 +785,7 @@ Class is AccessAndVisibilityChecker{
 													nsSegs:add(item: s);
 												}
 											}
-										], default: {});
+										] default {}
 									}
 									# The as-form and plain type import both grant the class
 									# itself (type annotations, construction, static/instance
@@ -790,26 +803,26 @@ Class is AccessAndVisibilityChecker{
 										granted: true;
 									}
 								}
-							], default: {});
+							] default {}
 							ii++;
-						});
+						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
-		});
+		}
 		if { granted } then {
 			return true;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && accessInClass(className: tc:classLookupKey(cls: bCls), targetName: targetName, visited: visited) } then {
 					viaParent: true;
 				}
 			}
-		});
+		}
 		return viaParent;
 	}
 

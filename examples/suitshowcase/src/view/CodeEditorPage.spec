@@ -15,15 +15,15 @@ Class of SuitView is CodeEditorPage{
 	];
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local TextEmitter is docText: TextEmitter(initial: "#! Spec syntax highlighting demo\nClass is Greeter{\n\tString is name: 'World';\n\tInt is count: 42;\n\n\tFunction is greet(){\n\t\t# Print a greeting\n\t\tlocal String is msg: 'Hello, ' . :name;\n\t}\n}\n");
-		local TextEmitter is langEm: TextEmitter(initial: 'spec');
-		local BoolEmitter is wrapEm: BoolEmitter(initial: true);
-		local BoolEmitter is numsEm: BoolEmitter(initial: true);
-		local BoolEmitter is monoEm: BoolEmitter(initial: true);
-		local BoolEmitter is bgEm: BoolEmitter(initial: true);
-		local TextEmitter is cursorEm: TextEmitter(initial: 'Ln 1, Col 1');
+		local TextEmitter is docText: (initial: "#! Spec syntax highlighting demo\nClass is Greeter{\n\tString is name: 'World';\n\tInt is count: 42;\n\n\tFunction is greet(){\n\t\t# Print a greeting\n\t\tlocal String is msg: 'Hello, ' . :name;\n\t}\n}\n");
+		local TextEmitter is langEm: (initial: 'spec');
+		local BoolEmitter is wrapEm: (initial: true);
+		local BoolEmitter is numsEm: (initial: true);
+		local BoolEmitter is monoEm: (initial: true);
+		local BoolEmitter is bgEm: (initial: true);
+		local TextEmitter is cursorEm: (initial: 'Ln 1, Col 1');
 
-		local CodeEditorView is editor: CodeEditorView(
+		local CodeEditorView is editor: (
 			text: docText,
 			language: langEm,
 			wrap: wrapEm,
@@ -37,7 +37,7 @@ Class of SuitView is CodeEditorPage{
 		editor:setGutterIcon(line: 5, svg: ShowcaseIcons:FILLED_STAR_SVG);
 
 		local Array of String is langs: Array(['spec', 'json', 'python', 'c', 'markdown', 'plain']);
-		local ScrollView is editorScroll: ScrollView(child: editor, horizontal: !wrapEm:current(), compact: true, showEndCaps: true, showJumpButtons: true);
+		local ScrollView is editorScroll: (child: editor, horizontal: !wrapEm:current(), compact: true, showEndCaps: true, showJumpButtons: true);
 		wrapEm:collect(onEmit: local Function(Boolean is wrap){
 			editorScroll:setHorizontal(next: !wrap);
 			vm:requestRedraw();

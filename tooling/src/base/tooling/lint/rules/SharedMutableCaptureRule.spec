@@ -22,9 +22,9 @@ Class of LintRule is SharedMutableCaptureRule{
 
 	local Function of String is identName(Expression is expr){
 		local String is res: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){ res: n; }
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -32,7 +32,7 @@ Class of LintRule is SharedMutableCaptureRule{
 		local Int is si: 0;
 		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
-			match(on: st, when: [
+			match st when [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is _ie, Boolean is _hi){
 					taskLocals:set(key: vn, value: '1');
 				},
@@ -49,13 +49,13 @@ Class of LintRule is SharedMutableCaptureRule{
 				Statement:Expr: local Function(Expression is e){
 					checkTaskExpr(expr: e, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 				}
-			], default: {});
+			] default {}
 			si++;
 		}
 	}
 
 	local Function is checkTaskExpr(Expression is expr, Map of String is outerLocals, Map of String is taskLocals, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local Int is ai: 0;
 				while { ai < cd:args:length() } {
@@ -71,16 +71,16 @@ Class of LintRule is SharedMutableCaptureRule{
 				}
 				checkTaskStmts(stmts: body, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is scanExprForSpawn(Expression is expr, Map of String is outerLocals, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && (cd:name == 'spawn' || cd:name == 'run') } then {
 					local Int is ai: 0;
 					while { ai < cd:args:length() } {
-						match(on: cd:args:get(index: ai):value, when: [
+						match cd:args:get(index: ai):value when [
 							Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is body){
 								local Map of String is taskLocals: Map();
 								local Int is pi: 0;
@@ -90,7 +90,7 @@ Class of LintRule is SharedMutableCaptureRule{
 								}
 								checkTaskStmts(stmts: body, outerLocals: outerLocals, taskLocals: taskLocals, issues: issues);
 							}
-						], default: {});
+						] default {}
 						ai++;
 					}
 				}
@@ -107,18 +107,18 @@ Class of LintRule is SharedMutableCaptureRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is scanStmtForSpawn(Statement is stmt, Map of String is outerLocals, [LintIssue] is issues){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
 				outerLocals:set(key: vn, value: '1');
 				if { hi } then { scanExprForSpawn(expr: ie, outerLocals: outerLocals, issues: issues); }
 			},
 			Statement:Expr: local Function(Expression is e){ scanExprForSpawn(expr: e, outerLocals: outerLocals, issues: issues); },
 			Statement:Assign: local Function(Expression is _t, Expression is v){ scanExprForSpawn(expr: v, outerLocals: outerLocals, issues: issues); }
-		], default: {});
+		] default {}
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){

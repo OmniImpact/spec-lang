@@ -58,11 +58,12 @@ Class is DirectoryScanner{
 			j++;
 			k++;
 		}
-		while([Int is p: left], { p < right }, {
+		local Int is p: left;
+		while { p < right } {
 			items:set(index: p, item: tmpItems:get(index: p));
 			lows:set(index: p, item: tmpLows:get(index: p));
 			p++;
-		});
+		}
 	}
 
 	local Function is mergeSortRange(Array of String is items, Array of String is lows, Array of String is tmpItems, Array of String is tmpLows, Int is left, Int is right){

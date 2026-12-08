@@ -13,7 +13,7 @@ Class of Node is Badge{
 	];
 
 	String is text: '';
-	Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0);
+	Color is accentColor: (r: 0, g: 0, b: 0, a: 0);
 	String is tint: '';
 	Boolean is accent: false;
 	Boolean is closable: false;
@@ -80,7 +80,7 @@ Class of Node is Badge{
 
 		if { tint != '' } then {
 			local FillStyle is tf: activeTheme:tints:byName(name: tint);
-			local Material is tintMat: Material(
+			local Material is tintMat: (
 				name: 'badgeTint',
 				background: MaterialBackground(fill: tf),
 				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: btnEd:color, cornerRadiusPt: pillRadPt),
@@ -88,7 +88,7 @@ Class of Node is Badge{
 			);
 			tintMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
 		} else { if { accentColor:alpha() > 0 } then {
-			local Material is accMat: Material(
+			local Material is accMat: (
 				name: 'badgeAccent',
 				background: MaterialBackground(fill: SolidFill(colorA: accentColor)),
 				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: accentColor, cornerRadiusPt: pillRadPt),
@@ -96,7 +96,7 @@ Class of Node is Badge{
 			);
 			accMat:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, useCache: false);
 		} else {
-			local Material is pillMat: Material(
+			local Material is pillMat: (
 				name: 'badgePill',
 				background: btn:resolvedBackground(),
 				edge: MaterialEdge(style: btnEd:style, thicknessPt: btnEd:thicknessPt, color: btnEd:color, cornerRadiusPt: pillRadPt),

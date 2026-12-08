@@ -20,12 +20,12 @@ Class of Node is MenuContext{
 	Int is posY: 0;
 	Int is viewportW: 1080;
 	Int is viewportH: 700;
-	Rect is popupRect: Rect();
+	Rect is popupRect: ();
 
 	local Array of MenuEntry is items: Array();
 	local Int is hoverIdx: -1;
 	local Boolean is suppressNextRelease: false;
-	local MenuBar is helper: MenuBar(useOsMenuBar: false, drawChrome: false);
+	local MenuBar is helper: (useOsMenuBar: false, drawChrome: false);
 
 	## Initializes a new [MenuContext] instance.
 	replace Function is init(){

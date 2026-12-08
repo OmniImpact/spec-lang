@@ -13,8 +13,8 @@ Class is DapTransport{
 		['base', 'data', Json]
 	];
 
-	ProcessPipe is pipe: ProcessPipe();
-	Json is json: Json();
+	ProcessPipe is pipe: ();
+	Json is json: ();
 	String is rxBuf: '';
 
 	## Spawns the DAP adapter process [command] with [args] in [cwd].
@@ -33,12 +33,12 @@ Class is DapTransport{
 	## Drains any non-blocking stdout bytes into [rxBuf].
 	Function is pump(){
 		local Array of String is chunks: Array([rxBuf]);
-		forever(worker: {
+		forever {
 			local String is ch: pipe:readChunk(maxBytes: 8192);
 			if { ch == '' } then { return false; }
 			chunks:add(item: ch);
 			return true;
-		});
+		}
 		if { chunks:length() > 1 } then {
 			rxBuf: chunks:join(separator: '');
 		}
@@ -82,7 +82,7 @@ Class is DapTransport{
 	Function of Map of Any is readMessage(Int is timeoutMs: 5000){
 		local Int is startMs: Time:monotonicMs();
 		local Map of Any is result: Map();
-		forever(worker: {
+		forever {
 			pump();
 			local Map of Any is msg: tryPopMessage();
 			if { msg:length() > 0 } then {
@@ -93,7 +93,7 @@ Class is DapTransport{
 			if { Time:monotonicMs() - startMs >= timeoutMs } then { return false; }
 			Process:sleep(milliseconds: 5);
 			return true;
-		});
+		}
 		return result;
 	}
 

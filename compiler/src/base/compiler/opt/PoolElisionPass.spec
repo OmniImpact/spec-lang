@@ -317,7 +317,7 @@ Class of SpecOptimizer is PoolElisionPass{
 
 			if { !closed && blk:insts:length() > 0 } then {
 				local IrInst is term: blk:insts:get(index: blk:insts:length() - 1);
-				match(on: term, when: [
+				match term when [
 					IrInst:Br: local Function(String is target){
 						if { labelToIdx:has(key: target) && !visited:has(key: target) } then {
 							visited:set(key: target, value: true);
@@ -338,7 +338,7 @@ Class of SpecOptimizer is PoolElisionPass{
 						}
 					},
 					else: { }
-				]);
+				]
 			}
 		}
 		return true;

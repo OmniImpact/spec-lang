@@ -19,10 +19,10 @@ Class of Dialog is FileDialog{
 		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
 	];
 
-	BoolEmitter is saveMode: BoolEmitter(initial: false);
-	BoolEmitter is directoryMode: BoolEmitter(initial: false);
-	TextEmitter is dialogTitle: TextEmitter(initial: '');
-	TextEmitter is suggestedName: TextEmitter(initial: '');
+	BoolEmitter is saveMode: (initial: false);
+	BoolEmitter is directoryMode: (initial: false);
+	TextEmitter is dialogTitle: (initial: '');
+	TextEmitter is suggestedName: (initial: '');
 	Boolean is allowMultiple: false;
 	String is initialDir: '.';
 	Array of String is filters: Array();
@@ -30,7 +30,7 @@ Class of Dialog is FileDialog{
 	Function is onSelect: local Function(Array of String is _paths){};
 	Function is onCancel: local Function(){};
 
-	SignalBag is signalBag: SignalBag();
+	SignalBag is signalBag: ();
 	String is curDir: '.';
 	String is fileName: '';
 	Boolean is showHidden: false;
@@ -44,36 +44,36 @@ Class of Dialog is FileDialog{
 	Boolean is userSorted: false;
 	Array of String is historyBack: Array();
 	Array of String is historyForward: Array();
-	FilePinnedLocations is pinned: FilePinnedLocations();
+	FilePinnedLocations is pinned: ();
 
 	String is statusMessage: '';
 	Boolean is newFolderOpen: false;
 	String is overwritePendingPath: '';
-	Dialog is overwriteDialog: Dialog();
-	BoolEmitter is overwriteDialogOpen: BoolEmitter(initial: false);
-	MenuContext is contextMenu: MenuContext();
+	Dialog is overwriteDialog: ();
+	BoolEmitter is overwriteDialogOpen: (initial: false);
+	MenuContext is contextMenu: ();
 
-	Time is dirClickClock: Time();
+	Time is dirClickClock: ();
 	Int is lastDirClickRow: -1;
 	Int is lastDirClickMs: 0;
 
-	Button is backBtn: Button();
-	Button is fwdBtn: Button();
-	Button is upBtn: Button();
-	TextInput is pathInput: TextInput();
-	Button is resetPathBtn: Button();
-	Button is newFolderBtn: Button();
-	Button is hiddenBtn: Button();
-	FilePinnedPane is pinnedPane: FilePinnedPane();
-	TableView is fileGrid: TableView();
-	TextInput is newFolderInput: TextInput();
-	TextInput is nameInput: TextInput();
-	SelectDropdown is filterDropdown: SelectDropdown();
-	Button is cancelBtn: Button();
-	Button is confirmBtn: Button();
-	Column is newFolderBar: Column();
-	Label is statusLbl: Label();
-	Label is selHintLbl: Label();
+	Button is backBtn: ();
+	Button is fwdBtn: ();
+	Button is upBtn: ();
+	TextInput is pathInput: ();
+	Button is resetPathBtn: ();
+	Button is newFolderBtn: ();
+	Button is hiddenBtn: ();
+	FilePinnedPane is pinnedPane: ();
+	TableView is fileGrid: ();
+	TextInput is newFolderInput: ();
+	TextInput is nameInput: ();
+	SelectDropdown is filterDropdown: ();
+	Button is cancelBtn: ();
+	Button is confirmBtn: ();
+	Column is newFolderBar: ();
+	Label is statusLbl: ();
+	Label is selHintLbl: ();
 
 	## Initializes a new [FileDialog] instance with [title], [open].
 	replace Function is init(
@@ -424,13 +424,13 @@ Class of Dialog is FileDialog{
 		statusLbl:setVisible(next: false);
 		selHintLbl: Label(text: '', muted: true);
 
-		local Row is topBar: Row(
+		local Row is topBar: (
 			gapPt: 4.0,
 			flexFlags: Array([false, false, false, true, false, false, false]),
 			children: Array([backBtn, fwdBtn, upBtn, pathInput, resetPathBtn, newFolderBtn, hiddenBtn])
 		);
 
-		local GridFlexH is bodySplit: GridFlexH(
+		local GridFlexH is bodySplit: (
 			panels: Array([
 				GridFlexPanel(child: pinnedPane, sizePt: 132.0, minSizePt: 70.0, maxSizePt: 260.0, flex: false),
 				GridFlexPanel(child: fileGrid, minSizePt: 120.0, flex: true)
@@ -449,7 +449,7 @@ Class of Dialog is FileDialog{
 			nameRowFlex:add(item: false);
 		}
 
-		local Column is footerCol: Column(
+		local Column is footerCol: (
 			gapPt: 5.0,
 			children: Array([
 				Row(children: nameRowItems, flexFlags: nameRowFlex, gapPt: 6.0),
@@ -748,7 +748,7 @@ Class of Dialog is FileDialog{
 
 	## Loads directory entries from [dirPath].
 	Function is loadDirectory(String is dirPath){
-		local Dir is d: Dir();
+		local Dir is d: ();
 		local Array of String is raw: d:dirList(path: dirPath);
 		local Array of String is dirs: Array();
 		local Array of Int is dirSizes: Array();

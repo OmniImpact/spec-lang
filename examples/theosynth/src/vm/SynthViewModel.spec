@@ -16,7 +16,7 @@ Class is SynthViewModel{
 	[Int] is heldFlags: [];
 	[Int] is fallbackTicks: [];
 
-	InstrumentRegistry is registry: InstrumentRegistry();
+	InstrumentRegistry is registry: ();
 	Waveform is selectedWaveform: Waveform:SINE;
 	Int is lastPlayedIdx: -1;
 	Boolean is playMode: true;
@@ -29,7 +29,7 @@ Class is SynthViewModel{
 	Function is onAboutChanged: {};
 	Function is onQuit: {};
 
-	SynthEngine is engine: SynthEngine();
+	SynthEngine is engine: ();
 
 	replace Function is init(Function is onQuit: {}, Boolean is audioEnabled: true){
 		:onQuit: onQuit;

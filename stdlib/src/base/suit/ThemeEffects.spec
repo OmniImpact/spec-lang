@@ -8,8 +8,8 @@ Class is ThemeEffects{
 		['base', 'suit', EffectConfig]
 	];
 
-	EffectConfig is hover: EffectConfig(brightness: -0.08);
-	EffectConfig is focus: EffectConfig(brightness: -0.10);
-	EffectConfig is press: EffectConfig(brightness: -0.18);
-	EffectConfig is active: EffectConfig(brightness: -0.14);
+	EffectConfig is hover: (brightness: -0.08);
+	EffectConfig is focus: (brightness: -0.10);
+	EffectConfig is press: (brightness: -0.18);
+	EffectConfig is active: (brightness: -0.14);
 }

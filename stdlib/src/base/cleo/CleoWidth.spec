@@ -18,7 +18,7 @@ Class is CleoWidth{
 
 	## Computes/returns percent (`CleoWidth`) from [pct].
 	Function of CleoWidth is percent(Int is pct){
-		local CleoWidth is w: CleoWidth:init();
+		local CleoWidth is w: ();
 		w:kind: 0;
 		w:value: pct;
 		return w;
@@ -26,7 +26,7 @@ Class is CleoWidth{
 
 	## Computes/returns px (`CleoWidth`) from [pixels], [cellPx].
 	Function of CleoWidth is px(Int is pixels, Int is cellPx: 8){
-		local CleoWidth is w: CleoWidth:init();
+		local CleoWidth is w: ();
 		w:kind: 1;
 		w:value: pixels;
 		w:cellPxFallback: if({ cellPx > 0 }, { cellPx }, { 8 });
@@ -35,7 +35,7 @@ Class is CleoWidth{
 
 	## Computes/returns cols (`CleoWidth`) from [count].
 	Function of CleoWidth is cols(Int is count){
-		local CleoWidth is w: CleoWidth:init();
+		local CleoWidth is w: ();
 		w:kind: 2;
 		w:value: count;
 		return w;

@@ -106,7 +106,7 @@ Class is SpecDbg{
 			}
 		}
 
-		local DapClient is client: DapClient();
+		local DapClient is client: ();
 		if { !client:start(gdbPath: gdbPath) } then {
 			Stderr:line("Failed to launch {{gdbPath}} -i dap");
 			Process:exit(status: 1);
@@ -134,7 +134,7 @@ Class is SpecDbg{
 		}
 
 		# Interactive REPL
-		forever(worker: {
+		forever {
 			Output:consOut(text: DbgStrings:PROMPT);
 			local Boolean is gotLine: false;
 			local String is line: '';
@@ -203,7 +203,7 @@ Class is SpecDbg{
 					true
 				}
 			]);
-		});
+		}
 
 		client:close();
 	}

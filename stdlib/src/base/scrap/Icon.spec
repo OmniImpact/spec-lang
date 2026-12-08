@@ -13,7 +13,7 @@ Class of Node is Icon{
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
-	held Material is DEFAULT_TINT: Material(name: '__iconDefaultTint__');
+	held Material is DEFAULT_TINT: (name: '__iconDefaultTint__');
 
 	String is svg: '';
 	Float is sizePt: 0.0;
@@ -21,7 +21,7 @@ Class of Node is Icon{
 	Boolean is hasTintMaterial: false;
 	Boolean is muted: false;
 	Int is color: 0;
-	local SvgFadeTracker is svgFade: SvgFadeTracker();
+	local SvgFadeTracker is svgFade: ();
 
 	## Initializes a new [Icon] instance with [svg], [sizePt], [tintMaterial], [muted], ....
 	replace Function is init(
@@ -62,10 +62,10 @@ Class of Node is Icon{
 		local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor());
 		Conditional:if({ needsBuf }, {
 			local SvgBitmap is bmp: bmpCheck;
-			local SuitCanvas is tintCanvas: SuitCanvas(width: w, height: h);
+			local SuitCanvas is tintCanvas: (width: w, height: h);
 			tintCanvas:clear(color: 0);
-			local DrawContext is tCtx: DrawContext(canvas: tintCanvas);
-			local Material is fillMat: Material(
+			local DrawContext is tCtx: (canvas: tintCanvas);
+			local Material is fillMat: (
 				name: 'iconTintFill',
 				background: bg,
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),

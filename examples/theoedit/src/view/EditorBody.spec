@@ -9,8 +9,8 @@ Class of Frame is EditorBody{
 		['theoedit', 'vm', EditorViewModel]
 	];
 
-	EditorViewModel is vm: EditorViewModel(filePath: '');
-	FocusTarget is focusTarget: FocusTarget();
+	EditorViewModel is vm: (filePath: '');
+	FocusTarget is focusTarget: ();
 
 	replace Function of Widget is ui(){
 		Panel(

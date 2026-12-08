@@ -13,7 +13,7 @@ Class is LlvmEmitter{
 	];
 
 	Boolean is debugMode: false;
-	LlvmInstEmitter is instEm: LlvmInstEmitter();
+	LlvmInstEmitter is instEm: ();
 
 	Function of String is llvmType(IrType is ty){
 		return instEm:llvmType(ty: ty);
@@ -34,7 +34,7 @@ Class is LlvmEmitter{
 			times fn:blocks:length() { (Int is bi)
 				local IrBlock is blk: fn:blocks:get(index: bi);
 				times blk:insts:length() { (Int is ii)
-					match(on: blk:insts:get(index: ii), when: [
+					match blk:insts:get(index: ii) when [
 						IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is _args){
 							if { callee:startsWith(prefix: 'spec_') && !known:has(key: callee) } then {
 								known:set(key: callee, value: true);
@@ -46,7 +46,7 @@ Class is LlvmEmitter{
 								out:add(item: "declare {{instEm:llvmType(ty: retType)}} @{{callee}}({{sig}})\n");
 							}
 						}
-					], default: {});
+					] default {}
 				}
 			}
 		}
@@ -57,11 +57,11 @@ Class is LlvmEmitter{
 		local Boolean is found: false;
 		times blk:insts:length() { (Int is ii)
 			if { !found } then {
-				match(on: blk:insts:get(index: ii), when: [
+				match blk:insts:get(index: ii) when [
 					IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is _ret, String is callee, [IrType] is _at, [String] is _av){
 						if { callee == 'Arc_prune' || callee == 'Mem_prune' } then { found: true; }
 					}
-				], default: {});
+				] default {}
 			}
 		}
 		return found;
@@ -242,7 +242,7 @@ Class is LlvmEmitter{
 	}
 
 	local Function of String is emitModuleHeader(IrModule is mod){
-		local LlvmRuntimePrelude is prelude: LlvmRuntimePrelude();
+		local LlvmRuntimePrelude is prelude: ();
 		local Boolean is hasPrune: moduleUsesArcPrune(mod: mod);
 		local Str is preText: prelude:emitAll(enablePrune: hasPrune);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
@@ -251,7 +251,7 @@ Class is LlvmEmitter{
 	}
 
 	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary){
-		local LlvmRuntimePrelude is prelude: LlvmRuntimePrelude();
+		local LlvmRuntimePrelude is prelude: ();
 		local Boolean is hasPrune: moduleUsesArcPrune(mod: mod);
 		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: hasPrune);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
@@ -323,11 +323,11 @@ Class is LlvmEmitter{
 			times scanFn:blocks:length() { (Int is bi)
 				local IrBlock is blk: scanFn:blocks:get(index: bi);
 				times blk:insts:length() { (Int is ii)
-					match(on: blk:insts:get(index: ii), when: [
+					match blk:insts:get(index: ii) when [
 						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
 							calledInShard:set(key: callee, value: true);
 						}
-					], default: {});
+					] default {}
 				}
 			}
 		};
@@ -375,9 +375,9 @@ Class is LlvmEmitter{
 		ReadOnly of [String] is roFnDecls,
 		ReadOnly of [String] is roFnAvailExt
 	){
-		local ReadOnly of [Int] is roMyFns: ReadOnly(value: myBucket);
+		local ReadOnly of [Int] is roMyFns: (value: myBucket);
 		return scope:spawn(task: local Function of String(){
-			local LlvmEmitter is wEm: LlvmEmitter();
+			local LlvmEmitter is wEm: ();
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
 			if { dbgFlag } then { wEm:instEm:initDebugState(); }
@@ -487,10 +487,10 @@ Class is LlvmEmitter{
 
 		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true);
 		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false);
-		local ReadOnly of IrModule is roMod: ReadOnly(value: mod);
-		local ReadOnly of [Int] is roOwnerShard: ReadOnly(value: ownerShard);
-		local ReadOnly of [String] is roFnDecls: ReadOnly(value: fnDecls);
-		local ReadOnly of [String] is roFnAvailExt: ReadOnly(value: fnAvailExt);
+		local ReadOnly of IrModule is roMod: (value: mod);
+		local ReadOnly of [Int] is roOwnerShard: (value: ownerShard);
+		local ReadOnly of [String] is roFnDecls: (value: fnDecls);
+		local ReadOnly of [String] is roFnAvailExt: (value: fnAvailExt);
 
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
@@ -527,7 +527,7 @@ Class is LlvmEmitter{
 		Int is eIdx
 	){
 		return scope:spawn(task: local Function of String(){
-			local LlvmInstEmitter is wInst: LlvmInstEmitter();
+			local LlvmInstEmitter is wInst: ();
 			local IrModule is modLocal: roMod:get();
 			local Array of String is chunk: Array();
 			range sIdx eIdx { (Int is k)
@@ -547,7 +547,7 @@ Class is LlvmEmitter{
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;
-		local ReadOnly of IrModule is roMod: ReadOnly(value: mod);
+		local ReadOnly of IrModule is roMod: (value: mod);
 		local [Task of String] is workerTasks: [];
 		local Int is curStart: 0;
 		local Int is w: 0;

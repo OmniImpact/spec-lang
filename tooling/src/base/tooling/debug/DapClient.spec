@@ -11,8 +11,8 @@ Class is DapClient{
 		['base', 'tooling', 'debug', [DapFrame, DapStopEvent, DapTransport, DapVariable, SpecValueFormatter]]
 	];
 
-	DapTransport is transport: DapTransport();
-	Json is json: Json();
+	DapTransport is transport: ();
+	Json is json: ();
 	Int is seq: 0;
 	Int is lastThreadId: 1;
 	String is lastOutput: '';
@@ -95,7 +95,7 @@ Class is DapClient{
 			return Map();
 		}
 		local Map of Any is response: Map();
-		forever(worker: {
+		forever {
 			local Map of Any is msg: transport:readMessage(timeoutMs: timeoutMs);
 			if { msg:length() == 0 } then {
 				lastError: "Timed out waiting for DAP response to '{{command}}'";
@@ -116,7 +116,7 @@ Class is DapClient{
 				return false;
 			}
 			return true;
-		});
+		}
 		return response;
 	}
 
@@ -191,7 +191,7 @@ Class is DapClient{
 
 	## Waits up to [timeoutMs] for the next `stopped`, `exited`, or `terminated` event.
 	Function of DapStopEvent is waitForStop(Int is timeoutMs: 8000){
-		local DapStopEvent is found: DapStopEvent();
+		local DapStopEvent is found: ();
 		# Check any already-queued events first
 		while { eventQueue:length() > 0 && !found:stopped && !found:exited } {
 			local Map of Any is ev: eventQueue:get(index: 0);
@@ -201,7 +201,7 @@ Class is DapClient{
 		}
 		if { found:stopped || found:exited } then { return found; }
 
-		forever(worker: {
+		forever {
 			local Map of Any is msg: transport:readMessage(timeoutMs: timeoutMs);
 			if { msg:length() == 0 } then { return false; }
 			local String is msgType: json:getString(obj: msg, key: 'type');
@@ -218,7 +218,7 @@ Class is DapClient{
 				}
 			}
 			return true;
-		});
+		}
 		return found;
 	}
 
@@ -324,13 +324,13 @@ Class is DapClient{
 					if { !SpecValueFormatter:shared:isInternalSymbol(name: vName) } then {
 						local String is rawType: json:getString(obj: vm, key: 'type');
 						local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
-						local DapVariable is dv: DapVariable(
+						local DapVariable is dv: (
 							name: vName,
 							typeName: if({ specKind != '' }, { specKind }, { rawType }),
 							value: json:getString(obj: vm, key: 'value'),
 							variablesReference: if({ specKind != '' }, { 0 }, { json:getInt(obj: vm, key: 'variablesReference', default: 0) })
 						);
-						local DapVariable is rawForFmt: DapVariable(name: vName, typeName: rawType, value: dv:value);
+						local DapVariable is rawForFmt: (name: vName, typeName: rawType, value: dv:value);
 						dv:value: formatSpecVariable(v: rawForFmt, frameId: frameId);
 						out:add(item: dv);
 					}

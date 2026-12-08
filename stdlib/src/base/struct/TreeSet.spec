@@ -9,7 +9,7 @@ Class is TreeSet of T{
 		['base', 'struct', TreeMap]
 	];
 
-	local TreeMap[T, Boolean] is map: TreeMap();
+	local TreeMap[T, Boolean] is map: ();
 
 	## Initializes a new [TreeSet] instance.
 	replace Function is init(){
@@ -78,7 +78,7 @@ Class is TreeSet of T{
 
 	## Returns a new set containing elements in `this` or [other].
 	Function of TreeSet of T is union(TreeSet of T is other){
-		local TreeSet of T is out: TreeSet();
+		local TreeSet of T is out: ();
 		:each(action: local Function(T is item){
 			out:add(item: item);
 		});
@@ -90,7 +90,7 @@ Class is TreeSet of T{
 
 	## Returns a new set containing elements in both `this` and [other].
 	Function of TreeSet of T is intersect(TreeSet of T is other){
-		local TreeSet of T is out: TreeSet();
+		local TreeSet of T is out: ();
 		:each(action: local Function(T is item){
 			if { other:has(item: item) } then {
 				out:add(item: item);
@@ -101,7 +101,7 @@ Class is TreeSet of T{
 
 	## Returns a new set containing elements in `this` but not in [other].
 	Function of TreeSet of T is difference(TreeSet of T is other){
-		local TreeSet of T is out: TreeSet();
+		local TreeSet of T is out: ();
 		:each(action: local Function(T is item){
 			if { !other:has(item: item) } then {
 				out:add(item: item);

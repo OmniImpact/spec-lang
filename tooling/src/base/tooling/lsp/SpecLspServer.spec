@@ -18,8 +18,8 @@ Class is SpecLspServer{
 		['base', 'tooling', 'lsp', [LspProtocol, SpecLanguageService]]
 	];
 
-	LspProtocol is proto: LspProtocol();
-	SpecLanguageService is service: SpecLanguageService();
+	LspProtocol is proto: ();
+	SpecLanguageService is service: ();
 	Boolean is shutdownRequested: false;
 
 	local Function is handleInitialize(Any is reqId, Map of Any is params){
@@ -62,7 +62,7 @@ Class is SpecLspServer{
 		local Any is reqId: if({ hasId }, { req['id'] }, { JsonNull() });
 		local Map of Any is params: Json:getObject(obj: req, key: 'params');
 
-		match(on: method, when: [
+		match method when [
 			'initialize': { handleInitialize(reqId: reqId, params: params); },
 			'initialized': {},
 			'shutdown': {
@@ -145,18 +145,18 @@ Class is SpecLspServer{
 					proto:sendError(reqId: reqId, code: -32601, message: "Method not found: {{method}}");
 				}
 			}
-		]);
+		]
 	}
 
 	## Runs the blocking JSON-RPC 2.0 stdin/stdout server loop until EOF or `exit`.
 	Function is runStdio(){
 		Input:setBinaryMode();
-		forever(worker: {
+		forever {
 			local String is payload: proto:readMessage();
 			if { payload == '' } then { return false; }
 			local Any is parsed: Json:parse(text: payload);
 			handleRequest(req: parsed);
 			return true;
-		});
+		}
 	}
 }

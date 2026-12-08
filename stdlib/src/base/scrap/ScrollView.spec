@@ -44,9 +44,9 @@ Class of Node is ScrollView{
 	local Int is dragStartScrollY: 0;
 	local Int is targetScrollX: 0;
 	local Int is targetScrollY: 0;
-	local ScrollPhysics is physX: ScrollPhysics();
-	local ScrollPhysics is physY: ScrollPhysics();
-	local Time is clock: Time();
+	local ScrollPhysics is physX: ();
+	local ScrollPhysics is physY: ();
+	local Time is clock: ();
 	local Int is stickyEndMs: 0;
 	Int is stickyNowMsOverride: -1;
 	local Int is lastPtrX: -1;
@@ -454,7 +454,7 @@ Class of Node is ScrollView{
 			if({ c:isBoundedW() && c:maxW > bw }, { c:maxW - bw }, { c:maxW })
 		});
 		if { children:length() > 0 } then {
-			local Constraints is cc: Constraints(minW: 0, maxW: availW, minH: 0, maxH: Constraints:UNBOUNDED);
+			local Constraints is cc: (minW: 0, maxW: availW, minH: 0, maxH: Constraints:UNBOUNDED);
 			local Size is csz: children:get(index: 0):measure(c: cc);
 			contentW: csz:width;
 			contentH: csz:height;
@@ -600,26 +600,26 @@ Class of Node is ScrollView{
 
 			local Int is topY: bounds:y;
 			if { showEndCaps } then {
-				local Rect is upR: Rect(x: bx, y: topY, width: bw, height: bs);
+				local Rect is upR: (x: bx, y: topY, width: bw, height: bs);
 				activeTheme:button:render(ctx: ctx, x: upR:x, y: upR:y, w: upR:width, h: upR:height, scaleFactor: sf);
 				drawArrowIcon(ctx: ctx, r: upR, up: true, barCap: false);
 				topY: topY + bs;
 			}
 			if { showJumpButtons } then {
-				local Rect is startR: Rect(x: bx, y: topY, width: bw, height: bs);
+				local Rect is startR: (x: bx, y: topY, width: bw, height: bs);
 				activeTheme:button:render(ctx: ctx, x: startR:x, y: startR:y, w: startR:width, h: startR:height, scaleFactor: sf);
 				drawArrowIcon(ctx: ctx, r: startR, up: true, barCap: true);
 			}
 
 			local Int is botY: bounds:y + ch - bs;
 			if { showEndCaps } then {
-				local Rect is dnR: Rect(x: bx, y: botY, width: bw, height: bs);
+				local Rect is dnR: (x: bx, y: botY, width: bw, height: bs);
 				activeTheme:button:render(ctx: ctx, x: dnR:x, y: dnR:y, w: dnR:width, h: dnR:height, scaleFactor: sf);
 				drawArrowIcon(ctx: ctx, r: dnR, up: false, barCap: false);
 				botY: botY - bs;
 			}
 			if { showJumpButtons } then {
-				local Rect is endR: Rect(x: bx, y: botY, width: bw, height: bs);
+				local Rect is endR: (x: bx, y: botY, width: bw, height: bs);
 				activeTheme:button:render(ctx: ctx, x: endR:x, y: endR:y, w: endR:width, h: endR:height, scaleFactor: sf);
 				drawArrowIcon(ctx: ctx, r: endR, up: false, barCap: true);
 			}
@@ -637,26 +637,26 @@ Class of Node is ScrollView{
 
 			local Int is leftX: bounds:x;
 			if { showEndCaps } then {
-				local Rect is lR: Rect(x: leftX, y: by, width: bs, height: bw);
+				local Rect is lR: (x: leftX, y: by, width: bs, height: bw);
 				activeTheme:button:render(ctx: ctx, x: lR:x, y: lR:y, w: lR:width, h: lR:height, scaleFactor: sf);
 				drawHArrowIcon(ctx: ctx, r: lR, left: true, barCap: false);
 				leftX: leftX + bs;
 			}
 			if { showJumpButtons } then {
-				local Rect is hsR: Rect(x: leftX, y: by, width: bs, height: bw);
+				local Rect is hsR: (x: leftX, y: by, width: bs, height: bw);
 				activeTheme:button:render(ctx: ctx, x: hsR:x, y: hsR:y, w: hsR:width, h: hsR:height, scaleFactor: sf);
 				drawHArrowIcon(ctx: ctx, r: hsR, left: true, barCap: true);
 			}
 
 			local Int is rightX: bounds:x + cw - bs;
 			if { showEndCaps } then {
-				local Rect is rR: Rect(x: rightX, y: by, width: bs, height: bw);
+				local Rect is rR: (x: rightX, y: by, width: bs, height: bw);
 				activeTheme:button:render(ctx: ctx, x: rR:x, y: rR:y, w: rR:width, h: rR:height, scaleFactor: sf);
 				drawHArrowIcon(ctx: ctx, r: rR, left: false, barCap: false);
 				rightX: rightX - bs;
 			}
 			if { showJumpButtons } then {
-				local Rect is heR: Rect(x: rightX, y: by, width: bs, height: bw);
+				local Rect is heR: (x: rightX, y: by, width: bs, height: bw);
 				activeTheme:button:render(ctx: ctx, x: heR:x, y: heR:y, w: heR:width, h: heR:height, scaleFactor: sf);
 				drawHArrowIcon(ctx: ctx, r: heR, left: false, barCap: true);
 			}
@@ -908,7 +908,7 @@ Class of Node is ScrollView{
 		# Forward to child (clipping pointer motion/press/release to the visible viewport)
 		if { children:length() > 0 } then {
 			local Node is ch: children:get(index: 0);
-			local Rect is vpRect: Rect(x: bounds:x, y: bounds:y, width: viewW(), height: viewH());
+			local Rect is vpRect: (x: bounds:x, y: bounds:y, width: viewW(), height: viewH());
 			if { pe:kind == 1 } then {
 				local Boolean is inVp: vpRect:contains(px: pe:x, py: pe:y);
 				if { inVp || childPressed } then {

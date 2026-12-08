@@ -15,17 +15,17 @@ Class of Node is MaterialEditor{
 		['base', 'wardrobe', MaterialSwatch]
 	];
 
-	Material is material: Material();
+	Material is material: ();
 	Array of Material is anchorChoices: Array();
 	Boolean is textPreview: false;
 	Boolean is showSwatch: true;
 	Boolean is compactColorPicker: false;
 	Function is onChange: local Function(){};
-	SectionV is fieldList: SectionV();
-	MaterialSwatch is swatch: MaterialSwatch();
+	SectionV is fieldList: ();
+	MaterialSwatch is swatch: ();
 
-	local Row is splitRow: Row(gapPt: 10.0);
-	local NavStack is editorStack: NavStack();
+	local Row is splitRow: (gapPt: 10.0);
+	local NavStack is editorStack: ();
 
 	## Initializes a new [MaterialEditor] instance with [material].
 	replace Function is init(
@@ -71,7 +71,7 @@ Class of Node is MaterialEditor{
 			textPreview: textPreview || material:name == 'foreground'
 		);
 
-		local Column is leftCol: Column();
+		local Column is leftCol: ();
 		leftCol:addChild(child: fieldList);
 
 		splitRow: Row(gapPt: 10.0, crossAlign: Align:STRETCH);
@@ -101,8 +101,8 @@ Class of Node is MaterialEditor{
 		Float is step,
 		Function is onUpdate
 	){
-		local Label is valLbl: Label(text: fmtFloat(v: val), muted: true);
-		local Slider is sl: Slider(
+		local Label is valLbl: (text: fmtFloat(v: val), muted: true);
+		local Slider is sl: (
 			minVal: minVal,
 			maxVal: maxVal,
 			value: val,
@@ -160,8 +160,8 @@ Class of Node is MaterialEditor{
 		Int is maxVal,
 		Function is onUpdate
 	){
-		local Label is valLbl: Label(text: val as String, muted: true);
-		local Slider is sl: Slider(
+		local Label is valLbl: (text: val as String, muted: true);
+		local Slider is sl: (
 			minVal: minVal as Float,
 			maxVal: maxVal as Float,
 			value: val as Float,
@@ -281,7 +281,7 @@ Class of Node is MaterialEditor{
 		}
 
 		local Fill is fillDef: PatternFill:fromFillStyle(fs: mat:background:fill);
-		local Column is propsCol: Column(gapPt: 8.0);
+		local Column is propsCol: (gapPt: 8.0);
 		rebuildFillProps(propsCol: propsCol, fillDef: fillDef, mat: mat);
 
 		local Array of MaterialBlendMode is modes: Array([
@@ -307,7 +307,7 @@ Class of Node is MaterialEditor{
 			si: si + 1;
 		}
 
-		local Column is col: Column(gapPt: 8.0);
+		local Column is col: (gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		col:addChild(child: Label(text: 'Background · ' . mat:name, bold: true));
 		local Array of Node is typeCells: Array();
@@ -404,7 +404,7 @@ Class of Node is MaterialEditor{
 			i: i + 1;
 		}
 
-		local Column is col: Column(gapPt: 8.0);
+		local Column is col: (gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		col:addChild(child: Label(text: 'Edge · ' . mat:name, bold: true));
 		local Float is thickMax: if({ textPreview }, { 3.0 }, { 8.0 });
@@ -414,7 +414,7 @@ Class of Node is MaterialEditor{
 
 		local Color is initSecCol: if({ mat:edge:hasSecondaryColor &&
 			mat:edge:secondaryColor:alpha() > 0 }, { mat:edge:secondaryColor }, { Color(r: 90, g: 110, b: 140) });
-		local ColorSwatchDropdown is primColorDd: ColorSwatchDropdown(
+		local ColorSwatchDropdown is primColorDd: (
 			color: mat:edge:color,
 			linearPicker: compactColorPicker,
 			compactPicker: compactColorPicker,
@@ -424,7 +424,7 @@ Class of Node is MaterialEditor{
 				onChange();
 			}
 		);
-		local ColorSwatchDropdown is secColorDd: ColorSwatchDropdown(
+		local ColorSwatchDropdown is secColorDd: (
 			color: initSecCol,
 			linearPicker: compactColorPicker,
 			compactPicker: compactColorPicker,
@@ -435,7 +435,7 @@ Class of Node is MaterialEditor{
 				onChange();
 			}
 		);
-		local Switch is secSwitch: Switch(checked: mat:edge:hasSecondaryColor, onChange: local Function(Boolean is next){
+		local Switch is secSwitch: (checked: mat:edge:hasSecondaryColor, onChange: local Function(Boolean is next){
 			mat:edge:hasSecondaryColor: next;
 			if { next && mat:edge:secondaryColor:alpha() == 0 } then {
 				mat:edge:secondaryColor: initSecCol;
@@ -480,7 +480,7 @@ Class of Node is MaterialEditor{
 
 	local Function of Node is buildLayerEditor(){
 		local Material is mat: material;
-		local Column is col: Column(gapPt: 8.0);
+		local Column is col: (gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		col:addChild(child: Label(text: 'Layer · ' . mat:name, bold: true));
 
@@ -600,12 +600,12 @@ Class of Node is MaterialEditor{
 
 	local Function of Node is buildAnchorEditor(){
 		local Material is mat: material;
-		local Column is col: Column(gapPt: 8.0);
+		local Column is col: (gapPt: 8.0);
 		col:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		col:addChild(child: Label(text: 'Anchor · ' . mat:name, bold: true));
 
 		local String is curAnchor: if({ mat:hasAnchor() }, { mat:anchorMaterial():name }, { 'None' });
-		local Label is statusLbl: Label(text: 'Current Anchor: ' . curAnchor, muted: true);
+		local Label is statusLbl: (text: 'Current Anchor: ' . curAnchor, muted: true);
 		col:addChild(child: statusLbl);
 
 		if { anchorChoices:length() > 0 } then {

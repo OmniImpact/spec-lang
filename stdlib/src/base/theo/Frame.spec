@@ -9,7 +9,7 @@ Class of Widget is Frame{
 	];
 
 	Boolean is built: false;
-	Widget is rootWidget: Widget();
+	Widget is rootWidget: ();
 	Array of Overlay is overlays: Array();
 
 	## Registers [overlay] with this frame (forwarding theme and dirty hooks).
@@ -27,7 +27,7 @@ Class of Widget is Frame{
 	}
 
 	## Opens [overlay] on top of this frame, passing [anchor] (the invoking element).
-	Function is showOverlay(Overlay is overlay, Widget is anchor: Widget()){
+	Function is showOverlay(Overlay is overlay, Widget is anchor: ()){
 		addOverlay(overlay: overlay);
 		overlay:show(anchor: anchor);
 	}

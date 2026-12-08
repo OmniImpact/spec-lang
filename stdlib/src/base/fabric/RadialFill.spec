@@ -15,8 +15,8 @@ Class of FillStyle, FillStyleBase is RadialFill{
 	];
 
 	GradientBounds is bounds: GradientBounds:INSCRIBE;
-	Color is colorA: Color(r: 40, g: 44, b: 56);
-	Color is colorB: Color(r: 90, g: 150, b: 235);
+	Color is colorA: (r: 40, g: 44, b: 56);
+	Color is colorB: (r: 90, g: 150, b: 235);
 	Float is centerX: 0.5;
 	Float is centerY: 0.5;
 	Float is blendWidth: 0.5;

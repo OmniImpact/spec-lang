@@ -11,7 +11,7 @@ Class is SvgFadeTracker{
 
 	held Int is FADE_DURATION_MS: 160;
 
-	local Time is clock: Time();
+	local Time is clock: ();
 	Boolean is awaiting: false;
 	Int is startMs: -1;
 	String is lastKey: '';

@@ -15,7 +15,7 @@ Class is SvgRenderer{
 		['base', 'fabric', 'svg', [SvgShape, SvgDoc, SvgBitmap, SvgRasterJob, SvgRasterResult]]
 	];
 
-	held SvgRenderer is shared: SvgRenderer();
+	held SvgRenderer is shared: ();
 
 	Map of SvgDoc is docCache: Map:init();
 	Map of SvgBitmap is bitmapCache: Map:init();
@@ -46,7 +46,7 @@ Class is SvgRenderer{
 
 	## Background worker loop that rasterizes queued SVGs using a thread-local [SvgRenderer].
 	Function is workerLoop(){
-		local SvgRenderer is worker: SvgRenderer();
+		local SvgRenderer is worker: ();
 		local Boolean is keepGoing: true;
 		while { keepGoing } {
 			local SvgRasterJob is job: reqChannel:receive(default: SvgRasterJob(isStop: true));
@@ -209,7 +209,7 @@ Class is SvgRenderer{
 			if { cmd == 109 } then { nx: curX + nx; ny: curY + ny; }
 			if { ni == 0 } then {
 				if { xs:length() > 0 } then {
-					local SvgShape is prev: SvgShape(xs: xs, ys: ys, closed: false);
+					local SvgShape is prev: (xs: xs, ys: ys, closed: false);
 					appendStyleFromNode(node: node, shape: prev);
 					shapes:add(item: prev);
 					xs:clear();
@@ -377,7 +377,7 @@ Class is SvgRenderer{
 				i: i + 1;
 				if { cmd == 90 || cmd == 122 } then {
 					if { xs:length() > 0 } then {
-						local SvgShape is sh: SvgShape(xs: xs, ys: ys, closed: true);
+						local SvgShape is sh: (xs: xs, ys: ys, closed: true);
 						appendStyleFromNode(node: node, shape: sh);
 						shapes:add(item: sh);
 						xs: Array();
@@ -438,7 +438,7 @@ Class is SvgRenderer{
 		}
 
 		if { xs:length() > 0 } then {
-			local SvgShape is rem: SvgShape(xs: xs, ys: ys, closed: false);
+			local SvgShape is rem: (xs: xs, ys: ys, closed: false);
 			appendStyleFromNode(node: node, shape: rem);
 			shapes:add(item: rem);
 		}
@@ -453,7 +453,7 @@ Class is SvgRenderer{
 			local Float is y1: parseFloatStr(s: node:attr(name: 'y1', default: '0'));
 			local Float is x2: parseFloatStr(s: node:attr(name: 'x2', default: '0'));
 			local Float is y2: parseFloatStr(s: node:attr(name: 'y2', default: '0'));
-			local SvgShape is sh: SvgShape(xs: Array([x1, x2]), ys: Array([y1, y2]), closed: false);
+			local SvgShape is sh: (xs: Array([x1, x2]), ys: Array([y1, y2]), closed: false);
 			appendStyleFromNode(node: node, shape: sh);
 			shapes:add(item: sh);
 		} else { if { t == 'rect' } then {
@@ -462,7 +462,7 @@ Class is SvgRenderer{
 			local Float is rw: parseFloatStr(s: node:attr(name: 'width', default: '0'));
 			local Float is rh: parseFloatStr(s: node:attr(name: 'height', default: '0'));
 			if { rw > 0.0 && rh > 0.0 } then {
-				local SvgShape is sh: SvgShape(
+				local SvgShape is sh: (
 					xs: Array([rx, rx + rw, rx + rw, rx]),
 					ys: Array([ry, ry, ry + rh, ry + rh]),
 					closed: true
@@ -481,7 +481,7 @@ Class is SvgRenderer{
 				pi: pi + 2;
 			}
 			if { pxs:length() >= 2 } then {
-				local SvgShape is sh: SvgShape(xs: pxs, ys: pys, closed: (t == 'polygon'));
+				local SvgShape is sh: (xs: pxs, ys: pys, closed: (t == 'polygon'));
 				appendStyleFromNode(node: node, shape: sh);
 				shapes:add(item: sh);
 			}
@@ -511,7 +511,7 @@ Class is SvgRenderer{
 			cys:add(item: cy + r * Math:sin(value: ang));
 			si: si + 1;
 		}
-		local SvgShape is sh: SvgShape(xs: cxs, ys: cys, closed: true);
+		local SvgShape is sh: (xs: cxs, ys: cys, closed: true);
 		appendStyleFromNode(node: node, shape: sh);
 		shapes:add(item: sh);
 	}
@@ -546,7 +546,7 @@ Class is SvgRenderer{
 		if { vh <= 0.0 } then { vh: 24.0; }
 		local Array of SvgShape is shapes: Array();
 		collectXmlShapes(node: svgNode, shapes: shapes);
-		local SvgDoc is doc: SvgDoc(viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes);
+		local SvgDoc is doc: (viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes);
 		docCache:set(key: svgSrc, value: doc);
 		return doc;
 	}
@@ -682,7 +682,7 @@ Class is SvgRenderer{
 			py: py + 1;
 		}
 
-		local SvgBitmap is bmp: SvgBitmap(width: widthPx, height: heightPx, maskAddr: maskAddr, argbAddr: argbAddr);
+		local SvgBitmap is bmp: (width: widthPx, height: heightPx, maskAddr: maskAddr, argbAddr: argbAddr);
 		bitmapCache:set(key: cacheKey, value: bmp);
 		return bmp;
 	}

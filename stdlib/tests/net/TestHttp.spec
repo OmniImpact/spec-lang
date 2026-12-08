@@ -4,13 +4,9 @@
 Class of SpecUnitTest is TestHttp{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
-		['base', 'net', Url],
-		['base', 'net', HttpRequest],
-		['base', 'net', HttpResponse],
-		['base', 'net', Socket],
+		['base', 'net', [Url, HttpResponse, Socket]],
 		['base', 'net', as Http()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Conditional()],
@@ -65,7 +61,7 @@ Class of SpecUnitTest is TestHttp{
 
 	Function is testLoopbackGetRedirectChunkedAndPost(){
 		local Int is port: 19400 + (Process:getPid() % 1000);
-		local Socket is server: Socket:init():listen(host: '127.0.0.1', port: port, backlog: 8);
+		local Socket is server: Socket():listen(host: '127.0.0.1', port: port, backlog: 8);
 		Assert:isTrue(server:isOpen());
 
 		local String is getBody: '';
@@ -79,29 +75,29 @@ Class of SpecUnitTest is TestHttp{
 			# 1. GET /old -> 302 Location: /final
 			# 2. GET /final -> 200 Transfer-Encoding: chunked
 			# 3. POST /echo -> 200 echoes request body
-			local ReadOnly of Socket is roServer: ReadOnly(value: server);
+			local ReadOnly of Socket is roServer: (value: server);
 			scope:spawn(task: local Function(){
 				local Int is handled: 0;
-				while({ handled < 3 }, {
+				while { handled < 3 } {
 					local Socket is c: roServer:get():accept();
-					if({ c:isOpen() }, {
+					if { c:isOpen() } then {
 						local String is raw: c:receiveString(maxBytes: 4096);
-						if({ raw:startsWith(prefix: 'GET /old ') }, {
+						if { raw:startsWith(prefix: 'GET /old ') } then {
 							c:sendString(text: "HTTP/1.1 302 Found\r\nLocation: /final\r\nContent-Length: 0\r\nConnection: close\r\n\r\n");
-						}, {
-							if({ raw:startsWith(prefix: 'GET /final ') }, {
+						} else {
+							if { raw:startsWith(prefix: 'GET /final ') } then {
 								c:sendString(text: "HTTP/1.1 200 OK\r\nX-Spec-Test: hello-net\r\nTransfer-Encoding: chunked\r\nConnection: close\r\n\r\n5\r\nHello\r\n7\r\n, Spec!\r\n0\r\n\r\n");
-							}, {
+							} else {
 								local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 								local String is reqBody: if({ sep >= 0 }, { raw:substring(start: sep + 4, end: raw:length()) }, { '' });
 								local String is respStr: "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: " . (reqBody:byteLength() as String) . "\r\nConnection: close\r\n\r\n" . reqBody;
 								c:sendString(text: respStr);
-							});
-						});
+							}
+						}
 						c:close();
 						handled: handled + 1;
-					});
-				});
+					}
+				}
 			});
 
 			local String is baseUrl: 'http://127.0.0.1:' . (port as String);

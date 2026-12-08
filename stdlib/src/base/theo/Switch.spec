@@ -11,7 +11,7 @@ Class of Widget is Switch{
 
 	String is label: '';
 	Boolean is checked: false;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	Function is onChange: local Function(Boolean is _checked){};
 	Boolean is hovered: false;
 	local Function is syncCheckedOut: local Function(Boolean is _next){};
@@ -34,14 +34,14 @@ Class of Widget is Switch{
 				invalidate();
 			}
 		});
-		match(on: checked, when: [
+		match checked when [
 			Boolean: local Function(Boolean is _b){},
 			BoolEmitter: local Function(BoolEmitter is em){
 				syncCheckedOut: local Function(Boolean is next){
 					runMuted(action: { em:emit(value: next); });
 				};
 			}
-		]);
+		]
 		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
 			setVisible(next: next);
 		});

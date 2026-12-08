@@ -35,7 +35,7 @@ Class of SpecUnitTest is TestSpecServ{
 	}
 
 	Function is testConfigPortAllocationAndJsonRoundTrip(){
-		local ServerConfig is cfg: ServerConfig();
+		local ServerConfig is cfg: ();
 		local SiteConfig is s1: cfg:addDirectory(name: 'Docs', directory: 'examples/specserv/site');
 		Assert:isTrue(s1:port == 47321);
 		local SiteConfig is s2: cfg:addDirectory(name: 'Extra', directory: 'examples/helloworld');
@@ -65,7 +65,7 @@ Class of SpecUnitTest is TestSpecServ{
 		);
 		Assert:isTrue(postReq:postArgs:getString(key: 'q', default: '') == 'match arm');
 
-		local MimeTypes is mt: MimeTypes();
+		local MimeTypes is mt: ();
 		Assert:isTrue(mt:forPath(path: 'index.html'):startsWith(prefix: 'text/html'));
 		Assert:isTrue(mt:forPath(path: 'styles.css'):startsWith(prefix: 'text/css'));
 		Assert:isTrue(mt:forPath(path: 'app.js'):startsWith(prefix: 'application/javascript'));
@@ -75,11 +75,11 @@ Class of SpecUnitTest is TestSpecServ{
 	}
 
 	Function is testTheoGuiFrameRenders(){
-		local SpecServViewModel is vm: SpecServViewModel(allowThreads: false, configPath: '/tmp/nonexistent_specserv.json');
-		local SpecServFrame is frame: SpecServFrame(vm: vm);
+		local SpecServViewModel is vm: (allowThreads: false, configPath: '/tmp/nonexistent_specserv.json');
+		local SpecServFrame is frame: (vm: vm);
 		frame:layout(x: 0, y: 0, w: 100, h: 30);
-		local TheoBuffer is buf: TheoBuffer(width: 100, height: 30);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 100, height: 30);
+		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
 		Assert:isTrue(vm:config:sites:length() >= 1);
 		vm:addSite(name: 'TestSite', directory: 'examples/helloworld', portText: '47399');
@@ -89,10 +89,10 @@ Class of SpecUnitTest is TestSpecServ{
 
 	Function is testLiveStaticAndSpecServePage(){
 		local Int is port: 47481;
-		local SiteConfig is sc: SiteConfig(name: 'Docs', directory: 'examples/specserv/site', port: port, enabled: true);
-		local SiteServer is srv: SiteServer(site: sc);
+		local SiteConfig is sc: (name: 'Docs', directory: 'examples/specserv/site', port: port, enabled: true);
+		local SiteServer is srv: (site: sc);
 
-		local ReadOnly of SiteServer is roSrv: ReadOnly(value: srv);
+		local ReadOnly of SiteServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is scope){
@@ -164,7 +164,7 @@ Class of SpecUnitTest is TestSpecServ{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is _scope){
-				local SpecServViewModel is vm: SpecServViewModel(allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
+				local SpecServViewModel is vm: (allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
 				vm:config:sites: [] ;
 				vm:config:addDirectory(name: 'Docs', directory: 'examples/specserv/site', port: 47482, enabled: true);
 				vm:startServers();

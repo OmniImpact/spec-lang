@@ -42,16 +42,16 @@ Class of SuitView is VulkanView{
 	}
 
 	held Function of Node is buildSphereCard(ShowcaseViewModel is vm){
-		local Color is initSphereCol: Color(r: 175, g: 178, b: 184);
-		local VulkanViewport is sphereCubeView: VulkanViewport(
+		local Color is initSphereCol: (r: 175, g: 178, b: 184);
+		local VulkanViewport is sphereCubeView: (
 			widthPt: 200.0,
 			heightPt: 200.0,
 			sphereInCube: true,
 			sphereColor: initSphereCol,
 			tooltip: 'Gray sphere inside inward-facing colored Vulkan cube room'
 		);
-		local TextEmitter is specEm: TextEmitter(initial: '55%');
-		local TextEmitter is reflEm: TextEmitter(initial: '25%');
+		local TextEmitter is specEm: (initial: '55%');
+		local TextEmitter is reflEm: (initial: '25%');
 
 		Column(gapPt: 6.0, children: Array([
 			Label(text: 'Sphere in Colored Cube Room', bold: true),

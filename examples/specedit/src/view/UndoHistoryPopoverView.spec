@@ -14,12 +14,12 @@ Class of BaseView is UndoHistoryPopoverView{
 		['specedit', 'viewmodel', EditorViewModel]
 	];
 
-	EditorViewModel is vm: EditorViewModel();
-	CodeEditorView is editorBody: CodeEditorView();
-	TableView is table: TableView();
-	Column is panel: Column(gapPt: 6.0);
-	Popover is popover: Popover();
-	Time is clock: Time();
+	EditorViewModel is vm: ();
+	CodeEditorView is editorBody: ();
+	TableView is table: ();
+	Column is panel: (gapPt: 6.0);
+	Popover is popover: ();
+	Time is clock: ();
 
 	replace Function is init(EditorViewModel is vm, CodeEditorView is editorBody, Node is anchor){
 		:vm: vm;

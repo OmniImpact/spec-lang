@@ -90,7 +90,7 @@ Class of Node is Switch{
 		if { t >= 0.999 } then {
 			local Float is innerRadPt: if({ sf > 0.0 }, { (innerRad as Float) / sf }, { 0.0 });
 			local Material is acc: activeTheme:accent;
-			local Material is fillMat: Material(
+			local Material is fillMat: (
 				name: 'switchFill',
 				background: acc:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: innerRadPt),

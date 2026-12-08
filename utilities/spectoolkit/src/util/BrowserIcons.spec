@@ -10,9 +10,9 @@ Class is BrowserIcons{
 		['spectoolkit', 'model', SearchHitKind]
 	];
 
-	held BrowserIcons is shared: BrowserIcons();
+	held BrowserIcons is shared: ();
 
-	Bundle is bundle: Bundle();
+	Bundle is bundle: ();
 	String is appIcon: '';
 	String is classPkg: '';
 	String is fnIcon: '';

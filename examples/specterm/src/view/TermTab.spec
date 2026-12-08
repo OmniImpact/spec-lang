@@ -12,9 +12,9 @@ Class is TermTab{
 	];
 
 	String is title: '';
-	TerminalViewModel is vm: TerminalViewModel();
-	TerminalView is view: TerminalView();
-	ScrollView is scroll: ScrollView();
+	TerminalViewModel is vm: ();
+	TerminalView is view: ();
+	ScrollView is scroll: ();
 	Boolean is scrollLocked: false;
 	Boolean is overwriteMode: false;
 

@@ -57,23 +57,25 @@ Class is IrStruct{
 
 	Function of Int is fieldIndex(String is name){
 		local Int is res: -1;
-		while([Int is i: 0], { i < fieldNames:length() && res < 0 }, {
+		local Int is i: 0;
+		while { i < fieldNames:length() && res < 0 } {
 			if { fieldNames:get(index: i) == name } then {
 				res: i;
 			}
 			i++;
-		});
+		}
 		return res;
 	}
 
 	Function of Int is vtableSlot(String is mname){
 		local Int is res: -1;
-		while([Int is i: 0], { i < vtableMethodNames:length() && res < 0 }, {
+		local Int is i: 0;
+		while { i < vtableMethodNames:length() && res < 0 } {
 			if { vtableMethodNames:get(index: i) == mname } then {
 				res: i;
 			}
 			i++;
-		});
+		}
 		return res;
 	}
 

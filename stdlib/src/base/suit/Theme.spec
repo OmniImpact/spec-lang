@@ -10,21 +10,21 @@ Class is Theme{
 		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, EffectConfig, ThemeEffects, ThemeSizes, ThemeTextStyles, ThemeTints]]
 	];
 
-	Material is background: Material(name: 'background');
-	Material is panel: Material(name: 'panel');
-	Material is surface: Material(name: 'surface');
-	Material is button: Material(name: 'button');
-	Material is groove: Material(name: 'groove');
-	Material is layer: Material(name: 'layer');
-	Material is foreground: Material(name: 'foreground');
-	Material is highlight: Material(name: 'highlight');
-	Material is accent: Material(name: 'accent');
+	Material is background: (name: 'background');
+	Material is panel: (name: 'panel');
+	Material is surface: (name: 'surface');
+	Material is button: (name: 'button');
+	Material is groove: (name: 'groove');
+	Material is layer: (name: 'layer');
+	Material is foreground: (name: 'foreground');
+	Material is highlight: (name: 'highlight');
+	Material is accent: (name: 'accent');
 
-	ThemeEffects is effects: ThemeEffects();
-	ThemeSizes is sizes: ThemeSizes();
-	ThemeTextStyles is textStyles: ThemeTextStyles();
-	LineStyle is cursor: LineStyle(widthPt: 1.0, color: Color(r: 28, g: 28, b: 28));
-	ThemeTints is tints: ThemeTints();
+	ThemeEffects is effects: ();
+	ThemeSizes is sizes: ();
+	ThemeTextStyles is textStyles: ();
+	LineStyle is cursor: (widthPt: 1.0, color: Color(r: 28, g: 28, b: 28));
+	ThemeTints is tints: ();
 
 	## Initializes a new [Theme] instance.
 	replace Function is init(){
@@ -33,7 +33,7 @@ Class is Theme{
 
 	## Constructs a [Theme] initialized to [preset] (`LIGHT` or `DARK`).
 	held Function of Theme is forPreset(ThemePreset is preset){
-		local Theme is t: Theme();
+		local Theme is t: ();
 		t:applyPreset(preset: preset);
 		return t;
 	}
@@ -57,7 +57,7 @@ Class is Theme{
 	## Populates all 6 materials, [effects], and [sizes] for [preset].
 	Function is applyPreset(ThemePreset is preset){
 		wireAnchors();
-		match(on: preset, when: [
+		match preset when [
 			ThemePreset:LIGHT: {
 				sizes: ThemeSizes(baseTextPt: 10.0, uiScaleFactor: 1.0, containerPaddingPt: 8.0, containerSpacingPt: 6.0);
 				effects: ThemeEffects(
@@ -142,7 +142,7 @@ Class is Theme{
 			else: {
 				local Int is _noop: 0;
 			}
-		]);
+		]
 		wireAnchors();
 	}
 

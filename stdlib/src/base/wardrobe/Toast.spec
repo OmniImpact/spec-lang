@@ -23,7 +23,7 @@ Class of Node is Toast{
 
 	local Int is elapsedMs: 0;
 	local Int is lastTickMs: 0;
-	Button is closeBtn: Button();
+	Button is closeBtn: ();
 
 	## Initializes a new [Toast] instance with [title], [message], [kind], [visible], ....
 	replace Function is init(

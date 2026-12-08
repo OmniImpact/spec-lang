@@ -14,19 +14,19 @@ Class of BaseViewModel is SettingsViewModel{
 		['specedit', 'model', SettingsModel]
 	];
 
-	SettingsModel is model: SettingsModel();
-	FilePinnedLocations is pinned: FilePinnedLocations();
-	BoolEmitter is open: BoolEmitter(initial: false);
-	TextEmitter is selectedRoute: TextEmitter(initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
-	IntEmitter is selectedCategoryIdx: IntEmitter(initial: 0);
-	IntEmitter is themePresetIdx: IntEmitter(initial: 0);
-	IntEmitter is zoomPresetIdx: IntEmitter(initial: SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX);
-	FloatEmitter is docTextDeltaPt: FloatEmitter(initial: 0.0);
-	FloatEmitter is baseTextPt: FloatEmitter(initial: 10.0);
-	BoolEmitter is defaultMonospace: BoolEmitter(initial: true);
-	BoolEmitter is defaultWrap: BoolEmitter(initial: false);
-	BoolEmitter is defaultShowFileTree: BoolEmitter(initial: false);
-	FloatEmitter is undoLimit: FloatEmitter(initial: SpecEditNumerics:UNDO_LIMIT_DEFAULT as Float);
+	SettingsModel is model: ();
+	FilePinnedLocations is pinned: ();
+	BoolEmitter is open: (initial: false);
+	TextEmitter is selectedRoute: (initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
+	IntEmitter is selectedCategoryIdx: (initial: 0);
+	IntEmitter is themePresetIdx: (initial: 0);
+	IntEmitter is zoomPresetIdx: (initial: SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX);
+	FloatEmitter is docTextDeltaPt: (initial: 0.0);
+	FloatEmitter is baseTextPt: (initial: 10.0);
+	BoolEmitter is defaultMonospace: (initial: true);
+	BoolEmitter is defaultWrap: (initial: false);
+	BoolEmitter is defaultShowFileTree: (initial: false);
+	FloatEmitter is undoLimit: (initial: SpecEditNumerics:UNDO_LIMIT_DEFAULT as Float);
 
 	Function is themeChangeHandler: local Function(ThemePreset is _preset, Float is _baseTextPt){};
 	Function is zoomChangeHandler: local Function(Float is _z){};
@@ -50,10 +50,11 @@ Class of BaseViewModel is SettingsViewModel{
 
 	local Function of Int is zoomIndexOf(Int is pct){
 		local Array of Int is zooms: SpecEditNumerics:zoomPresets();
-		while([Int is i: 0], { i < zooms:length() }, {
+		local Int is i: 0;
+		while { i < zooms:length() } {
 			if { zooms:get(index: i) == pct } then { return i; }
 			i++;
-		});
+		}
 		return SpecEditNumerics:DEFAULT_ZOOM_PRESET_IDX;
 	}
 

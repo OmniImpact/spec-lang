@@ -20,7 +20,7 @@ Class of Node is DropdownBase{
 	Float is popupHeightPt: 160.0;
 	Int is viewportW: 1024;
 	Int is viewportH: 680;
-	Rect is popupBounds: Rect();
+	Rect is popupBounds: ();
 	local Boolean is suppressNextRelease: false;
 	local Boolean is isClosing: false;
 	local Boolean is openedAbove: false;

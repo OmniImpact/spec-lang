@@ -13,9 +13,9 @@ Class is BrowserMenuBar{
 		['spectoolkit', 'util', BrowserStrings]
 	];
 
-	MenuBar is menuBar: MenuBar();
-	MenuEntry is openRecentEntry: MenuEntry();
-	MenuEntry is closeProjectEntry: MenuEntry();
+	MenuBar is menuBar: ();
+	MenuEntry is openRecentEntry: ();
+	MenuEntry is closeProjectEntry: ();
 
 	local Function of MenuEntry is makeRecentEntry(String is dirPath, Function is onPickRecent){
 		return MenuEntry(
@@ -68,8 +68,8 @@ Class is BrowserMenuBar{
 		Float is uiScale: 1.0,
 		Boolean is fullColorEmoji: false
 	){
-		local BrowserMenuBar is out: BrowserMenuBar();
-		local MenuEntry is openProjectItem: MenuEntry(
+		local BrowserMenuBar is out: ();
+		local MenuEntry is openProjectItem: (
 			label: BrowserStrings:BTN_OPEN_PROJECT,
 			shortcut: 'Ctrl+O',
 			onSelect: onOpenProject
@@ -83,19 +83,19 @@ Class is BrowserMenuBar{
 			enabled: false,
 			onSelect: onCloseProject
 		);
-		local MenuEntry is exitItem: MenuEntry(
+		local MenuEntry is exitItem: (
 			label: BrowserStrings:MENU_EXIT,
 			shortcut: 'Ctrl+Q',
 			onSelect: onExit
 		);
-		local MenuEntry is lightItem: MenuEntry(
+		local MenuEntry is lightItem: (
 			label: BrowserStrings:MENU_THEME_LIGHT,
 			kind: MenuEntryKind:RADIO,
 			checked: !isDark,
 			shortcut: 'Ctrl+L',
 			onSelect: { onThemePreset(ThemePreset:LIGHT); }
 		);
-		local MenuEntry is darkItem: MenuEntry(
+		local MenuEntry is darkItem: (
 			label: BrowserStrings:MENU_THEME_DARK,
 			kind: MenuEntryKind:RADIO,
 			checked: isDark,
@@ -112,13 +112,13 @@ Class is BrowserMenuBar{
 				onUiScale: onUiScale
 			));
 		});
-		local MenuEntry is fullColorEmojiItem: MenuEntry(
+		local MenuEntry is fullColorEmojiItem: (
 			label: BrowserStrings:MENU_FULL_COLOR_EMOJI,
 			kind: MenuEntryKind:TOGGLE,
 			checked: fullColorEmoji,
 			onSelect: onToggleFullColorEmoji
 		);
-		local MenuEntry is aboutItem: MenuEntry(
+		local MenuEntry is aboutItem: (
 			label: BrowserStrings:MENU_ABOUT,
 			shortcut: 'Ctrl+A',
 			onSelect: onAbout

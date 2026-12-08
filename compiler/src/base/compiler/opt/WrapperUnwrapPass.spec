@@ -131,7 +131,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		while { ii < blk:insts:length() && ok } {
 			local IrInst is inst: blk:insts:get(index: ii);
 			if { sawRet } then { ok: false; } else {
-				match(on: inst, when: [
+				match inst when [
 					IrInst:Alloca: local Function(String is slot, IrType is ty){
 						if { sawCall } then { ok: false; } else { allocas:set(key: slot, value: true); }
 					},
@@ -203,7 +203,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 					else: {
 						ok: false;
 					}
-				]);
+				]
 			}
 			ii++;
 		}
@@ -238,7 +238,8 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 		[Int] is paramIndices,
 		[String] is constArgs
 	){
-		while([Int is ai: 0], { ai < callArgs:length() }, {
+		local Int is ai: 0;
+		while { ai < callArgs:length() } {
 			local String is arg: callArgs:get(index: ai, default: '');
 			if { regParam:has(key: arg) } then {
 				paramIndices:push(item: regParam:get(key: arg, default: 0));
@@ -253,7 +254,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 				return false;
 			} } }
 			ai++;
-		});
+		}
 		return true;
 	}
 

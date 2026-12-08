@@ -18,7 +18,7 @@ Class is OptimizerPipeline{
 	[SpecOptimizer] is passes: [];
 
 	replace Function is init(Boolean is assumeSimd: false){
-		local ConstantFoldPass is foldPass: ConstantFoldPass();
+		local ConstantFoldPass is foldPass: ();
 		if { assumeSimd } then {
 			foldPass:foldSimdTrue: true;
 		}

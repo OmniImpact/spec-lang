@@ -15,7 +15,7 @@ Class is FtpServer{
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
 
-	local Socket is listener: Socket:init();
+	local Socket is listener: ();
 	local String is rootDir: '.';
 	local String is pasvHost: '127.0.0.1';
 	local String is expectedUser: 'anonymous';
@@ -198,7 +198,7 @@ Class is FtpServer{
 		local String is cwd: '/';
 		local String is pendingUser: '';
 		local Boolean is authed: !requireAuth;
-		local Socket is pasvListener: Socket();
+		local Socket is pasvListener: ();
 		local Boolean is sessionOpen: true;
 
 		while { sessionOpen } {
@@ -322,13 +322,13 @@ Class is FtpServer{
 
 	## Runs a concurrent FTP accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
-		local ReadOnly of FtpServer is roSrv: ReadOnly(value: :);
+		local ReadOnly of FtpServer is roSrv: (value: :);
 		while { running } {
 			if { listener:poll(mode: 1, timeoutMs: 100) } then {
 				local Boolean is err: false;
 				local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
 				if { !err && client:isOpen() } then {
-					local Shared of Socket is shClient: Shared(value: client);
+					local Shared of Socket is shClient: (value: client);
 					scope:spawn(task: local Function(){
 						roSrv:get():handleSession(ctrl: shClient:get());
 					});

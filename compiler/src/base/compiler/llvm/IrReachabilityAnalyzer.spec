@@ -47,11 +47,11 @@ Class is IrReachabilityAnalyzer{
 				if { m:hasModifier(kw: Keyword:REPLACE) } then {
 					hasReplaceUsing: true;
 				}
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { ii < items:length() } {
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
 									local Array of String is bareNames: Array();
@@ -59,7 +59,7 @@ Class is IrReachabilityAnalyzer{
 									local Array of String is aliasOrigs: Array();
 									times segs:length() { (Int is si)
 										local Expression is seg: segs:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:StringLit: local Function(String is s){
 												if { s != '*' } then {
 													nsJoined: if({ nsJoined == '' }, { s }, { "{{nsJoined}}:{{s}}" });
@@ -69,14 +69,14 @@ Class is IrReachabilityAnalyzer{
 												bareNames:add(item: s);
 											},
 											Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
-												match(on: ctarget, when: [
+												match ctarget when [
 													Expression:Ident: local Function(String is orig){
 														if { orig != '' && calias != '' } then {
 															aliasKeys:add(item: calias);
 															aliasOrigs:add(item: orig);
 														}
 													}
-												], default: {});
+												] default {}
 											},
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												if { seg:usingAsAlias == '' } then {
@@ -86,29 +86,29 @@ Class is IrReachabilityAnalyzer{
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
 													local Expression is gseg: grpItems:get(index: gi);
-													match(on: gseg, when: [
+													match gseg when [
 														Expression:Ident: local Function(String is gs){
 															bareNames:add(item: gs);
 														},
 														Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
-															match(on: ctarget, when: [
+															match ctarget when [
 																Expression:Ident: local Function(String is orig){
 																	if { orig != '' && calias != '' } then {
 																		aliasKeys:add(item: calias);
 																		aliasOrigs:add(item: orig);
 																	}
 																}
-															], default: {});
+															] default {}
 														},
 														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 															if { gseg:usingAsAlias == '' } then {
 																bareNames:add(item: gclassName);
 															}
 														}
-													], default: {});
+													] default {}
 												}
 											}
-										], default: {});
+										] default {}
 									}
 									if { bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && b:nsToClasses:has(key: nsJoined) } then {
 										local Array of String is pkgClasses: b:nsToClasses:get(key: nsJoined, default: Array());
@@ -139,21 +139,21 @@ Class is IrReachabilityAnalyzer{
 										bi++;
 									}
 								}
-							], default: {});
+							] default {}
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
 		}
 		if { !hasReplaceUsing } then {
-			each(list: cls:baseClasses, action: local Function(String is bname){
+			each cls:baseClasses { (String is bname)
 				local ClassInfo is bcls: resolveBaseClass(cls: cls, bname: bname, clsMap: b:clsMap);
 				if { b:fullClassKey(cls: bcls) != clsKey } then {
 					collectUsingBindingsFor(cls: bcls, out: out, visited: visited);
 				}
-			});
+			}
 		}
 	}
 
@@ -163,16 +163,16 @@ Class is IrReachabilityAnalyzer{
 		while { found == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { found == '' && ii < items:length() } {
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
 									local Boolean is hasName: false;
 									times segs:length() { (Int is si)
-										match(on: segs:get(index: si), when: [
+										match segs:get(index: si) when [
 											Expression:StringLit: local Function(String is s){
 												if { s != '*' } then {
 													nsJoined: if({ nsJoined == '' }, { s }, { "{{nsJoined}}:{{s}}" });
@@ -183,24 +183,24 @@ Class is IrReachabilityAnalyzer{
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
-													match(on: grpItems:get(index: gi), when: [
+													match grpItems:get(index: gi) when [
 														Expression:Ident: local Function(String is gs){
 															if { gs == bareName } then { hasName: true; }
 														}
-													], default: {});
+													] default {}
 												}
 											}
-										], default: {});
+										] default {}
 									}
 									if { hasName && nsJoined != '' } then {
 										found: "{{nsJoined}}:{{bareName}}";
 									}
 								}
-							], default: {});
+							] default {}
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
 		}
@@ -444,7 +444,7 @@ Class is IrReachabilityAnalyzer{
 				markClassMethodHierarchy(sname: icSn, mname: 'init');
 			}
 		}
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name != '' && name != ':' } then {
 					local String is sn: resolveReachStruct(rawName: name);
@@ -477,7 +477,7 @@ Class is IrReachabilityAnalyzer{
 					if { call:isBareCall } then {
 						recvSn: curSname;
 					} else {
-						match(on: call:target, when: [
+						match call:target when [
 							Expression:Ident: local Function(String is tname){
 								if { tname == ':' } then {
 									recvSn: curSname;
@@ -485,7 +485,7 @@ Class is IrReachabilityAnalyzer{
 									recvSn: resolveReachStruct(rawName: tname);
 								}
 							}
-						], default: {});
+						] default {}
 						if { recvSn == '' && !call:target:semType:isEmpty() && !call:target:semType:isAny() } then {
 							recvSn: resolveReachStruct(rawName: call:target:semType:baseName());
 						}
@@ -551,13 +551,13 @@ Class is IrReachabilityAnalyzer{
 					collectRefsInExpr(expr: args:get(index: ai):value, curSname: curSname);
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is collectRefsInStmts([Statement] is stmts, String is curSname){
 		local Int is si: 0;
 		while { si < stmts:length() } {
-			match(on: stmts:get(index: si), when: [
+			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { hasInit } then {
 						collectRefsInExpr(expr: initExpr, curSname: curSname);
@@ -580,7 +580,7 @@ Class is IrReachabilityAnalyzer{
 						collectRefsInExpr(expr: forwardArgs:get(index: fi):value, curSname: curSname);
 					}
 				}
-			], default: {});
+			] default {}
 			si++;
 		}
 	}
@@ -792,7 +792,7 @@ Class is IrReachabilityAnalyzer{
 	local Function is markBareStmtUse([Statement] is stmts){
 		times stmts:length() { (Int is si)
 			local Statement is st: stmts:get(index: si);
-			match(on: st, when: [
+			match st when [
 				Statement:VarDecl: local Function([String] is _mods, Type is t, String is _name, Expression is initExpr, Boolean is hasInit){
 					markBareTypeUse(t: t);
 					if { hasInit } then { markBareExprUse(expr: initExpr); }
@@ -807,7 +807,7 @@ Class is IrReachabilityAnalyzer{
 				Statement:Return: local Function(Expression is e, Boolean is hasE){
 					if { hasE } then { markBareExprUse(expr: e); }
 				}
-			], default: {});
+			] default {}
 		}
 	}
 
@@ -817,12 +817,12 @@ Class is IrReachabilityAnalyzer{
 		# bare-name constructor: construction is served by the
 		# construction machinery, not the template copy.
 		local String is rt: expr:getSemType():toKey();
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local String is ctorName: '';
-				match(on: cd:target, when: [
+				match cd:target when [
 					Expression:Ident: local Function(String is tn){ ctorName: tn; }
-				], default: {});
+				] default {}
 				if { b:templateNames:has(key: ctorName) } then {
 					times cd:args:length() { (Int is ai)
 						markBareExprUse(expr: cd:args:get(index: ai, default: NamedArg(name: '', value: Expression:Unknown)):value);
@@ -874,7 +874,7 @@ Class is IrReachabilityAnalyzer{
 					markBareExprUse(expr: vals:get(index: ii, default: Expression:Unknown));
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 }

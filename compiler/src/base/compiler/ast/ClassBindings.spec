@@ -27,32 +27,29 @@ Class is ClassBindings{
 		local Boolean is isFloor: false;
 		local [Member] is members: cls:members;
 		local Int is count: members:length();
-		while(
-			[Int is idx: 0],
-			{ !isFloor && idx < count },
-			{
-				local Member is m: members:get(index: idx);
-				idx++;
-				if { m:name == 'namespace' && m:hasInit } then {
-					match(on: m:initExpr, when: [
-						Expression:ArrayLit: local Function([Expression] is segs){
-							if { segs:length() > 0 } then {
-								local Expression is last: segs:get(index: segs:length() - 1);
-								local String is lastText: match(on: last, when: [
-									Expression:StringLit: local Function of String(String is value){ return value; },
-									Expression:Ident: local Function of String(String is name){ return name; },
-									else: { '' }
-								]);
-								if { lastText == 'sysinternal' } then {
-									isFloor: true;
-								}
+		local Int is idx: 0;
+		while { !isFloor && idx < count } {
+			local Member is m: members:get(index: idx);
+			idx++;
+			if { m:name == 'namespace' && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is segs){
+						if { segs:length() > 0 } then {
+							local Expression is last: segs:get(index: segs:length() - 1);
+							local String is lastText: match(on: last, when: [
+								Expression:StringLit: local Function of String(String is value){ return value; },
+								Expression:Ident: local Function of String(String is name){ return name; },
+								else: { '' }
+							]);
+							if { lastText == 'sysinternal' } then {
+								isFloor: true;
 							}
-						},
-						else: {}
-					]);
-				}
+						}
+					},
+					else: {}
+				]
 			}
-		);
+		}
 		return isFloor;
 	}
 
@@ -85,7 +82,8 @@ Class is ClassBindings{
 			return false;
 		}
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < c:members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
 			if { m:hasModifier(kw: Keyword:HELD) } then {
 				found: true;
@@ -96,7 +94,7 @@ Class is ClassBindings{
 				found: true;
 			}
 			mi++;
-		});
+		}
 		return found;
 	}
 }

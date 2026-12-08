@@ -9,7 +9,7 @@ Class of InstrumentVoice is PluckVoice{
 		['base', 'math', Vector]
 	];
 
-	Vector is dl: Vector(length: 0);
+	Vector is dl: (length: 0);
 	Int is pos: 0;
 	Float is prev: 0.0;
 

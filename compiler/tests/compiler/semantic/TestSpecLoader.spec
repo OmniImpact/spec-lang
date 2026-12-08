@@ -115,36 +115,39 @@ Class is LoaderE2EHelper{
 
 	Function of Boolean is hasClass(ProgramNode is classes, String is name){
 		local Boolean is res: false;
-		while([Int is ci: 0], { !res && ci < classes:classes:length() }, {
+		local Int is ci: 0;
+		while { !res && ci < classes:classes:length() } {
 			Conditional:if(check: { classes:classes:get(index: ci):name == name }, then: {
 				res: true;
 			});
 			ci++;
-		});
+		}
 		return res;
 	}
 
 	Function of String is baseOf(ProgramNode is classes, String is name){
 		local String is res: '';
-		while([Int is ci: 0], { ci < classes:classes:length() }, {
+		local Int is ci: 0;
+		while { ci < classes:classes:length() } {
 			local ClassInfo is c: classes:classes:get(index: ci);
 			Conditional:if(check: { c:name == name }, then: {
 				res: c:baseClass;
 			});
 			ci++;
-		});
+		}
 		return res;
 	}
 
 	Function of Int is memberCount(ProgramNode is classes, String is name){
 		local Int is res: 0;
-		while([Int is ci: 0], { ci < classes:classes:length() }, {
+		local Int is ci: 0;
+		while { ci < classes:classes:length() } {
 			local ClassInfo is c: classes:classes:get(index: ci);
 			Conditional:if(check: { c:name == name }, then: {
 				res: c:members:length();
 			});
 			ci++;
-		});
+		}
 		return res;
 	}
 }

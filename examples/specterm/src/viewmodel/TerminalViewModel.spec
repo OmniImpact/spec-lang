@@ -16,16 +16,16 @@ Class is TerminalViewModel{
 		['specterm', 'util', TermSettingsStore]
 	];
 
-	Pty is pty: Pty();
-	TerminalBuffer is buffer: TerminalBuffer(cols: 80, rows: 24);
-	AnsiParser is parser: AnsiParser();
-	TerminalPalette is palette: TerminalPalette();
-	TermSettingsStore is settings: TermSettingsStore();
-	Theme is theme: Theme();
+	Pty is pty: ();
+	TerminalBuffer is buffer: (cols: 80, rows: 24);
+	AnsiParser is parser: ();
+	TerminalPalette is palette: ();
+	TermSettingsStore is settings: ();
+	Theme is theme: ();
 	Float is uiScale: TermSettingsStore:DEFAULT_SCALE;
 	Float is fontPt: TermSettingsStore:DEFAULT_FONT_PT;
 	Channel of String is outChannel: Channel:bounded(capacity: 256);
-	SpinLock is stateLock: SpinLock();
+	SpinLock is stateLock: ();
 	Boolean is stopping: false;
 	Boolean is exited: false;
 
@@ -101,11 +101,11 @@ Class is TerminalViewModel{
 		exited: false;
 		stateLock:unlock();
 
-		local ReadOnly of TerminalViewModel is roSelf: ReadOnly(value: :);
-		local ReadOnly of SuitApp is roApp: ReadOnly(value: app);
+		local ReadOnly of TerminalViewModel is roSelf: (value: :);
+		local ReadOnly of SuitApp is roApp: (value: app);
 		local Channel of String is chOut: outChannel;
 		scope:spawn(task: local Function(){
-			forever(worker: {
+			forever {
 				if { roSelf:get():isStopping() } then { return false; }
 				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 32768);
 				if { chunk:length() > 0 } then {
@@ -121,7 +121,7 @@ Class is TerminalViewModel{
 				}
 				Process:sleep(milliseconds: 8);
 				return true;
-			});
+			}
 		});
 		return true;
 	}

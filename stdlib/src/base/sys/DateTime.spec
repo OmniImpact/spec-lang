@@ -110,7 +110,7 @@ Class is DateTime{
 	## Constructs a DateTime from [epochMs] milliseconds since 1970-01-01T00:00:00Z
 	## with an explicit timezone offset [offsetSec] in seconds.
 	Function of DateTime is fromEpochMs(Int is epochMs, Int is offsetSec: 0){
-		local DateTime is dt: DateTime:init();
+		local DateTime is dt: ();
 		populateFromEpoch(dt: dt, ms: epochMs, offset: offsetSec);
 		return dt;
 	}

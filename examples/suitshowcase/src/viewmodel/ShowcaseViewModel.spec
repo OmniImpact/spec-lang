@@ -16,20 +16,20 @@ Class is ShowcaseViewModel{
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-	AboutViewModel is aboutVm: AboutViewModel();
-	TextEmitter is routeEmitter: TextEmitter(initial: ShowcaseRoute:INTRO:key());
+	AboutViewModel is aboutVm: ();
+	TextEmitter is routeEmitter: (initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
-	FloatEmitter is speedMult: FloatEmitter(initial: ShowcaseNumerics:SPEED_DEFAULT_MULT);
-	FloatEmitter is progressLevel: FloatEmitter(initial: ShowcaseNumerics:PROGRESS_DEFAULT_LEVEL);
-	FloatEmitter is progressNorm: FloatEmitter(initial: ShowcaseNumerics:PROGRESS_DEFAULT_NORM);
-	FloatEmitter is steppedLevel: FloatEmitter(initial: ShowcaseNumerics:STEPPED_DEFAULT_LEVEL);
-	FloatEmitter is steppedNorm: FloatEmitter(initial: ShowcaseNumerics:STEPPED_DEFAULT_NORM);
-	TextEmitter is progressEcho: TextEmitter(initial: ShowcaseStrings:INITIAL_PROGRESS_ECHO);
-	TextEmitter is taskProgressLabel: TextEmitter(initial: ShowcaseStrings:INITIAL_TASK_PROGRESS);
-	TextEmitter is stepBarLabel: TextEmitter(initial: ShowcaseStrings:INITIAL_STEP_LABEL);
+	FloatEmitter is speedMult: (initial: ShowcaseNumerics:SPEED_DEFAULT_MULT);
+	FloatEmitter is progressLevel: (initial: ShowcaseNumerics:PROGRESS_DEFAULT_LEVEL);
+	FloatEmitter is progressNorm: (initial: ShowcaseNumerics:PROGRESS_DEFAULT_NORM);
+	FloatEmitter is steppedLevel: (initial: ShowcaseNumerics:STEPPED_DEFAULT_LEVEL);
+	FloatEmitter is steppedNorm: (initial: ShowcaseNumerics:STEPPED_DEFAULT_NORM);
+	TextEmitter is progressEcho: (initial: ShowcaseStrings:INITIAL_PROGRESS_ECHO);
+	TextEmitter is taskProgressLabel: (initial: ShowcaseStrings:INITIAL_TASK_PROGRESS);
+	TextEmitter is stepBarLabel: (initial: ShowcaseStrings:INITIAL_STEP_LABEL);
 
-	ShowcaseHost is host: ShowcaseHost();
+	ShowcaseHost is host: ();
 
 	Function is bindHost(ShowcaseHost is host){
 		:host: host;

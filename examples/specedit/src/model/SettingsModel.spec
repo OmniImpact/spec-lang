@@ -23,7 +23,7 @@ Class is SettingsModel{
 	Boolean is defaultShowFileTree: true;
 	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
 	Boolean is hasPersistedConfig: false;
-	AppConfig is cfg: AppConfig(
+	AppConfig is cfg: (
 		appName: 'specedit',
 		legacyPaths: Array([
 			Uri():appConfigDir(appName: 'spec') . '/specedit.json',
@@ -46,11 +46,11 @@ Class is SettingsModel{
 			return;
 		}
 		hasPersistedConfig: true;
-		local Json is j: Json();
+		local Json is j: ();
 		local Map of Any is obj: Map();
-		match(on: j:parseMapResult(text: raw), when: [
+		match j:parseMapResult(text: raw) when [
 			Result:Ok: local Function(Map of Any is m){ obj: m; }
-		], default: {});
+		] default {}
 		local String is presetStr: j:getString(obj: obj, key: 'theme', default: 'light'):toLower();
 		themePreset: if({ presetStr == 'dark' }, { ThemePreset:DARK }, { ThemePreset:LIGHT });
 		docTextDeltaPt: j:getFloat(obj: obj, key: 'docTextDeltaPt', default: SpecEditNumerics:DOC_DELTA_DEFAULT_PT);

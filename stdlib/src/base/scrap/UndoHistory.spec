@@ -16,7 +16,7 @@ Class is UndoHistory{
 	Boolean is useLineCol: false;
 	Array of TextEditOp is ops: Array();
 	Int is cursor: 0;
-	Time is clock: Time();
+	Time is clock: ();
 
 	## Initializes a new [UndoHistory] instance with [maxSteps], [pauseMs], [useLineCol].
 	replace Function is init(Int is maxSteps: 100, Int is pauseMs: 750, Boolean is useLineCol: false){

@@ -15,12 +15,12 @@ Class is IrBuilder{
 		['base', 'sys', SourceLocation]
 	];
 
-	IrModule is mod: IrModule:init();
+	IrModule is mod: ();
 	Int is tmpCounter: 0;
 	Int is lblCounter: 0;
 	Int is anonCounter: 0;
 	String is currentClass: '';
-	ClassInfo is currentClassInfo: ClassInfo(name: '', baseClass: '', members: []);
+	ClassInfo is currentClassInfo: (name: '', baseClass: '', members: []);
 	Map of Boolean is collidingNames: Map:init();
 	Map of String is fullToIrName: Map:init();
 	Map of Array of String is nsToClasses: Map:init();
@@ -29,8 +29,8 @@ Class is IrBuilder{
 	String is currentMethod: '';
 	String is currentSourceFile: '';
 	Int is currentLine: 0;
-	IrFunction is curFn: IrFunction:init();
-	IrBlock is curBlk: IrBlock:init();
+	IrFunction is curFn: ();
+	IrBlock is curBlk: ();
 	Boolean is blkTerminated: false;
 	Map of String is localSlots: Map:init();
 	Map of IrType is localTypes: Map:init();
@@ -77,7 +77,7 @@ Class is IrBuilder{
 	Boolean is inInlineLoopCallee: false;
 	Map of Expression is inlineFnParams: Map();
 	Map of Boolean is inlineActiveMethods: Map();
-	InlineScopeSnapshot is inlineCallerSnap: InlineScopeSnapshot();
+	InlineScopeSnapshot is inlineCallerSnap: ();
 	String is expectedMapKeyType: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
@@ -103,7 +103,7 @@ Class is IrBuilder{
 	Map of Boolean is heldMethods: Map:init();
 	Map of String is heldResolvers: Map:init();
 	Map of Type is heldResolverRetTypes: Map:init();
-	ClassBindings is bindings: ClassBindings:init();
+	ClassBindings is bindings: ();
 	String is entryInitOwner: '';
 	Int is entryInitOverloadIndex: 0;
 	Boolean is entryInitTakesMap: false;
@@ -123,7 +123,7 @@ Class is IrBuilder{
 	}
 
 	Function is addError(String is msg){
-		local Error is err: Error(
+		local Error is err: (
 			message: msg,
 			location: SourceLocation(file: currentSourceFile, line: currentLine, col: 0, length: 0)
 		);
@@ -296,7 +296,7 @@ Class is IrBuilder{
 	## helpers once on demand. Preserves the active function/block builder cursor.
 	Function is ensureSpecUnionStruct(){
 		if { mod:findStruct(name: 'SpecUnion'):name != '' } then { return; }
-		local IrStruct is uSt: IrStruct(name: 'SpecUnion');
+		local IrStruct is uSt: (name: 'SpecUnion');
 		mod:addStruct(s: uSt);
 		uSt:addField(name: '_type_name', ty: IrType:Ptr);
 		uSt:addField(name: '_vtable', ty: IrType:Ptr);
@@ -315,7 +315,7 @@ Class is IrBuilder{
 		local Int is savedLbl: lblCounter;
 		local String is savedPool: curPoolMark;
 
-		local ClassInfo is emptyCls: ClassInfo(name: 'SpecUnion', baseClass: '', members: []);
+		local ClassInfo is emptyCls: (name: 'SpecUnion', baseClass: '', members: []);
 		:buildDestroyHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', destroyFn: 'SpecUnion__destroy');
 		:buildVisitHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', visitFn: 'SpecUnion__visit');
 		mod:addVisitEntry(destroyFn: 'SpecUnion__destroy', visitFn: 'SpecUnion__visit');
@@ -539,7 +539,7 @@ Class is IrBuilder{
 	Function is emit(IrInst is inst){
 		if { !blkTerminated } then {
 			local Boolean is hoisted: false;
-			match(on: inst, when: [
+			match inst when [
 				IrInst:Alloca: local Function(String is slot, IrType is ty){
 					if { curFn:blocks:length() > 0 } then {
 						local IrBlock is entryBlk: curFn:blocks:get(index: 0);
@@ -552,7 +552,7 @@ Class is IrBuilder{
 						}
 					}
 				}
-			], default: {});
+			] default {}
 			if { !hoisted } then {
 				curBlk:appendAt(inst: inst, line: currentLine);
 			}
@@ -899,7 +899,7 @@ Class is IrBuilder{
 		local String is sname: irStructNameForClass(cls: cls);
 		if { seenStructs:has(key: sname) } then { return; }
 		seenStructs:set(key: sname, value: true);
-		local IrStruct is st: IrStruct(name: sname);
+		local IrStruct is st: (name: sname);
 		local String is qnName: cls:qualifiedName();
 		if { sname == 'List__Byte' } then { qnName: 'ByteBuf'; }
 		if { sname == 'Array' || specBaseMap:get(key: sname, default: '') == 'Array' } then { qnName: 'Array'; }
@@ -1048,7 +1048,7 @@ Class is IrBuilder{
 				collectAllClasses(cls: pc0, out: allClasses);
 			}
 		}
-		local GenericSpecializer is specializer: GenericSpecializer();
+		local GenericSpecializer is specializer: ();
 		specializer:specialize(program: program, allClasses: allClasses);
 		specBaseMap: specializer:specBaseMap;
 		specClassArgsMap: specializer:specClassArgsMap;
@@ -1195,14 +1195,14 @@ Class is IrBuilder{
 
 	local Function of Boolean is isExprArcManaged(Expression is expr){
 		local Boolean is res: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is _a){
 				res: :isExprArcManaged(expr: inner);
 			},
 			else: {
 				res: :isArcTypeSem(st: expr:getSemType());
 			}
-		]);
+		]
 		return res;
 	}
 

@@ -11,7 +11,7 @@ Class is DocSearcher{
 		['spectoolkit', 'index', DocSearchRanker]
 	];
 
-	local DocSearchRanker is ranker: DocSearchRanker();
+	local DocSearchRanker is ranker: ();
 
 	local Function of String is relativeToRoot(String is rootDir, String is fullPath){
 		if { rootDir == '' } then { return fullPath; }

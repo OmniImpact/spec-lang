@@ -14,7 +14,7 @@ Class is HelloWorld{
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local String is name: cli:getString(name: 'name', default: 'User');
-		local Greeter is greeter: Greeter();
+		local Greeter is greeter: ();
 		line(greeter:greet(greeting: greeting, name: name));
 	}
 

@@ -12,10 +12,10 @@ Class of Node is NavStack{
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, NavRoute]]
 	];
 
-	TextEmitter is route: TextEmitter(initial: '');
+	TextEmitter is route: (initial: '');
 	Array of NavRoute is routes: Array();
 	Array of String is history: Array();
-	local SignalBag is signalBag: SignalBag();
+	local SignalBag is signalBag: ();
 
 	## Initializes a new [NavStack] instance with [route].
 	replace Function is init(
@@ -113,7 +113,7 @@ Class of Node is NavStack{
 	## When [keepAlive] is `false` (default), leaving this route unmounts and disposes
 	## the widget subtree and invokes [Mem:prune] to reclaim cyclic closures.
 	Function is addLazyRoute(String is name, Function of Node is builder, Boolean is keepAlive: false){
-		local NavRoute is nr: NavRoute(name: name, builder: builder, keepAlive: keepAlive);
+		local NavRoute is nr: (name: name, builder: builder, keepAlive: keepAlive);
 		routes:add(item: nr);
 		if { name == route:current() } then {
 			nr:child: nr:builder();

@@ -71,7 +71,7 @@ Class of Node is Flex{
 		local Int is flexCount: 0;
 		local Int is maxCross: 0;
 
-		local Constraints is loose: Constraints(minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
+		local Constraints is loose: (minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 		local Int is i: 0;
 		while { i < count } {
 			if { isFlexAt(idx: i) } then {

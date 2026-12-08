@@ -14,9 +14,9 @@ Class is Material{
 	];
 
 	String is name: '';
-	MaterialBackground is background: MaterialBackground();
-	MaterialEdge is edge: MaterialEdge();
-	MaterialLayer is layer: MaterialLayer();
+	MaterialBackground is background: ();
+	MaterialEdge is edge: ();
+	MaterialLayer is layer: ();
 	local [Material] is anchorSlot: [];
 	local Array of MaterialTexEntry is texCache: Array();
 	local Array of MaterialTexEntry is innerCache: Array();
@@ -208,9 +208,9 @@ Class is Material{
 		Material is anchorMat
 	){
 		local MaterialBackground is anchorBg: anchorMat:resolvedBackground();
-		local SuitCanvas is srcBuf: SuitCanvas(width: w, height: h);
-		local DrawContext is dstCtx: DrawContext(canvas: targetCanvas);
-		local DrawContext is srcCtx: DrawContext(canvas: srcBuf);
+		local SuitCanvas is srcBuf: (width: w, height: h);
+		local DrawContext is dstCtx: (canvas: targetCanvas);
+		local DrawContext is srcCtx: (canvas: srcBuf);
 		dstCtx:fillRoundRectStyled(x: 0, y: 0, w: w, h: h, radius: 0, fill: anchorBg:fill);
 		srcCtx:fillRoundRectStyled(x: 0, y: 0, w: w, h: h, radius: 0, fill: fgFill);
 
@@ -282,7 +282,7 @@ Class is Material{
 			cache:get(index: 0):canvas:dispose();
 			cache:removeAt(index: 0);
 		}
-		local MaterialTexEntry is created: MaterialTexEntry(width: w, height: h, key: '', canvas: SuitCanvas(width: w, height: h));
+		local MaterialTexEntry is created: (width: w, height: h, key: '', canvas: SuitCanvas(width: w, height: h));
 		cache:add(item: created);
 		return created;
 	}
@@ -312,12 +312,12 @@ Class is Material{
 		Boolean is useCache: true
 	){
 		if { !useCache } then {
-			local SuitCanvas is tmpCanvas: SuitCanvas(width: w, height: h);
+			local SuitCanvas is tmpCanvas: (width: w, height: h);
 			tmpCanvas:clear(color: 0);
 			if { useBlend } then {
 				renderBlendedWithAnchor(targetCanvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: anchorMaterial());
 			} else {
-				local DrawContext is offCtx: DrawContext(canvas: tmpCanvas);
+				local DrawContext is offCtx: (canvas: tmpCanvas);
 				offCtx:fillRoundRectStyled(x: 0, y: 0, w: w, h: h, radius: 0, fill: fgFill);
 				applyRoundRectMask(canvas: tmpCanvas, w: w, h: h, radiusPx: radiusPx);
 			}
@@ -344,7 +344,7 @@ Class is Material{
 
 		texCacheMisses: texCacheMisses + 1;
 		entry:canvas:clear(color: 0);
-		local DrawContext is offCtx: DrawContext(canvas: entry:canvas);
+		local DrawContext is offCtx: (canvas: entry:canvas);
 		if { useBlend } then {
 			renderBlendedWithAnchor(targetCanvas: entry:canvas, w: w, h: h, radiusPx: radiusPx, fgFill: fgFill, bg: bg, anchorMat: anchorMaterial());
 		} else {

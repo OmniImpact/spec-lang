@@ -84,7 +84,7 @@ Class is LintRule{
 	Function is traverseClass(ClassInfo is classDef, [LintIssue] is issues){
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
-			match(on: m:kind, when: [
+			match m:kind when [
 				MemberKind:METHOD: {
 					times m:body:length() { (Int is si)
 						checkStatement(stmt: m:body:get(index: si), issues: issues);
@@ -94,7 +94,7 @@ Class is LintRule{
 					checkClass(classDef: m:nestedClass, issues: issues);
 				},
 				else: {}
-			]);
+			]
 		}
 	}
 
@@ -105,7 +105,7 @@ Class is LintRule{
 
 	## Default statement traversal.
 	Function is traverseStatement(Statement is stmt, [LintIssue] is issues){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				if { hasInit } then {
 					checkExpression(expr: initExpr, issues: issues);
@@ -131,7 +131,7 @@ Class is LintRule{
 					checkExpression(expr: forwardArgs:get(index: fi):value, issues: issues);
 				}
 			}
-		]);
+		]
 	}
 
 	## Inspects an expression node. Default implementation traverses child expressions.
@@ -141,7 +141,7 @@ Class is LintRule{
 
 	## Default expression traversal.
 	Function is traverseExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				checkExpression(expr: cd:target, issues: issues);
 				times cd:args:length() { (Int is ai)
@@ -186,7 +186,7 @@ Class is LintRule{
 					checkStatement(stmt: body:get(index: si), issues: issues);
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	## True when [name] starts with an uppercase letter (type naming convention).

@@ -16,16 +16,16 @@ Class is DrawContext{
 		['base', 'fabric', [Color, FillStyle, StrokeStyle]]
 	];
 
-	held Font is sharedFont: Font();
-	held Font is sharedBoldFont: Font();
-	held Font is sharedItalicFont: Font();
-	held Font is sharedBoldItalicFont: Font();
-	held Font is sharedMonoFont: Font();
-	held Font is sharedMonoBoldFont: Font();
-	held Font is sharedMonoItalicFont: Font();
-	held Font is sharedMonoBoldItalicFont: Font();
+	held Font is sharedFont: ();
+	held Font is sharedBoldFont: ();
+	held Font is sharedItalicFont: ();
+	held Font is sharedBoldItalicFont: ();
+	held Font is sharedMonoFont: ();
+	held Font is sharedMonoBoldFont: ();
+	held Font is sharedMonoItalicFont: ();
+	held Font is sharedMonoBoldItalicFont: ();
 	held Array of Int is sharedFontState: Array([0, 0, 0, 0, 0, 0, 0, 0]);
-	held DrawContext is shared: DrawContext(canvas: SuitCanvas:EMPTY);
+	held DrawContext is shared: (canvas: SuitCanvas:EMPTY);
 
 	SuitCanvas is canvas: SuitCanvas:EMPTY;
 	Boolean is hasClip: false;
@@ -51,7 +51,7 @@ Class is DrawContext{
 	held Array of String is fillTexKeys: Array();
 	held Array of Int is fillTexPtr: Array();
 	held Array of Int is fillTexPins: Array();
-	held SpinLock is fillTexLock: SpinLock();
+	held SpinLock is fillTexLock: ();
 	Int is patOffX: 0;
 	Int is patOffY: 0;
 	Array of Int is patStackX: Array();
@@ -677,7 +677,7 @@ Class is DrawContext{
 		local Int is originX: 0 - chunkX * chunkSize;
 		local Int is originY: 0 - chunkY * chunkSize;
 		local Int is texPtr: Mem:alloc(bytes: chunkSize * chunkSize * 4);
-		local ReadOnly of FillStyle is roFill: ReadOnly(value: fill);
+		local ReadOnly of FillStyle is roFill: (value: fill);
 		local Array of RowSlice is strips: RowSlice:split(pixelsPtr: texPtr, strideW: chunkSize, width: chunkSize, height: chunkSize, chunks: 4);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -886,7 +886,7 @@ Class is DrawContext{
 				cy: cy + 1;
 			}
 			if { area >= 16384 && spanH >= 16 } then {
-				local ReadOnly of DrawContext is roCtx: ReadOnly(value: :);
+				local ReadOnly of DrawContext is roCtx: (value: :);
 				local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 				ThreadScope:open(
 					onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -921,8 +921,8 @@ Class is DrawContext{
 			return;
 		}
 		if { area >= 16384 && spanH >= 16 } then {
-			local ReadOnly of DrawContext is roCtx: ReadOnly(value: :);
-			local ReadOnly of FillStyle is roFill: ReadOnly(value: fill);
+			local ReadOnly of DrawContext is roCtx: (value: :);
+			local ReadOnly of FillStyle is roFill: (value: fill);
 			local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 			ThreadScope:open(
 				onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -1504,8 +1504,8 @@ Class is DrawContext{
 		}
 		if { !hasBorder } then { return; }
 		local Color is bc: Color:fromArgb(argb: borderColor);
-		local Color is whiteC: Color(r: 255, g: 255, b: 255);
-		local Color is blackC: Color(r: 0, g: 0, b: 0);
+		local Color is whiteC: (r: 255, g: 255, b: 255);
+		local Color is blackC: (r: 0, g: 0, b: 0);
 		local Int is lightC: bc:mix(other: whiteC, t: 0.45):toArgb();
 		local Int is darkC: bc:mix(other: blackC, t: 0.45):toArgb();
 		if { style == StrokeStyle:DOUBLE } then {

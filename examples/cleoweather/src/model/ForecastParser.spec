@@ -16,14 +16,14 @@ Class is ForecastParser{
 		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: rawJson);
 		local Map of Any is root: Map();
 		local String is parseMsg: '';
-		match(on: rootR, when: [
+		match rootR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				root: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				parseMsg: e:description;
 			}
-		]);
+		]
 		if { parseMsg != '' } then {
 			return ForecastReport(errorMessage: "JSON parse error: {{parseMsg}}");
 		}

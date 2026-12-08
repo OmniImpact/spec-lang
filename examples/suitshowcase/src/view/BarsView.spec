@@ -36,9 +36,9 @@ Class of SuitView is BarsView{
 	}
 
 	held Function of Node is buildMenusSection(TextEmitter is statusEm){
-		local MenuEntry is mbToggleA: MenuEntry(label: 'Show Grid', kind: MenuEntryKind:TOGGLE, checked: true, shortcut: 'Ctrl+G');
-		local MenuEntry is mbToggleB: MenuEntry(label: 'Snap to Guides', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+S');
-		local MenuEntry is mbUndo: MenuEntry(label: 'Undo', shortcut: 'Ctrl+Z', onSelect: { statusEm:emit(value: 'MenuBar Action: Undo (Ctrl+Z)'); });
+		local MenuEntry is mbToggleA: (label: 'Show Grid', kind: MenuEntryKind:TOGGLE, checked: true, shortcut: 'Ctrl+G');
+		local MenuEntry is mbToggleB: (label: 'Snap to Guides', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+S');
+		local MenuEntry is mbUndo: (label: 'Undo', shortcut: 'Ctrl+Z', onSelect: { statusEm:emit(value: 'MenuBar Action: Undo (Ctrl+Z)'); });
 		mbToggleA:onSelect: {
 			local String is state: Conditional:if({ mbToggleA:checked }, { 'ON' }, { 'OFF' });
 			statusEm:emit(value: "MenuBar Toggle: Show Grid = {{state}}");
@@ -47,8 +47,8 @@ Class of SuitView is BarsView{
 			local String is state: Conditional:if({ mbToggleB:checked }, { 'ON' }, { 'OFF' });
 			statusEm:emit(value: "MenuBar Toggle: Snap = {{state}}");
 		};
-		local MenuEntry is mbRad1: MenuEntry(label: '100% Zoom', kind: MenuEntryKind:RADIO, checked: true);
-		local MenuEntry is mbRad2: MenuEntry(label: '150% Zoom', kind: MenuEntryKind:RADIO, checked: false);
+		local MenuEntry is mbRad1: (label: '100% Zoom', kind: MenuEntryKind:RADIO, checked: true);
+		local MenuEntry is mbRad2: (label: '150% Zoom', kind: MenuEntryKind:RADIO, checked: false);
 		mbRad1:onSelect: { statusEm:emit(value: 'MenuBar Radio: 100% Zoom'); };
 		mbRad2:onSelect: {
 			mbRad1:checked: false;
@@ -141,7 +141,7 @@ Class of SuitView is BarsView{
 	}
 
 	held Function of Node is build(ShowcaseViewModel is _vm){
-		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_BARS_STATUS);
+		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_BARS_STATUS);
 		ScrollView(
 			child: Padding(
 				all: 12.0,

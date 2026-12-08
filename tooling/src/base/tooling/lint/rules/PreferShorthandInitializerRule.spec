@@ -63,7 +63,7 @@ Class of LintRule is PreferShorthandInitializerRule{
 	local Function is walkStmts([Statement] is stmts, [LintIssue] is out){
 		times stmts:length() { (Int is si)
 			local Statement is st: stmts:get(index: si);
-			match(on: st, when: [
+			match st when [
 				Statement:VarDecl: local Function([String] is _mods, Type is vt, String is vn, Expression is ie, Boolean is hasInit){
 					if { hasInit } then {
 						checkInitializer(declType: vt:name, varName: vn, initExpr: ie, line: st:line, out: out);
@@ -82,12 +82,12 @@ Class of LintRule is PreferShorthandInitializerRule{
 				Statement:ClassDecl: local Function(ClassInfo is nested){
 					walkClass(cls: nested, out: out);
 				}
-			], default: {});
+			] default {}
 		}
 	}
 
 	local Function is walkExpr(Expression is expr, [LintIssue] is out){
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
 				times ps:length() { (Int is pi)
 					local Parameter is p: ps:get(index: pi);
@@ -114,7 +114,7 @@ Class of LintRule is PreferShorthandInitializerRule{
 					walkExpr(expr: vs:get(index: vi), out: out);
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is walkClass(ClassInfo is cls, [LintIssue] is out){
@@ -155,7 +155,7 @@ Class of LintRule is PreferShorthandInitializerRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		}

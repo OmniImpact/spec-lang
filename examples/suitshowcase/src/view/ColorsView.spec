@@ -13,15 +13,15 @@ Class of SuitView is ColorsView{
 	];
 
 	held Function of Node is buildConfiguratorSection(ShowcaseViewModel is vm){
-		local TextEmitter is configStatusEm: TextEmitter(initial: 'Selected: #64B4FFDC');
+		local TextEmitter is configStatusEm: (initial: 'Selected: #64B4FFDC');
 		local Boolean is cfgLinear: false;
 		local Boolean is cfgCompact: false;
 		local Boolean is cfgAlpha: true;
 		local Boolean is cfgCurrent: true;
-		local Color is cfgColor: Color(r: 100, g: 180, b: 255, a: 220);
+		local Color is cfgColor: (r: 100, g: 180, b: 255, a: 220);
 
-		local Column is previewHost: Column(gapPt: 8.0);
-		local ColorSwatchHistory is cfgHistory: ColorSwatchHistory(
+		local Column is previewHost: (gapPt: 8.0);
+		local ColorSwatchHistory is cfgHistory: (
 			colors: Array([
 				Color(r: 20, g: 23, b: 33),
 				Color(r: 66, g: 133, b: 244),
@@ -35,7 +35,7 @@ Class of SuitView is ColorsView{
 		);
 
 		local Function is rebuildConfigurable: local Function(){
-			local ColorSelector is sel: ColorSelector(
+			local ColorSelector is sel: (
 				color: cfgColor,
 				currentColor: Color(r: 100, g: 180, b: 255, a: 220),
 				hasCurrent: cfgCurrent,
@@ -52,7 +52,7 @@ Class of SuitView is ColorsView{
 					vm:requestRedraw();
 				}
 			);
-			local ColorSwatchDropdown is dd: ColorSwatchDropdown(
+			local ColorSwatchDropdown is dd: (
 				color: cfgColor,
 				linearPicker: cfgLinear,
 				compactPicker: cfgCompact,

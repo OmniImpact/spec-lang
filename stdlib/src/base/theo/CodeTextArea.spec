@@ -9,8 +9,8 @@ Class of TextArea is CodeTextArea{
 		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
-	SyntaxHighlighter is highlighter: SyntaxHighlighter();
-	SyntaxTheme is syntaxTheme: SyntaxTheme();
+	SyntaxHighlighter is highlighter: ();
+	SyntaxTheme is syntaxTheme: ();
 	Boolean is hasCustomSyntaxTheme: false;
 	String is language: 'auto';
 
@@ -42,14 +42,14 @@ Class of TextArea is CodeTextArea{
 		:language: TheoBind:text(owner: :, prop: language, slot: 'language', onUpdate: local Function(String is nextLang){
 			setLanguage(nextLanguage: nextLang);
 		});
-		match(on: value, when: [
+		match value when [
 			String: local Function(String is _s){},
 			TextEmitter: local Function(TextEmitter is em){
 				syncTextOut: local Function(String is next){
 					runMuted(action: { em:emit(value: next); });
 				};
 			}
-		]);
+		]
 		local String is initialPath: TheoBind:text(owner: :, prop: filePath, slot: 'filePath', onUpdate: local Function(String is nextPath){
 			syncLanguage(filePath: nextPath);
 			invalidate();

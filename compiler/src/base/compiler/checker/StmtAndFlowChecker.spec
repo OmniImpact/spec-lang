@@ -95,7 +95,7 @@ Class is StmtAndFlowChecker{
 		# castable is a metadata FIELD declared on the class itself — the
 		# method-only member lookup cannot see it, and ancestor searches skip
 		# the declaring class. Search own members directly.
-		local Member is castM: Member(kind: MemberKind:FIELD);
+		local Member is castM: (kind: MemberKind:FIELD);
 		local Int is castIdx: 0;
 		local String is castTargetName: MetadataField:CASTABLE:value();
 		while { castM:name == '' && castIdx < cls:members:length() } {
@@ -112,19 +112,20 @@ Class is StmtAndFlowChecker{
 			return '';
 		}
 		local String is found: '';
-		match(on: castM:initExpr, when: [
+		match castM:initExpr when [
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
-				while([Int is ki: 0], { found == '' && ki < keys:length() && ki < vals:length() }, {
+				local Int is ki: 0;
+				while { found == '' && ki < keys:length() && ki < vals:length() } {
 					local String is entryTarget: '';
 					local String is entryFn: '';
-					match(on: keys:get(index: ki), when: [
+					match keys:get(index: ki) when [
 						Expression:Ident: local Function(String is s){ entryTarget: s; },
 						Expression:StringLit: local Function(String is s){ entryTarget: s; }
-					], default: {});
-					match(on: vals:get(index: ki), when: [
+					] default {}
+					match vals:get(index: ki) when [
 						Expression:Ident: local Function(String is s){ entryFn: s; },
 						Expression:StringLit: local Function(String is s){ entryFn: s; }
-					], default: {});
+					] default {}
 					if { entryTarget == target } then {
 						local String is fnRet: tc:lookupMethodReturnType(className: srcType, methodName: entryFn);
 						if { fnRet != target } then {
@@ -133,9 +134,9 @@ Class is StmtAndFlowChecker{
 						found: entryFn;
 					}
 					ki++;
-				});
+				}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
@@ -146,7 +147,7 @@ Class is StmtAndFlowChecker{
 		if { stmt:line > 0 } then {
 			tc:currentLine: stmt:line;
 		}
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				# the access gate resolves the bare nested
 				# reference BEFORE the scope map stamps it — the checker and
@@ -206,7 +207,7 @@ Class is StmtAndFlowChecker{
 				# class-name prefix target resolves to the shared held
 				# slot, and assignment through it is rejected.
 				# a resolution-hook name is a cached single copy too.
-				match(on: assignTarget, when: [
+				match assignTarget when [
 					Expression:Path: local Function([String] is hSegs){
 						if { hSegs:length() >= 2 } then {
 							local String is hRoot: hSegs:get(index: 0);
@@ -232,18 +233,18 @@ Class is StmtAndFlowChecker{
 						}
 					},
 					Expression:FieldAccess: local Function(Expression is faTarget, String is faField){
-						match(on: faTarget, when: [
+						match faTarget when [
 							Expression:Ident: local Function(String is tName){
 								if { tName == tc:names:selfIdent() } then {
 									tc:unassignedFields:remove(key: faField);
 								}
 							}
-						], default: {});
+						] default {}
 					},
 					Expression:Ident: local Function(String is name){
 						local Boolean is removed: tc:unassignedFields:remove(key: name);
 					}
-				], default: {});
+				] default {}
 				local SemType is targetSem: tc:inferExpressionType(expr: assignTarget);
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
 				local String is targetType: targetSem:toKey();
@@ -286,7 +287,7 @@ Class is StmtAndFlowChecker{
 					# yield type (the inBranchClosure method-routing does not
 					# apply to it).
 					if { tc:checkingValueYield } then {
-						match(on: tc:currentAnonNode, when: [
+						match tc:currentAnonNode when [
 							Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 								local String is curRetT: resolveReturnType(t: returnType);
 								if { tc:isVoid(t: curRetT) } then {
@@ -300,7 +301,7 @@ Class is StmtAndFlowChecker{
 									}
 								}
 							}
-						], default: {});
+						] default {}
 					} else {
 						# A return inside an untyped closure infers the closure's
 						# return type — including returns nested in statement-form
@@ -311,7 +312,7 @@ Class is StmtAndFlowChecker{
 						# the method-level routing.
 						local Boolean is inferredClosureRet: false;
 						if { tc:anonDepth > 0 && !tc:checkingValueYield && tc:isVoid(t: tc:currentMethodReturnType) } then {
-							match(on: tc:currentAnonNode, when: [
+							match tc:currentAnonNode when [
 								Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 									if { tc:isVoid(t: resolveReturnType(t: returnType)) } then {
 										returnType:name: retType;
@@ -320,7 +321,7 @@ Class is StmtAndFlowChecker{
 										inferredClosureRet: true;
 									}
 								}
-							], default: {});
+							] default {}
 						}
 						if { !inferredClosureRet } then {
 							if { !tc:isAssignable(target: tc:currentMethodReturnType, source: retType) } then {
@@ -375,7 +376,7 @@ Class is StmtAndFlowChecker{
 				tc:fieldTypes: savedFields;
 				tc:unassignedFields: savedUnassigned;
 			}
-		]);
+		]
 	}
 
 	## the diagnostic display form of a type
@@ -386,7 +387,8 @@ Class is StmtAndFlowChecker{
 	## @return: The display name.
 	Function of String is displayType(String is t){
 		local String is out: '';
-		while([Int is i: 0], { i < t:length() }, {
+		local Int is i: 0;
+		while { i < t:length() } {
 			if { i + 9 <= t:length() && t:substring(start: i, end: i + 9) == 'Function:' } then {
 				out: "{{out}}Function of ";
 				i: i + 9;
@@ -394,7 +396,7 @@ Class is StmtAndFlowChecker{
 				out: out . t:charAt(index: i, default: '');
 				i++;
 			}
-		});
+		}
 		return out;
 	}
 
@@ -409,7 +411,7 @@ Class is StmtAndFlowChecker{
 	## @return: The hint text, or ''.
 	Function of String is voidUseNote(Expression is expr){
 		local String is note: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is call){
 				local String is targetT: call:target:getSemType():toKey();
 				if { targetT == tc:names:selfIdent() || targetT == '' } then {
@@ -457,7 +459,7 @@ Class is StmtAndFlowChecker{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		return note;
 	}
 
@@ -658,7 +660,7 @@ Class is StmtAndFlowChecker{
 
 		if { !tc:isVoid(t: tc:currentMethodReturnType) && method:body:length() > 0 } then {
 			local Statement is lastStmt: method:body:get(index: method:body:length() - 1);
-			match(on: lastStmt, when: [
+			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local String is lastT: exprStmt:getSemType():toKey();
 					if { lastT != '' && !tc:isVoid(t: lastT) && !tc:isAssignable(target: tc:currentMethodReturnType, source: lastT) } then {
@@ -671,7 +673,7 @@ Class is StmtAndFlowChecker{
 					}
 				},
 				else: {}
-			]);
+			]
 			if { tc:currentMethodReturnType != '' && !tc:bindings:isSysinternal(cls: tc:currentClassDef) && !stmtsAlwaysReturn(stmts: method:body) } then {
 				tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' declares return type '{{displayType(t: tc:currentMethodReturnType)}}' but not all control-flow paths return a value.");
 			}
@@ -691,7 +693,7 @@ Class is StmtAndFlowChecker{
 		while { i < n } {
 			local Statement is s: stmts:get(index: i);
 			local Boolean is terminates: false;
-			match(on: s, when: [
+			match s when [
 				Statement:Return: local Function(Expression is _re, Boolean is _hr){
 					terminates: true;
 				},
@@ -711,7 +713,7 @@ Class is StmtAndFlowChecker{
 					}
 				},
 				else: {}
-			]);
+			]
 			if { terminates } then { return true; }
 			i: i + 1;
 		}
@@ -720,20 +722,20 @@ Class is StmtAndFlowChecker{
 
 	Function of Boolean is anonAlwaysTerminates(Expression is expr){
 		local Boolean is res: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				res: stmtsAlwaysReturn(stmts: bd);
 			},
 			else: {}
-		]);
+		]
 		return res;
 	}
 
 	Function of Boolean is exprAlwaysTerminates(Expression is expr){
 		local Boolean is res: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
-				match(on: cd:name, when: [
+				match cd:name when [
 					['raiseError', 'exit']: {
 						res: true;
 					},
@@ -779,19 +781,19 @@ Class is StmtAndFlowChecker{
 								}
 							}
 							if { a:name == 'when' } then {
-								match(on: a:value, when: [
+								match a:value when [
 									Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 										local Int is ki: 0;
 										while { ki < keys:length() && ki < values:length() } {
 											armCount: armCount + 1;
-											match(on: keys:get(index: ki), when: [
+											match keys:get(index: ki) when [
 												Expression:Ident: local Function(String is kn){
 													if { kn == 'else' || kn == 'default' } then {
 														hasDefault: true;
 													}
 												},
 												else: {}
-											]);
+											]
 											if { !anonAlwaysTerminates(expr: values:get(index: ki)) } then {
 												allArmsTerm: false;
 											}
@@ -800,32 +802,33 @@ Class is StmtAndFlowChecker{
 									},
 									Expression:ArrayLit: local Function([Expression] is items){
 										times items:length() { (Int is ii)
-											match(on: items:get(index: ii), when: [
+											match items:get(index: ii) when [
 												Expression:MapLit: local Function([Expression] is mKeys, [Expression] is mVals){
-													while([Int is mki: 0], { mki < mKeys:length() && mki < mVals:length() }, {
+													local Int is mki: 0;
+													while { mki < mKeys:length() && mki < mVals:length() } {
 														armCount: armCount + 1;
-														match(on: mKeys:get(index: mki), when: [
+														match mKeys:get(index: mki) when [
 															Expression:Ident: local Function(String is kn){
 																if { kn == 'else' || kn == 'default' } then {
 																	hasDefault: true;
 																}
 															},
 															else: {}
-														]);
+														]
 														if { !anonAlwaysTerminates(expr: mVals:get(index: mki)) } then {
 															allArmsTerm: false;
 														}
 														mki++;
-													});
+													}
 												},
 												else: {
 													allArmsTerm: false;
 												}
-											]);
+											]
 										}
 									},
 									else: {}
-								]);
+								]
 							}
 						}
 						if { hasDefault && armCount > 0 && allArmsTerm } then {
@@ -833,10 +836,10 @@ Class is StmtAndFlowChecker{
 						}
 					},
 					else: {}
-				]);
+				]
 			},
 			else: {}
-		]);
+		]
 		return res;
 	}
 }

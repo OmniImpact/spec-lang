@@ -17,7 +17,7 @@ Class of Node is TerminalView{
 
 	held Int is PAD_PX: 8;
 
-	TerminalViewModel is vm: TerminalViewModel();
+	TerminalViewModel is vm: ();
 	Boolean is focused: true;
 	Boolean is overwriteMode: false;
 	Int is cellW: 8;

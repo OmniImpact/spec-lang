@@ -108,12 +108,12 @@ Class of SpecOptimizer is DevirtPass{
 		if { fn:blocks:length() > 0 } then {
 			local IrBlock is entry: fn:blocks:get(index: 0);
 			times entry:insts:length() { (Int is ii)
-				match(on: entry:insts:get(index: ii), when: [
+				match entry:insts:get(index: ii) when [
 					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 						if { val == selfName } then { selfSlots:set(key: slot, value: true); }
 					},
 					else: { }
-				]);
+				]
 			}
 		}
 
@@ -320,12 +320,12 @@ Class of SpecOptimizer is DevirtPass{
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			times blk:insts:length() { (Int is ii)
-				match(on: blk:insts:get(index: ii), when: [
+				match blk:insts:get(index: ii) when [
 					IrInst:AllocObj: local Function(String is dst, String is structName, String is destroyFn){
 						if { !badAllocs:has(key: dst) } then { deadAllocs:set(key: dst, value: true); }
 					},
 					else: { }
-				]);
+				]
 			}
 			bi++;
 		}
@@ -422,7 +422,7 @@ Class of SpecOptimizer is DevirtPass{
 	}
 
 	local Function is collectUsedRegs(IrInst is inst, Map of Boolean is usedRegs){
-		match(on: inst, when: [
+		match inst when [
 			IrInst:Load: local Function(String is dst, String is slot, IrType is ty){ usedRegs:set(key: slot, value: true); },
 			IrInst:Store: local Function(String is slot, String is val, IrType is ty){ usedRegs:set(key: slot, value: true); usedRegs:set(key: val, value: true); },
 			IrInst:BinOp: local Function(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
@@ -451,7 +451,7 @@ Class of SpecOptimizer is DevirtPass{
 			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){ if { hasVal } then { usedRegs:set(key: val, value: true); } },
 			IrInst:CondBr: local Function(String is cond, String is thenLabel, String is elseLabel){ usedRegs:set(key: cond, value: true); },
 			else: { }
-		]);
+		]
 	}
 
 	local Function is scanUsesForAlloc(
@@ -460,7 +460,7 @@ Class of SpecOptimizer is DevirtPass{
 		Map of Boolean is noOpInit,
 		Map of Boolean is badAllocs
 	){
-		match(on: inst, when: [
+		match inst when [
 			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 				local Boolean is safeCall: args:length() == 1 && (callee == 'spec_claim_pool' || noOpInit:has(key: callee));
 				times args:length() { (Int is i)
@@ -504,6 +504,6 @@ Class of SpecOptimizer is DevirtPass{
 				if { knownType:has(key: rhs) } then { badAllocs:set(key: rhs, value: true); }
 			},
 			else: { }
-		]);
+		]
 	}
 }

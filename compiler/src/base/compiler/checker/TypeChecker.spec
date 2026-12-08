@@ -30,7 +30,7 @@ Class is TypeChecker{
 	];
 	## Registered classes: name -> "true".
 	Map of String is registeredClasses: Map:init();
-	ErrorText is errText: ErrorText:init();
+	ErrorText is errText: ();
 	Map of SemType is semTypeCache: Map:init();
 
 	## the per-scope nested-type map — bare
@@ -108,7 +108,7 @@ Class is TypeChecker{
 	Map of ClassInfo is classByBare: Map:init();
 	Map of ClassInfo is classByFloor: Map:init();
 	Map of ClassInfo is classByNested: Map:init();
-	ClassInfo is currentClassDef: ClassInfo(name: '', baseClass: '', members: []);
+	ClassInfo is currentClassDef: (name: '', baseClass: '', members: []);
 
 	## Source file of the class currently being analyzed.
 	String is currentSourceFile: '';
@@ -159,10 +159,10 @@ Class is TypeChecker{
 	local [ClassInfo] is programClasses: [];
 
 	## Well-known names (builtin types, sentinels).
-	WellKnown is names: WellKnown();
+	WellKnown is names: ();
 
 	## The shared floor-class classification (emission + call contracts).
-	ClassBindings is bindings: ClassBindings();
+	ClassBindings is bindings: ();
 
 
 	replace Function is init(){
@@ -416,7 +416,7 @@ Class is TypeChecker{
 	## Right-to-left arity reconstruction of a flat type string directly into [SemType].
 	Function of SemType is rebuildSemType(Array of String is rawParts, Boolean is bareContainers){
 		local [SemType] is stack: [];
-		rangeStep(start: rawParts:length() - 1, end: -1, step: -1, worker: local Function(Int is idx){
+		rangeStep (rawParts:length() - 1) (-1) (-1) { (Int is idx)
 			local String is seg: rawParts:get(index: idx, default: '');
 			local Int is arity: 0;
 			if { seg == 'Array' || seg == 'List' || seg == 'Function' } then {
@@ -444,7 +444,7 @@ Class is TypeChecker{
 					stack:push(item: SemTypes:named(name: seg));
 				}
 			}
-		});
+		}
 		if { stack:length() == 0 } then {
 			return SemTypes:EMPTY;
 		}
@@ -582,7 +582,7 @@ Class is TypeChecker{
 		local Array of String is aliasOrigs: Array();
 		times segs:length() { (Int is si)
 			local Expression is seg: segs:get(index: si);
-			match(on: seg, when: [
+			match seg when [
 				Expression:StringLit: local Function(String is s){
 					if { s != '*' } then {
 						nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
@@ -592,14 +592,14 @@ Class is TypeChecker{
 					bareNames:add(item: s);
 				},
 				Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
-					match(on: ctarget, when: [
+					match ctarget when [
 						Expression:Ident: local Function(String is orig){
 							if { orig != '' && calias != '' } then {
 								aliasKeys:add(item: calias);
 								aliasOrigs:add(item: orig);
 							}
 						}
-					], default: {});
+					] default {}
 				},
 				Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 					if { seg:usingAsAlias == '' } then {
@@ -609,29 +609,29 @@ Class is TypeChecker{
 				Expression:ArrayLit: local Function([Expression] is grpItems){
 					times grpItems:length() { (Int is gi)
 						local Expression is gseg: grpItems:get(index: gi);
-						match(on: gseg, when: [
+						match gseg when [
 							Expression:Ident: local Function(String is gs){
 								bareNames:add(item: gs);
 							},
 							Expression:Cast: local Function(Expression is ctarget, String is calias, [Expression] is _cargs){
-								match(on: ctarget, when: [
+								match ctarget when [
 									Expression:Ident: local Function(String is orig){
 										if { orig != '' && calias != '' } then {
 											aliasKeys:add(item: calias);
 											aliasOrigs:add(item: orig);
 										}
 									}
-								], default: {});
+								] default {}
 							},
 							Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 								if { gseg:usingAsAlias == '' } then {
 									bareNames:add(item: gclassName);
 								}
 							}
-						], default: {});
+						] default {}
 					}
 				}
-			], default: {});
+			] default {}
 		}
 		if { bareNames:length() == 0 && aliasKeys:length() == 0 && nsJoined != '' && nsToClasses:has(key: nsJoined) } then {
 			local Array of String is pkgClasses: nsToClasses:get(key: nsJoined, default: Array());
@@ -690,29 +690,29 @@ Class is TypeChecker{
 				if { m:hasModifier(kw: Keyword:REPLACE) } then {
 					hasReplaceUsing: true;
 				}
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { ii < items:length() } {
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									collectUsingEntry(segs: segs, cls: cls, mLine: m:line, out: out, checkDup: checkDup);
 								}
-							], default: {});
+							] default {}
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
 		}
 		if { !hasReplaceUsing } then {
-			each(list: cls:baseClasses, action: local Function(String is baseName){
+			each cls:baseClasses { (String is baseName)
 				local ClassInfo is bCls: :findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
 					:collectUsingBindings(cls: bCls, out: out, checkDup: false, visited: visited);
 				}
-			});
+			}
 		}
 	}
 
@@ -736,12 +736,12 @@ Class is TypeChecker{
 	## @param stmt: The statement to walk.
 	## @param acc: Output array.
 	Function is collectClassesFromStatement(Statement is stmt, [ClassInfo] is acc){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
 				:collectClasses(c: nestedClass, acc: acc);
 			},
 			else: {}
-		]);
+		]
 	}
 
 	## Collects a class and all nested definitions into the flat registry.
@@ -752,7 +752,7 @@ Class is TypeChecker{
 		acc:push(item: c);
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
-			match(on: m:kind, when: [
+			match m:kind when [
 				MemberKind:CLASS: {
 					:collectClasses(c: m:nestedClass, acc: acc);
 				},
@@ -762,7 +762,7 @@ Class is TypeChecker{
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 	}
 
@@ -776,24 +776,26 @@ Class is TypeChecker{
 	## @param classDef: Class definition.
 	Function is checkInstanceImports(ClassInfo is classDef){
 		local Map of String is seen: Map();
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { ii < items:length() }, {
-							match(on: items:get(index: ii), when: [
+						local Int is ii: 0;
+						while { ii < items:length() } {
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is asName: '';
 									local String is asAlias: '';
 									times segs:length() { (Int is si)
 										local Expression is seg: segs:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												asName: className;
 												asAlias: seg:usingAsAlias;
 											}
-										], default: {});
+										] default {}
 									}
 									if { asName == '' } then {
 										return;
@@ -817,14 +819,14 @@ Class is TypeChecker{
 										return;
 									}
 								}
-							], default: {});
+							] default {}
 							ii++;
-						});
+						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
-		});
+		}
 	}
 
 	## Collects the instance-import target names of one class.
@@ -836,23 +838,23 @@ Class is TypeChecker{
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						times items:length() { (Int is ii)
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									times segs:length() { (Int is si)
-										match(on: segs:get(index: si), when: [
+										match segs:get(index: si) when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												out:add(item: className);
 											}
-										], default: {});
+										] default {}
 									}
 								}
-							], default: {});
+							] default {}
 						}
 					}
-				], default: {});
+				] default {}
 			}
 		}
 		return out;
@@ -993,11 +995,11 @@ Class is TypeChecker{
 					# The namespace declaration is metadata, not a variant.
 					local Boolean is isArrayInit: false;
 					if { m:hasInit } then {
-						match(on: m:initExpr, when: [
+						match m:initExpr when [
 							Expression:ArrayLit: local Function([Expression] is items){
 								isArrayInit: true;
 							}
-						], default: {});
+						] default {}
 					}
 					if { !isArrayInit } then {
 						allEnumVariants:set(key: m:name, value: c:name);
@@ -1115,9 +1117,9 @@ Class is TypeChecker{
 		ReadOnly of Map of String is roStrEnums,
 		ReadOnly of [ClassInfo] is roTopClasses
 	){
-		local ReadOnly of [Int] is roMyIndices: ReadOnly(value: myBucket);
+		local ReadOnly of [Int] is roMyIndices: (value: myBucket);
 		return scope:spawn(task: local Function of TypeChecker(){
-			local TypeChecker is wTc: TypeChecker:init();
+			local TypeChecker is wTc: ();
 			wTc:shareFrozenTables(
 				progClasses: roProgClasses:get(),
 				regClasses: roRegClasses:get(),
@@ -1168,12 +1170,12 @@ Class is TypeChecker{
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesLpt(program: program, nWorkers: nWorkers);
 
-		local ReadOnly of [ClassInfo] is roProgClasses: ReadOnly(value: programClasses);
-		local ReadOnly of Map of String is roRegClasses: ReadOnly(value: registeredClasses);
-		local ReadOnly of Map of String is roEnumNames: ReadOnly(value: allEnumNames);
-		local ReadOnly of Map of String is roEnumVariants: ReadOnly(value: allEnumVariants);
-		local ReadOnly of Map of String is roStrEnums: ReadOnly(value: allStringBackedEnums);
-		local ReadOnly of [ClassInfo] is roTopClasses: ReadOnly(value: topClasses);
+		local ReadOnly of [ClassInfo] is roProgClasses: (value: programClasses);
+		local ReadOnly of Map of String is roRegClasses: (value: registeredClasses);
+		local ReadOnly of Map of String is roEnumNames: (value: allEnumNames);
+		local ReadOnly of Map of String is roEnumVariants: (value: allEnumVariants);
+		local ReadOnly of Map of String is roStrEnums: (value: allStringBackedEnums);
+		local ReadOnly of [ClassInfo] is roTopClasses: (value: topClasses);
 
 		local [Task of TypeChecker] is workerTasks: [];
 		local Int is w: 0;

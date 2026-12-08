@@ -129,10 +129,11 @@ Class of SpecUnitTest is TestLazy{
 		Assert:areEqualInt(1, shared:counter:calls);
 		Assert:areEqualInt(240, sum);
 		local Array of Int is results: shResults:get();
-		while([Int is i: 0], { i < 4 }, {
+		local Int is i: 0;
+		while { i < 4 } {
 			Assert:areEqualInt(60, results:get(index: i, default: 0));
 			i++;
-		});
+		}
 	}
 
 	## 8. Mutating an outer local variable or instance field inside `lazy({ ... })` is rejected by the compiler.
@@ -217,10 +218,11 @@ Class is LazySample{
 
 	Int is computedInt: lazy({
 		local Int is acc: :counter:bump(delta: :seed);
-		while([Int is i: 1], { i <= 4 }, {
+		local Int is i: 1;
+		while { i <= 4 } {
 			acc: acc + i;
 			i++;
-		});
+		}
 		return acc;
 	});
 

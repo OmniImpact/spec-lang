@@ -13,7 +13,7 @@ Class of Node is ImageSvg{
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
-	held Material is DEFAULT_TINT: Material(name: '__imageSvgDefaultTint__');
+	held Material is DEFAULT_TINT: (name: '__imageSvgDefaultTint__');
 
 	String is svg: '';
 	Float is widthPt: 0.0;
@@ -21,7 +21,7 @@ Class of Node is ImageSvg{
 	Material is tintMaterial: ImageSvg:DEFAULT_TINT;
 	Boolean is hasTintMaterial: false;
 	Boolean is useTint: false;
-	local SvgFadeTracker is svgFade: SvgFadeTracker();
+	local SvgFadeTracker is svgFade: ();
 
 	## Initializes a new [ImageSvg] instance with [svg], [widthPt], [heightPt], [tintMaterial], ....
 	replace Function is init(
@@ -67,10 +67,10 @@ Class of Node is ImageSvg{
 			local Boolean is needsBuf: explicitTint && (!bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor()));
 			Conditional:if({ needsBuf }, {
 				local SvgBitmap is bmp: bmpCheck;
-				local SuitCanvas is tintCanvas: SuitCanvas(width: w, height: h);
+				local SuitCanvas is tintCanvas: (width: w, height: h);
 				tintCanvas:clear(color: 0);
-				local DrawContext is tCtx: DrawContext(canvas: tintCanvas);
-				local Material is fillMat: Material(
+				local DrawContext is tCtx: (canvas: tintCanvas);
+				local Material is fillMat: (
 					name: 'imageSvgTintFill',
 					background: bg,
 					edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),

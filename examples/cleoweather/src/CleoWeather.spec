@@ -15,7 +15,7 @@ Class is CleoWeather{
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
-		local WeatherViewModel is vm: WeatherViewModel();
+		local WeatherViewModel is vm: ();
 		if { !vm:hasStates() } then {
 			line('Error: could not load locations.json');
 			return;
@@ -23,7 +23,7 @@ Class is CleoWeather{
 
 		local String is stateArg: cli:getString(name: 'state', default: '');
 		local String is cityArg: cli:getString(name: 'city', default: '');
-		local CleoSelectorView is selector: CleoSelectorView();
+		local CleoSelectorView is selector: ();
 
 		if { stateArg != '' && vm:selectStateByInput(input: stateArg) } then {
 			if { cityArg == '' || !vm:selectCityByInput(input: cityArg) } then {
@@ -34,7 +34,7 @@ Class is CleoWeather{
 			selector:chooseCity(vm: vm);
 		}
 
-		local CleoForecastView is forecastView: CleoForecastView();
+		local CleoForecastView is forecastView: ();
 		forecastView:show(vm: vm);
 	}
 }

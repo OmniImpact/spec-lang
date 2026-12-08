@@ -16,22 +16,22 @@ Class is Dialog{
 	];
 
 	String is title: 'Dialog';
-	BoolEmitter is open: BoolEmitter(initial: false);
+	BoolEmitter is open: (initial: false);
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-	Scale is scale: Scale(factor: 1.0);
+	Scale is scale: (factor: 1.0);
 	Float is widthPt: 480.0;
 	Float is heightPt: 180.0;
 	Float is minWidthPt: 320.0;
 	Float is minHeightPt: 140.0;
-	Node is content: Node();
+	Node is content: ();
 	Boolean is hasContent: false;
 	Function is onPaint: local Function(DrawContext is ctx, Int is w, Int is h, Theme is theme, Scale is scale){};
 	Function is onTick: local Function(Int is _nowMs){};
 
-	local SuitWindow is win: SuitWindow();
-	local SuitCanvas is canvas: SuitCanvas(width: 1, height: 1);
-	local DrawContext is paintCtx: DrawContext(canvas: SuitCanvas:EMPTY);
-	local Tooltip is tipOverlay: Tooltip();
+	local SuitWindow is win: ();
+	local SuitCanvas is canvas: (width: 1, height: 1);
+	local DrawContext is paintCtx: (canvas: SuitCanvas:EMPTY);
+	local Tooltip is tipOverlay: ();
 	local Boolean is isShown: false;
 	local Boolean is isDirty: false;
 	local Boolean is layoutDirty: true;
@@ -75,7 +75,7 @@ Class is Dialog{
 
 	local Function is attachContentInvalidation(){
 		if { hasContent } then {
-			local ReadOnly of Dialog is roSelf: ReadOnly(value: :);
+			local ReadOnly of Dialog is roSelf: (value: :);
 			content:setOnInvalidate(fn: { roSelf:get():markLayoutDirty(); });
 		}
 	}
@@ -286,7 +286,7 @@ Class is Dialog{
 				drained: drained + 1;
 				active: true;
 				local Boolean is escPressed: false;
-				match(on: ev, when: [
+				match ev when [
 					InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 						if { pressed && key == KeyCode:ESC } then {
 							escPressed: true;
@@ -307,7 +307,7 @@ Class is Dialog{
 					else: local Function(){
 						local Int is _noop: 0;
 					}
-				]);
+				]
 				if { escPressed } then {
 					closeWindow();
 					open:emit(value: false);
@@ -365,7 +365,7 @@ Class is Dialog{
 		local Int is i: 0;
 		Loops:while({ i < buttons:length() }, {
 			local DialogButton is btn: buttons:get(index: i);
-			local Button is b: Button(
+			local Button is b: (
 				label: btn:title,
 				selected: btn:primary,
 				padXPt: 16.0,
@@ -380,7 +380,7 @@ Class is Dialog{
 			rowFlex:add(item: false);
 			i: i + 1;
 		});
-		local Row is buttonRow: Row(children: rowItems, flexFlags: rowFlex, gapPt: 8.0);
+		local Row is buttonRow: (children: rowItems, flexFlags: rowFlex, gapPt: 8.0);
 		local Node is bodyMsg: Conditional:if({ centerMessage }, {
 			Column(
 				children: Array([Node(), message, Node()]),

@@ -10,14 +10,14 @@ Class of BaseViewModel is ConflictViewModel{
 		['specedit', 'model', EditorModel]
 	];
 
-	BoolEmitter is readOnlyMode: BoolEmitter(initial: false);
-	BoolEmitter is bannerOpen: BoolEmitter(initial: false);
-	TextEmitter is bannerMessage: TextEmitter(initial: '');
-	BoolEmitter is alertOpen: BoolEmitter(initial: false);
-	TextEmitter is alertTitle: TextEmitter(initial: '');
-	TextEmitter is alertMessage: TextEmitter(initial: '');
-	TextEmitter is alertConfirmLabel: TextEmitter(initial: SpecEditStrings:CONFLICT_OK);
-	BoolEmitter is alertShowCancel: BoolEmitter(initial: false);
+	BoolEmitter is readOnlyMode: (initial: false);
+	BoolEmitter is bannerOpen: (initial: false);
+	TextEmitter is bannerMessage: (initial: '');
+	BoolEmitter is alertOpen: (initial: false);
+	TextEmitter is alertTitle: (initial: '');
+	TextEmitter is alertMessage: (initial: '');
+	TextEmitter is alertConfirmLabel: (initial: SpecEditStrings:CONFLICT_OK);
+	BoolEmitter is alertShowCancel: (initial: false);
 	Function is pendingAlertConfirm: local Function(){};
 	Int is lastFileMonitorMs: 0;
 

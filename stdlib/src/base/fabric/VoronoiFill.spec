@@ -12,8 +12,8 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 		['base', 'fabric', [Color, FillMode, FillStyle, FillStyleBase]]
 	];
 
-	Color is colorA: Color(r: 40, g: 44, b: 56);
-	Color is colorB: Color(r: 90, g: 150, b: 235);
+	Color is colorA: (r: 40, g: 44, b: 56);
+	Color is colorB: (r: 90, g: 150, b: 235);
 	Float is cellWidth: 0.5;
 	Float is cellHeight: 0.5;
 	Float is angleDeg: 0.0;
@@ -22,7 +22,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 	Float is jitter: 0.70;
 	Int is distanceMetric: 0;
 	Float is borderWidth: 0.0;
-	Color is borderColor: Color(r: 0, g: 0, b: 0, a: 255);
+	Color is borderColor: (r: 0, g: 0, b: 0, a: 255);
 	Int is seed: 0;
 	Float is brightness: 0.0;
 	Float is tintShiftDeg: 0.0;

@@ -55,7 +55,7 @@ Class is IrModule{
 	Function of IrStruct is findStruct(String is name){
 		local Int is i: 0;
 		local Boolean is found: false;
-		local IrStruct is res: IrStruct(name: '');
+		local IrStruct is res: (name: '');
 		while { i < structs:length() && !found } {
 			local IrStruct is s: structs:get(index: i);
 			if { s:name == name } then {

@@ -23,8 +23,8 @@ Class of Node is Bar{
 
 	local Array of Node is leftWidgets: Array();
 	local Array of Node is rightWidgets: Array();
-	local Flex is leftRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
-	local Flex is rightRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
+	local Flex is leftRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
+	local Flex is rightRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
 
 	## Initializes a new [Bar] instance with [leftText], [centerText], [rightText], [leftWidgets].
 	replace Function is init(

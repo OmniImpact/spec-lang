@@ -12,18 +12,18 @@ Class of Frame is HomeFrame{
 		['theojack', 'view', CardView]
 	];
 
-	HomeViewModel is vm: HomeViewModel();
-	FocusTarget is playFocus: FocusTarget(initial: true);
-	FocusTarget is rulesFocus: FocusTarget();
-	FocusTarget is optionsFocus: FocusTarget();
-	FocusTarget is aboutFocus: FocusTarget();
-	FocusTarget is quitFocus: FocusTarget();
-	FocusTarget is aboutCloseFocus: FocusTarget();
-	CardView is heroCard: CardView();
+	HomeViewModel is vm: ();
+	FocusTarget is playFocus: (initial: true);
+	FocusTarget is rulesFocus: ();
+	FocusTarget is optionsFocus: ();
+	FocusTarget is aboutFocus: ();
+	FocusTarget is quitFocus: ();
+	FocusTarget is aboutCloseFocus: ();
+	CardView is heroCard: ();
 	Array of Overlay is aboutOverlays: Array();
 	Array of Button is aboutButtons: Array();
 
-	replace Function is init(HomeViewModel is vm: HomeViewModel()){
+	replace Function is init(HomeViewModel is vm: ()){
 		:vm: vm;
 		heroCard: CardView(card: vm:heroCard, style: vm:cardStyle:current());
 		vm:onCardChanged: local Function(Card is next){
@@ -33,7 +33,7 @@ Class of Frame is HomeFrame{
 			heroCard:setStyle(next: vm:cardStyle:current());
 		});
 
-		local Overlay is aboutOv: Overlay(
+		local Overlay is aboutOv: (
 			closeOnEsc: true,
 			closeOnBackdrop: false,
 			onClose: { vm:closeAbout(); },
@@ -101,7 +101,7 @@ Class of Frame is HomeFrame{
 
 	replace Function of Widget is ui(){
 		local Int is w: HomeStrings:CARD_WIDTH;
-		local Button is aboutBtn: Button(
+		local Button is aboutBtn: (
 			label: HomeStrings:MENU_ABOUT,
 			shortcut: ShortcutKey:ctrl(key: 'a'),
 			width: w,

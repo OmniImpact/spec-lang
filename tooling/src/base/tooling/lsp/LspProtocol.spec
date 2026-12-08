@@ -24,7 +24,7 @@ Class is LspProtocol{
 	Function of String is readMessage(){
 		local Int is contentLength: -1;
 		local Boolean is eof: false;
-		forever(worker: {
+		forever {
 			local Boolean is gotLine: false;
 			local String is line: '';
 			Input:readLine(onLine: local Function(String is t){
@@ -45,7 +45,7 @@ Class is LspProtocol{
 				}
 			}
 			return true;
-		});
+		}
 		if { eof || contentLength <= 0 } then { return ''; }
 		return Input:readBytes(count: contentLength);
 	}

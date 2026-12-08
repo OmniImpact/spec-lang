@@ -36,7 +36,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 	## Markdown links, and DOCS.md @before/@after anchor blocks.
 	Function is testDocParserSpecAndAnchors(){
 		local String is lf: String:fromCodePoint(code: 10);
-		local DocParser is parser: DocParser();
+		local DocParser is parser: ();
 
 		local String is sampleSpec: '''#! Package demo:core
 #! Demo class summary.
@@ -111,7 +111,7 @@ Class is CodeSample{
 	}
 }''';
 		local DocFileEntry is codeFe: parser:parseSpecFile(filePath: 'demo/core/CodeSample.spec', content: codeDocSrc);
-		local DocMarkdownRenderer is renderer: DocMarkdownRenderer();
+		local DocMarkdownRenderer is renderer: ();
 		local Map of String is symPaths: ['String': 'String.spec'];
 		local String is rendered: renderer:renderSpecFile(
 			rootDir: '',
@@ -129,7 +129,7 @@ Class is CodeSample{
 	## Verifies DocIndex indexes a real package, round-trips the v4 binary cache,
 	## builds primary-header TreeNodes, resolves cross-refs, and formats search anchors.
 	Function is testDocIndexBinaryCacheAndCrossRefs(){
-		local DocIndex is idx: DocIndex();
+		local DocIndex is idx: ();
 		idx:indexDirectory(dir: 'utilities/spectoolkit');
 		Assert:isTrue(idx:packageCount() >= 1);
 		Assert:isTrue(idx:specFileCount() >= 1);
@@ -141,7 +141,7 @@ Class is CodeSample{
 		Assert:isTrue(docIndexMd:sContains(needle: 'v4 binary cache'));
 
 		# Reload from binary cache into a fresh DocIndex
-		local DocIndex is reloaded: DocIndex();
+		local DocIndex is reloaded: ();
 		reloaded:rootDir: normalize(path: 'utilities/spectoolkit');
 		Assert:isTrue(reloaded:loadBinaryIndex());
 		Assert:isTrue(reloaded:filesByPath:keys():length() >= 1);
@@ -169,7 +169,7 @@ Class is CodeSample{
 
 	## Verifies NavHistory back/forward stacks and RecentHistoryStore deduplication + 10-item cap.
 	Function is testNavHistoryAndRecentStore(){
-		local NavHistory is nav: NavHistory();
+		local NavHistory is nav: ();
 		Assert:isFalse(nav:canGoBack());
 		Assert:isFalse(nav:canGoForward());
 
@@ -191,7 +191,7 @@ Class is CodeSample{
 		Assert:areEqualString('md:d.md', nav:currentId);
 
 		# RecentHistoryStore ignores nonexistent dirs and deduplicates valid ones
-		local RecentHistoryStore is store: RecentHistoryStore(appName: 'spectoolkit_test', fileName: 'recent_test.txt');
+		local RecentHistoryStore is store: (appName: 'spectoolkit_test', fileName: 'recent_test.txt');
 		Assert:isFalse(store:record(dirPath: '/nonexistent/path/xyz_123'));
 		Assert:isTrue(store:record(dirPath: 'utilities/spectoolkit'));
 		Assert:isTrue(store:record(dirPath: 'stdlib/src/base/core'));
@@ -202,7 +202,7 @@ Class is CodeSample{
 
 	## Verifies BrowserViewModel navigation, search, link resolution, and pure BrowserView/MarkdownView layout.
 	Function is testBrowserViewModelAndViews(){
-		local BrowserViewModel is vm: BrowserViewModel();
+		local BrowserViewModel is vm: ();
 		Assert:areEqualString(BrowserStrings:INITIAL_NAV_TITLE, vm:navTitle:current());
 		Assert:isTrue(vm:openProjectSync(dirPath: 'stdlib/src/base/core'));
 		Assert:isFalse(vm:indexingActive:current());
@@ -224,7 +224,7 @@ Class is CodeSample{
 
 		# MarkdownView renders and measures cleanly with nested lists and headings
 		local String is lf: String:fromCodePoint(code: 10);
-		local MarkdownView is mv: MarkdownView(
+		local MarkdownView is mv: (
 			markdown: TextEmitter(initial: "# Heading One{{lf}}- Item 1{{lf}}  - Subitem A{{lf}}{{lf}}## Target Section"),
 			markdownTheme: MarkdownTheme(),
 			scrollable: true
@@ -247,14 +247,14 @@ Class is CodeSample{
 	## Verifies DocSearchRanker weights exact/prefix matches, headline levels, function names,
 	## and file term frequency, and orders DocIndex:search results by descending score.
 	Function is testSearchRankingOrder(){
-		local DocSearchRanker is r: DocSearchRanker();
+		local DocSearchRanker is r: ();
 		Assert:isTrue(r:scoreField(haystack: 'navigateToId', lowToken: 'navigatetoid', baseWeight: 100) > r:scoreField(haystack: 'navigateToIdHelper', lowToken: 'navigatetoid', baseWeight: 100));
 		Assert:isTrue(r:scoreField(haystack: 'navigateToIdHelper', lowToken: 'navigatetoid', baseWeight: 100) > r:scoreField(haystack: 'my_navigateToId', lowToken: 'navigatetoid', baseWeight: 100));
 		Assert:isTrue(r:headingWeight(level: 1) > r:headingWeight(level: 2));
 		Assert:isTrue(r:headingWeight(level: 2) > r:headingWeight(level: 3));
 		Assert:isTrue(r:scoreTermFrequency(searchTextLower: 'spec spec spec', lowToken: 'spec') > r:scoreTermFrequency(searchTextLower: 'spec', lowToken: 'spec'));
 
-		local DocIndex is idx: DocIndex();
+		local DocIndex is idx: ();
 		idx:indexDirectory(dir: 'utilities/spectoolkit');
 		local Array of String is hits: idx:search(query: 'navigateToId', maxResults: 10);
 		Assert:isTrue(hits:length() >= 2);
@@ -265,9 +265,9 @@ Class is CodeSample{
 
 	## Verifies opening utilities/spectoolkit and rendering every guide, package, and .spec file.
 	Function is testOpenSpecToolkitAllNodes(){
-		local BrowserViewModel is vm: BrowserViewModel();
+		local BrowserViewModel is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
-		local MarkdownView is mv: MarkdownView(
+		local MarkdownView is mv: (
 			markdown: vm:markdownText,
 			markdownTheme: MarkdownTheme(),
 			scrollable: true,
@@ -302,14 +302,14 @@ Class is CodeSample{
 	## Verifies SettingsStore persists and reloads Light/Dark theme presets.
 	Function is testSettingsStoreThemePersistence(){
 		local String is tmpPath: '/tmp/spectoolkit_settings_test.json';
-		local SettingsStore is store: SettingsStore(overridePath: tmpPath);
+		local SettingsStore is store: (overridePath: tmpPath);
 		store:saveThemePreset(preset: ThemePreset:DARK);
-		local SettingsStore is reloadedDark: SettingsStore(overridePath: tmpPath);
+		local SettingsStore is reloadedDark: (overridePath: tmpPath);
 		reloadedDark:loadThemePreset();
 		Assert:areEqualString('dark', reloadedDark:themeName);
 
 		store:saveThemePreset(preset: ThemePreset:LIGHT);
-		local SettingsStore is reloadedLight: SettingsStore(overridePath: tmpPath);
+		local SettingsStore is reloadedLight: (overridePath: tmpPath);
 		reloadedLight:loadThemePreset();
 		Assert:areEqualString('light', reloadedLight:themeName);
 	}
@@ -317,11 +317,11 @@ Class is CodeSample{
 	## Verifies SettingsStore persists and reloads UI scale while preserving theme preset.
 	Function is testSettingsStoreScalePersistence(){
 		local String is tmpPath: '/tmp/spectoolkit_scale_test.json';
-		local SettingsStore is store: SettingsStore(overridePath: tmpPath);
+		local SettingsStore is store: (overridePath: tmpPath);
 		store:saveThemePreset(preset: ThemePreset:DARK);
 		store:saveUiScale(scale: 1.35);
 
-		local SettingsStore is reloaded: SettingsStore(overridePath: tmpPath);
+		local SettingsStore is reloaded: (overridePath: tmpPath);
 		reloaded:loadThemePreset();
 		local Float is s: reloaded:loadUiScale();
 		Assert:areEqualString('dark', reloaded:themeName);
@@ -330,7 +330,7 @@ Class is CodeSample{
 
 	## Verifies SearchHit context snippets, DocIndex:searchHits kinds, WelcomeView, SearchResultsTabView, and DocTabState.
 	Function is testSearchHitsCardsTabsAndWelcome(){
-		local DocSearchRanker is r: DocSearchRanker();
+		local DocSearchRanker is r: ();
 		local Array of String is toks: Array(['loop']);
 		local String is snip: r:extractContextSnippet(
 			rawText: 'The standard library provides a clean loop construct for iterating arrays.',
@@ -340,7 +340,7 @@ Class is CodeSample{
 		);
 		Assert:isTrue(snip:sContains(needle: 'clean loop construct for iterating'));
 
-		local DocIndex is idx: DocIndex();
+		local DocIndex is idx: ();
 		idx:indexDirectory(dir: 'utilities/spectoolkit');
 		local Array of SearchHit is hits: idx:searchHits(query: 'navigateToId', maxResults: 10);
 		Assert:isTrue(hits:length() >= 1);
@@ -371,14 +371,14 @@ Class is CodeSample{
 		Assert:isTrue(wSz:height > 0);
 
 		# DocTabState holds independent per-tab navigation state
-		local DocTabState is dt: DocTabState(kind: DocTabKind:DOC, title: 'README.md', currentDocDir: 'utilities/spectoolkit');
+		local DocTabState is dt: (kind: DocTabKind:DOC, title: 'README.md', currentDocDir: 'utilities/spectoolkit');
 		dt:history:visit(nextId: 'md:utilities/spectoolkit/README.md');
 		dt:history:visit(nextId: 'md:utilities/spectoolkit/DOCS.md');
 		Assert:isTrue(dt:history:canGoBack());
 		Assert:areEqualString('md:utilities/spectoolkit/README.md', dt:history:goBack());
 
 		# Hoisted tab state in BrowserViewModel
-		local BrowserViewModel is tabVm: BrowserViewModel();
+		local BrowserViewModel is tabVm: ();
 		Assert:isFalse(tabVm:hasTabs:current());
 		Assert:isFalse(tabVm:hasSearchResults:current());
 		Assert:isFalse(tabVm:searchExpanded:current());
@@ -402,7 +402,7 @@ Class is CodeSample{
 
 	## Verifies BrowserViewModel search prep, tab deduplication, reordering, link resolution, and per-tab history.
 	Function is testBrowserViewModelTabsLinksAndSearch(){
-		local BrowserViewModel is vm: BrowserViewModel();
+		local BrowserViewModel is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
 		Assert:areEqualInt(1, vm:tabs:length());
 
@@ -474,7 +474,7 @@ Class is CodeSample{
 
 	## Verifies DocIndex excludes `Class of SpecUnitTest` files from documentation indexing.
 	Function is testDocIndexExcludesSpecUnitTest(){
-		local DocIndex is idx: DocIndex();
+		local DocIndex is idx: ();
 		idx:indexDirectory(dir: 'utilities/spectoolkit');
 		local Array of SearchHit is hits: idx:searchHits(query: 'testSettingsStoreScalePersistence', maxResults: 10);
 		Assert:areEqualInt(0, hits:length());
@@ -482,19 +482,19 @@ Class is CodeSample{
 
 	## Verifies LintAnalysisViewModel indexing, rule/file filtering, displayPath, and preview state.
 	Function is testLintAnalysisViewModelAndFiltering(){
-		local LintReport is rep: LintReport(rootDir: 'utilities/spectoolkit');
-		local LintFileResult is f1: LintFileResult(path: 'utilities/spectoolkit/src/SpecToolkit.spec');
-		local LintIssue is iss1: LintIssue(line: 10, message: 'Warn msg', isWarning: true);
+		local LintReport is rep: (rootDir: 'utilities/spectoolkit');
+		local LintFileResult is f1: (path: 'utilities/spectoolkit/src/SpecToolkit.spec');
+		local LintIssue is iss1: (line: 10, message: 'Warn msg', isWarning: true);
 		iss1:ruleId: 'r1';
 		iss1:ruleName: 'Rule One';
-		local LintIssue is iss2: LintIssue(line: 20, message: 'Notice msg', isWarning: false);
+		local LintIssue is iss2: (line: 20, message: 'Notice msg', isWarning: false);
 		iss2:ruleId: 'r2';
 		iss2:ruleName: 'Rule Two';
 		f1:issues:add(item: iss1);
 		f1:issues:add(item: iss2);
 		f1:warningCount: 1;
 		f1:noticeCount: 1;
-		local LintFileResult is f2: LintFileResult(path: 'utilities/spectoolkit/src/Broken.spec');
+		local LintFileResult is f2: (path: 'utilities/spectoolkit/src/Broken.spec');
 		f2:broken: true;
 		f2:syntaxErrors:add(item: 'Unexpected token');
 		rep:fileResults:add(item: f1);
@@ -504,7 +504,7 @@ Class is CodeSample{
 		rep:notices: 1;
 		rep:broken: 1;
 
-		local LintAnalysisViewModel is lvm: LintAnalysisViewModel(report: rep);
+		local LintAnalysisViewModel is lvm: (report: rep);
 		Assert:areEqualString('src/SpecToolkit.spec', lvm:displayPath(fullPath: 'utilities/spectoolkit/src/SpecToolkit.spec'));
 		Assert:areEqualInt(3, lvm:ruleNames:length());
 		Assert:areEqualInt(2, lvm:fileDisplayNames:length());
@@ -535,13 +535,13 @@ Class is CodeSample{
 			SpecUnitSuiteWork(path: 'tests/TestSpecToolkit.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 2),
 			SpecUnitSuiteWork(path: 'tests/Other.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 1)
 		]);
-		local TestRunnerViewModel is tvm: TestRunnerViewModel(rootDir: 'utilities/spectoolkit', suites: suites);
+		local TestRunnerViewModel is tvm: (rootDir: 'utilities/spectoolkit', suites: suites);
 		local Array of Array of String is rows: tvm:initialTableRows();
 		Assert:areEqualInt(2, rows:length());
 		Assert:areEqualString(BrowserStrings:UNIT_STATE_PENDING, rows:get(index: 0):get(index: 2));
 		Assert:isFalse(tvm:isCompleted(idx: 0));
 
-		local SpecUnitSuiteOutcome is out0: SpecUnitSuiteOutcome(path: 'tests/TestSpecToolkit.spec', passed: true, testsPassed: 2, testsFailed: 0);
+		local SpecUnitSuiteOutcome is out0: (path: 'tests/TestSpecToolkit.spec', passed: true, testsPassed: 2, testsFailed: 0);
 		local Float is frac: tvm:recordOutcome(idx: 0, outcome: out0);
 		Assert:isTrue(tvm:isCompleted(idx: 0));
 		Assert:isTrue(frac > 0.49 && frac < 0.51);
@@ -560,13 +560,13 @@ Class is CodeSample{
 
 	## Verifies BrowserViewModel lint/unit tab flows, stale-discovery guards, and theme/scale/emoji toggles.
 	Function is testBrowserViewModelLintUnitAndPreferences(){
-		local BrowserViewModel is vm: BrowserViewModel();
+		local BrowserViewModel is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
 
 		# Lint flow: prepare -> apply -> open tab (deduplicates on second open)
 		vm:prepareLint(dirPath: vm:projectDir);
 		Assert:isTrue(vm:lintingActive:current());
-		local LintReport is rep: LintReport(rootDir: vm:projectDir);
+		local LintReport is rep: (rootDir: vm:projectDir);
 		rep:files: 3;
 		rep:warnings: 1;
 		rep:notices: 2;
@@ -608,7 +608,7 @@ Class is CodeSample{
 
 	## Verifies MultiCheckDropdown state mask and BrowserStrings formatting helpers.
 	Function is testMultiCheckDropdownAndBrowserStrings(){
-		local MultiCheckDropdown is dd: MultiCheckDropdown(allLabel: BrowserStrings:LINT_ALL_LINTERS, items: Array(['A', 'B']));
+		local MultiCheckDropdown is dd: (allLabel: BrowserStrings:LINT_ALL_LINTERS, items: Array(['A', 'B']));
 		Assert:isTrue(dd:isAllChecked());
 		Assert:isTrue(dd:isItemChecked(itemIndex: 0));
 		Assert:areEqualInt(2, dd:checkedItemMask():length());
@@ -626,8 +626,8 @@ Class is CodeSample{
 		Assert:isTrue(SpecUnitProtocol:isDirectiveTag(trimmedLine: 'case: foo'));
 		Assert:isFalse(SpecUnitProtocol:isDirectiveTag(trimmedLine: 'Regular doc comment'));
 
-		local SpecUnitBatchRunner is runner: SpecUnitBatchRunner();
-		local SpecUnitSuiteOutcome is out: SpecUnitSuiteOutcome(path: 'tests/Demo.spec');
+		local SpecUnitBatchRunner is runner: ();
+		local SpecUnitSuiteOutcome is out: (path: 'tests/Demo.spec');
 		local String is reportText: "CASE\t1\t12\tDemo.testOk\t\nCASE\t0\t5\tDemo.testFail\tline1\\nline2\\tcol\\\\end\nSUMMARY\t1\t1\t17\n";
 		local Array of SpecUnitCaseResult is cases: runner:parseStructuredReport(reportText: reportText, outcome: out);
 		Assert:areEqualInt(2, cases:length());
@@ -649,13 +649,13 @@ Class is CodeSample{
 		fileWrite(path: tmpFile, content: sample);
 
 		local LintFileResult is fr: LintRunner():lintFile(path: tmpFile);
-		local LintReport is rep: LintReport(rootDir: '/tmp');
+		local LintReport is rep: (rootDir: '/tmp');
 		rep:files: 1;
 		rep:warnings: fr:warningCount;
 		rep:notices: fr:noticeCount;
 		rep:fileResults:add(item: fr);
 
-		local LintAnalysisViewModel is vm: LintAnalysisViewModel(report: rep);
+		local LintAnalysisViewModel is vm: (report: rep);
 		vm:rebuildFiltered(ruleChecked: Array(), fileChecked: Array());
 		Assert:isTrue(vm:tableRows:length() >= 1);
 
@@ -678,10 +678,10 @@ Class is CodeSample{
 
 	## Verifies applyCompletedLint and applyUnitDiscovery refresh open LINT and TEST_RUNNER tabs.
 	Function is testRealtimeLintAndUnitTabRefresh(){
-		local BrowserViewModel is bvm: BrowserViewModel();
+		local BrowserViewModel is bvm: ();
 		bvm:bindHost(host: :);
 
-		local LintReport is rep1: LintReport(rootDir: '/tmp');
+		local LintReport is rep1: (rootDir: '/tmp');
 		rep1:files: 1;
 		rep1:warnings: 2;
 		rep1:notices: 1;
@@ -690,7 +690,7 @@ Class is CodeSample{
 		Assert:areEqualInt(1, bvm:tabs:length());
 		Assert:areEqualInt(2, bvm:tabs:get(index: 0):lintReport:warnings);
 
-		local LintReport is rep2: LintReport(rootDir: '/tmp');
+		local LintReport is rep2: (rootDir: '/tmp');
 		rep2:files: 1;
 		rep2:warnings: 0;
 		rep2:notices: 0;

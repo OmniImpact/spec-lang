@@ -8,13 +8,13 @@ Class of SpecUnitTest is TestSuitLayout{
 		['base', 'suit', [SuitCanvas, InputEvent]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['base', 'suit', Theme],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Scale, Axis, Align, Flex, Row, Column, Center, Padding, ZStack, Grid, Flow, FlowH, FlowV, NavRoute, NavStack, GridFlexPanel, GridFlex, GridFlexH, GridFlexV]]
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Row, Column, Center, Padding, Grid, FlowH, NavRoute, NavStack, GridFlexPanel, GridFlexH]]
 	];
 
 	Function is testRowAndColumnFlex(){
-		local FixedBox is a: FixedBox(prefW: 40, prefH: 20);
-		local FixedBox is b: FixedBox(prefW: 10, prefH: 20);
-		local Row is row: Row(gapPt: 10.0);
+		local FixedBox is a: (prefW: 40, prefH: 20);
+		local FixedBox is b: (prefW: 10, prefH: 20);
+		local Row is row: (gapPt: 10.0);
 		row:addChildFlex(child: a, expand: false);
 		row:addChildFlex(child: b, expand: true);
 
@@ -30,9 +30,9 @@ Class of SpecUnitTest is TestSuitLayout{
 		# Row default crossAlign is CENTER -> y = 5 + (40 - 20)/2 = 15
 		Assert:areEqualInt(15, a:bounds:y);
 
-		local FixedBox is c1: FixedBox(prefW: 30, prefH: 25);
-		local FixedBox is c2: FixedBox(prefW: 30, prefH: 10);
-		local Column is col: Column(gapPt: 5.0);
+		local FixedBox is c1: (prefW: 30, prefH: 25);
+		local FixedBox is c2: (prefW: 30, prefH: 10);
+		local Column is col: (gapPt: 5.0);
 		col:addChildFlex(child: c1, expand: false);
 		col:addChildFlex(child: c2, expand: true);
 		col:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
@@ -43,9 +43,9 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testMeasureCacheAndDirtyBubbling(){
-		local FixedBox is leaf: FixedBox(prefW: 50, prefH: 20);
-		local Padding is pad: Padding(child: leaf, all: 10.0);
-		local Constraints is c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300);
+		local FixedBox is leaf: (prefW: 50, prefH: 20);
+		local Padding is pad: (child: leaf, all: 10.0);
+		local Constraints is c: (minW: 0, maxW: 300, minH: 0, maxH: 300);
 
 		local Size is s1: pad:measure(c: c);
 		Assert:areEqualInt(70, s1:width);
@@ -65,16 +65,16 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testCenterZStackGridFlowAndThemePropagation(){
-		local FixedBox is inner: FixedBox(prefW: 20, prefH: 10);
-		local Center is ctr: Center(child: inner);
+		local FixedBox is inner: (prefW: 20, prefH: 10);
+		local Center is ctr: (child: inner);
 		ctr:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
 		ctr:arrange(bounds: Rect(x: 0, y: 0, width: 100, height: 50));
 		Assert:areEqualInt(40, inner:bounds:x);
 		Assert:areEqualInt(20, inner:bounds:y);
 
-		local FixedBox is f1: FixedBox(prefW: 60, prefH: 20);
-		local FixedBox is f2: FixedBox(prefW: 60, prefH: 20);
-		local FlowH is flow: FlowH(children: Array([f1, f2]), mainGapPt: 10.0, crossGapPt: 5.0);
+		local FixedBox is f1: (prefW: 60, prefH: 20);
+		local FixedBox is f2: (prefW: 60, prefH: 20);
+		local FlowH is flow: (children: Array([f1, f2]), mainGapPt: 10.0, crossGapPt: 5.0);
 		local Size is fsz: flow:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 200));
 		# 60 + 10 + 60 > 100 -> wraps to 2 lines: width=60, height=20 + 5 + 20 = 45
 		Assert:areEqualInt(60, fsz:width);
@@ -83,14 +83,14 @@ Class of SpecUnitTest is TestSuitLayout{
 		Assert:areEqualInt(0, f1:bounds:y);
 		Assert:areEqualInt(25, f2:bounds:y);
 
-		local Grid is grid: Grid(children: Array([FixedBox(prefW: 20, prefH: 15), FixedBox(prefW: 20, prefH: 30), FixedBox(prefW: 20, prefH: 10)]), columns: 2, colGapPt: 10.0, rowGapPt: 10.0);
+		local Grid is grid: (children: Array([FixedBox(prefW: 20, prefH: 15), FixedBox(prefW: 20, prefH: 30), FixedBox(prefW: 20, prefH: 10)]), columns: 2, colGapPt: 10.0, rowGapPt: 10.0);
 		local Size is gsz: grid:measure(c: Constraints(minW: 0, maxW: 110, minH: 0, maxH: 200));
 		Assert:areEqualInt(110, gsz:width);
 		Assert:areEqualInt(50, gsz:height);
 
-		local FixedBox is fc0: FixedBox(prefW: 50, prefH: 16);
-		local FixedBox is fc1: FixedBox(prefW: 80, prefH: 24);
-		local Grid is fitGrid: Grid(children: Array([fc0, fc1]), columns: 2, colGapPt: 10.0, rowGapPt: 6.0, fitColumns: true);
+		local FixedBox is fc0: (prefW: 50, prefH: 16);
+		local FixedBox is fc1: (prefW: 80, prefH: 24);
+		local Grid is fitGrid: (children: Array([fc0, fc1]), columns: 2, colGapPt: 10.0, rowGapPt: 6.0, fitColumns: true);
 		local Size is fgsz: fitGrid:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200));
 		Assert:areEqualInt(140, fgsz:width);
 		Assert:areEqualInt(24, fgsz:height);
@@ -106,9 +106,9 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testNavStackPushReplacePop(){
-		local FixedBox is p1: FixedBox(prefW: 80, prefH: 40);
-		local FixedBox is p2: FixedBox(prefW: 120, prefH: 60);
-		local NavStack is nav: NavStack(routes: Array([
+		local FixedBox is p1: (prefW: 80, prefH: 40);
+		local FixedBox is p2: (prefW: 120, prefH: 60);
+		local NavStack is nav: (routes: Array([
 			NavRoute(name: 'first', child: p1),
 			NavRoute(name: 'second', child: p2)
 		]));
@@ -136,10 +136,10 @@ Class of SpecUnitTest is TestSuitLayout{
 	Function is testNavStackLazyUnmountAndDispose(){
 		local Array of Int is stats: Array([0, 0, 0, 0]);
 		# stats[0] = buildsA, stats[1] = buildsB, stats[2] = disposedA, stats[3] = destroyedA
-		local NavStack is nav: NavStack(routes: Array([
+		local NavStack is nav: (routes: Array([
 			NavRoute(name: 'a', builder: local Function of Node(){
 				stats:set(index: 0, item: stats:get(index: 0) + 1);
-				local LazyTrackedNode is n: LazyTrackedNode(stats: stats);
+				local LazyTrackedNode is n: (stats: stats);
 				# Create a self-capturing closure cycle on the page to verify Mem:prune() reclaims it
 				n:selfCb: local Function(){
 					local Int is _s: n:prefW;
@@ -175,16 +175,16 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testDefaultClippingPreventsOverflow(){
-		local Row is container: Row();
+		local Row is container: ();
 		Assert:isTrue(container:clipChildren);
-		local OverflowBox is child: OverflowBox();
+		local OverflowBox is child: ();
 		container:addChild(child: child);
 		container:arrange(bounds: Rect(x: 10, y: 10, width: 20, height: 20));
 		child:arrange(bounds: Rect(x: 10, y: 10, width: 50, height: 20));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 80, height: 40);
+		local SuitCanvas is canvas: (width: 80, height: 40);
 		canvas:clear(color: 0);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local DrawContext is ctx: (canvas: canvas);
 		container:paint(ctx: ctx);
 
 		local Int is px: canvas:pixelsAddr();
@@ -202,9 +202,9 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testGridFlexHResizeDrag(){
-		local FixedBox is left: FixedBox(prefW: 100, prefH: 100);
-		local FixedBox is right: FixedBox(prefW: 200, prefH: 100);
-		local GridFlexH is gf: GridFlexH(
+		local FixedBox is left: (prefW: 100, prefH: 100);
+		local FixedBox is right: (prefW: 200, prefH: 100);
+		local GridFlexH is gf: (
 			panels: Array([
 				GridFlexPanel(child: left, sizePt: 100.0, minSizePt: 50.0, maxSizePt: 250.0, flex: false),
 				GridFlexPanel(child: right, minSizePt: 50.0, flex: true)
@@ -239,7 +239,7 @@ Class of Node is OverflowBox{
 	}
 
 	replace Function is onPaint(DrawContext is ctx){
-		ctx:fillRect(x: :bounds:x, y: :bounds:y, w: 50, h: 20, color: (255 << 24) | (255 << 16));
+		ctx:fillRect(x: bounds:x, y: bounds:y, w: 50, h: 20, color: (255 << 24) | (255 << 16));
 	}
 }
 
@@ -255,12 +255,12 @@ Class of Node is FixedBox{
 	replace Function is init(Int is prefW: 10, Int is prefH: 10){
 		:prefW: prefW;
 		:prefH: prefH;
-		:measureCalls: 0;
+		measureCalls: 0;
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
-		:measureCalls: :measureCalls + 1;
-		return Size(width: c:clampW(w: :prefW), height: c:clampH(h: :prefH));
+		measureCalls: measureCalls + 1;
+		return Size(width: c:clampW(w: prefW), height: c:clampH(h: prefH));
 	}
 }
 
@@ -279,14 +279,14 @@ Class of Node is LazyTrackedNode{
 	}
 
 	replace Function is onDispose(){
-		:stats:set(index: 2, item: :stats:get(index: 2) + 1);
+		stats:set(index: 2, item: stats:get(index: 2) + 1);
 	}
 
 	Function is destroy(){
-		:stats:set(index: 3, item: :stats:get(index: 3) + 1);
+		stats:set(index: 3, item: stats:get(index: 3) + 1);
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
-		return Size(width: c:clampW(w: :prefW), height: c:clampH(h: 40));
+		return Size(width: c:clampW(w: prefW), height: c:clampH(h: 40));
 	}
 }

@@ -14,9 +14,9 @@ Class is Widget{
 	Int is boxW: 0;
 	Int is boxH: 0;
 	Boolean is visible: true;
-	TheoTheme is activeTheme: TheoTheme();
+	TheoTheme is activeTheme: ();
 	Array of Function is dirtyListeners: Array();
-	SignalBag is signalBag: SignalBag();
+	SignalBag is signalBag: ();
 	Boolean is suppressSync: false;
 
 	## Updates visibility state and requests redraw when changed.

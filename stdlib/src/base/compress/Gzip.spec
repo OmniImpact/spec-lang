@@ -33,7 +33,7 @@ Class is Gzip{
 
 	## Compresses [data] into RFC 1952 Gzip format (compatible with `gzip`, `zlib`, browsers).
 	Function of Array of Int is compress(Array of Int is data){
-		local Deflate is def: Deflate();
+		local Deflate is def: ();
 		local Array of Int is body: def:compress(data: data);
 		local Int is crc: Crc32:crc32(data: data);
 		local Int is isize: data:length() & 4294967295;
@@ -80,7 +80,7 @@ Class is Gzip{
 			deflatePayload:add(item: data:get(index: i, default: 0));
 			i: i + 1;
 		}
-		local Deflate is def: Deflate();
+		local Deflate is def: ();
 		local Array of Int is plain: def:decompress(data: deflatePayload);
 
 		local Int is wantCrc: data:get(index: n - 8, default: 0) | (data:get(index: n - 7, default: 0) << 8) | (data:get(index: n - 6, default: 0) << 16) |
@@ -91,7 +91,7 @@ Class is Gzip{
 
 	## Compresses [data] into RFC 1950 Zlib format (`0x78 0x9C` + DEFLATE + Adler-32).
 	Function of Array of Int is zlibCompress(Array of Int is data){
-		local Deflate is def: Deflate();
+		local Deflate is def: ();
 		local Array of Int is body: def:compress(data: data);
 		local Int is adler: Crc32:adler32(data: data);
 		local Array of Int is out: Array([120, 156]);
@@ -116,7 +116,7 @@ Class is Gzip{
 		local Array of Int is payload: Array();
 		local Int is i: start;
 		while { i < n - 4 } { payload:add(item: data:get(index: i, default: 0)); i: i + 1; }
-		local Deflate is def: Deflate();
+		local Deflate is def: ();
 		local Array of Int is plain: def:decompress(data: payload);
 		local Int is wantAdler: (data:get(index: n - 4, default: 0) << 24) | (data:get(index: n - 3, default: 0) << 16) |
 			(data:get(index: n - 2, default: 0) << 8) | data:get(index: n - 1, default: 0);

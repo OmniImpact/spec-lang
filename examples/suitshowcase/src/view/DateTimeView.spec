@@ -22,14 +22,14 @@ Class of SuitView is DateTimeView{
 			currentDt:addDays(days: 2),
 			currentDt:addDays(days: 5)
 		]);
-		local SolidFill is hlFill: SolidFill(colorA: Color(r: 66, g: 133, b: 244, a: 85));
+		local SolidFill is hlFill: (colorA: Color(r: 66, g: 133, b: 244, a: 85));
 		local DateTime is minLim: currentDt:addDays(days: -45);
 		local DateTime is maxLim: currentDt:addDays(days: 45);
-		local TextEmitter is liveReadoutEm: TextEmitter(
+		local TextEmitter is liveReadoutEm: (
 			initial: "Selected: {{currentDt:formatDate()}} {{currentDt:formatTime()}}"
 		);
 
-		local DateDropdown is dateDrop: DateDropdown(
+		local DateDropdown is dateDrop: (
 			value: currentDt,
 			minDate: minLim,
 			maxDate: maxLim,
@@ -43,7 +43,7 @@ Class of SuitView is DateTimeView{
 			}
 		);
 
-		local DateDropdown is linearDateDrop: DateDropdown(
+		local DateDropdown is linearDateDrop: (
 			value: currentDt,
 			linear: true,
 			minDate: minLim,
@@ -57,7 +57,7 @@ Class of SuitView is DateTimeView{
 			}
 		);
 
-		local TimeDropdown is timeDrop12: TimeDropdown(
+		local TimeDropdown is timeDrop12: (
 			value: currentDt,
 			use24Hour: false,
 			showSeconds: false,
@@ -68,7 +68,7 @@ Class of SuitView is DateTimeView{
 			}
 		);
 
-		local TimeDropdown is timeDrop24: TimeDropdown(
+		local TimeDropdown is timeDrop24: (
 			value: currentDt,
 			use24Hour: true,
 			showSeconds: true,
@@ -79,11 +79,11 @@ Class of SuitView is DateTimeView{
 			}
 		);
 
-		local TextEmitter is calEm: TextEmitter(initial: "DateSelector: {{currentDt:formatDate()}}");
-		local TextEmitter is freeCalEm: TextEmitter(initial: "Unconstrained (±100y): {{currentDt:formatDate()}}");
-		local TextEmitter is linEm: TextEmitter(initial: "Linear: {{currentDt:formatDate()}}");
-		local TextEmitter is t12Em: TextEmitter(initial: "12h: {{currentDt:formatTime12(includeSeconds: false)}}");
-		local TextEmitter is t24Em: TextEmitter(initial: "24h: {{currentDt:formatTime()}}");
+		local TextEmitter is calEm: (initial: "DateSelector: {{currentDt:formatDate()}}");
+		local TextEmitter is freeCalEm: (initial: "Unconstrained (±100y): {{currentDt:formatDate()}}");
+		local TextEmitter is linEm: (initial: "Linear: {{currentDt:formatDate()}}");
+		local TextEmitter is t12Em: (initial: "12h: {{currentDt:formatTime12(includeSeconds: false)}}");
+		local TextEmitter is t24Em: (initial: "24h: {{currentDt:formatTime()}}");
 
 		ScrollView(
 			child: Padding(

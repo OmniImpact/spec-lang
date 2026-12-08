@@ -13,15 +13,15 @@ Class of Frame is EditorFrame{
 
 	EditorViewModel is vm;
 
-	FocusTarget is editorFocus: FocusTarget(initial: true);
-	FocusTarget is saveFocus: FocusTarget();
-	FocusTarget is saveAsFocus: FocusTarget();
-	FocusTarget is openFocus: FocusTarget();
-	FocusTarget is exitFocus: FocusTarget();
+	FocusTarget is editorFocus: (initial: true);
+	FocusTarget is saveFocus: ();
+	FocusTarget is saveAsFocus: ();
+	FocusTarget is openFocus: ();
+	FocusTarget is exitFocus: ();
 
-	FocusTarget is msgSaveFocus: FocusTarget();
-	FocusTarget is msgDiscardFocus: FocusTarget();
-	FocusTarget is msgCancelFocus: FocusTarget();
+	FocusTarget is msgSaveFocus: ();
+	FocusTarget is msgDiscardFocus: ();
+	FocusTarget is msgCancelFocus: ();
 
 	replace Function is init(EditorViewModel is vm, Function is onQuit: local Function(){}){
 		:vm: vm;

@@ -53,7 +53,7 @@ Class is CleoSection{
 
 	## Computes/returns add line (`Int`) from [text], [color].
 	Function of Int is addLine(String is text, CleoColor is color: CleoColor:default(), String is rightText: '', Boolean is bold: false, Boolean is wrap: false){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 0);
+		local CleoSlot is s: (id: 0, kind: 0);
 		s:text: text;
 		s:rightText: rightText;
 		s:fgColor: color;
@@ -71,7 +71,7 @@ Class is CleoSection{
 
 	## Computes/returns add throbber (`Int`) from [text], [color].
 	Function of Int is addThrobber(String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 1);
+		local CleoSlot is s: (id: 0, kind: 1);
 		s:text: text;
 		s:rightText: rightText;
 		s:fgColor: color;
@@ -88,7 +88,7 @@ Class is CleoSection{
 		String is rightText: '',
 		Boolean is queued: false
 	){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 2);
+		local CleoSlot is s: (id: 0, kind: 2);
 		s:shape: shape;
 		s:effect: effect;
 		s:text: text;
@@ -107,7 +107,7 @@ Class is CleoSection{
 		CleoColor is trackColor: CleoColor:ansi(code: 236),
 		Boolean is showTwoStagePercent: true
 	){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 3);
+		local CleoSlot is s: (id: 0, kind: 3);
 		s:text: text;
 		s:stage1Color: stage1Color;
 		s:stage2Color: stage2Color;
@@ -118,7 +118,7 @@ Class is CleoSection{
 
 	## Computes/returns add image (`Int`) from [image].
 	Function of Int is addImage(CleoImage is image){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 4);
+		local CleoSlot is s: (id: 0, kind: 4);
 		s:hasImage: true;
 		s:image: image;
 		return allocSlot(slot: s);
@@ -126,7 +126,7 @@ Class is CleoSection{
 
 	## Computes/returns add ascii image (`Int`) from [lines].
 	Function of Int is addAsciiImage(Array of String is lines){
-		local CleoSlot is s: CleoSlot(id: 0, kind: 4);
+		local CleoSlot is s: (id: 0, kind: 4);
 		s:asciiLines: lines;
 		return allocSlot(slot: s);
 	}

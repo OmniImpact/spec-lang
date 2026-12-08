@@ -8,7 +8,7 @@ Class is TextEditUtil{
 		['base', 'suit', SuitClipboard]
 	];
 
-	held TextEditUtil is shared: TextEditUtil();
+	held TextEditUtil is shared: ();
 
 	String is clipboard: '';
 	Function is osWriteClipboard: local Function(String is _text){};

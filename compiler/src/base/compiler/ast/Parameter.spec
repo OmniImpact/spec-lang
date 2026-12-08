@@ -12,7 +12,7 @@ Class is Parameter{
 	String is name: '';
 
 	## Parameter type descriptor.
-	Type is paramType: Type(name: '');
+	Type is paramType: (name: '');
 
 	## Default value expression (declaration-side defaults).
 	Expression is defaultExpr: Expression:Unknown;

@@ -13,16 +13,16 @@ Class is TermStatusBar{
 		['specterm', 'util', TermStrings]
 	];
 
-	Bar is bar: Bar();
-	Button is scrollLockBtn: Button();
-	Button is insertModeBtn: Button();
+	Bar is bar: ();
+	Button is scrollLockBtn: ();
+	Button is insertModeBtn: ();
 
 	## Builds a [TermStatusBar] wired to [onToggleScrollLock] and [onToggleInsertMode].
 	held Function of TermStatusBar is build(
 		Function is onToggleScrollLock,
 		Function is onToggleInsertMode
 	){
-		local TermStatusBar is out: TermStatusBar();
+		local TermStatusBar is out: ();
 		out:scrollLockBtn: Button(
 			label: TermStrings:STATUS_SCROLL_LOCK,
 			compact: true,

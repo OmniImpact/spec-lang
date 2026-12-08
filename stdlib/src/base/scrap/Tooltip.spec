@@ -15,7 +15,7 @@ Class of Node is Tooltip{
 	Int is ptrX: -1;
 	Int is ptrY: -1;
 	local String is closingText: '';
-	local Node is targetNode: Node();
+	local Node is targetNode: ();
 	local Boolean is hasTarget: false;
 
 	## Initializes a new [Tooltip] instance.

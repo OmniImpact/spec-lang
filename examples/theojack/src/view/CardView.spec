@@ -9,7 +9,7 @@ Class of Widget is CardView{
 		['theojack', 'model', [Card, CardStyle]]
 	];
 
-	Card is card: Card();
+	Card is card: ();
 	CardStyle is style: CardStyle:WIREFRAME;
 	Boolean is faceDown: false;
 

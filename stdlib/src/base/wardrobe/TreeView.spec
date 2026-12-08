@@ -28,8 +28,8 @@ Class of Node is TreeView{
 	Function is onActivate: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
 
-	TreeBody is bodyNode: TreeBody();
-	ScrollView is bodyScroll: ScrollView();
+	TreeBody is bodyNode: ();
+	ScrollView is bodyScroll: ();
 	local Boolean is focused: false;
 
 	## Initializes a new [TreeView] instance with [roots].
@@ -217,7 +217,7 @@ Class of Node is TreeView{
 		local Array of Int is outDepths: Array();
 		local Array of Boolean is outIsLast: Array();
 		local Array of Array of Boolean is outAncs: Array();
-		local TreeSet of Int is visited: TreeSet();
+		local TreeSet of Int is visited: ();
 		local Int is rLen: roots:length();
 		local Int is i: 0;
 		while { i < rLen } {

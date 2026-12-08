@@ -19,18 +19,18 @@ Class of BaseView, EditorHost is EditorView{
 		['specedit', 'viewmodel', [EditorHost, EditorViewModel]]
 	];
 
-	EditorViewModel is vm: EditorViewModel();
-	Theme is activeTheme: Theme();
-	Scale is activeScale: Scale(factor: 1.0);
-	CodeEditorView is editorBody: CodeEditorView(text: TextEmitter(initial: ''));
-	ScrollView is editorScroll: ScrollView(child: CodeEditorView(text: TextEmitter(initial: '')));
-	TabContainer is tabContainer: TabContainer();
-	FileTreeView is fileTree: FileTreeView();
-	MenuContext is ctxMenu: MenuContext();
-	GridFlexH is splitGrid: GridFlexH();
-	UndoHistoryPopoverView is undoHistoryView: UndoHistoryPopoverView(vm: EditorViewModel(), editorBody: CodeEditorView(), anchor: Node());
-	Time is historyClock: Time();
-	SignalBag is signalBag: SignalBag();
+	EditorViewModel is vm: ();
+	Theme is activeTheme: ();
+	Scale is activeScale: (factor: 1.0);
+	CodeEditorView is editorBody: (text: TextEmitter(initial: ''));
+	ScrollView is editorScroll: (child: CodeEditorView(text: TextEmitter(initial: '')));
+	TabContainer is tabContainer: ();
+	FileTreeView is fileTree: ();
+	MenuContext is ctxMenu: ();
+	GridFlexH is splitGrid: ();
+	UndoHistoryPopoverView is undoHistoryView: (vm: EditorViewModel(), editorBody: CodeEditorView(), anchor: Node());
+	Time is historyClock: ();
+	SignalBag is signalBag: ();
 
 	local Function of Theme is buildTheme(ThemePreset is preset, Float is baseTextPt){
 		local Theme is t: Theme:forPreset(preset: preset);
@@ -73,7 +73,7 @@ Class of BaseView, EditorHost is EditorView{
 			onOpenFile: local Function(String is path){ vm:openFiles(paths: Array([path])); }
 		);
 		undoHistoryView: UndoHistoryPopoverView(vm: vm, editorBody: editorBody, anchor: editorScroll);
-		local Column is editorPage: Column(
+		local Column is editorPage: (
 			flexFlags: Array([false, true]),
 			children: Array([
 				ConflictBannerView:build(
@@ -100,7 +100,7 @@ Class of BaseView, EditorHost is EditorView{
 	}
 
 	local Function of Node is buildSplitBody(){
-		local NavStack is nav: NavStack(
+		local NavStack is nav: (
 			route: vm:activeRoute,
 			routes: Array([
 				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: vm)),
@@ -142,7 +142,7 @@ Class of BaseView, EditorHost is EditorView{
 			vm:settingsVm:model:save();
 		}
 
-		local SuitApp is app: SuitApp(
+		local SuitApp is app: (
 			title: vm:title:current(),
 			width: 1024,
 			height: 680,
@@ -157,8 +157,8 @@ Class of BaseView, EditorHost is EditorView{
 			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
 		);
 
-		local MenuBar is topBar: MenuBar(menus: vm:menuBarMenus, useOsMenuBar: true, drawChrome: true);
-		local SelectDropdown is syntaxDropdown: SelectDropdown(
+		local MenuBar is topBar: (menus: vm:menuBarMenus, useOsMenuBar: true, drawChrome: true);
+		local SelectDropdown is syntaxDropdown: (
 			compact: true,
 			options: vm:syntaxOptionLabels(),
 			selectedIndex: vm:syntaxSelectedIndex(),
@@ -168,7 +168,7 @@ Class of BaseView, EditorHost is EditorView{
 			}
 		);
 		syntaxDropdown:setVisible(next: vm:hasOpenDocument());
-		local Bar is bottomBar: Bar(
+		local Bar is bottomBar: (
 			leftText: vm:cursorStatus,
 			rightWidgets: Array([syntaxDropdown])
 		);
@@ -186,10 +186,10 @@ Class of BaseView, EditorHost is EditorView{
 			})
 		);
 
-		local Tooltip is tipOverlay: Tooltip();
+		local Tooltip is tipOverlay: ();
 		ctxMenu: MenuContext();
 		ctxMenu:registerShared();
-		local Column is root: Column(
+		local Column is root: (
 			gapPt: 0.0,
 			flexFlags: Array([false, true, false, false, false]),
 			children: Array([
@@ -207,10 +207,10 @@ Class of BaseView, EditorHost is EditorView{
 		app:setTheme(theme: activeTheme);
 		app:setMenuBar(menuBar: topBar);
 
-		local AboutDialogView is aboutDlg: AboutDialogView(vm: vm:aboutVm, icons: vm:icons);
-		local SettingsDialogView is settingsDlg: SettingsDialogView(vm: vm:settingsVm);
-		local ConflictAlertDialogView is conflictDlg: ConflictAlertDialogView(vm: vm:conflictVm);
-		local FileDialog is fileDlg: FileDialog(
+		local AboutDialogView is aboutDlg: (vm: vm:aboutVm, icons: vm:icons);
+		local SettingsDialogView is settingsDlg: (vm: vm:settingsVm);
+		local ConflictAlertDialogView is conflictDlg: (vm: vm:conflictVm);
+		local FileDialog is fileDlg: (
 			open: vm:fileDialogOpen,
 			saveMode: vm:fileDialogSaveMode,
 			directoryMode: vm:fileDialogDirMode,
@@ -269,14 +269,14 @@ Class of BaseView, EditorHost is EditorView{
 
 		app:onInput: local Function(InputEvent is ev){
 			local Boolean is handled: false;
-			match(on: ev, when: [
+			match ev when [
 				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 					if { pressed && vm:handleShortcut(key: key, ctrl: KeyMod:hasCtrl(mods: mods), shift: KeyMod:hasShift(mods: mods)) } then {
 						handled: true;
 					}
 				},
 				else: {}
-			]);
+			]
 			if { !handled } then {
 				handled: root:onOverlayEvent(ev: ev) || root:onEvent(ev: ev);
 			}

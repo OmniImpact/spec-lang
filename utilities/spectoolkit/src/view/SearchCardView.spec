@@ -12,12 +12,12 @@ Class of SuitView is SearchCardView{
 
 	## Builds a compact search result card for the left sidebar with kind icon, title, and snippet.
 	Function of Node is compact(SearchHit is hit, Function is onOpenHit){
-		local Icon is kindIcon: Icon(
+		local Icon is kindIcon: (
 			svg: hit:iconSvg,
 			sizePt: 14.0,
 			muted: true
 		);
-		local Button is titleBtn: Button(
+		local Button is titleBtn: (
 			label: hit:title,
 			compact: true,
 			expand: true,
@@ -29,7 +29,7 @@ Class of SuitView is SearchCardView{
 			}
 		);
 
-		local SectionH is headerRow: SectionH(
+		local SectionH is headerRow: (
 			children: Array([kindIcon as Node, titleBtn as Node]),
 			flexFlags: Array([false, true]),
 			gapPt: 6.0
@@ -53,11 +53,11 @@ Class of SuitView is SearchCardView{
 
 	## Builds a detailed search result card for a dedicated Search Results tab.
 	Function of Node is full(SearchHit is hit, Function is onOpenHit){
-		local Icon is kindIcon: Icon(
+		local Icon is kindIcon: (
 			svg: hit:iconSvg,
 			sizePt: 16.0
 		);
-		local Button is titleBtn: Button(
+		local Button is titleBtn: (
 			label: hit:title,
 			compact: true,
 			padXPt: 10.0,
@@ -66,14 +66,14 @@ Class of SuitView is SearchCardView{
 				onOpenHit(hit);
 			}
 		);
-		local Label is subLbl: Label(
+		local Label is subLbl: (
 			text: hit:subtitle,
 			sizeMultiplier: 0.88,
 			muted: true,
 			wrap: true
 		);
 
-		local SectionH is headerRow: SectionH(
+		local SectionH is headerRow: (
 			children: Array([kindIcon as Node, titleBtn as Node, subLbl as Node]),
 			flexFlags: Array([false, false, true]),
 			gapPt: 8.0

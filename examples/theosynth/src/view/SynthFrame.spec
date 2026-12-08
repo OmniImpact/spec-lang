@@ -11,18 +11,18 @@ Class of Frame is SynthFrame{
 		['theosynth', 'view', [PianoBoard, AboutDialog]]
 	];
 
-	SynthViewModel is vm: SynthViewModel();
-	FocusTarget is pianoFocus: FocusTarget(initial: true);
-	FocusTarget is quitFocus: FocusTarget();
-	FocusTarget is instrumentFocus: FocusTarget();
-	FocusTarget is aboutFocus: FocusTarget();
-	FocusTarget is aboutCloseFocus: FocusTarget(initial: true);
+	SynthViewModel is vm: ();
+	FocusTarget is pianoFocus: (initial: true);
+	FocusTarget is quitFocus: ();
+	FocusTarget is instrumentFocus: ();
+	FocusTarget is aboutFocus: ();
+	FocusTarget is aboutCloseFocus: (initial: true);
 
 	Array of Dropdown is instrumentPickers: Array();
 	Array of Button is aboutButtons: Array();
 	Array of Overlay is aboutOverlays: Array();
 
-	replace Function is init(SynthViewModel is vm: SynthViewModel()){
+	replace Function is init(SynthViewModel is vm: ()){
 		:vm: vm;
 		vm:onStateChanged: {
 			invalidate();
@@ -57,7 +57,7 @@ Class of Frame is SynthFrame{
 				onClick: { :vm:openAbout(); }
 			)
 		]);
-		local Overlay is aOv: Overlay(
+		local Overlay is aOv: (
 			closeOnEsc: true,
 			closeOnBackdrop: true,
 			onClose: { :vm:closeAbout(); },

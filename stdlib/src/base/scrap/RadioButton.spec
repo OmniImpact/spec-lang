@@ -83,7 +83,7 @@ Class of Node is RadioButton{
 		local Material is btn: activeTheme:button;
 		local MaterialEdge is ed: btn:resolvedEdge();
 		local Float is radPt: if({ sf > 0.0 }, { ((dia as Float) * 0.5) / sf }, { (dia as Float) * 0.5 });
-		local Material is circMat: Material(
+		local Material is circMat: (
 			name: 'radioOuter',
 			background: btn:resolvedBackground(),
 			edge: MaterialEdge(style: ed:style, thicknessPt: ed:thicknessPt, color: ed:color, cornerRadiusPt: radPt),
@@ -113,7 +113,7 @@ Class of Node is RadioButton{
 				if { enabled && effSel >= 0.999 } then {
 					local Float is dotRadPt: if({ sf > 0.0 }, { ((dot as Float) * 0.5) / sf }, { (dot as Float) * 0.5 });
 					local Material is acc: activeTheme:accent;
-					local Material is dotMat: Material(
+					local Material is dotMat: (
 						name: 'radioDot',
 						background: acc:resolvedBackground(),
 						edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: dotRadPt),

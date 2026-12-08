@@ -70,7 +70,7 @@ Class is IrClassHelperBuilder{
 	}
 
 	Function is buildDestroyHelper(IrStruct is st, ClassInfo is cls, String is sname, String is destroyFn){
-		local IrFunction is fn: IrFunction(name: destroyFn, retType: IrType:Void);
+		local IrFunction is fn: (name: destroyFn, retType: IrType:Void);
 		fn:addParam(name: '%self', ty: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
@@ -147,7 +147,7 @@ Class is IrClassHelperBuilder{
 	}
 
 	Function is buildVisitHelper(IrStruct is st, ClassInfo is cls, String is sname, String is visitFn){
-		local IrFunction is fn: IrFunction(name: visitFn, retType: IrType:Void);
+		local IrFunction is fn: (name: visitFn, retType: IrType:Void);
 		fn:addParam(name: '%self', ty: IrType:Ptr);
 		fn:addParam(name: '%cb', ty: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
@@ -256,7 +256,7 @@ Class is IrClassHelperBuilder{
 		if { specErrSt:name != '' } then {
 			kindIdx: specErrSt:fieldIndex(name: 'kind');
 		}
-		local IrFunction is fn: IrFunction(name: sname . '_SpecErrorHandler', retType: IrType:I1);
+		local IrFunction is fn: (name: sname . '_SpecErrorHandler', retType: IrType:I1);
 		fn:sourceFile: cls:sourceFile;
 		fn:addParam(name: '%self', ty: IrType:Ptr);
 		fn:addParam(name: '%err', ty: IrType:Ptr);
@@ -409,7 +409,7 @@ Class is IrClassHelperBuilder{
 	}
 
 	Function is buildMainEntry(String is entryClass){
-		local IrFunction is mainFn: IrFunction(name: 'main', retType: IrType:I64);
+		local IrFunction is mainFn: (name: 'main', retType: IrType:I64);
 		mainFn:addParam(name: '%argc', ty: IrType:I64);
 		mainFn:addParam(name: '%argv', ty: IrType:Ptr);
 		local IrBlock is entry: mainFn:addBlock(label: 'entry');
@@ -508,7 +508,7 @@ Class is IrClassHelperBuilder{
 
 	local Function is buildIsSubclassOfHelper([ClassInfo] is allClasses){
 		# spec_is_subclass_of(ptr %actual, ptr %target) -> i1
-		local IrFunction is subFn: IrFunction(name: 'spec_is_subclass_of', retType: IrType:I1);
+		local IrFunction is subFn: (name: 'spec_is_subclass_of', retType: IrType:I1);
 		subFn:addParam(name: '%actual', ty: IrType:Ptr);
 		subFn:addParam(name: '%target', ty: IrType:Ptr);
 		local IrBlock is entry: subFn:addBlock(label: 'entry');
@@ -635,7 +635,7 @@ Class is IrClassHelperBuilder{
 
 	local Function is buildCastCheckHelper(Int is nullScalarStrId){
 		# spec_cast_check(ptr %obj, ptr %target) -> ptr
-		local IrFunction is ccFn: IrFunction(name: 'spec_cast_check', retType: IrType:Ptr);
+		local IrFunction is ccFn: (name: 'spec_cast_check', retType: IrType:Ptr);
 		ccFn:addParam(name: '%obj', ty: IrType:Ptr);
 		ccFn:addParam(name: '%target', ty: IrType:Ptr);
 		local IrBlock is ccEntry: ccFn:addBlock(label: 'entry');
@@ -692,7 +692,7 @@ Class is IrClassHelperBuilder{
 
 	local Function is buildPtrCheckHelper(Int is nullScalarStrId){
 		# spec_ptr_check(ptr %obj, ptr %target) -> ptr (for Any -> Buf/Array/Map downcasts)
-		local IrFunction is pcFn: IrFunction(name: 'spec_ptr_check', retType: IrType:Ptr);
+		local IrFunction is pcFn: (name: 'spec_ptr_check', retType: IrType:Ptr);
 		pcFn:addParam(name: '%obj', ty: IrType:Ptr);
 		pcFn:addParam(name: '%target', ty: IrType:Ptr);
 		local IrBlock is pcEntry: pcFn:addBlock(label: 'entry');
@@ -928,7 +928,7 @@ Class is IrClassHelperBuilder{
 	}
 
 	Function is buildConstructHelper(ClassInfo is cls, String is sname, String is ctorFn){
-		local IrFunction is fn: IrFunction(name: ctorFn, retType: IrType:Ptr);
+		local IrFunction is fn: (name: ctorFn, retType: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
 		b:switchBlock(blk: entry);
@@ -954,7 +954,7 @@ Class is IrClassHelperBuilder{
 	}
 
 	Function is buildDefaultInit(ClassInfo is cls, String is sname, String is initFn){
-		local IrFunction is fn: IrFunction(name: initFn, retType: IrType:Void);
+		local IrFunction is fn: (name: initFn, retType: IrType:Void);
 		fn:addParam(name: '%self', ty: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
@@ -980,7 +980,7 @@ Class is IrClassHelperBuilder{
 		b:mod:addGlobal(name: valGlobName, ty: IrType:Ptr, initVal: 'null');
 		b:mod:addGlobal(name: initGlobName, ty: IrType:I64, initVal: '0');
 
-		local IrFunction is fn: IrFunction(name: varStruct . '__singleton', retType: IrType:Ptr);
+		local IrFunction is fn: (name: varStruct . '__singleton', retType: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
 		b:switchBlock(blk: entry);

@@ -22,7 +22,7 @@ Class is IrStmtLowerer{
 	Function is buildMethod(ClassInfo is cls, Member is m, String is fnName){
 		local IrType is retTy: b:methodReturnType(mt: m:memberType);
 		local Boolean is isHeldMethod: m:hasModifier(kw: Keyword:HELD);
-		local IrFunction is fn: IrFunction(name: fnName, retType: retTy);
+		local IrFunction is fn: (name: fnName, retType: retTy);
 		fn:sourceFile: cls:sourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;
@@ -169,7 +169,7 @@ Class is IrStmtLowerer{
 		if { !b:blkTerminated } then {
 			local Statement is lastStmt: stmts:get(index: n - 1);
 			local Boolean is promoted: false;
-			match(on: lastStmt, when: [
+			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local SemType is rtSem: exprStmt:getSemType();
 					if { !rtSem:isEmpty() && !rtSem:isVoid() } then {
@@ -180,7 +180,7 @@ Class is IrStmtLowerer{
 					}
 				},
 				else: {}
-			]);
+			]
 			if { !promoted } then {
 				lowerStmt(stmt: lastStmt);
 			}
@@ -190,7 +190,7 @@ Class is IrStmtLowerer{
 	Function is lowerStmt(Statement is stmt){
 		local Int is prevLine: b:currentLine;
 		if { stmt:line > 0 } then { b:currentLine: stmt:line; }
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				lowerVarDeclStmt(varType: varType, varName: varName, initExpr: initExpr, hasInit: hasInit);
 			},
@@ -206,7 +206,7 @@ Class is IrStmtLowerer{
 			Statement:Expr: local Function(Expression is exprStmt){
 				local String is _u0: b:lowerExpr(expr: exprStmt);
 			}
-		], default: {});
+		] default {}
 		b:currentLine: prevLine;
 	}
 
@@ -284,9 +284,9 @@ Class is IrStmtLowerer{
 			val: b:emitDefaultVal(ty: vty);
 		}
 		local Boolean is isStrLitInit: false;
-		match(on: initExpr, when: [
+		match initExpr when [
 			Expression:StringLit: local Function(String is _sv){ isStrLitInit: true; }
-		], default: {});
+		] default {}
 		if { varType:name == 'String' && isStrLitInit && val != '' && val != 'null' } then {
 			local String is strCopy: b:nextTmp();
 			b:emit(inst: IrInst:IrCall(
@@ -432,9 +432,9 @@ Class is IrStmtLowerer{
 			}
 			cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: ty);
 			local Boolean is isStrLitAsgn: false;
-			match(on: assignValue, when: [
+			match assignValue when [
 				Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
-			], default: {});
+			] default {}
 			local String is locSpec: b:localSpecTypes:get(key: name, default: '');
 			local Boolean is isStrLoc: locSpec == 'String' || locSpec == 'Str';
 			if { isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' } then {
@@ -484,7 +484,7 @@ Class is IrStmtLowerer{
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is valTy: b:irTypeForSem(st: assignValue:getSemType());
-		match(on: assignTarget, when: [
+		match assignTarget when [
 			Expression:Ident: local Function(String is name){
 				lowerAssignIdent(name: name, val: val, valTy: valTy, assignValue: assignValue);
 			},
@@ -544,7 +544,7 @@ Class is IrStmtLowerer{
 					));
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is lowerReturnStmt(Expression is returnExpr, Boolean is hasReturnExpr){
@@ -667,7 +667,7 @@ Class is IrStmtLowerer{
 			b:expectedMapValType: atSem:mapValType():baseName();
 			if { b:expectedMapKeyType != '' } then { return; }
 		}
-		match(on: assignTarget, when: [
+		match assignTarget when [
 			Expression:Ident: local Function(String is name){
 				if { b:localSpecTypes:has(key: name) } then {
 					setMapHintsFromTypeStr(t: b:localSpecTypes:get(key: name, default: ''));
@@ -691,7 +691,7 @@ Class is IrStmtLowerer{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function of Boolean is collectAppendChainRhs(Expression is expr, String is targetName, [Expression] is rhsOut){

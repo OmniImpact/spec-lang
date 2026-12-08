@@ -22,14 +22,14 @@ Class of LintRule is UnjoinedThreadScopeRule{
 
 	local Function of Boolean is exprCallsOn(Expression is expr, String is recv, String is methodName){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && cd:name == methodName } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is rn){
 							if { rn == recv } then { found: true; }
 						}
-					], default: {});
+					] default {}
 				}
 				if { !found } then {
 					local Int is ai: 0;
@@ -50,19 +50,19 @@ Class of LintRule is UnjoinedThreadScopeRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is stmtCallsOn(Statement is stmt, String is recv, String is methodName){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){ found: exprCallsOn(expr: e, recv: recv, methodName: methodName); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { found: exprCallsOn(expr: ie, recv: recv, methodName: methodName); }
 			},
 			Statement:Assign: local Function(Expression is _t, Expression is v){ found: exprCallsOn(expr: v, recv: recv, methodName: methodName); }
-		], default: {});
+		] default {}
 		return found;
 	}
 
@@ -70,13 +70,13 @@ Class of LintRule is UnjoinedThreadScopeRule{
 		local Int is si: 0;
 		while { si < m:body:length() } {
 			local String is scopeVar: '';
-			match(on: m:body:get(index: si), when: [
+			match m:body:get(index: si) when [
 				Statement:VarDecl: local Function([String] is _m, Type is vt, String is vn, Expression is _ie, Boolean is _hi){
 					if { vt:name == 'ThreadScope' } then {
 						scopeVar: vn;
 					}
 				}
-			], default: {});
+			] default {}
 			if { scopeVar != '' } then {
 				local Boolean is hasSpawn: false;
 				local Boolean is hasJoin: false;

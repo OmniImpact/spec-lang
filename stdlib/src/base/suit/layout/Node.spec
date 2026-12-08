@@ -13,10 +13,10 @@ Class is Node{
 		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale]]
 	];
 
-	held Theme is defaultTheme: Theme();
+	held Theme is defaultTheme: ();
 
-	Rect is bounds: Rect();
-	Size is desiredSize: Size();
+	Rect is bounds: ();
+	Size is desiredSize: ();
 	Array of Node is children: Array();
 	local Int is parentAddr: 0;
 
@@ -26,7 +26,7 @@ Class is Node{
 	Boolean is layoutDirty: true;
 	local Boolean is hasMeasured: false;
 	local Boolean is lastMeasuredVisible: true;
-	local Constraints is lastConstraints: Constraints();
+	local Constraints is lastConstraints: ();
 
 	Float is padTopPt: 0.0;
 	Float is padRightPt: 0.0;
@@ -34,10 +34,10 @@ Class is Node{
 	Float is padLeftPt: 0.0;
 
 	Theme is activeTheme: Node:defaultTheme;
-	Scale is activeScale: Scale();
+	Scale is activeScale: ();
 	String is tooltip: '';
 	Int is focusPriority: 0;
-	AnimState is anim: AnimState();
+	AnimState is anim: ();
 	local Function is onInvalidate: local Function(){};
 	local Boolean is hasOnInvalidate: false;
 

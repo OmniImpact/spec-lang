@@ -26,20 +26,20 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 		if { !isFloorTarget(call: call, domain: 'Simd') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
-		match(on: call:name, when: [
+		match call:name when [
 			'init': { ok: true; },
 			['sum4']: { ok: argc >= 1; },
 			['fill4', 'dot4', 'sqrt4', 'abs4']: { ok: argc >= 2; },
 			['add4', 'sub4', 'mul4', 'scale4', 'min4', 'max4']: { ok: argc >= 3; },
 			['fma4', 'axpy4', 'clamp4']: { ok: argc >= 4; }
-		]);
+		]
 		return ok;
 	}
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		local String is nm: call:name;
 		local String is res: '0';
-		match(on: nm, when: [
+		match nm when [
 			'init': { res: 'null'; },
 			'fill4': {
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
@@ -122,7 +122,7 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
 				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_max4', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, a, bArg]);
 			}
-		]);
+		]
 		return res;
 	}
 }

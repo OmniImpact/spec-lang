@@ -43,7 +43,7 @@ Class is CleoSlot{
 
 	# Image / multi-line block state
 	Boolean is hasImage: false;
-	CleoImage is image: CleoImage:init(pixelWidth: 0, pixelHeight: 0);
+	CleoImage is image: (pixelWidth: 0, pixelHeight: 0);
 	Array of String is asciiLines: Array();
 
 	## Computes/returns shape on glyph (`String`) from [sh].

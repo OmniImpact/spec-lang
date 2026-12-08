@@ -69,14 +69,14 @@ Class is Matrix{
 
 	## Creates a [size] x [size] identity matrix.
 	held Function of Matrix is identity(Int is size){
-		local Matrix is m: Matrix(rows: size, cols: size, initial: 0.0);
+		local Matrix is m: (rows: size, cols: size, initial: 0.0);
 		m:setIdentity();
 		return m;
 	}
 
 	## Creates a [rows] x [cols] matrix populated row-major from [values].
 	held Function of Matrix is fromArray(Int is rows, Int is cols, Array of Float is values){
-		local Matrix is m: Matrix(rows: rows, cols: cols, initial: 0.0);
+		local Matrix is m: (rows: rows, cols: cols, initial: 0.0);
 		m:setFromArray(values: values);
 		return m;
 	}
@@ -111,7 +111,7 @@ Class is Matrix{
 
 	## Returns an independent copy of this matrix.
 	Function of Matrix is copy(){
-		local Matrix is out: Matrix(rows: rowsCount, cols: colsCount);
+		local Matrix is out: (rows: rowsCount, cols: colsCount);
 		if { len > 0 && data != 0 && out:dataAddr() != 0 } then {
 			:scale(factor: 1.0, out: out);
 		}

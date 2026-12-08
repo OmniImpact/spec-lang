@@ -18,7 +18,7 @@ Class is LintAnalysisViewModel{
 		['spectoolkit', 'util', BrowserStrings]
 	];
 
-	LintReport is report: LintReport();
+	LintReport is report: ();
 	Array of String is ruleNames: Array();
 	Map of Int is ruleIndexMap: [:];
 	Array of String is fileFullPaths: Array();
@@ -34,8 +34,8 @@ Class is LintAnalysisViewModel{
 	Array of Int is rowLines: Array();
 	Array of LintIssue is rowIssues: Array();
 	Int is totalIssues: 0;
-	Linter is fixLinter: Linter();
-	LintRunner is fixRunner: LintRunner();
+	Linter is fixLinter: ();
+	LintRunner is fixRunner: ();
 	Array of Boolean is lastRuleChecked: Array();
 	Array of Boolean is lastFileChecked: Array();
 	Array of Boolean is lastTypeChecked: Array();
@@ -54,18 +54,18 @@ Class is LintAnalysisViewModel{
 	String is fixBeforeLineKind: '';
 	String is fixAfterLineKind: '';
 
-	TextEmitter is filterSummary: TextEmitter(initial: '');
-	TextEmitter is headerTitleText: TextEmitter(initial: BrowserStrings:LINT_TAB_TITLE);
-	BoolEmitter is hasPreview: BoolEmitter(initial: false);
-	TextEmitter is codeText: TextEmitter(initial: '');
-	TextEmitter is codeFilePath: TextEmitter(initial: '');
-	BoolEmitter is hasFixPreview: BoolEmitter(initial: false);
-	TextEmitter is fixTitleText: TextEmitter(initial: '');
-	TextEmitter is fixBeforeText: TextEmitter(initial: '');
-	TextEmitter is fixAfterText: TextEmitter(initial: '');
+	TextEmitter is filterSummary: (initial: '');
+	TextEmitter is headerTitleText: (initial: BrowserStrings:LINT_TAB_TITLE);
+	BoolEmitter is hasPreview: (initial: false);
+	TextEmitter is codeText: (initial: '');
+	TextEmitter is codeFilePath: (initial: '');
+	BoolEmitter is hasFixPreview: (initial: false);
+	TextEmitter is fixTitleText: (initial: '');
+	TextEmitter is fixBeforeText: (initial: '');
+	TextEmitter is fixAfterText: (initial: '');
 
 	## Initializes filter indexes and initial rows from [report].
-	replace Function is init(LintReport is report: LintReport()){
+	replace Function is init(LintReport is report: ()){
 		:report: report;
 		indexReport();
 	}
@@ -122,9 +122,9 @@ Class is LintAnalysisViewModel{
 
 	## Rebuilds [tableRows], [rowPaths], [rowLines], and [filterSummary] for the selected [ruleChecked], [fileChecked], and [typeChecked] masks.
 	Function is rebuildFiltered(Array of Boolean is ruleChecked, Array of Boolean is fileChecked, Array of Boolean is typeChecked: Array()){
-		:lastRuleChecked: ruleChecked;
-		:lastFileChecked: fileChecked;
-		:lastTypeChecked: typeChecked;
+		lastRuleChecked: ruleChecked;
+		lastFileChecked: fileChecked;
+		lastTypeChecked: typeChecked;
 		local Boolean is allowWarn: typeChecked:get(index: 0, default: true);
 		local Boolean is allowNotice: typeChecked:get(index: 1, default: true);
 		local Boolean is allowBroken: typeChecked:get(index: 2, default: true);
@@ -204,20 +204,20 @@ Class is LintAnalysisViewModel{
 	}
 
 	local Function is clearFixPreview(){
-		:activeFixPath: '';
-		:activeFixUpdatedSource: '';
-		:fixBeforeLineCount: 0;
-		:fixBeforeChangeStart: -1;
-		:fixBeforeChangeEnd: -1;
-		:fixAfterLineCount: 0;
-		:fixAfterChangeStart: -1;
-		:fixAfterChangeEnd: -1;
-		:fixBeforeInlineSpans: Array();
-		:fixBeforeSpanKinds: Array();
-		:fixAfterInlineSpans: Array();
-		:fixAfterSpanKinds: Array();
-		:fixBeforeLineKind: '';
-		:fixAfterLineKind: '';
+		activeFixPath: '';
+		activeFixUpdatedSource: '';
+		fixBeforeLineCount: 0;
+		fixBeforeChangeStart: -1;
+		fixBeforeChangeEnd: -1;
+		fixAfterLineCount: 0;
+		fixAfterChangeStart: -1;
+		fixAfterChangeEnd: -1;
+		fixBeforeInlineSpans: Array();
+		fixBeforeSpanKinds: Array();
+		fixAfterInlineSpans: Array();
+		fixAfterSpanKinds: Array();
+		fixBeforeLineKind: '';
+		fixAfterLineKind: '';
 		hasFixPreview:emit(value: false);
 		fixTitleText:emit(value: '');
 		fixBeforeText:emit(value: '');
@@ -257,8 +257,8 @@ Class is LintAnalysisViewModel{
 	local Function is prepareFixPreview(String is fpath, String is src, Int is lineNum, LintIssue is iss){
 		:clearFixPreview();
 		if { iss:ruleId == '' || src == '' } then { return; }
-		local Lexer is lexer: Lexer(source: src);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: src);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: fpath);
 		local ProgramNode is prog: parser:parseProgram();
@@ -302,7 +302,7 @@ Class is LintAnalysisViewModel{
 
 		local String is updatedSrc: '';
 		local Boolean is appliedOk: false;
-		match(on: TextEdit():applyAll(source: src, edits: chosen:edits), when: [
+		match TextEdit():applyAll(source: src, edits: chosen:edits) when [
 			Result:Ok: local Function(String is v){
 				updatedSrc: v;
 				appliedOk: true;
@@ -310,7 +310,7 @@ Class is LintAnalysisViewModel{
 			Result:Err: local Function(Any is _e){
 				appliedOk: false;
 			}
-		]);
+		]
 		if { !appliedOk || updatedSrc == src } then { return; }
 
 		local Int is minLine: chosen:edits:get(index: 0):startLine;
@@ -332,19 +332,19 @@ Class is LintAnalysisViewModel{
 		if { afterEnd < ctxStart } then { afterEnd: ctxStart; }
 		if { afterEnd > afterLines:length() } then { afterEnd: afterLines:length(); }
 
-		:activeFixPath: fpath;
-		:activeFixUpdatedSource: updatedSrc;
-		:fixBeforeLineCount: beforeEnd - ctxStart + 1;
-		:fixBeforeChangeStart: minLine - ctxStart;
-		:fixBeforeChangeEnd: maxLine - ctxStart;
-		:fixAfterLineCount: afterEnd - ctxStart + 1;
+		activeFixPath: fpath;
+		activeFixUpdatedSource: updatedSrc;
+		fixBeforeLineCount: beforeEnd - ctxStart + 1;
+		fixBeforeChangeStart: minLine - ctxStart;
+		fixBeforeChangeEnd: maxLine - ctxStart;
+		fixAfterLineCount: afterEnd - ctxStart + 1;
 		if { maxLine + delta >= minLine } then {
-			:fixAfterChangeStart: minLine - ctxStart;
-			:fixAfterChangeEnd: maxLine + delta - ctxStart;
-			if { :fixAfterChangeEnd >= :fixAfterLineCount } then { :fixAfterChangeEnd: :fixAfterLineCount - 1; }
+			fixAfterChangeStart: minLine - ctxStart;
+			fixAfterChangeEnd: maxLine + delta - ctxStart;
+			if { fixAfterChangeEnd >= fixAfterLineCount } then { fixAfterChangeEnd: fixAfterLineCount - 1; }
 		} else {
-			:fixAfterChangeStart: -1;
-			:fixAfterChangeEnd: -1;
+			fixAfterChangeStart: -1;
+			fixAfterChangeEnd: -1;
 		}
 		:buildInlineSpans(edits: chosen:edits, ctxStart: ctxStart);
 		fixTitleText:emit(value: chosen:title);
@@ -354,10 +354,10 @@ Class is LintAnalysisViewModel{
 	}
 
 	local Function is buildInlineSpans([TextEdit] is edits, Int is ctxStart){
-		:fixBeforeInlineSpans: Array();
-		:fixBeforeSpanKinds: Array();
-		:fixAfterInlineSpans: Array();
-		:fixAfterSpanKinds: Array();
+		fixBeforeInlineSpans: Array();
+		fixBeforeSpanKinds: Array();
+		fixAfterInlineSpans: Array();
+		fixAfterSpanKinds: Array();
 		local Boolean is hasRemove: false;
 		local Boolean is hasChange: false;
 		local Boolean is hasAdd: false;
@@ -372,50 +372,50 @@ Class is LintAnalysisViewModel{
 				if { pureDelete } then {
 					hasRemove: true;
 					local Int is ec: if({ sl == el && ed:endCol <= ed:startCol }, { ed:startCol + 1 }, { ed:endCol });
-					:fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ec, newText: ''));
-					:fixBeforeSpanKinds:add(item: 'remove');
+					fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ec, newText: ''));
+					fixBeforeSpanKinds:add(item: 'remove');
 				} else {
 					if { pureInsert } then {
 						hasAdd: true;
-						:fixAfterInlineSpans:add(item: TextEdit(
+						fixAfterInlineSpans:add(item: TextEdit(
 							startLine: sl,
 							startCol: ed:startCol,
 							endLine: sl,
 							endCol: ed:startCol + ed:newText:length(),
 							newText: ''
 						));
-						:fixAfterSpanKinds:add(item: 'add');
+						fixAfterSpanKinds:add(item: 'add');
 					} else {
 						hasChange: true;
-						:fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ed:endCol, newText: ''));
-						:fixBeforeSpanKinds:add(item: 'change');
-						:fixAfterInlineSpans:add(item: TextEdit(
+						fixBeforeInlineSpans:add(item: TextEdit(startLine: sl, startCol: ed:startCol, endLine: el, endCol: ed:endCol, newText: ''));
+						fixBeforeSpanKinds:add(item: 'change');
+						fixAfterInlineSpans:add(item: TextEdit(
 							startLine: sl,
 							startCol: ed:startCol,
 							endLine: sl,
 							endCol: ed:startCol + ed:newText:length(),
 							newText: ''
 						));
-						:fixAfterSpanKinds:add(item: 'change');
+						fixAfterSpanKinds:add(item: 'change');
 					}
 				}
 			}
 			ei++;
 		}
-		:fixBeforeLineKind: if({ hasChange }, { 'change' }, { if({ hasRemove }, { 'remove' }, { '' }) });
-		:fixAfterLineKind: if({ hasAdd }, { 'add' }, { if({ hasChange }, { 'change' }, { '' }) });
+		fixBeforeLineKind: if({ hasChange }, { 'change' }, { if({ hasRemove }, { 'remove' }, { '' }) });
+		fixAfterLineKind: if({ hasAdd }, { 'add' }, { if({ hasChange }, { 'change' }, { '' }) });
 	}
 
 	## Returns `true` when the currently selected lint has an applicable fix preview.
 	Function of Boolean is hasActiveFix(){
-		return :activeFixPath != '';
+		return activeFixPath != '';
 	}
 
 	## Applies the currently previewed fix to disk, re-lints that file, and refreshes the table.
 	Function of Boolean is applySelectedFix(){
-		if { :activeFixPath == '' || :activeFixUpdatedSource == '' } then { return false; }
-		local String is targetPath: :activeFixPath;
-		local String is nextSource: :activeFixUpdatedSource;
+		if { activeFixPath == '' || activeFixUpdatedSource == '' } then { return false; }
+		local String is targetPath: activeFixPath;
+		local String is nextSource: activeFixUpdatedSource;
 		fileWrite(path: targetPath, content: nextSource);
 
 		local LintFileResult is nextRes: fixRunner:lintFile(path: targetPath);
@@ -436,11 +436,11 @@ Class is LintAnalysisViewModel{
 		}
 		report:warnings: newWarn;
 		report:notices: newNotice;
-		:totalIssues: newTotal;
+		totalIssues: newTotal;
 
 		codeText:emit(value: nextSource);
 		:clearFixPreview();
-		rebuildFiltered(ruleChecked: :lastRuleChecked, fileChecked: :lastFileChecked, typeChecked: :lastTypeChecked);
+		rebuildFiltered(ruleChecked: lastRuleChecked, fileChecked: lastFileChecked, typeChecked: lastTypeChecked);
 		return true;
 	}
 

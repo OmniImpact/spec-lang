@@ -22,28 +22,28 @@ Class of LintRule is BooleanReturnIfRule{
 
 	local Function of Int is returnBoolKind(Expression is branchExpr){
 		local Int is kind: 0;
-		match(on: branchExpr, when: [
+		match branchExpr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				if { body:length() == 1 } then {
-					match(on: body:get(index: 0), when: [
+					match body:get(index: 0) when [
 						Statement:Return: local Function(Expression is re, Boolean is hasE){
 							if { hasE } then {
-								match(on: re, when: [
+								match re when [
 									Expression:BoolLit: local Function(Boolean is b){
 										kind: if({ b }, { 1 }, { 2 });
 									}
-								], default: {});
+								] default {}
 							}
 						}
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		return kind;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name == 'if' && cd:args:length() == 3 } then {
 					local Int is k1: returnBoolKind(branchExpr: cd:args:get(index: 1):value);
@@ -57,7 +57,7 @@ Class of LintRule is BooleanReturnIfRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

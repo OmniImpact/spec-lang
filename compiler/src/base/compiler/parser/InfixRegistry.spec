@@ -140,6 +140,13 @@ Class is InfixRegistry{
 				InfixSignature(name: 'try', minArity: 2, maxArity: 2, paramNames: ['body', 'guard'], paramIsFunction: [true, true])
 			];
 		}
+		if { name == 'match' } then {
+			return [
+				InfixSignature(name: 'match', minArity: 1, maxArity: 1, paramNames: ['when'], paramIsFunction: [false]),
+				InfixSignature(name: 'match', minArity: 2, maxArity: 2, paramNames: ['on', 'when'], paramIsFunction: [false, false]),
+				InfixSignature(name: 'match', minArity: 3, maxArity: 3, paramNames: ['on', 'when', 'default'], paramIsFunction: [false, false, true])
+			];
+		}
 		if { name == 'while' } then {
 			return [
 				InfixSignature(name: 'while', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
@@ -168,6 +175,21 @@ Class is InfixRegistry{
 		if { name == 'downto' } then {
 			return [
 				InfixSignature(name: 'downto', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
+			];
+		}
+		if { name == 'rangeStep' } then {
+			return [
+				InfixSignature(name: 'rangeStep', minArity: 4, maxArity: 4, paramNames: ['start', 'end', 'step', 'worker'], paramIsFunction: [false, false, false, true])
+			];
+		}
+		if { name == 'each' } then {
+			return [
+				InfixSignature(name: 'each', minArity: 2, maxArity: 2, paramNames: ['list', 'action'], paramIsFunction: [false, true])
+			];
+		}
+		if { name == 'forever' } then {
+			return [
+				InfixSignature(name: 'forever', minArity: 1, maxArity: 1, paramNames: ['worker'], paramIsFunction: [true])
 			];
 		}
 		return [];

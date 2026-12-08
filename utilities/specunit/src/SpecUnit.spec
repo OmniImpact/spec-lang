@@ -47,7 +47,7 @@ Class is SuiteResult{
 	String is report: '';
 
 	replace Function is init(String is suiteName){
-		:name: suiteName;
+		name: suiteName;
 	}
 }
 
@@ -62,10 +62,10 @@ Class is WorkItem{
 	Int is priorityPosition: 0;
 
 	replace Function is init(String is itemPath, String is itemKind, [String] is itemExpect, String is source: '', Int is expectedTests: 1, Int is priorityPosition: 0){
-		:path: itemPath;
-		:kind: itemKind;
-		:expect: itemExpect;
-		:inlineSource: source;
+		path: itemPath;
+		kind: itemKind;
+		expect: itemExpect;
+		inlineSource: source;
 		:expectedTests: expectedTests;
 		:priorityPosition: priorityPosition;
 	}
@@ -93,12 +93,8 @@ Class is SpecTestUi{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['base', 'cli', Cli],
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
-		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
@@ -138,20 +134,20 @@ Class is SpecTestUi{
 		:pSlot: pSlot;
 		:total: total;
 		:testsTotal: testsTotal;
-		:suiteNameToSlotId: nameToSlot;
-		:workerActive: [];
+		suiteNameToSlotId: nameToSlot;
+		workerActive: [];
 		times threads { (Int is _i)
-			:workerActive:push(item: 0);
+			workerActive:push(item: 0);
 		}
 		:renderWorkersBar();
 	}
 
 	Function is renderWorkersBar(){
-		local Int is n: :workerActive:length();
+		local Int is n: workerActive:length();
 		local Int is activeCount: 0;
 		local String is boxes: '';
 		times n { (Int is i)
-			local Int is st: :workerActive:get(index: i);
+			local Int is st: workerActive:get(index: i);
 			if { i > 0 } then { boxes: boxes . ' '; }
 			if { st != 0 } then {
 				boxes: boxes . '■';
@@ -161,78 +157,78 @@ Class is SpecTestUi{
 			}
 		}
 		local String is rt: (activeCount as String) . '/' . (n as String) . ' active';
-		:wSec:updateText(index: :wBarSlot, text: boxes, rightText: rt);
+		wSec:updateText(index: wBarSlot, text: boxes, rightText: rt);
 	}
 
 	Function is syncProgress(){
-		local Float is s1: if({ :testsTotal > 0 }, { (:testsCompleted as Float) / (:testsTotal as Float) }, { if({ :total > 0 }, { (:completedCount as Float) / (:total as Float) }, { 1.0 }) });
-		local Float is s2: if({ :total > 0 }, { (:startedCount as Float) / (:total as Float) }, { 1.0 });
+		local Float is s1: if({ testsTotal > 0 }, { (:testsCompleted as Float) / (testsTotal as Float) }, { if({ total > 0 }, { (:completedCount as Float) / (total as Float) }, { 1.0 }) });
+		local Float is s2: if({ total > 0 }, { (:startedCount as Float) / (total as Float) }, { 1.0 });
 		if { s1 > 1.0 } then { s1: 1.0; }
 		if { s2 > 1.0 } then { s2: 1.0; }
 		local String is msg: (:completedCount as String) . '/' . (:total as String) . ' suites · ' . (:testsCompleted as String) . '/' . (:testsTotal as String) . ' tests (' . (:failedCount as String) . ' failed)';
-		:pSec:updateProgress(index: :pSlot, text: msg, stage1: s1, stage2: s2);
+		pSec:updateProgress(index: pSlot, text: msg, stage1: s1, stage2: s2);
 	}
 
 	Function is onStarted(Int is threadIndex, String is itemPath){
-		:startedCount: :startedCount + 1;
-		if { !:ui:directOutput } then {
-			if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
-				:workerActive:set(index: threadIndex, item: 1);
+		startedCount: startedCount + 1;
+		if { !ui:directOutput } then {
+			if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
+				workerActive:set(index: threadIndex, item: 1);
 			}
 			:renderWorkersBar();
 		}
 
-		local Int is slotId: :sSec:addShapeThrobber(
+		local Int is slotId: sSec:addShapeThrobber(
 			shape: ThrobberShape:CIRCLE_DOT,
 			effect: ThrobberEffect:BLINK,
 			color: CleoColor:ansi(code: 254),
 			text: itemPath,
 			rightText: 'compiling'
 		);
-		:suiteNameToSlotId:set(key: itemPath, value: slotId);
-		if { !:ui:directOutput } then {
+		suiteNameToSlotId:set(key: itemPath, value: slotId);
+		if { !ui:directOutput } then {
 			:syncProgress();
-			:ui:markDirty();
-			:ui:flushUnlocked();
+			ui:markDirty();
+			ui:flushUnlocked();
 		}
 	}
 
 	Function is onCompiledReady(String is itemPath){
-		if { :ui:directOutput } then { return; }
-		if { :suiteNameToSlotId:has(key: itemPath) } then {
-			local Int is slotId: :suiteNameToSlotId:get(key: itemPath, default: 0);
-			:sSec:updateText(index: slotId, text: itemPath, rightText: 'queued');
-			:ui:markDirty();
-			:ui:flushUnlocked();
+		if { ui:directOutput } then { return; }
+		if { suiteNameToSlotId:has(key: itemPath) } then {
+			local Int is slotId: suiteNameToSlotId:get(key: itemPath, default: 0);
+			sSec:updateText(index: slotId, text: itemPath, rightText: 'queued');
+			ui:markDirty();
+			ui:flushUnlocked();
 		}
 	}
 
 	Function is onRunning(Int is threadIndex, String is itemPath){
-		if { :ui:directOutput } then { return; }
-		if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
-			:workerActive:set(index: threadIndex, item: 1);
+		if { ui:directOutput } then { return; }
+		if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
+			workerActive:set(index: threadIndex, item: 1);
 		}
 		:renderWorkersBar();
-		if { :suiteNameToSlotId:has(key: itemPath) } then {
-			local Int is slotId: :suiteNameToSlotId:get(key: itemPath, default: 0);
-			:sSec:updateText(index: slotId, text: itemPath, rightText: 'running');
-			:ui:markDirty();
-			:ui:flushUnlocked();
+		if { suiteNameToSlotId:has(key: itemPath) } then {
+			local Int is slotId: suiteNameToSlotId:get(key: itemPath, default: 0);
+			sSec:updateText(index: slotId, text: itemPath, rightText: 'running');
+			ui:markDirty();
+			ui:flushUnlocked();
 		}
 	}
 
 	Function is onWorkerIdle(Int is threadIndex){
-		if { :ui:directOutput } then { return; }
-		if { threadIndex >= 0 && threadIndex < :workerActive:length() } then {
-			:workerActive:set(index: threadIndex, item: 0);
+		if { ui:directOutput } then { return; }
+		if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
+			workerActive:set(index: threadIndex, item: 0);
 		}
 		:renderWorkersBar();
 	}
 
 	Function is onResult(String is name, Boolean is passed, String is note, Int is expectedTests, Int is tPassed, Int is tFailed){
-		:completedCount: :completedCount + 1;
-		if { passed } then { :passedCount: :passedCount + 1; }
-		if { !passed } then { :failedCount: :failedCount + 1; }
+		completedCount: completedCount + 1;
+		if { passed } then { passedCount: passedCount + 1; }
+		if { !passed } then { failedCount: failedCount + 1; }
 		local Int is actualTests: tPassed + tFailed;
 		if { actualTests <= 0 } then {
 			actualTests: if({ expectedTests > 0 }, { expectedTests }, { 1 });
@@ -244,38 +240,38 @@ Class is SpecTestUi{
 				tFailed: actualTests;
 			}
 		}
-		:testsTotal: :testsTotal + (actualTests - expectedTests);
-		:testsCompleted: :testsCompleted + actualTests;
-		:testsPassed: :testsPassed + tPassed;
-		:testsFailed: :testsFailed + tFailed;
+		testsTotal: testsTotal + (actualTests - expectedTests);
+		testsCompleted: testsCompleted + actualTests;
+		testsPassed: testsPassed + tPassed;
+		testsFailed: testsFailed + tFailed;
 
-		if { :suiteNameToSlotId:has(key: name) } then {
-			local Int is slotId: :suiteNameToSlotId:get(key: name, default: 0);
+		if { suiteNameToSlotId:has(key: name) } then {
+			local Int is slotId: suiteNameToSlotId:get(key: name, default: 0);
 			local String is rt: if({ passed }, { 'passed' }, { 'failed' });
-			if { :ui:directOutput } then {
-				local Int is pct: if({ :total > 0 }, { (:completedCount * 100) / :total }, { 100 });
+			if { ui:directOutput } then {
+				local Int is pct: if({ total > 0 }, { (completedCount * 100) / total }, { 100 });
 				rt: rt . ' · ' . (pct as String) . '% (' . (:completedCount as String) . '/' . (:total as String) . ')';
 			}
 			local String is badge: if({ passed }, { '●' }, { '✘' });
 			local CleoColor is c: if({ passed }, { CleoColor:ansi(code: 255) }, { CleoColor:ansi(code: 242) });
-			:sSec:resolveSlot(index: slotId, badge: badge, text: name, color: c, rightText: rt);
-			:ui:commitSlotUnlocked(section: :sSec, slotId: slotId);
-			:sSec:removeSlot(index: slotId);
+			sSec:resolveSlot(index: slotId, badge: badge, text: name, color: c, rightText: rt);
+			ui:commitSlotUnlocked(section: sSec, slotId: slotId);
+			sSec:removeSlot(index: slotId);
 		}
 
-		if { !:ui:directOutput } then {
+		if { !ui:directOutput } then {
 			:syncProgress();
-			:ui:markDirty();
-			:ui:flushUnlocked();
+			ui:markDirty();
+			ui:flushUnlocked();
 		}
 	}
 
 	Function is onMetrics(Int is cpuUs, Int is rssKb){
-		:totalCpuUs: :totalCpuUs + cpuUs;
+		totalCpuUs: totalCpuUs + cpuUs;
 		if { rssKb > 0 } then {
-			:totalRssKb: :totalRssKb + rssKb;
-			:metricSamples: :metricSamples + 1;
-			if { rssKb > :peakRssKb } then { :peakRssKb: rssKb; }
+			totalRssKb: totalRssKb + rssKb;
+			metricSamples: metricSamples + 1;
+			if { rssKb > peakRssKb } then { peakRssKb: rssKb; }
 		}
 	}
 
@@ -294,25 +290,25 @@ Class is SpecTestUi{
 	}
 
 	Function is showResults(Int is wallMs){
-		local String is badge: if({ :failedCount == 0 }, { '✔ ALL PASSED' }, { '✘ ' . (:failedCount as String) . ' FAILED' });
-		local CleoColor is c: if({ :failedCount == 0 }, { CleoColor:ansi(code: 254) }, { CleoColor:ansi(code: 255) });
-		:rSec:addLine(
+		local String is badge: if({ failedCount == 0 }, { '✔ ALL PASSED' }, { '✘ ' . (failedCount as String) . ' FAILED' });
+		local CleoColor is c: if({ failedCount == 0 }, { CleoColor:ansi(code: 254) }, { CleoColor:ansi(code: 255) });
+		rSec:addLine(
 			text: (:passedCount as String) . ' passed, ' . (:failedCount as String) . ' failed  (' . (:completedCount as String) . ' suites, ' . (:testsPassed as String) . '/' . (:testsCompleted as String) . ' tests)',
 			color: c,
 			rightText: badge,
 			bold: true
 		);
-		local Int is cpuMs: :totalCpuUs / 1000;
-		:rSec:addLine(
+		local Int is cpuMs: totalCpuUs / 1000;
+		rSec:addLine(
 			text: 'Wall time: ' . :fmtSec(ms: wallMs),
 			color: CleoColor:ansi(code: 250),
 			rightText: 'CPU time: ' . :fmtSec(ms: cpuMs)
 		);
-		local Int is avgKb: if({ :metricSamples > 0 }, { :totalRssKb / :metricSamples }, { 0 });
-		:rSec:addLine(
+		local Int is avgKb: if({ metricSamples > 0 }, { totalRssKb / metricSamples }, { 0 });
+		rSec:addLine(
 			text: 'Memory avg: ' . :fmtMb(kb: avgKb),
 			color: CleoColor:ansi(code: 250),
-			rightText: 'Peak: ' . :fmtMb(kb: :peakRssKb)
+			rightText: 'Peak: ' . :fmtMb(kb: peakRssKb)
 		);
 	}
 }
@@ -324,7 +320,6 @@ Class is SpecTestRegistry{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['base', 'cli', Cli],
 		['base', 'cleo', Cleo],
 		['base', 'cleo', CleoSection],
 		['base', 'sys', Conditional],
@@ -340,13 +335,13 @@ Class is SpecTestRegistry{
 	held Array of SpecTestUi is uiHolder: Array();
 
 	held Function is setupUi(Cleo is ui, CleoSection is wSec, Int is wBarSlot, CleoSection is sSec, CleoSection is rSec, CleoSection is pSec, Int is pSlot, Int is total, Int is testsTotal, Int is threads, Map of Int is nameToSlot){
-		local SpecTestUi is helper: SpecTestUi:init(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
+		local SpecTestUi is helper: (ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
 		SpecTestRegistry:uiHolder:add(item: helper);
 	}
 
 	held Function is recordMetrics(Int is cpuUs, Int is rssKb){
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onMetrics(cpuUs: cpuUs, rssKb: rssKb);
@@ -356,7 +351,7 @@ Class is SpecTestRegistry{
 
 	held Function is showResults(Int is wallMs){
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:showResults(wallMs: wallMs);
@@ -365,9 +360,9 @@ Class is SpecTestRegistry{
 	}
 
 	held Function of ReadyRunItem is nextReadyRun(){
-		local ReadyRunItem is res: ReadyRunItem:init(item: WorkItem:init(itemPath: '', itemKind: '', itemExpect: []), idx: -1, binPath: '', compileCpuUs: 0, compileRssKb: 0);
+		local ReadyRunItem is res: (item: WorkItem(itemPath: '', itemKind: '', itemExpect: []), idx: -1, binPath: '', compileCpuUs: 0, compileRssKb: 0);
 		Parallel:syncWith(lock: 17, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:readyRuns:length() > 0; }, then: {
 				res: SpecTestRegistry:readyRuns:removeAt(index: 0, default: res);
 			});
@@ -380,7 +375,7 @@ Class is SpecTestRegistry{
 		Parallel:syncWith(lock: 17, action: {
 			local Int is idx: SpecTestRegistry:nextIdxRef:get(index: 0, default: 0);
 			local Int is tot: SpecTestRegistry:queue:length();
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return idx < tot; }, then: {
 				SpecTestRegistry:nextIdxRef:set(index: 0, item: idx + 1);
 				local Int is inf: SpecTestRegistry:inFlightCompilesRef:get(index: 0, default: 0);
@@ -398,7 +393,7 @@ Class is SpecTestRegistry{
 			SpecTestRegistry:inFlightCompilesRef:set(index: 0, item: inf - 1);
 		});
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onCompiledReady(itemPath: rItem:item:path);
@@ -420,7 +415,7 @@ Class is SpecTestRegistry{
 			local Int is tot: SpecTestRegistry:queue:length();
 			local Int is rdy: SpecTestRegistry:readyRuns:length();
 			local Int is inf: SpecTestRegistry:inFlightCompilesRef:get(index: 0, default: 0);
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return idx < tot || rdy > 0 || inf > 0; }, then: {
 				pending: true;
 			});
@@ -430,7 +425,7 @@ Class is SpecTestRegistry{
 
 	held Function is markStarted(Int is threadIndex, String is itemPath){
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onStarted(threadIndex: threadIndex, itemPath: itemPath);
@@ -440,7 +435,7 @@ Class is SpecTestRegistry{
 
 	held Function is markRunning(Int is threadIndex, String is itemPath){
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onRunning(threadIndex: threadIndex, itemPath: itemPath);
@@ -450,7 +445,7 @@ Class is SpecTestRegistry{
 
 	held Function is markWorkerIdle(Int is threadIndex){
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onWorkerIdle(threadIndex: threadIndex);
@@ -460,7 +455,7 @@ Class is SpecTestRegistry{
 
 	held Function is addResult(String is name, Boolean is passed, String is note, String is report, Int is expectedTests: 1, Int is tPassed: 0, Int is tFailed: 0){
 		Parallel:syncWith(lock: 17, action: {
-			local SuiteResult is r: SuiteResult:init(suiteName: name);
+			local SuiteResult is r: (suiteName: name);
 			r:passed: passed;
 			r:note: note;
 			r:report: report;
@@ -468,7 +463,7 @@ Class is SpecTestRegistry{
 			SpecTestRegistry:byName:set(key: name, value: r);
 		});
 		Parallel:syncWith(lock: 77, action: {
-			local Conditional is cond: Conditional:init();
+			local Conditional is cond: ();
 			cond:if(check: { return SpecTestRegistry:uiHolder:length() > 0; }, then: {
 				local SpecTestUi is h: SpecTestRegistry:uiHolder:get(index: 0);
 				h:onResult(name: name, passed: passed, note: note, expectedTests: expectedTests, tPassed: tPassed, tFailed: tFailed);
@@ -484,16 +479,9 @@ Class is SpecUnit{
 		# The plain form grants construction (the report's locals), the
 		# as-form grants the bare call surface (the overloads pattern).
 		['base', 'cli', Cli],
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, BorderStyle, TitlePlacement]],
 		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', CleoWidth],
 		['base', 'cleo', as CleoWidth()],
-		['base', 'cleo', BorderStyle],
-		['base', 'cleo', ThrobberShape],
-		['base', 'cleo', ThrobberEffect],
-		['base', 'cleo', TitlePlacement],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()],
@@ -535,7 +523,7 @@ Class is SpecUnit{
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
-		:timeoutTool: :detectTimeoutTool();
+		timeoutTool: :detectTimeoutTool();
 		local String is specBin: cli:getString(name: 'spec', default: 'bin/spec');
 		if { specBin == '.' || specBin == '' } then {
 			specBin: 'bin/spec';
@@ -582,7 +570,7 @@ Class is SpecUnit{
 		}
 
 		# Grayscale Cleo UI at 100% terminal width (direct line-by-line by default; interactive with --pretty)
-		local Cleo is ui: Cleo:init(
+		local Cleo is ui: (
 			title: ' specunit ',
 			titleColor: CleoColor:ansi(code: 255),
 			titleBgColor: CleoColor:ansi(code: 236),
@@ -643,7 +631,7 @@ Class is SpecUnit{
 
 		SpecTestRegistry:setupUi(ui: ui, wSec: wSec, wBarSlot: wBarSlot, sSec: sSec, rSec: rSec, pSec: pSec, pSlot: pSlot, total: total, testsTotal: testsTotal, threads: threads, nameToSlot: nameToSlot);
 		local Int is startMs: Time:monotonicMs();
-		local ReadOnly of SpecUnit is roRunner: ReadOnly(value: :);
+		local ReadOnly of SpecUnit is roRunner: (value: :);
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			ui:start(scope: scope);
 
@@ -827,7 +815,7 @@ Class is SpecUnit{
 			}
 		});
 		local Int is estTests: :estimateTestCount(content: content);
-		SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath, itemKind: 'suite', itemExpect: [], source: '', expectedTests: estTests, priorityPosition: prio));
+		SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath, itemKind: 'suite', itemExpect: [], source: '', expectedTests: estTests, priorityPosition: prio));
 	}
 
 	## Splits a `#! specunit: negative-suite` file on `#! case: <name>` headers
@@ -840,7 +828,7 @@ Class is SpecUnit{
 			local String is seg: if(check: { segRaw:endsWith(suffix: "\r") }, then: { segRaw:substring(start: 0, end: segRaw:length() - 1); }, else: { segRaw; });
 			if { seg:startsWith(prefix: '#! case: ') } then {
 				if { curCase != '' } then {
-					SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
+					SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
 				}
 				curCase: seg:substring(start: 9, end: seg:length()):trim();
 				curExpect: [];
@@ -856,7 +844,7 @@ Class is SpecUnit{
 			}
 		});
 		if { curCase != '' } then {
-			SpecTestRegistry:queue:add(item: WorkItem:init(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
+			SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath . '#' . curCase, itemKind: 'negative-case', itemExpect: curExpect, source: curSrc, expectedTests: 1, priorityPosition: prio));
 		}
 	}
 
@@ -864,10 +852,10 @@ Class is SpecUnit{
 	## when GNU `timeout` or `gtimeout` is available so hung compiles or hung
 	## test binaries are cleanly terminated.
 	Function of String is withTimeout(String is cmd, Int is timeoutSec){
-		if { :timeoutTool == '' } then {
+		if { timeoutTool == '' } then {
 			return cmd;
 		}
-		return :timeoutTool . ' --kill-after=5 ' . (timeoutSec as String) . 's ' . cmd;
+		return timeoutTool . ' --kill-after=5 ' . (timeoutSec as String) . 's ' . cmd;
 	}
 
 	## Parses `[PASS]` and `[FAIL]` counts from SpecUnit suite output.
@@ -918,7 +906,7 @@ Class is SpecUnit{
 			return;
 		}
 		:safeRemove(path: compileOut);
-		SpecTestRegistry:enqueueReadyRun(rItem: ReadyRunItem:init(item: item, idx: idx, binPath: bin, compileCpuUs: cCpu, compileRssKb: cRss));
+		SpecTestRegistry:enqueueReadyRun(rItem: ReadyRunItem(item: item, idx: idx, binPath: bin, compileCpuUs: cCpu, compileRssKb: cRss));
 	}
 
 	## Executes a previously compiled `suite` or `run-fail` binary under timeout,
@@ -1069,11 +1057,11 @@ Class is SpecUnit{
 	## Whether [text] contains every expected message.
 	Function of Boolean is allPresent(String is text, [String] is expect){
 		local Boolean is all: true;
-		each(list: expect, action: local Function(String is msg){
+		each expect { (String is msg)
 			if { !text:contains(needle: msg) } then {
 				all: false;
 			}
-		});
+		}
 		return all;
 	}
 

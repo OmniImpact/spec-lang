@@ -93,7 +93,7 @@ Class is Json{
 	## Parses a JSON document whose root must be an array, returning the
 	## Array or the parse failure as the full error currency.
 	Function of Result[Array, JsonError] is parseArrayResult(String is text){
-		local SpecError of JsonError is failErr: SpecError(kind: JsonError:SYNTAX_ERROR, description: '');
+		local SpecError of JsonError is failErr: (kind: JsonError:SYNTAX_ERROR, description: '');
 		local Array is arr: try(
 			body: local Function of Array(){
 				local Any is v: parseText(text: text);
@@ -119,7 +119,7 @@ Class is Json{
 	## Parses a JSON document whose root must be an object, returning the
 	## Map or the parse failure as the full error currency.
 	Function of Result[Map of Any, JsonError] is parseMapResult(String is text){
-		local SpecError of JsonError is failErr: SpecError(kind: JsonError:SYNTAX_ERROR, description: '');
+		local SpecError of JsonError is failErr: (kind: JsonError:SYNTAX_ERROR, description: '');
 		local Map of Any is m: try(
 			body: local Function of Map of Any(){
 				local Any is v: parseText(text: text);
@@ -173,7 +173,7 @@ Class is Json{
 		}
 		if { t == 'String' } then {
 			local String is s: toStr(val: val);
-			local JsonNumber is tempNum: JsonNumber(rawText: s, isFloating: true);
+			local JsonNumber is tempNum: (rawText: s, isFloating: true);
 			return tempNum:toFloat(default: default);
 		}
 		return default;
@@ -324,7 +324,7 @@ Class is Json{
 		}
 		if { t == 'String' } then {
 			local String is s: toStr(val: val);
-			local JsonNumber is tempNum: JsonNumber(rawText: s, isFloating: true);
+			local JsonNumber is tempNum: (rawText: s, isFloating: true);
 			return tempNum:toFloat(default: default);
 		}
 		return default;

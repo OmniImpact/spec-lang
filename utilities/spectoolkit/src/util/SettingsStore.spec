@@ -12,7 +12,7 @@ Class is SettingsStore{
 		['base', 'fabric', ThemePreset]
 	];
 
-	local AppConfig is config: AppConfig(appName: 'spectoolkit', fileName: 'settings.json');
+	local AppConfig is config: (appName: 'spectoolkit', fileName: 'settings.json');
 	String is overridePath: '';
 	String is themeName: 'light';
 	Float is uiScale: 1.0;
@@ -32,9 +32,9 @@ Class is SettingsStore{
 			if { fileExists(path: overridePath) } then {
 				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
 				if { raw:trim() != '' } then {
-					match(on: Json():parseMapResult(text: raw), when: [
+					match Json():parseMapResult(text: raw) when [
 						Result:Ok: local Function(Map of Any is m){ obj: m; }
-					], default: {});
+					] default {}
 				}
 			}
 		} else {
@@ -58,7 +58,7 @@ Class is SettingsStore{
 	## Loads saved settings from [AppConfig] (or [overridePath]) and returns the configured [ThemePreset].
 	Function of ThemePreset is loadThemePreset(){
 		local Map of Any is obj: readSettingsMap();
-		local Json is j: Json();
+		local Json is j: ();
 		local String is t: j:getString(obj: obj, key: 'theme', default: 'light'):trim():toLower();
 		themeName: if({ t == 'dark' }, { 'dark' }, { 'light' });
 		local Float is s: j:getFloat(obj: obj, key: 'scale', default: 1.0);

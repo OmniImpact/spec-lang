@@ -28,7 +28,7 @@ Class is Linter{
 
 	## The class whose members are currently being audited (with save and
 	## restore around nested-class recursion).
-	local ClassInfo is auditOwner: ClassInfo(name: '', baseClass: '', members: []);
+	local ClassInfo is auditOwner: (name: '', baseClass: '', members: []);
 
 	## Loaded class nodes by name, for the inherited-import walk.
 	local Map of ClassInfo is auditClassNodes: Map();
@@ -288,7 +288,7 @@ Class is Linter{
 		auditOwner: classDef;
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
-			match(on: m:kind, when: [
+			match m:kind when [
 				MemberKind:METHOD: {
 					times m:body:length() { (Int is si)
 						auditStatement(stmt: m:body:get(index: si), file: m:sourceFile);
@@ -298,14 +298,14 @@ Class is Linter{
 					auditClass(classDef: m:nestedClass);
 				},
 				else: {}
-			]);
+			]
 		}
 		auditOwner: savedOwner;
 	}
 
 	## Walks one statement, auditing every expression it contains.
 	Function is auditStatement(Statement is stmt, String is file){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				if { hasInit } then {
 					auditExpression(expr: initExpr, file: file);
@@ -333,12 +333,12 @@ Class is Linter{
 					fi++;
 				}
 			}
-		]);
+		]
 	}
 
 	## Walks one expression, auditing calls it contains.
 	Function is auditExpression(Expression is expr, String is file){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				auditReceiver(call: cd, file: file);
 				auditExpression(expr: cd:target, file: file);
@@ -356,27 +356,31 @@ Class is Linter{
 				auditExpression(expr: operand, file: file);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				while([Int is ii: 0], { ii < items:length() }, {
+				local Int is ii: 0;
+				while { ii < items:length() } {
 					auditExpression(expr: items:get(index: ii), file: file);
 					ii++;
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				while([Int is ki: 0], { ki < keys:length() }, {
+				local Int is ki: 0;
+				while { ki < keys:length() } {
 					auditExpression(expr: keys:get(index: ki), file: file);
 					ki++;
-				});
-				while([Int is vi: 0], { vi < values:length() }, {
+				}
+				local Int is vi: 0;
+				while { vi < values:length() } {
 					auditExpression(expr: values:get(index: vi), file: file);
 					vi++;
-				});
+				}
 			},
 			Expression:Cast: local Function(Expression is target, String is targetType, [Expression] is args){
 				auditExpression(expr: target, file: file);
-				while([Int is ai: 0], { ai < args:length() }, {
+				local Int is ai: 0;
+				while { ai < args:length() } {
 					auditExpression(expr: args:get(index: ai), file: file);
 					ai++;
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is field){
 				auditExpression(expr: target, file: file);
@@ -392,7 +396,7 @@ Class is Linter{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	## Classifies one call's receiver: flags class-named calls invoking non-init members.
@@ -400,7 +404,7 @@ Class is Linter{
 		local String is name: '';
 		local Boolean is isFloorChain: false;
 		local Boolean is recognizedTarget: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is targetName){
 				name: targetName;
 				recognizedTarget: true;
@@ -408,15 +412,15 @@ Class is Linter{
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() > 0 } then {
 					name: segs:get(index: segs:length() - 1);
-					each(list: segs, action: local Function(String is seg){
+					each segs { (String is seg)
 						if { seg == 'sysinternal' } then {
 							isFloorChain: true;
 						}
-					});
+					}
 					recognizedTarget: true;
 				}
 			}
-		], default: {});
+		] default {}
 		if { !recognizedTarget || isFloorChain || name == '' || name == ':' } then {
 			return;
 		}
@@ -428,11 +432,11 @@ Class is Linter{
 				return;
 			}
 			local Boolean is isExempt: false;
-			each(list: exemptClasses, action: local Function(String is e){
+			each exemptClasses { (String is e)
 				if { e == name } then {
 					isExempt: true;
 				}
-			});
+			}
 			if { isExempt } then {
 				return;
 			}
@@ -447,11 +451,11 @@ Class is Linter{
 			}
 		} else {
 			local Boolean is isAlias: false;
-			each(list: floorAliases, action: local Function(String is a){
+			each floorAliases { (String is a)
 				if { a == name } then {
 					isAlias: true;
 				}
-			});
+			}
 			if { !isAlias } then {
 				return;
 			}
@@ -479,11 +483,11 @@ Class is Linter{
 			return true;
 		}
 		local Boolean is viaParent: false;
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !viaParent && auditImportsAsAnywhere(clsName: baseName, targetName: targetName, visited: visited) } then {
 				viaParent: true;
 			}
-		});
+		}
 		return viaParent;
 	}
 
@@ -498,19 +502,20 @@ Class is Linter{
 		while { !found && ci < auditClassList:length() } {
 			local ClassInfo is cls: auditClassList:get(index: ci);
 			if { cls:name == clsName } then {
-				while([Int is mi: 0], { !found && mi < cls:members:length() }, {
+				local Int is mi: 0;
+				while { !found && mi < cls:members:length() } {
 					local Member is m: cls:members:get(index: mi);
 					if { m:name == memberName && m:hasModifier(kw: Keyword:HELD) } then {
 						found: true;
 					}
 					mi++;
-				});
+				}
 				if { !found } then {
-					each(list: cls:baseClasses, action: local Function(String is baseName){
+					each cls:baseClasses { (String is baseName)
 						if { !found && isHeldMember(clsName: baseName, memberName: memberName, visited: visited) } then {
 							found: true;
 						}
-					});
+					}
 				}
 			}
 			ci++;

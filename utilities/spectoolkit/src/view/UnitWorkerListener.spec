@@ -14,8 +14,8 @@ Class of SpecUnitBatchListener is UnitWorkerListener{
 	];
 
 	Channel of UnitProgressEvent is progressChannel: Channel:bounded(capacity: 1);
-	ReadOnly of SuitApp is roApp: ReadOnly(value: SuitApp());
-	SpinLock is cancelLock: SpinLock();
+	ReadOnly of SuitApp is roApp: (value: SuitApp());
+	SpinLock is cancelLock: ();
 	Boolean is cancelFlag: false;
 
 	## Returns `true` when cancellation has been requested.

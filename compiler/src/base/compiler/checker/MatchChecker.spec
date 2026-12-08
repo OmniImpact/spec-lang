@@ -97,7 +97,7 @@ Class is MatchChecker{
 		}
 		covered:add(item: covKey);
 		local Boolean is bad: false;
-		match(on: val, when: [
+		match val when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
 				if { params:length() > 1 } then {
 					tc:addError(
@@ -123,7 +123,7 @@ Class is MatchChecker{
 				}
 			},
 			else: {}
-		]);
+		]
 		return bad;
 	}
 
@@ -137,13 +137,13 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
-		match(on: arms, when: [
+		match arms when [
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				armKeys: keys;
 				armVals: values;
 			},
 			else: {}
-		]);
+		]
 		local Int is ki: 0;
 		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
@@ -263,11 +263,12 @@ Class is MatchChecker{
 	){
 		if { params:length() == 0 } then { return false; }
 		local Boolean is bad: false;
-		local Member is pvMem: Member(kind: MemberKind:FIELD);
+		local Member is pvMem: (kind: MemberKind:FIELD);
 		local ClassInfo is subCls: tc:findClass(name: "{{owner}}:{{keyName}}");
 		if { tc:allEnumNames:has(key: owner) } then {
 			local ClassInfo is pvCls: tc:findClass(name: owner);
-			while([Int is mi: 0], { pvMem:name == '' && mi < pvCls:members:length() }, {
+			local Int is mi: 0;
+			while { pvMem:name == '' && mi < pvCls:members:length() } {
 				local Member is m: pvCls:members:get(index: mi);
 				local Boolean is initIsArr: m:hasInit && match(on: m:initExpr, when: [
 					Expression:ArrayLit: local Function of Boolean([Expression] is items){ return true; },
@@ -275,14 +276,15 @@ Class is MatchChecker{
 				]);
 				if { m:name == keyName && !initIsArr } then { pvMem: m; }
 				mi++;
-			});
+			}
 		} else {
 			if { subCls:name != '' } then {
-				while([Int is mi: 0], { pvMem:name == '' && mi < subCls:members:length() }, {
+				local Int is mi: 0;
+				while { pvMem:name == '' && mi < subCls:members:length() } {
 					local Member is m: subCls:members:get(index: mi);
 					if { m:kind == MemberKind:METHOD && m:name == 'init' } then { pvMem: m; }
 					mi++;
-				});
+				}
 			}
 		}
 		if { params:length() > pvMem:params:length() } then {
@@ -381,14 +383,14 @@ Class is MatchChecker{
 		}
 		covered:add(item: target);
 		if { tc:allEnumNames:has(key: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) } then {
-			match(on: val, when: [
+			match val when [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
 					if { bindVariantArmParams(owner: owner, keyName: keyName, subjFull: subjFull, params: params) } then {
 						bad: true;
 					}
 				},
 				else: {}
-			]);
+			]
 		} else {
 			tc:checkMemberVisibility(ownerClass: owner, member: tc:findHeldMember(className: subjT, memberName: keyName), memberName: keyName);
 		}
@@ -404,7 +406,8 @@ Class is MatchChecker{
 		local ClassInfo is subjCls: tc:findClass(name: subjT);
 		local Boolean is todayEnum: tc:allEnumNames:has(key: subjT);
 		local Array of String is missingParts: Array();
-		while([Int is mi: 0], { mi < subjCls:members:length() }, {
+		local Int is mi: 0;
+		while { mi < subjCls:members:length() } {
 			local Member is m: subjCls:members:get(index: mi);
 			local Boolean is initIsArr: m:hasInit && match(on: m:initExpr, when: [
 				Expression:ArrayLit: local Function of Boolean([Expression] is items){ return true; },
@@ -422,7 +425,7 @@ Class is MatchChecker{
 				}
 			}
 			mi++;
-		});
+		}
 		local String is missing: missingParts:join(separator: ', ');
 		if { missing != '' && !hasElse && !hasExplicitDefault } then {
 			tc:addError(line: tc:currentLine, msg: "Non-exhaustive match: missing arm(s) {{missing}} of '{{subjT}}'; add arms or an else.");
@@ -435,7 +438,7 @@ Class is MatchChecker{
 	local Function of Boolean is validateMatchDefaultClosure(Expression is defaultArm){
 		local Boolean is defIsAnon: false;
 		local Boolean is bad: false;
-		match(on: defaultArm, when: [
+		match defaultArm when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
 				if { params:length() > 0 } then {
 					tc:addError(line: tc:currentLine, msg: 'Match default arm takes no parameters.');
@@ -443,7 +446,7 @@ Class is MatchChecker{
 				}
 				defIsAnon: true;
 			}
-		], default: {});
+		] default {}
 		if { !defIsAnon } then {
 			tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 			return false;
@@ -494,13 +497,13 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
-		match(on: arms, when: [
+		match arms when [
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				armKeys: keys;
 				armVals: values;
 			},
 			else: {}
-		]);
+		]
 		local Int is ki: 0;
 		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
@@ -522,10 +525,11 @@ Class is MatchChecker{
 					Expression:ArrayLit: local Function of [Expression]([Expression] is items){ return items; },
 					else: { [key] }
 				]);
-				while([Int is kti: 0], { kti < keyTargets:length() }, {
+				local Int is kti: 0;
+				while { kti < keyTargets:length() } {
 					if { checkSubjectMatchKey(one: keyTargets:get(index: kti), val: val, subjT: subjT, subjFull: subjFull, covered: covered) } then { bad: true; }
 					kti++;
-				});
+				}
 			}
 			if { !checkArmBodyClosure(val: val) } then {
 				bad: true;
@@ -579,13 +583,13 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
-		match(on: arms, when: [
+		match arms when [
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				armKeys: keys;
 				armVals: values;
 			},
 			else: {}
-		]);
+		]
 		local Int is ki: 0;
 		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
@@ -676,7 +680,7 @@ Class is MatchChecker{
 	local Function of Boolean is validatePredicateKey(Expression is key){
 		local Boolean is keyOk: false;
 		local Boolean is bad: false;
-		match(on: key, when: [
+		match key when [
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is _bd){
 				if { params:length() > 0 } then {
 					tc:addError(line: tc:currentLine, msg: 'Predicate match keys take no parameters.');
@@ -687,7 +691,7 @@ Class is MatchChecker{
 				}
 				keyOk: true;
 			}
-		], default: {});
+		] default {}
 		if { !keyOk } then {
 			tc:addError(line: tc:currentLine, msg: 'Predicate match keys must be closures: `{ condition }`.');
 			return false;

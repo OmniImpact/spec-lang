@@ -35,16 +35,18 @@ Class is EnumDesugar{
 
 	local Function of Boolean is hasStaticMod(Member is m){
 		local Boolean is found: false;
-		while([Int is i: 0], { !found && i < m:modifiers:length() }, {
+		local Int is i: 0;
+		while { !found && i < m:modifiers:length() } {
 			if { m:modifiers:get(index: i) == 'static' } then { found: true; }
 			i++;
-		});
+		}
 		return found;
 	}
 
 	Function of ClassInfo is desugar(ClassInfo is c, String is backingType){
 		local Boolean is isTagged: false;
-		while([Int is mi: 0], { !isTagged && mi < c:members:length() }, {
+		local Int is mi: 0;
+		while { !isTagged && mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
 			local Boolean is isVariant: hasStaticMod(m: m);
 			if { isVariant && m:params:length() > 0 } then {
@@ -54,7 +56,7 @@ Class is EnumDesugar{
 				isTagged: true;
 			}
 			mi++;
-		});
+		}
 		if { isTagged } then {
 			return desugarTagged(c: c);
 		}
@@ -85,15 +87,15 @@ Class is EnumDesugar{
 		}
 
 		# The tag machinery: the base's fields and the reflective readers.
-		local Member is tagField: Member(kind: MemberKind:FIELD);
+		local Member is tagField: (kind: MemberKind:FIELD);
 		tagField:memberType: Type(name: 'Int');
 		tagField:name: '_tag';
 		out:push(item: tagField);
-		local Member is vnameField: Member(kind: MemberKind:FIELD);
+		local Member is vnameField: (kind: MemberKind:FIELD);
 		vnameField:memberType: Type(name: 'String');
 		vnameField:name: '_variant_name';
 		out:push(item: vnameField);
-		local Member is nameFn: Member(kind: MemberKind:METHOD);
+		local Member is nameFn: (kind: MemberKind:METHOD);
 		nameFn:modifiers: ['replace'];
 		nameFn:memberType: Type(name: 'String');
 		nameFn:name: 'name';
@@ -101,7 +103,7 @@ Class is EnumDesugar{
 		nameBody:push(item: tailReturn(expr: selfPath(member: '_variant_name')));
 		nameFn:body: nameBody;
 		out:push(item: nameFn);
-		local Member is ordFn: Member(kind: MemberKind:METHOD);
+		local Member is ordFn: (kind: MemberKind:METHOD);
 		ordFn:modifiers: ['replace'];
 		ordFn:memberType: Type(name: 'Int');
 		ordFn:name: 'ordinal';
@@ -119,18 +121,18 @@ Class is EnumDesugar{
 		# their constructors stamping the tag and the variant name.
 		times variants:length() { (Int is idx)
 			local Member is m: variants:get(index: idx);
-			local ClassInfo is sub: ClassInfo(name: m:name, baseClass: name, members: []);
+			local ClassInfo is sub: (name: m:name, baseClass: name, members: []);
 			sub:setLine(line: m:line);
 			sub:setSourceFile(file: c:sourceFile);
 			local [Member] is subMembers: [];
 			times m:params:length() { (Int is pi)
 				local Parameter is p: m:params:get(index: pi);
-				local Member is pf: Member(kind: MemberKind:FIELD);
+				local Member is pf: (kind: MemberKind:FIELD);
 				pf:memberType: p:paramType;
 				pf:name: p:name;
 				subMembers:push(item: pf);
 			}
-			local Member is subInit: Member(kind: MemberKind:METHOD);
+			local Member is subInit: (kind: MemberKind:METHOD);
 			subInit:memberType: Type(name: '');
 			subInit:name: 'init';
 			subInit:params: m:params;
@@ -153,7 +155,7 @@ Class is EnumDesugar{
 			subInit:body: initBody;
 			subMembers:push(item: subInit);
 			sub:members: subMembers;
-			local Member is nest: Member(kind: MemberKind:CLASS);
+			local Member is nest: (kind: MemberKind:CLASS);
 			nest:name: m:name;
 			nest:nestedClass: sub;
 			nest:line: m:line;
@@ -191,10 +193,10 @@ Class is EnumDesugar{
 
 		# The synthesized contract methods call `Conditional:if` — the
 		# class gains the as-import (the standard Conditional grant).
-		local Member is using: Member(kind: MemberKind:FIELD);
-		local Type is usingInner: Type(name: 'List');
+		local Member is using: (kind: MemberKind:FIELD);
+		local Type is usingInner: (name: 'List');
 		usingInner:params: [Type(name: 'String')];
-		local Type is usingType: Type(name: 'List');
+		local Type is usingType: (name: 'List');
 		usingType:params: [usingInner];
 		using:memberType: usingType;
 		using:name: 'using';
@@ -213,16 +215,16 @@ Class is EnumDesugar{
 
 		# The synthesized backing field and constructor: the tag travels
 		# as the instance's own data.
-		local Member is backing: Member(kind: MemberKind:FIELD);
+		local Member is backing: (kind: MemberKind:FIELD);
 		backing:memberType: Type(name: backingType);
 		backing:name: '_backing';
 		out:push(item: backing);
 
-		local Member is ctor: Member(kind: MemberKind:METHOD);
+		local Member is ctor: (kind: MemberKind:METHOD);
 		ctor:memberType: Type(name: '');
 		ctor:name: 'init';
 		local [Parameter] is ctorParams: [];
-		local Parameter is cp: Parameter(name: 'v', paramType: Type(name: backingType));
+		local Parameter is cp: (name: 'v', paramType: Type(name: backingType));
 		ctorParams:push(item: cp);
 		ctor:params: ctorParams;
 		local [Statement] is ctorBody: [];
@@ -235,7 +237,7 @@ Class is EnumDesugar{
 		# their tags. Untagged variants keep their ordinal-as-tag.
 		times variants:length() { (Int is vi)
 			local Member is m: variants:get(index: vi);
-			local Member is hv: Member(kind: MemberKind:FIELD);
+			local Member is hv: (kind: MemberKind:FIELD);
 			hv:modifiers: ['held'];
 			hv:memberType: Type(name: name);
 			hv:name: m:name;
@@ -321,7 +323,7 @@ Class is EnumDesugar{
 
 	## value(): the backing tag rides the instance.
 	Function of Member is synthValue(String is backingType){
-		local Member is m: Member(kind: MemberKind:METHOD);
+		local Member is m: (kind: MemberKind:METHOD);
 		m:memberType: Type(name: backingType);
 		m:name: 'value';
 		local [Statement] is body: [];
@@ -334,7 +336,7 @@ Class is EnumDesugar{
 	## no-match default (the sugar's historical empty-tag default).
 	## HELD: the class-name dispatch is receiver-free.
 	Function of Member is synthOf(String is name, String is backingType, [Member] is variants){
-		local Member is m: Member(kind: MemberKind:METHOD);
+		local Member is m: (kind: MemberKind:METHOD);
 		m:modifiers: ['held'];
 		m:memberType: Type(name: name);
 		m:name: 'of';
@@ -363,7 +365,7 @@ Class is EnumDesugar{
 	## toString(): the variant name — the sugar's render contract. The
 	## name() dispatch needs the variants, so the caller wires the body.
 	Function of Member is synthToString([Statement] is body){
-		local Member is m: Member(kind: MemberKind:METHOD);
+		local Member is m: (kind: MemberKind:METHOD);
 		m:modifiers: ['replace'];
 		m:memberType: Type(name: 'String');
 		m:name: 'toString';
@@ -373,14 +375,14 @@ Class is EnumDesugar{
 
 	## values(): the instances in declaration order. HELD: receiver-free.
 	Function of Member is synthValues(String is name, [Member] is variants){
-		local Member is m: Member(kind: MemberKind:METHOD);
+		local Member is m: (kind: MemberKind:METHOD);
 		m:modifiers: ['held'];
-		local Type is listT: Type(name: 'List');
+		local Type is listT: (name: 'List');
 		listT:params: [Type(name: name)];
 		m:memberType: listT;
 		m:name: 'values';
 		local [Statement] is body: [];
-		local Type is declT: Type(name: 'List');
+		local Type is declT: (name: 'List');
 		declT:params: [Type(name: name)];
 		local [Expression] is emptyItems: [];
 		local Statement is decl: Statement:VarDecl(

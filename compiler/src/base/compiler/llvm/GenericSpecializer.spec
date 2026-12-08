@@ -12,7 +12,7 @@ Class is GenericSpecializer{
 		['base', 'struct', [Array, Map]]
 	];
 
-	ClassBindings is bindings: ClassBindings:init();
+	ClassBindings is bindings: ();
 	Map of ClassInfo is templates: Map:init();
 	Map of Boolean is seenClassNames: Map:init();
 	Map of String is specKeyToMangled: Map:init();
@@ -56,7 +56,7 @@ Class is GenericSpecializer{
 	}
 
 	Function of Type is makeType(String is name, [Type] is params){
-		local Type is t: Type(name: name);
+		local Type is t: (name: name);
 		t:params: params;
 		return t;
 	}
@@ -292,7 +292,7 @@ Class is GenericSpecializer{
 			subst:set(key: tpl:typeParams:get(index: ti), value: tArgs:get(index: ti));
 			ti++;
 		}
-		local GenericAstTransformer is tx: GenericAstTransformer(
+		local GenericAstTransformer is tx: (
 			gs: :,
 			subst: subst,
 			tplParams: emptyTpl,
@@ -303,7 +303,7 @@ Class is GenericSpecializer{
 		times tpl:members:length() { (Int is mi)
 			specMembers:push(item: tx:transformMember(m: tpl:members:get(index: mi)));
 		}
-		local ClassInfo is specCls: ClassInfo(name: mangledName, baseClass: tpl:baseClass, members: specMembers);
+		local ClassInfo is specCls: (name: mangledName, baseClass: tpl:baseClass, members: specMembers);
 		specCls:withBaseClasses(name: mangledName, baseClasses: tpl:baseClasses, members: specMembers);
 		specCls:setOuter(name: tpl:outerName);
 		specCls:setLine(line: tpl:line);
@@ -326,7 +326,7 @@ Class is GenericSpecializer{
 		local String is selfTplName: '';
 		local String is selfSpName: '';
 		local Map of Type is mSubst: Map();
-		local ClassInfo is ownerCls: ClassInfo(name: '', baseClass: '', members: []);
+		local ClassInfo is ownerCls: (name: '', baseClass: '', members: []);
 		if { genericMethods:has(key: gmKey) } then {
 			ownerCls: genericMethodOwners:get(key: gmKey, default: ownerCls);
 		} else {
@@ -351,7 +351,7 @@ Class is GenericSpecializer{
 		if { gm:name != '' && ownerCls:name != '' } then {
 			curOwnerClassName: ownerCls:name;
 			mSubst:set(key: tpName, value: mArgType);
-			local GenericAstTransformer is tx: GenericAstTransformer(
+			local GenericAstTransformer is tx: (
 				gs: :,
 				subst: mSubst,
 				tplParams: emptyTpl,
@@ -407,7 +407,7 @@ Class is GenericSpecializer{
 
 		local Map of Type is emptySubst: Map();
 		local Map of Boolean is emptyTpl: Map();
-		local GenericAstTransformer is baseTx: GenericAstTransformer(
+		local GenericAstTransformer is baseTx: (
 			gs: :,
 			subst: emptySubst,
 			tplParams: emptyTpl,

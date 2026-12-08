@@ -22,23 +22,23 @@ Class of LintRule is MissingDeferFreeRule{
 
 	local Function of Boolean is isMemAllocCall(Expression is expr){
 		local Boolean is ok: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && (cd:name == 'alloc' || cd:name == 'calloc') } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is t){
 							if { t == 'Mem' } then { ok: true; }
 						}
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
 	local Function of Boolean is exprMentions(Expression is expr, String is name){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){
 				if { n == name } then { found: true; }
 			},
@@ -63,13 +63,13 @@ Class of LintRule is MissingDeferFreeRule{
 			Expression:Unary: local Function(String is _op, Expression is op){
 				found: exprMentions(expr: op, name: name);
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is stmtMentions(Statement is stmt, String is name){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){ found: exprMentions(expr: e, name: name); },
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is initExpr, Boolean is hasInit){
 				if { hasInit } then { found: exprMentions(expr: initExpr, name: name); }
@@ -78,20 +78,20 @@ Class of LintRule is MissingDeferFreeRule{
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if { hasE } then { found: exprMentions(expr: e, name: name); }
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is exprHasMemFree(Expression is expr){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && cd:name == 'free' } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is t){
 							if { t == 'Mem' } then { found: true; }
 						}
-					], default: {});
+					] default {}
 				}
 				local Int is ai: 0;
 				while { !found && ai < cd:args:length() } {
@@ -106,47 +106,47 @@ Class of LintRule is MissingDeferFreeRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is stmtHasMemFree(Statement is stmt){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){ found: exprHasMemFree(expr: e); }
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is isDeferFree(Statement is stmt, String is varName){
 		local Boolean is ok: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){
-				match(on: e, when: [
+				match e when [
 					Expression:Call: local Function(CallData is cd){
 						if { cd:name == 'defer' && exprHasMemFree(expr: e) && exprMentions(expr: e, name: varName) } then {
 							ok: true;
 						}
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
 	local Function of Boolean is exprTransfersOwnership(Expression is expr, String is varName){
 		local Boolean is transferred: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local Boolean is isMemHelper: false;
 				if { !cd:isBareCall } then {
-					match(on: cd:target, when: [
+					match cd:target when [
 						Expression:Ident: local Function(String is t){
 							if { t == 'Mem' && cd:name != 'storeI64' && cd:name != 'storeI32' && cd:name != 'storePtr' } then {
 								isMemHelper: true;
 							}
 						}
-					], default: {});
+					] default {}
 				}
 				if { !isMemHelper } then {
 					local Int is ai: 0;
@@ -158,13 +158,13 @@ Class of LintRule is MissingDeferFreeRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		return transferred;
 	}
 
 	local Function of Boolean is escapesScope(Statement is stmt, String is varName){
 		local Boolean is esc: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if { hasE && exprMentions(expr: e, name: varName) } then { esc: true; }
 			},
@@ -177,16 +177,16 @@ Class of LintRule is MissingDeferFreeRule{
 			Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 				if { exprMentions(expr: rhs, name: varName) } then {
 					# Assigning to a field or non-local target means ownership may escape.
-					match(on: lhs, when: [
+					match lhs when [
 						Expression:Ident: local Function(String is ln){
 							if { ln != varName } then { esc: true; }
 						},
 						Expression:FieldAccess: local Function(Expression is _t, String is _f){ esc: true; },
 						Expression:Path: local Function([String] is _s){ esc: true; }
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		return esc;
 	}
 
@@ -195,13 +195,13 @@ Class of LintRule is MissingDeferFreeRule{
 		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
 			local String is allocVar: '';
-			match(on: st, when: [
+			match st when [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { hasInit && isMemAllocCall(expr: initExpr) } then {
 						allocVar: varName;
 					}
 				}
-			], default: {});
+			] default {}
 			if { allocVar != '' } then {
 				local Boolean is hasDefer: false;
 				local Boolean is hasFree: false;
@@ -213,11 +213,11 @@ Class of LintRule is MissingDeferFreeRule{
 					if { isDeferFree(stmt: nxt, varName: allocVar) } then { hasDefer: true; }
 					if { stmtHasMemFree(stmt: nxt) && stmtMentions(stmt: nxt, name: allocVar) } then { hasFree: true; }
 					if { escapesScope(stmt: nxt, varName: allocVar) } then { escaped: true; }
-					match(on: nxt, when: [
+					match nxt when [
 						Statement:Return: local Function(Expression is _e, Boolean is _h){
 							if { !hasFree } then { earlyReturn: true; }
 						}
-					], default: {});
+					] default {}
 					j++;
 				}
 				if { !escaped && !hasDefer && (!hasFree || earlyReturn) } then {
@@ -245,11 +245,11 @@ Class of LintRule is MissingDeferFreeRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				checkBlock(stmts: body, issues: issues);
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

@@ -30,7 +30,7 @@ Class is IrFunction{
 	}
 
 	Function of IrBlock is addBlock(String is label){
-		local IrBlock is blk: IrBlock(label: label);
+		local IrBlock is blk: (label: label);
 		blocks:push(item: blk);
 		return blk;
 	}

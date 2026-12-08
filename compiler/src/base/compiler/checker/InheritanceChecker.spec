@@ -32,8 +32,8 @@ Class is InheritanceChecker{
 		if { cls:name == '' } then {
 			return Member(kind: MemberKind:FIELD);
 		}
-		local Member is res: Member(kind: MemberKind:FIELD);
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		local Member is res: (kind: MemberKind:FIELD);
+		each cls:baseClasses { (String is baseName)
 			if { res:name == '' } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
@@ -43,7 +43,7 @@ Class is InheritanceChecker{
 					}
 				}
 			}
-		});
+		}
 		return res;
 	}
 
@@ -77,12 +77,12 @@ Class is InheritanceChecker{
 				}
 			}
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 			if { bCls:name != '' } then {
 				collectConcreteDeclarers(className: tc:classLookupKey(cls: bCls), methodName: methodName, seen: seen, acc: acc);
 			}
-		});
+		}
 	}
 
 	## Finds a member of any kind with the given name across all ancestors.
@@ -95,30 +95,31 @@ Class is InheritanceChecker{
 		if { cls:name == '' } then {
 			return Member(kind: MemberKind:FIELD);
 		}
-		local Member is res: Member(kind: MemberKind:FIELD);
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		local Member is res: (kind: MemberKind:FIELD);
+		each cls:baseClasses { (String is baseName)
 			if { res:name == '' } then {
 				local ClassInfo is anc: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { anc:name != '' } then {
-					while([Int is mi: 0], { res:name == '' && mi < anc:members:length() }, {
+					local Int is mi: 0;
+					while { res:name == '' && mi < anc:members:length() } {
 						local Member is m: anc:members:get(index: mi);
 						if { m:name == memberName } then {
 							res: m;
 						}
 						mi++;
-					});
+					}
 				}
 			}
-		});
+		}
 		if { res:name == '' } then {
-			each(list: cls:baseClasses, action: local Function(String is baseName){
+			each cls:baseClasses { (String is baseName)
 				if { res:name == '' } then {
 					local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 					if { bCls:name != '' } then {
 						res: findAncestorMember(className: tc:classLookupKey(cls: bCls), memberName: memberName);
 					}
 				}
-			});
+			}
 		}
 		return res;
 	}
@@ -134,24 +135,25 @@ Class is InheritanceChecker{
 			return '';
 		}
 		local String is owner: '';
-		while([Int is mi: 0], { owner == '' && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { owner == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == memberName } then {
 				owner: cls:name;
 			}
 			mi++;
-		});
+		}
 		if { owner != '' } then {
 			return owner;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { owner == '' } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
 					owner: findMemberOwnerClass(className: tc:classLookupKey(cls: bCls), memberName: memberName);
 				}
 			}
-		});
+		}
 		return owner;
 	}
 
@@ -171,24 +173,25 @@ Class is InheritanceChecker{
 			return '';
 		}
 		local String is owner: '';
-		while([Int is mi: 0], { owner == '' && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { owner == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == memberName && m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
 				owner: cls:name;
 			}
 			mi++;
-		});
+		}
 		if { owner != '' } then {
 			return owner;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { owner == '' } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
 					owner: findHeldOwnerClass(className: tc:classLookupKey(cls: bCls), memberName: memberName);
 				}
 			}
-		});
+		}
 		return owner;
 	}
 
@@ -203,14 +206,15 @@ Class is InheritanceChecker{
 			return Member(kind: MemberKind:FIELD);
 		}
 		local ClassInfo is cls: tc:findClass(name: owner);
-		local Member is res: Member(kind: MemberKind:FIELD);
-		while([Int is mi: 0], { res:name == '' && mi < cls:members:length() }, {
+		local Member is res: (kind: MemberKind:FIELD);
+		local Int is mi: 0;
+		while { res:name == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == memberName && m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
 				res: m;
 			}
 			mi++;
-		});
+		}
 		return res;
 	}
 
@@ -227,25 +231,26 @@ Class is InheritanceChecker{
 		if { cls:name == '' } then {
 			return Member(kind: MemberKind:METHOD);
 		}
-		local Member is res: Member(kind: MemberKind:METHOD);
-		while([Int is mi: 0], { res:name == '' && mi < cls:members:length() }, {
+		local Member is res: (kind: MemberKind:METHOD);
+		local Int is mi: 0;
+		while { res:name == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == methodName && m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:HELD) } then {
 				res: m;
 			}
 			mi++;
-		});
+		}
 		if { res:name != '' } then {
 			return res;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { res:name == '' } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
 					res: findHeldMethod(className: tc:classLookupKey(cls: bCls), methodName: methodName);
 				}
 			}
-		});
+		}
 		return res;
 	}
 
@@ -264,24 +269,25 @@ Class is InheritanceChecker{
 			return '';
 		}
 		local String is owner: '';
-		while([Int is mi: 0], { owner == '' && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { owner == '' && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name == methodName && m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:HELD) } then {
 				owner: cls:name;
 			}
 			mi++;
-		});
+		}
 		if { owner != '' } then {
 			return owner;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { owner == '' } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
 					owner: findHeldMethodOwner(className: tc:classLookupKey(cls: bCls), methodName: methodName);
 				}
 			}
-		});
+		}
 		return owner;
 	}
 
@@ -400,20 +406,22 @@ Class is InheritanceChecker{
 			}
 		}
 		local Boolean is dupHeld: false;
-		while([Int is gi: 0], { !dupHeld && gi < classDef:members:length() }, {
+		local Int is gi: 0;
+		while { !dupHeld && gi < classDef:members:length() } {
 			local Member is g: classDef:members:get(index: gi);
 			if { g != m && g:kind == MemberKind:METHOD && g:name == m:name && g:hasModifier(kw: Keyword:HELD) } then {
 				dupHeld: true;
 			}
 			gi++;
-		});
+		}
 		if { dupHeld } then {
 			tc:addError(line: m:line, msg: tc:errText:errHeldDuplicate(member: m:name));
 		}
 	}
 
 	Function is checkHeldMembers(ClassInfo is classDef){
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			local Boolean is handled: false;
 			if { !m:hasModifier(kw: Keyword:HELD) } then {
@@ -442,7 +450,7 @@ Class is InheritanceChecker{
 				tc:addError(line: m:line, msg: tc:errText:errHeldFieldRequiresInitializer(field: m:name, className: classDef:name));
 			}
 			mi++;
-		});
+		}
 	}
 
 	## Rejects ambiguous inherited implementations: two distinct ancestors
@@ -453,7 +461,7 @@ Class is InheritanceChecker{
 	## @param classDef: Class to validate.
 	Function is checkMethodConflicts(ClassInfo is classDef){
 		local Map of String is seenMethods: Map();
-		each(list: classDef:baseClasses, action: local Function(String is baseName){
+		each classDef:baseClasses { (String is baseName)
 			local ClassInfo is anc: tc:findBaseClass(childCls: classDef, baseName: baseName);
 			if { anc:name != '' } then {
 				times anc:members:length() { (Int is mi)
@@ -463,26 +471,27 @@ Class is InheritanceChecker{
 					}
 				}
 			}
-		});
+		}
 		local Array of String is names: seenMethods:keys();
 		names:each(action: local Function(String is mName){
 			local Boolean is declaredLocally: false;
-			while([Int is mi: 0], { !declaredLocally && mi < classDef:members:length() }, {
+			local Int is mi: 0;
+			while { !declaredLocally && mi < classDef:members:length() } {
 				local Member is m: classDef:members:get(index: mi);
 				if { m:kind == MemberKind:METHOD && m:name == mName } then {
 					declaredLocally: true;
 				}
 				mi++;
-			});
+			}
 			if { !declaredLocally } then {
 				local Map of String is seen: Map();
 				local Array of String is declarers: Array();
-				each(list: classDef:baseClasses, action: local Function(String is baseName){
+				each classDef:baseClasses { (String is baseName)
 					local ClassInfo is bCls: tc:findBaseClass(childCls: classDef, baseName: baseName);
 					if { bCls:name != '' } then {
 						collectConcreteDeclarers(className: tc:classLookupKey(cls: bCls), methodName: mName, seen: seen, acc: declarers);
 					}
-				});
+				}
 				local Array of String is maximal: Array();
 				declarers:each(action: local Function(String is d){
 					local Boolean is isSubsumed: false;
@@ -518,7 +527,8 @@ Class is InheritanceChecker{
 				|| (parentM:kind == MemberKind:METHOD && parentM:body:length() == 0);
 			if { !isAbstract } then { return; }
 			local Boolean is isImplemented: false;
-			while([Int is mIdx: 0], { !isImplemented && mIdx < classDef:members:length() }, {
+			local Int is mIdx: 0;
+			while { !isImplemented && mIdx < classDef:members:length() } {
 				local Member is subM: classDef:members:get(index: mIdx);
 				if { subM:name == parentM:name } then {
 					if { (subM:kind == MemberKind:METHOD && subM:body:length() > 0) || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
@@ -526,7 +536,7 @@ Class is InheritanceChecker{
 					}
 				}
 				mIdx++;
-			});
+			}
 			if { !isImplemented } then {
 				local String is msg: tc:errText:errUnimplementedAbstract(className: classDef:name, member: parentM:name, parentClass: baseName);
 				tc:addError(line: classDef:line, msg: msg);
@@ -596,33 +606,36 @@ Class is InheritanceChecker{
 	}
 
 	local Function is checkParentOverrides(ClassInfo is classDef, ClassInfo is parent, String is baseName){
-		while([Int is smi: 0], { smi < classDef:members:length() }, {
+		local Int is smi: 0;
+		while { smi < classDef:members:length() } {
 			local Member is subM: classDef:members:get(index: smi);
 			local Boolean is isOverridable: subM:kind != MemberKind:CLASS
 				&& subM:name != MetadataField:NAMESPACE:value()
 				&& subM:name != MetadataField:USING:value()
 				&& subM:name != MetadataField:CASTABLE:value();
 			if { isOverridable } then {
-				while([Int is pmi: 0], { pmi < parent:members:length() }, {
+				local Int is pmi: 0;
+				while { pmi < parent:members:length() } {
 					local Member is parentM: parent:members:get(index: pmi);
 					if { parentM:kind != MemberKind:CLASS && subM:name == parentM:name } then {
 						checkParentOverrideMember(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
 					}
 					pmi++;
-				});
+				}
 			}
 			smi++;
-		});
+		}
 	}
 
 	Function is checkInheritance(ClassInfo is classDef){
 		tc:currentSourceFile: classDef:sourceFile;
 		local Boolean is hasInit: false;
-		while([Int is mi: 0], { !hasInit && mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { !hasInit && mi < classDef:members:length() } {
 			if { classDef:members:get(index: mi):name == ContractMethod:INIT:value() } then { hasInit: true; }
 			mi++;
-		});
-		each(list: classDef:baseClasses, action: local Function(String is baseName){
+		}
+		each classDef:baseClasses { (String is baseName)
 			local ClassInfo is parent: tc:findBaseClass(childCls: classDef, baseName: baseName);
 			if { parent:name == '' && baseName == classDef:name } then {
 				tc:addError(line: classDef:line, msg: "Class '{{classDef:name}}' cannot inherit from itself.");
@@ -635,7 +648,7 @@ Class is InheritanceChecker{
 				}
 				checkParentOverrides(classDef: classDef, parent: parent, baseName: baseName);
 			}
-		});
+		}
 		checkMethodConflicts(classDef: classDef);
 		checkShadowTargets(classDef: classDef);
 		checkHeldMembers(classDef: classDef);
@@ -712,12 +725,12 @@ Class is InheritanceChecker{
 		local Expression is parentInit: parentM:initExpr;
 		local [Expression] is parentItems: [];
 		local Boolean is parentIsList: false;
-		match(on: parentInit, when: [
+		match parentInit when [
 			Expression:ArrayLit: local Function([Expression] is items){
 				parentIsList: true;
 				parentItems: items;
 			}
-		], default: {});
+		] default {}
 		if { !parentIsList } then {
 			tc:addError(line: subM:line, msg: "'merge' requires a constant list literal in parent '{{baseName}}.{{parentM:name}}.");
 			return;
@@ -728,12 +741,12 @@ Class is InheritanceChecker{
 		local Expression is childInit: subM:initExpr;
 		local [Expression] is childItems: [];
 		local Boolean is childIsList: false;
-		match(on: childInit, when: [
+		match childInit when [
 			Expression:ArrayLit: local Function([Expression] is items){
 				childIsList: true;
 				childItems: items;
 			}
-		], default: {});
+		] default {}
 		if { !childIsList } then {
 			tc:addError(line: subM:line, msg: "'merge' requires a constant list literal initializer on '{{classDef:name}}.{{subM:name}}.");
 			return;
@@ -754,7 +767,7 @@ Class is InheritanceChecker{
 	##
 	## @param classDef: Class to collect from.
 	Function is collectClassFieldTypes(ClassInfo is classDef){
-		each(list: classDef:baseClasses, action: local Function(String is baseName){
+		each classDef:baseClasses { (String is baseName)
 			local ClassInfo is parent: tc:findBaseClass(childCls: classDef, baseName: baseName);
 			if { parent:name == '' && baseName == classDef:name } then {
 				tc:addError(line: classDef:line, msg: "Class '{{classDef:name}}' cannot inherit from itself.");
@@ -762,7 +775,7 @@ Class is InheritanceChecker{
 			if { parent:name != '' } then {
 				collectClassFieldTypes(classDef: parent);
 			}
-		});
+		}
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
 			# Metadata members carry no type and are not fields of the
@@ -973,7 +986,7 @@ Class is InheritanceChecker{
 		local Boolean is classHasInit: false;
 		times classDef:members:length() { (Int is mi)
 			local Member is m: classDef:members:get(index: mi);
-			match(on: m:kind, when: [
+			match m:kind when [
 				MemberKind:METHOD: {
 					if { m:name == ContractMethod:INIT:value() } then { classHasInit: true; }
 					checkClassMethodMember(classDef: classDef, m: m);
@@ -996,7 +1009,7 @@ Class is InheritanceChecker{
 					tc:unassignedFields: savedUnassigned;
 				},
 				else: {}
-			]);
+			]
 		}
 		checkClassUninitializedFields(classDef: classDef, classHasInit: classHasInit);
 	}

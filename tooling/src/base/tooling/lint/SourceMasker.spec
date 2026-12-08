@@ -57,7 +57,7 @@ Class is SourceMasker{
 					}
 				}
 			} else {
-				match(on: ch, when: [
+				match ch when [
 					['"', '\'']: {
 						if { matchTripleChar(line: line, index: i, target: '\'') } then {
 							quote: "'''";
@@ -83,7 +83,7 @@ Class is SourceMasker{
 					else: {
 						out: out . ch;
 					}
-				]);
+				]
 			}
 			i: i + 1;
 		}

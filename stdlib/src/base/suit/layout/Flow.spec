@@ -39,7 +39,7 @@ Class of Node is Flow{
 		local Int is cg: px(pt: crossGapPt);
 		local Boolean is bounded: if({ horiz }, { c:isBoundedW() }, { c:isBoundedH() });
 		local Int is limitMain: if({ bounded }, { if({ horiz }, { c:maxW }, { c:maxH }) }, { Constraints:UNBOUNDED });
-		local Constraints is loose: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
+		local Constraints is loose: (minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 
 		local Int is curMain: 0;
 		local Int is curCross: 0;

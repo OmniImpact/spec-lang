@@ -14,8 +14,8 @@ Class is ExprParser{
 	];
 
 	Parser is parser;
-	local WellKnown is names: WellKnown();
-	local ErrorText is errText: ErrorText();
+	local WellKnown is names: ();
+	local ErrorText is errText: ();
 	local Boolean is inInfixArg: false;
 
 	replace Function is init(Parser is parser){
@@ -231,7 +231,7 @@ Class is ExprParser{
 	Function of Expression is parsePostfix(){
 		local Expression is currentExpr: parsePrimary();
 		while { atPostfix(currentExpr: currentExpr) } {
-			match(when: [
+			match [
 				{ parser:checkPunct(p: Punctuation:GROUP_OPEN) }: {
 					parser:advance();
 					local [NamedArg] is args: parser:parseArgs();
@@ -242,7 +242,7 @@ Class is ExprParser{
 							if { name == 'Loops' } then {
 								return CallData(target: currentExpr, name: 'loop', args: args);
 							}
-							local CallData is bareCd: CallData(target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
+							local CallData is bareCd: (target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
 							bareCd:isBareCall: true;
 							return bareCd;
 						},
@@ -288,24 +288,24 @@ Class is ExprParser{
 							currentExpr: Expression:FieldAccess(target: currentExpr, fieldName: method);
 						} else {
 							local [String] is segs: [];
-							match(on: currentExpr, when: [
+							match currentExpr when [
 								Expression:Path: local Function([String] is segments){
-									each(list: segments, action: local Function(String is s){
+									each segments { (String is s)
 										segs:push(item: s);
-									});
+									}
 								},
 								Expression:Ident: local Function(String is name){
 									segs:push(item: name);
 								},
 								else: {}
-							]);
+							]
 							segs:push(item: method);
 							currentExpr: Expression:Path(segments: segs);
 						}
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 		return currentExpr;
 	}
@@ -333,7 +333,7 @@ Class is ExprParser{
 				parser:advance();
 			}
 			parser:advance();
-			local Type is returnType: Type(name: names:voidName());
+			local Type is returnType: (name: names:voidName());
 			if { parser:checkKeyword(kw: Keyword:OF) } then {
 				parser:advance();
 				returnType: parser:parseType();
@@ -406,7 +406,7 @@ Class is ExprParser{
 							ctorArgs: parser:parseArgs();
 						}
 						parser:matchPunct(p: Punctuation:GROUP_CLOSE);
-						local CallData is cd: CallData(target: Expression:Unknown, name: '', args: ctorArgs);
+						local CallData is cd: (target: Expression:Unknown, name: '', args: ctorArgs);
 						cd:isImplicitCtor: true;
 						return Expression:Call(call: cd):setLine(line: openLine);
 					}
@@ -537,6 +537,7 @@ Class is ExprParser{
 	local Function of Boolean is exprEndsWithBlock(Expression is e){
 		return match(on: e, when: [
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
+			Expression:MapLit: local Function of Boolean([Expression] is _ks, [Expression] is _vs){ return true; },
 			Expression:Call: local Function of Boolean(CallData is cd){ return cd:endedWithBlock; },
 			else: { false }
 		]);
@@ -566,8 +567,9 @@ Class is ExprParser{
 			# Allow optional parameter-name continuation label before block args (e.g. `attempt { ... } rescue { ... }`).
 			if { argIdx >= 1 && parser:peek():getTokenKind() == TokenKind:IDENTIFIER } then {
 				local String is lbl: parser:peek():getValue();
+				local String is nextVal: parser:peekAhead(offset: 1):getValue();
 				if({ isContinuationLabel(label: lbl, argIdx: argIdx, sigs: sigs)
-					&& parser:peekAhead(offset: 1):getValue() == '{' }, {
+					&& (nextVal == '{' || nextVal == '[') }, {
 					parser:advance();
 				});
 			}
@@ -588,7 +590,7 @@ Class is ExprParser{
 			if({ cur:getTokenKind() == TokenKind:IDENTIFIER
 				&& isContinuationLabel(label: cur:getValue(), argIdx: argIdx, sigs: sigs) }, {
 				local Token is afterLbl: parser:peekAhead(offset: 1);
-				local Boolean is isBlockOrInfix: afterLbl:getValue() == '{'
+				local Boolean is isBlockOrInfix: afterLbl:getValue() == '{' || afterLbl:getValue() == '['
 					|| (afterLbl:getTokenKind() == TokenKind:IDENTIFIER && parser:lookupInfix(name: afterLbl:getValue()):length() > 0);
 				if { isBlockOrInfix } then {
 					parser:advance();
@@ -615,90 +617,11 @@ Class is ExprParser{
 			});
 		}
 
-		local CallData is bareCd: CallData(target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
+		local CallData is bareCd: (target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
 		bareCd:isBareCall: true;
 		bareCd:isInfixCall: true;
 		bareCd:endedWithBlock: lastWasBlock;
 		return Expression:Call(call: bareCd);
-	}
-
-	## True when the current bracketed sequence begins a typed declaration
-	## list `[Type is name: init, ...]` rather than a value array.
-	## The scan is depth-aware: tokens inside balanced `(`/`[`/`{` groups
-	## are skipped, so the `is` of a nested closure body
-	## (`[key: { local X is v: ...; v }]`) never misfires the detector —
-	## only a depth-0 `is` (the decl-list form) or a depth-0 terminator
-	## (`]`, `,`, `;`) decides.
-	##
-	## @return: true when declaration list.
-	Function of Boolean is isDeclListStart(){
-		local Token is firstTok: parser:peekAhead(offset: 1);
-		if { firstTok:getTokenKind() == TokenKind:KEYWORD && firstTok:getValue() == Keyword:AS:value() } then {
-			return false;
-		}
-		local Int is offset: 1;
-		local Int is depth: 0;
-		local Boolean is running: true;
-		local Boolean is foundIs: false;
-		while { running } {
-			local Token is t: parser:peekAhead(offset: offset);
-			local TokenKind is tk: t:getTokenKind();
-			local String is v: t:getValue();
-			if { tk == TokenKind:EOF } then {
-				running: false;
-			} else {
-				if { tk != TokenKind:STRING } then {
-					if { depth == 0 && (v == ']' || v == ',' || v == ';') } then {
-						running: false;
-					} else {
-						if { v == '(' || v == '[' || v == '{' } then {
-							depth: depth + 1;
-						} else {
-							if { v == ')' || v == ']' || v == '}' } then {
-								depth: depth - 1;
-							} else {
-								if { depth == 0 && tk == TokenKind:KEYWORD && v == Keyword:IS:value() } then {
-									foundIs: true;
-									running: false;
-								}
-							}
-						}
-					}
-				}
-				if { running } then {
-					offset: offset + 1;
-				}
-			}
-		}
-		return foundIs;
-	}
-
-	## Parses a scoped variable declaration list `[Type is name: init, ...]`.
-	##
-	## @return: ARRAY expression carrying parsed parameters in anonParams.
-	Function of Expression is parseDeclList(){
-		parser:matchPunct(p: Punctuation:BRACKET_OPEN);
-		local [Parameter] is params: [];
-		local Boolean is keepGoing: true;
-		while { keepGoing && !parser:checkPunct(p: Punctuation:BRACKET_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') } {
-			local Type is pType: parser:parseType();
-			parser:matchKeyword(kw: Keyword:IS);
-			local Token is nameTok: parser:advance();
-			local Parameter is p: Parameter(name: nameTok:getValue(), paramType: pType);
-			if { parser:checkPunct(p: Punctuation:ASSIGN) } then {
-				parser:advance();
-				p:setDefault(expr: parseExpression());
-			}
-			params:push(item: p);
-			if { parser:checkPunct(p: Punctuation:SEPARATOR) } then {
-				parser:advance();
-			} else {
-				keepGoing: false;
-			}
-		}
-		parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
-		local [Statement] is emptyBody: [];
-		return Expression:AnonFn(returnType: Type(name: ''), params: params, body: emptyBody);
 	}
 
 	## Parses a function block shorthand `{ ... }` as an anonymous function.
@@ -757,7 +680,11 @@ Class is ExprParser{
 			}
 			off: off + 1;
 		}
-		if { closeOff <= 1 } then { return false; }
+		if { closeOff == 1 } then {
+			local Token is afterEmpty: parser:peekAhead(offset: 2);
+			return afterEmpty:getTokenKind() == TokenKind:KEYWORD && afterEmpty:getValue() == Keyword:OF:value();
+		}
+		if { closeOff < 1 } then { return false; }
 		if { !segHasIs || segHasNonTypeOp || !allSegsHaveIs } then { return false; }
 		local Token is afterClose: parser:peekAhead(offset: closeOff + 1);
 		local String is av: afterClose:getValue();
@@ -824,7 +751,7 @@ Class is ExprParser{
 		parser:matchPunct(p: Punctuation:BLOCK_OPEN);
 		local [Statement] is body: [];
 		local [Parameter] is params: [];
-		local Type is returnType: Type(name: names:voidName());
+		local Type is returnType: (name: names:voidName());
 
 		if { isBlockParamListStart() } then {
 			parser:advance();
@@ -886,9 +813,6 @@ Class is ExprParser{
 	##
 	## @return: The ARRAY or MAP node.
 	Function of Expression is parseArrayOrMap(){
-		if { isDeclListStart() } then {
-			return parseDeclList();
-		}
 		parser:advance();
 		if { parser:checkPunct(p: Punctuation:BRACKET_CLOSE) } then {
 			parser:advance();

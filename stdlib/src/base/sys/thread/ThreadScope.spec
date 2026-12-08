@@ -23,8 +23,8 @@ Class is ThreadScope{
 	local Int is errorHandlerAddr: 0;
 	local Boolean is hasErrorHandler: false;
 
-	held local ThreadScopeRegistry is activeRegistry: ThreadScopeRegistry:init();
-	held local Conditional is heldCond: Conditional:init();
+	held local ThreadScopeRegistry is activeRegistry: ();
+	held local Conditional is heldCond: ();
 
 	held local Function is pushActiveScope(Int is tid, Int is scopeAddr){
 		ThreadScope:activeRegistry:push(tid: tid, scopeAddr: scopeAddr);
@@ -136,7 +136,7 @@ Class is ThreadScope{
 	## Opens a structured concurrency scope, executes [body] with the scope,
 	## and joins all spawned tasks before returning.
 	held Function is open(Function is body, Function is onError: local Function of Boolean(SpecError is _err){ return false; }){
-		local ThreadScope is scope: ThreadScope:init(onError: onError);
+		local ThreadScope is scope: (onError: onError);
 		scope:runOpen(body: body);
 	}
 
@@ -178,7 +178,7 @@ Class is ThreadScope{
 
 	## Spawns a void [task] on a new thread bound to this scope and returns a [Task].
 	Function of Task is spawn(Function is task, Boolean is hasResult: false){
-		local Task is t: Task();
+		local Task is t: ();
 		registerTask(task: t);
 
 		local Function is worker: local Function(){
@@ -215,7 +215,7 @@ Class is ThreadScope{
 
 	## Spawns a value-returning [task] of type [T] on a new thread bound to this scope and returns a [Task of T].
 	Function of Task of T is spawnTyped(Function of T is task, Boolean is hasResult: true){
-		local Task of T is t: Task();
+		local Task of T is t: ();
 		registerTask(task: t);
 
 		local Function is worker: local Function(){
@@ -298,7 +298,7 @@ Class is ThreadScope{
 		local Int is idx: 0;
 		local Boolean is more: true;
 		local Int is primaryUnhandledAddr: 0;
-		local Task is emptyTask: Task();
+		local Task is emptyTask: ();
 		while { more } {
 			Thread:mutexLock(handle: mutex);
 			local Int is total: tasks:length();

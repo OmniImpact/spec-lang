@@ -79,16 +79,16 @@ Class of SpecUnitTest is TestTheoEditor{
 		fileWrite(path: tmpPath, content: "hello\nworld");
 
 		local Boolean is exited: false;
-		local EditorViewModel is vm: EditorViewModel(filePath: tmpPath);
-		local EditorFrame is frame: EditorFrame(vm: vm, onQuit: {
+		local EditorViewModel is vm: (filePath: tmpPath);
+		local EditorFrame is frame: (vm: vm, onQuit: {
 			exited: true;
 		});
-		local TheoScreen is scr: TheoScreen(root: frame);
+		local TheoScreen is scr: (root: frame);
 		frame:bindScreen(screen: scr);
 		wireEditorFocus(frame: frame);
 
-		local TheoBuffer is buf: TheoBuffer(width: 60, height: 14);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 60, height: 14);
+		local TheoRenderer is renderer: ();
 		frame:layout(x: 0, y: 0, w: 60, h: 14);
 		frame:paint(buf: buf, renderer: renderer);
 
@@ -141,16 +141,16 @@ Class of SpecUnitTest is TestTheoEditor{
 	Function is testMessagePanelAndFileManagerNavigation(){
 		local String is savePath: "/tmp/theo_fm_save_{{Process:getPid()}}.txt";
 		local Boolean is exited: false;
-		local EditorViewModel is vm: EditorViewModel(filePath: '');
-		local EditorFrame is frame: EditorFrame(vm: vm, onQuit: {
+		local EditorViewModel is vm: (filePath: '');
+		local EditorFrame is frame: (vm: vm, onQuit: {
 			exited: true;
 		});
-		local TheoScreen is scr: TheoScreen(root: frame);
+		local TheoScreen is scr: (root: frame);
 		frame:bindScreen(screen: scr);
 		wireEditorFocus(frame: frame);
 
-		local TheoBuffer is buf: TheoBuffer(width: 72, height: 16);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 72, height: 16);
+		local TheoRenderer is renderer: ();
 		frame:layout(x: 0, y: 0, w: 72, h: 16);
 		frame:paint(buf: buf, renderer: renderer);
 		Assert:isTrue(buf:rowText(y: 1):contains(needle: '[untitled]'));
@@ -254,13 +254,13 @@ Class of SpecUnitTest is TestTheoEditor{
 		fileWrite(path: "{{rootDir}}/beta.txt", content: 'b');
 		fileWrite(path: "{{rootDir}}/Alpha.txt", content: 'a');
 
-		local FileManagerViewModel is fmVm: FileManagerViewModel(
+		local FileManagerViewModel is fmVm: (
 			mode: FileDialogMode:OPEN,
 			initialDir: rootDir,
 			onConfirm: local Function(String is _p){},
 			onCancel: {}
 		);
-		local FileManagerFrame is fm: FileManagerFrame(vm: fmVm);
+		local FileManagerFrame is fm: (vm: fmVm);
 		local [String] is sortedEntries: fm:vm:entries:current();
 		Assert:areEqualInt(6, sortedEntries:length());
 		Assert:areEqualString('..', sortedEntries:get(index: 0));
@@ -278,7 +278,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		Process:execute(command: 'mkdir', args: Array(['-p', "{{rootDir}}/hollow"]));
 		fileWrite(path: "{{rootDir}}/note.txt", content: 'n');
 
-		local DirectoryScanner is scanner: DirectoryScanner();
+		local DirectoryScanner is scanner: ();
 		local DirectoryListing is listing: scanner:scan(dir: rootDir);
 		Assert:areEqualInt(1, listing:dirs:length());
 		Assert:areEqualString('hollow/', listing:dirs:get(index: 0));
@@ -292,9 +292,9 @@ Class of SpecUnitTest is TestTheoEditor{
 		local String is tmpPath: "/tmp/theo_open_dirty_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: 'orig');
 
-		local EditorViewModel is vm: EditorViewModel(filePath: tmpPath);
-		local EditorFrame is frame: EditorFrame(vm: vm);
-		local TheoScreen is scr: TheoScreen(root: frame);
+		local EditorViewModel is vm: (filePath: tmpPath);
+		local EditorFrame is frame: (vm: vm);
+		local TheoScreen is scr: (root: frame);
 		frame:bindScreen(screen: scr);
 
 		# Clean document: Open goes straight to the file manager.
@@ -335,7 +335,7 @@ Class of SpecUnitTest is TestTheoEditor{
 
 	Function is testPureModelsAndViewModels(){
 		# Pure EditorDocument model (zero I/O, zero formatting)
-		local EditorDocument is doc: EditorDocument(filePath: 'notes.txt', text: 'initial', dirty: false);
+		local EditorDocument is doc: (filePath: 'notes.txt', text: 'initial', dirty: false);
 		Assert:areEqualString('initial', doc:text);
 		Assert:isFalse(doc:dirty);
 		doc:updateText(nextText: 'updated');
@@ -346,7 +346,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isFalse(doc:dirty);
 
 		# PathTransformer + FileStorage utilities + EditorViewModel
-		local PathTransformer is paths: PathTransformer();
+		local PathTransformer is paths: ();
 		Assert:areEqualString('[untitled]', paths:formatDocumentTitle(filePath: '', dirty: false));
 		Assert:areEqualString('notes.txt *', paths:formatDocumentTitle(filePath: 'notes.txt', dirty: true));
 		Assert:areEqualString('/a/b', paths:parentDir(dir: '/a/b/c'));
@@ -360,7 +360,7 @@ Class of SpecUnitTest is TestTheoEditor{
 
 		local String is fmDir: "/tmp/theo_fm_vm_{{Process:getPid()}}";
 		Process:execute(command: 'mkdir', args: Array(['-p', fmDir]));
-		local FileManagerViewModel is fmVm: FileManagerViewModel(mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
+		local FileManagerViewModel is fmVm: (mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
 		Assert:isTrue(fmVm:isSaveAs());
 		Assert:areEqualString(EditorStrings:LABEL_SAVE, fmVm:actionLabel());
 		Assert:areEqualString(EditorStrings:KEY_SAVE, fmVm:actionKey());
@@ -368,8 +368,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		Process:execute(command: 'rm', args: Array(['-rf', fmDir]));
 
 		# Two-way EnumEmitter focus + hover sync on EditorFrame / EditorViewModel
-		local EditorViewModel is eVm: EditorViewModel(filePath: '');
-		local EditorFrame is eFrame: EditorFrame(vm: eVm);
+		local EditorViewModel is eVm: (filePath: '');
+		local EditorFrame is eFrame: (vm: eVm);
 		wireEditorFocus(frame: eFrame);
 		Assert:isTrue(eVm:focus:current() == EditorFocus:EDITOR);
 		Assert:isTrue(eVm:hover:current() == EditorFocus:NONE);

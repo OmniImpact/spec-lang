@@ -23,11 +23,11 @@ Class of DropdownBase is SelectDropdown{
 	Boolean is compact: false;
 	Function is onSelect: local Function(Int is idx){};
 
-	local ScrollView is popupScroll: ScrollView(compact: true, showEndCaps: true, showJumpButtons: false);
-	local SelectPopupList is defaultPopupList: SelectPopupList();
+	local ScrollView is popupScroll: (compact: true, showEndCaps: true, showJumpButtons: false);
+	local SelectPopupList is defaultPopupList: ();
 	local Boolean is usingCustomPopupContent: false;
 	local Boolean is popupLayoutDirty: true;
-	local Rect is lastPopupRect: Rect();
+	local Rect is lastPopupRect: ();
 
 	## Initializes a new [SelectDropdown] instance with [options].
 	replace Function is init(

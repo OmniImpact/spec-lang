@@ -56,7 +56,7 @@ Class is SphereMesh{
 	}
 
 	local Function is rebuild(){
-		local Vulkan is vk: Vulkan();
+		local Vulkan is vk: ();
 		local Float is pi: 3.14159265;
 		local Int is vCursor: 0;
 		local Int is st: 0;

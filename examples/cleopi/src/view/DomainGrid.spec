@@ -13,16 +13,17 @@ Class is DomainGrid{
 
 	Int is width: 44;
 	Int is height: 20;
-	local PiStats is stats: PiStats();
+	local PiStats is stats: ();
 
 	## Returns the thread index occupying `(col, row)`, or `-1` if none.
 	Function of Int is markerAt(Int is col, Int is row, Int is threads, PiTelemetry is telemetry){
-		while([Int is i: 0], { i < threads }, {
+		local Int is i: 0;
+		while { i < threads } {
 			local Int is gx: (telemetry:workerX(threadIndex: i) * width) / 1000;
 			local Int is gy: (telemetry:workerY(threadIndex: i) * height) / 1000;
 			if { gx == col && gy == row } then { return i; }
 			i++;
-		});
+		}
 		return -1;
 	}
 
@@ -34,11 +35,11 @@ Class is DomainGrid{
 			local Float is cy: ((toFloat(value: row) + 0.5) / toFloat(value: height)) * 2.0 - 1.0;
 			local Float is dist: sqrt(value: cx * cx + cy * cy);
 			local Int is marker: markerAt(col: col, row: row, threads: threads, telemetry: telemetry);
-			match(when: [
+			match [
 				{ marker >= 0 }: { buf: buf . color256(code: stats:threadColor(index: marker), text: '●'); },
 				{ dist <= 1.0 }: { buf: buf . color256(code: 24, text: '·'); },
 				else:            { buf: "{{buf}} "; }
-			]);
+			]
 		}
 		return buf;
 	}

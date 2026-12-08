@@ -10,13 +10,13 @@ Class is Shape3DViewModel{
 		['suitshape3d', 'model', Shape3DModel]
 	];
 
-	Shape3DModel is model: Shape3DModel();
-	BoolEmitter is running: BoolEmitter(initial: true);
-	BoolEmitter is aboutOpen: BoolEmitter(initial: false);
-	IntEmitter is targetFps: IntEmitter(initial: 60);
-	IntEmitter is speedPercent: IntEmitter(initial: 100);
-	FloatEmitter is speedMult: FloatEmitter(initial: 1.0);
-	TextEmitter is fpsText: TextEmitter(initial: 'FPS: --');
+	Shape3DModel is model: ();
+	BoolEmitter is running: (initial: true);
+	BoolEmitter is aboutOpen: (initial: false);
+	IntEmitter is targetFps: (initial: 60);
+	IntEmitter is speedPercent: (initial: 100);
+	FloatEmitter is speedMult: (initial: 1.0);
+	TextEmitter is fpsText: (initial: 'FPS: --');
 	Int is windowWidth: 800;
 	Int is windowHeight: 600;
 

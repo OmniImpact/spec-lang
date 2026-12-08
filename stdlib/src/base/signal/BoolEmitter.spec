@@ -55,7 +55,7 @@ Class of Emitter is BoolEmitter{
 
 	## Attaches a zero-argument change callback as a [BoolCollector] and returns it.
 	Function of BoolCollector is collect(Function is onEmit){
-		local BoolCollector is c: BoolCollector(onEmit: onEmit);
+		local BoolCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}

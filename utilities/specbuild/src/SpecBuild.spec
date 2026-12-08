@@ -24,18 +24,14 @@ Class is SpecBuild{
 
 	replace [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'data', JsonError],
 		['base', 'sys', [Bundle, FileError]],
 		['base', 'data', as Json()],
-		['base', 'struct', Array],
-		['base', 'struct', List],
-		['base', 'struct', Map],
+		['base', 'struct', [Array, List, Map]],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Output()],
@@ -381,25 +377,25 @@ Class is SpecBuild{
 		local String is rawText: fileRead(path: configPath, default: '');
 		local Result[Map of Any, JsonError] is cfgR: Json:parseMapResult(text: rawText);
 		local String is parseMsg: '';
-		match(on: cfgR, when: [
+		match cfgR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 				parseMsg: e:description;
 			}
-		]);
+		]
 		if { parseMsg != '' } then {
 			Stderr:line('[specbuild] Error: Failed to parse ' . configPath . ': ' . parseMsg);
 			Process:exit(status: 1);
 		}
 		local Map of Any is cfg: Map:init();
-		match(on: cfgR, when: [
+		match cfgR when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 			}
-		]);
+		]
 
 		if { !rawText:trim():startsWith(prefix: '{') } then {
 			Stderr:line('[specbuild] Error: Configuration root in ' . configPath . ' must be a JSON object');
@@ -901,8 +897,8 @@ Class is SpecBuild{
 				local Int is s: validSizes:get(index: di);
 				local Int is dLen: dibBlobs:get(index: di):byteLength();
 				local Int is dimVal: if({ s >= 256 }, { 0 }, { s });
-				ico:push(item: dimVal as Byte);
-				ico:push(item: dimVal as Byte);
+				ico:push(item: (dimVal & 255) as Byte);
+				ico:push(item: (dimVal & 255) as Byte);
 				ico:push(item: 0 as Byte);
 				ico:push(item: 0 as Byte);
 				:pushIcoU16(buf: ico, val: 1);

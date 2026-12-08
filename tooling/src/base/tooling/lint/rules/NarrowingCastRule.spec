@@ -116,16 +116,18 @@ Class of LintRule is NarrowingCastRule{
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Map of String is savedFields: fieldTypes;
 		fieldTypes: Map();
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD } then {
 				fieldTypes:set(key: m:name, value: m:memberType:name);
 			}
 			mi++;
-		});
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		}
+		mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
-			match(on: m:kind, when: [
+			match m:kind when [
 				MemberKind:FIELD: {
 					if { m:hasInit } then {
 						checkExpression(expr: m:initExpr, issues: issues);
@@ -134,48 +136,50 @@ Class of LintRule is NarrowingCastRule{
 				MemberKind:METHOD: {
 					local Map of String is savedLocals: localTypes;
 					localTypes: Map();
-					while([Int is pi: 0], { pi < m:params:length() }, {
+					local Int is pi: 0;
+					while { pi < m:params:length() } {
 						local Parameter is p: m:params:get(index: pi);
 						localTypes:set(key: p:name, value: p:paramType:name);
 						pi++;
-					});
-					while([Int is si: 0], { si < m:body:length() }, {
+					}
+					local Int is si: 0;
+					while { si < m:body:length() } {
 						checkStatement(stmt: m:body:get(index: si), issues: issues);
 						si++;
-					});
+					}
 					localTypes: savedLocals;
 				},
 				MemberKind:CLASS: {
 					checkClass(classDef: m:nestedClass, issues: issues);
 				},
 				else: {}
-			]);
+			]
 			mi++;
-		});
+		}
 		fieldTypes: savedFields;
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _mods, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				localTypes:set(key: varName, value: varType:name);
 				if { hasInit } then {
 					checkExpression(expr: initExpr, issues: issues);
 				}
 			}
-		], default: {
+		] default {
 			traverseStatement(stmt: stmt, issues: issues);
-		});
+		}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
 				local Primitive is dstPrim: Primitive:of(target);
 				local Boolean is dstNumeric: isSignedIntPrim(p: dstPrim) || isUnsignedIntPrim(p: dstPrim) || isFloatPrim(p: dstPrim);
 				if { dstNumeric } then {
 					local Boolean is handledLit: false;
-					match(on: inner, when: [
+					match inner when [
 						Expression:NumberLit: local Function(Int is val, String is _t){
 							handledLit: true;
 							if { !literalFitsIn(val: val, dst: dstPrim) } then {
@@ -190,7 +194,7 @@ Class of LintRule is NarrowingCastRule{
 						},
 						Expression:Unary: local Function(String is op, Expression is sub){
 							if { op == '-' } then {
-								match(on: sub, when: [
+								match sub when [
 									Expression:NumberLit: local Function(Int is val, String is _t){
 										handledLit: true;
 										if { !literalFitsIn(val: 0 - val, dst: dstPrim) } then {
@@ -198,10 +202,10 @@ Class of LintRule is NarrowingCastRule{
 											issues:push(item: LintIssue(line: expr:line, isWarning: true, message: msg));
 										}
 									}
-								], default: {});
+								] default {}
 							}
 						}
-					], default: {});
+					] default {}
 					if { !handledLit } then {
 						local String is srcName: inferExprTypeName(expr: inner);
 						local Primitive is srcPrim: Primitive:of(srcName);
@@ -212,7 +216,7 @@ Class of LintRule is NarrowingCastRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

@@ -34,7 +34,7 @@ Class is FixApplier{
 
 		local String is updated: source;
 		if { acceptedEdits:length() > 0 } then {
-			match(on: TextEdit():applyAll(source: source, edits: acceptedEdits), when: [
+			match TextEdit():applyAll(source: source, edits: acceptedEdits) when [
 				Result:Ok: local Function(String is nextText){
 					updated: nextText;
 				},
@@ -42,7 +42,7 @@ Class is FixApplier{
 					# Fallback: keep original if an unexpected bounds error occurs
 					applied: [];
 				}
-			]);
+			]
 		}
 
 		local Patch is patch: Patch():diff(
@@ -85,7 +85,7 @@ Class is FixApplier{
 	}
 
 	local Function of Boolean is spansOverlap(TextEdit is a, TextEdit is b){
-		local TextEdit is util: TextEdit();
+		local TextEdit is util: ();
 		if { util:compare(a: a, b: b) <= 0 } then {
 			return util:overlaps(a: a, b: b);
 		}

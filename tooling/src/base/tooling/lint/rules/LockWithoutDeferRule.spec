@@ -12,7 +12,7 @@ Class of LintRule is LockWithoutDeferRule{
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
 		maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		source:lines():each(action: local Function(String is line){
 			maskedLines:push(item: masker:maskLine(line: line));
 		});
@@ -32,21 +32,21 @@ Class of LintRule is LockWithoutDeferRule{
 
 	local Function of Boolean is isDirectMethodCall(Statement is stmt, String is methodName){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){
-				match(on: e, when: [
+				match e when [
 					Expression:Call: local Function(CallData is cd){
 						if { cd:name == methodName } then { found: true; }
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is exprCallsMethod(Expression is expr, String is methodName){
 		local Boolean is found: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name == methodName } then {
 					found: true;
@@ -77,13 +77,13 @@ Class of LintRule is LockWithoutDeferRule{
 			Expression:Unary: local Function(String is _op, Expression is op){
 				found: exprCallsMethod(expr: op, methodName: methodName);
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is stmtCallsMethod(Statement is stmt, String is methodName){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){
 				found: exprCallsMethod(expr: e, methodName: methodName);
 			},
@@ -96,23 +96,23 @@ Class of LintRule is LockWithoutDeferRule{
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if { hasE } then { found: exprCallsMethod(expr: e, methodName: methodName); }
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
 	local Function of Boolean is isDeferUnlock(Statement is stmt){
 		local Boolean is ok: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Expr: local Function(Expression is e){
-				match(on: e, when: [
+				match e when [
 					Expression:Call: local Function(CallData is cd){
 						if { (cd:name == 'defer' || cd:name == 'push') && exprCallsMethod(expr: e, methodName: 'unlock') } then {
 							ok: true;
 						}
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -123,16 +123,16 @@ Class of LintRule is LockWithoutDeferRule{
 
 	local Function of Boolean is stmtHasReturn(Statement is stmt){
 		local Boolean is found: false;
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:Return: local Function(Expression is _e, Boolean is _h){
 				found: true;
 			},
 			Statement:Expr: local Function(Expression is e){
-				match(on: e, when: [
+				match e when [
 					Expression:Call: local Function(CallData is cd){
 						local Int is ai: 0;
 						while { !found && ai < cd:args:length() } {
-							match(on: cd:args:get(index: ai):value, when: [
+							match cd:args:get(index: ai):value when [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									local Int is si: 0;
 									while { !found && si < body:length() } {
@@ -141,13 +141,13 @@ Class of LintRule is LockWithoutDeferRule{
 										si++;
 									}
 								}
-							], default: {});
+							] default {}
 							ai++;
 						}
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
@@ -192,11 +192,11 @@ Class of LintRule is LockWithoutDeferRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				checkBlock(stmts: body, issues: issues);
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

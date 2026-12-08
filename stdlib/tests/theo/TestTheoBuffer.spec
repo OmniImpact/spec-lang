@@ -4,25 +4,11 @@ Class of SpecUnitTest is TestTheoBuffer{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'theo', TheoColor],
-		['base', 'theo', TheoBuffer],
-		['base', 'theo', TheoRenderer],
-		['base', 'theo', KeyEvent],
-		['base', 'theo', KeyKind],
-		['base', 'theo', MouseEvent],
-		['base', 'theo', MouseKind],
-		['base', 'theo', KeyReader],
-		['base', 'theo', Panel],
-		['base', 'theo', TextArea],
-		['base', 'theo', CodeTextArea],
-		['base', 'theo', SyntaxTheme],
-		['base', 'theo', Button],
-		['base', 'theo', Row],
-		['base', 'theo', FocusTarget]
+		['base', 'theo', [TheoColor, TheoBuffer, TheoRenderer, KeyEvent, KeyKind, MouseEvent, MouseKind, Panel, TextArea, CodeTextArea, SyntaxTheme, Button, Row, FocusTarget]]
 	];
 
 	Function is testBufferDrawBoxAndClip(){
-		local TheoBuffer is buf: TheoBuffer(width: 12, height: 4);
+		local TheoBuffer is buf: (width: 12, height: 4);
 		buf:drawBox(x: 0, y: 0, w: 12, h: 4, borderColor: TheoColor:ansi(code: 240));
 		buf:setClip(x: 1, y: 1, w: 10, h: 2);
 		buf:drawText(x: 1, y: 1, text: 'Hello World!');
@@ -35,31 +21,31 @@ Class of SpecUnitTest is TestTheoBuffer{
 	}
 
 	Function is testKeyEventAndRendererTypes(){
-		local KeyEvent is ev: KeyEvent(kind: KeyKind:CHAR, key: 'm', ctrl: true);
+		local KeyEvent is ev: (kind: KeyKind:CHAR, key: 'm', ctrl: true);
 		Assert:isTrue(ev:isChar());
 		Assert:isTrue(ev:ctrl);
 		Assert:areEqualString('m', ev:key);
 
-		local TheoRenderer is r: TheoRenderer();
+		local TheoRenderer is r: ();
 		r:setCursor(visible: true, x: 2, y: 1);
 		Assert:isTrue(r:cursorVisible);
 	}
 
 	Function is testPanelScrollbarsAndTextAreaCursor(){
-		local FocusTarget is ft: FocusTarget(initial: true);
+		local FocusTarget is ft: (initial: true);
 		ft:focused: true;
-		local TextArea is ta: TextArea(
+		local TextArea is ta: (
 			value: "line1\nline2\nline3\nline4\nline5\nline6\nline7\nline8",
 			focusTarget: ft
 		);
-		local Panel is panel: Panel(
+		local Panel is panel: (
 			border: true,
 			padding: 0,
 			scrollable: true,
 			child: ta
 		);
-		local TheoBuffer is buf: TheoBuffer(width: 12, height: 6);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 12, height: 6);
+		local TheoRenderer is renderer: ();
 		panel:layout(x: 0, y: 0, w: 12, h: 6);
 		panel:paint(buf: buf, renderer: renderer);
 
@@ -78,11 +64,11 @@ Class of SpecUnitTest is TestTheoBuffer{
 		Assert:areEqualInt(240, buf:cellAt(x: 10, y: 4):fg:c1);
 
 		# Custom ASCII scrollbar chars and colors + horizontal scrollbar
-		local TextArea is wideTa: TextArea(
+		local TextArea is wideTa: (
 			value: "0123456789abcdef\nrow2",
 			focusTarget: ft
 		);
-		local Panel is customPanel: Panel(
+		local Panel is customPanel: (
 			border: false,
 			padding: 0,
 			scrollable: true,
@@ -109,25 +95,25 @@ Class of SpecUnitTest is TestTheoBuffer{
 	}
 
 	Function is testMouseClickHoverAndWheel(){
-		local FocusTarget is taFocus: FocusTarget(initial: true);
+		local FocusTarget is taFocus: (initial: true);
 		taFocus:focused: true;
-		local FocusTarget is btnFocus: FocusTarget();
+		local FocusTarget is btnFocus: ();
 		local Boolean is clicked: false;
-		local TextArea is ta: TextArea(
+		local TextArea is ta: (
 			value: "hello\n\tworld\nline3\nline4\nline5\nline6",
 			focusTarget: taFocus
 		);
-		local Button is btn: Button(
+		local Button is btn: (
 			label: ' Save ',
 			focusTarget: btnFocus,
 			onClick: { clicked: true; }
 		);
-		local Row is root: Row(
+		local Row is root: (
 			gap: 1,
 			children: Array([btn])
 		);
-		local TheoBuffer is buf: TheoBuffer(width: 20, height: 6);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 20, height: 6);
+		local TheoRenderer is renderer: ();
 
 		# Test Button hover and click
 		root:layout(x: 0, y: 0, w: 20, h: 1);
@@ -160,11 +146,11 @@ Class of SpecUnitTest is TestTheoBuffer{
 	}
 
 	Function is testCodeTextAreaSyntaxHighlightingAndOffscreenState(){
-		local TheoRenderer is renderer: TheoRenderer();
-		local TheoBuffer is buf: TheoBuffer(width: 40, height: 3);
+		local TheoRenderer is renderer: ();
+		local TheoBuffer is buf: (width: 40, height: 3);
 
 		# 1. JSON with warm default theme (key=179, string=180, number=215, boolean=202)
-		local CodeTextArea is jsonTa: CodeTextArea(
+		local CodeTextArea is jsonTa: (
 			value: "{\"name\": \"theo\", \"n\": 42, \"ok\": true}",
 			filePath: 'config.json'
 		);
@@ -177,7 +163,7 @@ Class of SpecUnitTest is TestTheoBuffer{
 
 		# 2. Spec highlighting (keyword=208, type=214, comment=137)
 		buf:clear();
-		local CodeTextArea is specTa: CodeTextArea(
+		local CodeTextArea is specTa: (
 			value: "Class is Foo\n# comment",
 			filePath: 'Foo.spec'
 		);
@@ -189,8 +175,8 @@ Class of SpecUnitTest is TestTheoBuffer{
 
 		# 3. Off-screen C block comment scrolled past line 0, plus custom SyntaxTheme
 		buf:clear();
-		local SyntaxTheme is customTheme: SyntaxTheme(comment: TheoColor:ansi(code: 100), keyword: TheoColor:ansi(code: 111));
-		local CodeTextArea is cTa: CodeTextArea(
+		local SyntaxTheme is customTheme: (comment: TheoColor:ansi(code: 100), keyword: TheoColor:ansi(code: 111));
+		local CodeTextArea is cTa: (
 			value: "/* start\nstill comment\n*/\nint x = 1;",
 			filePath: 'main.c',
 			syntaxTheme: customTheme,
@@ -205,7 +191,7 @@ Class of SpecUnitTest is TestTheoBuffer{
 
 		# 4. Markdown heading and off-screen fenced code block
 		buf:clear();
-		local CodeTextArea is mdTa: CodeTextArea(
+		local CodeTextArea is mdTa: (
 			value: "# Title\n```\ncode\n```",
 			filePath: 'README.md'
 		);
@@ -217,17 +203,17 @@ Class of SpecUnitTest is TestTheoBuffer{
 		Assert:areEqualInt(245, buf:cellAt(x: 0, y: 1):fg:c1);
 
 		# 5. UTF-8 multi-byte characters in Markdown inside scrollable Panel keep scrollbar aligned
-		local CodeTextArea is utfMd: CodeTextArea(
+		local CodeTextArea is utfMd: (
 			value: "Title — sub · item",
 			filePath: 'doc.md'
 		);
-		local Panel is utfPanel: Panel(
+		local Panel is utfPanel: (
 			border: true,
 			padding: 0,
 			scrollable: true,
 			child: utfMd
 		);
-		local TheoBuffer is utfBuf: TheoBuffer(width: 24, height: 5);
+		local TheoBuffer is utfBuf: (width: 24, height: 5);
 		utfPanel:layout(x: 0, y: 0, w: 24, h: 5);
 		utfPanel:paint(buf: utfBuf, renderer: renderer);
 		Assert:areEqualString('—', utfBuf:cellAt(x: 7, y: 1):ch);

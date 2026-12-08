@@ -8,7 +8,7 @@ Class is SuitCanvas{
 		['base', 'sys', as Mem()]
 	];
 
-	held SuitCanvas is EMPTY: SuitCanvas(width: 0, height: 0);
+	held SuitCanvas is EMPTY: (width: 0, height: 0);
 
 	Int is width: 0;
 	Int is height: 0;

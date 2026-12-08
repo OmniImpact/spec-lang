@@ -37,28 +37,28 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	local Function of Boolean is isSysConditionalTarget(CallData is call){
 		if { call:bareProvider:endsWith(suffix: ':sysinternal:Conditional') } then { return true; }
 		local Boolean is ok: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
 				if { n >= 2 && segs:get(index: n - 1) == 'Conditional' && segs:get(index: n - 2) == 'sysinternal' } then {
 					ok: true;
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
 	local Function of Boolean is isSysLoopsTarget(CallData is call){
 		if { call:bareProvider:endsWith(suffix: ':sysinternal:Loops') } then { return true; }
 		local Boolean is ok: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
 				if { n >= 2 && segs:get(index: n - 1) == 'Loops' && segs:get(index: n - 2) == 'sysinternal' } then {
 					ok: true;
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -66,7 +66,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { isSysConditionalTarget(call: call) } then { return true; }
 		if { call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional') } then { return true; }
 		local Boolean is ok: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Unknown: local Function(){ ok: true; },
 			Expression:Ident: local Function(String is tn){
 				if { tn == 'Conditional' || tn == '' || (tn == ':' && call:bareProvider == '') } then { ok: true; }
@@ -74,7 +74,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Conditional' } then { ok: true; }
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -82,7 +82,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { isSysLoopsTarget(call: call) } then { return true; }
 		if { call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') } then { return true; }
 		local Boolean is ok: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Unknown: local Function(){
 				if { call:bareProvider == '' } then { ok: true; }
 			},
@@ -95,7 +95,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			Expression:FieldAccess: local Function(Expression is obj, String is mem){
 				if { mem == 'Loops' } then { ok: true; }
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -106,34 +106,29 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 		if { nm == 'init' } then {
 			local Boolean is isCf: false;
-			match(on: call:target, when: [
+			match call:target when [
 				Expression:Path: local Function([String] is segs){
 					local Int is n: segs:length();
 					if { n >= 2 && segs:get(index: n - 2) == 'sysinternal' && (segs:get(index: n - 1) == 'Conditional' || segs:get(index: n - 1) == 'Loops') } then {
 						isCf: true;
 					}
 				}
-			], default: {});
+			] default {}
 			return isCf;
 		}
 		if { nm == 'branch' && call:args:length() >= 2 } then { return isSysConditionalTarget(call: call); }
 		if { nm == 'if' && call:args:length() >= 2 } then {
 			return isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
 		}
-		if { nm == 'while' && call:args:length() >= 2 } then {
+		if { nm == 'while' && call:args:length() == 2 } then {
 			if { isSysLoopsTarget(call: call) } then { return true; }
-			local Int is nArgs: call:args:length();
-			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: nArgs - 2) && isAnonArg(b: b, call: call, idx: nArgs - 1);
+			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
 		}
 		if { nm == 'repeat' && call:args:length() == 2 } then {
 			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 1);
 		}
 		if { nm == 'until' && call:args:length() == 2 } then {
 			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
-		}
-		if { nm == 'loop' && call:args:length() >= 2 } then {
-			local Int is nArgs: call:args:length();
-			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: nArgs - 2) && isAnonArg(b: b, call: call, idx: nArgs - 1);
 		}
 		if { nm == 'try' && call:args:length() == 2 } then {
 			return isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
@@ -169,10 +164,6 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				LoopCallLowererHelper(cf: :):lowerUntilCall(b: b, call: call);
 				'0'
 			},
-			'loop': {
-				LoopCallLowererHelper(cf: :):lowerLoopCall(b: b, call: call);
-				'0'
-			},
 			'try': { lowerTryCall(b: b, expr: expr, call: call) },
 			else: {
 				local Member is inlM: b:resolveInlineLoopMember(call: call);
@@ -188,7 +179,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	Function of String is lowerCondExpr(IrBuilder is b, Expression is condExpr){
 		local String is condVal: '0';
 		local Boolean is handled: false;
-		match(on: condExpr, when: [
+		match condExpr when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				handled: true;
 				b:pushScope();
@@ -200,14 +191,14 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					}
 					if { !b:blkTerminated } then {
 						local Statement is bs: bd:get(index: bd:length() - 1);
-						match(on: bs, when: [
+						match bs when [
 							Statement:Return: local Function(Expression is re, Boolean is hr){
 								if { hr } then { condVal: b:lowerExpr(expr: re); }
 							},
 							Statement:Expr: local Function(Expression is es){
 								condVal: b:lowerExpr(expr: es);
 							}
-						], default: {});
+						] default {}
 					}
 				}
 				b:popScope();
@@ -222,7 +213,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					);
 				}
 			}
-		], default: {});
+		] default {}
 		if { !handled } then {
 			local IrType is cty: b:irTypeForSem(st: condExpr:getSemType());
 			if { cty == IrType:Ptr } then {
@@ -246,7 +237,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 	Function is lowerBlockExpr(IrBuilder is b, Expression is blkExpr){
 		local Boolean is handled: false;
-		match(on: blkExpr, when: [
+		match blkExpr when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				handled: true;
 				b:pushScope();
@@ -263,7 +254,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					);
 				}
 			}
-		], default: {});
+		] default {}
 		if { !handled } then {
 			local IrType is bty: b:irTypeForSem(st: blkExpr:getSemType());
 			if { bty == IrType:Ptr } then {
@@ -289,13 +280,14 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local String is resVal: '';
 		if { expectedTy != IrType:Void && bd:length() > 0 } then {
 			local Int is lastIdx: bd:length() - 1;
-			while([Int is i: 0], { i < lastIdx && !b:blkTerminated }, {
+			local Int is i: 0;
+			while { i < lastIdx && !b:blkTerminated } {
 				b:lowerStmt(stmt: bd:get(index: i));
 				i++;
-			});
+			}
 			if { !b:blkTerminated } then {
 				local Statement is lastStmt: bd:get(index: lastIdx);
-				match(on: lastStmt, when: [
+				match lastStmt when [
 					Statement:Expr: local Function(Expression is es){
 						local IrType is ety: b:irTypeForSem(st: es:getSemType());
 						if { ety == IrType:Void } then {
@@ -314,9 +306,9 @@ Class of CallLowerer is ControlFlowCallLowerer{
 							b:lowerStmt(stmt: lastStmt);
 						}
 					}
-				], default: {
+				] default {
 					b:lowerStmt(stmt: lastStmt);
-				});
+				}
 			}
 		} else {
 			b:lowerStmts(stmts: bd);
@@ -327,7 +319,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	Function of String is lowerBlockExprVal(IrBuilder is b, Expression is blkExpr, IrType is expectedTy){
 		local String is resVal: '';
 		local Boolean is handled: false;
-		match(on: blkExpr, when: [
+		match blkExpr when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				handled: true;
 				b:pushScope();
@@ -344,7 +336,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					);
 				}
 			}
-		], default: {});
+		] default {}
 		if { !handled } then {
 			local IrType is bty: b:irTypeForSem(st: blkExpr:getSemType());
 			local String is bv: b:lowerExpr(expr: blkExpr);
@@ -364,7 +356,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local NamedArg is finallyNa: thenNa;
 		times call:args:length() { (Int is ai)
 			local NamedArg is na: call:args:get(index: ai);
-			match(on: na:name, when: [
+			match na:name when [
 				'check': { condNa: na; },
 				'then': { thenNa: na; },
 				'finally': {
@@ -381,7 +373,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 						finallyNa: na;
 					}
 				}
-			]);
+			]
 		}
 		local IrType is resTy: b:irTypeForSem(st: expr:getSemType());
 		local Boolean is yieldVal: resTy != IrType:Void && hasElse;
@@ -514,7 +506,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local String is errPtr: b:nextTmp();
 		b:emit(inst: IrInst:IrCast(dst: errPtr, val: errAddr, fromType: IrType:I64, toType: IrType:Ptr));
 		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Ptr, callee: 'spec_claim_pool', argTypes: [IrType:Ptr], args: [errPtr]));
-		match(on: guardNa:value, when: [
+		match guardNa:value when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				if { ps:length() > 0 } then {
 					local Parameter is p: ps:get(index: 0);
@@ -523,7 +515,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					b:emitAllocaInit(slot: slot, ty: IrType:Ptr, val: errPtr);
 				}
 			}
-		], default: {});
+		] default {}
 		local String is guardVal: '';
 		if { yieldVal } then {
 			b:withInlineReturn(slot: resSlot, endLbl: endLbl, retTy: resTy, body: {

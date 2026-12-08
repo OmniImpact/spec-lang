@@ -18,20 +18,20 @@ Class of SuitView is DocTabsHost{
 		['spectoolkit', 'view', [BrowserWorkers, LintAnalysisTabView, SearchResultsTabView, TestRunnerTabView]]
 	];
 
-	BrowserViewModel is vm: BrowserViewModel();
-	SuitApp is app: SuitApp();
-	Theme is theme: Theme();
-	BrowserWorkers is workers: BrowserWorkers();
-	TabContainer is docTabs: TabContainer();
-	BoolEmitter is tintColorEmojiEmitter: BoolEmitter(initial: true);
+	BrowserViewModel is vm: ();
+	SuitApp is app: ();
+	Theme is theme: ();
+	BrowserWorkers is workers: ();
+	TabContainer is docTabs: ();
+	BoolEmitter is tintColorEmojiEmitter: (initial: true);
 
 	Array of DocTabState is renderedTabs: Array();
 	Array of Node is renderedPages: Array();
 	Array of MarkdownView is renderedMdViews: Array();
-	MarkdownView is dummyMd: MarkdownView();
+	MarkdownView is dummyMd: ();
 
 	## Configures the [TabContainer] and binds it to [vm], [app], and [theme].
-	Function of TabContainer is build(BrowserViewModel is vm, SuitApp is app, Theme is theme, BrowserWorkers is workers: BrowserWorkers()){
+	Function of TabContainer is build(BrowserViewModel is vm, SuitApp is app, Theme is theme, BrowserWorkers is workers: ()){
 		:vm: vm;
 		:app: app;
 		:theme: theme;
@@ -111,7 +111,7 @@ Class of SuitView is DocTabsHost{
 			return tp;
 		}
 
-		local MarkdownView is mv: MarkdownView(
+		local MarkdownView is mv: (
 			markdown: st:markdown,
 			markdownTheme: MarkdownTheme(),
 			scrollable: true,

@@ -5,9 +5,8 @@ Class of SpecUnitTest is TestSpeclint{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'tooling', 'lint', [Linter, LintIssue, LintRule]],
+		['base', 'tooling', 'lint', [Linter, LintIssue]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', ProgramNode],
@@ -19,12 +18,12 @@ Class of SpecUnitTest is TestSpeclint{
 	## @param src: The fixture source.
 	## @return: The issues the standards walk found.
 	Function of [LintIssue] is lintSource(String is src){
-		local Lexer is lexer: Lexer(source: src);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: src);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: 'fixture.spec');
 		local ProgramNode is program: parser:parseProgram();
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		return linter:lint(source: src, program: program);
 	}
 
@@ -120,7 +119,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testModularRuleDiscovery(){
-		local Linter is linter: Linter:init();
+		local Linter is linter: ();
 		Assert:isTrue(linter:rules:length() >= 8);
 	}
 

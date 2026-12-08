@@ -184,9 +184,9 @@ Class is SpecUnitBatchRunner{
 
 	local Function of Boolean is allPresent(String is text, [String] is expect){
 		local Boolean is ok: true;
-		each(list: expect, action: local Function(String is needle){
+		each expect { (String is needle)
 			if { !text:contains(needle: needle) } then { ok: false; }
-		});
+		}
 		return ok;
 	}
 
@@ -356,7 +356,7 @@ Class is SpecUnitBatchRunner{
 		local String is effectiveSpecBin: if({ specBin != '' }, { specBin }, { resolveSpecBin(root: root) });
 		local Array of String is effectiveDirs: resolveSourceDirs(root: root);
 		local String is srcDirFlags: buildSourceDirFlags(dirs: effectiveDirs);
-		local SpecUnitSuiteOutcome is outcome: SpecUnitSuiteOutcome(path: item:path, kind: item:kind);
+		local SpecUnitSuiteOutcome is outcome: (path: item:path, kind: item:kind);
 
 		if { item:kind == SpecUnitProtocol:KIND_NEGATIVE || item:kind == SpecUnitProtocol:KIND_NEGATIVE_CASE } then {
 			local String is src: '';
@@ -437,7 +437,7 @@ Class is SpecUnitBatchRunner{
 		local Array of String is effectiveDirs: resolveSourceDirs(root: root);
 		local String is srcDirsEnv: joinSourceDirsEnv(dirs: effectiveDirs);
 		local SpecUnitSuiteWork is item: ready:item;
-		local SpecUnitSuiteOutcome is outcome: SpecUnitSuiteOutcome(path: item:path, kind: item:kind);
+		local SpecUnitSuiteOutcome is outcome: (path: item:path, kind: item:kind);
 		local String is bin: ready:binPath;
 		local String is runOut: "{{bin}}.out";
 		local String is reportPath: "{{bin}}.report";
@@ -539,17 +539,17 @@ Class is SpecUnitBatchRunner{
 		if { threads < 1 } then { threads: 1; }
 		if { threads > total } then { threads: total; }
 
-		local SpinLock is qLock: SpinLock();
+		local SpinLock is qLock: ();
 		local Array of SpecUnitReadyRun is readyRuns: Array();
 		local Array of Int is nextIdxBox: Array([0]);
 		local Array of Int is activeBox: Array([0]);
 
-		local ReadOnly of Array of SpecUnitSuiteWork is roSuites: ReadOnly(value: suites);
-		local ReadOnly of SpecUnitBatchListener is roListener: ReadOnly(value: listener);
-		local ReadOnly of SpinLock is roQLock: ReadOnly(value: qLock);
-		local ReadOnly of Array of SpecUnitReadyRun is roReady: ReadOnly(value: readyRuns);
-		local ReadOnly of Array of Int is roNextIdx: ReadOnly(value: nextIdxBox);
-		local ReadOnly of Array of Int is roActive: ReadOnly(value: activeBox);
+		local ReadOnly of Array of SpecUnitSuiteWork is roSuites: (value: suites);
+		local ReadOnly of SpecUnitBatchListener is roListener: (value: listener);
+		local ReadOnly of SpinLock is roQLock: (value: qLock);
+		local ReadOnly of Array of SpecUnitReadyRun is roReady: (value: readyRuns);
+		local ReadOnly of Array of Int is roNextIdx: (value: nextIdxBox);
+		local ReadOnly of Array of Int is roActive: (value: activeBox);
 
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
@@ -557,7 +557,7 @@ Class is SpecUnitBatchRunner{
 				local Array of Task is workers: Array();
 				times threads { (Int is _ti)
 					local Task is wt: runScope:spawn(task: local Function(){
-						local SpecUnitBatchRunner is wRunner: SpecUnitBatchRunner();
+						local SpecUnitBatchRunner is wRunner: ();
 						local Array of SpecUnitSuiteWork is wSuites: roSuites:get();
 						local SpecUnitBatchListener is wListener: roListener:get();
 						local SpinLock is ql: roQLock:get();
@@ -569,7 +569,7 @@ Class is SpecUnitBatchRunner{
 							if { wListener:isCancelled() } then {
 								wKeep: false;
 							} else {
-								local SpecUnitReadyRun is rItem: SpecUnitReadyRun();
+								local SpecUnitReadyRun is rItem: ();
 								local Int is cIdx: -1;
 								local Boolean is waitPending: false;
 

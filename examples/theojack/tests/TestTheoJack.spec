@@ -17,12 +17,12 @@ Class of SpecUnitTest is TestTheoJack{
 		local Boolean is quitCalled: false;
 		local Boolean is rulesOpened: false;
 		local Boolean is optionsOpened: false;
-		local HomeViewModel is vm: HomeViewModel(
+		local HomeViewModel is vm: (
 			onOpenRules: { rulesOpened: true; },
 			onOpenOptions: { optionsOpened: true; },
 			onQuit: { quitCalled: true; }
 		);
-		local HomeFrame is home: HomeFrame(vm: vm);
+		local HomeFrame is home: (vm: vm);
 		local [FocusTarget] is fts: [home:playFocus, home:rulesFocus, home:optionsFocus, home:aboutFocus, home:quitFocus, home:aboutCloseFocus];
 		times fts:length() { (Int is i)
 			fts:get(index: i):bindOwner(handler: local Function(Any is _t){
@@ -31,9 +31,9 @@ Class of SpecUnitTest is TestTheoJack{
 				}
 			});
 		}
-		local TheoScreen is scr: TheoScreen(root: home);
-		local TheoBuffer is buf: TheoBuffer(width: 80, height: 24);
-		local TheoRenderer is ren: TheoRenderer();
+		local TheoScreen is scr: (root: home);
+		local TheoBuffer is buf: (width: 80, height: 24);
+		local TheoRenderer is ren: ();
 
 		home:layout(x: 0, y: 0, w: 80, h: 24);
 		home:paint(buf: buf, renderer: ren);
@@ -82,18 +82,18 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testCardRenderingAndOptionsPersistence(){
-		local OptionsStorage is defaultStorage: OptionsStorage();
+		local OptionsStorage is defaultStorage: ();
 		Assert:isTrue(defaultStorage:filePath:endsWith(suffix: '/theojack/options.json'));
 
 		local String is tmpPath: "/tmp/theojack_opts_{{getPid()}}.json";
 		if { fileExists(path: tmpPath) } then { fileRemove(path: tmpPath); }
-		local OptionsStorage is storage: OptionsStorage(filePath: tmpPath);
+		local OptionsStorage is storage: (filePath: tmpPath);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:WIREFRAME);
 
-		local HomeViewModel is hvm: HomeViewModel();
-		local HomeFrame is home: HomeFrame(vm: hvm);
-		local TheoScreen is scr: TheoScreen(root: home);
-		local OptionsViewModel is ovm: OptionsViewModel(
+		local HomeViewModel is hvm: ();
+		local HomeFrame is home: (vm: hvm);
+		local TheoScreen is scr: (root: home);
+		local OptionsViewModel is ovm: (
 			storage: storage,
 			initialStyle: hvm:cardStyle:current(),
 			initialAmount: storage:startingAmount,
@@ -104,7 +104,7 @@ Class of SpecUnitTest is TestTheoJack{
 				scr:pop();
 			}
 		);
-		local OptionsFrame is opts: OptionsFrame(vm: ovm);
+		local OptionsFrame is opts: (vm: ovm);
 		scr:push(frame: opts);
 		Assert:areEqualInt(2, scr:stack:length());
 
@@ -123,8 +123,8 @@ Class of SpecUnitTest is TestTheoJack{
 
 		ovm:selectAmountText(raw: '1250');
 		ovm:selectRounds(next: 20);
-		local TheoBuffer is buf: TheoBuffer(width: 80, height: 24);
-		local TheoRenderer is ren: TheoRenderer();
+		local TheoBuffer is buf: (width: 80, height: 24);
+		local TheoRenderer is ren: ();
 		opts:layout(x: 0, y: 0, w: 80, h: 24);
 		opts:paint(buf: buf, renderer: ren);
 
@@ -137,7 +137,7 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:areEqualInt(20, storage:numRounds);
 
 		# Card 10 of Diamonds renders without shifting border
-		local CardView is tenDia: CardView(card: Card(rank: Rank:TEN, suit: Suit:DIAMONDS), style: CardStyle:BLACK);
+		local CardView is tenDia: (card: Card(rank: Rank:TEN, suit: Suit:DIAMONDS), style: CardStyle:BLACK);
 		tenDia:layout(x: 0, y: 0, w: 11, h: 7);
 		buf:clear();
 		tenDia:paint(buf: buf, renderer: ren);
@@ -151,18 +151,18 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testRulesScreenLoadsJsonAndScrolls(){
-		local HomeFrame is home: HomeFrame();
-		local TheoScreen is scr: TheoScreen(root: home);
-		local RulesViewModel is rvm: RulesViewModel(
+		local HomeFrame is home: ();
+		local TheoScreen is scr: (root: home);
+		local RulesViewModel is rvm: (
 			cardStyle: CardStyle:METALLIC,
 			onDone: { scr:pop(); }
 		);
-		local RulesFrame is rules: RulesFrame(vm: rvm);
+		local RulesFrame is rules: (vm: rvm);
 		scr:push(frame: rules);
 		Assert:areEqualInt(2, scr:stack:length());
 
-		local TheoBuffer is buf: TheoBuffer(width: 80, height: 20);
-		local TheoRenderer is ren: TheoRenderer();
+		local TheoBuffer is buf: (width: 80, height: 20);
+		local TheoRenderer is ren: ();
 		rules:layout(x: 0, y: 0, w: 80, h: 20);
 		rules:paint(buf: buf, renderer: ren);
 
@@ -177,7 +177,7 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testMatchEndsWithSummaryThenResets(){
-		local GameViewModel is gvm: GameViewModel(startingAmount: 500, maxRounds: 1);
+		local GameViewModel is gvm: (startingAmount: 500, maxRounds: 1);
 		gvm:deal();
 		if { gvm:game:phase == GamePhase:PLAYER_TURN } then {
 			gvm:stand();
@@ -198,7 +198,7 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testDeckReshufflesBetweenRoundsNotMidRound(){
-		local BlackjackGame is game: BlackjackGame(startingAmount: 100000, maxRounds: 1000);
+		local BlackjackGame is game: (startingAmount: 100000, maxRounds: 1000);
 		times 40 { (Int is _r)
 			game:deal();
 			if { game:phase == GamePhase:PLAYER_TURN } then {
@@ -213,17 +213,18 @@ Class of SpecUnitTest is TestTheoJack{
 				labels:push(item: game:dealerHand:cards:get(index: di):label());
 			}
 			times labels:length() { (Int is a)
-				while([Int is b: a + 1], { b < labels:length() }, {
+				local Int is b: a + 1;
+				while { b < labels:length() } {
 					Assert:isFalse(labels:get(index: a) == labels:get(index: b));
 					b++;
-				});
+				}
 			}
 			game:nextRound();
 		}
 	}
 
 	Function is testGamePlayDealStandAndWinLoseOverlay(){
-		local Hand is h: Hand();
+		local Hand is h: ();
 		h:add(card: Card(rank: Rank:ACE, suit: Suit:SPADES));
 		h:add(card: Card(rank: Rank:KING, suit: Suit:HEARTS));
 		Assert:areEqualInt(21, h:score());
@@ -231,18 +232,18 @@ Class of SpecUnitTest is TestTheoJack{
 		h:add(card: Card(rank: Rank:FIVE, suit: Suit:CLUBS));
 		Assert:areEqualInt(16, h:score());
 
-		local HomeFrame is home: HomeFrame();
-		local TheoScreen is scr: TheoScreen(root: home);
-		local GameViewModel is gvm: GameViewModel(
+		local HomeFrame is home: ();
+		local TheoScreen is scr: (root: home);
+		local GameViewModel is gvm: (
 			startingAmount: 500,
 			maxRounds: 5,
 			cardStyle: CardStyle:BLACK,
 			onHome: { scr:pop(); }
 		);
-		local GameFrame is gf: GameFrame(vm: gvm);
+		local GameFrame is gf: (vm: gvm);
 		scr:push(frame: gf);
-		local TheoBuffer is buf: TheoBuffer(width: 80, height: 24);
-		local TheoRenderer is ren: TheoRenderer();
+		local TheoBuffer is buf: (width: 80, height: 24);
+		local TheoRenderer is ren: ();
 		gf:layout(x: 0, y: 0, w: 80, h: 24);
 		gf:paint(buf: buf, renderer: ren);
 

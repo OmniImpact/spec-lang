@@ -11,7 +11,7 @@ Class of Widget is Center{
 	Widget is child;
 
 	## Initializes a new [Center] instance with [child].
-	replace Function is init(Widget is child: Widget()){
+	replace Function is init(Widget is child: ()){
 		:child: child;
 	}
 

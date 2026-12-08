@@ -79,8 +79,8 @@ Class is AssertHelper{
 	}
 
 	Function of CheckRecord is runSnippetCheck(String is source, String is expect, Boolean is expectZeroExit){
-		local Process is proc: Process:init();
-		local File is files: File:init();
+		local Process is proc: ();
+		local File is files: ();
 		local String is stem: :nextStem();
 		local String is tmp: :workPath(suffix: '.spec', stem: stem);
 		local String is targetBin: :workPath(suffix: :resolveExeSuffix(), stem: stem);
@@ -104,6 +104,6 @@ Class is AssertHelper{
 		local Boolean is ok: cStatus == 0 && statusOk && rOut:contains(needle: expect);
 		local String is kindLabel: if({ expectZeroExit }, { 'success' }, { 'error' });
 		local String is msg: 'expected run ' . kindLabel . ' containing \'' . expect . '\', compile ' . (cStatus as String) . ', exit ' . (rStatus as String) . ', got: ' . rOut;
-		return CheckRecord:init(ok: ok, msg: msg);
+		return CheckRecord(ok: ok, msg: msg);
 	}
 }

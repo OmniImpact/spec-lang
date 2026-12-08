@@ -12,13 +12,13 @@ Class of DropdownBase is ColorDropdown{
 		['base', 'scrap', [DropdownBase, Slider]]
 	];
 
-	Color is color: Color(r: 95, g: 118, b: 141, a: 255);
+	Color is color: (r: 95, g: 118, b: 141, a: 255);
 	Function is onChange: local Function(Color is next){};
 
-	local Slider is rSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
-	local Slider is gSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
-	local Slider is bSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
-	local Slider is aSlider: Slider(minVal: 0.0, maxVal: 255.0, step: 1.0);
+	local Slider is rSlider: (minVal: 0.0, maxVal: 255.0, step: 1.0);
+	local Slider is gSlider: (minVal: 0.0, maxVal: 255.0, step: 1.0);
+	local Slider is bSlider: (minVal: 0.0, maxVal: 255.0, step: 1.0);
+	local Slider is aSlider: (minVal: 0.0, maxVal: 255.0, step: 1.0);
 
 	## Initializes a new [ColorDropdown] instance with [color].
 	replace Function is init(

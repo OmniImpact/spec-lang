@@ -219,7 +219,8 @@ Class is SpecEditStrings{
 	held Function of String is baseName(String is path, String is fallback: ''){
 		local Int is len: path:length();
 		Conditional:if({ len == 0 }, { return fallback; });
-		Loops:while([Int is i: len - 1], { i >= 0 }, {
+		local Int is i: len - 1;
+		Loops:while({ i >= 0 }, {
 			local Int is b: path:byteAt(index: i);
 			Conditional:if({ b == 47 || b == 92 }, {
 				local String is tail: path:substring(start: i + 1, end: len);

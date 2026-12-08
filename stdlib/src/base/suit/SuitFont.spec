@@ -9,7 +9,7 @@ Class is SuitFont{
 		['base', 'sys', [as File(), Font]]
 	];
 
-	Font is native: Font();
+	Font is native: ();
 
 	## Loads a `.ttf`/`.otf` font from [path].
 	Function of Boolean is load(String is path){

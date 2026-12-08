@@ -17,7 +17,7 @@ Class is SuitWindow{
 	Int is height: 600;
 	Boolean is decorated: true;
 	Boolean is useVulkan: false;
-	Window is native: Window();
+	Window is native: ();
 	Int is evBufAddr: 0;
 
 	## Opens the native window; returns `true` on success.

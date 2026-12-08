@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestSuitLayers{
 	];
 
 	Function is testInputQueueFifoAndDrain(){
-		local InputQueue is q: InputQueue();
+		local InputQueue is q: ();
 		q:push(ev: InputEvent:PointerMotion(x: 10, y: 20));
 		q:push(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 30, y: 40));
 		Assert:areEqualInt(2, q:length());
@@ -22,8 +22,8 @@ Class of SpecUnitTest is TestSuitLayers{
 	}
 
 	Function is testLayerBufferSwapAndThreeLayerComposition(){
-		local LayerCompositor is comp: LayerCompositor();
-		local SuitCanvas is target: SuitCanvas(width: 20, height: 20);
+		local LayerCompositor is comp: ();
+		local SuitCanvas is target: (width: 20, height: 20);
 		target:clear(color: 0);
 
 		# Layer 1: solid blue (0xFF0000FF)
@@ -63,8 +63,8 @@ Class of SpecUnitTest is TestSuitLayers{
 	}
 
 	Function is testVulkanLayerReacquireAfterDispose(){
-		local LayerCompositor is comp: LayerCompositor();
-		local SuitCanvas is target: SuitCanvas(width: 100, height: 80);
+		local LayerCompositor is comp: ();
+		local SuitCanvas is target: (width: 100, height: 80);
 		target:clear(color: 0);
 
 		# Simulate starting on a non-Vulkan route where vulkanLayer is disposed on frame 1
@@ -85,7 +85,7 @@ Class of SpecUnitTest is TestSuitLayers{
 	}
 
 	Function is testSuitAppHeadlessMultiThreadLoop(){
-		local SuitApp is app: SuitApp(width: 120, height: 80);
+		local SuitApp is app: (width: 120, height: 80);
 		app:hasVulkan: true;
 		app:hasOverlay: true;
 		local Int is uiCount: 0;

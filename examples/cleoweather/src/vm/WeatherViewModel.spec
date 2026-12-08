@@ -16,11 +16,11 @@ Class is WeatherViewModel{
 	Int is selectedCityIdx: -1;
 	Int is httpStatusCode: 0;
 	String is fetchError: '';
-	ForecastReport is report: ForecastReport();
-	local ForecastParser is parser: ForecastParser();
+	ForecastReport is report: ();
+	local ForecastParser is parser: ();
 
 	replace Function is init(String is locationsPath: 'locations.json'){
-		local LocationLoader is loader: LocationLoader(filePath: locationsPath);
+		local LocationLoader is loader: (filePath: locationsPath);
 		states: loader:loadStates();
 		if { states:length() > 0 } then {
 			selectedStateIdx: 0;
@@ -73,7 +73,8 @@ Class is WeatherViewModel{
 			selectedCityIdx: 0;
 			return true;
 		}
-		while([Int is i: 0], { i < states:length() }, {
+		local Int is i: 0;
+		while { i < states:length() } {
 			local StateGroup is st: states:get(index: i);
 			if { st:code:toLower() == q || st:name:toLower() == q } then {
 				selectedStateIdx: i;
@@ -81,7 +82,7 @@ Class is WeatherViewModel{
 				return true;
 			}
 			i++;
-		});
+		}
 		return false;
 	}
 
@@ -95,13 +96,14 @@ Class is WeatherViewModel{
 			selectedCityIdx: idx;
 			return true;
 		}
-		while([Int is i: 0], { i < st:cities:length() }, {
+		local Int is i: 0;
+		while { i < st:cities:length() } {
 			if { st:cities:get(index: i):name:toLower() == q } then {
 				selectedCityIdx: i;
 				return true;
 			}
 			i++;
-		});
+		}
 		return false;
 	}
 

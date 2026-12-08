@@ -9,14 +9,14 @@ Class is NavRoute{
 	];
 
 	String is name: '';
-	Node is child: Node();
+	Node is child: ();
 	Function of Node is builder: local Function of Node(){ return Node(); };
 	Boolean is isLazy: false;
 	Boolean is keepAlive: false;
 	Boolean is mounted: false;
 
 	## Initializes a new [NavRoute] instance with [name], [child].
-	replace Function is init(String is name: '', Node is child: Node()){
+	replace Function is init(String is name: '', Node is child: ()){
 		:name: name;
 		:child: child;
 		isLazy: false;

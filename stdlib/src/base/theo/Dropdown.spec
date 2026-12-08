@@ -12,7 +12,7 @@ Class of Widget is Dropdown{
 	[String] is options: [];
 	Int is selectedIdx: 0;
 	Int is width: 0;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	Function is onSelect: local Function(String is _val){};
 	Boolean is hovered: false;
 	[Frame] is hostFrames: [];
@@ -59,15 +59,15 @@ Class of Widget is Dropdown{
 		local String is selName: TheoBind:text(owner: :, prop: selected, slot: 'selected', onUpdate: local Function(String is nextName){
 			selectByName(name: nextName);
 		});
-		match(on: selectedIdx, when: [
+		match selectedIdx when [
 			Int: local Function(Int is _i){},
 			IntEmitter: local Function(IntEmitter is em){
 				syncSelectedOut: local Function(Int is idx, String is _val){
 					runMuted(action: { em:emit(value: idx); });
 				};
 			}
-		]);
-		match(on: selected, when: [
+		]
+		match selected when [
 			String: local Function(String is _s){},
 			TextEmitter: local Function(TextEmitter is em){
 				local Function is prevSync: syncSelectedOut;
@@ -76,7 +76,7 @@ Class of Widget is Dropdown{
 					runMuted(action: { em:emit(value: val); });
 				};
 			}
-		]);
+		]
 		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
 			setVisible(next: next);
 		});
@@ -96,8 +96,8 @@ Class of Widget is Dropdown{
 			}
 		}
 
-		local FocusTarget is listFocus: FocusTarget(initial: true);
-		local ListView is lv: ListView(
+		local FocusTarget is listFocus: (initial: true);
+		local ListView is lv: (
 			items: options,
 			focusTarget: listFocus,
 			onActivate: local Function(String is chosen){
@@ -116,10 +116,10 @@ Class of Widget is Dropdown{
 			padY: 0,
 			child: lv
 		);
-		local Surface is surf: Surface(
+		local Surface is surf: (
 			child: box
 		);
-		local Overlay is ov: Overlay(
+		local Overlay is ov: (
 			closeOnEsc: true,
 			closeOnBackdrop: true,
 			content: surf
@@ -154,7 +154,7 @@ Class of Widget is Dropdown{
 		Function is onSelect: local Function(String is _val){},
 		Boolean | BoolEmitter is visible: true
 	){
-		local Dropdown is dd: Dropdown(
+		local Dropdown is dd: (
 			host: host,
 			options: options:current(),
 			selectedIdx: selectedIdx,

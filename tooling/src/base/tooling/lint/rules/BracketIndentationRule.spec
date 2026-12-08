@@ -25,7 +25,7 @@ Class of LintRule is BracketIndentationRule{
 		local [Int] is openTabs: [];
 		local [Int] is openLines: [];
 		local [String] is openChars: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Array of String is srcLines: source:lines();
 
 		srcLines:each(action: local Function(String is line){

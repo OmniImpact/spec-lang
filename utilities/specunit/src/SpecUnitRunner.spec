@@ -13,14 +13,9 @@ Class is SpecUnitRunner{
 		['base', 'tooling', 'unit', SpecUnitProtocol],
 		['specunit', [SpecUnitState, TestResult, CheckRecord]],
 		['base', 'core', SpecError],
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', CleoWidth],
 		['base', 'cleo', as CleoWidth()],
-		['base', 'cleo', BorderStyle],
-		['base', 'cleo', TitlePlacement],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Ansi()],
@@ -149,7 +144,7 @@ Class is SpecUnitRunner{
 	##
 	## @param name: The "ClassName.methodName" identity.
 	Function is beginTest(String is name){
-		local TestResult is r: TestResult:init(testName: name);
+		local TestResult is r: (testName: name);
 		r:startedAtMs: clockMs();
 		r:checksBefore: SpecUnitState:checks:length();
 		SpecUnitState:results:add(item: r);
@@ -204,13 +199,13 @@ Class is SpecUnitRunner{
 			local String is buf: '';
 			SpecUnitState:results:each(action: local Function(TestResult is r){
 				local String is joinedFail: '';
-				each(list: r:failures, action: local Function(String is f){
+				each r:failures { (String is f)
 					if { joinedFail == '' } then {
 						joinedFail: f;
 					} else {
 						joinedFail: "{{joinedFail}}\n{{f}}";
 					}
-				});
+				}
 				local String is pFlag: if(check: { r:passed }, then: { SpecUnitProtocol:FLAG_PASS }, else: { SpecUnitProtocol:FLAG_FAIL });
 				buf: "{{buf}}{{SpecUnitProtocol:RECORD_CASE}}\t{{pFlag}}\t{{r:durationMs}}\t{{escapeReportField(s: r:name)}}\t{{escapeReportField(s: joinedFail)}}\n";
 			});
@@ -228,9 +223,9 @@ Class is SpecUnitRunner{
 			local CleoColor is c: if(check: { r:passed }, then: { CleoColor:ansi(code: 114) }, else: { CleoColor:ansi(code: 203) });
 			rSec:addLine(text: status . ' ' . r:name, color: c, rightText: (r:durationMs as String) . 'ms');
 			if { !r:passed } then {
-				each(list: r:failures, action: local Function(String is f){
+				each r:failures { (String is f)
 					rSec:addLine(text: '       - ' . f, color: CleoColor:ansi(code: 203), wrap: true);
-				});
+				}
 			}
 		});
 		local String is verdict: if(check: { failed == 0 }, then: { 'ALL PASSED' }, else: { 'FAILED' });

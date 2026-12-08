@@ -5,20 +5,20 @@ Class of SpecUnitTest is TestHttpServer{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'struct', Array],
-		['base', 'net', [Http, HttpServer, HttpRequest, HttpResponse, HttpError]],
+		['base', 'net', [Http, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
 	];
 
 	Function is testHttpServerGetPostAndTraversalGuard(){
-		local HttpServer is srv: HttpServer:init(timeoutMs: 5000);
+		local HttpServer is srv: (timeoutMs: 5000);
 		srv:route(method: 'GET', path: '/ping', handler: local Function of HttpResponse(HttpRequest is _req){
-			local HttpResponse is r: HttpResponse:init(status: 200, statusText: 'OK', body: 'pong');
+			local HttpResponse is r: (status: 200, statusText: 'OK', body: 'pong');
 			r:headers:set(key: 'Content-Type', value: 'text/plain');
 			return r;
 		});
 		srv:route(method: 'POST', path: '/echo', handler: local Function of HttpResponse(HttpRequest is req){
-			return HttpResponse:init(status: 201, statusText: 'Created', body: 'echo:' . req:body);
+			return HttpResponse(status: 201, statusText: 'Created', body: 'echo:' . req:body);
 		});
 
 		# Traversal rejection on staticFileResponse
@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestHttpServer{
 		local Int is stPost: 0;
 		local String is bodyPost: '';
 
-		local ReadOnly of HttpServer is roSrv: ReadOnly(value: srv);
+		local ReadOnly of HttpServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
@@ -42,7 +42,7 @@ Class of SpecUnitTest is TestHttpServer{
 					roSrv:get():serveOne();
 					roSrv:get():serveOne();
 				});
-				local Http is client: Http:init();
+				local Http is client: ();
 				local Task of HttpResponse is t1: client:get(scope: scope, url: 'http://127.0.0.1:' . (port as String) . '/ping');
 				local HttpResponse is r1: t1:await();
 				stGet: r1:status;
@@ -69,15 +69,15 @@ Class of SpecUnitTest is TestHttpServer{
 		]);
 		local Array of Array of Int is certs: Array([Array([48, 3, 2, 1, 1])]);
 
-		local HttpServer is srv: HttpServer:init(timeoutMs: 5000);
+		local HttpServer is srv: (timeoutMs: 5000);
 		srv:route(method: 'GET', path: '/secure', handler: local Function of HttpResponse(HttpRequest is _req){
-			return HttpResponse:init(status: 200, statusText: 'OK', body: 'https-ok');
+			return HttpResponse(status: 200, statusText: 'OK', body: 'https-ok');
 		});
 		Assert:isTrue(srv:listenTls(host: '127.0.0.1', port: 0, certChain: certs, ed25519Seed: seed));
 		local Int is port: srv:localPort();
 
 		local String is rawResp: '';
-		local ReadOnly of HttpServer is roSrv: ReadOnly(value: srv);
+		local ReadOnly of HttpServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
@@ -85,11 +85,11 @@ Class of SpecUnitTest is TestHttpServer{
 					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
-					local TlsClient is cli: TlsClient:init();
-					if({ cli:connect(host: '127.0.0.1', port: port, timeoutMs: 5000, verifyCert: false) }, {
+					local TlsClient is cli: ();
+					if { cli:connect(host: '127.0.0.1', port: port, timeoutMs: 5000, verifyCert: false) } then {
 						cli:sendString(text: "GET /secure HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
 						rawResp: cli:recvAllString();
-					});
+					}
 					cli:close();
 				});
 			}

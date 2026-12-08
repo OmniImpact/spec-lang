@@ -25,7 +25,7 @@ Class is Hand{
 		local Int is aces: 0;
 		times cards:length() { (Int is i)
 			local Rank is r: cards:get(index: i):rank;
-			match(when: [
+			match [
 				{ r == Rank:ACE }: {
 					aces++;
 					total: total + 11;
@@ -36,7 +36,7 @@ Class is Hand{
 				else: {
 					total: total + (r:value() as Int);
 				}
-			]);
+			]
 		}
 		while { total > 21 && aces > 0 } {
 			total: total - 10;

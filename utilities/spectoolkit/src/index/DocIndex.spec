@@ -23,13 +23,13 @@ Class is DocIndex{
 	Map of String is specPathBySymbol: [:];
 	Array of String is packageOrder: Array();
 	Array of String is linkedGuides: Array();
-	FileWatcher is watcher: FileWatcher();
+	FileWatcher is watcher: ();
 	Boolean is watcherActive: false;
-	local DocParser is parser: DocParser();
-	local DocSearcher is searcher: DocSearcher();
-	local DocIndexCache is cache: DocIndexCache();
-	local DocTreeBuilder is treeBuilder: DocTreeBuilder();
-	local DocMarkdownRenderer is renderer: DocMarkdownRenderer();
+	local DocParser is parser: ();
+	local DocSearcher is searcher: ();
+	local DocIndexCache is cache: ();
+	local DocTreeBuilder is treeBuilder: ();
+	local DocMarkdownRenderer is renderer: ();
 
 	local Function of Boolean is isIgnoredDirName(String is name){
 		if { name == '' || name:sStartsWith(prefix: '.') } then { return true; }
@@ -142,7 +142,7 @@ Class is DocIndex{
 		}, {
 			Array()
 		});
-		local DocFileEntry is mdEntry: DocFileEntry(
+		local DocFileEntry is mdEntry: (
 			path: filePath,
 			kind: kind,
 			modifiedNs: info:modifiedNs,

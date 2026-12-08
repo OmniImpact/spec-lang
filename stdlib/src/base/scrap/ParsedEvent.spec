@@ -32,7 +32,7 @@ Class is ParsedEvent{
 
 	## Computes/returns from (`ParsedEvent`) from [ev].
 	held Function of ParsedEvent is from(InputEvent is ev){
-		local ParsedEvent is out: ParsedEvent();
+		local ParsedEvent is out: ();
 		out:kind: ev:ordinal();
 		Conditional:match(on: ev, when: [
 			InputEvent:PointerMotion: local Function(Int is x, Int is y){

@@ -11,7 +11,7 @@ Class of Node is MaterialSwatch{
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
-	Material is material: Material();
+	Material is material: ();
 	Boolean is textPreview: false;
 	Float is minWidthPt: 150.0;
 	Float is minHeightPt: 110.0;
@@ -64,8 +64,8 @@ Class of Node is MaterialSwatch{
 		if { textPreview } then {
 			local Int is sec: material:resolvedEdge():color:toArgb();
 			local Int is textY: bounds:y + px(pt: 30.0 * uiSf);
-			local TextStyleSpec is hSp: TextStyleSpec(sizePercent: 140.0, bold: true, customFill: true, customMaterial: true, material: material);
-			local TextStyleSpec is bSp: TextStyleSpec(sizePercent: 100.0, customFill: true, customMaterial: true, material: material);
+			local TextStyleSpec is hSp: (sizePercent: 140.0, bold: true, customFill: true, customMaterial: true, material: material);
+			local TextStyleSpec is bSp: (sizePercent: 100.0, customFill: true, customMaterial: true, material: material);
 			local Int is hPx: hSp:resolvedPx(sizes: activeTheme:sizes, windowScale: activeScale:factor);
 			local Int is bPx: bSp:resolvedPx(sizes: activeTheme:sizes, windowScale: activeScale:factor);
 

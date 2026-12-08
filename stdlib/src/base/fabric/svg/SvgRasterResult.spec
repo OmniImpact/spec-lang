@@ -9,5 +9,5 @@ Class is SvgRasterResult{
 	];
 
 	String is cacheKey: '';
-	SvgBitmap is bitmap: SvgBitmap();
+	SvgBitmap is bitmap: ();
 }

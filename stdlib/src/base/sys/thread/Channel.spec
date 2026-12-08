@@ -42,7 +42,7 @@ Class is Channel of T{
 
 	## Creates a bounded channel with backpressure capacity [capacity] (`>= 1`).
 	held Function of Channel of T is bounded(Int is capacity){
-		local Channel of T is ch: Channel:init(maxCap: capacity);
+		local Channel of T is ch: (maxCap: capacity);
 		return ch:ensureBounded();
 	}
 

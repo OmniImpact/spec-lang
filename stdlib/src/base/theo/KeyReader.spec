@@ -10,7 +10,7 @@ Class is KeyReader{
 		['base', 'sys', as Mem()]
 	];
 
-	MouseEvent is lastMouse: MouseEvent();
+	MouseEvent is lastMouse: ();
 
 	## Initializes a new [KeyReader] instance.
 	replace Function is init(){

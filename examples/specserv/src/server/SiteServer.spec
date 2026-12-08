@@ -14,7 +14,7 @@ Class is SiteServer{
 		['base', 'sys', 'thread', Channel]
 	];
 
-	SiteConfig is site: SiteConfig();
+	SiteConfig is site: ();
 	Boolean is running: false;
 	Channel of Boolean is stopSignal: Channel:bounded(capacity: 4);
 	Channel of String is logChannel: Channel:bounded(capacity: 256);

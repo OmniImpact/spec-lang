@@ -55,7 +55,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		}
@@ -140,7 +140,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 	}
 
 	local Function is collectStmtLocals(Statement is stmt){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is initExpr, Boolean is hasInit){
 				localNames:set(key: varName, value: '1');
 				if { hasInit } then { collectExprLocals(expr: initExpr); }
@@ -155,11 +155,11 @@ Class of LintRule is UnnecessarySelfColonRule{
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if { hasE } then { collectExprLocals(expr: e); }
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is collectExprLocals(Expression is expr){
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
 				local Int is pi: 0;
 				while { pi < params:length() } {
@@ -181,20 +181,23 @@ Class of LintRule is UnnecessarySelfColonRule{
 				}
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				while([Int is ii: 0], { ii < items:length() }, {
+				local Int is ii: 0;
+				while { ii < items:length() } {
 					collectExprLocals(expr: items:get(index: ii));
 					ii++;
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is ks, [Expression] is vs){
-				while([Int is ki: 0], { ki < ks:length() }, {
+				local Int is ki: 0;
+				while { ki < ks:length() } {
 					collectExprLocals(expr: ks:get(index: ki));
 					ki++;
-				});
-				while([Int is vi: 0], { vi < vs:length() }, {
+				}
+				local Int is vi: 0;
+				while { vi < vs:length() } {
 					collectExprLocals(expr: vs:get(index: vi));
 					vi++;
-				});
+				}
 			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
 				collectExprLocals(expr: l);
@@ -208,84 +211,93 @@ Class of LintRule is UnnecessarySelfColonRule{
 			},
 			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
 				collectExprLocals(expr: inner);
-				while([Int is ai: 0], { ai < args:length() }, {
+				local Int is ai: 0;
+				while { ai < args:length() } {
 					collectExprLocals(expr: args:get(index: ai));
 					ai++;
-				});
+				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function of Boolean is isSelfIdent(Expression is expr){
 		local Boolean is res: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name == ':' } then { res: true; }
 			}
-		], default: {});
+		] default {}
 		return res;
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		local Boolean is prevAsScope: classHasAsScope;
 		classHasAsScope: false;
-		while([Int is ui: 0], { ui < classDef:members:length() }, {
+		local Int is ui: 0;
+		while { ui < classDef:members:length() } {
 			local Member is um: classDef:members:get(index: ui);
 			if { um:name == 'using' && um:hasInit } then {
-				match(on: um:initExpr, when: [
+				match um:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { ii < items:length() }, {
-							match(on: items:get(index: ii), when: [
+						local Int is ii: 0;
+						while { ii < items:length() } {
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
-									while([Int is si: 0], { si < segs:length() }, {
-										match(on: segs:get(index: si), when: [
+									local Int is si: 0;
+									while { si < segs:length() } {
+										match segs:get(index: si) when [
 											Expression:UsingAs: local Function(String is cn, [NamedArg] is _args){
 												if { cn != 'Conditional' } then { classHasAsScope: true; }
 											},
 											Expression:ArrayLit: local Function([Expression] is innerSegs){
-												while([Int is ji: 0], { ji < innerSegs:length() }, {
-													match(on: innerSegs:get(index: ji), when: [
+												local Int is ji: 0;
+												while { ji < innerSegs:length() } {
+													match innerSegs:get(index: ji) when [
 														Expression:UsingAs: local Function(String is cn, [NamedArg] is _args){
 															if { cn != 'Conditional' } then { classHasAsScope: true; }
 														}
-													], default: {});
+													] default {}
 													ji++;
-												});
+												}
 											}
-										], default: {});
+										] default {}
 										si++;
-									});
+									}
 								}
-							], default: {});
+							] default {}
 							ii++;
-						});
+						}
 					}
-				], default: {});
+				] default {}
 			}
 			ui++;
-		});
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		}
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD } then {
 				localNames: Map();
-				while([Int is pi: 0], { pi < m:params:length() }, {
+				local Int is pi: 0;
+				while { pi < m:params:length() } {
 					localNames:set(key: m:params:get(index: pi):name, value: '1');
 					pi++;
-				});
-				while([Int is si: 0], { si < m:body:length() }, {
+				}
+				local Int is si: 0;
+				while { si < m:body:length() } {
 					collectStmtLocals(stmt: m:body:get(index: si));
 					si++;
-				});
-				while([Int is si: 0], { si < m:body:length() }, {
+				}
+				si: 0;
+				while { si < m:body:length() } {
 					checkStatement(stmt: m:body:get(index: si), issues: issues);
 					si++;
-				});
+				}
 			}
 			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 		classHasAsScope: prevAsScope;
 	}
 
@@ -308,7 +320,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		local Int is issueLine: if({ expr:line > 0 }, { expr:line }, { currentLine });
-		match(on: expr, when: [
+		match expr when [
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				if { isSelfIdent(expr: target) && !isCompilerSynthField(name: fieldName) && !localNames:has(key: fieldName) } then {
 					issues:push(item: LintIssue(
@@ -340,7 +352,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 					));
 				});
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

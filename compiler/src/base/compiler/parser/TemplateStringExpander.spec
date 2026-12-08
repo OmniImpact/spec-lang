@@ -15,7 +15,7 @@ Class is TemplateStringExpander{
 		['base', 'iterator']
 	];
 
-	local ErrorText is errText: ErrorText();
+	local ErrorText is errText: ();
 	local Int is unicodeEscEndPos: 0;
 	local Int is holeScanEndPos: 0;
 	local Boolean is holeScanClosed: false;
@@ -111,7 +111,7 @@ Class is TemplateStringExpander{
 		local Array of String is parts: Array();
 		local Int is pos: 0;
 		local Int is rlen: raw:length();
-		local TemplateEscapes is esc: TemplateEscapes();
+		local TemplateEscapes is esc: ();
 		while { pos < rlen } {
 			local String is ch: raw:charAt(index: pos, default: '');
 			pos: pos + 1;
@@ -189,7 +189,7 @@ Class is TemplateStringExpander{
 		local Array of String is litParts: Array();
 		local Array of String is lits: Array();
 		local Array of String is holes: Array();
-		local TemplateEscapes is esc: TemplateEscapes();
+		local TemplateEscapes is esc: ();
 
 		while { sPos < rlen } {
 			local String is ch: raw:charAt(index: sPos, default: '');
@@ -245,13 +245,13 @@ Class is TemplateStringExpander{
 			parser:addError(tok: parser:peek(), message: errText:errEmptyTemplateExpression());
 			return emptyE;
 		}
-		local Lexer is subLexer: Lexer(source: text);
+		local Lexer is subLexer: (source: text);
 		local [Token] is subTokens: subLexer:tokenize();
 		if { subLexer:hasErrors() } then {
 			parser:addError(tok: parser:peek(), message: errText:errInvalidTemplateExpression());
 			return emptyE;
 		}
-		local Parser is subParser: Parser(tokens: subTokens);
+		local Parser is subParser: (tokens: subTokens);
 		subParser:setTemplateDepth(depth: 1);
 		local Expression is e: subParser:parseExpression();
 		if { subParser:hasErrors() || subParser:peek():getTokenKind() != TokenKind:EOF } then {

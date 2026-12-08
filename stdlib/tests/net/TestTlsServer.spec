@@ -8,8 +8,8 @@ Class of SpecUnitTest is TestTlsServer{
 		['base', 'math', 'crypto', as Sha512()],
 		['base', 'math', 'crypto', as Ed25519()],
 		['base', 'math', 'crypto', as Pem()],
-		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession, TlsError]],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
+		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession]],
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
 	];
 
 	Function is testSha512Ed25519AndPem(){
@@ -57,7 +57,7 @@ Class of SpecUnitTest is TestTlsServer{
 		]);
 		local Array of Array of Int is certs: Array([Array([48, 3, 2, 1, 1])]);
 
-		local TlsServer is srv: TlsServer:init();
+		local TlsServer is srv: ();
 		srv:setCredentials(certChain: certs, ed25519Seed: seed);
 		Assert:isTrue(srv:listen(host: '127.0.0.1', port: 0));
 		local Int is port: srv:localPort();
@@ -68,26 +68,26 @@ Class of SpecUnitTest is TestTlsServer{
 		local String is sniSeen: '';
 		local Boolean is cliOk: false;
 
-		local ReadOnly of TlsServer is roSrv: ReadOnly(value: srv);
+		local ReadOnly of TlsServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
 					local TlsServerSession is sess: roSrv:get():accept(timeoutMs: 5000);
-					if({ sess:isConnected() }, {
+					if { sess:isConnected() } then {
 						sniSeen: sess:clientSni();
 						srvGot: sess:recvString();
 						sess:sendString(text: 'hello-from-tls-server');
-					});
+					}
 					sess:close();
 				});
 				scope:spawn(task: local Function(){
-					local TlsClient is cli: TlsClient:init();
+					local TlsClient is cli: ();
 					cliOk: cli:connect(host: '127.0.0.1', port: port, timeoutMs: 5000, verifyCert: false);
-					if({ cliOk }, {
+					if { cliOk } then {
 						cli:sendString(text: 'hello-from-tls-client');
 						cliGot: cli:recvAllString();
-					});
+					}
 					cli:close();
 				});
 			}

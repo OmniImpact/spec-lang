@@ -19,25 +19,25 @@ Class is BinaryReader{
 	local Int is len: 0;
 	local Array of Any is refObjects: Array();
 	local Boolean is hasErr: false;
-	local SpecError of BinaryError is lastErr: SpecError:init(kind: BinaryError:INVALID_FORMAT, description: '');
+	local SpecError of BinaryError is lastErr: (kind: BinaryError:INVALID_FORMAT, description: '');
 
 	## Creates a [BinaryReader] over a binary-safe [String] (e.g. from `BinaryWriter:toString` or `File:fileRead`).
 	held Function of BinaryReader is fromString(String is data){
-		local BinaryReader is r: BinaryReader();
+		local BinaryReader is r: ();
 		r:initFromString(data: data);
 		return r;
 	}
 
 	## Creates a [BinaryReader] over a [Buf].
 	held Function of BinaryReader is fromBuf(Buf is buf){
-		local BinaryReader is r: BinaryReader();
+		local BinaryReader is r: ();
 		r:initFromString(data: buf as String);
 		return r;
 	}
 
 	## Creates a [BinaryReader] from an `Array of Int` (0..255), e.g. from `BinaryWriter:toArray` or `Gzip:decompress`.
 	held Function of BinaryReader is fromBytes(Array of Int is bytes){
-		local BinaryReader is r: BinaryReader();
+		local BinaryReader is r: ();
 		r:initFromBytes(bytes: bytes);
 		return r;
 	}

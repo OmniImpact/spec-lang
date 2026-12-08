@@ -4,23 +4,12 @@ Class of SpecUnitTest is TestSignalEmitters{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'signal', TextEmitter],
-		['base', 'signal', TextCollector],
-		['base', 'signal', IntEmitter],
-		['base', 'signal', IntCollector],
-		['base', 'signal', FloatEmitter],
-		['base', 'signal', FloatCollector],
-		['base', 'signal', BoolEmitter],
-		['base', 'signal', BoolCollector],
-		['base', 'signal', EnumEmitter],
-		['base', 'signal', EnumCollector],
-		['base', 'signal', ListEmitter],
-		['base', 'signal', SignalBag],
+		['base', 'signal', [TextEmitter, TextCollector, IntEmitter, IntCollector, FloatEmitter, BoolEmitter, BoolCollector, EnumEmitter, EnumCollector, ListEmitter, SignalBag]],
 		['base', 'suit', 'layout', Axis]
 	];
 
 	Function is testTextEmitterReplayAndEmit(){
-		local TextEmitter is e: TextEmitter(initial: 'init', replay: 2);
+		local TextEmitter is e: (initial: 'init', replay: 2);
 		e:emit(value: 'one');
 		e:emit(value: 'two');
 
@@ -43,14 +32,14 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testIntMapAndCombineAndZip(){
-		local IntEmitter is count: IntEmitter(initial: 0);
+		local IntEmitter is count: (initial: 0);
 		local TextEmitter is label: count:mapText(prefix: 'Count: ');
 		Assert:areEqualString('Count: 0', label:current());
 		count:emit(value: 5);
 		Assert:areEqualString('Count: 5', label:current());
 
-		local TextEmitter is a: TextEmitter(initial: 'A');
-		local TextEmitter is b: TextEmitter(initial: '1');
+		local TextEmitter is a: (initial: 'A');
+		local TextEmitter is b: (initial: '1');
 		local TextEmitter is combined: a:combineText(other: b, transform: local Function of String(String is x, String is y){
 			"{{x}}-{{y}}";
 		});
@@ -60,8 +49,8 @@ Class of SpecUnitTest is TestSignalEmitters{
 		b:emit(value: '2');
 		Assert:areEqualString('B-2', combined:current());
 
-		local TextEmitter is z1: TextEmitter(initial: 'z0');
-		local TextEmitter is z2: TextEmitter(initial: 'w0');
+		local TextEmitter is z1: (initial: 'z0');
+		local TextEmitter is z2: (initial: 'w0');
 		local TextEmitter is zipped: z1:zipText(other: z2, combine: local Function of String(String is x, String is y){
 			"{{x}}:{{y}}";
 		});
@@ -72,7 +61,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testBoolEmitter(){
-		local BoolEmitter is flag: BoolEmitter(initial: false);
+		local BoolEmitter is flag: (initial: false);
 		local Boolean is latest: false;
 		local BoolCollector is c: flag:collect(onEmit: {
 			latest: flag:current();
@@ -84,7 +73,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testBoolCollectorPassesValue(){
-		local BoolEmitter is flag: BoolEmitter(initial: false);
+		local BoolEmitter is flag: (initial: false);
 		local Array of Boolean is seen: Array();
 		local BoolCollector is c: flag:collect(onEmit: local Function(Boolean is next){
 			seen:add(item: next);
@@ -99,7 +88,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testIntCollectorPassesValue(){
-		local IntEmitter is counter: IntEmitter(initial: 10);
+		local IntEmitter is counter: (initial: 10);
 		local Array of Int is seen: Array();
 		local IntCollector is c: counter:collect(onEmit: local Function(Int is next){
 			seen:add(item: next);
@@ -114,7 +103,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testListEmitter(){
-		local ListEmitter of String is items: ListEmitter(initial: ['a', 'b']);
+		local ListEmitter of String is items: (initial: ['a', 'b']);
 		local Int is count: 0;
 		local BoolCollector is c: items:collect(onEmit: {
 			count: items:current():length();
@@ -127,9 +116,9 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testSignalBagRebindAndClear(){
-		local TextEmitter is e1: TextEmitter(initial: 'a');
-		local TextEmitter is e2: TextEmitter(initial: 'b');
-		local SignalBag is bag: SignalBag();
+		local TextEmitter is e1: (initial: 'a');
+		local TextEmitter is e2: (initial: 'b');
+		local SignalBag is bag: ();
 		local Int is hits1: 0;
 		local Int is hits2: 0;
 		bag:track(slot: 'v', emitter: e1, collector: e1:collect(onEmit: local Function(String is _s){ hits1: hits1 + 1; }));
@@ -151,7 +140,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testFloatEmitter(){
-		local FloatEmitter is fe: FloatEmitter(initial: 0.25);
+		local FloatEmitter is fe: (initial: 0.25);
 		Assert:isTrue(fe:current() > 0.24 && fe:current() < 0.26);
 
 		local Array of Float is seen: Array();
@@ -168,7 +157,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	}
 
 	Function is testEnumEmitter(){
-		local EnumEmitter of Axis is ax: EnumEmitter(initial: Axis:HORIZONTAL);
+		local EnumEmitter of Axis is ax: (initial: Axis:HORIZONTAL);
 		Assert:isTrue(ax:current() == Axis:HORIZONTAL);
 
 		local Array of Axis is seen: Array();

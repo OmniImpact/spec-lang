@@ -25,12 +25,13 @@ Class of LintRule is BareInterfaceMethodRule{
 
 	replace Function is checkSource(String is source, [LintIssue] is _issues){
 		maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Array of String is rawLines: source:split(delimiter: "\n");
-		while([Int is i: 0], { i < rawLines:length() }, {
+		local Int is i: 0;
+		while { i < rawLines:length() } {
 			maskedLines:push(item: masker:maskLine(line: rawLines:get(index: i)));
 			i++;
-		});
+		}
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
@@ -38,7 +39,8 @@ Class of LintRule is BareInterfaceMethodRule{
 		local Boolean is hasNonEmptyMethod: false;
 		local Int is methodCount: 0;
 
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:name != 'namespace' && m:name != 'using' } then {
 				hasDataFields: true;
@@ -53,10 +55,11 @@ Class of LintRule is BareInterfaceMethodRule{
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 
 		if { !hasDataFields && methodCount > 0 && !hasNonEmptyMethod } then {
-			while([Int is mi: 0], { mi < classDef:members:length() }, {
+			mi: 0;
+			while { mi < classDef:members:length() } {
 				local Member is m: classDef:members:get(index: mi);
 				if { m:kind == MemberKind:METHOD && m:name != 'init' && !m:hasModifier(kw: Keyword:REPLACE) && m:line > 0 && m:line <= maskedLines:length() } then {
 					local String is ln: maskedLines:get(index: m:line - 1);
@@ -69,7 +72,7 @@ Class of LintRule is BareInterfaceMethodRule{
 					}
 				}
 				mi++;
-			});
+			}
 		}
 	}
 }

@@ -22,8 +22,8 @@ Class of Node is Accordion{
 
 	Boolean is hovered: false;
 	Boolean is focused: false;
-	Rect is headerBounds: Rect();
-	Rect is bodyBounds: Rect();
+	Rect is headerBounds: ();
+	Rect is bodyBounds: ();
 
 	## Initializes a new [Accordion] instance with [title], [expanded], [child].
 	replace Function is init(

@@ -36,7 +36,7 @@ Class is Cleo{
 	Boolean is directOutput: false;
 
 	[CleoSection] is sections: [];
-	CleoSection is defaultSection: CleoSection:init();
+	CleoSection is defaultSection: ();
 	Map[Int, CleoSlot] is slotMap: Map:init();
 	Array of Int is idCounter: Array([0]);
 
@@ -144,7 +144,7 @@ Class is Cleo{
 		CleoColor is fgColor,
 		CleoColor is bgColor
 	){
-		local CleoSection is sec: CleoSection();
+		local CleoSection is sec: ();
 		sec:title: title;
 		sec:titleColor: titleColor;
 		sec:titleBgColor: titleBgColor;

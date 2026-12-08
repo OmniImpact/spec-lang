@@ -193,9 +193,9 @@ Class is LlvmInstEmitter{
 			"!llvm.dbg.cu = !{!0}\n",
 			"!llvm.module.flags = !{!{{dwarfVerId}}, !{{dbgVerId}}}\n\n"
 		]);
-		each(list: dbgNodes, action: local Function(String is node){
+		each dbgNodes { (String is node)
 			out:add(item: "{{node}}\n");
-		});
+		}
 		return out:join(separator: '');
 	}
 

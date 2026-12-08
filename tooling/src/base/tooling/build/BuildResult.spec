@@ -10,7 +10,7 @@ Class is BuildResult{
 
 	Boolean is ok: false;
 	Int is exitCode: 0;
-	BuildManifest is manifest: BuildManifest();
+	BuildManifest is manifest: ();
 	String is outputPath: '';
 	Int is bundledCount: 0;
 	String is errorMessage: '';

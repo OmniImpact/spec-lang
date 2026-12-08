@@ -10,9 +10,9 @@ Class is LineStyle{
 
 	Float is widthPt: 0.7;
 	Boolean is hasWidth: false;
-	Color is lineColor: Color(r: 120, g: 130, b: 150);
+	Color is lineColor: (r: 120, g: 130, b: 150);
 	Boolean is hasColor: false;
-	Color is secondaryColor: Color(r: 0, g: 0, b: 0, a: 0);
+	Color is secondaryColor: (r: 0, g: 0, b: 0, a: 0);
 	Boolean is hasSecondaryColor: false;
 	StrokeStyle is style: StrokeStyle:SINGLE;
 	Boolean is hasStyle: false;

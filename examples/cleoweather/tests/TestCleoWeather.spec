@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestCleoWeather{
 	];
 
 	Function is testLoadLocationsJson(){
-		local LocationLoader is loader: LocationLoader();
+		local LocationLoader is loader: ();
 		local [StateGroup] is states: loader:loadStates();
 		Assert:areEqualInt(50, states:length());
 
@@ -22,7 +22,7 @@ Class of SpecUnitTest is TestCleoWeather{
 	}
 
 	Function is testStateAndCitySelection(){
-		local WeatherViewModel is vm: WeatherViewModel();
+		local WeatherViewModel is vm: ();
 		Assert:isTrue(vm:hasStates());
 		Assert:isTrue(vm:selectStateByInput(input: 'NC'));
 		Assert:areEqualString('NC', vm:selectedState():code);
@@ -37,7 +37,7 @@ Class of SpecUnitTest is TestCleoWeather{
 
 	Function is testParseAndFormatNwsForecast(){
 		local String is sample: '{"properties":{"updateTime":"2026-11-19T06:30:00Z","periods":[{"name":"Today","temperature":68,"temperatureUnit":"F","windSpeed":"5 mph","windDirection":"NE","shortForecast":"Sunny"}]}}';
-		local ForecastParser is parser: ForecastParser();
+		local ForecastParser is parser: ();
 		local ForecastReport is report: parser:parse(rawJson: sample);
 		Assert:isTrue(report:isOk());
 		Assert:areEqualString('2026-11-19T06:30:00Z', report:updatedAt);

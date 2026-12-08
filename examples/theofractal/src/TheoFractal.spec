@@ -14,10 +14,10 @@ Class is TheoFractal{
 
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
-		local TheoApp is app: TheoApp(theme: TheoTheme());
-		local ExplorerViewModel is vm: ExplorerViewModel(onQuit: { app:quit(); });
-		local ExplorerFrame is mainFrame: ExplorerFrame(vm: vm);
-		local TheoScreen is screen: TheoScreen(root: mainFrame);
+		local TheoApp is app: (theme: TheoTheme());
+		local ExplorerViewModel is vm: (onQuit: { app:quit(); });
+		local ExplorerFrame is mainFrame: (vm: vm);
+		local TheoScreen is screen: (root: mainFrame);
 		app:run(screen: screen);
 	}
 }

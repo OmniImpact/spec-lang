@@ -41,11 +41,11 @@ Class of Node is TabBar{
 	Boolean is menuOpen: false;
 	Boolean is focused: false;
 	Int is menuHoverIndex: -1;
-	Rect is stripRect: Rect();
-	Rect is leftBtnRect: Rect();
-	Rect is menuBtnRect: Rect();
-	Rect is rightBtnRect: Rect();
-	Rect is menuPopupRect: Rect();
+	Rect is stripRect: ();
+	Rect is leftBtnRect: ();
+	Rect is menuBtnRect: ();
+	Rect is rightBtnRect: ();
+	Rect is menuPopupRect: ();
 
 	local Array of Rect is tabRects: Array();
 	local Array of Int is offscreenIndices: Array();
@@ -433,7 +433,7 @@ Class of Node is TabBar{
 			if({ hovered && enabled }, { activeTheme:effects:hover }, { EffectConfig() })
 		});
 		if { attachedToSurface } then {
-			local Material is btnMat: Material(
+			local Material is btnMat: (
 				name: 'tabControlBtn',
 				background: activeTheme:button:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),
@@ -514,7 +514,7 @@ Class of Node is TabBar{
 			baseMat:render(ctx: ctx, x: tr:x, y: tr:y, w: tr:width, h: tr:height, scaleFactor: sf, effect: fx, useCache: false);
 			return;
 		}
-		local Material is roundMat: Material(
+		local Material is roundMat: (
 			name: baseMat:name,
 			background: baseMat:background,
 			edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: radPt),
@@ -673,7 +673,7 @@ Class of Node is TabBar{
 		local Boolean is isHov: isEn && i == hoverIndex;
 
 		if { isSel } then {
-			local Material is tabMat: Material(
+			local Material is tabMat: (
 				name: 'activeTab',
 				background: MaterialBackground(
 					fill: activeTheme:button:resolvedBackground():fill,
@@ -690,7 +690,7 @@ Class of Node is TabBar{
 			paintTabFillWithOuterRadius(ctx: ctx, baseMat: tabMat, tr: tr, radPt: radPt, rPx: rPx, sf: sf, fx: EffectConfig());
 		} else {
 			local EffectConfig is fx: if({ isHov }, { activeTheme:effects:hover }, { EffectConfig() });
-			local Material is inactMat: Material(
+			local Material is inactMat: (
 				name: 'inactiveTab',
 				background: activeTheme:button:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),

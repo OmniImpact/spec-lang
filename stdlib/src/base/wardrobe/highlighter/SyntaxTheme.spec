@@ -21,7 +21,7 @@ Class is SyntaxTheme{
 
 	## Computes/returns from suit theme (`SyntaxTheme`) from [t].
 	held Function of SyntaxTheme is fromSuitTheme(Theme is t){
-		local SyntaxTheme is out: SyntaxTheme();
+		local SyntaxTheme is out: ();
 		local Color is fg: t:foreground:background:fill:baseColorA();
 		local Color is bg: t:panel:background:fill:baseColorA();
 		local Boolean is light: bg:luminance() > 0.5;

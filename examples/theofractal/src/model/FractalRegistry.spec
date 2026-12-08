@@ -31,13 +31,14 @@ Class is FractalRegistry{
 
 	## Returns a 0-or-1-element array containing the [Fractal] matching [name], or empty if none.
 	Function of Array of Fractal is findByName(String is name){
-		while([Int is i: 0], { i < fractals:length() }, {
+		local Int is i: 0;
+		while { i < fractals:length() } {
 			local Fractal is f: fractals:get(index: i);
 			if { f:name() == name } then {
 				return Array([f]);
 			}
 			i++;
-		});
+		}
 		return Array();
 	}
 }

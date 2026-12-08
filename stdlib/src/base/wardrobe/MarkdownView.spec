@@ -14,16 +14,16 @@ Class of Node is MarkdownView{
 		['base', 'wardrobe', [CodeEditorView, MarkdownLink, MarkdownTheme, TextView]]
 	];
 
-	TextEmitter is markdown: TextEmitter(initial: '');
-	MarkdownTheme is markdownTheme: MarkdownTheme();
+	TextEmitter is markdown: (initial: '');
+	MarkdownTheme is markdownTheme: ();
 	Boolean is scrollable: true;
-	BoolEmitter is tintColorEmoji: BoolEmitter(initial: true);
+	BoolEmitter is tintColorEmoji: (initial: true);
 	Function is onLinkClick: local Function(String is _target){};
 	Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; };
 
-	SignalBag is signalBag: SignalBag();
-	Column is contentCol: Column();
-	ScrollView is scrollView: ScrollView();
+	SignalBag is signalBag: ();
+	Column is contentCol: ();
+	ScrollView is scrollView: ();
 	Map of Node is anchorNodes: [:];
 	Map of Boolean is knownAnchors: [:];
 	Map of CodeEditorView is sigEditorsByTag: [:];
@@ -253,7 +253,7 @@ Class of Node is MarkdownView{
 	}
 
 	local Function of TextView is makeSelectableText(String is text, Float is scale){
-		local TextView is tv: TextView(
+		local TextView is tv: (
 			text: TextEmitter(initial: text),
 			wrap: BoolEmitter(initial: true),
 			lineNumbers: BoolEmitter(initial: false),
@@ -351,7 +351,7 @@ Class of Node is MarkdownView{
 		if { segs:length() == 0 } then {
 			return :makeSelectableText(text: :cleanInline(raw: raw), scale: scale) as Node;
 		}
-		local FlowH is flow: FlowH(children: segs, mainGapPt: 4.0, crossGapPt: 2.0);
+		local FlowH is flow: (children: segs, mainGapPt: 4.0, crossGapPt: 2.0);
 		if { prefixMarker == '' } then { return flow as Node; }
 		return SectionH(
 			children: Array([
@@ -499,7 +499,7 @@ Class of Node is MarkdownView{
 	}
 
 	local Function is addCodeBlock(String is lang, String is code){
-		local Column is inner: Column(gapPt: 4.0, crossAlign: Align:STRETCH);
+		local Column is inner: (gapPt: 4.0, crossAlign: Align:STRETCH);
 		if { lang != '' && markdownTheme:showCodeLanguageHeader } then {
 			inner:addChildFlex(child: Label(
 				text: lang:toUpper(),
@@ -508,7 +508,7 @@ Class of Node is MarkdownView{
 				muted: true
 			), expand: false);
 		}
-		local CodeEditorView is editor: CodeEditorView(
+		local CodeEditorView is editor: (
 			text: TextEmitter(initial: code),
 			language: TextEmitter(initial: lang),
 			wrap: BoolEmitter(initial: markdownTheme:codeWrap),
@@ -527,7 +527,7 @@ Class of Node is MarkdownView{
 			pendingSigTag: '';
 		}
 
-		local Panel is card: Panel(
+		local Panel is card: (
 			child: inner,
 			paddingPt: markdownTheme:codePadPt
 		);
@@ -539,7 +539,7 @@ Class of Node is MarkdownView{
 		local Int is colCount: rows:get(index: 0):length();
 		if { colCount <= 0 } then { return; }
 
-		local Column is tableCol: Column(gapPt: 5.0, crossAlign: Align:STRETCH);
+		local Column is tableCol: (gapPt: 5.0, crossAlign: Align:STRETCH);
 		local Int is r: 0;
 		while { r < rows:length() } {
 			local Array of String is rowCells: rows:get(index: r);
@@ -559,7 +559,7 @@ Class of Node is MarkdownView{
 				c: c + 1;
 			}
 
-			local SectionH is rowNode: SectionH(
+			local SectionH is rowNode: (
 				children: cellNodes,
 				flexFlags: flags,
 				gapPt: 10.0
@@ -579,7 +579,7 @@ Class of Node is MarkdownView{
 	}
 
 	local Function is addQuote(String is text){
-		local Line is bar: Line(
+		local Line is bar: (
 			orientation: Line:VERTICAL,
 			lengthPt: 18.0,
 			thicknessPt: 3.0,
@@ -592,7 +592,7 @@ Class of Node is MarkdownView{
 			muted: true,
 			prefixMarker: ''
 		);
-		local SectionH is row: SectionH(
+		local SectionH is row: (
 			children: Array([bar as Node, bodyNode]),
 			flexFlags: Array([false, true]),
 			gapPt: markdownTheme:quoteIndentPt

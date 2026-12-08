@@ -8,7 +8,7 @@ Class is Gripper{
 		['base', 'fabric', DrawContext]
 	];
 
-	held Gripper is shared: Gripper();
+	held Gripper is shared: ();
 
 	## Computes/returns dot size px (`Int`) from [baseTextPt], [scaleFactor].
 	Function of Int is dotSizePx(Float is baseTextPt: 10.0, Float is scaleFactor: 1.0){

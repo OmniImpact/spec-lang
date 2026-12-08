@@ -81,9 +81,11 @@ Class is Driver{
 		}
 		local String is entryName: '';
 		local ClassInfo is entryClassInfo: rootClasses:get(index: 0);
-		while([Int is eci: 0], { entryName == '' && eci < rootClasses:length() }, {
+		local Int is eci: 0;
+		while { entryName == '' && eci < rootClasses:length() } {
 			local ClassInfo is c: rootClasses:get(index: eci);
-			while([Int is mi: 0], { entryName == '' && mi < c:members:length() }, {
+			local Int is mi: 0;
+			while { entryName == '' && mi < c:members:length() } {
 				local Member is m: c:members:get(index: mi);
 				if { m:name == 'init' && m:kind == MemberKind:METHOD && m:params:length() == 1 } then {
 					local Parameter is p: m:params:get(index: 0);
@@ -93,18 +95,19 @@ Class is Driver{
 					}
 				}
 				mi++;
-			});
+			}
 			eci++;
-		});
+		}
 		if { entryName == '' } then {
-			while([Int is eci: 0], { entryName == '' && eci < rootClasses:length() }, {
+			eci: 0;
+			while { entryName == '' && eci < rootClasses:length() } {
 				local ClassInfo is c: rootClasses:get(index: eci);
 				if { c:baseClass != 'Enum' } then {
 					entryName: c:name;
 					entryClassInfo: c;
 				}
 				eci++;
-			});
+			}
 		}
 		if { entryName == '' } then {
 			Stderr:line("Error: No entry class found in {{inputPath}}; a runnable program declares at least one non-enum class.");
@@ -147,7 +150,7 @@ Class is Driver{
 
 		# 1. Multi-file module loading and dependency resolution.
 		local Int is loadT0: Process:clockMs();
-		local Loader is loader: Loader();
+		local Loader is loader: ();
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
 		});
@@ -176,9 +179,9 @@ Class is Driver{
 		if { loader:getParseErrors():length() > 0 } then {
 			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
-			each(list: loadErrors, action: local Function(String is err){
+			each loadErrors { (String is err)
 				Stderr:line(err);
-			});
+			}
 			Stderr:line('Compilation aborted due to syntax or load errors.');
 			loader:cleanup();
 			builtFailed: true;
@@ -188,7 +191,7 @@ Class is Driver{
 
 		# 2. Semantic static type checking.
 		local Int is checkT0: Process:clockMs();
-		local TypeChecker is tc: TypeChecker();
+		local TypeChecker is tc: ();
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
 		builtCheckMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();
@@ -214,7 +217,7 @@ Class is Driver{
 		}
 
 		builtIrGenT0: Process:clockMs();
-		local IrBuilder is irb: IrBuilder();
+		local IrBuilder is irb: ();
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
@@ -244,7 +247,7 @@ Class is Driver{
 			fileRemove(path: runtimeO, onError: local Function(SpecError of FileError is _e){});
 			fileRemove(path: runtimeC, onError: local Function(SpecError of FileError is _e){});
 		}
-		local RuntimePrelude is rp: RuntimePrelude();
+		local RuntimePrelude is rp: ();
 		local String is rtText: rp:emitRuntime();
 		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeC) != rtText:length() || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
@@ -326,7 +329,7 @@ Class is Driver{
 			}
 			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 			if { debugMode } then { cArgs:add(item: '-g'); }
-			local ReadOnly of Array of String is roCArgs: ReadOnly(value: cArgs);
+			local ReadOnly of Array of String is roCArgs: (value: cArgs);
 			local Task of Int is ct: scope:spawn(task: local Function of Int(){
 				return Process:execute(command: 'clang', args: roCArgs:get());
 			});
@@ -390,7 +393,7 @@ Class is Driver{
 	}
 
 	local Function of Cli is parseDriverCli(Map of String is args){
-		local Cli is cli: Cli();
+		local Cli is cli: ();
 		if { cli:options:length() <= 1 } then {
 			local String is cliFb: "{{Dir:exeDir()}}/../compiler/src/base/compiler/driver/cli.json";
 			if { !fileExists(path: cliFb) } then { cliFb: 'compiler/src/base/compiler/driver/cli.json'; }
@@ -454,7 +457,7 @@ Class is Driver{
 		local String is source: fileRead(path: inputPath, default: '');
 		local Int is specLines: source:lines():length();
 		local Int is t0: Process:clockMs();
-		local CompilationReport is report: CompilationReport(quiet: quiet);
+		local CompilationReport is report: (quiet: quiet);
 
 		local Int is exitCode: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -470,7 +473,7 @@ Class is Driver{
 	local Function is runIrOptimization(Map of String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
 		local Int is optT0: Process:clockMs();
 		if { !args:has(key: 'no-opt') } then {
-			local OptimizerPipeline is optPipe: OptimizerPipeline(assumeSimd: nativeCpu);
+			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu);
 			optPipe:run(mod: irMod);
 			local Int is optMs: Process:clockMs() - optT0;
 			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
@@ -508,7 +511,7 @@ Class is Driver{
 
 		# 5. LLVM IR emission.
 		local Int is emitT0: Process:clockMs();
-		local LlvmEmitter is emitter: LlvmEmitter();
+		local LlvmEmitter is emitter: ();
 		emitter:debugMode: debugMode;
 		local Boolean is useShards: emitLlvmPath == '' && outputPath != ''
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL'
@@ -661,15 +664,16 @@ Class is Driver{
 			}
 		}
 		if { !entryInitTakesMap } then {
-			each(list: c:baseClasses, action: local Function(String is baseName){
-				while([Int is ai: 0], { !entryInitTakesMap && ai < all:length() }, {
+			each c:baseClasses { (String is baseName)
+				local Int is ai: 0;
+				while { !entryInitTakesMap && ai < all:length() } {
 					local ClassInfo is cand: all:get(index: ai);
 					if { cand:name == baseName && (cand:namespaceJoined() . ':' . cand:qualifiedName()) != cKey } then {
 						:resolveEntryInit(c: cand, all: all, visited: visited);
 					}
 					ai++;
-				});
-			});
+				}
+			}
 		}
 	}
 }

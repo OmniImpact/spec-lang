@@ -12,7 +12,7 @@ Class of SuitView is SearchResultsTabView{
 		['spectoolkit', 'view', SearchCardView]
 	];
 
-	SearchCardView is cardView: SearchCardView();
+	SearchCardView is cardView: ();
 
 	## Builds a scrollable page showing detailed search results for [query].
 	Function of Node is build(
@@ -43,7 +43,7 @@ Class of SuitView is SearchResultsTabView{
 			}
 		}
 
-		local Column is col: Column(
+		local Column is col: (
 			gapPt: 10.0,
 			crossAlign: Align:STRETCH,
 			children: kids

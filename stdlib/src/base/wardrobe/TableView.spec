@@ -43,8 +43,8 @@ Class of Node is TableView{
 	local Array of Array of String is sortKeys: Array();
 	local Array of Array of Int is sortNums: Array();
 	local Array of Array of Boolean is hasSortNum: Array();
-	local TableBody is bodyNode: TableBody();
-	local ScrollView is bodyScroll: ScrollView();
+	local TableBody is bodyNode: ();
+	local ScrollView is bodyScroll: ();
 	local Array of Int is computedColWidthsPx: Array();
 	local Int is hoverCol: -1;
 	local Int is hoverDividerCol: -1;

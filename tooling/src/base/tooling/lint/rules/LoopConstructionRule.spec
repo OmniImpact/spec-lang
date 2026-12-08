@@ -28,7 +28,7 @@ Class of LintRule is LoopConstructionRule{
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		local Boolean is handledCall: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				handledCall: true;
 				local String is method: cd:name;
@@ -57,7 +57,7 @@ Class of LintRule is LoopConstructionRule{
 					ai++;
 				}
 			}
-		], default: {});
+		] default {}
 
 		if { !handledCall } then {
 			traverseExpression(expr: expr, issues: issues);

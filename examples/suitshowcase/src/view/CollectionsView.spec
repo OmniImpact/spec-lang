@@ -13,7 +13,7 @@ Class of SuitView is CollectionsView{
 	];
 
 	held Function of Node is build(ShowcaseViewModel is _vm){
-		local TextEmitter is listStatusEm: TextEmitter(initial: 'Select or drag-reorder list items.');
+		local TextEmitter is listStatusEm: (initial: 'Select or drag-reorder list items.');
 		local Array of String is baseItems: Array([
 			'Alpha Component',
 			'Beta Renderer',
@@ -25,8 +25,8 @@ Class of SuitView is CollectionsView{
 			'Theta Event Bus'
 		]);
 
-		local TextEmitter is tableStatusEm: TextEmitter(initial: 'Click headers to sort, drag dividers to resize, or click rows.');
-		local TableView is tbl: TableView(
+		local TextEmitter is tableStatusEm: (initial: 'Click headers to sort, drag dividers to resize, or click rows.');
+		local TableView is tbl: (
 			columns: Array(['Widget', 'Package', 'Status', 'Active']),
 			colWidthsPt: Array([130.0, 110.0, 90.0, 70.0]),
 			rows: Array([
@@ -57,7 +57,7 @@ Class of SuitView is CollectionsView{
 
 		Loops:times(count: 6, worker: local Function(Int is r){
 			local Boolean is initOn: r % 2 == 0;
-			local Switch is sw: Switch(checked: initOn);
+			local Switch is sw: (checked: initOn);
 			sw:onChange: local Function(Boolean is next){
 				local Int is curRow: tbl:rowOfWidget(widget: sw);
 				tbl:setCellSortNumForWidget(widget: sw, col: 3, num: Conditional:if({ next }, { 1 }, { 0 }));

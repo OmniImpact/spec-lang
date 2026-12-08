@@ -198,7 +198,7 @@ Class of SuitView is SurfaceView{
 	}
 
 	held Function of Node is buildTabsNavAndDropdownsSection(ShowcaseViewModel is vm){
-		local TabContainer is demoTabs: TabContainer(
+		local TabContainer is demoTabs: (
 			titles: Array(['Overview', 'Details', 'Extra']),
 			pages: Array([
 				Label(text: 'TabContainer content area rendered with theme:surface.'),
@@ -210,8 +210,8 @@ Class of SuitView is SurfaceView{
 		);
 		local Array of TabEdge is tabEdges: Array([TabEdge:TOP, TabEdge:BOTTOM, TabEdge:LEFT, TabEdge:RIGHT]);
 
-		local TextEmitter is inlineRoute: TextEmitter(initial: 'one');
-		local NavStack is inlineNav: NavStack(
+		local TextEmitter is inlineRoute: (initial: 'one');
+		local NavStack is inlineNav: (
 			route: inlineRoute,
 			routes: Array([
 				NavRoute(name: 'one', child: Label(text: 'Route 1: Initial view')),
@@ -220,7 +220,7 @@ Class of SuitView is SurfaceView{
 			])
 		);
 
-		local TextEmitter is ddStatusEm: TextEmitter(initial: 'Select an option, color, or menu item');
+		local TextEmitter is ddStatusEm: (initial: 'Select an option, color, or menu item');
 
 		Column(
 			gapPt: 12.0,

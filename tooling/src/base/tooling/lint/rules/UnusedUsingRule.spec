@@ -119,7 +119,7 @@ Class of LintRule is UnusedUsingRule{
 		local [LintFix] is fixes: [];
 		local Array of String is srcLines: source:lines();
 		local [String] is maskedLines: [];
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		times srcLines:length() { (Int is i)
 			maskedLines:push(item: masker:maskLine(line: srcLines:get(index: i)));
 		}
@@ -208,7 +208,7 @@ Class of LintRule is UnusedUsingRule{
 	}
 
 	local Function is markStmt(Statement is stmt){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is t, String is _vn, Expression is initExpr, Boolean is hasInit){
 				markType(t: t);
 				if { hasInit } then { markExpr(expr: initExpr); }
@@ -226,30 +226,31 @@ Class of LintRule is UnusedUsingRule{
 			Statement:ClassDecl: local Function(ClassInfo is nc){
 				collectClassRefs(cls: nc);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is markExpr(Expression is expr){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name != '' && name != ':' } then {
 					refs:set(key: name, value: '1');
 				}
 			},
 			Expression:Path: local Function([String] is segs){
-				each(list: segs, action: local Function(String is s){
+				each segs { (String is s)
 					if { s != '' && s != ':' } then {
 						refs:set(key: s, value: '1');
 					}
-				});
+				}
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
 				refs:set(key: target, value: '1');
 				markExpr(expr: inner);
-				while([Int is ai: 0], { ai < args:length() }, {
+				local Int is ai: 0;
+				while { ai < args:length() } {
 					markExpr(expr: args:get(index: ai));
 					ai++;
-				});
+				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _f){
 				markExpr(expr: target);
@@ -277,20 +278,23 @@ Class of LintRule is UnusedUsingRule{
 				markExpr(expr: e);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				while([Int is ii: 0], { ii < items:length() }, {
+				local Int is ii: 0;
+				while { ii < items:length() } {
 					markExpr(expr: items:get(index: ii));
 					ii++;
-				});
+				}
 			},
 			Expression:MapLit: local Function([Expression] is ks, [Expression] is vs){
-				while([Int is ki: 0], { ki < ks:length() }, {
+				local Int is ki: 0;
+				while { ki < ks:length() } {
 					markExpr(expr: ks:get(index: ki));
 					ki++;
-				});
-				while([Int is vi: 0], { vi < vs:length() }, {
+				}
+				local Int is vi: 0;
+				while { vi < vs:length() } {
 					markExpr(expr: vs:get(index: vi));
 					vi++;
-				});
+				}
 			},
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is params, [Statement] is body){
 				markType(t: rt);
@@ -307,14 +311,15 @@ Class of LintRule is UnusedUsingRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is collectClassRefs(ClassInfo is cls){
-		each(list: cls:baseClasses, action: local Function(String is bc){
+		each cls:baseClasses { (String is bc)
 			refs:set(key: bc, value: '1');
-		});
-		while([Int is mi: 0], { mi < cls:members:length() }, {
+		}
+		local Int is mi: 0;
+		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:name != 'using' && m:name != 'namespace' } then {
 				if { m:kind == MemberKind:FIELD } then {
@@ -323,28 +328,30 @@ Class of LintRule is UnusedUsingRule{
 				}
 				if { m:kind == MemberKind:METHOD } then {
 					markType(t: m:memberType);
-					while([Int is pi: 0], { pi < m:params:length() }, {
+					local Int is pi: 0;
+					while { pi < m:params:length() } {
 						local Parameter is p: m:params:get(index: pi);
 						markType(t: p:paramType);
 						if { p:hasDefault } then { markExpr(expr: p:defaultExpr); }
 						pi++;
-					});
-					while([Int is si: 0], { si < m:body:length() }, {
+					}
+					local Int is si: 0;
+					while { si < m:body:length() } {
 						markStmt(stmt: m:body:get(index: si));
 						si++;
-					});
+					}
 				}
 				if { m:kind == MemberKind:CLASS } then {
 					collectClassRefs(cls: m:nestedClass);
 				}
 			}
 			mi++;
-		});
+		}
 	}
 
 	local Function is checkUsingSegment(Expression is seg, Int is fallbackLine, [LintIssue] is issues){
 		local Int is issueLine: if({ seg:line > 0 }, { seg:line }, { fallbackLine });
-		match(on: seg, when: [
+		match seg when [
 			Expression:Ident: local Function(String is name){
 				if { name != '' && !refs:has(key: name) } then {
 					issues:push(item: LintIssue(
@@ -365,41 +372,45 @@ Class of LintRule is UnusedUsingRule{
 				}
 			},
 			Expression:ArrayLit: local Function([Expression] is grouped){
-				while([Int is gi: 0], { gi < grouped:length() }, {
+				local Int is gi: 0;
+				while { gi < grouped:length() } {
 					checkUsingSegment(seg: grouped:get(index: gi), fallbackLine: fallbackLine, issues: issues);
 					gi++;
-				});
+				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		refs: Map();
 		collectClassRefs(cls: classDef);
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
 				local Int is usingLine: m:line;
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { ii < items:length() }, {
-							match(on: items:get(index: ii), when: [
+						local Int is ii: 0;
+						while { ii < items:length() } {
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
-									while([Int is si: 0], { si < segs:length() }, {
+									local Int is si: 0;
+									while { si < segs:length() } {
 										checkUsingSegment(seg: segs:get(index: si), fallbackLine: usingLine, issues: issues);
 										si++;
-									});
+									}
 								}
-							], default: {});
+							] default {}
 							ii++;
-						});
+						}
 					}
-				], default: {});
+				] default {}
 			}
 			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 	}
 }

@@ -74,7 +74,7 @@ Class is SpecLint{
 			Process:exit(status: 0);
 		}
 
-		local LintRunner is runner: LintRunner();
+		local LintRunner is runner: ();
 
 		if { fixMode || patchOutPath != '' } then {
 			local Array of String is targetDirs: Array();
@@ -120,7 +120,7 @@ Class is SpecLint{
 				}
 				Process:exit(status: 1);
 			}
-			local LintReport is report: LintReport(rootDir: inputPath);
+			local LintReport is report: (rootDir: inputPath);
 			report:files: 1;
 			report:warnings: res:warningCount;
 			report:notices: res:noticeCount;
@@ -232,21 +232,21 @@ Class is SpecLint{
 
 	## The Phase 0.5 instance-model audit over the fully loaded program.
 	Function is auditFile(String is path){
-		local Loader is loader: Loader();
+		local Loader is loader: ();
 		local ProgramNode is program: loader:loadProgram(rootPath: path);
 		local Int is memMb: Process:peakMemoryKb() / 1024;
 		Output:line("loading packages · {{loader:loadedFileCount()}} files, {{program:classes:length()}} classes · {{memMb}} MB");
 		if { loader:getParseErrors():length() > 0 } then {
 			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
-			each(list: loadErrors, action: local Function(String is err){
+			each loadErrors { (String is err)
 				Stderr:line(err);
-			});
+			}
 			Stderr:line('Compilation aborted due to syntax or load errors.');
 			Process:exit(status: 1);
 		}
 		loader:cleanup();
-		local Linter is auditor: Linter();
+		local Linter is auditor: ();
 		local [LintIssue] is auditIssues: auditor:auditProgram(program: program);
 		auditor:auditReport(filePath: path, issues: auditIssues);
 	}

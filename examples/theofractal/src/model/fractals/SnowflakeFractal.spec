@@ -100,7 +100,7 @@ Class of Fractal is SnowflakeFractal{
 		lastIterations: folds;
 
 		local Int is total: w * h;
-		local Vector is outBuf: Vector(length: total, initial: -1.0);
+		local Vector is outBuf: (length: total, initial: -1.0);
 		local Int is nThreads: Process():threadCount();
 		if { nThreads > h } then { nThreads: h; }
 		if { nThreads < 1 } then { nThreads: 1; }

@@ -39,7 +39,7 @@ Class is InlineScopeSnapshot{
 
 	## Captures [b]'s active lexical scope and inline-loop context.
 	held Function of InlineScopeSnapshot is captureActive(IrBuilder is b){
-		local InlineScopeSnapshot is s: InlineScopeSnapshot();
+		local InlineScopeSnapshot is s: ();
 		s:inInline: b:inInlineLoopCallee;
 		s:cls: b:currentClass;
 		s:clsInfo: b:currentClassInfo;

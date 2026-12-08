@@ -10,7 +10,7 @@ Class is FocusNav{
 		['base', 'suit', 'layout', Node]
 	];
 
-	held FocusNav is shared: FocusNav();
+	held FocusNav is shared: ();
 
 	## Collects focusable nodes under [root] and stable-sorts descending by [Node:focusPriority].
 	Function of Array of Node is collectSorted(Node is root){

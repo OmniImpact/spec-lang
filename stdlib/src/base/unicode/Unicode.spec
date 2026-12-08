@@ -129,14 +129,15 @@ Class is Unicode{
 	local Map of Int is canonicalComp: lazy({
 		local Map of Int is m: Map:init();
 		local Array of Int is keys: :canonicalDecomp:keys();
-		while([Int is i: 0], { i < keys:length() }, {
+		local Int is i: 0;
+		while { i < keys:length() } {
 			local Int is k: keys:get(index: i, default: 0);
 			local String is pair: :canonicalDecomp:get(key: k, default: '');
 			if({ pair != '' }, {
 				m:set(key: pair, value: k);
 			});
 			i++;
-		});
+		}
 		return m;
 	});
 
@@ -592,7 +593,8 @@ Class is Unicode{
 
 		# Canonical Ordering Algorithm: sort adjacent marks with CCC > 0 by CCC
 		local Int is n: cps:length();
-		while([Int is k: 1], { k < n }, {
+		local Int is k: 1;
+		while { k < n } {
 			local Int is curCp: cps:get(index: k, default: 0);
 			local Int is curCcc: combiningClass(cp: curCp);
 			if { curCcc > 0 } then {
@@ -611,13 +613,14 @@ Class is Unicode{
 				}
 			}
 			k++;
-		});
+		}
 
 		local Array of String is outParts: Array();
-		while([Int is m: 0], { m < n }, {
+		local Int is m: 0;
+		while { m < n } {
 			outParts:add(item: String:fromCodePoint(code: cps:get(index: m, default: 0)));
 			m++;
-		});
+		}
 		return outParts:join(separator: '');
 	}
 
@@ -671,10 +674,11 @@ Class is Unicode{
 		}
 
 		local Array of String is outParts: Array();
-		while([Int is m: 0], { m < outCps:length() }, {
+		local Int is m: 0;
+		while { m < outCps:length() } {
 			outParts:add(item: String:fromCodePoint(code: outCps:get(index: m, default: 0)));
 			m++;
-		});
+		}
 		return outParts:join(separator: '');
 	}
 }

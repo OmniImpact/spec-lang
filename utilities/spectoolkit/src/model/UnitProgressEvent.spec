@@ -15,5 +15,5 @@ Class is UnitProgressEvent{
 	Int is total: 0;
 	Int is passed: 0;
 	Int is failed: 0;
-	SpecUnitSuiteOutcome is outcome: SpecUnitSuiteOutcome();
+	SpecUnitSuiteOutcome is outcome: ();
 }

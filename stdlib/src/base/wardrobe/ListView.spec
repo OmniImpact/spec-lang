@@ -25,8 +25,8 @@ Class of Node is ListView{
 	Function is onSelect: local Function(Int is _idx){};
 	Function is onReorder: local Function(Int is _from, Int is _to){};
 
-	local ListBody is bodyNode: ListBody();
-	local ScrollView is bodyScroll: ScrollView();
+	local ListBody is bodyNode: ();
+	local ScrollView is bodyScroll: ();
 	local Boolean is focused: false;
 
 	## Initializes a new [ListView] instance with [items].

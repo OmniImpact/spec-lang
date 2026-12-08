@@ -17,7 +17,7 @@ Class is SpecToolkit{
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 		local String is initialDirArg: cli:getString(name: 'dir');
 
-		local BrowserViewModel is vm: BrowserViewModel();
+		local BrowserViewModel is vm: ();
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){

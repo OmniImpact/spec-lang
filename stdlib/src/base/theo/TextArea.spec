@@ -15,7 +15,7 @@ Class of Widget is TextArea{
 	Int is scrollX: 0;
 	Int is scrollY: 0;
 	Boolean is followCursor: true;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	Function is onChange: local Function(String is _s){};
 	Function is syncTextOut: local Function(String is _s){};
 
@@ -32,14 +32,14 @@ Class of Widget is TextArea{
 			setText(text: next);
 			invalidate();
 		});
-		match(on: value, when: [
+		match value when [
 			String: local Function(String is _s){},
 			TextEmitter: local Function(TextEmitter is em){
 				syncTextOut: local Function(String is next){
 					runMuted(action: { em:emit(value: next); });
 				};
 			}
-		]);
+		]
 		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
 			setVisible(next: next);
 		});

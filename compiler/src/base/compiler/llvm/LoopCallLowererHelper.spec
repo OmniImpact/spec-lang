@@ -11,21 +11,21 @@ Class is LoopCallLowererHelper{
 		['base', 'struct', Map]
 	];
 
-	ControlFlowCallLowerer is cf: ControlFlowCallLowerer();
+	ControlFlowCallLowerer is cf: ();
 
 	local Function of Boolean is stmtsAssignOuterUnboxedArcLocal(IrBuilder is b, [Statement] is stmts){
 		local Int is i: 0;
 		while { i < stmts:length() } {
 			local Boolean is hit: false;
-			match(on: stmts:get(index: i), when: [
+			match stmts:get(index: i) when [
 				Statement:Assign: local Function(Expression is t, Expression is v){
-					match(on: t, when: [
+					match t when [
 						Expression:Ident: local Function(String is nm){
 							if { b:localSlots:has(key: nm) && b:localIsArc:get(key: nm, default: false) && !b:boxedLocals:has(key: nm) } then {
 								hit: true;
 							}
 						}
-					], default: {});
+					] default {}
 					if { !hit && exprAssignsOuterUnboxedArcLocal(b: b, expr: v) } then { hit: true; }
 				},
 				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is _vn, Expression is ve, Boolean is hasInit){
@@ -37,7 +37,7 @@ Class is LoopCallLowererHelper{
 				Statement:Expr: local Function(Expression is ee){
 					if { exprAssignsOuterUnboxedArcLocal(b: b, expr: ee) } then { hit: true; }
 				}
-			], default: {});
+			] default {}
 			if { hit } then { return true; }
 			i++;
 		}
@@ -46,7 +46,7 @@ Class is LoopCallLowererHelper{
 
 	local Function of Boolean is exprAssignsOuterUnboxedArcLocal(IrBuilder is b, Expression is expr){
 		local Boolean is hit: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				if { stmtsAssignOuterUnboxedArcLocal(b: b, stmts: bd) } then { hit: true; }
 			},
@@ -92,7 +92,7 @@ Class is LoopCallLowererHelper{
 			Expression:Cast: local Function(Expression is e, String is _ty, [Expression] is _args){
 				if { exprAssignsOuterUnboxedArcLocal(b: b, expr: e) } then { hit: true; }
 			}
-		], default: {});
+		] default {}
 		return hit;
 	}
 
@@ -206,34 +206,6 @@ Class is LoopCallLowererHelper{
 		}
 	}
 
-	## Binds loop-scoped state parameters declared in a `vars` closure literal.
-	local Function is bindLoopVars(IrBuilder is b, Expression is varsExpr, String is slotPrefix){
-		match(on: varsExpr, when: [
-			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
-				times ps:length() { (Int is pi)
-					local Parameter is p: ps:get(index: pi);
-					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
-					local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
-					local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-					local String is val: b:emitDefaultVal(ty: pty);
-					if { p:hasDefault } then {
-						val: b:lowerExpr(expr: p:defaultExpr);
-						local IrType is vty: b:irTypeForSem(st: p:defaultExpr:getSemType());
-						val: b:castIfNeeded(val: val, fromTy: vty, toTy: pty);
-						if { val == '' } then { val: b:emitDefaultVal(ty: pty); }
-					}
-					bindLocalSlot(
-						b: b, name: p:name, slotPrefix: "{{slotPrefix}}_{{p:name}}",
-						ty: pty, isArc: pArc, specType: p:paramType:name, isBoxed: pBoxed, initVal: val
-					);
-				}
-				if { bd:length() > 0 } then {
-					b:lowerStmts(stmts: bd);
-				}
-			}
-		], default: {});
-	}
-
 	local Function is lowerLoopBody(IrBuilder is b, Expression is bodyExpr, String is contLbl, String is breakLbl){
 		local String is iterMark: '';
 		if { b:curPoolMark != '' && !b:inInlineLoopCallee && !exprAssignsOuterUnboxedArcLocal(b: b, expr: bodyExpr) } then {
@@ -241,13 +213,13 @@ Class is LoopCallLowererHelper{
 			b:emit(inst: IrInst:IrCall(dst: iterMark, hasDst: true, retType: IrType:I64, callee: 'spec_pool_frame', argTypes: [], args: []));
 		}
 		local Boolean is returnsBool: false;
-		match(on: bodyExpr, when: [
+		match bodyExpr when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is _ps, [Statement] is _bd){
 				if { b:irTypeForNode(t: rt) == IrType:I1 } then {
 					returnsBool: true;
 				}
 			}
-		], default: {});
+		] default {}
 		if { returnsBool } then {
 			local String is loopRetSlot: b:nextSlot(prefix: 'loop_ret');
 			local String is loopRetEnd: b:nextLabel(prefix: 'loop_ret');
@@ -279,31 +251,13 @@ Class is LoopCallLowererHelper{
 		}
 	}
 
-	## Shared lowering for pre-tested conditional loops (`while` and `loop`),
-	## supporting both 2-argument `(evaluate, iterate)` and 3-argument `(vars, evaluate, iterate)` forms.
-	local Function is lowerConditionalLoop(IrBuilder is b, CallData is call, String is methodName, String is lblPrefix, String is varPrefix){
-		local Boolean is hasThreeArgs: call:args:length() >= 3;
-		local [String] is varsNames: loopParamNames(b: b, methodName: 'loop', paramPos: 0);
-		local Int is varsIdx: findNamedArgIndex(call: call, names: varsNames);
-		local Boolean is hasVars: varsIdx >= 0 || hasThreeArgs;
-		local Int is evalPos: if({ methodName == 'loop' }, { 1 }, { 0 });
-		local Int is iterPos: if({ methodName == 'loop' }, { 2 }, { 1 });
-		local Expression is evalExpr: resolveLoopArgExpr(
-			b: b, call: call, methodName: methodName, paramPos: evalPos, fallbackIdx: if({ hasThreeArgs }, { 1 }, { 0 })
-		);
-		local Expression is iterExpr: resolveLoopArgExpr(
-			b: b, call: call, methodName: methodName, paramPos: iterPos, fallbackIdx: if({ hasThreeArgs }, { 2 }, { 1 })
-		);
+	Function is lowerWhileCall(IrBuilder is b, CallData is call){
+		local Expression is evalExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'while', paramPos: 0, fallbackIdx: 0);
+		local Expression is iterExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'while', paramPos: 1, fallbackIdx: 1);
 
-		b:pushScope();
-		if { hasVars } then {
-			local Expression is varsExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'loop', paramPos: 0, fallbackIdx: 0);
-			bindLoopVars(b: b, varsExpr: varsExpr, slotPrefix: varPrefix);
-		}
-
-		local String is hdrLbl: b:nextLabel(prefix: "{{lblPrefix}}_hdr");
-		local String is bodyLbl: b:nextLabel(prefix: "{{lblPrefix}}_body");
-		local String is endLbl: b:nextLabel(prefix: "{{lblPrefix}}_end");
+		local String is hdrLbl: b:nextLabel(prefix: 'while_hdr');
+		local String is bodyLbl: b:nextLabel(prefix: 'while_body');
+		local String is endLbl: b:nextLabel(prefix: 'while_end');
 
 		b:terminate(inst: IrInst:Br(target: hdrLbl));
 
@@ -315,15 +269,6 @@ Class is LoopCallLowererHelper{
 		lowerLoopBody(b: b, bodyExpr: iterExpr, contLbl: hdrLbl, breakLbl: endLbl);
 
 		b:enterBlock(label: endLbl);
-		b:popScope();
-	}
-
-	Function is lowerWhileCall(IrBuilder is b, CallData is call){
-		lowerConditionalLoop(b: b, call: call, methodName: 'while', lblPrefix: 'while', varPrefix: 'wvar');
-	}
-
-	Function is lowerLoopCall(IrBuilder is b, CallData is call){
-		lowerConditionalLoop(b: b, call: call, methodName: 'loop', lblPrefix: 'loop', varPrefix: 'lvar');
 	}
 
 	Function is lowerRepeatCall(IrBuilder is b, CallData is call){
@@ -443,10 +388,11 @@ Class is LoopCallLowererHelper{
 		if { hasRecv } then { recvVal: b:lowerExpr(expr: call:target); }
 
 		local Boolean is allPos: true;
-		while([Int is ai: 0], { allPos && ai < call:args:length() }, {
+		local Int is ai: 0;
+		while { allPos && ai < call:args:length() } {
 			if { call:args:get(index: ai):name != '' } then { allPos: false; }
 			ai++;
-		});
+		}
 
 		local Map of Expression is fnParams: Map();
 		local [String] is bindNames: [];
@@ -541,17 +487,18 @@ Class is LoopCallLowererHelper{
 		local String is resVal: '0';
 
 		InlineScopeSnapshot:inCallerScope(b: b, body: {
-			match(on: fnExpr, when: [
+			match fnExpr when [
 				Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 					b:pushScope();
 					local Map of Boolean is paramCaptured: b:computeCapturedParamNames(params: ps, stmts: bd);
 					times ps:length() { (Int is pi)
 						local Parameter is p: ps:get(index: pi);
 						local Int is matchIdx: -1;
-						while([Int is aj: 0], { matchIdx < 0 && aj < argNames:length() }, {
+						local Int is aj: 0;
+						while { matchIdx < 0 && aj < argNames:length() } {
 							if { argNames:get(index: aj) == p:name } then { matchIdx: aj; }
 							aj++;
-						});
+						}
 						if { matchIdx < 0 && pi < argVals:length() } then { matchIdx: pi; }
 						if { matchIdx >= 0 } then {
 							local String is av: argVals:get(index: matchIdx);
@@ -601,7 +548,7 @@ Class is LoopCallLowererHelper{
 					}
 					b:popScope();
 				}
-			], default: {});
+			] default {}
 		});
 
 		return resVal;

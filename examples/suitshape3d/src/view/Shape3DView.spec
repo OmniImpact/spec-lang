@@ -15,29 +15,29 @@ Class of SuitView is Shape3DView{
 		['suitshape3d', 'viewmodel', Shape3DViewModel]
 	];
 
-	local Shape3DViewModel is vm: Shape3DViewModel();
-	local SuitApp is app: SuitApp();
+	local Shape3DViewModel is vm: ();
+	local SuitApp is app: ();
 	local Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-	local MenuBar is topBar: MenuBar();
+	local MenuBar is topBar: ();
 
 	replace Function of Node is onCreate(){
 		local Shape3DViewModel is vm: :vm;
 		local SuitApp is app: :app;
 
-		local VulkanViewport is viewport: VulkanViewport(
+		local VulkanViewport is viewport: (
 			widthPt: 640.0,
 			heightPt: 480.0,
 			speedMult: vm:speedMult,
 			tooltip: 'Spinning Vulkan 3D cube'
 		);
 
-		local MenuEntry is fps30: MenuEntry(label: '30', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 30); });
-		local MenuEntry is fps60: MenuEntry(label: '60', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setTargetFps(fps: 60); });
-		local MenuEntry is fpsUnlocked: MenuEntry(label: 'Unlocked', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 0); });
+		local MenuEntry is fps30: (label: '30', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 30); });
+		local MenuEntry is fps60: (label: '60', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setTargetFps(fps: 60); });
+		local MenuEntry is fpsUnlocked: (label: 'Unlocked', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setTargetFps(fps: 0); });
 
-		local MenuEntry is speed50: MenuEntry(label: '0.5x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 50); });
-		local MenuEntry is speed100: MenuEntry(label: '1.0x', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setSpeedPercent(pct: 100); });
-		local MenuEntry is speed200: MenuEntry(label: '2.0x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 200); });
+		local MenuEntry is speed50: (label: '0.5x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 50); });
+		local MenuEntry is speed100: (label: '1.0x', kind: MenuEntryKind:RADIO, checked: true, onSelect: { vm:setSpeedPercent(pct: 100); });
+		local MenuEntry is speed200: (label: '2.0x', kind: MenuEntryKind:RADIO, checked: false, onSelect: { vm:setSpeedPercent(pct: 200); });
 
 		topBar: MenuBar(menus: Array([
 			MenuEntry(label: 'File', shortcut: 'Alt+F', children: Array([
@@ -52,7 +52,7 @@ Class of SuitView is Shape3DView{
 			]))
 		]));
 
-		local Bar is bottomBar: Bar(
+		local Bar is bottomBar: (
 			leftText: vm:versionLabel(),
 			rightText: vm:fpsText,
 			drawTopBorder: true,
@@ -77,7 +77,7 @@ Class of SuitView is Shape3DView{
 			app:requestUiRedraw();
 		});
 
-		local Column is root: Column(
+		local Column is root: (
 			flexFlags: Array([false, true, false]),
 			children: Array([topBar, viewport, bottomBar])
 		);

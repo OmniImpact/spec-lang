@@ -160,10 +160,10 @@ Class is IrExprLowerer{
 		local IrType is slotTy: ty;
 		local String is fldObj: '';
 		local String is fldSname: '';
-		local IrStruct is fldSt: IrStruct();
+		local IrStruct is fldSt: ();
 		local Int is fldIdx: -1;
 		local String is fldName: '';
-		match(on: operand, when: [
+		match operand when [
 			Expression:Ident: local Function(String is name){
 				if { b:localSlots:has(key: name) } then {
 					slot: b:localSlots:get(key: name, default: '');
@@ -219,7 +219,7 @@ Class is IrExprLowerer{
 					fldName: segments:get(index: segments:length() - 1);
 				}
 			}
-		], default: {});
+		] default {}
 		if { slot == '' && localName == '' } then {
 			b:addError(msg: 'Unary mutation target could not be resolved.');
 			return b:emitDefaultVal(ty: ty);
@@ -364,7 +364,7 @@ Class is IrExprLowerer{
 				}
 				targetExpr: Expression:Path(segments: segs);
 			}
-			local CallData is synthCall: CallData(
+			local CallData is synthCall: (
 				target: targetExpr,
 				name: 'init',
 				args: [NamedArg(name: '', value: expr)]

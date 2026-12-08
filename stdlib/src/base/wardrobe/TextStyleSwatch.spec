@@ -10,10 +10,10 @@ Class of Node is TextStyleSwatch{
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
-	TextStyleSpec is spec: TextStyleSpec();
+	TextStyleSpec is spec: ();
 
 	## Initializes a new [TextStyleSwatch] instance with [spec].
-	replace Function is init(TextStyleSpec is spec: TextStyleSpec()){
+	replace Function is init(TextStyleSpec is spec: ()){
 		:spec: spec;
 	}
 

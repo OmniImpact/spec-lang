@@ -146,7 +146,7 @@ Class is Conditional{
 	##
 	## @param on: The subject value (a String for the runtime path).
 	## @param when: The arm table.
-	Function is match(Any is on, Map[Any, Any] is when){
+	as Function is match(Any is on, Map[Any, Any] is when: [:], Function is default: {}){
 		Conditional:dispatchScan(when: when, on: on, index: 0);
 	}
 

@@ -24,12 +24,13 @@ Class is LlvmStructLayout{
 
 	Function of Int is fieldIndex(String is name){
 		local Int is found: -1;
-		while([Int is i: 0], { found < 0 && i < fieldNames:length() }, {
+		local Int is i: 0;
+		while { found < 0 && i < fieldNames:length() } {
 			if { fieldNames:get(index: i) == name } then {
 				found: i;
 			}
 			i++;
-		});
+		}
 		return found;
 	}
 
@@ -54,14 +55,14 @@ Class is LlvmStructLayout{
 	}
 
 	held Function of LlvmStructLayout is objHeader(){
-		local LlvmStructLayout is s: LlvmStructLayout:init(structName: 'ObjHeader');
+		local LlvmStructLayout is s: (structName: 'ObjHeader');
 		s:addField(name: 'type_name', llvmType: 'ptr');
 		s:addField(name: 'vtable', llvmType: 'ptr');
 		return s;
 	}
 
 	held Function of LlvmStructLayout is methodMeta(){
-		local LlvmStructLayout is s: LlvmStructLayout:init(structName: 'SpecMethodMeta');
+		local LlvmStructLayout is s: (structName: 'SpecMethodMeta');
 		s:addField(name: 'name', llvmType: 'ptr');
 		s:addField(name: 'fn', llvmType: 'ptr');
 		s:addField(name: 'flags', llvmType: 'i32');
@@ -70,7 +71,7 @@ Class is LlvmStructLayout{
 	}
 
 	held Function of LlvmStructLayout is fieldMeta(){
-		local LlvmStructLayout is s: LlvmStructLayout:init(structName: 'SpecFieldMeta');
+		local LlvmStructLayout is s: (structName: 'SpecFieldMeta');
 		s:addField(name: 'name', llvmType: 'ptr');
 		s:addField(name: 'type_name', llvmType: 'ptr');
 		s:addField(name: 'byte_offset', llvmType: 'i32');
@@ -79,7 +80,7 @@ Class is LlvmStructLayout{
 	}
 
 	held Function of LlvmStructLayout is classMeta(){
-		local LlvmStructLayout is s: LlvmStructLayout:init(structName: 'SpecClassMeta');
+		local LlvmStructLayout is s: (structName: 'SpecClassMeta');
 		s:addField(name: 'name', llvmType: 'ptr');
 		s:addField(name: 'source_file', llvmType: 'ptr');
 		s:addField(name: 'base_names', llvmType: 'ptr');
@@ -93,7 +94,7 @@ Class is LlvmStructLayout{
 	}
 
 	held Function of LlvmStructLayout is heldEntry(){
-		local LlvmStructLayout is s: LlvmStructLayout:init(structName: 'SpecHeldEntry');
+		local LlvmStructLayout is s: (structName: 'SpecHeldEntry');
 		s:addField(name: 'type_name', llvmType: 'ptr');
 		s:addField(name: 'names', llvmType: 'ptr');
 		s:addField(name: 'count', llvmType: 'i32');

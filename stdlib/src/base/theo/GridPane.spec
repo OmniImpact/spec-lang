@@ -11,5 +11,5 @@ Class is GridPane{
 	Boolean is isFixed: true;
 	Int is fixedSize: 1;
 	Float is weightVal: 1.0;
-	Widget is child: Widget();
+	Widget is child: ();
 }

@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 	## Verifies bidirectional ProcessPipe spawn, non-blocking read, and clean close.
 	Function is testProcessPipeSpawnAndRead(){
-		local ProcessPipe is p: ProcessPipe();
+		local ProcessPipe is p: ();
 		Assert:isTrue(p:spawn(command: '/bin/sh', args: Array(['-c', 'echo hello_specdbg_pipe'])));
 		local String is out: '';
 		local Int is tries: 0;
@@ -55,7 +55,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		);
 		Assert:areEqualInt(0, rc);
 
-		local DapClient is client: DapClient();
+		local DapClient is client: ();
 		Assert:isTrue(client:start(gdbPath: 'gdb'));
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));

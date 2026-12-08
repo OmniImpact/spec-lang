@@ -14,10 +14,10 @@ Class of DropdownBase is Popover{
 		['base', 'scrap', [DropdownBase, ScrollView, Button, Gripper, Line, ParsedEvent]]
 	];
 
-	Node is anchor: Node();
-	Node is content: Node();
+	Node is anchor: ();
+	Node is content: ();
 	Boolean is scrollable: true;
-	ScrollView is contentScroll: ScrollView();
+	ScrollView is contentScroll: ();
 	Boolean is toggleOnAnchorClick: true;
 	Boolean is closeOnOutsideClick: false;
 	Float is padPt: 6.0;
@@ -26,8 +26,8 @@ Class of DropdownBase is Popover{
 	Boolean is draggable: true;
 	Boolean is resizable: false;
 	Boolean is showCloseButton: true;
-	Node is headerLeft: Node();
-	Node is headerRight: Node();
+	Node is headerLeft: ();
+	Node is headerRight: ();
 	Boolean is hasHeaderLeft: false;
 	Boolean is hasHeaderRight: false;
 	Function is onOpenChange: local Function(Boolean is _open){};
@@ -101,7 +101,7 @@ Class of DropdownBase is Popover{
 			hasHeaderRight: true;
 		} else {
 			if { showCloseButton } then {
-				local Button is closeBtn: Button(
+				local Button is closeBtn: (
 					label: '×',
 					compact: true,
 					padXPt: 3.0,
@@ -149,7 +149,7 @@ Class of DropdownBase is Popover{
 		local Int is gh: px(pt: 16.0 * uiSf);
 		if { gh < 14 } then { gh: 14; }
 		local Int is padY: px(pt: 2.0 * uiSf);
-		local Constraints is loose: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200);
+		local Constraints is loose: (minW: 0, maxW: 400, minH: 0, maxH: 200);
 		if { hasHeaderLeft } then {
 			local Size is lsz: headerLeft:measure(c: loose);
 			if { lsz:height + padY > gh } then { gh: lsz:height + padY; }
@@ -239,7 +239,7 @@ Class of DropdownBase is Popover{
 			pw: pw + sbW;
 		}
 
-		local Constraints is loose: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200);
+		local Constraints is loose: (minW: 0, maxW: 400, minH: 0, maxH: 200);
 		local Int is btnPadX: :px(pt: 4.0 * uiSf);
 		local Int is headerMinW: btnPadX * 2;
 		if { hasHeaderLeft } then {

@@ -110,7 +110,7 @@ Class is SpecServ{
 		lastWallUs: monotonicUs();
 		lastCpuUs: cpuTimeUs();
 
-		local ServerConfig is cfg: ServerConfig();
+		local ServerConfig is cfg: ();
 		if { fileExists(path: cfgPath) } then {
 			cfg: ServerConfig():loadFromFile(path: cfgPath);
 		} else {
@@ -134,7 +134,7 @@ Class is SpecServ{
 		}
 
 		local Boolean is hasControl: false;
-		local Socket is controlListener: Socket();
+		local Socket is controlListener: ();
 		if { controlPort > 0 } then {
 			local Boolean is ctrlOk: true;
 			controlListener: listen(host: '127.0.0.1', port: controlPort, onError: local Function(SpecError of NetError is err){
@@ -150,7 +150,7 @@ Class is SpecServ{
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is scope){
 				times servers:length() { (Int is i)
-					local ReadOnly of SiteServer is roSrv: ReadOnly(value: servers:get(index: i));
+					local ReadOnly of SiteServer is roSrv: (value: servers:get(index: i));
 					scope:spawn(task: local Function(){
 						roSrv:get():serveLoop();
 					});

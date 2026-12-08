@@ -52,7 +52,7 @@ Class of Emitter is TextEmitter{
 
 	## Attaches a callback directly as a [TextCollector] and returns it.
 	Function of TextCollector is collect(Function is onEmit){
-		local TextCollector is c: TextCollector(onEmit: onEmit);
+		local TextCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}
@@ -61,7 +61,7 @@ Class of Emitter is TextEmitter{
 	Function of TextEmitter is mapText(Function of String is transform){
 		local Function of String is fn: transform;
 		local String is initVal: fn(textValue);
-		local TextEmitter is out: TextEmitter(initial: initVal, replay: replayCount);
+		local TextEmitter is out: (initial: initVal, replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: TextCollector(onEmit: local Function(String is v){
 			if { first } then {
@@ -78,7 +78,7 @@ Class of Emitter is TextEmitter{
 	Function of TextEmitter is combineText(TextEmitter is other, Function of String is transform){
 		local Function of String is fn: transform;
 		local String is initVal: fn(textValue, other:current());
-		local TextEmitter is out: TextEmitter(initial: initVal, replay: replayCount);
+		local TextEmitter is out: (initial: initVal, replay: replayCount);
 		local Boolean is firstA: true;
 		local Boolean is firstB: true;
 		attach(collector: TextCollector(onEmit: local Function(String is a){
@@ -103,7 +103,7 @@ Class of Emitter is TextEmitter{
 	## Pairs sequential emissions from this emitter and [other] one-for-one.
 	Function of TextEmitter is zipText(TextEmitter is other, Function of String is combine){
 		local Function of String is fn: combine;
-		local TextEmitter is out: TextEmitter(initial: '', replay: replayCount);
+		local TextEmitter is out: (initial: '', replay: replayCount);
 		local Array of String is qA: Array();
 		local Array of String is qB: Array();
 		local Boolean is firstA: true;

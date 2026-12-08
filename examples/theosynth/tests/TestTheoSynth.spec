@@ -14,10 +14,10 @@ Class of SpecUnitTest is TestTheoSynth{
 	];
 
 	Function is testWaveformsAndPcmSynthesis(){
-		local SynthEngine is eng: SynthEngine();
+		local SynthEngine is eng: ();
 		Assert:isTrue(eng:midiToFreq(midi: 69) > 439.9 && eng:midiToFreq(midi: 69) < 440.1);
 
-		local InstrumentRegistry is reg: InstrumentRegistry();
+		local InstrumentRegistry is reg: ();
 		Assert:isTrue(reg:optionNames():length() == 5);
 		local Instrument is sqInst: reg:findByWaveform(wave: Waveform:SQUARE);
 		Assert:isTrue(sqInst:name() == SynthStrings:WAVE_SQUARE);
@@ -43,7 +43,7 @@ Class of SpecUnitTest is TestTheoSynth{
 	}
 
 	Function is testThreeOctaveKeyboardLayoutAndTriggering(){
-		local SynthViewModel is vm: SynthViewModel(audioEnabled: false);
+		local SynthViewModel is vm: (audioEnabled: false);
 		Assert:isTrue(vm:keys:length() == 21);
 		Assert:isTrue(vm:selectedWaveform == Waveform:SINE);
 		Assert:isTrue(vm:playMode);
@@ -73,10 +73,10 @@ Class of SpecUnitTest is TestTheoSynth{
 
 	Function is testFrameBottomBarAndHeadlessApp(){
 		local Boolean is quitCalled: false;
-		local SynthViewModel is vm: SynthViewModel(audioEnabled: false, onQuit: { quitCalled: true; });
-		local SynthFrame is frame: SynthFrame(vm: vm);
-		local TheoScreen is screen: TheoScreen(root: frame);
-		local TheoApp is app: TheoApp();
+		local SynthViewModel is vm: (audioEnabled: false, onQuit: { quitCalled: true; });
+		local SynthFrame is frame: (vm: vm);
+		local TheoScreen is screen: (root: frame);
+		local TheoApp is app: ();
 
 		local [KeyEvent] is keys: [
 			KeyEvent(kind: KeyKind:CHAR, key: 'a', action: KeyAction:PRESS),
@@ -104,10 +104,10 @@ Class of SpecUnitTest is TestTheoSynth{
 		frame:teardown();
 
 		# Verify Dropdown opens, navigates with Down, and selects Square via Enter
-		local SynthViewModel is vm2: SynthViewModel(audioEnabled: false);
-		local SynthFrame is frame2: SynthFrame(vm: vm2);
-		local TheoScreen is screen2: TheoScreen(root: frame2);
-		local TheoApp is app2: TheoApp();
+		local SynthViewModel is vm2: (audioEnabled: false);
+		local SynthFrame is frame2: (vm: vm2);
+		local TheoScreen is screen2: (root: frame2);
+		local TheoApp is app2: ();
 		local [KeyEvent] is ddKeys: [
 			KeyEvent(kind: KeyKind:CHAR, key: 'p', ctrl: true, action: KeyAction:PRESS),
 			KeyEvent(kind: KeyKind:ENTER, action: KeyAction:PRESS),
@@ -127,8 +127,8 @@ Class of SpecUnitTest is TestTheoSynth{
 	}
 
 	Function is testMouseHoldAndDrag(){
-		local SynthViewModel is vm: SynthViewModel(audioEnabled: false);
-		local SynthFrame is frame: SynthFrame(vm: vm);
+		local SynthViewModel is vm: (audioEnabled: false);
+		local SynthFrame is frame: (vm: vm);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
 
 		# Press left mouse button on a key in the top octave row

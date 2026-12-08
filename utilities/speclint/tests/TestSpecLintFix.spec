@@ -18,8 +18,8 @@ Class of SpecUnitTest is TestSpecLintFix{
 	];
 
 	local Function of ProgramNode is parseStrict(String is src){
-		local Lexer is lexer: Lexer(source: src);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: src);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		local ProgramNode is prog: parser:parseProgram();
 		Assert:isFalse(lexer:hasErrors());
@@ -36,7 +36,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 		];
 		local String is updated: '';
 		local Boolean is ok: false;
-		match(on: TextEdit():applyAll(source: src, edits: edits), when: [
+		match TextEdit():applyAll(source: src, edits: edits) when [
 			Result:Ok: local Function(String is v){
 				ok: true;
 				updated: v;
@@ -44,7 +44,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			Result:Err: local Function(Any is _e){
 				ok: false;
 			}
-		]);
+		]
 		Assert:isTrue(ok);
 		Assert:areEqualString("ALPHA beta\ngamma DELTA\nepsilon\n", updated);
 
@@ -54,10 +54,10 @@ Class of SpecUnitTest is TestSpecLintFix{
 			TextEdit(startLine: 1, startCol: 4, endLine: 1, endCol: 8, newText: 'y')
 		];
 		local Boolean is failed: false;
-		match(on: TextEdit():applyAll(source: src, edits: badEdits), when: [
+		match TextEdit():applyAll(source: src, edits: badEdits) when [
 			Result:Ok: local Function(String is _v){ failed: false; },
 			Result:Err: local Function(Any is _e){ failed: true; }
-		]);
+		]
 		Assert:isTrue(failed);
 	}
 
@@ -84,25 +84,25 @@ Class of SpecUnitTest is TestSpecLintFix{
 
 		# Parse back and apply to original
 		local [Patch] is parsed: [];
-		match(on: Patch():parse(patchText: unified), when: [
+		match Patch():parse(patchText: unified) when [
 			Result:Ok: local Function([Patch] is ps){ parsed: ps; },
 			Result:Err: local Function(Any is _e){ Assert:isTrue(false); }
-		]);
+		]
 		Assert:areEqualInt(1, parsed:length());
 
 		local String is applied: '';
-		match(on: parsed:get(index: 0):applyTo(original: orig), when: [
+		match parsed:get(index: 0):applyTo(original: orig) when [
 			Result:Ok: local Function(String is s){ applied: s; },
 			Result:Err: local Function(Any is _e){ Assert:isTrue(false); }
-		]);
+		]
 		Assert:areEqualString(mod, applied);
 
 		# Applying to mismatched source must fail cleanly
 		local Boolean is mismatchErr: false;
-		match(on: parsed:get(index: 0):applyTo(original: "different\n"), when: [
+		match parsed:get(index: 0):applyTo(original: "different\n") when [
 			Result:Ok: local Function(String is _s){ mismatchErr: false; },
 			Result:Err: local Function(Any is _e){ mismatchErr: true; }
-		]);
+		]
 		Assert:isTrue(mismatchErr);
 	}
 
@@ -110,7 +110,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	Function is testWhitespaceAndTabIndentationFixes(){
 		local String is src: "Class is Foo{\n    Int is x: 1;   \n\tFunction is bar(){\n        x: x + 1;\t\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 
 		local LintFixFileResult is r1: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'trailing-whitespace');
 		Assert:isTrue(r1:hasChanges());
@@ -127,7 +127,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	Function is testUnnecessarySelfColonFix(){
 		local String is src: "Class is Foo{\n\tInt is count: 0;\n\tFunction is bump(Int is count){\n\t\t:count: count + 1;\n\t\t:helper();\n\t\tlocal String is msg: ':helper()';\n\t}\n\tFunction is helper(){\n\t\t:count: :count + 1;\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 
 		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'unnecessary-self-colon');
 		Assert:isTrue(res:hasChanges());
@@ -148,7 +148,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	Function is testUnusedUsingFix(){
 		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'struct', [Array, Map]],\n\t\t['base', 'sys', as Output() is Out]\n\t];\n\tFunction is run(){\n\t\tlocal Array of Int is a: Array();\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 
 		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'unused-using');
 		Assert:isTrue(res:hasChanges());
@@ -165,7 +165,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	Function is testInitShorthandFix(){
 		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'struct', Array]\n\t];\n\tFunction is run(){\n\t\tlocal Array of Int is a: Array:init();\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 
 		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'init-shorthand');
 		Assert:isTrue(res:hasChanges());
@@ -181,7 +181,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	Function is testCompactUsingFix(){
 		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'sys', File],\n\t\t['base', 'sys', Dir],\n\t\t['base', 'sys', Path]\n\t];\n\tFunction is run(){\n\t\tlocal String is p: Path:join(a: 'a', b: 'b');\n\t}\n}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 
 		local [LintIssue] is issues: linter:lint(source: src, program: prog);
 		local Int is compactLine: 0;
@@ -255,7 +255,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t}\n"
 			. "}\n";
 		local ProgramNode is prog: :parseStrict(src: src);
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		local [LintIssue] is issues: linter:lint(source: src, program: prog);
 		local Int is unusedCount: 0;
 		local Boolean is flaggedDeadVar: false;
@@ -281,7 +281,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t\t}); }); });\n"
 			. "\t}\n"
 			. "}\n";
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		local [LintIssue] is chainIssues: linter:lint(source: chainSrc, program: :parseStrict(src: chainSrc));
 		Assert:isFalse(hasRule(issues: chainIssues, ruleId: 'deep-nesting'));
 
@@ -302,7 +302,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t\tDefer:push(fn: local Function(){ m:unlock(); });\n"
 			. "\t}\n"
 			. "}\n";
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		Assert:isFalse(hasRule(issues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc)), ruleId: 'lock-without-defer-unlock'));
 
 		local String is badSrc: "Class is BadLock{\n"
@@ -322,7 +322,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t\tMem:storeI64(ptr: table, byteOffset: 0, val: p);\n"
 			. "\t}\n"
 			. "}\n";
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		local [LintIssue] is goodIssues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc));
 		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'missing-defer-free'));
 		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'unchecked-ptr-deref'));
@@ -350,7 +350,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t\treturn parts:join(separator: ',');\n"
 			. "\t}\n"
 			. "}\n";
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		local [LintIssue] is goodIssues: linter:lint(source: goodSrc, program: :parseStrict(src: goodSrc));
 		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'ignored-error-callback'));
 		Assert:isFalse(hasRule(issues: goodIssues, ruleId: 'loop-string-concat'));
@@ -388,7 +388,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 			. "\t\t});\n"
 			. "\t}\n"
 			. "}\n";
-		local Linter is linter: Linter();
+		local Linter is linter: ();
 		local LintFixFileResult is res: linter:fixSource(
 			path: 'Demo.spec',
 			source: src,

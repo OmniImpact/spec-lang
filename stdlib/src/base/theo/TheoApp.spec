@@ -11,14 +11,14 @@ Class is TheoApp{
 
 	Boolean is running: false;
 	Boolean is dirty: true;
-	TheoTheme is theme: TheoTheme();
+	TheoTheme is theme: ();
 	Map of Int is relSlotByKey: Map();
 	[KeyEvent] is pendingRelEvents: [];
 	[Int] is pendingRelTicks: [];
 	[Int] is lastRelMs: [];
 
 	## Initializes a new [TheoApp] instance with [theme].
-	replace Function is init(TheoTheme is theme: TheoTheme()){
+	replace Function is init(TheoTheme is theme: ()){
 		:theme: theme;
 		running: false;
 		dirty: true;
@@ -132,7 +132,7 @@ Class is TheoApp{
 	}
 
 	local Function is flushPendingReleases(TheoScreen is screen, Boolean is forceAll){
-		local MouseEvent is emptyMouse: MouseEvent();
+		local MouseEvent is emptyMouse: ();
 		local Int is i: 0;
 		while { i < pendingRelTicks:length() } {
 			local Int is t: pendingRelTicks:get(index: i);
@@ -184,7 +184,7 @@ Class is TheoApp{
 			if { pr > 0 || (lr > 0 && (nowMs2 - lr) < 15) } then {
 				# Coalesce synthetic RELEASE+PRESS auto-repeat into a single REPEAT event.
 				pendingRelTicks:set(index: slot2, item: 0);
-				local KeyEvent is repEv: KeyEvent(kind: ev:kind, key: ev:key, ctrl: ev:ctrl, alt: ev:alt, action: KeyAction:REPEAT);
+				local KeyEvent is repEv: (kind: ev:kind, key: ev:key, ctrl: ev:ctrl, alt: ev:alt, action: KeyAction:REPEAT);
 				dispatchKeyEvent(screen: screen, ev: repEv, mouse: mouse);
 				return;
 			}
@@ -206,9 +206,9 @@ Class is TheoApp{
 		screen:bindDirty(cb: {
 			dirty: true;
 		});
-		local TheoRenderer is renderer: TheoRenderer();
-		local TheoBuffer is buf: TheoBuffer(width: width, height: height);
-		local MouseEvent is emptyMouse: MouseEvent();
+		local TheoRenderer is renderer: ();
+		local TheoBuffer is buf: (width: width, height: height);
+		local MouseEvent is emptyMouse: ();
 		paintIfDirty(screen: screen, buf: buf, renderer: renderer);
 
 		local Int is ki: 0;
@@ -236,13 +236,13 @@ Class is TheoApp{
 			dirty: true;
 		});
 
-		local TheoRenderer is renderer: TheoRenderer();
-		local KeyReader is reader: KeyReader();
+		local TheoRenderer is renderer: ();
+		local KeyReader is reader: ();
 		local Int is w: terminalWidth();
 		local Int is h: terminalHeight();
 		if { w <= 0 } then { w: 80; }
 		if { h <= 0 } then { h: 24; }
-		local TheoBuffer is buf: TheoBuffer(width: w, height: h);
+		local TheoBuffer is buf: (width: w, height: h);
 
 		renderer:enterAltScreenMode();
 		setRawMode(enabled: true);

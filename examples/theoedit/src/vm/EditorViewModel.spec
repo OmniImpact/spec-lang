@@ -13,9 +13,9 @@ Class is EditorViewModel{
 		['theoedit', 'vm', FileManagerViewModel]
 	];
 
-	EditorDocument is doc: EditorDocument();
-	FileStorage is storage: FileStorage();
-	PathTransformer is paths: PathTransformer();
+	EditorDocument is doc: ();
+	FileStorage is storage: ();
+	PathTransformer is paths: ();
 	String is filePath: '';
 	Boolean is dirty: false;
 	EditorMessageMode is messageMode: EditorMessageMode:NONE;
@@ -28,14 +28,14 @@ Class is EditorViewModel{
 	Function is onPopFileManager: local Function(){};
 	Function is onRebuild: local Function(){};
 
-	EnumEmitter of EditorFocus is focus: EnumEmitter(initial: EditorFocus:EDITOR);
-	EnumEmitter of EditorFocus is hover: EnumEmitter(initial: EditorFocus:NONE);
+	EnumEmitter of EditorFocus is focus: (initial: EditorFocus:EDITOR);
+	EnumEmitter of EditorFocus is hover: (initial: EditorFocus:NONE);
 
-	TextEmitter is title: TextEmitter(initial: EditorStrings:UNTITLED);
-	TextEmitter is currentPath: TextEmitter(initial: '');
-	TextEmitter is content: TextEmitter(initial: '');
-	TextEmitter is status: TextEmitter(initial: EditorStrings:STATUS_DEFAULT);
-	TextEmitter is messageText: TextEmitter(initial: '');
+	TextEmitter is title: (initial: EditorStrings:UNTITLED);
+	TextEmitter is currentPath: (initial: '');
+	TextEmitter is content: (initial: '');
+	TextEmitter is status: (initial: EditorStrings:STATUS_DEFAULT);
+	TextEmitter is messageText: (initial: '');
 
 	replace Function is init(String is filePath: ''){
 		:filePath: filePath;
@@ -134,7 +134,7 @@ Class is EditorViewModel{
 
 	Function is openFileDialog(FileDialogMode is mode){
 		local String is initName: if({ mode == FileDialogMode:SAVE_AS }, { doc:filePath }, { '' });
-		local FileManagerViewModel is fmVm: FileManagerViewModel(
+		local FileManagerViewModel is fmVm: (
 			mode: mode,
 			initialDir: '.',
 			initialName: initName,

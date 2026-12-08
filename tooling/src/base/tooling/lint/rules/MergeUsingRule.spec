@@ -34,7 +34,7 @@ Class of LintRule is MergeUsingRule{
 
 	local Function of String is leafKey(Expression is expr){
 		local String is out: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is name){ out: name; },
 			Expression:StringLit: local Function(String is value){ out: value; },
 			Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
@@ -44,16 +44,17 @@ Class of LintRule is MergeUsingRule{
 					out: "as {{className}} is {{expr:usingAsAlias}}";
 				}
 			}
-		], default: {});
+		] default {}
 		return out;
 	}
 
 	local Function of Array of String is extractUsingKeys(Expression is initExpr){
 		local Array of String is keys: Array();
-		match(on: initExpr, when: [
+		match initExpr when [
 			Expression:ArrayLit: local Function([Expression] is items){
-				while([Int is ii: 0], { ii < items:length() }, {
-					match(on: items:get(index: ii), when: [
+				local Int is ii: 0;
+				while { ii < items:length() } {
+					match items:get(index: ii) when [
 						Expression:ArrayLit: local Function([Expression] is segs){
 							local String is prefix: '';
 							local Int is n: segs:length();
@@ -67,29 +68,30 @@ Class of LintRule is MergeUsingRule{
 									}
 									pi++;
 								}
-								match(on: lastSeg, when: [
+								match lastSeg when [
 									Expression:ArrayLit: local Function([Expression] is grpItems){
-										while([Int is gi: 0], { gi < grpItems:length() }, {
+										local Int is gi: 0;
+										while { gi < grpItems:length() } {
 											local String is gk: leafKey(expr: grpItems:get(index: gi));
 											if { gk != '' } then {
 												keys:add(item: if({ prefix == '' }, { gk }, { prefix . ':' . gk }));
 											}
 											gi++;
-										});
+										}
 									}
-								], default: {
+								] default {
 									local String is lk: leafKey(expr: lastSeg);
 									if { lk != '' } then {
 										keys:add(item: if({ prefix == '' }, { lk }, { prefix . ':' . lk }));
 									}
-								});
+								}
 							}
 						}
-					], default: {});
+					] default {}
 					ii++;
-				});
+				}
 			}
-		], default: {});
+		] default {}
 		return keys;
 	}
 
@@ -99,7 +101,7 @@ Class of LintRule is MergeUsingRule{
 			local Member is m: c:members:get(index: mi);
 			if { m:name == 'namespace' && m:hasInit } then {
 				local Array of String is segs: Array();
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { ii < items:length() } {
@@ -108,7 +110,7 @@ Class of LintRule is MergeUsingRule{
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 				if { segs:length() > 0 } then {
 					return segs:join(separator: ':');
 				}
@@ -246,7 +248,8 @@ Class of LintRule is MergeUsingRule{
 		local Map of String is inherited: Map();
 		collectAncestorUsing(classDef: classDef, classMap: classMap, out: inherited);
 
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
 				local Array of String is ownKeys: extractUsingKeys(initExpr: m:initExpr);
@@ -284,6 +287,6 @@ Class of LintRule is MergeUsingRule{
 				checkClassWithMap(classDef: m:nestedClass, classMap: classMap, issues: issues);
 			}
 			mi++;
-		});
+		}
 	}
 }

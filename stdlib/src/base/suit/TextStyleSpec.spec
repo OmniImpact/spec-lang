@@ -18,8 +18,8 @@ Class is TextStyleSpec{
 	Boolean is mono: false;
 	Boolean is customFill: false;
 	Boolean is customMaterial: false;
-	Color is color: Color(r: 28, g: 28, b: 28, a: 255);
-	Material is material: Material(name: 'textStyle');
+	Color is color: (r: 28, g: 28, b: 28, a: 255);
+	Material is material: (name: 'textStyle');
 
 	## Returns the point size scaled by [sizePercent] relative to [baseTextPt].
 	Function of Float is resolvedPt(Float is baseTextPt){
@@ -33,7 +33,7 @@ Class is TextStyleSpec{
 	}
 
 	## Returns the effective ARGB text color from [foreground] (default), [color] ([customFill]), or [material] ([customMaterial]).
-	Function of Int is resolvedArgb(Material is foreground: Material()){
+	Function of Int is resolvedArgb(Material is foreground: ()){
 		if { !customFill } then {
 			if { foreground:name != '' } then {
 				return foreground:resolvedBackground():fill:baseColorA():toArgb();

@@ -15,7 +15,7 @@ Class is SuitShowcase{
 		local Cli is cli: Cli():parseOrExit();
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 
-		local ShowcaseViewModel is vm: ShowcaseViewModel();
+		local ShowcaseViewModel is vm: ();
 		local SuitApp is app: ShowcaseView:build(vm: vm);
 
 		if { durationMs > 0 } then {

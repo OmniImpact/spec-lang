@@ -13,7 +13,7 @@ Class of SelectDropdown is MultiCheckDropdown{
 
 	Array of Boolean is checked: Array();
 	Array of Checkbox is itemBoxes: Array();
-	Column is itemsCol: Column();
+	Column is itemsCol: ();
 	String is allLabel: BrowserStrings:DROPDOWN_ALL;
 	Function is onChange: local Function(){};
 	local Boolean is syncingChecks: false;

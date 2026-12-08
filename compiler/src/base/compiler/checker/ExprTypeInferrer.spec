@@ -48,7 +48,7 @@ Class is ExprTypeInferrer{
 				local SemType is initSem: inferExpressionType(expr: a0:value);
 				local NamedArg is a1: cd:args:get(index: 1);
 				local Expression is av: a1:value;
-				match(on: av, when: [
+				match av when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 						if { params:length() >= 1 } then {
 							local Parameter is p0: params:get(index: 0);
@@ -64,11 +64,11 @@ Class is ExprTypeInferrer{
 						}
 					},
 					else: {}
-				]);
+				]
 			} else {
 				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
-					match(on: av, when: [
+					match av when [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							times params:length() { (Int is pi)
 								local Parameter is p: params:get(index: pi);
@@ -78,7 +78,7 @@ Class is ExprTypeInferrer{
 							}
 						},
 						else: {}
-					]);
+					]
 				}
 			}
 		} else {
@@ -89,7 +89,7 @@ Class is ExprTypeInferrer{
 				local Type is valNode: if({ !valSem:isEmpty() }, { valSem:toAstType() }, { Type(name: Primitive:STRING:value()) });
 				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
-					match(on: av, when: [
+					match av when [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 							if { params:length() >= 1 } then {
 								local Parameter is p0: params:get(index: 0);
@@ -105,7 +105,7 @@ Class is ExprTypeInferrer{
 							}
 						},
 						else: {}
-					]);
+					]
 				}
 			}
 		}
@@ -182,7 +182,7 @@ Class is ExprTypeInferrer{
 		# the path resolution loop below then consumes it via lookupHeldFieldType.
 		local Boolean is heldAdmitted: false;
 		local Boolean is chainResolved: false;
-		match(when: [
+		match [
 			{ root == tc:names:selfIdent() }: {
 				if { tc:inHeldInit || tc:inHeldFunction } then {
 					tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
@@ -226,11 +226,11 @@ Class is ExprTypeInferrer{
 						chainResolved: true;
 					}
 				}
-				local Member is heldM: Member(kind: MemberKind:FIELD);
+				local Member is heldM: (kind: MemberKind:FIELD);
 				if { segs:length() >= 2 && !chainResolved } then {
 					heldM: tc:findHeldMember(className: root, memberName: segs:get(index: 1));
 				}
-				match(when: [
+				match [
 					{ heldM:name != '' && heldM:kind == MemberKind:FIELD }: {
 						local String is heldOwner: tc:findHeldOwnerClass(className: root, memberName: heldM:name);
 						if { tc:inHeldInit && heldOwner == tc:currentClassName } then {
@@ -270,10 +270,10 @@ Class is ExprTypeInferrer{
 						} }
 					},
 					else: {}
-				]);
+				]
 			},
 			else: {}
-		]);
+		]
 		return walkPathTail(rootType: rootType, segs: segs, heldAdmitted: heldAdmitted, chainResolved: chainResolved, fallback: res);
 	}
 
@@ -361,7 +361,7 @@ Class is ExprTypeInferrer{
 		}
 		local SemType is rightSem: inferExpressionType(expr: right, expected: rightExp);
 		local SemType is res: SemTypes:INT;
-		match(on: op, when: [
+		match op when [
 			'.': {
 				res: SemTypes:STRING;
 			},
@@ -417,7 +417,7 @@ Class is ExprTypeInferrer{
 			else: {
 				res: SemTypes:INT;
 			}
-		]);
+		]
 		return res;
 	}
 
@@ -670,7 +670,7 @@ Class is ExprTypeInferrer{
 		local Int is lastIdx: body:length() - 1;
 		if { lastIdx >= 0 } then {
 			local Statement is lastStmt: body:get(index: lastIdx);
-			match(on: lastStmt, when: [
+			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local String is lastT: exprStmt:getSemType():toKey();
 					local String is curRetT: tc:resolveReturnType(t: returnType);
@@ -687,7 +687,7 @@ Class is ExprTypeInferrer{
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 		tc:currentAnonNode: savedAnonNode;
 		tc:checkingValueYield: savedYieldFlag;
@@ -726,20 +726,20 @@ Class is ExprTypeInferrer{
 		local SemType is resSem: SemTypes:ANY;
 
 		local Boolean is isUsingAs: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 				tc:addError(line: tc:currentLine, msg: 'Instance imports (as ClassName()) may only appear as entries of a using declaration (E1).');
 				expr:setSemType(st: SemTypes:EMPTY);
 				isUsingAs: true;
 			}
-		], default: {});
+		] default {}
 		if { isUsingAs } then {
 			return SemTypes:EMPTY;
 		}
 
 		local Boolean is stampedDirect: false;
 		local Boolean is wasImplicitCtor: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:StringLit: local Function(String is value){
 				resSem: SemTypes:STRING;
 			},
@@ -811,7 +811,7 @@ Class is ExprTypeInferrer{
 			else: {
 				resSem: SemTypes:ANY;
 			}
-		], default: {});
+		] default {}
 
 		if { !stampedDirect } then {
 			expr:setSemType(st: resSem);
@@ -820,7 +820,7 @@ Class is ExprTypeInferrer{
 		if { !wasImplicitCtor && expr:parenthesized && !expected:isEmpty() && !expected:isAny() && !expected:isVoid() && !expected:isUnion() && !expected:isFunction() && !tc:isPrimitive(t: expected:baseName()) && !tc:isAssignableSem(targetSem: expected, sourceSem: resSem) } then {
 			local SemType is innerSem: resSem;
 			expr:parenthesized: false;
-			local CallData is synthCall: CallData(
+			local CallData is synthCall: (
 				target: buildTargetCtorExpr(expected: expected),
 				name: 'init',
 				args: [NamedArg(name: '', value: expr)]

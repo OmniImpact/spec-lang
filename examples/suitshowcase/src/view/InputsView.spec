@@ -59,7 +59,7 @@ Class of SuitView is InputsView{
 	}
 
 	held Function of Node is buildTextFieldsSection(ShowcaseViewModel is vm, TextEmitter is statusEm){
-		local DecoratedTextInput is decInput: DecoratedTextInput(
+		local DecoratedTextInput is decInput: (
 			text: 'Copy or paste me',
 			placeholder: 'Copy / Paste...',
 			leftIconSvg: ShowcaseIcons:COPY_SVG,
@@ -107,7 +107,7 @@ Class of SuitView is InputsView{
 	}
 
 	held Function of Node is build(ShowcaseViewModel is vm){
-		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_INPUT_STATUS);
+		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_INPUT_STATUS);
 
 		ScrollView(
 			child: Padding(

@@ -15,12 +15,12 @@ Class is CleoPi{
 	## Entry point; reads optional [args] (`threads`, `points`, `refresh`) and runs the benchmark.
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
-		local CleoPiViewModel is vm: CleoPiViewModel(
+		local CleoPiViewModel is vm: (
 			threads: cli:getInt(name: 'threads', default: 4),
 			points: cli:getInt(name: 'points', default: 1_000_000_000),
 			refreshMs: cli:getInt(name: 'refresh', default: 40)
 		);
-		local CleoDashboard is dashboard: CleoDashboard(vm: vm);
+		local CleoDashboard is dashboard: (vm: vm);
 		vm:run(
 			onStart: local Function(ThreadScope is scope){ dashboard:start(scope: scope); },
 			onFinish: { dashboard:finish(); }

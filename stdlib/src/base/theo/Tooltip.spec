@@ -34,7 +34,7 @@ Class of Widget is Tooltip{
 				child: TextLine(value: text)
 			)
 		);
-		local Overlay is ov: Overlay(
+		local Overlay is ov: (
 			blocking: false,
 			closeOnEsc: false,
 			closeOnBackdrop: false,

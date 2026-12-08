@@ -31,9 +31,9 @@ Class is Parser{
 	local Int is length: 0;
 	local String is sourceFile: '';
 	local [Error] is errors: [];
-	local ErrorText is errText: ErrorText:init();
+	local ErrorText is errText: ();
 
-	local Lexer is lexer: Lexer:init(source: '');
+	local Lexer is lexer: (source: '');
 	local [Token] is lookahead: [];
 	local Int is lookaheadHead: 0;
 	local Boolean is streaming: false;
@@ -44,7 +44,7 @@ Class is Parser{
 	# - During Pass 2, [infixRegistry] and [currentClassKey] provide the resolved
 	#   `as Class()` -> `as Function` infix signatures in scope for the class.
 	local Boolean is headersOnly: false;
-	local InfixRegistry is infixRegistry: InfixRegistry();
+	local InfixRegistry is infixRegistry: ();
 	local String is currentClassKey: '';
 	local Int is prevTokLine: 0;
 	local Int is prevTokEndCol: 0;
@@ -53,13 +53,13 @@ Class is Parser{
 	# inside a template hole (inner strings stay plain — no nested
 	# template expansion).
 	local Int is templateDepth: 0;
-	local TemplateStringExpander is tplExpander: TemplateStringExpander();
+	local TemplateStringExpander is tplExpander: ();
 
 	## Well-known names (builtin types, sentinels).
-	local WellKnown is names: WellKnown:init();
+	local WellKnown is names: ();
 
 	## Character classifier (for named-argument uppercase heuristic).
-	local Chars is chars: Chars:init();
+	local Chars is chars: ();
 
 	## Initializes a parser over a token stream.
 	##
@@ -186,8 +186,8 @@ Class is Parser{
 	## @param message: What went wrong.
 	Function is addError(Token is tok, String is message){
 		local String is prefix: if({ sourceFile != '' }, { sourceFile . ':' }, { 'Line ' });
-		local SourceLocation is loc: SourceLocation(file: sourceFile, line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length());
-		local Error is e: Error(message: "  [SyntaxError] [{{prefix}}{{tok:getLine()}}:{{tok:getCol()}}] {{message}}", location: loc);
+		local SourceLocation is loc: (file: sourceFile, line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length());
+		local Error is e: (message: "  [SyntaxError] [{{prefix}}{{tok:getLine()}}:{{tok:getCol()}}] {{message}}", location: loc);
 		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: tok:getLine(), col: tok:getCol());
 		errors:push(item: e);
 	}
@@ -434,7 +434,7 @@ Class is Parser{
 					isVar: true;
 				}
 				local Token is pTok: :advance();
-				local Parameter is param: Parameter(name: pTok:getValue(), paramType: pType);
+				local Parameter is param: (name: pTok:getValue(), paramType: pType);
 				param:isVariadic: isVar;
 				if { :checkPunct(p: Punctuation:DEFAULT) } then {
 					:advance();
@@ -575,7 +575,7 @@ Class is Parser{
 		}
 		:matchPunct(p: Punctuation:BLOCK_CLOSE);
 
-		local ClassInfo is c: ClassInfo(name: name, baseClass: '', members: members);
+		local ClassInfo is c: (name: name, baseClass: '', members: members);
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: typeParams);
@@ -780,7 +780,7 @@ Class is Parser{
 				}
 				count: count + 1;
 
-				local Member is m: Member(kind: MemberKind:FIELD);
+				local Member is m: (kind: MemberKind:FIELD);
 				m:setLine(line: vTok:getLine());
 				m:modifiers: ['static', 'local'];
 				m:memberType: Type(name: backingType);
@@ -804,14 +804,14 @@ Class is Parser{
 		# value enums to held variants + the synthesized contract methods;
 		# tagged enums to nested subclasses with real payload fields (the
 		# desugar branches on the variant shapes).
-		local EnumDesugar is ds: EnumDesugar();
-		local ClassInfo is dc: ClassInfo(name: name, baseClass: names:enumHeader(), members: members);
+		local EnumDesugar is ds: ();
+		local ClassInfo is dc: (name: name, baseClass: names:enumHeader(), members: members);
 		dc:setTypeParams(params: enumTypeParams);
 		dc:setTypeParamDefaults(defaults: enumTypeParamDefaults);
 		local ClassInfo is desugared: ds:desugar(c: dc, backingType: backingType);
 		members: desugared:members;
 
-		local ClassInfo is c: ClassInfo(name: name, baseClass: names:enumHeader(), members: members);
+		local ClassInfo is c: (name: name, baseClass: names:enumHeader(), members: members);
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: enumTypeParams);
@@ -836,7 +836,7 @@ Class is Parser{
 
 	if { :atClassHeader() } then {
 		local ClassInfo is nested: :parseClass();
-		local Member is m: Member(kind: MemberKind:CLASS);
+		local Member is m: (kind: MemberKind:CLASS);
 		m:setLine(line: startLine);
 		# the member identifies its class — the unnamed member
 		# matched other unnamed members in the override and registry walks.
@@ -847,7 +847,7 @@ Class is Parser{
 
 	if { :atEnumHeader() } then {
 		local ClassInfo is edef: :parseEnum();
-		local Member is m: Member(kind: MemberKind:CLASS);
+		local Member is m: (kind: MemberKind:CLASS);
 		m:setLine(line: startLine);
 		m:name: edef:name;
 		m:nestedClass: edef;
@@ -863,7 +863,7 @@ Class is Parser{
 			local [Parameter] is params: :parseParams();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
 
-			local Member is m: Member(kind: MemberKind:METHOD);
+			local Member is m: (kind: MemberKind:METHOD);
 			m:setLine(line: nameTok:getLine());
 			m:setSourceFile(file: sourceFile);
 			m:modifiers: modifiers;
@@ -892,7 +892,7 @@ Class is Parser{
 			# body — the sysinternal floor-binding form.
 			if { :checkPunct(p: Punctuation:TERMINATOR) } then {
 				:advance();
-				local Member is m: Member(kind: MemberKind:METHOD);
+				local Member is m: (kind: MemberKind:METHOD);
 				m:setLine(line: nameTok:getLine());
 				m:setSourceFile(file: sourceFile);
 				m:modifiers: modifiers;
@@ -902,7 +902,7 @@ Class is Parser{
 				return m;
 			}
 
-			local Member is m: Member(kind: MemberKind:METHOD);
+			local Member is m: (kind: MemberKind:METHOD);
 			m:setLine(line: nameTok:getLine());
 			m:setSourceFile(file: sourceFile);
 			m:modifiers: modifiers;
@@ -929,7 +929,7 @@ Class is Parser{
 		}
 		:matchPunct(p: Punctuation:TERMINATOR);
 
-		local Member is m: Member(kind: MemberKind:FIELD);
+		local Member is m: (kind: MemberKind:FIELD);
 		m:setLine(line: nameTok:getLine());
 		m:setSourceFile(file: sourceFile);
 		m:modifiers: modifiers;
@@ -1003,7 +1003,7 @@ Class is Parser{
 			:advance();
 			local Type is elem: :parseType();
 			:matchPunct(p: Punctuation:BRACKET_CLOSE);
-			local Type is lnode: Type(name: names:listName());
+			local Type is lnode: (name: names:listName());
 			lnode:params: [elem];
 			return lnode;
 		}
@@ -1033,7 +1033,7 @@ Class is Parser{
 				}
 			}
 			:matchPunct(p: Punctuation:BRACKET_CLOSE);
-			local Type is bNode: Type(name: typeName);
+			local Type is bNode: (name: typeName);
 			bNode:params: bParams;
 			return bNode;
 		}
@@ -1047,7 +1047,7 @@ Class is Parser{
 				params:push(item: :parseSingleType());
 			}
 
-			local Type is node: Type(name: typeName);
+			local Type is node: (name: typeName);
 			node:params: params;
 			return node;
 		}
@@ -1262,7 +1262,7 @@ Class is Parser{
 			params: :parseParams();
 			:matchPunct(p: Punctuation:GROUP_CLOSE);
 		}
-		local Type is returnType: Type(name: names:voidName());
+		local Type is returnType: (name: names:voidName());
 		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			returnType: :parseType();
@@ -1293,7 +1293,7 @@ Class is Parser{
 						return CallData(target: target, name: fieldName, args: emptyArgs);
 					},
 					Expression:Ident: local Function of CallData(String is name){
-						local CallData is bareCd: CallData(target: Expression:Ident(name: names:selfIdent()), name: name, args: emptyArgs);
+						local CallData is bareCd: (target: Expression:Ident(name: names:selfIdent()), name: name, args: emptyArgs);
 						bareCd:isBareCall: true;
 						return bareCd;
 					},

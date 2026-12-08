@@ -34,8 +34,8 @@ Class of Node is DateSelector{
 	Function is onChange: local Function(DateTime is _dt){};
 	local Int is hoveredZone: 0;
 	local Int is viewMode: 0;
-	local ScrollView is yearScroll: ScrollView();
-	local Column is yearListCol: Column(gapPt: 2.0);
+	local ScrollView is yearScroll: ();
+	local Column is yearListCol: (gapPt: 2.0);
 	local Boolean is yearListBuilt: false;
 
 	## Initializes a new [DateSelector] instance with [value].
@@ -147,7 +147,7 @@ Class of Node is DateSelector{
 		local Int is y: lo;
 		while { y <= hi } {
 			local Int is yr: y;
-			local Button is btn: Button(
+			local Button is btn: (
 				label: '' . yr,
 				onClick: local Function(){
 					viewYear: yr;

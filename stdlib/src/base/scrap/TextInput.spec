@@ -34,15 +34,15 @@ Class of Node is TextInput{
 	Function is onUp: local Function(){};
 	Function is onDown: local Function(){};
 
-	TextCursor is caret: TextCursor();
+	TextCursor is caret: ();
 	Boolean is caretVisible: true;
 	local Int is lastClickMs: 0;
 	local Int is clickStreak: 0;
 	local Int is lastClickPos: -1;
 	local Boolean is selectingDrag: false;
 	local Boolean is clearHovered: false;
-	local Time is clock: Time();
-	UndoHistory is history: UndoHistory(maxSteps: 40);
+	local Time is clock: ();
+	UndoHistory is history: (maxSteps: 40);
 
 	## Initializes a new [TextInput] instance with [text], [placeholder], [suffix], [clearable], ....
 	replace Function is init(

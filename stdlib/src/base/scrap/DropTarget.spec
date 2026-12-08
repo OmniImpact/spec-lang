@@ -11,7 +11,7 @@ Class of Node is DropTarget{
 		['base', 'scrap', [DragDropState, ParsedEvent]]
 	];
 
-	Node is child: Node();
+	Node is child: ();
 	Function is onDrop: local Function(String is _payload){};
 	Boolean is dragHover: false;
 

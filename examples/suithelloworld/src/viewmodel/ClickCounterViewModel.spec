@@ -10,8 +10,8 @@ Class is ClickCounterViewModel{
 		['suithelloworld', 'util', AppConsts]
 	];
 
-	local ClickCounterModel is model: ClickCounterModel();
-	TextEmitter is buttonLabel: TextEmitter();
+	local ClickCounterModel is model: ();
+	TextEmitter is buttonLabel: ();
 
 	replace Function is init(){
 		updateButtonText();

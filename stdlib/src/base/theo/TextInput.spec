@@ -13,7 +13,7 @@ Class of Widget is TextInput{
 	String is placeholder: '';
 	Int is cursor: 0;
 	Int is width: 0;
-	FocusTarget is focusTarget: FocusTarget();
+	FocusTarget is focusTarget: ();
 	TheoColor is fg: TheoColor:none();
 	TheoColor is placeholderFg: TheoColor:none();
 	Function is onChange: local Function(String is _s){};
@@ -35,14 +35,14 @@ Class of Widget is TextInput{
 		text: TheoBind:text(owner: :, prop: value, slot: 'value', onUpdate: local Function(String is next){
 			setText(value: next);
 		});
-		match(on: value, when: [
+		match value when [
 			String: local Function(String is _s){},
 			TextEmitter: local Function(TextEmitter is em){
 				syncTextOut: local Function(String is next){
 					runMuted(action: { em:emit(value: next); });
 				};
 			}
-		]);
+		]
 		:placeholder: TheoBind:text(owner: :, prop: placeholder, slot: 'placeholder', onUpdate: local Function(String is next){
 			:placeholder: next;
 			invalidate();

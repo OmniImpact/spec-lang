@@ -11,6 +11,6 @@ Class is FileWatchEvent{
 	String is path: '';
 	FileChangeKind is kind: FileChangeKind:MODIFIED;
 	FileWatchBackend is backend: FileWatchBackend:FALLBACK;
-	FileInfo is info: FileInfo();
+	FileInfo is info: ();
 	Int is timestampNs: 0;
 }

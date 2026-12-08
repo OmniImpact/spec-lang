@@ -21,8 +21,8 @@ Class is SuitShape3D{
 		local String is ver: if({ cli:appVersion != '' }, { cli:appVersion }, { '0.1.0' });
 		local String is desc: if({ cli:appDescription != '' }, { cli:appDescription }, { 'Minimal Vulkan 3D spinning cube example using Suit, Mold, and Scrap' });
 
-		local Shape3DModel is model: Shape3DModel(appName: name, version: ver, description: desc);
-		local Shape3DViewModel is vm: Shape3DViewModel(model: model);
+		local Shape3DModel is model: (appName: name, version: ver, description: desc);
+		local Shape3DViewModel is vm: (model: model);
 		local SuitApp is app: Shape3DView():build(vm: vm);
 
 		if { durationMs > 0 } then {

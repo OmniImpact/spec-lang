@@ -10,15 +10,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		['base', 'suit', [SuitCanvas, InputEvent, KeyCode, KeyMod]],
 		['base', 'signal', [TextEmitter, BoolEmitter]],
 		['base', 'fabric', [Color, SolidFill, ThemePreset, DrawContext, StrokeStyle, AnimKind, AnimEasing, FillMode]],
-		['base', 'suit', [FocusNav, Theme, Material, MaterialBackground, PatternFill, ThemeTextStyles, ThemeSizes]],
+		['base', 'suit', [FocusNav, Theme, Material, MaterialBackground, PatternFill, ThemeSizes]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Row, Padding, Center, Grid, FlowH, FlowV, ZStack, NavRoute, NavStack, GridFlexPanel, GridFlexH, GridFlexV]],
-		['base', 'scrap', [Accordion, Panel, Label, Button, Switch, Slider, ScrollView, DropdownBase, SelectDropdown, ColorDropdown, ColorSelector, ColorSwatchHistory, ColorSwatchDropdown, DateSelector, LinearDateSelector, TimeSelector, DateDropdown, TimeDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, Section, SectionH, SectionV, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip, DragDropState, Draggable, DropTarget, Gripper, MouseFollow, Icon, ImageSvg, Triangle, Line]],
-		['base', 'wardrobe', [MaterialEditor, TextStylesEditor, Toast, ToastKind, Popover, ListView, TableView, TextAlign, TreeNode, TreeView, FileTreeView, CodeEditorView]]
+		['base', 'scrap', [Accordion, Panel, Label, Button, Switch, Slider, ScrollView, SelectDropdown, ColorDropdown, ColorSelector, ColorSwatchHistory, ColorSwatchDropdown, DateSelector, LinearDateSelector, TimeSelector, DateDropdown, TimeDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, Section, SectionH, SectionV, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip, DragDropState, Draggable, DropTarget, Gripper, MouseFollow, Icon, ImageSvg, Triangle, Line]],
+		['base', 'wardrobe', [MaterialEditor, TextStylesEditor, Toast, ToastKind, Popover, ListView, TableView, TreeNode, TreeView, FileTreeView, CodeEditorView]]
 	];
 
 	Function is testBasicWidgets(){
 		local Int is clicks: 0;
-		local Button is btn: Button(label: 'Apply', onClick: local Function(){ clicks: clicks + 1; });
+		local Button is btn: (label: 'Apply', onClick: local Function(){ clicks: clicks + 1; });
 		local Size is bsz: btn:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
 		Assert:isTrue(bsz:width > 20 && bsz:height > 10);
 		btn:arrange(bounds: Rect(x: 10, y: 10, width: bsz:width, height: bsz:height));
@@ -28,14 +28,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, clicks);
 
 		local Boolean is swVal: false;
-		local Switch is sw: Switch(checked: false, onChange: local Function(Boolean is next){ swVal: next; });
+		local Switch is sw: (checked: false, onChange: local Function(Boolean is next){ swVal: next; });
 		sw:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
 		sw:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 20));
 		sw:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
 		Assert:isTrue(swVal);
 		Assert:isTrue(sw:checked);
 
-		local Slider is sl: Slider(minVal: 0.0, maxVal: 100.0, value: 25.0, step: 5.0);
+		local Slider is sl: (minVal: 0.0, maxVal: 100.0, value: 25.0, step: 5.0);
 		sl:setValue(next: 150.0);
 		Assert:isTrue(sl:value == 100.0);
 		sl:setValue(next: 32.0);
@@ -43,13 +43,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testScrollViewEndCapsAndJumpOverrides(){
-		local Column is content: Column();
+		local Column is content: ();
 		local Int is i: 0;
-		while({ i < 20 }, {
+		while { i < 20 } {
 			content:addChild(child: Label(text: 'Row ' . (i as String)));
 			i: i + 1;
-		});
-		local ScrollView is sv: ScrollView(child: content, smoothScroll: false, showEndCaps: true, showJumpButtons: true, stepPx: 30);
+		}
+		local ScrollView is sv: (child: content, smoothScroll: false, showEndCaps: true, showJumpButtons: true, stepPx: 30);
 		sv:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 120));
 		sv:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 120));
 		Assert:areEqualInt(0, sv:scrollY);
@@ -66,21 +66,21 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, customCalls);
 
 		# Nested ScrollView captures scroll until edge, then propagates to parent
-		local Column is innerCol: Column();
+		local Column is innerCol: ();
 		local Int is ii: 0;
-		while({ ii < 15 }, {
+		while { ii < 15 } {
 			innerCol:addChild(child: Label(text: 'Inner ' . (ii as String)));
 			ii: ii + 1;
-		});
-		local ScrollView is innerSv: ScrollView(child: innerCol, smoothScroll: false, stepPx: 30);
-		local Column is outerCol: Column();
+		}
+		local ScrollView is innerSv: (child: innerCol, smoothScroll: false, stepPx: 30);
+		local Column is outerCol: ();
 		outerCol:addChild(child: Panel(child: innerSv, heightPt: 80.0));
 		local Int is oi: 0;
-		while({ oi < 20 }, {
+		while { oi < 20 } {
 			outerCol:addChild(child: Label(text: 'Outer ' . (oi as String)));
 			oi: oi + 1;
-		});
-		local ScrollView is outerSv: ScrollView(child: outerCol, smoothScroll: false, stepPx: 30);
+		}
+		local ScrollView is outerSv: (child: outerCol, smoothScroll: false, stepPx: 30);
 		outerSv:measure(c: Constraints(minW: 0, maxW: 220, minH: 0, maxH: 140));
 		outerSv:arrange(bounds: Rect(x: 0, y: 0, width: 220, height: 140));
 		outerSv:onEvent(ev: InputEvent:PointerMotion(x: 50, y: 30));
@@ -98,7 +98,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testUnifiedDropdowns(){
 		local Int is picked: -1;
-		local SelectDropdown is dd: SelectDropdown(
+		local SelectDropdown is dd: (
 			options: Array(['Light', 'Dark', 'Marble']),
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){ picked: idx; }
@@ -131,11 +131,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(dd:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 350, y: 350)));
 		Assert:isFalse(dd:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 350, y: 350)));
 
-		local ColorDropdown is cd: ColorDropdown(color: Color(r: 10, g: 20, b: 30));
+		local ColorDropdown is cd: (color: Color(r: 10, g: 20, b: 30));
 		cd:arrange(bounds: Rect(x: 10, y: 50, width: 120, height: 28));
 		cd:open();
 		Assert:isTrue(cd:isOpen);
-		local MenuDropdown is md: MenuDropdown(title: 'File', items: Array(['Open', 'Save']));
+		local MenuDropdown is md: (title: 'File', items: Array(['Open', 'Save']));
 		md:arrange(bounds: Rect(x: 10, y: 90, width: 80, height: 28));
 		md:open();
 		Assert:isTrue(md:isOpen);
@@ -143,7 +143,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testTabBarAndTabContainerEdges(){
 		local Int is switched: -1;
-		local TabContainer is tc: TabContainer(
+		local TabContainer is tc: (
 			titles: Array(['Layout', 'Fills', 'Effects']),
 			pages: Array([Label(text: 'Page 0'), Label(text: 'Page 1'), Label(text: 'Page 2')]),
 			edge: TabEdge:TOP,
@@ -158,8 +158,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, tc:tabBar:selectedIndex);
 
 		# Smoke-paint all 4 edges (TOP, BOTTOM, LEFT, RIGHT)
-		local SuitCanvas is canvas: SuitCanvas(width: 400, height: 300);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 400, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
 		canvas:clear(color: Color(r: 255, g: 255, b: 255, a: 255):toArgb());
 		tc:setEdge(edge: TabEdge:TOP);
 		tc:measure(c: Constraints(minW: 400, maxW: 400, minH: 300, maxH: 300));
@@ -167,13 +167,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		tc:paint(ctx: ctx);
 		local Rect is selR: tc:tabBar:selectedTabRect();
 		local Int is pPtr: canvas:pixelsAddr();
-		if({ pPtr != 0 && selR:width > 4 }, {
+		if { pPtr != 0 && selR:width > 4 } then {
 			local Int is c0: Mem:loadI32(ptr: pPtr, byteOffset: (selR:y * 400 + selR:x) * 4);
 			local Int is c1: Mem:loadI32(ptr: pPtr, byteOffset: (selR:y * 400 + (selR:x + selR:width - 1)) * 4);
 			local Int is cIn: Mem:loadI32(ptr: pPtr, byteOffset: ((selR:y + 4) * 400 + (selR:x + 4)) * 4);
 			Assert:areEqualInt(0, if({ ((c0 >> 16) & 255) < 160 }, { c0 - cIn }, { 0 }));
 			Assert:areEqualInt(0, if({ ((c1 >> 16) & 255) < 160 }, { c1 }, { 0 }));
-		});
+		}
 		tc:setEdge(edge: TabEdge:BOTTOM);
 		tc:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 300));
 		tc:paint(ctx: ctx);
@@ -188,7 +188,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testSegmentedSectionSharedEdges(){
 		local Int is picked: -1;
-		local SectionV is sv: SectionV(
+		local SectionV is sv: (
 			segmented: true,
 			options: Array(['One', 'Two', 'Three']),
 			selectedIndex: 0,
@@ -202,7 +202,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(sv:segmentItems:get(index: 1):drawBottom);
 		Assert:isTrue(sv:segmentItems:get(index: 2):drawBottom);
 
-		local SectionH is sh: SectionH(
+		local SectionH is sh: (
 			segmented: true,
 			options: Array(['A', 'B']),
 			selectedIndex: 1
@@ -225,7 +225,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testTabBarOverflowScrollAndMenu(){
 		local Int is picked: -1;
-		local TabBar is bar: TabBar(
+		local TabBar is bar: (
 			tabs: Array(['Background', 'Foreground', 'Surface', 'Panel', 'Groove', 'Button', 'Layer', 'Numbers', 'Effects']),
 			selectedIndex: 0,
 			onSelect: local Function(Int is idx){ picked: idx; }
@@ -261,18 +261,18 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(picked, bar:selectedIndex);
 
 		# Smoke paint with and without overflow menu
-		local SuitCanvas is canvas: SuitCanvas(width: 260, height: 120);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 260, height: 120);
+		local DrawContext is ctx: (canvas: canvas);
 		bar:paint(ctx: ctx);
 		bar:paintOverlay(ctx: ctx);
 		canvas:dispose();
 	}
 
 	Function is testMaterialEditorFieldNavigation(){
-		local Material is mat: Material(name: 'TestMat');
-		local Material is anc: Material(name: 'AnchorMat');
+		local Material is mat: (name: 'TestMat');
+		local Material is anc: (name: 'AnchorMat');
 		local Int is changes: 0;
-		local MaterialEditor is ed: MaterialEditor(
+		local MaterialEditor is ed: (
 			material: mat,
 			anchorChoices: Array([anc]),
 			onChange: local Function(){ changes: changes + 1; }
@@ -288,15 +288,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, changes);
 		Assert:isTrue(edgeBtn:selected);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 500, height: 300);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 500, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
 		ed:paint(ctx: ctx);
 		ed:paintOverlay(ctx: ctx);
 		canvas:dispose();
 	}
 
 	Function is testThemeTextStylesAndSwatchEditor(){
-		local Theme is t: Theme();
+		local Theme is t: ();
 		local ThemeSizes is sz: t:sizes;
 		sz:baseTextPt: 10.0;
 		Assert:areEqualInt(9, t:textStyles:all():length());
@@ -306,7 +306,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(t:textStyles:code:mono);
 
 		local Int is changes: 0;
-		local TextStylesEditor is te: TextStylesEditor(
+		local TextStylesEditor is te: (
 			textStyles: t:textStyles,
 			onChange: local Function(){ changes: changes + 1; }
 		);
@@ -354,14 +354,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(changes > 0);
 		Assert:isTrue(te:swatch:spec:name == 'H1');
 
-		local SuitCanvas is canvas: SuitCanvas(width: 540, height: 300);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 540, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
 		te:paint(ctx: ctx);
 		canvas:dispose();
 	}
 
 	Function is testNodeAndWidgetAnimations(){
-		local Button is btn: Button(label: 'Animate');
+		local Button is btn: (label: 'Animate');
 		btn:arrange(bounds: Rect(x: 0, y: 0, width: 100, height: 30));
 		btn:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 15));
 		Assert:isTrue(btn:anim:hoverT:active);
@@ -372,7 +372,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(btn:stepAnimations(nowMs: 201));
 		Assert:isTrue(btn:anim:hoverT:current == 1.0);
 
-		local Switch is sw: Switch(checked: false);
+		local Switch is sw: (checked: false);
 		sw:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 20));
 		sw:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
 		Assert:isTrue(sw:anim:offsetX:active);
@@ -388,14 +388,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testWave2InputsAndFeedback(){
 		local Boolean is cbVal: false;
-		local Checkbox is cb: Checkbox(label: 'Agree', checked: false, onChange: local Function(Boolean is next){ cbVal: next; });
+		local Checkbox is cb: (label: 'Agree', checked: false, onChange: local Function(Boolean is next){ cbVal: next; });
 		cb:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 24));
 		cb:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 12));
 		Assert:isTrue(cbVal);
 		Assert:isTrue(cb:checked);
 
 		local Int is rgIdx: -1;
-		local RadioGroup is rg: RadioGroup(options: Array(['A', 'B', 'C']), selectedIndex: 0, onSelect: local Function(Int is idx){ rgIdx: idx; });
+		local RadioGroup is rg: (options: Array(['A', 'B', 'C']), selectedIndex: 0, onSelect: local Function(Int is idx){ rgIdx: idx; });
 		local Size is rgsz: rg:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
 		rg:arrange(bounds: Rect(x: 0, y: 0, width: rgsz:width, height: rgsz:height));
 		local RadioButton is rb2: rg:buttons:get(index: 2);
@@ -404,7 +404,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(rb2:selected);
 		Assert:isFalse(rg:buttons:get(index: 0):selected);
 
-		local TextInput is ti: TextInput(text: 'hi', placeholder: 'type', clearable: true);
+		local TextInput is ti: (text: 'hi', placeholder: 'type', clearable: true);
 		ti:arrange(bounds: Rect(x: 0, y: 0, width: 180, height: 28));
 		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 20, y: 14));
 		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 20, y: 14));
@@ -429,12 +429,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(ti:caretVisible);
 
 		local Int is decClicks: 0;
-		local DecoratedTextInput is dti: DecoratedTextInput(text: 'abc', onRightClick: local Function(){ decClicks: decClicks + 1; });
+		local DecoratedTextInput is dti: (text: 'abc', onRightClick: local Function(){ decClicks: decClicks + 1; });
 		dti:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 28));
 		dti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 150, y: 14));
 		Assert:areEqualInt(1, decClicks);
 
-		local NumberInput is ni: NumberInput(value: 10.0, minVal: 0.0, maxVal: 20.0, step: 2.0);
+		local NumberInput is ni: (value: 10.0, minVal: 0.0, maxVal: 20.0, step: 2.0);
 		ni:arrange(bounds: Rect(x: 0, y: 0, width: 130, height: 28));
 		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + ni:bounds:width - 5, y: 14));
 		Assert:isTrue(ni:value == 12.0);
@@ -448,7 +448,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		ni:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
 		Assert:isTrue(ni:value == 18.0);
 
-		local TextArea is ta: TextArea(text: 'A');
+		local TextArea is ta: (text: 'A');
 		ta:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 80));
 		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 10, y: 10));
 		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
@@ -465,27 +465,27 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(ta:undo());
 		Assert:areEqualString('A' . '':fromCharCode(code: 10), ta:text);
 
-		local ProgressBar is pb: ProgressBar(value: 0.25, showPercent: true);
+		local ProgressBar is pb: (value: 0.25, showPercent: true);
 		pb:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 16));
 		pb:setValue(next: 0.75);
 		Assert:isTrue(pb:anim:offsetX:active);
 
-		local Spinner is sp: Spinner(active: true, indeterminate: true);
+		local Spinner is sp: (active: true, indeterminate: true);
 		sp:arrange(bounds: Rect(x: 0, y: 0, width: 26, height: 26));
 		Assert:isTrue(sp:stepAnimations(nowMs: 150));
 
 		local Boolean is closedBadge: false;
-		local Badge is bdg: Badge(text: '42', closable: true, onClose: local Function(){ closedBadge: true; });
+		local Badge is bdg: (text: '42', closable: true, onClose: local Function(){ closedBadge: true; });
 		local Size is bsz: bdg:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 50));
 		Assert:isTrue(bsz:width > 10 && bsz:height > 10);
 		bdg:arrange(bounds: Rect(x: 0, y: 0, width: bsz:width, height: bsz:height));
 		bdg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: bsz:width - 4, y: bsz:height / 2));
 		Assert:isTrue(closedBadge);
 
-		local Column is host: Column();
-		local Button is tipTarget: Button(label: 'Tip');
+		local Column is host: ();
+		local Button is tipTarget: (label: 'Tip');
 		tipTarget:tooltip: 'Hello Tip';
-		local Tooltip is tip: Tooltip();
+		local Tooltip is tip: ();
 		host:addChild(child: tipTarget);
 		host:addChild(child: tip);
 		tip:setTarget(root: host);
@@ -494,8 +494,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		host:onEvent(ev: InputEvent:PointerMotion(x: tipTarget:bounds:x + 5, y: tipTarget:bounds:y + 5));
 		Assert:areEqualString('Hello Tip', tip:activeText);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 240, height: 140);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 240, height: 140);
+		local DrawContext is ctx: (canvas: canvas);
 		cb:paint(ctx: ctx);
 		rg:paint(ctx: ctx);
 		ti:paint(ctx: ctx);
@@ -510,7 +510,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testMenuBarWithSubmenus(){
 		local String is picked: '';
-		local MenuBar is mb: MenuBar(menus: Array([
+		local MenuBar is mb: (menus: Array([
 			MenuEntry(label: 'View', children: Array([
 				MenuEntry(label: 'Theme', children: Array([
 					MenuEntry(label: 'Light', checked: true, onSelect: local Function(){ picked: 'Light'; }),
@@ -537,15 +537,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualString('Dark', picked);
 		Assert:areEqualInt(-1, mb:openIndex);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 400, height: 200);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 400, height: 200);
+		local DrawContext is ctx: (canvas: canvas);
 		mb:paint(ctx: ctx);
 		mb:paintOverlay(ctx: ctx);
 
 		# Test compact MenuBar with TOGGLE, RADIO, SEPARATOR, overflow, and trailing widget
 		local Int is trailClicks: 0;
 		local Boolean is togHit: false;
-		local MenuBar is ovMb: MenuBar(
+		local MenuBar is ovMb: (
 			menus: Array([
 				MenuEntry(label: 'File', children: Array([
 					MenuEntry(label: 'Toggle', kind: MenuEntryKind:TOGGLE, checked: true, onSelect: local Function(){ togHit: true; }),
@@ -574,7 +574,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# Standalone Bar with embedded widget
 		local Int is barClicks: 0;
-		local Bar is bar: Bar(
+		local Bar is bar: (
 			leftWidgets: Array([Button(label: 'Run', compact: true, onClick: local Function(){ barClicks: barClicks + 1; })]),
 			centerText: 'Center',
 			rightText: 'Right'
@@ -589,10 +589,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testThemeBuilderAndScrollViewLayout(){
-		local Theme is theme: Theme();
-		local MaterialEditor is med: MaterialEditor(material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
-		local TabContainer is tc: TabContainer(titles: Array(['Background', 'Panel']), pages: Array([med, Label(text: 'P')]));
-		local Column is page: Column(gapPt: 10.0);
+		local Theme is theme: ();
+		local MaterialEditor is med: (material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
+		local TabContainer is tc: (titles: Array(['Background', 'Panel']), pages: Array([med, Label(text: 'P')]));
+		local Column is page: (gapPt: 10.0);
 		page:setPaddingPt(all: 12.0);
 		page:addChildFlex(child: Label(text: 'Top'), expand: false);
 		page:addChildFlex(child: tc, expand: true);
@@ -607,23 +607,23 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(med:swatch:bounds:width > 100 && med:swatch:bounds:height > 80);
 
 		# Verify ScrollView with tall Column reports needsScrollbar via contentH > bounds:height
-		local Column is tall: Column(gapPt: 10.0);
+		local Column is tall: (gapPt: 10.0);
 		local Int is i: 0;
-		while({ i < 30 }, {
+		while { i < 30 } {
 			tall:addChild(child: Button(label: 'Item ' . (i as String)));
 			i: i + 1;
-		});
-		local ScrollView is sv: ScrollView(child: tall, showEndCaps: true, showJumpButtons: true);
+		}
+		local ScrollView is sv: (child: tall, showEndCaps: true, showJumpButtons: true);
 		sv:applyTheme(theme: theme);
 		sv:measure(c: Constraints(minW: 900, maxW: 900, minH: 600, maxH: 600));
 		sv:arrange(bounds: Rect(x: 0, y: 0, width: 900, height: 600));
 		Assert:isTrue(sv:contentH > sv:bounds:height);
 
 		# Test route switching via NavStack inside Column + GridFlexH (matching SuitShowcase)
-		local Column is intro: Column();
+		local Column is intro: ();
 		intro:addChild(child: Label(text: 'Intro'));
-		local TextEmitter is re: TextEmitter(initial: 'intro');
-		local NavStack is ns: NavStack(
+		local TextEmitter is re: (initial: 'intro');
+		local NavStack is ns: (
 			route: re,
 			routes: Array([
 				NavRoute(name: 'intro', child: intro),
@@ -631,14 +631,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 				NavRoute(name: 'surface', child: sv)
 			])
 		);
-		local GridFlexH is split: GridFlexH(
+		local GridFlexH is split: (
 			panels: Array([
 				GridFlexPanel(child: Label(text: 'Side'), sizePt: 165.0, minSizePt: 100.0, maxSizePt: 360.0, flex: false),
 				GridFlexPanel(child: ns, minSizePt: 200.0, flex: true)
 			]),
 			spacingPt: 4.0
 		);
-		local Column is r: Column();
+		local Column is r: ();
 		r:addChildFlex(child: Label(text: 'Top'), expand: false);
 		r:addChildFlex(child: split, expand: true);
 		r:addChildFlex(child: Label(text: 'Bot'), expand: false);
@@ -658,16 +658,16 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testShowcaseSurfaceAndThemeLayout(){
 		local Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
-		local MaterialEditor is med: MaterialEditor(material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
-		local TabContainer is tbTabs: TabContainer(titles: Array(['Background', 'Panel', 'Surface', 'Button', 'Groove', 'Layer', 'Foreground', 'Text Styles', 'Numbers', 'Effects']), pages: Array([
+		local MaterialEditor is med: (material: theme:background, anchorChoices: Array([theme:background, theme:panel]));
+		local TabContainer is tbTabs: (titles: Array(['Background', 'Panel', 'Surface', 'Button', 'Groove', 'Layer', 'Foreground', 'Text Styles', 'Numbers', 'Effects']), pages: Array([
 			med, Label(text: 'P'), Label(text: 'S'), Label(text: 'B'), Label(text: 'G'), Label(text: 'L'), Label(text: 'F'), Label(text: 'T'), Label(text: 'N'), Label(text: 'E')
 		]));
-		local Column is themePage: Column(gapPt: 10.0);
+		local Column is themePage: (gapPt: 10.0);
 		themePage:setPaddingPt(all: 12.0);
 		themePage:addChildFlex(child: Panel(heightPt: 90.0), expand: false);
 		themePage:addChildFlex(child: tbTabs, expand: true);
 
-		local Column is surfaceCol: Column(gapPt: 12.0);
+		local Column is surfaceCol: (gapPt: 12.0);
 		surfaceCol:setPaddingPt(all: 12.0);
 		surfaceCol:addChild(child: Label(text: 'Surface & Container', sizeMultiplier: 1.25, bold: true));
 		surfaceCol:addChild(child: Panel(child: Padding(child: Row(children: Array([Label(text: 'A'), Button(label: 'B')]), gapPt: 8.0, flexFlags: Array([true, false])), all: 8.0), heightPt: 54.0));
@@ -701,29 +701,29 @@ Class of SpecUnitTest is TestSuitWidgets{
 			Panel(heightPt: 60.0),
 			Center(child: Button(label: 'Layered'))
 		])));
-		local Column is svInner: Column(gapPt: 4.0);
+		local Column is svInner: (gapPt: 4.0);
 		local Int is svi: 0;
-		while({ svi < 12 }, {
+		while { svi < 12 } {
 			svInner:addChild(child: Label(text: 'Row ' . ((svi + 1) as String)));
 			svi: svi + 1;
-		});
+		}
 		surfaceCol:addChild(child: Panel(child: ScrollView(child: svInner), heightPt: 110.0));
 		surfaceCol:addChild(child: Panel(child: TabContainer(titles: Array(['Overview', 'Details', 'Extra']), pages: Array([Label(text: '1'), Label(text: '2'), Label(text: '3')])), heightPt: 120.0));
 		surfaceCol:addChild(child: Panel(child: NavStack(route: TextEmitter(initial: 'one'), routes: Array([NavRoute(name: 'one', child: Label(text: 'R1'))])), heightPt: 46.0));
-		local ScrollView is surfacePage: ScrollView(child: surfaceCol, showEndCaps: true, showJumpButtons: true);
+		local ScrollView is surfacePage: (child: surfaceCol, showEndCaps: true, showJumpButtons: true);
 
-		local Column is intro: Column();
+		local Column is intro: ();
 		intro:addChild(child: Label(text: 'Intro'));
-		local NavStack is ns: NavStack(route: TextEmitter(initial: 'intro'), routes: Array([
+		local NavStack is ns: (route: TextEmitter(initial: 'intro'), routes: Array([
 			NavRoute(name: 'intro', child: intro),
 			NavRoute(name: 'theme', child: themePage),
 			NavRoute(name: 'surface', child: surfacePage)
 		]));
-		local GridFlexH is split: GridFlexH(panels: Array([
+		local GridFlexH is split: (panels: Array([
 			GridFlexPanel(child: Label(text: 'Side'), sizePt: 165.0, minSizePt: 100.0, maxSizePt: 360.0, flex: false),
 			GridFlexPanel(child: ns, minSizePt: 200.0, flex: true)
 		]), spacingPt: 4.0);
-		local Column is r: Column();
+		local Column is r: ();
 		r:addChildFlex(child: Label(text: 'Top'), expand: false);
 		r:addChildFlex(child: split, expand: true);
 		r:addChildFlex(child: Label(text: 'Bot'), expand: false);
@@ -736,8 +736,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		r:measure(c: Constraints(minW: 1080, maxW: 1080, minH: 700, maxH: 700));
 		r:arrange(bounds: Rect(x: 0, y: 0, width: 1080, height: 700));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 1080, height: 700);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 1080, height: 700);
+		local DrawContext is ctx: (canvas: canvas);
 		r:paint(ctx: ctx);
 		Assert:isFalse(ctx:hasClip);
 		Assert:areEqualInt(0, ctx:clipStackHas:length());
@@ -755,23 +755,23 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(propsCol:bounds:width > 200 && propsCol:bounds:height > 50);
 		# Check every row inside propsCol and bgCol has non-zero width & height, AND their children
 		local Int is pi: 0;
-		while({ pi < propsCol:children:length() }, {
+		while { pi < propsCol:children:length() } {
 			local Node is pr: propsCol:children:get(index: pi);
 			Assert:areEqualInt(100 + pi, if({ pr:bounds:width > 100 && pr:bounds:height > 6 }, { 100 + pi }, { pr:bounds:height * 1000 + pr:bounds:width }));
 			local Int is ci: 0;
-			while({ ci < pr:children:length() }, {
+			while { ci < pr:children:length() } {
 				local Node is ch: pr:children:get(index: ci);
 				Assert:areEqualInt(150 + pi * 10 + ci, if({ ch:bounds:width > 4 && ch:bounds:height > 4 }, { 150 + pi * 10 + ci }, { ch:bounds:height * 1000 + ch:bounds:width }));
 				ci: ci + 1;
-			});
+			}
 			pi: pi + 1;
-		});
+		}
 		local Int is bi: 0;
-		while({ bi < bgCol:children:length() }, {
+		while { bi < bgCol:children:length() } {
 			local Node is br: bgCol:children:get(index: bi);
 			Assert:areEqualInt(200 + bi, if({ br:bounds:width > 100 && br:bounds:height > 6 }, { 200 + bi }, { br:bounds:height * 1000 + br:bounds:width }));
 			bi: bi + 1;
-		});
+		}
 
 		ns:replaceRoute(name: 'surface');
 		r:measure(c: Constraints(minW: 1080, maxW: 1080, minH: 700, maxH: 700));
@@ -794,7 +794,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# 2. MouseFollow tracks coordinates inside bounds
 		local Int is fx: -1;
 		local Int is fy: -1;
-		local MouseFollow is mf: MouseFollow(
+		local MouseFollow is mf: (
 			child: Panel(child: Label(text: 'Track'), heightPt: 40.0),
 			badgeText: 'Ptr',
 			showCrosshair: true,
@@ -812,16 +812,16 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# 3. Draggable + DropTarget via DragDropState
 		local String is dropped: '';
-		local Draggable is dragItem: Draggable(
+		local Draggable is dragItem: (
 			child: Label(text: 'Drag me'),
 			payload: 'item-1',
 			dragLabel: 'Item 1'
 		);
-		local DropTarget is dropZone: DropTarget(
+		local DropTarget is dropZone: (
 			child: Panel(child: Label(text: 'Drop here'), heightPt: 40.0),
 			onDrop: local Function(String is payload){ dropped: payload; }
 		);
-		local Column is dndCol: Column(children: Array([dragItem, dropZone]), gapPt: 8.0);
+		local Column is dndCol: (children: Array([dragItem, dropZone]), gapPt: 8.0);
 		dndCol:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
 		dndCol:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 120));
 
@@ -838,8 +838,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# 4. Icon & ImageSvg with Material tinting
 		local Theme is t: Theme:forPreset(preset: ThemePreset:LIGHT);
 		local String is svg: "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#ffffff\"/></svg>";
-		local Icon is ic: Icon(svg: svg, sizePt: 16.0, tintMaterial: t:accent);
-		local ImageSvg is im: ImageSvg(svg: svg, widthPt: 16.0, heightPt: 16.0, tintMaterial: t:foreground);
+		local Icon is ic: (svg: svg, sizePt: 16.0, tintMaterial: t:accent);
+		local ImageSvg is im: (svg: svg, widthPt: 16.0, heightPt: 16.0, tintMaterial: t:foreground);
 		ic:applyTheme(theme: t);
 		im:applyTheme(theme: t);
 		ic:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
@@ -847,19 +847,19 @@ Class of SpecUnitTest is TestSuitWidgets{
 		ic:arrange(bounds: Rect(x: 0, y: 0, width: 16, height: 16));
 		im:arrange(bounds: Rect(x: 20, y: 0, width: 16, height: 16));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 240, height: 160);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 240, height: 160);
+		local DrawContext is ctx: (canvas: canvas);
 		mf:paint(ctx: ctx);
 		dndCol:paint(ctx: ctx);
 		ic:paint(ctx: ctx);
 		im:paint(ctx: ctx);
 
 		# Verify luminance-preserving tinting (white -> full tint, mid-gray -> ~half tint)
-		local SuitCanvas is tintCanvas: SuitCanvas(width: 24, height: 16);
+		local SuitCanvas is tintCanvas: (width: 24, height: 16);
 		tintCanvas:clear(color: 0);
-		local DrawContext is tintCtx: DrawContext(canvas: tintCanvas);
+		local DrawContext is tintCtx: (canvas: tintCanvas);
 		local String is twoToneSvg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"12\" height=\"16\" fill=\"#ffffff\"/><rect x=\"12\" y=\"0\" width=\"12\" height=\"16\" fill=\"#808080\"/></svg>";
-		local Icon is twoTone: Icon(svg: twoToneSvg, sizePt: 16.0, color: Color(r: 200, g: 100, b: 50):toArgb());
+		local Icon is twoTone: (svg: twoToneSvg, sizePt: 16.0, color: Color(r: 200, g: 100, b: 50):toArgb());
 		twoTone:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
 		twoTone:paint(ctx: tintCtx);
 		local Int is tPtr: tintCanvas:pixelsAddr();
@@ -870,11 +870,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# Verify gradient Material tinting on Icon (left red-ish vs right blue-ish)
 		tintCanvas:clear(color: 0);
-		local Material is gradMat: Material(
+		local Material is gradMat: (
 			name: 'testGrad',
 			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 240, g: 20, b: 20), colorB: Color(r: 20, g: 20, b: 240)))
 		);
-		local Icon is gradIcon: Icon(svg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"16\" fill=\"#ffffff\"/></svg>", sizePt: 24.0, tintMaterial: gradMat);
+		local Icon is gradIcon: (svg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"16\" fill=\"#ffffff\"/></svg>", sizePt: 24.0, tintMaterial: gradMat);
 		gradIcon:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
 		gradIcon:paint(ctx: tintCtx);
 		local Int is leftPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 2) * 4);
@@ -886,7 +886,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# 5. Draggable TabContainer & Segmented SectionH reordering
 		local Int is tabFrom: -1;
 		local Int is tabTo: -1;
-		local TabContainer is tc: TabContainer(
+		local TabContainer is tc: (
 			titles: Array(['One', 'Two', 'Three']),
 			pages: Array([Label(text: 'P1'), Label(text: 'P2'), Label(text: 'P3')]),
 			draggable: true,
@@ -906,7 +906,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		local Int is segFrom: -1;
 		local Int is segTo: -1;
-		local SectionH is seg: SectionH(
+		local SectionH is seg: (
 			segmented: true,
 			draggable: true,
 			options: Array(['A', 'B', 'C']),
@@ -934,9 +934,9 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(seg:segmentItems:get(index: 2):selected);
 
 		# 6. ScrollView horizontal scroll
-		local Label is wideLbl: Label(text: 'A very wide single line label for horizontal scroll verification');
+		local Label is wideLbl: (text: 'A very wide single line label for horizontal scroll verification');
 		wideLbl:setPaddingPt(right: 10.0);
-		local ScrollView is hsv: ScrollView(child: wideLbl, horizontal: true, smoothScroll: false, showEndCaps: true, showJumpButtons: true);
+		local ScrollView is hsv: (child: wideLbl, horizontal: true, smoothScroll: false, showEndCaps: true, showJumpButtons: true);
 		hsv:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 80));
 		hsv:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 80));
 		Assert:isTrue(hsv:contentW > 120);
@@ -946,8 +946,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		hsv:paint(ctx: ctx);
 
 		# 7. Triangle & Line primitives + ScrollView point-based default step
-		local Triangle is tri: Triangle(direction: Triangle:DOWN, sizePt: 6.0);
-		local Line is ln: Line(orientation: Line:HORIZONTAL, lengthPt: 20.0, thicknessPt: 1.0);
+		local Triangle is tri: (direction: Triangle:DOWN, sizePt: 6.0);
+		local Line is ln: (orientation: Line:HORIZONTAL, lengthPt: 20.0, thicknessPt: 1.0);
 		tri:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
 		ln:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
 		tri:arrange(bounds: Rect(x: 0, y: 0, width: 7, height: 7));
@@ -959,11 +959,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testOverlayAnimations(){
-		local SuitCanvas is canvas: SuitCanvas(width: 320, height: 240);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 320, height: 240);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# 1. DropdownBase open/close animation
-		local SelectDropdown is sd: SelectDropdown(options: Array(['One', 'Two', 'Three']));
+		local SelectDropdown is sd: (options: Array(['One', 'Two', 'Three']));
 		sd:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
 		sd:arrange(bounds: Rect(x: 10, y: 10, width: 140, height: 28));
 		sd:open();
@@ -988,7 +988,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		sd:paintOverlay(ctx: ctx);
 
 		# 1b. Upward-opening DropdownBase inverts offsetY animation direction
-		local SelectDropdown is upSd: SelectDropdown(options: Array(['One', 'Two', 'Three']));
+		local SelectDropdown is upSd: (options: Array(['One', 'Two', 'Three']));
 		upSd:viewportW: 320;
 		upSd:viewportH: 240;
 		upSd:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
@@ -1006,7 +1006,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(upSd:anim:offsetY:current > 0.0);
 
 		# 2. MenuBar open/close animation
-		local MenuBar is mb: MenuBar(menus: Array([
+		local MenuBar is mb: (menus: Array([
 			MenuEntry(label: 'File', children: Array([
 				MenuEntry(label: 'Sub', children: Array([MenuEntry(label: 'Leaf')]))
 			]))
@@ -1024,12 +1024,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(mb:anim:opacity:current > 0.99);
 
 		# 2b. MenuBar inside Column via root:onOverlayEvent / root:onEvent / root:paintOverlay
-		local Column is colHost: Column();
-		local MenuBar is colMb: MenuBar(menus: Array([
+		local Column is colHost: ();
+		local MenuBar is colMb: (menus: Array([
 			MenuEntry(label: 'File', children: Array([MenuEntry(label: 'New'), MenuEntry(label: 'Open')])),
 			MenuEntry(label: 'Edit', children: Array([MenuEntry(label: 'Undo')]))
 		]), useOsMenuBar: true, drawChrome: true);
-		local Panel is bodyPanel: Panel(child: Label(text: 'Body'));
+		local Panel is bodyPanel: (child: Label(text: 'Body'));
 		colHost:addChildFlex(child: colMb, expand: false);
 		colHost:addChildFlex(child: bodyPanel, expand: true);
 		colHost:applyTheme(theme: Theme:forPreset(preset: ThemePreset:LIGHT));
@@ -1037,8 +1037,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		colHost:arrange(bounds: Rect(x: 0, y: 0, width: 600, height: 400));
 		Assert:isTrue(colMb:bounds:height > 0);
 		Assert:areEqualInt(2, colMb:topRects:length());
-		local SuitCanvas is colCanvas: SuitCanvas(width: 600, height: 400);
-		local DrawContext is colCtx: DrawContext(canvas: colCanvas);
+		local SuitCanvas is colCanvas: (width: 600, height: 400);
+		local DrawContext is colCtx: (canvas: colCanvas);
 		colMb:viewportW: 600;
 		colMb:viewportH: 400;
 		Assert:isFalse(colHost:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 14, y: 10)));
@@ -1055,7 +1055,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# 2c. MenuContext open, animate, paintOverlay, and click activation
 		local String is ctxPicked: '';
-		local MenuContext is ctxMenu: MenuContext();
+		local MenuContext is ctxMenu: ();
 		colHost:addChildFlex(child: ctxMenu, expand: false);
 		colHost:applyTheme(theme: Theme:forPreset(preset: ThemePreset:LIGHT));
 		ctxMenu:open(x: 40, y: 40, items: Array([
@@ -1081,10 +1081,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(mb:anim:opacity:current < 0.01);
 
 		# 3. Tooltip fade-in and fade-out animation
-		local Column is tipHost: Column();
-		local Button is tipTarget: Button(label: 'Hover');
+		local Column is tipHost: ();
+		local Button is tipTarget: (label: 'Hover');
 		tipTarget:tooltip: 'Helpful tip';
-		local Tooltip is tip: Tooltip();
+		local Tooltip is tip: ();
 		tipHost:addChild(child: tipTarget);
 		tipHost:addChild(child: tip);
 		tip:setTarget(root: tipHost);
@@ -1112,13 +1112,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testScrollViewSmoothScrollAndSmartJump(){
-		local Column is content: Column();
+		local Column is content: ();
 		local Int is i: 0;
-		while({ i < 40 }, {
+		while { i < 40 } {
 			content:addChild(child: Label(text: 'Item ' . (i as String)));
 			i: i + 1;
-		});
-		local ScrollView is sv: ScrollView(child: content, stepPx: 30);
+		}
+		local ScrollView is sv: (child: content, stepPx: 30);
 		Assert:isTrue(sv:smoothScroll);
 		sv:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
 		sv:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 100));
@@ -1159,16 +1159,16 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testScrollViewHorizontalAndStickyNesting(){
 		# 1. Horizontal scroll events reach nested horizontal ScrollView
-		local Label is wideLbl: Label(text: 'A very wide single line label for nested horizontal scroll verification');
-		local ScrollView is innerH: ScrollView(child: wideLbl, horizontal: true, smoothScroll: false, stepPx: 20);
-		local Column is outerCol: Column();
+		local Label is wideLbl: (text: 'A very wide single line label for nested horizontal scroll verification');
+		local ScrollView is innerH: (child: wideLbl, horizontal: true, smoothScroll: false, stepPx: 20);
+		local Column is outerCol: ();
 		outerCol:addChild(child: Panel(child: innerH, heightPt: 60.0));
 		local Int is oi: 0;
-		while({ oi < 25 }, {
+		while { oi < 25 } {
 			outerCol:addChild(child: Label(text: 'Outer Row ' . (oi as String)));
 			oi: oi + 1;
-		});
-		local ScrollView is outerV: ScrollView(child: outerCol, smoothScroll: false, stepPx: 30);
+		}
+		local ScrollView is outerV: (child: outerCol, smoothScroll: false, stepPx: 30);
 		outerV:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 140));
 		outerV:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 140));
 		outerV:onEvent(ev: InputEvent:PointerMotion(x: 40, y: 20));
@@ -1177,21 +1177,21 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(0, outerV:scrollY);
 
 		# 2. Sticky hold (750ms default) before bubbling to outer ScrollView
-		local Column is innerCol: Column();
+		local Column is innerCol: ();
 		local Int is ii: 0;
-		while({ ii < 8 }, {
+		while { ii < 8 } {
 			innerCol:addChild(child: Label(text: 'Inner ' . (ii as String)));
 			ii: ii + 1;
-		});
-		local ScrollView is innerV: ScrollView(child: innerCol, smoothScroll: false, stepPx: 30);
-		local Column is hostCol: Column();
+		}
+		local ScrollView is innerV: (child: innerCol, smoothScroll: false, stepPx: 30);
+		local Column is hostCol: ();
 		hostCol:addChild(child: Panel(child: innerV, heightPt: 60.0));
 		local Int is hi: 0;
-		while({ hi < 25 }, {
+		while { hi < 25 } {
 			hostCol:addChild(child: Label(text: 'Host ' . (hi as String)));
 			hi: hi + 1;
-		});
-		local ScrollView is hostV: ScrollView(child: hostCol, smoothScroll: false, stepPx: 30);
+		}
+		local ScrollView is hostV: (child: hostCol, smoothScroll: false, stepPx: 30);
 		hostV:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 140));
 		hostV:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 140));
 		hostV:onEvent(ev: InputEvent:PointerMotion(x: 40, y: 20));
@@ -1214,13 +1214,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(hostV:scrollY > 0);
 
 		# 3. 2D ScrollView (both horizontal and vertical) handles both axes independently
-		local Column is grid2d: Column(gapPt: 4.0);
+		local Column is grid2d: (gapPt: 4.0);
 		local Int is r2: 0;
-		while({ r2 < 20 }, {
+		while { r2 < 20 } {
 			grid2d:addChild(child: Label(text: '2D Scrollable Row ' . (r2 as String) . ' with very wide horizontal content that overflows'));
 			r2: r2 + 1;
-		});
-		local ScrollView is sv2d: ScrollView(child: grid2d, horizontal: true, smoothScroll: false, stepPx: 20);
+		}
+		local ScrollView is sv2d: (child: grid2d, horizontal: true, smoothScroll: false, stepPx: 20);
 		sv2d:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 100));
 		sv2d:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 100));
 		sv2d:onEvent(ev: InputEvent:PointerMotion(x: 40, y: 40));
@@ -1234,7 +1234,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testAccordionExpandCollapse(){
 		local Int is toggles: 0;
-		local Accordion is acc: Accordion(
+		local Accordion is acc: (
 			title: 'Advanced',
 			expanded: false,
 			child: Label(text: 'Hidden detail'),
@@ -1252,18 +1252,18 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(expandedSz:height > collapsedSz:height);
 		acc:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: expandedSz:height));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 220, height: 140);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 220, height: 140);
+		local DrawContext is ctx: (canvas: canvas);
 		acc:paint(ctx: ctx);
 		canvas:dispose();
 	}
 
 	Function is testFocusNavPriorityAndKeyboardWidgets(){
-		local Column is root: Column(gapPt: 4.0);
-		local Button is b1: Button(label: 'First');
-		local Slider is sl: Slider(minVal: 0.0, maxVal: 100.0, value: 50.0, step: 10.0);
-		local SelectDropdown is dd: SelectDropdown(options: Array(['One', 'Two']));
-		local TabBar is tb: TabBar(tabs: Array(['A', 'B', 'C']), selectedIndex: 0);
+		local Column is root: (gapPt: 4.0);
+		local Button is b1: (label: 'First');
+		local Slider is sl: (minVal: 0.0, maxVal: 100.0, value: 50.0, step: 10.0);
+		local SelectDropdown is dd: (options: Array(['One', 'Two']));
+		local TabBar is tb: (tabs: Array(['A', 'B', 'C']), selectedIndex: 0);
 		b1:focusPriority: -1;
 		tb:focusPriority: 10;
 		root:addChild(child: b1);
@@ -1311,7 +1311,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(lightT:tints:alert:baseColorA():red() > darkT:tints:alert:baseColorA():red());
 		Assert:isTrue(lightT:tints:positive:baseColorA():green() > darkT:tints:positive:baseColorA():green());
 
-		local TextCursor is cur: TextCursor();
+		local TextCursor is cur: ();
 		Assert:isFalse(cur:stepBlink(nowMs: 100, active: true));
 		Assert:isTrue(cur:visibleBlink);
 		cur:stepBlink(nowMs: 700, active: true);
@@ -1320,9 +1320,9 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(cur:visibleBlink);
 
 		# Single-line to multi-line focus transfer clears single-line cursor
-		local Column is form: Column(gapPt: 4.0);
-		local TextInput is ti: TextInput(text: 'one');
-		local TextArea is ta: TextArea(text: 'two');
+		local Column is form: (gapPt: 4.0);
+		local TextInput is ti: (text: 'one');
+		local TextArea is ta: (text: 'two');
 		form:addChild(child: ti);
 		form:addChild(child: ta);
 		form:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
@@ -1338,15 +1338,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(ta:focused);
 		Assert:isTrue(ta:caret:visibleBlink);
 
-		local Badge is alertBadge: Badge(text: '99+', tint: 'alert');
+		local Badge is alertBadge: (text: '99+', tint: 'alert');
 		alertBadge:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 40));
 		alertBadge:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 22));
-		local SuitCanvas is canvas: SuitCanvas(width: 60, height: 40);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 60, height: 40);
+		local DrawContext is ctx: (canvas: canvas);
 		alertBadge:paint(ctx: ctx);
 
 		# Verify TextCursor respects StrokeStyle:DOUBLE and optional secondaryColor
-		local Theme is curTheme: Theme();
+		local Theme is curTheme: ();
 		curTheme:cursor:style: StrokeStyle:DOUBLE;
 		curTheme:cursor:hasStyle: true;
 		curTheme:cursor:lineColor: Color(r: 255, g: 0, b: 0);
@@ -1366,11 +1366,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 	Function is testMenuBarShortcutsAndToggleRadio(){
 		local Int is undoCount: 0;
-		local MenuEntry is openEnt: MenuEntry(label: 'Open', shortcut: 'Ctrl+O');
-		local MenuEntry is undoEnt: MenuEntry(label: 'Undo', shortcut: 'Ctrl+Z', onSelect: local Function(){ undoCount: undoCount + 1; });
-		local MenuEntry is togEnt: MenuEntry(label: 'Grid', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+G');
-		local MenuEntry is rad1: MenuEntry(label: 'Light', kind: MenuEntryKind:RADIO, checked: true);
-		local MenuEntry is rad2: MenuEntry(label: 'Dark', kind: MenuEntryKind:RADIO, checked: false, shortcut: 'Ctrl+D');
+		local MenuEntry is openEnt: (label: 'Open', shortcut: 'Ctrl+O');
+		local MenuEntry is undoEnt: (label: 'Undo', shortcut: 'Ctrl+Z', onSelect: local Function(){ undoCount: undoCount + 1; });
+		local MenuEntry is togEnt: (label: 'Grid', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+G');
+		local MenuEntry is rad1: (label: 'Light', kind: MenuEntryKind:RADIO, checked: true);
+		local MenuEntry is rad2: (label: 'Dark', kind: MenuEntryKind:RADIO, checked: false, shortcut: 'Ctrl+D');
 
 		# Shortcut badge formatting: in-label letter vs missing letter
 		Assert:areEqualInt(0, openEnt:shortcutKeyMatchIndex());
@@ -1378,7 +1378,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(-1, undoEnt:shortcutKeyMatchIndex());
 		Assert:areEqualString('Ctrl+Z', undoEnt:shortcutBadgeText());
 
-		local MenuBar is mb: MenuBar(
+		local MenuBar is mb: (
 			useOsMenuBar: false,
 			menus: Array([
 				MenuEntry(label: 'File', shortcut: 'Alt+F', children: Array([openEnt, undoEnt, togEnt, rad1, rad2]))
@@ -1391,8 +1391,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		mb:setShowTopShortcutBadges(next: false);
 		mb:arrange(bounds: Rect(x: 0, y: 0, width: 500, height: msz:height));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 500, height: 220);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 500, height: 220);
+		local DrawContext is ctx: (canvas: canvas);
 		mb:paint(ctx: ctx);
 
 		# Global shortcuts activate leaf entries & toggle/radio state
@@ -1430,7 +1430,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 	Function is testColorPickers(){
 		local Int is changes: 0;
 		local Int is commits: 0;
-		local ColorSelector is ring: ColorSelector(
+		local ColorSelector is ring: (
 			color: Color(r: 100, g: 180, b: 255, a: 220),
 			hasCurrent: true,
 			showAlpha: true,
@@ -1441,7 +1441,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(rsz:width >= 170 && rsz:height >= 170);
 		ring:arrange(bounds: Rect(x: 0, y: 0, width: rsz:width, height: rsz:height));
 
-		local ColorSelector is lin: ColorSelector(
+		local ColorSelector is lin: (
 			color: Color(r: 200, g: 80, b: 60, a: 200),
 			hasCurrent: true,
 			linear: true,
@@ -1453,8 +1453,8 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(lsz:width >= 150 && lsz:height >= 70);
 		lin:arrange(bounds: Rect(x: 0, y: 260, width: lsz:width, height: lsz:height));
 
-		local SuitCanvas is canvas: SuitCanvas(width: 400, height: 500);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 400, height: 500);
+		local DrawContext is ctx: (canvas: canvas);
 		ring:paint(ctx: ctx);
 		lin:paint(ctx: ctx);
 
@@ -1467,7 +1467,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# ColorSwatchHistory deduplication + click
 		local Int is histClicks: 0;
-		local ColorSwatchHistory is hist: ColorSwatchHistory(
+		local ColorSwatchHistory is hist: (
 			colors: Array([Color(r: 255, g: 0, b: 0), Color(r: 0, g: 255, b: 0)]),
 			maxColors: 3,
 			showEmptySlots: true,
@@ -1483,7 +1483,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, histClicks);
 
 		# ColorSwatchDropdown open + overlay paint + close
-		local ColorSwatchDropdown is csd: ColorSwatchDropdown(
+		local ColorSwatchDropdown is csd: (
 			color: Color(r: 80, g: 140, b: 220, a: 255),
 			showAlpha: true
 		);
@@ -1504,7 +1504,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(csd:popupBounds:x >= 0 && csd:popupBounds:x + csd:popupBounds:width <= 400);
 		Assert:isTrue(csd:popupBounds:y >= 0 && csd:popupBounds:y + csd:popupBounds:height <= 500);
 		# Flush-left trigger (e.g. FileTreeView location dropdown at x=0) must remain aligned at x=0
-		local SelectDropdown is flushDd: SelectDropdown(options: Array(['Workspace', 'Home']));
+		local SelectDropdown is flushDd: (options: Array(['Workspace', 'Home']));
 		local Size is fsz: flushDd:measure(c: Constraints(minW: 160, maxW: 160, minH: 0, maxH: 40));
 		flushDd:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: fsz:height));
 		flushDd:viewportW: 400;
@@ -1517,13 +1517,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testDateAndTimeWidgets(){
-		local SuitCanvas is canvas: SuitCanvas(width: 480, height: 480);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 480, height: 480);
+		local DrawContext is ctx: (canvas: canvas);
 
 		# DateSelector measure, paint, month nav, and day click
 		local Int is dateChanges: 0;
 		local DateTime is initDt: DateTime:of(year: 2026, month: 3, day: 15):withTime(hour: 14, minute: 30, second: 5);
-		local DateSelector is dsel: DateSelector(
+		local DateSelector is dsel: (
 			value: initDt,
 			onChange: local Function(DateTime is _next){ dateChanges: dateChanges + 1; }
 		);
@@ -1541,7 +1541,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# TimeSelector 12h & 24h measure, paint, and increment hour
 		local Int is timeChanges: 0;
-		local TimeSelector is tsel: TimeSelector(
+		local TimeSelector is tsel: (
 			value: initDt,
 			use24Hour: false,
 			showSeconds: true,
@@ -1557,7 +1557,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(15, tsel:value:getHour());
 
 		# DateDropdown open, overlay paint, and close
-		local DateDropdown is ddrop: DateDropdown(value: initDt);
+		local DateDropdown is ddrop: (value: initDt);
 		local Size is ddsz: ddrop:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 60));
 		ddrop:arrange(bounds: Rect(x: 10, y: 10, width: ddsz:width, height: ddsz:height));
 		ddrop:paint(ctx: ctx);
@@ -1571,7 +1571,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(ddrop:isOpen);
 
 		# TimeDropdown formattedText, open, overlay paint, and close
-		local TimeDropdown is tdrop: TimeDropdown(value: initDt, use24Hour: true, showSeconds: false);
+		local TimeDropdown is tdrop: (value: initDt, use24Hour: true, showSeconds: false);
 		Assert:isTrue(tdrop:formattedText() == '14:30');
 		local Size is tdsz: tdrop:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 60));
 		tdrop:arrange(bounds: Rect(x: 10, y: 60, width: tdsz:width, height: tdsz:height));
@@ -1588,7 +1588,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# LinearDateSelector + limits + highlights + DateSelector month/year modes
 		local DateTime is minLim: DateTime:of(year: 2026, month: 3, day: 10);
 		local DateTime is maxLim: DateTime:of(year: 2026, month: 3, day: 20);
-		local LinearDateSelector is lds: LinearDateSelector(
+		local LinearDateSelector is lds: (
 			value: DateTime:of(year: 2026, month: 3, day: 1),
 			minDate: minLim,
 			maxDate: maxLim,
@@ -1604,7 +1604,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(11, lds:value:getDay());
 
 		# DateDropdown(linear: true)
-		local DateDropdown is lddrop: DateDropdown(value: initDt, linear: true);
+		local DateDropdown is lddrop: (value: initDt, linear: true);
 		local Size is lddsz: lddrop:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 60));
 		lddrop:arrange(bounds: Rect(x: 10, y: 10, width: lddsz:width, height: lddsz:height));
 		lddrop:open();
@@ -1613,7 +1613,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		lddrop:close();
 
 		# TimeSelector limits clamping
-		local TimeSelector is limTs: TimeSelector(
+		local TimeSelector is limTs: (
 			value: DateTime:of(year: 2026, month: 3, day: 15, hour: 8, minute: 0, second: 0),
 			minTime: DateTime:of(year: 2000, month: 1, day: 1, hour: 9, minute: 0, second: 0),
 			maxTime: DateTime:of(year: 2000, month: 1, day: 1, hour: 17, minute: 0, second: 0)
@@ -1622,7 +1622,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# Wardrobe Toast, Popover, ListView, and TableView
 		local Int is toastDismisses: 0;
-		local Toast is tst: Toast(
+		local Toast is tst: (
 			title: 'Notice',
 			message: 'Hello',
 			kind: ToastKind:SUCCESS,
@@ -1636,7 +1636,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, toastDismisses);
 		Assert:isFalse(tst:visible);
 
-		local Popover is pop: Popover(
+		local Popover is pop: (
 			anchor: Button(label: 'Open'),
 			content: Label(text: 'Popover body'),
 			scrollable: false
@@ -1654,7 +1654,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(pop:isOpen);
 
 		local Int is listSel: -1;
-		local ListView is lv: ListView(
+		local ListView is lv: (
 			items: Array(['One', 'Two', 'Three']),
 			selectedIndex: 0,
 			reorderable: true,
@@ -1667,14 +1667,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(listSel >= 0);
 
 		local Int is tblSel: -1;
-		local TableView is tbl: TableView(
+		local TableView is tbl: (
 			columns: Array(['Name', 'Role']),
 			colWidthsPt: Array([100.0, 100.0]),
 			rows: Array([Array(['Beta', 'B']), Array(['Alpha', 'A'])]),
 			onSelect: local Function(Int is idx){ tblSel: idx; }
 		);
-		local Switch is sw0: Switch(checked: false);
-		local Switch is sw1: Switch(checked: true);
+		local Switch is sw0: (checked: false);
+		local Switch is sw1: (checked: true);
 		tbl:setCellWidget(row: 0, col: 1, widget: sw0, sortNum: 0, hasSortNum: true);
 		tbl:setCellWidget(row: 1, col: 1, widget: sw1, sortNum: 1, hasSortNum: true);
 		local Size is tblSz: tbl:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 240));
@@ -1691,7 +1691,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# Toast with custom action buttons and no close 'X'
 		local Int is actClicks: 0;
-		local Toast is actTst: Toast(
+		local Toast is actTst: (
 			title: 'Confirm',
 			message: 'Save?',
 			showCloseButton: false,
@@ -1703,7 +1703,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(actTst:closeBtn:visible);
 
 		# Wardrobe TreeView & FileTreeView
-		local TreeNode is rootN: TreeNode(
+		local TreeNode is rootN: (
 			id: 'root',
 			label: 'Root',
 			expanded: true,
@@ -1713,14 +1713,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 				TreeNode(id: 'c2', label: 'Child 2')
 			])
 		);
-		local TreeView is trv: TreeView(roots: Array([rootN]));
+		local TreeView is trv: (roots: Array([rootN]));
 		local Size is trvSz: trv:measure(c: Constraints(minW: 0, maxW: 320, minH: 0, maxH: 240));
 		trv:arrange(bounds: Rect(x: 0, y: 0, width: trvSz:width, height: trvSz:height));
 		trv:paint(ctx: ctx);
 		trv:selectById(id: 'c1');
 		Assert:isTrue(trv:selectedId == 'c1');
 
-		local FileTreeView is ftv: FileTreeView(rootDir: 'stdlib/src/base/wardrobe');
+		local FileTreeView is ftv: (rootDir: 'stdlib/src/base/wardrobe');
 		local Size is ftvSz: ftv:measure(c: Constraints(minW: 0, maxW: 320, minH: 0, maxH: 260));
 		ftv:arrange(bounds: Rect(x: 0, y: 0, width: ftvSz:width, height: ftvSz:height));
 		ftv:paint(ctx: ctx);
@@ -1729,7 +1729,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		ftv:refreshOpenNodes();
 
 		# Wardrobe CodeEditorView: syntax highlighting, wrap, line numbers, edit + undo/redo
-		local CodeEditorView is cev: CodeEditorView(
+		local CodeEditorView is cev: (
 			text: TextEmitter(initial: "Class is Foo{\n\tInt is x: 1;\n}"),
 			language: TextEmitter(initial: 'spec'),
 			wrap: BoolEmitter(initial: true),
@@ -1748,15 +1748,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(cev:redo());
 
 		# CodeEditorView word wrap inside ScrollView with dynamic wrap toggle
-		local BoolEmitter is wrapEm: BoolEmitter(initial: true);
-		local CodeEditorView is wrapEd: CodeEditorView(
+		local BoolEmitter is wrapEm: (initial: true);
+		local CodeEditorView is wrapEd: (
 			text: TextEmitter(initial: 'alpha beta gamma delta epsilon zeta eta theta iota kappa lambda mu nu xi omicron pi rho sigma tau upsilon'),
 			language: TextEmitter(initial: 'plain'),
 			wrap: wrapEm,
 			lineNumbers: BoolEmitter(initial: true),
 			monospace: BoolEmitter(initial: true)
 		);
-		local ScrollView is wrapSv: ScrollView(child: wrapEd, horizontal: !wrapEm:current(), compact: true);
+		local ScrollView is wrapSv: (child: wrapEd, horizontal: !wrapEm:current(), compact: true);
 		wrapEm:collect(onEmit: local Function(){
 			wrapSv:setHorizontal(next: !wrapEm:current());
 		});
@@ -1773,21 +1773,21 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(wrapEd:dispLines:length() > 1);
 
 		# Bar + compact SelectDropdown below ScrollView(CodeEditorView) must not leak clicks into clipped editor bounds
-		local CodeEditorView is ovEd: CodeEditorView(
+		local CodeEditorView is ovEd: (
 			text: TextEmitter(initial: "line01\nline02\nline03\nline04\nline05\nline06\nline07\nline08\nline09\nline10\nline11\nline12\nline13\nline14\nline15\nline16\nline17\nline18\nline19\nline20"),
 			language: TextEmitter(initial: 'plain'),
 			wrap: BoolEmitter(initial: false),
 			lineNumbers: BoolEmitter(initial: true),
 			monospace: BoolEmitter(initial: true)
 		);
-		local ScrollView is ovSv: ScrollView(child: ovEd, horizontal: true, compact: true);
-		local SelectDropdown is ovDd: SelectDropdown(
+		local ScrollView is ovSv: (child: ovEd, horizontal: true, compact: true);
+		local SelectDropdown is ovDd: (
 			compact: true,
 			options: Array(['Auto (Plain)', 'Plain Text', 'Spec']),
 			selectedIndex: 0
 		);
-		local Bar is ovBar: Bar(leftText: 'Ln 1, Col 1', rightWidgets: Array([ovDd]));
-		local Column is ovRoot: Column(
+		local Bar is ovBar: (leftText: 'Ln 1, Col 1', rightWidgets: Array([ovDd]));
+		local Column is ovRoot: (
 			gapPt: 0.0,
 			flexFlags: Array([true, false]),
 			children: Array([ovSv, ovBar])

@@ -28,12 +28,12 @@ Class of CallLowerer is MatchCallLowerer{
 		local Boolean is isMapLit: false;
 		times call:args:length() { (Int is i)
 			local NamedArg is na: call:args:get(index: i);
-			if { na:name == 'when' || (na:name == '' && i == 1) } then {
-				match(on: na:value, when: [
+			if { na:name == 'when' || (na:name == '' && ((call:args:length() == 1 && i == 0) || (call:args:length() >= 2 && i == 1))) } then {
+				match na:value when [
 					Expression:MapLit: local Function([Expression] is _ks, [Expression] is _vs){
 						isMapLit: true;
 					}
-				], default: {});
+				] default {}
 			}
 		}
 		return isMapLit;
@@ -47,7 +47,7 @@ Class of CallLowerer is MatchCallLowerer{
 
 	local Function of Boolean is storeLastStmt(IrBuilder is b, Statement is st, String is resSlot, IrType is resTy){
 		local Boolean is stored: false;
-		match(on: st, when: [
+		match st when [
 			Statement:Return: local Function(Expression is re, Boolean is hr){
 				if { hr } then {
 					local String is rv: b:lowerExpr(expr: re);
@@ -60,7 +60,7 @@ Class of CallLowerer is MatchCallLowerer{
 				b:emit(inst: IrInst:Store(slot: resSlot, val: ev, ty: resTy));
 				stored: true;
 			}
-		], default: {});
+		] default {}
 		return stored;
 	}
 
@@ -74,7 +74,7 @@ Class of CallLowerer is MatchCallLowerer{
 			b:inlineReturnTy: resTy;
 		}
 		local Boolean is handledAnon: false;
-		match(on: armExpr, when: [
+		match armExpr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				handledAnon: true;
 				local Int is i: 0;
@@ -91,7 +91,7 @@ Class of CallLowerer is MatchCallLowerer{
 					i++;
 				}
 			}
-		], default: {});
+		] default {}
 		if { !handledAnon } then {
 			local String is v: b:lowerExpr(expr: armExpr);
 			if { hasResult } then {
@@ -109,12 +109,12 @@ Class of CallLowerer is MatchCallLowerer{
 	local Function of String is emitKeyMatchCond(IrBuilder is b, Expression is onExpr, String is subjVal, IrType is subjTy, Expression is k){
 		local Boolean is isArrKey: false;
 		local [Expression] is arrItems: [];
-		match(on: k, when: [
+		match k when [
 			Expression:ArrayLit: local Function([Expression] is items){
 				isArrKey: true;
 				arrItems: items;
 			}
-		], default: {});
+		] default {}
 		if { isArrKey } then {
 			if { arrItems:length() == 0 } then {
 				local String is fTmp: b:nextTmp();
@@ -132,7 +132,7 @@ Class of CallLowerer is MatchCallLowerer{
 		}
 
 		local String is variantStruct: '';
-		match(on: k, when: [
+		match k when [
 			Expression:Path: local Function([String] is segs){
 				local String is joined: Array(segs):join(separator: '_');
 				if { joined != '' && b:mod:findStruct(name: joined):name != '' } then {
@@ -146,7 +146,7 @@ Class of CallLowerer is MatchCallLowerer{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		if { variantStruct != '' } then {
 			local String is vSlot: b:nextTmp();
 			b:emit(inst: IrInst:Alloca(slot: vSlot, ty: IrType:I1));
@@ -180,7 +180,7 @@ Class of CallLowerer is MatchCallLowerer{
 		local String is kVal: '';
 		local Boolean is resolvedEnumIdent: false;
 		local String is subjStruct: b:cStructName(qname: onExpr:getSemType():baseName());
-		match(on: k, when: [
+		match k when [
 			Expression:Ident: local Function(String is kn){
 				if { !b:localSlots:has(key: kn) && subjStruct != '' && b:heldFields:has(key: subjStruct . ':' . kn) } then {
 					kVal: b:nextTmp();
@@ -196,7 +196,7 @@ Class of CallLowerer is MatchCallLowerer{
 					resolvedEnumIdent: true;
 				}
 			}
-		], default: {});
+		] default {}
 		if { !resolvedEnumIdent } then {
 			kVal: b:lowerExpr(expr: k);
 		}
@@ -221,7 +221,7 @@ Class of CallLowerer is MatchCallLowerer{
 	}
 
 	local Function is bindUnionArmParam(IrBuilder is b, String is subjVal, SemType is memSem, Expression is v){
-		match(on: v, when: [
+		match v when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
 				if { ps:length() < 1 } then { return; }
 				local Parameter is p: ps:get(index: 0);
@@ -263,7 +263,7 @@ Class of CallLowerer is MatchCallLowerer{
 					b:emit(inst: IrInst:Store(slot: pSlot, val: pVal, ty: pty));
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function of String is lowerUnionMatch(
@@ -366,7 +366,7 @@ Class of CallLowerer is MatchCallLowerer{
 			b:addError(msg: "Variant struct '{{variantStruct}}' not found while binding match arm.");
 			return;
 		}
-		match(on: v, when: [
+		match v when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
 				times ps:length() { (Int is pi)
 					local Parameter is p: ps:get(index: pi);
@@ -397,13 +397,13 @@ Class of CallLowerer is MatchCallLowerer{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function of String is lowerPredicateMatchCond(IrBuilder is b, Expression is k){
 		local String is condVal: '0';
 		local Boolean is unwrapped: false;
-		match(on: k, when: [
+		match k when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is kbd){
 				unwrapped: true;
 				b:pushScope();
@@ -415,19 +415,19 @@ Class of CallLowerer is MatchCallLowerer{
 					}
 					if { !b:blkTerminated } then {
 						local Statement is ks: kbd:get(index: kbd:length() - 1);
-						match(on: ks, when: [
+						match ks when [
 							Statement:Return: local Function(Expression is re, Boolean is hr){
 								if { hr } then { condVal: b:lowerExpr(expr: re); }
 							},
 							Statement:Expr: local Function(Expression is es){
 								condVal: b:lowerExpr(expr: es);
 							}
-						], default: {});
+						] default {}
 					}
 				}
 				b:popScope();
 			}
-		], default: {});
+		] default {}
 		return if({ unwrapped }, { condVal }, { b:lowerExpr(expr: k) });
 	}
 
@@ -444,6 +444,21 @@ Class of CallLowerer is MatchCallLowerer{
 			if { na:name == 'on' } then { hasOn: true; onExpr: na:value; }
 			if { na:name == 'when' } then { hasWhen: true; whenExpr: na:value; }
 			if { na:name == 'default' } then { hasElse: true; elseExpr: na:value; }
+		}
+		if { !hasWhen && !hasOn && call:args:length() >= 1 } then {
+			if { call:args:length() == 1 } then {
+				hasWhen: true;
+				whenExpr: call:args:get(index: 0):value;
+			} else {
+				hasOn: true;
+				onExpr: call:args:get(index: 0):value;
+				hasWhen: true;
+				whenExpr: call:args:get(index: 1):value;
+				if { call:args:length() >= 3 } then {
+					hasElse: true;
+					elseExpr: call:args:get(index: 2):value;
+				}
+			}
 		}
 
 		local IrType is resTy: b:irTypeForSem(st: expr:getSemType());
@@ -469,12 +484,12 @@ Class of CallLowerer is MatchCallLowerer{
 		local [Expression] is keys: [];
 		local [Expression] is vals: [];
 		if { hasWhen } then {
-			match(on: whenExpr, when: [
+			match whenExpr when [
 				Expression:MapLit: local Function([Expression] is ks, [Expression] is vs){
 					keys: ks;
 					vals: vs;
 				}
-			], default: {});
+			] default {}
 		}
 
 		if { hasOn && onExpr:getSemType():isUnion() } then {
@@ -494,12 +509,12 @@ Class of CallLowerer is MatchCallLowerer{
 				local String is condVal: '0';
 				local String is variantStruct: '';
 				if { hasOn } then {
-					match(on: k, when: [
+					match k when [
 						Expression:Path: local Function([String] is segs){
 							local String is joined: Array(segs):join(separator: '_');
 							if { joined != '' && b:mod:findStruct(name: joined):name != '' } then { variantStruct: joined; }
 						}
-					], default: {});
+					] default {}
 					condVal: emitKeyMatchCond(b: b, onExpr: onExpr, subjVal: subjVal, subjTy: subjTy, k: k);
 				} else {
 					condVal: lowerPredicateMatchCond(b: b, k: k);

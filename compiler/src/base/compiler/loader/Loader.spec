@@ -30,9 +30,9 @@ Class is Loader{
 	local Map of String is seenClassNames: Map();
 	local Map of String is seenBareNames: Map();
 	local [String] is parseErrors: [];
-	local ErrorText is errText: ErrorText();
+	local ErrorText is errText: ();
 	local [String] is extraSourceDirs: [];
-	local InfixRegistry is lastInfixRegistry: InfixRegistry();
+	local InfixRegistry is lastInfixRegistry: ();
 
 	replace Function is init(){
 		loadedFiles: Map();
@@ -91,8 +91,8 @@ Class is Loader{
 		}
 
 		local String is src: fileRead(path: filePath, default: '');
-		local Lexer is lexer: Lexer(source: src);
-		local Parser is parser: Parser(tokens: []);
+		local Lexer is lexer: (source: src);
+		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: filePath);
 		local ProgramNode is prog: parser:parseProgramHeaders();
@@ -141,15 +141,17 @@ Class is Loader{
 	##
 	## @param c: Target [ClassInfo] definition.
 	Function is collectImportsFromClass(ClassInfo is c){
-		while([Int is mi: 0], { mi < c:members:length() }, {
+		local Int is mi: 0;
+		while { mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
 			if { m:kind == MemberKind:CLASS } then {
 				:collectImportsFromClass(c: m:nestedClass);
 			}
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { ii < items:length() }, {
+						local Int is ii: 0;
+						while { ii < items:length() } {
 							local Boolean is handled: match(on: items:get(index: ii), when: [
 								Expression:ArrayLit: local Function([Expression] is subItems){
 									:loadArrayFormUsing(items: subItems, c: c);
@@ -161,23 +163,23 @@ Class is Loader{
 								parseErrors:push(item: errText:errMalformedImport(className: c:name));
 							}
 							ii++;
-						});
+						}
 					},
 					else: {}
-				]);
+				]
 			}
 			mi++;
-		});
+		}
 		# Also load same-package base classes so `Class of Base is Sub` with
 		# `merge [[String]] is using:` resolves Base's file and inherited imports
 		# even when Base is not explicitly listed in Sub's `using`.
 		local Array of String is ownNs: c:namespaceSegments();
 		if { ownNs:length() > 0 } then {
-			each(list: c:baseClasses, action: local Function(String is baseName){
+			each c:baseClasses { (String is baseName)
 				if { baseName != '' && baseName != 'Class' && baseName != 'Enum' && baseName != 'Any' && :findLoadedClass(name: baseName):name == '' } then {
 					:tryLoadSamePackageBase(parts: ownNs, termClass: baseName);
 				}
-			});
+			}
 		}
 	}
 
@@ -249,11 +251,11 @@ Class is Loader{
 		classPaths: Map();
 		packageDirs: Map();
 		# 0. User-configured source directories (highest priority project roots).
-		each(list: extraSourceDirs, action: local Function(String is d){
+		each extraSourceDirs { (String is d)
 			if { d != '' } then {
 				:scanTree(dir: d, depth: 0);
 			}
-		});
+		}
 		# 1. The input file's tree (project packages override).
 		local String is inDir: :dirOf(path: rootInputPath);
 		if { inDir != '' } then {
@@ -483,7 +485,7 @@ Class is Loader{
 		local String is termClass: '';
 		local Array of String is groupedClasses: Array();
 		times items:length() { (Int is si)
-			match(on: items:get(index: si), when: [
+			match items:get(index: si) when [
 				Expression:Ident: local Function(String is name){
 					termClass: name;
 				},
@@ -495,7 +497,7 @@ Class is Loader{
 				},
 				Expression:ArrayLit: local Function([Expression] is grpItems){
 					times grpItems:length() { (Int is gi)
-						match(on: grpItems:get(index: gi), when: [
+						match grpItems:get(index: gi) when [
 							Expression:Ident: local Function(String is gname){
 								groupedClasses:add(item: gname);
 							},
@@ -503,7 +505,7 @@ Class is Loader{
 								groupedClasses:add(item: gclassName);
 							},
 							else: {}
-						]);
+						]
 					}
 				},
 				Expression:StringLit: local Function(String is value){
@@ -512,7 +514,7 @@ Class is Loader{
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 		if { groupedClasses:length() > 0 } then {
 			groupedClasses:each(action: local Function(String is gc){
@@ -527,17 +529,14 @@ Class is Loader{
 	Function of String is dirOf(String is path){
 		local Int is lastIdx: -1;
 		local Int is len: path:length();
-		while(
-			[Int is pos: 0],
-			{ pos < len },
-			{
-				local String is ch: path:charAt(index: pos, default: '');
-				if { ch == '/' || ch == '\\' } then {
-					lastIdx: pos;
-				}
-				pos++;
+		local Int is pos: 0;
+		while { pos < len } {
+			local String is ch: path:charAt(index: pos, default: '');
+			if { ch == '/' || ch == '\\' } then {
+				lastIdx: pos;
 			}
-		);
+			pos++;
+		}
 		if { lastIdx < 0 } then {
 			return '';
 		}
@@ -562,14 +561,15 @@ Class is Loader{
 			return false;
 		}
 		local Boolean is same: true;
-		while([Int is idx: 0], { same && idx < a:params:length() }, {
+		local Int is idx: 0;
+		while { same && idx < a:params:length() } {
 			local Parameter is pa: a:params:get(index: idx);
 			local Parameter is pb: b:params:get(index: idx);
 			if { pa:name != pb:name || pa:paramType:name != pb:paramType:name } then {
 				same: false;
 			}
 			idx++;
-		});
+		}
 		return same;
 	}
 
@@ -578,7 +578,8 @@ Class is Loader{
 	## @param c: [ClassInfo] to remove.
 	Function is removeClassFromLoaded(ClassInfo is c){
 		local Boolean is found: false;
-		while([Int is idx: 0], { !found && idx < loadedClasses:length() }, {
+		local Int is idx: 0;
+		while { !found && idx < loadedClasses:length() } {
 			local ClassInfo is cur: loadedClasses:get(index: idx);
 			if { cur == c } then {
 				local Int is sh: idx;
@@ -591,7 +592,7 @@ Class is Loader{
 			} else {
 				idx++;
 			}
-		});
+		}
 	}
 
 	## Pass 1 (serial): resolves the full import graph using header/signature parsing,
@@ -703,21 +704,18 @@ Class is Loader{
 	## @param name: Class name.
 	## @return: The [ClassInfo], or an empty-named node when absent.
 	Function of ClassInfo is findLoadedClass(String is name){
-		local ClassInfo is res: ClassInfo(name: '', baseClass: '', members: []);
+		local ClassInfo is res: (name: '', baseClass: '', members: []);
 		local Boolean is found: false;
 		local Int is count: loadedClasses:length();
-		while(
-			[Int is idx: 0],
-			{ !found && idx < count },
-			{
-				local ClassInfo is cand: loadedClasses:get(index: idx);
-				idx++;
-				if { cand:name == name } then {
-					res: cand;
-					found: true;
-				}
+		local Int is idx: 0;
+		while { !found && idx < count } {
+			local ClassInfo is cand: loadedClasses:get(index: idx);
+			idx++;
+			if { cand:name == name } then {
+				res: cand;
+				found: true;
 			}
-		);
+		}
 		return res;
 	}
 
@@ -729,18 +727,18 @@ Class is Loader{
 		while { mi < childCls:members:length() } {
 			local Member is m: childCls:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				local ClassInfo is impMatch: ClassInfo(name: '', baseClass: '', members: []);
-				match(on: m:initExpr, when: [
+				local ClassInfo is impMatch: (name: '', baseClass: '', members: []);
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { impMatch:name == '' && ii < items:length() } {
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is subItems){
 									local String is nsJoined: '';
 									local Boolean is hasName: false;
 									times subItems:length() { (Int is si)
 										local Expression is seg: subItems:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:StringLit: local Function(String is s){
 												if { s != '*' } then {
 													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
@@ -751,14 +749,14 @@ Class is Loader{
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
-													match(on: grpItems:get(index: gi), when: [
+													match grpItems:get(index: gi) when [
 														Expression:Ident: local Function(String is gs){
 															if { gs == baseName } then { hasName: true; }
 														}
-													], default: {});
+													] default {}
 												}
 											}
-										], default: {});
+										] default {}
 									}
 									if { hasName && nsJoined != '' } then {
 										local ClassInfo is cand: :findLoadedClassInNamespace(name: baseName, nsJoined: nsJoined);
@@ -767,11 +765,11 @@ Class is Loader{
 										}
 									}
 								}
-							], default: {});
+							] default {}
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 				if { impMatch:name != '' } then { return impMatch; }
 			}
 			mi++;
@@ -794,21 +792,18 @@ Class is Loader{
 
 	## Looks up a loaded class by exact class [name] and colon-joined namespace [nsJoined].
 	Function of ClassInfo is findLoadedClassInNamespace(String is name, String is nsJoined){
-		local ClassInfo is res: ClassInfo(name: '', baseClass: '', members: []);
+		local ClassInfo is res: (name: '', baseClass: '', members: []);
 		local Boolean is found: false;
 		local Int is count: loadedClasses:length();
-		while(
-			[Int is idx: 0],
-			{ !found && idx < count },
-			{
-				local ClassInfo is cand: loadedClasses:get(index: idx);
-				idx++;
-				if { cand:name == name && cand:namespaceJoined() == nsJoined } then {
-					res: cand;
-					found: true;
-				}
+		local Int is idx: 0;
+		while { !found && idx < count } {
+			local ClassInfo is cand: loadedClasses:get(index: idx);
+			idx++;
+			if { cand:name == name && cand:namespaceJoined() == nsJoined } then {
+				res: cand;
+				found: true;
 			}
-		);
+		}
 		return res;
 	}
 

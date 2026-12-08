@@ -12,7 +12,7 @@ Class is TlsServer{
 		['base', 'struct', Array]
 	];
 
-	local Socket is listener: Socket:init();
+	local Socket is listener: ();
 	local Array of Array of Int is certChain: Array();
 	local Array of Int is ed25519Seed: Array();
 	local Boolean is running: false;
@@ -66,7 +66,7 @@ Class is TlsServer{
 
 	## Accepts one TCP client and performs the TLS 1.3 server handshake.
 	Function of TlsServerSession is accept(Int is timeoutMs: 15000){
-		local TlsServerSession is sess: TlsServerSession();
+		local TlsServerSession is sess: ();
 		if { !running } then { return sess; }
 		local Boolean is err: false;
 		local Socket is client: listener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });

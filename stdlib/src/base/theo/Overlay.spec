@@ -9,7 +9,7 @@ Class of Widget is Overlay{
 	];
 
 	Widget is content;
-	Widget is anchor: Widget();
+	Widget is anchor: ();
 	Boolean is open: false;
 	Boolean is blocking: true;
 	Boolean is closeOnEsc: true;
@@ -34,7 +34,7 @@ Class of Widget is Overlay{
 	}
 
 	## Opens this overlay, recording [anchor] (the invoking element) and focusing the overlay's first focus target if blocking.
-	Function is show(Widget is anchor: Widget()){
+	Function is show(Widget is anchor: ()){
 		:anchor: anchor;
 		open: true;
 		if { blocking } then {

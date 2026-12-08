@@ -23,15 +23,15 @@ Class is SpecServUi{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is _scope){
-				local TheoApp is app: TheoApp(theme: TheoTheme());
-				local SpecServViewModel is vm: SpecServViewModel(
+				local TheoApp is app: (theme: TheoTheme());
+				local SpecServViewModel is vm: (
 					allowThreads: true,
 					configPath: cfgPath,
 					onQuit: { app:quit(); }
 				);
 				vm:logFilePath: logFilePath;
-				local SpecServFrame is frame: SpecServFrame(vm: vm);
-				local TheoScreen is screen: TheoScreen(root: frame);
+				local SpecServFrame is frame: (vm: vm);
+				local TheoScreen is screen: (root: frame);
 				app:run(screen: screen);
 				vm:unbindHost();
 				if { !vm:attachedExternal } then {

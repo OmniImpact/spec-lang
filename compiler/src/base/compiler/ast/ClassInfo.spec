@@ -9,7 +9,7 @@ Class is ClassInfo{
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
-	held ClassInfo is EMPTY: ClassInfo(name: '', baseClass: '', members: []);
+	held ClassInfo is EMPTY: (name: '', baseClass: '', members: []);
 
 	## Class identifier.
 	String is name: '';
@@ -70,37 +70,40 @@ Class is ClassInfo{
 	## @return: true when an as-form entry names [name].
 	Function of Boolean is instanceImportsAs(String is name){
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < members:length() } {
 			local Member is m: members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
-						while([Int is ii: 0], { !found && ii < items:length() }, {
-							match(on: items:get(index: ii), when: [
+						local Int is ii: 0;
+						while { !found && ii < items:length() } {
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is subItems){
-									while([Int is si: 0], { !found && si < subItems:length() }, {
+									local Int is si: 0;
+									while { !found && si < subItems:length() } {
 										local Expression is seg: subItems:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												if { className == name && seg:usingAsAlias == '' } then {
 													found: true;
 												}
 											},
 											else: {}
-										]);
+										]
 										si++;
-									});
+									}
 								},
 								else: {}
-							]);
+							]
 							ii++;
-						});
+						}
 					},
 					else: {}
-				]);
+				]
 			}
 			mi++;
-		});
+		}
 		return found;
 	}
 
@@ -110,35 +113,33 @@ Class is ClassInfo{
 	Function of String is namespaceJoined(){
 		local String is joined: '';
 		local Int is count: members:length();
-		while(
-			[Int is idx: 0],
-			{ joined == '' && idx < count },
-			{
-				local Member is m: members:get(index: idx);
-				idx++;
-				if { m:name == 'namespace' && m:hasInit } then {
-					match(on: m:initExpr, when: [
-						Expression:ArrayLit: local Function([Expression] is items){
-							while([Int is ii: 0], { ii < items:length() }, {
-								local Expression is seg: items:get(index: ii);
-								local String is segText: match(on: seg, when: [
-									Expression:StringLit: local Function of String(String is value){ return value; },
-									Expression:Ident: local Function of String(String is name){ return name; },
-									else: { '' }
-								]);
-								if { joined == '' } then {
-									joined: segText;
-								} else {
-									joined: joined . ':' . segText;
-								}
-								ii++;
-							});
-						},
-						else: {}
-					]);
-				}
+		local Int is idx: 0;
+		while { joined == '' && idx < count } {
+			local Member is m: members:get(index: idx);
+			idx++;
+			if { m:name == 'namespace' && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while { ii < items:length() } {
+							local Expression is seg: items:get(index: ii);
+							local String is segText: match(on: seg, when: [
+								Expression:StringLit: local Function of String(String is value){ return value; },
+								Expression:Ident: local Function of String(String is name){ return name; },
+								else: { '' }
+							]);
+							if { joined == '' } then {
+								joined: segText;
+							} else {
+								joined: joined . ':' . segText;
+							}
+							ii++;
+						}
+					},
+					else: {}
+				]
 			}
-		);
+		}
 		return joined:copy();
 	}
 
@@ -152,31 +153,29 @@ Class is ClassInfo{
 	Function of Array of String is namespaceSegments(){
 		local Array of String is segs: Array();
 		local Int is count: members:length();
-		while(
-			[Int is idx: 0],
-			{ segs:length() == 0 && idx < count },
-			{
-				local Member is m: members:get(index: idx);
-				idx++;
-				if { m:name == 'namespace' && m:hasInit } then {
-					match(on: m:initExpr, when: [
-						Expression:ArrayLit: local Function([Expression] is items){
-							while([Int is ii: 0], { ii < items:length() }, {
-								local Expression is seg: items:get(index: ii);
-								local String is segText: match(on: seg, when: [
-									Expression:StringLit: local Function of String(String is value){ return value; },
-									Expression:Ident: local Function of String(String is name){ return name; },
-									else: { '' }
-								]);
-								segs:add(item: segText);
-								ii++;
-							});
-						},
-						else: {}
-					]);
-				}
+		local Int is idx: 0;
+		while { segs:length() == 0 && idx < count } {
+			local Member is m: members:get(index: idx);
+			idx++;
+			if { m:name == 'namespace' && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while { ii < items:length() } {
+							local Expression is seg: items:get(index: ii);
+							local String is segText: match(on: seg, when: [
+								Expression:StringLit: local Function of String(String is value){ return value; },
+								Expression:Ident: local Function of String(String is name){ return name; },
+								else: { '' }
+							]);
+							segs:add(item: segText);
+							ii++;
+						}
+					},
+					else: {}
+				]
 			}
-		);
+		}
 		return segs;
 	}
 
@@ -193,12 +192,13 @@ Class is ClassInfo{
 	## @return: true when declared by this class.
 	Function of Boolean is declaresMember(Member is member){
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < members:length() } {
 			if { members:get(index: mi) == member } then {
 				found: true;
 			}
 			mi++;
-		});
+		}
 		return found;
 	}
 

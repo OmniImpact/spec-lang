@@ -18,10 +18,10 @@ Class of TextView is CodeEditorView{
 		]]
 	];
 
-	TextEmitter is filePath: TextEmitter(initial: '');
-	TextEmitter is language: TextEmitter(initial: '');
+	TextEmitter is filePath: (initial: '');
+	TextEmitter is language: (initial: '');
 	Array of Highlighter is highlighters: Array();
-	Highlighter is activeHighlighter: Highlighter();
+	Highlighter is activeHighlighter: ();
 
 	## Initializes a new [CodeEditorView] instance with [text].
 	replace Function is init(

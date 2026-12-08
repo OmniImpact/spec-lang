@@ -75,18 +75,20 @@ Class of SpecUnitTest is TestSpecAst{
 		local ClassInfo is cls: ClassInfo(name: 'Widget', baseClass: '', members: [m]);
 		local ProgramNode is prog: ProgramNode(classes: [cls]);
 		local String is found: '';
-		while([Int is ci: 0], { ci < prog:classes:length() }, {
+		local Int is ci: 0;
+		while { ci < prog:classes:length() } {
 			local ClassInfo is c: prog:classes:get(index: ci);
-			while([Int is mi: 0], { mi < c:members:length() }, {
+			local Int is mi: 0;
+			while { mi < c:members:length() } {
 				local Member is mem: c:members:get(index: mi);
 				Conditional:match(on: mem:kind, when: [
 					MemberKind:METHOD: { found: mem:name; },
 					else: {}
 				]);
 				mi++;
-			});
+			}
 			ci++;
-		});
+		}
 		Assert:areEqualString('speak', found);
 		Assert:areEqualInt(0, cls:baseClasses:length());
 	}

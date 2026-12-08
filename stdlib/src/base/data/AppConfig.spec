@@ -67,9 +67,9 @@ Class is AppConfig{
 		local String is raw: loadText();
 		local Map of Any is obj: Map();
 		if { raw == '' } then { return obj; }
-		match(on: Json():parseMapResult(text: raw), when: [
+		match Json():parseMapResult(text: raw) when [
 			Result:Ok: local Function(Map of Any is m){ obj: m; }
-		], default: {});
+		] default {}
 		return obj;
 	}
 

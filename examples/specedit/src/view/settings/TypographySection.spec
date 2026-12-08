@@ -10,10 +10,10 @@ Class of BaseView is TypographySection{
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
+	SettingsViewModel is vm: ();
 
 	Function of Node is build(){
-		local NumberInput is docDeltaInput: NumberInput(
+		local NumberInput is docDeltaInput: (
 			value: vm:docTextDeltaPt,
 			minVal: SpecEditNumerics:DOC_DELTA_MIN_PT,
 			maxVal: SpecEditNumerics:DOC_DELTA_MAX_PT,
@@ -25,7 +25,7 @@ Class of BaseView is TypographySection{
 			onChange: local Function(Float is nextVal){ vm:setDocTextDelta(nextVal: nextVal); }
 		);
 
-		local NumberInput is baseTextInput: NumberInput(
+		local NumberInput is baseTextInput: (
 			value: vm:baseTextPt,
 			minVal: 8.0,
 			maxVal: 20.0,
@@ -37,13 +37,13 @@ Class of BaseView is TypographySection{
 			onChange: local Function(Float is nextVal){ vm:setBaseTextPt(nextVal: nextVal); }
 		);
 
-		local Button is resetDocBtn: Button(
+		local Button is resetDocBtn: (
 			label: SpecEditStrings:BTN_RESET,
 			tooltip: SpecEditStrings:TOOLTIP_RESET_DOC_FONT,
 			onClick: local Function(){ vm:resetDocTextDelta(); }
 		);
 
-		local Button is resetBaseBtn: Button(
+		local Button is resetBaseBtn: (
 			label: SpecEditStrings:BTN_RESET,
 			tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT,
 			onClick: local Function(){ vm:resetBaseTextPt(); }

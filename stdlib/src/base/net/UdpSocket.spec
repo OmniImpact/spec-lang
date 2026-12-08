@@ -39,7 +39,7 @@ Class is UdpSocket{
 		Int is port: 0,
 		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
 	){
-		local UdpSocket is s: UdpSocket:init();
+		local UdpSocket is s: ();
 		local Int is fd: Socket:rawUdpBind(hostCstr: s:cstrAddr(s: host), port: port);
 		if { fd < 0 } then {
 			s:emitLastError(kind: NetError:LISTEN_FAILED, onError: onError);

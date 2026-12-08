@@ -10,8 +10,8 @@ Class of Widget is FractalCanvas{
 		['theofractal', 'view', NavOverlay]
 	];
 
-	ExplorerViewModel is vm: ExplorerViewModel();
-	NavOverlay is navOverlay: NavOverlay();
+	ExplorerViewModel is vm: ();
+	NavOverlay is navOverlay: ();
 
 	replace Function is init(ExplorerViewModel is vm){
 		:vm: vm;

@@ -13,7 +13,7 @@ Class of SpecUnitTest is TestTheoFractal{
 	];
 
 	Function is testInitialEmptyState(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
+		local ExplorerViewModel is vm: ();
 		Assert:isFalse(vm:hasFractal());
 		Assert:isTrue(vm:activeFractalName() == '');
 		Assert:isTrue(vm:selectedTheme == ColorTheme:GRAYSCALE);
@@ -23,7 +23,7 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testAllFractalsRenderNonEmpty(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
+		local ExplorerViewModel is vm: ();
 		local [String] is names: [
 			FractalStrings:OPT_SIERPINSKI,
 			FractalStrings:OPT_SNOWFLAKE,
@@ -73,7 +73,7 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testViewportPanAndZoom(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
+		local ExplorerViewModel is vm: ();
 		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
 		local Float is cx0: vm:viewport:centerX;
 		local Float is cy0: vm:viewport:centerY;
@@ -103,8 +103,8 @@ Class of SpecUnitTest is TestTheoFractal{
 
 	Function is testBottomDropdownOpensUpAndShortcutsWork(){
 		local Boolean is quitCalled: false;
-		local ExplorerViewModel is vm: ExplorerViewModel(onQuit: { quitCalled: true; });
-		local ExplorerFrame is frame: ExplorerFrame(vm: vm);
+		local ExplorerViewModel is vm: (onQuit: { quitCalled: true; });
+		local ExplorerFrame is frame: (vm: vm);
 		frame:layout(x: 0, y: 0, w: 80, h: 24);
 
 		local Dropdown is picker: frame:fractalPickers:get(index: 0);
@@ -112,8 +112,8 @@ Class of SpecUnitTest is TestTheoFractal{
 		local Overlay is menuOv: picker:menuOverlays:get(index: 0);
 		Assert:isTrue(menuOv:content:boxY < picker:boxY);
 
-		local TheoBuffer is buf: TheoBuffer(width: 80, height: 24);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 80, height: 24);
+		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
 
 		vm:selectFractal(name: FractalStrings:OPT_SIERPINSKI);
@@ -142,10 +142,10 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testSwitchAndAntialiasing(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
+		local ExplorerViewModel is vm: ();
 		Assert:isFalse(vm:antialiasing);
 
-		local ExplorerFrame is frame: ExplorerFrame(vm: vm);
+		local ExplorerFrame is frame: (vm: vm);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
 		local Switch is aa: frame:aaSwitches:get(index: 0);
 		Assert:isFalse(aa:checked);
@@ -177,7 +177,7 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testDeepZoomAndFidelity(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
+		local ExplorerViewModel is vm: ();
 		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
 		vm:viewport:centerX: -0.7436438870371587;
 		vm:viewport:centerY: 0.13182590420531197;
@@ -222,14 +222,14 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testMetricsAndPaletteRotation(){
-		local ExplorerViewModel is vm: ExplorerViewModel();
-		local ExplorerFrame is frame: ExplorerFrame(vm: vm);
+		local ExplorerViewModel is vm: ();
+		local ExplorerFrame is frame: (vm: vm);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
 		Assert:isTrue(vm:metricsTitle() == ' Metrics: idle ');
 
 		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
-		local TheoBuffer is buf: TheoBuffer(width: 90, height: 24);
-		local TheoRenderer is renderer: TheoRenderer();
+		local TheoBuffer is buf: (width: 90, height: 24);
+		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
 
 		Assert:isTrue(vm:lastIterations >= 100);

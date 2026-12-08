@@ -64,7 +64,7 @@ Class is DocIndexCache{
 	Function is save(String is path, Map of DocFileEntry is filesByPath){
 		if { path == '' } then { return; }
 
-		local BinaryWriter is w: BinaryWriter(initialCapacity: 4096);
+		local BinaryWriter is w: (initialCapacity: 4096);
 		w:writeString(s: DocIndexCache:INDEX_MAGIC);
 		w:writeUVarint(v: DocIndexCache:INDEX_VERSION);
 		local Array of String is keys: filesByPath:keys();

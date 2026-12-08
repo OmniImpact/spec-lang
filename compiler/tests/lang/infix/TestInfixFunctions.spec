@@ -139,4 +139,67 @@ Class of SpecUnitTest is TestInfixFunctions{
 		}
 		Assert:areEqualString('fallback', out);
 	}
+
+	Function is testInfixMatchAndExtendedLoops(){
+		# Chained else-if with explicit `then`
+		local Int is x: 2;
+		local String is lbl: '';
+		if { x == 1 } then {
+			lbl: 'one';
+		} else if { x == 2 } then {
+			lbl: 'two';
+		} else {
+			lbl: 'other';
+		}
+		Assert:areEqualString('two', lbl);
+
+		# Statement-position infix match with `when` (String subject)
+		local String is color: 'green';
+		local String is hit: '';
+		match color when [
+			'red': { hit: 'a'; },
+			'green': { hit: 'b'; },
+			else: { hit: 'c'; }
+		]
+		Assert:areEqualString('b', hit);
+
+		# Expression-position infix match with `when` and `default`
+		local String is res: match 'unknown' when [
+			'red': { 'one' },
+			'green': { 'two' }
+		] default { 'fallback' };
+		Assert:areEqualString('fallback', res);
+
+		# Predicate infix match
+		local String is pred: '';
+		match [
+			{ x > 10 }: { pred: 'big'; },
+			{ x == 2 }: { pred: 'exact'; },
+			else: { pred: 'other'; }
+		]
+		Assert:areEqualString('exact', pred);
+
+		# Infix rangeStep
+		local Int is rsSum: 0;
+		rangeStep 0 10 2 { (Int is i)
+			rsSum: rsSum + i;
+		}
+		Assert:areEqualInt(20, rsSum);
+
+		# Infix each
+		local [String] is words: ['a', 'b', 'c'];
+		local String is joined: '';
+		each words { (String is w)
+			joined: "{{joined}}{{w}}";
+		}
+		Assert:areEqualString('abc', joined);
+
+		# Infix forever
+		local Int is fCount: 0;
+		forever { () of Boolean
+			fCount: fCount + 1;
+			return fCount < 3;
+		}
+		Assert:areEqualInt(3, fCount);
+	}
 }

@@ -27,11 +27,11 @@ Class of CallLowerer is MapCallLowerer{
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		if { call:name != 'init' || call:args:length() > 0 } then { return false; }
 		local Boolean is isMapCtor: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is tn){
 				if { tn == 'Map' || b:specBaseMap:get(key: tn, default: '') == 'Map' } then { isMapCtor: true; }
 			}
-		], default: {});
+		] default {}
 		return isMapCtor;
 	}
 

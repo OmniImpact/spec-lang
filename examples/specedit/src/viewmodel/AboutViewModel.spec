@@ -11,8 +11,8 @@ Class of BaseViewModel is AboutViewModel{
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	BoolEmitter is open: BoolEmitter(initial: false);
-	TextEmitter is processStatsText: TextEmitter(initial: '');
+	BoolEmitter is open: (initial: false);
+	TextEmitter is processStatsText: (initial: '');
 	String is title: SpecEditStrings:ABOUT_TITLE;
 	Float is widthPt: 420.0;
 	Float is heightPt: 255.0;

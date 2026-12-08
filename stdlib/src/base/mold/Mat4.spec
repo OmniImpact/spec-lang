@@ -113,26 +113,26 @@ Class is Mat4{
 
 	## Multiplies `this * other` and returns the resulting `Mat4`.
 	Function of Mat4 is mul(Mat4 is other){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		mulInto(other: other, out: out);
 		return out;
 	}
 
 	## Returns a translation matrix for ([tx], [ty], [tz]).
 	Function of Mat4 is translate(Float is tx, Float is ty, Float is tz){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		out:set(col: 3, row: 0, val: tx);
 		out:set(col: 3, row: 1, val: ty);
 		out:set(col: 3, row: 2, val: tz);
 		return out;
 	}
 
-	held Math is sharedMath: Math();
-	held Vulkan is sharedVulkan: Vulkan();
+	held Math is sharedMath: ();
+	held Vulkan is sharedVulkan: ();
 
 	## Returns a rotation matrix around the X axis by [rad] radians.
 	Function of Mat4 is rotateX(Float is rad){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		local Float is c: Mat4:sharedMath:cos(value: rad);
 		local Float is s: Mat4:sharedMath:sin(value: rad);
 		out:set(col: 1, row: 1, val: c);
@@ -144,7 +144,7 @@ Class is Mat4{
 
 	## Returns a rotation matrix around the Y axis by [rad] radians.
 	Function of Mat4 is rotateY(Float is rad){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		local Float is c: Mat4:sharedMath:cos(value: rad);
 		local Float is s: Mat4:sharedMath:sin(value: rad);
 		out:set(col: 0, row: 0, val: c);
@@ -156,7 +156,7 @@ Class is Mat4{
 
 	## Returns a rotation matrix around the Z axis by [rad] radians.
 	Function of Mat4 is rotateZ(Float is rad){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		local Float is c: Mat4:sharedMath:cos(value: rad);
 		local Float is s: Mat4:sharedMath:sin(value: rad);
 		out:set(col: 0, row: 0, val: c);
@@ -168,7 +168,7 @@ Class is Mat4{
 
 	## Returns a Vulkan-clip-space ([0, 1] depth, Y-flipped) perspective matrix.
 	Function of Mat4 is perspective(Float is fovRad, Float is aspect, Float is nearZ, Float is farZ){
-		local Mat4 is out: Mat4();
+		local Mat4 is out: ();
 		local Float is f: 1.0 / Mat4:sharedMath:tan(value: fovRad * 0.5);
 		out:set(col: 0, row: 0, val: f / aspect);
 		out:set(col: 1, row: 1, val: 0.0 - f);

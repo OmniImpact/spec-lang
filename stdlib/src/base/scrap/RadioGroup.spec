@@ -16,7 +16,7 @@ Class of Node is RadioGroup{
 	Float is gapPt: 0.0;
 	Function is onSelect: local Function(Int is idx){};
 	Array of RadioButton is buttons: Array();
-	local Flex is container: Flex();
+	local Flex is container: ();
 
 	## Initializes a new [RadioGroup] instance with [options].
 	replace Function is init(
@@ -38,7 +38,7 @@ Class of Node is RadioGroup{
 		local Int is i: 0;
 		while { i < options:length() } {
 			local Int is idx: i;
-			local RadioButton is rb: RadioButton(
+			local RadioButton is rb: (
 				label: options:get(index: i, default: ''),
 				selected: i == selectedIndex,
 				onSelect: local Function(){

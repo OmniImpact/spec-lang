@@ -4,9 +4,9 @@
 Class of Enum is Waveform{
 	replace [String] is namespace: ['theosynth', 'model'];
 
-	held Waveform is SINE: Waveform:init();
-	held Waveform is SQUARE: Waveform:init();
-	held Waveform is SAWTOOTH: Waveform:init();
-	held Waveform is PLUCK: Waveform:init();
-	held Waveform is PIANO: Waveform:init();
+	held Waveform is SINE: ();
+	held Waveform is SQUARE: ();
+	held Waveform is SAWTOOTH: ();
+	held Waveform is PLUCK: ();
+	held Waveform is PIANO: ();
 }

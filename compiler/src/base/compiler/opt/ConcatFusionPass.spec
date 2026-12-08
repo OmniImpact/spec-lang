@@ -72,7 +72,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			times blk:insts:length() { (Int is ii)
-				match(on: blk:insts:get(index: ii), when: [
+				match blk:insts:get(index: ii) when [
 					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
 						bumpUse(uses: uses, v: slot);
 					},
@@ -123,7 +123,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 						bumpUse(uses: uses, v: cond);
 					},
 					else: {}
-				]);
+				]
 			}
 		}
 		return uses;
@@ -131,7 +131,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 
 	local Function of IrFunction is buildConcatHelper(Int is k){
 		local String is kStr: k as String;
-		local IrFunction is fn: IrFunction(name: '__spec_concat_' . kStr, retType: IrType:Ptr);
+		local IrFunction is fn: (name: '__spec_concat_' . kStr, retType: IrType:Ptr);
 		local Int is i: 0;
 		while { i < k } {
 			fn:addParam(name: "%p{{i}}", ty: IrType:Ptr);
@@ -317,13 +317,13 @@ Class of SpecOptimizer is ConcatFusionPass{
 		local Int is hits: 0;
 		local Int is ii: 0;
 		while { ii < blk:insts:length() } {
-			match(on: blk:insts:get(index: ii), when: [
+			match blk:insts:get(index: ii) when [
 				IrInst:IrCall: local Function(String is _dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _argTypes, [String] is args){
 					if { hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 } then {
 						hits++;
 					}
 				}
-			], default: {});
+			] default {}
 			if { hits >= 2 } then { return true; }
 			ii++;
 		}
@@ -356,7 +356,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 
 		times blk:insts:length() { (Int is ii)
 			local Int is curIdx: ii;
-			match(on: blk:insts:get(index: ii), when: [
+			match blk:insts:get(index: ii) when [
 				IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 					if { hasDst && retType == IrType:Ptr && concatFns:has(key: callee) && args:length() == 2 } then {
 						local String is a0: args:get(index: 0, default: '');
@@ -372,7 +372,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 						if { fuseLeft } then {
 							local [String] is lp: partsMap:get(key: a0, default: []);
 							local [Int] is lc: callsMap:get(key: a0, default: []);
-							each(list: lp, action: local Function(String is p){ parts:push(item: p); });
+							each lp { (String is p) parts:push(item: p); }
 							range 0 lc:length() { (Int is li) cIdxs:push(item: lc:get(index: li)); }
 							isRoot:set(key: a0, value: false);
 						} else {
@@ -382,7 +382,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 						if { fuseRight } then {
 							local [String] is rp: partsMap:get(key: a1, default: []);
 							local [Int] is rc: callsMap:get(key: a1, default: []);
-							each(list: rp, action: local Function(String is p){ parts:push(item: p); });
+							each rp { (String is p) parts:push(item: p); }
 							range 0 rc:length() { (Int is ri) cIdxs:push(item: rc:get(index: ri)); }
 							isRoot:set(key: a1, value: false);
 						} else {
@@ -398,13 +398,13 @@ Class of SpecOptimizer is ConcatFusionPass{
 					}
 				},
 				else: {}
-			]);
+			]
 		}
 
 		local Map[Int, Boolean] is deleteSet: Map();
 		local Map[Int, [String]] is replaceMap: Map();
 		local Map[Int, String] is replaceDstMap: Map();
-		each(list: rootOrder, action: local Function(String is rDst){
+		each rootOrder { (String is rDst)
 			if { isRoot:get(key: rDst, default: false) } then {
 				local [Int] is cIdxs: callsMap:get(key: rDst, default: []);
 				if { cIdxs:length() >= 2 } then {
@@ -422,7 +422,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 					}
 				}
 			}
-		});
+		}
 
 		if { deleteSet:length() > 0 || replaceMap:length() > 0 } then {
 			local [IrInst] is newInsts: [];
@@ -433,10 +433,10 @@ Class of SpecOptimizer is ConcatFusionPass{
 						local String is rDst: replaceDstMap:get(key: i2, default: '');
 						local [IrType] is rTys: [];
 						local [String] is rArgs: [];
-						each(list: rParts, action: local Function(String is rp){
+						each rParts { (String is rp)
 							rTys:push(item: IrType:Ptr);
 							rArgs:push(item: rp);
-						});
+						}
 						newInsts:push(item: IrInst:IrCall(
 							dst: rDst,
 							hasDst: true,

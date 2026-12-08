@@ -8,9 +8,9 @@ Class is TermIcons{
 		['base', 'sys', [Bundle, as File()]]
 	];
 
-	held TermIcons is shared: TermIcons();
+	held TermIcons is shared: ();
 
-	Bundle is bundle: Bundle();
+	Bundle is bundle: ();
 	String is appIcon: '';
 
 	local Function of String is loadIcon(String is relPath){

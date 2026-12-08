@@ -15,12 +15,12 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	];
 
 	Function is testModelDefaultsToZero(){
-		local ClickCounterModel is model: ClickCounterModel();
+		local ClickCounterModel is model: ();
 		Assert:areEqualInt(0, model:clickCount);
 	}
 
 	Function is testViewModelClickUpdatesLabel(){
-		local ClickCounterViewModel is vm: ClickCounterViewModel();
+		local ClickCounterViewModel is vm: ();
 		Assert:areEqualString('You have Clicked me 0 times.', vm:buttonLabel:current());
 
 		vm:onClick();
@@ -35,8 +35,8 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	}
 
 	Function is testStitchButtonAutoBindsEmitter(){
-		local ClickCounterViewModel is vm: ClickCounterViewModel();
-		local ClickCounterView is view: ClickCounterView(vm: vm);
+		local ClickCounterViewModel is vm: ();
+		local ClickCounterView is view: (vm: vm);
 		local Node is root: view:onCreate();
 		local Button is btn: root:children:get(index: 0):children:get(index: 0) as Button;
 		Assert:areEqualString('You have Clicked me 0 times.', btn:label);

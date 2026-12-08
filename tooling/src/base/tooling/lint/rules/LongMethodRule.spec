@@ -22,7 +22,7 @@ Class of LintRule is LongMethodRule{
 
 	local Function of Int is maxLineInExpr(Expression is expr, Int is curMax){
 		local Int is best: if({ expr:line > curMax }, { expr:line }, { curMax });
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				best: maxLineInExpr(expr: cd:target, curMax: best);
 				local Int is ai: 0;
@@ -38,13 +38,13 @@ Class of LintRule is LongMethodRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 		return best;
 	}
 
 	local Function of Int is maxLineInStmt(Statement is stmt, Int is curMax){
 		local Int is best: if({ stmt:line > curMax }, { stmt:line }, { curMax });
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { best: maxLineInExpr(expr: ie, curMax: best); }
 			},
@@ -57,7 +57,7 @@ Class of LintRule is LongMethodRule{
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if { he } then { best: maxLineInExpr(expr: e, curMax: best); }
 			}
-		], default: {});
+		] default {}
 		return best;
 	}
 

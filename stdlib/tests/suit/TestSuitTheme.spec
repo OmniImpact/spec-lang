@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestSuitTheme{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, ThemePreset, StrokeStyle, FillMode, DrawContext, SolidFill]],
-		['base', 'suit', [Theme, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, MaterialBlendShape, EffectConfig, ThemeEffects, ThemeSizes]]
+		['base', 'suit', [Theme, Material, MaterialBackground, MaterialEdge, MaterialBlendMode, MaterialBlendShape]]
 	];
 
 	Function is testThemeMaterialsEffectsAndSizes(){
@@ -43,12 +43,12 @@ Class of SpecUnitTest is TestSuitTheme{
 	}
 
 	Function is testAnchorInheritanceAndCycleGuard(){
-		local Material is a: Material(
+		local Material is a: (
 			name: 'a',
 			background: MaterialBackground(fill: SolidFill(colorA: Color(r: 10, g: 20, b: 30)), inheritFill: true),
 			edge: MaterialEdge(style: StrokeStyle:DOUBLE, thicknessPt: 2.0, inheritFromAnchor: true)
 		);
-		local Material is b: Material(
+		local Material is b: (
 			name: 'b',
 			background: MaterialBackground(fill: SolidFill(colorA: Color(r: 200, g: 100, b: 50)), inheritFill: true),
 			edge: MaterialEdge(inheritFromAnchor: true)
@@ -64,11 +64,11 @@ Class of SpecUnitTest is TestSuitTheme{
 	}
 
 	Function is testGradientBlendToAnchor(){
-		local Material is surface: Material(
+		local Material is surface: (
 			name: 'surface',
 			background: MaterialBackground(fill: SolidFill(colorA: Color(r: 0, g: 0, b: 255)))
 		);
-		local Material is tab: Material(
+		local Material is tab: (
 			name: 'tab',
 			background: MaterialBackground(
 				fill: SolidFill(colorA: Color(r: 255, g: 0, b: 0)),
@@ -81,9 +81,9 @@ Class of SpecUnitTest is TestSuitTheme{
 		);
 		tab:setAnchor(anchor: surface);
 
-		local SuitCanvas is canvas: SuitCanvas(width: 20, height: 20);
+		local SuitCanvas is canvas: (width: 20, height: 20);
 		canvas:clear(color: 0);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local DrawContext is ctx: (canvas: canvas);
 		tab:render(ctx: ctx, x: 0, y: 0, w: 20, h: 20);
 
 		local Int is px: canvas:pixelsAddr();

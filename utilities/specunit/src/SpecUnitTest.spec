@@ -25,7 +25,6 @@ Class is SpecUnitTest{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitRunner],
-		['specunit', Assert],
 		['base', 'core', SpecError],
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Conditional()]
@@ -62,7 +61,7 @@ Class is SpecUnitTest{
 	Function is runTests(){
 		local String is cn: Introspection:typeIdentity(obj: :);
 		local String is src: Introspection:classSourceFile(className: cn);
-		local SpecUnitRunner is runner: SpecUnitRunner:init();
+		local SpecUnitRunner is runner: ();
 		runner:runAll(sourcePrefix: :sourceBase(path: src), timeoutMs: :timeoutMs());
 	}
 

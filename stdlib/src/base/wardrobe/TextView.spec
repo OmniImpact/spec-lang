@@ -20,16 +20,16 @@ Class of Node is TextView{
 		['base', 'wardrobe', 'highlighter', [Highlighter, SyntaxTheme]]
 	];
 
-	TextEmitter is text: TextEmitter(initial: '');
-	BoolEmitter is wrap: BoolEmitter(initial: false);
-	BoolEmitter is lineNumbers: BoolEmitter(initial: false);
-	BoolEmitter is monospace: BoolEmitter(initial: false);
-	BoolEmitter is readOnly: BoolEmitter(initial: false);
-	BoolEmitter is showBackground: BoolEmitter(initial: true);
-	BoolEmitter is showGutterBackground: BoolEmitter(initial: true);
-	BoolEmitter is tintColorEmoji: BoolEmitter(initial: true);
-	Material is gutterMaterial: Material(name: 'gutter', background: MaterialBackground(inheritFill: true));
-	TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1');
+	TextEmitter is text: (initial: '');
+	BoolEmitter is wrap: (initial: false);
+	BoolEmitter is lineNumbers: (initial: false);
+	BoolEmitter is monospace: (initial: false);
+	BoolEmitter is readOnly: (initial: false);
+	BoolEmitter is showBackground: (initial: true);
+	BoolEmitter is showGutterBackground: (initial: true);
+	BoolEmitter is tintColorEmoji: (initial: true);
+	Material is gutterMaterial: (name: 'gutter', background: MaterialBackground(inheritFill: true));
+	TextEmitter is cursorStatus: (initial: 'Ln 1, Col 1');
 	Function is onTextChange: local Function(String is _next){};
 	Function is onRightClickMenu: local Function(Int is _x, Int is _y){};
 	Boolean is defaultContextMenu: true;
@@ -56,7 +56,7 @@ Class of Node is TextView{
 	Int is clickStreak: 0;
 	Int is lastClickLine: -1;
 	Int is lastClickCol: -1;
-	UndoHistory is history: UndoHistory(maxSteps: 100, useLineCol: true);
+	UndoHistory is history: (maxSteps: 100, useLineCol: true);
 	Boolean is wrapCached: false;
 	Boolean is lineNumsCached: false;
 	Boolean is monoCached: false;
@@ -86,10 +86,10 @@ Class of Node is TextView{
 	Int is maxDispW: 0;
 	String is clipboardText: '';
 	Boolean is ignoreSelfEmit: false;
-	TextCursor is caret: TextCursor();
+	TextCursor is caret: ();
 	Boolean is focused: false;
-	SignalBag is signalBag: SignalBag();
-	SyntaxTheme is syntaxThemeCache: SyntaxTheme();
+	SignalBag is signalBag: ();
+	SyntaxTheme is syntaxThemeCache: ();
 
 	Boolean is selectingDrag: false;
 	Boolean is draggingSelection: false;

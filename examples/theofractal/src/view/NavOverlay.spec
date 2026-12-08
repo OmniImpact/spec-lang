@@ -12,7 +12,7 @@ Class of Widget is NavOverlay{
 
 	Array of Button is buttons: Array();
 
-	replace Function is init(ExplorerViewModel is vm: ExplorerViewModel()){
+	replace Function is init(ExplorerViewModel is vm: ()){
 		buttons: Array([
 			Button(label: FractalStrings:NAV_ZOOM_OUT, width: 3, onClick: { vm:zoomOut(); }),
 			Button(label: FractalStrings:NAV_UP, width: 3, onClick: { vm:panUp(); }),
@@ -65,19 +65,21 @@ Class of Widget is NavOverlay{
 
 	replace Function of Boolean is handleMouse(MouseEvent is event){
 		if { !fitsIn(w: boxW, h: boxH) } then { return false; }
-		while([Int is i: 0], { i < buttons:length() }, {
+		local Int is i: 0;
+		while { i < buttons:length() } {
 			if { buttons:get(index: i):handleMouse(event: event) } then { return true; }
 			i++;
-		});
+		}
 		return false;
 	}
 
 	replace Function of Boolean is handleKey(KeyEvent is event){
 		if { !fitsIn(w: boxW, h: boxH) } then { return false; }
-		while([Int is i: 0], { i < buttons:length() }, {
+		local Int is i: 0;
+		while { i < buttons:length() } {
 			if { buttons:get(index: i):handleKey(event: event) } then { return true; }
 			i++;
-		});
+		}
 		return false;
 	}
 

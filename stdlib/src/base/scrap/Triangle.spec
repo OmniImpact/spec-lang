@@ -13,7 +13,7 @@ Class of Node is Triangle{
 	held Int is DOWN: 1;
 	held Int is LEFT: 2;
 	held Int is RIGHT: 3;
-	held Triangle is shared: Triangle();
+	held Triangle is shared: ();
 
 	Int is direction: 1;
 	Float is sizePt: 0.0;

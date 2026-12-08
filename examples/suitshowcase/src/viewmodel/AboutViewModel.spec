@@ -10,8 +10,8 @@ Class is AboutViewModel{
 		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
-	BoolEmitter is open: BoolEmitter(initial: false);
-	TextEmitter is processStatsText: TextEmitter(initial: '');
+	BoolEmitter is open: (initial: false);
+	TextEmitter is processStatsText: (initial: '');
 
 	local Int is statsWindowWallMs: 0;
 	local Int is statsWindowCpuUs: 0;

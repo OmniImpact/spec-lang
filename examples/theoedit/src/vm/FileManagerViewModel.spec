@@ -12,16 +12,16 @@ Class is FileManagerViewModel{
 		['theoedit', 'util', [DirectoryScanner, EditorStrings, FileDialogMode, FileManagerFocus, PathTransformer]]
 	];
 
-	DirectoryScanner is scanner: DirectoryScanner();
-	PathTransformer is paths: PathTransformer();
-	DirectoryListing is listing: DirectoryListing();
+	DirectoryScanner is scanner: ();
+	PathTransformer is paths: ();
+	DirectoryListing is listing: ();
 	FileDialogMode is mode: FileDialogMode:OPEN;
 	String is curDir: '.';
-	TextEmitter is fileName: TextEmitter(initial: '');
-	ListEmitter of String is entries: ListEmitter();
-	TextEmitter is headerTitle: TextEmitter(initial: EditorStrings:FILE_MANAGER_TITLE);
-	EnumEmitter of FileManagerFocus is focus: EnumEmitter(initial: FileManagerFocus:LIST);
-	EnumEmitter of FileManagerFocus is hover: EnumEmitter(initial: FileManagerFocus:NONE);
+	TextEmitter is fileName: (initial: '');
+	ListEmitter of String is entries: ();
+	TextEmitter is headerTitle: (initial: EditorStrings:FILE_MANAGER_TITLE);
+	EnumEmitter of FileManagerFocus is focus: (initial: FileManagerFocus:LIST);
+	EnumEmitter of FileManagerFocus is hover: (initial: FileManagerFocus:NONE);
 	Function is onConfirm: local Function(String is _path){};
 	Function is onCancel: local Function(){};
 

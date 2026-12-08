@@ -10,20 +10,20 @@ Class is ThemeTextStyles{
 		['base', 'suit', [TextStyleSpec, Material]]
 	];
 
-	TextStyleSpec is display: TextStyleSpec(name: 'Display', sizePercent: 200.0, bold: true);
-	TextStyleSpec is h1: TextStyleSpec(name: 'H1', sizePercent: 160.0, bold: true);
-	TextStyleSpec is h2: TextStyleSpec(name: 'H2', sizePercent: 135.0, bold: true);
-	TextStyleSpec is h3: TextStyleSpec(name: 'H3', sizePercent: 115.0, bold: true);
-	TextStyleSpec is subtitle: TextStyleSpec(name: 'Subtitle', sizePercent: 110.0, color: Color(r: 96, g: 96, b: 96, a: 230));
-	TextStyleSpec is body: TextStyleSpec(name: 'Body', sizePercent: 100.0);
-	TextStyleSpec is caption: TextStyleSpec(name: 'Caption', sizePercent: 85.0, color: Color(r: 96, g: 96, b: 96, a: 220));
-	TextStyleSpec is overline: TextStyleSpec(name: 'Overline', sizePercent: 80.0, bold: true, color: Color(r: 96, g: 96, b: 96, a: 220));
-	TextStyleSpec is code: TextStyleSpec(name: 'Code', sizePercent: 95.0, mono: true);
+	TextStyleSpec is display: (name: 'Display', sizePercent: 200.0, bold: true);
+	TextStyleSpec is h1: (name: 'H1', sizePercent: 160.0, bold: true);
+	TextStyleSpec is h2: (name: 'H2', sizePercent: 135.0, bold: true);
+	TextStyleSpec is h3: (name: 'H3', sizePercent: 115.0, bold: true);
+	TextStyleSpec is subtitle: (name: 'Subtitle', sizePercent: 110.0, color: Color(r: 96, g: 96, b: 96, a: 230));
+	TextStyleSpec is body: (name: 'Body', sizePercent: 100.0);
+	TextStyleSpec is caption: (name: 'Caption', sizePercent: 85.0, color: Color(r: 96, g: 96, b: 96, a: 220));
+	TextStyleSpec is overline: (name: 'Overline', sizePercent: 80.0, bold: true, color: Color(r: 96, g: 96, b: 96, a: 220));
+	TextStyleSpec is code: (name: 'Code', sizePercent: 95.0, mono: true);
 
 	## Initializes a new [ThemeTextStyles] instance.
 	replace Function is init(){
-		local Color is fgCol: Color(r: 28, g: 28, b: 28, a: 255);
-		local Color is mutedCol: Color(r: 96, g: 96, b: 96, a: 225);
+		local Color is fgCol: (r: 28, g: 28, b: 28, a: 255);
+		local Color is mutedCol: (r: 96, g: 96, b: 96, a: 225);
 		display: TextStyleSpec(name: 'Display', sizePercent: 200.0, bold: true, color: fgCol, material: Material(name: 'display'));
 		h1: TextStyleSpec(name: 'H1', sizePercent: 160.0, bold: true, color: fgCol, material: Material(name: 'h1'));
 		h2: TextStyleSpec(name: 'H2', sizePercent: 135.0, bold: true, color: fgCol, material: Material(name: 'h2'));

@@ -24,10 +24,10 @@ Class of Node is FileTreeView{
 	String is minusIconSvg: '';
 	Float is minWidthPt: 200.0;
 	Float is heightPt: 240.0;
-	FilePinnedLocations is pinned: FilePinnedLocations();
-	SelectDropdown is locationDropdown: SelectDropdown();
+	FilePinnedLocations is pinned: ();
+	SelectDropdown is locationDropdown: ();
 	local Array of String is dropdownPaths: Array();
-	TreeView is treeView: TreeView();
+	TreeView is treeView: ();
 	Array of String is dirtyPaths: Array();
 	Function is onOpenFile: local Function(String is _path){};
 	Function is onSelectFile: local Function(String is _path, Boolean is _isDir){};

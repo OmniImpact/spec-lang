@@ -10,10 +10,10 @@ Class of Frame is MessagePanel{
 		['theoedit', 'vm', EditorViewModel]
 	];
 
-	EditorViewModel is vm: EditorViewModel(filePath: '');
-	FocusTarget is saveFocus: FocusTarget();
-	FocusTarget is discardFocus: FocusTarget();
-	FocusTarget is cancelFocus: FocusTarget();
+	EditorViewModel is vm: (filePath: '');
+	FocusTarget is saveFocus: ();
+	FocusTarget is discardFocus: ();
+	FocusTarget is cancelFocus: ();
 	Function is onSave: local Function(){};
 	Function is onDiscard: local Function(){};
 	Function is onCancel: local Function(){};

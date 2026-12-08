@@ -46,7 +46,7 @@ Class of LintRule is EncourageAsConditionalRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local String is targetName: extractTargetName(target: cd:target);
 				if { targetName == 'Conditional' } then {
@@ -54,7 +54,7 @@ Class of LintRule is EncourageAsConditionalRule{
 					issues:push(item: LintIssue(line: expr:line, isWarning: false, message: msg));
 				}
 			}
-		], default: {});
+		] default {}
 
 		traverseExpression(expr: expr, issues: issues);
 	}

@@ -118,7 +118,8 @@ Enum is ShowcaseRoute {
 
 	held Function of ShowcaseRoute is byKey(String is key){
 		local Array of ShowcaseRoute is routes: ShowcaseRoute:all();
-		Loops:while([Int is i: 0], { i < routes:length() }, {
+		local Int is i: 0;
+		Loops:while({ i < routes:length() }, {
 			local ShowcaseRoute is r: routes:get(index: i);
 			Conditional:if({ r:key() == key }, { return r; });
 			i++;

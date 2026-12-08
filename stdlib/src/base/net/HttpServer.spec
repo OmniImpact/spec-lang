@@ -14,8 +14,8 @@ Class is HttpServer{
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
 
-	local Socket is tcpListener: Socket:init();
-	local TlsServer is tlsListener: TlsServer:init();
+	local Socket is tcpListener: ();
+	local TlsServer is tlsListener: ();
 	local Boolean is useTls: false;
 	local Boolean is running: false;
 	local Int is clientTimeoutMs: 15000;
@@ -105,7 +105,7 @@ Class is HttpServer{
 	}
 
 	local Function of HttpRequest is parseRawRequest(String is raw){
-		local HttpRequest is req: HttpRequest();
+		local HttpRequest is req: ();
 		local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 		local String is head: if({ sep >= 0 }, { raw:substring(start: 0, end: sep) }, { raw });
 		local String is body: if({ sep >= 0 }, { raw:substring(start: sep + 4, end: raw:length()) }, { '' });
@@ -207,7 +207,7 @@ Class is HttpServer{
 			onError: local Function(SpecError of FileError is _e){},
 			default: ''
 		);
-		local HttpResponse is resp: HttpResponse(status: 200, statusText: 'OK', body: content);
+		local HttpResponse is resp: (status: 200, statusText: 'OK', body: content);
 		resp:headers:set(key: 'Content-Type', value: 'application/octet-stream');
 		if { fullPath:endsWith(suffix: '.html') } then { resp:headers:set(key: 'Content-Type', value: 'text/html; charset=utf-8'); }
 		if { fullPath:endsWith(suffix: '.txt') } then { resp:headers:set(key: 'Content-Type', value: 'text/plain; charset=utf-8'); }
@@ -305,13 +305,13 @@ Class is HttpServer{
 
 	## Runs a concurrent accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
-		local ReadOnly of HttpServer is roSrv: ReadOnly(value: :);
+		local ReadOnly of HttpServer is roSrv: (value: :);
 		while { running } {
 			if { useTls } then {
 				if { tlsListener:poll(timeoutMs: 100) } then {
 					local TlsServerSession is sess: tlsListener:accept(timeoutMs: clientTimeoutMs);
 					if { sess:isConnected() } then {
-						local Shared of TlsServerSession is shSess: Shared(value: sess);
+						local Shared of TlsServerSession is shSess: (value: sess);
 						scope:spawn(task: local Function(){
 							roSrv:get():handleTlsClient(sess: shSess:get());
 						});
@@ -322,7 +322,7 @@ Class is HttpServer{
 					local Boolean is err: false;
 					local Socket is client: tcpListener:accept(onError: local Function(SpecError of NetError is _e){ err: true; });
 					if { !err && client:isOpen() } then {
-						local Shared of Socket is shClient: Shared(value: client);
+						local Shared of Socket is shClient: (value: client);
 						scope:spawn(task: local Function(){
 							roSrv:get():handlePlainClient(client: shClient:get());
 						});

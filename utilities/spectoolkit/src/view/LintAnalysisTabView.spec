@@ -20,9 +20,9 @@ Class of SuitView is LintAnalysisTabView{
 
 	## Builds the [LintAnalysisTabView] for [report].
 	Function of Node is build(LintReport is report){
-		local LintAnalysisViewModel is lintVm: LintAnalysisViewModel(report: report);
+		local LintAnalysisViewModel is lintVm: (report: report);
 
-		local CodeEditorView is codeViewer: CodeEditorView(
+		local CodeEditorView is codeViewer: (
 			text: lintVm:codeText,
 			filePath: lintVm:codeFilePath,
 			lineNumbers: BoolEmitter(initial: true),
@@ -30,17 +30,17 @@ Class of SuitView is LintAnalysisTabView{
 			readOnly: BoolEmitter(initial: true),
 			lineHeightMultiplier: 1.04
 		);
-		local ScrollView is codeScroll: ScrollView(
+		local ScrollView is codeScroll: (
 			child: codeViewer,
 			horizontal: true,
 			compact: true
 		);
-		local Panel is codePanel: Panel(
+		local Panel is codePanel: (
 			child: codeScroll,
 			paddingPt: 1.0
 		);
 
-		local CodeEditorView is beforeViewer: CodeEditorView(
+		local CodeEditorView is beforeViewer: (
 			text: lintVm:fixBeforeText,
 			filePath: lintVm:codeFilePath,
 			lineNumbers: BoolEmitter(initial: false),
@@ -48,7 +48,7 @@ Class of SuitView is LintAnalysisTabView{
 			readOnly: BoolEmitter(initial: true),
 			lineHeightMultiplier: 1.04
 		);
-		local CodeEditorView is afterViewer: CodeEditorView(
+		local CodeEditorView is afterViewer: (
 			text: lintVm:fixAfterText,
 			filePath: lintVm:codeFilePath,
 			lineNumbers: BoolEmitter(initial: false),
@@ -56,12 +56,12 @@ Class of SuitView is LintAnalysisTabView{
 			readOnly: BoolEmitter(initial: true),
 			lineHeightMultiplier: 1.04
 		);
-		local ScrollView is beforeScroll: ScrollView(
+		local ScrollView is beforeScroll: (
 			child: beforeViewer,
 			horizontal: true,
 			compact: true
 		);
-		local ScrollView is afterScroll: ScrollView(
+		local ScrollView is afterScroll: (
 			child: afterViewer,
 			horizontal: true,
 			compact: true
@@ -119,16 +119,16 @@ Class of SuitView is LintAnalysisTabView{
 			}
 		};
 
-		local GridFlexV is rightColumn: GridFlexV(
+		local GridFlexV is rightColumn: (
 			spacingPt: 6.0,
 			movable: true
 		);
-		local GridFlexH is splitPane: GridFlexH(
+		local GridFlexH is splitPane: (
 			spacingPt: 6.0,
 			movable: true
 		);
 
-		local TableView is grid: TableView(
+		local TableView is grid: (
 			columns: Array([
 				BrowserStrings:LINT_COL_SEVERITY,
 				BrowserStrings:LINT_COL_RULE,
@@ -212,7 +212,7 @@ Class of SuitView is LintAnalysisTabView{
 			}
 		);
 
-		local Column is beforeCol: Column(
+		local Column is beforeCol: (
 			gapPt: 2.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, true]),
@@ -221,7 +221,7 @@ Class of SuitView is LintAnalysisTabView{
 				Panel(child: beforeScroll, paddingPt: 1.0) as Node
 			])
 		);
-		local Column is afterCol: Column(
+		local Column is afterCol: (
 			gapPt: 2.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, true]),
@@ -230,7 +230,7 @@ Class of SuitView is LintAnalysisTabView{
 				Panel(child: afterScroll, paddingPt: 1.0) as Node
 			])
 		);
-		local Row is diffRow: Row(
+		local Row is diffRow: (
 			gapPt: 6.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([true, true]),
@@ -239,7 +239,7 @@ Class of SuitView is LintAnalysisTabView{
 				afterCol as Node
 			])
 		);
-		local Button is applyFixBtn: Button(
+		local Button is applyFixBtn: (
 			label: BrowserStrings:LINT_FIX_APPLY,
 			compact: true,
 			padXPt: 10.0,
@@ -257,7 +257,7 @@ Class of SuitView is LintAnalysisTabView{
 				}
 			}
 		);
-		local Row is applyRow: Row(
+		local Row is applyRow: (
 			gapPt: 6.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([true, false]),
@@ -266,7 +266,7 @@ Class of SuitView is LintAnalysisTabView{
 				applyFixBtn as Node
 			])
 		);
-		local Column is fixCol: Column(
+		local Column is fixCol: (
 			gapPt: 4.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, true, false]),
@@ -276,7 +276,7 @@ Class of SuitView is LintAnalysisTabView{
 				applyRow as Node
 			])
 		);
-		local Panel is fixPanel: Panel(
+		local Panel is fixPanel: (
 			child: fixCol,
 			paddingPt: 6.0
 		);
@@ -287,15 +287,15 @@ Class of SuitView is LintAnalysisTabView{
 		splitPane:addPanel(panel: GridFlexPanel(child: grid, minSizePt: 260.0, flex: true));
 		splitPane:addPanel(panel: GridFlexPanel(child: rightColumn, minSizePt: 260.0, flex: true, visible: false));
 
-		local MultiCheckDropdown is typeDropdown: MultiCheckDropdown(
+		local MultiCheckDropdown is typeDropdown: (
 			allLabel: BrowserStrings:LINT_ALL_TYPES,
 			items: lintVm:typeNames
 		);
-		local MultiCheckDropdown is ruleDropdown: MultiCheckDropdown(
+		local MultiCheckDropdown is ruleDropdown: (
 			allLabel: BrowserStrings:LINT_ALL_LINTERS,
 			items: lintVm:ruleNames
 		);
-		local MultiCheckDropdown is fileDropdown: MultiCheckDropdown(
+		local MultiCheckDropdown is fileDropdown: (
 			allLabel: BrowserStrings:LINT_ALL_FILES,
 			items: lintVm:fileDisplayNames
 		);
@@ -318,7 +318,7 @@ Class of SuitView is LintAnalysisTabView{
 		fileDropdown:onChange: rebuildFiltered;
 		rebuildFiltered();
 
-		local Button is closePreviewBtn: Button(
+		local Button is closePreviewBtn: (
 			label: BrowserStrings:BTN_CLOSE_GLYPH,
 			compact: true,
 			padXPt: 6.0,
@@ -340,7 +340,7 @@ Class of SuitView is LintAnalysisTabView{
 			}
 		);
 
-		local Row is headerRow: Row(
+		local Row is headerRow: (
 			gapPt: 6.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([false, false]),
@@ -355,7 +355,7 @@ Class of SuitView is LintAnalysisTabView{
 			])
 		);
 
-		local Row is filterBar: Row(
+		local Row is filterBar: (
 			gapPt: 8.0,
 			crossAlign: Align:CENTER,
 			flexFlags: Array([false, false, false, true]),
@@ -367,7 +367,7 @@ Class of SuitView is LintAnalysisTabView{
 			])
 		);
 
-		local Column is col: Column(
+		local Column is col: (
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
 			flexFlags: Array([false, false, false, true]),

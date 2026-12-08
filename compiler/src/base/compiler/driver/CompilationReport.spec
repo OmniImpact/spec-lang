@@ -17,7 +17,7 @@ Class is CompilationReport{
 	## True when stage lines and the summary are suppressed.
 	local Boolean is quiet: false;
 	local Cleo is ui: Cleo:toolUi(title: ' spec ', directOutput: true);
-	local CleoSection is stageSec: CleoSection();
+	local CleoSection is stageSec: ();
 	local Boolean is uiStarted: false;
 
 	replace Function is init(Boolean is quiet){

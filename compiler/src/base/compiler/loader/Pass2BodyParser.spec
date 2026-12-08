@@ -28,7 +28,7 @@ Class is Pass2BodyParser{
 	## recording every `as Function` signature and each class's resolved `as Class()`
 	## provider chain (direct + inherited via `baseClasses`).
 	Function of InfixRegistry is buildInfixRegistry(Loader is loader, [ClassInfo] is classes){
-		local InfixRegistry is reg: InfixRegistry();
+		local InfixRegistry is reg: ();
 		times classes:length() { (Int is ci)
 			collectProviderSignatures(c: classes:get(index: ci), reg: reg);
 		}
@@ -105,7 +105,7 @@ Class is Pass2BodyParser{
 		}
 		visited:set(key: curKey, value: 'true');
 		extractUsingAsProviders(c: cur, loader: loader, providers: providers, seenProv: seenProv);
-		each(list: cur:baseClasses, action: local Function(String is baseName){
+		each cur:baseClasses { (String is baseName)
 			local ClassInfo is base: loader:findLoadedBaseClass(childCls: cur, baseName: baseName);
 			if { base:name != '' } then {
 				local String is baseKey: base:namespaceJoined() . ':' . base:name;
@@ -115,7 +115,7 @@ Class is Pass2BodyParser{
 				}
 				walkProvidersFrom(cur: base, loader: loader, providers: providers, seenProv: seenProv, visited: visited);
 			}
-		});
+		}
 	}
 
 	local Function is extractUsingAsProviders(
@@ -127,15 +127,15 @@ Class is Pass2BodyParser{
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			if { m:name == 'using' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						times items:length() { (Int is ii)
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is subItems){
 									local String is pkgPrefix: '';
 									times subItems:length() { (Int is si)
 										local Expression is seg: subItems:get(index: si);
-										match(on: seg, when: [
+										match seg when [
 											Expression:StringLit: local Function(String is value){
 												if { value != '*' } then {
 													pkgPrefix: if({ pkgPrefix == '' }, { value }, { pkgPrefix . ':' . value });
@@ -146,24 +146,24 @@ Class is Pass2BodyParser{
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
-													match(on: grpItems:get(index: gi), when: [
+													match grpItems:get(index: gi) when [
 														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 															recordResolvedProvider(targetName: gclassName, pkgPrefix: pkgPrefix, loader: loader, providers: providers, seenProv: seenProv);
 														},
 														else: {}
-													]);
+													]
 												}
 											},
 											else: {}
-										]);
+										]
 									}
 								},
 								else: {}
-							]);
+							]
 						}
 					},
 					else: {}
-				]);
+				]
 			}
 		}
 	}
@@ -199,7 +199,7 @@ Class is Pass2BodyParser{
 				parseClassBodies(c: m:nestedClass, registry: registry, errOut: errOut);
 			}
 			if { m:kind == MemberKind:METHOD && m:hasDeferredBody } then {
-				local Parser is p: Parser(tokens: m:deferredBodyTokens);
+				local Parser is p: (tokens: m:deferredBodyTokens);
 				local String is sf: if({ m:sourceFile != '' }, { m:sourceFile }, { c:sourceFile });
 				p:setSourceFile(file: sf);
 				p:setInfixContext(registry: registry, classKey: clsKey);
@@ -290,9 +290,9 @@ Class is Pass2BodyParser{
 		ReadOnly of [ClassInfo] is roClasses,
 		ReadOnly of InfixRegistry is roRegistry
 	){
-		local ReadOnly of [Int] is roMyIndices: ReadOnly(value: myBucket);
+		local ReadOnly of [Int] is roMyIndices: (value: myBucket);
 		return scope:spawn(task: local Function of Pass2BodyParser(){
-			local Pass2BodyParser is worker: Pass2BodyParser();
+			local Pass2BodyParser is worker: ();
 			local [Int] is myIndices: roMyIndices:get();
 			local [ClassInfo] is classesLocal: roClasses:get();
 			local InfixRegistry is regLocal: roRegistry:get();
@@ -333,8 +333,8 @@ Class is Pass2BodyParser{
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesByBodyTokens(classes: classes, nWorkers: nWorkers);
 
-		local ReadOnly of [ClassInfo] is roClasses: ReadOnly(value: classes);
-		local ReadOnly of InfixRegistry is roRegistry: ReadOnly(value: registry);
+		local ReadOnly of [ClassInfo] is roClasses: (value: classes);
+		local ReadOnly of InfixRegistry is roRegistry: (value: registry);
 
 		local [Task of Pass2BodyParser] is workerTasks: [];
 		local Int is w: 0;

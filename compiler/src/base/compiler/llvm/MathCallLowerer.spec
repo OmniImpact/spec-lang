@@ -26,20 +26,20 @@ Class of SysinternalCallLowerer is MathCallLowerer{
 		if { !isFloorTarget(call: call, domain: 'Math') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
-		match(on: call:name, when: [
+		match call:name when [
 			'init': { ok: true; },
 			'fast_random': { ok: true; },
 			['fast_random_seed', 'math_to_int', 'math_to_float', 'math_sqrt', 'math_cbrt', 'math_sin', 'math_cos', 'math_tan', 'math_asin', 'math_acos', 'math_atan', 'math_exp', 'math_log', 'math_log2', 'math_log10']: { ok: argc >= 1; },
 			['math_atan2', 'math_pow']: { ok: argc >= 2; },
 			'math_fma': { ok: argc >= 3; }
-		]);
+		]
 		return ok;
 	}
 
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		local String is nm: call:name;
 		local String is res: '0';
-		match(on: nm, when: [
+		match nm when [
 			'init': { res: 'null'; },
 			'fast_random': {
 				res: emitSysCall(b: b, retType: IrType:F64, callee: 'spec_math_random', argTypes: [IrType:F64, IrType:F64], args: ['0.0', '1.0']);
@@ -88,7 +88,7 @@ Class of SysinternalCallLowerer is MathCallLowerer{
 				local String is v: lowerNamedArg(b: b, call: call, argName: 'v', posIdx: 0, defVal: '0.0');
 				res: emitSysCall(b: b, retType: IrType:F64, callee: nm:substring(start: 5, end: nm:length()), argTypes: [IrType:F64], args: [v]);
 			}
-		]);
+		]
 		return res;
 	}
 }

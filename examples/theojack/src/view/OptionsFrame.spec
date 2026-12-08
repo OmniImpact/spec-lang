@@ -12,15 +12,15 @@ Class of Frame is OptionsFrame{
 		['theojack', 'view', CardView]
 	];
 
-	OptionsViewModel is vm: OptionsViewModel();
-	CardView is previewCard: CardView(card: Card(rank: Rank:ACE, suit: Suit:HEARTS));
-	FocusTarget is styleFocus: FocusTarget(initial: true);
-	FocusTarget is amountFocus: FocusTarget();
-	FocusTarget is roundsFocus: FocusTarget();
-	FocusTarget is cancelFocus: FocusTarget();
-	FocusTarget is saveFocus: FocusTarget();
+	OptionsViewModel is vm: ();
+	CardView is previewCard: (card: Card(rank: Rank:ACE, suit: Suit:HEARTS));
+	FocusTarget is styleFocus: (initial: true);
+	FocusTarget is amountFocus: ();
+	FocusTarget is roundsFocus: ();
+	FocusTarget is cancelFocus: ();
+	FocusTarget is saveFocus: ();
 
-	replace Function is init(OptionsViewModel is vm: OptionsViewModel()){
+	replace Function is init(OptionsViewModel is vm: ()){
 		:vm: vm;
 		previewCard: CardView(
 			card: Card(rank: Rank:ACE, suit: Suit:HEARTS),

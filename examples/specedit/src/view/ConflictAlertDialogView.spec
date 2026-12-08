@@ -13,8 +13,8 @@ Class of Dialog is ConflictAlertDialogView{
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	ConflictViewModel is vm: ConflictViewModel();
-	SignalBag is signalBag: SignalBag();
+	ConflictViewModel is vm: ();
+	SignalBag is signalBag: ();
 
 	replace Function is init(ConflictViewModel is vm){
 		:vm: vm;

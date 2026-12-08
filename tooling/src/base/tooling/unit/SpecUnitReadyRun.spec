@@ -9,8 +9,8 @@ Class is SpecUnitReadyRun{
 	];
 
 	Int is idx: -1;
-	SpecUnitSuiteWork is item: SpecUnitSuiteWork();
+	SpecUnitSuiteWork is item: ();
 	String is binPath: '';
 	Boolean is hasOutcome: false;
-	SpecUnitSuiteOutcome is outcome: SpecUnitSuiteOutcome();
+	SpecUnitSuiteOutcome is outcome: ();
 }

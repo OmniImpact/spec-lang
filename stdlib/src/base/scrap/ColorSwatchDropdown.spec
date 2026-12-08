@@ -13,15 +13,15 @@ Class of DropdownBase is ColorSwatchDropdown{
 		['base', 'scrap', [DropdownBase, ColorSelector, ColorSwatchHistory, ParsedEvent]]
 	];
 
-	Color is color: Color(r: 100, g: 180, b: 255);
+	Color is color: (r: 100, g: 180, b: 255);
 	Boolean is showPicker: true;
 	Boolean is showHistory: true;
 	Boolean is linearPicker: false;
 	Boolean is compactPicker: false;
 	Boolean is showAlpha: false;
-	ColorSelector is picker: ColorSelector();
-	ColorSwatchHistory is history: ColorSwatchHistory();
-	Column is popupCol: Column();
+	ColorSelector is picker: ();
+	ColorSwatchHistory is history: ();
+	Column is popupCol: ();
 	Function is onChange: local Function(Color is _c){};
 
 	## Initializes a new [ColorSwatchDropdown] instance with [color].

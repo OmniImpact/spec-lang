@@ -93,7 +93,7 @@ Class of Node is Slider{
 		if { fillW > 0 } then {
 			local MaterialEdge is grEd: activeTheme:groove:resolvedEdge();
 			local Material is acc: activeTheme:accent;
-			local Material is fillMat: Material(
+			local Material is fillMat: (
 				name: 'sliderFill',
 				background: acc:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: grEd:cornerRadiusPt),

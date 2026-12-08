@@ -11,7 +11,7 @@ Class of BaseView is ThemeScaleSection{
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
+	SettingsViewModel is vm: ();
 	Array of Int is zoomValues: SpecEditNumerics:zoomPresets();
 
 	local Function of Array of ThemePreset is allPresets(){
@@ -28,7 +28,7 @@ Class of BaseView is ThemeScaleSection{
 		presets:each(action: local Function(ThemePreset is p){
 			themeLabels:add(item: labelOfPreset(p: p));
 		});
-		local SectionH is themeSection: SectionH(
+		local SectionH is themeSection: (
 			segmented: true,
 			options: themeLabels,
 			selectedIndex: vm:themePresetIdx,
@@ -44,7 +44,7 @@ Class of BaseView is ThemeScaleSection{
 		zoomValues:each(action: local Function(Int is z){
 			zoomLabels:add(item: (z as String) . SpecEditStrings:UNIT_PERCENT);
 		});
-		local SectionH is zoomSection: SectionH(
+		local SectionH is zoomSection: (
 			segmented: true,
 			options: zoomLabels,
 			selectedIndex: vm:zoomPresetIdx,

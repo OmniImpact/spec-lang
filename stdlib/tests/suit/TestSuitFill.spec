@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestSuitFill{
 	];
 
 	Function is testColorFillSchemaAndRange(){
-		local ColorFill is cf: ColorFill();
+		local ColorFill is cf: ();
 		Assert:areEqualString('Color', cf:name());
 
 		local Map of FillPropSpec is specs: cf:propertySpecs();
@@ -28,7 +28,7 @@ Class of SpecUnitTest is TestSuitFill{
 	}
 
 	Function is testColorFillMixAndClamping(){
-		local ColorFill is cf: ColorFill(
+		local ColorFill is cf: (
 			colorA: Color(r: 0, g: 0, b: 0),
 			colorB: Color(r: 200, g: 100, b: 50),
 			mix: 0.0
@@ -62,24 +62,24 @@ Class of SpecUnitTest is TestSuitFill{
 			FillMode:VORONOI, FillMode:CLOUDS, FillMode:NOISE, FillMode:PERLIN
 		]);
 		local Int is i: 0;
-		while({ i < modes:length() }, {
+		while { i < modes:length() } {
 			local FillMode is m: modes:get(index: i);
-			local PatternFill is pf: PatternFill(mode: m);
+			local PatternFill is pf: (mode: m);
 			Assert:isTrue(pf:propertySpecs():has(key: 'colorA'));
 			Assert:isTrue(pf:toFillStyle():fillMode() == m);
 			local Fill is roundTrip: PatternFill:fromFillStyle(fs: pf:toFillStyle());
 			Assert:areEqualString(pf:name(), roundTrip:name());
 			i: i + 1;
-		});
+		}
 
 		# Verify fill-specific property names & advanced flags
-		local PatternFill is gf: PatternFill(mode: FillMode:GRAIN);
+		local PatternFill is gf: (mode: FillMode:GRAIN);
 		Assert:isTrue(gf:propertySpecs():has(key: 'grainWidth'));
 		Assert:isTrue(gf:propertySpecs():has(key: 'colorVariation'));
 		Assert:isTrue(gf:propertySpecs():has(key: 'edgeSoftness'));
 		Assert:isTrue(gf:propertySpecs():get(key: 'seed', default: FillPropSpec()):advanced);
 
-		local PatternFill is vf: PatternFill(mode: FillMode:VORONOI);
+		local PatternFill is vf: (mode: FillMode:VORONOI);
 		Assert:isTrue(vf:propertySpecs():has(key: 'cellWidth'));
 		Assert:isTrue(vf:propertySpecs():has(key: 'borderBlend'));
 		Assert:isTrue(vf:propertySpecs():get(key: 'distanceMetric', default: FillPropSpec()):advanced);
@@ -89,15 +89,15 @@ Class of SpecUnitTest is TestSuitFill{
 		Assert:areEqualInt(2, vfRound:getIntProp(key: 'distanceMetric'));
 
 		# Verify Material caches generated fractal texture per (w, h) and hits on subsequent draws
-		local PatternFill is perlin: PatternFill(mode: FillMode:PERLIN, colorA: Color(r: 30, g: 50, b: 80), colorB: Color(r: 120, g: 180, b: 240));
-		local Material is mat: Material(
+		local PatternFill is perlin: (mode: FillMode:PERLIN, colorA: Color(r: 30, g: 50, b: 80), colorB: Color(r: 120, g: 180, b: 240));
+		local Material is mat: (
 			name: 'cachedPerlin',
 			background: MaterialBackground:fromFill(fillDef: perlin),
 			edge: MaterialEdge(style: StrokeStyle:DOUBLE, thicknessPt: 1.0, cornerRadiusPt: 4.0),
 			layer: MaterialLayer(innerShadowBlurPt: 2.0, innerGlowBlurPt: 2.0, innerGlowColor: Color(r: 255, g: 255, b: 255, a: 80))
 		);
-		local SuitCanvas is canvas: SuitCanvas(width: 200, height: 100);
-		local DrawContext is ctx: DrawContext(canvas: canvas);
+		local SuitCanvas is canvas: (width: 200, height: 100);
+		local DrawContext is ctx: (canvas: canvas);
 
 		mat:render(ctx: ctx, x: 0, y: 0, w: 80, h: 40);
 		Assert:areEqualInt(1, mat:texCacheMisses);
@@ -114,8 +114,8 @@ Class of SpecUnitTest is TestSuitFill{
 		Assert:areEqualInt(2, mat:texCacheHits);
 
 		# Verify LinearFill and RadialFill invalidate Material cache when angleDeg / centerX / blendWidth change
-		local PatternFill is lin: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 20, g: 40, b: 80), colorB: Color(r: 220, g: 180, b: 90));
-		local Material is linMat: Material(name: 'cachedLin', background: MaterialBackground:fromFill(fillDef: lin));
+		local PatternFill is lin: (mode: FillMode:LINEAR, colorA: Color(r: 20, g: 40, b: 80), colorB: Color(r: 220, g: 180, b: 90));
+		local Material is linMat: (name: 'cachedLin', background: MaterialBackground:fromFill(fillDef: lin));
 		linMat:render(ctx: ctx, x: 0, y: 0, w: 60, h: 40);
 		Assert:areEqualInt(1, linMat:texCacheMisses);
 		lin:setFloatProp(key: 'angleDeg', value: 45.0);
@@ -133,7 +133,7 @@ Class of SpecUnitTest is TestSuitFill{
 		local Fill is linRt: PatternFill:fromFillStyle(fs: lin:toFillStyle());
 		Assert:areEqualInt(1, linRt:getIntProp(key: 'bounds'));
 
-		local PatternFill is rad: PatternFill(mode: FillMode:RADIAL);
+		local PatternFill is rad: (mode: FillMode:RADIAL);
 		Assert:isTrue(rad:propertySpecs():has(key: 'bounds'));
 		rad:setIntProp(key: 'bounds', value: 1);
 		local Fill is radRt: PatternFill:fromFillStyle(fs: rad:toFillStyle());

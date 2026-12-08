@@ -263,7 +263,7 @@ Class is HashSet of T{
 
 	## Returns a new set containing elements in `this` or [other].
 	Function of HashSet of T is union(HashSet of T is other){
-		local HashSet of T is out: HashSet();
+		local HashSet of T is out: ();
 		:each(action: local Function(T is item){
 			out:add(item: item);
 		});
@@ -275,7 +275,7 @@ Class is HashSet of T{
 
 	## Returns a new set containing elements in both `this` and [other].
 	Function of HashSet of T is intersect(HashSet of T is other){
-		local HashSet of T is out: HashSet();
+		local HashSet of T is out: ();
 		:each(action: local Function(T is item){
 			if { other:has(item: item) } then {
 				out:add(item: item);
@@ -286,7 +286,7 @@ Class is HashSet of T{
 
 	## Returns a new set containing elements in `this` but not in [other].
 	Function of HashSet of T is difference(HashSet of T is other){
-		local HashSet of T is out: HashSet();
+		local HashSet of T is out: ();
 		:each(action: local Function(T is item){
 			if { !other:has(item: item) } then {
 				out:add(item: item);

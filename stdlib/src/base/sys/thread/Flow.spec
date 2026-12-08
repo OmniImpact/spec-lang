@@ -61,7 +61,7 @@ Class is Flow of T{
 
 	## Creates a cold [Flow] that emits each element of [items] in order.
 	held Function of Flow of T is fromArray(Array of T is items){
-		local Flow of T is fl: Flow:init();
+		local Flow of T is fl: ();
 		return fl:buildFromArray(items: items);
 	}
 
@@ -88,7 +88,7 @@ Class is Flow of T{
 	## Transforms each emitted item using [transform].
 	Function of Flow of R is map(Function of R is transform){
 		local Flow of T is upstream: :;
-		local Flow of R is out: Flow:init();
+		local Flow of R is out: ();
 		return out:setProducer(producer: local Function(Function is emit){
 			upstream:collect(onItem: local Function(T is item){
 				if { !Mem:hasPendingError() } then {
@@ -180,7 +180,7 @@ Class is Flow of T{
 	## Creates a concurrent [Flow of T] whose [producer] receives `(ThreadScope is scope, Channel of T is channel)`.
 	## When all tasks spawned in `scope` by `producer` finish, `channel` is closed automatically.
 	held Function of Flow of T is channelFlow(Function is producer, Int is capacity: 0){
-		local Flow of T is fl: Flow:init();
+		local Flow of T is fl: ();
 		return fl:buildChannelFlow(producer: producer, capacity: capacity);
 	}
 
@@ -215,7 +215,7 @@ Class is Flow of T{
 
 	## Merges multiple [flows] concurrently inside a [ThreadScope] into a single [Flow of T].
 	held Function of Flow of T is merge(Array of Flow is flows, Int is capacity: 0){
-		local Flow of T is fl: Flow:init();
+		local Flow of T is fl: ();
 		return fl:buildMerge(flows: flows, capacity: capacity);
 	}
 

@@ -52,14 +52,14 @@ Class of Emitter is FloatEmitter{
 
 	## Attaches a callback as a [FloatCollector] and returns it.
 	Function of FloatCollector is collect(Function is onEmit){
-		local FloatCollector is c: FloatCollector(onEmit: onEmit);
+		local FloatCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}
 
 	## Maps this float emitter into a derived [TextEmitter] using [prefix] and [suffix].
 	Function of TextEmitter is mapText(String is prefix: '', String is suffix: ''){
-		local TextEmitter is out: TextEmitter(initial: "{{prefix}}{{floatValue}}{{suffix}}", replay: replayCount);
+		local TextEmitter is out: (initial: "{{prefix}}{{floatValue}}{{suffix}}", replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: FloatCollector(onEmit: {
 			if { first } then {

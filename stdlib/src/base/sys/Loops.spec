@@ -39,7 +39,7 @@ Class is Loops{
 	##
 	## @param loop: The [Loop] instance executing iterations.
 	## @param control: Optional [LoopControl] coordinator.
-	Function is run(Loop is loop, LoopControl is control: LoopControl()){
+	Function is run(Loop is loop, LoopControl is control: ()){
 		local Boolean is running: true;
 		base:sysinternal:Loops:while(
 			evaluate: { return running && loop:evaluate(); },
@@ -53,29 +53,12 @@ Class is Loops{
 	## Repeatedly executes [iteration] while [evaluate] returns `true`.
 	##
 	## The floor primitive directly: the construct IS the primitive's
-	## shape. Also supports the 3-argument compile-time scoping form
-	## `while([Type is name: init, ...], { evaluate }, { iteration })`.
+	## shape.
 	##
 	## @param evaluate: Predicate closure returning `true` to continue.
 	## @param iteration: Body closure executed on each step.
 	as Function is while(Function of Boolean is evaluate, Function is iteration){
 		base:sysinternal:Loops:while(evaluate: evaluate, iterate: iteration);
-	}
-
-	## Repeatedly executes [iterate] while [evaluate] returns `true`,
-	## binding any scoped loop state in [vars].
-	##
-	## [vars] is the compile-time scoping sugar: the vars literal's
-	## parameters bind over the closures at the call site, so this
-	## member's runtime drive is the bare floor while. The compiler
-	## rejects a [vars] form whose closures are not inline literals —
-	## the variables could not capture call-scoped parameters.
-	##
-	## @param vars: Loop state variable declarations or empty.
-	## @param evaluate: Predicate closure returning `true` to continue.
-	## @param iterate: Body closure executed on each step.
-	Function is loop(Any is vars, Function of Boolean is evaluate, Function is iterate){
-		base:sysinternal:Loops:while(evaluate: evaluate, iterate: iterate);
 	}
 
 	## Executes [worker] exactly [count] times.
@@ -165,7 +148,7 @@ Class is Loops{
 	## @param end: Exclusive end bound.
 	## @param step: Non-zero step delta.
 	## @param worker: Closure receiving the current `Int` index.
-	Function is rangeStep(Int is start, Int is end, Int is step, Function is worker){
+	as Function is rangeStep(Int is start, Int is end, Int is step, Function is worker){
 		local Int is idx: start;
 		if(check: { return step != 0; }, then: {
 			base:sysinternal:Loops:while(
@@ -188,7 +171,7 @@ Class is Loops{
 	##
 	## @param list: The list whose elements are visited.
 	## @param action: Closure receiving each element.
-	Function is each([String] is list, Function is action){
+	as Function is each([String] is list, Function is action){
 		local Int is idx: 0;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < list:length(); },
@@ -202,7 +185,7 @@ Class is Loops{
 	## Repeatedly invokes [worker]() until it returns `false`.
 	##
 	## @param worker: Closure returning `true` to continue or `false` to stop.
-	Function is forever(Function of Boolean is worker){
+	as Function is forever(Function of Boolean is worker){
 		local Boolean is keepGoing: true;
 		base:sysinternal:Loops:while(
 			evaluate: { return keepGoing; },

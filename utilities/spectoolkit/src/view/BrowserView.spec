@@ -22,17 +22,17 @@ Class of SuitView, BrowserHost is BrowserView{
 		['spectoolkit', 'view', [AboutDialogView, BrowserMenuBar, BrowserWorkers, DocTabsHost, SearchCardView, WelcomeView]]
 	];
 
-	BrowserViewModel is vm: BrowserViewModel();
-	SuitApp is app: SuitApp();
-	Theme is theme: Theme();
-	DocTabsHost is tabsHost: DocTabsHost();
-	BrowserWorkers is workers: BrowserWorkers();
-	TreeView is projectTree: TreeView();
-	Column is searchCardsCol: Column();
-	GridFlexV is leftPane: GridFlexV();
-	BrowserMenuBar is topMenus: BrowserMenuBar();
-	WelcomeView is welcome: WelcomeView();
-	SearchCardView is cardView: SearchCardView();
+	BrowserViewModel is vm: ();
+	SuitApp is app: ();
+	Theme is theme: ();
+	DocTabsHost is tabsHost: ();
+	BrowserWorkers is workers: ();
+	TreeView is projectTree: ();
+	Column is searchCardsCol: ();
+	GridFlexV is leftPane: ();
+	BrowserMenuBar is topMenus: ();
+	WelcomeView is welcome: ();
+	SearchCardView is cardView: ();
 
 	local Function of Node is buildOpenSearchTabWrap(Button is openSearchTabBtn){
 		local Node is wrap: ZStack(children: Array([
@@ -152,7 +152,7 @@ Class of SuitView, BrowserHost is BrowserView{
 
 		local TabContainer is docTabs: tabsHost:build(vm: :vm, app: app, theme: theme, workers: workers);
 
-		local ProgressBar is indexProgress: ProgressBar(
+		local ProgressBar is indexProgress: (
 			indeterminate: true,
 			minWidthPt: 60.0,
 			maxWidthPt: 180.0,
@@ -161,7 +161,7 @@ Class of SuitView, BrowserHost is BrowserView{
 		);
 		indexProgress:setVisible(next: false);
 
-		local Bar is navBar: Bar(
+		local Bar is navBar: (
 			leftText: :vm:navTitle,
 			rightText: :vm:indexSummary,
 			leftWidgets: Array([
@@ -187,7 +187,7 @@ Class of SuitView, BrowserHost is BrowserView{
 			visible: :vm:hasTabs
 		);
 
-		local Bar is bottomBar: Bar(
+		local Bar is bottomBar: (
 			leftText: :vm:statusText,
 			rightWidgets: Array([indexProgress as Node]),
 			drawTopBorder: true,
@@ -208,11 +208,11 @@ Class of SuitView, BrowserHost is BrowserView{
 			}
 		);
 
-		local TextInput is searchInput: TextInput(
+		local TextInput is searchInput: (
 			placeholder: BrowserStrings:SEARCH_PLACEHOLDER,
 			clearable: true
 		);
-		local Button is openSearchTabBtn: Button(
+		local Button is openSearchTabBtn: (
 			label: '',
 			compact: false,
 			expand: false,
@@ -225,7 +225,7 @@ Class of SuitView, BrowserHost is BrowserView{
 		local Node is openSearchTabWrap: buildOpenSearchTabWrap(openSearchTabBtn: openSearchTabBtn);
 		local Node is searchHeader: buildSearchHeader(searchInput: searchInput, openSearchTabWrap: openSearchTabWrap);
 
-		local Label is searchingLabel: Label(
+		local Label is searchingLabel: (
 			text: BrowserStrings:SEARCHING_LABEL,
 			muted: true,
 			visible: :vm:searchingActive
@@ -235,17 +235,17 @@ Class of SuitView, BrowserHost is BrowserView{
 			gapPt: 4.0,
 			crossAlign: Align:STRETCH
 		);
-		local ScrollView is searchScroll: ScrollView(
+		local ScrollView is searchScroll: (
 			child: searchCardsCol
 		);
 
-		local Column is searchAreaCol: Column(
+		local Column is searchAreaCol: (
 			gapPt: 4.0,
 			flexFlags: Array([false, false, true]),
 			children: Array([searchHeader, searchingLabel as Node, searchScroll as Node])
 		);
-		local Panel is searchBox: Panel(child: searchAreaCol, paddingPt: 4.0);
-		local GridFlexPanel is searchGridPanel: GridFlexPanel(
+		local Panel is searchBox: (child: searchAreaCol, paddingPt: 4.0);
+		local GridFlexPanel is searchGridPanel: (
 			child: searchBox,
 			sizePt: 42.0,
 			minSizePt: 42.0,
@@ -261,12 +261,12 @@ Class of SuitView, BrowserHost is BrowserView{
 			movable: true
 		);
 
-		local ProgressBar is lintProgress: ProgressBar(
+		local ProgressBar is lintProgress: (
 			indeterminate: true,
 			heightPt: 6.0,
 			visible: :vm:lintingActive
 		);
-		local TableView is lintBreakdownTable: TableView(
+		local TableView is lintBreakdownTable: (
 			columns: Array([BrowserStrings:LINT_BREAKDOWN_COL_TYPE, BrowserStrings:LINT_BREAKDOWN_COL_COUNT]),
 			colWidthsPt: Array([110.0, 64.0]),
 			rows: :vm:lintBreakdownRows,
@@ -277,18 +277,18 @@ Class of SuitView, BrowserHost is BrowserView{
 			minWidthPt: 0.0,
 			heightPt: 0.0
 		);
-		local Panel is lintBreakdownWrap: Panel(
+		local Panel is lintBreakdownWrap: (
 			child: lintBreakdownTable,
 			paddingPt: 0.0,
 			visible: :vm:hasLintReport
 		);
-		local Button is openLintBtn: Button(
+		local Button is openLintBtn: (
 			label: BrowserStrings:LINT_OPEN_ANALYSIS,
 			compact: true,
 			enabled: :vm:hasLintReport,
 			onClick: { :vm:openLintAnalysisTab(); }
 		);
-		local Panel is lintSection: Panel(
+		local Panel is lintSection: (
 			child: Column(
 				gapPt: 6.0,
 				crossAlign: Align:STRETCH,
@@ -302,18 +302,18 @@ Class of SuitView, BrowserHost is BrowserView{
 			),
 			paddingPt: 8.0
 		);
-		local ProgressBar is unitProgress: ProgressBar(
+		local ProgressBar is unitProgress: (
 			indeterminate: true,
 			heightPt: 6.0,
 			visible: :vm:unitRunning
 		);
-		local Button is openUnitBtn: Button(
+		local Button is openUnitBtn: (
 			label: BrowserStrings:UNIT_OPEN_RUNNER,
 			compact: true,
 			enabled: :vm:hasUnitSuites,
 			onClick: { :vm:openTestRunnerTab(); }
 		);
-		local Panel is unitSection: Panel(
+		local Panel is unitSection: (
 			child: Column(
 				gapPt: 6.0,
 				crossAlign: Align:STRETCH,
@@ -326,12 +326,12 @@ Class of SuitView, BrowserHost is BrowserView{
 			),
 			paddingPt: 8.0
 		);
-		local Column is codeTabPage: Column(
+		local Column is codeTabPage: (
 			gapPt: 8.0,
 			crossAlign: Align:STRETCH,
 			children: Array([lintSection as Node, unitSection as Node])
 		);
-		local TabContainer is leftTabs: TabContainer(
+		local TabContainer is leftTabs: (
 			titles: Array([BrowserStrings:TAB_DOCS, BrowserStrings:TAB_CODE]),
 			pages: Array([leftPane as Node, codeTabPage as Node]),
 			edge: TabEdge:TOP,
@@ -401,7 +401,7 @@ Class of SuitView, BrowserHost is BrowserView{
 			}
 		};
 
-		local GridFlexH is midSplit: GridFlexH(
+		local GridFlexH is midSplit: (
 			panels: Array([
 				GridFlexPanel(child: leftTabs, sizePt: 230.0, minSizePt: 190.0, maxSizePt: 520.0, flex: false),
 				GridFlexPanel(child: docTabs, minSizePt: 240.0, flex: true)
@@ -467,7 +467,7 @@ Class of SuitView, BrowserHost is BrowserView{
 
 		welcome:syncRecent(recentDirs: :vm:recentStore:entries, onPickRecent: pickRecent);
 
-		local FileDialog is dirDlg: FileDialog(
+		local FileDialog is dirDlg: (
 			title: BrowserStrings:OPEN_PROJECT_DIALOG_TITLE,
 			open: :vm:dirDialogOpen,
 			directoryMode: BoolEmitter(initial: true),
@@ -539,16 +539,16 @@ Class of SuitView, BrowserHost is BrowserView{
 			app:requestUiRedraw();
 		});
 
-		local ZStack is centerStack: ZStack(children: Array([
+		local ZStack is centerStack: (children: Array([
 			welcome:rootNode,
 			midSplit as Node
 		]));
 
-		local Tooltip is tipOverlay: Tooltip();
-		local MenuContext is ctxMenu: MenuContext();
+		local Tooltip is tipOverlay: ();
+		local MenuContext is ctxMenu: ();
 		ctxMenu:registerShared();
 
-		local Column is root: Column(
+		local Column is root: (
 			gapPt: 0.0,
 			flexFlags: Array([false, false, true, false, false, false]),
 			children: Array([

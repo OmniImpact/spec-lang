@@ -25,29 +25,30 @@ Class of LintRule is PreferCompositionRule{
 
 	local Function of Boolean is isLayoutFrameworkNamespace(ClassInfo is classDef){
 		local Boolean is res: false;
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'namespace' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						if { items:length() >= 2 } then {
 							local String is s0: '';
 							local String is s1: '';
-							match(on: items:get(index: 0), when: [
+							match items:get(index: 0) when [
 								Expression:StringLit: local Function(String is v){ s0: v; }
-							], default: {});
-							match(on: items:get(index: 1), when: [
+							] default {}
+							match items:get(index: 1) when [
 								Expression:StringLit: local Function(String is v){ s1: v; }
-							], default: {});
+							] default {}
 							if { s0 == 'base' && (s1 == 'suit' || s1 == 'scrap' || s1 == 'stitch' || s1 == 'wardrobe' || s1 == 'data') } then {
 								res: true;
 							}
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
-		});
+		}
 		return res;
 	}
 
@@ -62,29 +63,31 @@ Class of LintRule is PreferCompositionRule{
 		if { isLayoutFrameworkNamespace(classDef: classDef) } then {
 			return;
 		}
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && m:name != 'addChild' } then {
 				localVars: Map();
-				while([Int is si: 0], { si < m:body:length() }, {
-					match(on: m:body:get(index: si), when: [
+				local Int is si: 0;
+				while { si < m:body:length() } {
+					match m:body:get(index: si) when [
 						Statement:VarDecl: local Function([String] is _mods, Type is _t, String is varName, Expression is _init, Boolean is _hasInit){
 							localVars:set(key: varName, value: '1');
 						}
-					], default: {});
+					] default {}
 					checkStatement(stmt: m:body:get(index: si), issues: issues);
 					si++;
-				});
+				}
 			}
 			if { m:kind == MemberKind:CLASS } then {
 				checkClass(classDef: m:nestedClass, issues: issues);
 			}
 			mi++;
-		});
+		}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && isImperativeChildMethod(name: cd:name) } then {
 					local String is recv: extractTargetName(target: cd:target);
@@ -103,7 +106,7 @@ Class of LintRule is PreferCompositionRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

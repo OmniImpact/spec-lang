@@ -12,18 +12,18 @@ Class of SpecUnitTest is TestSuitShape3D{
 	];
 
 	Function is testModelDefaultsAndAutoInit(){
-		local Shape3DModel is def: Shape3DModel();
+		local Shape3DModel is def: ();
 		Assert:areEqualString('SuitShape3D', def:appName);
 		Assert:areEqualString('0.1.0', def:version);
 
-		local Shape3DModel is custom: Shape3DModel(appName: 'CubeDemo', version: '2.0.0', description: 'Custom');
+		local Shape3DModel is custom: (appName: 'CubeDemo', version: '2.0.0', description: 'Custom');
 		Assert:areEqualString('CubeDemo', custom:appName);
 		Assert:areEqualString('2.0.0', custom:version);
 		Assert:areEqualString('Custom', custom:description);
 	}
 
 	Function is testViewModelEmittersAndFps(){
-		local Shape3DViewModel is vm: Shape3DViewModel(model: Shape3DModel(appName: 'SuitShape3D', version: '0.1.0'));
+		local Shape3DViewModel is vm: (model: Shape3DModel(appName: 'SuitShape3D', version: '0.1.0'));
 		Assert:areEqualString('SuitShape3D v0.1.0', vm:versionLabel());
 		Assert:isTrue(vm:running:current());
 		Assert:isFalse(vm:aboutOpen:current());
@@ -47,7 +47,7 @@ Class of SpecUnitTest is TestSuitShape3D{
 	}
 
 	Function is testHeadlessAppRendersFrames(){
-		local Shape3DViewModel is vm: Shape3DViewModel();
+		local Shape3DViewModel is vm: ();
 		local SuitApp is app: Shape3DView():build(vm: vm);
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);

@@ -10,7 +10,7 @@ Class is InputQueue{
 		['base', 'suit', InputEvent]
 	];
 
-	local SpinLock is lock: SpinLock:init();
+	local SpinLock is lock: ();
 	local Array of InputEvent is items: Array();
 
 	## Initializes a new [InputQueue] instance.
@@ -38,14 +38,14 @@ Class is InputQueue{
 				local Int is newAxis: 0;
 				local Int is newDelta: 0;
 				local Boolean is newPrecise: false;
-				match(on: ev, when: [
+				match ev when [
 					InputEvent:PointerAxis: local Function(Int is axis, Int is delta, Boolean is precise){
 						newAxis: axis;
 						newDelta: delta;
 						newPrecise: precise;
 					},
 					else: {}
-				]);
+				]
 				local Int is idx: n - 1;
 				local Boolean is merged: false;
 				while { idx >= 0 && !merged } {
@@ -56,14 +56,14 @@ Class is InputQueue{
 						local Int is pAxis: -1;
 						local Int is pDelta: 0;
 						local Boolean is pPrecise: false;
-						match(on: prev, when: [
+						match prev when [
 							InputEvent:PointerAxis: local Function(Int is axis, Int is delta, Boolean is precise){
 								pAxis: axis;
 								pDelta: delta;
 								pPrecise: precise;
 							},
 							else: {}
-						]);
+						]
 						if { pAxis == newAxis && pPrecise == newPrecise } then {
 							items:set(index: idx, item: InputEvent:PointerAxis(axis: newAxis, delta: pDelta + newDelta, precise: newPrecise));
 							merged: true;

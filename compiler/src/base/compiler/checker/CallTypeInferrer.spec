@@ -72,12 +72,27 @@ Class is CallTypeInferrer{
 				hasMatchDefault: true;
 			}
 		}
+		if { !hasMatchArms && !hasMatchSubj && call:args:length() >= 1 } then {
+			if { call:args:length() == 1 } then {
+				matchArms: call:args:get(index: 0):value;
+				hasMatchArms: true;
+			} else {
+				matchSubj: call:args:get(index: 0):value;
+				hasMatchSubj: true;
+				matchArms: call:args:get(index: 1):value;
+				hasMatchArms: true;
+				if { call:args:length() >= 3 } then {
+					matchDefault: call:args:get(index: 2):value;
+					hasMatchDefault: true;
+				}
+			}
+		}
 		if { hasMatchArms } then {
-			match(on: matchArms, when: [
+			match matchArms when [
 				Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 					matchArmsIsMap: true;
 				}
-			], default: {});
+			] default {}
 		}
 		if { matchArmsIsMap } then {
 			local Boolean is defaultActive: hasMatchDefault && tc:isNonEmptyMatchDefault(expr: matchDefault);
@@ -108,16 +123,16 @@ Class is CallTypeInferrer{
 	Function of String is unifyValueBranchTypes(Expression is expr){
 		local String is thenT: '';
 		local String is elseT: '';
-		match(on: expr:argValue(index: 1), when: [
+		match expr:argValue(index: 1) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				thenT: tc:resolveReturnType(t: rt);
 			}
-		], default: {});
-		match(on: expr:argValue(index: 2), when: [
+		] default {}
+		match expr:argValue(index: 2) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				elseT: tc:resolveReturnType(t: rt);
 			}
-		], default: {});
+		] default {}
 		if { tc:isVoid(t: thenT) || tc:isVoid(t: elseT) } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchRequiresExpressions());
 			return tc:names:voidName();
@@ -150,7 +165,7 @@ Class is CallTypeInferrer{
 		local Boolean is bareHasLoopVars: false;
 		times call:args:length() { (Int is blvi)
 			local NamedArg is arg: call:args:get(index: blvi);
-			match(on: arg:value, when: [
+			match arg:value when [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
 					if { ps:length() > 0 && bd:length() == 0 } then {
 						bareHasLoopVars: true;
@@ -163,7 +178,7 @@ Class is CallTypeInferrer{
 						}
 					}
 				}
-			], default: {});
+			] default {}
 		}
 		times call:args:length() { (Int is barePos)
 			local NamedArg is arg: call:args:get(index: barePos);
@@ -191,13 +206,13 @@ Class is CallTypeInferrer{
 			local Boolean is isBodyArg: isInlineLoop && !isCondArg
 				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
 			if { isCondArg } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			local String is bareArgExp: if(
 				{ !bareIsBranch && tc:isIfCallExpr(e: arg:value) },
@@ -206,11 +221,11 @@ Class is CallTypeInferrer{
 			);
 			local Boolean is bodyIsVoidBlock: false;
 			if { isBodyArg } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then { bodyIsVoidBlock: true; }
 					}
-				], default: {});
+				] default {}
 			}
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: bareArgExp));
@@ -223,13 +238,13 @@ Class is CallTypeInferrer{
 		while { bareIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: bareIdx);
 			if { bareIsBranch && bareIdx == 0 } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			local Boolean is isUntypedBlock: match(on: arg:value, when: [
 				Expression:AnonFn: local Function of Boolean(Type is rt, [Parameter] is ps, [Statement] is _bd){
@@ -368,22 +383,22 @@ Class is CallTypeInferrer{
 		}
 		local Boolean is bodyAnon: false;
 		local Boolean is guardAnon: false;
-		local Type is bodyRet: Type(name: '');
+		local Type is bodyRet: (name: '');
 		local [Parameter] is bodyParams: [];
 		local [Parameter] is guardParams: [];
-		match(on: bodyNa:value, when: [
+		match bodyNa:value when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				bodyAnon: true;
 				bodyRet: rt;
 				bodyParams: ps;
 			}
-		], default: {});
-		match(on: guardNa:value, when: [
+		] default {}
+		match guardNa:value when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				guardAnon: true;
 				guardParams: ps;
 			}
-		], default: {});
+		] default {}
 		if { !bodyAnon || !guardAnon } then {
 			tc:addError(line: tc:currentLine, msg: 'try requires literal body and guard regions — a plain call cannot catch and resume.');
 			tc:stampExprType(expr: expr, t: '');
@@ -434,18 +449,18 @@ Class is CallTypeInferrer{
 		local Boolean is arg2IsAnon: false;
 		local [Statement] is tAnonBody: [];
 		local [Statement] is eAnonBody: [];
-		match(on: expr:argValue(index: 1), when: [
+		match expr:argValue(index: 1) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				arg1IsAnon: true;
 				tAnonBody: bd;
 			}
-		], default: {});
-		match(on: expr:argValue(index: 2), when: [
+		] default {}
+		match expr:argValue(index: 2) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				arg2IsAnon: true;
 				eAnonBody: bd;
 			}
-		], default: {});
+		] default {}
 		if { !arg1IsAnon || !arg2IsAnon } then {
 			return false;
 		}
@@ -472,104 +487,38 @@ Class is CallTypeInferrer{
 	}
 
 	Function of String is inferWhileLoopCall(Expression is expr, CallData is call, String is targetType, String is method){
-		local Map of SemType is savedWhileVars: Map();
-		local Array of String is existingKeys: tc:localVars:keys();
-		existingKeys:each(action: local Function(String is k){
-			savedWhileVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
-		});
-		local Map of String is savedWhileLazyVars: Map();
-		if { tc:inLazyBlock } then {
-			local Array of String is lExistingKeys: tc:lazyLocalVars:keys();
-			lExistingKeys:each(action: local Function(String is k){
-				savedWhileLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
-			});
-		}
-		local Boolean is hasLoopVars: false;
-		times call:args:length() { (Int is posIdx)
-			local NamedArg is arg: call:args:get(index: posIdx);
-			match(on: arg:value, when: [
-				Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-					if { ps:length() > 0 && bd:length() == 0 } then {
-						hasLoopVars: true;
-						times ps:length() { (Int is psi)
-							local Parameter is p: ps:get(index: psi);
-							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-							if { p:hasDefault } then {
-								tc:inferExpressionType(expr: p:defaultExpr, expected: pSem);
-							}
-							tc:localVars:set(key: p:name, value: pSem);
-							if { tc:inLazyBlock } then {
-								tc:lazyLocalVars:set(key: p:name, value: pSem:toKey());
-							}
-						}
-					}
-				}
-			], default: {});
-			local Boolean is isPosClosureSlot: arg:name == ''
-				&& ((hasLoopVars && (posIdx == 1 || posIdx == 2)) || (!hasLoopVars && (posIdx == 0 || posIdx == 1)));
-			local Boolean is closureSlot: arg:name == 'evaluate' || arg:name == 'iterate'
-				|| arg:name == 'iteration' || arg:name == 'worker' || isPosClosureSlot;
-			local Boolean is argIsAnon: false;
-			match(on: arg:value, when: [
-				Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-					argIsAnon: true;
-					if { arg:name == 'evaluate' } then {
-						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
-							returnType:name: Primitive:BOOLEAN:value();
-						}
-					} else {
-						if { arg:name == '' } then {
-							if { (hasLoopVars && posIdx == 1) || (!hasLoopVars && posIdx == 0) } then {
-								if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
-									returnType:name: Primitive:BOOLEAN:value();
-								}
-							}
-						}
-					}
-				}
-			], default: {});
-			if { hasLoopVars && closureSlot && !argIsAnon } then {
-				tc:addError(line: tc:currentLine, msg: tc:errText:errLoopVarsClosureLiteral());
-			}
-		}
 		tc:bindContainerCallbackParams(targetType: targetType, method: method, expr: expr);
 		local Boolean is savedLoopBranch: tc:inBranchClosure;
 		times call:args:length() { (Int is loopArgIdx)
 			local NamedArg is arg: call:args:get(index: loopArgIdx);
-			local Boolean is isPosCond: arg:name == ''
-				&& ((hasLoopVars && loopArgIdx == 1) || (!hasLoopVars && loopArgIdx == 0 && method != 'repeat'));
+			local Boolean is isPosCond: arg:name == '' && loopArgIdx == 0 && method != 'repeat';
 			local Boolean is isCondArg: arg:name == 'evaluate' || arg:name == 'check' || isPosCond;
-			local Boolean is isPosBody: arg:name == ''
-				&& ((hasLoopVars && loopArgIdx == 2) || (!hasLoopVars && loopArgIdx == 1));
+			local Boolean is isPosBody: arg:name == '' && loopArgIdx == 1;
 			local Boolean is isBodyArg: !isCondArg
 				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
 			if { isCondArg } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			local Boolean is bodyIsVoidBlock: false;
 			if { isBodyArg } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							bodyIsVoidBlock: true;
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value);
 		}
 		tc:inBranchClosure: savedLoopBranch;
-		tc:localVars: savedWhileVars;
-		if { tc:inLazyBlock } then {
-			tc:lazyLocalVars: savedWhileLazyVars;
-		}
 		tc:stampExprType(expr: expr, t: 'Void');
 		return 'Void';
 	}
@@ -635,7 +584,8 @@ Class is CallTypeInferrer{
 		}
 		local Member is expTypedCallee: tc:lookupAnyMember(className: targetType, methodName: method . 'Typed');
 		local [Member] is expCandidates: [expCallee, expTypedCallee];
-		while([Int is eci: 0], { !paramExpectsTypedFn && eci < expCandidates:length() }, {
+		local Int is eci: 0;
+		while { !paramExpectsTypedFn && eci < expCandidates:length() } {
 			local Member is cm: expCandidates:get(index: eci);
 			if { cm:name != '' } then {
 				times cm:params:length() { (Int is pi)
@@ -647,10 +597,10 @@ Class is CallTypeInferrer{
 				}
 			}
 			eci++;
-		});
+		}
 		if { !paramExpectsTypedFn } then { return ''; }
 		local String is res: '';
-		match(on: arg:value, when: [
+		match arg:value when [
 			Expression:AnonFn: local Function(Type is _fnRt, [Parameter] is _fnPs, [Statement] is _fnBd){
 				local String is expArg0Str: if({ expArg0:isFunction() }, {
 					if({ expArg0:hasFunctionReturn() }, { expArg0:functionReturn():toKey() }, { tc:names:voidName() })
@@ -659,7 +609,7 @@ Class is CallTypeInferrer{
 				});
 				res: "Function:{{expArg0Str}}";
 			}
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -674,13 +624,13 @@ Class is CallTypeInferrer{
 		while { argIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: argIdx);
 			if { isBranchCall && argIdx == 0 } then {
-				match(on: arg:value, when: [
+				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 						if { returnType:name == '' || returnType:name == tc:names:voidName() } then {
 							returnType:name: Primitive:BOOLEAN:value();
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			local String is callArgExp: '';
 			if { targetType == 'Array' && method == 'init' && argIdx == 0 && tc:parseSemType(s: expected):isList() } then {
@@ -844,17 +794,17 @@ Class is CallTypeInferrer{
 			return '';
 		}
 		local String is found: '';
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Call: local Function(CallData is qInnerCall){
-				match(on: qInnerCall:target, when: [
+				match qInnerCall:target when [
 					Expression:Path: local Function([String] is _qSegs){
 						local String is qCand: qInnerCall:name;
 						local ClassInfo is qCls: tc:findClass(name: qCand);
 						if { qCand != '' && qCls:name == qCand } then { found: qCand; }
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
@@ -895,14 +845,14 @@ Class is CallTypeInferrer{
 		if { tCallSem:isArray() && method == 'map' } then {
 			local String is mappedElem: Primitive:ANY:value();
 			if { call:args:length() > 0 } then {
-				match(on: call:args:get(index: 0):value, when: [
+				match call:args:get(index: 0):value when [
 					Expression:AnonFn: local Function(Type is fnRetType, [Parameter] is _ps, [Statement] is _bd){
 						local String is fnRet: fnRetType:name;
 						if { fnRet != '' && !tc:isVoid(t: fnRet) && fnRet != Primitive:ANY:value() } then {
 							mappedElem: tc:formatTypeString(t: fnRetType);
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			return if({ mappedElem != Primitive:ANY:value() }, { ('Array:' . mappedElem):intern() }, { 'Array' });
 		}
@@ -1020,7 +970,7 @@ Class is CallTypeInferrer{
 			targetType: tc:currentClassName;
 			if { tc:inHeldInit || tc:inHeldFunction } then { tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: method)); }
 		}
-		local Member is heldCallFn: Member(kind: MemberKind:METHOD);
+		local Member is heldCallFn: (kind: MemberKind:METHOD);
 		local String is heldRoot: '';
 		if { targetIsIdent || targetIsPath } then {
 			heldRoot: if({ targetIsPath && targetPathSegs:length() > 0 }, { targetPathSegs:get(index: 0) }, { targetStr });
@@ -1057,8 +1007,8 @@ Class is CallTypeInferrer{
 	local Function of Boolean is isScalarPrimitiveName(String is nm){
 		return match(on: nm, when: [
 			['Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
-			 'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
-			 'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
+				'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+				'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
 			else: { false }
 		]);
 	}
@@ -1094,7 +1044,7 @@ Class is CallTypeInferrer{
 		local Boolean is targetIsPath: false;
 		local String is targetStr: '';
 		local [String] is targetPathSegs: [];
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Ident: local Function(String is name){
 				targetIsIdent: true;
 				targetStr: name;
@@ -1104,7 +1054,7 @@ Class is CallTypeInferrer{
 				targetIsPath: true;
 				targetPathSegs: segs;
 			}
-		], default: {});
+		] default {}
 		if { targetIsSelf && call:isBareCall && isScalarPrimitiveName(nm: call:name) } then {
 			return inferPrimitiveInitCall(expr: expr, call: call, primName: call:name);
 		}
@@ -1334,24 +1284,25 @@ Class is CallTypeInferrer{
 			return false;
 		}
 		local Boolean is found: false;
-		while([Int is mi: 0], { !found && mi < cls:members:length() }, {
+		local Int is mi: 0;
+		while { !found && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && m:name == 'SpecErrorHandler' } then {
 				found: true;
 			}
 			mi++;
-		});
+		}
 		if { found } then {
 			return true;
 		}
-		each(list: cls:baseClasses, action: local Function(String is baseName){
+		each cls:baseClasses { (String is baseName)
 			if { !found } then {
 				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' && classHasCustomErrorHandlerWalk(className: tc:classLookupKey(cls: bCls), visited: visited) } then {
 					found: true;
 				}
 			}
-		});
+		}
 		return found;
 	}
 }

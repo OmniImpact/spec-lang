@@ -24,7 +24,7 @@ Class of Node is Section{
 
 	Array of String is options: Array();
 	Array of Button is segmentItems: Array();
-	local Flex is container: Flex();
+	local Flex is container: ();
 	local Int is dragSegIdx: -1;
 	local Int is dragTargetIdx: -1;
 	local Int is dragStartX: 0;
@@ -93,7 +93,7 @@ Class of Node is Section{
 
 		local Boolean is horiz: axis == Axis:HORIZONTAL;
 		local Float is effGap: if({ segmented }, { 0.0 }, { gapPt });
-		local Flex is bodyFlex: Flex(
+		local Flex is bodyFlex: (
 			axis: axis,
 			crossAlign: if({ horiz }, { Align:CENTER }, { Align:STRETCH }),
 			gapPt: effGap
@@ -104,7 +104,7 @@ Class of Node is Section{
 			local Int is oi: 0;
 			while { oi < nOpt } {
 				local Int is idx: oi;
-				local Button is item: Button(
+				local Button is item: (
 					label: options:get(index: idx, default: ''),
 					selected: idx == selectedIndex,
 					onClick: local Function(){
@@ -152,7 +152,7 @@ Class of Node is Section{
 		}
 
 		if { title != '' } then {
-			local Flex is outer: Flex(axis: Axis:VERTICAL, crossAlign: Align:STRETCH, gapPt: 4.0);
+			local Flex is outer: (axis: Axis:VERTICAL, crossAlign: Align:STRETCH, gapPt: 4.0);
 			outer:addChildFlex(child: Label(text: title, muted: true), expand: false);
 			outer:addChildFlex(child: bodyFlex, expand: true);
 			container: outer;

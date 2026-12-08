@@ -10,7 +10,7 @@ Class is FtpClient{
 		['base', 'struct', Array]
 	];
 
-	local Socket is ctrl: Socket:init();
+	local Socket is ctrl: ();
 	local String is host: '';
 	local Int is timeoutMs: 10000;
 	local String is lastReply: '';

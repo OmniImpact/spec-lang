@@ -15,15 +15,15 @@ Class of Node is TextStylesEditor{
 		['base', 'wardrobe', [TextStyleSwatch, MaterialEditor]]
 	];
 
-	ThemeTextStyles is textStyles: ThemeTextStyles();
+	ThemeTextStyles is textStyles: ();
 	Boolean is compactColorPicker: false;
 	Function is onChange: local Function(){};
-	SectionV is styleList: SectionV();
-	TextStyleSwatch is swatch: TextStyleSwatch();
+	SectionV is styleList: ();
+	TextStyleSwatch is swatch: ();
 	Array of TabContainer is styleTabs: Array();
 
-	local Row is splitRow: Row(gapPt: 10.0);
-	local NavStack is editorStack: NavStack();
+	local Row is splitRow: (gapPt: 10.0);
+	local NavStack is editorStack: ();
 
 	## Initializes a new [TextStylesEditor] instance with [textStyles].
 	replace Function is init(
@@ -69,7 +69,7 @@ Class of Node is TextStylesEditor{
 			}
 		);
 
-		local Column is leftCol: Column();
+		local Column is leftCol: ();
 		leftCol:addChild(child: styleList);
 
 		splitRow: Row(gapPt: 10.0, crossAlign: Align:STRETCH);
@@ -90,12 +90,12 @@ Class of Node is TextStylesEditor{
 	}
 
 	local Function of Node is buildStyleEditor(TextStyleSpec is sp){
-		local Column is styleCol: Column(gapPt: 8.0);
+		local Column is styleCol: (gapPt: 8.0);
 		styleCol:setPaddingPt(top: 6.0, right: 10.0, bottom: 8.0, left: 6.0);
 		styleCol:addChild(child: Label(text: 'Text Style · ' . sp:name, bold: true));
 
-		local Label is pctLbl: Label(text: "{{sp:sizePercent as Int}}%", muted: true);
-		local Slider is pctSl: Slider(
+		local Label is pctLbl: (text: "{{sp:sizePercent as Int}}%", muted: true);
+		local Slider is pctSl: (
 			minVal: 50.0,
 			maxVal: 300.0,
 			value: sp:sizePercent,
@@ -106,13 +106,13 @@ Class of Node is TextStylesEditor{
 				onChange();
 			}
 		);
-		local Row is pctCtrl: Row(
+		local Row is pctCtrl: (
 			children: Array([pctSl, pctLbl]),
 			gapPt: 8.0,
 			flexFlags: Array([true, false])
 		);
 
-		local ColorSwatchDropdown is colDrop: ColorSwatchDropdown(
+		local ColorSwatchDropdown is colDrop: (
 			color: sp:color,
 			linearPicker: compactColorPicker,
 			compactPicker: compactColorPicker,
@@ -122,11 +122,11 @@ Class of Node is TextStylesEditor{
 				onChange();
 			}
 		);
-		local Label is colorLbl: Label(text: 'Color:', wrap: true, maxWidthPt: 82.0);
+		local Label is colorLbl: (text: 'Color:', wrap: true, maxWidthPt: 82.0);
 		colorLbl:setVisible(next: sp:customFill && !sp:customMaterial);
 		colDrop:setVisible(next: sp:customFill && !sp:customMaterial);
 
-		local MaterialEditor is matEd: MaterialEditor(
+		local MaterialEditor is matEd: (
 			material: sp:material,
 			textPreview: true,
 			showSwatch: false,
@@ -136,7 +136,7 @@ Class of Node is TextStylesEditor{
 			}
 		);
 
-		local TabContainer is tabs: TabContainer(
+		local TabContainer is tabs: (
 			titles: Array(['Style', 'Material']),
 			pages: Array([
 				ScrollView(child: styleCol, showEndCaps: true, showJumpButtons: true),
@@ -149,8 +149,8 @@ Class of Node is TextStylesEditor{
 		);
 		tabs:setTabEnabled(idx: 1, enabled: sp:customFill && sp:customMaterial);
 
-		local Label is customMatLbl: Label(text: 'Custom Material:', wrap: true, maxWidthPt: 82.0);
-		local Switch is customMatSw: Switch(
+		local Label is customMatLbl: (text: 'Custom Material:', wrap: true, maxWidthPt: 82.0);
+		local Switch is customMatSw: (
 			checked: sp:customMaterial,
 			onChange: local Function(Boolean is next){
 				sp:customMaterial: next;
@@ -163,7 +163,7 @@ Class of Node is TextStylesEditor{
 		customMatLbl:setVisible(next: sp:customFill);
 		customMatSw:setVisible(next: sp:customFill);
 
-		local Switch is customFillSw: Switch(
+		local Switch is customFillSw: (
 			checked: sp:customFill,
 			onChange: local Function(Boolean is next){
 				sp:customFill: next;

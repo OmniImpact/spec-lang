@@ -104,7 +104,8 @@ Class is Uri{
 		local Array of String is rawSegs: p:split(delimiter: '/');
 		local Array of String is segs: Array();
 		local Int is rawLen: rawSegs:length();
-		while([Int is i: 0], { i < rawLen }, {
+		local Int is i: 0;
+		while { i < rawLen } {
 			local String is seg: rawSegs:get(index: i, default: '');
 			if { seg != '' && seg != '.' } then {
 				if { seg != '..' } then {
@@ -119,7 +120,7 @@ Class is Uri{
 				}
 			}
 			i++;
-		});
+		}
 
 		local String is joined: segs:join(separator: '/');
 		if { drivePrefix != '' } then {
@@ -292,12 +293,13 @@ Class is Uri{
 		}
 		local Int is lastSlash: -1;
 		local Int is len: p:length();
-		while([Int is i: 0], { i < len }, {
+		local Int is i: 0;
+		while { i < len } {
 			if { p:charAt(index: i, default: '') == '/' } then {
 				lastSlash: i;
 			}
 			i++;
-		});
+		}
 		if { lastSlash < 0 } then {
 			return '';
 		}
@@ -324,12 +326,13 @@ Class is Uri{
 		}
 		local Int is lastSlash: -1;
 		local Int is len: p:length();
-		while([Int is i: 0], { i < len }, {
+		local Int is i: 0;
+		while { i < len } {
 			if { p:charAt(index: i, default: '') == '/' } then {
 				lastSlash: i;
 			}
 			i++;
-		});
+		}
 		if { lastSlash < 0 } then {
 			return p;
 		}
@@ -344,12 +347,13 @@ Class is Uri{
 		}
 		local Int is lastDot: -1;
 		local Int is len: bn:length();
-		while([Int is i: 0], { i < len }, {
+		local Int is i: 0;
+		while { i < len } {
 			if { bn:charAt(index: i, default: '') == '.' } then {
 				lastDot: i;
 			}
 			i++;
-		});
+		}
 		if { lastDot <= 0 } then {
 			return '';
 		}
@@ -475,13 +479,14 @@ Class is Uri{
 	Function of String is join(Array of String is parts){
 		local Array of String is nonEmpties: Array();
 		local Int is len: parts:length();
-		while([Int is i: 0], { i < len }, {
+		local Int is i: 0;
+		while { i < len } {
 			local String is p: parts:get(index: i, default: '');
 			if { p != '' } then {
 				nonEmpties:add(item: p);
 			}
 			i++;
-		});
+		}
 		if { nonEmpties:length() == 0 } then {
 			return '';
 		}

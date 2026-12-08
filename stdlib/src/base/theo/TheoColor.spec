@@ -23,7 +23,7 @@ Class is TheoColor{
 
 	## Computes/returns ansi (`TheoColor`) from [code].
 	held Function of TheoColor is ansi(Int is code){
-		local TheoColor is c: TheoColor();
+		local TheoColor is c: ();
 		c:kind: 1;
 		c:c1: code;
 		return c;
@@ -31,7 +31,7 @@ Class is TheoColor{
 
 	## Computes/returns rgb (`TheoColor`) from [r], [g], [b].
 	held Function of TheoColor is rgb(Int is r, Int is g, Int is b){
-		local TheoColor is c: TheoColor();
+		local TheoColor is c: ();
 		c:kind: 2;
 		c:c1: r;
 		c:c2: g;

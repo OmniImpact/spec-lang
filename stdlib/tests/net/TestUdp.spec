@@ -3,18 +3,17 @@
 Class of SpecUnitTest is TestUdp{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'core', SpecError],
-		['base', 'net', [Socket, UdpSocket, UdpPacket, NetError]]
+		['base', 'net', [Socket, UdpSocket, UdpPacket]]
 	];
 
 	Function is testUdpLoopbackAndLocalPort(){
-		local UdpSocket is srv: UdpSocket:init():bind(host: '127.0.0.1', port: 0);
+		local UdpSocket is srv: UdpSocket():bind(host: '127.0.0.1', port: 0);
 		Assert:isTrue(srv:isOpen());
 		local Int is srvPort: srv:localPort();
 		Assert:isTrue(srvPort > 0);
 		srv:setTimeout(timeoutMs: 1000);
 
-		local UdpSocket is cli: UdpSocket:init():bind(host: '127.0.0.1', port: 0);
+		local UdpSocket is cli: UdpSocket():bind(host: '127.0.0.1', port: 0);
 		local Int is cliPort: cli:localPort();
 		Assert:isTrue(cliPort > 0);
 		cli:setTimeout(timeoutMs: 1000);
@@ -42,7 +41,7 @@ Class of SpecUnitTest is TestUdp{
 	}
 
 	Function is testTcpEphemeralListenLocalPort(){
-		local Socket is listener: Socket:init():listen(host: '127.0.0.1', port: 0);
+		local Socket is listener: Socket():listen(host: '127.0.0.1', port: 0);
 		Assert:isTrue(listener:isOpen());
 		local Int is p: listener:localPort();
 		Assert:isTrue(p > 0);

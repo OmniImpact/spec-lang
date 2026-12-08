@@ -10,8 +10,8 @@ Class of BaseView is LocationsSettingsView{
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
-	Grid is listGrid: Grid(columns: 1, rowGapPt: 2.0);
+	SettingsViewModel is vm: ();
+	Grid is listGrid: (columns: 1, rowGapPt: 2.0);
 
 	local Function is rebuildRows(){
 		local Array of Node is rows: Array();

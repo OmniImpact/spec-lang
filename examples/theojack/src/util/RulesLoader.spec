@@ -31,7 +31,7 @@ Class is RulesLoader{
 		}
 		if { raw == '' } then { return out; }
 		local Array of Any is items: parseArrayText(text: raw);
-		local Card is parser: Card();
+		local Card is parser: ();
 		times items:length() { (Int is i)
 			local Map of Any is entry: items:get(index: i);
 			local String is typeName: if({ entry:has(key: 'type') }, { asString(val: entry:getChecked(key: 'type')) }, { '' });

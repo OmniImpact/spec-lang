@@ -55,17 +55,17 @@ Class of EscapeFractal is MandelbrotFractal{
 	replace Function is evaluateRow(Vector is crVec, Float is ci, Int is w, Int is maxIter, Float is pixelSpan, Vector is outBuf, Vector is deBuf, Int is rowOff){
 		local Int is px: 0;
 		if { hasSimd() && w >= 4 } then {
-			local Vector is zr: Vector(length: 4);
-			local Vector is zi: Vector(length: 4);
-			local Vector is zr2: Vector(length: 4);
-			local Vector is zi2: Vector(length: 4);
-			local Vector is dzr: Vector(length: 4);
-			local Vector is dzi: Vector(length: 4);
-			local Vector is tmp: Vector(length: 4);
-			local Vector is tmp2: Vector(length: 4);
-			local Vector is tmp3: Vector(length: 4);
-			local Vector is onesVec: Vector(length: 4, initial: 1.0);
-			local Vector is ciVec: Vector(length: 4, initial: ci);
+			local Vector is zr: (length: 4);
+			local Vector is zi: (length: 4);
+			local Vector is zr2: (length: 4);
+			local Vector is zi2: (length: 4);
+			local Vector is dzr: (length: 4);
+			local Vector is dzi: (length: 4);
+			local Vector is tmp: (length: 4);
+			local Vector is tmp2: (length: 4);
+			local Vector is tmp3: (length: 4);
+			local Vector is onesVec: (length: 4, initial: 1.0);
+			local Vector is ciVec: (length: 4, initial: ci);
 			local Int is zrPtr: zr:dataAddr();
 			local Int is ziPtr: zi:dataAddr();
 			local Int is zr2Ptr: zr2:dataAddr();

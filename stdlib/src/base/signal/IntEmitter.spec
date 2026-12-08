@@ -51,14 +51,14 @@ Class of Emitter is IntEmitter{
 
 	## Attaches a zero-argument change callback as an [IntCollector] and returns it.
 	Function of IntCollector is collect(Function is onEmit){
-		local IntCollector is c: IntCollector(onEmit: onEmit);
+		local IntCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}
 
 	## Maps this integer emitter into a derived [TextEmitter] using [prefix] and [suffix].
 	Function of TextEmitter is mapText(String is prefix: '', String is suffix: ''){
-		local TextEmitter is out: TextEmitter(initial: "{{prefix}}{{intValue}}{{suffix}}", replay: replayCount);
+		local TextEmitter is out: (initial: "{{prefix}}{{intValue}}{{suffix}}", replay: replayCount);
 		local Boolean is first: true;
 		attach(collector: IntCollector(onEmit: {
 			if { first } then {

@@ -25,29 +25,30 @@ Class of LintRule is StitchEmitterBindRule{
 
 	local Function of Boolean is isFrameworkNamespace(ClassInfo is classDef){
 		local Boolean is res: false;
-		while([Int is mi: 0], { mi < classDef:members:length() }, {
+		local Int is mi: 0;
+		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);
 			if { m:name == 'namespace' && m:hasInit } then {
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						if { items:length() >= 2 } then {
 							local String is s0: '';
 							local String is s1: '';
-							match(on: items:get(index: 0), when: [
+							match items:get(index: 0) when [
 								Expression:StringLit: local Function(String is v){ s0: v; }
-							], default: {});
-							match(on: items:get(index: 1), when: [
+							] default {}
+							match items:get(index: 1) when [
 								Expression:StringLit: local Function(String is v){ s1: v; }
-							], default: {});
+							] default {}
 							if { s0 == 'base' && (s1 == 'stitch' || s1 == 'signal' || s1 == 'scrap' || s1 == 'suit') } then {
 								res: true;
 							}
 						}
 					}
-				], default: {});
+				] default {}
 			}
 			mi++;
-		});
+		}
 		return res;
 	}
 
@@ -70,17 +71,17 @@ Class of LintRule is StitchEmitterBindRule{
 			return '';
 		}
 		local String is found: '';
-		match(on: body:get(index: 0), when: [
+		match body:get(index: 0) when [
 			Statement:Expr: local Function(Expression is e){
-				match(on: e, when: [
+				match e when [
 					Expression:Call: local Function(CallData is cd){
 						if { !cd:isBareCall && isWidgetPropSetter(name: cd:name) } then {
 							found: cd:name;
 						}
 					}
-				], default: {});
+				] default {}
 			}
-		], default: {});
+		] default {}
 		return found;
 	}
 
@@ -94,7 +95,7 @@ Class of LintRule is StitchEmitterBindRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { isRetiredBindHelper(name: cd:name) } then {
 					issues:push(item: LintIssue(
@@ -104,7 +105,7 @@ Class of LintRule is StitchEmitterBindRule{
 					));
 				}
 				if { !cd:isBareCall && cd:name == 'collect' && cd:args:length() == 1 } then {
-					match(on: cd:args:get(index: 0):value, when: [
+					match cd:args:get(index: 0):value when [
 						Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 							local String is setter: singleSetterCallName(body: body);
 							if { setter != '' } then {
@@ -115,10 +116,10 @@ Class of LintRule is StitchEmitterBindRule{
 								));
 							}
 						}
-					], default: {});
+					] default {}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

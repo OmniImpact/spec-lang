@@ -170,24 +170,24 @@ Class of Fractal is EscapeFractal{
 		lastIterations: maxIter;
 
 		# Precompute row x-coordinates using SIMD-accelerated Vector operations
-		local Vector is idxVec: Vector(length: w);
+		local Vector is idxVec: (length: w);
 		local Int is ix: 0;
 		while { ix < w } {
 			idxVec:set(index: ix, value: toFloat(value: ix) + 0.5);
 			ix: ix + 1;
 		}
-		local Vector is scaledX: Vector(length: w);
+		local Vector is scaledX: (length: w);
 		idxVec:scale(factor: pixelSpan, out: scaledX);
-		local Vector is xMinVec: Vector(length: w, initial: xMin);
-		local Vector is crVec: Vector(length: w);
+		local Vector is xMinVec: (length: w, initial: xMin);
+		local Vector is crVec: (length: w);
 		scaledX:add(other: xMinVec, out: crVec);
 		idxVec:destroy();
 		scaledX:destroy();
 		xMinVec:destroy();
 
 		local Int is total: w * h;
-		local Vector is outBuf: Vector(length: total, initial: -1.0);
-		local Vector is deBuf: Vector(length: total, initial: 0.0);
+		local Vector is outBuf: (length: total, initial: -1.0);
+		local Vector is deBuf: (length: total, initial: 0.0);
 		local Int is nThreads: Process():threadCount();
 		if { nThreads > h } then { nThreads: h; }
 		if { nThreads < 1 } then { nThreads: 1; }

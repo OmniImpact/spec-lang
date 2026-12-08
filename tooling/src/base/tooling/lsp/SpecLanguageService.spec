@@ -40,7 +40,7 @@ Class is SpecLanguageService{
 		'Byte', 'Rune', 'Float', 'Float32', 'Boolean', 'String', 'RawPtr', 'Void', 'Function', 'Any'
 	]);
 
-	LspProtocol is proto: LspProtocol();
+	LspProtocol is proto: ();
 	String is workspaceRoot: '';
 	Map of String is docTexts: [:];
 	Map of String is docPaths: [:];
@@ -54,7 +54,7 @@ Class is SpecLanguageService{
 
 	local Function is addProjectSourceDirs(Loader is loader, String is parentDir){
 		local String is dir: parentDir;
-		forever(worker: {
+		forever {
 			if { dir == '' } then { return false; }
 			local Array of String is parts: dir:split(delimiter: '/');
 			local String is baseName: parts:get(index: parts:length() - 1, default: '');
@@ -63,7 +63,7 @@ Class is SpecLanguageService{
 			if { fileExists(path: manifestPath) } then {
 				local String is raw: fileRead(path: manifestPath, default: '');
 				if { raw != '' } then {
-					match(on: Json:parseMapResult(text: raw), when: [
+					match Json:parseMapResult(text: raw) when [
 						Result:Ok: local Function(Map is parsed){
 							local Array is srcDirs: Json:getArray(obj: parsed, key: 'sourceDirs');
 							if { srcDirs:length() == 0 } then {
@@ -75,7 +75,7 @@ Class is SpecLanguageService{
 							}
 						},
 						Result:Err: local Function(SpecError of JsonError is _e){}
-					]);
+					]
 				}
 				return false;
 			}
@@ -84,7 +84,7 @@ Class is SpecLanguageService{
 			if { up == '' || up == dir } then { return false; }
 			dir: up;
 			return true;
-		});
+		}
 
 		if { workspaceRoot != '' } then {
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/stdlib/src");
@@ -133,7 +133,7 @@ Class is SpecLanguageService{
 		local Array of String is diags: Array();
 		if { filePath == '' || !fileExists(path: filePath) } then { return diags; }
 
-		local Loader is loader: Loader();
+		local Loader is loader: ();
 		local String is parentDir: Uri:fromFilePath(filePath: Uri:fromFilePath(filePath: filePath):dirPath()):toFilePath();
 		if { parentDir != '' } then { loader:addSourceDir(dir: parentDir); }
 		if { workspaceRoot != '' } then { loader:addSourceDir(dir: workspaceRoot); }
@@ -142,16 +142,16 @@ Class is SpecLanguageService{
 		local ProgramNode is prog: loader:loadProgram(rootPath: filePath);
 		local [String] is parseErrors: loader:getParseErrors();
 		if { parseErrors:length() > 0 } then {
-			each(list: parseErrors, action: local Function(String is errStr){
+			each parseErrors { (String is errStr)
 				diags:add(item: proto:makeDiagnosticJson(line: 1, col: 1, length: 1, message: errStr, severity: 1));
-			});
+			}
 			loader:cleanup();
 			docPrograms[uri]: prog;
 			return diags;
 		}
 		loader:cleanup();
 
-		local TypeChecker is tc: TypeChecker();
+		local TypeChecker is tc: ();
 		local [TypeError] is typeErrors: tc:checkProgram(program: prog);
 		tc:cleanup();
 
@@ -169,8 +169,8 @@ Class is SpecLanguageService{
 	## Runs fast `Lexer` + `Parser` syntax analysis on in-memory [text].
 	Function of Array of String is analyzeSyntaxOnly(String is text){
 		local Array of String is diags: Array();
-		local Lexer is lx: Lexer(source: text);
-		local Parser is p: Parser(tokens: lx:tokenize());
+		local Lexer is lx: (source: text);
+		local Parser is p: (tokens: lx:tokenize());
 		if { lx:hasErrors() } then {
 			local [Error] is lErrs: lx:getErrors();
 			times lErrs:length() { (Int is lei)
@@ -297,7 +297,7 @@ Class is SpecLanguageService{
 	}
 
 	local Function of ClassInfo is findClass(ProgramNode is prog, String is name){
-		local ClassInfo is found: ClassInfo(name: '', baseClass: '', members: []);
+		local ClassInfo is found: (name: '', baseClass: '', members: []);
 		local Int is ci: 0;
 		while { found:name == '' && ci < prog:classes:length() } {
 			local ClassInfo is c: prog:classes:get(index: ci);

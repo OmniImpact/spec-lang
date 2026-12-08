@@ -18,8 +18,8 @@ Class is SpecEdit{
 		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 		local Array of String is files: cli:positionals();
 
-		local EditorViewModel is vm: EditorViewModel();
-		local EditorView is view: EditorView(vm: vm);
+		local EditorViewModel is vm: ();
+		local EditorView is view: (vm: vm);
 		local SuitApp is app: view:build();
 		if { files:length() > 0 } then {
 			vm:openFiles(paths: files);

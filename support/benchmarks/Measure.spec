@@ -24,10 +24,11 @@ Class is Measure{
 
 		local String is cmd: argv:get(index: 0, default: '');
 		local Array of String is cmdArgs: Array();
-		while([Int is i: 1], { i < argv:length() }, {
+		local Int is i: 1;
+		while { i < argv:length() } {
 			cmdArgs:add(item: argv:get(index: i, default: ''));
 			i++;
-		});
+		}
 
 		local Map of String is res: measure(command: cmd, args: cmdArgs);
 		local Int is wallUs: res:getInt(key: 'wall_us', default: 0);

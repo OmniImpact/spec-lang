@@ -165,7 +165,7 @@ Class is X509{
 
 	## Parses a DER-encoded X.509 certificate into an [X509Cert].
 	Function of X509Cert is parseCert(Array of Int is der){
-		local X509Cert is cert: X509Cert();
+		local X509Cert is cert: ();
 		local Int is limit: der:length();
 		local Array of Int is rootSeq: readTlv(der: der, pos: 0, limit: limit);
 		if { rootSeq:get(index: 0, default: -1) != 48 } then { return cert; }

@@ -11,7 +11,7 @@ Class is TermMenuBar{
 		['specterm', 'util', TermStrings]
 	];
 
-	MenuBar is menuBar: MenuBar();
+	MenuBar is menuBar: ();
 
 	held local Function of MenuEntry is makeScaleEntry(Int is pct, Float is scaleVal, Int is activePct, Function is onUiScale){
 		return MenuEntry(
@@ -44,24 +44,24 @@ Class is TermMenuBar{
 		Float is uiScale: 1.0,
 		Float is fontPt: 13.0
 	){
-		local TermMenuBar is out: TermMenuBar();
+		local TermMenuBar is out: ();
 
-		local MenuEntry is newShellItem: MenuEntry(
+		local MenuEntry is newShellItem: (
 			label: TermStrings:MENU_NEW_SHELL,
 			onSelect: onNewShell
 		);
-		local MenuEntry is exitItem: MenuEntry(
+		local MenuEntry is exitItem: (
 			label: TermStrings:MENU_EXIT,
 			onSelect: onExit
 		);
 
-		local MenuEntry is lightItem: MenuEntry(
+		local MenuEntry is lightItem: (
 			label: TermStrings:MENU_THEME_LIGHT,
 			kind: MenuEntryKind:RADIO,
 			checked: !isDark,
 			onSelect: { onThemePreset(ThemePreset:LIGHT); }
 		);
-		local MenuEntry is darkItem: MenuEntry(
+		local MenuEntry is darkItem: (
 			label: TermStrings:MENU_THEME_DARK,
 			kind: MenuEntryKind:RADIO,
 			checked: isDark,
@@ -94,7 +94,7 @@ Class is TermMenuBar{
 			TermMenuBar:makeFontEntry(ptInt: 24, ptVal: 24.0, activePt: activePt, onFontPt: onFontPt)
 		]);
 
-		local MenuEntry is aboutItem: MenuEntry(
+		local MenuEntry is aboutItem: (
 			label: TermStrings:MENU_ABOUT,
 			onSelect: onAbout
 		);

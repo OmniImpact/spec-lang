@@ -20,7 +20,7 @@ Class is LintFixFileResult{
 	String is updatedSource: '';
 
 	## Unified diff patch between [originalSource] and [updatedSource].
-	Patch is patch: Patch();
+	Patch is patch: ();
 
 	## Fixes that were included in [updatedSource] and [patch].
 	[LintFix] is appliedFixes: [];

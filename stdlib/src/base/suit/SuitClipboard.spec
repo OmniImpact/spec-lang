@@ -5,7 +5,7 @@
 Class is SuitClipboard{
 	replace [String] is namespace: ['base', 'suit'];
 
-	held SuitClipboard is shared: SuitClipboard();
+	held SuitClipboard is shared: ();
 
 	Function is osWrite: local Function(String is _text){};
 	Function of String is osRead: local Function of String(){ return ''; };

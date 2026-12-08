@@ -13,7 +13,7 @@ Class of SuitView is InteractionView{
 	];
 
 	held Function of Node is buildDragDropSection(TextEmitter is statusEm){
-		local TextEmitter is dropEm: TextEmitter(initial: 'Drop Zone — drag an item here');
+		local TextEmitter is dropEm: (initial: 'Drop Zone — drag an item here');
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -107,7 +107,7 @@ Class of SuitView is InteractionView{
 	}
 
 	held Function of Node is build(ShowcaseViewModel is _vm){
-		local TextEmitter is statusEm: TextEmitter(initial: ShowcaseStrings:DEFAULT_INTERACT_STATUS);
+		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_INTERACT_STATUS);
 		ScrollView(
 			child: Padding(
 				all: 12.0,

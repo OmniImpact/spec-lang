@@ -32,7 +32,7 @@ Class is Color{
 
 	## Computes/returns from argb (`Color`) from [argb].
 	held Function of Color is fromArgb(Int is argb){
-		local Color is c: Color();
+		local Color is c: ();
 		c:argb: argb;
 		return c;
 	}

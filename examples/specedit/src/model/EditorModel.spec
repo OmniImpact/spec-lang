@@ -20,7 +20,7 @@ Class is EditorModel{
 	Boolean is readOnly: false;
 	String is languageOverride: '';
 	Int is savedCursor: 0;
-	UndoHistory is undoHistory: UndoHistory(maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
+	UndoHistory is undoHistory: (maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 
 	replace Function is init(String is documentName: SpecEditStrings:UNTITLED, Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT){
 		:documentName: documentName;

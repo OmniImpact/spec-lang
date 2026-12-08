@@ -22,12 +22,12 @@ Class is SpecTerm{
 	held Int is DEFAULT_HEIGHT: 580;
 
 	replace Function is init(){
-		local BoolEmitter is aboutOpen: BoolEmitter(initial: false);
+		local BoolEmitter is aboutOpen: (initial: false);
 
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
-				local SuitApp is app: SuitApp(
+				local SuitApp is app: (
 					title: TermStrings:APP_TITLE,
 					width: SpecTerm:DEFAULT_WIDTH,
 					height: SpecTerm:DEFAULT_HEIGHT,
@@ -37,12 +37,12 @@ Class is SpecTerm{
 				local Int is nextTabNum: 1;
 				local Int is selectedIdx: 0;
 
-				local TabBar is tabBar: TabBar(
+				local TabBar is tabBar: (
 					closable: true,
 					draggable: true
 				);
-				local ZStack is termHost: ZStack();
-				local MenuContext is ctxMenu: MenuContext();
+				local ZStack is termHost: ();
+				local MenuContext is ctxMenu: ();
 				ctxMenu:registerShared();
 
 				local Function of Int is activeTabIndex: local Function of Int(){
@@ -128,7 +128,7 @@ Class is SpecTerm{
 					syncStatusBar();
 				};
 
-				local TermRenamePopover is renamePopover: TermRenamePopover(
+				local TermRenamePopover is renamePopover: (
 					anchor: tabBar as Node,
 					onRename: local Function(Int is idx, String is nextTitle){
 						if { idx >= 0 && idx < tabs:length() } then {
@@ -144,11 +144,11 @@ Class is SpecTerm{
 				);
 
 				local Function is spawnShellTab: local Function(Boolean is startNow){
-					local TerminalViewModel is tabVm: TerminalViewModel();
+					local TerminalViewModel is tabVm: ();
 					local String is tabTitle: "{{TermStrings:TAB_SHELL_PREFIX}}{{nextTabNum}}";
 					nextTabNum: nextTabNum + 1;
 
-					local TermTab is tab: TermTab(
+					local TermTab is tab: (
 						title: tabTitle,
 						vm: tabVm,
 						onFontDelta: local Function(Float is delta){
@@ -251,7 +251,7 @@ Class is SpecTerm{
 					}
 				);
 
-				local Column is rootCol: Column();
+				local Column is rootCol: ();
 
 				local TermMenuBar is menuHolder: TermMenuBar:build(
 					onNewShell: { spawnShellTab(true); },

@@ -5,7 +5,6 @@ Class of SpecUnitTest is TestSpecBuild{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
@@ -16,8 +15,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()],
-		['base', 'sys', as Uri()],
-		['specbuild', SpecBuild]
+		['base', 'sys', as Uri()]
 	];
 
 	Function of String is dirOf(String is path){
@@ -87,13 +85,13 @@ Class of SpecUnitTest is TestSpecBuild{
 		local String is manifest: '{"name": "test_app", "version": "1.2.3", "source": "src/Main.spec", "sourceDirs": ["src", "lib"], "output": "bin/test_app"}';
 		local Result[Map of Any, JsonError] is r: Json:parseMapResult(text: manifest);
 		local Map of Any is cfg: [:];
-		match(on: r, when: [
+		match r when [
 			Result:Ok: local Function of Void(Map of Any is v){
 				cfg: v;
 			},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
 			}
-		]);
+		]
 		Assert:isTrue(cfg:has(key: 'name'));
 		Assert:areEqualString('test_app', Json:getString(obj: cfg, key: 'name'));
 		Assert:areEqualString('1.2.3', Json:getString(obj: cfg, key: 'version'));

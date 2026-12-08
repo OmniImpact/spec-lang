@@ -30,20 +30,22 @@ Class is InstrumentRegistry{
 	}
 
 	Function of Instrument is findByName(String is name){
-		while([Int is i: 0], { i < instruments:length() }, {
+		local Int is i: 0;
+		while { i < instruments:length() } {
 			local Instrument is inst: instruments:get(index: i);
 			if { inst:name() == name } then { return inst; }
 			i++;
-		});
+		}
 		return instruments:get(index: 0);
 	}
 
 	Function of Instrument is findByWaveform(Waveform is wave){
-		while([Int is i: 0], { i < instruments:length() }, {
+		local Int is i: 0;
+		while { i < instruments:length() } {
 			local Instrument is inst: instruments:get(index: i);
 			if { inst:waveform() == wave } then { return inst; }
 			i++;
-		});
+		}
 		return instruments:get(index: 0);
 	}
 }

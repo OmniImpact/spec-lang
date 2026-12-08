@@ -21,7 +21,7 @@ Class of LintRule is MathRandomRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:name == 'random' } then {
 					local String is msg: 'Method call \'math:random\' provides optional min/max range parameters.';
@@ -31,7 +31,7 @@ Class of LintRule is MathRandomRule{
 					issues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
 				}
 			}
-		], default: {});
+		] default {}
 
 		traverseExpression(expr: expr, issues: issues);
 	}

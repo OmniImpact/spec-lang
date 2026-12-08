@@ -26,15 +26,15 @@ Class of LintRule is LoopStringConcatRule{
 
 	local Function of String is identName(Expression is expr){
 		local String is res: '';
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){ res: n; }
-		], default: {});
+		] default {}
 		return res;
 	}
 
 	local Function of Boolean is isSelfConcatRhs(Expression is expr, String is targetName){
 		local Boolean is ok: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				if { op == '.' } then {
 					if { identName(expr: l) == targetName || identName(expr: r) == targetName } then {
@@ -44,7 +44,7 @@ Class of LintRule is LoopStringConcatRule{
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		return ok;
 	}
 
@@ -52,7 +52,7 @@ Class of LintRule is LoopStringConcatRule{
 		local Int is si: 0;
 		while { si < stmts:length() } {
 			local Statement is st: stmts:get(index: si);
-			match(on: st, when: [
+			match st when [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is _ie, Boolean is _hi){
 					loopLocals:set(key: vn, value: '1');
 				},
@@ -66,7 +66,7 @@ Class of LintRule is LoopStringConcatRule{
 						));
 					}
 				}
-			], default: {});
+			] default {}
 			si++;
 		}
 	}
@@ -77,17 +77,17 @@ Class of LintRule is LoopStringConcatRule{
 			local Member is m: c:members:get(index: mi);
 			if { m:name == 'namespace' && m:hasInit } then {
 				local Array of String is segs: Array();
-				match(on: m:initExpr, when: [
+				match m:initExpr when [
 					Expression:ArrayLit: local Function([Expression] is items){
 						local Int is ii: 0;
 						while { ii < items:length() } {
-							match(on: items:get(index: ii), when: [
+							match items:get(index: ii) when [
 								Expression:StringLit: local Function(String is v){ segs:add(item: v); }
-							], default: {});
+							] default {}
 							ii++;
 						}
 					}
-				], default: {});
+				] default {}
 				if { segs:length() > 0 } then { return segs:join(separator: ':'); }
 			}
 			mi++;
@@ -103,25 +103,25 @@ Class of LintRule is LoopStringConcatRule{
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { isLoopCall(name: cd:name) } then {
 					local Int is ai: 0;
 					while { ai < cd:args:length() } {
 						local NamedArg is arg: cd:args:get(index: ai);
 						if { arg:name != 'cond' } then {
-							match(on: arg:value, when: [
+							match arg:value when [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									local Map of String is loopLocals: Map();
 									scanLoopBody(stmts: body, loopLocals: loopLocals, issues: issues);
 								}
-							], default: {});
+							] default {}
 						}
 						ai++;
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

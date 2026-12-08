@@ -29,7 +29,7 @@ Class of LintRule is LoopAllocationRule{
 	}
 
 	local Function is scanLoopExpr(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { cd:isBareCall && isHoistableCtor(name: cd:name) } then {
 					issues:push(item: LintIssue(
@@ -56,11 +56,11 @@ Class of LintRule is LoopAllocationRule{
 				scanLoopExpr(expr: l, issues: issues);
 				scanLoopExpr(expr: r, issues: issues);
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is scanLoopStmt(Statement is stmt, [LintIssue] is issues){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { scanLoopExpr(expr: ie, issues: issues); }
 			},
@@ -73,18 +73,18 @@ Class of LintRule is LoopAllocationRule{
 			Statement:Return: local Function(Expression is e, Boolean is he){
 				if { he } then { scanLoopExpr(expr: e, issues: issues); }
 			}
-		], default: {});
+		] default {}
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				if { isLoopCall(name: cd:name) } then {
 					local Int is ai: 0;
 					while { ai < cd:args:length() } {
 						local NamedArg is arg: cd:args:get(index: ai);
 						if { arg:name != 'cond' } then {
-							match(on: arg:value, when: [
+							match arg:value when [
 								Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
 									local Int is si: 0;
 									while { si < body:length() } {
@@ -92,13 +92,13 @@ Class of LintRule is LoopAllocationRule{
 										si++;
 									}
 								}
-							], default: {});
+							] default {}
 						}
 						ai++;
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		traverseExpression(expr: expr, issues: issues);
 	}
 }

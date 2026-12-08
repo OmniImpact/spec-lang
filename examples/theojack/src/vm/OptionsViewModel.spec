@@ -10,10 +10,10 @@ Class is OptionsViewModel{
 		['theojack', 'util', OptionsStorage]
 	];
 
-	OptionsStorage is storage: OptionsStorage();
-	EnumEmitter of CardStyle is selectedStyle: EnumEmitter(initial: CardStyle:WIREFRAME);
-	IntEmitter is selectedAmount: IntEmitter(initial: 500);
-	IntEmitter is selectedRounds: IntEmitter(initial: 10);
+	OptionsStorage is storage: ();
+	EnumEmitter of CardStyle is selectedStyle: (initial: CardStyle:WIREFRAME);
+	IntEmitter is selectedAmount: (initial: 500);
+	IntEmitter is selectedRounds: (initial: 10);
 	Function is onCancel: {};
 	Function is onSave: local Function(CardStyle is _s){};
 

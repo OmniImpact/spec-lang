@@ -28,7 +28,7 @@ Class is Error{
 	##
 	## @param message: Full diagnostic text.
 	## @param location: Structured source location span.
-	replace Function is init(String is message, SourceLocation is location: SourceLocation(file: '', line: 0, col: 0, length: 0)){
+	replace Function is init(String is message, SourceLocation is location: (file: '', line: 0, col: 0, length: 0)){
 		:message: message;
 		:location: location;
 		trace: Array();
@@ -41,7 +41,7 @@ Class is Error{
 	## @param line: One-based line of the observation.
 	## @param col: One-based column of the observation.
 	Function is addTraceAt(String is className, String is methodName, Int is line, Int is col){
-		local SourceLocation is loc: SourceLocation(file: location:getFile(), line: line, col: col);
+		local SourceLocation is loc: (file: location:getFile(), line: line, col: col);
 		trace:add(item: StackFrame(location: loc, className: className, methodName: methodName));
 	}
 

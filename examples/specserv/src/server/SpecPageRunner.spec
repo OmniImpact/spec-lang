@@ -123,7 +123,7 @@ Class is SpecPageRunner{
 	}
 
 	Function of SpecPageRunner is runPage(String is specPath, String is docRoot, Map of String is getArgs, Map of String is postArgs){
-		local SpecPageRunner is res: SpecPageRunner();
+		local SpecPageRunner is res: ();
 		local String is src: fileRead(path: specPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
 		local String is clsName: extractPageClass(src: src);
 		if { clsName == '' } then {

@@ -16,13 +16,13 @@ Class is TheoEdit{
 		local Cli is cli: Cli():parseOrExit();
 
 		local String is filePath: cli:positionals():get(index: 0, default: '');
-		local TheoApp is app: TheoApp();
-		local EditorViewModel is vm: EditorViewModel(filePath: filePath);
-		local EditorFrame is rootFrame: EditorFrame(
+		local TheoApp is app: ();
+		local EditorViewModel is vm: (filePath: filePath);
+		local EditorFrame is rootFrame: (
 			vm: vm,
 			onQuit: { app:quit(); }
 		);
-		local TheoScreen is screen: TheoScreen(root: rootFrame);
+		local TheoScreen is screen: (root: rootFrame);
 		rootFrame:bindScreen(screen: screen);
 		app:run(screen: screen);
 	}

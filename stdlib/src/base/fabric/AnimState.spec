@@ -8,15 +8,15 @@ Class is AnimState{
 		['base', 'fabric', AnimTrack]
 	];
 
-	AnimTrack is offsetX: AnimTrack(initial: 0.0);
-	AnimTrack is offsetY: AnimTrack(initial: 0.0);
-	AnimTrack is scaleX: AnimTrack(initial: 1.0);
-	AnimTrack is scaleY: AnimTrack(initial: 1.0);
-	AnimTrack is opacity: AnimTrack(initial: 1.0);
-	AnimTrack is brightness: AnimTrack(initial: 0.0);
-	AnimTrack is saturation: AnimTrack(initial: 0.0);
-	AnimTrack is hoverT: AnimTrack(initial: 0.0);
-	AnimTrack is pressT: AnimTrack(initial: 0.0);
+	AnimTrack is offsetX: (initial: 0.0);
+	AnimTrack is offsetY: (initial: 0.0);
+	AnimTrack is scaleX: (initial: 1.0);
+	AnimTrack is scaleY: (initial: 1.0);
+	AnimTrack is opacity: (initial: 1.0);
+	AnimTrack is brightness: (initial: 0.0);
+	AnimTrack is saturation: (initial: 0.0);
+	AnimTrack is hoverT: (initial: 0.0);
+	AnimTrack is pressT: (initial: 0.0);
 
 	## Returns `true` when is active.
 	Function of Boolean is isActive(){

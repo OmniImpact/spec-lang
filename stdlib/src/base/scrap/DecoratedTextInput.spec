@@ -12,7 +12,7 @@ Class of Node is DecoratedTextInput{
 		['base', 'scrap', [Icon, ParsedEvent, TextInput]]
 	];
 
-	TextInput is input: TextInput();
+	TextInput is input: ();
 	String is leftLabel: '-';
 	String is rightLabel: '+';
 	String is leftIconSvg: '';
@@ -154,7 +154,7 @@ Class of Node is DecoratedTextInput{
 		local Int is cw: bounds:width - (bw * 2) - 2;
 		local Int is ch: bounds:height - (btnPx * 2);
 		if { cw > 0 && ch > 0 } then {
-			local Material is surfFill: Material(
+			local Material is surfFill: (
 				name: 'decCenterFill',
 				background: activeTheme:surface:resolvedBackground(),
 				edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0),

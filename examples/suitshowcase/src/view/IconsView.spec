@@ -15,11 +15,11 @@ Class of SuitView is IconsView{
 
 	held Function of Node is build(ShowcaseViewModel is vm){
 		local Theme is theme: vm:theme;
-		local Material is gradTintMat: Material(
+		local Material is gradTintMat: (
 			name: 'iconGradTint',
 			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 36, g: 86, b: 200), colorB: Color(r: 235, g: 120, b: 60)))
 		);
-		local Material is texTintMat: Material(
+		local Material is texTintMat: (
 			name: 'iconTexTint',
 			background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:PERLIN, colorA: Color(r: 24, g: 64, b: 74), colorB: Color(r: 90, g: 205, b: 180)))
 		);

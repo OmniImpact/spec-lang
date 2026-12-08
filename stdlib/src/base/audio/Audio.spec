@@ -30,7 +30,7 @@ Class is Audio{
 		Int is format: 1,
 		Function is onError: local Function(SpecError of AudioError is error){}
 	){
-		local Audio is a: Audio:init();
+		local Audio is a: ();
 		local Int is h: AudioDevice:open(sampleRate: sampleRate, channels: channels, format: format, onError: onError);
 		if { h > 0 } then {
 			a:handle: h;

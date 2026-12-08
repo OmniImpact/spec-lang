@@ -8,7 +8,7 @@ Class is SpecValueFormatter{
 		['base', 'struct', Array]
 	];
 
-	held SpecValueFormatter is shared: SpecValueFormatter();
+	held SpecValueFormatter is shared: ();
 
 	held Array of String is INTERNAL_SUFFIXES: Array([
 		'_spec_meta',

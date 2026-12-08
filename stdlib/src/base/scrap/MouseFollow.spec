@@ -11,7 +11,7 @@ Class of Node is MouseFollow{
 		['base', 'scrap', ParsedEvent]
 	];
 
-	Node is child: Node();
+	Node is child: ();
 	String is badgeText: '';
 	Boolean is showCrosshair: false;
 	Function is onFollow: local Function(Int is _x, Int is _y){};

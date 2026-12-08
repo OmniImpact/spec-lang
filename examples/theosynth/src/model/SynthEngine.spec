@@ -20,7 +20,7 @@ Class is SynthEngine{
 	Boolean is running: false;
 	Float is normGain: 1.0;
 
-	InstrumentRegistry is registry: InstrumentRegistry();
+	InstrumentRegistry is registry: ();
 	Array of InstrumentVoice is voices: Array();
 
 	replace Function is init(){
@@ -44,20 +44,22 @@ Class is SynthEngine{
 
 		mutexLock(handle: mutex);
 		local Int is found: -1;
-		while([Int is i: 0], { i < voices:length() && found < 0 }, {
+		local Int is i: 0;
+		while { i < voices:length() && found < 0 } {
 			if { voices:get(index: i):midi == midi } then { found: i; }
 			i++;
-		});
+		}
 		if { found >= 0 } then {
 			voices:get(index: found):destroy();
 			voices:set(index: found, item: nextVoice);
 		} else {
 			local Int is slot: -1;
-			while([Int is j: 0], { j < voices:length() && slot < 0 }, {
+			local Int is j: 0;
+			while { j < voices:length() && slot < 0 } {
 				local InstrumentVoice is v: voices:get(index: j);
 				if { v:gate == 0 && v:env <= 0.001 } then { slot: j; }
 				j++;
-			});
+			}
 			if { slot >= 0 } then {
 				voices:get(index: slot):destroy();
 				voices:set(index: slot, item: nextVoice);
@@ -153,7 +155,7 @@ Class is SynthEngine{
 		running: true;
 		mutexUnlock(handle: mutex);
 
-		local ReadOnly of SynthEngine is roEng: ReadOnly(value: :);
+		local ReadOnly of SynthEngine is roEng: (value: :);
 		scope:spawn(task: local Function(){
 			local SynthEngine is eng: roEng:get();
 			local String is errMsg: '';

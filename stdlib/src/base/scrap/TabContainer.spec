@@ -14,7 +14,7 @@ Class of Node is TabContainer{
 	];
 
 	TabEdge is edge: TabEdge:TOP;
-	TabBar is tabBar: TabBar();
+	TabBar is tabBar: ();
 	Array of Node is pages: Array();
 	Int is selectedIndex: 0;
 	Boolean is draggable: false;
@@ -26,7 +26,7 @@ Class of Node is TabContainer{
 	Function is onCloseTab: local Function(Int is idx){};
 	Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){};
 
-	local Rect is contentBounds: Rect();
+	local Rect is contentBounds: ();
 
 	## Initializes a new [TabContainer] instance with [titles].
 	replace Function is init(
@@ -224,7 +224,7 @@ Class of Node is TabContainer{
 		if { remW < 0 } then { remW: 0; }
 		if { remH < 0 } then { remH: 0; }
 
-		local Size is psz: Size();
+		local Size is psz: ();
 		if { pages:length() == 1 } then {
 			local Constraints is pageC1: Constraints(minW: 0, maxW: remW, minH: 0, maxH: remH):deflate(dw: pad * 2, dh: pad * 2);
 			psz: pages:get(index: 0):measure(c: pageC1);
@@ -249,8 +249,8 @@ Class of Node is TabContainer{
 	replace Function is onArrange(Rect is bounds){
 		syncBarEdge();
 		local Size is bsz: tabBar:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
-		local Rect is barR: Rect();
-		local Rect is contR: Rect();
+		local Rect is barR: ();
+		local Rect is contR: ();
 		if { edge == TabEdge:TOP } then {
 			barR: Rect(x: bounds:x, y: bounds:y, width: bounds:width, height: bsz:height);
 			contR: Rect(x: bounds:x, y: bounds:y + bsz:height, width: bounds:width, height: bounds:height - bsz:height);
@@ -293,7 +293,7 @@ Class of Node is TabContainer{
 		local MaterialEdge is ed: activeTheme:surface:resolvedEdge();
 
 		# Render surface fill/shadow without its edge, then draw edges omitting the inner seam under the active tab
-		local Material is fillOnly: Material(
+		local Material is fillOnly: (
 			name: 'surfaceFillOnly',
 			background: surf:resolvedBackground(),
 			edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: 0.0),

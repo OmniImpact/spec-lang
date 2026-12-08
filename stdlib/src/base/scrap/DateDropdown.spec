@@ -19,8 +19,8 @@ Class of DropdownBase is DateDropdown{
 	DateTime is value: DateTime:now();
 	Boolean is linear: false;
 	String is iconSvg: '';
-	DateSelector is selector: DateSelector();
-	LinearDateSelector is linearSelector: LinearDateSelector();
+	DateSelector is selector: ();
+	LinearDateSelector is linearSelector: ();
 	Function is onChange: local Function(DateTime is _dt){};
 
 	## Initializes a new [DateDropdown] instance with [value].

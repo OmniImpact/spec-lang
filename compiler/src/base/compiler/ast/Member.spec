@@ -82,10 +82,11 @@ Class is Member{
 	Function of Boolean is hasModifier(Keyword is kw){
 		local String is target: kw:value();
 		local Boolean is found: false;
-		while([Int is i: 0], { !found && i < modifiers:length() }, {
+		local Int is i: 0;
+		while { !found && i < modifiers:length() } {
 			if { modifiers:get(index: i) == target } then { found: true; }
 			i++;
-		});
+		}
 		return found;
 	}
 }

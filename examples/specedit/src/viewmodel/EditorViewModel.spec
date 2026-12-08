@@ -14,40 +14,40 @@ Class of BaseViewModel is EditorViewModel{
 		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings, EditorIcons]]
 	];
 
-	EditorModel is model: EditorModel();
+	EditorModel is model: ();
 	Array of EditorModel is documents: Array();
 	Int is activeDocIdx: -1;
-	EditorHost is host: EditorHost();
+	EditorHost is host: ();
 	Boolean is hasHost: false;
-	EditorIcons is icons: EditorIcons();
+	EditorIcons is icons: ();
 
-	TextEmitter is title: TextEmitter(initial: SpecEditStrings:APP_NAME);
-	BoolEmitter is running: BoolEmitter(initial: true);
-	TextEmitter is activeRoute: TextEmitter(initial: SpecEditStrings:ROUTE_WELCOME);
-	BoolEmitter is fileDialogOpen: BoolEmitter(initial: false);
-	BoolEmitter is fileDialogSaveMode: BoolEmitter(initial: false);
-	BoolEmitter is fileDialogDirMode: BoolEmitter(initial: false);
+	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);
+	BoolEmitter is running: (initial: true);
+	TextEmitter is activeRoute: (initial: SpecEditStrings:ROUTE_WELCOME);
+	BoolEmitter is fileDialogOpen: (initial: false);
+	BoolEmitter is fileDialogSaveMode: (initial: false);
+	BoolEmitter is fileDialogDirMode: (initial: false);
 	Boolean is fileDialogPinMode: false;
-	TextEmitter is fileDialogTitle: TextEmitter(initial: SpecEditStrings:FILE_DIALOG_TITLE);
-	TextEmitter is fileDialogSuggestedName: TextEmitter(initial: '');
-	BoolEmitter is wrapEnabled: BoolEmitter(initial: false);
-	BoolEmitter is lineNumbersEnabled: BoolEmitter(initial: false);
-	BoolEmitter is monospaceEnabled: BoolEmitter(initial: true);
-	BoolEmitter is fileTreeEnabled: BoolEmitter(initial: false);
-	TextEmitter is documentText: TextEmitter(initial: '');
-	TextEmitter is activeFilePath: TextEmitter(initial: '');
-	TextEmitter is activeLanguage: TextEmitter(initial: '');
-	TextEmitter is cursorStatus: TextEmitter(initial: '');
-	TextEmitter is syntaxStatus: TextEmitter(initial: '');
-	AboutViewModel is aboutVm: AboutViewModel();
-	ConflictViewModel is conflictVm: ConflictViewModel();
-	SettingsViewModel is settingsVm: SettingsViewModel();
-	FileWatcher is fileWatcher: FileWatcher();
+	TextEmitter is fileDialogTitle: (initial: SpecEditStrings:FILE_DIALOG_TITLE);
+	TextEmitter is fileDialogSuggestedName: (initial: '');
+	BoolEmitter is wrapEnabled: (initial: false);
+	BoolEmitter is lineNumbersEnabled: (initial: false);
+	BoolEmitter is monospaceEnabled: (initial: true);
+	BoolEmitter is fileTreeEnabled: (initial: false);
+	TextEmitter is documentText: (initial: '');
+	TextEmitter is activeFilePath: (initial: '');
+	TextEmitter is activeLanguage: (initial: '');
+	TextEmitter is cursorStatus: (initial: '');
+	TextEmitter is syntaxStatus: (initial: '');
+	AboutViewModel is aboutVm: ();
+	ConflictViewModel is conflictVm: ();
+	SettingsViewModel is settingsVm: ();
+	FileWatcher is fileWatcher: ();
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
 	Boolean is allowMultipleFiles: false;
 	Array of MenuEntry is menuBarMenus: Array();
-	EditorMenuController is menuController: EditorMenuController();
+	EditorMenuController is menuController: ();
 	Boolean is undoHistoryOpen: false;
 
 	## Initializes ViewModel state, loads user settings defaults, and builds the menu toolbar.
@@ -216,10 +216,11 @@ Class of BaseViewModel is EditorViewModel{
 		if { !hasOpenDocument() } then { return 0; }
 		local Array of String is ids: syntaxOptionIds();
 		local String is cur: model:languageOverride;
-		while([Int is i: 0], { i < ids:length() }, {
+		local Int is i: 0;
+		while { i < ids:length() } {
 			if { ids:get(index: i) == cur } then { return i; }
 			i++;
-		});
+		}
 		return 0;
 	}
 
@@ -308,7 +309,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
 	Function is newDocument(){
-		local EditorModel is doc: EditorModel(documentName: SpecEditStrings:UNTITLED, undoLimit: settingsVm:model:undoLimit);
+		local EditorModel is doc: (documentName: SpecEditStrings:UNTITLED, undoLimit: settingsVm:model:undoLimit);
 		documents:add(item: doc);
 		activateDocument(idx: documents:length() - 1);
 	}
@@ -410,12 +411,13 @@ Class of BaseViewModel is EditorViewModel{
 		if { paths:length() == 0 } then { return; }
 		paths:each(action: local Function(String is path){
 			local Int is existingIdx: -1;
-			while([Int is k: 0], { k < documents:length() && existingIdx < 0 }, {
+			local Int is k: 0;
+			while { k < documents:length() && existingIdx < 0 } {
 				if { documents:get(index: k):filePath == path } then {
 					existingIdx: k;
 				}
 				k++;
-			});
+			}
 
 			if { existingIdx >= 0 } then {
 				activateDocument(idx: existingIdx);
@@ -438,7 +440,7 @@ Class of BaseViewModel is EditorViewModel{
 					model:readOnly: false;
 					activateDocument(idx: 0);
 				} else {
-					local EditorModel is doc: EditorModel(documentName: baseName(path: path), undoLimit: settingsVm:model:undoLimit);
+					local EditorModel is doc: (documentName: baseName(path: path), undoLimit: settingsVm:model:undoLimit);
 					doc:filePath: path;
 					doc:text: content;
 					doc:diskText: content;
@@ -717,7 +719,7 @@ Class of BaseViewModel is EditorViewModel{
 	Function is openConflictAsNewTab(){
 		if { !hasOpenDocument() } then { return; }
 		local String is origName: model:documentName;
-		local EditorModel is copyDoc: EditorModel(documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
+		local EditorModel is copyDoc: (documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
 		copyDoc:text: model:text;
 		copyDoc:dirty: true;
 		copyDoc:languageOverride: model:languageOverride;

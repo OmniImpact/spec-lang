@@ -8,7 +8,7 @@ Class is EditorIcons{
 		['base', 'sys', Bundle]
 	];
 
-	Bundle is bundle: Bundle();
+	Bundle is bundle: ();
 	String is appIcon: '';
 	String is chevronDown: '';
 	String is treePlus: '';

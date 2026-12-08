@@ -9,7 +9,7 @@ Class is GameViewModel{
 		['theojack', 'util', HomeStrings]
 	];
 
-	BlackjackGame is game: BlackjackGame();
+	BlackjackGame is game: ();
 	CardStyle is cardStyle: CardStyle:WIREFRAME;
 	Function is onStateChanged: {};
 	Function is onHome: {};

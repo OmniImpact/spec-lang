@@ -9,10 +9,10 @@ Class of Frame is BottomActionBar{
 		['theoedit', 'util', EditorStrings]
 	];
 
-	FocusTarget is saveFocus: FocusTarget();
-	FocusTarget is saveAsFocus: FocusTarget();
-	FocusTarget is openFocus: FocusTarget();
-	FocusTarget is exitFocus: FocusTarget();
+	FocusTarget is saveFocus: ();
+	FocusTarget is saveAsFocus: ();
+	FocusTarget is openFocus: ();
+	FocusTarget is exitFocus: ();
 	Function is onSave: local Function(){};
 	Function is onSaveAs: local Function(){};
 	Function is onOpen: local Function(){};

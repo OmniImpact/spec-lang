@@ -51,7 +51,7 @@ Class of Emitter is EnumEmitter of T{
 
 	## Attaches a typed enum callback as an [EnumCollector] and returns it.
 	Function of EnumCollector of T is collect(Function is onEmit){
-		local EnumCollector of T is c: EnumCollector(onEmit: onEmit);
+		local EnumCollector of T is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}

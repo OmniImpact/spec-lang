@@ -52,7 +52,7 @@ Class of Node is Grid{
 				colWidths:add(item: 0);
 				ci: ci + 1;
 			}
-			local Constraints is freeC: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
+			local Constraints is freeC: (minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is totalH: 0;
 			local Int is r: 0;
@@ -130,7 +130,7 @@ Class of Node is Grid{
 				colWidths:add(item: 0);
 				ci: ci + 1;
 			}
-			local Constraints is freeC: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height);
+			local Constraints is freeC: (minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is r: 0;
 			while { r < rows } {

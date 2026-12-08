@@ -14,7 +14,7 @@ Class is WebSocket{
 		['base', 'sys', as Mem()]
 	];
 
-	local Socket is sock: Socket:init();
+	local Socket is sock: ();
 	local Boolean is isClient: true;
 	local Boolean is open: false;
 

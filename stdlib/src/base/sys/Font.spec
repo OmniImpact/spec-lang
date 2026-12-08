@@ -19,7 +19,7 @@ Class is Font{
 	held Array of Int is cachedFallbackHandles: Array();
 	held Array of String is cachedFallbackPaths: Array();
 	held Array of Int is missingFallbackCps: Array();
-	held SpinLock is fallbackLock: SpinLock();
+	held SpinLock is fallbackLock: ();
 	held Array of Int is cachedGposHandles: Array();
 	held Array of OpenTypeGpos is cachedGposTables: Array();
 
@@ -34,14 +34,14 @@ Class is Font{
 	Int is glyphCacheCap: 0;
 	Int is glyphCacheCount: 0;
 	Int is glyphCacheBytes: 0;
-	Math is math: Math();
+	Math is math: ();
 	Array of Font is fallbacks: Array();
 	Boolean is fallbacksLoaded: false;
 	Boolean is isFallbackFont: false;
 	Int is lastDrawAdvancePx: 0;
-	OpenTypeGpos is gposTable: OpenTypeGpos();
+	OpenTypeGpos is gposTable: ();
 	Boolean is hasGposTable: false;
-	local SpinLock is cacheLock: SpinLock:init();
+	local SpinLock is cacheLock: ();
 
 	local Function of Int is cstrAddr(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -281,7 +281,7 @@ Class is Font{
 		if { !loadMemory(dataAddr: cstrAddr(s: bytes), byteLen: bytes:length()) } then {
 			return false;
 		}
-		local OpenTypeGpos is gpos: OpenTypeGpos();
+		local OpenTypeGpos is gpos: ();
 		if { gpos:parse(fontBytes: bytes) } then {
 			registerGpos(fontHandle: handle, gpos: gpos);
 			gposTable: gpos;
@@ -528,7 +528,7 @@ Class is Font{
 		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: cstrAddr(s: bytes), data_len: bytes:length());
 		if { fh > 0 } then {
 			Font:cachedFallbackHandles:add(item: fh);
-			local OpenTypeGpos is fbGpos: OpenTypeGpos();
+			local OpenTypeGpos is fbGpos: ();
 			if { fbGpos:parse(fontBytes: bytes) } then {
 				registerGpos(fontHandle: fh, gpos: fbGpos);
 			}

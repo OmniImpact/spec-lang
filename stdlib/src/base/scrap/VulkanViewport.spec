@@ -15,21 +15,21 @@ Class of Node is VulkanViewport{
 	Float is widthPt: 180.0;
 	Float is heightPt: 180.0;
 	Boolean is sphereInCube: false;
-	Color is sphereColor: Color(r: 175, g: 178, b: 184);
+	Color is sphereColor: (r: 175, g: 178, b: 184);
 	Float is specularity: 0.55;
 	Float is reflectivity: 0.25;
 	Float is speedMult: 1.0;
 
-	local Vulkan is vk: Vulkan();
+	local Vulkan is vk: ();
 	local Boolean is vkTried: false;
 	local Boolean is vkReady: false;
 	local Int is mvpAddr: 0;
 	local Int is outBufAddr: 0;
 	local Int is outBufBytes: 0;
-	local CubeMesh is cube: CubeMesh();
-	local CubeMesh is roomCube: CubeMesh(inward: true);
+	local CubeMesh is cube: ();
+	local CubeMesh is roomCube: (inward: true);
 	local Int is roomVert36Addr: 0;
-	local SphereMesh is sphere: SphereMesh();
+	local SphereMesh is sphere: ();
 	local Float is rotY: 0.4;
 	local Float is rotX: 0.35;
 	local Int is lastTickMs: 0;
@@ -100,8 +100,8 @@ Class of Node is VulkanViewport{
 	local Function is ensureVulkan(Int is w, Int is h){
 		if { vkTried } then { return; }
 		vkTried: true;
-		local SpirvBuilder is vertSpv: SpirvBuilder();
-		local SpirvBuilder is fragSpv: SpirvBuilder();
+		local SpirvBuilder is vertSpv: ();
+		local SpirvBuilder is fragSpv: ();
 		if { sphereInCube } then {
 			vertSpv:buildLitReflectVertexShader();
 			fragSpv:buildLitReflectFragmentShader();

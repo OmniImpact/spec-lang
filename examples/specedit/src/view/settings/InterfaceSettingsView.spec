@@ -10,7 +10,7 @@ Class of BaseView is InterfaceSettingsView{
 		['specedit', 'viewmodel', SettingsViewModel]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
+	SettingsViewModel is vm: ();
 
 	Function of Node is build(){
 		Column(

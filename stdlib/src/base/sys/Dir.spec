@@ -143,7 +143,7 @@ Class is Dir{
 
 	## Queries full metadata (`size`, `modifiedNs`, `createdNs`, `ownerUid`/`ownerName`, etc.) for [path].
 	Function of FileInfo is fileInfo(String is path){
-		local FileInfo is info: FileInfo(path: path);
+		local FileInfo is info: (path: path);
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return info; }
 		local Int is buf: Mem:alloc(bytes: 64);

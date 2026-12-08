@@ -11,7 +11,7 @@ Class of BaseView is AppearanceSettingsView{
 		['specedit', 'view', 'settings', [ThemeScaleSection, TypographySection]]
 	];
 
-	SettingsViewModel is vm: SettingsViewModel();
+	SettingsViewModel is vm: ();
 
 	Function of Node is build(){
 		Column(

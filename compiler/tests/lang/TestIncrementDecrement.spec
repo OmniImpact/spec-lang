@@ -52,28 +52,22 @@ Class of SpecUnitTest is TestIncrementDecrement{
 	## Case 3: while-loop iteration with increment.
 	Function is testWhileLoopWithIncrement(){
 		local Int is sum: 0;
-		Loops(
-			[Int is i: 0],
-			evaluate: { i < 5 },
-			iterate: {
-				sum: sum + i;
-				i++;
-			}
-		);
+		local Int is i: 0;
+		while { i < 5 } {
+			sum: sum + i;
+			i++;
+		}
 		Assert:areEqualInt(10, sum);
 	}
 
 	## Case 4: while loop with decrement.
 	Function is testWhileLoopWithDecrement(){
 		local Int is steps: 0;
-		Loops(
-			[Int is n: 5],
-			evaluate: { n > 0 },
-			iterate: {
-				steps++;
-				n--;
-			}
-		);
+		local Int is n: 5;
+		while { n > 0 } {
+			steps++;
+			n--;
+		}
 		Assert:areEqualInt(5, steps);
 	}
 

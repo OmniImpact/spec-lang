@@ -21,7 +21,7 @@ Class of LintRule is UnusedLocalRule{
 	}
 
 	local Function is markExprReads(Expression is expr, Map of String is reads){
-		match(on: expr, when: [
+		match expr when [
 			Expression:Ident: local Function(String is n){
 				reads:set(key: n, value: '1');
 			},
@@ -97,17 +97,17 @@ Class of LintRule is UnusedLocalRule{
 					si++;
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is markStmtReads(Statement is stmt, Map of String is reads){
-		match(on: stmt, when: [
+		match stmt when [
 			Statement:VarDecl: local Function([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 				if { hi } then { markExprReads(expr: ie, reads: reads); }
 			},
 			Statement:Assign: local Function(Expression is lhs, Expression is rhs){
 				# Only count rhs (and non-bare lhs targets like arr[i] or obj:field).
-				match(on: lhs, when: [
+				match lhs when [
 					Expression:Ident: local Function(String is _n){},
 					Expression:Path: local Function([String] is segs){
 						if { segs:length() > 1 } then {
@@ -119,7 +119,7 @@ Class of LintRule is UnusedLocalRule{
 						markExprReads(expr: t, reads: reads);
 						markExprReads(expr: idx, reads: reads);
 					}
-				], default: {});
+				] default {}
 				markExprReads(expr: rhs, reads: reads);
 			},
 			Statement:Expr: local Function(Expression is e){
@@ -135,20 +135,20 @@ Class of LintRule is UnusedLocalRule{
 					fi++;
 				}
 			}
-		], default: {});
+		] default {}
 	}
 
 	local Function is collectDeclStmts([Statement] is stmts, [String] is declNames, [Int] is declLines){
 		local Int is si: 0;
 		while { si < stmts:length() } {
-			match(on: stmts:get(index: si), when: [
+			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is _ie, Boolean is _hi){
 					if { !vn:startsWith(prefix: '_') } then {
 						declNames:push(item: vn);
 						declLines:push(item: stmts:get(index: si):line);
 					}
 				}
-			], default: {});
+			] default {}
 			si++;
 		}
 	}

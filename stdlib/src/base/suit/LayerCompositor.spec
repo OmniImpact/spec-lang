@@ -9,9 +9,9 @@ Class is LayerCompositor{
 		['base', 'suit', LayerBuffer]
 	];
 
-	LayerBuffer is uiLayer: LayerBuffer(transparent: false);
-	LayerBuffer is vulkanLayer: LayerBuffer(visible: false, transparent: false);
-	LayerBuffer is overlayLayer: LayerBuffer(visible: false, transparent: true);
+	LayerBuffer is uiLayer: (transparent: false);
+	LayerBuffer is vulkanLayer: (visible: false, transparent: false);
+	LayerBuffer is overlayLayer: (visible: false, transparent: true);
 
 	local Int is lastUiGen: -1;
 	local Int is lastVkGen: -1;

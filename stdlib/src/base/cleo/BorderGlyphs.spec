@@ -26,7 +26,7 @@ Class is BorderGlyphs{
 
 	## Computes/returns for style (`BorderGlyphs`) from [style].
 	Function of BorderGlyphs is forStyle(BorderStyle is style){
-		local BorderGlyphs is g: BorderGlyphs:init();
+		local BorderGlyphs is g: ();
 		if { style == BorderStyle:ASCII } then {
 			g:topLeft: '+';  g:top: '-';  g:topRight: '+';
 			g:left: '|';                  g:right: '|';

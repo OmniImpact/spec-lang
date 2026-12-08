@@ -178,7 +178,7 @@ Class is App{
 		);
 	}
 
-	Function is testLoopVarsRequireLiterals(){
+	Function is testLoopVarsSyntaxRejected(){
 		Assert:compilerRejects(
 			source: '''
 Class is App{
@@ -186,13 +186,11 @@ Class is App{
 		['base', 'sys', as Loops()]
 	];
 	replace Function is init(Map of String is args){
-		local Function of Boolean is cond: local Function of Boolean(){ return true; };
-		local Function is body: local Function(){};
-		while([Int is i: 0], cond, body);
+		while([Int is i: 0], { i < 5 }, { i++; });
 	}
 }
 ''',
-			expect: 'requires inline literal closures'
+			expect: "Undefined identifier 'i'"
 		);
 	}
 

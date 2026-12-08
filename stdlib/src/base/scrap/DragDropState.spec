@@ -10,7 +10,7 @@ Class is DragDropState{
 		['base', 'suit', 'layout', [Rect, Scale]]
 	];
 
-	held DragDropState is shared: DragDropState();
+	held DragDropState is shared: ();
 
 	Boolean is active: false;
 	String is payload: '';
@@ -18,7 +18,7 @@ Class is DragDropState{
 	Int is ptrX: -1;
 	Int is ptrY: -1;
 	Boolean is dropAccepted: false;
-	Rect is dropBounds: Rect();
+	Rect is dropBounds: ();
 	Function is activeDropHandler: local Function(String is _payload){};
 
 	## Executes begin drag with [payload], [label], [x], [y].
@@ -91,7 +91,7 @@ Class is DragDropState{
 			theme:accent:resolvedBackground():fill:baseColorA()
 		}, { ed:color });
 		local Float is edgeThick: if({ ed:thicknessPt > 0.0 }, { ed:thicknessPt }, { 1.0 });
-		local Material is badgeMat: Material(
+		local Material is badgeMat: (
 			name: 'dragBadge',
 			background: btn:resolvedBackground(),
 			edge: MaterialEdge(style: ed:style, thicknessPt: edgeThick, color: borderCol, cornerRadiusPt: ed:cornerRadiusPt),

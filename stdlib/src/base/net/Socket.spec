@@ -46,7 +46,7 @@ Class is Socket{
 		Int is timeoutMs: 5000,
 		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
 	){
-		local Socket is s: Socket:init();
+		local Socket is s: ();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_connect(host_cstr: s:cstrAddr(s: host), port: port, timeout_ms: timeoutMs);
 		if { fd >= 0 } then {
 			s:descriptor: fd;
@@ -71,7 +71,7 @@ Class is Socket{
 		Int is backlog: 128,
 		Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }
 	){
-		local Socket is s: Socket:init();
+		local Socket is s: ();
 		local Int is fd: base:sysinternal:Socket:pal_tcp_listen(host_cstr: s:cstrAddr(s: host), port: port, backlog: backlog);
 		if { fd >= 0 } then {
 			s:descriptor: fd;
@@ -88,7 +88,7 @@ Class is Socket{
 	## (`SpecError of NetError`).
 	## @return: Connected client Socket instance.
 	Function of Socket is accept(Function is onError: local Function(SpecError of NetError is error){ :raiseError(error: error); }){
-		local Socket is client: Socket:init();
+		local Socket is client: ();
 		local Int is clientFd: base:sysinternal:Socket:pal_socket_accept(fd: descriptor);
 		if { clientFd >= 0 } then {
 			client:descriptor: clientFd;

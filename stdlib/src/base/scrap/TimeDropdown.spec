@@ -17,7 +17,7 @@ Class of DropdownBase is TimeDropdown{
 	DateTime is value: DateTime:now();
 	Boolean is use24Hour: false;
 	Boolean is showSeconds: false;
-	TimeSelector is selector: TimeSelector();
+	TimeSelector is selector: ();
 	Function is onChange: local Function(DateTime is _dt){};
 
 	## Initializes a new [TimeDropdown] instance with [value].

@@ -41,7 +41,7 @@ Class is ServerConfig{
 	Function of SiteConfig is addDirectory(String is name, String is directory, Int is port: 0, Boolean is enabled: true){
 		local Int is chosenPort: if({ port > 0 && !isPortUsed(port: port, enabledOnly: false) }, { port }, { nextAvailablePort() });
 		local String is cleanName: if({ name:trim() != '' }, { name:trim() }, { "Site {{sites:length() + 1}}" });
-		local SiteConfig is site: SiteConfig(name: cleanName, directory: directory, port: chosenPort, enabled: enabled);
+		local SiteConfig is site: (name: cleanName, directory: directory, port: chosenPort, enabled: enabled);
 		sites:push(item: site);
 		return site;
 	}
@@ -73,7 +73,7 @@ Class is ServerConfig{
 	}
 
 	Function of ServerConfig is loadFromJson(String is jsonText){
-		local ServerConfig is cfg: ServerConfig();
+		local ServerConfig is cfg: ();
 		local Map of Any is root: parseObjectText(text: jsonText);
 		if { !root:has(key: 'sites') } then { return cfg; }
 		local Array of Any is rawSites: getArray(obj: root, key: 'sites', default: Array());

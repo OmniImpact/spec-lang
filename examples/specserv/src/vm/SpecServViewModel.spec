@@ -11,8 +11,8 @@ Class is SpecServViewModel{
 		['base', 'sys', [as Dir(), as File()]]
 	];
 
-	ServerConfig is config: ServerConfig();
-	ServerControlClient is control: ServerControlClient();
+	ServerConfig is config: ();
+	ServerControlClient is control: ();
 	String is configPath: 'specserv.json';
 	Int is selectedIndex: -1;
 	Boolean is serversRunning: false;
@@ -27,7 +27,7 @@ Class is SpecServViewModel{
 
 	Boolean is allowThreads: false;
 
-	SpecServHost is host: SpecServHost();
+	SpecServHost is host: ();
 	Function is onQuit: {};
 
 	replace Function is init(Boolean is allowThreads: false, String is configPath: 'specserv.json', Function is onQuit: {}){
@@ -62,7 +62,7 @@ Class is SpecServViewModel{
 
 	## Releases the bound [SpecServHost] to break the view-model/frame reference cycle.
 	Function is unbindHost(){
-		:host: SpecServHost();
+		host: SpecServHost();
 	}
 
 	local Function is appendLog(String is line){

@@ -77,7 +77,7 @@ Class is CubeMesh{
 	}
 
 	local Function is pushVertex(Float is x, Float is y, Float is z, Float is r, Float is g, Float is b){
-		local Vulkan is vk: Vulkan();
+		local Vulkan is vk: ();
 		vk:packF32(dstAddr: vertAddr, byteOffset: vCursor, val: x);
 		vk:packF32(dstAddr: vertAddr, byteOffset: vCursor + 4, val: y);
 		vk:packF32(dstAddr: vertAddr, byteOffset: vCursor + 8, val: z);

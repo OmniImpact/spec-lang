@@ -35,9 +35,11 @@ Class is CleoSelectorView{
 			fgColor: ansi(code: 252)
 		);
 		local Int is total: vm:states:length();
-		while([Int is i: 0], { i < total }, {
+		local Int is i: 0;
+		while { i < total } {
 			local String is row: '';
-			while([Int is col: 0], { col < 5 && i + col < total }, {
+			local Int is col: 0;
+			while { col < 5 && i + col < total } {
 				local Int is idx: i + col;
 				local StateGroup is st: vm:states:get(index: idx);
 				local Int is num: idx + 1;
@@ -45,10 +47,10 @@ Class is CleoSelectorView{
 				local String is cell: "{{numPad}}. {{st:code}}";
 				if { col > 0 } then { row: "{{row}}    {{cell}}"; } else { row: "  {{cell}}"; }
 				col++;
-			});
+			}
 			sec:addLine(text: row, color: ansi(code: 195));
 			i: i + 5;
-		});
+		}
 		ui:flushFinal();
 
 		local StateGroup is defState: vm:selectedState();

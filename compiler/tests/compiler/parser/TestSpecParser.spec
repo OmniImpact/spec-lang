@@ -35,10 +35,11 @@ Class of SpecUnitTest is TestSpecParser{
 		local ProgramNode is prog: p:parseProgram();
 		local Array of String is msgs: Array();
 		local [Error] is pErrs: p:getErrors();
-		while([Int is pei: 0], { pei < pErrs:length() }, {
+		local Int is pei: 0;
+		while { pei < pErrs:length() } {
 			msgs:add(item: pErrs:get(index: pei):getMessage());
 			pei++;
-		});
+		}
 		return msgs;
 	}
 

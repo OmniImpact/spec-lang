@@ -22,7 +22,7 @@ Class of LintRule is LineLengthRule{
 
 	replace Function is checkSource(String is source, [LintIssue] is issues){
 		local Array of String is lines: source:lines();
-		local SourceMasker is masker: SourceMasker();
+		local SourceMasker is masker: ();
 		local Int is li: 0;
 		while { li < lines:length() } {
 			local String is raw: lines:get(index: li);

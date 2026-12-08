@@ -67,7 +67,7 @@ Class is HttpRequestParser{
 	}
 
 	Function of HttpRequestParser is parse(String is rawHead, String is bodyText: ''){
-		local HttpRequestParser is req: HttpRequestParser();
+		local HttpRequestParser is req: ();
 		local Int is firstCrlf: rawHead:indexOf(search: "\r\n", default: -1);
 		local String is reqLine: if({ firstCrlf >= 0 }, { rawHead:substring(start: 0, end: firstCrlf) }, { rawHead });
 		local Array of String is parts: reqLine:trim():split(delimiter: ' ');

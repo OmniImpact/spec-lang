@@ -23,7 +23,7 @@ Class is IrHeldAndLazyBuilder{
 		local IrType is hty: b:irTypeFor(specType: m:memberType:name);
 		if { hty == IrType:Void } then { hty: IrType:Ptr; }
 		local String is fnName: "{{sname}}_{{m:name}}__ensure";
-		local IrFunction is fn: IrFunction(name: fnName, retType: hty);
+		local IrFunction is fn: (name: fnName, retType: hty);
 		fn:sourceFile: b:currentSourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;
@@ -149,7 +149,7 @@ Class is IrHeldAndLazyBuilder{
 		local IrType is fty: st:fieldTypes:get(index: valIdx);
 		local Boolean is fIsArc: st:fieldIsArc:get(index: valIdx);
 		local String is fnName: "{{sname}}_{{m:name}}__lazy_init";
-		local IrFunction is fn: IrFunction(name: fnName, retType: fty);
+		local IrFunction is fn: (name: fnName, retType: fty);
 		fn:sourceFile: cls:sourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;
@@ -370,7 +370,7 @@ Class is IrHeldAndLazyBuilder{
 
 	local Function is buildHeldMissingFn(String is rSym, IrType is resTy){
 		# 1. Missing callback: static void* missing(void* env)
-		local IrFunction is missFn: IrFunction(name: rSym . '_held_missing_fn', retType: resTy);
+		local IrFunction is missFn: (name: rSym . '_held_missing_fn', retType: resTy);
 		missFn:addParam(name: '%env', ty: IrType:Ptr);
 		local IrBlock is mEntry: missFn:addBlock(label: 'entry');
 		b:curFn: missFn;
@@ -409,7 +409,7 @@ Class is IrHeldAndLazyBuilder{
 		# 2. Cache global + resolver wrapper: rSym_held_resolve(ptr %p_name)
 		local String is cacheGlob: '.held_cache.' . rSym;
 		b:mod:addGlobal(name: cacheGlob, ty: IrType:Ptr, initVal: 'null');
-		local IrFunction is fn: IrFunction(name: rSym . '_held_resolve', retType: resTy);
+		local IrFunction is fn: (name: rSym . '_held_resolve', retType: resTy);
 		fn:addParam(name: '%p_name', ty: IrType:Ptr);
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
@@ -505,7 +505,7 @@ Class is IrHeldAndLazyBuilder{
 
 	Function of Boolean is isLazyCallExpr(Expression is expr){
 		local Boolean is res: false;
-		match(on: expr, when: [
+		match expr when [
 			Expression:Call: local Function(CallData is call){
 				if { call:args:length() >= 1 } then {
 					local Boolean is isLazyProv: call:bareProvider == 'Lazy' || call:bareProvider:endsWith(suffix: ':Lazy');
@@ -513,18 +513,18 @@ Class is IrHeldAndLazyBuilder{
 						res: true;
 					}
 					if { call:name == 'eval' } then {
-						match(on: call:target, when: [
+						match call:target when [
 							Expression:Path: local Function([String] is segs){
 								local Int is n: segs:length();
 								if { n >= 2 && segs:get(index: n - 1) == 'Lazy' && segs:get(index: n - 2) == 'sysinternal' } then {
 									res: true;
 								}
 							}
-						], default: {});
+						] default {}
 					}
 				}
 			}
-		], default: {});
+		] default {}
 		return res;
 	}
 
@@ -557,7 +557,7 @@ Class is IrHeldAndLazyBuilder{
 		b:inlineReturnEndLbl: endLbl;
 		b:inlineReturnTy: resTy;
 
-		match(on: blkExpr, when: [
+		match blkExpr when [
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				b:pushScope();
 				local Int is lastIdx: bd:length() - 1;
@@ -568,7 +568,7 @@ Class is IrHeldAndLazyBuilder{
 				}
 				if { lastIdx >= 0 && !b:blkTerminated } then {
 					local Statement is lastStmt: bd:get(index: lastIdx);
-					match(on: lastStmt, when: [
+					match lastStmt when [
 						Statement:Expr: local Function(Expression is es){
 							local IrType is ety: b:irTypeForSem(st: es:getSemType());
 							local String is ev: b:lowerExpr(expr: es);
@@ -587,13 +587,13 @@ Class is IrHeldAndLazyBuilder{
 								}
 							}
 						}
-					], default: {
+					] default {
 						b:lowerStmt(stmt: lastStmt);
-					});
+					}
 				}
 				b:popScope();
 			}
-		], default: {
+		] default {
 			local String is cObj: b:lowerExpr(expr: blkExpr);
 			local String is fnPtrAddr: b:nextTmp();
 			b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cObj, structName: 'SpecClosure', fieldIndex: 0));
@@ -606,7 +606,7 @@ Class is IrHeldAndLazyBuilder{
 			local String is callDst: b:nextTmp();
 			b:emit(inst: IrInst:IndirectCall(dst: callDst, hasDst: true, retType: resTy, fnPtr: fnPtrVal, argTypes: [IrType:Ptr], args: [envVal]));
 			b:emit(inst: IrInst:Store(slot: resSlot, val: callDst, ty: resTy));
-		});
+		}
 
 		b:inlineReturnSlot: prevRetSlot;
 		b:inlineReturnEndLbl: prevRetEnd;

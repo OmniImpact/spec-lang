@@ -11,22 +11,12 @@ Class of SpecUnitTest is TestStitchWidgets{
 		['base', 'scrap', TabEdge],
 		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter, IntEmitter, FloatEmitter]],
 		['base', 'stitch', [
-			Accordion, Badge, Bar, Button, Checkbox,
-			ColorDropdown, ColorSelector, ColorSwatchDropdown, ColorSwatchHistory,
-			DateDropdown, DateSelector, DecoratedTextInput, Draggable, DropTarget,
-			DropdownBase, Icon, ImageSvg, Label, Line, LinearDateSelector,
-			MenuBar, MenuContext, MenuDropdown, MouseFollow, NumberInput,
-			Panel, ProgressBar, RadioButton, RadioGroup, ScrollView,
-			Section, SectionH, SectionV, SelectDropdown, Slider, Spinner,
-			SuitView, Switch, TabBar, TabContainer, TextArea, TextCursor,
-			TextInput, TimeDropdown, TimeSelector, Tooltip, Triangle,
-			VulkanViewport
 		]]
 	];
 
 	Function is testCheckboxAutoBindsBoolEmitter(){
-		local BoolEmitter is be: BoolEmitter(initial: false);
-		local Checkbox is cb: Checkbox(checked: be, label: 'Enable');
+		local BoolEmitter is be: (initial: false);
+		local Checkbox is cb: (checked: be, label: 'Enable');
 		Assert:isFalse(cb:checked);
 
 		be:emit(value: true);
@@ -34,11 +24,11 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testFloatEmitterWidgets(){
-		local FloatEmitter is fe: FloatEmitter(initial: 0.25);
-		local ProgressBar is pb: ProgressBar(value: fe);
-		local Slider is sl: Slider(value: fe);
-		local NumberInput is ni: NumberInput(value: fe);
-		local Spinner is sp: Spinner(progress: fe);
+		local FloatEmitter is fe: (initial: 0.25);
+		local ProgressBar is pb: (value: fe);
+		local Slider is sl: (value: fe);
+		local NumberInput is ni: (value: fe);
+		local Spinner is sp: (progress: fe);
 
 		Assert:isTrue(pb:value > 0.2 && pb:value < 0.3);
 		Assert:isTrue(sl:value > 0.2 && sl:value < 0.3);
@@ -53,12 +43,12 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testTextEmitterWidgets(){
-		local TextEmitter is te: TextEmitter(initial: 'init');
-		local Badge is b: Badge(text: te);
-		local Bar is bar: Bar(leftText: te);
-		local TextInput is ti: TextInput(text: te);
-		local TextArea is ta: TextArea(text: te);
-		local Icon is ic: Icon(svg: te);
+		local TextEmitter is te: (initial: 'init');
+		local Badge is b: (text: te);
+		local Bar is bar: (leftText: te);
+		local TextInput is ti: (text: te);
+		local TextArea is ta: (text: te);
+		local Icon is ic: (svg: te);
 
 		Assert:areEqualString(b:text, 'init');
 		Assert:areEqualString(bar:leftText, 'init');
@@ -75,14 +65,14 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testIntEmitterWidgets(){
-		local IntEmitter is ie: IntEmitter(initial: 0);
+		local IntEmitter is ie: (initial: 0);
 		local Array of String is opts: Array();
 		opts:add(item: 'One');
 		opts:add(item: 'Two');
 
-		local SelectDropdown is sd: SelectDropdown(options: opts, selectedIndex: ie);
-		local RadioGroup is rg: RadioGroup(options: opts, selectedIndex: ie);
-		local TabBar is tb: TabBar(tabs: opts, selectedIndex: ie);
+		local SelectDropdown is sd: (options: opts, selectedIndex: ie);
+		local RadioGroup is rg: (options: opts, selectedIndex: ie);
+		local TabBar is tb: (tabs: opts, selectedIndex: ie);
 
 		Assert:areEqualInt(sd:selectedIndex, 0);
 		Assert:areEqualInt(rg:selectedIndex, 0);
@@ -95,12 +85,12 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testBoolEmitterWidgets(){
-		local BoolEmitter is be: BoolEmitter(initial: false);
-		local Switch is sw: Switch(checked: be);
-		local RadioButton is rb: RadioButton(selected: be);
-		local Line is ln: Line(visible: be);
-		local Triangle is tr: Triangle(visible: be);
-		local Panel is pn: Panel(visible: be);
+		local BoolEmitter is be: (initial: false);
+		local Switch is sw: (checked: be);
+		local RadioButton is rb: (selected: be);
+		local Line is ln: (visible: be);
+		local Triangle is tr: (visible: be);
+		local Panel is pn: (visible: be);
 
 		Assert:isFalse(sw:checked);
 		Assert:isFalse(rb:selected);
@@ -117,11 +107,11 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testMultiEmitterUnionProps(){
-		local TextEmitter is lblEm: TextEmitter(initial: 'Run');
-		local BoolEmitter is enEm: BoolEmitter(initial: true);
-		local BoolEmitter is visEm: BoolEmitter(initial: true);
-		local TextEmitter is tipEm: TextEmitter(initial: 'Start');
-		local Button is btn: Button(label: lblEm, enabled: enEm, visible: visEm, tooltip: tipEm);
+		local TextEmitter is lblEm: (initial: 'Run');
+		local BoolEmitter is enEm: (initial: true);
+		local BoolEmitter is visEm: (initial: true);
+		local TextEmitter is tipEm: (initial: 'Start');
+		local Button is btn: (label: lblEm, enabled: enEm, visible: visEm, tooltip: tipEm);
 
 		Assert:areEqualString(btn:label, 'Run');
 		Assert:isTrue(btn:enabled);
@@ -138,10 +128,10 @@ Class of SpecUnitTest is TestStitchWidgets{
 		Assert:isFalse(btn:visible);
 		Assert:areEqualString(btn:tooltip, 'Halt');
 
-		local FloatEmitter is valEm: FloatEmitter(initial: 0.25);
-		local TextEmitter is barLblEm: TextEmitter(initial: 'Loading');
-		local BoolEmitter is indEm: BoolEmitter(initial: false);
-		local ProgressBar is pb: ProgressBar(value: valEm, label: barLblEm, indeterminate: indEm, showLabel: true);
+		local FloatEmitter is valEm: (initial: 0.25);
+		local TextEmitter is barLblEm: (initial: 'Loading');
+		local BoolEmitter is indEm: (initial: false);
+		local ProgressBar is pb: (value: valEm, label: barLblEm, indeterminate: indEm, showLabel: true);
 
 		Assert:isTrue(pb:value > 0.2 && pb:value < 0.3);
 		Assert:areEqualString(pb:label, 'Loading');
@@ -155,9 +145,9 @@ Class of SpecUnitTest is TestStitchWidgets{
 		Assert:areEqualString(pb:label, 'Almost done');
 		Assert:isTrue(pb:indeterminate);
 
-		local TextEmitter is leftEm: TextEmitter(initial: 'L1');
-		local TextEmitter is rightEm: TextEmitter(initial: 'R1');
-		local Bar is bar: Bar(leftText: leftEm, rightText: rightEm);
+		local TextEmitter is leftEm: (initial: 'L1');
+		local TextEmitter is rightEm: (initial: 'R1');
+		local Bar is bar: (leftText: leftEm, rightText: rightEm);
 		Assert:areEqualString(bar:leftText, 'L1');
 		Assert:areEqualString(bar:rightText, 'R1');
 		leftEm:emit(value: 'L2');
@@ -167,26 +157,26 @@ Class of SpecUnitTest is TestStitchWidgets{
 	}
 
 	Function is testEnumEmitterWidgets(){
-		local EnumEmitter of TextStyle is styleEm: EnumEmitter(initial: TextStyle:BODY);
-		local Label is lbl: Label(text: 'Hello', style: styleEm, useTextStyle: true);
+		local EnumEmitter of TextStyle is styleEm: (initial: TextStyle:BODY);
+		local Label is lbl: (text: 'Hello', style: styleEm, useTextStyle: true);
 		Assert:isTrue(lbl:style == TextStyle:BODY);
 		styleEm:emit(value: TextStyle:H1);
 		Assert:isTrue(lbl:style == TextStyle:H1);
 
-		local EnumEmitter of StrokeStyle is strokeEm: EnumEmitter(initial: StrokeStyle:SINGLE);
-		local Line is ln: Line(style: strokeEm);
+		local EnumEmitter of StrokeStyle is strokeEm: (initial: StrokeStyle:SINGLE);
+		local Line is ln: (style: strokeEm);
 		Assert:isTrue(ln:style == StrokeStyle:SINGLE);
 		strokeEm:emit(value: StrokeStyle:DOTTED);
 		Assert:isTrue(ln:style == StrokeStyle:DOTTED);
 
-		local EnumEmitter of Axis is axisEm: EnumEmitter(initial: Axis:HORIZONTAL);
-		local TabBar is tb: TabBar(axis: axisEm);
+		local EnumEmitter of Axis is axisEm: (initial: Axis:HORIZONTAL);
+		local TabBar is tb: (axis: axisEm);
 		Assert:isTrue(tb:axis == Axis:HORIZONTAL);
 		axisEm:emit(value: Axis:VERTICAL);
 		Assert:isTrue(tb:axis == Axis:VERTICAL);
 
-		local EnumEmitter of TabEdge is edgeEm: EnumEmitter(initial: TabEdge:TOP);
-		local TabContainer is tc: TabContainer(edge: edgeEm);
+		local EnumEmitter of TabEdge is edgeEm: (initial: TabEdge:TOP);
+		local TabContainer is tc: (edge: edgeEm);
 		Assert:isTrue(tc:edge == TabEdge:TOP);
 		edgeEm:emit(value: TabEdge:BOTTOM);
 		Assert:isTrue(tc:edge == TabEdge:BOTTOM);

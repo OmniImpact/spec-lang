@@ -45,7 +45,7 @@ Class is BuildRunner{
 		Boolean is debug: false,
 		Boolean is quiet: false
 	){
-		local BuildResult is res: BuildResult();
+		local BuildResult is res: ();
 		local BuildManifest is m: BuildManifest():load(path: manifestPath);
 		res:manifest: m;
 		if { !m:ok } then {

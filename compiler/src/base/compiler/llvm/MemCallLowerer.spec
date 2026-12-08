@@ -26,12 +26,12 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		if { !isFloorTarget(call: call, domain: 'Mem') } then { return false; }
 		local Int is argc: call:args:length();
 		local Boolean is ok: false;
-		match(on: call:name, when: [
+		match call:name when [
 			['init', 'classRegistryAddr', 'classRegistryCount', 'heldRegistryAddr', 'visitRegistryAddr', 'visitRegistryCount', 'arcPruneStateAddr', 'slabAlloc', 'isMultithreaded']: { ok: true; },
 			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'scalarToAny', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64']: { ok: true; },
 			['realloc', 'vmFree', 'strFromBytes', 'loadI64', 'loadI32', 'loadU32', 'loadS32', 'loadByte', 'loadPtr', 'loadF64', 'atomicStoreI32', 'atomicAddI32', 'atomicSubI32', 'atomicStoreI64', 'atomicAddI64', 'callDestroy', 'callVisitArc', 'callVisitCb', 'tlsSetI64', 'randomBytes']: { ok: argc >= 2; },
 			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64', 'callVisit']: { ok: argc >= 3; }
-		]);
+		]
 		return ok;
 	}
 
@@ -63,7 +63,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		local Array of String is ns: b:currentClassInfo:namespaceSegments();
 		if { ns:length() >= 2 && ns:get(index: 0) == 'base' && ns:get(index: 1) == 'sysinternal' } then { return true; }
 		local Boolean is isPathInternal: false;
-		match(on: call:target, when: [
+		match call:target when [
 			Expression:Path: local Function([String] is segs){
 				local Int is n: segs:length();
 				if { n >= 2 && segs:get(index: n - 1) == 'Mem' && segs:get(index: n - 2) == 'sysinternal' } then {
@@ -71,7 +71,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 				}
 			},
 			else: {}
-		]);
+		]
 		return isPathInternal;
 	}
 

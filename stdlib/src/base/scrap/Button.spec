@@ -198,7 +198,7 @@ Class of Node is Button{
 			}
 			return;
 		}
-		local Material is fillOnly: Material(
+		local Material is fillOnly: (
 			name: 'segBtnFill',
 			background: btn:resolvedBackground(),
 			edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, cornerRadiusPt: 0.0),

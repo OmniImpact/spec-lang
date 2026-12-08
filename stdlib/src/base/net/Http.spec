@@ -110,7 +110,7 @@ Class is Http{
 			}
 		}
 
-		local HttpResponse is resp: HttpResponse(status: status, statusText: statusText, body: '');
+		local HttpResponse is resp: (status: status, statusText: statusText, body: '');
 		local Int is li: 1;
 		while { li < lines:length() } {
 			local String is ln: lines:get(index: li, default: '');
@@ -141,7 +141,7 @@ Class is Http{
 
 	local Function of String is exchangeOnce(Url is u, String is rawReq, Int is timeoutMs, Array of SpecError of HttpError is errOut){
 		if { u:isHttps() } then {
-			local TlsClient is tls: TlsClient();
+			local TlsClient is tls: ();
 			local String is tlsErr: '';
 			if { !tls:connect(host: u:host, port: u:port, timeoutMs: timeoutMs, onError: local Function(SpecError of TlsError is e){
 				tlsErr: e:description;
@@ -189,7 +189,7 @@ Class is Http{
 		local Url is curUrl: Url:parse(raw: req:url);
 		local HttpRequest is curReq: req;
 		local Int is hops: 0;
-		local HttpResponse is resp: HttpResponse(status: 0, body: '');
+		local HttpResponse is resp: (status: 0, body: '');
 		local Array of SpecError of HttpError is errOut: Array();
 
 		while { hops <= req:maxRedirects } local Function of Boolean(){
@@ -243,7 +243,7 @@ Class is Http{
 		Function is onSuccess: local Function(HttpResponse is _r){},
 		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }
 	){
-		local ReadOnly of HttpRequest is roReq: ReadOnly(value: request);
+		local ReadOnly of HttpRequest is roReq: (value: request);
 		return scope:spawn(task: local Function of HttpResponse(){
 			return sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
 		});
@@ -259,7 +259,7 @@ Class is Http{
 		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
 		String is userAgent: 'SpecNet/0.1'
 	){
-		local HttpRequest is req: HttpRequest(method: 'GET', url: url);
+		local HttpRequest is req: (method: 'GET', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
 	}
@@ -276,7 +276,7 @@ Class is Http{
 		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
 		String is userAgent: 'SpecNet/0.1'
 	){
-		local HttpRequest is req: HttpRequest(method: 'POST', url: url);
+		local HttpRequest is req: (method: 'POST', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);
 		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);

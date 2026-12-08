@@ -6,23 +6,12 @@ Class of SpecUnitTest is TestCleo{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner],
 		['specunit', as Assert()],
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
-		['base', 'cleo', CleoColor],
+		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, CleoText, CleoImage, BorderStyle, BorderGlyphs, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', CleoWidth],
 		['base', 'cleo', as CleoWidth()],
-		['base', 'cleo', CleoText],
 		['base', 'cleo', as CleoText()],
-		['base', 'cleo', CleoImage],
-		['base', 'cleo', BorderStyle],
-		['base', 'cleo', BorderGlyphs],
 		['base', 'cleo', as BorderGlyphs()],
-		['base', 'cleo', ThrobberShape],
-		['base', 'cleo', ThrobberEffect],
-		['base', 'cleo', TitlePlacement],
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Loops()]
@@ -67,7 +56,7 @@ Class of SpecUnitTest is TestCleo{
 		local BorderGlyphs is none: BorderGlyphs:forStyle(style: BorderStyle:NONE);
 		Assert:areEqualString('', none:topLeft);
 
-		local Cleo is noBorderOut: Cleo:init(
+		local Cleo is noBorderOut: (
 			width: CleoWidth:cols(count: 40),
 			outerBorder: BorderStyle:NONE,
 			dividerBorder: BorderStyle:NONE
@@ -79,7 +68,7 @@ Class of SpecUnitTest is TestCleo{
 	}
 
 	Function is testSectionsAndProgressRendering(){
-		local Cleo is out: Cleo:init(
+		local Cleo is out: (
 			title: ' SpecUnit ',
 			titleColor: CleoColor:ansi(code: 255),
 			titleBgColor: CleoColor:ansi(code: 236),
@@ -120,25 +109,25 @@ Class of SpecUnitTest is TestCleo{
 		# Empty section should not appear until it has a slot
 		local Boolean is sawEmpty: false;
 		local Int is li: 0;
-		while({ li < lines:length() }, {
+		while { li < lines:length() } {
 			sawEmpty: sawEmpty || lines:get(index: li, default: ''):contains(needle: 'Empty');
 			li: li + 1;
-		});
+		}
 		Assert:isFalse(sawEmpty);
 
 		emptySec:addLine(text: 'now populated', rightText: 'ok');
 		local Array of String is lines2: out:buildFrameLines();
 		local Boolean is sawNow: false;
 		local Int is l2i: 0;
-		while({ l2i < lines2:length() }, {
+		while { l2i < lines2:length() } {
 			sawNow: sawNow || lines2:get(index: l2i, default: ''):contains(needle: 'Empty');
 			l2i: l2i + 1;
-		});
+		}
 		Assert:isTrue(sawNow);
 	}
 
 	Function is testShapeThrobbersAndReopen(){
-		local Cleo is out: Cleo:init(
+		local Cleo is out: (
 			width: CleoWidth:cols(count: 50),
 			outerBorder: BorderStyle:THIN,
 			dividerBorder: BorderStyle:DASHED
@@ -153,67 +142,67 @@ Class of SpecUnitTest is TestCleo{
 		local Array of String is f0: out:buildFrameLines();
 		local Boolean is sawDotCircle: false;
 		local Int is i0: 0;
-		while({ i0 < f0:length() }, {
+		while { i0 < f0:length() } {
 			sawDotCircle: sawDotCircle || f0:get(index: i0, default: ''):contains(needle: '◉');
 			i0: i0 + 1;
-		});
+		}
 		Assert:isTrue(sawDotCircle);
 
 		out:tickCount: 1;
 		local Array of String is f1: out:buildFrameLines();
 		local Boolean is sawCircle: false;
 		local Int is i1: 0;
-		while({ i1 < f1:length() }, {
+		while { i1 < f1:length() } {
 			sawCircle: sawCircle || f1:get(index: i1, default: ''):contains(needle: '○');
 			i1: i1 + 1;
-		});
+		}
 		Assert:isTrue(sawCircle);
 
 		sec:resolveSlot(index: t0, badge: '●', text: 'passed', color: CleoColor:ansi(code: 255));
 		local Array of String is f2: out:buildFrameLines();
 		local Boolean is sawFilled: false;
 		local Int is i2: 0;
-		while({ i2 < f2:length() }, {
+		while { i2 < f2:length() } {
 			local String is row2: f2:get(index: i2, default: '');
 			sawFilled: sawFilled || (row2:contains(needle: '●') && row2:contains(needle: 'passed'));
 			i2: i2 + 1;
-		});
+		}
 		Assert:isTrue(sawFilled);
 
 		sec:reopenThrobber(index: t0, text: 're-running');
 		local Array of String is f3: out:buildFrameLines();
 		local Boolean is sawRerun: false;
 		local Int is i3: 0;
-		while({ i3 < f3:length() }, {
+		while { i3 < f3:length() } {
 			sawRerun: sawRerun || f3:get(index: i3, default: ''):contains(needle: 're-running');
 			i3: i3 + 1;
-		});
+		}
 		Assert:isTrue(sawRerun);
 	}
 
 	Function is testTwoStageProgressClamping(){
-		local Cleo is out: Cleo:init(width: CleoWidth:cols(count: 50));
+		local Cleo is out: (width: CleoWidth:cols(count: 50));
 		local Int is p0: out:addProgressArea(text: 'Init', showTwoStagePercent: true);
 		out:updateProgress(index: p0, text: 'Clamped', stage1: 1.5, stage2: 0.25);
 		local Array of String is lines: out:buildFrameLines();
 		local Boolean is sawPct: false;
 		local Int is pi: 0;
-		while({ pi < lines:length() }, {
+		while { pi < lines:length() } {
 			sawPct: sawPct || lines:get(index: pi, default: ''):contains(needle: '100%');
 			pi: pi + 1;
-		});
+		}
 		Assert:isTrue(sawPct);
 	}
 
 	Function is testImageCanvas(){
-		local CleoImage is img: CleoImage:init(pixelWidth: 4, pixelHeight: 4);
+		local CleoImage is img: (pixelWidth: 4, pixelHeight: 4);
 		img:setPixel(x: 0, y: 0, r: 255, g: 0, b: 0);
 		img:setPixel(x: 0, y: 1, r: 0, g: 0, b: 255);
 		local Array of String is rows: img:renderLines();
 		Assert:areEqualInt(2, rows:length());
 		Assert:isTrue(rows:get(index: 0, default: ''):contains(needle: '▀'));
 
-		local Cleo is out: Cleo:init(width: CleoWidth:cols(count: 40));
+		local Cleo is out: (width: CleoWidth:cols(count: 40));
 		local CleoSection is sec: out:addSection(title: ' Art ');
 		sec:addImage(image: img);
 		sec:addAsciiImage(lines: Array([' /\\ ', '/__\\']));
