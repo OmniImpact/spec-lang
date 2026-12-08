@@ -66,6 +66,9 @@ Enum is Expression {
 	## True when this method reference targets a `held` (class-scoped) method.
 	Boolean is methodRefIsHeld: false;
 
+	## True when this method reference targets a constructor (`Class:init` factory).
+	Boolean is methodRefIsCtor: false;
+
 	## Bound arity (number of parameters exposed by the resulting Function value; -1 if unset).
 	Int is methodRefBoundArity: -1;
 

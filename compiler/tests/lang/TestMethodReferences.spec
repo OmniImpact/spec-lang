@@ -106,6 +106,44 @@ Class of SpecUnitTest is TestMethodReferences{
 		Assert:areEqualInt(15, mulFull(5, 3));
 	}
 
+	Function of MethodRefPoint is buildPoint(Function of MethodRefPoint(Int, Int) is factory, Int is x, Int is y){
+		return factory(x, y);
+	}
+
+	Function is testConstructorFactoryReferences(){
+		# Implicit default 0-arg constructor
+		local Function of MethodRefCounter() is makeCounter: MethodRefCounter:init;
+		local MethodRefCounter is c: makeCounter();
+		c:add(delta: 5);
+		Assert:areEqualInt(5, c:current());
+
+		# Explicit multi-arg constructor passed as first-class factory
+		local Function of MethodRefPoint(Int, Int) is mkPt: MethodRefPoint:init;
+		local MethodRefPoint is p1: mkPt(3, 4);
+		Assert:areEqualInt(3, p1:x);
+		Assert:areEqualInt(4, p1:y);
+		local MethodRefPoint is p2: :buildPoint(factory: MethodRefPoint:init, x: 7, y: 8);
+		Assert:areEqualInt(15, p2:x + p2:y);
+
+		# Constructor with default parameter at shorter and full arity
+		local Function of MethodRefScaled(Int) is mkDefScale: MethodRefScaled:init;
+		local Function of MethodRefScaled(Int, Int) is mkFullScale: MethodRefScaled:init;
+		Assert:areEqualInt(60, mkDefScale(6):val);
+		Assert:areEqualInt(18, mkFullScale(6, 3):val);
+
+		# Overloaded constructors disambiguated by expected Function signature
+		local Function of MethodRefMultiCtor(Int) is fromInt: MethodRefMultiCtor:init;
+		local Function of MethodRefMultiCtor(String) is fromStr: MethodRefMultiCtor:init;
+		Assert:areEqualString('int:9', fromInt(9):tag);
+		Assert:areEqualString('str:hi', fromStr('hi'):tag);
+
+		# Inherited constructor on subclass
+		local Function of MethodRefSubPoint(Int, Int) is mkSub: MethodRefSubPoint:init;
+		local MethodRefSubPoint is sp: mkSub(10, 20);
+		Assert:areEqualInt(30, sp:x + sp:y);
+		Assert:areEqualString('sub', sp:kind);
+	}
+
 	Function is testNegativeMethodReferenceErrors(){
 		# Ambiguous overloaded method without expected Function signature
 		Assert:compilerRejects(
@@ -202,6 +240,37 @@ Class is BadVisRef{
 ''',
 			expect: 'local'
 		);
+
+		# Interface constructor reference is rejected
+		Assert:compilerRejects(
+			source: '''
+Interface is IFoo{
+	Function is bar();
+}
+Class is BadIfaceCtor{
+	replace Function is init(){
+		local Function of IFoo() is fn: IFoo:init;
+	}
+}
+''',
+			expect: 'on interface'
+		);
+
+		# Ambiguous overloaded constructor without expected Function signature
+		Assert:compilerRejects(
+			source: '''
+Class is DualCtor{
+	replace Function is init(Int is a){}
+	replace Function is init(String is s){}
+}
+Class is BadAmbigCtor{
+	replace Function is init(){
+		local Function is fn: DualCtor:init;
+	}
+}
+''',
+			expect: 'is overloaded'
+		);
 	}
 }
 
@@ -275,5 +344,39 @@ Class is MethodRefOverloaded{
 
 	Function of String is transform(String is s){
 		return s . '!';
+	}
+}
+
+Class is MethodRefPoint{
+	Int is x: 0;
+	Int is y: 0;
+
+	replace Function is init(Int is px, Int is py){
+		x: px;
+		y: py;
+	}
+}
+
+Class of MethodRefPoint is MethodRefSubPoint{
+	String is kind: 'sub';
+}
+
+Class is MethodRefScaled{
+	Int is val: 0;
+
+	replace Function is init(Int is n, Int is factor: 10){
+		val: n * factor;
+	}
+}
+
+Class is MethodRefMultiCtor{
+	String is tag: '';
+
+	replace Function is init(Int is n){
+		tag: "int:{{n}}";
+	}
+
+	replace Function is init(String is s){
+		tag: "str:{{s}}";
 	}
 }

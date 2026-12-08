@@ -551,6 +551,7 @@ Class is GenericAstTransformer{
 			res:methodRefName: expr:methodRefName;
 			res:methodRefOverload: expr:methodRefOverload;
 			res:methodRefIsHeld: expr:methodRefIsHeld;
+			res:methodRefIsCtor: expr:methodRefIsCtor;
 			res:methodRefBoundArity: expr:methodRefBoundArity;
 		}
 		if { expr:implicitCtorType != '' } then {

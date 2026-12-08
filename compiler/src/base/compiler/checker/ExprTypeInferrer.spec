@@ -252,6 +252,13 @@ Class is ExprTypeInferrer{
 						tc:checkMemberVisibility(ownerClass: heldOwner, member: heldM, memberName: heldM:name);
 						heldAdmitted: true;
 					},
+					{ segs:length() == 2 && segs:get(index: 1) == 'init' && !tc:isSimpleEnumName(name: root) }: {
+						local SemType is ctorSem: resolveCtorRef(expr: expr, className: root, expected: expected);
+						if { !ctorSem:isEmpty() } then {
+							return ctorSem:toKey();
+						}
+						rootType: '';
+					},
 					{ segs:length() == 2 && tc:findHeldMethod(className: root, methodName: segs:get(index: 1)):name != '' }: {
 						local SemType is hmSem: resolveMethodRef(
 							expr: expr,
@@ -755,6 +762,144 @@ Class is ExprTypeInferrer{
 		expr:methodRefIsHeld: isHeld;
 		expr:methodRefBoundArity: selBoundArity;
 		return SemTypes:fnSig(ret: selRet, fnParams: selParams);
+	}
+
+	## Resolves a first-class constructor factory reference (`Class:init`) as a
+	## `Function of Class(...)` value, supporting implicit default constructors,
+	## overloaded constructors (disambiguated via expected signature), and default params.
+	local Function of SemType is resolveCtorRef(Expression is expr, String is className, SemType is expected){
+		local ClassInfo is cls: tc:findClass(name: className);
+		if { cls:name == '' } then { return SemTypes:EMPTY; }
+		if { cls:baseClass == 'Interface' } then {
+			tc:addError(line: tc:currentLine, msg: "Cannot reference constructor 'init' on interface '{{className}}'.");
+			return SemTypes:BARE_FN;
+		}
+		if { !tc:classHasAccess(className: tc:currentClassName, targetName: className) } then {
+			tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: className, currentClass: tc:currentClassName));
+			return SemTypes:BARE_FN;
+		}
+
+		local SemType is retSem: SemTypes:named(name: className);
+		local [Member] is group: [];
+		local Array of String is ownerAcc: Array();
+		OverloadResolver(tc: tc):collectOverloadGroup(
+			className: tc:memberLookupRoot(className: className),
+			methodName: 'init',
+			acc: group,
+			ownerAcc: ownerAcc
+		);
+
+		local Boolean is hasExpectedSig: expected:isFunction() && expected:hasFunctionParams();
+		local [SemType] is expParams: if({ hasExpectedSig }, { expected:functionParams() }, { [] });
+		local Boolean is hasExpectedRet: expected:isFunction() && expected:hasFunctionReturn();
+		local SemType is expRet: if({ hasExpectedRet }, { expected:functionReturn() }, { SemTypes:EMPTY });
+
+		# Implicit 0-arg default constructor when no explicit `init` is declared
+		# (or only the implicit root `Class:init` variadic stub was found).
+		local Boolean is isImplicitCtor: group:length() == 0
+			|| (ownerAcc:length() > 0 && tc:isImplicitRootClass(name: ownerAcc:get(index: 0, default: '')));
+		if { isImplicitCtor } then {
+			if { hasExpectedSig && expParams:length() != 0 } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
+				);
+				return SemTypes:BARE_FN;
+			}
+			if { hasExpectedRet && !tc:isAssignableSem(targetSem: expRet, sourceSem: retSem) } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
+				);
+				return SemTypes:BARE_FN;
+			}
+			expr:methodRefOwner: className;
+			expr:methodRefName: 'init';
+			expr:methodRefOverload: 0;
+			expr:methodRefIsHeld: true;
+			expr:methodRefIsCtor: true;
+			expr:methodRefBoundArity: 0;
+			return SemTypes:fnSig(ret: retSem, fnParams: []);
+		}
+
+		local Int is selIdx: -1;
+		local Int is matchCount: 0;
+		local [SemType] is selParams: [];
+		local Int is selBoundArity: 0;
+		local String is ownerClsName: ownerAcc:get(index: 0, default: className);
+
+		times group:length() { (Int is gi)
+			local Member is cand: group:get(index: gi);
+			local [SemType] is cParams: [];
+			local Int is reqArity: 0;
+			times cand:params:length() { (Int is pi)
+				local Parameter is cp: cand:params:get(index: pi);
+				if { !cp:hasDefault } then { reqArity++; }
+				cParams:push(item: tc:semTypeFromAst(t: cp:paramType));
+			}
+			local Int is totalArity: cParams:length();
+			if { hasExpectedSig } then {
+				local Int is wantArity: expParams:length();
+				local Boolean is ok: wantArity >= reqArity && wantArity <= totalArity;
+				if { ok && hasExpectedRet && !tc:isAssignableSem(targetSem: expRet, sourceSem: retSem) } then {
+					ok: false;
+				}
+				local Int is pi: 0;
+				while { ok && pi < wantArity } {
+					if { !tc:isAssignableSem(targetSem: cParams:get(index: pi), sourceSem: expParams:get(index: pi)) } then {
+						ok: false;
+					}
+					pi++;
+				}
+				if { ok } then {
+					matchCount++;
+					selIdx: gi;
+					local [SemType] is boundPs: [];
+					times wantArity { (Int is bi)
+						boundPs:push(item: cParams:get(index: bi));
+					}
+					selParams: boundPs;
+					selBoundArity: wantArity;
+				}
+			} else {
+				matchCount++;
+				selIdx: gi;
+				selParams: cParams;
+				selBoundArity: totalArity;
+			}
+		}
+
+		if { matchCount == 0 } then {
+			tc:addError(
+				line: tc:currentLine,
+				msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
+			);
+			return SemTypes:BARE_FN;
+		}
+		if { matchCount > 1 } then {
+			if { hasExpectedSig } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Ambiguous constructor reference '{{className}}:init' for expected signature '{{expected:toDisplayString()}}'."
+				);
+			} else {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Constructor '{{className}}:init' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
+				);
+			}
+			return SemTypes:BARE_FN;
+		}
+
+		local Member is chosen: group:get(index: selIdx);
+		tc:checkMemberVisibility(ownerClass: ownerClsName, member: chosen, memberName: 'init');
+		expr:methodRefOwner: className;
+		expr:methodRefName: 'init';
+		expr:methodRefOverload: selIdx;
+		expr:methodRefIsHeld: true;
+		expr:methodRefIsCtor: true;
+		expr:methodRefBoundArity: selBoundArity;
+		return SemTypes:fnSig(ret: retSem, fnParams: selParams);
 	}
 
 	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){

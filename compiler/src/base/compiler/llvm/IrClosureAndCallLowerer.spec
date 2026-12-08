@@ -218,6 +218,14 @@ Class is IrClosureAndCallLowerer{
 		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
 		local [String] is savedOwned: b:ownedSlots;
 		local String is savedPoolMark: b:curPoolMark;
+		local String is savedErrCallee: b:curFnErrHandlerCallee;
+		local String is savedErrSlot: b:curFnErrPushedSlot;
+		local Boolean is savedUsesDefer: b:curFnUsesDefer;
+		local Boolean is savedDeferExitRan: b:curFnDeferExitRan;
+		local String is savedInlineCatch: b:curInlineCatchLbl;
+		local String is savedInlineRetSlot: b:inlineReturnSlot;
+		local String is savedInlineRetEnd: b:inlineReturnEndLbl;
+		local IrType is savedInlineRetTy: b:inlineReturnTy;
 
 		local IrFunction is tFn: (name: thunkName, retType: retTy);
 		tFn:sourceFile: savedFn:sourceFile;
@@ -249,6 +257,14 @@ Class is IrClosureAndCallLowerer{
 		b:localSemTypes: Map();
 		b:ownedSlots: [];
 		b:curPoolMark: '';
+		b:curFnErrHandlerCallee: '';
+		b:curFnErrPushedSlot: '';
+		b:curFnUsesDefer: false;
+		b:curFnDeferExitRan: false;
+		b:curInlineCatchLbl: '';
+		b:inlineReturnSlot: '';
+		b:inlineReturnEndLbl: '';
+		b:inlineReturnTy: IrType:Void;
 
 		# Evaluate any omitted trailing default parameters.
 		local Int is di: boundArity;
@@ -302,10 +318,164 @@ Class is IrClosureAndCallLowerer{
 		b:localSemTypes: savedLocalSemTypes;
 		b:ownedSlots: savedOwned;
 		b:curPoolMark: savedPoolMark;
+		b:curFnErrHandlerCallee: savedErrCallee;
+		b:curFnErrPushedSlot: savedErrSlot;
+		b:curFnUsesDefer: savedUsesDefer;
+		b:curFnDeferExitRan: savedDeferExitRan;
+		b:curInlineCatchLbl: savedInlineCatch;
+		b:inlineReturnSlot: savedInlineRetSlot;
+		b:inlineReturnEndLbl: savedInlineRetEnd;
+		b:inlineReturnTy: savedInlineRetTy;
 		return thunkName;
 	}
 
-	## Lowers a first-class method reference (`vm:onAppInput`, `:handleClick`, `Math:clamp`)
+	## Emits a cached constructor factory function `Class__ctor_ref[_<ov>]_<arity>(%env, args...) -> ptr`
+	## that allocates an instance of [clsStruct], runs its init chain (including omitted defaults),
+	## claims it onto the caller's pool, and returns it.
+	local Function of String is ensureCtorFactoryThunk(
+		String is thunkName,
+		String is clsStruct,
+		String is qname,
+		Int is ovIdx,
+		Int is boundArity
+	){
+		if { b:emittedMethodRefThunks:has(key: thunkName) } then {
+			return thunkName;
+		}
+		b:emittedMethodRefThunks:set(key: thunkName, value: thunkName);
+
+		local String is ctorSuf: if({ ovIdx > 0 }, { "_{{(ovIdx + 1)}}" }, { '' });
+		local String is ctorKey: "{{clsStruct}}_init{{ctorSuf}}";
+		local Boolean is runOwnFieldInitFirst: false;
+		if { !b:methodParams:has(key: ctorKey) } then {
+			local String is qLookup: if({ b:clsMap:has(key: qname) }, { qname }, { clsStruct });
+			local String is parentInit: b:findParentMethodImpl(clsName: qLookup, methodName: 'init', suffix: ctorSuf);
+			if { parentInit != '' && parentInit != 'null' } then {
+				if { !b:methodParams:has(key: clsStruct . '_init') && b:mod:findStruct(name: clsStruct):name != '' } then {
+					runOwnFieldInitFirst: true;
+				}
+				ctorKey: parentInit;
+			} else {
+				if { boundArity == 0 && b:mod:findStruct(name: clsStruct):name != '' } then {
+					ctorKey: clsStruct . '_init';
+				}
+			}
+		}
+
+		local [Parameter] is emptyPs: [];
+		local [Parameter] is params: b:methodParams:get(key: ctorKey, default: emptyPs);
+
+		local IrFunction is savedFn: b:curFn;
+		local IrBlock is savedBlk: b:curBlk;
+		local Boolean is savedTerm: b:blkTerminated;
+		local Int is savedTmp: b:tmpCounter;
+		local Int is savedLbl: b:lblCounter;
+		local Map of String is savedSlots: b:localSlots;
+		local Map of IrType is savedTypes: b:localTypes;
+		local Map of Boolean is savedIsArc: b:localIsArc;
+		local Map of String is savedSpecTypes: b:localSpecTypes;
+		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
+		local [String] is savedOwned: b:ownedSlots;
+		local String is savedPoolMark: b:curPoolMark;
+		local String is savedErrCallee: b:curFnErrHandlerCallee;
+		local String is savedErrSlot: b:curFnErrPushedSlot;
+		local Boolean is savedUsesDefer: b:curFnUsesDefer;
+		local Boolean is savedDeferExitRan: b:curFnDeferExitRan;
+		local String is savedInlineCatch: b:curInlineCatchLbl;
+		local String is savedInlineRetSlot: b:inlineReturnSlot;
+		local String is savedInlineRetEnd: b:inlineReturnEndLbl;
+		local IrType is savedInlineRetTy: b:inlineReturnTy;
+
+		local IrFunction is tFn: (name: thunkName, retType: IrType:Ptr);
+		tFn:sourceFile: savedFn:sourceFile;
+		tFn:line: b:currentLine;
+		tFn:addParam(name: '%env', ty: IrType:Ptr);
+		local [IrType] is callArgTypes: [IrType:Ptr];
+		local [String] is callArgVals: [];
+		times boundArity { (Int is pi)
+			local IrType is pty: if({ pi < params:length() }, { b:irTypeForNode(t: params:get(index: pi):paramType) }, { IrType:I64 });
+			if { pty == IrType:Void } then { pty: IrType:Ptr; }
+			local String is pName: "%arg_{{pi}}";
+			tFn:addParam(name: pName, ty: pty);
+			callArgTypes:push(item: pty);
+			callArgVals:push(item: pName);
+		}
+		local IrBlock is entryBlk: tFn:addBlock(label: 'entry');
+		b:curFn: tFn;
+		b:switchBlock(blk: entryBlk);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:localSlots: Map();
+		b:localTypes: Map();
+		b:localIsArc: Map();
+		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
+		b:ownedSlots: [];
+		b:curPoolMark: '';
+		b:curFnErrHandlerCallee: '';
+		b:curFnErrPushedSlot: '';
+		b:curFnUsesDefer: false;
+		b:curFnDeferExitRan: false;
+		b:curInlineCatchLbl: '';
+		b:inlineReturnSlot: '';
+		b:inlineReturnEndLbl: '';
+		b:inlineReturnTy: IrType:Void;
+
+		local String is obj: b:nextTmp();
+		b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsStruct, destroyFn: b:destroyFnFor(structName: clsStruct)));
+		if { runOwnFieldInitFirst } then {
+			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: clsStruct . '_init', argTypes: [IrType:Ptr], args: [obj]));
+		}
+
+		local [String] is fullArgVals: [obj];
+		times callArgVals:length() { (Int is ci)
+			fullArgVals:push(item: callArgVals:get(index: ci));
+		}
+		local Int is di: boundArity;
+		while { di < params:length() } {
+			local Parameter is dp: params:get(index: di);
+			local IrType is dty: b:irTypeForNode(t: dp:paramType);
+			if { dty == IrType:Void } then { dty: IrType:Ptr; }
+			local String is dval: if({ dp:hasDefault }, {
+				b:lowerExpr(expr: dp:defaultExpr)
+			}, {
+				if({ dty == IrType:Ptr }, { 'null' }, { '0' })
+			});
+			callArgTypes:push(item: dty);
+			fullArgVals:push(item: dval);
+			di++;
+		}
+
+		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: ctorKey, argTypes: callArgTypes, args: fullArgVals));
+		b:emitCheckUnwindAfterCall(callee: ctorKey);
+		b:emitClaimPool(val: obj);
+		b:terminate(inst: IrInst:Ret(hasVal: true, val: obj, ty: IrType:Ptr));
+		b:mod:addFunction(fn: tFn);
+
+		b:curFn: savedFn;
+		b:curBlk: savedBlk;
+		b:blkTerminated: savedTerm;
+		b:tmpCounter: savedTmp;
+		b:lblCounter: savedLbl;
+		b:localSlots: savedSlots;
+		b:localTypes: savedTypes;
+		b:localIsArc: savedIsArc;
+		b:localSpecTypes: savedSpecTypes;
+		b:localSemTypes: savedLocalSemTypes;
+		b:ownedSlots: savedOwned;
+		b:curPoolMark: savedPoolMark;
+		b:curFnErrHandlerCallee: savedErrCallee;
+		b:curFnErrPushedSlot: savedErrSlot;
+		b:curFnUsesDefer: savedUsesDefer;
+		b:curFnDeferExitRan: savedDeferExitRan;
+		b:curInlineCatchLbl: savedInlineCatch;
+		b:inlineReturnSlot: savedInlineRetSlot;
+		b:inlineReturnEndLbl: savedInlineRetEnd;
+		b:inlineReturnTy: savedInlineRetTy;
+		return thunkName;
+	}
+
+	## Lowers a first-class method reference (`vm:onAppInput`, `:handleClick`, `Math:clamp`, `Point:init`)
 	## into a `SpecClosure` with bind-time vtable resolution for virtual instance methods.
 	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){
 		local String is mname: expr:methodRefName;
@@ -315,6 +485,28 @@ Class is IrClosureAndCallLowerer{
 			ownerStruct: b:cStructName(qname: b:clsQNameMap:get(key: expr:methodRefOwner, default: expr:methodRefOwner));
 		}
 		local Int is boundArity: if({ expr:methodRefBoundArity >= 0 }, { expr:methodRefBoundArity }, { 0 });
+
+		if { expr:methodRefIsCtor } then {
+			local String is cThunk: ensureCtorFactoryThunk(
+				thunkName: "__ctor_ref_{{ownerStruct}}{{ovSuf}}_{{boundArity}}",
+				clsStruct: ownerStruct,
+				qname: expr:methodRefOwner,
+				ovIdx: expr:methodRefOverload,
+				boundArity: boundArity
+			);
+			local String is cFnPtr: b:nextTmp();
+			b:emit(inst: IrInst:GlobalAddr(dst: cFnPtr, globalName: cThunk));
+			local String is cArityV: b:nextTmp();
+			b:emit(inst: IrInst:ConstInt(dst: cArityV, value: boundArity));
+			local String is cCls: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: cCls, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_closure_new_arity',
+				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
+				args: [cFnPtr, 'null', 'null', cArityV]
+			));
+			b:emitClaimPool(val: cCls);
+			return cCls;
+		}
 
 		if { expr:methodRefIsHeld } then {
 			local String is heldCallee: "{{ownerStruct}}_{{mname}}{{ovSuf}}";
