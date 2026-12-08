@@ -5,6 +5,7 @@ Class of Icon is Icon{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', Material],
 		['base', 'scrap', Icon],
 		['base', 'scrap', Icon as ScrapIcon],
@@ -12,9 +13,9 @@ Class of Icon is Icon{
 		['base', 'stitch', StitchBind]
 	];
 
-	## Initializes a reactive [Icon] accepting static values or emitters for every property.
+	## Initializes a reactive [Icon] accepting static values, [SvgAsset], or emitters for every property.
 	merge Function is init(
-		String | TextEmitter is svg: '',
+		String | SvgAsset | TextEmitter is svg: '',
 		Float | FloatEmitter is sizePt: 0.0,
 		Material is tintMaterial: ScrapIcon:DEFAULT_TINT,
 		Boolean | BoolEmitter is muted: false,
@@ -23,7 +24,7 @@ Class of Icon is Icon{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: svg, onUpdate: local Function(String is v){ :svg: v; invalidate(); }),
+			StitchBind:svg(prop: svg, onUpdate: local Function(String is v){ setSvg(next: v); invalidate(); }),
 			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
 			tintMaterial,
 			StitchBind:bool(prop: muted, onUpdate: local Function(Boolean is v){ :muted: v; invalidate(); }),

@@ -13,7 +13,7 @@ Class is SuitApp{
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Channel]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]],
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
 		['base', 'suit', [SuitWindow, SuitCanvas, SuitClipboard, InputEvent, KeyCode, KeyMod, Theme, SuitView]],
 		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]],
@@ -32,6 +32,7 @@ Class is SuitApp{
 	Boolean is decorated: true;
 	Boolean is useVulkan: false;
 	String is iconSvg: '';
+	SvgAsset is iconAsset: ();
 	Int is targetFps: 0;
 
 	LayerCompositor is compositor: ();
@@ -89,7 +90,7 @@ Class is SuitApp{
 		Boolean is centerOnOpen: false,
 		Boolean is decorated: true,
 		Boolean is useVulkan: false,
-		String is iconSvg: '',
+		String | SvgAsset is iconSvg: '',
 		Int is targetFps: 0,
 		Boolean is interceptClose: false,
 		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
@@ -106,7 +107,8 @@ Class is SuitApp{
 		targetH: if({ height > 0 }, { height }, { 600 });
 		:decorated: decorated;
 		:useVulkan: useVulkan;
-		:iconSvg: iconSvg;
+		iconAsset: SvgAsset:from(svg: iconSvg);
+		:iconSvg: iconAsset:svgSrc;
 		:targetFps: targetFps;
 		:interceptClose: interceptClose;
 		:onCloseRequest: onCloseRequest;
@@ -425,11 +427,11 @@ Class is SuitApp{
 		if { minWidth > 0 || minHeight > 0 } then {
 			win:setMinSize(minW: minWidth, minH: minHeight);
 		}
-		if { iconSvg:length() > 0 } then {
+		if { !iconAsset:isEmpty() } then {
 			local Float is ws: win:scaleFactor();
 			local Int is iconPx: (32.0 * ws) as Int;
 			if { iconPx < 32 } then { iconPx: 32; }
-			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterize(svgSrc: iconSvg, widthPx: iconPx, heightPx: iconPx);
+			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterizeAsset(asset: iconAsset, widthPx: iconPx, heightPx: iconPx);
 			if { iconBmp:argbAddr != 0 } then {
 				win:setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
 			}

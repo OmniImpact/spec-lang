@@ -7,6 +7,7 @@ Class is StitchBind{
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
 		['base', 'fabric', [StrokeStyle, TextStyle]],
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', 'layout', Axis],
 		['base', 'scrap', TabEdge],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, TextEmitter]]
@@ -18,6 +19,19 @@ Class is StitchBind{
 		return Conditional:match(on: prop, when: [
 			String: local Function of String(String is s){ return s; },
 			TextEmitter: local Function of String(TextEmitter is em){
+				em:collect(onEmit: local Function(String is next){ onUpdate(next); });
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial [String] or [SvgAsset] from [prop]; when [prop] is a [TextEmitter],
+	## subscribes [onUpdate] to future emissions.
+	held Function of String | SvgAsset is svg(String | SvgAsset | TextEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			String: local Function of String | SvgAsset(String is s){ return s; },
+			SvgAsset: local Function of String | SvgAsset(SvgAsset is a){ return a; },
+			TextEmitter: local Function of String | SvgAsset(TextEmitter is em){
 				em:collect(onEmit: local Function(String is next){ onUpdate(next); });
 				return em:current();
 			}

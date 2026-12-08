@@ -8,7 +8,7 @@ Class of Node is Icon{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
@@ -16,6 +16,7 @@ Class of Node is Icon{
 	held Material is DEFAULT_TINT: (name: '__iconDefaultTint__');
 
 	String is svg: '';
+	SvgAsset is asset: ();
 	Float is sizePt: 0.0;
 	Material is tintMaterial: Icon:DEFAULT_TINT;
 	Boolean is hasTintMaterial: false;
@@ -23,16 +24,22 @@ Class of Node is Icon{
 	Int is color: 0;
 	local SvgFadeTracker is svgFade: ();
 
+	## Updates [svg] and [asset] from a [String] or pre-parsed [SvgAsset].
+	Function is setSvg(String | SvgAsset is next){
+		asset: SvgAsset:from(svg: next);
+		svg: asset:svgSrc;
+	}
+
 	## Initializes a new [Icon] instance with [svg], [sizePt], [tintMaterial], [muted], ....
 	replace Function is init(
-		String is svg: '',
+		String | SvgAsset is svg: '',
 		Float is sizePt: 0.0,
 		Material is tintMaterial: Icon:DEFAULT_TINT,
 		Boolean is muted: false,
 		Int is color: 0,
 		String is tooltip: ''
 	){
-		:svg: svg;
+		setSvg(next: svg);
 		:sizePt: sizePt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
 		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { Icon:DEFAULT_TINT });
@@ -46,7 +53,7 @@ Class of Node is Icon{
 	## Inline helper that draws [svg] tinted by [tint] (with optional [effect]) into ([x], [y], [w], [h]).
 	held Function is draw(
 		DrawContext is ctx,
-		String is svg,
+		String | SvgAsset is svg,
 		Int is x,
 		Int is y,
 		Int is w,
@@ -55,8 +62,9 @@ Class of Node is Icon{
 		EffectConfig is effect: (),
 		Int is opacity: 255
 	){
-		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
-		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
+		local SvgAsset is resolved: SvgAsset:from(svg: svg);
+		Conditional:if({ resolved:isEmpty() || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
+		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetAssetBitmap(asset: resolved, widthPx: w, heightPx: h);
 		Conditional:if({ bmpCheck:width <= 0 || bmpCheck:height <= 0 }, { return; });
 		local MaterialBackground is bg: tint:resolvedBackground();
 		local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tint:hasAnchor());
@@ -77,9 +85,9 @@ Class of Node is Icon{
 			tintCanvas:dispose();
 		}, {
 			local Color is c: effect:applyToColor(c: bg:fill:baseColorA());
-			SvgRenderer:shared:draw(
+			SvgRenderer:shared:drawAsset(
 				ctx: ctx,
-				svgSrc: svg,
+				asset: resolved,
 				x: x,
 				y: y,
 				widthPx: w,
@@ -107,12 +115,12 @@ Class of Node is Icon{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
+		local Int is opacity: svgFade:resolveAssetOpacity(asset: asset, w: bounds:width, h: bounds:height);
 		if { opacity <= 0 } then { return; }
 		if { color != 0 } then {
-			SvgRenderer:shared:draw(
+			SvgRenderer:shared:drawAsset(
 				ctx: ctx,
-				svgSrc: svg,
+				asset: asset,
 				x: bounds:x,
 				y: bounds:y,
 				widthPx: bounds:width,
@@ -126,7 +134,7 @@ Class of Node is Icon{
 		if { hasTintMaterial } then {
 			Icon:draw(
 				ctx: ctx,
-				svg: svg,
+				svg: asset,
 				x: bounds:x,
 				y: bounds:y,
 				w: bounds:width,
@@ -141,9 +149,9 @@ Class of Node is Icon{
 		}, {
 			activeTheme:foreground:background:fill:baseColorA():toArgb()
 		});
-		SvgRenderer:shared:draw(
+		SvgRenderer:shared:drawAsset(
 			ctx: ctx,
-			svgSrc: svg,
+			asset: asset,
 			x: bounds:x,
 			y: bounds:y,
 			widthPx: bounds:width,

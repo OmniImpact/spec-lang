@@ -9,7 +9,7 @@ Class of Dialog is AboutDialogView{
 		['base', 'scrap', Dialog],
 		['base', 'stitch', [Label, ImageSvg]],
 		['specedit', 'viewmodel', AboutViewModel],
-		['specedit', 'util', [EditorIcons, SpecEditNumerics, SpecEditStrings]]
+		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(AboutViewModel is vm, EditorIcons is icons){
@@ -27,7 +27,7 @@ Class of Dialog is AboutDialogView{
 					children: Array([
 						Center(
 							child: ImageSvg(
-								svg: icons:appIcon,
+								svg: icons:get(icon: EditorIcon:APP_ICON),
 								widthPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT,
 								heightPt: SpecEditNumerics:ABOUT_ICON_SIZE_PT
 							)

@@ -8,7 +8,7 @@ Class of Node is ImageSvg{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
@@ -16,6 +16,7 @@ Class of Node is ImageSvg{
 	held Material is DEFAULT_TINT: (name: '__imageSvgDefaultTint__');
 
 	String is svg: '';
+	SvgAsset is asset: ();
 	Float is widthPt: 0.0;
 	Float is heightPt: 0.0;
 	Material is tintMaterial: ImageSvg:DEFAULT_TINT;
@@ -23,16 +24,22 @@ Class of Node is ImageSvg{
 	Boolean is useTint: false;
 	local SvgFadeTracker is svgFade: ();
 
+	## Updates [svg] and [asset] from a [String] or pre-parsed [SvgAsset].
+	Function is setSvg(String | SvgAsset is next){
+		asset: SvgAsset:from(svg: next);
+		svg: asset:svgSrc;
+	}
+
 	## Initializes a new [ImageSvg] instance with [svg], [widthPt], [heightPt], [tintMaterial], ....
 	replace Function is init(
-		String is svg: '',
+		String | SvgAsset is svg: '',
 		Float is widthPt: 0.0,
 		Float is heightPt: 0.0,
 		Material is tintMaterial: ImageSvg:DEFAULT_TINT,
 		Boolean is useTint: false,
 		String is tooltip: ''
 	){
-		:svg: svg;
+		setSvg(next: svg);
 		:widthPt: widthPt;
 		:heightPt: heightPt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
@@ -46,7 +53,7 @@ Class of Node is ImageSvg{
 	## Inline helper that draws [svg] either untinted or tinted by [tint] when [useTint] is `true`.
 	held Function is draw(
 		DrawContext is ctx,
-		String is svg,
+		String | SvgAsset is svg,
 		Int is x,
 		Int is y,
 		Int is w,
@@ -57,8 +64,9 @@ Class of Node is ImageSvg{
 		EffectConfig is effect: (),
 		Int is opacity: 255
 	){
-		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
-		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
+		local SvgAsset is resolved: SvgAsset:from(svg: svg);
+		Conditional:if({ resolved:isEmpty() || w <= 0 || h <= 0 || opacity <= 0 }, { return; });
+		local SvgBitmap is bmpCheck: SvgRenderer:shared:tryGetAssetBitmap(asset: resolved, widthPx: w, heightPx: h);
 		Conditional:if({ bmpCheck:width <= 0 || bmpCheck:height <= 0 }, { return; });
 		local Boolean is explicitTint: hasTint || (Mem:objToAddr(obj: tint) != Mem:objToAddr(obj: ImageSvg:DEFAULT_TINT));
 		local Boolean is doTint: useTint || explicitTint;
@@ -82,9 +90,9 @@ Class of Node is ImageSvg{
 				tintCanvas:dispose();
 			}, {
 				local Color is c: effect:applyToColor(c: bg:fill:baseColorA());
-				SvgRenderer:shared:draw(
+				SvgRenderer:shared:drawAsset(
 					ctx: ctx,
-					svgSrc: svg,
+					asset: resolved,
 					x: x,
 					y: y,
 					widthPx: w,
@@ -95,9 +103,9 @@ Class of Node is ImageSvg{
 				);
 			});
 		}, {
-			SvgRenderer:shared:draw(
+			SvgRenderer:shared:drawAsset(
 				ctx: ctx,
-				svgSrc: svg,
+				asset: resolved,
 				x: x,
 				y: y,
 				widthPx: w,
@@ -126,14 +134,14 @@ Class of Node is ImageSvg{
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: svgFade:resolveOpacity(svg: svg, w: bounds:width, h: bounds:height);
+		local Int is opacity: svgFade:resolveAssetOpacity(asset: asset, w: bounds:width, h: bounds:height);
 		if { opacity <= 0 } then { return; }
 		local Boolean is doTint: useTint || hasTintMaterial;
 		if { doTint } then {
 			local Material is mat: if({ hasTintMaterial }, { tintMaterial }, { activeTheme:foreground });
 			ImageSvg:draw(
 				ctx: ctx,
-				svg: svg,
+				svg: asset,
 				x: bounds:x,
 				y: bounds:y,
 				w: bounds:width,
@@ -144,9 +152,9 @@ Class of Node is ImageSvg{
 				opacity: opacity
 			);
 		} else {
-			SvgRenderer:shared:draw(
+			SvgRenderer:shared:drawAsset(
 				ctx: ctx,
-				svgSrc: svg,
+				asset: asset,
 				x: bounds:x,
 				y: bounds:y,
 				widthPx: bounds:width,

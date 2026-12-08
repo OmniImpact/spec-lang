@@ -6,7 +6,7 @@ Class is SvgFadeTracker{
 
 	merge [[String]] is using: [
 		['base', 'sys', Time],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap]]
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]]
 	];
 
 	held Int is FADE_DURATION_MS: 160;
@@ -16,17 +16,12 @@ Class is SvgFadeTracker{
 	Int is startMs: -1;
 	String is lastKey: '';
 
-	## Checks [SvgRenderer:shared] for ([svg], [w], [h]). Returns `-1` while rasterizing
-	## off-thread, or `0..255` opacity when ready (fading in smoothly if it waited).
-	Function of Int is resolveOpacity(String is svg, Int is w, Int is h){
-		if { svg == '' || w <= 0 || h <= 0 } then { return -1; }
-		local String is key: "{{svg}}:{{w}}x{{h}}";
+	local Function of Int is resolveOpacityForKey(String is key, SvgBitmap is bmp){
 		if { key != lastKey } then {
 			lastKey: key;
 			awaiting: false;
 			startMs: -1;
 		}
-		local SvgBitmap is bmp: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
 		if { bmp:width <= 0 || bmp:height <= 0 } then {
 			awaiting: true;
 			return -1;
@@ -50,6 +45,23 @@ Class is SvgFadeTracker{
 			return op;
 		}
 		return 255;
+	}
+
+	## Checks [SvgRenderer:shared] for ([svg], [w], [h]). Returns `-1` while rasterizing
+	## off-thread, or `0..255` opacity when ready (fading in smoothly if it waited).
+	Function of Int is resolveOpacity(String is svg, Int is w, Int is h){
+		if { svg == '' || w <= 0 || h <= 0 } then { return -1; }
+		local String is key: "{{svg}}:{{w}}x{{h}}";
+		local SvgBitmap is bmp: SvgRenderer:shared:tryGetBitmap(svgSrc: svg, widthPx: w, heightPx: h);
+		return resolveOpacityForKey(key: key, bmp: bmp);
+	}
+
+	## Checks [SvgRenderer:shared] for pre-parsed [asset] at ([w], [h]).
+	Function of Int is resolveAssetOpacity(SvgAsset is asset, Int is w, Int is h){
+		if { asset:isEmpty() || w <= 0 || h <= 0 } then { return -1; }
+		local String is key: "{{asset:svgSrc}}:{{w}}x{{h}}";
+		local SvgBitmap is bmp: SvgRenderer:shared:tryGetAssetBitmap(asset: asset, widthPx: w, heightPx: h);
+		return resolveOpacityForKey(key: key, bmp: bmp);
 	}
 
 	## Returns `true` while a fade-in animation is actively progressing at [nowMs].

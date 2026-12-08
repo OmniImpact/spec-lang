@@ -12,7 +12,7 @@ Class is SvgRenderer{
 		['base', 'data', Xml],
 		['base', 'data', XmlNode],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'fabric', 'svg', [SvgShape, SvgDoc, SvgBitmap, SvgRasterJob, SvgRasterResult]]
+		['base', 'fabric', 'svg', [SvgAsset, SvgShape, SvgDoc, SvgBitmap, SvgRasterJob, SvgRasterResult]]
 	];
 
 	held SvgRenderer is shared: ();
@@ -634,15 +634,12 @@ Class is SvgRenderer{
 		return sampleColor;
 	}
 
-	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
-	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
+	local Function of SvgBitmap is rasterizeDoc(SvgDoc is doc, String is cacheKey, Int is widthPx, Int is heightPx){
 		if { widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
-		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
 		if { bitmapCache:has(key: cacheKey) } then {
 			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		}
 
-		local SvgDoc is doc: parse(svgSrc: svgSrc);
 		local Int is totalPix: widthPx * heightPx;
 		local Int is maskAddr: Mem:alloc(bytes: totalPix);
 		local Int is argbAddr: Mem:alloc(bytes: totalPix * 4);
@@ -695,6 +692,43 @@ Class is SvgRenderer{
 		return bmp;
 	}
 
+	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
+	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
+		if { widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
+		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
+		if { bitmapCache:has(key: cacheKey) } then {
+			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		}
+		return rasterizeDoc(doc: parse(svgSrc: svgSrc), cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
+	}
+
+	## Rasterizes a pre-parsed [SvgAsset] at ([widthPx], [heightPx]) without re-parsing XML.
+	Function of SvgBitmap is rasterizeAsset(SvgAsset is asset, Int is widthPx, Int is heightPx){
+		if { asset:isEmpty() || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
+		local String is cacheKey: "{{asset:svgSrc}}:{{widthPx}}x{{heightPx}}";
+		if { bitmapCache:has(key: cacheKey) } then {
+			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		}
+		return rasterizeDoc(doc: asset:doc, cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
+	}
+
+	## Returns a cached [SvgBitmap] for [asset], or queues background rasterization when [asyncEnabled] is true.
+	Function of SvgBitmap is tryGetAssetBitmap(SvgAsset is asset, Int is widthPx, Int is heightPx){
+		if { asset:isEmpty() || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
+		local String is cacheKey: "{{asset:svgSrc}}:{{widthPx}}x{{heightPx}}";
+		if { bitmapCache:has(key: cacheKey) } then {
+			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		}
+		if { !asyncEnabled } then {
+			return rasterizeAsset(asset: asset, widthPx: widthPx, heightPx: heightPx);
+		}
+		if { !pendingKeys:has(key: cacheKey) } then {
+			pendingKeys:set(key: cacheKey, value: true);
+			reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: asset:svgSrc, widthPx: widthPx, heightPx: heightPx));
+		}
+		return SvgBitmap();
+	}
+
 	## Returns a cached [SvgBitmap], or when [asyncEnabled] is true, queues background rasterization and returns an empty bitmap.
 	Function of SvgBitmap is tryGetBitmap(String is svgSrc, Int is widthPx, Int is heightPx){
 		if { svgSrc == '' || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
@@ -712,6 +746,53 @@ Class is SvgRenderer{
 		return SvgBitmap();
 	}
 
+	local Function is drawBitmap(
+		DrawContext is ctx,
+		SvgBitmap is bmp,
+		Int is x,
+		Int is y,
+		Int is tintColor,
+		Boolean is useTint,
+		Int is opacity
+	){
+		if { bmp:width <= 0 || bmp:height <= 0 } then { return; }
+		if { useTint } then {
+			local Int is effTint: tintColor;
+			if { opacity < 255 } then {
+				local Int is ta: (tintColor >> 24) & 255;
+				local Int is na: (ta * opacity) / 255;
+				effTint: (na << 24) | (tintColor & 16777215);
+			}
+			ctx:blendTintedArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintColor: effTint);
+		} else {
+			ctx:blendArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, opacity: opacity);
+		}
+	}
+
+	## Draws a pre-parsed [SvgAsset] onto [ctx] at ([x], [y]) sized ([widthPx], [heightPx]).
+	Function is drawAsset(
+		DrawContext is ctx,
+		SvgAsset is asset,
+		Int is x,
+		Int is y,
+		Int is widthPx,
+		Int is heightPx,
+		Int is tintColor: 0,
+		Boolean is useTint: false,
+		Int is opacity: 255
+	){
+		if { asset:isEmpty() || widthPx <= 0 || heightPx <= 0 || opacity <= 0 } then { return; }
+		drawBitmap(
+			ctx: ctx,
+			bmp: tryGetAssetBitmap(asset: asset, widthPx: widthPx, heightPx: heightPx),
+			x: x,
+			y: y,
+			tintColor: tintColor,
+			useTint: useTint,
+			opacity: opacity
+		);
+	}
+
 	## Executes draw with [ctx], [svgSrc], [x], [y], ....
 	Function is draw(
 		DrawContext is ctx,
@@ -725,18 +806,14 @@ Class is SvgRenderer{
 		Int is opacity: 255
 	){
 		if { svgSrc == '' || widthPx <= 0 || heightPx <= 0 || opacity <= 0 } then { return; }
-		local SvgBitmap is bmp: tryGetBitmap(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
-		if { bmp:width <= 0 || bmp:height <= 0 } then { return; }
-		if { useTint } then {
-			local Int is effTint: tintColor;
-			if { opacity < 255 } then {
-				local Int is ta: (tintColor >> 24) & 255;
-				local Int is na: (ta * opacity) / 255;
-				effTint: (na << 24) | (tintColor & 16777215);
-			}
-			ctx:blendTintedArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, tintColor: effTint);
-		} else {
-			ctx:blendArgbBuffer(x: x, y: y, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, opacity: opacity);
-		}
+		drawBitmap(
+			ctx: ctx,
+			bmp: tryGetBitmap(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx),
+			x: x,
+			y: y,
+			tintColor: tintColor,
+			useTint: useTint,
+			opacity: opacity
+		);
 	}
 }

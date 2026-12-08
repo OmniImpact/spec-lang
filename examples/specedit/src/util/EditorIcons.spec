@@ -1,46 +1,32 @@
 #! Package specedit:util
-#! Bundled monochrome SVG icon loader for SpecEdit.
+#! Lazy-cached bundled [SvgAsset] loader for SpecEdit.
 
 Class is EditorIcons{
 	replace [String] is namespace: ['specedit', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', Bundle]
+		['base', 'sys', Bundle],
+		['base', 'fabric', 'svg', SvgAsset],
+		['specedit', 'util', EditorIcon]
 	];
 
 	Bundle is bundle: ();
-	String is appIcon: '';
-	String is chevronDown: '';
-	String is treePlus: '';
-	String is treeMinus: '';
-	String is fileNew: '';
-	String is fileOpen: '';
-	String is fileSave: '';
-	String is fileSaveAs: '';
-	String is quit: '';
-	String is editCut: '';
-	String is editCopy: '';
-	String is editPaste: '';
-	String is editSelectAll: '';
-	String is infoAbout: '';
-	String is settings: '';
+	Map of SvgAsset is cache: Map:init();
 
+	## Initializes the bundle reader and icon cache.
 	replace Function is init(){
 		bundle: Bundle();
-		appIcon: bundle:readText(path: 'resources/icons/app-icon.svg');
-		chevronDown: bundle:readText(path: 'resources/icons/chevron-down.svg');
-		treePlus: bundle:readText(path: 'resources/icons/tree-plus.svg');
-		treeMinus: bundle:readText(path: 'resources/icons/tree-minus.svg');
-		fileNew: bundle:readText(path: 'resources/icons/file-new.svg');
-		fileOpen: bundle:readText(path: 'resources/icons/file-open.svg');
-		fileSave: bundle:readText(path: 'resources/icons/file-save.svg');
-		fileSaveAs: bundle:readText(path: 'resources/icons/file-save-as.svg');
-		quit: bundle:readText(path: 'resources/icons/quit.svg');
-		editCut: bundle:readText(path: 'resources/icons/edit-cut.svg');
-		editCopy: bundle:readText(path: 'resources/icons/edit-copy.svg');
-		editPaste: bundle:readText(path: 'resources/icons/edit-paste.svg');
-		editSelectAll: bundle:readText(path: 'resources/icons/edit-select-all.svg');
-		infoAbout: bundle:readText(path: 'resources/icons/info-about.svg');
-		settings: bundle:readText(path: 'resources/icons/settings.svg');
+		cache: Map:init();
+	}
+
+	## Returns the cached [SvgAsset] for [icon], loading and parsing it on first request.
+	Function of SvgAsset is get(EditorIcon is icon){
+		local String is path: icon:value();
+		if { cache:has(key: path) } then {
+			return cache:get(key: path, default: SvgAsset());
+		}
+		local SvgAsset is asset: (svgSrc: bundle:readText(path: path));
+		cache:set(key: path, value: asset);
+		return asset;
 	}
 }

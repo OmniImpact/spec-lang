@@ -9,7 +9,7 @@ Class is SpecEdit{
 		['base', 'suit', SuitApp],
 		['specedit', 'viewmodel', EditorViewModel],
 		['specedit', 'view', EditorView],
-		['specedit', 'util', [EditorIcons, SpecEditNumerics, SpecEditStrings]]
+		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(Map of String is args){
@@ -25,7 +25,7 @@ Class is SpecEdit{
 			screenHeightRatio: SpecEditNumerics:WINDOW_SCREEN_HEIGHT_RATIO,
 			centerOnOpen: true,
 			useVulkan: false,
-			iconSvg: icons:appIcon,
+			iconSvg: icons:get(icon: EditorIcon:APP_ICON),
 			interceptClose: true,
 			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
 		):setRootView(
