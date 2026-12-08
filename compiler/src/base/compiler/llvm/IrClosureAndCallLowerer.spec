@@ -24,16 +24,6 @@ Class is IrClosureAndCallLowerer{
 		local String is fnName: "__anon_{{anonId}}";
 		local Type is retTypeNode: returnType;
 		local IrType is retTy: b:irTypeForNode(t: returnType);
-		if { returnType:name == 'Function' } then {
-			if { returnType:params:length() > 0 } then {
-				local Type is rt: returnType:params:get(index: 0);
-				retTy: b:irTypeForNode(t: rt);
-				retTypeNode: rt;
-			} else {
-				retTy: IrType:Void;
-				retTypeNode: Type(name: '');
-			}
-		}
 
 		local Array of String is captures: collectAnonCaptures(params: params, body: body);
 		local String is envStructName: "__env_{{anonId}}";

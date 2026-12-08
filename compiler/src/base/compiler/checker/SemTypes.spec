@@ -39,7 +39,7 @@ Class is SemTypes{
 	held SemType is BARE_ARRAY: SemType:ArrayOf(elem: SemType:Empty);
 	held SemType is BARE_LIST: SemType:ListOf(elem: SemType:Empty);
 	held SemType is BARE_MAP: SemType:MapOf(key: SemType:Empty, val: SemType:Empty);
-	held SemType is BARE_FN: SemType:FnOf(ret: SemType:Empty);
+	held SemType is BARE_FN: SemType:FnOf(ret: SemType:Empty, fnParams: [], hasFnParams: false);
 
 	## Returns the cached singleton [SemType] for [kind].
 	Function of SemType is prim(Primitive is kind){
@@ -91,7 +91,13 @@ Class is SemTypes{
 	## Constructs a [SemType:Fn], reusing [BARE_FN] when [ret] is empty or Void.
 	Function of SemType is fnOf(SemType is ret){
 		if { ret:isEmpty() || ret:isVoid() } then { return SemTypes:BARE_FN; }
-		return SemType:FnOf(ret: ret);
+		return SemType:FnOf(ret: ret, fnParams: [], hasFnParams: false);
+	}
+
+	## Constructs a typed [SemType:FnOf] with explicit parameter types.
+	Function of SemType is fnSig(SemType is ret, [SemType] is fnParams){
+		local SemType is cleanRet: if({ ret:isVoid() }, { SemTypes:EMPTY }, { ret });
+		return SemType:FnOf(ret: cleanRet, fnParams: fnParams, hasFnParams: true);
 	}
 
 	## Constructs a canonical [SemType:UnionOf]: flattens nested unions, deduplicates
@@ -203,6 +209,18 @@ Class is SemTypes{
 	## Converts a parser AST [Type] tree into a canonical [SemType] tree.
 	Function of SemType is fromAstType(Type is t){
 		if { t:name == '' } then { return SemTypes:EMPTY; }
+		if { t:isFunction() && t:hasFnParams } then {
+			local SemType is retSem: SemTypes:EMPTY;
+			if { t:params:length() > 0 } then {
+				local Type is rAst: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
+				retSem: fromAstType(t: rAst);
+			}
+			local [SemType] is fpSems: [];
+			times t:fnParams:length() { (Int is fi)
+				fpSems:push(item: fromAstType(t: t:fnParams:get(index: fi)));
+			}
+			return fnSig(ret: retSem, fnParams: fpSems);
+		}
 		if { t:params:length() == 0 } then {
 			return named(name: t:name);
 		}

@@ -31,7 +31,7 @@ Enum is SemType {
 	ArrayOf(SemType is elem),
 	ListOf(SemType is elem),
 	MapOf(SemType is key, SemType is val),
-	FnOf(SemType is ret),
+	FnOf(SemType is ret, [SemType] is fnParams, Boolean is hasFnParams),
 	Named([String] is path, [SemType] is params),
 	UnionOf([SemType] is members),
 
@@ -47,7 +47,7 @@ Enum is SemType {
 	Function of Primitive is primitive(){
 		return match(on: :, when: [
 			SemType:Prim: local Function of Primitive(Primitive is kind){ return kind; },
-			SemType:FnOf: local Function of Primitive(SemType is ret){ return Primitive:FUNCTION; },
+			SemType:FnOf: local Function of Primitive(SemType is ret, [SemType] is _fp, Boolean is _hp){ return Primitive:FUNCTION; },
 			else: { Primitive:NONE }
 		]);
 	}
@@ -139,10 +139,10 @@ Enum is SemType {
 		return :isArray() || :isList() || :isMap();
 	}
 
-	## True when this type is a Function type (bare or with return type).
+	## True when this type is a Function type (bare, with return type, or with param signature).
 	Function of Boolean is isFunction(){
 		return match(on: :, when: [
-			SemType:FnOf: local Function of Boolean(SemType is ret){ return true; },
+			SemType:FnOf: local Function of Boolean(SemType is _ret, [SemType] is _fp, Boolean is _hp){ return true; },
 			else: { false }
 		]);
 	}
@@ -150,8 +150,24 @@ Enum is SemType {
 	## True when this type is a Function type carrying a non-empty, non-Void return type.
 	Function of Boolean is hasFunctionReturn(){
 		return match(on: :, when: [
-			SemType:FnOf: local Function of Boolean(SemType is ret){ return !ret:isEmpty() && !ret:isVoid(); },
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is _fp, Boolean is _hp){ return !ret:isEmpty() && !ret:isVoid(); },
 			else: { false }
+		]);
+	}
+
+	## True when this type is a Function type carrying an explicit parameter signature.
+	Function of Boolean is hasFunctionParams(){
+		return match(on: :, when: [
+			SemType:FnOf: local Function of Boolean(SemType is _ret, [SemType] is _fp, Boolean is hp){ return hp; },
+			else: { false }
+		]);
+	}
+
+	## Returns the parameter types of a Function type, or an empty list.
+	Function of [SemType] is functionParams(){
+		return match(on: :, when: [
+			SemType:FnOf: local Function of [SemType](SemType is _ret, [SemType] is fp, Boolean is _hp){ return fp; },
+			else: { [] }
 		]);
 	}
 
@@ -198,7 +214,7 @@ Enum is SemType {
 			SemType:ArrayOf: local Function of Boolean(SemType is elem){ return !elem:isEmpty(); },
 			SemType:ListOf: local Function of Boolean(SemType is elem){ return !elem:isEmpty(); },
 			SemType:MapOf: local Function of Boolean(SemType is key, SemType is val){ return !key:isEmpty() && !val:isEmpty(); },
-			SemType:FnOf: local Function of Boolean(SemType is ret){ return !ret:isEmpty() && !ret:isVoid(); },
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is _fp, Boolean is hp){ return (!ret:isEmpty() && !ret:isVoid()) || hp; },
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){ return params:length() > 0; },
 			else: { false }
 		]);
@@ -213,7 +229,7 @@ Enum is SemType {
 			SemType:ArrayOf: local Function of String(SemType is elem){ return 'Array'; },
 			SemType:ListOf: local Function of String(SemType is elem){ return 'List'; },
 			SemType:MapOf: local Function of String(SemType is key, SemType is val){ return 'Map'; },
-			SemType:FnOf: local Function of String(SemType is ret){ return 'Function'; },
+			SemType:FnOf: local Function of String(SemType is _ret, [SemType] is _fp, Boolean is _hp){ return 'Function'; },
 			SemType:Named: local Function of String([String] is path, [SemType] is params){
 				if({ path:length() == 0 }, { return ''; });
 				if({ path:length() == 1 }, { return path:get(index: 0); });
@@ -277,7 +293,7 @@ Enum is SemType {
 			SemType:MapOf: local Function of [SemType](SemType is key, SemType is val){
 				return if({ key:isEmpty() || val:isEmpty() }, { [] }, { [key, val] });
 			},
-			SemType:FnOf: local Function of [SemType](SemType is ret){
+			SemType:FnOf: local Function of [SemType](SemType is ret, [SemType] is _fp, Boolean is _hp){
 				return if({ ret:isEmpty() || ret:isVoid() }, { [] }, { [ret] });
 			},
 			SemType:Named: local Function of [SemType]([String] is path, [SemType] is params){ return params; },
@@ -317,7 +333,7 @@ Enum is SemType {
 	## Returns the return type of a Function type, else Empty.
 	Function of SemType is functionReturn(){
 		return match(on: :, when: [
-			SemType:FnOf: local Function of SemType(SemType is ret){ return ret; },
+			SemType:FnOf: local Function of SemType(SemType is ret, [SemType] is _fp, Boolean is _hp){ return ret; },
 			else: { SemType:Empty }
 		]);
 	}
@@ -358,9 +374,15 @@ Enum is SemType {
 					else: { false }
 				]);
 			},
-			SemType:FnOf: local Function of Boolean(SemType is ret){
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is fp, Boolean is hp){
 				return match(on: other, when: [
-					SemType:FnOf: local Function of Boolean(SemType is oret){
+					SemType:FnOf: local Function of Boolean(SemType is oret, [SemType] is ofp, Boolean is ohp){
+						if({ hp != ohp || fp:length() != ofp:length() }, { return false; });
+						local Int is pi: 0;
+						while({ pi < fp:length() }, {
+							if({ !fp:get(index: pi):equals(other: ofp:get(index: pi)) }, { return false; });
+							pi++;
+						});
 						local Boolean is aEmpty: ret:isEmpty() || ret:isVoid();
 						local Boolean is bEmpty: oret:isEmpty() || oret:isVoid();
 						if({ aEmpty && bEmpty }, { return true; });
@@ -435,11 +457,18 @@ Enum is SemType {
 				if({ nk:equals(other: key) && nv:equals(other: val) }, { return :; });
 				return SemType:MapOf(key: nk, val: nv);
 			},
-			SemType:FnOf: local Function of SemType(SemType is ret){
-				if({ ret:isEmpty() }, { return :; });
-				local SemType is nr: ret:substitute(subst: subst);
-				if({ nr:equals(other: ret) }, { return :; });
-				return SemType:FnOf(ret: nr);
+			SemType:FnOf: local Function of SemType(SemType is ret, [SemType] is fp, Boolean is hp){
+				local SemType is nr: if({ ret:isEmpty() }, { ret }, { ret:substitute(subst: subst) });
+				local Boolean is changed: !nr:equals(other: ret);
+				local [SemType] is nfp: [];
+				times(count: fp:length(), worker: local Function(Int is i){
+					local SemType is p: fp:get(index: i);
+					local SemType is np: p:substitute(subst: subst);
+					if({ !np:equals(other: p) }, { changed: true; });
+					nfp:push(item: np);
+				});
+				if({ !changed }, { return :; });
+				return SemType:FnOf(ret: nr, fnParams: nfp, hasFnParams: hp);
 			},
 			SemType:Named: local Function of SemType([String] is path, [SemType] is params){
 				if({ path:length() == 1 && params:length() == 0 }, {
@@ -539,10 +568,23 @@ Enum is SemType {
 					else: { false }
 				]);
 			},
-			SemType:FnOf: local Function of Boolean(SemType is ret){
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is fp, Boolean is hp){
 				return match(on: concrete, when: [
-					SemType:FnOf: local Function of Boolean(SemType is cret){
-						return ret:unify(concrete: cret, typeParams: typeParams, bindings: bindings);
+					SemType:FnOf: local Function of Boolean(SemType is cret, [SemType] is cfp, Boolean is chp){
+						if({ !ret:isEmpty() && !ret:isVoid() && !ret:unify(concrete: cret, typeParams: typeParams, bindings: bindings) }, {
+							return false;
+						});
+						if({ hp && chp }, {
+							if({ fp:length() != cfp:length() }, { return false; });
+							local Int is pi: 0;
+							while({ pi < fp:length() }, {
+								if({ !fp:get(index: pi):unify(concrete: cfp:get(index: pi), typeParams: typeParams, bindings: bindings) }, {
+									return false;
+								});
+								pi++;
+							});
+						});
+						return true;
 					},
 					else: { false }
 				]);
@@ -570,9 +612,18 @@ Enum is SemType {
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
 				return "Map:{{key:toKey()}}:{{val:toKey()}}":intern();
 			},
-			SemType:FnOf: local Function of String(SemType is ret){
-				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
-				return ('Function:' . ret:toKey()):intern();
+			SemType:FnOf: local Function of String(SemType is ret, [SemType] is fp, Boolean is hp){
+				if({ !hp }, {
+					if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
+					return ('Function:' . ret:toKey()):intern();
+				});
+				local Array of String is pkeys: Array();
+				times(count: fp:length(), worker: local Function(Int is i){
+					pkeys:add(item: fp:get(index: i):toKey());
+				});
+				local String is baseFn: "Function({{pkeys:join(separator: ',')}})";
+				if({ ret:isEmpty() || ret:isVoid() }, { return baseFn:intern(); });
+				return "{{baseFn}}->{{ret:toKey()}}":intern();
 			},
 			SemType:Named: local Function of String([String] is path, [SemType] is params){
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
@@ -614,9 +665,17 @@ Enum is SemType {
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
 				return "Map[{{key:toDisplayString()}}, {{val:toDisplayString()}}]";
 			},
-			SemType:FnOf: local Function of String(SemType is ret){
-				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
-				return "Function {{Keyword:OF:value()}} {{ret:toDisplayString()}}";
+			SemType:FnOf: local Function of String(SemType is ret, [SemType] is fp, Boolean is hp){
+				local String is pSuf: '';
+				if({ hp }, {
+					local Array of String is pds: Array();
+					times(count: fp:length(), worker: local Function(Int is i){
+						pds:add(item: fp:get(index: i):toDisplayString());
+					});
+					pSuf: "({{pds:join(separator: ', ')}})";
+				});
+				if({ ret:isEmpty() || ret:isVoid() }, { return 'Function' . pSuf; });
+				return "Function {{Keyword:OF:value()}} {{ret:toDisplayString()}}{{pSuf}}";
 			},
 			SemType:Named: local Function of String([String] is path, [SemType] is params){
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
@@ -659,9 +718,21 @@ Enum is SemType {
 				if({ key:isEmpty() || val:isEmpty() }, { return Type(name: 'Map'); });
 				return Type:withParams(name: 'Map', params: [key:toAstType(), val:toAstType()]);
 			},
-			SemType:FnOf: local Function of Type(SemType is ret){
-				if({ ret:isEmpty() || ret:isVoid() }, { return Type(name: 'Function'); });
-				return Type:withParams(name: 'Function', params: [ret:toAstType()]);
+			SemType:FnOf: local Function of Type(SemType is ret, [SemType] is fp, Boolean is hp){
+				local Type is out: if({ ret:isEmpty() || ret:isVoid() }, {
+					Type(name: 'Function')
+				}, {
+					Type:withParams(name: 'Function', params: [ret:toAstType()])
+				});
+				if({ hp }, {
+					local [Type] is afp: [];
+					times(count: fp:length(), worker: local Function(Int is i){
+						afp:push(item: fp:get(index: i):toAstType());
+					});
+					out:fnParams: afp;
+					out:hasFnParams: true;
+				});
+				return out;
 			},
 			SemType:Named: local Function of Type([String] is path, [SemType] is params){
 				local String is base: :baseName();

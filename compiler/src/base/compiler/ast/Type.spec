@@ -23,6 +23,12 @@ Class is Type{
 	## Generic type arguments (e.g. String in Array of String).
 	[Type] is params: [];
 
+	## Parameter types for typed Function signatures (e.g. [Int, String] in Function(Int, String)).
+	[Type] is fnParams: [];
+
+	## True when this Function type carries an explicit parameter list (even if empty, i.e. Function()).
+	Boolean is hasFnParams: false;
+
 	## Produces a parameterized generic type descriptor. Self-free
 	## factory: Type is field-ful, so this call never goes through the
 	## elided instance path (E2 v1); it constructs explicitly.
@@ -36,9 +42,10 @@ Class is Type{
 		return t;
 	}
 
-	## Structural equality over the [Type] tree (`:name` and `:params`).
+	## Structural equality over the [Type] tree (`:name`, `:params`, and `:fnParams`).
 	Function of Boolean is equals(Type is other){
-		if { name != other:name || params:length() != other:params:length() } then {
+		if { name != other:name || params:length() != other:params:length()
+			|| hasFnParams != other:hasFnParams || fnParams:length() != other:fnParams:length() } then {
 			return false;
 		}
 		local Int is i: 0;
@@ -50,20 +57,35 @@ Class is Type{
 			}
 			i++;
 		}
+		local Int is fi: 0;
+		while { fi < fnParams:length() } {
+			local Type is fpA: fnParams:get(index: fi);
+			local Type is fpB: other:fnParams:get(index: fi);
+			if { !fpA:equals(other: fpB) } then {
+				return false;
+			}
+			fi++;
+		}
 		return true;
 	}
 
 	## Deep clone of this [Type] tree.
 	Function of Type is clone(){
-		if { params:length() == 0 } then {
-			return Type:init(name: name);
-		}
 		local [Type] is cp: [];
 		times params:length() { (Int is i)
 			local Type is p: params:get(index: i);
 			cp:push(item: p:clone());
 		}
-		return Type:withParams(name: name, params: cp);
+		local Type is out: if({ cp:length() == 0 }, { Type:init(name: name) }, { Type:withParams(name: name, params: cp) });
+		if { hasFnParams } then {
+			local [Type] is cfp: [];
+			times fnParams:length() { (Int is fi)
+				cfp:push(item: fnParams:get(index: fi):clone());
+			}
+			out:fnParams: cfp;
+			out:hasFnParams: true;
+		}
+		return out;
 	}
 
 	## True when this type carries generic arguments.
@@ -206,12 +228,20 @@ Class is Type{
 	##
 	## @return: Canonical type string.
 	replace Function of String is toString(){
+		local String is fnSuffix: '';
+		if { hasFnParams } then {
+			local Array of String is fparts: Array();
+			times fnParams:length() { (Int is fi)
+				fparts:add(item: fnParams:get(index: fi):toString());
+			}
+			fnSuffix: "({{fparts:join(separator: ', ')}})";
+		}
 		if { params:length() == 0 } then {
-			return name;
+			return name . fnSuffix;
 		}
 		if { params:length() == 1 } then {
 			local Type is p0: params:get(index: 0);
-			return "{{name}} {{Keyword:OF:value()}} {{p0:toString()}}";
+			return "{{name}} {{Keyword:OF:value()}} {{p0:toString()}}{{fnSuffix}}";
 		}
 		local Array of String is formatted: Array();
 		local Int is pi: 0;
@@ -219,6 +249,6 @@ Class is Type{
 			formatted:add(item: params:get(index: pi):toString());
 			pi++;
 		}
-		return "{{name}}[{{formatted:join(separator: ', ')}}]";
+		return "{{name}}[{{formatted:join(separator: ', ')}}]{{fnSuffix}}";
 	}
 }

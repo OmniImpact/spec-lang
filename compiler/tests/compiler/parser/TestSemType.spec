@@ -76,9 +76,32 @@ Class of SpecUnitTest is TestSemType{
 		local SemType is fnInt: SemTypes:fnOf(ret: SemTypes:INT);
 		Assert:isTrue(fnInt:isFunction());
 		Assert:isTrue(fnInt:hasFunctionReturn());
+		Assert:isFalse(fnInt:hasFunctionParams());
 		Assert:isTrue(fnInt:functionReturn():equals(other: SemTypes:INT));
 		Assert:areEqualString('Function:Int', fnInt:toKey());
 		Assert:areEqualString('Function of Int', fnInt:toDisplayString());
+
+		local SemType is fnVoidZero: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: []);
+		Assert:isTrue(fnVoidZero:isFunction());
+		Assert:isFalse(fnVoidZero:hasFunctionReturn());
+		Assert:isTrue(fnVoidZero:hasFunctionParams());
+		Assert:areEqualInt(0, fnVoidZero:functionParams():length());
+		Assert:areEqualString('Function()', fnVoidZero:toKey());
+		Assert:areEqualString('Function()', fnVoidZero:toDisplayString());
+		Assert:isFalse(fnVoidZero:equals(other: bareFn));
+
+		local SemType is fnSigBool: SemTypes:fnSig(ret: SemTypes:BOOLEAN, fnParams: [SemTypes:STRING, SemTypes:INT]);
+		Assert:isTrue(fnSigBool:isFunction());
+		Assert:isTrue(fnSigBool:hasFunctionReturn());
+		Assert:isTrue(fnSigBool:hasFunctionParams());
+		Assert:areEqualInt(2, fnSigBool:functionParams():length());
+		Assert:isTrue(fnSigBool:functionReturn():equals(other: SemTypes:BOOLEAN));
+		Assert:areEqualString('Function(String,Int)->Boolean', fnSigBool:toKey());
+		Assert:areEqualString('Function of Boolean(String, Int)', fnSigBool:toDisplayString());
+		local Type is fnAst: fnSigBool:toAstType();
+		Assert:isTrue(fnAst:hasFnParams);
+		Assert:areEqualInt(2, fnAst:fnParams:length());
+		Assert:isTrue(SemTypes:fromAstType(t: fnAst):equals(other: fnSigBool));
 	}
 
 	Function is testQualifiedNestedClassVsGeneric(){

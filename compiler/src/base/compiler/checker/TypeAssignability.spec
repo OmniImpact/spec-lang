@@ -545,18 +545,32 @@ Class is TypeAssignability{
 			return true;
 		}
 		if { targetSem:isFunction() && sourceSem:isFunction() } then {
-			if { !targetSem:hasFunctionReturn() } then {
-				return true;
+			if { targetSem:hasFunctionReturn() } then {
+				if { !sourceSem:hasFunctionReturn() } then {
+					return false;
+				}
+				local SemType is tRet: targetSem:functionReturn();
+				local SemType is sRet: sourceSem:functionReturn();
+				if { !isAssignableSem(targetSem: tRet, sourceSem: sRet) } then {
+					return false;
+				}
 			}
-			if { !sourceSem:hasFunctionReturn() } then {
-				return false;
+			if { targetSem:hasFunctionParams() && sourceSem:hasFunctionParams() } then {
+				local [SemType] is tParams: targetSem:functionParams();
+				local [SemType] is sParams: sourceSem:functionParams();
+				if { tParams:length() != sParams:length() } then {
+					return false;
+				}
+				local Int is fpi: 0;
+				while { fpi < tParams:length() } {
+					# Contravariant parameter check: source accepting a wider type satisfies target.
+					if { !isAssignableSem(targetSem: sParams:get(index: fpi), sourceSem: tParams:get(index: fpi)) } then {
+						return false;
+					}
+					fpi++;
+				}
 			}
-			local SemType is tRet: targetSem:functionReturn();
-			local SemType is sRet: sourceSem:functionReturn();
-			if { tRet:isAny() || sRet:isAny() || tRet:equals(other: sRet) } then {
-				return true;
-			}
-			return false;
+			return true;
 		}
 		if { tBase == sBase || isSubclassOf(subName: sBase, baseName: tBase) } then {
 			local [SemType] is tArgs: targetSem:allArgs();

@@ -53,7 +53,7 @@ Class is GenericSpecializer{
 
 	Function of SemType is cachedSemType(Type is t){
 		if { t:name == '' } then { return SemTypes:EMPTY; }
-		if { t:params:length() == 0 } then {
+		if { t:params:length() == 0 && !t:hasFnParams } then {
 			return :cachedNamedSemType(name: t:name);
 		}
 		return SemTypes:fromAstType(t: t);
@@ -70,7 +70,16 @@ Class is GenericSpecializer{
 		times t:params:length() { (Int is i)
 			cps:push(item: :cloneType(t: t:params:get(index: i)));
 		}
-		return :makeType(name: t:name, params: cps);
+		local Type is out: :makeType(name: t:name, params: cps);
+		if { t:hasFnParams } then {
+			local [Type] is cfp: [];
+			times t:fnParams:length() { (Int is fi)
+				cfp:push(item: :cloneType(t: t:fnParams:get(index: fi)));
+			}
+			out:fnParams: cfp;
+			out:hasFnParams: true;
+		}
+		return out;
 	}
 
 	Function of String is typeToSymbolSegment(Type is t){

@@ -857,7 +857,8 @@ Class is Parser{
 	}
 
 		# Untyped (void) method: `name(params) { ... }`.
-		if { :peek():getTokenKind() == TokenKind:IDENTIFIER && :peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value() } then {
+		if { :peek():getTokenKind() == TokenKind:IDENTIFIER && :peek():getValue() != names:fnName()
+			&& :peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value() } then {
 			local Token is nameTok: :advance();
 			local String is name: nameTok:getValue();
 			:advance();
@@ -1040,6 +1041,7 @@ Class is Parser{
 			return bNode;
 		}
 
+		local Type is resNode: Type(name: typeName);
 		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local [Type] is params: [];
@@ -1049,12 +1051,55 @@ Class is Parser{
 				params:push(item: :parseSingleType());
 			}
 
-			local Type is node: (name: typeName);
-			node:params: params;
-			return node;
+			resNode: (name: typeName);
+			resNode:params: params;
 		}
 
-		return Type(name: typeName);
+		if { typeName == 'Function' && :isFnTypeParamList() } then {
+			:advance();
+			local [Type] is fnPs: [];
+			local Boolean is keepFn: true;
+			while { keepFn && !:checkPunct(p: Punctuation:GROUP_CLOSE) && !:check(kind: TokenKind:EOF, value: '') } {
+				fnPs:push(item: :parseType());
+				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
+					:advance();
+				} else {
+					keepFn: false;
+				}
+			}
+			:matchPunct(p: Punctuation:GROUP_CLOSE);
+			resNode:fnParams: fnPs;
+			resNode:hasFnParams: true;
+		}
+
+		return resNode;
+	}
+
+	## True when the current '(' starts a typed Function parameter list in type
+	## position (e.g. `Function(Int, String) is cb`) rather than an anonymous
+	## function's parameter list (`local Function of Function(Int is x){ ... }`).
+	local Function of Boolean is isFnTypeParamList(){
+		if { !:checkPunct(p: Punctuation:GROUP_OPEN) } then { return false; }
+		local Int is depth: 0;
+		local Int is off: 0;
+		while { true } {
+			local Token is t: :peekAhead(offset: off);
+			if { t:getTokenKind() == TokenKind:EOF } then { return false; }
+			local String is v: t:getValue();
+			if { v == Punctuation:GROUP_OPEN:value() } then {
+				depth++;
+			} else {
+				if { v == Punctuation:GROUP_CLOSE:value() } then {
+					depth--;
+					if { depth == 0 } then {
+						local Token is after: :peekAhead(offset: off + 1);
+						return after:getValue() != Punctuation:BLOCK_OPEN:value();
+					}
+				}
+			}
+			off++;
+		}
+		return false;
 	}
 
 	Function of Type is parseType(){

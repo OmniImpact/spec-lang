@@ -632,11 +632,15 @@ Class is ExprTypeInferrer{
 		local Boolean is savedInValueBranch: tc:inValueBranch;
 		if { !tc:inBranchClosure } then {
 			local SemType is expSem: tc:parseSemType(s: expected);
-			if { expSem:hasFunctionReturn() && tc:isVoid(t: tc:resolveReturnType(t: returnType)) } then {
+			local String is initRetStr: tc:formatVarTypeString(t: returnType);
+			if { expSem:hasFunctionReturn() && tc:isVoid(t: initRetStr) } then {
 				returnType:name: expSem:functionReturn():toKey();
 				returnType:params: [];
+				returnType:fnParams: [];
+				returnType:hasFnParams: false;
+				initRetStr: expSem:functionReturn():toKey();
 			}
-			tc:currentMethodReturnType: tc:resolveReturnType(t: returnType);
+			tc:currentMethodReturnType: initRetStr;
 		}
 		tc:inBranchClosure: false;
 		tc:inValueBranch: false;
@@ -673,11 +677,13 @@ Class is ExprTypeInferrer{
 			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
 					local String is lastT: exprStmt:getSemType():toKey();
-					local String is curRetT: tc:resolveReturnType(t: returnType);
+					local String is curRetT: tc:formatVarTypeString(t: returnType);
 					if { tc:isVoid(t: curRetT) } then {
 						if { lastT != '' && !tc:isVoid(t: lastT) } then {
 							returnType:name: lastT;
 							returnType:params: [];
+							returnType:fnParams: [];
+							returnType:hasFnParams: false;
 						}
 					} else {
 						if { lastT != '' && !tc:isAssignable(target: curRetT, source: lastT) } then {
@@ -691,11 +697,13 @@ Class is ExprTypeInferrer{
 		}
 		tc:currentAnonNode: savedAnonNode;
 		tc:checkingValueYield: savedYieldFlag;
-		local String is anonRetStr: tc:resolveReturnType(t: returnType);
-		if { anonRetStr != '' && !tc:isVoid(t: anonRetStr) } then {
-			return "Function:{{anonRetStr}}";
+		local String is anonRetStr: tc:formatVarTypeString(t: returnType);
+		local SemType is retSem: if({ anonRetStr != '' && !tc:isVoid(t: anonRetStr) }, { tc:parseSemType(s: anonRetStr) }, { SemTypes:EMPTY });
+		local [SemType] is fpSems: [];
+		times params:length() { (Int is fpi)
+			fpSems:push(item: tc:semTypeFromAst(t: params:get(index: fpi):paramType));
 		}
-		return 'Function';
+		return SemTypes:fnSig(ret: retSem, fnParams: fpSems):toKey();
 	}
 
 	##

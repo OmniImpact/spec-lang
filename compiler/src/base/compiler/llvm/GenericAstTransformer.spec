@@ -70,7 +70,16 @@ Class is GenericAstTransformer{
 				gs:bareTemplateUsed:set(key: bName, value: true);
 			}
 		}
-		return gs:makeType(name: bName, params: newParams);
+		local Type is outT: gs:makeType(name: bName, params: newParams);
+		if { t:hasFnParams } then {
+			local [Type] is nfp: [];
+			times t:fnParams:length() { (Int is fi)
+				nfp:push(item: :transformType(t: t:fnParams:get(index: fi)));
+			}
+			outT:fnParams: nfp;
+			outT:hasFnParams: true;
+		}
+		return outT;
 	}
 
 	local Function of Boolean is isConcreteSemType(SemType is st){
@@ -90,9 +99,18 @@ Class is GenericAstTransformer{
 				if { key:isEmpty() || val:isEmpty() } then { return true; }
 				return :isConcreteSemType(st: key) && :isConcreteSemType(st: val);
 			},
-			SemType:FnOf: local Function of Boolean(SemType is ret){
-				if { ret:isEmpty() || ret:isVoid() } then { return true; }
-				return :isConcreteSemType(st: ret);
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is fp, Boolean is hp){
+				if { !ret:isEmpty() && !ret:isVoid() && !:isConcreteSemType(st: ret) } then {
+					return false;
+				}
+				if { hp } then {
+					local Int is fi: 0;
+					while { fi < fp:length() } {
+						if { !:isConcreteSemType(st: fp:get(index: fi)) } then { return false; }
+						fi++;
+					}
+				}
+				return true;
 			},
 			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
 				local String is nm: if({ path:length() == 1 }, { path:get(index: 0) }, { st:baseName() });
@@ -196,10 +214,17 @@ Class is GenericAstTransformer{
 				}
 				return SemType:MapOf(key: nk, val: nv);
 			},
-			SemType:FnOf: local Function of SemType(SemType is ret){
-				if { ret:isEmpty() || ret:isVoid() } then { return st; }
-				local SemType is nr: :transformSemType(st: ret);
-				return SemType:FnOf(ret: nr);
+			SemType:FnOf: local Function of SemType(SemType is ret, [SemType] is fp, Boolean is hp){
+				local SemType is nr: if({ ret:isEmpty() || ret:isVoid() }, { ret }, { :transformSemType(st: ret) });
+				if { !hp } then {
+					if { ret:isEmpty() || ret:isVoid() } then { return st; }
+					return SemType:FnOf(ret: nr, fnParams: [], hasFnParams: false);
+				}
+				local [SemType] is nfp: [];
+				times fp:length() { (Int is fi)
+					nfp:push(item: :transformSemType(st: fp:get(index: fi)));
+				}
+				return SemType:FnOf(ret: nr, fnParams: nfp, hasFnParams: true);
 			},
 			SemType:Named: local Function of SemType([String] is path, [SemType] is params){
 				local String is bName: if({ path:length() == 1 }, { path:get(index: 0) }, { st:baseName() });

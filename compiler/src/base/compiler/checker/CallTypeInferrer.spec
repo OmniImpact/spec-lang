@@ -547,6 +547,22 @@ Class is CallTypeInferrer{
 		if { pCallee:name == '' } then {
 			pCallee: tc:findHeldMethod(className: paramRoot, methodName: method);
 		}
+		if { pCallee:name == '' } then {
+			local SemType is fnArgOwner: SemTypes:EMPTY;
+			if { call:isBareCall && tc:localVars:has(key: method) } then {
+				fnArgOwner: tc:localVars:get(key: method, default: SemTypes:EMPTY);
+			} else {
+				if { targetType == '' || targetType == tc:names:selfIdent() } then {
+					fnArgOwner: tc:fieldTypes:get(key: method, default: SemTypes:EMPTY);
+				} else {
+					local String is ftS: tc:lookupFieldType(className: ownerSem:baseName(), fieldName: method);
+					if { ftS != '' } then { fnArgOwner: tc:parseSemType(s: ftS); }
+				}
+			}
+			if { fnArgOwner:isFunction() && fnArgOwner:hasFunctionParams() && argIdx < fnArgOwner:functionParams():length() } then {
+				return fnArgOwner:functionParams():get(index: argIdx):toKey();
+			}
+		}
 		if { pCallee:name != '' } then {
 			local ClassInfo is ownerCls: tc:findClass(name: ownerSem:baseName());
 			if { ownerCls:typeParams:length() == 0 || ownerSem:allArgs():length() >= ownerCls:typeParams:length() } then {
@@ -555,7 +571,11 @@ Class is CallTypeInferrer{
 					local Parameter is cp2: pCallee:params:get(index: pIdx);
 					local Boolean is pHit: if({ arg:name != '' }, { cp2:name == arg:name }, { pIdx == argIdx });
 					if { pHit && cp2:paramType:name != '' && !tc:isVoid(t: cp2:paramType:name) } then {
-						local SemType is rawPSem: tc:parseSemType(s: tc:formatTypeString(t: cp2:paramType));
+						local SemType is rawPSem: if({ cp2:paramType:isFunction() }, {
+							tc:semTypeFromAst(t: cp2:paramType)
+						}, {
+							tc:parseSemType(s: tc:formatTypeString(t: cp2:paramType))
+						});
 						return tc:substituteSemType(rawSem: rawPSem, cls: ownerCls, typeArgs: ownerSem:allArgs()):toKey();
 					}
 					pIdx++;
@@ -947,6 +967,26 @@ Class is CallTypeInferrer{
 			return tc:inferParallelCall(call: call, method: method);
 		}
 		if { fnVarSem:isFunction() } then {
+			if { fnVarSem:hasFunctionParams() } then {
+				local [SemType] is fnPs: fnVarSem:functionParams();
+				if { call:args:length() != fnPs:length() } then {
+					tc:addError(
+						line: tc:currentLine,
+						msg: "Function '{{method}}' expects {{fnPs:length()}} argument(s), but got {{call:args:length()}}."
+					);
+				} else {
+					times call:args:length() { (Int is fai)
+						local SemType is expP: fnPs:get(index: fai);
+						local SemType is actP: call:args:get(index: fai):value:getSemType();
+						if { !expP:isEmpty() && !expP:isAny() && !actP:isEmpty() && !actP:isAny() && !tc:isAssignableSem(targetSem: expP, sourceSem: actP) } then {
+							tc:addError(
+								line: tc:currentLine,
+								msg: "Argument {{fai + 1}} of '{{method}}' expects '{{expP:toDisplayString()}}', but got '{{actP:toDisplayString()}}'."
+							);
+						}
+					}
+				}
+			}
 			return if({ fnVarSem:hasFunctionReturn() }, { fnVarSem:functionReturn():toKey() }, { 'Any' });
 		}
 		if { tc:allEnumVariants:has(key: method) && (tc:isSimpleEnumName(name: targetType) || targetType == tc:currentClassName) } then {
