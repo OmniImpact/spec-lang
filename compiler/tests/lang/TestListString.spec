@@ -92,8 +92,7 @@ Class of SpecUnitTest is TestListString{
 Class is Greeting{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 	local String is value: '';
 

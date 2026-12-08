@@ -18,31 +18,31 @@ Class of SpecUnitTest is TestValueYield{
 	# Guard clause inside a value branch: the mid-body return leaves the
 	# METHOD; the trailing expression is the yield.
 	Function of Int is guardy(Int is n){
-		Conditional:if(check: { n < 0 }, then: {
+		if { n < 0 } then {
 			return 0 - 1;
-		});
-		local Int is picked: Conditional:if(check: { n == 0 }, then: { 100 }, else: { n });
+		}
+		local Int is picked: if(check: { n == 0 }, then: { 100 }, else: { n });
 		return picked;
 	}
 
 	# A nested yield in a CHECK position: the inner branch call is the
 	# outer check closure's trailing expression.
 	Function of String is nestedCheck(Int is a, Int is b){
-		local String is r: Conditional:if(check: { Conditional:if(check: { a > b }, then: { true }, else: { false }) }, then: { 'gt' }, else: { 'le' });
+		local String is r: if(check: { Conditional:if(check: { a > b }, then: { true }, else: { false }) }, then: { 'gt' }, else: { 'le' });
 		return r;
 	}
 
 	# 1. Use-after-yield: the yielded local must survive the branch.
 	Function is testUseAfterYield(){
 		local String is name: 'long-name-value';
-		local String is label: Conditional:if(check: { true }, then: { name }, else: { 'fallback' });
+		local String is label: if(check: { true }, then: { name }, else: { 'fallback' });
 		Assert:areEqualString('long-name-value', label);
 		Assert:isTrue(name:length() > 0);
 	}
 
 	# 2. Both branches yield; the else side taken.
 	Function is testElseYield(){
-		local String is picked: Conditional:if(check: { 3 > 9 }, then: { 'big' }, else: { 'small' });
+		local String is picked: if(check: { 3 > 9 }, then: { 'big' }, else: { 'small' });
 		Assert:areEqualString('small', picked);
 	}
 
@@ -55,13 +55,13 @@ Class of SpecUnitTest is TestValueYield{
 
 	# 4. A yield feeding a binary operand.
 	Function is testBinaryOperandYield(){
-		local Int is doubled: Conditional:if(check: { true }, then: { 21 }, else: { 0 }) * 2;
+		local Int is doubled: if(check: { true }, then: { 21 }, else: { 0 }) * 2;
 		Assert:areEqualInt(42, doubled);
 	}
 
 	# 5. A yield in return position (through a first-class closure).
 	Function is testReturnPositionYield(){
-		local Function of String is pick: { return Conditional:if(check: { true }, then: { 'ret' }, else: { 'no' }); };
+		local Function of String is pick: { return if(check: { true }, then: { 'ret' }, else: { 'no' }); };
 		Assert:areEqualString('ret', pick());
 	}
 
@@ -80,8 +80,8 @@ Class of SpecUnitTest is TestValueYield{
 	# 8. An owned-local yield used on BOTH sides (two yields of one local).
 	Function is testDoubleYieldOfOneLocal(){
 		local String is shared: 'shared-state';
-		local String is first: Conditional:if(check: { true }, then: { shared }, else: { 'x' });
-		local String is second: Conditional:if(check: { false }, then: { shared }, else: { 'y' });
+		local String is first: if(check: { true }, then: { shared }, else: { 'x' });
+		local String is second: if(check: { false }, then: { shared }, else: { 'y' });
 		Assert:areEqualString('shared-state', first);
 		Assert:areEqualString('y', second);
 		Assert:isTrue(shared:length() > 0);

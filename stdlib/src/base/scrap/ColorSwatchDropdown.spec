@@ -26,7 +26,7 @@ Class of DropdownBase is ColorSwatchDropdown{
 
 	## Initializes a new [ColorSwatchDropdown] instance with [color].
 	replace Function is init(
-		Color is color: Color(r: 100, g: 180, b: 255),
+		Color is color: (r: 100, g: 180, b: 255),
 		Boolean is showPicker: true,
 		Boolean is showHistory: true,
 		Boolean is linearPicker: false,

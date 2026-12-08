@@ -130,7 +130,7 @@ Class is Parser{
 		return infixRegistry:lookupBuiltinInfix(name: name);
 	}
 
-	local Function is registerStandaloneInfix(Member is m){
+	Function is registerStandaloneInfix(Member is m){
 		if { headersOnly || currentClassKey != '' || !m:hasModifier(kw: Keyword:AS) } then {
 			return;
 		}

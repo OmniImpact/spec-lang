@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestSpecChars{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'compiler', 'utils', Chars],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	Function is testIdentifierStart(){

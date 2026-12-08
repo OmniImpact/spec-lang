@@ -113,9 +113,9 @@ Class is LoaderE2EHelper{
 		local Boolean is res: false;
 		local Int is ci: 0;
 		while { !res && ci < classes:classes:length() } {
-			Conditional:if(check: { classes:classes:get(index: ci):name == name }, then: {
+			if { classes:classes:get(index: ci):name == name } then {
 				res: true;
-			});
+			}
 			ci++;
 		}
 		return res;
@@ -126,9 +126,9 @@ Class is LoaderE2EHelper{
 		local Int is ci: 0;
 		while { ci < classes:classes:length() } {
 			local ClassInfo is c: classes:classes:get(index: ci);
-			Conditional:if(check: { c:name == name }, then: {
+			if { c:name == name } then {
 				res: c:baseClass;
-			});
+			}
 			ci++;
 		}
 		return res;
@@ -139,9 +139,9 @@ Class is LoaderE2EHelper{
 		local Int is ci: 0;
 		while { ci < classes:classes:length() } {
 			local ClassInfo is c: classes:classes:get(index: ci);
-			Conditional:if(check: { c:name == name }, then: {
+			if { c:name == name } then {
 				res: c:members:length();
-			});
+			}
 			ci++;
 		}
 		return res;

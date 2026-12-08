@@ -13,7 +13,7 @@ Class of ColorDropdown is ColorDropdown{
 
 	## Initializes a reactive [ColorDropdown] accepting static values or emitters for every property.
 	merge Function is init(
-		Color is color: Color(r: 95, g: 118, b: 141, a: 255),
+		Color is color: (r: 95, g: 118, b: 141, a: 255),
 		Function is onChange: local Function(Color is next){},
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: ''

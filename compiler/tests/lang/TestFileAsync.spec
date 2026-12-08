@@ -17,8 +17,7 @@ Class of SpecUnitTest is TestFileAsync{
 		['base', 'sys', FileError],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Process()]
 	];
 
 	## Background write inside ThreadScope: onSuccess fires with the full byte count

@@ -10,7 +10,7 @@ Class of Node is Padding{
 
 	## Initializes a new [Padding] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Float is all: -1.0,
 		Float is top: 0.0,
 		Float is right: 0.0,

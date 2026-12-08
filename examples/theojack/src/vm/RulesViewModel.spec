@@ -15,7 +15,7 @@ Class is RulesViewModel{
 	Function is onDone: {};
 
 	replace Function is init(
-		RulesLoader is loader: RulesLoader(),
+		RulesLoader is loader: (),
 		CardStyle is cardStyle: CardStyle:WIREFRAME,
 		Function is onDone: {}
 	){

@@ -11,8 +11,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	## Helper method demonstrating default parameter values and call-site reordering.
@@ -28,7 +27,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 	## Helper method to pattern match a Result variant in a when statement,
 	## accumulating a tag per variant into [log].
 	local Function is inspectResult(Result is res, Array of String is log){
-		Conditional:match(on: res, when: [
+		match res when [
 			Result:Ok: local Function(String is d){
 				log:add(item: 'Ok:' . d);
 			},
@@ -38,7 +37,7 @@ Class of SpecUnitTest is TestNextGenFeatures{
 			Result:Pending: {
 				log:add(item: 'Pending');
 			}
-		]);
+		]
 	}
 
 	## Verifies Feature 2: Functional Collection Combinators (Array:map, Array:fold, Map:each).
@@ -174,19 +173,19 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		Assert:areEqualString('Err:404:Endpoint missing', log:get(index: 1));
 		Assert:areEqualString('Pending', log:get(index: 2));
 		# When expression destructuring
-		local String is descOk: Conditional:match(on: resOk, when: [
+		local String is descOk: match(on: resOk, when: [
 			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
 			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
 			Result:Pending: { 'Awaiting resolution' }
 		]);
 		Assert:areEqualString('Handled OK -> Payload verified', descOk);
-		local String is descErr: Conditional:match(on: resErr, when: [
+		local String is descErr: match(on: resErr, when: [
 			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
 			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
 			Result:Pending: { 'Awaiting resolution' }
 		]);
 		Assert:areEqualString('Handled ERR 404: Endpoint missing', descErr);
-		local String is descPending: Conditional:match(on: resPending, when: [
+		local String is descPending: match(on: resPending, when: [
 			Result:Ok: local Function(String is d){ return 'Handled OK -> ' . d; },
 			Result:Err: local Function(Int is c, String is m){ return 'Handled ERR ' . c . ': ' . m; },
 			Result:Pending: { 'Awaiting resolution' }
@@ -195,12 +194,12 @@ Class of SpecUnitTest is TestNextGenFeatures{
 		# Option tagged enum testing
 		local Option is someVal: Option:Some(value: 42);
 		local Option is noneVal: Option:None;
-		local Int is extracted: Conditional:match(on: someVal, when: [
+		local Int is extracted: match(on: someVal, when: [
 			Option:Some: local Function(Int is v){ return v; },
 			Option:None: { 0 }
 		]);
 		Assert:areEqualInt(42, extracted);
-		local Int is extractedNone: Conditional:match(on: noneVal, when: [
+		local Int is extractedNone: match(on: noneVal, when: [
 			Option:Some: local Function(Int is v){ return v; },
 			Option:None: { -1 }
 		]);

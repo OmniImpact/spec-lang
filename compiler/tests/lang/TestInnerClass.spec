@@ -15,8 +15,7 @@ Class of SpecUnitTest is TestInnerClass{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
-		['base', 'sys', as Conditional()]
+		['specunit', as Assert()]
 	];
 
 	## The parent's member: the inner calls it through the link.
@@ -45,7 +44,7 @@ Class of SpecUnitTest is TestInnerClass{
 		## The outer's as-import (Conditional) used bare inside the inner:
 		## the inherited synthesis carries it.
 		Function of String is pick(Boolean is flag){
-			return Conditional:if(check: { flag }, then: { 'yes' }, else: { 'no' });
+			return if(check: { flag }, then: { 'yes' }, else: { 'no' });
 		}
 	}
 

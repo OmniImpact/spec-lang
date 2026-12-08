@@ -22,7 +22,7 @@ Class is ShadowStyle{
 		Float is offsetXPt: 0.0,
 		Float is offsetYPt: 0.0,
 		Float is spreadPt: 0.0,
-		Color is color: Color(r: 0, g: 0, b: 0, a: 85),
+		Color is color: (r: 0, g: 0, b: 0, a: 85),
 		Boolean is inset: false,
 		Boolean is specified: true
 	){

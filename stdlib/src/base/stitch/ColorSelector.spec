@@ -13,7 +13,7 @@ Class of ColorSelector is ColorSelector{
 
 	## Initializes a reactive [ColorSelector] accepting static values or emitters for every property.
 	merge Function is init(
-		Color is color: Color(r: 100, g: 180, b: 255),
+		Color is color: (r: 100, g: 180, b: 255),
 		Color is currentColor: Color(r: 100, g: 180, b: 255),
 		Boolean | BoolEmitter is hasCurrent: false,
 		Boolean | BoolEmitter is linear: false,

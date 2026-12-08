@@ -10,8 +10,7 @@ Class of SpecUnitTest is TestPhase6Loader{
 		['base', 'iterator'],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'sys', as Output()],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', 'ast', ProgramNode]
 	];
 
 	# 1. Single file / hello world: the load itself exercises package

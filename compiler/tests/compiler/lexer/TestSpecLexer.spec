@@ -10,8 +10,7 @@ Class of SpecUnitTest is TestSpecLexer{
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', [Lexer, TokenKind, Token, Keyword]],
 		['base', 'sys', as Output()],
-		['base', 'compiler', Error],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', Error]
 	];
 
 	## The frozen multi-family scan fixture: base-prefixed numbers with

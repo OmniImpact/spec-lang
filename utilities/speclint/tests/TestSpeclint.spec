@@ -9,8 +9,7 @@ Class of SpecUnitTest is TestSpeclint{
 		['base', 'tooling', 'lint', [Linter, LintIssue]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ast', ProgramNode]
 	];
 
 	## Runs the full lint path over [src] as if it were a file.

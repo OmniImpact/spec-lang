@@ -26,7 +26,7 @@ Class of FillStyle, FillStyleBase is PerlinFill{
 
 	## Initializes a new [PerlinFill] instance with [colorA].
 	replace Function is init(
-		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorA: (r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
 		Float is scaleX: 0.5,
 		Float is scaleY: 0.5,

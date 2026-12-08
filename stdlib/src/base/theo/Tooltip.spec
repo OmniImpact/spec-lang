@@ -17,7 +17,7 @@ Class of Widget is Tooltip{
 	## Initializes a new [Tooltip] instance with [host], [child].
 	replace Function is init(
 		Frame is host,
-		Widget is child: Widget(),
+		Widget is child: (),
 		String is text: '',
 		TooltipSide is side: TooltipSide:TOP
 	){

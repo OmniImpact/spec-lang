@@ -29,7 +29,7 @@ Class of Node is MaterialEditor{
 
 	## Initializes a new [MaterialEditor] instance with [material].
 	replace Function is init(
-		Material is material: Material(),
+		Material is material: (),
 		Array of Material is anchorChoices: Array(),
 		Boolean is textPreview: false,
 		Boolean is showSwatch: true,

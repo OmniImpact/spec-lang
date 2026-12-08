@@ -3,8 +3,7 @@
 Class of SpecUnitTest is TestImplicitReturn{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
-		['base', 'sys', as Conditional()]
+		['specunit', as Assert()]
 	];
 
 	Function of Int is add(Int is a, Int is b){

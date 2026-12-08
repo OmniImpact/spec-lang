@@ -42,14 +42,14 @@ Class is Dialog{
 	## Initializes a new [Dialog] instance with [title], [open].
 	replace Function is init(
 		String is title: 'Dialog',
-		BoolEmitter is open: BoolEmitter(initial: false),
+		BoolEmitter is open: (initial: false),
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
-		Scale is scale: Scale(factor: 1.0),
+		Scale is scale: (factor: 1.0),
 		Float is widthPt: 480.0,
 		Float is heightPt: 180.0,
 		Float is minWidthPt: 320.0,
 		Float is minHeightPt: 140.0,
-		Node is content: Node(),
+		Node is content: (),
 		Boolean is hasContent: true,
 		Function is onPaint: local Function(DrawContext is ctx, Int is w, Int is h, Theme is theme, Scale is scale){},
 		Function is onTick: local Function(Int is _nowMs){}
@@ -347,11 +347,11 @@ Class is Dialog{
 	## Builds a generic dialog window with a title, a [Node] message body, and [DialogButton] actions.
 	held Function of Dialog is compose(
 		String is title: 'Dialog',
-		Node is message: Node(),
+		Node is message: (),
 		Array of DialogButton is buttons: Array(),
-		BoolEmitter is open: BoolEmitter(initial: false),
+		BoolEmitter is open: (initial: false),
 		Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT),
-		Scale is scale: Scale(factor: 1.0),
+		Scale is scale: (factor: 1.0),
 		Float is widthPt: 440.0,
 		Float is heightPt: 200.0,
 		Float is minWidthPt: 300.0,

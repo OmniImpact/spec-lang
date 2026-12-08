@@ -5,8 +5,7 @@ Class of SpecUnitTest is TestBox{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', Box],
-		['base', 'sys', as Loops()]
+		['base', 'sys', Box]
 	];
 
 	Function is incrementBox(Box of Int is b){

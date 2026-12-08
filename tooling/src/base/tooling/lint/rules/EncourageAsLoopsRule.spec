@@ -5,11 +5,13 @@ Class of LintRule is EncourageAsLoopsRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'compiler', 'lexer', Keyword]
 	];
 
 	local String is currentClass: '';
+	local Int is currentLine: 0;
 
 	replace Function is init(){
 		currentClass: '';
@@ -25,6 +27,33 @@ Class of LintRule is EncourageAsLoopsRule{
 
 	replace Function of Boolean is isWarning(){
 		return false;
+	}
+
+	replace Function of Boolean is canFix(){
+		return true;
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		local [LintIssue] is localIssues: [];
+		checkProgram(program: program, issues: localIssues);
+		times localIssues:length() { (Int is ii)
+			local LintIssue is iss: localIssues:get(index: ii);
+			if { iss:line >= 1 && iss:line <= srcLines:length() } then {
+				local String is line: srcLines:get(index: iss:line - 1);
+				local Int is pos: line:indexOf(search: 'Loops:', default: -1);
+				if { pos >= 0 } then {
+					fixes:push(item: LintFix(
+						ruleId: id(),
+						title: "Use bare Loops call instead of 'Loops:' prefix",
+						safe: true,
+						edits: [TextEdit(startLine: iss:line, startCol: pos, endLine: iss:line, endCol: pos + 6, newText: '')]
+					));
+				}
+			}
+		}
+		return fixes;
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
@@ -45,13 +74,21 @@ Class of LintRule is EncourageAsLoopsRule{
 		}
 	}
 
+	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){
+		local Int is prevLine: currentLine;
+		if { stmt:line > 0 } then { currentLine: stmt:line; }
+		traverseStatement(stmt: stmt, issues: issues);
+		currentLine: prevLine;
+	}
+
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
 				local String is targetName: extractTargetName(target: cd:target);
 				if { targetName == 'Loops' } then {
+					local Int is ln: if({ expr:line > 0 }, { expr:line }, { currentLine });
 					local String is msg: "Direct call to 'Loops:{{cd:name}}': import 'as Loops()' in using and use bare '{{cd:name}}(...)'.";
-					issues:push(item: LintIssue(line: expr:line, isWarning: false, message: msg));
+					issues:push(item: LintIssue(line: ln, isWarning: false, message: msg));
 				}
 			}
 		] default {}

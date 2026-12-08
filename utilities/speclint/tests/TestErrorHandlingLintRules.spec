@@ -10,8 +10,7 @@ Class of SpecUnitTest is TestErrorHandlingLintRules{
 		['base', 'tooling', 'lint', [Linter, LintIssue]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
-		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', 'ast', ProgramNode]
 	];
 
 	local Function of [LintIssue] is lintSource(String is src){

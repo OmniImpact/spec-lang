@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestFlexibleMap{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Map]
 	];
 
 	Function is testIntKeysAndGrowth(){

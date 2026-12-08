@@ -34,7 +34,7 @@ Class of Node is TerminalView{
 
 	## Initializes a [TerminalView] bound to [vm].
 	replace Function is init(
-		TerminalViewModel is vm: TerminalViewModel(),
+		TerminalViewModel is vm: (),
 		Function is onFontDelta: local Function(Float is _delta){},
 		Function is onFontReset: local Function(){},
 		Function is onUserInput: local Function(){}

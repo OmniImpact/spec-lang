@@ -11,8 +11,7 @@ Class of SpecUnitTest is TestPredicateMatch{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	## Verifies the value form: the first matching key's yield is the

@@ -36,7 +36,7 @@ Class of Fill is PatternFill{
 	## Initializes a new [PatternFill] instance with [mode], [colorA].
 	replace Function is init(
 		FillMode is mode: FillMode:LINEAR,
-		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorA: (r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
 		Float is centerX: 0.5,
 		Float is centerY: 0.5,

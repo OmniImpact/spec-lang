@@ -18,7 +18,7 @@ Class of Node is MaterialSwatch{
 
 	## Initializes a new [MaterialSwatch] instance with [material].
 	replace Function is init(
-		Material is material: Material(),
+		Material is material: (),
 		Boolean is textPreview: false,
 		Float is minWidthPt: 150.0,
 		Float is minHeightPt: 110.0

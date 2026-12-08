@@ -24,8 +24,7 @@ Class of SpecUnitTest is TestErrors{
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
 		['base', 'sys', StackFrame],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	local Function is readWithCallback(Boolean is failMode, Function is onError){
@@ -349,8 +348,7 @@ Class is TypedHandlerWorker{
 	String is observedDesc: '';
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()]
+		['base', 'core', SpecError]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError of FileOpError is e){
@@ -374,8 +372,7 @@ Class is MultiKindHandler{
 	String is observed: '';
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()]
+		['base', 'core', SpecError]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError of FileOpError is e){
@@ -403,8 +400,7 @@ Class is KindedOnlyHandler{
 	String is observed: '';
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()]
+		['base', 'core', SpecError]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError of FileOpError is e){

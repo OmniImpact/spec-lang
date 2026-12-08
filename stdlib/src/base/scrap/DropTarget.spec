@@ -17,7 +17,7 @@ Class of Node is DropTarget{
 
 	## Initializes a new [DropTarget] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Function is onDrop: local Function(String is _payload){},
 		String is tooltip: ''
 	){

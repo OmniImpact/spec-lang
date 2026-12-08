@@ -99,8 +99,8 @@ Class of Node is TextView{
 
 	## Initializes a new [TextView] instance with [text].
 	replace Function is init(
-		TextEmitter is text: TextEmitter(initial: ''),
-		BoolEmitter is wrap: BoolEmitter(initial: false),
+		TextEmitter is text: (initial: ''),
+		BoolEmitter is wrap: (initial: false),
 		BoolEmitter is lineNumbers: BoolEmitter(initial: false),
 		BoolEmitter is monospace: BoolEmitter(initial: false),
 		BoolEmitter is readOnly: BoolEmitter(initial: false),
@@ -141,14 +141,14 @@ Class of Node is TextView{
 	## Executes init text view with [text], [wrap].
 	Function is initTextView(
 		TextEmitter is text,
-		BoolEmitter is wrap: BoolEmitter(initial: false),
+		BoolEmitter is wrap: (initial: false),
 		BoolEmitter is lineNumbers: BoolEmitter(initial: false),
 		BoolEmitter is monospace: BoolEmitter(initial: false),
 		BoolEmitter is readOnly: BoolEmitter(initial: false),
 		BoolEmitter is showBackground: BoolEmitter(initial: true),
 		BoolEmitter is showGutterBackground: BoolEmitter(initial: true),
 		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
-		TextEmitter is cursorStatus: TextEmitter(initial: 'Ln 1, Col 1'),
+		TextEmitter is cursorStatus: (initial: 'Ln 1, Col 1'),
 		Function is onTextChange: local Function(String is _next){},
 		Function is onRightClickMenu: local Function(Int is _x, Int is _y){},
 		Boolean is defaultContextMenu: true,

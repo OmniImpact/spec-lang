@@ -30,7 +30,7 @@ Class of FillStyle, FillStyleBase is VoronoiFill{
 
 	## Initializes a new [VoronoiFill] instance with [colorA].
 	replace Function is init(
-		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorA: (r: 40, g: 44, b: 56),
 		Color is colorB: Color(r: 90, g: 150, b: 235),
 		Float is cellWidth: 0.5,
 		Float is cellHeight: 0.5,

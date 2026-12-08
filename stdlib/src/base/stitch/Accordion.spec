@@ -15,7 +15,7 @@ Class of Accordion is Accordion{
 	merge Function is init(
 		String | TextEmitter is title: 'Section',
 		Boolean | BoolEmitter is expanded: false,
-		Node is child: Node(),
+		Node is child: (),
 		Float | FloatEmitter is padPt: -1.0,
 		String | TextEmitter is collapsedIconSvg: '',
 		String | TextEmitter is expandedIconSvg: '',

@@ -22,7 +22,7 @@ Class of Node is MouseFollow{
 
 	## Initializes a new [MouseFollow] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		String is badgeText: '',
 		Boolean is showCrosshair: false,
 		Function is onFollow: local Function(Int is _x, Int is _y){}

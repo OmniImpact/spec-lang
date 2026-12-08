@@ -13,8 +13,7 @@ Class of SpecUnitTest is TestArex{
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Channel],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Process()]
 	];
 
 	local Function of Int is expectSync(Str is input, Str is pattern, Boolean is want){

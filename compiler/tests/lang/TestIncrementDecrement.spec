@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestIncrementDecrement{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'iterator'],
-		['base', 'sys', as Loops()]
+		['base', 'iterator']
 	];
 
 	local Int is count: 0;

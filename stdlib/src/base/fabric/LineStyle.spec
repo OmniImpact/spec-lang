@@ -20,7 +20,7 @@ Class is LineStyle{
 	## Initializes a new [LineStyle] instance with [widthPt], [color].
 	replace Function is init(
 		Float is widthPt: -1.0,
-		Color is color: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is color: (r: 0, g: 0, b: 0, a: 0),
 		Color is secondaryColor: Color(r: 0, g: 0, b: 0, a: 0),
 		StrokeStyle is style: StrokeStyle:SINGLE,
 		Boolean is hasStyle: false

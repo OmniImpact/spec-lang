@@ -27,7 +27,7 @@ Class of Widget is Button{
 	replace Function is init(
 		String | TextEmitter is label,
 		Function is onClick: {},
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		ShortcutKey is shortcut: ShortcutKey:none(),
 		String is shortcutKey: '',
 		Int is width: 0,

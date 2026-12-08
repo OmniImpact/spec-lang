@@ -29,7 +29,7 @@ Class of Node is Accordion{
 	replace Function is init(
 		String is title: 'Section',
 		Boolean is expanded: false,
-		Node is child: Node(),
+		Node is child: (),
 		Float is padPt: -1.0,
 		String is collapsedIconSvg: '',
 		String is expandedIconSvg: '',

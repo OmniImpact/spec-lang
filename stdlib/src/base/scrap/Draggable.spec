@@ -25,7 +25,7 @@ Class of Node is Draggable{
 
 	## Initializes a new [Draggable] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		String is payload: '',
 		String is dragLabel: '',
 		Boolean is showGrip: true,

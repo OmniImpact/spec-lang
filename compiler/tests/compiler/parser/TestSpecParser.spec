@@ -11,8 +11,7 @@ Class of SpecUnitTest is TestSpecParser{
 		['base', 'compiler', 'ast', [Expression, Statement, ClassInfo, Member, ProgramNode, Type]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'lexer', Token],
-		['base', 'compiler', Error],
-		['base', 'sys', as Loops()]
+		['base', 'compiler', Error]
 	];
 
 	## Tokenizes and parses a source string.

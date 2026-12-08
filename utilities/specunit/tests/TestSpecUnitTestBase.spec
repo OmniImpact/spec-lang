@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestSpecUnitTestBase{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
-		['base', 'sys', as Conditional()]
+		['specunit', as Assert()]
 	];
 
 	Function is testDefaultName(){

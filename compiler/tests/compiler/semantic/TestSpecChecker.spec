@@ -16,8 +16,7 @@ Class of SpecUnitTest is TestSpecChecker{
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'struct', Array],
-		['base', 'sys', as File()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as File()]
 	];
 
 	## Parses and checks a source, returning the error messages.
@@ -71,14 +70,14 @@ Class of SpecUnitTest is TestSpecChecker{
 		ci: 0;
 		while { ci < all:length() } {
 			local ClassInfo is c: all:get(index: ci);
-			Conditional:if(check: { c:baseClasses:length() == 0 && c:baseClass == '' && c:name != 'Any' && c:name != 'Stringable' && c:baseClass != 'Enum' }, then: {
+			if { c:baseClasses:length() == 0 && c:baseClass == '' && c:name != 'Any' && c:name != 'Stringable' && c:baseClass != 'Enum' } then {
 				c:withBaseClasses(name: c:name, baseClasses: ['Any'], members: c:members);
-			});
+			}
 			ci++;
 		}
 		prog: ProgramNode(classes: all);
 		local Array of String is msgs: Array();
-		Conditional:if(check: { p:hasErrors() }, then: {
+		if { p:hasErrors() } then {
 			local [Error] is pErrs: p:getErrors();
 			local Int is pei: 0;
 			while { pei < pErrs:length() } {
@@ -86,7 +85,7 @@ Class of SpecUnitTest is TestSpecChecker{
 				pei++;
 			}
 			return msgs;
-		});
+		}
 		local TypeChecker is tc: ();
 		local [TypeError] is errs: tc:checkProgram(program: prog);
 		local Int is ei: 0;

@@ -34,7 +34,7 @@ Class of SpecUnitTest is TestBinarySerialization{
 
 		local BinaryReader is r: BinaryReader:fromString(data: blob);
 		local Result[Int, BinaryError] is hdr: r:readHeader(expectedMagic: 'SPCB');
-		local Int is ver: Conditional:match(on: hdr, when: [
+		local Int is ver: match(on: hdr, when: [
 			Result:Ok: local Function of Int(Int is val){ return val; },
 			Result:Err: local Function of Int(SpecError of BinaryError is e){ return 0; }
 		]);

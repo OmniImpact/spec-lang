@@ -14,7 +14,7 @@ Class of Badge is Badge{
 	## Initializes a reactive [Badge] accepting static values or emitters for every property.
 	merge Function is init(
 		String | TextEmitter is text: '',
-		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is accentColor: (r: 0, g: 0, b: 0, a: 0),
 		String | TextEmitter is tint: '',
 		Boolean | BoolEmitter is accent: false,
 		Boolean | BoolEmitter is closable: false,

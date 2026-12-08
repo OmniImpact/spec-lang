@@ -25,10 +25,10 @@ Class of TextView is CodeEditorView{
 
 	## Initializes a new [CodeEditorView] instance with [text].
 	replace Function is init(
-		TextEmitter is text: TextEmitter(initial: ''),
+		TextEmitter is text: (initial: ''),
 		TextEmitter is filePath: TextEmitter(initial: ''),
 		TextEmitter is language: TextEmitter(initial: ''),
-		BoolEmitter is wrap: BoolEmitter(initial: false),
+		BoolEmitter is wrap: (initial: false),
 		BoolEmitter is lineNumbers: BoolEmitter(initial: false),
 		BoolEmitter is monospace: BoolEmitter(initial: false),
 		BoolEmitter is readOnly: BoolEmitter(initial: false),

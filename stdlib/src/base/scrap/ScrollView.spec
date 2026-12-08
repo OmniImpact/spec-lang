@@ -64,7 +64,7 @@ Class of Node is ScrollView{
 
 	## Initializes a new [ScrollView] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Boolean is horizontal: false,
 		Boolean is compact: false,
 		Boolean is smoothScroll: true,

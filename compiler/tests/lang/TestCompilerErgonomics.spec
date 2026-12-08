@@ -159,8 +159,7 @@ Class is ErgoCallbackHost{
 
 Class is ErgoOverloaded{
 	merge [[String]] is using: [
-		['base', 'signal', TextEmitter],
-		['base', 'sys', as Conditional()]
+		['base', 'signal', TextEmitter]
 	];
 
 	String is kind: '';

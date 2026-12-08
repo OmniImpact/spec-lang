@@ -18,7 +18,7 @@ Class is OptionsViewModel{
 	Function is onSave: local Function(CardStyle is _s){};
 
 	replace Function is init(
-		OptionsStorage is storage: OptionsStorage(),
+		OptionsStorage is storage: (),
 		CardStyle is initialStyle: CardStyle:WIREFRAME,
 		Int is initialAmount: 500,
 		Int is initialRounds: 10,

@@ -17,7 +17,7 @@ Class is GridFlexPanel{
 
 	## Initializes a new [GridFlexPanel] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Float is sizePt: 0.0,
 		Float is minSizePt: 40.0,
 		Float is maxSizePt: 0.0,

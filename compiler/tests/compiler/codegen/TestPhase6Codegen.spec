@@ -25,8 +25,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'compiler', 'ast', ProgramNode],
-		['base', 'compiler', 'checker', TypeError],
-		['base', 'sys', as Conditional()]
+		['base', 'compiler', 'checker', TypeError]
 	];
 
 	## The target program: one HelloCodegen class printing a message,

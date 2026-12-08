@@ -41,7 +41,7 @@ Class of Widget is Panel{
 
 	## Initializes a new [Panel] instance with [child].
 	replace Function is init(
-		Widget is child: Widget(),
+		Widget is child: (),
 		TheoColor is foreground: TheoColor:none(),
 		TheoColor is background: TheoColor:none(),
 		Boolean is border: false,

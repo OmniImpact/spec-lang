@@ -25,7 +25,7 @@ Class of Widget is TextInput{
 		String | TextEmitter is value: '',
 		String | TextEmitter is placeholder: '',
 		Int is width: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onChange: local Function(String is _s){},
 		Function is onSubmit: local Function(String is _s){},
 		TheoColor is fg: TheoColor:none(),

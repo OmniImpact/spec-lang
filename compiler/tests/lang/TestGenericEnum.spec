@@ -19,8 +19,7 @@ Class of SpecUnitTest is TestGenericEnum{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
-		['base', 'sys', as Conditional()]
+		['specunit', as Assert()]
 	];
 
 	Function is testSingleParamIntPayload(){

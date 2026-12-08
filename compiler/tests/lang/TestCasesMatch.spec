@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	Function is testValueMatchOverEnum(){
 		local MachineState is s: MachineState:running;
-		local String is label: Conditional:match(on: s, when: [
+		local String is label: match(on: s, when: [
 			idle:   { 'waiting' },
 			MachineState:running: { 'go' },
 			MachineState:failed: { 'down' }
@@ -20,7 +20,7 @@ Class of SpecUnitTest is TestCasesMatch{
 	}
 
 	Function is testHeldPathSubject(){
-		local String is label2: Conditional:match(on: MachineState:failed, when: [
+		local String is label2: match(on: MachineState:failed, when: [
 			idle:   { 'waiting' },
 			running: { 'go' },
 			failed: { 'down' }
@@ -29,7 +29,7 @@ Class of SpecUnitTest is TestCasesMatch{
 	}
 
 	Function is testArrayKeys(){
-		local String is label3: Conditional:match(on: MachineState:failed, when: [
+		local String is label3: match(on: MachineState:failed, when: [
 			[idle, failed]: { 'not-going' },
 			running: { 'go' }
 		]);
@@ -38,7 +38,7 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	Function is testElseOverFreshInstance(){
 		local MachineState is ghost: ();
-		local String is label4: Conditional:match(on: ghost, when: [
+		local String is label4: match(on: ghost, when: [
 			idle: { 'waiting' },
 			running: { 'go' },
 			else: { '?' }
@@ -48,7 +48,7 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	Function is testNonEnumSubject(){
 		local JobKind is j: JobKind:async;
-		local String is kind: Conditional:match(on: j, when: [
+		local String is kind: match(on: j, when: [
 			JobKind:sync: { 'blocking' },
 			JobKind:async: { 'queued' },
 			else: { 'mixed' }
@@ -71,7 +71,7 @@ Class of SpecUnitTest is TestCasesMatch{
 
 	Function is testLegacyEnumBridge(){
 		local Legacy is lv: Legacy:B;
-		local String is bl: Conditional:match(on: lv, when: [
+		local String is bl: match(on: lv, when: [
 			Legacy:A: { 'ay' },
 			B: { 'bee' }
 		]);
@@ -79,7 +79,7 @@ Class of SpecUnitTest is TestCasesMatch{
 	}
 
 	Function is testStringLiteralKeys(){
-		local String is esc: Conditional:match(on: 'n', when: [
+		local String is esc: match(on: 'n', when: [
 			'r': { 'carriage' },
 			'n': { 'newline' },
 			else: { 'plain' }

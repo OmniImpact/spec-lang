@@ -95,8 +95,7 @@ Class is SpecTestUi{
 	merge [[String]] is using: [
 		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Map]
 	];
 
 	Cleo is ui;

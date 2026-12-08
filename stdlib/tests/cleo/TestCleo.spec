@@ -13,8 +13,7 @@ Class of SpecUnitTest is TestCleo{
 		['base', 'cleo', as CleoText()],
 		['base', 'cleo', as BorderGlyphs()],
 		['base', 'struct', Array],
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Ansi()]
 	];
 
 	Function is testDisplayWidthIgnoresAnsi(){

@@ -165,7 +165,6 @@ Class of LintRule is PreferShorthandInitializerRule{
 		times issues:length() { (Int is ii)
 			local LintIssue is iss: issues:get(index: ii);
 			if { iss:line >= 1 && iss:line <= maskedLines:length() } then {
-				local String is mline: maskedLines:get(index: iss:line - 1);
 				local Int is q1: iss:message:indexOf(search: "'", default: -1);
 				if { q1 >= 0 } then {
 					local String is rest: iss:message:substring(start: q1 + 1, end: iss:message:length());
@@ -174,25 +173,34 @@ Class of LintRule is PreferShorthandInitializerRule{
 						local String is declType: rest:substring(start: 0, end: q2);
 						local String is initPat: ": {{declType}}:init(";
 						local String is barePat: ": {{declType}}(";
-						local Int is pos: mline:indexOf(search: initPat, default: -1);
-						local Int is patLen: initPat:length();
-						if { pos < 0 } then {
-							pos: mline:indexOf(search: barePat, default: -1);
-							patLen: barePat:length();
-						}
-						if { pos >= 0 } then {
-							fixes:push(item: LintFix(
-								ruleId: id(),
-								title: "Use shorthand initializer '(...)'",
-								safe: true,
-								edits: [TextEdit(
-									startLine: iss:line,
-									startCol: pos + 2,
-									endLine: iss:line,
-									endCol: pos + patLen - 1,
-									newText: ''
-								)]
-							));
+						local Int is maxScan: iss:line + 25;
+						if { maxScan > maskedLines:length() } then { maxScan: maskedLines:length(); }
+						local Int is scanLn: iss:line;
+						local Boolean is matched: false;
+						while { !matched && scanLn <= maxScan } {
+							local String is mline: maskedLines:get(index: scanLn - 1);
+							local Int is pos: mline:indexOf(search: initPat, default: -1);
+							local Int is patLen: initPat:length();
+							if { pos < 0 } then {
+								pos: mline:indexOf(search: barePat, default: -1);
+								patLen: barePat:length();
+							}
+							if { pos >= 0 } then {
+								matched: true;
+								fixes:push(item: LintFix(
+									ruleId: id(),
+									title: "Use shorthand initializer '(...)'",
+									safe: true,
+									edits: [TextEdit(
+										startLine: scanLn,
+										startCol: pos + 2,
+										endLine: scanLn,
+										endCol: pos + patLen - 1,
+										newText: ''
+									)]
+								));
+							}
+							scanLn: scanLn + 1;
 						}
 					}
 				}

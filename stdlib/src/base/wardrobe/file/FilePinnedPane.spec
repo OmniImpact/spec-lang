@@ -28,7 +28,7 @@ Class of Node is FilePinnedPane{
 
 	## Initializes a new [FilePinnedPane] instance with [pinned].
 	replace Function is init(
-		FilePinnedLocations is pinned: FilePinnedLocations(),
+		FilePinnedLocations is pinned: (),
 		Float is widthPt: 132.0,
 		Function is onSelectPin: local Function(String is _path){},
 		Function is onPinnedChanged: local Function(){}

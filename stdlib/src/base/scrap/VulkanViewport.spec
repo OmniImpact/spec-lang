@@ -39,7 +39,7 @@ Class of Node is VulkanViewport{
 		Float is widthPt: 180.0,
 		Float is heightPt: 180.0,
 		Boolean is sphereInCube: false,
-		Color is sphereColor: Color(r: 175, g: 178, b: 184),
+		Color is sphereColor: (r: 175, g: 178, b: 184),
 		Float is specularity: 0.55,
 		Float is reflectivity: 0.25,
 		Float is speedMult: 1.0,

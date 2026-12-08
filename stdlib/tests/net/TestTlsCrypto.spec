@@ -13,8 +13,7 @@ Class of SpecUnitTest is TestTlsCrypto{
 		['base', 'math', 'crypto', X509Cert],
 		['base', 'math', 'crypto', as X509()],
 		['base', 'net', 'tls', as TlsVerifier()],
-		['base', 'struct', Array],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Array]
 	];
 
 	local Function of Array of Int is strBytes(String is s){

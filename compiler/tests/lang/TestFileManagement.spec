@@ -14,8 +14,7 @@ Class of SpecUnitTest is TestFileManagement{
 		['base', 'sys', FileError],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Process()]
 	];
 
 	## Write with callbacks, then read with callbacks: onSuccess fires on
@@ -50,11 +49,11 @@ Class of SpecUnitTest is TestFileManagement{
 			path: testFile,
 			default: '',
 			onSuccess: local Function(String is content){
-				Conditional:if(check: { content == testContent }, then: {
+				if { content == testContent } then {
 					Process:atomicPut(slot: 61, value: 1);
-				}, else: {
+				} else {
 					Process:atomicPut(slot: 61, value: 0);
-				});
+				}
 			},
 			onError: local Function(SpecError of FileError is err){
 				Process:atomicPut(slot: 61, value: -2);

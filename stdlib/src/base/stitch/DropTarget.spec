@@ -13,7 +13,7 @@ Class of DropTarget is DropTarget{
 
 	## Initializes a reactive [DropTarget] accepting static values or emitters for every property.
 	merge Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Function is onDrop: local Function(String is _payload){},
 		String | TextEmitter is tooltip: '',
 		Boolean | BoolEmitter is visible: true

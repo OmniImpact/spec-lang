@@ -26,8 +26,7 @@ Class is SpecUnitTest{
 	merge [[String]] is using: [
 		['specunit', SpecUnitRunner],
 		['base', 'core', SpecError],
-		['base', 'sys', as Introspection()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Introspection()]
 	];
 
 	## Stamped by the argv-Map entry init before any test runs (held

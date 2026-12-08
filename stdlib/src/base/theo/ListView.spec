@@ -57,7 +57,7 @@ Class of Widget is ListView{
 	replace Function is init(
 		[String] is items: [],
 		Int | IntEmitter is selectedIdx: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onActivate: local Function(String is _item){},
 		Function is onSelectChange: local Function(String is _item){},
 		TheoColor is fg: TheoColor:none(),
@@ -82,7 +82,7 @@ Class of Widget is ListView{
 	held Function of ListView is fromEmitter(
 		ListEmitter of String is items,
 		Int | IntEmitter is selectedIdx: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onActivate: local Function(String is _item){},
 		Function is onSelectChange: local Function(String is _item){},
 		TheoColor is fg: TheoColor:none(),
@@ -111,7 +111,7 @@ Class of Widget is ListView{
 	held Function of ListView is fromArray(
 		Array of String is items,
 		Int | IntEmitter is selectedIdx: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onActivate: local Function(String is _item){},
 		Function is onSelectChange: local Function(String is _item){},
 		TheoColor is fg: TheoColor:none(),

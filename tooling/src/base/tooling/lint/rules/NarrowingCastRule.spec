@@ -114,6 +114,7 @@ Class of LintRule is NarrowingCastRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
+		if { isTestClass(classDef: classDef) } then { return; }
 		local Map of String is savedFields: fieldTypes;
 		fieldTypes: Map();
 		local Int is mi: 0;

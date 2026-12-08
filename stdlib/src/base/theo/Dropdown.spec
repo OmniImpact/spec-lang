@@ -135,7 +135,7 @@ Class of Widget is Dropdown{
 		Int | IntEmitter is selectedIdx: 0,
 		String | TextEmitter is selected: '',
 		Int is width: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onSelect: local Function(String is _val){},
 		Boolean | BoolEmitter is visible: true
 	){
@@ -150,7 +150,7 @@ Class of Widget is Dropdown{
 		Int | IntEmitter is selectedIdx: 0,
 		String | TextEmitter is selected: '',
 		Int is width: 0,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onSelect: local Function(String is _val){},
 		Boolean | BoolEmitter is visible: true
 	){

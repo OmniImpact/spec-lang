@@ -22,8 +22,7 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	## Case 1 (the regression): a user class with its own get() method

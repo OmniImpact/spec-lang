@@ -52,7 +52,7 @@ Class of Node is Icon{
 		Int is w,
 		Int is h,
 		Material is tint,
-		EffectConfig is effect: EffectConfig(),
+		EffectConfig is effect: (),
 		Int is opacity: 255
 	){
 		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });

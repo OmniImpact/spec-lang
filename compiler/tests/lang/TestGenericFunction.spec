@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestGenericFunction{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	Function of Boolean is runPredicate(Function[String, Boolean] is predicate, String is input){

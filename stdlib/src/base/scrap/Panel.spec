@@ -14,7 +14,7 @@ Class of Node is Panel{
 
 	## Initializes a new [Panel] instance with [child].
 	replace Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Float is widthPt: 0.0,
 		Float is heightPt: 0.0,
 		Float is paddingPt: 8.0

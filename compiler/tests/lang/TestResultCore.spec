@@ -16,8 +16,7 @@ Class of SpecUnitTest is TestResultCore{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
-		['base', 'core', Result],
-		['base', 'sys', as Conditional()]
+		['base', 'core', Result]
 	];
 
 	Function is testOkConstructionAndUnwrap(){

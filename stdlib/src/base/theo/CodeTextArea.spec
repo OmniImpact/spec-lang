@@ -28,9 +28,9 @@ Class of TextArea is CodeTextArea{
 		String | TextEmitter is value: '',
 		String | TextEmitter is filePath: '',
 		String | TextEmitter is language: 'auto',
-		SyntaxTheme is syntaxTheme: SyntaxTheme(),
+		SyntaxTheme is syntaxTheme: (),
 		Boolean is useThemeSyntax: true,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onChange: local Function(String is _s){},
 		Boolean | BoolEmitter is visible: true
 	){
@@ -78,9 +78,9 @@ Class of TextArea is CodeTextArea{
 		TextEmitter is value,
 		TextEmitter is filePath,
 		String is language: 'auto',
-		SyntaxTheme is syntaxTheme: SyntaxTheme(),
+		SyntaxTheme is syntaxTheme: (),
 		Boolean is useThemeSyntax: true,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onChange: local Function(String is _s){}
 	){
 		return CodeTextArea(

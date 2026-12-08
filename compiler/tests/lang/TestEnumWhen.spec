@@ -9,20 +9,19 @@ Class of SpecUnitTest is TestEnumWhen{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	Function is testInlineIfElse(){
 		local Int is score: 85;
-		local String is grade: Conditional:if(check: { score >= 90 }, then: { 'A' }, else: { Conditional:if(check: { score >= 80 }, then: { 'B' }, else: { 'C' }) });
+		local String is grade: if(check: { score >= 90 }, then: { 'A' }, else: { Conditional:if(check: { score >= 80 }, then: { 'B' }, else: { 'C' }) });
 		Assert:areEqualString('B', grade);
 
 		local Boolean is isReady: true;
-		local String is statusText: Conditional:if(check: { isReady }, then: { 'Ready' }, else: { 'Not Ready' });
+		local String is statusText: if(check: { isReady }, then: { 'Ready' }, else: { 'Not Ready' });
 		Assert:areEqualString('Ready', statusText);
 
-		local Int is bonus: Conditional:if(check: { score > 80 }, then: { 10 }, else: { 0 });
+		local Int is bonus: if(check: { score > 80 }, then: { 10 }, else: { 0 });
 		Assert:areEqualInt(10, bonus);
 	}
 
@@ -48,7 +47,7 @@ Class of SpecUnitTest is TestEnumWhen{
 	Function is testMatchStatement(){
 		local HttpStatus is status: HttpStatus:OK;
 		local Array of String is log: Array();
-		Conditional:match(on: status, when: [
+		match status when [
 			[HttpStatus:OK, HttpStatus:CREATED]: {
 				log:add(item: 'Success');
 			},
@@ -58,12 +57,12 @@ Class of SpecUnitTest is TestEnumWhen{
 			else: {
 				log:add(item: 'Other');
 			}
-		]);
+		]
 		Assert:areEqualString('Success', log:get(index: 0));
 
 		local String is method: 'POST';
 		local Array of String is methodLog: Array();
-		Conditional:match(on: method, when: [
+		match method when [
 			'GET': {
 				methodLog:add(item: 'Read');
 			},
@@ -73,13 +72,13 @@ Class of SpecUnitTest is TestEnumWhen{
 			else: {
 				methodLog:add(item: 'Unknown');
 			}
-		]);
+		]
 		Assert:areEqualString('Write', methodLog:get(index: 0));
 	}
 
 	Function is testMatchExpression(){
 		local TokenKind2 is tok: TokenKind2:IDENTIFIER;
-		local String is tokDescription: Conditional:match(on: tok, when: [
+		local String is tokDescription: match(on: tok, when: [
 			TokenKind2:KEYWORD: { 'Reserved Keyword' },
 			TokenKind2:IDENTIFIER: { 'Variable/Type Identifier' },
 			TokenKind2:NUMBER: { 'Numeric Constant' },
@@ -101,14 +100,14 @@ Class of SpecUnitTest is TestEnumWhen{
 		Assert:isTrue(LogLevel:of(value: 'nope') == LogLevel:NONE);
 
 		local HttpStatus is status: HttpStatus:SERVER_ERROR;
-		local Boolean is canRetry: Conditional:match(on: status, when: [
+		local Boolean is canRetry: match(on: status, when: [
 			HttpStatus:SERVER_ERROR: { true },
 			HttpStatus:NOT_FOUND: { false },
 			else: { false }
 		]);
 		Assert:isTrue(canRetry);
 
-		local Int is priority: Conditional:match(on: LogLevel:ERROR, when: [
+		local Int is priority: match(on: LogLevel:ERROR, when: [
 			LogLevel:NONE: { 0 },
 			LogLevel:DEBUG: { 1 },
 			LogLevel:INFO: { 2 },
@@ -119,7 +118,7 @@ Class of SpecUnitTest is TestEnumWhen{
 	}
 
 	Function is testDefaultParamAndLoopNestedYieldReturn(){
-		local String is fallbackLabel: Conditional:match(on: HttpStatus:NOT_FOUND, when: [
+		local String is fallbackLabel: match(on: HttpStatus:NOT_FOUND, when: [
 			HttpStatus:OK: { 'ok' }
 		], default: { 'other' });
 		Assert:areEqualString('other', fallbackLabel);
@@ -127,7 +126,7 @@ Class of SpecUnitTest is TestEnumWhen{
 		local Array of HttpStatus is items: Array([HttpStatus:OK, HttpStatus:NOT_FOUND, HttpStatus:SERVER_ERROR]);
 		local Array of String is labels: Array();
 		items:each(action: local Function(HttpStatus is s){
-			local String is lbl: Conditional:match(on: s, when: [
+			local String is lbl: match(on: s, when: [
 				HttpStatus:OK: { 'ok' },
 				HttpStatus:NOT_FOUND: {
 					local String is prefix: 'miss:';

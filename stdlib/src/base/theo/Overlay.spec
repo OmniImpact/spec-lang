@@ -18,7 +18,7 @@ Class of Widget is Overlay{
 
 	## Initializes a new [Overlay] instance with [content].
 	replace Function is init(
-		Widget is content: Widget(),
+		Widget is content: (),
 		Boolean is blocking: true,
 		Boolean is closeOnEsc: true,
 		Boolean is closeOnBackdrop: false,

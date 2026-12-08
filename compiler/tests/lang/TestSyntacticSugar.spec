@@ -12,8 +12,7 @@ Class of SpecUnitTest is TestSyntacticSugar{
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'math', as Math()],
-		['base', 'sys', as Loops()]
+		['base', 'math', as Math()]
 	];
 
 	Function of Int is round(){
@@ -144,8 +143,7 @@ Class of SpecUnitTest is TestSyntacticSugar{
 Class is Issue{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 	Int is line;
 	String is message;

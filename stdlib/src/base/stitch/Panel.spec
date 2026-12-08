@@ -13,7 +13,7 @@ Class of Panel is Panel{
 
 	## Initializes a reactive [Panel] accepting static values or emitters for every property.
 	merge Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Float | FloatEmitter is widthPt: 0.0,
 		Float | FloatEmitter is heightPt: 0.0,
 		Float | FloatEmitter is paddingPt: 8.0,

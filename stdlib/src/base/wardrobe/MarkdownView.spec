@@ -34,10 +34,10 @@ Class of Node is MarkdownView{
 
 	## Initializes a new [MarkdownView] instance with [markdown].
 	replace Function is init(
-		TextEmitter is markdown: TextEmitter(initial: ''),
-		MarkdownTheme is markdownTheme: MarkdownTheme(),
+		TextEmitter is markdown: (initial: ''),
+		MarkdownTheme is markdownTheme: (),
 		Boolean is scrollable: true,
-		BoolEmitter is tintColorEmoji: BoolEmitter(initial: true),
+		BoolEmitter is tintColorEmoji: (initial: true),
 		Function is onLinkClick: local Function(String is _target){},
 		Function of Boolean is canResolveLink: local Function of Boolean(String is _target){ return true; },
 		Map of String is headingIcons: [:]

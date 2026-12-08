@@ -20,7 +20,7 @@ Class of Widget is Switch{
 	replace Function is init(
 		String | TextEmitter is label: '',
 		Boolean | BoolEmitter is checked: false,
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onChange: local Function(Boolean is _checked){},
 		Boolean | BoolEmitter is visible: true
 	){

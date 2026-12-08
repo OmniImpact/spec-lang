@@ -21,8 +21,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
-		['base', 'struct', Map],
-		['base', 'sys', as Loops()]
+		['base', 'struct', Map]
 	];
 
 	## Field read by a closure through self capture.
@@ -101,7 +100,7 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 		local Function is step: local Function(){
 			count: count + 1;
 		};
-		Loops:while(evaluate: cond, iteration: step);
+		while cond step;
 		Assert:areEqualInt(5, count);
 	}
 
@@ -159,9 +158,9 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 	## Case 11: Loops:repeat with a plain local counter.
 	Function is testRepeatWithPlainLocal(){
 		local Int is tally: 0;
-		Loops:repeat(count: 7, worker: local Function(){
+		repeat 7 {
 			tally: tally + 3;
-		});
+		}
 		Assert:areEqualInt(21, tally);
 	}
 	## Case 12: Local mutated inside an inlined closure in a VarDecl initializer

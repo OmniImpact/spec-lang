@@ -14,7 +14,7 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 
 	## Initializes a reactive [ColorSwatchDropdown] accepting static values or emitters for every property.
 	merge Function is init(
-		Color is color: Color(r: 100, g: 180, b: 255),
+		Color is color: (r: 100, g: 180, b: 255),
 		Boolean | BoolEmitter is showPicker: true,
 		Boolean | BoolEmitter is showHistory: true,
 		Boolean | BoolEmitter is linearPicker: false,

@@ -740,8 +740,8 @@ Class is OverloadResolver{
 
 	Function of Boolean is isMethodTypeParam(
 		String is tp,
-		Member is m: Member:init(kind: MemberKind:METHOD),
-		ClassInfo is cls: ClassInfo(name: '', baseClass: '', members: [])
+		Member is m: (kind: MemberKind:METHOD),
+		ClassInfo is cls: (name: '', baseClass: '', members: [])
 	){
 		local ClassInfo is effCls: if({ cls:name != '' }, { cls }, { tc:currentClassDef });
 		if { !isUnboundTypeIdent(tp: tp, cls: effCls) } then {

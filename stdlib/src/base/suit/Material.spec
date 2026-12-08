@@ -26,9 +26,9 @@ Class is Material{
 	## Initializes a new [Material] instance with [name], [background].
 	replace Function is init(
 		String is name: '',
-		MaterialBackground is background: MaterialBackground(),
-		MaterialEdge is edge: MaterialEdge(),
-		MaterialLayer is layer: MaterialLayer()
+		MaterialBackground is background: (),
+		MaterialEdge is edge: (),
+		MaterialLayer is layer: ()
 	){
 		:name: name;
 		:background: background;
@@ -515,7 +515,7 @@ Class is Material{
 		Int is h,
 		Int is radiusPx: -1,
 		Float is scaleFactor: 1.0,
-		EffectConfig is effect: EffectConfig()
+		EffectConfig is effect: ()
 	){
 		local MaterialEdge is ed: resolvedEdge();
 		local Int is rPx: if({ radiusPx >= 0 }, { radiusPx }, { px(pt: ed:cornerRadiusPt, scaleFactor: scaleFactor) });
@@ -581,7 +581,7 @@ Class is Material{
 		Int is w,
 		Int is h,
 		Float is scaleFactor: 1.0,
-		EffectConfig is effect: EffectConfig(),
+		EffectConfig is effect: (),
 		Boolean is borderEffect: false,
 		Boolean is useCache: true
 	){

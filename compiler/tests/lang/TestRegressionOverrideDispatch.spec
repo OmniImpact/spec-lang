@@ -22,8 +22,7 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	## Case 1 (control): one-level override through a base-typed reference.

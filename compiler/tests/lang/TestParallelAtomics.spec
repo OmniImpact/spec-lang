@@ -14,8 +14,7 @@ Class of SpecUnitTest is TestParallelAtomics{
 		['base', 'core', SpecError],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Process()]
 	];
 
 	## Case 1: exact sum — each worker returns its count, total == iterations.
@@ -76,12 +75,12 @@ Class of SpecUnitTest is TestParallelAtomics{
 			evaluate: local Function of Boolean(){ return k < 1000; },
 			iteration: local Function(){
 				local Float is r: Math:fastRandom();
-				Conditional:if(check: { r >= 0.0 && r < 1.0 }, then: {
+				if { r >= 0.0 && r < 1.0 } then {
 					inRange: inRange + 1;
-				});
-				Conditional:if(check: { r != last }, then: {
+				}
+				if { r != last } then {
 					distinct: distinct + 1;
-				});
+				}
 				last: r;
 				k: k + 1;
 			}

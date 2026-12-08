@@ -19,7 +19,7 @@ Class of Node is NavStack{
 
 	## Initializes a new [NavStack] instance with [route].
 	replace Function is init(
-		TextEmitter is route: TextEmitter(initial: ''),
+		TextEmitter is route: (initial: ''),
 		Array of NavRoute is routes: Array()
 	){
 		:route: route;

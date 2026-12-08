@@ -20,7 +20,7 @@ Class is TermRenamePopover{
 
 	## Initializes a [TermRenamePopover] anchored to [anchor] with [onRename] and [onClose] callbacks.
 	replace Function is init(
-		Node is anchor: Node(),
+		Node is anchor: (),
 		Function is onRename: local Function(Int is _idx, String is _name){},
 		Function is onClose: local Function(){}
 	){

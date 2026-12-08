@@ -1412,8 +1412,8 @@ Class is TypeChecker{
 
 	Function of Boolean is isMethodTypeParam(
 		String is tp,
-		Member is m: Member:init(kind: MemberKind:METHOD),
-		ClassInfo is cls: ClassInfo(name: '', baseClass: '', members: [])
+		Member is m: (kind: MemberKind:METHOD),
+		ClassInfo is cls: (name: '', baseClass: '', members: [])
 	){
 		return OverloadResolver(tc: :):isMethodTypeParam(tp: tp, m: m, cls: cls);
 	}

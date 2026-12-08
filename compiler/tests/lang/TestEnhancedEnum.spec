@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestEnhancedEnum {
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
-		['base', 'sys', as Conditional()]
+		['specunit', as Assert()]
 	];
 
 	Function is testSharedFieldDefaults(){
@@ -63,7 +62,7 @@ Class of SpecUnitTest is TestEnhancedEnum {
 		local Expr is e2: Expr:Ident(name: 'myVar');
 		e2:line: 30;
 
-		local Int is val1: Conditional:match(on: e1, when: [
+		local Int is val1: match(on: e1, when: [
 			Expr:Number: local Function of Int(Int is val){
 				return val + e1:line;
 			},
@@ -77,7 +76,7 @@ Class of SpecUnitTest is TestEnhancedEnum {
 		]);
 		Assert:areEqualInt(25, val1);
 
-		local String is desc2: Conditional:match(on: e2, when: [
+		local String is desc2: match(on: e2, when: [
 			Expr:Number: local Function of String(Int is val){
 				return 'num';
 			},
@@ -111,7 +110,7 @@ Class of SpecUnitTest is TestEnhancedEnum {
 	}
 
 	local Function of Int is evalExpr(Expr is expr){
-		return Conditional:match(on: expr, when: [
+		return match(on: expr, when: [
 			Expr:Number: local Function of Int(Int is val){
 				return val;
 			},

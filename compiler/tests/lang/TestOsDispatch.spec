@@ -4,8 +4,7 @@ Class of SpecUnitTest is TestOsDispatch{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Process()]
 	];
 
 	Function is testExplicitDispatch(){

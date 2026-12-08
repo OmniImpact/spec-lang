@@ -23,7 +23,7 @@ Class of Node is Badge{
 	## Initializes a new [Badge] instance with [text], [accentColor].
 	replace Function is init(
 		String is text: '',
-		Color is accentColor: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is accentColor: (r: 0, g: 0, b: 0, a: 0),
 		String is tint: '',
 		Boolean is accent: false,
 		Boolean is closable: false,

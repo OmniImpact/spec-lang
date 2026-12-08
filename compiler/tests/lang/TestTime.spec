@@ -9,8 +9,7 @@ Class of SpecUnitTest is TestTime{
 		['specunit', as Assert()],
 		['base', 'sys', as Time()],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Loops()]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	Function is testMonotonicClocks(){

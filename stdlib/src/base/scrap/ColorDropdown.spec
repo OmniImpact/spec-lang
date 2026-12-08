@@ -22,7 +22,7 @@ Class of DropdownBase is ColorDropdown{
 
 	## Initializes a new [ColorDropdown] instance with [color].
 	replace Function is init(
-		Color is color: Color(r: 95, g: 118, b: 141, a: 255),
+		Color is color: (r: 95, g: 118, b: 141, a: 255),
 		Function is onChange: local Function(Color is next){}
 	){
 		:color: color;

@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestSemType{
 		['specunit', as Assert()],
 		['base', 'compiler', 'ast', [Primitive, SemType, Type, Expression]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Map]
 	];
 
 	Function is testPrimitivesAndStrView(){

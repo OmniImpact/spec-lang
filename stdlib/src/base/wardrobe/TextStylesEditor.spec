@@ -27,7 +27,7 @@ Class of Node is TextStylesEditor{
 
 	## Initializes a new [TextStylesEditor] instance with [textStyles].
 	replace Function is init(
-		ThemeTextStyles is textStyles: ThemeTextStyles(),
+		ThemeTextStyles is textStyles: (),
 		Boolean is compactColorPicker: false,
 		Function is onChange: local Function(){}
 	){

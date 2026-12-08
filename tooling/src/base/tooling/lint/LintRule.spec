@@ -189,6 +189,11 @@ Class is LintRule{
 		] default {}
 	}
 
+	## True when [classDef] is a SpecUnit test suite class.
+	Function of Boolean is isTestClass(ClassInfo is classDef){
+		return classDef:baseClass == 'SpecUnitTest';
+	}
+
 	## True when [name] starts with an uppercase letter (type naming convention).
 	Function of Boolean is isUpperName(String is name){
 		if { name:length() == 0 } then {

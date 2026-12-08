@@ -22,7 +22,7 @@ Class of Widget is TextArea{
 	## Initializes a new [TextArea] instance with static or reactive [value] and [visible].
 	replace Function is init(
 		String | TextEmitter is value: '',
-		FocusTarget is focusTarget: FocusTarget(),
+		FocusTarget is focusTarget: (),
 		Function is onChange: local Function(String is _s){},
 		Boolean | BoolEmitter is visible: true
 	){

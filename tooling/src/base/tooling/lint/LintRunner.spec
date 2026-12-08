@@ -7,7 +7,8 @@ Class is LintRunner{
 	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
-		['base', 'compiler', 'ast', ProgramNode],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, ProgramNode]],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', Error],
 		['base', 'struct', Array],
 		['base', 'sys', SpinLock],
@@ -52,6 +53,45 @@ Class is LintRunner{
 		}
 	}
 
+	## Pre-registers custom `as Function` infix signatures declared in sibling
+	## `.spec` files within the same directory so standalone parsing handles
+	## cross-file custom infix DSLs (e.g. `TestInfixFunctions.spec`).
+	local Function is registerSiblingInfix(Parser is parser, String is path, String is source){
+		if { !source:contains(needle: 'as ') } then { return; }
+		local Int is slashIdx: -1;
+		times path:length() { (Int is pi)
+			if { path:charAt(index: pi, default: '') == '/' } then { slashIdx: pi; }
+		}
+		if { slashIdx <= 0 } then { return; }
+		local String is dirPath: path:substring(start: 0, end: slashIdx);
+		local Array of String is entries: Dir:dirList(path: dirPath);
+		times entries:length() { (Int is ei)
+			local String is entry: entries:get(index: ei);
+			if { entry:endsWith(suffix: LintRunner:SPEC_EXT) } then {
+				local String is sibPath: "{{dirPath}}/{{entry}}";
+				if { sibPath != path } then {
+					local String is sibSrc: fileRead(path: sibPath, default: '');
+					if { sibSrc:contains(needle: 'as Function') } then {
+						local Lexer is sibLex: (source: sibSrc);
+						local Parser is sibParser: (tokens: []);
+						sibParser:setLexer(lexer: sibLex);
+						sibParser:setSourceFile(file: sibPath);
+						local ProgramNode is sibProg: sibParser:parseProgram();
+						times sibProg:classes:length() { (Int is ci)
+							local ClassInfo is cls: sibProg:classes:get(index: ci);
+							times cls:members:length() { (Int is mi)
+								local Member is m: cls:members:get(index: mi);
+								if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:AS) } then {
+									parser:registerStandaloneInfix(m: m);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	## Lints a single `.spec` file at [path] using [activeLinter].
 	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path){
 		local LintFileResult is res: (path: path);
@@ -60,6 +100,7 @@ Class is LintRunner{
 		local Parser is parser: (tokens: []);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
+		registerSiblingInfix(parser: parser, path: path, source: source);
 		local ProgramNode is program: parser:parseProgram();
 		if { lexer:hasErrors() } then {
 			res:broken: true;

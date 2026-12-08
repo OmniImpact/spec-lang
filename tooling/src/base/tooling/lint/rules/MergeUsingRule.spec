@@ -64,6 +64,8 @@ Class of LintRule is MergeUsingRule{
 					} else {
 						local Boolean is isRedundCond: iss:message:contains(needle: 'as Conditional()') && sTrim == "['base', 'sys', as Conditional()],";
 						local Boolean is isRedundLoops: iss:message:contains(needle: 'as Loops()') && sTrim == "['base', 'sys', as Loops()],";
+						local Boolean is isLastCond: iss:message:contains(needle: 'as Conditional()') && sTrim == "['base', 'sys', as Conditional()]";
+						local Boolean is isLastLoops: iss:message:contains(needle: 'as Loops()') && sTrim == "['base', 'sys', as Loops()]";
 						if { isRedundCond || isRedundLoops } then {
 							fixes:push(item: LintFix(
 								ruleId: id(),
@@ -71,6 +73,22 @@ Class of LintRule is MergeUsingRule{
 								safe: true,
 								edits: [TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')]
 							));
+						} else {
+							if { (isLastCond || isLastLoops) && scanLn > iss:line + 1 } then {
+								local String is prevLine: srcLines:get(index: scanLn - 2);
+								local Int is commaIdx: prevLine:length() - 1;
+								if { commaIdx >= 0 && prevLine:charAt(index: commaIdx, default: '') == ',' } then {
+									fixes:push(item: LintFix(
+										ruleId: id(),
+										title: "Remove trailing redundant inherited import from 'using'",
+										safe: true,
+										edits: [
+											TextEdit(startLine: scanLn - 1, startCol: commaIdx, endLine: scanLn - 1, endCol: commaIdx + 1, newText: ''),
+											TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')
+										]
+									));
+								}
+							}
 						}
 						scanLn: scanLn + 1;
 					}

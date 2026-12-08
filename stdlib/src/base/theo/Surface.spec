@@ -18,7 +18,7 @@ Class of Widget is Surface{
 
 	## Initializes a new [Surface] instance with [child].
 	replace Function is init(
-		Widget is child: Widget(),
+		Widget is child: (),
 		TheoColor is background: TheoColor:none(),
 		TheoColor is foreground: TheoColor:none(),
 		Int is width: 0,

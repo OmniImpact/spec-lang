@@ -18,7 +18,7 @@ Class of FillStyle, FillStyleBase is SolidFill{
 
 	## Initializes a new [SolidFill] instance with [colorA].
 	replace Function is init(
-		Color is colorA: Color(r: 40, g: 44, b: 56),
+		Color is colorA: (r: 40, g: 44, b: 56),
 		Float is brightness: 0.0,
 		Float is tintShiftDeg: 0.0,
 		Float is saturationShift: 0.0

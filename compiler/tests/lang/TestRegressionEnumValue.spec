@@ -19,8 +19,7 @@ Class of SpecUnitTest is TestRegressionEnumValue{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 
 	## The regression: explicit Int backing values must survive codegen.

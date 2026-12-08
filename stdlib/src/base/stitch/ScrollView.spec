@@ -13,7 +13,7 @@ Class of ScrollView is ScrollView{
 
 	## Initializes a reactive [ScrollView] accepting static values or emitters for every property.
 	merge Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		Boolean | BoolEmitter is horizontal: false,
 		Boolean | BoolEmitter is compact: false,
 		Boolean | BoolEmitter is smoothScroll: true,

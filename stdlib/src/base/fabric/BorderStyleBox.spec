@@ -18,11 +18,11 @@ Class of LineStyle is BorderStyleBox{
 	## Initializes a new [BorderStyleBox] instance with [widthPt], [color].
 	replace Function is init(
 		Float is widthPt: -1.0,
-		Color is color: Color(r: 0, g: 0, b: 0, a: 0),
+		Color is color: (r: 0, g: 0, b: 0, a: 0),
 		StrokeStyle is style: StrokeStyle:SINGLE,
 		Boolean is hasStyle: false,
 		Float is radiusPt: -1.0,
-		ShadowStyle is shadow: ShadowStyle(specified: false),
+		ShadowStyle is shadow: (specified: false),
 		ShadowStyle is innerShadow: ShadowStyle(inset: true, specified: false)
 	){
 		if { widthPt >= 0.0 } then {

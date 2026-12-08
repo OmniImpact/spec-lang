@@ -68,7 +68,7 @@ Class is TextStyleSpec{
 		String is text,
 		ThemeSizes is sizes,
 		Float is windowScale: 1.0,
-		Material is foreground: Material()
+		Material is foreground: ()
 	){
 		local Int is ph: resolvedPx(sizes: sizes, windowScale: windowScale);
 		local Int is fgArgb: resolvedArgb(foreground: foreground);

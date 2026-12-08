@@ -13,7 +13,7 @@ Class of MouseFollow is MouseFollow{
 
 	## Initializes a reactive [MouseFollow] accepting static values or emitters for every property.
 	merge Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		String | TextEmitter is badgeText: '',
 		Boolean | BoolEmitter is showCrosshair: false,
 		Function is onFollow: local Function(Int is _x, Int is _y){},

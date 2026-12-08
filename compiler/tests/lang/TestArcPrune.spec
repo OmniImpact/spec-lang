@@ -4,8 +4,7 @@ Class of SpecUnitTest is TestArcPrune{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Mem()]
 	];
 
 	local Function is makeDirectCycle(PruneCounter is ctr){
@@ -158,8 +157,7 @@ Class is CycleBase{
 Class of CycleBase is CycleNode{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'struct', Map],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', Map]
 	];
 
 	String is tag: '';

@@ -21,7 +21,7 @@ Class is TermTab{
 	## Initializes a [TermTab] with [title], [vm], and font/input callbacks.
 	replace Function is init(
 		String is title: '',
-		TerminalViewModel is vm: TerminalViewModel(),
+		TerminalViewModel is vm: (),
 		Function is onFontDelta: local Function(Float is _d){},
 		Function is onFontReset: local Function(){},
 		Function is onUserInput: local Function(){}

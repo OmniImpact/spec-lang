@@ -54,7 +54,7 @@ Class of Node is ImageSvg{
 		Material is tint: ImageSvg:DEFAULT_TINT,
 		Boolean is hasTint: false,
 		Boolean is useTint: false,
-		EffectConfig is effect: EffectConfig(),
+		EffectConfig is effect: (),
 		Int is opacity: 255
 	){
 		Conditional:if({ svg == '' || w <= 0 || h <= 0 || opacity <= 0 }, { return; });

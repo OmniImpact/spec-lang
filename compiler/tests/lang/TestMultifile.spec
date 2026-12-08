@@ -12,8 +12,7 @@ Class of SpecUnitTest is TestMultifile{
 		['base', 'math'],
 		['base', 'iterator'],
 		['base', 'math', as Math()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 
 	# Declared variable initialized to empty, reassigned before use
@@ -55,7 +54,7 @@ Class of SpecUnitTest is TestMultifile{
 	## 3. Decoupled Loop and Control: the loop logic lives in
 	## StepCounterLoop, the runner drives it, the stop at five lands.
 	Function is testDecoupledIteratorLoop(){
-		Loops:run(loop: StepCounterLoop(app: :));
+		run(loop: StepCounterLoop(app: :));
 		Assert:areEqualInt(5, counter);
 	}
 }
@@ -69,8 +68,7 @@ Class of Loop is StepCounterLoop{
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()]
+		['base', 'sys', as Output()]
 	];
 	local TestMultifile is app;
 
@@ -84,9 +82,9 @@ Class of Loop is StepCounterLoop{
 
 	replace Function of Boolean is iteration(LoopControl is control){
 		app:counter: app:counter + 1;
-		Conditional:if(check: { app:counter == 5 }, then: {
+		if { app:counter == 5 } then {
 			return false;
-		});
+		}
 		return true;
 	}
 }

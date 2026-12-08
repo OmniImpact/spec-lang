@@ -8,8 +8,7 @@ Class of SpecUnitTest is TestSpecAst{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'compiler', 'ast', [Expression, Statement, Type, ClassInfo, MemberKind, Member, ProgramNode]],
-		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', as Output()]
 	];
 
 	# Records build and cross-reference: a binary expression over idents.
@@ -18,21 +17,21 @@ Class of SpecUnitTest is TestSpecAst{
 		local Expression is rhs: Expression:Ident(name: 'b');
 		local Expression is bin: Expression:Binary(op: '+', left: lhs, right: rhs);
 		local Boolean is ok: false;
-		Conditional:match(on: bin, when: [
+		match bin when [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
 				Assert:areEqualString('+', op);
-				Conditional:match(on: l, when: [
+				match l when [
 					Expression:Ident: local Function(String is lname){ Assert:areEqualString('a', lname); },
 					else: {}
-				]);
-				Conditional:match(on: r, when: [
+				]
+				match r when [
 					Expression:Ident: local Function(String is rname){ Assert:areEqualString('b', rname); },
 					else: {}
-				]);
+				]
 				ok: true;
 			},
 			else: {}
-		]);
+		]
 		Assert:isTrue(ok);
 	}
 
@@ -40,11 +39,11 @@ Class of SpecUnitTest is TestSpecAst{
 	Function is testMatchDispatchOnKind(){
 		local Expression is bin: Expression:Binary(op: '+', left: Expression:Ident(name: 'a'), right: Expression:Ident(name: 'b'));
 		local String is tag: '';
-		Conditional:match(on: bin, when: [
+		match bin when [
 			Expression:Binary: local Function(String is op, Expression is l, Expression is r){ tag: 'binary'; },
 			Expression:Call: { tag: 'call'; },
 			else: { tag: 'other'; }
-		]);
+		]
 		Assert:areEqualString('binary', tag);
 	}
 
@@ -73,10 +72,10 @@ Class of SpecUnitTest is TestSpecAst{
 			local Int is mi: 0;
 			while { mi < c:members:length() } {
 				local Member is mem: c:members:get(index: mi);
-				Conditional:match(on: mem:kind, when: [
+				match mem:kind when [
 					MemberKind:METHOD: { found: mem:name; },
 					else: {}
-				]);
+				]
 				mi++;
 			}
 			ci++;

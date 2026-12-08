@@ -31,19 +31,19 @@ Class of SpecUnitTest is TestLoops{
 	# The counting loop: exactly N iterations, early stop on false.
 	Function is testRepeatEarlyStop(){
 		local Int is runs: 0;
-		Loops:repeat(count: 10, worker: local Function of Boolean(){
+		repeat 10 { () of Boolean
 			runs: runs + 1;
 			return runs < 4;
-		});
+		}
 		Assert:areEqualInt(4, runs);
 	}
 
 	Function is testRepeatFull(){
 		local Int is ticks: 0;
-		Loops:repeat(count: 3, worker: local Function of Boolean(){
+		repeat 3 { () of Boolean
 			ticks: ticks + 1;
 			return true;
-		});
+		}
 		Assert:areEqualInt(3, ticks);
 	}
 
@@ -51,7 +51,7 @@ Class of SpecUnitTest is TestLoops{
 	# false, then repeats while it holds.
 	Function is testUntil(){
 		local Int is visits: 0;
-		Loops:until(
+		until(
 			evaluate: local Function of Boolean(){ return visits >= 2; },
 			iteration: local Function of Boolean(){
 				visits: visits + 1;
@@ -63,7 +63,7 @@ Class of SpecUnitTest is TestLoops{
 
 	Function is testUntilAtLeastOnce(){
 		local Int is once: 0;
-		Loops:until(
+		until(
 			evaluate: local Function of Boolean(){ return true; },
 			iteration: local Function of Boolean(){
 				once: once + 1;
@@ -81,11 +81,11 @@ Class of SpecUnitTest is TestLoops{
 			evaluate: local Function of Boolean(){ return row < 3; },
 			iteration: local Function of Boolean(){
 				local Int is col: 0;
-				Loops:repeat(count: 2, worker: local Function of Boolean(){
+				repeat 2 { () of Boolean
 					col: col + 1;
 					grid: grid + 1;
 					return true;
-				});
+				}
 				row: row + 1;
 				return true;
 			}
@@ -253,7 +253,7 @@ Class of SpecUnitTest is TestLoops{
 		local Function is stepFn: local Function(Int is i){
 			acc: acc + i;
 		};
-		Loops:times(count: 5, worker: stepFn);
+		times 5 stepFn;
 		# 0 + 1 + 2 + 3 + 4 = 10
 		Assert:areEqualInt(10, acc);
 	}

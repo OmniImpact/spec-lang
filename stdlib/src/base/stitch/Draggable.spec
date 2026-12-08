@@ -13,7 +13,7 @@ Class of Draggable is Draggable{
 
 	## Initializes a reactive [Draggable] accepting static values or emitters for every property.
 	merge Function is init(
-		Node is child: Node(),
+		Node is child: (),
 		String | TextEmitter is payload: '',
 		String | TextEmitter is dragLabel: '',
 		Boolean | BoolEmitter is showGrip: true,

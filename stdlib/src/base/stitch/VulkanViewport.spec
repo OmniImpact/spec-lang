@@ -16,7 +16,7 @@ Class of VulkanViewport is VulkanViewport{
 		Float | FloatEmitter is widthPt: 180.0,
 		Float | FloatEmitter is heightPt: 180.0,
 		Boolean | BoolEmitter is sphereInCube: false,
-		Color is sphereColor: Color(r: 175, g: 178, b: 184),
+		Color is sphereColor: (r: 175, g: 178, b: 184),
 		Float | FloatEmitter is specularity: 0.55,
 		Float | FloatEmitter is reflectivity: 0.25,
 		Float | FloatEmitter is speedMult: 1.0,
