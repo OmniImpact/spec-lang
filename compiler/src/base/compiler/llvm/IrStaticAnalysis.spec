@@ -252,10 +252,10 @@ Class is IrStaticAnalysis{
 		local Int is mi: 0;
 		while { !hasField && mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
-			if({ m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD)
-				&& m:name != 'namespace' && m:name != 'using' }, {
+			if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD)
+				&& m:name != 'namespace' && m:name != 'using' } then {
 				hasField: true;
-			});
+			}
 			mi++;
 		}
 		return !hasField;

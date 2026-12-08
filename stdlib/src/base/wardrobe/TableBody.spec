@@ -257,10 +257,10 @@ Class of Node is TableBody{
 			ci: ci + 1;
 		}
 
-		if({ measureCacheValid && sameCols && cachedRowCount == rows:length() && cachedFpx == fpx && cachedRowHeight == rowHeight &&
-			cachedMaxCellLines == maxCellLines && cachedTrailingPadPx == trailingPadPx && cachedWidgetRowCount == hasCellWidget:length() }, {
+		if { measureCacheValid && sameCols && cachedRowCount == rows:length() && cachedFpx == fpx && cachedRowHeight == rowHeight &&
+			cachedMaxCellLines == maxCellLines && cachedTrailingPadPx == trailingPadPx && cachedWidgetRowCount == hasCellWidget:length() } then {
 			return Size(width: c:clampW(w: cachedTotalW), height: c:clampH(h: cachedTotalH));
-		});
+		}
 		if { colWidthsPx:length() > 0 && trailingPadPx > 0 } then {
 			totalW: totalW + trailingPadPx;
 		}

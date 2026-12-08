@@ -2,13 +2,18 @@
 #! continuation labels (`else`, `else if`, `finally`, custom labels), and generalized
 #! zero-closure structural inlining for cross-file `as Function` providers.
 
-Class of SpecUnitTest is TestInfixFunctions{
+Class of SpecUnitTest, SpecLintOverrides is TestInfixFunctions{
 	replace [String] is namespace: ['test', 'infix'];
 
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'struct', Array],
 		['test', 'infix', as CustomInfixDsl()]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:ENCOURAGE_INFIX_NOTATION, targets: [LintTarget:Member(name: 'testIfExpressionAndDualSyntax')])
 	];
 
 	Function is testIfElseAndChainedElseIf(){

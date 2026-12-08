@@ -3,7 +3,6 @@
 Class of SpecUnitTest is TestCompilerErgonomics{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'sys', [as Conditional(), as Loops()]],
 		['base', 'signal', '*'],
 		['base', 'theo', [TheoColor, TheoCell]]
 	];
@@ -103,42 +102,18 @@ Class of SpecUnitTest is TestCompilerErgonomics{
 }
 
 Class is ErgoHelperBase{
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	Int is baseTag: 10;
-
-	replace Function is init(Int is baseTag: 10){
-		:baseTag: baseTag;
-	}
 }
 
 Class of ErgoHelperBase is ErgoHelperSub{
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	Int is subDefault: 42;
 	String is subLabel: 'ready';
 }
 
 Class is ErgoCallbackHost{
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	Function is onNotify: local Function(String is _msg){};
-	Function of Int is transform: local Function of Int(Int is x){ x; };
+	Function of Int is transform: local Function of Int(Int is x){ x * 2; };
 	String is lastMsg: '';
-
-	replace Function is init(
-		Function is onNotify: local Function(String is _msg){},
-		Function of Int is transform: local Function of Int(Int is x){ x * 2; }
-	){
-		:onNotify: onNotify;
-		:transform: transform;
-	}
 
 	Function is fire(String is msg){
 		lastMsg: msg;

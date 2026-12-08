@@ -62,15 +62,15 @@ Class of Highlighter is HighlighterSpec{
 		local Int is j: start + 3;
 		local Boolean is closedStr: false;
 		while { j < len && !closedStr } {
-			if({ j + 2 < len
+			if { j + 2 < len
 				&& (lineStr:byteAt(index: j) & 255) == quoteByte
 				&& (lineStr:byteAt(index: j + 1) & 255) == quoteByte
-				&& (lineStr:byteAt(index: j + 2) & 255) == quoteByte }, {
+				&& (lineStr:byteAt(index: j + 2) & 255) == quoteByte } then {
 				j: j + 3;
 				closedStr: true;
-			}, {
+			} else {
 				j: j + 1;
-			});
+			}
 		}
 		return j;
 	}
@@ -156,12 +156,12 @@ Class of Highlighter is HighlighterSpec{
 				local Boolean is stopPlain: false;
 				while { j < len && !stopPlain } {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 35 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 ||
-						nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
+					if { nb == 35 || nb == 39 || nb == 34 || nb == 96 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 || nb == 40 || nb == 41 ||
+						nb == 58 || nb == 59 || nb == 44 || nb == 46 } then {
 						stopPlain: true;
-					}, {
+					} else {
 						j: j + 1;
-					});
+					}
 				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				i: j;

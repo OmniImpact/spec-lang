@@ -320,11 +320,11 @@ Class is ExprTypeInferrer{
 				});
 				if { currType == '' && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevType:split(delimiter: ':'):get(index: 0);
-					if({ pBase != '' && pBase != Primitive:ANY:value() && tc:registeredClasses:has(key: pBase)
+					if { pBase != '' && pBase != Primitive:ANY:value() && tc:registeredClasses:has(key: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
-						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' }, {
+						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
 						tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: seg, targetType: pBase));
-					});
+					}
 				}
 			}
 		}
@@ -396,23 +396,23 @@ Class is ExprTypeInferrer{
 			},
 			['&', '|', '^']: {
 				res: if({ leftSem:isIntLike() }, { leftSem }, { if({ rightSem:isIntLike() }, { rightSem }, { SemTypes:INT }) });
-				if({ (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
-					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) }, {
+				if { (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
+					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) } then {
 					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toKey(), rightT: rightSem:toKey());
 					tc:addError(line: tc:currentLine, msg: msg);
-				}, {
+				} else {
 					if { leftSem:isIntLike() && rightSem:isIntLike() && !leftSem:equals(other: rightSem) } then {
 						tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same integer type.");
 					}
-				});
+				}
 			},
 			['<<', '>>']: {
 				res: if({ leftSem:isIntLike() }, { leftSem }, { SemTypes:INT });
-				if({ (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
-					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) }, {
+				if { (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
+					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) } then {
 					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toKey(), rightT: rightSem:toKey());
 					tc:addError(line: tc:currentLine, msg: msg);
-				});
+				}
 			},
 			else: {
 				res: SemTypes:INT;

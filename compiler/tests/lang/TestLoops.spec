@@ -19,13 +19,10 @@ Class of SpecUnitTest is TestLoops{
 	# (evaluate true continues; iteration false stops).
 	Function is testBareWhile(){
 		local Int is total: 0;
-		while(
-			evaluate: local Function of Boolean(){ return total < 5; },
-			iteration: local Function of Boolean(){
-				total: total + 1;
-				return true;
-			}
-		);
+		while { total < 5 } { () of Boolean
+			total: total + 1;
+			return true;
+		}
 		Assert:areEqualInt(5, total);
 	}
 
@@ -52,25 +49,19 @@ Class of SpecUnitTest is TestLoops{
 	# false, then repeats while it holds.
 	Function is testUntil(){
 		local Int is visits: 0;
-		until(
-			evaluate: local Function of Boolean(){ return visits >= 2; },
-			iteration: local Function of Boolean(){
-				visits: visits + 1;
-				return true;
-			}
-		);
+		until { visits >= 2 } { () of Boolean
+			visits: visits + 1;
+			return true;
+		}
 		Assert:areEqualInt(2, visits);
 	}
 
 	Function is testUntilAtLeastOnce(){
 		local Int is once: 0;
-		until(
-			evaluate: local Function of Boolean(){ return true; },
-			iteration: local Function of Boolean(){
-				once: once + 1;
-				return true;
-			}
-		);
+		until { true } { () of Boolean
+			once: once + 1;
+			return true;
+		}
 		Assert:areEqualInt(1, once);
 	}
 
@@ -78,19 +69,16 @@ Class of SpecUnitTest is TestLoops{
 	Function is testNestedLoops(){
 		local Int is grid: 0;
 		local Int is row: 0;
-		while(
-			evaluate: local Function of Boolean(){ return row < 3; },
-			iteration: local Function of Boolean(){
-				local Int is col: 0;
-				repeat 2 { () of Boolean
-					col: col + 1;
-					grid: grid + 1;
-					return true;
-				}
-				row: row + 1;
+		while { row < 3 } { () of Boolean
+			local Int is col: 0;
+			repeat 2 { () of Boolean
+				col: col + 1;
+				grid: grid + 1;
 				return true;
 			}
-		);
+			row: row + 1;
+			return true;
+		}
 		Assert:areEqualInt(6, grid);
 		Assert:areEqualInt(3, row);
 	}

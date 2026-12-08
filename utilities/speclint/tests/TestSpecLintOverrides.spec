@@ -84,7 +84,7 @@ Class of SpecUnitTest is TestSpecLintOverrides{
 			. "\t\t['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]]\n"
 			. "\t];\n"
 			. "\treplace [LintOverride] is lintOverrides: [\n"
-			. "\t\tLintOverride(rule: LintRuleId:UNUSED_LOCAL, targets: [LintTarget:Line(line: 9)])\n"
+			. "\t\tLintOverride(rule: LintRuleId:UNUSED_LOCAL, targets: [LintTarget:AtLine(line: 9)])\n"
 			. "\t];\n"
 			. "\tFunction is demo(){\n"
 			. "\t\tlocal Int is line9Var: 1;\n"

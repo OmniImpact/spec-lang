@@ -128,11 +128,11 @@ Class is SyntaxHighlighter{
 						st: 1;
 						i: i + 2;
 					} else {
-						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
-							ln:charAt(index: i + 2, default: '') == ch }, {
+						if { language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
+							ln:charAt(index: i + 2, default: '') == ch } then {
 							st: if({ ch == '"' }, { 3 }, { 4 });
 							i: i + 3;
-						}, {
+						} else {
 							if { ch == '"' || ch == "'" } then {
 								local String is q: ch;
 								i: i + 1;
@@ -143,7 +143,7 @@ Class is SyntaxHighlighter{
 							} else {
 								i: i + 1;
 							}
-						});
+						}
 					}
 				}
 			}
@@ -210,14 +210,14 @@ Class is SyntaxHighlighter{
 				if { isDigit(ch: ch) || (ch == '-' && i + 1 < n && isDigit(ch: ln:charAt(index: i + 1, default: ' '))) } then {
 					local Int is start: i;
 					i: i + 1;
-					while({ i < n && (isDigit(ch: ln:charAt(index: i, default: ' ')) ||
+					while { i < n && (isDigit(ch: ln:charAt(index: i, default: ' ')) ||
 						ln:charAt(index: i, default: '') == '.' ||
 						ln:charAt(index: i, default: '') == 'e' ||
 						ln:charAt(index: i, default: '') == 'E' ||
 						ln:charAt(index: i, default: '') == '+' ||
-						ln:charAt(index: i, default: '') == '-') }, {
+						ln:charAt(index: i, default: '') == '-') } {
 						i: i + 1;
-					});
+					}
 					drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: start, text: ln:substring(start: start, end: i), fg: theme:number);
 				} else {
 					if { isAlpha(ch: ch) } then {
@@ -305,13 +305,13 @@ Class is SyntaxHighlighter{
 			drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: 0, text: ln, fg: theme:comment);
 			return;
 		}
-		if({ i + 1 < n &&
+		if { i + 1 < n &&
 			(ln:charAt(index: i, default: '') == '-' || ln:charAt(index: i, default: '') == '*' || ln:charAt(index: i, default: '') == '+') &&
-			ln:charAt(index: i + 1, default: '') == ' ' }, {
+			ln:charAt(index: i + 1, default: '') == ' ' } then {
 			drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: 0, text: ln:substring(start: 0, end: i + 1), fg: theme:keyword);
 			paintMarkdownInline(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, ln: ln, startIdx: i + 1, baseFg: theme:plain, theme: theme);
 			return;
-		});
+		}
 		paintMarkdownInline(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, ln: ln, startIdx: 0, baseFg: theme:plain, theme: theme);
 	}
 
@@ -366,12 +366,12 @@ Class is SyntaxHighlighter{
 						drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: i, text: '/*', fg: theme:comment);
 						i: i + 2;
 					} else {
-						if({ language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
-							ln:charAt(index: i + 2, default: '') == ch }, {
+						if { language == 'python' && i + 2 < n && (ch == '"' || ch == "'") && ln:charAt(index: i + 1, default: '') == ch &&
+							ln:charAt(index: i + 2, default: '') == ch } then {
 							st: if({ ch == '"' }, { 3 }, { 4 });
 							drawSpan(buf: buf, x: x, y: y, maxW: maxW, scrollX: scrollX, pos: i, text: ln:substring(start: i, end: i + 3), fg: theme:string);
 							i: i + 3;
-						}, {
+						} else {
 							if { ch == '"' || ch == "'" } then {
 								local String is q: ch;
 								local Int is start: i;
@@ -408,7 +408,7 @@ Class is SyntaxHighlighter{
 									}
 								}
 							}
-						});
+						}
 					}
 				}
 			}

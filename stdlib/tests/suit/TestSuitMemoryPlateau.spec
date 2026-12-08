@@ -40,21 +40,25 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 					return Label(text: 'empty');
 				}),
 				NavRoute(name: 'widgets', builder: local Function of Node(){
-					local Column is col: (gapPt: 6.0);
-					col:addChild(child: Panel(child: Padding(child: Center(child: Label(text: 'Nested')), all: 6.0)));
-					col:addChild(child: Grid(children: Array([Button(label: 'B1'), Button(label: 'B2')]), columns: 2));
-					col:addChild(child: FlowH(children: Array([Badge(text: 'X'), Badge(text: 'Y')])));
-					col:addChild(child: Checkbox(label: 'Chk', checked: true));
-					col:addChild(child: Slider(minVal: 0.0, maxVal: 100.0, value: 50.0));
-					col:addChild(child: ColorDropdown(color: Color(r: 90, g: 130, b: 190)));
 					local DecoratedTextInput is dec: (
 						text: 'hi',
 						leftIconSvg: starSvg,
 						onLeftClick: local Function(){ local String is _t: dec:text; }
 					);
-					col:addChild(child: dec);
-					col:addChild(child: Icon(svg: starSvg, sizePt: 20.0, tintMaterial: theme:accent));
-					col:addChild(child: MaterialSwatch(material: Material(name: 'Lin', background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 30, g: 50, b: 90), colorB: Color(r: 90, g: 170, b: 230))))));
+					local Column is col: (
+						gapPt: 6.0,
+						children: Array([
+							Panel(child: Padding(child: Center(child: Label(text: 'Nested')), all: 6.0)),
+							Grid(children: Array([Button(label: 'B1'), Button(label: 'B2')]), columns: 2),
+							FlowH(children: Array([Badge(text: 'X'), Badge(text: 'Y')])),
+							Checkbox(label: 'Chk', checked: true),
+							Slider(minVal: 0.0, maxVal: 100.0, value: 50.0),
+							ColorDropdown(color: Color(r: 90, g: 130, b: 190)),
+							dec,
+							Icon(svg: starSvg, sizePt: 20.0, tintMaterial: theme:accent),
+							MaterialSwatch(material: Material(name: 'Lin', background: MaterialBackground:fromFill(fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 30, g: 50, b: 90), colorB: Color(r: 90, g: 170, b: 230)))))
+						])
+					);
 					return ScrollView(child: col, showEndCaps: true, showJumpButtons: true);
 				}),
 				NavRoute(name: 'editor', builder: local Function of Node(){

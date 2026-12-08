@@ -175,10 +175,9 @@ Class of SpecUnitTest is TestSuitLayout{
 	}
 
 	Function is testDefaultClippingPreventsOverflow(){
-		local Row is container: ();
-		Assert:isTrue(container:clipChildren);
 		local OverflowBox is child: ();
-		container:addChild(child: child);
+		local Row is container: (children: Array([child]));
+		Assert:isTrue(container:clipChildren);
 		container:arrange(bounds: Rect(x: 10, y: 10, width: 20, height: 20));
 		child:arrange(bounds: Rect(x: 10, y: 10, width: 50, height: 20));
 

@@ -2,11 +2,16 @@
 #! every conditional shape: 2-arg, 3-arg, 4-arg finally, guard clauses,
 #! nesting, bare calls, value-yielding branches, and the scoped region.
 
-Class of SpecUnitTest is TestConditional{
+Class of SpecUnitTest, SpecLintOverrides is TestConditional{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:ENCOURAGE_INFIX_NOTATION, targets: [LintTarget:Member(name: 'testScopedRegion')])
 	];
 
 	## A guard clause: the branch returns from the method.

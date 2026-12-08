@@ -71,8 +71,8 @@ Class of LintRule is PreferCompositionRule{
 				local Int is si: 0;
 				while { si < m:body:length() } {
 					match m:body:get(index: si) when [
-						Statement:VarDecl: local Function([String] is _mods, Type is _t, String is varName, Expression is _init, Boolean is _hasInit){
-							localVars:set(key: varName, value: '1');
+						Statement:VarDecl: local Function([String] is _mods, Type is varType, String is varName, Expression is _init, Boolean is _hasInit){
+							localVars:set(key: varName, value: varType:name);
 						}
 					] default {}
 					checkStatement(stmt: m:body:get(index: si), issues: issues);
@@ -91,6 +91,8 @@ Class of LintRule is PreferCompositionRule{
 			Expression:Call: local Function(CallData is cd){
 				if { !cd:isBareCall && isImperativeChildMethod(name: cd:name) } then {
 					local String is recv: extractTargetName(target: cd:target);
+					local String is rType: localVars:get(key: recv, default: '');
+					if { rType == 'Tree' || rType == 'TreeNode' || rType == 'XmlNode' } then { return; }
 					if { recv != '' && localVars:has(key: recv) } then {
 						issues:push(item: LintIssue(
 							line: expr:line,

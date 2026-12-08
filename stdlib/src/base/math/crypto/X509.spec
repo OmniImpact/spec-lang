@@ -98,14 +98,14 @@ Class is X509{
 				local Int is aPos: atv:get(index: 1, default: 0);
 				local Int is aEnd: atv:get(index: 3, default: 0);
 				local Array of Int is oidTlv: readTlv(der: der, pos: aPos, limit: aEnd);
-				if({ oidTlv:get(index: 0, default: -1) == 6 &&
-					isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) }, {
+				if { oidTlv:get(index: 0, default: -1) == 6 &&
+					isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidCn) } then {
 					local Array of Int is valTlv: readTlv(der: der, pos: oidTlv:get(index: 3, default: 0), limit: aEnd);
 					if { valTlv:get(index: 0, default: -1) >= 0 } then {
 						foundCn: bytesToAscii(src: der, start: valTlv:get(index: 1, default: 0), len: valTlv:get(index: 2, default: 0));
 						return false;
 					}
-				});
+				}
 				rPos: aEnd;
 				return true;
 			}
@@ -125,11 +125,11 @@ Class is X509{
 			local Int is ePos: ext:get(index: 1, default: 0);
 			local Int is eEnd: ext:get(index: 3, default: 0);
 			local Array of Int is oidTlv: readTlv(der: der, pos: ePos, limit: eEnd);
-			if({ oidTlv:get(index: 0, default: -1) != 6 ||
-				!isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) }, {
+			if { oidTlv:get(index: 0, default: -1) != 6 ||
+				!isOid(der: der, start: oidTlv:get(index: 1, default: 0), len: oidTlv:get(index: 2, default: 0), expected: oidSan) } then {
 				pos: eEnd;
 				return true;
-			});
+			}
 			local Int is vPos: oidTlv:get(index: 3, default: 0);
 			local Array of Int is nextTlv: readTlv(der: der, pos: vPos, limit: eEnd);
 			if { nextTlv:get(index: 0, default: -1) == 1 } then {

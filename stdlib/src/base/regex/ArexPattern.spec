@@ -172,10 +172,10 @@ Class is ArexPattern{
 	local Function of Int is foldCodepoint(Int is cp){
 		if { cp >= 65 && cp <= 90 } then { return cp + 32; }
 		if { !flagU } then { return cp; }
-		if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
-			(cp >= 65313 && cp <= 65338) }, {
+		if { (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
+			(cp >= 65313 && cp <= 65338) } then {
 			return cp + 32;
-		});
+		}
 		if { cp == 930 } then { return 962; }
 		if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then { return cp + 1; }
 		if { cp >= 1024 && cp <= 1039 } then { return cp + 80; }

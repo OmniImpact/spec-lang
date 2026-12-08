@@ -44,9 +44,15 @@ Class is FileManagerViewModel{
 
 	Function of Boolean is isSaveAs(){ mode == FileDialogMode:SAVE_AS }
 
-	Function of String is actionLabel(){ if({ isSaveAs() }, { EditorStrings:LABEL_SAVE }, { EditorStrings:LABEL_OPEN }) }
+	Function of String is actionLabel(){
+		if { isSaveAs() } then { return EditorStrings:LABEL_SAVE; }
+		return EditorStrings:LABEL_OPEN;
+	}
 
-	Function of String is actionKey(){ if({ isSaveAs() }, { EditorStrings:KEY_SAVE }, { EditorStrings:KEY_OPEN }) }
+	Function of String is actionKey(){
+		if { isSaveAs() } then { return EditorStrings:KEY_SAVE; }
+		return EditorStrings:KEY_OPEN;
+	}
 
 	Function is navigateTo(String is nextDir){
 		listing: scanner:scan(dir: nextDir);

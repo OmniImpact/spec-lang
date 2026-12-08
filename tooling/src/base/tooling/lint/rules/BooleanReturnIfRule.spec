@@ -42,6 +42,28 @@ Class of LintRule is BooleanReturnIfRule{
 		return kind;
 	}
 
+	local Int is curMemberLine: 0;
+
+	replace Function is traverseClass(ClassInfo is classDef, [LintIssue] is issues){
+		times classDef:members:length() { (Int is mi)
+			local Member is m: classDef:members:get(index: mi);
+			match m:kind when [
+				MemberKind:METHOD: {
+					local Int is savedLine: curMemberLine;
+					curMemberLine: m:line;
+					times m:body:length() { (Int is si)
+						checkStatement(stmt: m:body:get(index: si), issues: issues);
+					}
+					curMemberLine: savedLine;
+				},
+				MemberKind:CLASS: {
+					checkClass(classDef: m:nestedClass, issues: issues);
+				},
+				else: {}
+			]
+		}
+	}
+
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
@@ -49,8 +71,9 @@ Class of LintRule is BooleanReturnIfRule{
 					local Int is k1: returnBoolKind(branchExpr: cd:args:get(index: 1):value);
 					local Int is k2: returnBoolKind(branchExpr: cd:args:get(index: 2):value);
 					if { (k1 == 1 && k2 == 2) || (k1 == 2 && k2 == 1) } then {
+						local Int is ln: if({ expr:line > 0 }, { expr:line }, { curMemberLine });
 						issues:push(item: LintIssue(
-							line: expr:line,
+							line: ln,
 							isWarning: isWarning(),
 							message: "Redundant 'if' returning boolean literals; return the condition directly."
 						));

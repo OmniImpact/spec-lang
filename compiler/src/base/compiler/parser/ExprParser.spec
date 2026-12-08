@@ -322,11 +322,11 @@ Class is ExprParser{
 		if { parser:checkKeyword(kw: Keyword:LOCAL) && parser:peekAhead(offset: 1):getValue() == names:fnName() } then {
 			isAnonFn: true;
 		}
-		if({ parser:peek():getValue() == names:fnName()
+		if { parser:peek():getValue() == names:fnName()
 			&& (parser:peekAhead(offset: 1):getValue() == Punctuation:GROUP_OPEN:value()
-				|| parser:peekAhead(offset: 1):getValue() == Keyword:OF:value()) }, {
+				|| parser:peekAhead(offset: 1):getValue() == Keyword:OF:value()) } then {
 			isAnonFn: true;
-		});
+		}
 
 		if { isAnonFn } then {
 			if { parser:checkKeyword(kw: Keyword:LOCAL) } then {
@@ -487,11 +487,11 @@ Class is ExprParser{
 	local Function of Boolean is canStartInfixArg(Boolean is wsAfter){
 		local Token is nxt: parser:peek();
 		local TokenKind is k: nxt:getTokenKind();
-		if({ k == TokenKind:INT || k == TokenKind:FLOAT || k == TokenKind:STRING
+		if { k == TokenKind:INT || k == TokenKind:FLOAT || k == TokenKind:STRING
 			|| k == TokenKind:RAWSTRING || k == TokenKind:TEMPLATESTRING
-			|| k == TokenKind:BOOL || k == TokenKind:IDENTIFIER }, {
+			|| k == TokenKind:BOOL || k == TokenKind:IDENTIFIER } then {
 			return true;
-		});
+		}
 		if { parser:checkPunct(p: Punctuation:BLOCK_OPEN) } then {
 			return true;
 		}
@@ -568,10 +568,10 @@ Class is ExprParser{
 			if { argIdx >= 1 && parser:peek():getTokenKind() == TokenKind:IDENTIFIER } then {
 				local String is lbl: parser:peek():getValue();
 				local String is nextVal: parser:peekAhead(offset: 1):getValue();
-				if({ isContinuationLabel(label: lbl, argIdx: argIdx, sigs: sigs)
-					&& (nextVal == '{' || nextVal == '[') }, {
+				if { isContinuationLabel(label: lbl, argIdx: argIdx, sigs: sigs)
+					&& (nextVal == '{' || nextVal == '[') } then {
 					parser:advance();
-				});
+				}
 			}
 			local Boolean is prevInInfix: inInfixArg;
 			inInfixArg: true;
@@ -587,8 +587,8 @@ Class is ExprParser{
 		local Boolean is moreCont: true;
 		while { moreCont && argIdx < maxArity } {
 			local Token is cur: parser:peek();
-			if({ cur:getTokenKind() == TokenKind:IDENTIFIER
-				&& isContinuationLabel(label: cur:getValue(), argIdx: argIdx, sigs: sigs) }, {
+			if { cur:getTokenKind() == TokenKind:IDENTIFIER
+				&& isContinuationLabel(label: cur:getValue(), argIdx: argIdx, sigs: sigs) } then {
 				local Token is afterLbl: parser:peekAhead(offset: 1);
 				local Boolean is isBlockOrInfix: afterLbl:getValue() == '{' || afterLbl:getValue() == '['
 					|| (afterLbl:getTokenKind() == TokenKind:IDENTIFIER && parser:lookupInfix(name: afterLbl:getValue()):length() > 0);
@@ -612,9 +612,9 @@ Class is ExprParser{
 				} else {
 					moreCont: false;
 				}
-			}, {
+			} else {
 				moreCont: false;
-			});
+			}
 		}
 
 		local CallData is bareCd: (target: Expression:Ident(name: names:selfIdent()), name: name, args: args);
@@ -669,10 +669,10 @@ Class is ExprParser{
 							if { t:getTokenKind() == TokenKind:KEYWORD && v == Keyword:IS:value() } then {
 								segHasIs: true;
 							} else {
-								if({ t:getTokenKind() == TokenKind:SYMBOL
-									&& v != ':' && v != '|' && v != '*' }, {
+								if { t:getTokenKind() == TokenKind:SYMBOL
+									&& v != ':' && v != '|' && v != '*' } then {
 									segHasNonTypeOp: true;
-								});
+								}
 							}
 						}
 					}
@@ -694,12 +694,12 @@ Class is ExprParser{
 		}
 		# If followed by a binary/postfix operator or `;`, it's a parenthesized expression (e.g. `(a is b) && c`).
 		# Note: `:` with whitespace/newline before it is a leading-colon self-call statement (`:foo()`), not a postfix accessor.
-		if({ av == ';' || av == '&&' || av == '||' || av == '==' || av == '!='
+		if { av == ';' || av == '&&' || av == '||' || av == '==' || av == '!='
 			|| av == '+' || av == '-' || av == '*' || av == '/' || av == '%'
 			|| av == '<' || av == '<=' || av == '>' || av == '>=' || av == '.'
-			|| av == '&' || av == '^' || av == '|' || av == '[' }, {
+			|| av == '&' || av == '^' || av == '|' || av == '[' } then {
 			return false;
-		});
+		}
 		if { av == ':' && !parser:hasWhitespaceAfter(offset: closeOff) } then {
 			return false;
 		}

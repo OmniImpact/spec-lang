@@ -650,11 +650,11 @@ Class is Parser{
 	##
 	## @return: true when the next tokens begin an enum member declaration.
 	Function of Boolean is atEnumMember(){
-		if({ :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
+		if { :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
 			|| :checkKeyword(kw: Keyword:REPLACE) || :checkKeyword(kw: Keyword:MERGE)
-			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) }, {
+			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) } then {
 			return true;
-		});
+		}
 		if { :atClassHeader() || :atEnumHeader() } then {
 			return true;
 		}
@@ -827,12 +827,12 @@ Class is Parser{
 	Function of Member is parseMember(){
 		local Int is startLine: :peek():getLine();
 		local [String] is modifiers: [];
-		while({ :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
+		while { :checkKeyword(kw: Keyword:LOCAL) || :checkKeyword(kw: Keyword:CONTAINED)
 			|| :checkKeyword(kw: Keyword:REPLACE) || :checkKeyword(kw: Keyword:MERGE)
-			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) }, {
+			|| :checkKeyword(kw: Keyword:HELD) || :checkKeyword(kw: Keyword:AS) } {
 			local Token is tok: :advance();
 			modifiers:push(item: tok:getValue());
-		});
+		}
 
 	if { :atClassHeader() } then {
 		local ClassInfo is nested: :parseClass();

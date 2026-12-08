@@ -257,12 +257,12 @@ Class is Highlighter{
 				local Boolean is stopPlain: false;
 				while { j < len && !stopPlain } {
 					local Int is nb: lineStr:byteAt(index: j) & 255;
-					if({ nb == 35 || nb == 47 || nb == 34 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 ||
-						nb == 40 || nb == 41 || nb == 58 || nb == 59 || nb == 44 || nb == 46 }, {
+					if { nb == 35 || nb == 47 || nb == 34 || nb == 39 || isDigit(b: nb) || isAlpha(b: nb) || nb == 123 || nb == 125 || nb == 91 || nb == 93 ||
+						nb == 40 || nb == 41 || nb == 58 || nb == 59 || nb == 44 || nb == 46 } then {
 						stopPlain: true;
-					}, {
+					} else {
 						j: j + 1;
-					});
+					}
 				}
 				curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:textPrimary, fpx: fpx, bold: false, italic: false);
 				i: j;

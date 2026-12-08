@@ -13,22 +13,32 @@ Class of LintRule is MathRandomRule{
 	}
 
 	replace Function of String is description(){
-		return 'Advises on method call math:random providing or omitting optional min/max range parameters.';
+		return 'Suggests using math:random(min:, max:) instead of scaling math:random() manually.';
 	}
 
 	replace Function of Boolean is isWarning(){
 		return false;
 	}
 
-	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
+	local Function of Boolean is isZeroArgRandomCall(Expression is expr){
+		local Boolean is res: false;
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
-				if { cd:name == 'random' } then {
-					local String is msg: 'Method call \'math:random\' provides optional min/max range parameters.';
-					if { cd:args:length() == 0 } then {
-						msg: 'Method call \'math:random\' omits optional min/max parameters (using default [0.0, 1.0)).';
-					}
-					issues:push(item: LintIssue(line: 0, isWarning: false, message: msg));
+				if { cd:name == 'random' && cd:args:length() == 0 } then { res: true; }
+			}
+		] default {}
+		return res;
+	}
+
+	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
+		match expr when [
+			Expression:Binary: local Function(String is op, Expression is left, Expression is right){
+				if { op == '*' && (isZeroArgRandomCall(expr: left) || isZeroArgRandomCall(expr: right)) } then {
+					issues:push(item: LintIssue(
+						line: expr:line,
+						isWarning: false,
+						message: "Use math:random(min:, max:) instead of manually scaling math:random()."
+					));
 				}
 			}
 		] default {}

@@ -129,13 +129,10 @@ Class of SpecUnitTest is TestSyntacticSugar{
 	## 7. The while() inline loop drives the counter to 3.
 	Function is testWhileInlineLoop(){
 		local Int is counter: 0;
-		while(
-			evaluate: local Function of Boolean(){ return counter < 3; },
-			iteration: local Function of Boolean(){
-				counter: counter + 1;
-				return true;
-			}
-		);
+		while { counter < 3 } { () of Boolean
+			counter: counter + 1;
+			return true;
+		}
 		Assert:areEqualInt(3, counter);
 	}
 }

@@ -43,12 +43,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testScrollViewEndCapsAndJumpOverrides(){
-		local Column is content: ();
+		local Array of Node is contentItems: Array();
 		local Int is i: 0;
 		while { i < 20 } {
-			content:addChild(child: Label(text: 'Row ' . (i as String)));
+			contentItems:add(item: Label(text: 'Row ' . (i as String)));
 			i: i + 1;
 		}
+		local Column is content: (children: contentItems);
 		local ScrollView is sv: (child: content, smoothScroll: false, showEndCaps: true, showJumpButtons: true, stepPx: 30);
 		sv:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 120));
 		sv:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 120));
@@ -66,20 +67,21 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(1, customCalls);
 
 		# Nested ScrollView captures scroll until edge, then propagates to parent
-		local Column is innerCol: ();
+		local Array of Node is innerItems: Array();
 		local Int is ii: 0;
 		while { ii < 15 } {
-			innerCol:addChild(child: Label(text: 'Inner ' . (ii as String)));
+			innerItems:add(item: Label(text: 'Inner ' . (ii as String)));
 			ii: ii + 1;
 		}
+		local Column is innerCol: (children: innerItems);
 		local ScrollView is innerSv: (child: innerCol, smoothScroll: false, stepPx: 30);
-		local Column is outerCol: ();
-		outerCol:addChild(child: Panel(child: innerSv, heightPt: 80.0));
+		local Array of Node is outerItems: Array([Panel(child: innerSv, heightPt: 80.0)]);
 		local Int is oi: 0;
 		while { oi < 20 } {
-			outerCol:addChild(child: Label(text: 'Outer ' . (oi as String)));
+			outerItems:add(item: Label(text: 'Outer ' . (oi as String)));
 			oi: oi + 1;
 		}
+		local Column is outerCol: (children: outerItems);
 		local ScrollView is outerSv: (child: outerCol, smoothScroll: false, stepPx: 30);
 		outerSv:measure(c: Constraints(minW: 0, maxW: 220, minH: 0, maxH: 140));
 		outerSv:arrange(bounds: Rect(x: 0, y: 0, width: 220, height: 140));
@@ -482,12 +484,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 		bdg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: bsz:width - 4, y: bsz:height / 2));
 		Assert:isTrue(closedBadge);
 
-		local Column is host: ();
 		local Button is tipTarget: (label: 'Tip');
 		tipTarget:tooltip: 'Hello Tip';
 		local Tooltip is tip: ();
-		host:addChild(child: tipTarget);
-		host:addChild(child: tip);
+		local Column is host: (children: Array([tipTarget, tip]));
 		tip:setTarget(root: host);
 		host:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
 		host:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 100));
@@ -607,12 +607,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(med:swatch:bounds:width > 100 && med:swatch:bounds:height > 80);
 
 		# Verify ScrollView with tall Column reports needsScrollbar via contentH > bounds:height
-		local Column is tall: (gapPt: 10.0);
+		local Array of Node is tallItems: Array();
 		local Int is i: 0;
 		while { i < 30 } {
-			tall:addChild(child: Button(label: 'Item ' . (i as String)));
+			tallItems:add(item: Button(label: 'Item ' . (i as String)));
 			i: i + 1;
 		}
+		local Column is tall: (gapPt: 10.0, children: tallItems);
 		local ScrollView is sv: (child: tall, showEndCaps: true, showJumpButtons: true);
 		sv:applyTheme(theme: theme);
 		sv:measure(c: Constraints(minW: 900, maxW: 900, minH: 600, maxH: 600));
@@ -620,8 +621,7 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(sv:contentH > sv:bounds:height);
 
 		# Test route switching via NavStack inside Column + GridFlexH (matching SuitShowcase)
-		local Column is intro: ();
-		intro:addChild(child: Label(text: 'Intro'));
+		local Column is intro: (children: Array([Label(text: 'Intro')]));
 		local TextEmitter is re: (initial: 'intro');
 		local NavStack is ns: (
 			route: re,
@@ -667,53 +667,54 @@ Class of SpecUnitTest is TestSuitWidgets{
 		themePage:addChildFlex(child: Panel(heightPt: 90.0), expand: false);
 		themePage:addChildFlex(child: tbTabs, expand: true);
 
-		local Column is surfaceCol: (gapPt: 12.0);
-		surfaceCol:setPaddingPt(all: 12.0);
-		surfaceCol:addChild(child: Label(text: 'Surface & Container', sizeMultiplier: 1.25, bold: true));
-		surfaceCol:addChild(child: Panel(child: Padding(child: Row(children: Array([Label(text: 'A'), Button(label: 'B')]), gapPt: 8.0, flexFlags: Array([true, false])), all: 8.0), heightPt: 54.0));
-		surfaceCol:addChild(child: Panel(child: Center(child: Button(label: 'Centered')), heightPt: 64.0));
-		surfaceCol:addChild(child: SectionH(segmented: true, options: Array(['Alpha', 'Beta', 'Gamma', 'Delta']), selectedIndex: 0));
-		surfaceCol:addChild(child: Row(children: Array([
-			Section(title: 'Titled Section', children: Array([Label(text: 'Item A'), Label(text: 'Item B', muted: true)]), gapPt: 4.0),
-			SectionV(segmented: true, options: Array(['Top', 'Middle', 'Bottom']), selectedIndex: 1)
-		]), gapPt: 12.0));
-		surfaceCol:addChild(child: Panel(child: Grid(children: Array([
-			Button(label: 'Cell 1'), Button(label: 'Cell 2'), Button(label: 'Cell 3'),
-			Button(label: 'Cell 4'), Button(label: 'Cell 5'), Button(label: 'Cell 6')
-		]), columns: 3, colGapPt: 6.0, rowGapPt: 6.0)));
-		surfaceCol:addChild(child: Panel(child: FlowH(children: Array([
-			Button(label: 'Tag One'), Button(label: 'Tag Two'), Button(label: 'Tag Three'),
-			Button(label: 'Tag Four'), Button(label: 'Tag Five'), Button(label: 'Tag Six')
-		]), mainGapPt: 6.0, crossGapPt: 6.0)));
-		surfaceCol:addChild(child: Panel(child: FlowV(children: Array([
-			Button(label: 'V1'), Button(label: 'V2'), Button(label: 'V3'),
-			Button(label: 'V4'), Button(label: 'V5'), Button(label: 'V6')
-		]), mainGapPt: 6.0, crossGapPt: 8.0), heightPt: 90.0));
-		surfaceCol:addChild(child: Panel(child: GridFlexH(panels: Array([
-			GridFlexPanel(child: Center(child: Label(text: 'Left')), sizePt: 140.0, minSizePt: 70.0, flex: false),
-			GridFlexPanel(child: Center(child: Label(text: 'Right')), flex: true)
-		])), heightPt: 68.0));
-		surfaceCol:addChild(child: Panel(child: GridFlexV(panels: Array([
-			GridFlexPanel(child: Center(child: Label(text: 'Top')), sizePt: 44.0, minSizePt: 26.0, flex: false),
-			GridFlexPanel(child: Center(child: Label(text: 'Bottom')), flex: true)
-		])), heightPt: 100.0));
-		surfaceCol:addChild(child: ZStack(children: Array([
-			Panel(heightPt: 60.0),
-			Center(child: Button(label: 'Layered'))
-		])));
-		local Column is svInner: (gapPt: 4.0);
+		local Array of Node is svItems: Array();
 		local Int is svi: 0;
 		while { svi < 12 } {
-			svInner:addChild(child: Label(text: 'Row ' . ((svi + 1) as String)));
+			svItems:add(item: Label(text: 'Row ' . ((svi + 1) as String)));
 			svi: svi + 1;
 		}
-		surfaceCol:addChild(child: Panel(child: ScrollView(child: svInner), heightPt: 110.0));
-		surfaceCol:addChild(child: Panel(child: TabContainer(titles: Array(['Overview', 'Details', 'Extra']), pages: Array([Label(text: '1'), Label(text: '2'), Label(text: '3')])), heightPt: 120.0));
-		surfaceCol:addChild(child: Panel(child: NavStack(route: TextEmitter(initial: 'one'), routes: Array([NavRoute(name: 'one', child: Label(text: 'R1'))])), heightPt: 46.0));
+		local Column is svInner: (gapPt: 4.0, children: svItems);
+		local Column is surfaceCol: (
+			gapPt: 12.0,
+			children: Array([
+				Label(text: 'Surface & Container', sizeMultiplier: 1.25, bold: true),
+				Panel(child: Padding(child: Row(children: Array([Label(text: 'A'), Button(label: 'B')]), gapPt: 8.0, flexFlags: Array([true, false])), all: 8.0), heightPt: 54.0),
+				Panel(child: Center(child: Button(label: 'Centered')), heightPt: 64.0),
+				SectionH(segmented: true, options: Array(['Alpha', 'Beta', 'Gamma', 'Delta']), selectedIndex: 0),
+				Row(children: Array([
+					Section(title: 'Titled Section', children: Array([Label(text: 'Item A'), Label(text: 'Item B', muted: true)]), gapPt: 4.0),
+					SectionV(segmented: true, options: Array(['Top', 'Middle', 'Bottom']), selectedIndex: 1)
+				]), gapPt: 12.0),
+				Panel(child: Grid(children: Array([
+					Button(label: 'Cell 1'), Button(label: 'Cell 2'), Button(label: 'Cell 3'),
+					Button(label: 'Cell 4'), Button(label: 'Cell 5'), Button(label: 'Cell 6')
+				]), columns: 3, colGapPt: 6.0, rowGapPt: 6.0)),
+				Panel(child: FlowH(children: Array([
+					Button(label: 'Tag One'), Button(label: 'Tag Two'), Button(label: 'Tag Three'),
+					Button(label: 'Tag Four'), Button(label: 'Tag Five'), Button(label: 'Tag Six')
+				]), mainGapPt: 6.0, crossGapPt: 6.0)),
+				Panel(child: FlowV(children: Array([
+					Button(label: 'V1'), Button(label: 'V2'), Button(label: 'V3'),
+					Button(label: 'V4'), Button(label: 'V5'), Button(label: 'V6')
+				]), mainGapPt: 6.0, crossGapPt: 8.0), heightPt: 90.0),
+				Panel(child: GridFlexH(panels: Array([
+					GridFlexPanel(child: Center(child: Label(text: 'Left')), sizePt: 140.0, minSizePt: 70.0, flex: false),
+					GridFlexPanel(child: Center(child: Label(text: 'Right')), flex: true)
+				])), heightPt: 68.0),
+				Panel(child: GridFlexV(panels: Array([
+					GridFlexPanel(child: Center(child: Label(text: 'Top')), sizePt: 44.0, minSizePt: 26.0, flex: false),
+					GridFlexPanel(child: Center(child: Label(text: 'Bottom')), flex: true)
+				])), heightPt: 100.0),
+				ZStack(children: Array([Panel(heightPt: 60.0), Center(child: Button(label: 'Layered'))])),
+				Panel(child: ScrollView(child: svInner), heightPt: 110.0),
+				Panel(child: TabContainer(titles: Array(['Overview', 'Details', 'Extra']), pages: Array([Label(text: '1'), Label(text: '2'), Label(text: '3')])), heightPt: 120.0),
+				Panel(child: NavStack(route: TextEmitter(initial: 'one'), routes: Array([NavRoute(name: 'one', child: Label(text: 'R1'))])), heightPt: 46.0)
+			])
+		);
+		surfaceCol:setPaddingPt(all: 12.0);
 		local ScrollView is surfacePage: (child: surfaceCol, showEndCaps: true, showJumpButtons: true);
 
-		local Column is intro: ();
-		intro:addChild(child: Label(text: 'Intro'));
+		local Column is intro: (children: Array([Label(text: 'Intro')]));
 		local NavStack is ns: (route: TextEmitter(initial: 'intro'), routes: Array([
 			NavRoute(name: 'intro', child: intro),
 			NavRoute(name: 'theme', child: themePage),
@@ -1081,12 +1082,10 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(mb:anim:opacity:current < 0.01);
 
 		# 3. Tooltip fade-in and fade-out animation
-		local Column is tipHost: ();
 		local Button is tipTarget: (label: 'Hover');
 		tipTarget:tooltip: 'Helpful tip';
 		local Tooltip is tip: ();
-		tipHost:addChild(child: tipTarget);
-		tipHost:addChild(child: tip);
+		local Column is tipHost: (children: Array([tipTarget, tip]));
 		tip:setTarget(root: tipHost);
 		tipHost:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
 		tipHost:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 100));
@@ -1112,12 +1111,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testScrollViewSmoothScrollAndSmartJump(){
-		local Column is content: ();
+		local Array of Node is items: Array();
 		local Int is i: 0;
 		while { i < 40 } {
-			content:addChild(child: Label(text: 'Item ' . (i as String)));
+			items:add(item: Label(text: 'Item ' . (i as String)));
 			i: i + 1;
 		}
+		local Column is content: (children: items);
 		local ScrollView is sv: (child: content, stepPx: 30);
 		Assert:isTrue(sv:smoothScroll);
 		sv:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
@@ -1161,13 +1161,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# 1. Horizontal scroll events reach nested horizontal ScrollView
 		local Label is wideLbl: (text: 'A very wide single line label for nested horizontal scroll verification');
 		local ScrollView is innerH: (child: wideLbl, horizontal: true, smoothScroll: false, stepPx: 20);
-		local Column is outerCol: ();
-		outerCol:addChild(child: Panel(child: innerH, heightPt: 60.0));
+		local Array of Node is outerItems: Array([Panel(child: innerH, heightPt: 60.0)]);
 		local Int is oi: 0;
 		while { oi < 25 } {
-			outerCol:addChild(child: Label(text: 'Outer Row ' . (oi as String)));
+			outerItems:add(item: Label(text: 'Outer Row ' . (oi as String)));
 			oi: oi + 1;
 		}
+		local Column is outerCol: (children: outerItems);
 		local ScrollView is outerV: (child: outerCol, smoothScroll: false, stepPx: 30);
 		outerV:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 140));
 		outerV:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 140));
@@ -1177,20 +1177,21 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualInt(0, outerV:scrollY);
 
 		# 2. Sticky hold (750ms default) before bubbling to outer ScrollView
-		local Column is innerCol: ();
+		local Array of Node is innerItems: Array();
 		local Int is ii: 0;
 		while { ii < 8 } {
-			innerCol:addChild(child: Label(text: 'Inner ' . (ii as String)));
+			innerItems:add(item: Label(text: 'Inner ' . (ii as String)));
 			ii: ii + 1;
 		}
+		local Column is innerCol: (children: innerItems);
 		local ScrollView is innerV: (child: innerCol, smoothScroll: false, stepPx: 30);
-		local Column is hostCol: ();
-		hostCol:addChild(child: Panel(child: innerV, heightPt: 60.0));
+		local Array of Node is hostItems: Array([Panel(child: innerV, heightPt: 60.0)]);
 		local Int is hi: 0;
 		while { hi < 25 } {
-			hostCol:addChild(child: Label(text: 'Host ' . (hi as String)));
+			hostItems:add(item: Label(text: 'Host ' . (hi as String)));
 			hi: hi + 1;
 		}
+		local Column is hostCol: (children: hostItems);
 		local ScrollView is hostV: (child: hostCol, smoothScroll: false, stepPx: 30);
 		hostV:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 140));
 		hostV:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 140));
@@ -1214,12 +1215,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(hostV:scrollY > 0);
 
 		# 3. 2D ScrollView (both horizontal and vertical) handles both axes independently
-		local Column is grid2d: (gapPt: 4.0);
+		local Array of Node is grid2dItems: Array();
 		local Int is r2: 0;
 		while { r2 < 20 } {
-			grid2d:addChild(child: Label(text: '2D Scrollable Row ' . (r2 as String) . ' with very wide horizontal content that overflows'));
+			grid2dItems:add(item: Label(text: '2D Scrollable Row ' . (r2 as String) . ' with very wide horizontal content that overflows'));
 			r2: r2 + 1;
 		}
+		local Column is grid2d: (gapPt: 4.0, children: grid2dItems);
 		local ScrollView is sv2d: (child: grid2d, horizontal: true, smoothScroll: false, stepPx: 20);
 		sv2d:measure(c: Constraints(minW: 0, maxW: 160, minH: 0, maxH: 100));
 		sv2d:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 100));
@@ -1259,17 +1261,13 @@ Class of SpecUnitTest is TestSuitWidgets{
 	}
 
 	Function is testFocusNavPriorityAndKeyboardWidgets(){
-		local Column is root: (gapPt: 4.0);
 		local Button is b1: (label: 'First');
 		local Slider is sl: (minVal: 0.0, maxVal: 100.0, value: 50.0, step: 10.0);
 		local SelectDropdown is dd: (options: Array(['One', 'Two']));
 		local TabBar is tb: (tabs: Array(['A', 'B', 'C']), selectedIndex: 0);
 		b1:focusPriority: -1;
 		tb:focusPriority: 10;
-		root:addChild(child: b1);
-		root:addChild(child: sl);
-		root:addChild(child: dd);
-		root:addChild(child: tb);
+		local Column is root: (gapPt: 4.0, children: Array([b1, sl, dd, tb]));
 		root:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
 		root:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
 
@@ -1320,11 +1318,9 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isFalse(cur:visibleBlink);
 
 		# Single-line to multi-line focus transfer clears single-line cursor
-		local Column is form: (gapPt: 4.0);
 		local TextInput is ti: (text: 'one');
 		local TextArea is ta: (text: 'two');
-		form:addChild(child: ti);
-		form:addChild(child: ta);
+		local Column is form: (gapPt: 4.0, children: Array([ti, ta]));
 		form:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
 		form:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
 

@@ -353,17 +353,17 @@ Class of Str is String{
 				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
 					local Int is mapped: cp;
-					if({ (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
-						(cp >= 65313 && cp <= 65338) }, {
+					if { (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
+						(cp >= 65313 && cp <= 65338) } then {
 						mapped: cp + 32;
-					}, {
+					} else {
 						if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then {
 							mapped: cp + 1;
 						}
 						if { cp >= 1024 && cp <= 1039 } then {
 							mapped: cp + 80;
 						}
-					});
+					}
 					out: out . String:fromCodePoint(code: mapped);
 					i: i + vlen;
 				}
@@ -424,10 +424,10 @@ Class of Str is String{
 				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
 					local Int is mapped: cp;
-					if({ (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) || (cp >= 945 && cp <= 969 && cp != 962) || (cp >= 1072 && cp <= 1103) ||
-						(cp >= 65345 && cp <= 65370) }, {
+					if { (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) || (cp >= 945 && cp <= 969 && cp != 962) || (cp >= 1072 && cp <= 1103) ||
+						(cp >= 65345 && cp <= 65370) } then {
 						mapped: cp - 32;
-					}, {
+					} else {
 						if { cp == 962 } then {
 							mapped: 931;
 						}
@@ -437,7 +437,7 @@ Class of Str is String{
 						if { cp >= 1104 && cp <= 1119 } then {
 							mapped: cp - 80;
 						}
-					});
+					}
 					out: out . String:fromCodePoint(code: mapped);
 					i: i + vlen;
 				}

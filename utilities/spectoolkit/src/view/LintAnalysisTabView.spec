@@ -281,11 +281,15 @@ Class of SuitView is LintAnalysisTabView{
 			paddingPt: 6.0
 		);
 
-		rightColumn:addPanel(panel: GridFlexPanel(child: codePanel, minSizePt: 140.0, flex: true));
-		rightColumn:addPanel(panel: GridFlexPanel(child: fixPanel, minSizePt: 130.0, sizePt: 190.0, flex: false, visible: false));
+		rightColumn:setPanels(newPanels: Array([
+			GridFlexPanel(child: codePanel, minSizePt: 140.0, flex: true),
+			GridFlexPanel(child: fixPanel, minSizePt: 130.0, sizePt: 190.0, flex: false, visible: false)
+		]));
 
-		splitPane:addPanel(panel: GridFlexPanel(child: grid, minSizePt: 260.0, flex: true));
-		splitPane:addPanel(panel: GridFlexPanel(child: rightColumn, minSizePt: 260.0, flex: true, visible: false));
+		splitPane:setPanels(newPanels: Array([
+			GridFlexPanel(child: grid, minSizePt: 260.0, flex: true),
+			GridFlexPanel(child: rightColumn, minSizePt: 260.0, flex: true, visible: false)
+		]));
 
 		local MultiCheckDropdown is typeDropdown: (
 			allLabel: BrowserStrings:LINT_ALL_TYPES,

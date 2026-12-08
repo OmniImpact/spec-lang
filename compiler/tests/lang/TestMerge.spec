@@ -99,7 +99,7 @@ Class of Mergeable is MergeableConfig{
 Class is MergeBase{
 
 	## No ancestor declares `using`, so this merge stands alone as a fresh array.
-	merge [[String]] is using: [['base', 'sys', as Output()], ['base', 'sys', as Conditional()]] ;
+	merge [[String]] is using: [['base', 'sys', as Output()]];
 
 	List of String is tags: ['core'];
 	Array of String is items: Array(['a', 'b']);
@@ -114,7 +114,7 @@ Class is MergeBase{
 Class of MergeBase is MergeChild{
 
 	## Folds onto MergeBase's using: Output + Array both load.
-	merge [[String]] is using: [['base', 'struct', Array], ['base', 'sys', as Output()] ];
+	merge [[String]] is using: [['base', 'struct', Array]];
 
 	## Merges onto ["core"]: result is ["core", "extended"].
 	merge List of String is tags: ['extended'];

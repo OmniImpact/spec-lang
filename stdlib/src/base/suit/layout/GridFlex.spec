@@ -53,6 +53,18 @@ Class of Node is GridFlex{
 		addChild(child: panel:child);
 	}
 
+	## Replaces all panels declaratively with [newPanels].
+	Function is setPanels(Array of GridFlexPanel is newPanels){
+		clearChildren();
+		panels: Array();
+		local Int is i: 0;
+		while { i < newPanels:length() } {
+			addPanel(panel: newPanels:get(index: i));
+			i: i + 1;
+		}
+		markLayoutDirty();
+	}
+
 	## Sets panel visible using [index], [visible].
 	Function is setPanelVisible(Int is index, Boolean is visible){
 		if { index < 0 || index >= panels:length() } then { return; }

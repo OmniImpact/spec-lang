@@ -1,12 +1,17 @@
 #! Package base:data
 #! JSON parser, stringifier, and pretty printer.
 
-Class is Json{
+Class of SpecLintOverrides is Json{
 	replace [String] is namespace: ['base', 'data'];
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'data', [JsonError, JsonNull, JsonBool, JsonNumber]]
+		['base', 'data', [JsonError, JsonNull, JsonBool, JsonNumber]],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:RAISE_ERROR_FOR_CONTROL_FLOW, targets: [LintTarget:Member(name: 'syntaxFail')])
 	];
 
 	local Int is parsePos: 0;

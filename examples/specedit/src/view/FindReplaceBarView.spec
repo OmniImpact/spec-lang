@@ -218,20 +218,16 @@ Class of BaseView is FindReplaceBarView{
 	local Function is setReplaceMode(Boolean is next){
 		replaceMode: next;
 		replaceSwitch:setChecked(next: next);
-		inputsCol:clearChildren();
-		actionsCol:clearChildren();
 		if { next } then {
 			inputsCol:flexFlags: Array([false, false]);
-			inputsCol:addChild(child: findInput);
-			inputsCol:addChild(child: replaceInput);
+			inputsCol:setChildren(children: Array([findInput, replaceInput]));
 			actionsCol:flexFlags: Array([false, false]);
-			actionsCol:addChild(child: findActionsRow);
-			actionsCol:addChild(child: replaceActionsRow);
+			actionsCol:setChildren(children: Array([findActionsRow, replaceActionsRow]));
 		} else {
 			inputsCol:flexFlags: Array([false]);
-			inputsCol:addChild(child: findInput);
+			inputsCol:setChildren(children: Array([findInput]));
 			actionsCol:flexFlags: Array([false]);
-			actionsCol:addChild(child: findActionsRow);
+			actionsCol:setChildren(children: Array([findActionsRow]));
 		}
 		inputsCol:applyTheme(theme: inputsCol:activeTheme);
 		inputsCol:setScale(scale: inputsCol:activeScale);

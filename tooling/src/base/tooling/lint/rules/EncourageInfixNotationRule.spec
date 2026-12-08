@@ -190,13 +190,13 @@ Class of LintRule is EncourageInfixNotationRule{
 					depth: depth - 1;
 				} else {
 					if { depth == 0 } then {
-						if({ v == '+' || v == '-' || v == '*' || v == '/' || v == '%'
+						if { v == '+' || v == '-' || v == '*' || v == '/' || v == '%'
 							|| v == '<<' || v == '>>' || v == '.' || v == '<' || v == '<='
 							|| v == '>' || v == '>=' || v == '==' || v == '!=' || v == '&'
 							|| v == '^' || v == '|' || v == '&&' || v == '||'
-							|| v == 'is' || v == 'as' }, {
+							|| v == 'is' || v == 'as' } then {
 							return true;
-						});
+						}
 					}
 				}
 			}
@@ -255,14 +255,14 @@ Class of LintRule is EncourageInfixNotationRule{
 			local Token is nameTok: toks:get(index: i);
 			local String is nm: nameTok:getValue();
 			local [InfixSignature] is sigs: lookupInfixSigs(name: nm);
-			if({ nameTok:getTokenKind() == TokenKind:IDENTIFIER
+			if { nameTok:getTokenKind() == TokenKind:IDENTIFIER
 				&& targetLineSet:has(key: nameTok:getLine())
 				&& sigs:length() > 0
 				&& (nm == 'if' || nm == 'unless' || nm == 'while' || nm == 'until'
 					|| nm == 'repeat' || nm == 'times' || nm == 'range' || nm == 'downto'
 					|| nm == 'rangeStep' || nm == 'each' || nm == 'forever'
 					|| nm == 'try' || nm == 'match')
-				&& toks:get(index: i + 1):getValue() == '(' }, {
+				&& toks:get(index: i + 1):getValue() == '(' } then {
 				local [Int] is argStarts: [i + 2];
 				local [Int] is argEnds: [];
 				local Int is depth: 1;
@@ -320,13 +320,13 @@ Class of LintRule is EncourageInfixNotationRule{
 							} else {
 								local Int is vStart: aStart;
 								# Strip matching declaration-order named-arg label `paramName:`.
-								if({ aStart + 2 <= aEnd
+								if { aStart + 2 <= aEnd
 									&& toks:get(index: aStart):getTokenKind() == TokenKind:IDENTIFIER
 									&& toks:get(index: aStart + 1):getValue() == ':'
 									&& k < sig:paramNames:length()
-									&& toks:get(index: aStart):getValue() == sig:paramNames:get(index: k) }, {
+									&& toks:get(index: aStart):getValue() == sig:paramNames:get(index: k) } then {
 									vStart: aStart + 2;
-								});
+								}
 								valStarts:push(item: vStart);
 								local Boolean is expectsFn: k < sig:paramIsFunction:length() && sig:paramIsFunction:get(index: k);
 								if { expectsFn } then {
@@ -491,7 +491,7 @@ Class of LintRule is EncourageInfixNotationRule{
 						}
 					}
 				}
-			});
+			}
 			i: i + 1;
 		}
 		return fixes;

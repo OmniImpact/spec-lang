@@ -48,13 +48,10 @@ Class of SpecUnitTest is TestParallelAtomics{
 		Process:atomicPut(slot: 41, value: 0);
 		local Function of Int is adder: local Function of Int(Int is threadIndex, Int is count){
 			local Int is j: 0;
-			while(
-				evaluate: local Function of Boolean(){ return j < count; },
-				iteration: local Function(){
-					Process:atomicAdd(slot: 41, value: 1);
-					j: j + 1;
-				}
-			);
+			while { j < count } {
+				Process:atomicAdd(slot: 41, value: 1);
+				j: j + 1;
+			}
 			return 0;
 		};
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -71,20 +68,17 @@ Class of SpecUnitTest is TestParallelAtomics{
 		local Int is distinct: 0;
 		local Float is last: -1.0;
 		local Int is k: 0;
-		while(
-			evaluate: local Function of Boolean(){ return k < 1000; },
-			iteration: local Function(){
-				local Float is r: Math:fastRandom();
-				if { r >= 0.0 && r < 1.0 } then {
-					inRange: inRange + 1;
-				}
-				if { r != last } then {
-					distinct: distinct + 1;
-				}
-				last: r;
-				k: k + 1;
+		while { k < 1000 } {
+			local Float is r: Math:fastRandom();
+			if { r >= 0.0 && r < 1.0 } then {
+				inRange: inRange + 1;
 			}
-		);
+			if { r != last } then {
+				distinct: distinct + 1;
+			}
+			last: r;
+			k: k + 1;
+		}
 		Assert:areEqualInt(1000, inRange);
 		Assert:isTrue(distinct > 990);
 	}
@@ -94,15 +88,12 @@ Class of SpecUnitTest is TestParallelAtomics{
 		local Int is sharedCounter: 0;
 		local Function of Int is worker: local Function of Int(Int is threadIndex, Int is count){
 			local Int is j: 0;
-			while(
-				evaluate: local Function of Boolean(){ return j < count; },
-				iteration: local Function(){
-					Parallel:sync(action: local Function(){
-						sharedCounter: sharedCounter + 1;
-					});
-					j: j + 1;
-				}
-			);
+			while { j < count } {
+				Parallel:sync(action: local Function(){
+					sharedCounter: sharedCounter + 1;
+				});
+				j: j + 1;
+			}
 			return 0;
 		};
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -117,18 +108,15 @@ Class of SpecUnitTest is TestParallelAtomics{
 		local Int is slotB: 0;
 		local Function of Int is worker: local Function of Int(Int is threadIndex, Int is count){
 			local Int is j: 0;
-			while(
-				evaluate: local Function of Boolean(){ return j < count; },
-				iteration: local Function(){
-					Parallel:syncWith(lock: 1, action: local Function(){
-						slotA: slotA + 1;
-					});
-					Parallel:syncWith(lock: 2, action: local Function(){
-						slotB: slotB + 2;
-					});
-					j: j + 1;
-				}
-			);
+			while { j < count } {
+				Parallel:syncWith(lock: 1, action: local Function(){
+					slotA: slotA + 1;
+				});
+				Parallel:syncWith(lock: 2, action: local Function(){
+					slotB: slotB + 2;
+				});
+				j: j + 1;
+			}
 			return 0;
 		};
 		ThreadScope:open(body: local Function(ThreadScope is scope){

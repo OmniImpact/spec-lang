@@ -108,13 +108,14 @@ Class is SpecTerm{
 					selectedIdx: sel;
 
 					local Array of String is titles: Array();
-					termHost:children:clear();
+					local Array of Node is hostNodes: Array();
 					times tabs:length() { (Int is i)
 						local TermTab is t: tabs:get(index: i);
 						titles:add(item: t:title);
 						t:scroll:visible: i == sel;
-						termHost:addChild(child: t:scroll as Node);
+						hostNodes:add(item: t:scroll as Node);
 					}
+					termHost:setChildren(children: hostNodes);
 					tabBar:tabs: titles;
 					tabBar:setSelectedIndex(idx: sel);
 					tabBar:markLayoutDirty();

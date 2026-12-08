@@ -313,12 +313,12 @@ Class is SuitApp{
 								}
 							}
 							local Boolean is menuAlreadyHandled: if({ pressed && hasMenuBar }, { activeMenuBar:consumeHandledInOnEvent() }, { false });
-							if({ !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar &&
-								(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) }, {
+							if { !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar &&
+								(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
 								if { activeMenuBar:handleShortcut(key: key, mods: mods) } then {
 									requestUiRedraw();
 								}
-							});
+							}
 						},
 						else: local Function(){
 							local Int is _noop: 0;

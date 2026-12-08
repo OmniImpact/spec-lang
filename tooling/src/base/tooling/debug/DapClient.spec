@@ -16,7 +16,7 @@ Class is DapClient{
 	Int is seq: 0;
 	Int is lastThreadId: 1;
 	String is lastOutput: '';
-	String is lastError: '';
+	local String is lastError: '';
 	Array of Map of Any is eventQueue: Array();
 
 	## Returns the default native DAP adapter binary for the host OS (`gdb` on Linux, `lldb-dap` on macOS/Windows).

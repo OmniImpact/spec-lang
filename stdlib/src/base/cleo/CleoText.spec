@@ -55,16 +55,16 @@ Class is CleoText{
 			local Int is b2: s:byteAt(index: idx + 2, default: 0);
 			local Int is cp: ((b0 - 224) * 4096) + ((b1 - 128) * 64) + (b2 - 128);
 			# Combining marks, zero-width spaces/joiners, and variation selectors
-			if({ (cp >= 6832 && cp <= 6911) || (cp >= 7616 && cp <= 7679) || (cp >= 8203 && cp <= 8207) || (cp >= 8400 && cp <= 8447) ||
-				(cp >= 65024 && cp <= 65039) || (cp >= 65056 && cp <= 65071) || cp == 65279 }, {
+			if { (cp >= 6832 && cp <= 6911) || (cp >= 7616 && cp <= 7679) || (cp >= 8203 && cp <= 8207) || (cp >= 8400 && cp <= 8447) ||
+				(cp >= 65024 && cp <= 65039) || (cp >= 65056 && cp <= 65071) || cp == 65279 } then {
 				return 0;
-			});
+			}
 			# East Asian Wide / Fullwidth / CJK / Hangul / Emoji ranges
-			if({ (cp >= 4352 && cp <= 4447) || (cp >= 8986 && cp <= 8987) || (cp >= 9001 && cp <= 9002) || (cp >= 11904 && cp <= 42191 && cp != 12349) ||
+			if { (cp >= 4352 && cp <= 4447) || (cp >= 8986 && cp <= 8987) || (cp >= 9001 && cp <= 9002) || (cp >= 11904 && cp <= 42191 && cp != 12349) ||
 				(cp >= 44032 && cp <= 55203) || (cp >= 63744 && cp <= 64255) || (cp >= 65040 && cp <= 65049) || (cp >= 65072 && cp <= 65135) ||
-				(cp >= 65281 && cp <= 65376) || (cp >= 65504 && cp <= 65510) }, {
+				(cp >= 65281 && cp <= 65376) || (cp >= 65504 && cp <= 65510) } then {
 				return 2;
-			});
+			}
 			return 1;
 		}
 		return 1;

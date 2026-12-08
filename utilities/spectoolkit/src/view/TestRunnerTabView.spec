@@ -149,8 +149,10 @@ Class of SuitView is TestRunnerTabView{
 			i: i + 1;
 		}
 
-		splitPane:addPanel(panel: GridFlexPanel(child: grid, minSizePt: 260.0, flex: true));
-		splitPane:addPanel(panel: GridFlexPanel(child: outputPanel, minSizePt: 240.0, flex: true, visible: false));
+		splitPane:setPanels(newPanels: Array([
+			GridFlexPanel(child: grid, minSizePt: 260.0, flex: true),
+			GridFlexPanel(child: outputPanel, minSizePt: 240.0, flex: true, visible: false)
+		]));
 
 		local ProgressBar is overallBar: (value: 0.0, showPercent: true, minWidthPt: 160.0, heightPt: 16.0);
 		local Button is runStopBtn: (

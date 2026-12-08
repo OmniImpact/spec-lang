@@ -1,13 +1,17 @@
 #! Package base:data
 #! XML and HTML DOM parser producing [XmlNode] trees.
 
-Class is Xml{
+Class of SpecLintOverrides is Xml{
 	replace [String] is namespace: ['base', 'data'];
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'data', XmlError],
-		['base', 'data', XmlNode]
+		['base', 'data', [XmlError, XmlNode]],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:RAISE_ERROR_FOR_CONTROL_FLOW, targets: [LintTarget:Member(name: 'fail')])
 	];
 
 	local Int is pos: 0;

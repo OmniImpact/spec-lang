@@ -127,22 +127,22 @@ Class of Highlighter is MarkupHighlighter{
 			local Int is b: lineStr:byteAt(index: i) & 255;
 			if { b == 60 } then {
 				## <!-- comment -->
-				if({ i + 3 < len && (lineStr:byteAt(index: i + 1) & 255) == 33 && (lineStr:byteAt(index: i + 2) & 255) == 45 &&
-					(lineStr:byteAt(index: i + 3) & 255) == 45 }, {
+				if { i + 3 < len && (lineStr:byteAt(index: i + 1) & 255) == 33 && (lineStr:byteAt(index: i + 2) & 255) == 45 &&
+					(lineStr:byteAt(index: i + 3) & 255) == 45 } then {
 					local Int is j: i + 4;
 					local Boolean is closedCmt: false;
 					while { j < len && !closedCmt } {
-						if({ j + 2 < len && (lineStr:byteAt(index: j) & 255) == 45 && (lineStr:byteAt(index: j + 1) & 255) == 45 &&
-							(lineStr:byteAt(index: j + 2) & 255) == 62 }, {
+						if { j + 2 < len && (lineStr:byteAt(index: j) & 255) == 45 && (lineStr:byteAt(index: j + 1) & 255) == 45 &&
+							(lineStr:byteAt(index: j + 2) & 255) == 62 } then {
 							j: j + 3;
 							closedCmt: true;
-						}, {
+						} else {
 							j: j + 1;
-						});
+						}
 					}
 					curX: drawSpan(ctx: ctx, curX: curX, y: y, seg: lineStr:substring(start: i, end: j), color: theme:synComment, fpx: fpx, bold: false, italic: true);
 					i: j;
-				}, {
+				} else {
 					## Opening bracket: <, </, <?, <!
 					local Int is openEnd: i + 1;
 					if { openEnd < len } then {
@@ -168,7 +168,7 @@ Class of Highlighter is MarkupHighlighter{
 					local Array of Int is posOut: Array([i]);
 					curX: paintTagAttributes(ctx: ctx, theme: theme, startCurX: curX, y: y, lineStr: lineStr, startI: i, fpx: fpx, outPos: posOut);
 					i: posOut:get(index: 0);
-				});
+				}
 			} else { if { b == 38 } then {
 				local Int is ej: i + 1;
 				while { ej < len && ej < i + 16 && (isIdentChar(b: lineStr:byteAt(index: ej) & 255) || (lineStr:byteAt(index: ej) & 255) == 35) } {

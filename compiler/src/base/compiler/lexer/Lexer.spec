@@ -224,40 +224,34 @@ Class is Lexer{
 		local Int is p: pos;
 		local Int is len: length;
 		local Boolean is skipping: true;
-		while(
-			{ skipping && p < len },
-			{
-				local Int is b: source:byteAt(index: p, default: -1);
-				if { b == 32 || b == 9 || b == 13 } then {
+		while { skipping && p < len } {
+			local Int is b: source:byteAt(index: p, default: -1);
+			if { b == 32 || b == 9 || b == 13 } then {
+				p++;
+				col++;
+			} else {
+				if { b == 10 } then {
 					p++;
-					col++;
+					line++;
+					col: 1;
 				} else {
-					if { b == 10 } then {
+					if { b == 35 } then {
 						p++;
-						line++;
-						col: 1;
-					} else {
-						if { b == 35 } then {
-							p++;
-							local Boolean is inComment: true;
-							while(
-								{ inComment && p < len },
-								{
-									local Int is cb: source:byteAt(index: p, default: -1);
-									if { cb == 10 } then {
-										inComment: false;
-									} else {
-										p++;
-									}
-								}
-							);
-						} else {
-							skipping: false;
+						local Boolean is inComment: true;
+						while { inComment && p < len } {
+							local Int is cb: source:byteAt(index: p, default: -1);
+							if { cb == 10 } then {
+								inComment: false;
+							} else {
+								p++;
+							}
 						}
+					} else {
+						skipping: false;
 					}
 				}
 			}
-		);
+		}
 		pos: p;
 	}
 
@@ -273,19 +267,16 @@ Class is Lexer{
 		local Int is p: pos;
 		local Int is len: length;
 		local Boolean is scanning: true;
-		while(
-			{ scanning && p < len },
-			{
-				local Int is b: source:byteAt(index: p, default: -1);
-				local Boolean is isId: (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 95;
-				if { isId } then {
-					p++;
-					col++;
-				} else {
-					scanning: false;
-				}
+		while { scanning && p < len } {
+			local Int is b: source:byteAt(index: p, default: -1);
+			local Boolean is isId: (b >= 97 && b <= 122) || (b >= 65 && b <= 90) || (b >= 48 && b <= 57) || b == 95;
+			if { isId } then {
+				p++;
+				col++;
+			} else {
+				scanning: false;
 			}
-		);
+		}
 		pos: p;
 
 		local String is text: source:substring(start: startPos, end: pos);
@@ -403,12 +394,9 @@ Class is Lexer{
 		if { kind == TokenKind:INT && text:length() > 1 && text:charAt(index: 0, default: '') == '0' } then {
 			# A bare leading zero stays decimal in Spec; strip it so C does
 			# not reinterpret the emitted literal as octal.
-			while(
-				{ text:length() > 1 && text:charAt(index: 0, default: '') == '0' },
-				{
-					text: text:substring(start: 1, end: text:length());
-				}
-			);
+			while { text:length() > 1 && text:charAt(index: 0, default: '') == '0' } {
+				text: text:substring(start: 1, end: text:length());
+			}
 		}
 		return Token(kind: kind, value: text, line: startLine, col: startCol);
 	}

@@ -6,12 +6,9 @@ Class of SpecUnitTest is TestJson{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'core', Result],
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'data', as Json()],
-		['base', 'data', JsonError],
-		['base', 'data', JsonBool],
-		['base', 'data', JsonNumber]
+		['base', 'data', [JsonError, JsonBool, JsonNumber]]
 	];
 
 	Function is testParsePrimitives(){

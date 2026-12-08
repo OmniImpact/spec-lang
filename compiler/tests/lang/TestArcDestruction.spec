@@ -33,13 +33,10 @@ Class of SpecUnitTest is TestArcDestruction{
 		local Resource is r1: (name: 'First');
 		local Container is c: (res: r1);
 		local Int is count: 0;
-		while(
-			evaluate: local Function of Boolean(){ return count < 5; },
-			iteration: local Function(){
-				c:setRes(newRes: Resource(name: 'Loop_' . count));
-				count: count + 1;
-			}
-		);
+		while { count < 5 } {
+			c:setRes(newRes: Resource(name: 'Loop_' . count));
+			count: count + 1;
+		}
 		Assert:areEqualString('Loop_4', c:getRes():getName());
 	}
 }

@@ -234,14 +234,14 @@ Class of SpecOptimizer is DevirtPass{
 						if { fnPtrTarget:has(key: fnPtr) } then {
 							local String is target: fnPtrTarget:get(key: fnPtr, default: '');
 							local [String] is newArgs: args;
-							if({ unusedSelf:has(key: target) && newArgs:length() > 0 && argTypes:length() > 0
-								&& (argTypes:get(index: 0) as String) == (IrType:Ptr as String) }, {
+							if { unusedSelf:has(key: target) && newArgs:length() > 0 && argTypes:length() > 0
+								&& (argTypes:get(index: 0) as String) == (IrType:Ptr as String) } then {
 								local [String] is nulled: ['null'];
 								range 1 newArgs:length() { (Int is ai)
 									nulled:push(item: newArgs:get(index: ai, default: ''));
 								}
 								newArgs: nulled;
-							});
+							}
 							return IrInst:IrCall(
 								dst: dst, hasDst: hasDst, retType: retType, callee: target, argTypes: argTypes, args: newArgs
 							);
@@ -251,9 +251,9 @@ Class of SpecOptimizer is DevirtPass{
 					IrInst:IrCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
-						if({ unusedSelf:has(key: callee) && args:length() > 0 && argTypes:length() > 0
+						if { unusedSelf:has(key: callee) && args:length() > 0 && argTypes:length() > 0
 							&& (argTypes:get(index: 0) as String) == (IrType:Ptr as String)
-							&& args:get(index: 0, default: '') != 'null' }, {
+							&& args:get(index: 0, default: '') != 'null' } then {
 							local [String] is nulled: ['null'];
 							range 1 args:length() { (Int is ai)
 								nulled:push(item: args:get(index: ai, default: ''));
@@ -261,7 +261,7 @@ Class of SpecOptimizer is DevirtPass{
 							return IrInst:IrCall(
 								dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: nulled
 							);
-						});
+						}
 						return inst;
 					},
 					else: { return inst; }

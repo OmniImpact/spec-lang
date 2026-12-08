@@ -872,8 +872,8 @@ Class of Node is ColorSelector{
 		## 1. Hue ring cache (invariant to color changes)
 		local Int is huePad: outerR + 1;
 		local Int is hueSide: huePad * 2 + 1;
-		if({ cachedHueSide != hueSide || cachedHueOutR != outerR || cachedHueInR != outerInR || cachedHueBw != bw || cachedHueBorder != borderArgb ||
-			hueCache:length() != hueSide * hueSide }, {
+		if { cachedHueSide != hueSide || cachedHueOutR != outerR || cachedHueInR != outerInR || cachedHueBw != bw || cachedHueBorder != borderArgb ||
+			hueCache:length() != hueSide * hueSide } then {
 			local Array of Int is nextHue: Array();
 			local Int is totalH: hueSide * hueSide;
 			local Int is hi: 0;
@@ -888,7 +888,7 @@ Class of Node is ColorSelector{
 			cachedHueInR: outerInR;
 			cachedHueBw: bw;
 			cachedHueBorder: borderArgb;
-		});
+		}
 		blitCacheBuf(ctx: ctx, buf: hueCache, side: cachedHueSide, x0: cx - huePad, y0: cy - huePad);
 
 		## 2. Inner rings + center cache (rebuilt only when color or geometry changes)

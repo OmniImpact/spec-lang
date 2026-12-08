@@ -1,14 +1,19 @@
 #! Package cleoweather:vm
 #! ViewModel managing US state/city selection, NWS forecast fetching, and presentation state.
 
-Class is WeatherViewModel{
+Class of SpecLintOverrides is WeatherViewModel{
 	replace [String] is namespace: ['cleoweather', 'vm'];
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'net', [HttpError, HttpResponse, as Http()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleoweather', 'model', [CityLocation, ForecastParser, ForecastReport, LocationLoader, StateGroup]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:HELD_ERROR_STATE, targets: [LintTarget:Member(name: 'fetchError')])
 	];
 
 	[StateGroup] is states: [];

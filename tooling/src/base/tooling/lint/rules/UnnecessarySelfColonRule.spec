@@ -343,14 +343,14 @@ Class of LintRule is UnnecessarySelfColonRule{
 				}
 			},
 			Expression:Call: local Function(CallData is cd){
-				if({ !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) &&
-					!localNames:has(key: cd:name) }, {
+				if { !classHasAsScope && !cd:isBareCall && isSelfIdent(expr: cd:target) && cd:name != '' && !isKeywordCall(name: cd:name) &&
+					!localNames:has(key: cd:name) } then {
 					issues:push(item: LintIssue(
 						line: issueLine,
 						isWarning: isWarning(),
 						message: "Unnecessary leading ':' on ':{{cd:name}}(...)'; use '{{cd:name}}(...)' directly."
 					));
-				});
+				}
 			}
 		] default {}
 		traverseExpression(expr: expr, issues: issues);

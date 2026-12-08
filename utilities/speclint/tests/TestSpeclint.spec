@@ -88,9 +88,12 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testRandomWithoutRangeIsNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Float is roll(){\n\t\treturn m:random();\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Float is roll(){\n\t\treturn m:random() * 10.0;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
+
+		local [LintIssue] is ok: :lintSource(src: "Class is F{\n\tFunction of Float is roll(){\n\t\treturn m:random(min: 0.0, max: 10.0);\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: ok, wantWarnings: false));
 	}
 
 	Function is testLoopConstructionWarns(){
