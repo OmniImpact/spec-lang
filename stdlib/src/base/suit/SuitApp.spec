@@ -192,6 +192,7 @@ Class is SuitApp{
 	Function of SuitApp is setRootView(SuitView is view){
 		teardownActiveView();
 		activeViewSlot:push(item: view);
+		view:onAttach(app: :);
 		local Node is built: view:onCreate();
 		setRoot(root: built);
 		view:onShow();

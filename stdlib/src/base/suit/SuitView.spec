@@ -11,6 +11,9 @@ Class is SuitView{
 		['base', 'scrap']
 	];
 
+	## Called when the view is attached to a [SuitApp] before [onCreate].
+	Function is onAttach(SuitApp is app){}
+
 	## Composes and returns the root [Node] tree for this view.
 	Function of Node is onCreate(){
 		Node()

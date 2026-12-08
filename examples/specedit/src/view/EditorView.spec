@@ -20,6 +20,7 @@ Class of BaseView, EditorHost is EditorView{
 	];
 
 	EditorViewModel is vm: ();
+	SuitApp is attachedApp: ();
 	Theme is activeTheme: ();
 	Scale is activeScale: (factor: 1.0);
 	CodeEditorView is editorBody: (text: TextEmitter(initial: ''));
@@ -244,26 +245,15 @@ Class of BaseView, EditorHost is EditorView{
 		};
 	}
 
-	Function of SuitApp is build(){
+	replace Function is onAttach(SuitApp is app){
+		attachedApp: app;
+	}
+
+	replace Function of Node is onCreate(){
 		local Boolean is hadConfig: vm:settingsVm:model:hasPersistedConfig;
 		if { !hadConfig } then {
 			vm:settingsVm:model:save();
 		}
-
-		local SuitApp is app: (
-			title: vm:title:current(),
-			width: 1024,
-			height: 680,
-			minWidth: 640,
-			minHeight: 420,
-			screenWidthRatio: 0.80,
-			screenHeightRatio: 0.90,
-			centerOnOpen: true,
-			useVulkan: false,
-			iconSvg: vm:icons:appIcon,
-			interceptClose: true,
-			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
-		);
 
 		local MenuBar is topBar: (menus: vm:menuBarMenus, useOsMenuBar: true, drawChrome: true);
 		local SelectDropdown is syntaxDropdown: (
@@ -272,7 +262,7 @@ Class of BaseView, EditorHost is EditorView{
 			selectedIndex: vm:syntaxSelectedIndex(),
 			onSelect: local Function(Int is idx){
 				vm:selectSyntaxByIndex(idx: idx);
-				app:requestUiRedraw();
+				attachedApp:requestUiRedraw();
 			}
 		);
 		syntaxDropdown:setVisible(next: vm:hasOpenDocument());
@@ -290,7 +280,7 @@ Class of BaseView, EditorHost is EditorView{
 				syntaxDropdown:updatePopupHeight();
 				syntaxDropdown:markLayoutDirty();
 				topBar:markLayoutDirty();
-				app:requestUiRedraw();
+				attachedApp:requestUiRedraw();
 			})
 		);
 
@@ -311,9 +301,8 @@ Class of BaseView, EditorHost is EditorView{
 		tipOverlay:setTarget(root: root);
 		root:applyTheme(theme: activeTheme);
 		root:setScale(scale: activeScale);
-		app:setRoot(root: root);
-		app:setTheme(theme: activeTheme);
-		app:setMenuBar(menuBar: topBar);
+		attachedApp:setTheme(theme: activeTheme);
+		attachedApp:setMenuBar(menuBar: topBar);
 
 		local AboutDialogView is aboutDlg: (vm: vm:aboutVm, icons: vm:icons);
 		local SettingsDialogView is settingsDlg: (vm: vm:settingsVm);
@@ -332,22 +321,22 @@ Class of BaseView, EditorHost is EditorView{
 		settingsDlg:applyTheme(theme: activeTheme);
 		conflictDlg:applyTheme(theme: activeTheme);
 		fileDlg:applyTheme(theme: activeTheme);
-		app:addDialog(dlg: aboutDlg);
-		app:addDialog(dlg: settingsDlg);
-		app:addDialog(dlg: conflictDlg);
-		app:addDialog(dlg: fileDlg);
+		attachedApp:addDialog(dlg: aboutDlg);
+		attachedApp:addDialog(dlg: settingsDlg);
+		attachedApp:addDialog(dlg: conflictDlg);
+		attachedApp:addDialog(dlg: fileDlg);
 
 		bindSettingsHandlers(
-			app: app,
+			app: attachedApp,
 			root: root,
 			aboutDlg: aboutDlg,
 			settingsDlg: settingsDlg,
 			conflictDlg: conflictDlg,
 			fileDlg: fileDlg
 		);
-		wireAppCallbacks(app: app, root: root);
+		wireAppCallbacks(app: attachedApp, root: root);
 
-		app
+		root
 	}
 
 	replace Function is onTabsChanged(Array of String is labels, Int is selectedIdx){

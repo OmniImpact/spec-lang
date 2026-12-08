@@ -65,7 +65,7 @@ Class of SpecUnitTest is TestSpecEdit{
 
 	Function is testHeadlessEditorViewRenders(){
 		local EditorViewModel is vm: ();
-		local SuitApp is app: EditorView(vm: vm):build();
+		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: EditorView(vm: vm));
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
@@ -123,7 +123,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	Function is testFindReplaceAndFileSearchAndTreeMatch(){
 		local EditorViewModel is vm: ();
 		local EditorView is ev: (vm: vm);
-		local SuitApp is app: ev:build();
+		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: ev);
 		Assert:isFalse(vm:fileTreeEnabled:current());
 
 		# Open a document with repeated text
@@ -209,7 +209,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:isTrue(initVm:hasOpenDocument());
 		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initVm:activeRoute:current());
 		local EditorView is initEv: (vm: initVm);
-		local SuitApp is initApp: initEv:build();
+		local SuitApp is initApp: SuitApp(title: 'SpecEdit Test'):setRootView(view: initEv);
 		Assert:areEqualInt(1, initVm:documents:length());
 		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initEv:mainNav:route:current());
 		Assert:isTrue(initApp:runHeadless(durationMs: 30) > 0);
