@@ -485,6 +485,9 @@ typedef struct SpecWaylandWindow {
     bool close_requested;
     bool use_vulkan;
     bool use_xdg;
+    bool has_compositor_size;
+    long long req_w;
+    long long req_h;
     int width;
     int height;
     int logical_w;
@@ -1578,6 +1581,29 @@ static bool _spec_ensure_shm_buffer(SpecWaylandWindow* w, int width, int height)
     return true;
 }
 
+static void _spec_compute_initial_logical_size(SpecWaylandWindow* w, long long req_w, long long req_h, int* out_lw, int* out_lh) {
+    long long sm = _spec_effective_scale_milli(w);
+    if (sm <= 0) sm = 1000;
+    int out_log_w = (w->output_mode_w > 0) ? (int)(((long long)w->output_mode_w * 1000LL + sm / 2) / sm) : 1920;
+    int out_log_h = (w->output_mode_h > 0) ? (int)(((long long)w->output_mode_h * 1000LL + sm / 2) / sm) : 1080;
+    long long lw = req_w;
+    long long lh = req_h;
+    if (lw <= 0) lw = 800;
+    if (lh <= 0) lh = 600;
+    if (req_w < 0) {
+        lw = ((long long)out_log_w * (-req_w)) / 1000LL;
+    }
+    if (req_h < 0) {
+        lh = ((long long)out_log_h * (-req_h)) / 1000LL;
+    }
+    if (lw <= 0) lw = 800;
+    if (lh <= 0) lh = 600;
+    if (out_log_w > 0 && lw > (out_log_w * 95) / 100) lw = (out_log_w * 95) / 100;
+    if (out_log_h > 0 && lh > (out_log_h * 95) / 100) lh = (out_log_h * 95) / 100;
+    *out_lw = (int)lw;
+    *out_lh = (int)lh;
+}
+
 static void _spec_sync_buffer_scale_and_size(SpecWaylandWindow* w) {
     if (!w) return;
     if (w->logical_w <= 0) w->logical_w = 800;
@@ -1630,9 +1656,11 @@ static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_
     SpecWaylandWindow* w = (SpecWaylandWindow*)user_data;
     int cw = w->logical_w > 0 ? w->logical_w : w->width;
     int ch = w->logical_h > 0 ? w->logical_h : w->height;
+    bool got_size = false;
     if (_libdecor_configuration_get_content_size && cfg) {
         int gw = 0, gh = 0;
         if (_libdecor_configuration_get_content_size(cfg, frame, &gw, &gh) && gw > 0 && gh > 0) {
+            got_size = true;
             if (w->requested_guard > 0) {
                 if (gw == w->requested_w && gh == w->requested_h) {
                     w->requested_guard = 0;
@@ -1648,6 +1676,9 @@ static void _spec_frame_configure(struct libdecor_frame* frame, struct libdecor_
                 ch = gh;
             }
         }
+    }
+    if (!w->configured && !got_size && (w->req_w < 0 || w->req_h < 0)) {
+        _spec_compute_initial_logical_size(w, w->req_w, w->req_h, &cw, &ch);
     }
     if (cw <= 0) cw = 800;
     if (ch <= 0) ch = 600;
@@ -1716,6 +1747,9 @@ static void _spec_xdg_surf_configure(void* data, void* xdg_surf, uint32_t serial
     if (!w) return;
     int cw = w->pending_w > 0 ? w->pending_w : (w->logical_w > 0 ? w->logical_w : w->width);
     int ch = w->pending_h > 0 ? w->pending_h : (w->logical_h > 0 ? w->logical_h : w->height);
+    if (!w->configured && !w->has_compositor_size && (w->req_w < 0 || w->req_h < 0)) {
+        _spec_compute_initial_logical_size(w, w->req_w, w->req_h, &cw, &ch);
+    }
     if (cw <= 0) cw = 800;
     if (ch <= 0) ch = 600;
     w->logical_w = cw;
@@ -1750,6 +1784,7 @@ static void _spec_xdg_top_configure(void* data, void* top, int32_t width, int32_
                 return;
             }
         }
+        w->has_compositor_size = true;
         w->pending_w = width;
         w->pending_h = height;
     }
@@ -1932,23 +1967,17 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     /* Second roundtrip so wl_output mode/scale and wp_fractional_scale preferred_scale
        arrive before we compute the initial logical window size and map the surface. */
     _wl_display_roundtrip(w->display);
+    w->req_w = req_w;
+    w->req_h = req_h;
     {
+        int lw = 800, lh = 600;
+        _spec_compute_initial_logical_size(w, req_w, req_h, &lw, &lh);
         long long sm = _spec_effective_scale_milli(w);
         if (sm <= 0) sm = 1000;
-        int out_log_w = (w->output_mode_w > 0) ? (int)(((long long)w->output_mode_w * 1000LL + sm / 2) / sm) : 1920;
-        int out_log_h = (w->output_mode_h > 0) ? (int)(((long long)w->output_mode_h * 1000LL + sm / 2) / sm) : 1080;
-        if (req_w < 0) {
-            width = ((long long)out_log_w * (-req_w)) / 1000LL;
-        }
-        if (req_h < 0) {
-            height = ((long long)out_log_h * (-req_h)) / 1000LL;
-        }
-        if (width <= 0) width = 800;
-        if (height <= 0) height = 600;
-        if (out_log_w > 0 && width > (out_log_w * 95) / 100) width = (out_log_w * 95) / 100;
-        if (out_log_h > 0 && height > (out_log_h * 95) / 100) height = (out_log_h * 95) / 100;
-        w->logical_w = (int)width;
-        w->logical_h = (int)height;
+        width = lw;
+        height = lh;
+        w->logical_w = lw;
+        w->logical_h = lh;
         w->width = (int)(((long long)w->logical_w * sm + 500) / 1000);
         w->height = (int)(((long long)w->logical_h * sm + 500) / 1000);
     }
@@ -2580,6 +2609,9 @@ typedef struct {
     HINSTANCE hinst;
     HCURSOR cur_cursor;
     HICON cur_icon;
+    bool has_compositor_size;
+    long long req_w;
+    long long req_h;
     int width;
     int height;
     int min_w;
@@ -3557,6 +3589,9 @@ typedef struct SpecMacWindow {
     id nswindow;
     id content_view;
     id metal_layer;
+    bool has_compositor_size;
+    long long req_w;
+    long long req_h;
     int width;
     int height;
     int min_w;
