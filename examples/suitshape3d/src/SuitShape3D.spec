@@ -7,7 +7,6 @@ Class is SuitShape3D{
 	merge [[String]] is using: [
 		['base', 'struct', Map],
 		['base', 'cli', Cli],
-		['base', 'suit', SuitApp],
 		['suitshape3d', 'model', Shape3DModel],
 		['suitshape3d', 'viewmodel', Shape3DViewModel],
 		['suitshape3d', 'view', Shape3DView]
@@ -22,7 +21,6 @@ Class is SuitShape3D{
 
 		local Shape3DModel is model: (appName: name, version: ver, description: desc);
 		local Shape3DViewModel is vm: (model: model);
-		local SuitApp is app: Shape3DView():build(vm: vm);
-		app:run(durationMs: 0);
+		Shape3DView():build(vm: vm):run();
 	}
 }

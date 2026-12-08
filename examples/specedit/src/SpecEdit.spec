@@ -8,7 +8,6 @@ Class is SpecEdit{
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'cli', Cli],
-		['base', 'suit', SuitApp],
 		['specedit', 'viewmodel', EditorViewModel],
 		['specedit', 'view', EditorView]
 	];
@@ -19,10 +18,9 @@ Class is SpecEdit{
 
 		local EditorViewModel is vm: ();
 		local EditorView is view: (vm: vm);
-		local SuitApp is app: view:build();
 		if { files:length() > 0 } then {
 			vm:openFiles(paths: files);
 		}
-		app:run(durationMs: 0);
+		view:build():run();
 	}
 }

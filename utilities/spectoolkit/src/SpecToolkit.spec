@@ -7,7 +7,6 @@ Class is SpecToolkit{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'suit', SuitApp],
 		['spectoolkit', 'viewmodel', BrowserViewModel],
 		['spectoolkit', 'view', BrowserView]
 	];
@@ -20,12 +19,11 @@ Class is SpecToolkit{
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
-				local SuitApp is app: BrowserView():build(
+				BrowserView():build(
 					vm: vm,
 					scope: scope,
 					initialDir: initialDirArg
-				);
-				app:run(durationMs: 0);
+				):run();
 				vm:shutdown();
 			}
 		);
