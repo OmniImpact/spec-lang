@@ -5,7 +5,6 @@ Class of SpecUnitTest is TestArcPrune{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

@@ -9,7 +9,6 @@ Class of SpecUnitTest is TestSpecAst{
 		['specunit', as Assert()],
 		['base', 'compiler', 'ast', [Expression, Statement, Type, ClassInfo, MemberKind, Member, ProgramNode]],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

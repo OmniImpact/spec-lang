@@ -5,7 +5,7 @@
 
 Class of SpecUnitTest is TestErrorHandlingLintRules{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'tooling', 'lint', [Linter, LintIssue]],
 		['base', 'compiler', 'lexer', Lexer],

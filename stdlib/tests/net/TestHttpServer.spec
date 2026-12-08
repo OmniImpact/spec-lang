@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestHttpServer{
 		['base', 'struct', Array],
 		['base', 'net', [Http, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Shared]]
 	];
 
 	Function is testHttpServerGetPostAndTraversalGuard(){
@@ -76,7 +76,7 @@ Class of SpecUnitTest is TestHttpServer{
 		Assert:isTrue(srv:listenTls(host: '127.0.0.1', port: 0, certChain: certs, ed25519Seed: seed));
 		local Int is port: srv:localPort();
 
-		local String is rawResp: '';
+		local Shared of String is rawResp: (value: '');
 		local ReadOnly of HttpServer is roSrv: (value: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
@@ -88,7 +88,7 @@ Class of SpecUnitTest is TestHttpServer{
 					local TlsClient is cli: ();
 					if { cli:connect(host: '127.0.0.1', port: port, timeoutMs: 5000, verifyCert: false) } then {
 						cli:sendString(text: "GET /secure HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
-						rawResp: cli:recvAllString();
+						rawResp:set(value: cli:recvAllString());
 					}
 					cli:close();
 				});
@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestHttpServer{
 		);
 		srv:stop();
 
-		Assert:isTrue(rawResp:contains(needle: 'HTTP/1.1 200 OK'));
-		Assert:isTrue(rawResp:contains(needle: 'https-ok'));
+		Assert:isTrue(rawResp:get():contains(needle: 'HTTP/1.1 200 OK'));
+		Assert:isTrue(rawResp:get():contains(needle: 'https-ok'));
 	}
 }

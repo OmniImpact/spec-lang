@@ -3,7 +3,7 @@
 
 Class of SpecUnitTest is TestSpecBuild{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'core', Result],
@@ -13,8 +13,6 @@ Class of SpecUnitTest is TestSpecBuild{
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Uri()]
 	];
 

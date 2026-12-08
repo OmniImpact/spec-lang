@@ -9,8 +9,6 @@ Class of SpecUnitTest is TestHttp{
 		['base', 'net', [Url, HttpResponse, Socket]],
 		['base', 'net', as Http()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Process()]
 	];
 

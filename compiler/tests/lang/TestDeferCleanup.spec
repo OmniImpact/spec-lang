@@ -18,8 +18,6 @@ Class of SpecUnitTest is TestDeferCleanup{
 		['specunit', as Assert()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

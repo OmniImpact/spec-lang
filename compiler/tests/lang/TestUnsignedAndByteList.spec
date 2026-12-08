@@ -6,8 +6,6 @@ Class of SpecUnitTest is TestUnsignedAndByteList{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'struct', List],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()]
 	];
 

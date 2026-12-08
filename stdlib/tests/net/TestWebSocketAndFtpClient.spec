@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	Function is testSha1AndWebSocketLoopback(){
@@ -30,8 +30,8 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		local Int is port: listener:localPort();
 		Assert:isTrue(port > 0);
 
-		local String is srvGot: '';
-		local String is cliGot: '';
+		local Shared of String is srvGot: (value: '');
+		local Shared of String is cliGot: (value: '');
 		local ReadOnly of Socket is roListener: (value: listener);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
@@ -40,7 +40,7 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 					local Socket is cSock: roListener:get():accept();
 					local WebSocket is srvWs: ();
 					if { srvWs:acceptHandshake(clientSocket: cSock, timeoutMs: 5000) } then {
-						srvGot: srvWs:receiveText();
+						srvGot:set(value: srvWs:receiveText());
 						srvWs:sendText(text: 'ws-pong');
 					}
 					srvWs:close();
@@ -49,7 +49,7 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 					local WebSocket is cliWs: ();
 					if { cliWs:connect(host: '127.0.0.1', port: port, path: '/chat', timeoutMs: 5000) } then {
 						cliWs:sendText(text: 'ws-ping');
-						cliGot: cliWs:receiveText();
+						cliGot:set(value: cliWs:receiveText());
 					}
 					cliWs:close();
 				});
@@ -57,12 +57,12 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		);
 		listener:close();
 
-		Assert:areEqualString('ws-ping', srvGot);
-		Assert:areEqualString('ws-pong', cliGot);
+		Assert:areEqualString('ws-ping', srvGot:get());
+		Assert:areEqualString('ws-pong', cliGot:get());
 	}
 
 	Function is testFtpClientServerRoundTrip(){
-		local String is root: Uri:systemTempDir() . '/spec_ftp_cli_test_' . (Process:getPid() as String);
+		local String is root: "{{Uri:systemTempDir()}}/spec_ftp_cli_test_{{Process:getPid()}}";
 		Assert:isTrue(Dir:makeDirAll(path: root));
 
 		local FtpServer is srv: (rootDir: root, pasvHost: '127.0.0.1', timeoutMs: 5000);
@@ -70,11 +70,11 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		Assert:isTrue(srv:listen(host: '127.0.0.1', port: 0));
 		local Int is port: srv:localPort();
 
-		local Boolean is loggedIn: false;
-		local Boolean is uploaded: false;
-		local String is listing: '';
-		local String is downloaded: '';
-		local Boolean is deleted: false;
+		local Shared of Boolean is loggedIn: (value: false);
+		local Shared of Boolean is uploaded: (value: false);
+		local Shared of String is listing: (value: '');
+		local Shared of String is downloaded: (value: '');
+		local Shared of Boolean is deleted: (value: false);
 
 		local ReadOnly of FtpServer is roSrv: (value: srv);
 		ThreadScope:open(
@@ -86,11 +86,11 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 				scope:spawn(task: local Function(){
 					local FtpClient is cli: (timeoutMs: 5000);
 					if { cli:connect(host: '127.0.0.1', port: port) } then {
-						loggedIn: cli:login(username: 'bob', password: 'pw');
-						uploaded: cli:upload(remotePath: 'doc.txt', content: 'hello-ftp-client');
-						listing: cli:list();
-						downloaded: cli:download(remotePath: 'doc.txt');
-						deleted: cli:delete(path: 'doc.txt');
+						loggedIn:set(value: cli:login(username: 'bob', password: 'pw'));
+						uploaded:set(value: cli:upload(remotePath: 'doc.txt', content: 'hello-ftp-client'));
+						listing:set(value: cli:list());
+						downloaded:set(value: cli:download(remotePath: 'doc.txt'));
+						deleted:set(value: cli:delete(path: 'doc.txt'));
 						cli:quit();
 					}
 				});
@@ -99,10 +99,10 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		srv:stop();
 		Dir:removeDir(path: root);
 
-		Assert:isTrue(loggedIn);
-		Assert:isTrue(uploaded);
-		Assert:isTrue(listing:contains(needle: 'doc.txt'));
-		Assert:areEqualString('hello-ftp-client', downloaded);
-		Assert:isTrue(deleted);
+		Assert:isTrue(loggedIn:get());
+		Assert:isTrue(uploaded:get());
+		Assert:isTrue(listing:get():contains(needle: 'doc.txt'));
+		Assert:areEqualString('hello-ftp-client', downloaded:get());
+		Assert:isTrue(deleted:get());
 	}
 }

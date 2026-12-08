@@ -8,8 +8,6 @@ Class of SpecUnitTest is TestLazy{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Lazy()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly]],
 		['base', 'struct', Array]
@@ -207,7 +205,6 @@ Class is LazyCounter{
 Class is LazySample{
 	merge [[String]] is using: [
 		['base', 'sys', as Lazy()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

@@ -14,7 +14,6 @@ Class of SpecUnitTest is TestArex{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Channel],
 		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

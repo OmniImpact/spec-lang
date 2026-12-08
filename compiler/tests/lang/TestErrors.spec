@@ -428,7 +428,6 @@ Class is KindedOnlyHandler{
 Class is InnerWorker{
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array]
 	];
 
@@ -489,7 +488,6 @@ Class is InnerWorker{
 Class is OuterService{
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array]
 	];
 
@@ -543,7 +541,6 @@ Class is ScopedErrorWorker{
 		['base', 'core', SpecError],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array]
 	];
 

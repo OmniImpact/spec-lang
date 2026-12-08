@@ -64,7 +64,6 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 Class is Animal{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	Function of String is speak(){
@@ -76,7 +75,6 @@ Class is Animal{
 Class of Animal is Dog{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	replace Function of String is speak(){
@@ -88,7 +86,6 @@ Class of Animal is Dog{
 Class of Dog is Puppy{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	local Boolean is isYoung: true;
@@ -98,7 +95,6 @@ Class of Dog is Puppy{
 Class of Dog is Lab{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	local String is breed: 'labrador';

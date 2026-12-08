@@ -11,8 +11,6 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as File()],
 		['base', 'data', as Json()],
 		['base', 'struct', Array],

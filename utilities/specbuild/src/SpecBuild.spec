@@ -40,8 +40,6 @@ Class is SpecBuild{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Ansi()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Uri()],
 		['base', 'iterator']

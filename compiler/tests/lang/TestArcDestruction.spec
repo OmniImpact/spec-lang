@@ -9,7 +9,6 @@ Class of SpecUnitTest is TestArcDestruction{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
 	];
@@ -50,7 +49,6 @@ Class is Resource{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 	local String is name;
@@ -67,7 +65,6 @@ Class is Resource{
 Class is Container{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
 	];

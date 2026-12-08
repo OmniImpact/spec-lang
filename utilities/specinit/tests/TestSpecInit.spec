@@ -3,14 +3,13 @@
 
 Class of SpecUnitTest is TestSpecInit{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'data', as Json()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Uri()]
 	];
 

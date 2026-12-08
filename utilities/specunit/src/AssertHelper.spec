@@ -6,9 +6,7 @@ Class is AssertHelper{
 	replace [String] is namespace: ['specunit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as File()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],

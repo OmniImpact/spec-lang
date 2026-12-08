@@ -55,7 +55,6 @@ Class of SpecUnitTest is TestRegressionMethodResolution{
 Class is UserRecord{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	local Int is identifier: 42;
@@ -75,7 +74,6 @@ Class is UserRecord{
 Class is LogStore{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 	local Int is maxEntries: 7;

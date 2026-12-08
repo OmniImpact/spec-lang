@@ -12,7 +12,6 @@ Class of SpecUnitTest is TestValueYield{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 

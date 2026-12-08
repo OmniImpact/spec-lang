@@ -6,7 +6,7 @@
 
 Class of SpecUnitTest is TestSpecUnitTestBase{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Conditional()]

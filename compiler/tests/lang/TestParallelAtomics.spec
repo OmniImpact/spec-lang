@@ -15,7 +15,6 @@ Class of SpecUnitTest is TestParallelAtomics{
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 

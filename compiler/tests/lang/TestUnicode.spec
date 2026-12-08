@@ -10,10 +10,8 @@ Class of SpecUnitTest is TestUnicode{
 		['base', 'core', Str],
 		['base', 'unicode', as Unicode()],
 		['base', 'cleo', as CleoText()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array]
 	];
 

@@ -3,7 +3,7 @@
 
 Class of SpecUnitTest is TestSpeclint{
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'tooling', 'lint', [Linter, LintIssue]],

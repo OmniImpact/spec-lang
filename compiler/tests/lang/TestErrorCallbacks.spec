@@ -13,7 +13,6 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()],
 		['base', 'net', NetError],
 		['base', 'net', as Socket()],
 		['base', 'audio', as Audio()]

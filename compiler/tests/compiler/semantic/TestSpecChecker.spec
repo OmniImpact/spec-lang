@@ -17,7 +17,6 @@ Class of SpecUnitTest is TestSpecChecker{
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'struct', Array],
 		['base', 'sys', as File()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

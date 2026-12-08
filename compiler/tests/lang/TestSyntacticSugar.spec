@@ -144,7 +144,6 @@ Class of SpecUnitTest is TestSyntacticSugar{
 Class is Issue{
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Loops()]
 	];

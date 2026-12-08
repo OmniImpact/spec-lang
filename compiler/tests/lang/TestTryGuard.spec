@@ -17,9 +17,7 @@ Class of SpecUnitTest is TestTryGuard{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Defer()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

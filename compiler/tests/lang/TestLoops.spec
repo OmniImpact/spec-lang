@@ -11,8 +11,6 @@ Class of SpecUnitTest is TestLoops{
 		['base', 'iterator', LoopCallback],
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Output()]
 	];
 

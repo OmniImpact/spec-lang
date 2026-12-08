@@ -7,7 +7,6 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array]
 	];
 

@@ -10,7 +10,6 @@ Class of SpecUnitTest is TestTime{
 		['base', 'sys', as Time()],
 		['base', 'sys', as DateTime()],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

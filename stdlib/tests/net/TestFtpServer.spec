@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestFtpServer{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	local Function of Int is parsePasvPort(String is reply){
@@ -26,7 +26,7 @@ Class of SpecUnitTest is TestFtpServer{
 	}
 
 	Function is testFtpAuthPasvStorRetrListDeleAndJail(){
-		local String is root: Uri:systemTempDir() . '/spec_ftp_test_' . (Process:getPid() as String);
+		local String is root: "{{Uri:systemTempDir()}}/spec_ftp_test_{{Process:getPid()}}";
 		Process:execute(command: 'mkdir', args: Array(['-p', root]));
 
 		local FtpServer is srv: (rootDir: root, pasvHost: '127.0.0.1', timeoutMs: 5000);
@@ -35,12 +35,12 @@ Class of SpecUnitTest is TestFtpServer{
 		local Int is port: srv:localPort();
 		Assert:isTrue(port > 0);
 
-		local String is downloaded: '';
-		local String is listOut: '';
-		local String is pwdAfterJail: '';
-		local Boolean is badAuthRejected: false;
-		local Boolean is sizeOk: false;
-		local Boolean is deleOk: false;
+		local Shared of String is downloaded: (value: '');
+		local Shared of String is listOut: (value: '');
+		local Shared of String is pwdAfterJail: (value: '');
+		local Shared of Boolean is badAuthRejected: (value: false);
+		local Shared of Boolean is sizeOk: (value: false);
+		local Shared of Boolean is deleOk: (value: false);
 
 		local ReadOnly of FtpServer is roSrv: (value: srv);
 		ThreadScope:open(
@@ -60,7 +60,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:receiveString(maxBytes: 1024);
 					c:sendString(text: "PASS wrong\r\n");
 					local String is rBad: c:receiveString(maxBytes: 1024);
-					badAuthRejected: rBad:startsWith(prefix: '530');
+					badAuthRejected:set(value: rBad:startsWith(prefix: '530'));
 
 					# Valid auth -> 230
 					c:sendString(text: "PASS secret\r\n");
@@ -71,7 +71,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "CWD ../../../..\r\n");
 					c:receiveString(maxBytes: 1024);
 					c:sendString(text: "PWD\r\n");
-					pwdAfterJail: c:receiveString(maxBytes: 1024);
+					pwdAfterJail:set(value: c:receiveString(maxBytes: 1024));
 
 					# PASV + STOR upload
 					c:sendString(text: "PASV\r\n");
@@ -87,7 +87,7 @@ Class of SpecUnitTest is TestFtpServer{
 					# SIZE
 					c:sendString(text: "SIZE hello.txt\r\n");
 					local String is rSize: c:receiveString(maxBytes: 1024);
-					sizeOk: rSize:contains(needle: '213 15');
+					sizeOk:set(value: rSize:contains(needle: '213 15'));
 
 					# PASV + LIST
 					c:sendString(text: "PASV\r\n");
@@ -95,7 +95,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "LIST\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d2: Socket():connect(host: '127.0.0.1', port: dp2, timeoutMs: 5000);
-					listOut: d2:receiveString(maxBytes: 4096);
+					listOut:set(value: d2:receiveString(maxBytes: 4096));
 					d2:close();
 					c:receiveString(maxBytes: 1024);
 
@@ -105,13 +105,13 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "RETR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d3: Socket():connect(host: '127.0.0.1', port: dp3, timeoutMs: 5000);
-					downloaded: d3:receiveString(maxBytes: 4096);
+					downloaded:set(value: d3:receiveString(maxBytes: 4096));
 					d3:close();
 					c:receiveString(maxBytes: 1024);
 
 					# DELE + QUIT
 					c:sendString(text: "DELE hello.txt\r\n");
-					deleOk: c:receiveString(maxBytes: 1024):startsWith(prefix: '250');
+					deleOk:set(value: c:receiveString(maxBytes: 1024):startsWith(prefix: '250'));
 					c:sendString(text: "QUIT\r\n");
 					c:receiveString(maxBytes: 1024);
 					c:close();
@@ -121,11 +121,11 @@ Class of SpecUnitTest is TestFtpServer{
 		srv:stop();
 		Process:execute(command: 'rmdir', args: Array([root]));
 
-		Assert:isTrue(badAuthRejected);
-		Assert:isTrue(pwdAfterJail:contains(needle: '257 "/"'));
-		Assert:isTrue(sizeOk);
-		Assert:isTrue(listOut:contains(needle: 'hello.txt'));
-		Assert:areEqualString('ftp-payload-123', downloaded);
-		Assert:isTrue(deleOk);
+		Assert:isTrue(badAuthRejected:get());
+		Assert:isTrue(pwdAfterJail:get():contains(needle: '257 "/"'));
+		Assert:isTrue(sizeOk:get());
+		Assert:isTrue(listOut:get():contains(needle: 'hello.txt'));
+		Assert:areEqualString('ftp-payload-123', downloaded:get());
+		Assert:isTrue(deleOk:get());
 	}
 }

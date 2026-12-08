@@ -96,7 +96,6 @@ Class is SpecTestUi{
 		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
 		['base', 'struct', Map],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 
@@ -483,8 +482,6 @@ Class is SpecUnit{
 		['base', 'cleo', as CleoColor()],
 		['base', 'cleo', as CleoWidth()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Parallel()],

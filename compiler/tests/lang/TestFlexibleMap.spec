@@ -9,7 +9,6 @@ Class of SpecUnitTest is TestFlexibleMap{
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 

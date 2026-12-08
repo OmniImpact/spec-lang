@@ -102,8 +102,6 @@ Class is LoaderE2EHelper{
 	replace [String] is namespace: ['test'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'ast', ClassInfo],
 		['base', 'iterator'],

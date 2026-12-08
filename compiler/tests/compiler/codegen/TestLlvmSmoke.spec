@@ -19,7 +19,6 @@ Class of SpecUnitTest is TestLlvmSmoke{
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'checker', TypeChecker],
 		['base', 'compiler', 'checker', TypeError],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()]

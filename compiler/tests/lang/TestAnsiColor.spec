@@ -9,8 +9,6 @@ Class of SpecUnitTest is TestAnsiColor{
 		['specunit', SpecUnitTest],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
 		['base', 'core', String],
 		['specunit', as Assert()]
 	];

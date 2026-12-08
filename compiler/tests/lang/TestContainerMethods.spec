@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestContainerMethods{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', Array],
 		['base', 'struct', Map]
 	];

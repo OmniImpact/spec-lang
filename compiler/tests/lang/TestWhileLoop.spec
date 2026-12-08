@@ -13,7 +13,6 @@ Class of SpecUnitTest is TestWhileLoop{
 		['base', 'struct', Map],
 		['base', 'iterator'],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 

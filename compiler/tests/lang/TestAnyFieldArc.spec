@@ -7,7 +7,6 @@ Class of SpecUnitTest is TestAnyFieldArc{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()]
 	];
 

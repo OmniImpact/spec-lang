@@ -123,8 +123,10 @@ Class of LintRule is PreferShorthandInitializerRule{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:hasInit } then {
-				checkInitializer(declType: m:memberType:name, varName: m:name, initExpr: m:initExpr, line: m:line, out: out);
-				walkExpr(expr: m:initExpr, out: out);
+				if { cls:baseClass != 'Enum' } then {
+					checkInitializer(declType: m:memberType:name, varName: m:name, initExpr: m:initExpr, line: m:line, out: out);
+					walkExpr(expr: m:initExpr, out: out);
+				}
 			} else {
 				if { m:kind == MemberKind:METHOD } then {
 					times m:params:length() { (Int is pi)

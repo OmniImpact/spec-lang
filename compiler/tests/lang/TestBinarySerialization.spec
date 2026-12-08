@@ -5,7 +5,6 @@ Class of SpecUnitTest is TestBinarySerialization{
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Introspection()],

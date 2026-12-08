@@ -54,6 +54,28 @@ Class of LintRule is MergeUsingRule{
 					}
 				}
 			}
+			if { iss:message:contains(needle: 'as Conditional()') || iss:message:contains(needle: 'as Loops()') } then {
+				local Int is scanLn: iss:line + 1;
+				while { scanLn <= srcLines:length() } {
+					local String is sLine: srcLines:get(index: scanLn - 1);
+					local String is sTrim: sLine:trim();
+					if { sTrim == '];' } then {
+						scanLn: srcLines:length() + 1;
+					} else {
+						local Boolean is isRedundCond: iss:message:contains(needle: 'as Conditional()') && sTrim == "['base', 'sys', as Conditional()],";
+						local Boolean is isRedundLoops: iss:message:contains(needle: 'as Loops()') && sTrim == "['base', 'sys', as Loops()],";
+						if { isRedundCond || isRedundLoops } then {
+							fixes:push(item: LintFix(
+								ruleId: id(),
+								title: "Remove redundant inherited import from 'using'",
+								safe: true,
+								edits: [TextEdit(startLine: scanLn, startCol: 0, endLine: scanLn + 1, endCol: 0, newText: '')]
+							));
+						}
+						scanLn: scanLn + 1;
+					}
+				}
+			}
 		}
 		return fixes;
 	}

@@ -9,8 +9,6 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Time()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', 'thread', [ThreadScope, Task, Shared]],
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
@@ -150,9 +148,9 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 	## thread pushing InputEvents) must still prune cyclic widget graphs and plateau.
 	Function is testMultithreadedNavStackPrunePlateau(){
 		local Shared of InputQueue is iq: (value: InputQueue());
-		local Boolean is done: false;
-		local Int is midRss: 0;
-		local Int is endRss: 0;
+		local Shared of Boolean is done: (value: false);
+		local Shared of Int is midRss: (value: 0);
+		local Shared of Int is endRss: (value: 0);
 
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			local Task of Void is worker: scope:spawn(task: local Function(){
@@ -184,23 +182,23 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 					nav:arrange(bounds: Rect(x: 0, y: 0, width: 600, height: 400));
 					nav:paint(ctx: ctx);
 					nav:replaceRoute(name: 'empty');
-					if { i == 9 } then { midRss: Process:currentMemoryKb(); }
+					if { i == 9 } then { midRss:set(value: Process:currentMemoryKb()); }
 					i: i + 1;
 				}
-				endRss: Process:currentMemoryKb();
+				endRss:set(value: Process:currentMemoryKb());
 				nav:dispose();
 				Mem:prune();
-				done: true;
+				done:set(value: true);
 			});
 
-			while { !done } {
+			while { !done:get() } {
 				iq:with(action: local Function(InputQueue is q){ q:push(ev: InputEvent:None); });
 				Time:sleepMs(ms: 2);
 			}
 			worker:await();
 		});
 
-		local Int is tailDeltaKb: endRss - midRss;
+		local Int is tailDeltaKb: endRss:get() - midRss:get();
 		Assert:isTrue(tailDeltaKb <= 256);
 	}
 }

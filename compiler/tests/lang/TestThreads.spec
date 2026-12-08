@@ -10,8 +10,6 @@ Class of SpecUnitTest is TestThreads{
 		['base', 'sys', 'thread', [ThreadScope, Task, Channel, Flow, ReadOnly]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array]
 	];
 

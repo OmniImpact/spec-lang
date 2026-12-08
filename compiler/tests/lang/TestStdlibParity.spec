@@ -10,8 +10,6 @@ Class of SpecUnitTest is TestStdlibParity{
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'struct', as Sort()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'math', as Math()],
 		['base', 'math', as Stats()]
 	];

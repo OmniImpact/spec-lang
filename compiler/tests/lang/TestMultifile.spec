@@ -8,7 +8,6 @@ Class of SpecUnitTest is TestMultifile{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Array],
 		['base', 'math'],
 		['base', 'iterator'],
@@ -71,7 +70,6 @@ Class of Loop is StepCounterLoop{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()],
 		['base', 'sys', as Conditional()]
 	];
 	local TestMultifile is app;

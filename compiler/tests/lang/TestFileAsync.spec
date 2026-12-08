@@ -18,7 +18,6 @@ Class of SpecUnitTest is TestFileAsync{
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Loops()]
 	];
 

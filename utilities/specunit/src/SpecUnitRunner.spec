@@ -20,8 +20,6 @@ Class is SpecUnitRunner{
 		['base', 'sys', as Introspection()],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Loops()],
-		['base', 'sys', as Conditional()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as File()],
 		['base', 'sys', FileError]

@@ -21,7 +21,6 @@ Class of SpecUnitTest is TestRegressionClosureCapture{
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()],
-		['base', 'sys', as Conditional()],
 		['base', 'struct', Map],
 		['base', 'sys', as Loops()]
 	];
