@@ -27,6 +27,19 @@ Class of Node is Switch{
 		anim:offsetX:stop(snapVal: if({ checked }, { 1.0 }, { 0.0 }));
 	}
 
+	## Updates checked state to [next] and animates (or snaps) the switch knob.
+	Function is setChecked(Boolean is next, Boolean is animate: true){
+		if { checked == next } then { return; }
+		checked: next;
+		local Float is target: if({ next }, { 1.0 }, { 0.0 });
+		if { animate } then {
+			anim:offsetX:animateTo(target: target, durationMs: 120);
+		} else {
+			anim:offsetX:stop(snapVal: target);
+		}
+		invalidate();
+	}
+
 	## Returns `true` if this node can accept keyboard focus.
 	replace Function of Boolean is canFocus(){ return true; }
 	## Returns `true` if this node currently holds keyboard focus.

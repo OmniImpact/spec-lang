@@ -169,7 +169,7 @@ Class is Theme{
 		foreground:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0, color: Color(r: 152, g: 152, b: 152));
 		foreground:layer: MaterialLayer();
 
-		highlight:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 130, g: 130, b: 130, a: 128)));
+		highlight:background: MaterialBackground(fill: SolidFill(colorA: Color(r: 130, g: 130, b: 130, a: 72)));
 		highlight:edge: MaterialEdge(style: StrokeStyle:NONE, thicknessPt: 0.0);
 		highlight:layer: MaterialLayer();
 

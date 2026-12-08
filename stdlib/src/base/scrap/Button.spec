@@ -10,7 +10,7 @@ Class of Node is Button{
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect]],
-		['base', 'scrap', [DragDropState, Gripper, ParsedEvent]]
+		['base', 'scrap', [DragDropState, Gripper, ParsedEvent, Triangle]]
 	];
 
 	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
@@ -26,6 +26,7 @@ Class of Node is Button{
 	Boolean is closable: false;
 	String is dragPayload: '';
 	Boolean is showGrip: false;
+	Int is triangleDir: -1;
 	Float is padXPt: -1.0;
 	Float is padYPt: -1.0;
 	Boolean is drawTop: true;
@@ -132,8 +133,12 @@ Class of Node is Button{
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is ph: textPx();
-		local Int is tw: if({ label != '' }, { DrawContext:measureWidth(text: label, pixelHeight: ph) }, { 0 });
 		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is tw: if({ label != '' }, {
+			DrawContext:measureWidth(text: label, pixelHeight: ph)
+		}, {
+			if({ triangleDir >= 0 }, { (th * 65) / 100 }, { 0 })
+		});
 		local Float is pyPt: if({ padYPt >= 0.0 }, { padYPt }, {
 			if({ compact }, { activeTheme:sizes:compactControlPaddingPt * 0.75 }, { activeTheme:sizes:controlPaddingPt })
 		});
@@ -289,6 +294,20 @@ Class of Node is Button{
 				ctx:drawText(x: tx, y: ty, text: label, color: col, pixelHeight: ph);
 				ctx:clearClip();
 			}
+		}
+		if { triangleDir >= 0 && label == '' } then {
+			local Int is triAreaW: bounds:width - gripOff - closeReservePx();
+			local Int is triSz: (bounds:height * 46) / 100;
+			if { triSz < 6 } then { triSz: 6; }
+			if { triSz % 2 == 0 } then { triSz: triSz + 1; }
+			local Int is triCol: if({ enabled }, {
+				activeTheme:foreground:background:fill:baseColorA():toArgb()
+			}, {
+				activeTheme:foreground:edge:color:toArgb()
+			});
+			local Int is tx: bounds:x + gripOff + ((triAreaW - triSz) / 2);
+			local Int is ty: bounds:y + ((bounds:height - triSz) / 2);
+			Triangle:draw(ctx: ctx, x: tx, y: ty, w: triSz, h: triSz, color: triCol, direction: triangleDir);
 		}
 		if { closable } then {
 			local Rect is cr: closeBtnRect();

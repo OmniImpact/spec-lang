@@ -32,13 +32,13 @@ Class is SyntaxTheme{
 		local Color is headTint: t:tints:hint:baseColorA():mix(other: t:tints:positive:baseColorA(), t: 0.5);
 		out:textPrimary: fg:toArgb();
 		out:textMuted: fg:withAlphaByte(a: 150):toArgb();
-		out:synKeyword: Conditional:if({ light }, { kwTint:darken(amount: 0.45):toArgb() }, { kwTint:lighten(amount: 0.15):toArgb() });
-		out:synType: Conditional:if({ light }, { typeTint:darken(amount: 0.45):toArgb() }, { typeTint:lighten(amount: 0.15):toArgb() });
-		out:synString: Conditional:if({ light }, { strTint:darken(amount: 0.45):toArgb() }, { strTint:lighten(amount: 0.15):toArgb() });
-		out:synNumber: Conditional:if({ light }, { numTint:darken(amount: 0.40):toArgb() }, { numTint:lighten(amount: 0.15):toArgb() });
-		out:synComment: fg:mix(other: bg, t: 0.48):toArgb();
-		out:synPunct: fg:withAlphaByte(a: 190):toArgb();
-		out:synHeading: Conditional:if({ light }, { headTint:darken(amount: 0.45):toArgb() }, { headTint:lighten(amount: 0.15):toArgb() });
+		out:synKeyword: Conditional:if({ light }, { kwTint:darken(amount: 0.45):toArgb() }, { kwTint:lighten(amount: 0.55):toArgb() });
+		out:synType: Conditional:if({ light }, { typeTint:darken(amount: 0.45):toArgb() }, { typeTint:lighten(amount: 0.55):toArgb() });
+		out:synString: Conditional:if({ light }, { strTint:darken(amount: 0.45):toArgb() }, { strTint:lighten(amount: 0.55):toArgb() });
+		out:synNumber: Conditional:if({ light }, { numTint:darken(amount: 0.40):toArgb() }, { numTint:lighten(amount: 0.55):toArgb() });
+		out:synComment: Conditional:if({ light }, { fg:mix(other: bg, t: 0.48):toArgb() }, { fg:mix(other: bg, t: 0.36):toArgb() });
+		out:synPunct: Conditional:if({ light }, { fg:withAlphaByte(a: 190):toArgb() }, { fg:withAlphaByte(a: 215):toArgb() });
+		out:synHeading: Conditional:if({ light }, { headTint:darken(amount: 0.45):toArgb() }, { headTint:lighten(amount: 0.55):toArgb() });
 		return out;
 	}
 }

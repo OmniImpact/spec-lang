@@ -7,6 +7,7 @@ Class of BaseView is FindReplaceBarView{
 	merge [[String]] is using: [
 		['base', 'regex', ArexPattern],
 		['base', 'fabric', Color],
+		['base', 'scrap', Triangle],
 		['base', 'wardrobe', CodeEditorView],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'view', BaseView],
@@ -109,7 +110,6 @@ Class of BaseView is FindReplaceBarView{
 			}
 		);
 		prevBtn: Button(
-			label: '<',
 			compact: true,
 			enabled: false,
 			tooltip: SpecEditStrings:TOOLTIP_FIND_PREV,
@@ -117,8 +117,8 @@ Class of BaseView is FindReplaceBarView{
 				findPrev();
 			}
 		);
+		prevBtn:triangleDir: Triangle:UP;
 		nextBtn: Button(
-			label: '>',
 			compact: true,
 			enabled: false,
 			tooltip: SpecEditStrings:TOOLTIP_FIND_NEXT,
@@ -126,6 +126,7 @@ Class of BaseView is FindReplaceBarView{
 				findNext();
 			}
 		);
+		nextBtn:triangleDir: Triangle:DOWN;
 		local Button is closeBtn: (
 			label: '×',
 			compact: true,
@@ -216,7 +217,7 @@ Class of BaseView is FindReplaceBarView{
 
 	local Function is setReplaceMode(Boolean is next){
 		replaceMode: next;
-		replaceSwitch:checked: next;
+		replaceSwitch:setChecked(next: next);
 		inputsCol:clearChildren();
 		actionsCol:clearChildren();
 		if { next } then {
@@ -419,8 +420,9 @@ Class of BaseView is FindReplaceBarView{
 	local Function is applyHighlights(Boolean is selectCurrent){
 		editorBody:clearInlineHighlights();
 		local Int is total: matchStartLines:length();
-		local Color is otherBg: (r: 255, g: 213, b: 79, a: 72);
-		local Color is activeBg: (r: 255, g: 167, b: 38, a: 145);
+		local Boolean is isDark: editorBody:activeTheme:panel:background:fill:baseColorA():luminance() <= 0.5;
+		local Color is otherBg: if({ isDark }, { (r: 255, g: 213, b: 79, a: 45) }, { (r: 255, g: 213, b: 79, a: 72) });
+		local Color is activeBg: if({ isDark }, { (r: 255, g: 167, b: 38, a: 95) }, { (r: 255, g: 167, b: 38, a: 145) });
 
 		local Int is i: 0;
 		while { i < total } {
