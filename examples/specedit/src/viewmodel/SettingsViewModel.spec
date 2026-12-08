@@ -43,6 +43,9 @@ Class of BaseViewModel is SettingsViewModel{
 	replace Function is init(){
 		model: SettingsModel();
 		model:load();
+		if { !model:hasPersistedConfig } then {
+			model:save();
+		}
 		pinned: FilePinnedLocations();
 		pinned:load();
 		syncEmitters();
@@ -82,7 +85,7 @@ Class of BaseViewModel is SettingsViewModel{
 	Function is bindHandlers(
 		Function is onThemeChange,
 		Function is onZoomChange,
-		Function is onDocTextDeltaChange,
+		Function is onDocTextDeltaChange: local Function(Float is _d){},
 		Function is onPinnedChange,
 		Function is onDefaultsChange,
 		Function is onAddLocation,

@@ -8,13 +8,14 @@ Class of TabContainer is TabContainer{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', Node],
 		['base', 'scrap', [TabContainer, TabEdge]],
-		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter]],
 		['base', 'stitch', StitchBind]
 	];
 
 	## Initializes a reactive [TabContainer] accepting static values or emitters for every property.
 	merge Function is init(
 		Array of String is titles: Array(),
+		StringListEmitter is titlesEmitter: (),
 		Array of Node is pages: Array(),
 		TabEdge | EnumEmitter of TabEdge is edge: TabEdge:TOP,
 		Int | IntEmitter is selectedIndex: 0,
@@ -43,5 +44,12 @@ Class of TabContainer is TabContainer{
 			onRightClickTab
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		if { titles:length() == 0 } then {
+			local Array of String is initTitles: StitchBind:stringList(
+				emitter: titlesEmitter,
+				onUpdate: local Function(Array of String is v){ setTabs(titles: v, selectedIndex: :selectedIndex); invalidate(); }
+			);
+			if { initTitles:length() > 0 } then { setTabs(titles: initTitles, selectedIndex: :selectedIndex); }
+		}
 	}
 }

@@ -7,13 +7,14 @@ Class of SelectDropdown is SelectDropdown{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'scrap', SelectDropdown],
-		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'stitch', StitchBind]
 	];
 
 	## Initializes a reactive [SelectDropdown] accepting static values or emitters for every property.
 	merge Function is init(
 		Array of String is options: Array(),
+		StringListEmitter is optionsEmitter: (),
 		Int | IntEmitter is selectedIndex: 0,
 		Boolean | BoolEmitter is compact: false,
 		Function is onSelect: local Function(Int is idx){},
@@ -22,11 +23,26 @@ Class of SelectDropdown is SelectDropdown{
 	){
 		(
 			options,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :selectedIndex: v; invalidate(); }),
+			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :selectedIndex: v; markLayoutDirty(); invalidate(); }),
 			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
 			onSelect
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
 		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		if { options:length() == 0 } then {
+			local Array of String is initOpts: StitchBind:stringList(
+				emitter: optionsEmitter,
+				onUpdate: local Function(Array of String is v){
+					:options: v;
+					updatePopupHeight();
+					markLayoutDirty();
+					invalidate();
+				}
+			);
+			if { initOpts:length() > 0 } then {
+				:options: initOpts;
+				updatePopupHeight();
+			}
+		}
 	}
 }

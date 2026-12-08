@@ -7,6 +7,7 @@ Class of DropdownBase is Popover{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, SignalBag]],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', [Theme]],
@@ -31,6 +32,9 @@ Class of DropdownBase is Popover{
 	Boolean is hasHeaderLeft: false;
 	Boolean is hasHeaderRight: false;
 	Function is onOpenChange: local Function(Boolean is _open){};
+	local BoolEmitter is openEmitter: (initial: false);
+	local Boolean is hasOpenEmitter: false;
+	local SignalBag is signalBag: ();
 
 	local Boolean is popSuppressRelease: false;
 	local Boolean is dragging: false;
@@ -57,7 +61,7 @@ Class of DropdownBase is Popover{
 	replace Function is init(
 		Node is anchor: (),
 		Node is content: (),
-		Boolean is open: false,
+		Boolean | BoolEmitter is open: false,
 		Boolean is toggleOnAnchorClick: true,
 		Boolean is closeOnOutsideClick: false,
 		Boolean is scrollable: true,
@@ -80,7 +84,19 @@ Class of DropdownBase is Popover{
 			showEndCaps: true,
 			showJumpButtons: true
 		);
-		isOpen: open;
+		isOpen: match(on: open, when: [
+			Boolean: local Function of Boolean(Boolean is b){ return b; },
+			BoolEmitter: local Function of Boolean(BoolEmitter is em){
+				openEmitter: em;
+				hasOpenEmitter: true;
+				signalBag:track(
+					slot: 'open',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Boolean is next){ setOpen(next: next); })
+				);
+				return em:current();
+			}
+		]);
 		:toggleOnAnchorClick: toggleOnAnchorClick;
 		:closeOnOutsideClick: closeOnOutsideClick;
 		:padPt: padPt;
@@ -127,6 +143,7 @@ Class of DropdownBase is Popover{
 		if { next } then {
 			if { !isOpen } then {
 				open();
+				if { hasOpenEmitter && !openEmitter:current() } then { openEmitter:emit(value: true); }
 				local Function is cb: onOpenChange;
 				cb(true);
 			}
@@ -137,6 +154,7 @@ Class of DropdownBase is Popover{
 				resizeMode: 0;
 				hoverResizeMode: 0;
 				close();
+				if { hasOpenEmitter && openEmitter:current() } then { openEmitter:emit(value: false); }
 				local Function is cb: onOpenChange;
 				cb(false);
 			}

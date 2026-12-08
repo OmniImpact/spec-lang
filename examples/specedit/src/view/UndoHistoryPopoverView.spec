@@ -1,29 +1,24 @@
 #! Package specedit:view
-#! Floating popover displaying the active document's undo history timeline with Revert / Apply controls.
+#! Pure declarative floating popover displaying the Undo History timeline driven by [IUndoHistoryViewModel].
 
-Class of BaseView is UndoHistoryPopoverView{
+Class of SuitView is UndoHistoryPopoverView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [DateTime, Time]],
-		['base', 'sys', as DateTime()],
-		['base', 'scrap', [TextEditOp, UndoHistory]],
-		['base', 'wardrobe', [CodeEditorView, Popover, TableView, TextAlign]],
+		['base', 'signal', SignalBag],
+		['base', 'stitch', [Button, Label, SuitView]],
+		['base', 'wardrobe', [Popover, TableView, TextAlign]],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'view', BaseView],
-		['specedit', 'viewmodel', EditorViewModel]
+		['specedit', 'viewmodel', 'interfaces', IUndoHistoryViewModel]
 	];
 
-	EditorViewModel is vm: ();
-	CodeEditorView is editorBody: ();
-	TableView is table: ();
-	Column is panel: (gapPt: 6.0);
+	IUndoHistoryViewModel is vm: ();
 	Popover is popover: ();
-	Time is clock: ();
+	TableView is table: ();
+	SignalBag is signalBag: ();
 
-	replace Function is init(EditorViewModel is vm, CodeEditorView is editorBody, Node is anchor){
+	replace Function is init(IUndoHistoryViewModel is vm: (), Node is anchor: ()){
 		:vm: vm;
-		:editorBody: editorBody;
 		table: TableView(
 			columns: Array(['Time', 'Type', 'Change', 'Action']),
 			colWidthsPt: Array([56.0, 64.0, 200.0, 68.0]),
@@ -36,51 +31,36 @@ Class of BaseView is UndoHistoryPopoverView{
 			minWidthPt: 380.0,
 			heightPt: 240.0
 		);
-		panel: Column(
-			gapPt: 6.0,
-			flexFlags: Array([true, false]),
-			children: Array([
-				table,
-				Row(
-					flexFlags: Array([true, false]),
-					children: Array([
-						Node(),
-						Label(text: SpecEditStrings:UNDO_HISTORY_TITLE, style: TextStyle:OVERLINE, useTextStyle: true, muted: true)
-					])
-				)
-			])
-		);
 		popover: Popover(
 			anchor: anchor,
-			content: panel,
+			open: vm:getOpen(),
+			content: Column(
+				gapPt: 6.0,
+				flexFlags: Array([false, true]),
+				children: Array([
+					Row(
+						gapPt: 6.0,
+						children: Array([Label(text: SpecEditStrings:UNDO_HISTORY_TITLE, bold: true)])
+					),
+					table
+				])
+			),
 			scrollable: false,
 			toggleOnAnchorClick: false,
 			closeOnOutsideClick: false,
 			resizable: true,
 			maxWidthPt: 432.0,
 			maxHeightPt: 320.0,
-			onOpenChange: local Function(Boolean is isOpen){
-				:vm:setUndoHistoryOpen(open: isOpen);
-			}
+			onOpenChange: local Function(Boolean is isOpen){ vm:setOpen(next: isOpen); }
+		);
+		signalBag:track(
+			slot: 'undo_history_revision',
+			emitter: vm:getRevision(),
+			collector: vm:getRevision():collect(onEmit: local Function(Int is _rev){ syncTable(); })
 		);
 	}
 
-	local Function of String is formatHistoryTime(Int is tsMs, Int is nowMs){
-		if { tsMs <= 0 } then { return '—'; }
-		local Int is diffSec: (nowMs - tsMs) / 1000;
-		if { diffSec < 1 } then { return 'now'; }
-		if { diffSec < 60 } then { return "{{diffSec}}s"; }
-		if { diffSec <= 600 } then { return "{{diffSec / 60}}m"; }
-		local DateTime is dt: DateTime:fromLocalEpochMs(epochMs: tsMs);
-		local Int is h24: dt:getHour();
-		local Int is min: dt:getMinute();
-		local String is ampm: if({ h24 >= 12 }, { 'pm' }, { 'am' });
-		local Int is h12: dt:hour12();
-		local String is minStr: if({ min < 10 }, { "0{{min}}" }, { min as String });
-		return "{{h12}}:{{minStr}} {{ampm}}";
-	}
-
-	local Function of Node is historyActionButton(Int is stepIdx, Int is cursorIdx){
+	local Function of Node is actionButton(Int is stepIdx, Int is cursorIdx){
 		local String is btnLabel: match(when: [
 			{ stepIdx == cursorIdx }: { 'Current' },
 			{ stepIdx < cursorIdx }:  { 'Revert' },
@@ -90,55 +70,18 @@ Class of BaseView is UndoHistoryPopoverView{
 			label: btnLabel,
 			enabled: stepIdx != cursorIdx,
 			compact: true,
-			onClick: local Function(){
-				vm:restoreUndoHistory(index: stepIdx);
-				refresh();
-			}
+			onClick: local Function(){ vm:restoreStep(stepIdx: stepIdx); }
 		)
 	}
 
-	## Rebuilds table rows and Revert/Apply action buttons from the active document's [UndoHistory].
-	Function is refresh(){
-		local UndoHistory is hist: editorBody:undoHistory();
-		local Array of TextEditOp is ops: hist:ops;
-		local Int is nowMs: clock:nowMs();
-		local Int is curIdx: hist:cursor;
-		local Array of Array of String is nextRows: Array();
-		local Array of Int is stepIndices: Array();
+	local Function is syncTable(){
+		local Array of Int is steps: vm:stepIndices();
+		local Int is curIdx: vm:currentCursorIndex();
 		table:cellWidgets: Array();
-		if { ops:length() > 0 } then {
-			downto (ops:length() - 1) 0 { (Int is i)
-				local Int is stepIdx: i + 1;
-				local TextEditOp is op: ops:get(index: i);
-				local String is tStr: formatHistoryTime(tsMs: op:timestampMs, nowMs: nowMs);
-				local String is cStr: if({ op:changeSummary != '' }, { op:changeSummary }, { op:label });
-				nextRows:add(item: Array([tStr, op:changeType, cStr, '']));
-				stepIndices:add(item: stepIdx);
-			}
-			nextRows:add(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, '']));
-			stepIndices:add(item: 0);
-		}
-		table:setRows(next: nextRows);
-		times stepIndices:length() { (Int is r)
-			local Int is sIdx: stepIndices:get(index: r);
-			table:setCellWidget(row: r, col: 3, widget: historyActionButton(stepIdx: sIdx, cursorIdx: curIdx));
+		table:setRows(next: vm:rows());
+		times steps:length() { (Int is r)
+			table:setCellWidget(row: r, col: 3, widget: actionButton(stepIdx: steps:get(index: r), cursorIdx: curIdx));
 		}
 		table:markLayoutDirty();
-		panel:markLayoutDirty();
-	}
-
-	## Refreshes the timeline if the popover is currently open.
-	Function is refreshIfOpen(){
-		if { popover:isOpen } then { refresh(); }
-	}
-
-	## Toggles the undo-history popover open or closed.
-	Function is toggle(){
-		if { popover:isOpen } then {
-			popover:setOpen(next: false);
-		} else {
-			refresh();
-			popover:setOpen(next: true);
-		}
 	}
 }

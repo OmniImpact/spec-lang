@@ -1,0 +1,33 @@
+#! Package specedit:viewmodel:interfaces
+#! Interface contract driving the in-editor Find & Replace bar ([FindReplaceBarView]).
+
+Class is IFindReplaceViewModel{
+	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
+
+	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, TextEmitter]]
+	];
+
+	## Reactive visibility, query, mode, and status emitters.
+	Function of BoolEmitter is getOpen();
+	Function of BoolEmitter is getReplaceMode();
+	Function of TextEmitter is getCountText();
+	Function of BoolEmitter is getMatchCase();
+	Function of BoolEmitter is getWholeWord();
+	Function of BoolEmitter is getUseRegex();
+	Function of BoolEmitter is getReplaceEnabled();
+	Function of BoolEmitter is getHasMatches();
+
+	## User commands.
+	Function is onFindQueryChanged(String is query);
+	Function is onReplaceQueryChanged(String is replacement);
+	Function is toggleMatchCase();
+	Function is toggleWholeWord();
+	Function is toggleRegex();
+	Function is setReplaceMode(Boolean is next);
+	Function is findNext();
+	Function is findPrev();
+	Function is replaceCurrent();
+	Function is replaceAll();
+	Function is close();
+}

@@ -133,36 +133,33 @@ Class of SpecUnitTest is TestSpecEdit{
 
 		# 1. Ctrl+F opens Find mode; Find -> Replace -> Replace All
 		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: false));
-		Assert:isTrue(ev:findReplaceBar:open);
-		Assert:isFalse(ev:findReplaceBar:replaceMode);
+		Assert:isTrue(vm:findReplaceVm:open:current());
+		Assert:isFalse(vm:findReplaceVm:replaceMode:current());
 
-		ev:findReplaceBar:findInput:setText(next: 'alpha');
-		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
-		Assert:areEqualString('1 of 3', ev:findReplaceBar:countLabel:text);
+		vm:findReplaceVm:onFindQueryChanged(query: 'alpha');
+		Assert:areEqualString('1 of 3', vm:findReplaceVm:countText:current());
 
 		# Toggle Match Case -> 2 matches ('alpha' and 'alpha_two')
-		ev:findReplaceBar:matchCase: true;
-		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
-		Assert:areEqualString('1 of 2', ev:findReplaceBar:countLabel:text);
+		vm:findReplaceVm:toggleMatchCase();
+		Assert:areEqualString('1 of 2', vm:findReplaceVm:countText:current());
 
 		# Toggle Whole Word -> 1 match ('alpha')
-		ev:findReplaceBar:wholeWord: true;
-		ev:findReplaceBar:refreshMatches(jumpToNearest: true);
-		Assert:areEqualString('1 of 1', ev:findReplaceBar:countLabel:text);
+		vm:findReplaceVm:toggleWholeWord();
+		Assert:areEqualString('1 of 1', vm:findReplaceVm:countText:current());
 
 		# Switch to Replace mode (Ctrl+R when in Find mode expands Replace row)
 		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
-		Assert:isTrue(ev:findReplaceBar:open);
-		Assert:isTrue(ev:findReplaceBar:replaceMode);
+		Assert:isTrue(vm:findReplaceVm:open:current());
+		Assert:isTrue(vm:findReplaceVm:replaceMode:current());
 
-		ev:findReplaceBar:replaceInput:setText(next: 'omega');
-		ev:findReplaceBar:replaceAll();
+		vm:findReplaceVm:onReplaceQueryChanged(replacement: 'omega');
+		vm:findReplaceVm:replaceAll();
 		Assert:isTrue(ev:editorBody:lineText(index: 0):startsWith(prefix: 'omega'));
-		Assert:areEqualString('No results', ev:findReplaceBar:countLabel:text);
+		Assert:areEqualString('No results', vm:findReplaceVm:countText:current());
 
 		# Ctrl+R again closes Replace panel
 		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
-		Assert:isFalse(ev:findReplaceBar:open);
+		Assert:isFalse(vm:findReplaceVm:open:current());
 
 		# 2. File Search across files popover
 		local String is tmpDir: '/tmp/specedit_search_test';
@@ -172,10 +169,10 @@ Class of SpecUnitTest is TestSpecEdit{
 		ev:fileTree:setRootDir(dirPath: tmpDir);
 		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: true));
 		Assert:isTrue(ev:fileSearchView:popover:isOpen);
-		ev:fileSearchView:queryInput:setText(next: 'needle');
-		ev:fileSearchView:runSearch();
-		Assert:isTrue(ev:fileSearchView:statusLabel:text:contains(needle: '1 match(es)'));
-		ev:fileSearchView:close();
+		vm:fileSearchVm:onQueryChanged(query: 'needle');
+		vm:fileSearchVm:runSearch();
+		Assert:isTrue(vm:fileSearchVm:statusText:current():contains(needle: '1 match(es)'));
+		vm:fileSearchVm:close();
 		Assert:isFalse(ev:fileSearchView:popover:isOpen);
 
 		# 3. FileTreeView:matchDocumentPath defaults to Home when path is empty
@@ -211,7 +208,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		local EditorView is initEv: (vm: initVm);
 		local SuitApp is initApp: SuitApp(title: 'SpecEdit Test'):setRootView(view: initEv);
 		Assert:areEqualInt(1, initVm:documents:length());
-		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initEv:mainNav:route:current());
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initVm:activeRoute:current());
 		Assert:isTrue(initApp:runHeadless(durationMs: 30) > 0);
 	}
 }

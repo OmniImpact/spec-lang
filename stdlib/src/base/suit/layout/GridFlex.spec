@@ -49,8 +49,14 @@ Class of Node is GridFlex{
 	## Executes add panel with [panel].
 	Function is addPanel(GridFlexPanel is panel){
 		panel:child:visible: panel:visible;
+		local Int is panelIdx: panels:length();
 		panels:add(item: panel);
 		addChild(child: panel:child);
+		if { panel:hasVisibleEmitter } then {
+			panel:visibleEmitter:collect(onEmit: local Function(Boolean is next){
+				setPanelVisible(index: panelIdx, visible: next);
+			});
+		}
 	}
 
 	## Replaces all panels declaratively with [newPanels].

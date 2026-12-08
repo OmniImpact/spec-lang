@@ -5,6 +5,7 @@ Class is GridFlexPanel{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	merge [[String]] is using: [
+		['base', 'signal', BoolEmitter],
 		['base', 'suit', 'layout', Node]
 	];
 
@@ -14,6 +15,8 @@ Class is GridFlexPanel{
 	Float is maxSizePt: 0.0;
 	Boolean is flex: true;
 	Boolean is visible: true;
+	BoolEmitter is visibleEmitter: (initial: true);
+	Boolean is hasVisibleEmitter: false;
 
 	## Initializes a new [GridFlexPanel] instance with [child].
 	replace Function is init(
@@ -22,13 +25,20 @@ Class is GridFlexPanel{
 		Float is minSizePt: 40.0,
 		Float is maxSizePt: 0.0,
 		Boolean is flex: true,
-		Boolean is visible: true
+		Boolean | BoolEmitter is visible: true
 	){
 		:child: child;
 		:sizePt: sizePt;
 		:minSizePt: minSizePt;
 		:maxSizePt: maxSizePt;
 		:flex: flex;
-		:visible: visible;
+		:visible: match(on: visible, when: [
+			Boolean: local Function of Boolean(Boolean is b){ return b; },
+			BoolEmitter: local Function of Boolean(BoolEmitter is em){
+				visibleEmitter: em;
+				hasVisibleEmitter: true;
+				return em:current();
+			}
+		]);
 	}
 }

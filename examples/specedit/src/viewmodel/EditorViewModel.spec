@@ -1,16 +1,26 @@
 #! Package specedit:viewmodel
 #! Pure ViewModel for SpecEdit: owns multi-document tabs, reactive Emitters, ToolbarConfig, context menus, and commands.
 
-Class of BaseViewModel is EditorViewModel{
+Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
-		['base', 'sys', [as File(), as Process(), Dir, FileWatcher, FileWatchEvent]],
-		['base', 'scrap', MenuEntry],
+		['base', 'sys', [as File(), as Process(), Dir, FileWatcher, FileWatchEvent, Time]],
+		['base', 'suit', [InputEvent, KeyCode, KeyMod, Theme]],
+		['base', 'fabric', ThemePreset],
+		['base', 'scrap', [MenuEntry, UndoHistory]],
 		['specedit', 'model', EditorModel],
-		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, EditorHost, EditorMenuController, SettingsViewModel]],
+		['specedit', 'viewmodel', [
+			AboutViewModel, ConflictViewModel, EditorHost, EditorMenuController,
+			FileDialogViewModel, FileSearchViewModel, FindReplaceViewModel,
+			SettingsViewModel, SyntaxViewModel, TabsViewModel, UndoHistoryViewModel
+		]],
+		['specedit', 'viewmodel', 'interfaces', [
+			IEditorViewModel, IFileDialogViewModel, IFileSearchViewModel,
+			IFindReplaceViewModel, ISyntaxViewModel, ITabsViewModel, IUndoHistoryViewModel
+		]],
 		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings]]
 	];
 
@@ -23,13 +33,9 @@ Class of BaseViewModel is EditorViewModel{
 	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);
 	BoolEmitter is running: (initial: true);
 	TextEmitter is activeRoute: (initial: SpecEditStrings:ROUTE_WELCOME);
-	BoolEmitter is fileDialogOpen: (initial: false);
-	BoolEmitter is fileDialogSaveMode: (initial: false);
-	BoolEmitter is fileDialogDirMode: (initial: false);
-	Boolean is fileDialogPinMode: false;
-	TextEmitter is fileDialogTitle: (initial: SpecEditStrings:FILE_DIALOG_TITLE);
-	TextEmitter is fileDialogSuggestedName: (initial: '');
 	BoolEmitter is wrapEnabled: (initial: false);
+	BoolEmitter is horizontalScroll: (initial: true);
+	BoolEmitter is editorFocused: (initial: true);
 	BoolEmitter is lineNumbersEnabled: (initial: false);
 	BoolEmitter is monospaceEnabled: (initial: true);
 	BoolEmitter is fileTreeEnabled: (initial: false);
@@ -37,17 +43,22 @@ Class of BaseViewModel is EditorViewModel{
 	TextEmitter is activeFilePath: (initial: '');
 	TextEmitter is activeLanguage: (initial: '');
 	TextEmitter is cursorStatus: (initial: '');
-	TextEmitter is syntaxStatus: (initial: '');
+
+	TabsViewModel is tabsVm: ();
+	SyntaxViewModel is syntaxVm: ();
+	FileDialogViewModel is fileDialogVm: ();
+	FindReplaceViewModel is findReplaceVm: ();
+	FileSearchViewModel is fileSearchVm: ();
+	UndoHistoryViewModel is undoHistoryVm: ();
 	AboutViewModel is aboutVm: ();
 	ConflictViewModel is conflictVm: ();
 	SettingsViewModel is settingsVm: ();
 	FileWatcher is fileWatcher: ();
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
-	Boolean is allowMultipleFiles: false;
 	Array of MenuEntry is menuBarMenus: Array();
 	EditorMenuController is menuController: ();
-	Boolean is undoHistoryOpen: false;
+	Time is monitorClock: ();
 
 	## Initializes ViewModel state, loads user settings defaults, builds the menu toolbar,
 	## and opens any initial [files] passed on startup.
@@ -58,11 +69,44 @@ Class of BaseViewModel is EditorViewModel{
 		aboutVm: AboutViewModel();
 		conflictVm: ConflictViewModel();
 		settingsVm: SettingsViewModel();
+		tabsVm: TabsViewModel(
+			onSelect: local Function(Int is idx){ selectTab(index: idx); },
+			onReorder: local Function(Int is fromIdx, Int is toIdx){ reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
+			onClose: local Function(Int is idx){ closeTab(index: idx); },
+			onContextMenu: local Function(Int is idx, Int is x, Int is y){ showTabContextMenu(index: idx, x: x, y: y); }
+		);
+		syntaxVm: SyntaxViewModel(
+			onLanguageSelected: local Function(String is langId){
+				setDocumentLanguage(langId: langId);
+				if { hasHost } then { host:onRequestUiRedraw(); }
+			}
+		);
+		fileDialogVm: FileDialogViewModel(
+			onSelected: local Function(Array of String is paths){ onFileDialogSelected(paths: paths); }
+		);
+		findReplaceVm: FindReplaceViewModel();
+		fileSearchVm: FileSearchViewModel(
+			activeFileProvider: local Function of String(){ activeFilePath:current() },
+			treeRootProvider: local Function of String(){
+				if { hasHost } then { return host:activeFileTreeDir(); }
+				''
+			},
+			onOpenResult: local Function(String is p, Int is ln, Int is col, Int is len){
+				openFileSearchResult(path: p, line: ln, col: col, length: len);
+			}
+		);
+		undoHistoryVm: UndoHistoryViewModel(
+			onOpenChanged: local Function(Boolean is _open){ refreshMenuStates(); },
+			onRestore: local Function(Int is idx){ restoreUndoHistory(index: idx); },
+			historyProvider: local Function of UndoHistory(){ model:undoHistory }
+		);
 		settingsVm:bindUndoLimitHandler(onUndoLimitChange: local Function(Int is nextLimit){
 			applyUndoLimit(limit: nextLimit);
 		});
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
+		horizontalScroll: BoolEmitter(initial: !settingsVm:model:defaultWrap);
+		editorFocused: BoolEmitter(initial: true);
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
 		fileTreeEnabled: BoolEmitter(initial: false);
 		title: TextEmitter(initial: computeTitle());
@@ -72,6 +116,28 @@ Class of BaseViewModel is EditorViewModel{
 			openFiles(paths: files);
 		}
 	}
+
+	replace Function of TextEmitter is getActiveRoute(){ activeRoute }
+	replace Function of BoolEmitter is getWrapEnabled(){ wrapEnabled }
+	replace Function of BoolEmitter is getHorizontalScroll(){ horizontalScroll }
+	replace Function of BoolEmitter is getEditorFocused(){ editorFocused }
+	replace Function of BoolEmitter is getLineNumbersEnabled(){ lineNumbersEnabled }
+	replace Function of BoolEmitter is getMonospaceEnabled(){ monospaceEnabled }
+	replace Function of BoolEmitter is getFileTreeEnabled(){ fileTreeEnabled }
+	replace Function of TextEmitter is getDocumentText(){ documentText }
+	replace Function of TextEmitter is getActiveFilePath(){ activeFilePath }
+	replace Function of TextEmitter is getActiveLanguage(){ activeLanguage }
+	replace Function of TextEmitter is getCursorStatus(){ cursorStatus }
+	replace Function of ITabsViewModel is tabs(){ tabsVm }
+	replace Function of ISyntaxViewModel is syntax(){ syntaxVm }
+	replace Function of IFileDialogViewModel is fileDialog(){ fileDialogVm }
+	replace Function of IFindReplaceViewModel is findReplace(){ findReplaceVm }
+	replace Function of IFileSearchViewModel is fileSearch(){ fileSearchVm }
+	replace Function of IUndoHistoryViewModel is undoHistory(){ undoHistoryVm }
+	replace Function of AboutViewModel is aboutViewModel(){ aboutVm }
+	replace Function of ConflictViewModel is conflictViewModel(){ conflictVm }
+	replace Function of SettingsViewModel is settingsViewModel(){ settingsVm }
+	replace Function of Array of MenuEntry is topMenuBarMenus(){ menuBarMenus }
 
 	## Returns `true` when at least one document tab is open and [activeDocIdx] is valid.
 	##
@@ -90,14 +156,52 @@ Class of BaseViewModel is EditorViewModel{
 		return SpecEditStrings:baseName(path: path, fallback: SpecEditStrings:UNTITLED);
 	}
 
+	local Function of Theme is buildTheme(ThemePreset is preset, Float is baseTextPt){
+		local Theme is t: Theme:forPreset(preset: preset);
+		t:sizes:baseTextPt: baseTextPt;
+		t:sizes:uiScaleFactor: settingsVm:model:zoomFactor();
+		return t;
+	}
+
+	replace Function of Theme is initialTheme(){
+		buildTheme(preset: settingsVm:model:themePreset, baseTextPt: settingsVm:model:baseTextPt)
+	}
+
 	## Binds the [EditorHost] contract implementation and pushes initial tab, tree, undo, and syntax state.
-	Function is bindHost(EditorHost is host){
+	replace Function is bindHost(EditorHost is host){
 		:host: host;
 		hasHost: true;
+		settingsVm:bindHandlers(
+			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
+				:host:onThemeChanged(theme: buildTheme(preset: preset, baseTextPt: baseTextPt), markDirty: false);
+			},
+			onZoomChange: local Function(Float is z){
+				local Theme is zoomed: buildTheme(preset: settingsVm:model:themePreset, baseTextPt: settingsVm:model:baseTextPt);
+				zoomed:sizes:uiScaleFactor: z;
+				:host:onThemeChanged(theme: zoomed, markDirty: true);
+			},
+			onDocTextDeltaChange: local Function(Float is _d){
+				:host:onRequestUiRedraw();
+			},
+			onPinnedChange: local Function(){
+				:host:onFileTreeDirtyLayout();
+				:host:onRequestUiRedraw();
+			},
+			onDefaultsChange: local Function(Boolean is mono, Boolean is wrap, Boolean is showTree){
+				applyInterfaceDefaults(mono: mono, wrap: wrap, showTree: showTree);
+				:host:onRequestUiRedraw();
+			},
+			onAddLocation: local Function(){ requestPinLocation(); },
+			getActiveDir: local Function of String(){ :host:activeFileTreeDir() }
+		);
+		:host:bindFindReplace(frVm: findReplaceVm);
 		syncTabs();
 		syncFileTreeDirtyPaths();
 		:host:onUndoHistoryChanged(next: model:undoHistory);
 		:host:onUndoLimitChanged(limit: settingsVm:model:undoLimit);
+		if { fileTreeEnabled:current() } then {
+			:host:onMatchFileTreeToDocument(path: activeFilePath:current());
+		}
 		syncSyntaxState();
 		refreshMenuStates();
 	}
@@ -114,27 +218,17 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	local Function is syncTabs(){
-		local Array of String is labels: Array();
-		times documents:length() { (Int is i)
-			local EditorModel is d: documents:get(index: i);
-			local String is lbl: if({ d:dirty }, { "{{String:fromCodePoint(code: 8226)}} {{d:documentName}}" }, { d:documentName });
-			labels:add(item: lbl);
-		}
-		host:onTabsChanged(labels: labels, selectedIdx: activeDocIdx);
+		tabsVm:sync(documents: documents, activeIdx: activeDocIdx);
 	}
 
 	local Function is syncSyntaxState(){
 		if { !hasOpenDocument() } then {
 			activeLanguage:emit(value: '');
-			syntaxStatus:emit(value: '');
+			syntaxVm:sync(hasOpenDoc: false, filePath: '', langOverride: '');
 			return;
 		}
 		activeLanguage:emit(value: model:languageOverride);
-		local String is label: SpecEditStrings:SYNTAX_PLAIN_LABEL;
-		if { hasHost } then {
-			label: host:syntaxName(langOverride: model:languageOverride, path: model:filePath);
-		}
-		syntaxStatus:emit(value: label);
+		syntaxVm:sync(hasOpenDoc: true, filePath: model:filePath, langOverride: model:languageOverride);
 	}
 
 	Function is applyUndoLimit(Int is limit){
@@ -163,7 +257,7 @@ Class of BaseViewModel is EditorViewModel{
 	## @param y: Pointer Y coordinate.
 	Function is showSyntaxMenu(Int is x, Int is y){
 		if { !hasOpenDocument() || !hasHost } then { return; }
-		local String is detectedName: host:syntaxName(langOverride: '', path: model:filePath);
+		local String is detectedName: syntaxVm:resolveDisplayName(langOverride: '', path: model:filePath);
 		local String is curOverride: model:languageOverride;
 		local Array of MenuEntry is items: Array();
 		items:add(item: SpecEditMenus:radio(
@@ -176,8 +270,8 @@ Class of BaseViewModel is EditorViewModel{
 			checked: (curOverride == SpecEditStrings:SYNTAX_PLAIN_ID),
 			onSelect: local Function(){ setDocumentLanguage(langId: SpecEditStrings:SYNTAX_PLAIN_ID); }
 		));
-		local Array of String is regIds: host:syntaxIds();
-		local Array of String is regNames: host:syntaxNames();
+		local Array of String is regIds: syntaxVm:syntaxIds();
+		local Array of String is regNames: syntaxVm:syntaxNames();
 		times regIds:length() { (Int is i)
 			local String is lid: regIds:get(index: i);
 			items:add(item: SpecEditMenus:radio(
@@ -189,51 +283,6 @@ Class of BaseViewModel is EditorViewModel{
 		host:onContextMenu(x: x, y: y, items: items);
 	}
 
-	## Returns display labels for the syntax-language [SelectDropdown].
-	Function of Array of String is syntaxOptionLabels(){
-		local Array of String is out: Array();
-		if { !hasOpenDocument() || !hasHost } then { return out; }
-		out:add(item: SpecEditStrings:SYNTAX_AUTO_PREFIX . host:syntaxName(langOverride: '', path: model:filePath) . SpecEditStrings:SYNTAX_AUTO_SUFFIX);
-		out:add(item: SpecEditStrings:SYNTAX_PLAIN_LABEL);
-		host:syntaxNames():each(action: local Function(String is nm){
-			out:add(item: nm);
-		});
-		return out;
-	}
-
-	## Returns language IDs corresponding to [syntaxOptionLabels].
-	Function of Array of String is syntaxOptionIds(){
-		local Array of String is out: Array();
-		if { !hasOpenDocument() || !hasHost } then { return out; }
-		out:add(item: '');
-		out:add(item: SpecEditStrings:SYNTAX_PLAIN_ID);
-		host:syntaxIds():each(action: local Function(String is lid){
-			out:add(item: lid);
-		});
-		return out;
-	}
-
-	## Returns the selected option index in [syntaxOptionLabels] for the active document.
-	Function of Int is syntaxSelectedIndex(){
-		if { !hasOpenDocument() } then { return 0; }
-		local Array of String is ids: syntaxOptionIds();
-		local String is cur: model:languageOverride;
-		local Int is i: 0;
-		while { i < ids:length() } {
-			if { ids:get(index: i) == cur } then { return i; }
-			i++;
-		}
-		return 0;
-	}
-
-	## Selects a syntax-language override by [SelectDropdown] index.
-	Function is selectSyntaxByIndex(Int is idx){
-		local Array of String is ids: syntaxOptionIds();
-		if { idx >= 0 && idx < ids:length() } then {
-			setDocumentLanguage(langId: ids:get(index: idx));
-		}
-	}
-
 	local Function is activateDocument(Int is idx){
 		if { idx < 0 || idx >= documents:length() } then { return; }
 		activeDocIdx: idx;
@@ -242,9 +291,7 @@ Class of BaseViewModel is EditorViewModel{
 		if { hasHost } then {
 			host:onUndoHistoryChanged(next: model:undoHistory);
 		}
-		if { undoHistoryOpen && hasHost } then {
-			host:onRefreshUndoHistory();
-		}
+		undoHistoryVm:refreshIfOpen();
 		activeRoute:emit(value: SpecEditStrings:ROUTE_FILES);
 		documentText:emit(value: model:text);
 		activeFilePath:emit(value: model:filePath);
@@ -256,6 +303,7 @@ Class of BaseViewModel is EditorViewModel{
 		syncFileTreeDirtyPaths();
 		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
 			fileTreeEnabled:emit(value: true);
+			if { hasHost } then { host:onMatchFileTreeToDocument(path: model:filePath); }
 			menuController:fileTreeItem:checked: true;
 		} else if { hasHost && fileTreeEnabled:current() } then {
 			host:onMatchFileTreeToDocument(path: model:filePath);
@@ -279,7 +327,7 @@ Class of BaseViewModel is EditorViewModel{
 			dirty: model:dirty,
 			writable: writable,
 			hasText: model:text:length() > 0,
-			undoHistoryOpen: undoHistoryOpen,
+			undoHistoryOpen: undoHistoryVm:open:current(),
 			hasUndo: hasUndo,
 			hasRedo: hasRedo,
 			hasSel: hasSel,
@@ -289,7 +337,7 @@ Class of BaseViewModel is EditorViewModel{
 
 	local Function of Array of MenuEntry is buildMenuBarMenus(){
 		menuController:buildMenus(
-			undoHistoryOpen: undoHistoryOpen,
+			undoHistoryOpen: undoHistoryVm:open:current(),
 			wrapChecked: wrapEnabled:current(),
 			lineNumsChecked: lineNumbersEnabled:current(),
 			monoChecked: monospaceEnabled:current(),
@@ -319,30 +367,20 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
-	Function is newDocument(){
+	replace Function is newDocument(){
 		local EditorModel is doc: (documentName: SpecEditStrings:UNTITLED, undoLimit: settingsVm:model:undoLimit);
 		documents:add(item: doc);
 		activateDocument(idx: documents:length() - 1);
 	}
 
 	## Opens the file-chooser dialog in Open File mode.
-	Function is requestOpen(){
-		fileDialogPinMode: false;
-		fileDialogDirMode:emit(value: false);
-		fileDialogSaveMode:emit(value: false);
-		fileDialogTitle:emit(value: SpecEditStrings:FILE_DIALOG_TITLE);
-		fileDialogSuggestedName:emit(value: '');
-		fileDialogOpen:emit(value: true);
+	replace Function is requestOpen(){
+		fileDialogVm:openForFiles();
 	}
 
 	## Opens the file-chooser dialog in folder-selection mode to pin a location in Settings.
 	Function is requestPinLocation(){
-		fileDialogPinMode: true;
-		fileDialogSaveMode:emit(value: false);
-		fileDialogDirMode:emit(value: true);
-		fileDialogTitle:emit(value: SpecEditStrings:PIN_LOCATION_DIALOG_TITLE);
-		fileDialogSuggestedName:emit(value: '');
-		fileDialogOpen:emit(value: true);
+		fileDialogVm:openForPinDir();
 	}
 
 	## Saves the active document to its existing path, or falls back to Save As when untitled.
@@ -359,30 +397,26 @@ Class of BaseViewModel is EditorViewModel{
 	Function is requestSaveAs(){
 		if { !hasOpenDocument() } then { return; }
 		local String is suggested: if({ model:filePath != '' }, { baseName(path: model:filePath) }, { '' });
-		fileDialogSaveMode:emit(value: true);
-		fileDialogTitle:emit(value: SpecEditStrings:SAVE_DIALOG_TITLE);
-		fileDialogSuggestedName:emit(value: suggested);
-		fileDialogOpen:emit(value: true);
+		fileDialogVm:openForSave(suggested: suggested);
 	}
 
 	Function is cancelOpen(){
-		fileDialogOpen:emit(value: false);
+		fileDialogVm:cancel();
 	}
 
 	Function is onFileDialogSelected(Array of String is paths){
-		fileDialogOpen:emit(value: false);
 		if { paths:length() == 0 } then {
-			fileDialogPinMode: false;
-			fileDialogDirMode:emit(value: false);
+			fileDialogVm:pinMode: false;
+			fileDialogVm:dirMode:emit(value: false);
 			return;
 		}
-		if { fileDialogPinMode } then {
-			fileDialogPinMode: false;
-			fileDialogDirMode:emit(value: false);
+		if { fileDialogVm:pinMode } then {
+			fileDialogVm:pinMode: false;
+			fileDialogVm:dirMode:emit(value: false);
 			settingsVm:pinPath(path: paths:get(index: 0));
 			return;
 		}
-		if { fileDialogSaveMode:current() } then {
+		if { fileDialogVm:saveMode:current() } then {
 			saveDocumentToPath(path: paths:get(index: 0));
 			return;
 		}
@@ -412,8 +446,8 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Opens selected files into tabs (reusing already-open tabs or replacing an empty initial Untitled tab).
-	Function is openFiles(Array of String is paths){
-		fileDialogOpen:emit(value: false);
+	replace Function is openFiles(Array of String is paths){
+		fileDialogVm:open:emit(value: false);
 		if { paths:length() == 0 } then { return; }
 		paths:each(action: local Function(String is path){
 			local Int is existingIdx: -1;
@@ -527,6 +561,7 @@ Class of BaseViewModel is EditorViewModel{
 		syncFileTreeDirtyPaths();
 		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
 			fileTreeEnabled:emit(value: true);
+			if { hasHost } then { host:onMatchFileTreeToDocument(path: model:filePath); }
 			menuController:fileTreeItem:checked: true;
 		} else if { hasHost && fileTreeEnabled:current() } then {
 			host:onMatchFileTreeToDocument(path: model:filePath);
@@ -599,7 +634,7 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Opens the editor body right-click context menu (Cut/Copy/Paste) at ([x], [y]).
-	Function is showEditorContextMenu(Int is x, Int is y){
+	replace Function is showEditorContextMenu(Int is x, Int is y){
 		local Boolean is hasDoc: hasOpenDocument();
 		local Boolean is writable: hasDoc && !model:readOnly;
 		local Boolean is hasSel: if({ hasDoc && hasHost }, { host:canCopy() }, { false });
@@ -615,7 +650,7 @@ Class of BaseViewModel is EditorViewModel{
 	## Syncs edited buffer text from the editor view into the active [EditorModel] and marks it dirty.
 	##
 	## @param text: Updated full document text.
-	Function is onDocumentEdited(String is text){
+	replace Function is onDocumentEdited(String is text){
 		if { !hasOpenDocument() || model:readOnly } then { return; }
 		model:text: text;
 		local String is normText: text:replaceAll(search: "\r\n", replacement: "\n");
@@ -629,6 +664,8 @@ Class of BaseViewModel is EditorViewModel{
 			syncFileTreeDirtyPaths();
 		}
 		refreshMenuStates();
+		undoHistoryVm:refreshIfOpen();
+		findReplaceVm:refreshIfOpen();
 	}
 
 	## Checks whether the active file has changed on disk; locks it read-only and shows the conflict banner if so.
@@ -677,13 +714,13 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Opens a confirmation alert dialog before reloading from disk over unsaved changes.
-	Function is requestReloadConfirm(){
+	replace Function is requestReloadConfirm(){
 		if { !hasOpenDocument() } then { return; }
 		conflictVm:requestReloadConfirm(docName: model:documentName, onConfirm: local Function(){ reloadActiveFromDisk(); });
 	}
 
 	## Opens a confirmation alert dialog before overwriting external disk changes.
-	Function is requestOverwriteConfirm(){
+	replace Function is requestOverwriteConfirm(){
 		if { !hasOpenDocument() } then { return; }
 		conflictVm:requestOverwriteConfirm(docName: model:documentName, onConfirm: local Function(){ overwriteDiskFromActive(); });
 	}
@@ -713,7 +750,7 @@ Class of BaseViewModel is EditorViewModel{
 	}
 
 	## Copies the active document into a new background tab, reloads the existing tab from disk, and notifies the user.
-	Function is openConflictAsNewTab(){
+	replace Function is openConflictAsNewTab(){
 		if { !hasOpenDocument() } then { return; }
 		local String is origName: model:documentName;
 		local EditorModel is copyDoc: (documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
@@ -727,21 +764,18 @@ Class of BaseViewModel is EditorViewModel{
 
 	Function is requestUndo(){
 		if { hasHost } then { host:onUndo(); }
+		undoHistoryVm:refreshIfOpen();
 		refreshMenuStates();
 	}
 
 	Function is requestRedo(){
 		if { hasHost } then { host:onRedo(); }
-		refreshMenuStates();
-	}
-
-	Function is setUndoHistoryOpen(Boolean is open){
-		undoHistoryOpen: open;
+		undoHistoryVm:refreshIfOpen();
 		refreshMenuStates();
 	}
 
 	Function is requestUndoHistory(){
-		if { hasHost } then { host:onToggleUndoHistory(); }
+		undoHistoryVm:toggle();
 	}
 
 	Function is restoreUndoHistory(Int is index){
@@ -772,27 +806,41 @@ Class of BaseViewModel is EditorViewModel{
 
 	## Opens or toggles the in-editor Find panel.
 	Function is requestFind(){
-		if { hasOpenDocument() && hasHost } then { host:onFind(); }
+		if { !hasOpenDocument() } then { return; }
+		findReplaceVm:openFind();
 	}
 
 	## Opens or toggles the in-editor Find & Replace panel.
 	Function is requestReplace(){
-		if { hasOpenDocument() && hasHost } then { host:onReplace(); }
+		if { !hasOpenDocument() } then { return; }
+		findReplaceVm:openReplace();
 	}
 
 	## Jumps to the next in-editor search match.
 	Function is requestFindNext(){
-		if { hasOpenDocument() && hasHost } then { host:onFindNext(); }
+		if { hasOpenDocument() } then { findReplaceVm:findNext(); }
 	}
 
 	## Jumps to the previous in-editor search match.
 	Function is requestFindPrev(){
-		if { hasOpenDocument() && hasHost } then { host:onFindPrev(); }
+		if { hasOpenDocument() } then { findReplaceVm:findPrev(); }
 	}
 
-	## Opens the Find Across Files popover.
+	## Opens or toggles the Find Across Files popover.
 	Function is requestFileSearch(){
-		if { hasHost } then { host:onFileSearch(); }
+		fileSearchVm:toggle();
+	}
+
+	local Function of Boolean is closeSearchOverlays(){
+		if { fileSearchVm:open:current() } then {
+			fileSearchVm:close();
+			return true;
+		}
+		if { findReplaceVm:open:current() } then {
+			findReplaceVm:close();
+			return true;
+		}
+		return false;
 	}
 
 	## Opens [path] from a File Search result and jumps to ([line], [col]).
@@ -807,6 +855,7 @@ Class of BaseViewModel is EditorViewModel{
 	Function is toggleWrap(){
 		local Boolean is next: !wrapEnabled:current();
 		wrapEnabled:emit(value: next);
+		horizontalScroll:emit(value: !next);
 		menuController:wrapItem:checked: next;
 	}
 
@@ -833,8 +882,10 @@ Class of BaseViewModel is EditorViewModel{
 		monospaceEnabled:emit(value: mono);
 		menuController:monospaceItem:checked: mono;
 		wrapEnabled:emit(value: wrap);
+		horizontalScroll:emit(value: !wrap);
 		menuController:wrapItem:checked: wrap;
 		fileTreeEnabled:emit(value: showTree);
+		if { showTree && hasHost } then { host:onMatchFileTreeToDocument(path: activeFilePath:current()); }
 		menuController:fileTreeItem:checked: showTree;
 	}
 
@@ -842,6 +893,7 @@ Class of BaseViewModel is EditorViewModel{
 	Function is toggleFileTree(){
 		local Boolean is next: !fileTreeEnabled:current();
 		fileTreeEnabled:emit(value: next);
+		if { next && hasHost } then { host:onMatchFileTreeToDocument(path: activeFilePath:current()); }
 		menuController:fileTreeItem:checked: next;
 	}
 
@@ -878,6 +930,50 @@ Class of BaseViewModel is EditorViewModel{
 		if { requestWindowClose() } then {
 			running:emit(value: false);
 		}
+	}
+
+	## Handles raw key events forwarded from the view shell.
+	Function of Boolean is onKeyEvent(Int is key, Boolean is pressed, Int is mods){
+		if { !pressed } then { return false; }
+		local Boolean is shift: KeyMod:hasShift(mods: mods);
+		local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
+		if { key == KeyCode:ESC } then {
+			if { closeSearchOverlays() } then { return true; }
+		}
+		if { key == SpecEditNumerics:KEY_F3 && hasOpenDocument() } then {
+			if { shift } then { findReplaceVm:findPrev(); } else { findReplaceVm:findNext(); }
+			return true;
+		}
+		return handleShortcut(key: key, ctrl: ctrl, shift: shift);
+	}
+
+	## Routes application input events through shortcut handling and UI fallback dispatch.
+	replace Function is onAppInput(InputEvent is ev){
+		local Boolean is handled: false;
+		match ev when [
+			InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+				handled: onKeyEvent(key: key, pressed: pressed, mods: mods);
+			},
+			else: {}
+		]
+		if { !handled && hasHost } then {
+			handled: host:onDispatchUiEvent(ev: ev);
+		}
+		if { handled } then {
+			if { hasHost } then { host:onMarkInputHandled(); }
+			refreshMenuStates();
+			if { hasHost } then { host:onRequestUiRedraw(); }
+		}
+	}
+
+	## Advances background file monitoring and viewport state before each UI frame.
+	replace Function is onAppBeforeRender(Int is w, Int is h){
+		if { !running:current() } then {
+			if { hasHost } then { host:onRequestStop(); }
+			return;
+		}
+		stepFileMonitor(nowMs: monitorClock:nowMs());
+		if { hasHost } then { host:onViewportResized(w: w, h: h); }
 	}
 
 	## Handles system-wide keyboard shortcuts across Welcome and Files containers.

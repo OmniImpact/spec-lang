@@ -6,11 +6,11 @@ Class of BaseView is WelcomeView{
 
 	merge [[String]] is using: [
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', EditorViewModel]
+		['specedit', 'viewmodel', 'interfaces', IEditorViewModel]
 	];
 
 	## Builds the empty-state welcome view with Open and New Document actions.
-	Function of Node is build(EditorViewModel is vm){
+	Function of Node is build(IEditorViewModel is vm){
 		ZStack(
 			children: Array([
 				Panel(),

@@ -7,10 +7,10 @@ Class of Node is TextView{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'sys', [Process, Parallel, Time]],
+		['base', 'sys', [Conditional, Process, Parallel, Time]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'signal', [SignalBag, TextEmitter, BoolEmitter]],
+		['base', 'signal', [SignalBag, TextEmitter, BoolEmitter, FloatEmitter]],
 		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [Color, DrawContext, FillStyle]],
 		['base', 'fabric', 'svg', SvgRenderer],
@@ -115,7 +115,9 @@ Class of Node is TextView{
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
 		Float is lineGapPt: 0.0,
-		Float is lineHeightMultiplier: 1.0
+		Float is lineHeightMultiplier: 1.0,
+		Boolean | BoolEmitter is focused: false,
+		Float | FloatEmitter is docTextDeltaPt: 0.0
 	){
 		initTextView(
 			text: text,
@@ -134,7 +136,9 @@ Class of Node is TextView{
 			onClipboardRead: onClipboardRead,
 			padPt: padPt,
 			lineGapPt: lineGapPt,
-			lineHeightMultiplier: lineHeightMultiplier
+			lineHeightMultiplier: lineHeightMultiplier,
+			focused: focused,
+			docTextDeltaPt: docTextDeltaPt
 		);
 	}
 
@@ -156,9 +160,33 @@ Class of Node is TextView{
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
 		Float is lineGapPt: 0.0,
-		Float is lineHeightMultiplier: 1.0
+		Float is lineHeightMultiplier: 1.0,
+		Boolean | BoolEmitter is focused: false,
+		Float | FloatEmitter is docTextDeltaPt: 0.0
 	){
 		signalBag: SignalBag();
+		:focused: Conditional:match(on: focused, when: [
+			Boolean: local Function of Boolean(Boolean is b){ return b; },
+			BoolEmitter: local Function of Boolean(BoolEmitter is em){
+				signalBag:track(
+					slot: 'focused',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Boolean is next){ setFocused(next: next); })
+				);
+				return em:current();
+			}
+		]);
+		:docTextDeltaPt: Conditional:match(on: docTextDeltaPt, when: [
+			Float: local Function of Float(Float is d){ return d; },
+			FloatEmitter: local Function of Float(FloatEmitter is em){
+				signalBag:track(
+					slot: 'docTextDeltaPt',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Float is next){ setDocTextDeltaPt(deltaPt: next); })
+				);
+				return em:current();
+			}
+		]);
 		:text: text;
 		:wrap: wrap;
 		:lineNumbers: lineNumbers;

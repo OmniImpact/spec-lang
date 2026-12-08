@@ -1,16 +1,15 @@
 #! Package specedit:viewmodel
-#! Interface contract implemented by the editor view to handle host callbacks and editor actions from [EditorViewModel].
+#! Slim interface contract implemented by the editor view shell for low-level buffer/chrome operations.
 
 Class is EditorHost{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'scrap', [MenuEntry, UndoHistory]]
+		['base', 'suit', [InputEvent, Theme]],
+		['base', 'scrap', [MenuEntry, UndoHistory]],
+		['specedit', 'viewmodel', FindReplaceViewModel]
 	];
-
-	## Updates the tab strip titles and active tab index.
-	Function is onTabsChanged(Array of String is labels, Int is selectedIdx);
 
 	## Updates the set of dirty file paths highlighted in the workspace file tree.
 	Function is onDirtyPathsChanged(Array of String is paths);
@@ -30,33 +29,30 @@ Class is EditorHost{
 	## Restores the code editor buffer to the specified undo history index.
 	Function is onRestoreHistoryIndex(Int is index);
 
-	## Resolves the display name of the syntax highlighter for [langOverride] and [path].
-	Function of String is syntaxName(String is langOverride, String is path);
-
-	## Returns registered syntax highlighter language IDs.
-	Function of Array of String is syntaxIds();
-
-	## Returns registered syntax highlighter display names.
-	Function of Array of String is syntaxNames();
+	## Binds the editor buffer target to [frVm] so matching and replacement run in the ViewModel.
+	Function is bindFindReplace(FindReplaceViewModel is frVm);
 
 	## Opens a context menu at ([x], [y]) with [items].
 	Function is onContextMenu(Int is x, Int is y, Array of MenuEntry is items);
 
-	## Editor clipboard, selection, and undo-history actions.
+	## Editor clipboard, selection, and jump actions.
 	Function is onUndo();
 	Function is onRedo();
-	Function is onToggleUndoHistory();
-	Function is onRefreshUndoHistory();
 	Function is onCopy();
 	Function is onCut();
 	Function is onPaste();
 	Function is onSelectAll();
-	Function is onFind();
-	Function is onReplace();
-	Function is onFindNext();
-	Function is onFindPrev();
-	Function is onFileSearch();
 	Function is onJumpToLocation(Int is line, Int is col, Int is length);
+
+	## Theme, layout, and lifecycle callbacks driven by the ViewModel.
+	Function is onThemeChanged(Theme is theme, Boolean is markDirty);
+	Function is onFileTreeDirtyLayout();
+	Function of String is activeFileTreeDir();
+	Function of Boolean is onDispatchUiEvent(InputEvent is ev);
+	Function is onMarkInputHandled();
+	Function is onViewportResized(Int is w, Int is h);
+	Function is onRequestUiRedraw();
+	Function is onRequestStop();
 
 	## Editor capability queries used to update menu enabled states.
 	Function of Boolean is canUndo();

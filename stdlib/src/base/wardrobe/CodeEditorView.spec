@@ -6,7 +6,7 @@ Class of TextView is CodeEditorView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [TextEmitter, BoolEmitter]],
+		['base', 'signal', [TextEmitter, BoolEmitter, FloatEmitter]],
 		['base', 'fabric', DrawContext],
 		['base', 'wardrobe', TextView],
 		['base', 'wardrobe', 'highlighter', [
@@ -42,7 +42,9 @@ Class of TextView is CodeEditorView{
 		Function of String is onClipboardRead: local Function of String(){ '' },
 		Float is padPt: 0.0,
 		Float is lineGapPt: 0.0,
-		Float is lineHeightMultiplier: 1.0
+		Float is lineHeightMultiplier: 1.0,
+		Boolean | BoolEmitter is focused: false,
+		Float | FloatEmitter is docTextDeltaPt: 0.0
 	){
 		initTextView(
 			text: text,
@@ -60,28 +62,13 @@ Class of TextView is CodeEditorView{
 			onClipboardRead: onClipboardRead,
 			padPt: padPt,
 			lineGapPt: lineGapPt,
-			lineHeightMultiplier: lineHeightMultiplier
+			lineHeightMultiplier: lineHeightMultiplier,
+			focused: focused,
+			docTextDeltaPt: docTextDeltaPt
 		);
 		:filePath: filePath;
 		:language: language;
-		highlighters: Array([
-			HighlighterSpec() as Highlighter,
-			HighlighterMarkdown() as Highlighter,
-			HighlighterJson() as Highlighter,
-			HighlighterC() as Highlighter,
-			HighlighterPython() as Highlighter,
-			HighlighterJava() as Highlighter,
-			HighlighterRuby() as Highlighter,
-			HighlighterRust() as Highlighter,
-			HighlighterJavaScript() as Highlighter,
-			HighlighterKotlin() as Highlighter,
-			HighlighterCss() as Highlighter,
-			HighlighterCSharp() as Highlighter,
-			HighlighterPhp() as Highlighter,
-			HighlighterSql() as Highlighter,
-			HighlighterHtml() as Highlighter,
-			HighlighterXml() as Highlighter
-		]);
+		highlighters: CodeEditorView:builtInHighlighters();
 		activeHighlighter: Highlighter();
 		updateHighlighter();
 
@@ -108,6 +95,28 @@ Class of TextView is CodeEditorView{
 		highlighters:add(item: highlighter);
 		updateHighlighter();
 		layoutDirty: true;
+	}
+
+	## Returns the built-in language highlighters in detection order.
+	held Function of Array of Highlighter is builtInHighlighters(){
+		Array([
+			HighlighterSpec() as Highlighter,
+			HighlighterMarkdown() as Highlighter,
+			HighlighterJson() as Highlighter,
+			HighlighterC() as Highlighter,
+			HighlighterPython() as Highlighter,
+			HighlighterJava() as Highlighter,
+			HighlighterRuby() as Highlighter,
+			HighlighterRust() as Highlighter,
+			HighlighterJavaScript() as Highlighter,
+			HighlighterKotlin() as Highlighter,
+			HighlighterCss() as Highlighter,
+			HighlighterCSharp() as Highlighter,
+			HighlighterPhp() as Highlighter,
+			HighlighterSql() as Highlighter,
+			HighlighterHtml() as Highlighter,
+			HighlighterXml() as Highlighter
+		])
 	}
 
 	## Returns the registered language highlighters in detection order.

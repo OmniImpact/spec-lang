@@ -6,6 +6,7 @@ Class is SuitView{
 	replace [String] is namespace: ['base', 'suit'];
 
 	replace [[String]] is using: [
+		['base', 'struct', Array],
 		['base', 'suit'],
 		['base', 'suit', 'layout'],
 		['base', 'scrap']
@@ -17,6 +18,11 @@ Class is SuitView{
 	## Composes and returns the root [Node] tree for this view.
 	Function of Node is onCreate(){
 		Node()
+	}
+
+	## Returns secondary [Dialog] windows to register with [SuitApp] when this view is attached.
+	Function of Array of Dialog is dialogs(){
+		Array()
 	}
 
 	## Called after the view's root [Node] is attached and shown.

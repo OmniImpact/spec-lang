@@ -6,12 +6,22 @@ Class is StitchBind{
 
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
+		['base', 'struct', Array],
 		['base', 'fabric', [StrokeStyle, TextStyle]],
 		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', 'layout', Axis],
 		['base', 'scrap', TabEdge],
-		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]]
 	];
+
+	## Subscribes [onUpdate] to [emitter] emissions (converting `[String]` to `Array of String`)
+	## and returns the initial items as an `Array of String`.
+	held Function of Array of String is stringList(StringListEmitter is emitter, Function is onUpdate){
+		emitter:collect(onEmit: local Function([String] is next){
+			onUpdate(Array(next));
+		});
+		return Array(emitter:current());
+	}
 
 	## Returns the initial [String] from [prop]; when [prop] is a [TextEmitter],
 	## subscribes [onUpdate] to future emissions.

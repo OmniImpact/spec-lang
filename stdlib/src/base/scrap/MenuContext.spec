@@ -98,6 +98,7 @@ Class of Node is MenuContext{
 		} else {
 			popupRect: Rect();
 		}
+		invalidate();
 	}
 
 	## Closes the context menu.

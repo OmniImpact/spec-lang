@@ -175,6 +175,7 @@ Class is SuitApp{
 		rootNode: root;
 		hasRoot: true;
 		appliedScale: 0.0;
+		if { hasTheme } then { root:applyTheme(theme: activeTheme); }
 		local ReadOnly of SuitApp is roSelf: (value: :);
 		root:setOnInvalidate(fn: { roSelf:get():requestUiRedraw(); });
 		requestUiRedraw();
@@ -196,15 +197,25 @@ Class is SuitApp{
 		activeViewSlot:push(item: view);
 		view:onAttach(app: :);
 		local Node is built: view:onCreate();
+		view:dialogs():each(action: local Function(Dialog is dlg){
+			addDialog(dlg: dlg);
+		});
 		setRoot(root: built);
 		view:onShow();
 		return :;
 	}
 
-	## Registers the active [Theme] used by [renderDefaultUi] to paint the window background.
-	Function is setTheme(Theme is theme){
+	## Registers the active [Theme] used by [renderDefaultUi] and propagates it to the root node and dialogs.
+	Function is setTheme(Theme is theme, Boolean is markLayoutDirty: false){
 		activeTheme: theme;
 		hasTheme: true;
+		if { hasRoot } then {
+			rootNode:applyTheme(theme: theme);
+			if { markLayoutDirty } then { rootNode:markLayoutDirty(); }
+		}
+		dialogs:each(action: local Function(Dialog is dlg){
+			dlg:applyTheme(theme: theme);
+		});
 		requestUiRedraw();
 	}
 
@@ -216,6 +227,7 @@ Class is SuitApp{
 
 	## Registers a non-blocking secondary [Dialog] to be polled and ticked on the main thread.
 	Function is addDialog(Dialog is dlg){
+		if { hasTheme } then { dlg:applyTheme(theme: activeTheme); }
 		dialogs:add(item: dlg);
 	}
 
