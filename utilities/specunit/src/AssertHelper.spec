@@ -6,7 +6,9 @@ Class is AssertHelper{
 	replace [String] is namespace: ['specunit'];
 
 	merge [[String]] is using: [
+		['base', 'core', SpecError],
 		['base', 'sys', as File()],
+		['base', 'sys', as Mem()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
@@ -101,5 +103,17 @@ Class is AssertHelper{
 		local String is kindLabel: if({ expectZeroExit }, { 'success' }, { 'error' });
 		local String is msg: "expected run {{kindLabel}} containing '{{expect}}', compile {{cStatus}}, exit {{rStatus}}, got: {{rOut}}";
 		return CheckRecord(ok: ok, msg: msg);
+	}
+
+	Function of CheckRecord is checkRaisesError(Function is action, String is expect){
+		local Int is errAddr: Mem:callCatching(action: action);
+		if { errAddr == 0 } then {
+			return CheckRecord(ok: false, msg: 'expected SpecError to be raised, but none was raised (raisesError)');
+		}
+		local SpecError is err: Mem:addrToObj(addr: errAddr, default: Mem:scalarToAny(val: 0)) as SpecError;
+		local String is errText: err:toString();
+		Mem:releaseAddr(objAddr: errAddr);
+		local Boolean is ok: expect == '' || errText:contains(needle: expect);
+		return CheckRecord(ok: ok, msg: "expected SpecError containing '{{expect}}', got: {{errText}} (raisesError)");
 	}
 }

@@ -12,7 +12,7 @@ Class is Assert{
 
 	replace [[String]] is using: [
 		['specunit', [SpecUnitState, CheckRecord, AssertHelper]],
-		['base', 'sys', [File, Process]],
+		['base', 'sys', [File, Process, Introspection]],
 		['base', 'struct', Array]
 	];
 
@@ -162,5 +162,93 @@ Class is Assert{
 	## @param condition: The condition that must not hold.
 	held Function is isFalse(Boolean is condition){
 		SpecUnitState:checks:add(item: CheckRecord(ok: !condition, msg: 'isFalse failed'));
+	}
+
+	## Boolean equality: [expected] must equal [actual].
+	##
+	## @param expected: The expected boolean.
+	## @param actual: The actual boolean.
+	held Function is areEqualBoolean(Boolean is expected, Boolean is actual){
+		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualBoolean)"));
+	}
+
+	## Float equality within [delta] (default 1e-6).
+	##
+	## @param expected: The expected value.
+	## @param actual: The actual value.
+	## @param delta: Inclusive tolerance.
+	held Function is areEqualFloat(Float is expected, Float is actual, Float is delta: 0.000001){
+		local Boolean is ok: !((expected - actual) > delta || (actual - expected) > delta);
+		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areEqualFloat)"));
+	}
+
+	## String inequality: [notExpected] must differ from [actual].
+	##
+	## @param notExpected: The forbidden string.
+	## @param actual: The actual string.
+	held Function is areNotEqualString(String is notExpected, String is actual){
+		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: "expected anything but '{{actual}}' (areNotEqualString)"));
+	}
+
+	## Substring containment: [text] must contain [needle].
+	##
+	## @param text: The outer string to search.
+	## @param needle: The required substring.
+	held Function is contains(String is text, String is needle){
+		SpecUnitState:checks:add(item: CheckRecord(ok: text:contains(needle: needle), msg: "expected '{{text}}' to contain '{{needle}}' (contains)"));
+	}
+
+	## Substring absence: [text] must not contain [needle].
+	##
+	## @param text: The outer string to search.
+	## @param needle: The forbidden substring.
+	held Function is notContains(String is text, String is needle){
+		SpecUnitState:checks:add(item: CheckRecord(ok: !text:contains(needle: needle), msg: "expected '{{text}}' not to contain '{{needle}}' (notContains)"));
+	}
+
+	## Reference identity: [expected] and [actual] must be the same object.
+	##
+	## @param expected: The expected object reference.
+	## @param actual: The actual object reference.
+	held Function is areSame(Any is expected, Any is actual){
+		SpecUnitState:checks:add(item: CheckRecord(ok: Introspection:sameRef(a: expected, b: actual), msg: 'expected same object reference (areSame)'));
+	}
+
+	## Reference inequality: [notExpected] and [actual] must be distinct objects.
+	##
+	## @param notExpected: The forbidden object reference.
+	## @param actual: The actual object reference.
+	held Function is areNotSame(Any is notExpected, Any is actual){
+		SpecUnitState:checks:add(item: CheckRecord(ok: !Introspection:sameRef(a: notExpected, b: actual), msg: 'expected distinct object references (areNotSame)'));
+	}
+
+	## Integer strict lower bound: [actual] > [threshold].
+	held Function is isGreaterInt(Int is actual, Int is threshold){
+		SpecUnitState:checks:add(item: CheckRecord(ok: actual > threshold, msg: "expected {{actual}} > {{threshold}} (isGreaterInt)"));
+	}
+
+	## Integer strict upper bound: [actual] < [threshold].
+	held Function is isLessInt(Int is actual, Int is threshold){
+		SpecUnitState:checks:add(item: CheckRecord(ok: actual < threshold, msg: "expected {{actual}} < {{threshold}} (isLessInt)"));
+	}
+
+	## Integer inclusive lower bound: [actual] >= [min].
+	held Function is isAtLeastInt(Int is actual, Int is min){
+		SpecUnitState:checks:add(item: CheckRecord(ok: actual >= min, msg: "expected {{actual}} >= {{min}} (isAtLeastInt)"));
+	}
+
+	## Integer inclusive upper bound: [actual] <= [max].
+	held Function is isAtMostInt(Int is actual, Int is max){
+		SpecUnitState:checks:add(item: CheckRecord(ok: actual <= max, msg: "expected {{actual}} <= {{max}} (isAtMostInt)"));
+	}
+
+	## Asserts that invoking [action] raises a [SpecError] (and optionally that
+	## its string representation contains [expect]).
+	##
+	## @param action: The block expected to raise a SpecError.
+	## @param expect: Optional substring required in the raised error's text.
+	held Function is raisesError(Function is action, String is expect: ''){
+		local AssertHelper is helper: ();
+		SpecUnitState:checks:add(item: helper:checkRaisesError(action: action, expect: expect));
 	}
 }
