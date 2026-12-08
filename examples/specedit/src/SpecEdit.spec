@@ -9,7 +9,7 @@ Class is SpecEdit{
 		['base', 'suit', SuitApp],
 		['specedit', 'viewmodel', EditorViewModel],
 		['specedit', 'view', EditorView],
-		['specedit', 'util', [EditorIcons, SpecEditStrings]]
+		['specedit', 'util', [EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(Map of String is args){
@@ -19,10 +19,10 @@ Class is SpecEdit{
 		);
 		SuitApp(
 			title: SpecEditStrings:APP_NAME,
-			minWidth: 500,
-			minHeight: 300,
-			screenWidthRatio: 0.80,
-			screenHeightRatio: 0.90,
+			minWidth: SpecEditNumerics:WINDOW_MIN_WIDTH_PX,
+			minHeight: SpecEditNumerics:WINDOW_MIN_HEIGHT_PX,
+			screenWidthRatio: SpecEditNumerics:WINDOW_SCREEN_WIDTH_RATIO,
+			screenHeightRatio: SpecEditNumerics:WINDOW_SCREEN_HEIGHT_RATIO,
 			centerOnOpen: true,
 			useVulkan: false,
 			iconSvg: icons:appIcon,

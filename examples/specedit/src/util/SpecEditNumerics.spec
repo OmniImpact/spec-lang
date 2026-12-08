@@ -8,6 +8,12 @@ Class is SpecEditNumerics{
 		['base', 'struct', Array]
 	];
 
+	## Application window
+	held Int is WINDOW_MIN_WIDTH_PX: 500;
+	held Int is WINDOW_MIN_HEIGHT_PX: 300;
+	held Float is WINDOW_SCREEN_WIDTH_RATIO: 0.80;
+	held Float is WINDOW_SCREEN_HEIGHT_RATIO: 0.90;
+
 	## Main editor workspace layout
 	held Float is FILE_TREE_WIDTH_PT: 132.0;
 	held Float is FILE_TREE_MIN_WIDTH_PT: 100.0;
