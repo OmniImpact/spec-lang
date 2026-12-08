@@ -438,6 +438,12 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	local Function is collectRefsInExpr(Expression is expr, String is curSname){
+		if { expr:implicitCtorType != '' } then {
+			local String is icSn: resolveReachStruct(rawName: expr:implicitCtorType);
+			if { icSn != '' } then {
+				markClassMethodHierarchy(sname: icSn, mname: 'init');
+			}
+		}
 		match(on: expr, when: [
 			Expression:Ident: local Function(String is name){
 				if { name != '' && name != ':' } then {

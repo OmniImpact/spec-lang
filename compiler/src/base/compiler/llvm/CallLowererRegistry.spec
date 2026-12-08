@@ -5,6 +5,7 @@ Class is CallLowererRegistry{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
+		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'llvm', [
 			CallLowerer,
 			ControlFlowCallLowerer,
@@ -19,11 +20,6 @@ Class is CallLowererRegistry{
 			MapCallLowerer
 		]]
 	];
-
-	local Function of Boolean is precedes(CallLowerer is a, CallLowerer is b){
-		if { a:order() != b:order() } then { return a:order() < b:order(); }
-		return a:name() < b:name();
-	}
 
 	Function of [CallLowerer] is loadAll(){
 		local [CallLowerer] is all: [
@@ -43,7 +39,10 @@ Class is CallLowererRegistry{
 			local CallLowerer is item: all:get(index: i);
 			out:push(item: item);
 			local Int is j: out:length() - 1;
-			while { j > 0 && precedes(a: item, b: out:get(index: j - 1)) } {
+			while { j > 0 && PluginOrder:precedes(
+				aOrder: item:order(), aName: item:name(),
+				bOrder: out:get(index: j - 1):order(), bName: out:get(index: j - 1):name()
+			) } {
 				out:set(index: j, item: out:get(index: j - 1));
 				j--;
 			}

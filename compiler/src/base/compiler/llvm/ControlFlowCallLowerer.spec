@@ -283,12 +283,6 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 	}
 
-	## Returns true if [clsName] is one of the stateless control-flow provider classes
-	## (`Loops` or `Conditional`) whose methods do not take an instance receiver.
-	Function of Boolean is isControlFlowProvider(String is clsName){
-		return clsName == 'Loops' || clsName == 'Conditional';
-	}
-
 	## Lowers a value-yielding anonymous-function body in the caller's already-pushed
 	## scope, evaluating the final statement as the yielded value when present.
 	Function of String is lowerAnonBodyVal(IrBuilder is b, [Statement] is bd, IrType is expectedTy){

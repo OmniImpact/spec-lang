@@ -6,10 +6,10 @@ Class is IrExprLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Parameter, Primitive, Type, SemType, Statement, Expression, CallData]],
+		['base', 'compiler', 'ast', [ClassInfo, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
-		['base', 'struct', []]
+		['base', 'struct', Array]
 	];
 
 	IrBuilder is b;
@@ -348,6 +348,36 @@ Class is IrExprLowerer{
 	}
 
 	Function of String is lowerExpr(Expression is expr){
+		if { expr:implicitCtorType != '' } then {
+			local String is ctorType: expr:implicitCtorType;
+			local Int is ctorOvl: expr:implicitCtorOverload;
+			local SemType is ctorSem: expr:getSemType();
+			local SemType is innerSem: expr:implicitCtorInnerSem;
+			expr:implicitCtorType: '';
+			expr:setSemType(st: innerSem);
+			local Expression is targetExpr: Expression:Ident(name: ctorType);
+			if { ctorType:contains(needle: ':') } then {
+				local [String] is segs: [];
+				local Array of String is parts: ctorType:split(delimiter: ':');
+				times parts:length() { (Int is pi)
+					segs:push(item: parts:get(index: pi));
+				}
+				targetExpr: Expression:Path(segments: segs);
+			}
+			local CallData is synthCall: CallData(
+				target: targetExpr,
+				name: 'init',
+				args: [NamedArg(name: '', value: expr)]
+			);
+			synthCall:overloadIndex: ctorOvl;
+			local Expression is synthExpr: Expression:Call(call: synthCall);
+			synthExpr:setLine(line: expr:line);
+			synthExpr:setSemType(st: ctorSem);
+			local String is res: b:lowerCall(expr: synthExpr, call: synthCall);
+			expr:implicitCtorType: ctorType;
+			expr:setSemType(st: ctorSem);
+			return res;
+		}
 		return match(on: expr, when: [
 			Expression:NumberLit: local Function(Int is value, String is text){
 				local Int is v: value;

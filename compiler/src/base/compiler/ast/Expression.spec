@@ -41,6 +41,19 @@ Enum is Expression {
 	## Optional alias for `UsingAs` (`as ClassName(args) is alias`).
 	String is usingAsAlias: '';
 
+	## True when this expression was directly enclosed in parentheses `(...)`.
+	Boolean is parenthesized: false;
+
+	## When non-empty, this parenthesized single-argument expression resolved as
+	## an implicit constructor call `implicitCtorType:init(self)` at a target-typed site.
+	String is implicitCtorType: '';
+
+	## Selected `init` overload index when [implicitCtorType] is non-empty.
+	Int is implicitCtorOverload: 0;
+
+	## Semantic type of the inner expression before implicit constructor wrapping.
+	SemType is implicitCtorInnerSem: SemType:Empty;
+
 	## Sets the one-based source line.
 	##
 	## @param line: Source line number.

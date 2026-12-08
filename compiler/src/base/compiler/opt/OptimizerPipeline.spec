@@ -6,6 +6,7 @@ Class is OptimizerPipeline{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
+		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'opt', [
 			SpecOptimizer, ConstantFoldPass, ArcPeepholePass, PoolElisionPass,
 			WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
@@ -40,16 +41,14 @@ Class is OptimizerPipeline{
 	Function is register(SpecOptimizer is pass){
 		passes:push(item: pass);
 		local Int is j: passes:length() - 1;
-		while { j > 0 && precedes(a: pass, b: passes:get(index: j - 1)) } {
+		while { j > 0 && PluginOrder:precedes(
+			aOrder: pass:order(), aName: pass:name(),
+			bOrder: passes:get(index: j - 1):order(), bName: passes:get(index: j - 1):name()
+		) } {
 			passes:set(index: j, item: passes:get(index: j - 1));
 			j--;
 		}
 		passes:set(index: j, item: pass);
-	}
-
-	local Function of Boolean is precedes(SpecOptimizer is a, SpecOptimizer is b){
-		if { a:order() != b:order() } then { return a:order() < b:order(); }
-		return a:name() < b:name();
 	}
 
 	## Returns a comma-separated summary of the active pass names in execution order.

@@ -517,8 +517,23 @@ Class is GenericAstTransformer{
 			else: { expr }
 		]);
 		res:setLine(line: ln);
-		if { res:getSemType():isEmpty() } then {
+		res:parenthesized: expr:parenthesized;
+		if { expr:implicitCtorType != '' } then {
+			local String is nIcType: :transformTypeStr(s: expr:implicitCtorType);
+			if { gs:templates:has(key: expr:implicitCtorType) } then {
+				local String is newResBase: newResSem:baseName();
+				if { newResBase:startsWith(prefix: expr:implicitCtorType . '__') } then {
+					nIcType: newResBase;
+				}
+			}
+			res:implicitCtorType: nIcType;
+			res:implicitCtorOverload: expr:implicitCtorOverload;
+			res:implicitCtorInnerSem: :transformSemType(st: expr:implicitCtorInnerSem);
 			res:setSemType(st: newResSem);
+		} else {
+			if { res:getSemType():isEmpty() } then {
+				res:setSemType(st: newResSem);
+			}
 		}
 		return res;
 	}

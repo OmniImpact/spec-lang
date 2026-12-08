@@ -29,6 +29,9 @@ Class is CallData{
 	## True when parsed via `as Function` bare infix notation (`if { ... } { ... }`).
 	Boolean is isInfixCall: false;
 
+	## True when parsed as a target-typed shorthand constructor (`()`, `(k: v)`, `(a, b)`).
+	Boolean is isImplicitCtor: false;
+
 	## True when an infix call terminated with a `{ ... }` block (so statement
 	## termination does not require a trailing `;`).
 	Boolean is endedWithBlock: false;

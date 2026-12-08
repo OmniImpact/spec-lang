@@ -398,9 +398,22 @@ Class is ExprParser{
 			},
 			else: {
 				if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
+					if { isParenNormalCall() } then {
+						local Int is openLine: tok:getLine();
+						parser:advance();
+						local [NamedArg] is ctorArgs: [];
+						if { !parser:checkPunct(p: Punctuation:GROUP_CLOSE) } then {
+							ctorArgs: parser:parseArgs();
+						}
+						parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+						local CallData is cd: CallData(target: Expression:Unknown, name: '', args: ctorArgs);
+						cd:isImplicitCtor: true;
+						return Expression:Call(call: cd):setLine(line: openLine);
+					}
 					parser:advance();
 					local Expression is inner: parseExpression();
 					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+					inner:parenthesized: true;
 					return inner;
 				}
 
@@ -455,7 +468,12 @@ Class is ExprParser{
 				} else {
 					if { depth == 1 } then {
 						if { v == ',' } then { return true; }
-						if { v == ':' && parser:hasWhitespaceAfter(offset: off) } then { return true; }
+						if { v == ':' && parser:hasWhitespaceAfter(offset: off) && off >= 2 } then {
+							local TokenKind is pk: parser:peekAhead(offset: off - 1):getTokenKind();
+							if { pk == TokenKind:IDENTIFIER || pk == TokenKind:KEYWORD } then {
+								return true;
+							}
+						}
 					}
 				}
 			}

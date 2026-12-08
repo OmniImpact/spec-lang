@@ -349,12 +349,13 @@ Class is ExprTypeInferrer{
 	}
 
 	Function of SemType is inferBinaryExpr(String is op, Expression is left, Expression is right, SemType is expected){
-		local SemType is leftExp: expected;
+		local Boolean is passExpected: op != '.' && op != '==' && op != '!=' && op != 'is' && op != '<' && op != '<=' && op != '>' && op != '>=';
+		local SemType is leftExp: if({ passExpected }, { expected }, { SemTypes:EMPTY });
 		if { leftExp:isEmpty() && isIfCallExpr(e: left) } then {
 			leftExp: SemTypes:ANY;
 		}
 		local SemType is leftSem: inferExpressionType(expr: left, expected: leftExp);
-		local SemType is rightExp: expected;
+		local SemType is rightExp: if({ passExpected }, { expected }, { SemTypes:EMPTY });
 		if { rightExp:isEmpty() && isIfCallExpr(e: right) } then {
 			rightExp: if({ !leftSem:isEmpty() && !leftSem:isVoid() }, { leftSem }, { SemTypes:ANY });
 		}
@@ -540,14 +541,14 @@ Class is ExprTypeInferrer{
 			local SemType is keySem: expSem:mapKeyType();
 			local SemType is valSem: expSem:mapValType();
 			times keys:length() { (Int is ki)
-				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki));
+				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki), expected: keySem);
 				if { !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) } then {
 					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
 					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toKey()}}' key to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
 				}
 			}
 			times values:length() { (Int is vi)
-				local SemType is vSem: inferExpressionType(expr: values:get(index: vi));
+				local SemType is vSem: inferExpressionType(expr: values:get(index: vi), expected: valSem);
 				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
 					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
 					tc:addError(line: tc:currentLine, msg: "Cannot assign 'Map:{{kDisplay}}:{{vSem:toKey()}}' to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
@@ -701,6 +702,26 @@ Class is ExprTypeInferrer{
 	## @param expr: AST expression node.
 	## @param expected: Contextual [SemType] ([SemTypes:EMPTY] when none).
 	## @return: Resolved [SemType].
+	local Function of Expression is buildTargetCtorExpr(SemType is expected){
+		local [String] is segs: expected:pathSegments();
+		if { segs:length() > 1 } then {
+			return Expression:Path(segments: segs);
+		}
+		return Expression:Ident(name: expected:baseName());
+	}
+
+	local Function of String is targetCtorTypeKey(SemType is expected){
+		local [String] is segs: expected:pathSegments();
+		if { segs:length() > 1 } then {
+			local String is joined: segs:get(index: 0);
+			range 1 segs:length() { (Int is si)
+				joined: "{{joined}}:{{segs:get(index: si)}}";
+			}
+			return joined;
+		}
+		return expected:baseName();
+	}
+
 	Function of SemType is inferExpressionType(Expression is expr, SemType is expected: SemTypes:EMPTY){
 		local SemType is resSem: SemTypes:ANY;
 
@@ -717,6 +738,7 @@ Class is ExprTypeInferrer{
 		}
 
 		local Boolean is stampedDirect: false;
+		local Boolean is wasImplicitCtor: false;
 		match(on: expr, when: [
 			Expression:StringLit: local Function(String is value){
 				resSem: SemTypes:STRING;
@@ -761,11 +783,30 @@ Class is ExprTypeInferrer{
 				resSem: tc:parseSemType(s: inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expected: expected:toKey()));
 			},
 			Expression:Call: local Function(CallData is call){
-				local String is callRes: tc:inferCall(expr: expr, call: call, expected: expected:toKey());
-				resSem: tc:parseSemType(s: callRes);
-				expr:setSemType(st: resSem);
-				tc:checkCallArguments(callExpr: expr);
-				stampedDirect: true;
+				if { call:isImplicitCtor } then {
+					wasImplicitCtor: true;
+					if { expected:isEmpty() || expected:isAny() || expected:isVoid() || expected:isUnion() || expected:isFunction() } then {
+						tc:addError(line: tc:currentLine, msg: "Shorthand initializer '(...)' requires a concrete target type.");
+						resSem: SemTypes:ANY;
+						expr:setSemType(st: resSem);
+						stampedDirect: true;
+					} else {
+						call:target: buildTargetCtorExpr(expected: expected);
+						call:name: 'init';
+						call:isBareCall: false;
+						local String is icRes: tc:inferCall(expr: expr, call: call, expected: expected:toKey());
+						resSem: tc:parseSemType(s: icRes);
+						expr:setSemType(st: resSem);
+						tc:checkCallArguments(callExpr: expr);
+						stampedDirect: true;
+					}
+				} else {
+					local String is callRes: tc:inferCall(expr: expr, call: call, expected: expected:toKey());
+					resSem: tc:parseSemType(s: callRes);
+					expr:setSemType(st: resSem);
+					tc:checkCallArguments(callExpr: expr);
+					stampedDirect: true;
+				}
 			},
 			else: {
 				resSem: SemTypes:ANY;
@@ -774,6 +815,29 @@ Class is ExprTypeInferrer{
 
 		if { !stampedDirect } then {
 			expr:setSemType(st: resSem);
+		}
+
+		if { !wasImplicitCtor && expr:parenthesized && !expected:isEmpty() && !expected:isAny() && !expected:isVoid() && !expected:isUnion() && !expected:isFunction() && !tc:isPrimitive(t: expected:baseName()) && !tc:isAssignableSem(targetSem: expected, sourceSem: resSem) } then {
+			local SemType is innerSem: resSem;
+			expr:parenthesized: false;
+			local CallData is synthCall: CallData(
+				target: buildTargetCtorExpr(expected: expected),
+				name: 'init',
+				args: [NamedArg(name: '', value: expr)]
+			);
+			synthCall:isImplicitCtor: true;
+			local Expression is synthExpr: Expression:Call(call: synthCall);
+			synthExpr:setLine(line: expr:line);
+			local String is sRes: tc:inferCall(expr: synthExpr, call: synthCall, expected: expected:toKey());
+			local SemType is sSem: tc:parseSemType(s: sRes);
+			synthExpr:setSemType(st: sSem);
+			tc:checkCallArguments(callExpr: synthExpr);
+			expr:parenthesized: true;
+			expr:implicitCtorType: targetCtorTypeKey(expected: expected);
+			expr:implicitCtorOverload: synthCall:overloadIndex;
+			expr:implicitCtorInnerSem: innerSem;
+			expr:setSemType(st: sSem);
+			return sSem;
 		}
 		return resSem;
 	}

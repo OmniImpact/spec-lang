@@ -753,7 +753,32 @@ Class is IrClosureAndCallLowerer{
 		return dst;
 	}
 
+	local Function of Boolean is isScalarPrimitiveName(String is nm){
+		return match(on: nm, when: [
+			['Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
+			 'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+			 'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
+			else: { false }
+		]);
+	}
+
 	Function of String is lowerCall(Expression is expr, CallData is call){
+		if { call:name == 'init' } then {
+			local String is primTarget: match(on: call:target, when: [
+				Expression:Ident: local Function of String(String is tname){ return tname; },
+				else: { '' }
+			]);
+			if { primTarget != '' && isScalarPrimitiveName(nm: primTarget) } then {
+				local IrType is pty: b:irTypeFor(specType: primTarget);
+				if { call:args:length() == 0 } then {
+					return b:emitDefaultVal(ty: pty);
+				}
+				local Expression is a0: call:args:get(index: 0):value;
+				local String is v: b:lowerExpr(expr: a0);
+				local IrType is vty: b:irTypeForSem(st: a0:getSemType());
+				return b:castIfNeeded(val: v, fromTy: vty, toTy: pty);
+			}
+		}
 		local String is specialRes: tryLowerSpecialOrClosureCall(expr: expr, call: call);
 		if { specialRes != '__UNHANDLED__' } then { return specialRes; }
 

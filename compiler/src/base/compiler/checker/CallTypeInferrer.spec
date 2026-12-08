@@ -1054,6 +1054,39 @@ Class is CallTypeInferrer{
 		);
 	}
 
+	local Function of Boolean is isScalarPrimitiveName(String is nm){
+		return match(on: nm, when: [
+			['Int', 'Int8', 'Int16', 'Int32', 'Int128', 'ISize',
+			 'Byte', 'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize',
+			 'Float', 'Float32', 'Boolean', 'Rune', 'RawPtr']: { true },
+			else: { false }
+		]);
+	}
+
+	local Function of String is inferPrimitiveInitCall(Expression is expr, CallData is call, String is primName){
+		local SemType is primSem: tc:parseSemType(s: primName);
+		local Expression is targetIdent: Expression:Ident(name: primName);
+		targetIdent:setSemType(st: primSem);
+		call:target: targetIdent;
+		call:name: 'init';
+		call:isBareCall: false;
+		if { call:args:length() > 1 } then {
+			tc:addError(line: tc:currentLine, msg: "Too many arguments for '{{primName}}:init' (expected 0 or 1, got {{call:args:length()}}).");
+		} else {
+			if { call:args:length() == 1 } then {
+				local NamedArg is arg0: call:args:get(index: 0);
+				if { arg0:name != '' && arg0:name != 'value' } then {
+					tc:addError(line: tc:currentLine, msg: "Unknown named argument '{{arg0:name}}' in call to '{{primName}}:init' (expected 'value').");
+				}
+				local SemType is argSem: tc:inferExpressionType(expr: arg0:value, expected: primSem);
+				if { !tc:isAssignableSem(targetSem: primSem, sourceSem: argSem) } then {
+					tc:addError(line: tc:currentLine, msg: "Cannot initialize '{{primName}}' from '{{argSem:toKey()}}'.");
+				}
+			}
+		}
+		return primName;
+	}
+
 	Function of String is inferCall(Expression is expr, CallData is call, String is expected: ''){
 		local Boolean is savedFnVarTarget: tc:inHeldFnVarTarget;
 		local Boolean is targetIsSelf: false;
@@ -1072,6 +1105,12 @@ Class is CallTypeInferrer{
 				targetPathSegs: segs;
 			}
 		], default: {});
+		if { targetIsSelf && call:isBareCall && isScalarPrimitiveName(nm: call:name) } then {
+			return inferPrimitiveInitCall(expr: expr, call: call, primName: call:name);
+		}
+		if { targetIsIdent && !targetIsSelf && call:name == 'init' && isScalarPrimitiveName(nm: targetStr) } then {
+			return inferPrimitiveInitCall(expr: expr, call: call, primName: targetStr);
+		}
 		local Boolean is isBareCtorCall: targetIsSelf && call:isBareCall && tc:registeredClasses:has(key: call:name)
 			&& !tc:allEnumNames:has(key: call:name) && !tc:shadowsAsFunction(name: call:name, isBareCall: true)
 			&& tc:findMemberOwnerClass(className: tc:currentClassName, memberName: call:name) == ''

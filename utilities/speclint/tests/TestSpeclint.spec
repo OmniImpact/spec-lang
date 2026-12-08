@@ -98,7 +98,7 @@ Class of SpecUnitTest is TestSpeclint{
 	Function is testLoopConstructionWarns(){
 		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction is go(){\n\t\twhile { true } {\n\t\t\tlocal Widget is w: Widget:init();\n\t\t}\n\t}\n}\n");
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: true));
-		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
+		Assert:areEqualInt(2, :countKind(issues: issues, wantWarnings: false));
 	}
 
 	Function is testEncourageAsConditionalNotice(){
@@ -140,7 +140,13 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testInitShorthandNotice(){
-		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Widget is go(){\n\t\tlocal Widget is w: Widget:init();\n\t\treturn w;\n\t}\n}\n");
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tFunction of Widget is go(){\n\t\treturn Widget:init();\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
+	}
+
+	Function is testPreferShorthandInitializerNotice(){
+		local [LintIssue] is issues: :lintSource(src: "Class is F{\n\tBoolEmitter is flag: BoolEmitter(initial: true);\n\tFunction of Base is go(){\n\t\tlocal Base is sub: Child(v: 1);\n\t\treturn sub;\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: issues, wantWarnings: false));
 	}
@@ -245,7 +251,7 @@ Class of SpecUnitTest is TestSpeclint{
 	}
 
 	Function is testPreferCompositionNotice(){
-		local [LintIssue] is bad: :lintSource(src: "Class is V{\n\tFunction is go(){\n\t\tlocal Column is col: Column();\n\t\tcol:addChild(child: a);\n\t}\n}\n");
+		local [LintIssue] is bad: :lintSource(src: "Class is V{\n\tFunction is go(){\n\t\tlocal Column is col: ();\n\t\tcol:addChild(child: a);\n\t}\n}\n");
 		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
 		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
 	}
