@@ -10,7 +10,7 @@ Class is Linter{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'iterator'],
 		['base', 'sys', as Output()],
-		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
+		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier(), LintOverrideFilter]],
 		['base', 'tooling', 'lint', 'rules'],
 		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule]]
 	];
@@ -168,12 +168,13 @@ Class is Linter{
 			}
 		}
 
-		return issues;
+		return LintOverrideFilter():filter(source: source, program: program, issues: issues);
 	}
 
 	## Collects structured [LintFix]es from all fixable rules (optionally filtered by [ruleFilter]).
 	Function of [LintFix] is collectFixes(String is source, ProgramNode is program, String is ruleFilter: ''){
 		local [LintFix] is fixes: [];
+		local LintOverrideFilter is overrideFilter: ();
 		times rules:length() { (Int is ri)
 			local LintRule is rule: rules:get(index: ri);
 			if { !rule:canFix() } then { return; }
@@ -181,11 +182,16 @@ Class is Linter{
 			local [LintIssue] is ruleIssues: [];
 			rule:checkSource(source: source, issues: ruleIssues);
 			rule:checkProgram(program: program, issues: ruleIssues);
+			local String is rid: rule:id();
+			times ruleIssues:length() { (Int is ki)
+				if { ruleIssues:get(index: ki):ruleId == '' } then { ruleIssues:get(index: ki):ruleId: rid; }
+			}
+			ruleIssues: overrideFilter:filter(source: source, program: program, issues: ruleIssues);
 			if { ruleIssues:length() > 0 } then {
 				local [LintFix] is produced: rule:collectFixes(source: source, program: program, issues: ruleIssues);
 				times produced:length() { (Int is fi)
 					local LintFix is f: produced:get(index: fi);
-					if { f:ruleId == '' } then { f:ruleId: rule:id(); }
+					if { f:ruleId == '' } then { f:ruleId: rid; }
 					fixes:push(item: f);
 				}
 			}

@@ -51,7 +51,7 @@ Class of SpecUnitTest is TestRegressionOverrideDispatch{
 	## every resident must dispatch to Dog's override via Animal's
 	## trampoline.
 	Function is testHeterogeneousCollectionDispatch(){
-		local Array of Animal is kennel: Array([Dog(), Puppy:init(), Lab:init()]);
+		local Array of Animal is kennel: Array([Dog(), Puppy(), Lab()]);
 		local Int is woofCount: kennel:count(predicate: local Function of Boolean(Animal is resident){
 			return resident:speak() == 'woof';
 		});
@@ -72,10 +72,6 @@ Class is Animal{
 
 ## Mid-chain class whose override must remain visible to subclasses.
 Class of Animal is Dog{
-
-	merge [[String]] is using: [
-		['base', 'sys', as Output()]
-	];
 	replace Function of String is speak(){
 		return 'woof';
 	}
@@ -83,18 +79,10 @@ Class of Animal is Dog{
 
 ## Leaf class that does NOT re-declare speak; must inherit Dog's override.
 Class of Dog is Puppy{
-
-	merge [[String]] is using: [
-		['base', 'sys', as Output()]
-	];
 	local Boolean is isYoung: true;
 }
 
 ## Deeper leaf class that does NOT re-declare speak.
 Class of Dog is Lab{
-
-	merge [[String]] is using: [
-		['base', 'sys', as Output()]
-	];
 	local String is breed: 'labrador';
 }

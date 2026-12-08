@@ -1,12 +1,17 @@
 #! Unit tests for UInt8/UInt16/UInt32/UInt64 primitives, List of Byte binary
 #! helpers, while early break/continue via Function of Boolean, and OS CSPRNG.
 
-Class of SpecUnitTest is TestUnsignedAndByteList{
+Class of SpecUnitTest, SpecLintOverrides is TestUnsignedAndByteList{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:NARROWING_CAST)
 	];
 
 	Function is testUInt8ArithmeticAndWrap(){

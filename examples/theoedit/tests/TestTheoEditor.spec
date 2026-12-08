@@ -78,11 +78,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		local String is tmpPath: "/tmp/theo_editor_test_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: "hello\nworld");
 
-		local Boolean is exited: false;
 		local EditorViewModel is vm: (filePath: tmpPath);
-		local EditorFrame is frame: (vm: vm, onQuit: {
-			exited: true;
-		});
+		local EditorFrame is frame: (vm: vm, onQuit: {});
 		local TheoScreen is scr: (root: frame);
 		frame:bindScreen(screen: scr);
 		wireEditorFocus(frame: frame);

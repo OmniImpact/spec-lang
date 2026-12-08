@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestEnumWhen{
 
 	Function is testInlineIfElse(){
 		local Int is score: 85;
-		local String is grade: if(check: { score >= 90 }, then: { 'A' }, else: { Conditional:if(check: { score >= 80 }, then: { 'B' }, else: { 'C' }) });
+		local String is grade: if(check: { score >= 90 }, then: { 'A' }, else: { if(check: { score >= 80 }, then: { 'B' }, else: { 'C' }) });
 		Assert:areEqualString('B', grade);
 
 		local Boolean is isReady: true;

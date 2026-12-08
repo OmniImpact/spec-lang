@@ -22,7 +22,7 @@ Class of SpecUnitTest is TestSpecParser{
 		local Lexer is lx: (source: src);
 		local [Token] is toks: lx:tokenize();
 		local Parser is p: (tokens: toks);
-		local ProgramNode is prog: p:parseProgram();
+		p:parseProgram();
 		local Array of String is msgs: Array();
 		local [Error] is pErrs: p:getErrors();
 		local Int is pei: 0;
@@ -36,7 +36,7 @@ Class of SpecUnitTest is TestSpecParser{
 	Function is testPrecedenceFolding(){
 		local Lexer is lx: (source: 'Class is T{ Function is go(){ local Int is n: 1 + 2 * 3; } }');
 		local Parser is p: (tokens: lx:tokenize());
-		local ProgramNode is prog: p:parseProgram();
+		p:parseProgram();
 		local ClassInfo is cls: prog:classes:get(index: 0);
 		local Member is go: cls:members:get(index: 0);
 		local Statement is vd: go:body:get(index: 0);
@@ -119,7 +119,7 @@ Class is Box of T{
 	Function is testParseErrorsCarryProvenance(){
 		local Lexer is lx3: (source: 'Class is T{ Function is go(){ local Int is n: ; } }');
 		local Parser is p3: (tokens: lx3:tokenize());
-		local ProgramNode is prog3: p3:parseProgram();
+		p3:parseProgram();
 		Assert:isTrue(p3:hasErrors());
 		Assert:areEqualInt(1, p3:getErrors():get(index: 0):getTrace():length());
 	}

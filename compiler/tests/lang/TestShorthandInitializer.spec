@@ -117,7 +117,15 @@ Class is FlagBox{
 	}
 }
 
-Class is Point2D{
+Class of SpecLintOverrides is Point2D{
+	merge [[String]] is using: [
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:AUTO_INIT)
+	];
+
 	Int is x: 0;
 	Int is y: 0;
 

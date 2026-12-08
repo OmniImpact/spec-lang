@@ -50,7 +50,7 @@ Class is LoaderE2E{
 		fileWrite(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec', content: :sampleAppSource());
 
 		local Loader is loader: ();
-		local ProgramNode is prog: loader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
+		loader:loadProgram(rootPath: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');
 
 		Assert:isTrue(loader:loadedFileCount() >= 6);
 		Assert:areEqualInt(0, loader:getParseErrors():length());

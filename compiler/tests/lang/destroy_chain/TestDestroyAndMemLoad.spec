@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestDestroyAndMemLoad{
 	held Array of Int is sharedNums: Array([10, 20, 30, 40]);
 
 	local Function is createAndDropChild(){
-		local DestroyChild is c: ();
+		local DestroyChild is _c: ();
 		return;
 	}
 

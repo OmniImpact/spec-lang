@@ -1,11 +1,16 @@
 #! Unit tests for native low-level scalar primitives:
 #! Int8, Int16, Int32, Int128, ISize, UInt128, USize, Float32, Rune, RawPtr.
 
-Class of SpecUnitTest is TestLowLevelPrimitives{
+Class of SpecUnitTest, SpecLintOverrides is TestLowLevelPrimitives{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'sys', as Mem()]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:NARROWING_CAST)
 	];
 
 	Function is testSignedNarrowInts(){

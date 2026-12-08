@@ -544,11 +544,11 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		# Test compact MenuBar with TOGGLE, RADIO, SEPARATOR, overflow, and trailing widget
 		local Int is trailClicks: 0;
-		local Boolean is togHit: false;
+		local Boolean is _togHit: false;
 		local MenuBar is ovMb: (
 			menus: Array([
 				MenuEntry(label: 'File', children: Array([
-					MenuEntry(label: 'Toggle', kind: MenuEntryKind:TOGGLE, checked: true, onSelect: local Function(){ togHit: true; }),
+					MenuEntry(label: 'Toggle', kind: MenuEntryKind:TOGGLE, checked: true, onSelect: local Function(){ _togHit: true; }),
 					MenuEntry(kind: MenuEntryKind:SEPARATOR),
 					MenuEntry(label: 'Radio', kind: MenuEntryKind:RADIO, checked: true)
 				])),
@@ -1666,12 +1666,12 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(lv:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 20, y: 24)));
 		Assert:isTrue(listSel >= 0);
 
-		local Int is tblSel: -1;
+		local Int is _tblSel: -1;
 		local TableView is tbl: (
 			columns: Array(['Name', 'Role']),
 			colWidthsPt: Array([100.0, 100.0]),
 			rows: Array([Array(['Beta', 'B']), Array(['Alpha', 'A'])]),
-			onSelect: local Function(Int is idx){ tblSel: idx; }
+			onSelect: local Function(Int is idx){ _tblSel: idx; }
 		);
 		local Switch is sw0: (checked: false);
 		local Switch is sw1: (checked: true);

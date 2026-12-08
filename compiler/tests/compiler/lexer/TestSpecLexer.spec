@@ -81,7 +81,7 @@ local String is h: ' . "'''\nheredoc\n'''" . ';';
 	# so they always match the real enclosing class/method.
 	Function is testErrorProvenance(){
 		local Lexer is bad: (source: "``` unterminated");
-		local [Token] is dead: bad:tokenize();
+		bad:tokenize();
 		local Error is first: bad:getErrors():get(index: 0);
 		local String is rendered: first:toString();
 		Assert:isTrue(bad:hasErrors());

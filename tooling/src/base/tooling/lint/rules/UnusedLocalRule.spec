@@ -154,7 +154,6 @@ Class of LintRule is UnusedLocalRule{
 	}
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
-		if { isTestClass(classDef: classDef) } then { return; }
 		local Int is mi: 0;
 		while { mi < classDef:members:length() } {
 			local Member is m: classDef:members:get(index: mi);

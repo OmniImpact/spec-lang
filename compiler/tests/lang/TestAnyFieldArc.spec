@@ -80,11 +80,6 @@ Class of SpecUnitTest is TestAnyFieldArc{
 Class is AnyPayload{
 	String is label: '';
 	Int is tag: 0;
-
-	replace Function is init(String is label, Int is tag){
-		:label: label;
-		:tag: tag;
-	}
 }
 
 Class is AnyHolder{

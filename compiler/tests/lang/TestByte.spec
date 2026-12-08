@@ -2,11 +2,16 @@
 #! semantics — cast round-trips, boundaries, and
 #! the Byte -> Int -> String rendering chain.
 
-Class of SpecUnitTest is TestByte{
+Class of SpecUnitTest, SpecLintOverrides is TestByte{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:NARROWING_CAST)
 	];
 
 	Function is testSmallValueRoundTrip(){

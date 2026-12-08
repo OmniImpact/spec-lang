@@ -58,7 +58,7 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	## on return so the slab LIFO freelist hands back the exact same slot.
 	Function is testSlabSlotReusedAcrossFrames(){
 		# Warm up the size class so we are not hitting the bump pointer.
-		local Int is warm: :churnOneNode();
+		:churnOneNode();
 		local Int is a1: :churnOneNode();
 		local Int is a2: :churnOneNode();
 		Assert:isTrue(a1 != 0);
@@ -77,10 +77,10 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	## in the slab header is checked before any interposing allocation can
 	## reclaim the slot, so a leaked (pinned) old node fails this test.
 	Function is testFieldOverwriteFreesOldObject(){
-		local LeakNode is k1: (tag: 'k1');
-		local LeakNode is k2: (tag: 'k2');
-		local LeakNode is k3: (tag: 'k3');
-		local LeakHolder is holder: (node: LeakNode:init(tag: 'init'));
+		local LeakNode is _k1: (tag: 'k1');
+		local LeakNode is _k2: (tag: 'k2');
+		local LeakNode is _k3: (tag: 'k3');
+		local LeakHolder is holder: (node: LeakNode(tag: 'init'));
 		# The map stays in the loop to preserve the interposing-allocation
 		# environment and keep the raw-Int-key map path exercised (the
 		# retained raw keys once pinned these very nodes).
@@ -134,10 +134,6 @@ Class of SpecUnitTest is TestArcLeakRegression{
 
 Class is LeakNode{
 	String is tag: '';
-
-	replace Function is init(String is tag){
-		:tag: tag;
-	}
 }
 
 Class is LeakHolder{

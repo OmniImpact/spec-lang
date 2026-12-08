@@ -33,7 +33,7 @@ Class of SpecUnitTest is TestCallerReturnPropagation{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
 		['base', 'core', [Result, SpecError]],
-		['base', 'sys', [as Conditional(), as Defer(), as Control()]]
+		['base', 'sys', [as Defer(), as Control()]]
 	];
 
 	local Int is deferRanCount: 0;

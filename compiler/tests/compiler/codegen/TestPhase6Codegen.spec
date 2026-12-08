@@ -85,7 +85,7 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		cli:set(key: 'i', value: '/tmp/pure_spec_fixture.spec');
 		cli:set(key: 'o', value: binPath);
 		cli:set(key: 'quiet', value: 'true');
-		local Driver is d: (args: cli);
+		Driver(args: cli);
 		local Int is runCode: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runCode);
 		if { fileExists(path: binPath) } then {

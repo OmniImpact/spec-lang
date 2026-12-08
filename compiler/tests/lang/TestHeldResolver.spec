@@ -67,10 +67,6 @@ Class is HeldRegistry{
 		});
 		return HeldEntry(n: name);
 	}
-
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
 }
 
 Class of HeldRegistry is HeldSubRegistry{

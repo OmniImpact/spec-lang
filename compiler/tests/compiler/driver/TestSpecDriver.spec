@@ -53,7 +53,7 @@ Class is DriverE2E{
 		cli:set(key: 'i', value: 'compiler/tests/compiler/driver/.driver_app_tmp.spec');
 		cli:set(key: 'emit-llvm', value: 'compiler/tests/compiler/driver/.driver_app_tmp.ll');
 		cli:set(key: 'quiet', value: 'true');
-		local Driver is d: (args: cli);
+		Driver(args: cli);
 
 		local String is llSrc: fileRead(path: 'compiler/tests/compiler/driver/.driver_app_tmp.ll', default: '');
 		Assert:isTrue(llSrc:contains(needle: '@main('));

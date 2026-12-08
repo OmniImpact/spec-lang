@@ -31,7 +31,6 @@ Class of SpecUnitTest is TestTheoJack{
 				}
 			});
 		}
-		local TheoScreen is scr: (root: home);
 		local TheoBuffer is buf: (width: 80, height: 24);
 		local TheoRenderer is ren: ();
 

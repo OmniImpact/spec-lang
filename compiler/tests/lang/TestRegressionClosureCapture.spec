@@ -15,13 +15,18 @@
 ## variables they reference (locals and self); lambdas do not
 ## reference-capture unused locals such as args. Status: PASSING.
 
-Class of SpecUnitTest is TestRegressionClosureCapture{
+Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Output()],
 		['base', 'struct', Map]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:UNUSED_LOCAL, targets: [LintTarget:Local(name: 'args')])
 	];
 
 	## Field read by a closure through self capture.

@@ -25,7 +25,7 @@ Class of SpecUnitTest is TestDefaultsDi{
 
 	## Full injection: the caller supplies the dependency.
 	Function is testFullInjection(){
-		local DiService is c: (m: Math2:init(), scale: 5);
+		local DiService is c: (m: Math2(), scale: 5);
 		Assert:areEqualInt(25, c:compute(10));
 	}
 }

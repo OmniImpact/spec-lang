@@ -131,10 +131,6 @@ Class of SpecUnitTest is TestArcPrune{
 }
 
 Class is PruneCounter{
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	Int is destroyed: 0;
 
 	replace Function is init(){
@@ -146,10 +142,6 @@ Class is PruneCounter{
 }
 
 Class is CycleBase{
-	merge [[String]] is using: [
-		['base', 'sys', as Conditional()]
-	];
-
 	replace Function is init(){
 	}
 }

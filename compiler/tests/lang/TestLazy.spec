@@ -2,15 +2,20 @@
 #! Tests for compiler-lowered `lazy({ ... })` on local variables, instance fields,
 #! assign-before-read, assign-after-read, concurrent access, and read-only external state.
 
-Class of SpecUnitTest is TestLazy{
+Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly]],
 		['base', 'struct', Array]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:UNUSED_LOCAL, targets: [LintTarget:Local(name: 'unused')])
 	];
 
 	## 1. Unread local lazy binding never executes its initializer.

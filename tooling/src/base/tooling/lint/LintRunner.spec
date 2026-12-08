@@ -29,6 +29,22 @@ Class is LintRunner{
 		linter: Linter();
 	}
 
+	## True when [source] is an intentionally invalid compiler rejection fixture
+	## (marked with `#! expect:` or `#! specunit: helper`).
+	local Function of Boolean is isNegativeFixture(String is source){
+		local Array of String is lines: source:lines();
+		local Int is limit: if({ lines:length() < 12 }, { lines:length() }, { 12 });
+		local Int is i: 0;
+		while { i < limit } {
+			local String is t: lines:get(index: i, default: ''):trim();
+			if { t:startsWith(prefix: '#! expect:') || t:startsWith(prefix: '#! specunit: helper') } then {
+				return true;
+			}
+			i++;
+		}
+		return false;
+	}
+
 	## Recursively collects non-empty `.spec` file paths under [absDir].
 	Function is collectTreeFiles(String is absDir, Array of String is files){
 		local Array of String is entries: Dir:dirList(path: absDir);
@@ -43,7 +59,7 @@ Class is LintRunner{
 				} else {
 					if { name:endsWith(suffix: LintRunner:SPEC_EXT) } then {
 						local String is content: fileRead(path: childAbs, default: '');
-						if { content != '' } then {
+						if { content != '' && !isNegativeFixture(source: content) } then {
 							files:add(item: childAbs);
 						}
 					}

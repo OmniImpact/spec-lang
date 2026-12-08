@@ -1,11 +1,16 @@
 #! SpecUnit sweep (from as_cast_test.spec): the `as` cast operator across
 #! classes, numerics, and base pseudo-types.
 
-Class of SpecUnitTest is TestAsCast{
+Class of SpecUnitTest, SpecLintOverrides is TestAsCast{
 
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:NARROWING_CAST)
 	];
 
 	Function is testUpcastDispatch(){

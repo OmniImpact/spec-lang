@@ -7,12 +7,18 @@
 #! use-after-yield ARC regression (a yielded owned local must stay alive
 #! after the branch).
 
-Class of SpecUnitTest is TestValueYield{
+Class of SpecUnitTest, SpecLintOverrides is TestValueYield{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Output()]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:ENCOURAGE_AS_CONDITIONAL, targets: [LintTarget:Member(name: 'nestedCheck')]),
+		LintOverride(rule: LintRuleId:BOOLEAN_RETURN_IF, targets: [LintTarget:Member(name: 'nestedCheck')])
 	];
 
 	# Guard clause inside a value branch: the mid-body return leaves the

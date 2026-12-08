@@ -10,12 +10,18 @@
 #! the receiver. Each test resets its field up front, so the suite is
 #! order-independent.
 
-Class of SpecUnitTest is TestRuntimeConstructs{
+Class of SpecUnitTest, SpecLintOverrides is TestRuntimeConstructs{
 
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'sys', as Output()]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:ENCOURAGE_AS_CONDITIONAL),
+		LintOverride(rule: LintRuleId:ENCOURAGE_AS_LOOPS)
 	];
 
 	local Int is ticks: 0;
