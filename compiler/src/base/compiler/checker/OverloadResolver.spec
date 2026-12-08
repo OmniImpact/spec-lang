@@ -800,6 +800,9 @@ Class is OverloadResolver{
 			}
 		}
 		if { pSem:isUnion() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) } then { return true; }
+		if { pSem:isFunction() && boundSem:isFunction() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) } then {
+			return true;
+		}
 		if { pT == 'Function' && boundKey == 'Function:Any' } then { return true; }
 		if { isMethodTypeParam(tp: pT, m: m) && !boundSem:isVoid() } then { return true; }
 		return false;

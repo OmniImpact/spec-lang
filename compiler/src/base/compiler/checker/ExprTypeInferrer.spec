@@ -254,23 +254,15 @@ Class is ExprTypeInferrer{
 					},
 					{ segs:length() == 2 && segs:get(index: 1) == 'init' && !tc:isSimpleEnumName(name: root) }: {
 						local SemType is ctorSem: resolveCtorRef(expr: expr, className: root, expected: expected);
-						if { !ctorSem:isEmpty() } then {
-							return ctorSem:toKey();
-						}
+						if { !ctorSem:isEmpty() } then { return ctorSem:toKey(); }
 						rootType: '';
 					},
 					{ segs:length() == 2 && tc:findHeldMethod(className: root, methodName: segs:get(index: 1)):name != '' }: {
 						local SemType is hmSem: resolveMethodRef(
-							expr: expr,
-							recvSem: SemTypes:named(name: root),
-							className: root,
-							methodName: segs:get(index: 1),
-							isHeld: true,
-							expected: expected
+							expr: expr, recvSem: SemTypes:named(name: root),
+							className: root, methodName: segs:get(index: 1), isHeld: true, expected: expected
 						);
-						if { !hmSem:isEmpty() } then {
-							return hmSem:toKey();
-						}
+						if { !hmSem:isEmpty() } then { return hmSem:toKey(); }
 						rootType: '';
 					},
 					{ segs:length() >= 2 }: {
@@ -636,6 +628,31 @@ Class is ExprTypeInferrer{
 		return SemTypes:mapOf(key: firstKeySem, val: firstValSem);
 	}
 
+	## Checks whether a candidate method/constructor signature satisfies an expected typed [Function] signature.
+	local Function of Boolean is candidateMatchesExpectedFn(
+		[SemType] is cParams,
+		Int is reqArity,
+		SemType is cRet,
+		SemType is expected
+	){
+		local [SemType] is expParams: expected:functionParams();
+		local Int is wantArity: expParams:length();
+		if { wantArity < reqArity || wantArity > cParams:length() } then { return false; }
+		if { expected:hasFunctionReturn() } then {
+			if { cRet:isEmpty() || cRet:isVoid() || !tc:isAssignableSem(targetSem: expected:functionReturn(), sourceSem: cRet) } then {
+				return false;
+			}
+		}
+		local Int is pi: 0;
+		while { pi < wantArity } {
+			if { !tc:isAssignableSem(targetSem: cParams:get(index: pi), sourceSem: expParams:get(index: pi)) } then {
+				return false;
+			}
+			pi++;
+		}
+		return true;
+	}
+
 	## Resolves a first-class method reference (`obj:method`, `:method`, `Class:heldMethod`)
 	## against candidate overloads and an optional expected [Function] signature.
 	local Function of SemType is resolveMethodRef(
@@ -656,10 +673,7 @@ Class is ExprTypeInferrer{
 		} else {
 			local Array of String is ownerAcc: Array();
 			OverloadResolver(tc: tc):collectOverloadGroup(
-				className: tc:memberLookupRoot(className: className),
-				methodName: methodName,
-				acc: group,
-				ownerAcc: ownerAcc
+				className: tc:memberLookupRoot(className: className), methodName: methodName, acc: group, ownerAcc: ownerAcc
 			);
 			if { group:length() == 0 } then { return SemTypes:EMPTY; }
 			ownerClsName: ownerAcc:get(index: 0, default: className);
@@ -668,10 +682,6 @@ Class is ExprTypeInferrer{
 		local ClassInfo is recvCls: tc:findClass(name: recvSem:baseName());
 		local [SemType] is recvArgs: recvSem:allArgs();
 		local Boolean is hasExpectedSig: expected:isFunction() && expected:hasFunctionParams();
-		local [SemType] is expParams: if({ hasExpectedSig }, { expected:functionParams() }, { [] });
-		local Boolean is hasExpectedRet: expected:isFunction() && expected:hasFunctionReturn();
-		local SemType is expRet: if({ hasExpectedRet }, { expected:functionReturn() }, { SemTypes:EMPTY });
-
 		local Int is selIdx: -1;
 		local Int is matchCount: 0;
 		local SemType is selRet: SemTypes:EMPTY;
@@ -690,72 +700,36 @@ Class is ExprTypeInferrer{
 				local Parameter is cp: cand:params:get(index: pi);
 				if { !cp:hasDefault } then { reqArity++; }
 				local SemType is rawP: tc:semTypeFromAst(t: cp:paramType);
-				local SemType is subP: if({ recvArgs:length() > 0 && recvCls:name != '' }, {
+				cParams:push(item: if({ recvArgs:length() > 0 && recvCls:name != '' }, {
 					tc:substituteSemType(rawSem: rawP, cls: recvCls, typeArgs: recvArgs)
-				}, { rawP });
-				cParams:push(item: subP);
+				}, { rawP }));
 			}
-			local Int is totalArity: cParams:length();
-			if { hasExpectedSig } then {
-				local Int is wantArity: expParams:length();
-				local Boolean is ok: wantArity >= reqArity && wantArity <= totalArity;
-				if { ok && hasExpectedRet } then {
-					if { cRet:isEmpty() || cRet:isVoid() || !tc:isAssignableSem(targetSem: expRet, sourceSem: cRet) } then {
-						ok: false;
-					}
-				}
-				local Int is pi: 0;
-				while { ok && pi < wantArity } {
-					if { !tc:isAssignableSem(targetSem: cParams:get(index: pi), sourceSem: expParams:get(index: pi)) } then {
-						ok: false;
-					}
-					pi++;
-				}
-				if { ok } then {
-					matchCount++;
-					selIdx: gi;
-					selRet: cRet;
-					local [SemType] is boundPs: [];
-					times wantArity { (Int is bi)
-						boundPs:push(item: cParams:get(index: bi));
-					}
-					selParams: boundPs;
-					selBoundArity: wantArity;
-				}
-			} else {
+			if { !hasExpectedSig || candidateMatchesExpectedFn(cParams: cParams, reqArity: reqArity, cRet: cRet, expected: expected) } then {
 				matchCount++;
 				selIdx: gi;
 				selRet: cRet;
-				selParams: cParams;
-				selBoundArity: totalArity;
+				selBoundArity: if({ hasExpectedSig }, { expected:functionParams():length() }, { cParams:length() });
+				local [SemType] is boundPs: [];
+				times selBoundArity { (Int is bi) boundPs:push(item: cParams:get(index: bi)); }
+				selParams: boundPs;
 			}
 		}
 
 		if { matchCount == 0 } then {
-			tc:addError(
-				line: tc:currentLine,
-				msg: "No overload of '{{className}}:{{methodName}}' matches expected signature '{{expected:toDisplayString()}}'."
-			);
+			tc:addError(line: tc:currentLine, msg: "No overload of '{{className}}:{{methodName}}' matches expected signature '{{expected:toDisplayString()}}'.");
 			return SemTypes:BARE_FN;
 		}
 		if { matchCount > 1 } then {
-			if { hasExpectedSig } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Ambiguous method reference '{{className}}:{{methodName}}' for expected signature '{{expected:toDisplayString()}}'."
-				);
-			} else {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Method '{{className}}:{{methodName}}' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
-				);
-			}
+			local String is mMsg: if({ hasExpectedSig }, {
+				"Ambiguous method reference '{{className}}:{{methodName}}' for expected signature '{{expected:toDisplayString()}}'."
+			}, {
+				"Method '{{className}}:{{methodName}}' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
+			});
+			tc:addError(line: tc:currentLine, msg: mMsg);
 			return SemTypes:BARE_FN;
 		}
 
-		local Member is chosen: group:get(index: selIdx);
-		tc:checkMemberVisibility(ownerClass: ownerClsName, member: chosen, memberName: methodName);
-
+		tc:checkMemberVisibility(ownerClass: ownerClsName, member: group:get(index: selIdx), memberName: methodName);
 		expr:methodRefOwner: ownerClsName;
 		expr:methodRefName: methodName;
 		expr:methodRefOverload: selIdx;
@@ -783,34 +757,16 @@ Class is ExprTypeInferrer{
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
 		OverloadResolver(tc: tc):collectOverloadGroup(
-			className: tc:memberLookupRoot(className: className),
-			methodName: 'init',
-			acc: group,
-			ownerAcc: ownerAcc
+			className: tc:memberLookupRoot(className: className), methodName: 'init', acc: group, ownerAcc: ownerAcc
 		);
 
 		local Boolean is hasExpectedSig: expected:isFunction() && expected:hasFunctionParams();
-		local [SemType] is expParams: if({ hasExpectedSig }, { expected:functionParams() }, { [] });
-		local Boolean is hasExpectedRet: expected:isFunction() && expected:hasFunctionReturn();
-		local SemType is expRet: if({ hasExpectedRet }, { expected:functionReturn() }, { SemTypes:EMPTY });
-
-		# Implicit 0-arg default constructor when no explicit `init` is declared
-		# (or only the implicit root `Class:init` variadic stub was found).
 		local Boolean is isImplicitCtor: group:length() == 0
 			|| (ownerAcc:length() > 0 && tc:isImplicitRootClass(name: ownerAcc:get(index: 0, default: '')));
 		if { isImplicitCtor } then {
-			if { hasExpectedSig && expParams:length() != 0 } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
-				);
-				return SemTypes:BARE_FN;
-			}
-			if { hasExpectedRet && !tc:isAssignableSem(targetSem: expRet, sourceSem: retSem) } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
-				);
+			local [SemType] is emptyPs: [];
+			if { hasExpectedSig && !candidateMatchesExpectedFn(cParams: emptyPs, reqArity: 0, cRet: retSem, expected: expected) } then {
+				tc:addError(line: tc:currentLine, msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'.");
 				return SemTypes:BARE_FN;
 			}
 			expr:methodRefOwner: className;
@@ -819,7 +775,7 @@ Class is ExprTypeInferrer{
 			expr:methodRefIsHeld: true;
 			expr:methodRefIsCtor: true;
 			expr:methodRefBoundArity: 0;
-			return SemTypes:fnSig(ret: retSem, fnParams: []);
+			return SemTypes:fnSig(ret: retSem, fnParams: emptyPs);
 		}
 
 		local Int is selIdx: -1;
@@ -837,62 +793,31 @@ Class is ExprTypeInferrer{
 				if { !cp:hasDefault } then { reqArity++; }
 				cParams:push(item: tc:semTypeFromAst(t: cp:paramType));
 			}
-			local Int is totalArity: cParams:length();
-			if { hasExpectedSig } then {
-				local Int is wantArity: expParams:length();
-				local Boolean is ok: wantArity >= reqArity && wantArity <= totalArity;
-				if { ok && hasExpectedRet && !tc:isAssignableSem(targetSem: expRet, sourceSem: retSem) } then {
-					ok: false;
-				}
-				local Int is pi: 0;
-				while { ok && pi < wantArity } {
-					if { !tc:isAssignableSem(targetSem: cParams:get(index: pi), sourceSem: expParams:get(index: pi)) } then {
-						ok: false;
-					}
-					pi++;
-				}
-				if { ok } then {
-					matchCount++;
-					selIdx: gi;
-					local [SemType] is boundPs: [];
-					times wantArity { (Int is bi)
-						boundPs:push(item: cParams:get(index: bi));
-					}
-					selParams: boundPs;
-					selBoundArity: wantArity;
-				}
-			} else {
+			if { !hasExpectedSig || candidateMatchesExpectedFn(cParams: cParams, reqArity: reqArity, cRet: retSem, expected: expected) } then {
 				matchCount++;
 				selIdx: gi;
-				selParams: cParams;
-				selBoundArity: totalArity;
+				selBoundArity: if({ hasExpectedSig }, { expected:functionParams():length() }, { cParams:length() });
+				local [SemType] is boundPs: [];
+				times selBoundArity { (Int is bi) boundPs:push(item: cParams:get(index: bi)); }
+				selParams: boundPs;
 			}
 		}
 
 		if { matchCount == 0 } then {
-			tc:addError(
-				line: tc:currentLine,
-				msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'."
-			);
+			tc:addError(line: tc:currentLine, msg: "No constructor of '{{className}}' matches expected signature '{{expected:toDisplayString()}}'.");
 			return SemTypes:BARE_FN;
 		}
 		if { matchCount > 1 } then {
-			if { hasExpectedSig } then {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Ambiguous constructor reference '{{className}}:init' for expected signature '{{expected:toDisplayString()}}'."
-				);
-			} else {
-				tc:addError(
-					line: tc:currentLine,
-					msg: "Constructor '{{className}}:init' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
-				);
-			}
+			local String is cMsg: if({ hasExpectedSig }, {
+				"Ambiguous constructor reference '{{className}}:init' for expected signature '{{expected:toDisplayString()}}'."
+			}, {
+				"Constructor '{{className}}:init' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
+			});
+			tc:addError(line: tc:currentLine, msg: cMsg);
 			return SemTypes:BARE_FN;
 		}
 
-		local Member is chosen: group:get(index: selIdx);
-		tc:checkMemberVisibility(ownerClass: ownerClsName, member: chosen, memberName: 'init');
+		tc:checkMemberVisibility(ownerClass: ownerClsName, member: group:get(index: selIdx), memberName: 'init');
 		expr:methodRefOwner: className;
 		expr:methodRefName: 'init';
 		expr:methodRefOverload: selIdx;
@@ -902,7 +827,12 @@ Class is ExprTypeInferrer{
 		return SemTypes:fnSig(ret: retSem, fnParams: selParams);
 	}
 
-	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
+	Function of SemType is inferFieldAccessExpr(
+		Expression is target,
+		String is fName,
+		Expression is expr: Expression:Unknown,
+		SemType is expected: SemTypes:EMPTY
+	){
 		local SemType is leftSem: inferExpressionType(expr: target);
 		if { leftSem:isUnion() } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot access member '{{fName}}' on union type '{{leftSem:toDisplayString()}}'; narrow it first.");

@@ -422,6 +422,9 @@ Class is TypeChecker{
 		local SemType is retSem: SemTypes:EMPTY;
 		if { closeIdx + 3 <= s:length() && s:substring(start: closeIdx + 1, end: closeIdx + 3) == '->' } then {
 			local String is retStr: s:substring(start: closeIdx + 3, end: s:length()):trim();
+			if { retStr:startsWith(prefix: '(') && retStr:endsWith(suffix: ')') } then {
+				retStr: retStr:substring(start: 1, end: retStr:length() - 1):trim();
+			}
 			if { retStr != '' } then {
 				retSem: :parseSemType(s: retStr);
 			}

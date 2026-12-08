@@ -623,7 +623,9 @@ Enum is SemType {
 				});
 				local String is baseFn: "Function({{pkeys:join(separator: ',')}})";
 				if({ ret:isEmpty() || ret:isVoid() }, { return baseFn:intern(); });
-				return "{{baseFn}}->{{ret:toKey()}}":intern();
+				local String is rk: ret:toKey();
+				if({ ret:isUnion() }, { rk: "({{rk}})"; });
+				return "{{baseFn}}->{{rk}}":intern();
 			},
 			SemType:Named: local Function of String([String] is path, [SemType] is params){
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
