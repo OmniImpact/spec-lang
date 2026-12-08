@@ -7,9 +7,12 @@
 
 Class of SpecUnitTest is TestClosureArity{
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	Function is invokeWithOne(Function is cb, Int is x){
 		cb(x);

@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestWebSocketAndFtpClient{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'struct', Array],
 		['base', 'math', 'crypto', as Sha1()],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestWebSocketAndFtpClient{
 		['base', 'sys', as Uri()],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testSha1AndWebSocketLoopback(){
 		# RFC 3174 SHA-1("abc") starts with a9 99 3e 36

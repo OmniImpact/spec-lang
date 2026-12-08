@@ -7,9 +7,11 @@
 Class of SpecUnitTest is TestVisibility{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testPublicExternalCallAndVirtualOverride(){
 		local VisBase is base: ();

@@ -5,11 +5,14 @@
 Class of SpecUnitTest is TestFlexibleMap{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testIntKeysAndGrowth(){
 		local Map[Int, String] is m: [1: 'one', 2: 'two'];

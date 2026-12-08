@@ -2,9 +2,12 @@
 
 Class of SpecUnitTest is TestUdp{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'net', [Socket, UdpSocket, UdpPacket]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testUdpLoopbackAndLocalPort(){
 		local UdpSocket is srv: UdpSocket():bind(host: '127.0.0.1', port: 0);

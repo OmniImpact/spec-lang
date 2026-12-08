@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestTheoEditor{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, Frame]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
@@ -11,6 +11,9 @@ Class of SpecUnitTest is TestTheoEditor{
 		['theoedit', 'vm', [EditorViewModel, FileManagerViewModel]],
 		['theoedit', 'view', [EditorFrame, FileManagerFrame]]
 	];
+
+	replace [Str] is testGroup: ['examples', 'theoedit'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function is wireEditorFocus(EditorFrame is frame){
 		frame:editorFocus:bindOwner(handler: local Function(Any is _t){

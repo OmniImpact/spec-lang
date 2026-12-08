@@ -2,12 +2,15 @@
 
 Class of SpecUnitTest is TestSuitLayers{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'suit', [SuitCanvas, InputEvent]],
 		['base', 'suit', [InputQueue, LayerBuffer, LayerCompositor, SuitApp]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'layout'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testInputQueueFifoAndDrain(){
 		local InputQueue is q: ();

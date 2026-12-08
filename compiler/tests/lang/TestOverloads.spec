@@ -5,12 +5,14 @@
 Class of SpecUnitTest is TestOverloads{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		# IV.6 strictness: the plain form grants construction; the as-form
 		# grants the bare function calls (twice).
 		['ovl', 'lib', as Over()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testTwiceIntOverload(){
 		local Int is i1: Over:twice(21);

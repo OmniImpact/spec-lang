@@ -6,13 +6,16 @@
 Class of SpecUnitTest is TestFileAsync{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', Result],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'sys', FileError],
 		['base', 'sys', as File()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Background write inside ThreadScope returns Ok with the full byte count.
 	Function is testWriteAsyncResult(){

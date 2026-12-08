@@ -7,10 +7,13 @@
 Class of SpecUnitTest is TestHeldResolver{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Introspection()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testDeclaredHeldWinsOverHook(){
 		Assert:areEqualString('declared', HeldRegistry:known);

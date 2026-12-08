@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestSpecServ{
 	replace [String] is namespace: ['specserv', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'net', [as Socket()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestSpecServ{
 		['specserv', 'vm', SpecServViewModel],
 		['specserv', 'view', SpecServFrame]
 	];
+
+	replace [Str] is testGroup: ['examples', 'specserv'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of String is httpGet(Int is port, String is path){
 		local Socket is sock: connect(host: '127.0.0.1', port: port, timeoutMs: 5000);

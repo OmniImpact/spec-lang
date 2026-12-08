@@ -2,11 +2,14 @@
 
 Class of SpecUnitTest is TestMatrix{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'math', Matrix],
 		['base', 'math', Vector],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testElementwiseAndNewSimdIntrinsics(){
 		# 3 x 5 = 15 elements (3 * 4 SIMD + 3 scalar tail)

@@ -6,9 +6,12 @@
 Class of SpecUnitTest is TestGrouping{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testMIAssemblyExposesBothParents(){
 		local Calc is calc: ();

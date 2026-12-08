@@ -7,13 +7,15 @@
 Class of SpecUnitTest is TestWhileLoop{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'iterator'],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	# Case 1: While loop with local variables and auto-return
 	Function is testScopedVarsNamedArgs(){

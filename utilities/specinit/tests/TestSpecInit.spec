@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestSpecInit{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'data', as Json()],
 		['base', 'sys', as File()],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestSpecInit{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Uri()]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'specinit'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	local Function of String is dirOf(String is path){
 		local String is dp: Uri:fromFilePath(filePath: path):dirPath();

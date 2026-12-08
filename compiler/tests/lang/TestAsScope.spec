@@ -6,10 +6,13 @@
 Class of SpecUnitTest is TestAsScope{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is withResource(String is name, Array of String is log, Function is block){
 		log:add(item: 'open:' . name);

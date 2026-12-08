@@ -6,11 +6,14 @@
 Class of SpecUnitTest is TestContainerMethods{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Case 1: Array:slice extracts subarrays and clamps bounds.
 	Function is testSlice(){

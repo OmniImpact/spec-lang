@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestLlvmSmoke{
 	replace [String] is namespace: ['testllvm'];
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'lexer', Token],
@@ -23,6 +23,9 @@ Class of SpecUnitTest is TestLlvmSmoke{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'codegen'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testClangToolchainAvailable(){
 		local Int is rc: Process:execute(command: 'clang', args: Array(['--version']));

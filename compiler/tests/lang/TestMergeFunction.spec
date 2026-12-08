@@ -7,9 +7,11 @@
 Class of SpecUnitTest is TestMergeFunction{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testChainedForwardWithAdaptation(){
 		# Chained forward with adaptation: (1+100)+2 = 103.

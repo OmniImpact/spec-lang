@@ -20,10 +20,12 @@
 Class of SpecUnitTest is TestRegressionMethodResolution{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	## Case 1 (the regression): a user class with its own get() method
 	## must dispatch to the user method, not spec_array_get.

@@ -6,10 +6,13 @@
 Class of SpecUnitTest is TestGenericFunction{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function of Boolean is runPredicate(Function[String, Boolean] is predicate, String is input){
 		return true;

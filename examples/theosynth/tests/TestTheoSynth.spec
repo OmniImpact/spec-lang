@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestTheoSynth{
 	replace [String] is namespace: ['theosynth', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', '*'],
 		['base', 'struct', List],
 		['theosynth', 'model', [Waveform, Instrument, InstrumentRegistry, SynthEngine]],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestTheoSynth{
 		['theosynth', 'vm', SynthViewModel],
 		['theosynth', 'view', SynthFrame]
 	];
+
+	replace [Str] is testGroup: ['examples', 'theosynth'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testWaveformsAndPcmSynthesis(){
 		local SynthEngine is eng: ();

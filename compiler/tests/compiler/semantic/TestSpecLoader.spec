@@ -5,12 +5,15 @@ Class of SpecUnitTest is TestSpecLoader{
 	replace [String] is namespace: ['test'];
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'sys', as File()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'semantic'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function of String is sampleAppSource(){
 		return "Class is Greeter{

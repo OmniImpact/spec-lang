@@ -7,9 +7,12 @@
 Class of SpecUnitTest is TestEnhancedEnum {
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testSharedFieldDefaults(){
 		local Expr is num: Expr:Number(val: 42);

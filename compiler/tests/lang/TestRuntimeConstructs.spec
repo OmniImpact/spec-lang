@@ -13,11 +13,13 @@
 Class of SpecUnitTest, SpecLintOverrides is TestRuntimeConstructs{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:ENCOURAGE_AS_CONDITIONAL),

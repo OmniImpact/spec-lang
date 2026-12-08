@@ -15,11 +15,13 @@ Enum is TryProbeKind{
 Class of SpecUnitTest is TestTryGuard{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Defer()],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testSuccessYieldsBodyValue(){
 		local String is v: try(

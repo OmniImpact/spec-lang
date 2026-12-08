@@ -2,11 +2,14 @@
 
 Class of SpecUnitTest is TestSignalEmitters{
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'signal', [TextEmitter, TextCollector, IntEmitter, IntCollector, FloatEmitter, BoolEmitter, BoolCollector, EnumEmitter, EnumCollector, ListEmitter, SignalBag]],
 		['base', 'suit', 'layout', Axis]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'signal'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testTextEmitterReplayAndEmit(){
 		local TextEmitter is e: (initial: 'init', replay: 2);

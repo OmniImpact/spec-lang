@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 	replace [String] is namespace: ['suithelloworld', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'suit', SuitApp],
 		['base', 'suit', 'layout', Node],
 		['base', 'stitch', Button],
@@ -13,6 +13,9 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		['suithelloworld', 'view', ClickCounterView],
 		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
+
+	replace [Str] is testGroup: ['examples', 'suithelloworld'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testModelDefaultsToZero(){
 		local ClickCounterModel is model: ();

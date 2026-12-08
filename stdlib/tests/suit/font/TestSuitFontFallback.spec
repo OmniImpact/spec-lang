@@ -2,10 +2,13 @@
 
 Class of SpecUnitTest is TestSuitFontFallback{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'sys', Font]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'font'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testEmojiFallbackRendersNonTofuPixels(){
 		local Font is f: ();

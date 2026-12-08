@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestSpecParser{
 	replace [String] is namespace: ['test'];
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', [Expression, Statement, ClassInfo, Member, ProgramNode, Type]],
@@ -13,6 +13,9 @@ Class of SpecUnitTest is TestSpecParser{
 		['base', 'compiler', 'lexer', Token],
 		['base', 'compiler', Error]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'parser'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## Tokenizes and parses a source string.
 	##

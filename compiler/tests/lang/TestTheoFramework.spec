@@ -4,10 +4,13 @@ Class of SpecUnitTest is TestTheoFramework{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', '*'],
 		['base', 'sys', Parallel]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testBlitRgbAndPixelCanvas(){
 		local PixelCanvas is canvas: ();

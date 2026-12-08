@@ -6,11 +6,14 @@
 Class of SpecUnitTest is TestEnumWhen{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testInlineIfElse(){
 		local Int is score: 85;

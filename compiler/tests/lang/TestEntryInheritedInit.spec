@@ -15,9 +15,12 @@ Class of SpecUnitTest is EntryBaseChain{
 Class of EntryBaseChain is TestEntryInheritedInit{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	Function is testInheritedEntryConstructed(){
 		Assert:areEqualInt(1, SpecUnitTest:entryStamped:length());

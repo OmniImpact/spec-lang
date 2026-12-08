@@ -6,9 +6,12 @@
 Class of SpecUnitTest is TestHeredoc{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Case 1: raw heredoc — escapes stay literal, quotes are free.
 	Function is testRawHeredocKeepsEscapesLiteral(){

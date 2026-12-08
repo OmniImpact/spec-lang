@@ -2,11 +2,14 @@
 
 Class of SpecUnitTest is TestCollections{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', [Array, HashSet, Deque, PriorityQueue]],
 		['base', 'struct', as Sort()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testHashSetOperations(){
 		local HashSet of String is a: ();

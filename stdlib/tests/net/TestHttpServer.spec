@@ -2,13 +2,16 @@
 
 Class of SpecUnitTest is TestHttpServer{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', [Result, SpecError]],
 		['base', 'struct', Array],
 		['base', 'net', [Http, HttpError, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Shared]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testHttpServerGetPostAndTraversalGuard(){
 		local HttpServer is srv: (timeoutMs: 5000);

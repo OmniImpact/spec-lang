@@ -6,10 +6,13 @@
 Class of SpecUnitTest is TestDefaultsDi{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['dimath', Math2]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## Omitted arguments: both defaults auto-instantiate/apply.
 	Function is testOmittedDefaults(){

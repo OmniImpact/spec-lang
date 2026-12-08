@@ -5,13 +5,16 @@
 Class of SpecUnitTest is TestPhase6Loader{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'iterator'],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'sys', as Output()],
 		['base', 'compiler', 'ast', ProgramNode]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'semantic'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	# 1. Single file / hello world: the load itself exercises package
 	# resolution — the hello program's array-form using pulled the io

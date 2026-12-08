@@ -2,10 +2,12 @@
 
 Class of SpecUnitTest is TestOsDispatch{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Process()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testExplicitDispatch(){
 		local SampleOsGreeting is g: ();

@@ -4,13 +4,16 @@ Class of SpecUnitTest is TestSuitShowcase{
 	replace [String] is namespace: ['suitshowcase', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', SuitApp],
 		['suitshowcase', 'util', ShowcaseRoute],
 		['suitshowcase', 'viewmodel', [ShowcaseViewModel, AboutViewModel]],
 		['suitshowcase', 'view', ShowcaseView]
 	];
+
+	replace [Str] is testGroup: ['examples', 'suitshowcase'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testShowcaseRoutes(){
 		Assert:areEqualInt(18, ShowcaseRoute:all():length());

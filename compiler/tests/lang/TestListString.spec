@@ -7,10 +7,13 @@
 Class of SpecUnitTest is TestListString{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', List]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Case 1: string literal constructs.
 	Function is testStringLiteralConstructs(){

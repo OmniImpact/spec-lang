@@ -4,13 +4,16 @@ Class of SpecUnitTest is TestTheoFractal{
 	replace [String] is namespace: ['theofractal', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', '*'],
 		['theofractal', 'model', ColorTheme],
 		['theofractal', 'util', [as ColorPalette(), FractalStrings]],
 		['theofractal', 'vm', ExplorerViewModel],
 		['theofractal', 'view', ExplorerFrame]
 	];
+
+	replace [Str] is testGroup: ['examples', 'theofractal'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testInitialEmptyState(){
 		local ExplorerViewModel is vm: ();

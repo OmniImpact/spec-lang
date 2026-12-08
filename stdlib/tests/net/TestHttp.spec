@@ -3,7 +3,7 @@
 
 Class of SpecUnitTest is TestHttp{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', [Result, SpecError]],
 		['base', 'net', [HttpError, Url, HttpResponse, Socket]],
@@ -11,6 +11,9 @@ Class of SpecUnitTest is TestHttp{
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Process()]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testUrlParseAndResolve(){
 		local Url is u: Url:parse(raw: 'https://api.weather.gov/gridpoints/RAH/74,58/forecast?units=us#top');

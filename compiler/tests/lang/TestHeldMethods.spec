@@ -6,9 +6,12 @@
 Class of SpecUnitTest is TestHeldMethods{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testHeldDispatch(){
 		Assert:areEqualInt(21, HeldMath:triple(n: 7));

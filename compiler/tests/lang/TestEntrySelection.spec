@@ -5,9 +5,12 @@
 Class of SpecUnitTest is TestEntrySelection{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## A root class with NO init anywhere on its lattice compiles and runs.
 	Function is testEntryNoInit(){

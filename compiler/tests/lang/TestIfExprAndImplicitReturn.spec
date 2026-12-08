@@ -4,10 +4,13 @@ Class of SpecUnitTest is TestIfExprAndImplicitReturn{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'math', Vector],
 		['base', 'sys', as Mem()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	local Function of Float is acceptFloat(Float is v){
 		v * 2.0

@@ -5,14 +5,16 @@
 Class of SpecUnitTest is TestPhase1{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'sys'],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	# 1. String inspection primitives
 	Function is testStringInspection(){

@@ -5,9 +5,12 @@
 Class of SpecUnitTest is TestCasesMatch{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testValueMatchOverEnum(){
 		local MachineState is s: MachineState:running;

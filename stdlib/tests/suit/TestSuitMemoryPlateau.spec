@@ -4,7 +4,7 @@
 
 Class of SpecUnitTest is TestSuitMemoryPlateau{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Mem()],
@@ -19,6 +19,9 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 		['base', 'scrap', [Label, Button, Panel, ScrollView, Slider, Checkbox, DecoratedTextInput, ColorDropdown, TabContainer, TabEdge, Icon, Badge]],
 		['base', 'wardrobe', [MaterialEditor, MaterialSwatch, TextStylesEditor]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'memory'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	## Flipping a lazy NavStack through nested widget pages (including cyclic
 	## closures, tinted SVGs, and MaterialEditor / TextStylesEditor) must plateau

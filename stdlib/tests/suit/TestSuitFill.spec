@@ -2,12 +2,15 @@
 
 Class of SpecUnitTest is TestSuitFill{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', [Array, Map]],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, FillStyle, FillMode, DrawContext, StrokeStyle]],
 		['base', 'suit', [Fill, FillPropKind, FillPropSpec, ColorFill, PatternFill, Material, MaterialBackground, MaterialEdge, MaterialLayer]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'fill'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testColorFillSchemaAndRange(){
 		local ColorFill is cf: ();

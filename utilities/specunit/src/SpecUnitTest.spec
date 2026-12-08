@@ -24,10 +24,18 @@ Class is SpecUnitTest{
 	replace [String] is namespace: ['specunit'];
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitRunner],
+		['specunit', [SpecUnitRunner, TestScope]],
 		['base', 'core', SpecError],
 		['base', 'sys', as Introspection()]
 	];
+
+	## Hierarchical group path for this test suite (e.g. `['compiler', 'parser']`).
+	## Subclasses override with `replace [Str] is testGroup: [...];`.
+	[Str] is testGroup: [];
+
+	## Execution scope level for this suite (SURFACE .. DEEP).
+	## Subclasses override with `replace TestScope is testScope: TestScope:...;`.
+	TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Stamped by the argv-Map entry init before any test runs (held
 	## arrays are the sanctioned mutable held shape — the reference is

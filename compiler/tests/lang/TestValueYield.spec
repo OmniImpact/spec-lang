@@ -10,11 +10,13 @@
 Class of SpecUnitTest, SpecLintOverrides is TestValueYield{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:ENCOURAGE_AS_CONDITIONAL, targets: [LintTarget:Member(name: 'nestedCheck')]),

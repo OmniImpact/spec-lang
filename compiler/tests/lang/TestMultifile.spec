@@ -6,14 +6,16 @@
 Class of SpecUnitTest is TestMultifile{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'math'],
 		['base', 'iterator'],
 		['base', 'math', as Math()],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	# Declared variable initialized to empty, reassigned before use
 	local String is title: '';

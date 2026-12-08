@@ -3,10 +3,13 @@
 Class of SpecUnitTest is TestBox{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', Box]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is incrementBox(Box of Int is b){
 		local Int is current: b:get();

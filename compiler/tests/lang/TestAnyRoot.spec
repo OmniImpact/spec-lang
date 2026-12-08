@@ -8,9 +8,12 @@
 Class of SpecUnitTest is TestAnyRoot{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testDefaultToString(){
 		# The Class root's default rendering is the documented

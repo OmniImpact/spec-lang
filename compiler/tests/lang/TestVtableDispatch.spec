@@ -6,9 +6,11 @@
 Class of SpecUnitTest is TestVtableDispatch{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	Function is testLayoutAllLevelsIntact(){
 		# Struct fields are laid out bases-first: every level round-trips.

@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestSpecTerm{
 	replace [String] is namespace: ['specterm', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', Pty],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
@@ -18,6 +18,9 @@ Class of SpecUnitTest is TestSpecTerm{
 		['specterm', 'viewmodel', TerminalViewModel],
 		['specterm', 'view', [TerminalView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
 	];
+
+	replace [Str] is testGroup: ['examples', 'specterm'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Verifies TerminalBuffer writing, wrapping, scrollback, erase, and resize.
 	Function is testTerminalBufferWrapScrollAndResize(){

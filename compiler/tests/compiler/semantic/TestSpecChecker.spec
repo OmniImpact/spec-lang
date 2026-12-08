@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestSpecChecker{
 	replace [String] is namespace: ['test'];
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'checker', TypeChecker],
 		['base', 'compiler', 'checker', TypeError],
@@ -18,6 +18,9 @@ Class of SpecUnitTest is TestSpecChecker{
 		['base', 'struct', Array],
 		['base', 'sys', as File()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'semantic'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Parses and checks a source, returning the error messages.
 	##

@@ -4,12 +4,15 @@ Class of SpecUnitTest is TestSuitShape3D{
 	replace [String] is namespace: ['suitshape3d', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'suit', SuitApp],
 		['suitshape3d', 'model', Shape3DModel],
 		['suitshape3d', 'viewmodel', Shape3DViewModel],
 		['suitshape3d', 'view', Shape3DView]
 	];
+
+	replace [Str] is testGroup: ['examples', 'suitshape3d'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testModelDefaultsAndAutoInit(){
 		local Shape3DModel is def: ();

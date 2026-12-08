@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestFtpServer{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'struct', Array],
 		['base', 'net', [Socket, FtpServer]],
@@ -13,17 +13,8 @@ Class of SpecUnitTest is TestFtpServer{
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
 
-	local Function of Int is parsePasvPort(String is reply){
-		local Int is lp: reply:indexOf(search: '(', default: -1);
-		local Int is rp: reply:indexOf(search: ')', default: -1);
-		if { lp < 0 || rp <= lp } then { return -1; }
-		local String is inside: reply:substring(start: lp + 1, end: rp);
-		local Array of String is parts: inside:split(delimiter: ',');
-		if { parts:length() < 6 } then { return -1; }
-		local Int is p1: parts:get(index: 4, default: '0'):parseInt(default: 0);
-		local Int is p2: parts:get(index: 5, default: '0'):parseInt(default: 0);
-		return p1 * 256 + p2;
-	}
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testFtpAuthPasvStorRetrListDeleAndJail(){
 		local String is root: "{{Uri:systemTempDir()}}/spec_ftp_test_{{Process:getPid()}}";
@@ -50,6 +41,18 @@ Class of SpecUnitTest is TestFtpServer{
 					roSrv:get():serveOne();
 				});
 				scope:spawn(task: local Function(){
+					local Function of Int is parsePasvPort: local Function of Int(String is reply){
+						local Int is lp: reply:indexOf(search: '(', default: -1);
+						local Int is rp: reply:indexOf(search: ')', default: -1);
+						if { lp < 0 || rp <= lp } then { return -1; }
+						local String is inside: reply:substring(start: lp + 1, end: rp);
+						local Array of String is parts: inside:split(delimiter: ',');
+						if { parts:length() < 6 } then { return -1; }
+						local Int is p1: parts:get(index: 4, default: '0'):parseInt(default: 0);
+						local Int is p2: parts:get(index: 5, default: '0'):parseInt(default: 0);
+						return p1 * 256 + p2;
+					};
+
 					local Socket is c: Socket():connect(host: '127.0.0.1', port: port, timeoutMs: 5000);
 					c:setTimeout(timeoutMs: 5000);
 					local String is greet: c:receiveString(maxBytes: 1024);
@@ -76,7 +79,7 @@ Class of SpecUnitTest is TestFtpServer{
 					# PASV + STOR upload
 					c:sendString(text: "PASV\r\n");
 					local String is pasv1: c:receiveString(maxBytes: 1024);
-					local Int is dp1: :parsePasvPort(reply: pasv1);
+					local Int is dp1: parsePasvPort(reply: pasv1);
 					c:sendString(text: "STOR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d1: Socket():connect(host: '127.0.0.1', port: dp1, timeoutMs: 5000);
@@ -91,7 +94,7 @@ Class of SpecUnitTest is TestFtpServer{
 
 					# PASV + LIST
 					c:sendString(text: "PASV\r\n");
-					local Int is dp2: :parsePasvPort(reply: c:receiveString(maxBytes: 1024));
+					local Int is dp2: parsePasvPort(reply: c:receiveString(maxBytes: 1024));
 					c:sendString(text: "LIST\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d2: Socket():connect(host: '127.0.0.1', port: dp2, timeoutMs: 5000);
@@ -101,7 +104,7 @@ Class of SpecUnitTest is TestFtpServer{
 
 					# PASV + RETR
 					c:sendString(text: "PASV\r\n");
-					local Int is dp3: :parsePasvPort(reply: c:receiveString(maxBytes: 1024));
+					local Int is dp3: parsePasvPort(reply: c:receiveString(maxBytes: 1024));
 					c:sendString(text: "RETR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d3: Socket():connect(host: '127.0.0.1', port: dp3, timeoutMs: 5000);

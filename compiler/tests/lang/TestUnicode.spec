@@ -5,8 +5,7 @@
 Class of SpecUnitTest is TestUnicode{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', Str],
 		['base', 'unicode', as Unicode()],
 		['base', 'cleo', as CleoText()],
@@ -14,6 +13,9 @@ Class of SpecUnitTest is TestUnicode{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## 1. Buf -> Str -> String hierarchy, Str fast path, and UTF-8 safety/recovery.
 	Function is testStrHierarchyAndUtf8Safety(){

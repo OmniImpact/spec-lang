@@ -2,9 +2,12 @@
 
 Class of SpecUnitTest is TestTrees{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', [Array, TreeMap, TreeSet, TreeNode, Tree]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testTreeMapInsertSearchRemoveAndGrowth(){
 		local TreeMap[Int, String] is tm: ();

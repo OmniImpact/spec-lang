@@ -60,6 +60,7 @@ Class is WorkItem{
 	String is inlineSource: '';
 	Int is expectedTests: 1;
 	Int is priorityPosition: 0;
+	Int is scopeLevel: 2;
 
 	replace Function is init(
 		String is itemPath,
@@ -67,7 +68,8 @@ Class is WorkItem{
 		[String] is itemExpect,
 		String is source: '',
 		Int is expectedTests: 1,
-		Int is priorityPosition: 0
+		Int is priorityPosition: 0,
+		Int is scopeLevel: 2
 	){
 		path: itemPath;
 		kind: itemKind;
@@ -75,6 +77,7 @@ Class is WorkItem{
 		inlineSource: source;
 		:expectedTests: expectedTests;
 		:priorityPosition: priorityPosition;
+		:scopeLevel: scopeLevel;
 	}
 }
 
@@ -350,6 +353,7 @@ Class is SpecTestRegistry{
 		['base', 'sys', as Parallel()]
 	];
 
+	held Array of WorkItem is allItems: Array();
 	held Array of WorkItem is queue: Array();
 	held Array of ReadyRunItem is readyRuns: Array();
 	held Array of SuiteResult is results: Array();
@@ -357,6 +361,17 @@ Class is SpecTestRegistry{
 	held Array of Int is nextIdxRef: Array([0]);
 	held Array of Int is inFlightCompilesRef: Array([0]);
 	held Array of SpecTestUi is uiHolder: Array();
+
+	held Function is startWave(Array of WorkItem is waveItems){
+		SpecTestRegistry:queue:clear();
+		SpecTestRegistry:readyRuns:clear();
+		SpecTestRegistry:nextIdxRef:set(index: 0, item: 0);
+		SpecTestRegistry:inFlightCompilesRef:set(index: 0, item: 0);
+		SpecTestRegistry:uiHolder:clear();
+		waveItems:each(action: local Function(WorkItem is wi){
+			SpecTestRegistry:queue:add(item: wi);
+		});
+	}
 
 	held Function is setupUi(
 		Cleo is ui,
@@ -549,6 +564,39 @@ Class is SpecUnit{
 	}
 
 	local String is timeoutTool: '';
+	local Int is maxScopeLevel: 4;
+	local String is groupFilter: '';
+
+	local Function of Int is parseScopeArg(String is raw){
+		local String is low: raw:trim():toLower();
+		if { low == '' || low == 'deep' } then { return 4; }
+		if { low == 'surface' } then { return 0; }
+		if { low == 'structure' } then { return 1; }
+		if { low == 'behavior' } then { return 2; }
+		if { low == 'stress' } then { return 3; }
+		line(color256(code: 203, text: "specunit: invalid --scope '{{raw}}' (expected surface, structure, behavior, stress, deep)"));
+		exit(status: 1);
+		return 4;
+	}
+
+	local Function of String is scopeName(Int is level){
+		if { level == 0 } then { return 'SURFACE'; }
+		if { level == 1 } then { return 'STRUCTURE'; }
+		if { level == 2 } then { return 'BEHAVIOR'; }
+		if { level == 3 } then { return 'STRESS'; }
+		return 'DEEP';
+	}
+
+	local Function of String is normalizeGroupFilter(String is raw){
+		local Array of String is out: Array();
+		raw:split(delimiter: "\n"):each(action: local Function(String is lineRaw){
+			lineRaw:split(delimiter: ','):each(action: local Function(String is seg){
+				local String is t: seg:trim();
+				if { t != '' } then { out:add(item: t); }
+			});
+		});
+		return out:join(separator: ',');
+	}
 
 	## Probes once at startup for GNU `timeout` or Homebrew `gtimeout`.
 	## Returns empty string on Windows or POSIX hosts without either (e.g. vanilla macOS).
@@ -578,6 +626,8 @@ Class is SpecUnit{
 		local String is srcDirsRaw: cli:getString(name: 'source-dirs');
 		local Boolean is useLlvm: cli:getBool(name: 'llvm');
 		local Boolean is prettyMode: cli:getBool(name: 'pretty');
+		maxScopeLevel: :parseScopeArg(raw: cli:getString(name: 'scope', default: 'deep'));
+		groupFilter: :normalizeGroupFilter(raw: cli:getString(name: 'group'));
 		local String is srcDirFlags: :buildSourceDirFlags(raw: srcDirsRaw);
 		if { useLlvm } then {
 			srcDirFlags: ' --llvm' . srcDirFlags;
@@ -600,54 +650,66 @@ Class is SpecUnit{
 			compileTimeoutSec: 10;
 		}
 		:enqueueDirs(dirsRaw: dirsRaw, root: root);
-		:sortQueueByPriority();
-		local Int is total: SpecTestRegistry:queue:length();
-		if { total == 0 } then {
+		local Int is grandTotal: SpecTestRegistry:allItems:length();
+		if { grandTotal == 0 } then {
 			line(color256(code: 203, text: 'specunit: no test suites found in: ' . dirsRaw));
 			exit(status: 1);
 		}
-		local Int is testsTotal: 0;
-		SpecTestRegistry:queue:each(action: local Function(WorkItem is wi){
-			testsTotal: testsTotal + wi:expectedTests;
-		});
-		if { threads > total } then {
-			threads: total;
-		}
-
-		local Cleo is ui: :createRunnerUi(
-			prettyMode: prettyMode,
-			threads: threads,
-			cores: cores,
-			total: total,
-			testsTotal: testsTotal,
-			specBin: specBin
-		);
-		local Int is startMs: Time:monotonicMs();
-		local ReadOnly of SpecUnit is roRunner: (value: :);
-		ThreadScope:open(body: local Function(ThreadScope is scope){
-			ui:start(scope: scope);
-
-			local Array of Task is workers: Array();
-			times threads { (Int is ti)
-				local Task is wt: scope:spawn(task: local Function(){
-					local SpecUnit is runner: roRunner:get();
-					runner:runWorkerLoop(
-						threadIndex: ti,
-						specBin: specBin,
-						root: root,
-						srcDirFlags: srcDirFlags,
-						timeoutSec: timeoutSec,
-						compileTimeoutSec: compileTimeoutSec
-					);
+		local Int is level: 0;
+		while { level <= maxScopeLevel } {
+			local Array of WorkItem is waveItems: Array();
+			SpecTestRegistry:allItems:each(action: local Function(WorkItem is wi){
+				if { wi:scopeLevel == level } then {
+					waveItems:add(item: wi);
+				}
+			});
+			if { waveItems:length() > 0 } then {
+				SpecTestRegistry:startWave(waveItems: waveItems);
+				:sortQueueByPriority();
+				local Int is total: SpecTestRegistry:queue:length();
+				local Int is testsTotal: 0;
+				SpecTestRegistry:queue:each(action: local Function(WorkItem is wi){
+					testsTotal: testsTotal + wi:expectedTests;
 				});
-				workers:add(item: wt);
-			}
-			scope:awaitAll(group: workers);
+				local Int is waveThreads: if({ threads > total }, { total }, { threads });
+				line(color256(code: 245, text: "── Scope: {{:scopeName(level: level)}} ({{total}} suites, {{testsTotal}} tests) ──"));
+				local Cleo is ui: :createRunnerUi(
+					prettyMode: prettyMode,
+					threads: waveThreads,
+					cores: cores,
+					total: total,
+					testsTotal: testsTotal,
+					specBin: specBin
+				);
+				local Int is startMs: Time:monotonicMs();
+				local ReadOnly of SpecUnit is roRunner: (value: :);
+				ThreadScope:open(body: local Function(ThreadScope is scope){
+					ui:start(scope: scope);
 
-			local Int is wallMs: Time:monotonicMs() - startMs;
-			SpecTestRegistry:showResults(wallMs: wallMs);
-			ui:finish();
-		});
+					local Array of Task is workers: Array();
+					times waveThreads { (Int is ti)
+						local Task is wt: scope:spawn(task: local Function(){
+							local SpecUnit is runner: roRunner:get();
+							runner:runWorkerLoop(
+								threadIndex: ti,
+								specBin: specBin,
+								root: root,
+								srcDirFlags: srcDirFlags,
+								timeoutSec: timeoutSec,
+								compileTimeoutSec: compileTimeoutSec
+							);
+						});
+						workers:add(item: wt);
+					}
+					scope:awaitAll(group: workers);
+
+					local Int is wallMs: Time:monotonicMs() - startMs;
+					SpecTestRegistry:showResults(wallMs: wallMs);
+					ui:finish();
+				});
+			}
+			level: level + 1;
+		}
 		:report();
 	}
 
@@ -884,12 +946,103 @@ Class is SpecUnit{
 		return found;
 	}
 
+	local Function of Int is parseScopeLit(String is raw){
+		if { raw:contains(needle: 'TestScope:SURFACE') } then { return 0; }
+		if { raw:contains(needle: 'TestScope:STRUCTURE') } then { return 1; }
+		if { raw:contains(needle: 'TestScope:BEHAVIOR') } then { return 2; }
+		if { raw:contains(needle: 'TestScope:STRESS') } then { return 3; }
+		if { raw:contains(needle: 'TestScope:DEEP') } then { return 4; }
+		return 2;
+	}
+
+	local Function of String is extractGroupJoined(String is exprText){
+		local Int is tgPos: exprText:indexOf(search: 'testGroup:', default: -1);
+		local String is afterColon: if({ tgPos >= 0 }, { exprText:substring(start: tgPos + 10, end: exprText:length()) }, { exprText });
+		local Int is lb: afterColon:indexOf(search: '[', default: -1);
+		local Int is rb: afterColon:indexOf(search: ']', default: -1);
+		if { lb < 0 || rb <= lb } then { return ''; }
+		local String is inside: afterColon:substring(start: lb + 1, end: rb);
+		local Array of String is parts: Array();
+		inside:split(delimiter: ','):each(action: local Function(String is raw){
+			local String is t: raw:trim();
+			if { t:length() >= 2 && ((t:startsWith(prefix: "'") && t:endsWith(suffix: "'")) || (t:startsWith(prefix: '"') && t:endsWith(suffix: '"'))) } then {
+				parts:add(item: t:substring(start: 1, end: t:length() - 1));
+			}
+		});
+		return parts:join(separator: ':');
+	}
+
+	local Function of Boolean is suiteMatchesGroup(String is grpJoined){
+		if { groupFilter == '' } then { return true; }
+		local Array of String is wantList: groupFilter:split(delimiter: ',');
+		local Boolean is ok: false;
+		wantList:each(action: local Function(String is pat){
+			if { !ok && pat != '' && (grpJoined == pat || grpJoined:startsWith(prefix: pat . ':')) } then {
+				ok: true;
+			}
+		});
+		return ok;
+	}
+
+	local Function of Int is matchingMinScope(String is content){
+		local Int is minScope: 99;
+		local Boolean is inSuite: false;
+		local Int is curScope: 2;
+		local String is curGroup: '';
+		local String is pendingGroup: '';
+		local Boolean is collectingGroup: false;
+		local Array of String is lines: content:split(delimiter: "\n");
+		lines:each(action: local Function(String is segRaw){
+			local String is t: segRaw:trim();
+			if { segRaw:startsWith(prefix: 'Class of ') && segRaw:contains(needle: 'SpecUnitTest') } then {
+				if { inSuite && curScope <= maxScopeLevel && :suiteMatchesGroup(grpJoined: curGroup) && curScope < minScope } then {
+					minScope: curScope;
+				}
+				inSuite: true;
+				curScope: 2;
+				curGroup: '';
+				collectingGroup: false;
+			} else {
+				if { inSuite } then {
+					if { collectingGroup } then {
+						pendingGroup: pendingGroup . ' ' . t;
+						if { t:contains(needle: ']') } then {
+							curGroup: :extractGroupJoined(exprText: pendingGroup);
+							collectingGroup: false;
+						}
+					} else {
+						if { t:contains(needle: 'is testGroup:') } then {
+							if { t:contains(needle: ']') } then {
+								curGroup: :extractGroupJoined(exprText: t);
+							} else {
+								pendingGroup: t;
+								collectingGroup: true;
+							}
+						} else {
+							if { t:contains(needle: 'is testScope:') } then {
+								curScope: :parseScopeLit(raw: t);
+							}
+						}
+					}
+				}
+			}
+		});
+		if { inSuite && curScope <= maxScopeLevel && :suiteMatchesGroup(grpJoined: curGroup) && curScope < minScope } then {
+			minScope: curScope;
+		}
+		return minScope;
+	}
+
 	## Classifies one candidate: every suite MUST extend the SpecUnitTest
 	## base class and produce a SpecUnit report table. Candidates that do not
 	## extend the base test class are not runnable as suites.
 	Function is enqueueFile(String is relPath){
 		local String is content: fileRead(path: relPath, default: '');
 		if { content == '' || !:isSuiteClassSource(content: content) } then {
+			return;
+		}
+		local Int is minScope: :matchingMinScope(content: content);
+		if { minScope > maxScopeLevel } then {
 			return;
 		}
 		local Int is prio: 0;
@@ -900,7 +1053,15 @@ Class is SpecUnit{
 			}
 		});
 		local Int is estTests: :estimateTestCount(content: content);
-		SpecTestRegistry:queue:add(item: WorkItem(itemPath: relPath, itemKind: 'suite', itemExpect: [], source: '', expectedTests: estTests, priorityPosition: prio));
+		SpecTestRegistry:allItems:add(item: WorkItem(
+			itemPath: relPath,
+			itemKind: 'suite',
+			itemExpect: [],
+			source: '',
+			expectedTests: estTests,
+			priorityPosition: prio,
+			scopeLevel: minScope
+		));
 	}
 
 	## Splits a `#! specunit: negative-suite` file on `#! case: <name>` headers
@@ -1027,7 +1188,11 @@ Class is SpecUnit{
 		local String is bin: rItem:binPath;
 		local String is runOut: bin . '.out';
 		local String is runCmd: :withTimeout(cmd: '"' . bin . '"', timeoutSec: timeoutSec);
-		local Array of String is rArgs: Array(['-c', 'cd "' . root . '" && export SPEC_BIN="' . specBin . '" && ' . runCmd . ' < /dev/null > "' . runOut . '" 2>&1']);
+		local String is envPrefix: "export SPEC_BIN=\"{{specBin}}\" && export SPECUNIT_MAX_SCOPE=\"{{maxScopeLevel}}\"";
+		if { groupFilter != '' } then {
+			envPrefix: "{{envPrefix}} && export SPECUNIT_GROUP=\"{{groupFilter}}\"";
+		}
+		local Array of String is rArgs: Array(['-c', "cd \"{{root}}\" && {{envPrefix}} && {{runCmd}} < /dev/null > \"{{runOut}}\" 2>&1"]);
 		local Map of String is rRes: Process:measure(command: 'sh', args: rArgs);
 		local Int is rStatus: rRes:getInt(key: 'exit', default: -1);
 		local Int is totalCpu: rItem:compileCpuUs + rRes:getInt(key: 'cpu_us', default: 0);

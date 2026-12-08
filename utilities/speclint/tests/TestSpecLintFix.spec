@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestSpecLintFix{
 	replace [String] is namespace: ['speclint', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', Result],
 		['base', 'text', [TextEdit, Patch]],
 		['base', 'compiler', 'lexer', Lexer],
@@ -16,6 +16,9 @@ Class of SpecUnitTest is TestSpecLintFix{
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'speclint'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of ProgramNode is parseStrict(String is src){
 		local Lexer is lexer: (source: src);

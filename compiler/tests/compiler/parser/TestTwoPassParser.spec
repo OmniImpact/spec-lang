@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestTwoPassParser{
 	replace [String] is namespace: ['test'];
 
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry, InfixSignature]],
 		['base', 'compiler', 'loader', [Loader, Pass2BodyParser]],
@@ -14,6 +14,9 @@ Class of SpecUnitTest is TestTwoPassParser{
 		['base', 'sys', as File()],
 		['base', 'sys', 'thread', ThreadScope]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'parser'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testPass1DefersBodiesAndHandlesStringBraces(){
 		local String is src: '''Class is Sample{

@@ -4,11 +4,14 @@ Class of SpecUnitTest is TestXml{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'data', [Xml, XmlError, XmlNode]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testParseSimpleXml(){
 		local Xml is x: ();

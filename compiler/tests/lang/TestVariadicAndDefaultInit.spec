@@ -2,9 +2,12 @@
 
 Class of SpecUnitTest is TestVariadicAndDefaultInit{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Introspection()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function of Int is sumNums(Array of Int is *nums){
 		local Int is total: 0;

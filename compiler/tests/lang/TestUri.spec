@@ -4,10 +4,12 @@
 Class of SpecUnitTest is TestUri{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Uri()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testPosixPaths(){
 		local Uri is u: Uri:fromFilePath(filePath: '/home/user/spec/test.spec');

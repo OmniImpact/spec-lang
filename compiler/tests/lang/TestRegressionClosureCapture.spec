@@ -18,12 +18,14 @@
 Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Output()],
 		['base', 'struct', Map]
 	];
+
+	replace List of Str is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:UNUSED_LOCAL, targets: [LintTarget:Local(name: 'args')])

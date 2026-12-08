@@ -14,9 +14,12 @@
 Class of SpecUnitTest is TestInnerClass{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The parent's member: the inner calls it through the link.
 	Function of Int is doubled(Int is n){

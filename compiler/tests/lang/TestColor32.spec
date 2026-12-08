@@ -2,10 +2,13 @@
 
 Class of SpecUnitTest is TestColor32{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', List],
 		['base', 'theo', [Color32, TheoBuffer, TheoCell]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testPackUnpackAndAvg4(){
 		local Int is c: Color32:pack(r: 100, g: 150, b: 200);

@@ -4,11 +4,14 @@ Class of SpecUnitTest is TestDefaultArrayArcAndConditionalIf{
 	replace [String] is namespace: ['test', 'lang', 'defaultarr'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', Conditional],
 		['base', 'sys', Loops],
 		['test', 'lang', 'defaultarr', [DefArrItem, DefArrHolder]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of DefArrHolder is buildHolder(){
 		local DefArrHolder is h: ();

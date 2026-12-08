@@ -2,12 +2,15 @@
 
 Class of SpecUnitTest is TestSuitTheme{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, ThemePreset, StrokeStyle, FillMode, DrawContext, SolidFill]],
 		['base', 'suit', [Theme, Material, MaterialBackground, MaterialEdge, MaterialBlendMode, MaterialBlendShape]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'theme'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testThemeMaterialsEffectsAndSizes(){
 		local Theme is t: Theme:forPreset(preset: ThemePreset:LIGHT);

@@ -4,11 +4,13 @@
 
 Class of SpecUnitTest is TestSharedConcurrency{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'concurrency'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	## Concurrent mutations through Shared of T must be race-free.
 	Function is testSharedConcurrentCounter(){

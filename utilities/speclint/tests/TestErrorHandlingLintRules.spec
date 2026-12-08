@@ -6,12 +6,15 @@
 Class of SpecUnitTest is TestErrorHandlingLintRules{
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'tooling', 'lint', [Linter, LintIssue]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', ProgramNode]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'speclint'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of [LintIssue] is lintSource(String is src){
 		local Lexer is lexer: (source: src);

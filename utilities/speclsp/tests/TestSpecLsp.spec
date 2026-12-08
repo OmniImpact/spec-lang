@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestSpecLsp{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'data', as Json()],
 		['base', 'sys', as File()],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestSpecLsp{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Uri()]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'speclsp'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	replace Function of Int is timeout(){
 		return 60;

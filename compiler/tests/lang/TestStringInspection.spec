@@ -6,10 +6,12 @@
 Class of SpecUnitTest is TestStringInspection{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Case 1: isDigit accepts digits and rejects non-digits.
 	Function is testIsDigit(){

@@ -19,11 +19,13 @@
 Class of SpecUnitTest is TestRegressionOverrideDispatch{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	## Case 1 (control): one-level override through a base-typed reference.
 	Function is testOneLevelOverride(){

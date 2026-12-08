@@ -5,9 +5,12 @@
 Class of SpecUnitTest is TestBitwise{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testBasics(){
 		local Int is a: 0b1100 & 0b1010;

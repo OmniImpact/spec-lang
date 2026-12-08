@@ -4,11 +4,14 @@ Class of SpecUnitTest is TestCleoPi{
 	replace [String] is namespace: ['cleopi', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['cleopi', 'model', PiStats],
 		['cleopi', 'vm', CleoPiViewModel],
 		['cleopi', 'view', DomainGrid]
 	];
+
+	replace [Str] is testGroup: ['examples', 'cleopi'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testEstimatePiAndFormat(){
 		local PiStats is st: ();

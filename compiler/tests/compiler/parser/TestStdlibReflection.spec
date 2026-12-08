@@ -6,12 +6,15 @@
 Class of SpecUnitTest is TestStdlibReflection{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', StackFrame],
 		['base', 'compiler', 'ast', [Type, Parameter, Member, MemberKind, ClassInfo, Statement, Expression]]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'parser'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## 1. SourceLocation & StackFrame: the frame carries its class and
 	## method identity.

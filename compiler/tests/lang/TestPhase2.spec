@@ -5,12 +5,14 @@
 Class of SpecUnitTest is TestPhase2{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	# 1. Extended Array Operations
 	Function is testExtendedArrayOperations(){

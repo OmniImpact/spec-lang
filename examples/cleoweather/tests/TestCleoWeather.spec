@@ -4,10 +4,13 @@ Class of SpecUnitTest is TestCleoWeather{
 	replace [String] is namespace: ['cleoweather', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['cleoweather', 'model', [CityLocation, ForecastParser, ForecastPeriod, ForecastReport, LocationLoader, StateGroup]],
 		['cleoweather', 'vm', WeatherViewModel]
 	];
+
+	replace [Str] is testGroup: ['examples', 'cleoweather'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testLoadLocationsJson(){
 		local LocationLoader is loader: ();

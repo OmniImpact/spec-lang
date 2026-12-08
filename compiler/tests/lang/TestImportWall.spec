@@ -10,9 +10,12 @@
 Class of SpecUnitTest, WallParentA, WallParentB is TestImportWall{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The MI merge: parent A's imported function, callable bare.
 	Function is testParentAImportBare(){

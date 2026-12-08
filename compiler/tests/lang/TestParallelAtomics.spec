@@ -7,8 +7,7 @@
 Class of SpecUnitTest is TestParallelAtomics{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'math', as Math()],
 		['base', 'sys', as Output()],
 		['base', 'core', SpecError],
@@ -16,6 +15,9 @@ Class of SpecUnitTest is TestParallelAtomics{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'concurrency'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	## Case 1: exact sum — each worker returns its count, total == iterations.
 	Function is testParallelSumExact(){

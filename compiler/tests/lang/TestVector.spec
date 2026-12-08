@@ -2,11 +2,14 @@
 
 Class of SpecUnitTest is TestVector{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'math', Vector],
 		['base', 'math', as Stats()],
 		['base', 'sys', as Cpu()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testVectorOpsAndTails(){
 		# Test non-multiple-of-4 length (7 = 4 SIMD + 3 scalar tail)

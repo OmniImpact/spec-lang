@@ -7,12 +7,15 @@ Class of SpecUnitTest is TestSpecDriver{
 	replace [String] is namespace: ['test'];
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'driver', Driver],
 		['base', 'struct', Map],
 		['base', 'sys', as File()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'driver'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testDriverEmitsCWithVtableDispatch(){
 		local String is src: "Class is Greeter{

@@ -66,6 +66,20 @@
       "description": "Interactive Cleo progress UI"
     },
     {
+      "long": "scope",
+      "type": "string",
+      "default": "deep",
+      "arg": "level",
+      "description": "Maximum test scope to run (surface, structure, behavior, stress, deep)"
+    },
+    {
+      "short": "g",
+      "long": "group",
+      "type": "list",
+      "arg": "group",
+      "description": "Filter suites by hierarchical testGroup prefix (e.g. compiler:parser)"
+    },
+    {
       "short": "h",
       "long": "help",
       "type": "bool",

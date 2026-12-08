@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestStitchWidgets{
 	replace [String] is namespace: ['test', 'suit'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'fabric', [StrokeStyle, TextStyle]],
 		['base', 'suit', 'layout', Axis],
@@ -13,6 +13,9 @@ Class of SpecUnitTest is TestStitchWidgets{
 		['base', 'stitch', [
 		]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'stitch'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testCheckboxAutoBindsBoolEmitter(){
 		local BoolEmitter is be: (initial: false);

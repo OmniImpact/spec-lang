@@ -6,10 +6,13 @@ Class of SpecUnitTest is TestBracketedGenerics{
 	replace [String] is namespace: ['test'];
 
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Map],
 		['base', 'core', [Result, SpecError]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testMapFastPathDefaultAndOverride(){
 		# Fast-path default: `Map of Int` == `Map[String, Int]`.

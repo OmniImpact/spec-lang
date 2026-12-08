@@ -14,12 +14,15 @@ Enum is DeferProbeKind{
 Class of SpecUnitTest is TestDeferCleanup{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];
+
+	replace [Str] is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Array of String is log: Array();
 

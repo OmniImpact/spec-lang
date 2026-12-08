@@ -3,7 +3,7 @@
 
 Class of SpecUnitTest is TestSvgAsyncFade{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Time()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'fabric', [DrawContext, ThemePreset]],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		['base', 'suit', 'layout', [Constraints, Rect]],
 		['base', 'scrap', [Icon, ImageSvg]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'svg'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testAsyncRasterizeAndFadeIn(){
 		local String is sampleSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#ffffff"/></svg>';

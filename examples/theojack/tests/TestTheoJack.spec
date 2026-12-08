@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestTheoJack{
 	replace [String] is namespace: ['theojack', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, MouseEvent, MouseKind, FocusTarget, ShortcutKey]],
 		['base', 'sys', [as File(), as Process()]],
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestTheoJack{
 		['theojack', 'vm', [GameViewModel, HomeViewModel, OptionsViewModel, RulesViewModel]],
 		['theojack', 'view', [CardView, HomeFrame, OptionsFrame, RulesFrame, GameFrame]]
 	];
+
+	replace [Str] is testGroup: ['examples', 'theojack'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testHomeScreenCenteredAndEqualWidth(){
 		local Boolean is quitCalled: false;

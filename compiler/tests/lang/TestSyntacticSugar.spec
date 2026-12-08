@@ -8,12 +8,14 @@
 Class of SpecUnitTest is TestSyntacticSugar{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'math', as Math()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function of Int is round(){
 		return 77;

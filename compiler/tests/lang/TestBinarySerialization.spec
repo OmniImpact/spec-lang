@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestBinarySerialization{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'sys', as Mem()],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestBinarySerialization{
 		['base', 'struct', Map],
 		['base', 'data', [BinaryError, BinaryCodecRegistry, BinaryWriter, BinaryReader]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testPrimitivesAndHeaderRoundTrip(){
 		local BinaryWriter is w: ();

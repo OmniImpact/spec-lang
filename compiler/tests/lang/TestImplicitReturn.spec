@@ -2,9 +2,12 @@
 
 Class of SpecUnitTest is TestImplicitReturn{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function of Int is add(Int is a, Int is b){
 		a + b;

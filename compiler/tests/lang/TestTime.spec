@@ -5,12 +5,14 @@
 Class of SpecUnitTest is TestTime{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Time()],
 		['base', 'sys', as DateTime()],
 		['base', 'sys', 'thread', ThreadScope]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testMonotonicClocks(){
 		local Int is ns1: Time:monotonicNs();

@@ -2,10 +2,13 @@
 
 Class of SpecUnitTest is TestTheoBuffer{
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'theo', [TheoColor, TheoBuffer, TheoRenderer, KeyEvent, KeyKind, MouseEvent, MouseKind, Panel, TextArea, CodeTextArea, SyntaxTheme, Button, Row, FocusTarget]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'theo'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testBufferDrawBoxAndClip(){
 		local TheoBuffer is buf: (width: 12, height: 4);

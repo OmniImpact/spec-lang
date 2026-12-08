@@ -7,7 +7,7 @@
 Class of SpecUnitTest is TestPhase6Codegen{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
@@ -27,6 +27,9 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'compiler', 'checker', TypeError]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'codegen'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The target program: one HelloCodegen class printing a message,
 	## spelled in the current language (as-Output import, replace

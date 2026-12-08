@@ -5,11 +5,14 @@
 Class of SpecUnitTest is TestSpecAst{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'ast', [Expression, Statement, Type, ClassInfo, MemberKind, Member, ProgramNode]],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'parser'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	# Records build and cross-reference: a binary expression over idents.
 	Function is testExpressionRecordsCrossReference(){

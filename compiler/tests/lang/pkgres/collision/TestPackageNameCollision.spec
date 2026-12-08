@@ -4,11 +4,14 @@ Class of SpecUnitTest is TestPackageNameCollision{
 	replace [String] is namespace: ['test', 'lang', 'pkgres', 'collision'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Introspection()],
 		['test', 'lang', 'pkgres', 'collision', 'alpha', [AlphaUser, SharedWidget as AlphaWidget]],
 		['test', 'lang', 'pkgres', 'collision', 'beta', [BetaUser, SharedWidgetUser, SharedWidget as BetaWidget]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testSameShortNameInDifferentPackages(){
 		local AlphaUser is au: ();

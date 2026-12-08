@@ -8,12 +8,15 @@
 Class of SpecUnitTest is TestFeatures{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'math'],
 		['base', 'math', as Math()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## 1. Double-quoted strings process escapes (tab and newline are one
 	## character each); single-quoted strings stay raw (backslash-n is

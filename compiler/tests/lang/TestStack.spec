@@ -3,11 +3,13 @@
 Class of SpecUnitTest is TestStack{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Stack],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## Case 1: Empty stack query behaviors and fallbacks.
 	Function is testEmptyStack(){

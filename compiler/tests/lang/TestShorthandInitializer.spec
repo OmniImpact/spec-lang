@@ -7,8 +7,11 @@ Class of SpecUnitTest is TestShorthandInitializer{
 	merge [[String]] is using: [
 		['base', 'signal', BoolEmitter],
 		['base', 'struct', Map],
-		['specunit', [SpecUnitTest, as Assert()]]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	# Instance and held field initializers using shorthand.
 	BoolEmitter is fieldEmitter: (true);

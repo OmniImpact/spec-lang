@@ -31,10 +31,13 @@ Class of SpecUnitTest is TestCallerReturnPropagation{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', [Result, SpecError]],
 		['base', 'sys', [as Defer(), as Control()]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	local Int is deferRanCount: 0;
 

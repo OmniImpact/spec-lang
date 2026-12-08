@@ -1,7 +1,10 @@
 Class of SpecUnitTest is TestNegativeDefaultInit{
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'negative'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testMissingRequiredFieldInDefaultInit(){
 		Assert:compilerRejects(

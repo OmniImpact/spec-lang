@@ -33,6 +33,8 @@ Class is SpecUnitProtocol{
 	held String is ENV_SPEC_BIN: 'SPEC_BIN';
 	held String is ENV_SOURCE_DIRS: 'SPEC_SOURCE_DIRS';
 	held String is ENV_REPORT_PATH: 'SPECUNIT_REPORT_PATH';
+	held String is ENV_MAX_SCOPE: 'SPECUNIT_MAX_SCOPE';
+	held String is ENV_GROUP: 'SPECUNIT_GROUP';
 
 	# Structured TSV report protocol tags
 	held String is RECORD_CASE: 'CASE';

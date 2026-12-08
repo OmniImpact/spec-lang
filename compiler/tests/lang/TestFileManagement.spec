@@ -5,12 +5,15 @@
 Class of SpecUnitTest is TestFileManagement{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', Result],
 		['base', 'sys', FileError],
 		['base', 'sys', as File()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Write with Result, then read with Result: both return Ok, the write
 	## reports the full byte count, and the read delivers the written content.

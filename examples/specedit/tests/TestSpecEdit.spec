@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	replace [String] is namespace: ['specedit', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'suit', [SuitApp, InputEvent, Theme]],
 		['base', 'suit', 'layout', [Column, Constraints, Rect, Row]],
 		['base', 'scrap', MenuEntry],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestSpecEdit{
 		['specedit', 'viewmodel', [AboutViewModel, EditorViewModel]],
 		['specedit', 'view', EditorView]
 	];
+
+	replace [Str] is testGroup: ['examples', 'specedit'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testStringsAndCategories(){
 		Assert:areEqualString('appearance', SpecEditStrings:settingsCategoryRoute(cat: SettingsCategory:APPEARANCE));

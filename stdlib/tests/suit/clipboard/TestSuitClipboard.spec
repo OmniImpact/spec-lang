@@ -4,7 +4,7 @@
 
 Class of SpecUnitTest is TestSuitClipboard{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'suit', [SuitApp, SuitClipboard, InputEvent, KeyMod]],
@@ -12,6 +12,9 @@ Class of SpecUnitTest is TestSuitClipboard{
 		['base', 'scrap', [MenuBar, MenuEntry, TextInput, TextArea]],
 		['base', 'wardrobe', CodeEditorView]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'clipboard'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDefaultTextWidgetCopyPaste(){
 		local SuitClipboard is sc: SuitClipboard:shared;

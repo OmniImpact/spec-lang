@@ -42,15 +42,65 @@ Class is SpecUnitRunner{
 	##
 	## @param sourcePrefix: The root source basename prefix.
 	## @param timeoutMs: Maximum allowed duration per test in milliseconds (default: 30000ms).
+	local Function of Boolean is groupMatchesPrefix(List of Str is grp, String is prefixRaw){
+		if { prefixRaw == '' } then { return true; }
+		local Array of String is wantParts: prefixRaw:split(delimiter: ':');
+		if { grp:length() < wantParts:length() } then { return false; }
+		local Int is i: 0;
+		while { i < wantParts:length() } {
+			if { grp:get(index: i) != wantParts:get(index: i, default: '') } then {
+				return false;
+			}
+			i++;
+		}
+		return true;
+	}
+
+	local Function of Boolean is groupMatchesFilter(List of Str is grp, String is filterRaw){
+		if { filterRaw == '' } then { return true; }
+		local Array of String is patterns: filterRaw:split(delimiter: ',');
+		local Int is pi: 0;
+		while { pi < patterns:length() } {
+			local String is pat: patterns:get(index: pi, default: ''):trim();
+			if { pat != '' && :groupMatchesPrefix(grp: grp, prefixRaw: pat) } then {
+				return true;
+			}
+			pi++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is matchesRuntimeFilter(String is className, Int is maxScope, String is groupFilter){
+		if { maxScope < 0 && groupFilter == '' } then { return true; }
+		local Any is inst: instantiate(className: className);
+		if { maxScope >= 0 } then {
+			local Int is sc: getField(obj: inst, name: 'testScope') as Int;
+			if { sc > maxScope } then { return false; }
+		}
+		if { groupFilter != '' } then {
+			local List of Str is grp: getField(obj: inst, name: 'testGroup') as List;
+			if { !:groupMatchesFilter(grp: grp, filterRaw: groupFilter) } then { return false; }
+		}
+		return true;
+	}
+
 	Function is runAll(String is sourcePrefix, Int is timeoutMs: 30000){
+		local String is maxScopeStr: Process:getEnv(key: SpecUnitProtocol:ENV_MAX_SCOPE, default: '');
+		local Int is maxScope: if({ maxScopeStr != '' }, { maxScopeStr:parseInt(default: -1) }, { -1 });
+		local String is groupFilter: Process:getEnv(key: SpecUnitProtocol:ENV_GROUP, default: '');
 		local Int is found: 0;
 		classNames():each(action: local Function(String is cn){
-			if { :isTestClass(className: cn, sourcePrefix: sourcePrefix) } then {
+			if { :isTestClass(className: cn, sourcePrefix: sourcePrefix)
+				&& :matchesRuntimeFilter(className: cn, maxScope: maxScope, groupFilter: groupFilter) } then {
 				found: found + 1;
 				:runClass(className: cn, timeoutMs: timeoutMs);
 			}
 		});
 		if { found == 0 } then {
+			if { maxScope >= 0 || groupFilter != '' } then {
+				:report();
+				return;
+			}
 			line('No test classes found in ' . sourcePrefix);
 			exit(status: 1);
 		}

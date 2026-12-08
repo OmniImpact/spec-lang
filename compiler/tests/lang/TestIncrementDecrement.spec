@@ -6,10 +6,13 @@
 Class of SpecUnitTest is TestIncrementDecrement{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'iterator']
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	local Int is count: 0;
 

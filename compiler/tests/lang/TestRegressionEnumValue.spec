@@ -17,10 +17,12 @@
 Class of SpecUnitTest is TestRegressionEnumValue{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	## The regression: explicit Int backing values must survive codegen.
 	Function is testBackedIntEnumValues(){

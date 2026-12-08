@@ -3,10 +3,12 @@
 Class of SpecUnitTest is TestMem{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testAllocLoadsStoresAndFree(){
 		local Int is buf: Mem:alloc(bytes: 64);

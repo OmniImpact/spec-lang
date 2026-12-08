@@ -2,11 +2,14 @@
 
 Class of SpecUnitTest is TestCompression{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'compress', as Crc32()],
 		['base', 'compress', as Gzip()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testCrc32AndAdler32Vectors(){
 		# Standard CRC-32("123456789") = 0xCBF43926 = 3421780262

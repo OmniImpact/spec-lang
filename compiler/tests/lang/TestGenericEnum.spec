@@ -18,9 +18,12 @@ Enum is Result[T, E] {
 Class of SpecUnitTest is TestGenericEnum{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testSingleParamIntPayload(){
 		local Maybe of Int is m: Maybe:Some(value: 42);

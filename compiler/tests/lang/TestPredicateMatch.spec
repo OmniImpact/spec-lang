@@ -9,10 +9,12 @@
 Class of SpecUnitTest is TestPredicateMatch{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Verifies the value form: the first matching key's yield is the
 	## call's value, unified across the arms.

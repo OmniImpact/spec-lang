@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestSuitLayout{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'suit', [SuitCanvas, InputEvent]],
@@ -10,6 +10,9 @@ Class of SpecUnitTest is TestSuitLayout{
 		['base', 'suit', Theme],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Row, Column, Center, Padding, Grid, FlowH, NavRoute, NavStack, GridFlexPanel, GridFlexH]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'layout'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testRowAndColumnFlex(){
 		local FixedBox is a: (prefW: 40, prefH: 20);

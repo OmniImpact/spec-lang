@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestTlsServer{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'struct', Array],
 		['base', 'math', 'crypto', as Sha512()],
@@ -11,6 +11,9 @@ Class of SpecUnitTest is TestTlsServer{
 		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession]],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testSha512Ed25519AndPem(){
 		# RFC 6234 SHA-512("abc") starts with ddaf35a1 93617aba ...

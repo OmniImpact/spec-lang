@@ -5,12 +5,15 @@ Class of SpecUnitTest is TestSpecDbg{
 	replace [String] is namespace: ['specdbg', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
 		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable, SpecValueFormatter]]
 	];
+
+	replace [Str] is testGroup: ['examples', 'specdbg'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## Verifies bidirectional ProcessPipe spawn, non-blocking read, and clean close.
 	Function is testProcessPipeSpawnAndRead(){

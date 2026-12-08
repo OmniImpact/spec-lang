@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestErrorCallbacks{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'struct', List],
@@ -16,6 +16,9 @@ Class of SpecUnitTest is TestErrorCallbacks{
 		['base', 'net', as Socket()],
 		['base', 'audio', as Audio()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'errors'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testFileRemoveResultErr(){
 		local String is desc: '';

@@ -1,9 +1,11 @@
 Class of SpecUnitTest is TestNegativeMultiFile{
 	replace [[String]] is using: [
 		['base', 'sys', as File()],
-		['specunit', Assert],
-		['specunit', SpecUnitTest]
+		['specunit', [SpecUnitTest, TestScope, Assert]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'negative'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	local Function of String is fixturePath(String is rel){
 		local String is fromSpecRoot: "tests/lang/negative/fixtures/{{rel}}";

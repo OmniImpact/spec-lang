@@ -4,10 +4,13 @@ Class of SpecUnitTest is TestCli{
 	replace [String] is namespace: ['test', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'cli', Cli],
 		['base', 'struct', [Array, Map]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	local Function of String is sampleSchema(){
 		return '{"name":"mytool","version":"1.2.3","description":"Sample CLI","usage":"mytool [options]","options":['

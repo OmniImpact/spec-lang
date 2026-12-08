@@ -8,7 +8,7 @@
 Class of SpecUnitTest is TestArcLeakRegression{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as File()],
@@ -16,6 +16,9 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		['base', 'struct', Array],
 		['base', 'struct', Map]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	local Function of Int is readRssPages(){
 		local String is statm: fileRead(path: '/proc/self/statm', default: '');

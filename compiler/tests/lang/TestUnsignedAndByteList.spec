@@ -3,12 +3,14 @@
 
 Class of SpecUnitTest, SpecLintOverrides is TestUnsignedAndByteList{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:NARROWING_CAST)

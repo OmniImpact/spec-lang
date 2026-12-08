@@ -2,10 +2,13 @@
 
 Class of SpecUnitTest is TestCompilerErgonomics{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'signal', '*'],
 		['base', 'theo', [TheoColor, TheoCell]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDirectFunctionFieldCalls(){
 		local String is seen: '';

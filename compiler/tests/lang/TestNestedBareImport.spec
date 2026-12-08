@@ -8,10 +8,12 @@
 Class of SpecUnitTest is TestNestedBareImport{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['wallprobe', 'liba', as LibA()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The bare nested-class reference resolves to the imported
 	## class's nested Helper.

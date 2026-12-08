@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	replace [String] is namespace: ['tests', 'lang'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'lexer', [Lexer, Token]],
 		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander, EnumDesugar]],
 		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type]],
@@ -18,6 +18,9 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	# Regression guard: field defaults must run AFTER synthetic _import_* fields
 	# (here _import_DateTime, which itself depends on _import_Time).

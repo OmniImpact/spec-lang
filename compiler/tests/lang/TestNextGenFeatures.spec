@@ -7,12 +7,14 @@
 Class of SpecUnitTest is TestNextGenFeatures{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sys', as Output()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## Helper method demonstrating default parameter values and call-site reordering.
 	local Function of String is greet(String is name, String is prefix: 'Hello', String is suffix: '!'){

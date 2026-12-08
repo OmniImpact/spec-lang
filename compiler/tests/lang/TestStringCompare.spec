@@ -6,9 +6,11 @@
 Class of SpecUnitTest is TestStringCompare{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## Lexicographic ordering in both directions.
 	Function is testLexicographicOrdering(){

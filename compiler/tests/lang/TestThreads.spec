@@ -5,13 +5,15 @@
 Class of SpecUnitTest is TestThreads{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', 'thread', [ThreadScope, Task, Channel, Flow, ReadOnly]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'struct', Array]
 	];
+
+	replace List of Str is testGroup: ['lang', 'concurrency'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	## 1. ThreadScope:open joins all unawaited tasks before returning, and Task:await returns typed results.
 	Function is testThreadScopeLifecycleAndTypedAwait(){

@@ -4,12 +4,15 @@ Class of SpecUnitTest is TestDestroyAndMemLoad{
 	replace [String] is namespace: ['test', 'lang', 'destroy_chain'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'sys', Parallel],
 		['base', 'struct', Array],
 		['test', 'lang', 'destroy_chain', [DestroyBase, DestroyChild]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	held Array of Int is sharedNums: Array([10, 20, 30, 40]);
 

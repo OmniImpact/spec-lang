@@ -8,9 +8,12 @@
 Class of SpecUnitTest is TestFunctionTypes{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'closures'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	## Per-test fresh instances reset this — each method marks its own
 	## value and asserts the marker, proving execution and isolation.

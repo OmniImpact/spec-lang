@@ -4,13 +4,16 @@
 Class of SpecUnitTest is TestSpecLintOverrides{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'ast', ProgramNode],
 		['base', 'tooling', 'lint', [Linter, LintIssue]]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'speclint'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	local Function of [LintIssue] is lintSrc(String is src){
 		local Lexer is lex: (source: src);

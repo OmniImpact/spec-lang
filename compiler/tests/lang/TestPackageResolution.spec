@@ -5,10 +5,12 @@
 Class of SpecUnitTest is TestPackageResolution{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['pkgres', 'widget', Widget]
 	];
+
+	replace List of Str is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## The array-form using resolved the class from the package tree:
 	## construct it and dispatch into the imported file's method.

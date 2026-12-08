@@ -1,7 +1,10 @@
 Class of SpecUnitTest is TestTransitiveUse{
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testTransitiveImportDoesNotLeakOutput(){
 		Assert:compilerRejects(

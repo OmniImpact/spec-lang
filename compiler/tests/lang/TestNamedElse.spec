@@ -10,9 +10,11 @@
 Class of SpecUnitTest is TestNamedElse{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testThenBranchByName(){
 		local Int is v: 0;

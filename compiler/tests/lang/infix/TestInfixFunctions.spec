@@ -6,11 +6,14 @@ Class of SpecUnitTest, SpecLintOverrides is TestInfixFunctions{
 	replace [String] is namespace: ['test', 'infix'];
 
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'struct', Array],
 		['test', 'infix', as CustomInfixDsl()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:ENCOURAGE_INFIX_NOTATION, targets: [LintTarget:Member(name: 'testIfExpressionAndDualSyntax')])

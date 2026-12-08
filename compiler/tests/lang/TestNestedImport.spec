@@ -7,11 +7,13 @@
 Class of SpecUnitTest is TestNestedImport{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['wallprobe', 'liba', as LibA()],
 		['wallprobe', 'libb', as LibB()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## IV.2c: with both providers imported, the bare form is ambiguous
 	## (the N25 negative pins the error) and the qualified form is the

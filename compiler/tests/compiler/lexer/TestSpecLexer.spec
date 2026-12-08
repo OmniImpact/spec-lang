@@ -6,12 +6,15 @@
 Class of SpecUnitTest is TestSpecLexer{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', [Lexer, TokenKind, Token, Keyword]],
 		['base', 'sys', as Output()],
 		['base', 'compiler', Error]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'lexer'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The frozen multi-family scan fixture: base-prefixed numbers with
 	## separators, every string family, a comment line, and a heredoc.

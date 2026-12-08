@@ -6,12 +6,15 @@
 Class of SpecUnitTest is TestAnsiColor{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
 		['base', 'core', String],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testEscapeEquivalence(){
 		Assert:isTrue("\e" == String:fromCharCode(code: 27));

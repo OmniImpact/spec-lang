@@ -2,10 +2,13 @@
 
 Class of SpecUnitTest is TestArcPrune{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	local Function is makeDirectCycle(PruneCounter is ctr){
 		local CycleNode is a: (tag: 'a', counter: ctr);

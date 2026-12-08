@@ -7,9 +7,12 @@
 Class of SpecUnitTest is TestSpecUnitTestBase{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'specunit'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testDefaultName(){
 		Assert:areEqualString('TestSpecUnitTestBase', :name());

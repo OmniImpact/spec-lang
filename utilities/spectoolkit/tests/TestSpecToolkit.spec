@@ -6,7 +6,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 	replace [String] is namespace: ['spectoolkit', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
 		['base', 'tooling', 'lint', [LintFileResult, LintIssue, LintReport, LintRunner]],
 		['base', 'sys', [as File(), as Dir(), as Path()]],
@@ -23,6 +23,9 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel, LintAnalysisViewModel, TestRunnerViewModel]],
 		['spectoolkit', 'view', [BrowserView, MultiCheckDropdown, SearchResultsTabView, WelcomeView]]
 	];
+
+	replace [Str] is testGroup: ['utilities', 'spectoolkit'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Int is scrolledIdx: -1;
 	String is scrolledAnc: '';

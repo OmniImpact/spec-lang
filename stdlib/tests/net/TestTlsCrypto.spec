@@ -4,7 +4,7 @@
 
 Class of SpecUnitTest is TestTlsCrypto{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'math', 'crypto', as Sha256()],
 		['base', 'math', 'crypto', as X25519()],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestTlsCrypto{
 		['base', 'net', 'tls', as TlsVerifier()],
 		['base', 'struct', Array]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'net'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of Array of Int is strBytes(String is s){
 		local Array of Int is out: Array();

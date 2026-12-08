@@ -5,10 +5,13 @@
 
 Class of SpecUnitTest is TestAnyFieldArc{
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Mem()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	Function is storeTemporaryViaMethod(AnyHolder is h){
 		local AnyPayload is p: (label: 'retained-method', tag: 77);

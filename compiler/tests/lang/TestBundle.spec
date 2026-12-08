@@ -2,9 +2,12 @@
 
 Class of SpecUnitTest is TestBundle{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', [Bundle, as Dir()]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testExePathNonEmpty(){
 		Assert:isTrue(exePath() != '');

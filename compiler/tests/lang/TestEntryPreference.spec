@@ -14,9 +14,12 @@
 Class of SpecUnitTest is TestEntryPreference{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'oop'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	## Stamped by onEntry — the argv-Map form, proving main fed the
 	## command-line Map to the argv-capable init and not the empty one.

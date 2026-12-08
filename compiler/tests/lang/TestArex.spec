@@ -3,7 +3,7 @@
 Class of SpecUnitTest is TestArex{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
 		['base', 'core', Str],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestArex{
 		['base', 'sys', 'thread', Channel],
 		['base', 'sys', as Process()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	local Function of Int is expectSync(Str is input, Str is pattern, Boolean is want){
 		local Int is slot: 600;

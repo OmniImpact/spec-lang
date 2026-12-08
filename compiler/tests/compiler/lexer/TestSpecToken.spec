@@ -4,10 +4,13 @@
 Class of SpecUnitTest is TestSpecToken{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'lexer', [TokenKind, Keyword, Operator, Token]]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'lexer'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testAccessorsRoundTrip(){
 		local Token is sym: (kind: TokenKind:SYMBOL, value: '{', line: 3, col: 14);

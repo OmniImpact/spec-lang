@@ -2,19 +2,19 @@
 
 Class of SpecUnitTest is TestSuitWidgets{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'sys', DateTime],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as DateTime()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'suit', [SuitCanvas, InputEvent, KeyCode, KeyMod]],
-		['base', 'signal', [TextEmitter, BoolEmitter]],
-		['base', 'fabric', [Color, SolidFill, ThemePreset, DrawContext, StrokeStyle, AnimKind, AnimEasing, FillMode]],
-		['base', 'suit', [FocusNav, Theme, Material, MaterialBackground, PatternFill, ThemeSizes]],
-		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Row, Padding, Center, Grid, FlowH, FlowV, ZStack, NavRoute, NavStack, GridFlexPanel, GridFlexH, GridFlexV]],
-		['base', 'scrap', [Accordion, Panel, Label, Button, Switch, Slider, ScrollView, SelectDropdown, ColorDropdown, ColorSelector, ColorSwatchHistory, ColorSwatchDropdown, DateSelector, LinearDateSelector, TimeSelector, DateDropdown, TimeDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, Section, SectionH, SectionV, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip, DragDropState, Draggable, DropTarget, Gripper, MouseFollow, Icon, ImageSvg, Triangle, Line]],
-		['base', 'wardrobe', [MaterialEditor, TextStylesEditor, Toast, ToastKind, Popover, ListView, TableView, TreeNode, TreeView, FileTreeView, CodeEditorView]]
+		['base', 'fabric', [Color, ThemePreset, DrawContext, StrokeStyle]],
+		['base', 'suit', [FocusNav, Theme]],
+		['base', 'suit', 'layout', [Size, Rect, Constraints, Column]],
+		['base', 'scrap', [Button, Switch, Slider, SelectDropdown, TabBar, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip]]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'widgets'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testBasicWidgets(){
 		local Int is clicks: 0;
@@ -41,6 +41,246 @@ Class of SpecUnitTest is TestSuitWidgets{
 		sl:setValue(next: 32.0);
 		Assert:isTrue(sl:value == 30.0);
 	}
+
+	Function is testWave2InputsAndFeedback(){
+		local Boolean is cbVal: false;
+		local Checkbox is cb: (label: 'Agree', checked: false, onChange: local Function(Boolean is next){ cbVal: next; });
+		cb:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 24));
+		cb:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 12));
+		Assert:isTrue(cbVal);
+		Assert:isTrue(cb:checked);
+
+		local Int is rgIdx: -1;
+		local RadioGroup is rg: (options: Array(['A', 'B', 'C']), selectedIndex: 0, onSelect: local Function(Int is idx){ rgIdx: idx; });
+		local Size is rgsz: rg:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
+		rg:arrange(bounds: Rect(x: 0, y: 0, width: rgsz:width, height: rgsz:height));
+		local RadioButton is rb2: rg:buttons:get(index: 2);
+		rg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: rb2:bounds:x + 5, y: rb2:bounds:y + 5));
+		Assert:areEqualInt(2, rgIdx);
+		Assert:isTrue(rb2:selected);
+		Assert:isFalse(rg:buttons:get(index: 0):selected);
+
+		local TextInput is ti: (text: 'hi', placeholder: 'type', clearable: true);
+		ti:arrange(bounds: Rect(x: 0, y: 0, width: 180, height: 28));
+		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 20, y: 14));
+		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 20, y: 14));
+		Assert:isTrue(ti:focused);
+		ti:onEvent(ev: InputEvent:TextChar(codepoint: 33, mods: 0));
+		Assert:areEqualString('hi!', ti:text);
+		ti:onEvent(ev: InputEvent:Key(key: KeyCode:BACKSPACE, pressed: true, mods: 0));
+		Assert:areEqualString('hi', ti:text);
+		# Selection, Ctrl+A/C/V, Undo/Redo, Caret blink
+		ti:onEvent(ev: InputEvent:Key(key: 97, pressed: true, mods: KeyMod:CTRL));
+		Assert:isTrue(ti:hasSelection());
+		ti:onEvent(ev: InputEvent:Key(key: 99, pressed: true, mods: KeyMod:CTRL));
+		ti:onEvent(ev: InputEvent:Key(key: KeyCode:END, pressed: true, mods: 0));
+		ti:onEvent(ev: InputEvent:Key(key: 118, pressed: true, mods: KeyMod:CTRL));
+		Assert:areEqualString('hihi', ti:text);
+		Assert:isTrue(ti:undo());
+		Assert:areEqualString('hi', ti:text);
+		Assert:isTrue(ti:redo());
+		Assert:areEqualString('hihi', ti:text);
+		ti:stepAnimations(nowMs: 100);
+		ti:stepAnimations(nowMs: 700);
+		Assert:isFalse(ti:caretVisible);
+
+		local Int is decClicks: 0;
+		local DecoratedTextInput is dti: (text: 'abc', onRightClick: local Function(){ decClicks: decClicks + 1; });
+		dti:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 28));
+		dti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 150, y: 14));
+		Assert:areEqualInt(1, decClicks);
+
+		local NumberInput is ni: (value: 10.0, minVal: 0.0, maxVal: 20.0, step: 2.0);
+		ni:arrange(bounds: Rect(x: 0, y: 0, width: 130, height: 28));
+		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + ni:bounds:width - 5, y: 14));
+		Assert:isTrue(ni:value == 12.0);
+		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + 5, y: 14));
+		Assert:isTrue(ni:value == 10.0);
+		# Direct text entry into NumberInput
+		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + 65, y: 14));
+		ni:onEvent(ev: InputEvent:Key(key: 97, pressed: true, mods: KeyMod:CTRL));
+		ni:onEvent(ev: InputEvent:TextChar(codepoint: 49, mods: 0));
+		ni:onEvent(ev: InputEvent:TextChar(codepoint: 56, mods: 0));
+		ni:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
+		Assert:isTrue(ni:value == 18.0);
+
+		local TextArea is ta: (text: 'A');
+		ta:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 80));
+		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 10, y: 10));
+		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
+		ta:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
+		ta:onEvent(ev: InputEvent:TextChar(codepoint: 66, mods: 0));
+		Assert:areEqualString("A\nB", ta:text);
+		# Shift+Left highlights selection in TextArea
+		ta:onEvent(ev: InputEvent:Key(key: KeyCode:LEFT, pressed: true, mods: KeyMod:SHIFT));
+		Assert:isTrue(ta:hasSelection());
+		Assert:areEqualInt(2, ta:selStart());
+		Assert:areEqualInt(3, ta:selEnd());
+		ta:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: KeyMod:SHIFT));
+		Assert:isFalse(ta:hasSelection());
+		Assert:isTrue(ta:undo());
+		Assert:areEqualString('A' . '':fromCharCode(code: 10), ta:text);
+
+		local ProgressBar is pb: (value: 0.25, showPercent: true);
+		pb:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 16));
+		pb:setValue(next: 0.75);
+		Assert:isTrue(pb:anim:offsetX:active);
+
+		local Spinner is sp: (active: true, indeterminate: true);
+		sp:arrange(bounds: Rect(x: 0, y: 0, width: 26, height: 26));
+		Assert:isTrue(sp:stepAnimations(nowMs: 150));
+
+		local Boolean is closedBadge: false;
+		local Badge is bdg: (text: '42', closable: true, onClose: local Function(){ closedBadge: true; });
+		local Size is bsz: bdg:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 50));
+		Assert:isTrue(bsz:width > 10 && bsz:height > 10);
+		bdg:arrange(bounds: Rect(x: 0, y: 0, width: bsz:width, height: bsz:height));
+		bdg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: bsz:width - 4, y: bsz:height / 2));
+		Assert:isTrue(closedBadge);
+
+		local Button is tipTarget: (label: 'Tip');
+		tipTarget:tooltip: 'Hello Tip';
+		local Tooltip is tip: ();
+		local Column is host: (children: Array([tipTarget, tip]));
+		tip:setTarget(root: host);
+		host:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
+		host:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 100));
+		host:onEvent(ev: InputEvent:PointerMotion(x: tipTarget:bounds:x + 5, y: tipTarget:bounds:y + 5));
+		Assert:areEqualString('Hello Tip', tip:activeText);
+
+		local SuitCanvas is canvas: (width: 240, height: 140);
+		local DrawContext is ctx: (canvas: canvas);
+		cb:paint(ctx: ctx);
+		rg:paint(ctx: ctx);
+		ti:paint(ctx: ctx);
+		ni:paint(ctx: ctx);
+		ta:paint(ctx: ctx);
+		pb:paint(ctx: ctx);
+		sp:paint(ctx: ctx);
+		bdg:paint(ctx: ctx);
+		tip:paintOverlay(ctx: ctx);
+		canvas:dispose();
+	}
+
+	Function is testTextCursorAndThemeTints(){
+		local Theme is lightT: Theme:forPreset(preset: ThemePreset:LIGHT);
+		local Theme is darkT: Theme:forPreset(preset: ThemePreset:DARK);
+		Assert:isTrue(lightT:cursor:isWidthSet());
+		Assert:isTrue(lightT:cursor:isColorSet());
+		Assert:isTrue(lightT:tints:alert:baseColorA():red() > darkT:tints:alert:baseColorA():red());
+		Assert:isTrue(lightT:tints:positive:baseColorA():green() > darkT:tints:positive:baseColorA():green());
+
+		local TextCursor is cur: ();
+		Assert:isFalse(cur:stepBlink(nowMs: 100, active: true));
+		Assert:isTrue(cur:visibleBlink);
+		cur:stepBlink(nowMs: 700, active: true);
+		Assert:isFalse(cur:visibleBlink);
+		cur:clearFocus();
+		Assert:isFalse(cur:visibleBlink);
+
+		# Single-line to multi-line focus transfer clears single-line cursor
+		local TextInput is ti: (text: 'one');
+		local TextArea is ta: (text: 'two');
+		local Column is form: (gapPt: 4.0, children: Array([ti, ta]));
+		form:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
+		form:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
+
+		FocusNav:shared:syncClick(root: form, x: ti:bounds:x + 10, y: ti:bounds:y + 10);
+		Assert:isTrue(ti:focused);
+		Assert:isFalse(ta:focused);
+
+		FocusNav:shared:syncClick(root: form, x: ta:bounds:x + 10, y: ta:bounds:y + 10);
+		Assert:isFalse(ti:focused);
+		Assert:isFalse(ti:caret:visibleBlink);
+		Assert:isTrue(ta:focused);
+		Assert:isTrue(ta:caret:visibleBlink);
+
+		local Badge is alertBadge: (text: '99+', tint: 'alert');
+		alertBadge:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 40));
+		alertBadge:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 22));
+		local SuitCanvas is canvas: (width: 60, height: 40);
+		local DrawContext is ctx: (canvas: canvas);
+		alertBadge:paint(ctx: ctx);
+
+		# Verify TextCursor respects StrokeStyle:DOUBLE and optional secondaryColor
+		local Theme is curTheme: ();
+		curTheme:cursor:style: StrokeStyle:DOUBLE;
+		curTheme:cursor:hasStyle: true;
+		curTheme:cursor:lineColor: Color(r: 255, g: 0, b: 0);
+		curTheme:cursor:hasColor: true;
+		curTheme:cursor:secondaryColor: Color(r: 0, g: 0, b: 255);
+		curTheme:cursor:hasSecondaryColor: true;
+		Assert:areEqualInt(3, cur:widthPx(theme: curTheme, scaleFactor: 1.0));
+		canvas:clear(color: 0);
+		cur:resetBlink();
+		cur:paintAt(ctx: ctx, x: 10, y: 5, h: 12, theme: curTheme, scaleFactor: 1.0);
+		local Int is pAddr: canvas:pixelsAddr();
+		Assert:areEqualInt(Color(r: 255, g: 0, b: 0):toArgb(), Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 10) * 4));
+		Assert:areEqualInt(0, Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 11) * 4));
+		Assert:areEqualInt(Color(r: 0, g: 0, b: 255):toArgb(), Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 12) * 4));
+		canvas:dispose();
+	}
+
+	Function is testFocusNavPriorityAndKeyboardWidgets(){
+		local Button is b1: (label: 'First');
+		local Slider is sl: (minVal: 0.0, maxVal: 100.0, value: 50.0, step: 10.0);
+		local SelectDropdown is dd: (options: Array(['One', 'Two']));
+		local TabBar is tb: (tabs: Array(['A', 'B', 'C']), selectedIndex: 0);
+		b1:focusPriority: -1;
+		tb:focusPriority: 10;
+		local Column is root: (gapPt: 4.0, children: Array([b1, sl, dd, tb]));
+		root:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
+		root:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
+
+		# Priority order: tb (10) -> sl (0) -> dd (0) -> b1 (-1)
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
+		Assert:isTrue(tb:isFocused());
+		Assert:isTrue(tb:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: 0)));
+		Assert:areEqualInt(1, tb:selectedIndex);
+
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
+		Assert:isTrue(sl:isFocused());
+		Assert:isFalse(tb:isFocused());
+		Assert:isTrue(sl:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: 0)));
+		Assert:isTrue(sl:value > 59.9 && sl:value < 60.1);
+
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
+		Assert:isTrue(dd:isFocused());
+		Assert:isTrue(dd:onEvent(ev: InputEvent:Key(key: KeyCode:SPACE, pressed: true, mods: 0)));
+		Assert:isTrue(dd:isOpen);
+		dd:close();
+
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
+		Assert:isTrue(b1:isFocused());
+
+		# Reverse wrap back to dd
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: true));
+		Assert:isTrue(dd:isFocused());
+
+		# Click sync clears focus on empty background
+		Assert:isTrue(FocusNav:shared:syncClick(root: root, x: 295, y: 295));
+		Assert:isFalse(dd:isFocused());
+	}
+
+}
+
+Class of SpecUnitTest is TestSuitWidgetsOverlays{
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'sys', as DateTime()],
+		['base', 'sys', as Mem()],
+		['base', 'struct', Array],
+		['base', 'suit', [SuitCanvas, InputEvent, KeyCode]],
+		['base', 'signal', TextEmitter],
+		['base', 'fabric', [Color, ThemePreset, DrawContext]],
+		['base', 'suit', Theme],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Row, Padding, Center, Grid, FlowH, FlowV, ZStack, NavRoute, NavStack, GridFlexPanel, GridFlexH, GridFlexV]],
+		['base', 'scrap', [Accordion, Panel, Label, Button, ScrollView, SelectDropdown, ColorDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, Section, SectionH, SectionV, Tooltip]],
+		['base', 'wardrobe', MaterialEditor]
+	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'widgets'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testScrollViewEndCapsAndJumpOverrides(){
 		local Array of Node is contentItems: Array();
@@ -267,244 +507,6 @@ Class of SpecUnitTest is TestSuitWidgets{
 		local DrawContext is ctx: (canvas: canvas);
 		bar:paint(ctx: ctx);
 		bar:paintOverlay(ctx: ctx);
-		canvas:dispose();
-	}
-
-	Function is testMaterialEditorFieldNavigation(){
-		local Material is mat: (name: 'TestMat');
-		local Material is anc: (name: 'AnchorMat');
-		local Int is changes: 0;
-		local MaterialEditor is ed: (
-			material: mat,
-			anchorChoices: Array([anc]),
-			onChange: local Function(){ changes: changes + 1; }
-		);
-		local Size is sz: ed:measure(c: Constraints(minW: 0, maxW: 500, minH: 0, maxH: 300));
-		Assert:isTrue(sz:width > 0 && sz:height > 0);
-		ed:arrange(bounds: Rect(x: 0, y: 0, width: 500, height: 300));
-
-		Assert:areEqualInt(4, ed:fieldList:segmentItems:length());
-		local Button is edgeBtn: ed:fieldList:segmentItems:get(index: 1);
-		ed:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: edgeBtn:bounds:x + 5, y: edgeBtn:bounds:y + 5));
-		ed:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: edgeBtn:bounds:x + 5, y: edgeBtn:bounds:y + 5));
-		Assert:areEqualInt(1, changes);
-		Assert:isTrue(edgeBtn:selected);
-
-		local SuitCanvas is canvas: (width: 500, height: 300);
-		local DrawContext is ctx: (canvas: canvas);
-		ed:paint(ctx: ctx);
-		ed:paintOverlay(ctx: ctx);
-		canvas:dispose();
-	}
-
-	Function is testThemeTextStylesAndSwatchEditor(){
-		local Theme is t: ();
-		local ThemeSizes is sz: t:sizes;
-		sz:baseTextPt: 10.0;
-		Assert:areEqualInt(9, t:textStyles:all():length());
-		Assert:isTrue(t:textStyles:display:resolvedPt(baseTextPt: sz:baseTextPt) == 20.0);
-		Assert:isTrue(t:textStyles:body:resolvedPt(baseTextPt: sz:baseTextPt) == 10.0);
-		Assert:isTrue(t:textStyles:caption:resolvedPt(baseTextPt: sz:baseTextPt) == 8.5);
-		Assert:isTrue(t:textStyles:code:mono);
-
-		local Int is changes: 0;
-		local TextStylesEditor is te: (
-			textStyles: t:textStyles,
-			onChange: local Function(){ changes: changes + 1; }
-		);
-		te:measure(c: Constraints(minW: 0, maxW: 540, minH: 0, maxH: 300));
-		te:arrange(bounds: Rect(x: 0, y: 0, width: 540, height: 300));
-		Assert:areEqualInt(9, te:styleList:segmentItems:length());
-
-		# Default text style anchors to foreground color
-		Assert:isFalse(t:textStyles:display:customFill);
-		Assert:areEqualInt(t:foreground:resolvedBackground():fill:baseColorA():toArgb(), t:textStyles:display:resolvedArgb(foreground: t:foreground));
-
-		# Two-tab layout: Material tab (idx 1) is disabled until both customFill and customMaterial are enabled
-		local TabContainer is tabs0: te:styleTabs:get(index: 0);
-		Assert:areEqualInt(te:bounds:y, te:styleList:bounds:y);
-		Assert:areEqualInt(te:bounds:y, tabs0:bounds:y);
-		Assert:isTrue(te:swatch:bounds:y > te:bounds:y);
-
-		Assert:isFalse(tabs0:isTabEnabled(idx: 1));
-		tabs0:selectTab(idx: 1);
-		Assert:areEqualInt(0, tabs0:selectedIndex);
-		t:textStyles:display:customFill: true;
-		t:textStyles:display:customMaterial: true;
-		t:textStyles:display:material:edge:style: StrokeStyle:SINGLE;
-		t:textStyles:display:material:edge:thicknessPt: 2.0;
-		t:textStyles:display:material:edge:color: Color(r: 255, g: 80, b: 80, a: 255);
-		tabs0:setTabEnabled(idx: 1, enabled: true);
-		Assert:isTrue(tabs0:isTabEnabled(idx: 1));
-		tabs0:selectTab(idx: 1);
-		Assert:areEqualInt(1, tabs0:selectedIndex);
-
-		# Verify toggling visibility on a previously hidden node updates desiredSize & bounds on next measure/arrange
-		tabs0:selectTab(idx: 0);
-		local Node is hiddenRow: tabs0:pages:get(index: 0):children:get(index: 0):children:get(index: 1):children:get(index: 11);
-		Assert:isFalse(hiddenRow:visible);
-		Assert:areEqualInt(0, hiddenRow:bounds:height);
-		hiddenRow:setVisible(next: true);
-		te:measure(c: Constraints(minW: 0, maxW: 540, minH: 0, maxH: 300));
-		te:arrange(bounds: Rect(x: 0, y: 0, width: 540, height: 300));
-		Assert:isTrue(hiddenRow:bounds:height > 0);
-		Assert:isTrue(hiddenRow:bounds:width > 0);
-
-		local Button is h1Btn: te:styleList:segmentItems:get(index: 1);
-		te:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: h1Btn:bounds:x + 5, y: h1Btn:bounds:y + 5));
-		te:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: h1Btn:bounds:x + 5, y: h1Btn:bounds:y + 5));
-		Assert:isTrue(changes > 0);
-		Assert:isTrue(te:swatch:spec:name == 'H1');
-
-		local SuitCanvas is canvas: (width: 540, height: 300);
-		local DrawContext is ctx: (canvas: canvas);
-		te:paint(ctx: ctx);
-		canvas:dispose();
-	}
-
-	Function is testNodeAndWidgetAnimations(){
-		local Button is btn: (label: 'Animate');
-		btn:arrange(bounds: Rect(x: 0, y: 0, width: 100, height: 30));
-		btn:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 15));
-		Assert:isTrue(btn:anim:hoverT:active);
-		Assert:isTrue(btn:stepAnimations(nowMs: 0));
-		Assert:isTrue(btn:stepAnimations(nowMs: 55));
-		Assert:isTrue(btn:anim:hoverT:current > 0.0 && btn:anim:hoverT:current < 1.0);
-		btn:stepAnimations(nowMs: 200);
-		Assert:isFalse(btn:stepAnimations(nowMs: 201));
-		Assert:isTrue(btn:anim:hoverT:current == 1.0);
-
-		local Switch is sw: (checked: false);
-		sw:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 20));
-		sw:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
-		Assert:isTrue(sw:anim:offsetX:active);
-		sw:stepAnimations(nowMs: 0);
-		sw:stepAnimations(nowMs: 200);
-		Assert:isTrue(sw:anim:offsetX:current == 1.0);
-
-		btn:animateChannel(kind: AnimKind:OPACITY, target: 0.5, durationMs: 100, easing: AnimEasing:LINEAR);
-		btn:stepAnimations(nowMs: 0);
-		btn:stepAnimations(nowMs: 50);
-		Assert:isTrue(btn:anim:opacity:current > 0.7 && btn:anim:opacity:current < 0.8);
-	}
-
-	Function is testWave2InputsAndFeedback(){
-		local Boolean is cbVal: false;
-		local Checkbox is cb: (label: 'Agree', checked: false, onChange: local Function(Boolean is next){ cbVal: next; });
-		cb:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 24));
-		cb:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 12));
-		Assert:isTrue(cbVal);
-		Assert:isTrue(cb:checked);
-
-		local Int is rgIdx: -1;
-		local RadioGroup is rg: (options: Array(['A', 'B', 'C']), selectedIndex: 0, onSelect: local Function(Int is idx){ rgIdx: idx; });
-		local Size is rgsz: rg:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
-		rg:arrange(bounds: Rect(x: 0, y: 0, width: rgsz:width, height: rgsz:height));
-		local RadioButton is rb2: rg:buttons:get(index: 2);
-		rg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: rb2:bounds:x + 5, y: rb2:bounds:y + 5));
-		Assert:areEqualInt(2, rgIdx);
-		Assert:isTrue(rb2:selected);
-		Assert:isFalse(rg:buttons:get(index: 0):selected);
-
-		local TextInput is ti: (text: 'hi', placeholder: 'type', clearable: true);
-		ti:arrange(bounds: Rect(x: 0, y: 0, width: 180, height: 28));
-		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 20, y: 14));
-		ti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 20, y: 14));
-		Assert:isTrue(ti:focused);
-		ti:onEvent(ev: InputEvent:TextChar(codepoint: 33, mods: 0));
-		Assert:areEqualString('hi!', ti:text);
-		ti:onEvent(ev: InputEvent:Key(key: KeyCode:BACKSPACE, pressed: true, mods: 0));
-		Assert:areEqualString('hi', ti:text);
-		# Selection, Ctrl+A/C/V, Undo/Redo, Caret blink
-		ti:onEvent(ev: InputEvent:Key(key: 97, pressed: true, mods: KeyMod:CTRL));
-		Assert:isTrue(ti:hasSelection());
-		ti:onEvent(ev: InputEvent:Key(key: 99, pressed: true, mods: KeyMod:CTRL));
-		ti:onEvent(ev: InputEvent:Key(key: KeyCode:END, pressed: true, mods: 0));
-		ti:onEvent(ev: InputEvent:Key(key: 118, pressed: true, mods: KeyMod:CTRL));
-		Assert:areEqualString('hihi', ti:text);
-		Assert:isTrue(ti:undo());
-		Assert:areEqualString('hi', ti:text);
-		Assert:isTrue(ti:redo());
-		Assert:areEqualString('hihi', ti:text);
-		ti:stepAnimations(nowMs: 100);
-		ti:stepAnimations(nowMs: 700);
-		Assert:isFalse(ti:caretVisible);
-
-		local Int is decClicks: 0;
-		local DecoratedTextInput is dti: (text: 'abc', onRightClick: local Function(){ decClicks: decClicks + 1; });
-		dti:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 28));
-		dti:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 150, y: 14));
-		Assert:areEqualInt(1, decClicks);
-
-		local NumberInput is ni: (value: 10.0, minVal: 0.0, maxVal: 20.0, step: 2.0);
-		ni:arrange(bounds: Rect(x: 0, y: 0, width: 130, height: 28));
-		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + ni:bounds:width - 5, y: 14));
-		Assert:isTrue(ni:value == 12.0);
-		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + 5, y: 14));
-		Assert:isTrue(ni:value == 10.0);
-		# Direct text entry into NumberInput
-		ni:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ni:bounds:x + 65, y: 14));
-		ni:onEvent(ev: InputEvent:Key(key: 97, pressed: true, mods: KeyMod:CTRL));
-		ni:onEvent(ev: InputEvent:TextChar(codepoint: 49, mods: 0));
-		ni:onEvent(ev: InputEvent:TextChar(codepoint: 56, mods: 0));
-		ni:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
-		Assert:isTrue(ni:value == 18.0);
-
-		local TextArea is ta: (text: 'A');
-		ta:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 80));
-		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 10, y: 10));
-		ta:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
-		ta:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0));
-		ta:onEvent(ev: InputEvent:TextChar(codepoint: 66, mods: 0));
-		Assert:areEqualString("A\nB", ta:text);
-		# Shift+Left highlights selection in TextArea
-		ta:onEvent(ev: InputEvent:Key(key: KeyCode:LEFT, pressed: true, mods: KeyMod:SHIFT));
-		Assert:isTrue(ta:hasSelection());
-		Assert:areEqualInt(2, ta:selStart());
-		Assert:areEqualInt(3, ta:selEnd());
-		ta:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: KeyMod:SHIFT));
-		Assert:isFalse(ta:hasSelection());
-		Assert:isTrue(ta:undo());
-		Assert:areEqualString('A' . '':fromCharCode(code: 10), ta:text);
-
-		local ProgressBar is pb: (value: 0.25, showPercent: true);
-		pb:arrange(bounds: Rect(x: 0, y: 0, width: 160, height: 16));
-		pb:setValue(next: 0.75);
-		Assert:isTrue(pb:anim:offsetX:active);
-
-		local Spinner is sp: (active: true, indeterminate: true);
-		sp:arrange(bounds: Rect(x: 0, y: 0, width: 26, height: 26));
-		Assert:isTrue(sp:stepAnimations(nowMs: 150));
-
-		local Boolean is closedBadge: false;
-		local Badge is bdg: (text: '42', closable: true, onClose: local Function(){ closedBadge: true; });
-		local Size is bsz: bdg:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 50));
-		Assert:isTrue(bsz:width > 10 && bsz:height > 10);
-		bdg:arrange(bounds: Rect(x: 0, y: 0, width: bsz:width, height: bsz:height));
-		bdg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: bsz:width - 4, y: bsz:height / 2));
-		Assert:isTrue(closedBadge);
-
-		local Button is tipTarget: (label: 'Tip');
-		tipTarget:tooltip: 'Hello Tip';
-		local Tooltip is tip: ();
-		local Column is host: (children: Array([tipTarget, tip]));
-		tip:setTarget(root: host);
-		host:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
-		host:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 100));
-		host:onEvent(ev: InputEvent:PointerMotion(x: tipTarget:bounds:x + 5, y: tipTarget:bounds:y + 5));
-		Assert:areEqualString('Hello Tip', tip:activeText);
-
-		local SuitCanvas is canvas: (width: 240, height: 140);
-		local DrawContext is ctx: (canvas: canvas);
-		cb:paint(ctx: ctx);
-		rg:paint(ctx: ctx);
-		ti:paint(ctx: ctx);
-		ni:paint(ctx: ctx);
-		ta:paint(ctx: ctx);
-		pb:paint(ctx: ctx);
-		sp:paint(ctx: ctx);
-		bdg:paint(ctx: ctx);
-		tip:paintOverlay(ctx: ctx);
 		canvas:dispose();
 	}
 
@@ -804,186 +806,6 @@ Class of SpecUnitTest is TestSuitWidgets{
 		r:paint(ctx: ctx);
 		Assert:isFalse(ctx:hasClip);
 		Assert:areEqualInt(0, ctx:clipStackHas:length());
-		canvas:dispose();
-	}
-
-	Function is testInteractionPrimitivesIconsAndDraggableReorder(){
-		# 1. Gripper dimensions (derived from baseTextPt = 10.0 -> dot 2, step 3 -> 5x8)
-		Assert:areEqualInt(5, Gripper:shared:gridWidthPx(cols: 2));
-		Assert:areEqualInt(8, Gripper:shared:gridHeightPx(rows: 3));
-
-		# 2. MouseFollow tracks coordinates inside bounds
-		local Int is fx: -1;
-		local Int is fy: -1;
-		local MouseFollow is mf: (
-			child: Panel(child: Label(text: 'Track'), heightPt: 40.0),
-			badgeText: 'Ptr',
-			showCrosshair: true,
-			onFollow: local Function(Int is x, Int is y){
-				fx: x;
-				fy: y;
-			}
-		);
-		mf:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
-		mf:arrange(bounds: Rect(x: 10, y: 10, width: 120, height: 40));
-		mf:onEvent(ev: InputEvent:PointerMotion(x: 35, y: 25));
-		Assert:isTrue(mf:inside);
-		Assert:areEqualInt(25, fx);
-		Assert:areEqualInt(15, fy);
-
-		# 3. Draggable + DropTarget via DragDropState
-		local String is dropped: '';
-		local Draggable is dragItem: (
-			child: Label(text: 'Drag me'),
-			payload: 'item-1',
-			dragLabel: 'Item 1'
-		);
-		local DropTarget is dropZone: (
-			child: Panel(child: Label(text: 'Drop here'), heightPt: 40.0),
-			onDrop: local Function(String is payload){ dropped: payload; }
-		);
-		local Column is dndCol: (children: Array([dragItem, dropZone]), gapPt: 8.0);
-		dndCol:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
-		dndCol:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 120));
-
-		dndCol:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: dragItem:bounds:x + 4, y: dragItem:bounds:y + 4));
-		Assert:isTrue(dragItem:dragging);
-		dndCol:onOverlayEvent(ev: InputEvent:PointerMotion(x: dragItem:bounds:x + 20, y: dragItem:bounds:y + 4));
-		Assert:isTrue(DragDropState:shared:active);
-		dndCol:onOverlayEvent(ev: InputEvent:PointerMotion(x: dropZone:bounds:x + 15, y: dropZone:bounds:y + 15));
-		Assert:isTrue(dropZone:dragHover);
-		dndCol:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: dropZone:bounds:x + 15, y: dropZone:bounds:y + 15));
-		Assert:areEqualString('item-1', dropped);
-		Assert:isFalse(DragDropState:shared:active);
-
-		# 4. Icon & ImageSvg with Material tinting
-		local Theme is t: Theme:forPreset(preset: ThemePreset:LIGHT);
-		local String is svg: "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#ffffff\"/></svg>";
-		local Icon is ic: (svg: svg, sizePt: 16.0, tintMaterial: t:accent);
-		local ImageSvg is im: (svg: svg, widthPt: 16.0, heightPt: 16.0, tintMaterial: t:foreground);
-		ic:applyTheme(theme: t);
-		im:applyTheme(theme: t);
-		ic:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
-		im:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
-		ic:arrange(bounds: Rect(x: 0, y: 0, width: 16, height: 16));
-		im:arrange(bounds: Rect(x: 20, y: 0, width: 16, height: 16));
-
-		local SuitCanvas is canvas: (width: 240, height: 160);
-		local DrawContext is ctx: (canvas: canvas);
-		mf:paint(ctx: ctx);
-		dndCol:paint(ctx: ctx);
-		ic:paint(ctx: ctx);
-		im:paint(ctx: ctx);
-
-		# Verify luminance-preserving tinting (white -> full tint, mid-gray -> ~half tint)
-		local SuitCanvas is tintCanvas: (width: 24, height: 16);
-		tintCanvas:clear(color: 0);
-		local DrawContext is tintCtx: (canvas: tintCanvas);
-		local String is twoToneSvg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"12\" height=\"16\" fill=\"#ffffff\"/><rect x=\"12\" y=\"0\" width=\"12\" height=\"16\" fill=\"#808080\"/></svg>";
-		local Icon is twoTone: (svg: twoToneSvg, sizePt: 16.0, color: Color(r: 200, g: 100, b: 50):toArgb());
-		twoTone:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
-		twoTone:paint(ctx: tintCtx);
-		local Int is tPtr: tintCanvas:pixelsAddr();
-		local Int is whitePx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 6) * 4);
-		local Int is grayPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 18) * 4);
-		Assert:areEqualInt(200, (whitePx >> 16) & 255);
-		Assert:isTrue(((grayPx >> 16) & 255) >= 95 && ((grayPx >> 16) & 255) <= 105);
-
-		# Verify gradient Material tinting on Icon (left red-ish vs right blue-ish)
-		tintCanvas:clear(color: 0);
-		local Material is gradMat: (
-			name: 'testGrad',
-			background: MaterialBackground:fromFill(
-				fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 240, g: 20, b: 20), colorB: Color(r: 20, g: 20, b: 240))
-			)
-		);
-		local Icon is gradIcon: (svg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"16\" fill=\"#ffffff\"/></svg>", sizePt: 24.0, tintMaterial: gradMat);
-		gradIcon:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
-		gradIcon:paint(ctx: tintCtx);
-		local Int is leftPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 2) * 4);
-		local Int is rightPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 21) * 4);
-		Assert:isTrue(((leftPx >> 16) & 255) > (leftPx & 255));
-		Assert:isTrue((rightPx & 255) > ((rightPx >> 16) & 255));
-		tintCanvas:dispose();
-		canvas:dispose();
-	}
-
-	Function is testDraggableReorderAndScrollPrimitives(){
-		local SuitCanvas is canvas: (width: 240, height: 160);
-		local DrawContext is ctx: (canvas: canvas);
-
-		# 5. Draggable TabContainer & Segmented SectionH reordering
-		local Int is tabFrom: -1;
-		local Int is tabTo: -1;
-		local TabContainer is tc: (
-			titles: Array(['One', 'Two', 'Three']),
-			pages: Array([Label(text: 'P1'), Label(text: 'P2'), Label(text: 'P3')]),
-			draggable: true,
-			onReorder: local Function(Int is f, Int is toIdx){
-				tabFrom: f;
-				tabTo: toIdx;
-			}
-		);
-		tc:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200));
-		tc:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 200));
-		tc:tabBar:moveTab(fromIdx: 0, toIdx: 2);
-		Assert:areEqualInt(0, tabFrom);
-		Assert:areEqualInt(2, tabTo);
-		Assert:areEqualString('Two', tc:tabBar:tabs:get(index: 0));
-		Assert:areEqualString('One', tc:tabBar:tabs:get(index: 2));
-		Assert:areEqualInt(2, tc:selectedIndex);
-
-		local Int is segFrom: -1;
-		local Int is segTo: -1;
-		local SectionH is seg: (
-			segmented: true,
-			draggable: true,
-			options: Array(['A', 'B', 'C']),
-			selectedIndex: 0,
-			onReorder: local Function(Int is f, Int is toIdx){
-				segFrom: f;
-				segTo: toIdx;
-			}
-		);
-		seg:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 60));
-		seg:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 30));
-		local Button is seg0: seg:segmentItems:get(index: 0);
-		local Button is seg2: seg:segmentItems:get(index: 2);
-		seg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: seg0:bounds:x + 6, y: seg0:bounds:y + 6));
-		seg:onOverlayEvent(ev: InputEvent:PointerMotion(x: seg2:bounds:x + seg2:bounds:width - 6, y: seg2:bounds:y + 6));
-		Assert:isTrue(DragDropState:shared:active);
-		Assert:isFalse(seg0:pressed);
-		seg:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: seg2:bounds:x + seg2:bounds:width - 6, y: seg2:bounds:y + 6));
-		Assert:isFalse(DragDropState:shared:active);
-		Assert:areEqualInt(0, segFrom);
-		Assert:areEqualInt(2, segTo);
-		Assert:areEqualString('B', seg:segmentItems:get(index: 0):label);
-		Assert:areEqualString('A', seg:segmentItems:get(index: 2):label);
-		Assert:areEqualInt(2, seg:selectedIndex);
-		Assert:isTrue(seg:segmentItems:get(index: 2):selected);
-
-		# 6. ScrollView horizontal scroll
-		local Label is wideLbl: (text: 'A very wide single line label for horizontal scroll verification');
-		wideLbl:setPaddingPt(right: 10.0);
-		local ScrollView is hsv: (child: wideLbl, horizontal: true, smoothScroll: false, showEndCaps: true, showJumpButtons: true);
-		hsv:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 80));
-		hsv:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 80));
-		Assert:isTrue(hsv:contentW > 120);
-		hsv:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 20));
-		hsv:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1, precise: false));
-		Assert:isTrue(hsv:scrollX > 0);
-		hsv:paint(ctx: ctx);
-
-		# 7. Triangle & Line primitives + ScrollView point-based default step
-		local Triangle is tri: (direction: Triangle:DOWN, sizePt: 6.0);
-		local Line is ln: (orientation: Line:HORIZONTAL, lengthPt: 20.0, thicknessPt: 1.0);
-		tri:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
-		ln:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
-		tri:arrange(bounds: Rect(x: 0, y: 0, width: 7, height: 7));
-		ln:arrange(bounds: Rect(x: 0, y: 10, width: 20, height: 1));
-		tri:paint(ctx: ctx);
-		ln:paint(ctx: ctx);
-		Assert:isTrue(hsv:effStepPx() > 0);
 		canvas:dispose();
 	}
 
@@ -1294,106 +1116,6 @@ Class of SpecUnitTest is TestSuitWidgets{
 		canvas:dispose();
 	}
 
-	Function is testFocusNavPriorityAndKeyboardWidgets(){
-		local Button is b1: (label: 'First');
-		local Slider is sl: (minVal: 0.0, maxVal: 100.0, value: 50.0, step: 10.0);
-		local SelectDropdown is dd: (options: Array(['One', 'Two']));
-		local TabBar is tb: (tabs: Array(['A', 'B', 'C']), selectedIndex: 0);
-		b1:focusPriority: -1;
-		tb:focusPriority: 10;
-		local Column is root: (gapPt: 4.0, children: Array([b1, sl, dd, tb]));
-		root:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
-		root:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
-
-		# Priority order: tb (10) -> sl (0) -> dd (0) -> b1 (-1)
-		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
-		Assert:isTrue(tb:isFocused());
-		Assert:isTrue(tb:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: 0)));
-		Assert:areEqualInt(1, tb:selectedIndex);
-
-		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
-		Assert:isTrue(sl:isFocused());
-		Assert:isFalse(tb:isFocused());
-		Assert:isTrue(sl:onEvent(ev: InputEvent:Key(key: KeyCode:RIGHT, pressed: true, mods: 0)));
-		Assert:isTrue(sl:value > 59.9 && sl:value < 60.1);
-
-		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
-		Assert:isTrue(dd:isFocused());
-		Assert:isTrue(dd:onEvent(ev: InputEvent:Key(key: KeyCode:SPACE, pressed: true, mods: 0)));
-		Assert:isTrue(dd:isOpen);
-		dd:close();
-
-		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
-		Assert:isTrue(b1:isFocused());
-
-		# Reverse wrap back to dd
-		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: true));
-		Assert:isTrue(dd:isFocused());
-
-		# Click sync clears focus on empty background
-		Assert:isTrue(FocusNav:shared:syncClick(root: root, x: 295, y: 295));
-		Assert:isFalse(dd:isFocused());
-	}
-
-	Function is testTextCursorAndThemeTints(){
-		local Theme is lightT: Theme:forPreset(preset: ThemePreset:LIGHT);
-		local Theme is darkT: Theme:forPreset(preset: ThemePreset:DARK);
-		Assert:isTrue(lightT:cursor:isWidthSet());
-		Assert:isTrue(lightT:cursor:isColorSet());
-		Assert:isTrue(lightT:tints:alert:baseColorA():red() > darkT:tints:alert:baseColorA():red());
-		Assert:isTrue(lightT:tints:positive:baseColorA():green() > darkT:tints:positive:baseColorA():green());
-
-		local TextCursor is cur: ();
-		Assert:isFalse(cur:stepBlink(nowMs: 100, active: true));
-		Assert:isTrue(cur:visibleBlink);
-		cur:stepBlink(nowMs: 700, active: true);
-		Assert:isFalse(cur:visibleBlink);
-		cur:clearFocus();
-		Assert:isFalse(cur:visibleBlink);
-
-		# Single-line to multi-line focus transfer clears single-line cursor
-		local TextInput is ti: (text: 'one');
-		local TextArea is ta: (text: 'two');
-		local Column is form: (gapPt: 4.0, children: Array([ti, ta]));
-		form:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 300));
-		form:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 300));
-
-		FocusNav:shared:syncClick(root: form, x: ti:bounds:x + 10, y: ti:bounds:y + 10);
-		Assert:isTrue(ti:focused);
-		Assert:isFalse(ta:focused);
-
-		FocusNav:shared:syncClick(root: form, x: ta:bounds:x + 10, y: ta:bounds:y + 10);
-		Assert:isFalse(ti:focused);
-		Assert:isFalse(ti:caret:visibleBlink);
-		Assert:isTrue(ta:focused);
-		Assert:isTrue(ta:caret:visibleBlink);
-
-		local Badge is alertBadge: (text: '99+', tint: 'alert');
-		alertBadge:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 40));
-		alertBadge:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 22));
-		local SuitCanvas is canvas: (width: 60, height: 40);
-		local DrawContext is ctx: (canvas: canvas);
-		alertBadge:paint(ctx: ctx);
-
-		# Verify TextCursor respects StrokeStyle:DOUBLE and optional secondaryColor
-		local Theme is curTheme: ();
-		curTheme:cursor:style: StrokeStyle:DOUBLE;
-		curTheme:cursor:hasStyle: true;
-		curTheme:cursor:lineColor: Color(r: 255, g: 0, b: 0);
-		curTheme:cursor:hasColor: true;
-		curTheme:cursor:secondaryColor: Color(r: 0, g: 0, b: 255);
-		curTheme:cursor:hasSecondaryColor: true;
-		Assert:areEqualInt(3, cur:widthPx(theme: curTheme, scaleFactor: 1.0));
-		canvas:clear(color: 0);
-		cur:resetBlink();
-		cur:paintAt(ctx: ctx, x: 10, y: 5, h: 12, theme: curTheme, scaleFactor: 1.0);
-		local Int is pAddr: canvas:pixelsAddr();
-		Assert:areEqualInt(Color(r: 255, g: 0, b: 0):toArgb(), Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 10) * 4));
-		Assert:areEqualInt(0, Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 11) * 4));
-		Assert:areEqualInt(Color(r: 0, g: 0, b: 255):toArgb(), Mem:loadI32(ptr: pAddr, byteOffset: (10 * 60 + 12) * 4));
-		canvas:dispose();
-	}
-
 	Function is testMenuBarShortcutsAndToggleRadio(){
 		local Int is undoCount: 0;
 		local MenuEntry is openEnt: (label: 'Open', shortcut: 'Ctrl+O');
@@ -1455,6 +1177,325 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:isTrue(dlg:hasContent);
 		Assert:isFalse(dlg:poll());
 		dlg:dispose();
+	}
+
+}
+
+Class of SpecUnitTest is TestSuitWidgetsBehavior{
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'sys', DateTime],
+		['base', 'sys', as DateTime()],
+		['base', 'sys', as Mem()],
+		['base', 'struct', Array],
+		['base', 'suit', [SuitCanvas, InputEvent]],
+		['base', 'signal', [TextEmitter, BoolEmitter]],
+		['base', 'fabric', [Color, SolidFill, ThemePreset, DrawContext, StrokeStyle, AnimKind, AnimEasing, FillMode]],
+		['base', 'suit', [FocusNav, Theme, Material, MaterialBackground, PatternFill, ThemeSizes]],
+		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column]],
+		['base', 'scrap', [Panel, Label, Button, Switch, ScrollView, SelectDropdown, ColorSelector, ColorSwatchHistory, ColorSwatchDropdown, DateSelector, LinearDateSelector, TimeSelector, DateDropdown, TimeDropdown, Bar, TabContainer, SectionH, DragDropState, Draggable, DropTarget, Gripper, MouseFollow, Icon, ImageSvg, Triangle, Line]],
+		['base', 'wardrobe', [MaterialEditor, TextStylesEditor, Toast, ToastKind, Popover, ListView, TableView, TreeNode, TreeView, FileTreeView, CodeEditorView]]
+	];
+
+	replace [Str] is testGroup: ['stdlib', 'suit', 'widgets'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
+
+	Function is testMaterialEditorFieldNavigation(){
+		local Material is mat: (name: 'TestMat');
+		local Material is anc: (name: 'AnchorMat');
+		local Int is changes: 0;
+		local MaterialEditor is ed: (
+			material: mat,
+			anchorChoices: Array([anc]),
+			onChange: local Function(){ changes: changes + 1; }
+		);
+		local Size is sz: ed:measure(c: Constraints(minW: 0, maxW: 500, minH: 0, maxH: 300));
+		Assert:isTrue(sz:width > 0 && sz:height > 0);
+		ed:arrange(bounds: Rect(x: 0, y: 0, width: 500, height: 300));
+
+		Assert:areEqualInt(4, ed:fieldList:segmentItems:length());
+		local Button is edgeBtn: ed:fieldList:segmentItems:get(index: 1);
+		ed:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: edgeBtn:bounds:x + 5, y: edgeBtn:bounds:y + 5));
+		ed:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: edgeBtn:bounds:x + 5, y: edgeBtn:bounds:y + 5));
+		Assert:areEqualInt(1, changes);
+		Assert:isTrue(edgeBtn:selected);
+
+		local SuitCanvas is canvas: (width: 500, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
+		ed:paint(ctx: ctx);
+		ed:paintOverlay(ctx: ctx);
+		canvas:dispose();
+	}
+
+	Function is testThemeTextStylesAndSwatchEditor(){
+		local Theme is t: ();
+		local ThemeSizes is sz: t:sizes;
+		sz:baseTextPt: 10.0;
+		Assert:areEqualInt(9, t:textStyles:all():length());
+		Assert:isTrue(t:textStyles:display:resolvedPt(baseTextPt: sz:baseTextPt) == 20.0);
+		Assert:isTrue(t:textStyles:body:resolvedPt(baseTextPt: sz:baseTextPt) == 10.0);
+		Assert:isTrue(t:textStyles:caption:resolvedPt(baseTextPt: sz:baseTextPt) == 8.5);
+		Assert:isTrue(t:textStyles:code:mono);
+
+		local Int is changes: 0;
+		local TextStylesEditor is te: (
+			textStyles: t:textStyles,
+			onChange: local Function(){ changes: changes + 1; }
+		);
+		te:measure(c: Constraints(minW: 0, maxW: 540, minH: 0, maxH: 300));
+		te:arrange(bounds: Rect(x: 0, y: 0, width: 540, height: 300));
+		Assert:areEqualInt(9, te:styleList:segmentItems:length());
+
+		# Default text style anchors to foreground color
+		Assert:isFalse(t:textStyles:display:customFill);
+		Assert:areEqualInt(t:foreground:resolvedBackground():fill:baseColorA():toArgb(), t:textStyles:display:resolvedArgb(foreground: t:foreground));
+
+		# Two-tab layout: Material tab (idx 1) is disabled until both customFill and customMaterial are enabled
+		local TabContainer is tabs0: te:styleTabs:get(index: 0);
+		Assert:areEqualInt(te:bounds:y, te:styleList:bounds:y);
+		Assert:areEqualInt(te:bounds:y, tabs0:bounds:y);
+		Assert:isTrue(te:swatch:bounds:y > te:bounds:y);
+
+		Assert:isFalse(tabs0:isTabEnabled(idx: 1));
+		tabs0:selectTab(idx: 1);
+		Assert:areEqualInt(0, tabs0:selectedIndex);
+		t:textStyles:display:customFill: true;
+		t:textStyles:display:customMaterial: true;
+		t:textStyles:display:material:edge:style: StrokeStyle:SINGLE;
+		t:textStyles:display:material:edge:thicknessPt: 2.0;
+		t:textStyles:display:material:edge:color: Color(r: 255, g: 80, b: 80, a: 255);
+		tabs0:setTabEnabled(idx: 1, enabled: true);
+		Assert:isTrue(tabs0:isTabEnabled(idx: 1));
+		tabs0:selectTab(idx: 1);
+		Assert:areEqualInt(1, tabs0:selectedIndex);
+
+		# Verify toggling visibility on a previously hidden node updates desiredSize & bounds on next measure/arrange
+		tabs0:selectTab(idx: 0);
+		local Node is hiddenRow: tabs0:pages:get(index: 0):children:get(index: 0):children:get(index: 1):children:get(index: 11);
+		Assert:isFalse(hiddenRow:visible);
+		Assert:areEqualInt(0, hiddenRow:bounds:height);
+		hiddenRow:setVisible(next: true);
+		te:measure(c: Constraints(minW: 0, maxW: 540, minH: 0, maxH: 300));
+		te:arrange(bounds: Rect(x: 0, y: 0, width: 540, height: 300));
+		Assert:isTrue(hiddenRow:bounds:height > 0);
+		Assert:isTrue(hiddenRow:bounds:width > 0);
+
+		local Button is h1Btn: te:styleList:segmentItems:get(index: 1);
+		te:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: h1Btn:bounds:x + 5, y: h1Btn:bounds:y + 5));
+		te:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: h1Btn:bounds:x + 5, y: h1Btn:bounds:y + 5));
+		Assert:isTrue(changes > 0);
+		Assert:isTrue(te:swatch:spec:name == 'H1');
+
+		local SuitCanvas is canvas: (width: 540, height: 300);
+		local DrawContext is ctx: (canvas: canvas);
+		te:paint(ctx: ctx);
+		canvas:dispose();
+	}
+
+	Function is testNodeAndWidgetAnimations(){
+		local Button is btn: (label: 'Animate');
+		btn:arrange(bounds: Rect(x: 0, y: 0, width: 100, height: 30));
+		btn:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 15));
+		Assert:isTrue(btn:anim:hoverT:active);
+		Assert:isTrue(btn:stepAnimations(nowMs: 0));
+		Assert:isTrue(btn:stepAnimations(nowMs: 55));
+		Assert:isTrue(btn:anim:hoverT:current > 0.0 && btn:anim:hoverT:current < 1.0);
+		btn:stepAnimations(nowMs: 200);
+		Assert:isFalse(btn:stepAnimations(nowMs: 201));
+		Assert:isTrue(btn:anim:hoverT:current == 1.0);
+
+		local Switch is sw: (checked: false);
+		sw:arrange(bounds: Rect(x: 0, y: 0, width: 40, height: 20));
+		sw:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: 10));
+		Assert:isTrue(sw:anim:offsetX:active);
+		sw:stepAnimations(nowMs: 0);
+		sw:stepAnimations(nowMs: 200);
+		Assert:isTrue(sw:anim:offsetX:current == 1.0);
+
+		btn:animateChannel(kind: AnimKind:OPACITY, target: 0.5, durationMs: 100, easing: AnimEasing:LINEAR);
+		btn:stepAnimations(nowMs: 0);
+		btn:stepAnimations(nowMs: 50);
+		Assert:isTrue(btn:anim:opacity:current > 0.7 && btn:anim:opacity:current < 0.8);
+	}
+
+	Function is testInteractionPrimitivesIconsAndDraggableReorder(){
+		# 1. Gripper dimensions (derived from baseTextPt = 10.0 -> dot 2, step 3 -> 5x8)
+		Assert:areEqualInt(5, Gripper:shared:gridWidthPx(cols: 2));
+		Assert:areEqualInt(8, Gripper:shared:gridHeightPx(rows: 3));
+
+		# 2. MouseFollow tracks coordinates inside bounds
+		local Int is fx: -1;
+		local Int is fy: -1;
+		local MouseFollow is mf: (
+			child: Panel(child: Label(text: 'Track'), heightPt: 40.0),
+			badgeText: 'Ptr',
+			showCrosshair: true,
+			onFollow: local Function(Int is x, Int is y){
+				fx: x;
+				fy: y;
+			}
+		);
+		mf:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
+		mf:arrange(bounds: Rect(x: 10, y: 10, width: 120, height: 40));
+		mf:onEvent(ev: InputEvent:PointerMotion(x: 35, y: 25));
+		Assert:isTrue(mf:inside);
+		Assert:areEqualInt(25, fx);
+		Assert:areEqualInt(15, fy);
+
+		# 3. Draggable + DropTarget via DragDropState
+		local String is dropped: '';
+		local Draggable is dragItem: (
+			child: Label(text: 'Drag me'),
+			payload: 'item-1',
+			dragLabel: 'Item 1'
+		);
+		local DropTarget is dropZone: (
+			child: Panel(child: Label(text: 'Drop here'), heightPt: 40.0),
+			onDrop: local Function(String is payload){ dropped: payload; }
+		);
+		local Column is dndCol: (children: Array([dragItem, dropZone]), gapPt: 8.0);
+		dndCol:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
+		dndCol:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 120));
+
+		dndCol:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: dragItem:bounds:x + 4, y: dragItem:bounds:y + 4));
+		Assert:isTrue(dragItem:dragging);
+		dndCol:onOverlayEvent(ev: InputEvent:PointerMotion(x: dragItem:bounds:x + 20, y: dragItem:bounds:y + 4));
+		Assert:isTrue(DragDropState:shared:active);
+		dndCol:onOverlayEvent(ev: InputEvent:PointerMotion(x: dropZone:bounds:x + 15, y: dropZone:bounds:y + 15));
+		Assert:isTrue(dropZone:dragHover);
+		dndCol:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: dropZone:bounds:x + 15, y: dropZone:bounds:y + 15));
+		Assert:areEqualString('item-1', dropped);
+		Assert:isFalse(DragDropState:shared:active);
+
+		# 4. Icon & ImageSvg with Material tinting
+		local Theme is t: Theme:forPreset(preset: ThemePreset:LIGHT);
+		local String is svg: "<svg viewBox=\"0 0 16 16\"><rect x=\"2\" y=\"2\" width=\"12\" height=\"12\" fill=\"#ffffff\"/></svg>";
+		local Icon is ic: (svg: svg, sizePt: 16.0, tintMaterial: t:accent);
+		local ImageSvg is im: (svg: svg, widthPt: 16.0, heightPt: 16.0, tintMaterial: t:foreground);
+		ic:applyTheme(theme: t);
+		im:applyTheme(theme: t);
+		ic:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
+		im:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 100));
+		ic:arrange(bounds: Rect(x: 0, y: 0, width: 16, height: 16));
+		im:arrange(bounds: Rect(x: 20, y: 0, width: 16, height: 16));
+
+		local SuitCanvas is canvas: (width: 240, height: 160);
+		local DrawContext is ctx: (canvas: canvas);
+		mf:paint(ctx: ctx);
+		dndCol:paint(ctx: ctx);
+		ic:paint(ctx: ctx);
+		im:paint(ctx: ctx);
+
+		# Verify luminance-preserving tinting (white -> full tint, mid-gray -> ~half tint)
+		local SuitCanvas is tintCanvas: (width: 24, height: 16);
+		tintCanvas:clear(color: 0);
+		local DrawContext is tintCtx: (canvas: tintCanvas);
+		local String is twoToneSvg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"12\" height=\"16\" fill=\"#ffffff\"/><rect x=\"12\" y=\"0\" width=\"12\" height=\"16\" fill=\"#808080\"/></svg>";
+		local Icon is twoTone: (svg: twoToneSvg, sizePt: 16.0, color: Color(r: 200, g: 100, b: 50):toArgb());
+		twoTone:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
+		twoTone:paint(ctx: tintCtx);
+		local Int is tPtr: tintCanvas:pixelsAddr();
+		local Int is whitePx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 6) * 4);
+		local Int is grayPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 18) * 4);
+		Assert:areEqualInt(200, (whitePx >> 16) & 255);
+		Assert:isTrue(((grayPx >> 16) & 255) >= 95 && ((grayPx >> 16) & 255) <= 105);
+
+		# Verify gradient Material tinting on Icon (left red-ish vs right blue-ish)
+		tintCanvas:clear(color: 0);
+		local Material is gradMat: (
+			name: 'testGrad',
+			background: MaterialBackground:fromFill(
+				fillDef: PatternFill(mode: FillMode:LINEAR, colorA: Color(r: 240, g: 20, b: 20), colorB: Color(r: 20, g: 20, b: 240))
+			)
+		);
+		local Icon is gradIcon: (svg: "<svg viewBox=\"0 0 24 16\"><rect x=\"0\" y=\"0\" width=\"24\" height=\"16\" fill=\"#ffffff\"/></svg>", sizePt: 24.0, tintMaterial: gradMat);
+		gradIcon:arrange(bounds: Rect(x: 0, y: 0, width: 24, height: 16));
+		gradIcon:paint(ctx: tintCtx);
+		local Int is leftPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 2) * 4);
+		local Int is rightPx: Mem:loadI32(ptr: tPtr, byteOffset: (8 * 24 + 21) * 4);
+		Assert:isTrue(((leftPx >> 16) & 255) > (leftPx & 255));
+		Assert:isTrue((rightPx & 255) > ((rightPx >> 16) & 255));
+		tintCanvas:dispose();
+		canvas:dispose();
+	}
+
+	Function is testDraggableReorderAndScrollPrimitives(){
+		local SuitCanvas is canvas: (width: 240, height: 160);
+		local DrawContext is ctx: (canvas: canvas);
+
+		# 5. Draggable TabContainer & Segmented SectionH reordering
+		local Int is tabFrom: -1;
+		local Int is tabTo: -1;
+		local TabContainer is tc: (
+			titles: Array(['One', 'Two', 'Three']),
+			pages: Array([Label(text: 'P1'), Label(text: 'P2'), Label(text: 'P3')]),
+			draggable: true,
+			onReorder: local Function(Int is f, Int is toIdx){
+				tabFrom: f;
+				tabTo: toIdx;
+			}
+		);
+		tc:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200));
+		tc:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 200));
+		tc:tabBar:moveTab(fromIdx: 0, toIdx: 2);
+		Assert:areEqualInt(0, tabFrom);
+		Assert:areEqualInt(2, tabTo);
+		Assert:areEqualString('Two', tc:tabBar:tabs:get(index: 0));
+		Assert:areEqualString('One', tc:tabBar:tabs:get(index: 2));
+		Assert:areEqualInt(2, tc:selectedIndex);
+
+		local Int is segFrom: -1;
+		local Int is segTo: -1;
+		local SectionH is seg: (
+			segmented: true,
+			draggable: true,
+			options: Array(['A', 'B', 'C']),
+			selectedIndex: 0,
+			onReorder: local Function(Int is f, Int is toIdx){
+				segFrom: f;
+				segTo: toIdx;
+			}
+		);
+		seg:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 60));
+		seg:arrange(bounds: Rect(x: 0, y: 0, width: 300, height: 30));
+		local Button is seg0: seg:segmentItems:get(index: 0);
+		local Button is seg2: seg:segmentItems:get(index: 2);
+		seg:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: seg0:bounds:x + 6, y: seg0:bounds:y + 6));
+		seg:onOverlayEvent(ev: InputEvent:PointerMotion(x: seg2:bounds:x + seg2:bounds:width - 6, y: seg2:bounds:y + 6));
+		Assert:isTrue(DragDropState:shared:active);
+		Assert:isFalse(seg0:pressed);
+		seg:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: seg2:bounds:x + seg2:bounds:width - 6, y: seg2:bounds:y + 6));
+		Assert:isFalse(DragDropState:shared:active);
+		Assert:areEqualInt(0, segFrom);
+		Assert:areEqualInt(2, segTo);
+		Assert:areEqualString('B', seg:segmentItems:get(index: 0):label);
+		Assert:areEqualString('A', seg:segmentItems:get(index: 2):label);
+		Assert:areEqualInt(2, seg:selectedIndex);
+		Assert:isTrue(seg:segmentItems:get(index: 2):selected);
+
+		# 6. ScrollView horizontal scroll
+		local Label is wideLbl: (text: 'A very wide single line label for horizontal scroll verification');
+		wideLbl:setPaddingPt(right: 10.0);
+		local ScrollView is hsv: (child: wideLbl, horizontal: true, smoothScroll: false, showEndCaps: true, showJumpButtons: true);
+		hsv:measure(c: Constraints(minW: 0, maxW: 120, minH: 0, maxH: 80));
+		hsv:arrange(bounds: Rect(x: 0, y: 0, width: 120, height: 80));
+		Assert:isTrue(hsv:contentW > 120);
+		hsv:onEvent(ev: InputEvent:PointerMotion(x: 20, y: 20));
+		hsv:onEvent(ev: InputEvent:PointerAxis(axis: 1, delta: 1, precise: false));
+		Assert:isTrue(hsv:scrollX > 0);
+		hsv:paint(ctx: ctx);
+
+		# 7. Triangle & Line primitives + ScrollView point-based default step
+		local Triangle is tri: (direction: Triangle:DOWN, sizePt: 6.0);
+		local Line is ln: (orientation: Line:HORIZONTAL, lengthPt: 20.0, thicknessPt: 1.0);
+		tri:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
+		ln:measure(c: Constraints(minW: 0, maxW: 50, minH: 0, maxH: 50));
+		tri:arrange(bounds: Rect(x: 0, y: 0, width: 7, height: 7));
+		ln:arrange(bounds: Rect(x: 0, y: 10, width: 20, height: 1));
+		tri:paint(ctx: ctx);
+		ln:paint(ctx: ctx);
+		Assert:isTrue(hsv:effStepPx() > 0);
+		canvas:dispose();
 	}
 
 	Function is testColorPickers(){
@@ -1862,4 +1903,5 @@ Class of SpecUnitTest is TestSuitWidgets{
 
 		canvas:dispose();
 	}
+
 }

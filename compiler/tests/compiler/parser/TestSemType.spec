@@ -4,12 +4,15 @@
 Class of SpecUnitTest is TestSemType{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'ast', [Primitive, SemType, Type, Expression]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', Map]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'parser'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testPrimitivesAndStrView(){
 		local SemType is tInt: SemTypes:prim(kind: Primitive:INT);

@@ -3,10 +3,13 @@
 Class of SpecUnitTest is TestHelloWorld{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		[Greeter]
 	];
+
+	replace [Str] is testGroup: ['examples', 'helloworld'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testGreet(){
 		local Greeter is g: ();

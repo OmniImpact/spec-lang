@@ -9,11 +9,14 @@ Class of SpecUnitTest is TestLoops{
 	merge [[String]] is using: [
 		['base', 'iterator', LoopControl],
 		['base', 'iterator', LoopCallback],
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	# The bare predicate loop: the closures' returns drive it
 	# (evaluate true continues; iteration false stops).

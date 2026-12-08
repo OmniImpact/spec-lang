@@ -7,10 +7,13 @@
 Class of SpecUnitTest is TestArcDestruction{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'arc'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	## Initial, replaced, and constructor-transfer field references.
 	Function is testFieldReferenceReassignment(){

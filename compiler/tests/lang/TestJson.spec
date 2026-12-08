@@ -4,12 +4,15 @@
 Class of SpecUnitTest is TestJson{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', as Json()],
 		['base', 'data', [JsonError, JsonBool, JsonNumber]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testParsePrimitives(){
 		local Any is numVal: Json:parse(text: '42');

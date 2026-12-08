@@ -13,11 +13,13 @@ Enum is ProbeFailure {
 Class of SpecUnitTest is TestResultCore{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', SpecError],
 		['base', 'core', Result]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testOkConstructionAndUnwrap(){
 		local Result[Int, ProbeFailure] is r: Result:Ok(value: 41 + 1);

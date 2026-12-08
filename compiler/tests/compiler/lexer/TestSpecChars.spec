@@ -5,11 +5,14 @@
 Class of SpecUnitTest is TestSpecChars{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'sys', as Output()]
 	];
+
+	replace [Str] is testGroup: ['compiler', 'lexer'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testIdentifierStart(){
 		local Chars is ch: ();

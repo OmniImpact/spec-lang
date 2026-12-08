@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestFileWatcher{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Time()],
@@ -11,6 +11,9 @@ Class of SpecUnitTest is TestFileWatcher{
 		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatcher]],
 		['base', 'struct', Array]
 	];
+
+	replace [Str] is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:STRESS;
 
 	local Function of String is freshWatchDir(String is suffix){
 		local String is root: '/tmp/spec_fw_' . suffix;

@@ -1,8 +1,10 @@
 Class of SpecUnitTest is TestNegativeRuntime{
 	replace [[String]] is using: [
-		['specunit', Assert],
-		['specunit', SpecUnitTest]
+		['specunit', [SpecUnitTest, TestScope, Assert]]
 	];
+
+	replace [Str] is testGroup: ['lang', 'negative'];
+	replace TestScope is testScope: TestScope:DEEP;
 
 	Function is testByteRangePanic(){
 		Assert:runFails(

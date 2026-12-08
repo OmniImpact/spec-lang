@@ -7,9 +7,11 @@
 Class of SpecUnitTest is TestNumericBases{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]]
 	];
+
+	replace List of Str is testGroup: ['lang', 'syntax'];
+	replace TestScope is testScope: TestScope:SURFACE;
 
 	## Case 1: prefix literals normalize to correct decimal values
 	## (no C octal footgun: a bare leading zero stays decimal).

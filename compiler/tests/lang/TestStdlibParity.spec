@@ -5,14 +5,16 @@
 Class of SpecUnitTest is TestStdlibParity{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'struct', as Sort()],
 		['base', 'math', as Math()],
 		['base', 'math', as Stats()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testArrayParity(){
 		local Array of String is items: Array(['a', 'b', 'c']);

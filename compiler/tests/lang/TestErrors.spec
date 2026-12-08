@@ -20,13 +20,16 @@ Enum is ProbeOtherKind{
 Class of SpecUnitTest, SpecLintOverrides is TestErrors{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', StackFrame],
 		['base', 'sys', 'thread', ThreadScope]
 	];
+
+	replace [Str] is testGroup: ['lang', 'errors'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:PREFER_RESULT_OVER_CALLBACK, targets: [LintTarget:Member(name: 'readWithCallback')])

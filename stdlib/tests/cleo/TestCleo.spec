@@ -5,7 +5,7 @@
 Class of SpecUnitTest is TestCleo{
 
 	merge [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, CleoText, CleoImage, BorderStyle, BorderGlyphs, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'cleo', as CleoColor()],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestCleo{
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()]
 	];
+
+	replace [Str] is testGroup: ['stdlib', 'cleo'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDisplayWidthIgnoresAnsi(){
 		local String is colored: Ansi:color256(code: 42, text: 'hello');

@@ -3,11 +3,14 @@
 
 Class of SpecUnitTest, SpecLintOverrides is TestLowLevelPrimitives{
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
+		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]],
 		['base', 'sys', as Mem()]
 	];
+
+	replace [Str] is testGroup: ['lang', 'types'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	replace [LintOverride] is lintOverrides: [
 		LintOverride(rule: LintRuleId:NARROWING_CAST)

@@ -2,7 +2,7 @@
 
 Class of SpecUnitTest is TestSysAndData{
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, as Assert()]],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'struct', Array],
 		['base', 'data', as Csv()],
 		['base', 'math', as Math()],
@@ -15,6 +15,9 @@ Class of SpecUnitTest is TestSysAndData{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()]
 	];
+
+	replace List of Str is testGroup: ['lang', 'stdlib'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testFileStreamAndDirAndPath(){
 		local String is baseDir: "{{Uri:systemTempDir()}}/spec_sys_test_{{Process:getPid()}}";

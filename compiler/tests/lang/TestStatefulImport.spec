@@ -7,10 +7,12 @@
 Class of SpecUnitTest is TestStatefulImport{
 
 	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', as Assert()],
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['instimport', 'counter', as StatefulCounter(label: 'owned')]
 	];
+
+	replace List of Str is testGroup: ['lang', 'packages'];
+	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## The old suite's exact sequence: three prefixed ticks report
 	## 'owned=3', then one BARE tick reports 'owned=4' — the bare call
