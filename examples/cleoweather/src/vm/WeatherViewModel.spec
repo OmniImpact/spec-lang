@@ -5,7 +5,7 @@ Class is WeatherViewModel{
 	replace [String] is namespace: ['cleoweather', 'vm'];
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', [HttpError, HttpResponse, as Http()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleoweather', 'model', [CityLocation, ForecastParser, ForecastReport, LocationLoader, StateGroup]]
@@ -107,23 +107,24 @@ Class is WeatherViewModel{
 		return false;
 	}
 
-	## Fetches the NWS forecast for the selected city on [scope] and invokes [onDone].
-	Function of Task of HttpResponse is fetchForecast(ThreadScope is scope, Function is onDone){
+	## Fetches the NWS forecast for the selected city on [scope], updating ViewModel state.
+	Function of Task of Result[HttpResponse, HttpError] is fetchForecast(ThreadScope is scope){
 		local String is url: forecastUrl();
 		httpStatusCode: 0;
 		fetchError: '';
-		return get(
-			scope: scope,
-			url: url,
-			onSuccess: local Function(HttpResponse is resp){
+		return get(scope: scope, url: url);
+	}
+
+	## Applies a completed HTTP [result] to the ViewModel state.
+	Function is applyForecastResult(Result[HttpResponse, HttpError] is result){
+		match result when [
+			Result:Ok: local Function(HttpResponse is resp){
 				httpStatusCode: resp:status;
 				report: parser:parse(rawJson: resp:body);
-				onDone();
 			},
-			onError: local Function(SpecError of HttpError is err){
+			Result:Err: local Function(SpecError of HttpError is err){
 				fetchError: err:description;
-				onDone();
 			}
-		);
+		]
 	}
 }

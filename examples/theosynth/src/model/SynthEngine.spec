@@ -9,8 +9,6 @@ Class is SynthEngine{
 		['base', 'math', as Math()],
 		['base', 'struct', List],
 		['base', 'audio', as Audio()],
-		['base', 'core', SpecError],
-		['base', 'sys', AudioError],
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
 	];
@@ -158,16 +156,12 @@ Class is SynthEngine{
 		local ReadOnly of SynthEngine is roEng: (value: :);
 		scope:spawn(task: local Function(){
 			local SynthEngine is eng: roEng:get();
-			local String is errMsg: '';
 			local Audio is dev: Audio:open(
 				sampleRate: eng:sampleRate,
 				channels: 2,
-				format: 1,
-				onError: local Function(SpecError of AudioError is error){
-					errMsg: error:description;
-				}
-			);
-			if { errMsg != '' } then { return; }
+				format: 1
+			):unwrapOr(default: Audio());
+			if { !dev:isOpen() } then { return; }
 
 			local List of Byte is chunkBuf;
 			local Int is chunkFrames: 220;
@@ -180,7 +174,7 @@ Class is SynthEngine{
 					return;
 				}
 				eng:mixChunk(outBuf: chunkBuf, frames: chunkFrames);
-				dev:write(samples: chunkBuf, onError: local Function(SpecError of AudioError is _err){});
+				local Int is _written: dev:write(samples: chunkBuf):unwrapOr(default: 0);
 			}
 		});
 	}

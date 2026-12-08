@@ -21,8 +21,7 @@ Class is SpecUnitRunner{
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
-		['base', 'sys', as File()],
-		['base', 'sys', FileError]
+		['base', 'sys', as File()]
 	];
 
 	local Function of String is escapeReportField(String is s){
@@ -194,21 +193,18 @@ Class is SpecUnitRunner{
 		});
 		local String is reportPath: Process:getEnv(key: SpecUnitProtocol:ENV_REPORT_PATH, default: '');
 		if { reportPath != '' } then {
-			local String is buf: '';
+			local Array of String is bufParts: Array();
 			SpecUnitState:results:each(action: local Function(TestResult is r){
-				local String is joinedFail: '';
+				local Array of String is failParts: Array();
 				each r:failures { (String is f)
-					if { joinedFail == '' } then {
-						joinedFail: f;
-					} else {
-						joinedFail: "{{joinedFail}}\n{{f}}";
-					}
+					failParts:add(item: f);
 				}
+				local String is joinedFail: failParts:join(separator: "\n");
 				local String is pFlag: if(check: { r:passed }, then: { SpecUnitProtocol:FLAG_PASS }, else: { SpecUnitProtocol:FLAG_FAIL });
-				buf: "{{buf}}{{SpecUnitProtocol:RECORD_CASE}}\t{{pFlag}}\t{{r:durationMs}}\t{{escapeReportField(s: r:name)}}\t{{escapeReportField(s: joinedFail)}}\n";
+				bufParts:add(item: "{{SpecUnitProtocol:RECORD_CASE}}\t{{pFlag}}\t{{r:durationMs}}\t{{escapeReportField(s: r:name)}}\t{{escapeReportField(s: joinedFail)}}\n");
 			});
-			buf: "{{buf}}{{SpecUnitProtocol:RECORD_SUMMARY}}\t{{passed}}\t{{failed}}\t{{totalMs}}\n";
-			fileWrite(path: reportPath, content: buf, onSuccess: local Function(Int is _n){}, onError: local Function(SpecError of FileError is _e){});
+			bufParts:add(item: "{{SpecUnitProtocol:RECORD_SUMMARY}}\t{{passed}}\t{{failed}}\t{{totalMs}}\n");
+			local Boolean is _wr: fileWriteResult(path: reportPath, content: bufParts:join(separator: '')):isOk();
 			local Int is exitCode: if(check: { failed > 0 }, then: { 1 }, else: { 0 });
 			exit(status: exitCode);
 			return;

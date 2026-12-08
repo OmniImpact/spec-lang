@@ -207,6 +207,23 @@ Class of LintRule is TemplateStringRule{
 		return res;
 	}
 
+	local Function of Boolean is hasTemplateUnsafeLit(Expression is expr){
+		local Boolean is res: false;
+		match expr when [
+			Expression:StringLit: local Function(String is v){
+				if { v:contains(needle: '"') || v:contains(needle: "\\") || v:contains(needle: '{{') } then {
+					res: true;
+				}
+			},
+			Expression:Binary: local Function(String is op, Expression is l, Expression is r){
+				if { op == '.' } then {
+					res: hasTemplateUnsafeLit(expr: l) || hasTemplateUnsafeLit(expr: r);
+				}
+			}
+		] default {}
+		return res;
+	}
+
 	local Function of Boolean is hasStringCast(Expression is expr){
 		local Boolean is res: false;
 		match expr when [
@@ -339,7 +356,7 @@ Class of LintRule is TemplateStringRule{
 			local Int is nonLitCount: countNonLits(expr: expr);
 			local Int is totalParts: litCount + nonLitCount;
 			local Boolean is messy: hasStringCast(expr: expr) || litCount >= 2 || (totalParts >= 4 && hasTextLit(expr: expr));
-			if { hasDotNearLine(startLn: expr:line) && litCount >= 1 && nonLitCount >= 1 && messy } then {
+			if { hasDotNearLine(startLn: expr:line) && litCount >= 1 && nonLitCount >= 1 && messy && !hasTemplateUnsafeLit(expr: expr) } then {
 				issues:push(item: LintIssue(
 					line: expr:line,
 					isWarning: isWarning(),

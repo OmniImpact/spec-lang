@@ -3,9 +3,9 @@
 Class of SpecUnitTest is TestHttpServer{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'struct', Array],
-		['base', 'net', [Http, HttpServer, HttpRequest, HttpResponse]],
+		['base', 'net', [Http, HttpError, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Shared]]
 	];
@@ -43,13 +43,18 @@ Class of SpecUnitTest is TestHttpServer{
 					roSrv:get():serveOne();
 				});
 				local Http is client: ();
-				local Task of HttpResponse is t1: client:get(scope: scope, url: 'http://127.0.0.1:' . (port as String) . '/ping');
-				local HttpResponse is r1: t1:await();
+				local Task of Result[HttpResponse, HttpError] is t1: client:get(scope: scope, url: "http://127.0.0.1:{{port}}/ping");
+				local HttpResponse is r1: t1:await():unwrapOr(default: HttpResponse());
 				stGet: r1:status;
 				bodyGet: r1:body;
 
-				local Task of HttpResponse is t2: client:post(scope: scope, url: 'http://127.0.0.1:' . (port as String) . '/echo', body: 'spec-body', contentType: 'text/plain');
-				local HttpResponse is r2: t2:await();
+				local Task of Result[HttpResponse, HttpError] is t2: client:post(
+					scope: scope,
+					url: "http://127.0.0.1:{{port}}/echo",
+					body: 'spec-body',
+					contentType: 'text/plain'
+				);
+				local HttpResponse is r2: t2:await():unwrapOr(default: HttpResponse());
 				stPost: r2:status;
 				bodyPost: r2:body;
 			}

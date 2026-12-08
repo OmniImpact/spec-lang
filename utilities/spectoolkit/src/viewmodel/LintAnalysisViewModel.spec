@@ -244,14 +244,13 @@ Class is LintAnalysisViewModel{
 		if { lines:length() == 0 } then { return ''; }
 		local Int is s: if({ startLine < 1 }, { 1 }, { startLine });
 		local Int is e: if({ endLine > lines:length() }, { lines:length() }, { endLine });
-		local String is out: '';
+		local Array of String is parts: Array();
 		local Int is i: s;
 		while { i <= e } {
-			if { i > s } then { out: out . "\n"; }
-			out: out . lines:get(index: i - 1);
+			parts:add(item: lines:get(index: i - 1));
 			i++;
 		}
-		return out;
+		return parts:join(separator: "\n");
 	}
 
 	local Function is prepareFixPreview(String is fpath, String is src, Int is lineNum, LintIssue is iss){

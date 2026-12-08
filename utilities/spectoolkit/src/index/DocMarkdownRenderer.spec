@@ -134,7 +134,7 @@ Class is DocMarkdownRenderer{
 		}
 
 		if { pkg:specFiles:length() > 0 } then {
-			out: "{{out}}{{lf}}{{lf}}---{{lf}}{{lf}}## Indexed `.spec` Types{{lf}}";
+			local Array of String is specParts: Array(["{{out}}{{lf}}{{lf}}---{{lf}}{{lf}}## Indexed `.spec` Types{{lf}}"]);
 			local Int is si: 0;
 			while { si < pkg:specFiles:length() } {
 				local String is sp: pkg:specFiles:get(index: si);
@@ -142,9 +142,10 @@ Class is DocMarkdownRenderer{
 				local String is title: stem(path: sp);
 				local String is relTarget: basename(path: sp);
 				local String is desc: if({ fe:summary != '' }, { " — {{fe:summary}}" }, { '' });
-				out: "{{out}}{{lf}}- [{{title}}]({{relTarget}}){{desc}}";
+				specParts:add(item: "{{lf}}- [{{title}}]({{relTarget}}){{desc}}");
 				si: si + 1;
 			}
+			out: specParts:join(separator: '');
 		}
 		return out;
 	}
@@ -213,7 +214,7 @@ Class is DocMarkdownRenderer{
 			return out;
 		}
 
-		out: "{{out}}{{lf}}{{lf}}---";
+		local Array of String is symParts: Array(["{{out}}{{lf}}{{lf}}---"]);
 		local Int is i: 0;
 		while { i < fe:symbols:length() } {
 			local DocSymbol is sym: fe:symbols:get(index: i);
@@ -229,16 +230,16 @@ Class is DocMarkdownRenderer{
 				beforeText: globalBef:getString(key: sym:qualifiedName);
 			}
 			if { beforeText != '' } then {
-				out: out . lf . lf . beforeText;
+				symParts:add(item: lf . lf . beforeText);
 			}
 
 			local String is sigTag: "L{{sym:lineNumber}}";
-			out: "{{out}}{{lf}}{{lf}}<!-- @icon {{sym:kind}} -->{{lf}}### `{{sym:name}}`";
+			symParts:add(item: "{{lf}}{{lf}}<!-- @icon {{sym:kind}} -->{{lf}}### `{{sym:name}}`");
 			if { sym:signature != '' } then {
-				out: "{{out}}{{lf}}{{lf}}<!-- @sig {{sigTag}} -->{{lf}}```spec{{lf}}{{sym:signature}}{{lf}}```";
+				symParts:add(item: "{{lf}}{{lf}}<!-- @sig {{sigTag}} -->{{lf}}```spec{{lf}}{{sym:signature}}{{lf}}```");
 			}
 			if { sym:docComment != '' } then {
-				out: out . lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: sym:docComment, paramNames: sym:paramNames, sigTag: sigTag);
+				symParts:add(item: lf . lf . resolveSpecDocCrossRefs(specPathBySymbol: specPathBySymbol, docText: sym:docComment, paramNames: sym:paramNames, sigTag: sigTag));
 			}
 
 			local String is afterText: lookupAnchor(
@@ -251,12 +252,12 @@ Class is DocMarkdownRenderer{
 				afterText: globalAft:getString(key: sym:qualifiedName);
 			}
 			if { afterText != '' } then {
-				out: out . lf . lf . afterText;
+				symParts:add(item: lf . lf . afterText);
 			}
 
 			i: i + 1;
 		}
 
-		return out;
+		return symParts:join(separator: '');
 	}
 }

@@ -81,10 +81,10 @@ Class is SpecServ{
 			if { cursor < 0 } then { cursor: 0; }
 			local Int is total: history:length();
 			if { cursor > total } then { cursor: total; }
-			local String is out: '';
+			local Array of String is outParts: Array();
 			local Int is i: cursor;
 			while { i < total } {
-				out: "{{out}}LOG {{history:get(index: i, default: '')}}\n";
+				outParts:add(item: "LOG {{history:get(index: i, default: '')}}\n");
 				i++;
 			}
 			local Int is nowMs: monotonicMs();
@@ -93,9 +93,9 @@ Class is SpecServ{
 			local Int is rssKb: currentMemoryKb();
 			if { rssKb <= 0 } then { rssKb: peakMemoryKb(); }
 			local Int is reqCount: reqTimestamps:length();
-			out: "{{out}}STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n";
-			out: "{{out}}END {{total}}\n";
-			client:sendString(text: out, onError: local Function(SpecError is _e){});
+			outParts:add(item: "STATS {{cpuTenths}} {{rssKb}} {{reqCount}}\n");
+			outParts:add(item: "END {{total}}\n");
+			client:sendString(text: outParts:join(separator: ''), onError: local Function(SpecError is _e){});
 		}
 		client:close();
 		return false;

@@ -235,57 +235,9 @@ Class is Http{
 		return resp;
 	}
 
-	## Sends an asynchronous [HttpRequest] inside [scope], invoking
-	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
-	## on the worker thread.
-	Function of Task of HttpResponse is send(
-		ThreadScope is scope,
-		HttpRequest is request,
-		Function is onSuccess: local Function(HttpResponse is _r){},
-		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); }
-	){
-		local ReadOnly of HttpRequest is roReq: (value: request);
-		return scope:spawn(task: local Function of HttpResponse(){
-			return sendSync(req: roReq:get(), onSuccess: onSuccess, onError: onError);
-		});
-	}
-
-	## Performs an asynchronous HTTP/HTTPS GET inside [scope], invoking
-	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
-	## on the worker thread.
-	Function of Task of HttpResponse is get(
-		ThreadScope is scope,
-		String is url,
-		Function is onSuccess: local Function(HttpResponse is _r){},
-		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
-		String is userAgent: 'SpecNet/0.1'
-	){
-		local HttpRequest is req: (method: 'GET', url: url);
-		req:setHeader(name: 'User-Agent', value: userAgent);
-		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
-	}
-
-	## Performs an asynchronous HTTP/HTTPS POST inside [scope], invoking
-	## [onSuccess](HttpResponse) or [onError] (a `SpecError of HttpError`)
-	## on the worker thread.
-	Function of Task of HttpResponse is post(
-		ThreadScope is scope,
-		String is url,
-		String is body,
-		String is contentType: 'application/json',
-		Function is onSuccess: local Function(HttpResponse is _r){},
-		Function is onError: local Function(SpecError of HttpError is e){ :raiseError(error: e); },
-		String is userAgent: 'SpecNet/0.1'
-	){
-		local HttpRequest is req: (method: 'POST', url: url);
-		req:setHeader(name: 'User-Agent', value: userAgent);
-		req:withBody(body: body, contentType: contentType);
-		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
-	}
-
 	## Sends an asynchronous [HttpRequest] inside [scope], returning a
-	## `Task of Result[HttpResponse, HttpError]` without callback inversion.
-	Function of Task of Result[HttpResponse, HttpError] is sendResult(ThreadScope is scope, HttpRequest is request){
+	## `Task of Result[HttpResponse, HttpError]`.
+	Function of Task of Result[HttpResponse, HttpError] is send(ThreadScope is scope, HttpRequest is request){
 		local ReadOnly of HttpRequest is roReq: (value: request);
 		return scope:spawn(task: local Function of Result[HttpResponse, HttpError](){
 			local Boolean is failed: false;
@@ -307,19 +259,19 @@ Class is Http{
 
 	## Performs an asynchronous HTTP/HTTPS GET inside [scope], returning
 	## `Task of Result[HttpResponse, HttpError]`.
-	Function of Task of Result[HttpResponse, HttpError] is getResult(
+	Function of Task of Result[HttpResponse, HttpError] is get(
 		ThreadScope is scope,
 		String is url,
 		String is userAgent: 'SpecNet/0.1'
 	){
 		local HttpRequest is req: (method: 'GET', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
-		return sendResult(scope: scope, request: req);
+		return send(scope: scope, request: req);
 	}
 
 	## Performs an asynchronous HTTP/HTTPS POST inside [scope], returning
 	## `Task of Result[HttpResponse, HttpError]`.
-	Function of Task of Result[HttpResponse, HttpError] is postResult(
+	Function of Task of Result[HttpResponse, HttpError] is post(
 		ThreadScope is scope,
 		String is url,
 		String is body,
@@ -329,6 +281,6 @@ Class is Http{
 		local HttpRequest is req: (method: 'POST', url: url);
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);
-		return sendResult(scope: scope, request: req);
+		return send(scope: scope, request: req);
 	}
 }

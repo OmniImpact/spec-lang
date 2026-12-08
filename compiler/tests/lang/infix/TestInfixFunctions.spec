@@ -7,6 +7,7 @@ Class of SpecUnitTest is TestInfixFunctions{
 
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
+		['base', 'struct', Array],
 		['test', 'infix', as CustomInfixDsl()]
 	];
 
@@ -188,11 +189,11 @@ Class of SpecUnitTest is TestInfixFunctions{
 
 		# Infix each
 		local [String] is words: ['a', 'b', 'c'];
-		local String is joined: '';
+		local Array of String is joinedParts: Array();
 		each words { (String is w)
-			joined: "{{joined}}{{w}}";
+			joinedParts:add(item: w);
 		}
-		Assert:areEqualString('abc', joined);
+		Assert:areEqualString('abc', joinedParts:join(separator: ''));
 
 		# Infix forever
 		local Int is fCount: 0;

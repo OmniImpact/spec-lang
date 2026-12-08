@@ -20,12 +20,13 @@ Class of SpecUnitTest is TestCompression{
 
 	Function is testGzipAndZlibRoundTripAndCompression(){
 		local String is text: 'The quick brown fox jumps over the lazy dog. ';
-		local String is big: '';
+		local Array of String is bigParts: Array();
 		local Int is i: 0;
 		while { i < 20 } {
-			big: big . text;
+			bigParts:add(item: text);
 			i: i + 1;
 		}
+		local String is big: bigParts:join(separator: '');
 		local Array of Int is gz: Gzip:compressString(text: big);
 		# 900 bytes of repetitive text must compress well below 200 bytes
 		Assert:isTrue(gz:length() < 200);

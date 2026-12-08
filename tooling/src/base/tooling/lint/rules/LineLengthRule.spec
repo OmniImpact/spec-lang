@@ -28,12 +28,20 @@ Class of LintRule is LineLengthRule{
 			local String is raw: lines:get(index: li);
 			if { raw:length() > 160 } then {
 				local String is trimmed: raw:trim();
-				local Boolean is skip: trimmed:startsWith(prefix: '##') || trimmed:startsWith(prefix: '#!') || trimmed:startsWith(prefix: '#') || trimmed:startsWith(prefix: "['") || trimmed:contains(needle: '<svg') || trimmed:contains(needle: '<path');
+				local Boolean is skip: trimmed:startsWith(prefix: '##')
+					|| trimmed:startsWith(prefix: '#!')
+					|| trimmed:startsWith(prefix: '#')
+					|| trimmed:startsWith(prefix: "['")
+					|| trimmed:contains(needle: '<svg')
+					|| trimmed:contains(needle: '<path')
+					|| trimmed:contains(needle: 'http://')
+					|| trimmed:contains(needle: 'https://')
+					|| trimmed:contains(needle: 'file://');
 				if { !skip } then {
 					local String is masked: masker:maskLine(line: raw);
-					# Skip lines where > 50% is a single string literal (data/template).
+					# Skip lines whose excess length comes from long string/path/message literals.
 					local Int is nonStrChars: masked:replaceAll(search: ' ', replacement: ''):length();
-					if { nonStrChars * 2 > trimmed:length() } then {
+					if { nonStrChars > 120 && nonStrChars * 2 > trimmed:length() } then {
 						issues:push(item: LintIssue(
 							line: li + 1,
 							isWarning: isWarning(),

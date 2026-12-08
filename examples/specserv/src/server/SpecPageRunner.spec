@@ -42,17 +42,17 @@ Class is SpecPageRunner{
 			idx: idx + 26;
 		}
 		local String is rest: src:substring(start: idx, end: src:length()):trim();
-		local String is name: '';
+		local Array of String is nameParts: Array();
 		local Int is i: 0;
 		while { i < rest:length() } {
 			local String is ch: rest:charAt(index: i, default: '');
 			if { ch == '{' || ch == ' ' || ch == "\t" || ch == "\n" || ch == "\r" } then {
-				return name;
+				return nameParts:join(separator: '');
 			}
-			name: name . ch;
+			nameParts:add(item: ch);
 			i++;
 		}
-		return name;
+		return nameParts:join(separator: '');
 	}
 
 	## Extracts the namespace segments from `replace [String] is namespace: [...]`.
@@ -111,20 +111,21 @@ Class is SpecPageRunner{
 	}
 
 	Function of String is serializeStrMap(Map of String is m){
-		local String is out: '{';
+		local Array of String is outParts: Array(['{']);
 		local Array of String is ks: m:keys();
 		times ks:length() { (Int is i)
-			if { i > 0 } then { out: "{{out}},"; }
+			if { i > 0 } then { outParts:add(item: ','); }
 			local String is k: ks:get(index: i, default: '');
 			local String is v: m:getString(key: k);
-			out: "{{out}}\"{{escapeString(str: k)}}\":\"{{escapeString(str: v)}}\"";
+			outParts:add(item: "\"{{escapeString(str: k)}}\":\"{{escapeString(str: v)}}\"");
 		}
-		return "{{out}}}";
+		outParts:add(item: '}');
+		return outParts:join(separator: '');
 	}
 
 	Function of SpecPageRunner is runPage(String is specPath, String is docRoot, Map of String is getArgs, Map of String is postArgs){
 		local SpecPageRunner is res: ();
-		local String is src: fileRead(path: specPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+		local String is src: fileReadResult(path: specPath):unwrapOr(default: '');
 		local String is clsName: extractPageClass(src: src);
 		if { clsName == '' } then {
 			res:statusCode: 403;
@@ -133,14 +134,16 @@ Class is SpecPageRunner{
 		}
 
 		local [String] is ns: extractNamespace(src: src);
-		local String is usingEntry: '[';
-		local String is nsRelDir: '';
+		local Array of String is usingParts: Array(['[']);
+		local Array of String is nsParts: Array();
 		times ns:length() { (Int is ni)
 			local String is seg: ns:get(index: ni);
-			usingEntry: "{{usingEntry}}'{{seg}}', ";
-			nsRelDir: "{{nsRelDir}}/{{seg}}";
+			usingParts:add(item: "'{{seg}}', ");
+			nsParts:add(item: "/{{seg}}");
 		}
-		usingEntry: "{{usingEntry}}{{clsName}}]";
+		usingParts:add(item: "{{clsName}}]");
+		local String is usingEntry: usingParts:join(separator: '');
+		local String is nsRelDir: nsParts:join(separator: '');
 
 		local String is cacheDir: '/tmp/specserv_cache';
 		local String is nsDir: cacheDir . nsRelDir;
@@ -149,7 +152,7 @@ Class is SpecPageRunner{
 		local String is binPath: "{{cacheDir}}/{{key}}.bin";
 		local String is metaPath: "{{cacheDir}}/{{key}}.meta";
 		local String is expectedMeta: "{{specPath}}:{{src:length()}}";
-		local String is existingMeta: fileRead(path: metaPath, onSuccess: local Function(String is _s){}, onError: local Function(Any is _e){}, default: '');
+		local String is existingMeta: fileReadResult(path: metaPath):unwrapOr(default: '');
 
 		if { existingMeta != expectedMeta || !fileExists(path: binPath) } then {
 			local String is stagedPagePath: "{{nsDir}}/{{clsName}}.spec";

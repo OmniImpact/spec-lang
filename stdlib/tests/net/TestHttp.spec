@@ -5,8 +5,8 @@ Class of SpecUnitTest is TestHttp{
 	merge [[String]] is using: [
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
-		['base', 'core', SpecError],
-		['base', 'net', [Url, HttpResponse, Socket]],
+		['base', 'core', [Result, SpecError]],
+		['base', 'net', [HttpError, Url, HttpResponse, Socket]],
 		['base', 'net', as Http()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Process()]
@@ -34,27 +34,20 @@ Class of SpecUnitTest is TestHttp{
 		Assert:isFalse(r3:isHttps());
 	}
 
-	## A request without an explicit onError re-raises through the Task:
-	## the default handler raises on the worker thread, the Task captures
-	## the currency, and await surfaces it with its kind intact.
-	Function is testMissingOnErrorSurfacesAtAwait(){
-		local String is missingKind: '';
+	## A failed HTTP request returns `Result:Err` carrying the typed `SpecError of HttpError`.
+	Function is testConnectionErrorReturnsErrResult(){
+		local String is errKind: '';
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			local Task of HttpResponse is t: Http:get(
+			local Task of Result[HttpResponse, HttpError] is t: Http:get(
 				scope: scope,
 				url: 'http://127.0.0.1:1/dead'
 			);
-			missingKind: try(
-				body: local Function of String(){
-					t:await();
-					return 'no-raise';
-				},
-				guard: local Function of String(SpecError is e){
-					return e:kindName;
-				}
-			);
+			match t:await() when [
+				Result:Ok: local Function(HttpResponse is _r){ errKind: 'no-err'; },
+				Result:Err: local Function(SpecError of HttpError is e){ errKind: e:kindName; }
+			]
 		});
-		Assert:areEqualString('CONNECTION_FAILED', missingKind);
+		Assert:areEqualString('CONNECTION_FAILED', errKind);
 	}
 
 	Function is testLoopbackGetRedirectChunkedAndPost(){
@@ -99,27 +92,23 @@ Class of SpecUnitTest is TestHttp{
 			});
 
 			local String is baseUrl: "http://127.0.0.1:{{port}}";
-			local Task of HttpResponse is t1: Http:get(
+			local Task of Result[HttpResponse, HttpError] is t1: Http:get(
 				scope: scope,
-				url: baseUrl . '/old',
-				onSuccess: local Function(HttpResponse is r){
-					getStatus: r:status;
-					getBody: r:body;
-					getHeaderVal: r:header(name: 'X-Spec-Test');
-				}
+				url: "{{baseUrl}}/old"
 			);
-			t1:await();
+			local HttpResponse is r1: t1:await():unwrapOr(default: HttpResponse());
+			getStatus: r1:status;
+			getBody: r1:body;
+			getHeaderVal: r1:header(name: 'X-Spec-Test');
 
-			local Task of HttpResponse is t2: Http:post(
+			local Task of Result[HttpResponse, HttpError] is t2: Http:post(
 				scope: scope,
-				url: baseUrl . '/echo',
-				body: '{"ok":true}',
-				onSuccess: local Function(HttpResponse is r){
-					postStatus: r:status;
-					postBody: r:body;
-				}
+				url: "{{baseUrl}}/echo",
+				body: '{"ok":true}'
 			);
-			t2:await();
+			local HttpResponse is r2: t2:await():unwrapOr(default: HttpResponse());
+			postStatus: r2:status;
+			postBody: r2:body;
 		});
 
 		server:close();

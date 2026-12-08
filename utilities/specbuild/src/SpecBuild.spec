@@ -163,9 +163,10 @@ Class is SpecBuild{
 			out: out . ',"usage":"' . Json:escapeString(str: usage) . '"';
 		}
 		out: out . ',"options":[';
+		local Array of String is optParts: Array();
 		local Int is oi: 0;
 		while { oi < optsArr:length() } {
-			if { oi > 0 } then { out: out . ','; }
+			if { oi > 0 } then { optParts:add(item: ','); }
 			local Map of Any is o: Json:getObjectAt(arr: optsArr, index: oi);
 			local String is oShort: Json:getString(obj: o, key: 'short');
 			local String is oLong: Json:getString(obj: o, key: 'long');
@@ -174,16 +175,16 @@ Class is SpecBuild{
 			local String is oArg: Json:getString(obj: o, key: 'arg');
 			local String is oDesc: Json:getString(obj: o, key: 'description');
 			local Boolean is oReq: Json:getBool(obj: o, key: 'required', default: false);
-			out: out . '{"short":"' . Json:escapeString(str: oShort) . '"'
+			optParts:add(item: '{"short":"' . Json:escapeString(str: oShort) . '"'
 				. ',"long":"' . Json:escapeString(str: oLong) . '"'
 				. ',"type":"' . Json:escapeString(str: oType) . '"'
 				. ',"default":"' . Json:escapeString(str: oDef) . '"'
 				. ',"arg":"' . Json:escapeString(str: oArg) . '"'
 				. ',"description":"' . Json:escapeString(str: oDesc) . '"'
-				. ',"required":' . if({ oReq }, { 'true' }, { 'false' }) . '}';
+				. ',"required":' . if({ oReq }, { 'true' }, { 'false' }) . '}');
 			oi: oi + 1;
 		}
-		out: out . ']}';
+		out: out . optParts:join(separator: '') . ']}';
 		return out;
 	}
 
@@ -592,12 +593,12 @@ Class is SpecBuild{
 		local CleoSection is prepSec: prepUi:addToolSection(title: ' Building · ' . name . ' v' . version . ' ');
 		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
 		if { verbose } then {
-			local String is cmdLine: compiler;
+			local Array of String is cmdParts: Array([compiler]);
 			local Int is aiLen: specArgs:length();
 			times aiLen { (Int is ai)
-				cmdLine: cmdLine . ' ' . specArgs:get(index: ai, default: '');
+				cmdParts:add(item: specArgs:get(index: ai, default: ''));
 			}
-			prepSec:addLine(text: 'Command: ' . cmdLine, color: CleoColor:ansi(code: 245));
+			prepSec:addLine(text: "Command: {{cmdParts:join(separator: ' ')}}", color: CleoColor:ansi(code: 245));
 		}
 		prepUi:startDirect();
 		prepUi:finish();
@@ -1157,12 +1158,13 @@ Class is SpecBuild{
 				. "      <string>Editor</string>\n"
 				. "      <key>CFBundleTypeExtensions</key>\n"
 				. "      <array>\n";
+			local Array of String is extLines: Array();
 			local Int is bi: 0;
 			while { bi < bareExts:length() } {
-				plist: plist . "        <string>" . :escapeXml(s: bareExts:get(index: bi, default: '')) . "</string>\n";
+				extLines:add(item: "        <string>{{:escapeXml(s: bareExts:get(index: bi, default: ''))}}</string>\n");
 				bi: bi + 1;
 			}
-			plist: plist
+			plist: plist . extLines:join(separator: '')
 				. "      </array>\n"
 				. "    </dict>\n"
 				. "  </array>\n";
@@ -1439,31 +1441,32 @@ Class is SpecBuild{
 
 		## 4. Write custom MIME XML if any custom extensions exist
 		if { customMimes:length() > 0 } then {
-			local String is xml: "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n";
+			local Array of String is xmlParts: Array(["<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<mime-info xmlns=\"http://www.freedesktop.org/standards/shared-mime-info\">\n"]);
 			local Int is ci: 0;
 			while { ci < customMimes:length() } {
 				local String is cm: customMimes:get(index: ci, default: '');
 				local String is ce: customExts:get(index: ci, default: '');
-				xml: xml . "  <mime-type type=\"" . cm . "\">\n"
+				xmlParts:add(item: "  <mime-type type=\"" . cm . "\">\n"
 					. "    <comment>" . name . " file (" . ce . ")</comment>\n"
 					. "    <glob pattern=\"*" . ce . "\"/>\n"
-					. "  </mime-type>\n";
+					. "  </mime-type>\n");
 				ci: ci + 1;
 			}
-			xml: xml . "</mime-info>\n";
+			xmlParts:add(item: "</mime-info>\n");
 			local String is mimeXmlPath: "{{mimePkgDir}}/{{name}}.xml";
-			File:fileWrite(path: mimeXmlPath, content: xml, onSuccess: {}, onError: {});
+			local Boolean is _mw: File:fileWriteResult(path: mimeXmlPath, content: xmlParts:join(separator: '')):isOk();
 			Process:execute(command: 'update-mime-database', args: Array([mimeRootDir]));
 		}
 
 		## 5. Write ~/.local/share/applications/<name>.desktop
 		local String is normCat: :normalizeCategory(cat: category);
-		local String is mimeLine: '';
+		local Array of String is mimeParts: Array();
 		local Int is mi: 0;
 		while { mi < mimeTypes:length() } {
-			mimeLine: mimeLine . mimeTypes:get(index: mi, default: '') . ';';
+			mimeParts:add(item: "{{mimeTypes:get(index: mi, default: '')}};");
 			mi: mi + 1;
 		}
+		local String is mimeLine: mimeParts:join(separator: '');
 
 		local String is desktop: "[Desktop Entry]\n"
 			. "Type=Application\n"

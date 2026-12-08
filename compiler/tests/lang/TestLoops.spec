@@ -11,6 +11,7 @@ Class of SpecUnitTest is TestLoops{
 		['base', 'iterator', LoopCallback],
 		['specunit', SpecUnitTest],
 		['specunit', as Assert()],
+		['base', 'struct', Array],
 		['base', 'sys', as Output()]
 	];
 
@@ -219,12 +220,11 @@ Class of SpecUnitTest is TestLoops{
 	## Structurally inlined Loops:each over [String].
 	Function is testEachStringList(){
 		local [String] is words: ['alpha', 'beta', 'gamma'];
-		local String is joined: '';
+		local Array of String is joinedParts: Array();
 		each words { (String is w)
-			if { joined != '' } then { joined: joined . '-'; }
-			joined: joined . w;
+			joinedParts:add(item: w);
 		}
-		Assert:areEqualString('alpha-beta-gamma', joined);
+		Assert:areEqualString('alpha-beta-gamma', joinedParts:join(separator: '-'));
 	}
 
 	## Structurally inlined Loops:downto inclusive reverse loop.

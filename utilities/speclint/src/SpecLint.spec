@@ -283,14 +283,15 @@ Class is SpecLint{
 		}
 
 		if { patchOutPath != '' } then {
-			local String is fullPatch: '';
+			local Array of String is patchParts: Array();
 			local Int is ri: 0;
 			while { ri < results:length() } {
-				fullPatch: fullPatch . results:get(index: ri):patch:toUnifiedString();
+				patchParts:add(item: results:get(index: ri):patch:toUnifiedString());
 				ri++;
 			}
-			fileWrite(path: patchOutPath, content: fullPatch);
-			Output:line("Wrote unified patch for {{results:length()}} file(s) to {{patchOutPath}}.");
+			if { fileWriteResult(path: patchOutPath, content: patchParts:join(separator: '')):isOk() } then {
+				Output:line("Wrote unified patch for {{results:length()}} file(s) to {{patchOutPath}}.");
+			}
 			return;
 		}
 

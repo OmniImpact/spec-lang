@@ -107,12 +107,13 @@ Class of SpecUnitTest is TestUnicode{
 	## 3. Lazy sparse checkpoints (K = 32 runes) on long strings (> 64 bytes) and concurrent reads.
 	Function is testLazySparseCheckpointsAndConcurrency(){
 		# 3a. Long pure-ASCII string (> 64 bytes) uses the -1 ASCII sentinel
-		local String is longAscii: '';
+		local Array of String is asciiParts: Array();
 		local Int is i: 0;
 		while { i < 100 } {
-			longAscii: longAscii . String:fromCharCode(code: 65 + (i % 26));
+			asciiParts:add(item: String:fromCharCode(code: 65 + (i % 26)));
 			i: i + 1;
 		}
+		local String is longAscii: asciiParts:join(separator: '');
 		Assert:areEqualInt(100, longAscii:byteLength());
 		Assert:areEqualInt(100, longAscii:runeCount());
 		Assert:areEqualInt(65 + (64 % 26), longAscii:codePointAtRune(runeIndex: 64));

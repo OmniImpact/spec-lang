@@ -57,19 +57,20 @@ Class is ServerConfig{
 	}
 
 	Function of String is toJsonString(){
-		local String is out: "{\n  \"sites\": [";
+		local Array of String is parts: Array(["{\n  \"sites\": ["]);
 		times sites:length() { (Int is i)
 			local SiteConfig is s: sites:get(index: i);
-			if { i > 0 } then { out: "{{out}},"; }
+			if { i > 0 } then { parts:add(item: ','); }
 			local String is enStr: if({ s:enabled }, { 'true' }, { 'false' });
-			out: "{{out}}\n    {\n      \"name\": \"{{escapeString(str: s:name)}}\",\n      \"directory\": \"{{escapeString(str: s:directory)}}\",\n      \"port\": {{s:port}},\n      \"enabled\": {{enStr}}\n    }";
+			parts:add(item: "\n    {\n      \"name\": \"{{escapeString(str: s:name)}}\",\n      \"directory\": \"{{escapeString(str: s:directory)}}\",\n      \"port\": {{s:port}},\n      \"enabled\": {{enStr}}\n    }");
 		}
-		if { sites:length() > 0 } then { out: "{{out}}\n  "; }
-		return "{{out}}]\n}";
+		if { sites:length() > 0 } then { parts:add(item: "\n  "); }
+		parts:add(item: "]\n}");
+		return parts:join(separator: '');
 	}
 
 	Function of Boolean is saveToFile(String is path){
-		return fileWrite(path: path, content: "{{toJsonString()}}\n", onSuccess: local Function(Int is _n){}, onError: local Function(Any is _e){});
+		return fileWriteResult(path: path, content: "{{toJsonString()}}\n"):isOk();
 	}
 
 	Function of ServerConfig is loadFromJson(String is jsonText){

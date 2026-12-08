@@ -394,12 +394,12 @@ Class is TerminalBuffer{
 	Function of String is rowText(Int is rowIdx){
 		if { rowIdx < 0 || rowIdx >= screen:length() } then { return ''; }
 		local Array of TerminalCell is rowArr: screen:get(index: rowIdx);
-		local String is out: '';
+		local Array of String is parts: Array();
 		local Int is c: 0;
 		while { c < rowArr:length() } {
-			out: "{{out}}{{rowArr:get(index: c):ch}}";
+			parts:add(item: rowArr:get(index: c):ch);
 			c: c + 1;
 		}
-		return out:trim();
+		return parts:join(separator: ''):trim();
 	}
 }
