@@ -5,7 +5,7 @@ Class is File{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'core', SpecError],
+		['base', 'core', [Result, SpecError]],
 		['base', 'sys', FileError],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', 'thread', Task],
@@ -69,6 +69,53 @@ Class is File{
 		return scope:spawn(task: local Function of String(){
 			return fileRead(path: path, onSuccess: onSuccess, onError: onError, default: default);
 		});
+	}
+
+	## Reads the entire contents of [path], returning `Result[String, FileError]`.
+	Function of Result[String, FileError] is fileReadResult(String is path){
+		local Boolean is failed: false;
+		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
+		local String is content: fileRead(
+			path: path,
+			onSuccess: local Function(String is _s){},
+			onError: local Function(SpecError of FileError is e){
+				failed: true;
+				errObj: e;
+			},
+			default: ''
+		);
+		if { failed } then {
+			return Result:Err(error: errObj);
+		}
+		return Result:Ok(value: content);
+	}
+
+	## Reads [path] asynchronously inside [scope], returning `Task of Result[String, FileError]`.
+	Function of Task of Result[String, FileError] is fileReadAsyncResult(ThreadScope is scope, String is path){
+		return scope:spawn(task: local Function of Result[String, FileError](){
+			return fileReadResult(path: path);
+		});
+	}
+
+	## Writes [content] to [path], returning `Result[Int, FileError]` with bytes written.
+	Function of Result[Int, FileError] is fileWriteResult(String is path, String is content){
+		local Boolean is failed: false;
+		local Int is bytesWritten: 0;
+		local SpecError of FileError is errObj: (kind: FileError:IO_ERROR, description: '');
+		writeInternal(
+			path: path,
+			content: content,
+			append: 0,
+			onSuccess: local Function(Int is n){ bytesWritten: n; },
+			onError: local Function(SpecError of FileError is e){
+				failed: true;
+				errObj: e;
+			}
+		);
+		if { failed } then {
+			return Result:Err(error: errObj);
+		}
+		return Result:Ok(value: bytesWritten);
 	}
 
 	local Function of Boolean is writeInternal(String is path, String is content, Int is append, Function is onSuccess, Function is onError){

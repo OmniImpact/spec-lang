@@ -5,6 +5,7 @@ Class of LintRule is GetStringDefaultRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', LintRule]
 	];
 
@@ -18,6 +19,34 @@ Class of LintRule is GetStringDefaultRule{
 
 	replace Function of Boolean is isWarning(){
 		return false;
+	}
+
+	replace Function of Boolean is canFix(){
+		return true;
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		local Int is lineNum: 0;
+		srcLines:each(action: local Function(String is line){
+			lineNum: lineNum + 1;
+			if { !line:contains(needle: 'getString(') } then { return; }
+			local Int is pos: line:indexOf(search: ", default: ''", default: -1);
+			local Int is needleLen: 13;
+			if { pos < 0 } then {
+				pos: line:indexOf(search: ', default: ""', default: -1);
+			}
+			if { pos >= 0 } then {
+				fixes:push(item: LintFix(
+					ruleId: id(),
+					title: "Remove redundant default: '' on getString",
+					safe: true,
+					edits: [TextEdit(startLine: lineNum, startCol: pos, endLine: lineNum, endCol: pos + needleLen, newText: '')]
+				));
+			}
+		});
+		return fixes;
 	}
 
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){

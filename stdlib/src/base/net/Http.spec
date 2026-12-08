@@ -6,6 +6,7 @@ Class is Http{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'net', [HttpError, Url, HttpRequest, HttpResponse, Socket]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
@@ -280,5 +281,54 @@ Class is Http{
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);
 		return send(scope: scope, request: req, onSuccess: onSuccess, onError: onError);
+	}
+
+	## Sends an asynchronous [HttpRequest] inside [scope], returning a
+	## `Task of Result[HttpResponse, HttpError]` without callback inversion.
+	Function of Task of Result[HttpResponse, HttpError] is sendResult(ThreadScope is scope, HttpRequest is request){
+		local ReadOnly of HttpRequest is roReq: (value: request);
+		return scope:spawn(task: local Function of Result[HttpResponse, HttpError](){
+			local Boolean is failed: false;
+			local SpecError of HttpError is errObj: (kind: HttpError:HTTP_ERROR, description: '');
+			local HttpResponse is resp: sendSync(
+				req: roReq:get(),
+				onSuccess: local Function(HttpResponse is _r){},
+				onError: local Function(SpecError of HttpError is e){
+					failed: true;
+					errObj: e;
+				}
+			);
+			if { failed } then {
+				return Result:Err(error: errObj);
+			}
+			return Result:Ok(value: resp);
+		});
+	}
+
+	## Performs an asynchronous HTTP/HTTPS GET inside [scope], returning
+	## `Task of Result[HttpResponse, HttpError]`.
+	Function of Task of Result[HttpResponse, HttpError] is getResult(
+		ThreadScope is scope,
+		String is url,
+		String is userAgent: 'SpecNet/0.1'
+	){
+		local HttpRequest is req: (method: 'GET', url: url);
+		req:setHeader(name: 'User-Agent', value: userAgent);
+		return sendResult(scope: scope, request: req);
+	}
+
+	## Performs an asynchronous HTTP/HTTPS POST inside [scope], returning
+	## `Task of Result[HttpResponse, HttpError]`.
+	Function of Task of Result[HttpResponse, HttpError] is postResult(
+		ThreadScope is scope,
+		String is url,
+		String is body,
+		String is contentType: 'application/json',
+		String is userAgent: 'SpecNet/0.1'
+	){
+		local HttpRequest is req: (method: 'POST', url: url);
+		req:setHeader(name: 'User-Agent', value: userAgent);
+		req:withBody(body: body, contentType: contentType);
+		return sendResult(scope: scope, request: req);
 	}
 }

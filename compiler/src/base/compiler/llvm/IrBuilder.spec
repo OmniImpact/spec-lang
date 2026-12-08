@@ -1622,6 +1622,18 @@ Class is IrBuilder{
 		return IrStaticAnalysis(b: :):resolveInlineLoopMember(call: call);
 	}
 
+	Function of Boolean is isReturnCallerCall(CallData is call){
+		return IrStaticAnalysis(b: :):isReturnCallerCall(call: call);
+	}
+
+	Function of Member is resolveInlineCallerReturnMember(CallData is call){
+		return IrStaticAnalysis(b: :):resolveInlineCallerReturnMember(call: call);
+	}
+
+	Function of String is resolveCallerReturnTargetClass(CallData is call){
+		return IrStaticAnalysis(b: :):resolveCallerReturnTargetClass(call: call);
+	}
+
 	Function of String is resolveInlineTargetClass(CallData is call){
 		return IrStaticAnalysis(b: :):resolveInlineTargetClass(call: call);
 	}

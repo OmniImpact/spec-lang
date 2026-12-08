@@ -12,7 +12,7 @@ Class is Linter{
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier()]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -114,6 +114,11 @@ Class is Linter{
 		rules:push(item: DeepNestingRule());
 		rules:push(item: LongMethodRule());
 		rules:push(item: UnusedLocalRule());
+		rules:push(item: PreferResultTryRule());
+		rules:push(item: DiscardedResultRule());
+		rules:push(item: PreferResultOverCallbackRule());
+		rules:push(item: RaiseErrorForControlFlowRule());
+		rules:push(item: UnawaitedFallibleTaskRule());
 	}
 
 	## Adds a custom rule to the linter.

@@ -5,8 +5,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, LoopCallLowererHelper]],
-		['base', 'compiler', 'ast', [Member, Expression, Statement, Parameter, Type, CallData, NamedArg]],
+		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
@@ -133,7 +133,13 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { nm == 'try' && call:args:length() == 2 } then {
 			return isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
 		}
+		if { b:isReturnCallerCall(call: call) } then {
+			return true;
+		}
 		if { b:resolveInlineLoopMember(call: call):name != '' } then {
+			return true;
+		}
+		if { b:resolveInlineCallerReturnMember(call: call):name != '' } then {
 			return true;
 		}
 		return false;
@@ -143,6 +149,9 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local String is nm: call:name;
 		if { b:inInlineLoopCallee && call:isBareCall && b:inlineFnParams:has(key: nm) } then {
 			return LoopCallLowererHelper(cf: :):lowerInlineFnParamCall(b: b, expr: expr, call: call);
+		}
+		if { b:isReturnCallerCall(call: call) } then {
+			return lowerReturnCallerCall(b: b, call: call);
 		}
 		return match(on: nm, when: [
 			'init': {
@@ -164,13 +173,29 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				LoopCallLowererHelper(cf: :):lowerUntilCall(b: b, call: call);
 				'0'
 			},
-			'try': { lowerTryCall(b: b, expr: expr, call: call) },
+			'try': {
+				if({ call:args:length() == 2 && isBareOrConditionalTarget(call: call) }, {
+					lowerTryCall(b: b, expr: expr, call: call)
+				}, {
+					local Member is inlCrTry: b:resolveInlineCallerReturnMember(call: call);
+					if({ inlCrTry:name != '' }, {
+						LoopCallLowererHelper(cf: :):lowerStructuralLoopCall(b: b, expr: expr, call: call, m: inlCrTry)
+					}, {
+						'0'
+					})
+				})
+			},
 			else: {
 				local Member is inlM: b:resolveInlineLoopMember(call: call);
 				if({ inlM:name != '' }, {
 					LoopCallLowererHelper(cf: :):lowerStructuralLoopCall(b: b, expr: expr, call: call, m: inlM)
 				}, {
-					'0'
+					local Member is inlCr: b:resolveInlineCallerReturnMember(call: call);
+					if({ inlCr:name != '' }, {
+						LoopCallLowererHelper(cf: :):lowerStructuralLoopCall(b: b, expr: expr, call: call, m: inlCr)
+					}, {
+						'0'
+					})
 				})
 			}
 		]);
@@ -535,6 +560,123 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { yieldVal } then {
 			return b:emitLoadSlot(slot: resSlot, ty: resTy);
 		}
+		return '0';
+	}
+
+	## Rewrites generic enum variant constructor targets (`Result_Int_E:Err(...)`
+	## or `Maybe_Int:None`) to match the caller's concrete return specialization
+	## (`Result_String_E` or `Maybe_String`) when the base generic enum matches.
+	local Function of Expression is retargetCallerReturnExpr(IrBuilder is b, Expression is valExpr){
+		local String is callerBase: b:curFnRetSem:baseName();
+		if { callerBase == '' } then { return valExpr; }
+		local String is callerOrig: b:specBaseMap:get(key: callerBase, default: callerBase);
+		local Expression is out: valExpr;
+		match valExpr when [
+			Expression:Call: local Function(CallData is cd){
+				local String is tgtName: '';
+				local Boolean is tgtWasTwoSegPath: false;
+				local String is pathVariant: '';
+				match cd:target when [
+					Expression:Ident: local Function(String is tn){ tgtName: tn; },
+					Expression:Path: local Function([String] is segs){
+						if { segs:length() >= 2 } then {
+							local String is head: segs:get(index: 0);
+							local String is headOrig: b:specBaseMap:get(key: head, default: head);
+							if { headOrig == callerOrig } then {
+								tgtName: head;
+								tgtWasTwoSegPath: true;
+								pathVariant: segs:get(index: segs:length() - 1);
+							} else {
+								tgtName: segs:get(index: segs:length() - 1);
+							}
+						} else {
+							if { segs:length() > 0 } then { tgtName: segs:get(index: segs:length() - 1); }
+						}
+					}
+				] default {}
+				if { tgtName != '' && tgtName != callerBase } then {
+					local String is newTgtName: '';
+					local String is tgtOrig: b:specBaseMap:get(key: tgtName, default: tgtName);
+					if { tgtOrig == callerOrig } then {
+						newTgtName: callerBase;
+					} else {
+						local ClassInfo is tgtCls: b:clsMap:get(key: tgtName, default: ClassInfo:EMPTY);
+						local String is tgtParent: tgtCls:baseClass;
+						if { tgtParent != '' && tgtParent != callerBase } then {
+							local String is parentOrig: b:specBaseMap:get(key: tgtParent, default: tgtParent);
+							local String is prefix: tgtParent . '_';
+							if { parentOrig == callerOrig && tgtName:startsWith(prefix: prefix) } then {
+								local String is variantSuffix: tgtName:substring(start: prefix:length(), end: tgtName:length());
+								local String is candName: callerBase . '_' . variantSuffix;
+								if { b:clsMap:has(key: candName) } then {
+									newTgtName: candName;
+								}
+							}
+						}
+					}
+					if { newTgtName != '' } then {
+						local Expression is newTgt: Expression:Ident(name: newTgtName);
+						if { tgtWasTwoSegPath } then {
+							newTgt: Expression:Path(segments: [newTgtName, pathVariant]);
+						}
+						newTgt:setSemType(st: b:curFnRetSem);
+						local CallData is ncd: (
+							target: newTgt,
+							name: cd:name,
+							args: cd:args
+						);
+						ncd:overloadIndex: cd:overloadIndex;
+						local Expression is ne: Expression:Call(call: ncd);
+						ne:setSemType(st: b:curFnRetSem);
+						out: ne;
+					}
+				}
+			},
+			Expression:Path: local Function([String] is segs){
+				if { segs:length() >= 2 } then {
+					local String is head: segs:get(index: 0);
+					local String is headOrig: b:specBaseMap:get(key: head, default: head);
+					if { head != callerBase && headOrig == callerOrig } then {
+						local [String] is nsegs: [callerBase];
+						local Int is pi: 1;
+						while { pi < segs:length() } {
+							nsegs:push(item: segs:get(index: pi));
+							pi++;
+						}
+						local Expression is np: Expression:Path(segments: nsegs);
+						np:setSemType(st: b:curFnRetSem);
+						out: np;
+					}
+				}
+			}
+		] default {}
+		return out;
+	}
+
+	## Lowers `base:sysinternal:Control:returnCaller(value:)` / `Control:returnCaller(value:)`
+	## by bypassing the inlined callee's return slot and emitting a direct return
+	## from the enclosing caller frame (running caller Defer cleanups and ARC releases).
+	local Function of String is lowerReturnCallerCall(IrBuilder is b, CallData is call){
+		if { !b:inInlineLoopCallee } then {
+			# Standalone non-inlined definition of a caller-returning helper;
+			# all real call sites inline this body into the caller's frame.
+			if { b:curFn:retType == IrType:Void } then {
+				b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+			} else {
+				local String is defVal: b:emitDefaultVal(ty: b:curFn:retType);
+				b:terminate(inst: IrInst:Ret(hasVal: true, val: defVal, ty: b:curFn:retType));
+			}
+			return '0';
+		}
+		local Boolean is hasVal: call:args:length() > 0;
+		local Expression is valExpr: Expression:Unknown;
+		if { hasVal } then {
+			valExpr: retargetCallerReturnExpr(b: b, valExpr: call:args:get(index: 0):value);
+		}
+		local String is savedEnd: b:inlineReturnEndLbl;
+		b:inlineReturnEndLbl: '';
+		IrStmtLowerer(b: b):lowerReturnStmt(returnExpr: valExpr, hasReturnExpr: hasVal);
+		b:inlineReturnEndLbl: savedEnd;
 		return '0';
 	}
 

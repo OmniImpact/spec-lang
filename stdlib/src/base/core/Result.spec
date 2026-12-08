@@ -15,11 +15,53 @@
 
 Enum is Result[T, E: Any] {
 	[[String]] is using: [
-		['base', 'core', SpecError]
+		['base', 'core', SpecError],
+		['base', 'sys', as Conditional()],
+		['base', 'sys', as Control()]
 	];
 
 	replace [String] is namespace: ['base', 'core'];
 
 	Ok(T is value),
-	Err(SpecError of E is error)
+	Err(SpecError of E is error),
+
+	## Returns `true` when this result holds an [Ok] value.
+	Function of Boolean is isOk(){
+		return :ordinal() == 0;
+	}
+
+	## Returns `true` when this result holds an [Err] error.
+	Function of Boolean is isErr(){
+		return :ordinal() == 1;
+	}
+
+	## Returns the [Ok] payload, or [default] when this result is [Err].
+	Function of T is unwrapOr(T is default){
+		return match(on: :, when: [
+			Result:Ok: local Function of T(T is v){ return v; },
+			Result:Err: local Function of T(SpecError of E is _e){ return default; }
+		]);
+	}
+
+	## Returns the [Ok] payload, or raises the contained [SpecError] to unwind
+	## to the nearest [SpecErrorHandler] or [ThreadScope] supervisor.
+	Function of T is unwrapOrRaise(){
+		return match(on: :, when: [
+			Result:Ok: local Function of T(T is v){ return v; },
+			Result:Err: local Function of T(SpecError of E is e){
+				return raise(error: e) as T;
+			}
+		]);
+	}
+
+	## Returns the [Ok] payload, or returns `Result:Err(error: e)` directly from
+	## the calling function's frame (running the caller's Defer cleanups).
+	Function of T is try(){
+		return match(on: :, when: [
+			Result:Ok: local Function of T(T is v){ return v; },
+			Result:Err: local Function of T(SpecError of E is e){
+				return returnCaller(value: Result:Err(error: e)) as T;
+			}
+		]);
+	}
 }

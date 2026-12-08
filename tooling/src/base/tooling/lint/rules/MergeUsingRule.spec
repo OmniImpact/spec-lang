@@ -5,6 +5,7 @@ Class of LintRule is MergeUsingRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint', 'rules'];
 
 	merge [[String]] is using: [
+		['base', 'text', TextEdit],
 		['base', 'tooling', 'lint', LintRule],
 		['base', 'compiler', 'lexer', Keyword]
 	];
@@ -25,6 +26,36 @@ Class of LintRule is MergeUsingRule{
 
 	replace Function of Boolean is isWarning(){
 		false;
+	}
+
+	replace Function of Boolean is canFix(){
+		true;
+	}
+
+	replace Function of [LintFix] is collectFixes(String is source, ProgramNode is program, [LintIssue] is issues){
+		local [LintFix] is fixes: [];
+		local Array of String is srcLines: source:lines();
+		local [LintIssue] is localIssues: [];
+		checkProgram(program: program, issues: localIssues);
+		times localIssues:length() { (Int is ii)
+			local LintIssue is iss: localIssues:get(index: ii);
+			if { iss:message:startsWith(prefix: "Use 'merge' instead of 'replace' on 'using'") } then {
+				local Int is ln: iss:line;
+				if { ln >= 1 && ln <= srcLines:length() } then {
+					local String is line: srcLines:get(index: ln - 1);
+					local Int is repIdx: line:indexOf(search: 'replace ', default: -1);
+					if { repIdx >= 0 && line:contains(needle: 'is using') } then {
+						fixes:push(item: LintFix(
+							ruleId: id(),
+							title: "Change 'replace' to 'merge' on 'using'",
+							safe: true,
+							edits: [TextEdit(startLine: ln, startCol: repIdx, endLine: ln, endCol: repIdx + 7, newText: 'merge')]
+						));
+					}
+				}
+			}
+		}
+		return fixes;
 	}
 
 	## Registers loaded classes from an external class table (e.g. Linter audit) for cross-file parent lookup.

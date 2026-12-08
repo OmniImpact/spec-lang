@@ -5,6 +5,7 @@ Class is Audio{
 	replace [String] is namespace: ['base', 'audio'];
 
 	merge [[String]] is using: [
+		['base', 'core', [Result, SpecError]],
 		['base', 'sys', AudioError],
 		['base', 'struct', List],
 		['base', 'sys', as AudioDevice()]
@@ -39,6 +40,29 @@ Class is Audio{
 			a:channels: channels;
 		}
 		return a;
+	}
+
+	## Opens an audio playback stream, returning `Result[Audio, AudioError]`.
+	Function of Result[Audio, AudioError] is openResult(
+		Int is sampleRate: 44100,
+		Int is channels: 2,
+		Int is format: 1
+	){
+		local Boolean is failed: false;
+		local SpecError of AudioError is errObj: (kind: AudioError:OPEN_FAILED, description: '');
+		local Audio is a: open(
+			sampleRate: sampleRate,
+			channels: channels,
+			format: format,
+			onError: local Function(SpecError of AudioError is e){
+				failed: true;
+				errObj: e;
+			}
+		);
+		if { failed || !a:isOpen() } then {
+			return Result:Err(error: errObj);
+		}
+		return Result:Ok(value: a);
 	}
 
 	## Writes raw PCM audio samples from [samples] to the output stream.

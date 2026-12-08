@@ -380,6 +380,7 @@ Class is LoopCallLowererHelper{
 	Function of String is lowerStructuralLoopCall(IrBuilder is b, Expression is expr, CallData is call, Member is m){
 		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
 		local String is clsName: b:resolveInlineTargetClass(call: call);
+		if { clsName == '' } then { clsName: b:resolveCallerReturnTargetClass(call: call); }
 		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
 		local Boolean is hasRecv: hasInstanceReceiver(b: b, call: call, targetCls: targetCls);
 		local String is mKey: "{{clsName}}:{{m:name}}#{{wantIdx}}";

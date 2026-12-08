@@ -11,22 +11,9 @@ Class is ForecastParser{
 		['cleoweather', 'model', [ForecastPeriod, ForecastReport]]
 	];
 
-	## Parses [rawJson] into a [ForecastReport], capturing any JSON error in [ForecastReport:errorMessage].
-	Function of ForecastReport is parse(String is rawJson){
-		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: rawJson);
-		local Map of Any is root: Map();
-		local String is parseMsg: '';
-		match rootR when [
-			Result:Ok: local Function of Void(Map of Any is v){
-				root: v;
-			},
-			Result:Err: local Function of Void(SpecError of JsonError is e){
-				parseMsg: e:description;
-			}
-		]
-		if { parseMsg != '' } then {
-			return ForecastReport(errorMessage: "JSON parse error: {{parseMsg}}");
-		}
+	## Parses [rawJson] into a `Result[ForecastReport, JsonError]`, propagating JSON errors via `:try()`.
+	Function of Result[ForecastReport, JsonError] is parseResult(String is rawJson){
+		local Map of Any is root: parseMapResult(text: rawJson):try();
 
 		local Map is props: getObject(obj: root, key: 'properties');
 		local String is updated: getString(obj: props, key: 'updateTime', default: getString(obj: props, key: 'updated', default: 'unknown'));
@@ -43,6 +30,16 @@ Class is ForecastParser{
 				shortForecast: getString(obj: p, key: 'shortForecast', default: '')
 			));
 		}
-		return ForecastReport(updatedAt: updated, periods: periods);
+		return Result:Ok(value: ForecastReport(updatedAt: updated, periods: periods));
+	}
+
+	## Parses [rawJson] into a [ForecastReport], capturing any JSON error in [ForecastReport:errorMessage].
+	Function of ForecastReport is parse(String is rawJson){
+		return match(on: parseResult(rawJson: rawJson), when: [
+			Result:Ok: local Function of ForecastReport(ForecastReport is rep){ return rep; },
+			Result:Err: local Function of ForecastReport(SpecError of JsonError is e){
+				return ForecastReport(errorMessage: "JSON parse error: {{e:description}}");
+			}
+		]);
 	}
 }

@@ -547,16 +547,18 @@ Class is IrStmtLowerer{
 		] default {}
 	}
 
-	local Function is lowerReturnStmt(Expression is returnExpr, Boolean is hasReturnExpr){
+	Function is lowerReturnStmt(Expression is returnExpr, Boolean is hasReturnExpr){
 		if { b:inlineReturnEndLbl != '' } then {
 			if { hasReturnExpr } then {
 				if { b:inlineReturnSlot != '' } then {
 					local String is ival: b:lowerExpr(expr: returnExpr);
+					if { b:blkTerminated } then { return; }
 					local IrType is ivalTy: b:irTypeForSem(st: returnExpr:getSemType());
 					ival: b:castIfNeeded(val: ival, fromTy: ivalTy, toTy: b:inlineReturnTy);
 					b:emit(inst: IrInst:Store(slot: b:inlineReturnSlot, val: ival, ty: b:inlineReturnTy));
 				} else {
 					b:lowerExpr(expr: returnExpr);
+					if { b:blkTerminated } then { return; }
 				}
 			}
 			b:terminate(inst: IrInst:Br(target: b:inlineReturnEndLbl));
@@ -564,6 +566,7 @@ Class is IrStmtLowerer{
 		}
 		if { hasReturnExpr && b:curFn:retType != IrType:Void } then {
 			local String is val: b:lowerExpr(expr: returnExpr);
+			if { b:blkTerminated } then { return; }
 			local IrType is valTy: b:irTypeForSem(st: returnExpr:getSemType());
 			if { b:curFnRetSem:isUnion() } then {
 				val: b:emitPackUnionIfNeeded(val: val, valTy: valTy, srcSem: returnExpr:getSemType(), targetSem: b:curFnRetSem);

@@ -91,8 +91,21 @@ Class is ThreadingChecker{
 		if { base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt' || base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64' || base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64' || base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' || base == 'Function' || base == 'Any' } then {
 			return true;
 		}
-		if { base == 'Shared' || base == 'ReadOnly' || base == 'Channel' || base == 'Task' || base == 'ThreadScope' || base == 'SpinLock' || base == 'RowSlice' || base == 'ParallelBatch' || base == 'Flow' } then {
+		if { base == 'Shared' || base == 'ReadOnly' || base == 'Channel' || base == 'Task' || base == 'ThreadScope' || base == 'SpinLock' || base == 'RowSlice' || base == 'ParallelBatch' || base == 'Flow' || base == 'SpecError' } then {
 			return true;
+		}
+		if { base == 'Result' } then {
+			local Boolean is allSafe: true;
+			match st when [
+				SemType:Named: local Function([String] is _path, [SemType] is params){
+					times params:length() { (Int is pi)
+						if { !isThreadSafeCaptureType(t: params:get(index: pi):toKey()) } then {
+							allSafe: false;
+						}
+					}
+				}
+			] default {}
+			return allSafe;
 		}
 		if { tc:allEnumNames:has(key: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base)) } then {
 			return true;

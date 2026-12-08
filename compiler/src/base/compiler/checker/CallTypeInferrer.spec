@@ -718,6 +718,7 @@ Class is CallTypeInferrer{
 		local String is res: '';
 		if { selected:name != '' } then {
 			res: tc:selectedReturnType(className: targetType, selected: selected, expr: expr);
+			checkCallerReturnCall(selected: selected, targetType: targetType);
 		}
 		local SemType is targetSem: tc:parseSemType(s: targetType);
 		if { res == '' } then {
@@ -755,6 +756,131 @@ Class is CallTypeInferrer{
 			}
 		}
 		return res;
+	}
+
+	## Structurally detects if [expr] invokes `Control:returnCaller(value: ...)`
+	## and extracts the value argument's base enum/type head if present.
+	local Function of String is findReturnCallerBaseInExpr(Expression is expr){
+		local String is found: '';
+		match expr when [
+			Expression:Call: local Function(CallData is cd){
+				local Boolean is isRc: cd:name == 'returnCaller' && (
+					cd:bareProvider == 'Control' || cd:bareProvider:endsWith(suffix: ':Control') ||
+					match(on: cd:target, when: [
+						Expression:Ident: local Function of Boolean(String is tn){ return tn == 'Control'; },
+						Expression:Path: local Function of Boolean([String] is segs){
+							return segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Control';
+						},
+						else: { false }
+					])
+				);
+				if { isRc } then {
+					found: '*';
+					if { cd:args:length() > 0 } then {
+						local Expression is valArg: cd:args:get(index: 0):value;
+						match valArg when [
+							Expression:Call: local Function(CallData is vcd){
+								match vcd:target when [
+									Expression:Ident: local Function(String is tn){ found: tn; },
+									Expression:Path: local Function([String] is segs){
+										if { segs:length() > 0 } then { found: segs:get(index: segs:length() - 1); }
+									}
+								] default {}
+							},
+							Expression:Path: local Function([String] is segs){
+								if { segs:length() >= 2 } then { found: segs:get(index: 0); }
+							}
+						] default {}
+					}
+				} else {
+					local Int is ai: 0;
+					while { found == '' && ai < cd:args:length() } {
+						found: findReturnCallerBaseInExpr(expr: cd:args:get(index: ai):value);
+						ai++;
+					}
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				found: findReturnCallerBaseInStmts(stmts: bd);
+			},
+			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
+				found: findReturnCallerBaseInExpr(expr: l);
+				if { found == '' } then { found: findReturnCallerBaseInExpr(expr: r); }
+			},
+			Expression:Cast: local Function(Expression is inner, String is _ty, [Expression] is _args){
+				found: findReturnCallerBaseInExpr(expr: inner);
+			}
+		] default {}
+		return found;
+	}
+
+	local Function of String is findReturnCallerBaseInStmts([Statement] is stmts){
+		local String is found: '';
+		local Int is si: 0;
+		while { found == '' && si < stmts:length() } {
+			match stmts:get(index: si) when [
+				Statement:Expr: local Function(Expression is e){ found: findReturnCallerBaseInExpr(expr: e); },
+				Statement:Return: local Function(Expression is re, Boolean is hr){
+					if { hr } then { found: findReturnCallerBaseInExpr(expr: re); }
+				},
+				Statement:VarDecl: local Function([String] is _m, Type is _vt, String is _vn, Expression is ie, Boolean is hi){
+					if { hi } then { found: findReturnCallerBaseInExpr(expr: ie); }
+				},
+				Statement:Assign: local Function(Expression is _t, Expression is v){
+					found: findReturnCallerBaseInExpr(expr: v);
+				}
+			] default {}
+			si++;
+		}
+		return found;
+	}
+
+	## Structurally validates calls to any method whose body invokes
+	## `Control:returnCaller(value:)` against the enclosing function's return type.
+	local Function is checkCallerReturnCall(Member is selected, String is targetType){
+		if { selected:body:length() == 0 } then { return; }
+		local String is rcBase: findReturnCallerBaseInStmts(stmts: selected:body);
+		if { rcBase == '' } then { return; }
+		local String is callerRet: tc:currentMethodReturnType;
+		if { callerRet == '' || tc:isVoid(t: callerRet) } then {
+			tc:addError(
+				line: tc:currentLine,
+				msg: "Method '{{selected:name}}' returns from its caller's frame, which is not allowed in a Void-returning function."
+			);
+			return;
+		}
+		if { rcBase != '*' } then {
+			local SemType is callerSem: tc:parseSemType(s: callerRet);
+			local String is callerBase: callerSem:baseName();
+			if { callerBase != rcBase && callerBase != 'Any' } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Method '{{selected:name}}' returns '{{rcBase}}' from its caller, which is incompatible with return type '{{tc:displayType(t: callerRet)}}'."
+				);
+				return;
+			}
+			local SemType is recvSem: tc:parseSemType(s: targetType);
+			match recvSem when [
+				SemType:Named: local Function([String] is _rp, [SemType] is rParams){
+					if { rParams:length() >= 2 } then {
+						match callerSem when [
+							SemType:Named: local Function([String] is _cp, [SemType] is cParams){
+								if { cParams:length() >= 2 } then {
+									local String is srcErr: rParams:get(index: 1):toKey();
+									local String is dstErr: cParams:get(index: 1):toKey();
+									if { !tc:isAssignable(target: dstErr, source: srcErr) } then {
+										tc:addError(
+											line: tc:currentLine,
+											msg: "Method '{{selected:name}}' propagates error type '{{tc:displayType(t: srcErr)}}', which is not assignable to caller error type '{{tc:displayType(t: dstErr)}}'."
+										);
+									}
+								}
+							}
+						] default {}
+					}
+				}
+			] default {}
+		}
 	}
 
 	## Infers a CALL expression: container methods, enum methods, registered

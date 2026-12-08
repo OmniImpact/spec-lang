@@ -455,6 +455,194 @@ Class is IrStaticAnalysis{
 		return empty;
 	}
 
+	## True when [call] directly invokes the caller-return floor primitive
+	## (`base:sysinternal:Control:returnCaller` or its `base:sys:Control` wrapper).
+	Function of Boolean is isReturnCallerCall(CallData is call){
+		if { call:name != 'returnCaller' } then { return false; }
+		if { call:bareProvider == 'Control' || call:bareProvider:endsWith(suffix: ':Control') } then {
+			return true;
+		}
+		local Boolean is hit: false;
+		match call:target when [
+			Expression:Ident: local Function(String is tn){
+				if { tn == 'Control' } then { hit: true; }
+			},
+			Expression:Path: local Function([String] is segs){
+				local Int is n: segs:length();
+				if { n >= 1 && segs:get(index: n - 1) == 'Control' } then {
+					hit: true;
+				}
+			}
+		] default {}
+		return hit;
+	}
+
+	## Resolves the target class key in [clsMap] for any call (instance receiver,
+	## static class target, bare `as` provider, or implicit self call) to support
+	## structural caller-return detection without hardcoding class or method names.
+	Function of String is resolveCallerReturnTargetClass(CallData is call){
+		local String is nm: call:name;
+		if { nm == '' || nm == 'init' } then { return ''; }
+		if { call:bareProvider:endsWith(suffix: ':sysinternal:Control') } then { return ''; }
+		if { !call:isBareCall } then {
+			local SemType is recvSem: call:target:getSemType();
+			local String is recvBase: recvSem:baseName();
+			if { recvBase != '' && b:clsMap:has(key: recvBase) } then {
+				return recvBase;
+			}
+			local String is recvKey: recvSem:toKey();
+			if { recvKey != '' && b:clsMap:has(key: recvKey) } then {
+				return recvKey;
+			}
+			local String is targetClsName: '';
+			match call:target when [
+				Expression:Ident: local Function(String is tn){
+					if { b:clsMap:has(key: tn) } then { targetClsName: tn; }
+				},
+				Expression:Path: local Function([String] is segs){
+					local Int is n: segs:length();
+					if { n >= 1 && !(n >= 2 && segs:get(index: n - 2) == 'sysinternal') } then {
+						local String is last: segs:get(index: n - 1);
+						if { b:clsMap:has(key: last) } then { targetClsName: last; }
+					}
+				}
+			] default {}
+			if { targetClsName != '' } then { return targetClsName; }
+		}
+		if { call:bareProvider != '' } then {
+			if { b:clsMap:has(key: call:bareProvider) } then { return call:bareProvider; }
+			local Array of String is pParts: call:bareProvider:split(delimiter: ':');
+			if { pParts:length() > 1 } then {
+				local String is bareName: pParts:get(index: pParts:length() - 1, default: '');
+				if { bareName != '' && b:clsMap:has(key: bareName) } then { return bareName; }
+			}
+		}
+		if { call:isBareCall && b:currentClass != '' && b:clsMap:has(key: b:currentClass) } then {
+			return b:currentClass;
+		}
+		return '';
+	}
+
+	## Structurally checks whether [stmts] reach `Control:returnCaller` directly
+	## or transitively through another method in [clsMap] (cycle-guarded by [visited]).
+	Function of Boolean is stmtsContainReturnCaller([Statement] is stmts, Map of Boolean is visited){
+		local Int is si: 0;
+		while { si < stmts:length() } {
+			local Boolean is hit: false;
+			match stmts:get(index: si) when [
+				Statement:Expr: local Function(Expression is e){
+					if { exprContainsReturnCaller(expr: e, visited: visited) } then { hit: true; }
+				},
+				Statement:Return: local Function(Expression is re, Boolean is hasRet){
+					if { hasRet && exprContainsReturnCaller(expr: re, visited: visited) } then { hit: true; }
+				},
+				Statement:VarDecl: local Function([String] is _m, Type is _vt, String is _vn, Expression is ie, Boolean is hasInit){
+					if { hasInit && exprContainsReturnCaller(expr: ie, visited: visited) } then { hit: true; }
+				},
+				Statement:Assign: local Function(Expression is t, Expression is v){
+					if { exprContainsReturnCaller(expr: t, visited: visited) || exprContainsReturnCaller(expr: v, visited: visited) } then { hit: true; }
+				}
+			] default {}
+			if { hit } then { return true; }
+			si++;
+		}
+		return false;
+	}
+
+	## Structurally checks whether [expr] directly invokes `Control:returnCaller`.
+	## (Intentionally non-transitive: a function that *calls* `r:try()` is the
+	## target frame that `try()` returns from, not a caller-returning helper itself.)
+	Function of Boolean is exprContainsReturnCaller(Expression is expr, Map of Boolean is visited){
+		local Boolean is hit: false;
+		match expr when [
+			Expression:Call: local Function(CallData is cd){
+				if { isReturnCallerCall(call: cd) } then {
+					hit: true;
+				} else {
+					if { exprContainsReturnCaller(expr: cd:target, visited: visited) } then { hit: true; }
+					local Int is ai: 0;
+					while { !hit && ai < cd:args:length() } {
+						if { exprContainsReturnCaller(expr: cd:args:get(index: ai):value, visited: visited) } then { hit: true; }
+						ai++;
+					}
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				if { stmtsContainReturnCaller(stmts: bd, visited: visited) } then { hit: true; }
+			},
+			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
+				if { exprContainsReturnCaller(expr: l, visited: visited) || exprContainsReturnCaller(expr: r, visited: visited) } then { hit: true; }
+			},
+			Expression:Unary: local Function(String is _op, Expression is e){
+				if { exprContainsReturnCaller(expr: e, visited: visited) } then { hit: true; }
+			},
+			Expression:FieldAccess: local Function(Expression is o, String is _fn){
+				if { exprContainsReturnCaller(expr: o, visited: visited) } then { hit: true; }
+			},
+			Expression:Index: local Function(Expression is o, Expression is ix){
+				if { exprContainsReturnCaller(expr: o, visited: visited) || exprContainsReturnCaller(expr: ix, visited: visited) } then { hit: true; }
+			},
+			Expression:Cast: local Function(Expression is e, String is _ty, [Expression] is _args){
+				if { exprContainsReturnCaller(expr: e, visited: visited) } then { hit: true; }
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				local Int is ii: 0;
+				while { !hit && ii < items:length() } {
+					if { exprContainsReturnCaller(expr: items:get(index: ii), visited: visited) } then { hit: true; }
+					ii++;
+				}
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+				local Int is mi: 0;
+				while { !hit && mi < keys:length() } {
+					if { exprContainsReturnCaller(expr: keys:get(index: mi), visited: visited) } then { hit: true; }
+					mi++;
+				}
+				mi: 0;
+				while { !hit && mi < vals:length() } {
+					if { exprContainsReturnCaller(expr: vals:get(index: mi), visited: visited) } then { hit: true; }
+					mi++;
+				}
+			}
+		] default {}
+		return hit;
+	}
+
+	## Structurally resolves [call] to its concrete [Member] when the callee's
+	## body reaches `Control:returnCaller` (directly or transitively), enabling
+	## name-agnostic call-site inlining.
+	Function of Member is resolveInlineCallerReturnMember(CallData is call){
+		local Member is empty: (kind: MemberKind:METHOD);
+		if { isReturnCallerCall(call: call) } then { return empty; }
+		local String is clsName: resolveCallerReturnTargetClass(call: call);
+		if { clsName == '' } then { return empty; }
+		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
+		if { targetCls:name == '' } then { return empty; }
+		local Int is wantIdx: if({ call:overloadIndex >= 0 }, { call:overloadIndex }, { 0 });
+		local Int is seenIdx: 0;
+		local Member is found: empty;
+		local Int is mi: 0;
+		while { found:name == '' && mi < targetCls:members:length() } {
+			local Member is cand: targetCls:members:get(index: mi);
+			if { cand:kind == MemberKind:METHOD && cand:name == call:name } then {
+				if { seenIdx == wantIdx } then {
+					found: cand;
+				}
+				seenIdx++;
+			}
+			mi++;
+		}
+		if { found:name == '' || found:body:length() == 0 } then { return empty; }
+		local String is mKey: "{{clsName}}:{{found:name}}#{{wantIdx}}";
+		if { b:inlineActiveMethods:has(key: mKey) } then { return empty; }
+		local Map of Boolean is visited: Map();
+		visited:set(key: mKey, value: true);
+		if { !stmtsContainReturnCaller(stmts: found:body, visited: visited) } then {
+			return empty;
+		}
+		return found;
+	}
+
 	Function is collectDeclNamesInExpr(Expression is expr, Map of Boolean is decls){
 		match expr when [
 			Expression:Unary: local Function(String is _op, Expression is operand){
