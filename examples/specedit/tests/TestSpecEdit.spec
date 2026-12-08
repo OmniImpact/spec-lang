@@ -186,5 +186,12 @@ Class of SpecUnitTest is TestSpecEdit{
 
 		local Int is frames: app:runHeadless(durationMs: 30);
 		Assert:isTrue(frames > 0);
+
+		# 4. FileTreeView locationDropdown inside EditorView receives overlay/click events through Popover
+		local Int is ddX: ev:fileTree:locationDropdown:bounds:x + 10;
+		local Int is ddY: ev:fileTree:locationDropdown:bounds:y + 10;
+		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: ddX, y: ddY));
+		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ddX, y: ddY));
+		Assert:isTrue(ev:fileTree:locationDropdown:isOpen);
 	}
 }

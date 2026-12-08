@@ -419,6 +419,16 @@ Class of DropdownBase is Popover{
 		return false;
 	}
 
+	## Paints anchor overlays, the popover popup layer, and any child overlays inside the popup.
+	merge Function is paintOverlay(DrawContext is ctx){
+		if { !visible } then { return; }
+		anchor:paintOverlay(ctx: ctx);
+		(ctx: ctx);
+		if { isOpen } then {
+			popupRoot():paintOverlay(ctx: ctx);
+		}
+	}
+
 	## Processes overlay input [ev] and returns `true` if handled.
 	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
@@ -427,7 +437,10 @@ Class of DropdownBase is Popover{
 				popSuppressRelease: false;
 				return true;
 			}
-			return false;
+			return anchor:onOverlayEvent(ev: ev);
+		}
+		if { popupRoot():onOverlayEvent(ev: ev) } then {
+			return true;
 		}
 		updatePopupBounds();
 
