@@ -116,7 +116,7 @@ Class is SpecPageRunner{
 		times ks:length() { (Int is i)
 			if { i > 0 } then { out: "{{out}},"; }
 			local String is k: ks:get(index: i, default: '');
-			local String is v: m:getString(key: k, default: '');
+			local String is v: m:getString(key: k);
 			out: "{{out}}\"{{escapeString(str: k)}}\":\"{{escapeString(str: v)}}\"";
 		}
 		return "{{out}}}";
@@ -179,7 +179,7 @@ Class is SpecPageRunner{
 				. "\t\t\t\tlocal Array of String is gks: gm:keys();\n"
 				. "\t\t\t\ttimes(count: gks:length(), worker: local Function(Int is i){\n"
 				. "\t\t\t\t\tlocal String is k: gks:get(index: i, default: '');\n"
-				. "\t\t\t\t\tgArgs:set(key: k, value: getString(obj: gm, key: k, default: ''));\n"
+				. "\t\t\t\t\tgArgs:set(key: k, value: getString(obj: gm, key: k));\n"
 				. "\t\t\t\t});\n"
 				. "\t\t\t});\n"
 				. "\t\t\tif({ root:has(key: 'post') }, {\n"
@@ -187,7 +187,7 @@ Class is SpecPageRunner{
 				. "\t\t\t\tlocal Array of String is pks: pm:keys();\n"
 				. "\t\t\t\ttimes(count: pks:length(), worker: local Function(Int is i){\n"
 				. "\t\t\t\t\tlocal String is k: pks:get(index: i, default: '');\n"
-				. "\t\t\t\t\tpArgs:set(key: k, value: getString(obj: pm, key: k, default: ''));\n"
+				. "\t\t\t\t\tpArgs:set(key: k, value: getString(obj: pm, key: k));\n"
 				. "\t\t\t\t});\n"
 				. "\t\t\t});\n"
 				. "\t\t});\n"
@@ -198,7 +198,7 @@ Class is SpecPageRunner{
 				. "\t\ttimes(count: hks:length(), worker: local Function(Int is i){\n"
 				. "\t\t\tif({ i > 0 }, { hdrJson: hdrJson . ','; });\n"
 				. "\t\t\tlocal String is k: hks:get(index: i, default: '');\n"
-				. "\t\t\thdrJson: hdrJson . '\"' . escapeString(str: k) . '\":\"' . escapeString(str: ph:getString(key: k, default: '')) . '\"';\n"
+				. "\t\t\thdrJson: hdrJson . '\"' . escapeString(str: k) . '\":\"' . escapeString(str: ph:getString(key: k)) . '\"';\n"
 				. "\t\t});\n"
 				. "\t\thdrJson: hdrJson . '}';\n"
 				. "\t\tlocal String is outJson: '{\"status\":' . (page:statusCode() as String)\n"
@@ -258,13 +258,13 @@ Class is SpecPageRunner{
 		}
 		res:statusCode: getInt(obj: ro, key: 'status', default: 200);
 		res:contentType: getString(obj: ro, key: 'contentType', default: 'text/html; charset=utf-8');
-		res:body: getString(obj: ro, key: 'body', default: '');
+		res:body: getString(obj: ro, key: 'body');
 		if { ro:has(key: 'headers') } then {
 			local Map of Any is hm: ro:get(key: 'headers', default: Map()) as Map;
 			local Array of String is hks: hm:keys();
 			times hks:length() { (Int is i)
 				local String is k: hks:get(index: i, default: '');
-				res:headers:set(key: k, value: getString(obj: hm, key: k, default: ''));
+				res:headers:set(key: k, value: getString(obj: hm, key: k));
 			}
 		}
 		res:ok: true;

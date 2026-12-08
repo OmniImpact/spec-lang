@@ -57,13 +57,13 @@ Class of SpecUnitTest is TestSpecServ{
 		local HttpRequestParser is getReq: HttpRequestParser():parse(rawHead: "GET /search.spec?q=ThreadScope+test%21 HTTP/1.1\r\nHost: localhost");
 		Assert:isTrue(getReq:valid);
 		Assert:isTrue(getReq:path == '/search.spec');
-		Assert:isTrue(getReq:getArgs:getString(key: 'q', default: '') == 'ThreadScope test!');
+		Assert:isTrue(getReq:getArgs:getString(key: 'q') == 'ThreadScope test!');
 
 		local HttpRequestParser is postReq: HttpRequestParser():parse(
 			rawHead: "POST /search.spec HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 11",
 			bodyText: 'q=match+arm'
 		);
-		Assert:isTrue(postReq:postArgs:getString(key: 'q', default: '') == 'match arm');
+		Assert:isTrue(postReq:postArgs:getString(key: 'q') == 'match arm');
 
 		local MimeTypes is mt: ();
 		Assert:isTrue(mt:forPath(path: 'index.html'):startsWith(prefix: 'text/html'));

@@ -95,7 +95,8 @@ Class of LintRule is PreferResultOverCallbackRule{
 	replace Function is checkExpression(Expression is expr, [LintIssue] is issues){
 		match expr when [
 			Expression:Call: local Function(CallData is cd){
-				local Boolean is isMigratedIo: cd:name == 'fileRead' || cd:name == 'fileWrite' || cd:name == 'fileAppend' || cd:name == 'get' || cd:name == 'post' || cd:name == 'request';
+				local Boolean is isMigratedIo: cd:name == 'fileRead' || cd:name == 'fileWrite'
+					|| cd:name == 'fileAppend' || cd:name == 'get' || cd:name == 'post' || cd:name == 'request';
 				if { isMigratedIo } then {
 					local Boolean is hasOnError: false;
 					times cd:args:length() { (Int is ai)

@@ -103,7 +103,7 @@ Class is HttpRequestParser{
 
 		req:body: bodyText;
 		if { req:method == 'POST' && bodyText != '' } then {
-			local String is ct: req:headers:getString(key: 'content-type', default: ''):toLower();
+			local String is ct: req:headers:getString(key: 'content-type'):toLower();
 			if { ct == '' || ct:contains(needle: 'application/x-www-form-urlencoded') } then {
 				req:postArgs: parseFormParams(raw: bodyText);
 			}

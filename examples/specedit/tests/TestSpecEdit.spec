@@ -13,7 +13,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		['base', 'wardrobe', [FileTreeView, TreeNode, TreeView]],
 		['specedit', 'util', [SpecEditStrings, SettingsCategory]],
 		['specedit', 'viewmodel', [AboutViewModel, EditorViewModel]],
-		['specedit', 'view', [EditorView, FileSearchPopoverView, FindReplaceBarView]]
+		['specedit', 'view', EditorView]
 	];
 
 	Function is testStringsAndCategories(){

@@ -23,7 +23,7 @@
 Class is SpecUnitTest{
 	replace [String] is namespace: ['specunit'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['specunit', SpecUnitRunner],
 		['base', 'core', SpecError],
 		['base', 'sys', as Introspection()],

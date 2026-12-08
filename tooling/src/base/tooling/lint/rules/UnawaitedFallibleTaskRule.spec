@@ -24,10 +24,10 @@ Class of LintRule is UnawaitedFallibleTaskRule{
 
 	local Function of Boolean is isFallibleTaskCall(CallData is cd){
 		local String is tgt: extractTargetName(target: cd:target);
-		if { tgt == 'Http' && (cd:name == 'get' || cd:name == 'post' || cd:name == 'request' || cd:name == 'getResult' || cd:name == 'postResult' || cd:name == 'requestResult') } then {
+		if { tgt == 'Http' && (cd:name == 'get' || cd:name == 'post' || cd:name == 'send' || cd:name == 'getResult' || cd:name == 'postResult' || cd:name == 'sendResult') } then {
 			return true;
 		}
-		return cd:name:endsWith(suffix: 'Async') || cd:name:endsWith(suffix: 'Task');
+		return cd:name == 'fileReadAsync' || cd:name == 'fileReadAsyncResult';
 	}
 
 	replace Function is checkStatement(Statement is stmt, [LintIssue] is issues){

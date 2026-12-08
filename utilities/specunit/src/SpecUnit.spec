@@ -92,7 +92,7 @@ Class is ReadyRunItem{
 Class is SpecTestUi{
 	replace [String] is namespace: ['specunit'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
 		['base', 'struct', Map],
@@ -475,7 +475,7 @@ Class is SpecTestRegistry{
 Class is SpecUnit{
 	replace [String] is namespace: ['specunit'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		# The plain form grants construction (the report's locals), the
 		# as-form grants the bare call surface (the overloads pattern).
 		['base', 'cli', Cli],
@@ -529,8 +529,8 @@ Class is SpecUnit{
 			specBin: 'bin/spec';
 		}
 		local String is root: cli:getString(name: 'root', default: '.');
-		local String is dirsRaw: cli:getString(name: 'tests', default: '');
-		local String is srcDirsRaw: cli:getString(name: 'source-dirs', default: '');
+		local String is dirsRaw: cli:getString(name: 'tests');
+		local String is srcDirsRaw: cli:getString(name: 'source-dirs');
 		local Boolean is useLlvm: cli:getBool(name: 'llvm');
 		local Boolean is prettyMode: cli:getBool(name: 'pretty');
 		local String is srcDirFlags: :buildSourceDirFlags(raw: srcDirsRaw);

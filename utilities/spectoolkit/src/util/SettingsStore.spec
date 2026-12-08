@@ -30,7 +30,7 @@ Class is SettingsStore{
 		local Map of Any is obj: [:];
 		if { overridePath != '' } then {
 			if { fileExists(path: overridePath) } then {
-				local String is raw: fileRead(path: overridePath, default: '', onSuccess: {}, onError: {});
+				local String is raw: fileReadResult(path: overridePath):unwrapOr(default: '');
 				if { raw:trim() != '' } then {
 					match Json():parseMapResult(text: raw) when [
 						Result:Ok: local Function(Map of Any is m){ obj: m; }

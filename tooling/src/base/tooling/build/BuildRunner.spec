@@ -34,7 +34,7 @@ Class is BuildRunner{
 		}
 		if { File:fileExists(path: srcPath) } then {
 			dests:add(item: destPath);
-			payloads:add(item: File:fileRead(path: srcPath, default: '', onSuccess: {}, onError: {}));
+			payloads:add(item: File:fileReadResult(path: srcPath):unwrapOr(default: ''));
 		}
 	}
 

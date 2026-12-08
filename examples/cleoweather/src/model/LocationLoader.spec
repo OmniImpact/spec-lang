@@ -49,15 +49,15 @@ Class is LocationLoader{
 		local Array is statesArr: getArray(obj: root, key: 'states');
 		times statesArr:length() { (Int is si)
 			local Map is stObj: getObjectAt(arr: statesArr, index: si);
-			local String is code: getString(obj: stObj, key: 'code', default: '');
-			local String is name: getString(obj: stObj, key: 'name', default: '');
+			local String is code: getString(obj: stObj, key: 'code');
+			local String is name: getString(obj: stObj, key: 'name');
 			local Array is citiesArr: getArray(obj: stObj, key: 'cities');
 			local [CityLocation] is cities: [];
 			times citiesArr:length() { (Int is ci)
 				local Map is cObj: getObjectAt(arr: citiesArr, index: ci);
 				cities:push(item: CityLocation(
-					name: getString(obj: cObj, key: 'name', default: ''),
-					office: getString(obj: cObj, key: 'office', default: ''),
+					name: getString(obj: cObj, key: 'name'),
+					office: getString(obj: cObj, key: 'office'),
 					gridX: getInt(obj: cObj, key: 'gridX', default: 0),
 					gridY: getInt(obj: cObj, key: 'gridY', default: 0)
 				));

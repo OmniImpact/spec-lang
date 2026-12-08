@@ -92,7 +92,7 @@ Class is DocIndex{
 			}
 		}
 
-		local String is content: fileRead(path: filePath, default: '', onSuccess: {}, onError: {});
+		local String is content: fileReadResult(path: filePath):unwrapOr(default: '');
 		local String is bname: basename(path: filePath);
 		local String is kind: forceKind;
 		if { kind == '' } then {

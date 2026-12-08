@@ -62,7 +62,7 @@ Class is BuildManifest{
 			ok: false;
 			return :;
 		}
-		local String is raw: File:fileRead(path: path, default: '', onSuccess: {}, onError: {});
+		local String is raw: File:fileReadResult(path: path):unwrapOr(default: '');
 		if { !raw:trim():startsWith(prefix: '{') } then {
 			errorMessage: "Manifest root in '{{path}}' must be a JSON object";
 			ok: false;

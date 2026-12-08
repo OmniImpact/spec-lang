@@ -59,7 +59,7 @@ Class is SiteServer{
 			local String is k: keys:get(index: i, default: '');
 			local String is kl: k:toLower();
 			if { kl != 'content-type' && kl != 'content-length' && kl != 'connection' } then {
-				hdr: "{{hdr}}{{k}}: {{extraHeaders:getString(key: k, default: '')}}\r\n";
+				hdr: "{{hdr}}{{k}}: {{extraHeaders:getString(key: k)}}\r\n";
 			}
 		}
 		hdr: "{{hdr}}\r\n";

@@ -6,7 +6,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
-		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, CallData, NamedArg]],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 

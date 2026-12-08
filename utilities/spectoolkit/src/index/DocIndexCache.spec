@@ -42,7 +42,7 @@ Class is DocIndexCache{
 		while { i < keys:length() } {
 			local String is k: keys:get(index: i);
 			w:writeString(s: k);
-			w:writeString(s: m:getString(key: k, default: ''));
+			w:writeString(s: m:getString(key: k));
 			i: i + 1;
 		}
 	}
@@ -112,7 +112,7 @@ Class is DocIndexCache{
 	Function of Boolean is load(String is path, Map of DocFileEntry is filesByPath){
 		if { path == '' || !fileExists(path: path) } then { return false; }
 
-		local String is raw: fileRead(path: path, default: '', onSuccess: {}, onError: {});
+		local String is raw: fileReadResult(path: path):unwrapOr(default: '');
 		if { raw == '' } then { return false; }
 
 		local BinaryReader is r: BinaryReader:fromString(data: raw);

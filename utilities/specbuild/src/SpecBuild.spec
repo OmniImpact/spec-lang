@@ -22,7 +22,7 @@
 Class is SpecBuild{
 	replace [String] is namespace: ['specbuild'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cleo', as CleoColor()],
@@ -152,10 +152,10 @@ Class is SpecBuild{
 	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription){
 		if { rawJson:trim() == '' } then { return rawJson; }
 		local Map of Any is root: Json:parseObjectText(text: rawJson);
-		local String is finalName: if({ appName != '' }, { appName }, { Json:getString(obj: root, key: 'name', default: '') });
-		local String is finalVer: if({ appVersion != '' }, { appVersion }, { Json:getString(obj: root, key: 'version', default: '') });
-		local String is finalDesc: if({ appDescription != '' }, { appDescription }, { Json:getString(obj: root, key: 'description', default: '') });
-		local String is usage: Json:getString(obj: root, key: 'usage', default: '');
+		local String is finalName: if({ appName != '' }, { appName }, { Json:getString(obj: root, key: 'name') });
+		local String is finalVer: if({ appVersion != '' }, { appVersion }, { Json:getString(obj: root, key: 'version') });
+		local String is finalDesc: if({ appDescription != '' }, { appDescription }, { Json:getString(obj: root, key: 'description') });
+		local String is usage: Json:getString(obj: root, key: 'usage');
 		local Array of Any is optsArr: Json:getArray(obj: root, key: 'options');
 
 		local String is out: '{"name":"' . Json:escapeString(str: finalName) . '"'
@@ -169,12 +169,12 @@ Class is SpecBuild{
 		while { oi < optsArr:length() } {
 			if { oi > 0 } then { out: out . ','; }
 			local Map of Any is o: Json:getObjectAt(arr: optsArr, index: oi);
-			local String is oShort: Json:getString(obj: o, key: 'short', default: '');
-			local String is oLong: Json:getString(obj: o, key: 'long', default: '');
+			local String is oShort: Json:getString(obj: o, key: 'short');
+			local String is oLong: Json:getString(obj: o, key: 'long');
 			local String is oType: Json:getString(obj: o, key: 'type', default: 'string');
-			local String is oDef: Json:getString(obj: o, key: 'default', default: '');
-			local String is oArg: Json:getString(obj: o, key: 'arg', default: '');
-			local String is oDesc: Json:getString(obj: o, key: 'description', default: '');
+			local String is oDef: Json:getString(obj: o, key: 'default');
+			local String is oArg: Json:getString(obj: o, key: 'arg');
+			local String is oDesc: Json:getString(obj: o, key: 'description');
 			local Boolean is oReq: Json:getBool(obj: o, key: 'required', default: false);
 			out: out . '{"short":"' . Json:escapeString(str: oShort) . '"'
 				. ',"long":"' . Json:escapeString(str: oLong) . '"'
@@ -196,7 +196,7 @@ Class is SpecBuild{
 		local Int is i: 0;
 		while { i < bundledCfg:length() } {
 			local Map is entry: Json:getObjectAt(arr: bundledCfg, index: i);
-			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source', default: ''));
+			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source'));
 			local String is dest: Json:getString(obj: entry, key: 'dest', default: Json:getString(obj: entry, key: 'destination', default: src));
 			if { src != '' } then {
 				local String is resolvedSrc: :resolvePath(baseDir: configDir, relPath: src);
@@ -319,7 +319,7 @@ Class is SpecBuild{
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
-		local String is configPath: cli:getString(name: 'config', default: '');
+		local String is configPath: cli:getString(name: 'config');
 		local String is command: 'build';
 		local Boolean is verbose: cli:getBool(name: 'verbose');
 
@@ -404,9 +404,9 @@ Class is SpecBuild{
 
 		local String is name: Json:getString(obj: cfg, key: 'name', default: 'app');
 		local String is version: Json:getString(obj: cfg, key: 'version', default: '0.1.0');
-		local String is description: Json:getString(obj: cfg, key: 'description', default: '');
-		local String is rawIcon: Json:getString(obj: cfg, key: 'icon', default: '');
-		local String is category: Json:getString(obj: cfg, key: 'category', default: '');
+		local String is description: Json:getString(obj: cfg, key: 'description');
+		local String is rawIcon: Json:getString(obj: cfg, key: 'icon');
+		local String is category: Json:getString(obj: cfg, key: 'category');
 		local Array is fileExtsCfg: Json:getArray(obj: cfg, key: 'fileExtensions');
 		if { fileExtsCfg:length() == 0 } then {
 			fileExtsCfg: Json:getArray(obj: cfg, key: 'file_extensions');
@@ -418,11 +418,11 @@ Class is SpecBuild{
 		if { defaultExtsCfg:length() == 0 } then {
 			defaultExtsCfg: Json:getArray(obj: cfg, key: 'default_extensions');
 		}
-		local String is source: Json:getString(obj: cfg, key: 'source', default: '');
+		local String is source: Json:getString(obj: cfg, key: 'source');
 		if { source == '' } then {
-			source: Json:getString(obj: cfg, key: 'entry', default: '');
+			source: Json:getString(obj: cfg, key: 'entry');
 		}
-		local String is rawOutput: Json:getString(obj: cfg, key: 'output', default: '');
+		local String is rawOutput: Json:getString(obj: cfg, key: 'output');
 		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
 		if { sourceDirs:length() == 0 } then {
 			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
@@ -436,12 +436,12 @@ Class is SpecBuild{
 		local String is resolvedSource: :resolvePath(baseDir: configDir, relPath: source);
 		local String is output: :resolvePath(baseDir: configDir, relPath: rawOutput);
 
-		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler', default: '');
+		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler');
 		local String is customCompiler: '';
 		if { rawCompiler != '' } then {
 			customCompiler: :resolvePath(baseDir: configDir, relPath: rawCompiler);
 		}
-		local String is rawLinter: Json:getString(obj: cfg, key: 'linter', default: '');
+		local String is rawLinter: Json:getString(obj: cfg, key: 'linter');
 		local String is customLinter: '';
 		if { rawLinter != '' } then {
 			customLinter: :resolvePath(baseDir: configDir, relPath: rawLinter);
@@ -626,7 +626,7 @@ Class is SpecBuild{
 			physicalPixelDimensions: physicalPixelDimensions,
 			bSec: bSec
 		);
-		local String is bundleFmt: cli:getString(name: 'bundle', default: ''):toLower();
+		local String is bundleFmt: cli:getString(name: 'bundle'):toLower();
 		if { cli:getBool(name: 'zip') } then {
 			bundleFmt: 'zip';
 		} else {
@@ -1140,7 +1140,7 @@ Class is SpecBuild{
 				ext: :normalizeExt(ext: rawExt);
 			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
-				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
+				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext'));
 			}
 			if { ext:startsWith(prefix: '.') && ext:length() > 1 } then {
 				:appendUniqueStr(list: bareExts, val: ext:substring(start: 1, end: ext:length()));
@@ -1330,7 +1330,7 @@ Class is SpecBuild{
 				ext: :normalizeExt(ext: rawExt);
 			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
-				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
+				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext'));
 				isDefault: Json:getBool(obj: obj, key: 'default', default: false);
 			}
 			if { ext != '' } then {
@@ -1421,8 +1421,8 @@ Class is SpecBuild{
 				ext: :normalizeExt(ext: rawExt);
 			} else {
 				local Map is obj: Json:getObjectAt(arr: fileExtsCfg, index: ei);
-				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext', default: ''));
-				explicitMime: Json:getString(obj: obj, key: 'mime', default: '');
+				ext: :normalizeExt(ext: Json:getString(obj: obj, key: 'ext'));
+				explicitMime: Json:getString(obj: obj, key: 'mime');
 				isDefault: Json:getBool(obj: obj, key: 'default', default: false);
 			}
 			if { ext != '' } then {

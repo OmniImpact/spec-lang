@@ -25,9 +25,9 @@ Class is ForecastParser{
 				name: getString(obj: p, key: 'name', default: '?'),
 				temperature: getInt(obj: p, key: 'temperature', default: 0),
 				temperatureUnit: getString(obj: p, key: 'temperatureUnit', default: 'F'),
-				windSpeed: getString(obj: p, key: 'windSpeed', default: ''),
-				windDirection: getString(obj: p, key: 'windDirection', default: ''),
-				shortForecast: getString(obj: p, key: 'shortForecast', default: '')
+				windSpeed: getString(obj: p, key: 'windSpeed'),
+				windDirection: getString(obj: p, key: 'windDirection'),
+				shortForecast: getString(obj: p, key: 'shortForecast')
 			));
 		}
 		return Result:Ok(value: ForecastReport(updatedAt: updated, periods: periods));

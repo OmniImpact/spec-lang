@@ -22,7 +22,7 @@ Class is BrowserIcons{
 	local Function of String is loadIcon(String is relPath){
 		local String is bundled: bundle:readText(path: relPath);
 		if { bundled != '' } then { return bundled; }
-		return fileRead(path: "utilities/spectoolkit/{{relPath}}", default: '', onSuccess: {}, onError: {});
+		return fileReadResult(path: "utilities/spectoolkit/{{relPath}}"):unwrapOr(default: '');
 	}
 
 	replace Function is init(){

@@ -32,9 +32,9 @@ Class of SpecServePage is SearchPage{
 	}
 
 	replace Function is init(Map of String is getArgs: Map(), Map of String is postArgs: Map()){
-		query: getArgs:getString(key: 'q', default: '');
+		query: getArgs:getString(key: 'q');
 		if { query == '' } then {
-			query: postArgs:getString(key: 'q', default: '');
+			query: postArgs:getString(key: 'q');
 		}
 		query: query:trim();
 

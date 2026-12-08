@@ -26,13 +26,13 @@ Class is DocMarkdownRenderer{
 		String is memberName
 	){
 		if { anchors:has(key: qualifiedName) } then {
-			return anchors:getString(key: qualifiedName, default: '');
+			return anchors:getString(key: qualifiedName);
 		}
 		if { classAndMember != '' && anchors:has(key: classAndMember) } then {
-			return anchors:getString(key: classAndMember, default: '');
+			return anchors:getString(key: classAndMember);
 		}
 		if { memberName != '' && anchors:has(key: memberName) } then {
-			return anchors:getString(key: memberName, default: '');
+			return anchors:getString(key: memberName);
 		}
 		return '';
 	}
@@ -98,7 +98,7 @@ Class is DocMarkdownRenderer{
 						pos: rb + 1;
 					} else {
 						if { specPathBySymbol:has(key: token) } then {
-							local String is targetPath: specPathBySymbol:getString(key: token, default: '');
+							local String is targetPath: specPathBySymbol:getString(key: token);
 							out: "{{out}}{{docText:sliceRunes(start: pos, end: lb)}}[{{token}}]({{targetPath}})";
 							pos: rb + 1;
 						} else {
@@ -128,7 +128,7 @@ Class is DocMarkdownRenderer{
 		local DocPackage is pkg: packagesByName:get(key: pkgName, default: DocPackage());
 		local String is out: '';
 		if { pkg:readmePath != '' && fileExists(path: pkg:readmePath) } then {
-			out: fileRead(path: pkg:readmePath, default: '', onSuccess: {}, onError: {});
+			out: fileReadResult(path: pkg:readmePath):unwrapOr(default: '');
 		} else {
 			out: "# `{{pkgName}}`";
 		}
@@ -226,7 +226,7 @@ Class is DocMarkdownRenderer{
 				memberName: sym:name
 			);
 			if { beforeText == '' && sym:qualifiedName != '' && globalBef:has(key: sym:qualifiedName) } then {
-				beforeText: globalBef:getString(key: sym:qualifiedName, default: '');
+				beforeText: globalBef:getString(key: sym:qualifiedName);
 			}
 			if { beforeText != '' } then {
 				out: out . lf . lf . beforeText;
@@ -248,7 +248,7 @@ Class is DocMarkdownRenderer{
 				memberName: sym:name
 			);
 			if { afterText == '' && sym:qualifiedName != '' && globalAft:has(key: sym:qualifiedName) } then {
-				afterText: globalAft:getString(key: sym:qualifiedName, default: '');
+				afterText: globalAft:getString(key: sym:qualifiedName);
 			}
 			if { afterText != '' } then {
 				out: out . lf . lf . afterText;

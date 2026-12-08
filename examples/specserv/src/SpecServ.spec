@@ -105,7 +105,7 @@ Class is SpecServ{
 		local Cli is cli: Cli():parseOrExit();
 
 		local String is cfgPath: cli:getString(name: 'config', default: 'specserv.json');
-		local String is logFile: cli:getString(name: 'log-file', default: '');
+		local String is logFile: cli:getString(name: 'log-file');
 		local Int is controlPort: cli:getInt(name: 'control-port', default: 47320);
 		lastWallUs: monotonicUs();
 		lastCpuUs: cpuTimeUs();

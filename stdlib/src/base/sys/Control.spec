@@ -28,7 +28,7 @@ Class is Control{
 	##
 	## @param error: The structured error to raise.
 	as Function of Any is raise(SpecError is error){
-		:raiseError(error: error);
+		raiseError(error: error);
 		return error;
 	}
 }

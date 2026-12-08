@@ -21,8 +21,8 @@ Class is CleoWeather{
 			return;
 		}
 
-		local String is stateArg: cli:getString(name: 'state', default: '');
-		local String is cityArg: cli:getString(name: 'city', default: '');
+		local String is stateArg: cli:getString(name: 'state');
+		local String is cityArg: cli:getString(name: 'city');
 		local CleoSelectorView is selector: ();
 
 		if { stateArg != '' && vm:selectStateByInput(input: stateArg) } then {

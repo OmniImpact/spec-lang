@@ -16,7 +16,7 @@ Class is TermIcons{
 	local Function of String is loadIcon(String is relPath){
 		local String is bundled: bundle:readText(path: relPath);
 		if { bundled != '' } then { return bundled; }
-		return fileRead(path: "examples/specterm/{{relPath}}", default: '', onSuccess: {}, onError: {});
+		return fileReadResult(path: "examples/specterm/{{relPath}}"):unwrapOr(default: '');
 	}
 
 	replace Function is init(){
