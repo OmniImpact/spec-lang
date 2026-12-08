@@ -14,7 +14,6 @@ Class is SpecToolkit{
 
 	replace Function is init(){
 		local Cli is cli: Cli():parseOrExit();
-		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 		local String is initialDirArg: cli:getString(name: 'dir');
 
 		local BrowserViewModel is vm: ();
@@ -26,11 +25,7 @@ Class is SpecToolkit{
 					scope: scope,
 					initialDir: initialDirArg
 				);
-				if { durationMs > 0 } then {
-					app:runHeadless(durationMs: durationMs);
-				} else {
-					app:run(durationMs: 0);
-				}
+				app:run(durationMs: 0);
 				vm:shutdown();
 			}
 		);

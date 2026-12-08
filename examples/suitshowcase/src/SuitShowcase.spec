@@ -12,16 +12,10 @@ Class is SuitShowcase{
 	];
 
 	replace Function is init(){
-		local Cli is cli: Cli():parseOrExit();
-		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
+		local Cli is _cli: Cli():parseOrExit();
 
 		local ShowcaseViewModel is vm: ();
 		local SuitApp is app: ShowcaseView:build(vm: vm);
-
-		if { durationMs > 0 } then {
-			app:runHeadless(durationMs: durationMs);
-		} else {
-			app:run(durationMs: 0);
-		}
+		app:run(durationMs: 0);
 	}
 }

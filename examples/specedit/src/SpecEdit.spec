@@ -15,7 +15,6 @@ Class is SpecEdit{
 
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
-		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 		local Array of String is files: cli:positionals();
 
 		local EditorViewModel is vm: ();
@@ -24,10 +23,6 @@ Class is SpecEdit{
 		if { files:length() > 0 } then {
 			vm:openFiles(paths: files);
 		}
-		if { durationMs > 0 } then {
-			app:runHeadless(durationMs: durationMs);
-		} else {
-			app:run(durationMs: 0);
-		}
+		app:run(durationMs: 0);
 	}
 }

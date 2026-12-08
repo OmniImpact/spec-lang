@@ -15,7 +15,6 @@ Class is SuitShape3D{
 
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
-		local Int is durationMs: cli:getInt(name: 'duration-ms', default: 0);
 
 		local String is name: if({ cli:appName != '' }, { cli:appName }, { 'SuitShape3D' });
 		local String is ver: if({ cli:appVersion != '' }, { cli:appVersion }, { '0.1.0' });
@@ -24,11 +23,6 @@ Class is SuitShape3D{
 		local Shape3DModel is model: (appName: name, version: ver, description: desc);
 		local Shape3DViewModel is vm: (model: model);
 		local SuitApp is app: Shape3DView():build(vm: vm);
-
-		if { durationMs > 0 } then {
-			app:runHeadless(durationMs: durationMs);
-		} else {
-			app:run(durationMs: 0);
-		}
+		app:run(durationMs: 0);
 	}
 }
