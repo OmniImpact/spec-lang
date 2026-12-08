@@ -199,10 +199,11 @@ Class is LlvmInstEmitter{
 		return out:join(separator: '');
 	}
 
-	Function of String is emitCStrGlobal(String is sym, String is val, String is linkage: 'private'){
+	Function of String is emitCStrGlobal(String is sym, String is val, String is linkage: 'private', Boolean is significantAddr: false){
 		local Int is byteLen: val:length() + 1;
 		local String is esc: escapeLlvmBytes(s: val);
-		return "{{sym}} = {{linkage}} unnamed_addr constant [{{byteLen}} x i8] c\"{{esc}}\\00\"\n";
+		local String is addrAttr: if({ significantAddr }, { '' }, { 'unnamed_addr ' });
+		return "{{sym}} = {{linkage}} {{addrAttr}}constant [{{byteLen}} x i8] c\"{{esc}}\\00\"\n";
 	}
 
 	local Function of String is escapeLlvmBytes(Str is s){

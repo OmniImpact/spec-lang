@@ -200,12 +200,15 @@ Class is InheritanceChecker{
 	## @param className: Starting class whose bases are searched.
 	## @param memberName: Member name to locate.
 	## @return: The member, or an empty-named one when absent.
-	Function of Member is findHeldMember(String is className, String is memberName){
-		local String is owner: findHeldOwnerClass(className: className, memberName: memberName);
-		if { owner == '' } then {
+	Function of Member is findHeldMember(String is className, String is memberName, Map of String is visited: Map:init()){
+		if { visited:has(key: className) || className == '' } then {
 			return Member(kind: MemberKind:FIELD);
 		}
-		local ClassInfo is cls: tc:findClass(name: owner);
+		visited:set(key: className, value: 'true');
+		local ClassInfo is cls: tc:findClass(name: className);
+		if { cls:name == '' } then {
+			return Member(kind: MemberKind:FIELD);
+		}
 		local Member is res: (kind: MemberKind:FIELD);
 		local Int is mi: 0;
 		while { res:name == '' && mi < cls:members:length() } {
@@ -214,6 +217,17 @@ Class is InheritanceChecker{
 				res: m;
 			}
 			mi++;
+		}
+		if { res:name != '' } then {
+			return res;
+		}
+		each cls:baseClasses { (String is baseName)
+			if { res:name == '' } then {
+				local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: baseName);
+				if { bCls:name != '' } then {
+					res: findHeldMember(className: tc:classLookupKey(cls: bCls), memberName: memberName, visited: visited);
+				}
+			}
 		}
 		return res;
 	}
@@ -314,15 +328,18 @@ Class is InheritanceChecker{
 		if { ownerClass == '' || ownerClass == 'Any' || memberName == ContractMethod:INIT:value() } then {
 			return;
 		}
+		local String is curKey: tc:classLookupKey(cls: tc:currentClassDef);
+		local ClassInfo is oCls: tc:findClass(name: ownerClass);
+		local String is ownerDisplay: if({ oCls:name != '' }, { oCls:name }, { ownerClass });
 		if { member:hasModifier(kw: Keyword:LOCAL) } then {
-			if { tc:currentClassName != ownerClass } then {
-				local String is msg: tc:errText:errMemberLocal(member: memberName, ownerClass: ownerClass, currentClass: tc:currentClassName);
+			if { tc:currentClassName != ownerClass && curKey != ownerClass } then {
+				local String is msg: tc:errText:errMemberLocal(member: memberName, ownerClass: ownerDisplay, currentClass: tc:currentClassName);
 				tc:addError(line: tc:currentLine, msg: msg);
 			}
 		} else {
 			if { member:hasModifier(kw: Keyword:CONTAINED) } then {
-				if { !tc:isSubclassOf(subName: tc:currentClassName, baseName: ownerClass) } then {
-					local String is msg: tc:errText:errMemberContained(member: memberName, ownerClass: ownerClass, currentClass: tc:currentClassName);
+				if { !tc:isSubclassOf(subName: curKey, baseName: ownerClass) } then {
+					local String is msg: tc:errText:errMemberContained(member: memberName, ownerClass: ownerDisplay, currentClass: tc:currentClassName);
 					tc:addError(line: tc:currentLine, msg: msg);
 				}
 			}
@@ -344,12 +361,13 @@ Class is InheritanceChecker{
 			return;
 		}
 		local String is name: m:name;
+		local String is clsKey: tc:classLookupKey(cls: classDef);
 		local Boolean is isExemptName: name == ContractMethod:INIT:value() || name == 'destroy'
 			|| name == ContractMethod:USING:value() || name == MetadataField:NAMESPACE:value()
 			|| name == MetadataField:CASTABLE:value() || name == ContractMethod:TO_STRING:value()
-			|| findMemberOwnerClass(className: classDef:name, memberName: name) == Primitive:ANY:value();
+			|| findMemberOwnerClass(className: clsKey, memberName: name) == Primitive:ANY:value();
 		if { isExemptName } then { return; }
-		local Member is anc: findAncestorMember(className: classDef:name, memberName: name);
+		local Member is anc: findAncestorMember(className: clsKey, memberName: name);
 		if { anc:name == '' } then {
 			local String is what: if({ hasMerge }, { 'merge' }, { 'replace' });
 			local String is msg: "Member '{{name}}' in class '{{classDef:name}}' declares '{{what}}' but no ancestor declares a member with that name.";
@@ -505,11 +523,15 @@ Class is InheritanceChecker{
 					}
 				});
 				if { maximal:length() >= 2 } then {
+					local String is d0: maximal:get(index: 0);
+					local String is d1: maximal:get(index: 1);
+					local ClassInfo is c0: tc:findClass(name: d0);
+					local ClassInfo is c1: tc:findClass(name: d1);
 					local String is msg: tc:errText:errConflictingInheritedMethods(
 						className: classDef:name,
 						method: mName,
-						classA: maximal:get(index: 0),
-						classB: maximal:get(index: 1)
+						classA: if({ c0:name != '' }, { c0:fullQualifiedName() }, { d0 }),
+						classB: if({ c1:name != '' }, { c1:fullQualifiedName() }, { d1 })
 					);
 					tc:addError(line: classDef:line, msg: msg);
 				}

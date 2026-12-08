@@ -107,7 +107,7 @@ Class is ThreadingChecker{
 			] default {}
 			return allSafe;
 		}
-		if { tc:allEnumNames:has(key: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base)) } then {
+		if { tc:isSimpleEnumName(name: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base)) } then {
 			return true;
 		}
 		local Map of Boolean is vis: Map();

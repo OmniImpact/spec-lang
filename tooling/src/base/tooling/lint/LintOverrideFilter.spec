@@ -168,7 +168,7 @@ Class is LintOverrideFilter{
 							memberStarts: memberStarts, memberEnds: memberEnds
 						));
 					}
-				} else { if { fnName == 'AtLine' } then {
+				} else { if { fnName == 'Line' } then {
 					local Int is ln: extractIntLit(expr: findNamedArg(cd: cd, name: 'line', posFallback: 0));
 					if { ln > 0 } then {
 						out:push(item: ParsedLintOverride(

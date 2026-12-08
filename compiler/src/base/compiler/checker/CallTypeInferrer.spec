@@ -23,7 +23,7 @@ Class is CallTypeInferrer{
 	Function is validateCallReceiverModel(String is recvName, CallData is call, Boolean is targetIsPath, [String] is targetPathSegs){
 		if { recvName != '' && call:name != 'init' } then {
 			local Boolean is isSysinternalPath: targetIsPath && tc:strListHas(xs: targetPathSegs, target: 'sysinternal');
-			local Boolean is isTypeLevel: isSysinternalPath || tc:allEnumNames:has(key: recvName)
+			local Boolean is isTypeLevel: isSysinternalPath || tc:isSimpleEnumName(name: recvName)
 				|| tc:isPrimitive(t: recvName) || recvName == 'Array' || recvName == 'Map'
 				|| recvName == 'List' || recvName == 'Str' || recvName == 'String'
 				|| recvName == 'Function' || recvName == 'LoopControl'
@@ -949,13 +949,13 @@ Class is CallTypeInferrer{
 		if { fnVarSem:isFunction() } then {
 			return if({ fnVarSem:hasFunctionReturn() }, { fnVarSem:functionReturn():toKey() }, { 'Any' });
 		}
-		if { tc:allEnumVariants:has(key: method) && (tc:allEnumNames:has(key: targetType) || targetType == tc:currentClassName) } then {
+		if { tc:allEnumVariants:has(key: method) && (tc:isSimpleEnumName(name: targetType) || targetType == tc:currentClassName) } then {
 			return tc:allEnumVariants:getString(key: method, default: Primitive:ANY:value());
 		}
-		if { method == 'typeName' && tc:registeredClasses:has(key: targetType) } then {
+		if { method == 'typeName' && tc:isRegisteredClassName(name: targetType) } then {
 			return Primitive:STRING:value();
 		}
-		if { method == 'init' && tc:registeredClasses:has(key: targetType) && !tc:allEnumNames:has(key: targetType) } then {
+		if { method == 'init' && tc:isRegisteredClassName(name: targetType) && !tc:isSimpleEnumName(name: targetType) } then {
 			local Member is selInit: tc:selectOverload(className: targetType, methodName: 'init', expr: expr);
 			local String is initBaseName: tc:parseSemType(s: targetType):rootName();
 			if { !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) } then {
@@ -965,7 +965,7 @@ Class is CallTypeInferrer{
 		}
 		local SemType is tCallSem: tc:parseSemType(s: targetType);
 		local String is tCallBase: tCallSem:baseName();
-		if { tc:registeredClasses:has(key: tCallBase) && !tc:allEnumNames:has(key: targetType) } then {
+		if { tc:isRegisteredClassName(name: tCallBase) && !tc:isSimpleEnumName(name: targetType) } then {
 			return inferRegisteredClassCall(expr: expr, call: call, targetType: targetType, method: method, targetIsSelf: targetIsSelf);
 		}
 		if { tCallSem:isArray() && method == 'map' } then {
@@ -985,13 +985,13 @@ Class is CallTypeInferrer{
 		if { tCallSem:isArray() && method == 'fold' } then {
 			return if({ call:args:length() > 0 }, { call:args:get(index: 0):value:getSemType():toKey() }, { 'Any' });
 		}
-		if { tc:allEnumNames:has(key: targetType) } then {
+		if { tc:isSimpleEnumName(name: targetType) } then {
 			return match(on: method, when: [
 				'name': { Primitive:STRING:value() },
 				'ordinal': { Primitive:INT:value() },
 				'values': { ('Array:' . targetType):intern() },
 				'of': { targetType },
-				'value': { if({ tc:allStringBackedEnums:has(key: targetType) }, { 'String' }, { Primitive:INT:value() }) },
+				'value': { if({ tc:isStringBackedEnumName(name: targetType) }, { 'String' }, { Primitive:INT:value() }) },
 				else: { 'Any' }
 			]);
 		}
@@ -1002,7 +1002,7 @@ Class is CallTypeInferrer{
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 			return 'Any';
 		}
-		if { tc:registeredClasses:has(key: tCallBase) && tc:findClass(name: tCallBase):name != '' } then {
+		if { tc:isRegisteredClassName(name: tCallBase) && tc:findClass(name: tCallBase):name != '' } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 		}
 		return 'Any';
@@ -1055,10 +1055,20 @@ Class is CallTypeInferrer{
 		local Boolean is isEnumVariantTarget: false;
 		if { method != 'init' && targetIsPath && targetPathSegs:length() >= 2 } then {
 			local String is prevSeg: targetPathSegs:get(index: targetPathSegs:length() - 2);
-			isEnumVariantTarget: tc:allEnumNames:has(key: prevSeg) || tc:bindings:isClassModelEnum(c: tc:findClass(name: prevSeg));
+			isEnumVariantTarget: tc:isSimpleEnumName(name: prevSeg) || tc:bindings:isClassModelEnum(c: tc:findClass(name: prevSeg));
+		}
+		if { targetIsPath && targetPathSegs:length() >= 2 } then {
+			local Array of String is segArr: Array();
+			times targetPathSegs:length() { (Int is psi)
+				segArr:add(item: targetPathSegs:get(index: psi));
+			}
+			local String is pathJoined: segArr:join(separator: ':');
+			if { !isEnumVariantTarget && tc:isRegisteredClassName(name: pathJoined) } then {
+				return pathJoined;
+			}
 		}
 		local Boolean is isStaticRecv: !isEnumVariantTarget && targetName != '' && targetName != tc:names:selfIdent()
-			&& tc:registeredClasses:has(key: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
+			&& tc:isRegisteredClassName(name: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
 		return if({ isStaticRecv }, { targetName }, { '' });
 	}
 
@@ -1102,7 +1112,7 @@ Class is CallTypeInferrer{
 			heldRoot: if({ targetIsPath && targetPathSegs:length() > 0 }, { targetPathSegs:get(index: 0) }, { targetStr });
 			local Boolean is isHeldCandidate: heldRoot != '' && heldRoot != tc:names:selfIdent()
 				&& !tc:localVars:has(key: heldRoot) && !tc:fieldTypes:has(key: heldRoot)
-				&& tc:registeredClasses:has(key: heldRoot) && method != 'init';
+				&& tc:isRegisteredClassName(name: heldRoot) && method != 'init';
 			if { isHeldCandidate } then { heldCallFn: tc:findHeldMethod(className: heldRoot, methodName: method); }
 		}
 		if { heldCallFn:name != '' } then {
@@ -1187,8 +1197,8 @@ Class is CallTypeInferrer{
 		if { targetIsIdent && !targetIsSelf && call:name == 'init' && isScalarPrimitiveName(nm: targetStr) } then {
 			return inferPrimitiveInitCall(expr: expr, call: call, primName: targetStr);
 		}
-		local Boolean is isBareCtorCall: targetIsSelf && call:isBareCall && tc:registeredClasses:has(key: call:name)
-			&& !tc:allEnumNames:has(key: call:name) && !tc:shadowsAsFunction(name: call:name, isBareCall: true)
+		local Boolean is isBareCtorCall: targetIsSelf && call:isBareCall && tc:isRegisteredClassName(name: call:name)
+			&& !tc:isSimpleEnumName(name: call:name) && !tc:shadowsAsFunction(name: call:name, isBareCall: true)
 			&& tc:findMemberOwnerClass(className: tc:currentClassName, memberName: call:name) == ''
 			&& tc:bareScopeProviders(methodName: call:name):length() == 0;
 		if { isBareCtorCall } then {
@@ -1211,7 +1221,7 @@ Class is CallTypeInferrer{
 		}, { targetStr });
 
 		local Boolean is isNestedCtorTarget: (targetIsIdent || targetIsPath) && method != 'init'
-			&& tc:registeredClasses:has(key: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
+			&& tc:isRegisteredClassName(name: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);
 		if { isNestedCtorTarget && classHasNestedClass(className: targetName, nestedName: method) } then {
 			local [String] is segs: [targetName, method];
 			call:target: Expression:Path(segments: segs);
@@ -1286,8 +1296,8 @@ Class is CallTypeInferrer{
 	){
 		local String is targetType: targetTypeIn;
 		local String is targetBase: tc:parseSemType(s: targetType):baseName();
-		if { targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) } then {
-			local Boolean is isHeldOnInst: tc:registeredClasses:has(key: targetBase)
+		if { targetType != '' && targetType != Primitive:ANY:value() && !tc:isSimpleEnumName(name: targetType) } then {
+			local Boolean is isHeldOnInst: tc:isRegisteredClassName(name: targetBase)
 				&& tc:lookupMethodReturnType(className: targetBase, methodName: method) == ''
 				&& tc:findHeldMethod(className: targetBase, methodName: method):name != '';
 			if { isHeldOnInst } then {
@@ -1308,7 +1318,7 @@ Class is CallTypeInferrer{
 			local String is resolvedTarget: resolveUnknownCallTarget(call: call, method: method, targetIsPath: targetIsPath);
 			if { resolvedTarget != '' } then { targetType: resolvedTarget; }
 		}
-		if { !tc:allEnumNames:has(key: targetType) && targetType != '' && targetType != 'Any' } then {
+		if { !tc:isSimpleEnumName(name: targetType) && targetType != '' && targetType != 'Any' } then {
 			local String is cBase: tc:parseSemType(s: targetType):baseName();
 			local String is mOwner: tc:findMemberOwnerClass(className: cBase, memberName: method);
 			if { mOwner != '' } then {
@@ -1326,7 +1336,7 @@ Class is CallTypeInferrer{
 				{ tc:fieldTypes:get(key: method, default: SemTypes:EMPTY) }
 			);
 		} else {
-			if { targetType != '' && targetType != Primitive:ANY:value() && !tc:allEnumNames:has(key: targetType) } then {
+			if { targetType != '' && targetType != Primitive:ANY:value() && !tc:isSimpleEnumName(name: targetType) } then {
 				local SemType is ftSem: tc:parseSemType(s: tc:lookupFieldType(className: tc:parseSemType(s: targetType):baseName(), fieldName: method));
 				if { ftSem:isFunction() } then { fnVarSem: ftSem; }
 			}

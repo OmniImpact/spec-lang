@@ -656,6 +656,14 @@ Class is AccessAndVisibilityChecker{
 													Expression:Ident: local Function(String is s){
 														terminal: s;
 													},
+													Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+														terminal: target;
+														match inner when [
+															Expression:Ident: local Function(String is orig){
+																terminals:add(item: orig);
+															}
+														] default {}
+													},
 													Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 														terminal: className;
 													},
@@ -664,6 +672,14 @@ Class is AccessAndVisibilityChecker{
 															match grpItems:get(index: gi) when [
 																Expression:Ident: local Function(String is gs){
 																	terminals:add(item: gs);
+																},
+																Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+																	terminals:add(item: target);
+																	match inner when [
+																		Expression:Ident: local Function(String is orig){
+																			terminals:add(item: orig);
+																		}
+																	] default {}
 																},
 																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 																	terminals:add(item: gclassName);
@@ -716,13 +732,56 @@ Class is AccessAndVisibilityChecker{
 		return granted;
 	}
 
+	local Function of Boolean is usingSegsGrantTarget([Expression] is segs, String is targetName, Array of String is targetNsSegs){
+		local String is terminal: '';
+		local Array of String is terminals: Array();
+		local Array of String is nsSegs: Array();
+		times segs:length() { (Int is si)
+			match segs:get(index: si) when [
+				Expression:Ident: local Function(String is s){ terminal: s; },
+				Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+					terminal: target;
+					match inner when [
+						Expression:Ident: local Function(String is orig){ terminals:add(item: orig); }
+					] default {}
+				},
+				Expression:UsingAs: local Function(String is className, [NamedArg] is args){ terminal: className; },
+				Expression:ArrayLit: local Function([Expression] is grpItems){
+					times grpItems:length() { (Int is gi)
+						match grpItems:get(index: gi) when [
+							Expression:Ident: local Function(String is gs){ terminals:add(item: gs); },
+							Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+								terminals:add(item: target);
+								match inner when [
+									Expression:Ident: local Function(String is orig){ terminals:add(item: orig); }
+								] default {}
+							},
+							Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){ terminals:add(item: gclassName); }
+						] default {}
+					}
+				},
+				Expression:StringLit: local Function(String is s){
+					if { s != '*' } then { nsSegs:add(item: s); }
+				}
+			] default {}
+		}
+		local String is targetRoot: targetName:split(delimiter: ':'):get(index: 0);
+		if { terminal == targetName || terminal == targetRoot } then { return true; }
+		local Boolean is matched: false;
+		terminals:each(action: local Function(String is tm){
+			if { tm == targetName || tm == targetRoot } then { matched: true; }
+		});
+		if { matched } then { return true; }
+		return terminal == '' && terminals:length() == 0 && targetNsSegs:length() > 0
+			&& namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs);
+	}
+
 	## Recursive access walk over the ancestor lattice.
 	##
 	## @param className: Class being visited.
 	## @param targetName: The referenced class name.
 	## @param visited: The visited-class set — the walk marks on entry
-## and terminates on revisit (any depth, cycles included).
-
+	## and terminates on revisit (any depth, cycles included).
 	## @return: true when access is granted at this level or above.
 	Function of Boolean is accessInClass(String is className, String is targetName, Map of String is visited: Map:init()){
 		if { visited:has(key: className) || className == '' } then {
@@ -762,49 +821,7 @@ Class is AccessAndVisibilityChecker{
 						while { !granted && ii < items:length() } {
 							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
-									local String is terminal: '';
-									local Array of String is terminals: Array();
-									local Array of String is nsSegs: Array();
-									times segs:length() { (Int is si)
-										match segs:get(index: si) when [
-											Expression:Ident: local Function(String is s){
-												terminal: s;
-											},
-											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-												terminal: className;
-											},
-											Expression:ArrayLit: local Function([Expression] is grpItems){
-												times grpItems:length() { (Int is gi)
-													match grpItems:get(index: gi) when [
-														Expression:Ident: local Function(String is gs){
-															terminals:add(item: gs);
-														},
-														Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
-															terminals:add(item: gclassName);
-														}
-													] default {}
-												}
-											},
-											Expression:StringLit: local Function(String is s){
-												if { s != '*' } then {
-													nsSegs:add(item: s);
-												}
-											}
-										] default {}
-									}
-									# The as-form and plain type import both grant the class
-									# itself (type annotations, construction, static/instance
-									# calls) as well as qualified nested references ('Outer:Inner').
-									local String is targetRoot2: targetName:split(delimiter: ':'):get(index: 0);
-									if { terminal == targetName || terminal == targetRoot2 } then {
-										granted: true;
-									}
-									terminals:each(action: local Function(String is tm){
-										if { tm == targetName || tm == targetRoot2 } then {
-											granted: true;
-										}
-									});
-									if { terminal == '' && terminals:length() == 0 && targetNsSegs:length() > 0 && namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs) } then {
+									if { usingSegsGrantTarget(segs: segs, targetName: targetName, targetNsSegs: targetNsSegs) } then {
 										granted: true;
 									}
 								}
@@ -877,11 +894,11 @@ Class is AccessAndVisibilityChecker{
 				}
 			}
 		}
-		if { tc:registeredClasses:has(key: t:name) && !classHasAccess(className: tc:currentClassName, targetName: t:name) } then {
+		if { tc:isRegisteredClassName(name: t:name) && !classHasAccess(className: tc:currentClassName, targetName: t:name) } then {
 			tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
 		} else {
-			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:registeredClasses:has(key: t:name)
-				&& !tc:allEnumNames:has(key: t:name)
+			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:isRegisteredClassName(name: t:name)
+				&& !tc:isSimpleEnumName(name: t:name)
 				&& !tc:strListHas(xs: tc:currentClassDef:typeParams, target: t:name)
 				&& !tc:currentMethodTypeParams:has(key: t:name);
 			if { isUnknownType } then {

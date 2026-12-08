@@ -38,7 +38,7 @@ Class is OverloadResolver{
 		if { targetType == tc:names:selfIdent() || targetType == '' } then {
 			targetType: tc:currentClassName;
 		}
-		if { targetType == '' || targetType == Primitive:ANY:value() || tc:allEnumNames:has(key: targetType) } then {
+		if { targetType == '' || targetType == Primitive:ANY:value() || tc:isSimpleEnumName(name: targetType) } then {
 			return;
 		}
 		local Array of String is parts: targetType:split(delimiter: ':');
@@ -63,7 +63,7 @@ Class is OverloadResolver{
 			] default {}
 			local Boolean is isKnownClassRoot: sigRoot != '' && sigRoot != tc:names:selfIdent()
 				&& !tc:localVars:has(key: sigRoot) && !tc:fieldTypes:has(key: sigRoot)
-				&& tc:registeredClasses:has(key: sigRoot);
+				&& tc:isRegisteredClassName(name: sigRoot);
 			if { isKnownClassRoot } then {
 				m: tc:findHeldMethod(className: sigRoot, methodName: cd:name);
 				if { m:name != '' } then {
@@ -688,7 +688,7 @@ Class is OverloadResolver{
 	}
 
 	Function of Boolean is isUnboundTypeIdent(String is tp, ClassInfo is cls){
-		if { tp == '' || tc:isPrimitive(t: tp) || tc:registeredClasses:has(key: tp) || tc:allEnumNames:has(key: tp) } then {
+		if { tp == '' || tc:isPrimitive(t: tp) || tc:isRegisteredClassName(name: tp) || tc:isSimpleEnumName(name: tp) } then {
 			return false;
 		}
 		if { tc:strListHas(xs: cls:typeParams, target: tp) } then {

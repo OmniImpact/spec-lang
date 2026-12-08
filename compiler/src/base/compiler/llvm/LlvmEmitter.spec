@@ -145,7 +145,8 @@ Class is LlvmEmitter{
 		local String is ctorPtr: if({ st:constructFn == 'null' }, { 'null' }, { "@{{st:constructFn}}" });
 		local [String] is metaVals: [
 			"@.typename.{{st:name}}", "@.src.{{st:name}}", basesRef, st:baseNames:length() as String,
-			ctorPtr, methodsRef, st:metaMethodNames:length() as String, fieldsRef, st:metaFieldNames:length() as String
+			ctorPtr, methodsRef, st:metaMethodNames:length() as String, fieldsRef,
+			st:metaFieldNames:length() as String, "@.fullname.{{st:name}}"
 		];
 		out:add(item: "@.meta.{{st:name}} = private constant {{classMetaLayout:formatConst(values: metaVals)}}\n");
 		classMetaRefs:add(item: "ptr @.meta.{{st:name}}");
@@ -201,7 +202,9 @@ Class is LlvmEmitter{
 			}
 			out:add(item: "%struct.{{st:name}} = type { {{fieldParts:join(separator: ', ')}} }\n");
 			local String is qn: if({ st:qualifiedName != '' }, { st:qualifiedName }, { st:name });
-			out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{st:name}}", val: qn, linkage: strLink));
+			out:add(item: instEm:emitCStrGlobal(sym: "@.typename.{{st:name}}", val: qn, linkage: strLink, significantAddr: true));
+			local String is fnStr: if({ st:fullName != '' }, { st:fullName }, { qn });
+			out:add(item: instEm:emitCStrGlobal(sym: "@.fullname.{{st:name}}", val: fnStr, linkage: strLink));
 			local Int is vtLen: st:vtableFns:length();
 			if { vtLen > 0 } then {
 				local Array of String is vtParts: Array();

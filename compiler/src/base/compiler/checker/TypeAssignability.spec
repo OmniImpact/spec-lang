@@ -37,23 +37,30 @@ Class is TypeAssignability{
 				nsArr:add(item: c:name);
 				tc:nsToClasses:set(key: cNs, value: nsArr);
 			}
-			local String is q: "{{c:namespaceJoined()}}:{{c:name}}";
-			if { !tc:classByQual:has(key: q) } then {
-				tc:classByQual:set(key: q, value: c);
-			}
-			local String is nq: c:qualifiedName();
-			if { nq != c:name && !tc:classByNested:has(key: nq) } then {
-				tc:classByNested:set(key: nq, value: c);
-			}
-			local Array of String is cSegs: c:namespaceSegments();
-			local Boolean is isFloor: cSegs:length() > 0 && cSegs:get(index: cSegs:length() - 1) == 'sysinternal';
-			if { !isFloor } then {
-				if { !tc:classByBare:has(key: c:name) } then {
-					tc:classByBare:set(key: c:name, value: c);
+			if { c:outerName == '' } then {
+				local String is q: "{{cNs}}:{{c:name}}";
+				if { !tc:classByQual:has(key: q) } then {
+					tc:classByQual:set(key: q, value: c);
+				}
+				local Array of String is cSegs: c:namespaceSegments();
+				local Boolean is isFloor: cSegs:length() > 0 && cSegs:get(index: cSegs:length() - 1) == 'sysinternal';
+				if { !isFloor } then {
+					if { !tc:classByBare:has(key: c:name) } then {
+						tc:classByBare:set(key: c:name, value: c);
+					}
+				} else {
+					if { !tc:classByFloor:has(key: c:name) } then {
+						tc:classByFloor:set(key: c:name, value: c);
+					}
 				}
 			} else {
-				if { !tc:classByFloor:has(key: c:name) } then {
-					tc:classByFloor:set(key: c:name, value: c);
+				local String is nq: c:qualifiedName();
+				local String is q: "{{cNs}}:{{nq}}";
+				if { !tc:classByQual:has(key: q) } then {
+					tc:classByQual:set(key: q, value: c);
+				}
+				if { !tc:classByNested:has(key: nq) } then {
+					tc:classByNested:set(key: nq, value: c);
 				}
 			}
 			i++;
@@ -71,6 +78,27 @@ Class is TypeAssignability{
 			if { tc:classByQual:has(key: name) } then {
 				return tc:classByQual:get(key: name, default: emptyRes);
 			}
+			if { tc:currentClassDef:name != '' } then {
+				local Int is cIdx: name:indexOf(search: ':', default: -1);
+				if { cIdx > 0 } then {
+					local String is head: name:substring(start: 0, end: cIdx);
+					local String is tail: name:substring(start: cIdx + 1, end: name:length());
+					local String is impOuter: tc:currentImportQualified(bareName: head);
+					if { impOuter != '' && !impOuter:contains(needle: 'sysinternal:') } then {
+						local String is impNested: "{{impOuter}}:{{tail}}";
+						if { tc:classByQual:has(key: impNested) } then {
+							return tc:classByQual:get(key: impNested, default: emptyRes);
+						}
+					}
+				}
+				local String is curNs: tc:currentClassDef:namespaceJoined();
+				if { !curNs:endsWith(suffix: 'sysinternal') } then {
+					local String is sameNested: "{{curNs}}:{{name}}";
+					if { tc:classByQual:has(key: sameNested) } then {
+						return tc:classByQual:get(key: sameNested, default: emptyRes);
+					}
+				}
+			}
 			if { tc:classByNested:has(key: name) } then {
 				return tc:classByNested:get(key: name, default: emptyRes);
 			}
@@ -85,7 +113,7 @@ Class is TypeAssignability{
 				return tc:classByQual:get(key: impQ, default: emptyRes);
 			}
 			local String is curNs: tc:currentClassDef:namespaceJoined();
-			if { curNs != '' && !curNs:endsWith(suffix: 'sysinternal') } then {
+			if { !curNs:endsWith(suffix: 'sysinternal') } then {
 				local String is sameQ: "{{curNs}}:{{name}}";
 				if { tc:classByQual:has(key: sameQ) } then {
 					return tc:classByQual:get(key: sameQ, default: emptyRes);
@@ -105,10 +133,9 @@ Class is TypeAssignability{
 	## `using` imports first and never returning [childCls] itself.
 	## Returns a unique lookup key for [cls] that round-trips through [findClass].
 	Function of String is classLookupKey(ClassInfo is cls){
-		if { cls:outerName != '' } then { return cls:qualifiedName(); }
 		local String is ns: cls:namespaceJoined();
-		if { ns != '' } then { return ns . ':' . cls:name; }
-		return cls:name;
+		local String is q: cls:qualifiedName();
+		return "{{ns}}:{{q}}";
 	}
 
 	## Scans [cls]'s own `using` declaration for [bareName] without recursing into bases.
@@ -125,7 +152,7 @@ Class is TypeAssignability{
 							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
 									local String is nsJoined: '';
-									local Boolean is hasName: false;
+									local String is targetOrig: '';
 									times segs:length() { (Int is si)
 										match segs:get(index: si) when [
 											Expression:StringLit: local Function(String is s){
@@ -134,21 +161,35 @@ Class is TypeAssignability{
 												}
 											},
 											Expression:Ident: local Function(String is s){
-												if { s == bareName } then { hasName: true; }
+												if { s == bareName } then { targetOrig: s; }
+											},
+											Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+												if { target == bareName } then {
+													match inner when [
+														Expression:Ident: local Function(String is orig){ targetOrig: orig; }
+													] default {}
+												}
 											},
 											Expression:ArrayLit: local Function([Expression] is grpItems){
 												times grpItems:length() { (Int is gi)
 													match grpItems:get(index: gi) when [
 														Expression:Ident: local Function(String is gs){
-															if { gs == bareName } then { hasName: true; }
+															if { gs == bareName } then { targetOrig: gs; }
+														},
+														Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+															if { target == bareName } then {
+																match inner when [
+																	Expression:Ident: local Function(String is orig){ targetOrig: orig; }
+																] default {}
+															}
 														}
 													] default {}
 												}
 											}
 										] default {}
 									}
-									if { hasName && nsJoined != '' } then {
-										found: "{{nsJoined}}:{{bareName}}";
+									if { targetOrig != '' && nsJoined != '' } then {
+										found: "{{nsJoined}}:{{targetOrig}}";
 									}
 								}
 							] default {}
@@ -185,7 +226,14 @@ Class is TypeAssignability{
 			if { classLookupKey(cls: cand) != selfQ } then { return cand; }
 		}
 		local String is curNs: childCls:namespaceJoined();
-		if { curNs != '' && !curNs:endsWith(suffix: 'sysinternal') } then {
+		if { childCls:outerName != '' && (childCls:outerName == baseName || childCls:outerName:endsWith(suffix: ':' . baseName)) } then {
+			local String is outerQ: "{{curNs}}:{{childCls:outerName}}";
+			if { tc:classByQual:has(key: outerQ) } then {
+				local ClassInfo is cand: tc:classByQual:get(key: outerQ, default: emptyRes);
+				if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+			}
+		}
+		if { !curNs:endsWith(suffix: 'sysinternal') } then {
 			local String is sameQ: "{{curNs}}:{{baseName}}";
 			if { tc:classByQual:has(key: sameQ) } then {
 				local ClassInfo is cand: tc:classByQual:get(key: sameQ, default: emptyRes);
@@ -390,7 +438,7 @@ Class is TypeAssignability{
 		concrete:each(action: local Function(String is ct){
 			if { mismatchT == '' && ct != firstT } then {
 				local SemType is ctSem: tc:parseSemType(s: ct);
-				if { ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:allEnumNames:has(key: firstT) || tc:allEnumNames:has(key: ct) } then {
+				if { ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:isSimpleEnumName(name: firstT) || tc:isSimpleEnumName(name: ct) } then {
 					mismatchT: ct;
 				}
 			}
@@ -679,7 +727,7 @@ Class is TypeAssignability{
 		local SemType is recvSem: tc:parseSemType(s: className);
 		local [SemType] is recvArgs: recvSem:allArgs();
 		local String is baseClassName: if({ recvArgs:length() > 0 }, { recvSem:baseName() }, { memberLookupRoot(className: className) });
-		if { methodName == ContractMethod:INIT:value() && tc:registeredClasses:has(key: baseClassName) && !tc:allEnumNames:has(key: baseClassName) } then {
+		if { methodName == ContractMethod:INIT:value() && tc:isRegisteredClassName(name: baseClassName) && !tc:isSimpleEnumName(name: baseClassName) } then {
 			return className;
 		}
 		local ClassInfo is cls: findClass(name: baseClassName);

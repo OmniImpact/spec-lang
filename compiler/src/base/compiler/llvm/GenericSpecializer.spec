@@ -7,13 +7,17 @@ Class is GenericSpecializer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', GenericAstTransformer],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, SemType, ClassBindings]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type, SemType, ClassBindings, Expression]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]]
 	];
 
 	ClassBindings is bindings: ();
 	Map of ClassInfo is templates: Map:init();
+	Map of ClassInfo is templatesByFull: Map:init();
+	Map of ClassInfo is allClassesByFull: Map:init();
+	Map of Boolean is collidingTemplateNames: Map:init();
+	ClassInfo is curOwnerClass: ClassInfo:EMPTY;
 	Map of Boolean is seenClassNames: Map:init();
 	Map of String is specKeyToMangled: Map:init();
 	Map of String is specBaseMap: Map:init();
@@ -96,8 +100,116 @@ Class is GenericSpecializer{
 		return parts:join(separator: ':');
 	}
 
+	local Function of String is directUsingForOwner(ClassInfo is cls, String is bareName){
+		local String is found: '';
+		local Int is mi: 0;
+		while { found == '' && mi < cls:members:length() } {
+			local Member is m: cls:members:get(index: mi);
+			if { m:name == 'using' && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while { found == '' && ii < items:length() } {
+							match items:get(index: ii) when [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									local String is nsJoined: '';
+									local String is targetOrig: '';
+									times segs:length() { (Int is si)
+										match segs:get(index: si) when [
+											Expression:StringLit: local Function(String is s){
+												if { s != '*' } then {
+													nsJoined: if({ nsJoined == '' }, { s }, { "{{nsJoined}}:{{s}}" });
+												}
+											},
+											Expression:Ident: local Function(String is s){
+												if { s == bareName } then { targetOrig: s; }
+											},
+											Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+												if { target == bareName } then {
+													match inner when [
+														Expression:Ident: local Function(String is orig){ targetOrig: orig; }
+													] default {}
+												}
+											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												times grpItems:length() { (Int is gi)
+													match grpItems:get(index: gi) when [
+														Expression:Ident: local Function(String is gs){
+															if { gs == bareName } then { targetOrig: gs; }
+														},
+														Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+															if { target == bareName } then {
+																match inner when [
+																	Expression:Ident: local Function(String is orig){ targetOrig: orig; }
+																] default {}
+															}
+														}
+													] default {}
+												}
+											}
+										] default {}
+									}
+									if { targetOrig != '' && nsJoined != '' } then {
+										found: "{{nsJoined}}:{{targetOrig}}";
+									}
+								}
+							] default {}
+							ii++;
+						}
+					}
+				] default {}
+			}
+			mi++;
+		}
+		return found;
+	}
+
+	local Function of String is templateCanonicalKey(ClassInfo is tpl){
+		if { collidingTemplateNames:has(key: tpl:name) } then {
+			return tpl:fullQualifiedName();
+		}
+		return tpl:name;
+	}
+
+	Function of String is resolveTemplateKey(String is name){
+		if { name == '' } then { return ''; }
+		if { name:contains(needle: ':') && templatesByFull:has(key: name) } then {
+			return templateCanonicalKey(tpl: templatesByFull:get(key: name, default: ClassInfo:EMPTY));
+		}
+		if { curOwnerClass:name != '' } then {
+			local String is impFull: directUsingForOwner(cls: curOwnerClass, bareName: name);
+			if { impFull != '' } then {
+				if { templatesByFull:has(key: impFull) } then {
+					return templateCanonicalKey(tpl: templatesByFull:get(key: impFull, default: ClassInfo:EMPTY));
+				}
+				if { allClassesByFull:has(key: impFull) } then { return ''; }
+			}
+			local String is curNs: curOwnerClass:namespaceJoined();
+			local String is sameFull: if({ curNs != '' }, { "{{curNs}}:{{name}}" }, { name });
+			if { templatesByFull:has(key: sameFull) } then {
+				return templateCanonicalKey(tpl: templatesByFull:get(key: sameFull, default: ClassInfo:EMPTY));
+			}
+			if { allClassesByFull:has(key: sameFull) } then { return ''; }
+		}
+		if { templates:has(key: name) } then {
+			return templateCanonicalKey(tpl: templates:get(key: name, default: ClassInfo:EMPTY));
+		}
+		return '';
+	}
+
+	Function of ClassInfo is findTemplate(String is key){
+		if { templatesByFull:has(key: key) } then {
+			return templatesByFull:get(key: key, default: ClassInfo(name: '', baseClass: '', members: []));
+		}
+		return templates:get(key: key, default: ClassInfo(name: '', baseClass: '', members: []));
+	}
+
+	Function of String is templateManglePrefix(String is key){
+		return key:replaceAll(search: ':', replacement: '_');
+	}
+
 	local Function of String is allocateMangledClassName(String is baseName, [Type] is typeArgs){
-		local Array of String is parts: Array([baseName]);
+		local Array of String is parts: Array([baseName:replaceAll(search: ':', replacement: '_')]);
 		times typeArgs:length() { (Int is i)
 			parts:add(item: typeToSymbolSegment(t: typeArgs:get(index: i)));
 		}
@@ -271,6 +383,7 @@ Class is GenericSpecializer{
 		}
 		while { nestedQueue:length() > 0 } {
 			local ClassInfo is nq: nestedQueue:pop();
+			nq:setOuterNamespace(ns: specCls:namespaceJoined());
 			allClasses:push(item: nq);
 			program:classes:push(item: nq);
 			times nq:members:length() { (Int is dmi)
@@ -286,9 +399,10 @@ Class is GenericSpecializer{
 		local String is baseName: pendingBaseNames:get(index: wi, default: '');
 		local [Type] is tArgs: pendingTypeArgs:get(index: wi);
 		local String is mangledName: pendingMangledNames:get(index: wi, default: '');
-		local ClassInfo is tpl: templates:get(key: baseName, default: ClassInfo(name: '', baseClass: '', members: []));
+		local ClassInfo is tpl: findTemplate(key: baseName);
 		if { tpl:name == '' } then { return; }
 		curOwnerClassName: mangledName;
+		curOwnerClass: tpl;
 		local Map of Type is subst: Map();
 		local Int is ti: 0;
 		while { ti < tpl:typeParams:length() && ti < tArgs:length() } {
@@ -299,7 +413,7 @@ Class is GenericSpecializer{
 			gs: :,
 			subst: subst,
 			tplParams: emptyTpl,
-			selfTemplateName: baseName,
+			selfTemplateName: tpl:name,
 			selfSpecName: mangledName
 		);
 		local [Member] is specMembers: [];
@@ -309,6 +423,7 @@ Class is GenericSpecializer{
 		local ClassInfo is specCls: (name: mangledName, baseClass: tpl:baseClass, members: specMembers);
 		specCls:withBaseClasses(name: mangledName, baseClasses: tpl:baseClasses, members: specMembers);
 		specCls:setOuter(name: tpl:outerName);
+		specCls:setOuterNamespace(ns: tpl:namespaceJoined());
 		specCls:setLine(line: tpl:line);
 		specCls:setSourceFile(file: tpl:sourceFile);
 		specCls:setTypeParams(params: []);
@@ -339,7 +454,7 @@ Class is GenericSpecializer{
 				ownerCls: specClassMap:get(key: mOwner, default: ownerCls);
 				selfTplName: bOwner;
 				selfSpName: mOwner;
-				local ClassInfo is bTpl: templates:get(key: bOwner, default: ClassInfo(name: '', baseClass: '', members: []));
+				local ClassInfo is bTpl: findTemplate(key: bOwner);
 				local [Type] is emptyTypes: [];
 				local [Type] is bArgs: specClassArgsMap:get(key: mOwner, default: emptyTypes);
 				local Int is bti: 0;
@@ -369,6 +484,10 @@ Class is GenericSpecializer{
 
 	Function is specialize(ProgramNode is program, [ClassInfo] is allClasses){
 		templates: Map();
+		templatesByFull: Map();
+		allClassesByFull: Map();
+		collidingTemplateNames: Map();
+		curOwnerClass: ClassInfo:EMPTY;
 		seenClassNames: Map();
 		specKeyToMangled: Map();
 		pendingBaseNames: Array();
@@ -397,8 +516,18 @@ Class is GenericSpecializer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			seenClassNames:set(key: cls:name, value: true);
 			seenClassNames:set(key: cls:qualifiedName(), value: true);
-			if { cls:typeParams:length() > 0 && !bindings:isSysinternal(cls: cls) } then {
-				templates:set(key: cls:name, value: cls);
+			if { !bindings:isSysinternal(cls: cls) } then {
+				local String is cFull: cls:fullQualifiedName();
+				allClassesByFull:set(key: cFull, value: cls);
+				if { cls:typeParams:length() > 0 } then {
+					if { templates:has(key: cls:name) } then {
+						collidingTemplateNames:set(key: cls:name, value: true);
+					}
+					templatesByFull:set(key: cFull, value: cls);
+					if { !templates:has(key: cls:name) || cls:namespaceJoined() != '' } then {
+						templates:set(key: cls:name, value: cls);
+					}
+				}
 			}
 			ci++;
 		}
@@ -422,6 +551,7 @@ Class is GenericSpecializer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			if { cls:typeParams:length() == 0 && !bindings:isSysinternal(cls: cls) } then {
 				curOwnerClassName: cls:name;
+				curOwnerClass: cls;
 				local [Member] is newMembers: [];
 				times cls:members:length() { (Int is mi)
 					newMembers:push(item: baseTx:transformMember(m: cls:members:get(index: mi)));

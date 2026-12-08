@@ -905,6 +905,7 @@ Class is IrBuilder{
 		if { sname == 'Array' || specBaseMap:get(key: sname, default: '') == 'Array' } then { qnName: 'Array'; }
 		if { sname == 'Map' || specBaseMap:get(key: sname, default: '') == 'Map' } then { qnName: 'Map'; }
 		st:qualifiedName: qnName;
+		st:fullName: cls:fullQualifiedName();
 		if { cls:sourceFile != '' } then {
 			local Array of String is srcSegs: cls:sourceFile:split(delimiter: '/');
 			if { srcSegs:length() > 0 } then {
@@ -912,7 +913,13 @@ Class is IrBuilder{
 			}
 		}
 		range 0 cls:baseClasses:length() { (Int is bni)
-			st:baseNames:push(item: cls:baseClasses:get(index: bni));
+			local String is bnRaw: cls:baseClasses:get(index: bni);
+			local ClassInfo is bCls: resolveBaseClass(cls: cls, bname: bnRaw, clsMap: clsMap);
+			if { bCls:name != '' && fullClassKey(cls: bCls) != fullClassKey(cls: cls) } then {
+				st:baseNames:push(item: bCls:fullQualifiedName());
+			} else {
+				st:baseNames:push(item: bnRaw);
+			}
 		}
 		st:addField(name: '_type_name', ty: IrType:Ptr);
 		st:addField(name: '_vtable', ty: IrType:Ptr);

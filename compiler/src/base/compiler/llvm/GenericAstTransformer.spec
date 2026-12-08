@@ -47,8 +47,9 @@ Class is GenericAstTransformer{
 		if { subst:has(key: bName) } then {
 			bName: subst:get(key: bName, default: t):name;
 		}
-		if { gs:templates:has(key: bName) } then {
-			local ClassInfo is tpl: gs:templates:get(key: bName, default: ClassInfo(name: '', baseClass: '', members: []));
+		local String is tplKey: gs:resolveTemplateKey(name: bName);
+		if { tplKey != '' } then {
+			local ClassInfo is tpl: gs:findTemplate(key: tplKey);
 			if { newParams:length() > 0 && newParams:length() < tpl:typeParams:length() && tpl:typeParamDefaults:length() == tpl:typeParams:length() } then {
 				newParams: tpl:expandTypeArgs(supplied: newParams);
 			}
@@ -58,7 +59,7 @@ Class is GenericAstTransformer{
 					return Type(name: 'List');
 				}
 				if { gs:areAllConcreteTypes(types: newParams, tplParams: tplParams) } then {
-					local String is mangled: gs:ensureSpecialized(baseName: bName, typeArgs: newParams);
+					local String is mangled: gs:ensureSpecialized(baseName: tplKey, typeArgs: newParams);
 					return Type(name: mangled);
 				}
 			}
@@ -226,8 +227,9 @@ Class is GenericAstTransformer{
 					bName: subst:get(key: bName, default: Type(name: bName)):name;
 					newPath: [bName];
 				}
-				if { gs:templates:has(key: bName) } then {
-					local ClassInfo is tpl: gs:templates:get(key: bName, default: ClassInfo(name: '', baseClass: '', members: []));
+				local String is tplKey: gs:resolveTemplateKey(name: bName);
+				if { tplKey != '' } then {
+					local ClassInfo is tpl: gs:findTemplate(key: tplKey);
 					if { newParams:length() == tpl:typeParams:length() } then {
 						local Boolean is allC: true;
 						local Int is ci: 0;
@@ -242,7 +244,7 @@ Class is GenericAstTransformer{
 							times newParams:length() { (Int is ai)
 								astArgs:push(item: newParams:get(index: ai):toAstType());
 							}
-							local String is mangled: gs:ensureSpecialized(baseName: bName, typeArgs: astArgs);
+							local String is mangled: gs:ensureSpecialized(baseName: tplKey, typeArgs: astArgs);
 							return gs:cachedNamedSemType(name: mangled);
 						}
 					}
@@ -283,8 +285,9 @@ Class is GenericAstTransformer{
 	}
 
 	local Function of Int is segArity(String is seg, Boolean is bareContainers){
-		if { gs:templates:has(key: seg) } then {
-			local ClassInfo is tpl: gs:templates:get(key: seg, default: ClassInfo(name: '', baseClass: '', members: []));
+		local String is tplKey: gs:resolveTemplateKey(name: seg);
+		if { tplKey != '' } then {
+			local ClassInfo is tpl: gs:findTemplate(key: tplKey);
 			return tpl:typeParams:length();
 		}
 		if { seg == 'Array' || seg == 'List' || seg == 'Function' } then {
@@ -520,9 +523,11 @@ Class is GenericAstTransformer{
 		res:parenthesized: expr:parenthesized;
 		if { expr:implicitCtorType != '' } then {
 			local String is nIcType: :transformTypeStr(s: expr:implicitCtorType);
-			if { gs:templates:has(key: expr:implicitCtorType) } then {
+			local String is icTplKey: gs:resolveTemplateKey(name: expr:implicitCtorType);
+			if { icTplKey != '' } then {
 				local String is newResBase: newResSem:baseName();
-				if { newResBase:startsWith(prefix: expr:implicitCtorType . '__') } then {
+				local String is icPref: gs:templateManglePrefix(key: icTplKey);
+				if { newResBase:startsWith(prefix: icPref . '__') } then {
 					nIcType: newResBase;
 				}
 			}
@@ -548,9 +553,11 @@ Class is GenericAstTransformer{
 		}
 		match ntarget when [
 			Expression:Ident: local Function(String is tname){
-				if { gs:templates:has(key: tname) } then {
+				local String is tKey: gs:resolveTemplateKey(name: tname);
+				if { tKey != '' } then {
 					local String is newResBase: newResSem:baseName();
-					if { newResBase:startsWith(prefix: tname . '__') } then {
+					local String is tPref: gs:templateManglePrefix(key: tKey);
+					if { newResBase:startsWith(prefix: tPref . '__') } then {
 						ntarget: Expression:Ident(name: newResBase);
 						ntarget:setLine(line: ln);
 						ntarget:setSemType(st: newResSem);
@@ -568,10 +575,12 @@ Class is GenericAstTransformer{
 			Expression:Path: local Function([String] is psegs){
 				if { psegs:length() > 0 } then {
 					local String is phead: psegs:get(index: 0);
-					if { gs:templates:has(key: phead) || (phead == selfTemplateName && selfSpecName != '') } then {
+					local String is pKey: gs:resolveTemplateKey(name: phead);
+					if { pKey != '' || (phead == selfTemplateName && selfSpecName != '') } then {
 						local String is newResBase: newResSem:baseName();
 						local String is specHead: '';
-						if { newResBase:startsWith(prefix: phead . '__') } then {
+						local String is pPref: if({ pKey != '' }, { gs:templateManglePrefix(key: pKey) }, { phead });
+						if { newResBase:startsWith(prefix: pPref . '__') } then {
 							specHead: newResBase;
 						} else {
 							if { phead == selfTemplateName && selfSpecName != '' } then { specHead: selfSpecName; }

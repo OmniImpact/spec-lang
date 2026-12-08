@@ -498,10 +498,12 @@ Class is Parser{
 			if { c:outerName != '' } then {
 				qualifiedOuter: c:outerName . ':' . c:name;
 			}
+			local String is outerNs: c:namespaceJoined();
 			times c:members:length() { (Int is mi)
 				local Member is m: c:members:get(index: mi);
 				if { m:kind == MemberKind:CLASS } then {
 					m:nestedClass:setOuter(name: qualifiedOuter);
+					m:nestedClass:setOuterNamespace(ns: outerNs);
 					m:nestedClass:baseClasses:push(item: c:name);
 					:linkNestedClasses(classes: [m:nestedClass]);
 				}

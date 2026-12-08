@@ -26,7 +26,7 @@ Class of Any is Introspection{
 			local Int is entryAddr: reg + (i * 32);
 			local Int is eTnCstr: Mem:loadI64(ptr: entryAddr, byteOffset: 0);
 			if { eTnCstr == 0 } then { return 0; }
-			if { Mem:cstrToStr(cstrAddr: eTnCstr) == objTn } then {
+			if { eTnCstr == tnCstr || Mem:cstrToStr(cstrAddr: eTnCstr) == objTn } then {
 				return entryAddr;
 			}
 			i: i + 1;
@@ -34,10 +34,36 @@ Class of Any is Introspection{
 		return 0;
 	}
 
+	local Function of Int is findClassMetaByTypePtr(Int is tnCstr){
+		if { tnCstr == 0 } then { return 0; }
+		local Int is reg: Mem:classRegistryAddr();
+		local Int is cnt: Mem:classRegistryCount();
+		local Int is i: 0;
+		while { i < cnt } {
+			local Int is metaAddr: Mem:loadI64(ptr: reg, byteOffset: i * 8);
+			if { metaAddr != 0 && Mem:loadI64(ptr: metaAddr, byteOffset: 0) == tnCstr } then {
+				return metaAddr;
+			}
+			i: i + 1;
+		}
+		return findClassMeta(className: Mem:cstrToStr(cstrAddr: tnCstr));
+	}
+
 	local Function of Int is findClassMeta(String is className){
 		local Int is reg: Mem:classRegistryAddr();
 		local Int is cnt: Mem:classRegistryCount();
 		local Int is i: 0;
+		while { i < cnt } {
+			local Int is metaAddr: Mem:loadI64(ptr: reg, byteOffset: i * 8);
+			if { metaAddr != 0 } then {
+				local Int is fnCstr: Mem:loadI64(ptr: metaAddr, byteOffset: 72);
+				if { fnCstr != 0 && Mem:cstrToStr(cstrAddr: fnCstr) == className } then {
+					return metaAddr;
+				}
+			}
+			i: i + 1;
+		}
+		i: 0;
 		while { i < cnt } {
 			local Int is metaAddr: Mem:loadI64(ptr: reg, byteOffset: i * 8);
 			if { metaAddr != 0 } then {
@@ -111,8 +137,16 @@ Class of Any is Introspection{
 		while { b < bCount } {
 			local String is bn: Mem:cstrToStr(cstrAddr: Mem:loadI64(ptr: bArr, byteOffset: b * 8));
 			if { bn == baseName } then { return true; }
-			if { extendsWalk(clsMeta: findClassMeta(className: bn), baseName: baseName, depth: depth + 1) } then {
-				return true;
+			local Int is bMeta: findClassMeta(className: bn);
+			if { bMeta != 0 } then {
+				local Int is bNm: Mem:loadI64(ptr: bMeta, byteOffset: 0);
+				local Int is bFn: Mem:loadI64(ptr: bMeta, byteOffset: 72);
+				if { (bNm != 0 && Mem:cstrToStr(cstrAddr: bNm) == baseName) || (bFn != 0 && Mem:cstrToStr(cstrAddr: bFn) == baseName) } then {
+					return true;
+				}
+				if { extendsWalk(clsMeta: bMeta, baseName: baseName, depth: depth + 1) } then {
+					return true;
+				}
 			}
 			b: b + 1;
 		}
@@ -261,7 +295,7 @@ Class of Any is Introspection{
 			return;
 		}
 		local Int is tnCstr: Mem:loadI64(ptr: instAddr, byteOffset: 0);
-		local Int is m: findClassMeta(className: Mem:cstrToStr(cstrAddr: tnCstr));
+		local Int is m: findClassMetaByTypePtr(tnCstr: tnCstr);
 		if { m == 0 } then {
 			Mem:panic(msg: 'Introspection:invoke — instance of an unregistered class');
 			return;
@@ -285,6 +319,22 @@ Class of Any is Introspection{
 		return Mem:typeNameOf(obj: obj);
 	}
 
+	## The package-qualified runtime class name of [obj]'s own class (e.g. 'base:error:Result').
+	Function of String is fullTypeName(Any is obj){
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		if { objAddr >= 4096 } then {
+			local Int is tnCstr: Mem:loadI64(ptr: objAddr, byteOffset: 0);
+			local Int is clsMeta: findClassMetaByTypePtr(tnCstr: tnCstr);
+			if { clsMeta != 0 } then {
+				local Int is fnCstr: Mem:loadI64(ptr: clsMeta, byteOffset: 72);
+				if { fnCstr != 0 } then {
+					return Mem:cstrToStr(cstrAddr: fnCstr);
+				}
+			}
+		}
+		return Mem:typeNameOf(obj: obj);
+	}
+
 	## Whether [className] inherits [baseName] anywhere up its base lattice.
 	Function of Boolean is extendsClass(String is className, String is baseName){
 		return extendsWalk(clsMeta: findClassMeta(className: className), baseName: baseName, depth: 0);
@@ -292,13 +342,23 @@ Class of Any is Introspection{
 
 	## Discovers every registered strict subclass of [baseName] and instantiates each.
 	Function of Array of Any is instantiateSubclasses(String is baseName){
-		local Array of String is names: classNames();
 		local Array of Any is found: Array();
+		local Int is reg: Mem:classRegistryAddr();
+		local Int is cnt: Mem:classRegistryCount();
 		local Int is i: 0;
-		while { i < names:length() } {
-			local String is cname: names:get(index: i, default: '');
-			if { cname != baseName && extendsClass(className: cname, baseName: baseName) } then {
-				found:add(item: instantiate(className: cname));
+		while { i < cnt } {
+			local Int is metaAddr: Mem:loadI64(ptr: reg, byteOffset: i * 8);
+			if { metaAddr != 0 } then {
+				local Int is nmCstr: Mem:loadI64(ptr: metaAddr, byteOffset: 0);
+				local Int is fnCstr: Mem:loadI64(ptr: metaAddr, byteOffset: 72);
+				local String is bareName: if({ nmCstr != 0 }, { Mem:cstrToStr(cstrAddr: nmCstr) }, { '' });
+				local String is fullName: if({ fnCstr != 0 }, { Mem:cstrToStr(cstrAddr: fnCstr) }, { bareName });
+				if { bareName != baseName && fullName != baseName && extendsWalk(clsMeta: metaAddr, baseName: baseName, depth: 0) } then {
+					local Int is ctorFn: Mem:loadI64(ptr: metaAddr, byteOffset: 32);
+					if { ctorFn != 0 } then {
+						found:add(item: Mem:callConstruct(fnAddr: ctorFn));
+					}
+				}
 			}
 			i++;
 		}
@@ -310,7 +370,7 @@ Class of Any is Introspection{
 		if { objAddr < 4096 } then { return 0; }
 		local Int is tnCstr: Mem:loadI64(ptr: objAddr, byteOffset: 0);
 		if { tnCstr == 0 } then { return 0; }
-		local Int is clsMeta: findClassMeta(className: Mem:cstrToStr(cstrAddr: tnCstr));
+		local Int is clsMeta: findClassMetaByTypePtr(tnCstr: tnCstr);
 		if { clsMeta == 0 } then { return 0; }
 		local Int is fCount: Mem:loadI32(ptr: clsMeta, byteOffset: 64);
 		local Int is fArr: Mem:loadI64(ptr: clsMeta, byteOffset: 56);
@@ -339,7 +399,7 @@ Class of Any is Introspection{
 		if { objAddr < 4096 } then { return out; }
 		local Int is tnCstr: Mem:loadI64(ptr: objAddr, byteOffset: 0);
 		if { tnCstr == 0 } then { return out; }
-		local Int is clsMeta: findClassMeta(className: Mem:cstrToStr(cstrAddr: tnCstr));
+		local Int is clsMeta: findClassMetaByTypePtr(tnCstr: tnCstr);
 		if { clsMeta == 0 } then { return out; }
 		local Int is fCount: Mem:loadI32(ptr: clsMeta, byteOffset: 64);
 		local Int is fArr: Mem:loadI64(ptr: clsMeta, byteOffset: 56);

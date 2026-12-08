@@ -10,6 +10,7 @@ Class is IrStruct{
 
 	String is name: '';
 	String is qualifiedName: '';
+	String is fullName: '';
 	String is sourceFileBase: '';
 	[String] is fieldNames: [];
 	[IrType] is fieldTypes: [];

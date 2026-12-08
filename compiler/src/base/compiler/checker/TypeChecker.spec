@@ -948,11 +948,12 @@ Class is TypeChecker{
 		while { fi < flattened:length() } {
 			local ClassInfo is c: flattened:get(index: fi);
 			if { c:outerName != '' } then {
-				if { innerSeen:has(key: c:qualifiedName()) } then {
+				local String is innerKey: "{{c:namespaceJoined()}}:{{c:qualifiedName()}}";
+				if { innerSeen:has(key: innerKey) } then {
 					local String is msg: "Inner class '{{c:qualifiedName()}}' is declared more than once in '{{c:outerName}}'; rename one.";
 					:addError(line: c:line, msg: msg);
 				} else {
-					innerSeen:set(key: c:qualifiedName(), value: c:outerName);
+					innerSeen:set(key: innerKey, value: c:outerName);
 				}
 			}
 			fi++;
@@ -981,15 +982,18 @@ Class is TypeChecker{
 		fi: 0;
 		while { fi < flattened:length() } {
 			local ClassInfo is c: flattened:get(index: fi);
-			registeredClasses:set(key: c:name, value: c:name);
-			# the nested classes register under
-			# their qualified identity too — 'Outer:Inner' resolves in the
-			# constructor and static-call paths.
-			if { c:outerName != '' } then {
+			local String is cFull: c:fullQualifiedName();
+			if { c:outerName == '' } then {
+				registeredClasses:set(key: c:name, value: c:name);
+			} else {
 				registeredClasses:set(key: c:qualifiedName(), value: c:qualifiedName());
 			}
+			if { cFull != c:name && cFull != c:qualifiedName() } then {
+				registeredClasses:set(key: cFull, value: cFull);
+			}
 			if { c:baseClass == names:enumHeader() && !bindings:isClassModelEnum(c: c) } then {
-				allEnumNames:set(key: c:name, value: 'true');
+				local String is enumKey: :classLookupKey(cls: c);
+				allEnumNames:set(key: enumKey, value: 'true');
 				times c:members:length() { (Int is mi)
 					local Member is m: c:members:get(index: mi);
 					# The namespace declaration is metadata, not a variant.
@@ -1004,7 +1008,7 @@ Class is TypeChecker{
 					if { !isArrayInit } then {
 						allEnumVariants:set(key: m:name, value: c:name);
 						if { m:memberType:name == Primitive:STRING:value() } then {
-							allStringBackedEnums:set(key: c:name, value: 'true');
+							allStringBackedEnums:set(key: enumKey, value: 'true');
 						}
 					}
 				}
@@ -1258,6 +1262,34 @@ Class is TypeChecker{
 
 	Function of String is classLookupKey(ClassInfo is cls){
 		return TypeAssignability(tc: :):classLookupKey(cls: cls);
+	}
+
+	## Scope-aware check for whether [name] resolves to a simple (non-class-model) enum.
+	Function of Boolean is isSimpleEnumName(String is name){
+		if { name == '' } then { return false; }
+		local ClassInfo is cls: :findClass(name: name);
+		if { cls:name != '' } then {
+			return allEnumNames:has(key: :classLookupKey(cls: cls));
+		}
+		return allEnumNames:has(key: name);
+	}
+
+	## Scope-aware check for whether [name] resolves to a String-backed simple enum.
+	Function of Boolean is isStringBackedEnumName(String is name){
+		if { name == '' } then { return false; }
+		local ClassInfo is cls: :findClass(name: name);
+		if { cls:name != '' } then {
+			return allStringBackedEnums:has(key: :classLookupKey(cls: cls));
+		}
+		return allStringBackedEnums:has(key: name);
+	}
+
+	## Scope-aware check for whether [name] is a registered class or alias.
+	Function of Boolean is isRegisteredClassName(String is name){
+		if { name == '' } then { return false; }
+		if { registeredClasses:has(key: name) } then { return true; }
+		local ClassInfo is cls: :findClass(name: name);
+		return cls:name != '';
 	}
 
 	Function of String is directImportQualifiedFor(ClassInfo is cls, String is bareName){

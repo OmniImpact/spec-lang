@@ -489,6 +489,13 @@ Class is Loader{
 				Expression:Ident: local Function(String is name){
 					termClass: name;
 				},
+				Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+					match inner when [
+						Expression:Ident: local Function(String is orig){
+							termClass: orig;
+						}
+					] default {}
+				},
 				Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 					# Instance-import form (§2.1): resolves exactly
 					# like the class form; the as-ness stays on the using member
@@ -500,6 +507,13 @@ Class is Loader{
 						match grpItems:get(index: gi) when [
 							Expression:Ident: local Function(String is gname){
 								groupedClasses:add(item: gname);
+							},
+							Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+								match inner when [
+									Expression:Ident: local Function(String is orig){
+										groupedClasses:add(item: orig);
+									}
+								] default {}
 							},
 							Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
 								groupedClasses:add(item: gclassName);

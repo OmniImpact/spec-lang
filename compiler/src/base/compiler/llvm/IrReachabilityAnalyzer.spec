@@ -213,30 +213,35 @@ Class is IrReachabilityAnalyzer{
 			return b:irStructNameForClass(cls: scopeCls);
 		}
 		local String is scopeKey: b:fullClassKey(cls: scopeCls);
-		local String is impQ: '';
-		if { excludeSelf } then {
-			impQ: directUsingLookupFor(cls: scopeCls, bareName: bareName);
-		} else {
-			local Map of String is impMap: b:currentImportMap;
-			if { scopeKey != b:currentImportMapFor } then {
-				impMap: Map();
-				collectUsingBindingsFor(cls: scopeCls, out: impMap);
-				if { scopeCls:name == b:currentClassInfo:name && scopeKey == b:fullClassKey(cls: b:currentClassInfo) } then {
-					b:currentImportMap: impMap;
-					b:currentImportMapFor: scopeKey;
+		local String is curNs: scopeCls:namespaceJoined();
+		local Map of String is impMap: b:currentImportMap;
+		if { !excludeSelf && scopeKey != b:currentImportMapFor } then {
+			impMap: Map();
+			collectUsingBindingsFor(cls: scopeCls, out: impMap);
+			if { scopeCls:name == b:currentClassInfo:name && scopeKey == b:fullClassKey(cls: b:currentClassInfo) } then {
+				b:currentImportMap: impMap;
+				b:currentImportMapFor: scopeKey;
+			}
+		}
+		local Int is cIdx: bareName:indexOf(search: ':', default: -1);
+		if { cIdx > 0 } then {
+			local String is head: bareName:substring(start: 0, end: cIdx);
+			local String is tail: bareName:substring(start: cIdx + 1, end: bareName:length());
+			local String is impOuter: if({ excludeSelf }, { directUsingLookupFor(cls: scopeCls, bareName: head) }, { impMap:get(key: head, default: '') });
+			if { impOuter != '' } then {
+				local String is impNested: "{{impOuter}}:{{tail}}";
+				if { (!excludeSelf || impNested != scopeKey) && b:fullToIrName:has(key: impNested) } then {
+					return b:fullToIrName:get(key: impNested, default: '');
 				}
 			}
-			impQ: impMap:get(key: bareName, default: '');
 		}
+		local String is impQ: if({ excludeSelf }, { directUsingLookupFor(cls: scopeCls, bareName: bareName) }, { impMap:get(key: bareName, default: '') });
 		if { impQ != '' && (!excludeSelf || impQ != scopeKey) && b:fullToIrName:has(key: impQ) } then {
 			return b:fullToIrName:get(key: impQ, default: '');
 		}
-		local String is curNs: scopeCls:namespaceJoined();
-		if { curNs != '' } then {
-			local String is sameQ: "{{curNs}}:{{bareName}}";
-			if { (!excludeSelf || sameQ != scopeKey) && b:fullToIrName:has(key: sameQ) } then {
-				return b:fullToIrName:get(key: sameQ, default: '');
-			}
+		local String is sameQ: if({ curNs != '' }, { "{{curNs}}:{{bareName}}" }, { bareName });
+		if { (!excludeSelf || sameQ != scopeKey) && b:fullToIrName:has(key: sameQ) } then {
+			return b:fullToIrName:get(key: sameQ, default: '');
 		}
 		return '';
 	}

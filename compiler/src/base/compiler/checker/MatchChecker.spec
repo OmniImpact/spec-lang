@@ -229,7 +229,7 @@ Class is MatchChecker{
 	local Function of String is resolveSubjectKeyOwner(String is subjT, String is keyName){
 		local String is owner: tc:findHeldOwnerClass(className: subjT, memberName: keyName);
 		if { owner != '' } then { return owner; }
-		if { tc:allEnumNames:has(key: subjT) } then {
+		if { tc:isSimpleEnumName(name: subjT) } then {
 			local ClassInfo is enumCls: tc:findClass(name: subjT);
 			local Int is mi: 0;
 			while { mi < enumCls:members:length() } {
@@ -265,7 +265,7 @@ Class is MatchChecker{
 		local Boolean is bad: false;
 		local Member is pvMem: (kind: MemberKind:FIELD);
 		local ClassInfo is subCls: tc:findClass(name: "{{owner}}:{{keyName}}");
-		if { tc:allEnumNames:has(key: owner) } then {
+		if { tc:isSimpleEnumName(name: owner) } then {
 			local ClassInfo is pvCls: tc:findClass(name: owner);
 			local Int is mi: 0;
 			while { pvMem:name == '' && mi < pvCls:members:length() } {
@@ -382,7 +382,7 @@ Class is MatchChecker{
 			return true;
 		}
 		covered:add(item: target);
-		if { tc:allEnumNames:has(key: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) } then {
+		if { tc:isSimpleEnumName(name: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) } then {
 			match val when [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
 					if { bindVariantArmParams(owner: owner, keyName: keyName, subjFull: subjFull, params: params) } then {
@@ -404,7 +404,7 @@ Class is MatchChecker{
 		Boolean is hasExplicitDefault
 	){
 		local ClassInfo is subjCls: tc:findClass(name: subjT);
-		local Boolean is todayEnum: tc:allEnumNames:has(key: subjT);
+		local Boolean is todayEnum: tc:isSimpleEnumName(name: subjT);
 		local Array of String is missingParts: Array();
 		local Int is mi: 0;
 		while { mi < subjCls:members:length() } {
@@ -480,7 +480,7 @@ Class is MatchChecker{
 		}
 		local String is subjFull: subjSem:toKey();
 		local String is subjT: subjSem:baseName();
-		if { subjT == '' || subjT == Primitive:ANY:value() || !tc:registeredClasses:has(key: subjT) } then {
+		if { subjT == '' || subjT == Primitive:ANY:value() || !tc:isRegisteredClassName(name: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: "Conditional:match subjects must be class-typed values; '{{subjT}}' cannot be matched.");
 			return 'Any';
 		}

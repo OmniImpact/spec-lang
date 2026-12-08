@@ -90,6 +90,7 @@ Class is LlvmStructLayout{
 		s:addField(name: 'method_count', llvmType: 'i32');
 		s:addField(name: 'fields', llvmType: 'ptr');
 		s:addField(name: 'field_count', llvmType: 'i32');
+		s:addField(name: 'full_name', llvmType: 'ptr');
 		return s;
 	}
 

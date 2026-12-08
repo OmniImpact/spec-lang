@@ -159,7 +159,7 @@ Class is ExprTypeInferrer{
 		if { tc:allEnumVariants:has(key: name) } then {
 			return tc:parseSemType(s: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
 		}
-		if { tc:registeredClasses:has(key: name) } then {
+		if { tc:isRegisteredClassName(name: name) } then {
 			return tc:parseSemType(s: name);
 		}
 		if { tc:isPrimitive(t: name) } then {
@@ -214,10 +214,10 @@ Class is ExprTypeInferrer{
 				}
 				rootType: tc:fieldTypes:get(key: root, default: SemTypes:EMPTY):toKey();
 			},
-			{ tc:allEnumNames:has(key: root) }: {
+			{ tc:isSimpleEnumName(name: root) }: {
 				rootType: root;
 			},
-			{ tc:registeredClasses:has(key: root) }: {
+			{ tc:isRegisteredClassName(name: root) }: {
 				rootType: root;
 				if { segs:length() >= 2 } then {
 					local String is nestedQ: resolveNestedClassChain(root: root, segs: segs);
@@ -233,7 +233,7 @@ Class is ExprTypeInferrer{
 				match [
 					{ heldM:name != '' && heldM:kind == MemberKind:FIELD }: {
 						local String is heldOwner: tc:findHeldOwnerClass(className: root, memberName: heldM:name);
-						if { tc:inHeldInit && heldOwner == tc:currentClassName } then {
+						if { tc:inHeldInit && (heldOwner == tc:currentClassName || heldOwner == tc:classLookupKey(cls: tc:currentClassDef)) } then {
 							tc:addError(line: tc:currentLine, msg: "Held initializer of '{{tc:currentClassName}}' cannot reference held member '{{root}}:{{heldM:name}}' of the same class; the once-guards would deadlock.");
 						}
 						tc:checkMemberVisibility(ownerClass: heldOwner, member: heldM, memberName: heldM:name);
@@ -250,7 +250,7 @@ Class is ExprTypeInferrer{
 							|| tc:lookupAnyMember(className: root, methodName: seg1):kind == MemberKind:METHOD;
 						local Boolean is builtinRoot: tc:isPrimitive(t: root) || root == 'Array' || root == 'Map' || root == 'List'
 							|| root == 'Str' || root == 'String' || root == 'SpecError' || root == 'Function' || root == 'LoopControl';
-						if { !chainResolved && !tc:allEnumNames:has(key: root) && !builtinRoot && (resolver:name == '' || declaredInstance) } then {
+						if { !chainResolved && !tc:isSimpleEnumName(name: root) && !builtinRoot && (resolver:name == '' || declaredInstance) } then {
 							tc:addError(line: tc:currentLine, msg: "Fields are not reachable through the class-name prefix '{{root}}'; only held members are (§2.3).");
 							rootType: '';
 						} else { if { resolver:name != '' && !declaredInstance } then {
@@ -312,7 +312,7 @@ Class is ExprTypeInferrer{
 			local String is seg: segs:get(index: pIdx);
 			local String is prevType: currType;
 			pIdx: pIdx + 1;
-			if { !tc:allEnumNames:has(key: currType) } then {
+			if { !tc:isSimpleEnumName(name: currType) } then {
 				currType: if({ heldAdmitted && pIdx == 2 }, {
 					tc:lookupHeldFieldType(className: currType, fieldName: seg)
 				}, {
@@ -320,7 +320,7 @@ Class is ExprTypeInferrer{
 				});
 				if { currType == '' && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevType:split(delimiter: ':'):get(index: 0);
-					if { pBase != '' && pBase != Primitive:ANY:value() && tc:registeredClasses:has(key: pBase)
+					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
 						tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: seg, targetType: pBase));
@@ -332,7 +332,7 @@ Class is ExprTypeInferrer{
 		if { segs:length() >= 2 && !heldAdmitted && rootType != '' && rootType != Primitive:ANY:value() } then {
 			local String is rBase: rootType:split(delimiter: ':'):get(index: 0);
 			local String is seg1: segs:get(index: 1);
-			if { tc:registeredClasses:has(key: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' } then {
+			if { tc:isRegisteredClassName(name: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{rBase}}:{{seg1}}' is class-scoped: reach it through the class name, not an instance.");
 			}
 		}
@@ -437,7 +437,7 @@ Class is ExprTypeInferrer{
 			}
 			return if({ src == 'String' || src == 'Str' }, { Primitive:INT:value() }, { 'String' });
 		}
-		if { tc:allEnumNames:has(key: target) } then {
+		if { tc:isSimpleEnumName(name: target) } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
 			return target;
 		}
@@ -455,9 +455,9 @@ Class is ExprTypeInferrer{
 		if { castOf > 0 } then {
 			castRoot: castRoot:substring(start: 0, end: castOf);
 		}
-		local Boolean is knownCastCls: tc:registeredClasses:has(key: target)
-			|| tc:registeredClasses:has(key: target:split(delimiter: ':'):get(index: 0))
-			|| tc:registeredClasses:has(key: castRoot);
+		local Boolean is knownCastCls: tc:isRegisteredClassName(name: target)
+			|| tc:isRegisteredClassName(name: target:split(delimiter: ':'):get(index: 0))
+			|| tc:isRegisteredClassName(name: castRoot);
 		if { knownCastCls } then {
 			local Boolean is related: src == Primitive:ANY:value()
 				|| tc:isSubclassOf(subName: src, baseName: target)
@@ -584,11 +584,11 @@ Class is ExprTypeInferrer{
 			tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: faBase, memberName: fName), memberName: fName);
 		}
 		local SemType is fSem: tc:lookupFieldSemType(recvSem: leftSem, fieldName: fName);
-		if { fSem:isEmpty() && tc:registeredClasses:has(key: faBase) } then {
+		if { fSem:isEmpty() && tc:isRegisteredClassName(name: faBase) } then {
 			if { tc:findHeldMember(className: faBase, memberName: fName):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{faBase}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
 			} else {
-				if { !tc:allEnumNames:has(key: faBase) && !isBindingDeclaration(cls: tc:findClass(name: faBase)) } then {
+				if { !tc:isSimpleEnumName(name: faBase) && !isBindingDeclaration(cls: tc:findClass(name: faBase)) } then {
 					tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: fName, targetType: faBase));
 				}
 			}

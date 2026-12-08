@@ -22,6 +22,11 @@ Class is ClassInfo{
 	## without special cases.
 	String is outerName: '';
 
+	## Package namespace inherited from the enclosing class for nested classes
+	## and desugared enum variants (e.g. 'base:error'); '' for top-level classes
+	## or classes in the default namespace.
+	String is outerNamespace: '';
+
 	## One-based source line where the class was declared.
 	Int is line: 0;
 
@@ -140,6 +145,9 @@ Class is ClassInfo{
 				]
 			}
 		}
+		if { joined == '' && outerNamespace != '' } then {
+			return outerNamespace:copy();
+		}
 		return joined:copy();
 	}
 
@@ -174,6 +182,12 @@ Class is ClassInfo{
 					},
 					else: {}
 				]
+			}
+		}
+		if { segs:length() == 0 && outerNamespace != '' } then {
+			local Array of String is parts: outerNamespace:split(delimiter: ':');
+			times parts:length() { (Int is pi)
+				segs:add(item: parts:get(index: pi, default: ''));
 			}
 		}
 		return segs;
@@ -214,8 +228,23 @@ Class is ClassInfo{
 		return name;
 	}
 
+	## Full package-qualified identity (`pkg:Outer:Inner` when namespaced,
+	## `Outer:Inner` or `Name` when in the default namespace).
+	Function of String is fullQualifiedName(){
+		local String is ns: namespaceJoined();
+		local String is q: qualifiedName();
+		if { ns != '' } then {
+			return "{{ns}}:{{q}}";
+		}
+		return q;
+	}
+
 	Function is setOuter(String is name){
 		outerName: name;
+	}
+
+	Function is setOuterNamespace(String is ns){
+		outerNamespace: ns;
 	}
 
 	Function is withBaseClasses(String is name, [String] is baseClasses, [Member] is members){

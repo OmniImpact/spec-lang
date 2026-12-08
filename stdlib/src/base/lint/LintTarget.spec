@@ -7,5 +7,5 @@ Enum is LintTarget{
 	All,
 	Member(String is name),
 	Local(String is name),
-	AtLine(Int is line)
+	Line(Int is line)
 }
