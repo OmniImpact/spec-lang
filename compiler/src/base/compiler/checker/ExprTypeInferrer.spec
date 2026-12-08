@@ -6,7 +6,7 @@ Class is ExprTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ContractMethod, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, OverloadResolver]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -128,7 +128,7 @@ Class is ExprTypeInferrer{
 	}
 
 	## directly, replacing the previous compiler's mutable container hint.
-	Function of SemType is inferIdentExpr(String is name){
+	Function of SemType is inferIdentExpr(String is name, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
 		if { name == tc:names:selfIdent() } then {
 			# A held member body has no instance
 			# — except a function-variable call target: the closure
@@ -165,13 +165,26 @@ Class is ExprTypeInferrer{
 		if { tc:isPrimitive(t: name) } then {
 			return SemTypes:named(name: name);
 		}
+		if { !tc:inHeldInit && !tc:inHeldFunction && tc:currentClassName != '' && name != '' } then {
+			local SemType is selfMr: resolveMethodRef(
+				expr: expr,
+				recvSem: tc:parseSemType(s: tc:currentClassName),
+				className: tc:currentClassName,
+				methodName: name,
+				isHeld: false,
+				expected: expected
+			);
+			if { !selfMr:isEmpty() } then {
+				return selfMr;
+			}
+		}
 		if { name != '' } then {
 			tc:addError(line: tc:currentLine, msg: "Undefined identifier '{{name}}'.");
 		}
 		return SemTypes:ANY;
 	}
 
-	Function of String is inferPathExpr([String] is segs){
+	Function of String is inferPathExpr([String] is segs, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
 		local String is res: 'Any';
 		if { segs:length() == 0 } then {
 			return res;
@@ -239,8 +252,18 @@ Class is ExprTypeInferrer{
 						tc:checkMemberVisibility(ownerClass: heldOwner, member: heldM, memberName: heldM:name);
 						heldAdmitted: true;
 					},
-					{ segs:length() >= 2 && tc:findHeldMethod(className: root, methodName: segs:get(index: 1)):name != '' }: {
-						tc:addError(line: tc:currentLine, msg: "Held function '{{root}}:{{segs:get(index: 1)}}' must be called; bare references to held functions are not supported (the call form is {{root}}:{{segs:get(index: 1)}}(...)).");
+					{ segs:length() == 2 && tc:findHeldMethod(className: root, methodName: segs:get(index: 1)):name != '' }: {
+						local SemType is hmSem: resolveMethodRef(
+							expr: expr,
+							recvSem: SemTypes:named(name: root),
+							className: root,
+							methodName: segs:get(index: 1),
+							isHeld: true,
+							expected: expected
+						);
+						if { !hmSem:isEmpty() } then {
+							return hmSem:toKey();
+						}
 						rootType: '';
 					},
 					{ segs:length() >= 2 }: {
@@ -274,7 +297,15 @@ Class is ExprTypeInferrer{
 			},
 			else: {}
 		]
-		return walkPathTail(rootType: rootType, segs: segs, heldAdmitted: heldAdmitted, chainResolved: chainResolved, fallback: res);
+		return walkPathTail(
+			expr: expr,
+			rootType: rootType,
+			segs: segs,
+			heldAdmitted: heldAdmitted,
+			chainResolved: chainResolved,
+			fallback: res,
+			expected: expected
+		);
 	}
 
 	local Function of String is resolveNestedClassChain(String is root, [String] is segs){
@@ -304,14 +335,25 @@ Class is ExprTypeInferrer{
 	}
 
 	local Function of String is walkPathTail(
-		String is rootType, [String] is segs, Boolean is heldAdmitted, Boolean is chainResolved, String is fallback
+		Expression is expr,
+		String is rootType,
+		[String] is segs,
+		Boolean is heldAdmitted,
+		Boolean is chainResolved,
+		String is fallback,
+		SemType is expected
 	){
 		local String is currType: rootType;
 		local Int is pIdx: 1;
 		while { !chainResolved && currType != '' && pIdx < segs:length() } {
 			local String is seg: segs:get(index: pIdx);
 			local String is prevType: currType;
+			local SemType is prevSem: tc:parseSemType(s: prevType);
 			pIdx: pIdx + 1;
+			if { prevSem:isUnion() } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot access member '{{seg}}' on union type '{{prevSem:toDisplayString()}}'; narrow it first.");
+				return Primitive:ANY:value();
+			}
 			if { !tc:isSimpleEnumName(name: currType) } then {
 				currType: if({ heldAdmitted && pIdx == 2 }, {
 					tc:lookupHeldFieldType(className: currType, fieldName: seg)
@@ -319,7 +361,21 @@ Class is ExprTypeInferrer{
 					tc:lookupFieldType(className: currType, fieldName: seg)
 				});
 				if { currType == '' && !(heldAdmitted && pIdx == 2) } then {
-					local String is pBase: prevType:split(delimiter: ':'):get(index: 0);
+					local String is pBase: prevSem:baseName();
+					if { pIdx == segs:length() && pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
+						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
+						local SemType is mrSem: resolveMethodRef(
+							expr: expr,
+							recvSem: prevSem,
+							className: pBase,
+							methodName: seg,
+							isHeld: false,
+							expected: expected
+						);
+						if { !mrSem:isEmpty() } then {
+							return mrSem:toKey();
+						}
+					}
 					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
@@ -573,8 +629,140 @@ Class is ExprTypeInferrer{
 		return SemTypes:mapOf(key: firstKeySem, val: firstValSem);
 	}
 
-	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName){
+	## Resolves a first-class method reference (`obj:method`, `:method`, `Class:heldMethod`)
+	## against candidate overloads and an optional expected [Function] signature.
+	local Function of SemType is resolveMethodRef(
+		Expression is expr,
+		SemType is recvSem,
+		String is className,
+		String is methodName,
+		Boolean is isHeld,
+		SemType is expected
+	){
+		local [Member] is group: [];
+		local String is ownerClsName: '';
+		if { isHeld } then {
+			local Member is hm: tc:findHeldMethod(className: className, methodName: methodName);
+			if { hm:name == '' } then { return SemTypes:EMPTY; }
+			group:push(item: hm);
+			ownerClsName: tc:findHeldMethodOwner(className: className, methodName: methodName);
+		} else {
+			local Array of String is ownerAcc: Array();
+			OverloadResolver(tc: tc):collectOverloadGroup(
+				className: tc:memberLookupRoot(className: className),
+				methodName: methodName,
+				acc: group,
+				ownerAcc: ownerAcc
+			);
+			if { group:length() == 0 } then { return SemTypes:EMPTY; }
+			ownerClsName: ownerAcc:get(index: 0, default: className);
+		}
+
+		local ClassInfo is recvCls: tc:findClass(name: recvSem:baseName());
+		local [SemType] is recvArgs: recvSem:allArgs();
+		local Boolean is hasExpectedSig: expected:isFunction() && expected:hasFunctionParams();
+		local [SemType] is expParams: if({ hasExpectedSig }, { expected:functionParams() }, { [] });
+		local Boolean is hasExpectedRet: expected:isFunction() && expected:hasFunctionReturn();
+		local SemType is expRet: if({ hasExpectedRet }, { expected:functionReturn() }, { SemTypes:EMPTY });
+
+		local Int is selIdx: -1;
+		local Int is matchCount: 0;
+		local SemType is selRet: SemTypes:EMPTY;
+		local [SemType] is selParams: [];
+		local Int is selBoundArity: 0;
+
+		times group:length() { (Int is gi)
+			local Member is cand: group:get(index: gi);
+			local SemType is rawRet: tc:parseSemType(s: tc:resolveReturnType(t: cand:memberType));
+			local SemType is cRet: if({ recvArgs:length() > 0 && recvCls:name != '' }, {
+				tc:substituteSemType(rawSem: rawRet, cls: recvCls, typeArgs: recvArgs)
+			}, { rawRet });
+			local [SemType] is cParams: [];
+			local Int is reqArity: 0;
+			times cand:params:length() { (Int is pi)
+				local Parameter is cp: cand:params:get(index: pi);
+				if { !cp:hasDefault } then { reqArity++; }
+				local SemType is rawP: tc:semTypeFromAst(t: cp:paramType);
+				local SemType is subP: if({ recvArgs:length() > 0 && recvCls:name != '' }, {
+					tc:substituteSemType(rawSem: rawP, cls: recvCls, typeArgs: recvArgs)
+				}, { rawP });
+				cParams:push(item: subP);
+			}
+			local Int is totalArity: cParams:length();
+			if { hasExpectedSig } then {
+				local Int is wantArity: expParams:length();
+				local Boolean is ok: wantArity >= reqArity && wantArity <= totalArity;
+				if { ok && hasExpectedRet } then {
+					if { cRet:isEmpty() || cRet:isVoid() || !tc:isAssignableSem(targetSem: expRet, sourceSem: cRet) } then {
+						ok: false;
+					}
+				}
+				local Int is pi: 0;
+				while { ok && pi < wantArity } {
+					if { !tc:isAssignableSem(targetSem: cParams:get(index: pi), sourceSem: expParams:get(index: pi)) } then {
+						ok: false;
+					}
+					pi++;
+				}
+				if { ok } then {
+					matchCount++;
+					selIdx: gi;
+					selRet: cRet;
+					local [SemType] is boundPs: [];
+					times wantArity { (Int is bi)
+						boundPs:push(item: cParams:get(index: bi));
+					}
+					selParams: boundPs;
+					selBoundArity: wantArity;
+				}
+			} else {
+				matchCount++;
+				selIdx: gi;
+				selRet: cRet;
+				selParams: cParams;
+				selBoundArity: totalArity;
+			}
+		}
+
+		if { matchCount == 0 } then {
+			tc:addError(
+				line: tc:currentLine,
+				msg: "No overload of '{{className}}:{{methodName}}' matches expected signature '{{expected:toDisplayString()}}'."
+			);
+			return SemTypes:BARE_FN;
+		}
+		if { matchCount > 1 } then {
+			if { hasExpectedSig } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Ambiguous method reference '{{className}}:{{methodName}}' for expected signature '{{expected:toDisplayString()}}'."
+				);
+			} else {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Method '{{className}}:{{methodName}}' is overloaded; specify a typed Function signature or wrap in a local Function to disambiguate."
+				);
+			}
+			return SemTypes:BARE_FN;
+		}
+
+		local Member is chosen: group:get(index: selIdx);
+		tc:checkMemberVisibility(ownerClass: ownerClsName, member: chosen, memberName: methodName);
+
+		expr:methodRefOwner: ownerClsName;
+		expr:methodRefName: methodName;
+		expr:methodRefOverload: selIdx;
+		expr:methodRefIsHeld: isHeld;
+		expr:methodRefBoundArity: selBoundArity;
+		return SemTypes:fnSig(ret: selRet, fnParams: selParams);
+	}
+
+	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
 		local SemType is leftSem: inferExpressionType(expr: target);
+		if { leftSem:isUnion() } then {
+			tc:addError(line: tc:currentLine, msg: "Cannot access member '{{fName}}' on union type '{{leftSem:toDisplayString()}}'; narrow it first.");
+			return SemTypes:ANY;
+		}
 		if { leftSem:isEmpty() || leftSem:isAny() || leftSem:isPrimitive() } then {
 			return SemTypes:ANY;
 		}
@@ -588,6 +776,17 @@ Class is ExprTypeInferrer{
 			if { tc:findHeldMember(className: faBase, memberName: fName):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{faBase}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
 			} else {
+				local SemType is mrSem: resolveMethodRef(
+					expr: expr,
+					recvSem: leftSem,
+					className: faBase,
+					methodName: fName,
+					isHeld: false,
+					expected: expected
+				);
+				if { !mrSem:isEmpty() } then {
+					return mrSem;
+				}
 				if { !tc:isSimpleEnumName(name: faBase) && !isBindingDeclaration(cls: tc:findClass(name: faBase)) } then {
 					tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: fName, targetType: faBase));
 				}
@@ -761,10 +960,10 @@ Class is ExprTypeInferrer{
 				resSem: SemTypes:BOOLEAN;
 			},
 			Expression:Ident: local Function(String is name){
-				resSem: inferIdentExpr(name: name);
+				resSem: inferIdentExpr(name: name, expr: expr, expected: expected);
 			},
 			Expression:Path: local Function([String] is segs){
-				resSem: tc:parseSemType(s: inferPathExpr(segs: segs));
+				resSem: tc:parseSemType(s: inferPathExpr(expr: expr, segs: segs, expected: expected));
 			},
 			Expression:Binary: local Function(String is op, Expression is left, Expression is right){
 				resSem: inferBinaryExpr(op: op, left: left, right: right, expected: expected);
@@ -782,7 +981,7 @@ Class is ExprTypeInferrer{
 				resSem: inferMapLitExpr(keys: keys, values: values, expSem: expected);
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is fName){
-				resSem: inferFieldAccessExpr(target: target, fName: fName);
+				resSem: inferFieldAccessExpr(expr: expr, target: target, fName: fName, expected: expected);
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
 				resSem: inferIndexExpr(target: target, index: index);

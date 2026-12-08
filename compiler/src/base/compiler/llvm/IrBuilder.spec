@@ -117,6 +117,8 @@ Class is IrBuilder{
 	String is pathObjPtr: '';
 	String is pathStructName: '';
 	Int is pathFieldIndex: -1;
+	Boolean is emittedBoundSelfHelpers: false;
+	Map of String is emittedMethodRefThunks: Map();
 	[Error] is errors: [];
 
 	replace Function is init(){
@@ -1691,6 +1693,10 @@ Class is IrBuilder{
 
 	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body){
 		return IrClosureAndCallLowerer(b: :):lowerAnonFn(returnType: returnType, params: params, body: body);
+	}
+
+	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){
+		return IrClosureAndCallLowerer(b: :):lowerMethodRef(expr: expr, recvObj: recvObj, recvStruct: recvStruct);
 	}
 
 	Function of String is lowerCall(Expression is expr, CallData is call){

@@ -130,6 +130,291 @@ Class is IrClosureAndCallLowerer{
 		);
 	}
 
+	## Emits the shared `__bound_self_destroy` and `__bound_self_visit` helpers once per module
+	## so bound instance method references can use the receiver directly as `SpecClosure:env`
+	## with zero extra environment heap allocation and full ARC / cycle-collector support.
+	local Function is ensureBoundSelfHelpers(){
+		if { b:emittedBoundSelfHelpers } then { return; }
+		b:emittedBoundSelfHelpers: true;
+		local IrFunction is savedFn: b:curFn;
+		local IrBlock is savedBlk: b:curBlk;
+		local Boolean is savedTerm: b:blkTerminated;
+		local Int is savedTmp: b:tmpCounter;
+		local Int is savedLbl: b:lblCounter;
+
+		local IrFunction is dFn: (name: '__bound_self_destroy', retType: IrType:Void);
+		dFn:addParam(name: '%env', ty: IrType:Ptr);
+		local IrBlock is dEntry: dFn:addBlock(label: 'entry');
+		b:curFn: dFn;
+		b:switchBlock(blk: dEntry);
+		b:tmpCounter: 0;
+		b:emit(inst: IrInst:IrCall(
+			dst: '', hasDst: false, retType: IrType:Void,
+			callee: 'spec_rt_release', argTypes: [IrType:Ptr], args: ['%env']
+		));
+		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		b:mod:addFunction(fn: dFn);
+
+		local IrFunction is vFn: (name: '__bound_self_visit', retType: IrType:Void);
+		vFn:addParam(name: '%env', ty: IrType:Ptr);
+		vFn:addParam(name: '%cb', ty: IrType:Ptr);
+		local IrBlock is vEntry: vFn:addBlock(label: 'entry');
+		b:curFn: vFn;
+		b:switchBlock(blk: vEntry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		local String is vAddr: b:nextTmp();
+		b:emit(inst: IrInst:IrCast(dst: vAddr, val: '%env', fromType: IrType:Ptr, toType: IrType:I64));
+		local String is vNz: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: vNz, op: '!=', lhs: vAddr, rhs: '0', ty: IrType:I64));
+		local String is callLbl: b:nextLabel(prefix: 'bvis_call');
+		local String is endLbl: b:nextLabel(prefix: 'bvis_end');
+		b:terminate(inst: IrInst:CondBr(cond: vNz, thenLabel: callLbl, elseLabel: endLbl));
+		local IrBlock is cBlk: vFn:addBlock(label: callLbl);
+		b:switchBlock(blk: cBlk);
+		b:emit(inst: IrInst:IndirectCall(dst: '', hasDst: false, retType: IrType:Void, fnPtr: '%cb', argTypes: [IrType:I64], args: [vAddr]));
+		b:terminate(inst: IrInst:Br(target: endLbl));
+		local IrBlock is eBlk: vFn:addBlock(label: endLbl);
+		b:switchBlock(blk: eBlk);
+		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		b:mod:addFunction(fn: vFn);
+		b:mod:addVisitEntry(destroyFn: '__bound_self_destroy', visitFn: '__bound_self_visit');
+
+		b:curFn: savedFn;
+		b:curBlk: savedBlk;
+		b:blkTerminated: savedTerm;
+		b:tmpCounter: savedTmp;
+		b:lblCounter: savedLbl;
+	}
+
+	## Emits a cached forwarding thunk for a held method reference or a bound instance method
+	## reference that omits trailing defaulted parameters.
+	local Function of String is ensureMethodRefThunk(
+		String is thunkName,
+		Boolean is isHeld,
+		Int is vslot,
+		String is recvStruct,
+		String is dirCallee,
+		Int is boundArity
+	){
+		if { b:emittedMethodRefThunks:has(key: thunkName) } then {
+			return thunkName;
+		}
+		b:emittedMethodRefThunks:set(key: thunkName, value: thunkName);
+
+		local [Parameter] is emptyPs: [];
+		local [Parameter] is params: b:methodParams:get(key: dirCallee, default: emptyPs);
+		local IrType is retTy: b:methodRetTypes:get(key: dirCallee, default: IrType:Void);
+
+		local IrFunction is savedFn: b:curFn;
+		local IrBlock is savedBlk: b:curBlk;
+		local Boolean is savedTerm: b:blkTerminated;
+		local Int is savedTmp: b:tmpCounter;
+		local Int is savedLbl: b:lblCounter;
+		local Map of String is savedSlots: b:localSlots;
+		local Map of IrType is savedTypes: b:localTypes;
+		local Map of Boolean is savedIsArc: b:localIsArc;
+		local Map of String is savedSpecTypes: b:localSpecTypes;
+		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
+		local [String] is savedOwned: b:ownedSlots;
+		local String is savedPoolMark: b:curPoolMark;
+
+		local IrFunction is tFn: (name: thunkName, retType: retTy);
+		tFn:sourceFile: savedFn:sourceFile;
+		tFn:line: b:currentLine;
+		tFn:addParam(name: '%env', ty: IrType:Ptr);
+		local [IrType] is callArgTypes: [];
+		local [String] is callArgVals: [];
+		if { !isHeld } then {
+			callArgTypes:push(item: IrType:Ptr);
+			callArgVals:push(item: '%env');
+		}
+		times boundArity { (Int is pi)
+			local IrType is pty: if({ pi < params:length() }, { b:irTypeForNode(t: params:get(index: pi):paramType) }, { IrType:I64 });
+			if { pty == IrType:Void } then { pty: IrType:Ptr; }
+			local String is pName: "%arg_{{pi}}";
+			tFn:addParam(name: pName, ty: pty);
+			callArgTypes:push(item: pty);
+			callArgVals:push(item: pName);
+		}
+		local IrBlock is entryBlk: tFn:addBlock(label: 'entry');
+		b:curFn: tFn;
+		b:switchBlock(blk: entryBlk);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:localSlots: Map();
+		b:localTypes: Map();
+		b:localIsArc: Map();
+		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
+		b:ownedSlots: [];
+		b:curPoolMark: '';
+
+		# Evaluate any omitted trailing default parameters.
+		local Int is di: boundArity;
+		while { di < params:length() } {
+			local Parameter is dp: params:get(index: di);
+			local IrType is dty: b:irTypeForNode(t: dp:paramType);
+			if { dty == IrType:Void } then { dty: IrType:Ptr; }
+			local String is dval: if({ dp:hasDefault }, {
+				b:lowerExpr(expr: dp:defaultExpr)
+			}, {
+				if({ dty == IrType:Ptr }, { 'null' }, { '0' })
+			});
+			callArgTypes:push(item: dty);
+			callArgVals:push(item: dval);
+			di++;
+		}
+
+		local String is resVal: '';
+		if { isHeld } then {
+			local Boolean is hasDst: retTy != IrType:Void;
+			if { hasDst } then { resVal: b:nextTmp(); }
+			b:emit(inst: IrInst:IrCall(dst: resVal, hasDst: hasDst, retType: retTy, callee: dirCallee, argTypes: callArgTypes, args: callArgVals));
+			b:emitCheckUnwindAfterCall(callee: dirCallee);
+		} else {
+			resVal: emitVtableOrDirectCall(
+				vslot: vslot,
+				recvStruct: recvStruct,
+				dirCallee: dirCallee,
+				callRetTy: retTy,
+				retTy: retTy,
+				argTypes: callArgTypes,
+				argVals: callArgVals
+			);
+		}
+		if { retTy != IrType:Void } then {
+			b:terminate(inst: IrInst:Ret(hasVal: true, val: resVal, ty: retTy));
+		} else {
+			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		}
+		b:mod:addFunction(fn: tFn);
+
+		b:curFn: savedFn;
+		b:curBlk: savedBlk;
+		b:blkTerminated: savedTerm;
+		b:tmpCounter: savedTmp;
+		b:lblCounter: savedLbl;
+		b:localSlots: savedSlots;
+		b:localTypes: savedTypes;
+		b:localIsArc: savedIsArc;
+		b:localSpecTypes: savedSpecTypes;
+		b:localSemTypes: savedLocalSemTypes;
+		b:ownedSlots: savedOwned;
+		b:curPoolMark: savedPoolMark;
+		return thunkName;
+	}
+
+	## Lowers a first-class method reference (`vm:onAppInput`, `:handleClick`, `Math:clamp`)
+	## into a `SpecClosure` with bind-time vtable resolution for virtual instance methods.
+	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){
+		local String is mname: expr:methodRefName;
+		local String is ovSuf: if({ expr:methodRefOverload > 0 }, { "_{{(expr:methodRefOverload + 1)}}" }, { '' });
+		local String is ownerStruct: b:cStructName(qname: expr:methodRefOwner);
+		if { b:mod:findStruct(name: ownerStruct):name == '' && b:clsQNameMap:has(key: expr:methodRefOwner) } then {
+			ownerStruct: b:cStructName(qname: b:clsQNameMap:get(key: expr:methodRefOwner, default: expr:methodRefOwner));
+		}
+		local Int is boundArity: if({ expr:methodRefBoundArity >= 0 }, { expr:methodRefBoundArity }, { 0 });
+
+		if { expr:methodRefIsHeld } then {
+			local String is heldCallee: "{{ownerStruct}}_{{mname}}{{ovSuf}}";
+			local String is hThunk: ensureMethodRefThunk(
+				thunkName: "__held_ref_{{heldCallee}}_{{boundArity}}",
+				isHeld: true,
+				vslot: -1,
+				recvStruct: ownerStruct,
+				dirCallee: heldCallee,
+				boundArity: boundArity
+			);
+			local String is hFnPtr: b:nextTmp();
+			b:emit(inst: IrInst:GlobalAddr(dst: hFnPtr, globalName: hThunk));
+			local String is hArityV: b:nextTmp();
+			b:emit(inst: IrInst:ConstInt(dst: hArityV, value: boundArity));
+			local String is hCls: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: hCls, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_closure_new_arity',
+				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
+				args: [hFnPtr, 'null', 'null', hArityV]
+			));
+			b:emitClaimPool(val: hCls);
+			return hCls;
+		}
+
+		ensureBoundSelfHelpers();
+		local String is useStruct: if({ recvStruct != '' }, { recvStruct }, { ownerStruct });
+		local String is dirCallee: "{{ownerStruct}}_{{mname}}{{ovSuf}}";
+		local Int is vslot: -1;
+		local String is recvBase: b:specBaseMap:get(key: useStruct, default: '');
+		local Boolean is finalContainerRecv: recvBase == 'Map' || recvBase == 'Array';
+		local Boolean is isBuiltinRecv: useStruct == 'String' || useStruct == 'Str' || useStruct == 'Array'
+			|| useStruct == 'Map' || useStruct == 'Math' || useStruct == 'List';
+		if { !isBuiltinRecv && !finalContainerRecv } then {
+			local IrStruct is rst: b:mod:findStruct(name: useStruct);
+			local String is vkey: if({ expr:methodRefOverload > 0 }, { "{{mname}}_{{(expr:methodRefOverload + 1)}}" }, { mname });
+			vslot: rst:vtableSlot(mname: vkey);
+			if { vslot >= 0 && vslot < rst:vtableFns:length() } then {
+				local String is vtFn: rst:vtableFns:get(index: vslot);
+				if { vtFn != '' && vtFn != 'null' } then { dirCallee: vtFn; }
+			}
+		}
+		if { !b:methodParams:has(key: dirCallee) } then {
+			local String is directFn: "{{useStruct}}_{{mname}}{{ovSuf}}";
+			if { b:methodParams:has(key: directFn) } then {
+				dirCallee: directFn;
+			} else {
+				local String is parentFn: b:findParentMethodImpl(clsName: useStruct, methodName: mname, suffix: ovSuf);
+				if { parentFn != '' && parentFn != 'null' } then { dirCallee: parentFn; }
+			}
+		}
+
+		local [Parameter] is emptyPs: [];
+		local [Parameter] is allPs: b:methodParams:get(key: dirCallee, default: emptyPs);
+		local Boolean is needsDefThunk: boundArity < allPs:length();
+
+		b:emit(inst: IrInst:Retain(val: recvObj));
+		local String is fnPtr: '';
+		if { needsDefThunk } then {
+			local String is dThunk: ensureMethodRefThunk(
+				thunkName: "__bound_def_{{useStruct}}_{{mname}}{{ovSuf}}_{{boundArity}}",
+				isHeld: false,
+				vslot: vslot,
+				recvStruct: useStruct,
+				dirCallee: dirCallee,
+				boundArity: boundArity
+			);
+			fnPtr: b:nextTmp();
+			b:emit(inst: IrInst:GlobalAddr(dst: fnPtr, globalName: dThunk));
+		} else {
+			if { vslot >= 0 } then {
+				# Bind-time vtable resolution: load the concrete function pointer once.
+				local String is vtPtrAddr: b:nextTmp();
+				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: recvObj, structName: useStruct, fieldIndex: 1));
+				local String is vtBase: b:nextTmp();
+				b:emit(inst: IrInst:Load(dst: vtBase, slot: vtPtrAddr, ty: IrType:Ptr));
+				local String is slotPtr: b:nextTmp();
+				b:emit(inst: IrInst:PtrElem(dst: slotPtr, basePtr: vtBase, index: vslot));
+				fnPtr: b:nextTmp();
+				b:emit(inst: IrInst:Load(dst: fnPtr, slot: slotPtr, ty: IrType:Ptr));
+			} else {
+				fnPtr: b:nextTmp();
+				b:emit(inst: IrInst:GlobalAddr(dst: fnPtr, globalName: dirCallee));
+			}
+		}
+
+		local String is destroyPtr: b:nextTmp();
+		b:emit(inst: IrInst:GlobalAddr(dst: destroyPtr, globalName: '__bound_self_destroy'));
+		local String is arityV: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: arityV, value: boundArity));
+		local String is clsTmp: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(
+			dst: clsTmp, hasDst: true, retType: IrType:Ptr, callee: 'spec_rt_closure_new_arity',
+			argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
+			args: [fnPtr, recvObj, destroyPtr, arityV]
+		));
+		b:emitClaimPool(val: clsTmp);
+		return clsTmp;
+	}
+
 	local Function of Array of String is collectAnonCaptures([Parameter] is params, [Statement] is body){
 		local Map of Boolean is bound: Map();
 		times params:length() { (Int is bpi)

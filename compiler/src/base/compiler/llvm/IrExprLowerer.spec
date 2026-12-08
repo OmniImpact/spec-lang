@@ -126,12 +126,12 @@ Class is IrExprLowerer{
 			segIdx++;
 		}
 		if { !ok } then { return -1; }
+		b:pathObjPtr: obj;
+		b:pathStructName: sname;
 		local String is fname: segments:get(index: segments:length() - 1);
 		local IrStruct is finalSt: b:mod:findStruct(name: sname);
 		local Int is finalIdx: finalSt:fieldIndex(name: fname);
 		if { finalIdx < 0 } then { return -1; }
-		b:pathObjPtr: obj;
-		b:pathStructName: sname;
 		b:pathFieldIndex: finalIdx;
 		return finalIdx;
 	}
@@ -432,6 +432,10 @@ Class is IrExprLowerer{
 				return dst;
 			},
 			Expression:Ident: local Function(String is name){
+				if { expr:methodRefName != '' } then {
+					local String is selfObj: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
+					return b:lowerMethodRef(expr: expr, recvObj: selfObj, recvStruct: b:currentClass);
+				}
 				return lowerIdentExpr(name: name);
 			},
 			Expression:Unary: local Function(String is op, Expression is operand){
@@ -451,6 +455,9 @@ Class is IrExprLowerer{
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				local String is obj: lowerExpr(expr: target);
 				local String is sname: structNameForExpr(expr: target);
+				if { expr:methodRefName != '' } then {
+					return b:lowerMethodRef(expr: expr, recvObj: obj, recvStruct: sname);
+				}
 				local IrStruct is st: b:mod:findStruct(name: sname);
 				local Int is fidx: st:fieldIndex(name: fieldName);
 				if { fidx >= 0 } then {
@@ -598,6 +605,13 @@ Class is IrExprLowerer{
 	}
 
 	local Function of String is lowerPathExpr(Expression is expr, [String] is segments){
+		if { expr:methodRefName != '' } then {
+			if { expr:methodRefIsHeld } then {
+				return b:lowerMethodRef(expr: expr, recvObj: '', recvStruct: '');
+			}
+			local Int is _rf: resolvePathField(segments: segments);
+			return b:lowerMethodRef(expr: expr, recvObj: b:pathObjPtr, recvStruct: b:pathStructName);
+		}
 		if { segments:length() >= 2 } then {
 			local String is seg0: segments:get(index: 0);
 			local String is seg1: segments:get(index: 1);

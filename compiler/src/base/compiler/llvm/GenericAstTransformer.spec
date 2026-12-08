@@ -546,6 +546,13 @@ Class is GenericAstTransformer{
 		]);
 		res:setLine(line: ln);
 		res:parenthesized: expr:parenthesized;
+		if { expr:methodRefName != '' } then {
+			res:methodRefOwner: :transformTypeStr(s: expr:methodRefOwner);
+			res:methodRefName: expr:methodRefName;
+			res:methodRefOverload: expr:methodRefOverload;
+			res:methodRefIsHeld: expr:methodRefIsHeld;
+			res:methodRefBoundArity: expr:methodRefBoundArity;
+		}
 		if { expr:implicitCtorType != '' } then {
 			local String is nIcType: :transformTypeStr(s: expr:implicitCtorType);
 			local String is icTplKey: gs:resolveTemplateKey(name: expr:implicitCtorType);

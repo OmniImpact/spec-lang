@@ -54,6 +54,21 @@ Enum is Expression {
 	## Semantic type of the inner expression before implicit constructor wrapping.
 	SemType is implicitCtorInnerSem: SemType:Empty;
 
+	## Owner class name when this Path/FieldAccess resolved to a first-class method reference.
+	String is methodRefOwner: '';
+
+	## Method name when this Path/FieldAccess resolved to a first-class method reference.
+	String is methodRefName: '';
+
+	## Selected overload index for a first-class method reference (0 for primary).
+	Int is methodRefOverload: 0;
+
+	## True when this method reference targets a `held` (class-scoped) method.
+	Boolean is methodRefIsHeld: false;
+
+	## Bound arity (number of parameters exposed by the resulting Function value; -1 if unset).
+	Int is methodRefBoundArity: -1;
+
 	## Sets the one-based source line.
 	##
 	## @param line: Source line number.

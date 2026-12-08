@@ -449,6 +449,12 @@ Class is IrReachabilityAnalyzer{
 				markClassMethodHierarchy(sname: icSn, mname: 'init');
 			}
 		}
+		if { expr:methodRefName != '' } then {
+			local String is mrSn: resolveReachStruct(rawName: expr:methodRefOwner);
+			if { mrSn != '' } then {
+				markClassMethodHierarchy(sname: mrSn, mname: expr:methodRefName);
+			}
+		}
 		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name != '' && name != ':' } then {
