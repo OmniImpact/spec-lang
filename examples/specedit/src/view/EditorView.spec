@@ -28,6 +28,7 @@ Class of BaseView, EditorHost is EditorView{
 	FileTreeView is fileTree: ();
 	MenuContext is ctxMenu: ();
 	GridFlexH is splitGrid: ();
+	NavStack is mainNav: ();
 	UndoHistoryPopoverView is undoHistoryView: (vm: EditorViewModel(), editorBody: CodeEditorView(), anchor: Node());
 	FindReplaceBarView is findReplaceBar: (vm: EditorViewModel(), editorBody: CodeEditorView());
 	FileSearchPopoverView is fileSearchView: (vm: EditorViewModel(), anchor: Node());
@@ -107,14 +108,7 @@ Class of BaseView, EditorHost is EditorView{
 		vm:bindHost(host: :);
 	}
 
-	local Function of Node is buildSplitBody(){
-		local NavStack is nav: (
-			route: vm:activeRoute,
-			routes: Array([
-				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: vm)),
-				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: tabContainer)
-			])
-		);
+	local Function of Node is buildMainNav(){
 		splitGrid: GridFlexH(
 			panels: Array([
 				GridFlexPanel(
@@ -126,7 +120,7 @@ Class of BaseView, EditorHost is EditorView{
 					visible: vm:fileTreeEnabled:current()
 				),
 				GridFlexPanel(
-					child: nav,
+					child: tabContainer,
 					minSizePt: SpecEditNumerics:EDITOR_MIN_WIDTH_PT,
 					flex: true
 				)
@@ -145,7 +139,14 @@ Class of BaseView, EditorHost is EditorView{
 			})
 		);
 		fileSearchView: FileSearchPopoverView(vm: vm, anchor: splitGrid);
-		fileSearchView:popover
+		mainNav: NavStack(
+			route: vm:activeRoute,
+			routes: Array([
+				NavRoute(name: SpecEditStrings:ROUTE_WELCOME, child: WelcomeView():build(vm: vm)),
+				NavRoute(name: SpecEditStrings:ROUTE_FILES, child: fileSearchView:popover)
+			])
+		);
+		mainNav
 	}
 
 	local Function is bindSettingsHandlers(
@@ -301,7 +302,7 @@ Class of BaseView, EditorHost is EditorView{
 			flexFlags: Array([false, true, false, false, false]),
 			children: Array([
 				topBar,
-				buildSplitBody(),
+				buildMainNav(),
 				bottomBar,
 				tipOverlay,
 				ctxMenu

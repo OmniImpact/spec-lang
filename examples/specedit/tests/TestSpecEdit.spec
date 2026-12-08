@@ -194,5 +194,14 @@ Class of SpecUnitTest is TestSpecEdit{
 		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: ddX, y: ddY));
 		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ddX, y: ddY));
 		Assert:isTrue(ev:fileTree:locationDropdown:isOpen);
+
+		# 5. Closing the last tab returns NavStack to Welcome (hiding workspace panels & file tree)
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, vm:activeRoute:current());
+		vm:model:dirty: false;
+		vm:closeTab(index: 0);
+		app:runHeadless(durationMs: 30);
+		Assert:isFalse(vm:hasOpenDocument());
+		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, vm:activeRoute:current());
+		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, ev:mainNav:route:current());
 	}
 }
