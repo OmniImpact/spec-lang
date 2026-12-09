@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Interface contract driving the Undo History timeline popover ([UndoHistoryPopoverView]).
 
-Class is IUndoHistoryViewModel{
+Interface is IUndoHistoryViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

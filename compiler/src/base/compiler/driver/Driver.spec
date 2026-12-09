@@ -637,7 +637,8 @@ Class is Driver{
 		if { visited:indexOf(search: cKey, default: -1) >= 0 || entryInitTakesMap } then {
 			return;
 		}
-		if { c:name == 'Loadable' || c:name == 'Class' || c:name == 'Stringable' || c:name == 'Any' || c:name == 'Enum' } then {
+		if { c:name == 'Loadable' || c:name == 'Class' || c:name == 'Object' || c:name == 'Partial' || c:name == 'Interface'
+			|| c:name == 'Stringable' || c:name == 'Any' || c:name == 'Enum' } then {
 			return;
 		}
 		visited:add(item: cKey);

@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Interface contract driving the in-editor Find & Replace bar ([FindReplaceBarView]).
 
-Class is IFindReplaceViewModel{
+Interface is IFindReplaceViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

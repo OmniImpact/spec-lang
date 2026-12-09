@@ -347,7 +347,7 @@ Class is GenericSpecializer{
 			'Float', 'Float32', 'Boolean', 'String', 'Str', 'Byte',
 			'UInt8', 'UInt16', 'UInt32', 'UInt64', 'UInt128', 'USize', 'Rune',
 			'RawPtr', 'Void', 'Any', 'Function', 'Array', 'List', 'Map',
-			'Class', 'Enum', 'Stringable', 'Loadable'
+			'Class', 'Object', 'Partial', 'Interface', 'Enum', 'Stringable', 'Loadable'
 		];
 		times builtins:length() { (Int is bi)
 			seenClassNames:set(key: builtins:get(index: bi), value: true);

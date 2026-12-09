@@ -15,7 +15,7 @@
 ## the desugared class has. Tagged enums (payload variants) override
 ## name/ordinal with their field readers, also synthesized.
 
-Class of Loadable is Enum{
+Object is Enum{
 	replace [String] is namespace: ['base', 'core'];
 
 	replace [[String]] is using: [

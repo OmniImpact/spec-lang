@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Top-level interface contract exposing workspace emitters, sub-ViewModel interfaces, and commands to [EditorView].
 
-Class is IEditorViewModel{
+Interface is IEditorViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

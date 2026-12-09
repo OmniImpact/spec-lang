@@ -12,7 +12,7 @@ Class of SuitView is FileSearchPopoverView{
 		['specedit', 'viewmodel', 'interfaces', IFileSearchViewModel]
 	];
 
-	IFileSearchViewModel is vm: ();
+	IFileSearchViewModel is vm;
 	Popover is popover: ();
 	TextInput is queryInput: ();
 	TextInput is filterInput: ();
@@ -21,7 +21,7 @@ Class of SuitView is FileSearchPopoverView{
 	ListView is resultsList: ();
 	SignalBag is signalBag: ();
 
-	replace Function is init(IFileSearchViewModel is vm: (), Node is anchor: ()){
+	replace Function is init(IFileSearchViewModel is vm, Node is anchor: ()){
 		:vm: vm;
 		queryInput: TextInput(
 			placeholder: SpecEditStrings:FILE_SEARCH_QUERY_PLACEHOLDER,

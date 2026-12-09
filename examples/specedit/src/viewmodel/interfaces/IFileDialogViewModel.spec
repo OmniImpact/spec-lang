@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Interface contract driving the SpecEdit [FileDialog].
 
-Class is IFileDialogViewModel{
+Interface is IFileDialogViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Interface contract driving the status-bar syntax-language selector ([SelectDropdown]).
 
-Class is ISyntaxViewModel{
+Interface is ISyntaxViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

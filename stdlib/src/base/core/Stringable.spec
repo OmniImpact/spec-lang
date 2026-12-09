@@ -9,7 +9,7 @@
 ## (`TypeName@hash`); classes override with `replace` to customize;
 ## overrides dispatch virtually through the contract's vtable slot.
 
-Class of Loadable is Stringable{
+Any is Stringable{
 	replace [String] is namespace: ['base', 'core'];
 
 	## Renders this object as text.

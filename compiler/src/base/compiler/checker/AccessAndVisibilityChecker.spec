@@ -134,7 +134,7 @@ Class is AccessAndVisibilityChecker{
 													});
 													local String is pOwner: tc:findMemberOwnerClass(className: className, memberName: methodName);
 													local Boolean is isUserOwner: pOwner != '' && pOwner != 'Class'
-														&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any';
+														&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any' && pOwner != 'Object' && pOwner != 'Partial' && pOwner != 'Interface';
 													if { !already && className != tc:currentClassName && isUserOwner } then {
 														acc:add(item: className);
 													}
@@ -154,7 +154,7 @@ Class is AccessAndVisibilityChecker{
 																});
 																local String is pOwner: tc:findMemberOwnerClass(className: className, memberName: methodName);
 																local Boolean is isUserOwner: pOwner != '' && pOwner != 'Class'
-																	&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any';
+																	&& pOwner != 'Stringable' && pOwner != 'Loadable' && pOwner != 'Any' && pOwner != 'Object' && pOwner != 'Partial' && pOwner != 'Interface';
 																if { !already && className != tc:currentClassName && isUserOwner } then {
 																	acc:add(item: className);
 																}

@@ -7,6 +7,6 @@
 ## [Stringable]/[Class]; the declaration machinery (`using`,
 ## `namespace`, `init`) likewise.
 
-Class is Any{
+Any is Any{
 	replace [String] is namespace: ['base', 'core'];
 }

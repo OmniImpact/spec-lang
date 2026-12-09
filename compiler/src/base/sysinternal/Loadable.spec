@@ -18,12 +18,8 @@
 ## instances are built, and the loader synthesizes an empty one when
 ## absent.
 
-Class of Any is Loadable{
+Any is Loadable{
 	replace [String] is namespace: ['base', 'sysinternal'];
-
-	replace [[String]] is using: [];
-
-	replace Map[Any, Function] is castable: [:];
 
 	replace Function is init(){
 		return;

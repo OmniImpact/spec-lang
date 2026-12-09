@@ -12,12 +12,12 @@ Class of SuitView is UndoHistoryPopoverView{
 		['specedit', 'viewmodel', 'interfaces', IUndoHistoryViewModel]
 	];
 
-	IUndoHistoryViewModel is vm: ();
+	IUndoHistoryViewModel is vm;
 	Popover is popover: ();
 	TableView is table: ();
 	SignalBag is signalBag: ();
 
-	replace Function is init(IUndoHistoryViewModel is vm: (), Node is anchor: ()){
+	replace Function is init(IUndoHistoryViewModel is vm, Node is anchor: ()){
 		:vm: vm;
 		table: TableView(
 			columns: Array(['Time', 'Type', 'Change', 'Action']),

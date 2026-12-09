@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel:interfaces
 #! Interface contract driving the Find Across Files popover ([FileSearchPopoverView]).
 
-Class is IFileSearchViewModel{
+Interface is IFileSearchViewModel{
 	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
 
 	merge [[String]] is using: [

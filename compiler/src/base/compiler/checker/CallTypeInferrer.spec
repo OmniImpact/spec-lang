@@ -1454,7 +1454,8 @@ Class is CallTypeInferrer{
 	}
 
 	Function of Boolean is classHasCustomErrorHandlerWalk(String is className, Array of String is visited){
-		if { className == '' || className == 'Class' || className == 'Stringable' || className == 'Loadable' || className == 'Any' || className == 'Enum' } then {
+		if { className == '' || className == 'Class' || className == 'Object' || className == 'Partial' || className == 'Interface'
+			|| className == 'Stringable' || className == 'Loadable' || className == 'Any' || className == 'Enum' } then {
 			return false;
 		}
 		if { visited:indexOf(search: className, default: -1) >= 0 } then {

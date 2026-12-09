@@ -19,17 +19,19 @@ Class of SuitView is EditorView{
 		['specedit', 'viewmodel', 'interfaces', IEditorViewModel]
 	];
 
-	IEditorViewModel is vm: ();
+	IEditorViewModel is vm;
 	SuitApp is attachedApp: ();
 
 	CodeEditorView is editorBody: ();
 	FileTreeView is fileTree: ();
 	NavStack is mainNav: ();
-	FindReplaceBarView is findReplaceBar: ();
-	FileSearchPopoverView is fileSearchView: ();
+	FindReplaceBarView is findReplaceBar;
+	FileSearchPopoverView is fileSearchView;
 
 	replace Function is init(IEditorViewModel is vm){
 		:vm: vm;
+		findReplaceBar: FindReplaceBarView(vm: vm:findReplace());
+		fileSearchView: FileSearchPopoverView(vm: vm:fileSearch(), anchor: editorBody);
 	}
 
 	replace Function is onAttach(SuitApp is app){

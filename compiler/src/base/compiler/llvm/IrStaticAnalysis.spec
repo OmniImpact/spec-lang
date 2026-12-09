@@ -933,7 +933,8 @@ Class is IrStaticAnalysis{
 	}
 
 	local Function of String is findCustomErrorHandlerWalk(String is clsName, Map of Boolean is visited){
-		if { clsName == '' || clsName == 'Class' || clsName == 'Stringable' || clsName == 'Loadable' || clsName == 'Any' || clsName == 'Enum' } then {
+		if { clsName == '' || clsName == 'Class' || clsName == 'Object' || clsName == 'Partial' || clsName == 'Interface'
+			|| clsName == 'Stringable' || clsName == 'Loadable' || clsName == 'Any' || clsName == 'Enum' } then {
 			return '';
 		}
 		local String is qn: clsName;

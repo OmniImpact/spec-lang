@@ -305,7 +305,8 @@ Class is TypeAssignability{
 	## @param name: Class name.
 	## @return: true when [name] is an implicit root class.
 	Function of Boolean is isImplicitRootClass(String is name){
-		return name == 'Any' || name == 'Class' || name == 'Stringable' || name == 'Loadable' || name == 'base:sysinternal:Loadable' || name == 'Enum';
+		return name == 'Any' || name == 'Object' || name == 'Class' || name == 'Partial' || name == 'Interface'
+			|| name == 'Stringable' || name == 'Loadable' || name == 'base:sysinternal:Loadable' || name == 'Enum';
 	}
 
 	## Collects all non-implicit-root ancestor classes of [className] in

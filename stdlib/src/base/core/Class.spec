@@ -10,7 +10,7 @@
 ## by name, and the constructor is synthesized when a class declares
 ## none.
 
-Class of Stringable is Class{
+Object of Loadable is Class{
 	replace [String] is namespace: ['base', 'core'];
 
 	replace [[String]] is using: [

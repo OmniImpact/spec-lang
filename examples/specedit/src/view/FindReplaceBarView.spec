@@ -11,7 +11,7 @@ Class of SuitView is FindReplaceBarView{
 		['specedit', 'viewmodel', 'interfaces', IFindReplaceViewModel]
 	];
 
-	IFindReplaceViewModel is vm: ();
+	IFindReplaceViewModel is vm;
 	Panel is container: ();
 	TextInput is findInput: ();
 	TextInput is replaceInput: ();
@@ -22,7 +22,7 @@ Class of SuitView is FindReplaceBarView{
 	Row is replaceActionsRow: ();
 	SignalBag is signalBag: ();
 
-	replace Function is init(IFindReplaceViewModel is vm: ()){
+	replace Function is init(IFindReplaceViewModel is vm){
 		:vm: vm;
 		findInput: TextInput(
 			placeholder: SpecEditStrings:FIND_PLACEHOLDER,
