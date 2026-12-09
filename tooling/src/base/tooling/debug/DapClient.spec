@@ -8,13 +8,18 @@ Class is DapClient{
 		['base', 'sys', as Process()],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', Json],
-		['base', 'tooling', 'debug', [DapFrame, DapStopEvent, DapTransport, DapVariable, SpecValueFormatter]]
+		['base', 'tooling', 'debug', [
+			DapFrame, DapInstruction, DapMemoryBlock, DapStopEvent,
+			DapThread, DapTransport, DapVariable, DwarfLineReader, SpecValueFormatter
+		]]
 	];
 
 	DapTransport is transport: ();
 	Json is json: ();
 	Int is seq: 0;
 	Int is lastThreadId: 1;
+	Int is lastTotalFrames: 0;
+	String is launchedProgram: '';
 	String is lastOutput: '';
 	local String is lastError: '';
 	Array of Map of Any is eventQueue: Array();
@@ -129,17 +134,19 @@ Class is DapClient{
 
 	## Queues a DAP `launch` request for [program] with [args] and [cwd]. Call [setBreakpoints] then [configurationDone] next.
 	Function of Boolean is launch(String is program, Array of String is args, String is cwd: '', Boolean is stopAtEntry: false){
+		launchedProgram: program;
 		local String is stopFlag: if({ stopAtEntry }, { 'true' }, { 'false' });
 		local String is cwdPart: if({ cwd != '' }, { ",\"cwd\":{{jsonEscape(s: cwd)}}" }, { '' });
 		local String is argsJson: "{\"program\":{{jsonEscape(s: program)}},\"args\":{{buildStringArrayJson(items: args)}},\"stopAtBeginningOfMainSubprogram\":{{stopFlag}}{{cwdPart}}}";
 		return sendRequestAsync(command: 'launch', argsJson: argsJson) > 0;
 	}
 
-	## Sets line breakpoints in [file] for [lines], returning verified line numbers.
-	Function of Array of Int is setBreakpoints(String is file, Array of Int is lines){
+	## Sets line breakpoints in [file] for [lines] (with optional [condition]), returning verified line numbers.
+	Function of Array of Int is setBreakpoints(String is file, Array of Int is lines, String is condition: ''){
 		local Array of String is bpParts: Array();
+		local String is condPart: if({ condition != '' }, { ",\"condition\":{{jsonEscape(s: condition)}}" }, { '' });
 		times lines:length() { (Int is i)
-			bpParts:add(item: "{\"line\":{{lines:get(index: i)}}}");
+			bpParts:add(item: "{\"line\":{{lines:get(index: i)}}{{condPart}}}");
 		}
 		local String is bps: "[{{bpParts:join(separator: ',')}}]";
 		local String is argsJson: "{\"source\":{\"path\":{{jsonEscape(s: file)}}},\"breakpoints\":{{bps}}}";
@@ -157,11 +164,12 @@ Class is DapClient{
 		return verified;
 	}
 
-	## Sets function/symbol breakpoints by [names], returning verified names.
-	Function of Array of String is setFunctionBreakpoints(Array of String is names){
+	## Sets function/symbol breakpoints by [names] (with optional [condition]), returning verified names.
+	Function of Array of String is setFunctionBreakpoints(Array of String is names, String is condition: ''){
 		local Array of String is bpParts: Array();
+		local String is condPart: if({ condition != '' }, { ",\"condition\":{{jsonEscape(s: condition)}}" }, { '' });
 		times names:length() { (Int is i)
-			bpParts:add(item: "{\"name\":{{jsonEscape(s: names:get(index: i))}}}");
+			bpParts:add(item: "{\"name\":{{jsonEscape(s: names:get(index: i))}}{{condPart}}}");
 		}
 		local String is bps: "[{{bpParts:join(separator: ',')}}]";
 		local Map of Any is resp: sendRequest(command: 'setFunctionBreakpoints', argsJson: "{\"breakpoints\":{{bps}}}");
@@ -189,11 +197,13 @@ Class is DapClient{
 		if { evName == 'stopped' } then {
 			local Int is tid: json:getInt(obj: body, key: 'threadId', default: lastThreadId);
 			lastThreadId: tid;
+			local String is desc: json:getString(obj: body, key: 'description');
+			if { desc == '' } then { desc: json:getString(obj: body, key: 'text'); }
 			return DapStopEvent(
 				stopped: true,
 				reason: json:getString(obj: body, key: 'reason', default: 'stopped'),
 				threadId: tid,
-				description: json:getString(obj: body, key: 'description')
+				description: desc
 			);
 		}
 		if { evName == 'exited' } then {
@@ -207,6 +217,11 @@ Class is DapClient{
 			return DapStopEvent(exited: true, reason: 'terminated');
 		}
 		return DapStopEvent();
+	}
+
+	## Non-blocking check for the next `stopped`, `exited`, or `terminated` event (returns empty [DapStopEvent] if still running).
+	Function of DapStopEvent is pollStop(){
+		return waitForStop(timeoutMs: 0);
 	}
 
 	## Waits up to [timeoutMs] for the next `stopped`, `exited`, or `terminated` event.
@@ -249,6 +264,69 @@ Class is DapClient{
 		return json:getBool(obj: resp, key: 'success', default: false);
 	}
 
+	## Pauses execution of a running target on [threadId].
+	Function of Boolean is pause(Int is threadId: -1){
+		local Int is tid: if({ threadId > 0 }, { threadId }, { lastThreadId });
+		local Map of Any is resp: sendRequest(command: 'pause', argsJson: "{\"threadId\":{{tid}}}");
+		return json:getBool(obj: resp, key: 'success', default: false);
+	}
+
+	## Lists all active threads in the debugged process.
+	Function of Array of DapThread is threads(){
+		local Array of DapThread is out: Array();
+		local Map of Any is resp: sendRequest(command: 'threads', argsJson: '{}');
+		local Map of Any is body: json:getObject(obj: resp, key: 'body');
+		local Array is arr: json:getArray(obj: body, key: 'threads');
+		times arr:length() { (Int is i)
+			local Map of Any is t: json:getObjectAt(arr: arr, index: i);
+			out:add(item: DapThread(
+				id: json:getInt(obj: t, key: 'id', default: 0),
+				name: json:getString(obj: t, key: 'name')
+			));
+		}
+		return out;
+	}
+
+	## Reads [count] bytes of raw target memory starting at [memoryReference] + [offset].
+	Function of DapMemoryBlock is readMemory(String is memoryReference, Int is count: 64, Int is offset: 0){
+		local Int is effCount: if({ count > 0 }, { count }, { 64 });
+		local String is argsJson: "{\"memoryReference\":{{jsonEscape(s: memoryReference)}},\"offset\":{{offset}},\"count\":{{effCount}}}";
+		local Map of Any is resp: sendRequest(command: 'readMemory', argsJson: argsJson);
+		if { !json:getBool(obj: resp, key: 'success', default: false) } then {
+			return DapMemoryBlock(address: memoryReference, unreadableBytes: effCount);
+		}
+		local Map of Any is body: json:getObject(obj: resp, key: 'body');
+		return DapMemoryBlock(
+			address: json:getString(obj: body, key: 'address', default: memoryReference),
+			dataBase64: json:getString(obj: body, key: 'data'),
+			unreadableBytes: json:getInt(obj: body, key: 'unreadableBytes', default: 0)
+		);
+	}
+
+	## Disassembles [instructionCount] instructions starting at [memoryReference] (shifted by [instructionOffset]).
+	Function of Array of DapInstruction is disassemble(String is memoryReference, Int is instructionCount: 16, Int is instructionOffset: 0){
+		local Array of DapInstruction is out: Array();
+		local Int is effCount: if({ instructionCount > 0 }, { instructionCount }, { 16 });
+		local String is argsJson: "{\"memoryReference\":{{jsonEscape(s: memoryReference)}},\"instructionOffset\":{{instructionOffset}},\"instructionCount\":{{effCount}},\"resolveSymbols\":true}";
+		local Map of Any is resp: sendRequest(command: 'disassemble', argsJson: argsJson);
+		if { !json:getBool(obj: resp, key: 'success', default: false) } then { return out; }
+		local Map of Any is body: json:getObject(obj: resp, key: 'body');
+		local Array is arr: json:getArray(obj: body, key: 'instructions');
+		times arr:length() { (Int is i)
+			local Map of Any is ins: json:getObjectAt(arr: arr, index: i);
+			local Map of Any is loc: json:getObject(obj: ins, key: 'location');
+			local String is filePath: json:getString(obj: loc, key: 'path', default: json:getString(obj: loc, key: 'name'));
+			out:add(item: DapInstruction(
+				address: json:getString(obj: ins, key: 'address'),
+				instruction: json:getString(obj: ins, key: 'instruction'),
+				symbol: json:getString(obj: ins, key: 'symbol'),
+				file: filePath,
+				line: json:getInt(obj: ins, key: 'line', default: 0)
+			));
+		}
+		return out;
+	}
+
 	## Steps over one source line on [threadId].
 	Function of Boolean is next(Int is threadId: -1){
 		local Int is tid: if({ threadId > 0 }, { threadId }, { lastThreadId });
@@ -270,10 +348,11 @@ Class is DapClient{
 		return json:getBool(obj: resp, key: 'success', default: false);
 	}
 
-	## Fetches the call stack for [threadId].
-	Function of Array of DapFrame is stackTrace(Int is threadId: -1){
+	## Fetches the call stack for [threadId] up to [levels] frames.
+	Function of Array of DapFrame is stackTrace(Int is threadId: -1, Int is levels: 64){
 		local Int is tid: if({ threadId > 0 }, { threadId }, { lastThreadId });
-		local Map of Any is resp: sendRequest(command: 'stackTrace', argsJson: "{\"threadId\":{{tid}},\"startFrame\":0,\"levels\":32}");
+		local Int is lim: if({ levels > 0 }, { levels }, { 64 });
+		local Map of Any is resp: sendRequest(command: 'stackTrace', argsJson: "{\"threadId\":{{tid}},\"startFrame\":0,\"levels\":{{lim}}}");
 		local Array of DapFrame is frames: Array();
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		local Array is arr: json:getArray(obj: body, key: 'stackFrames');
@@ -286,10 +365,162 @@ Class is DapClient{
 				name: json:getString(obj: f, key: 'name', default: '<unknown>'),
 				file: filePath,
 				line: json:getInt(obj: f, key: 'line', default: 0),
-				column: json:getInt(obj: f, key: 'column', default: 0)
+				column: json:getInt(obj: f, key: 'column', default: 0),
+				pc: json:getString(obj: f, key: 'instructionPointerReference')
 			));
 		}
+		lastTotalFrames: json:getInt(obj: body, key: 'totalFrames', default: frames:length());
+		if { launchedProgram != '' && frames:length() > 0 } then {
+			DwarfLineReader():resolveColumns(binaryPath: launchedProgram, frames: frames);
+		}
 		return frames;
+	}
+
+	local Function of Int is parseHexAddr(String is raw){
+		local Int is idx: raw:indexOf(search: '0x');
+		if { idx < 0 } then { return -1; }
+		local Int is i: idx + 2;
+		local Int is val: 0;
+		local Boolean is anyDigit: false;
+		while { i < raw:byteLength() } {
+			local Int is b: raw:byteAt(index: i, default: 0);
+			local Int is d: -1;
+			if { b >= 48 && b <= 57 } then { d: b - 48; }
+			if { b >= 97 && b <= 102 } then { d: 10 + (b - 97); }
+			if { b >= 65 && b <= 70 } then { d: 10 + (b - 65); }
+			if { d < 0 } then {
+				return if({ anyDigit }, { val }, { -1 });
+			}
+			anyDigit: true;
+			val: (val * 16) + d;
+			i: i + 1;
+		}
+		return if({ anyDigit }, { val }, { -1 });
+	}
+
+	local Function of String is extractHexToken(String is raw){
+		local Int is idx: raw:indexOf(search: '0x');
+		if { idx < 0 } then { return ''; }
+		local Int is i: idx + 2;
+		while { i < raw:byteLength() } {
+			local Int is b: raw:byteAt(index: i, default: 0);
+			local Boolean is isHex: (b >= 48 && b <= 57) || (b >= 97 && b <= 102) || (b >= 65 && b <= 70);
+			if { !isHex } then {
+				return raw:substring(start: idx, end: i);
+			}
+			i: i + 1;
+		}
+		return raw:substring(start: idx, end: raw:length());
+	}
+
+	local Function of String is extractSignalLine(String is infoProgram){
+		local Array of String is lines: infoProgram:split(delimiter: "\n");
+		local String is prefix: 'It stopped with signal ';
+		local String is found: '';
+		local Int is i: 0;
+		while { i < lines:length() && found == '' } {
+			local String is ln: lines:get(index: i, default: ''):trim();
+			if { ln:startsWith(prefix: prefix) } then {
+				local String is s: ln:substring(start: prefix:length(), end: ln:length()):trim();
+				if { s:endsWith(suffix: '.') } then {
+					s: s:substring(start: 0, end: s:length() - 1);
+				}
+				found: s;
+			}
+			i: i + 1;
+		}
+		return found;
+	}
+
+	local Function of Boolean is sameFrameSite(DapFrame is a, DapFrame is b){
+		return a:name == b:name && a:line == b:line && a:file == b:file;
+	}
+
+	local Function of String is formatSimpleSymbol(String is rawName){
+		if { rawName == '' } then { return '<unknown>()'; }
+		if { rawName:startsWith(prefix: '__anon_') } then {
+			return "<closure #{{rawName:substring(start: 7, end: rawName:length())}}>()";
+		}
+		if { rawName:startsWith(prefix: 'spec_') || rawName:startsWith(prefix: 'pal_') || !rawName:contains(needle: '_') } then {
+			return "{{rawName}}()";
+		}
+		return "{{rawName:replaceAll(search: '__', replacement: ' of '):replaceAll(search: '_', replacement: ':')}}()";
+	}
+
+	local Function of String is detectRecursionSummary(Array of DapFrame is frames){
+		local Int is n: frames:length();
+		local Int is i: 0;
+		while { i + 1 < n } {
+			local DapFrame is fi: frames:get(index: i);
+			local DapFrame is fiNext: frames:get(index: i + 1);
+			local Int is j: i + 2;
+			while { j + 1 < n } {
+				if { sameFrameSite(a: fi, b: frames:get(index: j)) && sameFrameSite(a: fiNext, b: frames:get(index: j + 1)) } then {
+					local Int is cycleLen: j - i;
+					local Int is k: j + cycleLen;
+					if { k + 1 < n && sameFrameSite(a: fi, b: frames:get(index: k)) && sameFrameSite(a: fiNext, b: frames:get(index: k + 1)) } then {
+						local String is sym: formatSimpleSymbol(rawName: fi:name);
+						return "{{cycleLen}}-frame recursion cycle via {{sym}}";
+					}
+				}
+				j: j + 1;
+			}
+			i: i + 1;
+		}
+		return '';
+	}
+
+	local Function of String is describeFaultSignal(String is desc, Int is topFrameId, Array of DapFrame is frames){
+		local String is addrRaw: evaluate(expr: '(void*)$_siginfo._sifields._sigfault.si_addr', frameId: topFrameId);
+		local Int is faultAddr: parseHexAddr(raw: addrRaw);
+		local String is addrHex: extractHexToken(raw: addrRaw);
+		if { faultAddr == 0 } then {
+			return "{{desc}} - null pointer dereference";
+		}
+		if { faultAddr > 0 && faultAddr < 4096 } then {
+			return "{{desc}} - null pointer dereference (field offset +{{faultAddr}})";
+		}
+		if { faultAddr <= 0 } then { return desc; }
+		local String is rspRaw: evaluate(expr: '(void*)$rsp', frameId: topFrameId);
+		local Int is rspAddr: parseHexAddr(raw: rspRaw);
+		if { rspAddr > 0 } then {
+			local Int is diff: if({ faultAddr >= rspAddr }, { faultAddr - rspAddr }, { rspAddr - faultAddr });
+			if { diff <= 65536 } then {
+				local String is cyc: detectRecursionSummary(frames: frames);
+				if { cyc != '' } then {
+					return "{{desc}} - stack overflow ({{cyc}})";
+				}
+				return "{{desc}} - stack overflow (exhausted stack memory)";
+			}
+		}
+		return "{{desc}} - invalid memory access at {{addrHex}}";
+	}
+
+	## Builds a human-readable description for a stop event (including signal name, fault classification, and recursion cycle when available).
+	Function of String is describeStop(DapStopEvent is ev, Int is topFrameId: -1, Array of DapFrame is frames: Array()){
+		local String is desc: ev:description:trim();
+		if { ev:reason == 'signal' || ev:reason == 'exception' } then {
+			if { desc == '' } then {
+				local String is progInfo: evaluateRepl(expr: 'info program', frameId: topFrameId);
+				desc: extractSignalLine(infoProgram: progInfo);
+			}
+			if { desc == '' } then { desc: 'Process received fatal signal'; }
+			local Boolean is isSegv: desc:contains(needle: 'SIGSEGV') || desc:contains(needle: 'SIGBUS');
+			local Boolean is faultSig: isSegv || desc:contains(needle: 'SIGFPE') || desc:contains(needle: 'SIGILL');
+			if { faultSig } then {
+				return describeFaultSignal(desc: desc, topFrameId: topFrameId, frames: frames);
+			}
+			return desc;
+		}
+		if { desc != '' } then { return desc; }
+		return match(when: [
+			{ ev:reason == 'breakpoint' }: { 'Hit source breakpoint' },
+			{ ev:reason == 'function breakpoint' }: { 'Hit function breakpoint' },
+			{ ev:reason == 'entry' }: { 'Stopped at program entry' },
+			{ ev:reason == 'step' }: { 'Step completed' },
+			{ ev:reason == 'pause' }: { 'Paused by debugger' },
+			else: { ev:reason }
+		]);
 	}
 
 	## Evaluates [expr] in [frameId] and returns the raw adapter result string.
@@ -349,26 +580,164 @@ Class is DapClient{
 		return out;
 	}
 
-	local Function of String is formatSpecVariable(DapVariable is v, Int is frameId){
-		local String is kind: SpecValueFormatter:shared:specKindForType(typeName: v:typeName);
-		if { kind == '' } then { return v:value; }
+	local Function of String is extractSymbolClass(String is evalRes){
+		local Int is p1: evalRes:indexOf(search: '<.typename.');
+		if { p1 >= 0 } then {
+			local String is rest: evalRes:substring(start: p1 + 11, end: evalRes:length());
+			local Int is endIdx: rest:indexOf(search: '>');
+			if { endIdx > 0 } then { return rest:substring(start: 0, end: endIdx); }
+		}
+		local Int is p2: evalRes:indexOf(search: '<.vtable.');
+		if { p2 >= 0 } then {
+			local String is rest: evalRes:substring(start: p2 + 9, end: evalRes:length());
+			local Int is endIdx: rest:indexOf(search: '>');
+			if { endIdx > 0 } then { return rest:substring(start: 0, end: endIdx); }
+		}
+		local Int is p3: evalRes:indexOf(search: '<vtable[');
+		if { p3 >= 0 } then {
+			local String is rest: evalRes:substring(start: p3 + 8, end: evalRes:length());
+			local Int is endIdx: rest:indexOf(search: ']');
+			if { endIdx > 0 } then { return rest:substring(start: 0, end: endIdx); }
+		}
+		return '';
+	}
+
+	local Function of String is probeRuntimeClass(String is expr, Int is frameId){
+		if { expr == '' || frameId < 0 } then { return ''; }
+		local String is slot1: evaluate(expr: "((void**)({{expr}}))[1]", frameId: frameId);
+		local String is cls: extractSymbolClass(evalRes: slot1);
+		if { cls != '' } then { return cls; }
+		local String is slot0: evaluate(expr: "((void**)({{expr}}))[0]", frameId: frameId);
+		return extractSymbolClass(evalRes: slot0);
+	}
+
+	local Function of String is formatSpecExpr(String is expr, String is rawType, String is fallback, Int is frameId){
+		if { fallback == 'null' || fallback == '0x0' } then { return 'null'; }
+		local String is kind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
+		if { kind == '' } then { return fallback; }
 		if { kind == 'Function' } then { return '<closure>'; }
 		if { kind == 'String' } then {
-			local String is strEval: evaluate(expr: "(char*)(((SpecBuf*){{v:name}})->data)", frameId: frameId);
-			if { strEval != '' } then { return SpecValueFormatter:shared:extractGdbString(evalResult: strEval); }
-			return v:value;
+			local String is strEval: evaluate(expr: "(char*)(((struct SpecBuf*)({{expr}}))->data)", frameId: frameId);
+			if { strEval != '' } then {
+				local String is s: SpecValueFormatter:shared:extractGdbString(evalResult: strEval);
+				if { s:length() > 72 } then {
+					return "{{s:substring(start: 0, end: 69)}}...\"";
+				}
+				return s;
+			}
+			return fallback;
 		}
 		if { kind == 'Array' } then {
-			local String is lenStr: evaluate(expr: "((SpecArray*){{v:name}})->length", frameId: frameId);
+			local String is lenStr: evaluate(expr: "((struct SpecArray*)({{expr}}))->length", frameId: frameId);
 			if { lenStr != '' } then { return "Array[len={{lenStr}}]"; }
 			return 'Array';
 		}
 		if { kind == 'Map' } then {
-			local String is lenStr: evaluate(expr: "((SpecMap*){{v:name}})->length", frameId: frameId);
+			local String is lenStr: evaluate(expr: "((struct SpecMap*)({{expr}}))->length", frameId: frameId);
 			if { lenStr != '' } then { return "Map{len={{lenStr}}}"; }
 			return 'Map';
 		}
-		return v:value;
+		return fallback;
+	}
+
+	local Function of String is formatSpecVariable(DapVariable is v, Int is frameId){
+		return formatSpecExpr(expr: v:name, rawType: v:typeName, fallback: v:value, frameId: frameId);
+	}
+
+	## Evaluates `(char*)(<varName>->_type_name)` in [frameId] to retrieve a Spec object's runtime class name, or `''`.
+	Function of String is runtimeTypeName(String is varName, Int is frameId){
+		if { varName == '' } then { return ''; }
+		local String is raw: evaluate(expr: "(char*)({{varName}}->_type_name)", frameId: frameId);
+		if { raw == '' || !raw:contains(needle: '"') } then { return ''; }
+		local String is quoted: SpecValueFormatter:shared:extractGdbString(evalResult: raw);
+		if { quoted:length() >= 2 && quoted:startsWith(prefix: '"') && quoted:endsWith(suffix: '"') } then {
+			return quoted:substring(start: 1, end: quoted:length() - 1);
+		}
+		return '';
+	}
+
+	## Expands child fields of a structured DAP variable referenced by [variablesReference],
+	## automatically dereferencing a single-level pointer wrapper (`value`), formatting Spec types when
+	## [frameId] and [parentExpr] are provided, and hiding internal `_` fields.
+	Function of Array of DapVariable is expandVariable(Int is variablesReference, Int is frameId: -1, String is parentExpr: ''){
+		local Array of DapVariable is out: Array();
+		if { variablesReference <= 0 } then { return out; }
+		local Int is ref: variablesReference;
+		local Map of Any is vResp: sendRequest(command: 'variables', argsJson: "{\"variablesReference\":{{ref}}}");
+		local Map of Any is vBody: json:getObject(obj: vResp, key: 'body');
+		local Array is vars: json:getArray(obj: vBody, key: 'variables');
+		if { vars:length() == 1 } then {
+			local Map of Any is only: json:getObjectAt(arr: vars, index: 0);
+			local String is onlyName: json:getString(obj: only, key: 'name');
+			local Int is onlyRef: json:getInt(obj: only, key: 'variablesReference', default: 0);
+			if { (onlyName == 'value' || onlyName == '*self') && onlyRef > 0 } then {
+				vResp: sendRequest(command: 'variables', argsJson: "{\"variablesReference\":{{onlyRef}}}");
+				vBody: json:getObject(obj: vResp, key: 'body');
+				vars: json:getArray(obj: vBody, key: 'variables');
+			}
+		}
+		times vars:length() { (Int is vi)
+			local Map of Any is vm: json:getObjectAt(arr: vars, index: vi);
+			local String is vName: json:getString(obj: vm, key: 'name');
+			if { !SpecValueFormatter:shared:isInternalSymbol(name: vName) } then {
+				local String is rawType: json:getString(obj: vm, key: 'type');
+				local String is val: json:getString(obj: vm, key: 'value');
+				if { val == '0x0' } then { val: 'null'; }
+				if { rawType == '' && frameId >= 0 && parentExpr != '' && val:startsWith(prefix: '0x') } then {
+					rawType: evaluateRepl(expr: "whatis ({{parentExpr}})->{{vName}}", frameId: frameId):trim();
+				}
+				local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
+				if { frameId >= 0 && parentExpr != '' && specKind != '' } then {
+					val: formatSpecExpr(expr: "{{parentExpr}}->{{vName}}", rawType: rawType, fallback: val, frameId: frameId);
+				} else {
+					if { val:startsWith(prefix: '0x') } then {
+						local String is stName: SpecValueFormatter:shared:structNameForType(typeName: rawType);
+						if { stName == '' && frameId >= 0 && parentExpr != '' } then {
+							stName: probeRuntimeClass(expr: "{{parentExpr}}->{{vName}}", frameId: frameId);
+						}
+						if { stName != '' } then {
+							val: "{{stName:replaceAll(search: '_', replacement: ':')}} at {{val}}";
+						}
+					}
+				}
+				out:add(item: DapVariable(
+					name: vName,
+					typeName: if({ specKind != '' }, { specKind }, { rawType }),
+					value: val,
+					variablesReference: json:getInt(obj: vm, key: 'variablesReference', default: 0)
+				));
+			}
+		}
+		return out;
+	}
+
+	local Function of DapVariable is decodeLocalVar(Map of Any is vm, String is vName, Int is frameId){
+		local String is rawType: json:getString(obj: vm, key: 'type');
+		local String is rawVal: json:getString(obj: vm, key: 'value');
+		if { rawVal == '0x0' } then { rawVal: 'null'; }
+		if { rawType == '' && rawVal:startsWith(prefix: '0x') } then {
+			rawType: evaluateRepl(expr: "whatis {{vName}}", frameId: frameId):trim();
+		}
+		local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
+		local DapVariable is dv: (
+			name: vName,
+			typeName: if({ specKind != '' }, { specKind }, { SpecValueFormatter:shared:structNameForType(typeName: rawType) }),
+			value: rawVal,
+			variablesReference: if({ specKind != '' }, { 0 }, { json:getInt(obj: vm, key: 'variablesReference', default: 0) })
+		);
+		local DapVariable is rawForFmt: (name: vName, typeName: rawType, value: dv:value);
+		dv:value: formatSpecVariable(v: rawForFmt, frameId: frameId);
+		if { dv:value:startsWith(prefix: '0x') && vName != 'self' } then {
+			local String is clsLabel: dv:typeName;
+			if { clsLabel == '' } then {
+				clsLabel: probeRuntimeClass(expr: vName, frameId: frameId);
+			}
+			if { clsLabel != '' } then {
+				dv:value: "{{clsLabel:replaceAll(search: '_', replacement: ':')}} at {{dv:value}}";
+				dv:typeName: '';
+			}
+		}
+		return dv;
 	}
 
 	## Fetches filtered, Spec-formatted local variables for [frameId].
@@ -390,17 +759,7 @@ Class is DapClient{
 					local Map of Any is vm: json:getObjectAt(arr: vars, index: vi);
 					local String is vName: json:getString(obj: vm, key: 'name');
 					if { !SpecValueFormatter:shared:isInternalSymbol(name: vName) } then {
-						local String is rawType: json:getString(obj: vm, key: 'type');
-						local String is specKind: SpecValueFormatter:shared:specKindForType(typeName: rawType);
-						local DapVariable is dv: (
-							name: vName,
-							typeName: if({ specKind != '' }, { specKind }, { rawType }),
-							value: json:getString(obj: vm, key: 'value'),
-							variablesReference: if({ specKind != '' }, { 0 }, { json:getInt(obj: vm, key: 'variablesReference', default: 0) })
-						);
-						local DapVariable is rawForFmt: (name: vName, typeName: rawType, value: dv:value);
-						dv:value: formatSpecVariable(v: rawForFmt, frameId: frameId);
-						out:add(item: dv);
+						out:add(item: decodeLocalVar(vm: vm, vName: vName, frameId: frameId));
 					}
 				}
 			}

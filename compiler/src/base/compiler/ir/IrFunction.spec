@@ -5,13 +5,14 @@ Class is IrFunction{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrType, IrParam, IrBlock]]
+		['base', 'compiler', 'ir', [IrType, IrParam, IrBlock, IrDebugVar]]
 	];
 
 	String is name: '';
 	IrType is retType: IrType:Void;
 	[IrParam] is params: [];
 	[IrBlock] is blocks: [];
+	[IrDebugVar] is debugVars: [];
 	Boolean is isExternal: false;
 	Boolean is alwaysInline: false;
 	String is sourceFile: '';
@@ -27,6 +28,17 @@ Class is IrFunction{
 
 	Function is addParam(String is name, IrType is ty){
 		params:push(item: IrParam(name: name, ty: ty));
+	}
+
+	Function is addDebugVar(String is name, String is slot, IrType is irType, String is specType, Int is argIndex: 0, Int is line: 0){
+		debugVars:push(item: IrDebugVar(
+			name: name,
+			slot: slot,
+			irType: irType,
+			specType: specType,
+			argIndex: argIndex,
+			line: line
+		));
 	}
 
 	Function of IrBlock is addBlock(String is label){

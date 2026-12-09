@@ -6,7 +6,7 @@ Class is LlvmInstEmitter{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrFunction]],
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrFunction, IrStruct, IrDebugVar]],
 		['base', 'compiler', 'llvm', LlvmStructLayout],
 		['base', 'struct', [Array, Map]]
 	];
@@ -15,18 +15,171 @@ Class is LlvmInstEmitter{
 	[String] is dbgNodes: [];
 	Map of Int is dbgFileIds: Map();
 	Map of Int is dbgLocIds: Map();
+	Map of Int is dbgTypeIds: Map();
+	Map of Int is dbgStructPtrIds: Map();
 	Int is dbgUnitId: 0;
 	Int is dbgEmptyId: 1;
 	Int is dbgSubTypeId: 2;
+	Int is dbgDefaultFileId: 3;
 
-	Function is initDebugState(){
+	local Function of Int is addDbgNode(String is body){
+		local Int is id: dbgNodes:length();
+		dbgNodes:push(item: "!{{id}} = {{body}}");
+		return id;
+	}
+
+	local Function of Int is irTypeByteSize(IrType is ty){
+		return match(on: ty, when: [
+			IrType:I1: { 1 },
+			IrType:I8: { 1 },
+			IrType:I16: { 2 },
+			IrType:I32: { 4 },
+			IrType:F32: { 4 },
+			IrType:I128: { 16 },
+			else: { 8 }
+		]);
+	}
+
+	local Function of Int is dbgTypeForIr(IrType is ty){
+		return match(on: ty, when: [
+			IrType:I1: { dbgTypeIds:get(key: 'Boolean', default: 0) },
+			IrType:I8: { dbgTypeIds:get(key: 'Byte', default: 0) },
+			IrType:I16: { dbgTypeIds:get(key: 'Int16', default: 0) },
+			IrType:I32: { dbgTypeIds:get(key: 'Int32', default: 0) },
+			IrType:F32: { dbgTypeIds:get(key: 'Float32', default: 0) },
+			IrType:F64: { dbgTypeIds:get(key: 'Float', default: 0) },
+			IrType:Ptr: { dbgTypeIds:get(key: 'ptr', default: 0) },
+			else: { dbgTypeIds:get(key: 'Int', default: 0) }
+		]);
+	}
+
+	local Function is registerDebugStruct(IrStruct is st){
+		local Map of String is fieldSpecTypes: Map();
+		local Int is mfCount: st:metaFieldNames:length();
+		times mfCount { (Int is mfi)
+			if { mfi < st:metaFieldTypes:length() } then {
+				fieldSpecTypes:set(
+					key: st:metaFieldNames:get(index: mfi),
+					value: st:metaFieldTypes:get(index: mfi)
+				);
+			}
+		}
+		local Array of String is memberRefs: Array();
+		local Int is byteOff: 0;
+		local Int is fCount: st:fieldTypes:length();
+		local Int is fi: 0;
+		while { fi < fCount } {
+			local IrType is fty: st:fieldTypes:get(index: fi);
+			local Int is sz: irTypeByteSize(ty: fty);
+			local Int is rem: byteOff % sz;
+			if { rem != 0 } then { byteOff: byteOff + (sz - rem); }
+			local String is fname: if({ fi < st:fieldNames:length() }, { st:fieldNames:get(index: fi) }, { '' });
+			local Boolean is isHeader: fname == '' || fname == 'rc' || fname == 'type_name' || fname == 'vtable';
+			if { !isHeader } then {
+				local String is fSpecTy: fieldSpecTypes:get(key: fname, default: '');
+				local Int is fDbgTy: debugTypeIdForVar(irType: fty, specType: fSpecTy);
+				local String is escF: escapeDebugStr(s: fname);
+				local Int is mId: addDbgNode(
+					body: "!DIDerivedType(tag: DW_TAG_member, name: \"{{escF}}\", file: !{{dbgDefaultFileId}}, line: 1, baseType: !{{fDbgTy}}, size: {{sz * 8}}, offset: {{byteOff * 8}})"
+				);
+				memberRefs:add(item: "!{{mId}}");
+			}
+			byteOff: byteOff + sz;
+			fi++;
+		}
+		local Int is padRem: byteOff % 8;
+		if { padRem != 0 } then { byteOff: byteOff + (8 - padRem); }
+		if { byteOff == 0 } then { byteOff: 8; }
+		local String is joinedMembers: memberRefs:join(separator: ', ');
+		local String is openB: '!{';
+		local String is closeB: '}';
+		local String is elemsBody: "{{openB}}{{joinedMembers}}{{closeB}}";
+		local Int is elemsId: if({ memberRefs:length() > 0 }, { addDbgNode(body: elemsBody) }, { dbgEmptyId });
+		local String is escName: escapeDebugStr(s: st:name);
+		local Int is stId: addDbgNode(
+			body: "!DICompositeType(tag: DW_TAG_structure_type, name: \"{{escName}}\", file: !{{dbgDefaultFileId}}, line: 1, size: {{byteOff * 8}}, elements: !{{elemsId}})"
+		);
+		local Int is ptrId: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{stId}}, size: 64)");
+		dbgStructPtrIds:set(key: st:name, value: ptrId);
+		if { st:qualifiedName != '' && st:qualifiedName != st:name } then {
+			dbgStructPtrIds:set(key: st:qualifiedName, value: ptrId);
+		}
+	}
+
+	local Function is initBuiltinDebugTypes(){
+		dbgTypeIds:set(key: 'Int', value: addDbgNode(body: '!DIBasicType(name: "Int", size: 64, encoding: DW_ATE_signed)'));
+		dbgTypeIds:set(key: 'Int32', value: addDbgNode(body: '!DIBasicType(name: "Int32", size: 32, encoding: DW_ATE_signed)'));
+		dbgTypeIds:set(key: 'Int16', value: addDbgNode(body: '!DIBasicType(name: "Int16", size: 16, encoding: DW_ATE_signed)'));
+		dbgTypeIds:set(key: 'Byte', value: addDbgNode(body: '!DIBasicType(name: "Byte", size: 8, encoding: DW_ATE_unsigned_char)'));
+		dbgTypeIds:set(key: 'Boolean', value: addDbgNode(body: '!DIBasicType(name: "Boolean", size: 8, encoding: DW_ATE_boolean)'));
+		dbgTypeIds:set(key: 'Float', value: addDbgNode(body: '!DIBasicType(name: "Float", size: 64, encoding: DW_ATE_float)'));
+		dbgTypeIds:set(key: 'Float32', value: addDbgNode(body: '!DIBasicType(name: "Float32", size: 32, encoding: DW_ATE_float)'));
+		local Int is charTy: addDbgNode(body: '!DIBasicType(name: "char", size: 8, encoding: DW_ATE_signed_char)');
+		local Int is cstrTy: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{charTy}}, size: 64)");
+		local Int is voidPtr: addDbgNode(body: '!DIDerivedType(tag: DW_TAG_pointer_type, baseType: null, size: 64)');
+		local Int is i64Ty: dbgTypeIds:get(key: 'Int', default: 0);
+		dbgTypeIds:set(key: 'ptr', value: voidPtr);
+
+		# SpecBuf (String)
+		local Int is sbData: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_member, name: \"data\", file: !{{dbgDefaultFileId}}, line: 1, baseType: !{{cstrTy}}, size: 64, offset: 0)");
+		local Int is sbLen: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_member, name: \"length\", file: !{{dbgDefaultFileId}}, line: 1, baseType: !{{i64Ty}}, size: 64, offset: 64)");
+		local Int is sbElems: addDbgNode(body: "!{!{{sbData}}, !{{sbLen}}}");
+		local Int is sbStruct: addDbgNode(body: "!DICompositeType(tag: DW_TAG_structure_type, name: \"SpecBuf\", file: !{{dbgDefaultFileId}}, line: 1, size: 128, elements: !{{sbElems}})");
+		local Int is sbPtr: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{sbStruct}}, size: 64)");
+		dbgTypeIds:set(key: 'String', value: sbPtr);
+
+		# SpecArray
+		local Int is saData: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_member, name: \"data\", file: !{{dbgDefaultFileId}}, line: 1, baseType: !{{voidPtr}}, size: 64, offset: 0)");
+		local Int is saLen: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_member, name: \"length\", file: !{{dbgDefaultFileId}}, line: 1, baseType: !{{i64Ty}}, size: 64, offset: 64)");
+		local Int is saElems: addDbgNode(body: "!{!{{saData}}, !{{saLen}}}");
+		local Int is saStruct: addDbgNode(body: "!DICompositeType(tag: DW_TAG_structure_type, name: \"SpecArray\", file: !{{dbgDefaultFileId}}, line: 1, size: 128, elements: !{{saElems}})");
+		local Int is saPtr: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{saStruct}}, size: 64)");
+		dbgTypeIds:set(key: 'Array', value: saPtr);
+
+		# SpecMap & SpecClosure
+		local Int is smStruct: addDbgNode(body: "!DICompositeType(tag: DW_TAG_structure_type, name: \"SpecMap\", file: !{{dbgDefaultFileId}}, line: 1, size: 64, elements: !{{dbgEmptyId}})");
+		dbgTypeIds:set(key: 'Map', value: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{smStruct}}, size: 64)"));
+		local Int is scStruct: addDbgNode(body: "!DICompositeType(tag: DW_TAG_structure_type, name: \"SpecClosure\", file: !{{dbgDefaultFileId}}, line: 1, size: 64, elements: !{{dbgEmptyId}})");
+		dbgTypeIds:set(key: 'Function', value: addDbgNode(body: "!DIDerivedType(tag: DW_TAG_pointer_type, baseType: !{{scStruct}}, size: 64)"));
+	}
+
+	Function is initDebugState([IrStruct] is structs: []){
 		dbgNodes: [
-			'!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !0, producer: "spec", isOptimized: false, runtimeVersion: 0, emissionKind: LineTablesOnly, enums: !1)',
+			'!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !3, producer: "spec", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, enums: !1)',
 			'!1 = !{}',
-			'!2 = !DISubroutineType(types: !1)'
+			'!2 = !DISubroutineType(types: !1)',
+			'!3 = !DIFile(filename: "spec", directory: ".")'
 		];
 		dbgFileIds: Map();
 		dbgLocIds: Map();
+		dbgTypeIds: Map();
+		dbgStructPtrIds: Map();
+		initBuiltinDebugTypes();
+		times structs:length() { (Int is si)
+			registerDebugStruct(st: structs:get(index: si));
+		}
+	}
+
+	local Function of Int is debugTypeIdForVar(IrType is irType, String is specType){
+		if { irType != IrType:Ptr } then {
+			return dbgTypeForIr(ty: irType);
+		}
+		if { specType == 'String' || specType == 'Str' } then {
+			return dbgTypeIds:get(key: 'String', default: 0);
+		}
+		if { specType == 'Array' || specType:startsWith(prefix: 'Array__') } then {
+			return dbgTypeIds:get(key: 'Array', default: 0);
+		}
+		if { specType == 'Map' || specType:startsWith(prefix: 'Map__') } then {
+			return dbgTypeIds:get(key: 'Map', default: 0);
+		}
+		if { specType == 'Function' } then {
+			return dbgTypeIds:get(key: 'Function', default: 0);
+		}
+		if { dbgStructPtrIds:has(key: specType) } then {
+			return dbgStructPtrIds:get(key: specType, default: 0);
+		}
+		return dbgTypeIds:get(key: 'ptr', default: 0);
 	}
 
 	Function of String is llvmType(IrType is ty){
@@ -137,14 +290,15 @@ Class is LlvmInstEmitter{
 		return id;
 	}
 
-	Function of Int is internDebugLoc(Int is spId, Int is line){
+	Function of Int is internDebugLoc(Int is spId, Int is line, Int is col: 1){
 		local Int is effLine: if({ line > 0 }, { line }, { 1 });
-		local String is key: "{{spId}}:{{effLine}}";
+		local Int is effCol: if({ col > 0 }, { col }, { 1 });
+		local String is key: "{{spId}}:{{effLine}}:{{effCol}}";
 		if { dbgLocIds:has(key: key) } then {
 			return dbgLocIds:get(key: key, default: 0);
 		}
 		local Int is id: dbgNodes:length();
-		dbgNodes:push(item: "!{{id}} = !DILocation(line: {{effLine}}, column: 1, scope: !{{spId}})");
+		dbgNodes:push(item: "!{{id}} = !DILocation(line: {{effLine}}, column: {{effCol}}, scope: !{{spId}})");
 		dbgLocIds:set(key: key, value: id);
 		return id;
 	}
@@ -181,12 +335,12 @@ Class is LlvmInstEmitter{
 	}
 
 	Function of String is emitDebugMetadata(){
-		local Int is cuFileId: if({ dbgNodes:length() <= 3 }, { internDebugFile(path: 'main.spec') }, { 3 });
+		local Int is cuFileId: dbgDefaultFileId;
 		local Int is dwarfVerId: dbgNodes:length();
 		dbgNodes:push(item: "!{{dwarfVerId}} = !{i32 7, !\"Dwarf Version\", i32 5}");
 		local Int is dbgVerId: dbgNodes:length();
 		dbgNodes:push(item: "!{{dbgVerId}} = !{i32 2, !\"Debug Info Version\", i32 3}");
-		local String is cuLine: "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !{{cuFileId}}, producer: \"spec\", isOptimized: false, runtimeVersion: 0, emissionKind: LineTablesOnly, enums: !1, splitDebugInlining: false, nameTableKind: None)";
+		local String is cuLine: "!0 = distinct !DICompileUnit(language: DW_LANG_C99, file: !{{cuFileId}}, producer: \"spec\", isOptimized: false, runtimeVersion: 0, emissionKind: FullDebug, enums: !1, splitDebugInlining: false, nameTableKind: None)";
 		dbgNodes:set(index: 0, item: cuLine);
 
 		local Array of String is out: Array([
@@ -223,6 +377,32 @@ Class is LlvmInstEmitter{
 		return parts:join(separator: '');
 	}
 
+	local Function of String is emitDbgDeclareForAlloca(
+		IrInst is instObj,
+		Map of IrDebugVar is dbgVarBySlot,
+		Int is spId,
+		Int is fnFileId,
+		Int is fnLine,
+		Int is instLocId
+	){
+		local String is allocSlot: match(on: instObj, when: [
+			IrInst:Alloca: local Function of String(String is slot, IrType is _ty){ return slot; },
+			else: { '' }
+		]);
+		if { allocSlot == '' || !dbgVarBySlot:has(key: allocSlot) } then { return ''; }
+		local IrDebugVar is dv: dbgVarBySlot:get(key: allocSlot, default: IrDebugVar());
+		dbgVarBySlot:remove(key: allocSlot);
+		local Int is dvTyId: debugTypeIdForVar(irType: dv:irType, specType: dv:specType);
+		local Int is dvLine: if({ dv:line > 0 }, { dv:line }, { if({ fnLine > 0 }, { fnLine }, { 1 }) });
+		local String is escV: escapeDebugStr(s: dv:name);
+		local String is argPart: if({ dv:argIndex > 0 }, { ", arg: {{dv:argIndex}}" }, { '' });
+		local Int is varId: addDbgNode(
+			body: "!DILocalVariable(name: \"{{escV}}\"{{argPart}}, scope: !{{spId}}, file: !{{fnFileId}}, line: {{dvLine}}, type: !{{dvTyId}})"
+		);
+		local Int is declLoc: if({ instLocId >= 0 }, { instLocId }, { internDebugLoc(spId: spId, line: dvLine, col: 1) });
+		return "  call void @llvm.dbg.declare(metadata ptr {{allocSlot}}, metadata !{{varId}}, metadata !DIExpression()), !dbg !{{declLoc}}\n";
+	}
+
 	Function of String is emitFunction(IrFunction is fn, Boolean is availableExternally: false){
 		local String is retStr: llvmType(ty: fn:retType);
 		local Array of String is paramParts: Array();
@@ -238,15 +418,26 @@ Class is LlvmInstEmitter{
 
 		local String is inlineAttr: if({ fn:alwaysInline && !debugMode }, { ' alwaysinline' }, { '' });
 		local Int is spId: -1;
+		local Int is fnFileId: dbgDefaultFileId;
 		local String is spAttr: '';
 		if { debugMode && fn:sourceFile != '' } then {
-			local Int is fileId: internDebugFile(path: fn:sourceFile);
+			fnFileId: internDebugFile(path: fn:sourceFile);
 			local Int is fnLine: if({ fn:line > 0 }, { fn:line }, { 1 });
 			spId: dbgNodes:length();
 			local String is escFn: escapeDebugStr(s: fn:name);
-			local String is spNode: "!{{spId}} = distinct !DISubprogram(name: \"{{escFn}}\", scope: !{{fileId}}, file: !{{fileId}}, line: {{fnLine}}, type: !2, scopeLine: {{fnLine}}, spFlags: DISPFlagDefinition, unit: !0)";
+			local String is spNode: "!{{spId}} = distinct !DISubprogram(name: \"{{escFn}}\", scope: !{{fnFileId}}, file: !{{fnFileId}}, line: {{fnLine}}, type: !2, scopeLine: {{fnLine}}, spFlags: DISPFlagDefinition, unit: !0)";
 			dbgNodes:push(item: spNode);
 			spAttr: " !dbg !{{spId}}";
+		}
+
+		local Map of IrDebugVar is dbgVarBySlot: Map();
+		if { spId >= 0 } then {
+			times fn:debugVars:length() { (Int is dvi)
+				local IrDebugVar is dv: fn:debugVars:get(index: dvi);
+				if { dv:slot != '' && !dbgVarBySlot:has(key: dv:slot) } then {
+					dbgVarBySlot:set(key: dv:slot, value: dv);
+				}
+			}
 		}
 
 		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { '' });
@@ -255,14 +446,28 @@ Class is LlvmInstEmitter{
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			out:add(item: "{{blk:label}}:\n");
 			times blk:insts:length() { (Int is ii)
-				local String is instStr: emitInst(inst: blk:insts:get(index: ii));
+				local IrInst is instObj: blk:insts:get(index: ii);
+				local String is instStr: emitInst(inst: instObj);
+				local Int is instLocId: -1;
 				if { spId >= 0 } then {
 					local Int is ln: blk:instLines:get(index: ii);
 					if { ln <= 0 } then { ln: fn:line; }
-					local Int is locId: internDebugLoc(spId: spId, line: ln);
-					instStr: appendDbgToInst(ir: instStr, locId: locId);
+					local Int is cl: if({ ii < blk:instCols:length() }, { blk:instCols:get(index: ii) }, { 1 });
+					instLocId: internDebugLoc(spId: spId, line: ln, col: cl);
+					instStr: appendDbgToInst(ir: instStr, locId: instLocId);
 				}
 				out:add(item: "  {{instStr}}\n");
+				if { spId >= 0 && dbgVarBySlot:length() > 0 } then {
+					local String is declLine: emitDbgDeclareForAlloca(
+						instObj: instObj,
+						dbgVarBySlot: dbgVarBySlot,
+						spId: spId,
+						fnFileId: fnFileId,
+						fnLine: fn:line,
+						instLocId: instLocId
+					);
+					if { declLine != '' } then { out:add(item: declLine); }
+				}
 			}
 		}
 		out:add(item: "}\n");

@@ -429,7 +429,7 @@ Class is GenericAstTransformer{
 			},
 			else: { stmt }
 		]);
-		res:setLine(line: ln);
+		res:setLine(line: ln, col: stmt:col);
 		return res;
 	}
 

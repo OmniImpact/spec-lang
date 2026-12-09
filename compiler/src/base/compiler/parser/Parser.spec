@@ -1186,28 +1186,29 @@ Class is Parser{
 	## @return: The statement node.
 	Function of Statement is parseStatement(){
 		local Int is startLine: :peek():getLine();
+		local Int is startCol: :peek():getCol();
 
 		# Merge-forward statement: `(arg, name: arg, ...)`.
 		if { :isForwardStatementStart() } then {
-			return :parseForwardStatement(startLine: startLine);
+			return :parseForwardStatement(startLine: startLine):setLine(line: startLine, col: startCol);
 		}
 
 		# Scoped callback statement: `as: call;` or `as (params): call;`.
 		if { :checkKeyword(kw: Keyword:AS) } then {
-			return :parseAsStatement(startLine: startLine);
+			return :parseAsStatement(startLine: startLine):setLine(line: startLine, col: startCol);
 		}
 
 		if { :atClassHeader() } then {
 			local ClassInfo is cls: :parseClass();
 			local Statement is s: Statement:ClassDecl(nestedClass: cls);
-			s:setLine(line: startLine);
+			s:setLine(line: startLine, col: startCol);
 			return s;
 		}
 
 		if { :atEnumHeader() } then {
 			local ClassInfo is edef: :parseEnum();
 			local Statement is s: Statement:ClassDecl(nestedClass: edef);
-			s:setLine(line: startLine);
+			s:setLine(line: startLine, col: startCol);
 			return s;
 		}
 
@@ -1223,7 +1224,7 @@ Class is Parser{
 					else: { return Expression:Unknown; }
 				]);
 				local Statement is s: Statement:Return(returnExpr: asExpr, hasReturnExpr: true);
-				s:setLine(line: startLine);
+				s:setLine(line: startLine, col: startCol);
 				return s;
 			}
 			local Expression is retExpr: Expression:Unknown;
@@ -1235,7 +1236,7 @@ Class is Parser{
 			:matchPunct(p: Punctuation:TERMINATOR);
 
 			local Statement is s: Statement:Return(returnExpr: retExpr, hasReturnExpr: hasExpr);
-			s:setLine(line: startLine);
+			s:setLine(line: startLine, col: startCol);
 			return s;
 		}
 
@@ -1256,7 +1257,7 @@ Class is Parser{
 			:matchPunct(p: Punctuation:TERMINATOR);
 
 			local Statement is s: Statement:VarDecl(modifiers: ['local'], varType: vType, varName: name, initExpr: initExpr, hasInit: hasInit);
-			s:setLine(line: startLine);
+			s:setLine(line: startLine, col: startCol);
 			return s;
 		}
 
@@ -1276,7 +1277,7 @@ Class is Parser{
 			:matchPunct(p: Punctuation:TERMINATOR);
 
 			local Statement is s: Statement:Assign(assignTarget: expr, assignValue: val);
-			s:setLine(line: startLine);
+			s:setLine(line: startLine, col: startCol);
 			return s;
 		}
 
@@ -1290,7 +1291,7 @@ Class is Parser{
 			}
 		}
 		local Statement is s: Statement:Expr(exprStmt: expr);
-		s:setLine(line: startLine);
+		s:setLine(line: startLine, col: startCol);
 		return s;
 	}
 

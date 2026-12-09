@@ -14,4 +14,5 @@ Class is DapFrame{
 	String is file: '';
 	Int is line: 0;
 	Int is column: 0;
+	String is pc: '';
 }

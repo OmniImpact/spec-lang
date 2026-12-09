@@ -18,6 +18,30 @@
       "description": "Set a function/symbol breakpoint (repeatable, e.g. spec_panic)"
     },
     {
+      "long": "when",
+      "type": "string",
+      "arg": "expr",
+      "description": "Optional GDB condition attached to --break / --break-fn / --trace breakpoints"
+    },
+    {
+      "long": "trace",
+      "type": "list",
+      "arg": "file:line",
+      "description": "Set a non-stopping tracepoint (logs hits + args/locals and auto-continues; implies --batch)"
+    },
+    {
+      "long": "trace-fn",
+      "type": "list",
+      "arg": "symbol",
+      "description": "Set a non-stopping function tracepoint (logs hits + args/locals and auto-continues; implies --batch)"
+    },
+    {
+      "long": "hits",
+      "type": "int",
+      "arg": "n",
+      "description": "Maximum tracepoint/breakpoint hits to record before exiting (default 10 for --trace)"
+    },
+    {
       "short": "e",
       "long": "ex",
       "type": "list",
@@ -44,6 +68,18 @@
       "type": "int",
       "arg": "ms",
       "description": "Stop wait timeout in milliseconds (default 10000)"
+    },
+    {
+      "long": "source-dir",
+      "type": "string",
+      "arg": "dir",
+      "description": "Override detected project source directory for relative paths"
+    },
+    {
+      "long": "max-frames",
+      "type": "int",
+      "arg": "n",
+      "description": "Maximum stack frames to display in backtrace (default 30)"
     },
     {
       "long": "gdb",

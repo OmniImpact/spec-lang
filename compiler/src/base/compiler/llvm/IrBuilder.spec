@@ -29,6 +29,7 @@ Class is IrBuilder{
 	String is currentMethod: '';
 	String is currentSourceFile: '';
 	Int is currentLine: 0;
+	Int is currentCol: 1;
 	IrFunction is curFn: ();
 	IrBlock is curBlk: ();
 	Boolean is blkTerminated: false;
@@ -547,23 +548,23 @@ Class is IrBuilder{
 						local IrBlock is entryBlk: curFn:blocks:get(index: 0);
 						if { curBlk:label != entryBlk:label } then {
 							if { ty == IrType:Ptr } then {
-								entryBlk:prependAt(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr), line: currentLine);
+								entryBlk:prependAt(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr), line: currentLine, col: currentCol);
 							}
-							entryBlk:prependAt(inst: inst, line: currentLine);
+							entryBlk:prependAt(inst: inst, line: currentLine, col: currentCol);
 							hoisted: true;
 						}
 					}
 				}
 			] default {}
 			if { !hoisted } then {
-				curBlk:appendAt(inst: inst, line: currentLine);
+				curBlk:appendAt(inst: inst, line: currentLine, col: currentCol);
 			}
 		}
 	}
 
 	Function is terminate(IrInst is inst){
 		if { !blkTerminated } then {
-			curBlk:appendAt(inst: inst, line: currentLine);
+			curBlk:appendAt(inst: inst, line: currentLine, col: currentCol);
 			blkTerminated: true;
 		}
 	}
@@ -1102,6 +1103,7 @@ Class is IrBuilder{
 		currentMethod: '';
 		currentSourceFile: '';
 		currentLine: 0;
+		currentCol: 1;
 
 		times pendingUnitVariants:length() { (Int is uvi)
 			buildUnitVariantSingleton(varStruct: pendingUnitVariants:get(index: uvi));

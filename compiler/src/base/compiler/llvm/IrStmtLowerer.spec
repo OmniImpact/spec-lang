@@ -75,6 +75,7 @@ Class is IrStmtLowerer{
 			b:localSpecTypes:set(key: ':', value: b:currentClass);
 			b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
 			b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
+			fn:addDebugVar(name: 'self', slot: '%self_slot', irType: IrType:Ptr, specType: b:currentClass, argIndex: 1, line: m:line);
 			if { !b:isUnmanagedClass && b:clsQNameMap:has(key: 'Pool') && m:name != 'SpecErrorHandler' && m:name != 'destroy' && m:name != 'visitArc' } then {
 				local String is errCallee: b:findCustomErrorHandlerCallee(clsName: cls:qualifiedName());
 				if { errCallee != '' } then {
@@ -93,7 +94,7 @@ Class is IrStmtLowerer{
 			}
 		}
 
-		bindMethodParams(m: m);
+		bindMethodParams(m: m, hasSelf: !isHeldMethod);
 
 		if { m:name == 'init' } then {
 			b:emitFieldDefaults(cls: cls, seen: Map());
@@ -120,7 +121,8 @@ Class is IrStmtLowerer{
 		b:mod:addFunction(fn: fn);
 	}
 
-	local Function is bindMethodParams(Member is m){
+	local Function is bindMethodParams(Member is m, Boolean is hasSelf: true){
+		local Int is argOffset: if({ hasSelf }, { 2 }, { 1 });
 		local Int is pi: 0;
 		while { pi < m:params:length() } {
 			local Parameter is p: m:params:get(index: pi);
@@ -142,6 +144,7 @@ Class is IrStmtLowerer{
 			} else {
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: pty));
 				b:emit(inst: IrInst:Store(slot: slot, val: '%p_' . p:name, ty: pty));
+				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line);
 			}
 			pi++;
 		}
@@ -176,6 +179,7 @@ Class is IrStmtLowerer{
 						promoted: true;
 						local Statement is retStmt: Statement:Return(returnExpr: exprStmt, hasReturnExpr: true);
 						retStmt:line: lastStmt:line;
+						retStmt:col: lastStmt:col;
 						lowerStmt(stmt: retStmt);
 					}
 				},
@@ -189,7 +193,9 @@ Class is IrStmtLowerer{
 
 	Function is lowerStmt(Statement is stmt){
 		local Int is prevLine: b:currentLine;
+		local Int is prevCol: b:currentCol;
 		if { stmt:line > 0 } then { b:currentLine: stmt:line; }
+		if { stmt:col > 0 } then { b:currentCol: stmt:col; }
 		match stmt when [
 			Statement:VarDecl: local Function([String] is _modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 				lowerVarDeclStmt(varType: varType, varName: varName, initExpr: initExpr, hasInit: hasInit);
@@ -208,6 +214,7 @@ Class is IrStmtLowerer{
 			}
 		] default {}
 		b:currentLine: prevLine;
+		b:currentCol: prevCol;
 	}
 
 	local Function is lowerVarDeclStmt(Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
@@ -221,6 +228,7 @@ Class is IrStmtLowerer{
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 		} else {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: vty));
+			b:curFn:addDebugVar(name: varName, slot: slot, irType: vty, specType: varType:name, argIndex: 0, line: b:currentLine);
 		}
 		if { hasInit } then {
 			lowerVarDeclWithInit(varType: varType, varName: varName, slot: slot, vty: vty, vIsArc: vIsArc, isBoxed: isBoxed, initExpr: initExpr);

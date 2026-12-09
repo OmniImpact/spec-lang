@@ -383,13 +383,14 @@ Class is LlvmEmitter{
 			local LlvmEmitter is wEm: ();
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
-			if { dbgFlag } then { wEm:instEm:initDebugState(); }
+			local IrModule is modLocal: roMod:get();
+			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
 			local Array of String is out: Array([myHdr]);
+			if { dbgFlag } then { out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n"); }
 			local [Int] is ownerShardLocal: roOwnerShard:get();
 			local [String] is fnDeclsLocal: roFnDecls:get();
 			local [String] is fnAvailExtLocal: roFnAvailExt:get();
 			local [Int] is myFnsLocal: roMyFns:get();
-			local IrModule is modLocal: roMod:get();
 			local Int is nFn: modLocal:functions:length();
 			local Map of Boolean is calledInShard: Map();
 			if { !dbgFlag } then {
@@ -515,7 +516,10 @@ Class is LlvmEmitter{
 	Function of String is emitModule(IrModule is mod){
 		instEm:debugMode: debugMode;
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
-		if { debugMode } then { instEm:initDebugState(); }
+		if { debugMode } then {
+			instEm:initDebugState(structs: mod:structs);
+			out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n");
+		}
 		range 0 mod:functions:length() { (Int is fi)
 			out:add(item: "{{instEm:emitFunction(fn: mod:functions:get(index: fi))}}\n");
 		}

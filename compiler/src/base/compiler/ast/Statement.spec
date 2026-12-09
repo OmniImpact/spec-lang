@@ -22,11 +22,16 @@ Enum is Statement {
 	## One-based source line where the statement starts.
 	Int is line: 0;
 
-	## Sets the one-based source line.
+	## One-based source column where the statement starts.
+	Int is col: 1;
+
+	## Sets the one-based source line (and optional column).
 	##
 	## @param line: Source line number.
-	Function of Statement is setLine(Int is line){
+	## @param col: One-based source column number.
+	Function of Statement is setLine(Int is line, Int is col: 1){
 		:line: line;
+		if { col > 0 } then { :col: col; }
 		return :;
 	}
 }

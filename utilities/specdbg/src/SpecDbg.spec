@@ -15,13 +15,18 @@ Class is SpecDbg{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
 		['base', 'struct', [Array, Map]],
-		['specdbg', 'util', DbgStrings],
-		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable]]
+		['specdbg', 'util', [DbgFormat, DbgStrings]],
+		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapThread, DapVariable]]
 	];
 
 	Int is selectedFrameIdx: 0;
 	Int is activeThreadId: -1;
 	Int is waitTimeoutMs: 10000;
+	Int is defaultMaxFrames: 30;
+	String is runningFrom: '';
+	String is explicitSourceDir: '';
+	String is detectedSourceDir: '';
+	String is breakCondition: '';
 	Json is json: ();
 
 	local Function of Int is activeFrameId(DapClient is client){
@@ -32,46 +37,216 @@ Class is SpecDbg{
 		return frames:get(index: idx):id;
 	}
 
-	local Function is printLocalsForFrame(DapClient is client, Int is frameId){
+	local Function is printLocalsForFrame(DapClient is client, Int is frameId, Int is depth: 0, Boolean is hasNextTopGroup: false, Boolean is hasChild: false){
 		local Array of DapVariable is vars: client:locals(frameId: frameId);
 		times vars:length() { (Int is i)
 			local DapVariable is v: vars:get(index: i);
-			Output:line("    {{v:name}} : {{v:typeName}} = {{v:value}}");
+			Output:line(DbgFormat:shared:formatLocalLine(
+				depth: depth,
+				hasNextTopGroup: hasNextTopGroup,
+				hasChild: hasChild,
+				name: v:name,
+				typeName: v:typeName,
+				value: v:value
+			));
 		}
 	}
 
-	local Function is printLocationAndLocals(DapClient is client, DapStopEvent is ev){
+	local Function of Boolean is sliceHasNextTopGroup(Array of Int is depths, Int is pos, Boolean is hasMore){
+		if { hasMore } then { return true; }
+		local Int is j: pos + 1;
+		while { j < depths:length() } {
+			if { depths:get(index: j, default: 0) == 0 } then { return true; }
+			j: j + 1;
+		}
+		return false;
+	}
+
+	local Function is printFrameSlice(
+		DapClient is client,
+		Array of DapFrame is frames,
+		Int is startIndex,
+		Int is count,
+		Boolean is hasMore,
+		Int is remaining,
+		Boolean is includeTopLocals
+	){
+		local Array of Int is depths: DbgFormat:shared:computeClassDepths(frames: frames, startIndex: startIndex, count: count);
+		times count { (Int is i)
+			local Int is fi: startIndex + i;
+			local DapFrame is f: frames:get(index: fi);
+			local Int is d: depths:get(index: i, default: 0);
+			local Boolean is hasChild: i + 1 < count && depths:get(index: i + 1, default: 0) > d;
+			local Boolean is hasNextTop: sliceHasNextTopGroup(depths: depths, pos: i, hasMore: hasMore);
+			Output:line(DbgFormat:shared:formatClassFrameLine(
+				displayIndex: fi,
+				frame: f,
+				sourceDir: detectedSourceDir,
+				depth: d,
+				hasChild: hasChild,
+				hasNextTopGroup: hasNextTop
+			));
+			if { includeTopLocals && i == 0 } then {
+				printLocalsForFrame(client: client, frameId: f:id, depth: d, hasNextTopGroup: hasNextTop, hasChild: hasChild);
+			}
+		}
+		if { hasMore && remaining > 0 } then {
+			Output:line(DbgFormat:shared:formatTruncatedLine(remaining: remaining));
+		}
+	}
+
+	local Function is printLocalStacktrace(DapClient is client, Array of DapFrame is frames){
+		if { frames:length() == 0 } then { return; }
+		if { DbgFormat:shared:isLocalFrame(frame: frames:get(index: 0), sourceDir: detectedSourceDir) } then { return; }
+		local Int is firstLocal: -1;
+		local Int is i: 1;
+		while { i < frames:length() && firstLocal < 0 } {
+			if { DbgFormat:shared:isLocalFrame(frame: frames:get(index: i), sourceDir: detectedSourceDir) } then {
+				firstLocal: i;
+			}
+			i: i + 1;
+		}
+		if { firstLocal < 0 } then { return; }
+		local Int is endLocal: firstLocal;
+		while { endLocal + 1 < frames:length() && DbgFormat:shared:isLocalFrame(frame: frames:get(index: endLocal + 1), sourceDir: detectedSourceDir) } {
+			endLocal: endLocal + 1;
+		}
+		local Int is localCount: (endLocal - firstLocal) + 1;
+		Output:line('Local Stacktrace:');
+		printFrameSlice(
+			client: client,
+			frames: frames,
+			startIndex: firstLocal,
+			count: localCount,
+			hasMore: false,
+			remaining: 0,
+			includeTopLocals: false
+		);
+		local DapFrame is triggerFrame: frames:get(index: firstLocal);
+		local Array of String is localSrc: DbgFormat:shared:formatSourceContext(filePath: triggerFrame:file, line: triggerFrame:line, radius: 1);
+		if { localSrc:length() > 0 } then {
+			times localSrc:length() { (Int is si)
+				Output:line(localSrc:get(index: si));
+			}
+		}
+	}
+
+	local Function is printBacktraceFrames(DapClient is client, Array of DapFrame is frames, Int is maxFrames, Boolean is includeTopLocals){
+		local Int is count: if({ maxFrames > 0 && frames:length() > maxFrames }, { maxFrames }, { frames:length() });
+		local Int is total: if({ client:lastTotalFrames > frames:length() }, { client:lastTotalFrames }, { frames:length() });
+		local Boolean is hasMore: total > count;
+		printFrameSlice(
+			client: client,
+			frames: frames,
+			startIndex: 0,
+			count: count,
+			hasMore: hasMore,
+			remaining: total - count,
+			includeTopLocals: includeTopLocals
+		);
+	}
+
+	local Function is printFrameState(DapClient is client, Int is frameId){
+		local Array of DapVariable is vars: client:locals(frameId: frameId);
+		if { vars:length() == 0 } then { return; }
+		Output:line('Arguments & Locals:');
+		times vars:length() { (Int is i)
+			local DapVariable is v: vars:get(index: i);
+			if { v:name == 'self' } then {
+				local String is rtRaw: client:runtimeTypeName(varName: 'self', frameId: frameId);
+				local String is rtName: DbgFormat:shared:demangleTypeName(rawName: rtRaw);
+				local String is hdrType: if({ rtName != '' }, { rtName }, { DbgFormat:shared:demangleTypeName(rawName: v:typeName) });
+				if { hdrType != '' } then {
+					Output:line("  self = {{hdrType}} at {{v:value}}");
+				} else {
+					Output:line("  self = {{v:value}}");
+				}
+				if { v:variablesReference > 0 } then {
+					local Array of DapVariable is fields: client:expandVariable(
+						variablesReference: v:variablesReference,
+						frameId: frameId,
+						parentExpr: 'self'
+					);
+					local Int is fCount: fields:length();
+					local Int is startIdx: if({ fCount > 10 }, { fCount - 10 }, { 0 });
+					if { startIdx > 0 } then {
+						Output:line("    ... ({{startIdx}} inherited field(s))");
+					}
+					local Int is fi: startIdx;
+					while { fi < fCount } {
+						local DapVariable is fv: fields:get(index: fi);
+						Output:line("    .{{fv:name}} = {{fv:value}}");
+						fi: fi + 1;
+					}
+				}
+			} else {
+				if { v:typeName != '' } then {
+					Output:line("  {{v:name}} : {{v:typeName}} = {{v:value}}");
+				} else {
+					Output:line("  {{v:name}} = {{v:value}}");
+				}
+			}
+		}
+	}
+
+	local Function is printStopReport(DapClient is client, DapStopEvent is ev, Boolean is includeBacktrace){
+		local String is appName: DbgFormat:shared:detectAppName(sourceDir: detectedSourceDir, programPath: runningFrom);
+		local String is ts: DbgFormat:shared:currentTimestamp();
 		if { ev:exited } then {
-			Output:line("[exited] reason={{ev:reason}} code={{ev:exitCode}}");
+			Output:line("SPECDBG: `{{appName}}` exited at {{ts}} (reason: {{ev:reason}}, code: {{ev:exitCode}})");
 			return;
 		}
 		if { !ev:stopped } then {
-			Output:line('[timeout] no stop event received');
+			Output:line("SPECDBG: `{{appName}}` timed out at {{ts}} waiting for stop event");
 			return;
 		}
 		activeThreadId: ev:threadId;
 		selectedFrameIdx: 0;
-		Output:line("[stopped] reason={{ev:reason}} thread={{ev:threadId}} {{ev:description}}");
-		local Array of DapFrame is frames: client:stackTrace(threadId: ev:threadId);
+		local Int is fetchLevels: if({ defaultMaxFrames > 64 }, { defaultMaxFrames }, { 64 });
+		local Array of DapFrame is frames: client:stackTrace(threadId: ev:threadId, levels: fetchLevels);
+		detectedSourceDir: DbgFormat:shared:detectSourceDir(frames: frames, explicitDir: explicitSourceDir);
+		appName: DbgFormat:shared:detectAppName(sourceDir: detectedSourceDir, programPath: runningFrom);
+		local Boolean is isCrash: ev:reason == 'signal' || ev:reason == 'exception';
+		local String is verb: if({ isCrash }, { 'has crashed' }, { 'stopped' });
+		local Int is topFrameId: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { -1 });
+		local String is desc: client:describeStop(ev: ev, topFrameId: topFrameId, frames: frames);
+
+		Output:line("SPECDBG: `{{appName}}` {{verb}} on thread {{ev:threadId}} at {{ts}}");
+		Output:line("Running From: `{{runningFrom}}`");
+		Output:line("Source Directory: `{{detectedSourceDir}}`");
 		if { frames:length() > 0 } then {
 			local DapFrame is top: frames:get(index: 0);
-			Output:line("  at {{top:name}} ({{top:file}}:{{top:line}})");
-			printLocalsForFrame(client: client, frameId: top:id);
+			local String is fromLoc: DbgFormat:shared:formatFromLocation(frame: top, sourceDir: detectedSourceDir);
+			Output:line("From: `{{fromLoc}}`");
+		}
+		Output:line("Reason: {{ev:reason}}");
+		Output:line("Description: {{desc}}");
+		if { frames:length() > 0 } then {
+			local DapFrame is topFrame: frames:get(index: 0);
+			local Array of String is srcLines: DbgFormat:shared:formatSourceContext(filePath: topFrame:file, line: topFrame:line, radius: 2);
+			if { srcLines:length() > 0 } then {
+				Output:line('Source:');
+				times srcLines:length() { (Int is si)
+					Output:line(srcLines:get(index: si));
+				}
+			}
+			printFrameState(client: client, frameId: topFrame:id);
+		}
+		if { includeBacktrace && frames:length() > 0 } then {
+			printLocalStacktrace(client: client, frames: frames);
+			Output:line('Full Stacktrace:');
+			printBacktraceFrames(client: client, frames: frames, maxFrames: defaultMaxFrames, includeTopLocals: false);
 		}
 	}
 
 	local Function is printBacktrace(DapClient is client, Int is threadId: -1, Int is maxFrames: 30){
 		local Int is tid: if({ threadId > 0 }, { threadId }, { activeThreadId });
-		local Array of DapFrame is frames: client:stackTrace(threadId: tid);
-		local Int is count: if({ maxFrames > 0 && frames:length() > maxFrames }, { maxFrames }, { frames:length() });
-		times count { (Int is i)
-			local DapFrame is f: frames:get(index: i);
-			local String is marker: if({ i == selectedFrameIdx }, { '*' }, { ' ' });
-			Output:line(" {{marker}}#{{i}} {{f:name}} at {{f:file}}:{{f:line}}");
+		local Int is fetchLevels: if({ maxFrames > 64 }, { maxFrames }, { 64 });
+		local Array of DapFrame is frames: client:stackTrace(threadId: tid, levels: fetchLevels);
+		if { detectedSourceDir == '' } then {
+			detectedSourceDir: DbgFormat:shared:detectSourceDir(frames: frames, explicitDir: explicitSourceDir);
 		}
-		if { frames:length() > count } then {
-			Output:line("  ... ({{frames:length() - count}} more frame(s))");
-		}
+		printBacktraceFrames(client: client, frames: frames, maxFrames: maxFrames, includeTopLocals: false);
 	}
 
 	local Function of Int is lastColonIndex(String is s){
@@ -95,22 +270,105 @@ Class is SpecDbg{
 		lines:add(item: line);
 	}
 
+	local Function is printTraceHit(DapClient is client, DapStopEvent is ev, Int is hitNum, Int is maxHits){
+		activeThreadId: ev:threadId;
+		local Int is levels: if({ detectedSourceDir == '' }, { 32 }, { 8 });
+		local Array of DapFrame is frames: client:stackTrace(threadId: ev:threadId, levels: levels);
+		local String is ts: DbgFormat:shared:currentTimestamp();
+		if { detectedSourceDir == '' } then {
+			detectedSourceDir: DbgFormat:shared:detectSourceDir(frames: frames, explicitDir: explicitSourceDir);
+			local String is appName: DbgFormat:shared:detectAppName(sourceDir: detectedSourceDir, programPath: runningFrom);
+			Output:line("SPECDBG: `{{appName}}` trace session (max {{maxHits}} hit(s)) at {{ts}}");
+			Output:line("Running From: `{{runningFrom}}`");
+			Output:line("Source Directory: `{{detectedSourceDir}}`");
+			if { breakCondition != '' } then {
+				Output:line("Condition: `{{breakCondition}}`");
+			}
+		}
+		Output:line('');
+		Output:line("Hit #{{hitNum}} on thread {{ev:threadId}} at {{ts}}");
+		if { frames:length() == 0 } then {
+			Output:line("Reason: {{ev:reason}}");
+			return;
+		}
+		local DapFrame is top: frames:get(index: 0);
+		local String is sym: DbgFormat:shared:demangleSymbol(rawName: top:name);
+		local String is fromLoc: DbgFormat:shared:formatFromLocation(frame: top, sourceDir: detectedSourceDir);
+		Output:line("From: `{{fromLoc}}`");
+		if { frames:length() > 1 } then {
+			local DapFrame is caller: frames:get(index: 1);
+			local String is callerSym: DbgFormat:shared:demangleSymbol(rawName: caller:name);
+			Output:line("Call: `{{sym}}` <- `{{callerSym}}`");
+		} else {
+			Output:line("Call: `{{sym}}`");
+		}
+		local Array of String is srcLines: DbgFormat:shared:formatSourceContext(filePath: top:file, line: top:line, radius: 1);
+		if { srcLines:length() > 0 } then {
+			Output:line('Source:');
+			times srcLines:length() { (Int is si)
+				Output:line(srcLines:get(index: si));
+			}
+		}
+		printFrameState(client: client, frameId: top:id);
+	}
+
+	local Function is runTraceLoop(DapClient is client, DapStopEvent is firstEv, Int is maxHits){
+		local DapStopEvent is ev: firstEv;
+		local Int is hitNum: 0;
+		while { hitNum < maxHits && ev:stopped } {
+			local Boolean is isCrash: ev:reason == 'signal' || ev:reason == 'exception';
+			if { isCrash } then {
+				if { hitNum > 0 } then { Output:line(''); }
+				printStopReport(client: client, ev: ev, includeBacktrace: true);
+				return;
+			}
+			hitNum: hitNum + 1;
+			printTraceHit(client: client, ev: ev, hitNum: hitNum, maxHits: maxHits);
+			if { hitNum < maxHits } then {
+				client:continueExec(threadId: ev:threadId);
+				ev: client:waitForStop(timeoutMs: waitTimeoutMs);
+			}
+		}
+		if { ev:exited } then {
+			Output:line('');
+			printStopReport(client: client, ev: ev, includeBacktrace: false);
+		} else {
+			if { !ev:stopped } then {
+				Output:line('');
+				Output:line("SPECDBG: trace finished after {{hitNum}} hit(s) (no further hits within timeout)");
+			}
+		}
+	}
+
 	local Function is applyAllBreakpoints(DapClient is client, Map of Array of Int is bpMap, Array of String is fnBreaks, Boolean is quiet){
 		local Array of String is files: bpMap:keys();
 		times files:length() { (Int is i)
 			local String is file: files:get(index: i);
 			local Array of Int is lines: bpMap:get(key: file, default: Array());
-			local Array of Int is verified: client:setBreakpoints(file: file, lines: lines);
+			local Array of Int is verified: client:setBreakpoints(file: file, lines: lines, condition: breakCondition);
 			if { !quiet } then {
 				Output:line("[bp] {{file}}: {{verified:length()}}/{{lines:length()}} verified");
 			}
 		}
 		if { fnBreaks:length() > 0 } then {
-			local Array of String is vFns: client:setFunctionBreakpoints(names: fnBreaks);
+			local Array of String is vFns: client:setFunctionBreakpoints(names: fnBreaks, condition: breakCondition);
 			if { !quiet } then {
 				Output:line("[bp-fn] {{vFns:length()}}/{{fnBreaks:length()}} verified");
 			}
 		}
+	}
+
+	local Function of String is formatThreadsList(DapClient is client, Boolean is captureOnly){
+		local Array of DapThread is tList: client:threads();
+		local Array of String is lines: Array();
+		times tList:length() { (Int is i)
+			local DapThread is th: tList:get(index: i);
+			local String is mark: if({ th:id == activeThreadId }, { '*' }, { ' ' });
+			local String is ln: " {{mark}}Thread #{{th:id}}: {{th:name}}";
+			lines:add(item: ln);
+			if { !captureOnly } then { Output:line(ln); }
+		}
+		return lines:join(separator: "\n");
 	}
 
 	local Function of String is runSingleCommand(
@@ -124,9 +382,12 @@ Class is SpecDbg{
 		if { cmd == '' } then { return ''; }
 		if { cmd == 'q' || cmd == 'quit' || cmd == 'exit' } then { return '__QUIT__'; }
 		if { cmd == 'help' || cmd == 'h' } then {
-			local String is helpTxt: 'Commands: b <file>:<line>, bf <sym>, c, n, s, o, bt [n], frame <n>, locals, p <expr>, regs, disas [sym], mem <addr> [n], raw <cmd>, q';
+			local String is helpTxt: 'Commands: b <file>:<line>, bf <sym>, c, n, s, o, bt [n], frame <n>, threads, locals, p <expr>, regs, disas [sym], mem <addr> [n], raw <cmd>, q';
 			if { !captureOnly } then { Output:line(helpTxt); }
 			return helpTxt;
+		}
+		if { cmd == 'threads' || cmd == 't' } then {
+			return formatThreadsList(client: client, captureOnly: captureOnly);
 		}
 		if { cmd == 'bt' || cmd:startsWith(prefix: 'bt ') } then {
 			local Int is lim: 30;
@@ -220,7 +481,7 @@ Class is SpecDbg{
 			if { cmd == 's' || cmd == 'step' } then { client:stepIn(threadId: activeThreadId); }
 			if { cmd == 'o' || cmd == 'out' } then { client:stepOut(threadId: activeThreadId); }
 			local DapStopEvent is ev: client:waitForStop(timeoutMs: waitTimeoutMs);
-			if { !captureOnly } then { printLocationAndLocals(client: client, ev: ev); }
+			if { !captureOnly } then { printStopReport(client: client, ev: ev, includeBacktrace: false); }
 			if { ev:exited } then { return '__QUIT__'; }
 			return ev:reason;
 		}
@@ -230,11 +491,16 @@ Class is SpecDbg{
 	}
 
 	local Function is emitJsonReport(DapClient is client, DapStopEvent is ev, Array of String is cmdOutputs){
-		local Array of DapFrame is frames: if({ ev:stopped }, { client:stackTrace(threadId: ev:threadId) }, { Array() });
+		local Int is fetchLevels: if({ defaultMaxFrames > 64 }, { defaultMaxFrames }, { 64 });
+		local Array of DapFrame is frames: if({ ev:stopped }, { client:stackTrace(threadId: ev:threadId, levels: fetchLevels) }, { Array() });
+		detectedSourceDir: DbgFormat:shared:detectSourceDir(frames: frames, explicitDir: explicitSourceDir);
+		local String is appName: DbgFormat:shared:detectAppName(sourceDir: detectedSourceDir, programPath: runningFrom);
+		local Int is topFrameId: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { -1 });
+		local String is desc: if({ ev:stopped }, { client:describeStop(ev: ev, topFrameId: topFrameId, frames: frames) }, { ev:description });
 		local Array of String is frameJsons: Array();
 		times frames:length() { (Int is i)
 			local DapFrame is f: frames:get(index: i);
-			frameJsons:add(item: "{\"index\":{{i}},\"name\":{{json:stringify(value: f:name)}},\"file\":{{json:stringify(value: f:file)}},\"line\":{{f:line}}}");
+			frameJsons:add(item: "{\"index\":{{i}},\"name\":{{json:stringify(value: f:name)}},\"symbol\":{{json:stringify(value: DbgFormat:shared:demangleSymbol(rawName: f:name))}},\"file\":{{json:stringify(value: f:file)}},\"relFile\":{{json:stringify(value: DbgFormat:shared:relativePath(baseDir: detectedSourceDir, targetPath: f:file))}},\"line\":{{f:line}},\"column\":{{f:column}}}");
 		}
 		local Array of String is localJsons: Array();
 		if { frames:length() > 0 } then {
@@ -251,7 +517,7 @@ Class is SpecDbg{
 		}
 		local String is stoppedStr: if({ ev:stopped }, { 'true' }, { 'false' });
 		local String is exitedStr: if({ ev:exited }, { 'true' }, { 'false' });
-		Output:line("{\"stop\":{\"stopped\":{{stoppedStr}},\"exited\":{{exitedStr}},\"reason\":{{json:stringify(value: ev:reason)}},\"exitCode\":{{ev:exitCode}},\"threadId\":{{ev:threadId}},\"description\":{{json:stringify(value: ev:description)}}},\"frames\":[{{frameJsons:join(separator: ',')}}],\"locals\":[{{localJsons:join(separator: ',')}}],\"commands\":[{{cmdJsons:join(separator: ',')}}],\"output\":{{json:stringify(value: client:lastOutput)}}}");
+		Output:line("{\"app\":{{json:stringify(value: appName)}},\"runningFrom\":{{json:stringify(value: runningFrom)}},\"sourceDir\":{{json:stringify(value: detectedSourceDir)}},\"stop\":{\"stopped\":{{stoppedStr}},\"exited\":{{exitedStr}},\"reason\":{{json:stringify(value: ev:reason)}},\"exitCode\":{{ev:exitCode}},\"threadId\":{{ev:threadId}},\"description\":{{json:stringify(value: desc)}}},\"frames\":[{{frameJsons:join(separator: ',')}}],\"locals\":[{{localJsons:join(separator: ',')}}],\"commands\":[{{cmdJsons:join(separator: ',')}}],\"output\":{{json:stringify(value: client:lastOutput)}}}");
 	}
 
 	local Function is runRepl(DapClient is client, Map of Array of Int is bpMap, Array of String is fnBreaks){
@@ -279,6 +545,7 @@ Class is SpecDbg{
 		}
 
 		local String is program: pos:get(index: 0);
+		runningFrom: DbgFormat:shared:resolveProgramPath(programPath: program);
 		local Array of String is targetArgs: Array();
 		range 1 pos:length() { (Int is pi)
 			targetArgs:add(item: pos:get(index: pi));
@@ -286,8 +553,17 @@ Class is SpecDbg{
 
 		local String is gdbPath: cli:getString(name: 'gdb', default: DbgStrings:DEFAULT_GDB);
 		local Boolean is jsonMode: cli:getBool(name: 'json');
-		local Boolean is batchMode: jsonMode || cli:getBool(name: 'batch');
+		local Array of String is rawTraces: cli:getList(name: 'trace');
+		local Array of String is traceFns: cli:getList(name: 'trace-fn');
+		local Boolean is traceMode: rawTraces:length() > 0 || traceFns:length() > 0;
+		local Int is maxHits: cli:getInt(name: 'hits', default: if({ traceMode }, { 10 }, { 1 }));
+		if { maxHits <= 0 } then { maxHits: 1; }
+		local Boolean is batchMode: jsonMode || traceMode || maxHits > 1 || cli:getBool(name: 'batch');
 		local Boolean is stopAtEntry: cli:getBool(name: 'stop-at-entry');
+		explicitSourceDir: cli:getString(name: 'source-dir');
+		breakCondition: cli:getString(name: 'when');
+		defaultMaxFrames: cli:getInt(name: 'max-frames', default: 30);
+		if { defaultMaxFrames <= 0 } then { defaultMaxFrames: 30; }
 		waitTimeoutMs: cli:getInt(name: 'timeout', default: 10000);
 		if { waitTimeoutMs <= 0 } then { waitTimeoutMs: 10000; }
 
@@ -296,7 +572,13 @@ Class is SpecDbg{
 		times rawBreaks:length() { (Int is bi)
 			addBreakpointSpec(bpMap: bpMap, spec: rawBreaks:get(index: bi):trim());
 		}
+		times rawTraces:length() { (Int is ti)
+			addBreakpointSpec(bpMap: bpMap, spec: rawTraces:get(index: ti):trim());
+		}
 		local Array of String is fnBreaks: cli:getList(name: 'break-fn');
+		times traceFns:length() { (Int is tfi)
+			fnBreaks:add(item: traceFns:get(index: tfi):trim());
+		}
 		local Array of String is exCmds: cli:getList(name: 'ex');
 
 		local DapClient is client: ();
@@ -311,7 +593,7 @@ Class is SpecDbg{
 		}
 
 		client:launch(program: program, args: targetArgs, stopAtEntry: stopAtEntry);
-		applyAllBreakpoints(client: client, bpMap: bpMap, fnBreaks: fnBreaks, quiet: jsonMode);
+		applyAllBreakpoints(client: client, bpMap: bpMap, fnBreaks: fnBreaks, quiet: jsonMode || traceMode);
 		client:configurationDone();
 
 		local DapStopEvent is ev: client:waitForStop(timeoutMs: waitTimeoutMs);
@@ -330,23 +612,25 @@ Class is SpecDbg{
 			return;
 		}
 
-		printLocationAndLocals(client: client, ev: ev);
+		if { (traceMode || maxHits > 1) && exCmds:length() == 0 } then {
+			runTraceLoop(client: client, firstEv: ev, maxHits: maxHits);
+			client:close();
+			return;
+		}
+
+		local Boolean is showAutoBt: (batchMode || ev:exited) && exCmds:length() == 0;
+		printStopReport(client: client, ev: ev, includeBacktrace: showAutoBt);
 
 		if { batchMode || ev:exited } then {
-			if { ev:stopped } then {
-				if { exCmds:length() > 0 } then {
-					times exCmds:length() { (Int is ei)
-						local String is cmdStr: exCmds:get(index: ei);
-						Output:line("({{cmdStr}})");
-						local String is res: runSingleCommand(client: client, bpMap: bpMap, fnBreaks: fnBreaks, rawCmd: cmdStr, captureOnly: false);
-						if { res == '__QUIT__' } then {
-							client:close();
-							return;
-						}
+			if { ev:stopped && exCmds:length() > 0 } then {
+				times exCmds:length() { (Int is ei)
+					local String is cmdStr: exCmds:get(index: ei);
+					Output:line("({{cmdStr}})");
+					local String is res: runSingleCommand(client: client, bpMap: bpMap, fnBreaks: fnBreaks, rawCmd: cmdStr, captureOnly: false);
+					if { res == '__QUIT__' } then {
+						client:close();
+						return;
 					}
-				} else {
-					Output:line('--- backtrace ---');
-					printBacktrace(client: client, threadId: ev:threadId);
 				}
 			}
 			if { client:lastOutput != '' } then {

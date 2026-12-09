@@ -765,6 +765,7 @@ Class is ExprParser{
 
 		while { !parser:checkPunct(p: Punctuation:BLOCK_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') } {
 			local Int is stmtLine: parser:peek():getLine();
+			local Int is stmtCol: parser:peek():getCol();
 			if { !parser:checkKeyword(kw: Keyword:RETURN) && !parser:checkKeyword(kw: Keyword:LOCAL) && !parser:checkKeyword(kw: Keyword:AS) } then {
 				local Expression is expr: parseExpression();
 				local Boolean is blockTerm: exprEndsWithBlock(e: expr);
@@ -773,17 +774,17 @@ Class is ExprParser{
 					local Expression is val: parseExpression();
 					parser:matchPunct(p: Punctuation:TERMINATOR);
 					local Statement is s: Statement:Assign(assignTarget: expr, assignValue: val);
-					s:setLine(line: stmtLine);
+					s:setLine(line: stmtLine, col: stmtCol);
 					body:push(item: s);
 				} else {
 					if { parser:checkPunct(p: Punctuation:BLOCK_CLOSE) } then {
 						if { isValueYieldingBlockCall(e: expr) } then {
 							local Statement is retS: Statement:Return(returnExpr: expr, hasReturnExpr: true);
-							retS:setLine(line: stmtLine);
+							retS:setLine(line: stmtLine, col: stmtCol);
 							body:push(item: retS);
 						} else {
 							local Statement is exprS: Statement:Expr(exprStmt: expr);
-							exprS:setLine(line: stmtLine);
+							exprS:setLine(line: stmtLine, col: stmtCol);
 							body:push(item: exprS);
 						}
 					} else {
@@ -795,7 +796,7 @@ Class is ExprParser{
 							parser:matchPunct(p: Punctuation:TERMINATOR);
 						}
 						local Statement is exprS: Statement:Expr(exprStmt: expr);
-						exprS:setLine(line: stmtLine);
+						exprS:setLine(line: stmtLine, col: stmtCol);
 						body:push(item: exprS);
 					}
 				}

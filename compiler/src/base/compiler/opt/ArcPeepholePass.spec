@@ -184,15 +184,18 @@ Class of SpecOptimizer is ArcPeepholePass{
 
 		local [IrInst] is newInsts: [];
 		local [Int] is newLines: [];
+		local [Int] is newCols: [];
 		i: 0;
 		while { i < n } {
 			if { !drop:get(index: i) } then {
 				newInsts:push(item: blk:insts:get(index: i));
 				newLines:push(item: blk:instLines:get(index: i));
+				newCols:push(item: blk:instCols:get(index: i));
 			}
 			i++;
 		}
 		blk:insts: newInsts;
 		blk:instLines: newLines;
+		blk:instCols: newCols;
 	}
 }

@@ -336,6 +336,7 @@ Class of SpecOptimizer is DevirtPass{
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local [IrInst] is newInsts: [];
 			local [Int] is newLines: [];
+			local [Int] is newCols: [];
 			local Int is ii: 0;
 			while { ii < blk:insts:length() } {
 				local IrInst is inst: blk:insts:get(index: ii);
@@ -356,11 +357,13 @@ Class of SpecOptimizer is DevirtPass{
 				if { !drop } then {
 					newInsts:push(item: inst);
 					newLines:push(item: blk:instLines:get(index: ii));
+					newCols:push(item: blk:instCols:get(index: ii));
 				}
 				ii++;
 			}
 			blk:insts: newInsts;
 			blk:instLines: newLines;
+			blk:instCols: newCols;
 			bi++;
 		}
 	}
@@ -391,6 +394,7 @@ Class of SpecOptimizer is DevirtPass{
 				local IrBlock is blk: fn:blocks:get(index: bi);
 				local [IrInst] is newInsts: [];
 				local [Int] is newLines: [];
+				local [Int] is newCols: [];
 				local Int is ii: 0;
 				while { ii < blk:insts:length() } {
 					local IrInst is inst: blk:insts:get(index: ii);
@@ -411,11 +415,13 @@ Class of SpecOptimizer is DevirtPass{
 					} else {
 						newInsts:push(item: inst);
 						newLines:push(item: blk:instLines:get(index: ii));
+						newCols:push(item: blk:instCols:get(index: ii));
 					}
 					ii++;
 				}
 				blk:insts: newInsts;
 				blk:instLines: newLines;
+				blk:instCols: newCols;
 				bi++;
 			}
 		}

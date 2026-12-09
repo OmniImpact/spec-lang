@@ -9,7 +9,10 @@ Class of SpecUnitTest is TestSpecDbg{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
-		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable, SpecValueFormatter]]
+		['base', 'tooling', 'debug', [
+			DapClient, DapFrame, DapInstruction, DapMemoryBlock, DapStopEvent,
+			DapThread, DapVariable, DebugSessionCoordinator, SpecValueFormatter
+		]]
 	];
 
 	replace [Str] is testGroup: ['utilities', 'specdbg'];
@@ -131,6 +134,69 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(jsonOut:contains(needle: '"stopped":true'));
 		Assert:isTrue(jsonOut:contains(needle: '"frames":['));
 		Assert:isTrue(jsonOut:contains(needle: '"42"'));
+	}
+
+	## Verifies DWARF column decoding, threads(), readMemory(), and disassemble() on DapClient.
+	Function is testDapThreadsMemoryDisassembleAndColumn(){
+		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
+		local String is targetBin: '/tmp/specdbg_ide_target';
+		local Int is rc: Process:execute(
+			command: 'bin/spec',
+			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+		);
+		Assert:areEqualInt(0, rc);
+
+		local DapClient is client: ();
+		Assert:isTrue(client:start(gdbPath: 'gdb'));
+		Assert:isTrue(client:initialize());
+		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
+		Assert:isTrue(client:setBreakpoints(file: targetSrc, lines: Array([15])):length() >= 1);
+		Assert:isTrue(client:configurationDone());
+
+		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 8000);
+		Assert:isTrue(stop1:stopped);
+		local Array of DapFrame is frames: client:stackTrace(threadId: stop1:threadId);
+		Assert:isTrue(frames:length() >= 1);
+		local DapFrame is top: frames:get(index: 0);
+		Assert:areEqualInt(15, top:line);
+		Assert:isTrue(top:column > 1);
+		Assert:isTrue(top:pc != '');
+
+		local Array of DapThread is tList: client:threads();
+		Assert:isTrue(tList:length() >= 1);
+
+		local DapMemoryBlock is mem: client:readMemory(memoryReference: top:pc, count: 16);
+		Assert:isTrue(mem:dataBase64 != '');
+
+		local Array of DapInstruction is insns: client:disassemble(memoryReference: top:pc, instructionCount: 4);
+		Assert:isTrue(insns:length() >= 1);
+		client:close();
+	}
+
+	## Verifies background-threaded CIMV DebugSessionCoordinator emits stop state without blocking caller.
+	Function is testDebugSessionCoordinatorAsync(){
+		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
+		local String is targetBin: '/tmp/specdbg_coord_target';
+		local Int is rc: Process:execute(
+			command: 'bin/spec',
+			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+		);
+		Assert:areEqualInt(0, rc);
+
+		local DebugSessionCoordinator is coord: ();
+		Assert:isTrue(coord:launch(program: targetBin, args: Array(), stopAtEntry: true));
+		local Int is tries: 0;
+		while { tries < 200 && !coord:state():stopped:current() && !coord:state():exited:current() } {
+			coord:poll();
+			if { !coord:state():stopped:current() } then {
+				Process:sleep(milliseconds: 25);
+			}
+			tries: tries + 1;
+		}
+		Assert:isTrue(coord:state():stopped:current());
+		Assert:isTrue(coord:state():frames:current():length() >= 1);
+		Assert:isTrue(coord:state():threads:current():length() >= 1);
+		coord:close();
 	}
 
 	local Function of String is runSpecDbg(Array of String is args){

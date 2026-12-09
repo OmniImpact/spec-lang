@@ -11,8 +11,12 @@ bin/specbuild utilities/specdbg/specdbg.json
 ## Usage
 
 ```bash
-# Non-interactive crash backtrace + locals (forwards target args)
+# Non-interactive crash backtrace + source + args/locals (forwards target args)
 bin/specdbg --batch ./bin/specedit README.md
+
+# Non-stopping multi-hit tracepoints (logs each hit + args/locals and auto-continues)
+bin/specdbg --trace path/to/File.spec:42 --hits 5 /tmp/app_dbg
+bin/specdbg --trace-fn MyClass_myMethod --when "idx == 0" --hits 5 /tmp/app_dbg
 
 # Scripted batch commands (like gdb -batch -ex ...)
 bin/specdbg --batch --break-fn spec_panic -e "bt 20" -e "frame 1" -e "locals" -e "regs" /tmp/app_dbg
@@ -29,8 +33,9 @@ bin/specdbg --break path/to/File.spec:15 /tmp/app_dbg
 - `b <file>:<line>` — set a source line breakpoint
 - `bf <symbol>` — set a function/symbol breakpoint
 - `c` / `n` / `s` / `o` — continue, next (step over), step (step into), out (step out)
-- `bt [limit]` — print call stack backtrace
+- `bt [limit]` — print class-nested call stack backtrace
 - `frame <n>` / `f <n>` — select frame `#n` for `locals`, `p`, `regs`, `disas`
+- `threads` / `t` — list active OS threads
 - `locals` — print Spec-formatted locals (hiding `_`-prefixed compiler internals)
 - `p <expr>` — evaluate an expression in the selected frame
 - `regs` — print CPU registers for the selected frame

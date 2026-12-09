@@ -35,11 +35,13 @@ Class is SpecValueFormatter{
 		return hidden;
 	}
 
-	## Strips leading `volatile ` / `const ` qualifiers from a GDB DWARF type string.
+	## Strips leading `type = `, `volatile `, `const `, and `struct ` qualifiers from a GDB DWARF type string.
 	Function of String is cleanType(String is rawType){
 		local String is t: rawType:trim();
+		if { t:startsWith(prefix: 'type = ') } then { t: t:substring(start: 7, end: t:length()):trim(); }
 		if { t:startsWith(prefix: 'volatile ') } then { t: t:substring(start: 9, end: t:length()):trim(); }
 		if { t:startsWith(prefix: 'const ') } then { t: t:substring(start: 6, end: t:length()):trim(); }
+		if { t:startsWith(prefix: 'struct ') } then { t: t:substring(start: 7, end: t:length()):trim(); }
 		return t;
 	}
 
@@ -53,6 +55,18 @@ Class is SpecValueFormatter{
 			{ t:startsWith(prefix: 'SpecClosure') }: { 'Function' },
 			else: { '' }
 		]);
+	}
+
+	## Extracts a clean Spec class name from a GDB DWARF pointer type (e.g. `type = struct Material *` -> `Material`), or `''`.
+	Function of String is structNameForType(String is typeName){
+		local String is t: cleanType(rawType: typeName);
+		if { !t:endsWith(suffix: '*') } then { return ''; }
+		t: t:substring(start: 0, end: t:length() - 1):trim();
+		if { t == '' || t == 'void' || t == 'char' } then { return ''; }
+		if { t:startsWith(prefix: 'SpecBuf') || t:startsWith(prefix: 'SpecArray') || t:startsWith(prefix: 'SpecMap') || t:startsWith(prefix: 'SpecClosure') } then {
+			return '';
+		}
+		return t;
 	}
 
 	## Extracts the quoted string literal from a GDB `char*` evaluation result (e.g. `0x5555 "hello"` -> `"hello"`).
