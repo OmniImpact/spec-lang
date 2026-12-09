@@ -233,7 +233,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 				syncSnapshot(samples: points, hits: totalHits, timestampMs: clockMs());
 				onFinish();
 			},
-			onError: local Function of Boolean(SpecError is _err){ false }
+			onError: local Function of Boolean(SpecError is err){ false }
 		);
 	}
 }

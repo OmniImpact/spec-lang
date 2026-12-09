@@ -13,8 +13,8 @@ Class is CleoWeather{
 
 	## Parses CLI flags (`--state`, `--city`) and runs the selection and forecast flow.
 	##
-	## @param _args: Raw process argument map (parsed via [Cli]).
-	replace Function is init(Map of String is _args){
+	## @param args: Raw process argument map (parsed via [Cli]).
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local WeatherCoordinator is coord: ();
 		local CleoSelectorView is selector: (coord: coord);

@@ -82,7 +82,7 @@ Class is CleoForecastView{
 				}
 				ui:finish();
 			},
-			onError: local Function of Boolean(SpecError is _err){ false }
+			onError: local Function of Boolean(SpecError is err){ false }
 		);
 	}
 }

@@ -1,21 +1,26 @@
-## Minimal greeting application demonstrating CLI arguments and utility delegation.
-Class is HelloWorld{
+#! Package helloworld
+#! Minimal CLI entry point for HelloWorld.
 
-	local Str is greeting: 'Hello';
+## Minimal greeting application demonstrating CLI arguments and package namespaces.
+Class is HelloWorld{
+	replace [String] is namespace: ['helloworld'];
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', Map],
 		['base', 'sys', as Output()],
-		[Greeter]
+		['helloworld', Greeter]
 	];
 
-	## Entry point; reads optional [args] `'name'` and prints the formatted greeting.
+	local Str is greeting: 'Hello';
+
+	## Parses CLI flags (`--name`) and prints the formatted greeting.
+	##
+	## @param args: Raw process argument map (parsed via [Cli]).
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local String is name: cli:getString(name: 'name', default: 'User');
 		local Greeter is greeter: ();
 		line(greeter:greet(greeting: greeting, name: name));
 	}
-
 }

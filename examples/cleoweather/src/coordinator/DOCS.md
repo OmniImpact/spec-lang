@@ -29,7 +29,7 @@ ThreadScope:open(
 		coord:fetchAndApply(scope: scope);
 		local Array of ForecastRow is rows: coord:forecastRows();
 	},
-	onError: local Function of Boolean(SpecError is _err){ false }
+	onError: local Function of Boolean(SpecError is err){ false }
 );
 ```
 <!-- @end -->

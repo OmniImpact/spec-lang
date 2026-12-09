@@ -162,8 +162,10 @@ Class of SpecUnitTest is TestCleoWeather{
 		Assert:isTrue(missingCalled);
 
 		local WeatherCoordinator is coord: ();
-		local CleoSelectorView is _sel: (coord: coord);
-		local CleoForecastView is _fc: (coord: coord);
+		local CleoSelectorView is sel: (coord: coord);
+		local CleoForecastView is fc: (coord: coord);
+		Assert:isTrue(sel:coord:hasStates());
+		Assert:isTrue(fc:coord:hasStates());
 
 		# Both state and city provided: skips both interactive prompts
 		local Int is sCount: 0;

@@ -48,7 +48,7 @@ Class is LocationLoader{
 				root: v;
 				ok: true;
 			},
-			Result:Err: local Function of Void(SpecError of JsonError is _e){ }
+			Result:Err: local Function of Void(SpecError of JsonError is err){ }
 		]
 		if { !ok } then { return out; }
 

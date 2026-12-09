@@ -1,11 +1,13 @@
 #! specunit: suite
+#! Unit tests for [Greeter] and [HelloWorld].
 
 Class of SpecUnitTest is TestHelloWorld{
+	replace [String] is namespace: ['helloworld', 'tests'];
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		[Greeter]
+		['helloworld', Greeter]
 	];
 
 	replace [Str] is testGroup: ['examples', 'helloworld'];
@@ -15,6 +17,7 @@ Class of SpecUnitTest is TestHelloWorld{
 		local Greeter is g: ();
 		Assert:areEqualString('Hello World', g:greet(greeting: 'Hello', name: 'World'));
 		Assert:areEqualString('Hi User', g:greet(greeting: 'Hi', name: 'User'));
+		Assert:areEqualString('Hello ', g:greet(greeting: 'Hello', name: ''));
+		Assert:areEqualString('Hola Spec 🚀', g:greet(greeting: 'Hola', name: 'Spec 🚀'));
 	}
-
 }

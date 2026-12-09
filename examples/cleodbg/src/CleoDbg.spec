@@ -17,8 +17,8 @@ Class is CleoDbg{
 	## Parses CLI flags, starts a DAP debugging session, renders the initial snapshot,
 	## and enters the interactive REPL unless `--batch` is set.
 	##
-	## @param _args: Raw process argument map (parsed via [Cli]).
-	replace Function is init(Map of String is _args){
+	## @param args: Raw process argument map (parsed via [Cli]).
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local Array of String is pos: cli:positionals();
 		if { pos:length() == 0 } then {

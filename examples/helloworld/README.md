@@ -1,11 +1,33 @@
-# HelloWorld
+# HelloWorld (`examples/helloworld`)
 
-Minimal Spec CLI application demonstrating package namespaces, `merge [[String]] is using:`, `base:cli:Cli`, `base:sys:Output`, and `specunit` testing.
+Minimal Spec CLI application demonstrating package namespaces, `merge [[String]] is using:`, `base:cli:Cli`, `base:sys:Output`, string interpolation, and `specunit` testing.
 
-## Build, Run & Test
+## Build & Test
 
 ```bash
 bin/specbuild examples/helloworld/helloworld.json
+bin/specunit -t examples/helloworld/tests
+bin/speclint -t examples/helloworld/src -t examples/helloworld/tests
+```
+
+## Usage & CLI Options
+
+```bash
+helloworld [options]
+```
+
+| Flag | Argument | Default | Description |
+|---|---|---|---|
+| `-n`, `--name` | `name` | `User` | Name to greet |
+| `-h`, `--help` | — | — | Show CLI usage and options |
+
+### Examples
+
+```bash
+# Default greeting ("Hello User")
+bin/helloworld
+
+# Custom name
 bin/helloworld --name=Spec
-bin/specunit --spec=bin/spec --tests=examples/helloworld/tests
+bin/helloworld -n Alice
 ```

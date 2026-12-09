@@ -105,13 +105,14 @@ Class of SpecUnitTest is TestCleoPi{
 
 	Function is testCoordinatorParallelRunAndDashboard(){
 		local CleoPiCoordinator is coord: (threads: 2, points: 50000, refreshMs: 1, gridWidth: 10, gridHeight: 10);
-		local CleoDashboard is _dashboard: (coord: coord);
+		local CleoDashboard is dashboard: (coord: coord);
 
 		local Array of Boolean is flags: Array([false, false]);
 		coord:run(
-			onStart: local Function(ThreadScope is _scope){ flags:set(index: 0, item: true); },
+			onStart: local Function(ThreadScope is scope){ flags:set(index: 0, item: true); },
 			onFinish: local Function(){ flags:set(index: 1, item: true); }
 		);
+		dashboard:sync();
 
 		Assert:isTrue(flags:get(index: 0, default: false));
 		Assert:isTrue(flags:get(index: 1, default: false));

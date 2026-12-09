@@ -15,8 +15,8 @@ Class is CleoPi{
 	## Parses CLI flags (`threads`, `points`, `refresh`), initializes the coordinator
 	## and dashboard, and executes the parallel Monte Carlo benchmark.
 	##
-	## @param _args: Raw process argument map (parsed via [Cli]).
-	replace Function is init(Map of String is _args){
+	## @param args: Raw process argument map (parsed via [Cli]).
+	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 		local CleoPiCoordinator is coord: (
 			threads: cli:getInt(name: 'threads', default: CleoPiConstants:DEFAULT_THREADS),
