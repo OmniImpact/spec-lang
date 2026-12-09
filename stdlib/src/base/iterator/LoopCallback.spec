@@ -3,7 +3,7 @@
 
 ## Callback interface invoked when a [Loop] finishes execution via [LoopControl].
 
-Class is LoopCallback{
+Interface is LoopCallback{
 	replace [String] is namespace: ['base', 'iterator'];
 
 	replace [[String]] is using: [

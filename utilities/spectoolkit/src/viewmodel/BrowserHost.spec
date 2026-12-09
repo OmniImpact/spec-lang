@@ -1,7 +1,7 @@
 #! Package spectoolkit:viewmodel
 #! Interface contract implemented by the browser view to handle imperative host callbacks from [BrowserViewModel].
 
-Class is BrowserHost{
+Interface is BrowserHost{
 	replace [String] is namespace: ['spectoolkit', 'viewmodel'];
 
 	merge [[String]] is using: [
@@ -36,4 +36,18 @@ Class is BrowserHost{
 
 	## Signals background worker threads to exit on shutdown.
 	Function is onShutdown();
+}
+
+Class of BrowserHost is NoOpBrowserHost{
+	replace [String] is namespace: ['spectoolkit', 'viewmodel'];
+
+	replace Function is onTreeUpdated(Array of TreeNode is _roots){}
+	replace Function is onSearchUpdated(Array of SearchHit is _hits, Boolean is _hasQuery){}
+	replace Function is onRecentUpdated(Array of String is _dirs){}
+	replace Function is onScrollToAnchor(String is _anchor){}
+	replace Function is onTabsChanged(Array of DocTabState is _tabs, Int is _selectIdx){}
+	replace Function is onTabTitleChanged(Int is _tabIdx, String is _title){}
+	replace Function is onTabScrollToAnchor(Int is _tabIdx, String is _anchor){}
+	replace Function is onRedraw(){}
+	replace Function is onShutdown(){}
 }

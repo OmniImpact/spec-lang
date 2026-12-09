@@ -3,7 +3,7 @@
 
 ## Callback interface for handling interactive user console input from [Input:prompt].
 
-Class is InputHandler{
+Interface is InputHandler{
 	replace [String] is namespace: ['base', 'sys'];
 
 	## Invoked when a line of user input is received.

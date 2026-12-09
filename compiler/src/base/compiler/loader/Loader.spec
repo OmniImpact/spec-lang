@@ -861,10 +861,35 @@ Class is Loader{
 						}
 					}
 				} else {
-					if { c:baseClass != 'Enum' && c:baseClasses:length() == 0 } then {
+					if { c:baseClass != 'Enum' } then {
 						local String is impParent: if({ c:declKind == 'Interface' || c:declKind == 'Partial' }, { c:declKind }, { 'Class' });
 						if { c:name != impParent } then {
-							c:withBaseClasses(name: c:name, baseClasses: [impParent], members: c:members);
+							if { c:baseClasses:length() == 0 } then {
+								c:withBaseClasses(name: c:name, baseClasses: [impParent], members: c:members);
+							} else {
+								if { impParent == 'Class' || impParent == 'Partial' } then {
+									local Boolean is allContractsOnly: true;
+									local Boolean is alreadyHasImp: false;
+									local [String] is nb: [];
+									times c:baseClasses:length() { (Int is bi)
+										local String is bn: c:baseClasses:get(index: bi);
+										nb:push(item: bn);
+										if { bn == impParent } then { alreadyHasImp: true; }
+										local ClassInfo is pc: :findLoadedClass(name: bn);
+										if { pc:name == '' } then {
+											allContractsOnly: false;
+										} else {
+											if { pc:declKind != 'Interface' } then {
+												allContractsOnly: false;
+											}
+										}
+									}
+									if { !alreadyHasImp && allContractsOnly } then {
+										nb:push(item: impParent);
+										c:withBaseClasses(name: c:name, baseClasses: nb, members: c:members);
+									}
+								}
+							}
 						}
 					}
 				}

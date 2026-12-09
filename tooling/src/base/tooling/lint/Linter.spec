@@ -10,9 +10,10 @@ Class is Linter{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'iterator'],
 		['base', 'sys', as Output()],
+		['base', 'tooling', 'analysis', WorkspaceIndex],
 		['base', 'tooling', 'lint', [LintIssue, LintFix, LintRule, LintFixFileResult, FixApplier, as FixApplier(), LintOverrideFilter]],
 		['base', 'tooling', 'lint', 'rules'],
-		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule]]
+		['base', 'tooling', 'lint', 'rules', [TabIndentationRule, TrailingWhitespaceRule, BraceAlignmentRule, LoopConstructionRule, GetStringDefaultRule, MathRandomRule, EncourageAsConditionalRule, EncourageAsLoopsRule, EncourageInfixNotationRule, BracketIndentationRule, BlankLinesRule, UnnecessarySelfColonRule, InitShorthandRule, PreferShorthandInitializerRule, UnusedUsingRule, HeldErrorStateRule, TemplateStringRule, MergeUsingRule, CompactUsingRule, NarrowingCastRule, AutoInitRule, BareInterfaceMethodRule, StitchEmitterBindRule, PreferCompositionRule, LockWithoutDeferRule, MissingDeferFreeRule, LoopStringConcatRule, IgnoredErrorCallbackRule, BooleanReturnIfRule, LineLengthRule, MissingDestroyRule, UncheckedPtrDerefRule, UnjoinedThreadScopeRule, SharedMutableCaptureRule, LoopAllocationRule, RepeatedMapLookupRule, DeepNestingRule, LongMethodRule, UnusedLocalRule, PreferResultTryRule, DiscardedResultRule, PreferResultOverCallbackRule, RaiseErrorForControlFlowRule, UnawaitedFallibleTaskRule, AbstractClassHeaderRule, InterfaceParentRule, UnimplementedAbstractRule]]
 	];
 
 	## Registered lint rules discovered via reflection or fallback.
@@ -119,6 +120,9 @@ Class is Linter{
 		rules:push(item: PreferResultOverCallbackRule());
 		rules:push(item: RaiseErrorForControlFlowRule());
 		rules:push(item: UnawaitedFallibleTaskRule());
+		rules:push(item: AbstractClassHeaderRule());
+		rules:push(item: InterfaceParentRule());
+		rules:push(item: UnimplementedAbstractRule());
 	}
 
 	## Adds a custom rule to the linter.
@@ -134,6 +138,11 @@ Class is Linter{
 	## @param program: Parsed [ProgramNode] AST.
 	## @return: List of [LintIssue] items.
 	Function of [LintIssue] is lint(String is source, ProgramNode is program){
+		return lintWithIndex(source: source, program: program, index: WorkspaceIndex());
+	}
+
+	## Analyzes [source] and [program] with cross-file [index] context.
+	Function of [LintIssue] is lintWithIndex(String is source, ProgramNode is program, WorkspaceIndex is index){
 		local [LintIssue] is issues: [];
 
 		# 1. Source-level checks across registered rules
@@ -141,15 +150,7 @@ Class is Linter{
 			local LintRule is rule: rules:get(index: ri);
 			local Int is beforeCount: issues:length();
 			rule:checkSource(source: source, issues: issues);
-			local String is rid: rule:id();
-			local String is rname: rule:displayName();
-			local Int is k: beforeCount;
-			while { k < issues:length() } {
-				local LintIssue is iss: issues:get(index: k);
-				if { iss:ruleId == '' } then { iss:ruleId: rid; }
-				if { iss:ruleName == '' } then { iss:ruleName: rname; }
-				k: k + 1;
-			}
+			stampIssues(issues: issues, from: beforeCount, rule: rule);
 		}
 
 		# 2. AST-level checks across registered rules
@@ -157,22 +158,34 @@ Class is Linter{
 			local LintRule is rule: rules:get(index: ri);
 			local Int is beforeCount: issues:length();
 			rule:checkProgram(program: program, issues: issues);
-			local String is rid: rule:id();
-			local String is rname: rule:displayName();
-			local Int is k: beforeCount;
-			while { k < issues:length() } {
-				local LintIssue is iss: issues:get(index: k);
-				if { iss:ruleId == '' } then { iss:ruleId: rid; }
-				if { iss:ruleName == '' } then { iss:ruleName: rname; }
-				k: k + 1;
+			if { !index:isEmpty() } then {
+				rule:checkProgramWithIndex(program: program, index: index, issues: issues);
 			}
+			stampIssues(issues: issues, from: beforeCount, rule: rule);
 		}
 
 		return LintOverrideFilter():filter(source: source, program: program, issues: issues);
 	}
 
+	local Function is stampIssues([LintIssue] is issues, Int is from, LintRule is rule){
+		local String is rid: rule:id();
+		local String is rname: rule:displayName();
+		local Int is k: from;
+		while { k < issues:length() } {
+			local LintIssue is iss: issues:get(index: k);
+			if { iss:ruleId == '' } then { iss:ruleId: rid; }
+			if { iss:ruleName == '' } then { iss:ruleName: rname; }
+			k: k + 1;
+		}
+	}
+
 	## Collects structured [LintFix]es from all fixable rules (optionally filtered by [ruleFilter]).
 	Function of [LintFix] is collectFixes(String is source, ProgramNode is program, String is ruleFilter: ''){
+		return collectFixesWithIndex(source: source, program: program, index: WorkspaceIndex(), ruleFilter: ruleFilter);
+	}
+
+	## Collects structured [LintFix]es with cross-file [index] context.
+	Function of [LintFix] is collectFixesWithIndex(String is source, ProgramNode is program, WorkspaceIndex is index, String is ruleFilter: ''){
 		local [LintFix] is fixes: [];
 		local LintOverrideFilter is overrideFilter: ();
 		times rules:length() { (Int is ri)
@@ -182,13 +195,20 @@ Class is Linter{
 			local [LintIssue] is ruleIssues: [];
 			rule:checkSource(source: source, issues: ruleIssues);
 			rule:checkProgram(program: program, issues: ruleIssues);
+			if { !index:isEmpty() } then {
+				rule:checkProgramWithIndex(program: program, index: index, issues: ruleIssues);
+			}
 			local String is rid: rule:id();
 			times ruleIssues:length() { (Int is ki)
 				if { ruleIssues:get(index: ki):ruleId == '' } then { ruleIssues:get(index: ki):ruleId: rid; }
 			}
 			ruleIssues: overrideFilter:filter(source: source, program: program, issues: ruleIssues);
 			if { ruleIssues:length() > 0 } then {
-				local [LintFix] is produced: rule:collectFixes(source: source, program: program, issues: ruleIssues);
+				local [LintFix] is produced: if({ index:isEmpty() }, {
+					rule:collectFixes(source: source, program: program, issues: ruleIssues)
+				}, {
+					rule:collectFixesWithIndex(source: source, program: program, index: index, issues: ruleIssues)
+				});
 				times produced:length() { (Int is fi)
 					local LintFix is f: produced:get(index: fi);
 					if { f:ruleId == '' } then { f:ruleId: rid; }
@@ -202,6 +222,18 @@ Class is Linter{
 	## Computes non-overlapping fixes and a unified [Patch] for [source].
 	Function of LintFixFileResult is fixSource(String is path, String is source, ProgramNode is program, String is ruleFilter: ''){
 		local [LintFix] is fixes: collectFixes(source: source, program: program, ruleFilter: ruleFilter);
+		return FixApplier():applyFixes(path: path, source: source, fixes: fixes);
+	}
+
+	## Computes non-overlapping fixes and a unified [Patch] for [source] using [index].
+	Function of LintFixFileResult is fixSourceWithIndex(
+		String is path,
+		String is source,
+		ProgramNode is program,
+		WorkspaceIndex is index,
+		String is ruleFilter: ''
+	){
+		local [LintFix] is fixes: collectFixesWithIndex(source: source, program: program, index: index, ruleFilter: ruleFilter);
 		return FixApplier():applyFixes(path: path, source: source, fixes: fixes);
 	}
 

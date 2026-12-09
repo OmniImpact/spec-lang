@@ -1,7 +1,7 @@
 #! Package specedit:viewmodel
 #! Slim interface contract implemented by the editor view shell for low-level buffer/chrome operations.
 
-Class is EditorHost{
+Interface is EditorHost{
 	replace [String] is namespace: ['specedit', 'viewmodel'];
 
 	merge [[String]] is using: [
@@ -59,4 +59,36 @@ Class is EditorHost{
 	Function of Boolean is canRedo();
 	Function of Boolean is canCopy();
 	Function of Boolean is canPaste();
+}
+
+Class of EditorHost is NoOpEditorHost{
+	replace [String] is namespace: ['specedit', 'viewmodel'];
+
+	replace Function is onDirtyPathsChanged(Array of String is _paths){}
+	replace Function is onFileTreeRefresh(){}
+	replace Function is onMatchFileTreeToDocument(String is _path){}
+	replace Function is onUndoHistoryChanged(UndoHistory is _next){}
+	replace Function is onUndoLimitChanged(Int is _limit){}
+	replace Function is onRestoreHistoryIndex(Int is _index){}
+	replace Function is bindFindReplace(FindReplaceViewModel is _frVm){}
+	replace Function is onContextMenu(Int is _x, Int is _y, Array of MenuEntry is _items){}
+	replace Function is onUndo(){}
+	replace Function is onRedo(){}
+	replace Function is onCopy(){}
+	replace Function is onCut(){}
+	replace Function is onPaste(){}
+	replace Function is onSelectAll(){}
+	replace Function is onJumpToLocation(Int is _line, Int is _col, Int is _length){}
+	replace Function is onThemeChanged(Theme is _theme, Boolean is _markDirty){}
+	replace Function is onFileTreeDirtyLayout(){}
+	replace Function of String is activeFileTreeDir(){ return ''; }
+	replace Function of Boolean is onDispatchUiEvent(InputEvent is _ev){ return false; }
+	replace Function is onMarkInputHandled(){}
+	replace Function is onViewportResized(Int is _w, Int is _h){}
+	replace Function is onRequestUiRedraw(){}
+	replace Function is onRequestStop(){}
+	replace Function of Boolean is canUndo(){ return false; }
+	replace Function of Boolean is canRedo(){ return false; }
+	replace Function of Boolean is canCopy(){ return false; }
+	replace Function of Boolean is canPaste(){ return false; }
 }

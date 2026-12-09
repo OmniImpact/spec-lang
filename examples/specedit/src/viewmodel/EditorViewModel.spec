@@ -13,7 +13,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		['base', 'scrap', [MenuEntry, UndoHistory]],
 		['specedit', 'model', EditorModel],
 		['specedit', 'viewmodel', [
-			AboutViewModel, ConflictViewModel, EditorHost, EditorMenuController,
+			AboutViewModel, ConflictViewModel, EditorHost, NoOpEditorHost, EditorMenuController,
 			FileDialogViewModel, FileSearchViewModel, FindReplaceViewModel,
 			SettingsViewModel, SyntaxViewModel, TabsViewModel, UndoHistoryViewModel
 		]],
@@ -27,7 +27,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	EditorModel is model: ();
 	Array of EditorModel is documents: Array();
 	Int is activeDocIdx: -1;
-	EditorHost is host: ();
+	EditorHost is host: NoOpEditorHost();
 	Boolean is hasHost: false;
 
 	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);

@@ -117,6 +117,59 @@ Class is MainApp{ replace Function is init(){} }
 			expect: 'must implement abstract method'
 		);
 	}
+
+	Function is testStrictnessNegativeRules(){
+		# Concrete Class cannot declare abstract ';' methods
+		Assert:compilerRejects(
+			source: '''
+Class is ConcreteWithAbstract{
+	Function of Int is step();
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'cannot declare abstract method'
+		);
+
+		# Interface cannot have an empty '{}' method body
+		Assert:compilerRejects(
+			source: '''
+Interface is EmptyBodyIface{
+	Function is ping(){}
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'cannot have a body'
+		);
+
+		# Interface cannot extend a concrete Class
+		Assert:compilerRejects(
+			source: '''
+Class is ConcreteBase{}
+Interface of ConcreteBase is BadChildIface{
+	Function is ping();
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: 'interfaces may only extend other interfaces'
+		);
+
+		# Transitive Interface inheritance requires implementing grandparent abstract methods
+		Assert:compilerRejects(
+			source: '''
+Interface is IGrandParent{
+	Function of Int is rootVal();
+}
+Interface of IGrandParent is IChildIface{
+	Function of Int is childVal();
+}
+Class of IChildIface is MissingGrandParentImpl{
+	replace Function of Int is childVal(){ return 1; }
+}
+Class is MainApp{ replace Function is init(){} }
+''',
+			expect: "must implement abstract method 'IGrandParent:rootVal'"
+		);
+	}
 }
 
 Interface is IPluginGreeter{

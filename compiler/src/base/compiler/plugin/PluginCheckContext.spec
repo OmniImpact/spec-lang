@@ -39,6 +39,6 @@ Class is PluginCheckContext{
 
 	## True when [m] is a bodyless (abstract / interface) method signature.
 	Function of Boolean is isAbstractMethod(Member is m){
-		return m:kind == MemberKind:METHOD && m:body:length() == 0 && !m:hasDeferredBody;
+		return m:kind == MemberKind:METHOD && m:isAbstract;
 	}
 }

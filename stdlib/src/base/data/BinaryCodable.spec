@@ -1,7 +1,7 @@
 #! Package base:data
 #! Base contract for Spec classes providing custom binary serialization via [BinaryWriter] and [BinaryCodecRegistry].
 
-Class is BinaryCodable{
+Interface is BinaryCodable{
 	replace [String] is namespace: ['base', 'data'];
 
 	merge [[String]] is using: [

@@ -30,10 +30,18 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 	Int is scrolledIdx: -1;
 	String is scrolledAnc: '';
 
+	replace Function is onTreeUpdated(Array of TreeNode is _roots){}
+	replace Function is onSearchUpdated(Array of SearchHit is _hits, Boolean is _hasQuery){}
+	replace Function is onRecentUpdated(Array of String is _dirs){}
+	replace Function is onScrollToAnchor(String is _anchor){}
+	replace Function is onTabsChanged(Array of DocTabState is _tabs, Int is _selectIdx){}
+	replace Function is onTabTitleChanged(Int is _tabIdx, String is _title){}
 	replace Function is onTabScrollToAnchor(Int is tabIdx, String is anchor){
 		scrolledIdx: tabIdx;
 		scrolledAnc: anchor;
 	}
+	replace Function is onRedraw(){}
+	replace Function is onShutdown(){}
 
 	## Verifies DocParser extracts package names, symbols, paramNames, primary headers,
 	## Markdown links, and DOCS.md @before/@after anchor blocks.

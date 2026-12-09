@@ -108,14 +108,10 @@ Class of SpecUnitTest is TestLoops{
 		Assert:isFalse(fresh:isStopped());
 	}
 
-	## LoopCallback is a real Spec class: subclassable with virtual
+	## LoopCallback is a real Spec interface: implementable with virtual
 	## dispatch through onComplete(control:).
 	Function is testLoopCallbackLifecycle(){
 		local LoopControl is ctrl: ();
-		local LoopCallback is baseCb: ();
-		baseCb:onComplete(control: ctrl);
-		Assert:isFalse(ctrl:isStopped());
-
 		local TestCallbackSub is sub: ();
 		local LoopCallback is asBase: sub;
 		asBase:onComplete(control: ctrl);

@@ -924,6 +924,7 @@ Class is Parser{
 				m:memberType: mType;
 				m:name: name;
 				m:params: params;
+				m:isAbstract: true;
 				return m;
 			}
 

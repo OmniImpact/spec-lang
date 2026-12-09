@@ -6,7 +6,7 @@
 ## the implementation for the current host OS, forOs(os:) to test/dispatch
 ## explicitly, or getOsBlock(separatePosix:) to emit a C preprocessor block.
 
-Class is OsDispatch{
+Partial is OsDispatch{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [

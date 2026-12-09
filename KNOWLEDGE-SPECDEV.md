@@ -332,13 +332,18 @@ check, and emit the NEXT generation's sources. Consequences:
     runtime failure tests (`Assert:runFails(source: ..., expect: ...)`).
   - Iterate quickly with `-g <group>` and `--scope surface|behavior`, then
     gate every phase/commit with the full `bin/specunit -t .` run.
-- **Linter layout**: `utilities/speclint/` holds the CLI entry program
-  (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/TestSpecLintFix.spec`),
+- **Linter & cross-file analysis layout**: `utilities/speclint/` holds the CLI entry program
+  (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/`),
   while the reusable lint engine and rules live in `tooling/src/base/tooling/lint/`
   (`Linter.spec`, `LintIssue.spec`, `LintRule.spec`, `LintRunner.spec`,
   `SourceMasker.spec`, `FixApplier.spec`, and `rules/*.spec`).
-  `spec/tests/lang/TestSpeclint.spec` and `utilities/speclint/tests/TestSpecLintFix.spec`
-  are the rules' regression net.
+  Cross-file inheritance and member queries live in `tooling/src/base/tooling/analysis/`
+  (`ProjectSourceResolver.spec`, `WorkspaceIndex.spec`), shared by `LintRunner`
+  (two-pass parallel indexing powering `checkProgramWithIndex`/`collectFixesWithIndex`
+  rules such as `abstract-class-header`, `interface-parent`, and `unimplemented-abstract`)
+  and `SpecLanguageService` (`speclsp`/IDE).
+  `utilities/speclint/tests/` (`TestSpeclint.spec`, `TestSpecLintFix.spec`,
+  `TestWorkspaceIndexLintRules.spec`) is the rules' regression net.
 - **Loader constraint the split uncovered**: the loader dedupes
   NON-floor classes by BARE name across namespaces (`seenBareNames` in
   Loader's loadFile) — two same-named classes in different namespaces

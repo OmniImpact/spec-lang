@@ -16,7 +16,7 @@ Class is BrowserViewModel{
 		['spectoolkit', 'model', [DocTabKind, DocTabState, NavHistory, SearchHit]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['spectoolkit', 'index', DocIndex],
-		['spectoolkit', 'viewmodel', BrowserHost]
+		['spectoolkit', 'viewmodel', [BrowserHost, NoOpBrowserHost]]
 	];
 
 	DocIndex is docIndex: ();
@@ -71,7 +71,7 @@ Class is BrowserViewModel{
 	Array of SearchHit is searchHits: Array();
 	String is lastSearchQuery: '';
 
-	BrowserHost is host: ();
+	BrowserHost is host: NoOpBrowserHost();
 
 	replace Function is init(){
 		theme:applyPreset(preset: settingsStore:loadThemePreset());

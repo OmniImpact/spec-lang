@@ -1,7 +1,7 @@
 #! Package base:compiler:plugin
 #! Compiler plugin contract for declaration kinds, desugaring, and validation.
 
-Class is ICompilerPlugin{
+Interface is ICompilerPlugin{
 	replace [String] is namespace: ['base', 'compiler', 'plugin'];
 
 	merge [[String]] is using: [

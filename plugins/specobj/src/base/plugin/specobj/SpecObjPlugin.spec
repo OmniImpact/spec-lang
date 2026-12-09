@@ -9,7 +9,8 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'plugin', [ICompilerPlugin, PluginCheckContext]],
-		['base', 'plugin', 'specobj', EnumDesugar]
+		['base', 'plugin', 'specobj', EnumDesugar],
+		['base', 'struct', Map]
 	];
 
 	replace Function of String is pluginName(){
@@ -31,11 +32,20 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		return EnumDesugar():desugar(c: cls, backingType: backingType);
 	}
 
+	local Function of Boolean is isSysInternalClass(ClassInfo is cls){
+		local String is ns: cls:namespaceJoined();
+		if { ns == 'base:sysinternal' || ns:startsWith(prefix: 'base:sysinternal:') } then {
+			return true;
+		}
+		return cls:sourceFile:contains(needle: 'base/sysinternal/');
+	}
+
 	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){
 		if { cls:declKind == 'Interface' } then {
 			checkInterfaceDecl(cls: cls, ctx: ctx);
 		} else {
-			if { cls:declKind == 'Class' && !ctx:isImplicitRoot(name: cls:name) } then {
+			if { cls:declKind == 'Class' && !ctx:isImplicitRoot(name: cls:name) && !isSysInternalClass(cls: cls) } then {
+				checkConcreteClassNoAbstracts(cls: cls, ctx: ctx);
 				checkConcreteClassImplementsAbstracts(cls: cls, ctx: ctx);
 			}
 		}
@@ -66,6 +76,18 @@ Class of ICompilerPlugin is SpecObjPlugin{
 	}
 
 	local Function is checkInterfaceDecl(ClassInfo is cls, PluginCheckContext is ctx){
+		times cls:baseClasses:length() { (Int is bi)
+			local String is bn: cls:baseClasses:get(index: bi);
+			if { bn != '' && !ctx:isImplicitRoot(name: bn) } then {
+				local ClassInfo is parent: ctx:findClass(name: bn);
+				if { parent:name != '' && parent:declKind != 'Interface' } then {
+					ctx:addError(
+						line: cls:line,
+						msg: "Interface '{{cls:name}}' cannot extend {{parent:declKind}} '{{parent:name}}'; interfaces may only extend other interfaces."
+					);
+				}
+			}
+		}
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) } then {
@@ -89,19 +111,64 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		}
 	}
 
-	## Verifies that a concrete `Class` extending an `Interface` or `Partial`
-	## implements every abstract method declared on those parents.
-	local Function is checkConcreteClassImplementsAbstracts(ClassInfo is cls, PluginCheckContext is ctx){
+	local Function is checkConcreteClassNoAbstracts(ClassInfo is cls, PluginCheckContext is ctx){
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { !m:hasModifier(kw: Keyword:HELD) && ctx:isAbstractMethod(m: m) } then {
+				ctx:addError(
+					line: m:line,
+					msg: "Concrete Class '{{cls:name}}' cannot declare abstract method '{{m:name}}'; use 'Partial' or 'Interface' instead."
+				);
+			}
+		}
+	}
+
+	local Function of [ClassInfo] is collectAncestors(ClassInfo is cls, PluginCheckContext is ctx){
+		local [ClassInfo] is out: [];
+		local [String] is queue: [];
+		local Map of Boolean is queued: [:];
+		if { cls:name != '' } then { queued[cls:name]: true; }
 		times cls:baseClasses:length() { (Int is bi)
-			local ClassInfo is parent: ctx:findClass(name: cls:baseClasses:get(index: bi));
-			if { parent:name != '' && (parent:declKind == 'Interface' || parent:declKind == 'Partial') } then {
-				times parent:members:length() { (Int is pmi)
-					local Member is pm: parent:members:get(index: pmi);
-					if { !pm:hasModifier(kw: Keyword:HELD) && ctx:isAbstractMethod(m: pm) } then {
-						if { !hasConcreteImpl(cls: cls, methodName: pm:name, ctx: ctx) } then {
+			local String is bn: cls:baseClasses:get(index: bi);
+			if { bn != '' && !queued:has(key: bn) } then {
+				queued[bn]: true;
+				queue:push(item: bn);
+			}
+		}
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local ClassInfo is anc: ctx:findClass(name: queue:get(index: qi));
+			if { anc:name != '' } then {
+				out:push(item: anc);
+				times anc:baseClasses:length() { (Int is abi)
+					local String is abn: anc:baseClasses:get(index: abi);
+					if { abn != '' && !queued:has(key: abn) } then {
+						queued[abn]: true;
+						queue:push(item: abn);
+					}
+				}
+			}
+			qi++;
+		}
+		return out;
+	}
+
+	## Verifies that a concrete `Class` extending an `Interface` or `Partial`
+	## implements every abstract method declared on any transitive ancestor.
+	local Function is checkConcreteClassImplementsAbstracts(ClassInfo is cls, PluginCheckContext is ctx){
+		local [ClassInfo] is ancestors: collectAncestors(cls: cls, ctx: ctx);
+		local Map of Boolean is reported: [:];
+		times ancestors:length() { (Int is ai)
+			local ClassInfo is anc: ancestors:get(index: ai);
+			if { anc:declKind == 'Interface' || anc:declKind == 'Partial' } then {
+				times anc:members:length() { (Int is pmi)
+					local Member is pm: anc:members:get(index: pmi);
+					if { !pm:hasModifier(kw: Keyword:HELD) && ctx:isAbstractMethod(m: pm) && !reported:has(key: pm:name) } then {
+						if { !hasConcreteImpl(cls: cls, ancestors: ancestors, methodName: pm:name, ctx: ctx) } then {
+							reported[pm:name]: true;
 							ctx:addError(
 								line: cls:line,
-								msg: "Class '{{cls:name}}' must implement abstract method '{{parent:name}}:{{pm:name}}'."
+								msg: "Class '{{cls:name}}' must implement abstract method '{{anc:name}}:{{pm:name}}'."
 							);
 						}
 					}
@@ -110,7 +177,7 @@ Class of ICompilerPlugin is SpecObjPlugin{
 		}
 	}
 
-	local Function of Boolean is hasConcreteImpl(ClassInfo is cls, String is methodName, PluginCheckContext is ctx){
+	local Function of Boolean is hasConcreteImpl(ClassInfo is cls, [ClassInfo] is ancestors, String is methodName, PluginCheckContext is ctx){
 		local Int is mi: 0;
 		while { mi < cls:members:length() } {
 			local Member is m: cls:members:get(index: mi);
@@ -119,15 +186,20 @@ Class of ICompilerPlugin is SpecObjPlugin{
 			}
 			mi++;
 		}
-		local Int is bi: 0;
-		while { bi < cls:baseClasses:length() } {
-			local ClassInfo is parent: ctx:findClass(name: cls:baseClasses:get(index: bi));
-			if { parent:name != '' && parent:declKind != 'Interface' } then {
-				if { hasConcreteImpl(cls: parent, methodName: methodName, ctx: ctx) } then {
-					return true;
+		local Int is ai: 0;
+		while { ai < ancestors:length() } {
+			local ClassInfo is anc: ancestors:get(index: ai);
+			if { anc:declKind != 'Interface' } then {
+				local Int is ami: 0;
+				while { ami < anc:members:length() } {
+					local Member is am: anc:members:get(index: ami);
+					if { am:kind == MemberKind:METHOD && am:name == methodName && !ctx:isAbstractMethod(m: am) } then {
+						return true;
+					}
+					ami++;
 				}
 			}
-			bi++;
+			ai++;
 		}
 		return false;
 	}

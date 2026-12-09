@@ -12,7 +12,7 @@ Class is ShowcaseViewModel{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings]],
-		['suitshowcase', 'viewmodel', [AboutViewModel, ShowcaseHost]]
+		['suitshowcase', 'viewmodel', [AboutViewModel, ShowcaseHost, NoOpShowcaseHost]]
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
@@ -29,7 +29,7 @@ Class is ShowcaseViewModel{
 	TextEmitter is taskProgressLabel: (initial: ShowcaseStrings:INITIAL_TASK_PROGRESS);
 	TextEmitter is stepBarLabel: (initial: ShowcaseStrings:INITIAL_STEP_LABEL);
 
-	ShowcaseHost is host: ();
+	ShowcaseHost is host: NoOpShowcaseHost();
 
 	Function is bindHost(ShowcaseHost is host){
 		:host: host;

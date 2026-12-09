@@ -7,7 +7,7 @@
 ## configuration/value types) can be used with the `merge` field modifier in
 ## subclasses: the parent field initializer runs first, and the child's
 ## initializer is merged onto it via [merge].
-Class is Mergeable{
+Interface is Mergeable{
 	replace [String] is namespace: ['base', 'core'];
 
 	## Merges [other] into this instance.

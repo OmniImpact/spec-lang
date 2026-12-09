@@ -4,11 +4,10 @@
 #! and cannot be instantiated directly; concrete `Class` subclasses must
 #! implement all remaining abstract methods.
 
-Object is Partial{
+Object of Class is Partial{
 	replace [String] is namespace: ['base', 'core'];
 
-	replace [[String]] is using: [
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+	merge [[String]] is using: [
+		['base', 'core', Class]
 	];
 }

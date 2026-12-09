@@ -6,7 +6,7 @@ Class is SpecServViewModel{
 
 	merge [[String]] is using: [
 		['specserv', 'model', [ServerConfig, SiteConfig]],
-		['specserv', 'vm', [ServerControlClient, SpecServHost]],
+		['specserv', 'vm', [ServerControlClient, SpecServHost, NoOpSpecServHost]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Dir(), as File()]]
 	];
@@ -27,7 +27,7 @@ Class is SpecServViewModel{
 
 	Boolean is allowThreads: false;
 
-	SpecServHost is host: ();
+	SpecServHost is host: NoOpSpecServHost();
 	Function is onQuit: {};
 
 	replace Function is init(Boolean is allowThreads: false, String is configPath: 'specserv.json', Function is onQuit: {}){
@@ -62,7 +62,7 @@ Class is SpecServViewModel{
 
 	## Releases the bound [SpecServHost] to break the view-model/frame reference cycle.
 	Function is unbindHost(){
-		host: SpecServHost();
+		host: NoOpSpecServHost();
 	}
 
 	local Function is appendLog(String is line){

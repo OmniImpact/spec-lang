@@ -39,6 +39,9 @@ Class is Member{
 	[Token] is deferredBodyTokens: [];
 	Boolean is hasDeferredBody: false;
 
+	## METHOD: true when declared with a trailing `;` and no `{ ... }` body block.
+	Boolean is isAbstract: false;
+
 	## FIELD: initializer expression and its presence flag.
 	Expression is initExpr: Expression:Unknown;
 	Boolean is hasInit: false;

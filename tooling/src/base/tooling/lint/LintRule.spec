@@ -5,6 +5,7 @@ Class is LintRule{
 	replace [String] is namespace: ['base', 'tooling', 'lint'];
 
 	merge [[String]] is using: [
+		['base', 'tooling', 'analysis', WorkspaceIndex],
 		['base', 'tooling', 'lint', [LintIssue, LintFix]],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Statement, Expression, CallData, NamedArg]],
 		['base', 'struct', Array]
@@ -58,6 +59,11 @@ Class is LintRule{
 		return [];
 	}
 
+	## Generates concrete [LintFix]es using cross-file [WorkspaceIndex] context.
+	Function of [LintFix] is collectFixesWithIndex(String is source, ProgramNode is program, WorkspaceIndex is index, [LintIssue] is issues){
+		return collectFixes(source: source, program: program, issues: issues);
+	}
+
 	## Inspects raw source code text. Override to enforce formatting/indentation.
 	Function is checkSource(String is source, [LintIssue] is issues){
 		return;
@@ -66,6 +72,11 @@ Class is LintRule{
 	## Inspects the parsed AST program. Default implementation traverses all classes.
 	Function is checkProgram(ProgramNode is program, [LintIssue] is issues){
 		traverseProgram(program: program, issues: issues);
+	}
+
+	## Inspects the parsed AST program with cross-file [WorkspaceIndex] context.
+	Function is checkProgramWithIndex(ProgramNode is program, WorkspaceIndex is index, [LintIssue] is issues){
+		return;
 	}
 
 	## Default AST program traversal.

@@ -22,14 +22,13 @@ Class is SpecLanguageService{
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
-		['base', 'core', [Result, SpecError]],
-		['base', 'data', JsonError],
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()],
+		['base', 'tooling', 'analysis', ProjectSourceResolver],
 		['base', 'tooling', 'lsp', LspProtocol]
 	];
 
@@ -47,63 +46,7 @@ Class is SpecLanguageService{
 	Map of String is docTexts: [:];
 	Map of String is docPaths: [:];
 	Map of ProgramNode is docPrograms: [:];
-
-	local Function is addDirIfExists(Loader is loader, String is dirPath){
-		if { dirPath != '' && fileExists(path: dirPath) } then {
-			loader:addSourceDir(dir: dirPath);
-		}
-	}
-
-	local Function is addProjectSourceDirs(Loader is loader, String is parentDir){
-		local String is dir: parentDir;
-		forever {
-			if { dir == '' } then { return false; }
-			local Array of String is parts: dir:split(delimiter: '/');
-			local String is baseName: parts:get(index: parts:length() - 1, default: '');
-			local String is namedPath: "{{dir}}/{{baseName}}.json";
-			local String is manifestPath: if({ baseName != '' && fileExists(path: namedPath) }, { namedPath }, { "{{dir}}/specbuild.json" });
-			if { fileExists(path: manifestPath) } then {
-				local String is raw: fileRead(path: manifestPath, default: '');
-				if { raw != '' } then {
-					match Json:parseMapResult(text: raw) when [
-						Result:Ok: local Function(Map is parsed){
-							local Array is srcDirs: Json:getArray(obj: parsed, key: 'sourceDirs');
-							if { srcDirs:length() == 0 } then {
-								srcDirs: Json:getArray(obj: parsed, key: 'source_dirs');
-							}
-							times srcDirs:length() { (Int is i)
-								local String is sd: Json:getStringAt(arr: srcDirs, index: i, default: '');
-								if { sd != '' } then { addDirIfExists(loader: loader, dirPath: "{{dir}}/{{sd}}"); }
-							}
-						},
-						Result:Err: local Function(SpecError of JsonError is _e){}
-					]
-				}
-				return false;
-			}
-			if { workspaceRoot != '' && dir == workspaceRoot } then { return false; }
-			local String is up: Uri:fromFilePath(filePath: Uri:fromFilePath(filePath: dir):dirPath()):toFilePath();
-			if { up == '' || up == dir } then { return false; }
-			dir: up;
-			return true;
-		}
-
-		if { workspaceRoot != '' } then {
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/stdlib/src");
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/compiler/src");
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/plugins/specobj/src");
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/tooling/src");
-			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/utilities/specunit/src");
-		}
-		local String is exeDir: Dir:exeDir();
-		if { exeDir != '' } then {
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../stdlib/src");
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../compiler/src");
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../plugins/specobj/src");
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../tooling/src");
-			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../utilities/specunit/src");
-		}
-	}
+	ProjectSourceResolver is sourceResolver: ();
 
 	## Opens [uri] with [text] and runs full compiler/type-checker analysis, returning LSP diagnostic JSONs.
 	Function of Array of String is openDocument(String is uri, String is text){
@@ -138,10 +81,7 @@ Class is SpecLanguageService{
 		if { filePath == '' || !fileExists(path: filePath) } then { return diags; }
 
 		local Loader is loader: ();
-		local String is parentDir: Uri:fromFilePath(filePath: Uri:fromFilePath(filePath: filePath):dirPath()):toFilePath();
-		if { parentDir != '' } then { loader:addSourceDir(dir: parentDir); }
-		if { workspaceRoot != '' } then { loader:addSourceDir(dir: workspaceRoot); }
-		if { parentDir != '' } then { addProjectSourceDirs(loader: loader, parentDir: parentDir); }
+		sourceResolver:configureLoader(loader: loader, startPath: filePath, workspaceRoot: workspaceRoot);
 
 		local ProgramNode is prog: loader:loadProgram(rootPath: filePath);
 		local [String] is parseErrors: loader:getParseErrors();
@@ -156,6 +96,7 @@ Class is SpecLanguageService{
 		loader:cleanup();
 
 		local TypeChecker is tc: ();
+		tc:setPlugins(plugins: sourceResolver:defaultPlugins());
 		local [TypeError] is typeErrors: tc:checkProgram(program: prog);
 		tc:cleanup();
 

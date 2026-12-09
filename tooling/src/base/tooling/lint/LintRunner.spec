@@ -8,7 +8,6 @@ Class is LintRunner{
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'plugin', PluginRegistry],
-		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, ProgramNode]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', Error],
@@ -19,6 +18,7 @@ Class is LintRunner{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'tooling', 'analysis', [ProjectSourceResolver, WorkspaceIndex]],
 		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintFixFileResult, LintReport]]
 	];
 
@@ -72,9 +72,7 @@ Class is LintRunner{
 	}
 
 	local Function of PluginRegistry is defaultPlugins(){
-		local PluginRegistry is reg: ();
-		reg:register(plugin: SpecObjPlugin());
-		return reg;
+		return ProjectSourceResolver():defaultPlugins();
 	}
 
 	local Function is registerInfixFromFile(Parser is parser, String is sibPath){
@@ -118,10 +116,7 @@ Class is LintRunner{
 		}
 	}
 
-	## Lints a single `.spec` file at [path] using [activeLinter].
-	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path){
-		local LintFileResult is res: (path: path);
-		local String is source: fileRead(path: path, default: '');
+	local Function of ProgramNode is parseForLint(String is path, String is source, LintFileResult is res){
 		local Lexer is lexer: (source: source);
 		local Parser is parser: (tokens: []);
 		parser:setPlugins(plugins: defaultPlugins());
@@ -137,7 +132,7 @@ Class is LintRunner{
 				res:syntaxErrors:add(item: lexErrors:get(index: li):toString());
 				li: li + 1;
 			}
-			return res;
+			return program;
 		}
 		if { parser:hasErrors() } then {
 			res:broken: true;
@@ -147,9 +142,11 @@ Class is LintRunner{
 				res:syntaxErrors:add(item: parseErrs:get(index: pi):toString());
 				pi: pi + 1;
 			}
-			return res;
 		}
-		local [LintIssue] is issues: activeLinter:lint(source: source, program: program);
+		return program;
+	}
+
+	local Function is applyIssuesToResult(LintFileResult is res, [LintIssue] is issues){
 		local Int is ii: 0;
 		while { ii < issues:length() } {
 			local LintIssue is issue: issues:get(index: ii);
@@ -161,6 +158,21 @@ Class is LintRunner{
 			}
 			ii: ii + 1;
 		}
+	}
+
+	## Lints a single `.spec` file at [path] using [activeLinter] and optional [index].
+	Function of LintFileResult is lintFileWith(Linter is activeLinter, String is path, WorkspaceIndex is index: ()){
+		local LintFileResult is res: (path: path);
+		local String is source: fileRead(path: path, default: '');
+		local ProgramNode is program: parseForLint(path: path, source: source, res: res);
+		if { res:broken } then { return res; }
+		local WorkspaceIndex is activeIdx: index;
+		if { activeIdx:isEmpty() } then {
+			activeIdx: WorkspaceIndex();
+			activeIdx:indexFromLoader(filePath: path);
+		}
+		local [LintIssue] is issues: activeLinter:lintWithIndex(source: source, program: program, index: activeIdx);
+		applyIssuesToResult(res: res, issues: issues);
 		return res;
 	}
 
@@ -170,45 +182,62 @@ Class is LintRunner{
 	}
 
 	## Computes non-overlapping fixes and a unified [Patch] for [path] without modifying disk.
-	Function of LintFixFileResult is planFixesForFile(String is path, String is ruleFilter: ''){
+	Function of LintFixFileResult is planFixesForFile(String is path, String is ruleFilter: '', WorkspaceIndex is index: ()){
 		local String is source: fileRead(path: path, default: '');
 		local LintFixFileResult is res: (
 			path: path,
 			originalSource: source,
 			updatedSource: source
 		);
-		local Lexer is lexer: (source: source);
-		local Parser is parser: (tokens: []);
-		parser:setPlugins(plugins: defaultPlugins());
-		parser:setLexer(lexer: lexer);
-		parser:setSourceFile(file: path);
-		local ProgramNode is program: parser:parseProgram();
-		if { lexer:hasErrors() || parser:hasErrors() } then {
+		local LintFileResult is parseRes: (path: path);
+		local ProgramNode is program: parseForLint(path: path, source: source, res: parseRes);
+		if { parseRes:broken } then {
 			res:broken: true;
-			if { lexer:hasErrors() } then {
-				local [Error] is lexErrors: lexer:getErrors();
-				local Int is li: 0;
-				while { li < lexErrors:length() } {
-					res:syntaxErrors:push(item: lexErrors:get(index: li):toString());
-					li++;
-				}
-			}
-			if { parser:hasErrors() } then {
-				local [Error] is parseErrs: parser:getErrors();
-				local Int is pi: 0;
-				while { pi < parseErrs:length() } {
-					res:syntaxErrors:push(item: parseErrs:get(index: pi):toString());
-					pi++;
-				}
+			times parseRes:syntaxErrors:length() { (Int is si)
+				res:syntaxErrors:push(item: parseRes:syntaxErrors:get(index: si));
 			}
 			return res;
 		}
-		return linter:fixSource(path: path, source: source, program: program, ruleFilter: ruleFilter);
+		local WorkspaceIndex is activeIdx: index;
+		if { activeIdx:isEmpty() } then {
+			activeIdx: WorkspaceIndex();
+			activeIdx:indexFromLoader(filePath: path);
+		}
+		return linter:fixSourceWithIndex(path: path, source: source, program: program, index: activeIdx, ruleFilter: ruleFilter);
 	}
 
 	## Plans fixes across all `.spec` files under [dirs], returning only files with changes.
 	Function of [LintFixFileResult] is planFixesForDirectories(Array of String is dirs, String is ruleFilter: ''){
 		local Array of String is files: Array();
+		collectFilesFromDirs(dirs: dirs, files: files);
+		local WorkspaceIndex is sharedIdx: ();
+		if { files:length() > 1 } then {
+			times files:length() { (Int is i)
+				local String is fp: files:get(index: i);
+				local String is src: fileRead(path: fp, default: '');
+				local LintFileResult is pr: (path: fp);
+				local ProgramNode is prog: parseForLint(path: fp, source: src, res: pr);
+				if { !pr:broken } then {
+					sharedIdx:indexProgram(program: prog);
+				}
+			}
+			if { sharedIdx:findClass(name: 'Object'):name == '' } then {
+				sharedIdx:indexFromLoader(filePath: files:get(index: 0));
+			}
+		}
+		local [LintFixFileResult] is out: [];
+		local Int is fi: 0;
+		while { fi < files:length() } {
+			local LintFixFileResult is res: planFixesForFile(path: files:get(index: fi), ruleFilter: ruleFilter, index: sharedIdx);
+			if { !res:broken && res:hasChanges() } then {
+				out:push(item: res);
+			}
+			fi++;
+		}
+		return out;
+	}
+
+	local Function is collectFilesFromDirs(Array of String is dirs, Array of String is files){
 		local Int is di: 0;
 		while { di < dirs:length() } {
 			local String is dir: dirs:get(index: di);
@@ -221,18 +250,8 @@ Class is LintRunner{
 					}
 				}
 			}
-			di++;
+			di: di + 1;
 		}
-		local [LintFixFileResult] is out: [];
-		local Int is fi: 0;
-		while { fi < files:length() } {
-			local LintFixFileResult is res: planFixesForFile(path: files:get(index: fi), ruleFilter: ruleFilter);
-			if { !res:broken && res:hasChanges() } then {
-				out:push(item: res);
-			}
-			fi++;
-		}
-		return out;
 	}
 
 	## Returns worker thread count: half of available cores, clamped to [1, 4].
@@ -250,83 +269,38 @@ Class is LintRunner{
 		local String is rootLabel: if({ dirs:length() > 0 }, { dirs:get(index: 0) }, { '' });
 		local LintReport is report: (rootDir: rootLabel);
 		local Array of String is files: Array();
-		local Int is di: 0;
-		while { di < dirs:length() } {
-			local String is dir: dirs:get(index: di);
-			if { dir != '' } then {
-				if { Dir:dirList(path: dir):length() > 0 } then {
-					collectTreeFiles(absDir: dir, files: files);
-				} else {
-					if { fileExists(path: dir) } then {
-						files:add(item: dir);
-					}
-				}
-			}
-			di: di + 1;
-		}
+		collectFilesFromDirs(dirs: dirs, files: files);
 
 		local Int is total: files:length();
 		local Int is threads: defaultThreadCount();
 		if { threads > total } then { threads: total; }
 
-		if { threads <= 1 } then {
-			local Int is i: 0;
-			while { i < total } {
-				report:fileResults:add(item: lintFile(path: files:get(index: i)));
-				i: i + 1;
+		if { total <= 1 } then {
+			if { total == 1 } then {
+				report:fileResults:add(item: lintFile(path: files:get(index: 0)));
 			}
 		} else {
+			local Array of String is sources: Array();
+			local Array of ProgramNode is programs: Array();
 			local Array of LintFileResult is results: Array();
-			local Int is ri: 0;
-			while { ri < total } {
-				results:add(item: LintFileResult());
-				ri: ri + 1;
+			times total { (Int is ri)
+				sources:add(item: '');
+				programs:add(item: ProgramNode());
+				results:add(item: LintFileResult(path: files:get(index: ri)));
 			}
-			local SpinLock is qLock: ();
-			local Array of Int is nextIdx: Array([0]);
-			local ReadOnly of LintRunner is roSelf: (value: :);
-			local ReadOnly of Array of String is roFiles: (value: files);
-			local ReadOnly of Array of LintFileResult is roResults: (value: results);
-			local ReadOnly of SpinLock is roLock: (value: qLock);
-			local ReadOnly of Array of Int is roNext: (value: nextIdx);
-			ThreadScope:open(
-				onError: local Function of Boolean(Any is _e){ return false; },
-				body: local Function(ThreadScope is scope){
-					local Array of Task of Void is tasks: Array();
-					local Int is ti: 0;
-					while { ti < threads } {
-						tasks:add(item: scope:spawn(task: local Function(){
-							local Linter is threadLinter: ();
-							local Boolean is more: true;
-							while { more } {
-								roLock:get():lock();
-								local Int is idx: roNext:get():get(index: 0);
-								if { idx < total } then {
-									roNext:get():set(index: 0, item: idx + 1);
-								}
-								roLock:get():unlock();
-								if { idx >= total } then {
-									more: false;
-								} else {
-									local String is fpath: roFiles:get():get(index: idx);
-									local LintFileResult is fRes: roSelf:get():lintFileWith(activeLinter: threadLinter, path: fpath);
-									roResults:get():set(index: idx, item: fRes);
-								}
-							}
-						}));
-						ti: ti + 1;
-					}
-					local Int is wi: 0;
-					while { wi < tasks:length() } {
-						tasks:get(index: wi):await();
-						wi: wi + 1;
-					}
+			parseFilesInParallel(files: files, sources: sources, programs: programs, results: results, threads: threads);
+			local WorkspaceIndex is sharedIdx: ();
+			times total { (Int is ii)
+				if { !results:get(index: ii):broken } then {
+					sharedIdx:indexProgram(program: programs:get(index: ii));
 				}
-			);
-			local Int is ci: 0;
-			while { ci < total } {
+			}
+			if { sharedIdx:findClass(name: 'Object'):name == '' } then {
+				sharedIdx:indexFromLoader(filePath: files:get(index: 0));
+			}
+			lintParsedInParallel(sources: sources, programs: programs, results: results, index: sharedIdx, threads: threads);
+			times total { (Int is ci)
 				report:fileResults:add(item: results:get(index: ci));
-				ci: ci + 1;
 			}
 		}
 
@@ -344,6 +318,130 @@ Class is LintRunner{
 		}
 		report:elapsedMs: Time:monotonicMs() - startMs;
 		return report;
+	}
+
+	local Function is parseFilesInParallel(
+		Array of String is files,
+		Array of String is sources,
+		Array of ProgramNode is programs,
+		Array of LintFileResult is results,
+		Int is threads
+	){
+		local Int is total: files:length();
+		if { threads <= 1 } then {
+			times total { (Int is i)
+				local String is fp: files:get(index: i);
+				local String is src: fileRead(path: fp, default: '');
+				sources:set(index: i, item: src);
+				programs:set(index: i, item: parseForLint(path: fp, source: src, res: results:get(index: i)));
+			}
+			return;
+		}
+		local SpinLock is qLock: ();
+		local Array of Int is nextIdx: Array([0]);
+		local ReadOnly of LintRunner is roSelf: (value: :);
+		local ReadOnly of Array of String is roFiles: (value: files);
+		local ReadOnly of Array of String is roSources: (value: sources);
+		local ReadOnly of Array of ProgramNode is roPrograms: (value: programs);
+		local ReadOnly of Array of LintFileResult is roResults: (value: results);
+		local ReadOnly of SpinLock is roLock: (value: qLock);
+		local ReadOnly of Array of Int is roNext: (value: nextIdx);
+		ThreadScope:open(
+			onError: local Function of Boolean(Any is _e){ return false; },
+			body: local Function(ThreadScope is scope){
+				local Array of Task of Void is tasks: Array();
+				times threads { (Int is _ti)
+					tasks:add(item: scope:spawn(task: local Function(){
+						local Boolean is more: true;
+						while { more } {
+							roLock:get():lock();
+							local Int is idx: roNext:get():get(index: 0);
+							if { idx < total } then { roNext:get():set(index: 0, item: idx + 1); }
+							roLock:get():unlock();
+							if { idx >= total } then {
+								more: false;
+							} else {
+								local String is fp: roFiles:get():get(index: idx);
+								local String is src: fileRead(path: fp, default: '');
+								roSources:get():set(index: idx, item: src);
+								local ProgramNode is prog: roSelf:get():parseForLint(path: fp, source: src, res: roResults:get():get(index: idx));
+								roPrograms:get():set(index: idx, item: prog);
+							}
+						}
+					}));
+				}
+				times tasks:length() { (Int is wi)
+					tasks:get(index: wi):await();
+				}
+			}
+		);
+	}
+
+	local Function is lintParsedInParallel(
+		Array of String is sources,
+		Array of ProgramNode is programs,
+		Array of LintFileResult is results,
+		WorkspaceIndex is index,
+		Int is threads
+	){
+		local Int is total: results:length();
+		if { threads <= 1 } then {
+			times total { (Int is i)
+				local LintFileResult is res: results:get(index: i);
+				if { !res:broken } then {
+					local [LintIssue] is issues: linter:lintWithIndex(
+						source: sources:get(index: i),
+						program: programs:get(index: i),
+						index: index
+					);
+					applyIssuesToResult(res: res, issues: issues);
+				}
+			}
+			return;
+		}
+		local SpinLock is qLock: ();
+		local Array of Int is nextIdx: Array([0]);
+		local ReadOnly of LintRunner is roSelf: (value: :);
+		local ReadOnly of Array of String is roSources: (value: sources);
+		local ReadOnly of Array of ProgramNode is roPrograms: (value: programs);
+		local ReadOnly of Array of LintFileResult is roResults: (value: results);
+		local ReadOnly of WorkspaceIndex is roIndex: (value: index);
+		local ReadOnly of SpinLock is roLock: (value: qLock);
+		local ReadOnly of Array of Int is roNext: (value: nextIdx);
+		ThreadScope:open(
+			onError: local Function of Boolean(Any is _e){ return false; },
+			body: local Function(ThreadScope is scope){
+				local Array of Task of Void is tasks: Array();
+				times threads { (Int is _ti)
+					tasks:add(item: scope:spawn(task: local Function(){
+						local Linter is threadLinter: ();
+						local Boolean is more: true;
+						while { more } {
+							roLock:get():lock();
+							local Int is idx: roNext:get():get(index: 0);
+							if { idx < total } then { roNext:get():set(index: 0, item: idx + 1); }
+							roLock:get():unlock();
+							if { idx >= total } then {
+								more: false;
+							} else {
+								local LintFileResult is res: roResults:get():get(index: idx);
+								if { !res:broken } then {
+									local [LintIssue] is issues: threadLinter:lintWithIndex(
+										source: roSources:get():get(index: idx),
+										program: roPrograms:get():get(index: idx),
+										index: roIndex:get()
+									);
+									roSelf:get():applyIssuesToResult(res: res, issues: issues);
+								}
+							}
+						}
+					}));
+				}
+				times tasks:length() { (Int is wi)
+					tasks:get(index: wi):await();
+				}
+			}
+		);
 	}
 
 	## Lints all `.spec` files under [dir] using up to half-cores (max 4 threads).

@@ -1,7 +1,7 @@
 #! Package base:fabric
 #! Interface for composable fill styles (solid, gradients, procedural noise, and color effects).
 
-Class is FillStyle{
+Interface is FillStyle{
 	replace [String] is namespace: ['base', 'fabric'];
 
 	merge [[String]] is using: [
