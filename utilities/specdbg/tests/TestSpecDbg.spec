@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable, SpecValueFormatter]]
 	];
 
-	replace [Str] is testGroup: ['examples', 'specdbg'];
+	replace [Str] is testGroup: ['utilities', 'specdbg'];
 	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	## Verifies bidirectional ProcessPipe spawn, non-blocking read, and clean close.
@@ -50,7 +50,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 	## End-to-end pure-Spec DAP test: compile DebugTarget with --debug, break, inspect locals, step, and exit.
 	Function is testDapBreakpointInspectAndStep(){
-		local String is targetSrc: 'examples/specdbg/tests/DebugTarget.spec';
+		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
 		local String is targetBin: '/tmp/specdbg_test_target';
 		local Int is rc: Process:execute(
 			command: 'bin/spec',
@@ -97,5 +97,55 @@ Class of SpecUnitTest is TestSpecDbg{
 		local DapStopEvent is done: client:waitForStop(timeoutMs: 8000);
 		Assert:isTrue(done:exited);
 		client:close();
+	}
+
+	## Verifies `bin/specdbg --batch`, `-e/--ex` commands, `--json`, and `--break-fn`.
+	Function is testSpecDbgBatchScriptedAndJson(){
+		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
+		local String is targetBin: '/tmp/specdbg_batch_target';
+		local Int is rc: Process:execute(
+			command: 'bin/spec',
+			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+		);
+		Assert:areEqualInt(0, rc);
+
+		# 1. Batch mode prints backtrace and executes scripted -e commands
+		local String is batchOut: runSpecDbg(args: Array([
+			'--batch', '--timeout', '8000',
+			'--break', "{{targetSrc}}:15",
+			'-e', 'bt 10',
+			'-e', 'frame 0',
+			'-e', 'p 40 + 2',
+			targetBin
+		]));
+		Assert:isTrue(batchOut:contains(needle: '#0 '));
+		Assert:isTrue(batchOut:contains(needle: '= 42'));
+
+		# 2. JSON mode emits structured frames, locals, and command outputs
+		local String is jsonOut: runSpecDbg(args: Array([
+			'--json', '--timeout', '8000',
+			'--break', "{{targetSrc}}:15",
+			'-e', 'p 20 + 22',
+			targetBin
+		]));
+		Assert:isTrue(jsonOut:contains(needle: '"stopped":true'));
+		Assert:isTrue(jsonOut:contains(needle: '"frames":['));
+		Assert:isTrue(jsonOut:contains(needle: '"42"'));
+	}
+
+	local Function of String is runSpecDbg(Array of String is args){
+		local ProcessPipe is p: ();
+		Assert:isTrue(p:spawn(command: 'bin/specdbg', args: args));
+		local String is out: '';
+		local Int is tries: 0;
+		while { tries < 300 && p:isAlive() } {
+			local String is ch: p:readChunk(maxBytes: 4096);
+			if { ch != '' } then { out: "{{out}}{{ch}}"; } else { Process:sleep(milliseconds: 20); }
+			tries++;
+		}
+		local String is tail: p:readChunk(maxBytes: 16384);
+		if { tail != '' } then { out: "{{out}}{{tail}}"; }
+		p:close();
+		return out;
 	}
 }

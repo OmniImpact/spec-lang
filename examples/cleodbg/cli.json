@@ -1,0 +1,49 @@
+{
+  "name": "cleodbg",
+  "version": "0.1.0",
+  "description": "Cleo rich-terminal debugger frontend for Spec built on base:tooling:debug",
+  "usage": "cleodbg [options] <binary> [target-args...]",
+  "options": [
+    {
+      "short": "b",
+      "long": "break",
+      "type": "list",
+      "arg": "file:line",
+      "description": "Set a source line breakpoint (repeatable)"
+    },
+    {
+      "long": "break-fn",
+      "type": "list",
+      "arg": "symbol",
+      "description": "Set a function/symbol breakpoint (repeatable)"
+    },
+    {
+      "long": "batch",
+      "type": "bool",
+      "description": "Render Cleo crash/breakpoint snapshot once and exit"
+    },
+    {
+      "long": "stop-at-entry",
+      "type": "bool",
+      "description": "Stop at program entry before running main"
+    },
+    {
+      "long": "timeout",
+      "type": "int",
+      "arg": "ms",
+      "description": "Stop wait timeout in milliseconds (default 10000)"
+    },
+    {
+      "long": "gdb",
+      "type": "string",
+      "arg": "path",
+      "description": "Override DAP adapter binary"
+    },
+    {
+      "short": "h",
+      "long": "help",
+      "type": "bool",
+      "description": "Show this help message"
+    }
+  ]
+}

@@ -1,65 +1,100 @@
 # SPEC-DEBUGGING.md — Debugging Spec Programs
 
-Spec ships its own debugging toolchain built around DWARF debug info (`--debug`), a pure-Spec Debug Adapter Protocol client (`base:tooling:debug`), and Spec-level value formatters/pretty-printers.
+Spec ships a pure-Spec debugging toolchain built around DWARF debug info (`--debug`), the core CLI debugger utility **`specdbg`** (`utilities/specdbg/`), the pure-Spec DAP library **`base:tooling:debug`**, the rich-terminal **`cleodbg`** example (`examples/cleodbg/`), and Spec-level GDB/DAP helpers (`support/spec-gdb.py`, `support/spec-dap.py`).
 
-> **Policy**: Although raw `gdb` is available as a fallback, we are actively improving Spec's own debugging toolchain. **Always try Spec's debugging toolchain first when investigating crashes or runtime bugs, and briefly report how well it worked (including any gaps or friction encountered).**
+> **Policy**: Although raw `gdb` is available as a fallback, we are actively improving Spec's own debugging toolchain. **Always try `bin/specdbg` (and `base:tooling:debug` / `support/spec-gdb.py`) first when investigating crashes or runtime bugs, and briefly report how well it worked (including any gaps or friction encountered).**
 
 ---
 
-## 1. Build with Debug Symbols (`--debug`)
+## 1. Build Target with Debug Symbols (`--debug`)
 
 Compile the target with `--debug` so DWARF line tables, Spec variable names, and unoptimized stack frames are emitted:
 
 ```bash
-# Direct compiler invocation
 bin/spec --debug -i path/to/App.spec -s stdlib/src -o /tmp/app_dbg
+```
 
-# Or via specbuild (pass --debug or compile the entry directly)
-bin/spec --debug -i examples/specedit/src/SpecEdit.spec -s examples/specedit/src -s stdlib/src -o /tmp/specedit_dbg
+Build `bin/specdbg` once if it is not already present:
+
+```bash
+bin/specbuild utilities/specdbg/specdbg.json
 ```
 
 ---
 
-## 2. Spec's Debugging Toolchain (Try First)
+## 2. `bin/specdbg` — Core Pure-Spec CLI & AI Debugger
 
-### A. Pure-Spec DAP Client (`base:tooling:debug`)
-Located in `tooling/src/base/tooling/debug/`:
-- `DapClient`: pure-Spec DAP client driving `gdb -i dap --quiet` (Linux) or `lldb-dap` (macOS/Windows) directly with zero Python.
-- `SpecValueFormatter`: formats Spec runtime values (`String`/`SpecBuf`, `Array`, `Map`, closures, class instances) and filters compiler-internal `_`-prefixed temporaries.
-- `DapFrame`, `DapVariable`, `DapStopEvent`, `DapTransport`: structured frames, locals, stop reasons, and stdio framing.
+`utilities/specdbg/` drives `gdb -i dap` (Linux) or `lldb-dap` (macOS/Windows) directly in pure Spec with zero Python. It filters compiler-internal `_`-prefixed temporaries, formats Spec runtime values (`String`, `Array`, `Map`, closures), forwards target arguments, and supports both human REPL and scripted/JSON batch modes.
 
-Use `DapClient` in Spec diagnostic scripts or tests to launch a `--debug` binary, set source breakpoints (`path/to/File.spec:line`), catch crash stops (`SIGSEGV`, `spec_panic`), inspect `stackTrace()` (`DapFrame`), and inspect `variables()` (`DapVariable`).
-
-### B. Spec-Aware Interactive / Batch Debugging (`support/spec-gdb.py`)
-Load Spec's pretty-printers and `speclocals` command on top of a `--debug` build so values render at the Spec level instead of raw C/LLVM pointers:
+### Common Workflows
 
 ```bash
-# Non-interactive crash triage (try with short timeout)
-timeout 10 gdb -batch \
-  -ex "source support/spec-gdb.py" \
-  -ex "run" \
-  -ex "bt 20" \
-  -ex "speclocals" \
-  --args /tmp/app_dbg [args...]
+# Non-interactive crash triage: run until crash/signal, print stop + locals + backtrace
+bin/specdbg --batch --timeout 8000 /tmp/app_dbg [target-args...]
+
+# Scripted batch triage (like `gdb -batch -ex ...`): break on panic/function and inspect frames
+bin/specdbg --batch --break-fn spec_panic_bounds \
+  -e "bt 20" -e "frame 1" -e "locals" -e "p myVar" \
+  /tmp/app_dbg [target-args...]
+
+# Low-level codegen triage (registers, disassembly, memory) without leaving specdbg
+bin/specdbg --batch -e "bt 15" -e "regs" -e "disas" -e "mem \$rdi 4" /tmp/app_dbg
+
+# Structured JSON output for agents/tooling (`--json` implies `--batch`)
+bin/specdbg --json --break path/to/File.spec:42 -e "p total" /tmp/app_dbg
+
+# Interactive REPL
+bin/specdbg --break path/to/File.spec:42 /tmp/app_dbg [target-args...]
 ```
 
-What `support/spec-gdb.py` provides:
-- Pretty-printers for `String` (`SpecBuf`), `Array`, `Map`, closures, and typed class instances.
-- `speclocals`: prints only Spec-named arguments and locals in the current frame, hiding compiler-generated `_spec_*`/`_ev_*`/`_it_*`/`_mret_*`/`_env*`/`_br_*` temporaries.
+### CLI Options
 
-### C. IDE / Editor DAP Proxy (`support/spec-dap.py`)
-For DAP-capable editors/IDEs that expect a stdio DAP server filtering compiler-internal `_`-prefixed locals and opaque runtime structs:
+| Flag | Description |
+|---|---|
+| `-b`, `--break <file:line>` | Set a source line breakpoint (repeatable) |
+| `--break-fn <symbol>` | Set a function/symbol breakpoint (repeatable, e.g. `spec_panic`, `MyClass_myMethod`) |
+| `-e`, `--ex <cmd>` | Execute a debugger command after stop in `--batch` / `--json` mode (repeatable) |
+| `--batch` | Run non-interactively, print stop/locals/backtrace (or `--ex` results), and exit |
+| `--json` | Emit single-line JSON `{stop, frames, locals, commands, output}` (implies `--batch`) |
+| `--stop-at-entry` | Stop at program entry before running `main` |
+| `--timeout <ms>` | Stop wait timeout in milliseconds (default `10000`) |
+| `--gdb <path>` | Override DAP adapter binary (`gdb` on Linux, `lldb-dap` on macOS/Windows) |
 
-```bash
-python3 support/spec-dap.py
-```
+### Supported Commands (`-e/--ex` and Interactive REPL)
+
+| Command | Action |
+|---|---|
+| `b <file>:<line>` | Set a source line breakpoint |
+| `bf <symbol>` | Set a function/symbol breakpoint |
+| `c` / `n` / `s` / `o` | Continue / step over (`next`) / step into (`step`) / step out (`out`) |
+| `bt [limit]` | Print call stack backtrace (default 30 frames, `*` marks selected frame) |
+| `frame <n>` / `f <n>` | Select stack frame `#n` for `locals`, `p`, `regs`, `disas` |
+| `locals` | Print Spec-formatted locals in the selected frame |
+| `p <expr>` | Evaluate an expression in the selected frame |
+| `regs` | Print CPU registers for the selected frame |
+| `disas [symbol]` | Disassemble current function or `<symbol>` |
+| `mem <addr> [words]` | Dump `<words>` (default 4) 64-bit hex words at `<addr>` |
+| `raw <cmd>` | Pass a raw command to the adapter in DAP `repl` context |
+| `q` | Quit |
 
 ---
 
-## 3. Useful Spec Runtime Breakpoints & Inspection
+## 3. Other Spec Debugging Tools
 
-- **Bounds / runtime panics**: `break spec_panic_bounds` or `break spec_panic`.
-- **Inspect generated IR/C when a bug looks like codegen**:
+- **`examples/cleodbg`** (`bin/specbuild examples/cleodbg/cleodbg.json`): Rich-terminal `Cleo` CIMV debugger frontend rendering framed Status, Backtrace, Locals, and Output sections over `base:tooling:debug:DapClient`.
+- **`base:tooling:debug`** (`tooling/src/base/tooling/debug/`): Reusable pure-Spec DAP library (`DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent`) for custom scripts, tests, and IDEs.
+- **`support/spec-gdb.py`**: GDB pretty-printers for `String`/`Array`/`Map`/closures/objects and the `speclocals` command:
+  ```bash
+  timeout 10 gdb -batch -ex "source support/spec-gdb.py" -ex "run" -ex "bt 20" -ex "speclocals" --args /tmp/app_dbg
+  ```
+- **`support/spec-dap.py`**: Stdio DAP proxy for external editors/IDEs (`python3 support/spec-dap.py`).
+
+---
+
+## 4. Runtime Panics & IR Inspection
+
+- **Bounds / runtime panics**: `--break-fn spec_panic_bounds` or `--break-fn spec_panic`.
+- **Inspect generated LLVM IR / C PAL when a bug looks like codegen**:
   ```bash
   bin/spec -i path/to/Repro.spec -s stdlib/src --emit-llvm /tmp/repro.ll --emit-runtime /tmp/repro_rt.c -o /tmp/repro
   ```
@@ -67,6 +102,6 @@ python3 support/spec-dap.py
 
 ---
 
-## 4. Fallback: Raw `gdb`
+## 5. Fallback: Raw `gdb`
 
-If Spec's DAP client or `support/spec-gdb.py` fails to decode a frame, crashes, or lacks a needed inspection feature (such as disassembly or raw register/memory inspection), fall back to raw `gdb` (`disas`, `info registers`, `x/4gx`) — and report what failed or was missing in Spec's toolchain so it can be improved.
+If `bin/specdbg` fails to capture a frame, hangs, or lacks a needed feature, fall back to raw `gdb` — and report what failed or was missing in `specdbg` / `DapClient` so it can be improved.

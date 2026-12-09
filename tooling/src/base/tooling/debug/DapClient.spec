@@ -157,6 +157,26 @@ Class is DapClient{
 		return verified;
 	}
 
+	## Sets function/symbol breakpoints by [names], returning verified names.
+	Function of Array of String is setFunctionBreakpoints(Array of String is names){
+		local Array of String is bpParts: Array();
+		times names:length() { (Int is i)
+			bpParts:add(item: "{\"name\":{{jsonEscape(s: names:get(index: i))}}}");
+		}
+		local String is bps: "[{{bpParts:join(separator: ',')}}]";
+		local Map of Any is resp: sendRequest(command: 'setFunctionBreakpoints', argsJson: "{\"breakpoints\":{{bps}}}");
+		local Array of String is verified: Array();
+		local Map of Any is body: json:getObject(obj: resp, key: 'body');
+		local Array is arr: json:getArray(obj: body, key: 'breakpoints');
+		times arr:length() { (Int is i)
+			local Map of Any is bp: json:getObjectAt(arr: arr, index: i);
+			if { json:getBool(obj: bp, key: 'verified', default: false) || json:getInt(obj: bp, key: 'id', default: 0) > 0 } then {
+				verified:add(item: names:get(index: i, default: ''));
+			}
+		}
+		return verified;
+	}
+
 	## Sends `configurationDone` to start execution of the launched target.
 	Function of Boolean is configurationDone(){
 		local Map of Any is resp: sendRequest(command: 'configurationDone', argsJson: '{}');
@@ -279,6 +299,54 @@ Class is DapClient{
 		if { !json:getBool(obj: resp, key: 'success', default: false) } then { return ''; }
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		return json:getString(obj: body, key: 'result');
+	}
+
+	## Evaluates a raw debugger command or expression in DAP `repl` context (e.g. `disas`, `x/4gx`).
+	Function of String is evaluateRepl(String is expr, Int is frameId: -1){
+		local Int is outBefore: lastOutput:length();
+		local String is framePart: if({ frameId >= 0 }, { ",\"frameId\":{{frameId}}" }, { '' });
+		local String is argsJson: "{\"expression\":{{jsonEscape(s: expr)}}{{framePart}},\"context\":\"repl\"}";
+		local Map of Any is resp: sendRequest(command: 'evaluate', argsJson: argsJson);
+		local String is emitted: '';
+		if { lastOutput:length() > outBefore } then {
+			emitted: lastOutput:substring(start: outBefore, end: lastOutput:length());
+			lastOutput: lastOutput:substring(start: 0, end: outBefore);
+		}
+		if { !json:getBool(obj: resp, key: 'success', default: false) } then {
+			return if({ emitted != '' }, { emitted }, { lastError });
+		}
+		local Map of Any is body: json:getObject(obj: resp, key: 'body');
+		local String is res: json:getString(obj: body, key: 'result');
+		if { emitted != '' && res != '' } then { return "{{emitted}}{{res}}"; }
+		return if({ res != '' }, { res }, { emitted });
+	}
+
+	## Fetches CPU register values for [frameId] from the adapter's Registers scope.
+	Function of Array of DapVariable is registers(Int is frameId){
+		local Array of DapVariable is out: Array();
+		local Map of Any is scopesResp: sendRequest(command: 'scopes', argsJson: "{\"frameId\":{{frameId}}}");
+		local Map of Any is sBody: json:getObject(obj: scopesResp, key: 'body');
+		local Array is scopes: json:getArray(obj: sBody, key: 'scopes');
+		times scopes:length() { (Int is si)
+			local Map of Any is sc: json:getObjectAt(arr: scopes, index: si);
+			local String is scName: json:getString(obj: sc, key: 'name');
+			local String is hint: json:getString(obj: sc, key: 'presentationHint');
+			local Int is ref: json:getInt(obj: sc, key: 'variablesReference', default: 0);
+			if { ref > 0 && (hint == 'registers' || scName == 'Registers') } then {
+				local Map of Any is vResp: sendRequest(command: 'variables', argsJson: "{\"variablesReference\":{{ref}}}");
+				local Map of Any is vBody: json:getObject(obj: vResp, key: 'body');
+				local Array is vars: json:getArray(obj: vBody, key: 'variables');
+				times vars:length() { (Int is vi)
+					local Map of Any is vm: json:getObjectAt(arr: vars, index: vi);
+					out:add(item: DapVariable(
+						name: json:getString(obj: vm, key: 'name'),
+						typeName: json:getString(obj: vm, key: 'type'),
+						value: json:getString(obj: vm, key: 'value')
+					));
+				}
+			}
+		}
+		return out;
 	}
 
 	local Function of String is formatSpecVariable(DapVariable is v, Int is frameId){

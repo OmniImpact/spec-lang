@@ -1,0 +1,61 @@
+{
+  "name": "specdbg",
+  "version": "0.2.0",
+  "description": "Pure-Spec CLI DAP debugger driving gdb -i dap / lldb-dap without Python",
+  "usage": "specdbg [options] <binary> [target-args...]",
+  "options": [
+    {
+      "short": "b",
+      "long": "break",
+      "type": "list",
+      "arg": "file:line",
+      "description": "Set a source line breakpoint (repeatable)"
+    },
+    {
+      "long": "break-fn",
+      "type": "list",
+      "arg": "symbol",
+      "description": "Set a function/symbol breakpoint (repeatable, e.g. spec_panic)"
+    },
+    {
+      "short": "e",
+      "long": "ex",
+      "type": "list",
+      "arg": "cmd",
+      "description": "Execute a debugger command after stop in batch mode (repeatable)"
+    },
+    {
+      "long": "batch",
+      "type": "bool",
+      "description": "Run non-interactively, print stop/locals/backtrace (and --ex results), then exit"
+    },
+    {
+      "long": "json",
+      "type": "bool",
+      "description": "Emit structured JSON output in batch mode (implies --batch)"
+    },
+    {
+      "long": "stop-at-entry",
+      "type": "bool",
+      "description": "Stop at program entry before running main"
+    },
+    {
+      "long": "timeout",
+      "type": "int",
+      "arg": "ms",
+      "description": "Stop wait timeout in milliseconds (default 10000)"
+    },
+    {
+      "long": "gdb",
+      "type": "string",
+      "arg": "path",
+      "description": "Override DAP adapter binary (default: gdb on Linux, lldb-dap on macOS/Windows)"
+    },
+    {
+      "short": "h",
+      "long": "help",
+      "type": "bool",
+      "description": "Show this help message"
+    }
+  ]
+}

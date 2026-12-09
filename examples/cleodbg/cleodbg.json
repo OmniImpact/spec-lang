@@ -1,0 +1,23 @@
+{
+  "name": "cleodbg",
+  "version": "0.1.0",
+  "description": "Cleo rich-terminal CIMV debugger frontend built on base:tooling:debug",
+  "source": "src/CleoDbg.spec",
+  "output": "../../bin/cleodbg",
+  "physicalPixelDimensions": false,
+  "assets": [
+    "cli.json"
+  ],
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

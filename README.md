@@ -107,12 +107,13 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for platform prerequisites (`clang` on Li
 # 1. Bootstrap the compiler and verify the self-hosting fixed point
 ./bootstrap.sh
 
-# 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp)
+# 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp, specdbg)
 bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s tooling/src -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
+bin/specbuild utilities/specdbg/specdbg.json
 
 # 3. Run the full test suite (all 5 TestScope waves) and linter
 bin/specunit -t .
