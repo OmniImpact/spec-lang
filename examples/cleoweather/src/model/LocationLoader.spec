@@ -1,6 +1,7 @@
 #! Package cleoweather:model
 #! Loads US states and major cities with NWS grid coordinates from `locations.json`.
 
+## Reads and parses bundled or disk `locations.json` into [StateGroup] entries.
 Class is LocationLoader{
 	replace [String] is namespace: ['cleoweather', 'model'];
 
@@ -9,19 +10,24 @@ Class is LocationLoader{
 		['base', 'data', [JsonError, as Json()]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [Bundle, as File()]],
-		['cleoweather', 'model', [CityLocation, StateGroup]]
+		['cleoweather', 'model', [CityLocation, StateGroup]],
+		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
-	String is filePath: 'locations.json';
+	String is filePath: CleoWeatherConstants:DEFAULT_LOCATIONS_PATH;
 
 	## Resolves [filePath] locally or relative to the repository root.
+	##
+	## @return: Existing filesystem path, or [filePath] as fallback for bundle lookup.
 	Function of String is resolvePath(){
 		if { fileExists(path: filePath) } then { return filePath; }
-		if { fileExists(path: 'examples/cleoweather/locations.json') } then { return 'examples/cleoweather/locations.json'; }
+		if { fileExists(path: CleoWeatherConstants:REPO_LOCATIONS_PATH) } then { return CleoWeatherConstants:REPO_LOCATIONS_PATH; }
 		return filePath;
 	}
 
-	## Loads all states and their cities from the configured JSON file.
+	## Loads all states and their cities from the configured JSON file or embedded bundle.
+	##
+	## @return: List of valid [StateGroup] entries (empty when unreadable or malformed).
 	Function of [StateGroup] is loadStates(){
 		local [StateGroup] is out: [];
 		local String is raw: '';

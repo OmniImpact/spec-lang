@@ -1,114 +1,119 @@
 #! Package cleoweather:view
-#! Interactive two-step Cleo menu for choosing a US state and then a major city.
+#! Pure CIMV Cleo menu view for choosing a US state and major city via [IWeatherCoordinator].
 
+## Renders state and city selection menus and prompts stdin via [IWeatherCoordinator].
 Class is CleoSelectorView{
 	replace [String] is namespace: ['cleoweather', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'struct', Array],
 		['base', 'sys', [as Input(), as Output()]],
-		['cleoweather', 'model', [CityLocation, StateGroup]],
-		['cleoweather', 'vm', WeatherViewModel]
+		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
+		['cleoweather', 'model', MenuRow],
+		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
+	IWeatherCoordinator is coord;
+
+	## Initializes the selector view with its hoisted [IWeatherCoordinator] interface.
+	##
+	## @param coord: Coordinator contract supplying menu rows and input validation.
+	replace Function is init(IWeatherCoordinator is coord){
+		:coord: coord;
+	}
+
+	## Builds the outer [Cleo] frame for a selector step.
+	##
+	## @param subtitle: Step subtitle shown in the title bar.
+	## @return: Configured [Cleo] layout instance.
 	local Function of Cleo is buildMenuUi(String is subtitle){
 		return Cleo(
 			title: " cleoweather · {{subtitle}} ",
-			titleColor: ansi(code: 255),
-			titleBgColor: ansi(code: 24),
+			titleColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_FG),
+			titleBgColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_BG),
 			width: percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:THIN,
-			borderColor: ansi(code: 33),
-			dividerColor: ansi(code: 237)
+			borderColor: ansi(code: CleoWeatherConstants:COLOR_BORDER),
+			dividerColor: ansi(code: CleoWeatherConstants:COLOR_DIVIDER)
 		);
 	}
 
-	## Prompts the user to select a US state from [vm] using Cleo + stdin.
-	Function is chooseState(WeatherViewModel is vm){
-		local Cleo is ui: buildMenuUi(subtitle: 'Step 1 of 2');
+	## Renders a titled selection menu and prompts until [trySelect] returns `''`.
+	##
+	## @param subtitle: Window title suffix (`Step 1 of 2` / `Step 2 of 2`).
+	## @param title: Section header text.
+	## @param titleColor: Section title ANSI foreground color code.
+	## @param titleBg: Section title ANSI background color code.
+	## @param rows: Pre-formatted [MenuRow] entries to display.
+	## @param prompt: Input prompt label.
+	## @param trySelect: Validation callback returning `''` on success or an error message.
+	local Function is renderMenuAndPrompt(
+		String is subtitle,
+		String is title,
+		Int is titleColor,
+		Int is titleBg,
+		Array of MenuRow is rows,
+		String is prompt,
+		Function of String(String) is trySelect
+	){
+		local Cleo is ui: buildMenuUi(subtitle: subtitle);
 		local CleoSection is sec: ui:addSection(
+			title: title,
+			titleColor: ansi(code: titleColor),
+			titleBgColor: ansi(code: titleBg),
+			titlePlacement: TitlePlacement:INLINE_BORDER,
+			fgColor: ansi(code: CleoWeatherConstants:COLOR_MENU_FG)
+		);
+		times rows:length() { (Int is i)
+			local MenuRow is r: rows:get(index: i);
+			sec:addLine(text: r:text, color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW), rightText: r:rightText);
+		}
+		ui:flushFinal();
+
+		local Boolean is picked: false;
+		until { picked } {
+			consOut(text: prompt);
+			readLine(onLine: local Function(String is lineText){
+				local String is errMsg: trySelect(lineText);
+				if { errMsg == '' } then {
+					picked: true;
+				} else {
+					line(errMsg);
+				}
+			});
+		}
+	}
+
+	## Prompts the user to select a US state from [coord].
+	Function is chooseState(){
+		renderMenuAndPrompt(
+			subtitle: 'Step 1 of 2',
 			title: ' Choose a US State ',
-			titleColor: ansi(code: 159),
-			titleBgColor: ansi(code: 23),
-			titlePlacement: TitlePlacement:INLINE_BORDER,
-			fgColor: ansi(code: 252)
+			titleColor: CleoWeatherConstants:COLOR_STATE_TITLE,
+			titleBg: CleoWeatherConstants:COLOR_STATE_BG,
+			rows: coord:stateMenuRows(),
+			prompt: coord:statePrompt(),
+			trySelect: coord:trySelectStateInput
 		);
-		local Int is total: vm:states:length();
-		local Int is i: 0;
-		while { i < total } {
-			local String is row: '';
-			local Int is col: 0;
-			while { col < 5 && i + col < total } {
-				local Int is idx: i + col;
-				local StateGroup is st: vm:states:get(index: idx);
-				local Int is num: idx + 1;
-				local String is numPad: if({ num < 10 }, { " {{num}}" }, { "{{num}}" });
-				local String is cell: "{{numPad}}. {{st:code}}";
-				if { col > 0 } then { row: "{{row}}    {{cell}}"; } else { row: "  {{cell}}"; }
-				col++;
-			}
-			sec:addLine(text: row, color: ansi(code: 195));
-			i: i + 5;
-		}
-		ui:flushFinal();
-
-		local StateGroup is defState: vm:selectedState();
-		local Boolean is picked: false;
-		until { picked } {
-			consOut(text: "Select state [{{defState:code}}]: ");
-			readLine(onLine: local Function(String is lineText){
-				local String is trimmed: lineText:trim();
-				if { trimmed == '' } then {
-					picked: true;
-				} else {
-					if { vm:selectStateByInput(input: trimmed) } then {
-						picked: true;
-					} else {
-						line("  Unknown state '{{trimmed}}'. Enter a number (1-{{vm:states:length()}}), code, or name.");
-					}
-				}
-			});
-		}
 	}
 
-	## Prompts the user to select a major city in the chosen state from [vm].
-	Function is chooseCity(WeatherViewModel is vm){
-		local StateGroup is st: vm:selectedState();
-		local Cleo is ui: buildMenuUi(subtitle: 'Step 2 of 2');
-		local CleoSection is sec: ui:addSection(
-			title: " Choose a City in {{st:name}} ({{st:code}}) ",
-			titleColor: ansi(code: 120),
-			titleBgColor: ansi(code: 22),
-			titlePlacement: TitlePlacement:INLINE_BORDER,
-			fgColor: ansi(code: 252)
+	## Prompts the user to select a major city in the chosen state from [coord].
+	Function is chooseCity(){
+		renderMenuAndPrompt(
+			subtitle: 'Step 2 of 2',
+			title: coord:cityMenuTitle(),
+			titleColor: CleoWeatherConstants:COLOR_CITY_TITLE,
+			titleBg: CleoWeatherConstants:COLOR_CITY_BG,
+			rows: coord:cityMenuRows(),
+			prompt: coord:cityPrompt(),
+			trySelect: coord:trySelectCityInput
 		);
-		times st:cities:length() { (Int is i)
-			local CityLocation is city: st:cities:get(index: i);
-			sec:addLine(
-				text: "  {{i + 1}}. {{city:name}}",
-				color: ansi(code: 195),
-				rightText: city:gridLabel()
-			);
-		}
-		ui:flushFinal();
+	}
 
-		local CityLocation is defCity: vm:selectedCity();
-		local Boolean is picked: false;
-		until { picked } {
-			consOut(text: "Select city [{{defCity:name}}]: ");
-			readLine(onLine: local Function(String is lineText){
-				local String is trimmed: lineText:trim();
-				if { trimmed == '' } then {
-					picked: true;
-				} else {
-					if { vm:selectCityByInput(input: trimmed) } then {
-						picked: true;
-					} else {
-						line("  Unknown city '{{trimmed}}'. Enter a number (1-{{st:cities:length()}}) or city name.");
-					}
-				}
-			});
-		}
+	## Prints an error message when `locations.json` could not be loaded.
+	Function is showMissingLocations(){
+		line('Error: could not load locations.json');
 	}
 }

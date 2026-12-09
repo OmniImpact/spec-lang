@@ -1,6 +1,7 @@
 #! Package cleoweather:model
 #! Parses raw NWS `/gridpoints/.../forecast` JSON into [ForecastReport] models.
 
+## Converts raw NWS JSON payloads into [ForecastReport] values using `Result` propagation.
 Class is ForecastParser{
 	replace [String] is namespace: ['cleoweather', 'model'];
 
@@ -12,6 +13,9 @@ Class is ForecastParser{
 	];
 
 	## Parses [rawJson] into a `Result[ForecastReport, JsonError]`, propagating JSON errors via `:try()`.
+	##
+	## @param rawJson: Raw JSON response body from `api.weather.gov`.
+	## @return: `Result:Ok` with [ForecastReport], or `Result:Err` on invalid JSON.
 	Function of Result[ForecastReport, JsonError] is parseResult(String is rawJson){
 		local Map of Any is root: parseMapResult(text: rawJson):try();
 
@@ -34,6 +38,9 @@ Class is ForecastParser{
 	}
 
 	## Parses [rawJson] into a [ForecastReport], capturing any JSON error in [ForecastReport:errorMessage].
+	##
+	## @param rawJson: Raw JSON response body from `api.weather.gov`.
+	## @return: Parsed [ForecastReport] (check `isOk()` for parse errors).
 	Function of ForecastReport is parse(String is rawJson){
 		return match(on: parseResult(rawJson: rawJson), when: [
 			Result:Ok: local Function of ForecastReport(ForecastReport is rep){ return rep; },

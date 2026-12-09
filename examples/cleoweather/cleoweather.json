@@ -1,7 +1,7 @@
 {
   "name": "cleoweather",
   "version": "0.1.0",
-  "description": "Interactive US NWS weather forecast viewer using Cleo + MVVM",
+  "description": "Interactive US NWS weather forecast viewer using Cleo + CIMV",
   "source": "src/CleoWeather.spec",
   "sourceDirs": [
     "src",
