@@ -22,7 +22,7 @@ Class is ThreadingChecker{
 	}
 
 	Function is checkThreadScopeOpenArgs(CallData is call){
-		if { tc:namespaceEquals(segs: tc:currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) } then {
+		if { tc:isInThreadPackage() } then {
 			return;
 		}
 		local Boolean is hasOnErrorArg: false;
@@ -266,7 +266,7 @@ Class is ThreadingChecker{
 	}
 
 	Function is checkSpawnTaskCaptures(CallData is call, String is argName){
-		if { tc:namespaceEquals(segs: tc:currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) } then {
+		if { tc:isInThreadPackage() } then {
 			return;
 		}
 		times call:args:length() { (Int is ai)
@@ -297,10 +297,7 @@ Class is ThreadingChecker{
 		if { (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'spawn' } then {
 			checkSpawnTaskCaptures(call: call, argName: 'task');
 		}
-		local Boolean is inThreadPkg: tc:namespaceEquals(
-			segs: tc:currentClassDef:namespaceSegments(),
-			want: Array(['base', 'sys', 'thread'])
-		);
+		local Boolean is inThreadPkg: tc:isInThreadPackage();
 		local Boolean is isScopeInternal: (targetType == 'ThreadScope' || recvName == 'ThreadScope')
 			&& (method == 'joinAll' || method == 'destroy' || method == 'registerTask');
 		if { isScopeInternal && !inThreadPkg } then {
@@ -314,7 +311,7 @@ Class is ThreadingChecker{
 			tc:addError(line: tc:currentLine, msg: "Method 'Task:{{method}}' is internal to 'base:sys:thread'; tasks must be spawned via 'scope:spawn(task: ...)' inside a 'ThreadScope:open' block.");
 		}
 		if { (targetType == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread') && (method == 'threadSpawn' || method == 'threadJoin') } then {
-			if { !tc:namespaceEquals(segs: tc:currentClassDef:namespaceSegments(), want: Array(['base', 'sys', 'thread'])) } then {
+			if { !inThreadPkg } then {
 				tc:addError(line: tc:currentLine, msg: "Raw thread management ('Thread:{{method}}') is restricted to 'base:sys:thread'; all threads must be spawned inside a 'ThreadScope:open' block.");
 			}
 		}

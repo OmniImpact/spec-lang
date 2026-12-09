@@ -13,7 +13,7 @@ Class is ArexPattern{
 		['base', 'core', Str],
 		['base', 'core', String],
 		['base', 'struct', Array],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	# NFA opcodes:

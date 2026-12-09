@@ -11,7 +11,7 @@ Class is HttpServer{
 		['base', 'struct', Array],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	local Socket is tcpListener: ();

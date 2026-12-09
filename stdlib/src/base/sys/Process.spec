@@ -12,7 +12,7 @@ Class is Process{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'sys', CliArgs],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'threadlegacy', ThreadScope],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Process]
 	];

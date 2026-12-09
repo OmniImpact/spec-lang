@@ -12,7 +12,7 @@ Class is SpecUnitBatchRunner{
 		['base', 'sys', as File()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'struct', Array],
 		['base', 'tooling', 'unit', [SpecUnitBatchListener, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitReadyRun, SpecUnitSuiteOutcome, SpecUnitSuiteWork]]
 	];

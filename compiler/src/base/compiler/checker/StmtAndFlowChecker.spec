@@ -160,10 +160,7 @@ Class is StmtAndFlowChecker{
 					local String is msg: 'Bare List type requires [T] element syntax.';
 					tc:addError(line: stmt:line, msg: msg);
 				}
-				local Boolean is inThreadPkg: tc:namespaceEquals(
-					segs: tc:currentClassDef:namespaceSegments(),
-					want: Array(['base', 'sys', 'thread'])
-				);
+				local Boolean is inThreadPkg: tc:isInThreadPackage();
 				if { !inThreadPkg && tc:containsThreadScopeType(t: fullType) } then {
 					tc:addError(line: stmt:line, msg: "Cannot declare local variable '{{varName}}' of type '{{displayType(t: fullType)}}'; 'ThreadScope' is lexically bound to 'ThreadScope:open(body: { (ThreadScope is scope) ... })' and cannot be stored in local variables.");
 				}
@@ -249,10 +246,7 @@ Class is StmtAndFlowChecker{
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
 				local String is targetType: targetSem:toKey();
 				local String is valType: valSem:toKey();
-				local Boolean is inThreadPkgAssign: tc:namespaceEquals(
-					segs: tc:currentClassDef:namespaceSegments(),
-					want: Array(['base', 'sys', 'thread'])
-				);
+				local Boolean is inThreadPkgAssign: tc:isInThreadPackage();
 				if { !inThreadPkgAssign && (tc:containsThreadScopeType(t: targetType) || tc:containsThreadScopeType(t: valType)) } then {
 					tc:addError(line: stmt:line, msg: "Cannot assign 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot be reassigned or stored.");
 				}
@@ -632,10 +626,7 @@ Class is StmtAndFlowChecker{
 		}
 		checkMethodParamDefaults(method: method);
 		tc:currentMethodReturnType: resolveReturnType(t: method:memberType);
-		local Boolean is inThreadPkgRet: tc:namespaceEquals(
-			segs: tc:currentClassDef:namespaceSegments(),
-			want: Array(['base', 'sys', 'thread'])
-		);
+		local Boolean is inThreadPkgRet: tc:isInThreadPackage();
 		if { !inThreadPkgRet && tc:containsThreadScopeType(t: tc:currentMethodReturnType) } then {
 			tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' cannot return 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");
 		}

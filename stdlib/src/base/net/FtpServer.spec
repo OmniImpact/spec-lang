@@ -11,7 +11,7 @@ Class is FtpServer{
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	local Socket is listener: ();

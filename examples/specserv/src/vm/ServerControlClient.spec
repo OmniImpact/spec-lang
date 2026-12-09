@@ -9,7 +9,7 @@ Class is ServerControlClient{
 		['base', 'net', [as Socket()]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [Channel, ThreadScope]]
+		['base', 'sys', 'threadlegacy', [Channel, ThreadScope]]
 	];
 
 	Int is controlPort: 0;

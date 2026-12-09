@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestFileAsync{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', Result],
-		['base', 'sys', 'thread', [Task, ThreadScope]],
+		['base', 'sys', 'threadlegacy', [Task, ThreadScope]],
 		['base', 'sys', FileError],
 		['base', 'sys', as File()]
 	];

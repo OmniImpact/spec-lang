@@ -9,7 +9,7 @@ Class is SpecServUi{
 		['base', 'core', SpecError],
 		['base', 'theo', [TheoApp, TheoScreen, TheoTheme]],
 		['base', 'struct', Map],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'threadlegacy', ThreadScope],
 		['base', 'sys', as Process()],
 		['specserv', 'vm', SpecServViewModel],
 		['specserv', 'view', SpecServFrame]

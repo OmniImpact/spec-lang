@@ -904,10 +904,7 @@ Class is InheritanceChecker{
 		if { !isDataField } then { return; }
 		local SemType is declaredSem: tc:semTypeFromAst(t: m:memberType);
 		local String is declaredType: declaredSem:toKey();
-		local Boolean is inThreadPkg: tc:namespaceEquals(
-			segs: tc:currentClassDef:namespaceSegments(),
-			want: Array(['base', 'sys', 'thread'])
-		);
+		local Boolean is inThreadPkg: tc:isInThreadPackage();
 		if { !inThreadPkg && tc:containsThreadScopeType(t: declaredType) } then {
 			tc:addError(line: m:line, msg: "Cannot store 'ThreadScope' in field '{{classDef:name}}:{{m:name}}'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");
 		}

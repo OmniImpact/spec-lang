@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSpecServ{
 		['base', 'net', [as Socket()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as File(), as Process()]],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', [HttpRequestParser, MimeTypes, SiteServer]],
 		['specserv', 'vm', SpecServViewModel],

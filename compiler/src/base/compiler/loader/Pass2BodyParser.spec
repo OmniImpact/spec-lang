@@ -12,7 +12,7 @@ Class is Pass2BodyParser{
 		['base', 'compiler', 'parser', [Parser, InfixRegistry, InfixSignature, PrecedenceLevel]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', Error],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'struct', Map],
 		['base', 'iterator']
 	];

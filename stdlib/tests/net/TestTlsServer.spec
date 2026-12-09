@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestTlsServer{
 		['base', 'math', 'crypto', as Ed25519()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession]],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];

@@ -10,7 +10,7 @@ Class is FileWatcher{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Time()],
 		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatchCollector]],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'signal', Emitter],
 		['base', 'signal', Collector],
 		['base', 'struct', Array],

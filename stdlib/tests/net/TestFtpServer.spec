@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestFtpServer{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];

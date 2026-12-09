@@ -1,12 +1,12 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Cold and concurrent asynchronous event streams (`Flow of T`) layered over
 #! [ThreadScope] and monomorphized `Channel of T`.
 
 Class is Flow of T{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', [ThreadScope, Task, Channel]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, Channel]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];

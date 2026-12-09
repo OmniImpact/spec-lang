@@ -7,8 +7,8 @@ Class is File{
 	replace [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
 		['base', 'sys', FileError],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'threadlegacy', Task],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', File]

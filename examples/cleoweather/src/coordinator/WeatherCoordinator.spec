@@ -9,7 +9,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		['base', 'core', [Result, SpecError]],
 		['base', 'net', [HttpError, HttpResponse, as Http()]],
 		['base', 'struct', Array],
-		['base', 'sys', 'thread', [Task, ThreadScope]],
+		['base', 'sys', 'threadlegacy', [Task, ThreadScope]],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
 		['cleoweather', 'model', [CityLocation, FetchStatus, ForecastParser, ForecastPeriod, ForecastReport, ForecastRow, LocationLoader, MenuRow, StateGroup]],
 		['cleoweather', 'util', CleoWeatherConstants]

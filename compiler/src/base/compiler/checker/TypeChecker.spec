@@ -26,7 +26,7 @@ Class is TypeChecker{
 		['base', 'iterator'],
 		['base', 'sys', as Reflection()],
 		['base', 'sys', as Output()],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Process()]
 	];
 	## Registered classes: name -> "true".
@@ -1768,6 +1768,13 @@ Class is TypeChecker{
 
 	Function of Boolean is containsThreadScopeType(String is t){
 		return ThreadingChecker(tc: :):containsThreadScopeType(t: t);
+	}
+
+	## True when the current class belongs to `base:sys:thread` or `base:sys:threadlegacy`.
+	Function of Boolean is isInThreadPackage(){
+		local Array of String is segs: currentClassDef:namespaceSegments();
+		return namespaceEquals(segs: segs, want: Array(['base', 'sys', 'thread']))
+			|| namespaceEquals(segs: segs, want: Array(['base', 'sys', 'threadlegacy']));
 	}
 
 	Function is validateCallReceiverModel(String is recvName, CallData is call, Boolean is targetIsPath, [String] is targetPathSegs){

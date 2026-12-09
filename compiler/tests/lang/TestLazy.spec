@@ -10,7 +10,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Parallel()],
-		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Shared, ReadOnly]],
 		['base', 'struct', Array]
 	];
 

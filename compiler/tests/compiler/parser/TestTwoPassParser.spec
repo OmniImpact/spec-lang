@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestTwoPassParser{
 		['base', 'compiler', 'loader', [Loader, Pass2BodyParser]],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind]],
 		['base', 'sys', as File()],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['compiler', 'parser'];

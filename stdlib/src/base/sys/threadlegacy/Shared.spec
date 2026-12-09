@@ -1,9 +1,9 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Thread-safe mutex-guarded container (`Shared of T`) with scoped, reentrant,
 #! Defer-protected access so locks are never leaked on early return or error unwind.
 
 Class is Shared of T{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
 		['base', 'sys', as Thread()],

@@ -9,7 +9,7 @@ Class is DrawContext{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],
 		['base', 'sys', [Font, SpinLock]],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly, RowSlice]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],

@@ -10,7 +10,7 @@ Class is SynthEngine{
 		['base', 'struct', List],
 		['base', 'audio', as Audio()],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]]
 	];
 
 	Int is sampleRate: 22050;

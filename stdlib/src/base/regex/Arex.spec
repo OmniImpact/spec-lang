@@ -17,7 +17,7 @@ Class is Arex{
 		['base', 'core', String],
 		['base', 'regex', RegexError],
 		['base', 'regex', ArexPattern],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	local Str is defaultFlags: '';

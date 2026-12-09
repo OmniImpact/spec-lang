@@ -1,9 +1,9 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Disjoint horizontal row-slice descriptor (`RowSlice`) for lock-free parallel
 #! rendering into non-overlapping regions of a 2D pixel or element buffer.
 
 Class is RowSlice{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array]

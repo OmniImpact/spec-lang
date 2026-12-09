@@ -16,7 +16,7 @@ Class is Cleo{
 		['base', 'sys', as Output()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	String is title: '';

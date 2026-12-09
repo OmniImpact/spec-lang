@@ -1,4 +1,4 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Structured concurrency scope: manages task lifetimes, cancellation, and barriers.
 ##
 ## Every concurrent task in Spec must be spawned inside a `ThreadScope:open`
@@ -7,11 +7,11 @@
 ## `ThreadScope` is rejected at compile time.
 
 Class is ThreadScope{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', Task],
-		['base', 'sys', 'thread', ThreadScopeRegistry],
+		['base', 'sys', 'threadlegacy', Task],
+		['base', 'sys', 'threadlegacy', ThreadScopeRegistry],
 		['base', 'sys', as Thread()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array]

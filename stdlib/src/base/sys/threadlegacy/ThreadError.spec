@@ -1,4 +1,4 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! The threading error kinds: the variant set for
 #! `SpecError of ThreadError` payloads on ThreadScope/Task/Channel
 #! surfaces.
@@ -7,7 +7,7 @@
 ## reports: spawn refusal from the OS and scope/task cancellation.
 
 Enum is ThreadError {
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 	SPAWN_FAILED,
 	CANCELLED
 }

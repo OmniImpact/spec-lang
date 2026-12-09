@@ -10,7 +10,7 @@ Class is Http{
 		['base', 'net', [HttpError, NetError, Url, HttpRequest, HttpResponse, Socket]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'struct', List]

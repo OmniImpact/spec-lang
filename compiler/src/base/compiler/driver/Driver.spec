@@ -31,7 +31,7 @@ Class is Driver{
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Uri()],
 		['base', 'core', SpecError],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){

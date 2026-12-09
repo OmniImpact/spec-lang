@@ -22,7 +22,7 @@ Class is Loader{
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorText]],
 		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser]],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	local Map of String is loadedFiles: Map:init();

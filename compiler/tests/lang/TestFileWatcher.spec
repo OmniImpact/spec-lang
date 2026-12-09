@@ -6,8 +6,8 @@ Class of SpecUnitTest is TestFileWatcher{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Task],
+		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'threadlegacy', Task],
 		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatcher]],
 		['base', 'struct', Array]
 	];

@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'thread', [ThreadScope, Task, Shared]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, Shared]],
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'suit', [SuitCanvas, InputEvent]],

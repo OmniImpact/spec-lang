@@ -10,7 +10,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'sys', [Parallel, as Process()]],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'threadlegacy', ThreadScope],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
 		['cleopi', 'model', [DomainGrid, PiStats, PiTelemetry]],
 		['cleopi', 'util', CleoPiConstants]

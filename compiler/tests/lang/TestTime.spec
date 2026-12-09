@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestTime{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Time()],
 		['base', 'sys', as DateTime()],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 
 	replace List of Str is testGroup: ['lang', 'stdlib'];

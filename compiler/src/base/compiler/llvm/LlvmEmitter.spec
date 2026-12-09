@@ -9,7 +9,7 @@ Class is LlvmEmitter{
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrStruct, IrFunction, IrModule]],
 		['base', 'compiler', 'llvm', [LlvmRuntimePrelude, LlvmStructLayout, LlvmInstEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]]
 	];
 
 	Boolean is debugMode: false;

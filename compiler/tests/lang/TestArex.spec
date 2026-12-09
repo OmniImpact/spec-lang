@@ -11,8 +11,8 @@ Class of SpecUnitTest is TestArex{
 		['base', 'regex', as Arex() is ar],
 		['base', 'regex', ArexPattern],
 		['base', 'struct', Array],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', 'thread', Channel],
+		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'threadlegacy', Channel],
 		['base', 'sys', as Process()]
 	];
 

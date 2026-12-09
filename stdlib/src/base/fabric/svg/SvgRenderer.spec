@@ -7,7 +7,7 @@ Class is SvgRenderer{
 	merge [[String]] is using: [
 		['base', 'sys', Bundle],
 		['base', 'sys', as Mem()],
-		['base', 'sys', 'thread', Channel],
+		['base', 'sys', 'threadlegacy', Channel],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'data', Xml],

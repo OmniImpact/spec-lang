@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestHttpServer{
 		['base', 'struct', Array],
 		['base', 'net', [Http, HttpError, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Shared]]
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly, Shared]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];

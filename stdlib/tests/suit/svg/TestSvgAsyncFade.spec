@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
 		['base', 'fabric', [DrawContext, ThemePreset]],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [SuitCanvas, Theme]],

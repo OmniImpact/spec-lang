@@ -10,7 +10,7 @@ Class is SuitApp{
 		['base', 'sys', as Time()],
 		['base', 'sys', [Bundle, SpinLock, Window]],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'thread', [ThreadScope, Task, ReadOnly, Channel]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly, Channel]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],

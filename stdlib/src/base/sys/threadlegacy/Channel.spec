@@ -1,11 +1,11 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Thread-safe bounded and unbounded producer/consumer channels (`Channel of T`).
 ##
 ## Built over the `base:sys:Thread` mutex and condition-variable floor and
 ## monomorphized `Array of T` storage (no fixed caps on unbounded channels).
 
 Class is Channel of T{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

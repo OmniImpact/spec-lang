@@ -10,7 +10,7 @@ Class is SpecServ{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
-		['base', 'sys', 'thread', [ThreadScope, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', SiteServer]
 	];

@@ -1,4 +1,4 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! A concurrent task spawned within a ThreadScope.
 ##
 ## Holds the OS thread handle, completion state (`0 = PENDING`, `1 = RUNNING`,
@@ -7,7 +7,7 @@
 ## monomorphized result slot `T`.
 
 Class is Task of T{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],

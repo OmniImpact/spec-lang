@@ -1,12 +1,12 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Fork-join collector (`ParallelBatch of R`) that spawns [count] indexed tasks
 #! on a [ThreadScope] and returns their results in deterministic index order.
 
 Class is ParallelBatch of R{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task]],
 		['base', 'struct', Array]
 	];
 

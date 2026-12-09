@@ -8,7 +8,7 @@ Class is TerminalViewModel{
 	merge [[String]] is using: [
 		['base', 'sys', [Pty, SpinLock]],
 		['base', 'sys', as Process()],
-		['base', 'sys', 'thread', [Channel, ReadOnly, ThreadScope]],
+		['base', 'sys', 'threadlegacy', [Channel, ReadOnly, ThreadScope]],
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],

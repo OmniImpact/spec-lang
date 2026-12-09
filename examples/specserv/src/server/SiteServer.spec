@@ -11,7 +11,7 @@ Class is SiteServer{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', Channel]
+		['base', 'sys', 'threadlegacy', Channel]
 	];
 
 	SiteConfig is site: ();

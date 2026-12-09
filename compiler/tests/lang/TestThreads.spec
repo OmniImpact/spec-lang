@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestThreads{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', 'thread', [ThreadScope, Task, Channel, Flow, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Task, Channel, Flow, ReadOnly]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'struct', Array]
@@ -159,7 +159,7 @@ Class of SpecUnitTest is TestThreads{
 			source: '''
 Class is BadDirectScopeInit{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 	replace Function is init(){
 		local ThreadScope is s: ThreadScope:init();
@@ -187,7 +187,7 @@ Class is BadRawThreadSpawn{
 			source: '''
 Class is BadDirectTaskInit{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', Task]
+		['base', 'sys', 'threadlegacy', Task]
 	];
 	replace Function is init(){
 		local Task is t: Task:init();
@@ -201,7 +201,7 @@ Class is BadDirectTaskInit{
 			source: '''
 Class is BadScopeFieldEscape{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 	local ThreadScope is leakedScope;
 	replace Function is init(){
@@ -215,7 +215,7 @@ Class is BadScopeFieldEscape{
 			source: '''
 Class is BadScopeReturnEscape{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 	Function of ThreadScope is leak(ThreadScope is scope){
 		return scope;

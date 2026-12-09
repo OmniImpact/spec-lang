@@ -1,8 +1,8 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Thread-safe per-thread stack of active [ThreadScope] addresses.
 
 Class is ThreadScopeRegistry{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

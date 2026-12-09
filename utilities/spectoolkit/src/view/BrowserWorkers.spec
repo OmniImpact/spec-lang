@@ -6,7 +6,7 @@ Class is BrowserWorkers{
 	replace [String] is namespace: ['spectoolkit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', [ThreadScope, Channel, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Channel, ReadOnly]],
 		['base', 'struct', Array],
 		['base', 'suit', SuitApp],
 		['base', 'tooling', 'lint', [LintReport, LintRunner]],

@@ -5,7 +5,7 @@
 Class of SpecUnitTest is TestSharedConcurrency{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', 'thread', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
+		['base', 'sys', 'threadlegacy', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
 		['base', 'struct', Array]
 	];
 
@@ -149,7 +149,7 @@ Class is UnsafeCounter{
 }
 Class is UnsafeSpawnApp{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 	replace Function is init(){
 		local UnsafeCounter is c: UnsafeCounter();
@@ -174,7 +174,7 @@ Class is UnsafeSpawnApp{
 			source: '''
 Class is MutableWorker{
 	replace [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', 'threadlegacy', ThreadScope]
 	];
 	Int is count: 0;
 	replace Function is init(){

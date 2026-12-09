@@ -7,7 +7,7 @@ Class of SpecUnitBatchListener is UnitWorkerListener{
 
 	merge [[String]] is using: [
 		['base', 'sys', SpinLock],
-		['base', 'sys', 'thread', [Channel, ReadOnly]],
+		['base', 'sys', 'threadlegacy', [Channel, ReadOnly]],
 		['base', 'suit', SuitApp],
 		['base', 'tooling', 'unit', [SpecUnitBatchListener, SpecUnitSuiteOutcome]],
 		['spectoolkit', 'model', [UnitProgressEvent, UnitProgressKind]]

@@ -1,9 +1,9 @@
-#! Package base:sys:thread
+#! Package base:sys:threadlegacy
 #! Immutable read-only sharing wrapper (`ReadOnly of T`) for pre-built values
 #! read concurrently across tasks without locking.
 
 Class is ReadOnly of T{
-	replace [String] is namespace: ['base', 'sys', 'thread'];
+	replace [String] is namespace: ['base', 'sys', 'threadlegacy'];
 
 	local T is value;
 
