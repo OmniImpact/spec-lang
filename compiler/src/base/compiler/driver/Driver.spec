@@ -432,7 +432,15 @@ Class is Driver{
 		addRaw(raw: cli:getString(name: 'source-dirs'));
 	}
 
+	replace Function is init(){
+	}
+
 	replace Function is init(Map of String is args){
+		:run(args: args);
+	}
+
+	## Runs the compiler CLI pipeline with [args] using this driver's [plugins].
+	Function is run(Map of String is args){
 		local Cli is cli: parseDriverCli(args: args);
 		local String is inputPath: cli:getString(name: 'input');
 		local String is outputPath: cli:getString(name: 'output');

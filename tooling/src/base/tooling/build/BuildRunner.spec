@@ -11,7 +11,7 @@ Class is BuildRunner{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
-		['base', 'tooling', 'build', [BuildManifest, BuildResult]]
+		['base', 'tooling', 'build', [BuildManifest, BuildResult, PluginDriverBuilder]]
 	];
 
 	local Function of String is resolveCompiler(BuildManifest is m, String is compilerOverride){
@@ -74,6 +74,16 @@ Class is BuildRunner{
 		args:add(item: outPath);
 
 		local String is compilerBin: resolveCompiler(m: m, compilerOverride: compilerOverride);
+		if { m:plugins:length() > 0 } then {
+			local PluginDriverBuilder is pdb: ();
+			local String is customBin: pdb:buildOrReuse(m: m, baseCompiler: compilerBin);
+			if { customBin == '' } then {
+				res:exitCode: 1;
+				res:errorMessage: pdb:errorMessage;
+				return res;
+			}
+			compilerBin: customBin;
+		}
 		local Int is code: Process:execute(command: compilerBin, args: args);
 		res:exitCode: code;
 		if { code != 0 } then {

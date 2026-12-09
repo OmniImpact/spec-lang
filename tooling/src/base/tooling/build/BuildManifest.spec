@@ -26,6 +26,8 @@ Class is BuildManifest{
 	Boolean is physicalPixelDimensions: false;
 	Array of String is sourceDirs: Array();
 	Array of String is flags: Array();
+	Array of String is plugins: Array();
+	Boolean is includeDefaultPlugins: true;
 	Array is bundled: Array();
 	String is compiler: '';
 	String is linter: '';
@@ -82,7 +84,15 @@ Class is BuildManifest{
 		physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
 		compiler: Json:getString(obj: cfg, key: 'compiler');
 		linter: Json:getString(obj: cfg, key: 'linter');
+		includeDefaultPlugins: Json:getBool(obj: cfg, key: 'includeDefaultPlugins', default: true);
 		bundled: Json:getArray(obj: cfg, key: 'bundled');
+
+		local Array is plRaw: Json:getArray(obj: cfg, key: 'plugins');
+		plugins: Array();
+		times plRaw:length() { (Int is pi)
+			local String is pl: Json:getStringAt(arr: plRaw, index: pi, default: '');
+			if { pl != '' } then { plugins:add(item: pl); }
+		}
 
 		local Array is sdRaw: Json:getArray(obj: cfg, key: 'sourceDirs');
 		if { sdRaw:length() == 0 } then { sdRaw: Json:getArray(obj: cfg, key: 'source_dirs'); }

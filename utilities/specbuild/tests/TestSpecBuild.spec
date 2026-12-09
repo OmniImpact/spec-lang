@@ -142,4 +142,80 @@ Class of SpecUnitTest is TestSpecBuild{
 		fileRemove(path: appSrcFile);
 		fileRemove(path: manifestFile);
 	}
+
+	Function is testCustomCompilerPluginBuild(){
+		local String is root: :resolveRoot();
+		local String is tmpDir: "{{Uri:systemTempDir()}}/sb_plugin_test";
+		local String is plDir: "{{tmpDir}}/recplugin";
+		local String is plSrcDir: "{{plDir}}/src/demo/plugin";
+		makeDirAll(path: plSrcDir);
+
+		local String is plSrc: '''
+Class of ICompilerPlugin is RecordPlugin{
+	replace [String] is namespace: ['demo', 'plugin'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind]],
+		['base', 'compiler', 'plugin', [ICompilerPlugin, PluginCheckContext]]
+	];
+
+	replace Function of String is pluginName(){ return 'record'; }
+	replace Function of [String] is declarationHeaders(){ return ['Record']; }
+	replace Function of [String] is enumHeaders(){ return []; }
+	replace Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType){ return cls; }
+
+	replace Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx){
+		if { cls:declKind != 'Record' } then { return; }
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD } then {
+				ctx:addError(line: m:line, msg: "Record '{{cls:name}}' cannot declare method '{{m:name}}'.");
+			}
+		}
+	}
+
+	replace Function is onCheckInstantiate(ClassInfo is cls, String is site, PluginCheckContext is ctx){}
+}
+''';
+		fileWrite(path: "{{plSrcDir}}/RecordPlugin.spec", content: plSrc);
+		fileWrite(path: "{{plDir}}/recplugin.json", content: '{"name":"recplugin","pluginClass":"demo:plugin:RecordPlugin","sourceDirs":["src"]}');
+
+		local String is okAppSrc: '''
+Record is DemoUser{
+	String is label: 'Ada';
+}
+
+Class is DemoRecordApp{
+	replace Function is init(){
+		local DemoUser is u: (label: 'Spec');
+	}
+}
+''';
+		local String is okAppPath: "{{tmpDir}}/DemoRecordApp.spec";
+		local String is okManifest: "{{tmpDir}}/ok.json";
+		local String is okOut: "{{tmpDir}}/demo_rec_ok{{Uri:exeSuffix()}}";
+		fileWrite(path: okAppPath, content: okAppSrc);
+		fileWrite(path: okManifest, content: '{"name":"demo_rec_ok","source":"DemoRecordApp.spec","output":"demo_rec_ok","plugins":["recplugin"]}');
+
+		local String is sbBin: :resolveSpecBuild(root: root);
+		local Int is okCode: Process:execute(command: sbBin, args: Array([okManifest]));
+		Assert:areEqualInt(0, okCode);
+		Assert:isTrue(fileExists(path: okOut));
+		Assert:areEqualInt(0, Process:execute(command: okOut, args: Array()));
+
+		local String is badAppSrc: '''
+Record is BadDemoUser{
+	String is label: 'Ada';
+	Function is mutate(){}
+}
+Class is BadDemoApp{ replace Function is init(){} }
+''';
+		local String is badAppPath: "{{tmpDir}}/BadDemoApp.spec";
+		local String is badManifest: "{{tmpDir}}/bad.json";
+		fileWrite(path: badAppPath, content: badAppSrc);
+		fileWrite(path: badManifest, content: '{"name":"demo_rec_bad","source":"BadDemoApp.spec","output":"demo_rec_bad","plugins":["recplugin"]}');
+
+		local Int is badCode: Process:execute(command: sbBin, args: Array([badManifest]));
+		Assert:isTrue(badCode != 0);
+	}
 }
