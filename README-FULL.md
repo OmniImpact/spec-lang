@@ -38,7 +38,7 @@ Spec is architected with a strict philosophy: **keep the compiler minimal, and b
 
 In Spec, both `Class` and `Function` are **types**, not keywords. This establishes two vital design characteristics:
 
-- **Capitalization Discipline**: Keywords are lowercase (`local`, `contained`, `replace`, `merge`, `held`, `is`), while declaration types are PascalCase (`Class`, `Enum`, `Int`, `String`, `Function`). Structural conventions such as `using` are Loader-recognized pseudo-fields, not keywords.
+- **Capitalization Discipline**: Keywords are lowercase (`local`, `contained`, `replace`, `merge`, `held`, `is`), while declaration types are PascalCase (`Any`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Int`, `String`, `Function`). Structural conventions such as `using` and `namespace` are Loader-recognized pseudo-fields on `Object`, not keywords.
 
 - **Symmetrical Declaration Grammar**: Classes, variables, and methods share the exact same structural pattern — `<modifiers> <Type> is <name>`:
   - Class declaration: parents use the pre-name `of` slot, generic type parameters use the post-name `of` slot:
@@ -59,7 +59,7 @@ In Spec, both `Class` and `Function` are **types**, not keywords. This establish
 
 - **First-Class Callables & Method References**: Because `Function` is a type, functions, closures, bound instance methods (`vm:onAppInput`), bare self methods (`handleClick`), `held` methods (`Math:clamp`), and constructor factories (`Point:init`) are all first-class `Function` values. Function types carry optional parameter and return signatures (`Function()`, `Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, overload disambiguation via expected signature, and compile-time call checking (while bare `Function` / `Function of R` remains supported for untyped interop).
 
-- **The Root Classes `Class` and `Any`**: `Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map[String, Any]`), while every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies default `toString()`, `init()`, `raiseError()`, and inherits `using`/`namespace` via `Stringable -> Loadable`. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
+- **The Root Type Lattice & Pluggable OOP (`plugins/specobj/`)**: `Any` (`Any is Any{}`) is the universal top type for heterogeneous containers (`Map[String, Any]`). `Object` (`Any of Stringable is Object`) defines the standard OOP metadata (`namespace`, `using`, `castable`, `toString()`, `raiseError()`). `Class` (`Object of Loadable is Class`), `Partial` (`Object is Partial`), `Interface` (`Object is Interface`), and `Enum` (`Object is Enum`) inherit from `Object`, and their semantic rules (abstract method enforcement, interface purity, enum desugaring) are implemented in the sibling statically linked `specobj` compiler plugin (`plugins/specobj/`). Projects can also statically link custom `ICompilerPlugin` extensions via `"plugins"` in `specbuild` manifests.
 
 ### 3. The "Never Null" Safety Standard
 In Spec, `null` does not exist as a runtime value, pointer, or type:

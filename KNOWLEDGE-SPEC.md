@@ -4,7 +4,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
 
 ## Repository Layout
 - `stdlib/` (`stdlib/stdlib.json`, `stdlib/src/base/`, `stdlib/tests/`) — dependency-free stdlib (declared `namespace` IS the package; directories are organization):
-  - `core`: `Any`, `Stringable`, `Class`, `Str`, `String`, `Enum`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`).
+  - `core`: `Any`, `Stringable`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Str`, `String`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`). Type lattice: `Any` -> `Object` (`namespace`/`using`/`castable`) -> `{Class, Partial, Interface, Enum}`.
   - `sys`: `Loadable`, `AudioError`, `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `runScoped`, `sync`, `syncWith`), `sys:thread` (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
   - `struct`: `Array`, `Map`, `List` (`[T]`, `List of Byte` binary helpers), `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`, `TreeNode`, `TreeMap`, `TreeSet`, `Sort`.
   - `iterator`: `Loop`, `LoopControl`, `LoopCallback`.
@@ -21,7 +21,8 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - `wardrobe` (+ `wardrobe:file`, `wardrobe:highlighter`): high-level views (`CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `FileDialog`, syntax highlighters).
   - `mold`: 3D helpers (`CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder`).
   - `theo` / `cleo`: terminal UI frameworks (`TheoApp`/`TheoScreen`/`Frame`/`Widget`, `Cleo` progress/sections).
-- `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/runtime/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings), C OS PAL, and compiler/language/negative test suites.
+- `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/runtime/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`, `plugin`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings), C OS PAL, and compiler/language/negative test suites.
+- `plugins/specobj/` (`specobj.json`, `src/base/plugin/specobj/`, `tests/`) — sibling statically linked compiler plugin (`SpecObjPlugin`, `EnumDesugar`) implementing `ICompilerPlugin` to provide Spec's default OOP model (`Class`, `Partial`, `Interface`, `Enum`). Custom compiler plugins can be statically linked per project via `"plugins"` (and optional `"includeDefaultPlugins"`) in `specbuild` manifests.
 - `tooling/` (`tooling/tooling.json`, `tooling/src/base/tooling/`) — pure-Spec developer tooling libraries (`build`, `init`, `lint`, `lsp`, `unit`, `debug`).
 - `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `spectoolkit` (each a `<tool>/{<tool>.json, cli.json, src/, tests/}` project).
 - `docs/` — language, package, tooling, and style documentation.
@@ -29,7 +30,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
 
 ## Grammar, Types & Metadata
 - **Keywords (frozen at 9)**: `local` `contained` `replace` `merge` `held` `is` `as` `of` `return`.
-- **Declaration types (not keywords)**: `Class`, `Enum`. Conversion targets of `as`: `Hex`, `Bin`, `Oct`.
+- **Declaration types (not keywords)**: `Any`, `Object`, `Class`, `Partial`, `Interface`, `Enum` (registered by the default `specobj` compiler plugin; `Interface` forbids instance fields/bodies/instantiation, `Partial` allows abstract methods and forbids direct instantiation, `Class` requires all inherited abstract methods to be implemented). Conversion targets of `as`: `Hex`, `Bin`, `Oct`.
 - **Primitives**: `Int` `Int8` `Int16` `Int32` `Int128` `ISize` `Byte` `UInt8` `UInt16` `UInt32` `UInt64` `UInt128` `USize` `Float` `Float32` `Boolean` `Rune` `RawPtr` `Void` `Str` `String` `Function` `Any` `[T]` (`List of T`).
 - **Syntax**: `<modifiers> <Type> is <name>`.
   - Class: `Class of Parent1, Parent2 is Name of T { ... }` or `Class is Name[T1, T2: Default] { ... }` (`of` before name = parents; `of` or `[...]` after name = generics).

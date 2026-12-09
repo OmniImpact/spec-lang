@@ -48,6 +48,8 @@ In traditional MVVM or state-hoisting frameworks, Views either:
 
 In **CIMV**, you **hoist Interfaces**, not individual fields. Each Interface represents one cohesive capability group — the emitters/queries a View observes and the intent methods it invokes.
 
+`Interface is ...` (and `Partial is ...` for abstract/partial base classes) are first-class `base:core` types enforced at compile time by the default `specobj` compiler plugin (`plugins/specobj/`): interfaces cannot declare instance fields or concrete method bodies and cannot be instantiated directly.
+
 ### Example: Interface and Pure View
 
 ```spec

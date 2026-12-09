@@ -95,7 +95,7 @@ local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2;
 | `of` | Parent class list (before name) or single generic type / function return parameter (`Box of T`, `Function of Int`) |
 | `return` | Return from a method (optional for a single trailing expression before `}`) |
 
-`Class` and `Enum` are declaration types, not keywords. Multi-argument generics use square brackets (`Map[K, V]`, `Result[T, E]`, `Pair[A, B]`).
+`Any`, `Object`, `Class`, `Partial`, `Interface`, and `Enum` are declaration types (provided by the default statically linked `specobj` compiler plugin in `plugins/specobj/`), not keywords. Multi-argument generics use square brackets (`Map[K, V]`, `Result[T, E]`, `Pair[A, B]`).
 
 ---
 
@@ -108,7 +108,7 @@ See [DEPENDENCIES.md](DEPENDENCIES.md) for platform prerequisites (`clang` on Li
 ./bootstrap.sh
 
 # 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp)
-bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s tooling/src -o bin/specbuild
 bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json

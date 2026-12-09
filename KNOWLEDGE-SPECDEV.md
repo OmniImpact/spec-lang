@@ -23,7 +23,7 @@ check, and emit the NEXT generation's sources. Consequences:
 - Every step: converge (`./bootstrap.sh`), gate
   (`bin/specunit -t .` — see §4a for building the runner, `TestScope`
   waves, and the sanitized wave), rebuild `bin/speclint` whenever
-  parser/AST changes land (`bin/spec -i utilities/speclint/src/SpecLint.spec -s utilities/speclint/src -s tooling/src -s compiler/src -s stdlib/src -o bin/speclint --quiet`), lint (`bin/speclint .`), commit.
+  parser/AST changes land (`bin/specbuild utilities/speclint/speclint.json`), lint (`bin/speclint .`), commit.
 
 ### The escape patterns (when the old binary blocks the change)
 
@@ -138,11 +138,13 @@ check, and emit the NEXT generation's sources. Consequences:
   project's tests:
 
   ```
-  bin/spec --quiet -i utilities/specunit/src/SpecUnit.spec -s utilities/specunit/src -s tooling/src -s compiler/src -s stdlib/src -o bin/specunit
+  bin/specbuild utilities/specunit/specunit.json
   bin/specunit -t .
   bin/specunit -t . --scope surface          # fast smoke wave
   bin/specunit -t compiler/tests -g lang:closures   # targeted group filter
   ```
+
+  *(Note: all compiler-linked binaries — `spec`, `specbuild`, `speclint`, `speclsp`, `specunit` — include `-s plugins/specobj/src` for the default `SpecObjPlugin` (`plugins/specobj/`). Prefer `bin/specbuild utilities/<tool>/<tool>.json` so `cli.json` assets are bundled.)*
 
   `-s` is the compiler executable the tests are compiled with (default
   `bin/spec`); `-t` is a test directory, repeatable or comma-separated,
