@@ -1,18 +1,19 @@
 #! Package theojack:view
-#! Options screen for TheoJack: pure view bound to [OptionsViewModel].
+#! Options screen for TheoJack: pure CIMV view bound to [IOptionsCoordinator].
 
+## Renders card style, bankroll, and round-count controls via [IOptionsCoordinator].
 Class of Frame is OptionsFrame{
 	replace [String] is namespace: ['theojack', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
+		['theojack', 'coordinator', 'interfaces', IOptionsCoordinator],
 		['theojack', 'model', [Card, CardStyle, Rank, Suit]],
 		['theojack', 'util', HomeStrings],
-		['theojack', 'vm', OptionsViewModel],
 		['theojack', 'view', CardView]
 	];
 
-	OptionsViewModel is vm: ();
+	IOptionsCoordinator is coord;
 	CardView is previewCard: (card: Card(rank: Rank:ACE, suit: Suit:HEARTS));
 	FocusTarget is styleFocus: (initial: true);
 	FocusTarget is amountFocus: ();
@@ -20,26 +21,39 @@ Class of Frame is OptionsFrame{
 	FocusTarget is cancelFocus: ();
 	FocusTarget is saveFocus: ();
 
-	replace Function is init(OptionsViewModel is vm: ()){
-		:vm: vm;
+	## Initializes the options screen with its hoisted [IOptionsCoordinator] interface.
+	##
+	## @param coord: Options coordinator contract.
+	replace Function is init(IOptionsCoordinator is coord){
+		:coord: coord;
 		previewCard: CardView(
 			card: Card(rank: Rank:ACE, suit: Suit:HEARTS),
-			style: vm:selectedStyle:current()
+			style: coord:selectedStyle():current()
 		);
-		vm:selectedStyle:collect(onEmit: {
-			previewCard:setStyle(next: vm:selectedStyle:current());
-			invalidate();
-		});
+		coord:selectedStyle():collect(onEmit: syncPreviewCard);
 	}
 
+	## Updates [previewCard] style when [coord:selectedStyle] changes.
+	local Function is syncPreviewCard(){
+		previewCard:setStyle(next: coord:selectedStyle():current());
+		invalidate();
+	}
+
+	## Handles `Esc` key presses to cancel and return home.
+	##
+	## @param event: Incoming key event.
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { event:isEsc() } then {
-			vm:cancel();
+			coord:cancel();
 			return true;
 		}
 		return false;
 	}
 
+	## Builds the card style dropdown row.
+	##
+	## @return: Card style row [Widget].
 	local Function of Widget is cardStyleRow(){
 		return Row(
 			gap: 2,
@@ -54,17 +68,18 @@ Class of Frame is OptionsFrame{
 						CardStyle:WHITE:value(),
 						CardStyle:METALLIC:value()
 					],
-					selected: vm:selectedStyle:current():value(),
+					selected: coord:selectedStyle():current():value(),
 					width: 15,
 					focusTarget: styleFocus,
-					onSelect: local Function(String is chosen){
-						vm:selectStyleByName(name: chosen);
-					}
+					onSelect: coord:selectStyleByName
 				)
 			])
 		);
 	}
 
+	## Builds the starting bankroll input row.
+	##
+	## @return: Starting amount row [Widget].
 	local Function of Widget is startingAmountRow(){
 		return Row(
 			gap: 2,
@@ -80,13 +95,11 @@ Class of Frame is OptionsFrame{
 						children: Array([
 							TextLine(value: '$', bold: true),
 							TextInput(
-								value: vm:selectedAmount:current() as String,
+								value: coord:selectedAmount():current() as String,
 								placeholder: '500',
 								width: 12,
 								focusTarget: amountFocus,
-								onChange: local Function(String is typed){
-									vm:selectAmountText(raw: typed);
-								}
+								onChange: coord:selectAmountText
 							)
 						])
 					)
@@ -95,6 +108,9 @@ Class of Frame is OptionsFrame{
 		);
 	}
 
+	## Builds the rounds-per-match dropdown row.
+	##
+	## @return: Rounds row [Widget].
 	local Function of Widget is roundsRow(){
 		return Row(
 			gap: 2,
@@ -104,17 +120,18 @@ Class of Frame is OptionsFrame{
 				Dropdown(
 					host: :,
 					options: ['5', '10', '20', '50'],
-					selected: vm:selectedRounds:current() as String,
+					selected: coord:selectedRounds():current() as String,
 					width: 15,
 					focusTarget: roundsFocus,
-					onSelect: local Function(String is chosen){
-						vm:selectRounds(next: chosen as Int);
-					}
+					onSelect: coord:selectRoundsText
 				)
 			])
 		);
 	}
 
+	## Builds the main options form panel with live card preview.
+	##
+	## @return: Options body [Widget].
 	local Function of Widget is optionsBody(){
 		return Panel(
 			border: true,
@@ -135,6 +152,9 @@ Class of Frame is OptionsFrame{
 		);
 	}
 
+	## Builds the footer bar with Cancel and Save buttons.
+	##
+	## @return: Footer bar [Widget].
 	local Function of Widget is footerBar(){
 		return Panel(
 			border: true,
@@ -147,20 +167,23 @@ Class of Frame is OptionsFrame{
 						label: HomeStrings:LABEL_CANCEL,
 						shortcut: ShortcutKey:ctrl(key: 'c'),
 						focusTarget: cancelFocus,
-						onClick: { vm:cancel(); }
+						onClick: coord:cancel
 					),
 					Spacer(weight: 1.0),
 					Button(
 						label: HomeStrings:LABEL_SAVE,
 						shortcut: ShortcutKey:ctrl(key: 's'),
 						focusTarget: saveFocus,
-						onClick: { vm:save(); }
+						onClick: coord:save
 					)
 				])
 			)
 		);
 	}
 
+	## Builds the options screen widget tree.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		Grid(
 			orientation: Orientation:VERTICAL,

@@ -1,18 +1,18 @@
 #! Package theojack:view
-#! Home screen for TheoJack: pure view delegating card rotation, style, About state, and navigation to [HomeViewModel].
+#! Home screen for TheoJack: pure CIMV view bound to [IHomeCoordinator].
 
+## Renders the home menu, rotating hero card, and About overlay via [IHomeCoordinator].
 Class of Frame is HomeFrame{
 	replace [String] is namespace: ['theojack', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['theojack', 'model', Card],
+		['theojack', 'coordinator', 'interfaces', IHomeCoordinator],
 		['theojack', 'util', HomeStrings],
-		['theojack', 'vm', HomeViewModel],
 		['theojack', 'view', CardView]
 	];
 
-	HomeViewModel is vm: ();
+	IHomeCoordinator is coord;
 	FocusTarget is playFocus: (initial: true);
 	FocusTarget is rulesFocus: ();
 	FocusTarget is optionsFocus: ();
@@ -23,20 +23,21 @@ Class of Frame is HomeFrame{
 	Array of Overlay is aboutOverlays: Array();
 	Array of Button is aboutButtons: Array();
 
-	replace Function is init(HomeViewModel is vm: ()){
-		:vm: vm;
-		heroCard: CardView(card: vm:heroCard, style: vm:cardStyle:current());
-		vm:onCardChanged: local Function(Card is next){
-			heroCard:setCard(next: next);
-		};
-		vm:cardStyle:collect(onEmit: {
-			heroCard:setStyle(next: vm:cardStyle:current());
+	## Initializes the home screen with its hoisted [IHomeCoordinator] interface.
+	##
+	## @param coord: Home screen coordinator contract.
+	replace Function is init(IHomeCoordinator is coord){
+		:coord: coord;
+		heroCard: CardView(card: coord:heroCard(), style: coord:cardStyle():current());
+		coord:bindOnCardChanged(handler: heroCard:setCard);
+		coord:cardStyle():collect(onEmit: {
+			heroCard:setStyle(next: coord:cardStyle():current());
 		});
 
 		local Overlay is aboutOv: (
 			closeOnEsc: true,
 			closeOnBackdrop: false,
-			onClose: { vm:closeAbout(); },
+			onClose: coord:closeAbout,
 			content: Center(
 				child: Surface(
 					child: Panel(
@@ -57,7 +58,7 @@ Class of Frame is HomeFrame{
 											shortcut: ShortcutKey:ctrl(key: 'c'),
 											width: 9,
 											focusTarget: aboutCloseFocus,
-											onClick: { vm:closeAbout(); }
+											onClick: coord:closeAbout
 										),
 										Spacer(weight: 1.0)
 									])
@@ -71,34 +72,50 @@ Class of Frame is HomeFrame{
 		aboutOverlays: Array([aboutOv]);
 		addOverlay(overlay: aboutOv);
 
-		vm:aboutOpen:collect(onEmit: {
-			if { aboutOverlays:length() == 0 } then { return; }
-			local Overlay is ov: aboutOverlays:get(index: 0);
-			if { vm:aboutOpen:current() } then {
-				if { !ov:open } then {
-					local Widget is anchor: if({ aboutButtons:length() > 0 }, { aboutButtons:get(index: 0) }, { Widget() });
-					showOverlay(overlay: ov, anchor: anchor);
-				}
-			} else {
-				if { ov:open } then {
-					closeOverlay(overlay: ov);
-				}
-			}
-		});
+		coord:aboutOpen():collect(onEmit: syncAboutOverlay);
 	}
 
-	Function of Boolean is isAboutOpen(){ vm:aboutOpen:current() }
+	## Synchronizes the About overlay open/closed state with [coord:aboutOpen].
+	local Function is syncAboutOverlay(){
+		if { aboutOverlays:length() == 0 } then { return; }
+		local Overlay is ov: aboutOverlays:get(index: 0);
+		if { coord:aboutOpen():current() } then {
+			if { !ov:open } then {
+				local Widget is anchor: if({ aboutButtons:length() > 0 }, { aboutButtons:get(index: 0) }, { Widget() });
+				showOverlay(overlay: ov, anchor: anchor);
+			}
+		} else {
+			if { ov:open } then {
+				closeOverlay(overlay: ov);
+			}
+		}
+	}
 
-	replace Function of Boolean is onTick(){ vm:onTick() }
+	## Returns `true` when the About overlay is currently open.
+	##
+	## @return: About overlay open state.
+	Function of Boolean is isAboutOpen(){ coord:aboutOpen():current() }
 
+	## Advances the hero-card timer via [coord].
+	##
+	## @return: `true` if the hero card changed and needs a redraw.
+	replace Function of Boolean is onTick(){ coord:onTick() }
+
+	## Handles `Esc` and `q` key presses to quit from the home screen.
+	##
+	## @param event: Incoming key event.
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { event:isEsc() || (event:isChar() && event:key:toLower() == 'q') } then {
-			vm:quit();
+			coord:quit();
 			return true;
 		}
 		return false;
 	}
 
+	## Builds the home screen widget tree.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		local Int is w: HomeStrings:CARD_WIDTH;
 		local Button is aboutBtn: (
@@ -106,7 +123,7 @@ Class of Frame is HomeFrame{
 			shortcut: ShortcutKey:ctrl(key: 'a'),
 			width: w,
 			focusTarget: aboutFocus,
-			onClick: { vm:openAbout(); }
+			onClick: coord:openAbout
 		);
 		aboutButtons: Array([aboutBtn]);
 		Grid(
@@ -135,21 +152,21 @@ Class of Frame is HomeFrame{
 												shortcut: ShortcutKey:ctrl(key: 'p'),
 												width: w,
 												focusTarget: playFocus,
-												onClick: { vm:play(); }
+												onClick: coord:play
 											),
 											Button(
 												label: HomeStrings:MENU_RULES,
 												shortcut: ShortcutKey:ctrl(key: 'r'),
 												width: w,
 												focusTarget: rulesFocus,
-												onClick: { vm:openRules(); }
+												onClick: coord:openRules
 											),
 											Button(
 												label: HomeStrings:MENU_OPTIONS,
 												shortcut: ShortcutKey:ctrl(key: 'o'),
 												width: w,
 												focusTarget: optionsFocus,
-												onClick: { vm:openOptions(); }
+												onClick: coord:openOptions
 											),
 											aboutBtn
 										])
@@ -171,7 +188,7 @@ Class of Frame is HomeFrame{
 									label: HomeStrings:MENU_QUIT,
 									shortcut: ShortcutKey:ctrl(key: 'q'),
 									focusTarget: quitFocus,
-									onClick: { vm:quit(); }
+									onClick: coord:quit
 								),
 								Spacer(weight: 1.0)
 							])

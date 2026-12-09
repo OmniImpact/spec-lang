@@ -1,75 +1,84 @@
 #! Package theojack
-#! CLI entry point for TheoJack: a Theo TUI Blackjack game.
+#! Composition root for TheoJack: wires TheoApp, coordinators, and CIMV frames.
 
+## Entry point and screen-stack router for the TheoJack Blackjack TUI.
 Class is TheoJack{
 	replace [String] is namespace: ['theojack'];
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'theo', [TheoApp, TheoScreen]],
+		['base', 'theo', [Frame, TheoApp, TheoScreen]],
 		['base', 'struct', Map],
+		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
 		['theojack', 'model', CardStyle],
 		['theojack', 'util', OptionsStorage],
-		['theojack', 'vm', [GameViewModel, HomeViewModel, OptionsViewModel, RulesViewModel]],
-		['theojack', 'view', [HomeFrame, OptionsFrame, RulesFrame, GameFrame]]
+		['theojack', 'view', [GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
 
+	local TheoApp is app: ();
+	local OptionsStorage is storage: ();
+	local HomeCoordinator is homeCoord: ();
+	local TheoScreen is screen: (root: Frame());
+
+	## Pushes the Blackjack gameplay screen onto [screen].
+	local Function is openPlay(){
+		local GameCoordinator is gCoord: (
+			startingAmount: storage:startingAmount,
+			maxRounds: storage:numRounds,
+			cardStyle: homeCoord:cardStyle():current(),
+			onHome: popScreen
+		);
+		screen:push(frame: GameFrame(coord: gCoord));
+	}
+
+	## Pushes the Rules screen onto [screen].
+	local Function is openRules(){
+		local RulesCoordinator is rCoord: (
+			cardStyle: homeCoord:cardStyle():current(),
+			onDone: popScreen
+		);
+		screen:push(frame: RulesFrame(coord: rCoord));
+	}
+
+	## Pushes the Options screen onto [screen].
+	local Function is openOptions(){
+		local OptionsCoordinator is oCoord: (
+			storage: storage,
+			initialStyle: homeCoord:cardStyle():current(),
+			initialAmount: storage:startingAmount,
+			initialRounds: storage:numRounds,
+			onCancel: popScreen,
+			onSave: onOptionsSaved
+		);
+		screen:push(frame: OptionsFrame(coord: oCoord));
+	}
+
+	## Applies the saved [CardStyle] and pops the Options screen.
+	##
+	## @param saved: Persisted [CardStyle] from [OptionsCoordinator].
+	local Function is onOptionsSaved(CardStyle is saved){
+		homeCoord:setCardStyle(next: saved);
+		popScreen();
+	}
+
+	## Pops the top frame from [screen].
+	local Function is popScreen(){
+		screen:pop();
+	}
+
+	## Parses CLI flags, initializes coordinators and frames, and runs [TheoApp].
+	##
+	## @param args: Raw process argument map (parsed via [Cli]).
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
-		local TheoApp is app: ();
-		local OptionsStorage is storage: ();
-		local [HomeViewModel] is homeVms: [];
-		local [TheoScreen] is screens: [];
-		local HomeViewModel is homeVm: (
+		homeCoord: HomeCoordinator(
 			initialStyle: storage:cardStyle,
-			onOpenPlay: {
-				if { screens:length() > 0 && homeVms:length() > 0 } then {
-					local TheoScreen is scr: screens:get(index: 0);
-					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local GameViewModel is gvm: (
-						startingAmount: storage:startingAmount,
-						maxRounds: storage:numRounds,
-						cardStyle: hvm:cardStyle:current(),
-						onHome: { scr:pop(); }
-					);
-					scr:push(frame: GameFrame(vm: gvm));
-				}
-			},
-			onOpenRules: {
-				if { screens:length() > 0 && homeVms:length() > 0 } then {
-					local TheoScreen is scr: screens:get(index: 0);
-					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local RulesViewModel is rvm: (
-						cardStyle: hvm:cardStyle:current(),
-						onDone: { scr:pop(); }
-					);
-					scr:push(frame: RulesFrame(vm: rvm));
-				}
-			},
-			onOpenOptions: {
-				if { screens:length() > 0 && homeVms:length() > 0 } then {
-					local TheoScreen is scr: screens:get(index: 0);
-					local HomeViewModel is hvm: homeVms:get(index: 0);
-					local OptionsViewModel is ovm: (
-						storage: storage,
-						initialStyle: hvm:cardStyle:current(),
-						initialAmount: storage:startingAmount,
-						initialRounds: storage:numRounds,
-						onCancel: { scr:pop(); },
-						onSave: local Function(CardStyle is saved){
-							hvm:setCardStyle(next: saved);
-							scr:pop();
-						}
-					);
-					scr:push(frame: OptionsFrame(vm: ovm));
-				}
-			},
-			onQuit: { app:quit(); }
+			onOpenPlay: openPlay,
+			onOpenRules: openRules,
+			onOpenOptions: openOptions,
+			onQuit: app:quit
 		);
-		homeVms:push(item: homeVm);
-		local HomeFrame is home: (vm: homeVm);
-		local TheoScreen is screen: (root: home);
-		screens:push(item: screen);
+		screen: TheoScreen(root: HomeFrame(coord: homeCoord));
 		app:run(screen: screen);
 	}
 }

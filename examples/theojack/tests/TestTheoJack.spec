@@ -9,8 +9,8 @@ Class of SpecUnitTest is TestTheoJack{
 		['base', 'sys', [as File(), as Process()]],
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
 		['theojack', 'util', OptionsStorage],
-		['theojack', 'vm', [GameViewModel, HomeViewModel, OptionsViewModel, RulesViewModel]],
-		['theojack', 'view', [CardView, HomeFrame, OptionsFrame, RulesFrame, GameFrame]]
+		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
+		['theojack', 'view', [CardView, GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
 
 	replace [Str] is testGroup: ['examples', 'theojack'];
@@ -20,15 +20,15 @@ Class of SpecUnitTest is TestTheoJack{
 		local Boolean is quitCalled: false;
 		local Boolean is rulesOpened: false;
 		local Boolean is optionsOpened: false;
-		local HomeViewModel is vm: (
+		local HomeCoordinator is coord: (
 			onOpenRules: { rulesOpened: true; },
 			onOpenOptions: { optionsOpened: true; },
 			onQuit: { quitCalled: true; }
 		);
-		local HomeFrame is home: (vm: vm);
+		local HomeFrame is home: (coord: coord);
 		local [FocusTarget] is fts: [home:playFocus, home:rulesFocus, home:optionsFocus, home:aboutFocus, home:quitFocus, home:aboutCloseFocus];
 		times fts:length() { (Int is i)
-			fts:get(index: i):bindOwner(handler: local Function(Any is _t){
+			fts:get(index: i):bindOwner(handler: local Function(Any is target){
 				times fts:length() { (Int is j)
 					fts:get(index: j):focused: j == i;
 				}
@@ -92,21 +92,21 @@ Class of SpecUnitTest is TestTheoJack{
 		local OptionsStorage is storage: (filePath: tmpPath);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:WIREFRAME);
 
-		local HomeViewModel is hvm: ();
-		local HomeFrame is home: (vm: hvm);
+		local HomeCoordinator is hCoord: ();
+		local HomeFrame is home: (coord: hCoord);
 		local TheoScreen is scr: (root: home);
-		local OptionsViewModel is ovm: (
+		local OptionsCoordinator is oCoord: (
 			storage: storage,
-			initialStyle: hvm:cardStyle:current(),
+			initialStyle: hCoord:cardStyle():current(),
 			initialAmount: storage:startingAmount,
 			initialRounds: storage:numRounds,
 			onCancel: { scr:pop(); },
 			onSave: local Function(CardStyle is saved){
-				hvm:setCardStyle(next: saved);
+				hCoord:setCardStyle(next: saved);
 				scr:pop();
 			}
 		);
-		local OptionsFrame is opts: (vm: ovm);
+		local OptionsFrame is opts: (coord: oCoord);
 		scr:push(frame: opts);
 		Assert:areEqualInt(2, scr:stack:length());
 
@@ -123,15 +123,15 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:isFalse(opts:hasOpenOverlay());
 		Assert:isTrue(opts:previewCard:style == CardStyle:METALLIC);
 
-		ovm:selectAmountText(raw: '1250');
-		ovm:selectRounds(next: 20);
+		oCoord:selectAmountText(raw: '1250');
+		oCoord:selectRounds(next: 20);
 		local TheoBuffer is buf: (width: 80, height: 24);
 		local TheoRenderer is ren: ();
 		opts:layout(x: 0, y: 0, w: 80, h: 24);
 		opts:paint(buf: buf, renderer: ren);
 
 		# Save persists JSON, pops back, and updates HomeFrame card style
-		ovm:save();
+		oCoord:save();
 		Assert:areEqualInt(1, scr:stack:length());
 		Assert:isTrue(home:heroCard:style == CardStyle:METALLIC);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:METALLIC);
@@ -153,13 +153,13 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testRulesScreenLoadsJsonAndScrolls(){
-		local HomeFrame is home: ();
+		local HomeFrame is home: (coord: HomeCoordinator());
 		local TheoScreen is scr: (root: home);
-		local RulesViewModel is rvm: (
+		local RulesCoordinator is rCoord: (
 			cardStyle: CardStyle:METALLIC,
 			onDone: { scr:pop(); }
 		);
-		local RulesFrame is rules: (vm: rvm);
+		local RulesFrame is rules: (coord: rCoord);
 		scr:push(frame: rules);
 		Assert:areEqualInt(2, scr:stack:length());
 
@@ -179,29 +179,29 @@ Class of SpecUnitTest is TestTheoJack{
 	}
 
 	Function is testMatchEndsWithSummaryThenResets(){
-		local GameViewModel is gvm: (startingAmount: 500, maxRounds: 1);
-		gvm:deal();
-		if { gvm:game:phase == GamePhase:PLAYER_TURN } then {
-			gvm:stand();
+		local GameCoordinator is gCoord: (startingAmount: 500, maxRounds: 1);
+		gCoord:deal();
+		if { gCoord:game:phase == GamePhase:PLAYER_TURN } then {
+			gCoord:stand();
 		}
-		Assert:isTrue(gvm:game:phase == GamePhase:ROUND_OVER);
-		Assert:areEqualString('See Results', gvm:resultButtonLabel());
+		Assert:isTrue(gCoord:game:phase == GamePhase:ROUND_OVER);
+		Assert:areEqualString('See Results', gCoord:resultButtonLabel());
 
-		gvm:advanceFromResult();
-		Assert:isTrue(gvm:game:phase == GamePhase:MATCH_OVER);
-		Assert:isTrue(gvm:isResultShown());
-		Assert:areEqualString(' Match Over ', gvm:resultTitle());
-		Assert:areEqualString('Play Again', gvm:resultButtonLabel());
+		gCoord:advanceFromResult();
+		Assert:isTrue(gCoord:game:phase == GamePhase:MATCH_OVER);
+		Assert:isTrue(gCoord:isResultShown());
+		Assert:areEqualString(' Match Over ', gCoord:resultTitle());
+		Assert:areEqualString('Play Again', gCoord:resultButtonLabel());
 
-		gvm:advanceFromResult();
-		Assert:isTrue(gvm:game:phase == GamePhase:BETTING);
-		Assert:areEqualInt(1, gvm:game:currentRound);
-		Assert:areEqualInt(500, gvm:game:bankroll);
+		gCoord:advanceFromResult();
+		Assert:isTrue(gCoord:game:phase == GamePhase:BETTING);
+		Assert:areEqualInt(1, gCoord:game:currentRound);
+		Assert:areEqualInt(500, gCoord:game:bankroll);
 	}
 
 	Function is testDeckReshufflesBetweenRoundsNotMidRound(){
 		local BlackjackGame is game: (startingAmount: 100000, maxRounds: 1000);
-		times 40 { (Int is _r)
+		times 40 { (Int is roundIdx)
 			game:deal();
 			if { game:phase == GamePhase:PLAYER_TURN } then {
 				game:stand();
@@ -234,15 +234,15 @@ Class of SpecUnitTest is TestTheoJack{
 		h:add(card: Card(rank: Rank:FIVE, suit: Suit:CLUBS));
 		Assert:areEqualInt(16, h:score());
 
-		local HomeFrame is home: ();
+		local HomeFrame is home: (coord: HomeCoordinator());
 		local TheoScreen is scr: (root: home);
-		local GameViewModel is gvm: (
+		local GameCoordinator is gCoord: (
 			startingAmount: 500,
 			maxRounds: 5,
 			cardStyle: CardStyle:BLACK,
 			onHome: { scr:pop(); }
 		);
-		local GameFrame is gf: (vm: gvm);
+		local GameFrame is gf: (coord: gCoord);
 		scr:push(frame: gf);
 		local TheoBuffer is buf: (width: 80, height: 24);
 		local TheoRenderer is ren: ();
@@ -277,13 +277,13 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:isTrue(gf:handleMouse(event: MouseEvent(kind: MouseKind:PRESS, button: 0, x: 4, y: 21)));
 
 		# Bet +10 -> 20, Deal -> either PLAYER_TURN or immediate ROUND_OVER (Blackjack)
-		gvm:adjustBet(delta: 10);
-		Assert:areEqualInt(20, gvm:game:currentBet);
-		gvm:deal();
-		if { gvm:game:phase == GamePhase:PLAYER_TURN } then {
-			gvm:stand();
+		gCoord:betUp();
+		Assert:areEqualInt(20, gCoord:game:currentBet);
+		gCoord:deal();
+		if { gCoord:game:phase == GamePhase:PLAYER_TURN } then {
+			gCoord:stand();
 		}
-		Assert:isTrue(gvm:game:phase == GamePhase:ROUND_OVER);
+		Assert:isTrue(gCoord:game:phase == GamePhase:ROUND_OVER);
 		Assert:isTrue(gf:hasOpenOverlay());
 
 		gf:layout(x: 0, y: 0, w: 80, h: 24);

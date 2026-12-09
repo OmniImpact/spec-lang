@@ -1,17 +1,19 @@
 #! Package theojack:view
-#! Blackjack gameplay screen: pure view bound to [GameViewModel] with Dealer/Player panels, padded action buttons, tooltips, and result overlays.
+#! Blackjack gameplay screen: pure CIMV view bound to [IGameCoordinator].
 
+## Renders Dealer/Player panels, padded action buttons, tooltips, and result overlays via [IGameCoordinator].
 Class of Frame is GameFrame{
 	replace [String] is namespace: ['theojack', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
+		['theojack', 'coordinator', 'interfaces', IGameCoordinator],
+		['theojack', 'model', [Card, CardStyle]],
 		['theojack', 'util', HomeStrings],
-		['theojack', 'vm', GameViewModel],
 		['theojack', 'view', CardView]
 	];
 
-	GameViewModel is vm: ();
+	IGameCoordinator is coord;
 	FocusTarget is primaryFocus: (initial: true);
 	FocusTarget is secondaryFocus: ();
 	FocusTarget is doubleFocus: ();
@@ -20,14 +22,23 @@ Class of Frame is GameFrame{
 	FocusTarget is dialogHomeFocus: ();
 	Array of Overlay is resultOverlays: Array();
 
-	replace Function is init(GameViewModel is vm: ()){
-		:vm: vm;
-		vm:onStateChanged: {
-			rebuild();
-			syncResultOverlay();
-		};
+	## Initializes the gameplay screen with its hoisted [IGameCoordinator] interface.
+	##
+	## @param coord: Gameplay coordinator contract.
+	replace Function is init(IGameCoordinator is coord){
+		:coord: coord;
+		coord:bindOnStateChanged(handler: refreshFromCoordinator);
 	}
 
+	## Rebuilds the frame UI and synchronizes the result overlay after a coordinator state change.
+	local Function is refreshFromCoordinator(){
+		rebuild();
+		syncResultOverlay();
+	}
+
+	## Builds the round-over / match-over modal dialog widget.
+	##
+	## @return: Centered result overlay [Widget].
 	local Function of Widget is resultDialog(){
 		return Center(
 			child: Surface(
@@ -35,26 +46,26 @@ Class of Frame is GameFrame{
 					border: true,
 					padX: 2,
 					padY: 1,
-					topTitle: vm:resultTitle(),
+					topTitle: coord:resultTitle(),
 					topTitleAlign: TitleAlign:CENTER,
 					child: Col(
 						gap: 1,
 						children: Array([
-							TextLine(value: vm:resultMessage()),
+							TextLine(value: coord:resultMessage()),
 							Row(
 								gap: 2,
 								arrowFocus: true,
 								children: Array([
 									Spacer(weight: 1.0),
 									Button(
-										label: vm:resultButtonLabel(),
+										label: coord:resultButtonLabel(),
 										focusTarget: dialogActionFocus,
-										onClick: { vm:advanceFromResult(); }
+										onClick: coord:advanceFromResult
 									),
 									Button(
 										label: HomeStrings:ACTION_HOME,
 										focusTarget: dialogHomeFocus,
-										onClick: { vm:goHome(); }
+										onClick: coord:goHome
 									),
 									Spacer(weight: 1.0)
 								])
@@ -66,8 +77,9 @@ Class of Frame is GameFrame{
 		);
 	}
 
+	## Shows or clears the blocking result overlay based on [coord:isResultShown].
 	local Function is syncResultOverlay(){
-		if { vm:isResultShown() } then {
+		if { coord:isResultShown() } then {
 			local Overlay is ov: (
 				closeOnEsc: false,
 				closeOnBackdrop: false,
@@ -82,33 +94,30 @@ Class of Frame is GameFrame{
 		overlays: Array();
 	}
 
-	local Function of Array of Widget is buildDealerCards(){
+	## Maps [cards] to [CardView] widgets, optionally hiding index 1 when [hideSecond] is `true`.
+	##
+	## @param cards: Cards to display.
+	## @param hideSecond: When `true`, renders the second card face-down.
+	## @return: Array of [CardView] widgets.
+	local Function of Array of Widget is buildCardViews([Card] is cards, Boolean is hideSecond){
 		local Array of Widget is out: Array();
-		local Boolean is hideHole: vm:shouldHideDealerHole();
-		times vm:game:dealerHand:count() { (Int is i)
+		local CardStyle is style: coord:cardStyle();
+		times cards:length() { (Int is i)
 			out:add(item: CardView(
-				card: vm:game:dealerHand:cards:get(index: i),
-				style: vm:cardStyle,
-				faceDown: hideHole && i == 1
+				card: cards:get(index: i),
+				style: style,
+				faceDown: hideSecond && i == 1
 			));
 		}
 		return out;
 	}
 
-	local Function of Array of Widget is buildPlayerCards(){
-		local Array of Widget is out: Array();
-		times vm:game:playerHand:count() { (Int is i)
-			out:add(item: CardView(
-				card: vm:game:playerHand:cards:get(index: i),
-				style: vm:cardStyle
-			));
-		}
-		return out;
-	}
-
+	## Builds the bottom action bar buttons for betting or active play.
+	##
+	## @return: Array of action [Widget]s.
 	local Function of Array of Widget is buildActionButtons(){
 		local Array of Widget is btns: Array();
-		if { vm:isBetting() } then {
+		if { coord:isBetting() } then {
 			btns:add(item: Tooltip(
 				host: :,
 				text: 'Decrease bet by $10',
@@ -118,7 +127,7 @@ Class of Frame is GameFrame{
 					padX: 2,
 					padY: 1,
 					focusTarget: secondaryFocus,
-					onClick: { vm:adjustBet(delta: -10); }
+					onClick: coord:betDown
 				)
 			));
 			btns:add(item: Tooltip(
@@ -130,7 +139,7 @@ Class of Frame is GameFrame{
 					padX: 2,
 					padY: 1,
 					focusTarget: doubleFocus,
-					onClick: { vm:adjustBet(delta: 10); }
+					onClick: coord:betUp
 				)
 			));
 			btns:add(item: Tooltip(
@@ -143,7 +152,7 @@ Class of Frame is GameFrame{
 					padX: 2,
 					padY: 1,
 					focusTarget: primaryFocus,
-					onClick: { vm:deal(); }
+					onClick: coord:deal
 				)
 			));
 		} else {
@@ -153,7 +162,7 @@ Class of Frame is GameFrame{
 				padX: 2,
 				padY: 1,
 				focusTarget: primaryFocus,
-				onClick: { vm:hit(); }
+				onClick: coord:hit
 			));
 			btns:add(item: Button(
 				label: HomeStrings:ACTION_STAND,
@@ -161,16 +170,16 @@ Class of Frame is GameFrame{
 				padX: 2,
 				padY: 1,
 				focusTarget: secondaryFocus,
-				onClick: { vm:stand(); }
+				onClick: coord:stand
 			));
-			if { vm:canDouble() } then {
+			if { coord:canDouble() } then {
 				btns:add(item: Button(
 					label: HomeStrings:ACTION_DOUBLE,
 					shortcut: ShortcutKey:ctrl(key: 'b'),
 					padX: 2,
 					padY: 1,
 					focusTarget: doubleFocus,
-					onClick: { vm:doubleDown(); }
+					onClick: coord:doubleDown
 				));
 			}
 		}
@@ -181,19 +190,26 @@ Class of Frame is GameFrame{
 			padX: 2,
 			padY: 1,
 			focusTarget: homeFocus,
-			onClick: { vm:goHome(); }
+			onClick: coord:goHome
 		));
 		return btns;
 	}
 
+	## Handles `Esc` key presses to return to the home screen.
+	##
+	## @param event: Incoming key event.
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { event:isEsc() } then {
-			vm:goHome();
+			coord:goHome();
 			return true;
 		}
 		return false;
 	}
 
+	## Builds the top round/bankroll/bet status bar.
+	##
+	## @return: Status bar [Widget].
 	local Function of Widget is statusBar(){
 		return Panel(
 			border: true,
@@ -201,16 +217,19 @@ Class of Frame is GameFrame{
 			padY: 0,
 			child: Row(
 				children: Array([
-					TextLine(value: vm:roundText(), bold: true),
+					TextLine(value: coord:roundText(), bold: true),
 					Spacer(weight: 1.0),
-					TextLine(value: vm:bankrollText(), color: activeTheme:accentColor, bold: true),
+					TextLine(value: coord:bankrollText(), color: activeTheme:accentColor, bold: true),
 					Spacer(weight: 1.0),
-					TextLine(value: vm:betText(), bold: true)
+					TextLine(value: coord:betText(), bold: true)
 				])
 			)
 		);
 	}
 
+	## Builds the dealer hand panel.
+	##
+	## @return: Dealer section [Widget].
 	local Function of Widget is dealerSection(){
 		return Panel(
 			border: true,
@@ -221,14 +240,17 @@ Class of Frame is GameFrame{
 			child: Row(
 				align: RowAlign:CENTER,
 				children: Array([
-					Row(gap: 2, children: buildDealerCards()),
+					Row(gap: 2, children: buildCardViews(cards: coord:dealerCards(), hideSecond: coord:shouldHideDealerHole())),
 					Spacer(weight: 1.0),
-					TextLine(value: vm:dealerScoreText(), color: activeTheme:mutedColor)
+					TextLine(value: coord:dealerScoreText(), color: activeTheme:mutedColor)
 				])
 			)
 		);
 	}
 
+	## Builds the player hand panel.
+	##
+	## @return: Player section [Widget].
 	local Function of Widget is playerSection(){
 		return Panel(
 			border: true,
@@ -239,14 +261,17 @@ Class of Frame is GameFrame{
 			child: Row(
 				align: RowAlign:CENTER,
 				children: Array([
-					Row(gap: 2, children: buildPlayerCards()),
+					Row(gap: 2, children: buildCardViews(cards: coord:playerCards(), hideSecond: false)),
 					Spacer(weight: 1.0),
-					TextLine(value: vm:playerScoreText(), color: activeTheme:mutedColor)
+					TextLine(value: coord:playerScoreText(), color: activeTheme:mutedColor)
 				])
 			)
 		);
 	}
 
+	## Builds the bottom actions bar panel.
+	##
+	## @return: Actions bar [Widget].
 	local Function of Widget is actionsBar(){
 		return Panel(
 			border: true,
@@ -256,6 +281,9 @@ Class of Frame is GameFrame{
 		);
 	}
 
+	## Builds the gameplay screen widget tree.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		Grid(
 			orientation: Orientation:VERTICAL,
