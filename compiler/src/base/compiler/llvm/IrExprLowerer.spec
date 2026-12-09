@@ -6,7 +6,7 @@ Class is IrExprLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
 		['base', 'struct', Array]
@@ -485,6 +485,42 @@ Class is IrExprLowerer{
 			},
 			Expression:Call: local Function(CallData is call){
 				return b:lowerCall(expr: expr, call: call);
+			},
+			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				local String is clsName: anonCls:name;
+				local String is obj: b:nextTmp();
+				b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsName, destroyFn: b:destroyFnFor(structName: clsName)));
+				local [IrType] is aTypes: [IrType:Ptr];
+				local [String] is aVals: [obj];
+				times inputArgs:length() { (Int is ai)
+					local NamedArg is ia: inputArgs:get(index: ai);
+					local Expression is valExpr: ia:value;
+					local String is v: b:lowerExpr(expr: valExpr);
+					local IrType is vTy: b:irTypeForSem(st: valExpr:getSemType());
+					local Type is fAstType: Type:EMPTY;
+					times anonCls:members:length() { (Int is mi)
+						local Member is am: anonCls:members:get(index: mi);
+						if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
+							fAstType: am:memberType;
+						}
+					}
+					local IrType is fTy: if({ !fAstType:isEmpty() }, { b:irTypeForNode(t: fAstType) }, { vTy });
+					if { fAstType:isAtomic() && !valExpr:getSemType():isAtomic() && fAstType:params:length() >= 1 } then {
+						local SemType is atSc: SemTypes:fromAstType(t: fAstType:params:get(index: 0));
+						v: b:emitAtomicCellNew(scalarVal: v, fromTy: vTy, scalarSem: atSc);
+						vTy: IrType:Ptr;
+					}
+					v: b:castIfNeeded(val: v, fromTy: vTy, toTy: fTy);
+					aTypes:push(item: fTy);
+					aVals:push(item: v);
+				}
+				b:emit(inst: IrInst:IrCall(
+					dst: '', hasDst: false, retType: IrType:Void,
+					callee: clsName . '_init', argTypes: aTypes, args: aVals
+				));
+				b:emitCheckUnwindAfterCall(callee: clsName . '_init');
+				b:emitClaimPool(val: obj);
+				return obj;
 			}
 		], default: {
 			b:addError(msg: 'Unhandled expression node.');

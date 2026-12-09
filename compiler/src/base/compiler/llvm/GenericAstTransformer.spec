@@ -566,6 +566,14 @@ Class is GenericAstTransformer{
 				local [Statement] is nbd: :transformStmts(stmts: bd);
 				return Expression:AnonFn(returnType: nrt, params: nps, body: nbd);
 			},
+			Expression:AnonClass: local Function of Expression(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				local [NamedArg] is nArgs: [];
+				times inputArgs:length() { (Int is ai)
+					local NamedArg is ia: inputArgs:get(index: ai);
+					nArgs:push(item: NamedArg(name: ia:name, value: :transformExpr(expr: ia:value)));
+				}
+				return Expression:AnonClass(cls: anonCls, inputArgs: nArgs);
+			},
 			Expression:Call: local Function of Expression(CallData is call){
 				return transformCallExpr(call: call, ln: ln, newResSemIn: newResSem);
 			},

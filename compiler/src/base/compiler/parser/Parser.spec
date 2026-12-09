@@ -535,8 +535,36 @@ Class is Parser{
 		if { :peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
 		if { :looksLikeFieldDecl() } then { return false; }
 		local String is v: :peek():getValue();
-		if { v == names:classHeader() } then { return true; }
-		return plugins:isDeclHeader(tok: v);
+		if { v != names:classHeader() && !plugins:isDeclHeader(tok: v) } then { return false; }
+		# Distinguish named class declarations (`Class [of Base] is Name { ... }`) from
+		# anonymous class expressions (`Class [of Base] { ... }`): named declarations have `is` before `{`.
+		local Int is off: 1;
+		local Int is depth: 0;
+		while { true } {
+			local Token is t: :peekAhead(offset: off);
+			local TokenKind is tk: t:getTokenKind();
+			if { tk == TokenKind:EOF } then { return true; }
+			local String is tv: t:getValue();
+			if { tv == '[' || tv == '(' } then {
+				depth++;
+			} else {
+				if { tv == ']' || tv == ')' } then {
+					depth--;
+				} else {
+					if { depth == 0 && tk == TokenKind:KEYWORD && tv == Keyword:IS:value() } then {
+						return true;
+					}
+					if { depth == 0 && tv == '{' } then {
+						return false;
+					}
+					if { depth == 0 && tv == ';' } then {
+						return false;
+					}
+				}
+			}
+			off++;
+		}
+		return true;
 	}
 
 	## True when the cursor sits on an enum declaration header — same rule
@@ -562,19 +590,16 @@ Class is Parser{
 		}
 		:advance();
 
-		# Pre-binder `of`: parent classes.
+		# Pre-binder `of`: parent classes (supports generic parents such as `TaskWorker of Int` or `ItemMapper[K, V]`).
 		local [String] is baseClasses: [];
+		local [Type] is baseTypeNodes: [];
 		if { :checkKeyword(kw: Keyword:OF) } then {
 			:advance();
 			local Boolean is keepGoing: true;
-			while { keepGoing && !:checkPunct(p: Punctuation:BLOCK_OPEN) && !:check(kind: TokenKind:EOF, value: '') } {
-				local Token is tok: :advance();
-				local Array of String is baseParts: Array([tok:getValue()]);
-				while { :checkPunct(p: Punctuation:DEFAULT) } {
-					:advance();
-					baseParts:add(item: :advance():getValue());
-				}
-				baseClasses:push(item: baseParts:join(separator: ':'));
+			while { keepGoing && !:checkPunct(p: Punctuation:BLOCK_OPEN) && !:checkKeyword(kw: Keyword:IS) && !:check(kind: TokenKind:EOF, value: '') } {
+				local Type is bt: :parseSingleType();
+				baseTypeNodes:push(item: bt);
+				baseClasses:push(item: bt:name);
 				if { :checkPunct(p: Punctuation:SEPARATOR) } then {
 					:advance();
 				} else {
@@ -607,6 +632,7 @@ Class is Parser{
 		c:setTypeParams(params: typeParams);
 		c:setTypeParamDefaults(defaults: typeParamDefaults);
 		c:withBaseClasses(name: name, baseClasses: baseClasses, members: members);
+		c:baseTypeNodes: baseTypeNodes;
 		return c;
 	}
 

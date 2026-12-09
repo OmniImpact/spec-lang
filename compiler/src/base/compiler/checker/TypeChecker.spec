@@ -272,6 +272,9 @@ Class is TypeChecker{
 	## @param t: Type descriptor.
 	## @return: Type name string.
 	Function of String is formatVarTypeString(Type is t){
+		if { t:isReadOnly() || t:isQueue() || t:isAtomic() } then {
+			return :semTypeFromAst(t: t):toKey();
+		}
 		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
 			if { t:hasFnParams } then {
 				return :semTypeFromAst(t: t):toKey();

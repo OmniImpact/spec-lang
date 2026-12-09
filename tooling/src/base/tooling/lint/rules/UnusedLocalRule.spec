@@ -96,6 +96,11 @@ Class of LintRule is UnusedLocalRule{
 					markStmtReads(stmt: body:get(index: si), reads: reads);
 					si++;
 				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is _anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					markExprReads(expr: inputArgs:get(index: ai):value, reads: reads);
+				}
 			}
 		] default {}
 	}

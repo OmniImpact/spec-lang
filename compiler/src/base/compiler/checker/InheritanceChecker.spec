@@ -587,12 +587,30 @@ Class is InheritanceChecker{
 				}
 			}
 		}
-		local String is subRet: tc:resolveReturnType(t: subM:memberType);
-		local String is parentRet: tc:resolveReturnType(t: parentM:memberType);
+		local Map of SemType is baseSubst: Map();
+		local ClassInfo is pCls: tc:findBaseClass(childCls: classDef, baseName: baseName);
+		if { pCls:typeParams:length() > 0 } then {
+			times classDef:baseTypeNodes:length() { (Int is bni)
+				local Type is bn: classDef:baseTypeNodes:get(index: bni);
+				if { bn:name == baseName || bn:name == pCls:name } then {
+					local Int is pi: 0;
+					while { pi < pCls:typeParams:length() && pi < bn:params:length() } {
+						baseSubst:set(key: pCls:typeParams:get(index: pi), value: tc:semTypeFromAst(t: bn:params:get(index: pi)));
+						pi++;
+					}
+				}
+			}
+		}
+		local SemType is subRetSem: tc:parseSemType(s: tc:resolveReturnType(t: subM:memberType));
+		local SemType is parentRetSem: tc:parseSemType(s: tc:resolveReturnType(t: parentM:memberType)):substitute(subst: baseSubst);
+		local String is subRet: if({ subRetSem:isEmpty() }, { 'Void' }, { subRetSem:toKey() });
+		local String is parentRet: if({ parentRetSem:isEmpty() }, { 'Void' }, { parentRetSem:toKey() });
 		if { subM:memberType:name == '' || tc:isVoid(t: subM:memberType:name) } then {
-			subM:memberType: parentM:memberType;
+			if { !parentRetSem:isEmpty() && !parentRetSem:isVoid() } then {
+				subM:memberType: parentM:memberType;
+			}
 		} else {
-			if { !tc:isAssignable(target: subRet, source: parentRet) } then {
+			if { !tc:isAssignableSem(targetSem: parentRetSem, sourceSem: subRetSem) && !tc:isAssignable(target: subRet, source: parentRet) } then {
 				local String is msg: "Method '{{subM:name}}' in class '{{classDef:name}}' return type '{{subRet}}' does not match ancestor return type '{{parentRet}}'.";
 				tc:addError(line: subM:line, msg: msg);
 			}

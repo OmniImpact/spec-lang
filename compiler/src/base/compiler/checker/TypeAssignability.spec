@@ -5,7 +5,7 @@ Class is TypeAssignability{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [SemType, Expression, Member, MemberKind, ClassInfo, ContractMethod, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Expression, Member, MemberKind, ClassInfo, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', [TypeChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
@@ -644,6 +644,21 @@ Class is TypeAssignability{
 		if { tBase == sBase || isSubclassOf(subName: sBase, baseName: tBase) } then {
 			local [SemType] is tArgs: targetSem:allArgs();
 			local [SemType] is sArgs: sourceSem:allArgs();
+			if { tArgs:length() > 0 && sArgs:length() == 0 } then {
+				local ClassInfo is srcCls: tc:findClass(name: sBase);
+				local Int is bti: 0;
+				while { bti < srcCls:baseTypeNodes:length() } {
+					local Type is bNode: srcCls:baseTypeNodes:get(index: bti);
+					if { (bNode:name == tBase || isSubclassOf(subName: bNode:name, baseName: tBase)) && bNode:params:length() > 0 } then {
+						local [SemType] is bArgs: [];
+						times bNode:params:length() { (Int is bai)
+							bArgs:push(item: tc:semTypeFromAst(t: bNode:params:get(index: bai)));
+						}
+						sArgs: bArgs;
+					}
+					bti++;
+				}
+			}
 			if { tArgs:length() > 0 && sArgs:length() > 0 } then {
 				local Boolean is argsOk: true;
 				local Int is pIdx: 0;

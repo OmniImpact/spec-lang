@@ -10,7 +10,7 @@ Enum is Expression {
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	replace [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, SemType, NamedArg, Statement, Parameter, CallData]],
+		['base', 'compiler', 'ast', [Type, SemType, NamedArg, Statement, Parameter, CallData, ClassInfo]],
 		['base', 'sys', as Conditional()]
 	];
 
@@ -29,6 +29,7 @@ Enum is Expression {
 	Binary(String is op, Expression is left, Expression is right),
 	Unary(String is op, Expression is operand),
 	AnonFn(Type is returnType, [Parameter] is params, [Statement] is body),
+	AnonClass(ClassInfo is cls, [NamedArg] is inputArgs),
 	UsingAs(String is className, [NamedArg] is args),
 	Unknown,
 

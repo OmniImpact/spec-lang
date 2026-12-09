@@ -31,6 +31,7 @@ Class is IrStruct{
 	[Int] is metaFieldFlags: [];
 	[String] is heldNames: [];
 	[String] is heldGetters: [];
+	Boolean is isAnonymous: false;
 
 	replace Function is init(){
 	}

@@ -282,7 +282,13 @@ Class is OverloadResolver{
 				pTF: tc:formatVarTypeString(t: p:paramType);
 			}
 			if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
-				pTF: tc:substituteTypeParam(rawType: pTF, cls: recvCls, typeArgs: recvTypeArgs);
+				local Map of SemType is rSubst: Map();
+				local Int is rsi: 0;
+				while { rsi < recvTypeParams:length() && rsi < recvTypeArgs:length() } {
+					rSubst:set(key: recvTypeParams:get(index: rsi), value: tc:parseSemType(s: recvTypeArgs:get(index: rsi)));
+					rsi++;
+				}
+				pTF: tc:semTypeFromAst(t: p:paramType):substitute(subst: rSubst):toKey();
 			}
 			local Boolean is isMethodGenericParam: methodTypeParam != '' && (pTF == methodTypeParam || pTF == 'Function:' . methodTypeParam);
 			local Boolean is isExternalGeneric: recvTypeArgs:length() == 0 && recvCls:name != tc:currentClassName

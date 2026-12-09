@@ -233,6 +233,11 @@ Class is ThreadingChecker{
 				}
 				scanSpawnStmts(stmts: innerBody, shadowed: innerShadowed, reported: reported);
 			},
+			Expression:AnonClass: local Function(ClassInfo is _anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					scanSpawnExpr(expr: inputArgs:get(index: ai):value, shadowed: shadowed, reported: reported);
+				}
+			},
 			else: {}
 		]
 	}

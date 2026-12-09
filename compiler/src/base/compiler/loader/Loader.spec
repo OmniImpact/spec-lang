@@ -14,7 +14,7 @@ Class is Loader{
 	merge [[String]] is using: [
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter, Statement, CallData, Type]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -690,6 +690,8 @@ Class is Loader{
 		times bodyErrs:length() { (Int is ei)
 			parseErrors:push(item: bodyErrs:get(index: ei));
 		}
+		:hoistAnonymousClasses();
+		:appendImplicitClass();
 		return ProgramNode(classes: loadedClasses);
 	}
 
@@ -706,7 +708,130 @@ Class is Loader{
 		times bodyErrs:length() { (Int is ei)
 			parseErrors:push(item: bodyErrs:get(index: ei));
 		}
+		:hoistAnonymousClasses();
+		:appendImplicitClass();
 		return ProgramNode(classes: loadedClasses);
+	}
+
+	## Deterministically hoists all anonymous `Class of ... { ... }` expressions
+	## into [loadedClasses] so inheritance, type checking, generic specialization,
+	## and IR lowering process them as first-class [ClassInfo] nodes.
+	local Function is hoistAnonymousClasses(){
+		local Int is ci: 0;
+		while { ci < loadedClasses:length() } {
+			local ClassInfo is owner: loadedClasses:get(index: ci);
+			local Array of Int is seqBox: Array([0]);
+			times owner:members:length() { (Int is mi)
+				local Member is m: owner:members:get(index: mi);
+				if { m:hasInit } then {
+					hoistAnonInExpr(expr: m:initExpr, owner: owner, seqBox: seqBox);
+				}
+				hoistAnonInStmts(stmts: m:body, owner: owner, seqBox: seqBox);
+			}
+			ci++;
+		}
+	}
+
+	local Function is hoistAnonInStmts([Statement] is stmts, ClassInfo is owner, Array of Int is seqBox){
+		times stmts:length() { (Int is si)
+			match stmts:get(index: si) when [
+				Statement:VarDecl: local Function([String] is _m, Type is _t, String is _n, Expression is initE, Boolean is hasI){
+					if { hasI } then { hoistAnonInExpr(expr: initE, owner: owner, seqBox: seqBox); }
+				},
+				Statement:Assign: local Function(Expression is tgt, Expression is val){
+					hoistAnonInExpr(expr: tgt, owner: owner, seqBox: seqBox);
+					hoistAnonInExpr(expr: val, owner: owner, seqBox: seqBox);
+				},
+				Statement:Return: local Function(Expression is retE, Boolean is hasR){
+					if { hasR } then { hoistAnonInExpr(expr: retE, owner: owner, seqBox: seqBox); }
+				},
+				Statement:Expr: local Function(Expression is e){
+					hoistAnonInExpr(expr: e, owner: owner, seqBox: seqBox);
+				},
+				Statement:Forward: local Function([NamedArg] is args){
+					times args:length() { (Int is ai)
+						hoistAnonInExpr(expr: args:get(index: ai):value, owner: owner, seqBox: seqBox);
+					}
+				}
+			] default {}
+		}
+	}
+
+	local Function is hoistAnonInExpr(Expression is expr, ClassInfo is owner, Array of Int is seqBox){
+		match expr when [
+			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					hoistAnonInExpr(expr: inputArgs:get(index: ai):value, owner: owner, seqBox: seqBox);
+				}
+				local Int is seq: seqBox:get(index: 0);
+				seqBox:set(index: 0, item: seq + 1);
+				local String is uniqueName: "{{owner:name}}__Anon_{{anonCls:line}}_{{seq}}";
+				anonCls:name: uniqueName;
+				anonCls:outerNamespace: owner:namespaceJoined();
+				# Inherit enclosing class's namespace and using declarations so imports resolve identically.
+				local Boolean is hasNs: false;
+				local Boolean is hasUsing: false;
+				times anonCls:members:length() { (Int is ami)
+					local String is amn: anonCls:members:get(index: ami):name;
+					if { amn == 'namespace' } then { hasNs: true; }
+					if { amn == 'using' } then { hasUsing: true; }
+				}
+				times owner:members:length() { (Int is omi)
+					local Member is om: owner:members:get(index: omi);
+					if { om:name == 'namespace' && !hasNs } then {
+						anonCls:members:push(item: om);
+						hasNs: true;
+					}
+					if { om:name == 'using' && !hasUsing } then {
+						anonCls:members:push(item: om);
+						hasUsing: true;
+					}
+				}
+				loadedClasses:push(item: anonCls);
+			},
+			Expression:Call: local Function(CallData is c){
+				hoistAnonInExpr(expr: c:target, owner: owner, seqBox: seqBox);
+				times c:args:length() { (Int is ai)
+					hoistAnonInExpr(expr: c:args:get(index: ai):value, owner: owner, seqBox: seqBox);
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				hoistAnonInStmts(stmts: body, owner: owner, seqBox: seqBox);
+			},
+			Expression:FieldAccess: local Function(Expression is tgt, String is _fn){
+				hoistAnonInExpr(expr: tgt, owner: owner, seqBox: seqBox);
+			},
+			Expression:Index: local Function(Expression is tgt, Expression is idx){
+				hoistAnonInExpr(expr: tgt, owner: owner, seqBox: seqBox);
+				hoistAnonInExpr(expr: idx, owner: owner, seqBox: seqBox);
+			},
+			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
+				hoistAnonInExpr(expr: l, owner: owner, seqBox: seqBox);
+				hoistAnonInExpr(expr: r, owner: owner, seqBox: seqBox);
+			},
+			Expression:Unary: local Function(String is _op, Expression is opd){
+				hoistAnonInExpr(expr: opd, owner: owner, seqBox: seqBox);
+			},
+			Expression:Cast: local Function(Expression is inner, String is _t, [Expression] is args){
+				hoistAnonInExpr(expr: inner, owner: owner, seqBox: seqBox);
+				times args:length() { (Int is ai)
+					hoistAnonInExpr(expr: args:get(index: ai), owner: owner, seqBox: seqBox);
+				}
+			},
+			Expression:ArrayLit: local Function([Expression] is items){
+				times items:length() { (Int is ii)
+					hoistAnonInExpr(expr: items:get(index: ii), owner: owner, seqBox: seqBox);
+				}
+			},
+			Expression:MapLit: local Function([Expression] is keys, [Expression] is vals){
+				times keys:length() { (Int is ki)
+					hoistAnonInExpr(expr: keys:get(index: ki), owner: owner, seqBox: seqBox);
+				}
+				times vals:length() { (Int is vi)
+					hoistAnonInExpr(expr: vals:get(index: vi), owner: owner, seqBox: seqBox);
+				}
+			}
+		] default {}
 	}
 
 	## E1/E2 full form: a field-ful class instance-imported

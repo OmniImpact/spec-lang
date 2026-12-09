@@ -196,6 +196,11 @@ Class is LintRule{
 				times body:length() { (Int is si)
 					checkStatement(stmt: body:get(index: si), issues: issues);
 				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is _anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					checkExpression(expr: inputArgs:get(index: ai):value, issues: issues);
+				}
 			}
 		] default {}
 	}

@@ -7,7 +7,7 @@ Class is ExprParser{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Operator]],
-		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, NamedArg]],
+		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, NamedArg, ClassInfo, Member, MemberKind]],
 		['base', 'compiler', [ErrorText, WellKnown]],
 		['base', 'compiler', 'parser', [Parser, PrecedenceLevel, InfixSignature]],
 		['base', 'struct', Array]
@@ -378,6 +378,9 @@ Class is ExprParser{
 				local Boolean is wsAfter: parser:hasWhitespaceAfter(offset: 0);
 				parser:advance();
 				local String is idName: tok:getValue();
+				if { idName == 'Class' && (parser:checkKeyword(kw: Keyword:OF) || parser:checkPunct(p: Punctuation:BLOCK_OPEN)) } then {
+					return parseAnonClass(startLine: tok:getLine(), startCol: tok:getCol());
+				}
 				local [InfixSignature] is infixSigs: parser:lookupInfix(name: idName);
 				if { infixSigs:length() > 0 && canStartInfixArg(wsAfter: wsAfter) } then {
 					return parseInfixCall(name: idName, sigs: infixSigs);
@@ -622,6 +625,90 @@ Class is ExprParser{
 		bareCd:isInfixCall: true;
 		bareCd:endedWithBlock: lastWasBlock;
 		return Expression:Call(call: bareCd);
+	}
+
+	## Parses an anonymous isolated class expression:
+	## `Class [of Parent1, Parent2] { [(Type is field: expr, ...)] member* }`
+	local Function of Expression is parseAnonClass(Int is startLine, Int is startCol){
+		local [String] is baseClasses: [];
+		local [Type] is baseTypeNodes: [];
+		if { parser:checkKeyword(kw: Keyword:OF) } then {
+			parser:advance();
+			local Boolean is keepGoing: true;
+			while { keepGoing && !parser:checkPunct(p: Punctuation:BLOCK_OPEN) && !parser:check(kind: TokenKind:EOF, value: '') } {
+				local Type is bt: parser:parseSingleType();
+				baseTypeNodes:push(item: bt);
+				baseClasses:push(item: bt:name);
+				if { parser:checkPunct(p: Punctuation:SEPARATOR) } then {
+					parser:advance();
+				} else {
+					keepGoing: false;
+				}
+			}
+		}
+		parser:matchPunct(p: Punctuation:BLOCK_OPEN);
+		local [Member] is members: [];
+		local [NamedArg] is inputArgs: [];
+		local [Parameter] is initParams: [];
+		local [Statement] is initBody: [];
+		if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
+			parser:advance();
+			local Boolean is moreInputs: true;
+			while { moreInputs && !parser:checkPunct(p: Punctuation:GROUP_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') } {
+				local Int is inLine: parser:peek():getLine();
+				local Type is fType: parser:parseType();
+				parser:matchKeyword(kw: Keyword:IS);
+				local Token is nameTok: parser:advance();
+				local String is fName: nameTok:getValue();
+				parser:matchPunct(p: Punctuation:ASSIGN);
+				local Expression is initExpr: parseExpression();
+				local Member is fMem: (kind: MemberKind:FIELD);
+				fMem:name: fName;
+				fMem:memberType: fType;
+				fMem:modifiers: [Keyword:LOCAL:value()];
+				fMem:line: inLine;
+				fMem:sourceFile: parser:sourceFile;
+				members:push(item: fMem);
+				initParams:push(item: Parameter(name: fName, paramType: fType));
+				local Statement is asg: Statement:Assign(
+					assignTarget: Expression:Path(segments: [':', fName]):setLine(line: inLine),
+					assignValue: Expression:Ident(name: fName):setLine(line: inLine)
+				);
+				asg:setLine(line: inLine);
+				initBody:push(item: asg);
+				inputArgs:push(item: NamedArg(name: fName, value: initExpr));
+				if { parser:checkPunct(p: Punctuation:SEPARATOR) } then {
+					parser:advance();
+				} else {
+					moreInputs: false;
+				}
+			}
+			parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+		}
+		if { initParams:length() > 0 } then {
+			local Member is initMem: (kind: MemberKind:METHOD);
+			initMem:name: 'init';
+			initMem:memberType: Type(name: 'Void');
+			initMem:modifiers: [Keyword:REPLACE:value()];
+			initMem:params: initParams;
+			initMem:body: initBody;
+			initMem:line: startLine;
+			initMem:sourceFile: parser:sourceFile;
+			members:push(item: initMem);
+		}
+		while { !parser:checkPunct(p: Punctuation:BLOCK_CLOSE) && !parser:check(kind: TokenKind:EOF, value: '') } {
+			members:push(item: parser:parseMember());
+		}
+		parser:matchPunct(p: Punctuation:BLOCK_CLOSE);
+		local String is synthName: "__Anon_{{startLine}}_{{startCol}}";
+		local ClassInfo is anonCls: (name: synthName, baseClass: '', members: members);
+		anonCls:declKind: 'Class';
+		anonCls:isAnonymous: true;
+		anonCls:setLine(line: startLine);
+		anonCls:setSourceFile(file: parser:sourceFile);
+		anonCls:withBaseClasses(name: synthName, baseClasses: baseClasses, members: members);
+		anonCls:baseTypeNodes: baseTypeNodes;
+		return Expression:AnonClass(cls: anonCls, inputArgs: inputArgs):setLine(line: startLine);
 	}
 
 	## Parses a function block shorthand `{ ... }` as an anonymous function.

@@ -990,6 +990,7 @@ Class is IrBuilder{
 		if { sname == 'Array' || specBaseMap:get(key: sname, default: '') == 'Array' } then { qnName: 'Array'; }
 		if { sname == 'Map' || specBaseMap:get(key: sname, default: '') == 'Map' } then { qnName: 'Map'; }
 		st:qualifiedName: qnName;
+		st:isAnonymous: cls:isAnonymous;
 		st:fullName: cls:fullQualifiedName();
 		if { cls:sourceFile != '' } then {
 			local Array of String is srcSegs: cls:sourceFile:split(delimiter: '/');

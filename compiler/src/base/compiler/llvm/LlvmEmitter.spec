@@ -216,11 +216,13 @@ Class is LlvmEmitter{
 			} else {
 				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [1 x ptr] zeroinitializer\n");
 			}
-			emitStructReflectionMeta(
-				st: st, out: out, classMetaRefs: classMetaRefs, heldEntryItems: heldEntryItems,
-				methodMetaLayout: methodMetaLayout, fieldMetaLayout: fieldMetaLayout,
-				classMetaLayout: classMetaLayout, heldEntryLayout: heldEntryLayout
-			);
+			if { !st:isAnonymous } then {
+				emitStructReflectionMeta(
+					st: st, out: out, classMetaRefs: classMetaRefs, heldEntryItems: heldEntryItems,
+					methodMetaLayout: methodMetaLayout, fieldMetaLayout: fieldMetaLayout,
+					classMetaLayout: classMetaLayout, heldEntryLayout: heldEntryLayout
+				);
+			}
 		}
 		if { mod:structs:length() > 0 } then { out:add(item: "\n"); }
 

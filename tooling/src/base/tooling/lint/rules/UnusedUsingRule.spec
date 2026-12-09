@@ -310,6 +310,27 @@ Class of LintRule is UnusedUsingRule{
 					markStmt(stmt: body:get(index: si));
 					si++;
 				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					markExpr(expr: inputArgs:get(index: ai):value);
+				}
+				times anonCls:baseTypeNodes:length() { (Int is bi)
+					markType(t: anonCls:baseTypeNodes:get(index: bi));
+				}
+				times anonCls:members:length() { (Int is mi)
+					local Member is am: anonCls:members:get(index: mi);
+					markType(t: am:memberType);
+					if { am:hasInit } then { markExpr(expr: am:initExpr); }
+					times am:params:length() { (Int is pi)
+						local Parameter is ap: am:params:get(index: pi);
+						markType(t: ap:paramType);
+						if { ap:hasDefault } then { markExpr(expr: ap:defaultExpr); }
+					}
+					times am:body:length() { (Int is si)
+						markStmt(stmt: am:body:get(index: si));
+					}
+				}
 			}
 		] default {}
 	}

@@ -449,7 +449,16 @@ Class is GenericSpecializer{
 			specMembers:push(item: tx:transformMember(m: tpl:members:get(index: mi)));
 		}
 		local ClassInfo is specCls: (name: mangledName, baseClass: tpl:baseClass, members: specMembers);
-		specCls:withBaseClasses(name: mangledName, baseClasses: tpl:baseClasses, members: specMembers);
+		local [String] is specBases: [];
+		times tpl:baseClasses:length() { (Int is sbi)
+			if { sbi < tpl:baseTypeNodes:length() } then {
+				local Type is sbt: tx:transformType(t: tpl:baseTypeNodes:get(index: sbi));
+				specBases:push(item: sbt:name);
+			} else {
+				specBases:push(item: tpl:baseClasses:get(index: sbi));
+			}
+		}
+		specCls:withBaseClasses(name: mangledName, baseClasses: specBases, members: specMembers);
 		specCls:setOuter(name: tpl:outerName);
 		specCls:setOuterNamespace(ns: tpl:namespaceJoined());
 		specCls:setLine(line: tpl:line);
@@ -585,6 +594,18 @@ Class is GenericSpecializer{
 					newMembers:push(item: baseTx:transformMember(m: cls:members:get(index: mi)));
 				}
 				cls:members: newMembers;
+				if { cls:baseTypeNodes:length() > 0 } then {
+					local [String] is newBases: [];
+					times cls:baseClasses:length() { (Int is bi)
+						if { bi < cls:baseTypeNodes:length() } then {
+							local Type is btNew: baseTx:transformType(t: cls:baseTypeNodes:get(index: bi));
+							newBases:push(item: btNew:name);
+						} else {
+							newBases:push(item: cls:baseClasses:get(index: bi));
+						}
+					}
+					cls:withBaseClasses(name: cls:name, baseClasses: newBases, members: cls:members);
+				}
 			}
 			ci++;
 		}

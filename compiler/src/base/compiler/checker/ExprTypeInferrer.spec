@@ -6,7 +6,7 @@ Class is ExprTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ContractMethod, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker, OverloadResolver]],
+		['base', 'compiler', 'checker', [TypeChecker, OverloadResolver, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -1111,6 +1111,33 @@ Class is ExprTypeInferrer{
 			},
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
 				resSem: tc:parseSemType(s: inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expected: expected:toKey()));
+			},
+			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				local ThreadingChecker is thc: (tc: tc);
+				times inputArgs:length() { (Int is ai)
+					local NamedArg is ia: inputArgs:get(index: ai);
+					local SemType is fieldSem: SemTypes:EMPTY;
+					times anonCls:members:length() { (Int is mi)
+						local Member is am: anonCls:members:get(index: mi);
+						if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
+							fieldSem: tc:semTypeFromAst(t: am:memberType);
+						}
+					}
+					if { !fieldSem:isEmpty() && !thc:isThreadSafeCaptureType(t: fieldSem:toKey()) } then {
+						tc:addError(
+							line: expr:line,
+							msg: "Anonymous class input '{{ia:name}}' of type '{{fieldSem:toDisplayString()}}' must be thread-safe (use '<<T>>', '>>T<<', '|Scalar|', or an immutable value)."
+						);
+					}
+					local SemType is argSem: inferExpressionType(expr: ia:value, expected: fieldSem);
+					if { !fieldSem:isEmpty() && !tc:isAssignableSem(targetSem: fieldSem, sourceSem: argSem) } then {
+						tc:addError(
+							line: expr:line,
+							msg: "Anonymous class input '{{ia:name}}': cannot assign '{{argSem:toDisplayString()}}' to '{{fieldSem:toDisplayString()}}'."
+						);
+					}
+				}
+				resSem: SemTypes:named(name: anonCls:name);
 			},
 			Expression:Call: local Function(CallData is call){
 				if { call:isImplicitCtor } then {

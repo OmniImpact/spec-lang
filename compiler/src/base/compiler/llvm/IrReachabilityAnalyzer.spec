@@ -553,6 +553,19 @@ Class is IrReachabilityAnalyzer{
 				}
 				collectRefsInStmts(stmts: body, curSname: curSname);
 			},
+			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					collectRefsInExpr(expr: inputArgs:get(index: ai):value, curSname: curSname);
+				}
+				markClassMethodHierarchy(sname: anonCls:name, mname: 'init');
+				markClassMethodHierarchy(sname: anonCls:name, mname: 'destroy');
+				times anonCls:members:length() { (Int is mi)
+					local Member is am: anonCls:members:get(index: mi);
+					if { am:kind == MemberKind:METHOD } then {
+						markClassMethodHierarchy(sname: anonCls:name, mname: am:name);
+					}
+				}
+			},
 			Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 				local String is sn: resolveReachStruct(rawName: className);
 				if { sn != '' } then {
@@ -864,6 +877,11 @@ Class is IrReachabilityAnalyzer{
 					markBareTypeUse(t: ps:get(index: pi, default: Parameter(name: '', paramType: Type(name: ''))):paramType);
 				}
 				markBareStmtUse(stmts: bd);
+			},
+			Expression:AnonClass: local Function(ClassInfo is _anonCls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					markBareExprUse(expr: inputArgs:get(index: ai):value);
+				}
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
 				if { b:templateNames:has(key: target) } then {

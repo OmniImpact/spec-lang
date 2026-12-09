@@ -42,6 +42,12 @@ Class is ClassInfo{
 	## All parent class names (multiple inheritance).
 	[String] is baseClasses: [];
 
+	## Structured parent [Type] nodes parallel to [baseClasses] (carries generic arguments such as `TaskWorker of Int`).
+	[Type] is baseTypeNodes: [];
+
+	## True when this class was synthesized from an anonymous `Class of ... { (...) ... }` expression.
+	Boolean is isAnonymous: false;
+
 	## Generic type parameter names declared on the class (e.g. T).
 	[String] is typeParams: [];
 
