@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel:interfaces
+#! Package specedit:coordinator:interfaces
 #! Interface contract driving the Find Across Files popover ([FileSearchPopoverView]).
 
-Interface is IFileSearchViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
+Interface is IFileSearchCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]]
@@ -10,6 +10,8 @@ Interface is IFileSearchViewModel{
 
 	## Reactive popover state emitters.
 	Function of BoolEmitter is getOpen();
+	Function of BoolEmitter is getQueryInputFocused();
+	Function of BoolEmitter is getFilterInputFocused();
 	Function of BoolEmitter is getMatchCase();
 	Function of BoolEmitter is getWholeWord();
 	Function of TextEmitter is getStatusText();
@@ -20,6 +22,7 @@ Interface is IFileSearchViewModel{
 	## User commands.
 	Function is onQueryChanged(String is query);
 	Function is onFilterChanged(String is filter);
+	Function is onSearchSubmit(String is val);
 	Function is toggleMatchCase();
 	Function is toggleWholeWord();
 	Function is selectLocation(Int is idx);

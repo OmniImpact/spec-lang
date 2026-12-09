@@ -6,7 +6,7 @@ Class of Emitter is StringListEmitter{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolCollector, Collector, Emitter]]
+		['base', 'signal', [Collector, Emitter, ValueCollector]]
 	];
 
 	[String] is listValue: [];
@@ -50,9 +50,9 @@ Class of Emitter is StringListEmitter{
 		}
 	}
 
-	## Attaches a change callback as a [BoolCollector] and returns it.
-	Function of BoolCollector is collect(Function is onEmit){
-		local BoolCollector is c: (onEmit: onEmit);
+	## Attaches a change callback as a [ValueCollector] and returns it.
+	Function of ValueCollector is collect(Function is onEmit){
+		local ValueCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		c
 	}

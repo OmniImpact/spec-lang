@@ -1,5 +1,5 @@
 #! Package specedit
-#! Composition root for SpecEdit (wires Model -> ViewModel -> View -> SuitApp).
+#! Composition root for SpecEdit (wires Model -> Coordinator -> View -> SuitApp).
 
 Class is SpecEdit{
 	replace [String] is namespace: ['specedit'];
@@ -7,13 +7,13 @@ Class is SpecEdit{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'suit', SuitApp],
-		['specedit', 'viewmodel', EditorViewModel],
+		['specedit', 'coordinator', EditorCoordinator],
 		['specedit', 'view', EditorView],
 		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(Map of String is args){
-		local EditorViewModel is vm: (
+		local EditorCoordinator is coord: (
 			files: Cli():parseOrExit():positionals()
 		);
 		SuitApp(
@@ -26,9 +26,9 @@ Class is SpecEdit{
 			useVulkan: false,
 			iconSvg: EditorIcons:get(icon: EditorIcon:APP_ICON),
 			interceptClose: true,
-			onCloseRequest: local Function of Boolean(){ return vm:requestWindowClose(); }
+			onCloseRequest: coord:requestWindowClose
 		):setRootView(
-			view: EditorView(vm: vm)
+			view: EditorView(coord: coord)
 		):run();
 	}
 }

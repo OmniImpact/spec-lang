@@ -5,6 +5,7 @@ Read the relevant document before starting work:
 - `KNOWLEDGE-SPEC.md` — Spec language syntax, types, stdlib, and idioms.
 - `KNOWLEDGE-SPECDEV.md` — Compiler internals, bootstrap ratchet, `speclint`, and `SpecUnit` test writing, grouping, and scoping.
 - `ARCHITECTURE-SPEC.md` — Official CIMV (Coordinator–Interface–Model–View) standard for Spec applications (GUI, TUI, CLI, and services).
+- `SPEC-DEBUGGING.md` — Spec's debugging toolchain (`--debug`, `base:tooling:debug`, `support/spec-gdb.py`) and crash-triage workflow.
 - `docs/STYLE_GUIDE.md` — Formatting, naming, SpecDoc, and linter rules.
 
 ## Project & Architecture
@@ -16,6 +17,8 @@ Read the relevant document before starting work:
 ## Implementation Rules
 - Do not make assumptions; ask when requirements are ambiguous.
 - Implement only what was requested.
+- Never hack around bugs or paper over symptoms: always find and fix the root cause, even when it lives in `stdlib/` or `compiler/`.
+- If your current task is outside `stdlib/` or `compiler/` and a root-cause fix requires modifying either one, ask the user before making those changes.
 - Prefer simple, minimalist, reliable code with fewer edge cases over premature optimization.
 - Use hard tabs exclusively; keep variable names short and clear.
 - Avoid recursion and reflection unless necessary or explicitly requested.
@@ -25,7 +28,7 @@ Read the relevant document before starting work:
 - Combine repeated or similar code into shared functions; split long or complex functions into smaller ones.
 - Document newly added functions when sibling functions are documented; update documentation whenever function arguments change.
 - When fixing an edge case, audit other call sites where the same edge case may occur.
-- Verify touched files with `bin/speclint` (0 warnings, 0 notices) and run relevant `bin/specunit` groups/scopes (and full `bin/specunit -t .` before final completion).
+- Verify touched files with `bin/speclint` (0 warnings, 0 notices) and run only the `bin/specunit` suites/groups affected by your changes; do not run compiler or stdlib tests unless you modified `compiler/` or `stdlib/` (run full `bin/specunit -t .` only when compiler/stdlib changes warrant it).
 
 ## Process & Communication
 - Give frequent, brief status updates during multi-step work.

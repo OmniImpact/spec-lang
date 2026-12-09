@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		['base', 'sys', [as Dir(), as File()]],
 		['base', 'wardrobe', [FileTreeView, TreeNode, TreeView]],
 		['specedit', 'util', [SpecEditStrings, SettingsCategory]],
-		['specedit', 'viewmodel', [AboutViewModel, EditorViewModel]],
+		['specedit', 'coordinator', [AboutCoordinator, EditorCoordinator]],
 		['specedit', 'view', EditorView]
 	];
 
@@ -28,46 +28,74 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:areEqualString('Untitled', SpecEditStrings:baseName(path: '', fallback: 'Untitled'));
 	}
 
-	Function is testEditorViewModelMultiTabLifecycle(){
-		local EditorViewModel is vm: ();
-		Assert:isFalse(vm:hasOpenDocument());
-		Assert:areEqualInt(0, vm:documents:length());
+	Function is testEditorCoordinatorMultiTabLifecycle(){
+		local EditorCoordinator is coord: ();
+		Assert:isFalse(coord:hasOpenDocument());
+		Assert:areEqualInt(0, coord:documents:length());
 
-		vm:newDocument();
-		Assert:isTrue(vm:hasOpenDocument());
-		Assert:areEqualInt(1, vm:documents:length());
-		Assert:areEqualInt(0, vm:activeDocIdx);
+		coord:newDocument();
+		Assert:isTrue(coord:hasOpenDocument());
+		Assert:areEqualInt(1, coord:documents:length());
+		Assert:areEqualInt(0, coord:activeDocIdx);
 
-		vm:model:undoHistory:cursor: 1;
-		vm:onDocumentEdited(text: 'hello spec');
-		Assert:isTrue(vm:model:dirty);
-		Assert:areEqualString('hello spec', vm:model:text);
+		coord:model:undoHistory:cursor: 1;
+		coord:onDocumentEdited(text: 'hello spec');
+		Assert:isTrue(coord:model:dirty);
+		Assert:areEqualString('hello spec', coord:model:text);
 
-		vm:newDocument();
-		Assert:areEqualInt(2, vm:documents:length());
-		Assert:areEqualInt(1, vm:activeDocIdx);
+		coord:newDocument();
+		Assert:areEqualInt(2, coord:documents:length());
+		Assert:areEqualInt(1, coord:activeDocIdx);
 
-		vm:reorderTab(fromIdx: 1, toIdx: 0);
-		Assert:areEqualInt(0, vm:activeDocIdx);
+		coord:reorderTab(fromIdx: 1, toIdx: 0);
+		Assert:areEqualInt(0, coord:activeDocIdx);
 
 		# Shortcut Ctrl+N opens a third tab
-		Assert:isTrue(vm:handleShortcut(key: 110, ctrl: true, shift: false));
-		Assert:areEqualInt(3, vm:documents:length());
+		Assert:isTrue(coord:handleShortcut(key: 110, ctrl: true, shift: false));
+		Assert:areEqualInt(3, coord:documents:length());
 	}
 
-	Function is testAboutViewModelStats(){
-		local AboutViewModel is avm: ();
-		Assert:isFalse(avm:open:current());
-		avm:requestOpen();
-		Assert:isTrue(avm:open:current());
-		Assert:isTrue(avm:processStatsText:current():contains(needle: 'PID '));
+	Function is testAboutCoordinatorStats(){
+		local AboutCoordinator is ac: ();
+		Assert:isFalse(ac:open:current());
+		ac:requestOpen();
+		Assert:isTrue(ac:open:current());
+		Assert:isTrue(ac:processStatsText:current():contains(needle: 'PID '));
 	}
 
 	Function is testHeadlessEditorViewRenders(){
-		local EditorViewModel is vm: ();
-		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: EditorView(vm: vm));
+		local EditorCoordinator is coord: ();
+		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: EditorView(coord: coord));
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
+	}
+
+	Function is testFileTreeMatchesOnlyOnOpen(){
+		local EditorCoordinator is coord: ();
+		local SpyTreeHost is spy: ();
+		coord:bindHost(host: spy);
+		coord:newDocument();
+		coord:newDocument();
+
+		# File tree starts closed; opening it matches the active document once.
+		Assert:isFalse(coord:fileTreeEnabled:current());
+		Assert:areEqualInt(0, spy:matchCount);
+		coord:toggleFileTree();
+		Assert:isTrue(coord:fileTreeEnabled:current());
+		Assert:areEqualInt(1, spy:matchCount);
+
+		# While already open, switching tabs or opening another tab does NOT jump the file tree.
+		coord:selectTab(index: 0);
+		coord:newDocument();
+		Assert:areEqualInt(1, spy:matchCount);
+
+		# Closing the file tree does not match; re-opening matches once more.
+		coord:toggleFileTree();
+		Assert:isFalse(coord:fileTreeEnabled:current());
+		Assert:areEqualInt(1, spy:matchCount);
+		coord:toggleFileTree();
+		Assert:isTrue(coord:fileTreeEnabled:current());
+		Assert:areEqualInt(2, spy:matchCount);
 	}
 
 	Function is testScrollViewClipsHoverAndMenuClicks(){
@@ -121,59 +149,59 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testFindReplaceAndFileSearchAndTreeMatch(){
-		local EditorViewModel is vm: ();
-		local EditorView is ev: (vm: vm);
+		local EditorCoordinator is coord: ();
+		local EditorView is ev: (coord: coord);
 		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: ev);
-		Assert:isFalse(vm:fileTreeEnabled:current());
+		Assert:isFalse(coord:fileTreeEnabled:current());
 
 		# Open a document with repeated text
-		vm:newDocument();
-		vm:documentText:emit(value: "alpha beta\nAlpha gamma\nalpha_two beta");
-		vm:onDocumentEdited(text: "alpha beta\nAlpha gamma\nalpha_two beta");
+		coord:newDocument();
+		coord:documentText:emit(value: "alpha beta\nAlpha gamma\nalpha_two beta");
+		coord:onDocumentEdited(text: "alpha beta\nAlpha gamma\nalpha_two beta");
 
 		# 1. Ctrl+F opens Find mode; Find -> Replace -> Replace All
-		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: false));
-		Assert:isTrue(vm:findReplaceVm:open:current());
-		Assert:isFalse(vm:findReplaceVm:replaceMode:current());
+		Assert:isTrue(coord:handleShortcut(key: 102, ctrl: true, shift: false));
+		Assert:isTrue(coord:findReplaceVm:open:current());
+		Assert:isFalse(coord:findReplaceVm:replaceMode:current());
 
-		vm:findReplaceVm:onFindQueryChanged(query: 'alpha');
-		Assert:areEqualString('1 of 3', vm:findReplaceVm:countText:current());
+		coord:findReplaceVm:onFindQueryChanged(query: 'alpha');
+		Assert:areEqualString('1 of 3', coord:findReplaceVm:countText:current());
 
 		# Toggle Match Case -> 2 matches ('alpha' and 'alpha_two')
-		vm:findReplaceVm:toggleMatchCase();
-		Assert:areEqualString('1 of 2', vm:findReplaceVm:countText:current());
+		coord:findReplaceVm:toggleMatchCase();
+		Assert:areEqualString('1 of 2', coord:findReplaceVm:countText:current());
 
 		# Toggle Whole Word -> 1 match ('alpha')
-		vm:findReplaceVm:toggleWholeWord();
-		Assert:areEqualString('1 of 1', vm:findReplaceVm:countText:current());
+		coord:findReplaceVm:toggleWholeWord();
+		Assert:areEqualString('1 of 1', coord:findReplaceVm:countText:current());
 
 		# Switch to Replace mode (Ctrl+R when in Find mode expands Replace row)
-		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
-		Assert:isTrue(vm:findReplaceVm:open:current());
-		Assert:isTrue(vm:findReplaceVm:replaceMode:current());
+		Assert:isTrue(coord:handleShortcut(key: 114, ctrl: true, shift: false));
+		Assert:isTrue(coord:findReplaceVm:open:current());
+		Assert:isTrue(coord:findReplaceVm:replaceMode:current());
 
-		vm:findReplaceVm:onReplaceQueryChanged(replacement: 'omega');
-		vm:findReplaceVm:replaceAll();
-		Assert:isTrue(ev:editorBody:lineText(index: 0):startsWith(prefix: 'omega'));
-		Assert:areEqualString('No results', vm:findReplaceVm:countText:current());
+		coord:findReplaceVm:onReplaceQueryChanged(replacement: 'omega');
+		coord:findReplaceVm:replaceAll();
+		Assert:isTrue(coord:model:text:startsWith(prefix: 'omega'));
+		Assert:areEqualString('No results', coord:findReplaceVm:countText:current());
 
 		# Ctrl+R again closes Replace panel
-		Assert:isTrue(vm:handleShortcut(key: 114, ctrl: true, shift: false));
-		Assert:isFalse(vm:findReplaceVm:open:current());
+		Assert:isTrue(coord:handleShortcut(key: 114, ctrl: true, shift: false));
+		Assert:isFalse(coord:findReplaceVm:open:current());
 
 		# 2. File Search across files popover
 		local String is tmpDir: '/tmp/specedit_search_test';
 		makeDir(path: tmpDir);
 		local String is sampleFile: "{{tmpDir}}/hello.spec";
 		fileWriteResult(path: sampleFile, content: "first line\nsecond needle line\n"):isOk();
-		ev:fileTree:setRootDir(dirPath: tmpDir);
-		Assert:isTrue(vm:handleShortcut(key: 102, ctrl: true, shift: true));
-		Assert:isTrue(ev:fileSearchView:popover:isOpen);
-		vm:fileSearchVm:onQueryChanged(query: 'needle');
-		vm:fileSearchVm:runSearch();
-		Assert:isTrue(vm:fileSearchVm:statusText:current():contains(needle: '1 match(es)'));
-		vm:fileSearchVm:close();
-		Assert:isFalse(ev:fileSearchView:popover:isOpen);
+		coord:fileSearchVm:syncLocations(activeFilePath: sampleFile, treeRootDir: tmpDir);
+		Assert:isTrue(coord:handleShortcut(key: 102, ctrl: true, shift: true));
+		Assert:isTrue(coord:fileSearchVm:open:current());
+		coord:fileSearchVm:onQueryChanged(query: 'needle');
+		coord:fileSearchVm:runSearch();
+		Assert:isTrue(coord:fileSearchVm:statusText:current():contains(needle: '1 match(es)'));
+		coord:fileSearchVm:close();
+		Assert:isFalse(coord:fileSearchVm:open:current());
 
 		# 3. FileTreeView:matchDocumentPath defaults to Home when path is empty
 		local FileTreeView is ft: ();
@@ -183,32 +211,36 @@ Class of SpecUnitTest is TestSpecEdit{
 		local Int is frames: app:runHeadless(durationMs: 30);
 		Assert:isTrue(frames > 0);
 
-		# 4. FileTreeView locationDropdown inside EditorView receives overlay/click events through Popover
-		vm:toggleFileTree();
+		# 4. Closing the last tab returns active route to Welcome
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, coord:activeRoute:current());
+		coord:model:dirty: false;
+		coord:closeTab(index: 0);
 		app:runHeadless(durationMs: 30);
-		local Int is ddX: ev:fileTree:locationDropdown:bounds:x + 10;
-		local Int is ddY: ev:fileTree:locationDropdown:bounds:y + 10;
-		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: ddX, y: ddY));
-		ev:fileSearchView:popover:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: ddX, y: ddY));
-		Assert:isTrue(ev:fileTree:locationDropdown:isOpen);
+		Assert:isFalse(coord:hasOpenDocument());
+		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, coord:activeRoute:current());
 
-		# 5. Closing the last tab returns NavStack to Welcome (hiding workspace panels & file tree)
-		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, vm:activeRoute:current());
-		vm:model:dirty: false;
-		vm:closeTab(index: 0);
-		app:runHeadless(durationMs: 30);
-		Assert:isFalse(vm:hasOpenDocument());
-		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, vm:activeRoute:current());
-		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, ev:mainNav:route:current());
-
-		# 6. EditorViewModel(files:) opens initial files and syncs EditorView on bind
-		local EditorViewModel is initVm: (files: Array([sampleFile]));
-		Assert:isTrue(initVm:hasOpenDocument());
-		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initVm:activeRoute:current());
-		local EditorView is initEv: (vm: initVm);
+		# 5. EditorCoordinator(files:) opens initial files and renders headlessly
+		local EditorCoordinator is initCoord: (files: Array([sampleFile]));
+		Assert:isTrue(initCoord:hasOpenDocument());
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initCoord:activeRoute:current());
+		local EditorView is initEv: (coord: initCoord);
 		local SuitApp is initApp: SuitApp(title: 'SpecEdit Test'):setRootView(view: initEv);
-		Assert:areEqualInt(1, initVm:documents:length());
-		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initVm:activeRoute:current());
+		Assert:areEqualInt(1, initCoord:documents:length());
+		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initCoord:activeRoute:current());
 		Assert:isTrue(initApp:runHeadless(durationMs: 30) > 0);
+	}
+}
+
+Class of NoOpEditorHost is SpyTreeHost{
+	replace [String] is namespace: ['specedit', 'tests'];
+
+	merge [[String]] is using: [
+		['specedit', 'coordinator', 'interfaces', NoOpEditorHost]
+	];
+
+	Int is matchCount: 0;
+
+	replace Function is onMatchFileTreeToDocument(String is _path){
+		matchCount++;
 	}
 }

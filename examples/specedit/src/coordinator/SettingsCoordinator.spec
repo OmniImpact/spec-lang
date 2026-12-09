@@ -1,16 +1,18 @@
-#! Package specedit:viewmodel
-#! ViewModel for the SpecEdit Settings dialog (Appearance, Locations, Interface).
+#! Package specedit:coordinator
+#! Coordinator for the SpecEdit Settings dialog (Appearance, Locations, Interface).
 
-Class of BaseViewModel is SettingsViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'sys', Dir],
 		['base', 'fabric', ThemePreset],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
-		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]],
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator],
+		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'model', SettingsModel]
 	];
 
@@ -27,6 +29,9 @@ Class of BaseViewModel is SettingsViewModel{
 	BoolEmitter is defaultWrap: (initial: false);
 	BoolEmitter is defaultShowFileTree: (initial: false);
 	FloatEmitter is undoLimit: (initial: SpecEditNumerics:UNDO_LIMIT_DEFAULT as Float);
+	StringListEmitter is pinnedLabels: (initial: []);
+	BoolEmitter is canRemoveSelectedPinned: (initial: false);
+	Int is selectedPinnedIdx: -1;
 
 	Function is themeChangeHandler: local Function(ThemePreset is _preset, Float is _baseTextPt){};
 	Function is zoomChangeHandler: local Function(Float is _z){};
@@ -71,6 +76,112 @@ Class of BaseViewModel is SettingsViewModel{
 		defaultWrap:emit(value: model:defaultWrap);
 		defaultShowFileTree:emit(value: model:defaultShowFileTree);
 		undoLimit:emit(value: model:undoLimit as Float);
+		syncPinnedEmitters();
+	}
+
+	local Function is syncPinnedEmitters(){
+		local [String] is labels: [];
+		times pinned:paths:length() { (Int is i)
+			local String is nm: pinned:names:get(index: i);
+			local String is pp: pinned:paths:get(index: i);
+			labels:push(item: "{{nm}}  ({{pp}})");
+		}
+		pinnedLabels:emit(value: labels);
+		if { selectedPinnedIdx >= pinned:paths:length() } then {
+			selectedPinnedIdx: -1;
+		}
+		local Boolean is canRem: selectedPinnedIdx >= 0 && !pinned:isDefaultAt(index: selectedPinnedIdx);
+		canRemoveSelectedPinned:emit(value: canRem);
+	}
+
+	replace Function of BoolEmitter is getOpen(){ open }
+	replace Function of TextEmitter is getSelectedRoute(){ selectedRoute }
+	replace Function of IntEmitter is getSelectedCategoryIdx(){ selectedCategoryIdx }
+	replace Function of IntEmitter is getThemePresetIdx(){ themePresetIdx }
+	replace Function of IntEmitter is getZoomPresetIdx(){ zoomPresetIdx }
+	replace Function of FloatEmitter is getDocTextDeltaPt(){ docTextDeltaPt }
+	replace Function of FloatEmitter is getBaseTextPt(){ baseTextPt }
+	replace Function of BoolEmitter is getDefaultMonospace(){ defaultMonospace }
+	replace Function of BoolEmitter is getDefaultWrap(){ defaultWrap }
+	replace Function of BoolEmitter is getDefaultShowFileTree(){ defaultShowFileTree }
+	replace Function of FloatEmitter is getUndoLimit(){ undoLimit }
+	replace Function of StringListEmitter is getPinnedLabels(){ pinnedLabels }
+	replace Function of BoolEmitter is getCanRemoveSelectedPinned(){ canRemoveSelectedPinned }
+
+	replace Function of Array of String is categoryLabels(){
+		local Array of SettingsCategory is cats: SpecEditStrings:settingsCategories();
+		local Array of String is labels: Array();
+		cats:each(action: local Function(SettingsCategory is cat){
+			labels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
+		});
+		return labels;
+	}
+
+	replace Function of Array of String is themeLabels(){
+		return Array(['Light', 'Dark']);
+	}
+
+	replace Function of Array of String is zoomLabels(){
+		local Array of Int is zooms: SpecEditNumerics:zoomPresets();
+		local Array of String is labels: Array();
+		zooms:each(action: local Function(Int is z){
+			labels:add(item: "{{z}}{{SpecEditStrings:UNIT_PERCENT}}");
+		});
+		return labels;
+	}
+
+	replace Function is selectCategoryByIndex(Int is idx){
+		local Array of SettingsCategory is cats: SpecEditStrings:settingsCategories();
+		if { idx >= 0 && idx < cats:length() } then {
+			selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: cats:get(index: idx)));
+		}
+	}
+
+	replace Function is selectThemeByIndex(Int is idx){
+		if { idx == 1 } then {
+			selectTheme(preset: ThemePreset:DARK);
+		} else if { idx == 0 } then {
+			selectTheme(preset: ThemePreset:LIGHT);
+		}
+	}
+
+	replace Function is selectZoomByIndex(Int is idx){
+		local Array of Int is zooms: SpecEditNumerics:zoomPresets();
+		if { idx >= 0 && idx < zooms:length() } then {
+			selectZoomPct(pct: zooms:get(index: idx));
+		}
+	}
+
+	replace Function is onDialogTick(Int is _nowMs){
+		stepPending();
+	}
+
+	replace Function is onDefaultMonoChanged(Boolean is next){
+		if { next != model:defaultMonospace } then { toggleDefaultMonospace(); }
+	}
+
+	replace Function is onDefaultWrapChanged(Boolean is next){
+		if { next != model:defaultWrap } then { toggleDefaultWrap(); }
+	}
+
+	replace Function is onDefaultShowTreeChanged(Boolean is next){
+		if { next != model:defaultShowFileTree } then { toggleDefaultShowFileTree(); }
+	}
+
+	replace Function is setUndoLimitFloat(Float is nextVal){
+		setUndoLimit(nextVal: (nextVal + 0.5) as Int);
+	}
+
+	replace Function is selectPinned(Int is idx){
+		selectedPinnedIdx: idx;
+		local Boolean is canRem: idx >= 0 && idx < pinned:paths:length() && !pinned:isDefaultAt(index: idx);
+		canRemoveSelectedPinned:emit(value: canRem);
+	}
+
+	replace Function is removeSelectedPinned(){
+		if { selectedPinnedIdx >= 0 && selectedPinnedIdx < pinned:paths:length() } then {
+			removePinned(index: selectedPinnedIdx);
+		}
 	}
 
 	## Binds host callbacks used to apply settings changes to the main editor container.
@@ -120,7 +231,7 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	## Closes the Settings dialog.
-	Function is closeSettings(){
+	replace Function is closeSettings(){
 		open:emit(value: false);
 	}
 
@@ -167,7 +278,7 @@ Class of BaseViewModel is SettingsViewModel{
 	## Updates the editor document font-size offset (clamped to `[-6, 16]` pt).
 	##
 	## @param nextVal: Requested offset in points.
-	Function is setDocTextDelta(Float is nextVal){
+	replace Function is setDocTextDelta(Float is nextVal){
 		local Float is next: nextVal;
 		if { next < -6.0 } then { next: -6.0; }
 		if { next > 16.0 } then { next: 16.0; }
@@ -183,7 +294,7 @@ Class of BaseViewModel is SettingsViewModel{
 	## Updates the base UI font size (clamped to `[8, 20]` pt) and refreshes the theme.
 	##
 	## @param nextVal: Requested base text size in points.
-	Function is setBaseTextPt(Float is nextVal){
+	replace Function is setBaseTextPt(Float is nextVal){
 		local Float is next: nextVal;
 		if { next < 8.0 } then { next: 8.0; }
 		if { next > 20.0 } then { next: 20.0; }
@@ -213,12 +324,12 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	## Resets the document font-size offset to `0.0` pt.
-	Function is resetDocTextDelta(){
+	replace Function is resetDocTextDelta(){
 		setDocTextDelta(nextVal: 0.0);
 	}
 
 	## Resets the base UI font size to `10.0` pt.
-	Function is resetBaseTextPt(){
+	replace Function is resetBaseTextPt(){
 		setBaseTextPt(nextVal: 10.0);
 	}
 
@@ -228,7 +339,7 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	## Restores all appearance settings (theme, font sizes, and zoom) to defaults.
-	Function is resetAppearance(){
+	replace Function is resetAppearance(){
 		model:themePreset: ThemePreset:LIGHT;
 		model:docTextDeltaPt: 0.0;
 		model:baseTextPt: 10.0;
@@ -261,7 +372,7 @@ Class of BaseViewModel is SettingsViewModel{
 	##
 	## @param fromIdx: Source index.
 	## @param toIdx: Destination index.
-	Function is movePinned(Int is fromIdx, Int is toIdx){
+	replace Function is movePinned(Int is fromIdx, Int is toIdx){
 		if { pinned:move(fromIdx: fromIdx, toIdx: toIdx) } then {
 			pinned:save();
 			local Function is cb: pinnedChangeHandler;
@@ -285,13 +396,13 @@ Class of BaseViewModel is SettingsViewModel{
 	}
 
 	## Triggers the host's folder-picker dialog to pin a new location.
-	Function is requestAddLocation(){
+	replace Function is requestAddLocation(){
 		local Function is cb: addLocationHandler;
 		cb();
 	}
 
 	## Pins the file tree's currently active directory.
-	Function is pinCurrentDirectory(){
+	replace Function is pinCurrentDirectory(){
 		local Function of String is dirFn: activeDirProvider;
 		pinPath(path: dirFn());
 	}
@@ -345,7 +456,7 @@ Class of BaseViewModel is SettingsViewModel{
 		}
 	}
 
-	Function is resetUndoLimit(){
+	replace Function is resetUndoLimit(){
 		setUndoLimit(nextVal: SpecEditNumerics:UNDO_LIMIT_DEFAULT);
 	}
 }

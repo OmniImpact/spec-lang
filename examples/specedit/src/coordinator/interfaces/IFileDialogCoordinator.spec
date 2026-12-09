@@ -1,15 +1,15 @@
-#! Package specedit:viewmodel:interfaces
+#! Package specedit:coordinator:interfaces
 #! Interface contract driving the SpecEdit [FileDialog].
 
-Interface is IFileDialogViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
+Interface is IFileDialogCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
-	## Reactive file dialog state.
+	## Reactive dialog configuration emitters.
 	Function of BoolEmitter is getOpen();
 	Function of BoolEmitter is getSaveMode();
 	Function of BoolEmitter is getDirectoryMode();
@@ -17,7 +17,7 @@ Interface is IFileDialogViewModel{
 	Function of TextEmitter is getSuggestedName();
 	Function of Boolean is isAllowMultiple();
 
-	## Dialog actions.
+	## Dialog completion commands.
 	Function is onSelected(Array of String is paths);
 	Function is cancel();
 }

@@ -1,15 +1,15 @@
-#! Package specedit:viewmodel
-#! ViewModel owning the reactive tab strip state ([ListEmitter] of titles and [IntEmitter] active index).
+#! Package specedit:coordinator
+#! Coordinator owning the reactive tab strip state ([StringListEmitter] of titles and [IntEmitter] active index).
 
-Class of BaseViewModel, ITabsViewModel is TabsViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, ITabsCoordinator is TabsCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [IntEmitter, StringListEmitter]],
 		['specedit', 'model', EditorModel],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', ITabsViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', ITabsCoordinator]
 	];
 
 	StringListEmitter is tabTitles: (initial: []);

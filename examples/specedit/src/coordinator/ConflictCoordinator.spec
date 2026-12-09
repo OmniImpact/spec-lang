@@ -1,11 +1,13 @@
-#! Package specedit:viewmodel
-#! Sub-ViewModel owning external disk-change conflict banner, read-only lock, and alert confirmation state.
+#! Package specedit:coordinator
+#! Sub-Coordinator owning external disk-change conflict banner, read-only lock, and alert confirmation state.
 
-Class of BaseViewModel is ConflictViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IConflictCoordinator is ConflictCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IConflictCoordinator],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'model', EditorModel]
 	];
@@ -20,6 +22,15 @@ Class of BaseViewModel is ConflictViewModel{
 	BoolEmitter is alertShowCancel: (initial: false);
 	Function is pendingAlertConfirm: local Function(){};
 	Int is lastFileMonitorMs: 0;
+
+	replace Function of BoolEmitter is getReadOnlyMode(){ readOnlyMode }
+	replace Function of BoolEmitter is getBannerOpen(){ bannerOpen }
+	replace Function of TextEmitter is getBannerMessage(){ bannerMessage }
+	replace Function of BoolEmitter is getAlertOpen(){ alertOpen }
+	replace Function of TextEmitter is getAlertTitle(){ alertTitle }
+	replace Function of TextEmitter is getAlertMessage(){ alertMessage }
+	replace Function of TextEmitter is getAlertConfirmLabel(){ alertConfirmLabel }
+	replace Function of BoolEmitter is getAlertShowCancel(){ alertShowCancel }
 
 	## Syncs read-only and conflict-banner emitters to match [doc] when switching tabs.
 	##
@@ -115,7 +126,7 @@ Class of BaseViewModel is ConflictViewModel{
 	}
 
 	## Executes the pending confirmation callback and closes the alert dialog.
-	Function is confirmAlert(){
+	replace Function is confirmAlert(){
 		alertOpen:emit(value: false);
 		# Clear pendingAlertConfirm before invoking so re-entrant dialogs cannot double-fire.
 		local Function is fn: pendingAlertConfirm;
@@ -124,7 +135,7 @@ Class of BaseViewModel is ConflictViewModel{
 	}
 
 	## Dismisses the alert dialog without running the pending callback.
-	Function is dismissAlert(){
+	replace Function is dismissAlert(){
 		alertOpen:emit(value: false);
 		pendingAlertConfirm: local Function(){};
 	}

@@ -1,14 +1,14 @@
-#! Package specedit:viewmodel
-#! Slim interface contract implemented by the editor view shell for low-level buffer/chrome operations.
+#! Package specedit:coordinator:interfaces
+#! Outbound port interface implemented by [EditorHostAdapter] for low-level buffer/chrome operations.
 
-Interface is EditorHost{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Interface is IEditorHost{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, Theme]],
 		['base', 'scrap', [MenuEntry, UndoHistory]],
-		['specedit', 'viewmodel', FindReplaceViewModel]
+		['specedit', 'coordinator', FindReplaceCoordinator]
 	];
 
 	## Updates the set of dirty file paths highlighted in the workspace file tree.
@@ -29,8 +29,8 @@ Interface is EditorHost{
 	## Restores the code editor buffer to the specified undo history index.
 	Function is onRestoreHistoryIndex(Int is index);
 
-	## Binds the editor buffer target to [frVm] so matching and replacement run in the ViewModel.
-	Function is bindFindReplace(FindReplaceViewModel is frVm);
+	## Binds the editor buffer target to [frCoord] so matching and replacement run in the Coordinator.
+	Function is bindFindReplace(FindReplaceCoordinator is frCoord);
 
 	## Opens a context menu at ([x], [y]) with [items].
 	Function is onContextMenu(Int is x, Int is y, Array of MenuEntry is items);
@@ -44,7 +44,7 @@ Interface is EditorHost{
 	Function is onSelectAll();
 	Function is onJumpToLocation(Int is line, Int is col, Int is length);
 
-	## Theme, layout, and lifecycle callbacks driven by the ViewModel.
+	## Theme, layout, and lifecycle callbacks driven by the Coordinator.
 	Function is onThemeChanged(Theme is theme, Boolean is markDirty);
 	Function is onFileTreeDirtyLayout();
 	Function of String is activeFileTreeDir();
@@ -61,8 +61,8 @@ Interface is EditorHost{
 	Function of Boolean is canPaste();
 }
 
-Class of EditorHost is NoOpEditorHost{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of IEditorHost is NoOpEditorHost{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	replace Function is onDirtyPathsChanged(Array of String is _paths){}
 	replace Function is onFileTreeRefresh(){}
@@ -70,7 +70,7 @@ Class of EditorHost is NoOpEditorHost{
 	replace Function is onUndoHistoryChanged(UndoHistory is _next){}
 	replace Function is onUndoLimitChanged(Int is _limit){}
 	replace Function is onRestoreHistoryIndex(Int is _index){}
-	replace Function is bindFindReplace(FindReplaceViewModel is _frVm){}
+	replace Function is bindFindReplace(FindReplaceCoordinator is _frCoord){}
 	replace Function is onContextMenu(Int is _x, Int is _y, Array of MenuEntry is _items){}
 	replace Function is onUndo(){}
 	replace Function is onRedo(){}

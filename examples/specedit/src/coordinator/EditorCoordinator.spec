@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel
-#! Pure ViewModel for SpecEdit: owns multi-document tabs, reactive Emitters, ToolbarConfig, context menus, and commands.
+#! Package specedit:coordinator
+#! Top-level CIMV Coordinator for SpecEdit: owns multi-document tabs, reactive Emitters, menus, and sub-coordinators.
 
-Class of BaseViewModel, IEditorViewModel is EditorViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
@@ -12,14 +12,15 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, UndoHistory]],
 		['specedit', 'model', EditorModel],
-		['specedit', 'viewmodel', [
-			AboutViewModel, ConflictViewModel, EditorHost, NoOpEditorHost, EditorMenuController,
-			FileDialogViewModel, FileSearchViewModel, FindReplaceViewModel,
-			SettingsViewModel, SyntaxViewModel, TabsViewModel, UndoHistoryViewModel
+		['specedit', 'coordinator', [
+			AboutCoordinator, BaseCoordinator, ConflictCoordinator, EditorMenuController,
+			FileDialogCoordinator, FileSearchCoordinator, FindReplaceCoordinator,
+			SettingsCoordinator, SyntaxCoordinator, TabsCoordinator, UndoHistoryCoordinator
 		]],
-		['specedit', 'viewmodel', 'interfaces', [
-			IEditorViewModel, IFileDialogViewModel, IFileSearchViewModel,
-			IFindReplaceViewModel, ISyntaxViewModel, ITabsViewModel, IUndoHistoryViewModel
+		['specedit', 'coordinator', 'interfaces', [
+			IAboutCoordinator, IConflictCoordinator, IEditorCoordinator, IEditorHost, NoOpEditorHost,
+			IFileDialogCoordinator, IFileSearchCoordinator, IFindReplaceCoordinator,
+			ISettingsCoordinator, ISyntaxCoordinator, ITabsCoordinator, IUndoHistoryCoordinator
 		]],
 		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings]]
 	];
@@ -27,7 +28,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	EditorModel is model: ();
 	Array of EditorModel is documents: Array();
 	Int is activeDocIdx: -1;
-	EditorHost is host: NoOpEditorHost();
+	IEditorHost is host: NoOpEditorHost();
 	Boolean is hasHost: false;
 
 	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);
@@ -44,15 +45,15 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	TextEmitter is activeLanguage: (initial: '');
 	TextEmitter is cursorStatus: (initial: '');
 
-	TabsViewModel is tabsVm: ();
-	SyntaxViewModel is syntaxVm: ();
-	FileDialogViewModel is fileDialogVm: ();
-	FindReplaceViewModel is findReplaceVm: ();
-	FileSearchViewModel is fileSearchVm: ();
-	UndoHistoryViewModel is undoHistoryVm: ();
-	AboutViewModel is aboutVm: ();
-	ConflictViewModel is conflictVm: ();
-	SettingsViewModel is settingsVm: ();
+	TabsCoordinator is tabsVm: ();
+	SyntaxCoordinator is syntaxVm: ();
+	FileDialogCoordinator is fileDialogVm: ();
+	FindReplaceCoordinator is findReplaceVm: ();
+	FileSearchCoordinator is fileSearchVm: ();
+	UndoHistoryCoordinator is undoHistoryVm: ();
+	AboutCoordinator is aboutVm: ();
+	ConflictCoordinator is conflictVm: ();
+	SettingsCoordinator is settingsVm: ();
 	FileWatcher is fileWatcher: ();
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
@@ -60,49 +61,45 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	EditorMenuController is menuController: ();
 	Time is monitorClock: ();
 
-	## Initializes ViewModel state, loads user settings defaults, builds the menu toolbar,
+	## Initializes Coordinator state, loads user settings defaults, builds the menu toolbar,
 	## and opens any initial [files] passed on startup.
 	replace Function is init(Array of String is files: Array()){
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		documents: Array();
 		activeDocIdx: -1;
-		aboutVm: AboutViewModel();
-		conflictVm: ConflictViewModel();
-		settingsVm: SettingsViewModel();
-		tabsVm: TabsViewModel(
-			onSelect: local Function(Int is idx){ selectTab(index: idx); },
-			onReorder: local Function(Int is fromIdx, Int is toIdx){ reorderTab(fromIdx: fromIdx, toIdx: toIdx); },
-			onClose: local Function(Int is idx){ closeTab(index: idx); },
-			onContextMenu: local Function(Int is idx, Int is x, Int is y){ showTabContextMenu(index: idx, x: x, y: y); }
+		aboutVm: AboutCoordinator();
+		conflictVm: ConflictCoordinator();
+		settingsVm: SettingsCoordinator();
+		tabsVm: TabsCoordinator(
+			onSelect: selectTab,
+			onReorder: reorderTab,
+			onClose: closeTab,
+			onContextMenu: showTabContextMenu
 		);
-		syntaxVm: SyntaxViewModel(
+		syntaxVm: SyntaxCoordinator(
 			onLanguageSelected: local Function(String is langId){
 				setDocumentLanguage(langId: langId);
 				if { hasHost } then { host:onRequestUiRedraw(); }
 			}
 		);
-		fileDialogVm: FileDialogViewModel(
-			onSelected: local Function(Array of String is paths){ onFileDialogSelected(paths: paths); }
+		fileDialogVm: FileDialogCoordinator(
+			onSelected: onFileDialogSelected
 		);
-		findReplaceVm: FindReplaceViewModel();
-		fileSearchVm: FileSearchViewModel(
-			activeFileProvider: local Function of String(){ activeFilePath:current() },
+		findReplaceVm: FindReplaceCoordinator();
+		fileSearchVm: FileSearchCoordinator(
+			activeFileProvider: activeFilePath:current,
 			treeRootProvider: local Function of String(){
 				if { hasHost } then { return host:activeFileTreeDir(); }
 				''
 			},
-			onOpenResult: local Function(String is p, Int is ln, Int is col, Int is len){
-				openFileSearchResult(path: p, line: ln, col: col, length: len);
-			}
+			onOpenResult: openFileSearchResult
 		);
-		undoHistoryVm: UndoHistoryViewModel(
+		undoHistoryVm: UndoHistoryCoordinator(
 			onOpenChanged: local Function(Boolean is _open){ refreshMenuStates(); },
-			onRestore: local Function(Int is idx){ restoreUndoHistory(index: idx); },
+			onRestore: restoreUndoHistory,
 			historyProvider: local Function of UndoHistory(){ model:undoHistory }
 		);
-		settingsVm:bindUndoLimitHandler(onUndoLimitChange: local Function(Int is nextLimit){
-			applyUndoLimit(limit: nextLimit);
-		});
+		settingsVm:bindUndoLimitHandler(onUndoLimitChange: applyUndoLimit);
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
 		horizontalScroll: BoolEmitter(initial: !settingsVm:model:defaultWrap);
@@ -128,16 +125,20 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	replace Function of TextEmitter is getActiveFilePath(){ activeFilePath }
 	replace Function of TextEmitter is getActiveLanguage(){ activeLanguage }
 	replace Function of TextEmitter is getCursorStatus(){ cursorStatus }
-	replace Function of ITabsViewModel is tabs(){ tabsVm }
-	replace Function of ISyntaxViewModel is syntax(){ syntaxVm }
-	replace Function of IFileDialogViewModel is fileDialog(){ fileDialogVm }
-	replace Function of IFindReplaceViewModel is findReplace(){ findReplaceVm }
-	replace Function of IFileSearchViewModel is fileSearch(){ fileSearchVm }
-	replace Function of IUndoHistoryViewModel is undoHistory(){ undoHistoryVm }
-	replace Function of AboutViewModel is aboutViewModel(){ aboutVm }
-	replace Function of ConflictViewModel is conflictViewModel(){ conflictVm }
-	replace Function of SettingsViewModel is settingsViewModel(){ settingsVm }
+	replace Function of ITabsCoordinator is tabs(){ tabsVm }
+	replace Function of ISyntaxCoordinator is syntax(){ syntaxVm }
+	replace Function of IFileDialogCoordinator is fileDialog(){ fileDialogVm }
+	replace Function of IFindReplaceCoordinator is findReplace(){ findReplaceVm }
+	replace Function of IFileSearchCoordinator is fileSearch(){ fileSearchVm }
+	replace Function of IUndoHistoryCoordinator is undoHistory(){ undoHistoryVm }
+	replace Function of IAboutCoordinator is about(){ aboutVm }
+	replace Function of IConflictCoordinator is conflict(){ conflictVm }
+	replace Function of ISettingsCoordinator is settings(){ settingsVm }
 	replace Function of Array of MenuEntry is topMenuBarMenus(){ menuBarMenus }
+
+	replace Function is openFile(String is path){
+		openFiles(paths: Array([path]));
+	}
 
 	## Returns `true` when at least one document tab is open and [activeDocIdx] is valid.
 	##
@@ -167,8 +168,8 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		buildTheme(preset: settingsVm:model:themePreset, baseTextPt: settingsVm:model:baseTextPt)
 	}
 
-	## Binds the [EditorHost] contract implementation and pushes initial tab, tree, undo, and syntax state.
-	replace Function is bindHost(EditorHost is host){
+	## Binds the [IEditorHost] contract implementation and pushes initial tab, tree, undo, and syntax state.
+	replace Function is bindHost(IEditorHost is host){
 		:host: host;
 		hasHost: true;
 		settingsVm:bindHandlers(
@@ -194,7 +195,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 			onAddLocation: local Function(){ requestPinLocation(); },
 			getActiveDir: local Function of String(){ :host:activeFileTreeDir() }
 		);
-		:host:bindFindReplace(frVm: findReplaceVm);
+		:host:bindFindReplace(frCoord: findReplaceVm);
 		syncTabs();
 		syncFileTreeDirtyPaths();
 		:host:onUndoHistoryChanged(next: model:undoHistory);
@@ -302,11 +303,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		syncTabs();
 		syncFileTreeDirtyPaths();
 		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
-			fileTreeEnabled:emit(value: true);
-			if { hasHost } then { host:onMatchFileTreeToDocument(path: model:filePath); }
-			menuController:fileTreeItem:checked: true;
-		} else if { hasHost && fileTreeEnabled:current() } then {
-			host:onMatchFileTreeToDocument(path: model:filePath);
+			setFileTreeEnabled(next: true);
 		}
 		refreshMenuStates();
 		# Check for external disk edits immediately when a tab gains focus, and sync FileWatcher.
@@ -559,13 +556,6 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		syncSyntaxState();
 		syncTabs();
 		syncFileTreeDirtyPaths();
-		if { settingsVm:model:defaultShowFileTree && !fileTreeEnabled:current() } then {
-			fileTreeEnabled:emit(value: true);
-			if { hasHost } then { host:onMatchFileTreeToDocument(path: model:filePath); }
-			menuController:fileTreeItem:checked: true;
-		} else if { hasHost && fileTreeEnabled:current() } then {
-			host:onMatchFileTreeToDocument(path: model:filePath);
-		}
 		refreshMenuStates();
 	}
 
@@ -873,6 +863,16 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		menuController:monospaceItem:checked: next;
 	}
 
+	local Function is setFileTreeEnabled(Boolean is next){
+		local Boolean is wasOpen: fileTreeEnabled:current();
+		fileTreeEnabled:emit(value: next);
+		menuController:fileTreeItem:checked: next;
+		# Match the file tree root to the active document only on the off -> on transition.
+		if { !wasOpen && next && hasHost } then {
+			host:onMatchFileTreeToDocument(path: activeFilePath:current());
+		}
+	}
+
 	## Applies persisted Interface defaults to the active editor toggles and menu checkmarks.
 	##
 	## @param mono: Default monospace font flag.
@@ -884,17 +884,12 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 		wrapEnabled:emit(value: wrap);
 		horizontalScroll:emit(value: !wrap);
 		menuController:wrapItem:checked: wrap;
-		fileTreeEnabled:emit(value: showTree);
-		if { showTree && hasHost } then { host:onMatchFileTreeToDocument(path: activeFilePath:current()); }
-		menuController:fileTreeItem:checked: showTree;
+		setFileTreeEnabled(next: showTree);
 	}
 
 	## Toggles the workspace file-tree sidebar visibility and updates the View menu checkmark.
 	Function is toggleFileTree(){
-		local Boolean is next: !fileTreeEnabled:current();
-		fileTreeEnabled:emit(value: next);
-		if { next && hasHost } then { host:onMatchFileTreeToDocument(path: activeFilePath:current()); }
-		menuController:fileTreeItem:checked: next;
+		setFileTreeEnabled(next: !fileTreeEnabled:current());
 	}
 
 	## Refreshes process stats and opens the About dialog.
@@ -967,7 +962,7 @@ Class of BaseViewModel, IEditorViewModel is EditorViewModel{
 	}
 
 	## Advances background file monitoring and viewport state before each UI frame.
-	replace Function is onAppBeforeRender(Int is w, Int is h){
+	replace Function is onAppBeforeRender(Int is w, Int is h, Float is _scale){
 		if { !running:current() } then {
 			if { hasHost } then { host:onRequestStop(); }
 			return;

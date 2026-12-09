@@ -5,8 +5,7 @@ Class of Emitter is ListEmitter of T{
 	replace [String] is namespace: ['base', 'signal'];
 
 	merge [[String]] is using: [
-		['base', 'signal', Emitter],
-		['base', 'signal', BoolCollector]
+		['base', 'signal', [Emitter, ValueCollector]]
 	];
 
 	[T] is listValue: [];
@@ -50,9 +49,9 @@ Class of Emitter is ListEmitter of T{
 		}
 	}
 
-	## Attaches a zero-argument change callback as a [BoolCollector] and returns it.
-	Function of BoolCollector is collect(Function is onEmit){
-		local BoolCollector is c: (onEmit: onEmit);
+	## Attaches a change callback as a [ValueCollector] and returns it.
+	Function of ValueCollector is collect(Function is onEmit){
+		local ValueCollector is c: (onEmit: onEmit);
 		attach(collector: c);
 		return c;
 	}

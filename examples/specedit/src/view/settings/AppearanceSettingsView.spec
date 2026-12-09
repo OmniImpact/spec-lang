@@ -1,5 +1,5 @@
 #! Package specedit:view:settings
-#! Appearance settings category view composing ThemeScaleSection and TypographySection.
+#! Pure CIMV Appearance settings category view composing [ThemeScaleSection] and [TypographySection].
 
 Class of BaseView is AppearanceSettingsView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
@@ -7,13 +7,12 @@ Class of BaseView is AppearanceSettingsView{
 	merge [[String]] is using: [
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'view', BaseView],
-		['specedit', 'viewmodel', SettingsViewModel],
+		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator],
 		['specedit', 'view', 'settings', [ThemeScaleSection, TypographySection]]
 	];
 
-	SettingsViewModel is vm: ();
-
-	Function of Node is build(){
+	## Builds the reactive Appearance settings category view.
+	Function of Node is build(ISettingsCoordinator is coord){
 		Column(
 			gapPt: SpecEditNumerics:SECTION_GAP_PT,
 			children: Array([
@@ -25,12 +24,12 @@ Class of BaseView is AppearanceSettingsView{
 						Button(
 							label: SpecEditStrings:BTN_RESET_ALL,
 							tooltip: SpecEditStrings:TOOLTIP_RESET_APPEARANCE,
-							onClick: local Function(){ vm:resetAppearance(); }
+							onClick: coord:resetAppearance
 						)
 					])
 				),
-				ThemeScaleSection(vm: vm):build(),
-				TypographySection(vm: vm):build()
+				ThemeScaleSection():build(coord: coord),
+				TypographySection():build(coord: coord)
 			])
 		)
 	}

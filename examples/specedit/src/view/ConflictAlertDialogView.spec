@@ -1,37 +1,38 @@
 #! Package specedit:view
-#! Alert dialog for confirming disk conflict actions (Reload / Overwrite) and Open As New notice.
+#! Pure CIMV alert dialog for confirming disk conflict and unsaved-close actions, driven by [IConflictCoordinator].
 
 Class of Dialog is ConflictAlertDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Node, Column, Row, Center, Padding]],
-		['base', 'scrap', Dialog],
-		['base', 'stitch', [Button, Label]],
-		['specedit', 'viewmodel', ConflictViewModel],
+		['base', 'stitch', [Button, Dialog, Label]],
+		['specedit', 'coordinator', 'interfaces', IConflictCoordinator],
 		['specedit', 'util', SpecEditStrings]
 	];
 
-	ConflictViewModel is vm: ();
-	SignalBag is signalBag: ();
+	merge Function is init(IConflictCoordinator is coord){
+		local Node is body: buildContent(coord: coord);
+		(
+			title: coord:getAlertTitle(),
+			open: coord:getAlertOpen(),
+			widthPt: 380.0,
+			heightPt: 156.0,
+			minWidthPt: 320.0,
+			minHeightPt: 136.0,
+			hasContent: true,
+			content: body
+		);
+	}
 
-	replace Function is init(ConflictViewModel is vm){
-		:vm: vm;
-		title: vm:alertTitle:current();
-		open: vm:alertOpen;
-		widthPt: 380.0;
-		heightPt: 156.0;
-		minWidthPt: 320.0;
-		minHeightPt: 136.0;
-		hasContent: true;
-		content: Padding(
+	local Function of Node is buildContent(IConflictCoordinator is coord){
+		Padding(
 			all: 16.0,
 			child: Column(
 				gapPt: 14.0,
 				flexFlags: Array([true, false]),
 				children: Array([
-					Center(child: Label(text: vm:alertMessage, wrap: true)),
+					Center(child: Label(text: coord:getAlertMessage(), wrap: true)),
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false, false]),
@@ -39,25 +40,17 @@ Class of Dialog is ConflictAlertDialogView{
 							Node(),
 							Button(
 								label: SpecEditStrings:CONFLICT_CANCEL,
-								enabled: vm:alertShowCancel,
-								onClick: local Function(){ vm:dismissAlert(); }
+								enabled: coord:getAlertShowCancel(),
+								onClick: coord:dismissAlert
 							),
 							Button(
-								label: vm:alertConfirmLabel,
-								onClick: local Function(){ vm:confirmAlert(); }
+								label: coord:getAlertConfirmLabel(),
+								onClick: coord:confirmAlert
 							)
 						])
 					)
 				])
 			)
-		);
-		signalBag:track(
-			slot: 'alert_title',
-			emitter: vm:alertTitle,
-			collector: vm:alertTitle:collect(onEmit: local Function(String is next){
-				title: next;
-				requestRedraw();
-			})
-		);
+		)
 	}
 }

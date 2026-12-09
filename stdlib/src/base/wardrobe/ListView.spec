@@ -6,6 +6,7 @@ Class of Node is ListView{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],
@@ -32,6 +33,7 @@ Class of Node is ListView{
 	## Initializes a new [ListView] instance with [items].
 	replace Function is init(
 		Array of String is items: Array(),
+		StringListEmitter is itemsEmitter: (),
 		Int is selectedIndex: -1,
 		Boolean is reorderable: false,
 		Float is rowHeightPt: 0.0,
@@ -67,6 +69,16 @@ Class of Node is ListView{
 		);
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
+		if { items:length() == 0 } then {
+			local [String] is initItems: itemsEmitter:current();
+			if { initItems:length() > 0 } then {
+				:items: Array(initItems);
+			}
+			itemsEmitter:collect(onEmit: local Function([String] is next){
+				setItems(next: Array(next));
+				invalidate();
+			});
+		}
 		syncBody();
 	}
 

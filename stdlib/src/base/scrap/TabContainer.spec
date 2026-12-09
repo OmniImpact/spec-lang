@@ -185,8 +185,8 @@ Class of Node is TabContainer{
 		setTabs(titles: titles, selectedIndex: sel);
 	}
 
-	## Executes select tab with [idx].
-	Function is selectTab(Int is idx){
+	## Programmatically updates the selected tab index without firing [onTabChange].
+	Function is setSelectedIndex(Int is idx){
 		local Int is maxCount: if({ pages:length() == 1 }, { tabBar:tabs:length() }, { pages:length() });
 		if { idx < 0 || idx >= maxCount || !tabBar:isTabEnabled(idx: idx) } then { return; }
 		selectedIndex: idx;
@@ -201,6 +201,13 @@ Class of Node is TabContainer{
 			}
 		}
 		markLayoutDirty();
+	}
+
+	## Executes select tab with [idx].
+	Function is selectTab(Int is idx){
+		local Int is maxCount: if({ pages:length() == 1 }, { tabBar:tabs:length() }, { pages:length() });
+		if { idx < 0 || idx >= maxCount || !tabBar:isTabEnabled(idx: idx) } then { return; }
+		setSelectedIndex(idx: idx);
 		onTabChange(idx);
 	}
 

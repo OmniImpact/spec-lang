@@ -1,5 +1,5 @@
 #! Package specedit:view:settings
-#! Typography section (document font offset and base UI font size) of Appearance settings.
+#! Pure CIMV typography section (document font offset and base UI font size) of Appearance settings.
 
 Class of BaseView is TypographySection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
@@ -7,48 +7,11 @@ Class of BaseView is TypographySection{
 	merge [[String]] is using: [
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'view', BaseView],
-		['specedit', 'viewmodel', SettingsViewModel]
+		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator]
 	];
 
-	SettingsViewModel is vm: ();
-
-	Function of Node is build(){
-		local NumberInput is docDeltaInput: (
-			value: vm:docTextDeltaPt,
-			minVal: SpecEditNumerics:DOC_DELTA_MIN_PT,
-			maxVal: SpecEditNumerics:DOC_DELTA_MAX_PT,
-			step: SpecEditNumerics:FONT_STEP_PT,
-			decimals: 0,
-			suffix: SpecEditStrings:UNIT_PT_SUFFIX,
-			minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
-			tooltip: SpecEditStrings:TOOLTIP_DOC_FONT_OFFSET,
-			onChange: local Function(Float is nextVal){ vm:setDocTextDelta(nextVal: nextVal); }
-		);
-
-		local NumberInput is baseTextInput: (
-			value: vm:baseTextPt,
-			minVal: 8.0,
-			maxVal: 20.0,
-			step: SpecEditNumerics:FONT_STEP_PT,
-			decimals: 0,
-			suffix: SpecEditStrings:UNIT_PT_SUFFIX,
-			minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
-			tooltip: SpecEditStrings:TOOLTIP_UI_FONT_SIZE,
-			onChange: local Function(Float is nextVal){ vm:setBaseTextPt(nextVal: nextVal); }
-		);
-
-		local Button is resetDocBtn: (
-			label: SpecEditStrings:BTN_RESET,
-			tooltip: SpecEditStrings:TOOLTIP_RESET_DOC_FONT,
-			onClick: local Function(){ vm:resetDocTextDelta(); }
-		);
-
-		local Button is resetBaseBtn: (
-			label: SpecEditStrings:BTN_RESET,
-			tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT,
-			onClick: local Function(){ vm:resetBaseTextPt(); }
-		);
-
+	## Builds the reactive typography settings section.
+	Function of Node is build(ISettingsCoordinator is coord){
 		Column(
 			gapPt: 6.0,
 			children: Array([
@@ -64,16 +27,44 @@ Class of BaseView is TypographySection{
 							Row(
 								gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 								children: Array([
-									docDeltaInput,
-									resetDocBtn
+									NumberInput(
+										value: coord:getDocTextDeltaPt(),
+										minVal: SpecEditNumerics:DOC_DELTA_MIN_PT,
+										maxVal: SpecEditNumerics:DOC_DELTA_MAX_PT,
+										step: SpecEditNumerics:FONT_STEP_PT,
+										decimals: 0,
+										suffix: SpecEditStrings:UNIT_PT_SUFFIX,
+										minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
+										tooltip: SpecEditStrings:TOOLTIP_DOC_FONT_OFFSET,
+										onChange: coord:setDocTextDelta
+									),
+									Button(
+										label: SpecEditStrings:BTN_RESET,
+										tooltip: SpecEditStrings:TOOLTIP_RESET_DOC_FONT,
+										onClick: coord:resetDocTextDelta
+									)
 								])
 							),
 							settingLabel(title: SpecEditStrings:LABEL_UI_FONT_SIZE, subtitle: SpecEditStrings:DESC_UI_FONT_SIZE),
 							Row(
 								gapPt: SpecEditNumerics:CONTROL_ROW_GAP_PT,
 								children: Array([
-									baseTextInput,
-									resetBaseBtn
+									NumberInput(
+										value: coord:getBaseTextPt(),
+										minVal: 8.0,
+										maxVal: 20.0,
+										step: SpecEditNumerics:FONT_STEP_PT,
+										decimals: 0,
+										suffix: SpecEditStrings:UNIT_PT_SUFFIX,
+										minWidthPt: SpecEditNumerics:NUMBER_INPUT_MIN_WIDTH_PT,
+										tooltip: SpecEditStrings:TOOLTIP_UI_FONT_SIZE,
+										onChange: coord:setBaseTextPt
+									),
+									Button(
+										label: SpecEditStrings:BTN_RESET,
+										tooltip: SpecEditStrings:TOOLTIP_RESET_UI_FONT,
+										onClick: coord:resetBaseTextPt
+									)
 								])
 							)
 						])

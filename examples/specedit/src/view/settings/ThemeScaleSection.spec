@@ -1,60 +1,17 @@
 #! Package specedit:view:settings
-#! Theme preset and UI zoom section of Appearance settings.
+#! Pure CIMV theme preset and UI zoom section of Appearance settings.
 
 Class of BaseView is ThemeScaleSection{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', ThemePreset],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'view', BaseView],
-		['specedit', 'viewmodel', SettingsViewModel]
+		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator]
 	];
 
-	SettingsViewModel is vm: ();
-	Array of Int is zoomValues: SpecEditNumerics:zoomPresets();
-
-	local Function of Array of ThemePreset is allPresets(){
-		return Array([ThemePreset:LIGHT, ThemePreset:DARK]);
-	}
-
-	local Function of String is labelOfPreset(ThemePreset is p){
-		return if({ p == ThemePreset:DARK }, { 'Dark' }, { 'Light' });
-	}
-
-	Function of Node is build(){
-		local Array of ThemePreset is presets: allPresets();
-		local Array of String is themeLabels: Array();
-		presets:each(action: local Function(ThemePreset is p){
-			themeLabels:add(item: labelOfPreset(p: p));
-		});
-		local SectionH is themeSection: (
-			segmented: true,
-			options: themeLabels,
-			selectedIndex: vm:themePresetIdx,
-			onSelect: local Function(Int is idx){
-				local Array of ThemePreset is ps: allPresets();
-				if { idx >= 0 && idx < ps:length() } then {
-					vm:selectTheme(preset: ps:get(index: idx));
-				}
-			}
-		);
-
-		local Array of String is zoomLabels: Array();
-		zoomValues:each(action: local Function(Int is z){
-			zoomLabels:add(item: (z as String) . SpecEditStrings:UNIT_PERCENT);
-		});
-		local SectionH is zoomSection: (
-			segmented: true,
-			options: zoomLabels,
-			selectedIndex: vm:zoomPresetIdx,
-			onSelect: local Function(Int is idx){
-				if { idx >= 0 && idx < zoomValues:length() } then {
-					vm:selectZoomPct(pct: zoomValues:get(index: idx));
-				}
-			}
-		);
-
+	## Builds the reactive theme preset and UI zoom section.
+	Function of Node is build(ISettingsCoordinator is coord){
 		Column(
 			gapPt: 6.0,
 			children: Array([
@@ -67,9 +24,19 @@ Class of BaseView is ThemeScaleSection{
 						fitColumns: true,
 						children: Array([
 							settingLabel(title: SpecEditStrings:LABEL_COLOR_THEME, subtitle: SpecEditStrings:DESC_COLOR_THEME),
-							themeSection,
+							SectionH(
+								segmented: true,
+								options: coord:themeLabels(),
+								selectedIndex: coord:getThemePresetIdx(),
+								onSelect: coord:selectThemeByIndex
+							),
 							settingLabel(title: SpecEditStrings:LABEL_UI_ZOOM, subtitle: SpecEditStrings:DESC_UI_ZOOM),
-							zoomSection
+							SectionH(
+								segmented: true,
+								options: coord:zoomLabels(),
+								selectedIndex: coord:getZoomPresetIdx(),
+								onSelect: coord:selectZoomByIndex
+							)
 						])
 					)
 				)

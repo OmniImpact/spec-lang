@@ -35,15 +35,15 @@ Class is StitchBind{
 		]);
 	}
 
-	## Returns the initial [String] or [SvgAsset] from [prop]; when [prop] is a [TextEmitter],
+	## Returns the initial [SvgAsset] from [prop]; when [prop] is a [TextEmitter],
 	## subscribes [onUpdate] to future emissions.
-	held Function of String | SvgAsset is svg(String | SvgAsset | TextEmitter is prop, Function is onUpdate){
+	held Function of SvgAsset is svg(String | SvgAsset | TextEmitter is prop, Function is onUpdate){
 		return Conditional:match(on: prop, when: [
-			String: local Function of String | SvgAsset(String is s){ return s; },
-			SvgAsset: local Function of String | SvgAsset(SvgAsset is a){ return a; },
-			TextEmitter: local Function of String | SvgAsset(TextEmitter is em){
+			String: local Function of SvgAsset(String is s){ return SvgAsset(svgSrc: s); },
+			SvgAsset: local Function of SvgAsset(SvgAsset is a){ return a; },
+			TextEmitter: local Function of SvgAsset(TextEmitter is em){
 				em:collect(onEmit: local Function(String is next){ onUpdate(next); });
-				return em:current();
+				return SvgAsset(svgSrc: em:current());
 			}
 		]);
 	}

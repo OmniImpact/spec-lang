@@ -1,24 +1,23 @@
 #! Package specedit:view
-#! About dialog showing SpecEdit icon, version, description, and live process stats.
+#! Pure CIMV About dialog driven by [IAboutCoordinator].
 
 Class of Dialog is AboutDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'suit', 'layout', [Column, Center, Padding]],
-		['base', 'scrap', Dialog],
-		['base', 'stitch', [Label, ImageSvg]],
-		['specedit', 'viewmodel', AboutViewModel],
+		['base', 'stitch', [Dialog, Label, ImageSvg]],
+		['specedit', 'coordinator', 'interfaces', IAboutCoordinator],
 		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
-	replace Function is init(AboutViewModel is vm){
-		title: vm:title;
-		open: vm:open;
-		widthPt: vm:widthPt;
-		heightPt: vm:heightPt;
+	replace Function is init(IAboutCoordinator is coord){
+		title: coord:getTitle();
+		open: coord:getOpen();
+		widthPt: coord:getWidthPt();
+		heightPt: coord:getHeightPt();
 		hasContent: true;
-		onTick: local Function(Int is nowMs){ vm:stepStats(nowMs: nowMs); };
+		onTick: coord:stepStats;
 		content: Center(
 			child: Padding(
 				all: SpecEditNumerics:ABOUT_PAD_PT,
@@ -34,7 +33,7 @@ Class of Dialog is AboutDialogView{
 						),
 						Center(child: Label(text: SpecEditStrings:VERSION_TEXT, bold: true)),
 						Center(child: Label(text: SpecEditStrings:DESCRIPTION_TEXT, wrap: true, muted: true)),
-						Center(child: Label(text: vm:processStatsText, muted: true))
+						Center(child: Label(text: coord:getProcessStatsText(), muted: true))
 					])
 				)
 			)

@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel
-#! Builds and synchronizes the top-level File, Edit, View, and Help menus for [EditorViewModel].
+#! Package specedit:coordinator
+#! Builds and synchronizes the top-level File, Edit, View, and Help menus for [EditorCoordinator].
 
 Class is EditorMenuController{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

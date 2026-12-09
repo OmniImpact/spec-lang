@@ -1,5 +1,5 @@
 #! Package specedit:view:settings
-#! Top-level Settings dialog (subclass of Dialog) combining left category sidebar and NavStack pane.
+#! Pure CIMV top-level Settings dialog driven by [ISettingsCoordinator].
 
 Class of Dialog is SettingsDialogView{
 	replace [String] is namespace: ['specedit', 'view', 'settings'];
@@ -7,87 +7,33 @@ Class of Dialog is SettingsDialogView{
 	merge [[String]] is using: [
 		['base', 'fabric', TextStyle],
 		['base', 'suit', 'layout', [Node, Column, Row, Padding, NavStack, NavRoute, Align]],
-		['base', 'scrap', Dialog],
-		['base', 'stitch', [Button, Label, Panel, ScrollView, SectionV]],
-		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
-		['specedit', 'viewmodel', SettingsViewModel],
+		['base', 'stitch', [Button, Dialog, Label, Panel, ScrollView, SectionV]],
+		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]],
+		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator],
 		['specedit', 'view', 'settings', [AppearanceSettingsView, LocationsSettingsView, InterfaceSettingsView]]
 	];
 
-	SettingsViewModel is vm: ();
-	AppearanceSettingsView is appearanceView: (vm: SettingsViewModel());
-	LocationsSettingsView is locationsView: (vm: SettingsViewModel());
-	InterfaceSettingsView is interfaceView: (vm: SettingsViewModel());
-	Array of SettingsCategory is categories: SpecEditStrings:settingsCategories();
-	NavStack is navStack: ();
-
-	replace Function is init(SettingsViewModel is vm){
-		:vm: vm;
-		title: SpecEditStrings:SETTINGS_TITLE;
-		open: vm:open;
-		widthPt: SpecEditNumerics:SETTINGS_WIDTH_PT;
-		heightPt: SpecEditNumerics:SETTINGS_HEIGHT_PT;
-		minWidthPt: SpecEditNumerics:SETTINGS_MIN_WIDTH_PT;
-		minHeightPt: SpecEditNumerics:SETTINGS_MIN_HEIGHT_PT;
-		hasContent: true;
-		appearanceView: AppearanceSettingsView(vm: vm);
-		locationsView: LocationsSettingsView(vm: vm);
-		interfaceView: InterfaceSettingsView(vm: vm);
-		content: buildContent();
-		onTick: local Function(Int is _ms){
-			if { vm:stepPending() } then {
-				requestRedraw();
-			}
-		};
-		vm:bindViewRefresh(onRefresh: local Function(){
-			sync();
-			markLayoutDirty();
-		});
+	merge Function is init(ISettingsCoordinator is coord){
+		local String is dlgTitle: SpecEditStrings:SETTINGS_TITLE;
+		local Float is w: SpecEditNumerics:SETTINGS_WIDTH_PT;
+		local Float is h: SpecEditNumerics:SETTINGS_HEIGHT_PT;
+		local Float is minW: SpecEditNumerics:SETTINGS_MIN_WIDTH_PT;
+		local Float is minH: SpecEditNumerics:SETTINGS_MIN_HEIGHT_PT;
+		local Node is body: buildContent(coord: coord);
+		(
+			title: dlgTitle,
+			open: coord:getOpen(),
+			widthPt: w,
+			heightPt: h,
+			minWidthPt: minW,
+			minHeightPt: minH,
+			hasContent: true,
+			onTick: coord:onDialogTick,
+			content: body
+		);
 	}
 
-	local Function of NavRoute is makeScrollRoute(String is name, Node is child){
-		NavRoute(
-			name: name,
-			child: ScrollView(
-				child: Padding(all: 8.0, child: child),
-				compact: true,
-				showEndCaps: true,
-				showJumpButtons: true
-			)
-		)
-	}
-
-	local Function of Node is buildContent(){
-		navStack: NavStack(
-			route: vm:selectedRoute,
-			routes: Array([
-				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: appearanceView:build()),
-				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: locationsView:build()),
-				makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: interfaceView:build())
-			])
-		);
-
-		local Array of String is catLabels: Array();
-		categories:each(action: local Function(SettingsCategory is cat){
-			catLabels:add(item: SpecEditStrings:settingsCategoryLabel(cat: cat));
-		});
-		local SectionV is categorySection: (
-			segmented: true,
-			options: catLabels,
-			selectedIndex: vm:selectedCategoryIdx,
-			onSelect: local Function(Int is idx){
-				if { idx >= 0 && idx < categories:length() } then {
-					vm:selectRoute(routeName: SpecEditStrings:settingsCategoryRoute(cat: categories:get(index: idx)));
-				}
-			}
-		);
-
-		local Button is closeBtn: (
-			label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
-			tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
-			onClick: local Function(){ vm:closeSettings(); }
-		);
-
+	local Function of Node is buildContent(ISettingsCoordinator is coord){
 		Padding(
 			all: 12.0,
 			child: Column(
@@ -103,10 +49,25 @@ Class of Dialog is SettingsDialogView{
 								gapPt: SpecEditNumerics:SETTINGS_SIDEBAR_GAP_PT,
 								children: Array([
 									Label(text: SpecEditStrings:SETTINGS_EYEBROW, style: TextStyle:OVERLINE, useTextStyle: true, muted: true),
-									categorySection
+									SectionV(
+										segmented: true,
+										options: coord:categoryLabels(),
+										selectedIndex: coord:getSelectedCategoryIdx(),
+										onSelect: coord:selectCategoryByIndex
+									)
 								])
 							),
-							Panel(paddingPt: 0.0, child: navStack)
+							Panel(
+								paddingPt: 0.0,
+								child: NavStack(
+									route: coord:getSelectedRoute(),
+									routes: Array([
+										makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE, child: AppearanceSettingsView():build(coord: coord)),
+										makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_LOCATIONS, child: LocationsSettingsView():build(coord: coord)),
+										makeScrollRoute(name: SpecEditStrings:SETTINGS_ROUTE_INTERFACE, child: InterfaceSettingsView():build(coord: coord))
+									])
+								)
+							)
 						])
 					),
 					Row(
@@ -119,7 +80,11 @@ Class of Dialog is SettingsDialogView{
 								useTextStyle: true,
 								muted: true
 							),
-							closeBtn
+							Button(
+								label: SpecEditStrings:SETTINGS_CLOSE_LABEL,
+								tooltip: SpecEditStrings:SETTINGS_CLOSE_TOOLTIP,
+								onClick: coord:closeSettings
+							)
 						])
 					)
 				])
@@ -127,8 +92,15 @@ Class of Dialog is SettingsDialogView{
 		)
 	}
 
-	Function is sync(){
-		locationsView:sync();
-		navStack:markLayoutDirty();
+	local Function of NavRoute is makeScrollRoute(String is name, Node is child){
+		NavRoute(
+			name: name,
+			child: ScrollView(
+				child: Padding(all: 8.0, child: child),
+				compact: true,
+				showEndCaps: true,
+				showJumpButtons: true
+			)
+		)
 	}
 }

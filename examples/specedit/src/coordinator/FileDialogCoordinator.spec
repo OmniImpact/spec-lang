@@ -1,15 +1,15 @@
-#! Package specedit:viewmodel
-#! ViewModel owning the SpecEdit [FileDialog] open/save/directory-pin state and callbacks.
+#! Package specedit:coordinator
+#! Coordinator owning the SpecEdit [FileDialog] open/save/directory-pin state and callbacks.
 
-Class of BaseViewModel, IFileDialogViewModel is FileDialogViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IFileDialogCoordinator is FileDialogCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', IFileDialogViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IFileDialogCoordinator]
 	];
 
 	BoolEmitter is open: (initial: false);

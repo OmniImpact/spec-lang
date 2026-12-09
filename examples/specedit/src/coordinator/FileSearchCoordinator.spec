@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel
-#! ViewModel owning Find Across Files directory traversal, filtering, matching, and reactive emitters.
+#! Package specedit:coordinator
+#! Coordinator owning Find Across Files directory traversal, filtering, matching, and reactive emitters.
 
-Class of BaseViewModel, IFileSearchViewModel is FileSearchViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
@@ -10,11 +10,13 @@ Class of BaseViewModel, IFileSearchViewModel is FileSearchViewModel{
 		['base', 'sys', [as Dir(), as File(), as Process()]],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', IFileSearchViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IFileSearchCoordinator]
 	];
 
 	BoolEmitter is open: (initial: false);
+	BoolEmitter is queryInputFocused: (initial: false);
+	BoolEmitter is filterInputFocused: (initial: false);
 	BoolEmitter is matchCase: (initial: false);
 	BoolEmitter is wholeWord: (initial: false);
 	TextEmitter is statusText: (initial: SpecEditStrings:FILE_SEARCH_EMPTY_HINT);
@@ -49,6 +51,8 @@ Class of BaseViewModel, IFileSearchViewModel is FileSearchViewModel{
 	}
 
 	replace Function of BoolEmitter is getOpen(){ open }
+	replace Function of BoolEmitter is getQueryInputFocused(){ queryInputFocused }
+	replace Function of BoolEmitter is getFilterInputFocused(){ filterInputFocused }
 	replace Function of BoolEmitter is getMatchCase(){ matchCase }
 	replace Function of BoolEmitter is getWholeWord(){ wholeWord }
 	replace Function of TextEmitter is getStatusText(){ statusText }
@@ -64,14 +68,19 @@ Class of BaseViewModel, IFileSearchViewModel is FileSearchViewModel{
 		}
 		syncLocations(activeFilePath: activeFileProvider(), treeRootDir: treeRootProvider());
 		open:emit(value: true);
+		queryInputFocused:emit(value: true);
+		filterInputFocused:emit(value: false);
 	}
 
 	replace Function is close(){
 		open:emit(value: false);
+		queryInputFocused:emit(value: false);
+		filterInputFocused:emit(value: false);
 	}
 
 	replace Function is onQueryChanged(String is query){ queryText: query; }
 	replace Function is onFilterChanged(String is filter){ filterText: filter; }
+	replace Function is onSearchSubmit(String is _val){ runSearch(); }
 
 	replace Function is toggleMatchCase(){
 		matchCase:emit(value: !matchCase:current());

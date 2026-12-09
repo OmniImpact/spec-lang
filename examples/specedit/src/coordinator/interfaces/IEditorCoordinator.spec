@@ -1,16 +1,19 @@
-#! Package specedit:viewmodel:interfaces
-#! Top-level interface contract exposing workspace emitters, sub-ViewModel interfaces, and commands to [EditorView].
+#! Package specedit:coordinator:interfaces
+#! Top-level interface contract exposing workspace emitters, child coordinator interfaces, and commands to [EditorView].
 
-Interface is IEditorViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel', 'interfaces'];
+Interface is IEditorCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['base', 'suit', [InputEvent, Theme]],
 		['base', 'scrap', MenuEntry],
-		['specedit', 'viewmodel', [AboutViewModel, ConflictViewModel, EditorHost, SettingsViewModel]],
-		['specedit', 'viewmodel', 'interfaces', [IFileDialogViewModel, IFileSearchViewModel, IFindReplaceViewModel, ISyntaxViewModel, ITabsViewModel, IUndoHistoryViewModel]]
+		['specedit', 'coordinator', 'interfaces', [
+			IAboutCoordinator, IConflictCoordinator, IEditorHost,
+			IFileDialogCoordinator, IFileSearchCoordinator, IFindReplaceCoordinator,
+			ISettingsCoordinator, ISyntaxCoordinator, ITabsCoordinator, IUndoHistoryCoordinator
+		]]
 	];
 
 	## Workspace-level reactive emitters.
@@ -26,26 +29,27 @@ Interface is IEditorViewModel{
 	Function of TextEmitter is getActiveLanguage();
 	Function of TextEmitter is getCursorStatus();
 
-	## Child ViewModel interfaces.
-	Function of ITabsViewModel is tabs();
-	Function of ISyntaxViewModel is syntax();
-	Function of IFileDialogViewModel is fileDialog();
-	Function of IFindReplaceViewModel is findReplace();
-	Function of IFileSearchViewModel is fileSearch();
-	Function of IUndoHistoryViewModel is undoHistory();
-	Function of AboutViewModel is aboutViewModel();
-	Function of ConflictViewModel is conflictViewModel();
-	Function of SettingsViewModel is settingsViewModel();
+	## Child coordinator interfaces.
+	Function of ITabsCoordinator is tabs();
+	Function of ISyntaxCoordinator is syntax();
+	Function of IFileDialogCoordinator is fileDialog();
+	Function of IFindReplaceCoordinator is findReplace();
+	Function of IFileSearchCoordinator is fileSearch();
+	Function of IUndoHistoryCoordinator is undoHistory();
+	Function of IAboutCoordinator is about();
+	Function of IConflictCoordinator is conflict();
+	Function of ISettingsCoordinator is settings();
 
 	## Top-level chrome and lifecycle hooks.
 	Function of Theme is initialTheme();
 	Function of Array of MenuEntry is topMenuBarMenus();
-	Function is bindHost(EditorHost is host);
+	Function is bindHost(IEditorHost is host);
 	Function is onAppInput(InputEvent is ev);
-	Function is onAppBeforeRender(Int is w, Int is h);
+	Function is onAppBeforeRender(Int is w, Int is h, Float is scale);
 
 	## Workspace commands invoked by the view.
 	Function is onDocumentEdited(String is text);
+	Function is openFile(String is path);
 	Function is openFiles(Array of String is paths);
 	Function is showEditorContextMenu(Int is x, Int is y);
 	Function is requestOpen();

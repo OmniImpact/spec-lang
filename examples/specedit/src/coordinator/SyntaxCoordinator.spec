@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel
-#! ViewModel owning syntax-language detection, option lists, and reactive status-bar dropdown emitters.
+#! Package specedit:coordinator
+#! Coordinator owning syntax-language detection, option lists, and reactive status-bar dropdown emitters.
 
-Class of BaseViewModel, ISyntaxViewModel is SyntaxViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, ISyntaxCoordinator is SyntaxCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
@@ -10,8 +10,8 @@ Class of BaseViewModel, ISyntaxViewModel is SyntaxViewModel{
 		['base', 'wardrobe', CodeEditorView],
 		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', ISyntaxViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', ISyntaxCoordinator]
 	];
 
 	StringListEmitter is options: (initial: []);

@@ -1,25 +1,24 @@
-#! Package specedit:viewmodel
-#! ViewModel owning Undo History timeline formatting, open state, and step restoration.
+#! Package specedit:coordinator
+#! Coordinator owning Undo History timeline formatting, open state, and step restoration.
 
-Class of BaseViewModel, IUndoHistoryViewModel is UndoHistoryViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IUndoHistoryCoordinator is UndoHistoryCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, ListEmitter]],
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
 		['base', 'scrap', [TextEditOp, UndoHistory]],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', IUndoHistoryViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IUndoHistoryCoordinator]
 	];
 
 	BoolEmitter is open: (initial: false);
-	IntEmitter is revision: (initial: 0);
+	ListEmitter of Array of String is rowsEmitter: ();
 	Time is clock: ();
 
-	Array of Array of String is cachedRows: Array();
 	Array of Int is cachedStepIndices: Array();
 	Int is cachedCursorIdx: 0;
 
@@ -38,10 +37,7 @@ Class of BaseViewModel, IUndoHistoryViewModel is UndoHistoryViewModel{
 	}
 
 	replace Function of BoolEmitter is getOpen(){ open }
-	replace Function of IntEmitter is getRevision(){ revision }
-	replace Function of Array of Array of String is rows(){ cachedRows }
-	replace Function of Array of Int is stepIndices(){ cachedStepIndices }
-	replace Function of Int is currentCursorIndex(){ cachedCursorIdx }
+	replace Function of ListEmitter of Array of String is getRows(){ rowsEmitter }
 
 	local Function of String is formatHistoryTime(Int is tsMs, Int is nowMs){
 		if { tsMs <= 0 } then { return '—'; }
@@ -58,13 +54,21 @@ Class of BaseViewModel, IUndoHistoryViewModel is UndoHistoryViewModel{
 		return "{{h12}}:{{minStr}} {{ampm}}";
 	}
 
-	## Rebuilds formatted timeline rows from the active [UndoHistory] and bumps [revision].
+	local Function of String is actionLabel(Int is stepIdx, Int is cursorIdx){
+		return match(when: [
+			{ stepIdx == cursorIdx }: { 'Current' },
+			{ stepIdx < cursorIdx }:  { 'Revert' },
+			else:                     { 'Apply' }
+		]);
+	}
+
+	## Rebuilds formatted timeline rows from the active [UndoHistory] and emits them.
 	Function is refresh(){
 		local UndoHistory is hist: historyProvider();
 		local Array of TextEditOp is ops: hist:ops;
 		local Int is nowMs: clock:nowMs();
 		cachedCursorIdx: hist:cursor;
-		local Array of Array of String is nextRows: Array();
+		local [Array of String] is nextRows: [];
 		local Array of Int is nextSteps: Array();
 		if { ops:length() > 0 } then {
 			downto (ops:length() - 1) 0 { (Int is i)
@@ -72,15 +76,16 @@ Class of BaseViewModel, IUndoHistoryViewModel is UndoHistoryViewModel{
 				local TextEditOp is op: ops:get(index: i);
 				local String is tStr: formatHistoryTime(tsMs: op:timestampMs, nowMs: nowMs);
 				local String is cStr: if({ op:changeSummary != '' }, { op:changeSummary }, { op:label });
-				nextRows:add(item: Array([tStr, op:changeType, cStr, '']));
+				local String is actStr: actionLabel(stepIdx: stepIdx, cursorIdx: cachedCursorIdx);
+				nextRows:push(item: Array([tStr, op:changeType, cStr, actStr]));
 				nextSteps:add(item: stepIdx);
 			}
-			nextRows:add(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, '']));
+			local String is initAct: actionLabel(stepIdx: 0, cursorIdx: cachedCursorIdx);
+			nextRows:push(item: Array(['—', 'Initial', SpecEditStrings:UNDO_HISTORY_INITIAL, initAct]));
 			nextSteps:add(item: 0);
 		}
-		cachedRows: nextRows;
 		cachedStepIndices: nextSteps;
-		revision:emit(value: revision:current() + 1);
+		rowsEmitter:emit(value: nextRows);
 	}
 
 	## Refreshes the timeline only when the popover is currently open.
@@ -101,7 +106,10 @@ Class of BaseViewModel, IUndoHistoryViewModel is UndoHistoryViewModel{
 		openChangedHandler(next);
 	}
 
-	replace Function is restoreStep(Int is stepIdx){
+	replace Function is restoreRow(Int is rowIdx){
+		if { rowIdx < 0 || rowIdx >= cachedStepIndices:length() } then { return; }
+		local Int is stepIdx: cachedStepIndices:get(index: rowIdx);
+		if { stepIdx == cachedCursorIdx } then { return; }
 		restoreHandler(stepIdx);
 		refresh();
 	}

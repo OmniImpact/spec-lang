@@ -1,8 +1,8 @@
-#! Package specedit:viewmodel
-#! ViewModel owning in-editor Find & Replace matching, regex compilation, navigation, and replacement.
+#! Package specedit:coordinator
+#! Coordinator owning in-editor Find & Replace matching, regex compilation, navigation, and replacement.
 
-Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IFindReplaceCoordinator is FindReplaceCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
@@ -10,12 +10,14 @@ Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
 		['base', 'regex', ArexPattern],
 		['base', 'fabric', Color],
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', BaseViewModel],
-		['specedit', 'viewmodel', 'interfaces', IFindReplaceViewModel]
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IFindReplaceCoordinator]
 	];
 
 	BoolEmitter is open: (initial: false);
 	BoolEmitter is replaceMode: (initial: false);
+	BoolEmitter is findInputFocused: (initial: false);
+	BoolEmitter is replaceInputFocused: (initial: false);
 	TextEmitter is countText: (initial: '');
 	BoolEmitter is matchCase: (initial: false);
 	BoolEmitter is wholeWord: (initial: false);
@@ -75,6 +77,8 @@ Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
 
 	replace Function of BoolEmitter is getOpen(){ open }
 	replace Function of BoolEmitter is getReplaceMode(){ replaceMode }
+	replace Function of BoolEmitter is getFindInputFocused(){ findInputFocused }
+	replace Function of BoolEmitter is getReplaceInputFocused(){ replaceInputFocused }
 	replace Function of TextEmitter is getCountText(){ countText }
 	replace Function of BoolEmitter is getMatchCase(){ matchCase }
 	replace Function of BoolEmitter is getWholeWord(){ wholeWord }
@@ -92,6 +96,8 @@ Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
 		searchOriginCol: cursorColProvider();
 		replaceMode:emit(value: false);
 		open:emit(value: true);
+		findInputFocused:emit(value: true);
+		replaceInputFocused:emit(value: false);
 		focusEditorFn(false);
 		refreshMatches(jumpToNearest: true);
 	}
@@ -106,6 +112,8 @@ Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
 		searchOriginCol: cursorColProvider();
 		replaceMode:emit(value: true);
 		open:emit(value: true);
+		findInputFocused:emit(value: true);
+		replaceInputFocused:emit(value: false);
 		focusEditorFn(false);
 		refreshMatches(jumpToNearest: true);
 	}
@@ -113,9 +121,14 @@ Class of BaseViewModel, IFindReplaceViewModel is FindReplaceViewModel{
 	replace Function is close(){
 		if { !open:current() } then { return; }
 		open:emit(value: false);
+		findInputFocused:emit(value: false);
+		replaceInputFocused:emit(value: false);
 		clearHighlightsFn();
 		focusEditorFn(true);
 	}
+
+	replace Function is onFindSubmit(String is _val){ findNext(); }
+	replace Function is onReplaceSubmit(String is _val){ replaceCurrent(); }
 
 	replace Function is onFindQueryChanged(String is query){
 		findQuery: query;

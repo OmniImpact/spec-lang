@@ -6,6 +6,7 @@ Class of Node is TableView{
 	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
+		['base', 'signal', ListEmitter],
 		['base', 'struct', Array],
 		['base', 'suit', [InputEvent, KeyCode]],
 		['base', 'fabric', [DrawContext]],
@@ -61,6 +62,7 @@ Class of Node is TableView{
 		Array of String is columns: Array(),
 		Array of Float is colWidthsPt: Array(),
 		Array of Array of String is rows: Array(),
+		ListEmitter of Array of String is rowsEmitter: (),
 		Int is selectedIndex: -1,
 		Int is sortColumn: -1,
 		Boolean is sortAscending: true,
@@ -130,6 +132,16 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		if { rows:length() == 0 } then {
+			local [Array of String] is initRows: rowsEmitter:current();
+			if { initRows:length() > 0 } then {
+				:rows: Array(initRows);
+			}
+			rowsEmitter:collect(onEmit: local Function([Array of String] is next){
+				setRows(next: Array(next));
+				:invalidate();
+			});
+		}
 		:syncBody();
 	}
 

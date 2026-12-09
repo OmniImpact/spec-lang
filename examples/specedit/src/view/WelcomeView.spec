@@ -1,16 +1,16 @@
 #! Package specedit:view
-#! Empty-state welcome view shown when no documents are open.
+#! Pure CIMV empty-state welcome view shown when no documents are open.
 
 Class of BaseView is WelcomeView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
 		['specedit', 'util', SpecEditStrings],
-		['specedit', 'viewmodel', 'interfaces', IEditorViewModel]
+		['specedit', 'coordinator', 'interfaces', IEditorCoordinator]
 	];
 
 	## Builds the empty-state welcome view with Open and New Document actions.
-	Function of Node is build(IEditorViewModel is vm){
+	Function of Node is build(IEditorCoordinator is coord){
 		ZStack(
 			children: Array([
 				Panel(),
@@ -20,11 +20,11 @@ Class of BaseView is WelcomeView{
 						children: Array([
 							Button(
 								label: SpecEditStrings:ITEM_OPEN_LABEL,
-								onClick: local Function(){ vm:requestOpen(); }
+								onClick: coord:requestOpen
 							),
 							Button(
 								label: SpecEditStrings:ITEM_NEW_LABEL,
-								onClick: local Function(){ vm:newDocument(); }
+								onClick: coord:newDocument
 							)
 						])
 					)

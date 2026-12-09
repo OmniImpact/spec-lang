@@ -27,7 +27,8 @@ Class of TextInput is TextInput{
 		Function is onSubmit: local Function(String is val){},
 		Function is onUp: local Function(){},
 		Function is onDown: local Function(){},
-		Boolean | BoolEmitter is visible: true
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is focused: false
 	){
 		(
 			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
@@ -47,5 +48,6 @@ Class of TextInput is TextInput{
 			onDown
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		setFocused(next: StitchBind:bool(prop: focused, onUpdate: local Function(Boolean is v){ setFocused(next: v); invalidate(); }));
 	}
 }

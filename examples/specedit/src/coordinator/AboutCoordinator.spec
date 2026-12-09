@@ -1,13 +1,15 @@
-#! Package specedit:viewmodel
-#! Sub-ViewModel owning the About dialog visibility and live process CPU/memory sampling.
+#! Package specedit:coordinator
+#! Sub-Coordinator owning the About dialog visibility and live process CPU/memory sampling.
 
-Class of BaseViewModel is AboutViewModel{
-	replace [String] is namespace: ['specedit', 'viewmodel'];
+Class of BaseCoordinator, IAboutCoordinator is AboutCoordinator{
+	replace [String] is namespace: ['specedit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'sys', as Process()],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['specedit', 'coordinator', BaseCoordinator],
+		['specedit', 'coordinator', 'interfaces', IAboutCoordinator],
 		['specedit', 'util', SpecEditStrings]
 	];
 
@@ -41,10 +43,16 @@ Class of BaseViewModel is AboutViewModel{
 		);
 	}
 
+	replace Function of String is getTitle(){ title }
+	replace Function of BoolEmitter is getOpen(){ open }
+	replace Function of Float is getWidthPt(){ widthPt }
+	replace Function of Float is getHeightPt(){ heightPt }
+	replace Function of TextEmitter is getProcessStatsText(){ processStatsText }
+
 	## Samples process CPU/memory stats when at least 250 ms have elapsed and updates [processStatsText].
 	##
 	## @param nowMs: Current monotonic clock in milliseconds.
-	Function is stepStats(Int is nowMs){
+	replace Function is stepStats(Int is nowMs){
 		local Int is elapsed: nowMs - statsWindowWallMs;
 		# Throttle sampling to 250 ms windows so tick-driven repaints stay cheap and CPU% is stable.
 		if { elapsed < 250 } then { return; }
