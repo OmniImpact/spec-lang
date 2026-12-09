@@ -4,12 +4,12 @@
 Read the relevant document before starting work:
 - `KNOWLEDGE-SPEC.md` — Spec language syntax, types, stdlib, and idioms.
 - `KNOWLEDGE-SPECDEV.md` — Compiler internals, bootstrap ratchet, `speclint`, and `SpecUnit` test writing, grouping, and scoping.
-- `ARCHITECTURE-SPEC.md` — Official MVIVM standard for all TUI and GUI applications.
+- `ARCHITECTURE-SPEC.md` — Official CIMV (Coordinator–Interface–Model–View) standard for Spec applications (GUI, TUI, CLI, and services).
 - `docs/STYLE_GUIDE.md` — Formatting, naming, SpecDoc, and linter rules.
 
 ## Project & Architecture
 - Use only Spec; do not rely on other languages or add external frameworks.
-- Enforce clean architecture: follow MVIVM (`ARCHITECTURE-SPEC.md`) strictly. Views must contain zero logic, zero state branching, and zero I/O.
+- Enforce clean architecture: follow CIMV (`ARCHITECTURE-SPEC.md`) strictly. Views/boundaries must contain zero logic, zero state branching, and zero domain I/O.
 - No magic: keep control flow, data flow, ownership, and dependencies explicit and predictable.
 - Implement completely: no shortcuts, no stubs, no half-measures, no silent fallbacks.
 

@@ -22,7 +22,7 @@ This document establishes the official code style conventions, architectural idi
    - [The "Never Null" Principle](#the-never-null-principle)
    - [Modern Control Flow & Decoupled Iteration](#modern-control-flow--decoupled-iteration)
    - [Imports & Package Structure](#imports--package-structure)
-   - [Application Architecture (MVIVM)](#application-architecture-mvivm)
+   - [Application Architecture (CIMV)](#application-architecture-cimv)
 5. [SpecDoc Documentation Standard](#5-specdoc-documentation-standard)
    - [Comment Delimiters (`##` and `#!`)](#comment-delimiters--and-)
    - [Doc Comment Structure](#doc-comment-structure)
@@ -193,8 +193,8 @@ replace [[String]] is using: [
   ending at the package imports the whole package.
 * **One Primary Class Per File**: The primary class name must match the file name (e.g. `stdlib/src/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
 
-### Application Architecture (MVIVM)
-* All TUI and GUI applications follow **[ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md)** (**MVIVM**: Model–View–Interface–ViewModel): hoist cohesive Interfaces into pure, logic-free Views and wire events via `base:signal` emitters and first-class method references.
+### Application Architecture (CIMV)
+* Spec applications (GUI, TUI, CLI, and services) follow **[ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md)** (**CIMV**: Coordinator–Interface–Model–View): hoist cohesive Interfaces into pure, logic-free Views and wire events/intents via `base:signal` emitters, `Result[T, E]`, and first-class method references.
 
 ---
 

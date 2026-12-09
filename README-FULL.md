@@ -19,7 +19,7 @@ compares to the languages it draws on.
    - [Multi-File Module Resolution](#7-multi-file-module-resolution)
    - [Language Features](#8-language-features)
 2. [The Call Model & Conditional Provider](#the-call-model--conditional-provider)
-3. [Application Architecture (MVIVM)](#application-architecture-mvivm)
+3. [Application Architecture (CIMV)](#application-architecture-cimv)
 4. [Editor Support (Kate / KWrite)](#editor-support-kate--kwrite)
 5. [Building and Bootstrapping](#building-and-bootstrapping)
 6. [How Spec Compares](#how-spec-compares)
@@ -359,11 +359,11 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
 ---
 
-## Application Architecture (MVIVM)
+## Application Architecture (CIMV)
 
-Spec formalizes **MVIVM (Model–View–Interface–ViewModel)** as its standard architecture for TUI (`base:theo`, `base:cleo`) and GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`) applications. Views are pure declarative composition trees that hoist cohesive **Interfaces** (never loose field lists or concrete ViewModels) and bind directly to reactive `Emitter`s and first-class method references (`vm:onSave`, `vm:onAppInput`).
+Spec formalizes **CIMV (Coordinator–Interface–Model–View)** as its standard architecture for GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), TUI (`base:theo`, `base:cleo`), CLI (`base:cli`), and network service applications. Views are pure declarative boundaries that hoist cohesive **Interfaces** (never loose field lists or concrete Coordinators) and wire directly to reactive `Emitter`s, `Result[T, E]`, and first-class method references (`coord:onSave`, `coord:onAppInput`).
 
-See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the complete specification, Pure-View contract, fractal widget model, and comparisons with Kotlin/Compose and Rust.
+See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the complete specification, Pure-View contract, application profiles, fractal widget model, and comparisons with Kotlin/Compose and Rust.
 
 For AI-assisted development, Spec also provides a default `AGENTS.md` and companion reference documents; see **[SPEC-AGENTS.md](SPEC-AGENTS.md)**.
 

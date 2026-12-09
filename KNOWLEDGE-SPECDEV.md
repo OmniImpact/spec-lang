@@ -2,8 +2,8 @@
 
 Practices learned the hard way, kept where the next contributor (human
 or agent) will find them. The language's design lives in the docs tree
-and `KNOWLEDGE-SPEC.md`, and the official TUI/GUI application architecture
-standard (MVIVM) lives in `ARCHITECTURE-SPEC.md`; this file holds how to
+and `KNOWLEDGE-SPEC.md`, and the official application architecture
+standard (CIMV) lives in `ARCHITECTURE-SPEC.md`; this file holds how to
 change the compiler safely.
 
 ---

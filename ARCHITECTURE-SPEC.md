@@ -1,10 +1,10 @@
-# ARCHITECTURE-SPEC.md — The MVIVM Application Architecture Standard
+# ARCHITECTURE-SPEC.md — The CIMV Application Architecture Standard
 
-**MVIVM (Model–View–Interface–ViewModel)** is Spec's official standard for building desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`) and terminal UI (`base:theo`, `base:cleo`) applications.
+**CIMV (Coordinator–Interface–Model–View)** is Spec's official architecture standard for building applications — desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`, `base:cleo`), CLI tools (`base:cli`), and network services/daemons (`base:net`, LSP, RPC).
 
-MVIVM extends classic MVVM with two non-negotiable rules tailored to Spec's language model:
-1. **Interface hoisting over field hoisting**: Views never depend on concrete ViewModels and never take dozens of loose field/callback parameters. Instead, Views take cohesive **Interfaces** that group related reactive `Emitter`s and user-intent methods.
-2. **Strict View purity**: Views are pure declarative composition trees. They **never** contain business logic, state branching, collection transforms, or mutable state.
+CIMV enforces two non-negotiable rules tailored to Spec's language model:
+1. **Interface hoisting over field hoisting**: Views never depend on concrete Coordinators and never take dozens of loose field/callback parameters. Views take cohesive **Interfaces** that group related reactive `Emitter`s and intent methods.
+2. **Strict View (boundary) purity**: A View — whether a GUI widget tree, TUI screen, CLI entrypoint, or HTTP/RPC router — is a pure declarative boundary. It **never** contains business logic, state branching, collection transforms, or mutable state.
 
 ---
 
@@ -12,47 +12,47 @@ MVIVM extends classic MVVM with two non-negotiable rules tailored to Spec's lang
 
 ```mermaid
 flowchart LR
-    View["View (view/)<br/>Pure declarative tree<br/>Zero logic, zero I/O"]
-    Iface["Interface (viewmodel/interfaces/)<br/>Cohesive capability contracts<br/>Emitters + intent methods"]
-    VM["ViewModel (viewmodel/)<br/>State, Emitters, coordination<br/>All interaction logic"]
-    Model["Model (model/)<br/>Pure domain state & rules<br/>Zero UI, zero I/O"]
+    View["View (view/)<br/>Pure external boundary<br/>Zero logic, zero domain I/O"]
+    Iface["Interface (coordinator/interfaces/)<br/>Cohesive capability contracts<br/>Emitters + intent methods"]
+    Coord["Coordinator (coordinator/)<br/>State, Emitters, orchestration<br/>All application & interaction logic"]
+    Model["Model (model/)<br/>Pure domain state & rules<br/>Zero UI/transport, zero I/O"]
 
-    View -->|"binds to"| Iface
-    VM -.->|"implements / exposes"| Iface
-    VM -->|"mutates & queries"| Model
-    Iface -.->|"reactive Emitter updates"| View
+    View -->|"binds to / invokes"| Iface
+    Coord -.->|"implements / exposes"| Iface
+    Coord -->|"mutates & queries"| Model
+    Iface -.->|"reactive Emitters / Results"| View
 ```
 
 | Layer | Directory | Owns | Forbidden |
 |---|---|---|---|
-| **Model** | `model/` | Domain entities, invariants, pure domain operations | UI imports (`suit`/`scrap`/`stitch`/`theo`), filesystem/network I/O |
-| **Interface** | `viewmodel/interfaces/` | Cohesive groups of reactive `Emitter`s and action methods (`ITabsViewModel`, `IFindReplaceViewModel`) | Implementation logic, concrete widget types |
-| **ViewModel** | `viewmodel/` | Application/feature state, `base:signal` emitters, user-intent handlers, lifecycle coordination, persistence calls | Direct `SuitView` / `Node` / widget references |
-| **View** | `view/` | Declarative widget tree composition, theme/layout tokens, binding widgets to Interface emitters & method references | `if`/`match` on app state, loops over domain data, mutable fields, inline logic closures, direct I/O |
-| **Utilities** | `util/` | Stateless helpers, `Enum`s, `held` string/numeric constants, persistence/host adapters | Mixing UI layout with domain mutations |
+| **Model** | `model/` | Domain entities, invariants, pure domain operations | UI/transport imports (`suit`/`scrap`/`stitch`/`theo`/`net`), filesystem/process I/O |
+| **Interface** | `coordinator/interfaces/` | Cohesive capability contracts grouping related `Emitter`s, queries, and intent methods (`ITabsCoordinator`, `IFindReplaceCoordinator`, plus narrow outbound host/I/O ports like `IEditorHost`, `IFileStore`) | Implementation logic, concrete widget or transport types |
+| **Coordinator** | `coordinator/` | Application/feature state, `base:signal` emitters, user/request intent handlers, lifecycle orchestration, I/O coordination via ports | Direct `SuitView` / `Node` / CLI / socket-handler references |
+| **View** | `view/` | Pure external boundary: GUI/TUI widget composition, CLI arg-to-intent dispatch & output rendering, or HTTP/RPC route-to-intent mapping | `if`/`match` on domain state, loops over domain data, mutable state fields, inline logic closures, direct domain I/O |
+| **Utilities** | `util/` | Stateless helpers, `Enum`s, `held` string/numeric constants, concrete host/storage/transport adapters | Mixing boundary layout/routing with domain mutations |
 
 ### Unidirectional Ownership (ARC-Safe by Construction)
 
-Spec uses pure-Spec Automatic Reference Counting (`base:sysinternal:Arc`) with no tracing GC. MVIVM's dependency direction guarantees cycle-free ownership:
-- **View → Interface (ViewModel) → Model**.
-- A **ViewModel or Model never holds a reference to a View**. All ViewModel-to-View updates flow exclusively through reactive `Emitter`s (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `StringListEmitter`, `ListEmitter`, `Emitter of T`).
-- When a ViewModel must trigger a platform/window action (such as setting window title, opening a clipboard, or triggering host focus), it depends on a narrow **host interface** (e.g., `IEditorHost`) implemented by a thin adapter — never on a concrete `SuitView`.
+Spec uses pure-Spec Automatic Reference Counting (`base:sysinternal:Arc`) with no tracing GC. CIMV's dependency direction guarantees cycle-free ownership:
+- **View → Interface (Coordinator) → Model**.
+- A **Coordinator or Model never holds a reference to a View**. Coordinator-to-View updates flow exclusively through reactive `Emitter`s (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `StringListEmitter`, `ListEmitter`, `Emitter of T`) or return values (`Result[T, E]`).
+- When a Coordinator must invoke a platform, window, or external I/O capability (window title, clipboard, filesystem, network socket), it depends on a narrow **port interface** (e.g., `IEditorHost`, `IFileStore`) implemented by a thin adapter — never on a concrete View.
 
 ---
 
 ## 2. Interface Hoisting vs. Field Hoisting
 
 In traditional MVVM or state-hoisting frameworks, Views either:
-- accept the entire concrete `ViewModel` (breaking reuse, previewing, and isolation), or
+- accept the entire concrete Coordinator/ViewModel (breaking reuse and isolation), or
 - hoist 10–25 individual state values and callbacks (parameter explosion / prop-drilling).
 
-In **MVIVM**, you **hoist Interfaces**, not individual fields. Each Interface represents one cohesive capability group — the emitters a View observes and the intent methods it invokes.
+In **CIMV**, you **hoist Interfaces**, not individual fields. Each Interface represents one cohesive capability group — the emitters/queries a View observes and the intent methods it invokes.
 
-### Example: Interface, ViewModel, and Pure View
+### Example: Interface and Pure View
 
 ```spec
 #! Interface: cohesive capability group for a Find & Replace bar
-Interface is IFindReplaceViewModel{
+Interface is IFindReplaceCoordinator{
 	Function of BoolEmitter is isOpen();
 	Function of TextEmitter is query();
 	Function of TextEmitter is matchSummary();
@@ -72,105 +72,105 @@ Class of SuitView is FindReplaceBarView{
 		['base', 'suit', [SuitView, Node]],
 		['base', 'suit', 'layout', [Row, Padding]],
 		['base', 'stitch', [TextInput, Label, Button]],
-		['app', 'viewmodel', 'interfaces', IFindReplaceViewModel]
+		['app', 'coordinator', 'interfaces', IFindReplaceCoordinator]
 	];
 
-	IFindReplaceViewModel is vm;
+	IFindReplaceCoordinator is coord;
 
-	replace Function is init(IFindReplaceViewModel is vm){
-		:vm: vm;
+	replace Function is init(IFindReplaceCoordinator is coord){
+		:coord: coord;
 	}
 
 	replace Function of Node is onCreate(){
-		Padding(padPt: 6, visible: vm:isOpen(), child:
+		Padding(padPt: 6, visible: coord:isOpen(), child:
 			Row(gapPt: 6, children: [
-				TextInput(text: vm:query(), onChange: vm:onQueryChanged),
-				Label(text: vm:matchSummary()),
-				Button(label: 'Prev', onClick: vm:findPrev),
-				Button(label: 'Next', onClick: vm:findNext),
-				Button(label: 'Close', onClick: vm:close)
+				TextInput(text: coord:query(), onChange: coord:onQueryChanged),
+				Label(text: coord:matchSummary()),
+				Button(label: 'Prev', onClick: coord:findPrev),
+				Button(label: 'Next', onClick: coord:findNext),
+				Button(label: 'Close', onClick: coord:close)
 			])
 		)
 	}
 }
 ```
 
-Notice what is *absent* from `FindReplaceBarView`:
-- No `if` statements, no `while`/`each` loops, no mutable fields.
-- No `local Function(String is t){ vm:onQueryChanged(text: t); }` wrapper boilerplate — `vm:onQueryChanged`, `vm:findNext`, and `vm:close` are first-class bound method references resolved at bind time.
-- The View does not know or care which concrete ViewModel implements `IFindReplaceViewModel`.
-
 ---
 
-## 3. Two ViewModel Patterns for Exposing Interfaces
+## 3. Two Coordinator Patterns for Exposing Interfaces
 
-ViewModels may expose their interfaces in two ways depending on feature complexity:
+Coordinators may expose their interfaces in two ways depending on feature complexity:
 
 ### Pattern A: Direct Multiple-Inheritance Implementation
-When several capability groups share tightly coupled state, a ViewModel implements the interfaces directly via Spec's multiple inheritance:
+When several capability groups share tightly coupled state, a Coordinator implements the interfaces directly via Spec's multiple inheritance:
 
 ```spec
-Class of IEditorViewModel, ISyntaxViewModel is EditorViewModel{
+Class of IEditorCoordinator, ISyntaxCoordinator is EditorCoordinator{
 	...
 }
 ```
 
-A parent View passes the same instance to child Views typed to their narrower interfaces (`SyntaxPickerView(vm: vm)` where `SyntaxPickerView` only accepts `ISyntaxViewModel`).
+A parent View passes the same instance to child Views typed to their narrower interfaces (`SyntaxPickerView(coord: coord)` where `SyntaxPickerView` only accepts `ISyntaxCoordinator`).
 
-### Pattern B: Managed Sub-Objects / Sub-ViewModels
-When a feature is self-contained (e.g., tabs, find/replace, file search, undo history, dialogs), the root ViewModel either:
-- **delegates to a dedicated sub-ViewModel** (`TabsViewModel`, `FindReplaceViewModel`) that implements its own interface (`ITabsViewModel`, `IFindReplaceViewModel`), or
-- **owns and exposes a simple emitter-collection class** implementing the interface — by convention, emitter-collection sub-classes hold **emitters only**; all mutation, validation, and coordination logic lives in the managing ViewModel.
+### Pattern B: Managed Sub-Coordinators / Emitter Collections
+When a feature is self-contained (e.g., tabs, find/replace, file search, undo history, dialogs, or a service sub-domain), the root Coordinator either:
+- **delegates to a dedicated sub-Coordinator** (`TabsCoordinator`, `FindReplaceCoordinator`) that implements its own interface (`ITabsCoordinator`, `IFindReplaceCoordinator`), or
+- **owns and exposes a simple emitter-collection class** implementing the interface — by convention, emitter-collection sub-classes hold **emitters only**; all mutation, validation, and orchestration logic lives in the managing Coordinator.
 
-In both patterns, **Views only ever import the Interface**, never the concrete ViewModel or emitter-collection class.
+In both patterns, **Views only ever import the Interface**, never the concrete Coordinator or emitter-collection class.
 
 ---
 
 ## 4. The Pure-View Contract
 
-MVIVM enforces a hard boundary between View and ViewModel:
+CIMV enforces a hard boundary between View and Coordinator:
 
 | Allowed in a View (`view/`) | Forbidden in a View (`view/`) |
 |---|---|
-| Declarative widget tree construction (`Column`, `Row`, `Stack`, `Grid`, `Padding`, `Panel`) | `if` / `unless` / `match` branching on application state |
-| Binding widget properties to Interface `Emitter`s (`text: vm:title()`, `visible: vm:isOpen()`) | `while` / `times` / `each` loops over domain collections |
-| Wiring events directly via first-class method references (`onClick: vm:save`, `onInput: vm:onAppInput`) | Inline `local Function(...)` closures containing logic or state manipulation |
+| Declarative widget tree construction (`Column`, `Row`, `Stack`, `Grid`, `Padding`, `Panel`) | `if` / `unless` / `match` branching on domain/application state |
+| Binding widget properties to Interface `Emitter`s (`text: coord:title()`, `visible: coord:isOpen()`) | `while` / `times` / `each` loops over domain collections |
+| Wiring events/routes directly via first-class method references (`onClick: coord:save`, `onInput: coord:onAppInput`) | Inline `local Function(...)` closures containing logic or state manipulation |
 | Composing child Views and passing hoisted Interfaces | Mutable state fields or cached domain copies |
-| Static layout constants, theme tokens, and icon asset references | Direct file/network/process I/O or Model imports |
+| Parsing/serializing boundary formats (CLI flags, HTTP/JSON-RPC envelopes) and forwarding to Interface methods | Direct domain file/network/process I/O or Model mutations |
 
-If a View appears to need an `if` (e.g., "close whichever overlay is currently open" or "show empty state vs. content"), that decision belongs in the ViewModel and is exposed to the View as a `BoolEmitter` (for visibility) or a single intent method (`vm:closeActiveOverlay`).
+If a View appears to need an `if` (e.g., "close whichever overlay is open" or "choose exit behavior based on status"), that decision belongs in the Coordinator and is exposed as a `BoolEmitter`, a `Result[T, E]`, or a single intent method.
 
 ---
 
-## 5. Fractal MVIVM Widgets
+## 5. Application Profiles
 
-Complex interactive widgets — such as a virtualized list, tab container, dropdown selector, or code editor — are themselves **self-contained MVIVM units**:
+CIMV adapts cleanly to each class of Spec application without forcing UI-only primitives where they do not fit:
 
-- **External API**: The widget accepts reactive `Emitter`s (for example, a `ListView` receives an `Emitter of Array of T` or `StringListEmitter`, plus an optional selection emitter and `onSelect` callback) — keeping the caller's View 100% pure and loop-free.
-- **Internal Structure**: Inside the widget library (`base:scrap`, `base:stitch`, `base:wardrobe`), the widget pairs its own internal ViewModel (managing scroll offset, hover/focus state, virtualization window, keyboard navigation) with its own structural View.
+| Application Type | View (`view/`) | Coordinator (`coordinator/`) | Data Flow |
+|---|---|---|---|
+| **GUI & TUI** (`suit`, `stitch`, `theo`) | Pure retained widget/frame tree (`SuitView`, `Theo` view) | Interactive state & UI orchestration | Push-driven via `base:signal` `Emitter`s + first-class method references |
+| **CLI Tools** (`base:cli`, `cleo`) | Thin CLI arg dispatcher + stdout/progress renderer | Command execution, validation, orchestration | Request-response via `Result[T, E]` / `SpecError`; optional `Emitter`s for streaming progress (`Cleo`) |
+| **Services, Daemons & Protocol Servers** (`base:net`, LSP, RPC) | Thin transport/router mapping requests/frames to Interface calls & serializing responses | Session/request orchestration, domain coordination | Request-response via `Result[T, E]`; `Emitter`s for push events/notifications; I/O behind narrow ports |
 
-This makes MVIVM **fractal**: an application screen, a dialog panel, and a reusable list widget all follow the exact same separation of concerns at every scale.
+### Fractal CIMV Widgets (GUI & TUI)
+Complex interactive widgets — such as a virtualized list, tab container, dropdown selector, or code editor — are self-contained CIMV units:
+- **External API**: Accepts reactive `Emitter`s (e.g., `Emitter of Array of T` or `StringListEmitter`, plus selection/action callbacks) so the caller's View stays 100% pure and loop-free.
+- **Internal Structure**: Pairs its own internal Coordinator (scroll offset, hover/focus, virtualization, keyboard navigation) with its own structural View.
+
+### Explicit Exclusion: Compilers & Pure Libraries
+Pure algorithm/data-structure libraries (`stdlib/src/base/struct/`, `base:data:Json`, `base:math`) and staged batch pipelines (the `spec` compiler: Lexer → Parser → Checker → IR → Optimizer → LLVM) do **not** use CIMV. They use explicit staged data-transformation pipelines and pure modules with I/O isolated at the edges.
 
 ---
 
 ## 6. Headless Testing Strategy
 
-Because Views contain zero logic, **100% of application behavior is unit-testable without creating a window, GPU context, or terminal**:
-- Instantiate the ViewModel (with a mock/fake host interface if needed, e.g., `MockEditorHost` implementing `IEditorHost`).
-- Call user-intent methods directly (`vm:openFile(...)`, `findVm:setQuery(...)`, `tabsVm:closeTab(...)`).
-- Assert on the resulting `Emitter` values (`Assert:areEqualString(...)`, `Assert:isTrue(findVm:isOpen():current())`).
-- Run via `bin/specunit` in milliseconds.
-
-See `examples/specedit/` (`src/viewmodel/interfaces/`, `src/viewmodel/`, `src/view/`, `tests/TestSpecEdit.spec`) for the canonical reference implementation of MVIVM in Spec.
+Because Views contain zero logic, **100% of application behavior is unit-testable without creating a window, GPU context, terminal, or live socket**:
+- Instantiate the Coordinator with mock/fake port interfaces (`MockEditorHost`, `InMemoryFileStore`).
+- Call intent methods directly (`coord:openFile(...)`, `findCoord:setQuery(...)`).
+- Assert on `Emitter` values or returned `Result[T, E]` values via `bin/specunit`.
 
 ---
 
-## 7. How MVIVM Compares to Other Ecosystems
+## 7. Comparison to Other Ecosystems
 
-| Dimension | **Kotlin / Jetpack Compose** | **Rust (Iced / Elm / egui)** | **Spec MVIVM** |
+| Dimension | **Kotlin / Jetpack Compose** | **Rust (Iced / Elm / egui)** | **Spec CIMV** |
 |---|---|---|---|
-| **Hoisting Unit** | Individual `state` + `onEvent` parameters (prop drilling at scale) or leaking concrete `ViewModel` | Centralized `Message` enum wrapped/unwrapped at every nesting layer | **Interfaces** grouping related emitters + intent methods |
-| **View Purity** | Advisory; `remember`, `LaunchedEffect`, and `if`/`for` routinely mix into `@Composable`s | Mixed in immediate-mode (`egui`); pure in Elm (`Iced`) at the cost of message boilerplate | **Strict**: Views are pure retained trees with zero logic |
-| **Rendering Model** | Recomposition (re-runs functions on state change via compiler plugin) | Immediate-mode redraw or Elm virtual-tree diffing | Retained widget tree wired once to reactive `Emitter`s |
-| **Callback Wiring** | Lambdas / method refs, often re-allocated across recompositions | Borrow checker pushes toward `Rc<RefCell<...>>` or `Message` enums | ARC + bind-time first-class method references (`vm:onSave`) |
-| **Headless Testing** | Often requires Compose UI test runtime when state lives in composables | Good in Elm `update()` tests; harder in immediate-mode | 100% headless in `SpecUnit` against ViewModels & Interfaces |
+| **Hoisting Unit** | Individual `state` + `onEvent` params (prop drilling) or concrete `ViewModel` | Centralized `Message` enum wrapped at each nesting layer | **Interfaces** grouping cohesive emitters + intent methods |
+| **Boundary Purity** | Advisory; `remember`, `LaunchedEffect`, and `if`/`for` mix into `@Composable`s | Mixed in immediate-mode (`egui`); pure in Elm (`Iced`) with message boilerplate | **Strict**: Views are pure, logic-free boundaries across GUI, TUI, CLI, and services |
+| **Callback Wiring** | Lambdas / method refs across recompositions | `Rc<RefCell<...>>` or `Message` enums | ARC + bind-time first-class method references (`coord:onSave`) |
+| **Headless Testing** | Often requires Compose UI test runtime | Strong in Elm `update()` tests; harder in immediate-mode | 100% headless in `SpecUnit` against Coordinators & Interfaces |

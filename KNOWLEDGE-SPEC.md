@@ -110,17 +110,17 @@ merge [[String]] is using: [
 - **`Map[K, V]`** (`K` defaults to `String` via `Map[K: String, V]`): `[:]`, `['k': v]`, `getString(key:, default:)`, `getInt`, `getFloat`, `getBool`, `get(key:, default:)`, `getChecked(key:)`, `set(key:, value:)`, `has(key:)`, `remove(key:)`, `keys()`, `length()`, `each(action:)`, `filter(predicate:)`, `any(predicate:)`, `count(predicate:)`.
 - **`Json`** (`['base', 'data', as Json()]`): `parseObjectText(text:) -> Map[String, Any]`, `parseArrayText(text:) -> Array of Any`, `stringify(value:) -> String`, `format(value:) -> String`.
 
-## UI Architecture & MVIVM (`ARCHITECTURE-SPEC.md`)
-**Follow [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md) (MVIVM: Model–View–Interface–ViewModel) for all `suit`/`scrap`/`stitch`/`wardrobe` and `theo` applications.**
-- **Interface hoisting over field hoisting**: Views never depend on concrete ViewModels and never hoist dozens of loose fields/callbacks. Views accept cohesive **Interfaces** (`viewmodel/interfaces/`) grouping related emitters and user-intent methods.
-- **Strict Pure Views (`view/`)**: Views are pure declarative widget trees — **zero** business logic, **zero** `if`/`match` on app state, **zero** loops over domain data, **zero** mutable fields, **zero** direct I/O. Bind properties directly to `base:signal` emitters via `base:stitch` and wire events directly with first-class method references (`onClick: vm:save`, `onInput: vm:onAppInput`) rather than inline wrapper closures.
-- **MVIVM layer layout (`model/` -> `util/` -> `viewmodel/interfaces/` -> `viewmodel/` -> `view/`)**:
-  - `model/`: pure state & domain logic; zero I/O, zero UI imports.
-  - `util/`: stateless helpers, persistence/host adapters, `Enum`s, `held` constants.
-  - `viewmodel/interfaces/`: cohesive capability interfaces (`ITabsViewModel`, `IFindReplaceViewModel`, narrow host interfaces like `IEditorHost`).
-  - `viewmodel/`: owns state, `base:signal` emitters (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `StringListEmitter`, `ListEmitter`), and all user-intent logic. ViewModels either implement interfaces directly via multiple inheritance or manage sub-ViewModels / emitter-collection sub-objects (where emitter-collection sub-objects hold emitters only and all logic stays in the ViewModel).
-  - `view/`: pure UI composition; unidirectional ownership (`View -> Interface/VM -> Model`; ViewModels never hold Views).
-- **Fractal MVIVM widgets**: complex widgets (lists, tab containers, editors) accept an `Emitter` externally (e.g., `StringListEmitter` / `Emitter of Array of T`) and pair an internal widget ViewModel + structural View.
+## Application Architecture & CIMV (`ARCHITECTURE-SPEC.md`)
+**Follow [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md) (CIMV: Coordinator–Interface–Model–View) for Spec applications (GUI, TUI, CLI, and services).**
+- **Interface hoisting over field hoisting**: Views never depend on concrete Coordinators and never hoist dozens of loose fields/callbacks. Views accept cohesive **Interfaces** (`coordinator/interfaces/`) grouping related emitters and intent methods.
+- **Strict Pure Views (`view/`)**: Views — whether GUI/TUI trees, CLI entrypoints, or HTTP/RPC routers — are pure boundaries with **zero** business logic, **zero** `if`/`match` on domain state, **zero** loops over domain data, **zero** mutable fields, and **zero** direct domain I/O. Bind UI properties to `base:signal` emitters via `base:stitch` and wire events directly with first-class method references (`onClick: coord:save`, `onInput: coord:onAppInput`).
+- **CIMV layer layout (`model/` -> `util/` -> `coordinator/interfaces/` -> `coordinator/` -> `view/`)**:
+  - `model/`: pure state & domain logic; zero I/O, zero UI/transport imports.
+  - `util/`: stateless helpers, persistence/host/transport adapters, `Enum`s, `held` constants.
+  - `coordinator/interfaces/`: cohesive capability interfaces (`ITabsCoordinator`, `IFindReplaceCoordinator`, narrow outbound ports like `IEditorHost`, `IFileStore`).
+  - `coordinator/`: owns state, `base:signal` emitters (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `StringListEmitter`, `ListEmitter`), and all orchestration/interaction logic. Coordinators either implement interfaces directly via multiple inheritance or manage sub-Coordinators / emitter-collection sub-objects (where emitter-collection sub-objects hold emitters only and all logic stays in the Coordinator).
+  - `view/`: pure external boundary; unidirectional ownership (`View -> Interface/Coordinator -> Model`; Coordinators never hold Views).
+- **Fractal CIMV widgets**: complex widgets (lists, tab containers, editors) accept an `Emitter` externally (e.g., `StringListEmitter` / `Emitter of Array of T`) and pair an internal widget Coordinator + structural View.
 - **Units & DPI**: in `suit`/`scrap`/`stitch`, specify sizes in points (`*Pt`), letting `Scale` (`win:scaleFactor()` = `dpi / 72.0`) and `ThemeSizes:uiScaleFactor` convert to physical pixels.
 
 ## Error Discipline & Hard Rules

@@ -2,7 +2,7 @@
 
 **Spec** is a statically typed, class-based programming language that compiles directly to native machine code via LLVM IR — and is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll`) and C OS PAL (`bootstrap/spec_runtime.c`) seeds byte-for-byte on every build. Memory is managed by pure-Spec automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) — no garbage collector and no GC pauses.
 
-> **[README-FULL.md](README-FULL.md)** has the complete breakdown — design philosophies, full feature reference, module resolution, editor integration, and language comparison table. **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** defines **MVIVM**, Spec's official standard for building TUI and GUI applications.
+> **[README-FULL.md](README-FULL.md)** has the complete breakdown — design philosophies, full feature reference, module resolution, editor integration, and language comparison table. **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** defines **CIMV**, Spec's official application architecture standard.
 
 ---
 
@@ -146,7 +146,7 @@ gdb -ex "source support/spec-gdb.py" ./helloworld_dbg
 ## Documentation
 
 - **[README-FULL.md](README-FULL.md)** — Detailed design philosophies, full feature list, module resolution, and language comparison.
-- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — Official **MVIVM** (Model–View–Interface–ViewModel) application architecture standard for Spec TUI/GUI apps.
+- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — Official **CIMV** (Coordinator–Interface–Model–View) application architecture standard for Spec applications (GUI, TUI, CLI, and services).
 - **[Documentation Portal](docs/README.md)** — Central index for language, standard library, tooling, and style docs:
   - **[Language Guide](docs/language/README.md)**
   - **[Standard Library Reference](docs/packages/README.md)**
