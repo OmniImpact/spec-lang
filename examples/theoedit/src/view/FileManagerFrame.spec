@@ -1,27 +1,30 @@
 #! Package theoedit:view
 #! File manager screen for Open and Save As, pushed onto [TheoScreen].
-#! Pure view: delegates directory listing, navigation, and path resolution
-#! to [FileManagerViewModel].
+#! Pure CIMV view bound to [IFileManagerCoordinator].
 
+## Renders the directory listing, filename input, and Cancel/Open/Save actions via [IFileManagerCoordinator].
 Class of Frame is FileManagerFrame{
 	replace [String] is namespace: ['theoedit', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['theoedit', 'util', [EditorStrings, FileManagerFocus]],
-		['theoedit', 'vm', FileManagerViewModel]
+		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
+		['theoedit', 'util', [EditorStrings, FileManagerFocus]]
 	];
 
-	FileManagerViewModel is vm;
+	IFileManagerCoordinator is coord;
 
 	FocusTarget is listFocus: (initial: true);
 	FocusTarget is inputFocus: ();
 	FocusTarget is okFocus: ();
 	FocusTarget is cancelFocus: ();
 
-	replace Function is init(FileManagerViewModel is vm){
-		:vm: vm;
-		if { vm:isSaveAs() } then {
+	## Initializes the file manager frame with its hoisted [IFileManagerCoordinator] interface.
+	##
+	## @param coord: File manager coordinator contract.
+	replace Function is init(IFileManagerCoordinator is coord){
+		:coord: coord;
+		if { coord:isSaveAs() } then {
 			listFocus: FocusTarget(initial: false);
 			inputFocus: FocusTarget(initial: true);
 		}
@@ -33,15 +36,15 @@ Class of Frame is FileManagerFrame{
 			local FocusTarget is ft: targets:get(index: i);
 			local FileManagerFocus is fid: focusIds:get(index: i);
 			ft:onFocus(handler: {
-				vm:setFocus(target: fid);
+				coord:setFocus(target: fid);
 			});
 			ft:onHover(handler: {
-				vm:setHover(target: fid, isHovered: ft:hovered);
+				coord:setHover(target: fid, isHovered: ft:hovered);
 			});
 		}
 
-		vm:focus:collect(onEmit: {
-			local FileManagerFocus is cur: vm:focus:current();
+		coord:focus():collect(onEmit: {
+			local FileManagerFocus is cur: coord:focus():current();
 			times targets:length() { (Int is i)
 				local FocusTarget is ft: targets:get(index: i);
 				if { focusIds:get(index: i) == cur } then {
@@ -55,25 +58,32 @@ Class of Frame is FileManagerFrame{
 		});
 	}
 
+	## Routes `Esc`, `Ctrl/Alt+M`, `Ctrl/Alt+F`, and `Up` key events to [coord].
+	##
+	## @param event: Incoming [KeyEvent].
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { event:isEsc() } then {
-			vm:handleEscKey();
+			coord:handleEscKey();
 			return true;
 		}
 		if { (event:ctrl || event:alt) && event:key == 'm' } then {
-			vm:handleMenuKey();
+			coord:handleMenuKey();
 			return true;
 		}
 		if { (event:ctrl || event:alt) && event:key == 'f' } then {
-			vm:handleFocusToggleKey();
+			coord:handleFocusToggleKey();
 			return true;
 		}
 		if { event:isUp() } then {
-			return vm:handleUpFromActions();
+			return coord:handleUpFromActions();
 		}
 		false;
 	}
 
+	## Builds the file manager widget tree.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		Grid(
 			orientation: Orientation:VERTICAL,
@@ -87,7 +97,7 @@ Class of Frame is FileManagerFrame{
 						child: Row(
 							children: Array([
 								TextLine(
-									value: vm:headerTitle,
+									value: coord:headerTitle(),
 									color: activeTheme:titleColor,
 									bold: true
 								),
@@ -108,10 +118,10 @@ Class of Frame is FileManagerFrame{
 						padY: 0,
 						scrollable: true,
 						child: ListView:fromEmitter(
-							items: vm:entries,
+							items: coord:entries(),
 							focusTarget: listFocus,
-							onActivate: local Function(String is entry){ vm:activateEntry(entry: entry) },
-							onSelectChange: local Function(String is entry){ vm:selectEntry(entry: entry) }
+							onActivate: coord:activateEntry,
+							onSelectChange: coord:selectEntry
 						)
 					)
 				),
@@ -129,11 +139,11 @@ Class of Frame is FileManagerFrame{
 									color: activeTheme:mutedColor
 								),
 								TextInput(
-									value: vm:fileName,
+									value: coord:fileName(),
 									placeholder: EditorStrings:FILE_MANAGER_PLACEHOLDER,
 									focusTarget: inputFocus,
-									onChange: local Function(String is typed){ vm:onNameChanged(typedName: typed) },
-									onSubmit: local Function(String is typed){ vm:confirm(typedName: typed) }
+									onChange: coord:onNameChanged,
+									onSubmit: coord:confirm
 								)
 							])
 						)
@@ -153,14 +163,14 @@ Class of Frame is FileManagerFrame{
 									label: EditorStrings:LABEL_CANCEL,
 									shortcutKey: EditorStrings:KEY_CANCEL,
 									focusTarget: cancelFocus,
-									onClick: { vm:cancel(); }
+									onClick: coord:cancel
 								),
 								Spacer(weight: 1.0),
 								Button(
-									label: vm:actionLabel(),
-									shortcutKey: vm:actionKey(),
+									label: coord:actionLabel(),
+									shortcutKey: coord:actionKey(),
 									focusTarget: okFocus,
-									onClick: { vm:confirmCurrent(); }
+									onClick: coord:confirmCurrent
 								)
 							])
 						)

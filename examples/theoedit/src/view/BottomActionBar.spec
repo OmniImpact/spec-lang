@@ -1,6 +1,7 @@
 #! Package theoedit:view
 #! Bottom action bar with Quit (left) and Save, Save As, Open (right) buttons.
 
+## Pure action bar widget wiring button clicks and `Up` arrow return to typed callbacks.
 Class of Frame is BottomActionBar{
 	replace [String] is namespace: ['theoedit', 'view'];
 
@@ -13,12 +14,16 @@ Class of Frame is BottomActionBar{
 	FocusTarget is saveAsFocus: ();
 	FocusTarget is openFocus: ();
 	FocusTarget is exitFocus: ();
-	Function is onSave: local Function(){};
-	Function is onSaveAs: local Function(){};
-	Function is onOpen: local Function(){};
-	Function is onQuit: local Function(){};
-	Function is onReturnToEditor: local Function(){};
+	Function() is onSave: local Function(){};
+	Function() is onSaveAs: local Function(){};
+	Function() is onOpen: local Function(){};
+	Function() is onQuit: local Function(){};
+	Function() is onReturnToEditor: local Function(){};
 
+	## Returns focus to the editor when `Up` is pressed on any action button.
+	##
+	## @param event: Incoming [KeyEvent].
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { (saveFocus:focused || saveAsFocus:focused || openFocus:focused || exitFocus:focused) && event:isUp() } then {
 			onReturnToEditor();
@@ -27,6 +32,9 @@ Class of Frame is BottomActionBar{
 		false;
 	}
 
+	## Builds the bottom action bar panel.
+	##
+	## @return: Root [Widget].
 	replace Function of Widget is ui(){
 		Panel(
 			border: true,

@@ -1,17 +1,18 @@
 #! Package theoedit:view
-#! Root Frame for the Theo simple text editor.
+#! Root Frame for the Theo simple text editor, bound to [IEditorCoordinator].
 
+## Pure CIMV editor frame composing [TopBar], [EditorBody], [MessagePanel], and [BottomActionBar].
 Class of Frame is EditorFrame{
 	replace [String] is namespace: ['theoedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Frame, TheoScreen, Widget, Grid, GridPane, Orientation, FocusTarget, KeyEvent]],
+		['base', 'theo', [Frame, Widget, Grid, GridPane, Orientation, FocusTarget, KeyEvent]],
+		['theoedit', 'coordinator', 'interfaces', IEditorCoordinator],
 		['theoedit', 'util', EditorFocus],
-		['theoedit', 'vm', [EditorViewModel, FileManagerViewModel]],
-		['theoedit', 'view', [TopBar, EditorBody, MessagePanel, BottomActionBar, FileManagerFrame]]
+		['theoedit', 'view', [TopBar, EditorBody, MessagePanel, BottomActionBar]]
 	];
 
-	EditorViewModel is vm;
+	IEditorCoordinator is coord;
 
 	FocusTarget is editorFocus: (initial: true);
 	FocusTarget is saveFocus: ();
@@ -23,10 +24,11 @@ Class of Frame is EditorFrame{
 	FocusTarget is msgDiscardFocus: ();
 	FocusTarget is msgCancelFocus: ();
 
-	replace Function is init(EditorViewModel is vm, Function is onQuit: local Function(){}){
-		:vm: vm;
-		vm:onQuit: onQuit;
-		vm:onRebuild: { rebuild(); };
+	## Initializes the editor frame with its hoisted [IEditorCoordinator] interface.
+	##
+	## @param coord: Editor coordinator contract.
+	replace Function is init(IEditorCoordinator is coord){
+		:coord: coord;
 
 		local [FocusTarget] is targets: [editorFocus, saveFocus, saveAsFocus, openFocus, exitFocus, msgSaveFocus, msgDiscardFocus, msgCancelFocus];
 		local [EditorFocus] is focusIds: [
@@ -44,15 +46,15 @@ Class of Frame is EditorFrame{
 			local FocusTarget is ft: targets:get(index: i);
 			local EditorFocus is fid: focusIds:get(index: i);
 			ft:onFocus(handler: {
-				vm:setFocus(target: fid);
+				coord:setFocus(target: fid);
 			});
 			ft:onHover(handler: {
-				vm:setHover(target: fid, isHovered: ft:hovered);
+				coord:setHover(target: fid, isHovered: ft:hovered);
 			});
 		}
 
-		vm:focus:collect(onEmit: {
-			local EditorFocus is cur: vm:focus:current();
+		coord:focus():collect(onEmit: {
+			local EditorFocus is cur: coord:focus():current();
 			times targets:length() { (Int is i)
 				local FocusTarget is ft: targets:get(index: i);
 				if { focusIds:get(index: i) == cur } then {
@@ -66,51 +68,51 @@ Class of Frame is EditorFrame{
 		});
 	}
 
-	Function is bindScreen(TheoScreen is screen){
-		vm:onPushFileManager: local Function(FileManagerViewModel is fmVm){
-			screen:push(frame: FileManagerFrame(vm: fmVm));
-		};
-		vm:onPopFileManager: {
-			screen:pop();
-		};
-	}
-
+	## Routes `Esc` and `Ctrl/Alt+M` key events to [coord].
+	##
+	## @param event: Incoming [KeyEvent].
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { ((event:ctrl || event:alt) && event:key == 'm') || event:isEsc() } then {
-			vm:toggleMenuOrCancelPrompt();
+			coord:toggleMenuOrCancelPrompt();
 			return true;
 		}
 		false;
 	}
 
+	## Builds the main editor layout.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		local Array of GridPane is panes: Array([
 			Grid:fixed(
 				size: 3,
 				child: TopBar(
-					title: vm:title,
-					status: vm:status
+					title: coord:title(),
+					status: coord:status()
 				)
 			),
 			Grid:weight(
 				weight: 1.0,
 				child: EditorBody(
-					vm: vm,
-					focusTarget: editorFocus
+					content: coord:content(),
+					currentPath: coord:currentPath(),
+					focusTarget: editorFocus,
+					onChange: coord:onTextChanged
 				)
 			)
 		]);
-		if { vm:hasMessage() } then {
+		if { coord:hasMessage() } then {
 			panes:add(item: Grid:fixed(
 				size: 3,
 				child: MessagePanel(
-					vm: vm,
+					messageText: coord:messageText(),
 					saveFocus: msgSaveFocus,
 					discardFocus: msgDiscardFocus,
 					cancelFocus: msgCancelFocus,
-					onSave: { vm:triggerPromptSave(); },
-					onDiscard: { vm:triggerPromptDiscard(); },
-					onCancel: { vm:triggerPromptCancel(); }
+					onSave: coord:triggerPromptSave,
+					onDiscard: coord:triggerPromptDiscard,
+					onCancel: coord:triggerPromptCancel
 				)
 			));
 		}
@@ -121,11 +123,11 @@ Class of Frame is EditorFrame{
 				saveAsFocus: saveAsFocus,
 				openFocus: openFocus,
 				exitFocus: exitFocus,
-				onSave: { vm:triggerSave(); },
-				onSaveAs: { vm:triggerSaveAs(); },
-				onOpen: { vm:triggerOpen(); },
-				onQuit: { vm:triggerQuit(); },
-				onReturnToEditor: { editorFocus:requestFocus(); }
+				onSave: coord:triggerSave,
+				onSaveAs: coord:triggerSaveAs,
+				onOpen: coord:triggerOpen,
+				onQuit: coord:triggerQuit,
+				onReturnToEditor: editorFocus:requestFocus
 			)
 		));
 		Grid(

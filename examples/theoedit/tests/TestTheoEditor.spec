@@ -8,15 +8,27 @@ Class of SpecUnitTest is TestTheoEditor{
 		['base', 'sys', as Process()],
 		['theoedit', 'model', [EditorDocument, DirectoryListing]],
 		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, DirectoryScanner, PathTransformer]],
-		['theoedit', 'vm', [EditorViewModel, FileManagerViewModel]],
+		['theoedit', 'coordinator', [EditorCoordinator, FileManagerCoordinator]],
+		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
 		['theoedit', 'view', [EditorFrame, FileManagerFrame]]
 	];
 
 	replace [Str] is testGroup: ['examples', 'theoedit'];
 	replace TestScope is testScope: TestScope:BEHAVIOR;
 
+	local Function is wireCoordinatorCallbacks(EditorCoordinator is coord, EditorFrame is frame, TheoScreen is scr, Function() is onQuit){
+		coord:bindCallbacks(
+			onQuit: onQuit,
+			onPushFileManager: local Function(IFileManagerCoordinator is fmCoord){
+				scr:push(frame: FileManagerFrame(coord: fmCoord));
+			},
+			onPopFileManager: scr:pop,
+			onRebuild: frame:rebuild
+		);
+	}
+
 	local Function is wireEditorFocus(EditorFrame is frame){
-		frame:editorFocus:bindOwner(handler: local Function(Any is _t){
+		frame:editorFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: true;
 			frame:saveFocus:focused: false;
 			frame:saveAsFocus:focused: false;
@@ -26,7 +38,7 @@ Class of SpecUnitTest is TestTheoEditor{
 			frame:msgDiscardFocus:focused: false;
 			frame:msgCancelFocus:focused: false;
 		});
-		frame:saveFocus:bindOwner(handler: local Function(Any is _t){
+		frame:saveFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:saveFocus:focused: true;
 			frame:saveAsFocus:focused: false;
@@ -36,40 +48,40 @@ Class of SpecUnitTest is TestTheoEditor{
 			frame:msgDiscardFocus:focused: false;
 			frame:msgCancelFocus:focused: false;
 		});
-		frame:saveAsFocus:bindOwner(handler: local Function(Any is _t){
+		frame:saveAsFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:saveFocus:focused: false;
 			frame:saveAsFocus:focused: true;
 			frame:openFocus:focused: false;
 			frame:exitFocus:focused: false;
 		});
-		frame:openFocus:bindOwner(handler: local Function(Any is _t){
+		frame:openFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:saveFocus:focused: false;
 			frame:saveAsFocus:focused: false;
 			frame:openFocus:focused: true;
 			frame:exitFocus:focused: false;
 		});
-		frame:exitFocus:bindOwner(handler: local Function(Any is _t){
+		frame:exitFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:saveFocus:focused: false;
 			frame:saveAsFocus:focused: false;
 			frame:openFocus:focused: false;
 			frame:exitFocus:focused: true;
 		});
-		frame:msgSaveFocus:bindOwner(handler: local Function(Any is _t){
+		frame:msgSaveFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:msgSaveFocus:focused: true;
 			frame:msgDiscardFocus:focused: false;
 			frame:msgCancelFocus:focused: false;
 		});
-		frame:msgDiscardFocus:bindOwner(handler: local Function(Any is _t){
+		frame:msgDiscardFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:msgSaveFocus:focused: false;
 			frame:msgDiscardFocus:focused: true;
 			frame:msgCancelFocus:focused: false;
 		});
-		frame:msgCancelFocus:bindOwner(handler: local Function(Any is _t){
+		frame:msgCancelFocus:bindOwner(handler: local Function(Any is target){
 			frame:editorFocus:focused: false;
 			frame:msgSaveFocus:focused: false;
 			frame:msgDiscardFocus:focused: false;
@@ -81,10 +93,10 @@ Class of SpecUnitTest is TestTheoEditor{
 		local String is tmpPath: "/tmp/theo_editor_test_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: "hello\nworld");
 
-		local EditorViewModel is vm: (filePath: tmpPath);
-		local EditorFrame is frame: (vm: vm, onQuit: {});
+		local EditorCoordinator is coord: (filePath: tmpPath);
+		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
-		frame:bindScreen(screen: scr);
+		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: local Function(){});
 		wireEditorFocus(frame: frame);
 
 		local TheoBuffer is buf: (width: 60, height: 14);
@@ -105,8 +117,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		# Type '!' and Tab
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: '!')));
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:TAB)));
-		Assert:areEqualString("!\thello\nworld", vm:content:current());
-		Assert:isTrue(vm:title:current():endsWith(suffix: ' *'));
+		Assert:areEqualString("!\thello\nworld", coord:content():current());
+		Assert:isTrue(coord:title():current():endsWith(suffix: ' *'));
 
 		# Ctrl+M toggles menu focus and back
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'm', ctrl: true)));
@@ -132,7 +144,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		# Enter on Save writes file and clears '*'
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:areEqualString("!\thello\nworld", fileRead(path: tmpPath, default: ''));
-		Assert:areEqualString(tmpPath, vm:title:current());
+		Assert:areEqualString(tmpPath, coord:title():current());
 		Assert:isTrue(frame:editorFocus:focused);
 
 		fileRemove(path: tmpPath);
@@ -141,12 +153,10 @@ Class of SpecUnitTest is TestTheoEditor{
 	Function is testMessagePanelAndFileManagerNavigation(){
 		local String is savePath: "/tmp/theo_fm_save_{{Process:getPid()}}.txt";
 		local Boolean is exited: false;
-		local EditorViewModel is vm: (filePath: '');
-		local EditorFrame is frame: (vm: vm, onQuit: {
-			exited: true;
-		});
+		local EditorCoordinator is coord: (filePath: '');
+		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
-		frame:bindScreen(screen: scr);
+		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: { exited: true; });
 		wireEditorFocus(frame: frame);
 
 		local TheoBuffer is buf: (width: 72, height: 16);
@@ -158,7 +168,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		# Edit buffer and press Ctrl+Q -> MessagePanel appears between editor and bottom bar
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'x')));
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'q', ctrl: true)));
-		Assert:isTrue(vm:messageMode == EditorMessageMode:CONFIRM_QUIT);
+		Assert:isTrue(coord:messageMode == EditorMessageMode:CONFIRM_QUIT);
 		Assert:isTrue(frame:msgSaveFocus:focused);
 
 		buf:clear();
@@ -174,7 +184,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(exited);
 
 		# Cancel message panel and open FileManagerFrame via Ctrl+S on untitled
-		vm:clearMessage();
+		coord:clearMessage();
 		frame:rebuild();
 		frame:editorFocus:requestFocus();
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 's', ctrl: true)));
@@ -192,25 +202,25 @@ Class of SpecUnitTest is TestTheoEditor{
 
 		# Ctrl+F toggles between filename input and file list
 		local FileManagerFrame is fmTop: top as FileManagerFrame;
-		fmTop:listFocus:bindOwner(handler: local Function(Any is _t){
+		fmTop:listFocus:bindOwner(handler: local Function(Any is target){
 			fmTop:listFocus:focused: true;
 			fmTop:inputFocus:focused: false;
 			fmTop:okFocus:focused: false;
 			fmTop:cancelFocus:focused: false;
 		});
-		fmTop:inputFocus:bindOwner(handler: local Function(Any is _t){
+		fmTop:inputFocus:bindOwner(handler: local Function(Any is target){
 			fmTop:listFocus:focused: false;
 			fmTop:inputFocus:focused: true;
 			fmTop:okFocus:focused: false;
 			fmTop:cancelFocus:focused: false;
 		});
-		fmTop:okFocus:bindOwner(handler: local Function(Any is _t){
+		fmTop:okFocus:bindOwner(handler: local Function(Any is target){
 			fmTop:listFocus:focused: false;
 			fmTop:inputFocus:focused: false;
 			fmTop:okFocus:focused: true;
 			fmTop:cancelFocus:focused: false;
 		});
-		fmTop:cancelFocus:bindOwner(handler: local Function(Any is _t){
+		fmTop:cancelFocus:bindOwner(handler: local Function(Any is target){
 			fmTop:listFocus:focused: false;
 			fmTop:inputFocus:focused: false;
 			fmTop:okFocus:focused: false;
@@ -239,7 +249,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(top:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isTrue(scr:stack:length() == 1);
 		Assert:areEqualString('x', fileRead(path: savePath, default: ''));
-		Assert:areEqualString(savePath, vm:title:current());
+		Assert:areEqualString(savePath, coord:title():current());
 		fileRemove(path: savePath);
 	}
 
@@ -254,14 +264,14 @@ Class of SpecUnitTest is TestTheoEditor{
 		fileWrite(path: "{{rootDir}}/beta.txt", content: 'b');
 		fileWrite(path: "{{rootDir}}/Alpha.txt", content: 'a');
 
-		local FileManagerViewModel is fmVm: (
+		local FileManagerCoordinator is fmCoord: (
 			mode: FileDialogMode:OPEN,
 			initialDir: rootDir,
-			onConfirm: local Function(String is _p){},
-			onCancel: {}
+			onConfirm: local Function(String is chosen){},
+			onCancel: local Function(){}
 		);
-		local FileManagerFrame is fm: (vm: fmVm);
-		local [String] is sortedEntries: fm:vm:entries:current();
+		local FileManagerFrame is fm: (coord: fmCoord);
+		local [String] is sortedEntries: fm:coord:entries():current();
 		Assert:areEqualInt(6, sortedEntries:length());
 		Assert:areEqualString('..', sortedEntries:get(index: 0));
 		Assert:areEqualString('AlphaDir/', sortedEntries:get(index: 1));
@@ -292,48 +302,48 @@ Class of SpecUnitTest is TestTheoEditor{
 		local String is tmpPath: "/tmp/theo_open_dirty_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: 'orig');
 
-		local EditorViewModel is vm: (filePath: tmpPath);
-		local EditorFrame is frame: (vm: vm);
+		local EditorCoordinator is coord: (filePath: tmpPath);
+		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
-		frame:bindScreen(screen: scr);
+		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: local Function(){});
 
 		# Clean document: Open goes straight to the file manager.
-		vm:triggerOpen();
+		coord:triggerOpen();
 		Assert:areEqualInt(2, scr:stack:length());
 		scr:pop();
 		Assert:areEqualInt(1, scr:stack:length());
 
 		# Dirty document: Open asks first and opens nothing yet.
-		vm:onTextChanged(nextText: 'edited');
-		vm:triggerOpen();
-		Assert:isTrue(vm:messageMode == EditorMessageMode:CONFIRM_OPEN);
+		coord:onTextChanged(nextText: 'edited');
+		coord:triggerOpen();
+		Assert:isTrue(coord:messageMode == EditorMessageMode:CONFIRM_OPEN);
 		Assert:areEqualInt(1, scr:stack:length());
-		Assert:areEqualString(EditorStrings:PROMPT_UNSAVED_OPEN, vm:messageText:current());
+		Assert:areEqualString(EditorStrings:PROMPT_UNSAVED_OPEN, coord:messageText():current());
 
 		# Cancel keeps the edits and opens nothing.
-		vm:triggerPromptCancel();
-		Assert:isTrue(vm:messageMode == EditorMessageMode:NONE);
+		coord:triggerPromptCancel();
+		Assert:isTrue(coord:messageMode == EditorMessageMode:NONE);
 		Assert:areEqualInt(1, scr:stack:length());
-		Assert:areEqualString('edited', vm:content:current());
+		Assert:areEqualString('edited', coord:content():current());
 
 		# Save writes the file, then opens the file manager.
-		vm:triggerOpen();
-		vm:triggerPromptSave();
+		coord:triggerOpen();
+		coord:triggerPromptSave();
 		Assert:areEqualString('edited', fileRead(path: tmpPath, default: ''));
 		Assert:areEqualInt(2, scr:stack:length());
 		scr:pop();
 
 		# Discard skips the save and opens the file manager.
-		vm:onTextChanged(nextText: 'again');
-		vm:triggerOpen();
-		vm:triggerPromptDiscard();
+		coord:onTextChanged(nextText: 'again');
+		coord:triggerOpen();
+		coord:triggerPromptDiscard();
 		Assert:areEqualString('edited', fileRead(path: tmpPath, default: ''));
 		Assert:areEqualInt(2, scr:stack:length());
 
 		fileRemove(path: tmpPath);
 	}
 
-	Function is testPureModelsAndViewModels(){
+	Function is testPureModelsAndCoordinators(){
 		# Pure EditorDocument model (zero I/O, zero formatting)
 		local EditorDocument is doc: (filePath: 'notes.txt', text: 'initial', dirty: false);
 		Assert:areEqualString('initial', doc:text);
@@ -360,30 +370,30 @@ Class of SpecUnitTest is TestTheoEditor{
 
 		local String is fmDir: "/tmp/theo_fm_vm_{{Process:getPid()}}";
 		Process:execute(command: 'mkdir', args: Array(['-p', fmDir]));
-		local FileManagerViewModel is fmVm: (mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
-		Assert:isTrue(fmVm:isSaveAs());
-		Assert:areEqualString(EditorStrings:LABEL_SAVE, fmVm:actionLabel());
-		Assert:areEqualString(EditorStrings:KEY_SAVE, fmVm:actionKey());
-		Assert:isTrue(fmVm:focus:current() == FileManagerFocus:INPUT);
+		local FileManagerCoordinator is fmCoord: (mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
+		Assert:isTrue(fmCoord:isSaveAs());
+		Assert:areEqualString(EditorStrings:LABEL_SAVE, fmCoord:actionLabel());
+		Assert:areEqualString(EditorStrings:KEY_SAVE, fmCoord:actionKey());
+		Assert:isTrue(fmCoord:focus():current() == FileManagerFocus:INPUT);
 		Process:execute(command: 'rm', args: Array(['-rf', fmDir]));
 
-		# Two-way EnumEmitter focus + hover sync on EditorFrame / EditorViewModel
-		local EditorViewModel is eVm: (filePath: '');
-		local EditorFrame is eFrame: (vm: eVm);
+		# Two-way EnumEmitter focus + hover sync on EditorFrame / EditorCoordinator
+		local EditorCoordinator is eCoord: (filePath: '');
+		local EditorFrame is eFrame: (coord: eCoord);
 		wireEditorFocus(frame: eFrame);
-		Assert:isTrue(eVm:focus:current() == EditorFocus:EDITOR);
-		Assert:isTrue(eVm:hover:current() == EditorFocus:NONE);
-		# View -> VM focus sync
+		Assert:isTrue(eCoord:focus():current() == EditorFocus:EDITOR);
+		Assert:isTrue(eCoord:hoverEmitter:current() == EditorFocus:NONE);
+		# View -> Coordinator focus sync
 		eFrame:openFocus:requestFocus();
-		Assert:isTrue(eVm:focus:current() == EditorFocus:OPEN);
-		# VM -> View focus sync
-		eVm:setFocus(target: EditorFocus:SAVE_AS);
+		Assert:isTrue(eCoord:focus():current() == EditorFocus:OPEN);
+		# Coordinator -> View focus sync
+		eCoord:setFocus(target: EditorFocus:SAVE_AS);
 		Assert:isTrue(eFrame:saveAsFocus:focused);
 		Assert:isFalse(eFrame:openFocus:focused);
 		# Hover sync via FocusTarget
 		eFrame:saveFocus:setHovered(next: true);
-		Assert:isTrue(eVm:hover:current() == EditorFocus:SAVE);
+		Assert:isTrue(eCoord:hoverEmitter:current() == EditorFocus:SAVE);
 		eFrame:saveFocus:setHovered(next: false);
-		Assert:isTrue(eVm:hover:current() == EditorFocus:NONE);
+		Assert:isTrue(eCoord:hoverEmitter:current() == EditorFocus:NONE);
 	}
 }

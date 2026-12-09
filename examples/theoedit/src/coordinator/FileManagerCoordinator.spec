@@ -1,0 +1,224 @@
+#! Package theoedit:coordinator
+#! Coordinator for the theoedit file manager dialog (Open / Save As).
+#! Uses [DirectoryScanner] and [PathTransformer] to transform the pure
+#! [DirectoryListing] model for [IFileManagerCoordinator].
+
+## Implements [IFileManagerCoordinator] to drive [FileManagerFrame].
+Class of IFileManagerCoordinator is FileManagerCoordinator{
+	replace [String] is namespace: ['theoedit', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'signal', [EnumEmitter, ListEmitter, TextEmitter]],
+		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
+		['theoedit', 'model', DirectoryListing],
+		['theoedit', 'util', [DirectoryScanner, EditorStrings, FileDialogMode, FileManagerFocus, PathTransformer]]
+	];
+
+	DirectoryScanner is scanner: ();
+	PathTransformer is paths: ();
+	DirectoryListing is listing: ();
+	FileDialogMode is mode: FileDialogMode:OPEN;
+	String is curDir: '.';
+	TextEmitter is fileNameEmitter: (initial: '');
+	ListEmitter of String is entriesEmitter: ();
+	TextEmitter is headerTitleEmitter: (initial: EditorStrings:FILE_MANAGER_TITLE);
+	EnumEmitter of FileManagerFocus is focusEmitter: (initial: FileManagerFocus:LIST);
+	EnumEmitter of FileManagerFocus is hoverEmitter: (initial: FileManagerFocus:NONE);
+	Function(String) is onConfirm: local Function(String is chosenPath){};
+	Function() is onCancel: local Function(){};
+
+	## Initializes the file manager coordinator in [mode] starting at [initialDir].
+	##
+	## @param mode: Dialog mode (`OPEN` or `SAVE_AS`).
+	## @param initialDir: Initial directory path to scan.
+	## @param initialName: Initial filename pre-populated in Save As mode.
+	## @param onConfirm: Callback invoked with the resolved target file path.
+	## @param onCancel: Callback invoked when the dialog is cancelled.
+	replace Function is init(
+		FileDialogMode is mode: FileDialogMode:OPEN,
+		String is initialDir: '.',
+		String is initialName: '',
+		Function(String) is onConfirm: local Function(String is chosenPath){},
+		Function() is onCancel: local Function(){}
+	){
+		:mode: mode;
+		fileNameEmitter:emit(value: initialName);
+		:onConfirm: onConfirm;
+		:onCancel: onCancel;
+		if { isSaveAs() } then {
+			focusEmitter:emit(value: FileManagerFocus:INPUT);
+		}
+		navigateTo(nextDir: initialDir);
+	}
+
+	## Returns `true` when operating in Save As mode.
+	##
+	## @return: Save As mode flag.
+	replace Function of Boolean is isSaveAs(){ mode == FileDialogMode:SAVE_AS }
+
+	## Returns the primary confirm button label (`Save` or `Open`).
+	##
+	## @return: Button label string.
+	replace Function of String is actionLabel(){
+		if { isSaveAs() } then { return EditorStrings:LABEL_SAVE; }
+		return EditorStrings:LABEL_OPEN;
+	}
+
+	## Returns the shortcut key character for the primary confirm button.
+	##
+	## @return: Shortcut key string.
+	replace Function of String is actionKey(){
+		if { isSaveAs() } then { return EditorStrings:KEY_SAVE; }
+		return EditorStrings:KEY_OPEN;
+	}
+
+	## Returns the reactive filename input emitter.
+	##
+	## @return: Filename [TextEmitter].
+	replace Function of TextEmitter is fileName(){ fileNameEmitter }
+
+	## Returns the reactive directory-entries list emitter.
+	##
+	## @return: Directory entries [ListEmitter].
+	replace Function of ListEmitter of String is entries(){ entriesEmitter }
+
+	## Returns the reactive header title emitter.
+	##
+	## @return: Header title [TextEmitter].
+	replace Function of TextEmitter is headerTitle(){ headerTitleEmitter }
+
+	## Returns the reactive focus emitter for file manager controls.
+	##
+	## @return: Focus [EnumEmitter].
+	replace Function of EnumEmitter of FileManagerFocus is focus(){ focusEmitter }
+
+	## Scans [nextDir] and updates [entriesEmitter] and [headerTitleEmitter].
+	##
+	## @param nextDir: Directory path to scan.
+	Function is navigateTo(String is nextDir){
+		listing: scanner:scan(dir: nextDir);
+		curDir: listing:dir;
+		local [String] is nextEntries: [];
+		listing:entries:each(action: local Function(String is item){
+			nextEntries:push(item: item);
+		});
+		entriesEmitter:emit(value: nextEntries);
+		headerTitleEmitter:emit(value: EditorStrings:fileManagerTitle(dir: curDir));
+	}
+
+	## Activates a directory or file [entry] from the listing.
+	##
+	## @param entry: Selected list entry string.
+	replace Function is activateEntry(String is entry){
+		if { entry == '..' } then {
+			navigateTo(nextDir: paths:parentDir(dir: curDir));
+			return;
+		}
+		if { entry:endsWith(suffix: '/') } then {
+			navigateTo(nextDir: paths:childDir(dir: curDir, entry: entry));
+			return;
+		}
+		fileNameEmitter:emit(value: entry);
+		confirm(typedName: entry);
+	}
+
+	## Updates the filename input when a non-directory [entry] is highlighted.
+	##
+	## @param entry: Highlighted list entry string.
+	replace Function is selectEntry(String is entry){
+		if { !paths:isDirectoryEntry(entry: entry) } then {
+			fileNameEmitter:emit(value: entry);
+		}
+	}
+
+	## Updates the pending filename from [typedName].
+	##
+	## @param typedName: Current text input value.
+	replace Function is onNameChanged(String is typedName){
+		fileNameEmitter:emit(value: typedName);
+	}
+
+	## Confirms the file dialog with the current [fileNameEmitter] value.
+	replace Function is confirmCurrent(){
+		confirm(typedName: fileNameEmitter:current());
+	}
+
+	## Confirms the file dialog with [typedName].
+	##
+	## @param typedName: Filename or path to confirm.
+	replace Function is confirm(String is typedName){
+		local String is full: paths:resolveTargetPath(dir: curDir, typedName: typedName);
+		if { full == '' } then { return; }
+		onConfirm(full);
+	}
+
+	## Cancels and dismisses the file dialog.
+	replace Function is cancel(){
+		onCancel();
+	}
+
+	## Updates the active focus target to [target].
+	##
+	## @param target: Target [FileManagerFocus] control.
+	replace Function is setFocus(FileManagerFocus is target){
+		if { focusEmitter:current() != target } then {
+			focusEmitter:emit(value: target);
+		}
+	}
+
+	## Updates hover state for [target].
+	##
+	## @param target: Hovered [FileManagerFocus] control.
+	## @param isHovered: `true` when pointer entered, `false` when exited.
+	replace Function is setHover(FileManagerFocus is target, Boolean is isHovered){
+		if { isHovered } then {
+			if { hoverEmitter:current() != target } then {
+				hoverEmitter:emit(value: target);
+			}
+			return;
+		}
+		if { hoverEmitter:current() == target } then {
+			hoverEmitter:emit(value: FileManagerFocus:NONE);
+		}
+	}
+
+	## Handles `Esc` key press in the file manager.
+	replace Function is handleEscKey(){
+		cancel();
+	}
+
+	## Cycles focus between the directory/input area and action buttons.
+	replace Function is handleMenuKey(){
+		local FileManagerFocus is cur: focusEmitter:current();
+		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
+			if { isSaveAs() } then {
+				focusEmitter:emit(value: FileManagerFocus:INPUT);
+			} else {
+				focusEmitter:emit(value: FileManagerFocus:LIST);
+			}
+			return;
+		}
+		focusEmitter:emit(value: FileManagerFocus:OK);
+	}
+
+	## Toggles focus between the directory list and filename input.
+	replace Function is handleFocusToggleKey(){
+		if { focusEmitter:current() == FileManagerFocus:LIST } then {
+			focusEmitter:emit(value: FileManagerFocus:INPUT);
+		} else {
+			focusEmitter:emit(value: FileManagerFocus:LIST);
+		}
+	}
+
+	## Moves focus up from action buttons to the filename input when applicable.
+	##
+	## @return: `true` if focus changed.
+	replace Function of Boolean is handleUpFromActions(){
+		local FileManagerFocus is cur: focusEmitter:current();
+		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
+			focusEmitter:emit(value: FileManagerFocus:INPUT);
+			return true;
+		}
+		return false;
+	}
+}
