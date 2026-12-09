@@ -1,26 +1,41 @@
 #! Package suitshape3d
-#! Composition root for SuitShape3D (wires Model -> ViewModel -> View -> SuitApp).
+#! Composition root for SuitShape3D (wires Model -> Coordinator -> View -> SuitApp).
 
+## Entry point wiring CLI metadata, [Shape3DModel], [Shape3DCoordinator], [Shape3DView], and [SuitApp].
 Class is SuitShape3D{
 	replace [String] is namespace: ['suitshape3d'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Map],
 		['base', 'cli', Cli],
+		['base', 'struct', Map],
+		['base', 'suit', SuitApp],
+		['suitshape3d', 'coordinator', Shape3DCoordinator],
 		['suitshape3d', 'model', Shape3DModel],
-		['suitshape3d', 'viewmodel', Shape3DViewModel],
+		['suitshape3d', 'util', Shape3DConstants],
 		['suitshape3d', 'view', Shape3DView]
 	];
 
+	## Parses CLI flags, builds [Shape3DCoordinator] and [Shape3DView], and runs [SuitApp].
+	##
+	## @param args: Raw process argument map (parsed via [Cli]).
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
 
-		local String is name: if({ cli:appName != '' }, { cli:appName }, { 'SuitShape3D' });
-		local String is ver: if({ cli:appVersion != '' }, { cli:appVersion }, { '0.1.0' });
-		local String is desc: if({ cli:appDescription != '' }, { cli:appDescription }, { 'Minimal Vulkan 3D spinning cube example using Suit, Mold, and Scrap' });
+		local String is name: if({ cli:appName != '' }, { cli:appName }, { Shape3DConstants:DEFAULT_APP_NAME });
+		local String is ver: if({ cli:appVersion != '' }, { cli:appVersion }, { Shape3DConstants:DEFAULT_VERSION });
+		local String is desc: if({ cli:appDescription != '' }, { cli:appDescription }, { Shape3DConstants:DEFAULT_DESCRIPTION });
 
 		local Shape3DModel is model: (appName: name, version: ver, description: desc);
-		local Shape3DViewModel is vm: (model: model);
-		Shape3DView():build(vm: vm):run();
+		local Shape3DCoordinator is coord: (model: model);
+		SuitApp(
+			title: model:appName,
+			width: Shape3DConstants:WINDOW_WIDTH_PX,
+			height: Shape3DConstants:WINDOW_HEIGHT_PX,
+			minWidth: Shape3DConstants:WINDOW_MIN_WIDTH_PX,
+			minHeight: Shape3DConstants:WINDOW_MIN_HEIGHT_PX,
+			targetFps: coord:targetFps():current()
+		):setRootView(
+			view: Shape3DView(coord: coord)
+		):run();
 	}
 }

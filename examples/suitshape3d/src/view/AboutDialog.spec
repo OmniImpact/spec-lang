@@ -1,6 +1,7 @@
 #! Package suitshape3d:view
-#! Pure composable About dialog bound to [Shape3DViewModel].
+#! Pure composable About dialog bound to [IShape3DCoordinator].
 
+## Builds the modal About dialog for SuitShape3D.
 Class of SuitView is AboutDialog{
 	replace [String] is namespace: ['suitshape3d', 'view'];
 
@@ -9,24 +10,30 @@ Class of SuitView is AboutDialog{
 		['base', 'suit', Theme],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', Dialog],
-		['suitshape3d', 'viewmodel', Shape3DViewModel]
+		['suitshape3d', 'coordinator', 'interfaces', IShape3DCoordinator],
+		['suitshape3d', 'util', Shape3DConstants]
 	];
 
-	held Function of Dialog is build(Shape3DViewModel is vm, Theme is theme){
+	## Constructs the About [Dialog] bound to [coord] and styled with [theme].
+	##
+	## @param coord: Coordinator interface supplying app metadata and [aboutOpen] emitter.
+	## @param theme: Active [Theme].
+	## @return: Configured [Dialog] instance.
+	held Function of Dialog is build(IShape3DCoordinator is coord, Theme is theme){
 		Dialog(
-			title: "About {{vm:model:appName}}",
-			open: vm:aboutOpen,
+			title: "About {{coord:appName()}}",
+			open: coord:aboutOpen(),
 			theme: theme,
-			widthPt: 440.0,
-			heightPt: 160.0,
+			widthPt: Shape3DConstants:ABOUT_WIDTH_PT,
+			heightPt: Shape3DConstants:ABOUT_HEIGHT_PT,
 			content: Padding(
-				all: 18.0,
+				all: Shape3DConstants:ABOUT_PAD_PT,
 				child: Center(
 					child: Column(
-						gapPt: 10.0,
+						gapPt: Shape3DConstants:ABOUT_GAP_PT,
 						children: Array([
-							Center(child: Label(text: vm:versionLabel(), sizeMultiplier: 1.15, bold: true)),
-							Center(child: Label(text: vm:model:description, wrap: true, maxWidthPt: 360.0, muted: true))
+							Center(child: Label(text: coord:versionLabel(), sizeMultiplier: Shape3DConstants:ABOUT_TITLE_SCALE, bold: true)),
+							Center(child: Label(text: coord:appDescription(), wrap: true, maxWidthPt: Shape3DConstants:ABOUT_DESC_MAX_WIDTH_PT, muted: true))
 						])
 					)
 				)
