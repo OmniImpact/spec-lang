@@ -6,49 +6,75 @@ Class is PiTelemetry{
 	replace [String] is namespace: ['cleopi', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Process()]
+		['base', 'sys', as Process()],
+		['cleopi', 'util', CleoPiConstants]
 	];
 
-	local Int is SLOT_SAMPLES: 0;
-	local Int is SLOT_HITS: 1;
-	local Int is SLOT_COORDS_BASE: 2;
-	local Int is SLOT_ACTIVE_BASE: 100;
-
 	## Resets all counters and initializes [threads] worker slots to centered idle state.
+	##
+	## @param threads: Number of worker threads to initialize.
 	Function is reset(Int is threads){
-		atomicPut(slot: SLOT_SAMPLES, value: 0);
-		atomicPut(slot: SLOT_HITS, value: 0);
+		atomicPut(slot: CleoPiConstants:SLOT_SAMPLES, value: 0);
+		atomicPut(slot: CleoPiConstants:SLOT_HITS, value: 0);
 		times threads { (Int is wi)
-			atomicPut(slot: SLOT_COORDS_BASE + wi * 2, value: 500);
-			atomicPut(slot: SLOT_COORDS_BASE + wi * 2 + 1, value: 500);
-			atomicPut(slot: SLOT_ACTIVE_BASE + wi, value: 0);
+			atomicPut(slot: CleoPiConstants:SLOT_COORDS_BASE + wi * 2, value: CleoPiConstants:IDLE_COORD);
+			atomicPut(slot: CleoPiConstants:SLOT_COORDS_BASE + wi * 2 + 1, value: CleoPiConstants:IDLE_COORD);
+			atomicPut(slot: CleoPiConstants:SLOT_ACTIVE_BASE + wi, value: 0);
 		}
 	}
 
 	## Atomically adds a completed batch's [batchSamples] and [batchHits] to the global totals.
+	##
+	## @param batchSamples: Number of samples completed in the batch.
+	## @param batchHits: Number of unit-circle hits in the batch.
 	Function is recordBatch(Int is batchSamples, Int is batchHits){
-		atomicAdd(slot: SLOT_SAMPLES, value: batchSamples);
-		atomicAdd(slot: SLOT_HITS, value: batchHits);
+		atomicAdd(slot: CleoPiConstants:SLOT_SAMPLES, value: batchSamples);
+		atomicAdd(slot: CleoPiConstants:SLOT_HITS, value: batchHits);
 	}
 
 	## Updates the normalized `[0, 1000)` position of [threadIndex].
+	##
+	## @param threadIndex: Zero-based worker thread index.
+	## @param x: Normalized X coordinate in `[0, 1000)`.
+	## @param y: Normalized Y coordinate in `[0, 1000)`.
 	Function is setWorkerPos(Int is threadIndex, Int is x, Int is y){
-		atomicPut(slot: SLOT_COORDS_BASE + threadIndex * 2, value: x);
-		atomicPut(slot: SLOT_COORDS_BASE + threadIndex * 2 + 1, value: y);
+		atomicPut(slot: CleoPiConstants:SLOT_COORDS_BASE + threadIndex * 2, value: x);
+		atomicPut(slot: CleoPiConstants:SLOT_COORDS_BASE + threadIndex * 2 + 1, value: y);
 	}
 
 	## Marks [threadIndex] as active (`1`) or idle (`0`).
+	##
+	## @param threadIndex: Zero-based worker thread index.
+	## @param active: `true` while the worker is executing, `false` when finished.
 	Function is setWorkerActive(Int is threadIndex, Boolean is active){
-		atomicPut(slot: SLOT_ACTIVE_BASE + threadIndex, value: if({ active }, { 1 }, { 0 }));
+		atomicPut(slot: CleoPiConstants:SLOT_ACTIVE_BASE + threadIndex, value: if({ active }, { 1 }, { 0 }));
 	}
 
-	Function of Int is samples(){ atomicGet(slot: SLOT_SAMPLES) }
+	## Returns the total sample count recorded across all workers.
+	##
+	## @return: Atomic sample count.
+	Function of Int is samples(){ atomicGet(slot: CleoPiConstants:SLOT_SAMPLES) }
 
-	Function of Int is hits(){ atomicGet(slot: SLOT_HITS) }
+	## Returns the total unit-circle hit count recorded across all workers.
+	##
+	## @return: Atomic hit count.
+	Function of Int is hits(){ atomicGet(slot: CleoPiConstants:SLOT_HITS) }
 
-	Function of Int is workerX(Int is threadIndex){ atomicGet(slot: SLOT_COORDS_BASE + threadIndex * 2) }
+	## Returns the last recorded normalized X coordinate for [threadIndex].
+	##
+	## @param threadIndex: Zero-based worker thread index.
+	## @return: Normalized X coordinate in `[0, 1000)`.
+	Function of Int is workerX(Int is threadIndex){ atomicGet(slot: CleoPiConstants:SLOT_COORDS_BASE + threadIndex * 2) }
 
-	Function of Int is workerY(Int is threadIndex){ atomicGet(slot: SLOT_COORDS_BASE + threadIndex * 2 + 1) }
+	## Returns the last recorded normalized Y coordinate for [threadIndex].
+	##
+	## @param threadIndex: Zero-based worker thread index.
+	## @return: Normalized Y coordinate in `[0, 1000)`.
+	Function of Int is workerY(Int is threadIndex){ atomicGet(slot: CleoPiConstants:SLOT_COORDS_BASE + threadIndex * 2 + 1) }
 
-	Function of Boolean is isWorkerActive(Int is threadIndex){ atomicGet(slot: SLOT_ACTIVE_BASE + threadIndex) != 0 }
+	## Returns `true` when [threadIndex] is currently marked active.
+	##
+	## @param threadIndex: Zero-based worker thread index.
+	## @return: Worker active flag.
+	Function of Boolean is isWorkerActive(Int is threadIndex){ atomicGet(slot: CleoPiConstants:SLOT_ACTIVE_BASE + threadIndex) != 0 }
 }

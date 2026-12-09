@@ -1,6 +1,7 @@
 #! Package cleodbg:coordinator
 #! CIMV Coordinator driving [DapClient] and preparing formatted snapshot lines for [CleoDbgView].
 
+## CIMV Coordinator driving [DapClient] and formatting snapshot lines for [ICleoDbgCoordinator].
 Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	replace [String] is namespace: ['cleodbg', 'coordinator'];
 
@@ -24,6 +25,15 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	Array of String is outLines: Array([CleoDbgConstants:EMPTY_OUTPUT]);
 
 	## Starts a DAP debugging session for [program] with optional breakpoints and [targetArgs].
+	##
+	## @param program: Path to the debug-enabled binary (`--debug`).
+	## @param targetArgs: Arguments forwarded to the debugged process.
+	## @param lineBreaks: Source breakpoints formatted as `file:line`.
+	## @param fnBreaks: Function or symbol names to break on.
+	## @param stopAtEntry: When `true`, pauses at program entry before `main`.
+	## @param timeoutMs: Stop-event wait timeout in milliseconds.
+	## @param gdbPath: Optional override path for the DAP adapter binary.
+	## @return: `true` if the DAP session initialized and launched successfully.
 	Function of Boolean is startSession(
 		String is program,
 		Array of String is targetArgs,
@@ -55,6 +65,10 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		return true;
 	}
 
+	## Returns the index of the last `:` in [s], or `-1` when absent.
+	##
+	## @param s: Breakpoint specification string.
+	## @return: Zero-based index of the last colon, or `-1`.
 	local Function of Int is lastColonIndex(String is s){
 		local Int is last: -1;
 		times s:length() { (Int is idx)
@@ -63,6 +77,10 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		return last;
 	}
 
+	## Parses and registers [lineBreaks] (`file:line`) and [fnBreaks] on [client].
+	##
+	## @param lineBreaks: Source line breakpoint specifications.
+	## @param fnBreaks: Function/symbol breakpoint names.
 	local Function is applyBreakpoints(Array of String is lineBreaks, Array of String is fnBreaks){
 		local Map of Array of Int is bpMap: Map();
 		times lineBreaks:length() { (Int is i)
@@ -87,6 +105,9 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		}
 	}
 
+	## Updates status, stack, locals, and output lines from a DAP stop/exit event [ev].
+	##
+	## @param ev: Stop event returned by `DapClient:waitForStop`.
 	local Function is refreshAfterStop(DapStopEvent is ev){
 		if { ev:exited } then {
 			statusText: "EXITED  reason={{ev:reason}}  code={{ev:exitCode}}";
@@ -105,6 +126,7 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		refreshOutputLines();
 	}
 
+	## Queries stack frames and local variables for [activeThreadId] and formats display lines.
 	local Function is refreshFramesAndLocals(){
 		local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
 		local Array of String is nextBt: Array();
@@ -138,6 +160,7 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		locLines: nextLoc;
 	}
 
+	## Splits captured target output into display lines with an empty-state fallback.
 	local Function is refreshOutputLines(){
 		local Array of String is lines: Array();
 		if { client:lastOutput != '' } then {
@@ -152,14 +175,44 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		outLines: lines;
 	}
 
+	## Returns the formatted session title including [programPath].
+	##
+	## @return: Session title string.
 	replace Function of String is sessionTitle(){ "cleodbg · {{programPath}}" }
+
+	## Returns the current stop/exit status summary.
+	##
+	## @return: Status summary string.
 	replace Function of String is statusSummary(){ statusText }
+
+	## Returns the formatted backtrace lines.
+	##
+	## @return: Array of backtrace lines.
 	replace Function of Array of String is backtraceLines(){ btLines }
+
+	## Returns the formatted local variable lines.
+	##
+	## @return: Array of local variable lines.
 	replace Function of Array of String is localLines(){ locLines }
+
+	## Returns the captured target output lines.
+	##
+	## @return: Array of output lines.
 	replace Function of Array of String is outputLines(){ outLines }
+
+	## Returns the result string from the last executed command.
+	##
+	## @return: Last command output string.
 	replace Function of String is lastCommandResult(){ cmdResult }
+
+	## Returns `true` when the debugging session has ended.
+	##
+	## @return: Session completion flag.
 	replace Function of Boolean is isFinished(){ finished }
 
+	## Executes one interactive debugger command (`c`, `n`, `s`, `o`, `frame <n>`, `p <expr>`, `q`).
+	##
+	## @param rawCmd: Raw command string entered at the prompt.
 	replace Function is runCommand(String is rawCmd){
 		local String is cmd: rawCmd:trim();
 		match [
@@ -195,6 +248,10 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	}
 
 	## Runs the interactive debugger loop using boundary callbacks [onRender], [onReadLine], and [onOutput].
+	##
+	## @param onRender: Callback invoked to render the updated Cleo snapshot after a command.
+	## @param onReadLine: Callback invoked to read the next command line from the user.
+	## @param onOutput: Callback invoked when [runCommand] produces a non-empty response line.
 	Function is runInteractive(Function() is onRender, Function of String() is onReadLine, Function(String) is onOutput){
 		while { !finished } {
 			runCommand(rawCmd: onReadLine());

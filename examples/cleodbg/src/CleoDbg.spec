@@ -1,6 +1,7 @@
 #! Package cleodbg
 #! Composition root for CleoDbg: Cleo rich-terminal CIMV frontend over [base:tooling:debug].
 
+## Entry point wiring CLI argument parsing, [CleoDbgCoordinator], and [CleoDbgView].
 Class is CleoDbg{
 	replace [String] is namespace: ['cleodbg'];
 
@@ -13,6 +14,10 @@ Class is CleoDbg{
 		['cleodbg', 'view', CleoDbgView]
 	];
 
+	## Parses CLI flags, starts a DAP debugging session, renders the initial snapshot,
+	## and enters the interactive REPL unless `--batch` is set.
+	##
+	## @param _args: Raw process argument map (parsed via [Cli]).
 	replace Function is init(Map of String is _args){
 		local Cli is cli: Cli():parseOrExit();
 		local Array of String is pos: cli:positionals();

@@ -1,6 +1,7 @@
 #! Package cleodbg:view
 #! Pure CIMV Cleo view rendering framed debugger sections from [ICleoDbgCoordinator].
 
+## Renders framed Cleo terminal snapshots and handles console prompt/message I/O for [ICleoDbgCoordinator].
 Class is CleoDbgView{
 	replace [String] is namespace: ['cleodbg', 'view'];
 
@@ -15,6 +16,9 @@ Class is CleoDbgView{
 
 	ICleoDbgCoordinator is coord;
 
+	## Initializes the view with its hoisted [ICleoDbgCoordinator] interface.
+	##
+	## @param coord: Coordinator contract supplying snapshot lines and command handling.
 	replace Function is init(ICleoDbgCoordinator is coord){
 		:coord: coord;
 	}
@@ -47,6 +51,8 @@ Class is CleoDbgView{
 	}
 
 	## Prompts for one interactive debugger command, returning `'q'` on EOF.
+	##
+	## @return: Command line entered by the user, or `'q'` when stdin reaches EOF.
 	Function of String is promptCommand(){
 		Output:consOut(text: CleoDbgConstants:REPL_PROMPT);
 		local String is line: 'q';
@@ -55,10 +61,18 @@ Class is CleoDbgView{
 	}
 
 	## Prints a command response line to stdout.
+	##
+	## @param text: Message text to display.
 	Function is renderMessage(String is text){
 		Output:line(text);
 	}
 
+	## Appends a titled [CleoSection] populated with [lines] colored with ANSI code [fg].
+	##
+	## @param ui: Target [Cleo] layout instance.
+	## @param title: Section header title.
+	## @param lines: Pre-formatted display lines to render.
+	## @param fg: ANSI 256-color foreground code.
 	local Function is addLinesSection(Cleo is ui, String is title, Array of String is lines, Int is fg){
 		local CleoSection is sec: ui:addSection(
 			title: title,
