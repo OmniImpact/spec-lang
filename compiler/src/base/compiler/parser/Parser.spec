@@ -20,7 +20,7 @@ Class is Parser{
 		['base', 'compiler', [Error, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Reflection()],
-		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar, InfixRegistry, InfixSignature]],
+		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, InfixRegistry, InfixSignature]],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'struct', Array],
@@ -525,8 +525,15 @@ Class is Parser{
 	## so the header is recognized by its canonical class name.
 	##
 	## @return: true when the next tokens begin a class declaration.
+	local Function of Boolean is looksLikeFieldDecl(){
+		if { :peekAhead(offset: 1):getValue() != Keyword:IS:value() } then { return false; }
+		local String is afterName: :peekAhead(offset: 3):getValue();
+		return afterName == Punctuation:ASSIGN:value() || afterName == Punctuation:TERMINATOR:value();
+	}
+
 	Function of Boolean is atClassHeader(){
 		if { :peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
+		if { :looksLikeFieldDecl() } then { return false; }
 		local String is v: :peek():getValue();
 		if { v == names:classHeader() } then { return true; }
 		return plugins:isDeclHeader(tok: v);
@@ -819,15 +826,12 @@ Class is Parser{
 			:advance();
 		}
 
-		# every enum desugars to the class model —
-		# value enums to held variants + the synthesized contract methods;
-		# tagged enums to nested subclasses with real payload fields (the
-		# desugar branches on the variant shapes).
-		local EnumDesugar is ds: ();
+		# Enum desugaring is performed by the registered plugin (e.g. SpecObjPlugin).
 		local ClassInfo is dc: (name: name, baseClass: names:enumHeader(), members: members);
+		dc:declKind: names:enumHeader();
 		dc:setTypeParams(params: enumTypeParams);
 		dc:setTypeParamDefaults(defaults: enumTypeParamDefaults);
-		local ClassInfo is desugared: ds:desugar(c: dc, backingType: backingType);
+		local ClassInfo is desugared: plugins:desugarEnum(cls: dc, backingType: backingType);
 		members: desugared:members;
 
 		local ClassInfo is c: (name: name, baseClass: names:enumHeader(), members: members);

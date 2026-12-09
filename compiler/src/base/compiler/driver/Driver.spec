@@ -19,6 +19,7 @@ Class is Driver{
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
 		['base', 'compiler', 'ir', IrModule],
@@ -154,6 +155,10 @@ Class is Driver{
 		builtUsesAudio: false;
 		builtUsesWindow: false;
 		builtFailed: false;
+
+		if { plugins:isEmpty() } then {
+			plugins:register(plugin: SpecObjPlugin());
+		}
 
 		# 1. Multi-file module loading and dependency resolution.
 		local Int is loadT0: Process:clockMs();

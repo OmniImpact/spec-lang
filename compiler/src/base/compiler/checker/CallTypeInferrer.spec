@@ -1002,7 +1002,7 @@ Class is CallTypeInferrer{
 				tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
 			}
 			if { !tc:plugins:isEmpty() } then {
-				local ClassInfo is initCls: tc:findClass(name: initBaseName);
+				local ClassInfo is initCls: tc:findClass(name: tc:parseSemType(s: targetType):baseName());
 				if { initCls:name != '' } then {
 					tc:plugins:checkInstantiate(cls: initCls, site: 'construct', ctx: tc:pluginContext());
 				}

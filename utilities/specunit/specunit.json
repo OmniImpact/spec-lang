@@ -6,6 +6,7 @@
     "src",
     "../../stdlib/src",
     "../../compiler/src",
+    "../../plugins/specobj/src",
     "../../tooling/src"
   ],
   "output": "../../bin/specunit",

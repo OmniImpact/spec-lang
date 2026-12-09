@@ -845,6 +845,10 @@ Class is SpecUnit{
 			if { fileExists(path: bundledCompiler) } then {
 				out: out . ' -s "' . bundledCompiler . '"';
 			}
+			local String is bundledSpecObj: exeDir . '/../plugins/specobj/src';
+			if { fileExists(path: bundledSpecObj) } then {
+				out: out . ' -s "' . bundledSpecObj . '"';
+			}
 			local String is bundledStdlib: exeDir . '/../stdlib/src';
 			if { fileExists(path: bundledStdlib) } then {
 				out: out . ' -s "' . bundledStdlib . '"';

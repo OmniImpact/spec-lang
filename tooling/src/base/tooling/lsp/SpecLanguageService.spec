@@ -20,6 +20,8 @@ Class is SpecLanguageService{
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'parser', Parser],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', JsonError],
 		['base', 'data', as Json()],
@@ -89,6 +91,7 @@ Class is SpecLanguageService{
 		if { workspaceRoot != '' } then {
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/stdlib/src");
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/compiler/src");
+			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/plugins/specobj/src");
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/tooling/src");
 			addDirIfExists(loader: loader, dirPath: "{{workspaceRoot}}/utilities/specunit/src");
 		}
@@ -96,6 +99,7 @@ Class is SpecLanguageService{
 		if { exeDir != '' } then {
 			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../stdlib/src");
 			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../compiler/src");
+			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../plugins/specobj/src");
 			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../tooling/src");
 			addDirIfExists(loader: loader, dirPath: "{{exeDir}}/../utilities/specunit/src");
 		}
@@ -166,11 +170,18 @@ Class is SpecLanguageService{
 		return diags;
 	}
 
+	local Function of PluginRegistry is defaultPlugins(){
+		local PluginRegistry is reg: ();
+		reg:register(plugin: SpecObjPlugin());
+		return reg;
+	}
+
 	## Runs fast `Lexer` + `Parser` syntax analysis on in-memory [text].
 	Function of Array of String is analyzeSyntaxOnly(String is text){
 		local Array of String is diags: Array();
 		local Lexer is lx: (source: text);
 		local Parser is p: (tokens: lx:tokenize());
+		p:setPlugins(plugins: defaultPlugins());
 		if { lx:hasErrors() } then {
 			local [Error] is lErrs: lx:getErrors();
 			times lErrs:length() { (Int is lei)

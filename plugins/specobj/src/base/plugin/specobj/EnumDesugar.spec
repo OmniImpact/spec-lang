@@ -1,4 +1,4 @@
-#! Package base:compiler:parser
+#! Package base:plugin:specobj
 #! Desugars a VALUE enum (variants without payloads) into the class
 #! model: the variants become HELD members holding
 #! enum instances constructed with their tags, the backing value rides
@@ -10,7 +10,7 @@
 #! field-reader name/ordinal replace the root's reflective scan.
 
 Class is EnumDesugar{
-	replace [String] is namespace: ['base', 'compiler', 'parser'];
+	replace [String] is namespace: ['base', 'plugin', 'specobj'];
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Type, Parameter, Expression, CallData, Statement, NamedArg]]

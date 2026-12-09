@@ -7,7 +7,8 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'compiler', 'lexer', [Lexer, Token]],
-		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander, EnumDesugar]],
+		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
+		['base', 'plugin', 'specobj', EnumDesugar],
 		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type]],
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],

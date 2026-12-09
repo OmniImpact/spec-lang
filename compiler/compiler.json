@@ -5,7 +5,8 @@
   "source": "src/base/compiler/driver/Driver.spec",
   "sourceDirs": [
     "src",
-    "../stdlib/src"
+    "../stdlib/src",
+    "../plugins/specobj/src"
   ],
   "output": "../bin/spec",
   "flags": [

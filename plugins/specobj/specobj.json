@@ -1,0 +1,17 @@
+{
+  "name": "specobj",
+  "version": "0.1.0",
+  "description": "Standard OOP compiler plugin for Spec (Any, Object, Class, Partial, Interface, Enum)",
+  "pluginClass": "base:plugin:specobj:SpecObjPlugin",
+  "sourceDirs": [
+    "src",
+    "../../compiler/src",
+    "../../stdlib/src"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

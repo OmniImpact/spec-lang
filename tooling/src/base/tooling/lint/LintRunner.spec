@@ -7,6 +7,8 @@ Class is LintRunner{
 	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', Parser],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, ProgramNode]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', Error],
@@ -69,11 +71,18 @@ Class is LintRunner{
 		}
 	}
 
+	local Function of PluginRegistry is defaultPlugins(){
+		local PluginRegistry is reg: ();
+		reg:register(plugin: SpecObjPlugin());
+		return reg;
+	}
+
 	local Function is registerInfixFromFile(Parser is parser, String is sibPath){
 		local String is sibSrc: fileRead(path: sibPath, default: '');
 		if { !sibSrc:contains(needle: 'as Function') } then { return; }
 		local Lexer is sibLex: (source: sibSrc);
 		local Parser is sibParser: (tokens: []);
+		sibParser:setPlugins(plugins: defaultPlugins());
 		sibParser:setLexer(lexer: sibLex);
 		sibParser:setSourceFile(file: sibPath);
 		local ProgramNode is sibProg: sibParser:parseProgram();
@@ -115,6 +124,7 @@ Class is LintRunner{
 		local String is source: fileRead(path: path, default: '');
 		local Lexer is lexer: (source: source);
 		local Parser is parser: (tokens: []);
+		parser:setPlugins(plugins: defaultPlugins());
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		registerSiblingInfix(parser: parser, path: path, source: source);
@@ -169,6 +179,7 @@ Class is LintRunner{
 		);
 		local Lexer is lexer: (source: source);
 		local Parser is parser: (tokens: []);
+		parser:setPlugins(plugins: defaultPlugins());
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: path);
 		local ProgramNode is program: parser:parseProgram();
