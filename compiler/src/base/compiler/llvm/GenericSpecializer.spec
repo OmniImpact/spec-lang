@@ -71,6 +71,7 @@ Class is GenericSpecializer{
 			cps:push(item: :cloneType(t: t:params:get(index: i)));
 		}
 		local Type is out: :makeType(name: t:name, params: cps);
+		out:kind: t:kind;
 		if { t:hasFnParams } then {
 			local [Type] is cfp: [];
 			times t:fnParams:length() { (Int is fi)
@@ -83,6 +84,15 @@ Class is GenericSpecializer{
 	}
 
 	Function of String is typeToSymbolSegment(Type is t){
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return "RO_{{typeToSymbolSegment(t: t:params:get(index: 0))}}";
+		}
+		if { t:isQueue() && t:params:length() >= 1 } then {
+			return "Q_{{typeToSymbolSegment(t: t:params:get(index: 0))}}";
+		}
+		if { t:isAtomic() && t:params:length() >= 1 } then {
+			return "AT_{{typeToSymbolSegment(t: t:params:get(index: 0))}}";
+		}
 		local Array of String is parts: Array([if({ t:name == '|' }, { 'Union' }, { t:name })]);
 		times t:params:length() { (Int is i)
 			parts:add(item: typeToSymbolSegment(t: t:params:get(index: i)));
@@ -91,6 +101,15 @@ Class is GenericSpecializer{
 	}
 
 	Function of String is typeToResolvedStr(Type is t){
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return "RO<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
+		}
+		if { t:isQueue() && t:params:length() >= 1 } then {
+			return "Q<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
+		}
+		if { t:isAtomic() && t:params:length() >= 1 } then {
+			return "AT<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
+		}
 		if { t:params:length() == 0 } then {
 			return t:name;
 		}

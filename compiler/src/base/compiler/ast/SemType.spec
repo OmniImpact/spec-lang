@@ -34,6 +34,9 @@ Enum is SemType {
 	FnOf(SemType is ret, [SemType] is fnParams, Boolean is hasFnParams),
 	Named([String] is path, [SemType] is params),
 	UnionOf([SemType] is members),
+	ReadOnlyOf(SemType is inner),
+	QueueOf(SemType is elem),
+	AtomicOf(SemType is scalar),
 
 	## True when this type is unset/empty.
 	Function of Boolean is isEmpty(){
@@ -187,6 +190,59 @@ Enum is SemType {
 		]);
 	}
 
+	## True when this type is deep read-only (`<<T>>`).
+	Function of Boolean is isReadOnly(){
+		return match(on: :, when: [
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){ return true; },
+			else: { false }
+		]);
+	}
+
+	## True when this type is a thread-safe queue (`>>T<<`).
+	Function of Boolean is isQueue(){
+		return match(on: :, when: [
+			SemType:QueueOf: local Function of Boolean(SemType is elem){ return true; },
+			else: { false }
+		]);
+	}
+
+	## True when this type is a lock-free atomic scalar (`|Scalar|`).
+	Function of Boolean is isAtomic(){
+		return match(on: :, when: [
+			SemType:AtomicOf: local Function of Boolean(SemType is scalar){ return true; },
+			else: { false }
+		]);
+	}
+
+	## Unwraps one or more `<<...>>` read-only qualifiers, returning the underlying type.
+	Function of SemType is unwrapReadOnly(){
+		return match(on: :, when: [
+			SemType:ReadOnlyOf: local Function of SemType(SemType is inner){ return inner:unwrapReadOnly(); },
+			else: { : }
+		]);
+	}
+
+	## Returns the element type of a `>>T<<` queue, or Empty.
+	Function of SemType is queueElem(){
+		return match(on: :, when: [
+			SemType:QueueOf: local Function of SemType(SemType is elem){ return elem; },
+			else: { SemType:Empty }
+		]);
+	}
+
+	## Returns the inner scalar type of a `|Scalar|` atomic cell, or Empty.
+	Function of SemType is atomicScalar(){
+		return match(on: :, when: [
+			SemType:AtomicOf: local Function of SemType(SemType is scalar){ return scalar; },
+			else: { SemType:Empty }
+		]);
+	}
+
+	## True when this type is a primitive scalar supported by lock-free `|Scalar|` atomics.
+	Function of Boolean is isAtomicCapableScalar(){
+		return :isIntLike() || :isFloat() || :primitive() == Primitive:BOOLEAN;
+	}
+
 	## Returns the canonical member list for a UnionOf type, or an empty list otherwise.
 	Function of [SemType] is unionMembers(){
 		return match(on: :, when: [
@@ -239,7 +295,10 @@ Enum is SemType {
 				});
 				return out;
 			},
-			SemType:UnionOf: local Function of String([SemType] is members){ return '|'; }
+			SemType:UnionOf: local Function of String([SemType] is members){ return '|'; },
+			SemType:ReadOnlyOf: local Function of String(SemType is inner){ return inner:baseName(); },
+			SemType:QueueOf: local Function of String(SemType is elem){ return '>><<'; },
+			SemType:AtomicOf: local Function of String(SemType is scalar){ return '||'; }
 		]);
 	}
 
@@ -277,6 +336,9 @@ Enum is SemType {
 	Function of [SemType] is typeParams(){
 		return match(on: :, when: [
 			SemType:Named: local Function of [SemType]([String] is path, [SemType] is params){ return params; },
+			SemType:ReadOnlyOf: local Function of [SemType](SemType is inner){ return [inner]; },
+			SemType:QueueOf: local Function of [SemType](SemType is elem){ return [elem]; },
+			SemType:AtomicOf: local Function of [SemType](SemType is scalar){ return [scalar]; },
 			else: { [] }
 		]);
 	}
@@ -297,6 +359,9 @@ Enum is SemType {
 				return if({ ret:isEmpty() || ret:isVoid() }, { [] }, { [ret] });
 			},
 			SemType:Named: local Function of [SemType]([String] is path, [SemType] is params){ return params; },
+			SemType:ReadOnlyOf: local Function of [SemType](SemType is inner){ return [inner]; },
+			SemType:QueueOf: local Function of [SemType](SemType is elem){ return [elem]; },
+			SemType:AtomicOf: local Function of [SemType](SemType is scalar){ return [scalar]; },
 			else: { [] }
 		]);
 	}
@@ -428,6 +493,24 @@ Enum is SemType {
 					},
 					else: { false }
 				]);
+			},
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){
+				return match(on: other, when: [
+					SemType:ReadOnlyOf: local Function of Boolean(SemType is oinner){ return inner:equals(other: oinner); },
+					else: { false }
+				]);
+			},
+			SemType:QueueOf: local Function of Boolean(SemType is elem){
+				return match(on: other, when: [
+					SemType:QueueOf: local Function of Boolean(SemType is oelem){ return elem:equals(other: oelem); },
+					else: { false }
+				]);
+			},
+			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
+				return match(on: other, when: [
+					SemType:AtomicOf: local Function of Boolean(SemType is oscalar){ return scalar:equals(other: oscalar); },
+					else: { false }
+				]);
 			}
 		]);
 	}
@@ -501,6 +584,21 @@ Enum is SemType {
 				});
 				if({ !changed }, { return :; });
 				return SemType:UnionOf(members: newMems);
+			},
+			SemType:ReadOnlyOf: local Function of SemType(SemType is inner){
+				local SemType is ni: inner:substitute(subst: subst);
+				if({ ni:equals(other: inner) }, { return :; });
+				return SemType:ReadOnlyOf(inner: ni:unwrapReadOnly());
+			},
+			SemType:QueueOf: local Function of SemType(SemType is elem){
+				local SemType is ne: elem:substitute(subst: subst);
+				if({ ne:equals(other: elem) }, { return :; });
+				return SemType:QueueOf(elem: ne:unwrapReadOnly());
+			},
+			SemType:AtomicOf: local Function of SemType(SemType is scalar){
+				local SemType is ns: scalar:substitute(subst: subst);
+				if({ ns:equals(other: scalar) }, { return :; });
+				return SemType:AtomicOf(scalar: ns);
 			}
 		]);
 	}
@@ -589,6 +687,25 @@ Enum is SemType {
 					else: { false }
 				]);
 			},
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){
+				return inner:unify(concrete: concrete:unwrapReadOnly(), typeParams: typeParams, bindings: bindings);
+			},
+			SemType:QueueOf: local Function of Boolean(SemType is elem){
+				return match(on: concrete, when: [
+					SemType:QueueOf: local Function of Boolean(SemType is celem){
+						return elem:unify(concrete: celem, typeParams: typeParams, bindings: bindings);
+					},
+					else: { false }
+				]);
+			},
+			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
+				return match(on: concrete, when: [
+					SemType:AtomicOf: local Function of Boolean(SemType is cscalar){
+						return scalar:unify(concrete: cscalar, typeParams: typeParams, bindings: bindings);
+					},
+					else: { false }
+				]);
+			},
 			else: { :equals(other: concrete) }
 		]);
 	}
@@ -644,6 +761,15 @@ Enum is SemType {
 					parts:add(item: members:get(index: i):toKey());
 				});
 				return parts:join(separator: '|'):intern();
+			},
+			SemType:ReadOnlyOf: local Function of String(SemType is inner){
+				return "RO<{{inner:toKey()}}>":intern();
+			},
+			SemType:QueueOf: local Function of String(SemType is elem){
+				return "Q<{{elem:toKey()}}>":intern();
+			},
+			SemType:AtomicOf: local Function of String(SemType is scalar){
+				return "AT<{{scalar:toKey()}}>":intern();
 			}
 		]);
 	}
@@ -698,6 +824,15 @@ Enum is SemType {
 					parts:add(item: members:get(index: i):toDisplayString());
 				});
 				return parts:join(separator: ' | ');
+			},
+			SemType:ReadOnlyOf: local Function of String(SemType is inner){
+				return "<<{{inner:toDisplayString()}}>>";
+			},
+			SemType:QueueOf: local Function of String(SemType is elem){
+				return ">>{{elem:toDisplayString()}}<<";
+			},
+			SemType:AtomicOf: local Function of String(SemType is scalar){
+				return "|{{scalar:toDisplayString()}}|";
 			}
 		]);
 	}
@@ -751,6 +886,15 @@ Enum is SemType {
 					ms:push(item: members:get(index: i):toAstType());
 				});
 				return Type:withParams(name: '|', params: ms);
+			},
+			SemType:ReadOnlyOf: local Function of Type(SemType is inner){
+				return Type:readOnly(inner: inner:toAstType());
+			},
+			SemType:QueueOf: local Function of Type(SemType is elem){
+				return Type:queue(elem: elem:toAstType());
+			},
+			SemType:AtomicOf: local Function of Type(SemType is scalar){
+				return Type:atomic(scalar: scalar:toAstType());
 			}
 		]);
 	}

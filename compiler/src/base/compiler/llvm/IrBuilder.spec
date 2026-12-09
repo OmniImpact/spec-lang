@@ -234,8 +234,14 @@ Class is IrBuilder{
 		return ty == IrType:I8 || ty == IrType:I16 || ty == IrType:I32 || ty == IrType:I64 || ty == IrType:I128;
 	}
 
-	## Structured Type-node twin of irTypeFor: inspects t:name directly.
+	## Structured Type-node twin of irTypeFor: inspects t:kind and t:name directly.
 	Function of IrType is irTypeForNode(Type is t){
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return :irTypeForNode(t: t:params:get(index: 0));
+		}
+		if { t:isQueue() || t:isAtomic() } then {
+			return IrType:Ptr;
+		}
 		return :irTypeFor(specType: t:name);
 	}
 
@@ -243,6 +249,9 @@ Class is IrBuilder{
 	Function of IrType is irTypeForSem(SemType is st){
 		return match(on: st, when: [
 			SemType:Empty: { IrType:Void },
+			SemType:ReadOnlyOf: local Function of IrType(SemType is inner){ return :irTypeForSem(st: inner); },
+			SemType:QueueOf: local Function of IrType(SemType is _elem){ return IrType:Ptr; },
+			SemType:AtomicOf: local Function of IrType(SemType is _scalar){ return IrType:Ptr; },
 			SemType:Prim: local Function of IrType(Primitive is kind){
 				return match(on: kind, when: [
 					[Primitive:INT8, Primitive:BYTE, Primitive:UINT8]: { IrType:I8 },
@@ -265,6 +274,9 @@ Class is IrBuilder{
 	Function of Boolean is isArcTypeSem(SemType is st){
 		if { isUnmanagedClass || st:isEmpty() } then { return false; }
 		return match(on: st, when: [
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){ return :isArcTypeSem(st: inner); },
+			SemType:QueueOf: local Function of Boolean(SemType is _elem){ return true; },
+			SemType:AtomicOf: local Function of Boolean(SemType is _scalar){ return true; },
 			SemType:Prim: local Function of Boolean(Primitive is kind){
 				return kind == Primitive:STRING || kind == Primitive:FUNCTION;
 			},
@@ -280,8 +292,15 @@ Class is IrBuilder{
 
 	## Structured Type-node check: whether [t] is an ARC-managed heap object pointer.
 	Function of Boolean is isArcTypeNode(Type is t){
+		if { isUnmanagedClass } then { return false; }
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return :isArcTypeNode(t: t:params:get(index: 0));
+		}
+		if { t:isQueue() || t:isAtomic() } then {
+			return true;
+		}
 		local String is specType: t:name;
-		if { isUnmanagedClass || specType == '' || curClassTypeParams:has(key: specType) } then {
+		if { specType == '' || curClassTypeParams:has(key: specType) } then {
 			return false;
 		}
 		return match(on: Primitive:of(specType), when: [
@@ -293,6 +312,69 @@ Class is IrBuilder{
 			]: { false },
 			else: { true }
 		]);
+	}
+
+	## Bit-preserving conversion from a scalar IR value to `i64` (for atomic cells and scalar queues).
+	Function of String is emitScalarToI64(String is val, IrType is fromTy, SemType is scalarSem){
+		local IrType is targetTy: :irTypeForSem(st: scalarSem);
+		local String is coerced: :castIfNeeded(val: val, fromTy: fromTy, toTy: targetTy);
+		if { targetTy == IrType:I64 } then { return coerced; }
+		if { targetTy == IrType:F64 } then {
+			local String is bits: :nextTmp();
+			:emit(inst: IrInst:IrCall(
+				dst: bits, hasDst: true, retType: IrType:I64,
+				callee: '__spec_mem_float_to_bits', argTypes: [IrType:F64], args: [coerced]
+			));
+			return bits;
+		}
+		if { targetTy == IrType:F32 } then {
+			local String is dVal: :castIfNeeded(val: coerced, fromTy: IrType:F32, toTy: IrType:F64);
+			local String is bits: :nextTmp();
+			:emit(inst: IrInst:IrCall(
+				dst: bits, hasDst: true, retType: IrType:I64,
+				callee: '__spec_mem_float_to_bits', argTypes: [IrType:F64], args: [dVal]
+			));
+			return bits;
+		}
+		if { targetTy == IrType:I1 || scalarSem:isUnsigned() } then {
+			return :castIfNeededUnsigned(val: coerced, fromTy: targetTy, toTy: IrType:I64);
+		}
+		return :castIfNeeded(val: coerced, fromTy: targetTy, toTy: IrType:I64);
+	}
+
+	## Bit-preserving conversion from `i64` back to a scalar IR value.
+	Function of String is emitI64ToScalar(String is i64Val, SemType is scalarSem){
+		local IrType is targetTy: :irTypeForSem(st: scalarSem);
+		if { targetTy == IrType:I64 } then { return i64Val; }
+		if { targetTy == IrType:F64 } then {
+			local String is fVal: :nextTmp();
+			:emit(inst: IrInst:IrCall(
+				dst: fVal, hasDst: true, retType: IrType:F64,
+				callee: '__spec_mem_bits_to_float', argTypes: [IrType:I64], args: [i64Val]
+			));
+			return fVal;
+		}
+		if { targetTy == IrType:F32 } then {
+			local String is fVal: :nextTmp();
+			:emit(inst: IrInst:IrCall(
+				dst: fVal, hasDst: true, retType: IrType:F64,
+				callee: '__spec_mem_bits_to_float', argTypes: [IrType:I64], args: [i64Val]
+			));
+			return :castIfNeeded(val: fVal, fromTy: IrType:F64, toTy: IrType:F32);
+		}
+		return :castIfNeeded(val: i64Val, fromTy: IrType:I64, toTy: targetTy);
+	}
+
+	## Allocates a new ARC-managed atomic cell initialized with [scalarVal] and claims it in the active pool.
+	Function of String is emitAtomicCellNew(String is scalarVal, IrType is fromTy, SemType is scalarSem){
+		local String is bits: :emitScalarToI64(val: scalarVal, fromTy: fromTy, scalarSem: scalarSem);
+		local String is cell: :nextTmp();
+		:emit(inst: IrInst:IrCall(
+			dst: cell, hasDst: true, retType: IrType:Ptr,
+			callee: '__spec_atomic_cell_new', argTypes: [IrType:I64], args: [bits]
+		));
+		:emitClaimPool(val: cell);
+		return cell;
 	}
 
 	## Registers the canonical `%struct.SpecUnion` runtime struct and its ARC destroy/visit
@@ -883,7 +965,7 @@ Class is IrBuilder{
 			local Array of String is maskParts: Array();
 			times mm:params:length() { (Int is mpi)
 				local Parameter is mp: mm:params:get(index: mpi);
-				maskParts:add(item: if({ irTypeFor(specType: mp:paramType:name) == IrType:Ptr }, { '1' }, { '0' }));
+				maskParts:add(item: if({ irTypeForNode(t: mp:paramType) == IrType:Ptr }, { '1' }, { '0' }));
 			}
 			methodParamPtrMask:set(key: mSym, value: maskParts:join(separator: ''));
 			methodParams:set(key: mSym, value: mm:params);
@@ -1197,11 +1279,11 @@ Class is IrBuilder{
 		if { mt:name == 'Function' } then {
 			if { mt:params:length() > 0 } then {
 				local Type is rt: mt:params:get(index: 0);
-				return :irTypeFor(specType: rt:name);
+				return :irTypeForNode(t: rt);
 			}
 			return IrType:Void;
 		}
-		return :irTypeFor(specType: mt:name);
+		return :irTypeForNode(t: mt);
 	}
 
 	local Function of Boolean is isExprArcManaged(Expression is expr){

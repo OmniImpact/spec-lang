@@ -6,7 +6,7 @@ Class is IrClassHelperBuilder{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
@@ -789,6 +789,11 @@ Class is IrClassHelperBuilder{
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is vty: b:irTypeForSem(st: m:initExpr:getSemType());
+		if { m:memberType:isAtomic() && !m:initExpr:getSemType():isAtomic() && m:memberType:params:length() >= 1 } then {
+			local SemType is atScalar: SemTypes:fromAstType(t: m:memberType:params:get(index: 0));
+			val: b:emitAtomicCellNew(scalarVal: val, fromTy: vty, scalarSem: atScalar);
+			vty: IrType:Ptr;
+		}
 		if { m:memberType:isUnion() } then {
 			val: b:emitPackUnionIfNeeded(
 				val: val, valTy: vty,
@@ -880,7 +885,7 @@ Class is IrClassHelperBuilder{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
-				local IrType is hty: b:irTypeFor(specType: m:memberType:name);
+				local IrType is hty: b:irTypeForNode(t: m:memberType);
 				if { hty == IrType:Void } then { hty: IrType:Ptr; }
 				local String is valGlob: ".held_val.{{sname}}.{{m:name}}";
 				local String is initGlob: ".held_init.{{sname}}.{{m:name}}";

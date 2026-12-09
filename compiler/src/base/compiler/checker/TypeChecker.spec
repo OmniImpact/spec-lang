@@ -469,6 +469,21 @@ Class is TypeChecker{
 			semTypeCache:set(key: s, value: uSem);
 			return uSem;
 		}
+		if { s:startsWith(prefix: 'RO<') && s:endsWith(suffix: '>') } then {
+			local SemType is roS: SemTypes:readOnlyOf(inner: :parseSemType(s: s:substring(start: 3, end: s:length() - 1)));
+			semTypeCache:set(key: s, value: roS);
+			return roS;
+		}
+		if { s:startsWith(prefix: 'Q<') && s:endsWith(suffix: '>') } then {
+			local SemType is qS: SemTypes:queueOf(elem: :parseSemType(s: s:substring(start: 2, end: s:length() - 1)));
+			semTypeCache:set(key: s, value: qS);
+			return qS;
+		}
+		if { s:startsWith(prefix: 'AT<') && s:endsWith(suffix: '>') } then {
+			local SemType is atS: SemTypes:atomicOf(scalar: :parseSemType(s: s:substring(start: 3, end: s:length() - 1)));
+			semTypeCache:set(key: s, value: atS);
+			return atS;
+		}
 		if { s:startsWith(prefix: 'Function(') } then {
 			local SemType is fnS: parseTypedFnSemType(s: s);
 			semTypeCache:set(key: s, value: fnS);
@@ -497,6 +512,15 @@ Class is TypeChecker{
 	## Converts an AST [Type] into a cached [SemType], reusing [semTypeCache]
 	## for 0-param types so repeated class names share one arena node.
 	Function of SemType is semTypeFromAst(Type is t){
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return SemTypes:readOnlyOf(inner: :semTypeFromAst(t: t:params:get(index: 0)));
+		}
+		if { t:isQueue() && t:params:length() >= 1 } then {
+			return SemTypes:queueOf(elem: :semTypeFromAst(t: t:params:get(index: 0)));
+		}
+		if { t:isAtomic() && t:params:length() >= 1 } then {
+			return SemTypes:atomicOf(scalar: :semTypeFromAst(t: t:params:get(index: 0)));
+		}
 		if { t:name == '' } then { return SemTypes:EMPTY; }
 		if { t:name == '|' } then {
 			local [SemType] is umems: [];
@@ -1775,6 +1799,157 @@ Class is TypeChecker{
 		local Array of String is segs: currentClassDef:namespaceSegments();
 		return namespaceEquals(segs: segs, want: Array(['base', 'sys', 'thread']))
 			|| namespaceEquals(segs: segs, want: Array(['base', 'sys', 'threadlegacy']));
+	}
+
+	## Wraps [st] in `<<...>>` unless it is already inherently immutable (primitive, String/Str, simple enum, ReadOnly/Queue/Atomic).
+	Function of SemType is deepReadOnlySem(SemType is st){
+		if { TypeAssignability(tc: :):isInherentlyImmutableSem(st: st) || st:isVoid() } then {
+			return st;
+		}
+		return SemTypes:readOnlyOf(inner: st);
+	}
+
+	## Structural purity check: true when [method] on [className] does not mutate `self` fields
+	## or call mutating `Mem` / `self` methods.
+	Function of Boolean is isMethodReadOnly(String is className, Member is method){
+		if { method:name == '' } then { return true; }
+		local Map of Boolean is visited: Map();
+		return checkMethodPurity(className: className, method: method, visited: visited);
+	}
+
+	local Function of Boolean is checkMethodPurity(String is className, Member is method, Map of Boolean is visited){
+		local String is key: "{{className}}:{{method:name}}:{{method:params:length()}}";
+		if { visited:has(key: key) } then { return true; }
+		visited:set(key: key, value: true);
+		local Map of Boolean is selfFields: Map();
+		collectClassFieldNames(className: className, out: selfFields);
+		return areStmtsPure(stmts: method:body, className: className, selfFields: selfFields, visited: visited);
+	}
+
+	local Function is collectClassFieldNames(String is className, Map of Boolean is out){
+		local ClassInfo is cls: findClass(name: className);
+		if { cls:name == '' } then { return; }
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD } then {
+				out:set(key: m:name, value: true);
+			}
+		}
+		times cls:baseClasses:length() { (Int is bi)
+			local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: cls:baseClasses:get(index: bi));
+			if { bCls:name != '' } then {
+				collectClassFieldNames(className: classLookupKey(cls: bCls), out: out);
+			}
+		}
+	}
+
+	local Function of Boolean is areStmtsPure([Statement] is stmts, String is className, Map of Boolean is selfFields, Map of Boolean is visited){
+		local Int is si: 0;
+		while { si < stmts:length() } {
+			local Boolean is ok: match stmts:get(index: si) when [
+				Statement:Assign: local Function of Boolean(Expression is target, Expression is val){
+					if { isSelfMutationTarget(target: target, selfFields: selfFields) } then { return false; }
+					return isExprPure(expr: target, className: className, selfFields: selfFields, visited: visited)
+						&& isExprPure(expr: val, className: className, selfFields: selfFields, visited: visited);
+				},
+				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _n, Expression is initE, Boolean is hasI){
+					if { hasI } then {
+						return isExprPure(expr: initE, className: className, selfFields: selfFields, visited: visited);
+					}
+					return true;
+				},
+				Statement:Return: local Function of Boolean(Expression is retE, Boolean is hasR){
+					if { hasR } then {
+						return isExprPure(expr: retE, className: className, selfFields: selfFields, visited: visited);
+					}
+					return true;
+				},
+				Statement:Expr: local Function of Boolean(Expression is e){
+					return isExprPure(expr: e, className: className, selfFields: selfFields, visited: visited);
+				},
+				else: { true }
+			];
+			if { !ok } then { return false; }
+			si++;
+		}
+		return true;
+	}
+
+	local Function of Boolean is isSelfMutationTarget(Expression is target, Map of Boolean is selfFields){
+		return match target when [
+			Expression:Ident: local Function of Boolean(String is nm){ return selfFields:has(key: nm); },
+			Expression:FieldAccess: local Function of Boolean(Expression is recv, String is _fn){
+				return match recv when [
+					Expression:Ident: local Function of Boolean(String is rnm){ return rnm == ':' || rnm == 'self' || selfFields:has(key: rnm); },
+					else: { false }
+				];
+			},
+			Expression:Path: local Function of Boolean([String] is segs){
+				if { segs:length() >= 2 } then {
+					local String is s0: segs:get(index: 0);
+					return s0 == ':' || s0 == 'self' || selfFields:has(key: s0);
+				}
+				return false;
+			},
+			Expression:Index: local Function of Boolean(Expression is recv, Expression is _idx){
+				return isSelfMutationTarget(target: recv, selfFields: selfFields);
+			},
+			else: { false }
+		];
+	}
+
+	local Function of Boolean is isExprPure(Expression is expr, String is className, Map of Boolean is selfFields, Map of Boolean is visited){
+		return match expr when [
+			Expression:Call: local Function of Boolean(CallData is c){
+				local Int is ai: 0;
+				while { ai < c:args:length() } {
+					if { !isExprPure(expr: c:args:get(index: ai):value, className: className, selfFields: selfFields, visited: visited) } then {
+						return false;
+					}
+					ai++;
+				}
+				local Boolean is memTarget: match c:target when [
+					Expression:Ident: local Function of Boolean(String is tn){ return tn == 'Mem'; },
+					Expression:Path: local Function of Boolean([String] is segs){
+						return segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Mem';
+					},
+					else: { false }
+				];
+				if { memTarget } then {
+					local String is mn: c:name;
+					if { mn:startsWith(prefix: 'store') || mn == 'realloc' || mn == 'free' || mn == 'slabFree'
+						|| mn == 'vmFree' || mn == 'vmRealloc' || mn == 'copy' || mn == 'move' || mn == 'set' } then {
+						return false;
+					}
+					return true;
+				}
+				local Boolean is isSelfRecv: match c:target when [
+					Expression:Ident: local Function of Boolean(String is tn){ return tn == ':' || tn == 'self'; },
+					else: { false }
+				];
+				if { isSelfRecv && (!c:isBareCall || findMemberOwnerClass(className: className, memberName: c:name) != '') } then {
+					local Member is callee: lookupAnyMember(className: className, methodName: c:name);
+					if { callee:kind == MemberKind:METHOD && !checkMethodPurity(className: className, method: callee, visited: visited) } then {
+						return false;
+					}
+				}
+				return isExprPure(expr: c:target, className: className, selfFields: selfFields, visited: visited);
+			},
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				return areStmtsPure(stmts: body, className: className, selfFields: selfFields, visited: visited);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return isExprPure(expr: l, className: className, selfFields: selfFields, visited: visited)
+					&& isExprPure(expr: r, className: className, selfFields: selfFields, visited: visited);
+			},
+			Expression:Unary: local Function of Boolean(String is op, Expression is opd){
+				if { (op == '++' || op == '--' || op == 'post++' || op == 'post--') && isSelfMutationTarget(target: opd, selfFields: selfFields) } then {
+					return false;
+				}
+				return isExprPure(expr: opd, className: className, selfFields: selfFields, visited: visited);
+			},
+			else: { true }
+		];
 	}
 
 	Function is validateCallReceiverModel(String is recvName, CallData is call, Boolean is targetIsPath, [String] is targetPathSegs){

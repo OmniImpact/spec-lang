@@ -15,7 +15,7 @@ Class is Parser{
 	replace [String] is namespace: ['base', 'compiler', 'parser'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Lexer]],
+		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Operator, Lexer]],
 		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ProgramNode]],
 		['base', 'compiler', [Error, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
@@ -1019,6 +1019,36 @@ Class is Parser{
 	##
 	## @return: The type descriptor.
 	Function of Type is parseSingleType(){
+		if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:SHL:value() } then {
+			:advance();
+			local Type is inner: :parseType();
+			if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:SHR:value() } then {
+				:advance();
+			} else {
+				:addError(tok: :peek(), message: "Expected '>>' to close read-only type, found '{{:peek():getValue()}}'");
+			}
+			return Type:readOnly(inner: inner);
+		}
+		if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:SHR:value() } then {
+			:advance();
+			local Type is elem: :parseType();
+			if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:SHL:value() } then {
+				:advance();
+			} else {
+				:addError(tok: :peek(), message: "Expected '<<' to close queue type, found '{{:peek():getValue()}}'");
+			}
+			return Type:queue(elem: elem);
+		}
+		if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' } then {
+			:advance();
+			local Type is scalar: :parseSingleType();
+			if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' } then {
+				:advance();
+			} else {
+				:addError(tok: :peek(), message: "Expected '|' to close atomic scalar type, found '{{:peek():getValue()}}'");
+			}
+			return Type:atomic(scalar: scalar);
+		}
 		if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			:advance();
 			local Type is inner: :parseType();

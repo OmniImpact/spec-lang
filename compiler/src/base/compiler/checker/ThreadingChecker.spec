@@ -80,6 +80,9 @@ Class is ThreadingChecker{
 	Function of Boolean is isThreadSafeCaptureType(String is t){
 		if { t == '' } then { return true; }
 		local SemType is st: tc:parseSemType(s: t);
+		if { st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
+			return true;
+		}
 		local String is base: st:baseName();
 		if { base == '' } then { return true; }
 		if { base:contains(needle: ':') } then {

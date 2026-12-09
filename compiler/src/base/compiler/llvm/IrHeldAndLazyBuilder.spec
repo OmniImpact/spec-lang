@@ -20,7 +20,7 @@ Class is IrHeldAndLazyBuilder{
 	}
 
 	Function is buildHeldEnsure(String is sname, Member is m){
-		local IrType is hty: b:irTypeFor(specType: m:memberType:name);
+		local IrType is hty: b:irTypeForNode(t: m:memberType);
 		if { hty == IrType:Void } then { hty: IrType:Ptr; }
 		local String is fnName: "{{sname}}_{{m:name}}__ensure";
 		local IrFunction is fn: (name: fnName, retType: hty);

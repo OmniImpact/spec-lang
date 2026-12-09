@@ -217,7 +217,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 				local [String] is args: [];
 				times m:params:length() { (Int is pi)
 					local Parameter is p: m:params:get(index: pi);
-					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
+					local IrType is pty: b:irTypeForNode(t: p:paramType);
 					local String is defVal: 'null';
 					if { pty == IrType:I64 || pty == IrType:I1 } then { defVal: '0'; }
 					if { pty == IrType:F64 } then { defVal: '0.0'; }

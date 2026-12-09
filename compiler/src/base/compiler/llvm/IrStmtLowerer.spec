@@ -33,7 +33,7 @@ Class is IrStmtLowerer{
 		local Int is pi: 0;
 		while { pi < m:params:length() } {
 			local Parameter is p: m:params:get(index: pi);
-			fn:addParam(name: '%p_' . p:name, ty: b:irTypeFor(specType: p:paramType:name));
+			fn:addParam(name: '%p_' . p:name, ty: b:irTypeForNode(t: p:paramType));
 			pi++;
 		}
 
@@ -126,13 +126,13 @@ Class is IrStmtLowerer{
 		local Int is pi: 0;
 		while { pi < m:params:length() } {
 			local Parameter is p: m:params:get(index: pi);
-			local IrType is pty: b:irTypeFor(specType: p:paramType:name);
+			local IrType is pty: b:irTypeForNode(t: p:paramType);
 			local Boolean is pArc: b:isArcTypeNode(t: p:paramType);
 			local String is slot: '%slot_' . p:name;
 			b:localSlots:set(key: p:name, value: slot);
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
-			b:localSpecTypes:set(key: p:name, value: p:paramType:name);
+			b:localSpecTypes:set(key: p:name, value: p:paramType:unwrapReadOnly():name);
 			if { p:paramType:isUnion() } then {
 				b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
 			}
@@ -218,12 +218,12 @@ Class is IrStmtLowerer{
 	}
 
 	local Function is lowerVarDeclStmt(Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
-		local IrType is vty: b:irTypeFor(specType: varType:name);
+		local IrType is vty: b:irTypeForNode(t: varType);
 		local Boolean is vIsArc: b:isArcTypeNode(t: varType);
 		local String is _slotTmp: b:nextTmp();
 		local String is slot: "%var_{{varName}}_{{b:tmpCounter}}";
 		local Boolean is isBoxed: b:capturedNames:has(key: varName);
-		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, specType: varType:name, isBoxed: isBoxed);
+		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, specType: varType:unwrapReadOnly():name, isBoxed: isBoxed);
 		if { isBoxed } then {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 		} else {
@@ -278,6 +278,11 @@ Class is IrStmtLowerer{
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is initTy: b:irTypeForSem(st: initExpr:getSemType());
+		if { varType:isAtomic() && !initExpr:getSemType():isAtomic() && varType:params:length() >= 1 } then {
+			local SemType is atScalar: SemTypes:fromAstType(t: varType:params:get(index: 0));
+			val: b:emitAtomicCellNew(scalarVal: val, fromTy: initTy, scalarSem: atScalar);
+			initTy: IrType:Ptr;
+		}
 		if { varType:isUnion() } then {
 			local SemType is varUnionSem: SemTypes:fromAstType(t: varType);
 			b:localSemTypes:set(key: varName, value: varUnionSem);

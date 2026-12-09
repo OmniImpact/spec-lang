@@ -200,6 +200,26 @@ Class is StmtAndFlowChecker{
 				if { tc:inLazyBlock && !isLazyLocalTarget(expr: assignTarget) } then {
 					tc:addError(line: stmt:line, msg: "Cannot modify external state inside a 'lazy' initializer; 'lazy' blocks have read-only access to outer variables and fields.");
 				}
+				local Boolean is targetWasUnassignedField: false;
+				match assignTarget when [
+					Expression:Ident: local Function(String is uName){
+						targetWasUnassignedField: tc:unassignedFields:has(key: uName);
+					},
+					Expression:FieldAccess: local Function(Expression is uTgt, String is uFld){
+						match uTgt when [
+							Expression:Ident: local Function(String is uNm){
+								if { uNm == tc:names:selfIdent() } then {
+									targetWasUnassignedField: tc:unassignedFields:has(key: uFld);
+								}
+							}
+						] default {}
+					},
+					Expression:Path: local Function([String] is uSegs){
+						if { uSegs:length() == 2 && uSegs:get(index: 0) == tc:names:selfIdent() } then {
+							targetWasUnassignedField: tc:unassignedFields:has(key: uSegs:get(index: 1));
+						}
+					}
+				] default {}
 				# Held members are read-only: a
 				# class-name prefix target resolves to the shared held
 				# slot, and assignment through it is rejected.
@@ -246,6 +266,50 @@ Class is StmtAndFlowChecker{
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
 				local String is targetType: targetSem:toKey();
 				local String is valType: valSem:toKey();
+				if { !targetWasUnassignedField } then {
+					match assignTarget when [
+						Expression:Ident: local Function(String is aName){
+							if { targetSem:isReadOnly() } then {
+								tc:addError(line: stmt:line, msg: "Cannot reassign read-only variable '{{aName}}' of type '{{targetSem:toDisplayString()}}'.");
+							} else {
+								if { targetSem:isAtomic() && !valSem:isAtomic() } then {
+									tc:addError(line: stmt:line, msg: "Cannot assign scalar directly to atomic variable '{{aName}}'; use '{{aName}}:set(value: ...)' instead.");
+								}
+							}
+						},
+						Expression:FieldAccess: local Function(Expression is faTgt, String is faFld){
+							if { faTgt:getSemType():isReadOnly() } then {
+								tc:addError(line: stmt:line, msg: "Cannot mutate field '{{faFld}}' on read-only type '{{faTgt:getSemType():toDisplayString()}}'.");
+							} else {
+								if { targetSem:isReadOnly() } then {
+									tc:addError(line: stmt:line, msg: "Cannot reassign read-only field '{{faFld}}' of type '{{targetSem:toDisplayString()}}'.");
+								}
+							}
+						},
+						Expression:Path: local Function([String] is pSegs){
+							if { pSegs:length() >= 2 } then {
+								local String is pRoot: pSegs:get(index: 0);
+								local SemType is pRootSem: if({ tc:localVars:has(key: pRoot) }, {
+									tc:localVars:get(key: pRoot, default: SemTypes:EMPTY)
+								}, {
+									tc:fieldTypes:get(key: pRoot, default: SemTypes:EMPTY)
+								});
+								if { pRootSem:isReadOnly() } then {
+									tc:addError(line: stmt:line, msg: "Cannot mutate field '{{pSegs:get(index: 1)}}' on read-only type '{{pRootSem:toDisplayString()}}'.");
+								} else {
+									if { targetSem:isReadOnly() } then {
+										tc:addError(line: stmt:line, msg: "Cannot reassign read-only field '{{pSegs:get(index: pSegs:length() - 1)}}'.");
+									}
+								}
+							}
+						},
+						Expression:Index: local Function(Expression is idxTgt, Expression is _idx){
+							if { idxTgt:getSemType():isReadOnly() } then {
+								tc:addError(line: stmt:line, msg: "Cannot mutate element of read-only type '{{idxTgt:getSemType():toDisplayString()}}'.");
+							}
+						}
+					] default {}
+				}
 				local Boolean is inThreadPkgAssign: tc:isInThreadPackage();
 				if { !inThreadPkgAssign && (tc:containsThreadScopeType(t: targetType) || tc:containsThreadScopeType(t: valType)) } then {
 					tc:addError(line: stmt:line, msg: "Cannot assign 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot be reassigned or stored.");

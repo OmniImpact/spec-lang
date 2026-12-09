@@ -727,6 +727,32 @@ define internal i1 @__spec_mem_atomic_cas_i64(i64 %addr, i64 %exp, i64 %des) alw
   %ok = extractvalue { i64, i1 } %res, 1
   ret i1 %ok
 }
+define internal noalias ptr @__spec_atomic_cell_new(i64 %init) alwaysinline {
+  %p = call ptr @spec_rt_alloc(i64 8, ptr null)
+  store atomic i64 %init, ptr %p release, align 8
+  ret ptr %p
+}
+define internal i64 @__spec_atomic_cell_load(ptr %cell) alwaysinline {
+  %v = load atomic i64, ptr %cell acquire, align 8
+  ret i64 %v
+}
+define internal void @__spec_atomic_cell_store(ptr %cell, i64 %val) alwaysinline {
+  store atomic i64 %val, ptr %cell release, align 8
+  ret void
+}
+define internal i64 @__spec_atomic_cell_add(ptr %cell, i64 %delta) alwaysinline {
+  %old = atomicrmw add ptr %cell, i64 %delta seq_cst, align 8
+  ret i64 %old
+}
+define internal i64 @__spec_atomic_cell_sub(ptr %cell, i64 %delta) alwaysinline {
+  %old = atomicrmw sub ptr %cell, i64 %delta seq_cst, align 8
+  ret i64 %old
+}
+define internal i1 @__spec_atomic_cell_cas(ptr %cell, i64 %exp, i64 %des) alwaysinline {
+  %res = cmpxchg ptr %cell, i64 %exp, i64 %des seq_cst acquire, align 8
+  %ok = extractvalue { i64, i1 } %res, 1
+  ret i1 %ok
+}
 define internal void @__spec_mem_call_destroy(i64 %fnAddr, i64 %objAddr) alwaysinline {
   %fn = inttoptr i64 %fnAddr to ptr
   %obj = inttoptr i64 %objAddr to ptr

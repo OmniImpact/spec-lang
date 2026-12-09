@@ -34,6 +34,15 @@ Class is GenericAstTransformer{
 
 	## Transforms a structured [Type] AST node directly over its [params] array.
 	Function of Type is transformType(Type is t){
+		if { t:isReadOnly() && t:params:length() >= 1 } then {
+			return Type:readOnly(inner: :transformType(t: t:params:get(index: 0)));
+		}
+		if { t:isQueue() && t:params:length() >= 1 } then {
+			return Type:queue(elem: :transformType(t: t:params:get(index: 0)));
+		}
+		if { t:isAtomic() && t:params:length() >= 1 } then {
+			return Type:atomic(scalar: :transformType(t: t:params:get(index: 0)));
+		}
 		if { t:name == '' } then { return Type(name: ''); }
 		if { subst:has(key: t:name) && t:params:length() == 0 } then {
 			local Type is mapped: gs:cloneType(t: subst:get(key: t:name, default: t));
@@ -135,6 +144,15 @@ Class is GenericAstTransformer{
 					i++;
 				}
 				return members:length() > 0;
+			},
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){
+				return :isConcreteSemType(st: inner);
+			},
+			SemType:QueueOf: local Function of Boolean(SemType is elem){
+				return :isConcreteSemType(st: elem);
+			},
+			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
+				return :isConcreteSemType(st: scalar);
 			}
 		]);
 	}
@@ -282,6 +300,15 @@ Class is GenericAstTransformer{
 					newMems:push(item: :transformSemType(st: members:get(index: i)));
 				}
 				return SemType:UnionOf(members: newMems);
+			},
+			SemType:ReadOnlyOf: local Function of SemType(SemType is inner){
+				return SemType:ReadOnlyOf(inner: :transformSemType(st: inner):unwrapReadOnly());
+			},
+			SemType:QueueOf: local Function of SemType(SemType is elem){
+				return SemType:QueueOf(elem: :transformSemType(st: elem):unwrapReadOnly());
+			},
+			SemType:AtomicOf: local Function of SemType(SemType is scalar){
+				return SemType:AtomicOf(scalar: :transformSemType(st: scalar));
 			}
 		]);
 	}

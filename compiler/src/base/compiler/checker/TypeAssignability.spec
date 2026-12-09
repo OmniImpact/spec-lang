@@ -509,6 +509,21 @@ Class is TypeAssignability{
 		tc:addError(line: tc:currentLine, msg: "Incompatible array element types: '{{firstT}}' and '{{otherT}}' ({{detail}}).");
 	}
 
+	## True when [st] is an inherently immutable value type (primitive scalar, String/Str, simple enum, or already ReadOnly/Queue/Atomic).
+	Function of Boolean is isInherentlyImmutableSem(SemType is st){
+		if { st:isEmpty() || st:isAny() || st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
+			return true;
+		}
+		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isStringLike() || st:isRawPtr() } then {
+			return true;
+		}
+		if { st:isNamed() } then {
+			local String is bn: st:baseName();
+			if { tc:isSimpleEnumName(name: bn) } then { return true; }
+		}
+		return false;
+	}
+
 	## Determines whether a structured source [SemType] is assignable to a target [SemType].
 	Function of Boolean is isAssignableSem(SemType is targetSem, SemType is sourceSem){
 		if { targetSem:isEmpty() || sourceSem:isEmpty() || targetSem:isAny() || sourceSem:isAny() } then {
@@ -516,6 +531,59 @@ Class is TypeAssignability{
 		}
 		if { targetSem:equals(other: sourceSem) } then {
 			return true;
+		}
+		if { targetSem:isAtomic() } then {
+			if { sourceSem:isAtomic() } then {
+				return targetSem:atomicScalar():equals(other: sourceSem:atomicScalar());
+			}
+			return isAssignableSem(targetSem: targetSem:atomicScalar(), sourceSem: sourceSem);
+		}
+		if { sourceSem:isAtomic() } then {
+			if { targetSem:isUnion() } then {
+				local [SemType] is tmemsA: targetSem:unionMembers();
+				local Int is tia: 0;
+				while { tia < tmemsA:length() } {
+					if { isAssignableSem(targetSem: tmemsA:get(index: tia), sourceSem: sourceSem) } then { return true; }
+					tia++;
+				}
+			}
+			return false;
+		}
+		if { targetSem:isQueue() } then {
+			if { sourceSem:isQueue() } then {
+				return targetSem:queueElem():equals(other: sourceSem:queueElem());
+			}
+			return false;
+		}
+		if { sourceSem:isQueue() } then {
+			if { targetSem:isUnion() } then {
+				local [SemType] is tmemsQ: targetSem:unionMembers();
+				local Int is tiq: 0;
+				while { tiq < tmemsQ:length() } {
+					if { isAssignableSem(targetSem: tmemsQ:get(index: tiq), sourceSem: sourceSem) } then { return true; }
+					tiq++;
+				}
+			}
+			return false;
+		}
+		if { targetSem:isReadOnly() } then {
+			return isAssignableSem(targetSem: targetSem:unwrapReadOnly(), sourceSem: sourceSem:unwrapReadOnly());
+		}
+		if { sourceSem:isReadOnly() } then {
+			local SemType is sInner: sourceSem:unwrapReadOnly();
+			if { targetSem:isUnion() } then {
+				local [SemType] is tmemsR: targetSem:unionMembers();
+				local Int is tir: 0;
+				while { tir < tmemsR:length() } {
+					if { isAssignableSem(targetSem: tmemsR:get(index: tir), sourceSem: sourceSem) } then { return true; }
+					tir++;
+				}
+				return false;
+			}
+			if { isInherentlyImmutableSem(st: sInner) } then {
+				return isAssignableSem(targetSem: targetSem, sourceSem: sInner);
+			}
+			return false;
 		}
 		if { sourceSem:isUnion() } then {
 			local [SemType] is smems: sourceSem:unionMembers();

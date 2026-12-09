@@ -1901,6 +1901,13 @@ long long spec_thread_current_id(void) {
     return (long long)GetCurrentThreadId();
 }
 
+void spec_thread_set_priority(long long level) {
+    int p = THREAD_PRIORITY_NORMAL;
+    if (level < 0) p = THREAD_PRIORITY_BELOW_NORMAL;
+    else if (level > 0) p = THREAD_PRIORITY_ABOVE_NORMAL;
+    SetThreadPriority(GetCurrentThread(), p);
+}
+
 long long spec_mutex_create(void) {
     SRWLOCK* lk = (SRWLOCK*)spec_xmalloc(sizeof(SRWLOCK));
     InitializeSRWLock(lk);
@@ -2020,6 +2027,20 @@ void spec_thread_join(long long handle) {
 
 long long spec_thread_current_id(void) {
     return (long long)(uintptr_t)pthread_self();
+}
+
+void spec_thread_set_priority(long long level) {
+    int policy = 0;
+    struct sched_param sp;
+    if (pthread_getschedparam(pthread_self(), &policy, &sp) == 0) {
+        int lo = sched_get_priority_min(policy);
+        int hi = sched_get_priority_max(policy);
+        if (hi > lo) {
+            int mid = lo + (hi - lo) / 2;
+            sp.sched_priority = (level < 0) ? lo : ((level > 0) ? hi : mid);
+            (void)pthread_setschedparam(pthread_self(), policy, &sp);
+        }
+    }
 }
 
 long long spec_mutex_create(void) {

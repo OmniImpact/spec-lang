@@ -16,6 +16,10 @@ Class is Thread{
 	## Bound to `spec_thread_current_id`.
 	Function of Int is thread_current_id();
 
+	## Hints the calling OS thread's priority (`-1` = LOW, `0` = NORMAL, `1` = HIGH).
+	## Bound to `spec_thread_set_priority`.
+	Function is thread_set_priority(Int is level);
+
 	## Allocates and initializes an OS mutex. Bound to `spec_mutex_create`.
 	Function of Int is mutex_create();
 

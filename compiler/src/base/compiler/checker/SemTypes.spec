@@ -9,7 +9,7 @@ Class is SemTypes{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Primitive, SemType, Type]],
+		['base', 'compiler', 'ast', [Primitive, SemType, Type, TypeKind]],
 		['base', 'struct', Array]
 	];
 
@@ -98,6 +98,25 @@ Class is SemTypes{
 	Function of SemType is fnSig(SemType is ret, [SemType] is fnParams){
 		local SemType is cleanRet: if({ ret:isVoid() }, { SemTypes:EMPTY }, { ret });
 		return SemType:FnOf(ret: cleanRet, fnParams: fnParams, hasFnParams: true);
+	}
+
+	## Constructs a deep read-only [SemType:ReadOnlyOf] (idempotent).
+	Function of SemType is readOnlyOf(SemType is inner){
+		if { inner:isEmpty() } then { return SemTypes:EMPTY; }
+		if { inner:isReadOnly() } then { return inner; }
+		return SemType:ReadOnlyOf(inner: inner);
+	}
+
+	## Constructs a thread-safe queued [SemType:QueueOf] (implicitly read-only payload).
+	Function of SemType is queueOf(SemType is elem){
+		if { elem:isEmpty() } then { return SemTypes:EMPTY; }
+		return SemType:QueueOf(elem: elem:unwrapReadOnly());
+	}
+
+	## Constructs a lock-free atomic scalar [SemType:AtomicOf].
+	Function of SemType is atomicOf(SemType is scalar){
+		if { scalar:isEmpty() } then { return SemTypes:EMPTY; }
+		return SemType:AtomicOf(scalar: scalar);
 	}
 
 	## Constructs a canonical [SemType:UnionOf]: flattens nested unions, deduplicates
@@ -208,6 +227,15 @@ Class is SemTypes{
 
 	## Converts a parser AST [Type] tree into a canonical [SemType] tree.
 	Function of SemType is fromAstType(Type is t){
+		if { t:kind == TypeKind:READ_ONLY && t:params:length() >= 1 } then {
+			return readOnlyOf(inner: fromAstType(t: t:params:get(index: 0)));
+		}
+		if { t:kind == TypeKind:QUEUE && t:params:length() >= 1 } then {
+			return queueOf(elem: fromAstType(t: t:params:get(index: 0)));
+		}
+		if { t:kind == TypeKind:ATOMIC && t:params:length() >= 1 } then {
+			return atomicOf(scalar: fromAstType(t: t:params:get(index: 0)));
+		}
 		if { t:name == '' } then { return SemTypes:EMPTY; }
 		if { t:isFunction() && t:hasFnParams } then {
 			local SemType is retSem: SemTypes:EMPTY;

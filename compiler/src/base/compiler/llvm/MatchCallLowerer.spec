@@ -370,7 +370,7 @@ Class of CallLowerer is MatchCallLowerer{
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is _bd){
 				times ps:length() { (Int is pi)
 					local Parameter is p: ps:get(index: pi);
-					local IrType is pty: b:irTypeFor(specType: p:paramType:name);
+					local IrType is pty: b:irTypeForNode(t: p:paramType);
 					if { pty == IrType:Void } then { pty: IrType:Ptr; }
 					local Int is fidx: vst:fieldIndex(name: p:name);
 					if { fidx < 0 } then { fidx: vst:fieldNames:length() - ps:length() + pi; }
@@ -386,7 +386,7 @@ Class of CallLowerer is MatchCallLowerer{
 					local String is pSlot: "%arm_{{p:name}}_{{b:tmpCounter}}";
 					local Boolean is pIsArc: b:isArcTypeNode(t: p:paramType);
 					local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-					b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: p:paramType:name, isBoxed: pBoxed);
+					b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: p:paramType:unwrapReadOnly():name, isBoxed: pBoxed);
 					if { pBoxed } then {
 						b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 						local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);

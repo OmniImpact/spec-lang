@@ -31,6 +31,11 @@ Class is Thread{
 		return base:sysinternal:Thread:thread_current_id();
 	}
 
+	## Hints the calling OS thread's scheduling priority (`-1` = LOW, `0` = NORMAL, `1` = HIGH).
+	Function is setPriority(Int is level){
+		base:sysinternal:Thread:thread_set_priority(level: level);
+	}
+
 	## Allocates and initializes an OS mutex.
 	Function of Int is mutexCreate(){
 		return base:sysinternal:Thread:mutex_create();

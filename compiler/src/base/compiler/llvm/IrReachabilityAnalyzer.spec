@@ -285,14 +285,14 @@ Class is IrReachabilityAnalyzer{
 			local Boolean is isNormalField: m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable';
 			if { isNormalField && !m:hasModifier(kw: Keyword:HELD) && !seenFields:has(key: m:name) } then {
 				seenFields:set(key: m:name, value: true);
-				local IrType is fty: b:irTypeFor(specType: m:memberType:name);
+				local IrType is fty: b:irTypeForNode(t: m:memberType);
 				if { fty == IrType:Void } then { fty: IrType:Ptr; }
 				local Boolean is fIsArc: b:isArcTypeNode(t: m:memberType);
 				times cls:typeParams:length() { (Int is bti)
 					if { cls:typeParams:get(index: bti) == m:memberType:name } then { fIsArc: false; }
 				}
 				local Int is fIdx: st:addFieldArc(name: m:name, ty: fty, isArc: fIsArc);
-				b:fieldSpecTypes:set(key: "{{st:name}}:{{m:name}}", value: m:memberType:name);
+				b:fieldSpecTypes:set(key: "{{st:name}}:{{m:name}}", value: m:memberType:unwrapReadOnly():name);
 				if { m:memberType:isUnion() } then {
 					b:fieldSemTypes:set(key: "{{st:name}}:{{m:name}}", value: SemTypes:fromAstType(t: m:memberType));
 				}
@@ -599,7 +599,7 @@ Class is IrReachabilityAnalyzer{
 	Function of Boolean is isAlwaysKeepReachClass(String is sname, Boolean is isSysCls){
 		if { isSysCls } then { return true; }
 		if { sname == 'Array' || sname == 'Map' || sname == 'List' || sname == 'String' || sname == 'Str' || sname == 'Math' } then { return true; }
-		if { sname == 'Conditional' || sname == 'Loops' || sname == 'Task' || sname == 'ThreadScope' } then { return true; }
+		if { sname == 'Conditional' || sname == 'Loops' || sname == 'Task' || sname == 'ThreadScope' || sname == 'SyncQueue' } then { return true; }
 		if { sname == 'SpecError' || sname == 'Error' || sname == 'SourceLocation' || sname == 'StackFrame' } then { return true; }
 		if { sname == 'Print' || sname == 'Stdout' || sname == 'Stderr' || sname == 'CliArgs' } then { return true; }
 		local String is sb: b:specBaseMap:get(key: sname, default: '');

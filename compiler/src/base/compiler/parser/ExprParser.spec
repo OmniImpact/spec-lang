@@ -6,7 +6,7 @@ Class is ExprParser{
 	replace [String] is namespace: ['base', 'compiler', 'parser'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation]],
+		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Operator]],
 		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, NamedArg]],
 		['base', 'compiler', [ErrorText, WellKnown]],
 		['base', 'compiler', 'parser', [Parser, PrecedenceLevel, InfixSignature]],
@@ -670,7 +670,8 @@ Class is ExprParser{
 								segHasIs: true;
 							} else {
 								if { t:getTokenKind() == TokenKind:SYMBOL
-									&& v != ':' && v != '|' && v != '*' } then {
+									&& v != ':' && v != '|' && v != '*'
+									&& v != Operator:SHL:value() && v != Operator:SHR:value() } then {
 									segHasNonTypeOp: true;
 								}
 							}

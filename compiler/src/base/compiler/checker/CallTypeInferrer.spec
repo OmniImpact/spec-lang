@@ -1219,6 +1219,123 @@ Class is CallTypeInferrer{
 		return primName;
 	}
 
+	local Function of String is inferAtomicCall(CallData is call, SemType is scalarSem, String is method){
+		local String is sDisp: scalarSem:toDisplayString();
+		return match method when [
+			'get': {
+				if { call:args:length() != 0 } then {
+					tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:get()' takes no arguments.");
+				}
+				scalarSem:toKey()
+			},
+			'set': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:set(value:)' requires 1 argument.");
+				} else {
+					local SemType is vSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: scalarSem);
+					if { !tc:isAssignableSem(targetSem: scalarSem, sourceSem: vSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:set' expects '{{sDisp}}', found '{{vSem:toDisplayString()}}'.");
+					}
+				}
+				'Void'
+			},
+			['add', 'sub']: {
+				if { !scalarSem:isIntLike() } then {
+					tc:addError(line: tc:currentLine, msg: "Atomic '{{method}}' is only supported on integer atomics, not '|{{sDisp}}|'.");
+				}
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:{{method}}(delta:)' requires 1 argument.");
+				} else {
+					local SemType is dSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: scalarSem);
+					if { !tc:isAssignableSem(targetSem: scalarSem, sourceSem: dSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:{{method}}' expects '{{sDisp}}', found '{{dSem:toDisplayString()}}'.");
+					}
+				}
+				scalarSem:toKey()
+			},
+			'cas': {
+				if { call:args:length() != 2 } then {
+					tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:cas(expected:, desired:)' requires 2 arguments.");
+				} else {
+					times 2 { (Int is ci)
+						local SemType is aSem: tc:inferExpressionType(expr: call:args:get(index: ci):value, expected: scalarSem);
+						if { !tc:isAssignableSem(targetSem: scalarSem, sourceSem: aSem) } then {
+							tc:addError(line: tc:currentLine, msg: "Atomic '|{{sDisp}}|:cas' argument expects '{{sDisp}}', found '{{aSem:toDisplayString()}}'.");
+						}
+					}
+				}
+				Primitive:BOOLEAN:value()
+			},
+			else: {
+				tc:addError(line: tc:currentLine, msg: "Atomic type '|{{sDisp}}|' has no method '{{method}}'.");
+				Primitive:ANY:value()
+			}
+		];
+	}
+
+	local Function of String is inferQueueCall(CallData is call, SemType is elemSem, String is method){
+		local String is eDisp: elemSem:toDisplayString();
+		local SemType is roElem: tc:deepReadOnlySem(st: elemSem);
+		return match method when [
+			'push': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:push(item:)' requires 1 argument.");
+				} else {
+					local SemType is itSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: elemSem);
+					if { !tc:isAssignableSem(targetSem: roElem, sourceSem: itSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:push' expects '{{eDisp}}', found '{{itSem:toDisplayString()}}'.");
+					}
+				}
+				'Void'
+			},
+			['pop', 'take']: {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}(default:)' requires 1 argument.");
+				} else {
+					local SemType is defSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: roElem);
+					if { !tc:isAssignableSem(targetSem: roElem, sourceSem: defSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}' default expects '{{roElem:toDisplayString()}}', found '{{defSem:toDisplayString()}}'.");
+					}
+				}
+				roElem:toKey()
+			},
+			'drain': {
+				local SemType is cbExp: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [roElem]);
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:drain(onItem:)' requires 1 argument.");
+				} else {
+					local SemType is fnSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: cbExp);
+					if { !tc:isAssignableSem(targetSem: cbExp, sourceSem: fnSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:drain' expects '{{cbExp:toDisplayString()}}', found '{{fnSem:toDisplayString()}}'.");
+					}
+				}
+				'Void'
+			},
+			'close': {
+				if { call:args:length() != 0 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:close()' takes no arguments.");
+				}
+				'Void'
+			},
+			['isClosed', 'isEmpty']: {
+				if { call:args:length() != 0 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}()' takes no arguments.");
+				}
+				Primitive:BOOLEAN:value()
+			},
+			'length': {
+				if { call:args:length() != 0 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:length()' takes no arguments.");
+				}
+				Primitive:INT:value()
+			},
+			else: {
+				tc:addError(line: tc:currentLine, msg: "Queue type '>>{{eDisp}}<<' has no method '{{method}}'.");
+				Primitive:ANY:value()
+			}
+		];
+	}
+
 	Function of String is inferCall(Expression is expr, CallData is call, String is expected: ''){
 		local Boolean is savedFnVarTarget: tc:inHeldFnVarTarget;
 		local Boolean is targetIsSelf: false;
@@ -1259,12 +1376,39 @@ Class is CallTypeInferrer{
 		if { targetIsSelf && call:isBareCall && tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction() } then {
 			tc:inHeldFnVarTarget: true;
 		}
-		local String is targetType: tc:inferExpressionType(expr: call:target):toKey();
+		local SemType is targetSem: tc:inferExpressionType(expr: call:target);
+		local String is targetType: targetSem:toKey();
 		tc:inHeldFnVarTarget: savedFnVarTarget;
 		local String is method: call:name;
 		local String is targetName: if({ targetStr == '' && targetIsPath && targetPathSegs:length() > 0 }, {
 			targetPathSegs:get(index: targetPathSegs:length() - 1)
 		}, { targetStr });
+		if { targetSem:isAtomic() } then {
+			return inferAtomicCall(call: call, scalarSem: targetSem:atomicScalar(), method: method);
+		}
+		if { targetSem:isQueue() } then {
+			return inferQueueCall(call: call, elemSem: targetSem:queueElem(), method: method);
+		}
+		if { targetSem:isReadOnly() } then {
+			local SemType is innerRecvSem: targetSem:unwrapReadOnly();
+			local String is roRes: inferCallArgsAndHeld(
+				expr: expr, call: call, targetTypeIn: innerRecvSem:toKey(), recvName: '', targetName: targetName, targetStr: targetStr,
+				method: method, expected: expected, targetIsSelf: false, targetIsIdent: targetIsIdent, targetIsPath: targetIsPath,
+				targetPathSegs: targetPathSegs, isBranchCall: false, isValueBranch: false, isLazyCall: false
+			);
+			local String is roBase: innerRecvSem:baseName();
+			if { roBase != '' && tc:isRegisteredClassName(name: roBase) } then {
+				local Member is roM: tc:lookupAnyMember(className: roBase, methodName: method);
+				if { roM:kind == MemberKind:METHOD && !tc:isMethodReadOnly(className: roBase, method: roM) } then {
+					tc:addError(line: tc:currentLine, msg: "Cannot call mutating method '{{method}}' on read-only type '{{targetSem:toDisplayString()}}'.");
+				}
+			}
+			local SemType is roResSem: tc:parseSemType(s: roRes);
+			if { !roResSem:isEmpty() && !roResSem:isVoid() } then {
+				return tc:deepReadOnlySem(st: roResSem):toKey();
+			}
+			return roRes;
+		}
 
 		local Boolean is isNestedCtorTarget: (targetIsIdent || targetIsPath) && method != 'init'
 			&& tc:isRegisteredClassName(name: targetName) && !tc:localVars:has(key: targetName) && !tc:fieldTypes:has(key: targetName);

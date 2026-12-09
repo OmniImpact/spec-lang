@@ -5,7 +5,7 @@ Class is AccessAndVisibilityChecker{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, Expression, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Expression, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
 		['base', 'compiler', 'checker', [TypeChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
@@ -855,6 +855,27 @@ Class is AccessAndVisibilityChecker{
 	## @param t: The declared type.
 	## @param line: The declaration's source line.
 	Function is validateTypeAccess(Type is t, Int is line){
+		if { t:isReadOnly() || t:isQueue() } then {
+			if { t:params:length() >= 1 } then {
+				validateTypeAccess(t: t:params:get(index: 0), line: line);
+			}
+			return;
+		}
+		if { t:isAtomic() } then {
+			if { t:params:length() >= 1 } then {
+				local Type is innerT: t:params:get(index: 0);
+				validateTypeAccess(t: innerT, line: line);
+				local Boolean is isTypeParam: tc:strListHas(xs: tc:currentClassDef:typeParams, target: innerT:name)
+					|| tc:currentMethodTypeParams:has(key: innerT:name);
+				if { !isTypeParam } then {
+					local SemType is innerSem: tc:semTypeFromAst(t: innerT);
+					if { !innerSem:isAtomicCapableScalar() } then {
+						tc:addError(line: line, msg: "Atomic type '|{{innerSem:toDisplayString()}}|' only supports primitive scalar types (Int, Float, Boolean, etc.).");
+					}
+				}
+			}
+			return;
+		}
 		if { t:name == '' } then {
 			return;
 		}

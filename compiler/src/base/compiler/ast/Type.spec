@@ -9,7 +9,7 @@ Class is Type{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', Primitive],
+		['base', 'compiler', 'ast', [Primitive, TypeKind]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', Array]
 	];
@@ -29,6 +29,9 @@ Class is Type{
 	## True when this Function type carries an explicit parameter list (even if empty, i.e. Function()).
 	Boolean is hasFnParams: false;
 
+	## Structural qualifier kind (`NORMAL`, `READ_ONLY`, `QUEUE`, `ATOMIC`).
+	TypeKind is kind: TypeKind:NORMAL;
+
 	## Produces a parameterized generic type descriptor. Self-free
 	## factory: Type is field-ful, so this call never goes through the
 	## elided instance path (E2 v1); it constructs explicitly.
@@ -42,9 +45,33 @@ Class is Type{
 		return t;
 	}
 
-	## Structural equality over the [Type] tree (`:name`, `:params`, and `:fnParams`).
+	## Produces a deep read-only type (`<<inner>>`).
+	held Function of Type is readOnly(Type is inner){
+		local Type is t: (name: '<<>>');
+		t:kind: TypeKind:READ_ONLY;
+		t:params: [inner];
+		return t;
+	}
+
+	## Produces a thread-safe queued type (`>>elem<<`).
+	held Function of Type is queue(Type is elem){
+		local Type is t: (name: '>><<');
+		t:kind: TypeKind:QUEUE;
+		t:params: [elem];
+		return t;
+	}
+
+	## Produces a lock-free atomic scalar type (`|scalar|`).
+	held Function of Type is atomic(Type is scalar){
+		local Type is t: (name: '||');
+		t:kind: TypeKind:ATOMIC;
+		t:params: [scalar];
+		return t;
+	}
+
+	## Structural equality over the [Type] tree (`:kind`, `:name`, `:params`, and `:fnParams`).
 	Function of Boolean is equals(Type is other){
-		if { name != other:name || params:length() != other:params:length()
+		if { kind != other:kind || name != other:name || params:length() != other:params:length()
 			|| hasFnParams != other:hasFnParams || fnParams:length() != other:fnParams:length() } then {
 			return false;
 		}
@@ -77,6 +104,7 @@ Class is Type{
 			cp:push(item: p:clone());
 		}
 		local Type is out: if({ cp:length() == 0 }, { Type:init(name: name) }, { Type:withParams(name: name, params: cp) });
+		out:kind: kind;
 		if { hasFnParams } then {
 			local [Type] is cfp: [];
 			times fnParams:length() { (Int is fi)
@@ -92,7 +120,30 @@ Class is Type{
 	##
 	## @return: true when [params] is non-empty.
 	Function of Boolean is isGeneric(){
-		return params:length() > 0 && name != '|';
+		return kind == TypeKind:NORMAL && params:length() > 0 && name != '|';
+	}
+
+	## True when this type is a deep read-only type (`<<T>>`).
+	Function of Boolean is isReadOnly(){
+		return kind == TypeKind:READ_ONLY;
+	}
+
+	## True when this type is a thread-safe queue type (`>>T<<`).
+	Function of Boolean is isQueue(){
+		return kind == TypeKind:QUEUE;
+	}
+
+	## True when this type is a lock-free atomic scalar type (`|Scalar|`).
+	Function of Boolean is isAtomic(){
+		return kind == TypeKind:ATOMIC;
+	}
+
+	## Unwraps one or more `<<...>>` read-only qualifiers, returning the underlying [Type].
+	Function of Type is unwrapReadOnly(){
+		if { kind == TypeKind:READ_ONLY && params:length() >= 1 } then {
+			return params:get(index: 0):unwrapReadOnly();
+		}
+		return :;
 	}
 
 	## True when this type is a union (`A | B`).
@@ -228,6 +279,15 @@ Class is Type{
 	##
 	## @return: Canonical type string.
 	replace Function of String is toString(){
+		if { kind == TypeKind:READ_ONLY && params:length() >= 1 } then {
+			return "<<{{params:get(index: 0):toString()}}>>";
+		}
+		if { kind == TypeKind:QUEUE && params:length() >= 1 } then {
+			return ">>{{params:get(index: 0):toString()}}<<";
+		}
+		if { kind == TypeKind:ATOMIC && params:length() >= 1 } then {
+			return "|{{params:get(index: 0):toString()}}|";
+		}
 		local String is fnSuffix: '';
 		if { hasFnParams } then {
 			local Array of String is fparts: Array();
