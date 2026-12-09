@@ -14,7 +14,7 @@ Class of IRulesCoordinator is RulesCoordinator{
 	RulesLoader is loader: ();
 	CardStyle is activeCardStyle: CardStyle:WIREFRAME;
 	[RuleItem] is loadedItems: [];
-	Function() is onDone: local Function(){};
+	Function() is onDone: {};
 
 	## Initializes the rules coordinator and loads rules via [loader].
 	##
@@ -24,7 +24,7 @@ Class of IRulesCoordinator is RulesCoordinator{
 	replace Function is init(
 		RulesLoader is loader: (),
 		CardStyle is cardStyle: CardStyle:WIREFRAME,
-		Function() is onDone: local Function(){}
+		Function() is onDone: {}
 	){
 		:loader: loader;
 		activeCardStyle: cardStyle;

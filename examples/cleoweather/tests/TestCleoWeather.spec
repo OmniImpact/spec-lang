@@ -155,9 +155,9 @@ Class of SpecUnitTest is TestCleoWeather{
 			stateArg: 'CA',
 			cityArg: 'San Francisco',
 			onMissingLocations: local Function(){ missingCalled: true; },
-			onChooseState: local Function(){},
-			onChooseCity: local Function(){},
-			onShowForecast: local Function(){}
+			onChooseState: {},
+			onChooseCity: {},
+			onShowForecast: {}
 		);
 		Assert:isTrue(missingCalled);
 
@@ -174,7 +174,7 @@ Class of SpecUnitTest is TestCleoWeather{
 		coord:runFlow(
 			stateArg: 'NC',
 			cityArg: 'Raleigh',
-			onMissingLocations: local Function(){},
+			onMissingLocations: {},
 			onChooseState: local Function(){ sCount: sCount + 1; },
 			onChooseCity: local Function(){ cCount: cCount + 1; },
 			onShowForecast: local Function(){ fCount: fCount + 1; }
@@ -187,7 +187,7 @@ Class of SpecUnitTest is TestCleoWeather{
 		coord:runFlow(
 			stateArg: 'CA',
 			cityArg: '',
-			onMissingLocations: local Function(){},
+			onMissingLocations: {},
 			onChooseState: local Function(){ sCount: sCount + 1; },
 			onChooseCity: local Function(){ cCount: cCount + 1; },
 			onShowForecast: local Function(){ fCount: fCount + 1; }
@@ -200,7 +200,7 @@ Class of SpecUnitTest is TestCleoWeather{
 		coord:runFlow(
 			stateArg: '',
 			cityArg: '',
-			onMissingLocations: local Function(){},
+			onMissingLocations: {},
 			onChooseState: local Function(){ sCount: sCount + 1; },
 			onChooseCity: local Function(){ cCount: cCount + 1; },
 			onShowForecast: local Function(){ fCount: fCount + 1; }

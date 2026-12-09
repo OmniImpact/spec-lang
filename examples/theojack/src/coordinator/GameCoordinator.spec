@@ -13,8 +13,8 @@ Class of IGameCoordinator is GameCoordinator{
 
 	BlackjackGame is game: ();
 	CardStyle is activeCardStyle: CardStyle:WIREFRAME;
-	Function() is onStateChanged: local Function(){};
-	Function() is onHome: local Function(){};
+	Function() is onStateChanged: {};
+	Function() is onHome: {};
 
 	## Initializes a new Blackjack match coordinator.
 	##
@@ -26,7 +26,7 @@ Class of IGameCoordinator is GameCoordinator{
 		Int is startingAmount: 500,
 		Int is maxRounds: 10,
 		CardStyle is cardStyle: CardStyle:WIREFRAME,
-		Function() is onHome: local Function(){}
+		Function() is onHome: {}
 	){
 		game: BlackjackGame(startingAmount: startingAmount, maxRounds: maxRounds);
 		activeCardStyle: cardStyle;

@@ -15,9 +15,9 @@ Class of Frame is MessagePanel{
 	FocusTarget is saveFocus: ();
 	FocusTarget is discardFocus: ();
 	FocusTarget is cancelFocus: ();
-	Function() is onSave: local Function(){};
-	Function() is onDiscard: local Function(){};
-	Function() is onCancel: local Function(){};
+	Function() is onSave: {};
+	Function() is onDiscard: {};
+	Function() is onCancel: {};
 
 	## Cancels the active prompt when `Esc` is pressed on any prompt button.
 	##

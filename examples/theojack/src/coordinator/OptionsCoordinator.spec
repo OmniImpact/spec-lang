@@ -16,7 +16,7 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 	EnumEmitter of CardStyle is selectedStyleEmitter: (initial: CardStyle:WIREFRAME);
 	IntEmitter is selectedAmountEmitter: (initial: 500);
 	IntEmitter is selectedRoundsEmitter: (initial: 10);
-	Function() is onCancel: local Function(){};
+	Function() is onCancel: {};
 	Function(CardStyle) is onSave: local Function(CardStyle is saved){};
 
 	## Initializes the options coordinator with persisted [storage] and initial values.
@@ -32,7 +32,7 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 		CardStyle is initialStyle: CardStyle:WIREFRAME,
 		Int is initialAmount: 500,
 		Int is initialRounds: 10,
-		Function() is onCancel: local Function(){},
+		Function() is onCancel: {},
 		Function(CardStyle) is onSave: local Function(CardStyle is saved){}
 	){
 		:storage: storage;

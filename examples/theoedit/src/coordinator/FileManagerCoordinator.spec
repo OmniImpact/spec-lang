@@ -25,7 +25,7 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	EnumEmitter of FileManagerFocus is focusEmitter: (initial: FileManagerFocus:LIST);
 	EnumEmitter of FileManagerFocus is hoverEmitter: (initial: FileManagerFocus:NONE);
 	Function(String) is onConfirm: local Function(String is chosenPath){};
-	Function() is onCancel: local Function(){};
+	Function() is onCancel: {};
 
 	## Initializes the file manager coordinator in [mode] starting at [initialDir].
 	##
@@ -39,7 +39,7 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 		String is initialDir: '.',
 		String is initialName: '',
 		Function(String) is onConfirm: local Function(String is chosenPath){},
-		Function() is onCancel: local Function(){}
+		Function() is onCancel: {}
 	){
 		:mode: mode;
 		fileNameEmitter:emit(value: initialName);

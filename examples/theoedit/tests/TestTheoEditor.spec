@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		local EditorCoordinator is coord: (filePath: tmpPath);
 		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
-		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: local Function(){});
+		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: {});
 		wireEditorFocus(frame: frame);
 
 		local TheoBuffer is buf: (width: 60, height: 14);
@@ -268,7 +268,7 @@ Class of SpecUnitTest is TestTheoEditor{
 			mode: FileDialogMode:OPEN,
 			initialDir: rootDir,
 			onConfirm: local Function(String is chosen){},
-			onCancel: local Function(){}
+			onCancel: {}
 		);
 		local FileManagerFrame is fm: (coord: fmCoord);
 		local [String] is sortedEntries: fm:coord:entries():current();
@@ -305,7 +305,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		local EditorCoordinator is coord: (filePath: tmpPath);
 		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
-		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: local Function(){});
+		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: {});
 
 		# Clean document: Open goes straight to the file manager.
 		coord:triggerOpen();

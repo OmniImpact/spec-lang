@@ -14,11 +14,11 @@ Class of Frame is BottomActionBar{
 	FocusTarget is saveAsFocus: ();
 	FocusTarget is openFocus: ();
 	FocusTarget is exitFocus: ();
-	Function() is onSave: local Function(){};
-	Function() is onSaveAs: local Function(){};
-	Function() is onOpen: local Function(){};
-	Function() is onQuit: local Function(){};
-	Function() is onReturnToEditor: local Function(){};
+	Function() is onSave: {};
+	Function() is onSaveAs: {};
+	Function() is onOpen: {};
+	Function() is onQuit: {};
+	Function() is onReturnToEditor: {};
 
 	## Returns focus to the editor when `Up` is pressed on any action button.
 	##

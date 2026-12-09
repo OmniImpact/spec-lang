@@ -31,7 +31,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 	Int is curHits: 0;
 	Int is nowMs: 0;
 
-	Function() is onStateChanged: local Function(){};
+	Function() is onStateChanged: {};
 
 	## Initializes the coordinator, clamping [threads] to `[MIN_THREADS, MAX_THREADS]` and resetting telemetry.
 	##

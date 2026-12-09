@@ -27,10 +27,10 @@ Class of IEditorCoordinator is EditorCoordinator{
 	Boolean is openAfterSave: false;
 	Boolean is reopenPending: false;
 
-	Function() is onQuit: local Function(){};
+	Function() is onQuit: {};
 	Function(IFileManagerCoordinator) is onPushFileManager: local Function(IFileManagerCoordinator is fmCoord){};
-	Function() is onPopFileManager: local Function(){};
-	Function() is onRebuild: local Function(){};
+	Function() is onPopFileManager: {};
+	Function() is onRebuild: {};
 
 	EnumEmitter of EditorFocus is focusEmitter: (initial: EditorFocus:EDITOR);
 	EnumEmitter of EditorFocus is hoverEmitter: (initial: EditorFocus:NONE);

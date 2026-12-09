@@ -17,10 +17,10 @@ Class of IHomeCoordinator is HomeCoordinator{
 	BoolEmitter is aboutOpenEmitter: (initial: false);
 	Int is lastCardMs: 0;
 	Function(Card) is onCardChanged: local Function(Card is next){};
-	Function() is onOpenPlay: local Function(){};
-	Function() is onOpenRules: local Function(){};
-	Function() is onOpenOptions: local Function(){};
-	Function() is onQuit: local Function(){};
+	Function() is onOpenPlay: {};
+	Function() is onOpenRules: {};
+	Function() is onOpenOptions: {};
+	Function() is onQuit: {};
 
 	## Initializes the home coordinator with [initialStyle] and navigation callbacks.
 	##
@@ -31,10 +31,10 @@ Class of IHomeCoordinator is HomeCoordinator{
 	## @param onQuit: Callback invoked when Quit is selected.
 	replace Function is init(
 		CardStyle is initialStyle: CardStyle:WIREFRAME,
-		Function() is onOpenPlay: local Function(){},
-		Function() is onOpenRules: local Function(){},
-		Function() is onOpenOptions: local Function(){},
-		Function() is onQuit: local Function(){}
+		Function() is onOpenPlay: {},
+		Function() is onOpenRules: {},
+		Function() is onOpenOptions: {},
+		Function() is onQuit: {}
 	){
 		heroCardValue: Card():randomCard();
 		cardStyleEmitter: EnumEmitter(initial: initialStyle);

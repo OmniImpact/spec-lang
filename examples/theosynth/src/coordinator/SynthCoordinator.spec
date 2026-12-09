@@ -26,10 +26,10 @@ Class of ISynthCoordinator is SynthCoordinator{
 	Boolean is aboutOpen: false;
 	Boolean is audioEnabled: true;
 
-	Function() is onStateChanged: local Function(){};
-	Function() is onPlayModeChanged: local Function(){};
-	Function() is onAboutChanged: local Function(){};
-	Function() is onQuit: local Function(){};
+	Function() is onStateChanged: {};
+	Function() is onPlayModeChanged: {};
+	Function() is onAboutChanged: {};
+	Function() is onQuit: {};
 
 	SynthEngine is engine: ();
 
@@ -37,7 +37,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 	##
 	## @param onQuit: Callback invoked when quitting the application.
 	## @param audioEnabled: When `true`, starts and drives the [SynthEngine] audio thread.
-	replace Function is init(Function() is onQuit: local Function(){}, Boolean is audioEnabled: true){
+	replace Function is init(Function() is onQuit: {}, Boolean is audioEnabled: true){
 		:onQuit: onQuit;
 		:audioEnabled: audioEnabled;
 		buildKeyboard();
@@ -65,10 +65,10 @@ Class of ISynthCoordinator is SynthCoordinator{
 
 	## Clears UI callback bindings to break the coordinator/frame reference cycle.
 	replace Function is unbind(){
-		onStateChanged: local Function(){};
-		onPlayModeChanged: local Function(){};
-		onAboutChanged: local Function(){};
-		onQuit: local Function(){};
+		onStateChanged: {};
+		onPlayModeChanged: {};
+		onAboutChanged: {};
+		onQuit: {};
 	}
 
 	## Populates one 7-key octave row into [keyList] and [keyIndexByChar].
