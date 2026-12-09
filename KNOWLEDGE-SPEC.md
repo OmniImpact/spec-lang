@@ -13,10 +13,11 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - `cli`, `compress`, `regex`, `unicode`: `Cli`/`CliOption`, `Crc32`/`Deflate`/`Gzip`, `Arex`/`ArexPattern`/`RegexError`, `Unicode`.
   - `net` (+ `net:tls`): `Socket`, `Url`, `Http`, `HttpRequest`, `HttpResponse`, `HttpError`, `NetError`, `TlsClient`, `TlsVerifier`, `TlsError`.
   - `audio`: `Audio` (`AudioError` lives in `base:sys`).
-  - `signal`: `Emitter`, `Collector`, `TextEmitter`/`TextCollector`, `IntEmitter`/`IntCollector`, `BoolEmitter`/`BoolCollector`, `EnumEmitter`, `ListEmitter`, `SignalBag`.
-  - `fabric`: 2D vector/theme rendering (`DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `svg`).
-  - `suit` (+ `suit:layout`): retained GUI runtime (`SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `MouseButton`, `FocusNav`, `LayerCompositor`, `Theme`, `Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `NavRoute`, `Padding`, `Spacer`, `Align`, `Axis`, `Scale`, `Rect`, `Size`, `Constraints`).
+  - `signal`: `Emitter`, `Collector`, `TextEmitter`/`TextCollector`, `IntEmitter`/`IntCollector`, `BoolEmitter`/`BoolCollector`, `EnumEmitter`, `ListEmitter`, `StringListEmitter`, `SignalBag`.
+  - `fabric`: 2D vector/theme rendering (`DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `svg`, `SvgAsset`).
+  - `suit` (+ `suit:layout`): retained GUI runtime (`SuitApp`, `SuitView`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `MouseButton`, `FocusNav`, `LayerCompositor`, `Theme`, `Node`, `Column`, `Row`, `Stack`, `Grid`, `GridFlex`, `GridFlexPanel`, `NavStack`, `NavRoute`, `Padding`, `Spacer`, `Align`, `Axis`, `Scale`, `Rect`, `Size`, `Constraints`).
   - `scrap`: GUI widgets (`Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `MenuContext`, `SelectDropdown`, `TabBar`, `TabContainer`, `Dialog`, `Panel`, `Bar`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Spinner`, `Tooltip`, `Accordion`, `Draggable`, `DropTarget`, `Gripper`, `VulkanViewport`, etc.).
+  - `stitch`: reactive declarative wrappers (`StitchBind`, reactive `Button`, `Label`, `TextInput`, `TabContainer`, `SelectDropdown`, `Icon`, `ImageSvg`, etc.) binding `scrap`/`wardrobe` widgets directly to `base:signal` emitters.
   - `wardrobe` (+ `wardrobe:file`, `wardrobe:highlighter`): high-level views (`CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `FileDialog`, syntax highlighters).
   - `mold`: 3D helpers (`CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder`).
   - `theo` / `cleo`: terminal UI frameworks (`TheoApp`/`TheoScreen`/`Frame`/`Widget`, `Cleo` progress/sections).
@@ -36,6 +37,10 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - Default & merged `init`: omitting `init` inherits `Class:init(Map[String, Any] is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Use `merge Function is init(Map[String, Any] is *args){ (args); ... }` to keep auto-assignment and run post-init setup; use `replace Function is init(...)` for strict typed constructors with explicit `:field: param;` assignments.
   - Method / `as Function` infix: `replace Function of Ret is name(Type is param: defaultVal){ ... }`, or `as Function is ...` for infix-callable DSL methods (`if { c } then { ... } else { ... }`). Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`).
   - Block-parameter shorthand: `{ (Type is name) [of Ret] ... }` (alternative to `local Function [of Ret](Type is name){ ... }`).
+  - **Typed `Function` signatures & first-class method references**:
+    - Function types carry optional parameter and return signatures: `Function()`, `Function(InputEvent)`, `Function of Boolean(String, Int)` (covariant return, contravariant params, compile-time call checking; bare `Function` / `Function of R` remains valid for untyped interop).
+    - Instance methods (`vm:onAppInput`, `expr():method`), bare self methods (`handleClick`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values. Virtual instance methods resolve vtable dispatch once at bind time with zero extra environment allocation; overloads and trailing defaults disambiguate against an expected typed `Function(...)` signature.
+    - Never-null union receivers (`MyService | Nothing`) cannot have fields or methods accessed until narrowed.
   - **Typed loader metadata** (use `[[String]]`, not `Array of Array of String`):
     - `replace [String] is namespace: ['pkg', 'sub'];`
     - `replace [[String]] is using: [...];` or `merge [[String]] is using: [...];` (subclasses of `Class` inherit `as Conditional()` + `as Loops()` via `merge`)
@@ -105,14 +110,18 @@ merge [[String]] is using: [
 - **`Map[K, V]`** (`K` defaults to `String` via `Map[K: String, V]`): `[:]`, `['k': v]`, `getString(key:, default:)`, `getInt`, `getFloat`, `getBool`, `get(key:, default:)`, `getChecked(key:)`, `set(key:, value:)`, `has(key:)`, `remove(key:)`, `keys()`, `length()`, `each(action:)`, `filter(predicate:)`, `any(predicate:)`, `count(predicate:)`.
 - **`Json`** (`['base', 'data', as Json()]`): `parseObjectText(text:) -> Map[String, Any]`, `parseArrayText(text:) -> Array of Any`, `stringify(value:) -> String`, `format(value:) -> String`.
 
-## UI Architecture & Composition (`suit`/`scrap`/`wardrobe` & `theo`)
-- **Composition over monoliths**: break views into small, focused view classes and private `local Function of Node` (or `Widget` for Theo) builder helpers so `build()` / `ui()` stays a flat declarative layout tree (`Column`, `Row`, `Stack`, `Grid`, `Padding`, `NavStack`, `Panel`, `ScrollView`).
-- **MVVM separation (`model/` -> `util/` -> `vm/` -> `view/`)**:
+## UI Architecture & MVIVM (`ARCHITECTURE-SPEC.md`)
+**Follow [ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md) (MVIVM: Model–View–Interface–ViewModel) for all `suit`/`scrap`/`stitch`/`wardrobe` and `theo` applications.**
+- **Interface hoisting over field hoisting**: Views never depend on concrete ViewModels and never hoist dozens of loose fields/callbacks. Views accept cohesive **Interfaces** (`viewmodel/interfaces/`) grouping related emitters and user-intent methods.
+- **Strict Pure Views (`view/`)**: Views are pure declarative widget trees — **zero** business logic, **zero** `if`/`match` on app state, **zero** loops over domain data, **zero** mutable fields, **zero** direct I/O. Bind properties directly to `base:signal` emitters via `base:stitch` and wire events directly with first-class method references (`onClick: vm:save`, `onInput: vm:onAppInput`) rather than inline wrapper closures.
+- **MVIVM layer layout (`model/` -> `util/` -> `viewmodel/interfaces/` -> `viewmodel/` -> `view/`)**:
   - `model/`: pure state & domain logic; zero I/O, zero UI imports.
-  - `util/`: stateless helpers, persistence, `Enum`s, `held` constants.
-  - `vm/`: owns state, `base:signal` emitters (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `ListEmitter`), and user intent methods.
-  - `view/`: pure UI composition; zero business logic or direct I/O; bind reactive updates with `SignalBag:track(slot:, emitter:, collector:)` and hoist actions to VM (`onClick: { vm:save(); }`).
-- **Units & DPI**: in `suit`/`scrap`, specify sizes in points (`*Pt`), letting `Scale` (`win:scaleFactor()` = `dpi / 72.0`) and `ThemeSizes:uiScaleFactor` convert to physical pixels.
+  - `util/`: stateless helpers, persistence/host adapters, `Enum`s, `held` constants.
+  - `viewmodel/interfaces/`: cohesive capability interfaces (`ITabsViewModel`, `IFindReplaceViewModel`, narrow host interfaces like `IEditorHost`).
+  - `viewmodel/`: owns state, `base:signal` emitters (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `StringListEmitter`, `ListEmitter`), and all user-intent logic. ViewModels either implement interfaces directly via multiple inheritance or manage sub-ViewModels / emitter-collection sub-objects (where emitter-collection sub-objects hold emitters only and all logic stays in the ViewModel).
+  - `view/`: pure UI composition; unidirectional ownership (`View -> Interface/VM -> Model`; ViewModels never hold Views).
+- **Fractal MVIVM widgets**: complex widgets (lists, tab containers, editors) accept an `Emitter` externally (e.g., `StringListEmitter` / `Emitter of Array of T`) and pair an internal widget ViewModel + structural View.
+- **Units & DPI**: in `suit`/`scrap`/`stitch`, specify sizes in points (`*Pt`), letting `Scale` (`win:scaleFactor()` = `dpi / 72.0`) and `ThemeSizes:uiScaleFactor` convert to physical pixels.
 
 ## Error Discipline & Hard Rules
 - **One error currency**: `SpecError of E` across `Result` (sync expected failures), callbacks (`onError: local Function(SpecError of E is e)` — absent handler re-raises), and unwind (`Conditional:try`). Never flatten errors to `String` or store `hasError()`/`errorMessage()` on public APIs.
@@ -121,6 +130,6 @@ merge [[String]] is using: [
 - **Commands**:
   - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [--release|--prod] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
   - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
-  - `bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities`
-  - `bin/speclint -t compiler -t stdlib -t tooling -t utilities -t examples`
+  - `bin/specunit -t . [--scope surface|structure|behavior|stress|deep] [-g group:prefix]`
+  - `bin/speclint .`
   - `./bootstrap.sh` (verifies self-hosting fixed point byte-for-byte)

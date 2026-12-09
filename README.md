@@ -2,16 +2,17 @@
 
 **Spec** is a statically typed, class-based programming language that compiles directly to native machine code via LLVM IR — and is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll`) and C OS PAL (`bootstrap/spec_runtime.c`) seeds byte-for-byte on every build. Memory is managed by pure-Spec automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) — no garbage collector and no GC pauses.
 
-> **[README-FULL.md](README-FULL.md)** has the complete breakdown — design philosophies, full feature reference, module resolution, editor integration, and language comparison table.
+> **[README-FULL.md](README-FULL.md)** has the complete breakdown — design philosophies, full feature reference, module resolution, editor integration, and language comparison table. **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** defines **MVIVM**, Spec's official standard for building TUI and GUI applications.
 
 ---
 
 ## Key Highlights
 
 - **Constructs Are Libraries, Not Keywords**: The grammar is frozen at **9 keywords**. Control flow (`if`, `unless`, `try`, `noneOf`, `match`, `while`, `repeat`, `until`, `times`, `range`, `each`) enters as ordinary standard-library `as Function` facility methods (`as Conditional()`, `as Loops()`) whose infix and literal-closure calls inline directly to native LLVM IR basic blocks with zero allocation.
-- **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling.
+- **First-Class Functions & Method References**: `Function` types carry full parameter and return signatures (`Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, and compile-time call checking. Instance methods (`vm:onAppInput`), self methods (`handleClick`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values with bind-time vtable resolution.
+- **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
-- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`ThreadScope`, `Task`, `Parallel`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold`).
+- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`ThreadScope`, `Task`, `Parallel`), reactive signals (`base:signal`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
 
 ---
 
@@ -113,9 +114,9 @@ bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
 
-# 3. Run the full test suite and linter
-bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
-bin/speclint -t compiler -t stdlib -t tooling -t utilities -t examples
+# 3. Run the full test suite (all 5 TestScope waves) and linter
+bin/specunit -t .
+bin/speclint .
 ```
 
 ### Building & Running Examples
@@ -145,6 +146,7 @@ gdb -ex "source support/spec-gdb.py" ./helloworld_dbg
 ## Documentation
 
 - **[README-FULL.md](README-FULL.md)** — Detailed design philosophies, full feature list, module resolution, and language comparison.
+- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — Official **MVIVM** (Model–View–Interface–ViewModel) application architecture standard for Spec TUI/GUI apps.
 - **[Documentation Portal](docs/README.md)** — Central index for language, standard library, tooling, and style docs:
   - **[Language Guide](docs/language/README.md)**
   - **[Standard Library Reference](docs/packages/README.md)**

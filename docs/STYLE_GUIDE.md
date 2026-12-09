@@ -17,10 +17,12 @@ This document establishes the official code style conventions, architectural idi
 3. [Naming Conventions](#3-naming-conventions)
 4. [Language Idioms & Syntax](#4-language-idioms--syntax)
    - [Method & Field Declarations](#method--field-declarations)
-   - [String Concatenation](#string-concatenation)
+   - [Typed Function Signatures & Method References](#typed-function-signatures--method-references)
+   - [String Interpolation & Concatenation](#string-interpolation--concatenation)
    - [The "Never Null" Principle](#the-never-null-principle)
-   - [Decoupled Iteration](#decoupled-iteration)
+   - [Modern Control Flow & Decoupled Iteration](#modern-control-flow--decoupled-iteration)
    - [Imports & Package Structure](#imports--package-structure)
+   - [Application Architecture (MVIVM)](#application-architecture-mvivm)
 5. [SpecDoc Documentation Standard](#5-specdoc-documentation-standard)
    - [Comment Delimiters (`##` and `#!`)](#comment-delimiters--and-)
    - [Doc Comment Structure](#doc-comment-structure)
@@ -45,7 +47,8 @@ This document establishes the official code style conventions, architectural idi
 ### Indentation: Tabs Exclusively
 * **Mandatory Rule**: All `.spec` files must use **hard tabs (`\t`)** for indentation.
 * Exactly **one tab** per nesting level.
-* Space-based indentation is rejected by the linter (`bin/speclint -i file.spec`).
+* Space-based indentation is rejected by the linter (`bin/speclint path/to/file.spec`).
+* Keep lines at or under **160 characters** and methods at or under **120 lines** (enforced by `speclint`).
 
 ```spec
 # Correct (Tabs)
@@ -110,6 +113,13 @@ Spec follows the **One True Brace Style (OTBS)**:
   	return name;
   }
   ```
+* Omit a leading `:` on self-fields and self-methods unless shadowed by a local variable or parameter (`speclint` flags unnecessary leading `:`).
+* Omit trivial `init` overrides that only assign parameters to same-named fields when the inherited `Class:init(Map[String, Any] is *args)` named-field constructor suffices.
+* Prefer constructor shorthand (`Map()`, `Point(x: 1, y: 2)`) and target-typed shorthand (`local Map[String, Int] is m: ();`) over `Type:init(...)` calls.
+
+### Typed Function Signatures & Method References
+* Declare callback parameters, fields, and locals with explicit parameter signatures (`Function()`, `Function(InputEvent)`, `Function of Boolean(String, Int)`) rather than bare `Function` whenever the call signature is known. This enables compile-time arity/type checking and overload disambiguation.
+* Prefer **first-class method references** (`vm:onAppInput`, `handleClick`, `Math:clamp`, `Point:init`) over redundant forwarding closures (`local Function(InputEvent is ev){ vm:onAppInput(ev: ev); }`).
 
 ### String Interpolation & Concatenation
 * Prefer **double-quoted template strings (`"...{{expr}}..."`)** when combining text literals with expressions (enforced by `speclint`'s `TemplateStringRule`):
@@ -119,7 +129,7 @@ Spec follows the **One True Brace Style (OTBS)**:
 * Use the **dot operator (`.`)** when joining two dynamic string expressions (`prefix . suffix`).
 
 ### The "Never Null" Principle
-Every API that retrieves an item by index, key, or path must require a fallback `default` argument:
+Every API that retrieves an item by index, key, or path must require a fallback `default` argument. Optional values use union types (`MyType | Nothing`) and must be narrowed before accessing members or method references:
 ```spec
 # Correct: Requires explicit fallback
 local String is first: list:get(index: 0, default: "");
@@ -182,6 +192,9 @@ replace [[String]] is using: [
   Each entry is pure package segments plus the class to load; an entry
   ending at the package imports the whole package.
 * **One Primary Class Per File**: The primary class name must match the file name (e.g. `stdlib/src/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
+
+### Application Architecture (MVIVM)
+* All TUI and GUI applications follow **[ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md)** (**MVIVM**: Model–View–Interface–ViewModel): hoist cohesive Interfaces into pure, logic-free Views and wire events via `base:signal` emitters and first-class method references.
 
 ---
 
@@ -294,7 +307,8 @@ Class is SourceLocation{
 
 Run the standalone linter (`bin/speclint`, built from `utilities/speclint/` — see the [Tooling Guide](tooling/README.md#code-standards--built-in-linter)):
 ```bash
-bin/speclint -i path/to/file.spec
+bin/speclint .                  # lint the entire repository
+bin/speclint path/to/file.spec  # lint a single file or directory
 ```
 
 The linter verifies:

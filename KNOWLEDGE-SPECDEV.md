@@ -2,8 +2,9 @@
 
 Practices learned the hard way, kept where the next contributor (human
 or agent) will find them. The language's design lives in the docs tree
-and KNOWLEDGE-SPEC.md; this file holds how to change the compiler
-safely.
+and `KNOWLEDGE-SPEC.md`, and the official TUI/GUI application architecture
+standard (MVIVM) lives in `ARCHITECTURE-SPEC.md`; this file holds how to
+change the compiler safely.
 
 ---
 
@@ -20,8 +21,9 @@ check, and emit the NEXT generation's sources. Consequences:
   prerequisites first, each converging alone; the semantic change last,
   once the seed can carry it.
 - Every step: converge (`./bootstrap.sh`), gate
-  (`bin/specunit -s bin/spec -t spec/tests -t utilities` — see §4a for
-  building the runner and the sanitized wave), commit.
+  (`bin/specunit -t .` — see §4a for building the runner, `TestScope`
+  waves, and the sanitized wave), rebuild `bin/speclint` whenever
+  parser/AST changes land (`bin/spec -i utilities/speclint/src/SpecLint.spec -s utilities/speclint/src -s tooling/src -s compiler/src -s stdlib/src -o bin/speclint --quiet`), lint (`bin/speclint .`), commit.
 
 ### The escape patterns (when the old binary blocks the change)
 
@@ -136,13 +138,18 @@ check, and emit the NEXT generation's sources. Consequences:
   project's tests:
 
   ```
-  bin/spec --quiet -i utilities/specunit/src/SpecUnit.spec -o bin/specunit
-  bin/specunit -s bin/spec -t spec/tests -t utilities
+  bin/spec --quiet -i utilities/specunit/src/SpecUnit.spec -s utilities/specunit/src -s tooling/src -s compiler/src -s stdlib/src -o bin/specunit
+  bin/specunit -t .
+  bin/specunit -t . --scope surface          # fast smoke wave
+  bin/specunit -t compiler/tests -g lang:closures   # targeted group filter
   ```
 
   `-s` is the compiler executable the tests are compiled with (default
   `bin/spec`); `-t` is a test directory, repeatable or comma-separated,
-  scanned recursively (dot directories skipped). Exit 1 on any failure.
+  scanned recursively (dot directories skipped). `--scope` caps the
+  `TestScope` wave progression (`surface` → `structure` → `behavior` →
+  `stress` → `deep`); `-g`/`--group` filters by hierarchical `testGroup`
+  prefix (e.g. `compiler:parser`, `lang:closures`). Exit 1 on any failure.
 - **The framework lives in `utilities/specunit/`** (moved out of the
   compiler's `spec/lib` tree): `SpecUnitTest` (the base — and the suite
   ENTRY: its argv-Map init constructs the runner, its empty init keeps
@@ -170,10 +177,10 @@ check, and emit the NEXT generation's sources. Consequences:
 - **Display**: per-item results print in queue order when the wave is
   done, failed items' evidence underneath, then the summary and the CI
   exit (1 on any failure).
-- **What it runs**: the specunit suites (`test/`, including the
-  compiler-as-library suites in `spec/tests/compiler/`), and the negative fixtures
-  (`spec/tests/lang/negative/` — compile-must-fail with `expect:` diagnostics,
-  plus the run-fail form). The bootstrap fixed-point freshness is the
+- **What it runs**: the specunit suites across `compiler/tests/`,
+  `stdlib/tests/`, `utilities/`, and `examples/` (including compiler-as-library
+  suites in `compiler/tests/compiler/` and negative fixtures in
+  `compiler/tests/lang/negative/`). The bootstrap fixed-point freshness is the
   bootstrap gate's job (`./bootstrap.sh` verifies the fixed point
   byte-for-byte; emit at the DEFAULT thread count — the fixed point is
   thread-count-sensitive in symbol numbering, so never re-baseline
@@ -263,22 +270,66 @@ check, and emit the NEXT generation's sources. Consequences:
 - **Building and invoking:**
 
   ```
-  bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -o bin/speclint
-  bin/speclint -i path/to/file.spec        # one file (the old `spec --lint`)
-  bin/speclint -t examples -t spec/tests   # trees, recursive, repeatable
-  bin/speclint -a -i file.spec             # the instance-model audit
+  bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -s utilities/speclint/src -s tooling/src -s compiler/src -s stdlib/src -o bin/speclint
+  bin/speclint path/to/file.spec           # one file
+  bin/speclint .                           # entire repository (recursive)
   ```
 
-  Tree mode skips `#! specunit: negative` fixtures (compile-must-fail
-  sources — linting them is permanent noise). Exit contract: 0 clean,
-  1 warnings or syntax errors (notices are informational and never
-  gate), 2 usage. The indentation rules mask multi-line strings (`'''...'''`
-  and ```` ```...``` ```` via `SourceMasker.spec`), and the closing-brace
-  rule validates every closer (column-0 and tab-indented alike) against the
-  tab indent of the line that opened its block, with statement-indent
-  tracking across operator continuations. The whole tree lints clean:
-  `bin/speclint -t examples -t spec -t utilities` reports
-  zero warnings.
+  - **Always rebuild `bin/speclint` after parser/AST changes** so it parses
+    newly added syntax with the updated front-end.
+  - **Zero-warning, zero-notice discipline for touched files**: new and
+    modified `.spec` files must pass `bin/speclint <file>` with **0 warnings
+    and 0 notices** — including tabs-only indentation, line length <= 160
+    chars, method length <= 120 lines, no unnecessary leading `:`, template
+    strings over `+`/`.` literal concat, constructor shorthand (`Map()` over
+    `Map:init()`), and avoiding trivial `init` overrides when inherited
+    `Class:init` suffices.
+  - Tree mode skips `#! specunit: negative` fixtures (compile-must-fail
+    sources — linting them is permanent noise). Exit contract: 0 clean,
+    1 warnings or syntax errors (notices are informational and never
+    gate), 2 usage.
+
+### Writing, grouping, and scoping tests (`SpecUnit`)
+
+- **Suite structure & entry ordering**:
+  - Name the file identically to the suite class (`TestFeature.spec` ->
+    `Class of SpecUnitTest is TestFeature`).
+  - **Always place the `SpecUnitTest` subclass FIRST in the file.** Put any
+    helper classes, interfaces, or fixtures *below* the suite class so entry
+    selection picks the suite class (placing a helper class first causes the
+    binary to run the helper and exit 0 with no SpecUnit report table).
+  - Put `test`-prefixed zero-argument void methods on the suite class; keep
+    assertions focused and deterministic.
+- **Hierarchical grouping (`testGroup`)**:
+  - Every suite declares `replace [Str] is testGroup: [...];` using a
+    consistent domain prefix:
+    - Compiler internals: `['compiler', 'lexer']`, `['compiler', 'parser']`,
+      `['compiler', 'semantic']`, `['compiler', 'codegen']`, `['compiler', 'driver']`.
+    - Language features: `['lang', 'closures']`, `['lang', 'types']`,
+      `['lang', 'oop']`, `['lang', 'control']`, `['lang', 'concurrency']`,
+      `['lang', 'negative']`.
+    - Standard library, tooling, examples: `['stdlib', 'suit']`,
+      `['stdlib', 'net']`, `['utilities', 'specunit']`,
+      `['examples', 'specedit']`.
+  - Filter during iteration with `bin/specunit -t . -g <prefix>` (e.g.
+    `-g lang:closures` or `-g compiler:parser`).
+- **Wave scoping (`testScope`)**:
+  - Every suite declares `replace TestScope is testScope: TestScope:<LEVEL>;`.
+    `specunit` runs waves in order from `SURFACE` up to `--scope`:
+    - `SURFACE`: fast smoke tests of core syntax, types, and public API surface.
+    - `STRUCTURE`: structural compiler/runtime invariants (AST, parser, loader,
+      overrides, control flow, generics, IR shape).
+    - `BEHAVIOR`: thorough feature behavior, edge cases, and compile-time
+      negative diagnostics (`Assert:compilerRejects`).
+    - `STRESS`: concurrency, atomics, ARC leak/memory plateau, heavy loops.
+    - `DEEP`: regression suites, runtime panic verification (`Assert:runFails`),
+      deep optimization/codegen/vtable/destruction checks.
+- **Coverage discipline**:
+  - Pair positive runtime tests with negative compile-time tests
+    (`Assert:compilerRejects(source: ..., expect: ...)`) and, when applicable,
+    runtime failure tests (`Assert:runFails(source: ..., expect: ...)`).
+  - Iterate quickly with `-g <group>` and `--scope surface|behavior`, then
+    gate every phase/commit with the full `bin/specunit -t .` run.
 - **Linter layout**: `utilities/speclint/` holds the CLI entry program
   (`SpecLint.spec`, `cli.json`, `speclint.json`, and `tests/TestSpecLintFix.spec`),
   while the reusable lint engine and rules live in `tooling/src/base/tooling/lint/`

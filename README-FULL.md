@@ -19,9 +19,10 @@ compares to the languages it draws on.
    - [Multi-File Module Resolution](#7-multi-file-module-resolution)
    - [Language Features](#8-language-features)
 2. [The Call Model & Conditional Provider](#the-call-model--conditional-provider)
-3. [Editor Support (Kate / KWrite)](#editor-support-kate--kwrite)
-4. [Building and Bootstrapping](#building-and-bootstrapping)
-5. [How Spec Compares](#how-spec-compares)
+3. [Application Architecture (MVIVM)](#application-architecture-mvivm)
+4. [Editor Support (Kate / KWrite)](#editor-support-kate--kwrite)
+5. [Building and Bootstrapping](#building-and-bootstrapping)
+6. [How Spec Compares](#how-spec-compares)
 
 ---
 
@@ -56,14 +57,14 @@ In Spec, both `Class` and `Function` are **types**, not keywords. This establish
     replace Function of Boolean is evaluate(){ ... }
     ```
 
-- **First-Class Callables**: Because `Function` is a type, functions and closures can be stored in variables, passed to higher-order functions, and typed with their return type (`Function of Return`).
+- **First-Class Callables & Method References**: Because `Function` is a type, functions, closures, bound instance methods (`vm:onAppInput`), bare self methods (`handleClick`), `held` methods (`Math:clamp`), and constructor factories (`Point:init`) are all first-class `Function` values. Function types carry optional parameter and return signatures (`Function()`, `Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, overload disambiguation via expected signature, and compile-time call checking (while bare `Function` / `Function of R` remains supported for untyped interop).
 
 - **The Root Classes `Class` and `Any`**: `Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map[String, Any]`), while every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies default `toString()`, `init()`, `raiseError()`, and inherits `using`/`namespace` via `Stringable -> Loadable`. Any-typed references dispatch only root-contract members — cast to a concrete class for the rest.
 
 ### 3. The "Never Null" Safety Standard
 In Spec, `null` does not exist as a runtime value, pointer, or type:
 - **No Null Keywords or Types**: Functions returning nothing are declared simply as `Function is action()` (no `of null` needed).
-- **Concrete Values Required**: Variables and fields cannot be null. If something would be null, the program will not compile.
+- **Concrete Values Required**: Variables and fields cannot be null. If something would be null, the program will not compile. Union types carrying `Nothing` (e.g., `MyService | Nothing`) cannot have fields or methods accessed until narrowed.
 - **Empty Collections**: Collections like `Array` and `Map` can be empty (`[]`, length 0).
 - **Deferred Initialization**: Class fields may be declared without inline values provided they are assigned in `init(...)` before use.
 - **Default Fallbacks**: Any operation reading from a source that could be empty requires an explicit default fallback argument (e.g., `getString(key, default)`, `pop(default)`, `charAt(index, default)`).
@@ -120,9 +121,9 @@ line("Processing: " . path);
 - **Top-to-Bottom Flow**: Flattens nested callbacks into clean, sequential code.
 
 ### 6. Tab-Based Indentation Standard
-Spec establishes a standard indentation convention using **tabs**. The standalone linter (`bin/speclint`, built from `utilities/speclint/`) detects space-based indentation and optional parameter patterns:
+Spec establishes a standard indentation convention using **tabs**. The standalone linter (`bin/speclint`, built from `utilities/speclint/`) enforces indentation, style, and idiomatic Spec patterns:
 ```bash
-bin/speclint -i path/to/program.spec
+bin/speclint .
 ```
 
 ### 7. Multi-File Module Resolution
@@ -163,13 +164,17 @@ replace [[String]] is using: [
   }
   ```
 
-- **First-Class Capturing Closures & Direct Invocation**: Anonymous function expressions (including the concise block-parameter shorthand `{ (Type is param) [of Ret] ... }`) capture outer local variables and `self` automatically, and `Function` variables can be invoked directly:
+- **First-Class Capturing Closures, Typed Function Signatures & Method References**: Anonymous function expressions (including the concise block-parameter shorthand `{ (Type is param) [of Ret] ... }`), bound instance methods (`vm:onAppInput`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values. Bound instance methods resolve vtable dispatch once at bind time with zero extra environment allocation:
   ```spec
   local Int is factor: 2;
-  local Function of Int is multiplier: { (Int is x) of Int
+  local Function of Int(Int) is multiplier: { (Int is x) of Int
   	return x * factor;
   };
-  local Int is result: multiplier(x: 4);
+  local Int is result: multiplier(4);
+
+  # First-class bound method and constructor factory references
+  local Function(InputEvent) is handler: vm:onAppInput;
+  local Function of Point(Int, Int) is makePoint: Point:init;
   ```
 
 - **Tagged Union Enums (Algebraic Data Types)**: Enums support payload-carrying variants as well as plain enumeration members. Every enum desugars to the class model — value variants become held members holding shared instances; payload variants become nested subclasses with real payload fields:
@@ -354,6 +359,16 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
 ---
 
+## Application Architecture (MVIVM)
+
+Spec formalizes **MVIVM (Model–View–Interface–ViewModel)** as its standard architecture for TUI (`base:theo`, `base:cleo`) and GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`) applications. Views are pure declarative composition trees that hoist cohesive **Interfaces** (never loose field lists or concrete ViewModels) and bind directly to reactive `Emitter`s and first-class method references (`vm:onSave`, `vm:onAppInput`).
+
+See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the complete specification, Pure-View contract, fractal widget model, and comparisons with Kotlin/Compose and Rust.
+
+For AI-assisted development, Spec also provides a default `AGENTS.md` and companion reference documents; see **[SPEC-AGENTS.md](SPEC-AGENTS.md)**.
+
+---
+
 ## Editor Support (Kate / KWrite)
 
 Install syntax highlighting definitions for the KDE Kate editor:
@@ -379,7 +394,7 @@ bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -
 ./helloworld --name "Spec Developer"
 
 # Run the strict whitespace and style linter:
-bin/speclint -i compiler/src/base/compiler/driver/Driver.spec
+bin/speclint .
 ```
 
 ---
@@ -413,7 +428,7 @@ defaults, enforced exhaustiveness, a strict root contract (`Any`-typed values ma
 only call root members — cast for the rest), and a compiler written in itself that
 reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
 `base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
-`base:signal`, `base:theo`/`base:cleo` TUI, `base:fabric`/`base:suit`/`base:scrap`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
+`base:signal`, `base:theo`/`base:cleo` TUI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
 `base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
 CLI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`) cover end-to-end systems
 development with stricter compile-time guarantees than C.
