@@ -6,11 +6,10 @@ Class is CleoDbg{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'sys', as Input()],
-		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
 		['cleodbg', 'coordinator', CleoDbgCoordinator],
+		['cleodbg', 'util', CleoDbgConstants],
 		['cleodbg', 'view', CleoDbgView]
 	];
 
@@ -35,29 +34,17 @@ Class is CleoDbg{
 			lineBreaks: cli:getList(name: 'break'),
 			fnBreaks: cli:getList(name: 'break-fn'),
 			stopAtEntry: cli:getBool(name: 'stop-at-entry'),
-			timeoutMs: cli:getInt(name: 'timeout', default: 10000),
+			timeoutMs: cli:getInt(name: 'timeout', default: CleoDbgConstants:DEFAULT_TIMEOUT_MS),
 			gdbPath: cli:getString(name: 'gdb')
 		);
 		view:renderSnapshot();
 
 		if { !cli:getBool(name: 'batch') } then {
-			while { !coord:isFinished() } {
-				Output:consOut(text: 'cleodbg> ');
-				local Boolean is got: false;
-				local String is line: '';
-				Input:readLine(onLine: local Function(String is text){ got: true; line: text; });
-				if { !got } then {
-					coord:runCommand(rawCmd: 'q');
-				} else {
-					coord:runCommand(rawCmd: line);
-					if { coord:lastCommandResult() != '' } then {
-						Output:line(coord:lastCommandResult());
-					}
-					if { !coord:isFinished() } then {
-						view:renderSnapshot();
-					}
-				}
-			}
+			coord:runInteractive(
+				onRender: view:renderSnapshot,
+				onReadLine: view:promptCommand,
+				onOutput: view:renderMessage
+			);
 		}
 		coord:close();
 	}

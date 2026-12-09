@@ -7,7 +7,10 @@ Class is CleoDbgView{
 	merge [[String]] is using: [
 		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
-		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator]
+		['base', 'sys', as Input()],
+		['base', 'sys', as Output()],
+		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator],
+		['cleodbg', 'util', CleoDbgConstants]
 	];
 
 	ICleoDbgCoordinator is coord;
@@ -20,40 +23,49 @@ Class is CleoDbgView{
 	Function is renderSnapshot(){
 		local Cleo is ui: (
 			title: " {{coord:sessionTitle()}} ",
-			titleColor: ansi(code: 231),
-			titleBgColor: ansi(code: 24),
+			titleColor: ansi(code: CleoDbgConstants:COLOR_TITLE_FG),
+			titleBgColor: ansi(code: CleoDbgConstants:COLOR_TITLE_BG),
 			width: percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:ROUNDED,
-			borderColor: ansi(code: 39),
-			dividerColor: ansi(code: 240),
+			borderColor: ansi(code: CleoDbgConstants:COLOR_BORDER),
+			dividerColor: ansi(code: CleoDbgConstants:COLOR_DIVIDER),
 			tickIntervalMs: 0
 		);
 
 		local CleoSection is statusSec: ui:addSection(
 			title: ' Status ',
-			titleColor: ansi(code: 159),
+			titleColor: ansi(code: CleoDbgConstants:COLOR_SECTION_TITLE),
 			titlePlacement: TitlePlacement:INLINE_BORDER,
-			fgColor: ansi(code: 229)
+			fgColor: ansi(code: CleoDbgConstants:COLOR_STATUS_FG)
 		);
-		statusSec:addLine(text: coord:statusSummary(), color: ansi(code: 229));
-		addLinesSection(ui: ui, title: ' Backtrace ', lines: coord:backtraceLines(), emptyMsg: '(no stack frames)', fg: 195);
-		addLinesSection(ui: ui, title: ' Locals ', lines: coord:localLines(), emptyMsg: '(no Spec locals in scope)', fg: 156);
-		addLinesSection(ui: ui, title: ' Output ', lines: coord:outputLines(), emptyMsg: '(no program output)', fg: 250);
+		statusSec:addLine(text: coord:statusSummary(), color: ansi(code: CleoDbgConstants:COLOR_STATUS_FG));
+		addLinesSection(ui: ui, title: ' Backtrace ', lines: coord:backtraceLines(), fg: CleoDbgConstants:COLOR_BACKTRACE_FG);
+		addLinesSection(ui: ui, title: ' Locals ', lines: coord:localLines(), fg: CleoDbgConstants:COLOR_LOCALS_FG);
+		addLinesSection(ui: ui, title: ' Output ', lines: coord:outputLines(), fg: CleoDbgConstants:COLOR_OUTPUT_FG);
 		ui:render();
 	}
 
-	local Function is addLinesSection(Cleo is ui, String is title, Array of String is lines, String is emptyMsg, Int is fg){
+	## Prompts for one interactive debugger command, returning `'q'` on EOF.
+	Function of String is promptCommand(){
+		Output:consOut(text: CleoDbgConstants:REPL_PROMPT);
+		local String is line: 'q';
+		Input:readLine(onLine: local Function(String is text){ line: text; });
+		return line;
+	}
+
+	## Prints a command response line to stdout.
+	Function is renderMessage(String is text){
+		Output:line(text);
+	}
+
+	local Function is addLinesSection(Cleo is ui, String is title, Array of String is lines, Int is fg){
 		local CleoSection is sec: ui:addSection(
 			title: title,
-			titleColor: ansi(code: 159),
+			titleColor: ansi(code: CleoDbgConstants:COLOR_SECTION_TITLE),
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: fg)
 		);
-		if { lines:length() == 0 } then {
-			sec:addLine(text: emptyMsg, color: ansi(code: 244));
-			return;
-		}
 		times lines:length() { (Int is i)
 			sec:addLine(text: lines:get(index: i), color: ansi(code: fg));
 		}

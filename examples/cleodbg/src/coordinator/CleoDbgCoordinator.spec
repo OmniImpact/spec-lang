@@ -7,20 +7,21 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
 		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable]],
-		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator]
+		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator],
+		['cleodbg', 'util', CleoDbgConstants]
 	];
 
 	DapClient is client: ();
 	String is programPath: '';
-	Int is timeoutMs: 10000;
+	Int is timeoutMs: CleoDbgConstants:DEFAULT_TIMEOUT_MS;
 	Int is activeThreadId: -1;
 	Int is selectedFrameIdx: 0;
 	Boolean is finished: false;
 	String is statusText: 'Idle';
 	String is cmdResult: '';
-	Array of String is btLines: Array();
-	Array of String is locLines: Array();
-	Array of String is outLines: Array();
+	Array of String is btLines: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
+	Array of String is locLines: Array([CleoDbgConstants:EMPTY_LOCALS]);
+	Array of String is outLines: Array([CleoDbgConstants:EMPTY_OUTPUT]);
 
 	## Starts a DAP debugging session for [program] with optional breakpoints and [targetArgs].
 	Function of Boolean is startSession(
@@ -29,11 +30,11 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		Array of String is lineBreaks,
 		Array of String is fnBreaks,
 		Boolean is stopAtEntry: false,
-		Int is timeoutMs: 10000,
+		Int is timeoutMs: CleoDbgConstants:DEFAULT_TIMEOUT_MS,
 		String is gdbPath: ''
 	){
 		programPath: program;
-		:timeoutMs: if({ timeoutMs > 0 }, { timeoutMs }, { 10000 });
+		:timeoutMs: if({ timeoutMs > 0 }, { timeoutMs }, { CleoDbgConstants:DEFAULT_TIMEOUT_MS });
 		finished: false;
 		cmdResult: '';
 		if { !client:start(gdbPath: gdbPath) } then {
@@ -90,8 +91,8 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		if { ev:exited } then {
 			statusText: "EXITED  reason={{ev:reason}}  code={{ev:exitCode}}";
 			finished: true;
-			btLines: Array();
-			locLines: Array();
+			btLines: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
+			locLines: Array([CleoDbgConstants:EMPTY_LOCALS]);
 		} else if { !ev:stopped } then {
 			statusText: 'TIMEOUT  no stop event received';
 			finished: true;
@@ -107,7 +108,8 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	local Function is refreshFramesAndLocals(){
 		local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
 		local Array of String is nextBt: Array();
-		local Int is limit: if({ frames:length() > 20 }, { 20 }, { frames:length() });
+		local Int is maxFrames: CleoDbgConstants:MAX_BACKTRACE_FRAMES;
+		local Int is limit: if({ frames:length() > maxFrames }, { maxFrames }, { frames:length() });
 		times limit { (Int is i)
 			local DapFrame is f: frames:get(index: i);
 			local String is mark: if({ i == selectedFrameIdx }, { '>' }, { ' ' });
@@ -115,6 +117,9 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		}
 		if { frames:length() > limit } then {
 			nextBt:add(item: "  ... ({{frames:length() - limit}} more frame(s))");
+		}
+		if { nextBt:length() == 0 } then {
+			nextBt:add(item: CleoDbgConstants:EMPTY_BACKTRACE);
 		}
 		btLines: nextBt;
 
@@ -127,6 +132,9 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 				nextLoc:add(item: "{{v:name}} : {{v:typeName}} = {{v:value}}");
 			}
 		}
+		if { nextLoc:length() == 0 } then {
+			nextLoc:add(item: CleoDbgConstants:EMPTY_LOCALS);
+		}
 		locLines: nextLoc;
 	}
 
@@ -137,6 +145,9 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 			times raw:length() { (Int is i)
 				lines:add(item: raw:get(index: i));
 			}
+		}
+		if { lines:length() == 0 } then {
+			lines:add(item: CleoDbgConstants:EMPTY_OUTPUT);
 		}
 		outLines: lines;
 	}
@@ -151,34 +162,49 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 
 	replace Function is runCommand(String is rawCmd){
 		local String is cmd: rawCmd:trim();
-		if { cmd == '' } then { return; }
-		if { cmd == 'q' || cmd == 'quit' } then {
-			finished: true;
-			return;
+		match [
+			{ cmd == '' }: {},
+			{ cmd == 'q' || cmd == 'quit' }: {
+				finished: true;
+			},
+			{ cmd:startsWith(prefix: 'frame ') || cmd:startsWith(prefix: 'f ') }: {
+				local Int is off: if({ cmd:startsWith(prefix: 'frame ') }, { 6 }, { 2 });
+				selectedFrameIdx: cmd:substring(start: off, end: cmd:length()):trim():parseInt(default: 0);
+				refreshFramesAndLocals();
+				cmdResult: "Selected frame #{{selectedFrameIdx}}";
+			},
+			{ cmd:startsWith(prefix: 'p ') }: {
+				local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
+				local Int is fid: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { 0 });
+				cmdResult: client:evaluate(expr: cmd:substring(start: 2, end: cmd:length()):trim(), frameId: fid);
+			},
+			{ cmd == 'c' || cmd == 'n' || cmd == 's' || cmd == 'o' }: {
+				match [
+					{ cmd == 'c' }: { client:continueExec(threadId: activeThreadId); },
+					{ cmd == 'n' }: { client:next(threadId: activeThreadId); },
+					{ cmd == 's' }: { client:stepIn(threadId: activeThreadId); },
+					else: { client:stepOut(threadId: activeThreadId); }
+				];
+				cmdResult: '';
+				refreshAfterStop(ev: client:waitForStop(timeoutMs: timeoutMs));
+			},
+			else: {
+				cmdResult: "Unknown command '{{cmd}}' {{CleoDbgConstants:COMMAND_HELP}}";
+			}
+		];
+	}
+
+	## Runs the interactive debugger loop using boundary callbacks [onRender], [onReadLine], and [onOutput].
+	Function is runInteractive(Function() is onRender, Function of String() is onReadLine, Function(String) is onOutput){
+		while { !finished } {
+			runCommand(rawCmd: onReadLine());
+			if { cmdResult != '' } then {
+				onOutput(cmdResult);
+			}
+			if { !finished } then {
+				onRender();
+			}
 		}
-		if { cmd:startsWith(prefix: 'frame ') || cmd:startsWith(prefix: 'f ') } then {
-			local Int is off: if({ cmd:startsWith(prefix: 'frame ') }, { 6 }, { 2 });
-			selectedFrameIdx: cmd:substring(start: off, end: cmd:length()):trim():parseInt(default: 0);
-			refreshFramesAndLocals();
-			cmdResult: "Selected frame #{{selectedFrameIdx}}";
-			return;
-		}
-		if { cmd:startsWith(prefix: 'p ') } then {
-			local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
-			local Int is fid: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { 0 });
-			cmdResult: client:evaluate(expr: cmd:substring(start: 2, end: cmd:length()):trim(), frameId: fid);
-			return;
-		}
-		if { cmd == 'c' || cmd == 'n' || cmd == 's' || cmd == 'o' } then {
-			if { cmd == 'c' } then { client:continueExec(threadId: activeThreadId); }
-			if { cmd == 'n' } then { client:next(threadId: activeThreadId); }
-			if { cmd == 's' } then { client:stepIn(threadId: activeThreadId); }
-			if { cmd == 'o' } then { client:stepOut(threadId: activeThreadId); }
-			cmdResult: '';
-			refreshAfterStop(ev: client:waitForStop(timeoutMs: timeoutMs));
-			return;
-		}
-		cmdResult: "Unknown command '{{cmd}}' (use c, n, s, o, frame <n>, p <expr>, q)";
 	}
 
 	## Closes the underlying DAP session cleanly.
