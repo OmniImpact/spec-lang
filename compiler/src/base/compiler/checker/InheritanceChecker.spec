@@ -1034,5 +1034,8 @@ Class is InheritanceChecker{
 			]
 		}
 		checkClassUninitializedFields(classDef: classDef, classHasInit: classHasInit);
+		if { !tc:plugins:isEmpty() } then {
+			tc:plugins:checkClass(cls: classDef, ctx: tc:pluginContext());
+		}
 	}
 }

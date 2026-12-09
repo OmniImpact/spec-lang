@@ -1,0 +1,39 @@
+#! Package base:compiler:plugin
+#! Compiler plugin contract for declaration kinds, desugaring, and validation.
+
+Class is ICompilerPlugin{
+	replace [String] is namespace: ['base', 'compiler', 'plugin'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'ast', ClassInfo],
+		['base', 'compiler', 'plugin', PluginCheckContext]
+	];
+
+	## Returns the unique human-readable name of this compiler plugin.
+	Function of String is pluginName();
+
+	## Returns declaration header tokens recognized as class-form declarations
+	## (e.g. `['Any', 'Object', 'Class', 'Partial', 'Interface']`).
+	Function of [String] is declarationHeaders();
+
+	## Returns declaration header tokens recognized as enum-form declarations
+	## (e.g. `['Enum']`).
+	Function of [String] is enumHeaders();
+
+	## Desugars an enum-form declaration into its lowered class members.
+	## Return [cls] unchanged if this plugin does not handle [cls:declKind].
+	Function of ClassInfo is onDesugarEnum(ClassInfo is cls, String is backingType);
+
+	## Validates a parsed declaration during type checking.
+	##
+	## @param cls: The class/enum/interface declaration being checked.
+	## @param ctx: Narrow checker facade for diagnostics and lattice queries.
+	Function is onCheckClass(ClassInfo is cls, PluginCheckContext is ctx);
+
+	## Validates direct instantiation (`Foo(...)`) or constructor reference (`Foo:init`).
+	##
+	## @param cls: The target class being instantiated or referenced.
+	## @param site: Human-readable site kind ('construct' or 'ctor-ref').
+	## @param ctx: Narrow checker facade for diagnostics.
+	Function is onCheckInstantiate(ClassInfo is cls, String is site, PluginCheckContext is ctx);
+}

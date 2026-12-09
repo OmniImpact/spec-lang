@@ -18,6 +18,7 @@ Class is Driver{
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
 		['base', 'compiler', 'ir', IrModule],
@@ -62,6 +63,12 @@ Class is Driver{
 	local Boolean is builtUsesAudio: false;
 	local Boolean is builtUsesWindow: false;
 	local Boolean is builtFailed: false;
+	PluginRegistry is plugins: ();
+
+	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
+	Function is setPlugins(PluginRegistry is plugins){
+		:plugins: plugins;
+	}
 
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
 		if { builtClassCount == 0 } then {
@@ -151,6 +158,7 @@ Class is Driver{
 		# 1. Multi-file module loading and dependency resolution.
 		local Int is loadT0: Process:clockMs();
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
 		});
@@ -192,6 +200,7 @@ Class is Driver{
 		# 2. Semantic static type checking.
 		local Int is checkT0: Process:clockMs();
 		local TypeChecker is tc: ();
+		tc:setPlugins(plugins: plugins);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
 		builtCheckMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();

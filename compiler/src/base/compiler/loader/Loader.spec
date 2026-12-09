@@ -17,6 +17,7 @@ Class is Loader{
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'compiler', [Error, ErrorText]],
@@ -33,6 +34,12 @@ Class is Loader{
 	local ErrorText is errText: ();
 	local [String] is extraSourceDirs: [];
 	local InfixRegistry is lastInfixRegistry: ();
+	local PluginRegistry is plugins: ();
+
+	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
+	Function is setPlugins(PluginRegistry is plugins){
+		:plugins: plugins;
+	}
 
 	replace Function is init(){
 		loadedFiles: Map();
@@ -93,6 +100,7 @@ Class is Loader{
 		local String is src: fileRead(path: filePath, default: '');
 		local Lexer is lexer: (source: src);
 		local Parser is parser: (tokens: []);
+		parser:setPlugins(plugins: plugins);
 		parser:setLexer(lexer: lexer);
 		parser:setSourceFile(file: filePath);
 		local ProgramNode is prog: parser:parseProgramHeaders();

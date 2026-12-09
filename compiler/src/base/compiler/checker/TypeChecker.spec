@@ -21,6 +21,7 @@ Class is TypeChecker{
 		['base', 'compiler', [WellKnown, ErrorText]],
 		['base', 'compiler', 'checker', [TypeError, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
+		['base', 'compiler', 'plugin', [PluginRegistry, PluginCheckContext]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', as Reflection()],
@@ -32,6 +33,21 @@ Class is TypeChecker{
 	Map of String is registeredClasses: Map:init();
 	ErrorText is errText: ();
 	Map of SemType is semTypeCache: Map:init();
+	PluginRegistry is plugins: ();
+
+	## Sets the [PluginRegistry] consulted during class and instantiation checks.
+	Function is setPlugins(PluginRegistry is plugins){
+		:plugins: plugins;
+	}
+
+	## Builds a narrow [PluginCheckContext] bound to this checker instance.
+	Function of PluginCheckContext is pluginContext(){
+		return PluginCheckContext(
+			addErrorFn: local Function(Int is ln, String is msg){ :addError(line: ln, msg: msg); },
+			findClassFn: local Function of ClassInfo(String is name){ return :findClass(name: name); },
+			isImplicitRootFn: local Function of Boolean(String is name){ return :isImplicitRootClass(name: name); }
+		);
+	}
 
 	## the per-scope nested-type map — bare
 	## nested-class name -> ';'-joined qualified identities visible in
@@ -1223,11 +1239,13 @@ Class is TypeChecker{
 		ReadOnly of Map of String is roEnumNames,
 		ReadOnly of Map of String is roEnumVariants,
 		ReadOnly of Map of String is roStrEnums,
-		ReadOnly of [ClassInfo] is roTopClasses
+		ReadOnly of [ClassInfo] is roTopClasses,
+		ReadOnly of PluginRegistry is roPlugins
 	){
 		local ReadOnly of [Int] is roMyIndices: (value: myBucket);
 		return scope:spawn(task: local Function of TypeChecker(){
 			local TypeChecker is wTc: ();
+			wTc:setPlugins(plugins: roPlugins:get());
 			wTc:shareFrozenTables(
 				progClasses: roProgClasses:get(),
 				regClasses: roRegClasses:get(),
@@ -1284,6 +1302,7 @@ Class is TypeChecker{
 		local ReadOnly of Map of String is roEnumVariants: (value: allEnumVariants);
 		local ReadOnly of Map of String is roStrEnums: (value: allStringBackedEnums);
 		local ReadOnly of [ClassInfo] is roTopClasses: (value: topClasses);
+		local ReadOnly of PluginRegistry is roPlugins: (value: plugins);
 
 		local [Task of TypeChecker] is workerTasks: [];
 		local Int is w: 0;
@@ -1296,7 +1315,8 @@ Class is TypeChecker{
 				roEnumNames: roEnumNames,
 				roEnumVariants: roEnumVariants,
 				roStrEnums: roStrEnums,
-				roTopClasses: roTopClasses
+				roTopClasses: roTopClasses,
+				roPlugins: roPlugins
 			));
 			w++;
 		}

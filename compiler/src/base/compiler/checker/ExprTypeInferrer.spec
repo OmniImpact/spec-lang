@@ -744,9 +744,15 @@ Class is ExprTypeInferrer{
 	local Function of SemType is resolveCtorRef(Expression is expr, String is className, SemType is expected){
 		local ClassInfo is cls: tc:findClass(name: className);
 		if { cls:name == '' } then { return SemTypes:EMPTY; }
-		if { cls:baseClass == 'Interface' } then {
-			tc:addError(line: tc:currentLine, msg: "Cannot reference constructor 'init' on interface '{{className}}'.");
-			return SemTypes:BARE_FN;
+		if { !tc:plugins:isEmpty() } then {
+			local Int is errBefore: tc:errors:length();
+			tc:plugins:checkInstantiate(cls: cls, site: 'ctor-ref', ctx: tc:pluginContext());
+			if { tc:errors:length() > errBefore } then { return SemTypes:BARE_FN; }
+		} else {
+			if { cls:baseClass == 'Interface' } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot reference constructor 'init' on interface '{{className}}'.");
+				return SemTypes:BARE_FN;
+			}
 		}
 		if { !tc:classHasAccess(className: tc:currentClassName, targetName: className) } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: className, currentClass: tc:currentClassName));

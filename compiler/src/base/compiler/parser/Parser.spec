@@ -21,6 +21,7 @@ Class is Parser{
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Reflection()],
 		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, EnumDesugar, InfixRegistry, InfixSignature]],
+		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'compiler', 'utils', Chars],
 		['base', 'struct', Array],
 		['base', 'iterator']
@@ -60,6 +61,14 @@ Class is Parser{
 
 	## Character classifier (for named-argument uppercase heuristic).
 	local Chars is chars: ();
+
+	## Statically linked compiler plugin registry for declaration headers and desugaring.
+	local PluginRegistry is plugins: ();
+
+	## Sets the [PluginRegistry] used to recognize declaration headers.
+	Function is setPlugins(PluginRegistry is plugins){
+		:plugins: plugins;
+	}
 
 	## Initializes a parser over a token stream.
 	##
@@ -517,7 +526,10 @@ Class is Parser{
 	##
 	## @return: true when the next tokens begin a class declaration.
 	Function of Boolean is atClassHeader(){
-		return :check(kind: TokenKind:IDENTIFIER, value: names:classHeader());
+		if { :peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
+		local String is v: :peek():getValue();
+		if { v == names:classHeader() } then { return true; }
+		return plugins:isDeclHeader(tok: v);
 	}
 
 	## True when the cursor sits on an enum declaration header — same rule
@@ -525,7 +537,10 @@ Class is Parser{
 	##
 	## @return: true when the next tokens begin an enum declaration.
 	Function of Boolean is atEnumHeader(){
-		return :check(kind: TokenKind:IDENTIFIER, value: names:enumHeader());
+		if { :peek():getTokenKind() != TokenKind:IDENTIFIER } then { return false; }
+		local String is v: :peek():getValue();
+		if { v == names:enumHeader() } then { return true; }
+		return plugins:isEnumHeader(tok: v);
 	}
 
 	## Parses the shared `when` arm block (between the braces). Used by both
@@ -534,7 +549,8 @@ Class is Parser{
 	##
 	## @return: The class descriptor.
 	Function of ClassInfo is parseClass(){
-		if { :peek():getValue() == names:legacyClassSpelling() } then {
+		local String is hdrKind: :peek():getValue();
+		if { hdrKind == names:legacyClassSpelling() } then {
 			:addError(tok: :peek(), message: errText:errObsoleteClassKeyword());
 		}
 		:advance();
@@ -578,6 +594,7 @@ Class is Parser{
 		:matchPunct(p: Punctuation:BLOCK_CLOSE);
 
 		local ClassInfo is c: (name: name, baseClass: '', members: members);
+		c:declKind: hdrKind;
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: typeParams);
@@ -814,6 +831,7 @@ Class is Parser{
 		members: desugared:members;
 
 		local ClassInfo is c: (name: name, baseClass: names:enumHeader(), members: members);
+		c:declKind: names:enumHeader();
 		c:setLine(line: nameTok:getLine());
 		c:setSourceFile(file: sourceFile);
 		c:setTypeParams(params: enumTypeParams);

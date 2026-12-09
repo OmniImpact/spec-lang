@@ -14,6 +14,9 @@ Class is ClassInfo{
 	## Class identifier.
 	String is name: '';
 
+	## Declaration header token that introduced this type ('Class', 'Partial', 'Interface', 'Enum', etc.).
+	String is declKind: 'Class';
+
 	## the qualified enclosing-class chain for a
 	## nested (inner) class — 'Outer' or 'Outer:Mid'; '' for top-level
 	## classes. The parent link rides baseClasses (the outer's bare name is

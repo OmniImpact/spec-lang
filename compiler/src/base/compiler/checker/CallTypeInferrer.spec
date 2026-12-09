@@ -1001,6 +1001,12 @@ Class is CallTypeInferrer{
 			if { !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) } then {
 				tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
 			}
+			if { !tc:plugins:isEmpty() } then {
+				local ClassInfo is initCls: tc:findClass(name: initBaseName);
+				if { initCls:name != '' } then {
+					tc:plugins:checkInstantiate(cls: initCls, site: 'construct', ctx: tc:pluginContext());
+				}
+			}
 			return tc:inferGenericInitType(baseClassName: initBaseName, targetType: targetType, initMem: selInit, call: call, expected: expected);
 		}
 		local SemType is tCallSem: tc:parseSemType(s: targetType);
