@@ -1,17 +1,18 @@
 #! Package theosynth:view
-#! Main TheoSynth frame: 3-octave piano keyboard in the main panel and Quit / Instrument / About in the bottom bar.
+#! Main TheoSynth frame: pure CIMV view bound to [ISynthCoordinator].
 
+## Renders the 3-octave [PianoBoard] and bottom control bar via [ISynthCoordinator].
 Class of Frame is SynthFrame{
 	replace [String] is namespace: ['theosynth', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
+		['theosynth', 'coordinator', 'interfaces', ISynthCoordinator],
 		['theosynth', 'util', SynthStrings],
-		['theosynth', 'vm', SynthViewModel],
-		['theosynth', 'view', [PianoBoard, AboutDialog]]
+		['theosynth', 'view', [AboutDialog, PianoBoard]]
 	];
 
-	SynthViewModel is vm: ();
+	ISynthCoordinator is coord;
 	FocusTarget is pianoFocus: (initial: true);
 	FocusTarget is quitFocus: ();
 	FocusTarget is instrumentFocus: ();
@@ -22,31 +23,23 @@ Class of Frame is SynthFrame{
 	Array of Button is aboutButtons: Array();
 	Array of Overlay is aboutOverlays: Array();
 
-	replace Function is init(SynthViewModel is vm: ()){
-		:vm: vm;
-		vm:onStateChanged: {
-			invalidate();
-		};
-		vm:onPlayModeChanged: {
-			if { :vm:playMode } then {
-				pianoFocus:requestFocus();
-			} else {
-				instrumentFocus:requestFocus();
-			}
-			invalidate();
-		};
-		vm:onAboutChanged: {
-			syncAboutOverlay();
-		};
+	## Initializes the main frame with its hoisted [ISynthCoordinator] interface.
+	##
+	## @param coord: Synthesizer coordinator contract.
+	replace Function is init(ISynthCoordinator is coord){
+		:coord: coord;
+		coord:bindCallbacks(
+			onStateChanged: invalidate,
+			onPlayModeChanged: syncPlayModeFocus,
+			onAboutChanged: syncAboutOverlay
+		);
 		instrumentPickers: Array([
 			Dropdown(
 				host: :,
-				options: vm:instrumentOptions(),
+				options: coord:instrumentOptions(),
 				selected: SynthStrings:WAVE_SINE,
 				focusTarget: instrumentFocus,
-				onSelect: local Function(String is chosen){
-					:vm:selectInstrument(name: chosen);
-				}
+				onSelect: coord:selectInstrument
 			)
 		]);
 		aboutButtons: Array([
@@ -54,20 +47,30 @@ Class of Frame is SynthFrame{
 				label: SynthStrings:ACTION_ABOUT,
 				shortcutKey: 'a',
 				focusTarget: aboutFocus,
-				onClick: { :vm:openAbout(); }
+				onClick: coord:openAbout
 			)
 		]);
 		local Overlay is aOv: (
 			closeOnEsc: true,
 			closeOnBackdrop: true,
-			onClose: { :vm:closeAbout(); },
-			content: AboutDialog:build(closeFocus: aboutCloseFocus, onClose: { :vm:closeAbout(); })
+			onClose: coord:closeAbout,
+			content: AboutDialog:build(closeFocus: aboutCloseFocus, onClose: coord:closeAbout)
 		);
 		aboutOverlays: Array([aOv]);
 		addOverlay(overlay: aOv);
 	}
 
-	## Releases widget/overlay and view-model bindings to break reference cycles on exit.
+	## Moves Theo focus between [pianoFocus] and [instrumentFocus] when Play Mode changes.
+	local Function is syncPlayModeFocus(){
+		if { coord:isPlayMode() } then {
+			pianoFocus:requestFocus();
+		} else {
+			instrumentFocus:requestFocus();
+		}
+		invalidate();
+	}
+
+	## Releases widget/overlay and coordinator bindings to break reference cycles on exit.
 	Function is teardown(){
 		dispose();
 		times instrumentPickers:length() { (Int is i)
@@ -77,13 +80,14 @@ Class of Frame is SynthFrame{
 		instrumentPickers: Array();
 		aboutButtons: Array();
 		aboutOverlays: Array();
-		vm:unbind();
+		coord:unbind();
 	}
 
+	## Synchronizes the About modal overlay with [coord:isAboutOpen].
 	local Function is syncAboutOverlay(){
 		if { aboutOverlays:length() == 0 || aboutButtons:length() == 0 } then { return; }
 		local Overlay is aOv: aboutOverlays:get(index: 0);
-		if { vm:aboutOpen } then {
+		if { coord:isAboutOpen() } then {
 			if { !aOv:open } then {
 				showOverlay(overlay: aOv, anchor: aboutButtons:get(index: 0));
 			}
@@ -94,6 +98,9 @@ Class of Frame is SynthFrame{
 		}
 	}
 
+	## Builds the main TheoSynth widget tree.
+	##
+	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		local Widget is bottomBar: Panel(
 			border: true,
@@ -107,7 +114,7 @@ Class of Frame is SynthFrame{
 						label: SynthStrings:ACTION_QUIT,
 						shortcutKey: 'q',
 						focusTarget: quitFocus,
-						onClick: { vm:quit(); }
+						onClick: coord:quit
 					),
 					Spacer(weight: 1.0),
 					TextLine(value: SynthStrings:LABEL_INSTRUMENT),
@@ -120,20 +127,30 @@ Class of Frame is SynthFrame{
 		return Col(
 			gap: 0,
 			children: Array([
-				PianoBoard(vm: vm, focusTarget: pianoFocus),
+				PianoBoard(coord: coord, focusTarget: pianoFocus),
 				bottomBar
 			])
 		);
 	}
 
+	## Requests Kitty key-release events when supported by the terminal.
+	##
+	## @return: Always `true`.
 	replace Function of Boolean is wantsKeyRelease(){ true }
 
+	## Advances key-decay timers on each tick.
+	##
+	## @return: `true` if any key released and requires redraw.
 	replace Function of Boolean is onTick(){
-		return vm:tickDecay();
+		return coord:tickDecay();
 	}
 
+	## Forwards keyboard events to [coord:handleKeyAction].
+	##
+	## @param event: Incoming [KeyEvent].
+	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
-		return vm:handleKeyAction(
+		return coord:handleKeyAction(
 			key: event:key,
 			ctrl: event:ctrl,
 			isPress: event:isPress(),

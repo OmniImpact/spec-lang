@@ -1,34 +1,37 @@
 #! Package theosynth
-#! Interactive 3-octave terminal synthesizer built with Spec, Theo, and base:audio.
+#! Composition root for TheoSynth: interactive 3-octave terminal synthesizer built with Theo and base:audio.
 
+## Entry point wiring CLI parsing, [SynthCoordinator], [SynthFrame], and [ThreadScope].
 Class is TheoSynth{
 	replace [String] is namespace: ['theosynth'];
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'theo', [TheoApp, TheoScreen]],
 		['base', 'core', SpecError],
+		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope],
-		['theosynth', 'vm', SynthViewModel],
+		['base', 'theo', [TheoApp, TheoScreen]],
+		['theosynth', 'coordinator', SynthCoordinator],
 		['theosynth', 'view', SynthFrame]
 	];
 
-	replace Function is init(){
+	## Parses CLI flags, starts the audio thread, and runs the Theo TUI loop.
+	##
+	## @param args: Raw process argument map (parsed via [Cli]).
+	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local TheoApp is app: ();
-		local SynthViewModel is vm: (onQuit: {
-			app:quit();
-		});
-		local SynthFrame is frame: (vm: vm);
+		local SynthCoordinator is coord: (onQuit: app:quit);
+		local SynthFrame is frame: (coord: coord);
 		local TheoScreen is screen: (root: frame);
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
-				vm:startAudio(scope: scope);
+				coord:startAudio(scope: scope);
 				app:run(screen: screen);
-				vm:engine:close();
+				coord:engine:close();
 				frame:teardown();
 			},
-			onError: local Function of Boolean(SpecError is _err){ false }
+			onError: local Function of Boolean(SpecError is err){ false }
 		);
 	}
 }

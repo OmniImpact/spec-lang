@@ -1,6 +1,7 @@
 #! Package theosynth:view
 #! Centered About modal dialog for TheoSynth.
 
+## Builds the modal About dialog widget tree.
 Class is AboutDialog{
 	replace [String] is namespace: ['theosynth', 'view'];
 
@@ -9,7 +10,12 @@ Class is AboutDialog{
 		['theosynth', 'util', SynthStrings]
 	];
 
-	held Function of Widget is build(FocusTarget is closeFocus, Function is onClose){
+	## Constructs the centered About dialog panel with [closeFocus] and [onClose] handler.
+	##
+	## @param closeFocus: Focus target for the Close button.
+	## @param onClose: Callback invoked when Close is clicked.
+	## @return: Centered modal [Widget].
+	held Function of Widget is build(FocusTarget is closeFocus, Function() is onClose){
 		return Center(
 			child: Surface(
 				child: Panel(

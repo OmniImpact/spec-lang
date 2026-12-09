@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestTheoSynth{
 		['base', 'struct', List],
 		['theosynth', 'model', [Waveform, Instrument, InstrumentRegistry, SynthEngine]],
 		['theosynth', 'util', SynthStrings],
-		['theosynth', 'vm', SynthViewModel],
+		['theosynth', 'coordinator', SynthCoordinator],
 		['theosynth', 'view', SynthFrame]
 	];
 
@@ -46,38 +46,38 @@ Class of SpecUnitTest is TestTheoSynth{
 	}
 
 	Function is testThreeOctaveKeyboardLayoutAndTriggering(){
-		local SynthViewModel is vm: (audioEnabled: false);
-		Assert:isTrue(vm:keys:length() == 21);
-		Assert:isTrue(vm:selectedWaveform == Waveform:SINE);
-		Assert:isTrue(vm:playMode);
+		local SynthCoordinator is coord: (audioEnabled: false);
+		Assert:isTrue(coord:keys():length() == 21);
+		Assert:isTrue(coord:selectedWaveform == Waveform:SINE);
+		Assert:isTrue(coord:playMode);
 
 		# Row 0 = Oct 5 ('q' -> C5 = MIDI 72)
 		# Row 1 = Oct 4 ('a' -> C4 = MIDI 60)
 		# Row 2 = Oct 3 ('z' -> C3 = MIDI 48)
-		Assert:isTrue(vm:handleKeyAction(key: 'q', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
-		Assert:isTrue(vm:keys:get(index: vm:lastPlayedIdx):midi == 72);
+		Assert:isTrue(coord:handleKeyAction(key: 'q', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
+		Assert:isTrue(coord:keys():get(index: coord:lastPlayedIdx):midi == 72);
 		# Repeat while held is rejected without retriggering
-		Assert:isTrue(vm:handleKeyAction(key: 'q', ctrl: false, isPress: false, isRepeat: true, isRelease: false));
-		Assert:isTrue(vm:heldFlags:get(index: 0) == 1);
-		Assert:isTrue(vm:handleKeyAction(key: 'a', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
-		Assert:isTrue(vm:keys:get(index: vm:lastPlayedIdx):midi == 60);
-		Assert:isTrue(vm:handleKeyAction(key: 'z', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
-		Assert:isTrue(vm:keys:get(index: vm:lastPlayedIdx):midi == 48);
+		Assert:isTrue(coord:handleKeyAction(key: 'q', ctrl: false, isPress: false, isRepeat: true, isRelease: false));
+		Assert:isTrue(coord:heldFlags:get(index: 0) == 1);
+		Assert:isTrue(coord:handleKeyAction(key: 'a', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
+		Assert:isTrue(coord:keys():get(index: coord:lastPlayedIdx):midi == 60);
+		Assert:isTrue(coord:handleKeyAction(key: 'z', ctrl: false, isPress: true, isRepeat: false, isRelease: false));
+		Assert:isTrue(coord:keys():get(index: coord:lastPlayedIdx):midi == 48);
 
-		vm:selectInstrument(name: SynthStrings:WAVE_SQUARE);
-		Assert:isTrue(vm:selectedWaveform == Waveform:SQUARE);
-		vm:selectInstrument(name: SynthStrings:WAVE_SAWTOOTH);
-		Assert:isTrue(vm:selectedWaveform == Waveform:SAWTOOTH);
-		vm:selectInstrument(name: SynthStrings:WAVE_PLUCK);
-		Assert:isTrue(vm:selectedWaveform == Waveform:PLUCK);
-		vm:selectInstrument(name: SynthStrings:WAVE_PIANO);
-		Assert:isTrue(vm:selectedWaveform == Waveform:PIANO);
+		coord:selectInstrument(name: SynthStrings:WAVE_SQUARE);
+		Assert:isTrue(coord:selectedWaveform == Waveform:SQUARE);
+		coord:selectInstrument(name: SynthStrings:WAVE_SAWTOOTH);
+		Assert:isTrue(coord:selectedWaveform == Waveform:SAWTOOTH);
+		coord:selectInstrument(name: SynthStrings:WAVE_PLUCK);
+		Assert:isTrue(coord:selectedWaveform == Waveform:PLUCK);
+		coord:selectInstrument(name: SynthStrings:WAVE_PIANO);
+		Assert:isTrue(coord:selectedWaveform == Waveform:PIANO);
 	}
 
 	Function is testFrameBottomBarAndHeadlessApp(){
 		local Boolean is quitCalled: false;
-		local SynthViewModel is vm: (audioEnabled: false, onQuit: { quitCalled: true; });
-		local SynthFrame is frame: (vm: vm);
+		local SynthCoordinator is coord: (audioEnabled: false, onQuit: { quitCalled: true; });
+		local SynthFrame is frame: (coord: coord);
 		local TheoScreen is screen: (root: frame);
 		local TheoApp is app: ();
 
@@ -92,11 +92,11 @@ Class of SpecUnitTest is TestTheoSynth{
 		];
 		local TheoBuffer is buf: app:runHeadless(screen: screen, keys: keys, width: 90, height: 24);
 		Assert:isTrue(quitCalled);
-		Assert:isTrue(vm:keys:get(index: vm:lastPlayedIdx):noteName == 'D4');
-		Assert:isTrue(vm:heldFlags:get(index: 7) == 0);
-		Assert:isTrue(vm:heldFlags:get(index: 8) == 0);
-		Assert:isFalse(vm:playMode);
-		Assert:isFalse(vm:aboutOpen);
+		Assert:isTrue(coord:keys():get(index: coord:lastPlayedIdx):noteName == 'D4');
+		Assert:isTrue(coord:heldFlags:get(index: 7) == 0);
+		Assert:isTrue(coord:heldFlags:get(index: 8) == 0);
+		Assert:isFalse(coord:playMode);
+		Assert:isFalse(coord:aboutOpen);
 
 		local String is row0: buf:rowText(y: 0);
 		Assert:isTrue(row0:contains(needle: 'TheoSynth'));
@@ -107,8 +107,8 @@ Class of SpecUnitTest is TestTheoSynth{
 		frame:teardown();
 
 		# Verify Dropdown opens, navigates with Down, and selects Square via Enter
-		local SynthViewModel is vm2: (audioEnabled: false);
-		local SynthFrame is frame2: (vm: vm2);
+		local SynthCoordinator is coord2: (audioEnabled: false);
+		local SynthFrame is frame2: (coord: coord2);
 		local TheoScreen is screen2: (root: frame2);
 		local TheoApp is app2: ();
 		local [KeyEvent] is ddKeys: [
@@ -125,41 +125,41 @@ Class of SpecUnitTest is TestTheoSynth{
 		];
 		app2:runHeadless(screen: screen2, keys: pickKeys, width: 90, height: 24);
 		Assert:isFalse(frame2:instrumentPickers:get(index: 0):isOpen());
-		Assert:isTrue(vm2:selectedWaveform == Waveform:SQUARE);
+		Assert:isTrue(coord2:selectedWaveform == Waveform:SQUARE);
 		frame2:teardown();
 	}
 
 	Function is testMouseHoldAndDrag(){
-		local SynthViewModel is vm: (audioEnabled: false);
-		local SynthFrame is frame: (vm: vm);
+		local SynthCoordinator is coord: (audioEnabled: false);
+		local SynthFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
 
 		# Press left mouse button on a key in the top octave row
 		local Boolean is pressed: frame:handleMouse(event: MouseEvent(kind: MouseKind:PRESS, x: 15, y: 4, button: 0));
 		Assert:isTrue(pressed);
-		local Int is firstIdx: vm:lastPlayedIdx;
+		local Int is firstIdx: coord:lastPlayedIdx;
 		Assert:isTrue(firstIdx >= 0);
 		if { firstIdx < 0 } then { return; }
-		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
+		Assert:isTrue(coord:heldFlags:get(index: firstIdx) == 1);
 
 		# Tick decay many times: held mouse button must not auto-release
 		repeat 25 {
-			vm:tickDecay();
+			coord:tickDecay();
 		}
-		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 1);
+		Assert:isTrue(coord:heldFlags:get(index: firstIdx) == 1);
 
 		# Drag onto another key in the same row
 		frame:handleMouse(event: MouseEvent(kind: MouseKind:MOVE, x: 37, y: 4, button: 0));
-		local Int is secondIdx: vm:lastPlayedIdx;
+		local Int is secondIdx: coord:lastPlayedIdx;
 		Assert:isTrue(secondIdx >= 0 && secondIdx != firstIdx);
 		if { secondIdx < 0 } then { return; }
-		Assert:isTrue(vm:heldFlags:get(index: firstIdx) == 0);
-		Assert:isTrue(vm:heldFlags:get(index: secondIdx) == 1);
+		Assert:isTrue(coord:heldFlags:get(index: firstIdx) == 0);
+		Assert:isTrue(coord:heldFlags:get(index: secondIdx) == 1);
 
 		# Release left mouse button (even outside the board)
 		local Boolean is released: frame:handleMouse(event: MouseEvent(kind: MouseKind:RELEASE, x: 37, y: 23, button: 0));
 		Assert:isTrue(released);
-		Assert:isTrue(vm:heldFlags:get(index: secondIdx) == 0);
+		Assert:isTrue(coord:heldFlags:get(index: secondIdx) == 0);
 		frame:teardown();
 	}
 }
