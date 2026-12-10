@@ -651,6 +651,46 @@ define internal ptr @__spec_mem_intern_str(ptr %b) alwaysinline {
   %s = call ptr @spec_string_intern(ptr %c)
   ret ptr %s
 }
+define internal i64 @__spec_fmt_i64_into(i64 %dst_addr, i64 %v) alwaysinline {
+entry:
+  %dst = inttoptr i64 %dst_addr to ptr
+  %is_zero = icmp eq i64 %v, 0
+  br i1 %is_zero, label %zero, label %nonzero
+zero:
+  store i8 48, ptr %dst, align 1
+  ret i64 1
+nonzero:
+  %tmp = alloca [24 x i8], align 1
+  %is_neg = icmp slt i64 %v, 0
+  %neg_v = sub i64 0, %v
+  %u0 = select i1 %is_neg, i64 %neg_v, i64 %v
+  br label %loop
+loop:
+  %u = phi i64 [ %u0, %nonzero ], [ %q, %loop ]
+  %pos = phi i64 [ 24, %nonzero ], [ %pos1, %loop ]
+  %q = udiv i64 %u, 10
+  %r = urem i64 %u, 10
+  %ch64 = add i64 %r, 48
+  %ch = trunc i64 %ch64 to i8
+  %pos1 = sub i64 %pos, 1
+  %tp = getelementptr inbounds [24 x i8], ptr %tmp, i64 0, i64 %pos1
+  store i8 %ch, ptr %tp, align 1
+  %more = icmp ne i64 %q, 0
+  br i1 %more, label %loop, label %done_digits
+done_digits:
+  br i1 %is_neg, label %add_sign, label %copy_out
+add_sign:
+  %pos_s = sub i64 %pos1, 1
+  %sp = getelementptr inbounds [24 x i8], ptr %tmp, i64 0, i64 %pos_s
+  store i8 45, ptr %sp, align 1
+  br label %copy_out
+copy_out:
+  %start = phi i64 [ %pos1, %done_digits ], [ %pos_s, %add_sign ]
+  %len = sub i64 24, %start
+  %src = getelementptr inbounds [24 x i8], ptr %tmp, i64 0, i64 %start
+  call ptr @memcpy(ptr %dst, ptr %src, i64 %len)
+  ret i64 %len
+}
 define internal ptr @__spec_intern_cached(ptr %lit, ptr %slot) alwaysinline {
   %c = load atomic ptr, ptr %slot acquire, align 8
   %ok = icmp ne ptr %c, null

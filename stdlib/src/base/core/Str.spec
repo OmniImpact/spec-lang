@@ -570,6 +570,56 @@ Class of Buf is Str{
 		return res;
 	}
 
+	## Iterates over segments separated by [delimiter] without allocating an Array or
+	## substring Str objects, invoking [fn] with `(Int is index, Int is start, Int is end)`.
+	##
+	## @param delimiter: Separator string.
+	## @param fn: Callback receiving zero-based segment index and byte range [start, end).
+	Function is splitEach(Str is delimiter, Function is fn){
+		local Int is slen: :length();
+		if { slen == 0 } then { return; }
+		local Int is dlen: delimiter:length();
+		if { dlen == 0 } then {
+			local Int is ci: 0;
+			while { ci < slen } {
+				fn(index: ci, start: ci, end: ci + 1);
+				ci: ci + 1;
+			}
+			return;
+		}
+		local Int is partIdx: 0;
+		if { dlen == 1 } then {
+			local Int is sAddr: Mem:objToAddr(obj: :);
+			local Int is dAddr: Mem:objToAddr(obj: delimiter);
+			if { sAddr != 0 && dAddr != 0 } then {
+				local Int is sData: Mem:loadI64(ptr: sAddr, byteOffset: 0);
+				local Int is dData: Mem:loadI64(ptr: dAddr, byteOffset: 0);
+				local Int is dByte: Mem:loadByte(ptr: dData, byteOffset: 0);
+				local Int is pos: 0;
+				local Int is i: 0;
+				while { i < slen } {
+					if { Mem:loadByte(ptr: sData, byteOffset: i) == dByte } then {
+						fn(index: partIdx, start: pos, end: i);
+						partIdx: partIdx + 1;
+						pos: i + 1;
+					}
+					i: i + 1;
+				}
+				fn(index: partIdx, start: pos, end: slen);
+				return;
+			}
+		}
+		local Int is pos2: 0;
+		local Int is idx: :indexOfFrom(search: delimiter, from: 0, default: -1, caseSensitive: true);
+		while { idx >= 0 } {
+			fn(index: partIdx, start: pos2, end: idx);
+			partIdx: partIdx + 1;
+			pos2: idx + dlen;
+			idx: :indexOfFrom(search: delimiter, from: pos2, default: -1, caseSensitive: true);
+		}
+		fn(index: partIdx, start: pos2, end: slen);
+	}
+
 	## Lines of this string (split on '\n', trailing '\r' stripped).
 	##
 	## @return: The lines.
@@ -827,30 +877,45 @@ Class of Buf is Str{
 	## @param default: Fallback on invalid input.
 	## @return: The parsed value, or [default].
 	Function of Int is parseInt(Int is base: 10, Int is default: -1){
+		return :parseIntRange(start: 0, end: :length(), base: base, default: default);
+	}
+
+	## Parses an integer directly from byte slice [start, end) of this string without
+	## allocating a substring.
+	##
+	## @param start: Inclusive start byte offset.
+	## @param end: Exclusive end byte offset.
+	## @param base: Radix (2-36, defaults to 10; 0x/0b/0o prefixes override).
+	## @param default: Fallback value returned on empty or invalid input.
+	## @return: Parsed integer, or [default].
+	Function of Int is parseIntRange(Int is start, Int is end, Int is base: 10, Int is default: -1){
 		local Int is addr: Mem:objToAddr(obj: :);
 		if { addr == 0 } then {
 			return default;
 		}
-		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
-		if { len == 0 } then {
+		local Int is slen: Mem:loadI64(ptr: addr, byteOffset: 8);
+		local Int is s: if({ start < 0 }, { 0 }, { start });
+		local Int is e: if({ end > slen }, { slen }, { end });
+		local Int is len: e - s;
+		if { len <= 0 } then {
 			return default;
 		}
 		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
 		local Int is b: base;
-		local Int is start: 0;
-		if { len >= 2 && Mem:loadByte(ptr: data, byteOffset: 0) == 48 } then {
-			local Int is prefixCh: Mem:loadByte(ptr: data, byteOffset: 1);
+		local Int is pos: s;
+		if { len >= 2 && Mem:loadByte(ptr: data, byteOffset: pos) == 48 } then {
+			local Int is prefixCh: Mem:loadByte(ptr: data, byteOffset: pos + 1);
 			if { prefixCh == 120 || prefixCh == 88 } then {
 				b: 16;
-				start: 2;
+				pos: pos + 2;
 			} else {
 				if { prefixCh == 98 || prefixCh == 66 } then {
 					b: 2;
-					start: 2;
+					pos: pos + 2;
 				} else {
 					if { prefixCh == 111 || prefixCh == 79 } then {
 						b: 8;
-						start: 2;
+						pos: pos + 2;
 					}
 				}
 			}
@@ -859,18 +924,18 @@ Class of Buf is Str{
 			return default;
 		}
 		local Boolean is neg: false;
-		if { start < len && Mem:loadByte(ptr: data, byteOffset: start) == 45 } then {
+		if { pos < e && Mem:loadByte(ptr: data, byteOffset: pos) == 45 } then {
 			neg: true;
-			start: start + 1;
+			pos: pos + 1;
 		}
-		if { start >= len } then {
+		if { pos >= e } then {
 			return default;
 		}
 		local Int is val: 0;
-		local Int is i: start;
+		local Int is i: pos;
 		local Boolean is ok: true;
 		local Boolean is anyDigits: false;
-		while { ok && (i < len) } {
+		while { ok && (i < e) } {
 			local Int is ch: Mem:loadByte(ptr: data, byteOffset: i);
 			if { ch != 95 } then {
 				local Int is digit: -1;

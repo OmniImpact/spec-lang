@@ -378,6 +378,81 @@ Class of Mergeable is Map[K: String, V]{
 		:setEntry(key: key, value: value, valIsArc: false);
 	}
 
+	local Function of Boolean is slotMatches(Int is slot, Int is keyBits, Int is h){
+		if { Mem:loadI64(ptr: slot, byteOffset: 16) != h } then { return false; }
+		local Int is cKey: Mem:loadI64(ptr: slot, byteOffset: 0);
+		if { keyKind == 0 } then { return :strKeyEquals(aAddr: cKey, bAddr: keyBits); }
+		return cKey == keyBits;
+	}
+
+	## Looks up [key] (or uses [default] when absent), invokes [fn] with the current
+	## value, stores the returned value in a single hash-table probe, and returns it.
+	##
+	## @param key: Entry key.
+	## @param default: Initial value passed to [fn] when [key] is absent.
+	## @param fn: Updater function `(V is value) -> V`.
+	## @return: The newly stored value.
+	Function of V is update(K is key, V is default, Function of V is fn){
+		if { frozen } then {
+			Mem:panic(msg: 'Mutation attempted on frozen Map');
+			return default;
+		}
+		local Int is keyBits: :normKeyBits(keyBits: Mem:objToAddr(obj: key));
+		if { keyKind == 0 && keyBits == 0 } then { return default; }
+		:lockSelf();
+		local Int is arcByte: if({ valKind == 1 }, { 1 }, { 0 });
+		if { (used + 1) * 10 >= nbuckets * 7 } then {
+			:growBuckets();
+		}
+		local Int is h: :computeHash(keyBits: keyBits);
+		local Int is mask: nbuckets - 1;
+		local Int is idx: h & mask;
+		local Int is firstTomb: 0;
+		while { true } {
+			local Int is slot: buckets + (idx * 32);
+			local Int is st: Mem:loadByte(ptr: slot, byteOffset: 24);
+			if { st == 0 } then {
+				local Int is target: if({ firstTomb != 0 }, { firstTomb }, { slot });
+				local V is nextVal: fn(value: default);
+				local Int is nextBits: Mem:objToAddr(obj: nextVal);
+				if { valKind == 1 && nextBits != 0 } then { Mem:retainAddr(objAddr: nextBits); }
+				if { keyKind == 0 && keyBits != 0 } then { Mem:retainAddr(objAddr: keyBits); }
+				Mem:storeI64(ptr: target, byteOffset: 0, val: keyBits);
+				Mem:storeI64(ptr: target, byteOffset: 8, val: nextBits);
+				Mem:storeI64(ptr: target, byteOffset: 16, val: h);
+				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
+				Mem:storeByte(ptr: target, byteOffset: 25, val: arcByte);
+				len: len + 1;
+				if { firstTomb == 0 } then { used: used + 1; }
+				:unlockSelf();
+				return nextVal;
+			}
+			if { st == 2 } then {
+				if { firstTomb == 0 } then { firstTomb: slot; }
+			} else {
+				if { :slotMatches(slot: slot, keyBits: keyBits, h: h) } then {
+					local Int is oldBits: Mem:loadI64(ptr: slot, byteOffset: 8);
+					local Int is oldIsArc: Mem:loadByte(ptr: slot, byteOffset: 25);
+					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then {
+						Mem:retainAddr(objAddr: oldBits);
+						Mem:claimPoolAddr(objAddr: oldBits);
+					}
+					local V is curVal: Mem:scalarToAny(val: oldBits);
+					local V is nextVal: fn(value: curVal);
+					local Int is nextBits: Mem:objToAddr(obj: nextVal);
+					if { valKind == 1 && nextBits != 0 } then { Mem:retainAddr(objAddr: nextBits); }
+					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then { Mem:releaseAddr(objAddr: oldBits); }
+					Mem:storeI64(ptr: slot, byteOffset: 8, val: nextBits);
+					Mem:storeByte(ptr: slot, byteOffset: 25, val: arcByte);
+					:unlockSelf();
+					return nextVal;
+				}
+			}
+			idx: (idx + 1) & mask;
+		}
+		return default;
+	}
+
 	## Determines whether an entry exists for the specified key.
 	##
 	## @param key: Key to test.
