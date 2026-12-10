@@ -101,7 +101,7 @@ Class is IrExprLowerer{
 			} else {
 				local String is nextObj: b:emitLoadField(objPtr: obj, sname: sname, st: curSt, fidx: fidx, fieldName: seg);
 				obj: nextObj;
-				local String is fSpec: b:baseTypeName(t: b:fieldSpecTypes:get(key: "{{sname}}:{{seg}}", default: ''));
+				local String is fSpec: b:fieldSemTypes:get(key: "{{sname}}:{{seg}}", default: SemTypes:EMPTY):unwrapReadOnly():baseName();
 				local String is fqn: '' . fSpec;
 				if { b:clsQNameMap:has(key: fSpec) } then {
 					fqn: b:clsQNameMap:get(key: fSpec, default: '');

@@ -194,14 +194,14 @@ Class is AccessAndVisibilityChecker{
 	##
 	## @param className: The class whose scope resolves the reference.
 	## @param typeName: The bare nested-class name sought.
-	## @return: The ';'-joined qualified identities, or '' when none.
-	Function of String is nestedScopeResolve(String is className, String is typeName){
+	## @return: The qualified identities, or an empty Array when none.
+	Function of Array of String is nestedScopeResolve(String is className, String is typeName){
 		if { tc:nestedScopeFor != className } then {
 			tc:nestedScopeMap: Map();
 			tc:nestedScopeFor: className;
 			collectNestedScopeEntries(clsName: className);
 		}
-		return tc:nestedScopeMap:getString(key: typeName);
+		return tc:nestedScopeMap:get(key: typeName, default: Array());
 	}
 
 	## One scope-map pass over the ancestor lattice: every visited class
@@ -275,18 +275,18 @@ Class is AccessAndVisibilityChecker{
 		if { bare == '' || q == '' } then {
 			return;
 		}
-		local String is cur: tc:nestedScopeMap:getString(key: bare);
-		if { cur == '' } then {
-			tc:nestedScopeMap:set(key: bare, value: q);
+		if { !tc:nestedScopeMap:has(key: bare) } then {
+			tc:nestedScopeMap:set(key: bare, value: Array([q]));
 		} else {
+			local Array of String is cur: tc:nestedScopeMap:get(key: bare, default: Array());
 			local Boolean is dup: false;
-			cur:split(delimiter: ';'):each(action: local Function(String is got){
+			cur:each(action: local Function(String is got){
 				if { got == q } then {
 					dup: true;
 				}
 			});
 			if { !dup } then {
-				tc:nestedScopeMap:set(key: bare, value: cur . ';' . q);
+				cur:add(item: q);
 			}
 		}
 	}
@@ -895,24 +895,21 @@ Class is AccessAndVisibilityChecker{
 		# parent grant covers it downstream); several collide and force the
 		# qualification — the same rule the bare function calls run.
 		if { !t:name:contains(needle: ':') } then {
-			local String is idents: nestedScopeResolve(className: tc:currentClassName, typeName: t:name);
-			if { idents != '' } then {
-				local Array of String is provs: idents:split(delimiter: ';');
-				if { provs:length() == 1 } then {
-					t:name: provs:get(index: 0);
-				}
-				if { provs:length() > 1 } then {
-					local String is listed: '';
-					provs:each(action: local Function(String is p){
-						if { listed == '' } then {
-							listed: p;
-						} else {
-							listed: "{{listed}} and {{p}}";
-						}
-					});
-					tc:addError(line: line, msg: "Type '{{t:name}}' is provided by {{listed}}; qualify the reference.");
-					return;
-				}
+			local Array of String is provs: nestedScopeResolve(className: tc:currentClassName, typeName: t:name);
+			if { provs:length() == 1 } then {
+				t:name: provs:get(index: 0);
+			}
+			if { provs:length() > 1 } then {
+				local String is listed: '';
+				provs:each(action: local Function(String is p){
+					if { listed == '' } then {
+						listed: p;
+					} else {
+						listed: "{{listed}} and {{p}}";
+					}
+				});
+				tc:addError(line: line, msg: "Type '{{t:name}}' is provided by {{listed}}; qualify the reference.");
+				return;
 			}
 		}
 		if { tc:isRegisteredClassName(name: t:name) && !classHasAccess(className: tc:currentClassName, targetName: t:name) } then {

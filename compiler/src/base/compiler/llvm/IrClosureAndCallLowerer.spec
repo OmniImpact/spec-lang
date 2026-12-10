@@ -753,7 +753,7 @@ Class is IrClosureAndCallLowerer{
 			Expression:Ident: local Function of Boolean(String is tname){ return tname == ':'; },
 			else: { false }
 		]);
-		if { targetIsSelfCall && b:localSlots:has(key: ':') && b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{nm}}", default: '') == 'Function' } then {
+		if { targetIsSelfCall && b:localSlots:has(key: ':') && b:fieldSemTypes:get(key: "{{b:currentClass}}:{{nm}}", default: SemTypes:EMPTY):unwrapReadOnly():isFunction() } then {
 			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
 			local Int is cfIdx: curSt:fieldIndex(name: nm);
 			if { cfIdx >= 0 } then {
@@ -767,7 +767,7 @@ Class is IrClosureAndCallLowerer{
 		}
 		if { !targetIsSelfCall && recvType != '' } then {
 			local String is recvStName: b:cStructName(qname: recvType);
-			if { b:fieldSpecTypes:get(key: "{{recvStName}}:{{nm}}", default: '') == 'Function' } then {
+			if { b:fieldSemTypes:get(key: "{{recvStName}}:{{nm}}", default: SemTypes:EMPTY):unwrapReadOnly():isFunction() } then {
 				local IrStruct is recvSt: b:mod:findStruct(name: recvStName);
 				local Int is rfIdx: recvSt:fieldIndex(name: nm);
 				if { rfIdx >= 0 } then {
@@ -1588,18 +1588,17 @@ Class is IrClosureAndCallLowerer{
 			if { na:name != '' } then {
 				local Int is fidx: st:fieldIndex(name: na:name);
 				if { fidx >= 2 } then {
-					local String is fSpec: b:fieldSpecTypes:get(key: "{{structName}}:{{na:name}}", default: '');
+					local SemType is fSem: b:fieldSemTypes:get(key: "{{structName}}:{{na:name}}", default: SemTypes:EMPTY):unwrapReadOnly();
 					local SemType is argSem: na:value:getSemType();
-					local String is argSpec: argSem:toKey();
-					local String is fBase: b:baseTypeName(t: fSpec);
+					local String is fBase: fSem:baseName();
 					local String is aBase: argSem:baseName();
 					local Boolean is isAnonVal: match(on: na:value, when: [
 						Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
 						else: { false }
 					]);
 					local Boolean is baseMatch: fBase != '' && aBase != '' && (fBase == aBase || fBase:startsWith(prefix: aBase . '__'));
-					local Boolean is fnMatch: fBase == 'Function' && (isAnonVal || argSem:isFunction());
-					if { fSpec == argSpec || baseMatch || fnMatch } then {
+					local Boolean is fnMatch: fSem:isFunction() && (isAnonVal || argSem:isFunction());
+					if { fSem:equals(other: argSem) || baseMatch || fnMatch } then {
 						local IrType is fty: st:fieldTypes:get(index: fidx);
 						local IrType is aty: b:irTypeForSem(st: argSem);
 						if { aty == IrType:Void } then { aty: fty; }

@@ -55,7 +55,7 @@ Class is TypeChecker{
 	## as-imported classes' nested classes, the base lattice), cleared and
 	## rebuilt when the scope changes; the per-reference cost is one
 	## lookup.
-	Map of String is nestedScopeMap: Map:init();
+	Map of Array of String is nestedScopeMap: Map();
 
 	## The scope [nestedScopeMap] was built for ('' initially).
 	String is nestedScopeFor: '';
@@ -155,7 +155,7 @@ Class is TypeChecker{
 
 	## Local variables declared inside the current `lazy({ ... })` block,
 	## which may be freely mutated within that block.
-	Map of String is lazyLocalVars: Map:init();
+	Map of Boolean is lazyLocalVars: Map();
 
 	## Method-level generic templates discovered during type checking (`Owner:method -> tpName`),
 	## their grounding status (`Owner:method -> true`), and their declaring source locations.
@@ -195,7 +195,7 @@ Class is TypeChecker{
 		localVars: Map:init();
 		fieldTypes: Map:init();
 		unassignedFields: Map:init();
-		nestedScopeMap: Map:init();
+		nestedScopeMap: Map();
 		nestedScopeFor: '';
 		currentLine: 0;
 		currentSourceFile: '';
@@ -1419,7 +1419,7 @@ Class is TypeChecker{
 		AccessAndVisibilityChecker(tc: :):collectBareProviders(clsName: clsName, methodName: methodName, visited: visited, acc: acc);
 	}
 
-	Function of String is nestedScopeResolve(String is className, String is typeName){
+	Function of Array of String is nestedScopeResolve(String is className, String is typeName){
 		return AccessAndVisibilityChecker(tc: :):nestedScopeResolve(className: className, typeName: typeName);
 	}
 

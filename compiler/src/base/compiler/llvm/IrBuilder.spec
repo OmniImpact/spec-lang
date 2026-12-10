@@ -110,7 +110,6 @@ Class is IrBuilder{
 	Array of String is globalVtableNames: Array();
 	Map of Int is globalVtableMap: Map:init();
 	Map of String is structToQName: Map:init();
-	Map of String is fieldSpecTypes: Map:init();
 	Map of Boolean is variadicFieldInitFns: Map:init();
 	Map of Boolean is canUnwindCallees: Map:init();
 	Map of Boolean is canUnwindMethodNames: Map:init();
@@ -877,24 +876,6 @@ Class is IrBuilder{
 		}
 	}
 
-	Function of String is baseTypeName(String is t){
-		local String is res: t;
-		local Int is ofIdx: res:indexOf(search: ' of ', default: -1);
-		if { ofIdx > 0 } then {
-			res: res:substring(start: 0, end: ofIdx);
-		}
-		if { res:contains(needle: ':') && !clsQNameMap:has(key: res) } then {
-			local Int is cIdx: res:indexOf(search: ':', default: -1);
-			if { cIdx > 0 } then {
-				local String is cand: res:substring(start: 0, end: cIdx);
-				if { cand == 'Array' || cand == 'Map' || cand == 'List' || clsQNameMap:has(key: cand) } then {
-					res: cand;
-				}
-			}
-		}
-		return res;
-	}
-
 	Function of String is fullClassKey(ClassInfo is cls){
 		local String is ns: cls:namespaceJoined();
 		local String is q: cls:qualifiedName();
@@ -1492,12 +1473,7 @@ Class is IrBuilder{
 			local SemType is locSem: localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly();
 			local String is prevMapK: expectedMapKeyType;
 			local String is prevMapV: expectedMapValType;
-			if { locSem:isMap() && locSem:isGeneric() } then {
-				expectedMapKeyType: locSem:mapKeyType():baseName();
-				expectedMapValType: locSem:mapValType():baseName();
-			} else {
-				:setMapHintsFromTypeStr(t: locSem:toKey());
-			}
+			:setMapHintsFromSem(st: locSem);
 			local String is initVal: :lowerLazyBodyVal(blkExpr: lazyExpr, expectedTy: ty);
 			expectedMapKeyType: prevMapK;
 			expectedMapValType: prevMapV;
@@ -1833,8 +1809,8 @@ Class is IrBuilder{
 		IrStmtLowerer(b: :):lowerStmt(stmt: stmt);
 	}
 
-	Function is setMapHintsFromTypeStr(String is t){
-		IrStmtLowerer(b: :):setMapHintsFromTypeStr(t: t);
+	Function is setMapHintsFromSem(SemType is st){
+		IrStmtLowerer(b: :):setMapHintsFromSem(st: st);
 	}
 
 	Function of String is emitScalarToString(String is val, IrType is fromTy, String is fromSpec, Boolean is claimPool){

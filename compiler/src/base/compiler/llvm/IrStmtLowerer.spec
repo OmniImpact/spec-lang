@@ -645,22 +645,20 @@ Class is IrStmtLowerer{
 		}
 	}
 
-	Function is setMapHintsFromTypeStr(String is t){
-		if { t:startsWith(prefix: 'Map[') && t:endsWith(suffix: ']') } then {
-			local String is inner: t:substring(start: 4, end: t:length() - 1);
-			local Int is cmIdx: inner:indexOf(search: ',', default: -1);
-			if { cmIdx > 0 } then {
-				b:expectedMapKeyType: inner:substring(start: 0, end: cmIdx):trim();
-				b:expectedMapValType: inner:substring(start: cmIdx + 1, end: inner:length()):trim();
-				return;
-			}
+	Function is setMapHintsFromSem(SemType is st){
+		local SemType is un: st:unwrapReadOnly();
+		if { un:isMap() && un:isGeneric() } then {
+			b:expectedMapKeyType: un:mapKeyType():baseName();
+			b:expectedMapValType: un:mapValType():baseName();
+			return;
 		}
-		if { t:startsWith(prefix: 'Map:') } then {
-			local String is afterMap: t:substring(start: 4, end: t:length());
-			local Int is cIdx: afterMap:indexOf(search: ':', default: -1);
-			if { cIdx > 0 } then {
-				b:expectedMapKeyType: afterMap:substring(start: 0, end: cIdx);
-				b:expectedMapValType: afterMap:substring(start: cIdx + 1, end: afterMap:length());
+		local String is bn: un:baseName();
+		if { b:specBaseMap:get(key: bn, default: '') == 'Map' && b:specClassArgsMap:has(key: bn) } then {
+			local [Type] is emptyT: [];
+			local [Type] is mArgs: b:specClassArgsMap:get(key: bn, default: emptyT);
+			if { mArgs:length() >= 2 } then {
+				b:expectedMapKeyType: mArgs:get(index: 0):name;
+				b:expectedMapValType: mArgs:get(index: 1):name;
 			}
 		}
 	}
@@ -682,30 +680,24 @@ Class is IrStmtLowerer{
 		match assignTarget when [
 			Expression:Ident: local Function(String is name){
 				if { b:localSemTypes:has(key: name) } then {
-					local SemType is locSem: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly();
-					if { locSem:isMap() && locSem:isGeneric() } then {
-						b:expectedMapKeyType: locSem:mapKeyType():baseName();
-						b:expectedMapValType: locSem:mapValType():baseName();
-					} else {
-						setMapHintsFromTypeStr(t: locSem:toKey());
-					}
+					setMapHintsFromSem(st: b:localSemTypes:get(key: name, default: SemTypes:EMPTY));
 				} else {
-					if { b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{name}}") } then {
-						setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{name}}", default: ''));
+					if { b:fieldSemTypes:has(key: "{{b:currentClass}}:{{name}}") } then {
+						setMapHintsFromSem(st: b:fieldSemTypes:get(key: "{{b:currentClass}}:{{name}}", default: SemTypes:EMPTY));
 					}
 				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
 				local String is sname: b:structNameForExpr(expr: target);
-				if { b:fieldSpecTypes:has(key: "{{sname}}:{{fieldName}}") } then {
-					setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{sname}}:{{fieldName}}", default: ''));
+				if { b:fieldSemTypes:has(key: "{{sname}}:{{fieldName}}") } then {
+					setMapHintsFromSem(st: b:fieldSemTypes:get(key: "{{sname}}:{{fieldName}}", default: SemTypes:EMPTY));
 				}
 			},
 			Expression:Path: local Function([String] is segs){
 				if { segs:length() == 2 && segs:get(index: 0) == ':' } then {
 					local String is fn: segs:get(index: 1);
-					if { b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{fn}}") } then {
-						setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{fn}}", default: ''));
+					if { b:fieldSemTypes:has(key: "{{b:currentClass}}:{{fn}}") } then {
+						setMapHintsFromSem(st: b:fieldSemTypes:get(key: "{{b:currentClass}}:{{fn}}", default: SemTypes:EMPTY));
 					}
 				}
 			}

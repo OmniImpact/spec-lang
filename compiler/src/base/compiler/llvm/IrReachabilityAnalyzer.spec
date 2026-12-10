@@ -292,10 +292,7 @@ Class is IrReachabilityAnalyzer{
 					if { cls:typeParams:get(index: bti) == m:memberType:name } then { fIsArc: false; }
 				}
 				local Int is fIdx: st:addFieldArc(name: m:name, ty: fty, isArc: fIsArc);
-				b:fieldSpecTypes:set(key: "{{st:name}}:{{m:name}}", value: m:memberType:unwrapReadOnly():name);
-				if { m:memberType:isUnion() } then {
-					b:fieldSemTypes:set(key: "{{st:name}}:{{m:name}}", value: SemTypes:fromAstType(t: m:memberType));
-				}
+				b:fieldSemTypes:set(key: "{{st:name}}:{{m:name}}", value: SemTypes:fromAstType(t: m:memberType));
 				if { !m:name:startsWith(prefix: '_import_') } then {
 					local Int is fflags: 0;
 					if { fIsArc } then { fflags: fflags + 1; }

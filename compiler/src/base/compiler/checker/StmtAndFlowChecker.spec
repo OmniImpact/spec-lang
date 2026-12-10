@@ -192,7 +192,7 @@ Class is StmtAndFlowChecker{
 
 				tc:localVars:set(key: varName, value: varSem);
 				if { tc:inLazyBlock } then {
-					tc:lazyLocalVars:set(key: varName, value: fullType);
+					tc:lazyLocalVars:set(key: varName, value: true);
 				}
 			},
 			Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){

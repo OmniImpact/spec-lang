@@ -175,7 +175,7 @@ Class is CallTypeInferrer{
 							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 							if { p:hasDefault } then { tc:inferExpressionType(expr: p:defaultExpr, expected: pSem); }
 							tc:localVars:set(key: p:name, value: pSem);
-							if { tc:inLazyBlock } then { tc:lazyLocalVars:set(key: p:name, value: pSem:toKey()); }
+							if { tc:inLazyBlock } then { tc:lazyLocalVars:set(key: p:name, value: true); }
 						}
 					}
 				}
@@ -296,7 +296,7 @@ Class is CallTypeInferrer{
 		}
 		local Boolean is bareIsValue: bareIsBranch && expr:argCount() == 3 && !expected:isEmpty() && !expected:isVoid() && bareArg1Anon && bareArg2Anon;
 		local Map of SemType is savedLoopVars: Map();
-		local Map of String is savedLoopLazyVars: Map();
+		local Map of Boolean is savedLoopLazyVars: Map();
 		local Boolean is bareHasLoopVars: false;
 		if { provider == 'Loops' } then {
 			local Array of String is lvKeys: tc:localVars:keys();
@@ -306,7 +306,7 @@ Class is CallTypeInferrer{
 			if { tc:inLazyBlock } then {
 				local Array of String is llvKeys: tc:lazyLocalVars:keys();
 				llvKeys:each(action: local Function(String is k){
-					savedLoopLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
+					savedLoopLazyVars:set(key: k, value: true);
 				});
 			}
 			bareHasLoopVars: registerBareLoopVars(call: call);
@@ -1564,7 +1564,7 @@ Class is CallTypeInferrer{
 		local Boolean is savedValBranch: tc:inValueBranch;
 		local SemType is savedYieldExp: tc:currentYieldExpectedSem;
 		local Boolean is savedInLazy: tc:inLazyBlock;
-		local Map of String is savedLazyLocals: tc:lazyLocalVars;
+		local Map of Boolean is savedLazyLocals: tc:lazyLocalVars;
 
 		tc:inBranchClosure: false;
 		tc:inValueBranch: !expected:isEmpty() && !expected:isVoid();

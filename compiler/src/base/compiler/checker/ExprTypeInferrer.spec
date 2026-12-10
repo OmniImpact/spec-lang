@@ -932,11 +932,11 @@ Class is ExprTypeInferrer{
 		existingKeys:each(action: local Function(String is k){
 			savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
 		});
-		local Map of String is savedLazyVars: Map();
+		local Map of Boolean is savedLazyVars: Map();
 		if { tc:inLazyBlock } then {
 			local Array of String is lazyKeys: tc:lazyLocalVars:keys();
 			lazyKeys:each(action: local Function(String is k){
-				savedLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
+				savedLazyVars:set(key: k, value: true);
 			});
 		}
 		local SemType is savedRet: tc:currentMethodReturnSem;
@@ -963,7 +963,7 @@ Class is ExprTypeInferrer{
 			local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 			tc:localVars:set(key: p:name, value: pSem);
 			if { tc:inLazyBlock } then {
-				tc:lazyLocalVars:set(key: p:name, value: pSem:toKey());
+				tc:lazyLocalVars:set(key: p:name, value: true);
 			}
 		}
 		local Int is bodyLen: body:length();
