@@ -133,31 +133,21 @@ Class is Node{
 		markLayoutDirty();
 	}
 
-	local Function of Boolean is visitedContains(Array of Int is visited, Int is addr){
-		local Int is i: 0;
-		while { i < visited:length() } {
-			if { visited:get(index: i, default: 0) == addr } then { return true; }
-			i: i + 1;
-		}
-		return false;
-	}
-
-	## Walks this node and/or its ancestor chain with cycle protection, stopping early if [visit] returns `false`.
+	## Walks this node and/or its ancestor chain with zero heap allocations and a hop cap for cycle safety.
 	local Function is walkAncestors(Boolean is includeSelf, Function of Boolean(Node) is visit){
-		local Array of Int is visited: Array();
 		local Node is cur: :;
 		if { !includeSelf } then {
-			if { cur:parentAddr < 4096 } then { return; }
-			visited:add(item: Mem:objToAddr(obj: cur));
+			local Int is selfAddr: Mem:objToAddr(obj: cur);
+			if { cur:parentAddr < 4096 || cur:parentAddr == selfAddr } then { return; }
 			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
 		}
-		while { Mem:objToAddr(obj: cur) >= 4096 } {
-			local Int is addr: Mem:objToAddr(obj: cur);
-			if { visitedContains(visited: visited, addr: addr) } then { return; }
-			visited:add(item: addr);
+		local Int is hops: 0;
+		while { hops < 128 && Mem:objToAddr(obj: cur) >= 4096 } {
 			if { !visit(cur) } then { return; }
-			if { cur:parentAddr < 4096 } then { return; }
+			local Int is addr: Mem:objToAddr(obj: cur);
+			if { cur:parentAddr < 4096 || cur:parentAddr == addr } then { return; }
 			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
+			hops: hops + 1;
 		}
 	}
 

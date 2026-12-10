@@ -13,6 +13,7 @@ Class of Node is Grid{
 	Float is colGapPt: 6.0;
 	Float is rowGapPt: 6.0;
 	Boolean is fitColumns: false;
+	local Array of Int is cachedColWidths: Array();
 
 	## Initializes a new [Grid] instance with [children].
 	replace Function is init(Array of Node is children: Array(), Int is columns: 2, Float is colGapPt: 6.0, Float is rowGapPt: 6.0, Boolean is fitColumns: false){
@@ -90,6 +91,7 @@ Class of Node is Grid{
 				totalW: totalW + colWidths:get(index: ci);
 				ci: ci + 1;
 			}
+			cachedColWidths: colWidths;
 			return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 		}
 		local Int is cellW: 0;
@@ -128,6 +130,31 @@ Class of Node is Grid{
 		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
 	}
 
+	local Function of Array of Int is computeColWidthsFromDesired(Array of Node is vis, Int is cols){
+		local Array of Int is colWidths: Array();
+		local Int is ci: 0;
+		while { ci < cols } {
+			colWidths:add(item: 0);
+			ci: ci + 1;
+		}
+		local Int is count: vis:length();
+		local Int is rows: (count + cols - 1) / cols;
+		local Int is r: 0;
+		while { r < rows } {
+			local Int is c: 0;
+			while { c < cols } {
+				local Int is idx: r * cols + c;
+				if { idx < count } then {
+					local Int is w: vis:get(index: idx):desiredSize:width;
+					if { w > colWidths:get(index: c) } then { colWidths:set(index: c, item: w); }
+				}
+				c: c + 1;
+			}
+			r: r + 1;
+		}
+		return colWidths;
+	}
+
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Array of Node is vis: visibleChildren();
@@ -137,45 +164,28 @@ Class of Node is Grid{
 		local Int is cg: px(pt: colGapPt);
 		local Int is rg: px(pt: rowGapPt);
 		if { fitColumns } then {
-			local Array of Int is colWidths: Array();
-			local Int is ci: 0;
-			while { ci < cols } {
-				colWidths:add(item: 0);
-				ci: ci + 1;
-			}
-			local Constraints is freeC: (minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height);
-			local Int is rows: (count + cols - 1) / cols;
-			local Int is r: 0;
-			while { r < rows } {
-				local Int is col: 0;
-				while { col < cols } {
-					local Int is idx: r * cols + col;
-					if { idx < count } then {
-						local Size is sz: vis:get(index: idx):measure(c: freeC);
-						if { sz:width > colWidths:get(index: col) } then { colWidths:set(index: col, item: sz:width); }
-					}
-					col: col + 1;
-				}
-				r: r + 1;
-			}
+			local Array of Int is colWidths: if({ cachedColWidths:length() == cols }, { cachedColWidths }, {
+				computeColWidthsFromDesired(vis: vis, cols: cols)
+			});
 			local Array of Int is colX: Array();
 			local Int is curX: 0;
-			ci: 0;
+			local Int is ci: 0;
 			while { ci < cols } {
 				colX:add(item: curX);
 				curX: curX + colWidths:get(index: ci) + cg;
 				ci: ci + 1;
 			}
+			local Int is rows: (count + cols - 1) / cols;
 			local Int is yOff: 0;
-			r: 0;
+			local Int is r: 0;
 			while { r < rows } {
 				local Int is rowH: 0;
 				local Int is col: 0;
 				while { col < cols } {
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
-						local Size is sz: vis:get(index: idx):measure(c: freeC);
-						if { sz:height > rowH } then { rowH: sz:height; }
+						local Int is chH: vis:get(index: idx):desiredSize:height;
+						if { chH > rowH } then { rowH: chH; }
 					}
 					col: col + 1;
 				}
@@ -184,7 +194,7 @@ Class of Node is Grid{
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
 						local Node is ch: vis:get(index: idx);
-						local Size is sz: ch:measure(c: freeC);
+						local Size is sz: ch:desiredSize;
 						local Int is cy: bounds:y + yOff + (rowH - sz:height) / 2;
 						ch:arrange(bounds: Rect(x: bounds:x + colX:get(index: col), y: cy, width: sz:width, height: sz:height));
 					}

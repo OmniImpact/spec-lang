@@ -304,6 +304,19 @@ Class of SpecUnitTest is TestSuitLayout{
 
 		gf:dispose();
 	}
+
+	Function is testGridFitColumnsAvoidsRedundantRemeasure(){
+		local FixedBox is c0: (prefW: 50, prefH: 16);
+		local FixedBox is c1: (prefW: 80, prefH: 24);
+		local Grid is g: (children: Array([c0, c1]), columns: 2, colGapPt: 10.0, rowGapPt: 6.0, fitColumns: true);
+		g:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 200));
+		g:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 24));
+		# Each child must be measured only once across measure + arrange (not 4x)
+		Assert:areEqualInt(1, c0:measureCalls);
+		Assert:areEqualInt(1, c1:measureCalls);
+		Assert:areEqualInt(0, c0:bounds:x);
+		Assert:areEqualInt(60, c1:bounds:x);
+	}
 }
 
 Class of Node is OverflowBox{

@@ -46,6 +46,8 @@ Class is LayerBuffer{
 
 	## Returns the producer-owned back [SuitCanvas], resized to ([width], [height]) if needed.
 	Function of SuitCanvas is acquireBack(Int is width, Int is height){
+		lock:lock();
+		Defer:push(action: { lock:unlock(); });
 		if { width > 0 && height > 0 } then {
 			back:resize(width: width, height: height);
 		}
@@ -55,6 +57,7 @@ Class is LayerBuffer{
 	## Swaps the completed back buffer to front and advances [generation] atomically.
 	Function of Int is publish(Int is x: -999999, Int is y: -999999){
 		lock:lock();
+		Defer:push(action: { lock:unlock(); });
 		if { x != -999999 } then { :x: x; }
 		if { y != -999999 } then { :y: y; }
 		local SuitCanvas is tmp: front;
@@ -63,24 +66,21 @@ Class is LayerBuffer{
 		frontW: front:width;
 		frontH: front:height;
 		generation: generation + 1;
-		local Int is gen: generation;
-		lock:unlock();
-		return gen;
+		return generation;
 	}
 
 	## Current published frame generation counter.
 	Function of Int is currentGeneration(){
 		lock:lock();
-		local Int is gen: generation;
-		lock:unlock();
-		return gen;
+		Defer:push(action: { lock:unlock(); });
+		return generation;
 	}
 
 	## Copies the current front buffer into [dst] at ([x], [y]) under lock, handling alpha when [transparent] is true.
 	Function is compositeInto(SuitCanvas is dst){
 		if { !visible } then { return; }
 		lock:lock();
-		push(action: local Function(){ lock:unlock(); });
+		Defer:push(action: { lock:unlock(); });
 		local Int is sw: front:width;
 		local Int is sh: front:height;
 		local Int is srcPtr: front:pixelsAddr();
@@ -136,9 +136,12 @@ Class is LayerBuffer{
 							local Int is dr: (dp >> 16) & 255;
 							local Int is dg: (dp >> 8) & 255;
 							local Int is db: dp & 255;
-							local Int is or: ((sr * sa) + (dr * invA)) / 255;
-							local Int is og: ((sg * sa) + (dg * invA)) / 255;
-							local Int is ob: ((sb * sa) + (db * invA)) / 255;
+							local Int is tr: (sr * sa) + (dr * invA);
+							local Int is tg: (sg * sa) + (dg * invA);
+							local Int is tb: (sb * sa) + (db * invA);
+							local Int is or: (tr + 1 + (tr >> 8)) >> 8;
+							local Int is og: (tg + 1 + (tg >> 8)) >> 8;
+							local Int is ob: (tb + 1 + (tb >> 8)) >> 8;
 							local Int is outPx: (255 << 24) | (or << 16) | (og << 8) | ob;
 							Mem:storeI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4, val: outPx);
 						}
@@ -153,18 +156,17 @@ Class is LayerBuffer{
 	## True when either front or back canvas holds an allocated pixel buffer.
 	Function of Boolean is hasBuffers(){
 		lock:lock();
-		local Boolean is has: front:pixelsAddr() != 0 || back:pixelsAddr() != 0;
-		lock:unlock();
-		return has;
+		Defer:push(action: { lock:unlock(); });
+		return front:pixelsAddr() != 0 || back:pixelsAddr() != 0;
 	}
 
 	## Releases native pixel buffers.
 	Function is dispose(){
 		lock:lock();
+		Defer:push(action: { lock:unlock(); });
 		front:dispose();
 		back:dispose();
 		frontW: 0;
 		frontH: 0;
-		lock:unlock();
 	}
 }

@@ -321,6 +321,25 @@ Class of SpecUnitTest is TestSuitLayers{
 		b:clearParent();
 		Assert:isTrue(true);
 	}
+
+	Function is testLayerBufferSemiTransparentAlphaBlendExact(){
+		local LayerBuffer is layer: (width: 2, height: 2, transparent: true);
+		local SuitCanvas is dst: (width: 2, height: 2);
+		# Destination: opaque rgb(40, 80, 200)
+		dst:clear(color: (255 << 24) | (40 << 16) | (80 << 8) | 200);
+		# Source: alpha=128, rgb(200, 100, 50)
+		local SuitCanvas is back: layer:acquireBack(width: 2, height: 2);
+		back:clear(color: (128 << 24) | (200 << 16) | (100 << 8) | 50);
+		layer:publish();
+		layer:compositeInto(dst: dst);
+
+		local Int is px: Mem:loadI32(ptr: dst:pixelsAddr(), byteOffset: 0);
+		Assert:areEqualInt((200 * 128 + 40 * 127) / 255, (px >> 16) & 255);
+		Assert:areEqualInt((100 * 128 + 80 * 127) / 255, (px >> 8) & 255);
+		Assert:areEqualInt((50 * 128 + 200 * 127) / 255, px & 255);
+		dst:dispose();
+		layer:dispose();
+	}
 }
 
 Class of Node is RecordingNode{
