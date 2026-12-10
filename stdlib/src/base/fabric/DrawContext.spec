@@ -1,5 +1,5 @@
 #! Package base:fabric
-#! 2D software drawing context targeting a [SuitCanvas] (ARGB8888) and using `base:sys:Font`.
+#! 2D software drawing context targeting a [PixelCanvas] (ARGB8888) and using `base:sys:Font`.
 
 Class is DrawContext{
 	replace [String] is namespace: ['base', 'fabric'];
@@ -12,8 +12,7 @@ Class is DrawContext{
 		['base', 'sys', 'thread', [ThreadScope, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'suit', SuitCanvas],
-		['base', 'fabric', [Color, FillStyle, StrokeStyle]]
+		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle]]
 	];
 
 	held Font is sharedFont: ();
@@ -25,9 +24,9 @@ Class is DrawContext{
 	held Font is sharedMonoItalicFont: ();
 	held Font is sharedMonoBoldItalicFont: ();
 	held Array of Int is sharedFontState: Array([0, 0, 0, 0, 0, 0, 0, 0]);
-	held DrawContext is shared: (canvas: SuitCanvas:EMPTY);
+	held DrawContext is shared: (canvas: PixelCanvas:EMPTY);
 
-	SuitCanvas is canvas: SuitCanvas:EMPTY;
+	PixelCanvas is canvas: PixelCanvas:EMPTY;
 	Boolean is hasClip: false;
 	Int is clipX: 0;
 	Int is clipY: 0;
@@ -64,7 +63,7 @@ Class is DrawContext{
 	Array of Float is visStackAy: Array();
 
 	## Initializes a new [DrawContext] instance with [canvas].
-	replace Function is init(SuitCanvas is canvas){
+	replace Function is init(PixelCanvas is canvas){
 		:canvas: canvas;
 		hasClip: false;
 		clipStackHas: Array();
@@ -83,7 +82,7 @@ Class is DrawContext{
 	}
 
 	## Rebinds this context to [canvas] and resets clip state without allocating a new context.
-	Function is rebind(SuitCanvas is canvas){
+	Function is rebind(PixelCanvas is canvas){
 		:canvas: canvas;
 		hasClip: false;
 		clipStackHas:clear();

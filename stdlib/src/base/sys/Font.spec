@@ -10,8 +10,7 @@ Class is Font{
 		['base', 'sys', as Defer()],
 		['base', 'sys', [OpenTypeGpos, SpinLock]],
 		['base', 'struct', Array],
-		['base', 'math', Math],
-		['base', 'sysinternal', Font]
+		['base', 'sysinternal', [Font, Math]]
 	];
 
 	held Array of Int is cachedState: Array([-1, 0, -1, -1, -1, -1, -1, -1, -1]);
@@ -34,7 +33,14 @@ Class is Font{
 	Int is glyphCacheCap: 0;
 	Int is glyphCacheCount: 0;
 	Int is glyphCacheBytes: 0;
-	Math is math: ();
+	local Function of Int is roundToInt(Float is v){
+		return base:sysinternal:Math:math_to_int(v: if({ v >= 0.0 }, { v + 0.5 }, { v - 0.5 }));
+	}
+
+	local Function of Int is floorToInt(Float is v){
+		local Int is t: base:sysinternal:Math:math_to_int(v: v);
+		return if({ (t as Float) > v }, { t - 1 }, { t });
+	}
 	Array of Font is fallbacks: Array();
 	Boolean is fallbacksLoaded: false;
 	Boolean is isFallbackFont: false;
@@ -164,7 +170,7 @@ Class is Font{
 			local Int is existing: Mem:loadI64(ptr: glyphCachePtr, byteOffset: off);
 			if { existing == key } then { return off; }
 			if { existing == 0 } then {
-				local Float is shiftX: math:toFloat(value: phase) * 0.25;
+				local Float is shiftX: base:sysinternal:Math:math_to_float(v: phase) * 0.25;
 				base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: metricsAddr);
 				local Int is adv: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
 				local Int is boxRet: base:sysinternal:Font:pal_font_glyph_box_subpixel(
@@ -669,7 +675,7 @@ Class is Font{
 		}
 		base:sysinternal:Font:pal_font_hmetrics(handle: handle, cp: 32, out_2_i32_ptr: p);
 		local Int is adv: Mem:loadS32(ptr: p, byteOffset: 0);
-		return math:toFloat(value: adv) * baseScale + tracking;
+		return base:sysinternal:Math:math_to_float(v: adv) * baseScale + tracking;
 	}
 
 	## Pre-populates the lock-free GPOS kerning cache for any non-ASCII character pairs in [text].
@@ -692,7 +698,7 @@ Class is Font{
 			}
 			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
 			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
-			local Float is tracking: math:toFloat(value: pixelHeight) * sp;
+			local Float is tracking: base:sysinternal:Math:math_to_float(v: pixelHeight) * sp;
 			local Float is tabAdv: -1.0;
 			local Float is xpos: 0.0;
 			local Int is len: text:length();
@@ -717,16 +723,16 @@ Class is Font{
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if { prevCp != 0 && prevH == gh } then {
 							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
-							xpos: xpos + math:toFloat(value: kern) * gScale;
+							xpos: xpos + base:sysinternal:Math:math_to_float(v: kern) * gScale;
 						}
 						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
 						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
-						xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
+						xpos: xpos + base:sysinternal:Math:math_to_float(v: adv) * gScale + tracking;
 						prevCp: cp;
 						prevH: gh;
 					}
 				}
-				local Int is px: math:toInt(value: math:round(value: xpos));
+				local Int is px: roundToInt(v: xpos);
 				local Int is nextIdx: idx + step;
 				local Int is bi: idx + 1;
 				while { bi <= nextIdx && bi <= len } {
@@ -751,7 +757,7 @@ Class is Font{
 			}
 			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
 			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
-			local Float is tracking: math:toFloat(value: pixelHeight) * sp;
+			local Float is tracking: base:sysinternal:Math:math_to_float(v: pixelHeight) * sp;
 			local Float is tabAdv: -1.0;
 			local Float is xpos: 0.0;
 			local Int is len: text:length();
@@ -775,17 +781,17 @@ Class is Font{
 						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
 						if { prevCp != 0 && prevH == gh } then {
 							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
-							xpos: xpos + math:toFloat(value: kern) * gScale;
+							xpos: xpos + base:sysinternal:Math:math_to_float(v: kern) * gScale;
 						}
 						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
 						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
-						xpos: xpos + math:toFloat(value: adv) * gScale + tracking;
+						xpos: xpos + base:sysinternal:Math:math_to_float(v: adv) * gScale + tracking;
 						prevCp: cp;
 						prevH: gh;
 					}
 				}
 			}
-			res: math:toInt(value: math:round(value: xpos));
+			res: roundToInt(v: xpos);
 		}
 		cacheLock:unlock();
 		return res;
@@ -807,7 +813,7 @@ Class is Font{
 			base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
 			local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
 			local Int is descent: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
-			local Int is h: math:toInt(value: math:round(value: math:toFloat(value: ascent - descent) * scale));
+			local Int is h: roundToInt(v: ((ascent - descent) as Float) * scale);
 			if { h > 0 } then { res: h; }
 		}
 		cacheLock:unlock();
@@ -982,10 +988,10 @@ Class is Font{
 		local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
 		local Float is nextX: xpos;
 		if { prevCp != 0 && prevH == gHandle } then {
-			nextX: nextX + math:toFloat(value: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp)) * gScale;
+			nextX: nextX + base:sysinternal:Math:math_to_float(v: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp)) * gScale;
 		}
-		local Int is basePx: math:toInt(value: math:floor(value: nextX));
-		local Int is phase: math:toInt(value: math:floor(value: (nextX - math:toFloat(value: basePx)) * 4.0));
+		local Int is basePx: floorToInt(v: nextX);
+		local Int is phase: floorToInt(v: (nextX - (basePx as Float)) * 4.0);
 		if { phase < 0 } then { phase: 0; }
 		if { phase > 3 } then { phase: 3; }
 
@@ -1009,7 +1015,7 @@ Class is Font{
 		}
 		outPrev:set(index: 0, item: cp);
 		outPrev:set(index: 1, item: gHandle);
-		return nextX + math:toFloat(value: adv) * gScale + tracking;
+		return nextX + base:sysinternal:Math:math_to_float(v: adv) * gScale + tracking;
 	}
 
 	## Alpha-blends UTF-8 [text] at ([x], [y]) into an ARGB8888 buffer at [pixelsAddr].
@@ -1050,20 +1056,20 @@ Class is Font{
 		local Int is descent: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
 		local Int is lineGap: Mem:loadS32(ptr: metricsAddr, byteOffset: 8);
 
-		local Int is baseline: y + math:toInt(value: math:round(value: math:toFloat(value: ascent) * scale));
-		local Int is lineStep: math:toInt(value: math:round(value: math:toFloat(value: ascent - descent + lineGap) * scale));
+		local Int is baseline: y + roundToInt(v: (ascent as Float) * scale);
+		local Int is lineStep: roundToInt(v: ((ascent - descent + lineGap) as Float) * scale);
 		local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
 		local Float is wb: if({ weight >= 0.0 }, { weight }, { weightBoost });
-		local Float is tracking: math:toFloat(value: pixelHeight) * sp;
+		local Float is tracking: base:sysinternal:Math:math_to_float(v: pixelHeight) * sp;
 		local Float is tabAdv: -1.0;
-		local Float is xpos: math:toFloat(value: x);
+		local Float is xpos: base:sysinternal:Math:math_to_float(v: x);
 
 		local Int is fgA: (argbColor >> 24) & 255;
 		if { fgA == 0 } then { fgA: 255; }
 		local Int is fgR: (argbColor >> 16) & 255;
 		local Int is fgG: (argbColor >> 8) & 255;
 		local Int is fgB: argbColor & 255;
-		local Int is boostNum: math:toInt(value: math:round(value: wb * 256.0));
+		local Int is boostNum: roundToInt(v: wb * 256.0);
 		if { boostNum < 0 } then { boostNum: 0; }
 
 		local Int is len: text:length();
@@ -1074,7 +1080,7 @@ Class is Font{
 			local Int is cp: utf8CodeAt(text: text, idx: idx, len: len);
 			idx: idx + utf8Step(text: text, idx: idx, len: len);
 			if { cp == 10 } then {
-				xpos: math:toFloat(value: x);
+				xpos: base:sysinternal:Math:math_to_float(v: x);
 				baseline: baseline + lineStep;
 				prevCp: 0;
 				prevH: 0;
@@ -1102,7 +1108,7 @@ Class is Font{
 				}
 			}
 		}
-		lastDrawAdvancePx: math:toInt(value: math:round(value: xpos - math:toFloat(value: x)));
+		lastDrawAdvancePx: roundToInt(v: xpos - (x as Float));
 		return true;
 	}
 
