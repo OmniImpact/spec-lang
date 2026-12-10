@@ -80,15 +80,15 @@ Class is StmtAndFlowChecker{
 	## must exist on the class (or an ancestor) and declare the target as its
 	## return type; mismatches are compile errors at the cast site.
 	##
-	## @param srcType: The source value's type name.
+	## @param srcSem: The source value's [SemType].
 	## @param target: The cast target name.
 	## @return: The producing method name, or ''.
-	Function of String is castableMethod(String is srcType, String is target){
-		if { srcType == '' || srcType == Primitive:ANY:value() || tc:isPrimitive(t: srcType) } then {
+	Function of String is castableMethod(SemType is srcSem, String is target){
+		if { srcSem:isEmpty() || srcSem:isAny() || srcSem:isPrimitive() } then {
 			return '';
 		}
-		local Array of String is srcParts: srcType:split(delimiter: ':');
-		local ClassInfo is cls: tc:findClass(name: srcParts:get(index: 0));
+		local String is srcBase: srcSem:baseName();
+		local ClassInfo is cls: tc:findClass(name: srcBase);
 		if { cls:name == '' } then {
 			return '';
 		}
@@ -127,7 +127,7 @@ Class is StmtAndFlowChecker{
 						Expression:StringLit: local Function(String is s){ entryFn: s; }
 					] default {}
 					if { entryTarget == target } then {
-						local String is fnRet: tc:lookupMethodReturnSem(recvSem: SemTypes:named(name: srcType), methodName: entryFn):toKey();
+						local String is fnRet: tc:lookupMethodReturnSem(recvSem: srcSem, methodName: entryFn):toKey();
 						if { fnRet != target } then {
 							tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' maps to '{{entryFn}}', which returns '{{fnRet}}', not '{{target}}'.");
 						}
@@ -477,8 +477,8 @@ Class is StmtAndFlowChecker{
 				if { targetCls:name != '' } then {
 					local Member is m: tc:lookupOverloadedMember(className: targetT, methodName: call:name, idx: call:overloadIndex);
 					if { m:name != '' } then {
-						local String is mRet: resolveReturnType(t: m:memberType);
-						if { tc:isVoid(t: mRet) } then {
+						local SemType is mRetSem: tc:semReturnTypeFromAst(t: m:memberType);
+						if { mRetSem:isVoid() } then {
 							note: "'{{targetT}}.{{call:name}}' declares no return value";
 							if { call:args:length() < m:params:length() } then {
 								note: "{{note}} ({{call:args:length()}} of {{m:params:length()}} declared parameters bound)";
@@ -602,14 +602,6 @@ Class is StmtAndFlowChecker{
 				}
 			}
 		}
-	}
-
-	## Resolves the concrete return type of a method signature.
-	##
-	## @param t: Declared type descriptor.
-	## @return: Return type name string.
-	Function of String is resolveReturnType(Type is t){
-		return tc:formatTypeString(t: t);
 	}
 
 	## Validates a method member definition.
@@ -760,8 +752,8 @@ Class is StmtAndFlowChecker{
 						terminates: true;
 					} else {
 						if { i == n - 1 } then {
-							local String is rt: exprStmt:getSemType():toKey();
-							if { rt != '' && !tc:isVoid(t: rt) } then {
+							local SemType is rSem: exprStmt:getSemType();
+							if { !rSem:isEmpty() && !rSem:isVoid() } then {
 								terminates: true;
 							}
 						}

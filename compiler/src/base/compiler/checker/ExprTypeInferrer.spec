@@ -513,7 +513,7 @@ Class is ExprTypeInferrer{
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
 			return targetSem;
 		}
-		if { tc:castableMethod(srcType: src, target: target) != '' } then {
+		if { tc:castableMethod(srcSem: innerSem, target: target) != '' } then {
 			return targetSem;
 		}
 		if { targetSem:isPrimitive() && !targetSem:isAny() } then {

@@ -212,15 +212,6 @@ Class is TypeChecker{
 
 	## True when the name is one of the two void spellings.
 	##
-	## @param t: Type name.
-	## @return: true for 'void' and 'Void'.
-	Function of Boolean is isVoid(String is t){
-		# One canonical AST spelling: 'Void' (Primitive.VOID). The C
-		# spelling 'void' exists only at the emission boundary (the
-		# generator's formatter) — checker state carries the AST spelling.
-		return t == Primitive:VOID:value();
-	}
-
 	## True when the name is a primitive type name (not a class).
 	##
 	## @param t: Type name.
@@ -229,15 +220,15 @@ Class is TypeChecker{
 		return Primitive:of(t) != Primitive:NONE;
 	}
 
-	## Return type for data-optimal methods on the Byte primitive, or '' if unknown.
-	Function of String is lookupByteMethodReturnType(String is methodName){
+	## Return [SemType] for data-optimal methods on the Byte primitive, or EMPTY if unknown.
+	Function of SemType is lookupByteMethodReturnSem(String is methodName){
 		return match(on: methodName, when: [
-			'toUInt8': { Primitive:UINT8:value() },
-			['toInt', 'base64Value']: { Primitive:INT:value() },
-			'toHex': { Primitive:STRING:value() },
-			['highNibble', 'lowNibble', 'setBit', 'clearBit', 'toggleBit', 'rotateLeft', 'rotateRight', 'toUpper', 'toLower', 'toBase64Char']: { Primitive:BYTE:value() },
-			['bit', 'isAscii', 'isDigit', 'isAlpha', 'isAlphaNum', 'isHexDigit', 'isWhitespace', 'isPrintable', 'isBase64']: { Primitive:BOOLEAN:value() },
-			else: { '' }
+			'toUInt8': { SemTypes:named(name: Primitive:UINT8:value()) },
+			['toInt', 'base64Value']: { SemTypes:INT },
+			'toHex': { SemTypes:STRING },
+			['highNibble', 'lowNibble', 'setBit', 'clearBit', 'toggleBit', 'rotateLeft', 'rotateRight', 'toUpper', 'toLower', 'toBase64Char']: { SemTypes:named(name: Primitive:BYTE:value()) },
+			['bit', 'isAscii', 'isDigit', 'isAlpha', 'isAlphaNum', 'isHexDigit', 'isWhitespace', 'isPrintable', 'isBase64']: { SemTypes:BOOLEAN },
+			else: { SemTypes:EMPTY }
 		]);
 	}
 
@@ -860,8 +851,8 @@ Class is TypeChecker{
 			times c:members:length() { (Int is mi)
 				local Member is m: c:members:get(index: mi);
 				if { m:kind == MemberKind:METHOD } then {
-					local String is rType: :resolveReturnType(t: m:memberType);
-					if { rType == '' || :isVoid(t: rType) } then {
+					local SemType is rSem: :semReturnTypeFromAst(t: m:memberType);
+					if { rSem:isEmpty() || rSem:isVoid() } then {
 						if { m:name == ContractMethod:EVALUATE:value() || m:name == ContractMethod:ITERATION:value() } then {
 							m:memberType: Type(name: 'Boolean');
 						}
@@ -1260,10 +1251,6 @@ Class is TypeChecker{
 
 	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
 		TypeAssignability(tc: :):collectUserAncestors(className: className, visited: visited, acc: acc);
-	}
-
-	Function of String is normalizeContainerType(String is t){
-		return TypeAssignability(tc: :):normalizeContainerType(t: t);
 	}
 
 	Function of SemType is unifyArrayElementTypes([SemType] is elemTypes){
@@ -1820,8 +1807,8 @@ Class is TypeChecker{
 		return StmtAndFlowChecker(tc: :):isCastable(src: src, target: target);
 	}
 
-	Function of String is castableMethod(String is srcType, String is target){
-		return StmtAndFlowChecker(tc: :):castableMethod(srcType: srcType, target: target);
+	Function of String is castableMethod(SemType is srcSem, String is target){
+		return StmtAndFlowChecker(tc: :):castableMethod(srcSem: srcSem, target: target);
 	}
 
 	Function is checkStatement(Statement is stmt){
@@ -1838,10 +1825,6 @@ Class is TypeChecker{
 
 	Function is checkForward([NamedArg] is args, Int is line){
 		StmtAndFlowChecker(tc: :):checkForward(args: args, line: line);
-	}
-
-	Function of String is resolveReturnType(Type is t){
-		return StmtAndFlowChecker(tc: :):resolveReturnType(t: t);
 	}
 
 	Function is checkMethod(Member is method){

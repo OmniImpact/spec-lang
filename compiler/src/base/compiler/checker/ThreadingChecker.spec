@@ -33,9 +33,9 @@ Class is ThreadingChecker{
 				hasOnErrorArg: true;
 				match arg:value when [
 					Expression:AnonFn: local Function(Type is fnRetT, [Parameter] is _p, [Statement] is _b){
-						local String is rt: tc:resolveReturnType(t: fnRetT);
-						if { rt != Primitive:BOOLEAN:value() } then {
-							tc:addError(line: tc:currentLine, msg: "ThreadScope:open 'onError' handler must return Boolean (true if handled, false to keep bubbling), found '{{rt}}'.");
+						local SemType is rtSem: tc:semReturnTypeFromAst(t: fnRetT);
+						if { rtSem:primitive() != Primitive:BOOLEAN } then {
+							tc:addError(line: tc:currentLine, msg: "ThreadScope:open 'onError' handler must return Boolean (true if handled, false to keep bubbling), found '{{rtSem:toDisplayString()}}'.");
 						}
 					}
 				] default {}

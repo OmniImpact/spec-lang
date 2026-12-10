@@ -413,7 +413,7 @@ Class is InheritanceChecker{
 				local Type is missT: missP:paramType;
 				if { nameP:paramType:name == Primitive:STRING:value() && missT:name == 'Function' && missT:params:length() > 0 } then {
 					local Type is missRet: missT:params:get(index: 0);
-					sigOk: missRet:name == resRetName && resRetName != '' && !tc:isVoid(t: resRetName);
+					sigOk: missRet:name == resRetName && resRetName != '' && resRetName != Primitive:VOID:value();
 				}
 			}
 			if { !sigOk } then {
@@ -896,9 +896,9 @@ Class is InheritanceChecker{
 					}
 				}
 			}
-			local String is retTy: tc:resolveReturnType(t: m:memberType);
-			if { retTy != 'Boolean' } then {
-				tc:addError(line: m:line, msg: "SpecErrorHandler must return Boolean; found '{{retTy}}'.");
+			local SemType is retSem: tc:semReturnTypeFromAst(t: m:memberType);
+			if { retSem:primitive() != Primitive:BOOLEAN } then {
+				tc:addError(line: m:line, msg: "SpecErrorHandler must return Boolean; found '{{retSem:toDisplayString()}}'.");
 			}
 			hi++;
 		}

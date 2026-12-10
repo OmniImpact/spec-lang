@@ -83,12 +83,10 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(synth:isFieldFul(c: statefulCls));
 	}
 
-	## Verifies TypeAssignability container normalization, implicit root checks, and primitive assignability.
+	## Verifies TypeAssignability implicit root checks and SemType assignability.
 	Function is testTypeAssignabilityPrimitivesAndContainers(){
 		local TypeChecker is tc: ();
 		local TypeAssignability is ta: (tc: tc);
-		Assert:areEqualString('Array:String', ta:normalizeContainerType(t: 'Array of String'));
-		Assert:areEqualString('Map:String:Int', ta:normalizeContainerType(t: 'Map[String, Int]'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Any'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Enum'));
 		Assert:isFalse(ta:isImplicitRootClass(name: 'MyCustomClass'));

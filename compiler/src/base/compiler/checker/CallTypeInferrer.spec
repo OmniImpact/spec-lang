@@ -153,7 +153,7 @@ Class is CallTypeInferrer{
 			while { bpIdx < bpCallee:params:length() && bareArgExp:isEmpty() } {
 				local Parameter is bcp: bpCallee:params:get(index: bpIdx);
 				local Boolean is bpHit: if({ arg:name != '' }, { bcp:name == arg:name }, { bpIdx == argIdx });
-				if { bpHit && bcp:paramType:name != '' && !tc:isVoid(t: bcp:paramType:name) } then {
+				if { bpHit && bcp:paramType:name != '' && bcp:paramType:name != Primitive:VOID:value() } then {
 					bareArgExp: tc:semReturnTypeFromAst(t: bcp:paramType);
 				}
 				bpIdx++;
@@ -569,7 +569,7 @@ Class is CallTypeInferrer{
 				while { pIdx < pCallee:params:length() } {
 					local Parameter is cp2: pCallee:params:get(index: pIdx);
 					local Boolean is pHit: if({ arg:name != '' }, { cp2:name == arg:name }, { pIdx == argIdx });
-					if { pHit && cp2:paramType:name != '' && !tc:isVoid(t: cp2:paramType:name) } then {
+					if { pHit && cp2:paramType:name != '' && cp2:paramType:name != Primitive:VOID:value() } then {
 						local SemType is rawPSem: if({ cp2:paramType:isFunction() }, {
 							tc:semTypeFromAst(t: cp2:paramType)
 						}, {
@@ -1030,8 +1030,8 @@ Class is CallTypeInferrer{
 		}
 		if { targetSem:primitive() == Primitive:INT && method == 'toBase' } then { return SemTypes:STRING; }
 		if { targetSem:primitive() == Primitive:BYTE } then {
-			local String is bRet: tc:lookupByteMethodReturnType(methodName: method);
-			if { bRet != '' } then { return SemTypes:named(name: bRet); }
+			local SemType is bRetSem: tc:lookupByteMethodReturnSem(methodName: method);
+			if { !bRetSem:isEmpty() } then { return bRetSem; }
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 			return SemTypes:ANY;
 		}

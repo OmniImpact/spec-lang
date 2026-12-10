@@ -353,26 +353,6 @@ Class is TypeAssignability{
 		}
 	}
 
-	## Normalizes 'of' and bracketed generic type spellings ('Array of String',
-	## 'Map[String, Int]') to the canonical colon form ('Array:String',
-	## 'Map:String:Int').
-	##
-	## @param t: Type name.
-	## @return: Normalized type name.
-	Function of String is normalizeContainerType(String is t){
-		local String is norm: t;
-		local Int is ofIdx: norm:indexOf(search: ' of ', default: -1);
-		while { ofIdx > 0 } {
-			norm: "{{norm:substring(start: 0, end: ofIdx)}}:{{norm:substring(start: ofIdx + 4, end: norm:length())}}";
-			ofIdx: norm:indexOf(search: ' of ', default: -1);
-		}
-		if { norm:contains(needle: '[') && norm:endsWith(suffix: ']') } then {
-			norm: norm:replaceAll(search: '[', replacement: ':'):replaceAll(search: ', ', replacement: ':');
-			norm: norm:replaceAll(search: ',', replacement: ':'):replaceAll(search: ']', replacement: '');
-		}
-		return norm;
-	}
-
 	## Validates that all element types in an array are mutually compatible:
 	## either all the same primitive type, all the same class/container type,
 	## or all sharing a user parent class via single or multiple inheritance.
