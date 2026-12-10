@@ -105,4 +105,49 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		Assert:areEqualInt(4, he:fieldCount());
 		Assert:areEqualString('{ ptr, ptr, i32, ptr }', he:llvmType());
 	}
+
+	Function is testConstFieldPassPreservesInheritedFieldMutation(){
+		local String is src: "Class is PolyBase{\n"
+			. "\tBoolean is flag: false;\n"
+			. "\tFunction of Boolean is readFlag(){\n"
+			. "\t\treturn flag;\n"
+			. "\t}\n"
+			. "}\n"
+			. "Class of PolyBase is PolySub{\n"
+			. "\treplace Function of Boolean is readFlag(){\n"
+			. "\t\treturn flag;\n"
+			. "\t}\n"
+			. "}\n"
+			. "Class is PolyDriver{\n"
+			. "\tFunction of Boolean is run(Boolean is next){\n"
+			. "\t\tlocal PolyBase is b: PolySub();\n"
+			. "\t\tb:flag: next;\n"
+			. "\t\treturn b:readFlag();\n"
+			. "\t}\n"
+			. "}\n";
+		local Lexer is lex: (source: src);
+		local Parser is parser: (tokens: lex:tokenize());
+		local ProgramNode is prog: parser:parseProgram();
+		Assert:areEqualInt(0, parser:errors:length());
+
+		local TypeChecker is tc: ();
+		local [TypeError] is errs: tc:checkProgram(program: prog);
+		Assert:areEqualInt(0, errs:length());
+
+		local IrBuilder is builder: ();
+		local IrModule is mod: builder:buildProgram(program: prog, entryClass: '');
+
+		local OptimizerPipeline is pipe: ();
+		pipe:run(mod: mod);
+
+		local LlvmEmitter is emitter: ();
+		local String is ll: emitter:emitModule(mod: mod);
+		# PolySub:readFlag must still load 'flag' from memory, never fold it to constant false (0)
+		local Int is fnStart: ll:indexOf(search: 'define i1 @PolySub_readFlag(');
+		Assert:isTrue(fnStart >= 0);
+		local String is tail: ll:substring(start: fnStart, end: ll:length());
+		local Int is fnEnd: tail:indexOf(search: "\n}\n");
+		local String is fnBody: tail:substring(start: 0, end: fnEnd);
+		Assert:isTrue(fnBody:contains(needle: 'load i1, ptr'));
+	}
 }

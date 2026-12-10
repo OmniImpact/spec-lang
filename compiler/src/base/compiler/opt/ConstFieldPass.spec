@@ -5,9 +5,9 @@
 ##    passes the same constant (Int, Bool, Float, Float32, ConstString, or null)
 ##    for a parameter.
 ## 2. Tracks stores to every (structName, fieldIndex) across the module (excluding
-##    structs with subtypes and fields whose FieldPtr escapes). When every store
-##    to a field writes the same constant value, folds all non-constructor Loads
-##    of that field to the constant.
+##    polymorphic structs with base types or subtypes, and fields whose FieldPtr
+##    escapes). When every store to a field writes the same constant value, folds
+##    all non-constructor Loads of that field to the constant.
 ## 3. Folds resulting constant comparisons and CondBrs, and prunes unreachable
 ##    basic blocks so downstream PoolElisionPass and IrInlinePass see the
 ##    simplified CFG.
@@ -39,7 +39,7 @@ Class of SpecOptimizer is ConstFieldPass{
 
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is addrTaken: collectAddrTakenFns(mod: mod);
-		local Map of Boolean is hasSubtype: collectStructsWithSubtypes(mod: mod);
+		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod);
 		local Map of Boolean is fnCalled: Map();
 		local Map of ConstVal is paramConsts: Map();
 
@@ -67,7 +67,7 @@ Class of SpecOptimizer is ConstFieldPass{
 			if { !fn:isExternal && fn:blocks:length() > 0 && !isConstructorFn(name: fn:name) } then {
 				local Boolean is changed: rewriteConstFieldsInFn(
 					fn: fn,
-					hasSubtype: hasSubtype,
+					polyStructs: polyStructs,
 					fieldConsts: fieldConsts
 				);
 				if { changed } then {
@@ -233,8 +233,8 @@ Class of SpecOptimizer is ConstFieldPass{
 		return taken;
 	}
 
-	local Function of Map of Boolean is collectStructsWithSubtypes(IrModule is mod){
-		local Map of Boolean is hasSub: Map();
+	local Function of Map of Boolean is collectPolymorphicStructs(IrModule is mod){
+		local Map of Boolean is poly: Map();
 		local Map of String is fullToShort: Map();
 		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
@@ -244,17 +244,23 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
+			if { st:baseNames:length() > 0 } then {
+				poly:set(key: st:name, value: true);
+				if { st:fullName != '' } then {
+					poly:set(key: st:fullName, value: true);
+				}
+			}
 			times st:baseNames:length() { (Int is bi)
 				local String is bn: st:baseNames:get(index: bi);
 				if { bn != '' } then {
-					hasSub:set(key: bn, value: true);
+					poly:set(key: bn, value: true);
 					if { fullToShort:has(key: bn) } then {
-						hasSub:set(key: fullToShort:get(key: bn, default: ''), value: true);
+						poly:set(key: fullToShort:get(key: bn, default: ''), value: true);
 					}
 				}
 			}
 		}
-		return hasSub;
+		return poly;
 	}
 
 	local Function is seedLocalConsts(IrFunction is fn, Map of ConstVal is rConsts){
@@ -462,7 +468,7 @@ Class of SpecOptimizer is ConstFieldPass{
 
 	local Function of Boolean is rewriteConstFieldsInFn(
 		IrFunction is fn,
-		Map of Boolean is hasSubtype,
+		Map of Boolean is polyStructs,
 		Map of ConstVal is fieldConsts
 	){
 		local Map of String is fpKey: Map();
@@ -494,7 +500,7 @@ Class of SpecOptimizer is ConstFieldPass{
 						if { fpKey:has(key: slot) } then {
 							local String is sn: fpStruct:get(key: slot, default: '');
 							local String is fk: fpKey:get(key: slot, default: '');
-							if { !hasSubtype:has(key: sn) && fieldConsts:has(key: fk) } then {
+							if { !polyStructs:has(key: sn) && fieldConsts:has(key: fk) } then {
 								local ConstVal is cv: fieldConsts:get(key: fk, default: ConstVal:Poison);
 								if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: ty) } then {
 									changed: true;
