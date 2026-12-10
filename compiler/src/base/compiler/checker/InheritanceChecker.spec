@@ -7,7 +7,7 @@ Class is InheritanceChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, Parameter, Member, MemberKind, ClassInfo, ContractMethod, MetadataField, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -927,10 +927,10 @@ Class is InheritanceChecker{
 			tc:addError(line: m:line, msg: "Cannot store 'ThreadScope' in field '{{classDef:name}}:{{m:name}}'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");
 		}
 		if { m:hasInit } then {
-			local Boolean is savedHeldInit: tc:inHeldInit;
+			local CheckerScopeState is savedHeldInit: tc:saveScopeState();
 			if { m:hasModifier(kw: Keyword:HELD) } then { tc:inHeldInit: true; }
 			local SemType is initSem: tc:inferExpressionType(expr: m:initExpr, expected: declaredSem);
-			tc:inHeldInit: savedHeldInit;
+			tc:restoreScopeState(state: savedHeldInit);
 			if { !tc:isAssignableSem(targetSem: declaredSem, sourceSem: initSem) } then {
 				local String is msg: "Type mismatch in field '{{classDef:name}}:{{m:name}}': cannot assign '{{initSem:toDisplayString()}}' to '{{declaredSem:toDisplayString()}}'.";
 				tc:addError(line: m:line, msg: msg);
@@ -948,8 +948,7 @@ Class is InheritanceChecker{
 				}
 			}
 		}
-		local Boolean is savedHeldFn: tc:inHeldFunction;
-		local Map of SemType is savedFnFields: tc:fieldTypes;
+		local CheckerScopeState is savedFn: tc:saveScopeState(saveFieldsRef: true);
 		if { m:hasModifier(kw: Keyword:HELD) } then {
 			tc:inHeldFunction: true;
 			tc:fieldTypes: Map();
@@ -973,8 +972,7 @@ Class is InheritanceChecker{
 				}
 			}
 		}
-		tc:inHeldFunction: savedHeldFn;
-		tc:fieldTypes: savedFnFields;
+		tc:restoreScopeState(state: savedFn);
 		tc:unassignedFields: Map();
 	}
 
@@ -1029,21 +1027,9 @@ Class is InheritanceChecker{
 					checkClassMethodMember(classDef: classDef, m: m);
 				},
 				MemberKind:CLASS: {
-					local String is savedClass: tc:currentClassName;
-					local ClassInfo is savedClassDef: tc:currentClassDef;
-					local Map of SemType is savedFields: Map();
-					tc:fieldTypes:keys():each(action: local Function(String is k){
-						savedFields:set(key: k, value: tc:fieldTypes:get(key: k, default: SemTypes:EMPTY));
-					});
-					local Map of String is savedUnassigned: Map();
-					tc:unassignedFields:keys():each(action: local Function(String is k){
-						savedUnassigned:set(key: k, value: tc:unassignedFields:getString(key: k));
-					});
+					local CheckerScopeState is savedCls: tc:saveScopeState(saveClassContext: true);
 					checkClass(classDef: m:nestedClass);
-					tc:currentClassName: savedClass;
-					tc:currentClassDef: savedClassDef;
-					tc:fieldTypes: savedFields;
-					tc:unassignedFields: savedUnassigned;
+					tc:restoreScopeState(state: savedCls);
 				},
 				else: {}
 			]

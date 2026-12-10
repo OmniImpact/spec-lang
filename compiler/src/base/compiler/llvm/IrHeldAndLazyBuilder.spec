@@ -83,19 +83,9 @@ Class is IrHeldAndLazyBuilder{
 		local IrBlock is initBlk: fn:addBlock(label: initLbl);
 		b:switchBlock(blk: initBlk);
 		if { m:hasInit } then {
-			local String is prevMapK: b:expectedMapKeyType;
-			local String is prevMapV: b:expectedMapValType;
-			if { m:memberType:name == 'Map' && m:memberType:params:length() >= 1 } then {
-				local Type is kp: m:memberType:params:get(index: 0);
-				b:expectedMapKeyType: kp:name;
-				if { m:memberType:params:length() >= 2 } then {
-					local Type is vp: m:memberType:params:get(index: 1);
-					b:expectedMapValType: vp:name;
-				}
-			}
+			local [String] is savedMap: b:pushMapHintsFromType(t: m:memberType);
 			local String is iv: b:lowerExpr(expr: m:initExpr);
-			b:expectedMapKeyType: prevMapK;
-			b:expectedMapValType: prevMapV;
+			b:restoreMapHints(saved: savedMap);
 			if { iv == '' } then {
 				if { hty == IrType:Ptr } then {
 					b:addError(msg: "Held field initializer for {{sname}}:{{m:name}} lowered to empty value.");
@@ -250,19 +240,9 @@ Class is IrHeldAndLazyBuilder{
 		b:emit(inst: IrInst:Alloca(slot: resetSlot, ty: IrType:I64));
 		b:emit(inst: IrInst:Store(slot: resetSlot, val: stateAddr, ty: IrType:I64));
 		b:curLazyStateResetSlot: resetSlot;
-		local String is prevMapK: b:expectedMapKeyType;
-		local String is prevMapV: b:expectedMapValType;
-		if { m:memberType:name == 'Map' && m:memberType:params:length() >= 1 } then {
-			local Type is mkp0: m:memberType:params:get(index: 0);
-			b:expectedMapKeyType: mkp0:name;
-			if { m:memberType:params:length() >= 2 } then {
-				local Type is mkp1: m:memberType:params:get(index: 1);
-				b:expectedMapValType: mkp1:name;
-			}
-		}
+		local [String] is savedMap: b:pushMapHintsFromType(t: m:memberType);
 		local String is iv: lowerLazyBodyVal(blkExpr: getLazyBodyExpr(expr: m:initExpr), expectedTy: fty);
-		b:expectedMapKeyType: prevMapK;
-		b:expectedMapValType: prevMapV;
+		b:restoreMapHints(saved: savedMap);
 		if { iv == '' } then {
 			if { fty == IrType:Ptr } then {
 				b:addError(msg: "Lazy field initializer for {{sname}}:{{m:name}} lowered to empty value.");

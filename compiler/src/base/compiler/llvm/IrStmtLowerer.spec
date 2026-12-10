@@ -261,19 +261,9 @@ Class is IrStmtLowerer{
 			}
 			return;
 		}
-		local String is prevMapK: b:expectedMapKeyType;
-		local String is prevMapV: b:expectedMapValType;
-		if { varType:name == 'Map' && varType:params:length() >= 1 } then {
-			local Type is mkp0: varType:params:get(index: 0);
-			b:expectedMapKeyType: mkp0:name;
-			if { varType:params:length() >= 2 } then {
-				local Type is mkp1: varType:params:get(index: 1);
-				b:expectedMapValType: mkp1:name;
-			}
-		}
+		local [String] is savedMap: b:pushMapHintsFromType(t: varType);
 		local String is val: b:lowerExpr(expr: initExpr);
-		b:expectedMapKeyType: prevMapK;
-		b:expectedMapValType: prevMapV;
+		b:restoreMapHints(saved: savedMap);
 		local IrType is initTy: b:irTypeForSem(st: initExpr:getSemType());
 		if { varType:isAtomic() && !initExpr:getSemType():isAtomic() && varType:params:length() >= 1 } then {
 			local SemType is atScalar: SemTypes:fromAstType(t: varType:params:get(index: 0));
@@ -486,12 +476,10 @@ Class is IrStmtLowerer{
 
 	local Function is lowerAssignStmt(Expression is assignTarget, Expression is assignValue){
 		if { tryLowerAppendChain(assignTarget: assignTarget, assignValue: assignValue) } then { return; }
-		local String is prevMapK: b:expectedMapKeyType;
-		local String is prevMapV: b:expectedMapValType;
+		local [String] is savedMap: b:saveMapHints();
 		setAssignTargetMapHints(assignTarget: assignTarget);
 		local String is val: b:lowerExpr(expr: assignValue);
-		b:expectedMapKeyType: prevMapK;
-		b:expectedMapValType: prevMapV;
+		b:restoreMapHints(saved: savedMap);
 		local IrType is valTy: b:irTypeForSem(st: assignValue:getSemType());
 		match assignTarget when [
 			Expression:Ident: local Function(String is name){

@@ -7,7 +7,7 @@ Class is StmtAndFlowChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ContractMethod, MetadataField, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -403,33 +403,9 @@ Class is StmtAndFlowChecker{
 				local SemType is _t: tc:inferExpressionType(expr: exprStmt);
 			},
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
-				local String is savedClass: tc:currentClassName;
-				local ClassInfo is savedClassDef: tc:currentClassDef;
-				local SemType is savedRet: tc:currentMethodReturnSem;
-				local Map of SemType is savedVars: Map();
-				local Array of String is vKeys: tc:localVars:keys();
-				vKeys:each(action: local Function(String is k){
-					savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
-				});
-				local Map of SemType is savedFields: Map();
-				local Array of String is fKeys: tc:fieldTypes:keys();
-				fKeys:each(action: local Function(String is k){
-					savedFields:set(key: k, value: tc:fieldTypes:get(key: k, default: SemTypes:EMPTY));
-				});
-				local Map of String is savedUnassigned: Map();
-				local Array of String is uKeys: tc:unassignedFields:keys();
-				uKeys:each(action: local Function(String is k){
-					savedUnassigned:set(key: k, value: tc:unassignedFields:getString(key: k));
-				});
-
+				local CheckerScopeState is savedCls: tc:saveScopeState(cloneLocals: true, saveClassContext: true);
 				tc:checkClass(classDef: nestedClass);
-
-				tc:currentClassName: savedClass;
-				tc:currentClassDef: savedClassDef;
-				tc:currentMethodReturnSem: savedRet;
-				tc:localVars: savedVars;
-				tc:fieldTypes: savedFields;
-				tc:unassignedFields: savedUnassigned;
+				tc:restoreScopeState(state: savedCls);
 			}
 		]
 	}

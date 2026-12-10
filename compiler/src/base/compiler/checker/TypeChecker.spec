@@ -205,13 +205,21 @@ Class is TypeChecker{
 	##
 	## @param line: Source line number.
 	## @param msg: Diagnostic message.
-	## Captures a scoped snapshot of per-closure / per-branch checker state.
+	## Captures a scoped snapshot of per-closure / per-branch / per-class checker state.
 	##
 	## @param cloneLocals: When true, snapshots and restores [localVars].
 	## @param cloneLazy: When true, deep-clones and restores [lazyLocalVars].
 	## @param saveLazyRef: When true, saves the [lazyLocalVars] map reference for swap-and-restore.
+	## @param saveFieldsRef: When true, saves the [fieldTypes] map reference for swap-and-restore.
+	## @param saveClassContext: When true, snapshots [currentClassName], [currentClassDef], [fieldTypes], and [unassignedFields].
 	## @return: Snapshot passed to [restoreScopeState].
-	Function of CheckerScopeState is saveScopeState(Boolean is cloneLocals: false, Boolean is cloneLazy: false, Boolean is saveLazyRef: false){
+	Function of CheckerScopeState is saveScopeState(
+		Boolean is cloneLocals: false,
+		Boolean is cloneLazy: false,
+		Boolean is saveLazyRef: false,
+		Boolean is saveFieldsRef: false,
+		Boolean is saveClassContext: false
+	){
 		local CheckerScopeState is st: ();
 		st:currentMethodReturnSem: currentMethodReturnSem;
 		st:currentAnonNode: currentAnonNode;
@@ -220,6 +228,8 @@ Class is TypeChecker{
 		st:inValueBranch: inValueBranch;
 		st:currentYieldExpectedSem: currentYieldExpectedSem;
 		st:inLazyBlock: inLazyBlock;
+		st:inHeldInit: inHeldInit;
+		st:inHeldFunction: inHeldFunction;
 		if { cloneLocals } then {
 			local Map of SemType is lvCopy: Map();
 			localVars:keys():each(action: local Function(String is k){
@@ -241,6 +251,27 @@ Class is TypeChecker{
 				st:restoreLazy: true;
 			}
 		}
+		if { saveClassContext } then {
+			st:currentClassName: currentClassName;
+			st:currentClassDef: currentClassDef;
+			local Map of SemType is ftCopy: Map();
+			fieldTypes:keys():each(action: local Function(String is k){
+				ftCopy:set(key: k, value: fieldTypes:get(key: k, default: SemTypes:EMPTY));
+			});
+			st:fieldTypes: ftCopy;
+			local Map of String is ufCopy: Map();
+			unassignedFields:keys():each(action: local Function(String is k){
+				ufCopy:set(key: k, value: unassignedFields:getString(key: k));
+			});
+			st:unassignedFields: ufCopy;
+			st:restoreClassContext: true;
+			st:restoreFields: true;
+		} else {
+			if { saveFieldsRef } then {
+				st:fieldTypes: fieldTypes;
+				st:restoreFields: true;
+			}
+		}
 		return st;
 	}
 
@@ -255,11 +286,21 @@ Class is TypeChecker{
 		inValueBranch: state:inValueBranch;
 		currentYieldExpectedSem: state:currentYieldExpectedSem;
 		inLazyBlock: state:inLazyBlock;
+		inHeldInit: state:inHeldInit;
+		inHeldFunction: state:inHeldFunction;
 		if { state:restoreLocals } then {
 			localVars: state:localVars;
 		}
 		if { state:restoreLazy } then {
 			lazyLocalVars: state:lazyLocalVars;
+		}
+		if { state:restoreFields } then {
+			fieldTypes: state:fieldTypes;
+		}
+		if { state:restoreClassContext } then {
+			currentClassName: state:currentClassName;
+			currentClassDef: state:currentClassDef;
+			unassignedFields: state:unassignedFields;
 		}
 	}
 

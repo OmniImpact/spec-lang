@@ -1475,12 +1475,9 @@ Class is IrBuilder{
 			lazyLocalStateSlots:remove(key: name);
 			local Boolean is isArc: localIsArc:get(key: name, default: false);
 			local SemType is locSem: localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly();
-			local String is prevMapK: expectedMapKeyType;
-			local String is prevMapV: expectedMapValType;
-			:setMapHintsFromSem(st: locSem);
+			local [String] is savedMap: :pushMapHintsFromSem(st: locSem);
 			local String is initVal: :lowerLazyBodyVal(blkExpr: lazyExpr, expectedTy: ty);
-			expectedMapKeyType: prevMapK;
-			expectedMapValType: prevMapV;
+			:restoreMapHints(saved: savedMap);
 			if { initVal == '' } then {
 				if { ty == IrType:Ptr } then {
 					addError(msg: "Lazy local initializer for '{{name}}' lowered to empty value.");
@@ -1811,6 +1808,38 @@ Class is IrBuilder{
 
 	Function is lowerStmt(Statement is stmt){
 		IrStmtLowerer(b: :):lowerStmt(stmt: stmt);
+	}
+
+	## Saves the current expected map key/value hints for scoped restoration.
+	Function of [String] is saveMapHints(){
+		return [expectedMapKeyType, expectedMapValType];
+	}
+
+	## Saves current map hints and applies hints from an AST [Type] if it is a parameterized Map.
+	Function of [String] is pushMapHintsFromType(Type is t){
+		local [String] is saved: :saveMapHints();
+		if { t:name == 'Map' && t:params:length() >= 1 } then {
+			expectedMapKeyType: t:params:get(index: 0):name;
+			if { t:params:length() >= 2 } then {
+				expectedMapValType: t:params:get(index: 1):name;
+			}
+		}
+		return saved;
+	}
+
+	## Saves current map hints and applies hints from a [SemType].
+	Function of [String] is pushMapHintsFromSem(SemType is st){
+		local [String] is saved: :saveMapHints();
+		:setMapHintsFromSem(st: st);
+		return saved;
+	}
+
+	## Restores expected map key/value hints captured by [saveMapHints].
+	Function is restoreMapHints([String] is saved){
+		if { saved:length() >= 2 } then {
+			expectedMapKeyType: saved:get(index: 0);
+			expectedMapValType: saved:get(index: 1);
+		}
 	}
 
 	Function is setMapHintsFromSem(SemType is st){

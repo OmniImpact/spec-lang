@@ -1,11 +1,11 @@
 #! Package base:compiler:checker
-#! Scoped snapshot of per-closure / per-branch TypeChecker state.
+#! Scoped snapshot of per-closure, per-branch, and per-class TypeChecker state.
 
 Class is CheckerScopeState{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Expression, SemType]],
+		['base', 'compiler', 'ast', [ClassInfo, Expression, SemType]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', Map]
 	];
@@ -19,6 +19,14 @@ Class is CheckerScopeState{
 	Boolean is inValueBranch: false;
 	SemType is currentYieldExpectedSem: SemTypes:EMPTY;
 	Boolean is inLazyBlock: false;
+	Boolean is inHeldInit: false;
+	Boolean is inHeldFunction: false;
+	String is currentClassName: '';
+	ClassInfo is currentClassDef: (name: '', baseClass: '', members: []);
+	Map of SemType is fieldTypes: Map();
+	Map of String is unassignedFields: Map();
 	Boolean is restoreLocals: false;
 	Boolean is restoreLazy: false;
+	Boolean is restoreFields: false;
+	Boolean is restoreClassContext: false;
 }
