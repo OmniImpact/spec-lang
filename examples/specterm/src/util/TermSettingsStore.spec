@@ -1,15 +1,14 @@
 #! Package specterm:util
-#! Persistent user preferences for [SpecTerm] (theme preset, UI scale, terminal font size).
+#! Persistent user preferences for [SpecTerm] (theme preset, UI scale, terminal font size)
+#! serialized and deserialized deterministically via [JsonMapper].
 
 Class is TermSettingsStore{
 	replace [String] is namespace: ['specterm', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as File()],
-		['base', 'struct', Map],
-		['base', 'core', Result],
-		['base', 'data', [AppConfig, Json, JsonNumber]],
+		['base', 'data', [AppConfig, JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
+		['base', 'sys', as File()],
 		['specterm', 'util', TermStrings]
 	];
 
@@ -31,45 +30,39 @@ Class is TermSettingsStore{
 		:overridePath: overridePath;
 	}
 
-	local Function of Map of Any is readSettingsMap(){
-		local Map of Any is obj: [:];
-		if { overridePath != '' } then {
-			if { fileExists(path: overridePath) } then {
-				local String is raw: fileReadResult(path: overridePath):unwrapOr(default: '');
-				if { raw:trim() != '' } then {
-					match Json():parseMapResult(text: raw) when [
-						Result:Ok: local Function(Map of Any is m){ obj: m; }
-					] default {}
-				}
-			}
-		} else {
-			obj: config:loadMap();
-		}
-		return obj;
-	}
-
 	local Function is writeSettings(){
-		local Map of Any is obj: [:];
-		obj:set(key: TermStrings:KEY_THEME, value: themeName);
-		obj:set(key: TermStrings:KEY_SCALE, value: JsonNumber(rawText: uiScale as String, isFloating: true));
-		obj:set(key: TermStrings:KEY_FONT_PT, value: JsonNumber(rawText: fontPt as String, isFloating: true));
+		local TermSettingsData is data: (theme: themeName, scale: uiScale, fontPt: fontPt);
+		local String is raw: JsonMapper():serialize(source: data);
 		if { overridePath != '' } then {
-			fileWriteResult(path: overridePath, content: Json():stringify(value: obj)):isOk();
+			fileWriteResult(path: overridePath, content: raw):isOk();
 		} else {
-			config:saveMap(obj: obj);
+			config:saveText(content: raw);
 		}
 	}
 
 	## Loads all saved preferences from disk.
 	Function is loadAll(){
-		local Map of Any is obj: readSettingsMap();
-		local Json is j: ();
-		local String is t: j:getString(obj: obj, key: TermStrings:KEY_THEME, default: TermStrings:VAL_DARK):trim():toLower();
+		local TermSettingsData is data: ();
+		local String is raw: if(
+			{ overridePath != '' },
+			{ if({ fileExists(path: overridePath) }, { fileReadResult(path: overridePath):unwrapOr(default: '') }, { '' }) },
+			{ config:loadText() }
+		);
+		if { raw:trim() != '' } then {
+			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));
+		}
+		local String is t: data:theme:trim():toLower();
 		themeName: if({ t == TermStrings:VAL_LIGHT }, { TermStrings:VAL_LIGHT }, { TermStrings:VAL_DARK });
-		local Float is s: j:getFloat(obj: obj, key: TermStrings:KEY_SCALE, default: TermSettingsStore:DEFAULT_SCALE);
-		uiScale: if({ s >= TermSettingsStore:MIN_SCALE && s <= TermSettingsStore:MAX_SCALE }, { s }, { TermSettingsStore:DEFAULT_SCALE });
-		local Float is f: j:getFloat(obj: obj, key: TermStrings:KEY_FONT_PT, default: TermSettingsStore:DEFAULT_FONT_PT);
-		fontPt: if({ f >= TermSettingsStore:MIN_FONT_PT && f <= TermSettingsStore:MAX_FONT_PT }, { f }, { TermSettingsStore:DEFAULT_FONT_PT });
+		uiScale: if(
+			{ data:scale >= TermSettingsStore:MIN_SCALE && data:scale <= TermSettingsStore:MAX_SCALE },
+			{ data:scale },
+			{ TermSettingsStore:DEFAULT_SCALE }
+		);
+		fontPt: if(
+			{ data:fontPt >= TermSettingsStore:MIN_FONT_PT && data:fontPt <= TermSettingsStore:MAX_FONT_PT },
+			{ data:fontPt },
+			{ TermSettingsStore:DEFAULT_FONT_PT }
+		);
 	}
 
 	## Returns the currently loaded [ThemePreset].
@@ -99,4 +92,12 @@ Class is TermSettingsStore{
 		});
 		writeSettings();
 	}
+}
+
+Class is TermSettingsData{
+	replace [String] is namespace: ['specterm', 'util'];
+
+	String is theme: 'dark';
+	Float is scale: 1.0;
+	Float is fontPt: 13.0;
 }

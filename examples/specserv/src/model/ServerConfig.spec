@@ -6,8 +6,7 @@ Class is ServerConfig{
 
 	merge [[String]] is using: [
 		['specserv', 'model', SiteConfig],
-		['base', 'data', as Json()],
-		['base', 'struct', [Array, Map]],
+		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'sys', as File()]
 	];
 
@@ -57,16 +56,7 @@ Class is ServerConfig{
 	}
 
 	Function of String is toJsonString(){
-		local Array of String is parts: Array(["{\n  \"sites\": ["]);
-		times sites:length() { (Int is i)
-			local SiteConfig is s: sites:get(index: i);
-			if { i > 0 } then { parts:add(item: ','); }
-			local String is enStr: if({ s:enabled }, { 'true' }, { 'false' });
-			parts:add(item: "\n    {\n      \"name\": \"{{escapeString(str: s:name)}}\",\n      \"directory\": \"{{escapeString(str: s:directory)}}\",\n      \"port\": {{s:port}},\n      \"enabled\": {{enStr}}\n    }");
-		}
-		if { sites:length() > 0 } then { parts:add(item: "\n  "); }
-		parts:add(item: "]\n}");
-		return parts:join(separator: '');
+		return JsonMapper():serializePretty(source: :);
 	}
 
 	Function of Boolean is saveToFile(String is path){
@@ -74,17 +64,13 @@ Class is ServerConfig{
 	}
 
 	Function of ServerConfig is loadFromJson(String is jsonText){
+		local ServerConfig is rawCfg: ();
 		local ServerConfig is cfg: ();
-		local Map of Any is root: parseObjectText(text: jsonText);
-		if { !root:has(key: 'sites') } then { return cfg; }
-		local Array of Any is rawSites: getArray(obj: root, key: 'sites', default: Array());
-		times rawSites:length() { (Int is i)
-			local Map of Any is item: getObjectAt(arr: rawSites, index: i);
-			local String is nm: getString(obj: item, key: 'name', default: 'Site');
-			local String is dir: getString(obj: item, key: 'directory', default: '.');
-			local Int is pt: getInt(obj: item, key: 'port', default: 0);
-			local Boolean is en: getBool(obj: item, key: 'enabled', default: true);
-			cfg:addDirectory(name: nm, directory: dir, port: pt, enabled: en);
+		if { JsonMapper():deserializeInto(text: jsonText, target: rawCfg, options: JsonMapOptions(strict: false)):isOk() } then {
+			times rawCfg:sites:length() { (Int is i)
+				local SiteConfig is s: rawCfg:sites:get(index: i);
+				cfg:addDirectory(name: s:name, directory: s:directory, port: s:port, enabled: s:enabled);
+			}
 		}
 		return cfg;
 	}

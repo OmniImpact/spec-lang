@@ -30,7 +30,7 @@ Class is SettingsStore{
 		local String is raw: if(
 			{ overridePath != '' },
 			{ if({ fileExists(path: overridePath) }, { fileReadResult(path: overridePath):unwrapOr(default: '') }, { '' }) },
-			{ config:loadText(default: '') }
+			{ config:loadText() }
 		);
 		if { raw:trim() != '' } then {
 			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));

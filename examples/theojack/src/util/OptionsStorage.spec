@@ -1,12 +1,13 @@
 #! Package theojack:util
-#! JSON persistence for TheoJack user options in the OS-standard config directory.
+#! JSON persistence for TheoJack user options in the OS-standard config directory
+#! serialized and deserialized deterministically via [JsonMapper].
 
 Class is OptionsStorage{
 	replace [String] is namespace: ['theojack', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'data', as Json()],
-		['base', 'struct', Map],
+		['base', 'data', [JsonMapOptions, JsonMapper]],
+		['base', 'struct', Array],
 		['base', 'sys', [as File(), as Process(), as Uri()]],
 		['theojack', 'model', CardStyle]
 	];
@@ -49,17 +50,11 @@ Class is OptionsStorage{
 		numRounds: 10;
 		local String is raw: fileRead(path: filePath, default: '');
 		if { raw == '' } then { return; }
-		local Map of Any is obj: parseObjectText(text: raw);
-		if { obj:has(key: 'cardStyle') } then {
-			cardStyle: styleFromName(name: asString(val: obj:getChecked(key: 'cardStyle')));
-		}
-		if { obj:has(key: 'startingAmount') } then {
-			local Int is amt: (asString(val: obj:getChecked(key: 'startingAmount'))) as Int;
-			if { amt > 0 } then { startingAmount: amt; }
-		}
-		if { obj:has(key: 'numRounds') } then {
-			local Int is rds: (asString(val: obj:getChecked(key: 'numRounds'))) as Int;
-			if { rds > 0 } then { numRounds: rds; }
+		local TheoJackOptionsData is data: ();
+		if { JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false)):isOk() } then {
+			cardStyle: styleFromName(name: data:cardStyle);
+			if { data:startingAmount > 0 } then { startingAmount: data:startingAmount; }
+			if { data:numRounds > 0 } then { numRounds: data:numRounds; }
 		}
 	}
 
@@ -73,16 +68,23 @@ Class is OptionsStorage{
 		:startingAmount: startingAmount;
 		:numRounds: numRounds;
 		ensureParentDir();
-		local Map of Any is obj: [
-			'cardStyle': style:value(),
-			'startingAmount': startingAmount as String,
-			'numRounds': numRounds as String
-		];
-		local String is text: stringify(value: obj);
-		fileWrite(path: filePath, content: text);
+		local TheoJackOptionsData is data: (
+			cardStyle: style:value(),
+			startingAmount: startingAmount,
+			numRounds: numRounds
+		);
+		fileWrite(path: filePath, content: JsonMapper():serialize(source: data));
 	}
 
 	Function is saveCardStyle(CardStyle is style){
 		save(style: style, startingAmount: startingAmount, numRounds: numRounds);
 	}
+}
+
+Class is TheoJackOptionsData{
+	replace [String] is namespace: ['theojack', 'util'];
+
+	String is cardStyle: 'wireframe';
+	Int is startingAmount: 500;
+	Int is numRounds: 10;
 }
