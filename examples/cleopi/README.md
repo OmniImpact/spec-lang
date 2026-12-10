@@ -1,6 +1,6 @@
 # CleoPi (`examples/cleopi`)
 
-Multi-threaded Monte Carlo π estimator with a live [`base:cleo`](../../stdlib/src/base/cleo/README.md) terminal dashboard showing the unit-circle domain, active worker markers, throughput, and progress.
+Multi-threaded Monte Carlo π estimator with a live [`base:cli:cleo`](../../stdlib/src/base/cli/cleo/README.md) terminal dashboard showing the unit-circle domain, active worker markers, throughput, and progress.
 
 ## Architecture (CIMV)
 
@@ -16,7 +16,7 @@ Multi-threaded Monte Carlo π estimator with a live [`base:cleo`](../../stdlib/s
 ```bash
 bin/specbuild examples/cleopi/cleopi.json
 bin/specunit -t examples/cleopi/tests
-bin/speclint -t examples/cleopi/src -t examples/cleopi/tests
+bin/speclint examples/cleopi
 ```
 
 ## Usage & CLI Options

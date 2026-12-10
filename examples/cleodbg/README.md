@@ -1,6 +1,6 @@
 # CleoDbg (`examples/cleodbg`)
 
-Rich-terminal CIMV debugger frontend built on `base:cleo` and `base:tooling:debug:DapClient`.
+Rich-terminal CIMV debugger frontend built on `base:cli:cleo` and `base:tooling:debug:DapClient`.
 
 For plain/scriptable CLI and AI crash triage (`--ex`, `--json`, `--trace`, `regs`, `disas`, `mem`), use the core utility [`utilities/specdbg`](../../utilities/specdbg/) (`bin/specdbg`).
 
@@ -17,7 +17,7 @@ For plain/scriptable CLI and AI crash triage (`--ex`, `--json`, `--trace`, `regs
 ```bash
 bin/specbuild examples/cleodbg/cleodbg.json
 bin/specunit -t examples/cleodbg/tests
-bin/speclint -t examples/cleodbg/src -t examples/cleodbg/tests
+bin/speclint examples/cleodbg
 ```
 
 ## Usage & CLI Options

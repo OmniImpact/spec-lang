@@ -1,6 +1,6 @@
 # CleoWeather (`examples/cleoweather`)
 
-Interactive two-step US state & city National Weather Service forecast viewer built with `base:cleo`, async `base:net:Http`, `base:data:Json`, and `base:sys:Bundle`.
+Interactive two-step US state & city National Weather Service forecast viewer built with `base:cli:cleo`, async `base:net:Http`, `base:data:Json`, and `base:sys:Bundle`.
 
 ## Architecture (CIMV)
 
@@ -16,7 +16,7 @@ Interactive two-step US state & city National Weather Service forecast viewer bu
 ```bash
 bin/specbuild examples/cleoweather/cleoweather.json
 bin/specunit -t examples/cleoweather/tests
-bin/speclint -t examples/cleoweather/src -t examples/cleoweather/tests
+bin/speclint examples/cleoweather
 ```
 
 ## Usage & CLI Options

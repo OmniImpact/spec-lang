@@ -7,7 +7,7 @@ Minimal Spec CLI application demonstrating package namespaces, `merge [[String]]
 ```bash
 bin/specbuild examples/helloworld/helloworld.json
 bin/specunit -t examples/helloworld/tests
-bin/speclint -t examples/helloworld/src -t examples/helloworld/tests
+bin/speclint examples/helloworld
 ```
 
 ## Usage & CLI Options
