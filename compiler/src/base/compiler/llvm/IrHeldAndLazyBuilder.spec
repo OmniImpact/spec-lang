@@ -508,8 +508,17 @@ Class is IrHeldAndLazyBuilder{
 		match expr when [
 			Expression:Call: local Function(CallData is call){
 				if { call:args:length() >= 1 } then {
-					local Boolean is isLazyProv: call:bareProvider == 'Lazy' || call:bareProvider:endsWith(suffix: ':Lazy');
-					if { call:name == 'lazy' && (isLazyProv || call:target:getSemType():baseName() == 'Lazy' || call:isBareCall) } then {
+					local Boolean is isBuiltinLazy: true;
+					if { b:clsMap:has(key: 'Lazy') } then {
+						local ClassInfo is lcls: b:clsMap:get(key: 'Lazy', default: ClassInfo(name: '', baseClass: '', members: []));
+						local String is lns: lcls:namespaceJoined();
+						isBuiltinLazy: lns == '' || lcls:isSysinternal() || lns == 'base:sys';
+					}
+					local Boolean is isLazyProv: call:bareProvider:endsWith(suffix: ':sysinternal:Lazy')
+						|| call:bareProvider == 'base:sys:Lazy'
+						|| (call:bareProvider == 'Lazy' && isBuiltinLazy);
+					local Boolean is isLazyTarget: call:target:getSemType():baseName() == 'Lazy' && isBuiltinLazy;
+					if { call:name == 'lazy' && (isLazyProv || isLazyTarget) } then {
 						res: true;
 					}
 					if { call:name == 'eval' } then {

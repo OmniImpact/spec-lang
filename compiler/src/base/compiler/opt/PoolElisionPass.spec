@@ -9,7 +9,7 @@ Class of SpecOptimizer is PoolElisionPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -88,7 +88,7 @@ Class of SpecOptimizer is PoolElisionPass{
 			local IrInst is inst: entry:insts:get(index: ii);
 			local String is found: match(on: inst, when: [
 				IrInst:IrCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					if { hasDst && callee == 'spec_pool_frame' } then { return dst; }
+					if { hasDst && callee == RuntimeSymbols:POOL_FRAME } then { return dst; }
 					return '';
 				},
 				else: { return ''; }
@@ -112,8 +112,8 @@ Class of SpecOptimizer is PoolElisionPass{
 					if { n < 2 } then { return false; }
 					local Boolean is hasRel: match(on: blk:insts:get(index: n - 2), when: [
 						IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-							local Boolean is isRel: callee == 'spec_pool_release_to' && args:length() == 1;
-							local Boolean is isRelTransfer: callee == 'spec_pool_release_to_transfer' && args:length() == 2;
+							local Boolean is isRel: callee == RuntimeSymbols:POOL_RELEASE && args:length() == 1;
+							local Boolean is isRelTransfer: callee == RuntimeSymbols:POOL_RELEASE_TRANSFER && args:length() == 2;
 							return (isRel || isRelTransfer) && args:get(index: 0, default: '') == entryMark;
 						},
 						else: { return false; }
@@ -147,8 +147,8 @@ Class of SpecOptimizer is PoolElisionPass{
 			IrInst:AllocObj: { return true; },
 			IrInst:IndirectCall: { return true; },
 			IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-				if { callee == 'spec_claim_pool' || callee == '__spec_mem_claim_pool_addr' } then { return true; }
-				if { callee == 'spec_pool_frame' || callee == 'spec_pool_release_to' } then { return false; }
+				if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
+				if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return false; }
 				if { fnMap:has(key: callee) } then {
 					return mayClaimToCaller:get(key: callee, default: true);
 				}
@@ -203,7 +203,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				if { instUsesReg(inst: inst, reg: mark) } then {
 					local Boolean is isRel: match(on: inst, when: [
 						IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-							return callee == 'spec_pool_release_to' && args:length() == 1 && args:get(index: 0, default: '') == mark;
+							return callee == RuntimeSymbols:POOL_RELEASE && args:length() == 1 && args:get(index: 0, default: '') == mark;
 						},
 						else: { return false; }
 					]);
@@ -233,7 +233,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				local IrInst is inst: blk:insts:get(index: ii);
 				local String is mark: match(on: inst, when: [
 					IrInst:IrCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-						if { hasDst && callee == 'spec_pool_frame' } then { return dst; }
+						if { hasDst && callee == RuntimeSymbols:POOL_FRAME } then { return dst; }
 						return '';
 					},
 					else: { return ''; }
@@ -268,8 +268,8 @@ Class of SpecOptimizer is PoolElisionPass{
 				local IrInst is inst: blk:insts:get(index: ii);
 				local Boolean is drop: match(on: inst, when: [
 					IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-						if { hasDst && callee == 'spec_pool_frame' && elideMarks:has(key: dst) } then { return true; }
-						if { callee == 'spec_pool_release_to' && args:length() == 1 && elideMarks:has(key: args:get(index: 0)) } then { return true; }
+						if { hasDst && callee == RuntimeSymbols:POOL_FRAME && elideMarks:has(key: dst) } then { return true; }
+						if { callee == RuntimeSymbols:POOL_RELEASE && args:length() == 1 && elideMarks:has(key: args:get(index: 0)) } then { return true; }
 						return false;
 					},
 					else: { return false; }

@@ -5,7 +5,7 @@ Class is IrBuilder{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule]],
@@ -1152,10 +1152,14 @@ Class is IrBuilder{
 				local Int is ovIdx: mCounts2:get(key: m:name, default: 0);
 				mCounts2:set(key: m:name, value: ovIdx + 1);
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
-				if { m:name == 'SpecErrorHandler' && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
+				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local String is vkeyChk: if({ ovIdx > 0 }, { "{{m:name}}_{{ovIdx + 1}}" }, { m:name });
-				local Boolean is isSpecialMethod: m:name == 'init' || m:name == 'destroy' || m:name == 'visitArc'
-					|| m:name == 'toString' || m:name == 'SpecErrorHandler' || m:name == 'resolveHeld';
+				local Boolean is isSpecialMethod: m:name == ContractMethod:INIT:value()
+					|| m:name == ContractMethod:DESTROY:value()
+					|| m:name == ContractMethod:VISIT_ARC:value()
+					|| m:name == ContractMethod:TO_STRING:value()
+					|| m:name == ContractMethod:ERROR_HANDLER:value()
+					|| m:name == ContractMethod:RESOLVE_HELD:value();
 				local Boolean is isKeepMethod: entryClass == '' || isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls)
 					|| isSpecialMethod || globalVtableMap:has(key: vkeyChk) || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				if { isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) } then {

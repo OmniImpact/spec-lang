@@ -12,7 +12,7 @@ Class of SpecOptimizer is DevirtPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -84,7 +84,7 @@ Class of SpecOptimizer is DevirtPass{
 					return allocas:has(key: slot);
 				},
 				IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					return callee == 'spec_pool_frame' || callee == 'spec_pool_release_to';
+					return RuntimeSymbols:isPoolFrameOrRelease(callee: callee);
 				},
 				IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){
 					return !hasVal;
@@ -348,7 +348,7 @@ Class of SpecOptimizer is DevirtPass{
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
 						if { args:length() == 1 && deadAllocs:has(key: args:get(index: 0)) } then {
-							return callee == 'spec_claim_pool' || noOpInit:has(key: callee);
+							return callee == RuntimeSymbols:CLAIM_POOL || noOpInit:has(key: callee);
 						}
 						return false;
 					},
@@ -468,7 +468,7 @@ Class of SpecOptimizer is DevirtPass{
 	){
 		match inst when [
 			IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-				local Boolean is safeCall: args:length() == 1 && (callee == 'spec_claim_pool' || noOpInit:has(key: callee));
+				local Boolean is safeCall: args:length() == 1 && (callee == RuntimeSymbols:CLAIM_POOL || noOpInit:has(key: callee));
 				times args:length() { (Int is i)
 					local String is a: args:get(index: i, default: '');
 					if { knownType:has(key: a) && !(safeCall && i == 0) } then {

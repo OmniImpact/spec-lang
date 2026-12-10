@@ -6,7 +6,7 @@ Class of SpecOptimizer is ConstantFoldPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -48,7 +48,7 @@ Class of SpecOptimizer is ConstantFoldPass{
 					return inst;
 				},
 				IrInst:IrCall: local Function of IrInst(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					if { foldSimdTrue && hasDst && callee == 'spec_pal_cpu_has_simd' } then {
+					if { foldSimdTrue && hasDst && callee == RuntimeSymbols:PAL_CPU_HAS_SIMD } then {
 						intConsts:set(key: dst, value: 1);
 						hasIntConst:set(key: dst, value: true);
 						return IrInst:ConstInt(dst: dst, value: 1);

@@ -63,38 +63,47 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		return ok;
 	}
 
-	local Function of Boolean is isBareOrConditionalTarget(CallData is call){
+	local Function of Boolean is isBuiltinSysName(IrBuilder is b, String is name){
+		if { !b:clsMap:has(key: name) } then { return true; }
+		local ClassInfo is cls: b:clsMap:get(key: name, default: ClassInfo(name: '', baseClass: '', members: []));
+		local String is ns: cls:namespaceJoined();
+		return ns == '' || cls:isSysinternal() || ns == 'base:sys';
+	}
+
+	local Function of Boolean is isBareOrConditionalTarget(IrBuilder is b, CallData is call){
 		if { isSysConditionalTarget(call: call) } then { return true; }
-		if { call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional') } then { return true; }
+		local Boolean is builtinCond: isBuiltinSysName(b: b, name: 'Conditional');
+		if { call:bareProvider == 'base:sys:Conditional' || (call:bareProvider == 'Conditional' && builtinCond) } then { return true; }
 		local Boolean is ok: false;
 		match call:target when [
 			Expression:Unknown: local Function(){ ok: true; },
 			Expression:Ident: local Function(String is tn){
-				if { tn == 'Conditional' || tn == '' || (tn == ':' && call:bareProvider == '') } then { ok: true; }
+				if { (tn == 'Conditional' && builtinCond) || tn == '' || (tn == ':' && call:bareProvider == '') } then { ok: true; }
 			},
 			Expression:Path: local Function([String] is segs){
-				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Conditional' } then { ok: true; }
+				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Conditional' && builtinCond } then { ok: true; }
 			}
 		] default {}
 		return ok;
 	}
 
-	local Function of Boolean is isBareOrLoopsTarget(CallData is call){
+	local Function of Boolean is isBareOrLoopsTarget(IrBuilder is b, CallData is call){
 		if { isSysLoopsTarget(call: call) } then { return true; }
-		if { call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') } then { return true; }
+		local Boolean is builtinLoops: isBuiltinSysName(b: b, name: 'Loops');
+		if { call:bareProvider == 'base:sys:Loops' || (call:bareProvider == 'Loops' && builtinLoops) } then { return true; }
 		local Boolean is ok: false;
 		match call:target when [
 			Expression:Unknown: local Function(){
 				if { call:bareProvider == '' } then { ok: true; }
 			},
 			Expression:Ident: local Function(String is tn){
-				if { tn == 'Loops' || tn == '' || (tn == ':' && call:bareProvider == '') } then { ok: true; }
+				if { (tn == 'Loops' && builtinLoops) || tn == '' || (tn == ':' && call:bareProvider == '') } then { ok: true; }
 			},
 			Expression:Path: local Function([String] is segs){
-				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Loops' } then { ok: true; }
+				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Loops' && builtinLoops } then { ok: true; }
 			},
 			Expression:FieldAccess: local Function(Expression is obj, String is mem){
-				if { mem == 'Loops' } then { ok: true; }
+				if { mem == 'Loops' && builtinLoops } then { ok: true; }
 			}
 		] default {}
 		return ok;
@@ -119,25 +128,25 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 		if { nm == 'branch' && call:args:length() >= 2 } then { return isSysConditionalTarget(call: call); }
 		if { nm == 'if' && call:args:length() >= 2 } then {
-			if { isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+			if { isBareOrConditionalTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
 				return true;
 			}
 		}
 		if { nm == 'while' && call:args:length() == 2 } then {
-			if { isSysLoopsTarget(call: call) || (isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1)) } then {
+			if { isSysLoopsTarget(call: call) || (isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1)) } then {
 				return true;
 			}
 		}
-		if { nm == 'repeat' && call:args:length() == 2 && isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
+		if { nm == 'repeat' && call:args:length() == 2 && isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
 			return true;
 		}
 		if { nm == 'until' && call:args:length() == 2 } then {
-			if { isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+			if { isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
 				return true;
 			}
 		}
 		if { nm == 'try' && call:args:length() == 2 } then {
-			if { isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+			if { isBareOrConditionalTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
 				return true;
 			}
 		}
@@ -192,7 +201,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				'0'
 			},
 			'try': {
-				if({ call:args:length() == 2 && isBareOrConditionalTarget(call: call) }, {
+				if({ call:args:length() == 2 && isBareOrConditionalTarget(b: b, call: call) }, {
 					lowerTryCall(b: b, expr: expr, call: call)
 				}, {
 					local Member is inlCrTry: b:resolveInlineCallerReturnMember(call: call);

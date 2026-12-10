@@ -11,5 +11,8 @@ Enum of String is ContractMethod {
 	TYPE_NAME: 'typeName',
 	EVALUATE: 'evaluate',
 	ITERATION: 'iteration',
-	RESOLVE_HELD: 'resolveHeld'
+	RESOLVE_HELD: 'resolveHeld',
+	DESTROY: 'destroy',
+	VISIT_ARC: 'visitArc',
+	ERROR_HANDLER: 'SpecErrorHandler'
 }

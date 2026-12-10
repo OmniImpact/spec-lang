@@ -6,7 +6,7 @@ Class is IrReachabilityAnalyzer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, Statement, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, Statement, Expression, CallData, NamedArg, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrStruct]],
@@ -730,8 +730,12 @@ Class is IrReachabilityAnalyzer{
 					local Int is ovSeed: mCountsSeed:get(key: m:name, default: 0);
 					mCountsSeed:set(key: m:name, value: ovSeed + 1);
 					local String is vkeySeed: if({ ovSeed > 0 }, { "{{m:name}}_{{(ovSeed + 1)}}" }, { m:name });
-					local Boolean is isLifecycle: m:name == 'init' || m:name == 'destroy' || m:name == 'visitArc' || m:name == 'toString';
-					local Boolean is isSpecial: m:name == 'SpecErrorHandler' || m:name == 'resolveHeld';
+					local Boolean is isLifecycle: m:name == ContractMethod:INIT:value()
+						|| m:name == ContractMethod:DESTROY:value()
+						|| m:name == ContractMethod:VISIT_ARC:value()
+						|| m:name == ContractMethod:TO_STRING:value();
+					local Boolean is isSpecial: m:name == ContractMethod:ERROR_HANDLER:value()
+						|| m:name == ContractMethod:RESOLVE_HELD:value();
 					local Boolean is isOverride: m:hasModifier(kw: Keyword:REPLACE) || m:hasModifier(kw: Keyword:MERGE);
 					if { keepAll || isLifecycle || isSpecial || isOverride || b:globalVtableMap:has(key: vkeySeed) } then {
 						enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");

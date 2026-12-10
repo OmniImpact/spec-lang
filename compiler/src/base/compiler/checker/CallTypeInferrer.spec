@@ -280,8 +280,10 @@ Class is CallTypeInferrer{
 		if { (provider == 'Conditional' || provider:endsWith(suffix: ':Conditional')) && call:name == 'try' && expr:argCount() == 2 } then {
 			return inferTryCall(expr: expr, call: call, expected: expected);
 		}
-		local Boolean is bareIsBranch: provider == 'Conditional' && expr:argCount() >= 2 && expr:argCount() <= 4;
-		local Boolean is bareIsLazy: provider == 'Lazy' && call:name == 'lazy';
+		local ClassInfo is provCls: tc:findClass(name: provider);
+		local Boolean is isBuiltinSysProv: provCls:name == '' || provCls:isSysinternal() || provCls:namespaceJoined() == 'base:sys';
+		local Boolean is bareIsBranch: provider == 'Conditional' && isBuiltinSysProv && expr:argCount() >= 2 && expr:argCount() <= 4;
+		local Boolean is bareIsLazy: provider == 'Lazy' && isBuiltinSysProv && call:name == 'lazy';
 		local Boolean is bareArg1Anon: false;
 		local Boolean is bareArg2Anon: false;
 		if { bareIsBranch && expr:argCount() == 3 } then {
@@ -984,23 +986,6 @@ Class is CallTypeInferrer{
 		local String is tCallBase: targetSem:baseName();
 		if { tc:isRegisteredClassName(name: tCallBase) && !tc:isSimpleEnumName(name: targetType) } then {
 			return inferRegisteredClassCall(expr: expr, call: call, targetSem: targetSem, method: method, targetIsSelf: targetIsSelf);
-		}
-		if { targetSem:isArray() && method == 'map' } then {
-			local SemType is mappedElemSem: SemTypes:ANY;
-			if { call:args:length() > 0 } then {
-				match call:args:get(index: 0):value when [
-					Expression:AnonFn: local Function(Type is fnRetType, [Parameter] is _ps, [Statement] is _bd){
-						local SemType is fnRetSem: tc:semReturnTypeFromAst(t: fnRetType);
-						if { !fnRetSem:isEmpty() && !fnRetSem:isVoid() && !fnRetSem:isAny() } then {
-							mappedElemSem: fnRetSem;
-						}
-					}
-				] default {}
-			}
-			return if({ !mappedElemSem:isAny() }, { SemTypes:arrayOf(elem: mappedElemSem) }, { SemTypes:named(name: 'Array') });
-		}
-		if { targetSem:isArray() && method == 'fold' } then {
-			return if({ call:args:length() > 0 }, { call:args:get(index: 0):value:getSemType() }, { SemTypes:ANY });
 		}
 		if { tc:isSimpleEnumName(name: targetType) } then {
 			return match(on: method, when: [

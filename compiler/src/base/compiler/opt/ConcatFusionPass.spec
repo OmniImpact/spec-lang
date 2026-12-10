@@ -9,7 +9,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -47,9 +47,9 @@ Class of SpecOptimizer is ConcatFusionPass{
 				local Boolean is rec: match(on: blk:insts:get(index: ii), when: [
 					IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 						if { callee == fn:name } then { return true; }
-						if { callee == '__spec_mem_load_i64' } then { loadCount++; }
-						if { callee == '__spec_mem_copy' || callee == 'memcpy' } then { copyCount++; }
-						if { callee == '__spec_mem_str_from_bytes' || callee == 'spec_string_from_bytes' } then { strFromCount++; }
+						if { callee == RuntimeSymbols:MEM_LOAD_I64 } then { loadCount++; }
+						if { callee == RuntimeSymbols:MEM_COPY || callee == 'memcpy' } then { copyCount++; }
+						if { callee == RuntimeSymbols:MEM_STR_FROM_BYTES || callee == RuntimeSymbols:STRING_FROM_BYTES } then { strFromCount++; }
 						return false;
 					},
 					else: { return false; }

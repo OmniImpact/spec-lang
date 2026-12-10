@@ -10,7 +10,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -169,7 +169,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 			if { sawRet } then { ok: false; } else {
 				match inst when [
 					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-						if { sawCall || callee == fn:name || callee == 'spec_pool_frame' || callee == 'spec_pool_release_to' } then {
+						if { sawCall || callee == fn:name || RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then {
 							ok: false;
 						} else {
 							sawCall: true;

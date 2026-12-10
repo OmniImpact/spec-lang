@@ -11,7 +11,7 @@ Class of SpecOptimizer is ArcPeepholePass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', Map]
 	];
 
@@ -96,7 +96,7 @@ Class of SpecOptimizer is ArcPeepholePass{
 			IrInst:IrCall: local Function of String(
 				String is _dst, Boolean is _hasDst, IrType is _retType, String is callee, [IrType] is _argTypes, [String] is args
 			){
-				if { callee == 'spec_claim_pool' && args:length() == 1 } then { return args:get(index: 0, default: ''); }
+				if { callee == RuntimeSymbols:CLAIM_POOL && args:length() == 1 } then { return args:get(index: 0, default: ''); }
 				return '';
 			},
 			else: { return ''; }
@@ -117,7 +117,7 @@ Class of SpecOptimizer is ArcPeepholePass{
 					IrInst:IrCall: local Function of Boolean(
 						String is _dst, Boolean is _hasDst, IrType is _retType, String is callee, [IrType] is _argTypes, [String] is _args
 					){
-						return callee == 'spec_pool_release_to';
+						return RuntimeSymbols:isPoolRelease(callee: callee);
 					},
 					else: { return false; }
 				]);
