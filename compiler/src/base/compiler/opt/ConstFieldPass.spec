@@ -2,11 +2,12 @@
 #! Whole-module constant-field folding and dead-branch pruning pass over IrModule.
 ##
 ## 1. Identifies non-address-taken defined functions whose every direct call site
-##    passes the same ConstInt/ConstBool literal for a parameter.
+##    passes the same constant (Int, Bool, Float, Float32, ConstString, or null)
+##    for a parameter.
 ## 2. Tracks stores to every (structName, fieldIndex) across the module (excluding
 ##    structs with subtypes and fields whose FieldPtr escapes). When every store
-##    to a field writes the same integer or boolean constant, folds all Loads of
-##    that field to the constant.
+##    to a field writes the same constant value, folds all non-constructor Loads
+##    of that field to the constant.
 ## 3. Folds resulting constant comparisons and CondBrs, and prunes unreachable
 ##    basic blocks so downstream PoolElisionPass and IrInlinePass see the
 ##    simplified CFG.
@@ -15,7 +16,7 @@ Class of SpecOptimizer is ConstFieldPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'opt', [SpecOptimizer, ConstVal]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrParam, IrType]],
 		['base', 'struct', Map]
 	];
@@ -39,31 +40,12 @@ Class of SpecOptimizer is ConstFieldPass{
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is addrTaken: collectAddrTakenFns(mod: mod);
 		local Map of Boolean is hasSubtype: collectStructsWithSubtypes(mod: mod);
-
-		local Map of Int is paramIntVal: Map();
-		local Map of Boolean is paramHasInt: Map();
-		local Map of Boolean is paramBoolVal: Map();
-		local Map of Boolean is paramHasBool: Map();
-		local Map of Boolean is paramPoison: Map();
 		local Map of Boolean is fnCalled: Map();
+		local Map of ConstVal is paramConsts: Map();
 
-		collectConstCallArgs(
-			mod: mod,
-			addrTaken: addrTaken,
-			fnCalled: fnCalled,
-			paramIntVal: paramIntVal,
-			paramHasInt: paramHasInt,
-			paramBoolVal: paramBoolVal,
-			paramHasBool: paramHasBool,
-			paramPoison: paramPoison
-		);
+		collectConstCallArgs(mod: mod, addrTaken: addrTaken, fnCalled: fnCalled, paramConsts: paramConsts);
 
-		local Map of Int is fieldIntVal: Map();
-		local Map of Boolean is fieldHasInt: Map();
-		local Map of Boolean is fieldBoolVal: Map();
-		local Map of Boolean is fieldHasBool: Map();
-		local Map of Boolean is fieldPoison: Map();
-
+		local Map of ConstVal is fieldConsts: Map();
 		local Int is fi: 0;
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
@@ -72,16 +54,8 @@ Class of SpecOptimizer is ConstFieldPass{
 					fn: fn,
 					addrTaken: addrTaken,
 					fnCalled: fnCalled,
-					paramIntVal: paramIntVal,
-					paramHasInt: paramHasInt,
-					paramBoolVal: paramBoolVal,
-					paramHasBool: paramHasBool,
-					paramPoison: paramPoison,
-					fieldIntVal: fieldIntVal,
-					fieldHasInt: fieldHasInt,
-					fieldBoolVal: fieldBoolVal,
-					fieldHasBool: fieldHasBool,
-					fieldPoison: fieldPoison
+					paramConsts: paramConsts,
+					fieldConsts: fieldConsts
 				);
 			}
 			fi++;
@@ -90,15 +64,11 @@ Class of SpecOptimizer is ConstFieldPass{
 		fi: 0;
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal && fn:blocks:length() > 0 } then {
+			if { !fn:isExternal && fn:blocks:length() > 0 && !isConstructorFn(name: fn:name) } then {
 				local Boolean is changed: rewriteConstFieldsInFn(
 					fn: fn,
 					hasSubtype: hasSubtype,
-					fieldIntVal: fieldIntVal,
-					fieldHasInt: fieldHasInt,
-					fieldBoolVal: fieldBoolVal,
-					fieldHasBool: fieldHasBool,
-					fieldPoison: fieldPoison
+					fieldConsts: fieldConsts
 				);
 				if { changed } then {
 					foldAndPruneFn(fn: fn);
@@ -106,6 +76,125 @@ Class of SpecOptimizer is ConstFieldPass{
 			}
 			fi++;
 		}
+	}
+
+	local Function of Boolean is isConstructorFn(String is name){
+		return name:endsWith(suffix: '_init') || name:contains(needle: '_init_');
+	}
+
+	local Function of Boolean is constValEquals(ConstVal is a, ConstVal is b){
+		return match(on: a, when: [
+			ConstVal:CInt: local Function of Boolean(Int is av){
+				return match(on: b, when: [
+					ConstVal:CInt: local Function of Boolean(Int is bv){ return av == bv; },
+					else: { return false; }
+				]);
+			},
+			ConstVal:CBool: local Function of Boolean(Boolean is av){
+				return match(on: b, when: [
+					ConstVal:CBool: local Function of Boolean(Boolean is bv){ return av == bv; },
+					else: { return false; }
+				]);
+			},
+			ConstVal:CFloat: local Function of Boolean(String is at){
+				return match(on: b, when: [
+					ConstVal:CFloat: local Function of Boolean(String is bt){ return at == bt; },
+					else: { return false; }
+				]);
+			},
+			ConstVal:CFloat32: local Function of Boolean(String is at){
+				return match(on: b, when: [
+					ConstVal:CFloat32: local Function of Boolean(String is bt){ return at == bt; },
+					else: { return false; }
+				]);
+			},
+			ConstVal:CStr: local Function of Boolean(Int is aid){
+				return match(on: b, when: [
+					ConstVal:CStr: local Function of Boolean(Int is bid){ return aid == bid; },
+					else: { return false; }
+				]);
+			},
+			ConstVal:CNull: {
+				return match(on: b, when: [
+					ConstVal:CNull: { return true; },
+					else: { return false; }
+				]);
+			},
+			else: { return false; }
+		]);
+	}
+
+	local Function of Boolean is isPoison(ConstVal is v){
+		return match(on: v, when: [
+			ConstVal:Poison: { return true; },
+			else: { return false; }
+		]);
+	}
+
+	local Function is mergeConst(Map of ConstVal is m, String is key, ConstVal is val){
+		if { !m:has(key: key) } then {
+			m:set(key: key, value: val);
+			return;
+		}
+		local ConstVal is cur: m:get(key: key, default: ConstVal:Poison);
+		if { isPoison(v: cur) } then { return; }
+		if { isPoison(v: val) || !constValEquals(a: cur, b: val) } then {
+			m:set(key: key, value: ConstVal:Poison);
+		}
+	}
+
+	local Function of ConstVal is resolveRegConst(String is reg, IrType is ty, Map of ConstVal is rConsts){
+		if { ty == IrType:Ptr && reg == 'null' } then { return ConstVal:CNull; }
+		if { rConsts:has(key: reg) } then {
+			local ConstVal is cv: rConsts:get(key: reg, default: ConstVal:Poison);
+			if { constMatchesType(cv: cv, ty: ty) } then { return cv; }
+		}
+		return ConstVal:Poison;
+	}
+
+	local Function of Boolean is constMatchesType(ConstVal is cv, IrType is ty){
+		return match(on: cv, when: [
+			ConstVal:CInt: local Function of Boolean(Int is _v){ return ty == IrType:I64 || ty == IrType:I32 || ty == IrType:I8; },
+			ConstVal:CBool: local Function of Boolean(Boolean is _v){ return ty == IrType:I1; },
+			ConstVal:CFloat: local Function of Boolean(String is _t){ return ty == IrType:F64; },
+			ConstVal:CFloat32: local Function of Boolean(String is _t){ return ty == IrType:F32; },
+			ConstVal:CStr: local Function of Boolean(Int is _id){ return ty == IrType:Ptr; },
+			ConstVal:CNull: { return ty == IrType:Ptr; },
+			else: { return false; }
+		]);
+	}
+
+	local Function of IrInst is materializeConst(String is dst, IrType is ty, ConstVal is cv, IrInst is fallback){
+		return match(on: cv, when: [
+			ConstVal:CInt: local Function of IrInst(Int is v){
+				if { ty == IrType:I64 } then { return IrInst:ConstInt(dst: dst, value: v); }
+				if { ty == IrType:I32 || ty == IrType:I8 } then { return IrInst:ConstIntTy(dst: dst, value: v, ty: ty); }
+				return fallback;
+			},
+			ConstVal:CBool: local Function of IrInst(Boolean is v){
+				if { ty == IrType:I1 } then { return IrInst:ConstBool(dst: dst, value: v); }
+				return fallback;
+			},
+			ConstVal:CFloat: local Function of IrInst(String is text){
+				if { ty == IrType:F64 } then { return IrInst:ConstFloat(dst: dst, text: text); }
+				return fallback;
+			},
+			ConstVal:CFloat32: local Function of IrInst(String is text){
+				if { ty == IrType:F32 } then { return IrInst:ConstFloat32(dst: dst, text: text); }
+				return fallback;
+			},
+			ConstVal:CStr: local Function of IrInst(Int is strId){
+				if { ty == IrType:Ptr } then { return IrInst:ConstString(dst: dst, strId: strId); }
+				return fallback;
+			},
+			ConstVal:CNull: {
+				if { ty == IrType:Ptr } then {
+					return IrInst:IrCast(dst: dst, val: '0', fromType: IrType:I64, toType: IrType:Ptr);
+				}
+				return fallback;
+			},
+			else: { return fallback; }
+		]);
 	}
 
 	local Function of Map of Boolean is collectAddrTakenFns(IrModule is mod){
@@ -168,24 +257,51 @@ Class of SpecOptimizer is ConstFieldPass{
 		return hasSub;
 	}
 
+	local Function is seedLocalConsts(IrFunction is fn, Map of ConstVal is rConsts){
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:ConstInt: local Function(String is dst, Int is value){
+						rConsts:set(key: dst, value: ConstVal:CInt(v: value));
+					},
+					IrInst:ConstIntTy: local Function(String is dst, Int is value, IrType is _ty){
+						rConsts:set(key: dst, value: ConstVal:CInt(v: value));
+					},
+					IrInst:ConstBool: local Function(String is dst, Boolean is value){
+						rConsts:set(key: dst, value: ConstVal:CBool(v: value));
+					},
+					IrInst:ConstFloat: local Function(String is dst, String is text){
+						rConsts:set(key: dst, value: ConstVal:CFloat(text: text));
+					},
+					IrInst:ConstFloat32: local Function(String is dst, String is text){
+						rConsts:set(key: dst, value: ConstVal:CFloat32(text: text));
+					},
+					IrInst:ConstString: local Function(String is dst, Int is strId){
+						rConsts:set(key: dst, value: ConstVal:CStr(strId: strId));
+					},
+					IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
+						if { fromType == IrType:I64 && toType == IrType:Ptr && val == '0' } then {
+							rConsts:set(key: dst, value: ConstVal:CNull);
+						}
+					},
+					else: { }
+				]
+			}
+		}
+	}
+
 	local Function is collectConstCallArgs(
 		IrModule is mod,
 		Map of Boolean is addrTaken,
 		Map of Boolean is fnCalled,
-		Map of Int is paramIntVal,
-		Map of Boolean is paramHasInt,
-		Map of Boolean is paramBoolVal,
-		Map of Boolean is paramHasBool,
-		Map of Boolean is paramPoison
+		Map of ConstVal is paramConsts
 	){
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 } then {
-				local Map of Int is rInt: Map();
-				local Map of Boolean is rHasInt: Map();
-				local Map of Boolean is rBool: Map();
-				local Map of Boolean is rHasBool: Map();
-				seedLocalConsts(fn: fn, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool);
+				local Map of ConstVal is rConsts: Map();
+				seedLocalConsts(fn: fn, rConsts: rConsts);
 				times fn:blocks:length() { (Int is bi)
 					local IrBlock is blk: fn:blocks:get(index: bi);
 					times blk:insts:length() { (Int is ii)
@@ -196,36 +312,10 @@ Class of SpecOptimizer is ConstFieldPass{
 								if { !addrTaken:has(key: callee) } then {
 									fnCalled:set(key: callee, value: true);
 									times args:length() { (Int is ai)
-										local String is k: "{{callee}}#{{ai}}";
-										if { !paramPoison:has(key: k) } then {
-											local String is arg: args:get(index: ai);
-											local IrType is aty: argTypes:get(index: ai);
-											if { aty == IrType:I64 && rHasInt:has(key: arg) } then {
-												local Int is iv: rInt:get(key: arg, default: 0);
-												if { paramHasInt:has(key: k) } then {
-													if { paramIntVal:get(key: k, default: 0) != iv } then {
-														paramPoison:set(key: k, value: true);
-													}
-												} else {
-													paramHasInt:set(key: k, value: true);
-													paramIntVal:set(key: k, value: iv);
-												}
-											} else {
-												if { aty == IrType:I1 && rHasBool:has(key: arg) } then {
-													local Boolean is bv: rBool:get(key: arg, default: false);
-													if { paramHasBool:has(key: k) } then {
-														if { paramBoolVal:get(key: k, default: false) != bv } then {
-															paramPoison:set(key: k, value: true);
-														}
-													} else {
-														paramHasBool:set(key: k, value: true);
-														paramBoolVal:set(key: k, value: bv);
-													}
-												} else {
-													paramPoison:set(key: k, value: true);
-												}
-											}
-										}
+										local ConstVal is cv: resolveRegConst(
+											reg: args:get(index: ai), ty: argTypes:get(index: ai), rConsts: rConsts
+										);
+										mergeConst(m: paramConsts, key: "{{callee}}#{{ai}}", val: cv);
 									}
 								}
 							},
@@ -237,44 +327,9 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 	}
 
-	local Function is seedLocalConsts(
-		IrFunction is fn,
-		Map of Int is rInt,
-		Map of Boolean is rHasInt,
-		Map of Boolean is rBool,
-		Map of Boolean is rHasBool
-	){
-		times fn:blocks:length() { (Int is bi)
-			local IrBlock is blk: fn:blocks:get(index: bi);
-			times blk:insts:length() { (Int is ii)
-				match blk:insts:get(index: ii) when [
-					IrInst:ConstInt: local Function(String is dst, Int is value){
-						rHasInt:set(key: dst, value: true);
-						rInt:set(key: dst, value: value);
-					},
-					IrInst:ConstBool: local Function(String is dst, Boolean is value){
-						rHasBool:set(key: dst, value: true);
-						rBool:set(key: dst, value: value);
-					},
-					else: { }
-				]
-			}
-		}
-	}
-
-	local Function is propagateSlotConsts(
-		IrFunction is fn,
-		Map of Int is rInt,
-		Map of Boolean is rHasInt,
-		Map of Boolean is rBool,
-		Map of Boolean is rHasBool
-	){
+	local Function is propagateSlotConsts(IrFunction is fn, Map of ConstVal is rConsts){
 		local Map of Boolean is localAllocas: Map();
-		local Map of Int is slotInt: Map();
-		local Map of Boolean is slotHasInt: Map();
-		local Map of Boolean is slotBool: Map();
-		local Map of Boolean is slotHasBool: Map();
-		local Map of Boolean is slotPoison: Map();
+		local Map of ConstVal is slotConsts: Map();
 
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -293,28 +348,9 @@ Class of SpecOptimizer is ConstFieldPass{
 			times blk:insts:length() { (Int is ii)
 				match blk:insts:get(index: ii) when [
 					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
-						if { localAllocas:has(key: slot) && !slotPoison:has(key: slot) } then {
-							if { ty == IrType:I64 && rHasInt:has(key: val) } then {
-								local Int is iv: rInt:get(key: val, default: 0);
-								if { slotHasInt:has(key: slot) } then {
-									if { slotInt:get(key: slot, default: 0) != iv } then { slotPoison:set(key: slot, value: true); }
-								} else {
-									slotHasInt:set(key: slot, value: true);
-									slotInt:set(key: slot, value: iv);
-								}
-							} else {
-								if { ty == IrType:I1 && rHasBool:has(key: val) } then {
-									local Boolean is bv: rBool:get(key: val, default: false);
-									if { slotHasBool:has(key: slot) } then {
-										if { slotBool:get(key: slot, default: false) != bv } then { slotPoison:set(key: slot, value: true); }
-									} else {
-										slotHasBool:set(key: slot, value: true);
-										slotBool:set(key: slot, value: bv);
-									}
-								} else {
-									slotPoison:set(key: slot, value: true);
-								}
-							}
+						if { localAllocas:has(key: slot) } then {
+							local ConstVal is cv: resolveRegConst(reg: val, ty: ty, rConsts: rConsts);
+							mergeConst(m: slotConsts, key: slot, val: cv);
 						}
 					},
 					else: { }
@@ -327,15 +363,10 @@ Class of SpecOptimizer is ConstFieldPass{
 			times blk:insts:length() { (Int is ii)
 				match blk:insts:get(index: ii) when [
 					IrInst:Load: local Function(String is dst, String is slot, IrType is ty){
-						if { localAllocas:has(key: slot) && !slotPoison:has(key: slot) } then {
-							if { ty == IrType:I64 && slotHasInt:has(key: slot) } then {
-								rHasInt:set(key: dst, value: true);
-								rInt:set(key: dst, value: slotInt:get(key: slot, default: 0));
-							} else {
-								if { ty == IrType:I1 && slotHasBool:has(key: slot) } then {
-									rHasBool:set(key: dst, value: true);
-									rBool:set(key: dst, value: slotBool:get(key: slot, default: false));
-								}
+						if { localAllocas:has(key: slot) && slotConsts:has(key: slot) } then {
+							local ConstVal is cv: slotConsts:get(key: slot, default: ConstVal:Poison);
+							if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: ty) } then {
+								rConsts:set(key: dst, value: cv);
 							}
 						}
 					},
@@ -345,9 +376,9 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 	}
 
-	local Function is poisonIfFieldPtr(String is reg, Map of String is fpKey, Map of Boolean is fieldPoison){
+	local Function is poisonIfFieldPtr(String is reg, Map of String is fpKey, Map of ConstVal is fieldConsts){
 		if { fpKey:has(key: reg) } then {
-			fieldPoison:set(key: fpKey:get(key: reg, default: ''), value: true);
+			fieldConsts:set(key: fpKey:get(key: reg, default: ''), value: ConstVal:Poison);
 		}
 	}
 
@@ -355,42 +386,26 @@ Class of SpecOptimizer is ConstFieldPass{
 		IrFunction is fn,
 		Map of Boolean is addrTaken,
 		Map of Boolean is fnCalled,
-		Map of Int is paramIntVal,
-		Map of Boolean is paramHasInt,
-		Map of Boolean is paramBoolVal,
-		Map of Boolean is paramHasBool,
-		Map of Boolean is paramPoison,
-		Map of Int is fieldIntVal,
-		Map of Boolean is fieldHasInt,
-		Map of Boolean is fieldBoolVal,
-		Map of Boolean is fieldHasBool,
-		Map of Boolean is fieldPoison
+		Map of ConstVal is paramConsts,
+		Map of ConstVal is fieldConsts
 	){
-		local Map of Int is rInt: Map();
-		local Map of Boolean is rHasInt: Map();
-		local Map of Boolean is rBool: Map();
-		local Map of Boolean is rHasBool: Map();
-		seedLocalConsts(fn: fn, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool);
+		local Map of ConstVal is rConsts: Map();
+		seedLocalConsts(fn: fn, rConsts: rConsts);
 
 		if { !addrTaken:has(key: fn:name) && fnCalled:has(key: fn:name) } then {
 			times fn:params:length() { (Int is pi)
 				local IrParam is p: fn:params:get(index: pi);
 				local String is k: "{{fn:name}}#{{pi}}";
-				if { !paramPoison:has(key: k) } then {
-					if { p:ty == IrType:I64 && paramHasInt:has(key: k) } then {
-						rHasInt:set(key: p:name, value: true);
-						rInt:set(key: p:name, value: paramIntVal:get(key: k, default: 0));
-					} else {
-						if { p:ty == IrType:I1 && paramHasBool:has(key: k) } then {
-							rHasBool:set(key: p:name, value: true);
-							rBool:set(key: p:name, value: paramBoolVal:get(key: k, default: false));
-						}
+				if { paramConsts:has(key: k) } then {
+					local ConstVal is cv: paramConsts:get(key: k, default: ConstVal:Poison);
+					if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: p:ty) } then {
+						rConsts:set(key: p:name, value: cv);
 					}
 				}
 			}
 		}
 
-		propagateSlotConsts(fn: fn, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool);
+		propagateSlotConsts(fn: fn, rConsts: rConsts);
 
 		local Map of String is fpKey: Map();
 		times fn:blocks:length() { (Int is bi)
@@ -412,53 +427,32 @@ Class of SpecOptimizer is ConstFieldPass{
 			times blk:insts:length() { (Int is ii)
 				match blk:insts:get(index: ii) when [
 					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
-						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldPoison: fieldPoison);
+						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldConsts: fieldConsts);
 						if { fpKey:has(key: slot) } then {
 							local String is fk: fpKey:get(key: slot, default: '');
-							if { !fieldPoison:has(key: fk) } then {
-								if { ty == IrType:I64 && rHasInt:has(key: val) } then {
-									local Int is iv: rInt:get(key: val, default: 0);
-									if { fieldHasInt:has(key: fk) } then {
-										if { fieldIntVal:get(key: fk, default: 0) != iv } then { fieldPoison:set(key: fk, value: true); }
-									} else {
-										fieldHasInt:set(key: fk, value: true);
-										fieldIntVal:set(key: fk, value: iv);
-									}
-								} else {
-									if { ty == IrType:I1 && rHasBool:has(key: val) } then {
-										local Boolean is bv: rBool:get(key: val, default: false);
-										if { fieldHasBool:has(key: fk) } then {
-											if { fieldBoolVal:get(key: fk, default: false) != bv } then { fieldPoison:set(key: fk, value: true); }
-										} else {
-											fieldHasBool:set(key: fk, value: true);
-											fieldBoolVal:set(key: fk, value: bv);
-										}
-									} else {
-										fieldPoison:set(key: fk, value: true);
-									}
-								}
-							}
+							local ConstVal is cv: resolveRegConst(reg: val, ty: ty, rConsts: rConsts);
+							mergeConst(m: fieldConsts, key: fk, val: cv);
 						}
 					},
 					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is _c, [IrType] is _at, [String] is args){
 						times args:length() { (Int is ai)
-							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldPoison: fieldPoison);
+							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldConsts: fieldConsts);
 						}
 					},
 					IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _at, [String] is args){
-						poisonIfFieldPtr(reg: fp, fpKey: fpKey, fieldPoison: fieldPoison);
+						poisonIfFieldPtr(reg: fp, fpKey: fpKey, fieldConsts: fieldConsts);
 						times args:length() { (Int is ai)
-							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldPoison: fieldPoison);
+							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldConsts: fieldConsts);
 						}
 					},
 					IrInst:IrCast: local Function(String is _d, String is val, IrType is _ft, IrType is _tt){
-						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldPoison: fieldPoison);
+						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldConsts: fieldConsts);
 					},
 					IrInst:IrCastU: local Function(String is _d, String is val, IrType is _ft, IrType is _tt){
-						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldPoison: fieldPoison);
+						poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldConsts: fieldConsts);
 					},
 					IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is _ty){
-						if { hasVal } then { poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldPoison: fieldPoison); }
+						if { hasVal } then { poisonIfFieldPtr(reg: val, fpKey: fpKey, fieldConsts: fieldConsts); }
 					},
 					else: { }
 				]
@@ -469,11 +463,7 @@ Class of SpecOptimizer is ConstFieldPass{
 	local Function of Boolean is rewriteConstFieldsInFn(
 		IrFunction is fn,
 		Map of Boolean is hasSubtype,
-		Map of Int is fieldIntVal,
-		Map of Boolean is fieldHasInt,
-		Map of Boolean is fieldBoolVal,
-		Map of Boolean is fieldHasBool,
-		Map of Boolean is fieldPoison
+		Map of ConstVal is fieldConsts
 	){
 		local Map of String is fpKey: Map();
 		local Map of String is fpStruct: Map();
@@ -504,14 +494,11 @@ Class of SpecOptimizer is ConstFieldPass{
 						if { fpKey:has(key: slot) } then {
 							local String is sn: fpStruct:get(key: slot, default: '');
 							local String is fk: fpKey:get(key: slot, default: '');
-							if { !hasSubtype:has(key: sn) && !fieldPoison:has(key: fk) } then {
-								if { ty == IrType:I64 && fieldHasInt:has(key: fk) } then {
+							if { !hasSubtype:has(key: sn) && fieldConsts:has(key: fk) } then {
+								local ConstVal is cv: fieldConsts:get(key: fk, default: ConstVal:Poison);
+								if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: ty) } then {
 									changed: true;
-									return IrInst:ConstInt(dst: dst, value: fieldIntVal:get(key: fk, default: 0));
-								}
-								if { ty == IrType:I1 && fieldHasBool:has(key: fk) } then {
-									changed: true;
-									return IrInst:ConstBool(dst: dst, value: fieldBoolVal:get(key: fk, default: false));
+									return materializeConst(dst: dst, ty: ty, cv: cv, fallback: inst);
 								}
 							}
 						}
@@ -530,13 +517,10 @@ Class of SpecOptimizer is ConstFieldPass{
 	local Function is foldAndPruneFn(IrFunction is fn){
 		local Int is iter: 0;
 		while { iter < 3 } {
-			local Map of Int is rInt: Map();
-			local Map of Boolean is rHasInt: Map();
-			local Map of Boolean is rBool: Map();
-			local Map of Boolean is rHasBool: Map();
-			seedLocalConsts(fn: fn, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool);
+			local Map of ConstVal is rConsts: Map();
+			seedLocalConsts(fn: fn, rConsts: rConsts);
 			if { iter > 0 } then {
-				propagateSlotConsts(fn: fn, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool);
+				propagateSlotConsts(fn: fn, rConsts: rConsts);
 			}
 
 			local Int is bi: 0;
@@ -545,9 +529,7 @@ Class of SpecOptimizer is ConstFieldPass{
 				local Int is ii: 0;
 				while { ii < blk:insts:length() } {
 					local IrInst is inst: blk:insts:get(index: ii);
-					local IrInst is nextInst: foldSingleInst(
-						inst: inst, rInt: rInt, rHasInt: rHasInt, rBool: rBool, rHasBool: rHasBool
-					);
+					local IrInst is nextInst: foldSingleInst(inst: inst, rConsts: rConsts);
 					blk:insts:set(index: ii, item: nextInst);
 					ii++;
 				}
@@ -563,82 +545,79 @@ Class of SpecOptimizer is ConstFieldPass{
 		}
 	}
 
-	local Function of IrInst is foldSingleInst(
-		IrInst is inst,
-		Map of Int is rInt,
-		Map of Boolean is rHasInt,
-		Map of Boolean is rBool,
-		Map of Boolean is rHasBool
-	){
+	local Function of IrInst is foldSingleInst(IrInst is inst, Map of ConstVal is rConsts){
 		return match(on: inst, when: [
-			IrInst:ConstInt: local Function of IrInst(String is dst, Int is value){
-				rHasInt:set(key: dst, value: true);
-				rInt:set(key: dst, value: value);
-				return inst;
-			},
-			IrInst:ConstBool: local Function of IrInst(String is dst, Boolean is value){
-				rHasBool:set(key: dst, value: true);
-				rBool:set(key: dst, value: value);
-				return inst;
-			},
 			IrInst:Load: local Function of IrInst(String is dst, String is _slot, IrType is ty){
-				if { ty == IrType:I64 && rHasInt:has(key: dst) } then {
-					return IrInst:ConstInt(dst: dst, value: rInt:get(key: dst, default: 0));
-				}
-				if { ty == IrType:I1 && rHasBool:has(key: dst) } then {
-					return IrInst:ConstBool(dst: dst, value: rBool:get(key: dst, default: false));
+				if { rConsts:has(key: dst) } then {
+					local ConstVal is cv: rConsts:get(key: dst, default: ConstVal:Poison);
+					if { !isPoison(v: cv) && constMatchesType(cv: cv, ty: ty) } then {
+						return materializeConst(dst: dst, ty: ty, cv: cv, fallback: inst);
+					}
 				}
 				return inst;
 			},
-			IrInst:Cmp: local Function of IrInst(String is dst, String is op, String is lhs, String is rhs, IrType is _ty){
-				if { rHasInt:has(key: lhs) && rHasInt:has(key: rhs) } then {
-					local Int is a: rInt:get(key: lhs, default: 0);
-					local Int is b: rInt:get(key: rhs, default: 0);
-					local Boolean is ok: true;
-					local Boolean is res: false;
-					if { op == '==' } then { res: a == b; } else {
-						if { op == '!=' } then { res: a != b; } else {
-							if { op == '<' } then { res: a < b; } else {
-								if { op == '<=' } then { res: a <= b; } else {
-									if { op == '>' } then { res: a > b; } else {
-										if { op == '>=' } then { res: a >= b; } else { ok: false; }
+			IrInst:Cmp: local Function of IrInst(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				return foldCmp(inst: inst, dst: dst, op: op, lhs: lhs, rhs: rhs, ty: ty, rConsts: rConsts);
+			},
+			IrInst:CondBr: local Function of IrInst(String is cond, String is thenLabel, String is elseLabel){
+				if { rConsts:has(key: cond) } then {
+					return match(on: rConsts:get(key: cond, default: ConstVal:Poison), when: [
+						ConstVal:CBool: local Function of IrInst(Boolean is bv){
+							return if({ bv }, { IrInst:Br(target: thenLabel) }, { IrInst:Br(target: elseLabel) });
+						},
+						else: { return inst; }
+					]);
+				}
+				return inst;
+			},
+			else: { return inst; }
+		]);
+	}
+
+	local Function of IrInst is foldCmp(
+		IrInst is inst, String is dst, String is op, String is lhs, String is rhs, IrType is ty, Map of ConstVal is rConsts
+	){
+		local ConstVal is lv: resolveRegConst(reg: lhs, ty: ty, rConsts: rConsts);
+		local ConstVal is rv: resolveRegConst(reg: rhs, ty: ty, rConsts: rConsts);
+		if { isPoison(v: lv) || isPoison(v: rv) } then { return inst; }
+
+		if { ty == IrType:Ptr && (op == '==' || op == '!=') } then {
+			local Boolean is eq: constValEquals(a: lv, b: rv);
+			local Boolean is res: if({ op == '==' }, { eq }, { !eq });
+			rConsts:set(key: dst, value: ConstVal:CBool(v: res));
+			return IrInst:ConstBool(dst: dst, value: res);
+		}
+		if { ty == IrType:I1 && (op == '==' || op == '!=') } then {
+			local Boolean is eq2: constValEquals(a: lv, b: rv);
+			local Boolean is res2: if({ op == '==' }, { eq2 }, { !eq2 });
+			rConsts:set(key: dst, value: ConstVal:CBool(v: res2));
+			return IrInst:ConstBool(dst: dst, value: res2);
+		}
+		return match(on: lv, when: [
+			ConstVal:CInt: local Function of IrInst(Int is a){
+				return match(on: rv, when: [
+					ConstVal:CInt: local Function of IrInst(Int is b){
+						local Boolean is ok: true;
+						local Boolean is res3: false;
+						if { op == '==' } then { res3: a == b; } else {
+							if { op == '!=' } then { res3: a != b; } else {
+								if { op == '<' } then { res3: a < b; } else {
+									if { op == '<=' } then { res3: a <= b; } else {
+										if { op == '>' } then { res3: a > b; } else {
+											if { op == '>=' } then { res3: a >= b; } else { ok: false; }
+										}
 									}
 								}
 							}
 						}
-					}
-					if { ok } then {
-						rHasBool:set(key: dst, value: true);
-						rBool:set(key: dst, value: res);
-						return IrInst:ConstBool(dst: dst, value: res);
-					}
-				}
-				if { rHasBool:has(key: lhs) && rHasBool:has(key: rhs) } then {
-					local Boolean is ba: rBool:get(key: lhs, default: false);
-					local Boolean is bb: rBool:get(key: rhs, default: false);
-					if { op == '==' } then {
-						local Boolean is eq: ba == bb;
-						rHasBool:set(key: dst, value: true);
-						rBool:set(key: dst, value: eq);
-						return IrInst:ConstBool(dst: dst, value: eq);
-					}
-					if { op == '!=' } then {
-						local Boolean is ne: ba != bb;
-						rHasBool:set(key: dst, value: true);
-						rBool:set(key: dst, value: ne);
-						return IrInst:ConstBool(dst: dst, value: ne);
-					}
-				}
-				return inst;
-			},
-			IrInst:CondBr: local Function of IrInst(String is cond, String is thenLabel, String is elseLabel){
-				if { rHasBool:has(key: cond) } then {
-					if { rBool:get(key: cond, default: false) } then {
-						return IrInst:Br(target: thenLabel);
-					}
-					return IrInst:Br(target: elseLabel);
-				}
-				return inst;
+						if { ok } then {
+							rConsts:set(key: dst, value: ConstVal:CBool(v: res3));
+							return IrInst:ConstBool(dst: dst, value: res3);
+						}
+						return inst;
+					},
+					else: { return inst; }
+				]);
 			},
 			else: { return inst; }
 		]);
