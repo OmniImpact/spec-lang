@@ -764,17 +764,6 @@ Class is CallTypeInferrer{
 			local String is kType: if({ kRaw != '' && kRaw != 'Any' }, { kRaw }, { Primitive:STRING:value() });
 			res: ('Array:' . kType):intern();
 		}
-		if { targetSem:baseName() == 'Flow' } then {
-			if { method == 'map' && call:args:length() > 0 } then {
-				local String is mFnRet: call:args:get(index: 0):value:getSemType():functionReturn():toKey();
-				if { mFnRet != '' } then {
-					res: ('Flow:' . mFnRet):intern();
-				}
-			}
-			if { (method == 'filter' || method == 'take' || method == 'onEach' || method == 'onCompletion' || method == 'buffer') && targetSem:isGeneric() } then {
-				res: targetType;
-			}
-		}
 		return res;
 	}
 

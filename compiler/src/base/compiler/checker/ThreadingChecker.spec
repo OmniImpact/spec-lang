@@ -94,7 +94,7 @@ Class is ThreadingChecker{
 		if { base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt' || base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64' || base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64' || base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' || base == 'Function' || base == 'Any' } then {
 			return true;
 		}
-		if { base == 'Shared' || base == 'ReadOnly' || base == 'Channel' || base == 'Task' || base == 'ThreadScope' || base == 'SpinLock' || base == 'RowSlice' || base == 'ParallelBatch' || base == 'Flow' || base == 'SpecError' } then {
+		if { base == 'Task' || base == 'ThreadScope' || base == 'ThreadControl' || base == 'ServiceHandle' || base == 'ThreadPool' || base == 'SpinLock' || base == 'RowSlice' || base == 'SpecError' } then {
 			return true;
 		}
 		if { base == 'Result' } then {
@@ -124,7 +124,7 @@ Class is ThreadingChecker{
 		if { reported:has(key: '__self__') } then { return; }
 		if { isThreadSafeCaptureType(t: tc:currentClassName) } then { return; }
 		reported:set(key: '__self__', value: true);
-		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in 'Shared of T' or 'ReadOnly of T'.");
+		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
 	}
 
 	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
@@ -134,7 +134,7 @@ Class is ThreadingChecker{
 		reported:set(key: varName, value: true);
 		tc:addError(
 			line: tc:currentLine,
-			msg: "Cannot capture mutable '{{varName}}' of type '{{tc:displayType(t: vType)}}' in concurrent task; wrap it in 'Shared of T', 'ReadOnly of T', or pass via 'Channel'."
+			msg: "Cannot capture mutable '{{varName}}' of type '{{tc:displayType(t: vType)}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
 		);
 	}
 

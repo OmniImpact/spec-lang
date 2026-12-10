@@ -51,7 +51,11 @@ Class is ParallelMapper[T, R]{
 		times tasks:length() { (Int is ti)
 			tasks:get(index: ti):await();
 		}
-		local R is seed: valBuckets:get(index: 0):get(index: 0);
+		local Int is seedBucket: 0;
+		while { seedBucket < nWorkers && valBuckets:get(index: seedBucket):length() == 0 } {
+			seedBucket++;
+		}
+		local R is seed: valBuckets:get(index: seedBucket):get(index: 0);
 		times count { (Int is i)
 			results:add(item: seed);
 		}
@@ -106,7 +110,11 @@ Class is ParallelMapper[T, R]{
 		times tasks:length() { (Int is ti)
 			tasks:get(index: ti):await();
 		}
-		local R is seed: valBuckets:get(index: 0):get(index: 0);
+		local Int is seedBucket: 0;
+		while { seedBucket < nWorkers && valBuckets:get(index: seedBucket):length() == 0 } {
+			seedBucket++;
+		}
+		local R is seed: valBuckets:get(index: seedBucket):get(index: 0);
 		times count { (Int is i)
 			results:add(item: seed);
 		}
