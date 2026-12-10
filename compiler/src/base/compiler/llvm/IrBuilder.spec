@@ -9,7 +9,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule]],
-		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
+		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', Error],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SourceLocation]
@@ -393,24 +393,99 @@ Class is IrBuilder{
 		uSt:destroyFn: 'SpecUnion__destroy';
 		uSt:visitFn: 'SpecUnion__visit';
 
-		local IrFunction is savedFn: curFn;
-		local IrBlock is savedBlk: curBlk;
-		local Boolean is savedTerm: blkTerminated;
-		local Int is savedTmp: tmpCounter;
-		local Int is savedLbl: lblCounter;
-		local String is savedPool: curPoolMark;
+		local IrFnState is saved: saveFnState();
 
 		local ClassInfo is emptyCls: (name: 'SpecUnion', baseClass: '', members: []);
 		:buildDestroyHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', destroyFn: 'SpecUnion__destroy');
 		:buildVisitHelper(st: uSt, cls: emptyCls, sname: 'SpecUnion', visitFn: 'SpecUnion__visit');
 		mod:addVisitEntry(destroyFn: 'SpecUnion__destroy', visitFn: 'SpecUnion__visit');
 
-		curFn: savedFn;
-		curBlk: savedBlk;
-		blkTerminated: savedTerm;
-		tmpCounter: savedTmp;
-		lblCounter: savedLbl;
-		curPoolMark: savedPool;
+		restoreFnState(st: saved);
+	}
+
+	## Captures all per-function lowering fields into a single [IrFnState] snapshot.
+	Function of IrFnState is saveFnState(){
+		local IrFnState is st: ();
+		st:curFn: curFn;
+		st:curBlk: curBlk;
+		st:blkTerminated: blkTerminated;
+		st:tmpCounter: tmpCounter;
+		st:lblCounter: lblCounter;
+		st:localSlots: localSlots;
+		st:localTypes: localTypes;
+		st:localIsArc: localIsArc;
+		st:localSpecTypes: localSpecTypes;
+		st:localSemTypes: localSemTypes;
+		st:boxedLocals: boxedLocals;
+		st:capturedNames: capturedNames;
+		st:lazyLocalStateSlots: lazyLocalStateSlots;
+		st:lazyLocalExprs: lazyLocalExprs;
+		st:ownedSlots: ownedSlots;
+		st:scopeVarStack: scopeVarStack;
+		st:scopeOldSlotStack: scopeOldSlotStack;
+		st:scopeOldTypeStack: scopeOldTypeStack;
+		st:scopeOldArcStack: scopeOldArcStack;
+		st:scopeOldSpecTypeStack: scopeOldSpecTypeStack;
+		st:scopeOldBoxedStack: scopeOldBoxedStack;
+		st:scopeOldLazyStateStack: scopeOldLazyStateStack;
+		st:scopeOldLazyExprStack: scopeOldLazyExprStack;
+		st:scopeMarkStack: scopeMarkStack;
+		st:curPoolMark: curPoolMark;
+		st:curFnRetIsArc: curFnRetIsArc;
+		st:curFnRetSem: curFnRetSem;
+		st:curFnErrHandlerCallee: curFnErrHandlerCallee;
+		st:curFnErrPushedSlot: curFnErrPushedSlot;
+		st:curFnUsesDefer: curFnUsesDefer;
+		st:curFnDeferExitRan: curFnDeferExitRan;
+		st:curInlineCatchLbl: curInlineCatchLbl;
+		st:inlineReturnSlot: inlineReturnSlot;
+		st:inlineReturnEndLbl: inlineReturnEndLbl;
+		st:inlineReturnTy: inlineReturnTy;
+		return st;
+	}
+
+	## Restores all per-function lowering fields from [st].
+	Function is restoreFnState(IrFnState is st){
+		curFn: st:curFn;
+		curBlk: st:curBlk;
+		blkTerminated: st:blkTerminated;
+		tmpCounter: st:tmpCounter;
+		lblCounter: st:lblCounter;
+		localSlots: st:localSlots;
+		localTypes: st:localTypes;
+		localIsArc: st:localIsArc;
+		localSpecTypes: st:localSpecTypes;
+		localSemTypes: st:localSemTypes;
+		boxedLocals: st:boxedLocals;
+		capturedNames: st:capturedNames;
+		lazyLocalStateSlots: st:lazyLocalStateSlots;
+		lazyLocalExprs: st:lazyLocalExprs;
+		ownedSlots: st:ownedSlots;
+		scopeVarStack: st:scopeVarStack;
+		scopeOldSlotStack: st:scopeOldSlotStack;
+		scopeOldTypeStack: st:scopeOldTypeStack;
+		scopeOldArcStack: st:scopeOldArcStack;
+		scopeOldSpecTypeStack: st:scopeOldSpecTypeStack;
+		scopeOldBoxedStack: st:scopeOldBoxedStack;
+		scopeOldLazyStateStack: st:scopeOldLazyStateStack;
+		scopeOldLazyExprStack: st:scopeOldLazyExprStack;
+		scopeMarkStack: st:scopeMarkStack;
+		curPoolMark: st:curPoolMark;
+		curFnRetIsArc: st:curFnRetIsArc;
+		curFnRetSem: st:curFnRetSem;
+		curFnErrHandlerCallee: st:curFnErrHandlerCallee;
+		curFnErrPushedSlot: st:curFnErrPushedSlot;
+		curFnUsesDefer: st:curFnUsesDefer;
+		curFnDeferExitRan: st:curFnDeferExitRan;
+		curInlineCatchLbl: st:curInlineCatchLbl;
+		inlineReturnSlot: st:inlineReturnSlot;
+		inlineReturnEndLbl: st:inlineReturnEndLbl;
+		inlineReturnTy: st:inlineReturnTy;
+	}
+
+	## Resets all per-function lowering fields to fresh empty state for an isolated function/thunk.
+	Function is resetFnState(){
+		restoreFnState(st: IrFnState());
 	}
 
 	## Resolves the 0-based tag index of [srcSem] inside union [targetSem], supporting

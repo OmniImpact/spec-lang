@@ -5,7 +5,7 @@ Class is IrClosureAndCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [IrBuilder, CallLowerer]],
+		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer]],
 		['base', 'compiler', 'ast', [ClassInfo, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
@@ -38,91 +38,23 @@ Class is IrClosureAndCallLowerer{
 		}
 
 		# Save outer method builder state
-		local IrFunction is savedFn: b:curFn;
-		local IrBlock is savedBlk: b:curBlk;
-		local Boolean is savedTerm: b:blkTerminated;
-		local Int is savedTmp: b:tmpCounter;
-		local Int is savedLbl: b:lblCounter;
-		local Map of String is savedSlots: b:localSlots;
-		local Map of IrType is savedTypes: b:localTypes;
-		local Map of Boolean is savedIsArc: b:localIsArc;
-		local Map of String is savedSpecTypes: b:localSpecTypes;
-		local Map of Boolean is savedBoxed: b:boxedLocals;
-		local Map of Boolean is savedCaptured: b:capturedNames;
-		local Map of String is savedLazyStateSlots: b:lazyLocalStateSlots;
-		local Map of Expression is savedLazyExprs: b:lazyLocalExprs;
-		local [String] is savedOwned: b:ownedSlots;
-		local [String] is savedScopeVars: b:scopeVarStack;
-		local [String] is savedScopeOldSlots: b:scopeOldSlotStack;
-		local [IrType] is savedScopeOldTypes: b:scopeOldTypeStack;
-		local [Boolean] is savedScopeOldArcs: b:scopeOldArcStack;
-		local [String] is savedScopeOldSpecs: b:scopeOldSpecTypeStack;
-		local [Boolean] is savedScopeOldBoxed: b:scopeOldBoxedStack;
-		local [String] is savedScopeOldLazyStates: b:scopeOldLazyStateStack;
-		local [Expression] is savedScopeOldLazyExprs: b:scopeOldLazyExprStack;
-		local [Int] is savedScopeMarks: b:scopeMarkStack;
-		local String is savedPoolMark: b:curPoolMark;
-		local Boolean is savedRetIsArc: b:curFnRetIsArc;
-		local SemType is savedRetSem: b:curFnRetSem;
-		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
-		local String is savedErrCallee: b:curFnErrHandlerCallee;
-		local String is savedErrSlot: b:curFnErrPushedSlot;
-		local Boolean is savedUsesDefer: b:curFnUsesDefer;
-		local Boolean is savedDeferExitRan: b:curFnDeferExitRan;
-		local String is savedInlineCatch: b:curInlineCatchLbl;
-		local String is savedInlineRetSlot: b:inlineReturnSlot;
-		local String is savedInlineRetEnd: b:inlineReturnEndLbl;
-		local IrType is savedInlineRetTy: b:inlineReturnTy;
+		local IrFnState is saved: b:saveFnState();
 
 		emitAnonFnBody(
-			fnName: fnName, envStructName: envStructName, srcFile: savedFn:sourceFile,
+			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
 			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
-			savedTypes: savedTypes, savedIsArc: savedIsArc, savedSpecTypes: savedSpecTypes, savedBoxed: savedBoxed
+			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSpecTypes: saved:localSpecTypes, savedBoxed: saved:boxedLocals
 		);
 		local String is destroyName: envStructName . '_destroy';
 		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
-				envStructName: envStructName, destroyName: destroyName, srcFile: savedFn:sourceFile,
-				captures: captures, savedIsArc: savedIsArc, savedBoxed: savedBoxed
+				envStructName: envStructName, destroyName: destroyName, srcFile: saved:curFn:sourceFile,
+				captures: captures, savedIsArc: saved:localIsArc, savedBoxed: saved:boxedLocals
 			);
 		}
 
 		# Restore outer method builder state
-		b:curFn: savedFn;
-		b:curBlk: savedBlk;
-		b:blkTerminated: savedTerm;
-		b:tmpCounter: savedTmp;
-		b:lblCounter: savedLbl;
-		b:localSlots: savedSlots;
-		b:localTypes: savedTypes;
-		b:localIsArc: savedIsArc;
-		b:localSpecTypes: savedSpecTypes;
-		b:boxedLocals: savedBoxed;
-		b:capturedNames: savedCaptured;
-		b:lazyLocalStateSlots: savedLazyStateSlots;
-		b:lazyLocalExprs: savedLazyExprs;
-		b:ownedSlots: savedOwned;
-		b:scopeVarStack: savedScopeVars;
-		b:scopeOldSlotStack: savedScopeOldSlots;
-		b:scopeOldTypeStack: savedScopeOldTypes;
-		b:scopeOldArcStack: savedScopeOldArcs;
-		b:scopeOldSpecTypeStack: savedScopeOldSpecs;
-		b:scopeOldBoxedStack: savedScopeOldBoxed;
-		b:scopeOldLazyStateStack: savedScopeOldLazyStates;
-		b:scopeOldLazyExprStack: savedScopeOldLazyExprs;
-		b:scopeMarkStack: savedScopeMarks;
-		b:curPoolMark: savedPoolMark;
-		b:curFnRetIsArc: savedRetIsArc;
-		b:curFnRetSem: savedRetSem;
-		b:localSemTypes: savedLocalSemTypes;
-		b:curFnErrHandlerCallee: savedErrCallee;
-		b:curFnErrPushedSlot: savedErrSlot;
-		b:curFnUsesDefer: savedUsesDefer;
-		b:curFnDeferExitRan: savedDeferExitRan;
-		b:curInlineCatchLbl: savedInlineCatch;
-		b:inlineReturnSlot: savedInlineRetSlot;
-		b:inlineReturnEndLbl: savedInlineRetEnd;
-		b:inlineReturnTy: savedInlineRetTy;
+		b:restoreFnState(st: saved);
 
 		return emitAnonClosureAlloc(
 			fnName: fnName, envStructName: envStructName, destroyName: destroyName,
@@ -136,11 +68,8 @@ Class is IrClosureAndCallLowerer{
 	local Function is ensureBoundSelfHelpers(){
 		if { b:emittedBoundSelfHelpers } then { return; }
 		b:emittedBoundSelfHelpers: true;
-		local IrFunction is savedFn: b:curFn;
-		local IrBlock is savedBlk: b:curBlk;
-		local Boolean is savedTerm: b:blkTerminated;
-		local Int is savedTmp: b:tmpCounter;
-		local Int is savedLbl: b:lblCounter;
+		local IrFnState is saved: b:saveFnState();
+		b:resetFnState();
 
 		local IrFunction is dFn: (name: '__bound_self_destroy', retType: IrType:Void);
 		dFn:addParam(name: '%env', ty: IrType:Ptr);
@@ -180,11 +109,7 @@ Class is IrClosureAndCallLowerer{
 		b:mod:addFunction(fn: vFn);
 		b:mod:addVisitEntry(destroyFn: '__bound_self_destroy', visitFn: '__bound_self_visit');
 
-		b:curFn: savedFn;
-		b:curBlk: savedBlk;
-		b:blkTerminated: savedTerm;
-		b:tmpCounter: savedTmp;
-		b:lblCounter: savedLbl;
+		b:restoreFnState(st: saved);
 	}
 
 	## Appends omitted trailing default parameter values into [callArgTypes] / [callArgVals].
@@ -226,71 +151,17 @@ Class is IrClosureAndCallLowerer{
 
 	## Runs [emitBody] inside a clean isolated thunk [IrFunction] context, restoring outer builder state.
 	local Function is emitInIsolatedThunk(IrFunction is tFn, Function is emitBody){
-		local IrFunction is savedFn: b:curFn;
-		local IrBlock is savedBlk: b:curBlk;
-		local Boolean is savedTerm: b:blkTerminated;
-		local Int is savedTmp: b:tmpCounter;
-		local Int is savedLbl: b:lblCounter;
-		local Map of String is savedSlots: b:localSlots;
-		local Map of IrType is savedTypes: b:localTypes;
-		local Map of Boolean is savedIsArc: b:localIsArc;
-		local Map of String is savedSpecTypes: b:localSpecTypes;
-		local Map of SemType is savedLocalSemTypes: b:localSemTypes;
-		local [String] is savedOwned: b:ownedSlots;
-		local String is savedPoolMark: b:curPoolMark;
-		local String is savedErrCallee: b:curFnErrHandlerCallee;
-		local String is savedErrSlot: b:curFnErrPushedSlot;
-		local Boolean is savedUsesDefer: b:curFnUsesDefer;
-		local Boolean is savedDeferExitRan: b:curFnDeferExitRan;
-		local String is savedInlineCatch: b:curInlineCatchLbl;
-		local String is savedInlineRetSlot: b:inlineReturnSlot;
-		local String is savedInlineRetEnd: b:inlineReturnEndLbl;
-		local IrType is savedInlineRetTy: b:inlineReturnTy;
+		local IrFnState is saved: b:saveFnState();
+		b:resetFnState();
 
 		local IrBlock is entryBlk: tFn:addBlock(label: 'entry');
 		b:curFn: tFn;
 		b:switchBlock(blk: entryBlk);
-		b:tmpCounter: 0;
-		b:lblCounter: 0;
-		b:localSlots: Map();
-		b:localTypes: Map();
-		b:localIsArc: Map();
-		b:localSpecTypes: Map();
-		b:localSemTypes: Map();
-		b:ownedSlots: [];
-		b:curPoolMark: '';
-		b:curFnErrHandlerCallee: '';
-		b:curFnErrPushedSlot: '';
-		b:curFnUsesDefer: false;
-		b:curFnDeferExitRan: false;
-		b:curInlineCatchLbl: '';
-		b:inlineReturnSlot: '';
-		b:inlineReturnEndLbl: '';
-		b:inlineReturnTy: IrType:Void;
 
 		emitBody();
 		b:mod:addFunction(fn: tFn);
 
-		b:curFn: savedFn;
-		b:curBlk: savedBlk;
-		b:blkTerminated: savedTerm;
-		b:tmpCounter: savedTmp;
-		b:lblCounter: savedLbl;
-		b:localSlots: savedSlots;
-		b:localTypes: savedTypes;
-		b:localIsArc: savedIsArc;
-		b:localSpecTypes: savedSpecTypes;
-		b:localSemTypes: savedLocalSemTypes;
-		b:ownedSlots: savedOwned;
-		b:curPoolMark: savedPoolMark;
-		b:curFnErrHandlerCallee: savedErrCallee;
-		b:curFnErrPushedSlot: savedErrSlot;
-		b:curFnUsesDefer: savedUsesDefer;
-		b:curFnDeferExitRan: savedDeferExitRan;
-		b:curInlineCatchLbl: savedInlineCatch;
-		b:inlineReturnSlot: savedInlineRetSlot;
-		b:inlineReturnEndLbl: savedInlineRetEnd;
-		b:inlineReturnTy: savedInlineRetTy;
+		b:restoreFnState(st: saved);
 	}
 
 	## Emits a cached forwarding thunk for a held method reference or a bound instance method
