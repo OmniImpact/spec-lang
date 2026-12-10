@@ -1833,9 +1833,6 @@ Class of Node is TextView{
 			if { defaultContextMenu } then {
 				local Boolean is hasSel: hasNonEmptySelection();
 				local Boolean is writable: !readOnly:current();
-				local Function is rcb: onClipboardRead;
-				local String is clip: rcb();
-				if { clip == '' } then { clip: clipboardText; }
 				MenuContext:openEditShared(
 					x: pe:x,
 					y: pe:y,
@@ -1845,7 +1842,7 @@ Class of Node is TextView{
 					onSelectAll: local Function(){ selectAll(); },
 					canCut: hasSel && writable,
 					canCopy: hasSel,
-					canPaste: writable && clip != '',
+					canPaste: writable && hasClipboardText(),
 					canSelectAll: rawLines:length() > 1 || (rawLines:length() == 1 && rawLines:get(index: 0):length() > 0)
 				);
 			} else {

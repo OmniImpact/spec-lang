@@ -115,13 +115,17 @@ Class is SuitApp{
 		Window():setPhysicalDpi(enabled: Bundle():physicalPixelDimensions());
 		compositor: LayerCompositor();
 		inputQueue: InputQueue();
-		stateLock: SpinLock:init();
+		stateLock: SpinLock();
 		onInput: local Function(InputEvent is ev){
 			dispatchRootInput(ev: ev);
 		};
 		onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
 			renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
 		};
+	}
+
+	## Binds [SuitClipboard:shared] so text widgets route OS clipboard reads and writes through this app.
+	Function is bindClipboard(){
 		local SuitApp is selfRef: :;
 		local SuitClipboard is clip: SuitClipboard:shared;
 		clip:osWrite: local Function(String is txt){
@@ -130,6 +134,18 @@ Class is SuitApp{
 		clip:osRead: local Function of String(){
 			return selfRef:getClipboard();
 		};
+	}
+
+	## Unbinds [SuitClipboard:shared] back to no-op callbacks when this app is no longer active.
+	Function is unbindClipboard(){
+		local SuitClipboard is clip: SuitClipboard:shared;
+		clip:osWrite: local Function(String is _txt){};
+		clip:osRead: local Function of String(){ return ''; };
+	}
+
+	## Pops the next queued OS clipboard write if one is pending, otherwise returns [default].
+	Function of String is pollClipboardWrite(String is default: '__CLIP_NONE__'){
+		return clipWriteCh:pop(default: default);
 	}
 
 	## Marks the current input event as consumed by an application-level `onInput` handler
@@ -404,12 +420,12 @@ Class is SuitApp{
 
 	## Returns the current OS clipboard text from the window thread without locking.
 	Function of String is getClipboard(){
-		if { !isRunning() } then { return ''; }
-		if { hasActiveWin && Thread:currentId() == windowThreadId } then {
+		if { !isRunning() || !hasActiveWin } then { return ''; }
+		if { Thread:currentId() == windowThreadId } then {
 			return activeWin:getClipboard();
 		}
 		clipReqCh:push(item: true);
-		while { isRunning() } {
+		while { isRunning() && hasActiveWin } {
 			local String is got: clipRespCh:pop(default: '__CLIP_NONE__');
 			if { got != '__CLIP_NONE__' } then { return got; }
 			Time:sleepMs(ms: 1);
@@ -483,10 +499,10 @@ Class is SuitApp{
 			dlg:poll();
 			di: di + 1;
 		}
-		local String is clipW: clipWriteCh:pop(default: '__CLIP_NONE__');
+		local String is clipW: pollClipboardWrite(default: '__CLIP_NONE__');
 		while { clipW != '__CLIP_NONE__' } {
 			win:setClipboard(text: clipW);
-			clipW: clipWriteCh:pop(default: '__CLIP_NONE__');
+			clipW: pollClipboardWrite(default: '__CLIP_NONE__');
 		}
 		if { clipReqCh:pop(default: false) } then {
 			clipRespCh:push(item: win:getClipboard());
@@ -557,6 +573,7 @@ Class is SuitApp{
 		windowThreadId: Thread:currentId();
 		activeWin: win;
 		hasActiveWin: true;
+		bindClipboard();
 		configureInitialWindow(win: win);
 
 		if { hasMenuBar && win:supportsOsMenuBar() } then {
@@ -646,6 +663,7 @@ Class is SuitApp{
 		compositor:dispose();
 		hasActiveWin: false;
 		windowThreadId: 0;
+		unbindClipboard();
 		win:close();
 		teardownActiveView();
 	}
