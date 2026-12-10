@@ -18,6 +18,7 @@ Class is IrModule{
 	[String] is globalInits: [];
 	[String] is visitDestroyFns: [];
 	[String] is visitFns: [];
+	[Int] is rttiPairStrIds: [];
 	String is entryFunction: '';
 
 	replace Function is init(){
@@ -26,6 +27,11 @@ Class is IrModule{
 	Function is addVisitEntry(String is destroyFn, String is visitFn){
 		visitDestroyFns:push(item: destroyFn);
 		visitFns:push(item: visitFn);
+	}
+
+	Function is addRttiPair(Int is actualStrId, Int is targetStrId){
+		rttiPairStrIds:push(item: actualStrId);
+		rttiPairStrIds:push(item: targetStrId);
 	}
 
 	Function is addGlobal(String is name, IrType is ty, String is initVal){

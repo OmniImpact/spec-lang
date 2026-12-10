@@ -562,6 +562,20 @@ void spec_panic_cast(const char* actual, const char* target) {
     exit(1);
 }
 
+bool spec_rt_is_subclass_of(const char* actual, const char* target, const char* const* pairs, long long pair_count) {
+    if (!actual || !target) return false;
+    if (actual == target || strcmp(actual, target) == 0) return true;
+    if (strcmp(target, "Any") == 0 || strcmp(target, "Stringable") == 0) return true;
+    for (long long i = 0; i < pair_count; i++) {
+        const char* a = pairs[i * 2];
+        if (a == actual || strcmp(a, actual) == 0) {
+            const char* t = pairs[i * 2 + 1];
+            if (t == target || strcmp(t, target) == 0) return true;
+        }
+    }
+    return false;
+}
+
 void spec_panic_byte_range(long long v) {
     fprintf(stderr, "[Spec Runtime Panic] Byte cast out of range: %lld (must be 0..255)\n", v);
     spec_print_backtrace();

@@ -236,7 +236,9 @@ Class is LlvmEmitter{
 		out:add(item: emitVisitRegistry(mod: mod));
 
 		heldEntryItems:add(item: "{{heldEntryType}} zeroinitializer");
-		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n\n");
+		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n");
+		out:add(item: emitRttiPairsRegistry(mod: mod));
+		out:add(item: "\n");
 
 		range 0 mod:stringLiterals:length() { (Int is li)
 			out:add(item: instEm:emitCStrGlobal(sym: "@.str.{{li}}", val: mod:stringLiterals:get(index: li), linkage: strLink));
@@ -281,13 +283,25 @@ Class is LlvmEmitter{
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
 		out:add(item: "@spec_class_registry = external constant i8\n@spec_held_registry = external constant i8\n"
-			. "@spec_visit_registry = external constant i8\ndeclare i32 @spec_class_registry_count()\n"
-			. "declare i32 @spec_visit_registry_count()\n");
+			. "@spec_visit_registry = external constant i8\n@__spec_rtti_pairs = external constant i8\n"
+			. "declare i32 @spec_class_registry_count()\ndeclare i32 @spec_visit_registry_count()\n");
 		range 0 mod:stringLiterals:length() { (Int is eli)
 			out:add(item: "@.str.{{eli}} = external hidden unnamed_addr constant i8\n@.str.cache.{{eli}} = external hidden global ptr\n");
 		}
 		out:add(item: "\n");
 		return out:join(separator: '');
+	}
+
+	local Function of String is emitRttiPairsRegistry(IrModule is mod){
+		local Int is n: mod:rttiPairStrIds:length();
+		if { n == 0 } then {
+			return "@__spec_rtti_pairs = constant [2 x ptr] zeroinitializer\n";
+		}
+		local Array of String is items: Array();
+		range 0 n { (Int is ri)
+			items:add(item: "ptr @.str.{{mod:rttiPairStrIds:get(index: ri)}}");
+		}
+		return "@__spec_rtti_pairs = constant [{{n}} x ptr] [{{items:join(separator: ', ')}}]\n";
 	}
 
 	local Function of String is emitVisitRegistry(IrModule is mod){

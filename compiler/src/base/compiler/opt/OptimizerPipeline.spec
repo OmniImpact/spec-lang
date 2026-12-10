@@ -9,7 +9,7 @@ Class is OptimizerPipeline{
 		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'opt', [
 			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
-			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
+			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, AllocaPromoPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'struct', Array]
@@ -17,7 +17,7 @@ Class is OptimizerPipeline{
 
 	[SpecOptimizer] is passes: [];
 
-	replace Function is init(Boolean is assumeSimd: false){
+	replace Function is init(Boolean is assumeSimd: false, Boolean is debugMode: false){
 		local ConstantFoldPass is foldPass: ();
 		if { assumeSimd } then {
 			foldPass:foldSimdTrue: true;
@@ -35,6 +35,7 @@ Class is OptimizerPipeline{
 			ConcatFusionPass(),
 			ArcBorrowPass(passOrder: 33, passName: 'arc-borrow-cleanup'),
 			PoolElisionPass(passOrder: 34, passName: 'pool-elision-cleanup'),
+			AllocaPromoPass(preserveDebugVars: debugMode),
 			InlineHintPass()
 		];
 		times defaults:length() { (Int is i)

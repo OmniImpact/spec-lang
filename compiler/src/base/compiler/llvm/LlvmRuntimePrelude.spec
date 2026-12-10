@@ -924,6 +924,7 @@ define internal ptr @spec_to_string_float(double %v) nounwind {
 declare void @spec_panic(ptr) noreturn nounwind
 declare void @spec_panic_byte_range(i64) noreturn nounwind
 declare void @spec_panic_cast(ptr, ptr) noreturn nounwind
+declare i1 @spec_rt_is_subclass_of(ptr, ptr, ptr, i64) nounwind readonly
 declare i32 @strcmp(ptr nocapture readonly, ptr nocapture readonly) nounwind willreturn memory(read)
 declare i64 @strlen(ptr nocapture readonly) nounwind willreturn memory(read)
 declare noalias ptr @malloc(i64) nounwind willreturn allockind("alloc,uninitialized") allocsize(0)
@@ -1522,7 +1523,7 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 			'spec_rt_closure_new', 'spec_rt_closure_new_arity', 'spec_rt_check_closure_arity',
 			'spec_rt_box_new', 'spec_rt_box_get', 'spec_rt_box_set',
 			'spec_string_intern', 'spec_to_string_float', 'spec_to_string_bool',
-			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast',
+			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast', 'spec_rt_is_subclass_of',
 			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
 			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
 			'spec_time_monotonic_ns', 'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',

@@ -507,84 +507,8 @@ Class is IrClassHelperBuilder{
 	}
 
 	local Function is buildIsSubclassOfHelper([ClassInfo] is allClasses){
-		# spec_is_subclass_of(ptr %actual, ptr %target) -> i1
-		local IrFunction is subFn: (name: 'spec_is_subclass_of', retType: IrType:I1);
-		subFn:addParam(name: '%actual', ty: IrType:Ptr);
-		subFn:addParam(name: '%target', ty: IrType:Ptr);
-		local IrBlock is entry: subFn:addBlock(label: 'entry');
-		b:curFn: subFn;
-		b:switchBlock(blk: entry);
-		b:tmpCounter: 0;
-		b:lblCounter: 0;
-		b:curPoolMark: '';
-
-		local String is aNull: b:nextTmp();
-		b:emit(inst: IrInst:Cmp(dst: aNull, op: '==', lhs: '%actual', rhs: 'null', ty: IrType:Ptr));
-		local String is tNull: b:nextTmp();
-		b:emit(inst: IrInst:Cmp(dst: tNull, op: '==', lhs: '%target', rhs: 'null', ty: IrType:Ptr));
-		local String is eitherNull: b:nextTmp();
-		b:emit(inst: IrInst:BinOp(dst: eitherNull, op: '|', lhs: aNull, rhs: tNull, ty: IrType:I1));
-		local String is retFalseLbl: b:nextLabel(prefix: 'rtti_false');
-		local String is nonNullLbl: b:nextLabel(prefix: 'rtti_nn');
-		b:terminate(inst: IrInst:CondBr(cond: eitherNull, thenLabel: retFalseLbl, elseLabel: nonNullLbl));
-
-		local IrBlock is nnBlk: subFn:addBlock(label: nonNullLbl);
-		b:switchBlock(blk: nnBlk);
-		local String is retTrueLbl: b:nextLabel(prefix: 'rtti_true');
-		local String is eqSelf: b:nextTmp();
-		b:emit(inst: IrInst:IrCall(
-			dst: eqSelf, hasDst: true, retType: IrType:I1,
-			callee: '__spec_cstr_eq', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%actual', '%target']
-		));
-		local String is chkAnyLbl: b:nextLabel(prefix: 'rtti_any');
-		b:terminate(inst: IrInst:CondBr(cond: eqSelf, thenLabel: retTrueLbl, elseLabel: chkAnyLbl));
-
-		local IrBlock is anyBlk: subFn:addBlock(label: chkAnyLbl);
-		b:switchBlock(blk: anyBlk);
-		local Int is anyStrId: b:mod:internStringLiteral(value: 'Any');
-		local String is anyPtr: b:nextTmp();
-		b:emit(inst: IrInst:GlobalAddr(dst: anyPtr, globalName: ".str.{{anyStrId}}"));
-		local String is eqAny: b:nextTmp();
-		b:emit(inst: IrInst:IrCall(
-			dst: eqAny, hasDst: true, retType: IrType:I1,
-			callee: '__spec_cstr_eq', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%target', anyPtr]
-		));
-		local String is chkStrLbl: b:nextLabel(prefix: 'rtti_str');
-		b:terminate(inst: IrInst:CondBr(cond: eqAny, thenLabel: retTrueLbl, elseLabel: chkStrLbl));
-
-		local IrBlock is strBlk: subFn:addBlock(label: chkStrLbl);
-		b:switchBlock(blk: strBlk);
-		local Int is strStrId: b:mod:internStringLiteral(value: 'Stringable');
-		local String is strPtr: b:nextTmp();
-		b:emit(inst: IrInst:GlobalAddr(dst: strPtr, globalName: ".str.{{strStrId}}"));
-		local String is eqStr: b:nextTmp();
-		b:emit(inst: IrInst:IrCall(
-			dst: eqStr, hasDst: true, retType: IrType:I1,
-			callee: '__spec_cstr_eq', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%target', strPtr]
-		));
-		local String is nextChkLbl: b:nextLabel(prefix: 'rtti_cls');
-		b:terminate(inst: IrInst:CondBr(cond: eqStr, thenLabel: retTrueLbl, elseLabel: nextChkLbl));
-
-		local IrBlock is curChkBlk: subFn:addBlock(label: nextChkLbl);
-		b:switchBlock(blk: curChkBlk);
-		emitRttiClassAncestorChecks(subFn: subFn, allClasses: allClasses, retTrueLbl: retTrueLbl);
-		b:terminate(inst: IrInst:Br(target: retFalseLbl));
-
-		local IrBlock is trueBlk: subFn:addBlock(label: retTrueLbl);
-		b:switchBlock(blk: trueBlk);
-		local String is tVal: b:nextTmp();
-		b:emit(inst: IrInst:ConstBool(dst: tVal, value: true));
-		b:terminate(inst: IrInst:Ret(hasVal: true, val: tVal, ty: IrType:I1));
-
-		local IrBlock is falseBlk: subFn:addBlock(label: retFalseLbl);
-		b:switchBlock(blk: falseBlk);
-		local String is fVal: b:nextTmp();
-		b:emit(inst: IrInst:ConstBool(dst: fVal, value: false));
-		b:terminate(inst: IrInst:Ret(hasVal: true, val: fVal, ty: IrType:I1));
-		b:mod:addFunction(fn: subFn);
-	}
-
-	local Function is emitRttiClassAncestorChecks(IrFunction is subFn, [ClassInfo] is allClasses, String is retTrueLbl){
+		# Register all (class, ancestor) string-id pairs into @__spec_rtti_pairs
+		local Int is pairCount: 0;
 		times allClasses:length() { (Int is ci)
 			local ClassInfo is cls: allClasses:get(index: ci);
 			if { b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 } then { return; }
@@ -598,39 +522,37 @@ Class is IrClassHelperBuilder{
 			}
 			if { ancs:length() == 0 } then { return; }
 			local Int is qnId: b:mod:internStringLiteral(value: cls:qualifiedName());
-			local String is qnPtr: b:nextTmp();
-			b:emit(inst: IrInst:GlobalAddr(dst: qnPtr, globalName: ".str.{{qnId}}"));
-			local String is eqCls: b:nextTmp();
-			b:emit(inst: IrInst:IrCall(
-				dst: eqCls, hasDst: true, retType: IrType:I1,
-				callee: '__spec_cstr_eq', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%actual', qnPtr]
-			));
-			local String is matchClsLbl: b:nextLabel(prefix: 'rtti_m');
-			local String is skipClsLbl: b:nextLabel(prefix: 'rtti_n');
-			b:terminate(inst: IrInst:CondBr(cond: eqCls, thenLabel: matchClsLbl, elseLabel: skipClsLbl));
-
-			local IrBlock is mBlk: subFn:addBlock(label: matchClsLbl);
-			b:switchBlock(blk: mBlk);
 			times ancs:length() { (Int is ai)
-				local String is aname: ancs:get(index: ai, default: '');
-				local Int is aId: b:mod:internStringLiteral(value: aname);
-				local String is aPtr: b:nextTmp();
-				b:emit(inst: IrInst:GlobalAddr(dst: aPtr, globalName: ".str.{{aId}}"));
-				local String is eqAnc: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(
-					dst: eqAnc, hasDst: true, retType: IrType:I1,
-					callee: '__spec_cstr_eq', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%target', aPtr]
-				));
-				local String is nextAncLbl: b:nextLabel(prefix: 'rtti_a');
-				b:terminate(inst: IrInst:CondBr(cond: eqAnc, thenLabel: retTrueLbl, elseLabel: nextAncLbl));
-				local IrBlock is aBlk: subFn:addBlock(label: nextAncLbl);
-				b:switchBlock(blk: aBlk);
+				local Int is aId: b:mod:internStringLiteral(value: ancs:get(index: ai, default: ''));
+				b:mod:addRttiPair(actualStrId: qnId, targetStrId: aId);
+				pairCount++;
 			}
-			b:terminate(inst: IrInst:Br(target: skipClsLbl));
-
-			local IrBlock is curChkBlk: subFn:addBlock(label: skipClsLbl);
-			b:switchBlock(blk: curChkBlk);
 		}
+
+		# spec_is_subclass_of(ptr %actual, ptr %target) -> i1
+		local IrFunction is subFn: (name: 'spec_is_subclass_of', retType: IrType:I1);
+		subFn:addParam(name: '%actual', ty: IrType:Ptr);
+		subFn:addParam(name: '%target', ty: IrType:Ptr);
+		local IrBlock is entry: subFn:addBlock(label: 'entry');
+		b:curFn: subFn;
+		b:switchBlock(blk: entry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		b:curPoolMark: '';
+
+		local String is tblPtr: b:nextTmp();
+		b:emit(inst: IrInst:GlobalAddr(dst: tblPtr, globalName: '__spec_rtti_pairs'));
+		local String is cntReg: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: cntReg, value: pairCount));
+		local String is res: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(
+			dst: res, hasDst: true, retType: IrType:I1,
+			callee: 'spec_rt_is_subclass_of',
+			argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
+			args: ['%actual', '%target', tblPtr, cntReg]
+		));
+		b:terminate(inst: IrInst:Ret(hasVal: true, val: res, ty: IrType:I1));
+		b:mod:addFunction(fn: subFn);
 	}
 
 	local Function is buildCastCheckHelper(Int is nullScalarStrId){

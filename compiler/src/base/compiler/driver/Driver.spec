@@ -498,10 +498,10 @@ Class is Driver{
 		if { exitCode != 0 } then { Process:exit(status: exitCode); }
 	}
 
-	local Function is runIrOptimization(Map of String is args, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
+	local Function is runIrOptimization(Map of String is args, Boolean is debugMode, Boolean is nativeCpu, IrModule is irMod, CompilationReport is report){
 		local Int is optT0: Process:clockMs();
 		if { !args:has(key: 'no-opt') } then {
-			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu);
+			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu, debugMode: debugMode);
 			optPipe:run(mod: irMod);
 			local Int is optMs: Process:clockMs() - optT0;
 			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
@@ -535,7 +535,7 @@ Class is Driver{
 		}
 
 		# 4. IR optimization passes.
-		runIrOptimization(args: args, nativeCpu: nativeCpu, irMod: irMod, report: report);
+		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: irMod, report: report);
 
 		# 5. LLVM IR emission.
 		local Int is emitT0: Process:clockMs();

@@ -150,4 +150,62 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local String is fnBody: tail:substring(start: 0, end: fnEnd);
 		Assert:isTrue(fnBody:contains(needle: 'load i1, ptr'));
 	}
+
+	Function is testRttiSubclassUsesTableLookup(){
+		local String is src: "Class is RttiBase{\n}\nClass of RttiBase is RttiChild{\n}\n";
+		local Lexer is lex: (source: src);
+		local Parser is parser: (tokens: lex:tokenize());
+		local ProgramNode is prog: parser:parseProgram();
+		Assert:areEqualInt(0, parser:errors:length());
+
+		local TypeChecker is tc: ();
+		local [TypeError] is errs: tc:checkProgram(program: prog);
+		Assert:areEqualInt(0, errs:length());
+
+		local IrBuilder is builder: ();
+		local IrModule is mod: builder:buildProgram(program: prog, entryClass: '');
+		local LlvmEmitter is emitter: ();
+		local String is ll: emitter:emitModule(mod: mod);
+
+		Assert:isTrue(ll:contains(needle: '@__spec_rtti_pairs = private constant ['));
+		local Int is fnStart: ll:indexOf(search: 'define i1 @spec_is_subclass_of(');
+		Assert:isTrue(fnStart >= 0);
+		local String is tail: ll:substring(start: fnStart, end: ll:length());
+		local Int is fnEnd: tail:indexOf(search: "\n}\n");
+		local String is fnBody: tail:substring(start: 0, end: fnEnd);
+		Assert:isTrue(fnBody:contains(needle: '@spec_rt_is_subclass_of('));
+		Assert:isFalse(fnBody:contains(needle: '@strcmp('));
+	}
+
+	Function is testAllocaPromoPassReleaseAndDebug(){
+		local String is src: "Class is PromoSample{\n\tFunction of Int is addOne(Int is x){\n\t\tlocal Int is y: x + 1;\n\t\treturn y;\n\t}\n}\n";
+		local Lexer is lex: (source: src);
+		local Parser is parser: (tokens: lex:tokenize());
+		local ProgramNode is prog: parser:parseProgram();
+		Assert:areEqualInt(0, parser:errors:length());
+
+		local TypeChecker is tc: ();
+		local [TypeError] is errs: tc:checkProgram(program: prog);
+		Assert:areEqualInt(0, errs:length());
+
+		# Release mode (debugMode: false): single-store param/local allocas are promoted away
+		local IrModule is relMod: IrBuilder():buildProgram(program: prog, entryClass: '');
+		OptimizerPipeline(debugMode: false):run(mod: relMod);
+		local String is relLl: LlvmEmitter():emitModule(mod: relMod);
+		local Int is relStart: relLl:indexOf(search: 'define i64 @PromoSample_addOne(');
+		Assert:isTrue(relStart >= 0);
+		local String is relTail: relLl:substring(start: relStart, end: relLl:length());
+		local String is relBody: relTail:substring(start: 0, end: relTail:indexOf(search: "\n}\n"));
+		Assert:isFalse(relBody:contains(needle: 'alloca i64'));
+
+		# Debug mode (debugMode: true): user debugVar allocas are preserved for @llvm.dbg.declare
+		local IrModule is dbgMod: IrBuilder():buildProgram(program: prog, entryClass: '');
+		OptimizerPipeline(debugMode: true):run(mod: dbgMod);
+		local String is dbgLl: LlvmEmitter():emitModule(mod: dbgMod);
+		local Int is dbgStart: dbgLl:indexOf(search: 'define i64 @PromoSample_addOne(');
+		Assert:isTrue(dbgStart >= 0);
+		local String is dbgTail: dbgLl:substring(start: dbgStart, end: dbgLl:length());
+		local String is dbgBody: dbgTail:substring(start: 0, end: dbgTail:indexOf(search: "\n}\n"));
+		Assert:isTrue(dbgBody:contains(needle: 'alloca i64'));
+	}
 }
