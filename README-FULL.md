@@ -31,7 +31,7 @@ compares to the languages it draws on.
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
 - **Ultra-Lean Compiler**: The entire grammar is the nine-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
-- **Userland Implementation**: Rich language features live in the standard library (`stdlib/src/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`).
+- **Userland Implementation**: Rich language features live in the standard library (`stdlib/src/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`, `ThreadPool`, `ParallelMapper`, `ServiceWorker`).
 - **Plugin-Based OOP Model**: Even Spec's standard object-oriented rules are not hardcoded into the core compiler. The compiler provides `Any`, inheritance mechanics, and `ICompilerPlugin` hooks; the sibling statically linked `specobj` plugin (`plugins/specobj/`) registers and enforces `Object`, `Class`, `Partial`, `Interface`, and `Enum` (interface purity, abstract method enforcement, instantiation rules, and enum desugaring). Projects can add or swap object-model extensions statically via `"plugins"` (and `"includeDefaultPlugins"`) in `specbuild` manifests.
 - **No Magic**: Language abstractions are not compiler special cases; they can be inspected, extended, or replaced using ordinary Spec code.
 
@@ -176,6 +176,31 @@ replace [[String]] is using: [
   # First-class bound method and constructor factory references
   local Function(InputEvent) is handler: vm:onAppInput;
   local Function of Point(Int, Int) is makePoint: Point:init;
+  ```
+
+- **Language-Level Thread-Safe Types (`<<T>>`, `>>T<<`, `|Scalar|`)**: Thread safety is built directly into the type system with zero wrapper boilerplate:
+  - `<<T>>` marks a reference deeply read-only; field reads and collection indexing recursively propagate `<<...>>`, and calling any mutating method fails at compile time.
+  - `>>T<<` declares a thread-safe buffered FIFO queue (`push`, `pop`, `take`, `drain`, `close`, `isClosed`, `isEmpty`, `length`), constructible via shorthand `()` and supporting bound method references (`q:push`, `q:close`).
+  - `|Scalar|` declares a lock-free atomic scalar cell (`get`, `set`, `add`, `sub`, `cas`) backed by inline LLVM atomic instructions.
+  ```spec
+  local <<Config>> is cfg: Config(label: 'build', workers: 4);
+  local >>String<< is events: ();
+  local |Int| is completed: 0;
+  ```
+
+- **Isolated, Thread-Safe Anonymous Classes**: Inline anonymous classes (`Class of Parent { (Type is field: outerExpr, ...) member* }`) are self-contained instances that cannot implicitly reach into outer scope. Any state passed through the optional header must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ParallelMapper:map`:
+  ```spec
+  local Task of Int is t: scope:spawn(
+  	priority: ThreadPriority:HIGH,
+  	worker: Class of TaskWorker of Int {
+  		(<<Config>> is cfg: cfg, >>String<< is out: events, |Int| is done: completed)
+  		replace Function of Int is run(){
+  			out:push(item: cfg:label);
+  			done:add(delta: 1);
+  			return cfg:workers * 2;
+  		}
+  	}
+  );
   ```
 
 - **Tagged Union Enums (Algebraic Data Types)**: Enums support payload-carrying variants as well as plain enumeration members. Every enum desugars to the class model — value variants become held members holding shared instances; payload variants become nested subclasses with real payload fields:
@@ -420,8 +445,8 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll`) and scalar OS P
 | **Error handling** | Required defaults, callback pairs, `Result[T, E]`, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
 | **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
 | **Conditionals** | `if { ... } then { ... } else if { ... } then { ... } else { ... }`, `unless`, `try { ... } guard { ... }`, `match val when [ ... ]`, and `match [ ... ]` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
-| **Concurrency** | Structured concurrency via `ThreadScope:open` + `Task` over pthreads; unified shared mutable closure captures (`Box`); `Parallel:run`, `Parallel:sync`/`syncWith` (striped mutexes); async `File`/`Time`/`Http`; atomics | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
-| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, and `speclsp`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
+| **Concurrency** | Language-level thread-safe types (`<<T>>` deep read-only with structural purity checks, `>>T<<` FIFO queues, `\|Scalar\|` lock-free atomics) + isolated anonymous classes (`TaskWorker`, `ServiceWorker`, `ItemMapper`, `ItemVisitor`); structured lifetimes via `ThreadScope:open` + `Task` + `ThreadPool` + `ParallelMapper` + `ThreadPriority`; compile-time scope-escape and mutable-capture rejection; async `File`/`Time`/`Http` | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
+| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, and `spectoolkit`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |
 
 Spec's distinguishing ground: the override discipline (`replace`/`merge`), never-null

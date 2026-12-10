@@ -214,7 +214,7 @@ Call `pollOnce(timeoutMs: 0)` from your UI or event loop to drain coalesced even
 <!-- @end -->
 
 <!-- @before base:sys:Thread:mutexCreate -->
-Creates an OS mutex handle, acquires/releases it with `mutexLock` / `mutexUnlock`, and frees it with `mutexDestroy`. For structured user concurrency, prefer [ThreadScope], [Task], [Channel], and [Shared].
+Creates an OS mutex handle, acquires/releases it with `mutexLock` / `mutexUnlock`, and frees it with `mutexDestroy`. For structured user concurrency, prefer [ThreadScope], [Task], [ThreadPool], `<<T>>`, `>>T<<`, and `|Scalar|`.
 <!-- @after base:sys:Thread:mutexCreate -->
 ```spec
 local Thread is th: Thread();
@@ -432,7 +432,7 @@ lk:unlock();
 ```
 
 <!-- @before base:sys:Parallel -->
-`Parallel` provides low-level parallel loop execution (`run`, `runScoped`) across worker threads and `sync(...)` barriers; higher-level code should usually prefer `base:sys:thread:ParallelBatch`.
+`Parallel` provides low-level parallel loop execution (`run`, `runScoped`) across worker threads and `sync(...)` barriers; higher-level code should usually prefer `base:sys:thread:ThreadPool` and `base:sys:thread:ParallelMapper`.
 <!-- @after base:sys:Parallel -->
 ```spec
 Parallel:runScoped(threads: 4, iterations: 16, worker: local Function(Int is i){

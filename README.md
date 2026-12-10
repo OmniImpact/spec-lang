@@ -12,7 +12,8 @@
 - **First-Class Functions & Method References**: `Function` types carry full parameter and return signatures (`Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, and compile-time call checking. Instance methods (`vm:onAppInput`), self methods (`handleClick`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values with bind-time vtable resolution.
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
-- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`ThreadScope`, `Task`, `Parallel`), reactive signals (`base:signal`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
+- **Thread-Safe Concurrency by Design**: Three language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, and lock-free atomic scalars `|Scalar|` — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ParallelMapper`, `ServiceWorker`).
+- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
 
 ---
 
@@ -81,6 +82,34 @@ repeat 3 {
 local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
 ```
 
+### Thread-Safe Concurrency & Isolated Anonymous Classes
+
+```spec
+local <<Config>> is cfg: Config(label: 'compile', factor: 6);
+local >>String<< is logs: ();
+local |Int| is hits: 0;
+
+ThreadScope:open(
+	onError: local Function of Boolean(SpecError is err){ return false; },
+	body: { (ThreadScope is scope)
+		local Task of Int is t: scope:spawn(
+			priority: ThreadPriority:HIGH,
+			worker: Class of TaskWorker of Int {
+				(<<Config>> is cfg: cfg, >>String<< is logs: logs, |Int| is hits: hits)
+				replace Function of Int is run(){
+					logs:push(item: cfg:label);
+					hits:add(delta: 1);
+					return cfg:factor * 7;
+				}
+			}
+		);
+		local Int is answer: t:await();
+	}
+);
+```
+
+See [stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md) for pools, background services, parallel mappers, and signal-queue bridges.
+
 ### The 9 Keywords
 
 | Keyword | Role |
@@ -139,8 +168,10 @@ bin/specbuild examples/cleoweather/cleoweather.json
 
 ```bash
 bin/spec --debug -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o helloworld_dbg
-gdb -ex "source support/spec-gdb.py" ./helloworld_dbg
+bin/specdbg --break examples/helloworld/src/HelloWorld.spec:15 ./helloworld_dbg
 ```
+
+See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for `specdbg` batch/JSON/tracepoint modes, cross-thread inspection, and `support/spec-gdb.py`.
 
 ---
 

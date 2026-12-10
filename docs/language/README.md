@@ -42,6 +42,11 @@
    - [Scoped Region Desugaring (`as`)](#scoped-region-desugaring-as)
    - [Terminating Iterations (No `break` Keyword)](#terminating-iterations-no-break-keyword)
    - [Event-Driven Non-Blocking Input](#event-driven-non-blocking-input)
+8. [Thread-Safe Types & Isolated Anonymous Classes](#thread-safe-types--isolated-anonymous-classes)
+   - [Deeply Read-Only Types (`<<T>>`)](#deeply-read-only-types-t)
+   - [Thread-Safe FIFO Queues (`>>T<<`)](#thread-safe-fifo-queues-t)
+   - [Lock-Free Atomic Scalars (`|Scalar|`)](#lock-free-atomic-scalars-scalar)
+   - [Isolated Anonymous Classes](#isolated-anonymous-classes)
 
 ---
 
@@ -1009,6 +1014,76 @@ Class of InputHandler is ActionHandler{
 }
 
 consIn(ActionHandler());
+```
+
+---
+
+## Thread-Safe Types & Isolated Anonymous Classes
+
+Spec builds concurrency safety directly into the type system via three thread-safe type forms and isolated anonymous classes, powering the structured concurrency package [`base:sys:thread`](../../stdlib/src/base/sys/thread/README.md).
+
+### Deeply Read-Only Types (`<<T>>`)
+Surrounding a type with `<<...>>` marks a reference deeply read-only:
+- Reassigning a `<<T>>` variable or mutating any field/element fails at compile time.
+- Field reads and collection indexing on `<<T>>` recursively yield `<<...>>` for non-immutable types.
+- Calling a method on `<<T>>` is permitted only when the compiler's structural purity check confirms the method does not mutate `self` fields.
+
+```spec
+local <<Config>> is cfg: Config(label: 'prod', workers: 4);
+local String is lbl: cfg:label; # OK: read-only access
+# cfg:workers: 8;               # Compile error: cannot mutate <<Config>>
+```
+
+### Thread-Safe FIFO Queues (`>>T<<`)
+Surrounding a type with `>>...<<` declares a thread-safe buffered FIFO message queue backed by `base:sys:SyncQueue`:
+- Construct with target-typed shorthand: `local >>String<< is q: ();`.
+- Methods: `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking until an item arrives or the queue closes), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`.
+- Supports first-class bound method references (`q:push`, `q:close`).
+
+```spec
+local >>String<< is events: ();
+events:push(item: 'started');
+local String is first: events:pop(default: '');
+events:close();
+```
+
+### Lock-Free Atomic Scalars (`|Scalar|`)
+Surrounding a scalar type (`Int`, `Float`, `Boolean`, `Byte`, fixed-width integers) with `|...|` declares a lock-free atomic cell backed by inline LLVM atomic instructions:
+- Methods: `get()`, `set(value:)`, `add(delta:)`, `sub(delta:)`, `cas(expected:, desired:)`.
+- Direct assignment (`hits: 5;`) fails at compile time — use `hits:set(value: 5);`.
+
+```spec
+local |Int| is hits: 0;
+hits:add(delta: 1);
+local Boolean is swapped: hits:cas(expected: 1, desired: 2);
+```
+
+### Isolated Anonymous Classes
+An anonymous class expression declares and instantiates an unnamed class inline:
+
+```spec
+Class [of Parent1, Parent2] {
+	[(Type is fieldName: outerExpr, ...)]
+	member*
+}
+```
+
+- **Strict isolation**: Anonymous classes cannot implicitly capture outer locals or `self`. Any outer state must be passed explicitly through the optional header `(Type is field: outerExpr, ...)`.
+- **Thread-safe by default**: Every header input must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ParallelMapper:map`.
+- **Hidden from reflection**: Anonymous classes are omitted from the runtime class registry.
+
+```spec
+local Task of Int is t: scope:spawn(
+	priority: ThreadPriority:HIGH,
+	worker: Class of TaskWorker of Int {
+		(<<Config>> is cfg: cfg, >>String<< is logs: events, |Int| is hits: hits)
+		replace Function of Int is run(){
+			logs:push(item: cfg:label);
+			hits:add(delta: 1);
+			return cfg:workers * 2;
+		}
+	}
+);
 ```
 
 ---

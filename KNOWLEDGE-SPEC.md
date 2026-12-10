@@ -5,7 +5,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
 ## Repository Layout
 - `stdlib/` (`stdlib/stdlib.json`, `stdlib/src/base/`, `stdlib/tests/`) — dependency-free stdlib (declared `namespace` IS the package; directories are organization):
   - `core`: `Any`, `Stringable`, `Object`, `Class`, `Partial`, `Interface`, `Enum`, `Str`, `String`, `Mergeable`, `SpecError`, `Result` (`Ok(value)`, `Err(SpecError of E)`). Type lattice: `Any` -> `Object` (`namespace`/`using`/`castable`) -> `{Class, Partial, Interface, Enum}`.
-  - `sys`: `Loadable`, `AudioError`, `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `runScoped`, `sync`, `syncWith`), `sys:thread` (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
+  - `sys`: `Loadable`, `AudioError`, `Conditional`, `Loops`, `Output`, `Input`, `Stderr`, `File`, `Dir`, `Path`, `Process`, `Parallel` (`run`, `runScoped`, `sync`, `syncWith`), `SyncQueue` (backing `>>T<<`), `sys:thread` (`ThreadScope`, `Task`, `TaskWorker`, `ServiceWorker`, `ServiceHandle`, `ThreadControl`, `ThreadPool`, `ParallelMapper`, `ItemVisitor`, `ItemMapper`, `QueueHandler`, `ThreadPriority`, `ThreadError`, `RowSlice`), `Time`, `DateTime`, `Uri`, `Ansi`, `CliArgs`, `Mem`, `Buf`, `Box`, `OsDispatch`, `Introspection`, `Reflection`, `StackFrame`, `SourceLocation`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `AudioDevice`, `OpenTypeGpos`.
   - `struct`: `Array`, `Map`, `List` (`[T]`, `List of Byte` binary helpers), `Deque`, `Stack`, `HashSet`, `PriorityQueue`, `Tree`, `TreeNode`, `TreeMap`, `TreeSet`, `Sort`.
   - `iterator`: `Loop`, `LoopControl`, `LoopCallback`.
   - `math` (+ `math:crypto`): `Math`, `Sha256`, `X25519`, `ChaCha20Poly1305`, `Aes128Gcm`, `X509`, `X509Cert`.
@@ -84,7 +84,12 @@ merge [[String]] is using: [
   - `forever { () of Boolean ... }` — repeats until `false`.
   - `run(loop: myLoop, control: myCtrl)` — `base:iterator:Loop` + `LoopControl`.
   - `Parallel:run(scope: s, threads: n, iterations: count, worker: { (Int is threadIndex, Int is count) ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
-- **Target-typed shorthand initializers**: `Type is x: ()`, `Type is x: (k: v)`, `Type is x: (a, b)` omit the redundant constructor name on variables, fields, and parameter defaults (supported for classes and primitives).
+- **Target-typed shorthand initializers**: `Type is x: ()`, `Type is x: (k: v)`, `Type is x: (a, b)` omit the redundant constructor name on variables, fields, and parameter defaults (supported for classes, primitives, and `>>T<<` queues).
+- **Thread-safe types & isolated anonymous classes**:
+  - `<<T>>`: deeply read-only reference; field reads and indexing propagate `<<...>>`; mutating methods fail to compile.
+  - `>>T<<`: thread-safe FIFO message queue (`push`, `pop`, `take`, `drain`, `close`, `isClosed`, `isEmpty`, `length`), shorthand init `()`, bound refs `q:push` / `q:close`.
+  - `|Scalar|`: lock-free atomic scalar cell (`get`, `set`, `add`, `sub`, `cas`).
+  - Anonymous class: `Class [of Parent1, Parent2] { [(Type is field: outerExpr, ...)] member* }` — isolated from outer scope (only explicit thread-safe header inputs allowed), hidden from runtime reflection, directly dispatchable to `ThreadScope:spawn` / `spawnService` / `ThreadPool:forEach` / `ParallelMapper:map`.
 - **Scoped region desugaring (`as`)**: `as: call(...);` or `as (T is x): call(...);` passes the rest of the block as the trailing callback arg.
 
 ## Enums & Constants Discipline
