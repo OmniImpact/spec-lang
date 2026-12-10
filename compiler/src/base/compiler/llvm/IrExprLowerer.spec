@@ -20,7 +20,7 @@ Class is IrExprLowerer{
 
 	local Function of String is structNameForLocal(String is name){
 		if { name == ':' } then { return b:currentClass; }
-		local String is st: b:baseTypeName(t: '' . b:localSpecTypes:get(key: name, default: ''));
+		local String is st: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():baseName();
 		if { st != '' } then {
 			local String is qn: st;
 			if { b:clsQNameMap:has(key: st) } then { qn: '' . b:clsQNameMap:get(key: st, default: ''); }

@@ -43,7 +43,7 @@ Class is IrClosureAndCallLowerer{
 		emitAnonFnBody(
 			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
 			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
-			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSpecTypes: saved:localSpecTypes, savedBoxed: saved:boxedLocals
+			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes, savedBoxed: saved:boxedLocals
 		);
 		local String is destroyName: envStructName . '_destroy';
 		if { captures:length() > 0 } then {
@@ -395,10 +395,7 @@ Class is IrClosureAndCallLowerer{
 			b:localSlots:set(key: p:name, value: slot);
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
-			b:localSpecTypes:set(key: p:name, value: p:paramType:unwrapReadOnly():name);
-			if { p:paramType:isUnion() } then {
-				b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			}
+			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
 			if { b:capturedNames:has(key: p:name) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
@@ -423,7 +420,7 @@ Class is IrClosureAndCallLowerer{
 		Array of String is captures,
 		Map of IrType is savedTypes,
 		Map of Boolean is savedIsArc,
-		Map of String is savedSpecTypes,
+		Map of SemType is savedSemTypes,
 		Map of Boolean is savedBoxed
 	){
 		b:curFnErrHandlerCallee: '';
@@ -454,7 +451,6 @@ Class is IrClosureAndCallLowerer{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];
@@ -481,7 +477,7 @@ Class is IrClosureAndCallLowerer{
 			b:emit(inst: IrInst:Load(dst: loaded, slot: fPtr, ty: IrType:Ptr));
 			b:localTypes:set(key: cname, value: cty);
 			b:localIsArc:set(key: cname, value: cArc);
-			b:localSpecTypes:set(key: cname, value: savedSpecTypes:get(key: cname, default: ''));
+			b:localSemTypes:set(key: cname, value: savedSemTypes:get(key: cname, default: SemTypes:EMPTY));
 			if { cname == ':' } then {
 				local String is capSlot: '%cap__recv';
 				b:localSlots:set(key: cname, value: capSlot);
@@ -869,8 +865,8 @@ Class is IrClosureAndCallLowerer{
 						Expression:Path: local Function([String] is segs){
 							if { segs:length() >= 2 } then {
 								local String is rname: segs:get(index: 0);
-								if { b:localSpecTypes:has(key: rname) } then {
-									objKey: b:cStructName(qname: b:localSpecTypes:get(key: rname, default: ''));
+								if { b:localSemTypes:has(key: rname) } then {
+									objKey: b:cStructName(qname: b:localSemTypes:get(key: rname, default: SemTypes:EMPTY):unwrapReadOnly():baseName());
 								} else {
 									objKey: b:currentClass;
 								}
@@ -891,8 +887,8 @@ Class is IrClosureAndCallLowerer{
 				if { segments:length() >= 2 } then {
 					local String is rootName: segments:get(index: 0);
 					local String is curKey: b:currentClass;
-					if { b:localSpecTypes:has(key: rootName) } then {
-						curKey: b:cStructName(qname: b:localSpecTypes:get(key: rootName, default: ''));
+					if { b:localSemTypes:has(key: rootName) } then {
+						curKey: b:cStructName(qname: b:localSemTypes:get(key: rootName, default: SemTypes:EMPTY):unwrapReadOnly():baseName());
 					}
 					if { !b:clsMap:has(key: curKey) && b:structToQName:has(key: curKey) } then {
 						curKey: b:structToQName:get(key: curKey, default: curKey);
@@ -1699,7 +1695,7 @@ Class is IrClosureAndCallLowerer{
 				if { !isMapExpr } then {
 					match lastNa:value when [
 						Expression:Ident: local Function(String is idName){
-							isMapExpr: b:isMapRecvType(specType: b:localSpecTypes:get(key: idName, default: ''));
+							isMapExpr: b:localSemTypes:get(key: idName, default: SemTypes:EMPTY):unwrapReadOnly():isMap();
 						},
 						else: {}
 					]

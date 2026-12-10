@@ -23,7 +23,6 @@ Class is IrFnState{
 	Map of String is localSlots: Map();
 	Map of IrType is localTypes: Map();
 	Map of Boolean is localIsArc: Map();
-	Map of String is localSpecTypes: Map();
 	Map of SemType is localSemTypes: Map();
 	Map of Boolean is boxedLocals: Map();
 	Map of Boolean is capturedNames: Map();
@@ -34,7 +33,7 @@ Class is IrFnState{
 	[String] is scopeOldSlotStack: [];
 	[IrType] is scopeOldTypeStack: [];
 	[Boolean] is scopeOldArcStack: [];
-	[String] is scopeOldSpecTypeStack: [];
+	[SemType] is scopeOldSemTypeStack: [];
 	[Boolean] is scopeOldBoxedStack: [];
 	[String] is scopeOldLazyStateStack: [];
 	[Expression] is scopeOldLazyExprStack: [];

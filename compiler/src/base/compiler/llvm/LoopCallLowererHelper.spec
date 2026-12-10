@@ -6,7 +6,8 @@ Class is LoopCallLowererHelper{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [ControlFlowCallLowerer, IrBuilder, InlineScopeSnapshot]],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst]],
 		['base', 'struct', Map]
 	];
@@ -192,12 +193,12 @@ Class is LoopCallLowererHelper{
 		String is slotPrefix,
 		IrType is ty,
 		Boolean is isArc,
-		String is specType,
+		SemType is semType,
 		Boolean is isBoxed,
 		String is initVal
 	){
 		local String is slot: b:nextSlot(prefix: slotPrefix);
-		b:bindLocal(name: name, slot: slot, ty: ty, isArc: isArc, specType: specType, isBoxed: isBoxed);
+		b:bindLocal(name: name, slot: slot, ty: ty, isArc: isArc, semType: semType, isBoxed: isBoxed);
 		if { isBoxed } then {
 			local String is boxPtr: b:emitNewBox(initVal: initVal, ty: ty, isArc: isArc);
 			b:emitAllocaInit(slot: slot, ty: IrType:Ptr, val: boxPtr);
@@ -337,7 +338,7 @@ Class is LoopCallLowererHelper{
 		[String] is bindVals,
 		[IrType] is bindTys,
 		[Boolean] is bindArcs,
-		[String] is bindSpecs
+		[SemType] is bindSems
 	){
 		times m:params:length() { (Int is pi)
 			local Parameter is p: m:params:get(index: pi);
@@ -363,12 +364,12 @@ Class is LoopCallLowererHelper{
 				local IrType is pty: b:irTypeForNode(t: p:paramType);
 				local IrType is valTy: b:irTypeForSem(st: srcExpr:getSemType());
 				val: b:castIfNeeded(val: val, fromTy: valTy, toTy: pty);
-				local String is pSpec: if({ p:paramType:name != '' && p:paramType:name != 'Any' }, { p:paramType:name }, { srcExpr:getSemType():toKey() });
+				local SemType is pSem: if({ p:paramType:name != '' && p:paramType:name != 'Any' }, { SemTypes:fromAstType(t: p:paramType) }, { srcExpr:getSemType() });
 				bindNames:push(item: p:name);
 				bindVals:push(item: val);
 				bindTys:push(item: pty);
 				bindArcs:push(item: b:isArcTypeNode(t: p:paramType));
-				bindSpecs:push(item: pSpec);
+				bindSems:push(item: pSem);
 			}
 		}
 	}
@@ -400,10 +401,10 @@ Class is LoopCallLowererHelper{
 		local [String] is bindVals: [];
 		local [IrType] is bindTys: [];
 		local [Boolean] is bindArcs: [];
-		local [String] is bindSpecs: [];
+		local [SemType] is bindSems: [];
 		evalInlineLoopArgs(
 			b: b, call: call, m: m, allPos: allPos, fnParams: fnParams,
-			bindNames: bindNames, bindVals: bindVals, bindTys: bindTys, bindArcs: bindArcs, bindSpecs: bindSpecs
+			bindNames: bindNames, bindVals: bindVals, bindTys: bindTys, bindArcs: bindArcs, bindSems: bindSems
 		);
 
 		local String is outVal: '0';
@@ -414,7 +415,7 @@ Class is LoopCallLowererHelper{
 				if { hasRecv } then {
 					bindLocalSlot(
 						b: b, name: ':', slotPrefix: 'ilp_self',
-						ty: IrType:Ptr, isArc: false, specType: clsName, isBoxed: false, initVal: recvVal
+						ty: IrType:Ptr, isArc: false, semType: SemTypes:named(name: clsName), isBoxed: false, initVal: recvVal
 					);
 				}
 				times bindNames:length() { (Int is bi)
@@ -422,7 +423,7 @@ Class is LoopCallLowererHelper{
 					bindLocalSlot(
 						b: b, name: bn, slotPrefix: "ilp_{{bn}}",
 						ty: bindTys:get(index: bi), isArc: bindArcs:get(index: bi),
-						specType: bindSpecs:get(index: bi), isBoxed: false, initVal: bindVals:get(index: bi)
+						semType: bindSems:get(index: bi), isBoxed: false, initVal: bindVals:get(index: bi)
 					);
 				}
 
@@ -458,17 +459,17 @@ Class is LoopCallLowererHelper{
 		local [String] is argNames: [];
 		local [String] is argVals: [];
 		local [IrType] is argTys: [];
-		local [String] is argSpecs: [];
+		local [SemType] is argSems: [];
 		times call:args:length() { (Int is ai)
 			local NamedArg is na: call:args:get(index: ai);
 			argNames:push(item: na:name);
 			argVals:push(item: b:lowerExpr(expr: na:value));
 			argTys:push(item: b:irTypeForSem(st: na:value:getSemType()));
-			argSpecs:push(item: na:value:getSemType():toKey());
+			argSems:push(item: na:value:getSemType());
 		}
 		return lowerInlineFnParamWithRet(
 			b: b, fnName: call:name,
-			argNames: argNames, argVals: argVals, argTys: argTys, argSpecs: argSpecs,
+			argNames: argNames, argVals: argVals, argTys: argTys, argSems: argSems,
 			retTy: b:irTypeForSem(st: expr:getSemType()),
 			isAnyRet: expr:getSemType():isAny()
 		);
@@ -480,7 +481,7 @@ Class is LoopCallLowererHelper{
 		[String] is argNames,
 		[String] is argVals,
 		[IrType] is argTys,
-		[String] is argSpecs,
+		[SemType] is argSems,
 		IrType is retTy,
 		Boolean is isAnyRet
 	){
@@ -504,15 +505,15 @@ Class is LoopCallLowererHelper{
 						if { matchIdx >= 0 } then {
 							local String is av: argVals:get(index: matchIdx);
 							local IrType is aty: argTys:get(index: matchIdx);
-							local String is aspec: argSpecs:get(index: matchIdx);
+							local SemType is asem: argSems:get(index: matchIdx);
 							local Boolean is hasDeclTy: p:paramType:name != '' && p:paramType:name != 'Any';
 							local IrType is pty: if({ hasDeclTy }, { b:irTypeForNode(t: p:paramType) }, { aty });
-							local String is pSpec: if({ hasDeclTy }, { p:paramType:name }, { aspec });
+							local SemType is pSem: if({ hasDeclTy }, { SemTypes:fromAstType(t: p:paramType) }, { asem });
 							local Boolean is pArc: if({ hasDeclTy }, { b:isArcTypeNode(t: p:paramType) }, { pty == IrType:Ptr });
 							local String is boundVal: b:castIfNeeded(val: av, fromTy: aty, toTy: pty);
 							bindLocalSlot(
 								b: b, name: p:name, slotPrefix: "lidx_{{p:name}}",
-								ty: pty, isArc: pArc, specType: pSpec,
+								ty: pty, isArc: pArc, semType: pSem,
 								isBoxed: paramCaptured:has(key: p:name), initVal: boundVal
 							);
 						}

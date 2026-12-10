@@ -36,7 +36,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];
@@ -164,7 +164,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];
@@ -181,7 +181,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSlots:set(key: ':', value: '%self_slot');
 		b:localTypes:set(key: ':', value: IrType:Ptr);
 		b:localIsArc:set(key: ':', value: !b:isUnmanagedClass);
-		b:localSpecTypes:set(key: ':', value: sname);
+		b:localSemTypes:set(key: ':', value: SemTypes:named(name: sname));
 		b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
 		b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
 
@@ -419,7 +419,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];

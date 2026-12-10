@@ -6,7 +6,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
-		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
 
@@ -250,7 +251,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					handled: true;
 					condVal: LoopCallLowererHelper(cf: :):lowerInlineFnParamWithRet(
 						b: b, fnName: idNm,
-						argNames: [], argVals: [], argTys: [], argSpecs: [],
+						argNames: [], argVals: [], argTys: [], argSems: [],
 						retTy: IrType:I1, isAnyRet: false
 					);
 				}
@@ -291,7 +292,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					handled: true;
 					local String is _v: LoopCallLowererHelper(cf: :):lowerInlineFnParamWithRet(
 						b: b, fnName: idNm,
-						argNames: [], argVals: [], argTys: [], argSpecs: [],
+						argNames: [], argVals: [], argTys: [], argSems: [],
 						retTy: IrType:Void, isAnyRet: false
 					);
 				}
@@ -373,7 +374,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 					handled: true;
 					resVal: LoopCallLowererHelper(cf: :):lowerInlineFnParamWithRet(
 						b: b, fnName: idNm,
-						argNames: [], argVals: [], argTys: [], argSpecs: [],
+						argNames: [], argVals: [], argTys: [], argSems: [],
 						retTy: expectedTy, isAnyRet: false
 					);
 				}
@@ -553,7 +554,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				if { ps:length() > 0 } then {
 					local Parameter is p: ps:get(index: 0);
 					local String is slot: b:nextTmp();
-					b:bindLocal(name: p:name, slot: slot, ty: IrType:Ptr, isArc: true, specType: 'SpecError', isBoxed: false);
+					b:bindLocal(name: p:name, slot: slot, ty: IrType:Ptr, isArc: true, semType: SemTypes:named(name: 'SpecError'), isBoxed: false);
 					b:emitAllocaInit(slot: slot, ty: IrType:Ptr, val: errPtr);
 				}
 			}

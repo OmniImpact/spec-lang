@@ -45,7 +45,7 @@ Class is IrStmtLowerer{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];
@@ -72,7 +72,7 @@ Class is IrStmtLowerer{
 			b:localSlots:set(key: ':', value: '%self_slot');
 			b:localTypes:set(key: ':', value: IrType:Ptr);
 			b:localIsArc:set(key: ':', value: !b:isUnmanagedClass);
-			b:localSpecTypes:set(key: ':', value: b:currentClass);
+			b:localSemTypes:set(key: ':', value: SemTypes:named(name: b:currentClass));
 			b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
 			b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
 			fn:addDebugVar(name: 'self', slot: '%self_slot', irType: IrType:Ptr, specType: b:currentClass, argIndex: 1, line: m:line);
@@ -132,10 +132,7 @@ Class is IrStmtLowerer{
 			b:localSlots:set(key: p:name, value: slot);
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
-			b:localSpecTypes:set(key: p:name, value: p:paramType:unwrapReadOnly():name);
-			if { p:paramType:isUnion() } then {
-				b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			}
+			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
 			if { b:capturedNames:has(key: p:name) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
@@ -223,7 +220,7 @@ Class is IrStmtLowerer{
 		local String is _slotTmp: b:nextTmp();
 		local String is slot: "%var_{{varName}}_{{b:tmpCounter}}";
 		local Boolean is isBoxed: b:capturedNames:has(key: varName);
-		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, specType: varType:unwrapReadOnly():name, isBoxed: isBoxed);
+		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, semType: SemTypes:fromAstType(t: varType), isBoxed: isBoxed);
 		if { isBoxed } then {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 		} else {
@@ -448,8 +445,7 @@ Class is IrStmtLowerer{
 			match assignValue when [
 				Expression:StringLit: local Function(String is _sv){ isStrLitAsgn: true; }
 			] default {}
-			local String is locSpec: b:localSpecTypes:get(key: name, default: '');
-			local Boolean is isStrLoc: locSpec == 'String' || locSpec == 'Str';
+			local Boolean is isStrLoc: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike();
 			if { isStrLitAsgn && !b:boxedLocals:has(key: name) && isStrLoc && cval != '' && cval != 'null' } then {
 				if { b:lazyLocalStateSlots:has(key: name) } then {
 					local String is stSlot: b:lazyLocalStateSlots:get(key: name, default: '');
@@ -685,8 +681,14 @@ Class is IrStmtLowerer{
 		}
 		match assignTarget when [
 			Expression:Ident: local Function(String is name){
-				if { b:localSpecTypes:has(key: name) } then {
-					setMapHintsFromTypeStr(t: b:localSpecTypes:get(key: name, default: ''));
+				if { b:localSemTypes:has(key: name) } then {
+					local SemType is locSem: b:localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly();
+					if { locSem:isMap() && locSem:isGeneric() } then {
+						b:expectedMapKeyType: locSem:mapKeyType():baseName();
+						b:expectedMapValType: locSem:mapValType():baseName();
+					} else {
+						setMapHintsFromTypeStr(t: locSem:toKey());
+					}
 				} else {
 					if { b:fieldSpecTypes:has(key: "{{b:currentClass}}:{{name}}") } then {
 						setMapHintsFromTypeStr(t: b:fieldSpecTypes:get(key: "{{b:currentClass}}:{{name}}", default: ''));
@@ -819,7 +821,7 @@ Class is IrStmtLowerer{
 		if { targetName == '' || !b:localSlots:has(key: targetName) || b:boxedLocals:has(key: targetName) || b:lazyLocalStateSlots:has(key: targetName) } then {
 			return false;
 		}
-		if { b:localSpecTypes:get(key: targetName, default: '') != 'String' && b:localSpecTypes:get(key: targetName, default: '') != 'Str' } then {
+		if { !b:localSemTypes:get(key: targetName, default: SemTypes:EMPTY):unwrapReadOnly():isStringLike() } then {
 			return false;
 		}
 		local [Expression] is rhsList: [];

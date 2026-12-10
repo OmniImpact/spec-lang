@@ -7,6 +7,7 @@ Class of CallLowerer is MatchCallLowerer{
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, Statement, Parameter, SemType, Type, CallData, NamedArg]],
+		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
 		['base', 'struct', Array]
 	];
@@ -252,8 +253,8 @@ Class of CallLowerer is MatchCallLowerer{
 				local String is pSlot: "%arm_{{p:name}}_{{b:tmpCounter}}";
 				local Boolean is pIsArc: b:isArcTypeSem(st: memSem);
 				local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-				local String is pSpecTy: if({ p:paramType:name != '' }, { p:paramType:name }, { memSem:baseName() });
-				b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: pSpecTy, isBoxed: pBoxed);
+				local SemType is pSemTy: if({ p:paramType:name != '' }, { SemTypes:fromAstType(t: p:paramType) }, { memSem });
+				b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, semType: pSemTy, isBoxed: pBoxed);
 				if { pBoxed } then {
 					b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 					local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);
@@ -386,7 +387,7 @@ Class of CallLowerer is MatchCallLowerer{
 					local String is pSlot: "%arm_{{p:name}}_{{b:tmpCounter}}";
 					local Boolean is pIsArc: b:isArcTypeNode(t: p:paramType);
 					local Boolean is pBoxed: b:capturedNames:has(key: p:name);
-					b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, specType: p:paramType:unwrapReadOnly():name, isBoxed: pBoxed);
+					b:bindLocal(name: p:name, slot: pSlot, ty: pty, isArc: pIsArc, semType: SemTypes:fromAstType(t: p:paramType), isBoxed: pBoxed);
 					if { pBoxed } then {
 						b:emit(inst: IrInst:Alloca(slot: pSlot, ty: IrType:Ptr));
 						local String is boxPtr: b:emitNewBox(initVal: pVal, ty: pty, isArc: pIsArc);

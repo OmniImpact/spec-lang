@@ -36,7 +36,6 @@ Class is IrBuilder{
 	Map of String is localSlots: Map:init();
 	Map of IrType is localTypes: Map:init();
 	Map of Boolean is localIsArc: Map:init();
-	Map of String is localSpecTypes: Map:init();
 	Map of SemType is localSemTypes: Map:init();
 	Map of SemType is fieldSemTypes: Map:init();
 	Map of Boolean is boxedLocals: Map:init();
@@ -48,7 +47,7 @@ Class is IrBuilder{
 	[String] is scopeOldSlotStack: [];
 	[IrType] is scopeOldTypeStack: [];
 	[Boolean] is scopeOldArcStack: [];
-	[String] is scopeOldSpecTypeStack: [];
+	[SemType] is scopeOldSemTypeStack: [];
 	[Boolean] is scopeOldBoxedStack: [];
 	[String] is scopeOldLazyStateStack: [];
 	[Expression] is scopeOldLazyExprStack: [];
@@ -425,7 +424,6 @@ Class is IrBuilder{
 		st:localSlots: localSlots;
 		st:localTypes: localTypes;
 		st:localIsArc: localIsArc;
-		st:localSpecTypes: localSpecTypes;
 		st:localSemTypes: localSemTypes;
 		st:boxedLocals: boxedLocals;
 		st:capturedNames: capturedNames;
@@ -436,7 +434,7 @@ Class is IrBuilder{
 		st:scopeOldSlotStack: scopeOldSlotStack;
 		st:scopeOldTypeStack: scopeOldTypeStack;
 		st:scopeOldArcStack: scopeOldArcStack;
-		st:scopeOldSpecTypeStack: scopeOldSpecTypeStack;
+		st:scopeOldSemTypeStack: scopeOldSemTypeStack;
 		st:scopeOldBoxedStack: scopeOldBoxedStack;
 		st:scopeOldLazyStateStack: scopeOldLazyStateStack;
 		st:scopeOldLazyExprStack: scopeOldLazyExprStack;
@@ -465,7 +463,6 @@ Class is IrBuilder{
 		localSlots: st:localSlots;
 		localTypes: st:localTypes;
 		localIsArc: st:localIsArc;
-		localSpecTypes: st:localSpecTypes;
 		localSemTypes: st:localSemTypes;
 		boxedLocals: st:boxedLocals;
 		capturedNames: st:capturedNames;
@@ -476,7 +473,7 @@ Class is IrBuilder{
 		scopeOldSlotStack: st:scopeOldSlotStack;
 		scopeOldTypeStack: st:scopeOldTypeStack;
 		scopeOldArcStack: st:scopeOldArcStack;
-		scopeOldSpecTypeStack: st:scopeOldSpecTypeStack;
+		scopeOldSemTypeStack: st:scopeOldSemTypeStack;
 		scopeOldBoxedStack: st:scopeOldBoxedStack;
 		scopeOldLazyStateStack: st:scopeOldLazyStateStack;
 		scopeOldLazyExprStack: st:scopeOldLazyExprStack;
@@ -780,7 +777,7 @@ Class is IrBuilder{
 		scopeOldSlotStack: [];
 		scopeOldTypeStack: [];
 		scopeOldArcStack: [];
-		scopeOldSpecTypeStack: [];
+		scopeOldSemTypeStack: [];
 		scopeOldBoxedStack: [];
 		scopeOldLazyStateStack: [];
 		scopeOldLazyExprStack: [];
@@ -793,14 +790,14 @@ Class is IrBuilder{
 		scopeMarkStack:push(item: scopeVarStack:length());
 	}
 
-	Function is bindLocal(String is name, String is slot, IrType is ty, Boolean is isArc, String is specType, Boolean is isBoxed){
+	Function is bindLocal(String is name, String is slot, IrType is ty, Boolean is isArc, SemType is semType, Boolean is isBoxed){
 		if { scopeMarkStack:length() > 0 } then {
 			scopeVarStack:push(item: name);
 			if { localSlots:has(key: name) } then {
 				scopeOldSlotStack:push(item: localSlots:get(key: name, default: ''));
 				scopeOldTypeStack:push(item: localTypes:get(key: name, default: IrType:I64));
 				scopeOldArcStack:push(item: localIsArc:get(key: name, default: false));
-				scopeOldSpecTypeStack:push(item: localSpecTypes:get(key: name, default: ''));
+				scopeOldSemTypeStack:push(item: localSemTypes:get(key: name, default: SemTypes:EMPTY));
 				scopeOldBoxedStack:push(item: boxedLocals:has(key: name));
 				scopeOldLazyStateStack:push(item: lazyLocalStateSlots:get(key: name, default: ''));
 				scopeOldLazyExprStack:push(item: lazyLocalExprs:get(key: name, default: Expression:Unknown));
@@ -808,7 +805,7 @@ Class is IrBuilder{
 				scopeOldSlotStack:push(item: '');
 				scopeOldTypeStack:push(item: IrType:I64);
 				scopeOldArcStack:push(item: false);
-				scopeOldSpecTypeStack:push(item: '');
+				scopeOldSemTypeStack:push(item: SemTypes:EMPTY);
 				scopeOldBoxedStack:push(item: false);
 				scopeOldLazyStateStack:push(item: '');
 				scopeOldLazyExprStack:push(item: Expression:Unknown);
@@ -817,7 +814,7 @@ Class is IrBuilder{
 		localSlots:set(key: name, value: slot);
 		localTypes:set(key: name, value: ty);
 		localIsArc:set(key: name, value: isArc);
-		localSpecTypes:set(key: name, value: specType);
+		localSemTypes:set(key: name, value: semType);
 		if { lazyLocalStateSlots:has(key: name) } then {
 			lazyLocalStateSlots:remove(key: name);
 			lazyLocalExprs:remove(key: name);
@@ -839,7 +836,7 @@ Class is IrBuilder{
 			local String is oldSlot: scopeOldSlotStack:pop();
 			local IrType is oldTy: scopeOldTypeStack:pop();
 			local Boolean is oldArc: scopeOldArcStack:pop();
-			local String is oldSpec: scopeOldSpecTypeStack:pop();
+			local SemType is oldSem: scopeOldSemTypeStack:pop();
 			local Boolean is oldBoxed: scopeOldBoxedStack:pop();
 			local String is oldLazyState: scopeOldLazyStateStack:pop();
 			local Expression is oldLazyExpr: scopeOldLazyExprStack:pop();
@@ -847,7 +844,7 @@ Class is IrBuilder{
 				localSlots:remove(key: name);
 				localTypes:remove(key: name);
 				localIsArc:remove(key: name);
-				localSpecTypes:remove(key: name);
+				localSemTypes:remove(key: name);
 				if { boxedLocals:has(key: name) } then {
 					boxedLocals:remove(key: name);
 				}
@@ -859,7 +856,7 @@ Class is IrBuilder{
 				localSlots:set(key: name, value: oldSlot);
 				localTypes:set(key: name, value: oldTy);
 				localIsArc:set(key: name, value: oldArc);
-				localSpecTypes:set(key: name, value: oldSpec);
+				localSemTypes:set(key: name, value: oldSem);
 				if { oldBoxed } then {
 					boxedLocals:set(key: name, value: true);
 				} else {
@@ -1491,10 +1488,15 @@ Class is IrBuilder{
 			:switchBlock(blk: initBlk);
 			lazyLocalStateSlots:remove(key: name);
 			local Boolean is isArc: localIsArc:get(key: name, default: false);
-			local String is specT: localSpecTypes:get(key: name, default: '');
+			local SemType is locSem: localSemTypes:get(key: name, default: SemTypes:EMPTY):unwrapReadOnly();
 			local String is prevMapK: expectedMapKeyType;
 			local String is prevMapV: expectedMapValType;
-			:setMapHintsFromTypeStr(t: specT);
+			if { locSem:isMap() && locSem:isGeneric() } then {
+				expectedMapKeyType: locSem:mapKeyType():baseName();
+				expectedMapValType: locSem:mapValType():baseName();
+			} else {
+				:setMapHintsFromTypeStr(t: locSem:toKey());
+			}
 			local String is initVal: :lowerLazyBodyVal(blkExpr: lazyExpr, expectedTy: ty);
 			expectedMapKeyType: prevMapK;
 			expectedMapValType: prevMapV;

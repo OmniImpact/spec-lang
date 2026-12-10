@@ -21,7 +21,6 @@ Class is InlineScopeSnapshot{
 	Map of String is slots: Map();
 	Map of IrType is types: Map();
 	Map of Boolean is isArc: Map();
-	Map of String is specTypes: Map();
 	Map of SemType is localSemTypes: Map();
 	Map of Boolean is boxed: Map();
 	Map of Boolean is captured: Map();
@@ -31,7 +30,7 @@ Class is InlineScopeSnapshot{
 	[String] is scopeOldSlots: [];
 	[IrType] is scopeOldTypes: [];
 	[Boolean] is scopeOldArcs: [];
-	[String] is scopeOldSpecs: [];
+	[SemType] is scopeOldSems: [];
 	[Boolean] is scopeOldBoxed: [];
 	[String] is scopeOldLazyStates: [];
 	[Expression] is scopeOldLazyExprs: [];
@@ -48,7 +47,6 @@ Class is InlineScopeSnapshot{
 		s:slots: b:localSlots;
 		s:types: b:localTypes;
 		s:isArc: b:localIsArc;
-		s:specTypes: b:localSpecTypes;
 		s:localSemTypes: b:localSemTypes;
 		s:boxed: b:boxedLocals;
 		s:captured: b:capturedNames;
@@ -58,7 +56,7 @@ Class is InlineScopeSnapshot{
 		s:scopeOldSlots: b:scopeOldSlotStack;
 		s:scopeOldTypes: b:scopeOldTypeStack;
 		s:scopeOldArcs: b:scopeOldArcStack;
-		s:scopeOldSpecs: b:scopeOldSpecTypeStack;
+		s:scopeOldSems: b:scopeOldSemTypeStack;
 		s:scopeOldBoxed: b:scopeOldBoxedStack;
 		s:scopeOldLazyStates: b:scopeOldLazyStateStack;
 		s:scopeOldLazyExprs: b:scopeOldLazyExprStack;
@@ -81,7 +79,6 @@ Class is InlineScopeSnapshot{
 		b:localSlots: slots;
 		b:localTypes: types;
 		b:localIsArc: isArc;
-		b:localSpecTypes: specTypes;
 		b:localSemTypes: localSemTypes;
 		b:boxedLocals: boxed;
 		b:capturedNames: captured;
@@ -91,7 +88,7 @@ Class is InlineScopeSnapshot{
 		b:scopeOldSlotStack: scopeOldSlots;
 		b:scopeOldTypeStack: scopeOldTypes;
 		b:scopeOldArcStack: scopeOldArcs;
-		b:scopeOldSpecTypeStack: scopeOldSpecs;
+		b:scopeOldSemTypeStack: scopeOldSems;
 		b:scopeOldBoxedStack: scopeOldBoxed;
 		b:scopeOldLazyStateStack: scopeOldLazyStates;
 		b:scopeOldLazyExprStack: scopeOldLazyExprs;
@@ -108,7 +105,6 @@ Class is InlineScopeSnapshot{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
@@ -118,7 +114,7 @@ Class is InlineScopeSnapshot{
 		b:scopeOldSlotStack: [];
 		b:scopeOldTypeStack: [];
 		b:scopeOldArcStack: [];
-		b:scopeOldSpecTypeStack: [];
+		b:scopeOldSemTypeStack: [];
 		b:scopeOldBoxedStack: [];
 		b:scopeOldLazyStateStack: [];
 		b:scopeOldLazyExprStack: [];

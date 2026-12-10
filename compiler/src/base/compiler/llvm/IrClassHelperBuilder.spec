@@ -969,7 +969,7 @@ Class is IrClassHelperBuilder{
 		b:localSlots: Map();
 		b:localTypes: Map();
 		b:localIsArc: Map();
-		b:localSpecTypes: Map();
+		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
 		b:ownedSlots: [];
