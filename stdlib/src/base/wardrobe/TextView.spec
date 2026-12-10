@@ -7,7 +7,7 @@ Class of Node is TextView{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'sys', [Conditional, Process, Parallel, Time]],
+		['base', 'sys', [Process, Parallel, Time]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [SignalBag, TextEmitter, BoolEmitter, FloatEmitter]],
@@ -17,6 +17,7 @@ Class of Node is TextView{
 		['base', 'suit', [Theme, Material, MaterialBackground]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
 		['base', 'scrap', [MenuContext, ParsedEvent, TextCursor, TextEditUtil, TextEditOp, UndoHistory]],
+		['base', 'wardrobe', TextDocument],
 		['base', 'wardrobe', 'highlighter', [Highlighter, SyntaxTheme]]
 	];
 
@@ -165,7 +166,7 @@ Class of Node is TextView{
 		Float | FloatEmitter is docTextDeltaPt: 0.0
 	){
 		signalBag: SignalBag();
-		:focused: Conditional:match(on: focused, when: [
+		:focused: match(on: focused, when: [
 			Boolean: local Function of Boolean(Boolean is b){ return b; },
 			BoolEmitter: local Function of Boolean(BoolEmitter is em){
 				signalBag:track(
@@ -176,7 +177,7 @@ Class of Node is TextView{
 				return em:current();
 			}
 		]);
-		:docTextDeltaPt: Conditional:match(on: docTextDeltaPt, when: [
+		:docTextDeltaPt: match(on: docTextDeltaPt, when: [
 			Float: local Function of Float(Float is d){ return d; },
 			FloatEmitter: local Function of Float(FloatEmitter is em){
 				signalBag:track(
@@ -215,6 +216,10 @@ Class of Node is TextView{
 		syncFabricTheme(theme: activeTheme);
 		rebuildRawLines(raw: text:current());
 		emitCursorStatus();
+		bindSignals();
+	}
+
+	local Function is bindSignals(){
 
 		signalBag:track(
 			slot: 'text',
@@ -1049,36 +1054,16 @@ Class of Node is TextView{
 	}
 
 	local Function of Array of Int is orderedSelection(){
-		local Int is sl: selAnchorLine;
-		local Int is sc: selAnchorCol;
-		local Int is el: cursorLine;
-		local Int is ec: cursorCol;
-		if { sl > el || (sl == el && sc > ec) } then {
-			return Array([el, ec, sl, sc]);
-		}
-		return Array([sl, sc, el, ec]);
+		return TextDocument():orderedRange(anchorLine: selAnchorLine, anchorCol: selAnchorCol, curLine: cursorLine, curCol: cursorCol);
 	}
 
 	## Returns the currently highlighted text, or `''` if nothing is selected.
 	Function of String is selectedText(){
 		if { !hasNonEmptySelection() } then { return ''; }
 		local Array of Int is r: orderedSelection();
-		local Int is sl: r:get(index: 0);
-		local Int is sc: r:get(index: 1);
-		local Int is el: r:get(index: 2);
-		local Int is ec: r:get(index: 3);
-		if { sl == el } then {
-			return rawLines:get(index: sl):substring(start: sc, end: ec);
-		}
-		local Array of String is outLines: Array();
-		outLines:add(item: rawLines:get(index: sl):substring(start: sc, end: rawLines:get(index: sl):length()));
-		local Int is i: sl + 1;
-		while { i < el } {
-			outLines:add(item: rawLines:get(index: i));
-			i: i + 1;
-		}
-		outLines:add(item: rawLines:get(index: el):substring(start: 0, end: ec));
-		return outLines:join(separator: "\n");
+		local TextDocument is doc: ();
+		doc:lines: rawLines;
+		return doc:extractRange(sl: r:get(index: 0), sc: r:get(index: 1), el: r:get(index: 2), ec: r:get(index: 3));
 	}
 
 	## Computes/returns undo history (`UndoHistory`).
@@ -1097,81 +1082,20 @@ Class of Node is TextView{
 	Function of Boolean is canRedo(){ return history:canRedo(); }
 
 	local Function of Array of Int is spanEndForText(Int is startLine, Int is startCol, String is text){
-		local Int is nlCount: 0;
-		local Int is lastNl: -1;
-		local Int is k: 0;
-		while { k < text:length() } {
-			if { text:byteAt(index: k) == 10 } then {
-				nlCount: nlCount + 1;
-				lastNl: k;
-			}
-			k: k + 1;
-		}
-		local Int is endLine: startLine + nlCount;
-		local Int is endCol: if({ nlCount == 0 }, { startCol + text:length() }, { text:length() - (lastNl + 1) });
-		return Array([endLine, endCol]);
+		return TextDocument():spanEndForText(startLine: startLine, startCol: startCol, text: text);
 	}
 
 	local Function of Boolean is applySpanEdit(Int is sl, Int is sc, Int is el, Int is ec, String is replacement, Boolean is notify: true){
-		local Int is maxL: Math:max(a: rawLines:length() - 1, b: 0);
-		local Int is csl: Math:clamp(val: sl, minVal: 0, maxVal: maxL);
-		local Int is cel: Math:clamp(val: el, minVal: csl, maxVal: maxL);
-		local String is startStr: rawLines:get(index: csl);
-		local String is endStr: rawLines:get(index: cel);
-		local Int is csc: Math:clamp(val: sc, minVal: 0, maxVal: startStr:length());
-		local Int is cec: Math:clamp(val: ec, minVal: 0, maxVal: endStr:length());
-		local String is prefix: startStr:substring(start: 0, end: csc);
-		local String is suffix: endStr:substring(start: cec, end: endStr:length());
-		local String is combined: prefix . replacement . suffix;
-
-		local Int is repLines: 0;
-		local Int is lastNl: -1;
-		local Int is k: 0;
-		while { k < replacement:length() } {
-			if { replacement:byteAt(index: k) == 10 } then {
-				repLines: repLines + 1;
-				lastNl: k;
-			}
-			k: k + 1;
-		}
-
-		if { csl == cel && repLines == 0 } then {
-			rawLines:set(index: csl, item: combined);
-		} else {
-			local Array of String is nextRaw: Array();
-			local Int is i: 0;
-			while { i < csl } {
-				nextRaw:add(item: rawLines:get(index: i));
-				i: i + 1;
-			}
-			local Int is start: 0;
-			local Int is j: 0;
-			while { j < combined:length() } {
-				if { combined:byteAt(index: j) == 10 } then {
-					local Int is endIdx: j;
-					if { endIdx > start && combined:byteAt(index: endIdx - 1) == 13 } then { endIdx: endIdx - 1; }
-					nextRaw:add(item: combined:substring(start: start, end: endIdx));
-					start: j + 1;
-				}
-				j: j + 1;
-			}
-			nextRaw:add(item: combined:substring(start: start, end: combined:length()));
-			i: cel + 1;
-			while { i < rawLines:length() } {
-				nextRaw:add(item: rawLines:get(index: i));
-				i: i + 1;
-			}
-			rawLines: nextRaw;
-		}
-
-		cursorLine: csl + repLines;
-		if { repLines == 0 } then {
-			cursorCol: csc + replacement:length();
-		} else {
-			cursorCol: replacement:length() - (lastNl + 1);
-		}
+		local TextDocument is doc: ();
+		doc:lines: rawLines;
+		local Array of Int is res: doc:applySpanEdit(sl: sl, sc: sc, el: el, ec: ec, replacement: replacement);
+		rawLines: doc:lines;
+		cursorLine: res:get(index: 0);
+		cursorCol: res:get(index: 1);
+		local Int is csl: res:get(index: 2);
+		local Int is cel: res:get(index: 3);
 		hasSelection: false;
-		local Boolean is kept: updateWrapCacheForEdit(sl: csl, el: cel, newEndLine: csl + repLines);
+		local Boolean is kept: updateWrapCacheForEdit(sl: csl, el: cel, newEndLine: cursorLine);
 		if { notify } then {
 			notifyEdited(keepWrapCache: kept);
 		}

@@ -893,7 +893,7 @@ Class is DrawContext{
 						while { si < strips:length() } {
 							local RowSlice is strip: strips:get(index: si);
 							scope:spawn(task: local Function(){
-								local DrawContext is wCtx: (canvas: SuitCanvas:EMPTY);
+								local DrawContext is wCtx: (canvas: PixelCanvas:EMPTY);
 								wCtx:blitChunkRows(
 									pixelsPtr: strip:pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX,
 									minChunkY: minChunkY, gridW: gridW, strideW: strip:strideW,

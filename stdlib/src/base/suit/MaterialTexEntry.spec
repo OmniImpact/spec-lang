@@ -11,5 +11,5 @@ Class is MaterialTexEntry{
 	Int is width: 1;
 	Int is height: 1;
 	String is key: '';
-	SuitCanvas is canvas: SuitCanvas:EMPTY;
+	SuitCanvas is canvas: (width: 0, height: 0);
 }

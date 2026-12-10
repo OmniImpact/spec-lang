@@ -17,8 +17,8 @@ Class is LayerBuffer{
 	Boolean is transparent: false;
 
 	local SpinLock is lock: ();
-	local SuitCanvas is front: SuitCanvas:EMPTY;
-	local SuitCanvas is back: SuitCanvas:EMPTY;
+	local SuitCanvas is front: (width: 0, height: 0);
+	local SuitCanvas is back: (width: 0, height: 0);
 	local Int is generation: 0;
 	local Int is frontW: 0;
 	local Int is frontH: 0;
