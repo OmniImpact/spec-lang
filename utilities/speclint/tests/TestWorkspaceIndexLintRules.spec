@@ -131,4 +131,40 @@ Class of ConcreteBase is GoodSub{
 		Assert:isTrue(sawReadValue);
 		Assert:isFalse(sawSecret);
 	}
+
+	Function is testCrossPackageSameInterfaceNameDoesNotCollide(){
+		local String is pkgA: '''
+Interface is ICoordinator{
+	replace [String] is namespace: ['app_a', 'interfaces'];
+	Function of Int is alpha();
+}
+Class of ICoordinator is AlphaImpl{
+	replace [String] is namespace: ['app_a'];
+	merge [[String]] is using: [['app_a', 'interfaces', ICoordinator]];
+	replace Function of Int is alpha(){ return 1; }
+}
+''';
+		local String is pkgB: '''
+Interface is ICoordinator{
+	replace [String] is namespace: ['app_b', 'interfaces'];
+	Function of Int is beta();
+}
+Class of ICoordinator is BetaImpl{
+	replace [String] is namespace: ['app_b'];
+	merge [[String]] is using: [['app_b', 'interfaces', ICoordinator]];
+	replace Function of Int is beta(){ return 2; }
+}
+''';
+		local ProgramNode is progA: parseSrc(source: pkgA);
+		local ProgramNode is progB: parseSrc(source: pkgB);
+		local WorkspaceIndex is idx: ();
+		idx:indexProgram(program: progA);
+		idx:indexProgram(program: progB);
+
+		local Linter is linter: ();
+		local [LintIssue] is issuesA: linter:lintWithIndex(source: pkgA, program: progA, index: idx);
+		local [LintIssue] is issuesB: linter:lintWithIndex(source: pkgB, program: progB, index: idx);
+		Assert:isFalse(hasRule(issues: issuesA, ruleId: 'unimplemented-abstract'));
+		Assert:isFalse(hasRule(issues: issuesB, ruleId: 'unimplemented-abstract'));
+	}
 }

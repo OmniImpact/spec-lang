@@ -26,7 +26,7 @@ Class of LintRule is InterfaceParentRule{
 			times cls:baseClasses:length() { (Int is bi)
 				local String is bn: cls:baseClasses:get(index: bi);
 				if { bn != '' && !index:isImplicitRoot(name: bn) } then {
-					local ClassInfo is parent: index:findClass(name: bn);
+					local ClassInfo is parent: index:findClassInScope(scopeCls: cls, name: bn);
 					if { parent:name != '' && parent:declKind != 'Interface' } then {
 						issues:push(item: LintIssue(
 							line: cls:line,

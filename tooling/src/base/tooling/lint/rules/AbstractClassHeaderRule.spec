@@ -59,7 +59,7 @@ Class of LintRule is AbstractClassHeaderRule{
 		while { bi < cls:baseClasses:length() } {
 			local String is bn: cls:baseClasses:get(index: bi);
 			if { bn != '' && !index:isImplicitRoot(name: bn) } then {
-				local ClassInfo is parent: index:findClass(name: bn);
+				local ClassInfo is parent: index:findClassInScope(scopeCls: cls, name: bn);
 				if { parent:name == '' || parent:declKind != 'Interface' } then {
 					return 'Partial';
 				}

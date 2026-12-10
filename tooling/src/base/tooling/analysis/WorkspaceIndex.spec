@@ -6,7 +6,7 @@ Class is WorkspaceIndex{
 	replace [String] is namespace: ['base', 'tooling', 'analysis'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, ProgramNode]],
+		['base', 'compiler', 'ast', [ClassInfo, Expression, Member, MemberKind, NamedArg, ProgramNode]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'struct', Map],
@@ -54,9 +54,9 @@ Class is WorkspaceIndex{
 	Function is indexClass(ClassInfo is cls){
 		if { cls:name == '' } then { return; }
 		byName[cls:name]: cls;
-		local String is ns: cls:namespaceJoined();
-		if { ns != '' } then {
-			byName["{{ns}}:{{cls:name}}"]: cls;
+		local String is full: cls:fullQualifiedName();
+		if { full != '' && full != cls:name } then {
+			byName[full]: cls;
 		}
 		populated: true;
 		times cls:members:length() { (Int is mi)
@@ -98,34 +98,143 @@ Class is WorkspaceIndex{
 		return ClassInfo:EMPTY;
 	}
 
-	local Function is pushParentNames(ClassInfo is cls, [String] is queue, Map of Boolean is queued){
-		times cls:baseClasses:length() { (Int is bi)
-			local String is bn: cls:baseClasses:get(index: bi);
-			if { bn != '' && !queued:has(key: bn) } then {
-				queued[bn]: true;
-				queue:push(item: bn);
+	local Function of Boolean is groupImportsName([Expression] is items, String is target){
+		local Int is i: 0;
+		while { i < items:length() } {
+			local Boolean is matched: match(on: items:get(index: i), when: [
+				Expression:Ident: local Function of Boolean(String is name){ return name == target; },
+				Expression:UsingAs: local Function of Boolean(String is className, [NamedArg] is _args){ return className == target; },
+				else: { false }
+			]);
+			if { matched } then { return true; }
+			i++;
+		}
+		return false;
+	}
+
+	local Function of ClassInfo is findImportedClass(ClassInfo is scopeCls, String is name){
+		local Int is mi: 0;
+		while { mi < scopeCls:members:length() } {
+			local Member is m: scopeCls:members:get(index: mi);
+			if { m:name == 'using' && m:hasInit } then {
+				local ClassInfo is hit: ClassInfo:EMPTY;
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is entries){
+						local Int is ei: 0;
+						while { hit:name == '' && ei < entries:length() } {
+							match entries:get(index: ei) when [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									local Int is nSegs: segs:length();
+									if { nSegs >= 2 } then {
+										local String is pkg: '';
+										local Int is si: 0;
+										while { si < nSegs - 1 } {
+											local String is part: match(on: segs:get(index: si), when: [
+												Expression:StringLit: local Function of String(String is value){ return value; },
+												Expression:Ident: local Function of String(String is id){ return id; },
+												else: { '' }
+											]);
+											if { part != '' } then {
+												if { pkg == '' } then {
+													pkg: part;
+												} else {
+													pkg: "{{pkg}}:{{part}}";
+												}
+											}
+											si++;
+										}
+										if { pkg != '' } then {
+											local Expression is tail: segs:get(index: nSegs - 1);
+											local Boolean is imported: match(on: tail, when: [
+												Expression:Ident: local Function of Boolean(String is id){ return id == name; },
+												Expression:UsingAs: local Function of Boolean(String is className, [NamedArg] is _args){ return className == name; },
+												Expression:ArrayLit: local Function of Boolean([Expression] is group){ return groupImportsName(items: group, target: name); },
+												Expression:StringLit: local Function of Boolean(String is value){ return value == '*'; },
+												else: { false }
+											]);
+											if { imported } then {
+												local String is qualified: "{{pkg}}:{{name}}";
+												if { byName:has(key: qualified) } then {
+													hit: byName:get(key: qualified, default: ClassInfo:EMPTY);
+												}
+											}
+										}
+									}
+								},
+								else: {}
+							]
+							ei++;
+						}
+					},
+					else: {}
+				]
+				if { hit:name != '' } then { return hit; }
+			}
+			mi++;
+		}
+		return ClassInfo:EMPTY;
+	}
+
+	## Resolves [name] in the lexical scope of [scopeCls] (qualified name,
+	## [scopeCls]'s `using` imports, same namespace, then bare-name fallback).
+	Function of ClassInfo is findClassInScope(ClassInfo is scopeCls, String is name){
+		if { name == '' } then { return ClassInfo:EMPTY; }
+		if { name:contains(needle: ':') && byName:has(key: name) } then {
+			return byName:get(key: name, default: ClassInfo:EMPTY);
+		}
+		local ClassInfo is imported: findImportedClass(scopeCls: scopeCls, name: name);
+		if { imported:name != '' } then {
+			return imported;
+		}
+		local String is scopeNs: scopeCls:namespaceJoined();
+		if { scopeNs != '' } then {
+			local String is samePkg: "{{scopeNs}}:{{name}}";
+			if { byName:has(key: samePkg) } then {
+				return byName:get(key: samePkg, default: ClassInfo:EMPTY);
 			}
 		}
-		if { cls:baseClass != '' && !queued:has(key: cls:baseClass) } then {
-			queued[cls:baseClass]: true;
-			queue:push(item: cls:baseClass);
+		return findClass(name: name);
+	}
+
+	local Function is pushResolvedParents(ClassInfo is cls, [ClassInfo] is queue, Map of Boolean is queued){
+		times cls:baseClasses:length() { (Int is bi)
+			local String is bn: cls:baseClasses:get(index: bi);
+			if { bn != '' } then {
+				local ClassInfo is anc: findClassInScope(scopeCls: cls, name: bn);
+				if { anc:name != '' } then {
+					local String is key: anc:fullQualifiedName();
+					if { !queued:has(key: key) } then {
+						queued[key]: true;
+						queue:push(item: anc);
+					}
+				}
+			}
+		}
+		if { cls:baseClass != '' } then {
+			local ClassInfo is anc: findClassInScope(scopeCls: cls, name: cls:baseClass);
+			if { anc:name != '' } then {
+				local String is key: anc:fullQualifiedName();
+				if { !queued:has(key: key) } then {
+					queued[key]: true;
+					queue:push(item: anc);
+				}
+			}
 		}
 	}
 
 	## Returns all resolved transitive ancestors of [cls] in breadth-first order (cycle-safe).
 	Function of [ClassInfo] is ancestorsOf(ClassInfo is cls){
 		local [ClassInfo] is result: [];
-		local [String] is queue: [];
+		local [ClassInfo] is queue: [];
 		local Map of Boolean is queued: [:];
-		if { cls:name != '' } then { queued[cls:name]: true; }
-		pushParentNames(cls: cls, queue: queue, queued: queued);
+		local String is selfKey: cls:fullQualifiedName();
+		if { selfKey != '' } then { queued[selfKey]: true; }
+		pushResolvedParents(cls: cls, queue: queue, queued: queued);
 		local Int is qi: 0;
 		while { qi < queue:length() } {
-			local ClassInfo is anc: findClass(name: queue:get(index: qi));
-			if { anc:name != '' } then {
-				result:push(item: anc);
-				pushParentNames(cls: anc, queue: queue, queued: queued);
-			}
+			local ClassInfo is anc: queue:get(index: qi);
+			result:push(item: anc);
+			pushResolvedParents(cls: anc, queue: queue, queued: queued);
 			qi++;
 		}
 		return result;
