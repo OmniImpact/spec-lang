@@ -299,4 +299,18 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(fn1:equals(other: fn2));
 		Assert:isFalse(fn1:equals(other: fn3));
 	}
+
+	## Verifies structural ThreadScope detection across containers, wrappers, functions, and non-matching names.
+	Function is testContainsThreadScopeSem(){
+		local TypeChecker is tc: ();
+		local SemType is ts: SemTypes:named(name: 'ThreadScope');
+		Assert:isTrue(tc:containsThreadScopeSem(st: ts));
+		Assert:isTrue(tc:containsThreadScopeSem(st: SemTypes:arrayOf(elem: ts)));
+		Assert:isTrue(tc:containsThreadScopeSem(st: SemTypes:mapOf(key: SemTypes:STRING, val: ts)));
+		Assert:isTrue(tc:containsThreadScopeSem(st: SemType:Named(path: ['Box'], params: [ts])));
+		Assert:isTrue(tc:containsThreadScopeSem(st: SemTypes:readOnlyOf(inner: ts)));
+		Assert:isTrue(tc:containsThreadScopeSem(st: SemTypes:fnOf(ret: ts)));
+		Assert:isFalse(tc:containsThreadScopeSem(st: SemTypes:named(name: 'ThreadScopeHelper')));
+		Assert:isFalse(tc:containsThreadScopeSem(st: SemTypes:INT));
+	}
 }

@@ -393,12 +393,59 @@ Class is ThreadingChecker{
 		return SemTypes:INT;
 	}
 
-	## True when [t] is `ThreadScope` or embeds `ThreadScope` as a type argument.
-	Function of Boolean is containsThreadScopeType(String is t){
-		if { t == 'ThreadScope' } then { return true; }
-		if { t:contains(needle: ':ThreadScope') || t:contains(needle: 'ThreadScope:') || t:contains(needle: ' of ThreadScope') } then {
-			return true;
-		}
-		return false;
+	## True when [st] is `ThreadScope` or embeds `ThreadScope` anywhere in its type tree.
+	Function of Boolean is containsThreadScopeSem(SemType is st){
+		return match(on: st, when: [
+			SemType:Named: local Function of Boolean([String] is path, [SemType] is params){
+				if { path:length() > 0 && path:get(index: path:length() - 1) == 'ThreadScope' } then {
+					return true;
+				}
+				local Boolean is hit: false;
+				times params:length() { (Int is pi)
+					if { !hit && containsThreadScopeSem(st: params:get(index: pi)) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			SemType:ArrayOf: local Function of Boolean(SemType is elem){
+				return containsThreadScopeSem(st: elem);
+			},
+			SemType:ListOf: local Function of Boolean(SemType is elem){
+				return containsThreadScopeSem(st: elem);
+			},
+			SemType:MapOf: local Function of Boolean(SemType is key, SemType is val){
+				return containsThreadScopeSem(st: key) || containsThreadScopeSem(st: val);
+			},
+			SemType:FnOf: local Function of Boolean(SemType is ret, [SemType] is fp, Boolean is hp){
+				if { containsThreadScopeSem(st: ret) } then { return true; }
+				local Boolean is hit: false;
+				times fp:length() { (Int is pi)
+					if { !hit && containsThreadScopeSem(st: fp:get(index: pi)) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			SemType:UnionOf: local Function of Boolean([SemType] is members){
+				local Boolean is hit: false;
+				times members:length() { (Int is mi)
+					if { !hit && containsThreadScopeSem(st: members:get(index: mi)) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){
+				return containsThreadScopeSem(st: inner);
+			},
+			SemType:QueueOf: local Function of Boolean(SemType is elem){
+				return containsThreadScopeSem(st: elem);
+			},
+			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
+				return containsThreadScopeSem(st: scalar);
+			},
+			else: { false }
+		]);
 	}
 }

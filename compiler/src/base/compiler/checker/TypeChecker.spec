@@ -970,9 +970,9 @@ Class is TypeChecker{
 		local Array of String is gmKeys: genericMethodTemplates:keys();
 		gmKeys:each(action: local Function(String is gmKey){
 			if { !groundedGenericMethods:has(key: gmKey) } then {
-				local Int is cIdx: gmKey:indexOf(search: ':', default: -1);
-				local String is ownerName: if({ cIdx > 0 }, { gmKey:substring(start: 0, end: cIdx) }, { gmKey });
-				local String is mName: if({ cIdx > 0 }, { gmKey:substring(start: cIdx + 1, end: gmKey:length()) }, { gmKey });
+				local Array of String is gmParts: gmKey:split(delimiter: ':');
+				local String is mName: if({ gmParts:length() >= 2 }, { gmParts:get(index: gmParts:length() - 1) }, { gmKey });
+				local String is ownerName: if({ gmParts:length() >= 2 }, { gmKey:substring(start: 0, end: gmKey:length() - mName:length() - 1) }, { gmKey });
 				local ClassInfo is ownerCls: :findClass(name: ownerName);
 				local Array of String is nsSegs: ownerCls:namespaceSegments();
 				local Boolean is isStdlibOwner: nsSegs:length() > 0 && nsSegs:get(index: 0) == 'base';
@@ -1575,8 +1575,8 @@ Class is TypeChecker{
 		return ThreadingChecker(tc: :):inferParallelCall(call: call, method: method);
 	}
 
-	Function of Boolean is containsThreadScopeType(String is t){
-		return ThreadingChecker(tc: :):containsThreadScopeType(t: t);
+	Function of Boolean is containsThreadScopeSem(SemType is st){
+		return ThreadingChecker(tc: :):containsThreadScopeSem(st: st);
 	}
 
 	## True when the current class belongs to `base:sys:thread`.
@@ -1699,13 +1699,19 @@ Class is TypeChecker{
 					},
 					else: { false }
 				];
-				if { memTarget } then {
+				if { memTarget && findClass(name: 'Mem'):namespaceJoined() == 'base:sys' } then {
 					local String is mn: c:name;
-					if { mn:startsWith(prefix: 'store') || mn == 'realloc' || mn == 'free' || mn == 'slabFree'
-						|| mn == 'vmFree' || mn == 'vmRealloc' || mn == 'copy' || mn == 'move' || mn == 'set' } then {
-						return false;
+					if { mn:startsWith(prefix: 'load') || mn == 'cmp' || mn == 'cstrLen'
+						|| mn == 'cstrToStr' || mn == 'strFromBytes' || mn == 'internStr'
+						|| mn == 'objToAddr' || mn == 'addrToObj' || mn == 'scalarToAny'
+						|| mn == 'hasClosure' || mn == 'typeNameOf' || mn == 'floatToBits'
+						|| mn == 'bitsToFloat' || mn == 'atomicLoadI32' || mn == 'atomicLoadI64'
+						|| mn == 'classRegistryAddr' || mn == 'classRegistryCount'
+						|| mn == 'heldRegistryAddr' || mn == 'tlsGetI64'
+						|| mn == 'hasPendingError' || mn == 'isMultithreaded' } then {
+						return true;
 					}
-					return true;
+					return false;
 				}
 				local Boolean is isSelfRecv: match c:target when [
 					Expression:Ident: local Function of Boolean(String is tn){ return tn == ':' || tn == 'self'; },

@@ -161,7 +161,7 @@ Class is StmtAndFlowChecker{
 					tc:addError(line: stmt:line, msg: msg);
 				}
 				local Boolean is inThreadPkg: tc:isInThreadPackage();
-				if { !inThreadPkg && tc:containsThreadScopeType(t: fullType) } then {
+				if { !inThreadPkg && tc:containsThreadScopeSem(st: varSem) } then {
 					tc:addError(line: stmt:line, msg: "Cannot declare local variable '{{varName}}' of type '{{varSem:toDisplayString()}}'; 'ThreadScope' is lexically bound to 'ThreadScope:open(body: { (ThreadScope is scope) ... })' and cannot be stored in local variables.");
 				}
 
@@ -310,7 +310,7 @@ Class is StmtAndFlowChecker{
 					] default {}
 				}
 				local Boolean is inThreadPkgAssign: tc:isInThreadPackage();
-				if { !inThreadPkgAssign && (tc:containsThreadScopeType(t: targetType) || tc:containsThreadScopeType(t: valType)) } then {
+				if { !inThreadPkgAssign && (tc:containsThreadScopeSem(st: targetSem) || tc:containsThreadScopeSem(st: valSem)) } then {
 					tc:addError(line: stmt:line, msg: "Cannot assign 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot be reassigned or stored.");
 				}
 				if { !tc:isAssignableSem(targetSem: targetSem, sourceSem: valSem) } then {
@@ -662,7 +662,7 @@ Class is StmtAndFlowChecker{
 		checkMethodParamDefaults(method: method);
 		tc:currentMethodReturnSem: tc:semReturnTypeFromAst(t: method:memberType);
 		local Boolean is inThreadPkgRet: tc:isInThreadPackage();
-		if { !inThreadPkgRet && tc:containsThreadScopeType(t: tc:currentMethodReturnSem:toKey()) } then {
+		if { !inThreadPkgRet && tc:containsThreadScopeSem(st: tc:currentMethodReturnSem) } then {
 			tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' cannot return 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");
 		}
 		if { tc:currentMethodReturnSem:isEmpty() || tc:currentMethodReturnSem:isVoid() } then {

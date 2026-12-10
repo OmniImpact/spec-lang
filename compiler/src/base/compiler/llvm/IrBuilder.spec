@@ -1141,8 +1141,9 @@ Class is IrBuilder{
 			if { em:kind == MemberKind:METHOD && em:name == 'SpecErrorHandler' && !em:hasModifier(kw: Keyword:HELD) } then {
 				ehCount: ehCount + 1;
 				if { em:params:length() == 1 } then {
-					local String is en: em:params:get(index: 0):paramType:name;
-					if { en:startsWith(prefix: 'SpecError__') || en:startsWith(prefix: 'SpecError:') || en:startsWith(prefix: 'SpecError of ') } then {
+					local Type is ep: em:params:get(index: 0):paramType;
+					local String is en: ep:name;
+					if { (en == 'SpecError' && ep:isGeneric()) || specBaseMap:get(key: en, default: '') == 'SpecError' || en:startsWith(prefix: 'SpecError__') } then {
 						ehKinded: true;
 					}
 				}

@@ -690,15 +690,17 @@ Class is CallTypeInferrer{
 	Function of SemType is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, SemType is expected){
 		local String is heldOwner: tc:findHeldMethodOwner(className: heldRoot, methodName: method);
 		tc:checkMemberVisibility(ownerClass: heldOwner, member: heldCallFn, memberName: method);
-		if { heldRoot == 'ThreadScope' && method == 'open' } then {
+		local ClassInfo is hOwnerCls: tc:findClass(name: heldOwner);
+		if { heldRoot == 'ThreadScope' && method == 'open' && hOwnerCls:namespaceJoined() == 'base:sys:thread' } then {
 			tc:checkThreadScopeOpenArgs(call: call);
 		}
 		local SemType is heldRet: tc:semReturnTypeFromAst(t: heldCallFn:memberType);
-		local ClassInfo is hOwnerCls: tc:findClass(name: heldOwner);
 		if { hOwnerCls:typeParams:length() > 0 } then {
 			local String is tp0: hOwnerCls:typeParams:get(index: 0);
-			local String is heldRetKey: heldRet:toKey();
-			if { heldRetKey == hOwnerCls:name . ':' . tp0 || heldRetKey == hOwnerCls:name } then {
+			local [SemType] is hrParams: heldRet:typeParams();
+			local Boolean is matchesSelfGeneric: heldRet:baseName() == hOwnerCls:name
+				&& (hrParams:length() == 0 || (hrParams:length() == 1 && hrParams:get(index: 0):baseName() == tp0));
+			if { matchesSelfGeneric } then {
 				local SemType is inferredArgSem: SemTypes:EMPTY;
 				if { heldCallFn:params:length() > 0 && call:args:length() > 0 } then {
 					local Parameter is hp0: heldCallFn:params:get(index: 0);
@@ -951,7 +953,7 @@ Class is CallTypeInferrer{
 		SemType is fnVarSem
 	){
 		local String is targetType: targetSem:toKey();
-		if { targetType == 'Parallel' && (method == 'sync' || method == 'syncWith' || method == 'run') } then {
+		if { targetSem:baseName() == 'Parallel' && (method == 'sync' || method == 'syncWith' || method == 'run') && tc:findClass(name: targetSem:baseName()):namespaceJoined() == 'base:sys' } then {
 			return tc:inferParallelCall(call: call, method: method);
 		}
 		if { fnVarSem:isFunction() } then {
