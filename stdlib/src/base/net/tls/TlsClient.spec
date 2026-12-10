@@ -3,12 +3,12 @@
 #! Negotiates TLS_AES_128_GCM_SHA256 (0x1301) or TLS_CHACHA20_POLY1305_SHA256 (0x1303)
 #! with X25519 key exchange, OS CSPRNG, and X.509 certificate chain verification.
 
-Class is TlsClient{
+Class of ITransport is TlsClient{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'net', [NetError, Socket]],
+		['base', 'net', [ITransport, NetError, Socket]],
 		['base', 'net', 'tls', TlsError],
 		['base', 'net', 'tls', as TlsVerifier()],
 		['base', 'math', 'crypto', as Sha256()],
@@ -36,11 +36,15 @@ Class is TlsClient{
 
 	local List of Byte is rxBuf;
 	local Int is rxPos: 0;
+	local List of Byte is plainBuf;
+	local Int is plainPos: 0;
 
 	## Initializes a new [TlsClient] instance.
 	replace Function is init(){
 		local [Byte] is emptyRx;
 		rxBuf: emptyRx;
+		local [Byte] is emptyPlain;
+		plainBuf: emptyPlain;
 	}
 
 	local Array of Int is cAppKey: Array();
@@ -731,8 +735,134 @@ Class is TlsClient{
 		return out:toString();
 	}
 
+	## Sends raw bytes from [data] over the TLS session (`ITransport`), returning bytes written or `-1`.
+	replace Function of Int is sendBytes(List of Byte is data){
+		if { !connected } then {
+			setFail(kind: TlsError:NOT_CONNECTED, msg: 'TLS client not connected');
+			return -1;
+		}
+		local Int is totalLen: data:length();
+		local Int is off: 0;
+		while { off < totalLen } {
+			local Int is chunkLen: if({ (totalLen - off) > 16000 }, { 16000 }, { totalLen - off });
+			local Array of Int is chunk: Array();
+			local Int is i: 0;
+			while { i < chunkLen } {
+				chunk:add(item: (data:get(index: off + i, default: 0 as Byte) as Int) & 255);
+				i: i + 1;
+			}
+			local Boolean is ok: sendEncryptedRecord(key: cAppKey, iv: cAppIv, seq: cAppSeq, innerType: 23, plaintext: chunk);
+			cAppSeq: cAppSeq + 1;
+			if { !ok } then { return -1; }
+			off: off + chunkLen;
+		}
+		return totalLen;
+	}
+
+	## Sends UTF-8 [text] over the TLS session (`ITransport`), returning bytes written or `-1`.
+	replace Function of Int is sendText(String is text){
+		if { !sendStringImpl(text: text) } then { return -1; }
+		return text:byteLength();
+	}
+
+	local Function of Boolean is refillPlaintext(){
+		if { !connected } then { return false; }
+		while { true } local Function of Boolean(){
+			local Array of Int is hdr: Array();
+			local Array of Int is payload: readRecord(headerOut: hdr);
+			if { hdr:length() < 5 } then {
+				connected: false;
+				return false;
+			}
+			local Int is rType: hdr:get(index: 0, default: 0);
+			if { rType == 21 } then {
+				connected: false;
+				return false;
+			}
+			if { rType != 23 } then {
+				return true;
+			}
+			local Array of Int is nonce: makeNonce(iv: sAppIv, seq: sAppSeq);
+			sAppSeq: sAppSeq + 1;
+			local Array of Boolean is okOut: Array();
+			local Array of Int is inner: aeadOpen(key: sAppKey, nonce: nonce, aad: hdr, ctWithTag: payload, okOut: okOut);
+			if { !okOut:get(index: 0, default: false) } then {
+				setFail(kind: TlsError:RECV_FAILED, msg: 'AEAD authentication failed on application data');
+				connected: false;
+				return false;
+			}
+			local Int is endIdx: inner:length() - 1;
+			while { endIdx >= 0 && inner:get(index: endIdx, default: 0) == 0 } {
+				endIdx: endIdx - 1;
+			}
+			if { endIdx < 0 } then { return true; }
+			local Int is innerType: inner:get(index: endIdx, default: 0);
+			if { innerType == 21 } then {
+				connected: false;
+				return false;
+			}
+			if { innerType == 23 && endIdx > 0 } then {
+				local Int is i: 0;
+				while { i < endIdx } {
+					plainBuf:push((inner:get(index: i, default: 0) & 255) as Byte);
+					i: i + 1;
+				}
+				return false;
+			}
+			return true;
+		}
+		return (plainBuf:length() - plainPos) > 0;
+	}
+
+	## Receives up to [maxBytes] of decrypted application data (`ITransport`).
+	replace Function of List of Byte is recvBytes(Int is maxBytes){
+		local [Byte] is out;
+		if { maxBytes <= 0 } then { return out; }
+		if { (plainBuf:length() - plainPos) == 0 } then {
+			if { !refillPlaintext() } then { return out; }
+		}
+		local Int is avail: plainBuf:length() - plainPos;
+		local Int is take: if({ avail < maxBytes }, { avail }, { maxBytes });
+		local Int is i: 0;
+		while { i < take } {
+			out:push(plainBuf:get(index: plainPos + i, default: 0 as Byte));
+			i: i + 1;
+		}
+		plainPos: plainPos + take;
+		if { plainPos >= plainBuf:length() } then {
+			local [Byte] is emptyP;
+			plainBuf: emptyP;
+			plainPos: 0;
+		} else {
+			if { plainPos >= 4096 && plainPos * 2 >= plainBuf:length() } then {
+				plainBuf: plainBuf:slice(plainPos, plainBuf:length());
+				plainPos: 0;
+			}
+		}
+		return out;
+	}
+
+	## Returns `true` if decrypted or encrypted bytes are ready to read (`ITransport`).
+	replace Function of Boolean is pollRead(Int is timeoutMs){
+		if { (plainBuf:length() - plainPos) > 0 || (rxBuf:length() - rxPos) > 0 } then {
+			return true;
+		}
+		if { !connected } then { return false; }
+		return sock:poll(mode: 1, timeoutMs: timeoutMs);
+	}
+
+	## Configures the underlying socket I/O timeout (`ITransport`).
+	replace Function of Boolean is setReadTimeout(Int is timeoutMs){
+		return sock:setTimeout(timeoutMs: timeoutMs);
+	}
+
+	## Returns `true` while the TLS session is open (`ITransport`).
+	replace Function of Boolean is isOpen(){
+		return connected && sock:isOpen();
+	}
+
 	## Executes close.
-	Function is close(){
+	replace Function is close(){
 		connected: false;
 		sock:close();
 	}

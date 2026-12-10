@@ -9,8 +9,9 @@ Cross-platform networking, pure-Spec TLS 1.3, HTTP/1.1 client & server, WebSocke
 ## Key Types
 
 ### Sockets, URLs & Protocols (`base:net`)
+- [`ITransport`](ITransport.spec) — Uniform byte-stream transport contract implemented by [`Socket`](Socket.spec), [`TlsClient`](tls/TlsClient.spec), and [`TlsServerSession`](tls/TlsServerSession.spec).
 - [`Socket`](Socket.spec), [`UdpSocket`](UdpSocket.spec), [`UdpPacket`](UdpPacket.spec) — TCP and UDP socket transport.
-- [`Url`](Url.spec) — RFC-compliant URL parser and query-string helper.
+- [`Url`](Url.spec) — URL parser (`http`, `https`, `ws`, `wss`), percent-encoding/decoding, and query-string codec.
 - [`Http`](Http.spec), [`HttpRequest`](HttpRequest.spec), [`HttpResponse`](HttpResponse.spec), [`HttpServer`](HttpServer.spec), [`HttpError`](HttpError.spec), [`SpecServePage`](SpecServePage.spec) — HTTP/1.1 client (HTTPS via [`TlsClient`](tls/TlsClient.spec)) and embedded server.
 - [`WebSocket`](WebSocket.spec) — Full-duplex WebSocket framing.
 - [`FtpClient`](FtpClient.spec), [`FtpServer`](FtpServer.spec), [`NetError`](NetError.spec) — FTP client/server and typed network errors.

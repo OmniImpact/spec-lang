@@ -270,4 +270,63 @@ Class is Sha512{
 		}
 		return out;
 	}
+
+	## Computes HMAC-SHA512 (RFC 2104) of [msg] under [key], returning 64 byte values.
+	Function of Array of Int is hmac(Array of Int is key, Array of Int is msg){
+		local Array of Int is k: Array();
+		if { key:length() > 128 } then {
+			k: hash(msg: key);
+		} else {
+			local Int is ki: 0;
+			while { ki < key:length() } {
+				k:add(item: key:get(index: ki, default: 0) & 255);
+				ki: ki + 1;
+			}
+		}
+		while { k:length() < 128 } {
+			k:add(item: 0);
+		}
+
+		local Array of Int is inner: Array();
+		local Int is i: 0;
+		while { i < 128 } {
+			inner:add(item: (k:get(index: i, default: 0) ^ 54) & 255);
+			i: i + 1;
+		}
+		i: 0;
+		while { i < msg:length() } {
+			inner:add(item: msg:get(index: i, default: 0) & 255);
+			i: i + 1;
+		}
+		local Array of Int is innerHash: hash(msg: inner);
+
+		local Array of Int is outer: Array();
+		i: 0;
+		while { i < 128 } {
+			outer:add(item: (k:get(index: i, default: 0) ^ 92) & 255);
+			i: i + 1;
+		}
+		i: 0;
+		while { i < innerHash:length() } {
+			outer:add(item: innerHash:get(index: i, default: 0) & 255);
+			i: i + 1;
+		}
+		return hash(msg: outer);
+	}
+
+	## Formats [bytes] as lowercase hexadecimal.
+	Function of String is toHex(Array of Int is bytes){
+		local String is digits: '0123456789abcdef';
+		local Array of String is parts: Array();
+		local Int is i: 0;
+		while { i < bytes:length() } {
+			local Int is b: bytes:get(index: i, default: 0) & 255;
+			local Int is hi: (b >> 4) & 15;
+			local Int is lo: b & 15;
+			parts:add(item: digits:substring(start: hi, end: hi + 1));
+			parts:add(item: digits:substring(start: lo, end: lo + 1));
+			i: i + 1;
+		}
+		return parts:join(separator: '');
+	}
 }

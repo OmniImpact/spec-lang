@@ -3,13 +3,12 @@
 #! Negotiates TLS_AES_128_GCM_SHA256 (0x1301) or TLS_CHACHA20_POLY1305_SHA256 (0x1303)
 #! with X25519 key exchange and Ed25519 (0x0807) CertificateVerify.
 
-Class is TlsServerSession{
+Class of ITransport is TlsServerSession{
 	replace [String] is namespace: ['base', 'net', 'tls'];
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'net', Socket],
-		['base', 'net', NetError],
+		['base', 'net', [ITransport, NetError, Socket]],
 		['base', 'net', 'tls', TlsError],
 		['base', 'math', 'crypto', as Sha256()],
 		['base', 'math', 'crypto', as X25519()],
@@ -30,6 +29,8 @@ Class is TlsServerSession{
 
 	local List of Byte is rxBuf;
 	local Int is rxPos: 0;
+	local List of Byte is plainBuf;
+	local Int is plainPos: 0;
 
 	local Array of Int is cAppKey: Array();
 	local Array of Int is cAppIv: Array();
@@ -43,6 +44,8 @@ Class is TlsServerSession{
 	replace Function is init(){
 		local [Byte] is emptyRx;
 		rxBuf: emptyRx;
+		local [Byte] is emptyPlain;
+		plainBuf: emptyPlain;
 	}
 
 	local Function is setFail(TlsError is kind, String is msg){
@@ -585,8 +588,83 @@ Class is TlsServerSession{
 		return -1;
 	}
 
+	## Sends raw bytes from [data] over this TLS server session (`ITransport`), returning bytes written or `-1`.
+	replace Function of Int is sendBytes(List of Byte is data){
+		if { !connected } then { return -1; }
+		local Int is totalLen: data:length();
+		local Int is off: 0;
+		while { off < totalLen } {
+			local Int is chunkLen: if({ (totalLen - off) > 16000 }, { 16000 }, { totalLen - off });
+			local Array of Int is chunk: Array();
+			local Int is i: 0;
+			while { i < chunkLen } {
+				chunk:add(item: (data:get(index: off + i, default: 0 as Byte) as Int) & 255);
+				i: i + 1;
+			}
+			local Boolean is ok: sendEncryptedRecord(key: sAppKey, iv: sAppIv, seq: sAppSeq, innerType: 23, plaintext: chunk);
+			sAppSeq: sAppSeq + 1;
+			if { !ok } then { return -1; }
+			off: off + chunkLen;
+		}
+		return totalLen;
+	}
+
+	## Sends UTF-8 [text] over this TLS server session (`ITransport`), returning bytes written or `-1`.
+	replace Function of Int is sendText(String is text){
+		if { !sendString(text: text) } then { return -1; }
+		return text:byteLength();
+	}
+
+	## Receives up to [maxBytes] of decrypted application data (`ITransport`).
+	replace Function of List of Byte is recvBytes(Int is maxBytes){
+		local [Byte] is out;
+		if { maxBytes <= 0 } then { return out; }
+		if { (plainBuf:length() - plainPos) == 0 } then {
+			local Int is got: recvChunk(outBuf: plainBuf);
+			if { got <= 0 } then { return out; }
+		}
+		local Int is avail: plainBuf:length() - plainPos;
+		local Int is take: if({ avail < maxBytes }, { avail }, { maxBytes });
+		local Int is i: 0;
+		while { i < take } {
+			out:push(plainBuf:get(index: plainPos + i, default: 0 as Byte));
+			i: i + 1;
+		}
+		plainPos: plainPos + take;
+		if { plainPos >= plainBuf:length() } then {
+			local [Byte] is emptyP;
+			plainBuf: emptyP;
+			plainPos: 0;
+		} else {
+			if { plainPos >= 4096 && plainPos * 2 >= plainBuf:length() } then {
+				plainBuf: plainBuf:slice(plainPos, plainBuf:length());
+				plainPos: 0;
+			}
+		}
+		return out;
+	}
+
+	## Returns `true` if decrypted or encrypted bytes are ready to read (`ITransport`).
+	replace Function of Boolean is pollRead(Int is timeoutMs){
+		if { (plainBuf:length() - plainPos) > 0 || (rxBuf:length() - rxPos) > 0 } then {
+			return true;
+		}
+		if { !connected } then { return false; }
+		return sock:poll(mode: 1, timeoutMs: timeoutMs);
+	}
+
+	## Configures the underlying socket I/O timeout (`ITransport`).
+	replace Function of Boolean is setReadTimeout(Int is timeoutMs){
+		return sock:setTimeout(timeoutMs: timeoutMs);
+	}
+
+	## Returns `true` while this TLS server session is open (`ITransport`).
+	replace Function of Boolean is isOpen(){
+		return connected && sock:isOpen();
+	}
+
 	## Executes close.
-	Function is close(){
+	replace Function is close(){
 		if { connected } then {
 			# Send encrypted close_notify alert (level=1, desc=0)
 			sendEncryptedRecord(key: sAppKey, iv: sAppIv, seq: sAppSeq, innerType: 21, plaintext: Array([1, 0]));

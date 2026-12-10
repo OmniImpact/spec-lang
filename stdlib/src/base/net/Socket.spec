@@ -1,12 +1,12 @@
 #! Package base:net
 #! Network socket interface for TCP client and server communication.
 
-Class is Socket{
+Class of ITransport is Socket{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'net', NetError],
+		['base', 'net', [ITransport, NetError]],
 		['base', 'struct', List],
 		['base', 'sys', as Mem()],
 		['base', 'sysinternal', Socket]
@@ -192,7 +192,7 @@ Class is Socket{
 	}
 
 	## Closes the socket connection.
-	Function is close(){
+	replace Function is close(){
 		if { !isClosed } then {
 			base:sysinternal:Socket:socket_close(fd: descriptor);
 			isClosed: true;
@@ -207,8 +207,33 @@ Class is Socket{
 	}
 
 	## Returns true if the socket is open and connected.
-	Function of Boolean is isOpen(){
+	replace Function of Boolean is isOpen(){
 		return !isClosed;
+	}
+
+	## Sends raw bytes over this socket (`ITransport`), returning bytes written or `-1` on error.
+	replace Function of Int is sendBytes(List of Byte is data){
+		return send(data: data);
+	}
+
+	## Sends UTF-8 [text] over this socket (`ITransport`), returning bytes written or `-1` on error.
+	replace Function of Int is sendText(String is text){
+		return sendString(text: text);
+	}
+
+	## Receives up to [maxBytes] over this socket (`ITransport`).
+	replace Function of List of Byte is recvBytes(Int is maxBytes){
+		return receive(maxBytes: maxBytes);
+	}
+
+	## Polls this socket for read readiness within [timeoutMs] (`ITransport`).
+	replace Function of Boolean is pollRead(Int is timeoutMs){
+		return poll(mode: 1, timeoutMs: timeoutMs);
+	}
+
+	## Sets the socket I/O timeout in milliseconds (`ITransport`).
+	replace Function of Boolean is setReadTimeout(Int is timeoutMs){
+		return setTimeout(timeoutMs: timeoutMs);
 	}
 
 	## Computes/returns raw last error (`Int`).
