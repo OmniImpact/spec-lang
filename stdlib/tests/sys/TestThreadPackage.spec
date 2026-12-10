@@ -6,7 +6,7 @@
 Class of SpecUnitTest is TestThreadPackage{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'sys', 'thread', [ThreadScope, ThreadPool, ParallelMapper, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
+		['base', 'sys', 'thread', [ThreadScope, ThreadPool, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
 		['base', 'signal', [Emitter, Collector]],
 		['base', 'struct', Array],
 		['base', 'core', SpecError]
@@ -81,9 +81,7 @@ Class of SpecUnitTest is TestThreadPackage{
 		local |Int| is visitedLen: 0;
 
 		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
-			local ParallelMapper[String, Int] is pm: ();
-			local Array of Int is lens: pm:map(
-				pool: pool,
+			local Array of Int is lens: pool:map(
 				scope: scope,
 				items: words,
 				worker: Class of ItemMapper[String, Int] {
@@ -156,9 +154,7 @@ Class of SpecUnitTest is TestThreadPackage{
 			Assert:areEqualInt(9, squares:get(index: 3));
 			Assert:areEqualInt(16, squares:get(index: 4));
 
-			local ParallelMapper[String, Int] is pm: ();
-			local Array of Int is lens: pm:mapFn(
-				pool: pool,
+			local Array of Int is lens: pool:mapFn(
 				scope: scope,
 				items: words,
 				fn: local Function of Int(Int is idx, <<String>> is w){

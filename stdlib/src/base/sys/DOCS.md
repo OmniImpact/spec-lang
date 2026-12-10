@@ -432,7 +432,7 @@ lk:unlock();
 ```
 
 <!-- @before base:sys:Parallel -->
-`Parallel` provides low-level parallel loop execution (`run`, `runScoped`) across worker threads and `sync(...)` barriers; higher-level code should usually prefer `base:sys:thread:ThreadPool` and `base:sys:thread:ParallelMapper`.
+`Parallel` provides low-level parallel loop execution (`run`, `runScoped`) across worker threads and `sync(...)` barriers; higher-level code should usually prefer `base:sys:thread:ThreadPool`.
 <!-- @after base:sys:Parallel -->
 ```spec
 Parallel:runScoped(threads: 4, iterations: 16, worker: local Function(Int is i){

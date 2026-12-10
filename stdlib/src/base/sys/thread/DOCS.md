@@ -14,10 +14,9 @@ Structured concurrency, worker pools, background services, and data-parallel hel
 | [`ServiceWorker`](ServiceWorker.spec) | `Interface` | Long-running background service interface (`run(ThreadControl is ctrl)`). |
 | [`ServiceHandle`](ServiceHandle.spec) | `Class` | Lifecycle handle for a spawned service (`stop`, `stopAndJoin`, `isRunning`, `isCancelled`). |
 | [`ThreadControl`](ThreadControl.spec) | `Class` | Cooperative cancellation and sleep token passed to `ServiceWorker:run` (`isCancelled`, `sleep(ms:)`). |
-| [`ThreadPool`](ThreadPool.spec) | `Class` | Bounded worker pool (`forEach`, `forEachIndex`, `mapIndices`, `threadCount`, `threadPriority`, `shutdown`, `isShutdown`). |
-| [`ParallelMapper[T, R]`](ParallelMapper.spec) | `Class` | Typed data-parallel mapper (`map`, `mapFn`) preserving input index order. |
+| [`ThreadPool`](ThreadPool.spec) | `Class` | Bounded worker pool (`forEach`, `map`, `mapFn`, `forEachIndex`, `mapIndices`, `threadCount`, `threadPriority`, `shutdown`, `isShutdown`). |
 | [`ItemVisitor of T`](ItemVisitor.spec) | `Interface` | Element visitor interface for `ThreadPool:forEach` (`visit(Int is index, <<T>> is item)`). |
-| [`ItemMapper[T, R]`](ItemMapper.spec) | `Interface` | Element mapper interface for `ParallelMapper:map` (`map(Int is index, <<T>> is item) -> R`). |
+| [`ItemMapper[T, R]`](ItemMapper.spec) | `Interface` | Element mapper interface for `ThreadPool:map` (`map(Int is index, <<T>> is item) -> R`). |
 | [`QueueHandler of T`](QueueHandler.spec) | `Interface` | Queue item consumer interface (`onItem(T is item)`). |
 | [`ThreadPriority`](ThreadPriority.spec) | `Enum of Int` | Scheduling priority (`LOW: -1`, `NORMAL: 0`, `HIGH: 1`). |
 | [`ThreadError`](ThreadError.spec) | `Enum` | Standard error kinds (`POOL_SHUTDOWN`, `TASK_CANCELLED`, `TASK_FAILED`). |
@@ -54,15 +53,12 @@ Structured concurrency boundary. Cannot be constructed directly, stored in a cla
 
 - **`ThreadPool(Int is threads: 4, ThreadPriority is priority: ThreadPriority:NORMAL)`** — Creates a bounded pool configuration.
 - **`forEach(ThreadScope is scope, <<Array of T>> is items, ItemVisitor of T is worker)`** — Visits every element of `items` in parallel using at most `threadCount()` workers.
+- **`map(ThreadScope is scope, <<Array of T>> is items, ItemMapper[T, R] is worker) -> Array of R`** — Maps every element of `items` in parallel using `worker`, returning results in index order.
+- **`mapFn(ThreadScope is scope, <<Array of T>> is items, Function of R(Int, <<T>>) is fn) -> Array of R`** — Typed function overload of `map`.
 - **`forEachIndex(ThreadScope is scope, Int is count, Function(Int) is visit)`** — Visits indices `0 .. count - 1` in parallel.
 - **`mapIndices(ThreadScope is scope, Int is count, Function of R(Int) is mapFn) -> Array of R`** — Maps indices `0 .. count - 1` in parallel, returning results in index order.
 - **`threadCount() -> Int` / `threadPriority() -> ThreadPriority`** — Queries pool settings.
 - **`shutdown()` / `isShutdown() -> Boolean`** — Marks the pool shut down; subsequent dispatches raise `ThreadError:POOL_SHUTDOWN`.
-
-### `ParallelMapper[T, R]`
-
-- **`map(ThreadPool is pool, ThreadScope is scope, <<Array of T>> is items, ItemMapper[T, R] is worker) -> Array of R`** — Maps every element of `items` in parallel using `worker`, returning results in index order.
-- **`mapFn(ThreadPool is pool, ThreadScope is scope, <<Array of T>> is items, Function of R(Int, <<T>>) is fn) -> Array of R`** — Function overload of `map`.
 
 ### `ServiceHandle` & `ThreadControl`
 

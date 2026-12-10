@@ -9,7 +9,7 @@ Spec enforces thread safety in the type system without manual wrapper boilerplat
 | Syntax | Meaning | Operations |
 |---|---|---|
 | `<<T>>` | **Deeply read-only reference** | Field reads and pure methods only (recursively propagates `<<...>>` on nested fields/elements); mutation or impure calls fail to compile. |
-| `>>T<<` | **Thread-safe FIFO message queue** | `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`. Shorthand init: `local >>String<< is q: ();`. Bound method refs: `q:push`, `q:close`. |
+| `>>T<<` | **Thread-safe FIFO message queue** | `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking), `tryPop(action:)` / `tryTake(action:)` (no dummy default), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`. Shorthand init: `local >>String<< is q: ();` or `local >>String<< is q: ('a', 'b');`. Bound method refs: `q:push`, `q:close`. |
 | `\|Scalar\|` | **Lock-free atomic scalar cell** | `get()`, `set(value:)`, `add(delta:)`, `sub(delta:)`, `cas(expected:, desired:)`. Allowed for scalars (`Int`, `Float`, `Boolean`, `Byte`, fixed-width ints). |
 | `Class of Parent { (Type is field: expr, ...) ... }` | **Isolated anonymous class** | Self-contained anonymous class instance. Cannot implicitly capture outer variables; explicit header inputs must be thread-safe (`<<T>>`, `>>T<<`, `\|Scalar\|`, scalars, or `base:sys:thread` handles). Hidden from runtime reflection. |
 
@@ -21,8 +21,7 @@ Spec enforces thread safety in the type system without manual wrapper boilerplat
 - **`Task` / `Task of R`** — Joinable handle to a spawned task (`await()`, `isDone()`, `isRunning()`, `isFailed()`).
 - **`TaskWorker of R`** — Interface for one-shot isolated workers (`run() -> R`).
 - **`ServiceWorker` / `ServiceHandle` / `ThreadControl`** — Interface and lifecycle handles for long-running background services (`run(ThreadControl is ctrl)` with `ctrl:isCancelled()`, `ctrl:sleep(ms:)`, `svc:stop()`, `svc:stopAndJoin()`).
-- **`ThreadPool`** — Bounded worker pool with `ThreadPriority` (`LOW`, `NORMAL`, `HIGH`), supporting `forEach`, `forEachIndex`, and `mapIndices`.
-- **`ParallelMapper[T, R]`** — Typed data-parallel mapper (`map` with `ItemMapper[T, R]`, `mapFn` with a typed function).
+- **`ThreadPool`** — Bounded worker pool with `ThreadPriority` (`LOW`, `NORMAL`, `HIGH`), supporting `forEach`, `map`, `mapFn`, `forEachIndex`, and `mapIndices`.
 - **`ItemVisitor of T` / `ItemMapper[T, R]` / `QueueHandler of T`** — Worker interfaces for parallel visitors, mappers, and queue consumers.
 - **`ThreadPriority`** — Scheduling priority enum (`LOW`, `NORMAL`, `HIGH`).
 - **`ThreadError`** — Error kind enum (`POOL_SHUTDOWN`, `TASK_CANCELLED`, `TASK_FAILED`).
@@ -101,13 +100,13 @@ ThreadScope:open(
 );
 ```
 
-### 3. Parallel Collection Mapping (`ThreadPool` + `ParallelMapper[T, R]` + `ItemMapper`)
+### 3. Parallel Collection Mapping (`ThreadPool:map` + `ItemMapper`)
 
-`ParallelMapper[T, R]:map` distributes read-only input elements across a bounded `ThreadPool` and returns results in deterministic index order:
+`ThreadPool:map` distributes read-only input elements across a bounded `ThreadPool` and returns results in deterministic index order:
 
 ```spec
 merge [[String]] is using: [
-	['base', 'sys', 'thread', [ThreadScope, ThreadPool, ParallelMapper, ItemMapper, ThreadPriority]],
+	['base', 'sys', 'thread', [ThreadScope, ThreadPool, ItemMapper, ThreadPriority]],
 	['base', 'struct', Array],
 	['base', 'core', SpecError]
 ];
@@ -118,9 +117,7 @@ local ThreadPool is pool: (threads: 4, priority: ThreadPriority:NORMAL);
 ThreadScope:open(
 	onError: local Function of Boolean(SpecError is err){ return false; },
 	body: { (ThreadScope is scope)
-		local ParallelMapper[String, Int] is pm: ();
-		local Array of Int is lengths: pm:map(
-			pool: pool,
+		local Array of Int is lengths: pool:map(
 			scope: scope,
 			items: words,
 			worker: Class of ItemMapper[String, Int] {
@@ -134,12 +131,10 @@ ThreadScope:open(
 pool:shutdown();
 ```
 
-For short one-liners, `ParallelMapper:mapFn`, `ThreadPool:forEachIndex`, and `ThreadPool:mapIndices` accept typed functions directly:
+For short one-liners, `ThreadPool:mapFn`, `ThreadPool:forEachIndex`, and `ThreadPool:mapIndices` accept typed functions directly:
 
 ```spec
-local ParallelMapper[String, Int] is pm: ();
-local Array of Int is lengths: pm:mapFn(
-	pool: pool,
+local Array of Int is lengths: pool:mapFn(
 	scope: scope,
 	items: words,
 	fn: local Function of Int(Int is idx, <<String>> is w){ return w:length(); }
@@ -194,18 +189,15 @@ ThreadScope:open(body: local Function(ThreadScope is scope){
 		}));
 	}
 
-	local >>Array of Task<< is prodQ: ();
-	prodQ:push(item: producers);
+	local >>Array of Task<< is prodQ: (producers);
 	scope:spawn(task: local Function(){
-		scope:awaitAll(group: prodQ:pop(default: Array()));
+		prodQ:tryPop(action: local Function(Array of Task is group){
+			scope:awaitAll(group: group);
+		});
 		q:close();
 	});
 
-	local Int is v: q:take(default: -1);
-	while { v >= 0 } {
-		sum: sum + v;
-		v: q:take(default: -1);
-	}
+	while { q:tryTake(action: local Function(Int is v){ sum: sum + v; }) } {}
 });
 ```
 

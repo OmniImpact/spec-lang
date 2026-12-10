@@ -1036,8 +1036,8 @@ local String is lbl: cfg:label; # OK: read-only access
 
 ### Thread-Safe FIFO Queues (`>>T<<`)
 Surrounding a type with `>>...<<` declares a thread-safe buffered FIFO message queue backed by `base:sys:SyncQueue`:
-- Construct with target-typed shorthand: `local >>String<< is q: ();`.
-- Methods: `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking until an item arrives or the queue closes), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`.
+- Construct with target-typed shorthand: `local >>String<< is q: ();` or seed initial items directly: `local >>String<< is q: ('a', 'b');`.
+- Methods: `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking until an item arrives or the queue closes), `tryPop(action:)` / `tryTake(action:)` (consume without a dummy default), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`.
 - Supports first-class bound method references (`q:push`, `q:close`).
 
 ```spec
@@ -1069,7 +1069,7 @@ Class [of Parent1, Parent2] {
 ```
 
 - **Strict isolation**: Anonymous classes cannot implicitly capture outer locals or `self`. Any outer state must be passed explicitly through the optional header `(Type is field: outerExpr, ...)`.
-- **Thread-safe by default**: Every header input must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ParallelMapper:map`.
+- **Thread-safe by default**: Every header input must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ThreadPool:map`.
 - **Hidden from reflection**: Anonymous classes are omitted from the runtime class registry.
 
 ```spec
