@@ -6,7 +6,7 @@ Class is CleoDbgView{
 	replace [String] is namespace: ['cleodbg', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', as Input()],
 		['base', 'sys', as Output()],
@@ -25,15 +25,18 @@ Class is CleoDbgView{
 
 	## Renders the current debugger snapshot as a framed [Cleo] terminal layout.
 	Function is renderSnapshot(){
-		local Cleo is ui: (
-			title: " {{coord:sessionTitle()}} ",
+		local CleoTheme is th: (
 			titleColor: ansi(code: CleoDbgConstants:COLOR_TITLE_FG),
 			titleBgColor: ansi(code: CleoDbgConstants:COLOR_TITLE_BG),
-			width: percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:ROUNDED,
 			borderColor: ansi(code: CleoDbgConstants:COLOR_BORDER),
-			dividerColor: ansi(code: CleoDbgConstants:COLOR_DIVIDER),
+			dividerColor: ansi(code: CleoDbgConstants:COLOR_DIVIDER)
+		);
+		local Cleo is ui: (
+			title: " {{coord:sessionTitle()}} ",
+			theme: th,
+			width: percent(pct: 100),
 			tickIntervalMs: 0
 		);
 

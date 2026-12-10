@@ -7,7 +7,7 @@ Class is CleoForecastView{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
@@ -27,15 +27,18 @@ Class is CleoForecastView{
 	## Fetches and displays the NWS forecast for the city currently selected in [coord].
 	Function is show(){
 		local String is url: coord:forecastUrl();
-		local Cleo is ui: (
-			title: ' cleoweather ',
+		local CleoTheme is th: (
 			titleColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_FG),
 			titleBgColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_BG),
-			width: percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:THIN,
 			borderColor: ansi(code: CleoWeatherConstants:COLOR_BORDER),
 			dividerColor: ansi(code: CleoWeatherConstants:COLOR_DIVIDER)
+		);
+		local Cleo is ui: (
+			title: ' cleoweather ',
+			theme: th,
+			width: percent(pct: 100)
 		);
 		local CleoSection is statusSec: ui:addSection(
 			title: ' Request ',
@@ -44,7 +47,7 @@ Class is CleoForecastView{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: CleoWeatherConstants:COLOR_BODY_FG)
 		);
-		local Int is reqSlot: statusSec:addShapeThrobber(
+		local CleoSlot is reqSlot: statusSec:addShapeThrobber(
 			shape: ThrobberShape:CIRCLE_DOT,
 			effect: ThrobberEffect:BLINK,
 			text: url,
@@ -63,8 +66,7 @@ Class is CleoForecastView{
 			body: local Function(ThreadScope is scope){
 				ui:start(scope: scope);
 				coord:fetchAndApply(scope: scope);
-				statusSec:resolveSlot(
-					index: reqSlot,
+				reqSlot:resolve(
 					badge: coord:statusBadge(),
 					text: url,
 					color: ansi(code: coord:statusColorCode()),

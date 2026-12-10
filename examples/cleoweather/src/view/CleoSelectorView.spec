@@ -6,7 +6,7 @@ Class is CleoSelectorView{
 	replace [String] is namespace: ['cleoweather', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Input(), as Output()]],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
@@ -28,15 +28,18 @@ Class is CleoSelectorView{
 	## @param subtitle: Step subtitle shown in the title bar.
 	## @return: Configured [Cleo] layout instance.
 	local Function of Cleo is buildMenuUi(String is subtitle){
-		return Cleo(
-			title: " cleoweather · {{subtitle}} ",
+		local CleoTheme is th: (
 			titleColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_FG),
 			titleBgColor: ansi(code: CleoWeatherConstants:COLOR_TITLE_BG),
-			width: percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:THIN,
 			borderColor: ansi(code: CleoWeatherConstants:COLOR_BORDER),
 			dividerColor: ansi(code: CleoWeatherConstants:COLOR_DIVIDER)
+		);
+		return Cleo(
+			title: " cleoweather · {{subtitle}} ",
+			theme: th,
+			width: percent(pct: 100)
 		);
 	}
 
@@ -70,7 +73,7 @@ Class is CleoSelectorView{
 			local MenuRow is r: rows:get(index: i);
 			sec:addLine(text: r:text, color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW), rightText: r:rightText);
 		}
-		ui:flushFinal();
+		ui:render();
 
 		local Boolean is picked: false;
 		until { picked } {

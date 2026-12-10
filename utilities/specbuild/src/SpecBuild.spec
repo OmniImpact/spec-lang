@@ -24,8 +24,8 @@ Class is SpecBuild{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor]],
-		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoColor]],
+		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'core', Result],
 		['base', 'core', SpecError],
 		['base', 'data', JsonError],

@@ -28,8 +28,8 @@ Class is SpecLint{
 		['base', 'struct', Array],
 		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintFixFileResult, LintReport, LintRunner]],
 		['base', 'cli', Cli],
-		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor, TitlePlacement]],
-		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoColor, TitlePlacement]],
+		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Input()],
 		['base', 'sys', as Stderr()],
@@ -170,15 +170,14 @@ Class is SpecLint{
 		if { total > 1 } then {
 			local CleoSection is pSec: ui:addToolSection(title: ' Progress ');
 			local String is countLabel: "{{total}}/{{total}} files";
-			local Int is pSlot: pSec:addProgressArea(
+			local CleoSlot is pSlot: pSec:addProgress(
 				text: countLabel,
 				stage1Color: CleoColor:ansi(code: 255),
 				stage2Color: CleoColor:ansi(code: 243),
 				trackColor: CleoColor:ansi(code: 236),
 				showTwoStagePercent: true
 			);
-			pSec:updateProgress(
-				index: pSlot,
+			pSlot:updateProgress(
 				text: countLabel,
 				stage1: 1.0,
 				stage2: 1.0

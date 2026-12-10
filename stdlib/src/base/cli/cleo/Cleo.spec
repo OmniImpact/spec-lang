@@ -169,7 +169,12 @@ Class is Cleo{
 	Function is commitSlot(CleoSection is section, CleoSlot is slot){
 		local Boolean is isLive: false;
 		state:sync(action: {
-			if { state:directOutput } then { return; }
+			if { state:directOutput } then {
+				if { state:directStarted } then {
+					CleoRenderer:emitDirectSlot(st: state, sec: section, slot: slot);
+				}
+				return;
+			}
 			local CleoTheme is th: state:theme;
 			local Int is termW: Ansi:terminalWidth();
 			local Int is totalW: state:width:resolve(termWidth: termW, minCols: state:minWidthCols, maxCols: state:maxWidthCols);

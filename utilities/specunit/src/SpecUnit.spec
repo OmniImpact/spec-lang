@@ -103,23 +103,23 @@ Class is SpecTestUi{
 	replace [String] is namespace: ['specunit'];
 
 	merge [[String]] is using: [
-		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor]],
-		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoColor, ThrobberShape, ThrobberEffect]],
+		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'struct', Map]
 	];
 
 	Cleo is ui;
 	CleoSection is wSec;
-	Int is wBarSlot: 0;
+	CleoSlot is wBarSlot: ();
 	CleoSection is sSec;
 	CleoSection is rSec;
 	CleoSection is pSec;
-	Int is pSlot: 0;
+	CleoSlot is pSlot: ();
 	Int is total: 0;
 	Int is testsTotal: 0;
 
 	[Int] is workerActive: [];
-	Map of Int is suiteNameToSlotId: Map:init();
+	Map of CleoSlot is suiteNameToSlot: Map:init();
 	Int is startedCount: 0;
 	Int is completedCount: 0;
 	Int is passedCount: 0;
@@ -135,15 +135,15 @@ Class is SpecTestUi{
 	replace Function is init(
 		Cleo is ui,
 		CleoSection is wSec,
-		Int is wBarSlot,
+		CleoSlot is wBarSlot,
 		CleoSection is sSec,
 		CleoSection is rSec,
 		CleoSection is pSec,
-		Int is pSlot,
+		CleoSlot is pSlot,
 		Int is total,
 		Int is testsTotal,
 		Int is threads,
-		Map of Int is nameToSlot
+		Map of CleoSlot is nameToSlot
 	){
 		:ui: ui;
 		:wSec: wSec;
@@ -154,7 +154,7 @@ Class is SpecTestUi{
 		:pSlot: pSlot;
 		:total: total;
 		:testsTotal: testsTotal;
-		suiteNameToSlotId: nameToSlot;
+		suiteNameToSlot: nameToSlot;
 		workerActive: [];
 		times threads { (Int is _i)
 			workerActive:push(item: 0);
@@ -177,7 +177,7 @@ Class is SpecTestUi{
 			}
 		}
 		local String is rt: "{{activeCount}}/{{n}} active";
-		wSec:updateText(index: wBarSlot, text: boxes, rightText: rt);
+		wBarSlot:update(text: boxes, rightText: rt);
 	}
 
 	Function is syncProgress(){
@@ -193,59 +193,56 @@ Class is SpecTestUi{
 		if { s1 > 1.0 } then { s1: 1.0; }
 		if { s2 > 1.0 } then { s2: 1.0; }
 		local String is msg: "{{completedCount}}/{{total}} suites · {{testsCompleted}}/{{testsTotal}} tests ({{failedCount}} failed)";
-		pSec:updateProgress(index: pSlot, text: msg, stage1: s1, stage2: s2);
+		pSlot:updateProgress(text: msg, stage1: s1, stage2: s2);
 	}
 
 	Function is onStarted(Int is threadIndex, String is itemPath){
 		startedCount: startedCount + 1;
-		if { !ui:directOutput } then {
+		if { !ui:state:directOutput } then {
 			if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
 				workerActive:set(index: threadIndex, item: 1);
 			}
 			:renderWorkersBar();
 		}
 
-		local Int is slotId: sSec:addShapeThrobber(
+		local CleoSlot is slot: sSec:addShapeThrobber(
 			shape: ThrobberShape:CIRCLE_DOT,
 			effect: ThrobberEffect:BLINK,
 			color: CleoColor:ansi(code: 254),
 			text: itemPath,
 			rightText: 'compiling'
 		);
-		suiteNameToSlotId:set(key: itemPath, value: slotId);
-		if { !ui:directOutput } then {
+		suiteNameToSlot:set(key: itemPath, value: slot);
+		if { !ui:state:directOutput } then {
 			:syncProgress();
-			ui:markDirty();
-			ui:flushUnlocked();
+			ui:flush();
 		}
 	}
 
 	Function is onCompiledReady(String is itemPath){
-		if { ui:directOutput } then { return; }
-		if { suiteNameToSlotId:has(key: itemPath) } then {
-			local Int is slotId: suiteNameToSlotId:get(key: itemPath, default: 0);
-			sSec:updateText(index: slotId, text: itemPath, rightText: 'queued');
-			ui:markDirty();
-			ui:flushUnlocked();
+		if { ui:state:directOutput } then { return; }
+		if { suiteNameToSlot:has(key: itemPath) } then {
+			local CleoSlot is slot: suiteNameToSlot:get(key: itemPath, default: CleoSlot());
+			slot:update(text: itemPath, rightText: 'queued');
+			ui:flush();
 		}
 	}
 
 	Function is onRunning(Int is threadIndex, String is itemPath){
-		if { ui:directOutput } then { return; }
+		if { ui:state:directOutput } then { return; }
 		if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
 			workerActive:set(index: threadIndex, item: 1);
 		}
 		:renderWorkersBar();
-		if { suiteNameToSlotId:has(key: itemPath) } then {
-			local Int is slotId: suiteNameToSlotId:get(key: itemPath, default: 0);
-			sSec:updateText(index: slotId, text: itemPath, rightText: 'running');
-			ui:markDirty();
-			ui:flushUnlocked();
+		if { suiteNameToSlot:has(key: itemPath) } then {
+			local CleoSlot is slot: suiteNameToSlot:get(key: itemPath, default: CleoSlot());
+			slot:update(text: itemPath, rightText: 'running');
+			ui:flush();
 		}
 	}
 
 	Function is onWorkerIdle(Int is threadIndex){
-		if { ui:directOutput } then { return; }
+		if { ui:state:directOutput } then { return; }
 		if { threadIndex >= 0 && threadIndex < workerActive:length() } then {
 			workerActive:set(index: threadIndex, item: 0);
 		}
@@ -272,24 +269,23 @@ Class is SpecTestUi{
 		testsPassed: testsPassed + tPassed;
 		testsFailed: testsFailed + tFailed;
 
-		if { suiteNameToSlotId:has(key: name) } then {
-			local Int is slotId: suiteNameToSlotId:get(key: name, default: 0);
+		if { suiteNameToSlot:has(key: name) } then {
+			local CleoSlot is slot: suiteNameToSlot:get(key: name, default: CleoSlot());
 			local String is rt: if({ passed }, { 'passed' }, { 'failed' });
-			if { ui:directOutput } then {
+			if { ui:state:directOutput } then {
 				local Int is pct: if({ total > 0 }, { (completedCount * 100) / total }, { 100 });
 				rt: "{{rt}} · {{pct}}% ({{completedCount}}/{{total}})";
 			}
 			local String is badge: if({ passed }, { '●' }, { '✘' });
 			local CleoColor is c: if({ passed }, { CleoColor:ansi(code: 255) }, { CleoColor:ansi(code: 242) });
-			sSec:resolveSlot(index: slotId, badge: badge, text: name, color: c, rightText: rt);
-			ui:commitSlotUnlocked(section: sSec, slotId: slotId);
-			sSec:removeSlot(index: slotId);
+			slot:resolve(badge: badge, text: name, color: c, rightText: rt);
+			ui:commitSlot(section: sSec, slot: slot);
+			slot:remove();
 		}
 
-		if { !ui:directOutput } then {
+		if { !ui:state:directOutput } then {
 			:syncProgress();
-			ui:markDirty();
-			ui:flushUnlocked();
+			ui:flush();
 		}
 	}
 
@@ -347,8 +343,9 @@ Class is SpecTestRegistry{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['base', 'cleolegacy', Cleo],
-		['base', 'cleolegacy', CleoSection],
+		['base', 'cli', 'cleo', Cleo],
+		['base', 'cli', 'cleo', CleoSection],
+		['base', 'cli', 'cleo', CleoSlot],
 		['base', 'sys', Conditional],
 		['base', 'sys', as Parallel()]
 	];
@@ -376,15 +373,15 @@ Class is SpecTestRegistry{
 	held Function is setupUi(
 		Cleo is ui,
 		CleoSection is wSec,
-		Int is wBarSlot,
+		CleoSlot is wBarSlot,
 		CleoSection is sSec,
 		CleoSection is rSec,
 		CleoSection is pSec,
-		Int is pSlot,
+		CleoSlot is pSlot,
 		Int is total,
 		Int is testsTotal,
 		Int is threads,
-		Map of Int is nameToSlot
+		Map of CleoSlot is nameToSlot
 	){
 		local SpecTestUi is helper: (
 			ui: ui,
@@ -542,9 +539,9 @@ Class is SpecUnit{
 		# The plain form grants construction (the report's locals), the
 		# as-form grants the bare call surface (the overloads pattern).
 		['base', 'cli', Cli],
-		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor, CleoWidth, BorderStyle, TitlePlacement]],
-		['base', 'cleolegacy', as CleoColor()],
-		['base', 'cleolegacy', as CleoWidth()],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, CleoColor, CleoWidth, BorderStyle, TitlePlacement]],
+		['base', 'cli', 'cleo', as CleoColor()],
+		['base', 'cli', 'cleo', as CleoWidth()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Ansi()],
@@ -721,15 +718,18 @@ Class is SpecUnit{
 		String is specBin
 	){
 		# Grayscale Cleo UI at 100% terminal width (direct line-by-line by default; interactive with --pretty)
-		local Cleo is ui: (
-			title: ' specunit ',
+		local CleoTheme is th: (
 			titleColor: CleoColor:ansi(code: 255),
 			titleBgColor: CleoColor:ansi(code: 236),
-			width: CleoWidth:percent(pct: 100),
 			outerBorder: BorderStyle:ROUNDED,
 			dividerBorder: BorderStyle:THIN,
 			borderColor: CleoColor:ansi(code: 240),
-			dividerColor: CleoColor:ansi(code: 237),
+			dividerColor: CleoColor:ansi(code: 237)
+		);
+		local Cleo is ui: (
+			title: ' specunit ',
+			theme: th,
+			width: CleoWidth:percent(pct: 100),
 			directOutput: !prettyMode
 		);
 		local CleoSection is sSec: ui:addSection(
@@ -740,7 +740,7 @@ Class is SpecUnit{
 			fgColor: CleoColor:ansi(code: 250)
 		);
 		sSec:groupResolvedFirst: true;
-		local Map of Int is nameToSlot: Map();
+		local Map of CleoSlot is nameToSlot: Map();
 
 		local CleoSection is wSec: ui:addSection(
 			title: " Workers ({{threads}}/{{cores}} cores) ",
@@ -749,7 +749,7 @@ Class is SpecUnit{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: CleoColor:ansi(code: 250)
 		);
-		local Int is wBarSlot: -1;
+		local CleoSlot is wBarSlot: ();
 		if { prettyMode } then {
 			wBarSlot: wSec:addLine(text: '', color: CleoColor:ansi(code: 252), rightText: "0/{{threads}} active");
 		}
@@ -769,9 +769,9 @@ Class is SpecUnit{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: CleoColor:ansi(code: 250)
 		);
-		local Int is pSlot: -1;
+		local CleoSlot is pSlot: ();
 		if { prettyMode } then {
-			pSlot: pSec:addProgressArea(
+			pSlot: pSec:addProgress(
 				text: "0/{{total}} suites · 0/{{testsTotal}} tests ({{specBin}})",
 				stage1Color: CleoColor:ansi(code: 252),
 				stage2Color: CleoColor:ansi(code: 243),

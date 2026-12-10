@@ -6,7 +6,7 @@ Class is CleoDashboard{
 	replace [String] is namespace: ['cleopi', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
@@ -20,11 +20,11 @@ Class is CleoDashboard{
 	local CleoSection is wSec: ();
 	local CleoSection is sSec: ();
 	local CleoSection is pSec: ();
-	local [Int] is domainSlots: [];
-	local Int is wBarSlot: 0;
-	local Int is estSlot: 0;
-	local Int is statSlot: 0;
-	local Int is pSlot: 0;
+	local [CleoSlot] is domainSlots: [];
+	local CleoSlot is wBarSlot: ();
+	local CleoSlot is estSlot: ();
+	local CleoSlot is statSlot: ();
+	local CleoSlot is pSlot: ();
 
 	## Initializes the Cleo dashboard sections and binds [sync] to [coord].
 	##
@@ -32,15 +32,18 @@ Class is CleoDashboard{
 	replace Function is init(ICleoPiCoordinator is coord){
 		:coord: coord;
 
-		ui: Cleo(
-			title: ' cleopi ',
+		local CleoTheme is th: (
 			titleColor: ansi(code: CleoPiConstants:COLOR_TITLE_FG),
 			titleBgColor: ansi(code: CleoPiConstants:COLOR_TITLE_BG),
-			width: percent(pct: 100),
 			outerBorder: BorderStyle:THICK,
 			dividerBorder: BorderStyle:THICK,
 			borderColor: ansi(code: CleoPiConstants:COLOR_BORDER),
-			dividerColor: ansi(code: CleoPiConstants:COLOR_DIVIDER),
+			dividerColor: ansi(code: CleoPiConstants:COLOR_DIVIDER)
+		);
+		ui: Cleo(
+			title: ' cleopi ',
+			theme: th,
+			width: percent(pct: 100),
 			tickIntervalMs: 0
 		);
 
@@ -83,7 +86,7 @@ Class is CleoDashboard{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)
 		);
-		pSlot: pSec:addProgressArea(
+		pSlot: pSec:addProgress(
 			text: coord:progressText(),
 			stage1Color: ansi(code: CleoPiConstants:COLOR_PROGRESS_STAGE1),
 			stage2Color: ansi(code: CleoPiConstants:COLOR_PROGRESS_STAGE2),
@@ -105,15 +108,14 @@ Class is CleoDashboard{
 	Function is sync(){
 		local Array of String is rows: coord:domainRows();
 		times rows:length() { (Int is r)
-			domainSec:updateText(index: domainSlots:get(index: r), text: rows:get(index: r));
+			domainSlots:get(index: r):update(text: rows:get(index: r));
 		}
 
-		wSec:updateText(index: wBarSlot, text: coord:workerBarText(), rightText: coord:workerCountText());
-		sSec:updateText(index: estSlot, text: coord:piEstimateText(), rightText: coord:piErrorText());
-		sSec:updateText(index: statSlot, text: coord:samplesText(), rightText: coord:throughputText());
-		pSec:updateProgress(index: pSlot, text: coord:progressText(), stage1: coord:progressFraction(), stage2: 0.0);
+		wBarSlot:update(text: coord:workerBarText(), rightText: coord:workerCountText());
+		estSlot:update(text: coord:piEstimateText(), rightText: coord:piErrorText());
+		statSlot:update(text: coord:samplesText(), rightText: coord:throughputText());
+		pSlot:updateProgress(text: coord:progressText(), stage1: coord:progressFraction(), stage2: 0.0);
 
-		ui:markDirty();
 		ui:flush();
 	}
 

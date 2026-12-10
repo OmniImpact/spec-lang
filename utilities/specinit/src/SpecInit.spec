@@ -6,8 +6,8 @@ Class is SpecInit{
 
 	replace [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'cleolegacy', [Cleo, CleoColor, CleoSection]],
-		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cli', 'cleo', [Cleo, CleoColor, CleoSection]],
+		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
