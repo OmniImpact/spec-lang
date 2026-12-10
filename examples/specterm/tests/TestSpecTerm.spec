@@ -11,11 +11,12 @@ Class of SpecUnitTest is TestSpecTerm{
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, ThemePreset]],
 		['base', 'scrap', [ScrollView, TabBar]],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod, SuitCanvas]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod, SuitCanvas]],
 		['base', 'suit', 'layout', [Align, Column, Constraints, Node, Rect, Size, ZStack]],
 		['specterm', 'model', [AnsiParser, TerminalBuffer, TerminalCell, TerminalPalette]],
 		['specterm', 'util', [TermIcons, TermSettingsStore, TermStrings]],
-		['specterm', 'viewmodel', TerminalViewModel],
+		['specterm', 'coordinator', TerminalSessionCoordinator],
+		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
 		['specterm', 'view', [TerminalView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
 	];
 
@@ -96,9 +97,13 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies TerminalView measures, arranges, paints, and handles scroll events cleanly.
 	Function is testTerminalViewMeasurePaintAndEvents(){
-		local TerminalViewModel is vm: ();
-		vm:parser:feed(chunk: "Welcome to SpecTerm\r\n> ", buf: vm:buffer);
-		local TerminalView is tv: (vm: vm);
+		local TerminalSessionCoordinator is vm: ();
+		local ITerminalSessionCoordinator is iface: vm;
+		Assert:isFalse(vm:isStopping());
+		Assert:isFalse(vm:isExited());
+		vm:parser:feed(chunk: "Welcome to SpecTerm\r\n> ", buf: iface:getBuffer());
+		local TerminalView is tv: (coord: iface);
+		Assert:isTrue(tv:accessibleRole() == AccessibleRole:TEXT_AREA);
 		tv:viewportH: 400;
 		local Size is sz: tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 400));
 		Assert:areEqualInt(640, sz:width);
@@ -238,8 +243,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies ScrollView integration: full content height, touchpad scrolling, and snap-to-bottom.
 	Function is testTerminalViewScrollViewAndTouchpad(){
-		local TerminalViewModel is vm: ();
-		local TerminalView is tv: (vm: vm);
+		local TerminalSessionCoordinator is vm: ();
+		local TerminalView is tv: (coord: vm);
 		tv:viewportH: 300;
 		local ScrollView is sv: (
 			child: tv,
@@ -280,8 +285,8 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies Ctrl control-code forwarding (e.g. Ctrl+C, Ctrl+Q) and SGR mouse reporting for TUI apps.
 	Function is testCtrlSequencesAndSgrMouseReporting(){
-		local TerminalViewModel is vm: ();
-		local TerminalView is tv: (vm: vm);
+		local TerminalSessionCoordinator is vm: ();
+		local TerminalView is tv: (coord: vm);
 		tv:viewportH: 300;
 		tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 300));
 		tv:arrange(bounds: Rect(x: 0, y: 0, width: 640, height: 300));
@@ -346,8 +351,9 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies standalone TabBar, TermRenamePopover, full-height layout, and TermStatusBar toggles.
 	Function is testStatusBarAndFullHeightTabbedLayout(){
-		local TermTab is tab1: (title: 'Shell 1', vm: TerminalViewModel());
-		local TermTab is tab2: (title: 'Shell 2', vm: TerminalViewModel());
+		local TerminalSessionCoordinator is coord1: ();
+		local TermTab is tab1: (title: 'Shell 1', coord: coord1);
+		local TermTab is tab2: (title: 'Shell 2', coord: TerminalSessionCoordinator());
 		tab2:scroll:visible: false;
 		local TabBar is tb: (
 			tabs: Array([tab1:title, tab2:title]),
@@ -368,7 +374,7 @@ Class of SpecUnitTest is TestSpecTerm{
 		local ZStack is host: (children: Array([tab1:scroll as Node, tab2:scroll as Node]));
 		local TermStatusBar is sb: TermStatusBar:build(
 			onToggleScrollLock: { tab1:scrollLocked: !tab1:scrollLocked; },
-			onToggleInsertMode: { tab1:vm:buffer:insertMode: !tab1:vm:buffer:insertMode; }
+			onToggleInsertMode: { coord1:buffer:insertMode: !coord1:buffer:insertMode; }
 		);
 		local TermMenuBar is mb: TermMenuBar:build(
 			onNewShell: {},
@@ -392,7 +398,7 @@ Class of SpecUnitTest is TestSpecTerm{
 
 		# Standalone TabBar + ZStack host must fill remaining height (> 550px in a 700px window)
 		Assert:isTrue(tab1:scroll:bounds:height > 550);
-		Assert:isTrue(tab1:vm:buffer:rows > 24);
+		Assert:isTrue(coord1:buffer:rows > 24);
 
 		# Rename popover pre-fills title and commits on Enter key
 		pop:openForTab(idx: 1, currentTitle: 'Shell 2');
@@ -405,10 +411,10 @@ Class of SpecUnitTest is TestSpecTerm{
 		Assert:isFalse(pop:popover:isOpen);
 
 		# Status bar reflects rows/cols, cursor position, Scroll Lock, and INS/OVR state (defaults to INS)
-		tab1:vm:parser:feed(chunk: "Hello\r\nWorld", buf: tab1:vm:buffer);
-		sb:updateFrom(buf: tab1:vm:buffer, scrollLocked: false, overwriteMode: tab1:overwriteMode);
-		Assert:isTrue(sb:bar:leftText:contains(needle: "Rows: {{tab1:vm:buffer:rows}}"));
-		Assert:isTrue(sb:bar:leftText:contains(needle: "Cols: {{tab1:vm:buffer:cols}}"));
+		coord1:parser:feed(chunk: "Hello\r\nWorld", buf: coord1:buffer);
+		sb:updateFrom(buf: coord1:buffer, scrollLocked: false, overwriteMode: tab1:overwriteMode);
+		Assert:isTrue(sb:bar:leftText:contains(needle: "Rows: {{coord1:buffer:rows}}"));
+		Assert:isTrue(sb:bar:leftText:contains(needle: "Cols: {{coord1:buffer:cols}}"));
 		Assert:isTrue(sb:bar:leftText:contains(needle: 'Row 2, Col 6'));
 		Assert:isFalse(sb:scrollLockBtn:selected);
 		Assert:isFalse(sb:insertModeBtn:selected);
@@ -417,18 +423,18 @@ Class of SpecUnitTest is TestSpecTerm{
 		# Toggle Scroll Lock & Overwrite Mode (must NOT corrupt VT100 buf:insertMode)
 		tab1:scrollLocked: true;
 		tab1:toggleOverwriteMode();
-		sb:updateFrom(buf: tab1:vm:buffer, scrollLocked: tab1:scrollLocked, overwriteMode: tab1:overwriteMode);
+		sb:updateFrom(buf: coord1:buffer, scrollLocked: tab1:scrollLocked, overwriteMode: tab1:overwriteMode);
 		Assert:isTrue(sb:scrollLockBtn:selected);
 		Assert:isTrue(sb:insertModeBtn:selected);
 		Assert:areEqualString(TermStrings:STATUS_OVERWRITE, sb:insertModeBtn:label);
-		Assert:isFalse(tab1:vm:buffer:insertMode);
+		Assert:isFalse(coord1:buffer:insertMode);
 
 		# In overwrite mode with text ahead of cursor, typing sends Delete (ESC[3~) + char; at EOL sends char only
 		local String is esc: String:fromCodePoint(code: 27);
-		tab1:vm:buffer:moveCursor(row: 1, col: 0);
+		coord1:buffer:moveCursor(row: 1, col: 0);
 		Assert:isTrue(tab1:view:onEvent(ev: InputEvent:TextChar(codepoint: 88, mods: 0)));
 		Assert:areEqualString("{{esc}}[3~X", tab1:view:lastSentInput);
-		tab1:vm:buffer:moveCursor(row: 1, col: 5);
+		coord1:buffer:moveCursor(row: 1, col: 5);
 		Assert:isTrue(tab1:view:onEvent(ev: InputEvent:TextChar(codepoint: 89, mods: 0)));
 		Assert:areEqualString('Y', tab1:view:lastSentInput);
 	}

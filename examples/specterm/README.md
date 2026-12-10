@@ -1,16 +1,19 @@
 # SpecTerm
 
-Interactive VT100/ANSI desktop terminal emulator built with `base:suit`, `base:scrap`, `base:fabric`, and POSIX `base:sys:Pty`.
+Interactive VT100/ANSI desktop terminal emulator built with `base:suit`, `base:scrap`, `base:fabric`, `base:sys:thread` (`ThreadScope`, `>>String<<`, `|Boolean|`), and POSIX `base:sys:Pty`.
 
-## Highlights
+## Architecture (CIMV)
 
-- Multi-tab terminal sessions with VT100/ANSI escape parsing, scrollback buffer, and keyboard/mouse input.
-- Bundled SVG icon and desktop app manifest (`specterm.json`).
+- **Model (`src/model/`):** Pure VT100/ANSI parser (`AnsiParser`, `AnsiParseState`), cell/scrollback buffer (`TerminalBuffer`, `TerminalCell`), and color palette (`TerminalPalette`).
+- **Interface (`src/coordinator/interfaces/`):** `ITerminalSessionCoordinator` hoisted into `TerminalView` and `TermTab`.
+- **Coordinator (`src/coordinator/`):** `TerminalSessionCoordinator` managing the PTY lifecycle, lock-free atomic stop/exit state (`|Boolean|`), background reader channel (`>>String<<`), and persisted theme/scale/font settings.
+- **View (`src/view/`):** `TerminalView` (custom monospace `Node` with `AccessibleRole:TEXT_AREA`), `TermTab`, `TermMenuBar`, `TermStatusBar`, `TermRenamePopover`, and `TermAboutDialogView`.
 
 ## Build, Run & Test
 
 ```bash
 bin/specbuild examples/specterm/specterm.json
 bin/specterm
-bin/specunit --spec=bin/spec --tests=examples/specterm/tests
+bin/specunit -t examples/specterm/tests
+bin/speclint examples/specterm
 ```

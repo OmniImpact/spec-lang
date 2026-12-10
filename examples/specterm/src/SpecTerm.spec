@@ -14,7 +14,8 @@ Class is SpecTerm{
 		['base', 'suit', 'layout', [Align, Column, Node, ZStack]],
 		['base', 'scrap', [Dialog, MenuContext, MenuEntry, TabBar]],
 		['specterm', 'util', [TermIcons, TermSettingsStore, TermStrings]],
-		['specterm', 'viewmodel', TerminalViewModel],
+		['specterm', 'coordinator', TerminalSessionCoordinator],
+		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
 		['specterm', 'view', [TermAboutDialogView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
 	];
 
@@ -49,14 +50,14 @@ Class is SpecTerm{
 	local Function is syncStatusBar(TermStatusBar is statusBar){
 		if { tabs:length() > 0 } then {
 			local TermTab is cur: tabs:get(index: activeTabIndex());
-			statusBar:updateFrom(buf: cur:vm:buffer, scrollLocked: cur:scrollLocked, overwriteMode: cur:overwriteMode);
+			statusBar:updateFrom(buf: cur:coord:getBuffer(), scrollLocked: cur:scrollLocked, overwriteMode: cur:overwriteMode);
 		}
 	}
 
 	local Function is applyFontAllTabs(Float is pt, TermStatusBar is statusBar, SuitApp is app){
 		times tabs:length() { (Int is i)
 			local TermTab is t: tabs:get(index: i);
-			t:vm:applyFontPt(pt: pt);
+			t:coord:applyFontPt(pt: pt);
 			t:syncViewportAndScrollBottom();
 		}
 		syncStatusBar(statusBar: statusBar);
@@ -87,23 +88,23 @@ Class is SpecTerm{
 		termHost:markLayoutDirty();
 		if { tabs:length() > 0 } then {
 			local TermTab is first: tabs:get(index: 0);
-			tabBar:applyTheme(theme: first:vm:theme);
-			termHost:applyTheme(theme: first:vm:theme);
+			tabBar:applyTheme(theme: first:coord:getTheme());
+			termHost:applyTheme(theme: first:coord:getTheme());
 		}
 		focusActiveTab();
 		syncStatusBar(statusBar: statusBar);
 	}
 
 	local Function is spawnShellTab(Boolean is startNow, ThreadScope is scope, SuitApp is app, TermStatusBar is statusBar){
-		local TerminalViewModel is tabVm: ();
+		local ITerminalSessionCoordinator is tabCoord: TerminalSessionCoordinator();
 		local String is tabTitle: "{{TermStrings:TAB_SHELL_PREFIX}}{{nextTabNum}}";
 		nextTabNum: nextTabNum + 1;
 
 		local TermTab is tab: (
 			title: tabTitle,
-			vm: tabVm,
+			coord: tabCoord,
 			onFontDelta: local Function(Float is delta){
-				applyFontAllTabs(pt: tabVm:fontPt + delta, statusBar: statusBar, app: app);
+				applyFontAllTabs(pt: tabCoord:getFontPt() + delta, statusBar: statusBar, app: app);
 			},
 			onFontReset: local Function(){
 				applyFontAllTabs(pt: TermSettingsStore:DEFAULT_FONT_PT, statusBar: statusBar, app: app);
@@ -118,7 +119,7 @@ Class is SpecTerm{
 		tabs:add(item: tab);
 		refreshTabsUi(nextSel: tabs:length() - 1, statusBar: statusBar);
 		if { startNow } then {
-			tab:vm:start(scope: scope, app: app);
+			tab:coord:start(scope: scope, app: app);
 			tab:syncViewportAndScrollBottom();
 			app:requestUiRedraw();
 		}
@@ -198,32 +199,32 @@ Class is SpecTerm{
 		Column is rootCol,
 		Dialog is aboutDlg,
 		BoolEmitter is aboutOpen,
-		TerminalViewModel is firstVm
+		ITerminalSessionCoordinator is firstCoord
 	){
 		return TermMenuBar:build(
 			onNewShell: { spawnShellTab(startNow: true, scope: scope, app: app, statusBar: statusBar); },
 			onExit: { app:stop(); },
 			onThemePreset: local Function(ThemePreset is preset){
 				times tabs:length() { (Int is i)
-					tabs:get(index: i):vm:applyThemePreset(preset: preset);
+					tabs:get(index: i):coord:applyThemePreset(preset: preset);
 				}
 				if { tabs:length() > 0 } then {
-					local TerminalViewModel is curVm: tabs:get(index: activeTabIndex()):vm;
-					rootCol:applyTheme(theme: curVm:theme);
-					aboutDlg:applyTheme(theme: curVm:theme);
-					app:setTheme(theme: curVm:theme);
+					local ITerminalSessionCoordinator is curCoord: tabs:get(index: activeTabIndex()):coord;
+					rootCol:applyTheme(theme: curCoord:getTheme());
+					aboutDlg:applyTheme(theme: curCoord:getTheme());
+					app:setTheme(theme: curCoord:getTheme());
 				}
 				app:requestUiRedraw();
 			},
 			onUiScale: local Function(Float is scale){
 				times tabs:length() { (Int is i)
-					tabs:get(index: i):vm:applyUiScale(scale: scale);
+					tabs:get(index: i):coord:applyUiScale(scale: scale);
 				}
 				if { tabs:length() > 0 } then {
-					local TerminalViewModel is curVm: tabs:get(index: activeTabIndex()):vm;
-					rootCol:applyTheme(theme: curVm:theme);
-					aboutDlg:applyTheme(theme: curVm:theme);
-					app:setTheme(theme: curVm:theme);
+					local ITerminalSessionCoordinator is curCoord: tabs:get(index: activeTabIndex()):coord;
+					rootCol:applyTheme(theme: curCoord:getTheme());
+					aboutDlg:applyTheme(theme: curCoord:getTheme());
+					app:setTheme(theme: curCoord:getTheme());
 					tabs:get(index: activeTabIndex()):syncViewportAndScrollBottom();
 				}
 				syncStatusBar(statusBar: statusBar);
@@ -234,7 +235,7 @@ Class is SpecTerm{
 			},
 			onFontDelta: local Function(Float is delta){
 				if { tabs:length() > 0 } then {
-					applyFontAllTabs(pt: tabs:get(index: activeTabIndex()):vm:fontPt + delta, statusBar: statusBar, app: app);
+					applyFontAllTabs(pt: tabs:get(index: activeTabIndex()):coord:getFontPt() + delta, statusBar: statusBar, app: app);
 				}
 			},
 			onAbout: {
@@ -242,9 +243,9 @@ Class is SpecTerm{
 				aboutOpen:emit(value: true);
 				app:requestUiRedraw();
 			},
-			isDark: firstVm:isDarkTheme(),
-			uiScale: firstVm:uiScale,
-			fontPt: firstVm:fontPt
+			isDark: firstCoord:isDarkTheme(),
+			uiScale: firstCoord:getUiScale(),
+			fontPt: firstCoord:getFontPt()
 		);
 	}
 
@@ -302,11 +303,11 @@ Class is SpecTerm{
 
 				# Spawn initial shell tab
 				spawnShellTab(startNow: false, scope: scope, app: app, statusBar: statusBar);
-				local TerminalViewModel is firstVm: tabs:get(index: 0):vm;
+				local ITerminalSessionCoordinator is firstCoord: tabs:get(index: 0):coord;
 
 				local Dialog is aboutDlg: TermAboutDialogView:build(
 					open: aboutOpen,
-					theme: firstVm:theme,
+					theme: firstCoord:getTheme(),
 					onClose: {
 						focusActiveTab();
 						app:requestUiRedraw();
@@ -321,7 +322,7 @@ Class is SpecTerm{
 					rootCol: rootCol,
 					aboutDlg: aboutDlg,
 					aboutOpen: aboutOpen,
-					firstVm: firstVm
+					firstCoord: firstCoord
 				);
 
 				rootCol: Column(
@@ -337,9 +338,9 @@ Class is SpecTerm{
 					])
 				);
 
-				rootCol:applyTheme(theme: firstVm:theme);
-				aboutDlg:applyTheme(theme: firstVm:theme);
-				app:setTheme(theme: firstVm:theme);
+				rootCol:applyTheme(theme: firstCoord:getTheme());
+				aboutDlg:applyTheme(theme: firstCoord:getTheme());
+				app:setTheme(theme: firstCoord:getTheme());
 				app:setRoot(root: rootCol);
 				app:addDialog(dlg: aboutDlg);
 				app:onBeforeRenderUi: {
@@ -353,7 +354,7 @@ Class is SpecTerm{
 					if { anyOutput } then { app:requestUiRedraw(); }
 				};
 
-				tabs:get(index: 0):vm:start(scope: scope, app: app);
+				tabs:get(index: 0):coord:start(scope: scope, app: app);
 				app:run(durationMs: 0);
 
 				times tabs:length() { (Int is si)

@@ -1,6 +1,6 @@
 #! Package specterm:view
 #! Interactive monospace terminal emulator widget hosted inside a standard [ScrollView],
-#! rendering [TerminalBuffer] lines and forwarding keyboard + SGR mouse input to [TerminalViewModel].
+#! rendering [TerminalBuffer] lines and forwarding keyboard + SGR mouse input to [ITerminalSessionCoordinator].
 
 Class of Node is TerminalView{
 	replace [String] is namespace: ['specterm', 'view'];
@@ -8,16 +8,16 @@ Class of Node is TerminalView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'scrap', ParsedEvent],
 		['specterm', 'model', [TerminalBuffer, TerminalCell, TerminalPalette]],
-		['specterm', 'viewmodel', TerminalViewModel]
+		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
 
 	held Int is PAD_PX: 8;
 
-	TerminalViewModel is vm: ();
+	ITerminalSessionCoordinator is coord;
 	Boolean is focused: true;
 	Boolean is overwriteMode: false;
 	Int is cellW: 8;
@@ -32,19 +32,22 @@ Class of Node is TerminalView{
 	Function is onFontReset: local Function(){};
 	Function is onUserInput: local Function(){};
 
-	## Initializes a [TerminalView] bound to [vm].
+	## Initializes a [TerminalView] bound to [coord].
 	replace Function is init(
-		TerminalViewModel is vm: (),
+		ITerminalSessionCoordinator is coord,
 		Function is onFontDelta: local Function(Float is _delta){},
 		Function is onFontReset: local Function(){},
 		Function is onUserInput: local Function(){}
 	){
-		:vm: vm;
+		:coord: coord;
 		:onFontDelta: onFontDelta;
 		:onFontReset: onFontReset;
 		:onUserInput: onUserInput;
 		focused: true;
 	}
+
+	## Returns the semantic accessibility role (`TEXT_AREA`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:TEXT_AREA; }
 
 	## Returns `true` so this widget receives keyboard focus.
 	replace Function of Boolean is canFocus(){
@@ -63,7 +66,7 @@ Class of Node is TerminalView{
 
 	local Function is updateMetrics(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Int is fpx: px(pt: vm:fontPt * uiSf);
+		local Int is fpx: px(pt: coord:getFontPt() * uiSf);
 		if { fpx < 8 } then { fpx: 8; }
 		fontPx: fpx;
 		local Int is w10: DrawContext:measureWidth(text: 'MMMMMMMMMM', pixelHeight: fpx, mono: true);
@@ -77,7 +80,7 @@ Class of Node is TerminalView{
 	replace Function of Size is onMeasure(Constraints is c){
 		updateMetrics();
 		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { (cellW * 80) + (TerminalView:PAD_PX * 2) });
-		local Int is totalH: (vm:buffer:totalLines() * cellH) + (TerminalView:PAD_PX * 2);
+		local Int is totalH: (coord:getBuffer():totalLines() * cellH) + (TerminalView:PAD_PX * 2);
 		local Int is minH: if({ viewportH > 0 }, { viewportH }, { (cellH * 24) + (TerminalView:PAD_PX * 2) });
 		local Int is h: if({ totalH > minH }, { totalH }, { minH });
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -92,7 +95,7 @@ Class of Node is TerminalView{
 		local Int is innerH: effH - (TerminalView:PAD_PX * 2);
 		local Int is newCols: if({ innerW > cellW }, { innerW / cellW }, { 2 });
 		local Int is newRows: if({ innerH > cellH }, { innerH / cellH }, { 2 });
-		vm:resize(cols: newCols, rows: newRows);
+		coord:resize(cols: newCols, rows: newRows);
 	}
 
 	local Function of Int is blendDim(Int is fg, Int is bg){
@@ -110,13 +113,13 @@ Class of Node is TerminalView{
 
 	local Function is sendAndNotify(String is seq){
 		lastSentInput: seq;
-		vm:sendInput(text: seq);
+		coord:sendInput(text: seq);
 		local Function is cb: onUserInput;
 		cb();
 	}
 
 	local Function is sendSgrMouse(Int is btnCode, Int is px, Int is py, Boolean is release){
-		local TerminalBuffer is buf: vm:buffer;
+		local TerminalBuffer is buf: coord:getBuffer();
 		local Int is originX: bounds:x + TerminalView:PAD_PX;
 		local Int is originY: bounds:y + TerminalView:PAD_PX;
 		local Int is sbLen: if({ buf:inAltScreen }, { 0 }, { buf:scrollback:length() });
@@ -131,7 +134,7 @@ Class of Node is TerminalView{
 		local String is suffix: if({ release }, { 'm' }, { 'M' });
 		local String is seq: "{{esc}}[<{{btnCode}};{{col}};{{row}}{{suffix}}";
 		lastSentInput: seq;
-		vm:sendInput(text: seq);
+		coord:sendInput(text: seq);
 	}
 
 	local Function of Int is boxArmMask(Int is cp){
@@ -219,12 +222,12 @@ Class of Node is TerminalView{
 	## Paints the visible slice of terminal lines and the cursor block onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		updateMetrics();
-		local TerminalPalette is pal: vm:palette;
+		local TerminalPalette is pal: coord:getPalette();
 		local Int is defBg: pal:defaultBg();
 		local Int is defFg: pal:defaultFg();
 		ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, color: defBg);
 
-		local TerminalBuffer is buf: vm:buffer;
+		local TerminalBuffer is buf: coord:getBuffer();
 		local Int is total: buf:totalLines();
 		local Int is originX: bounds:x + TerminalView:PAD_PX;
 		local Int is originY: bounds:y + TerminalView:PAD_PX;
@@ -466,7 +469,7 @@ Class of Node is TerminalView{
 	## Handles SGR mouse reporting (for TUI apps like theoedit) and keyboard forwarding to the PTY.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
-		local TerminalBuffer is buf: vm:buffer;
+		local TerminalBuffer is buf: coord:getBuffer();
 
 		if { handleMouseEvent(pe: pe, buf: buf) } then { return true; }
 		if { pe:kind == 5 && pe:codepoint >= 32 } then {

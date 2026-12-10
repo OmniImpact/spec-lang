@@ -1,5 +1,5 @@
 #! Package specterm:view
-#! Single shell tab session bundling [TerminalViewModel], [TerminalView], [ScrollView],
+#! Single shell tab session bundling [ITerminalSessionCoordinator], [TerminalView], [ScrollView],
 #! and per-tab Scroll Lock state.
 
 Class is TermTab{
@@ -7,29 +7,29 @@ Class is TermTab{
 
 	merge [[String]] is using: [
 		['base', 'scrap', ScrollView],
-		['specterm', 'viewmodel', TerminalViewModel],
+		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
 		['specterm', 'view', TerminalView]
 	];
 
 	String is title: '';
-	TerminalViewModel is vm: ();
-	TerminalView is view: ();
+	ITerminalSessionCoordinator is coord;
+	TerminalView is view;
 	ScrollView is scroll: ();
 	Boolean is scrollLocked: false;
 	Boolean is overwriteMode: false;
 
-	## Initializes a [TermTab] with [title], [vm], and font/input callbacks.
+	## Initializes a [TermTab] with [title], [coord], and font/input callbacks.
 	replace Function is init(
 		String is title: '',
-		TerminalViewModel is vm: (),
+		ITerminalSessionCoordinator is coord,
 		Function is onFontDelta: local Function(Float is _d){},
 		Function is onFontReset: local Function(){},
 		Function is onUserInput: local Function(){}
 	){
 		:title: title;
-		:vm: vm;
+		:coord: coord;
 		view: TerminalView(
-			vm: vm,
+			coord: coord,
 			onFontDelta: onFontDelta,
 			onFontReset: onFontReset,
 			onUserInput: onUserInput
@@ -50,7 +50,7 @@ Class is TermTab{
 		view:markLayoutDirty();
 		scroll:markLayoutDirty();
 		scroll:onArrange(bounds: scroll:bounds);
-		if { !scrollLocked || vm:buffer:inAltScreen } then {
+		if { !scrollLocked || coord:getBuffer():inAltScreen } then {
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
 	}
@@ -64,12 +64,12 @@ Class is TermTab{
 		}
 		local Int is maxBefore: scroll:contentH - scroll:bounds:height;
 		local Boolean is atBottom: maxBefore <= 0 || scroll:scrollY >= (maxBefore - 24);
-		if { vm:poll() } then {
+		if { coord:poll() } then {
 			if { hasBounds } then {
 				view:markLayoutDirty();
 				scroll:markLayoutDirty();
 				scroll:onArrange(bounds: scroll:bounds);
-				if { (!scrollLocked && atBottom) || vm:buffer:inAltScreen } then {
+				if { (!scrollLocked && atBottom) || coord:getBuffer():inAltScreen } then {
 					scroll:scrollTo(x: 0, y: 99999999, animate: false);
 				}
 			}
@@ -80,7 +80,7 @@ Class is TermTab{
 
 	## Snaps scroll view to bottom on user input unless Scroll Lock is active.
 	Function is handleUserInput(){
-		if { !scrollLocked && !vm:buffer:inAltScreen } then {
+		if { !scrollLocked && !coord:getBuffer():inAltScreen } then {
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
 	}
@@ -89,13 +89,13 @@ Class is TermTab{
 	Function is toggleOverwriteMode(){
 		overwriteMode: !overwriteMode;
 		view:overwriteMode: overwriteMode;
-		if { vm:buffer:inAltScreen } then {
-			vm:sendInput(text: "{{String:fromCodePoint(code: 27)}}[2~");
+		if { coord:getBuffer():inAltScreen } then {
+			coord:sendInput(text: "{{String:fromCodePoint(code: 27)}}[2~");
 		}
 	}
 
 	## Terminates this tab's underlying PTY session.
 	Function is shutdown(){
-		vm:shutdown();
+		coord:shutdown();
 	}
 }
