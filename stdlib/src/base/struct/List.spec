@@ -124,8 +124,18 @@ Class of Mergeable is List of T{
 		appendRawBytes(srcAddr: sData, count: n);
 	}
 
+	local Function is panicOob(String is op, Int is index){
+		Mem:panic(msg: "{{op}} index out of bounds: index {{index}} for length {{len}}");
+	}
+
 	## Returns the element at [index], panicking if out of bounds.
-	local Function of T is getAt(Int is index){
+	##
+	## @param index: Zero-based position.
+	Function of T is get(Int is index){
+		if { index < 0 || index >= len } then {
+			:panicOob(op: 'List', index: index);
+			return Mem:scalarToAny(val: 0);
+		}
 		if { byteMode } then {
 			return Mem:scalarToAny(val: Mem:loadByte(ptr: data, byteOffset: index));
 		}
@@ -137,17 +147,6 @@ Class of Mergeable is List of T{
 		return Mem:scalarToAny(val: valAddr);
 	}
 
-	## Returns the element at [index], panicking if out of bounds.
-	##
-	## @param index: Zero-based position.
-	Function of T is get(Int is index){
-		if { index < 0 || index >= len } then {
-			Mem:panic(msg: "List index out of bounds: index {{index}} for length {{len}}");
-			return Mem:scalarToAny(val: 0);
-		}
-		return getAt(index: index);
-	}
-
 	## Returns the element at [index], or [default] if out of bounds.
 	##
 	## @param index: Zero-based position.
@@ -156,13 +155,21 @@ Class of Mergeable is List of T{
 		if { index < 0 || index >= len } then {
 			return default;
 		}
-		return getAt(index: index);
+		if { byteMode } then {
+			return Mem:scalarToAny(val: Mem:loadByte(ptr: data, byteOffset: index));
+		}
+		local Int is valAddr: Mem:loadI64(ptr: data, byteOffset: index * 8);
+		if { elemKind == 1 && valAddr != 0 } then {
+			Mem:retainAddr(objAddr: valAddr);
+			Mem:claimPoolAddr(objAddr: valAddr);
+		}
+		return Mem:scalarToAny(val: valAddr);
 	}
 
 	## Overwrites the element at [index], panicking if out of bounds.
 	Function is set(Int is index, T is item){
 		if { index < 0 || index >= len } then {
-			Mem:panic(msg: "List assignment index out of bounds: index {{index}} for length {{len}}");
+			:panicOob(op: 'List assignment', index: index);
 			return;
 		}
 		local Int is itemBits: Mem:objToAddr(obj: item);

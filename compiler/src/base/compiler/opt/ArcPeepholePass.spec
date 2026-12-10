@@ -28,10 +28,126 @@ Class of SpecOptimizer is ArcPeepholePass{
 	}
 
 	replace Function is runOnFunction(IrFunction is fn){
+		elideRedundantAddrRetain(fn: fn);
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			peepholeBlock(blk: blk);
 		}
+	}
+
+	## Cancels redundant `retain_addr(slot); claim_pool_addr(slot); Br(B2)` when
+	## `B2` immediately converts `slot` via `addr_to_obj` and executes the return
+	## retain/release/claim sequence (`Retain(rv); pool_release_to; claim_pool(rv); Ret(rv)`).
+	local Function is elideRedundantAddrRetain(IrFunction is fn){
+		local Map of Int is blkIdx: Map();
+		times fn:blocks:length() { (Int is bi)
+			blkIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+
+		times fn:blocks:length() { (Int is bi)
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is n: blk:insts:length();
+			if { n == 5 } then {
+				local String is slot1: match(on: blk:insts:get(index: 0), when: [
+					IrInst:Load: local Function of String(String is _d, String is slot, IrType is ty){
+						if { ty == IrType:I64 } then { return slot; }
+						return '';
+					},
+					else: { return ''; }
+				]);
+				local String is a1: match(on: blk:insts:get(index: 0), when: [
+					IrInst:Load: local Function of String(String is dst, String is _s, IrType is _t){ return dst; },
+					else: { return ''; }
+				]);
+				local Boolean is isRetAddr: match(on: blk:insts:get(index: 1), when: [
+					IrInst:IrCall: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is args
+					){
+						return callee == RuntimeSymbols:MEM_RETAIN_ADDR && args:length() == 1 && args:get(index: 0, default: '') == a1;
+					},
+					else: { return false; }
+				]);
+				local String is slot2: match(on: blk:insts:get(index: 2), when: [
+					IrInst:Load: local Function of String(String is _d, String is slot, IrType is ty){
+						if { ty == IrType:I64 } then { return slot; }
+						return '';
+					},
+					else: { return ''; }
+				]);
+				local String is a2: match(on: blk:insts:get(index: 2), when: [
+					IrInst:Load: local Function of String(String is dst, String is _s, IrType is _t){ return dst; },
+					else: { return ''; }
+				]);
+				local Boolean is isClaimAddr: match(on: blk:insts:get(index: 3), when: [
+					IrInst:IrCall: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is args
+					){
+						return callee == RuntimeSymbols:MEM_CLAIM_POOL_ADDR && args:length() == 1 && args:get(index: 0, default: '') == a2;
+					},
+					else: { return false; }
+				]);
+				local String is targetLbl: match(on: blk:insts:get(index: 4), when: [
+					IrInst:Br: local Function of String(String is target){ return target; },
+					else: { return ''; }
+				]);
+
+				if { slot1 != '' && slot1 == slot2 && isRetAddr && isClaimAddr && targetLbl != '' && blkIdx:has(key: targetLbl) } then {
+					local IrBlock is succ: fn:blocks:get(index: blkIdx:get(key: targetLbl, default: 0));
+					if { succRetainsAndReturnsSlot(blk: succ, slot: slot1) } then {
+						local [IrInst] is kept: [blk:insts:get(index: 4)];
+						local [Int] is keptL: [blk:instLines:get(index: 4)];
+						local [Int] is keptC: [blk:instCols:get(index: 4)];
+						blk:insts: kept;
+						blk:instLines: keptL;
+						blk:instCols: keptC;
+					}
+				}
+			}
+		}
+	}
+
+	local Function of Boolean is succRetainsAndReturnsSlot(IrBlock is blk, String is slot){
+		if { blk:insts:length() < 6 } then { return false; }
+		local String is a3: match(on: blk:insts:get(index: 0), when: [
+			IrInst:Load: local Function of String(String is dst, String is s, IrType is ty){
+				if { s == slot && ty == IrType:I64 } then { return dst; }
+				return '';
+			},
+			else: { return ''; }
+		]);
+		if { a3 == '' } then { return false; }
+		local String is rv: match(on: blk:insts:get(index: 1), when: [
+			IrInst:IrCall: local Function of String(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _at, [String] is args
+			){
+				if { hasDst && retType == IrType:Ptr && callee == RuntimeSymbols:MEM_ADDR_TO_OBJ && args:length() == 1 && args:get(index: 0, default: '') == a3 } then {
+					return dst;
+				}
+				return '';
+			},
+			else: { return ''; }
+		]);
+		if { rv == '' } then { return false; }
+		local Boolean is okRetain: match(on: blk:insts:get(index: 2), when: [
+			IrInst:Retain: local Function of Boolean(String is val){ return val == rv; },
+			else: { return false; }
+		]);
+		local Boolean is okRel: match(on: blk:insts:get(index: 3), when: [
+			IrInst:IrCall: local Function of Boolean(
+				String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+			){
+				return RuntimeSymbols:isPoolRelease(callee: callee);
+			},
+			else: { return false; }
+		]);
+		local Boolean is okClaim: claimPoolArg(inst: blk:insts:get(index: 4)) == rv;
+		local Boolean is okRet: match(on: blk:insts:get(index: 5), when: [
+			IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){
+				return hasVal && ty == IrType:Ptr && val == rv;
+			},
+			else: { return false; }
+		]);
+		return okRetain && okRel && okClaim && okRet;
 	}
 
 	local Function of Boolean is isPureForArc(IrInst is inst){

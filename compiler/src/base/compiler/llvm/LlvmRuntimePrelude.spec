@@ -609,22 +609,17 @@ done:
   ret i64 %addr
 }
 define internal ptr @__spec_mem_str_from_bytes(i64 %srcAddr, i64 %len) alwaysinline {
-  %b = call noalias ptr @spec_rt_alloc(i64 64, ptr @spec_buf_destroy)
-  %es_p = getelementptr inbounds i8, ptr %b, i64 24
-  store i64 1, ptr %es_p, align 8
   %has_src = icmp ne i64 %srcAddr, 0
   %pos_len = icmp sgt i64 %len, 0
   %non_empty = and i1 %has_src, %pos_len
-  br i1 %non_empty, label %chk_sbo, label %empty
+  br i1 %non_empty, label %alloc_buf, label %empty
 empty:
-  %len_p0 = getelementptr inbounds i8, ptr %b, i64 8
-  store i64 0, ptr %len_p0, align 8
-  %ib0 = getelementptr inbounds i8, ptr %b, i64 36
-  store ptr %ib0, ptr %b, align 8
-  %cap_p0 = getelementptr inbounds i8, ptr %b, i64 16
-  store i64 24, ptr %cap_p0, align 8
-  ret ptr %b
-chk_sbo:
+  %emp = getelementptr inbounds i8, ptr @.spec_empty_str_obj, i64 16
+  ret ptr %emp
+alloc_buf:
+  %b = call noalias ptr @spec_rt_alloc(i64 64, ptr @spec_buf_destroy)
+  %es_p = getelementptr inbounds i8, ptr %b, i64 24
+  store i64 1, ptr %es_p, align 8
   %len_p = getelementptr inbounds i8, ptr %b, i64 8
   store i64 %len, ptr %len_p, align 8
   %src = inttoptr i64 %srcAddr to ptr
@@ -900,7 +895,9 @@ declare ptr @memmove(ptr returned, ptr nocapture readonly, i64) nounwind willret
 declare ptr @memset(ptr returned writeonly, i32, i64) nounwind willreturn
 declare i32 @memcmp(ptr nocapture readonly, ptr nocapture readonly, i64) nounwind willreturn memory(read)
 %struct.SpecBuf = type { ptr, i64, i64, i64, i32 }
+%struct.SpecEmptyStrObj = type { %struct.SpecHeader, %struct.SpecBuf }
 @.str.tn_empty = private unnamed_addr constant [1 x i8] zeroinitializer
+@.spec_empty_str_obj = private global %struct.SpecEmptyStrObj { %struct.SpecHeader { i32 1, i32 1, ptr null }, %struct.SpecBuf { ptr @.str.tn_empty, i64 0, i64 0, i64 1, i32 0 } }, align 8
 define void @spec_buf_destroy(ptr %self) nounwind {
   %isnull = icmp eq ptr %self, null
   br i1 %isnull, label %done, label %chk
@@ -958,22 +955,68 @@ empty:
 }
 define internal ptr @spec_string_concat(ptr %a, ptr %b) {
   %a_null = icmp eq ptr %a, null
-  br i1 %a_null, label %copy_a, label %chk_uniq
+  br i1 %a_null, label %ret_b, label %chk_b
+chk_b:
+  %b_null = icmp eq ptr %b, null
+  br i1 %b_null, label %ret_a, label %load_lens
+load_lens:
+  %a_lp = getelementptr inbounds i8, ptr %a, i64 8
+  %a_len = load i64, ptr %a_lp, align 8
+  %a_empty = icmp sle i64 %a_len, 0
+  br i1 %a_empty, label %ret_b, label %chk_b_empty
+chk_b_empty:
+  %b_lp = getelementptr inbounds i8, ptr %b, i64 8
+  %b_len = load i64, ptr %b_lp, align 8
+  %b_empty = icmp sle i64 %b_len, 0
+  br i1 %b_empty, label %ret_a, label %chk_uniq
+ret_a:
+  ret ptr %a
+ret_b:
+  %b_is_null = icmp eq ptr %b, null
+  br i1 %b_is_null, label %ret_emp, label %ret_b_ok
+ret_b_ok:
+  ret ptr %b
+ret_emp:
+  %emp = getelementptr inbounds i8, ptr @.spec_empty_str_obj, i64 16
+  ret ptr %emp
 chk_uniq:
   %h = getelementptr inbounds %struct.SpecHeader, ptr %a, i64 -1
   %sfp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
   %sf = load atomic i32, ptr %sfp monotonic, align 4
   %imm = and i32 %sf, 1
   %is_imm = icmp ne i32 %imm, 0
-  br i1 %is_imm, label %copy_a, label %chk_rc
+  br i1 %is_imm, label %chk_sbo_concat, label %chk_rc
 chk_rc:
   %rcp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 0
   %rc = load atomic i32, ptr %rcp monotonic, align 4
   %is_one = icmp eq i32 %rc, 1
-  br i1 %is_one, label %inplace, label %copy_a
+  br i1 %is_one, label %inplace, label %chk_sbo_concat
 inplace:
   call void @Buf_bufAppendBuf(ptr null, ptr %a, ptr %b)
   ret ptr %a
+chk_sbo_concat:
+  %tot = add i64 %a_len, %b_len
+  %fits = icmp ule i64 %tot, 23
+  br i1 %fits, label %sbo_concat, label %copy_a
+sbo_concat:
+  %s = call noalias ptr @spec_rt_alloc(i64 64, ptr @spec_buf_destroy)
+  %s_es = getelementptr inbounds i8, ptr %s, i64 24
+  store i64 1, ptr %s_es, align 8
+  %s_lp = getelementptr inbounds i8, ptr %s, i64 8
+  store i64 %tot, ptr %s_lp, align 8
+  %s_ib = getelementptr inbounds i8, ptr %s, i64 36
+  store ptr %s_ib, ptr %s, align 8
+  %s_cp = getelementptr inbounds i8, ptr %s, i64 16
+  store i64 24, ptr %s_cp, align 8
+  %a_d = load ptr, ptr %a, align 8
+  %b_d = load ptr, ptr %b, align 8
+  call ptr @memcpy(ptr %s_ib, ptr %a_d, i64 %a_len)
+  %s_ib2 = getelementptr inbounds i8, ptr %s_ib, i64 %a_len
+  call ptr @memcpy(ptr %s_ib2, ptr %b_d, i64 %b_len)
+  %s_nul = getelementptr inbounds i8, ptr %s_ib, i64 %tot
+  store i8 0, ptr %s_nul, align 1
+  call ptr @spec_claim_pool(ptr %s)
+  ret ptr %s
 copy_a:
   %ac = call ptr @spec_string_copy(ptr %a)
   call void @Buf_bufAppendBuf(ptr null, ptr %ac, ptr %b)

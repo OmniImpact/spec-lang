@@ -25,7 +25,7 @@ Reference manual for the standard library implemented in Spec (`stdlib/src/`):
 - **[`base:cli`](packages/README.md)**, **[`base:compress`](packages/README.md)**, **[`base:regex`](packages/README.md)**, **[`base:unicode`](packages/README.md)**, **[`base:signal`](packages/README.md)**: CLI argument parsing, Gzip/DEFLATE/CRC32, pure-Spec regex (`Arex`), Unicode helpers, and reactive emitters (`SignalBag`).
 - **[`base:net`](packages/README.md)**: TCP sockets (`Socket`), `Url`, async HTTP/1.1 client (`Http`), and pure-Spec TLS 1.3 (`TlsClient`, `TlsVerifier`).
 - **[`base:suit`](packages/README.md)**, **[`base:fabric`](packages/README.md)**, **[`base:scrap`](packages/README.md)**, **[`base:wardrobe`](packages/README.md)**, **[`base:mold`](packages/README.md)**: Desktop GUI runtime, 2D vector/theme engine, composable widgets, high-level views (`CodeEditorView`, `FileDialog`), and 3D Vulkan helpers.
-- **[`base:theo`](packages/README.md)** & **[`base:cleo`](packages/README.md)**: Terminal UI frameworks (reactive TUI `Theo` and thread-safe progress/sections `Cleo`).
+- **[`base:theo`](packages/README.md)** & **[`base:cli:cleo`](packages/README.md)**: Terminal UI frameworks (reactive TUI `Theo` and thread-safe themed CLI progress/sections `Cleo`).
 - **[`base:audio`](packages/README.md)**: Raw PCM audio output (`Audio`).
 - **[`base:sys`](packages/README.md#5-basesys)**: Control-flow providers (`Conditional`, `Loops`), console and file I/O (`Output`, `Input`, `Stderr`, `File`), OS CSPRNG (`Mem:randomBytes`), high-resolution timing and calendar dates (`Time`, `DateTime`), cross-platform paths (`Uri`), terminal escapes (`Ansi`), and structured concurrency (`ThreadScope`, `Task`, `Process`, `Parallel`, `Box`).
 

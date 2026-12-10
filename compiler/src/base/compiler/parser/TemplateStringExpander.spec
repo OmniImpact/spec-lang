@@ -224,16 +224,30 @@ Class is TemplateStringExpander{
 		}
 
 		lits:add(item: litParts:join(separator: ''));
-		local Expression is acc: Expression:StringLit(value: lits:get(index: 0));
-		if { holes:length() == 0 } then { return acc; }
+		if { holes:length() == 0 } then { return Expression:StringLit(value: lits:get(index: 0)); }
 
+		local [Expression] is parts: [];
+		local String is lead: lits:get(index: 0);
+		if { lead:length() > 0 } then {
+			parts:push(item: Expression:StringLit(value: lead));
+		}
 		local Int is k: 0;
 		repeat holes:length() {
-			local Expression is holeE: parseTemplateExpression(text: holes:get(index: k), parser: parser);
-			local Expression is withHole: Expression:Binary(op: '.', left: acc, right: holeE);
-			local Expression is litE: Expression:StringLit(value: lits:get(index: k + 1));
-			acc: Expression:Binary(op: '.', left: withHole, right: litE);
+			parts:push(item: parseTemplateExpression(text: holes:get(index: k), parser: parser));
+			local String is seg: lits:get(index: k + 1);
+			if { seg:length() > 0 } then {
+				parts:push(item: Expression:StringLit(value: seg));
+			}
 			k: k + 1;
+		}
+		if { parts:length() == 1 } then {
+			return Expression:Binary(op: '.', left: Expression:StringLit(value: ''), right: parts:get(index: 0));
+		}
+		local Expression is acc: parts:get(index: 0);
+		local Int is pi: 1;
+		while { pi < parts:length() } {
+			acc: Expression:Binary(op: '.', left: acc, right: parts:get(index: pi));
+			pi: pi + 1;
 		}
 		return acc;
 	}

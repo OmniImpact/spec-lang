@@ -58,6 +58,12 @@ Class is CleoSection{
 	}
 
 	## Appends a static or updatable text line and returns its [CleoSlot] handle.
+	## @param text: Primary left-aligned line text.
+	## @param color: Optional foreground color override.
+	## @param rightText: Optional right-aligned text.
+	## @param bold: Whether to render the row in bold.
+	## @param wrap: When true, wraps overlong text instead of truncating.
+	## @return: Thread-safe [CleoSlot] handle for updating or removing this row.
 	Function of CleoSlot is addLine(
 		String is text,
 		CleoColor is color: CleoColor:default(),
@@ -149,6 +155,7 @@ Class is CleoSection{
 	}
 
 	## Appends a spinner throbber row and returns its [CleoSlot] handle.
+	## @return: Thread-safe [CleoSlot] handle that can be resolved via [resolve()] or reopened via [reopen()].
 	Function of CleoSlot is addThrobber(String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		local CleoSlot is s: appendSlot(kind: CleoSlotKind:THROBBER);
 		state:sync(action: {
@@ -185,6 +192,12 @@ Class is CleoSection{
 	}
 
 	## Appends a two-stage progress bar row and returns its [CleoSlot] handle.
+	## @param text: Label displayed beside the progress bar.
+	## @param stage1Color: Color of the primary filled region.
+	## @param stage2Color: Color of the secondary overlaid region.
+	## @param trackColor: Color of the unfilled track.
+	## @param showTwoStagePercent: Whether to display percentage text on the right.
+	## @return: Thread-safe [CleoSlot] handle updated via [updateProgress()].
 	Function of CleoSlot is addProgress(
 		String is text: '',
 		CleoColor is stage1Color: CleoColor:ansi(code: 252),
@@ -225,6 +238,8 @@ Class is CleoSection{
 	}
 
 	## Appends a reactive line bound to [text] (and optional [rightText]) emitters.
+	## @notice Collectors are disposed automatically when [Cleo:finish()] calls [unbind()].
+	## @return: Thread-safe [CleoSlot] handle.
 	Function of CleoSlot is addBoundLine(
 		TextEmitter is text,
 		TextEmitter is rightText: (initial: ''),
@@ -252,6 +267,8 @@ Class is CleoSection{
 	}
 
 	## Appends a reactive two-stage progress bar bound to [text] and [stage1]/[stage2] emitters.
+	## @notice Collectors are disposed automatically when [Cleo:finish()] calls [unbind()].
+	## @return: Thread-safe [CleoSlot] handle.
 	Function of CleoSlot is addBoundProgress(
 		TextEmitter is text,
 		FloatEmitter is stage1,
@@ -291,6 +308,7 @@ Class is CleoSection{
 	}
 
 	## Reactively binds this section's rows to a [StringListEmitter].
+	## @notice Reuses existing slots across list updates and marks excess slots removed.
 	Function is bindLines(
 		StringListEmitter is items,
 		CleoColor is color: CleoColor:default(),

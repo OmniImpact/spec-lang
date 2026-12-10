@@ -1,6 +1,6 @@
 # ARCHITECTURE-SPEC.md — The CIMV Application Architecture Standard
 
-**CIMV (Coordinator–Interface–Model–View)** is Spec's official architecture standard for building applications — desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`, `base:cleo`), CLI tools (`base:cli`), and network services/daemons (`base:net`, LSP, RPC).
+**CIMV (Coordinator–Interface–Model–View)** is Spec's official architecture standard for building applications — desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`), CLI tools (`base:cli`, `base:cli:cleo`), and network services/daemons (`base:net`, LSP, RPC).
 
 CIMV enforces two non-negotiable rules tailored to Spec's language model:
 1. **Interface hoisting over field hoisting**: Views never depend on concrete Coordinators and never take dozens of loose field/callback parameters. Views take cohesive **Interfaces** that group related reactive `Emitter`s and intent methods.

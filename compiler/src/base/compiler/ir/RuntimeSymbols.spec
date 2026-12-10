@@ -15,6 +15,10 @@ Class is RuntimeSymbols{
 	held String is MEM_COPY: '__spec_mem_copy';
 	held String is MEM_STR_FROM_BYTES: '__spec_mem_str_from_bytes';
 	held String is STRING_FROM_BYTES: 'spec_string_from_bytes';
+	held String is MEM_RETAIN_ADDR: '__spec_mem_retain_addr';
+	held String is MEM_ADDR_TO_OBJ: '__spec_mem_addr_to_obj';
+	held String is MEM_CHECK_PTR: '__spec_mem_check_ptr';
+	held String is SPEC_PANIC: 'spec_panic';
 
 	## True when [callee] is any pool-release runtime call.
 	held Function of Boolean is isPoolRelease(String is callee){
@@ -29,5 +33,39 @@ Class is RuntimeSymbols{
 	## True when [callee] claims an object onto the thread-local claim pool.
 	held Function of Boolean is isPoolClaim(String is callee){
 		return callee == RuntimeSymbols:CLAIM_POOL || callee == RuntimeSymbols:MEM_CLAIM_POOL_ADDR;
+	}
+
+	## True when [callee] is a pure read-only runtime memory/math/query intrinsic that
+	## cannot mutate heap memory, decrement reference counts, or escape pointers.
+	held Function of Boolean is isPureReadIntrinsic(String is callee){
+		return callee == '__spec_mem_obj_to_addr'
+			|| callee == RuntimeSymbols:MEM_ADDR_TO_OBJ
+			|| callee == RuntimeSymbols:MEM_CHECK_PTR
+			|| callee == '__spec_mem_load_i64'
+			|| callee == '__spec_mem_load_i32'
+			|| callee == '__spec_mem_load_u32'
+			|| callee == '__spec_mem_load_s32'
+			|| callee == '__spec_mem_load_byte'
+			|| callee == '__spec_mem_load_ptr'
+			|| callee == '__spec_mem_load_f64'
+			|| callee == '__spec_mem_cmp'
+			|| callee == '__spec_mem_cstr_len'
+			|| callee == 'sqrt'
+			|| callee == 'sin'
+			|| callee == 'cos'
+			|| callee == 'tan'
+			|| callee == 'fabs'
+			|| callee == 'floor'
+			|| callee == 'ceil'
+			|| callee == 'round'
+			|| callee == 'pow'
+			|| callee == 'exp'
+			|| callee == 'log'
+			|| callee == 'log2'
+			|| callee == 'log10'
+			|| callee == 'spec_math_log'
+			|| callee == 'spec_math_log2'
+			|| callee == 'spec_math_log10'
+			|| callee == RuntimeSymbols:PAL_CPU_HAS_SIMD;
 	}
 }

@@ -13,7 +13,7 @@
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
 - **Thread-Safe Concurrency by Design**: Three language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, and lock-free atomic scalars `|Scalar|` — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`).
-- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio (`base:audio`), TUI (`base:theo`, `base:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
+- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio (`base:audio`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
 
 ---
 

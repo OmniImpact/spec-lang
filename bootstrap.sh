@@ -154,17 +154,73 @@ file_cmp() {
 	fi
 }
 
+LLVM_SPLIT_BIN=""
+if command -v llvm-split >/dev/null 2>&1; then
+	LLVM_SPLIT_BIN="$(command -v llvm-split)"
+fi
+
+LD_FLAGS=""
+if [ "$OS_NAME" = "Linux" ] && command -v ld.lld >/dev/null 2>&1; then
+	_lld_probe_c="/tmp/spec_lld_probe_$$.c"
+	_lld_probe_bin="/tmp/spec_lld_probe_$$"
+	printf 'int main(void) { return 0; }\n' > "$_lld_probe_c"
+	if "${CLANG_BIN}" -O0 -fuse-ld=lld "$_lld_probe_c" -o "$_lld_probe_bin" ${EXTRA_LIBS} >/dev/null 2>&1; then
+		LD_FLAGS="-fuse-ld=lld"
+	fi
+	rm -f "$_lld_probe_c" "$_lld_probe_bin"
+fi
+
+BS_JOBS="$(nproc 2>/dev/null || sysctl -n hw.ncpu 2>/dev/null || echo 4)"
+if [ "$BS_JOBS" -gt 8 ]; then
+	BS_JOBS=8
+fi
+
+compile_seed() {
+	local opt="$1"
+	if [ -n "$LLVM_SPLIT_BIN" ] && [ "$BS_JOBS" -gt 1 ]; then
+		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})..."
+		local shard_dir="/tmp/spec_bs_shards_$$"
+		rm -rf "$shard_dir"
+		mkdir -p "$shard_dir"
+		"$LLVM_SPLIT_BIN" -j="$BS_JOBS" bootstrap/spec.ll -o "$shard_dir/s"
+		local pids=()
+		local objs=()
+		for sf in "$shard_dir"/s*; do
+			local obj="${sf}.o"
+			objs+=("$obj")
+			"${CLANG_BIN}" "$opt" -Wno-override-module -x ir -c "$sf" -o "$obj" &
+			pids+=($!)
+		done
+		local rc=0
+		for pid in "${pids[@]}"; do
+			wait "$pid" || rc=1
+		done
+		if [ "$rc" -ne 0 ]; then
+			rm -rf "$shard_dir"
+			return 1
+		fi
+		"${CLANG_BIN}" "$opt" "${objs[@]}" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+		local lrc=$?
+		rm -rf "$shard_dir"
+		return "$lrc"
+	else
+		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${LD_FLAGS:+ (lld)}..."
+		"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+	fi
+}
+
 echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
 "${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
 
 for cycle in 1 2 3; do
-	echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN}..."
-	"${CLANG_BIN}" -O2 -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS}
+	compile_seed -O1
 
 	echo "Verifying the self-hosting fixed point (cycle ${cycle})..."
 	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-runtime /tmp/spec_runtime_verify.c --quiet
 	if file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
+		echo "Building final optimized bin/spec (-O2)..."
+		compile_seed -O2
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
 		echo "Spec compiler bootstrapped successfully!"
 		bin/spec --help || true

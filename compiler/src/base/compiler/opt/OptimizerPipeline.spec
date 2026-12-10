@@ -8,8 +8,8 @@ Class is OptimizerPipeline{
 	merge [[String]] is using: [
 		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'opt', [
-			SpecOptimizer, ConstantFoldPass, ArcPeepholePass, PoolElisionPass,
-			WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
+			SpecOptimizer, ConstantFoldPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
+			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'struct', Array]
@@ -26,9 +26,12 @@ Class is OptimizerPipeline{
 			foldPass,
 			DevirtPass(),
 			ArcPeepholePass(),
+			ArcBorrowPass(passOrder: 19, passName: 'arc-borrow'),
 			PoolElisionPass(passOrder: 20, passName: 'pool-elision'),
+			IrInlinePass(),
 			WrapperUnwrapPass(),
 			ConcatFusionPass(),
+			ArcBorrowPass(passOrder: 33, passName: 'arc-borrow-cleanup'),
 			PoolElisionPass(passOrder: 34, passName: 'pool-elision-cleanup'),
 			InlineHintPass()
 		];

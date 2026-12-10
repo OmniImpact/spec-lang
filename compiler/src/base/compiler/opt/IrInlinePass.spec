@@ -1,0 +1,482 @@
+#! Package base:compiler:opt
+#! Structural Spec IR small-function inliner pass over IrModule.
+##
+## Inlines small, acyclic, non-recursive, pool-free defined functions (<= 80 IR
+## instructions, no AllocObj, no spec_pool_frame/release) directly into callers
+## at the Spec IR level before downstream ARC borrow and pool-elision passes.
+## All inlined Alloca slots are hoisted to the caller's entry block so loops
+## never grow the stack.
+
+Class of SpecOptimizer is IrInlinePass{
+	replace [String] is namespace: ['base', 'compiler', 'opt'];
+
+	merge [[String]] is using: [
+		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
+		['base', 'struct', Map]
+	];
+
+	Int is inlineSeq: 0;
+
+	replace Function is init(){
+		return;
+	}
+
+	replace Function of String is name(){
+		return 'ir-inline';
+	}
+
+	replace Function of Int is order(){
+		return 21;
+	}
+
+	replace Function is runOnFunction(IrFunction is fn){
+		return;
+	}
+
+	replace Function is runOnModule(IrModule is mod){
+		inlineSeq: 0;
+		local Map of IrFunction is fnMap: Map();
+		local Map of Boolean is inlineable: Map();
+
+		local Int is fi: 0;
+		while { fi < mod:functions:length() } {
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				fnMap:set(key: fn:name, value: fn);
+				if { isEligibleCallee(fn: fn) } then {
+					inlineable:set(key: fn:name, value: true);
+				}
+			}
+			fi++;
+		}
+
+		fi: 0;
+		while { fi < mod:functions:length() } {
+			local IrFunction is caller: mod:functions:get(index: fi);
+			if { !caller:isExternal && caller:blocks:length() > 0 } then {
+				inlineCallsIn(caller: caller, fnMap: fnMap, inlineable: inlineable);
+			}
+			fi++;
+		}
+	}
+
+	local Function of Int is countInsts(IrFunction is fn){
+		local Int is total: 0;
+		times fn:blocks:length() { (Int is bi)
+			total: total + fn:blocks:get(index: bi):insts:length();
+		}
+		return total;
+	}
+
+	local Function of Boolean is isEligibleCallee(IrFunction is fn){
+		if { fn:blocks:length() == 0 } then { return false; }
+		local Int is total: countInsts(fn: fn);
+		if { total == 0 || total > 80 } then { return false; }
+
+		local Map of Int is blkIdx: Map();
+		times fn:blocks:length() { (Int is bi)
+			blkIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+
+		local Int is bi: 0;
+		while { bi < fn:blocks:length() } {
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is n: blk:insts:length();
+			local Int is ii: 0;
+			while { ii < n } {
+				local Boolean is bad: match(on: blk:insts:get(index: ii), when: [
+					IrInst:AllocObj: { return true; },
+					IrInst:IrCall: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+					){
+						if { callee == fn:name } then { return true; }
+						if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return true; }
+						return false;
+					},
+					IrInst:Br: local Function of Boolean(String is target){
+						return blkIdx:get(key: target, default: 0) <= bi;
+					},
+					IrInst:CondBr: local Function of Boolean(String is _c, String is thenLabel, String is elseLabel){
+						return blkIdx:get(key: thenLabel, default: 0) <= bi || blkIdx:get(key: elseLabel, default: 0) <= bi;
+					},
+					else: { return false; }
+				]);
+				if { bad } then { return false; }
+				ii++;
+			}
+			bi++;
+		}
+		return true;
+	}
+
+	local Function is inlineCallsIn(IrFunction is caller, Map of IrFunction is fnMap, Map of Boolean is inlineable){
+		local Int is inlinedCount: 0;
+		local Int is bi: 0;
+		while { bi < caller:blocks:length() && inlinedCount < 16 } {
+			local IrBlock is blk: caller:blocks:get(index: bi);
+			local Int is ii: 0;
+			local Boolean is didSplit: false;
+			while { ii < blk:insts:length() && !didSplit } {
+				local String is calleeName: '';
+				local String is callDst: '';
+				local Boolean is callHasDst: false;
+				local IrType is callRetTy: IrType:Void;
+				local [String] is callArgs: [];
+				match blk:insts:get(index: ii) when [
+					IrInst:IrCall: local Function(
+						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is _at, [String] is args
+					){
+						if { callee != caller:name && inlineable:get(key: callee, default: false) } then {
+							calleeName: callee;
+							callDst: dst;
+							callHasDst: hasDst;
+							callRetTy: retType;
+							callArgs: args;
+						}
+					},
+					else: { }
+				]
+				if { calleeName != '' && fnMap:has(key: calleeName) } then {
+					local IrFunction is calleeFn: fnMap:get(key: calleeName, default: caller);
+					if { calleeFn:params:length() == callArgs:length() && calleeFn:retType == callRetTy } then {
+						inlineSite(
+							caller: caller,
+							blkIdx: bi,
+							instIdx: ii,
+							callDst: callDst,
+							callHasDst: callHasDst,
+							callRetTy: callRetTy,
+							callArgs: callArgs,
+							calleeFn: calleeFn
+						);
+						inlinedCount++;
+						didSplit: true;
+					}
+				}
+				ii++;
+			}
+			bi++;
+		}
+	}
+
+	local Function of String is renameReg(String is reg, String is pfx, Map of String is paramMap){
+		if { reg == '' || reg == 'null' } then { return reg; }
+		if { paramMap:has(key: reg) } then {
+			return paramMap:get(key: reg, default: reg);
+		}
+		if { reg:startsWith(prefix: '%') } then {
+			return '%' . pfx . reg:substring(start: 1, end: reg:length());
+		}
+		return reg;
+	}
+
+	local Function of [String] is renameArgs([String] is args, String is pfx, Map of String is paramMap){
+		local [String] is out: [];
+		times args:length() { (Int is i)
+			out:push(item: renameReg(reg: args:get(index: i), pfx: pfx, paramMap: paramMap));
+		}
+		return out;
+	}
+
+	local Function of IrInst is rewriteInst(
+		IrInst is inst,
+		String is pfx,
+		Map of String is paramMap,
+		String is contLbl
+	){
+		return match(on: inst, when: [
+			IrInst:ConstInt: local Function of IrInst(String is dst, Int is value){
+				return IrInst:ConstInt(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), value: value);
+			},
+			IrInst:ConstIntTy: local Function of IrInst(String is dst, Int is value, IrType is ty){
+				return IrInst:ConstIntTy(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), value: value, ty: ty);
+			},
+			IrInst:ConstFloat: local Function of IrInst(String is dst, String is text){
+				return IrInst:ConstFloat(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), text: text);
+			},
+			IrInst:ConstFloat32: local Function of IrInst(String is dst, String is text){
+				return IrInst:ConstFloat32(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), text: text);
+			},
+			IrInst:ConstBool: local Function of IrInst(String is dst, Boolean is value){
+				return IrInst:ConstBool(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), value: value);
+			},
+			IrInst:ConstString: local Function of IrInst(String is dst, Int is strId){
+				return IrInst:ConstString(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), strId: strId);
+			},
+			IrInst:Alloca: local Function of IrInst(String is slot, IrType is ty){
+				return IrInst:Alloca(slot: renameReg(reg: slot, pfx: pfx, paramMap: paramMap), ty: ty);
+			},
+			IrInst:Load: local Function of IrInst(String is dst, String is slot, IrType is ty){
+				return IrInst:Load(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					slot: renameReg(reg: slot, pfx: pfx, paramMap: paramMap),
+					ty: ty
+				);
+			},
+			IrInst:Store: local Function of IrInst(String is slot, String is val, IrType is ty){
+				return IrInst:Store(
+					slot: renameReg(reg: slot, pfx: pfx, paramMap: paramMap),
+					val: renameReg(reg: val, pfx: pfx, paramMap: paramMap),
+					ty: ty
+				);
+			},
+			IrInst:BinOp: local Function of IrInst(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				return IrInst:BinOp(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					op: op,
+					lhs: renameReg(reg: lhs, pfx: pfx, paramMap: paramMap),
+					rhs: renameReg(reg: rhs, pfx: pfx, paramMap: paramMap),
+					ty: ty
+				);
+			},
+			IrInst:UnaryOp: local Function of IrInst(String is dst, String is op, String is operand, IrType is ty){
+				return IrInst:UnaryOp(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					op: op,
+					operand: renameReg(reg: operand, pfx: pfx, paramMap: paramMap),
+					ty: ty
+				);
+			},
+			IrInst:Cmp: local Function of IrInst(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
+				return IrInst:Cmp(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					op: op,
+					lhs: renameReg(reg: lhs, pfx: pfx, paramMap: paramMap),
+					rhs: renameReg(reg: rhs, pfx: pfx, paramMap: paramMap),
+					ty: ty
+				);
+			},
+			IrInst:IrCall: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IrCall(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					hasDst: hasDst,
+					retType: retType,
+					callee: callee,
+					argTypes: argTypes,
+					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
+				);
+			},
+			IrInst:IndirectCall: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IndirectCall(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					hasDst: hasDst,
+					retType: retType,
+					fnPtr: renameReg(reg: fnPtr, pfx: pfx, paramMap: paramMap),
+					argTypes: argTypes,
+					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
+				);
+			},
+			IrInst:GlobalAddr: local Function of IrInst(String is dst, String is globalName){
+				return IrInst:GlobalAddr(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), globalName: globalName);
+			},
+			IrInst:AllocObj: local Function of IrInst(String is dst, String is structName, String is destroyFn){
+				return IrInst:AllocObj(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), structName: structName, destroyFn: destroyFn);
+			},
+			IrInst:FieldPtr: local Function of IrInst(String is dst, String is objPtr, String is structName, Int is fieldIndex){
+				return IrInst:FieldPtr(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					objPtr: renameReg(reg: objPtr, pfx: pfx, paramMap: paramMap),
+					structName: structName,
+					fieldIndex: fieldIndex
+				);
+			},
+			IrInst:PtrElem: local Function of IrInst(String is dst, String is basePtr, Int is index){
+				return IrInst:PtrElem(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					basePtr: renameReg(reg: basePtr, pfx: pfx, paramMap: paramMap),
+					index: index
+				);
+			},
+			IrInst:IrCast: local Function of IrInst(String is dst, String is val, IrType is fromType, IrType is toType){
+				return IrInst:IrCast(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					val: renameReg(reg: val, pfx: pfx, paramMap: paramMap),
+					fromType: fromType,
+					toType: toType
+				);
+			},
+			IrInst:IrCastU: local Function of IrInst(String is dst, String is val, IrType is fromType, IrType is toType){
+				return IrInst:IrCastU(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					val: renameReg(reg: val, pfx: pfx, paramMap: paramMap),
+					fromType: fromType,
+					toType: toType
+				);
+			},
+			IrInst:Retain: local Function of IrInst(String is val){
+				return IrInst:Retain(val: renameReg(reg: val, pfx: pfx, paramMap: paramMap));
+			},
+			IrInst:Release: local Function of IrInst(String is val){
+				return IrInst:Release(val: renameReg(reg: val, pfx: pfx, paramMap: paramMap));
+			},
+			IrInst:Br: local Function of IrInst(String is target){
+				return IrInst:Br(target: pfx . target);
+			},
+			IrInst:CondBr: local Function of IrInst(String is cond, String is thenLabel, String is elseLabel){
+				return IrInst:CondBr(
+					cond: renameReg(reg: cond, pfx: pfx, paramMap: paramMap),
+					thenLabel: pfx . thenLabel,
+					elseLabel: pfx . elseLabel
+				);
+			},
+			else: { return IrInst:Br(target: contLbl); }
+		]);
+	}
+
+	local Function is inlineSite(
+		IrFunction is caller,
+		Int is blkIdx,
+		Int is instIdx,
+		String is callDst,
+		Boolean is callHasDst,
+		IrType is callRetTy,
+		[String] is callArgs,
+		IrFunction is calleeFn
+	){
+		local Int is seq: inlineSeq;
+		inlineSeq++;
+		local String is pfx: "__inl_{{seq}}_";
+		local String is contLbl: pfx . "cont";
+		local String is entryTarget: pfx . calleeFn:blocks:get(index: 0):label;
+
+		local Map of String is paramMap: Map();
+		times calleeFn:params:length() { (Int is pi)
+			paramMap:set(key: calleeFn:params:get(index: pi):name, value: callArgs:get(index: pi));
+		}
+
+		local IrBlock is entryBlk: caller:blocks:get(index: 0);
+		local String is resSlot: '';
+		if { callHasDst && callRetTy != IrType:Void } then {
+			resSlot: "%{{pfx}}res";
+		}
+
+		local IrBlock is blk: caller:blocks:get(index: blkIdx);
+		local Int is callLine: blk:instLines:get(index: instIdx);
+		local Int is callCol: blk:instCols:get(index: instIdx);
+
+		# Build continuation block from instructions after instIdx.
+		local IrBlock is contBlk: (label: contLbl);
+		if { resSlot != '' } then {
+			contBlk:appendAt(inst: IrInst:Load(dst: callDst, slot: resSlot, ty: callRetTy), line: callLine, col: callCol);
+		}
+		local Int is ci: instIdx + 1;
+		while { ci < blk:insts:length() } {
+			contBlk:appendAt(
+				inst: blk:insts:get(index: ci),
+				line: blk:instLines:get(index: ci),
+				col: blk:instCols:get(index: ci)
+			);
+			ci++;
+		}
+
+		# Truncate blk at instIdx and branch to inlined callee entry.
+		local [IrInst] is headInsts: [];
+		local [Int] is headLines: [];
+		local [Int] is headCols: [];
+		local Int is hi: 0;
+		while { hi < instIdx } {
+			headInsts:push(item: blk:insts:get(index: hi));
+			headLines:push(item: blk:instLines:get(index: hi));
+			headCols:push(item: blk:instCols:get(index: hi));
+			hi++;
+		}
+		headInsts:push(item: IrInst:Br(target: entryTarget));
+		headLines:push(item: callLine);
+		headCols:push(item: callCol);
+		blk:insts: headInsts;
+		blk:instLines: headLines;
+		blk:instCols: headCols;
+
+		# Hoist result Alloca to entryBlk AFTER splitting blk so instIdx is unaffected.
+		if { resSlot != '' } then {
+			entryBlk:prependAt(inst: IrInst:Alloca(slot: resSlot, ty: callRetTy), line: 0, col: 1);
+		}
+
+		local [IrBlock] is inlinedBlks: cloneCalleeBlocks(
+			calleeFn: calleeFn,
+			entryBlk: entryBlk,
+			pfx: pfx,
+			paramMap: paramMap,
+			resSlot: resSlot,
+			callRetTy: callRetTy,
+			contLbl: contLbl,
+			callLine: callLine,
+			callCol: callCol
+		);
+
+		# Splice inlinedBlks + contBlk right after blkIdx.
+		local [IrBlock] is newBlks: [];
+		local Int is bi2: 0;
+		while { bi2 <= blkIdx } {
+			newBlks:push(item: caller:blocks:get(index: bi2));
+			bi2++;
+		}
+		times inlinedBlks:length() { (Int is ibi)
+			newBlks:push(item: inlinedBlks:get(index: ibi));
+		}
+		newBlks:push(item: contBlk);
+		while { bi2 < caller:blocks:length() } {
+			newBlks:push(item: caller:blocks:get(index: bi2));
+			bi2++;
+		}
+		caller:blocks: newBlks;
+	}
+
+	local Function of [IrBlock] is cloneCalleeBlocks(
+		IrFunction is calleeFn,
+		IrBlock is entryBlk,
+		String is pfx,
+		Map of String is paramMap,
+		String is resSlot,
+		IrType is callRetTy,
+		String is contLbl,
+		Int is callLine,
+		Int is callCol
+	){
+		local [IrBlock] is inlinedBlks: [];
+		times calleeFn:blocks:length() { (Int is cbi)
+			local IrBlock is cb: calleeFn:blocks:get(index: cbi);
+			local IrBlock is nb: (label: pfx . cb:label);
+			times cb:insts:length() { (Int is cii)
+				local IrInst is cinst: cb:insts:get(index: cii);
+				local Boolean is handled: false;
+				match cinst when [
+					IrInst:Alloca: local Function(String is slot, IrType is ty){
+						entryBlk:prependAt(
+							inst: IrInst:Alloca(slot: renameReg(reg: slot, pfx: pfx, paramMap: paramMap), ty: ty),
+							line: callLine,
+							col: callCol
+						);
+						handled: true;
+					},
+					IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){
+						if { resSlot != '' && hasVal && ty != IrType:Void } then {
+							nb:appendAt(
+								inst: IrInst:Store(slot: resSlot, val: renameReg(reg: val, pfx: pfx, paramMap: paramMap), ty: callRetTy),
+								line: callLine,
+								col: callCol
+							);
+						}
+						nb:appendAt(inst: IrInst:Br(target: contLbl), line: callLine, col: callCol);
+						handled: true;
+					},
+					else: { }
+				]
+				if { !handled } then {
+					nb:appendAt(
+						inst: rewriteInst(inst: cinst, pfx: pfx, paramMap: paramMap, contLbl: contLbl),
+						line: callLine,
+						col: callCol
+					);
+				}
+			}
+			inlinedBlks:push(item: nb);
+		}
+		return inlinedBlks;
+	}
+}

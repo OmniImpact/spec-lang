@@ -23,7 +23,7 @@ This document details the standard library packages available in the Spec runtim
 | **`base:signal`** | `Emitter`, `Collector`, `TextEmitter`/`IntEmitter`/`BoolEmitter`/`EnumEmitter`/`ListEmitter`, `SignalBag` | Reactive pub/sub emitters, typed collectors, and keyed lifecycle tracking. |
 | **`base:net`** | `Socket`, `Url`, `Http` (`send`, `get`, `post`), `HttpRequest`, `HttpResponse`, `HttpError`, `NetError`, `base:net:tls:TlsClient`, `base:net:tls:TlsVerifier`, `TlsError` | Cross-platform TCP sockets, pure-Spec TLS 1.3 (`AES-128-GCM` & `ChaCha20-Poly1305`), RFC 6125 hostname verification, and async HTTP/1.1 client. |
 | **`base:theo`** | `TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Overlay`, `TheoTheme` | Retained + reactive terminal UI framework. |
-| **`base:cleo`** | `Cleo`, `CleoSection`, `CleoColor`, `CleoWidth`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe terminal progress/section UI framework. |
+| **`base:cli:cleo`** | `Cleo`, `CleoTheme`, `CleoSection`, `CleoSlot`, `CleoSlotKind`, `CleoSurfaceState`, `CleoColor`, `CleoWidth`, `CleoImage`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe themed CLI/terminal UI framework with typed slot handles and reactive `base:signal` bindings. |
 | **`base:fabric`** | `DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `base:fabric:svg` | 2D vector, text, SVG, animation, and theme rendering engine. |
 | **`base:suit`** | `SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `FocusNav`, `LayerCompositor`, `Theme`, `base:suit:layout` (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`) | Retained desktop GUI runtime, windowing/input/DPI PAL, and declarative layout engine. |
 | **`base:scrap`** | `Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`, etc. | Composable desktop GUI widget library over `base:suit` and `base:fabric`. |
@@ -43,7 +43,7 @@ Full API reference by package below.
 6. [String Inspection Primitives](#6-string-inspection-primitives)
 7. [`base:data`, `base:cli`, `base:compress`, `base:regex`, `base:unicode`](#7-data-cli-compression-regex--unicode)
 8. [`base:signal`, `base:net`, `base:audio`](#8-signals-networking--audio)
-9. [`base:theo` & `base:cleo` (Terminal UI)](#9-terminal-ui-basetheo--basecleo)
+9. [`base:theo` & `base:cli:cleo` (Terminal UI)](#9-terminal-ui-basetheo--baseclicleo)
 10. [`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold` (Desktop GUI & 3D)](#10-desktop-gui--3d-basefabric-basesuit-basescrap-basewardrobe-basemold)
 
 ---
@@ -590,12 +590,12 @@ Cross-platform raw PCM audio playback (`Audio:open`, `write`, `drain`, `close`, 
 
 ---
 
-## 9. Terminal UI (`base:theo` & `base:cleo`)
+## 9. Terminal UI (`base:theo` & `base:cli:cleo`)
 
 ### `base:theo`
 Retained + reactive terminal UI framework (`TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Tooltip`, `Overlay`, `TheoTheme`). Powers `examples/theoedit`, `examples/theojack`, `examples/theofractal`, and `examples/theosynth`.
 
-### `base:cleo`
+### `base:cli:cleo`
 Thread-safe terminal output framework (`Cleo`, `CleoSection`, `BorderStyle`, `ThrobberShape`) with bordered sections, live spinners, and two-stage progress bars. Used by `spec`, `specbuild`, `specunit`, `speclint`, `examples/cleoweather`, and `examples/cleopi`.
 
 ---

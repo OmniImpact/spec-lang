@@ -20,7 +20,7 @@ check, and emit the NEXT generation's sources. Consequences:
 - A change lands through **prep commits** (bridges): inert
   prerequisites first, each converging alone; the semantic change last,
   once the seed can carry it.
-- Every step: converge (`./bootstrap.sh`), gate
+- Every step: converge (`./bootstrap.sh` — auto-detects `llvm-split` for parallel sharded IR compilation + `ld.lld`, uses `-O1` on intermediate convergence cycles and `-O2` on the final verified `bin/spec`), gate
   (`bin/specunit -t .` — see §4a for building the runner, `TestScope`
   waves, and the sanitized wave), rebuild `bin/speclint` whenever
   parser/AST changes land (`bin/specbuild utilities/speclint/speclint.json`), lint (`bin/speclint .`), commit.
@@ -257,8 +257,7 @@ check, and emit the NEXT generation's sources. Consequences:
   MB / ~86k allocs, dominated by fresh-owned values consumed by
   retaining sites. The gate covers the dangerous classes:
   use-after-free, out-of-bounds, double-free, fatal UB.
-- **Cross-language benchmarks**: `support/run_benchmarks.sh` (see
-  README-PERFORMANCE.md).
+- **Cross-language benchmarks**: `support/run_benchmarks.sh` runs 8 striped suites (`mc_pi`, `binary_trees`, `word_freq`, `poly_dispatch`, `channel_pipe`, `sort_array`, `nbody`, `closure_pipe`; filter with `SUITE=<name>`) across C, C++, Rust, Go, Java, Kotlin, Node.js, Python, Ruby, and Spec (see `README-PERFORMANCE.md`).
 
 ### speclint — the standalone linter
 

@@ -315,7 +315,7 @@ replace [[String]] is using: [
   );
   ```
 
-- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO), 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 8 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `PoolElisionPass` cleanup, `InlineHintPass`), and zero-allocation character table lookups.
+- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO) with zero-allocation immortal empty strings and direct ≤ 23-byte SBO concatenation, flat open-addressing `Map` with cached 64-bit hashes, 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 11 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `IrInlinePass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `InlineHintPass`), and zero-allocation character table lookups.
 - **One Uniform Memory Path — Pure-Spec ARC with Claim Pools, Compiler Included**: Memory is automatic reference counting (`base:sysinternal:Arc`) over thread-local claim pools (`base:sysinternal:Pool`) drained at scope exit. `Arc`, `Slab`, `Heap`, `Pool`, `Arena`, and `Intern` are all written in pure Spec over `base:sysinternal:Mem`'s OS virtual memory floor and compiled inside the same `IrModule` as user code. There is no garbage collector and no separate compiler arena: the compiler runs on the exact same ARC machinery it generates for user programs.
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
@@ -387,7 +387,7 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
 ## Application Architecture (CIMV)
 
-Spec formalizes **CIMV (Coordinator–Interface–Model–View)** as its standard architecture for GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), TUI (`base:theo`, `base:cleo`), CLI (`base:cli`), and network service applications. Views are pure declarative boundaries that hoist cohesive **Interfaces** (never loose field lists or concrete Coordinators) and wire directly to reactive `Emitter`s, `Result[T, E]`, and first-class method references (`coord:onSave`, `coord:onAppInput`).
+Spec formalizes **CIMV (Coordinator–Interface–Model–View)** as its standard architecture for GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), TUI (`base:theo`), CLI (`base:cli`, `base:cli:cleo`), and network service applications. Views are pure declarative boundaries that hoist cohesive **Interfaces** (never loose field lists or concrete Coordinators) and wire directly to reactive `Emitter`s, `Result[T, E]`, and first-class method references (`coord:onSave`, `coord:onAppInput`).
 
 See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the complete specification, Pure-View contract, application profiles, fractal widget model, and comparisons with Kotlin/Compose and Rust.
 
@@ -454,7 +454,7 @@ defaults, enforced exhaustiveness, a strict root contract (`Any`-typed values ma
 only call root members — cast for the rest), and a compiler written in itself that
 reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
 `base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
-`base:signal`, `base:theo`/`base:cleo` TUI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
+`base:signal`, `base:theo`/`base:cli:cleo` TUI & CLI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
 `base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
 CLI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`) cover end-to-end systems
 development with stricter compile-time guarantees than C.

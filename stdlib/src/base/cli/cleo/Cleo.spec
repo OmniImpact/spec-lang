@@ -25,6 +25,14 @@ Class is Cleo{
 	CleoSection is defaultSection: ();
 
 	## Initializes a new [Cleo] surface with [title], [theme], [width], and lifecycle flags.
+	## @param title: Optional top-level frame title.
+	## @param theme: Border and color theme ([CleoTheme:rounded()] by default).
+	## @param width: Target surface width specification.
+	## @param minWidthCols: Minimum resolved width in terminal columns.
+	## @param maxWidthCols: Maximum resolved width (`0` means uncapped up to terminal width).
+	## @param tickIntervalMs: Live animation timer interval in milliseconds (`<= 0` disables ticks).
+	## @param altScreen: Whether live TTY mode enters the alternate screen buffer.
+	## @param directOutput: Whether to stream LINE slots immediately instead of diffing a live frame.
 	replace Function is init(
 		String is title: '',
 		CleoTheme is theme: CleoTheme:rounded(),
@@ -60,6 +68,9 @@ Class is Cleo{
 	}
 
 	## Creates a standard grayscale rounded Cleo surface for Spec CLI tools.
+	## @param title: Top-level frame title.
+	## @param directOutput: Whether to stream output line-by-line without a live frame.
+	## @return: Configured [Cleo] surface using [CleoTheme:tool()].
 	held Function of Cleo is toolUi(String is title, Boolean is directOutput: false){
 		return Cleo(
 			title: title,
@@ -70,6 +81,8 @@ Class is Cleo{
 	}
 
 	## Opens a scoped live Cleo session on [scope], invokes [body(ui)], and guarantees [finish()] on exit.
+	## @param scope: Active [ThreadScope] that owns the live animation timer.
+	## @param body: Callback receiving the started [Cleo] surface.
 	held Function is open(
 		ThreadScope is scope,
 		String is title: '',
@@ -100,6 +113,8 @@ Class is Cleo{
 	}
 
 	## Adds a new titled section inheriting unset colors from the surface theme.
+	## @notice Replaces the initial empty untitled default section in-place if unused.
+	## @return: Newly created [CleoSection] handle.
 	Function of CleoSection is addSection(
 		String is title: '',
 		CleoColor is titleColor: CleoColor:default(),
@@ -228,6 +243,7 @@ Class is Cleo{
 	}
 
 	## Starts the live rendering loop on [scope].
+	## @param scope: Active [ThreadScope] for the animation interval timer in TTY mode.
 	Function is start(ThreadScope is scope){
 		local Boolean is isDirect: false;
 		local Boolean is isTty: false;

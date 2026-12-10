@@ -55,6 +55,8 @@ Class is CleoSlot{
 	}
 
 	## Updates the primary and optional right-aligned text on this slot.
+	## @param text: New primary text.
+	## @param rightText: New right-aligned text (preserves existing [rightText] when empty).
 	Function is update(String is text, String is rightText: ''){
 		state:sync(action: {
 			:text: text;
@@ -72,6 +74,10 @@ Class is CleoSlot{
 	}
 
 	## Resolves a throbber slot with a static [badge], [text], and optional [color]/[rightText].
+	## @param badge: Completion badge (e.g. `'✔'` or `'✘'`).
+	## @param text: Final status text.
+	## @param color: Optional foreground color override.
+	## @param rightText: Optional right-aligned text (preserves existing when empty).
 	Function is resolve(String is badge, String is text, CleoColor is color: CleoColor:default(), String is rightText: ''){
 		state:sync(action: {
 			queued: false;
@@ -98,6 +104,10 @@ Class is CleoSlot{
 	}
 
 	## Updates the label and two-stage fractions (`0.0`..`1.0`) of a progress slot.
+	## @param text: Updated progress label.
+	## @param stage1: Primary progress fraction (`0.0`..`1.0`).
+	## @param stage2: Secondary overlaid progress fraction (`0.0`..`1.0`).
+	## @param rightText: Optional right-aligned text override.
 	Function is updateProgress(String is text, Float is stage1, Float is stage2: 0.0, String is rightText: ''){
 		state:sync(action: {
 			:text: text;
