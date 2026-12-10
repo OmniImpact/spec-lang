@@ -1,8 +1,8 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Unified terminal color value supporting default, 256-color, and 24-bit RGB.
 
 Class is CleoColor{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
 		['base', 'sys', as Ansi()]

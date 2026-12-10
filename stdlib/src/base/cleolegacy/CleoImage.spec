@@ -1,8 +1,8 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Half-block 24-bit TrueColor pixel canvas (2 vertical pixels per terminal row).
 
 Class is CleoImage{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

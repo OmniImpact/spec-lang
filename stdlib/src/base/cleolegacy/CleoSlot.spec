@@ -1,13 +1,13 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! An indexed row/block slot inside a CleoSection.
 
 Class is CleoSlot{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [CleoColor, CleoImage, ThrobberShape, ThrobberEffect]],
-		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', as CleoText()],
+		['base', 'cleolegacy', [CleoColor, CleoImage, ThrobberShape, ThrobberEffect]],
+		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cleolegacy', as CleoText()],
 		['base', 'struct', Array],
 		['base', 'math', as Math()],
 		['base', 'sys', as Ansi()]

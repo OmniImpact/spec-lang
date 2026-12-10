@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestUnicode{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'core', Str],
 		['base', 'unicode', as Unicode()],
-		['base', 'cleo', as CleoText()],
+		['base', 'cleolegacy', as CleoText()],
 		['base', 'sys', as Parallel()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array]

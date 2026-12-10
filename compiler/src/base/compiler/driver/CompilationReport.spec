@@ -9,8 +9,8 @@ Class is CompilationReport{
 	replace [String] is namespace: ['base', 'compiler', 'driver'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
-		['base', 'cleo', as CleoColor()],
+		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor]],
+		['base', 'cleolegacy', as CleoColor()],
 		['base', 'sys', as Output()]
 	];
 

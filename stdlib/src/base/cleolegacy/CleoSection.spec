@@ -1,12 +1,12 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! A stacked content section within a Cleo surface, with its own title and colors.
 
 Class is CleoSection{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [CleoColor, CleoSlot, CleoImage, ThrobberShape, ThrobberEffect, TitlePlacement]],
-		['base', 'cleo', as CleoColor()],
+		['base', 'cleolegacy', [CleoColor, CleoSlot, CleoImage, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'cleolegacy', as CleoColor()],
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],

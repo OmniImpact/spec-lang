@@ -1,11 +1,11 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Character glyph sets for Cleo outer borders and inner dividers.
 
 Class is BorderGlyphs{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', BorderStyle]
+		['base', 'cleolegacy', BorderStyle]
 	];
 
 	String is topLeft: '';

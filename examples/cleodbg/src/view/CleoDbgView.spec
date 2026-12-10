@@ -6,7 +6,7 @@ Class is CleoDbgView{
 	replace [String] is namespace: ['cleodbg', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', as Input()],
 		['base', 'sys', as Output()],

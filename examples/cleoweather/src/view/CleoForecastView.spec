@@ -7,7 +7,7 @@ Class is CleoForecastView{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],

@@ -1,16 +1,16 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Command Line Enhanced Output — inline indexed buffer with borders, sections,
 #! animated throbbers, two-stage progress areas, and diff-based terminal rendering.
 
 Class is Cleo{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [BorderStyle, BorderGlyphs, CleoColor, CleoWidth, CleoSlot, CleoSection, CleoImage, ThrobberShape, ThrobberEffect, TitlePlacement]],
-		['base', 'cleo', as BorderGlyphs()],
-		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', as CleoWidth()],
-		['base', 'cleo', as CleoText()],
+		['base', 'cleolegacy', [BorderStyle, BorderGlyphs, CleoColor, CleoWidth, CleoSlot, CleoSection, CleoImage, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'cleolegacy', as BorderGlyphs()],
+		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cleolegacy', as CleoWidth()],
+		['base', 'cleolegacy', as CleoText()],
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],

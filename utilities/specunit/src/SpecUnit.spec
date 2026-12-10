@@ -103,8 +103,8 @@ Class is SpecTestUi{
 	replace [String] is namespace: ['specunit'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, CleoColor]],
-		['base', 'cleo', as CleoColor()],
+		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor]],
+		['base', 'cleolegacy', as CleoColor()],
 		['base', 'struct', Map]
 	];
 
@@ -347,8 +347,8 @@ Class is SpecTestRegistry{
 	replace [String] is namespace: ['specunit'];
 
 	replace [[String]] is using: [
-		['base', 'cleo', Cleo],
-		['base', 'cleo', CleoSection],
+		['base', 'cleolegacy', Cleo],
+		['base', 'cleolegacy', CleoSection],
 		['base', 'sys', Conditional],
 		['base', 'sys', as Parallel()]
 	];
@@ -542,9 +542,9 @@ Class is SpecUnit{
 		# The plain form grants construction (the report's locals), the
 		# as-form grants the bare call surface (the overloads pattern).
 		['base', 'cli', Cli],
-		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, BorderStyle, TitlePlacement]],
-		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', as CleoWidth()],
+		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor, CleoWidth, BorderStyle, TitlePlacement]],
+		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cleolegacy', as CleoWidth()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Ansi()],

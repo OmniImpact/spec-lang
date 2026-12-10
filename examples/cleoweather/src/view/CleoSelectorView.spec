@@ -6,7 +6,7 @@ Class is CleoSelectorView{
 	replace [String] is namespace: ['cleoweather', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
+		['base', 'cleolegacy', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Input(), as Output()]],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],

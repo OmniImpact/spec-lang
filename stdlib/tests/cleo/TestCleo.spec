@@ -1,5 +1,5 @@
 #! specunit: suite
-#! Unit tests for base:cleo components (text width, width resolution, sections,
+#! Unit tests for base:cleolegacy components (text width, width resolution, sections,
 #! blinking/color-changing shape throbbers, two-stage progress, and image canvas).
 
 Class of SpecUnitTest is TestCleo{
@@ -7,16 +7,16 @@ Class of SpecUnitTest is TestCleo{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'cleo', [Cleo, CleoSection, CleoColor, CleoWidth, CleoText, CleoImage, BorderStyle, BorderGlyphs, ThrobberShape, ThrobberEffect, TitlePlacement]],
-		['base', 'cleo', as CleoColor()],
-		['base', 'cleo', as CleoWidth()],
-		['base', 'cleo', as CleoText()],
-		['base', 'cleo', as BorderGlyphs()],
+		['base', 'cleolegacy', [Cleo, CleoSection, CleoColor, CleoWidth, CleoText, CleoImage, BorderStyle, BorderGlyphs, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'cleolegacy', as CleoColor()],
+		['base', 'cleolegacy', as CleoWidth()],
+		['base', 'cleolegacy', as CleoText()],
+		['base', 'cleolegacy', as BorderGlyphs()],
 		['base', 'struct', Array],
 		['base', 'sys', as Ansi()]
 	];
 
-	replace [Str] is testGroup: ['stdlib', 'cleo'];
+	replace [Str] is testGroup: ['stdlib', 'cleolegacy'];
 	replace TestScope is testScope: TestScope:STRUCTURE;
 
 	Function is testDisplayWidthIgnoresAnsi(){

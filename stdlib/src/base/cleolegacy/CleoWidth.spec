@@ -1,8 +1,8 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Target width specification for Cleo surfaces (percent, pixels, or columns).
 
 Class is CleoWidth{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()]

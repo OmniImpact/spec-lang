@@ -1,8 +1,8 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! ANSI-aware UTF-8 display-width measurement, padding, and truncation.
 
 Class is CleoText{
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 
 	merge [[String]] is using: [
 		['base', 'sys', as Ansi()]

@@ -1,8 +1,8 @@
-#! Package base:cleo
+#! Package base:cleolegacy
 #! Standard shape presets for Cleo shape throbbers.
 
 Enum of String is ThrobberShape {
-	replace [String] is namespace: ['base', 'cleo'];
+	replace [String] is namespace: ['base', 'cleolegacy'];
 	DOT: 'DOT',
 	CIRCLE: 'CIRCLE',
 	CIRCLE_DOT: 'CIRCLE_DOT',
