@@ -460,13 +460,44 @@ Class is GenericAstTransformer{
 		return res;
 	}
 
+	local Function of Type is extractBoundFromTypePair(Type is pat, Type is conc, String is tpName){
+		if { pat:name == tpName && pat:params:length() == 0 } then {
+			return conc;
+		}
+		if { pat:isReadOnly() && pat:params:length() >= 1 } then {
+			local Type is cInner: if({ conc:isReadOnly() && conc:params:length() >= 1 }, { conc:params:get(index: 0) }, { conc });
+			return extractBoundFromTypePair(pat: pat:params:get(index: 0), conc: cInner, tpName: tpName);
+		}
+		if { pat:params:length() == conc:params:length() && pat:params:length() > 0 } then {
+			local Int is i: 0;
+			while { i < pat:params:length() } {
+				local Type is r: extractBoundFromTypePair(pat: pat:params:get(index: i), conc: conc:params:get(index: i), tpName: tpName);
+				if { r:name != '' } then { return r; }
+				i++;
+			}
+		}
+		return Type(name: '');
+	}
+
 	local Function of Type is inferGenericMethodArgType(Member is gm, String is tpName, [NamedArg] is nargs){
 		local Type is boundType: (name: '');
 		local Int is pi: 0;
 		while { pi < gm:params:length() && boundType:name == '' } {
 			local Parameter is p: gm:params:get(index: pi);
-			if { pi < nargs:length() } then {
-				local NamedArg is na: nargs:get(index: pi);
+			local NamedArg is na: (name: '', value: Expression:Unknown);
+			local Boolean is hasNa: false;
+			times nargs:length() { (Int is ni)
+				local NamedArg is cand: nargs:get(index: ni);
+				if { cand:name == p:name && p:name != '' } then {
+					na: cand;
+					hasNa: true;
+				}
+			}
+			if { !hasNa && pi < nargs:length() && nargs:get(index: pi):name == '' } then {
+				na: nargs:get(index: pi);
+				hasNa: true;
+			}
+			if { hasNa } then {
 				if { p:paramType:name == 'Function' && p:paramType:params:length() > 0 } then {
 					local Type is pRet: p:paramType:params:get(index: 0);
 					if { pRet:name == tpName } then {
@@ -488,8 +519,22 @@ Class is GenericAstTransformer{
 					}
 				}
 				local SemType is naSem2: na:value:getSemType();
-				if { p:paramType:name == tpName && !naSem2:isEmpty() && !naSem2:isVoid() } then {
+				if { boundType:name == '' && p:paramType:name == tpName && !naSem2:isEmpty() && !naSem2:isVoid() } then {
 					boundType: naSem2:toAstType();
+				}
+				if { boundType:name == '' && !naSem2:isEmpty() } then {
+					boundType: extractBoundFromTypePair(pat: p:paramType, conc: naSem2:toAstType(), tpName: tpName);
+				}
+				if { boundType:name == '' } then {
+					match na:value when [
+						Expression:AnonClass: local Function(ClassInfo is aCls, [NamedArg] is _inArgs){
+							times aCls:baseTypeNodes:length() { (Int is bi)
+								if { boundType:name == '' } then {
+									boundType: extractBoundFromTypePair(pat: p:paramType, conc: aCls:baseTypeNodes:get(index: bi), tpName: tpName);
+								}
+							}
+						}
+					] default {}
 				}
 			}
 			pi++;
@@ -613,69 +658,109 @@ Class is GenericAstTransformer{
 
 	local Function of Expression is transformCallExpr(CallData is call, Int is ln, SemType is newResSemIn){
 		local SemType is newResSem: newResSemIn;
-		local Expression is ntarget: transformExpr(expr: call:target);
+		local Expression is ntarget: Expression:Unknown;
+		local Boolean is targetRewritten: false;
+		if { call:name == 'init' } then {
+			match call:target when [
+				Expression:Ident: local Function(String is tname){
+					local String is tKey: gs:resolveTemplateKey(name: tname);
+					if { tKey != '' } then {
+						local String is newResBase: newResSem:baseName();
+						local String is tPref: gs:templateManglePrefix(key: tKey);
+						if { newResBase:startsWith(prefix: tPref . '__') } then {
+							ntarget: Expression:Ident(name: newResBase);
+							ntarget:setLine(line: ln);
+							ntarget:setSemType(st: newResSem);
+							targetRewritten: true;
+						} else {
+							if { tname == selfTemplateName && selfSpecName != '' } then {
+								local SemType is selfSem: gs:cachedNamedSemType(name: selfSpecName);
+								ntarget: Expression:Ident(name: selfSpecName);
+								ntarget:setLine(line: ln);
+								ntarget:setSemType(st: selfSem);
+								newResSem: selfSem;
+								targetRewritten: true;
+							}
+						}
+					}
+				}
+			] default {}
+		}
+		if { !targetRewritten } then {
+			ntarget: transformExpr(expr: call:target);
+			match ntarget when [
+				Expression:Ident: local Function(String is tname){
+					local String is tKey: gs:resolveTemplateKey(name: tname);
+					if { tKey != '' } then {
+						local String is newResBase: newResSem:baseName();
+						local String is tPref: gs:templateManglePrefix(key: tKey);
+						if { newResBase:startsWith(prefix: tPref . '__') } then {
+							ntarget: Expression:Ident(name: newResBase);
+							ntarget:setLine(line: ln);
+							ntarget:setSemType(st: newResSem);
+						} else {
+							if { tname == selfTemplateName && selfSpecName != '' } then {
+								local SemType is selfSem: gs:cachedNamedSemType(name: selfSpecName);
+								ntarget: Expression:Ident(name: selfSpecName);
+								ntarget:setLine(line: ln);
+								ntarget:setSemType(st: selfSem);
+								if { call:name == 'init' } then { newResSem: selfSem; }
+							}
+						}
+					}
+				},
+				Expression:Path: local Function([String] is psegs){
+					if { psegs:length() > 0 } then {
+						local String is phead: psegs:get(index: 0);
+						local String is pKey: gs:resolveTemplateKey(name: phead);
+						if { pKey != '' || (phead == selfTemplateName && selfSpecName != '') } then {
+							local String is newResBase: newResSem:baseName();
+							local String is specHead: '';
+							local String is pPref: if({ pKey != '' }, { gs:templateManglePrefix(key: pKey) }, { phead });
+							if { newResBase:startsWith(prefix: pPref . '__') } then {
+								specHead: newResBase;
+							} else {
+								if { phead == selfTemplateName && selfSpecName != '' } then { specHead: selfSpecName; }
+							}
+							if { specHead != '' } then {
+								local [String] is nsegs: [specHead];
+								range(start: 1, end: psegs:length(), action: local Function(Int is si){
+									nsegs:push(item: psegs:get(index: si));
+								});
+								ntarget: Expression:Path(segments: nsegs);
+								ntarget:setLine(line: ln);
+								ntarget:setSemType(st: newResSem);
+							}
+						}
+					}
+				}
+			] default {}
+		}
 		local [NamedArg] is nargs: [];
 		times call:args:length() { (Int is ai)
 			local NamedArg is na: call:args:get(index: ai);
 			nargs:push(item: NamedArg(name: na:name, value: transformExpr(expr: na:value)));
 		}
-		match ntarget when [
-			Expression:Ident: local Function(String is tname){
-				local String is tKey: gs:resolveTemplateKey(name: tname);
-				if { tKey != '' } then {
-					local String is newResBase: newResSem:baseName();
-					local String is tPref: gs:templateManglePrefix(key: tKey);
-					if { newResBase:startsWith(prefix: tPref . '__') } then {
-						ntarget: Expression:Ident(name: newResBase);
-						ntarget:setLine(line: ln);
-						ntarget:setSemType(st: newResSem);
-					} else {
-						if { tname == selfTemplateName && selfSpecName != '' } then {
-							local SemType is selfSem: gs:cachedNamedSemType(name: selfSpecName);
-							ntarget: Expression:Ident(name: selfSpecName);
-							ntarget:setLine(line: ln);
-							ntarget:setSemType(st: selfSem);
-							if { call:name == 'init' } then { newResSem: selfSem; }
-						}
-					}
-				}
-			},
-			Expression:Path: local Function([String] is psegs){
-				if { psegs:length() > 0 } then {
-					local String is phead: psegs:get(index: 0);
-					local String is pKey: gs:resolveTemplateKey(name: phead);
-					if { pKey != '' || (phead == selfTemplateName && selfSpecName != '') } then {
-						local String is newResBase: newResSem:baseName();
-						local String is specHead: '';
-						local String is pPref: if({ pKey != '' }, { gs:templateManglePrefix(key: pKey) }, { phead });
-						if { newResBase:startsWith(prefix: pPref . '__') } then {
-							specHead: newResBase;
-						} else {
-							if { phead == selfTemplateName && selfSpecName != '' } then { specHead: selfSpecName; }
-						}
-						if { specHead != '' } then {
-							local [String] is nsegs: [specHead];
-							range(start: 1, end: psegs:length(), action: local Function(Int is si){
-								nsegs:push(item: psegs:get(index: si));
-							});
-							ntarget: Expression:Path(segments: nsegs);
-							ntarget:setLine(line: ln);
-							ntarget:setSemType(st: newResSem);
-						}
-					}
-				}
-			}
-		] default {}
 		local String is callName: call:name;
 		local Int is ovIdx: call:overloadIndex;
 		local String is recvCls: ntarget:getSemType():toKey();
 		if { recvCls == '' || recvCls == ':' } then { recvCls: gs:curOwnerClassName; }
-		local String is gmKey: "{{recvCls}}:{{callName}}";
+		local String is resolvedRecv: gs:resolveGenericMethodOwner(recvCls: recvCls);
+		local String is gmOwner: resolvedRecv;
+		local String is gmKey: "{{resolvedRecv}}:{{callName}}";
 		if { !gs:genericMethods:has(key: gmKey) && gs:genericMethods:has(key: gmKey . 'Typed') } then {
 			gmKey: gmKey . 'Typed';
 		}
+		if { !gs:genericMethods:has(key: gmKey) && resolvedRecv != recvCls } then {
+			gmOwner: recvCls;
+			gmKey: "{{recvCls}}:{{callName}}";
+			if { !gs:genericMethods:has(key: gmKey) && gs:genericMethods:has(key: gmKey . 'Typed') } then {
+				gmKey: gmKey . 'Typed';
+			}
+		}
 		if { !gs:genericMethods:has(key: gmKey) && gs:specBaseMap:has(key: recvCls) } then {
 			local String is baseRecv: gs:specBaseMap:get(key: recvCls, default: '');
+			gmOwner: recvCls;
 			if { gs:genericMethods:has(key: "{{baseRecv}}:{{callName}}") } then {
 				gmKey: "{{baseRecv}}:{{callName}}";
 			} else {
@@ -688,9 +773,15 @@ Class is GenericAstTransformer{
 			local Member is gm: gs:genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
 			local String is tpName: gs:genericMethodTypeParam:get(key: gmKey, default: '');
 			local Type is boundType: inferGenericMethodArgType(gm: gm, tpName: tpName, nargs: nargs);
+			if { boundType:name == '' && !gmKey:endsWith(suffix: 'Typed') && gs:genericMethods:has(key: gmKey . 'Typed') } then {
+				gmKey: gmKey . 'Typed';
+				gm: gs:genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
+				tpName: gs:genericMethodTypeParam:get(key: gmKey, default: '');
+				boundType: inferGenericMethodArgType(gm: gm, tpName: tpName, nargs: nargs);
+			}
 			if { boundType:name != '' && gs:isConcreteType(t: boundType, tplParams: tplParams) } then {
 				local Type is specBound: transformType(t: boundType);
-				callName: gs:ensureSpecializedMethod(ownerClassName: recvCls, methodName: gm:name, argType: specBound);
+				callName: gs:ensureSpecializedMethod(ownerClassName: gmOwner, methodName: gm:name, argType: specBound);
 				local Map of Type is retSubst: Map();
 				retSubst:set(key: tpName, value: specBound);
 				local GenericAstTransformer is retTx: (

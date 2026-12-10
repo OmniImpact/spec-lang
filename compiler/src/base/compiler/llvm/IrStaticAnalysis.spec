@@ -133,6 +133,13 @@ Class is IrStaticAnalysis{
 					}
 					ci++;
 				}
+			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { !found && ai < inputArgs:length() } {
+					if { bodyUsesDeferInExpr(expr: inputArgs:get(index: ai):value) } then { found: true; }
+					ai++;
+				}
 			}
 		] default {}
 		return found;
@@ -342,6 +349,13 @@ Class is IrStaticAnalysis{
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				safe: inlineReceiverBodySafe(stmts: bd, fnParams: fnParams, untypedFnParams: untypedFnParams);
+			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { safe && ai < inputArgs:length() } {
+					safe: inlineReceiverExprSafe(expr: inputArgs:get(index: ai):value, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					ai++;
+				}
 			}
 		] default {}
 		return safe;
@@ -570,6 +584,13 @@ Class is IrStaticAnalysis{
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
 				if { stmtsContainReturnCaller(stmts: bd, visited: visited) } then { hit: true; }
 			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { !hit && ai < inputArgs:length() } {
+					if { exprContainsReturnCaller(expr: inputArgs:get(index: ai):value, visited: visited) } then { hit: true; }
+					ai++;
+				}
+			},
 			Expression:Binary: local Function(String is _op, Expression is l, Expression is r){
 				if { exprContainsReturnCaller(expr: l, visited: visited) || exprContainsReturnCaller(expr: r, visited: visited) } then { hit: true; }
 			},
@@ -762,6 +783,11 @@ Class is IrStaticAnalysis{
 				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _subParams, [Statement] is _subBody){
+			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					collectDeclNamesInExpr(expr: inputArgs:get(index: ai):value, decls: decls);
+				}
 			}
 		] default {}
 	}
@@ -924,6 +950,11 @@ Class is IrStaticAnalysis{
 					}
 				}
 				collectAllAnonCapturesInStmts(stmts: subBody, decls: decls, out: out);
+			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					collectAllAnonCapturesInExpr(expr: inputArgs:get(index: ai):value, decls: decls, out: out);
+				}
 			}
 		] default {}
 	}
@@ -1038,6 +1069,14 @@ Class is IrStaticAnalysis{
 					}
 				}
 				collectCallsInStmts(stmts: subBody, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+			},
+			Expression:AnonClass: local Function(ClassInfo is cls, [NamedArg] is inputArgs){
+				if { cls:name != '' } then {
+					outCalls:add(item: b:cStructName(qname: cls:name) . '_init');
+				}
+				times inputArgs:length() { (Int is ai)
+					collectCallsInExpr(expr: inputArgs:get(index: ai):value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+				}
 			},
 			Expression:Call: local Function(CallData is call){
 				local String is cnm: call:name;
@@ -1540,6 +1579,11 @@ Class is IrStaticAnalysis{
 					subBound:set(key: sp:name, value: true);
 				}
 				collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: outerSlots, seen: seen, out: out);
+			},
+			Expression:AnonClass: local Function(ClassInfo is _cls, [NamedArg] is inputArgs){
+				times inputArgs:length() { (Int is ai)
+					collectFreeInExpr(expr: inputArgs:get(index: ai):value, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
+				}
 			}
 		] default {}
 	}

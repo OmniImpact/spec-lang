@@ -1,0 +1,221 @@
+#! specunit: suite
+#! Tests for the rebuilt base:sys:thread package (ThreadScope, ThreadPool,
+#! ServiceHandle, ThreadControl, ThreadPriority, TaskWorker, ServiceWorker,
+#! ItemMapper, ItemVisitor, and <<T>> / >>T<< / |Scalar| integration).
+
+Class of SpecUnitTest is TestThreadPackage{
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, TestScope, Assert]],
+		['base', 'sys', 'thread', [ThreadScope, ThreadPool, ParallelMapper, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
+		['base', 'signal', [Emitter, Collector]],
+		['base', 'struct', Array],
+		['base', 'core', SpecError]
+	];
+
+	replace [Str] is testGroup: ['stdlib', 'thread'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
+
+	Function is testScopedTaskWorkerAndPriority(){
+		local <<WorkConfig>> is cfg: WorkConfig(label: 'compile', factor: 6);
+		local >>String<< is logs: ();
+		local |Int| is hits: 0;
+
+		local Int is exitCode: -1;
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			local Task of Int is t: scope:spawn(
+				priority: ThreadPriority:HIGH,
+				worker: Class of TaskWorker of Int { (<<WorkConfig>> is config: cfg, >>String<< is out: logs, |Int| is counter: hits)
+					replace Function of Int is run(){
+						out:push(item: "done:{{config:label}}");
+						counter:add(delta: 1);
+						return config:factor * 7;
+					}
+				}
+			);
+			exitCode: t:await();
+		});
+
+		Assert:areEqualInt(42, exitCode);
+		Assert:areEqualInt(1, hits:get());
+		Assert:areEqualString('done:compile', logs:pop(default: ''));
+	}
+
+	Function is testLongRunningServiceAndCancellation(){
+		local >>Int<< is ticks: ();
+		local |Int| is tickCount: 0;
+
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			local ServiceHandle is svc: scope:spawnService(
+				priority: ThreadPriority:LOW,
+				worker: Class of ServiceWorker { (>>Int<< is out: ticks, |Int| is n: tickCount)
+					replace Function is run(ThreadControl is ctrl){
+						while { !ctrl:isCancelled() } {
+							local Int is next: n:add(delta: 1) + 1;
+							out:push(item: next);
+							if { next >= 3 } then {
+								ctrl:cancel();
+							} else {
+								ctrl:sleepMs(ms: 5);
+							}
+						}
+					}
+				}
+			);
+			# Wait until at least 3 ticks arrive, then stop cleanly.
+			local Int is got: 0;
+			while { got < 3 } {
+				local Int is v: ticks:take(default: -1);
+				if { v > 0 } then { got++; }
+			}
+			svc:stopAndJoin();
+			Assert:isTrue(svc:isCancelled());
+			Assert:isFalse(svc:isRunning());
+		});
+
+		Assert:isTrue(tickCount:get() >= 3);
+	}
+
+	Function is testThreadPoolMapAndForEach(){
+		local <<Array of String>> is words: Array(['a', 'bb', 'ccc', 'dddd', 'eeeee', 'ffffff']);
+		local ThreadPool is pool: (threads: 3, priority: ThreadPriority:NORMAL);
+		local |Int| is visitedLen: 0;
+
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			local ParallelMapper[String, Int] is pm: ();
+			local Array of Int is lens: pm:map(
+				pool: pool,
+				scope: scope,
+				items: words,
+				worker: Class of ItemMapper[String, Int] {
+					replace Function of Int is map(Int is index, <<String>> is item){
+						return index * 10 + item:length();
+					}
+				}
+			);
+			Assert:areEqualInt(6, lens:length());
+			Assert:areEqualInt(1, lens:get(index: 0));
+			Assert:areEqualInt(12, lens:get(index: 1));
+			Assert:areEqualInt(23, lens:get(index: 2));
+			Assert:areEqualInt(34, lens:get(index: 3));
+			Assert:areEqualInt(45, lens:get(index: 4));
+			Assert:areEqualInt(56, lens:get(index: 5));
+
+			pool:forEach(
+				scope: scope,
+				items: words,
+				worker: Class of ItemVisitor of String { (|Int| is acc: visitedLen)
+					replace Function is visit(Int is index, <<String>> is item){
+						acc:add(delta: item:length());
+					}
+				}
+			);
+		});
+
+		Assert:areEqualInt(21, visitedLen:get());
+		pool:shutdown();
+		Assert:isTrue(pool:isShutdown());
+	}
+
+	Function is testErrorBubblingToOnError(){
+		local Array of String is caught: Array();
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is err){
+				caught:add(item: err:description);
+				return true;
+			},
+			body: { (ThreadScope is scope)
+				scope:spawn(worker: Class of TaskWorker of Int {
+					replace Function of Int is run(){
+						raiseError(error: SpecError(kind: 'boom', description: 'worker_failed'));
+						return 0;
+					}
+				});
+			}
+		);
+		Assert:areEqualInt(1, caught:length());
+		Assert:areEqualString('worker_failed', caught:get(index: 0));
+	}
+
+	Function is testPoolIndexOpsAndMapFn(){
+		local ThreadPool is pool: (threads: 3, priority: ThreadPriority:NORMAL);
+		local |Int| is indexSum: 0;
+		local <<Array of String>> is words: Array(['one', 'two', 'three', 'four']);
+
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			Assert:isTrue(ThreadScope:inScope());
+			pool:forEachIndex(scope: scope, count: 6, visit: local Function(Int is i){
+				indexSum:add(delta: i);
+			});
+			local Array of Int is squares: pool:mapIndices(scope: scope, count: 5, mapFn: local Function of Int(Int is i){
+				return i * i;
+			});
+			Assert:areEqualInt(5, squares:length());
+			Assert:areEqualInt(0, squares:get(index: 0));
+			Assert:areEqualInt(1, squares:get(index: 1));
+			Assert:areEqualInt(4, squares:get(index: 2));
+			Assert:areEqualInt(9, squares:get(index: 3));
+			Assert:areEqualInt(16, squares:get(index: 4));
+
+			local ParallelMapper[String, Int] is pm: ();
+			local Array of Int is lens: pm:mapFn(
+				pool: pool,
+				scope: scope,
+				items: words,
+				fn: local Function of Int(Int is idx, <<String>> is w){
+					return idx + w:length();
+				}
+			);
+			Assert:areEqualInt(4, lens:length());
+			Assert:areEqualInt(3, lens:get(index: 0));
+			Assert:areEqualInt(4, lens:get(index: 1));
+			Assert:areEqualInt(7, lens:get(index: 2));
+			Assert:areEqualInt(7, lens:get(index: 3));
+
+			local Task of Int is tTyped: scope:spawnTyped(task: local Function of Int(){
+				return 99;
+			});
+			Assert:areEqualInt(99, tTyped:await());
+		});
+
+		Assert:areEqualInt(15, indexSum:get());
+		Assert:isFalse(ThreadScope:inScope());
+		pool:shutdown();
+	}
+
+	Function is testSignalQueueBridgeAndDispatch(){
+		local >>String<< is events: ();
+		local >>String<< is delivered: ();
+		local Emitter is em: ();
+		local Collector is col: Class of Collector { (>>String<< is out: delivered)
+			replace Function is onSignal(Any is value){
+				out:push(item: value as String);
+			}
+		};
+		em:attach(collector: col);
+
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			ThreadScope:dispatch(task: local Function(){
+				events:push(item: 'alpha');
+				events:push(item: 'beta');
+				events:close();
+			});
+		});
+
+		events:drain(action: local Function(String is msg){
+			em:notifyCollectors(value: msg);
+		});
+		Assert:areEqualString('alpha', delivered:pop(default: ''));
+		Assert:areEqualString('beta', delivered:pop(default: ''));
+
+		local RowSlice is slice: (basePtr: 1000, strideBytes: 64, startRow: 2, rowCount: 4, width: 16);
+		Assert:areEqualInt(2, slice:firstRow());
+		Assert:areEqualInt(4, slice:count());
+		Assert:areEqualInt(16, slice:pixelWidth());
+		Assert:areEqualInt(1192, slice:rowAddr(y: 3));
+	}
+}
+
+Class is WorkConfig{
+	String is label: '';
+	Int is factor: 0;
+}

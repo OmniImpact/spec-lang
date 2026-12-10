@@ -199,6 +199,26 @@ Class is GenericSpecializer{
 		return tpl:name;
 	}
 
+	Function of String is resolveGenericMethodOwner(String is recvCls){
+		if { recvCls == '' || recvCls:contains(needle: ':') } then {
+			return recvCls;
+		}
+		if { curOwnerClass:name != '' } then {
+			local String is impFull: directUsingForOwner(cls: curOwnerClass, bareName: recvCls);
+			if { impFull != '' && allClassesByFull:has(key: impFull) } then {
+				return impFull;
+			}
+			local String is curNs: curOwnerClass:namespaceJoined();
+			if { curNs != '' } then {
+				local String is sibFull: "{{curNs}}:{{recvCls}}";
+				if { allClassesByFull:has(key: sibFull) } then {
+					return sibFull;
+				}
+			}
+		}
+		return recvCls;
+	}
+
 	Function of String is resolveTemplateKey(String is name){
 		if { name == '' } then { return ''; }
 		if { name:contains(needle: ':') && templatesByFull:has(key: name) } then {
@@ -324,6 +344,7 @@ Class is GenericSpecializer{
 
 	local Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
 		local Boolean is isUnbound: t:name != '' && t:name != '|' && t:name != ':field'
+			&& !t:isReadOnly() && !t:isQueue() && !t:isAtomic()
 			&& !seenClassNames:has(key: t:name) && !strListHas(xs: cls:typeParams, target: t:name)
 			&& out:indexOf(search: t:name, default: -1) < 0;
 		if { isUnbound } then {
@@ -388,6 +409,13 @@ Class is GenericSpecializer{
 							genericMethods:set(key: gmKey, value: m);
 							genericMethodTypeParam:set(key: gmKey, value: mtp);
 							genericMethodOwners:set(key: gmKey, value: cls);
+							local String is fullCls: cls:fullQualifiedName();
+							if { fullCls != cls:name } then {
+								local String is fullKey: "{{fullCls}}:{{m:name}}";
+								genericMethods:set(key: fullKey, value: m);
+								genericMethodTypeParam:set(key: fullKey, value: mtp);
+								genericMethodOwners:set(key: fullKey, value: cls);
+							}
 						} else {
 							kept:push(item: m);
 						}
@@ -505,6 +533,7 @@ Class is GenericSpecializer{
 		local String is tpName: genericMethodTypeParam:get(key: gmKey, default: '');
 		if { gm:name != '' && ownerCls:name != '' } then {
 			curOwnerClassName: ownerCls:name;
+			curOwnerClass: ownerCls;
 			mSubst:set(key: tpName, value: mArgType);
 			local GenericAstTransformer is tx: (
 				gs: :,

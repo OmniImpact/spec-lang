@@ -290,7 +290,7 @@ Class is OverloadResolver{
 				}
 				pTF: tc:semTypeFromAst(t: p:paramType):substitute(subst: rSubst):toKey();
 			}
-			local Boolean is isMethodGenericParam: methodTypeParam != '' && (pTF == methodTypeParam || pTF == 'Function:' . methodTypeParam);
+			local Boolean is isMethodGenericParam: methodTypeParam != '' && typeContainsParam(t: p:paramType, tp: methodTypeParam);
 			local Boolean is isExternalGeneric: recvTypeArgs:length() == 0 && recvCls:name != tc:currentClassName
 				&& tc:strListHas(xs: recvTypeParams, target: pTF);
 			local Boolean is isUngroundedExternalGeneric: isMethodGenericParam || isExternalGeneric;
@@ -704,11 +704,15 @@ Class is OverloadResolver{
 	}
 
 	Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
-		if { isUnboundTypeIdent(tp: t:name, cls: cls) && out:indexOf(search: t:name, default: -1) < 0 } then {
+		if { !t:isReadOnly() && !t:isQueue() && !t:isAtomic() && t:name != '|'
+			&& isUnboundTypeIdent(tp: t:name, cls: cls) && out:indexOf(search: t:name, default: -1) < 0 } then {
 			out:add(item: t:name);
 		}
 		times t:params:length() { (Int is pi)
 			collectUnboundTypeIdents(t: t:params:get(index: pi), cls: cls, out: out);
+		}
+		times t:fnParams:length() { (Int is fi)
+			collectUnboundTypeIdents(t: t:fnParams:get(index: fi), cls: cls, out: out);
 		}
 	}
 
@@ -716,6 +720,22 @@ Class is OverloadResolver{
 	## identifier that appears in at least one parameter type AND in at least
 	## one other parameter type or the method's return type. A single-position
 	## unknown identifier is NOT a method type parameter (it is an unknown/typo'd type).
+	local Function of Boolean is typeContainsParam(Type is t, String is tp){
+		if { t:name == tp } then { return true; }
+		local Boolean is found: false;
+		local Int is i: 0;
+		while { !found && i < t:params:length() } {
+			if { typeContainsParam(t: t:params:get(index: i), tp: tp) } then { found: true; }
+			i++;
+		}
+		local Int is fi: 0;
+		while { !found && fi < t:fnParams:length() } {
+			if { typeContainsParam(t: t:fnParams:get(index: fi), tp: tp) } then { found: true; }
+			fi++;
+		}
+		return found;
+	}
+
 	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){
 		if { m:name == '' || m:kind != MemberKind:METHOD } then {
 			return '';
@@ -898,7 +918,17 @@ Class is OverloadResolver{
 					local Map of Boolean is mTpSet: Map();
 					mTpSet:set(key: mTp, value: true);
 					local Map of SemType is mBindings: Map();
-					if { pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings) && mBindings:has(key: mTp) } then {
+					local Boolean is unified: pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings);
+					if { !unified && bound:getSemType():isNamed() } then {
+						local ClassInfo is bCls: tc:findClass(name: bound:getSemType():baseName());
+						times bCls:baseTypeNodes:length() { (Int is bni)
+							if { !unified } then {
+								local SemType is bNodeSem: tc:semTypeFromAst(t: bCls:baseTypeNodes:get(index: bni));
+								unified: pSem:unify(concrete: bNodeSem, typeParams: mTpSet, bindings: mBindings);
+							}
+						}
+					}
+					if { unified && mBindings:has(key: mTp) } then {
 						tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
 						local SemType is rawSem: tc:parseSemType(s: rawT);
 						rawT: rawSem:substitute(subst: mBindings):toKey();
