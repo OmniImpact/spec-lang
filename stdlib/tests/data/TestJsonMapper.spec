@@ -181,6 +181,50 @@ Class of SpecUnitTest is TestJsonMapper{
 		Assert:isTrue(errKind(r: rFail) == JsonError:UNKNOWN_KEY);
 		Assert:isTrue(errDesc(r: rFail):contains(needle: '$.typoField'));
 	}
+
+	Function is testSerializeAndRoundTripWithOverrides(){
+		local SampleConfig is src: (name: 'roundtrip');
+		src:version: '2.4.0';
+		src:port: 9090;
+		src:scale: 1.25;
+		src:enabled: true;
+		src:tags: Array(['x', 'y']);
+		src:scores: [7, 14];
+		src:limits:set(key: 'threads', value: 8);
+		src:nested:label: 'sub';
+		src:nested:retries: 3;
+		src:items:add(item: NestedItem(src: 'a.spec', dest: 'b.spec'));
+
+		local JsonMapper is mapper: ();
+		local String is compact: mapper:serialize(source: src);
+		Assert:isFalse(compact:contains(needle: 'internalSecret'));
+
+		local SampleConfig is dst: (name: '');
+		local Result[Boolean, JsonError] is r1: mapper:deserializeInto(text: compact, target: dst);
+		Assert:isTrue(r1:isOk());
+		Assert:areEqualString('roundtrip', dst:name);
+		Assert:areEqualString('2.4.0', dst:version);
+		Assert:areEqualInt(9090, dst:port);
+		Assert:isTrue(dst:scale > 1.24 && dst:scale < 1.26);
+		Assert:isTrue(dst:enabled);
+		Assert:areEqualString('y', dst:tags:get(index: 1));
+		Assert:areEqualInt(14, dst:scores:get(index: 1));
+		Assert:areEqualInt(8, dst:limits:get(key: 'threads', default: 0));
+		Assert:areEqualString('sub', dst:nested:label);
+		Assert:areEqualInt(3, dst:nested:retries);
+		Assert:areEqualString('b.spec', dst:items:get(index: 0):dest);
+
+		# Verify jsonFieldNames() override is honored in serializePretty() too
+		local OverriddenModel is om: ();
+		om:source: 'src/App.spec';
+		om:sourceDirs:add(item: 'src');
+		local String is pretty: mapper:serializePretty(source: om);
+		Assert:isTrue(pretty:contains(needle: '"source_dirs"'));
+		Assert:isFalse(pretty:contains(needle: '"sourceDirs"'));
+		local OverriddenModel is om2: ();
+		Assert:isTrue(mapper:deserializeInto(text: pretty, target: om2):isOk());
+		Assert:areEqualString('src', om2:sourceDirs:get(index: 0));
+	}
 }
 
 Class is NestedItem{

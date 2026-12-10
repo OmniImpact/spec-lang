@@ -52,6 +52,219 @@ Class is JsonMapper{
 		return :mapObject(obj: obj, target: target, options: options, path: '$', isRoot: true);
 	}
 
+	## Converts a typed Spec model [source] into a JSON-ready [Map of Any], applying
+	## `jsonFieldNames()` / `options:fieldNames` overrides and skipping `local` and ignored fields.
+	Function of Map of Any is toMap(Any is source, JsonMapOptions is options: ()){
+		return :objectToMap(source: source, options: options, isRoot: true);
+	}
+
+	## Serializes a typed Spec model [source] into a compact JSON string.
+	Function of String is serialize(Any is source, JsonMapOptions is options: ()){
+		return json:stringify(value: :toMap(source: source, options: options));
+	}
+
+	## Serializes a typed Spec model [source] into a pretty-printed JSON string.
+	Function of String is serializePretty(Any is source, Int is indent: 2, JsonMapOptions is options: ()){
+		return json:format(value: :toMap(source: source, options: options), indent: indent);
+	}
+
+	local Function of Map of Any is objectToMap(Any is source, JsonMapOptions is options, Boolean is isRoot){
+		local Map of Any is out: Map();
+		if { Mem:objToAddr(obj: source) < 4096 } then { return out; }
+
+		local Map of String is fieldOverrides: Map();
+		local [String] is ignList: [];
+		local String is srcCls: Introspection:typeIdentity(obj: source);
+		if { srcCls != '' && Introspection:extendsClass(className: srcCls, baseName: 'JsonModel') } then {
+			local JsonModel is jm: source as JsonModel;
+			local Map of String is mNames: jm:jsonFieldNames();
+			mNames:keys():each(action: local Function(String is fk){
+				fieldOverrides:set(key: fk, value: mNames:get(key: fk, default: ''));
+			});
+			local [String] is mIgn: jm:jsonIgnored();
+			times mIgn:length() { (Int is ii)
+				ignList:push(item: mIgn:get(index: ii));
+			}
+		}
+		if { isRoot } then {
+			options:fieldNames:keys():each(action: local Function(String is fk){
+				fieldOverrides:set(key: fk, value: options:fieldNames:get(key: fk, default: ''));
+			});
+			times options:ignored:length() { (Int is ii)
+				ignList:push(item: options:ignored:get(index: ii));
+			}
+		}
+
+		local Array of String is allFields: Introspection:fieldNames(obj: source);
+		times allFields:length() { (Int is fi)
+			local String is fname: allFields:get(index: fi, default: '');
+			if { fname != '' && !Introspection:isLocalField(obj: source, name: fname) && !:listContains(list: ignList, needle: fname) } then {
+				local String is jkey: if({ fieldOverrides:has(key: fname) }, { fieldOverrides:get(key: fname, default: fname) }, { fname });
+				local Any is jval: :readFieldAsJsonValue(source: source, fname: fname, options: options);
+				out:set(key: jkey, value: jval);
+			}
+		}
+		return out;
+	}
+
+	local Function of Any is readFieldAsJsonValue(Any is source, String is fname, JsonMapOptions is options){
+		local String is fullType: Introspection:fieldTypeFull(obj: source, name: fname);
+		local String is baseType: Introspection:fieldType(obj: source, name: fname);
+		if { baseType == 'String' || baseType == 'Str' } then {
+			local Any is sv: Introspection:getField(obj: source, name: fname);
+			if { Mem:objToAddr(obj: sv) < 4096 } then { return ''; }
+			return (sv as String):copy();
+		}
+		if { baseType == 'Boolean' } then {
+			return json:bool(b: Introspection:getBoolField(obj: source, name: fname));
+		}
+		if { baseType == 'Int' } then {
+			return json:number(n: Introspection:getIntField(obj: source, name: fname));
+		}
+		if { baseType == 'Float' } then {
+			return json:numberFloat(f: Introspection:getFloatField(obj: source, name: fname));
+		}
+		local Any is raw: Introspection:getField(obj: source, name: fname);
+		if { baseType == 'Any' } then { return raw; }
+		if { baseType == 'Array' } then {
+			return :arrayToJsonArray(raw: raw, fullType: fullType, options: options);
+		}
+		if { baseType == 'List' } then {
+			return :listToJsonArray(raw: raw, fullType: fullType, options: options);
+		}
+		if { baseType == 'Map' } then {
+			return :mapToJsonMap(raw: raw, fullType: fullType, options: options);
+		}
+		return :objectToMap(source: raw, options: options, isRoot: false);
+	}
+
+	local Function of Array is arrayToJsonArray(Any is raw, String is fullType, JsonMapOptions is options){
+		local Array of Any is out: Array();
+		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		local String is elemType: :extractSingleTypeParam(fullType: fullType, baseName: 'Array');
+		if { elemType == '' || elemType == 'Any' } then {
+			return raw as Array;
+		}
+		if { elemType == 'String' || elemType == 'Str' } then {
+			local Array of String is arr: raw as Array;
+			times arr:length() { (Int is i)
+				out:add(item: arr:get(index: i, default: ''));
+			}
+			return out;
+		}
+		if { elemType == 'Int' } then {
+			local Array of Int is arr: raw as Array;
+			times arr:length() { (Int is i)
+				out:add(item: json:number(n: arr:get(index: i, default: 0)));
+			}
+			return out;
+		}
+		if { elemType == 'Float' } then {
+			local Array of Float is arr: raw as Array;
+			times arr:length() { (Int is i)
+				out:add(item: json:numberFloat(f: arr:get(index: i, default: 0.0)));
+			}
+			return out;
+		}
+		if { elemType == 'Boolean' } then {
+			local Array of Boolean is arr: raw as Array;
+			times arr:length() { (Int is i)
+				out:add(item: json:bool(b: arr:get(index: i, default: false)));
+			}
+			return out;
+		}
+		local Array of Any is arr: raw as Array;
+		times arr:length() { (Int is i)
+			out:add(item: :objectToMap(source: arr:get(index: i), options: options, isRoot: false));
+		}
+		return out;
+	}
+
+	local Function of Array is listToJsonArray(Any is raw, String is fullType, JsonMapOptions is options){
+		local Array of Any is out: Array();
+		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		local String is elemType: :extractSingleTypeParam(fullType: fullType, baseName: 'List');
+		if { elemType == 'String' || elemType == 'Str' } then {
+			local [String] is list: raw as List;
+			times list:length() { (Int is i)
+				out:add(item: list:get(index: i));
+			}
+			return out;
+		}
+		if { elemType == 'Int' } then {
+			local [Int] is list: raw as List;
+			times list:length() { (Int is i)
+				out:add(item: json:number(n: list:get(index: i)));
+			}
+			return out;
+		}
+		if { elemType == 'Float' } then {
+			local [Float] is list: raw as List;
+			times list:length() { (Int is i)
+				out:add(item: json:numberFloat(f: list:get(index: i)));
+			}
+			return out;
+		}
+		if { elemType == 'Boolean' } then {
+			local [Boolean] is list: raw as List;
+			times list:length() { (Int is i)
+				out:add(item: json:bool(b: list:get(index: i)));
+			}
+			return out;
+		}
+		local [Any] is list: raw as List;
+		times list:length() { (Int is i)
+			if { elemType == '' || elemType == 'Any' } then {
+				out:add(item: list:get(index: i));
+			} else {
+				out:add(item: :objectToMap(source: list:get(index: i), options: options, isRoot: false));
+			}
+		}
+		return out;
+	}
+
+	local Function of Map of Any is mapToJsonMap(Any is raw, String is fullType, JsonMapOptions is options){
+		local Map of Any is out: Map();
+		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		local String is valType: :extractMapValueType(fullType: fullType);
+		if { valType == '' || valType == 'Any' } then {
+			return raw as Map;
+		}
+		if { valType == 'String' || valType == 'Str' } then {
+			local Map of String is src: raw as Map;
+			src:keys():each(action: local Function(String is k){
+				out:set(key: k, value: src:get(key: k, default: ''));
+			});
+			return out;
+		}
+		if { valType == 'Int' } then {
+			local Map of Int is src: raw as Map;
+			src:keys():each(action: local Function(String is k){
+				out:set(key: k, value: json:number(n: src:get(key: k, default: 0)));
+			});
+			return out;
+		}
+		if { valType == 'Float' } then {
+			local Map of Float is src: raw as Map;
+			src:keys():each(action: local Function(String is k){
+				out:set(key: k, value: json:numberFloat(f: src:get(key: k, default: 0.0)));
+			});
+			return out;
+		}
+		if { valType == 'Boolean' } then {
+			local Map of Boolean is src: raw as Map;
+			src:keys():each(action: local Function(String is k){
+				out:set(key: k, value: json:bool(b: src:get(key: k, default: false)));
+			});
+			return out;
+		}
+		local Map of Any is src: raw as Map;
+		src:keys():each(action: local Function(String is k){
+			out:set(key: k, value: :objectToMap(source: src:get(key: k, default: ''), options: options, isRoot: false));
+		});
+		return out;
+	}
+
 	local Function of Boolean is listContains([String] is list, String is needle){
 		local Int is i: 0;
 		while { i < list:length() } {

@@ -458,6 +458,36 @@ Class of Any is Introspection{
 		return (flags & 128) != 0;
 	}
 
+	## Reads an [Int] scalar field [name] on [obj] directly.
+	Function of Int is getIntField(Any is obj, String is name){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return 0; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		local Int is flags: Mem:loadI32(ptr: fm, byteOffset: 20);
+		if { (flags & 64) != 0 } then { return Mem:loadI32(ptr: objAddr, byteOffset: off); }
+		if { (flags & 2) != 0 || (flags & 32) != 0 } then { return Mem:loadByte(ptr: objAddr, byteOffset: off); }
+		return Mem:loadI64(ptr: objAddr, byteOffset: off);
+	}
+
+	## Reads a [Float] `f64` field [name] on [obj] directly.
+	Function of Float is getFloatField(Any is obj, String is name){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return 0.0; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		return Mem:loadF64(ptr: objAddr, byteOffset: off);
+	}
+
+	## Reads a [Boolean] `i1`/`i8` field [name] on [obj] directly.
+	Function of Boolean is getBoolField(Any is obj, String is name){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return false; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		return Mem:loadByte(ptr: objAddr, byteOffset: off) != 0;
+	}
+
 	## Assigns an [Int] value directly into scalar field [name] on [obj].
 	Function is setIntField(Any is obj, String is name, Int is value){
 		local Int is fm: findFieldMeta(obj: obj, name: name);
