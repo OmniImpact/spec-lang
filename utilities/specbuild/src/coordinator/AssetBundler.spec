@@ -7,8 +7,8 @@ Class is AssetBundler{
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [CleoColor, CleoSection]],
 		['base', 'cli', 'cleo', as CleoColor()],
-		['base', 'data', as Json()],
-		['base', 'struct', [Array, Map]],
+		['base', 'data', [JsonMapOptions, JsonMapper]],
+		['base', 'struct', Array],
 		['base', 'sys', Bundle],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
@@ -36,40 +36,15 @@ Class is AssetBundler{
 
 	local Function of String is injectCliMetadata(String is rawJson, String is appName, String is appVersion, String is appDescription){
 		if { rawJson:trim() == '' } then { return rawJson; }
-		local Map of Any is root: Json:parseObjectText(text: rawJson);
-		local String is finalName: if({ appName != '' }, { appName }, { Json:getString(obj: root, key: 'name') });
-		local String is finalVer: if({ appVersion != '' }, { appVersion }, { Json:getString(obj: root, key: 'version') });
-		local String is finalDesc: if({ appDescription != '' }, { appDescription }, { Json:getString(obj: root, key: 'description') });
-		local String is usage: Json:getString(obj: root, key: 'usage');
-		local Array of Any is optsArr: Json:getArray(obj: root, key: 'options');
-
-		local String is out: '{"name":"' . Json:escapeString(str: finalName) . '"'
-			. ',"version":"' . Json:escapeString(str: finalVer) . '"'
-			. ',"description":"' . Json:escapeString(str: finalDesc) . '"';
-		if { usage != '' } then {
-			out: out . ',"usage":"' . Json:escapeString(str: usage) . '"';
+		local CliMetaDoc is doc: ();
+		local JsonMapper is mapper: ();
+		if { !mapper:deserializeInto(text: rawJson, target: doc, options: JsonMapOptions(strict: false)):isOk() } then {
+			return rawJson;
 		}
-		out: out . ',"options":[';
-		local Array of String is optParts: Array();
-		times optsArr:length() { (Int is oi)
-			if { oi > 0 } then { optParts:add(item: ','); }
-			local Map of Any is o: Json:getObjectAt(arr: optsArr, index: oi);
-			local String is oShort: Json:getString(obj: o, key: 'short');
-			local String is oLong: Json:getString(obj: o, key: 'long');
-			local String is oType: Json:getString(obj: o, key: 'type', default: 'string');
-			local String is oDef: Json:getString(obj: o, key: 'default');
-			local String is oArg: Json:getString(obj: o, key: 'arg');
-			local String is oDesc: Json:getString(obj: o, key: 'description');
-			local Boolean is oReq: Json:getBool(obj: o, key: 'required', default: false);
-			optParts:add(item: '{"short":"' . Json:escapeString(str: oShort) . '"'
-				. ',"long":"' . Json:escapeString(str: oLong) . '"'
-				. ',"type":"' . Json:escapeString(str: oType) . '"'
-				. ',"default":"' . Json:escapeString(str: oDef) . '"'
-				. ',"arg":"' . Json:escapeString(str: oArg) . '"'
-				. ',"description":"' . Json:escapeString(str: oDesc) . '"'
-				. ',"required":' . if({ oReq }, { 'true' }, { 'false' }) . '}');
-		}
-		return out . optParts:join(separator: '') . ']}';
+		if { appName != '' } then { doc:name: appName; }
+		if { appVersion != '' } then { doc:version: appVersion; }
+		if { appDescription != '' } then { doc:description: appDescription; }
+		return mapper:serialize(source: doc);
 	}
 
 	## Packs configured assets, auto-discovered `cli.json`, and build flags into a SPECBNDL blob.
@@ -136,4 +111,44 @@ Class is AssetBundler{
 			Process:exit(status: 1);
 		}
 	}
+}
+
+Class of JsonModel is CliMetaOption{
+	replace [String] is namespace: ['specbuild', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'data', JsonModel],
+		['base', 'struct', Map]
+	];
+
+	String is shortFlag: '';
+	String is longFlag: '';
+	String is type: 'string';
+	String is defaultVal: '';
+	String is arg: '';
+	String is description: '';
+	Boolean is required: false;
+
+	replace Function of Map of String is jsonFieldNames(){
+		local Map of String is m: Map();
+		m:set(key: 'shortFlag', value: 'short');
+		m:set(key: 'longFlag', value: 'long');
+		m:set(key: 'defaultVal', value: 'default');
+		return m;
+	}
+}
+
+Class is CliMetaDoc{
+	replace [String] is namespace: ['specbuild', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['specbuild', 'coordinator', CliMetaOption]
+	];
+
+	String is name: '';
+	String is version: '';
+	String is description: '';
+	String is usage: '';
+	Array of CliMetaOption is options: Array();
 }

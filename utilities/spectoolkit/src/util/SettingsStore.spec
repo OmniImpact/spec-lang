@@ -1,15 +1,14 @@
 #! Package spectoolkit:util
-#! Persistent user preferences store (theme preset) backed by [AppConfig].
+#! Persistent user preferences store (theme preset and UI scale) backed by [AppConfig]
+#! and serialized/deserialized deterministically via [JsonMapper].
 
 Class is SettingsStore{
 	replace [String] is namespace: ['spectoolkit', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as File()],
-		['base', 'struct', Map],
-		['base', 'core', Result],
-		['base', 'data', [AppConfig, Json, JsonNumber]],
-		['base', 'fabric', ThemePreset]
+		['base', 'data', [AppConfig, JsonMapOptions, JsonMapper]],
+		['base', 'fabric', ThemePreset],
+		['base', 'sys', as File()]
 	];
 
 	local AppConfig is config: (appName: 'spectoolkit', fileName: 'settings.json');
@@ -26,64 +25,62 @@ Class is SettingsStore{
 		:overridePath: overridePath;
 	}
 
-	local Function of Map of Any is readSettingsMap(){
-		local Map of Any is obj: [:];
-		if { overridePath != '' } then {
-			if { fileExists(path: overridePath) } then {
-				local String is raw: fileReadResult(path: overridePath):unwrapOr(default: '');
-				if { raw:trim() != '' } then {
-					match Json():parseMapResult(text: raw) when [
-						Result:Ok: local Function(Map of Any is m){ obj: m; }
-					] default {}
-				}
-			}
-		} else {
-			obj: config:loadMap();
+	local Function of ToolkitSettingsData is readSettings(){
+		local ToolkitSettingsData is data: ();
+		local String is raw: if(
+			{ overridePath != '' },
+			{ if({ fileExists(path: overridePath) }, { fileReadResult(path: overridePath):unwrapOr(default: '') }, { '' }) },
+			{ config:loadText(default: '') }
+		);
+		if { raw:trim() != '' } then {
+			JsonMapper():deserializeInto(text: raw, target: data, options: JsonMapOptions(strict: false));
 		}
-		return obj;
+		return data;
 	}
 
-	local Function is writeSettingsMap(){
-		local Map of Any is obj: [
-			'theme': themeName,
-			'scale': JsonNumber(rawText: uiScale as String, isFloating: true)
-		];
+	local Function is writeSettings(){
+		local ToolkitSettingsData is data: (theme: themeName, scale: uiScale);
+		local String is raw: JsonMapper():serialize(source: data);
 		if { overridePath != '' } then {
-			fileWriteResult(path: overridePath, content: Json():stringify(value: obj)):isOk();
+			fileWriteResult(path: overridePath, content: raw):isOk();
 		} else {
-			config:saveMap(obj: obj);
+			config:saveText(content: raw);
 		}
 	}
 
 	## Loads saved settings from [AppConfig] (or [overridePath]) and returns the configured [ThemePreset].
 	Function of ThemePreset is loadThemePreset(){
-		local Map of Any is obj: readSettingsMap();
-		local Json is j: ();
-		local String is t: j:getString(obj: obj, key: 'theme', default: 'light'):trim():toLower();
+		local ToolkitSettingsData is data: readSettings();
+		local String is t: data:theme:trim():toLower();
 		themeName: if({ t == 'dark' }, { 'dark' }, { 'light' });
-		local Float is s: j:getFloat(obj: obj, key: 'scale', default: 1.0);
-		uiScale: if({ s >= 0.5 && s <= 2.5 }, { s }, { 1.0 });
+		uiScale: if({ data:scale >= 0.5 && data:scale <= 2.5 }, { data:scale }, { 1.0 });
 		if { themeName == 'dark' } then { return ThemePreset:DARK; }
 		return ThemePreset:LIGHT;
 	}
 
 	## Loads saved UI scale multiplier from [AppConfig] (or [overridePath]), defaulting to `1.0`.
 	Function of Float is loadUiScale(){
-		local Map of Any is obj: readSettingsMap();
-		local Float is s: Json():getFloat(obj: obj, key: 'scale', default: 1.0);
-		uiScale: if({ s >= 0.5 && s <= 2.5 }, { s }, { 1.0 });
+		local ToolkitSettingsData is data: readSettings();
+		uiScale: if({ data:scale >= 0.5 && data:scale <= 2.5 }, { data:scale }, { 1.0 });
 		return uiScale;
 	}
 
 	## Persists [preset] (`LIGHT` or `DARK`) to `settings.json` (or [overridePath]).
 	Function is saveThemePreset(ThemePreset is preset){
 		themeName: if({ preset == ThemePreset:DARK }, { 'dark' }, { 'light' });
-		writeSettingsMap();
+		writeSettings();
 	}
 
 	## Persists [scale] UI scale multiplier to `settings.json` (or [overridePath]).
 	Function is saveUiScale(Float is scale){
 		uiScale: if({ scale >= 0.5 && scale <= 2.5 }, { scale }, { 1.0 });
-		writeSettingsMap();
+		writeSettings();
 	}
+}
+
+Class is ToolkitSettingsData{
+	replace [String] is namespace: ['spectoolkit', 'util'];
+
+	String is theme: 'light';
+	Float is scale: 1.0;
 }

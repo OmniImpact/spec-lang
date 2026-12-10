@@ -5,14 +5,14 @@ Class is DbgOutputView{
 	replace [String] is namespace: ['specdbg', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'data', Json],
+		['base', 'data', JsonMapper],
 		['base', 'struct', Array],
 		['base', 'sys', as Output()],
 		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable]],
 		['specdbg', 'util', DbgFormat]
 	];
 
-	Json is json: ();
+	JsonMapper is jsonMapper: ();
 	String is runningFrom: '';
 	String is explicitSourceDir: '';
 	String is detectedSourceDir: '';
@@ -282,25 +282,89 @@ Class is DbgOutputView{
 		local String is appName: DbgFormat:shared:detectAppName(sourceDir: detectedSourceDir, programPath: runningFrom);
 		local Int is topFrameId: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { -1 });
 		local String is desc: if({ ev:stopped }, { client:describeStop(ev: ev, topFrameId: topFrameId, frames: frames) }, { ev:description });
-		local Array of String is frameJsons: Array();
+
+		local DbgJsonReport is report: ();
+		report:app: appName;
+		report:runningFrom: runningFrom;
+		report:sourceDir: detectedSourceDir;
+		report:stop: DbgJsonStop(
+			stopped: ev:stopped,
+			exited: ev:exited,
+			reason: ev:reason,
+			exitCode: ev:exitCode,
+			threadId: ev:threadId,
+			description: desc
+		);
 		times frames:length() { (Int is i)
 			local DapFrame is f: frames:get(index: i);
-			frameJsons:add(item: "{\"index\":{{i}},\"name\":{{json:stringify(value: f:name)}},\"symbol\":{{json:stringify(value: DbgFormat:shared:demangleSymbol(rawName: f:name))}},\"file\":{{json:stringify(value: f:file)}},\"relFile\":{{json:stringify(value: DbgFormat:shared:relativePath(baseDir: detectedSourceDir, targetPath: f:file))}},\"line\":{{f:line}},\"column\":{{f:column}}}");
+			report:frames:add(item: DbgJsonFrame(
+				index: i,
+				name: f:name,
+				symbol: DbgFormat:shared:demangleSymbol(rawName: f:name),
+				file: f:file,
+				relFile: DbgFormat:shared:relativePath(baseDir: detectedSourceDir, targetPath: f:file),
+				line: f:line,
+				column: f:column
+			));
 		}
-		local Array of String is localJsons: Array();
 		if { frames:length() > 0 } then {
 			local Array of DapVariable is vars: client:locals(frameId: activeFrameId);
 			times vars:length() { (Int is i)
 				local DapVariable is v: vars:get(index: i);
-				localJsons:add(item: "{\"name\":{{json:stringify(value: v:name)}},\"type\":{{json:stringify(value: v:typeName)}},\"value\":{{json:stringify(value: v:value)}}}");
+				report:locals:add(item: DbgJsonLocal(name: v:name, type: v:typeName, value: v:value));
 			}
 		}
-		local Array of String is cmdJsons: Array();
-		times cmdOutputs:length() { (Int is i)
-			cmdJsons:add(item: json:stringify(value: cmdOutputs:get(index: i)));
-		}
-		local String is stoppedStr: if({ ev:stopped }, { 'true' }, { 'false' });
-		local String is exitedStr: if({ ev:exited }, { 'true' }, { 'false' });
-		Output:line("{\"app\":{{json:stringify(value: appName)}},\"runningFrom\":{{json:stringify(value: runningFrom)}},\"sourceDir\":{{json:stringify(value: detectedSourceDir)}},\"stop\":{\"stopped\":{{stoppedStr}},\"exited\":{{exitedStr}},\"reason\":{{json:stringify(value: ev:reason)}},\"exitCode\":{{ev:exitCode}},\"threadId\":{{ev:threadId}},\"description\":{{json:stringify(value: desc)}}},\"frames\":[{{frameJsons:join(separator: ',')}}],\"locals\":[{{localJsons:join(separator: ',')}}],\"commands\":[{{cmdJsons:join(separator: ',')}}],\"output\":{{json:stringify(value: client:lastOutput)}}}");
+		report:commands: cmdOutputs;
+		report:output: client:lastOutput;
+		Output:line(jsonMapper:serialize(source: report));
 	}
+}
+
+Class is DbgJsonFrame{
+	replace [String] is namespace: ['specdbg', 'view'];
+
+	Int is index: 0;
+	String is name: '';
+	String is symbol: '';
+	String is file: '';
+	String is relFile: '';
+	Int is line: 0;
+	Int is column: 0;
+}
+
+Class is DbgJsonLocal{
+	replace [String] is namespace: ['specdbg', 'view'];
+
+	String is name: '';
+	String is type: '';
+	String is value: '';
+}
+
+Class is DbgJsonStop{
+	replace [String] is namespace: ['specdbg', 'view'];
+
+	Boolean is stopped: false;
+	Boolean is exited: false;
+	String is reason: '';
+	Int is exitCode: 0;
+	Int is threadId: -1;
+	String is description: '';
+}
+
+Class is DbgJsonReport{
+	replace [String] is namespace: ['specdbg', 'view'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['specdbg', 'view', [DbgJsonFrame, DbgJsonLocal, DbgJsonStop]]
+	];
+
+	String is app: '';
+	String is runningFrom: '';
+	String is sourceDir: '';
+	DbgJsonStop is stop: ();
+	Array of DbgJsonFrame is frames: Array();
+	Array of DbgJsonLocal is locals: Array();
+	Array of String is commands: Array();
+	String is output: '';
 }
