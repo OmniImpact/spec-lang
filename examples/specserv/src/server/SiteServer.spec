@@ -10,8 +10,7 @@ Class is SiteServer{
 		['base', 'core', [Result, SpecError]],
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as File(), as Process(), as Time()]],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', [as File(), as Process(), as Time()]]
 	];
 
 	SiteConfig is site: ();

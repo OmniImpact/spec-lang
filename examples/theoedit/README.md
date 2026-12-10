@@ -16,7 +16,7 @@ Multi-screen terminal text editor and directory browser built on [`base:theo`](.
 ```bash
 bin/specbuild examples/theoedit/theoedit.json
 bin/specunit -t examples/theoedit/tests
-bin/speclint -t examples/theoedit/src -t examples/theoedit/tests
+bin/speclint examples/theoedit
 ```
 
 ## Usage & CLI Options

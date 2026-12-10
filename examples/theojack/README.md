@@ -16,7 +16,7 @@ Terminal Blackjack game built on `base:theo` with bundled JSON rules, persisted 
 ```bash
 bin/specbuild examples/theojack/theojack.json
 bin/specunit -t examples/theojack/tests
-bin/speclint -t examples/theojack/src -t examples/theojack/tests
+bin/speclint examples/theojack
 ```
 
 ## Usage & Controls

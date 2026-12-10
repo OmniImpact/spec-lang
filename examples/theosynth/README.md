@@ -16,7 +16,7 @@ Interactive 3-octave polyphonic terminal synthesizer built on `base:theo` and `b
 ```bash
 bin/specbuild examples/theosynth/theosynth.json --release
 bin/specunit -t examples/theosynth/tests
-bin/speclint -t examples/theosynth/src -t examples/theosynth/tests
+bin/speclint examples/theosynth
 ```
 
 ## Usage & Controls
