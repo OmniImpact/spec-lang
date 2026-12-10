@@ -84,15 +84,18 @@ Class is TypeAssignability{
 					local String is head: name:substring(start: 0, end: cIdx);
 					local String is tail: name:substring(start: cIdx + 1, end: name:length());
 					local String is impOuter: tc:currentImportQualified(bareName: head);
-					if { impOuter != '' && !impOuter:contains(needle: 'sysinternal:') } then {
+					if { impOuter != '' } then {
 						local String is impNested: "{{impOuter}}:{{tail}}";
 						if { tc:classByQual:has(key: impNested) } then {
-							return tc:classByQual:get(key: impNested, default: emptyRes);
+							local ClassInfo is impCls: tc:classByQual:get(key: impNested, default: emptyRes);
+							if { !impCls:isSysinternal() } then {
+								return impCls;
+							}
 						}
 					}
 				}
-				local String is curNs: tc:currentClassDef:namespaceJoined();
-				if { !curNs:endsWith(suffix: 'sysinternal') } then {
+				if { !tc:currentClassDef:isSysinternal() } then {
+					local String is curNs: tc:currentClassDef:namespaceJoined();
 					local String is sameNested: "{{curNs}}:{{name}}";
 					if { tc:classByQual:has(key: sameNested) } then {
 						return tc:classByQual:get(key: sameNested, default: emptyRes);
@@ -109,11 +112,14 @@ Class is TypeAssignability{
 				return tc:currentClassDef;
 			}
 			local String is impQ: tc:currentImportQualified(bareName: name);
-			if { impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) } then {
-				return tc:classByQual:get(key: impQ, default: emptyRes);
+			if { impQ != '' && tc:classByQual:has(key: impQ) } then {
+				local ClassInfo is impCls: tc:classByQual:get(key: impQ, default: emptyRes);
+				if { !impCls:isSysinternal() } then {
+					return impCls;
+				}
 			}
-			local String is curNs: tc:currentClassDef:namespaceJoined();
-			if { !curNs:endsWith(suffix: 'sysinternal') } then {
+			if { !tc:currentClassDef:isSysinternal() } then {
+				local String is curNs: tc:currentClassDef:namespaceJoined();
 				local String is sameQ: "{{curNs}}:{{name}}";
 				if { tc:classByQual:has(key: sameQ) } then {
 					return tc:classByQual:get(key: sameQ, default: emptyRes);
@@ -221,9 +227,9 @@ Class is TypeAssignability{
 			return emptyRes;
 		}
 		local String is impQ: directImportQualifiedFor(cls: childCls, bareName: baseName);
-		if { impQ != '' && !impQ:contains(needle: 'sysinternal:') && tc:classByQual:has(key: impQ) } then {
+		if { impQ != '' && tc:classByQual:has(key: impQ) } then {
 			local ClassInfo is cand: tc:classByQual:get(key: impQ, default: emptyRes);
-			if { classLookupKey(cls: cand) != selfQ } then { return cand; }
+			if { !cand:isSysinternal() && classLookupKey(cls: cand) != selfQ } then { return cand; }
 		}
 		local String is curNs: childCls:namespaceJoined();
 		if { childCls:outerName != '' && (childCls:outerName == baseName || childCls:outerName:endsWith(suffix: ':' . baseName)) } then {
@@ -233,7 +239,7 @@ Class is TypeAssignability{
 				if { classLookupKey(cls: cand) != selfQ } then { return cand; }
 			}
 		}
-		if { !curNs:endsWith(suffix: 'sysinternal') } then {
+		if { !childCls:isSysinternal() } then {
 			local String is sameQ: "{{curNs}}:{{baseName}}";
 			if { tc:classByQual:has(key: sameQ) } then {
 				local ClassInfo is cand: tc:classByQual:get(key: sameQ, default: emptyRes);

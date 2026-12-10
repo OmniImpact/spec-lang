@@ -237,6 +237,12 @@ Class is ClassInfo{
 		return name;
 	}
 
+	## True when this class lives in a `sysinternal` namespace (e.g. `base:sysinternal`).
+	Function of Boolean is isSysinternal(){
+		local Array of String is segs: namespaceSegments();
+		return segs:length() > 0 && segs:get(index: segs:length() - 1) == 'sysinternal';
+	}
+
 	## Full package-qualified identity (`pkg:Outer:Inner` when namespaced,
 	## `Outer:Inner` or `Name` when in the default namespace).
 	Function of String is fullQualifiedName(){

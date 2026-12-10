@@ -5,7 +5,7 @@ Class is IrStaticAnalysis{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
@@ -1000,7 +1000,7 @@ Class is IrStaticAnalysis{
 		return '';
 	}
 
-	local Function is collectCallsInStmts([Statement] is stmts, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
+	local Function is collectCallsInStmts([Statement] is stmts, Map of Boolean is fnVars, [UnwindCallEdge] is outCalls, String is curClsName: ''){
 		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
 			match st when [
@@ -1028,7 +1028,7 @@ Class is IrStaticAnalysis{
 		}
 	}
 
-	local Function is collectCallsInExpr(Expression is expr, Map of Boolean is fnVars, Array of String is outCalls, String is curClsName: ''){
+	local Function is collectCallsInExpr(Expression is expr, Map of Boolean is fnVars, [UnwindCallEdge] is outCalls, String is curClsName: ''){
 		match expr when [
 			Expression:Unary: local Function(String is _op, Expression is opnd){
 				collectCallsInExpr(expr: opnd, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
@@ -1072,7 +1072,7 @@ Class is IrStaticAnalysis{
 			},
 			Expression:AnonClass: local Function(ClassInfo is cls, [NamedArg] is inputArgs){
 				if { cls:name != '' } then {
-					outCalls:add(item: b:cStructName(qname: cls:name) . '_init');
+					outCalls:push(item: UnwindCallEdge:Direct(sym: b:cStructName(qname: cls:name) . '_init'));
 				}
 				times inputArgs:length() { (Int is ai)
 					collectCallsInExpr(expr: inputArgs:get(index: ai):value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
@@ -1084,16 +1084,16 @@ Class is IrStaticAnalysis{
 					return;
 				}
 				if { cnm == 'raiseError' || cnm == 'raisePendingError' || cnm == 'raisePendingErrorAddr' || cnm == 'invokeVoid' || cnm == 'invoke_void' } then {
-					outCalls:add(item: '__UNWIND_SEED__');
+					outCalls:push(item: UnwindCallEdge:Seed);
 				}
 				if { call:isBareCall && fnVars:has(key: cnm) } then {
-					outCalls:add(item: '__UNWIND_SEED__');
+					outCalls:push(item: UnwindCallEdge:Seed);
 				}
 				if { cnm == 'init' } then {
 					match call:target when [
 						Expression:Ident: local Function(String is tname){
 							if { tname != ':' && tname != '' } then {
-								outCalls:add(item: b:cStructName(qname: tname) . '_init');
+								outCalls:push(item: UnwindCallEdge:Direct(sym: b:cStructName(qname: tname) . '_init'));
 							}
 						}
 					] default {}
@@ -1125,9 +1125,9 @@ Class is IrStaticAnalysis{
 						}
 						if { recvStruct != '' } then {
 							local String is ovSuf: if({ call:overloadIndex > 0 }, { "_{{(call:overloadIndex + 1)}}" }, { '' });
-							outCalls:add(item: "{{recvStruct}}_{{cnm}}{{ovSuf}}");
+							outCalls:push(item: UnwindCallEdge:Direct(sym: "{{recvStruct}}_{{cnm}}{{ovSuf}}"));
 						} else {
-							outCalls:add(item: '__ANY__:' . cnm);
+							outCalls:push(item: UnwindCallEdge:Dynamic(methodName: cnm));
 						}
 					}
 				}
@@ -1173,7 +1173,7 @@ Class is IrStaticAnalysis{
 		[ClassInfo] is methodClasses,
 		[Int] is methodCallStarts,
 		[Int] is methodCallEnds,
-		Array of String is flatCalls
+		[UnwindCallEdge] is flatCalls
 	){
 		if { b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
@@ -1194,7 +1194,10 @@ Class is IrStaticAnalysis{
 			local Int is endIdx: flatCalls:length();
 			local Boolean is hasSeed: false;
 			range startIdx endIdx { (Int is ki)
-				if { flatCalls:get(index: ki, default: '') == '__UNWIND_SEED__' } then { hasSeed: true; }
+				match flatCalls:get(index: ki) when [
+					UnwindCallEdge:Seed: { hasSeed: true; },
+					else: {}
+				]
 			}
 			if { hasSeed } then {
 				markMethodCanUnwind(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym);
@@ -1218,7 +1221,7 @@ Class is IrStaticAnalysis{
 		local [ClassInfo] is methodClasses: [];
 		local [Int] is methodCallStarts: [];
 		local [Int] is methodCallEnds: [];
-		local Array of String is flatCalls: Array();
+		local [UnwindCallEdge] is flatCalls: [];
 
 		times allClasses:length() { (Int is ci)
 			scanClassUnwindCalls(
@@ -1253,19 +1256,19 @@ Class is IrStaticAnalysis{
 		}
 	}
 
-	local Function of Boolean is rangeCallsUnwind(Int is sIdx, Int is eIdx, Array of String is flatCalls){
+	local Function of Boolean is rangeCallsUnwind(Int is sIdx, Int is eIdx, [UnwindCallEdge] is flatCalls){
 		local Int is ki: sIdx;
 		while { ki < eIdx } {
-			local String is c: flatCalls:get(index: ki, default: '');
-			if { c:startsWith(prefix: '__ANY__:') } then {
-				if { b:canUnwindMethodNames:has(key: c:substring(start: 8, end: c:length())) } then {
-					return true;
-				}
-			} else {
-				if { b:canUnwindCallees:has(key: c) } then {
-					return true;
-				}
-			}
+			local Boolean is hit: match(on: flatCalls:get(index: ki), when: [
+				UnwindCallEdge:Direct: local Function of Boolean(String is sym){
+					return b:canUnwindCallees:has(key: sym);
+				},
+				UnwindCallEdge:Dynamic: local Function of Boolean(String is methodName){
+					return b:canUnwindMethodNames:has(key: methodName);
+				},
+				UnwindCallEdge:Seed: { true }
+			]);
+			if { hit } then { return true; }
 			ki++;
 		}
 		return false;

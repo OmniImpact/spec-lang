@@ -132,7 +132,7 @@ Class is Loader{
 			# shadow a namespace-matching fixture (the input-dir scan runs
 			# after the -s roots), failing the import wholesale.
 			local String is qName: c:namespaceJoined() . ':' . c:name;
-			local Boolean is isFloor: c:namespaceJoined():endsWith(suffix: ':sysinternal') || c:namespaceJoined() == 'sysinternal';
+			local Boolean is isFloor: c:isSysinternal();
 			local Boolean is dup: seenClassNames:has(key: qName);
 			if { !dup } then {
 				seenClassNames:set(key: qName, value: 'true');
@@ -230,13 +230,13 @@ Class is Loader{
 	## once from the two scan trees (the input file's tree first, then the
 	## executable's tree), so an import is a single map lookup and the
 	## namespace check at load time is the acceptance test.
-	local Map of String is classPaths: Map:init();
+	local Map of Array of String is classPaths: Map();
 
 	## Package directories seen while scanning: dir path -> ';'-joined
 	## .spec names. The wildcard form (a using entry without a trailing
 	## class) resolves through this: everything in the PACKAGE — the
 	## classes whose declared namespace matches — loads from here.
-	local Map of String is packageDirs: Map:init();
+	local Map of Array of String is packageDirs: Map();
 
 	## True once [buildScanIndex] has run.
 	local Boolean is indexBuilt: false;
@@ -317,14 +317,14 @@ Class is Loader{
 			if { name:endsWith(suffix: '.spec') } then {
 				local String is stem: name:substring(start: 0, end: name:length() - 5);
 				if { classPaths:has(key: stem) } then {
-					classPaths:set(key: stem, value: classPaths:getString(key: stem) . ';' . child);
+					classPaths:get(key: stem, default: Array()):add(item: child);
 				} else {
-					classPaths:set(key: stem, value: child);
+					classPaths:set(key: stem, value: Array([child]));
 				}
 				if { packageDirs:has(key: dir) } then {
-					packageDirs:set(key: dir, value: packageDirs:getString(key: dir) . ';' . name);
+					packageDirs:get(key: dir, default: Array()):add(item: name);
 				} else {
-					packageDirs:set(key: dir, value: name);
+					packageDirs:set(key: dir, value: Array([name]));
 				}
 				return;
 			}
@@ -340,12 +340,7 @@ Class is Loader{
 	## @param className: The class whose file is wanted.
 	## @return: Candidate paths (first-found wins the try order).
 	Function of Array of String is candidatesFor(String is className){
-		local String is joined: classPaths:getString(key: className);
-		# The scan order is the try order; empty segments (doubled or
-		# trailing delimiters) carry no candidate and drop out.
-		return joined:split(delimiter: ';'):filter(predicate: local Function of Boolean(String is seg){
-			return seg:length() > 0;
-		});
+		return classPaths:get(key: className, default: Array());
 	}
 
 	## Number of files loaded so far (package-resolution progress metric).
@@ -462,8 +457,7 @@ Class is Loader{
 			local Array of String is allDirs: packageDirs:keys();
 			allDirs:each(action: local Function(String is dirPath){
 				if { dirPath:endsWith(suffix: dirSuffix) } then {
-					local String is namesJoined: packageDirs:getString(key: dirPath);
-					local Array of String is names: namesJoined:split(delimiter: ';');
+					local Array of String is names: packageDirs:get(key: dirPath, default: Array());
 					names:each(action: local Function(String is name){
 						:loadFile(filePath: (dirPath . '/' . name):copy());
 					});
