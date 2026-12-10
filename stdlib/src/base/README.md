@@ -43,7 +43,7 @@ The `base` namespace provides Spec's complete standard library. Every package be
 | `base:wardrobe:highlighter` | Pluggable syntax highlighters (`HighlighterSpec`, `SyntaxTheme`) | [README](wardrobe/highlighter/README.md) |
 | `base:mold` | 3D math & Vulkan mesh/SPIR-V helpers (`Mat4`, `CubeMesh`, `SpirvBuilder`) | [README](mold/README.md) |
 | `base:theo` | Reactive terminal UI framework (`Frame`, `Col`, `Button`, `CodeTextArea`) | [README](theo/README.md) |
-| `base:cleo` | Thread-safe terminal progress & bordered sections (`Cleo`) | [README](cleo/README.md) |
+| `base:cli:cleo` | Thread-safe terminal progress, bordered sections, and reactive CLI UI (`Cleo`) | [README](cli/cleo/README.md) |
 
 ## Developer Tooling & Document Processing
 
