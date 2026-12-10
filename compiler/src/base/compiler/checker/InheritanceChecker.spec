@@ -609,8 +609,8 @@ Class is InheritanceChecker{
 			}
 		} else {
 			if { !tc:isAssignableSem(targetSem: parentRetSem, sourceSem: subRetSem) && !tc:isAssignableSem(targetSem: subRetSem, sourceSem: parentRetSem) } then {
-				local String is subRet: if({ subRetSem:isEmpty() }, { 'Void' }, { subRetSem:toKey() });
-				local String is parentRet: if({ parentRetSem:isEmpty() }, { 'Void' }, { parentRetSem:toKey() });
+				local String is subRet: if({ subRetSem:isEmpty() }, { 'Void' }, { subRetSem:toDisplayString() });
+				local String is parentRet: if({ parentRetSem:isEmpty() }, { 'Void' }, { parentRetSem:toDisplayString() });
 				local String is msg: "Method '{{subM:name}}' in class '{{classDef:name}}' return type '{{subRet}}' does not match ancestor return type '{{parentRet}}'.";
 				tc:addError(line: subM:line, msg: msg);
 			}
@@ -754,7 +754,7 @@ Class is InheritanceChecker{
 			local SemType is parentSem: tc:semTypeFromAst(t: parentM:memberType);
 			local SemType is subSem: tc:semTypeFromAst(t: subM:memberType);
 			if { !parentSem:isEmpty() && !subSem:isEmpty() && !tc:isAssignableSem(targetSem: parentSem, sourceSem: subSem) } then {
-				tc:addError(line: subM:line, msg: "'merge' field '{{subM:name}}' type '{{subSem:toKey()}}' does not match ancestor type '{{parentSem:toKey()}}' in '{{baseName}}'.");
+				tc:addError(line: subM:line, msg: "'merge' field '{{subM:name}}' type '{{subSem:toDisplayString()}}' does not match ancestor type '{{parentSem:toDisplayString()}}' in '{{baseName}}'.");
 				return;
 			}
 			return;
@@ -932,7 +932,7 @@ Class is InheritanceChecker{
 			local SemType is initSem: tc:inferExpressionType(expr: m:initExpr, expected: declaredSem);
 			tc:inHeldInit: savedHeldInit;
 			if { !tc:isAssignableSem(targetSem: declaredSem, sourceSem: initSem) } then {
-				local String is msg: "Type mismatch in field '{{classDef:name}}:{{m:name}}': cannot assign '{{initSem:toKey()}}' to '{{declaredType}}'.";
+				local String is msg: "Type mismatch in field '{{classDef:name}}:{{m:name}}': cannot assign '{{initSem:toDisplayString()}}' to '{{declaredSem:toDisplayString()}}'.";
 				tc:addError(line: m:line, msg: msg);
 			}
 		}
@@ -968,7 +968,7 @@ Class is InheritanceChecker{
 					local Boolean is isAutoList: fm:memberType:isList() || fSem:isList();
 					local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fSem:baseName());
 					if { !isValPrim && !isAutoList && !isTypeParam } then {
-						tc:addError(line: m:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' is not initialized by 'init' (Spec does not have null).");
+						tc:addError(line: m:line, msg: "Field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' is not initialized by 'init' (Spec does not have null).");
 					}
 				}
 			}
@@ -992,11 +992,11 @@ Class is InheritanceChecker{
 				local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fSem:baseName());
 				if { !isValPrim && !isAutoList && !isTypeParam } then {
 					if { fm:hasModifier(kw: Keyword:HELD) } then {
-						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
+						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
 					} else {
 						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && fSem:isStringLike();
 						if { !classHasInit && !isPubDefaultStr } then {
-							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
+							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
 						}
 					}
 				}

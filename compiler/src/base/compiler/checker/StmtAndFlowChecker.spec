@@ -162,7 +162,7 @@ Class is StmtAndFlowChecker{
 				}
 				local Boolean is inThreadPkg: tc:isInThreadPackage();
 				if { !inThreadPkg && tc:containsThreadScopeType(t: fullType) } then {
-					tc:addError(line: stmt:line, msg: "Cannot declare local variable '{{varName}}' of type '{{displayType(t: fullType)}}'; 'ThreadScope' is lexically bound to 'ThreadScope:open(body: { (ThreadScope is scope) ... })' and cannot be stored in local variables.");
+					tc:addError(line: stmt:line, msg: "Cannot declare local variable '{{varName}}' of type '{{varSem:toDisplayString()}}'; 'ThreadScope' is lexically bound to 'ThreadScope:open(body: { (ThreadScope is scope) ... })' and cannot be stored in local variables.");
 				}
 
 				if { hasInit } then {
@@ -170,15 +170,14 @@ Class is StmtAndFlowChecker{
 					# initializer, typing container literals directly.
 					local SemType is initSem: tc:inferExpressionType(expr: initExpr, expected: varSem);
 					if { !tc:isAssignableSem(targetSem: varSem, sourceSem: initSem) } then {
-						local String is initType: initSem:toKey();
-						local String is msg: tc:errText:errTypeMismatchDecl(varName: varName, initType: initType, fullType: fullType);
+						local String is msg: tc:errText:errTypeMismatchDecl(varName: varName, initType: initSem:toDisplayString(), fullType: varSem:toDisplayString());
 						# a void expression consumed as a
 						# value explains itself instead of cascading into the
 						# generic mismatch.
 						if { initSem:isVoid() } then {
 							local String is note: voidUseNote(expr: initExpr);
 							if { note != '' } then {
-								msg: "cannot initialize '{{fullType}}': {{note}}";
+								msg: "cannot initialize '{{varSem:toDisplayString()}}': {{note}}";
 							}
 						}
 						tc:addError(line: stmt:line, msg: msg);
@@ -187,7 +186,7 @@ Class is StmtAndFlowChecker{
 					local Boolean is isValuePrim: tc:isNumericType(t: fullType) || fullType == Primitive:BOOLEAN:value();
 					local Boolean is isAutoInitList: varType:isList() || varSem:isList();
 					if { !isValuePrim && !isAutoInitList } then {
-						tc:addError(line: stmt:line, msg: "Local variable '{{varName}}' of type '{{displayType(t: fullType)}}' must be initialized (Spec does not have null).");
+						tc:addError(line: stmt:line, msg: "Local variable '{{varName}}' of type '{{varSem:toDisplayString()}}' must be initialized (Spec does not have null).");
 					}
 				}
 
@@ -264,8 +263,8 @@ Class is StmtAndFlowChecker{
 				] default {}
 				local SemType is targetSem: tc:inferExpressionType(expr: assignTarget);
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
-				local String is targetType: targetSem:toKey();
-				local String is valType: valSem:toKey();
+				local String is targetType: targetSem:toDisplayString();
+				local String is valType: valSem:toDisplayString();
 				if { !targetWasUnassignedField } then {
 					match assignTarget when [
 						Expression:Ident: local Function(String is aName){
@@ -339,7 +338,7 @@ Class is StmtAndFlowChecker{
 						yieldExpectedSem: tc:currentYieldExpectedSem;
 					}
 					local SemType is retSem: tc:inferExpressionType(expr: returnExpr, expected: yieldExpectedSem);
-					local String is retType: retSem:toKey();
+					local String is retDisp: retSem:toDisplayString();
 					# the last statement of a
 					# value-yielding branch closure establishes the branch's
 					# yield type (the inBranchClosure method-routing does not
@@ -353,7 +352,7 @@ Class is StmtAndFlowChecker{
 									tc:currentMethodReturnSem: retSem;
 								} else {
 									if { !tc:isAssignableSem(targetSem: curRetSem, sourceSem: retSem) } then {
-										local String is msg: "Branch yields mismatched types: expected '{{curRetSem:toKey()}}', found '{{retType}}'.";
+										local String is msg: "Branch yields mismatched types: expected '{{curRetSem:toDisplayString()}}', found '{{retDisp}}'.";
 										tc:addError(line: stmt:line, msg: msg);
 									}
 								}
@@ -382,7 +381,7 @@ Class is StmtAndFlowChecker{
 						}
 						if { !inferredClosureRet } then {
 							if { !tc:isAssignableSem(targetSem: tc:currentMethodReturnSem, sourceSem: retSem) } then {
-								local String is msg: "Method declared return type '{{tc:currentMethodReturnSem:toKey()}}', but returned '{{retType}}' (method {{tc:currentMethodName}} of {{tc:currentClassName}}, stmt line {{stmt:line}}, depth {{tc:anonDepth}}, inBranch {{tc:inBranchClosure}}, expr line {{returnExpr:line}}).";
+								local String is msg: "Method declared return type '{{tc:currentMethodReturnSem:toDisplayString()}}', but returned '{{retDisp}}' (method {{tc:currentMethodName}} of {{tc:currentClassName}}, stmt line {{stmt:line}}, depth {{tc:anonDepth}}, inBranch {{tc:inBranchClosure}}, expr line {{returnExpr:line}}).";
 								tc:addError(line: stmt:line, msg: msg);
 							}
 						}
@@ -392,7 +391,7 @@ Class is StmtAndFlowChecker{
 						&& !tc:currentMethodReturnSem:isVoid()
 						&& !tc:currentMethodReturnSem:isAny();
 					if { nonVoidRet } then {
-						local String is msg: tc:errText:errMethodEmptyReturn(expected: tc:currentMethodReturnSem:toKey());
+						local String is msg: tc:errText:errMethodEmptyReturn(expected: tc:currentMethodReturnSem:toDisplayString());
 						tc:addError(line: stmt:line, msg: msg);
 					}
 				}
@@ -435,27 +434,6 @@ Class is StmtAndFlowChecker{
 		]
 	}
 
-	## the diagnostic display form of a type
-	## name — the internal colon form ('Function:Boolean') renders the way
-	## the language spells it ('Function of Boolean').
-	##
-	## @param t: Internal type name.
-	## @return: The display name.
-	Function of String is displayType(String is t){
-		local String is out: '';
-		local Int is i: 0;
-		while { i < t:length() } {
-			if { i + 9 <= t:length() && t:substring(start: i, end: i + 9) == 'Function:' } then {
-				out: "{{out}}Function of ";
-				i: i + 9;
-			} else {
-				out: out . t:charAt(index: i, default: '');
-				i++;
-			}
-		}
-		return out;
-	}
-
 	## the void-in-value-context hint. Describes
 	## WHY an expression computes no value, derived from the CALLEE'S
 	## DECLARATION — the function's name, its void return, and how many of
@@ -469,23 +447,24 @@ Class is StmtAndFlowChecker{
 		local String is note: '';
 		match expr when [
 			Expression:Call: local Function(CallData is call){
-				local String is targetT: call:target:getSemType():toKey();
-				if { targetT == tc:names:selfIdent() || targetT == '' } then {
-					targetT: tc:currentClassName;
+				local SemType is targetSem: call:target:getSemType();
+				local String is targetBase: targetSem:baseName();
+				if { targetBase == tc:names:selfIdent() || targetBase == '' } then {
+					targetBase: tc:currentClassName;
 				}
-				local ClassInfo is targetCls: tc:findClass(name: targetT:split(delimiter: ':'):get(index: 0));
+				local ClassInfo is targetCls: tc:findClass(name: targetBase);
 				if { targetCls:name != '' } then {
-					local Member is m: tc:lookupOverloadedMember(className: targetT, methodName: call:name, idx: call:overloadIndex);
+					local Member is m: tc:lookupOverloadedMember(className: targetBase, methodName: call:name, idx: call:overloadIndex);
 					if { m:name != '' } then {
 						local SemType is mRetSem: tc:semReturnTypeFromAst(t: m:memberType);
 						if { mRetSem:isVoid() } then {
-							note: "'{{targetT}}.{{call:name}}' declares no return value";
+							note: "'{{targetBase}}.{{call:name}}' declares no return value";
 							if { call:args:length() < m:params:length() } then {
 								note: "{{note}} ({{call:args:length()}} of {{m:params:length()}} declared parameters bound)";
 							}
 							local [Member] is group: [];
 							local Array of String is groupOwners: Array();
-							tc:collectOverloadGroup(className: targetT, methodName: call:name, acc: group, ownerAcc: groupOwners);
+							tc:collectOverloadGroup(className: targetBase, methodName: call:name, acc: group, ownerAcc: groupOwners);
 							local Int is maxParams: m:params:length();
 							times group:length() { (Int is gi)
 								local Member is g: group:get(index: gi);
@@ -592,7 +571,7 @@ Class is StmtAndFlowChecker{
 				local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 				if { !pSem:isAny() && !pSem:isEmpty() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: pSem, sourceSem: argSem) } then {
 					local String is label: if({ p:name != '' }, { p:name }, { 'position ' . (pIdx + 1) });
-					local String is msg: "Forward argument '{{label}}' of '{{tc:currentMethodName}}': cannot assign '{{argSem:toKey()}}' to '{{p:paramType:name}}'.";
+					local String is msg: "Forward argument '{{label}}' of '{{tc:currentMethodName}}': cannot assign '{{argSem:toDisplayString()}}' to '{{pSem:toDisplayString()}}'.";
 					tc:addError(line: line, msg: msg);
 				}
 			} else {
@@ -618,8 +597,8 @@ Class is StmtAndFlowChecker{
 					defSem: tc:inferExpressionType(expr: p:defaultExpr, expected: pSem);
 				}
 				if { !pSem:isEmpty() && !defSem:isEmpty() && !tc:isAssignableSem(targetSem: pSem, sourceSem: defSem) } then {
-					local String is defDisp: displayType(t: defSem:toKey());
-					local String is expDisp: displayType(t: pSem:toKey());
+					local String is defDisp: defSem:toDisplayString();
+					local String is expDisp: pSem:toDisplayString();
 					tc:addError(
 						line: method:line,
 						msg: "Default value for parameter '{{p:name}}' in '{{tc:currentClassName}}:{{method:name}}' has type '{{defDisp}}', expected '{{expDisp}}'."
@@ -711,8 +690,8 @@ Class is StmtAndFlowChecker{
 				Statement:Expr: local Function(Expression is exprStmt){
 					local SemType is lastSem: exprStmt:getSemType();
 					if { !lastSem:isEmpty() && !lastSem:isVoid() && !tc:isAssignableSem(targetSem: tc:currentMethodReturnSem, sourceSem: lastSem) } then {
-						local String is lastDisp: displayType(t: lastSem:toKey());
-						local String is expRetDisp: displayType(t: tc:currentMethodReturnSem:toKey());
+						local String is lastDisp: lastSem:toDisplayString();
+						local String is expRetDisp: tc:currentMethodReturnSem:toDisplayString();
 						tc:addError(
 							line: lastStmt:line,
 							msg: "Implicit return value in '{{tc:currentClassName}}:{{method:name}}' has type '{{lastDisp}}', expected '{{expRetDisp}}'."
@@ -722,7 +701,7 @@ Class is StmtAndFlowChecker{
 				else: {}
 			]
 			if { !tc:currentMethodReturnSem:isEmpty() && !tc:bindings:isSysinternal(cls: tc:currentClassDef) && !stmtsAlwaysReturn(stmts: method:body) } then {
-				tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' declares return type '{{displayType(t: tc:currentMethodReturnSem:toKey())}}' but not all control-flow paths return a value.");
+				tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' declares return type '{{tc:currentMethodReturnSem:toDisplayString()}}' but not all control-flow paths return a value.");
 			}
 		}
 

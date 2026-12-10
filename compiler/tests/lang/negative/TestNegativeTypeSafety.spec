@@ -24,7 +24,7 @@ Class is ArrayElementMismatch{
 	local Array of Int is flags: Array(['on', 'off']);
 }
 ''',
-			expect: "Cannot assign 'List:String' to 'List:Int'"
+			expect: "Cannot assign 'List of String' to 'List of Int'"
 		);
 	}
 
@@ -35,7 +35,7 @@ Class is StrictListNotArray{
 	local Array of Int is nums: [1, 2, 3];
 }
 ''',
-			expect: "cannot assign 'List:Int' to 'Array:Int'"
+			expect: "cannot assign 'List of Int' to 'Array of Int'"
 		);
 	}
 
@@ -46,7 +46,7 @@ Class is MapValueMismatch{
 	local Map of Int is ages: ['ana': 'ten'];
 }
 ''',
-			expect: "Cannot assign 'Map:String:String' to 'Map:String:Int'"
+			expect: "Cannot assign 'Map[String, String]' to 'Map[String, Int]'"
 		);
 	}
 

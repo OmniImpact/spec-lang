@@ -47,7 +47,7 @@ Class of SpecUnitTest is TestSemType{
 		Assert:isTrue(arrInt:isGeneric());
 		Assert:isTrue(arrInt:elemType():equals(other: SemTypes:INT));
 		Assert:areEqualString('Array', arrInt:baseName());
-		Assert:areEqualString('Array:Int', arrInt:toKey());
+		Assert:areEqualString('Array[Int]', arrInt:toKey());
 		Assert:areEqualString('Array of Int', arrInt:toDisplayString());
 
 		local SemType is mapNested: SemTypes:mapOf(key: SemTypes:STRING, val: arrInt);
@@ -55,7 +55,7 @@ Class of SpecUnitTest is TestSemType{
 		Assert:isTrue(mapNested:isContainer());
 		Assert:isTrue(mapNested:mapKeyType():equals(other: SemTypes:STRING));
 		Assert:isTrue(mapNested:mapValType():equals(other: arrInt));
-		Assert:areEqualString('Map:String:Array:Int', mapNested:toKey());
+		Assert:areEqualString('Map[String,Array[Int]]', mapNested:toKey());
 		Assert:areEqualString('Map[String, Array of Int]', mapNested:toDisplayString());
 
 		local SemType is bareMap: SemTypes:mapOf(key: SemTypes:EMPTY, val: SemTypes:EMPTY);
@@ -116,8 +116,21 @@ Class of SpecUnitTest is TestSemType{
 		Assert:areEqualInt(2, nested:pathSegments():length());
 		Assert:areEqualInt(1, nested:typeParams():length());
 		Assert:isTrue(nested:elemType():equals(other: SemTypes:INT));
-		Assert:areEqualString('Outer:Inner:Int', nested:toKey());
+		Assert:areEqualString('Outer:Inner[Int]', nested:toKey());
 		Assert:areEqualString('Outer:Inner of Int', nested:toDisplayString());
+
+		# Injectivity: Outer:Inner vs Outer[Inner] and Pair[Array[Int], String] vs Pair[Array, Int:String]
+		local SemType is pathOnly: SemType:Named(path: ['Outer', 'Inner'], params: []);
+		local SemType is genOnly: SemType:Named(path: ['Outer'], params: [SemTypes:named(name: 'Inner')]);
+		Assert:areEqualString('Outer:Inner', pathOnly:toKey());
+		Assert:areEqualString('Outer[Inner]', genOnly:toKey());
+		Assert:isFalse(pathOnly:toKey() == genOnly:toKey());
+
+		local SemType is pairA: SemType:Named(path: ['Pair'], params: [SemTypes:arrayOf(elem: SemTypes:INT), SemTypes:STRING]);
+		local SemType is pairB: SemType:Named(path: ['Pair'], params: [SemTypes:named(name: 'Array'), SemType:Named(path: ['Int', 'String'], params: [])]);
+		Assert:areEqualString('Pair[Array[Int],String]', pairA:toKey());
+		Assert:areEqualString('Pair[Array,Int:String]', pairB:toKey());
+		Assert:isFalse(pairA:toKey() == pairB:toKey());
 
 		# Round-trip to AST Type preserves name and params.
 		local Type is rt: nested:toAstType();

@@ -126,7 +126,7 @@ Class is OverloadResolver{
 					ai++;
 				}
 				if { !supplied } then {
-					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{tc:displayType(t: fSem:toKey())}}' in constructor call.");
+					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{fSem:toDisplayString()}}' in constructor call.");
 				}
 			}
 		}
@@ -195,8 +195,8 @@ Class is OverloadResolver{
 							label: 'position ' . (ai + 1),
 							target: displayTarget,
 							method: cd:name,
-							fromType: argSem:toKey(),
-							toType: tc:displayType(t: elemSem:toKey())
+							fromType: argSem:toDisplayString(),
+							toType: elemSem:toDisplayString()
 						);
 						tc:addError(line: tc:currentLine, msg: msg);
 					}
@@ -224,8 +224,8 @@ Class is OverloadResolver{
 						label: a:name,
 						target: displayTarget,
 						method: cd:name,
-						fromType: argSem:toKey(),
-						toType: tc:displayType(t: valSem:toKey())
+						fromType: argSem:toDisplayString(),
+						toType: valSem:toDisplayString()
 					);
 					tc:addError(line: tc:currentLine, msg: msg);
 				}
@@ -352,8 +352,8 @@ Class is OverloadResolver{
 					label: label,
 					target: displayTarget,
 					method: cd:name,
-					fromType: argSem:toKey(),
-					toType: tc:displayType(t: pSem:toKey())
+					fromType: argSem:toDisplayString(),
+					toType: pSem:toDisplayString()
 				);
 				tc:addError(line: tc:currentLine, msg: msg);
 			}
@@ -663,7 +663,7 @@ Class is OverloadResolver{
 		# the bare root.
 		local ClassInfo is cls: tc:findClass(name: className);
 		if { cls:name == '' } then {
-			cls: tc:findClass(name: className:split(delimiter: ':'):get(index: 0));
+			cls: tc:findClass(name: tc:memberLookupRoot(className: className));
 		}
 		if { cls:name == '' } then {
 			return;

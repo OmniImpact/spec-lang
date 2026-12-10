@@ -442,10 +442,10 @@ Class is ExprTypeInferrer{
 				local Boolean is leftStr: leftSem:isStringLike();
 				local Boolean is rightStr: rightSem:isStringLike();
 				if { isRel && (leftStr || rightStr) && !(leftStr && rightStr) } then {
-					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}').");
+					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
 				}
 				if { op != 'is' && leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) } then {
-					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same numeric type.");
+					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}'; cast both operands to the same numeric type.");
 				}
 			},
 			['&&', '||']: {
@@ -453,7 +453,7 @@ Class is ExprTypeInferrer{
 			},
 			['+', '-', '*', '/', '%']: {
 				if { leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) } then {
-					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same numeric type.");
+					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}'; cast both operands to the same numeric type.");
 				}
 				if { leftSem:isNumeric() } then {
 					res: leftSem;
@@ -469,11 +469,11 @@ Class is ExprTypeInferrer{
 				res: if({ leftSem:isIntLike() }, { leftSem }, { if({ rightSem:isIntLike() }, { rightSem }, { SemTypes:INT }) });
 				if { (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
 					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) } then {
-					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toKey(), rightT: rightSem:toKey());
+					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toDisplayString(), rightT: rightSem:toDisplayString());
 					tc:addError(line: tc:currentLine, msg: msg);
 				} else {
 					if { leftSem:isIntLike() && rightSem:isIntLike() && !leftSem:equals(other: rightSem) } then {
-						tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toKey()}}' and '{{rightSem:toKey()}}'; cast both operands to the same integer type.");
+						tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}'; cast both operands to the same integer type.");
 					}
 				}
 			},
@@ -481,7 +481,7 @@ Class is ExprTypeInferrer{
 				res: if({ leftSem:isIntLike() }, { leftSem }, { SemTypes:INT });
 				if { (!leftSem:isEmpty() && !leftSem:isAny() && !leftSem:isIntLike()) ||
 					(!rightSem:isEmpty() && !rightSem:isAny() && !rightSem:isIntLike()) } then {
-					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toKey(), rightT: rightSem:toKey());
+					local String is msg: tc:errText:errBitwiseOperandsInt(op: op, leftT: leftSem:toDisplayString(), rightT: rightSem:toDisplayString());
 					tc:addError(line: tc:currentLine, msg: msg);
 				}
 			},
@@ -547,12 +547,12 @@ Class is ExprTypeInferrer{
 	Function of SemType is inferUnaryExpr(String is op, Expression is operand){
 		local SemType is innerSem: inferExpressionType(expr: operand);
 		if { op == '~' && !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() } then {
-			local String is msg: tc:errText:errBitwiseComplementInt(innerT: innerSem:toKey());
+			local String is msg: tc:errText:errBitwiseComplementInt(innerT: innerSem:toDisplayString());
 			tc:addError(line: tc:currentLine, msg: msg);
 		}
 		if { op == '++' || op == '--' || op == 'post++' || op == 'post--' } then {
 			if { !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isIntLike() } then {
-				local String is msg: tc:errText:errOperatorRequiresInt(op: op, innerT: innerSem:toKey());
+				local String is msg: tc:errText:errOperatorRequiresInt(op: op, innerT: innerSem:toDisplayString());
 				tc:addError(line: tc:currentLine, msg: msg);
 			}
 			if { tc:inLazyBlock && !tc:isLazyLocalTarget(expr: operand) } then {
@@ -569,7 +569,6 @@ Class is ExprTypeInferrer{
 		local SemType is unExp: expSem:unwrapReadOnly();
 		local Boolean is hasExpectedList: unExp:isList();
 		local SemType is elemSem: if({ hasExpectedList }, { unExp:elemType() }, { SemTypes:EMPTY });
-		local String is elemT: elemSem:toKey();
 		local [SemType] is itemSems: [];
 		times items:length() { (Int is ii)
 			local SemType is itemSem: inferExpressionType(expr: items:get(index: ii), expected: elemSem);
@@ -591,7 +590,7 @@ Class is ExprTypeInferrer{
 						elemOk: false;
 					}
 					if { !elemOk } then {
-						tc:addError(line: tc:currentLine, msg: "Cannot assign 'List:{{itemSem:toKey()}}' to 'List:{{elemT}}'.");
+						tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:listOf(elem: itemSem):toDisplayString()}}' to '{{SemTypes:listOf(elem: elemSem):toDisplayString()}}'.");
 					}
 				}
 			}
@@ -614,15 +613,15 @@ Class is ExprTypeInferrer{
 			times keys:length() { (Int is ki)
 				local SemType is kSem: inferExpressionType(expr: keys:get(index: ki), expected: keySem);
 				if { !keySem:isEmpty() && !kSem:isEmpty() && !kSem:isAny() && !tc:isAssignableSem(targetSem: keySem, sourceSem: kSem) } then {
-					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toKey()}}' key to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
+					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{kSem:toDisplayString()}}' key to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			times values:length() { (Int is vi)
 				local SemType is vSem: inferExpressionType(expr: values:get(index: vi), expected: valSem);
 				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
-					local String is kDisplay: if({ !keySem:isEmpty() }, { keySem:toKey() }, { 'String' });
-					tc:addError(line: tc:currentLine, msg: "Cannot assign 'Map:{{kDisplay}}:{{vSem:toKey()}}' to 'Map:{{kDisplay}}:{{valSem:toKey()}}'.");
+					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
+					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:mapOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
 				}
 			}
 			return expSem;
@@ -999,7 +998,7 @@ Class is ExprTypeInferrer{
 						}
 					} else {
 						if { !lastSem:isEmpty() && !tc:isAssignableSem(targetSem: curRetSem, sourceSem: lastSem) } then {
-							local String is msg: tc:errText:errClosureReturnType(actual: lastSem:toKey(), expected: curRetSem:toKey());
+							local String is msg: tc:errText:errClosureReturnType(actual: lastSem:toDisplayString(), expected: curRetSem:toDisplayString());
 							tc:addError(line: tc:currentLine, msg: msg);
 						}
 					}

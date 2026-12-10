@@ -132,7 +132,7 @@ Class is ThreadingChecker{
 		reported:set(key: varName, value: true);
 		tc:addError(
 			line: tc:currentLine,
-			msg: "Cannot capture mutable '{{varName}}' of type '{{tc:displayType(t: vSem:toKey())}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
+			msg: "Cannot capture mutable '{{varName}}' of type '{{vSem:toDisplayString()}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
 		);
 	}
 

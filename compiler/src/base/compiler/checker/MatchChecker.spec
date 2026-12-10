@@ -184,7 +184,7 @@ Class is MatchChecker{
 						resSem: yieldSem;
 					} else {
 						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toDisplayString()}}' and '{{yieldSem:toDisplayString()}}').");
 							bad: true;
 						}
 					}
@@ -201,7 +201,7 @@ Class is MatchChecker{
 					resSem: defYieldSem;
 				} else {
 					if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
-						tc:addError(line: tc:currentLine, msg: "The match default arm yields '{{defYieldSem:toKey()}}', incompatible with '{{resSem:toKey()}}'.");
+						tc:addError(line: tc:currentLine, msg: "The match default arm yields '{{defYieldSem:toDisplayString()}}', incompatible with '{{resSem:toDisplayString()}}'.");
 						bad: true;
 					}
 				}
@@ -319,7 +319,7 @@ Class is MatchChecker{
 					if { !tc:isAssignableSem(targetSem: bpSem, sourceSem: vpSem) } then {
 						tc:addError(
 							line: tc:currentLine,
-							msg: "Match arm parameter '{{bp:name}}' for '{{owner}}:{{keyName}}' has type '{{bpSem:toKey()}}', expected '{{vpSem:toKey()}}'."
+							msg: "Match arm parameter '{{bp:name}}' for '{{owner}}:{{keyName}}' has type '{{bpSem:toDisplayString()}}', expected '{{vpSem:toDisplayString()}}'."
 						);
 						bad: true;
 					}
@@ -536,7 +536,7 @@ Class is MatchChecker{
 					anyValue: true;
 					if { resSem:isEmpty() } then { resSem: yieldSem; } else {
 						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toDisplayString()}}' and '{{yieldSem:toDisplayString()}}').");
 							bad: true;
 						}
 					}
@@ -555,7 +555,7 @@ Class is MatchChecker{
 						anyValue: true;
 						if { resSem:isEmpty() } then { resSem: defYieldSem; } else {
 							if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
-								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{defYieldSem:toKey()}}').");
+								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toDisplayString()}}' and '{{defYieldSem:toDisplayString()}}').");
 								bad: true;
 							}
 						}
@@ -629,7 +629,7 @@ Class is MatchChecker{
 						resSem: yieldSem;
 					} else {
 						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toDisplayString()}}' and '{{yieldSem:toDisplayString()}}').");
 							bad: true;
 						}
 					}
@@ -652,7 +652,7 @@ Class is MatchChecker{
 							resSem: defYieldSem;
 						} else {
 							if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
-								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{defYieldSem:toKey()}}').");
+								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toDisplayString()}}' and '{{defYieldSem:toDisplayString()}}').");
 								bad: true;
 							}
 						}

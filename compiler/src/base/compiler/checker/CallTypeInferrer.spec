@@ -139,7 +139,7 @@ Class is CallTypeInferrer{
 			return SemTypes:VOID;
 		}
 		if { !tc:isAssignableSem(targetSem: thenSem, sourceSem: elseSem) && !tc:isAssignableSem(targetSem: elseSem, sourceSem: thenSem) } then {
-			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchMismatchedTypes(thenType: thenSem:toKey(), elseType: elseSem:toKey()));
+			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchMismatchedTypes(thenType: thenSem:toDisplayString(), elseType: elseSem:toDisplayString()));
 			return thenSem;
 		}
 		return if({ thenSem:isAny() }, { elseSem }, { thenSem });
@@ -863,7 +863,7 @@ Class is CallTypeInferrer{
 			if { callerBase != rcBase && callerBase != 'Any' } then {
 				tc:addError(
 					line: tc:currentLine,
-					msg: "Method '{{selected:name}}' returns '{{rcBase}}' from its caller, which is incompatible with return type '{{tc:displayType(t: callerSem:toKey())}}'."
+					msg: "Method '{{selected:name}}' returns '{{rcBase}}' from its caller, which is incompatible with return type '{{callerSem:toDisplayString()}}'."
 				);
 				return;
 			}
@@ -878,7 +878,7 @@ Class is CallTypeInferrer{
 									if { !tc:isAssignableSem(targetSem: dstErrSem, sourceSem: srcErrSem) } then {
 										tc:addError(
 											line: tc:currentLine,
-											msg: "Method '{{selected:name}}' propagates error type '{{tc:displayType(t: srcErrSem:toKey())}}', which is not assignable to caller error type '{{tc:displayType(t: dstErrSem:toKey())}}'."
+											msg: "Method '{{selected:name}}' propagates error type '{{srcErrSem:toDisplayString()}}', which is not assignable to caller error type '{{dstErrSem:toDisplayString()}}'."
 										);
 									}
 								}
@@ -1202,7 +1202,7 @@ Class is CallTypeInferrer{
 				}
 				local SemType is argSem: tc:inferExpressionType(expr: arg0:value, expected: primSem);
 				if { !tc:isAssignableSem(targetSem: primSem, sourceSem: argSem) } then {
-					tc:addError(line: tc:currentLine, msg: "Cannot initialize '{{primName}}' from '{{argSem:toKey()}}'.");
+					tc:addError(line: tc:currentLine, msg: "Cannot initialize '{{primName}}' from '{{argSem:toDisplayString()}}'.");
 				}
 			}
 		}

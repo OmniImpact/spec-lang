@@ -1815,10 +1815,6 @@ Class is TypeChecker{
 		StmtAndFlowChecker(tc: :):checkStatement(stmt: stmt);
 	}
 
-	Function of String is displayType(String is t){
-		return StmtAndFlowChecker(tc: :):displayType(t: t);
-	}
-
 	Function of String is voidUseNote(Expression is expr){
 		return StmtAndFlowChecker(tc: :):voidUseNote(expr: expr);
 	}

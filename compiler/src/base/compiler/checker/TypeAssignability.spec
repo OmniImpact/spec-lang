@@ -673,11 +673,13 @@ Class is TypeAssignability{
 	## @param className: The receiver type string.
 	## @return: The class name to start the member walk from.
 	Function of String is memberLookupRoot(String is className){
-		local String is root: className:split(delimiter: ':'):get(index: 0);
-		if { className:contains(needle: ':') } then {
-			local ClassInfo is qCls: findClass(name: className);
-			if { qCls:name != '' && (classLookupKey(cls: qCls) == className || qCls:qualifiedName() == className) } then {
-				root: className;
+		local Int is brIdx: className:indexOf(search: '[', default: -1);
+		local String is base: if({ brIdx >= 0 }, { className:substring(start: 0, end: brIdx) }, { className });
+		local String is root: base:split(delimiter: ':'):get(index: 0);
+		if { base:contains(needle: ':') } then {
+			local ClassInfo is qCls: findClass(name: base);
+			if { qCls:name != '' && (classLookupKey(cls: qCls) == base || qCls:qualifiedName() == base) } then {
+				root: base;
 			}
 		}
 		return root;

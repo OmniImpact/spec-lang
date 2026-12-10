@@ -711,7 +711,8 @@ Enum is SemType {
 	}
 
 	## One-way canonical interned key for map lookups and symbol mangling
-	## (e.g. 'Int', 'Array:String', 'Map:String:Int', 'Function:Int', 'Outer:Inner').
+	## (e.g. 'Int', 'Array[String]', 'Map[String,Int]', 'Function:Int', 'Outer:Inner').
+	## Generic arguments use brackets so ':' is reserved strictly for qualified paths.
 	Function of String is toKey(){
 		return match(on: :, when: [
 			SemType:Empty: { '' },
@@ -719,20 +720,22 @@ Enum is SemType {
 			SemType:StrView: { 'Str' },
 			SemType:ArrayOf: local Function of String(SemType is elem){
 				if({ elem:isEmpty() }, { return 'Array'; });
-				return ('Array:' . elem:toKey()):intern();
+				return "Array[{{elem:toKey()}}]":intern();
 			},
 			SemType:ListOf: local Function of String(SemType is elem){
 				if({ elem:isEmpty() }, { return 'List'; });
-				return ('List:' . elem:toKey()):intern();
+				return "List[{{elem:toKey()}}]":intern();
 			},
 			SemType:MapOf: local Function of String(SemType is key, SemType is val){
 				if({ key:isEmpty() || val:isEmpty() }, { return 'Map'; });
-				return "Map:{{key:toKey()}}:{{val:toKey()}}":intern();
+				return "Map[{{key:toKey()}},{{val:toKey()}}]":intern();
 			},
 			SemType:FnOf: local Function of String(SemType is ret, [SemType] is fp, Boolean is hp){
 				if({ !hp }, {
 					if({ ret:isEmpty() || ret:isVoid() }, { return 'Function'; });
-					return ('Function:' . ret:toKey()):intern();
+					local String is rk0: ret:toKey();
+					if({ ret:isUnion() }, { rk0: "({{rk0}})"; });
+					return ('Function:' . rk0):intern();
 				});
 				local Array of String is pkeys: Array();
 				times(count: fp:length(), worker: local Function(Int is i){
@@ -748,12 +751,11 @@ Enum is SemType {
 				if({ path:length() == 1 && params:length() == 0 }, { return path:get(index: 0); });
 				local String is base: :baseName();
 				if({ params:length() == 0 }, { return base; });
-				local Array of String is parts: Array([base]);
+				local Array of String is pkeys: Array();
 				times(count: params:length(), worker: local Function(Int is i){
-					local SemType is p: params:get(index: i);
-					parts:add(item: p:toKey());
+					pkeys:add(item: params:get(index: i):toKey());
 				});
-				return parts:join(separator: ':'):intern();
+				return "{{base}}[{{pkeys:join(separator: ',')}}]" :intern();
 			},
 			SemType:UnionOf: local Function of String([SemType] is members){
 				local Array of String is parts: Array();

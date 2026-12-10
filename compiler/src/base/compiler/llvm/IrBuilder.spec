@@ -672,7 +672,7 @@ Class is IrBuilder{
 	}
 
 	Function of Boolean is isMapRecvType(String is specType){
-		if { specType == 'Map' || specType:startsWith(prefix: 'Map:') || specType:startsWith(prefix: 'Map of ') } then {
+		if { specType == 'Map' || specType:startsWith(prefix: 'Map[') || specType:startsWith(prefix: 'Map:') || specType:startsWith(prefix: 'Map of ') } then {
 			return true;
 		}
 		return specBaseMap:get(key: specType, default: '') == 'Map';
