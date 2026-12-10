@@ -1,22 +1,27 @@
 #! Package suithelloworld:view
-#! Pure Suit MVVM View for SuitHelloWorld using `base:stitch:SuitView` and reactive `Button`.
+#! Pure Suit CIMV View for SuitHelloWorld hoisting [IClickCounterCoordinator]
+#! and wiring events with first-class method references.
 
 Class of SuitView is ClickCounterView{
 	replace [String] is namespace: ['suithelloworld', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'stitch', SuitView],
-		['suithelloworld', 'viewmodel', ClickCounterViewModel]
+		['suithelloworld', 'coordinator', 'interfaces', IClickCounterCoordinator]
 	];
 
-	ClickCounterViewModel is vm: ();
+	IClickCounterCoordinator is coord;
+
+	replace Function is init(IClickCounterCoordinator is coord){
+		:coord: coord;
+	}
 
 	replace Function of Node is onCreate(){
 		Panel(
 			child: Center(
 				child: Button(
-					label: vm:buttonLabel,
-					onClick: { vm:onClick(); }
+					label: coord:buttonLabel(),
+					onClick: coord:onClick
 				)
 			)
 		)

@@ -1,12 +1,12 @@
 #! Package suithelloworld
-#! Composition root for SuitHelloWorld (wires ViewModel -> View -> SuitApp).
+#! Composition root for SuitHelloWorld (wires Coordinator -> View -> SuitApp).
 
 Class is SuitHelloWorld{
 	replace [String] is namespace: ['suithelloworld'];
 
 	merge [[String]] is using: [
 		['base', 'suit', SuitApp],
-		['suithelloworld', 'viewmodel', ClickCounterViewModel],
+		['suithelloworld', 'coordinator', ClickCounterCoordinator],
 		['suithelloworld', 'view', ClickCounterView],
 		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
@@ -17,7 +17,7 @@ Class is SuitHelloWorld{
 			iconSvg: AppIcons:appIcon()
 		):setRootView(
 			view: ClickCounterView(
-				vm: ClickCounterViewModel()
+				coord: ClickCounterCoordinator()
 			)
 		):run();
 	}

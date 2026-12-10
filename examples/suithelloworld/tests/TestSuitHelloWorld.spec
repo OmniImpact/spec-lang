@@ -9,7 +9,8 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		['base', 'suit', 'layout', Node],
 		['base', 'stitch', Button],
 		['suithelloworld', 'model', ClickCounterModel],
-		['suithelloworld', 'viewmodel', ClickCounterViewModel],
+		['suithelloworld', 'coordinator', ClickCounterCoordinator],
+		['suithelloworld', 'coordinator', 'interfaces', IClickCounterCoordinator],
 		['suithelloworld', 'view', ClickCounterView],
 		['suithelloworld', 'util', [AppConsts, AppIcons]]
 	];
@@ -22,35 +23,35 @@ Class of SpecUnitTest is TestSuitHelloWorld{
 		Assert:areEqualInt(0, model:clickCount);
 	}
 
-	Function is testViewModelClickUpdatesLabel(){
-		local ClickCounterViewModel is vm: ();
-		Assert:areEqualString('You have Clicked me 0 times.', vm:buttonLabel:current());
+	Function is testCoordinatorClickUpdatesLabelViaInterface(){
+		local IClickCounterCoordinator is coord: ClickCounterCoordinator();
+		Assert:areEqualString('You have Clicked me 0 times.', coord:buttonLabel():current());
 
-		vm:onClick();
-		Assert:areEqualString('You have Clicked me 1 times.', vm:buttonLabel:current());
+		coord:onClick();
+		Assert:areEqualString('You have Clicked me 1 times.', coord:buttonLabel():current());
 
-		vm:onClick();
-		Assert:areEqualString('You have Clicked me 2 times.', vm:buttonLabel:current());
+		coord:onClick();
+		Assert:areEqualString('You have Clicked me 2 times.', coord:buttonLabel():current());
 	}
 
 	Function is testUnbundledIconReturnsEmpty(){
 		Assert:areEqualString('', AppIcons:appIcon());
 	}
 
-	Function is testStitchButtonAutoBindsEmitter(){
-		local ClickCounterViewModel is vm: ();
-		local ClickCounterView is view: (vm: vm);
+	Function is testStitchButtonAutoBindsEmitterAndMethodRef(){
+		local IClickCounterCoordinator is coord: ClickCounterCoordinator();
+		local ClickCounterView is view: (coord: coord);
 		local Node is root: view:onCreate();
 		local Button is btn: root:children:get(index: 0):children:get(index: 0) as Button;
 		Assert:areEqualString('You have Clicked me 0 times.', btn:label);
 
-		vm:onClick();
+		btn:onClick();
 		Assert:areEqualString('You have Clicked me 1 times.', btn:label);
 	}
 
 	Function is testHeadlessAppRendersFrames(){
 		local Int is frames: SuitApp(title: AppConsts:APP_TITLE):setRootView(
-			view: ClickCounterView(vm: ClickCounterViewModel())
+			view: ClickCounterView(coord: ClickCounterCoordinator())
 		):runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
