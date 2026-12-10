@@ -13,6 +13,7 @@ Class is AssetBundler{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
+		['specbuild', 'model', BundledAsset],
 		['specbuild', 'util', BuildPaths]
 	];
 
@@ -74,7 +75,7 @@ Class is AssetBundler{
 	## Packs configured assets, auto-discovered `cli.json`, and build flags into a SPECBNDL blob.
 	Function of String is buildBundleBlob(
 		String is configDir,
-		Array is bundledCfg,
+		Array of BundledAsset is bundledCfg,
 		String is appName,
 		String is appVersion,
 		String is appDescription,
@@ -85,9 +86,9 @@ Class is AssetBundler{
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
 		times bundledCfg:length() { (Int is i)
-			local Map is entry: Json:getObjectAt(arr: bundledCfg, index: i);
-			local String is src: Json:getString(obj: entry, key: 'src', default: Json:getString(obj: entry, key: 'source'));
-			local String is dest: Json:getString(obj: entry, key: 'dest', default: Json:getString(obj: entry, key: 'destination', default: src));
+			local BundledAsset is entry: bundledCfg:get(index: i);
+			local String is src: entry:src;
+			local String is dest: if({ entry:dest != '' }, { entry:dest }, { src });
 			if { src != '' } then {
 				local String is resolvedSrc: paths:resolvePath(baseDir: configDir, relPath: src);
 				local Int is before: dests:length();

@@ -9,13 +9,13 @@ Class is SpecBuild{
 		['base', 'cli', Cli],
 		['base', 'cli', 'cleo', [Cleo, CleoColor, CleoSection]],
 		['base', 'cli', 'cleo', as CleoColor()],
-		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
 		['specbuild', 'coordinator', [AppInstaller, AssetBundler]],
+		['specbuild', 'model', [BuildManifest, TestsManifest]],
 		['specbuild', 'util', BuildPaths]
 	];
 
@@ -85,34 +85,22 @@ Class is SpecBuild{
 		}
 
 		configPath: paths:resolveConfigPath(rawConfigPath: configPath);
-		local Map of Any is cfg: paths:loadConfig(configPath: configPath);
-
-		local String is name: Json:getString(obj: cfg, key: 'name', default: 'app');
-		local String is rawOutput: Json:getString(obj: cfg, key: 'output');
-		local Array is sourceDirs: Json:getArray(obj: cfg, key: 'sourceDirs');
-		if { sourceDirs:length() == 0 } then {
-			sourceDirs: Json:getArray(obj: cfg, key: 'source_dirs');
-		}
-		local Map is testsCfg: Json:getObject(obj: cfg, key: 'tests');
-
+		local BuildManifest is manifest: paths:loadManifest(configPath: configPath);
 		local String is configDir: paths:dirOf(path: configPath);
-		local String is output: paths:resolvePath(baseDir: configDir, relPath: rawOutput);
-
-		local String is rawCompiler: Json:getString(obj: cfg, key: 'compiler');
-		local String is customCompiler: if({ rawCompiler != '' }, { paths:resolvePath(baseDir: configDir, relPath: rawCompiler) }, { '' });
-		local String is rawLinter: Json:getString(obj: cfg, key: 'linter');
-		local String is customLinter: if({ rawLinter != '' }, { paths:resolvePath(baseDir: configDir, relPath: rawLinter) }, { '' });
+		local String is output: paths:resolvePath(baseDir: configDir, relPath: manifest:output);
+		local String is customCompiler: if({ manifest:compiler != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:compiler) }, { '' });
+		local String is customLinter: if({ manifest:linter != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:linter) }, { '' });
 
 		if { command == 'clean' } then {
-			:runCleanCommand(output: output, configDir: configDir, name: name);
+			:runCleanCommand(output: output, configDir: configDir, name: manifest:name);
 			return;
 		}
 		if { command == 'lint' } then {
-			:runLintCommand(name: name, configDir: configDir, customLinter: customLinter, sourceDirs: sourceDirs);
+			:runLintCommand(name: manifest:name, configDir: configDir, customLinter: customLinter, sourceDirs: manifest:sourceDirs);
 			return;
 		}
 		if { command == 'test' } then {
-			:runTestCommand(name: name, configDir: configDir, customCompiler: customCompiler, sourceDirs: sourceDirs, testsCfg: testsCfg);
+			:runTestCommand(name: manifest:name, configDir: configDir, customCompiler: customCompiler, sourceDirs: manifest:sourceDirs, testsCfg: manifest:tests);
 			return;
 		}
 
@@ -123,10 +111,8 @@ Class is SpecBuild{
 			verbose: verbose,
 			configPath: configPath,
 			configDir: configDir,
-			cfg: cfg,
-			name: name,
+			manifest: manifest,
 			output: output,
-			sourceDirs: sourceDirs,
 			customCompiler: customCompiler
 		);
 	}
@@ -160,7 +146,7 @@ Class is SpecBuild{
 		Process:exit(status: 0);
 	}
 
-	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array is sourceDirs){
+	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array of String is sourceDirs){
 		local String is linter: paths:resolveLinter(custom: customLinter);
 		local Array of String is lintArgs: Array();
 		local Int is dirCount: sourceDirs:length();
@@ -169,7 +155,7 @@ Class is SpecBuild{
 			lintArgs:add(item: if({ configDir != '' }, { configDir }, { '.' }));
 		} else {
 			times dirCount { (Int is di)
-				local String is sd: Json:getStringAt(arr: sourceDirs, index: di, default: '');
+				local String is sd: sourceDirs:get(index: di, default: '');
 				if { sd != '' } then {
 					lintArgs:add(item: '-t');
 					lintArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
@@ -180,8 +166,8 @@ Class is SpecBuild{
 		Process:exit(status: Process:execute(command: linter, args: lintArgs));
 	}
 
-	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array is sourceDirs, Map is testsCfg){
-		local String is runnerName: Json:getString(obj: testsCfg, key: 'runner', default: 'specunit');
+	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array of String is sourceDirs, TestsManifest is testsCfg){
+		local String is runnerName: testsCfg:runner;
 		local String is resolvedRunner: if(
 			{ runnerName != '' && runnerName != 'specunit' },
 			{ paths:resolvePath(baseDir: configDir, relPath: runnerName) },
@@ -189,10 +175,10 @@ Class is SpecBuild{
 		);
 		local String is runner: paths:resolveRunner(custom: resolvedRunner);
 		local String is testCompiler: paths:resolveCompiler(custom: customCompiler);
-		local Array is testDirs: Json:getArray(obj: testsCfg, key: 'dirs');
+		local Array of String is testDirs: testsCfg:dirs;
 		local Array of String is testArgs: Array(['-s', testCompiler]);
 		times sourceDirs:length() { (Int is si)
-			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
+			local String is sd: sourceDirs:get(index: si, default: '');
 			if { sd != '' } then {
 				testArgs:add(item: '-S');
 				testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
@@ -204,7 +190,7 @@ Class is SpecBuild{
 			testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: 'tests'));
 		} else {
 			times tdCount { (Int is ti)
-				local String is td: Json:getStringAt(arr: testDirs, index: ti, default: '');
+				local String is td: testDirs:get(index: ti, default: '');
 				if { td != '' } then {
 					testArgs:add(item: '-t');
 					testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: td));
@@ -220,8 +206,8 @@ Class is SpecBuild{
 		String is resolvedSource,
 		String is output,
 		String is configDir,
-		Array is sourceDirs,
-		Array is flags,
+		Array of String is sourceDirs,
+		Array of String is flags,
 		String is winResObj
 	){
 		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
@@ -232,14 +218,14 @@ Class is SpecBuild{
 			specArgs:add(item: '--debug');
 		}
 		times sourceDirs:length() { (Int is si)
-			local String is sd: Json:getStringAt(arr: sourceDirs, index: si, default: '');
+			local String is sd: sourceDirs:get(index: si, default: '');
 			if { sd != '' } then {
 				specArgs:add(item: '-s');
 				specArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
 			}
 		}
 		times flags:length() { (Int is fi)
-			local String is flg: Json:getStringAt(arr: flags, index: fi, default: '');
+			local String is flg: flags:get(index: fi, default: '');
 			if { flg != '' } then { specArgs:add(item: flg); }
 		}
 		if { winResObj != '' } then {
@@ -293,28 +279,11 @@ Class is SpecBuild{
 		Boolean is verbose,
 		String is configPath,
 		String is configDir,
-		Map of Any is cfg,
-		String is name,
+		BuildManifest is manifest,
 		String is output,
-		Array is sourceDirs,
 		String is customCompiler
 	){
-		local String is version: Json:getString(obj: cfg, key: 'version', default: '0.1.0');
-		local String is description: Json:getString(obj: cfg, key: 'description');
-		local String is rawIcon: Json:getString(obj: cfg, key: 'icon');
-		local String is category: Json:getString(obj: cfg, key: 'category');
-		local Array is fileExtsCfg: Json:getArray(obj: cfg, key: 'fileExtensions');
-		if { fileExtsCfg:length() == 0 } then { fileExtsCfg: Json:getArray(obj: cfg, key: 'file_extensions'); }
-		if { fileExtsCfg:length() == 0 } then { fileExtsCfg: Json:getArray(obj: cfg, key: 'extensions'); }
-		local Array is defaultExtsCfg: Json:getArray(obj: cfg, key: 'defaultExtensions');
-		if { defaultExtsCfg:length() == 0 } then { defaultExtsCfg: Json:getArray(obj: cfg, key: 'default_extensions'); }
-		local String is source: Json:getString(obj: cfg, key: 'source');
-		if { source == '' } then { source: Json:getString(obj: cfg, key: 'entry'); }
-		local Array is flags: Json:getArray(obj: cfg, key: 'flags');
-		local Array is bundledCfg: Json:getArray(obj: cfg, key: 'bundled');
-		local Boolean is physicalPixelDimensions: Json:getBool(obj: cfg, key: 'physicalPixelDimensions', default: false);
-		local String is resolvedSource: paths:resolvePath(baseDir: configDir, relPath: source);
-
+		local String is resolvedSource: paths:resolvePath(baseDir: configDir, relPath: manifest:source);
 		if { resolvedSource == '' } then {
 			Stderr:line('[specbuild] Error: Missing required property \"source\" in ' . configPath);
 			Process:exit(status: 1);
@@ -324,7 +293,7 @@ Class is SpecBuild{
 			Process:exit(status: 1);
 		}
 
-		local String is targetOut: if({ output != '' }, { output }, { paths:resolvePath(baseDir: configDir, relPath: 'bin/' . name) });
+		local String is targetOut: if({ output != '' }, { output }, { paths:resolvePath(baseDir: configDir, relPath: 'bin/' . manifest:name) });
 		if { Process:osName() == 'windows' && !targetOut:toLower():endsWith(suffix: '.exe') } then {
 			targetOut: targetOut . '.exe';
 		}
@@ -334,19 +303,19 @@ Class is SpecBuild{
 		}
 
 		local String is compiler: paths:resolveCompiler(custom: customCompiler);
-		local String is resolvedIcon: if({ rawIcon != '' }, { paths:resolvePath(baseDir: configDir, relPath: rawIcon) }, { '' });
+		local String is resolvedIcon: if({ manifest:icon != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:icon) }, { '' });
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			args: args, resolvedSource: resolvedSource, output: targetOut,
-			configDir: configDir, sourceDirs: sourceDirs, flags: flags, winResObj: winResObj
+			configDir: configDir, sourceDirs: manifest:sourceDirs, flags: manifest:flags, winResObj: winResObj
 		);
 		local Int is exitCode: :compileTarget(
-			compiler: compiler, specArgs: specArgs, name: name, version: version,
+			compiler: compiler, specArgs: specArgs, name: manifest:name, version: manifest:version,
 			resolvedSource: resolvedSource, output: targetOut, winResObj: winResObj, verbose: verbose
 		);
 
 		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is bSec: ui:addToolSection(title: " Build · {{name}} v{{version}} ");
+		local CleoSection is bSec: ui:addToolSection(title: " Build · {{manifest:name}} v{{manifest:version}} ");
 		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . targetOut);
 		if { exitCode != 0 } then {
 			bSec:addLine(text: "Build failed (exit {{exitCode}})", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
@@ -354,28 +323,28 @@ Class is SpecBuild{
 			Process:exit(status: exitCode);
 		}
 		local String is bundleBlob: bundler:buildBundleBlob(
-			configDir: configDir, bundledCfg: bundledCfg, appName: name, appVersion: version,
-			appDescription: description, physicalPixelDimensions: physicalPixelDimensions, bSec: bSec
+			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appVersion: manifest:version,
+			appDescription: manifest:description, physicalPixelDimensions: manifest:physicalPixelDimensions, bSec: bSec
 		);
 		local String is bundleFmt: :resolveBundleFormat(cli: cli, command: command);
 		local Boolean is wantBundle: bundleFmt != '';
 
 		local String is builtAppBundle: '';
-		if { Process:osName() == 'macos' && (resolvedIcon != '' || category != '' || fileExtsCfg:length() > 0 || wantBundle) } then {
+		if { Process:osName() == 'macos' && (resolvedIcon != '' || manifest:category != '' || manifest:fileExtensions:length() > 0 || wantBundle) } then {
 			local String is appBundlePath: targetOut . '.app';
 			local Boolean is bundledApp: installer:packageMacosAppBundle(
-				bundlePath: appBundlePath, name: name, version: version, description: description,
-				cleanExe: targetOut, bundleBlob: bundleBlob, iconPath: resolvedIcon, fileExtsCfg: fileExtsCfg
+				bundlePath: appBundlePath, name: manifest:name, version: manifest:version, description: manifest:description,
+				cleanExe: targetOut, bundleBlob: bundleBlob, iconPath: resolvedIcon, fileExtsCfg: manifest:fileExtensions
 			);
 			if { bundledApp } then {
 				builtAppBundle: appBundlePath;
 				bSec:addLine(text: 'App bundle -> ' . appBundlePath, color: CleoColor:ansi(code: 250), rightText: 'APP');
 			}
 		}
-		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . name }, { targetOut });
+		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . manifest:name }, { targetOut });
 		bundler:appendBundleBlob(output: targetOut, blob: bundleBlob, bSec: bSec);
 		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
-			installer:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: name, ui: ui, bSec: bSec);
+			installer:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: manifest:name, ui: ui, bSec: bSec);
 		}
 		bSec:addLine(text: 'Build succeeded -> ' . targetOut, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
 		ui:render();
@@ -385,9 +354,9 @@ Class is SpecBuild{
 		}
 		if { command == 'install' } then {
 			installer:installApp(
-				name: name, version: version, description: description, output: targetOut,
+				name: manifest:name, version: manifest:version, description: manifest:description, output: targetOut,
 				cleanMacExe: cleanMacExe, bundleBlob: bundleBlob, iconPath: resolvedIcon,
-				category: category, fileExtsCfg: fileExtsCfg, defaultExtsCfg: defaultExtsCfg
+				category: manifest:category, fileExtsCfg: manifest:fileExtensions, defaultExtsCfg: manifest:defaultExtensions
 			);
 		}
 	}

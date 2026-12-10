@@ -6,14 +6,14 @@ Class is BuildPaths{
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'data', JsonError],
-		['base', 'data', as Json()],
-		['base', 'struct', [Array, Map]],
+		['base', 'data', [JsonError, JsonMapOptions, JsonMapper]],
+		['base', 'struct', Array],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
-		['base', 'sys', as Uri()]
+		['base', 'sys', as Uri()],
+		['specbuild', 'model', BuildManifest]
 	];
 
 	## Directory portion of a file path ('' when the path has no slash).
@@ -114,28 +114,30 @@ Class is BuildPaths{
 		return configPath;
 	}
 
-	## Parses the JSON build manifest at [configPath], exiting with status 1 on parse error.
-	Function of Map of Any is loadConfig(String is configPath){
+	## Deterministically deserializes the JSON build manifest at [configPath] into [BuildManifest],
+	## surfacing strict unknown-key warnings and exiting with status 1 on syntax or type errors.
+	Function of BuildManifest is loadManifest(String is configPath){
 		local String is rawText: fileRead(path: configPath, default: '');
-		local Result[Map of Any, JsonError] is cfgR: Json:parseMapResult(text: rawText);
-		local String is parseMsg: '';
-		local Map of Any is cfg: Map();
-		match cfgR when [
-			Result:Ok: local Function of Void(Map of Any is v){
-				cfg: v;
-			},
+		local BuildManifest is manifest: ();
+		local JsonMapOptions is opts: (
+			strict: true,
+			failOnStrictViolation: false,
+			onStrictViolation: local Function(String is _path, String is _key, String is msg){
+				Stderr:line("[specbuild] Warning ({{configPath}}): {{msg}}");
+			}
+		);
+		local Result[Boolean, JsonError] is res: JsonMapper():deserializeInto(text: rawText, target: manifest, options: opts);
+		local String is errMsg: '';
+		match res when [
+			Result:Ok: local Function of Void(Boolean is _ok){},
 			Result:Err: local Function of Void(SpecError of JsonError is e){
-				parseMsg: e:description;
+				errMsg: e:description;
 			}
 		]
-		if { parseMsg != '' } then {
-			Stderr:line("[specbuild] Error: Failed to parse {{configPath}}: {{parseMsg}}");
+		if { errMsg != '' } then {
+			Stderr:line("[specbuild] Error: Invalid manifest {{configPath}}: {{errMsg}}");
 			Process:exit(status: 1);
 		}
-		if { !rawText:trim():startsWith(prefix: '{') } then {
-			Stderr:line("[specbuild] Error: Configuration root in {{configPath}} must be a JSON object");
-			Process:exit(status: 1);
-		}
-		return cfg;
+		return manifest;
 	}
 }
