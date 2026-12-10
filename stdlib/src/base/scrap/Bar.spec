@@ -6,13 +6,16 @@ Class of Node is Bar{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
+		['base', 'suit', [AccessibleRole, InputEvent]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
 		['base', 'scrap', ParsedEvent]
 	];
 
 	String is leftText: '';
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
 	String is centerText: '';
 	String is rightText: '';
 	Boolean is drawTopBorder: false;

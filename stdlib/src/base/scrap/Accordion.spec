@@ -5,7 +5,7 @@ Class of Node is Accordion{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -14,6 +14,12 @@ Class of Node is Accordion{
 
 	String is title: 'Section';
 	Boolean is expanded: false;
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
+	## Returns the accordion's title (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ title != '' }, { title }, { tooltip }); }
 	Float is padPt: -1.0;
 	String is collapsedIconSvg: '';
 	String is expandedIconSvg: '';

@@ -8,12 +8,15 @@ Class of Node is TabContainer{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
-		['base', 'suit', [Material, MaterialEdge]],
+		['base', 'suit', [AccessibleRole, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis]],
 		['base', 'scrap', [TabEdge, TabBar]]
 	];
 
 	TabEdge is edge: TabEdge:TOP;
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
 	TabBar is tabBar: ();
 	Array of Node is pages: Array();
 	Int is selectedIndex: 0;

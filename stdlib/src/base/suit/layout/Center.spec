@@ -5,11 +5,24 @@ Class of Node is Center{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
 	];
 
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
 	## Initializes a new [Center] instance with [child].
-	replace Function is init(Node is child: ()){
+	replace Function is init(
+		Node is child: (),
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
+	){
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		addChild(child: child);
 	}
 

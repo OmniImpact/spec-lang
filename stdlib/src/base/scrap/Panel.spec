@@ -6,11 +6,15 @@ Class of Node is Panel{
 
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
 	Float is widthPt: 0.0;
 	Float is heightPt: 0.0;
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
 
 	## Initializes a new [Panel] instance with [child].
 	replace Function is init(

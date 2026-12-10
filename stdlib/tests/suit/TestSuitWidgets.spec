@@ -6,14 +6,15 @@ Class of SpecUnitTest is TestSuitWidgets{
 		['base', 'sys', as DateTime()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
 		['base', 'suit', [
 			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
 			SuitCanvas, InputEvent, KeyCode, KeyMod
 		]],
 		['base', 'fabric', [AnimKind, Color, ThemePreset, DrawContext, StrokeStyle]],
 		['base', 'suit', [FocusNav, Theme]],
-		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale, Column]],
-		['base', 'scrap', [Button, Label, Dialog, Switch, Slider, SelectDropdown, TabBar, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip]]
+		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale, Row, Column, Padding]],
+		['base', 'scrap', [Button, Label, Dialog, Panel, Section, Accordion, Switch, Slider, SelectDropdown, TabBar, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'suit', 'widgets'];
@@ -334,6 +335,61 @@ Class of SpecUnitTest is TestSuitWidgets{
 		Assert:areEqualString('Auto-save', accCb:accessibleLabel());
 		Assert:isTrue(accInp:accessibleRole() == AccessibleRole:TEXT_INPUT);
 		Assert:areEqualString('Search...', accInp:accessibleLabel());
+	}
+
+	Function is testContainerDisablePropagationRolesAndReactiveInit(){
+		local BoolEmitter is visEm: (initial: true);
+		local BoolEmitter is enEm: (initial: true);
+		local FloatEmitter is marEm: (initial: 6.0);
+		local Int is clicks: 0;
+		local Button is childBtn: (label: 'Go', onClick: local Function(){ clicks: clicks + 1; });
+		local Row is row: (children: Array([childBtn]), visible: visEm, enabled: enEm, marginPt: marEm);
+		local Panel is pnl: (child: row);
+		local Section is sec: (title: 'General');
+		local Accordion is acc: (title: 'Advanced');
+		local Padding is pad: (child: Label(text: 'Hi'), all: 4.0, visible: visEm);
+
+		# Container roles and title labels
+		Assert:isTrue(pnl:accessibleRole() == AccessibleRole:CONTAINER);
+		Assert:isTrue(row:accessibleRole() == AccessibleRole:CONTAINER);
+		Assert:isTrue(pad:accessibleRole() == AccessibleRole:CONTAINER);
+		Assert:isTrue(sec:accessibleRole() == AccessibleRole:CONTAINER);
+		Assert:areEqualString('General', sec:accessibleLabel());
+		Assert:isTrue(acc:accessibleRole() == AccessibleRole:CONTAINER);
+		Assert:areEqualString('Advanced', acc:accessibleLabel());
+
+		# Reactive margin and visibility on layout containers
+		local Size is sz1: row:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
+		row:arrange(bounds: Rect(x: 0, y: 0, width: sz1:width, height: sz1:height));
+		Assert:areEqualInt(6, row:getBounds():x);
+		marEm:emit(value: 12.0);
+		local Size is sz2: row:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
+		row:arrange(bounds: Rect(x: 0, y: 0, width: sz2:width, height: sz2:height));
+		Assert:areEqualInt(12, row:getBounds():x);
+
+		# Subtree disable propagation: clears child focus, blocks Tab and clicks
+		childBtn:setFocused(next: true);
+		Assert:isTrue(childBtn:isFocused());
+		enEm:emit(value: false);
+		Assert:isFalse(row:isEnabled());
+		Assert:isFalse(childBtn:isFocused());
+		Assert:isFalse(FocusNav:shared:stepTab(root: pnl, reverse: false));
+		Assert:isFalse(pnl:onEvent(ev: InputEvent:PointerButton(
+			button: 1, pressed: true, x: childBtn:bounds:x + 4, y: childBtn:bounds:y + 4
+		)));
+		Assert:areEqualInt(0, clicks);
+
+		# Re-enabling restores focusability
+		enEm:emit(value: true);
+		Assert:isTrue(FocusNav:shared:stepTab(root: pnl, reverse: false));
+		Assert:isTrue(childBtn:isFocused());
+
+		# Reactive visibility hides container and cleans up on dispose
+		visEm:emit(value: false);
+		Assert:isFalse(row:isVisible());
+		Assert:isFalse(pad:isVisible());
+		pnl:dispose();
+		pad:dispose();
 	}
 
 }

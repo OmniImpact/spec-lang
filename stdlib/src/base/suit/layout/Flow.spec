@@ -6,6 +6,8 @@ Class of Node is Flow{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis]]
 	];
 
@@ -13,16 +15,25 @@ Class of Node is Flow{
 	Float is mainGapPt: 6.0;
 	Float is crossGapPt: 6.0;
 
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
 	## Initializes a new [Flow] instance with [axis], [children].
 	replace Function is init(
 		Axis is axis: Axis:HORIZONTAL,
 		Array of Node is children: Array(),
 		Float is mainGapPt: 6.0,
-		Float is crossGapPt: 6.0
+		Float is crossGapPt: 6.0,
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
 	){
 		:axis: axis;
 		:mainGapPt: mainGapPt;
 		:crossGapPt: crossGapPt;
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		local Int is i: 0;
 		while { i < children:length() } {
 			addChild(child: children:get(index: i));

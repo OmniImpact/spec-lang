@@ -9,6 +9,7 @@ Class of Node is NavStack{
 		['base', 'struct', Array],
 		['base', 'signal', [SignalBag, TextEmitter]],
 		['base', 'sys', as Mem()],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, NavRoute]]
 	];
 
@@ -16,6 +17,9 @@ Class of Node is NavStack{
 	Array of NavRoute is routes: Array();
 	Array of String is history: Array();
 	local SignalBag is signalBag: ();
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
 
 	## Initializes a new [NavStack] instance with [route].
 	replace Function is init(

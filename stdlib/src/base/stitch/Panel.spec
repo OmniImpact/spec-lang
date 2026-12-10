@@ -17,7 +17,9 @@ Class of Panel is Panel{
 		Float | FloatEmitter is widthPt: 0.0,
 		Float | FloatEmitter is heightPt: 0.0,
 		Float | FloatEmitter is paddingPt: 8.0,
+		Float | FloatEmitter is marginPt: 0.0,
 		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
 		String | TextEmitter is tooltip: ''
 	){
 		(
@@ -26,7 +28,9 @@ Class of Panel is Panel{
 			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
 			StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ setPaddingPt(all: v); invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindMarginPt(prop: marginPt);
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
 		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

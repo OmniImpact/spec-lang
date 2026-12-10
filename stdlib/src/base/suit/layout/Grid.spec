@@ -6,6 +6,8 @@ Class of Node is Grid{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
 	];
 
@@ -15,12 +17,27 @@ Class of Node is Grid{
 	Boolean is fitColumns: false;
 	local Array of Int is cachedColWidths: Array();
 
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
 	## Initializes a new [Grid] instance with [children].
-	replace Function is init(Array of Node is children: Array(), Int is columns: 2, Float is colGapPt: 6.0, Float is rowGapPt: 6.0, Boolean is fitColumns: false){
+	replace Function is init(
+		Array of Node is children: Array(),
+		Int is columns: 2,
+		Float is colGapPt: 6.0,
+		Float is rowGapPt: 6.0,
+		Boolean is fitColumns: false,
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
+	){
 		:columns: if({ columns < 1 }, { 1 }, { columns });
 		:colGapPt: colGapPt;
 		:rowGapPt: rowGapPt;
 		:fitColumns: fitColumns;
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		local Int is i: 0;
 		while { i < children:length() } {
 			addChild(child: children:get(index: i));

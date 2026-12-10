@@ -8,6 +8,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Defer()],
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag]],
 		['base', 'suit', [
 			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
 			InputEvent, Theme, ThemeEffects, EffectConfig
@@ -55,6 +56,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	local Function is onInvalidate: local Function(){};
 	local Boolean is hasOnInvalidate: false;
 	local Boolean is inEnsureVisible: false;
+	local SignalBag is nodeSignals: ();
 
 	## Initializes a new [Node] instance.
 	replace Function is init(){
@@ -117,9 +119,10 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		local Int is _noop: 0;
 	}
 
-	## Recursively disposes this node and its descendants, clearing parent links and children.
+	## Recursively disposes this node and its descendants, clearing parent links, reactive bindings, and children.
 	Function is dispose(){
 		onDispose();
+		nodeSignals:clear();
 		local Int is i: 0;
 		while { i < children:length() } {
 			local Node is ch: children:get(index: i);
@@ -144,6 +147,69 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			padLeftPt: left;
 		}
 		markLayoutDirty();
+	}
+
+	## Binds static or reactive [prop] to [setVisible], tracking any subscription in this node's [SignalBag].
+	Function is bindVisible(Boolean | BoolEmitter is prop){
+		local Node is selfRef: :;
+		match prop when [
+			Boolean: local Function(Boolean is b){
+				visible: b;
+			},
+			BoolEmitter: local Function(BoolEmitter is em){
+				visible: em:current();
+				nodeSignals:track(
+					slot: 'visible',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Boolean is next){
+						selfRef:setVisible(next: next);
+						selfRef:invalidate();
+					})
+				);
+			}
+		]
+	}
+
+	## Binds static or reactive [prop] to [setEnabled], tracking any subscription in this node's [SignalBag].
+	Function is bindEnabled(Boolean | BoolEmitter is prop){
+		local Node is selfRef: :;
+		match prop when [
+			Boolean: local Function(Boolean is b){
+				enabled: b;
+			},
+			BoolEmitter: local Function(BoolEmitter is em){
+				enabled: em:current();
+				nodeSignals:track(
+					slot: 'enabled',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Boolean is next){
+						selfRef:setEnabled(next: next);
+					})
+				);
+			}
+		]
+	}
+
+	## Binds static or reactive [prop] to uniform outer margin via [setMarginPt].
+	Function is bindMarginPt(Float | FloatEmitter is prop){
+		local Node is selfRef: :;
+		match prop when [
+			Float: local Function(Float is v){
+				if { v > 0.0 } then { setMarginPt(all: v); }
+			},
+			FloatEmitter: local Function(FloatEmitter is em){
+				local Float is initV: em:current();
+				if { initV > 0.0 } then { setMarginPt(all: initV); }
+				nodeSignals:track(
+					slot: 'marginPt',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(Float is next){
+						selfRef:setMarginPt(all: if({ next > 0.0 }, { next }, { 0.0 }));
+						selfRef:invalidate();
+					})
+				);
+			}
+		]
 	}
 
 	## Sets uniform or per-side outer margin in points.
@@ -564,11 +630,23 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		]);
 	}
 
+	local Function of Boolean is isInteractiveInput(InputEvent is ev){
+		return match(on: ev, when: [
+			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is _x, Int is _y){ pressed },
+			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is _x, Int is _y){ true },
+			InputEvent:Key: local Function of Boolean(Int is _k, Boolean is _p, Int is _m){ true },
+			InputEvent:TextChar: local Function of Boolean(Int is _cp, Int is _m){ true },
+			else: { false }
+		]);
+	}
+
 	## Routes a unified [InputEvent] to children in reverse z-order, then [onHandleEvent].
 	## Pointer press events outside a clipping container's bounds are rejected while motion/release
 	## events still propagate so active drags and hover states terminate cleanly.
+	## Disabled containers reject interactive input (presses, keys, text) for their entire subtree.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if { !visible } then { return false; }
+		if { !enabled && isInteractiveInput(ev: ev) } then { return false; }
 		if { isClippedOutPress(ev: ev) } then { return false; }
 		local Int is i: children:length() - 1;
 		while { i >= 0 } {
@@ -584,14 +662,23 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		return false;
 	}
 
+	local Function is clearSubtreeFocus(){
+		if { isFocused() } then { setFocused(next: false); }
+		local Int is i: 0;
+		while { i < children:length() } {
+			children:get(index: i):clearSubtreeFocus();
+			i: i + 1;
+		}
+	}
+
 	## Returns `true` when this node accepts user interaction.
 	replace Function of Boolean is isEnabled(){ return enabled; }
 
-	## Enables or disables user interaction on this node.
+	## Enables or disables user interaction on this node and its subtree.
 	replace Function is setEnabled(Boolean is next){
 		if { enabled != next } then {
 			enabled: next;
-			if { !next && isFocused() } then { setFocused(next: false); }
+			if { !next } then { clearSubtreeFocus(); }
 			invalidate();
 		}
 	}
@@ -625,10 +712,10 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	## Updates keyboard tab-order priority.
 	replace Function is setFocusPriority(Int is priority){ focusPriority: priority; }
 
-	## Appends focusable descendants in tab order to [out].
+	## Appends focusable descendants in tab order to [out] (skipping hidden or disabled subtrees).
 	Function is collectFocusables(Array of Node is out){
-		if { !visible } then { return; }
-		if { canFocus() && enabled } then { out:add(item: :); }
+		if { !visible || !enabled } then { return; }
+		if { canFocus() } then { out:add(item: :); }
 		local Int is i: 0;
 		while { i < children:length() } {
 			children:get(index: i):collectFocusables(out: out);

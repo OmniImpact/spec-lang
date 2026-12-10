@@ -7,7 +7,7 @@ Class of Node is GridFlex{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'suit', [InputEvent, MouseButton, EffectConfig]],
+		['base', 'suit', [AccessibleRole, InputEvent, MouseButton, EffectConfig]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, GridFlexPanel]]
 	];
@@ -27,6 +27,9 @@ Class of Node is GridFlex{
 	local Array of Int is dividerLeftIdx: Array();
 	local Array of Int is dividerRightIdx: Array();
 	local SignalBag is signalBag: ();
+
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
 
 	## Initializes a new [GridFlex] instance with [axis], [panels].
 	replace Function is init(

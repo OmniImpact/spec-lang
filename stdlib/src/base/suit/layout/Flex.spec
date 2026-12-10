@@ -7,6 +7,8 @@ Class of Node is Flex{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align]]
 	];
 
@@ -15,18 +17,27 @@ Class of Node is Flex{
 	Float is gapPt: 0.0;
 	Array of Boolean is flexFlags: Array();
 
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
 	## Initializes a new [Flex] instance with [axis], [crossAlign], [children].
 	replace Function is init(
 		Axis is axis: Axis:VERTICAL,
 		Align is crossAlign: Align:STRETCH,
 		Array of Node is children: Array(),
 		Float is gapPt: 0.0,
-		Array of Boolean is flexFlags: Array()
+		Array of Boolean is flexFlags: Array(),
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
 	){
 		:axis: axis;
 		:crossAlign: crossAlign;
 		:gapPt: gapPt;
 		:flexFlags: Array();
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		local Int is i: 0;
 		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);

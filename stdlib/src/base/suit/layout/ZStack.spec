@@ -6,11 +6,24 @@ Class of Node is ZStack{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
+		['base', 'suit', AccessibleRole],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]]
 	];
 
+	## Returns the semantic accessibility role (`CONTAINER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
+
 	## Initializes a new [ZStack] instance with [children].
-	replace Function is init(Array of Node is children: Array()){
+	replace Function is init(
+		Array of Node is children: Array(),
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
+	){
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		local Int is i: 0;
 		while { i < children:length() } {
 			addChild(child: children:get(index: i));

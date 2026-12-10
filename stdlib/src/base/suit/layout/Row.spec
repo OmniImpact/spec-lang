@@ -6,6 +6,7 @@ Class of Flex is Row{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter]],
 		['base', 'suit', 'layout', [Node, Flex, Axis, Align]]
 	];
 
@@ -14,12 +15,18 @@ Class of Flex is Row{
 		Array of Node is children: Array(),
 		Float is gapPt: 0.0,
 		Array of Boolean is flexFlags: Array(),
-		Align is crossAlign: Align:CENTER
+		Align is crossAlign: Align:CENTER,
+		Boolean | BoolEmitter is visible: true,
+		Boolean | BoolEmitter is enabled: true,
+		Float | FloatEmitter is marginPt: 0.0
 	){
 		axis: Axis:HORIZONTAL;
 		:crossAlign: crossAlign;
 		:gapPt: gapPt;
 		:flexFlags: Array();
+		bindVisible(prop: visible);
+		bindEnabled(prop: enabled);
+		bindMarginPt(prop: marginPt);
 		local Int is i: 0;
 		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
