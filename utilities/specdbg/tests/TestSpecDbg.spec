@@ -199,6 +199,98 @@ Class of SpecUnitTest is TestSpecDbg{
 		coord:close();
 	}
 
+	## Cross-thread DAP & specdbg test: break inside an isolated anonymous TaskWorker on a worker thread,
+	## verify >= 2 active OS threads, inspect worker locals/stack, step in worker, then hit main-thread breakpoint.
+	Function is testDapCrossThreadWorkerBreakpointAndInspection(){
+		local String is targetSrc: 'utilities/specdbg/tests/ThreadedDebugTarget.spec';
+		local String is targetBin: '/tmp/specdbg_threaded_target';
+		local Int is rc: Process:execute(
+			command: 'bin/spec',
+			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
+		);
+		Assert:areEqualInt(0, rc);
+
+		local DapClient is client: ();
+		Assert:isTrue(client:start(gdbPath: 'gdb'));
+		Assert:isTrue(client:initialize());
+		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
+
+		# Line 27: `counter:add(delta: scaled);` inside anonymous TaskWorker:run() on worker thread
+		# Line 39: `Output:line(...)` on main thread after ThreadScope:open joins
+		local Array of Int is verified: client:setBreakpoints(file: targetSrc, lines: Array([27, 39]));
+		Assert:isTrue(verified:length() >= 2);
+		Assert:isTrue(client:configurationDone());
+
+		# 1. Stop inside worker thread
+		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 8000);
+		Assert:isTrue(stop1:stopped);
+		local Array of DapThread is tList: client:threads();
+		Assert:isTrue(tList:length() >= 2);
+
+		local Array of DapFrame is wFrames: client:stackTrace(threadId: stop1:threadId);
+		Assert:isTrue(wFrames:length() >= 1);
+		local DapFrame is wTop: wFrames:get(index: 0);
+		Assert:areEqualInt(27, wTop:line);
+
+		# Verify `scaled` local is visible (42) and no compiler internals leak
+		local Array of DapVariable is wVars: client:locals(frameId: wTop:id);
+		local Boolean is sawScaled: false;
+		local Boolean is sawInternal: false;
+		times wVars:length() { (Int is i)
+			local DapVariable is v: wVars:get(index: i);
+			if { v:name == 'scaled' && v:value == '42' } then { sawScaled: true; }
+			if { v:name:startsWith(prefix: '_') || v:name == 'rax' } then { sawInternal: true; }
+		}
+		Assert:isTrue(sawScaled);
+		Assert:isFalse(sawInternal);
+
+		# Step over one line inside worker thread -> line 28 (`logs:push(...)`)
+		Assert:isTrue(client:next(threadId: stop1:threadId));
+		local DapStopEvent is stop2: client:waitForStop(timeoutMs: 8000);
+		Assert:isTrue(stop2:stopped);
+		local Array of DapFrame is wFrames2: client:stackTrace(threadId: stop2:threadId);
+		Assert:isTrue(wFrames2:length() >= 1);
+		Assert:areEqualInt(28, wFrames2:get(index: 0):line);
+
+		# 2. Continue to main-thread breakpoint at line 39 after scope exit
+		Assert:isTrue(client:continueExec(threadId: stop2:threadId));
+		local DapStopEvent is stop3: client:waitForStop(timeoutMs: 8000);
+		Assert:isTrue(stop3:stopped);
+		local Array of DapFrame is mFrames: client:stackTrace(threadId: stop3:threadId);
+		Assert:isTrue(mFrames:length() >= 1);
+		local DapFrame is mTop: mFrames:get(index: 0);
+		Assert:areEqualInt(39, mTop:line);
+
+		# Verify cross-thread results propagated cleanly back to main thread (result=42, finalCount=52)
+		local Array of DapVariable is mVars: client:locals(frameId: mTop:id);
+		local Boolean is sawResult: false;
+		local Boolean is sawFinalCount: false;
+		times mVars:length() { (Int is i)
+			local DapVariable is v: mVars:get(index: i);
+			if { v:name == 'result' && v:value == '42' } then { sawResult: true; }
+			if { v:name == 'finalCount' && v:value == '52' } then { sawFinalCount: true; }
+		}
+		Assert:isTrue(sawResult);
+		Assert:isTrue(sawFinalCount);
+
+		Assert:isTrue(client:continueExec(threadId: stop3:threadId));
+		local DapStopEvent is done: client:waitForStop(timeoutMs: 8000);
+		Assert:isTrue(done:exited);
+		client:close();
+
+		# 3. Verify `bin/specdbg --batch` reports active threads, backtrace, and locals on the worker stop
+		local String is batchOut: runSpecDbg(args: Array([
+			'--batch', '--timeout', '8000',
+			'--break', "{{targetSrc}}:27",
+			'-e', 'threads',
+			'-e', 'bt 10',
+			'-e', 'locals',
+			targetBin
+		]));
+		Assert:isTrue(batchOut:contains(needle: '#0 '));
+		Assert:isTrue(batchOut:contains(needle: 'scaled'));
+	}
+
 	local Function of String is runSpecDbg(Array of String is args){
 		local ProcessPipe is p: ();
 		Assert:isTrue(p:spawn(command: 'bin/specdbg', args: args));
