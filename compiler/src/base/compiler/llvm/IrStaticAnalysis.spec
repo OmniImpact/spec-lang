@@ -1027,12 +1027,31 @@ Class is IrStaticAnalysis{
 			|| cnm == 'times' || cnm == 'range' || cnm == 'match' || cnm == 'branch';
 	}
 
+	local Function of String is resolveMethodRefRetKey(Expression is expr){
+		if { expr:methodRefIsCtor } then { return IrType:Ptr as String; }
+		if { !b:clsMap:has(key: expr:methodRefOwner) } then { return ''; }
+		local ClassInfo is cls: b:clsMap:get(key: expr:methodRefOwner, default: ClassInfo:EMPTY);
+		local Int is ov: 0;
+		local Int is mi: 0;
+		while { mi < cls:members:length() } {
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:name == expr:methodRefName } then {
+				if { ov == expr:methodRefOverload } then {
+					return b:irTypeForNode(t: m:memberType) as String;
+				}
+				ov++;
+			}
+			mi++;
+		}
+		return '';
+	}
+
 	local Function is recordMethodRefClosure(Expression is expr){
 		local String is mname: expr:methodRefName;
 		local String is ovSuf: if({ expr:methodRefOverload > 0 }, { "_{{(expr:methodRefOverload + 1)}}" }, { '' });
 		local String is ownerStruct: b:cStructName(qname: expr:methodRefOwner);
 		local Int is boundArity: if({ expr:methodRefBoundArity >= 0 }, { expr:methodRefBoundArity }, { 0 });
-		recordAllRetMaxArity(reqArity: boundArity);
+		local String is exactRet: resolveMethodRefRetKey(expr: expr);
 		local Int is cStart: closureFlatCalls:length();
 		if { expr:methodRefIsCtor } then {
 			closureFlatCalls:push(item: UnwindCallEdge:Direct(sym: "{{ownerStruct}}_init{{ovSuf}}"));
@@ -1043,11 +1062,19 @@ Class is IrStaticAnalysis{
 			}
 		}
 		local Int is cEnd: closureFlatCalls:length();
-		local [IrType] is allTys: [IrType:Void, IrType:I64, IrType:F64, IrType:I1, IrType:Ptr, IrType:I32, IrType:F32, IrType:I8];
-		times allTys:length() { (Int is ti)
-			closureSigs:add(item: "{{(allTys:get(index: ti) as String)}}:{{boundArity}}");
+		if { exactRet != '' } then {
+			recordClosureMaxArity(retKey: exactRet, reqArity: boundArity);
+			closureSigs:add(item: "{{exactRet}}:{{boundArity}}");
 			closureCallStarts:push(item: cStart);
 			closureCallEnds:push(item: cEnd);
+		} else {
+			recordAllRetMaxArity(reqArity: boundArity);
+			local [IrType] is allTys: [IrType:Void, IrType:I64, IrType:F64, IrType:I1, IrType:Ptr, IrType:I32, IrType:F32, IrType:I8];
+			times allTys:length() { (Int is ti)
+				closureSigs:add(item: "{{(allTys:get(index: ti) as String)}}:{{boundArity}}");
+				closureCallStarts:push(item: cStart);
+				closureCallEnds:push(item: cEnd);
+			}
 		}
 	}
 

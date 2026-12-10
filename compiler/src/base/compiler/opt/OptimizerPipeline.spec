@@ -8,7 +8,7 @@ Class is OptimizerPipeline{
 	merge [[String]] is using: [
 		['base', 'compiler', PluginOrder],
 		['base', 'compiler', 'opt', [
-			SpecOptimizer, ConstantFoldPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
+			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
 			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', IrModule],
@@ -25,6 +25,8 @@ Class is OptimizerPipeline{
 		local [SpecOptimizer] is defaults: [
 			foldPass,
 			DevirtPass(),
+			ConstFieldPass(),
+			ClosureSpecPass(),
 			ArcPeepholePass(),
 			ArcBorrowPass(passOrder: 19, passName: 'arc-borrow'),
 			PoolElisionPass(passOrder: 20, passName: 'pool-elision'),
