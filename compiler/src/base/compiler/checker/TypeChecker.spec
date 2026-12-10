@@ -1804,11 +1804,10 @@ Class is TypeChecker{
 		return ThreadingChecker(tc: :):containsThreadScopeType(t: t);
 	}
 
-	## True when the current class belongs to `base:sys:thread` or `base:sys:threadlegacy`.
+	## True when the current class belongs to `base:sys:thread`.
 	Function of Boolean is isInThreadPackage(){
 		local Array of String is segs: currentClassDef:namespaceSegments();
-		return namespaceEquals(segs: segs, want: Array(['base', 'sys', 'thread']))
-			|| namespaceEquals(segs: segs, want: Array(['base', 'sys', 'threadlegacy']));
+		return namespaceEquals(segs: segs, want: Array(['base', 'sys', 'thread']));
 	}
 
 	## Wraps [st] in `<<...>>` unless it is already inherently immutable (primitive, String/Str, simple enum, ReadOnly/Queue/Atomic).

@@ -29,7 +29,6 @@ Class is Loader{
 	local String is rootInputPath: '';
 	local [ClassInfo] is loadedClasses: [];
 	local Map of String is seenClassNames: Map();
-	local Map of String is seenBareNames: Map();
 	local [String] is parseErrors: [];
 	local ErrorText is errText: ();
 	local [String] is extraSourceDirs: [];
@@ -45,7 +44,6 @@ Class is Loader{
 		loadedFiles: Map();
 		loadedClasses: [];
 		seenClassNames: Map();
-		seenBareNames: Map();
 		parseErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
@@ -65,7 +63,6 @@ Class is Loader{
 		loadedFiles: Map();
 		loadedClasses: [];
 		seenClassNames: Map();
-		seenBareNames: Map();
 		parseErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
@@ -624,7 +621,6 @@ Class is Loader{
 		loadedFiles: Map();
 		loadedClasses: [];
 		seenClassNames: Map();
-		seenBareNames: Map();
 		parseErrors: [];
 
 		# The input path anchors the scan roots before any resolution.

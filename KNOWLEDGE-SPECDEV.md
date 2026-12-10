@@ -344,14 +344,10 @@ check, and emit the NEXT generation's sources. Consequences:
   and `SpecLanguageService` (`speclsp`/IDE).
   `utilities/speclint/tests/` (`TestSpeclint.spec`, `TestSpecLintFix.spec`,
   `TestWorkspaceIndexLintRules.spec`) is the rules' regression net.
-- **Loader constraint the split uncovered**: the loader dedupes
-  NON-floor classes by BARE name across namespaces (`seenBareNames` in
-  Loader's loadFile) — two same-named classes in different namespaces
-  cannot coexist as resolvable imports while both files sit in the
-  scan trees, and scan order decides which one loads. The compiler's
-  linter had to be deleted in the SAME landing that added
-  `utilities/speclint/`; a two-commit move/rename split is not
-  possible for same-named classes.
+- **Namespace-scoped class loading**: `Loader` deduplicates classes by
+  qualified name (`seenClasses` = `namespace:ClassName`), so same-named
+  classes in distinct namespaces (for example, during a package migration)
+  can coexist cleanly as long as each caller imports the desired namespace.
 
 ## 4b. When stuck
 
