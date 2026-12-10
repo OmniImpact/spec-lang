@@ -8,7 +8,7 @@ Class is TheoBind{
 
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'theo', Widget]
 	];
 
@@ -69,6 +69,22 @@ Class is TheoBind{
 				owner:trackBinding(slot: slot, emitter: em, collector: em:collect(onEmit: local Function(Float is next){
 					Conditional:if({ !owner:isMuted() }, {
 						onUpdate(next);
+					});
+				}));
+				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial `[String]` from [prop]; when [prop] is a [StringListEmitter],
+	## tracks [slot] on [owner] and invokes [onUpdate] with `[String]` on future emissions.
+	held Function of [String] is stringList(Widget is owner, [String] | StringListEmitter is prop, String is slot, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			List: local Function of [String]([String] is items){ return items; },
+			StringListEmitter: local Function of [String](StringListEmitter is em){
+				owner:trackBinding(slot: slot, emitter: em, collector: em:collect(onEmit: {
+					Conditional:if({ !owner:isMuted() }, {
+						onUpdate(em:current());
 					});
 				}));
 				return em:current();

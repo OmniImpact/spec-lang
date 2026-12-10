@@ -1,93 +1,65 @@
 #! Package theojack:coordinator:interfaces
-#! Interface contract driving [GameFrame].
+#! Interface contract driving [GameFrame] and [HandView].
 
-## Cohesive CIMV interface exposing Blackjack hands, scores, phase flags, and round/betting intents.
+## Cohesive CIMV interface exposing reactive Blackjack emitters, card hand queries, and round/betting intents.
 Interface is IGameCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['theojack', 'model', [Card, CardStyle]]
 	];
 
-	## Registers [handler] to be invoked whenever game state changes.
-	##
-	## @param handler: Zero-argument refresh callback.
-	Function is bindOnStateChanged(Function() is handler);
-
 	## Returns the active [CardStyle] for rendering cards.
-	##
-	## @return: Active [CardStyle].
 	Function of CardStyle is cardStyle();
 
 	## Returns the dealer's current cards.
-	##
-	## @return: List of dealer [Card]s.
 	Function of [Card] is dealerCards();
 
 	## Returns the player's current cards.
-	##
-	## @return: List of player [Card]s.
 	Function of [Card] is playerCards();
 
-	## Returns `true` during the betting phase before cards are dealt.
-	##
-	## @return: Betting-phase flag.
-	Function of Boolean is isBetting();
-
-	## Returns `true` when the round-over or match-over overlay should be visible.
-	##
-	## @return: Result-overlay flag.
-	Function of Boolean is isResultShown();
-
 	## Returns `true` while the dealer's hole card should remain face-down.
-	##
-	## @return: Hole-card hidden flag.
 	Function of Boolean is shouldHideDealerHole();
 
-	## Returns `true` when Double Down is permitted on the current hand.
-	##
-	## @return: Double-down availability flag.
-	Function of Boolean is canDouble();
+	## Monotonic revision emitter incremented whenever card hands or visibility change.
+	Function of IntEmitter is handVersion();
 
-	## Returns the formatted round counter (`Round X / Y`).
-	##
-	## @return: Round status string.
-	Function of String is roundText();
+	## Reactive flag: `true` during the betting phase before cards are dealt.
+	Function of BoolEmitter is betting();
 
-	## Returns the formatted bankroll string (`Bankroll: $N`).
-	##
-	## @return: Bankroll status string.
-	Function of String is bankrollText();
+	## Reactive flag: `true` during the player's turn after cards are dealt.
+	Function of BoolEmitter is playing();
 
-	## Returns the formatted current bet string (`Bet: $N`).
-	##
-	## @return: Bet status string.
-	Function of String is betText();
+	## Reactive flag: `true` when Double Down is permitted on the current hand.
+	Function of BoolEmitter is canDouble();
 
-	## Returns the dealer's score label (hidden while hole card is face-down).
-	##
-	## @return: Dealer score string.
-	Function of String is dealerScoreText();
+	## Reactive flag: `true` when the round-over or match-over overlay should be open.
+	Function of BoolEmitter is resultOpen();
 
-	## Returns the player's score label.
-	##
-	## @return: Player score string.
-	Function of String is playerScoreText();
+	## Reactive formatted round counter (`Round X / Y`).
+	Function of TextEmitter is roundText();
 
-	## Returns the title for the round/match result overlay.
-	##
-	## @return: Outcome title string.
-	Function of String is resultTitle();
+	## Reactive formatted bankroll string (`Bankroll: $N`).
+	Function of TextEmitter is bankrollText();
 
-	## Returns the body message for the round/match result overlay.
-	##
-	## @return: Outcome message string.
-	Function of String is resultMessage();
+	## Reactive formatted current bet string (`Bet: $N`).
+	Function of TextEmitter is betText();
 
-	## Returns the primary action button label on the result overlay.
-	##
-	## @return: Action label (`Next Round`, `See Results`, or `Play Again`).
-	Function of String is resultButtonLabel();
+	## Reactive dealer score label (hidden while hole card is face-down).
+	Function of TextEmitter is dealerScoreText();
+
+	## Reactive player score label.
+	Function of TextEmitter is playerScoreText();
+
+	## Reactive title for the round/match result overlay.
+	Function of TextEmitter is resultTitle();
+
+	## Reactive body message for the round/match result overlay.
+	Function of TextEmitter is resultMessage();
+
+	## Reactive primary action button label on the result overlay.
+	Function of TextEmitter is resultButtonLabel();
 
 	## Decreases the current bet by one step ($10).
 	Function is betDown();

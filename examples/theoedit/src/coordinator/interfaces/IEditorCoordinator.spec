@@ -6,7 +6,7 @@ Interface is IEditorCoordinator{
 	replace [String] is namespace: ['theoedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [EnumEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter]],
 		['theoedit', 'util', EditorFocus]
 	];
 
@@ -39,6 +39,11 @@ Interface is IEditorCoordinator{
 	##
 	## @return: Focus [EnumEmitter].
 	Function of EnumEmitter of EditorFocus is focus();
+
+	## Returns the reactive message banner visibility emitter.
+	##
+	## @return: Message banner [BoolEmitter].
+	Function of BoolEmitter is messageVisible();
 
 	## Returns `true` when an unsaved-changes confirmation prompt is visible.
 	##

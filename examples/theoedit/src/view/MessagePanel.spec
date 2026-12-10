@@ -1,13 +1,13 @@
 #! Package theoedit:view
 #! Dynamic message/prompt panel shown between the editor and bottom action bar.
 
-## Pure prompt banner binding [messageText] and Save / Discard / Cancel callbacks.
+## Pure prompt banner binding [messageText], reactive [visible], and Save / Discard / Cancel callbacks.
 Class of Frame is MessagePanel{
 	replace [String] is namespace: ['theoedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'signal', TextEmitter],
-		['base', 'theo', [Frame, Widget, FocusTarget, KeyEvent, Panel, Row, Spacer, TextLine, Button]],
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'theo', [Frame, Widget, TheoBind, FocusTarget, KeyEvent, Panel, Row, Spacer, TextLine, Button]],
 		['theoedit', 'util', EditorStrings]
 	];
 
@@ -19,10 +19,30 @@ Class of Frame is MessagePanel{
 	Function() is onDiscard: {};
 	Function() is onCancel: {};
 
+	## Initializes the message panel with reactive [visible] and action callbacks.
+	replace Function is init(
+		TextEmitter is messageText: (),
+		FocusTarget is saveFocus: (),
+		FocusTarget is discardFocus: (),
+		FocusTarget is cancelFocus: (),
+		Function() is onSave: {},
+		Function() is onDiscard: {},
+		Function() is onCancel: {},
+		Boolean | BoolEmitter is visible: true
+	){
+		:messageText: messageText;
+		:saveFocus: saveFocus;
+		:discardFocus: discardFocus;
+		:cancelFocus: cancelFocus;
+		:onSave: onSave;
+		:onDiscard: onDiscard;
+		:onCancel: onCancel;
+		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
+			setVisible(next: next);
+		});
+	}
+
 	## Cancels the active prompt when `Esc` is pressed on any prompt button.
-	##
-	## @param event: Incoming [KeyEvent].
-	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { (saveFocus:focused || discardFocus:focused || cancelFocus:focused) && event:isEsc() } then {
 			onCancel();
@@ -32,8 +52,6 @@ Class of Frame is MessagePanel{
 	}
 
 	## Builds the message/prompt banner panel.
-	##
-	## @return: Root [Widget].
 	replace Function of Widget is ui(){
 		Panel(
 			border: true,

@@ -1,7 +1,7 @@
 #! Package theojack:view
-#! Home screen for TheoJack: pure CIMV view bound to [IHomeCoordinator].
+#! Home screen for TheoJack: pure reactive CIMV view bound to [IHomeCoordinator].
 
-## Renders the home menu, rotating hero card, and About overlay via [IHomeCoordinator].
+## Renders the home menu, rotating hero card, and declarative About overlay via [IHomeCoordinator].
 Class of Frame is HomeFrame{
 	replace [String] is namespace: ['theojack', 'view'];
 
@@ -20,91 +20,24 @@ Class of Frame is HomeFrame{
 	FocusTarget is quitFocus: ();
 	FocusTarget is aboutCloseFocus: ();
 	CardView is heroCard: ();
-	Array of Overlay is aboutOverlays: Array();
-	Array of Button is aboutButtons: Array();
 
 	## Initializes the home screen with its hoisted [IHomeCoordinator] interface.
-	##
-	## @param coord: Home screen coordinator contract.
 	replace Function is init(IHomeCoordinator is coord){
 		:coord: coord;
 		heroCard: CardView(card: coord:heroCard(), style: coord:cardStyle():current());
 		coord:bindOnCardChanged(handler: heroCard:setCard);
-		coord:cardStyle():collect(onEmit: {
+		trackBinding(slot: 'cardStyle', emitter: coord:cardStyle(), collector: coord:cardStyle():collect(onEmit: {
 			heroCard:setStyle(next: coord:cardStyle():current());
-		});
-
-		local Overlay is aboutOv: (
-			closeOnEsc: true,
-			closeOnBackdrop: false,
-			onClose: coord:closeAbout,
-			content: Center(
-				child: Surface(
-					child: Panel(
-						border: true,
-						padX: 2,
-						padY: 1,
-						topTitle: HomeStrings:ABOUT_TITLE,
-						topTitleAlign: TitleAlign:CENTER,
-						child: Col(
-							gap: 1,
-							children: Array([
-								TextGraphic(graphic: HomeStrings:ABOUT_BODY),
-								Row(
-									children: Array([
-										Spacer(weight: 1.0),
-										Button(
-											label: HomeStrings:ABOUT_CLOSE,
-											shortcut: ShortcutKey:ctrl(key: 'c'),
-											width: 9,
-											focusTarget: aboutCloseFocus,
-											onClick: coord:closeAbout
-										),
-										Spacer(weight: 1.0)
-									])
-								)
-							])
-						)
-					)
-				)
-			)
-		);
-		aboutOverlays: Array([aboutOv]);
-		addOverlay(overlay: aboutOv);
-
-		coord:aboutOpen():collect(onEmit: syncAboutOverlay);
-	}
-
-	## Synchronizes the About overlay open/closed state with [coord:aboutOpen].
-	local Function is syncAboutOverlay(){
-		if { aboutOverlays:length() == 0 } then { return; }
-		local Overlay is ov: aboutOverlays:get(index: 0);
-		if { coord:aboutOpen():current() } then {
-			if { !ov:open } then {
-				local Widget is anchor: if({ aboutButtons:length() > 0 }, { aboutButtons:get(index: 0) }, { Widget() });
-				showOverlay(overlay: ov, anchor: anchor);
-			}
-		} else {
-			if { ov:open } then {
-				closeOverlay(overlay: ov);
-			}
-		}
+		}));
 	}
 
 	## Returns `true` when the About overlay is currently open.
-	##
-	## @return: About overlay open state.
 	Function of Boolean is isAboutOpen(){ coord:aboutOpen():current() }
 
 	## Advances the hero-card timer via [coord].
-	##
-	## @return: `true` if the hero card changed and needs a redraw.
 	replace Function of Boolean is onTick(){ coord:onTick() }
 
 	## Handles `Esc` and `q` key presses to quit from the home screen.
-	##
-	## @param event: Incoming key event.
-	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
 		if { event:isEsc() || (event:isChar() && event:key:toLower() == 'q') } then {
 			coord:quit();
@@ -113,19 +46,42 @@ Class of Frame is HomeFrame{
 		return false;
 	}
 
+	local Function of Widget is aboutDialog(){
+		return Center(
+			child: Surface(
+				child: Panel(
+					border: true,
+					padX: 2,
+					padY: 1,
+					topTitle: HomeStrings:ABOUT_TITLE,
+					topTitleAlign: TitleAlign:CENTER,
+					child: Col(
+						gap: 1,
+						children: Array([
+							TextGraphic(graphic: HomeStrings:ABOUT_BODY),
+							Row(
+								children: Array([
+									Spacer(weight: 1.0),
+									Button(
+										label: HomeStrings:ABOUT_CLOSE,
+										shortcut: ShortcutKey:ctrl(key: 'c'),
+										width: 9,
+										focusTarget: aboutCloseFocus,
+										onClick: coord:closeAbout
+									),
+									Spacer(weight: 1.0)
+								])
+							)
+						])
+					)
+				)
+			)
+		);
+	}
+
 	## Builds the home screen widget tree.
-	##
-	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
 		local Int is w: HomeStrings:CARD_WIDTH;
-		local Button is aboutBtn: (
-			label: HomeStrings:MENU_ABOUT,
-			shortcut: ShortcutKey:ctrl(key: 'a'),
-			width: w,
-			focusTarget: aboutFocus,
-			onClick: coord:openAbout
-		);
-		aboutButtons: Array([aboutBtn]);
 		Grid(
 			orientation: Orientation:VERTICAL,
 			panes: Array([
@@ -168,7 +124,13 @@ Class of Frame is HomeFrame{
 												focusTarget: optionsFocus,
 												onClick: coord:openOptions
 											),
-											aboutBtn
+											Button(
+												label: HomeStrings:MENU_ABOUT,
+												shortcut: ShortcutKey:ctrl(key: 'a'),
+												width: w,
+												focusTarget: aboutFocus,
+												onClick: coord:openAbout
+											)
 										])
 									)
 								])
@@ -193,6 +155,17 @@ Class of Frame is HomeFrame{
 								Spacer(weight: 1.0)
 							])
 						)
+					)
+				),
+				Grid:fixed(
+					size: 0,
+					child: Overlay(
+						open: coord:aboutOpen(),
+						closeOnEsc: true,
+						closeOnBackdrop: false,
+						restoreFocus: aboutFocus,
+						onClose: coord:closeAbout,
+						content: aboutDialog()
 					)
 				)
 			])

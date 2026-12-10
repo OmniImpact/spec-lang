@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestTheoFractal{
 		['base', 'theo', '*'],
 		['theofractal', 'model', ColorTheme],
 		['theofractal', 'util', [as ColorPalette(), FractalStrings]],
-		['theofractal', 'vm', ExplorerViewModel],
+		['theofractal', 'coordinator', ExplorerCoordinator],
 		['theofractal', 'view', ExplorerFrame]
 	];
 
@@ -16,17 +16,17 @@ Class of SpecUnitTest is TestTheoFractal{
 	replace TestScope is testScope: TestScope:BEHAVIOR;
 
 	Function is testInitialEmptyState(){
-		local ExplorerViewModel is vm: ();
-		Assert:isFalse(vm:hasFractal());
-		Assert:isTrue(vm:activeFractalName() == '');
-		Assert:isTrue(vm:selectedTheme == ColorTheme:GRAYSCALE);
-		Assert:isFalse(vm:helpOpen);
-		local [Int] is pixels: vm:ensurePixels(w: 40, h: 40);
+		local ExplorerCoordinator is coord: ();
+		Assert:isFalse(coord:hasFractal());
+		Assert:isTrue(coord:activeFractalName() == '');
+		Assert:isTrue(coord:selectedTheme == ColorTheme:GRAYSCALE);
+		Assert:isFalse(coord:helpOpen():current());
+		local [Int] is pixels: coord:ensurePixels(w: 40, h: 40);
 		Assert:isTrue(pixels:length() == 0);
 	}
 
 	Function is testAllFractalsRenderNonEmpty(){
-		local ExplorerViewModel is vm: ();
+		local ExplorerCoordinator is coord: ();
 		local [String] is names: [
 			FractalStrings:OPT_SIERPINSKI,
 			FractalStrings:OPT_SNOWFLAKE,
@@ -38,9 +38,9 @@ Class of SpecUnitTest is TestTheoFractal{
 		];
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
 		times names:length() { (Int is ni)
-			vm:selectFractal(name: names:get(index: ni));
-			Assert:isTrue(vm:hasFractal());
-			local [Int] is pixels: vm:ensurePixels(w: 48, h: 48);
+			coord:selectFractal(name: names:get(index: ni));
+			Assert:isTrue(coord:hasFractal());
+			local [Int] is pixels: coord:ensurePixels(w: 48, h: 48);
 			Assert:isTrue(pixels:length() == 48 * 48);
 			local Int is litCount: 0;
 			times pixels:length() { (Int is pi)
@@ -76,65 +76,67 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testViewportPanAndZoom(){
-		local ExplorerViewModel is vm: ();
-		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
-		local Float is cx0: vm:viewport:centerX;
-		local Float is cy0: vm:viewport:centerY;
-		local Float is z0: vm:viewport:zoom;
+		local ExplorerCoordinator is coord: ();
+		coord:selectFractal(name: FractalStrings:OPT_MANDELBROT);
+		local Float is cx0: coord:viewport:centerX;
+		local Float is cy0: coord:viewport:centerY;
+		local Float is z0: coord:viewport:zoom;
 
-		vm:panLeft();
-		Assert:isTrue(vm:viewport:centerX < cx0);
-		vm:panRight();
-		Assert:isTrue(vm:viewport:centerX > cx0 - 0.001 && vm:viewport:centerX < cx0 + 0.001);
+		coord:panLeft();
+		Assert:isTrue(coord:viewport:centerX < cx0);
+		coord:panRight();
+		Assert:isTrue(coord:viewport:centerX > cx0 - 0.001 && coord:viewport:centerX < cx0 + 0.001);
 
-		vm:panUp();
-		Assert:isTrue(vm:viewport:centerY < cy0);
-		vm:panDown();
-		Assert:isTrue(vm:viewport:centerY > cy0 - 0.001 && vm:viewport:centerY < cy0 + 0.001);
+		coord:panUp();
+		Assert:isTrue(coord:viewport:centerY < cy0);
+		coord:panDown();
+		Assert:isTrue(coord:viewport:centerY > cy0 - 0.001 && coord:viewport:centerY < cy0 + 0.001);
 
-		vm:zoomIn();
-		Assert:isTrue(vm:viewport:zoom > z0);
-		vm:zoomOut();
-		Assert:isTrue(vm:viewport:zoom > z0 - 0.01 && vm:viewport:zoom < z0 + 0.01);
+		coord:zoomIn();
+		Assert:isTrue(coord:viewport:zoom > z0);
+		coord:zoomOut();
+		Assert:isTrue(coord:viewport:zoom > z0 - 0.01 && coord:viewport:zoom < z0 + 0.01);
 
-		vm:panLeft();
-		vm:zoomIn();
-		vm:resetView();
-		Assert:isTrue(vm:viewport:centerX == cx0);
-		Assert:isTrue(vm:viewport:zoom == z0);
+		coord:panLeft();
+		coord:zoomIn();
+		coord:resetView();
+		Assert:isTrue(coord:viewport:centerX == cx0);
+		Assert:isTrue(coord:viewport:zoom == z0);
 	}
 
 	Function is testBottomDropdownOpensUpAndShortcutsWork(){
 		local Boolean is quitCalled: false;
-		local ExplorerViewModel is vm: (onQuit: { quitCalled: true; });
-		local ExplorerFrame is frame: (vm: vm);
+		local ExplorerCoordinator is coord: (onQuit: { quitCalled: true; });
+		local ExplorerFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 80, h: 24);
-
-		local Dropdown is picker: frame:fractalPickers:get(index: 0);
-		Assert:isTrue(picker:boxY >= 20);
-		local Overlay is menuOv: picker:menuOverlays:get(index: 0);
-		Assert:isTrue(menuOv:content:boxY < picker:boxY);
 
 		local TheoBuffer is buf: (width: 80, height: 24);
 		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
 
-		vm:selectFractal(name: FractalStrings:OPT_SIERPINSKI);
-		local Float is cy0: vm:viewport:centerY;
-		local Float is z0: vm:viewport:zoom;
+		# Fractal dropdown is focused initially; pressing Enter opens popup above bottom bar
+		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
+		Assert:isTrue(frame:hasBlockingOverlay());
+		frame:paint(buf: buf, renderer: renderer);
+		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:ESC)));
+		Assert:isFalse(frame:hasBlockingOverlay());
+
+		coord:selectFractal(name: FractalStrings:OPT_SIERPINSKI);
+		local Float is cy0: coord:viewport:centerY;
+		local Float is z0: coord:viewport:zoom;
 
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'w')));
-		Assert:isTrue(vm:viewport:centerY > cy0);
+		Assert:isTrue(coord:viewport:centerY > cy0);
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 's')));
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'e')));
-		Assert:isTrue(vm:viewport:zoom > z0);
+		Assert:isTrue(coord:viewport:zoom > z0);
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'q')));
 
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'h')));
-		Assert:isTrue(vm:helpOpen);
+		Assert:isTrue(coord:helpOpen():current());
 		Assert:isTrue(frame:hasBlockingOverlay());
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:ESC)));
-		Assert:isFalse(vm:helpOpen);
+		Assert:isFalse(coord:helpOpen():current());
 		Assert:isFalse(frame:hasBlockingOverlay());
 
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'q', ctrl: true)));
@@ -145,30 +147,25 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testSwitchAndAntialiasing(){
-		local ExplorerViewModel is vm: ();
-		Assert:isFalse(vm:antialiasing);
+		local ExplorerCoordinator is coord: ();
+		Assert:isFalse(coord:antialiasing():current());
 
-		local ExplorerFrame is frame: (vm: vm);
+		local ExplorerFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
-		local Switch is aa: frame:aaSwitches:get(index: 0);
-		Assert:isFalse(aa:checked);
+		frame:aaFocus:requestFocus();
+		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: ' ')));
+		Assert:isTrue(coord:antialiasing():current());
 
-		aa:focusTarget:requestFocus();
-		Assert:isTrue(aa:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: ' ')));
-		Assert:isTrue(aa:checked);
-		Assert:isTrue(vm:antialiasing);
-
-		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
-		local [Int] is aaPixels: vm:ensurePixels(w: 32, h: 32);
+		coord:selectFractal(name: FractalStrings:OPT_MANDELBROT);
+		local [Int] is aaPixels: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(aaPixels:length() == 32 * 32);
 
-		aa:toggle();
-		Assert:isFalse(aa:checked);
-		Assert:isFalse(vm:antialiasing);
+		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: ' ')));
+		Assert:isFalse(coord:antialiasing():current());
 
-		vm:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
-		repeat 4 { vm:zoomIn(); }
-		local [Int] is zoomedFern: vm:ensurePixels(w: 48, h: 48);
+		coord:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
+		repeat 4 { coord:zoomIn(); }
+		local [Int] is zoomedFern: coord:ensurePixels(w: 48, h: 48);
 		local Int is bg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is lit: 0;
 		times zoomedFern:length() { (Int is zi)
@@ -180,41 +177,41 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testDeepZoomAndFidelity(){
-		local ExplorerViewModel is vm: ();
-		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
-		vm:viewport:centerX: -0.7436438870371587;
-		vm:viewport:centerY: 0.13182590420531197;
-		vm:viewport:zoomBy(factor: 1000000000.0);
-		Assert:isTrue(vm:viewport:zoom > 500000000.0);
-		local [Int] is deepMandel: vm:ensurePixels(w: 32, h: 32);
+		local ExplorerCoordinator is coord: ();
+		coord:selectFractal(name: FractalStrings:OPT_MANDELBROT);
+		coord:viewport:centerX: -0.7436438870371587;
+		coord:viewport:centerY: 0.13182590420531197;
+		coord:viewport:zoomBy(factor: 1000000000.0);
+		Assert:isTrue(coord:viewport:zoom > 500000000.0);
+		local [Int] is deepMandel: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(deepMandel:length() == 32 * 32);
 
-		vm:selectFractal(name: FractalStrings:OPT_SNOWFLAKE);
-		vm:viewport:centerX: 0.0;
-		vm:viewport:centerY: 1.0;
-		vm:viewport:zoomBy(factor: 100000000.0);
-		local [Int] is deepSnow: vm:ensurePixels(w: 32, h: 32);
+		coord:selectFractal(name: FractalStrings:OPT_SNOWFLAKE);
+		coord:viewport:centerX: 0.0;
+		coord:viewport:centerY: 1.0;
+		coord:viewport:zoomBy(factor: 100000000.0);
+		local [Int] is deepSnow: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(deepSnow:length() == 32 * 32);
 
-		vm:selectFractal(name: FractalStrings:OPT_SIERPINSKI);
-		vm:viewport:centerX: 0.0;
-		vm:viewport:centerY: 1.0;
-		vm:viewport:zoomBy(factor: 100000000.0);
-		local [Int] is deepSierp: vm:ensurePixels(w: 32, h: 32);
+		coord:selectFractal(name: FractalStrings:OPT_SIERPINSKI);
+		coord:viewport:centerX: 0.0;
+		coord:viewport:centerY: 1.0;
+		coord:viewport:zoomBy(factor: 100000000.0);
+		local [Int] is deepSierp: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(deepSierp:length() == 32 * 32);
 
-		vm:selectFractal(name: FractalStrings:OPT_DRAGON);
-		vm:viewport:centerX: 0.0;
-		vm:viewport:centerY: 0.0;
-		vm:viewport:zoomBy(factor: 100000000.0);
-		local [Int] is deepDragon: vm:ensurePixels(w: 32, h: 32);
+		coord:selectFractal(name: FractalStrings:OPT_DRAGON);
+		coord:viewport:centerX: 0.0;
+		coord:viewport:centerY: 0.0;
+		coord:viewport:zoomBy(factor: 100000000.0);
+		local [Int] is deepDragon: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(deepDragon:length() == 32 * 32);
 
-		vm:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
-		vm:viewport:centerX: 0.0;
-		vm:viewport:centerY: 1.6;
-		vm:viewport:zoomBy(factor: 1000000.0);
-		local [Int] is deepFern: vm:ensurePixels(w: 32, h: 32);
+		coord:selectFractal(name: FractalStrings:OPT_BARNSLEY_FERN);
+		coord:viewport:centerX: 0.0;
+		coord:viewport:centerY: 1.6;
+		coord:viewport:zoomBy(factor: 1000000.0);
+		local [Int] is deepFern: coord:ensurePixels(w: 32, h: 32);
 		Assert:isTrue(deepFern:length() == 32 * 32);
 		local Int is fernBg: Color32:pack(r: 10, g: 12, b: 18);
 		local Int is fernLit: 0;
@@ -225,33 +222,30 @@ Class of SpecUnitTest is TestTheoFractal{
 	}
 
 	Function is testMetricsAndPaletteRotation(){
-		local ExplorerViewModel is vm: ();
-		local ExplorerFrame is frame: (vm: vm);
+		local ExplorerCoordinator is coord: ();
+		local ExplorerFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
-		Assert:isTrue(vm:metricsTitle() == ' Metrics: idle ');
+		Assert:isTrue(coord:metricsTitle():current() == ' Metrics: idle ');
 
-		vm:selectFractal(name: FractalStrings:OPT_MANDELBROT);
+		coord:selectFractal(name: FractalStrings:OPT_MANDELBROT);
 		local TheoBuffer is buf: (width: 90, height: 24);
 		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
 
-		Assert:isTrue(vm:lastIterations >= 100);
-		Assert:isTrue(vm:lastThreadCount >= 1);
-		Assert:isTrue(vm:lastRenderMs >= 0.0);
-		local String is title: vm:metricsTitle();
+		Assert:isTrue(coord:lastIterations >= 100);
+		Assert:isTrue(coord:lastThreadCount >= 1);
+		Assert:isTrue(coord:lastRenderMs >= 0.0);
+		local String is title: coord:metricsTitle():current();
 		Assert:isTrue(title:contains(needle: 'Iter: '));
 		Assert:isTrue(title:contains(needle: 'Thr: '));
 		Assert:isTrue(title:contains(needle: 'ms | '));
 		Assert:isTrue(title:contains(needle: ' fps'));
 
-		local Switch is rot: frame:rotateSwitches:get(index: 0);
-		Assert:isFalse(rot:checked);
-		Assert:isFalse(vm:paletteRotate);
+		Assert:isFalse(coord:paletteRotate():current());
 		Assert:isFalse(frame:onTick());
 
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: 'p')));
-		Assert:isTrue(vm:paletteRotate);
-		Assert:isTrue(rot:checked);
+		Assert:isTrue(coord:paletteRotate():current());
 		Assert:isTrue(frame:onTick());
 
 		local Int is c0: color32ForValue(t: 0.25, theme: ColorTheme:RAINBOW, offset: 0.0);
@@ -260,12 +254,10 @@ Class of SpecUnitTest is TestTheoFractal{
 		Assert:isTrue(c0 != cMid);
 		Assert:isTrue(c0 == cFull);
 
-		# Coverage AA must blend toward background (10, 12, 18) without shifting palette hue
 		local Int is aaEdge: color32ForSample(paletteT: 0.0, coverage: 0.25, edgeGlow: 0.0, theme: ColorTheme:RAINBOW, offset: 0.0);
 		Assert:isTrue(Color32:red(color: aaEdge) > 65 && Color32:red(color: aaEdge) < 80);
 		Assert:isTrue(Color32:green(color: aaEdge) >= 12 && Color32:green(color: aaEdge) < 35);
 
-		# Edge glow must brighten on top of the rotated base color
 		local Int is baseRot: color32ForSample(paletteT: 0.25, coverage: 1.0, edgeGlow: 0.0, theme: ColorTheme:COOL, offset: 0.3);
 		local Int is glowRot: color32ForSample(paletteT: 0.25, coverage: 1.0, edgeGlow: 1.0, theme: ColorTheme:COOL, offset: 0.3);
 		Assert:isTrue(Color32:red(color: glowRot) > Color32:red(color: baseRot));

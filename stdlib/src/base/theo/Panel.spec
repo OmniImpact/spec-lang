@@ -375,14 +375,57 @@ Class of Widget is Panel{
 	}
 
 	## Performs handle key ([event]), returning `true` on success.
-	replace Function of Boolean is handleKey(KeyEvent is event){ child:handleKey(event: event) }
+	replace Function of Boolean is handleKey(KeyEvent is event){
+		if { !visible || !child:visible } then { return false; }
+		return child:handleKey(event: event);
+	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
-	replace Function of Boolean is handleMouse(MouseEvent is event){ child:handleMouse(event: event) }
+	replace Function of Boolean is handleMouse(MouseEvent is event){
+		if { !visible || !child:visible } then { return false; }
+		return child:handleMouse(event: event);
+	}
 
 	## Executes collect focus with [targets], [owners].
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
+		if { !visible || !child:visible } then { return; }
 		child:collectFocus(targets: targets, owners: owners);
+	}
+
+	## Returns `true` when [child] has an open overlay.
+	replace Function of Boolean is hasOpenOverlay(){
+		if { !visible || !child:visible } then { return false; }
+		return child:hasOpenOverlay();
+	}
+
+	## Returns `true` when [child] has an active blocking overlay.
+	replace Function of Boolean is hasBlockingOverlay(){
+		if { !visible || !child:visible } then { return false; }
+		return child:hasBlockingOverlay();
+	}
+
+	## Paints any active overlays from [child].
+	replace Function is paintOverlay(TheoBuffer is buf, TheoRenderer is renderer, Int is screenW, Int is screenH){
+		if { !visible || !child:visible } then { return; }
+		child:paintOverlay(buf: buf, renderer: renderer, screenW: screenW, screenH: screenH);
+	}
+
+	## Routes [event] to active overlays in [child].
+	replace Function of Boolean is handleOverlayKey(KeyEvent is event){
+		if { !visible || !child:visible } then { return false; }
+		return child:handleOverlayKey(event: event);
+	}
+
+	## Routes [event] to active overlays in [child].
+	replace Function of Boolean is handleOverlayMouse(MouseEvent is event){
+		if { !visible || !child:visible } then { return false; }
+		return child:handleOverlayMouse(event: event);
+	}
+
+	## Collects focus targets from active overlays in [child].
+	replace Function is collectOverlayFocus(Array of FocusTarget is targets, Array of Widget is owners){
+		if { !visible || !child:visible } then { return; }
+		child:collectOverlayFocus(targets: targets, owners: owners);
 	}
 
 	## Releases native/retained resources owned by this instance.

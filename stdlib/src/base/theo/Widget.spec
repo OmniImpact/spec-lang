@@ -98,6 +98,28 @@ Class is Widget{
 		return;
 	}
 
+	## Returns `true` when this widget or a descendant has any open overlay (blocking or non-blocking).
+	Function of Boolean is hasOpenOverlay(){ hasBlockingOverlay() }
+
+	## Returns `true` when this widget or a descendant has an active blocking overlay.
+	Function of Boolean is hasBlockingOverlay(){ false }
+
+	## Paints any active floating overlays (popups, tooltips, modals) over the full screen.
+	Function is paintOverlay(TheoBuffer is buf, TheoRenderer is renderer, Int is screenW, Int is screenH){
+		return;
+	}
+
+	## Routes [event] to active overlays before normal widget dispatch.
+	Function of Boolean is handleOverlayKey(KeyEvent is event){ false }
+
+	## Routes [event] to active overlays before normal widget dispatch.
+	Function of Boolean is handleOverlayMouse(MouseEvent is event){ false }
+
+	## Collects focus targets from active blocking overlays.
+	Function is collectOverlayFocus(Array of FocusTarget is targets, Array of Widget is owners){
+		return;
+	}
+
 	## Executes track binding with [slot], [emitter], [collector].
 	Function is trackBinding(String is slot, Emitter is emitter, Collector is collector){
 		signalBag:track(slot: slot, emitter: emitter, collector: collector);

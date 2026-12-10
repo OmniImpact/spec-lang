@@ -9,7 +9,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'signal', [EnumEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter]],
 		['base', 'sys', FileError],
 		['theoedit', 'coordinator', FileManagerCoordinator],
 		['theoedit', 'coordinator', 'interfaces', [IEditorCoordinator, IFileManagerCoordinator]],
@@ -30,7 +30,6 @@ Class of IEditorCoordinator is EditorCoordinator{
 	Function() is onQuit: {};
 	Function(IFileManagerCoordinator) is onPushFileManager: local Function(IFileManagerCoordinator is fmCoord){};
 	Function() is onPopFileManager: {};
-	Function() is onRebuild: {};
 
 	EnumEmitter of EditorFocus is focusEmitter: (initial: EditorFocus:EDITOR);
 	EnumEmitter of EditorFocus is hoverEmitter: (initial: EditorFocus:NONE);
@@ -40,6 +39,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 	TextEmitter is contentEmitter: (initial: '');
 	TextEmitter is statusEmitter: (initial: EditorStrings:STATUS_DEFAULT);
 	TextEmitter is messageTextEmitter: (initial: '');
+	BoolEmitter is messageVisibleEmitter: (initial: false);
 
 	## Initializes the editor coordinator and loads [filePath] when non-empty.
 	##
@@ -49,22 +49,19 @@ Class of IEditorCoordinator is EditorCoordinator{
 		load();
 	}
 
-	## Registers navigation and view-rebuild callbacks.
+	## Registers navigation callbacks.
 	##
 	## @param onQuit: Callback invoked to exit the application.
 	## @param onPushFileManager: Callback invoked to push a [FileManagerFrame] for [IFileManagerCoordinator].
 	## @param onPopFileManager: Callback invoked to pop the active [FileManagerFrame].
-	## @param onRebuild: Callback invoked when the editor frame layout must rebuild.
 	Function is bindCallbacks(
 		Function() is onQuit,
 		Function(IFileManagerCoordinator) is onPushFileManager,
-		Function() is onPopFileManager,
-		Function() is onRebuild
+		Function() is onPopFileManager
 	){
 		:onQuit: onQuit;
 		:onPushFileManager: onPushFileManager;
 		:onPopFileManager: onPopFileManager;
-		:onRebuild: onRebuild;
 	}
 
 	## Returns the reactive document title emitter.
@@ -91,6 +88,11 @@ Class of IEditorCoordinator is EditorCoordinator{
 	##
 	## @return: Message [TextEmitter].
 	replace Function of TextEmitter is messageText(){ messageTextEmitter }
+
+	## Returns the reactive message banner visibility emitter.
+	##
+	## @return: Message banner [BoolEmitter].
+	replace Function of BoolEmitter is messageVisible(){ messageVisibleEmitter }
 
 	## Returns the reactive focus emitter for editor controls.
 	##
@@ -164,6 +166,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 		if { ok } then {
 			doc:markSaved(path: path);
 			messageMode: EditorMessageMode:NONE;
+			messageVisibleEmitter:emit(value: false);
 			syncFromDoc(emitContent: false);
 			statusEmitter:emit(value: EditorStrings:STATUS_SAVED);
 		} else {
@@ -267,7 +270,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 		if { doc:dirty } then {
 			messageMode: EditorMessageMode:CONFIRM_OPEN;
 			messageTextEmitter:emit(value: EditorStrings:PROMPT_UNSAVED_OPEN);
-			onRebuild();
+			messageVisibleEmitter:emit(value: true);
 			focusPromptSave();
 			return;
 		}
@@ -287,7 +290,6 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function is triggerQuit(){
 		if { doc:dirty } then {
 			showUnsavedPrompt();
-			onRebuild();
 			focusPromptSave();
 			return;
 		}
@@ -298,7 +300,6 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function is triggerPromptSave(){
 		local Boolean is opening: messageMode == EditorMessageMode:CONFIRM_OPEN;
 		clearMessage();
-		onRebuild();
 		if { doc:filePath == '' } then {
 			if { opening } then {
 				openAfterSave: true;
@@ -321,7 +322,6 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function is triggerPromptDiscard(){
 		if { messageMode == EditorMessageMode:CONFIRM_OPEN } then {
 			clearMessage();
-			onRebuild();
 			openFileDialog(mode: FileDialogMode:OPEN);
 			return;
 		}
@@ -331,7 +331,6 @@ Class of IEditorCoordinator is EditorCoordinator{
 	## Handles Cancel on the unsaved-changes prompt.
 	replace Function is triggerPromptCancel(){
 		clearMessage();
-		onRebuild();
 		focusEditor();
 	}
 
@@ -375,6 +374,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 	Function is showUnsavedPrompt(){
 		messageMode: EditorMessageMode:CONFIRM_QUIT;
 		messageTextEmitter:emit(value: EditorStrings:PROMPT_UNSAVED_QUIT);
+		messageVisibleEmitter:emit(value: true);
 	}
 
 	## Clears any active confirmation banner and pending flags.
@@ -383,6 +383,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 		quitAfterSave: false;
 		openAfterSave: false;
 		messageTextEmitter:emit(value: '');
+		messageVisibleEmitter:emit(value: false);
 	}
 
 	## Returns `true` when an unsaved-changes confirmation prompt is visible.

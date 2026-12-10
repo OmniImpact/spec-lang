@@ -1,5 +1,5 @@
 #! Package theoedit:util
-#! File persistence utility used by ViewModels to read and write document text.
+#! File persistence utility used by coordinators to read and write document text.
 
 Class is FileStorage{
 	replace [String] is namespace: ['theoedit', 'util'];

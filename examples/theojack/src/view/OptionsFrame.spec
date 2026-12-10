@@ -61,7 +61,6 @@ Class of Frame is OptionsFrame{
 			children: Array([
 				TextLine(value: HomeStrings:OPTION_CARD_STYLE, bold: true, width: 16),
 				Dropdown(
-					host: :,
 					options: [
 						CardStyle:WIREFRAME:value(),
 						CardStyle:BLACK:value(),
@@ -118,7 +117,6 @@ Class of Frame is OptionsFrame{
 			children: Array([
 				TextLine(value: HomeStrings:OPTION_NUM_ROUNDS, bold: true, width: 16),
 				Dropdown(
-					host: :,
 					options: ['5', '10', '20', '50'],
 					selected: coord:selectedRounds():current() as String,
 					width: 15,

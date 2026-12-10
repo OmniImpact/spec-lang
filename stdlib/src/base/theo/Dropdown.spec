@@ -1,12 +1,14 @@
 #! Package base:theo
-#! Dropdown selector widget that opens a [ListView] menu inside a [Frame]-hosted [Overlay] anchored below itself.
+#! Dropdown selector widget that opens a floating [ListView] menu during the overlay pass,
+#! requiring no [Frame] host reference and creating no reference cycles.
 
 Class of Widget is Dropdown{
 	replace [String] is namespace: ['base', 'theo'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Widget, TheoBind, Frame, Overlay, Surface, Panel, ListView, TheoColor]],
-		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, TextEmitter]]
+		['base', 'sys', Conditional],
+		['base', 'theo', [Widget, TheoBind, Surface, Panel, ListView, TheoColor, TheoTheme, TheoBuffer, TheoRenderer, KeyEvent, MouseEvent, FocusTarget]],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	[String] is options: [];
@@ -15,8 +17,8 @@ Class of Widget is Dropdown{
 	FocusTarget is focusTarget: ();
 	Function is onSelect: local Function(String is _val){};
 	Boolean is hovered: false;
-	[Frame] is hostFrames: [];
-	[Overlay] is menuOverlays: [];
+	Boolean is menuOpen: false;
+	[Surface] is menuSurfaces: [];
 	[ListView] is menuLists: [];
 	local Function is syncSelectedOut: local Function(Int is _idx, String is _val){};
 
@@ -24,7 +26,6 @@ Class of Widget is Dropdown{
 		local Int is best: 10;
 		local Int is i: 0;
 		while { i < options:length() } {
-			# Panel border (2) + ListView "  " prefix (2) + trailing space (1) = 5
 			local Int is w: options:get(index: i):runeCount() + 5;
 			if { w > best } then { best: w; }
 			i: i + 1;
@@ -43,15 +44,40 @@ Class of Widget is Dropdown{
 		return best;
 	}
 
-	local Function is initCommon(
-		Frame is host,
-		Int | IntEmitter is selectedIdx,
-		String | TextEmitter is selected,
-		Int is width,
-		FocusTarget is focusTarget,
-		Function is onSelect,
-		Boolean | BoolEmitter is visible
+	local Function is positionMenu(Int is screenW, Int is screenH){
+		if { menuSurfaces:length() == 0 } then { return; }
+		local Int is menuW: computeMenuWidth(maxW: screenW);
+		if { boxW > menuW } then { menuW: boxW; }
+		local Int is menuH: options:length() + 2;
+		if { menuH < 3 } then { menuH: 3; }
+		local Int is mx: boxX;
+		local Int is my: boxY + boxH;
+		if { mx + menuW > screenW } then { mx: screenW - menuW; }
+		if { mx < 0 } then { mx: 0; }
+		if { my + menuH > screenH } then {
+			if { boxY - menuH >= 0 } then { my: boxY - menuH; } else { my: screenH - menuH; }
+		}
+		if { my < 0 } then { my: 0; }
+		menuSurfaces:get(index: 0):layout(x: mx, y: my, w: menuW, h: menuH);
+	}
+
+	## Initializes a new [Dropdown] with static or reactive [options], [selectedIdx], [selected], and [visible].
+	replace Function is init(
+		[String] | StringListEmitter is options: [],
+		Int | IntEmitter is selectedIdx: 0,
+		String | TextEmitter is selected: '',
+		Int is width: 0,
+		FocusTarget is focusTarget: (),
+		Function is onSelect: local Function(String is _val){},
+		Boolean | BoolEmitter is visible: true
 	){
+		:options: TheoBind:stringList(owner: :, prop: options, slot: 'options', onUpdate: local Function([String] is next){
+			:options: next;
+			if { menuLists:length() > 0 } then {
+				menuLists:get(index: 0):setItems(nextItems: next);
+			}
+			invalidate();
+		});
 		:selectedIdx: TheoBind:int(owner: :, prop: selectedIdx, slot: 'selectedIdx', onUpdate: local Function(Int is next){
 			:selectedIdx: next;
 			invalidate();
@@ -84,12 +110,12 @@ Class of Widget is Dropdown{
 		:focusTarget: focusTarget;
 		:onSelect: onSelect;
 		hovered: false;
-		hostFrames: [host];
+		menuOpen: false;
 
 		if { selName != '' } then {
 			local Int is si: 0;
-			while { si < options:length() } {
-				if { options:get(index: si) == selName } then {
+			while { si < :options:length() } {
+				if { :options:get(index: si) == selName } then {
 					:selectedIdx: si;
 				}
 				si: si + 1;
@@ -98,54 +124,31 @@ Class of Widget is Dropdown{
 
 		local FocusTarget is listFocus: (initial: true);
 		local ListView is lv: (
-			items: options,
+			items: :options,
 			focusTarget: listFocus,
 			onActivate: local Function(String is chosen){
 				selectByName(name: chosen);
 				closeMenu();
 			}
 		);
-		if { :selectedIdx >= 0 && :selectedIdx < options:length() } then {
+		if { :selectedIdx >= 0 && :selectedIdx < :options:length() } then {
 			lv:selectedIdx: :selectedIdx;
 		}
 		menuLists: [lv];
 
-		local Widget is box: Panel(
-			border: true,
-			padX: 0,
-			padY: 0,
-			child: lv
-		);
 		local Surface is surf: (
-			child: box
+			child: Panel(
+				border: true,
+				padX: 0,
+				padY: 0,
+				child: lv
+			)
 		);
-		local Overlay is ov: (
-			closeOnEsc: true,
-			closeOnBackdrop: true,
-			content: surf
-		);
-		menuOverlays: [ov];
-		host:addOverlay(overlay: ov);
-	}
-
-	## Initializes a new [Dropdown] instance with [host] and static [options] and static or reactive [selectedIdx], [selected], and [visible].
-	replace Function is init(
-		Frame is host,
-		[String] is options: [],
-		Int | IntEmitter is selectedIdx: 0,
-		String | TextEmitter is selected: '',
-		Int is width: 0,
-		FocusTarget is focusTarget: (),
-		Function is onSelect: local Function(String is _val){},
-		Boolean | BoolEmitter is visible: true
-	){
-		:options: options;
-		initCommon(host: host, selectedIdx: selectedIdx, selected: selected, width: width, focusTarget: focusTarget, onSelect: onSelect, visible: visible);
+		menuSurfaces: [surf];
 	}
 
 	## Creates a [Dropdown] bound to a reactive `ListEmitter of String` [options].
 	held Function of Dropdown is fromEmitter(
-		Frame is host,
 		ListEmitter of String is options,
 		Int | IntEmitter is selectedIdx: 0,
 		String | TextEmitter is selected: '',
@@ -155,7 +158,6 @@ Class of Widget is Dropdown{
 		Boolean | BoolEmitter is visible: true
 	){
 		local Dropdown is dd: (
-			host: host,
 			options: options:current(),
 			selectedIdx: selectedIdx,
 			selected: selected,
@@ -198,26 +200,43 @@ Class of Widget is Dropdown{
 		}
 	}
 
-	## Executes open menu.
+	## Opens the dropdown popup menu.
 	Function is openMenu(){
-		if { hostFrames:length() == 0 || menuOverlays:length() == 0 } then { return; }
-		local Overlay is ov: menuOverlays:get(index: 0);
+		if { menuOpen } then { return; }
+		menuOpen: true;
 		if { menuLists:length() > 0 } then {
-			menuLists:get(index: 0):selectedIdx: selectedIdx;
+			local ListView is lv: menuLists:get(index: 0);
+			lv:selectedIdx: selectedIdx;
+			lv:focusTarget:requestFocus();
 		}
-		hostFrames:get(index: 0):showOverlay(overlay: ov, anchor: :);
+		invalidate();
 	}
 
-	## Executes close menu.
+	## Closes the dropdown popup menu and restores focus to this dropdown.
 	Function is closeMenu(){
-		if { hostFrames:length() == 0 || menuOverlays:length() == 0 } then { return; }
-		hostFrames:get(index: 0):closeOverlay(overlay: menuOverlays:get(index: 0));
+		if { !menuOpen } then { return; }
+		menuOpen: false;
+		focusTarget:requestFocus();
+		invalidate();
 	}
 
-	## Returns `true` when is open.
-	Function of Boolean is isOpen(){
-		if { menuOverlays:length() == 0 } then { return false; }
-		return menuOverlays:get(index: 0):open;
+	## Returns `true` when the dropdown menu is open.
+	Function of Boolean is isOpen(){ menuOpen }
+
+	## Applies [theme] styling tokens to this node and its popup menu.
+	replace Function is applyTheme(TheoTheme is theme){
+		activeTheme: theme;
+		if { menuSurfaces:length() > 0 } then {
+			menuSurfaces:get(index: 0):applyTheme(theme: theme);
+		}
+	}
+
+	## Executes bind dirty with [cb].
+	replace Function is bindDirty(Function is cb){
+		dirtyListeners: Array([cb]);
+		if { menuSurfaces:length() > 0 } then {
+			menuSurfaces:get(index: 0):bindDirty(cb: cb);
+		}
 	}
 
 	## Computes/returns measure width (`Int`) from [maxW].
@@ -232,34 +251,16 @@ Class of Widget is Dropdown{
 		boxY: y;
 		boxW: w;
 		boxH: h;
-		if { menuOverlays:length() > 0 } then {
-			local Overlay is ov: menuOverlays:get(index: 0);
-			local Int is menuW: computeMenuWidth(maxW: 80);
-			if { w > menuW } then { menuW: w; }
-			local Int is menuH: options:length() + 2;
-			if { menuH < 3 } then { menuH: 3; }
-			local Int is mx: x;
-			local Int is my: y + h;
-			local Int is hostW: if({ hostFrames:length() > 0 && hostFrames:get(index: 0):boxW > 0 }, { hostFrames:get(index: 0):boxW }, { 80 });
-			local Int is hostH: if({ hostFrames:length() > 0 && hostFrames:get(index: 0):boxH > 0 }, { hostFrames:get(index: 0):boxH }, { 24 });
-			if { mx + menuW > hostW } then { mx: hostW - menuW; }
-			if { mx < 0 } then { mx: 0; }
-			if { my + menuH > hostH } then {
-				if { y - menuH >= 0 } then { my: y - menuH; } else { my: hostH - menuH; }
-			}
-			if { my < 0 } then { my: 0; }
-			ov:content:layout(x: mx, y: my, w: menuW, h: menuH);
-		}
 	}
 
 	## Executes paint with [buf], [renderer].
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if { boxW <= 0 || boxH <= 0 } then { return; }
+		if { !visible || boxW <= 0 || boxH <= 0 } then { return; }
 		local Boolean is foc: focusTarget:focused;
 		local TheoColor is useFg: if({ foc }, { activeTheme:buttonFocusFg }, { if({ hovered }, { activeTheme:buttonHoverFg }, { activeTheme:buttonFg }) });
 		local TheoColor is useBg: if({ foc }, { activeTheme:buttonFocusBg }, { if({ hovered }, { activeTheme:buttonHoverBg }, { activeTheme:buttonBg }) });
 		local String is val: selectedValue();
-		local String is arrow: if({ isOpen() }, { '▲' }, { '▾' });
+		local String is arrow: if({ menuOpen }, { '▲' }, { '▾' });
 		local Int is innerW: boxW - 2;
 		if { innerW < 1 } then { innerW: 1; }
 		local Int is maxChars: if({ innerW > 2 }, { innerW - 2 }, { 0 });
@@ -271,6 +272,49 @@ Class of Widget is Dropdown{
 		if { boxW >= 2 } then {
 			buf:drawText(x: boxX + boxW - 2, y: boxY, text: arrow, fg: useFg, bg: useBg, bold: foc || hovered);
 		}
+	}
+
+	## Returns `true` when the popup menu is open and blocking input.
+	replace Function of Boolean is hasBlockingOverlay(){ menuOpen }
+
+	## Paints the popup menu during the overlay pass.
+	replace Function is paintOverlay(TheoBuffer is buf, TheoRenderer is renderer, Int is screenW, Int is screenH){
+		if { !menuOpen || menuSurfaces:length() == 0 } then { return; }
+		positionMenu(screenW: screenW, screenH: screenH);
+		menuSurfaces:get(index: 0):paint(buf: buf, renderer: renderer);
+	}
+
+	## Routes [event] to the open popup menu.
+	replace Function of Boolean is handleOverlayKey(KeyEvent is event){
+		if { !menuOpen || menuSurfaces:length() == 0 } then { return false; }
+		if { menuSurfaces:get(index: 0):handleKey(event: event) } then {
+			return true;
+		}
+		if { event:isEsc() } then {
+			closeMenu();
+			return true;
+		}
+		return true;
+	}
+
+	## Routes [event] to the open popup menu (closing on backdrop click).
+	replace Function of Boolean is handleOverlayMouse(MouseEvent is event){
+		if { !menuOpen || menuSurfaces:length() == 0 } then { return false; }
+		local Surface is surf: menuSurfaces:get(index: 0);
+		if { surf:handleMouse(event: event) } then {
+			return true;
+		}
+		if { event:isLeftPress() && !surf:containsPoint(x: event:x, y: event:y) } then {
+			closeMenu();
+			return true;
+		}
+		return true;
+	}
+
+	## Collects focus targets for the open popup menu.
+	replace Function is collectOverlayFocus(Array of FocusTarget is targets, Array of Widget is owners){
+		if { !menuOpen || menuSurfaces:length() == 0 } then { return; }
+		menuSurfaces:get(index: 0):collectFocus(targets: targets, owners: owners);
 	}
 
 	## Performs handle mouse ([event]), returning `true` on success.
@@ -308,11 +352,13 @@ Class of Widget is Dropdown{
 		owners:add(item: :);
 	}
 
-	## Detaches host-frame and menu-overlay references to break reference cycles on teardown.
-	Function is detach(){
+	## Releases bindings and popup resources.
+	replace Function is dispose(){
 		disposeBindings();
-		hostFrames: [];
-		menuOverlays: [];
+		if { menuSurfaces:length() > 0 } then {
+			menuSurfaces:get(index: 0):dispose();
+		}
+		menuSurfaces: [];
 		menuLists: [];
 		onSelect: local Function(String is _val){};
 	}

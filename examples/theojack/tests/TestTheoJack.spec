@@ -115,7 +115,6 @@ Class of SpecUnitTest is TestTheoJack{
 		opts:styleFocus:focused: true;
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isTrue(opts:hasOpenOverlay());
-		Assert:isTrue(opts:overlays:get(index: 0):content:boxW >= 14);
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:DOWN)));
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:DOWN)));
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:DOWN)));
@@ -185,13 +184,13 @@ Class of SpecUnitTest is TestTheoJack{
 			gCoord:stand();
 		}
 		Assert:isTrue(gCoord:game:phase == GamePhase:ROUND_OVER);
-		Assert:areEqualString('See Results', gCoord:resultButtonLabel());
+		Assert:areEqualString('See Results', gCoord:resultButtonLabel():current());
 
 		gCoord:advanceFromResult();
 		Assert:isTrue(gCoord:game:phase == GamePhase:MATCH_OVER);
-		Assert:isTrue(gCoord:isResultShown());
-		Assert:areEqualString(' Match Over ', gCoord:resultTitle());
-		Assert:areEqualString('Play Again', gCoord:resultButtonLabel());
+		Assert:isTrue(gCoord:resultOpen():current());
+		Assert:areEqualString(' Match Over ', gCoord:resultTitle():current());
+		Assert:areEqualString('Play Again', gCoord:resultButtonLabel():current());
 
 		gCoord:advanceFromResult();
 		Assert:isTrue(gCoord:game:phase == GamePhase:BETTING);

@@ -22,8 +22,7 @@ Class of SpecUnitTest is TestTheoEditor{
 			onPushFileManager: local Function(IFileManagerCoordinator is fmCoord){
 				scr:push(frame: FileManagerFrame(coord: fmCoord));
 			},
-			onPopFileManager: scr:pop,
-			onRebuild: frame:rebuild
+			onPopFileManager: scr:pop
 		);
 	}
 

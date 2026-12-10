@@ -1,11 +1,12 @@
 #! Package theosynth:coordinator
 #! Coordinator managing the 3-octave white-key letter-row map, Play Mode, key-down/up state, and polyphonic audio.
 
-## Implements [ISynthCoordinator] to drive [SynthFrame] and [PianoBoard].
+## Implements [ISynthCoordinator] with unidirectional reactive emitters and zero View references.
 Class of ISynthCoordinator is SynthCoordinator{
 	replace [String] is namespace: ['theosynth', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', 'thread', ThreadScope],
 		['theosynth', 'coordinator', 'interfaces', ISynthCoordinator],
@@ -23,20 +24,18 @@ Class of ISynthCoordinator is SynthCoordinator{
 	Int is lastPlayedIdx: -1;
 	Boolean is playMode: true;
 	Boolean is seenKittyRelease: false;
-	Boolean is aboutOpen: false;
 	Boolean is audioEnabled: true;
 
-	Function() is onStateChanged: {};
-	Function() is onPlayModeChanged: {};
-	Function() is onAboutChanged: {};
 	Function() is onQuit: {};
+
+	local IntEmitter is stateVersionEm: (initial: 0);
+	local BoolEmitter is playModeFocusedEm: (initial: true);
+	local BoolEmitter is controlsFocusedEm: (initial: false);
+	local BoolEmitter is aboutOpenEm: (initial: false);
 
 	SynthEngine is engine: ();
 
 	## Initializes the coordinator with [onQuit] callback and [audioEnabled] flag.
-	##
-	## @param onQuit: Callback invoked when quitting the application.
-	## @param audioEnabled: When `true`, starts and drives the [SynthEngine] audio thread.
 	replace Function is init(Function() is onQuit: {}, Boolean is audioEnabled: true){
 		:onQuit: onQuit;
 		:audioEnabled: audioEnabled;
@@ -44,39 +43,21 @@ Class of ISynthCoordinator is SynthCoordinator{
 	}
 
 	## Starts the background audio mixer thread on [scope] when [audioEnabled] is `true`.
-	##
-	## @param scope: Active [ThreadScope] hosting the audio worker.
 	Function is startAudio(ThreadScope is scope){
 		if { audioEnabled } then {
 			engine:startAudio(scope: scope);
 		}
 	}
 
-	## Registers UI refresh callbacks invoked when synth state, play mode, or About state changes.
-	##
-	## @param onStateChanged: Callback invoked on any key/instrument/mode update.
-	## @param onPlayModeChanged: Callback invoked when Play Mode vs. Controls focus changes.
-	## @param onAboutChanged: Callback invoked when the About overlay opens or closes.
-	replace Function is bindCallbacks(Function() is onStateChanged, Function() is onPlayModeChanged, Function() is onAboutChanged){
-		:onStateChanged: onStateChanged;
-		:onPlayModeChanged: onPlayModeChanged;
-		:onAboutChanged: onAboutChanged;
+	replace Function of IntEmitter is stateVersion(){ stateVersionEm }
+	replace Function of BoolEmitter is playModeFocused(){ playModeFocusedEm }
+	replace Function of BoolEmitter is controlsFocused(){ controlsFocusedEm }
+	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEm }
+
+	local Function is notifyStateChanged(){
+		stateVersionEm:emit(value: stateVersionEm:current() + 1);
 	}
 
-	## Clears UI callback bindings to break the coordinator/frame reference cycle.
-	replace Function is unbind(){
-		onStateChanged: {};
-		onPlayModeChanged: {};
-		onAboutChanged: {};
-		onQuit: {};
-	}
-
-	## Populates one 7-key octave row into [keyList] and [keyIndexByChar].
-	##
-	## @param row: Zero-based row index (`0..2`).
-	## @param baseMidi: MIDI note number for `C` of this octave.
-	## @param octStr: Octave display digit (`'5'`, `'4'`, `'3'`).
-	## @param chars: Seven keyboard characters mapped left-to-right.
 	local Function is buildOctave(Int is row, Int is baseMidi, String is octStr, [String] is chars){
 		local [String] is noteNames: ['C', 'D', 'E', 'F', 'G', 'A', 'B'];
 		local [Int] is offsets: [0, 2, 4, 5, 7, 9, 11];
@@ -99,7 +80,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 		}
 	}
 
-	## Builds all three octave rows (`Oct 5`, `Oct 4`, `Oct 3`).
 	local Function is buildKeyboard(){
 		keyList: Array();
 		keyIndexByChar: Map();
@@ -111,50 +91,30 @@ Class of ISynthCoordinator is SynthCoordinator{
 		buildOctave(row: 2, baseMidi: 48, octStr: '3', chars: ['z', 'x', 'c', 'v', 'b', 'n', 'm']);
 	}
 
-	## Returns all 21 piano keys across the 3 octave rows.
-	##
-	## @return: Array of [PianoKey] definitions.
 	replace Function of Array of PianoKey is keys(){ keyList }
 
-	## Returns `true` when key [idx] is currently active/illuminated.
-	##
-	## @param idx: Zero-based key index.
-	## @return: Active flag.
 	replace Function of Boolean is isKeyActive(Int is idx){
 		if { idx < 0 || idx >= activeTicks:length() } then { return false; }
 		return activeTicks:get(index: idx) > 0;
 	}
 
-	## Returns `true` when keyboard Play Mode is active.
-	##
-	## @return: Play Mode flag.
 	replace Function of Boolean is isPlayMode(){ playMode }
 
-	## Synchronizes [playMode] with [PianoBoard] focus.
-	##
-	## @param focused: Current focus state of [PianoBoard].
 	replace Function is syncFocusPlayMode(Boolean is focused){
 		if { playMode != focused } then {
 			playMode: focused;
 		}
 	}
 
-	## Returns `true` when the About overlay is currently open.
-	##
-	## @return: About overlay visibility flag.
-	replace Function of Boolean is isAboutOpen(){ aboutOpen }
-
-	## Sets Play Mode to [enabled], releasing held keys when leaving Play Mode.
-	##
-	## @param enabled: Target Play Mode state.
 	replace Function is setPlayMode(Boolean is enabled){
 		if { playMode == enabled } then { return; }
 		playMode: enabled;
 		if { !enabled } then {
 			releaseAllKeys();
 		}
-		onPlayModeChanged();
-		onStateChanged();
+		playModeFocusedEm:emit(value: enabled);
+		controlsFocusedEm:emit(value: !enabled);
+		notifyStateChanged();
 	}
 
 	## Toggles between Play Mode and bottom-bar Controls focus.
@@ -162,41 +122,25 @@ Class of ISynthCoordinator is SynthCoordinator{
 		setPlayMode(enabled: !playMode);
 	}
 
-	## Returns the display names of all registered synthesizer instruments.
-	##
-	## @return: List of instrument names.
 	replace Function of [String] is instrumentOptions(){ registry:optionNames() }
 
-	## Selects the active instrument by display [name].
-	##
-	## @param name: Instrument display name.
 	replace Function is selectInstrument(String is name){
 		local Instrument is inst: registry:findByName(name: name);
 		selectedWaveform: inst:waveform();
-		onStateChanged();
+		notifyStateChanged();
 	}
 
 	## Returns the display name of the currently selected waveform.
-	##
-	## @return: Active instrument name.
 	Function of String is selectedInstrumentName(){
 		return registry:findByWaveform(wave: selectedWaveform):name();
 	}
 
-	## Returns the status label for the last played note and active instrument.
-	##
-	## @return: Formatted note/instrument status string.
 	replace Function of String is lastNoteLabel(){
 		if { lastPlayedIdx < 0 || lastPlayedIdx >= keyList:length() } then { return 'Ready'; }
 		local PianoKey is k: keyList:get(index: lastPlayedIdx);
 		return "{{k:noteName}} ({{k:keyChar}}) · {{selectedInstrumentName()}}";
 	}
 
-	## Triggers a note on key press (or mouse click with short auto-release, or held until explicit release).
-	##
-	## @param idx: Zero-based key index.
-	## @param autoRelease: When `true`, schedules automatic note-off decay.
-	## @param holdUntilRelease: When `true`, holds until explicit [releaseKeyIndex].
 	replace Function is triggerKeyIndex(Int is idx, Boolean is autoRelease: true, Boolean is holdUntilRelease: false){
 		if { idx < 0 || idx >= keyList:length() } then { return; }
 		lastPlayedIdx: idx;
@@ -211,22 +155,19 @@ Class of ISynthCoordinator is SynthCoordinator{
 				fallbackTicks:set(index: idx, item: if({ seenKittyRelease }, { 0 }, { 10 }));
 			}
 		}
-		onStateChanged();
+		notifyStateChanged();
 		if { audioEnabled } then {
 			engine:noteOn(midi: keyList:get(index: idx):midi, wave: selectedWaveform);
 		}
 	}
 
-	## Releases a note immediately on key-up.
-	##
-	## @param idx: Zero-based key index.
 	replace Function is releaseKeyIndex(Int is idx){
 		if { idx < 0 || idx >= keyList:length() } then { return; }
 		if { heldFlags:get(index: idx) == 0 && activeTicks:get(index: idx) == 0 } then { return; }
 		heldFlags:set(index: idx, item: 0);
 		activeTicks:set(index: idx, item: 0);
 		fallbackTicks:set(index: idx, item: 0);
-		onStateChanged();
+		notifyStateChanged();
 		if { audioEnabled } then {
 			engine:noteOff(midi: keyList:get(index: idx):midi);
 		}
@@ -242,9 +183,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 	}
 
 	## Triggers a note by keyboard character [ch] with auto-release.
-	##
-	## @param ch: Lowercase key character.
-	## @return: `true` if [ch] maps to a piano key.
 	Function of Boolean is triggerChar(String is ch){
 		if { !keyIndexByChar:has(key: ch) } then { return false; }
 		local Int is idx: keyIndexByChar:get(key: ch, default: -1);
@@ -252,9 +190,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 		return true;
 	}
 
-	## Advances auto-release fallback timers by one tick; returns `true` if any key released.
-	##
-	## @return: `true` if a redraw is needed.
 	replace Function of Boolean is tickDecay(){
 		local Boolean is changed: false;
 		times fallbackTicks:length() { (Int is i)
@@ -275,34 +210,21 @@ Class of ISynthCoordinator is SynthCoordinator{
 		return changed;
 	}
 
-	## Opens the About overlay and notifies listeners.
 	replace Function is openAbout(){
-		if { aboutOpen } then { return; }
-		aboutOpen: true;
-		onAboutChanged();
+		if { aboutOpenEm:current() } then { return; }
+		aboutOpenEm:emit(value: true);
 	}
 
-	## Closes the About overlay and notifies listeners.
 	replace Function is closeAbout(){
-		if { !aboutOpen } then { return; }
-		aboutOpen: false;
-		onAboutChanged();
+		if { !aboutOpenEm:current() } then { return; }
+		aboutOpenEm:emit(value: false);
 	}
 
-	## Closes the audio engine and invokes [onQuit].
 	replace Function is quit(){
 		engine:close();
 		onQuit();
 	}
 
-	## Processes a keyboard event from [SynthFrame].
-	##
-	## @param key: Key character or name.
-	## @param ctrl: Whether Ctrl modifier is held.
-	## @param isPress: Whether event is a key press.
-	## @param isRepeat: Whether event is a key repeat.
-	## @param isRelease: Whether event is a key release.
-	## @return: `true` if the event was handled.
 	replace Function of Boolean is handleKeyAction(String is key, Boolean is ctrl, Boolean is isPress, Boolean is isRepeat, Boolean is isRelease){
 		if { ctrl && (key == 'q' || key == 'Q') } then {
 			if { isPress } then { quit(); }
@@ -325,7 +247,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 			return true;
 		}
 		if { isRepeat } then {
-			# Reject key-repeat while already in key-down state.
 			if { heldFlags:get(index: idx) == 1 } then {
 				if { !seenKittyRelease } then {
 					fallbackTicks:set(index: idx, item: 10);
@@ -336,7 +257,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 		}
 		if { isPress } then {
 			if { !seenKittyRelease && heldFlags:get(index: idx) == 1 } then {
-				# Non-Kitty OS key-repeat arrives as PRESS every ~30ms; sustain without re-plucking.
 				fallbackTicks:set(index: idx, item: 10);
 				return true;
 			}

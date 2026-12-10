@@ -29,7 +29,6 @@ Class is TheoSynth{
 				coord:startAudio(scope: scope);
 				app:run(screen: screen);
 				coord:engine:close();
-				frame:teardown();
 			},
 			onError: local Function of Boolean(SpecError is err){ false }
 		);

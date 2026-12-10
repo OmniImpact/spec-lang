@@ -1,5 +1,5 @@
 #! Package theoedit:util
-#! Pure string/path/title transformation utilities used by ViewModels.
+#! Pure string/path/title transformation utilities used by coordinators.
 
 Class is PathTransformer{
 	replace [String] is namespace: ['theoedit', 'util'];

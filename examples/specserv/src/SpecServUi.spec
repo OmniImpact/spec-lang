@@ -11,7 +11,7 @@ Class is SpecServUi{
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()],
-		['specserv', 'vm', SpecServViewModel],
+		['specserv', 'coordinator', SpecServCoordinator],
 		['specserv', 'view', SpecServFrame]
 	];
 
@@ -24,18 +24,17 @@ Class is SpecServUi{
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is _scope){
 				local TheoApp is app: (theme: TheoTheme());
-				local SpecServViewModel is vm: (
+				local SpecServCoordinator is coord: (
 					allowThreads: true,
 					configPath: cfgPath,
-					onQuit: { app:quit(); }
+					onQuit: app:quit
 				);
-				vm:logFilePath: logFilePath;
-				local SpecServFrame is frame: (vm: vm);
+				coord:logFilePath: logFilePath;
+				local SpecServFrame is frame: (coord: coord);
 				local TheoScreen is screen: (root: frame);
 				app:run(screen: screen);
-				vm:unbindHost();
-				if { !vm:attachedExternal } then {
-					vm:stopServers();
+				if { !coord:attachedExternal } then {
+					coord:stopServers();
 				}
 			}
 		);

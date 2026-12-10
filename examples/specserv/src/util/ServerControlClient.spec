@@ -1,8 +1,8 @@
-#! Package specserv:vm
+#! Package specserv:util
 #! Control-port TCP client and subprocess lifecycle manager for the SpecServ daemon.
 
 Class is ServerControlClient{
-	replace [String] is namespace: ['specserv', 'vm'];
+	replace [String] is namespace: ['specserv', 'util'];
 
 	merge [[String]] is using: [
 		['specserv', 'model', ServerConfig],

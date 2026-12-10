@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestSpecServ{
 		['base', 'sys', 'thread', ThreadScope],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', [HttpRequestParser, MimeTypes, SiteServer]],
-		['specserv', 'vm', SpecServViewModel],
+		['specserv', 'coordinator', SpecServCoordinator],
 		['specserv', 'view', SpecServFrame]
 	];
 
@@ -78,15 +78,16 @@ Class of SpecUnitTest is TestSpecServ{
 	}
 
 	Function is testTheoGuiFrameRenders(){
-		local SpecServViewModel is vm: (allowThreads: false, configPath: '/tmp/nonexistent_specserv.json');
-		local SpecServFrame is frame: (vm: vm);
+		local SpecServCoordinator is coord: (allowThreads: false, configPath: '/tmp/nonexistent_specserv.json');
+		local SpecServFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 100, h: 30);
 		local TheoBuffer is buf: (width: 100, height: 30);
 		local TheoRenderer is renderer: ();
 		frame:paint(buf: buf, renderer: renderer);
-		Assert:isTrue(vm:config:sites:length() >= 1);
-		vm:addSite(name: 'TestSite', directory: 'examples/helloworld', portText: '47399');
-		Assert:isTrue(vm:config:sites:length() >= 2);
+		Assert:isTrue(coord:config:sites:length() >= 1);
+		coord:addSite(name: 'TestSite', directory: 'examples/helloworld', portText: '47399');
+		Assert:isTrue(coord:config:sites:length() >= 2);
+		Assert:isTrue(coord:siteItems():current():length() >= 2);
 		frame:dispose();
 	}
 
@@ -163,24 +164,24 @@ Class of SpecUnitTest is TestSpecServ{
 		);
 	}
 
-	Function is testViewModelControlsSpecServProcess(){
+	Function is testCoordinatorControlsSpecServProcess(){
 		if { !fileExists(path: 'bin/specserv') } then { return; }
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is _scope){
-				local SpecServViewModel is vm: (allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
-				vm:config:sites: [] ;
-				vm:config:addDirectory(name: 'Docs', directory: 'examples/specserv/site', port: 47482, enabled: true);
-				vm:startServers();
-				Assert:isTrue(vm:serversRunning);
+				local SpecServCoordinator is coord: (allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
+				coord:config:sites: [] ;
+				coord:config:addDirectory(name: 'Docs', directory: 'examples/specserv/site', port: 47482, enabled: true);
+				coord:startServers();
+				Assert:isTrue(coord:serversRunning);
 
 				local Boolean is ready: false;
 				local Int is tries: 0;
 				while { !ready && tries < 60 } {
-					vm:pollLogs();
+					coord:pollLogs();
 					local Int is li: 0;
-					while { li < vm:logs:length() } {
-						if { vm:logs:get(index: li, default: ''):contains(needle: 'Serving ') } then {
+					while { li < coord:logs:length() } {
+						if { coord:logs:get(index: li, default: ''):contains(needle: 'Serving ') } then {
 							ready: true;
 						}
 						li++;
@@ -198,10 +199,10 @@ Class of SpecUnitTest is TestSpecServ{
 				local Boolean is sawReqLog: false;
 				local Int is ltries: 0;
 				while { !sawReqLog && ltries < 30 } {
-					vm:pollLogs();
+					coord:pollLogs();
 					local Int is lj: 0;
-					while { lj < vm:logs:length() } {
-						local String is entry: vm:logs:get(index: lj, default: '');
+					while { lj < coord:logs:length() } {
+						local String is entry: coord:logs:get(index: lj, default: '');
 						if { entry:contains(needle: ':47482 GET /index.html -> 200 (') } then {
 							sawReqLog: true;
 						}
@@ -213,12 +214,12 @@ Class of SpecUnitTest is TestSpecServ{
 					}
 				}
 				Assert:isTrue(sawReqLog);
-				Assert:isTrue(vm:control:memKb > 0);
-				Assert:isTrue(vm:control:reqLast60s >= 1);
-				Assert:isTrue(vm:logPanelTitle():contains(needle: 'req/s (1m)'));
+				Assert:isTrue(coord:control:memKb > 0);
+				Assert:isTrue(coord:control:reqLast60s >= 1);
+				Assert:isTrue(coord:logPanelTitle():current():contains(needle: 'req/s (1m)'));
 
-				vm:stopServers();
-				Assert:isFalse(vm:serversRunning);
+				coord:stopServers();
+				Assert:isFalse(coord:serversRunning);
 				fileRemove(path: '/tmp/nonexistent_vm_ctrl.json');
 			}
 		);

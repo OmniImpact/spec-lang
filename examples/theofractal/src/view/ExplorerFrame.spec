@@ -1,17 +1,18 @@
 #! Package theofractal:view
-#! Pure view frame bound to [ExplorerViewModel]: empty main canvas, bottom control bar, and Help overlay sync.
+#! Pure CIMV view frame bound to [IExplorerCoordinator]: fractal canvas, bottom control bar, and declarative Help overlay.
 
+## Renders the fractal canvas, bottom controls, and Help overlay via [IExplorerCoordinator].
 Class of Frame is ExplorerFrame{
 	replace [String] is namespace: ['theofractal', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
+		['theofractal', 'coordinator', 'interfaces', IExplorerCoordinator],
 		['theofractal', 'util', FractalStrings],
-		['theofractal', 'vm', ExplorerViewModel],
 		['theofractal', 'view', [FractalCanvas, HelpDialog]]
 	];
 
-	ExplorerViewModel is vm: ();
+	IExplorerCoordinator is coord;
 	FocusTarget is quitFocus: ();
 	FocusTarget is fractalFocus: (initial: true);
 	FocusTarget is themeFocus: ();
@@ -20,119 +21,31 @@ Class of Frame is ExplorerFrame{
 	FocusTarget is helpFocus: ();
 	FocusTarget is helpCloseFocus: (initial: true);
 
-	Array of Dropdown is fractalPickers: Array();
-	Array of Dropdown is themePickers: Array();
-	Array of Switch is aaSwitches: Array();
-	Array of Switch is rotateSwitches: Array();
-	Array of Button is helpButtons: Array();
-	Array of Panel is bottomPanels: Array();
-	Array of Overlay is helpOverlays: Array();
-
-	replace Function is init(ExplorerViewModel is vm: ()){
-		:vm: vm;
-		vm:onRenderChanged: {
-			syncRotateSwitch();
+	## Initializes the explorer frame with its hoisted [IExplorerCoordinator].
+	replace Function is init(IExplorerCoordinator is coord){
+		:coord: coord;
+		trackBinding(slot: 'renderVersion', emitter: coord:renderVersion(), collector: coord:renderVersion():collect(onEmit: {
 			invalidate();
-		};
-		vm:onHelpChanged: {
-			syncHelpOverlay();
-		};
-		vm:onMetricsChanged: {
-			syncMetricsTitle();
-		};
-		fractalPickers: Array([
-			Dropdown(
-				host: :,
-				options: vm:fractalOptions(),
-				selected: FractalStrings:OPT_SELECT_FRACTAL,
-				focusTarget: fractalFocus,
-				onSelect: local Function(String is chosen){
-					:vm:selectFractal(name: chosen);
-				}
-			)
-		]);
-		themePickers: Array([
-			Dropdown(
-				host: :,
-				options: FractalStrings:themeOptions(),
-				selected: FractalStrings:THEME_GRAYSCALE,
-				focusTarget: themeFocus,
-				onSelect: local Function(String is chosen){
-					:vm:selectTheme(name: chosen);
-				}
-			)
-		]);
-		aaSwitches: Array([
-			Switch(
-				label: FractalStrings:LABEL_ANTIALIASING,
-				checked: vm:antialiasing,
-				focusTarget: aaFocus,
-				onChange: local Function(Boolean is enabled){
-					:vm:setAntialiasing(enabled: enabled);
-				}
-			)
-		]);
-		rotateSwitches: Array([
-			Switch(
-				label: FractalStrings:LABEL_ROTATE,
-				checked: vm:paletteRotate,
-				focusTarget: rotateFocus,
-				onChange: local Function(Boolean is enabled){
-					:vm:setPaletteRotate(enabled: enabled);
-				}
-			)
-		]);
-		helpButtons: Array([
-			Button(
-				label: FractalStrings:ACTION_HELP,
-				focusTarget: helpFocus,
-				onClick: { :vm:openHelp(); }
-			)
-		]);
-		local Overlay is hOv: (
-			closeOnEsc: true,
-			closeOnBackdrop: true,
-			onClose: { :vm:closeHelp(); },
-			content: HelpDialog:build(closeFocus: helpCloseFocus, onClose: { :vm:closeHelp(); })
-		);
-		helpOverlays: Array([hOv]);
-		addOverlay(overlay: hOv);
-	}
-
-	local Function is syncHelpOverlay(){
-		if { helpOverlays:length() == 0 || helpButtons:length() == 0 } then { return; }
-		local Overlay is hOv: helpOverlays:get(index: 0);
-		if { vm:helpOpen } then {
-			if { !hOv:open } then {
-				showOverlay(overlay: hOv, anchor: helpButtons:get(index: 0));
-			}
-		} else {
-			if { hOv:open } then {
-				closeOverlay(overlay: hOv);
-			}
-		}
-	}
-
-	local Function is syncRotateSwitch(){
-		if { rotateSwitches:length() == 0 } then { return; }
-		rotateSwitches:get(index: 0):checked: vm:paletteRotate;
-	}
-
-	local Function is syncMetricsTitle(){
-		if { bottomPanels:length() == 0 } then { return; }
-		bottomPanels:get(index: 0):topTitle: vm:metricsTitle();
+		}));
 	}
 
 	replace Function of Boolean is onTick(){
-		return vm:tickPalette();
+		return coord:tickPalette();
+	}
+
+	replace Function of Boolean is onKey(KeyEvent is event){
+		if { event:isChar() } then {
+			return coord:handleShortcut(key: event:key, ctrl: event:ctrl);
+		}
+		return false;
 	}
 
 	replace Function of Widget is ui(){
-		local Panel is bottomPanel: (
+		local Widget is bottomPanel: Panel(
 			border: true,
 			padX: 1,
 			padY: 0,
-			topTitle: vm:metricsTitle(),
+			topTitle: coord:metricsTitle(),
 			topTitleAlign: TitleAlign:RIGHT,
 			child: Row(
 				gap: 1,
@@ -141,30 +54,56 @@ Class of Frame is ExplorerFrame{
 					Button(
 						label: FractalStrings:ACTION_QUIT,
 						focusTarget: quitFocus,
-						onClick: { vm:quit(); }
+						onClick: coord:quit
 					),
 					Spacer(weight: 1.0),
-					fractalPickers:get(index: 0),
+					Dropdown(
+						options: coord:fractalOptions(),
+						selected: FractalStrings:OPT_SELECT_FRACTAL,
+						focusTarget: fractalFocus,
+						onSelect: coord:selectFractal
+					),
 					TextLine(value: FractalStrings:LABEL_THEME),
-					themePickers:get(index: 0),
-					aaSwitches:get(index: 0),
-					rotateSwitches:get(index: 0),
+					Dropdown(
+						options: FractalStrings:themeOptions(),
+						selected: FractalStrings:THEME_GRAYSCALE,
+						focusTarget: themeFocus,
+						onSelect: coord:selectTheme
+					),
+					Switch(
+						label: FractalStrings:LABEL_ANTIALIASING,
+						checked: coord:antialiasing(),
+						focusTarget: aaFocus,
+						onChange: coord:setAntialiasing
+					),
+					Switch(
+						label: FractalStrings:LABEL_ROTATE,
+						checked: coord:paletteRotate(),
+						focusTarget: rotateFocus,
+						onChange: coord:setPaletteRotate
+					),
 					Spacer(weight: 1.0),
-					helpButtons:get(index: 0)
+					Button(
+						label: FractalStrings:ACTION_HELP,
+						focusTarget: helpFocus,
+						onClick: coord:openHelp
+					)
 				])
 			)
 		);
-		bottomPanels: Array([bottomPanel]);
 		return Col(
 			gap: 0,
 			children: Array([
-				FractalCanvas(vm: vm),
-				bottomPanel
+				FractalCanvas(coord: coord),
+				bottomPanel,
+				Overlay(
+					open: coord:helpOpen(),
+					closeOnEsc: true,
+					closeOnBackdrop: true,
+					onClose: coord:closeHelp,
+					content: HelpDialog:build(closeFocus: helpCloseFocus, onClose: coord:closeHelp)
+				)
 			])
 		);
-	}
-
-	replace Function of Boolean is onKey(KeyEvent is event){
-		return vm:handleShortcut(key: event:key, ctrl: event:ctrl);
 	}
 }

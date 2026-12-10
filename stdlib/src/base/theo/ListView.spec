@@ -6,7 +6,7 @@ Class of Widget is ListView{
 
 	merge [[String]] is using: [
 		['base', 'theo', [Widget, TheoBind, TheoColor]],
-		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter]]
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter]]
 	];
 
 	[String] is items: [];
@@ -53,9 +53,9 @@ Class of Widget is ListView{
 		:selectedBg: selectedBg;
 	}
 
-	## Initializes a new [ListView] instance with static [items] and static or reactive [selectedIdx] and [visible].
+	## Initializes a new [ListView] instance with static or reactive [items], [selectedIdx], and [visible].
 	replace Function is init(
-		[String] is items: [],
+		[String] | StringListEmitter is items: [],
 		Int | IntEmitter is selectedIdx: 0,
 		FocusTarget is focusTarget: (),
 		Function is onActivate: local Function(String is _item){},
@@ -65,7 +65,9 @@ Class of Widget is ListView{
 		TheoColor is selectedBg: TheoColor:none(),
 		Boolean | BoolEmitter is visible: true
 	){
-		:items: items;
+		:items: TheoBind:stringList(owner: :, prop: items, slot: 'items', onUpdate: local Function([String] is next){
+			setItems(nextItems: next);
+		});
 		initCommon(
 			selectedIdx: selectedIdx,
 			focusTarget: focusTarget,

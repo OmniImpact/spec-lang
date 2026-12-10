@@ -7,19 +7,19 @@ Class of Widget is NavOverlay{
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
 		['theofractal', 'util', FractalStrings],
-		['theofractal', 'vm', ExplorerViewModel]
+		['theofractal', 'coordinator', 'interfaces', IExplorerCoordinator]
 	];
 
 	Array of Button is buttons: Array();
 
-	replace Function is init(ExplorerViewModel is vm: ()){
+	replace Function is init(IExplorerCoordinator is coord){
 		buttons: Array([
-			Button(label: FractalStrings:NAV_ZOOM_OUT, width: 3, onClick: { vm:zoomOut(); }),
-			Button(label: FractalStrings:NAV_UP, width: 3, onClick: { vm:panUp(); }),
-			Button(label: FractalStrings:NAV_ZOOM_IN, width: 3, onClick: { vm:zoomIn(); }),
-			Button(label: FractalStrings:NAV_LEFT, width: 3, onClick: { vm:panLeft(); }),
-			Button(label: FractalStrings:NAV_DOWN, width: 3, onClick: { vm:panDown(); }),
-			Button(label: FractalStrings:NAV_RIGHT, width: 3, onClick: { vm:panRight(); })
+			Button(label: FractalStrings:NAV_ZOOM_OUT, width: 3, onClick: coord:zoomOut),
+			Button(label: FractalStrings:NAV_UP, width: 3, onClick: coord:panUp),
+			Button(label: FractalStrings:NAV_ZOOM_IN, width: 3, onClick: coord:zoomIn),
+			Button(label: FractalStrings:NAV_LEFT, width: 3, onClick: coord:panLeft),
+			Button(label: FractalStrings:NAV_DOWN, width: 3, onClick: coord:panDown),
+			Button(label: FractalStrings:NAV_RIGHT, width: 3, onClick: coord:panRight)
 		]);
 	}
 

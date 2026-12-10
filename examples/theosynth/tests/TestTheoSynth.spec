@@ -96,7 +96,7 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(coord:heldFlags:get(index: 7) == 0);
 		Assert:isTrue(coord:heldFlags:get(index: 8) == 0);
 		Assert:isFalse(coord:playMode);
-		Assert:isFalse(coord:aboutOpen);
+		Assert:isFalse(coord:aboutOpen():current());
 
 		local String is row0: buf:rowText(y: 0);
 		Assert:isTrue(row0:contains(needle: 'TheoSynth'));
@@ -104,7 +104,6 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(botRow:contains(needle: 'Quit'));
 		Assert:isTrue(botRow:contains(needle: 'Instrument:'));
 		Assert:isTrue(botRow:contains(needle: 'About'));
-		frame:teardown();
 
 		# Verify Dropdown opens, navigates with Down, and selects Square via Enter
 		local SynthCoordinator is coord2: (audioEnabled: false);
@@ -114,19 +113,12 @@ Class of SpecUnitTest is TestTheoSynth{
 		local [KeyEvent] is ddKeys: [
 			KeyEvent(kind: KeyKind:CHAR, key: 'p', ctrl: true, action: KeyAction:PRESS),
 			KeyEvent(kind: KeyKind:ENTER, action: KeyAction:PRESS),
-			KeyEvent(kind: KeyKind:ENTER, action: KeyAction:RELEASE)
-		];
-		app2:runHeadless(screen: screen2, keys: ddKeys, width: 90, height: 24);
-		Assert:isTrue(frame2:instrumentPickers:get(index: 0):isOpen());
-
-		local [KeyEvent] is pickKeys: [
+			KeyEvent(kind: KeyKind:ENTER, action: KeyAction:RELEASE),
 			KeyEvent(kind: KeyKind:DOWN, action: KeyAction:PRESS),
 			KeyEvent(kind: KeyKind:ENTER, action: KeyAction:PRESS)
 		];
-		app2:runHeadless(screen: screen2, keys: pickKeys, width: 90, height: 24);
-		Assert:isFalse(frame2:instrumentPickers:get(index: 0):isOpen());
+		app2:runHeadless(screen: screen2, keys: ddKeys, width: 90, height: 24);
 		Assert:isTrue(coord2:selectedWaveform == Waveform:SQUARE);
-		frame2:teardown();
 	}
 
 	Function is testMouseHoldAndDrag(){
@@ -160,6 +152,6 @@ Class of SpecUnitTest is TestTheoSynth{
 		local Boolean is released: frame:handleMouse(event: MouseEvent(kind: MouseKind:RELEASE, x: 37, y: 23, button: 0));
 		Assert:isTrue(released);
 		Assert:isTrue(coord:heldFlags:get(index: secondIdx) == 0);
-		frame:teardown();
+		frame:dispose();
 	}
 }

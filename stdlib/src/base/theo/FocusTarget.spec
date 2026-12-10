@@ -1,8 +1,12 @@
 #! Package base:theo
-#! Focus handle for interactive Theo widgets.
+#! Focus handle for interactive Theo widgets with optional reactive [BoolEmitter] binding.
 
 Class is FocusTarget{
 	replace [String] is namespace: ['base', 'theo'];
+
+	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, SignalBag]]
+	];
 
 	Boolean is focused: false;
 	Boolean is initial: false;
@@ -10,15 +14,43 @@ Class is FocusTarget{
 	Array of Function is ownerHooks: Array();
 	Array of Function is focusListeners: Array();
 	Array of Function is hoverListeners: Array();
+	SignalBag is signalBag: ();
 
-	## Initializes a new [FocusTarget] instance with [initial].
-	replace Function is init(Boolean is initial: false){
+	## Initializes a new [FocusTarget] instance with [initial] and optional reactive [active] binding.
+	replace Function is init(
+		Boolean is initial: false,
+		Boolean | BoolEmitter is active: false
+	){
 		:initial: initial;
 		focused: initial;
 		hovered: false;
 		ownerHooks: Array();
 		focusListeners: Array();
 		hoverListeners: Array();
+		local FocusTarget is selfRef: :;
+		match active when [
+			Boolean: local Function(Boolean is b){
+				if { b } then {
+					:initial: true;
+					focused: true;
+				}
+			},
+			BoolEmitter: local Function(BoolEmitter is em){
+				if { em:current() } then {
+					:initial: true;
+					focused: true;
+				}
+				signalBag:track(slot: 'active', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
+					if { next } then {
+						if { !selfRef:focused } then {
+							selfRef:requestFocus();
+						}
+					} else {
+						selfRef:focused: false;
+					}
+				}));
+			}
+		]
 	}
 
 	## Executes bind owner with [handler].
@@ -61,5 +93,13 @@ Class is FocusTarget{
 			lfn(:);
 			i: i + 1;
 		}
+	}
+
+	## Releases reactive focus bindings.
+	Function is dispose(){
+		signalBag:clear();
+		ownerHooks: Array();
+		focusListeners: Array();
+		hoverListeners: Array();
 	}
 }

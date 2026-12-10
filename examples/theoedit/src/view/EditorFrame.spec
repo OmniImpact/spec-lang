@@ -6,7 +6,7 @@ Class of Frame is EditorFrame{
 	replace [String] is namespace: ['theoedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'theo', [Frame, Widget, Grid, GridPane, Orientation, FocusTarget, KeyEvent]],
+		['base', 'theo', [Frame, Widget, Grid, Orientation, FocusTarget, KeyEvent]],
 		['theoedit', 'coordinator', 'interfaces', IEditorCoordinator],
 		['theoedit', 'util', EditorFocus],
 		['theoedit', 'view', [TopBar, EditorBody, MessagePanel, BottomActionBar]]
@@ -84,55 +84,53 @@ Class of Frame is EditorFrame{
 	##
 	## @return: Root [Widget] tree.
 	replace Function of Widget is ui(){
-		local Array of GridPane is panes: Array([
-			Grid:fixed(
-				size: 3,
-				child: TopBar(
-					title: coord:title(),
-					status: coord:status()
-				)
-			),
-			Grid:weight(
-				weight: 1.0,
-				child: EditorBody(
-					content: coord:content(),
-					currentPath: coord:currentPath(),
-					focusTarget: editorFocus,
-					onChange: coord:onTextChanged
-				)
-			)
-		]);
-		if { coord:hasMessage() } then {
-			panes:add(item: Grid:fixed(
-				size: 3,
-				child: MessagePanel(
-					messageText: coord:messageText(),
-					saveFocus: msgSaveFocus,
-					discardFocus: msgDiscardFocus,
-					cancelFocus: msgCancelFocus,
-					onSave: coord:triggerPromptSave,
-					onDiscard: coord:triggerPromptDiscard,
-					onCancel: coord:triggerPromptCancel
-				)
-			));
-		}
-		panes:add(item: Grid:fixed(
-			size: 3,
-			child: BottomActionBar(
-				saveFocus: saveFocus,
-				saveAsFocus: saveAsFocus,
-				openFocus: openFocus,
-				exitFocus: exitFocus,
-				onSave: coord:triggerSave,
-				onSaveAs: coord:triggerSaveAs,
-				onOpen: coord:triggerOpen,
-				onQuit: coord:triggerQuit,
-				onReturnToEditor: editorFocus:requestFocus
-			)
-		));
 		Grid(
 			orientation: Orientation:VERTICAL,
-			panes: panes
+			panes: Array([
+				Grid:fixed(
+					size: 3,
+					child: TopBar(
+						title: coord:title(),
+						status: coord:status()
+					)
+				),
+				Grid:weight(
+					weight: 1.0,
+					child: EditorBody(
+						content: coord:content(),
+						currentPath: coord:currentPath(),
+						focusTarget: editorFocus,
+						onChange: coord:onTextChanged
+					)
+				),
+				Grid:fixed(
+					size: 3,
+					child: MessagePanel(
+						visible: coord:messageVisible(),
+						messageText: coord:messageText(),
+						saveFocus: msgSaveFocus,
+						discardFocus: msgDiscardFocus,
+						cancelFocus: msgCancelFocus,
+						onSave: coord:triggerPromptSave,
+						onDiscard: coord:triggerPromptDiscard,
+						onCancel: coord:triggerPromptCancel
+					)
+				),
+				Grid:fixed(
+					size: 3,
+					child: BottomActionBar(
+						saveFocus: saveFocus,
+						saveAsFocus: saveAsFocus,
+						openFocus: openFocus,
+						exitFocus: exitFocus,
+						onSave: coord:triggerSave,
+						onSaveAs: coord:triggerSaveAs,
+						onOpen: coord:triggerOpen,
+						onQuit: coord:triggerQuit,
+						onReturnToEditor: editorFocus:requestFocus
+					)
+				)
+			])
 		);
 	}
 }

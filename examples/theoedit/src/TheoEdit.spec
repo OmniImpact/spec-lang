@@ -37,8 +37,7 @@ Class is TheoEdit{
 		coord:bindCallbacks(
 			onQuit: app:quit,
 			onPushFileManager: pushFileManager,
-			onPopFileManager: screen:pop,
-			onRebuild: rootFrame:rebuild
+			onPopFileManager: screen:pop
 		);
 		app:run(screen: screen);
 	}

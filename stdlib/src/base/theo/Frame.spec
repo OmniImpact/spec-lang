@@ -49,24 +49,26 @@ Class of Widget is Frame{
 		}
 	}
 
-	## True when at least one overlay on this frame is currently open.
-	Function of Boolean is hasOpenOverlay(){
+	## True when at least one overlay on this frame or its widget tree is currently open.
+	replace Function of Boolean is hasOpenOverlay(){
 		local Int is i: 0;
 		while { i < overlays:length() } {
 			if { overlays:get(index: i):open } then { return true; }
 			i: i + 1;
 		}
+		if { built && rootWidget:hasOpenOverlay() } then { return true; }
 		return false;
 	}
 
-	## True when at least one blocking overlay on this frame is currently open.
-	Function of Boolean is hasBlockingOverlay(){
+	## True when at least one blocking overlay on this frame or its widget tree is currently open.
+	replace Function of Boolean is hasBlockingOverlay(){
 		local Int is i: 0;
 		while { i < overlays:length() } {
 			local Overlay is ov: overlays:get(index: i);
 			if { ov:open && ov:blocking } then { return true; }
 			i: i + 1;
 		}
+		if { built && rootWidget:hasBlockingOverlay() } then { return true; }
 		return false;
 	}
 
@@ -170,11 +172,12 @@ Class of Widget is Frame{
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		ensureBuilt();
 		rootWidget:paint(buf: buf, renderer: renderer);
+		rootWidget:paintOverlay(buf: buf, renderer: renderer, screenW: boxW, screenH: boxH);
 		local Int is i: 0;
 		while { i < overlays:length() } {
 			local Overlay is ov: overlays:get(index: i);
 			if { ov:open } then {
-				ov:paint(buf: buf, renderer: renderer);
+				ov:paintOverlay(buf: buf, renderer: renderer, screenW: boxW, screenH: boxH);
 			}
 			i: i + 1;
 		}
@@ -195,14 +198,17 @@ Class of Widget is Frame{
 		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
 			if { ov:open && ov:blocking } then {
-				return ov:handleKey(event: event);
+				return ov:handleOverlayKey(event: event);
 			}
 			i: i - 1;
+		}
+		ensureBuilt();
+		if { rootWidget:hasBlockingOverlay() } then {
+			return rootWidget:handleOverlayKey(event: event);
 		}
 		if { onKey(event: event) } then {
 			return true;
 		}
-		ensureBuilt();
 		return rootWidget:handleKey(event: event);
 	}
 
@@ -212,11 +218,14 @@ Class of Widget is Frame{
 		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
 			if { ov:open && ov:blocking } then {
-				return ov:handleMouse(event: event);
+				return ov:handleOverlayMouse(event: event);
 			}
 			i: i - 1;
 		}
 		ensureBuilt();
+		if { rootWidget:hasBlockingOverlay() } then {
+			return rootWidget:handleOverlayMouse(event: event);
+		}
 		return rootWidget:handleMouse(event: event);
 	}
 
@@ -226,12 +235,16 @@ Class of Widget is Frame{
 		while { i >= 0 } {
 			local Overlay is ov: overlays:get(index: i);
 			if { ov:open && ov:blocking } then {
-				ov:collectFocus(targets: targets, owners: owners);
+				ov:collectOverlayFocus(targets: targets, owners: owners);
 				return;
 			}
 			i: i - 1;
 		}
 		ensureBuilt();
+		if { rootWidget:hasBlockingOverlay() } then {
+			rootWidget:collectOverlayFocus(targets: targets, owners: owners);
+			return;
+		}
 		rootWidget:collectFocus(targets: targets, owners: owners);
 	}
 
@@ -243,6 +256,7 @@ Class of Widget is Frame{
 			overlays:get(index: i):dispose();
 			i: i + 1;
 		}
+		overlays: Array();
 		if { built } then {
 			rootWidget:dispose();
 			rootWidget: Widget();

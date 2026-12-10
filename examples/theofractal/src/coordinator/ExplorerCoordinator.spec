@@ -1,28 +1,27 @@
-#! Package theofractal:vm
-#! ViewModel managing active [Fractal], [ColorTheme], [FractalViewport], Help dialog state, shortcuts, and pixel cache.
+#! Package theofractal:coordinator
+#! CIMV coordinator managing active [Fractal], [ColorTheme], [FractalViewport], Help state, shortcuts, and pixel cache.
 
-Class is ExplorerViewModel{
-	replace [String] is namespace: ['theofractal', 'vm'];
+## Implements [IExplorerCoordinator] with unidirectional reactive emitters and zero View references.
+Class of IExplorerCoordinator is ExplorerCoordinator{
+	replace [String] is namespace: ['theofractal', 'coordinator'];
 
 	merge [[String]] is using: [
+		['theofractal', 'coordinator', 'interfaces', IExplorerCoordinator],
 		['theofractal', 'model', [Fractal, FractalRegistry, ColorTheme, FractalViewport, FractalRenderer, SampleGrid]],
 		['theofractal', 'util', as ColorPalette()],
 		['base', 'math', as Math()],
+		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['base', 'sys', as Time()]
 	];
 
 	FractalRegistry is registry: ();
 	Array of Fractal is activeFractal: Array();
 	ColorTheme is selectedTheme: ColorTheme:GRAYSCALE;
-	Boolean is antialiasing: false;
-	Boolean is paletteRotate: false;
 	Float is paletteOffset: 0.0;
 	Int is rotateStartMs: 0;
 	Int is lastPaletteTickMs: 0;
 	FractalViewport is viewport: ();
 	FractalRenderer is renderer: ();
-
-	Boolean is helpOpen: false;
 
 	SampleGrid is cachedSamples: ();
 	[Int] is cachedPixels: [];
@@ -37,26 +36,44 @@ Class is ExplorerViewModel{
 	Float is lastFps: 0.0;
 	Int is lastFrameNs: 0;
 
-	Function is onRenderChanged: {};
-	Function is onHelpChanged: {};
-	Function is onMetricsChanged: {};
 	Function is onQuit: {};
 
-	Function of [String] is fractalOptions(){ registry:optionNames() }
+	local BoolEmitter is antialiasingEm: (initial: false);
+	local BoolEmitter is paletteRotateEm: (initial: false);
+	local BoolEmitter is helpOpenEm: (initial: false);
+	local TextEmitter is metricsTitleEm: (initial: ' Metrics: idle ');
+	local IntEmitter is renderVersionEm: (initial: 0);
 
-	Function of Boolean is hasFractal(){ activeFractal:length() > 0 }
+	replace Function is init(Function is onQuit: {}){
+		:onQuit: onQuit;
+	}
 
+	replace Function of BoolEmitter is antialiasing(){ antialiasingEm }
+	replace Function of BoolEmitter is paletteRotate(){ paletteRotateEm }
+	replace Function of BoolEmitter is helpOpen(){ helpOpenEm }
+	replace Function of TextEmitter is metricsTitle(){ metricsTitleEm }
+	replace Function of IntEmitter is renderVersion(){ renderVersionEm }
+
+	replace Function of [String] is fractalOptions(){ registry:optionNames() }
+
+	replace Function of Boolean is hasFractal(){ activeFractal:length() > 0 }
+
+	## Returns the active fractal name, or `''` when none is selected.
 	Function of String is activeFractalName(){
 		if { activeFractal:length() == 0 } then { return ''; }
 		return activeFractal:get(index: 0):name();
 	}
 
-	local Function is markRenderDirty(){
-		renderDirty: true;
-		onRenderChanged();
+	local Function is notifyRenderChanged(){
+		renderVersionEm:emit(value: renderVersionEm:current() + 1);
 	}
 
-	Function is selectFractal(String is name){
+	local Function is markRenderDirty(){
+		renderDirty: true;
+		notifyRenderChanged();
+	}
+
+	replace Function is selectFractal(String is name){
 		activeFractal: registry:findByName(name: name);
 		if { activeFractal:length() > 0 } then {
 			viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
@@ -64,26 +81,26 @@ Class is ExplorerViewModel{
 		markRenderDirty();
 	}
 
-	Function is selectTheme(String is name){
+	replace Function is selectTheme(String is name){
 		selectedTheme: themeFromName(name: name);
 		paletteDirty: true;
-		onRenderChanged();
+		notifyRenderChanged();
 	}
 
-	Function is setPaletteRotate(Boolean is enabled){
-		if { paletteRotate == enabled } then { return; }
-		paletteRotate: enabled;
+	replace Function is setPaletteRotate(Boolean is enabled){
+		if { paletteRotateEm:current() == enabled } then { return; }
+		paletteRotateEm:emit(value: enabled);
 		if { enabled } then {
 			local Int is nowMs: monotonicMs();
 			rotateStartMs: nowMs - toInt(value: paletteOffset * 6000.0);
 			lastPaletteTickMs: 0;
 		}
 		paletteDirty: true;
-		onRenderChanged();
+		notifyRenderChanged();
 	}
 
-	Function of Boolean is tickPalette(){
-		if { !paletteRotate || !hasFractal() } then { return false; }
+	replace Function of Boolean is tickPalette(){
+		if { !paletteRotateEm:current() || !hasFractal() } then { return false; }
 		local Int is nowMs: monotonicMs();
 		if { lastPaletteTickMs > 0 && (nowMs - lastPaletteTickMs) < 40 } then { return false; }
 		lastPaletteTickMs: nowMs;
@@ -102,78 +119,79 @@ Class is ExplorerViewModel{
 		return "{{whole}}.{{frac}}";
 	}
 
-	Function of String is metricsTitle(){
-		if { !hasFractal() } then { return ' Metrics: idle '; }
-		return " Iter: {{lastIterations}} | Thr: {{lastThreadCount}} | {{formatTenths(v: lastRenderMs)}}ms | {{formatTenths(v: lastFps)}} fps ";
+	local Function is publishMetricsTitle(){
+		if { !hasFractal() } then {
+			metricsTitleEm:emit(value: ' Metrics: idle ');
+			return;
+		}
+		metricsTitleEm:emit(value: " Iter: {{lastIterations}} | Thr: {{lastThreadCount}} | {{formatTenths(v: lastRenderMs)}}ms | {{formatTenths(v: lastFps)}} fps ");
 	}
 
-	Function is setAntialiasing(Boolean is enabled){
-		if { antialiasing == enabled } then { return; }
-		antialiasing: enabled;
+	replace Function is setAntialiasing(Boolean is enabled){
+		if { antialiasingEm:current() == enabled } then { return; }
+		antialiasingEm:emit(value: enabled);
 		markRenderDirty();
 	}
 
-	Function is panLeft(){
+	replace Function is panLeft(){
 		if { !hasFractal() } then { return; }
 		viewport:pan(dxFraction: -0.15, dyFraction: 0.0);
 		markRenderDirty();
 	}
 
-	Function is panRight(){
+	replace Function is panRight(){
 		if { !hasFractal() } then { return; }
 		viewport:pan(dxFraction: 0.15, dyFraction: 0.0);
 		markRenderDirty();
 	}
 
-	Function is panUp(){
+	replace Function is panUp(){
 		if { !hasFractal() } then { return; }
 		local Float is dir: if({ activeFractal:get(index: 0):isYUp() }, { 0.15 }, { -0.15 });
 		viewport:pan(dxFraction: 0.0, dyFraction: dir);
 		markRenderDirty();
 	}
 
-	Function is panDown(){
+	replace Function is panDown(){
 		if { !hasFractal() } then { return; }
 		local Float is dir: if({ activeFractal:get(index: 0):isYUp() }, { -0.15 }, { 0.15 });
 		viewport:pan(dxFraction: 0.0, dyFraction: dir);
 		markRenderDirty();
 	}
 
-	Function is zoomIn(){
+	replace Function is zoomIn(){
 		if { !hasFractal() } then { return; }
 		viewport:zoomBy(factor: 1.4);
 		markRenderDirty();
 	}
 
-	Function is zoomOut(){
+	replace Function is zoomOut(){
 		if { !hasFractal() } then { return; }
 		viewport:zoomBy(factor: 1.0 / 1.4);
 		markRenderDirty();
 	}
 
-	Function is resetView(){
+	replace Function is resetView(){
 		if { !hasFractal() } then { return; }
 		viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
 		markRenderDirty();
 	}
 
-	Function is openHelp(){
-		if { helpOpen } then { return; }
-		helpOpen: true;
-		onHelpChanged();
+	replace Function is openHelp(){
+		if { helpOpenEm:current() } then { return; }
+		helpOpenEm:emit(value: true);
 	}
 
-	Function is closeHelp(){
-		if { !helpOpen } then { return; }
-		helpOpen: false;
-		onHelpChanged();
+	replace Function is closeHelp(){
+		if { !helpOpenEm:current() } then { return; }
+		helpOpenEm:emit(value: false);
 	}
 
-	Function is quit(){
+	replace Function is quit(){
 		onQuit();
 	}
 
-	Function of Boolean is handleShortcut(String is key, Boolean is ctrl){
+	replace Function of Boolean is handleShortcut(String is key, Boolean is ctrl){
 		if { ctrl && (key == 'q' || key == 'Q') } then {
 			quit();
 			return true;
@@ -185,12 +203,12 @@ Class is ExplorerViewModel{
 		if { key == 'q' || key == 'Q' } then { zoomOut(); return true; }
 		if { key == 'e' || key == 'E' } then { zoomIn(); return true; }
 		if { key == 'r' || key == 'R' } then { resetView(); return true; }
-		if { key == 'p' || key == 'P' } then { setPaletteRotate(enabled: !paletteRotate); return true; }
+		if { key == 'p' || key == 'P' } then { setPaletteRotate(enabled: !paletteRotateEm:current()); return true; }
 		if { key == 'h' || key == 'H' || key == '?' } then { openHelp(); return true; }
 		return false;
 	}
 
-	Function of [Int] is ensurePixels(Int is w, Int is h){
+	replace Function of [Int] is ensurePixels(Int is w, Int is h){
 		if { !hasFractal() || w <= 0 || h <= 0 } then {
 			cachedSamples: SampleGrid();
 			cachedPixels: [];
@@ -203,7 +221,7 @@ Class is ExplorerViewModel{
 			lastRenderMs: 0.0;
 			lastFps: 0.0;
 			lastFrameNs: 0;
-			onMetricsChanged();
+			publishMetricsTitle();
 			return cachedPixels;
 		}
 		local Boolean is needSample: renderDirty || cachedW != w || cachedH != h;
@@ -226,7 +244,7 @@ Class is ExplorerViewModel{
 					viewport: viewport,
 					w: w,
 					h: h,
-					antialiasing: antialiasing
+					antialiasing: antialiasingEm:current()
 				);
 				cachedW: w;
 				cachedH: h;
@@ -242,7 +260,7 @@ Class is ExplorerViewModel{
 			paletteDirty: false;
 			local Int is elapsedNs: monotonicNs() - t0;
 			lastRenderMs: toFloat(value: elapsedNs) / 1000000.0;
-			onMetricsChanged();
+			publishMetricsTitle();
 		}
 		return cachedPixels;
 	}

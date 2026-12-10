@@ -8,15 +8,15 @@ Class is TheoFractal{
 		['base', 'cli', Cli],
 		['base', 'theo', [TheoApp, TheoScreen, TheoTheme]],
 		['base', 'struct', Map],
-		['theofractal', 'vm', ExplorerViewModel],
+		['theofractal', 'coordinator', ExplorerCoordinator],
 		['theofractal', 'view', ExplorerFrame]
 	];
 
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local TheoApp is app: (theme: TheoTheme());
-		local ExplorerViewModel is vm: (onQuit: { app:quit(); });
-		local ExplorerFrame is mainFrame: (vm: vm);
+		local ExplorerCoordinator is coord: (onQuit: app:quit);
+		local ExplorerFrame is mainFrame: (coord: coord);
 		local TheoScreen is screen: (root: mainFrame);
 		app:run(screen: screen);
 	}

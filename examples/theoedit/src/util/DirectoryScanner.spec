@@ -1,5 +1,5 @@
 #! Package theoedit:util
-#! Directory scanning and sorting utility used by ViewModels to build
+#! Directory scanning and sorting utility used by coordinators to build
 #! [DirectoryListing] models.
 
 Class is DirectoryScanner{
