@@ -7,7 +7,7 @@ Class of SuitView, BrowserHost is BrowserView{
 	replace [String] is namespace: ['spectoolkit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'fabric', [Color, ThemePreset]],

@@ -1275,14 +1275,13 @@ Class is CallTypeInferrer{
 
 	local Function of String is inferQueueCall(CallData is call, SemType is elemSem, String is method){
 		local String is eDisp: elemSem:toDisplayString();
-		local SemType is roElem: tc:deepReadOnlySem(st: elemSem);
 		return match method when [
 			'push': {
 				if { call:args:length() != 1 } then {
 					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:push(item:)' requires 1 argument.");
 				} else {
 					local SemType is itSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: elemSem);
-					if { !tc:isAssignableSem(targetSem: roElem, sourceSem: itSem) } then {
+					if { !tc:isAssignableSem(targetSem: elemSem, sourceSem: itSem) } then {
 						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:push' expects '{{eDisp}}', found '{{itSem:toDisplayString()}}'.");
 					}
 				}
@@ -1292,15 +1291,15 @@ Class is CallTypeInferrer{
 				if { call:args:length() != 1 } then {
 					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}(default:)' requires 1 argument.");
 				} else {
-					local SemType is defSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: roElem);
-					if { !tc:isAssignableSem(targetSem: roElem, sourceSem: defSem) } then {
-						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}' default expects '{{roElem:toDisplayString()}}', found '{{defSem:toDisplayString()}}'.");
+					local SemType is defSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: elemSem);
+					if { !tc:isAssignableSem(targetSem: elemSem, sourceSem: defSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}' default expects '{{eDisp}}', found '{{defSem:toDisplayString()}}'.");
 					}
 				}
-				roElem:toKey()
+				elemSem:toKey()
 			},
 			'drain': {
-				local SemType is cbExp: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [roElem]);
+				local SemType is cbExp: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [elemSem]);
 				if { call:args:length() != 1 } then {
 					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:drain(onItem:)' requires 1 argument.");
 				} else {

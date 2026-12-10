@@ -25,7 +25,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestErrors{
 		['base', 'core', SpecError],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', StackFrame],
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['lang', 'errors'];
@@ -201,7 +201,7 @@ Class is BubblingApp{
 			source: '''
 Class is UnhandledScopeCaller{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	replace Function is init(){
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -217,7 +217,7 @@ Class is UnhandledScopeCaller{
 Class is VoidOnErrorCaller{
 	replace [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	replace Function is init(){
 		ThreadScope:open(
@@ -543,8 +543,8 @@ Class is OuterService{
 Class is ScopedErrorWorker{
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', 'threadlegacy', ThreadScope],
-		['base', 'sys', 'threadlegacy', Task],
+		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', Task],
 		['base', 'struct', Array]
 	];
 

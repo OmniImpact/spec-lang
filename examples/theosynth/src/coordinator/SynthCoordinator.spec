@@ -7,7 +7,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['theosynth', 'coordinator', 'interfaces', ISynthCoordinator],
 		['theosynth', 'model', [Instrument, InstrumentRegistry, PianoKey, SynthEngine, Waveform]]
 	];

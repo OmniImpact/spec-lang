@@ -17,7 +17,7 @@ Class is LintRunner{
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'tooling', 'analysis', [ProjectSourceResolver, WorkspaceIndex]],
 		['base', 'tooling', 'lint', [Linter, LintIssue, LintFileResult, LintFixFileResult, LintReport]]
 	];
@@ -337,35 +337,41 @@ Class is LintRunner{
 			}
 			return;
 		}
-		local SpinLock is qLock: ();
-		local Array of Int is nextIdx: Array([0]);
-		local ReadOnly of LintRunner is roSelf: (value: :);
-		local ReadOnly of Array of String is roFiles: (value: files);
-		local ReadOnly of Array of String is roSources: (value: sources);
-		local ReadOnly of Array of ProgramNode is roPrograms: (value: programs);
-		local ReadOnly of Array of LintFileResult is roResults: (value: results);
-		local ReadOnly of SpinLock is roLock: (value: qLock);
-		local ReadOnly of Array of Int is roNext: (value: nextIdx);
+		local |Int| is nextIdx: 0;
+		local >>LintRunner<< is selfQ: ();
+		local >>Array of String<< is filesQ: ();
+		local >>Array of String<< is sourcesQ: ();
+		local >>Array of ProgramNode<< is programsQ: ();
+		local >>Array of LintFileResult<< is resultsQ: ();
+		times threads { (Int is _pi)
+			selfQ:push(item: :);
+			filesQ:push(item: files);
+			sourcesQ:push(item: sources);
+			programsQ:push(item: programs);
+			resultsQ:push(item: results);
+		}
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				local Array of Task of Void is tasks: Array();
 				times threads { (Int is _ti)
 					tasks:add(item: scope:spawn(task: local Function(){
+						local LintRunner is wSelf: selfQ:pop(default: LintRunner());
+						local Array of String is wFiles: filesQ:pop(default: Array());
+						local Array of String is wSources: sourcesQ:pop(default: Array());
+						local Array of ProgramNode is wPrograms: programsQ:pop(default: Array());
+						local Array of LintFileResult is wResults: resultsQ:pop(default: Array());
 						local Boolean is more: true;
 						while { more } {
-							roLock:get():lock();
-							local Int is idx: roNext:get():get(index: 0);
-							if { idx < total } then { roNext:get():set(index: 0, item: idx + 1); }
-							roLock:get():unlock();
+							local Int is idx: nextIdx:add(delta: 1);
 							if { idx >= total } then {
 								more: false;
 							} else {
-								local String is fp: roFiles:get():get(index: idx);
+								local String is fp: wFiles:get(index: idx);
 								local String is src: fileRead(path: fp, default: '');
-								roSources:get():set(index: idx, item: src);
-								local ProgramNode is prog: roSelf:get():parseForLint(path: fp, source: src, res: roResults:get():get(index: idx));
-								roPrograms:get():set(index: idx, item: prog);
+								wSources:set(index: idx, item: src);
+								local ProgramNode is prog: wSelf:parseForLint(path: fp, source: src, res: wResults:get(index: idx));
+								wPrograms:set(index: idx, item: prog);
 							}
 						}
 					}));
@@ -399,39 +405,45 @@ Class is LintRunner{
 			}
 			return;
 		}
-		local SpinLock is qLock: ();
-		local Array of Int is nextIdx: Array([0]);
-		local ReadOnly of LintRunner is roSelf: (value: :);
-		local ReadOnly of Array of String is roSources: (value: sources);
-		local ReadOnly of Array of ProgramNode is roPrograms: (value: programs);
-		local ReadOnly of Array of LintFileResult is roResults: (value: results);
-		local ReadOnly of WorkspaceIndex is roIndex: (value: index);
-		local ReadOnly of SpinLock is roLock: (value: qLock);
-		local ReadOnly of Array of Int is roNext: (value: nextIdx);
+		local |Int| is nextIdx: 0;
+		local >>LintRunner<< is selfQ: ();
+		local >>Array of String<< is sourcesQ: ();
+		local >>Array of ProgramNode<< is programsQ: ();
+		local >>Array of LintFileResult<< is resultsQ: ();
+		local >>WorkspaceIndex<< is indexQ: ();
+		times threads { (Int is _pi)
+			selfQ:push(item: :);
+			sourcesQ:push(item: sources);
+			programsQ:push(item: programs);
+			resultsQ:push(item: results);
+			indexQ:push(item: index);
+		}
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				local Array of Task of Void is tasks: Array();
 				times threads { (Int is _ti)
 					tasks:add(item: scope:spawn(task: local Function(){
+						local LintRunner is wSelf: selfQ:pop(default: LintRunner());
+						local Array of String is wSources: sourcesQ:pop(default: Array());
+						local Array of ProgramNode is wPrograms: programsQ:pop(default: Array());
+						local Array of LintFileResult is wResults: resultsQ:pop(default: Array());
+						local WorkspaceIndex is wIndex: indexQ:pop(default: WorkspaceIndex());
 						local Linter is threadLinter: ();
 						local Boolean is more: true;
 						while { more } {
-							roLock:get():lock();
-							local Int is idx: roNext:get():get(index: 0);
-							if { idx < total } then { roNext:get():set(index: 0, item: idx + 1); }
-							roLock:get():unlock();
+							local Int is idx: nextIdx:add(delta: 1);
 							if { idx >= total } then {
 								more: false;
 							} else {
-								local LintFileResult is res: roResults:get():get(index: idx);
+								local LintFileResult is res: wResults:get(index: idx);
 								if { !res:broken } then {
 									local [LintIssue] is issues: threadLinter:lintWithIndex(
-										source: roSources:get():get(index: idx),
-										program: roPrograms:get():get(index: idx),
-										index: roIndex:get()
+										source: wSources:get(index: idx),
+										program: wPrograms:get(index: idx),
+										index: wIndex
 									);
-									roSelf:get():applyIssuesToResult(res: res, issues: issues);
+									wSelf:applyIssuesToResult(res: res, issues: issues);
 								}
 							}
 						}

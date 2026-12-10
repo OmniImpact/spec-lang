@@ -6,7 +6,7 @@ Class is SpecTerm{
 	replace [String] is namespace: ['specterm'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'fabric', ThemePreset],

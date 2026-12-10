@@ -10,7 +10,7 @@ Class is SpecServ{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]],
+		['base', 'sys', 'thread', ThreadScope],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', SiteServer]
 	];
@@ -151,9 +151,10 @@ Class is SpecServ{
 			onError: local Function of Boolean(SpecError is _err){ true },
 			body: local Function(ThreadScope is scope){
 				times servers:length() { (Int is i)
-					local ReadOnly of SiteServer is roSrv: (value: servers:get(index: i));
+					local >>SiteServer<< is srvQ: ();
+					srvQ:push(item: servers:get(index: i));
 					scope:spawn(task: local Function(){
-						roSrv:get():serveLoop();
+						srvQ:pop(default: SiteServer(site: SiteConfig())):serveLoop();
 					});
 				}
 
@@ -164,7 +165,7 @@ Class is SpecServ{
 						local SiteServer is srv: servers:get(index: i);
 						local Boolean is draining: true;
 						while { draining } {
-							local String is msg: srv:logChannel:tryReceive(default: '');
+							local String is msg: srv:logChannel:pop(default: '');
 							if { msg != '' } then {
 								recordLog(history: history, logFile: logFile, msg: msg);
 							} else {
@@ -194,7 +195,7 @@ Class is SpecServ{
 					local SiteServer is srv: servers:get(index: i);
 					local Boolean is draining: true;
 					while { draining } {
-						local String is msg: srv:logChannel:tryReceive(default: '');
+						local String is msg: srv:logChannel:pop(default: '');
 						if { msg != '' } then {
 							recordLog(history: history, logFile: logFile, msg: msg);
 						} else {

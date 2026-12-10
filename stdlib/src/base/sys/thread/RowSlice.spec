@@ -1,44 +1,46 @@
 #! Package base:sys:thread
-#! Disjoint horizontal pixel-band handle for parallel rasterization.
+#! Disjoint horizontal row-slice descriptor (`RowSlice`) for lock-free parallel
+#! rendering into non-overlapping regions of a 2D pixel or element buffer.
 
 Class is RowSlice{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()]
+		['base', 'struct', Array]
 	];
 
-	local Int is basePtr: 0;
-	local Int is strideBytes: 0;
-	local Int is startRow: 0;
-	local Int is rowCount: 0;
-	local Int is width: 0;
+	Int is pixelsPtr: 0;
+	Int is strideW: 0;
+	Int is width: 0;
+	Int is height: 0;
+	Int is yStart: 0;
+	Int is yEnd: 0;
 
-	replace Function is init(Int is basePtr, Int is strideBytes, Int is startRow, Int is rowCount, Int is width){
-		:basePtr: basePtr;
-		:strideBytes: strideBytes;
-		:startRow: startRow;
-		:rowCount: rowCount;
-		:width: width;
-	}
-
-	## Returns the starting row index of this slice.
-	Function of Int is firstRow(){ return startRow; }
-
-	## Returns the number of rows in this slice.
-	Function of Int is count(){ return rowCount; }
-
-	## Returns the pixel width of each row.
-	Function of Int is pixelWidth(){ return width; }
-
-	## Returns the byte address of row [y] (absolute row index within this slice).
-	Function of Int is rowAddr(Int is y){
-		return basePtr + y * strideBytes;
-	}
-
-	## Writes 32-bit packed pixel [rgba] at ([x], [y]) within this slice.
-	Function is putPixel32(Int is x, Int is y, Int is rgba){
-		if { y < startRow || y >= startRow + rowCount || x < 0 || x >= width } then { return; }
-		Mem:storeI32(ptr: basePtr + y * strideBytes, byteOffset: x * 4, val: rgba);
+	## Partitions rows `[0..height)` into up to [chunks] non-overlapping [RowSlice] strips.
+	held Function of Array of RowSlice is split(Int is pixelsPtr, Int is strideW, Int is width, Int is height, Int is chunks){
+		local Array of RowSlice is out: Array();
+		Conditional:if({ pixelsPtr == 0 || height <= 0 }, { return out; });
+		local Int is n: Conditional:if({ chunks < 1 }, { 1 }, { chunks });
+		Conditional:if({ n > height }, { n: height; });
+		local Int is baseRows: height / n;
+		local Int is rem: height % n;
+		local Int is curY: 0;
+		local Int is i: 0;
+		Loops:while({ i < n }, {
+			local Int is span: baseRows + Conditional:if({ i < rem }, { 1 }, { 0 });
+			Conditional:if({ span > 0 }, {
+				out:add(item: RowSlice(
+					pixelsPtr: pixelsPtr,
+					strideW: strideW,
+					width: width,
+					height: height,
+					yStart: curY,
+					yEnd: curY + span
+				));
+				curY: curY + span;
+			});
+			i++;
+		});
+		return out;
 	}
 }

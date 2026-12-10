@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestThreadSafeTypes{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'core', SpecError]
 	];

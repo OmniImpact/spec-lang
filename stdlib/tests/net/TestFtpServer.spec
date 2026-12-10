@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestFtpServer{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];
@@ -26,19 +26,20 @@ Class of SpecUnitTest is TestFtpServer{
 		local Int is port: srv:localPort();
 		Assert:isTrue(port > 0);
 
-		local Shared of String is downloaded: (value: '');
-		local Shared of String is listOut: (value: '');
-		local Shared of String is pwdAfterJail: (value: '');
-		local Shared of Boolean is badAuthRejected: (value: false);
-		local Shared of Boolean is sizeOk: (value: false);
-		local Shared of Boolean is deleOk: (value: false);
+		local >>String<< is downloaded: ();
+		local >>String<< is listOut: ();
+		local >>String<< is pwdAfterJail: ();
+		local |Boolean| is badAuthRejected: false;
+		local |Boolean| is sizeOk: false;
+		local |Boolean| is deleOk: false;
 
-		local ReadOnly of FtpServer is roSrv: (value: srv);
+		local >>FtpServer<< is srvQ: ();
+		srvQ:push(item: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					roSrv:get():serveOne();
+					srvQ:pop(default: FtpServer()):serveOne();
 				});
 				scope:spawn(task: local Function(){
 					local Function of Int is parsePasvPort: local Function of Int(String is reply){
@@ -74,7 +75,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "CWD ../../../..\r\n");
 					c:receiveString(maxBytes: 1024);
 					c:sendString(text: "PWD\r\n");
-					pwdAfterJail:set(value: c:receiveString(maxBytes: 1024));
+					pwdAfterJail:push(item: c:receiveString(maxBytes: 1024));
 
 					# PASV + STOR upload
 					c:sendString(text: "PASV\r\n");
@@ -98,7 +99,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "LIST\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d2: Socket():connect(host: '127.0.0.1', port: dp2, timeoutMs: 5000);
-					listOut:set(value: d2:receiveString(maxBytes: 4096));
+					listOut:push(item: d2:receiveString(maxBytes: 4096));
 					d2:close();
 					c:receiveString(maxBytes: 1024);
 
@@ -108,7 +109,7 @@ Class of SpecUnitTest is TestFtpServer{
 					c:sendString(text: "RETR hello.txt\r\n");
 					c:receiveString(maxBytes: 1024);
 					local Socket is d3: Socket():connect(host: '127.0.0.1', port: dp3, timeoutMs: 5000);
-					downloaded:set(value: d3:receiveString(maxBytes: 4096));
+					downloaded:push(item: d3:receiveString(maxBytes: 4096));
 					d3:close();
 					c:receiveString(maxBytes: 1024);
 
@@ -125,10 +126,10 @@ Class of SpecUnitTest is TestFtpServer{
 		Process:execute(command: 'rmdir', args: Array([root]));
 
 		Assert:isTrue(badAuthRejected:get());
-		Assert:isTrue(pwdAfterJail:get():contains(needle: '257 "/"'));
+		Assert:isTrue(pwdAfterJail:pop(default: ''):contains(needle: '257 "/"'));
 		Assert:isTrue(sizeOk:get());
-		Assert:isTrue(listOut:get():contains(needle: 'hello.txt'));
-		Assert:areEqualString('ftp-payload-123', downloaded:get());
+		Assert:isTrue(listOut:pop(default: ''):contains(needle: 'hello.txt'));
+		Assert:areEqualString('ftp-payload-123', downloaded:pop(default: ''));
 		Assert:isTrue(deleOk:get());
 	}
 }

@@ -5,7 +5,6 @@ Class is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ReadOnly],
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
@@ -75,8 +74,8 @@ Class is Dialog{
 
 	local Function is attachContentInvalidation(){
 		if { hasContent } then {
-			local ReadOnly of Dialog is roSelf: (value: :);
-			content:setOnInvalidate(fn: { roSelf:get():markLayoutDirty(); });
+			local Dialog is selfRef: :;
+			content:setOnInvalidate(fn: { selfRef:markLayoutDirty(); });
 		}
 	}
 

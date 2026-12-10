@@ -8,7 +8,7 @@ Class is TerminalViewModel{
 	merge [[String]] is using: [
 		['base', 'sys', [Pty, SpinLock]],
 		['base', 'sys', as Process()],
-		['base', 'sys', 'threadlegacy', [Channel, ReadOnly, ThreadScope]],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
@@ -24,7 +24,7 @@ Class is TerminalViewModel{
 	Theme is theme: ();
 	Float is uiScale: TermSettingsStore:DEFAULT_SCALE;
 	Float is fontPt: TermSettingsStore:DEFAULT_FONT_PT;
-	Channel of String is outChannel: Channel:bounded(capacity: 256);
+	>>String<< is outChannel: ();
 	SpinLock is stateLock: ();
 	Boolean is stopping: false;
 	Boolean is exited: false;
@@ -101,22 +101,26 @@ Class is TerminalViewModel{
 		exited: false;
 		stateLock:unlock();
 
-		local ReadOnly of TerminalViewModel is roSelf: (value: :);
-		local ReadOnly of SuitApp is roApp: (value: app);
-		local Channel of String is chOut: outChannel;
+		local >>TerminalViewModel<< is selfQ: ();
+		selfQ:push(item: :);
+		local >>SuitApp<< is appQ: ();
+		appQ:push(item: app);
+		local >>String<< is chOut: outChannel;
 		scope:spawn(task: local Function(){
+			local TerminalViewModel is wSelf: selfQ:pop(default: TerminalViewModel());
+			local SuitApp is wApp: appQ:pop(default: SuitApp());
 			forever {
-				if { roSelf:get():isStopping() } then { return false; }
-				local String is chunk: roSelf:get():pty:readChunk(maxBytes: 32768);
+				if { wSelf:isStopping() } then { return false; }
+				local String is chunk: wSelf:pty:readChunk(maxBytes: 32768);
 				if { chunk:length() > 0 } then {
-					chOut:send(item: chunk);
-					roApp:get():requestUiRedraw();
+					chOut:push(item: chunk);
+					wApp:requestUiRedraw();
 					Process:sleep(milliseconds: 1);
 					return true;
 				}
-				if { !roSelf:get():pty:isAlive() } then {
-					roSelf:get():markExited();
-					roApp:get():requestUiRedraw();
+				if { !wSelf:pty:isAlive() } then {
+					wSelf:markExited();
+					wApp:requestUiRedraw();
 					return false;
 				}
 				Process:sleep(milliseconds: 8);
@@ -146,7 +150,7 @@ Class is TerminalViewModel{
 		local Boolean is changed: false;
 		local Int is budget: 16;
 		while { budget > 0 } {
-			local String is chunk: outChannel:tryReceive(default: '');
+			local String is chunk: outChannel:pop(default: '');
 			if { chunk == '' } then {
 				budget: 0;
 			} else {

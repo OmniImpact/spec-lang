@@ -10,7 +10,7 @@ Class is SuitApp{
 		['base', 'sys', as Time()],
 		['base', 'sys', [Bundle, SpinLock, Window]],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly, Channel]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
@@ -51,9 +51,9 @@ Class is SuitApp{
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	local SpinLock is stateLock: ();
-	local Channel of String is clipWriteCh: Channel:unbounded();
-	local Channel of Boolean is clipReqCh: Channel:unbounded();
-	local Channel of String is clipRespCh: Channel:unbounded();
+	local >>String<< is clipWriteCh: ();
+	local >>Boolean<< is clipReqCh: ();
+	local >>String<< is clipRespCh: ();
 	local Boolean is running: false;
 	local Boolean is uiDirty: true;
 	local Int is targetW: 1024;
@@ -122,13 +122,13 @@ Class is SuitApp{
 		onRenderUi: local Function(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
 			renderDefaultUi(canvas: canvas, w: w, h: h, scale: scale);
 		};
-		local ReadOnly of SuitApp is roSelf: (value: :);
+		local SuitApp is selfRef: :;
 		local SuitClipboard is clip: SuitClipboard:shared;
 		clip:osWrite: local Function(String is txt){
-			roSelf:get():setClipboard(text: txt);
+			selfRef:setClipboard(text: txt);
 		};
 		clip:osRead: local Function of String(){
-			return roSelf:get():getClipboard();
+			return selfRef:getClipboard();
 		};
 	}
 
@@ -176,8 +176,8 @@ Class is SuitApp{
 		hasRoot: true;
 		appliedScale: 0.0;
 		if { hasTheme } then { root:applyTheme(theme: activeTheme); }
-		local ReadOnly of SuitApp is roSelf: (value: :);
-		root:setOnInvalidate(fn: { roSelf:get():requestUiRedraw(); });
+		local SuitApp is selfRef: :;
+		root:setOnInvalidate(fn: { selfRef:requestUiRedraw(); });
 		requestUiRedraw();
 		return :;
 	}
@@ -399,7 +399,7 @@ Class is SuitApp{
 			activeWin:setClipboard(text: text);
 			return;
 		}
-		clipWriteCh:send(item: text);
+		clipWriteCh:push(item: text);
 	}
 
 	## Returns the current OS clipboard text from the window thread without locking.
@@ -408,9 +408,9 @@ Class is SuitApp{
 		if { hasActiveWin && Thread:currentId() == windowThreadId } then {
 			return activeWin:getClipboard();
 		}
-		clipReqCh:send(item: true);
+		clipReqCh:push(item: true);
 		while { isRunning() } {
-			local String is got: clipRespCh:tryReceive(default: '__CLIP_NONE__');
+			local String is got: clipRespCh:pop(default: '__CLIP_NONE__');
 			if { got != '__CLIP_NONE__' } then { return got; }
 			Time:sleepMs(ms: 1);
 		}
@@ -483,13 +483,13 @@ Class is SuitApp{
 			dlg:poll();
 			di: di + 1;
 		}
-		local String is clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+		local String is clipW: clipWriteCh:pop(default: '__CLIP_NONE__');
 		while { clipW != '__CLIP_NONE__' } {
 			win:setClipboard(text: clipW);
-			clipW: clipWriteCh:tryReceive(default: '__CLIP_NONE__');
+			clipW: clipWriteCh:pop(default: '__CLIP_NONE__');
 		}
-		if { clipReqCh:tryReceive(default: false) } then {
-			clipRespCh:send(item: win:getClipboard());
+		if { clipReqCh:pop(default: false) } then {
+			clipRespCh:push(item: win:getClipboard());
 		}
 	}
 
@@ -581,15 +581,18 @@ Class is SuitApp{
 		local Float is smoothFps: 60.0;
 		local Int is lastAppliedCursor: 0;
 
-		local ReadOnly of SuitApp is roApp: (value: :);
-		local ReadOnly of SvgRenderer is roSvg: (value: SvgRenderer:shared);
+		local >>SuitApp<< is appQ: ();
+		appQ:push(item: :);
+		local SvgRenderer is svgShared: SvgRenderer:shared;
+		local >>SvgRenderer<< is svgQ: ();
+		svgQ:push(item: svgShared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
-			roSvg:get():enableAsync(enabled: true);
+			svgShared:enableAsync(enabled: true);
 			local Task of Void is svgTask: scope:spawn(task: local Function(){
-				roSvg:get():workerLoop();
+				svgQ:pop(default: SvgRenderer()):workerLoop();
 			});
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				roApp:get():uiWorkerLoop();
+				appQ:pop(default: SuitApp()):uiWorkerLoop();
 			});
 
 			while { isRunning() && win:isOpen() } {
@@ -629,9 +632,9 @@ Class is SuitApp{
 
 			stop();
 			uiTask:await();
-			roSvg:get():stopWorker();
+			svgShared:stopWorker();
 			svgTask:await();
-			roSvg:get():enableAsync(enabled: false);
+			svgShared:enableAsync(enabled: false);
 		});
 
 		local Int is diEnd: 0;
@@ -664,15 +667,18 @@ Class is SuitApp{
 		local Int is composites: 0;
 		local Int is startMs: Time:monotonicMs();
 
-		local ReadOnly of SuitApp is roApp: (value: :);
-		local ReadOnly of SvgRenderer is roSvg: (value: SvgRenderer:shared);
+		local >>SuitApp<< is appQ: ();
+		appQ:push(item: :);
+		local SvgRenderer is svgShared: SvgRenderer:shared;
+		local >>SvgRenderer<< is svgQ: ();
+		svgQ:push(item: svgShared);
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
-			roSvg:get():enableAsync(enabled: true);
+			svgShared:enableAsync(enabled: true);
 			local Task of Void is svgTask: scope:spawn(task: local Function(){
-				roSvg:get():workerLoop();
+				svgQ:pop(default: SvgRenderer()):workerLoop();
 			});
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				roApp:get():uiWorkerLoop();
+				appQ:pop(default: SuitApp()):uiWorkerLoop();
 			});
 
 			while { isRunning() } {
@@ -699,9 +705,9 @@ Class is SuitApp{
 
 			stop();
 			uiTask:await();
-			roSvg:get():stopWorker();
+			svgShared:stopWorker();
 			svgTask:await();
-			roSvg:get():enableAsync(enabled: false);
+			svgShared:enableAsync(enabled: false);
 		});
 
 		presentCanvas:dispose();

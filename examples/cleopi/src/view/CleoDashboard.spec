@@ -8,7 +8,7 @@ Class is CleoDashboard{
 	merge [[String]] is using: [
 		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
 		['base', 'struct', Array],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
 		['cleopi', 'util', CleoPiConstants]
 	];

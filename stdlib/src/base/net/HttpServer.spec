@@ -11,7 +11,7 @@ Class is HttpServer{
 		['base', 'struct', Array],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	local Socket is tcpListener: ();
@@ -295,15 +295,20 @@ Class is HttpServer{
 
 	## Runs a concurrent accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
-		local ReadOnly of HttpServer is roSrv: (value: :);
+		local >>HttpServer<< is srvQ: ();
+		local >>TlsServerSession<< is sessQ: ();
+		local >>Socket<< is clientQ: ();
 		while { running } {
 			if { useTls } then {
 				if { tlsListener:poll(timeoutMs: 100) } then {
 					local TlsServerSession is sess: tlsListener:accept(timeoutMs: clientTimeoutMs);
 					if { sess:isConnected() } then {
-						local Shared of TlsServerSession is shSess: (value: sess);
+						srvQ:push(item: :);
+						sessQ:push(item: sess);
 						scope:spawn(task: local Function(){
-							roSrv:get():handleTlsClient(sess: shSess:get());
+							local HttpServer is srv: srvQ:pop(default: HttpServer());
+							local TlsServerSession is s: sessQ:pop(default: TlsServerSession());
+							srv:handleTlsClient(sess: s);
 						});
 					}
 				}
@@ -311,9 +316,12 @@ Class is HttpServer{
 				if { tcpListener:poll(mode: 1, timeoutMs: 100) } then {
 					local Socket is client: tcpListener:accept();
 					if { client:isOpen() } then {
-						local Shared of Socket is shClient: (value: client);
+						srvQ:push(item: :);
+						clientQ:push(item: client);
 						scope:spawn(task: local Function(){
-							roSrv:get():handlePlainClient(client: shClient:get());
+							local HttpServer is srv: srvQ:pop(default: HttpServer());
+							local Socket is c: clientQ:pop(default: Socket());
+							srv:handlePlainClient(client: c);
 						});
 					}
 				}

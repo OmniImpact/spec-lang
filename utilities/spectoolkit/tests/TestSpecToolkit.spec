@@ -10,7 +10,7 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
 		['base', 'tooling', 'lint', [LintFileResult, LintIssue, LintReport, LintRunner]],
 		['base', 'sys', [as File(), as Dir(), as Path()]],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', [Array, Map]],
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', ThemePreset],

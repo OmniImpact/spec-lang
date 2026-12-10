@@ -9,7 +9,7 @@ Class is CleoForecastView{
 		['base', 'core', SpecError],
 		['base', 'cleo', [Cleo, CleoSection, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
 		['base', 'struct', Array],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
 		['cleoweather', 'model', ForecastRow],
 		['cleoweather', 'util', CleoWeatherConstants]

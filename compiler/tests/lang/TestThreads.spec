@@ -1,12 +1,12 @@
 #! specunit: suite
-#! Tests for Structured Concurrency: ThreadScope, Task of T, Channel of T,
-#! Parallel:run migration, and compile-time scope enforcement.
+#! Tests for Structured Concurrency: ThreadScope, Task of T, >>T<< queues,
+#! Parallel:run, and compile-time scope enforcement.
 
 Class of SpecUnitTest is TestThreads{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, Channel, Flow, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
 		['base', 'struct', Array]
@@ -27,10 +27,10 @@ Class of SpecUnitTest is TestThreads{
 			});
 
 			# Spawn typed String task and Int task
-			local Task of String is strTask: scope:spawn(task: {
+			local Task of String is strTask: scope:spawnTyped(task: {
 				'hello-' . 'structured'
 			});
-			local Task of Int is intTask: scope:spawn(task: {
+			local Task of Int is intTask: scope:spawnTyped(task: {
 				21 * 2
 			});
 
@@ -48,7 +48,7 @@ Class of SpecUnitTest is TestThreads{
 		Assert:areEqualInt(10, Process:atomicGet(slot: 200));
 	}
 
-	## 2. Dynamic nested task spawning, cancellation, awaitAll, and onComplete barriers.
+	## 2. Dynamic nested task spawning, cancellation, and awaitAll barriers.
 	Function is testCancellationAndBarriers(){
 		Process:atomicPut(slot: 201, value: 0);
 		Process:atomicPut(slot: 202, value: 0);
@@ -56,11 +56,11 @@ Class of SpecUnitTest is TestThreads{
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			Assert:isFalse(scope:isCancelled());
 
-			local Task of Int is t1: scope:spawn(task: {
+			local Task of Int is t1: scope:spawnTyped(task: {
 				Process:atomicAdd(slot: 201, value: 1);
 				return 10;
 			});
-			local Task of Int is t2: scope:spawn(task: {
+			local Task of Int is t2: scope:spawnTyped(task: {
 				# Dynamically spawn a child task onto the same scope
 				scope:spawn(task: local Function(){
 					Process:atomicAdd(slot: 201, value: 100);
@@ -83,14 +83,13 @@ Class of SpecUnitTest is TestThreads{
 		Assert:areEqualInt(30, Process:atomicGet(slot: 202));
 	}
 
-	## 3. Unbounded Channel of Int and Channel of String with multiple producers and dynamic growth.
-	Function is testUnboundedChannelMultiProducer(){
-		local Channel of Int is intChan: Channel:unbounded();
+	## 3. Multi-producer >>Int<< queue with dynamic growth and blocking take/close.
+	Function is testMultiProducerQueue(){
+		local >>Int<< is intQ: ();
 		local Int is sum: 0;
 		local Int is count: 0;
 
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			# 4 producers each sending 25 integers (total 100 items -> grows ring buffer past 16)
 			local Array of Task is producers: Array();
 			local Int is p: 0;
 			while { p < 4 } {
@@ -98,51 +97,55 @@ Class of SpecUnitTest is TestThreads{
 				local Task is pt: scope:spawn(task: local Function(){
 					local Int is k: 1;
 					while { k <= 25 } {
-						intChan:send(item: (pIdx * 100) + k);
-						k: k + 1;
+						intQ:push(item: (pIdx * 100) + k);
+						k++;
 					}
 				});
 				producers:add(item: pt);
-				p: p + 1;
+				p++;
 			}
 
-			# Close channel once all producers finish
-			local ReadOnly of Array of Task is roProducers: (value: producers);
+			local >>Array of Task<< is prodQ: ();
+			prodQ:push(item: producers);
 			scope:spawn(task: local Function(){
-				scope:awaitAll(group: roProducers:get());
-				intChan:close();
+				scope:awaitAll(group: prodQ:pop(default: Array()));
+				intQ:close();
 			});
 
-			intChan:collect(onItem: local Function(Int is v){
+			local Int is v: intQ:take(default: -1);
+			while { v >= 0 } {
 				sum: sum + v;
-				count: count + 1;
-			});
+				count++;
+				v: intQ:take(default: -1);
+			}
 		});
 
 		# Each producer sends sum(1..25) = 325 plus 25 * (pIdx * 100)
 		# Total = 4 * 325 + 25 * (0 + 100 + 200 + 300) = 1300 + 15000 = 16300
 		Assert:areEqualInt(100, count);
 		Assert:areEqualInt(16300, sum);
-		Assert:isTrue(intChan:isClosed());
+		Assert:isTrue(intQ:isClosed());
 	}
 
-	## 4. Bounded Channel of String with backpressure (capacity = 2).
-	Function is testBoundedChannelBackpressure(){
-		local Channel of String is strChan: Channel:bounded(capacity: 2);
+	## 4. Producer-consumer >>String<< queue with close + default sentinel.
+	Function is testStringQueueOrderAndClose(){
+		local >>String<< is strQ: ();
 		local Array of String is received: Array();
 
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			scope:spawn(task: local Function(){
-				strChan:send(item: 'msg-1');
-				strChan:send(item: 'msg-2');
-				strChan:send(item: 'msg-3');
-				strChan:send(item: 'msg-4');
-				strChan:close();
+				strQ:push(item: 'msg-1');
+				strQ:push(item: 'msg-2');
+				strQ:push(item: 'msg-3');
+				strQ:push(item: 'msg-4');
+				strQ:close();
 			});
 
-			strChan:collect(onItem: local Function(String is msg){
+			local String is msg: strQ:take(default: '');
+			while { msg != '' } {
 				received:add(item: msg);
-			});
+				msg: strQ:take(default: '');
+			}
 		});
 
 		Assert:areEqualInt(4, received:length());
@@ -150,7 +153,7 @@ Class of SpecUnitTest is TestThreads{
 		Assert:areEqualString('msg-2', received:get(index: 1, default: ''));
 		Assert:areEqualString('msg-3', received:get(index: 2, default: ''));
 		Assert:areEqualString('msg-4', received:get(index: 3, default: ''));
-		Assert:areEqualString('empty', strChan:receive(default: 'empty'));
+		Assert:areEqualString('empty', strQ:take(default: 'empty'));
 	}
 
 	## 5. Compile-time enforcement: threads cannot be spawned or scopes constructed outside ThreadScope:open.
@@ -159,7 +162,7 @@ Class of SpecUnitTest is TestThreads{
 			source: '''
 Class is BadDirectScopeInit{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	replace Function is init(){
 		local ThreadScope is s: ThreadScope:init();
@@ -187,7 +190,7 @@ Class is BadRawThreadSpawn{
 			source: '''
 Class is BadDirectTaskInit{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', Task]
+		['base', 'sys', 'thread', Task]
 	];
 	replace Function is init(){
 		local Task is t: Task:init();
@@ -201,7 +204,7 @@ Class is BadDirectTaskInit{
 			source: '''
 Class is BadScopeFieldEscape{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	local ThreadScope is leakedScope;
 	replace Function is init(){
@@ -215,7 +218,7 @@ Class is BadScopeFieldEscape{
 			source: '''
 Class is BadScopeReturnEscape{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	Function of ThreadScope is leak(ThreadScope is scope){
 		return scope;
@@ -240,77 +243,5 @@ Class is BadUnscopedParallelRun{
 ''',
 			expect: "Parallel:run requires 'scope' (ThreadScope)"
 		);
-	}
-
-	## 6. Cold Flow of T operators: fromArray, filter, map, take, onEach, onCompletion, and buffer.
-	Function is testColdFlowAndBufferOperators(){
-		local Array of Int is nums: Array([1, 2, 3, 4, 5, 6, 7, 8]);
-		local Int is eachSum: 0;
-		local Boolean is completed: false;
-		local Array of String is out: Array();
-
-		local Flow of Int is baseFlow: Flow:fromArray(items: nums);
-		local Flow of Int is evens: baseFlow:filter(predicate: local Function of Boolean(Int is n){
-			return (n % 2) == 0;
-		});
-		local Flow of Int is firstThreeEvens: evens:take(count: 3);
-		local Flow of Int is tracked: firstThreeEvens:onEach(action: local Function(Int is n){
-			eachSum: eachSum + n;
-		});
-		local Flow of String is mapped: tracked:map(transform: local Function of String(Int is n){
-			return "item-{{n}}";
-		});
-		local Flow of String is finalFlow: mapped:buffer(capacity: 2):onCompletion(action: local Function(){
-			completed: true;
-		});
-
-		finalFlow:collect(onItem: local Function(String is s){
-			out:add(item: s);
-		});
-
-		# Evens are 2, 4, 6 -> sum = 12, strings = ['item-2', 'item-4', 'item-6']
-		Assert:isTrue(completed);
-		Assert:areEqualInt(12, eachSum);
-		Assert:areEqualInt(3, out:length());
-		Assert:areEqualString('item-2', out:get(index: 0, default: ''));
-		Assert:areEqualString('item-4', out:get(index: 1, default: ''));
-		Assert:areEqualString('item-6', out:get(index: 2, default: ''));
-	}
-
-	## 7. Concurrent Flow:channelFlow and Flow:merge over ThreadScope + Channel.
-	Function is testConcurrentChannelFlowAndMerge(){
-		local Flow of Int is cf: Flow:channelFlow(producer: local Function(ThreadScope is scope, Channel of Int is chan){
-			scope:spawn(task: local Function(){
-				chan:send(item: 10);
-				chan:send(item: 20);
-			});
-			scope:spawn(task: local Function(){
-				chan:send(item: 30);
-				chan:send(item: 40);
-			});
-		});
-
-		local Int is cfSum: 0;
-		local Int is cfCount: 0;
-		cf:collect(onItem: local Function(Int is v){
-			cfSum: cfSum + v;
-			cfCount: cfCount + 1;
-		});
-		Assert:areEqualInt(4, cfCount);
-		Assert:areEqualInt(100, cfSum);
-
-		local Flow of Int is f1: Flow:fromArray(items: Array([1, 2, 3]));
-		local Flow of Int is f2: Flow:fromArray(items: Array([10, 20, 30]));
-		local Array of Flow is both: Array([f1, f2]);
-		local Flow of Int is merged: Flow:merge(flows: both);
-
-		local Int is mSum: 0;
-		local Int is mCount: 0;
-		merged:collect(onItem: local Function(Int is v){
-			mSum: mSum + v;
-			mCount: mCount + 1;
-		});
-		Assert:areEqualInt(6, mCount);
-		Assert:areEqualInt(66, mSum);
 	}
 }

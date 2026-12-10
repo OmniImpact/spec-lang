@@ -26,7 +26,7 @@ Class is TypeChecker{
 		['base', 'iterator'],
 		['base', 'sys', as Reflection()],
 		['base', 'sys', as Output()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Process()]
 	];
 	## Registered classes: name -> "true".
@@ -1261,27 +1261,42 @@ Class is TypeChecker{
 	local Function of Task of TypeChecker is spawnCheckWorker(
 		ThreadScope is scope,
 		[Int] is myBucket,
-		ReadOnly of [ClassInfo] is roProgClasses,
-		ReadOnly of Map of String is roRegClasses,
-		ReadOnly of Map of String is roEnumNames,
-		ReadOnly of Map of String is roEnumVariants,
-		ReadOnly of Map of String is roStrEnums,
-		ReadOnly of [ClassInfo] is roTopClasses,
-		ReadOnly of PluginRegistry is roPlugins
+		[ClassInfo] is progClasses,
+		Map of String is regClasses,
+		Map of String is enumNames,
+		Map of String is enumVariants,
+		Map of String is strEnums,
+		[ClassInfo] is topClasses,
+		PluginRegistry is pluginsIn
 	){
-		local ReadOnly of [Int] is roMyIndices: (value: myBucket);
-		return scope:spawn(task: local Function of TypeChecker(){
+		local >>[Int]<< is myIdxQ: ();
+		myIdxQ:push(item: myBucket);
+		local >>[ClassInfo]<< is progQ: ();
+		progQ:push(item: progClasses);
+		local >>Map of String<< is regQ: ();
+		regQ:push(item: regClasses);
+		local >>Map of String<< is enumQ: ();
+		enumQ:push(item: enumNames);
+		local >>Map of String<< is enumVarQ: ();
+		enumVarQ:push(item: enumVariants);
+		local >>Map of String<< is strEnumQ: ();
+		strEnumQ:push(item: strEnums);
+		local >>[ClassInfo]<< is topQ: ();
+		topQ:push(item: topClasses);
+		local >>PluginRegistry<< is plugQ: ();
+		plugQ:push(item: pluginsIn);
+		return scope:spawnTyped(task: local Function of TypeChecker(){
 			local TypeChecker is wTc: ();
-			wTc:setPlugins(plugins: roPlugins:get());
+			wTc:setPlugins(plugins: plugQ:pop(default: PluginRegistry()));
 			wTc:shareFrozenTables(
-				progClasses: roProgClasses:get(),
-				regClasses: roRegClasses:get(),
-				enumNames: roEnumNames:get(),
-				enumVariants: roEnumVariants:get(),
-				strEnums: roStrEnums:get()
+				progClasses: progQ:pop(default: []),
+				regClasses: regQ:pop(default: Map()),
+				enumNames: enumQ:pop(default: Map()),
+				enumVariants: enumVarQ:pop(default: Map()),
+				strEnums: strEnumQ:pop(default: Map())
 			);
-			local [Int] is myIndicesLocal: roMyIndices:get();
-			local [ClassInfo] is topClassesLocal: roTopClasses:get();
+			local [Int] is myIndicesLocal: myIdxQ:pop(default: []);
+			local [ClassInfo] is topClassesLocal: topQ:pop(default: []);
 			times myIndicesLocal:length() { (Int is k)
 				local Int is clsIdx: myIndicesLocal:get(index: k);
 				local Int is errStart: wTc:errors:length();
@@ -1323,27 +1338,19 @@ Class is TypeChecker{
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesLpt(program: program, nWorkers: nWorkers);
 
-		local ReadOnly of [ClassInfo] is roProgClasses: (value: programClasses);
-		local ReadOnly of Map of String is roRegClasses: (value: registeredClasses);
-		local ReadOnly of Map of String is roEnumNames: (value: allEnumNames);
-		local ReadOnly of Map of String is roEnumVariants: (value: allEnumVariants);
-		local ReadOnly of Map of String is roStrEnums: (value: allStringBackedEnums);
-		local ReadOnly of [ClassInfo] is roTopClasses: (value: topClasses);
-		local ReadOnly of PluginRegistry is roPlugins: (value: plugins);
-
 		local [Task of TypeChecker] is workerTasks: [];
 		local Int is w: 0;
 		while { w < nWorkers } {
 			workerTasks:push(item: spawnCheckWorker(
 				scope: scope,
 				myBucket: buckets:get(index: w),
-				roProgClasses: roProgClasses,
-				roRegClasses: roRegClasses,
-				roEnumNames: roEnumNames,
-				roEnumVariants: roEnumVariants,
-				roStrEnums: roStrEnums,
-				roTopClasses: roTopClasses,
-				roPlugins: roPlugins
+				progClasses: programClasses,
+				regClasses: registeredClasses,
+				enumNames: allEnumNames,
+				enumVariants: allEnumVariants,
+				strEnums: allStringBackedEnums,
+				topClasses: topClasses,
+				pluginsIn: plugins
 			));
 			w++;
 		}

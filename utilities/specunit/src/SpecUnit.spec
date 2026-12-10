@@ -554,7 +554,7 @@ Class is SpecUnit{
 		['base', 'sys', as Uri()],
 		['base', 'sys', as Time()],
 		['base', 'core', SpecError],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){
@@ -682,15 +682,14 @@ Class is SpecUnit{
 					specBin: specBin
 				);
 				local Int is startMs: Time:monotonicMs();
-				local ReadOnly of SpecUnit is roRunner: (value: :);
+				local <<SpecUnit>> is roRunner: :;
 				ThreadScope:open(body: local Function(ThreadScope is scope){
 					ui:start(scope: scope);
 
 					local Array of Task is workers: Array();
 					times waveThreads { (Int is ti)
 						local Task is wt: scope:spawn(task: local Function(){
-							local SpecUnit is runner: roRunner:get();
-							runner:runWorkerLoop(
+							roRunner:runWorkerLoop(
 								threadIndex: ti,
 								specBin: specBin,
 								root: root,

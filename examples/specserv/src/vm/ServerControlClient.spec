@@ -9,7 +9,7 @@ Class is ServerControlClient{
 		['base', 'net', [as Socket()]],
 		['base', 'struct', Array],
 		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]],
-		['base', 'sys', 'threadlegacy', [Channel, ThreadScope]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	Int is controlPort: 0;
@@ -18,7 +18,7 @@ Class is ServerControlClient{
 	Int is memKb: 0;
 	Int is reqLast60s: 0;
 	Int is lastStatsRefreshMs: 0;
-	Channel of Int is exitChannel: Channel:bounded(capacity: 4);
+	>>Int<< is exitChannel: ();
 
 	## Locates the compiled `specserv` binary next to the current executable or under `bin/`.
 	Function of String is findSpecServBinary(){
@@ -126,7 +126,7 @@ Class is ServerControlClient{
 	Function of String is spawn(ServerConfig is config, String is configPath, String is logFilePath, Boolean is allowThreads){
 		controlPort: pickControlPort(config: config);
 		logCursor: 0;
-		while { exitChannel:tryReceive(default: -1) != -1 } {}
+		while { exitChannel:pop(default: -1) != -1 } {}
 
 		local String is binPath: findSpecServBinary();
 		local Array of String is procArgs: Array(['--config', configPath, '--control-port', controlPort as String]);
@@ -134,12 +134,12 @@ Class is ServerControlClient{
 			procArgs:add(item: '--log-file');
 			procArgs:add(item: logFilePath);
 		}
-		local Channel of Int is doneCh: exitChannel;
+		local >>Int<< is doneCh: exitChannel;
 
 		if { allowThreads } then {
 			ThreadScope:dispatch(task: local Function(){
 				local Int is code: execute(command: binPath, args: procArgs);
-				doneCh:send(item: code);
+				doneCh:push(item: code);
 			});
 		}
 		return binPath;
@@ -169,7 +169,7 @@ Class is ServerControlClient{
 							sentStop: true;
 						}
 					}
-					if { exitChannel:tryReceive(default: -9999) != -9999 } then {
+					if { exitChannel:pop(default: -9999) != -9999 } then {
 						exited: true;
 					} else {
 						sleep(milliseconds: 25);
@@ -227,6 +227,6 @@ Class is ServerControlClient{
 
 	## Non-blocking check for child process exit; returns `-9999` while still running.
 	Function of Int is pollExitCode(){
-		exitChannel:tryReceive(default: -9999)
+		exitChannel:pop(default: -9999)
 	}
 }

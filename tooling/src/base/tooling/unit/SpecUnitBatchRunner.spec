@@ -12,7 +12,7 @@ Class is SpecUnitBatchRunner{
 		['base', 'sys', as File()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Uri()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'tooling', 'unit', [SpecUnitBatchListener, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitReadyRun, SpecUnitSuiteOutcome, SpecUnitSuiteWork]]
 	];
@@ -541,15 +541,19 @@ Class is SpecUnitBatchRunner{
 
 		local SpinLock is qLock: ();
 		local Array of SpecUnitReadyRun is readyRuns: Array();
-		local Array of Int is nextIdxBox: Array([0]);
-		local Array of Int is activeBox: Array([0]);
+		local |Int| is nextIdx: 0;
+		local |Int| is active: 0;
 
-		local ReadOnly of Array of SpecUnitSuiteWork is roSuites: (value: suites);
-		local ReadOnly of SpecUnitBatchListener is roListener: (value: listener);
-		local ReadOnly of SpinLock is roQLock: (value: qLock);
-		local ReadOnly of Array of SpecUnitReadyRun is roReady: (value: readyRuns);
-		local ReadOnly of Array of Int is roNextIdx: (value: nextIdxBox);
-		local ReadOnly of Array of Int is roActive: (value: activeBox);
+		local >>Array of SpecUnitSuiteWork<< is suitesQ: ();
+		local >>SpecUnitBatchListener<< is listenerQ: ();
+		local >>SpinLock<< is lockQ: ();
+		local >>Array of SpecUnitReadyRun<< is readyQ: ();
+		times threads { (Int is _pi)
+			suitesQ:push(item: suites);
+			listenerQ:push(item: listener);
+			lockQ:push(item: qLock);
+			readyQ:push(item: readyRuns);
+		}
 
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
@@ -558,12 +562,10 @@ Class is SpecUnitBatchRunner{
 				times threads { (Int is _ti)
 					local Task is wt: runScope:spawn(task: local Function(){
 						local SpecUnitBatchRunner is wRunner: ();
-						local Array of SpecUnitSuiteWork is wSuites: roSuites:get();
-						local SpecUnitBatchListener is wListener: roListener:get();
-						local SpinLock is ql: roQLock:get();
-						local Array of SpecUnitReadyRun is rr: roReady:get();
-						local Array of Int is ni: roNextIdx:get();
-						local Array of Int is ac: roActive:get();
+						local Array of SpecUnitSuiteWork is wSuites: suitesQ:pop(default: Array());
+						local SpecUnitBatchListener is wListener: listenerQ:pop(default: SpecUnitBatchListener());
+						local SpinLock is ql: lockQ:pop(default: SpinLock());
+						local Array of SpecUnitReadyRun is rr: readyQ:pop(default: Array());
 						local Boolean is wKeep: true;
 						while { wKeep } {
 							if { wListener:isCancelled() } then {
@@ -577,15 +579,15 @@ Class is SpecUnitBatchRunner{
 								if { rr:length() > 0 } then {
 									rItem: rr:get(index: 0);
 									rr:removeAt(index: 0);
-									ac:set(index: 0, item: ac:get(index: 0) + 1);
+									active:add(delta: 1);
 								} else {
-									local Int is nextI: ni:get(index: 0);
+									local Int is nextI: nextIdx:get();
 									if { nextI < wSuites:length() } then {
 										cIdx: nextI;
-										ni:set(index: 0, item: nextI + 1);
-										ac:set(index: 0, item: ac:get(index: 0) + 1);
+										nextIdx:set(value: nextI + 1);
+										active:add(delta: 1);
 									} else {
-										if { ac:get(index: 0) > 0 } then {
+										if { active:get() > 0 } then {
 											waitPending: true;
 										} else {
 											wKeep: false;
@@ -600,7 +602,7 @@ Class is SpecUnitBatchRunner{
 									local SpecUnitSuiteOutcome is out: wRunner:executeStep(ready: rItem, root: root);
 									wListener:onCompleted(idx: rItem:idx, expectedTests: wItem:expectedTests, outcome: out);
 									ql:lock();
-									ac:set(index: 0, item: ac:get(index: 0) - 1);
+									active:sub(delta: 1);
 									ql:unlock();
 								} else {
 									if { cIdx >= 0 } then {
@@ -614,12 +616,12 @@ Class is SpecUnitBatchRunner{
 										if { compiled:hasOutcome } then {
 											wListener:onCompleted(idx: cIdx, expectedTests: wItem:expectedTests, outcome: compiled:outcome);
 											ql:lock();
-											ac:set(index: 0, item: ac:get(index: 0) - 1);
+											active:sub(delta: 1);
 											ql:unlock();
 										} else {
 											ql:lock();
 											rr:add(item: compiled);
-											ac:set(index: 0, item: ac:get(index: 0) - 1);
+											active:sub(delta: 1);
 											ql:unlock();
 										}
 									} else {

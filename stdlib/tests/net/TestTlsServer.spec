@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestTlsServer{
 		['base', 'math', 'crypto', as Ed25519()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'net', 'tls', [TlsClient, TlsServer, TlsServerSession]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];
@@ -66,20 +66,21 @@ Class of SpecUnitTest is TestTlsServer{
 		local Int is port: srv:localPort();
 		Assert:isTrue(port > 0);
 
-		local Shared of String is srvGot: (value: '');
-		local Shared of String is cliGot: (value: '');
-		local Shared of String is sniSeen: (value: '');
-		local Shared of Boolean is cliOk: (value: false);
+		local >>String<< is srvGot: ();
+		local >>String<< is cliGot: ();
+		local >>String<< is sniSeen: ();
+		local |Boolean| is cliOk: false;
 
-		local ReadOnly of TlsServer is roSrv: (value: srv);
+		local >>TlsServer<< is srvQ: ();
+		srvQ:push(item: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					local TlsServerSession is sess: roSrv:get():accept(timeoutMs: 5000);
+					local TlsServerSession is sess: srvQ:pop(default: TlsServer()):accept(timeoutMs: 5000);
 					if { sess:isConnected() } then {
-						sniSeen:set(value: sess:clientSni());
-						srvGot:set(value: sess:recvString());
+						sniSeen:push(item: sess:clientSni());
+						srvGot:push(item: sess:recvString());
 						sess:sendString(text: 'hello-from-tls-server');
 					}
 					sess:close();
@@ -90,7 +91,7 @@ Class of SpecUnitTest is TestTlsServer{
 					cliOk:set(value: connected);
 					if { connected } then {
 						cli:sendString(text: 'hello-from-tls-client');
-						cliGot:set(value: cli:recvAllString());
+						cliGot:push(item: cli:recvAllString());
 					}
 					cli:close();
 				});
@@ -99,8 +100,8 @@ Class of SpecUnitTest is TestTlsServer{
 		srv:close();
 
 		Assert:isTrue(cliOk:get());
-		Assert:areEqualString('127.0.0.1', sniSeen:get());
-		Assert:areEqualString('hello-from-tls-client', srvGot:get());
-		Assert:areEqualString('hello-from-tls-server', cliGot:get());
+		Assert:areEqualString('127.0.0.1', sniSeen:pop(default: ''));
+		Assert:areEqualString('hello-from-tls-client', srvGot:pop(default: ''));
+		Assert:areEqualString('hello-from-tls-server', cliGot:pop(default: ''));
 	}
 }

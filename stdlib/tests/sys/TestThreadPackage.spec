@@ -207,11 +207,11 @@ Class of SpecUnitTest is TestThreadPackage{
 		Assert:areEqualString('alpha', delivered:pop(default: ''));
 		Assert:areEqualString('beta', delivered:pop(default: ''));
 
-		local RowSlice is slice: (basePtr: 1000, strideBytes: 64, startRow: 2, rowCount: 4, width: 16);
-		Assert:areEqualInt(2, slice:firstRow());
-		Assert:areEqualInt(4, slice:count());
-		Assert:areEqualInt(16, slice:pixelWidth());
-		Assert:areEqualInt(1192, slice:rowAddr(y: 3));
+		local Array of RowSlice is strips: RowSlice:split(pixelsPtr: 1000, strideW: 16, width: 16, height: 10, chunks: 3);
+		Assert:areEqualInt(3, strips:length());
+		Assert:areEqualInt(0, strips:get(index: 0):yStart);
+		Assert:areEqualInt(4, strips:get(index: 0):yEnd);
+		Assert:areEqualInt(10, strips:get(index: 2):yEnd);
 	}
 }
 

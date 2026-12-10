@@ -9,7 +9,7 @@ Class is TheoSynth{
 		['base', 'cli', Cli],
 		['base', 'core', SpecError],
 		['base', 'struct', Map],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['theosynth', 'coordinator', SynthCoordinator],
 		['theosynth', 'view', SynthFrame]

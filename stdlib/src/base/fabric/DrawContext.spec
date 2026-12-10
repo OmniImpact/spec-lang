@@ -9,7 +9,7 @@ Class is DrawContext{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Simd()],
 		['base', 'sys', [Font, SpinLock]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, RowSlice]],
+		['base', 'sys', 'thread', [ThreadScope, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'suit', SuitCanvas],
@@ -635,7 +635,7 @@ Class is DrawContext{
 		Int is cX1,
 		Int is cY1,
 		Int is r,
-		FillStyle is fill
+		<<FillStyle>> is fill
 	){
 		fill:renderRows(pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h, yStart: yStart, yEnd: yEnd, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r);
 	}
@@ -677,7 +677,7 @@ Class is DrawContext{
 		local Int is originX: 0 - chunkX * chunkSize;
 		local Int is originY: 0 - chunkY * chunkSize;
 		local Int is texPtr: Mem:alloc(bytes: chunkSize * chunkSize * 4);
-		local ReadOnly of FillStyle is roFill: (value: fill);
+		local <<FillStyle>> is roFill: fill;
 		local Array of RowSlice is strips: RowSlice:split(pixelsPtr: texPtr, strideW: chunkSize, width: chunkSize, height: chunkSize, chunks: 4);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -686,7 +686,7 @@ Class is DrawContext{
 				while { si < strips:length() } {
 					local RowSlice is strip: strips:get(index: si);
 					scope:spawn(task: local Function(){
-						roFill:get():renderRows(
+						roFill:renderRows(
 							pixelsPtr: strip:pixelsPtr,
 							strideW: strip:strideW,
 							x: originX,
@@ -886,7 +886,6 @@ Class is DrawContext{
 				cy: cy + 1;
 			}
 			if { area >= 16384 && spanH >= 16 } then {
-				local ReadOnly of DrawContext is roCtx: (value: :);
 				local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 				ThreadScope:open(
 					onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -895,7 +894,8 @@ Class is DrawContext{
 						while { si < strips:length() } {
 							local RowSlice is strip: strips:get(index: si);
 							scope:spawn(task: local Function(){
-								roCtx:get():blitChunkRows(
+								local DrawContext is wCtx: (canvas: SuitCanvas:EMPTY);
+								wCtx:blitChunkRows(
 									pixelsPtr: strip:pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX,
 									minChunkY: minChunkY, gridW: gridW, strideW: strip:strideW,
 									x: x, y: y, w: w, h: h, yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd,
@@ -921,8 +921,7 @@ Class is DrawContext{
 			return;
 		}
 		if { area >= 16384 && spanH >= 16 } then {
-			local ReadOnly of DrawContext is roCtx: (value: :);
-			local ReadOnly of FillStyle is roFill: (value: fill);
+			local <<FillStyle>> is roFill: fill;
 			local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
 			ThreadScope:open(
 				onError: local Function of Boolean(SpecError is _err){ return false; },
@@ -931,10 +930,10 @@ Class is DrawContext{
 					while { si < strips:length() } {
 						local RowSlice is strip: strips:get(index: si);
 						scope:spawn(task: local Function(){
-							roCtx:get():fillStyledRows(
+							roFill:renderRows(
 								pixelsPtr: strip:pixelsPtr, strideW: strip:strideW, x: x, y: y, w: w, h: h,
 								yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd,
-								cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: roFill:get()
+								cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r
 							);
 						});
 						si: si + 1;

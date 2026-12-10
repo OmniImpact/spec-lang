@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'fabric', [DrawContext, ThemePreset]],
 		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
 		['base', 'suit', [SuitCanvas, Theme]],
@@ -21,12 +21,13 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		local SvgRenderer is r: ();
 		r:enableAsync(enabled: true);
 
-		local ReadOnly of SvgRenderer is roR: (value: r);
+		local >>SvgRenderer<< is rQ: ();
+		rQ:push(item: r);
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				local Task of Void is wTask: scope:spawn(task: local Function(){
-					roR:get():workerLoop();
+					rQ:pop(default: SvgRenderer()):workerLoop();
 				});
 
 				# First call queues background job and returns empty bitmap without blocking UI thread
@@ -62,12 +63,13 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		Assert:isTrue(tracker:awaiting);
 
 		# Complete synchronously via a worker inside ThreadScope
-		local ReadOnly of SvgRenderer is roShared: (value: sr);
+		local >>SvgRenderer<< is srQ: ();
+		srQ:push(item: sr);
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				local Task of Void is wTask: scope:spawn(task: local Function(){
-					roShared:get():workerLoop();
+					srQ:pop(default: SvgRenderer()):workerLoop();
 				});
 				local Boolean is drained: false;
 				local Int is t: 0;

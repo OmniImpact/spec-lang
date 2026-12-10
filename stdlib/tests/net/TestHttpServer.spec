@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestHttpServer{
 		['base', 'struct', Array],
 		['base', 'net', [Http, HttpError, HttpServer, HttpRequest, HttpResponse]],
 		['base', 'net', 'tls', TlsClient],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly, Shared]]
+		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'net'];
@@ -37,13 +37,15 @@ Class of SpecUnitTest is TestHttpServer{
 		local Int is stPost: 0;
 		local String is bodyPost: '';
 
-		local ReadOnly of HttpServer is roSrv: (value: srv);
+		local >>HttpServer<< is srvQ: ();
+		srvQ:push(item: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					roSrv:get():serveOne();
-					roSrv:get():serveOne();
+					local HttpServer is s: srvQ:pop(default: HttpServer());
+					s:serveOne();
+					s:serveOne();
 				});
 				local Http is client: ();
 				local Task of Result[HttpResponse, HttpError] is t1: client:get(scope: scope, url: "http://127.0.0.1:{{port}}/ping");
@@ -84,19 +86,20 @@ Class of SpecUnitTest is TestHttpServer{
 		Assert:isTrue(srv:listenTls(host: '127.0.0.1', port: 0, certChain: certs, ed25519Seed: seed));
 		local Int is port: srv:localPort();
 
-		local Shared of String is rawResp: (value: '');
-		local ReadOnly of HttpServer is roSrv: (value: srv);
+		local >>String<< is rawResp: ();
+		local >>HttpServer<< is srvQ: ();
+		srvQ:push(item: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					roSrv:get():serveOne();
+					srvQ:pop(default: HttpServer()):serveOne();
 				});
 				scope:spawn(task: local Function(){
 					local TlsClient is cli: ();
 					if { cli:connect(host: '127.0.0.1', port: port, timeoutMs: 5000, verifyCert: false) } then {
 						cli:sendString(text: "GET /secure HTTP/1.1\r\nHost: 127.0.0.1\r\nConnection: close\r\n\r\n");
-						rawResp:set(value: cli:recvAllString());
+						rawResp:push(item: cli:recvAllString());
 					}
 					cli:close();
 				});
@@ -104,7 +107,8 @@ Class of SpecUnitTest is TestHttpServer{
 		);
 		srv:stop();
 
-		Assert:isTrue(rawResp:get():contains(needle: 'HTTP/1.1 200 OK'));
-		Assert:isTrue(rawResp:get():contains(needle: 'https-ok'));
+		local String is respStr: rawResp:pop(default: '');
+		Assert:isTrue(respStr:contains(needle: 'HTTP/1.1 200 OK'));
+		Assert:isTrue(respStr:contains(needle: 'https-ok'));
 	}
 }

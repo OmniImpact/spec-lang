@@ -10,7 +10,7 @@ Class is SynthEngine{
 		['base', 'struct', List],
 		['base', 'audio', as Audio()],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	Int is sampleRate: 22050;
@@ -153,9 +153,10 @@ Class is SynthEngine{
 		running: true;
 		mutexUnlock(handle: mutex);
 
-		local ReadOnly of SynthEngine is roEng: (value: :);
+		local >>SynthEngine<< is engQ: ();
+		engQ:push(item: :);
 		scope:spawn(task: local Function(){
-			local SynthEngine is eng: roEng:get();
+			local SynthEngine is eng: engQ:pop(default: SynthEngine());
 			local Audio is dev: Audio:open(
 				sampleRate: eng:sampleRate,
 				channels: 2,

@@ -7,7 +7,7 @@ Interface is IWeatherCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'model', [ForecastRow, MenuRow]]
 	];
 

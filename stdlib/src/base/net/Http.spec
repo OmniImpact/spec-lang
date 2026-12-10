@@ -10,7 +10,7 @@ Class is Http{
 		['base', 'net', [HttpError, NetError, Url, HttpRequest, HttpResponse, Socket]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'struct', List]
@@ -249,9 +249,10 @@ Class is Http{
 	## Sends an asynchronous [HttpRequest] inside [scope], returning a
 	## `Task of Result[HttpResponse, HttpError]`.
 	Function of Task of Result[HttpResponse, HttpError] is send(ThreadScope is scope, HttpRequest is request){
-		local ReadOnly of HttpRequest is roReq: (value: request);
-		return scope:spawn(task: local Function of Result[HttpResponse, HttpError](){
-			return sendSync(req: roReq:get());
+		local >>HttpRequest<< is reqQ: ();
+		reqQ:push(item: request);
+		return scope:spawnTyped(task: local Function of Result[HttpResponse, HttpError](){
+			return sendSync(req: reqQ:pop(default: HttpRequest()));
 		});
 	}
 

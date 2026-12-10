@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSpecServ{
 		['base', 'net', [as Socket()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as File(), as Process()]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly]],
+		['base', 'sys', 'thread', ThreadScope],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', [HttpRequestParser, MimeTypes, SiteServer]],
 		['specserv', 'vm', SpecServViewModel],
@@ -95,12 +95,13 @@ Class of SpecUnitTest is TestSpecServ{
 		local SiteConfig is sc: (name: 'Docs', directory: 'examples/specserv/site', port: port, enabled: true);
 		local SiteServer is srv: (site: sc);
 
-		local ReadOnly of SiteServer is roSrv: (value: srv);
+		local >>SiteServer<< is srvQ: ();
+		srvQ:push(item: srv);
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is scope){
 				scope:spawn(task: local Function(){
-					roSrv:get():serveLoop();
+					srvQ:pop(default: SiteServer(site: SiteConfig())):serveLoop();
 				});
 
 				# Wait briefly for listener to bind
@@ -141,7 +142,7 @@ Class of SpecUnitTest is TestSpecServ{
 				local Boolean is sawTimedSearchLog: false;
 				local Boolean is draining: true;
 				while { draining } {
-					local String is lm: srv:logChannel:tryReceive(default: '');
+					local String is lm: srv:logChannel:pop(default: '');
 					if { lm == '' } then {
 						draining: false;
 					} else {

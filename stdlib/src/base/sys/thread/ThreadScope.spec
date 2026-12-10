@@ -343,6 +343,37 @@ Class is ThreadScope{
 		joinAll();
 	}
 
+	## Waits for all tasks in [group] to complete, then invokes [then] if provided.
+	## If any tasks in [group] fail, merges their errors and raises immediately without executing [then].
+	Function is awaitAll(Array of Task is group, Function is then: local Function(){}){
+		local Int is primaryErrAddr: 0;
+		local Int is i: 0;
+		while { i < group:length() } {
+			local Task is t: group:get(index: i);
+			if { Mem:objToAddr(obj: t) != 0 } then {
+				t:joinOnly();
+				if { t:isFailed() && !t:isErrorConsumed() } then {
+					t:markErrorConsumed();
+					cancel();
+					local Int is tErrAddr: t:getErrorAddr();
+					if { tErrAddr != 0 } then {
+						Mem:retainAddr(objAddr: tErrAddr);
+						primaryErrAddr: mergeUnhandledError(primaryAddr: primaryErrAddr, nextAddr: tErrAddr);
+					}
+				}
+			}
+			i++;
+		}
+		if { primaryErrAddr != 0 } then {
+			Mem:raisePendingErrorAddr(addr: primaryErrAddr);
+			Mem:releaseAddr(objAddr: primaryErrAddr);
+			return;
+		}
+		if { Mem:hasClosure(cb: then) } then {
+			then();
+		}
+	}
+
 	replace Function is destroy(){
 		if { errorHandlerAddr != 0 } then {
 			Mem:releaseAddr(objAddr: errorHandlerAddr);

@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Time()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, Shared]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
 		['base', 'suit', [SuitCanvas, InputEvent]],
@@ -163,10 +163,10 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 	## Multi-threaded SuitApp-style NavStack flipping (UI worker thread + main
 	## thread pushing InputEvents) must still prune cyclic widget graphs and plateau.
 	Function is testMultithreadedNavStackPrunePlateau(){
-		local Shared of InputQueue is iq: (value: InputQueue());
-		local Shared of Boolean is done: (value: false);
-		local Shared of Int is midRss: (value: 0);
-		local Shared of Int is endRss: (value: 0);
+		local >>InputEvent<< is iq: ();
+		local |Boolean| is done: false;
+		local |Int| is midRss: 0;
+		local |Int| is endRss: 0;
 
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			local Task of Void is worker: scope:spawn(task: local Function(){
@@ -191,7 +191,7 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 				local Int is i: 0;
 				while { i < 20 } {
 					batch:clear();
-					iq:with(action: local Function(InputQueue is q){ q:drain(out: batch); });
+					iq:drain(action: local Function(InputEvent is ev){ batch:add(item: ev); });
 					nav:replaceRoute(name: 'ed');
 					ctx:rebind(canvas: canvas);
 					nav:measure(c: Constraints(minW: 600, maxW: 600, minH: 400, maxH: 400));
@@ -208,7 +208,7 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 			});
 
 			while { !done:get() } {
-				iq:with(action: local Function(InputQueue is q){ q:push(ev: InputEvent:None); });
+				iq:push(item: InputEvent:None);
 				Time:sleepMs(ms: 2);
 			}
 			worker:await();

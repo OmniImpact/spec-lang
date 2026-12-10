@@ -1,99 +1,49 @@
 #! specunit: suite
-#! Unit tests for Tier 1 safe concurrency primitives:
-#! Shared of T, ReadOnly of T, RowSlice, and ParallelBatch of R.
+#! Unit tests for safe concurrency primitives:
+#! |Scalar| atomics, <<T>> deep read-only, >>T<< queues, RowSlice, ThreadPool, and compile-time capture checks.
 
 Class of SpecUnitTest is TestSharedConcurrency{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Shared, ReadOnly, RowSlice, ParallelBatch]],
+		['base', 'sys', 'thread', [ThreadScope, ThreadPool, RowSlice]],
 		['base', 'struct', Array]
 	];
 
 	replace List of Str is testGroup: ['lang', 'concurrency'];
 	replace TestScope is testScope: TestScope:STRESS;
 
-	## Concurrent mutations through Shared of T must be race-free.
-	Function is testSharedConcurrentCounter(){
-		local Shared of SharedCounter is counter: (value: SharedCounter());
+	## Concurrent increments through |Int| must be race-free.
+	Function is testAtomicConcurrentCounter(){
+		local |Int| is counter: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			local Int is t: 0;
 			while { t < 4 } {
 				scope:spawn(task: local Function(){
 					local Int is i: 0;
 					while { i < 250 } {
-						counter:with(action: local Function(SharedCounter is c){
-							c:count: c:count + 1;
-						});
-						i: i + 1;
+						counter:add(delta: 1);
+						i++;
 					}
 				});
-				t: t + 1;
+				t++;
 			}
 		});
-		local Int is finalCount: 0;
-		counter:with(action: local Function(SharedCounter is c){
-			finalCount: c:count;
-		});
-		Assert:areEqualInt(1000, finalCount);
+		Assert:areEqualInt(1000, counter:get());
 	}
 
-	## Reentrant Shared:with on the same thread must not deadlock, and Shared:get/set work cleanly.
-	Function is testSharedReentrantAndGetSet(){
-		local Shared of SharedCounter is counter: (value: SharedCounter());
-		counter:with(action: local Function(SharedCounter is c){
-			c:count: 10;
-			counter:with(action: local Function(SharedCounter is inner){
-				inner:count: inner:count + 5;
-			});
-		});
-		Assert:areEqualInt(15, counter:get():count);
-
-		local Shared of Int is num: (value: 7);
-		Assert:areEqualInt(7, num:get());
-		num:set(value: 42);
-		Assert:areEqualInt(42, num:get());
-	}
-
-	## Raising a SpecError inside Shared:with must release the mutex via Defer so subsequent calls do not deadlock.
-	Function is testSharedUnlocksOnError(){
-		local Shared of SharedCounter is counter: (value: SharedCounter());
-		local Boolean is caught: false;
-		ThreadScope:open(
-			body: local Function(ThreadScope is scope){
-				scope:spawn(task: local Function(){
-					counter:with(action: local Function(SharedCounter is c){
-						c:count: 1;
-						:raiseError(error: SpecError(kind: SharedErrKind:BOOM, description: 'boom inside with'));
-					});
-				});
-			},
-			onError: local Function of Boolean(SpecError is _err){
-				caught: true;
-				return true;
-			}
-		);
-		Assert:isTrue(caught);
-		# Must acquire lock cleanly without deadlocking
-		counter:with(action: local Function(SharedCounter is c){
-			c:count: c:count + 10;
-		});
-		Assert:areEqualInt(11, counter:get():count);
-	}
-
-	## ReadOnly of T shares pre-built inputs across tasks cleanly.
+	## <<Array of String>> shares read-only inputs across tasks cleanly.
 	Function is testReadOnlySharing(){
-		local Array of String is words: Array(['alpha', 'beta', 'gamma', 'delta']);
-		local ReadOnly of Array of String is ro: (value: words);
-		local Shared of Int is totalLen: (value: 0);
+		local <<Array of String>> is ro: Array(['alpha', 'beta', 'gamma', 'delta']);
+		local |Int| is totalLen: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			local Int is i: 0;
 			while { i < 4 } {
 				local Int is idx: i;
 				scope:spawn(task: local Function(){
-					local String is w: ro:get():get(index: idx);
-					totalLen:update(action: local Function of Int(Int is cur){ cur + w:length() });
+					local String is w: ro:get(index: idx);
+					totalLen:add(delta: w:length());
 				});
-				i: i + 1;
+				i++;
 			}
 		});
 		Assert:areEqualInt(19, totalLen:get());
@@ -125,22 +75,23 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		Assert:areEqualInt(0, empty:length());
 	}
 
-	## ParallelBatch:collect returns results in deterministic index order.
-	Function is testParallelBatchCollect(){
-		local ParallelBatch of String is batch: ();
+	## ThreadPool:mapIndices returns results in deterministic index order.
+	Function is testThreadPoolMapIndices(){
+		local ThreadPool is pool: (threads: 3);
 		local Array of String is out: Array();
 		ThreadScope:open(body: local Function(ThreadScope is scope){
-			out: batch:collect(scope: scope, count: 6, worker: local Function of String(Int is i){
+			out: pool:mapIndices(scope: scope, count: 6, mapFn: local Function of String(Int is i){
 				return 'item_' . i;
 			});
 		});
+		pool:shutdown();
 		Assert:areEqualInt(6, out:length());
 		Assert:areEqualString('item_0', out:get(index: 0));
 		Assert:areEqualString('item_3', out:get(index: 3));
 		Assert:areEqualString('item_5', out:get(index: 5));
 	}
 
-	## Tier 2: Capturing a mutable local class in ThreadScope:spawn must fail at compile time.
+	## Capturing a mutable local class in ThreadScope:spawn must fail at compile time.
 	Function is testRejectsMutableLocalCaptureInSpawn(){
 		Assert:compilerRejects(
 			source: '''
@@ -149,7 +100,7 @@ Class is UnsafeCounter{
 }
 Class is UnsafeSpawnApp{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	replace Function is init(){
 		local UnsafeCounter is c: UnsafeCounter();
@@ -168,13 +119,13 @@ Class is UnsafeSpawnApp{
 		);
 	}
 
-	## Tier 2: Capturing mutable `self` (`:`) in ThreadScope:spawn must fail at compile time.
+	## Capturing mutable `self` (`:`) in ThreadScope:spawn must fail at compile time.
 	Function is testRejectsMutableSelfCaptureInSpawn(){
 		Assert:compilerRejects(
 			source: '''
 Class is MutableWorker{
 	replace [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 	Int is count: 0;
 	replace Function is init(){
@@ -192,12 +143,4 @@ Class is MutableWorker{
 			expect: "Cannot capture mutable 'self' ('MutableWorker') in concurrent task"
 		);
 	}
-}
-
-Class is SharedCounter{
-	Int is count: 0;
-}
-
-Enum is SharedErrKind{
-	BOOM
 }

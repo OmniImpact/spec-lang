@@ -31,7 +31,7 @@ Class is Driver{
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Uri()],
 		['base', 'core', SpecError],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){
@@ -343,9 +343,10 @@ Class is Driver{
 			}
 			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 			if { debugMode } then { cArgs:add(item: '-g'); }
-			local ReadOnly of Array of String is roCArgs: (value: cArgs);
-			local Task of Int is ct: scope:spawn(task: local Function of Int(){
-				return Process:execute(command: 'clang', args: roCArgs:get());
+			local >>Array of String<< is cArgsQ: ();
+			cArgsQ:push(item: cArgs);
+			local Task of Int is ct: scope:spawnTyped(task: local Function of Int(){
+				return Process:execute(command: 'clang', args: cArgsQ:pop(default: Array()));
 			});
 			ccTasks:push(item: ct);
 			ci++;

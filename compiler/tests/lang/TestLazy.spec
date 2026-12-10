@@ -10,7 +10,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Parallel()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Shared, ReadOnly]],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array]
 	];
 
@@ -113,8 +113,11 @@ Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 	## 7. Concurrent reads of a lazy instance field across threads initialize once and return consistent values.
 	Function is testConcurrentLazyFieldInit(){
 		local LazySample is shared: (seed: 50);
-		local ReadOnly of LazySample is roShared: (value: shared);
-		local Shared of Array of Int is shResults: (value: Array([0, 0, 0, 0]));
+		local >>LazySample<< is sharedQ: ();
+		times 4 { (Int is _i)
+			sharedQ:push(item: shared);
+		}
+		local >>Int<< is resultsQ: ();
 		local Int is sum: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			sum: Parallel:run(
@@ -122,20 +125,17 @@ Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 				threads: 4,
 				iterations: 4,
 				worker: local Function of Int(Int is threadIdx, Int is _count){
-					local Int is v: roShared:get():computedInt;
-					shResults:with(action: local Function(Array of Int is arr){
-						arr:set(index: threadIdx, item: v);
-					});
+					local Int is v: sharedQ:pop(default: LazySample(seed: 0)):computedInt;
+					resultsQ:push(item: v);
 					return v;
 				}
 			);
 		});
 		Assert:areEqualInt(1, shared:counter:calls);
 		Assert:areEqualInt(240, sum);
-		local Array of Int is results: shResults:get();
 		local Int is i: 0;
 		while { i < 4 } {
-			Assert:areEqualInt(60, results:get(index: i, default: 0));
+			Assert:areEqualInt(60, resultsQ:pop(default: 0));
 			i++;
 		}
 	}

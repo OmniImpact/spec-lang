@@ -11,16 +11,16 @@ Class is SiteServer{
 		['base', 'net', [as Socket(), NetError]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [as File(), as Process(), as Time()]],
-		['base', 'sys', 'threadlegacy', Channel]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	SiteConfig is site: ();
 	Boolean is running: false;
-	Channel of Boolean is stopSignal: Channel:bounded(capacity: 4);
-	Channel of String is logChannel: Channel:bounded(capacity: 256);
+	>>Boolean<< is stopSignal: ();
+	>>String<< is logChannel: ();
 
 	local Function is emitLog(String is msg){
-		logChannel:send(item: msg);
+		logChannel:push(item: msg);
 	}
 
 	local Function of String is formatDuration(Int is elapsedNs){
@@ -183,7 +183,7 @@ Class is SiteServer{
 		running: true;
 		emitLog(msg: "Serving {{site:directory}} at http://localhost:{{site:port}}");
 		while { running } {
-			local Boolean is stopped: stopSignal:tryReceive(default: false);
+			local Boolean is stopped: stopSignal:pop(default: false);
 			if { stopped } then {
 				running: false;
 			} else {
@@ -201,6 +201,6 @@ Class is SiteServer{
 
 	Function is requestStop(){
 		running: false;
-		stopSignal:send(item: true);
+		stopSignal:push(item: true);
 	}
 }

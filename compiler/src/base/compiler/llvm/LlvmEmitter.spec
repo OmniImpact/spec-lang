@@ -9,7 +9,7 @@ Class is LlvmEmitter{
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrStruct, IrFunction, IrModule]],
 		['base', 'compiler', 'llvm', [LlvmRuntimePrelude, LlvmStructLayout, LlvmInstEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]]
+		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	Boolean is debugMode: false;
@@ -375,24 +375,33 @@ Class is LlvmEmitter{
 		String is myHdr,
 		Boolean is dbgFlag,
 		[Int] is myBucket,
-		ReadOnly of IrModule is roMod,
-		ReadOnly of [Int] is roOwnerShard,
-		ReadOnly of [String] is roFnDecls,
-		ReadOnly of [String] is roFnAvailExt
+		IrModule is mod,
+		[Int] is ownerShard,
+		[String] is fnDecls,
+		[String] is fnAvailExt
 	){
-		local ReadOnly of [Int] is roMyFns: (value: myBucket);
-		return scope:spawn(task: local Function of String(){
+		local >>[Int]<< is myFnsQ: ();
+		myFnsQ:push(item: myBucket);
+		local >>IrModule<< is modQ: ();
+		modQ:push(item: mod);
+		local >>[Int]<< is ownerShardQ: ();
+		ownerShardQ:push(item: ownerShard);
+		local >>[String]<< is fnDeclsQ: ();
+		fnDeclsQ:push(item: fnDecls);
+		local >>[String]<< is fnAvailExtQ: ();
+		fnAvailExtQ:push(item: fnAvailExt);
+		return scope:spawnTyped(task: local Function of String(){
 			local LlvmEmitter is wEm: ();
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
-			local IrModule is modLocal: roMod:get();
+			local IrModule is modLocal: modQ:pop(default: IrModule());
 			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
 			local Array of String is out: Array([myHdr]);
 			if { dbgFlag } then { out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n"); }
-			local [Int] is ownerShardLocal: roOwnerShard:get();
-			local [String] is fnDeclsLocal: roFnDecls:get();
-			local [String] is fnAvailExtLocal: roFnAvailExt:get();
-			local [Int] is myFnsLocal: roMyFns:get();
+			local [Int] is ownerShardLocal: ownerShardQ:pop(default: []);
+			local [String] is fnDeclsLocal: fnDeclsQ:pop(default: []);
+			local [String] is fnAvailExtLocal: fnAvailExtQ:pop(default: []);
+			local [Int] is myFnsLocal: myFnsQ:pop(default: []);
 			local Int is nFn: modLocal:functions:length();
 			local Map of Boolean is calledInShard: Map();
 			if { !dbgFlag } then {
@@ -493,10 +502,6 @@ Class is LlvmEmitter{
 
 		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true);
 		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false);
-		local ReadOnly of IrModule is roMod: (value: mod);
-		local ReadOnly of [Int] is roOwnerShard: (value: ownerShard);
-		local ReadOnly of [String] is roFnDecls: (value: fnDecls);
-		local ReadOnly of [String] is roFnAvailExt: (value: fnAvailExt);
 
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
@@ -504,7 +509,7 @@ Class is LlvmEmitter{
 			local String is myHdr: if({ s == 0 }, { primaryHdr }, { secondaryHdr });
 			shardTasks:push(item: spawnShardWorker(
 				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, myBucket: buckets:get(index: s),
-				roMod: roMod, roOwnerShard: roOwnerShard, roFnDecls: roFnDecls, roFnAvailExt: roFnAvailExt
+				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 			));
 			s++;
 		}
@@ -531,13 +536,15 @@ Class is LlvmEmitter{
 
 	local Function of Task of String is spawnModuleChunkWorker(
 		ThreadScope is scope,
-		ReadOnly of IrModule is roMod,
+		IrModule is mod,
 		Int is sIdx,
 		Int is eIdx
 	){
-		return scope:spawn(task: local Function of String(){
+		local >>IrModule<< is modQ: ();
+		modQ:push(item: mod);
+		return scope:spawnTyped(task: local Function of String(){
 			local LlvmInstEmitter is wInst: ();
-			local IrModule is modLocal: roMod:get();
+			local IrModule is modLocal: modQ:pop(default: IrModule());
 			local Array of String is chunk: Array();
 			range sIdx eIdx { (Int is k)
 				chunk:add(item: "{{wInst:emitFunction(fn: modLocal:functions:get(index: k))}}\n");
@@ -556,7 +563,6 @@ Class is LlvmEmitter{
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;
-		local ReadOnly of IrModule is roMod: (value: mod);
 		local [Task of String] is workerTasks: [];
 		local Int is curStart: 0;
 		local Int is w: 0;
@@ -565,7 +571,7 @@ Class is LlvmEmitter{
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
-			workerTasks:push(item: spawnModuleChunkWorker(scope: scope, roMod: roMod, sIdx: sIdx, eIdx: eIdx));
+			workerTasks:push(item: spawnModuleChunkWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
 			w++;
 		}
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);

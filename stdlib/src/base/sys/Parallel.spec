@@ -11,8 +11,7 @@ Class is Parallel{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'threadlegacy', ThreadScope],
-		['base', 'sys', 'threadlegacy', Task],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Thread()],
 		['base', 'sys', as Mem()],

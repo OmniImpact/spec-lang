@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestParallelAtomics{
 		['base', 'sys', as Output()],
 		['base', 'core', SpecError],
 		['base', 'sys', as Parallel()],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()]
 	];
 

@@ -12,7 +12,7 @@ Class is Pass2BodyParser{
 		['base', 'compiler', 'parser', [Parser, InfixRegistry, InfixSignature, PrecedenceLevel]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', Error],
-		['base', 'sys', 'threadlegacy', [ThreadScope, Task, ReadOnly]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Map],
 		['base', 'iterator']
 	];
@@ -287,15 +287,20 @@ Class is Pass2BodyParser{
 	local Function of Task of Pass2BodyParser is spawnBodyWorker(
 		ThreadScope is scope,
 		[Int] is myBucket,
-		ReadOnly of [ClassInfo] is roClasses,
-		ReadOnly of InfixRegistry is roRegistry
+		[ClassInfo] is classes,
+		InfixRegistry is registry
 	){
-		local ReadOnly of [Int] is roMyIndices: (value: myBucket);
-		return scope:spawn(task: local Function of Pass2BodyParser(){
+		local >>[Int]<< is myIdxQ: ();
+		myIdxQ:push(item: myBucket);
+		local >>[ClassInfo]<< is clsQ: ();
+		clsQ:push(item: classes);
+		local >>InfixRegistry<< is regQ: ();
+		regQ:push(item: registry);
+		return scope:spawnTyped(task: local Function of Pass2BodyParser(){
 			local Pass2BodyParser is worker: ();
-			local [Int] is myIndices: roMyIndices:get();
-			local [ClassInfo] is classesLocal: roClasses:get();
-			local InfixRegistry is regLocal: roRegistry:get();
+			local [Int] is myIndices: myIdxQ:pop(default: []);
+			local [ClassInfo] is classesLocal: clsQ:pop(default: []);
+			local InfixRegistry is regLocal: regQ:pop(default: InfixRegistry());
 			times myIndices:length() { (Int is k)
 				local Int is clsIdx: myIndices:get(index: k);
 				local [String] is clsErrs: [];
@@ -333,17 +338,14 @@ Class is Pass2BodyParser{
 		local Int is nWorkers: if({ threads < nCls }, { threads }, { nCls });
 		local [[Int]] is buckets: partitionClassesByBodyTokens(classes: classes, nWorkers: nWorkers);
 
-		local ReadOnly of [ClassInfo] is roClasses: (value: classes);
-		local ReadOnly of InfixRegistry is roRegistry: (value: registry);
-
 		local [Task of Pass2BodyParser] is workerTasks: [];
 		local Int is w: 0;
 		while { w < nWorkers } {
 			workerTasks:push(item: spawnBodyWorker(
 				scope: scope,
 				myBucket: buckets:get(index: w),
-				roClasses: roClasses,
-				roRegistry: roRegistry
+				classes: classes,
+				registry: registry
 			));
 			w++;
 		}

@@ -7,7 +7,6 @@ Class is SvgRenderer{
 	merge [[String]] is using: [
 		['base', 'sys', Bundle],
 		['base', 'sys', as Mem()],
-		['base', 'sys', 'threadlegacy', Channel],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'data', Xml],
@@ -24,8 +23,8 @@ Class is SvgRenderer{
 	Map of SvgAsset is bundleCache: Map();
 	Map of Boolean is pendingKeys: Map();
 	Boolean is asyncEnabled: false;
-	Channel of SvgRasterJob is reqChannel: Channel:unbounded();
-	Channel of SvgRasterResult is doneChannel: Channel:unbounded();
+	>>SvgRasterJob<< is reqChannel: ();
+	>>SvgRasterResult<< is doneChannel: ();
 
 	## Initializes a new [SvgRenderer] instance.
 	replace Function is init(){
@@ -57,7 +56,7 @@ Class is SvgRenderer{
 
 	## Signals [workerLoop] to exit cleanly.
 	Function is stopWorker(){
-		reqChannel:send(item: SvgRasterJob(isStop: true));
+		reqChannel:push(item: SvgRasterJob(isStop: true));
 	}
 
 	## Background worker loop that rasterizes queued SVGs using a thread-local [SvgRenderer].
@@ -65,12 +64,12 @@ Class is SvgRenderer{
 		local SvgRenderer is worker: ();
 		local Boolean is keepGoing: true;
 		while { keepGoing } {
-			local SvgRasterJob is job: reqChannel:receive(default: SvgRasterJob(isStop: true));
+			local SvgRasterJob is job: reqChannel:take(default: SvgRasterJob(isStop: true));
 			if { job:isStop } then {
 				keepGoing: false;
 			} else {
 				local SvgBitmap is bmp: worker:rasterize(svgSrc: job:svgSrc, widthPx: job:widthPx, heightPx: job:heightPx);
-				doneChannel:send(item: SvgRasterResult(cacheKey: job:cacheKey, bitmap: bmp));
+				doneChannel:push(item: SvgRasterResult(cacheKey: job:cacheKey, bitmap: bmp));
 			}
 		}
 	}
@@ -78,12 +77,12 @@ Class is SvgRenderer{
 	## Drains completed background SVG bitmaps into [bitmapCache] on the UI thread, returning `true` if any arrived.
 	Function of Boolean is drainCompleted(){
 		local Boolean is any: false;
-		local SvgRasterResult is res: doneChannel:tryReceive(default: SvgRasterResult());
+		local SvgRasterResult is res: doneChannel:pop(default: SvgRasterResult());
 		while { res:cacheKey != '' } {
 			bitmapCache:set(key: res:cacheKey, value: res:bitmap);
 			pendingKeys:remove(key: res:cacheKey);
 			any: true;
-			res: doneChannel:tryReceive(default: SvgRasterResult());
+			res: doneChannel:pop(default: SvgRasterResult());
 		}
 		return any;
 	}
@@ -740,7 +739,7 @@ Class is SvgRenderer{
 		}
 		if { !pendingKeys:has(key: cacheKey) } then {
 			pendingKeys:set(key: cacheKey, value: true);
-			reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: asset:svgSrc, widthPx: widthPx, heightPx: heightPx));
+			reqChannel:push(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: asset:svgSrc, widthPx: widthPx, heightPx: heightPx));
 		}
 		return SvgBitmap();
 	}
@@ -757,7 +756,7 @@ Class is SvgRenderer{
 		}
 		if { !pendingKeys:has(key: cacheKey) } then {
 			pendingKeys:set(key: cacheKey, value: true);
-			reqChannel:send(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx));
+			reqChannel:push(item: SvgRasterJob(cacheKey: cacheKey, svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx));
 		}
 		return SvgBitmap();
 	}

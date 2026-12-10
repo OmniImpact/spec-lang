@@ -11,7 +11,7 @@ Class is FtpServer{
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Process()],
-		['base', 'sys', 'threadlegacy', [ThreadScope, ReadOnly, Shared]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	local Socket is listener: ();
@@ -304,14 +304,18 @@ Class is FtpServer{
 
 	## Runs a concurrent FTP accept loop inside [scope] until `stop()` is called.
 	Function is serve(ThreadScope is scope){
-		local ReadOnly of FtpServer is roSrv: (value: :);
+		local >>FtpServer<< is srvQ: ();
+		local >>Socket<< is clientQ: ();
 		while { running } {
 			if { listener:poll(mode: 1, timeoutMs: 100) } then {
 				local Socket is client: listener:accept();
 				if { client:isOpen() } then {
-					local Shared of Socket is shClient: (value: client);
+					srvQ:push(item: :);
+					clientQ:push(item: client);
 					scope:spawn(task: local Function(){
-						roSrv:get():handleSession(ctrl: shClient:get());
+						local FtpServer is srv: srvQ:pop(default: FtpServer());
+						local Socket is c: clientQ:pop(default: Socket());
+						srv:handleSession(ctrl: c);
 					});
 				}
 			}

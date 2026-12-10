@@ -6,7 +6,7 @@ Class is SpecToolkit{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'sys', 'threadlegacy', ThreadScope],
+		['base', 'sys', 'thread', ThreadScope],
 		['spectoolkit', 'viewmodel', BrowserViewModel],
 		['spectoolkit', 'view', BrowserView]
 	];

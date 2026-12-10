@@ -11,8 +11,7 @@ Class of SpecUnitTest is TestArex{
 		['base', 'regex', as Arex() is ar],
 		['base', 'regex', ArexPattern],
 		['base', 'struct', Array],
-		['base', 'sys', 'threadlegacy', ThreadScope],
-		['base', 'sys', 'threadlegacy', Channel],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()]
 	];
 
@@ -134,52 +133,52 @@ Class of SpecUnitTest is TestArex{
 
 	## rFind returns leftmost-longest match text and byte span via callback.
 	Function is testFind(){
-		local Channel of Str is ch: ();
+		local >>Str<< is ch: ();
 		ar:rFind(
 			input: 'order #1234 and #5678',
 			pattern: '#\\d+',
 			result: local Function(Boolean is found, Str is match, Int is start, Int is end){
 				if { found && start == 6 && end == 11 } then {
-					ch:send(item: match);
+					ch:push(item: match);
 				} else {
-					ch:send(item: 'ERR');
+					ch:push(item: 'ERR');
 				}
 				return;
 			}
 		);
-		Assert:areEqualString('#1234', ch:receive(default: ''));
+		Assert:areEqualString('#1234', ch:take(default: ''));
 
-		local Channel of Str is chMiss: ();
+		local >>Str<< is chMiss: ();
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			ar:rFind(
 				input: 'no numbers here',
 				pattern: '\\d+',
 				result: local Function(Boolean is found, Str is match, Int is start, Int is end){
 					if { !found && start == -1 && end == -1 && match == '' } then {
-						chMiss:send(item: 'MISS');
+						chMiss:push(item: 'MISS');
 					} else {
-						chMiss:send(item: 'ERR');
+						chMiss:push(item: 'ERR');
 					}
 					return;
 				}
 			);
 		});
-		Assert:areEqualString('MISS', chMiss:receive(default: ''));
+		Assert:areEqualString('MISS', chMiss:take(default: ''));
 	}
 
 	## Compiled ArexPattern via callback-based rCompile works with overloaded rContains and rFind.
 	Function is testCompiledPatternReuse(){
 		local Arex is rx: ();
-		local Channel of ArexPattern is patCh: ();
+		local >>ArexPattern<< is patCh: ();
 
 		rx:rCompile(
 			pattern: '[a-z]+-\\d+',
 			result: local Function(ArexPattern is compiled){
-				patCh:send(item: compiled);
+				patCh:push(item: compiled);
 				return;
 			}
 		);
-		local ArexPattern is pat: patCh:receive(default: ArexPattern());
+		local ArexPattern is pat: patCh:take(default: ArexPattern());
 		Assert:areEqualString('[a-z]+-\\d+', pat:pattern());
 
 		Process:atomicPut(slot: 604, value: -1);
@@ -194,14 +193,14 @@ Class of SpecUnitTest is TestArex{
 		);
 		Assert:areEqualInt(1, Process:atomicGet(slot: 604));
 
-		local Channel of Str is chA: ();
-		local Channel of Str is chB: ();
+		local >>Str<< is chA: ();
+		local >>Str<< is chB: ();
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			ar:rFind(
 				input: 'first alpha-100 end',
 				pattern: pat,
 				result: local Function(Boolean is found, Str is match, Int is start, Int is end){
-					if { found } then { chA:send(item: match); } else { chA:send(item: 'ERR'); }
+					if { found } then { chA:push(item: match); } else { chA:push(item: 'ERR'); }
 					return;
 				}
 			);
@@ -209,7 +208,7 @@ Class of SpecUnitTest is TestArex{
 				input: 'second beta-2026 end',
 				pattern: pat,
 				result: local Function(Boolean is found, Str is match, Int is start, Int is end){
-					if { found } then { chB:send(item: match); } else { chB:send(item: 'ERR'); }
+					if { found } then { chB:push(item: match); } else { chB:push(item: 'ERR'); }
 					return;
 				}
 			);
@@ -228,8 +227,8 @@ Class of SpecUnitTest is TestArex{
 				}
 			);
 		});
-		Assert:areEqualString('alpha-100', chA:receive(default: ''));
-		Assert:areEqualString('beta-2026', chB:receive(default: ''));
+		Assert:areEqualString('alpha-100', chA:take(default: ''));
+		Assert:areEqualString('beta-2026', chB:take(default: ''));
 		Assert:areEqualInt(1, Process:atomicGet(slot: 605));
 	}
 
@@ -314,83 +313,83 @@ Class of SpecUnitTest is TestArex{
 		);
 		Assert:areEqualInt(3, Process:atomicGet(slot: 611));
 
-		local Channel of Str is chJoined: ();
+		local >>Str<< is chJoined: ();
 		ar:rFindAll(
 			input: 'Grace   Brewster  Hopper',
 			pattern: '\\S+',
 			result: local Function(Array of Str is matches){
 				local String is joined: matches:join(separator: '|');
-				chJoined:send(item: joined);
+				chJoined:push(item: joined);
 				return;
 			}
 		);
-		Assert:areEqualString('Grace|Brewster|Hopper', chJoined:receive(default: ''));
+		Assert:areEqualString('Grace|Brewster|Hopper', chJoined:take(default: ''));
 	}
 
 	## rSplit separates on regex matches and respects optional limit.
 	Function is testSplit(){
-		local Channel of Str is ch1: ();
+		local >>Str<< is ch1: ();
 		ar:rSplit(
 			input: 'Grace   Brewster  Hopper',
 			pattern: '\\s+',
 			result: local Function(Array of Str is parts){
-				ch1:send(item: parts:join(separator: '|'));
+				ch1:push(item: parts:join(separator: '|'));
 				return;
 			}
 		);
-		Assert:areEqualString('Grace|Brewster|Hopper', ch1:receive(default: ''));
+		Assert:areEqualString('Grace|Brewster|Hopper', ch1:take(default: ''));
 
-		local Channel of Str is ch2: ();
+		local >>Str<< is ch2: ();
 		ar:rSplit(
 			input: 'a=b=c',
 			pattern: '=',
 			limit: 2,
 			result: local Function(Array of Str is parts){
-				ch2:send(item: parts:join(separator: '|'));
+				ch2:push(item: parts:join(separator: '|'));
 				return;
 			}
 		);
-		Assert:areEqualString('a|b=c', ch2:receive(default: ''));
+		Assert:areEqualString('a|b=c', ch2:take(default: ''));
 
-		local Channel of Str is ch3: ();
+		local >>Str<< is ch3: ();
 		ar:rSplit(
 			input: 'a,b,',
 			pattern: ',',
 			result: local Function(Array of Str is parts){
-				ch3:send(item: "{{parts:length()}}:{{parts:join(separator: '|')}}");
+				ch3:push(item: "{{parts:length()}}:{{parts:join(separator: '|')}}");
 				return;
 			}
 		);
-		Assert:areEqualString('3:a|b|', ch3:receive(default: ''));
+		Assert:areEqualString('3:a|b|', ch3:take(default: ''));
 	}
 
 	## rReplace, rReplaceWith, rReplaceAll, and rReplaceAllWith.
 	Function is testReplaceAndReplaceAll(){
-		local Channel of Str is ch1: ();
+		local >>Str<< is ch1: ();
 		ar:rReplace(
 			input: 'a1 b2 c3',
 			pattern: '\\d+',
 			replacement: 'X',
 			result: local Function(Str is out){
-				ch1:send(item: out);
+				ch1:push(item: out);
 				return;
 			}
 		);
-		Assert:areEqualString('aX b2 c3', ch1:receive(default: ''));
+		Assert:areEqualString('aX b2 c3', ch1:take(default: ''));
 
-		local Channel of Str is ch2: ();
+		local >>Str<< is ch2: ();
 		ar:rReplaceAll(
 			input: 'a1 b2 c3',
 			pattern: '\\d+',
 			replacement: 'X',
 			result: local Function(Str is out){
-				ch2:send(item: out);
+				ch2:push(item: out);
 				return;
 			}
 		);
-		Assert:areEqualString('aX bX cX', ch2:receive(default: ''));
+		Assert:areEqualString('aX bX cX', ch2:take(default: ''));
 
-		local Channel of Str is ch3: ();
+		local >>Str<< is ch3: ();
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			ar:rCompile(
 				pattern: '\\d+',
@@ -402,14 +401,14 @@ Class of SpecUnitTest is TestArex{
 							return "<{{m}}>";
 						},
 						result: local Function(Str is out){
-							ch3:send(item: out);
+							ch3:push(item: out);
 							return;
 						}
 					);
 				}
 			);
 		});
-		Assert:areEqualString('[<10>] + [<20>]', ch3:receive(default: ''));
+		Assert:areEqualString('[<10>] + [<20>]', ch3:take(default: ''));
 	}
 
 	## Str byte-level and String Unicode rune-aware parity methods with caseSensitive.
@@ -467,9 +466,9 @@ Class of SpecUnitTest is TestArex{
 	## Error callback fires on invalid syntax and gated features without calling result.
 	Function is testErrorCallbacks(){
 		local Arex is rx: ();
-		local Channel of Str is errCh: ();
+		local >>Str<< is errCh: ();
 		rx:setOnError(handler: local Function(SpecError of RegexError is err){
-			errCh:send(item: err:description);
+			errCh:push(item: err:description);
 			return;
 		});
 		Process:atomicPut(slot: 620, value: 0);
@@ -479,12 +478,12 @@ Class of SpecUnitTest is TestArex{
 				Process:atomicPut(slot: 620, value: 1);
 			}
 		);
-		Assert:isTrue(errCh:receive(default: ''):length() > 0);
+		Assert:isTrue(errCh:take(default: ''):length() > 0);
 		Assert:areEqualInt(0, Process:atomicGet(slot: 620));
 
-		local Channel of Str is gateCh: ();
+		local >>Str<< is gateCh: ();
 		rx:setOnError(handler: local Function(SpecError of RegexError is err){
-			gateCh:send(item: err:description);
+			gateCh:push(item: err:description);
 			return;
 		});
 		rx:rContains(
@@ -494,13 +493,13 @@ Class of SpecUnitTest is TestArex{
 				Process:atomicPut(slot: 620, value: 2);
 			}
 		);
-		Assert:isTrue(gateCh:receive(default: ''):contains(needle: 'Lookaround is disabled'));
+		Assert:isTrue(gateCh:take(default: ''):contains(needle: 'Lookaround is disabled'));
 		Assert:areEqualInt(0, Process:atomicGet(slot: 620));
 
-		local Channel of Str is brGateCh: ();
+		local >>Str<< is brGateCh: ();
 		local Arex is rx2: ();
 		rx2:setOnError(handler: local Function(SpecError of RegexError is err){
-			brGateCh:send(item: err:description);
+			brGateCh:push(item: err:description);
 			return;
 		});
 		rx2:rContains(
@@ -508,37 +507,37 @@ Class of SpecUnitTest is TestArex{
 			pattern: '(\\w)\\1',
 			result: local Function(Boolean is _m){}
 		);
-		Assert:isTrue(brGateCh:receive(default: ''):contains(needle: 'Backreferences are disabled'));
+		Assert:isTrue(brGateCh:take(default: ''):contains(needle: 'Backreferences are disabled'));
 	}
 
 	## Capture groups, non-capturing groups, named groups, and $1/$2 replacement expansion.
 	Function is testCaptureGroups(){
-		local Channel of Str is capCh: ();
+		local >>Str<< is capCh: ();
 		ar:rCaptures(
 			input: 'Grace Brewster Hopper',
 			pattern: '(\\S+)\\s+(?:\\S+)\\s+(?<last>\\S+)',
 			result: local Function(Boolean is found, Array of Str is groups){
 				if { found } then {
-					capCh:send(item: "{{groups:length()}}:{{groups:get(index: 1)}}:{{groups:get(index: 2)}}");
+					capCh:push(item: "{{groups:length()}}:{{groups:get(index: 1)}}:{{groups:get(index: 2)}}");
 				} else {
-					capCh:send(item: 'MISS');
+					capCh:push(item: 'MISS');
 				}
 				return;
 			}
 		);
-		Assert:areEqualString('3:Grace:Hopper', capCh:receive(default: ''));
+		Assert:areEqualString('3:Grace:Hopper', capCh:take(default: ''));
 
-		local Channel of Str is repCh: ();
+		local >>Str<< is repCh: ();
 		ar:rReplaceAll(
 			input: 'Grace Hopper',
 			pattern: '(\\S+)\\s+(\\S+)',
 			replacement: '$2, $1',
 			result: local Function(Str is out){
-				repCh:send(item: out);
+				repCh:push(item: out);
 				return;
 			}
 		);
-		Assert:areEqualString('Hopper, Grace', repCh:receive(default: ''));
+		Assert:areEqualString('Hopper, Grace', repCh:take(default: ''));
 	}
 
 	## Flags (i, m, s, u), lazy quantifiers, and word boundaries (\b, \B).
@@ -570,16 +569,16 @@ Class of SpecUnitTest is TestArex{
 		Assert:areEqualInt(1, Process:atomicGet(slot: 622));
 
 		# Unicode mode ('u'): '.' matches a multi-byte rune ('é') as 1 unit.
-		local Channel of ArexPattern is uCh: ();
+		local >>ArexPattern<< is uCh: ();
 		ar:rCompile(
 			pattern: '^Caf.$',
 			flags: 'u',
 			result: local Function(ArexPattern is p){
-				uCh:send(item: p);
+				uCh:push(item: p);
 				return;
 			}
 		);
-		local ArexPattern is uPat: uCh:receive(default: ArexPattern());
+		local ArexPattern is uPat: uCh:take(default: ArexPattern());
 		Process:atomicPut(slot: 623, value: -1);
 		ar:rEquals(
 			input: 'Café',
@@ -593,16 +592,16 @@ Class of SpecUnitTest is TestArex{
 		Assert:areEqualInt(1, Process:atomicGet(slot: 623));
 
 		# Lazy quantifiers: <.*?> matches '<a1>', not '<a1><b2>'.
-		local Channel of Str is lazyCh: ();
+		local >>Str<< is lazyCh: ();
 		ar:rFind(
 			input: '<a1><b2>',
 			pattern: '<.*?>',
 			result: local Function(Boolean is found, Str is match, Int is s, Int is e){
-				if { found } then { lazyCh:send(item: match); } else { lazyCh:send(item: 'MISS'); }
+				if { found } then { lazyCh:push(item: match); } else { lazyCh:push(item: 'MISS'); }
 				return;
 			}
 		);
-		Assert:areEqualString('<a1>', lazyCh:receive(default: ''));
+		Assert:areEqualString('<a1>', lazyCh:take(default: ''));
 
 		# Word boundaries \b and \B.
 		Process:atomicPut(slot: 624, value: -1);
@@ -622,37 +621,37 @@ Class of SpecUnitTest is TestArex{
 		rx:enableLookaround(enabled: true);
 		rx:enableBackreference(enabled: true);
 
-		local Channel of Str is laCh: ();
+		local >>Str<< is laCh: ();
 		rx:rFind(
 			input: '5em 12px 9pt',
 			pattern: '\\d+(?=px)',
 			result: local Function(Boolean is found, Str is match, Int is s, Int is e){
-				if { found } then { laCh:send(item: match); } else { laCh:send(item: 'MISS'); }
+				if { found } then { laCh:push(item: match); } else { laCh:push(item: 'MISS'); }
 				return;
 			}
 		);
-		Assert:areEqualString('12', laCh:receive(default: ''));
+		Assert:areEqualString('12', laCh:take(default: ''));
 
-		local Channel of Str is lbCh: ();
+		local >>Str<< is lbCh: ();
 		rx:rFind(
 			input: 'id=7 $42',
 			pattern: '(?<=\\$)\\d+',
 			result: local Function(Boolean is found, Str is match, Int is s, Int is e){
-				if { found } then { lbCh:send(item: match); } else { lbCh:send(item: 'MISS'); }
+				if { found } then { lbCh:push(item: match); } else { lbCh:push(item: 'MISS'); }
 				return;
 			}
 		);
-		Assert:areEqualString('42', lbCh:receive(default: ''));
+		Assert:areEqualString('42', lbCh:take(default: ''));
 
-		local Channel of Str is brCh: ();
+		local >>Str<< is brCh: ();
 		rx:rFind(
 			input: 'one two two three',
 			pattern: '(\\w+)\\s+\\1',
 			result: local Function(Boolean is found, Str is match, Int is s, Int is e){
-				if { found } then { brCh:send(item: match); } else { brCh:send(item: 'MISS'); }
+				if { found } then { brCh:push(item: match); } else { brCh:push(item: 'MISS'); }
 				return;
 			}
 		);
-		Assert:areEqualString('two two', brCh:receive(default: ''));
+		Assert:areEqualString('two two', brCh:take(default: ''));
 	}
 }
