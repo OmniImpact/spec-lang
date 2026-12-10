@@ -136,7 +136,7 @@ Class is ExprTypeInferrer{
 			if { (tc:inHeldInit || tc:inHeldFunction) && !tc:inHeldFnVarTarget } then {
 				tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
 			}
-			return tc:parseSemType(s: tc:currentClassName);
+			return SemTypes:named(name: tc:currentClassName);
 		}
 		if { tc:localVars:has(key: name) } then {
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
@@ -157,10 +157,10 @@ Class is ExprTypeInferrer{
 			return tc:fieldTypes:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:allEnumVariants:has(key: name) } then {
-			return tc:parseSemType(s: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
+			return SemTypes:named(name: tc:allEnumVariants:getString(key: name, default: Primitive:ANY:value()));
 		}
 		if { tc:isRegisteredClassName(name: name) } then {
-			return tc:parseSemType(s: name);
+			return SemTypes:named(name: name);
 		}
 		if { tc:isPrimitive(t: name) } then {
 			return SemTypes:named(name: name);
@@ -168,7 +168,7 @@ Class is ExprTypeInferrer{
 		if { !tc:inHeldInit && !tc:inHeldFunction && tc:currentClassName != '' && name != '' } then {
 			local SemType is selfMr: resolveMethodRef(
 				expr: expr,
-				recvSem: tc:parseSemType(s: tc:currentClassName),
+				recvSem: SemTypes:named(name: tc:currentClassName),
 				className: tc:currentClassName,
 				methodName: name,
 				isHeld: false,
@@ -570,12 +570,13 @@ Class is ExprTypeInferrer{
 		return innerSem;
 	}
 
-	Function of String is inferArrayLitExpr([Expression] is items, SemType is expSem){
+	Function of SemType is inferArrayLitExpr([Expression] is items, SemType is expSem){
 		local SemType is unExp: expSem:unwrapReadOnly();
 		local Boolean is hasExpectedList: unExp:isList();
 		local SemType is elemSem: if({ hasExpectedList }, { unExp:elemType() }, { SemTypes:EMPTY });
 		local String is elemT: elemSem:toKey();
 		local Array of String is itemTypes: Array();
+		local [SemType] is itemSems: [];
 		times items:length() { (Int is ii)
 			local SemType is itemSem: inferExpressionType(expr: items:get(index: ii), expected: elemSem);
 			if { itemSem:isVoid() } then {
@@ -583,31 +584,33 @@ Class is ExprTypeInferrer{
 			} else {
 				if { !itemSem:isEmpty() && !itemSem:isAny() } then {
 					itemTypes:add(item: itemSem:toKey());
+					itemSems:push(item: itemSem);
 				}
 			}
 		}
 		local String is unifiedElemType: if({ hasExpectedList && elemSem:isUnion() }, { elemT }, { tc:unifyArrayElementTypes(elemTypes: itemTypes) });
 		if { hasExpectedList } then {
-			if { elemT != '' && elemT != Primitive:ANY:value() } then {
-				itemTypes:each(action: local Function(String is itemT){
-					local Boolean is elemOk: tc:isAssignable(target: elemT, source: itemT);
-					if { elemSem:isPrimitive() && !elemSem:isFunction() && itemT != elemT } then {
+			if { !elemSem:isEmpty() && !elemSem:isAny() } then {
+				times itemSems:length() { (Int is isi)
+					local SemType is itemSem: itemSems:get(index: isi);
+					local Boolean is elemOk: tc:isAssignableSem(targetSem: elemSem, sourceSem: itemSem);
+					if { elemSem:isPrimitive() && !elemSem:isFunction() && itemSem:toKey() != elemT } then {
 						elemOk: false;
 					}
 					if { !elemOk } then {
-						tc:addError(line: tc:currentLine, msg: "Cannot assign 'List:{{itemT}}' to 'List:{{elemT}}'.");
+						tc:addError(line: tc:currentLine, msg: "Cannot assign 'List:{{itemSem:toKey()}}' to 'List:{{elemT}}'.");
 					}
-				});
+				}
 			}
 			if { elemSem:isEmpty() && unifiedElemType != '' } then {
-				return ('List:' . unifiedElemType):intern();
+				return SemTypes:listOf(elem: tc:parseSemType(s: unifiedElemType));
 			}
-			return expSem:toKey();
+			return expSem;
 		}
 		if { unifiedElemType != '' } then {
-			return ('List:' . unifiedElemType):intern();
+			return SemTypes:listOf(elem: tc:parseSemType(s: unifiedElemType));
 		}
-		return 'List';
+		return SemTypes:named(name: 'List');
 	}
 
 	Function of SemType is inferMapLitExpr([Expression] is keys, [Expression] is values, SemType is expSem){
@@ -710,7 +713,7 @@ Class is ExprTypeInferrer{
 
 		times group:length() { (Int is gi)
 			local Member is cand: group:get(index: gi);
-			local SemType is rawRet: tc:parseSemType(s: tc:resolveReturnType(t: cand:memberType));
+			local SemType is rawRet: tc:semReturnTypeFromAst(t: cand:memberType);
 			local SemType is cRet: if({ recvArgs:length() > 0 && recvCls:name != '' }, {
 				tc:substituteSemType(rawSem: rawRet, cls: recvCls, typeArgs: recvArgs)
 			}, { rawRet });
@@ -931,7 +934,7 @@ Class is ExprTypeInferrer{
 		return SemTypes:ANY;
 	}
 
-	Function of String is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, String is expected){
+	Function of SemType is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, SemType is expSem){
 		local Map of SemType is savedVars: Map();
 		local Array of String is existingKeys: tc:localVars:keys();
 		existingKeys:each(action: local Function(String is k){
@@ -944,7 +947,7 @@ Class is ExprTypeInferrer{
 				savedLazyVars:set(key: k, value: tc:lazyLocalVars:getString(key: k));
 			});
 		}
-		local String is savedRet: tc:currentMethodReturnType;
+		local SemType is savedRet: tc:currentMethodReturnSem;
 		local Expression is savedAnonNode: tc:currentAnonNode;
 		tc:currentAnonNode: expr;
 		local Boolean is savedYieldFlag: tc:checkingValueYield;
@@ -953,16 +956,16 @@ Class is ExprTypeInferrer{
 		local Boolean is savedInBranch: tc:inBranchClosure;
 		local Boolean is savedInValueBranch: tc:inValueBranch;
 		if { !tc:inBranchClosure } then {
-			local SemType is expSem: tc:parseSemType(s: expected);
-			local String is initRetStr: tc:formatVarTypeString(t: returnType);
-			if { expSem:hasFunctionReturn() && tc:isVoid(t: initRetStr) } then {
-				returnType:name: expSem:functionReturn():toKey();
+			local SemType is initRetSem: tc:semTypeFromAst(t: returnType);
+			if { expSem:hasFunctionReturn() && (initRetSem:isEmpty() || initRetSem:isVoid()) } then {
+				local SemType is expRet: expSem:functionReturn();
+				returnType:name: expRet:toKey();
 				returnType:params: [];
 				returnType:fnParams: [];
 				returnType:hasFnParams: false;
-				initRetStr: expSem:functionReturn():toKey();
+				initRetSem: expRet;
 			}
-			tc:currentMethodReturnType: initRetStr;
+			tc:currentMethodReturnSem: initRetSem;
 		}
 		tc:inBranchClosure: false;
 		tc:inValueBranch: false;
@@ -992,24 +995,24 @@ Class is ExprTypeInferrer{
 		if { tc:inLazyBlock } then {
 			tc:lazyLocalVars: savedLazyVars;
 		}
-		tc:currentMethodReturnType: savedRet;
+		tc:currentMethodReturnSem: savedRet;
 		local Int is lastIdx: body:length() - 1;
 		if { lastIdx >= 0 } then {
 			local Statement is lastStmt: body:get(index: lastIdx);
 			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
-					local String is lastT: exprStmt:getSemType():toKey();
-					local String is curRetT: tc:formatVarTypeString(t: returnType);
-					if { tc:isVoid(t: curRetT) } then {
-						if { lastT != '' && !tc:isVoid(t: lastT) } then {
-							returnType:name: lastT;
+					local SemType is lastSem: exprStmt:getSemType();
+					local SemType is curRetSem: tc:semTypeFromAst(t: returnType);
+					if { curRetSem:isEmpty() || curRetSem:isVoid() } then {
+						if { !lastSem:isEmpty() && !lastSem:isVoid() } then {
+							returnType:name: lastSem:toKey();
 							returnType:params: [];
 							returnType:fnParams: [];
 							returnType:hasFnParams: false;
 						}
 					} else {
-						if { lastT != '' && !tc:isAssignable(target: curRetT, source: lastT) } then {
-							local String is msg: tc:errText:errClosureReturnType(actual: lastT, expected: curRetT);
+						if { !lastSem:isEmpty() && !tc:isAssignableSem(targetSem: curRetSem, sourceSem: lastSem) } then {
+							local String is msg: tc:errText:errClosureReturnType(actual: lastSem:toKey(), expected: curRetSem:toKey());
 							tc:addError(line: tc:currentLine, msg: msg);
 						}
 					}
@@ -1019,13 +1022,13 @@ Class is ExprTypeInferrer{
 		}
 		tc:currentAnonNode: savedAnonNode;
 		tc:checkingValueYield: savedYieldFlag;
-		local String is anonRetStr: tc:formatVarTypeString(t: returnType);
-		local SemType is retSem: if({ anonRetStr != '' && !tc:isVoid(t: anonRetStr) }, { tc:parseSemType(s: anonRetStr) }, { SemTypes:EMPTY });
+		local SemType is anonRetSem: tc:semTypeFromAst(t: returnType);
+		local SemType is retSem: if({ !anonRetSem:isEmpty() && !anonRetSem:isVoid() }, { anonRetSem }, { SemTypes:EMPTY });
 		local [SemType] is fpSems: [];
 		times params:length() { (Int is fpi)
 			fpSems:push(item: tc:semTypeFromAst(t: params:get(index: fpi):paramType));
 		}
-		return SemTypes:fnSig(ret: retSem, fnParams: fpSems):toKey();
+		return SemTypes:fnSig(ret: retSem, fnParams: fpSems);
 	}
 
 	##
@@ -1098,7 +1101,7 @@ Class is ExprTypeInferrer{
 				resSem: inferUnaryExpr(op: op, operand: operand);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				resSem: tc:parseSemType(s: inferArrayLitExpr(items: items, expSem: expected));
+				resSem: inferArrayLitExpr(items: items, expSem: expected);
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				resSem: inferMapLitExpr(keys: keys, values: values, expSem: expected);
@@ -1110,7 +1113,7 @@ Class is ExprTypeInferrer{
 				resSem: inferIndexExpr(target: target, index: index);
 			},
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-				resSem: tc:parseSemType(s: inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expected: expected:toKey()));
+				resSem: inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expSem: expected);
 			},
 			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
 				local ThreadingChecker is thc: (tc: tc);

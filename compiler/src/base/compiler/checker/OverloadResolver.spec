@@ -74,16 +74,12 @@ Class is OverloadResolver{
 		if { m:kind != MemberKind:METHOD || m:name == '' } then {
 			return;
 		}
-		local String is groundedTarget: targetType;
-		if { (cd:name == 'init' || m:hasModifier(kw: Keyword:HELD)) && !callExpr:getSemType():isEmpty() } then {
-			groundedTarget: callExpr:getSemType():toKey();
-		}
-		local SemType is gSem: tc:parseSemType(s: groundedTarget);
-		local [SemType] is gArgs: gSem:allArgs();
-		local Array of String is recvTypeArgs: Array();
-		times gArgs:length() { (Int is pti)
-			recvTypeArgs:add(item: gArgs:get(index: pti):toKey());
-		}
+		local SemType is gSem: if({ (cd:name == 'init' || m:hasModifier(kw: Keyword:HELD)) && !callExpr:getSemType():isEmpty() }, {
+			callExpr:getSemType()
+		}, {
+			tc:parseSemType(s: targetType)
+		});
+		local [SemType] is recvTypeArgs: gSem:allArgs();
 		local ClassInfo is recvClsInfo: tc:findClass(name: baseClassName);
 		local [String] is mTps: detectMethodTypeParamsForMember(m: m, cls: recvClsInfo);
 		validateArgsAgainstSignature(
@@ -115,21 +111,21 @@ Class is OverloadResolver{
 				&& !fm:hasModifier(kw: Keyword:CONTAINED) && fm:name != 'using'
 				&& fm:name != 'namespace' && fm:name != 'castable' && fm:name != 'group';
 			if { isPublicRequiredField } then {
-				local String is fTypeStr: tc:formatVarTypeString(t: fm:memberType);
+				local SemType is fSem: tc:semTypeFromAst(t: fm:memberType);
 				local Boolean is supplied: false;
 				local Int is ai: 0;
 				while { !supplied && ai < cd:args:length() } {
 					local NamedArg is a: cd:args:get(index: ai);
 					if { a:name == fm:name } then {
-						local String is argT: a:value:getSemType():toKey();
-						if { argT != '' && (argT == fTypeStr || tc:isAssignable(target: fTypeStr, source: argT)) } then {
+						local SemType is argSem: a:value:getSemType();
+						if { !argSem:isEmpty() && tc:isAssignableSem(targetSem: fSem, sourceSem: argSem) } then {
 							supplied: true;
 						}
 					}
 					ai++;
 				}
 				if { !supplied } then {
-					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{tc:displayType(t: fTypeStr)}}' in constructor call.");
+					tc:addError(line: tc:currentLine, msg: "Field '{{fm:name}}' of '{{recvCls:name}}' has no default value and is not assigned with matching type '{{tc:displayType(t: fSem:toKey())}}' in constructor call.");
 				}
 			}
 		}
@@ -178,28 +174,28 @@ Class is OverloadResolver{
 		Int is pIdx,
 		ClassInfo is recvCls,
 		String is displayTarget,
-		Array of String is recvTypeArgs
+		[SemType] is recvTypeArgs
 	){
 		local [String] is recvTypeParams: recvCls:typeParams;
 		if { p:paramType:name == 'Array' } then {
-			local String is elemT: Primitive:ANY:value();
+			local SemType is elemSem: SemTypes:ANY;
 			if { p:paramType:params:length() >= 1 } then {
-				elemT: tc:formatVarTypeString(t: p:paramType:params:get(index: 0));
+				elemSem: tc:semTypeFromAst(t: p:paramType:params:get(index: 0));
 				if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
-					elemT: tc:substituteTypeParam(rawType: elemT, cls: recvCls, typeArgs: recvTypeArgs);
+					elemSem: tc:substituteSemType(rawSem: elemSem, cls: recvCls, typeArgs: recvTypeArgs);
 				}
 			}
 			times cd:args:length() { (Int is ai)
 				local NamedArg is a: cd:args:get(index: ai);
 				if { ai >= pIdx && a:name == '' } then {
-					local String is argT: a:value:getSemType():toKey();
-					if { elemT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: elemT, source: argT) } then {
+					local SemType is argSem: a:value:getSemType();
+					if { !elemSem:isAny() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: elemSem, sourceSem: argSem) } then {
 						local String is msg: tc:errText:errCannotAssignArg(
 							label: 'position ' . (ai + 1),
 							target: displayTarget,
 							method: cd:name,
-							fromType: argT,
-							toType: tc:displayType(t: elemT)
+							fromType: argSem:toKey(),
+							toType: tc:displayType(t: elemSem:toKey())
 						);
 						tc:addError(line: tc:currentLine, msg: msg);
 					}
@@ -207,11 +203,11 @@ Class is OverloadResolver{
 			}
 			return;
 		}
-		local String is valT: Primitive:ANY:value();
+		local SemType is valSem: SemTypes:ANY;
 		if { p:paramType:params:length() >= 2 } then {
-			valT: tc:formatVarTypeString(t: p:paramType:params:get(index: 1));
+			valSem: tc:semTypeFromAst(t: p:paramType:params:get(index: 1));
 			if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
-				valT: tc:substituteTypeParam(rawType: valT, cls: recvCls, typeArgs: recvTypeArgs);
+				valSem: tc:substituteSemType(rawSem: valSem, cls: recvCls, typeArgs: recvTypeArgs);
 			}
 		}
 		local Map of String is fixedNames: Map();
@@ -221,14 +217,14 @@ Class is OverloadResolver{
 		times cd:args:length() { (Int is ai)
 			local NamedArg is a: cd:args:get(index: ai);
 			if { a:name != '' && !fixedNames:has(key: a:name) } then {
-				local String is argT: a:value:getSemType():toKey();
-				if { valT != Primitive:ANY:value() && argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: valT, source: argT) } then {
+				local SemType is argSem: a:value:getSemType();
+				if { !valSem:isAny() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: argSem) } then {
 					local String is msg: tc:errText:errCannotAssignArg(
 						label: a:name,
 						target: displayTarget,
 						method: cd:name,
-						fromType: argT,
-						toType: tc:displayType(t: valT)
+						fromType: argSem:toKey(),
+						toType: tc:displayType(t: valSem:toKey())
 					);
 					tc:addError(line: tc:currentLine, msg: msg);
 				}
@@ -241,7 +237,7 @@ Class is OverloadResolver{
 		[Parameter] is params,
 		ClassInfo is recvCls,
 		String is displayTarget,
-		Array of String is recvTypeArgs: Array(),
+		[SemType] is recvTypeArgs: [],
 		[String] is methodTypeParams: []
 	){
 		local [NamedArg] is emptyArgs: [];
@@ -276,19 +272,9 @@ Class is OverloadResolver{
 				);
 				return;
 			}
-			# a Function-typed param enforces assignability in the colon form.
-			local String is pTF: pT;
-			if { pT:startsWith(prefix: 'Function') || p:paramType:params:length() > 0 } then {
-				pTF: tc:formatVarTypeString(t: p:paramType);
-			}
+			local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 			if { recvTypeParams:length() > 0 && recvTypeArgs:length() > 0 } then {
-				local Map of SemType is rSubst: Map();
-				local Int is rsi: 0;
-				while { rsi < recvTypeParams:length() && rsi < recvTypeArgs:length() } {
-					rSubst:set(key: recvTypeParams:get(index: rsi), value: tc:parseSemType(s: recvTypeArgs:get(index: rsi)));
-					rsi++;
-				}
-				pTF: tc:semTypeFromAst(t: p:paramType):substitute(subst: rSubst):toKey();
+				pSem: tc:substituteSemType(rawSem: pSem, cls: recvCls, typeArgs: recvTypeArgs);
 			}
 			local Boolean is isMethodGenericParam: false;
 			if { methodTypeParams:length() > 0 } then {
@@ -301,11 +287,11 @@ Class is OverloadResolver{
 				}
 			}
 			local Boolean is isExternalGeneric: recvTypeArgs:length() == 0 && recvCls:name != tc:currentClassName
-				&& tc:strListHas(xs: recvTypeParams, target: pTF);
+				&& tc:strListHas(xs: recvTypeParams, target: pSem:baseName());
 			local Boolean is isUngroundedExternalGeneric: isMethodGenericParam || isExternalGeneric;
 			if { isMethodGenericParam && methodTypeParams:length() > 0 } then {
 				local Map of SemType is mBindings: unifyMethodTypeParams(params: params, cd: cd, methodTypeParams: methodTypeParams);
-				local SemType is subP: tc:semTypeFromAst(t: p:paramType):substitute(subst: mBindings);
+				local SemType is subP: pSem:substitute(subst: mBindings);
 				local Boolean is stillUnbound: false;
 				local Int is ui: 0;
 				while { !stillUnbound && ui < methodTypeParams:length() } {
@@ -315,12 +301,12 @@ Class is OverloadResolver{
 					ui++;
 				}
 				if { !stillUnbound } then {
-					pTF: subP:toKey();
+					pSem: subP;
 					isUngroundedExternalGeneric: isExternalGeneric;
 				}
 			}
-			if { pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric } then {
-				validateFixedParamArg(cd: cd, p: p, pIdx: pIdx, pTF: pTF, recvCls: recvCls, displayTarget: displayTarget);
+			if { !pSem:isAny() && !pSem:isEmpty() && !isUngroundedExternalGeneric } then {
+				validateFixedParamArg(cd: cd, p: p, pIdx: pIdx, pSem: pSem, recvCls: recvCls, displayTarget: displayTarget);
 			}
 			pIdx: pIdx + 1;
 		}
@@ -330,7 +316,7 @@ Class is OverloadResolver{
 		CallData is cd,
 		Parameter is p,
 		Int is pIdx,
-		String is pTF,
+		SemType is pSem,
 		ClassInfo is recvCls,
 		String is displayTarget
 	){
@@ -358,15 +344,15 @@ Class is OverloadResolver{
 			}
 		}
 		if { found } then {
-			local String is argT: matchedValue:getSemType():toKey();
-			if { argT != '' && argT != Primitive:ANY:value() && !tc:isAssignable(target: pTF, source: argT) } then {
+			local SemType is argSem: matchedValue:getSemType();
+			if { !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: pSem, sourceSem: argSem) } then {
 				local String is label: if({ pName != '' }, { pName }, { 'position ' . (pIdx + 1) });
 				local String is msg: tc:errText:errCannotAssignArg(
 					label: label,
 					target: displayTarget,
 					method: cd:name,
-					fromType: argT,
-					toType: tc:displayType(t: pTF)
+					fromType: argSem:toKey(),
+					toType: tc:displayType(t: pSem:toKey())
 				);
 				tc:addError(line: tc:currentLine, msg: msg);
 			}
@@ -884,16 +870,13 @@ Class is OverloadResolver{
 			}
 		}
 		if { !found } then { return p:hasDefault; }
-		local String is pT: p:paramType:name;
-		if { p:paramType:isFunction() } then {
-			pT: tc:formatVarTypeString(t: p:paramType);
-		}
+		local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
+		local String is pT: if({ p:paramType:isFunction() }, { pSem:toKey() }, { p:paramType:name });
 		local SemType is boundSem: bound:getSemType();
 		if { boundSem:isEmpty() } then { return false; }
 		local String is boundKey: boundSem:toKey();
 		if { boundKey == pT } then { return true; }
 		if { p:paramType:isGeneric() && boundSem:baseName() == p:paramType:name } then { return true; }
-		local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 		if { pSem:hasFunctionReturn() && boundSem:hasFunctionReturn() } then {
 			local String is pRet: pSem:functionReturn():toKey();
 			local SemType is bRetSem: boundSem:functionReturn();
@@ -952,41 +935,44 @@ Class is OverloadResolver{
 	## @param selected: The stamped, selected member.
 	## @param expr: The CALL expression (for method-level type parameter substitution).
 	## @return: The resolved return type.
-	Function of String is selectedReturnType(String is className, Member is selected, Expression is expr: Expression:Unknown){
-		local String is baseName: tc:memberLookupRoot(className: className);
+	Function of SemType is selectedReturnSem(SemType is recvSem, Member is selected, Expression is expr: Expression:Unknown){
+		local String is baseName: tc:memberLookupRoot(className: recvSem:toKey());
 		local [Member] is group: [];
 		local Array of String is ownerAcc: Array();
 		collectOverloadGroup(className: baseName, methodName: selected:name, acc: group, ownerAcc: ownerAcc);
 		local String is ownerName: if({ ownerAcc:length() > 0 }, { ownerAcc:get(index: 0) }, { baseName });
 		local ClassInfo is ownerCls: tc:findClass(name: ownerName);
-		local String is rawT: tc:formatTypeString(t: selected:memberType);
+		local SemType is origRawSem: tc:semReturnTypeFromAst(t: selected:memberType);
+		local SemType is rawSem: origRawSem;
+		local Boolean is substitutedMethodTp: false;
 		local [String] is mTps: detectMethodTypeParamsForMember(m: selected, cls: ownerCls);
 		local [NamedArg] is emptyArgs: [];
 		local CallData is cd: match(on: expr, when: [
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		if { cd:args:length() > 0 && rawT != '' && mTps:length() > 0 } then {
+		if { cd:args:length() > 0 && !rawSem:isEmpty() && mTps:length() > 0 } then {
 			local Map of SemType is mBindings: unifyMethodTypeParams(params: selected:params, cd: cd, methodTypeParams: mTps);
 			if { mBindings:keys():length() > 0 } then {
 				tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
-				local SemType is rawSem: tc:parseSemType(s: rawT);
-				rawT: rawSem:substitute(subst: mBindings):toKey();
+				rawSem: rawSem:substitute(subst: mBindings);
+				substitutedMethodTp: rawSem:toKey() != origRawSem:toKey();
 			}
 		}
 		if { group:length() <= 1 || ownerAcc:length() == 0 } then {
-			if { rawT != tc:formatTypeString(t: selected:memberType) } then {
-				return rawT;
+			if { substitutedMethodTp } then {
+				return rawSem;
 			}
-			return tc:lookupMethodReturnType(className: className, methodName: selected:name);
+			return tc:lookupMethodReturnSem(recvSem: recvSem, methodName: selected:name);
 		}
 		if { ownerCls:name == '' } then {
-			return '';
+			return SemTypes:EMPTY;
 		}
-		local SemType is recvSem: tc:parseSemType(s: className);
-		local SemType is rawSem: tc:parseSemType(s: rawT);
-		local SemType is subSem: tc:substituteSemType(rawSem: rawSem, cls: ownerCls, typeArgs: recvSem:allArgs());
-		return subSem:toKey();
+		return tc:substituteSemType(rawSem: rawSem, cls: ownerCls, typeArgs: recvSem:allArgs());
+	}
+
+	Function of String is selectedReturnType(String is className, Member is selected, Expression is expr: Expression:Unknown){
+		return selectedReturnSem(recvSem: tc:parseSemType(s: className), selected: selected, expr: expr):toKey();
 	}
 
 	## The stamped member for a call: the idx-th same-name METHOD member at

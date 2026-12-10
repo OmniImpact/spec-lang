@@ -96,21 +96,22 @@ Class is CallTypeInferrer{
 		}
 		if { matchArmsIsMap } then {
 			local Boolean is defaultActive: hasMatchDefault && tc:isNonEmptyMatchDefault(expr: matchDefault);
+			local SemType is expSem: tc:parseSemType(s: expected);
 			if { hasMatchSubj } then {
-				local String is matchRes: tc:checkMatchArms(
+				local SemType is matchSem: tc:checkMatchArms(
 					subj: matchSubj,
 					arms: matchArms,
-					expected: expected,
+					expected: expSem,
 					defaultArm: matchDefault,
 					hasDefault: defaultActive,
 					hasExplicitDefault: hasMatchDefault
 				);
-				tc:stampExprType(expr: expr, t: matchRes);
-				return matchRes;
+				expr:setSemType(st: matchSem);
+				return matchSem:toKey();
 			}
-			local String is predRes: tc:checkPredicateArms(arms: matchArms, expected: expected, defaultArm: matchDefault, hasDefault: defaultActive);
-			tc:stampExprType(expr: expr, t: predRes);
-			return predRes;
+			local SemType is predSem: tc:checkPredicateArms(arms: matchArms, expected: expSem, defaultArm: matchDefault, hasDefault: defaultActive);
+			expr:setSemType(st: predSem);
+			return predSem:toKey();
 		}
 		if { !hasMatchSubj && hasMatchArms } then {
 			tc:addError(line: tc:currentLine, msg: 'A predicate match table is compile-time: the keys are closures and the scan order matters — write the arm table as a literal.');
@@ -121,44 +122,44 @@ Class is CallTypeInferrer{
 	}
 
 	Function of String is unifyValueBranchTypes(Expression is expr){
-		local String is thenT: '';
-		local String is elseT: '';
+		local SemType is thenSem: SemTypes:EMPTY;
+		local SemType is elseSem: SemTypes:EMPTY;
 		match expr:argValue(index: 1) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-				thenT: tc:resolveReturnType(t: rt);
+				thenSem: tc:semReturnTypeFromAst(t: rt);
 			}
 		] default {}
 		match expr:argValue(index: 2) when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
-				elseT: tc:resolveReturnType(t: rt);
+				elseSem: tc:semReturnTypeFromAst(t: rt);
 			}
 		] default {}
-		if { tc:isVoid(t: thenT) || tc:isVoid(t: elseT) } then {
+		if { thenSem:isEmpty() || thenSem:isVoid() || elseSem:isEmpty() || elseSem:isVoid() } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchRequiresExpressions());
 			return tc:names:voidName();
 		}
-		if { !tc:isAssignable(target: thenT, source: elseT) && !tc:isAssignable(target: elseT, source: thenT) } then {
-			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchMismatchedTypes(thenType: thenT, elseType: elseT));
-			return thenT;
+		if { !tc:isAssignableSem(targetSem: thenSem, sourceSem: elseSem) && !tc:isAssignableSem(targetSem: elseSem, sourceSem: thenSem) } then {
+			tc:addError(line: tc:currentLine, msg: tc:errText:errBranchMismatchedTypes(thenType: thenSem:toKey(), elseType: elseSem:toKey()));
+			return thenSem:toKey();
 		}
-		return if({ thenT == Primitive:ANY:value() }, { elseT }, { thenT });
+		return if({ thenSem:isAny() }, { elseSem:toKey() }, { thenSem:toKey() });
 	}
 
-	local Function of String is expectedArgForBareIfCall(String is provider, CallData is call, NamedArg is arg, Int is argIdx){
-		local String is bareArgExp: '';
+	local Function of SemType is expectedArgForBareIfCall(String is provider, CallData is call, NamedArg is arg, Int is argIdx){
+		local SemType is bareArgExp: SemTypes:EMPTY;
 		local Member is bpCallee: tc:lookupAnyMember(className: provider, methodName: call:name);
 		if { bpCallee:name != '' } then {
 			local Int is bpIdx: 0;
-			while { bpIdx < bpCallee:params:length() && bareArgExp == '' } {
+			while { bpIdx < bpCallee:params:length() && bareArgExp:isEmpty() } {
 				local Parameter is bcp: bpCallee:params:get(index: bpIdx);
 				local Boolean is bpHit: if({ arg:name != '' }, { bcp:name == arg:name }, { bpIdx == argIdx });
 				if { bpHit && bcp:paramType:name != '' && !tc:isVoid(t: bcp:paramType:name) } then {
-					bareArgExp: tc:formatTypeString(t: bcp:paramType);
+					bareArgExp: tc:semReturnTypeFromAst(t: bcp:paramType);
 				}
 				bpIdx++;
 			}
 		}
-		return if({ bareArgExp == '' }, { Primitive:ANY:value() }, { bareArgExp });
+		return if({ bareArgExp:isEmpty() }, { SemTypes:ANY }, { bareArgExp });
 	}
 
 	local Function of Boolean is registerBareLoopVars(CallData is call){
@@ -214,10 +215,10 @@ Class is CallTypeInferrer{
 					}
 				] default {}
 			}
-			local String is bareArgExp: if(
+			local SemType is bareArgExp: if(
 				{ !bareIsBranch && tc:isIfCallExpr(e: arg:value) },
 				{ expectedArgForBareIfCall(provider: provider, call: call, arg: arg, argIdx: lai) },
-				{ '' }
+				{ SemTypes:EMPTY }
 			);
 			local Boolean is bodyIsVoidBlock: false;
 			if { isBodyArg } then {
@@ -228,7 +229,7 @@ Class is CallTypeInferrer{
 				] default {}
 			}
 			tc:inBranchClosure: bodyIsVoidBlock;
-			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: bareArgExp));
+			tc:inferExpressionType(expr: arg:value, expected: bareArgExp);
 		}
 		tc:inBranchClosure: savedLoopBranch;
 	}
@@ -254,23 +255,23 @@ Class is CallTypeInferrer{
 			]);
 			local Boolean is prevInBranch: tc:inBranchClosure;
 			local Boolean is prevInValueBranch: tc:inValueBranch;
-			local String is prevYieldExpected: tc:currentYieldExpected;
+			local SemType is prevYieldExpected: tc:currentYieldExpectedSem;
 			if { bareIsBranch && bareIdx >= 1 && (bareIsValue || isUntypedBlock) } then {
 				tc:inBranchClosure: true;
 				if { bareIsValue } then {
 					tc:inValueBranch: true;
-					tc:currentYieldExpected: expected;
+					tc:currentYieldExpectedSem: tc:parseSemType(s: expected);
 				}
 			}
-			local String is bareArgExp: if(
+			local SemType is bareArgExp: if(
 				{ !bareIsBranch && tc:isIfCallExpr(e: arg:value) },
 				{ expectedArgForBareIfCall(provider: provider, call: call, arg: arg, argIdx: bareIdx) },
-				{ '' }
+				{ SemTypes:EMPTY }
 			);
-			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: bareArgExp));
+			tc:inferExpressionType(expr: arg:value, expected: bareArgExp);
 			tc:inBranchClosure: prevInBranch;
 			tc:inValueBranch: prevInValueBranch;
-			tc:currentYieldExpected: prevYieldExpected;
+			tc:currentYieldExpectedSem: prevYieldExpected;
 			bareIdx++;
 		}
 	}
@@ -640,7 +641,8 @@ Class is CallTypeInferrer{
 		# arg inference), so this function restores rather than clears.
 		local Boolean is savedBranch: tc:inBranchClosure;
 		local Boolean is savedValue: tc:inValueBranch;
-		local String is savedYieldExp: tc:currentYieldExpected;
+		local SemType is savedYieldExp: tc:currentYieldExpectedSem;
+		local SemType is expSem: tc:parseSemType(s: expected);
 		while { argIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: argIdx);
 			if { isBranchCall && argIdx == 0 } then {
@@ -653,15 +655,15 @@ Class is CallTypeInferrer{
 				] default {}
 			}
 			local String is callArgExp: '';
-			if { targetType == 'Array' && method == 'init' && argIdx == 0 && tc:parseSemType(s: expected):isList() } then {
+			if { targetType == 'Array' && method == 'init' && argIdx == 0 && expSem:isList() } then {
 				callArgExp: expected;
 			}
 			if { isBranchCall && argIdx >= 1 } then {
 				tc:inBranchClosure: true;
 				tc:inValueBranch: isValueBranch;
-				tc:currentYieldExpected: '';
+				tc:currentYieldExpectedSem: SemTypes:EMPTY;
 				if { isValueBranch } then {
-					tc:currentYieldExpected: expected;
+					tc:currentYieldExpectedSem: expSem;
 				}
 			}
 			if { !isBranchCall && expected != '' && !tc:isVoid(t: expected) } then {
@@ -680,12 +682,12 @@ Class is CallTypeInferrer{
 			tc:inferExpressionType(expr: arg:value, expected: tc:parseSemType(s: callArgExp));
 			tc:inBranchClosure: savedBranch;
 			tc:inValueBranch: savedValue;
-			tc:currentYieldExpected: savedYieldExp;
+			tc:currentYieldExpectedSem: savedYieldExp;
 			argIdx++;
 		}
 		tc:inBranchClosure: savedBranch;
 		tc:inValueBranch: savedValue;
-		tc:currentYieldExpected: savedYieldExp;
+		tc:currentYieldExpectedSem: savedYieldExp;
 	}
 
 	Function of String is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, String is expected){
@@ -850,8 +852,8 @@ Class is CallTypeInferrer{
 		if { selected:body:length() == 0 } then { return; }
 		local String is rcBase: findReturnCallerBaseInStmts(stmts: selected:body);
 		if { rcBase == '' } then { return; }
-		local String is callerRet: tc:currentMethodReturnType;
-		if { callerRet == '' || tc:isVoid(t: callerRet) } then {
+		local SemType is callerSem: tc:currentMethodReturnSem;
+		if { callerSem:isEmpty() || callerSem:isVoid() } then {
 			tc:addError(
 				line: tc:currentLine,
 				msg: "Method '{{selected:name}}' returns from its caller's frame, which is not allowed in a Void-returning function."
@@ -859,12 +861,11 @@ Class is CallTypeInferrer{
 			return;
 		}
 		if { rcBase != '*' } then {
-			local SemType is callerSem: tc:parseSemType(s: callerRet);
 			local String is callerBase: callerSem:baseName();
 			if { callerBase != rcBase && callerBase != 'Any' } then {
 				tc:addError(
 					line: tc:currentLine,
-					msg: "Method '{{selected:name}}' returns '{{rcBase}}' from its caller, which is incompatible with return type '{{tc:displayType(t: callerRet)}}'."
+					msg: "Method '{{selected:name}}' returns '{{rcBase}}' from its caller, which is incompatible with return type '{{tc:displayType(t: callerSem:toKey())}}'."
 				);
 				return;
 			}
@@ -875,12 +876,12 @@ Class is CallTypeInferrer{
 						match callerSem when [
 							SemType:Named: local Function([String] is _cp, [SemType] is cParams){
 								if { cParams:length() >= 2 } then {
-									local String is srcErr: rParams:get(index: 1):toKey();
-									local String is dstErr: cParams:get(index: 1):toKey();
-									if { !tc:isAssignable(target: dstErr, source: srcErr) } then {
+									local SemType is srcErrSem: rParams:get(index: 1);
+									local SemType is dstErrSem: cParams:get(index: 1);
+									if { !tc:isAssignableSem(targetSem: dstErrSem, sourceSem: srcErrSem) } then {
 										tc:addError(
 											line: tc:currentLine,
-											msg: "Method '{{selected:name}}' propagates error type '{{tc:displayType(t: srcErr)}}', which is not assignable to caller error type '{{tc:displayType(t: dstErr)}}'."
+											msg: "Method '{{selected:name}}' propagates error type '{{tc:displayType(t: srcErrSem:toKey())}}', which is not assignable to caller error type '{{tc:displayType(t: dstErrSem:toKey())}}'."
 										);
 									}
 								}
@@ -1527,7 +1528,7 @@ Class is CallTypeInferrer{
 			);
 		} else {
 			if { targetType != '' && targetType != Primitive:ANY:value() && !tc:isSimpleEnumName(name: targetType) } then {
-				local SemType is ftSem: tc:parseSemType(s: tc:lookupFieldType(className: tc:parseSemType(s: targetType):baseName(), fieldName: method));
+				local SemType is ftSem: tc:lookupFieldSemType(recvSem: SemTypes:named(name: targetBase), fieldName: method);
 				if { ftSem:isFunction() } then { fnVarSem: ftSem; }
 			}
 		}
@@ -1557,13 +1558,14 @@ Class is CallTypeInferrer{
 	Function of String is inferLazyCall(CallData is call, String is expected){
 		local Boolean is savedBranch: tc:inBranchClosure;
 		local Boolean is savedValBranch: tc:inValueBranch;
-		local String is savedYieldExp: tc:currentYieldExpected;
+		local SemType is savedYieldExp: tc:currentYieldExpectedSem;
 		local Boolean is savedInLazy: tc:inLazyBlock;
 		local Map of String is savedLazyLocals: tc:lazyLocalVars;
 
+		local SemType is expSem: tc:parseSemType(s: expected);
 		tc:inBranchClosure: false;
-		tc:inValueBranch: expected != '' && !tc:isVoid(t: expected);
-		tc:currentYieldExpected: if({ expected != '' && !tc:isVoid(t: expected) }, { expected }, { '' });
+		tc:inValueBranch: !expSem:isEmpty() && !expSem:isVoid();
+		tc:currentYieldExpectedSem: if({ !expSem:isEmpty() && !expSem:isVoid() }, { expSem }, { SemTypes:EMPTY });
 		tc:inLazyBlock: true;
 		tc:lazyLocalVars: Map();
 
@@ -1573,7 +1575,7 @@ Class is CallTypeInferrer{
 
 		tc:inBranchClosure: savedBranch;
 		tc:inValueBranch: savedValBranch;
-		tc:currentYieldExpected: savedYieldExp;
+		tc:currentYieldExpectedSem: savedYieldExp;
 		tc:inLazyBlock: savedInLazy;
 		tc:lazyLocalVars: savedLazyLocals;
 

@@ -41,24 +41,24 @@ Class is MatchChecker{
 		]);
 	}
 
-	Function of String is checkMatchArmYield(Expression is val, String is expected){
+	Function of SemType is checkMatchArmYield(Expression is val, SemType is expected){
 		local Boolean is savedArmValue: tc:inValueBranch;
-		local String is savedArmExpected: tc:currentYieldExpected;
-		if { expected != '' && !tc:isVoid(t: expected) } then {
+		local SemType is savedArmExpected: tc:currentYieldExpectedSem;
+		if { !expected:isEmpty() && !expected:isVoid() } then {
 			tc:inValueBranch: true;
-			tc:currentYieldExpected: expected;
+			tc:currentYieldExpectedSem: expected;
 		}
 		tc:inferExpressionType(expr: val);
 		tc:inValueBranch: savedArmValue;
-		tc:currentYieldExpected: savedArmExpected;
+		tc:currentYieldExpectedSem: savedArmExpected;
 		local SemType is valSem: val:getSemType();
 		if { valSem:hasFunctionReturn() } then {
-			local String is yieldT: valSem:functionReturn():toKey();
-			if { !tc:isVoid(t: yieldT) } then {
-				return yieldT;
+			local SemType is yieldSem: valSem:functionReturn();
+			if { !yieldSem:isEmpty() && !yieldSem:isVoid() } then {
+				return yieldSem;
 			}
 		}
-		return '';
+		return SemTypes:EMPTY;
 	}
 
 	local Function of Boolean is checkUnionMatchArmKey(
@@ -127,13 +127,13 @@ Class is MatchChecker{
 		return bad;
 	}
 
-	Function of String is checkUnionMatchArms(SemType is subjSem, Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault){
+	Function of SemType is checkUnionMatchArms(SemType is subjSem, Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
 		local [SemType] is members: subjSem:unionMembers();
 		local Array of String is covered: Array();
 		local Boolean is hasElse: false;
 		local Boolean is anyValue: false;
 		local Boolean is anyVoid: false;
-		local String is resT: '';
+		local SemType is resSem: SemTypes:EMPTY;
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
@@ -175,16 +175,16 @@ Class is MatchChecker{
 				tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'Type: { ... }\'.');
 				bad: true;
 			} else {
-				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
+				local SemType is yieldSem: checkMatchArmYield(val: val, expected: expected);
+				if { yieldSem:isEmpty() || yieldSem:isVoid() } then {
 					anyVoid: true;
 				} else {
 					anyValue: true;
-					if { resT == '' } then {
-						resT: yieldT;
+					if { resSem:isEmpty() } then {
+						resSem: yieldSem;
 					} else {
-						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
+						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
 							bad: true;
 						}
 					}
@@ -192,16 +192,16 @@ Class is MatchChecker{
 			}
 		}
 		if { hasDefault } then {
-			local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-			if { defYieldT == '' || tc:isVoid(t: defYieldT) } then {
+			local SemType is defYieldSem: checkMatchArmYield(val: defaultArm, expected: expected);
+			if { defYieldSem:isEmpty() || defYieldSem:isVoid() } then {
 				anyVoid: true;
 			} else {
 				anyValue: true;
-				if { resT == '' } then {
-					resT: defYieldT;
+				if { resSem:isEmpty() } then {
+					resSem: defYieldSem;
 				} else {
-					if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
-						tc:addError(line: tc:currentLine, msg: "The match default arm yields '{{defYieldT}}', incompatible with '{{resT}}'.");
+					if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
+						tc:addError(line: tc:currentLine, msg: "The match default arm yields '{{defYieldSem:toKey()}}', incompatible with '{{resSem:toKey()}}'.");
 						bad: true;
 					}
 				}
@@ -221,9 +221,9 @@ Class is MatchChecker{
 				bad: true;
 			}
 		}
-		if { bad } then { return 'Any'; }
-		if { anyValue && !anyVoid && resT != '' } then { return resT; }
-		return Primitive:VOID:value();
+		if { bad } then { return SemTypes:ANY; }
+		if { anyValue && !anyVoid && !resSem:isEmpty() } then { return resSem; }
+		return SemTypes:VOID;
 	}
 
 	local Function of String is resolveSubjectKeyOwner(String is subjT, String is keyName){
@@ -258,7 +258,7 @@ Class is MatchChecker{
 	local Function of Boolean is bindVariantArmParams(
 		String is owner,
 		String is keyName,
-		String is subjFull,
+		SemType is subjSem,
 		[Parameter] is params
 	){
 		if { params:length() == 0 } then { return false; }
@@ -294,14 +294,10 @@ Class is MatchChecker{
 			);
 			bad: true;
 		}
-		local Array of String is groundedArgs: Array();
+		local [SemType] is groundedArgs: [];
 		if { subCls:typeParams:length() > 0 } then {
-			local SemType is subjSem: tc:parseSemType(s: subjFull);
 			if { subjSem:baseName() == subCls:name || subjSem:baseName() == owner } then {
-				local [SemType] is subjArgs: subjSem:allArgs();
-				times subjArgs:length() { (Int is pai)
-					groundedArgs:add(item: subjArgs:get(index: pai):toKey());
-				}
+				groundedArgs: subjSem:allArgs();
 			}
 		}
 		times params:length() { (Int is pbi)
@@ -310,20 +306,20 @@ Class is MatchChecker{
 				local Parameter is vp: pvMem:params:get(index: pbi);
 				if { bp:paramType:name == '' || bp:paramType:name == Primitive:ANY:value() } then {
 					if { groundedArgs:length() > pbi } then {
-						bp:paramType: tc:parseSemType(s: groundedArgs:get(index: pbi)):toAstType();
+						bp:paramType: groundedArgs:get(index: pbi):toAstType();
 					} else {
 						bp:paramType: vp:paramType;
 					}
 				} else {
-					local String is bpT: tc:formatVarTypeString(t: bp:paramType);
-					local String is vpT: tc:formatVarTypeString(t: vp:paramType);
+					local SemType is bpSem: tc:semTypeFromAst(t: bp:paramType);
+					local SemType is vpSem: tc:semTypeFromAst(t: vp:paramType);
 					if { groundedArgs:length() > 0 } then {
-						vpT: tc:substituteTypeParam(rawType: vpT, cls: subCls, typeArgs: groundedArgs);
+						vpSem: tc:substituteSemType(rawSem: vpSem, cls: subCls, typeArgs: groundedArgs);
 					}
-					if { !tc:isAssignable(target: bpT, source: vpT) } then {
+					if { !tc:isAssignableSem(targetSem: bpSem, sourceSem: vpSem) } then {
 						tc:addError(
 							line: tc:currentLine,
-							msg: "Match arm parameter '{{bp:name}}' for '{{owner}}:{{keyName}}' has type '{{bpT}}', expected '{{vpT}}'."
+							msg: "Match arm parameter '{{bp:name}}' for '{{owner}}:{{keyName}}' has type '{{bpSem:toKey()}}', expected '{{vpSem:toKey()}}'."
 						);
 						bad: true;
 					}
@@ -337,7 +333,7 @@ Class is MatchChecker{
 		Expression is one,
 		Expression is val,
 		String is subjT,
-		String is subjFull,
+		SemType is subjSem,
 		Array of String is covered
 	){
 		local Boolean is bad: false;
@@ -385,7 +381,7 @@ Class is MatchChecker{
 		if { tc:isSimpleEnumName(name: owner) || tc:bindings:isClassModelEnum(c: tc:findClass(name: owner)) } then {
 			match val when [
 				Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is _bd){
-					if { bindVariantArmParams(owner: owner, keyName: keyName, subjFull: subjFull, params: params) } then {
+					if { bindVariantArmParams(owner: owner, keyName: keyName, subjSem: subjSem, params: params) } then {
 						bad: true;
 					}
 				},
@@ -466,10 +462,10 @@ Class is MatchChecker{
 		return true;
 	}
 
-	Function of String is checkMatchArms(
+	Function of SemType is checkMatchArms(
 		Expression is subj,
 		Expression is arms,
-		String is expected,
+		SemType is expected,
 		Expression is defaultArm,
 		Boolean is hasDefault,
 		Boolean is hasExplicitDefault: false
@@ -478,22 +474,21 @@ Class is MatchChecker{
 		if { subjSem:isUnion() } then {
 			return checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 		}
-		local String is subjFull: subjSem:toKey();
 		local String is subjT: subjSem:baseName();
 		if { subjT == '' || subjT == Primitive:ANY:value() || !tc:isRegisteredClassName(name: subjT) } then {
 			tc:addError(line: tc:currentLine, msg: "Conditional:match subjects must be class-typed values; '{{subjT}}' cannot be matched.");
-			return 'Any';
+			return SemTypes:ANY;
 		}
 		if { tc:isPrimitive(t: subjT) && subjT != Primitive:STRING:value() && subjT != 'Str' } then {
 			tc:addError(line: tc:currentLine, msg: 'Match subjects are class instances; primitive-typed held constants are compared directly with == or spec_string_equals.');
-			return 'Any';
+			return SemTypes:ANY;
 		}
 		local Boolean is rooted: tc:isSubclassOf(subName: subjT, baseName: tc:names:enumHeader());
 		local Array of String is covered: Array();
 		local Boolean is hasElse: false;
 		local Boolean is anyValue: false;
 		local Boolean is anyVoid: false;
-		local String is resT: '';
+		local SemType is resSem: SemTypes:EMPTY;
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
@@ -527,21 +522,21 @@ Class is MatchChecker{
 				]);
 				local Int is kti: 0;
 				while { kti < keyTargets:length() } {
-					if { checkSubjectMatchKey(one: keyTargets:get(index: kti), val: val, subjT: subjT, subjFull: subjFull, covered: covered) } then { bad: true; }
+					if { checkSubjectMatchKey(one: keyTargets:get(index: kti), val: val, subjT: subjT, subjSem: subjSem, covered: covered) } then { bad: true; }
 					kti++;
 				}
 			}
 			if { !checkArmBodyClosure(val: val) } then {
 				bad: true;
 			} else {
-				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
+				local SemType is yieldSem: checkMatchArmYield(val: val, expected: expected);
+				if { yieldSem:isEmpty() || yieldSem:isVoid() } then {
 					anyVoid: true;
 				} else {
 					anyValue: true;
-					if { resT == '' } then { resT: yieldT; } else {
-						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
+					if { resSem:isEmpty() } then { resSem: yieldSem; } else {
+						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
 							bad: true;
 						}
 					}
@@ -555,12 +550,12 @@ Class is MatchChecker{
 			} else {
 				hasElse: true;
 				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then { bad: true; } else {
-					local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-					if { defYieldT != '' } then {
+					local SemType is defYieldSem: checkMatchArmYield(val: defaultArm, expected: expected);
+					if { !defYieldSem:isEmpty() } then {
 						anyValue: true;
-						if { resT == '' } then { resT: defYieldT; } else {
-							if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
-								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{defYieldT}}').");
+						if { resSem:isEmpty() } then { resSem: defYieldSem; } else {
+							if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
+								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{defYieldSem:toKey()}}').");
 								bad: true;
 							}
 						}
@@ -568,18 +563,18 @@ Class is MatchChecker{
 				}
 			}
 		}
-		if { bad } then { return if { anyValue && resT != '' } then { resT } else { 'Void' }; }
+		if { bad } then { return if { anyValue && !resSem:isEmpty() } then { resSem } else { SemTypes:VOID }; }
 		if { anyValue && anyVoid } then { tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.'); }
 		if { rooted } then { checkRootedMatchExhaustive(subjT: subjT, covered: covered, hasElse: hasElse, hasExplicitDefault: hasExplicitDefault); }
 		if { anyValue && !hasElse && !rooted } then { tc:addError(line: tc:currentLine, msg: 'A value-yielding match requires an else arm (the subject may match no key).'); }
-		return if({ anyValue && resT != '' }, { resT }, { 'Void' });
+		return if({ anyValue && !resSem:isEmpty() }, { resSem }, { SemTypes:VOID });
 	}
 
-	Function of String is checkPredicateArms(Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault){
+	Function of SemType is checkPredicateArms(Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
 		local Boolean is hasElse: false;
 		local Boolean is anyValue: false;
 		local Boolean is anyVoid: false;
-		local String is resT: '';
+		local SemType is resSem: SemTypes:EMPTY;
 		local Boolean is bad: false;
 		local [Expression] is armKeys: [];
 		local [Expression] is armVals: [];
@@ -625,16 +620,16 @@ Class is MatchChecker{
 				tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 				bad: true;
 			} else {
-				local String is yieldT: checkMatchArmYield(val: val, expected: expected);
-				if { yieldT == '' || tc:isVoid(t: yieldT) } then {
+				local SemType is yieldSem: checkMatchArmYield(val: val, expected: expected);
+				if { yieldSem:isEmpty() || yieldSem:isVoid() } then {
 					anyVoid: true;
 				} else {
 					anyValue: true;
-					if { resT == '' } then {
-						resT: yieldT;
+					if { resSem:isEmpty() } then {
+						resSem: yieldSem;
 					} else {
-						if { !tc:isAssignable(target: resT, source: yieldT) && !tc:isAssignable(target: yieldT, source: resT) } then {
-							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{yieldT}}').");
+						if { !tc:isAssignableSem(targetSem: resSem, sourceSem: yieldSem) && !tc:isAssignableSem(targetSem: yieldSem, sourceSem: resSem) } then {
+							tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{yieldSem:toKey()}}').");
 							bad: true;
 						}
 					}
@@ -650,14 +645,14 @@ Class is MatchChecker{
 				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then {
 					bad: true;
 				} else {
-					local String is defYieldT: checkMatchArmYield(val: defaultArm, expected: expected);
-					if { defYieldT != '' } then {
+					local SemType is defYieldSem: checkMatchArmYield(val: defaultArm, expected: expected);
+					if { !defYieldSem:isEmpty() } then {
 						anyValue: true;
-						if { resT == '' } then {
-							resT: defYieldT;
+						if { resSem:isEmpty() } then {
+							resSem: defYieldSem;
 						} else {
-							if { !tc:isAssignable(target: resT, source: defYieldT) && !tc:isAssignable(target: defYieldT, source: resT) } then {
-								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resT}}' and '{{defYieldT}}').");
+							if { !tc:isAssignableSem(targetSem: resSem, sourceSem: defYieldSem) && !tc:isAssignableSem(targetSem: defYieldSem, sourceSem: resSem) } then {
+								tc:addError(line: tc:currentLine, msg: "The match arms yield incompatible types ('{{resSem:toKey()}}' and '{{defYieldSem:toKey()}}').");
 								bad: true;
 							}
 						}
@@ -667,14 +662,14 @@ Class is MatchChecker{
 				}
 			}
 		}
-		if { bad } then { return if { anyValue && resT != '' } then { resT } else { 'Void' }; }
+		if { bad } then { return if { anyValue && !resSem:isEmpty() } then { resSem } else { SemTypes:VOID }; }
 		if { anyValue && anyVoid } then {
 			tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.');
 		}
 		if { anyValue && !hasElse } then {
 			tc:addError(line: tc:currentLine, msg: 'A value-yielding predicate match requires an else arm (no key may hold).');
 		}
-		return if({ anyValue && resT != '' }, { resT }, { 'Void' });
+		return if({ anyValue && !resSem:isEmpty() }, { resSem }, { SemTypes:VOID });
 	}
 
 	local Function of Boolean is validatePredicateKey(Expression is key){

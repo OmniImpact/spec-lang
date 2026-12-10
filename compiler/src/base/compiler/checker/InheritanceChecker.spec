@@ -601,16 +601,16 @@ Class is InheritanceChecker{
 				}
 			}
 		}
-		local SemType is subRetSem: tc:parseSemType(s: tc:resolveReturnType(t: subM:memberType));
-		local SemType is parentRetSem: tc:parseSemType(s: tc:resolveReturnType(t: parentM:memberType)):substitute(subst: baseSubst);
-		local String is subRet: if({ subRetSem:isEmpty() }, { 'Void' }, { subRetSem:toKey() });
-		local String is parentRet: if({ parentRetSem:isEmpty() }, { 'Void' }, { parentRetSem:toKey() });
-		if { subM:memberType:name == '' || tc:isVoid(t: subM:memberType:name) } then {
+		local SemType is subRetSem: tc:semReturnTypeFromAst(t: subM:memberType);
+		local SemType is parentRetSem: tc:semReturnTypeFromAst(t: parentM:memberType):substitute(subst: baseSubst);
+		if { subM:memberType:name == '' || subRetSem:isVoid() } then {
 			if { !parentRetSem:isEmpty() && !parentRetSem:isVoid() } then {
 				subM:memberType: parentM:memberType;
 			}
 		} else {
-			if { !tc:isAssignableSem(targetSem: parentRetSem, sourceSem: subRetSem) && !tc:isAssignable(target: subRet, source: parentRet) } then {
+			if { !tc:isAssignableSem(targetSem: parentRetSem, sourceSem: subRetSem) && !tc:isAssignableSem(targetSem: subRetSem, sourceSem: parentRetSem) } then {
+				local String is subRet: if({ subRetSem:isEmpty() }, { 'Void' }, { subRetSem:toKey() });
+				local String is parentRet: if({ parentRetSem:isEmpty() }, { 'Void' }, { parentRetSem:toKey() });
 				local String is msg: "Method '{{subM:name}}' in class '{{classDef:name}}' return type '{{subRet}}' does not match ancestor return type '{{parentRet}}'.";
 				tc:addError(line: subM:line, msg: msg);
 			}
@@ -747,14 +747,14 @@ Class is InheritanceChecker{
 		local String is typeName: subM:memberType:name;
 		local Boolean is isMetaField: subM:name == 'using' || subM:name == 'namespace' || subM:name == 'castable';
 		if { !isMetaField } then {
-			if { !tc:isAssignable(target: 'Mergeable', source: typeName) } then {
+			if { !tc:isAssignableSem(targetSem: SemTypes:named(name: 'Mergeable'), sourceSem: SemTypes:named(name: typeName)) } then {
 				tc:addError(line: subM:line, msg: "'merge' requires a Mergeable field; '{{typeName}}' does not extend Mergeable.");
 				return;
 			}
-			local String is parentTypeStr: tc:formatVarTypeString(t: parentM:memberType);
-			local String is subTypeStr: tc:formatVarTypeString(t: subM:memberType);
-			if { parentTypeStr != '' && subTypeStr != '' && !tc:isAssignable(target: parentTypeStr, source: subTypeStr) } then {
-				tc:addError(line: subM:line, msg: "'merge' field '{{subM:name}}' type '{{subTypeStr}}' does not match ancestor type '{{parentTypeStr}}' in '{{baseName}}'.");
+			local SemType is parentSem: tc:semTypeFromAst(t: parentM:memberType);
+			local SemType is subSem: tc:semTypeFromAst(t: subM:memberType);
+			if { !parentSem:isEmpty() && !subSem:isEmpty() && !tc:isAssignableSem(targetSem: parentSem, sourceSem: subSem) } then {
+				tc:addError(line: subM:line, msg: "'merge' field '{{subM:name}}' type '{{subSem:toKey()}}' does not match ancestor type '{{parentSem:toKey()}}' in '{{baseName}}'.");
 				return;
 			}
 			return;
@@ -963,12 +963,12 @@ Class is InheritanceChecker{
 					&& fm:name != MetadataField:CASTABLE:value() && !fm:name:startsWith(prefix: '_import_')
 					&& tc:unassignedFields:has(key: fm:name);
 				if { stillUnassigned } then {
-					local String is fType: tc:formatVarTypeString(t: fm:memberType);
-					local Boolean is isValPrim: tc:isNumericType(t: fType) || fType == Primitive:BOOLEAN:value();
-					local Boolean is isAutoList: fm:memberType:isList() || tc:semTypeFromAst(t: fm:memberType):isList();
-					local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fType);
+					local SemType is fSem: tc:semTypeFromAst(t: fm:memberType);
+					local Boolean is isValPrim: fSem:isNumeric() || fSem:primitive() == Primitive:BOOLEAN;
+					local Boolean is isAutoList: fm:memberType:isList() || fSem:isList();
+					local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fSem:baseName());
 					if { !isValPrim && !isAutoList && !isTypeParam } then {
-						tc:addError(line: m:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fType)}}' in class '{{classDef:name}}' is not initialized by 'init' (Spec does not have null).");
+						tc:addError(line: m:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' is not initialized by 'init' (Spec does not have null).");
 					}
 				}
 			}
@@ -986,17 +986,17 @@ Class is InheritanceChecker{
 				&& fm:name != MetadataField:USING:value() && fm:name != MetadataField:NAMESPACE:value()
 				&& fm:name != MetadataField:CASTABLE:value() && !fm:name:startsWith(prefix: '_import_');
 			if { isUninitField } then {
-				local String is fType: tc:formatVarTypeString(t: fm:memberType);
-				local Boolean is isValPrim: tc:isNumericType(t: fType) || fType == Primitive:BOOLEAN:value();
-				local Boolean is isAutoList: fm:memberType:isList() || tc:semTypeFromAst(t: fm:memberType):isList();
-				local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fType);
+				local SemType is fSem: tc:semTypeFromAst(t: fm:memberType);
+				local Boolean is isValPrim: fSem:isNumeric() || fSem:primitive() == Primitive:BOOLEAN;
+				local Boolean is isAutoList: fm:memberType:isList() || fSem:isList();
+				local Boolean is isTypeParam: tc:strListHas(xs: classDef:typeParams, target: fSem:baseName());
 				if { !isValPrim && !isAutoList && !isTypeParam } then {
 					if { fm:hasModifier(kw: Keyword:HELD) } then {
-						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{tc:displayType(t: fType)}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
+						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
 					} else {
-						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && (fType == 'String' || fType == 'Str');
+						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && fSem:isStringLike();
 						if { !classHasInit && !isPubDefaultStr } then {
-							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fType)}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
+							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{tc:displayType(t: fSem:toKey())}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
 						}
 					}
 				}

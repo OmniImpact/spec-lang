@@ -100,30 +100,10 @@ Class is GenericSpecializer{
 		return parts:join(separator: '_');
 	}
 
-	Function of String is typeToResolvedStr(Type is t){
-		if { t:isReadOnly() && t:params:length() >= 1 } then {
-			return "RO<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
-		}
-		if { t:isQueue() && t:params:length() >= 1 } then {
-			return "Q<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
-		}
-		if { t:isAtomic() && t:params:length() >= 1 } then {
-			return "AT<{{typeToResolvedStr(t: t:params:get(index: 0))}}>";
-		}
-		if { t:params:length() == 0 } then {
-			return t:name;
-		}
-		local Array of String is parts: Array([t:name]);
-		times t:params:length() { (Int is i)
-			parts:add(item: typeToResolvedStr(t: t:params:get(index: i)));
-		}
-		return parts:join(separator: ':');
-	}
-
 	local Function of String is specKeyFor(String is baseName, [Type] is typeArgs){
 		local Array of String is parts: Array([baseName]);
 		times typeArgs:length() { (Int is i)
-			parts:add(item: typeToResolvedStr(t: typeArgs:get(index: i)));
+			parts:add(item: :cachedSemType(t: typeArgs:get(index: i)):toKey());
 		}
 		return parts:join(separator: ':');
 	}
@@ -325,7 +305,7 @@ Class is GenericSpecializer{
 		local [Type] is clonedArgs: [];
 		times argTypes:length() { (Int is ai)
 			local Type is at: argTypes:get(index: ai);
-			keyParts:add(item: typeToResolvedStr(t: at));
+			keyParts:add(item: :cachedSemType(t: at):toKey());
 			symParts:add(item: typeToSymbolSegment(t: at));
 			clonedArgs:push(item: cloneType(t: at));
 		}

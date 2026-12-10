@@ -813,24 +813,23 @@ Class is TypeAssignability{
 		return lookupFieldSemType(recvSem: tc:parseSemType(s: className), fieldName: fieldName):toKey();
 	}
 
-	## Looks up a method's return type on a class and its ancestors.
+	## Looks up a method's return [SemType] on a class and its ancestors.
 	##
-	## @param className: Starting class name.
+	## @param recvSem: Receiver semantic type.
 	## @param methodName: Method name.
-	## @return: The return type name, or '' when absent.
-	Function of String is lookupMethodReturnType(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
-			return '';
+	## @return: The return [SemType], or EMPTY when absent.
+	Function of SemType is lookupMethodReturnSem(SemType is recvSem, String is methodName){
+		if { recvSem:isEmpty() || recvSem:isAny() } then {
+			return SemTypes:EMPTY;
 		}
-		local SemType is recvSem: tc:parseSemType(s: className);
 		local [SemType] is recvArgs: recvSem:allArgs();
-		local String is baseClassName: if({ recvArgs:length() > 0 }, { recvSem:baseName() }, { memberLookupRoot(className: className) });
+		local String is baseClassName: if({ recvArgs:length() > 0 }, { recvSem:baseName() }, { memberLookupRoot(className: recvSem:toKey()) });
 		if { methodName == ContractMethod:INIT:value() && tc:isRegisteredClassName(name: baseClassName) && !tc:isSimpleEnumName(name: baseClassName) } then {
-			return className;
+			return recvSem;
 		}
 		local ClassInfo is cls: findClass(name: baseClassName);
 		if { cls:name == '' } then {
-			return '';
+			return SemTypes:EMPTY;
 		}
 		local Member is foundM: (kind: MemberKind:FIELD);
 		local Int is mi: 0;
@@ -845,21 +844,33 @@ Class is TypeAssignability{
 			local SemType is subSem: tc:substituteSemType(rawSem: tc:semTypeFromAst(t: foundM:memberType), cls: cls, typeArgs: recvArgs);
 			if { subSem:isFunction() } then {
 				if { subSem:hasFunctionReturn() } then {
-					return subSem:functionReturn():toKey();
+					return subSem:functionReturn();
 				}
-				return tc:names:voidName();
+				return SemTypes:VOID;
 			}
-			return subSem:toKey();
+			return subSem;
 		}
-		local String is inherited: '';
+		local SemType is inherited: SemTypes:EMPTY;
 		each cls:baseClasses { (String is baseName)
-			if { inherited == '' } then {
+			if { inherited:isEmpty() } then {
 				local ClassInfo is bCls: findBaseClass(childCls: cls, baseName: baseName);
 				if { bCls:name != '' } then {
-					inherited: lookupMethodReturnType(className: classLookupKey(cls: bCls), methodName: methodName);
+					inherited: lookupMethodReturnSem(recvSem: SemTypes:named(name: classLookupKey(cls: bCls)), methodName: methodName);
 				}
 			}
 		}
 		return inherited;
+	}
+
+	## Looks up a method's return type on a class and its ancestors.
+	##
+	## @param className: Starting class name.
+	## @param methodName: Method name.
+	## @return: The return type name, or '' when absent.
+	Function of String is lookupMethodReturnType(String is className, String is methodName){
+		if { className == '' || className == Primitive:ANY:value() } then {
+			return '';
+		}
+		return lookupMethodReturnSem(recvSem: tc:parseSemType(s: className), methodName: methodName):toKey();
 	}
 }

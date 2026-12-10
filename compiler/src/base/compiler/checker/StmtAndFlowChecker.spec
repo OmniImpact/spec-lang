@@ -334,11 +334,11 @@ Class is StmtAndFlowChecker{
 					# Bidirectional: the declared return type flows in — and a
 					# value-yielding branch's yield takes the branch's own
 					# expected type (nested branch calls type in context).
-					local String is yieldExpected: tc:currentMethodReturnType;
-					if { tc:checkingValueYield && tc:currentYieldExpected != '' } then {
-						yieldExpected: tc:currentYieldExpected;
+					local SemType is yieldExpectedSem: tc:currentMethodReturnSem;
+					if { tc:checkingValueYield && !tc:currentYieldExpectedSem:isEmpty() } then {
+						yieldExpectedSem: tc:currentYieldExpectedSem;
 					}
-					local SemType is retSem: tc:inferExpressionType(expr: returnExpr, expected: tc:parseSemType(s: yieldExpected));
+					local SemType is retSem: tc:inferExpressionType(expr: returnExpr, expected: yieldExpectedSem);
 					local String is retType: retSem:toKey();
 					# the last statement of a
 					# value-yielding branch closure establishes the branch's
@@ -347,14 +347,14 @@ Class is StmtAndFlowChecker{
 					if { tc:checkingValueYield } then {
 						match tc:currentAnonNode when [
 							Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-								local String is curRetT: resolveReturnType(t: returnType);
-								if { tc:isVoid(t: curRetT) } then {
+								local SemType is curRetSem: tc:semReturnTypeFromAst(t: returnType);
+								if { curRetSem:isEmpty() || curRetSem:isVoid() } then {
 									returnType:name: retType;
 									returnType:params: [];
-									tc:currentMethodReturnType: retType;
+									tc:currentMethodReturnSem: retSem;
 								} else {
-									if { !tc:isAssignable(target: curRetT, source: retType) } then {
-										local String is msg: "Branch yields mismatched types: expected '{{curRetT}}', found '{{retType}}'.";
+									if { !tc:isAssignableSem(targetSem: curRetSem, sourceSem: retSem) } then {
+										local String is msg: "Branch yields mismatched types: expected '{{curRetSem:toKey()}}', found '{{retType}}'.";
 										tc:addError(line: stmt:line, msg: msg);
 									}
 								}
@@ -369,32 +369,32 @@ Class is StmtAndFlowChecker{
 						# types against the branch's expected type above) keeps
 						# the method-level routing.
 						local Boolean is inferredClosureRet: false;
-						if { tc:anonDepth > 0 && !tc:checkingValueYield && tc:isVoid(t: tc:currentMethodReturnType) } then {
+						if { tc:anonDepth > 0 && !tc:checkingValueYield && (tc:currentMethodReturnSem:isEmpty() || tc:currentMethodReturnSem:isVoid()) } then {
 							match tc:currentAnonNode when [
 								Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
-									if { tc:isVoid(t: resolveReturnType(t: returnType)) } then {
+									local SemType is anonCurRet: tc:semReturnTypeFromAst(t: returnType);
+									if { anonCurRet:isEmpty() || anonCurRet:isVoid() } then {
 										returnType:name: retType;
 										returnType:params: [];
-										tc:currentMethodReturnType: retType;
+										tc:currentMethodReturnSem: retSem;
 										inferredClosureRet: true;
 									}
 								}
 							] default {}
 						}
 						if { !inferredClosureRet } then {
-							if { !tc:isAssignable(target: tc:currentMethodReturnType, source: retType) } then {
-								local String is msg: "Method declared return type '{{tc:currentMethodReturnType}}', but returned '{{retType}}' (method {{tc:currentMethodName}} of {{tc:currentClassName}}, stmt line {{stmt:line}}, depth {{tc:anonDepth}}, inBranch {{tc:inBranchClosure}}, expr line {{returnExpr:line}}).";
+							if { !tc:isAssignableSem(targetSem: tc:currentMethodReturnSem, sourceSem: retSem) } then {
+								local String is msg: "Method declared return type '{{tc:currentMethodReturnSem:toKey()}}', but returned '{{retType}}' (method {{tc:currentMethodName}} of {{tc:currentClassName}}, stmt line {{stmt:line}}, depth {{tc:anonDepth}}, inBranch {{tc:inBranchClosure}}, expr line {{returnExpr:line}}).";
 								tc:addError(line: stmt:line, msg: msg);
 							}
 						}
 					}
 				} else {
-					local Boolean is nonVoidRet: tc:currentMethodReturnType != 'void'
-						&& tc:currentMethodReturnType != 'Void'
-						&& tc:currentMethodReturnType != ''
-						&& tc:currentMethodReturnType != 'Any';
+					local Boolean is nonVoidRet: !tc:currentMethodReturnSem:isEmpty()
+						&& !tc:currentMethodReturnSem:isVoid()
+						&& !tc:currentMethodReturnSem:isAny();
 					if { nonVoidRet } then {
-						local String is msg: tc:errText:errMethodEmptyReturn(expected: tc:currentMethodReturnType);
+						local String is msg: tc:errText:errMethodEmptyReturn(expected: tc:currentMethodReturnSem:toKey());
 						tc:addError(line: stmt:line, msg: msg);
 					}
 				}
@@ -408,7 +408,7 @@ Class is StmtAndFlowChecker{
 			Statement:ClassDecl: local Function(ClassInfo is nestedClass){
 				local String is savedClass: tc:currentClassName;
 				local ClassInfo is savedClassDef: tc:currentClassDef;
-				local String is savedRet: tc:currentMethodReturnType;
+				local SemType is savedRet: tc:currentMethodReturnSem;
 				local Map of SemType is savedVars: Map();
 				local Array of String is vKeys: tc:localVars:keys();
 				vKeys:each(action: local Function(String is k){
@@ -429,7 +429,7 @@ Class is StmtAndFlowChecker{
 
 				tc:currentClassName: savedClass;
 				tc:currentClassDef: savedClassDef;
-				tc:currentMethodReturnType: savedRet;
+				tc:currentMethodReturnSem: savedRet;
 				tc:localVars: savedVars;
 				tc:fieldTypes: savedFields;
 				tc:unassignedFields: savedUnassigned;
@@ -691,14 +691,14 @@ Class is StmtAndFlowChecker{
 			tc:addError(line: method:line, msg: tc:errText:errMergeNoParent(method: method:name, className: tc:currentClassName));
 		}
 		checkMethodParamDefaults(method: method);
-		tc:currentMethodReturnType: resolveReturnType(t: method:memberType);
+		tc:currentMethodReturnSem: tc:semReturnTypeFromAst(t: method:memberType);
 		local Boolean is inThreadPkgRet: tc:isInThreadPackage();
-		if { !inThreadPkgRet && tc:containsThreadScopeType(t: tc:currentMethodReturnType) } then {
+		if { !inThreadPkgRet && tc:containsThreadScopeType(t: tc:currentMethodReturnSem:toKey()) } then {
 			tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' cannot return 'ThreadScope'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");
 		}
-		if { tc:currentMethodReturnType == '' || tc:isVoid(t: tc:currentMethodReturnType) } then {
+		if { tc:currentMethodReturnSem:isEmpty() || tc:currentMethodReturnSem:isVoid() } then {
 			if { method:name == ContractMethod:EVALUATE:value() || method:name == ContractMethod:ITERATION:value() } then {
-				tc:currentMethodReturnType: 'Boolean';
+				tc:currentMethodReturnSem: SemTypes:BOOLEAN;
 				method:memberType: Type(name: 'Boolean');
 			}
 		}
@@ -715,14 +715,14 @@ Class is StmtAndFlowChecker{
 			checkStatement(stmt: method:body:get(index: sbi));
 		}
 
-		if { !tc:isVoid(t: tc:currentMethodReturnType) && method:body:length() > 0 } then {
+		if { !tc:currentMethodReturnSem:isEmpty() && !tc:currentMethodReturnSem:isVoid() && method:body:length() > 0 } then {
 			local Statement is lastStmt: method:body:get(index: method:body:length() - 1);
 			match lastStmt when [
 				Statement:Expr: local Function(Expression is exprStmt){
-					local String is lastT: exprStmt:getSemType():toKey();
-					if { lastT != '' && !tc:isVoid(t: lastT) && !tc:isAssignable(target: tc:currentMethodReturnType, source: lastT) } then {
-						local String is lastDisp: displayType(t: lastT);
-						local String is expRetDisp: displayType(t: tc:currentMethodReturnType);
+					local SemType is lastSem: exprStmt:getSemType();
+					if { !lastSem:isEmpty() && !lastSem:isVoid() && !tc:isAssignableSem(targetSem: tc:currentMethodReturnSem, sourceSem: lastSem) } then {
+						local String is lastDisp: displayType(t: lastSem:toKey());
+						local String is expRetDisp: displayType(t: tc:currentMethodReturnSem:toKey());
 						tc:addError(
 							line: lastStmt:line,
 							msg: "Implicit return value in '{{tc:currentClassName}}:{{method:name}}' has type '{{lastDisp}}', expected '{{expRetDisp}}'."
@@ -731,8 +731,8 @@ Class is StmtAndFlowChecker{
 				},
 				else: {}
 			]
-			if { tc:currentMethodReturnType != '' && !tc:bindings:isSysinternal(cls: tc:currentClassDef) && !stmtsAlwaysReturn(stmts: method:body) } then {
-				tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' declares return type '{{displayType(t: tc:currentMethodReturnType)}}' but not all control-flow paths return a value.");
+			if { !tc:currentMethodReturnSem:isEmpty() && !tc:bindings:isSysinternal(cls: tc:currentClassDef) && !stmtsAlwaysReturn(stmts: method:body) } then {
+				tc:addError(line: method:line, msg: "Method '{{tc:currentClassName}}:{{method:name}}' declares return type '{{displayType(t: tc:currentMethodReturnSem:toKey())}}' but not all control-flow paths return a value.");
 			}
 		}
 

@@ -129,8 +129,8 @@ Class is TypeChecker{
 	## Source file of the class currently being analyzed.
 	String is currentSourceFile: '';
 
-	## Return type name of the method currently being checked.
-	String is currentMethodReturnType: '';
+	## Return type of the method currently being checked.
+	SemType is currentMethodReturnSem: SemTypes:EMPTY;
 
 	## the anon-fn node whose body is being checked
 	## (the Kotlin write-back target for void-declared closures).
@@ -147,7 +147,7 @@ Class is TypeChecker{
 	## the expected type of the value-yielding branch
 	## being checked — flows into its yields so nested branch calls type in
 	## context.
-	String is currentYieldExpected: '';
+	SemType is currentYieldExpectedSem: SemTypes:EMPTY;
 
 	## True while checking the body of a `lazy({ ... })` initializer:
 	## external locals and instance fields are read-only inside it.
@@ -555,6 +555,19 @@ Class is TypeChecker{
 		return SemTypes:namedWithParams(name: t:name, params: ps);
 	}
 
+	## Converts an AST [Type] into a cached [SemType], unwrapping `Function of R`
+	## to its return type `R` (or `Void`) to match member/expression return semantics.
+	Function of SemType is semReturnTypeFromAst(Type is t){
+		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
+			if { t:params:length() > 0 } then {
+				local Type is ret: if({ t:params:length() >= 2 }, { t:params:get(index: 1) }, { t:params:get(index: 0) });
+				return :semTypeFromAst(t: ret);
+			}
+			return SemTypes:named(name: names:voidName());
+		}
+		return :semTypeFromAst(t: t);
+	}
+
 	## Stamps the canonical [SemType] on [expr].
 	Function is stampExprType(Expression is expr, String is t){
 		expr:setSemType(st: :parseSemType(s: t));
@@ -631,25 +644,6 @@ Class is TypeChecker{
 		return rawSem:substitute(subst: subst);
 	}
 
-	## Substitutes a class's generic type parameters in a member type name.
-	##
-	## @param rawType: Declared type name (may reference type params).
-	## @param cls: The declaring class.
-	## @param typeArgs: The concrete type arguments.
-	## @return: The substituted type name.
-	Function of String is substituteTypeParam(String is rawType, ClassInfo is cls, Array of String is typeArgs){
-		local [String] is tps: cls:typeParams;
-		if { tps:length() == 0 || typeArgs:length() == 0 } then {
-			return rawType;
-		}
-		local [SemType] is argSems: [];
-		typeArgs:each(action: local Function(String is ta){
-			argSems:push(item: :parseSemType(s: ta));
-		});
-		local SemType is rawSem: :parseSemType(s: rawType);
-		return :substituteSemType(rawSem: rawSem, cls: cls, typeArgs: argSems):toKey();
-	}
-
 	local Function of SemType is matchInitArgForTypeParam(Parameter is p, Int is pIdx, Boolean is directMatch, CallData is call){
 		local Int is posIdx: 0;
 		while { posIdx < call:args:length() } {
@@ -682,15 +676,13 @@ Class is TypeChecker{
 		return SemTypes:EMPTY;
 	}
 
-	## Infers the grounded generic type ('Box:String', 'Pair:String:Int', 'SpecError:FileOpError')
-	## for a constructor call `C:init(...)` from contextual expectation and/or argument types,
-	## operating over structured [SemType] trees.
-	Function of String is inferGenericInitType(String is baseClassName, String is targetType, Member is initMem, CallData is call, String is expected){
+	## Infers the grounded generic [SemType] for a constructor call `C:init(...)`
+	## from contextual expectation and/or argument types.
+	Function of SemType is inferGenericInitSem(String is baseClassName, SemType is targetSem, Member is initMem, CallData is call, SemType is expSem){
 		local ClassInfo is cls: :findClass(name: baseClassName);
 		if { cls:name == '' || cls:typeParams:length() == 0 } then {
-			return targetType;
+			return targetSem;
 		}
-		local SemType is expSem: :parseSemType(s: expected);
 		local [SemType] is emptyExp: [];
 		local [SemType] is expParams: if({ expSem:baseName() == cls:name }, { expSem:allArgs() }, { emptyExp });
 		local [SemType] is resolvedArgs: [];
@@ -708,12 +700,25 @@ Class is TypeChecker{
 			}
 		}
 		if { allResolved && resolvedArgs:length() == cls:typeParams:length() } then {
-			return SemTypes:namedWithParams(name: cls:name, params: resolvedArgs):toKey();
+			return SemTypes:namedWithParams(name: cls:name, params: resolvedArgs);
 		}
 		if { expSem:baseName() == cls:name && expParams:length() > 0 } then {
-			return expSem:toKey();
+			return expSem;
 		}
-		return targetType;
+		return targetSem;
+	}
+
+	## Infers the grounded generic type ('Box:String', 'Pair:String:Int', 'SpecError:FileOpError')
+	## for a constructor call `C:init(...)` from contextual expectation and/or argument types,
+	## operating over structured [SemType] trees.
+	Function of String is inferGenericInitType(String is baseClassName, String is targetType, Member is initMem, CallData is call, String is expected){
+		return :inferGenericInitSem(
+			baseClassName: baseClassName,
+			targetSem: :parseSemType(s: targetType),
+			initMem: initMem,
+			call: call,
+			expSem: :parseSemType(s: expected)
+		):toKey();
 	}
 
 	local Function is collectUsingEntry(
@@ -1506,6 +1511,10 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):lookupFieldType(className: className, fieldName: fieldName);
 	}
 
+	Function of SemType is lookupMethodReturnSem(SemType is recvSem, String is methodName){
+		return TypeAssignability(tc: :):lookupMethodReturnSem(recvSem: recvSem, methodName: methodName);
+	}
+
 	Function of String is lookupMethodReturnType(String is className, String is methodName){
 		return TypeAssignability(tc: :):lookupMethodReturnType(className: className, methodName: methodName);
 	}
@@ -1514,18 +1523,18 @@ Class is TypeChecker{
 		return MatchChecker(tc: :):isNonEmptyMatchDefault(expr: expr);
 	}
 
-	Function of String is checkMatchArmYield(Expression is val, String is expected){
+	Function of SemType is checkMatchArmYield(Expression is val, SemType is expected){
 		return MatchChecker(tc: :):checkMatchArmYield(val: val, expected: expected);
 	}
 
-	Function of String is checkUnionMatchArms(SemType is subjSem, Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault){
+	Function of SemType is checkUnionMatchArms(SemType is subjSem, Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
 		return MatchChecker(tc: :):checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 	}
 
-	Function of String is checkMatchArms(
+	Function of SemType is checkMatchArms(
 		Expression is subj,
 		Expression is arms,
-		String is expected,
+		SemType is expected,
 		Expression is defaultArm,
 		Boolean is hasDefault,
 		Boolean is hasExplicitDefault: false
@@ -1540,7 +1549,7 @@ Class is TypeChecker{
 		);
 	}
 
-	Function of String is checkPredicateArms(Expression is arms, String is expected, Expression is defaultArm, Boolean is hasDefault){
+	Function of SemType is checkPredicateArms(Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
 		return MatchChecker(tc: :):checkPredicateArms(arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 	}
 
@@ -1557,7 +1566,7 @@ Class is TypeChecker{
 		[Parameter] is params,
 		ClassInfo is recvCls,
 		String is displayTarget,
-		Array of String is recvTypeArgs: Array(),
+		[SemType] is recvTypeArgs: [],
 		[String] is methodTypeParams: []
 	){
 		OverloadResolver(tc: :):validateArgsAgainstSignature(
@@ -1618,6 +1627,10 @@ Class is TypeChecker{
 
 	Function of Int is indexOfMember([Member] is group, Member is m){
 		return OverloadResolver(tc: :):indexOfMember(group: group, m: m);
+	}
+
+	Function of SemType is selectedReturnSem(SemType is recvSem, Member is selected, Expression is expr: Expression:Unknown){
+		return OverloadResolver(tc: :):selectedReturnSem(recvSem: recvSem, selected: selected, expr: expr);
 	}
 
 	Function of String is selectedReturnType(String is className, Member is selected, Expression is expr: Expression:Unknown){
@@ -1740,7 +1753,7 @@ Class is TypeChecker{
 		return ExprTypeInferrer(tc: :):inferUnaryExpr(op: op, operand: operand);
 	}
 
-	Function of String is inferArrayLitExpr([Expression] is items, SemType is expSem){
+	Function of SemType is inferArrayLitExpr([Expression] is items, SemType is expSem){
 		return ExprTypeInferrer(tc: :):inferArrayLitExpr(items: items, expSem: expSem);
 	}
 
@@ -1756,8 +1769,8 @@ Class is TypeChecker{
 		return ExprTypeInferrer(tc: :):inferIndexExpr(target: target, index: index);
 	}
 
-	Function of String is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, String is expected){
-		return ExprTypeInferrer(tc: :):inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expected: expected);
+	Function of SemType is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, SemType is expSem){
+		return ExprTypeInferrer(tc: :):inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expSem: expSem);
 	}
 
 	Function of SemType is inferExpressionType(Expression is expr, SemType is expected: SemTypes:EMPTY){

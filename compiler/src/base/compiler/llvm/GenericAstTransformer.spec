@@ -313,79 +313,14 @@ Class is GenericAstTransformer{
 		]);
 	}
 
-	## Converts a checker resolvedType tag into a structured [Type] tree, transforms it,
-	## and formats the resulting [Type].
-	local Function of Type is resolvedStrToType(String is s){
-		if { s == '' } then { return Type(name: ''); }
-		if { subst:has(key: s) } then {
-			return gs:cloneType(t: subst:get(key: s, default: Type(name: s)));
-		}
-		local String is norm: s:replaceAll(search: ' of ', replacement: ':');
-		local Array of String is rawParts: norm:split(delimiter: ':');
-		# Greedy pass first; on an ill-formed outer type (an arity-1
-		# container absorbing a sibling argument of the outer generic),
-		# retry with the hardcoded containers parsed bare. Mirrors the
-		# checker's rebuildTypeNode repair.
-		local Type is parsedT: :rebuildResolvedType(rawParts: rawParts, subst: subst, bareContainers: false);
-		if { parsedT:name == '' } then {
-			parsedT: :rebuildResolvedType(rawParts: rawParts, subst: subst, bareContainers: true);
-		}
-		if { parsedT:name != '' } then {
-			return parsedT;
-		}
-		return Type(name: s);
-	}
-
-	local Function of Int is segArity(String is seg, Boolean is bareContainers){
-		local String is tplKey: gs:resolveTemplateKey(name: seg);
-		if { tplKey != '' } then {
-			local ClassInfo is tpl: gs:findTemplate(key: tplKey);
-			return tpl:typeParams:length();
-		}
-		if { seg == 'Array' || seg == 'List' || seg == 'Function' } then {
-			return if({ bareContainers }, { 0 }, { 1 });
-		}
-		if { seg == 'Map' } then {
-			return 2;
-		}
-		return 0;
-	}
-
-	local Function of Type is rebuildResolvedType(Array of String is rawParts, Map of Type is subst, Boolean is bareContainers){
-		local [Type] is stack: [];
-		rangeStep (rawParts:length() - 1) (-1) (-1) { (Int is idx)
-			local String is seg: rawParts:get(index: idx, default: '');
-			if { subst:has(key: seg) } then {
-				stack:push(item: gs:cloneType(t: subst:get(key: seg, default: Type(name: seg))));
-			} else {
-				local Int is arity: :segArity(seg: seg, bareContainers: bareContainers);
-				if { arity > 0 && stack:length() >= arity } then {
-					local [Type] is tArgs: [];
-					repeat arity {
-						tArgs:push(item: stack:pop());
-					}
-					stack:push(item: gs:makeType(name: seg, params: tArgs));
-				} else {
-					stack:push(item: Type(name: seg));
-				}
-			}
-		}
-		if { stack:length() == 0 } then {
-			return Type(name: '');
-		}
-		local Type is top: stack:get(index: stack:length() - 1);
-		local Int is topArity: :segArity(seg: top:name, bareContainers: bareContainers);
-		if { topArity > 0 && top:params:length() != topArity } then {
-			return Type(name: '');
-		}
-		return top;
-	}
-
-	Function of String is transformTypeStr(String is s){
+	## Substitutes a single class/type-param identifier using [subst] without string parsing.
+	local Function of String is transformClassName(String is s){
 		if { s == '' } then { return ''; }
-		local Type is parsed: :resolvedStrToType(s: s);
-		local Type is specT: :transformType(t: parsed);
-		return gs:typeToResolvedStr(t: specT);
+		if { subst:has(key: s) } then {
+			local Type is subT: :transformType(t: subst:get(key: s, default: Type(name: s)));
+			return gs:cachedSemType(t: subT):toKey();
+		}
+		return s;
 	}
 
 	Function of Parameter is transformParam(Parameter is p){
@@ -595,7 +530,7 @@ Class is GenericAstTransformer{
 			},
 			Expression:Cast: local Function of Expression(Expression is inner, String is target, [Expression] is args){
 				local Expression is ninner: :transformExpr(expr: inner);
-				local String is ntarget: :transformTypeStr(s: target);
+				local String is ntarget: if({ !newResSem:isEmpty() }, { newResSem:toKey() }, { :transformClassName(s: target) });
 				local [Expression] is nargs: [];
 				times args:length() { (Int is i)
 					nargs:push(item: :transformExpr(expr: args:get(index: i)));
@@ -652,7 +587,7 @@ Class is GenericAstTransformer{
 		res:setLine(line: ln);
 		res:parenthesized: expr:parenthesized;
 		if { expr:methodRefName != '' } then {
-			res:methodRefOwner: :transformTypeStr(s: expr:methodRefOwner);
+			res:methodRefOwner: :transformClassName(s: expr:methodRefOwner);
 			res:methodRefName: expr:methodRefName;
 			res:methodRefOverload: expr:methodRefOverload;
 			res:methodRefIsHeld: expr:methodRefIsHeld;
@@ -660,7 +595,7 @@ Class is GenericAstTransformer{
 			res:methodRefBoundArity: expr:methodRefBoundArity;
 		}
 		if { expr:implicitCtorType != '' } then {
-			local String is nIcType: :transformTypeStr(s: expr:implicitCtorType);
+			local String is nIcType: :transformClassName(s: expr:implicitCtorType);
 			local String is icTplKey: gs:resolveTemplateKey(name: expr:implicitCtorType);
 			if { icTplKey != '' } then {
 				local String is newResBase: newResSem:baseName();
