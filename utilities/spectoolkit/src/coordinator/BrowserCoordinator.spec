@@ -1,9 +1,9 @@
-#! Package spectoolkit:viewmodel
-#! MVVM ViewModel for [SpecToolkit], managing [DocIndex], [NavHistory], [RecentHistoryStore],
+#! Package spectoolkit:coordinator
+#! MVVM CIMV Coordinator for [SpecToolkit], managing [DocIndex], [NavHistory], [RecentHistoryStore],
 #! search queries, link resolution, and reactive UI state emitters without widget dependencies.
 
-Class is BrowserViewModel{
-	replace [String] is namespace: ['spectoolkit', 'viewmodel'];
+Class is BrowserCoordinator{
+	replace [String] is namespace: ['spectoolkit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'sys', [as File(), as Path(), as Dir()]],
@@ -16,7 +16,8 @@ Class is BrowserViewModel{
 		['spectoolkit', 'model', [DocTabKind, DocTabState, NavHistory, SearchHit]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['spectoolkit', 'index', DocIndex],
-		['spectoolkit', 'viewmodel', [BrowserHost, NoOpBrowserHost]]
+		['spectoolkit', 'coordinator', NoOpBrowserHost],
+		['spectoolkit', 'coordinator', 'interfaces', IBrowserHost]
 	];
 
 	DocIndex is docIndex: ();
@@ -71,7 +72,7 @@ Class is BrowserViewModel{
 	Array of SearchHit is searchHits: Array();
 	String is lastSearchQuery: '';
 
-	BrowserHost is host: NoOpBrowserHost();
+	IBrowserHost is host: NoOpBrowserHost();
 
 	replace Function is init(){
 		theme:applyPreset(preset: settingsStore:loadThemePreset());
@@ -81,8 +82,8 @@ Class is BrowserViewModel{
 		recentStore:load();
 	}
 
-	## Binds the [BrowserHost] contract implementation.
-	Function is bindHost(BrowserHost is host){
+	## Binds the [IBrowserHost] contract implementation.
+	Function is bindHost(IBrowserHost is host){
 		:host: host;
 	}
 
@@ -768,7 +769,7 @@ Class is BrowserViewModel{
 		}
 	}
 
-	## Executes a symbol/doc search for [query] synchronously and notifies [BrowserHost:onSearchUpdated].
+	## Executes a symbol/doc search for [query] synchronously and notifies [IBrowserHost:onSearchUpdated].
 	Function is runSearch(String is query){
 		searchingActive:emit(value: false);
 		searchLabels:clear();

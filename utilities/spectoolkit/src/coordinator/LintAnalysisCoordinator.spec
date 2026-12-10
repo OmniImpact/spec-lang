@@ -1,9 +1,9 @@
-#! Package spectoolkit:viewmodel
-#! ViewModel for the Spec Lint Analysis tab, owning rule/file filter tables,
+#! Package spectoolkit:coordinator
+#! CIMV Coordinator for the Spec Lint Analysis tab, owning rule/file filter tables,
 #! display path formatting, and code preview state.
 
-Class is LintAnalysisViewModel{
-	replace [String] is namespace: ['spectoolkit', 'viewmodel'];
+Class is LintAnalysisCoordinator{
+	replace [String] is namespace: ['spectoolkit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'core', Result],

@@ -1,9 +1,9 @@
-#! Package spectoolkit:viewmodel
-#! ViewModel for the SpecUnit Test Runner tab, owning suite outcomes,
+#! Package spectoolkit:coordinator
+#! CIMV Coordinator for the SpecUnit Test Runner tab, owning suite outcomes,
 #! progress calculations, and source documentation extraction.
 
-Class is TestRunnerViewModel{
-	replace [String] is namespace: ['spectoolkit', 'viewmodel'];
+Class is TestRunnerCoordinator{
+	replace [String] is namespace: ['spectoolkit', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'sys', as File()],

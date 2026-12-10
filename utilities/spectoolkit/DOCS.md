@@ -2,15 +2,15 @@
 
 Detailed usage notes and examples for `spectoolkit`'s MVVM components.
 
-<!-- @before spectoolkit:viewmodel:BrowserViewModel:navigateToId -->
+<!-- @before spectoolkit:coordinator:BrowserCoordinator:navigateToId -->
 `navigateToId` accepts `md:<path>`, `pkg:<name>`, or `spec:<path>`, optionally suffixed with `#<anchor>`. When already viewing the same base document, it scrolls directly to `#<anchor>`.
-<!-- @after spectoolkit:viewmodel:BrowserViewModel:navigateToId -->
+<!-- @after spectoolkit:coordinator:BrowserCoordinator:navigateToId -->
 ```spec
 merge [[String]] is using: [
-	['spectoolkit', 'viewmodel', BrowserViewModel]
+	['spectoolkit', 'coordinator', BrowserCoordinator]
 ];
 
-local BrowserViewModel is vm: BrowserViewModel();
+local BrowserCoordinator is vm: BrowserCoordinator();
 vm:openProjectSync(dirPath: 'stdlib/src/base/core');
 vm:navigateToId(targetId: 'pkg:base:core', recordHistory: true);
 vm:goBack();

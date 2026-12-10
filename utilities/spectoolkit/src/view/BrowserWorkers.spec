@@ -13,7 +13,7 @@ Class is BrowserWorkers{
 		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitSuiteWork]],
 		['spectoolkit', 'model', [SearchHit, SearchResultBatch, UnitDiscoveryBatch, UnitProgressEvent, UnitProgressKind, UnitRunRequest]],
 		['spectoolkit', 'index', DocIndex],
-		['spectoolkit', 'viewmodel', BrowserViewModel],
+		['spectoolkit', 'coordinator', BrowserCoordinator],
 		['spectoolkit', 'view', UnitWorkerListener]
 	];
 
@@ -31,10 +31,10 @@ Class is BrowserWorkers{
 	Function is onUnitProgress: local Function(UnitProgressEvent is _ev){};
 
 	## Spawns persistent background index, search, lint, and SpecUnit worker threads on [scope].
-	Function is start(ThreadScope is scope, SuitApp is app, BrowserViewModel is vm){
+	Function is start(ThreadScope is scope, SuitApp is app, BrowserCoordinator is vm){
 		local >>SuitApp<< is appQ: ();
 		times 5 { (Int is _i) appQ:push(item: app); }
-		local >>BrowserViewModel<< is vmQ: ();
+		local >>BrowserCoordinator<< is vmQ: ();
 		vmQ:push(item: vm);
 		local >>String<< is idxReq: indexReqChannel;
 		local >>DocIndex<< is idxOut: indexChannel;
@@ -69,7 +69,7 @@ Class is BrowserWorkers{
 
 		scope:spawn(task: local Function(){
 			local SuitApp is wApp: appQ:pop(default: SuitApp());
-			local BrowserViewModel is wVm: vmQ:pop(default: BrowserViewModel());
+			local BrowserCoordinator is wVm: vmQ:pop(default: BrowserCoordinator());
 			local Boolean is keepGoing: true;
 			while { keepGoing } {
 				local String is q: srchReq:take(default: '');
@@ -165,7 +165,7 @@ Class is BrowserWorkers{
 	}
 
 	## Drains any completed background index, search, lint, or SpecUnit results into [vm].
-	Function is poll(BrowserViewModel is vm){
+	Function is poll(BrowserCoordinator is vm){
 		local DocIndex is completed: indexChannel:pop(default: DocIndex());
 		if { completed:rootDir != '' } then {
 			vm:applyCompletedIndex(completed: completed);

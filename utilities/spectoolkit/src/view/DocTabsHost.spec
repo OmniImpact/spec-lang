@@ -14,11 +14,11 @@ Class of SuitView is DocTabsHost{
 		['base', 'wardrobe', [MarkdownView, MarkdownTheme]],
 		['spectoolkit', 'util', BrowserIcons],
 		['spectoolkit', 'model', [DocTabKind, DocTabState, SearchHit]],
-		['spectoolkit', 'viewmodel', BrowserViewModel],
+		['spectoolkit', 'coordinator', BrowserCoordinator],
 		['spectoolkit', 'view', [BrowserWorkers, LintAnalysisTabView, SearchResultsTabView, TestRunnerTabView]]
 	];
 
-	BrowserViewModel is vm: ();
+	BrowserCoordinator is vm: ();
 	SuitApp is app: ();
 	Theme is theme: ();
 	BrowserWorkers is workers: ();
@@ -31,7 +31,7 @@ Class of SuitView is DocTabsHost{
 	MarkdownView is dummyMd: ();
 
 	## Configures the [TabContainer] and binds it to [vm], [app], and [theme].
-	Function of TabContainer is build(BrowserViewModel is vm, SuitApp is app, Theme is theme, BrowserWorkers is workers: ()){
+	Function of TabContainer is build(BrowserCoordinator is vm, SuitApp is app, Theme is theme, BrowserWorkers is workers: ()){
 		:vm: vm;
 		:app: app;
 		:theme: theme;

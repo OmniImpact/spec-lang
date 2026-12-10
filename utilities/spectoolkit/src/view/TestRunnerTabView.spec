@@ -1,7 +1,7 @@
 #! Package spectoolkit:view
 #! Pure MVVM view for the SpecUnit Test Runner tab with per-suite progress bars,
 #! pass/fail row tinting, overall progress + Run/Stop bar, and a right-side
-#! pre-expanded Accordion output panel backed by [TestRunnerViewModel].
+#! pre-expanded Accordion output panel backed by [TestRunnerCoordinator].
 
 Class of SuitView is TestRunnerTabView{
 	replace [String] is namespace: ['spectoolkit', 'view'];
@@ -15,7 +15,7 @@ Class of SuitView is TestRunnerTabView{
 		['base', 'tooling', 'unit', [SpecUnitCaseResult, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
 		['spectoolkit', 'model', [SuiteDocSummary, UnitProgressEvent, UnitProgressKind]],
 		['spectoolkit', 'util', BrowserStrings],
-		['spectoolkit', 'viewmodel', [BrowserViewModel, TestRunnerViewModel]],
+		['spectoolkit', 'coordinator', [BrowserCoordinator, TestRunnerCoordinator]],
 		['spectoolkit', 'view', BrowserWorkers]
 	];
 
@@ -65,8 +65,8 @@ Class of SuitView is TestRunnerTabView{
 
 	local Function is showSuiteOutput(
 		Int is idx,
-		TestRunnerViewModel is runnerVm,
-		BrowserViewModel is vm,
+		TestRunnerCoordinator is runnerVm,
+		BrowserCoordinator is vm,
 		Label is outputTitleLbl,
 		Label is classDocLbl,
 		Column is accordionCol,
@@ -122,8 +122,8 @@ Class of SuitView is TestRunnerTabView{
 	local Function is handleRunStopClick(
 		String is rootDir,
 		Array of SpecUnitSuiteWork is suites,
-		TestRunnerViewModel is runnerVm,
-		BrowserViewModel is vm,
+		TestRunnerCoordinator is runnerVm,
+		BrowserCoordinator is vm,
 		BrowserWorkers is workers,
 		SuitApp is app,
 		Array of ProgressBar is suiteBars,
@@ -163,7 +163,7 @@ Class of SuitView is TestRunnerTabView{
 	local Function is handleUnitProgress(
 		UnitProgressEvent is ev,
 		Array of SpecUnitSuiteWork is suites,
-		TestRunnerViewModel is runnerVm,
+		TestRunnerCoordinator is runnerVm,
 		SuitApp is app,
 		Array of ProgressBar is suiteBars,
 		Array of Array of String is tableRows,
@@ -235,11 +235,11 @@ Class of SuitView is TestRunnerTabView{
 	Function of Node is build(
 		String is rootDir,
 		Array of SpecUnitSuiteWork is suites,
-		BrowserViewModel is vm,
+		BrowserCoordinator is vm,
 		BrowserWorkers is workers,
 		SuitApp is app
 	){
-		local TestRunnerViewModel is runnerVm: (rootDir: rootDir, suites: suites);
+		local TestRunnerCoordinator is runnerVm: (rootDir: rootDir, suites: suites);
 		local Array of Array of String is tableRows: runnerVm:initialTableRows();
 		local Array of ProgressBar is suiteBars: Array();
 		local Int is i: 0;

@@ -1,5 +1,5 @@
 #! Package spectoolkit
-#! Composition root for SpecToolkit (wires [BrowserViewModel] -> [BrowserView] -> [SuitApp]).
+#! Composition root for SpecToolkit (wires [BrowserCoordinator] -> [BrowserView] -> [SuitApp]).
 
 Class is SpecToolkit{
 	replace [String] is namespace: ['spectoolkit'];
@@ -7,7 +7,7 @@ Class is SpecToolkit{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'sys', 'thread', ThreadScope],
-		['spectoolkit', 'viewmodel', BrowserViewModel],
+		['spectoolkit', 'coordinator', BrowserCoordinator],
 		['spectoolkit', 'view', BrowserView]
 	];
 
@@ -15,7 +15,7 @@ Class is SpecToolkit{
 		local Cli is cli: Cli():parseOrExit();
 		local String is initialDirArg: cli:getString(name: 'dir');
 
-		local BrowserViewModel is vm: ();
+		local BrowserCoordinator is vm: ();
 		ThreadScope:open(
 			onError: local Function of Boolean(Any is _e){ return false; },
 			body: local Function(ThreadScope is scope){

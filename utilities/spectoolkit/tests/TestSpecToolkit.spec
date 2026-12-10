@@ -2,7 +2,7 @@
 #! Thorough unit & integration tests for SpecToolkit MVVM, parser, binary index,
 #! navigation history, recent store, search, anchor scrolling, and pure views.
 
-Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
+Class of SpecUnitTest, IBrowserHost is TestSpecToolkit{
 	replace [String] is namespace: ['spectoolkit', 'tests'];
 
 	merge [[String]] is using: [
@@ -20,7 +20,8 @@ Class of SpecUnitTest, BrowserHost is TestSpecToolkit{
 		['spectoolkit', 'model', [DocSymbol, DocFileEntry, DocTabKind, DocTabState, NavHistory, SearchHit, SearchHitKind, SuiteDocSummary]],
 		['spectoolkit', 'util', [BrowserStrings, RecentHistoryStore, SettingsStore]],
 		['spectoolkit', 'index', [DocParser, DocIndex, DocMarkdownRenderer, DocSearchRanker]],
-		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel, LintAnalysisViewModel, TestRunnerViewModel]],
+		['spectoolkit', 'coordinator', [BrowserCoordinator, LintAnalysisCoordinator, TestRunnerCoordinator]],
+		['spectoolkit', 'coordinator', 'interfaces', IBrowserHost],
 		['spectoolkit', 'view', [BrowserView, MultiCheckDropdown, SearchResultsTabView, WelcomeView]]
 	];
 
@@ -211,9 +212,9 @@ Class is CodeSample{
 		Assert:areEqualString(normalize(path: 'utilities/spectoolkit'), store:entries:get(index: 0));
 	}
 
-	## Verifies BrowserViewModel navigation, search, link resolution, and pure BrowserView/MarkdownView layout.
-	Function is testBrowserViewModelAndViews(){
-		local BrowserViewModel is vm: ();
+	## Verifies BrowserCoordinator navigation, search, link resolution, and pure BrowserView/MarkdownView layout.
+	Function is testBrowserCoordinatorAndViews(){
+		local BrowserCoordinator is vm: ();
 		Assert:areEqualString(BrowserStrings:INITIAL_NAV_TITLE, vm:navTitle:current());
 		Assert:isTrue(vm:openProjectSync(dirPath: 'stdlib/src/base/core'));
 		Assert:isFalse(vm:indexingActive:current());
@@ -269,14 +270,14 @@ Class is CodeSample{
 		idx:indexDirectory(dir: 'utilities/spectoolkit');
 		local Array of String is hits: idx:search(query: 'navigateToId', maxResults: 10);
 		Assert:isTrue(hits:length() >= 2);
-		# Top hit should be the exact method BrowserViewModel:navigateToId
+		# Top hit should be the exact method BrowserCoordinator:navigateToId
 		Assert:isTrue(hits:get(index: 0):sContains(needle: 'navigateToId'));
 		Assert:isTrue(hits:get(index: 1):sContains(needle: '#navigatetoid'));
 	}
 
 	## Verifies opening utilities/spectoolkit and rendering every guide, package, and .spec file.
 	Function is testOpenSpecToolkitAllNodes(){
-		local BrowserViewModel is vm: ();
+		local BrowserCoordinator is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
 		local MarkdownView is mv: (
 			markdown: vm:markdownText,
@@ -388,8 +389,8 @@ Class is CodeSample{
 		Assert:isTrue(dt:history:canGoBack());
 		Assert:areEqualString('md:utilities/spectoolkit/README.md', dt:history:goBack());
 
-		# Hoisted tab state in BrowserViewModel
-		local BrowserViewModel is tabVm: ();
+		# Hoisted tab state in BrowserCoordinator
+		local BrowserCoordinator is tabVm: ();
 		Assert:isFalse(tabVm:hasTabs:current());
 		Assert:isFalse(tabVm:hasSearchResults:current());
 		Assert:isFalse(tabVm:searchExpanded:current());
@@ -411,9 +412,9 @@ Class is CodeSample{
 		tabVm:shutdown();
 	}
 
-	## Verifies BrowserViewModel search prep, tab deduplication, reordering, link resolution, and per-tab history.
-	Function is testBrowserViewModelTabsLinksAndSearch(){
-		local BrowserViewModel is vm: ();
+	## Verifies BrowserCoordinator search prep, tab deduplication, reordering, link resolution, and per-tab history.
+	Function is testBrowserCoordinatorTabsLinksAndSearch(){
+		local BrowserCoordinator is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
 		Assert:areEqualInt(1, vm:tabs:length());
 
@@ -491,8 +492,8 @@ Class is CodeSample{
 		Assert:areEqualInt(0, hits:length());
 	}
 
-	## Verifies LintAnalysisViewModel indexing, rule/file filtering, displayPath, and preview state.
-	Function is testLintAnalysisViewModelAndFiltering(){
+	## Verifies LintAnalysisCoordinator indexing, rule/file filtering, displayPath, and preview state.
+	Function is testLintAnalysisCoordinatorAndFiltering(){
 		local LintReport is rep: (rootDir: 'utilities/spectoolkit');
 		local LintFileResult is f1: (path: 'utilities/spectoolkit/src/SpecToolkit.spec');
 		local LintIssue is iss1: (line: 10, message: 'Warn msg', isWarning: true);
@@ -515,7 +516,7 @@ Class is CodeSample{
 		rep:notices: 1;
 		rep:broken: 1;
 
-		local LintAnalysisViewModel is lvm: (report: rep);
+		local LintAnalysisCoordinator is lvm: (report: rep);
 		Assert:areEqualString('src/SpecToolkit.spec', lvm:displayPath(fullPath: 'utilities/spectoolkit/src/SpecToolkit.spec'));
 		Assert:areEqualInt(3, lvm:ruleNames:length());
 		Assert:areEqualInt(2, lvm:fileDisplayNames:length());
@@ -540,13 +541,13 @@ Class is CodeSample{
 		Assert:areEqualString(BrowserStrings:LINT_TAB_TITLE, lvm:headerTitleText:current());
 	}
 
-	## Verifies TestRunnerViewModel suite state, progress math, and doc extraction with directive filtering.
-	Function is testTestRunnerViewModelStateAndDocs(){
+	## Verifies TestRunnerCoordinator suite state, progress math, and doc extraction with directive filtering.
+	Function is testTestRunnerCoordinatorStateAndDocs(){
 		local Array of SpecUnitSuiteWork is suites: Array([
 			SpecUnitSuiteWork(path: 'tests/TestSpecToolkit.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 2),
 			SpecUnitSuiteWork(path: 'tests/Other.spec', kind: SpecUnitProtocol:KIND_SUITE, expectedTests: 1)
 		]);
-		local TestRunnerViewModel is tvm: (rootDir: 'utilities/spectoolkit', suites: suites);
+		local TestRunnerCoordinator is tvm: (rootDir: 'utilities/spectoolkit', suites: suites);
 		local Array of Array of String is rows: tvm:initialTableRows();
 		Assert:areEqualInt(2, rows:length());
 		Assert:areEqualString(BrowserStrings:UNIT_STATE_PENDING, rows:get(index: 0):get(index: 2));
@@ -569,9 +570,9 @@ Class is CodeSample{
 		Assert:isTrue(docs:methodDocs:get(key: 'testDocIndexExcludesSpecUnitTest', default: ''):sContains(needle: 'SpecUnitTest'));
 	}
 
-	## Verifies BrowserViewModel lint/unit tab flows, stale-discovery guards, and theme/scale/emoji toggles.
-	Function is testBrowserViewModelLintUnitAndPreferences(){
-		local BrowserViewModel is vm: ();
+	## Verifies BrowserCoordinator lint/unit tab flows, stale-discovery guards, and theme/scale/emoji toggles.
+	Function is testBrowserCoordinatorLintUnitAndPreferences(){
+		local BrowserCoordinator is vm: ();
 		Assert:isTrue(vm:openProjectSync(dirPath: 'utilities/spectoolkit'));
 
 		# Lint flow: prepare -> apply -> open tab (deduplicates on second open)
@@ -653,7 +654,7 @@ Class is CodeSample{
 		Assert:isTrue(found:length() >= 1);
 	}
 
-	## Verifies LintAnalysisViewModel builds 1-line context before/after fix previews and applies fixes.
+	## Verifies LintAnalysisCoordinator builds 1-line context before/after fix previews and applies fixes.
 	Function is testLintAnalysisFixPreviewAndApply(){
 		local String is tmpFile: '/tmp/spectoolkit_lint_fix_vm.spec';
 		local String is sample: "Class is FixDemo{\n\tInt is val: 1;\n\tFunction is bump(){\n\t\t:val: :val + 1;\n\t}\n}\n";
@@ -666,7 +667,7 @@ Class is CodeSample{
 		rep:notices: fr:noticeCount;
 		rep:fileResults:add(item: fr);
 
-		local LintAnalysisViewModel is vm: (report: rep);
+		local LintAnalysisCoordinator is vm: (report: rep);
 		vm:rebuildFiltered(ruleChecked: Array(), fileChecked: Array());
 		Assert:isTrue(vm:tableRows:length() >= 1);
 
@@ -689,7 +690,7 @@ Class is CodeSample{
 
 	## Verifies applyCompletedLint and applyUnitDiscovery refresh open LINT and TEST_RUNNER tabs.
 	Function is testRealtimeLintAndUnitTabRefresh(){
-		local BrowserViewModel is bvm: ();
+		local BrowserCoordinator is bvm: ();
 		bvm:bindHost(host: :);
 
 		local LintReport is rep1: (rootDir: '/tmp');

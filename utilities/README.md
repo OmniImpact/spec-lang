@@ -11,6 +11,7 @@ bin/specbuild utilities/specunit/specunit.json
 bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
+bin/specbuild utilities/specdbg/specdbg.json
 bin/specbuild utilities/spectoolkit/spectoolkit.json
 ```
 
@@ -27,7 +28,7 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
   bin/specbuild utilities/specunit/specunit.json clean   # clean build artifacts
   ```
 
-- **`specunit/`** — Parallel unit & integration test runner with Cleo TUI output. Discovers `SpecUnitTest` suites, `#! specunit: negative` compile-must-fail fixtures, and `run-fail` cases recursively across `-t` directories. Supports `-s`, `-t`, `-S`/`--source-dirs`, `--root`, `-j`/`--threads`, `--timeout`, `--compile-timeout`, `--llvm`, and `--pretty`.
+- **`specunit/`** — Parallel unit & integration test runner with Cleo TUI output. Pipelines compilation continuously across scopes (`SURFACE` -> `STRUCTURE` -> `BEHAVIOR` -> `STRESS` -> `DEEP`) so cores stay busy between scope boundaries while gating execution and reporting in strict scope order. Supports `-s`, `-t`, `-S`/`--source-dirs`, `--root`, `-j`/`--threads`, `--scope`, `-g`/`--group`, `--timeout`, `--compile-timeout`, `--llvm`, and `--pretty`.
   ```bash
   bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests -t utilities
   ```
@@ -47,7 +48,9 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
 
 - **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `support/jetbrains/`).
 
-- **`spectoolkit/`** — Native Suit GUI developer toolkit providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
+- **`specdbg/`** — Pure-Spec DAP CLI debugger driving `gdb -i dap` / `lldb-dap` via `base:tooling:debug:DapClient` with interactive REPL, `--batch` crash/breakpoint triage, `--trace` hit loops, and `--json` output.
+
+- **`spectoolkit/`** — Native Suit GUI developer toolkit (CIMV) providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
   ```bash
   bin/specbuild utilities/spectoolkit/spectoolkit.json
   ```

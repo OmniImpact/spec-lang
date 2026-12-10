@@ -1,9 +1,9 @@
 #! Package spectoolkit:view
-#! Pure declarative MVVM View for [SpecToolkit], binding [BrowserViewModel]
+#! Pure declarative MVVM View for [SpecToolkit], binding [BrowserCoordinator]
 #! to [SuitApp], [BrowserMenuBar], Back/Forward [Bar], shrink-wrapped search cards + [TreeView],
 #! multi-tab [DocTabsHost], [WelcomeView], and bottom status [Bar] with indeterminate [ProgressBar].
 
-Class of SuitView, BrowserHost is BrowserView{
+Class of SuitView, IBrowserHost is BrowserView{
 	replace [String] is namespace: ['spectoolkit', 'view'];
 
 	merge [[String]] is using: [
@@ -18,11 +18,12 @@ Class of SuitView, BrowserHost is BrowserView{
 		['base', 'wardrobe', 'file', FileDialog],
 		['spectoolkit', 'util', [BrowserIcons, BrowserStrings]],
 		['spectoolkit', 'model', [DocTabState, SearchHit]],
-		['spectoolkit', 'viewmodel', [BrowserHost, BrowserViewModel]],
+		['spectoolkit', 'coordinator', BrowserCoordinator],
+		['spectoolkit', 'coordinator', 'interfaces', IBrowserHost],
 		['spectoolkit', 'view', [AboutDialogView, BrowserMenuBar, BrowserWorkers, DocTabsHost, SearchCardView, WelcomeView]]
 	];
 
-	BrowserViewModel is vm: ();
+	BrowserCoordinator is vm: ();
 	SuitApp is app: ();
 	Theme is theme: ();
 	DocTabsHost is tabsHost: ();
@@ -535,7 +536,7 @@ Class of SuitView, BrowserHost is BrowserView{
 
 	## Builds and wires the [SuitApp] shell around [vm] inside [scope].
 	Function of SuitApp is build(
-		BrowserViewModel is vm,
+		BrowserCoordinator is vm,
 		ThreadScope is scope,
 		String is initialDir: ''
 	){

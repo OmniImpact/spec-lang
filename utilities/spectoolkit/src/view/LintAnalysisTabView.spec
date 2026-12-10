@@ -1,5 +1,5 @@
 #! Package spectoolkit:view
-#! Pure MVVM view for the Spec Lint Analysis tab backed by [LintAnalysisViewModel].
+#! Pure MVVM view for the Spec Lint Analysis tab backed by [LintAnalysisCoordinator].
 
 Class of SuitView is LintAnalysisTabView{
 	replace [String] is namespace: ['spectoolkit', 'view'];
@@ -14,7 +14,7 @@ Class of SuitView is LintAnalysisTabView{
 		['base', 'wardrobe', [CodeEditorView, TableView]],
 		['base', 'tooling', 'lint', LintReport],
 		['spectoolkit', 'util', BrowserStrings],
-		['spectoolkit', 'viewmodel', LintAnalysisViewModel],
+		['spectoolkit', 'coordinator', LintAnalysisCoordinator],
 		['spectoolkit', 'view', MultiCheckDropdown]
 	];
 
@@ -118,7 +118,7 @@ Class of SuitView is LintAnalysisTabView{
 
 	local Function is handleRowSelect(
 		Int is idx,
-		LintAnalysisViewModel is lintVm,
+		LintAnalysisCoordinator is lintVm,
 		GridFlexH is splitPane,
 		GridFlexV is rightColumn,
 		CodeEditorView is codeViewer,
@@ -162,7 +162,7 @@ Class of SuitView is LintAnalysisTabView{
 	}
 
 	local Function of Panel is buildFixPanel(
-		LintAnalysisViewModel is lintVm,
+		LintAnalysisCoordinator is lintVm,
 		ScrollView is beforeScroll,
 		ScrollView is afterScroll,
 		TableView is grid,
@@ -231,7 +231,7 @@ Class of SuitView is LintAnalysisTabView{
 	}
 
 	local Function of Row is buildHeaderRow(
-		LintAnalysisViewModel is lintVm,
+		LintAnalysisCoordinator is lintVm,
 		TableView is grid,
 		GridFlexH is splitPane,
 		GridFlexV is rightColumn,
@@ -275,7 +275,7 @@ Class of SuitView is LintAnalysisTabView{
 	}
 
 	local Function of Row is buildFilterBar(
-		LintAnalysisViewModel is lintVm,
+		LintAnalysisCoordinator is lintVm,
 		TableView is grid,
 		GridFlexH is splitPane,
 		GridFlexV is rightColumn
@@ -315,7 +315,7 @@ Class of SuitView is LintAnalysisTabView{
 
 	## Builds the [LintAnalysisTabView] for [report].
 	Function of Node is build(LintReport is report){
-		local LintAnalysisViewModel is lintVm: (report: report);
+		local LintAnalysisCoordinator is lintVm: (report: report);
 
 		local CodeEditorView is codeViewer: (
 			text: lintVm:codeText,
