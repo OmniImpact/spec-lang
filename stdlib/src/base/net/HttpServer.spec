@@ -19,19 +19,19 @@ Class is HttpServer{
 	local Boolean is useTls: false;
 	local Boolean is running: false;
 	local Int is clientTimeoutMs: 15000;
-	local Map of Function is routes: Map:init();
+	local Map of Function is routes: Map();
 	local Function is fallbackHandler: local Function of HttpResponse(HttpRequest is _req){
-		return HttpResponse:init(status: 404, statusText: 'Not Found', body: 'Not Found');
+		return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 	};
 
 	## Initializes a new [HttpServer] instance with [timeoutMs].
 	replace Function is init(Int is timeoutMs: 15000){
-		tcpListener: Socket:init();
-		tlsListener: TlsServer:init();
+		tcpListener: Socket();
+		tlsListener: TlsServer();
 		useTls: false;
 		running: false;
 		clientTimeoutMs: timeoutMs;
-		routes: Map:init();
+		routes: Map();
 	}
 
 	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path].

@@ -9,7 +9,7 @@ Class is X509TrustStore{
 		['base', 'struct', Array]
 	];
 
-	held Map of Boolean is rootSubjectHashes: Map:init();
+	held Map of Boolean is rootSubjectHashes: Map();
 	held Array of Boolean is loadedFlag: Array();
 }
 

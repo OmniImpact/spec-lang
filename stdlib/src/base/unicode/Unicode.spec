@@ -12,7 +12,7 @@ Class is Unicode{
 
 	## Lazily initialized map of irregular uppercase -> lowercase code points.
 	local Map[Int, Int] is irregularLower: lazy({
-		local Map[Int, Int] is m: Map:init();
+		local Map[Int, Int] is m: Map();
 		# Latin Extended-A / B & Greek irregular uppercase -> lowercase
 		m:set(key: 304, value: 105);   # U+0130 İ -> i
 		m:set(key: 376, value: 255);   # U+0178 Ÿ -> ÿ
@@ -43,7 +43,7 @@ Class is Unicode{
 
 	## Lazily initialized map of irregular lowercase -> uppercase code points.
 	local Map[Int, Int] is irregularUpper: lazy({
-		local Map[Int, Int] is m: Map:init();
+		local Map[Int, Int] is m: Map();
 		m:set(key: 181, value: 924);   # U+00B5 µ -> Μ
 		m:set(key: 255, value: 376);   # U+00FF ÿ -> Ÿ
 		m:set(key: 305, value: 73);    # U+0131 ı -> I
@@ -67,7 +67,7 @@ Class is Unicode{
 
 	## Lazily initialized canonical decomposition map (precomposed cp -> "base:mark").
 	local Map[Int, String] is canonicalDecomp: lazy({
-		local Map[Int, String] is m: Map:init();
+		local Map[Int, String] is m: Map();
 		# Latin-1 Supplement uppercase (U+00C0..U+00DD) & lowercase (U+00E0..U+00FF)
 		m:set(key: 192, value: '65:768');  # À -> A + `
 		m:set(key: 193, value: '65:769');  # Á -> A + ´
@@ -127,7 +127,7 @@ Class is Unicode{
 
 	## Lazily initialized canonical composition map ("base:mark" -> precomposed cp).
 	local Map of Int is canonicalComp: lazy({
-		local Map of Int is m: Map:init();
+		local Map of Int is m: Map();
 		local Array of Int is keys: :canonicalDecomp:keys();
 		local Int is i: 0;
 		while { i < keys:length() } {

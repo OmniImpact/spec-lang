@@ -18,7 +18,7 @@ Class is TlsServer{
 
 	## Initializes a new [TlsServer] instance.
 	replace Function is init(){
-		listener: Socket:init();
+		listener: Socket();
 		certChain: Array();
 		ed25519Seed: Array();
 		running: false;

@@ -16,7 +16,7 @@ Class is Cli{
 	String is appDescription: '';
 	String is usageLine: '';
 	[CliOption] is options: [];
-	Map of String is values: Map:init();
+	Map of String is values: Map();
 	Array of String is posArgs: Array();
 	Boolean is helpRequested: false;
 	Boolean is versionRequested: false;

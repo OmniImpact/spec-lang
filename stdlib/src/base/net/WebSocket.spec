@@ -19,7 +19,7 @@ Class is WebSocket{
 
 	## Initializes a new [WebSocket] instance.
 	replace Function is init(){
-		sock: Socket:init();
+		sock: Socket();
 		isClient: true;
 		open: false;
 	}

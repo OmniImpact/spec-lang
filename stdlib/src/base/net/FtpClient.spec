@@ -16,7 +16,7 @@ Class is FtpClient{
 
 	## Initializes a new [FtpClient] instance with [timeoutMs].
 	replace Function is init(Int is timeoutMs: 10000){
-		ctrl: Socket:init();
+		ctrl: Socket();
 		:timeoutMs: timeoutMs;
 	}
 

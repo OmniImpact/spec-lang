@@ -6,7 +6,7 @@ Class is HttpRequest{
 
 	String is method: 'GET';
 	String is url: '';
-	Map of String is headers: Map:init();
+	Map of String is headers: Map();
 	String is body: '';
 	Int is timeoutMs: 15000;
 	Int is maxRedirects: 5;
@@ -15,7 +15,7 @@ Class is HttpRequest{
 	replace Function is init(String is method: 'GET', String is url: '', String is body: '', Int is timeoutMs: 15000, Int is maxRedirects: 5){
 		:method: method;
 		:url: url;
-		headers: Map:init();
+		headers: Map();
 		:body: body;
 		:timeoutMs: timeoutMs;
 		:maxRedirects: maxRedirects;

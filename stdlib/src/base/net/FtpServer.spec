@@ -25,7 +25,7 @@ Class is FtpServer{
 
 	## Initializes a new [FtpServer] instance with [rootDir], [pasvHost], [timeoutMs].
 	replace Function is init(String is rootDir: '.', String is pasvHost: '127.0.0.1', Int is timeoutMs: 15000){
-		listener: Socket:init();
+		listener: Socket();
 		:rootDir: rootDir;
 		:pasvHost: pasvHost;
 		clientTimeoutMs: timeoutMs;

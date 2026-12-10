@@ -6,14 +6,14 @@ Class is HttpResponse{
 
 	Int is status: 0;
 	String is statusText: '';
-	Map of String is headers: Map:init();
+	Map of String is headers: Map();
 	String is body: '';
 
 	## Initializes a new [HttpResponse] instance with [status], [statusText], [body].
 	replace Function is init(Int is status: 0, String is statusText: '', String is body: ''){
 		:status: status;
 		:statusText: statusText;
-		headers: Map:init();
+		headers: Map();
 		:body: body;
 	}
 
