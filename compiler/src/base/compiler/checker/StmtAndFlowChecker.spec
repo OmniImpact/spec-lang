@@ -349,8 +349,7 @@ Class is StmtAndFlowChecker{
 							Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 								local SemType is curRetSem: tc:semReturnTypeFromAst(t: returnType);
 								if { curRetSem:isEmpty() || curRetSem:isVoid() } then {
-									returnType:name: retType;
-									returnType:params: [];
+									tc:writeBackAstType(dst: returnType, src: retSem);
 									tc:currentMethodReturnSem: retSem;
 								} else {
 									if { !tc:isAssignableSem(targetSem: curRetSem, sourceSem: retSem) } then {
@@ -374,8 +373,7 @@ Class is StmtAndFlowChecker{
 								Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
 									local SemType is anonCurRet: tc:semReturnTypeFromAst(t: returnType);
 									if { anonCurRet:isEmpty() || anonCurRet:isVoid() } then {
-										returnType:name: retType;
-										returnType:params: [];
+										tc:writeBackAstType(dst: returnType, src: retSem);
 										tc:currentMethodReturnSem: retSem;
 										inferredClosureRet: true;
 									}

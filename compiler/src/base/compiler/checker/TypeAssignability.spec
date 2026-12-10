@@ -683,18 +683,6 @@ Class is TypeAssignability{
 		return false;
 	}
 
-	## Determines whether a source type is assignable to a target type.
-	##
-	## @param target: Target type name.
-	## @param source: Source type name.
-	## @return: true when compatible.
-	Function of Boolean is isAssignable(String is target, String is source){
-		if { target == source || target == Primitive:ANY:value() || source == Primitive:ANY:value() || target == '' || source == '' } then {
-			return true;
-		}
-		return isAssignableSem(targetSem: tc:parseSemType(s: target), sourceSem: tc:parseSemType(s: source));
-	}
-
 	## the member-lookup root for a (possibly
 	## qualified) receiver type. The qualified nested-class reference
 	## ('Outer:Inner') resolves to the inner class itself; container and

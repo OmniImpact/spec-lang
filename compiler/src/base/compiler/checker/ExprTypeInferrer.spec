@@ -508,7 +508,7 @@ Class is ExprTypeInferrer{
 			}
 			return if({ innerSem:isStringLike() }, { SemTypes:INT }, { SemTypes:STRING });
 		}
-		local SemType is targetSem: tc:parseSemType(s: target);
+		local SemType is targetSem: SemTypes:named(name: target);
 		if { tc:isSimpleEnumName(name: target) } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
 			return targetSem;
@@ -952,10 +952,7 @@ Class is ExprTypeInferrer{
 			local SemType is initRetSem: tc:semTypeFromAst(t: returnType);
 			if { expSem:hasFunctionReturn() && (initRetSem:isEmpty() || initRetSem:isVoid()) } then {
 				local SemType is expRet: expSem:functionReturn();
-				returnType:name: expRet:toKey();
-				returnType:params: [];
-				returnType:fnParams: [];
-				returnType:hasFnParams: false;
+				tc:writeBackAstType(dst: returnType, src: expRet);
 				initRetSem: expRet;
 			}
 			tc:currentMethodReturnSem: initRetSem;
@@ -998,10 +995,7 @@ Class is ExprTypeInferrer{
 					local SemType is curRetSem: tc:semTypeFromAst(t: returnType);
 					if { curRetSem:isEmpty() || curRetSem:isVoid() } then {
 						if { !lastSem:isEmpty() && !lastSem:isVoid() } then {
-							returnType:name: lastSem:toKey();
-							returnType:params: [];
-							returnType:fnParams: [];
-							returnType:hasFnParams: false;
+							tc:writeBackAstType(dst: returnType, src: lastSem);
 						}
 					} else {
 						if { !lastSem:isEmpty() && !tc:isAssignableSem(targetSem: curRetSem, sourceSem: lastSem) } then {

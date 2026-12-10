@@ -118,11 +118,6 @@ Class is ThreadingChecker{
 		return false;
 	}
 
-	Function of Boolean is isThreadSafeCaptureType(String is t){
-		if { t == '' } then { return true; }
-		return isThreadSafeCaptureSem(st: tc:parseSemType(s: t));
-	}
-
 	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
 		if { reported:has(key: '__self__') } then { return; }
 		if { isThreadSafeCaptureSem(st: SemTypes:named(name: tc:currentClassName)) } then { return; }

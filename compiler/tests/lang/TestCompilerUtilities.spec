@@ -92,20 +92,20 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Any'));
 		Assert:isTrue(ta:isImplicitRootClass(name: 'Enum'));
 		Assert:isFalse(ta:isImplicitRootClass(name: 'MyCustomClass'));
-		Assert:isTrue(ta:isAssignable(target: 'Int', source: 'Int'));
-		Assert:isTrue(ta:isAssignable(target: 'Any', source: 'String'));
-		Assert:isFalse(ta:isAssignable(target: 'Int', source: 'String'));
+		Assert:isTrue(ta:isAssignableSem(targetSem: SemTypes:INT, sourceSem: SemTypes:INT));
+		Assert:isTrue(ta:isAssignableSem(targetSem: SemTypes:ANY, sourceSem: SemTypes:STRING));
+		Assert:isFalse(ta:isAssignableSem(targetSem: SemTypes:INT, sourceSem: SemTypes:STRING));
 	}
 
 	## Verifies ThreadingChecker identifies immutable/thread-safe capture types.
 	Function is testThreadingCheckerSafeCaptureTypes(){
 		local TypeChecker is tc: ();
 		local ThreadingChecker is th: (tc: tc);
-		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Int'));
-		Assert:isTrue(th:isThreadSafeCaptureType(t: 'String'));
-		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Shared:Int'));
-		Assert:isTrue(th:isThreadSafeCaptureType(t: 'ReadOnly:String'));
-		Assert:isTrue(th:isThreadSafeCaptureType(t: 'Channel:Int'));
+		Assert:isTrue(th:isThreadSafeCaptureSem(st: SemTypes:INT));
+		Assert:isTrue(th:isThreadSafeCaptureSem(st: SemTypes:STRING));
+		Assert:isTrue(th:isThreadSafeCaptureSem(st: SemTypes:atomicOf(scalar: SemTypes:INT)));
+		Assert:isTrue(th:isThreadSafeCaptureSem(st: SemTypes:readOnlyOf(inner: SemTypes:STRING)));
+		Assert:isTrue(th:isThreadSafeCaptureSem(st: SemTypes:queueOf(elem: SemTypes:INT)));
 	}
 
 	## Verifies AccessAndVisibilityChecker namespace prefix matching and builtin type access.
@@ -205,12 +205,14 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(LlvmRuntimePrelude:definedSymbols():length() >= 45);
 	}
 
-	## Verifies parseSemType distinguishes top-level unions from container union arguments.
-	Function is testParseSemTypeUnionVsContainer(){
+	## Verifies semTypeFromAst distinguishes top-level unions from container union arguments.
+	Function is testSemTypeFromAstUnionVsContainer(){
 		local TypeChecker is tc: ();
-		Assert:isTrue(tc:parseSemType(s: 'Int | String'):isUnion());
-		Assert:isTrue(tc:parseSemType(s: 'EnumEmitter:TabEdge|TabEdge'):isUnion());
-		Assert:isFalse(tc:parseSemType(s: 'Array of Int | String'):isUnion());
+		local Type is unionT: Type:withParams(name: '|', params: [Type(name: 'Int'), Type(name: 'String')]);
+		local Type is arrUnionT: Type:withParams(name: 'Array', params: [unionT]);
+		Assert:isTrue(tc:semTypeFromAst(t: unionT):isUnion());
+		Assert:isFalse(tc:semTypeFromAst(t: arrUnionT):isUnion());
+		Assert:isTrue(tc:semTypeFromAst(t: arrUnionT):elemType():isUnion());
 	}
 
 	## Verifies InlineScopeSnapshot caller capture/restore uses IrBuilder's single snapshot field.

@@ -356,162 +356,6 @@ Class is TypeChecker{
 		return :strListIndexOf(xs: xs, target: target) >= 0;
 	}
 
-	local Function of Boolean is isTopLevelUnionTypeStr(String is s){
-		if { !s:contains(needle: '|') } then { return false; }
-		if { s:startsWith(prefix: 'Array:') || s:startsWith(prefix: 'List:') || s:startsWith(prefix: 'Map:') || s:startsWith(prefix: 'Function:') } then {
-			return false;
-		}
-		if { s:startsWith(prefix: 'Array of ') || s:startsWith(prefix: 'List of ') || s:startsWith(prefix: 'Map of ') || s:startsWith(prefix: 'Function of ') } then {
-			return false;
-		}
-		local Int is depth: 0;
-		local Int is i: 0;
-		while { i < s:length() } {
-			local String is ch: s:substring(start: i, end: i + 1);
-			if { ch == '(' } then {
-				depth++;
-			} else {
-				if { ch == ')' } then {
-					if { depth > 0 } then { depth--; }
-				} else {
-					if { ch == '|' && depth == 0 } then { return true; }
-				}
-			}
-			i++;
-		}
-		return false;
-	}
-
-	## Splits [s] on single-character [delim] only at parenthesis depth 0.
-	local Function of Array of String is splitTopLevel(String is s, String is delim){
-		local Array of String is out: Array();
-		local Int is depth: 0;
-		local Int is start: 0;
-		local Int is i: 0;
-		while { i < s:length() } {
-			local String is ch: s:substring(start: i, end: i + 1);
-			if { ch == '(' } then {
-				depth++;
-			} else {
-				if { ch == ')' } then {
-					if { depth > 0 } then { depth--; }
-				} else {
-					if { ch == delim && depth == 0 } then {
-						out:add(item: s:substring(start: start, end: i));
-						start: i + 1;
-					}
-				}
-			}
-			i++;
-		}
-		out:add(item: s:substring(start: start, end: s:length()));
-		return out;
-	}
-
-	## Parses a canonical typed-function key: `Function(P0,P1)` or `Function(P0,P1)->Ret`.
-	local Function of SemType is parseTypedFnSemType(String is s){
-		local Int is openIdx: 8;
-		local Int is depth: 0;
-		local Int is closeIdx: -1;
-		local Int is i: openIdx;
-		while { i < s:length() && closeIdx < 0 } {
-			local String is ch: s:substring(start: i, end: i + 1);
-			if { ch == '(' } then {
-				depth++;
-			} else {
-				if { ch == ')' } then {
-					depth--;
-					if { depth == 0 } then { closeIdx: i; }
-				}
-			}
-			i++;
-		}
-		if { closeIdx < 0 } then { return SemTypes:BARE_FN; }
-		local String is inner: s:substring(start: openIdx + 1, end: closeIdx):trim();
-		local [SemType] is fpSems: [];
-		if { inner != '' } then {
-			local Array of String is pparts: splitTopLevel(s: inner, delim: ',');
-			times pparts:length() { (Int is pi)
-				local String is pp: pparts:get(index: pi, default: ''):trim();
-				if { pp != '' } then {
-					fpSems:push(item: :parseSemType(s: pp));
-				}
-			}
-		}
-		local SemType is retSem: SemTypes:EMPTY;
-		if { closeIdx + 3 <= s:length() && s:substring(start: closeIdx + 1, end: closeIdx + 3) == '->' } then {
-			local String is retStr: s:substring(start: closeIdx + 3, end: s:length()):trim();
-			if { retStr:startsWith(prefix: '(') && retStr:endsWith(suffix: ')') } then {
-				retStr: retStr:substring(start: 1, end: retStr:length() - 1):trim();
-			}
-			if { retStr != '' } then {
-				retSem: :parseSemType(s: retStr);
-			}
-		}
-		return SemTypes:fnSig(ret: retSem, fnParams: fpSems);
-	}
-
-	## Converts a canonical type name string into a cached [SemType] sum-type tree
-	## directly (no intermediate AST [Type] tree allocation).
-	Function of SemType is parseSemType(String is s){
-		if { s == '' } then { return SemTypes:EMPTY; }
-		local SemType is cached: semTypeCache:get(key: s, default: SemTypes:EMPTY);
-		if { !cached:isEmpty() } then {
-			return cached;
-		}
-		if { isTopLevelUnionTypeStr(s: s) } then {
-			local Array of String is uparts: splitTopLevel(s: s, delim: '|');
-			local [SemType] is umems: [];
-			times uparts:length() { (Int is ui)
-				local String is part: uparts:get(index: ui, default: ''):trim();
-				if { part != '' } then {
-					umems:push(item: :parseSemType(s: part));
-				}
-			}
-			local SemType is uSem: SemTypes:unionOf(members: umems);
-			semTypeCache:set(key: s, value: uSem);
-			return uSem;
-		}
-		if { s:startsWith(prefix: 'RO<') && s:endsWith(suffix: '>') } then {
-			local SemType is roS: SemTypes:readOnlyOf(inner: :parseSemType(s: s:substring(start: 3, end: s:length() - 1)));
-			semTypeCache:set(key: s, value: roS);
-			return roS;
-		}
-		if { s:startsWith(prefix: 'Q<') && s:endsWith(suffix: '>') } then {
-			local SemType is qS: SemTypes:queueOf(elem: :parseSemType(s: s:substring(start: 2, end: s:length() - 1)));
-			semTypeCache:set(key: s, value: qS);
-			return qS;
-		}
-		if { s:startsWith(prefix: 'AT<') && s:endsWith(suffix: '>') } then {
-			local SemType is atS: SemTypes:atomicOf(scalar: :parseSemType(s: s:substring(start: 3, end: s:length() - 1)));
-			semTypeCache:set(key: s, value: atS);
-			return atS;
-		}
-		if { s:startsWith(prefix: 'Function(') } then {
-			local SemType is fnS: parseTypedFnSemType(s: s);
-			semTypeCache:set(key: s, value: fnS);
-			return fnS;
-		}
-		if { !s:contains(needle: ':') && !s:contains(needle: ' of ') } then {
-			local SemType is simpleS: SemTypes:named(name: s);
-			semTypeCache:set(key: s, value: simpleS);
-			return simpleS;
-		}
-		if { registeredClasses:has(key: s) } then {
-			local SemType is clsS: SemTypes:named(name: s);
-			semTypeCache:set(key: s, value: clsS);
-			return clsS;
-		}
-		local String is norm: :normalizeContainerType(t: s);
-		local Array of String is rawParts: splitTopLevel(s: norm, delim: ':');
-		local SemType is parsedS: :rebuildSemType(rawParts: rawParts, bareContainers: false);
-		if { parsedS:isEmpty() } then {
-			parsedS: :rebuildSemType(rawParts: rawParts, bareContainers: true);
-		}
-		semTypeCache:set(key: s, value: parsedS);
-		return parsedS;
-	}
-
 	## Converts an AST [Type] into a cached [SemType], reusing [semTypeCache]
 	## for 0-param types so repeated class names share one arena node.
 	Function of SemType is semTypeFromAst(Type is t){
@@ -545,7 +389,13 @@ Class is TypeChecker{
 			return SemTypes:fnSig(ret: retSem, fnParams: fpSems);
 		}
 		if { t:params:length() == 0 } then {
-			return :parseSemType(s: t:name);
+			local SemType is cached: semTypeCache:get(key: t:name, default: SemTypes:EMPTY);
+			if { !cached:isEmpty() } then {
+				return cached;
+			}
+			local SemType is namedS: SemTypes:named(name: t:name);
+			semTypeCache:set(key: t:name, value: namedS);
+			return namedS;
 		}
 		local [Type] is expParams: :expandAstTypeParams(t: t);
 		local [SemType] is ps: [];
@@ -553,6 +403,16 @@ Class is TypeChecker{
 			ps:push(item: :semTypeFromAst(t: expParams:get(index: i)));
 		}
 		return SemTypes:namedWithParams(name: t:name, params: ps);
+	}
+
+	## Copies structured [SemType] back onto an AST [Type] node in place.
+	Function is writeBackAstType(Type is dst, SemType is src){
+		local Type is ast: src:toAstType();
+		dst:name: ast:name;
+		dst:params: ast:params;
+		dst:fnParams: ast:fnParams;
+		dst:hasFnParams: ast:hasFnParams;
+		dst:kind: ast:kind;
 	}
 
 	## Converts an AST [Type] into a cached [SemType], unwrapping `Function of R`
@@ -566,62 +426,6 @@ Class is TypeChecker{
 			return SemTypes:named(name: names:voidName());
 		}
 		return :semTypeFromAst(t: t);
-	}
-
-	## Right-to-left arity reconstruction of a flat type string directly into [SemType].
-	Function of SemType is rebuildSemType(Array of String is rawParts, Boolean is bareContainers){
-		local [SemType] is stack: [];
-		rangeStep (rawParts:length() - 1) (-1) (-1) { (Int is idx)
-			local String is seg: rawParts:get(index: idx, default: '');
-			local Int is arity: 0;
-			if { seg == 'Array' || seg == 'List' || seg == 'Function' } then {
-				arity: if({ bareContainers }, { 0 }, { 1 });
-			} else {
-				if { seg == 'Map' } then {
-					arity: 2;
-				} else {
-					local ClassInfo is cls: :findClass(name: seg);
-					if { cls:name != '' && cls:typeParams:length() > 0 } then {
-						arity: cls:typeParams:length();
-					}
-				}
-			}
-			if { arity > 0 && stack:length() >= arity } then {
-				local [SemType] is tArgs: [];
-				repeat arity {
-					tArgs:push(item: stack:pop());
-				}
-				stack:push(item: SemTypes:namedWithParams(name: seg, params: tArgs));
-			} else {
-				if { seg:contains(needle: '|') || seg:startsWith(prefix: 'Function(') } then {
-					stack:push(item: :parseSemType(s: seg));
-				} else {
-					stack:push(item: SemTypes:named(name: seg));
-				}
-			}
-		}
-		if { stack:length() == 0 } then {
-			return SemTypes:EMPTY;
-		}
-		local SemType is top: stack:get(index: stack:length() - 1);
-		local String is topName: top:baseName();
-		local Int is topArity: 0;
-		if { topName == 'Array' || topName == 'List' || topName == 'Function' } then {
-			topArity: if({ bareContainers }, { 0 }, { 1 });
-		} else {
-			if { topName == 'Map' } then {
-				topArity: 2;
-			} else {
-				local ClassInfo is cls: :findClass(name: topName);
-				if { cls:name != '' && cls:typeParams:length() > 0 } then {
-					topArity: cls:typeParams:length();
-				}
-			}
-		}
-		if { topArity > 0 && top:allArgs():length() != topArity } then {
-			return SemTypes:EMPTY;
-		}
-		return top;
 	}
 
 	## Substitutes [cls]'s generic type parameters in [rawSem] using [typeArgs].
@@ -1470,10 +1274,6 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):isAssignableSem(targetSem: targetSem, sourceSem: sourceSem);
 	}
 
-	Function of Boolean is isAssignable(String is target, String is source){
-		return TypeAssignability(tc: :):isAssignable(target: target, source: source);
-	}
-
 	Function of String is memberLookupRoot(String is className){
 		return TypeAssignability(tc: :):memberLookupRoot(className: className);
 	}
@@ -1756,8 +1556,8 @@ Class is TypeChecker{
 		return ThreadingChecker(tc: :):classHasInstanceFields(clsName: clsName, visited: visited);
 	}
 
-	Function of Boolean is isThreadSafeCaptureType(String is t){
-		return ThreadingChecker(tc: :):isThreadSafeCaptureType(t: t);
+	Function of Boolean is isThreadSafeCaptureSem(SemType is st){
+		return ThreadingChecker(tc: :):isThreadSafeCaptureSem(st: st);
 	}
 
 	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
