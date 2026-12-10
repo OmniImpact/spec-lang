@@ -6,8 +6,7 @@ Class of SuitView is EditorView{
 
 	merge [[String]] is using: [
 		['base', 'signal', BoolEmitter],
-		['base', 'suit', SuitApp],
-		['base', 'scrap', Dialog],
+		['base', 'suit', [ISuitDialog, SuitApp]],
 		['base', 'stitch', [Bar, MenuBar, MenuContext, ScrollView, SelectDropdown, SuitView, TabContainer, Tooltip]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
@@ -28,11 +27,11 @@ Class of SuitView is EditorView{
 		attachedApp: app;
 	}
 
-	replace Function of Array of Dialog is dialogs(){
+	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
-			AboutDialogView(coord: coord:about()) as Dialog,
-			SettingsDialogView(coord: coord:settings()) as Dialog,
-			ConflictAlertDialogView(coord: coord:conflict()) as Dialog,
+			AboutDialogView(coord: coord:about()) as ISuitDialog,
+			SettingsDialogView(coord: coord:settings()) as ISuitDialog,
+			ConflictAlertDialogView(coord: coord:conflict()) as ISuitDialog,
 			FileDialog(
 				open: coord:fileDialog():getOpen(),
 				saveMode: coord:fileDialog():getSaveMode(),
@@ -42,7 +41,7 @@ Class of SuitView is EditorView{
 				allowMultiple: coord:fileDialog():isAllowMultiple(),
 				onSelect: coord:fileDialog():onSelected,
 				onCancel: coord:fileDialog():cancel
-			) as Dialog
+			) as ISuitDialog
 		])
 	}
 

@@ -1,25 +1,20 @@
 #! Package base:suit
 #! Base contract for self-describing fills exposing their property schema map and value ranges.
 
-Class is Fill{
+Partial is Fill{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Map],
-		['base', 'fabric', [Color, FillStyle, SolidFill]],
+		['base', 'fabric', [Color, FillStyle]],
 		['base', 'suit', FillPropSpec]
 	];
 
 	## Display name of this fill style (e.g. `'Color'`).
-	Function of String is name(){
-		return 'Fill';
-	}
+	Function of String is name();
 
 	## Map of property key -> [FillPropSpec] describing accepted properties and their valid ranges.
-	Function of Map of FillPropSpec is propertySpecs(){
-		local Map of FillPropSpec is specs: [:];
-		return specs;
-	}
+	Function of Map of FillPropSpec is propertySpecs();
 
 	## Reads a color property by [key].
 	Function of Color is getColorProp(String is key){
@@ -28,6 +23,7 @@ Class is Fill{
 
 	## Assigns a color property by [key].
 	Function is setColorProp(String is key, Color is value){
+		return;
 	}
 
 	## Reads a numeric property by [key].
@@ -37,6 +33,7 @@ Class is Fill{
 
 	## Assigns a numeric property by [key] (clamped to the property's range).
 	Function is setFloatProp(String is key, Float is value){
+		return;
 	}
 
 	## Reads an integer property by [key].
@@ -46,11 +43,9 @@ Class is Fill{
 
 	## Assigns an integer property by [key].
 	Function is setIntProp(String is key, Int is value){
-		local Int is _noop: 0;
+		return;
 	}
 
 	## Converts this fill into a renderable [FillStyle].
-	Function of FillStyle is toFillStyle(){
-		return SolidFill();
-	}
+	Function of FillStyle is toFillStyle();
 }

@@ -36,7 +36,7 @@ Class is LayerBuffer{
 		:y: y;
 		:visible: visible;
 		:transparent: transparent;
-		lock: SpinLock:init();
+		lock: SpinLock();
 		front: SuitCanvas(width: width, height: height);
 		back: SuitCanvas(width: width, height: height);
 		frontW: width;

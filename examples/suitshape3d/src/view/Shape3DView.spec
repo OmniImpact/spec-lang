@@ -8,9 +8,9 @@ Class of SuitView is Shape3DView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, ThemePreset]],
-		['base', 'suit', [SuitApp, Theme]],
+		['base', 'suit', [SuitApp, Theme, ISuitDialog]],
 		['base', 'stitch', SuitView],
-		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['suitshape3d', 'coordinator', 'interfaces', IShape3DCoordinator],
 		['suitshape3d', 'util', Shape3DConstants],
 		['suitshape3d', 'view', AboutDialog]
@@ -35,10 +35,10 @@ Class of SuitView is Shape3DView{
 
 	## Returns the view's modal dialogs.
 	##
-	## @return: Array containing the About [Dialog].
-	replace Function of Array of Dialog is dialogs(){
+	## @return: Array containing the About [ISuitDialog].
+	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
-			AboutDialog:build(coord: coord, theme: theme)
+			AboutDialog:build(coord: coord, theme: theme) as ISuitDialog
 		])
 	}
 

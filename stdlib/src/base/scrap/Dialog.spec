@@ -1,13 +1,13 @@
 #! Package base:scrap
 #! Generic non-blocking secondary dialog window host bound to a [BoolEmitter] and a [Node] content tree.
 
-Class is Dialog{
+Class of ISuitDialog is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
-		['base', 'suit', [SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [ISuitDialog, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['base', 'suit', [FocusNav, Theme]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
@@ -80,12 +80,19 @@ Class is Dialog{
 	}
 
 	## Applies [theme] to the dialog and its content subtree.
-	Function is applyTheme(Theme is theme){
+	replace Function is applyTheme(Theme is theme){
 		:theme: theme;
 		if { hasContent } then { content:applyTheme(theme: theme); }
 		tipOverlay:applyTheme(theme: theme);
 		layoutDirty: true;
 		isDirty: true;
+	}
+
+	## Synchronizes the dialog's DPI scale with [scaleFactor] when it is about to open.
+	replace Function is syncScaleIfOpening(Float is scaleFactor){
+		if { !isShown && open:current() && scaleFactor > 0.0 && scaleFactor != scale:factor } then {
+			setScale(scale: Scale(factor: scaleFactor));
+		}
 	}
 
 	## Applies [scale] to the dialog and its content subtree.
@@ -232,7 +239,7 @@ Class is Dialog{
 	}
 
 	## Advances dialog tick callback and content animations; returns `true` if a repaint is needed.
-	Function of Boolean is tick(Int is nowMs){
+	replace Function of Boolean is tick(Int is nowMs){
 		if { !isShown } then { return false; }
 		local Boolean is wasDirty: isDirty;
 		local Function is cb: onTick;
@@ -245,7 +252,7 @@ Class is Dialog{
 	}
 
 	## Polls window events and repaints when needed; returns `true` when activity occurred.
-	Function of Boolean is poll(){
+	replace Function of Boolean is poll(){
 		local Boolean is wantOpen: open:current();
 		if { wantOpen && !isShown } then {
 			openWindow();
@@ -339,7 +346,7 @@ Class is Dialog{
 	}
 
 	## Releases native window and canvas resources.
-	Function is dispose(){
+	replace Function is dispose(){
 		closeWindow();
 	}
 

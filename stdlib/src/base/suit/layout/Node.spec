@@ -131,24 +131,40 @@ Class is Node{
 		markLayoutDirty();
 	}
 
-	## Marks this node and its ancestors as needing re-measurement.
-	Function is markLayoutDirty(){
-		local Node is cur: :;
+	local Function of Boolean is visitedContains(Array of Int is visited, Int is addr){
+		local Int is i: 0;
+		while { i < visited:length() } {
+			if { visited:get(index: i, default: 0) == addr } then { return true; }
+			i: i + 1;
+		}
+		return false;
+	}
+
+	## Walks this node and/or its ancestor chain with cycle protection, stopping early if [visit] returns `false`.
+	local Function is walkAncestors(Boolean is includeSelf, Function of Boolean(Node) is visit){
 		local Array of Int is visited: Array();
+		local Node is cur: :;
+		if { !includeSelf } then {
+			if { cur:parentAddr < 4096 } then { return; }
+			visited:add(item: Mem:objToAddr(obj: cur));
+			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
+		}
 		while { Mem:objToAddr(obj: cur) >= 4096 } {
 			local Int is addr: Mem:objToAddr(obj: cur);
-			local Int is i: 0;
-			local Boolean is seen: false;
-			while { i < visited:length() } {
-				if { visited:get(index: i, default: 0) == addr } then { seen: true; }
-				i: i + 1;
-			}
-			if { seen } then { return; }
+			if { visitedContains(visited: visited, addr: addr) } then { return; }
 			visited:add(item: addr);
-			cur:layoutDirty: true;
+			if { !visit(cur) } then { return; }
 			if { cur:parentAddr < 4096 } then { return; }
 			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
 		}
+	}
+
+	## Marks this node and its ancestors as needing re-measurement.
+	Function is markLayoutDirty(){
+		walkAncestors(includeSelf: true, visit: local Function of Boolean(Node is cur){
+			cur:layoutDirty: true;
+			return true;
+		});
 	}
 
 	## Sets a host invalidation callback (wired on the root [Node] by [SuitApp]).
@@ -157,29 +173,15 @@ Class is Node{
 		hasOnInvalidate: true;
 	}
 
-	## Marks layout dirty and notifies the root invalidation callback if attached.
+	## Marks layout dirty and notifies the root invalidation callback in a single ancestor walk.
 	Function is invalidate(){
-		markLayoutDirty();
-		local Node is cur: :;
-		local Array of Int is visited: Array();
-		while { Mem:objToAddr(obj: cur) >= 4096 } {
-			local Int is addr: Mem:objToAddr(obj: cur);
-			local Int is i: 0;
-			local Boolean is seen: false;
-			while { i < visited:length() } {
-				if { visited:get(index: i, default: 0) == addr } then { seen: true; }
-				i: i + 1;
+		walkAncestors(includeSelf: true, visit: local Function of Boolean(Node is cur){
+			cur:layoutDirty: true;
+			if { cur:parentAddr < 4096 && cur:hasOnInvalidate } then {
+				cur:onInvalidate();
 			}
-			if { seen } then { return; }
-			visited:add(item: addr);
-			if { cur:parentAddr < 4096 } then {
-				if { cur:hasOnInvalidate } then {
-					cur:onInvalidate();
-				}
-				return;
-			}
-			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
-		}
+			return true;
+		});
 	}
 
 	## Returns `true` if ([x], [y]) lies within [bounds] and this node is visible.
@@ -190,21 +192,15 @@ Class is Node{
 	## Returns `true` if ([x], [y]) is inside [bounds] and inside every clipping ancestor's bounds.
 	Function of Boolean is isPointClippedVisible(Int is x, Int is y){
 		if { !containsPoint(x: x, y: y) } then { return false; }
-		local Node is cur: :;
-		local Array of Int is visited: Array();
-		while { cur:parentAddr >= 4096 } {
-			local Int is pAddr: cur:parentAddr;
-			local Int is vi: 0;
-			while { vi < visited:length() } {
-				if { visited:get(index: vi, default: 0) == pAddr } then { return true; }
-				vi: vi + 1;
+		local Boolean is ok: true;
+		walkAncestors(includeSelf: false, visit: local Function of Boolean(Node is parent){
+			if { parent:clipChildren && !parent:containsPoint(x: x, y: y) } then {
+				ok: false;
+				return false;
 			}
-			visited:add(item: pAddr);
-			local Node is parent: Mem:addrToObj(addr: pAddr, default: :) as Node;
-			if { parent:clipChildren && !parent:containsPoint(x: x, y: y) } then { return false; }
-			cur: parent;
-		}
-		return true;
+			return true;
+		});
+		return ok;
 	}
 
 	## Converts [pt] to physical pixels using [activeScale].

@@ -5,8 +5,11 @@ Class of SpecUnitTest is TestSuitLayers{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
-		['base', 'suit', [SuitCanvas, InputEvent]],
-		['base', 'suit', [InputQueue, LayerBuffer, LayerCompositor, SuitApp]]
+		['base', 'suit', [
+			SuitCanvas, InputEvent, InputQueue, LayerBuffer, LayerCompositor,
+			SuitApp, SuitAppState, SuitClipboardBridge, Theme
+		]],
+		['base', 'suit', 'layout', [Node, Rect]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'suit', 'layout'];
@@ -115,4 +118,173 @@ Class of SpecUnitTest is TestSuitLayers{
 		Assert:isTrue(composites >= 1);
 		app:compositor:dispose();
 	}
+
+	Function is testInputQueueCoalescesMotionAndAxis(){
+		local InputQueue is q: ();
+		q:push(ev: InputEvent:PointerMotion(x: 1, y: 2));
+		q:push(ev: InputEvent:PointerMotion(x: 10, y: 20));
+		Assert:areEqualInt(1, q:length());
+
+		q:push(ev: InputEvent:PointerAxis(axis: 0, delta: 3, precise: true));
+		q:push(ev: InputEvent:PointerAxis(axis: 1, delta: 5, precise: true));
+		q:push(ev: InputEvent:PointerAxis(axis: 0, delta: 4, precise: true));
+		Assert:areEqualInt(3, q:length());
+
+		local Array of InputEvent is out: Array();
+		q:drain(out: out);
+		Assert:areEqualInt(3, out:length());
+		local Int is mx: 0;
+		local Int is my: 0;
+		match out:get(index: 0, default: InputEvent:None) when [
+			InputEvent:PointerMotion: local Function(Int is x, Int is y){
+				mx: x;
+				my: y;
+			},
+			else: {}
+		]
+		Assert:areEqualInt(10, mx);
+		Assert:areEqualInt(20, my);
+
+		local Int is axis0Delta: 0;
+		match out:get(index: 1, default: InputEvent:None) when [
+			InputEvent:PointerAxis: local Function(Int is _a, Int is d, Boolean is _p){
+				axis0Delta: d;
+			},
+			else: {}
+		]
+		Assert:areEqualInt(7, axis0Delta);
+	}
+
+	Function is testSuitAppStateAtomicsAndViewport(){
+		local SuitAppState is st: (width: 640, height: 480, scale: 1.5, targetFps: 60);
+		Assert:isFalse(st:isRunning());
+		Assert:areEqualInt(60, st:getTargetFps());
+
+		st:beginRun(width: 800, height: 600, scale: 2.0);
+		Assert:isTrue(st:isRunning());
+		Assert:isTrue(st:consumeUiDirty());
+		Assert:isFalse(st:consumeUiDirty());
+
+		Assert:isFalse(st:updateViewport(width: 800, height: 600, scale: 2.0));
+		Assert:isTrue(st:updateViewport(width: 1024, height: 768, scale: 2.0));
+		Assert:isTrue(st:consumeUiDirty());
+
+		local Int is snapW: 0;
+		local Int is snapH: 0;
+		local Float is snapSc: 0.0;
+		st:withViewport(action: local Function(Int is w, Int is h, Float is sc){
+			snapW: w;
+			snapH: h;
+			snapSc: sc;
+		});
+		Assert:areEqualInt(1024, snapW);
+		Assert:areEqualInt(768, snapH);
+		Assert:isTrue(snapSc == 2.0);
+
+		st:setTargetCursor(shape: 3, force: true);
+		Assert:areEqualInt(3, st:getTargetCursor());
+		Assert:isTrue(st:consumeCursorDirty());
+		Assert:isFalse(st:consumeCursorDirty());
+
+		st:recordUiFrame(elapsedUs: 1234, gen: 9, animating: true);
+		Assert:areEqualInt(1234, st:lastUiRenderUs());
+		Assert:areEqualInt(9, st:lastUiGen());
+		Assert:isTrue(st:consumeUiDirty());
+
+		st:stop();
+		Assert:isFalse(st:isRunning());
+	}
+
+	Function is testSuitClipboardBridgeQueue(){
+		local SuitClipboardBridge is br: ();
+		Assert:areEqualString('EMPTY', br:pollWrite(default: 'EMPTY'));
+
+		# Empty string write must be distinguishable from an empty queue
+		br:enqueueWrite(text: '');
+		br:enqueueWrite(text: 'hello');
+		Assert:areEqualString('', br:pollWrite(default: 'EMPTY'));
+		Assert:areEqualString('hello', br:pollWrite(default: 'EMPTY'));
+		Assert:areEqualString('EMPTY', br:pollWrite(default: 'EMPTY'));
+	}
+
+	Function is testSuitAppInterfaceHooksWithoutScrap(){
+		local MockSuitMenuBar is menu: ();
+		local MockSuitDialog is dlg: ();
+		local SuitApp is app: (width: 320, height: 200);
+		app:setMenuBar(menuBar: menu);
+		app:addDialog(dlg: dlg);
+		app:setTheme(theme: Theme());
+		Assert:areEqualInt(1, dlg:themeCount);
+
+		local SuitCanvas is c: (width: 320, height: 200);
+		app:renderDefaultUi(canvas: c, w: 320, h: 200, scale: 1.0);
+		Assert:areEqualInt(320, menu:lastW);
+		Assert:areEqualInt(200, menu:lastH);
+		c:dispose();
+		app:compositor:dispose();
+	}
+
+	Function is testNodeSinglePassInvalidateAndClippedVisibility(){
+		local Node is root: ();
+		local Node is mid: ();
+		local Node is leaf: ();
+		root:bounds: Rect(x: 0, y: 0, width: 100, height: 100);
+		mid:bounds: Rect(x: 10, y: 10, width: 40, height: 40);
+		leaf:bounds: Rect(x: 10, y: 10, width: 80, height: 80);
+		mid:setParent(parent: root);
+		leaf:setParent(parent: mid);
+
+		root:layoutDirty: false;
+		mid:layoutDirty: false;
+		leaf:layoutDirty: false;
+		local Int is invCalls: 0;
+		root:setOnInvalidate(fn: { invCalls: invCalls + 1; });
+
+		leaf:invalidate();
+		Assert:isTrue(leaf:layoutDirty);
+		Assert:isTrue(mid:layoutDirty);
+		Assert:isTrue(root:layoutDirty);
+		Assert:areEqualInt(1, invCalls);
+
+		# Point (25, 25) is inside mid (10..50); point (70, 25) is clipped by mid
+		Assert:isTrue(leaf:isPointClippedVisible(x: 25, y: 25));
+		Assert:isFalse(leaf:isPointClippedVisible(x: 70, y: 25));
+	}
+}
+
+Class of ISuitMenuBar is MockSuitMenuBar{
+	merge [[String]] is using: [
+		['base', 'suit', [ISuitMenuBar, SuitWindow]]
+	];
+
+	Int is lastW: 0;
+	Int is lastH: 0;
+
+	replace Function is setViewportSize(Int is width, Int is height){
+		lastW: width;
+		lastH: height;
+	}
+
+	replace Function of Boolean is consumeHandledInOnEvent(){ false }
+	replace Function of Boolean is handleShortcut(Int is key, Int is mods){ false }
+	replace Function is syncToOsMenuBar(SuitWindow is win, String is appTitle){}
+	replace Function of Boolean is handleOsMenuAction(Int is uid){ false }
+	replace Function is syncOsMenuStates(SuitWindow is win, String is appTitle){}
+}
+
+Class of ISuitDialog is MockSuitDialog{
+	merge [[String]] is using: [
+		['base', 'suit', [ISuitDialog, Theme]]
+	];
+
+	Int is themeCount: 0;
+
+	replace Function is applyTheme(Theme is theme){
+		themeCount: themeCount + 1;
+	}
+
+	replace Function is syncScaleIfOpening(Float is scaleFactor){}
+	replace Function of Boolean is tick(Int is nowMs){ false }
+	replace Function of Boolean is poll(){ false }
+	replace Function is dispose(){}
 }

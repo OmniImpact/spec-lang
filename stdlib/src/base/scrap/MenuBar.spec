@@ -1,12 +1,12 @@
 #! Package base:scrap
 #! Compact horizontal application menu bar with overflow menu, toggle/radio/separator items, submenus, and embedded trailing widgets.
 
-Class of Node is MenuBar{
+Class of Node, ISuitMenuBar is MenuBar{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', [SuitWindow, InputEvent, KeyCode]],
+		['base', 'suit', [ISuitMenuBar, SuitWindow, InputEvent, KeyCode]],
 		['base', 'fabric', [AnimState, Color, DrawContext]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
@@ -50,8 +50,14 @@ Class of Node is MenuBar{
 	local Boolean is osMenuDirty: true;
 	local Boolean is handledInOnEvent: false;
 
+	## Updates the menu bar's viewport dimensions in pixels.
+	replace Function is setViewportSize(Int is width, Int is height){
+		viewportW: width;
+		viewportH: height;
+	}
+
 	## Returns `true` (and resets the flag) if [onEvent] already dispatched a shortcut for the current key event.
-	Function of Boolean is consumeHandledInOnEvent(){
+	replace Function of Boolean is consumeHandledInOnEvent(){
 		if { handledInOnEvent } then {
 			handledInOnEvent: false;
 			return true;
@@ -264,7 +270,7 @@ Class of Node is MenuBar{
 	}
 
 	## Pushes all menus, items, checkboxes, radios, and submenus into the OS-level menu bar (macOS).
-	Function is syncToOsMenuBar(SuitWindow is win, String is appTitle: ''){
+	replace Function is syncToOsMenuBar(SuitWindow is win, String is appTitle: ''){
 		if { !useOsMenuBar || !win:supportsOsMenuBar() } then { return; }
 		osMenuDirty: false;
 		osMenuItems: Array();
@@ -289,7 +295,7 @@ Class of Node is MenuBar{
 	}
 
 	## Syncs dynamic labels, checked states, and enabled flags to the OS-level menu bar.
-	Function is syncOsMenuStates(SuitWindow is win, String is appTitle: ''){
+	replace Function is syncOsMenuStates(SuitWindow is win, String is appTitle: ''){
 		if { !useOsMenuBar || !win:supportsOsMenuBar() } then { return; }
 		local String is nextSig: computeOsMenuSignature();
 		if { osMenuDirty || nextSig != osMenuSig } then {
@@ -313,7 +319,7 @@ Class of Node is MenuBar{
 	}
 
 	## Dispatches an OS menu bar item click by [uid]; returns `true` if handled.
-	Function of Boolean is handleOsMenuAction(Int is uid){
+	replace Function of Boolean is handleOsMenuAction(Int is uid){
 		if { uid <= 0 || uid > osMenuItems:length() } then { return false; }
 		local MenuEntry is item: osMenuItems:get(index: uid - 1);
 		local Array of MenuEntry is siblings: osMenuSiblings:get(index: uid - 1);
@@ -340,7 +346,7 @@ Class of Node is MenuBar{
 	}
 
 	## Evaluates global Ctrl/Alt/Meta menu shortcuts; opens matching top menus or activates leaf entries.
-	Function of Boolean is handleShortcut(Int is key, Int is mods){
+	replace Function of Boolean is handleShortcut(Int is key, Int is mods){
 		local Int is i: 0;
 		while { i < menus:length() } {
 			local MenuEntry is m: menus:get(index: i);

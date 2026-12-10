@@ -1,6 +1,6 @@
 #! Package base:suit
 #! Base View class providing lifecycle hooks (`onCreate`, `onShow`, `onHide`, `onDestroy`)
-#! and default `base:suit`, `base:suit:layout`, and `base:scrap` package imports.
+#! and default `base:suit` and `base:suit:layout` package imports.
 
 Class is SuitView{
 	replace [String] is namespace: ['base', 'suit'];
@@ -8,8 +8,7 @@ Class is SuitView{
 	replace [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit'],
-		['base', 'suit', 'layout'],
-		['base', 'scrap']
+		['base', 'suit', 'layout']
 	];
 
 	## Called when the view is attached to a [SuitApp] before [onCreate].
@@ -20,8 +19,8 @@ Class is SuitView{
 		Node()
 	}
 
-	## Returns secondary [Dialog] windows to register with [SuitApp] when this view is attached.
-	Function of Array of Dialog is dialogs(){
+	## Returns secondary [ISuitDialog] windows to register with [SuitApp] when this view is attached.
+	Function of Array of ISuitDialog is dialogs(){
 		Array()
 	}
 

@@ -8,16 +8,18 @@ Class is SuitApp{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Time()],
-		['base', 'sys', [Bundle, SpinLock, Window]],
+		['base', 'sys', [Bundle, Window]],
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
-		['base', 'suit', [SuitWindow, SuitCanvas, SuitClipboard, InputEvent, KeyCode, KeyMod, Theme, SuitView]],
-		['base', 'suit', [FocusNav, InputQueue, LayerBuffer, LayerCompositor]],
-		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]],
-		['base', 'scrap', [MenuBar, Dialog]]
+		['base', 'suit', [
+			SuitWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
+			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, Theme, SuitView,
+			FocusNav, InputQueue, LayerBuffer, LayerCompositor
+		]],
+		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]]
 	];
 
 	String is title: 'Suit';
@@ -50,28 +52,16 @@ Class is SuitApp{
 	Boolean is interceptClose: false;
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
-	local SpinLock is stateLock: ();
-	local >>String<< is clipWriteCh: ();
-	local >>Boolean<< is clipReqCh: ();
-	local >>String<< is clipRespCh: ();
-	local Boolean is running: false;
-	local Boolean is uiDirty: true;
-	local Int is targetW: 1024;
-	local Int is targetH: 680;
-	local Float is targetScale: 1.0;
+	local SuitAppState is state: ();
+	local SuitClipboardBridge is clipboard: ();
 	local Node is rootNode: ();
 	local Boolean is hasRoot: false;
 	local Theme is activeTheme: ();
 	local Boolean is hasTheme: false;
-	local MenuBar is activeMenuBar: ();
-	local Boolean is hasMenuBar: false;
+	local [ISuitMenuBar] is activeMenuBarSlot: [];
 	local DrawContext is defaultDrawCtx: (canvas: SuitCanvas:EMPTY);
-	local Array of Dialog is dialogs: Array();
+	local Array of ISuitDialog is dialogs: Array();
 	local Float is appliedScale: 0.0;
-	local Int is targetCursor: 0;
-	local Boolean is cursorDirty: true;
-	local Int is uiRenderUs: 0;
-	local Int is uiRenderGen: 0;
 	local Int is windowThreadId: 0;
 	local SuitWindow is activeWin: ();
 	local Boolean is hasActiveWin: false;
@@ -103,8 +93,6 @@ Class is SuitApp{
 		:screenWidthRatio: screenWidthRatio;
 		:screenHeightRatio: screenHeightRatio;
 		:centerOnOpen: centerOnOpen;
-		targetW: if({ width > 0 }, { width }, { 800 });
-		targetH: if({ height > 0 }, { height }, { 600 });
 		:decorated: decorated;
 		:useVulkan: useVulkan;
 		iconAsset: SvgAsset:from(svg: iconSvg);
@@ -115,7 +103,8 @@ Class is SuitApp{
 		Window():setPhysicalDpi(enabled: Bundle():physicalPixelDimensions());
 		compositor: LayerCompositor();
 		inputQueue: InputQueue();
-		stateLock: SpinLock();
+		state: SuitAppState(width: width, height: height, scale: scaleFactor, targetFps: targetFps);
+		clipboard: SuitClipboardBridge();
 		onInput: local Function(InputEvent is ev){
 			dispatchRootInput(ev: ev);
 		};
@@ -145,7 +134,7 @@ Class is SuitApp{
 
 	## Pops the next queued OS clipboard write if one is pending, otherwise returns [default].
 	Function of String is pollClipboardWrite(String is default: '__CLIP_NONE__'){
-		return clipWriteCh:pop(default: default);
+		return clipboard:pollWrite(default: default);
 	}
 
 	## Marks the current input event as consumed by an application-level `onInput` handler
@@ -165,11 +154,10 @@ Class is SuitApp{
 		return false;
 	}
 
-	## Default Layer 1 UI pass: syncs [MenuBar] viewport, paints [Theme] background, measures/arranges/paints root & overlays.
+	## Default Layer 1 UI pass: syncs [ISuitMenuBar] viewport, paints [Theme] background, measures/arranges/paints root & overlays.
 	Function is renderDefaultUi(SuitCanvas is canvas, Int is w, Int is h, Float is scale){
-		if { hasMenuBar } then {
-			activeMenuBar:viewportW: w;
-			activeMenuBar:viewportH: h;
+		if { activeMenuBarSlot:length() > 0 } then {
+			activeMenuBarSlot:get(index: 0):setViewportSize(width: w, height: h);
 		}
 		onBeforeRenderUi(w, h, scale);
 		defaultDrawCtx:rebind(canvas: canvas);
@@ -213,7 +201,7 @@ Class is SuitApp{
 		activeViewSlot:push(item: view);
 		view:onAttach(app: :);
 		local Node is built: view:onCreate();
-		view:dialogs():each(action: local Function(Dialog is dlg){
+		view:dialogs():each(action: local Function(ISuitDialog is dlg){
 			addDialog(dlg: dlg);
 		});
 		setRoot(root: built);
@@ -229,66 +217,51 @@ Class is SuitApp{
 			rootNode:applyTheme(theme: theme);
 			if { markLayoutDirty } then { rootNode:markLayoutDirty(); }
 		}
-		dialogs:each(action: local Function(Dialog is dlg){
+		dialogs:each(action: local Function(ISuitDialog is dlg){
 			dlg:applyTheme(theme: theme);
 		});
 		requestUiRedraw();
 	}
 
-	## Registers the application [MenuBar] for macOS OS menu bar delegation and global shortcut dispatch.
-	Function is setMenuBar(MenuBar is menuBar){
-		activeMenuBar: menuBar;
-		hasMenuBar: true;
+	## Registers the application [ISuitMenuBar] for macOS OS menu bar delegation and global shortcut dispatch.
+	Function is setMenuBar(ISuitMenuBar is menuBar){
+		activeMenuBarSlot: [menuBar];
 	}
 
-	## Registers a non-blocking secondary [Dialog] to be polled and ticked on the main thread.
-	Function is addDialog(Dialog is dlg){
+	## Registers a non-blocking secondary [ISuitDialog] to be polled and ticked on the main thread.
+	Function is addDialog(ISuitDialog is dlg){
 		if { hasTheme } then { dlg:applyTheme(theme: activeTheme); }
 		dialogs:add(item: dlg);
 	}
 
 	## Requests a Layer 1 UI re-render on the secondary UI thread.
 	Function is requestUiRedraw(){
-		stateLock:lock();
-		uiDirty: true;
-		stateLock:unlock();
+		state:markUiDirty();
 	}
 
 	## Sets the target UI framerate cap (`0` = unlocked).
 	Function is setTargetFps(Int is fps){
-		stateLock:lock();
 		targetFps: if({ fps > 0 }, { fps }, { 0 });
-		stateLock:unlock();
+		state:setTargetFps(fps: fps);
 	}
 
 	## Last measured Layer 1 UI render duration in microseconds.
 	Function of Int is lastUiRenderUs(){
-		stateLock:lock();
-		local Int is us: uiRenderUs;
-		stateLock:unlock();
-		return us;
+		return state:lastUiRenderUs();
 	}
 
 	## Last published Layer 1 frame generation.
 	Function of Int is lastUiGen(){
-		stateLock:lock();
-		local Int is g: uiRenderGen;
-		stateLock:unlock();
-		return g;
+		return state:lastUiGen();
 	}
 
 	## Stops the running event/UI loops cleanly.
 	Function is stop(){
-		stateLock:lock();
-		running: false;
-		stateLock:unlock();
+		state:stop();
 	}
 
 	local Function of Boolean is isRunning(){
-		stateLock:lock();
-		local Boolean is r: running;
-		stateLock:unlock();
-		return r;
+		return state:isRunning();
 	}
 
 	local Function is uiWorkerLoop(){
@@ -325,17 +298,12 @@ Class is SuitApp{
 								curShape: rootNode:cursorOverlayAt(x: x, y: y);
 								if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
 							}
-							stateLock:lock();
-							targetCursor: curShape;
-							cursorDirty: true;
-							stateLock:unlock();
+							state:setTargetCursor(shape: curShape, force: true);
 						},
 						InputEvent:PointerMotion: local Function(Int is x, Int is y){
 							local Int is curShape: rootNode:cursorOverlayAt(x: x, y: y);
 							if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
-							stateLock:lock();
-							targetCursor: curShape;
-							stateLock:unlock();
+							state:setTargetCursor(shape: curShape);
 						},
 						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
 							if { !inputConsumed && keyboardNav && pressed && key == KeyCode:TAB } then {
@@ -343,10 +311,11 @@ Class is SuitApp{
 									requestUiRedraw();
 								}
 							}
-							local Boolean is menuAlreadyHandled: if({ pressed && hasMenuBar }, { activeMenuBar:consumeHandledInOnEvent() }, { false });
-							if { !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenuBar &&
+							local Boolean is hasMenu: activeMenuBarSlot:length() > 0;
+							local Boolean is menuAlreadyHandled: if({ pressed && hasMenu }, { activeMenuBarSlot:get(index: 0):consumeHandledInOnEvent() }, { false });
+							if { !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenu &&
 								(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
-								if { activeMenuBar:handleShortcut(key: key, mods: mods) } then {
+								if { activeMenuBarSlot:get(index: 0):handleShortcut(key: key, mods: mods) } then {
 									requestUiRedraw();
 								}
 							}
@@ -360,14 +329,15 @@ Class is SuitApp{
 			}
 
 			local Boolean is svgReady: SvgRenderer:shared:drainCompleted();
-
-			stateLock:lock();
-			local Boolean is dirty: uiDirty || hadInput || svgReady;
-			uiDirty: false;
-			local Int is w: targetW;
-			local Int is h: targetH;
-			local Float is sc: targetScale;
-			stateLock:unlock();
+			local Boolean is dirty: state:consumeUiDirty() || hadInput || svgReady;
+			local Int is w: 0;
+			local Int is h: 0;
+			local Float is sc: 1.0;
+			state:withViewport(action: local Function(Int is vw, Int is vh, Float is vsc){
+				w: vw;
+				h: vh;
+				sc: vsc;
+			});
 
 			if { dirty && w > 0 && h > 0 } then {
 				if { hasRoot && sc != appliedScale } then {
@@ -383,12 +353,8 @@ Class is SuitApp{
 				if { hasRoot } then {
 					animating: rootNode:stepAnimations(nowMs: Time:monotonicMs());
 				}
-				stateLock:lock();
-				uiRenderUs: elapsedUs;
-				uiRenderGen: gen;
-				local Int is capFps: targetFps;
-				if { animating } then { uiDirty: true; }
-				stateLock:unlock();
+				state:recordUiFrame(elapsedUs: elapsedUs, gen: gen, animating: animating);
+				local Int is capFps: state:getTargetFps();
 				if { animating && capFps > 0 } then {
 					local Int is sleepUs: (1000000 / capFps) - elapsedUs;
 					if { sleepUs > 500 } then { Time:sleepUs(us: sleepUs); }
@@ -398,9 +364,7 @@ Class is SuitApp{
 				if { hasRoot && nowMs - lastIdleAnimMs >= 32 } then {
 					lastIdleAnimMs: nowMs;
 					if { rootNode:stepAnimations(nowMs: nowMs) } then {
-						stateLock:lock();
-						uiDirty: true;
-						stateLock:unlock();
+						state:markUiDirty();
 					}
 				}
 				Time:sleepMs(ms: 8);
@@ -408,14 +372,13 @@ Class is SuitApp{
 		}
 	}
 
-	## Runs the full windowed loop: main thread handles OS events + composition/present,
-	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
+	## Writes [text] to the OS clipboard, marshalling to the window thread when called from the UI thread.
 	Function is setClipboard(String is text){
 		if { hasActiveWin && Thread:currentId() == windowThreadId } then {
 			activeWin:setClipboard(text: text);
 			return;
 		}
-		clipWriteCh:push(item: text);
+		clipboard:enqueueWrite(text: text);
 	}
 
 	## Returns the current OS clipboard text from the window thread without locking.
@@ -424,13 +387,10 @@ Class is SuitApp{
 		if { Thread:currentId() == windowThreadId } then {
 			return activeWin:getClipboard();
 		}
-		clipReqCh:push(item: true);
-		while { isRunning() && hasActiveWin } {
-			local String is got: clipRespCh:pop(default: '__CLIP_NONE__');
-			if { got != '__CLIP_NONE__' } then { return got; }
-			Time:sleepMs(ms: 1);
-		}
-		return '';
+		local SuitApp is selfRef: :;
+		return clipboard:requestRead(isRunning: local Function of Boolean(){
+			return selfRef:isRunning() && selfRef:hasActiveWin;
+		});
 	}
 
 	## Executes run with [durationMs].
@@ -478,35 +438,25 @@ Class is SuitApp{
 				drained: drained + 1;
 			}
 		}
-		if { hasMenuBar && win:supportsOsMenuBar() } then {
+		if { activeMenuBarSlot:length() > 0 && win:supportsOsMenuBar() } then {
+			local ISuitMenuBar is menuBar: activeMenuBarSlot:get(index: 0);
 			local Int is actUid: win:pollMenuAction();
 			while { actUid > 0 } {
-				if { activeMenuBar:handleOsMenuAction(uid: actUid) } then { requestUiRedraw(); }
+				if { menuBar:handleOsMenuAction(uid: actUid) } then { requestUiRedraw(); }
 				actUid: win:pollMenuAction();
 			}
-			activeMenuBar:syncOsMenuStates(win: win, appTitle: title);
+			menuBar:syncOsMenuStates(win: win, appTitle: title);
 		}
+		local Float is curWinSc: win:scaleFactor();
 		local Int is di: 0;
 		while { di < dialogs:length() } {
-			local Dialog is dlg: dialogs:get(index: di);
-			if { !dlg:isShown && dlg:open:current() } then {
-				local Float is curWinSc: win:scaleFactor();
-				if { curWinSc > 0.0 && curWinSc != dlg:scale:factor } then {
-					dlg:setScale(scale: Scale(factor: curWinSc));
-				}
-			}
+			local ISuitDialog is dlg: dialogs:get(index: di);
+			dlg:syncScaleIfOpening(scaleFactor: curWinSc);
 			dlg:tick(nowMs: nowMs);
 			dlg:poll();
 			di: di + 1;
 		}
-		local String is clipW: pollClipboardWrite(default: '__CLIP_NONE__');
-		while { clipW != '__CLIP_NONE__' } {
-			win:setClipboard(text: clipW);
-			clipW: pollClipboardWrite(default: '__CLIP_NONE__');
-		}
-		if { clipReqCh:pop(default: false) } then {
-			clipRespCh:push(item: win:getClipboard());
-		}
+		clipboard:pumpOnWindowThread(win: win);
 	}
 
 	local Function of Int is renderAppFrame(
@@ -520,18 +470,11 @@ Class is SuitApp{
 		local Int is curW: win:width();
 		local Int is curH: win:height();
 		local Float is curSc: win:scaleFactor();
-		stateLock:lock();
-		local Int is wantCur: targetCursor;
-		local Boolean is forceCur: cursorDirty;
-		cursorDirty: false;
-		if { curW != targetW || curH != targetH || curSc != targetScale } then {
-			targetW: curW;
-			targetH: curH;
-			targetScale: curSc;
+		local Int is wantCur: state:getTargetCursor();
+		local Boolean is forceCur: state:consumeCursorDirty();
+		if { state:updateViewport(width: curW, height: curH, scale: curSc) } then {
 			scaleFactor: curSc;
-			uiDirty: true;
 		}
-		stateLock:unlock();
 		if { wantCur != lastAppliedCursor || forceCur } then {
 			win:setCursor(kind: wantCur);
 		}
@@ -559,6 +502,33 @@ Class is SuitApp{
 		return nowUs;
 	}
 
+	local Function is runWithWorkers(Function() is mainLoop){
+		local >>SuitApp<< is appQ: ();
+		appQ:push(item: :);
+		local SvgRenderer is svgShared: SvgRenderer:shared;
+		local >>SvgRenderer<< is svgQ: ();
+		svgQ:push(item: svgShared);
+		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
+			svgShared:enableAsync(enabled: true);
+			local Task of Void is svgTask: scope:spawn(task: local Function(){
+				svgQ:pop(default: SvgRenderer()):workerLoop();
+			});
+			local Task of Void is uiTask: scope:spawn(task: local Function(){
+				appQ:pop(default: SuitApp()):uiWorkerLoop();
+			});
+
+			mainLoop();
+
+			stop();
+			uiTask:await();
+			svgShared:stopWorker();
+			svgTask:await();
+			svgShared:enableAsync(enabled: false);
+		});
+	}
+
+	## Runs the full windowed loop: main thread handles OS events + composition/present,
+	## secondary UI thread handles [InputQueue] + Layer 1 rendering.
 	Function is run(Int is durationMs: 0){
 		local Int is openW: if({ screenWidthRatio > 0.0 }, { -((screenWidthRatio * 1000.0) as Int) }, { width });
 		local Int is openH: if({ screenHeightRatio > 0.0 }, { -((screenHeightRatio * 1000.0) as Int) }, { height });
@@ -576,20 +546,17 @@ Class is SuitApp{
 		bindClipboard();
 		configureInitialWindow(win: win);
 
-		if { hasMenuBar && win:supportsOsMenuBar() } then {
-			activeMenuBar:syncToOsMenuBar(win: win, appTitle: title);
+		if { activeMenuBarSlot:length() > 0 && win:supportsOsMenuBar() } then {
+			activeMenuBarSlot:get(index: 0):syncToOsMenuBar(win: win, appTitle: title);
 		}
 
-		stateLock:lock();
-		targetW: win:width();
-		targetH: win:height();
-		targetScale: win:scaleFactor();
-		scaleFactor: targetScale;
-		running: true;
-		uiDirty: true;
-		stateLock:unlock();
+		local Int is initW: win:width();
+		local Int is initH: win:height();
+		local Float is initSc: win:scaleFactor();
+		scaleFactor: initSc;
+		state:beginRun(width: initW, height: initH, scale: initSc);
 
-		local SuitCanvas is presentCanvas: (width: targetW, height: targetH);
+		local SuitCanvas is presentCanvas: (width: initW, height: initH);
 		presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
 		win:present(canvas: presentCanvas);
 
@@ -598,20 +565,7 @@ Class is SuitApp{
 		local Float is smoothFps: 60.0;
 		local Int is lastAppliedCursor: 0;
 
-		local >>SuitApp<< is appQ: ();
-		appQ:push(item: :);
-		local SvgRenderer is svgShared: SvgRenderer:shared;
-		local >>SvgRenderer<< is svgQ: ();
-		svgQ:push(item: svgShared);
-		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
-			svgShared:enableAsync(enabled: true);
-			local Task of Void is svgTask: scope:spawn(task: local Function(){
-				svgQ:pop(default: SvgRenderer()):workerLoop();
-			});
-			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				appQ:pop(default: SuitApp()):uiWorkerLoop();
-			});
-
+		runWithWorkers(mainLoop: local Function(){
 			while { isRunning() && win:isOpen() } {
 				local Int is nowMs: Time:monotonicMs();
 				if { durationMs > 0 && (nowMs - startMs) >= durationMs } then {
@@ -626,7 +580,6 @@ Class is SuitApp{
 						} else {
 							pumpEventsAndDialogs(win: win, nowMs: nowMs);
 
-							# Propagate resize and render frame
 							local Int is nextFrameUs: renderAppFrame(
 								win: win,
 								presentCanvas: presentCanvas,
@@ -641,17 +594,11 @@ Class is SuitApp{
 								local Float is instFps: 1000000.0 / (dtUs as Float);
 								smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
 							}
-							lastAppliedCursor: targetCursor;
+							lastAppliedCursor: state:getTargetCursor();
 						}
 					}
 				}
 			}
-
-			stop();
-			uiTask:await();
-			svgShared:stopWorker();
-			svgTask:await();
-			svgShared:enableAsync(enabled: false);
 		});
 
 		local Int is diEnd: 0;
@@ -665,6 +612,7 @@ Class is SuitApp{
 		windowThreadId: 0;
 		unbindClipboard();
 		win:close();
+		win:destroy();
 		teardownActiveView();
 	}
 
@@ -673,32 +621,13 @@ Class is SuitApp{
 	Function of Int is runHeadless(Int is durationMs: 80){
 		local Int is hw: if({ width > 0 }, { width }, { 800 });
 		local Int is hh: if({ height > 0 }, { height }, { 600 });
-		stateLock:lock();
-		targetW: hw;
-		targetH: hh;
-		targetScale: scaleFactor;
-		running: true;
-		uiDirty: true;
-		stateLock:unlock();
+		state:beginRun(width: hw, height: hh, scale: scaleFactor);
 
 		local SuitCanvas is presentCanvas: (width: hw, height: hh);
 		local Int is composites: 0;
 		local Int is startMs: Time:monotonicMs();
 
-		local >>SuitApp<< is appQ: ();
-		appQ:push(item: :);
-		local SvgRenderer is svgShared: SvgRenderer:shared;
-		local >>SvgRenderer<< is svgQ: ();
-		svgQ:push(item: svgShared);
-		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
-			svgShared:enableAsync(enabled: true);
-			local Task of Void is svgTask: scope:spawn(task: local Function(){
-				svgQ:pop(default: SvgRenderer()):workerLoop();
-			});
-			local Task of Void is uiTask: scope:spawn(task: local Function(){
-				appQ:pop(default: SuitApp()):uiWorkerLoop();
-			});
-
+		runWithWorkers(mainLoop: local Function(){
 			while { isRunning() } {
 				local Int is nowMs: Time:monotonicMs();
 				if { (nowMs - startMs) >= durationMs } then {
@@ -720,12 +649,6 @@ Class is SuitApp{
 					Time:sleepMs(ms: 4);
 				}
 			}
-
-			stop();
-			uiTask:await();
-			svgShared:stopWorker();
-			svgTask:await();
-			svgShared:enableAsync(enabled: false);
 		});
 
 		presentCanvas:dispose();

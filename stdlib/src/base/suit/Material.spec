@@ -70,49 +70,39 @@ Class is Material{
 		return false;
 	}
 
-	## Resolves [MaterialBackground] along the cycle-guarded anchor chain.
-	Function of MaterialBackground is resolvedBackground(){
+	local Function of Material is resolveAnchorWhile(Function of Boolean(Material) is shouldContinue){
 		local Array of Int is visited: Array();
 		local Material is cur: :;
-		while { cur:background:inheritFill && cur:hasAnchor() } {
+		while { cur:hasAnchor() && shouldContinue(cur) } {
 			local Int is addr: Mem:objToAddr(obj: cur);
 			if { visitedContains(visited: visited, addr: addr) } then {
-				return cur:background;
+				return cur;
 			}
 			visited:add(item: addr);
 			cur: cur:anchorMaterial();
 		}
-		return cur:background;
+		return cur;
+	}
+
+	## Resolves [MaterialBackground] along the cycle-guarded anchor chain.
+	Function of MaterialBackground is resolvedBackground(){
+		return resolveAnchorWhile(shouldContinue: local Function of Boolean(Material is m){
+			return m:background:inheritFill;
+		}):background;
 	}
 
 	## Resolves [MaterialEdge] along the cycle-guarded anchor chain.
 	Function of MaterialEdge is resolvedEdge(){
-		local Array of Int is visited: Array();
-		local Material is cur: :;
-		while { cur:edge:inheritFromAnchor && cur:hasAnchor() } {
-			local Int is addr: Mem:objToAddr(obj: cur);
-			if { visitedContains(visited: visited, addr: addr) } then {
-				return cur:edge;
-			}
-			visited:add(item: addr);
-			cur: cur:anchorMaterial();
-		}
-		return cur:edge;
+		return resolveAnchorWhile(shouldContinue: local Function of Boolean(Material is m){
+			return m:edge:inheritFromAnchor;
+		}):edge;
 	}
 
 	## Resolves [MaterialLayer] along the cycle-guarded anchor chain.
 	Function of MaterialLayer is resolvedLayer(){
-		local Array of Int is visited: Array();
-		local Material is cur: :;
-		while { cur:layer:inheritFromAnchor && cur:hasAnchor() } {
-			local Int is addr: Mem:objToAddr(obj: cur);
-			if { visitedContains(visited: visited, addr: addr) } then {
-				return cur:layer;
-			}
-			visited:add(item: addr);
-			cur: cur:anchorMaterial();
-		}
-		return cur:layer;
+		return resolveAnchorWhile(shouldContinue: local Function of Boolean(Material is m){
+			return m:layer:inheritFromAnchor;
+		}):layer;
 	}
 
 	local Function of Int is px(Float is pt, Float is scaleFactor){
