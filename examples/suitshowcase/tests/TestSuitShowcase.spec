@@ -8,7 +8,8 @@ Class of SpecUnitTest is TestSuitShowcase{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', SuitApp],
 		['suitshowcase', 'util', ShowcaseRoute],
-		['suitshowcase', 'viewmodel', [ShowcaseViewModel, AboutViewModel]],
+		['suitshowcase', 'coordinator', [ShowcaseCoordinator, AboutCoordinator]],
+		['suitshowcase', 'coordinator', 'interfaces', [IShowcaseCoordinator, IAboutCoordinator]],
 		['suitshowcase', 'view', ShowcaseView]
 	];
 
@@ -27,36 +28,40 @@ Class of SpecUnitTest is TestSuitShowcase{
 		Assert:isTrue(ShowcaseRoute:byIndex(idx: 999) == ShowcaseRoute:INTRO);
 	}
 
-	Function is testViewModelStateAndTheme(){
-		local ShowcaseViewModel is vm: ();
-		Assert:isFalse(vm:isDarkTheme);
-		Assert:areEqualInt(9, vm:allThemeMaterials():length());
+	Function is testCoordinatorStateAndTheme(){
+		local ShowcaseCoordinator is coord: ();
+		local IShowcaseCoordinator is iface: coord;
+		Assert:isFalse(coord:isDarkTheme);
+		Assert:areEqualInt(9, iface:allThemeMaterials():length());
 
-		vm:applyThemePreset(preset: ThemePreset:DARK);
-		Assert:isTrue(vm:isDarkTheme);
+		iface:applyThemePreset(preset: ThemePreset:DARK);
+		Assert:isTrue(coord:isDarkTheme);
 
-		vm:selectRoute(r: ShowcaseRoute:COLORS);
-		Assert:isTrue(vm:activeRoute == ShowcaseRoute:COLORS);
-		Assert:areEqualString('colors', vm:activeRoute:key());
+		iface:selectRoute(r: ShowcaseRoute:COLORS);
+		Assert:isTrue(coord:activeRoute == ShowcaseRoute:COLORS);
+		Assert:areEqualString('colors', iface:routeEmitter():current());
 
-		local String is status: vm:formatBottomStatus(renderUs: 2500, gen: 4);
+		iface:setProgressLevel(v: 60.0);
+		Assert:areEqualString('Task 60% complete', iface:taskProgressLabel():current());
+
+		local String is status: iface:formatBottomStatus(renderUs: 2500, gen: 4);
 		Assert:isTrue(status:contains(needle: 'UI Layer 1:'));
 		Assert:isTrue(status:contains(needle: 'Gen: 4'));
 	}
 
-	Function is testAboutViewModel(){
-		local AboutViewModel is avm: ();
-		Assert:isFalse(avm:open:current());
-		Assert:isTrue(avm:processStatsText:current():contains(needle: 'PID '));
-		avm:requestOpen();
-		Assert:isTrue(avm:open:current());
-		avm:requestClose();
-		Assert:isFalse(avm:open:current());
+	Function is testAboutCoordinator(){
+		local IAboutCoordinator is ac: AboutCoordinator();
+		Assert:isFalse(ac:isOpen():current());
+		Assert:isTrue(ac:processStatsText():current():contains(needle: 'PID '));
+		ac:requestOpen();
+		Assert:isTrue(ac:isOpen():current());
+		ac:requestClose();
+		Assert:isFalse(ac:isOpen():current());
 	}
 
 	Function is testHeadlessShowcaseRenders(){
-		local ShowcaseViewModel is vm: ();
-		local SuitApp is app: ShowcaseView:build(vm: vm);
+		local IShowcaseCoordinator is coord: ShowcaseCoordinator();
+		local SuitApp is app: ShowcaseView:build(vm: coord);
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}

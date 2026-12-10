@@ -9,10 +9,10 @@ Class of SuitView is CollectionsView{
 		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [ListView, TableView]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is _vm){
+	held Function of Node is build(IShowcaseCoordinator is _vm){
 		local TextEmitter is listStatusEm: (initial: 'Select or drag-reorder list items.');
 		local Array of String is baseItems: Array([
 			'Alpha Component',

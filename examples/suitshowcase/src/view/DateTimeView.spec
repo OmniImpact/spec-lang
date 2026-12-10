@@ -12,10 +12,10 @@ Class of SuitView is DateTimeView{
 		['base', 'fabric', [Color, SolidFill]],
 		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseIcons],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is _vm){
+	held Function of Node is build(IShowcaseCoordinator is _vm){
 		local DateTime is currentDt: DateTime:now();
 		local Array of DateTime is highlights: Array([
 			currentDt:addDays(days: -2),

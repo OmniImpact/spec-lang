@@ -7,10 +7,10 @@ Class of SuitView is ProgressView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -18,14 +18,14 @@ Class of SuitView is ProgressView{
 					gapPt: 10.0,
 					children: Array([
 						Label(text: 'Progress & Slider', sizeMultiplier: 1.25, bold: true),
-						Label(text: vm:progressEcho, muted: true),
+						Label(text: vm:progressEcho(), muted: true),
 						Label(text: 'Sliders (Continuous -> Level/Circle, Stepped -> Text Label Bar)', bold: true),
 						Row(
 							children: Array([
 								Label(text: 'Level:'),
-								Slider(minVal: 0.0, maxVal: 100.0, value: vm:progressLevel, step: 1.0, onChange: local Function(Float is v){ vm:setProgressLevel(v: v); }),
+								Slider(minVal: 0.0, maxVal: 100.0, value: vm:progressLevel(), step: 1.0, onChange: vm:setProgressLevel),
 								Label(text: 'Stepped:'),
-								Slider(minVal: 0.0, maxVal: 10.0, value: vm:steppedLevel, step: 2.0, onChange: local Function(Float is v){ vm:setSteppedLevel(v: v); })
+								Slider(minVal: 0.0, maxVal: 10.0, value: vm:steppedLevel(), step: 2.0, onChange: vm:setSteppedLevel)
 							]),
 							gapPt: 8.0,
 							flexFlags: Array([false, true, false, true])
@@ -38,11 +38,11 @@ Class of SuitView is ProgressView{
 							fitColumns: true,
 							children: Array([
 								Label(text: 'Percent ON:'),
-								ProgressBar(value: vm:progressNorm, showPercent: true),
+								ProgressBar(value: vm:progressNorm(), showPercent: true),
 								Label(text: 'Percent OFF:'),
-								ProgressBar(value: vm:progressNorm, showPercent: false),
+								ProgressBar(value: vm:progressNorm(), showPercent: false),
 								Label(text: 'Text Label:'),
-								ProgressBar(value: vm:steppedNorm, showLabel: true, label: vm:stepBarLabel),
+								ProgressBar(value: vm:steppedNorm(), showLabel: true, label: vm:stepBarLabel()),
 								Label(text: 'Indeterminate:'),
 								ProgressBar(indeterminate: true)
 							])
@@ -58,8 +58,8 @@ Class of SuitView is ProgressView{
 						Row(
 							children: Array([
 								Spinner(active: true, indeterminate: true, sizePt: 34.0, label: 'Indeterminate'),
-								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: true, sizePt: 38.0, label: 'In-Progress (% ON)'),
-								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: false, sizePt: 38.0, label: 'In-Progress (% OFF)')
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm(), showLabel: true, sizePt: 38.0, label: 'In-Progress (% ON)'),
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm(), showLabel: false, sizePt: 38.0, label: 'In-Progress (% OFF)')
 							]),
 							gapPt: 16.0
 						),
@@ -68,8 +68,8 @@ Class of SuitView is ProgressView{
 							children: Array([
 								Spinner(active: true, indeterminate: true, sizePt: 13.0),
 								Label(text: 'Syncing workspace...'),
-								Spinner(active: true, indeterminate: false, progress: vm:progressNorm, showLabel: false, sizePt: 13.0),
-								Label(text: vm:taskProgressLabel)
+								Spinner(active: true, indeterminate: false, progress: vm:progressNorm(), showLabel: false, sizePt: 13.0),
+								Label(text: vm:taskProgressLabel())
 							]),
 							gapPt: 6.0,
 							crossAlign: Align:CENTER

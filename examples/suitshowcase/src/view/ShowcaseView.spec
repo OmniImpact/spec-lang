@@ -1,7 +1,7 @@
 #! Package suitshowcase:view
 #! Main Suit Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
 
-Class of SuitView, ShowcaseHost is ShowcaseView{
+Class of SuitView, IShowcaseHost is ShowcaseView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
@@ -11,7 +11,7 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
-		['suitshowcase', 'viewmodel', [ShowcaseHost, ShowcaseViewModel]],
+		['suitshowcase', 'coordinator', 'interfaces', [IShowcaseCoordinator, IShowcaseHost]],
 		['suitshowcase', 'view', [IntroView, ThemeBuilderView, MaterialPlaygroundView, FillsFxView, ColorsView, DateTimeView, SurfaceView, InputsView, ProgressView, BarsView, OverlaysView, CollectionsView, TreeViewPage, FileTreeViewPage, CodeEditorPage, InteractionView, IconsView, VulkanView, AboutDialogView]]
 	];
 
@@ -25,9 +25,9 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		app:requestUiRedraw();
 	}
 
-	held Function of NavStack is buildContentNav(ShowcaseViewModel is vm){
+	held Function of NavStack is buildContentNav(IShowcaseCoordinator is vm){
 		NavStack(
-			route: vm:routeEmitter,
+			route: vm:routeEmitter(),
 			routes: Array([
 				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
 				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
@@ -51,7 +51,7 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		)
 	}
 
-	local held Function of MenuBar is buildTopBar(ShowcaseViewModel is vm, Dialog is aboutDlg, Theme is theme){
+	local held Function of MenuBar is buildTopBar(IShowcaseCoordinator is vm, Dialog is aboutDlg, Theme is theme){
 		local MenuEntry is lightThemeItem: (
 			label: ShowcaseStrings:THEME_LIGHT,
 			kind: MenuEntryKind:RADIO,
@@ -73,7 +73,7 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 			aboutDlg:applyTheme(theme: theme);
 		};
 		local MenuEntry is keyHintsItem: (label: ShowcaseStrings:MENU_KEY_HINTS, kind: MenuEntryKind:TOGGLE, checked: false);
-		local MenuEntry is aboutMenuItem: (label: ShowcaseStrings:MENU_ABOUT, shortcut: ShowcaseStrings:MENU_ABOUT_SHORTCUT, onSelect: { vm:aboutVm:requestOpen(); });
+		local MenuEntry is aboutMenuItem: (label: ShowcaseStrings:MENU_ABOUT, shortcut: ShowcaseStrings:MENU_ABOUT_SHORTCUT, onSelect: { vm:about():requestOpen(); });
 		local MenuBar is topBar: (menus: Array([
 			MenuEntry(label: ShowcaseStrings:MENU_VIEW, shortcut: ShowcaseStrings:MENU_VIEW_SHORTCUT, children: Array([
 				MenuEntry(label: ShowcaseStrings:MENU_THEME, children: Array([lightThemeItem, darkThemeItem])),
@@ -88,8 +88,8 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		return topBar;
 	}
 
-	held Function of SuitApp is build(ShowcaseViewModel is vm){
-		local Theme is theme: vm:theme;
+	held Function of SuitApp is build(IShowcaseCoordinator is vm){
+		local Theme is theme: vm:getTheme();
 		local ShowcaseView is shell: ();
 		local SuitApp is app: (
 			title: ShowcaseStrings:APP_TITLE,
@@ -101,7 +101,7 @@ Class of SuitView, ShowcaseHost is ShowcaseView{
 		shell:app: app;
 		vm:bindHost(host: shell);
 
-		local Dialog is aboutDlg: AboutDialogView:build(vm: vm:aboutVm, theme: theme);
+		local Dialog is aboutDlg: AboutDialogView:build(coord: vm:about(), theme: theme);
 		app:addDialog(dlg: aboutDlg);
 
 		# Top menu bar: View -> Theme -> [Light, Dark], Menu Bar Key Hints; Help -> About

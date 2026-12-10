@@ -9,10 +9,10 @@ Class of SuitView is FileTreeViewPage{
 		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', FileTreeView],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		local TextEmitter is statusEm: (initial: 'Select a pinned location or double-click a file.');
 		local FileTreeView is ftv: (
 			rootDir: 'spec/lib/base/wardrobe',

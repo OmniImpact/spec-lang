@@ -11,10 +11,10 @@ Class of SuitView is CodeEditorPage{
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', CodeEditorView],
 		['suitshowcase', 'util', ShowcaseIcons],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		local TextEmitter is docText: (initial: "#! Spec syntax highlighting demo\nClass is Greeter{\n\tString is name: 'World';\n\tInt is count: 42;\n\n\tFunction is greet(){\n\t\t# Print a greeting\n\t\tlocal String is msg: 'Hello, ' . :name;\n\t}\n}\n");
 		local TextEmitter is langEm: (initial: 'spec');
 		local BoolEmitter is wrapEm: (initial: true);
@@ -32,8 +32,8 @@ Class of SuitView is CodeEditorPage{
 			showBackground: bgEm,
 			cursorStatus: cursorEm
 		);
-		editor:addGutterBar(startLine: 1, endLine: 3, fill: vm:theme:tints:positive);
-		editor:addGutterLineBackground(startLine: 5, endLine: 7, fill: SolidFill(colorA: vm:theme:tints:hint:baseColorA():withAlphaByte(a: 80)) as FillStyle);
+		editor:addGutterBar(startLine: 1, endLine: 3, fill: vm:getTheme():tints:positive);
+		editor:addGutterLineBackground(startLine: 5, endLine: 7, fill: SolidFill(colorA: vm:getTheme():tints:hint:baseColorA():withAlphaByte(a: 80)) as FillStyle);
 		editor:setGutterIcon(line: 5, svg: ShowcaseIcons:FILLED_STAR_SVG);
 
 		local Array of String is langs: Array(['spec', 'json', 'python', 'c', 'markdown', 'plain']);

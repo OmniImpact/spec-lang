@@ -10,7 +10,7 @@ Class of SuitView is BarsView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['suitshowcase', 'util', ShowcaseStrings],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
 	held Function of Node is buildBarsSection(TextEmitter is statusEm){
@@ -140,7 +140,7 @@ Class of SuitView is BarsView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is _vm){
+	held Function of Node is build(IShowcaseCoordinator is _vm){
 		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_BARS_STATUS);
 		ScrollView(
 			child: Padding(

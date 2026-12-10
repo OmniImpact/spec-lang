@@ -10,10 +10,10 @@ Class of SuitView is MaterialPlaygroundView{
 		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer]],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [MaterialEditor, MaterialSwatch]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		local Array of Material is allMats: vm:allThemeMaterials();
 		local Material is playgroundMat: (
 			name: 'playground',

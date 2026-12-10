@@ -9,10 +9,10 @@ Class of SuitView is TreeViewPage{
 		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [TreeNode, TreeView]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		local TextEmitter is statusEm: (initial: 'Click to select, double-click or press Enter to activate, or click arrows to expand.');
 
 		local Array of TreeNode is roots: Array([

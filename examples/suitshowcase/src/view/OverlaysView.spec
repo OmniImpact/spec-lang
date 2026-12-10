@@ -9,10 +9,10 @@ Class of SuitView is OverlaysView{
 		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [Toast, ToastKind, Popover]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is _vm){
+	held Function of Node is build(IShowcaseCoordinator is _vm){
 		local TextEmitter is toastStatusEm: (initial: 'Click a button to trigger a live Toast banner.');
 		local Toast is liveToast: (
 			title: 'Ready',

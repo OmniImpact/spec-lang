@@ -1,17 +1,18 @@
-#! Package suitshowcase:viewmodel
-#! Sub-ViewModel owning the Showcase About dialog visibility and live process CPU/memory sampling.
+#! Package suitshowcase:coordinator
+#! Sub-Coordinator owning the Showcase About dialog visibility and live process CPU/memory sampling.
 
-Class is AboutViewModel{
-	replace [String] is namespace: ['suitshowcase', 'viewmodel'];
+Class of IAboutCoordinator is AboutCoordinator{
+	replace [String] is namespace: ['suitshowcase', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'sys', as Process()],
-		['base', 'signal', [BoolEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['suitshowcase', 'coordinator', 'interfaces', IAboutCoordinator]
 	];
 
-	BoolEmitter is open: (initial: false);
-	TextEmitter is processStatsText: (initial: '');
+	local BoolEmitter is openEm: (initial: false);
+	local TextEmitter is statsEm: (initial: '');
 
 	local Int is statsWindowWallMs: 0;
 	local Int is statsWindowCpuUs: 0;
@@ -23,16 +24,19 @@ Class is AboutViewModel{
 		refreshStats();
 	}
 
+	replace Function of BoolEmitter is isOpen(){ return openEm; }
+	replace Function of TextEmitter is processStatsText(){ return statsEm; }
+
 	local Function is emitStats(Int is pid, Int is cpuMs, Int is cpuPct, Int is memKb){
 		local Int is memMb: memKb / 1024;
 		local Int is memTenths: ((memKb % 1024) * 10) / 1024;
-		processStatsText:emit(
+		statsEm:emit(
 			value: "PID {{pid}}  |  CPU {{cpuMs}} ms ({{cpuPct}}%)  |  Mem {{memMb}}.{{memTenths}} MB"
 		);
 	}
 
 	## Samples process CPU/memory stats every 250 ms.
-	Function is stepStats(Int is nowMs){
+	replace Function is stepStats(Int is nowMs){
 		local Int is elapsed: nowMs - statsWindowWallMs;
 		if { elapsed < 250 } then { return; }
 		local Int is pid: Process:getPid();
@@ -58,13 +62,13 @@ Class is AboutViewModel{
 	}
 
 	## Refreshes process stats and opens the About dialog.
-	Function is requestOpen(){
+	replace Function is requestOpen(){
 		refreshStats();
-		open:emit(value: true);
+		openEm:emit(value: true);
 	}
 
 	## Closes the About dialog.
-	Function is requestClose(){
-		open:emit(value: false);
+	replace Function is requestClose(){
+		openEm:emit(value: false);
 	}
 }

@@ -9,10 +9,10 @@ Class of SuitView is ColorsView{
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is buildConfiguratorSection(ShowcaseViewModel is vm){
+	held Function of Node is buildConfiguratorSection(IShowcaseCoordinator is vm){
 		local TextEmitter is configStatusEm: (initial: 'Selected: #64B4FFDC');
 		local Boolean is cfgLinear: false;
 		local Boolean is cfgCompact: false;
@@ -82,7 +82,7 @@ Class of SuitView is ColorsView{
 					]))
 				]), gapPt: 16.0) as Node
 			]));
-			previewHost:applyTheme(theme: vm:theme);
+			previewHost:applyTheme(theme: vm:getTheme());
 		};
 
 		rebuildConfigurable();
@@ -193,7 +193,7 @@ Class of SuitView is ColorsView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		ScrollView(
 			child: Padding(
 				all: 12.0,

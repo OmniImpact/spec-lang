@@ -9,7 +9,7 @@ Class of SuitView is InteractionView{
 		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseStrings],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
 	held Function of Node is buildDragDropSection(TextEmitter is statusEm){
@@ -106,7 +106,7 @@ Class of SuitView is InteractionView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is _vm){
+	held Function of Node is build(IShowcaseCoordinator is _vm){
 		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_INTERACT_STATUS);
 		ScrollView(
 			child: Padding(

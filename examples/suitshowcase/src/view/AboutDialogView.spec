@@ -10,13 +10,13 @@ Class of SuitView is AboutDialogView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', Dialog],
 		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseNumerics, ShowcaseStrings]],
-		['suitshowcase', 'viewmodel', AboutViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IAboutCoordinator]
 	];
 
-	held Function of Dialog is build(AboutViewModel is vm, Theme is theme){
+	held Function of Dialog is build(IAboutCoordinator is coord, Theme is theme){
 		Dialog(
 			title: ShowcaseStrings:ABOUT_TITLE_PREFIX . ShowcaseStrings:APP_TITLE,
-			open: vm:open,
+			open: coord:isOpen(),
 			theme: theme,
 			widthPt: 0.0,
 			heightPt: 0.0,
@@ -46,7 +46,7 @@ Class of SuitView is AboutDialogView{
 								muted: true
 							)
 						),
-						Center(child: Label(text: vm:processStatsText, muted: true)),
+						Center(child: Label(text: coord:processStatsText(), muted: true)),
 						Row(
 							children: Array([
 								Node(),
@@ -54,7 +54,7 @@ Class of SuitView is AboutDialogView{
 									label: ShowcaseStrings:BTN_OK,
 									selected: true,
 									padXPt: ShowcaseNumerics:ABOUT_OK_PAD_X_PT,
-									onClick: { vm:requestClose(); }
+									onClick: coord:requestClose
 								)
 							]),
 							flexFlags: Array([true, false])
@@ -62,9 +62,7 @@ Class of SuitView is AboutDialogView{
 					])
 				)
 			),
-			onTick: local Function(Int is nowMs){
-				vm:stepStats(nowMs: nowMs);
-			}
+			onTick: coord:stepStats
 		)
 	}
 }

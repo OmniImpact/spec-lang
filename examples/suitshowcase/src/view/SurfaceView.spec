@@ -10,7 +10,7 @@ Class of SuitView is SurfaceView{
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', TabEdge],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
 	local held Function of Node is makeVerticalScrollDemo(Boolean is compact){
@@ -62,7 +62,7 @@ Class of SuitView is SurfaceView{
 		)
 	}
 
-	held Function of Node is buildPanelsAndSections(ShowcaseViewModel is vm){
+	held Function of Node is buildPanelsAndSections(IShowcaseCoordinator is vm){
 		Column(
 			gapPt: 12.0,
 			children: Array([
@@ -209,7 +209,7 @@ Class of SuitView is SurfaceView{
 		)
 	}
 
-	held Function of Node is buildTabsNavAndDropdownsSection(ShowcaseViewModel is vm){
+	held Function of Node is buildTabsNavAndDropdownsSection(IShowcaseCoordinator is vm){
 		local TabContainer is demoTabs: (
 			titles: Array(['Overview', 'Details', 'Extra']),
 			pages: Array([
@@ -293,7 +293,7 @@ Class of SuitView is SurfaceView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		ScrollView(
 			child: Padding(
 				all: 12.0,

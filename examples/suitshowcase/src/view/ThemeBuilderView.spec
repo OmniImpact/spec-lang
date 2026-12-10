@@ -12,10 +12,10 @@ Class of SuitView is ThemeBuilderView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', TabEdge],
 		['base', 'wardrobe', [MaterialEditor, TextStylesEditor]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is buildEffectGroup(String is name, EffectConfig is cfg, ShowcaseViewModel is vm){
+	held Function of Node is buildEffectGroup(String is name, EffectConfig is cfg, IShowcaseCoordinator is vm){
 		Column(
 			gapPt: 6.0,
 			children: Array([
@@ -47,7 +47,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function is addTintRow(Array of Node is cells, String is key, String is title, Theme is theme, ShowcaseViewModel is vm){
+	held Function is addTintRow(Array of Node is cells, String is key, String is title, Theme is theme, IShowcaseCoordinator is vm){
 		local Color is curCol: theme:tints:byName(name: key):baseColorA();
 		cells:add(item: Badge(text: title, tint: key));
 		cells:add(item: ColorSwatchDropdown(color: curCol, linearPicker: true, compactPicker: true, showAlpha: true, onChange: local Function(Color is nextCol){
@@ -56,7 +56,7 @@ Class of SuitView is ThemeBuilderView{
 		}));
 	}
 
-	held Function of Node is buildNumbersPage(Theme is theme, ShowcaseViewModel is vm){
+	held Function of Node is buildNumbersPage(Theme is theme, IShowcaseCoordinator is vm){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -120,7 +120,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildEffectsPage(Theme is theme, ShowcaseViewModel is vm){
+	held Function of Node is buildEffectsPage(Theme is theme, IShowcaseCoordinator is vm){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -137,7 +137,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildCursorPage(Theme is theme, ShowcaseViewModel is vm){
+	held Function of Node is buildCursorPage(Theme is theme, IShowcaseCoordinator is vm){
 		local TextEmitter is curWidthEm: (initial: "{{theme:cursor:getWidthPt()}} pt");
 		local Color is initSecCol: Conditional:if({ theme:cursor:isSecondaryColorSet() }, { theme:cursor:getSecondaryColor() }, { Color(r: 220, g: 120, b: 60) });
 		local Array of StrokeStyle is curStyles: Array([
@@ -228,7 +228,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildTintsPage(Theme is theme, ShowcaseViewModel is vm){
+	held Function of Node is buildTintsPage(Theme is theme, IShowcaseCoordinator is vm){
 		local Array of Node is tintCells: Array();
 		ThemeBuilderView:addTintRow(cells: tintCells, key: 'positive', title: 'Positive', theme: theme, vm: vm);
 		ThemeBuilderView:addTintRow(cells: tintCells, key: 'negative', title: 'Negative', theme: theme, vm: vm);
@@ -253,8 +253,8 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
-		local Theme is theme: vm:theme;
+	held Function of Node is build(IShowcaseCoordinator is vm){
+		local Theme is theme: vm:getTheme();
 		local Array of Material is allMats: vm:allThemeMaterials();
 		local Function is onMatChange: local Function(){
 			vm:requestRedraw();

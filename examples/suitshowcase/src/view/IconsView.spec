@@ -10,11 +10,11 @@ Class of SuitView is IconsView{
 		['base', 'suit', [Theme, Material, MaterialBackground, PatternFill]],
 		['base', 'stitch', SuitView],
 		['suitshowcase', 'util', ShowcaseIcons],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is build(ShowcaseViewModel is vm){
-		local Theme is theme: vm:theme;
+	held Function of Node is build(IShowcaseCoordinator is vm){
+		local Theme is theme: vm:getTheme();
 		local Material is gradTintMat: (
 			name: 'iconGradTint',
 			background: MaterialBackground:fromFill(

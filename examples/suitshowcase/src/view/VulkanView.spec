@@ -9,10 +9,10 @@ Class of SuitView is VulkanView{
 		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
-	held Function of Node is buildCubeCard(ShowcaseViewModel is vm){
+	held Function of Node is buildCubeCard(IShowcaseCoordinator is vm){
 		Column(gapPt: 6.0, children: Array([
 			Label(text: 'Spinning 3D Cube', bold: true),
 			Panel(
@@ -20,7 +20,7 @@ Class of SuitView is VulkanView{
 					widthPt: 200.0,
 					heightPt: 200.0,
 					sphereInCube: false,
-					speedMult: vm:speedMult,
+					speedMult: vm:speedMult(),
 					tooltip: 'Spinning Vulkan 3D cube (transparent background)'
 				)
 			),
@@ -30,9 +30,9 @@ Class of SuitView is VulkanView{
 					Slider(
 						minVal: 0.2,
 						maxVal: 4.0,
-						value: vm:speedMult,
+						value: vm:speedMult(),
 						step: 0.1,
-						onChange: local Function(Float is v){ vm:setSpeedMult(v: v); }
+						onChange: vm:setSpeedMult
 					)
 				]),
 				gapPt: 8.0,
@@ -41,7 +41,7 @@ Class of SuitView is VulkanView{
 		]))
 	}
 
-	held Function of Node is buildSphereCard(ShowcaseViewModel is vm){
+	held Function of Node is buildSphereCard(IShowcaseCoordinator is vm){
 		local Color is initSphereCol: (r: 175, g: 178, b: 184);
 		local VulkanViewport is sphereCubeView: (
 			widthPt: 200.0,
@@ -108,7 +108,7 @@ Class of SuitView is VulkanView{
 		]))
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		ScrollView(
 			child: Padding(
 				all: 12.0,

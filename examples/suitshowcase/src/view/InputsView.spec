@@ -10,7 +10,7 @@ Class of SuitView is InputsView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', TextEditUtil],
 		['suitshowcase', 'util', [ShowcaseIcons, ShowcaseStrings]],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel]
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
 	held Function of Node is buildTogglesSection(TextEmitter is statusEm){
@@ -58,7 +58,7 @@ Class of SuitView is InputsView{
 		)
 	}
 
-	held Function of Node is buildTextFieldsSection(ShowcaseViewModel is vm, TextEmitter is statusEm){
+	held Function of Node is buildTextFieldsSection(IShowcaseCoordinator is vm, TextEmitter is statusEm){
 		local DecoratedTextInput is decInput: (
 			text: 'Copy or paste me',
 			placeholder: 'Copy / Paste...',
@@ -106,7 +106,7 @@ Class of SuitView is InputsView{
 		)
 	}
 
-	held Function of Node is build(ShowcaseViewModel is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm){
 		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_INPUT_STATUS);
 
 		ScrollView(

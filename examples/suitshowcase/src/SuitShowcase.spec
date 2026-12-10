@@ -1,17 +1,17 @@
 #! Package suitshowcase
-#! Composition root for SuitShowcase (wires ShowcaseViewModel -> ShowcaseView -> SuitApp).
+#! Composition root for SuitShowcase (wires ShowcaseCoordinator -> ShowcaseView -> SuitApp).
 
 Class is SuitShowcase{
 	replace [String] is namespace: ['suitshowcase'];
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['suitshowcase', 'viewmodel', ShowcaseViewModel],
+		['suitshowcase', 'coordinator', ShowcaseCoordinator],
 		['suitshowcase', 'view', ShowcaseView]
 	];
 
 	replace Function is init(){
-		local Cli is _cli: Cli():parseOrExit();
-		ShowcaseView:build(vm: ShowcaseViewModel()):run();
+		Cli():parseOrExit();
+		ShowcaseView:build(vm: ShowcaseCoordinator()):run();
 	}
 }
