@@ -565,7 +565,7 @@ Class is AccessAndVisibilityChecker{
 		while { same && idx < a:params:length() } {
 			local Parameter is pa: a:params:get(index: idx);
 			local Parameter is pb: b:params:get(index: idx);
-			if { pa:name != pb:name || tc:semReturnTypeFromAst(t: pa:paramType):toKey() != tc:semReturnTypeFromAst(t: pb:paramType):toKey() } then {
+			if { pa:name != pb:name || !tc:semReturnTypeFromAst(t: pa:paramType):equals(other: tc:semReturnTypeFromAst(t: pb:paramType)) } then {
 				same: false;
 			}
 			idx++;

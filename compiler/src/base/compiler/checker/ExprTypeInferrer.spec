@@ -587,7 +587,7 @@ Class is ExprTypeInferrer{
 				times itemSems:length() { (Int is isi)
 					local SemType is itemSem: itemSems:get(index: isi);
 					local Boolean is elemOk: tc:isAssignableSem(targetSem: elemSem, sourceSem: itemSem);
-					if { elemSem:isPrimitive() && !elemSem:isFunction() && itemSem:toKey() != elemT } then {
+					if { elemSem:isPrimitive() && !elemSem:isFunction() && !itemSem:equals(other: elemSem) } then {
 						elemOk: false;
 					}
 					if { !elemOk } then {

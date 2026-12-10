@@ -378,7 +378,7 @@ Class is TypeAssignability{
 		local String is firstT: firstSem:toKey();
 		local Boolean is allSame: true;
 		times concrete:length() { (Int is ci)
-			if { concrete:get(index: ci):toKey() != firstT } then {
+			if { !concrete:get(index: ci):equals(other: firstSem) } then {
 				allSame: false;
 			}
 		}
@@ -404,9 +404,9 @@ Class is TypeAssignability{
 		if { firstSem:isPrimitive() } then {
 			local String is badPrim: '';
 			times concrete:length() { (Int is ci)
-				local String is ct: concrete:get(index: ci):toKey();
-				if { badPrim == '' && ct != firstT } then {
-					badPrim: ct;
+				local SemType is cSem: concrete:get(index: ci);
+				if { badPrim == '' && !cSem:equals(other: firstSem) } then {
+					badPrim: cSem:toKey();
 				}
 			}
 			reportIncompatibleArrayElem(firstT: firstT, otherT: badPrim);
@@ -421,8 +421,8 @@ Class is TypeAssignability{
 		local String is mismatchT: '';
 		times concrete:length() { (Int is ci)
 			local SemType is ctSem: concrete:get(index: ci);
-			local String is ct: ctSem:toKey();
-			if { mismatchT == '' && ct != firstT } then {
+			if { mismatchT == '' && !ctSem:equals(other: firstSem) } then {
+				local String is ct: ctSem:toKey();
 				if { ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:isSimpleEnumName(name: firstT) || tc:isSimpleEnumName(name: ct) } then {
 					mismatchT: ct;
 				}
@@ -454,9 +454,9 @@ Class is TypeAssignability{
 		}
 		local String is badCls: '';
 		times concrete:length() { (Int is ci)
-			local String is ct: concrete:get(index: ci):toKey();
-			if { badCls == '' && ct != firstT } then {
-				badCls: ct;
+			local SemType is cSem: concrete:get(index: ci);
+			if { badCls == '' && !cSem:equals(other: firstSem) } then {
+				badCls: cSem:toKey();
 			}
 		}
 		reportIncompatibleArrayElem(firstT: firstT, otherT: badCls);

@@ -872,14 +872,12 @@ Class is OverloadResolver{
 		}
 		if { !found } then { return p:hasDefault; }
 		local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-		local String is pT: if({ p:paramType:isFunction() }, { pSem:toKey() }, { p:paramType:name });
 		local SemType is boundSem: bound:getSemType();
 		if { boundSem:isEmpty() } then { return false; }
-		local String is boundKey: boundSem:toKey();
-		if { boundKey == pT } then { return true; }
+		if { boundSem:equals(other: pSem) } then { return true; }
 		if { p:paramType:isGeneric() && boundSem:baseName() == p:paramType:name } then { return true; }
 		if { pSem:hasFunctionReturn() && boundSem:hasFunctionReturn() } then {
-			local String is pRet: pSem:functionReturn():toKey();
+			local String is pRet: pSem:functionReturn():baseName();
 			local SemType is bRetSem: boundSem:functionReturn();
 			if { isMethodTypeParam(tp: pRet, m: m) && !bRetSem:isEmpty() && !bRetSem:isVoid() } then {
 				return true;
@@ -889,8 +887,8 @@ Class is OverloadResolver{
 		if { pSem:isFunction() && boundSem:isFunction() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) } then {
 			return true;
 		}
-		if { pT == 'Function' && boundKey == 'Function:Any' } then { return true; }
-		if { isMethodTypeParam(tp: pT, m: m) && !boundSem:isVoid() } then { return true; }
+		if { pSem:isFunction() && !pSem:hasFunctionReturn() && !pSem:hasFunctionParams() && boundSem:isFunction() && boundSem:functionReturn():isAny() } then { return true; }
+		if { isMethodTypeParam(tp: p:paramType:name, m: m) && !boundSem:isVoid() } then { return true; }
 		return false;
 	}
 
@@ -957,7 +955,7 @@ Class is OverloadResolver{
 			if { mBindings:keys():length() > 0 } then {
 				tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
 				rawSem: rawSem:substitute(subst: mBindings);
-				substitutedMethodTp: rawSem:toKey() != origRawSem:toKey();
+				substitutedMethodTp: !rawSem:equals(other: origRawSem);
 			}
 		}
 		if { group:length() <= 1 || ownerAcc:length() == 0 } then {

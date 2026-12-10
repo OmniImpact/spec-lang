@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'lexer', [Lexer, Token]],
 		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
 		['base', 'plugin', 'specobj', EnumDesugar],
-		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type, CallData, NamedArg, SemType]],
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
@@ -268,5 +268,35 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		);
 		Assert:isFalse(cf:matches(b: b, expr: Expression:Call(userEach), call: userEach));
 		Assert:areEqualInt(1, b:warnings:length());
+	}
+
+	## Verifies SemType structural equality across nested paths, generics, unions, wrappers, and functions.
+	Function is testSemTypeStructuralEquals(){
+		local SemType is outerInner: SemType:Named(path: ['Outer', 'Inner'], params: []);
+		local SemType is outerOfInner: SemType:Named(path: ['Outer'], params: [SemTypes:named(name: 'Inner')]);
+		Assert:isFalse(outerInner:equals(other: outerOfInner));
+		Assert:isTrue(outerInner:equals(other: SemType:Named(path: ['Outer', 'Inner'], params: [])));
+
+		local SemType is p1: SemType:Named(path: ['Pair'], params: [SemTypes:arrayOf(elem: SemTypes:INT), SemTypes:STRING]);
+		local SemType is p2: SemType:Named(path: ['Pair'], params: [SemTypes:named(name: 'Array'), SemType:Named(path: ['Int', 'String'], params: [])]);
+		Assert:isFalse(p1:equals(other: p2));
+		Assert:isTrue(p1:equals(other: SemType:Named(path: ['Pair'], params: [SemTypes:arrayOf(elem: SemTypes:INT), SemTypes:STRING])));
+
+		local SemType is u1: SemTypes:unionOf(members: [SemTypes:STRING, SemTypes:INT]);
+		local SemType is u2: SemTypes:unionOf(members: [SemTypes:INT, SemTypes:STRING]);
+		Assert:isTrue(u1:equals(other: u2));
+
+		local SemType is roInt: SemTypes:readOnlyOf(inner: SemTypes:INT);
+		local SemType is qInt: SemTypes:queueOf(elem: SemTypes:INT);
+		local SemType is atInt: SemTypes:atomicOf(scalar: SemTypes:INT);
+		Assert:isFalse(roInt:equals(other: qInt));
+		Assert:isFalse(roInt:equals(other: atInt));
+		Assert:isTrue(roInt:equals(other: SemTypes:readOnlyOf(inner: SemTypes:INT)));
+
+		local SemType is fn1: SemType:FnOf(ret: SemTypes:INT, fnParams: [SemTypes:STRING], hasFnParams: true);
+		local SemType is fn2: SemType:FnOf(ret: SemTypes:INT, fnParams: [SemTypes:STRING], hasFnParams: true);
+		local SemType is fn3: SemType:FnOf(ret: SemTypes:INT, fnParams: [SemTypes:INT], hasFnParams: true);
+		Assert:isTrue(fn1:equals(other: fn2));
+		Assert:isFalse(fn1:equals(other: fn3));
 	}
 }
