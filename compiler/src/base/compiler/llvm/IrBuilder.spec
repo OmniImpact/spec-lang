@@ -121,6 +121,8 @@ Class is IrBuilder{
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
 	[Error] is errors: [];
+	[String] is warnings: [];
+	Map of Boolean is seenWarnings: Map:init();
 
 	replace Function is init(){
 	}
@@ -401,6 +403,15 @@ Class is IrBuilder{
 		mod:addVisitEntry(destroyFn: 'SpecUnion__destroy', visitFn: 'SpecUnion__visit');
 
 		restoreFnState(st: saved);
+	}
+
+	## Records a deduplicated non-fatal code-generation warning with source provenance.
+	Function is addWarning(String is msg){
+		local String is full: "Warning: [{{currentSourceFile}}:{{currentLine}}] {{msg}}";
+		if { !seenWarnings:has(key: full) } then {
+			seenWarnings:set(key: full, value: true);
+			warnings:push(item: full);
+		}
 	}
 
 	## Captures all per-function lowering fields into a single [IrFnState] snapshot.

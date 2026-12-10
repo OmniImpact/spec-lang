@@ -9,12 +9,12 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'lexer', [Lexer, Token]],
 		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
 		['base', 'plugin', 'specobj', EnumDesugar],
-		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type]],
+		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type, CallData, NamedArg]],
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', IrType],
-		['base', 'compiler', 'llvm', [IrBuilder, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
+		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'sys', DateTime],
 		['base', 'sys', as DateTime()]
@@ -221,5 +221,52 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		snap:restoreCaller(b: b);
 		local InlineScopeSnapshot is got: InlineScopeSnapshot:captureCaller(b: b);
 		Assert:areEqualString('OuterCls', got:cls);
+	}
+
+	## Verifies IrFnState save/reset/restore preserves per-function codegen state.
+	Function is testIrFnStateRoundTrip(){
+		local IrBuilder is b: ();
+		b:tmpCounter: 42;
+		b:lblCounter: 7;
+		local IrFnState is st: b:saveFnState();
+		b:resetFnState();
+		Assert:areEqualInt(0, b:tmpCounter);
+		Assert:areEqualInt(0, b:lblCounter);
+		b:restoreFnState(st: st);
+		Assert:areEqualInt(42, b:tmpCounter);
+		Assert:areEqualInt(7, b:lblCounter);
+	}
+
+	## Verifies ControlFlowCallLowerer warns on non-inlined control-flow calls and stays silent on inlined/user calls.
+	Function is testControlFlowNonInlineWarning(){
+		local IrBuilder is b: ();
+		b:currentClass: 'UserCls';
+		b:currentSourceFile: 'sample.spec';
+		b:currentLine: 12;
+		local ControlFlowCallLowerer is cf: ();
+
+		# Non-literal Function arg to repeat -> cannot inline -> warning
+		local CallData is nonInl: (
+			target: Expression:Unknown,
+			name: 'repeat',
+			args: [
+				NamedArg(name: 'count', value: Expression:NumberLit(1, '1')),
+				NamedArg(name: 'action', value: Expression:Ident('body'))
+			]
+		);
+		nonInl:isBareCall: true;
+		nonInl:bareProvider: 'base:sysinternal:Loops';
+		Assert:isFalse(cf:matches(b: b, expr: Expression:Call(nonInl), call: nonInl));
+		Assert:areEqualInt(1, b:warnings:length());
+		Assert:isTrue(b:warnings:get(index: 0):contains(needle: "Control-flow call 'repeat' could not be inlined"));
+
+		# User method named 'each' (not Loops provider) -> no warning
+		local CallData is userEach: (
+			target: Expression:Ident('m'),
+			name: 'each',
+			args: [NamedArg(name: 'action', value: Expression:Ident('cb'))]
+		);
+		Assert:isFalse(cf:matches(b: b, expr: Expression:Call(userEach), call: userEach));
+		Assert:areEqualInt(1, b:warnings:length());
 	}
 }

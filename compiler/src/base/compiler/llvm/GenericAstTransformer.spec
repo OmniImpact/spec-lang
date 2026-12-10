@@ -422,9 +422,11 @@ Class is GenericAstTransformer{
 						Expression:Path: local Function([String] is psegs){
 							if { psegs:length() >= 2 && vt:name != '' && psegs:get(index: 0) == vt:name } then {
 								local [String] is nsegs: [nvt:name];
-								range(start: 1, end: psegs:length(), action: local Function(Int is psi){
+								local Int is psi: 1;
+								while { psi < psegs:length() } {
 									nsegs:push(item: psegs:get(index: psi));
-								});
+									psi++;
+								}
 								nie: Expression:Path(segments: nsegs);
 								nie:setSemType(st: gs:cachedSemType(t: nvt));
 							}
@@ -747,9 +749,11 @@ Class is GenericAstTransformer{
 							}
 							if { specHead != '' } then {
 								local [String] is nsegs: [specHead];
-								range(start: 1, end: psegs:length(), action: local Function(Int is si){
+								local Int is si: 1;
+								while { si < psegs:length() } {
 									nsegs:push(item: psegs:get(index: si));
-								});
+									si++;
+								}
 								ntarget: Expression:Path(segments: nsegs);
 								ntarget:setLine(line: ln);
 								ntarget:setSemType(st: newResSem);

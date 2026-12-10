@@ -240,6 +240,11 @@ Class is Driver{
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
 		report:substep(label: "entry '{{entryName}}' lowered to Spec IR", detail: "{{irBuildMs}}ms");
+		if { irb:warnings:length() > 0 } then {
+			times irb:warnings:length() { (Int is iwi)
+				Stderr:line(irb:warnings:get(index: iwi));
+			}
+		}
 		if { irb:errors:length() > 0 } then {
 			Stderr:line('Code generation errors encountered during compilation:');
 			times irb:errors:length() { (Int is iei)

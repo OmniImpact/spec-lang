@@ -118,20 +118,27 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 		if { nm == 'branch' && call:args:length() >= 2 } then { return isSysConditionalTarget(call: call); }
 		if { nm == 'if' && call:args:length() >= 2 } then {
-			return isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
+			if { isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+				return true;
+			}
 		}
 		if { nm == 'while' && call:args:length() == 2 } then {
-			if { isSysLoopsTarget(call: call) } then { return true; }
-			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
+			if { isSysLoopsTarget(call: call) || (isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1)) } then {
+				return true;
+			}
 		}
-		if { nm == 'repeat' && call:args:length() == 2 } then {
-			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 1);
+		if { nm == 'repeat' && call:args:length() == 2 && isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
+			return true;
 		}
 		if { nm == 'until' && call:args:length() == 2 } then {
-			return isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
+			if { isBareOrLoopsTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+				return true;
+			}
 		}
 		if { nm == 'try' && call:args:length() == 2 } then {
-			return isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1);
+			if { isBareOrConditionalTarget(call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
+				return true;
+			}
 		}
 		if { b:isReturnCallerCall(call: call) } then {
 			return true;
@@ -141,6 +148,16 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		}
 		if { b:resolveInlineCallerReturnMember(call: call):name != '' } then {
 			return true;
+		}
+		local Boolean is isProviderCls: b:currentClass == 'Conditional' || b:currentClass == 'Loops';
+		if { !isProviderCls } then {
+			local Boolean is isCondProv: call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional') || isSysConditionalTarget(call: call);
+			local Boolean is isLoopProv: call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || isSysLoopsTarget(call: call);
+			local Boolean is isCondCf: (nm == 'if' || nm == 'unless' || nm == 'try') && isCondProv;
+			local Boolean is isLoopCf: (nm == 'while' || nm == 'repeat' || nm == 'until' || nm == 'times' || nm == 'range' || nm == 'downto' || nm == 'rangeStep' || nm == 'forever' || nm == 'each') && isLoopProv;
+			if { isCondCf || isLoopCf } then {
+				b:addWarning(msg: "Control-flow call '{{nm}}' could not be inlined and fell back to a closure call.");
+			}
 		}
 		return false;
 	}
