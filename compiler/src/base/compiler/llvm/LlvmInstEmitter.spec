@@ -167,10 +167,10 @@ Class is LlvmInstEmitter{
 		if { specType == 'String' || specType == 'Str' } then {
 			return dbgTypeIds:get(key: 'String', default: 0);
 		}
-		if { specType == 'Array' || specType:startsWith(prefix: 'Array__') } then {
+		if { specType == 'Array' || specType:startsWith(prefix: 'Array__') || specType:startsWith(prefix: 'Array of ') } then {
 			return dbgTypeIds:get(key: 'Array', default: 0);
 		}
-		if { specType == 'Map' || specType:startsWith(prefix: 'Map__') } then {
+		if { specType == 'Map' || specType:startsWith(prefix: 'Map__') || specType:startsWith(prefix: 'Map of ') || specType:startsWith(prefix: 'Map[') } then {
 			return dbgTypeIds:get(key: 'Map', default: 0);
 		}
 		if { specType == 'Function' } then {

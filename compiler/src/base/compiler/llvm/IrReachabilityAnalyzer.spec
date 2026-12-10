@@ -301,8 +301,9 @@ Class is IrReachabilityAnalyzer{
 					if { fty == IrType:I64 } then { fflags: fflags + 8; }
 					if { fty == IrType:Ptr } then { fflags: fflags + 16; }
 					if { m:hasModifier(kw: Keyword:LOCAL) } then { fflags: fflags + 128; }
+					if { m:hasInit } then { fflags: fflags + 256; }
 					st:metaFieldNames:push(item: m:name);
-					st:metaFieldTypes:push(item: m:memberType:name);
+					st:metaFieldTypes:push(item: m:memberType:toString());
 					st:metaFieldIndices:push(item: fIdx);
 					st:metaFieldFlags:push(item: fflags);
 				}

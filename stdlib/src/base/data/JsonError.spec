@@ -10,5 +10,6 @@ Enum is JsonError {
 	replace [String] is namespace: ['base', 'data'];
 	SYNTAX_ERROR,
 	TYPE_MISMATCH,
-	MISSING_KEY
+	MISSING_KEY,
+	UNKNOWN_KEY
 }

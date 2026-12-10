@@ -416,13 +416,82 @@ Class of Any is Introspection{
 		return out;
 	}
 
-	## Declared Spec type name of field [name] on [obj], or '' when absent.
-	Function of String is fieldType(Any is obj, String is name){
+	## Full declared Spec type signature of field [name] on [obj] (including generic args, e.g. `Array of String`), or '' when absent.
+	Function of String is fieldTypeFull(Any is obj, String is name){
 		local Int is fm: findFieldMeta(obj: obj, name: name);
 		if { fm == 0 } then { return ''; }
 		local Int is ftCstr: Mem:loadI64(ptr: fm, byteOffset: 8);
 		if { ftCstr == 0 } then { return ''; }
 		return Mem:cstrToStr(cstrAddr: ftCstr);
+	}
+
+	## Base declared Spec type name of field [name] on [obj] (generic arguments stripped), or '' when absent.
+	Function of String is fieldType(Any is obj, String is name){
+		local String is full: fieldTypeFull(obj: obj, name: name);
+		if { full == '' } then { return ''; }
+		local Int is spIdx: full:indexOf(search: ' ', default: -1);
+		local Int is brIdx: full:indexOf(search: '[', default: -1);
+		local Int is duIdx: full:indexOf(search: '__', default: -1);
+		local Int is cut: full:length();
+		if { spIdx >= 0 && spIdx < cut } then { cut: spIdx; }
+		if { brIdx >= 0 && brIdx < cut } then { cut: brIdx; }
+		if { duIdx >= 0 && duIdx < cut } then { cut: duIdx; }
+		if { cut < full:length() } then {
+			return full:substring(start: 0, end: cut);
+		}
+		return full;
+	}
+
+	## True when field [name] on [obj] was declared with an initializer default value.
+	Function of Boolean is fieldHasDefault(Any is obj, String is name){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return false; }
+		local Int is flags: Mem:loadI32(ptr: fm, byteOffset: 20);
+		return (flags & 256) != 0;
+	}
+
+	## True when field [name] on [obj] was declared with the `local` visibility modifier.
+	Function of Boolean is isLocalField(Any is obj, String is name){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return false; }
+		local Int is flags: Mem:loadI32(ptr: fm, byteOffset: 20);
+		return (flags & 128) != 0;
+	}
+
+	## Assigns an [Int] value directly into scalar field [name] on [obj].
+	Function is setIntField(Any is obj, String is name, Int is value){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		local Int is flags: Mem:loadI32(ptr: fm, byteOffset: 20);
+		if { (flags & 64) != 0 } then {
+			Mem:storeI32(ptr: objAddr, byteOffset: off, val: value);
+			return;
+		}
+		if { (flags & 2) != 0 || (flags & 32) != 0 } then {
+			Mem:storeByte(ptr: objAddr, byteOffset: off, val: value);
+			return;
+		}
+		Mem:storeI64(ptr: objAddr, byteOffset: off, val: value);
+	}
+
+	## Assigns a [Float] value directly into `f64` field [name] on [obj].
+	Function is setFloatField(Any is obj, String is name, Float is value){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		Mem:storeF64(ptr: objAddr, byteOffset: off, val: value);
+	}
+
+	## Assigns a [Boolean] value directly into `i1`/`i8` field [name] on [obj].
+	Function is setBoolField(Any is obj, String is name, Boolean is value){
+		local Int is fm: findFieldMeta(obj: obj, name: name);
+		if { fm == 0 } then { return; }
+		local Int is objAddr: Mem:objToAddr(obj: obj);
+		local Int is off: Mem:loadI32(ptr: fm, byteOffset: 16);
+		Mem:storeByte(ptr: objAddr, byteOffset: off, val: if({ value }, { 1 }, { 0 }));
 	}
 
 	## Reads field [name] on [obj] as [Any].
