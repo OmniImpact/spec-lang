@@ -5,10 +5,10 @@ Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
-		['base', 'net', [Socket, HttpRequest, HttpResponse]],
+		['base', 'net', [HttpRequest, HttpResponse, ITransport, Socket, WebSocket]],
 		['base', 'net', 'tls', TlsServer],
 		['base', 'net', 'tls', TlsServerSession],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, List]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', ThreadScope]
@@ -20,6 +20,7 @@ Class is HttpServer{
 	local Boolean is running: false;
 	local Int is clientTimeoutMs: 15000;
 	local Map of Function is routes: Map();
+	local Map of Function is wsRoutes: Map();
 	local Function is fallbackHandler: local Function of HttpResponse(HttpRequest is _req){
 		return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 	};
@@ -32,12 +33,18 @@ Class is HttpServer{
 		running: false;
 		clientTimeoutMs: timeoutMs;
 		routes: Map();
+		wsRoutes: Map();
 	}
 
 	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path].
 	Function is route(String is method, String is path, Function is handler){
 		local String is key: method:toUpper() . ' ' . path;
 		routes:set(key: key, value: handler);
+	}
+
+	## Registers a WebSocket upgrade handler `Function(WebSocket is ws, HttpRequest is req)` for [path].
+	Function is ws(String is path, Function is handler){
+		wsRoutes:set(key: path, value: handler);
 	}
 
 	## Sets the fallback handler invoked when no exact route matches.
@@ -209,17 +216,17 @@ Class is HttpServer{
 		return resp;
 	}
 
-	local Function is handlePlainClient(Socket is client){
-		client:setTimeout(timeoutMs: clientTimeoutMs);
+	local Function is handleTransport(ITransport is transport){
+		transport:setReadTimeout(timeoutMs: clientTimeoutMs);
 		local String is raw: '';
 		local Int is expectedTotal: -1;
 		local Boolean is reading: true;
 		while { reading } {
-			local String is chunk: client:receiveString(maxBytes: 8192);
-			if { chunk:byteLength() == 0 } then {
+			local List of Byte is chunkBytes: transport:recvBytes(maxBytes: 8192);
+			if { chunkBytes:length() == 0 } then {
 				reading: false;
 			} else {
-				raw: raw . chunk;
+				raw: raw . chunkBytes:toString();
 				if { expectedTotal < 0 } then {
 					local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
 					if { sep >= 0 } then {
@@ -233,13 +240,31 @@ Class is HttpServer{
 		}
 		if { raw:byteLength() > 0 } then {
 			local HttpRequest is req: parseRawRequest(raw: raw);
-			local HttpResponse is resp: dispatchRequest(req: req);
-			if { client:sendString(text: serializeResponse(resp: resp)) < 0 } then {
-				client:close();
-				return;
+			local String is upgradeHdr: req:headers:getString(key: 'upgrade'):toLower();
+			if { upgradeHdr == 'websocket' } then {
+				local String is wsPath: req:url;
+				local Int is qIdx: wsPath:indexOf(search: '?', default: -1);
+				if { qIdx >= 0 } then { wsPath: wsPath:substring(start: 0, end: qIdx); }
+				if { wsRoutes:has(key: wsPath) } then {
+					local Function is wsH: wsRoutes:get(key: wsPath, default: fallbackHandler);
+					local WebSocket is wsConn: ();
+					if { wsConn:upgradeFromHttp(transport: transport, req: req) } then {
+						if { Mem:hasClosure(cb: wsH) } then {
+							wsH(wsConn, req);
+						}
+						wsConn:close();
+						return;
+					}
+				}
 			}
+			local HttpResponse is resp: dispatchRequest(req: req);
+			transport:sendText(text: serializeResponse(resp: resp));
 		}
-		client:close();
+		transport:close();
+	}
+
+	local Function is handlePlainClient(Socket is client){
+		handleTransport(transport: client);
 	}
 
 	local Function is handleTlsClient(TlsServerSession is sess){
@@ -247,32 +272,7 @@ Class is HttpServer{
 			sess:close();
 			return;
 		}
-		local String is raw: '';
-		local Int is expectedTotal: -1;
-		local Boolean is reading: true;
-		while { reading } {
-			local String is chunk: sess:recvString();
-			if { chunk:byteLength() == 0 } then {
-				reading: false;
-			} else {
-				raw: raw . chunk;
-				if { expectedTotal < 0 } then {
-					local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
-					if { sep >= 0 } then {
-						local HttpRequest is tmpReq: parseRawRequest(raw: raw);
-						local Int is cl: tmpReq:headers:getString(key: 'content-length', default: '0'):parseInt(default: 0);
-						expectedTotal: sep + 4 + cl;
-					}
-				}
-				if { expectedTotal >= 0 && raw:byteLength() >= expectedTotal } then { reading: false; }
-			}
-		}
-		if { raw:byteLength() > 0 } then {
-			local HttpRequest is req: parseRawRequest(raw: raw);
-			local HttpResponse is resp: dispatchRequest(req: req);
-			sess:sendString(text: serializeResponse(resp: resp));
-		}
-		sess:close();
+		handleTransport(transport: sess);
 	}
 
 	## Accepts and serves a single HTTP or HTTPS connection synchronously.

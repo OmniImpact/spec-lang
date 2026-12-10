@@ -13,7 +13,7 @@ Cross-platform networking, pure-Spec TLS 1.3, HTTP/1.1 client & server, WebSocke
 - [`Socket`](Socket.spec), [`UdpSocket`](UdpSocket.spec), [`UdpPacket`](UdpPacket.spec) — TCP and UDP socket transport.
 - [`Url`](Url.spec) — URL parser (`http`, `https`, `ws`, `wss`), percent-encoding/decoding, and query-string codec.
 - [`Http`](Http.spec), [`HttpRequest`](HttpRequest.spec), [`HttpResponse`](HttpResponse.spec), [`HttpServer`](HttpServer.spec), [`HttpError`](HttpError.spec), [`SpecServePage`](SpecServePage.spec) — HTTP/1.1 client (HTTPS via [`TlsClient`](tls/TlsClient.spec)) and embedded server.
-- [`WebSocket`](WebSocket.spec) — Full-duplex WebSocket framing.
+- [`WebSocket`](WebSocket.spec), [`WsMessage`](WsMessage.spec), [`WsOpcode`](WsOpcode.spec), [`WsHub`](WsHub.spec) — Full RFC 6455 WebSocket (`ws://` and `wss://` over `ITransport`) with CSPRNG masking/nonces, Ping/Pong heartbeats, fragmentation, close codes, `HttpServer:ws(...)` upgrade handoff, and thread-safe room broadcast hub.
 - [`FtpClient`](FtpClient.spec), [`FtpServer`](FtpServer.spec), [`NetError`](NetError.spec) — FTP client/server and typed network errors.
 
 ### TLS 1.3 (`base:net:tls`)
