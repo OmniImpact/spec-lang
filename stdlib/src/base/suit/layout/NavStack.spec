@@ -128,12 +128,19 @@ Class of Node is NavStack{
 		signalBag:clear();
 	}
 
+	local Function is activateRoute(String is name){
+		if { route:current() != name } then {
+			route:emit(value: name);
+		} else {
+			syncVisibility();
+			markLayoutDirty();
+		}
+	}
+
 	## Pushes [name] onto the navigation history and activates it.
 	Function is push(String is name){
 		history:add(item: name);
-		route:emit(value: name);
-		syncVisibility();
-		markLayoutDirty();
+		activateRoute(name: name);
 	}
 
 	## Replaces the top route with [name] without growing history.
@@ -143,9 +150,7 @@ Class of Node is NavStack{
 		} else {
 			history:add(item: name);
 		}
-		route:emit(value: name);
-		syncVisibility();
-		markLayoutDirty();
+		activateRoute(name: name);
 	}
 
 	## Pops the top route and activates the previous one; returns `false` when at root.
@@ -153,9 +158,7 @@ Class of Node is NavStack{
 		if { history:length() <= 1 } then { return false; }
 		history:removeAt(index: history:length() - 1);
 		local String is prev: history:get(index: history:length() - 1, default: '');
-		route:emit(value: prev);
-		syncVisibility();
-		markLayoutDirty();
+		activateRoute(name: prev);
 		return true;
 	}
 

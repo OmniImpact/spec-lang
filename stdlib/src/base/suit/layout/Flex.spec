@@ -5,6 +5,7 @@ Class of Node is Flex{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	merge [[String]] is using: [
+		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align]]
 	];
@@ -40,10 +41,40 @@ Class of Node is Flex{
 		addChild(child: child);
 	}
 
+	## Removes all children and flex flags, marking layout dirty.
+	replace Function is clearChildren(){
+		local Int is i: 0;
+		while { i < children:length() } {
+			children:get(index: i):clearParent();
+			i: i + 1;
+		}
+		children:clear();
+		flexFlags:clear();
+		markLayoutDirty();
+	}
+
+	## Detaches [child] by identity and removes its matching flex flag. Returns `true` if removed.
+	replace Function of Boolean is removeChild(Node is child){
+		local Int is targetAddr: Mem:objToAddr(obj: child);
+		local Int is i: 0;
+		while { i < children:length() } {
+			if { Mem:objToAddr(obj: children:get(index: i)) == targetAddr } then {
+				children:get(index: i):clearParent();
+				children:removeAt(index: i);
+				if { i < flexFlags:length() } then {
+					flexFlags:removeAt(index: i);
+				}
+				markLayoutDirty();
+				return true;
+			}
+			i: i + 1;
+		}
+		return false;
+	}
+
 	## Replaces all children and flex flags, marking layout dirty.
 	Function is setChildren(Array of Node is children, Array of Boolean is flexFlags: Array()){
 		clearChildren();
-		:flexFlags: Array();
 		local Int is i: 0;
 		while { i < children:length() } {
 			local Boolean is isExp: i < flexFlags:length() && flexFlags:get(index: i, default: false);
@@ -66,7 +97,7 @@ Class of Node is Flex{
 
 		local Int is count: children:length();
 		local Int is gapPx: px(pt: gapPt);
-		local Int is totalGap: if({ count > 1 }, { gapPx * (count - 1) }, { 0 });
+		local Int is visCount: 0;
 		local Int is fixedMain: 0;
 		local Int is flexCount: 0;
 		local Int is maxCross: 0;
@@ -74,18 +105,23 @@ Class of Node is Flex{
 		local Constraints is loose: (minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 		local Int is i: 0;
 		while { i < count } {
-			if { isFlexAt(idx: i) } then {
-				flexCount: flexCount + 1;
-			} else {
-				local Size is sz: children:get(index: i):measure(c: loose);
-				local Int is m: if({ horiz }, { sz:width }, { sz:height });
-				local Int is cr: if({ horiz }, { sz:height }, { sz:width });
-				fixedMain: fixedMain + m;
-				if { cr > maxCross } then { maxCross: cr; }
+			local Node is ch: children:get(index: i);
+			if { ch:visible } then {
+				visCount: visCount + 1;
+				if { isFlexAt(idx: i) } then {
+					flexCount: flexCount + 1;
+				} else {
+					local Size is sz: ch:measure(c: loose);
+					local Int is m: if({ horiz }, { sz:width }, { sz:height });
+					local Int is cr: if({ horiz }, { sz:height }, { sz:width });
+					fixedMain: fixedMain + m;
+					if { cr > maxCross } then { maxCross: cr; }
+				}
 			}
 			i: i + 1;
 		}
 
+		local Int is totalGap: if({ visCount > 1 }, { gapPx * (visCount - 1) }, { 0 });
 		local Int is totalMain: fixedMain + totalGap;
 		if { flexCount > 0 } then {
 			local Constraints is flexC: loose;
@@ -103,8 +139,9 @@ Class of Node is Flex{
 			}
 			local Int is fi: 0;
 			while { fi < count } {
-				if { isFlexAt(idx: fi) } then {
-					local Size is sz: children:get(index: fi):measure(c: flexC);
+				local Node is ch: children:get(index: fi);
+				if { ch:visible && isFlexAt(idx: fi) } then {
+					local Size is sz: ch:measure(c: flexC);
 					local Int is m: if({ horiz }, { sz:width }, { sz:height });
 					local Int is cr: if({ horiz }, { sz:height }, { sz:width });
 					totalMain: totalMain + m;
@@ -133,20 +170,26 @@ Class of Node is Flex{
 
 		local Int is count: children:length();
 		local Int is gapPx: px(pt: gapPt);
-		local Int is totalGap: if({ count > 1 }, { gapPx * (count - 1) }, { 0 });
-		local Int is fixedMain: totalGap;
+		local Int is visCount: 0;
+		local Int is fixedMain: 0;
 		local Int is flexCount: 0;
 
 		local Int is i: 0;
 		while { i < count } {
-			if { isFlexAt(idx: i) } then {
-				flexCount: flexCount + 1;
-			} else {
-				local Size is ds: children:get(index: i):desiredSize;
-				fixedMain: fixedMain + if({ horiz }, { ds:width }, { ds:height });
+			local Node is ch: children:get(index: i);
+			if { ch:visible } then {
+				visCount: visCount + 1;
+				if { isFlexAt(idx: i) } then {
+					flexCount: flexCount + 1;
+				} else {
+					local Size is ds: ch:desiredSize;
+					fixedMain: fixedMain + if({ horiz }, { ds:width }, { ds:height });
+				}
 			}
 			i: i + 1;
 		}
+		local Int is totalGap: if({ visCount > 1 }, { gapPx * (visCount - 1) }, { 0 });
+		fixedMain: fixedMain + totalGap;
 
 		local Int is availMain: if({ horiz }, { innerW }, { innerH });
 		local Int is availCross: if({ horiz }, { innerH }, { innerW });
@@ -161,43 +204,48 @@ Class of Node is Flex{
 
 		local Int is cursor: 0;
 		local Int is flexIdx: 0;
+		local Int is placed: 0;
 		local Int is j: 0;
 		while { j < count } {
 			local Node is ch: children:get(index: j);
-			local Int is cMain: 0;
-			if { isFlexAt(idx: j) } then {
-				cMain: flexEach + if({ flexIdx < flexRem }, { 1 }, { 0 });
-				flexIdx: flexIdx + 1;
-				ch:measure(c: if({ horiz }, {
-					Constraints(minW: cMain, maxW: cMain, minH: 0, maxH: innerH)
-				}, {
-					Constraints(minW: 0, maxW: innerW, minH: cMain, maxH: cMain)
-				}));
-			} else {
-				cMain: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
-			}
-
-			local Int is cCross: if({ crossAlign == Align:STRETCH }, { availCross }, {
-				if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width })
-			});
-			if { cCross > availCross } then { cCross: availCross; }
-
-			local Int is crossOff: 0;
-			if { crossAlign == Align:CENTER } then {
-				crossOff: (availCross - cCross) / 2;
-			} else {
-				if { crossAlign == Align:END } then {
-					crossOff: availCross - cCross;
+			if { ch:visible } then {
+				if { placed > 0 } then { cursor: cursor + gapPx; }
+				local Int is cMain: 0;
+				if { isFlexAt(idx: j) } then {
+					cMain: flexEach + if({ flexIdx < flexRem }, { 1 }, { 0 });
+					flexIdx: flexIdx + 1;
+					ch:measure(c: if({ horiz }, {
+						Constraints(minW: cMain, maxW: cMain, minH: 0, maxH: innerH)
+					}, {
+						Constraints(minW: 0, maxW: innerW, minH: cMain, maxH: cMain)
+					}));
+				} else {
+					cMain: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
 				}
-			}
-			if { crossOff < 0 } then { crossOff: 0; }
 
-			if { horiz } then {
-				ch:arrange(bounds: Rect(x: innerX + cursor, y: innerY + crossOff, width: cMain, height: cCross));
-			} else {
-				ch:arrange(bounds: Rect(x: innerX + crossOff, y: innerY + cursor, width: cCross, height: cMain));
+				local Int is cCross: if({ crossAlign == Align:STRETCH }, { availCross }, {
+					if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width })
+				});
+				if { cCross > availCross } then { cCross: availCross; }
+
+				local Int is crossOff: 0;
+				if { crossAlign == Align:CENTER } then {
+					crossOff: (availCross - cCross) / 2;
+				} else {
+					if { crossAlign == Align:END } then {
+						crossOff: availCross - cCross;
+					}
+				}
+				if { crossOff < 0 } then { crossOff: 0; }
+
+				if { horiz } then {
+					ch:arrange(bounds: Rect(x: innerX + cursor, y: innerY + crossOff, width: cMain, height: cCross));
+				} else {
+					ch:arrange(bounds: Rect(x: innerX + crossOff, y: innerY + cursor, width: cCross, height: cMain));
+				}
+				cursor: cursor + cMain;
+				placed: placed + 1;
 			}
-			cursor: cursor + cMain + gapPx;
 			j: j + 1;
 		}
 	}

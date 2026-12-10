@@ -6,10 +6,9 @@ Class of Node is GridFlex{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
+		['base', 'signal', SignalBag],
+		['base', 'suit', [InputEvent, MouseButton, EffectConfig]],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', EffectConfig],
-		['base', 'scrap', ParsedEvent],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, GridFlexPanel]]
 	];
 
@@ -27,6 +26,7 @@ Class of Node is GridFlex{
 	local Array of Int is dividerPosPx: Array();
 	local Array of Int is dividerLeftIdx: Array();
 	local Array of Int is dividerRightIdx: Array();
+	local SignalBag is signalBag: ();
 
 	## Initializes a new [GridFlex] instance with [axis], [panels].
 	replace Function is init(
@@ -53,14 +53,19 @@ Class of Node is GridFlex{
 		panels:add(item: panel);
 		addChild(child: panel:child);
 		if { panel:hasVisibleEmitter } then {
-			panel:visibleEmitter:collect(onEmit: local Function(Boolean is next){
-				setPanelVisible(index: panelIdx, visible: next);
-			});
+			signalBag:track(
+				slot: "panel_{{panelIdx}}",
+				emitter: panel:visibleEmitter,
+				collector: panel:visibleEmitter:collect(onEmit: local Function(Boolean is next){
+					setPanelVisible(index: panelIdx, visible: next);
+				})
+			);
 		}
 	}
 
 	## Replaces all panels declaratively with [newPanels].
 	Function is setPanels(Array of GridFlexPanel is newPanels){
+		signalBag:clear();
 		clearChildren();
 		panels: Array();
 		local Int is i: 0;
@@ -69,6 +74,11 @@ Class of Node is GridFlex{
 			i: i + 1;
 		}
 		markLayoutDirty();
+	}
+
+	## Releases reactive visibility subscriptions when this node is disposed.
+	replace Function is onDispose(){
+		signalBag:clear();
 	}
 
 	## Sets panel visible using [index], [visible].
@@ -283,53 +293,58 @@ Class of Node is GridFlex{
 	## Processes input [ev] and returns `true` if handled.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if { !visible } then { return false; }
-		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 
 		if { movable } then {
-			if { pe:kind == 2 && pe:isLeftButton() } then {
-				if { pe:pressed } then {
-					local Int is hit: findDividerAt(mx: pe:x, my: pe:y);
-					if { hit >= 0 } then {
-						dragDivider: hit;
-						dragStartPos: if({ axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
-						local Int is li: dividerLeftIdx:get(index: hit, default: 0);
-						local Int is ri: dividerRightIdx:get(index: hit, default: 0);
-						dragStartSizeA: panelSizesPx:get(index: li, default: 0);
-						dragStartSizeB: panelSizesPx:get(index: ri, default: 0);
-						return true;
+			local Boolean is handled: false;
+			match ev when [
+				InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
+					if { button == 1 || button == MouseButton:LEFT:value() } then {
+						if { pressed } then {
+							local Int is hit: findDividerAt(mx: x, my: y);
+							if { hit >= 0 } then {
+								dragDivider: hit;
+								dragStartPos: if({ axis == Axis:HORIZONTAL }, { x }, { y });
+								local Int is li: dividerLeftIdx:get(index: hit, default: 0);
+								local Int is ri: dividerRightIdx:get(index: hit, default: 0);
+								dragStartSizeA: panelSizesPx:get(index: li, default: 0);
+								dragStartSizeB: panelSizesPx:get(index: ri, default: 0);
+								handled: true;
+							}
+						} else {
+							if { dragDivider >= 0 } then {
+								dragDivider: -1;
+								handled: true;
+							}
+						}
 					}
-				} else {
+				},
+				InputEvent:PointerMotion: local Function(Int is x, Int is y){
 					if { dragDivider >= 0 } then {
-						dragDivider: -1;
-						return true;
+						local Int is curPos: if({ axis == Axis:HORIZONTAL }, { x }, { y });
+						local Int is delta: curPos - dragStartPos;
+						local Int is li: dividerLeftIdx:get(index: dragDivider, default: 0);
+						local Int is ri: dividerRightIdx:get(index: dragDivider, default: 0);
+						local GridFlexPanel is pA: panels:get(index: li);
+						local GridFlexPanel is pB: panels:get(index: ri);
+						local Int is combined: dragStartSizeA + dragStartSizeB;
+						local Int is nextA: clampPanelPx(p: pA, px: dragStartSizeA + delta, totalAvail: combined);
+						local Int is nextB: clampPanelPx(p: pB, px: combined - nextA, totalAvail: combined);
+						nextA: combined - nextB;
+						local Float is divScale: activeScale:factor * activeTheme:sizes:uiScaleFactor;
+						if { divScale <= 0.0 } then { divScale: 1.0; }
+						pA:sizePt: (nextA as Float) / divScale;
+						if { !pB:flex || pB:sizePt > 0.0 } then {
+							pB:sizePt: (nextB as Float) / divScale;
+						}
+						markLayoutDirty();
+						handled: true;
+					} else {
+						hoverDivider: findDividerAt(mx: x, my: y);
 					}
-				}
-			}
-
-			if { pe:kind == 1 } then {
-				if { dragDivider >= 0 } then {
-					local Int is curPos: if({ axis == Axis:HORIZONTAL }, { pe:x }, { pe:y });
-					local Int is delta: curPos - dragStartPos;
-					local Int is li: dividerLeftIdx:get(index: dragDivider, default: 0);
-					local Int is ri: dividerRightIdx:get(index: dragDivider, default: 0);
-					local GridFlexPanel is pA: panels:get(index: li);
-					local GridFlexPanel is pB: panels:get(index: ri);
-					local Int is combined: dragStartSizeA + dragStartSizeB;
-					local Int is nextA: clampPanelPx(p: pA, px: dragStartSizeA + delta, totalAvail: combined);
-					local Int is nextB: clampPanelPx(p: pB, px: combined - nextA, totalAvail: combined);
-					nextA: combined - nextB;
-					local Float is divScale: activeScale:factor * activeTheme:sizes:uiScaleFactor;
-					if { divScale <= 0.0 } then { divScale: 1.0; }
-					pA:sizePt: (nextA as Float) / divScale;
-					if { !pB:flex || pB:sizePt > 0.0 } then {
-						pB:sizePt: (nextB as Float) / divScale;
-					}
-					markLayoutDirty();
-					return true;
-				} else {
-					hoverDivider: findDividerAt(mx: pe:x, my: pe:y);
-				}
-			}
+				},
+				else: {}
+			]
+			if { handled } then { return true; }
 		}
 
 		local Int is i: children:length() - 1;

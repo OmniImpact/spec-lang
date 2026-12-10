@@ -38,9 +38,21 @@ Class of Node is Grid{
 		markLayoutDirty();
 	}
 
+	local Function of Array of Node is visibleChildren(){
+		local Array of Node is vis: Array();
+		local Int is i: 0;
+		while { i < children:length() } {
+			local Node is ch: children:get(index: i);
+			if { ch:visible } then { vis:add(item: ch); }
+			i: i + 1;
+		}
+		return vis;
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
-		local Int is count: children:length();
+		local Array of Node is vis: visibleChildren();
+		local Int is count: vis:length();
 		if { count == 0 } then { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); }
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
@@ -62,7 +74,7 @@ Class of Node is Grid{
 				while { col < cols } {
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
-						local Size is sz: children:get(index: idx):measure(c: freeC);
+						local Size is sz: vis:get(index: idx):measure(c: freeC);
 						if { sz:height > rowH } then { rowH: sz:height; }
 						if { sz:width > colWidths:get(index: col) } then { colWidths:set(index: col, item: sz:width); }
 					}
@@ -102,7 +114,7 @@ Class of Node is Grid{
 			while { col < cols } {
 				local Int is idx: r * cols + col;
 				if { idx < count } then {
-					local Size is sz: children:get(index: idx):measure(c: cellC);
+					local Size is sz: vis:get(index: idx):measure(c: cellC);
 					if { sz:height > rowH } then { rowH: sz:height; }
 					if { sz:width > maxColW } then { maxColW: sz:width; }
 				}
@@ -118,7 +130,8 @@ Class of Node is Grid{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
-		local Int is count: children:length();
+		local Array of Node is vis: visibleChildren();
+		local Int is count: vis:length();
 		if { count == 0 } then { return; }
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
@@ -138,7 +151,7 @@ Class of Node is Grid{
 				while { col < cols } {
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
-						local Size is sz: children:get(index: idx):measure(c: freeC);
+						local Size is sz: vis:get(index: idx):measure(c: freeC);
 						if { sz:width > colWidths:get(index: col) } then { colWidths:set(index: col, item: sz:width); }
 					}
 					col: col + 1;
@@ -161,7 +174,7 @@ Class of Node is Grid{
 				while { col < cols } {
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
-						local Size is sz: children:get(index: idx):measure(c: freeC);
+						local Size is sz: vis:get(index: idx):measure(c: freeC);
 						if { sz:height > rowH } then { rowH: sz:height; }
 					}
 					col: col + 1;
@@ -170,7 +183,7 @@ Class of Node is Grid{
 				while { col < cols } {
 					local Int is idx: r * cols + col;
 					if { idx < count } then {
-						local Node is ch: children:get(index: idx);
+						local Node is ch: vis:get(index: idx);
 						local Size is sz: ch:measure(c: freeC);
 						local Int is cy: bounds:y + yOff + (rowH - sz:height) / 2;
 						ch:arrange(bounds: Rect(x: bounds:x + colX:get(index: col), y: cy, width: sz:width, height: sz:height));
@@ -194,7 +207,7 @@ Class of Node is Grid{
 			while { col < cols } {
 				local Int is idx: r * cols + col;
 				if { idx < count } then {
-					local Size is sz: children:get(index: idx):measure(c: Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: bounds:height));
+					local Size is sz: vis:get(index: idx):measure(c: Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: bounds:height));
 					if { sz:height > rowH } then { rowH: sz:height; }
 				}
 				col: col + 1;
@@ -203,7 +216,7 @@ Class of Node is Grid{
 			while { col < cols } {
 				local Int is idx: r * cols + col;
 				if { idx < count } then {
-					children:get(index: idx):arrange(bounds: Rect(x: bounds:x + col * (cellW + cg), y: bounds:y + yOff, width: cellW, height: rowH));
+					vis:get(index: idx):arrange(bounds: Rect(x: bounds:x + col * (cellW + cg), y: bounds:y + yOff, width: cellW, height: rowH));
 				}
 				col: col + 1;
 			}

@@ -5,6 +5,7 @@ Class of SpecUnitTest is TestSuitLayout{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
+		['base', 'signal', BoolEmitter],
 		['base', 'suit', [SuitCanvas, InputEvent]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['base', 'suit', Theme],
@@ -232,6 +233,76 @@ Class of SpecUnitTest is TestSuitLayout{
 		gf:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 200));
 		Assert:areEqualInt(150, left:bounds:width);
 		Assert:areEqualInt(246, right:bounds:width);
+	}
+
+	Function is testFlexHiddenChildrenAndRemoveChildSync(){
+		local FixedBox is a: (prefW: 40, prefH: 20);
+		local FixedBox is hidden: (prefW: 30, prefH: 20);
+		hidden:visible: false;
+		local FixedBox is b: (prefW: 10, prefH: 20);
+		local Row is row: (gapPt: 10.0);
+		row:addChildFlex(child: a, expand: false);
+		row:addChildFlex(child: hidden, expand: true);
+		row:addChildFlex(child: b, expand: true);
+
+		# Hidden flex child must not add a ghost gap or steal remaining space
+		local Size is sz: row:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
+		Assert:areEqualInt(200, sz:width);
+		row:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 40));
+		Assert:areEqualInt(40, a:bounds:width);
+		Assert:areEqualInt(50, b:bounds:x);
+		Assert:areEqualInt(150, b:bounds:width);
+
+		# Removing middle child must keep flexFlags synchronized with remaining children
+		Assert:isTrue(row:removeChild(child: hidden));
+		row:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 100));
+		row:arrange(bounds: Rect(x: 0, y: 0, width: 200, height: 40));
+		Assert:areEqualInt(40, a:bounds:width);
+		Assert:areEqualInt(50, b:bounds:x);
+		Assert:areEqualInt(150, b:bounds:width);
+	}
+
+	Function is testGridAndFlowSkipHiddenChildren(){
+		local FixedBox is g0: (prefW: 20, prefH: 10);
+		local FixedBox is gHidden: (prefW: 90, prefH: 90);
+		gHidden:visible: false;
+		local FixedBox is g1: (prefW: 20, prefH: 10);
+		local Grid is grid: (children: Array([g0, gHidden, g1]), columns: 2, colGapPt: 10.0, rowGapPt: 10.0);
+		local Size is gsz: grid:measure(c: Constraints(minW: 0, maxW: 110, minH: 0, maxH: 200));
+		# Only 2 visible children -> 1 row of height 10 (not 2 rows or height 90)
+		Assert:areEqualInt(10, gsz:height);
+		grid:arrange(bounds: Rect(x: 0, y: 0, width: 110, height: 10));
+		Assert:areEqualInt(0, g0:bounds:x);
+		Assert:areEqualInt(60, g1:bounds:x);
+
+		local FixedBox is f0: (prefW: 40, prefH: 15);
+		local FixedBox is fHidden: (prefW: 80, prefH: 15);
+		fHidden:visible: false;
+		local FixedBox is f1: (prefW: 40, prefH: 15);
+		local FlowH is flow: (children: Array([f0, fHidden, f1]), mainGapPt: 10.0, crossGapPt: 5.0);
+		local Size is fsz: flow:measure(c: Constraints(minW: 0, maxW: 100, minH: 0, maxH: 200));
+		# 40 + 10 + 40 = 90 <= 100 -> single line (not wrapped by hidden 80px child)
+		Assert:areEqualInt(90, fsz:width);
+		Assert:areEqualInt(15, fsz:height);
+	}
+
+	Function is testGridFlexDisposesOldPanelSubscriptions(){
+		local BoolEmitter is oldVis: (initial: true);
+		local FixedBox is p0: (prefW: 50, prefH: 40);
+		local GridFlexH is gf: (panels: Array([
+			GridFlexPanel(child: p0, visible: oldVis, flex: true)
+		]));
+		Assert:isTrue(p0:visible);
+
+		local FixedBox is p1: (prefW: 50, prefH: 40);
+		gf:setPanels(newPanels: Array([
+			GridFlexPanel(child: p1, visible: true, flex: true)
+		]));
+		# Emitting on oldVis after setPanels must NOT toggle the new panel at index 0
+		oldVis:emit(value: false);
+		Assert:isTrue(p1:visible);
+
+		gf:dispose();
 	}
 }
 

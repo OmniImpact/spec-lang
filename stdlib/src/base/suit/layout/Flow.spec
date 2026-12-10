@@ -48,20 +48,23 @@ Class of Node is Flow{
 		local Int is lineCount: 0;
 		local Int is i: 0;
 		while { i < count } {
-			local Size is sz: children:get(index: i):measure(c: loose);
-			local Int is cm: if({ horiz }, { sz:width }, { sz:height });
-			local Int is cc: if({ horiz }, { sz:height }, { sz:width });
-			local Int is need: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
-			if { lineCount > 0 && need > limitMain } then {
-				if { curMain > maxMain } then { maxMain: curMain; }
-				totalCross: totalCross + curCross + cg;
-				curMain: cm;
-				curCross: cc;
-				lineCount: 1;
-			} else {
-				curMain: need;
-				if { cc > curCross } then { curCross: cc; }
-				lineCount: lineCount + 1;
+			local Node is ch: children:get(index: i);
+			if { ch:visible } then {
+				local Size is sz: ch:measure(c: loose);
+				local Int is cm: if({ horiz }, { sz:width }, { sz:height });
+				local Int is cc: if({ horiz }, { sz:height }, { sz:width });
+				local Int is need: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
+				if { lineCount > 0 && need > limitMain } then {
+					if { curMain > maxMain } then { maxMain: curMain; }
+					totalCross: totalCross + curCross + cg;
+					curMain: cm;
+					curCross: cc;
+					lineCount: 1;
+				} else {
+					curMain: need;
+					if { cc > curCross } then { curCross: cc; }
+					lineCount: lineCount + 1;
+				}
 			}
 			i: i + 1;
 		}
@@ -90,24 +93,26 @@ Class of Node is Flow{
 		local Int is i: 0;
 		while { i < count } {
 			local Node is ch: children:get(index: i);
-			local Int is cm: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
-			local Int is cc: if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width });
-			local Int is nextMain: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
-			if { lineCount > 0 && nextMain > limitMain } then {
-				crossOff: crossOff + curCross + cg;
-				curMain: 0;
-				curCross: 0;
-				lineCount: 0;
+			if { ch:visible } then {
+				local Int is cm: if({ horiz }, { ch:desiredSize:width }, { ch:desiredSize:height });
+				local Int is cc: if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width });
+				local Int is nextMain: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
+				if { lineCount > 0 && nextMain > limitMain } then {
+					crossOff: crossOff + curCross + cg;
+					curMain: 0;
+					curCross: 0;
+					lineCount: 0;
+				}
+				local Int is posMain: if({ lineCount > 0 }, { curMain + mg }, { 0 });
+				if { horiz } then {
+					ch:arrange(bounds: Rect(x: bounds:x + posMain, y: bounds:y + crossOff, width: cm, height: cc));
+				} else {
+					ch:arrange(bounds: Rect(x: bounds:x + crossOff, y: bounds:y + posMain, width: cc, height: cm));
+				}
+				curMain: posMain + cm;
+				if { cc > curCross } then { curCross: cc; }
+				lineCount: lineCount + 1;
 			}
-			local Int is posMain: if({ lineCount > 0 }, { curMain + mg }, { 0 });
-			if { horiz } then {
-				ch:arrange(bounds: Rect(x: bounds:x + posMain, y: bounds:y + crossOff, width: cm, height: cc));
-			} else {
-				ch:arrange(bounds: Rect(x: bounds:x + crossOff, y: bounds:y + posMain, width: cc, height: cm));
-			}
-			curMain: posMain + cm;
-			if { cc > curCross } then { curCross: cc; }
-			lineCount: lineCount + 1;
 			i: i + 1;
 		}
 	}
