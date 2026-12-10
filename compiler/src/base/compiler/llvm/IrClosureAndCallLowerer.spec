@@ -638,12 +638,18 @@ Class is IrClosureAndCallLowerer{
 	}
 
 	local Function of String is emitClosureCall(String is cObj, Expression is expr, CallData is call){
-		local String is passedArityV: b:nextTmp();
-		b:emit(inst: IrInst:ConstInt(dst: passedArityV, value: call:args:length()));
-		b:emit(inst: IrInst:IrCall(
-			dst: '', hasDst: false, retType: IrType:Void,
-			callee: 'spec_rt_check_closure_arity', argTypes: [IrType:Ptr, IrType:I64], args: [cObj, passedArityV]
-		));
+		local IrType is cRetTy: b:irTypeForSem(st: expr:getSemType());
+		local String is retKey: cRetTy as String;
+		local Int is passedArity: call:args:length();
+		local Int is maxReq: b:maxClosureReqArity:get(key: retKey, default: 999);
+		if { passedArity < maxReq } then {
+			local String is passedArityV: b:nextTmp();
+			b:emit(inst: IrInst:ConstInt(dst: passedArityV, value: passedArity));
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'spec_rt_check_closure_arity', argTypes: [IrType:Ptr, IrType:I64], args: [cObj, passedArityV]
+			));
+		}
 		local String is fnPtrAddr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cObj, structName: 'SpecClosure', fieldIndex: 0));
 		local String is fnPtrVal: b:nextTmp();
@@ -652,7 +658,6 @@ Class is IrClosureAndCallLowerer{
 		b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cObj, structName: 'SpecClosure', fieldIndex: 1));
 		local String is envVal: b:nextTmp();
 		b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
-		local IrType is cRetTy: b:irTypeForSem(st: expr:getSemType());
 		local [IrType] is cArgT: [IrType:Ptr];
 		local [String] is cArgV: [envVal];
 		local Int is cai: 0;
@@ -679,7 +684,8 @@ Class is IrClosureAndCallLowerer{
 		local String is cDst: '';
 		if { cHasDst } then { cDst: b:nextTmp(); }
 		b:emit(inst: IrInst:IndirectCall(dst: cDst, hasDst: cHasDst, retType: cRetTy, fnPtr: fnPtrVal, argTypes: cArgT, args: cArgV));
-		b:emitCheckUnwindAfterCall(callee: '__indirect__');
+		local String is unwindKey: if({ expr:getSemType():isAny() }, { '__indirect__' }, { "__closure__{{retKey}}:{{passedArity}}" });
+		b:emitCheckUnwindAfterCall(callee: unwindKey);
 		return cDst;
 	}
 

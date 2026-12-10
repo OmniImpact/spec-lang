@@ -72,7 +72,7 @@ Class of SpecOptimizer is IrInlinePass{
 	local Function of Boolean is isEligibleCallee(IrFunction is fn){
 		if { fn:blocks:length() == 0 } then { return false; }
 		local Int is total: countInsts(fn: fn);
-		if { total == 0 || total > 80 } then { return false; }
+		if { total == 0 || total > 110 } then { return false; }
 
 		local Map of Int is blkIdx: Map();
 		times fn:blocks:length() { (Int is bi)
@@ -92,6 +92,7 @@ Class of SpecOptimizer is IrInlinePass{
 					){
 						if { callee == fn:name } then { return true; }
 						if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return true; }
+						if { RuntimeSymbols:isPanic(callee: callee) } then { return true; }
 						return false;
 					},
 					IrInst:Br: local Function of Boolean(String is target){
@@ -113,7 +114,7 @@ Class of SpecOptimizer is IrInlinePass{
 	local Function is inlineCallsIn(IrFunction is caller, Map of IrFunction is fnMap, Map of Boolean is inlineable){
 		local Int is inlinedCount: 0;
 		local Int is bi: 0;
-		while { bi < caller:blocks:length() && inlinedCount < 16 } {
+		while { bi < caller:blocks:length() && inlinedCount < 24 } {
 			local IrBlock is blk: caller:blocks:get(index: bi);
 			local Int is ii: 0;
 			local Boolean is didSplit: false;

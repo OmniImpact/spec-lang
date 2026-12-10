@@ -8,9 +8,9 @@ Class of SpecOptimizer is PoolElisionPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', Map]
+		['base', 'struct', [Array, Map]]
 	];
 
 	Int is passOrder: 20;
@@ -34,6 +34,7 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
+		local VtableFamily is vtFam: (mod: mod);
 		local Map of IrFunction is fnMap: Map();
 		local Map of Boolean is mayClaimToCaller: Map();
 		local Map of Boolean is balancedFrame: Map();
@@ -59,7 +60,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
 					if { !balancedFrame:get(key: fn:name, default: false) } then {
-						if { fnBodyMayClaim(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
 							mayClaimToCaller:set(key: fn:name, value: true);
 							changed: true;
 						}
@@ -73,7 +74,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
-				elideInFunction(fn: fn, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+				elideInFunction(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
 			}
 			fi++;
 		}
@@ -126,13 +127,34 @@ Class of SpecOptimizer is PoolElisionPass{
 		return true;
 	}
 
-	local Function of Boolean is fnBodyMayClaim(IrFunction is fn, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+	local Function of Boolean is vtableCallMayClaim(
+		String is fnPtr, Map of String is vtableCalls, VtableFamily is vtFam,
+		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+	){
+		if { !vtableCalls:has(key: fnPtr) } then { return true; }
+		local Array of String is targets: vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: ''));
+		if { targets:length() == 0 } then { return true; }
+		local Int is ti: 0;
+		while { ti < targets:length() } {
+			local String is t: targets:get(index: ti, default: '');
+			if { !fnMap:has(key: t) || mayClaimToCaller:get(key: t, default: true) } then {
+				return true;
+			}
+			ti++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is fnBodyMayClaim(
+		IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+	){
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Int is ii: 0;
 			while { ii < blk:insts:length() } {
-				if { instMayClaim(inst: blk:insts:get(index: ii), fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+				if { instMayClaim(inst: blk:insts:get(index: ii), vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
 					return true;
 				}
 				ii++;
@@ -142,10 +164,17 @@ Class of SpecOptimizer is PoolElisionPass{
 		return false;
 	}
 
-	local Function of Boolean is instMayClaim(IrInst is inst, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+	local Function of Boolean is instMayClaim(
+		IrInst is inst, Map of String is vtableCalls, VtableFamily is vtFam,
+		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+	){
 		return match(on: inst, when: [
 			IrInst:AllocObj: { return true; },
-			IrInst:IndirectCall: { return true; },
+			IrInst:IndirectCall: local Function of Boolean(
+				String is _dst, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
+			){
+				return vtableCallMayClaim(fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+			},
 			IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 				if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
 				if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return false; }
@@ -216,7 +245,8 @@ Class of SpecOptimizer is PoolElisionPass{
 		return true;
 	}
 
-	local Function is elideInFunction(IrFunction is fn, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+	local Function is elideInFunction(IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Map of Int is labelToIdx: Map();
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
@@ -243,7 +273,7 @@ Class of SpecOptimizer is PoolElisionPass{
 						if {
 							regionIsPoolFree(
 								fn: fn, startBlk: bi, startInst: ii + 1, mark: mark,
-								labelToIdx: labelToIdx, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller
+								labelToIdx: labelToIdx, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller
 							)
 						} then {
 							elideMarks:set(key: mark, value: true);
@@ -290,8 +320,8 @@ Class of SpecOptimizer is PoolElisionPass{
 
 	local Function of Boolean is regionIsPoolFree(
 		IrFunction is fn, Int is startBlk, Int is startInst, String is mark,
-		Map of Int is labelToIdx, Map of IrFunction is fnMap,
-		Map of Boolean is mayClaimToCaller
+		Map of Int is labelToIdx, Map of String is vtableCalls, VtableFamily is vtFam,
+		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
 	){
 		local [Int] is workBlk: [startBlk];
 		local [Int] is workIdx: [startInst];
@@ -316,7 +346,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				if { isRel } then {
 					closed: true;
 				} else {
-					if { instMayClaim(inst: inst, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+					if { instMayClaim(inst: inst, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
 						return false;
 					}
 				}

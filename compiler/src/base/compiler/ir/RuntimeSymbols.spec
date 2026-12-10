@@ -19,6 +19,18 @@ Class is RuntimeSymbols{
 	held String is MEM_ADDR_TO_OBJ: '__spec_mem_addr_to_obj';
 	held String is MEM_CHECK_PTR: '__spec_mem_check_ptr';
 	held String is SPEC_PANIC: 'spec_panic';
+	held String is MEM_PANIC: '__spec_mem_panic';
+	held String is SPEC_PANIC_BYTE_RANGE: 'spec_panic_byte_range';
+	held String is SPEC_PANIC_CAST: 'spec_panic_cast';
+	held String is CHECK_CLOSURE_ARITY: 'spec_rt_check_closure_arity';
+
+	## True when [callee] is a noreturn runtime panic function.
+	held Function of Boolean is isPanic(String is callee){
+		return callee == RuntimeSymbols:SPEC_PANIC
+			|| callee == RuntimeSymbols:MEM_PANIC
+			|| callee == RuntimeSymbols:SPEC_PANIC_BYTE_RANGE
+			|| callee == RuntimeSymbols:SPEC_PANIC_CAST;
+	}
 
 	## True when [callee] is any pool-release runtime call.
 	held Function of Boolean is isPoolRelease(String is callee){

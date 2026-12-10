@@ -13,6 +13,10 @@ Class is IrStaticAnalysis{
 	];
 
 	IrBuilder is b;
+	Array of String is closureSigs: Array();
+	[Int] is closureCallStarts: [];
+	[Int] is closureCallEnds: [];
+	[UnwindCallEdge] is closureFlatCalls: [];
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
@@ -1000,6 +1004,53 @@ Class is IrStaticAnalysis{
 		return '';
 	}
 
+	local Function is recordClosureMaxArity(String is retKey, Int is reqArity){
+		local Int is cur: b:maxClosureReqArity:get(key: retKey, default: 0);
+		if { reqArity > cur } then {
+			b:maxClosureReqArity:set(key: retKey, value: reqArity);
+		}
+	}
+
+	local Function is recordAllRetMaxArity(Int is reqArity){
+		recordClosureMaxArity(retKey: IrType:Void as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:I64 as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:F64 as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:I1 as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:Ptr as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:I32 as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:F32 as String, reqArity: reqArity);
+		recordClosureMaxArity(retKey: IrType:I8 as String, reqArity: reqArity);
+	}
+
+	local Function of Boolean is isInlineControlFlowCall(String is cnm){
+		return cnm == 'if' || cnm == 'while' || cnm == 'until' || cnm == 'repeat'
+			|| cnm == 'times' || cnm == 'range' || cnm == 'match' || cnm == 'branch';
+	}
+
+	local Function is recordMethodRefClosure(Expression is expr){
+		local String is mname: expr:methodRefName;
+		local String is ovSuf: if({ expr:methodRefOverload > 0 }, { "_{{(expr:methodRefOverload + 1)}}" }, { '' });
+		local String is ownerStruct: b:cStructName(qname: expr:methodRefOwner);
+		local Int is boundArity: if({ expr:methodRefBoundArity >= 0 }, { expr:methodRefBoundArity }, { 0 });
+		recordAllRetMaxArity(reqArity: boundArity);
+		local Int is cStart: closureFlatCalls:length();
+		if { expr:methodRefIsCtor } then {
+			closureFlatCalls:push(item: UnwindCallEdge:Direct(sym: "{{ownerStruct}}_init{{ovSuf}}"));
+		} else {
+			closureFlatCalls:push(item: UnwindCallEdge:Direct(sym: "{{ownerStruct}}_{{mname}}{{ovSuf}}"));
+			if { !expr:methodRefIsHeld } then {
+				closureFlatCalls:push(item: UnwindCallEdge:Dynamic(methodName: mname));
+			}
+		}
+		local Int is cEnd: closureFlatCalls:length();
+		local [IrType] is allTys: [IrType:Void, IrType:I64, IrType:F64, IrType:I1, IrType:Ptr, IrType:I32, IrType:F32, IrType:I8];
+		times allTys:length() { (Int is ti)
+			closureSigs:add(item: "{{(allTys:get(index: ti) as String)}}:{{boundArity}}");
+			closureCallStarts:push(item: cStart);
+			closureCallEnds:push(item: cEnd);
+		}
+	}
+
 	local Function is collectCallsInStmts([Statement] is stmts, Map of Boolean is fnVars, [UnwindCallEdge] is outCalls, String is curClsName: ''){
 		times stmts:length() { (Int is i)
 			local Statement is st: stmts:get(index: i);
@@ -1028,7 +1079,16 @@ Class is IrStaticAnalysis{
 		}
 	}
 
-	local Function is collectCallsInExpr(Expression is expr, Map of Boolean is fnVars, [UnwindCallEdge] is outCalls, String is curClsName: ''){
+	local Function is collectCallsInExpr(
+		Expression is expr,
+		Map of Boolean is fnVars,
+		[UnwindCallEdge] is outCalls,
+		String is curClsName: '',
+		Boolean is isInlineBlock: false
+	){
+		if { expr:methodRefName != '' } then {
+			recordMethodRefClosure(expr: expr);
+		}
 		match expr when [
 			Expression:Unary: local Function(String is _op, Expression is opnd){
 				collectCallsInExpr(expr: opnd, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
@@ -1061,7 +1121,7 @@ Class is IrStaticAnalysis{
 					collectCallsInExpr(expr: vals:get(index: mi), fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 				}
 			},
-			Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
+			Expression:AnonFn: local Function(Type is rt, [Parameter] is subParams, [Statement] is subBody){
 				times subParams:length() { (Int is pi)
 					local Parameter is sp: subParams:get(index: pi);
 					if { sp:paramType:isFunction() } then {
@@ -1069,6 +1129,24 @@ Class is IrStaticAnalysis{
 					}
 				}
 				collectCallsInStmts(stmts: subBody, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+				if { !isInlineBlock } then {
+					local Int is reqArity: 0;
+					times subParams:length() { (Int is pi)
+						if { !subParams:get(index: pi):hasDefault } then { reqArity++; }
+					}
+					local String is retKey: b:irTypeForNode(t: rt) as String;
+					recordClosureMaxArity(retKey: retKey, reqArity: reqArity);
+					local Int is cStart: closureFlatCalls:length();
+					collectCallsInStmts(stmts: subBody, fnVars: fnVars, outCalls: closureFlatCalls, curClsName: curClsName);
+					local Int is cEnd: closureFlatCalls:length();
+					local Int is ar: reqArity;
+					while { ar <= subParams:length() } {
+						closureSigs:add(item: "{{retKey}}:{{ar}}");
+						closureCallStarts:push(item: cStart);
+						closureCallEnds:push(item: cEnd);
+						ar++;
+					}
+				}
 			},
 			Expression:AnonClass: local Function(ClassInfo is cls, [NamedArg] is inputArgs){
 				if { cls:name != '' } then {
@@ -1087,7 +1165,13 @@ Class is IrStaticAnalysis{
 					outCalls:push(item: UnwindCallEdge:Seed);
 				}
 				if { call:isBareCall && fnVars:has(key: cnm) } then {
-					outCalls:push(item: UnwindCallEdge:Seed);
+					local SemType is callSem: expr:getSemType();
+					if { callSem:isAny() } then {
+						outCalls:push(item: UnwindCallEdge:Seed);
+					} else {
+						local String is cRetKey: b:irTypeForSem(st: callSem) as String;
+						outCalls:push(item: UnwindCallEdge:Closure(sigKey: "{{cRetKey}}:{{call:args:length()}}"));
+					}
 				}
 				if { cnm == 'init' } then {
 					match call:target when [
@@ -1132,9 +1216,10 @@ Class is IrStaticAnalysis{
 					}
 				}
 				collectCallsInExpr(expr: call:target, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+				local Boolean is inlineBlk: isInlineControlFlowCall(cnm: cnm);
 				times call:args:length() { (Int is cai)
 					local NamedArg is cna: call:args:get(index: cai);
-					collectCallsInExpr(expr: cna:value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+					collectCallsInExpr(expr: cna:value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName, isInlineBlock: inlineBlk);
 				}
 			}
 		] default {}
@@ -1180,6 +1265,11 @@ Class is IrStaticAnalysis{
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:hasInit } then {
+				local [UnwindCallEdge] is fieldCalls: [];
+				collectCallsInExpr(expr: m:initExpr, fnVars: Map(), outCalls: fieldCalls, curClsName: sname);
+				return;
+			}
 			if { m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' } then { return; }
 			local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 			mCounts:set(key: m:name, value: ovIdx + 1);
@@ -1215,6 +1305,12 @@ Class is IrStaticAnalysis{
 	Function is computeCanUnwind([ClassInfo] is allClasses){
 		b:canUnwindCallees: Map();
 		b:canUnwindMethodNames: Map();
+		b:canUnwindClosureSigs: Map();
+		b:maxClosureReqArity: Map();
+		closureSigs: Array();
+		closureCallStarts: [];
+		closureCallEnds: [];
+		closureFlatCalls: [];
 		local Array of String is methodSyms: Array();
 		local Array of String is methodBareNames: Array();
 		local Array of String is methodSnames: Array();
@@ -1239,6 +1335,17 @@ Class is IrStaticAnalysis{
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
+			times closureSigs:length() { (Int is cidx)
+				local String is csig: closureSigs:get(index: cidx, default: '');
+				if { !b:canUnwindClosureSigs:has(key: csig) } then {
+					local Int is csIdx: closureCallStarts:get(index: cidx);
+					local Int is ceIdx: closureCallEnds:get(index: cidx);
+					if { rangeCallsUnwind(sIdx: csIdx, eIdx: ceIdx, flatCalls: closureFlatCalls) } then {
+						b:canUnwindClosureSigs:set(key: csig, value: true);
+						changed: true;
+					}
+				}
+			}
 			times methodSyms:length() { (Int is idx)
 				local String is sym: methodSyms:get(index: idx, default: '');
 				if { !b:canUnwindCallees:has(key: sym) } then {
@@ -1266,6 +1373,9 @@ Class is IrStaticAnalysis{
 				UnwindCallEdge:Dynamic: local Function of Boolean(String is methodName){
 					return b:canUnwindMethodNames:has(key: methodName);
 				},
+				UnwindCallEdge:Closure: local Function of Boolean(String is sigKey){
+					return b:canUnwindClosureSigs:has(key: sigKey);
+				},
 				UnwindCallEdge:Seed: { true }
 			]);
 			if { hit } then { return true; }
@@ -1284,6 +1394,10 @@ Class is IrStaticAnalysis{
 		}
 		if { callee == '__indirect__' } then {
 			return true;
+		}
+		if { callee:startsWith(prefix: '__closure__') } then {
+			local String is sig: callee:substring(start: 11, end: callee:length());
+			return b:canUnwindClosureSigs:has(key: sig);
 		}
 		if { b:canUnwindCallees:has(key: callee) } then {
 			return true;

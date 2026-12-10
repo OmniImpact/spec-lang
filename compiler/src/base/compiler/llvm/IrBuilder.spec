@@ -113,6 +113,8 @@ Class is IrBuilder{
 	Map of Boolean is variadicFieldInitFns: Map:init();
 	Map of Boolean is canUnwindCallees: Map:init();
 	Map of Boolean is canUnwindMethodNames: Map:init();
+	Map of Boolean is canUnwindClosureSigs: Map:init();
+	Map of Int is maxClosureReqArity: Map:init();
 	String is pathObjPtr: '';
 	String is pathStructName: '';
 	Int is pathFieldIndex: -1;

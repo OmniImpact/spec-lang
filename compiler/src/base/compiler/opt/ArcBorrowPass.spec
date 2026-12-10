@@ -19,7 +19,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrParam, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]]
 	];
@@ -45,6 +45,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
+		local VtableFamily is vtFam: (mod: mod);
 		local Map of Boolean is definedFns: Map();
 		local Map of Boolean is alwaysPanic: Map();
 		local Map of Boolean is readOnly: Map();
@@ -54,12 +55,26 @@ Class of SpecOptimizer is ArcBorrowPass{
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				definedFns:set(key: fn:name, value: true);
-				if { fnAlwaysPanics(fn: fn) } then {
-					alwaysPanic:set(key: fn:name, value: true);
-				}
-				readOnly:set(key: fn:name, value: isLocallyReadOnly(fn: fn));
+				readOnly:set(key: fn:name, value: isLocallyReadOnly(fn: fn, vtFam: vtFam));
 			}
 			fi++;
+		}
+
+		# Fixed-point: identify noreturn functions whose every path panics.
+		local Boolean is panicChanged: true;
+		while { panicChanged } {
+			panicChanged: false;
+			fi: 0;
+			while { fi < mod:functions:length() } {
+				local IrFunction is fn: mod:functions:get(index: fi);
+				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
+					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
+						alwaysPanic:set(key: fn:name, value: true);
+						panicChanged: true;
+					}
+				}
+				fi++;
+			}
 		}
 
 		# Fixed-point: propagate non-read-only status from callees to callers.
@@ -70,7 +85,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 			while { fi < mod:functions:length() } {
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && readOnly:get(key: fn:name, default: false) } then {
-					if { !callsOnlyReadOnly(fn: fn, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic) } then {
+					if { !callsOnlyReadOnly(fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic) } then {
 						readOnly:set(key: fn:name, value: false);
 						changed: true;
 					}
@@ -86,6 +101,10 @@ Class of SpecOptimizer is ArcBorrowPass{
 			if { !fn:isExternal } then {
 				if { readOnly:get(key: fn:name, default: false) } then {
 					elideBorrowedRetains(fn: fn);
+				} else {
+					elideBorrowedRetainsInPoolRegions(
+						fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
+					);
 				}
 				if { fnReturnsClaimedPtr(fn: fn) } then {
 					returnsClaimed:set(key: fn:name, value: true);
@@ -361,31 +380,98 @@ Class of SpecOptimizer is ArcBorrowPass{
 		return safeAllocas;
 	}
 
-	## Returns true when [fn] is a single-block noreturn panic helper calling spec_panic.
-	local Function of Boolean is fnAlwaysPanics(IrFunction is fn){
-		if { fn:blocks:length() != 1 } then { return false; }
-		local IrBlock is blk: fn:blocks:get(index: 0);
-		local Int is ii: 0;
-		while { ii < blk:insts:length() } {
-			local Boolean is hit: match(on: blk:insts:get(index: ii), when: [
-				IrInst:IrCall: local Function of Boolean(
-					String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
-				){
-					return callee == RuntimeSymbols:SPEC_PANIC;
-				},
-				else: { return false; }
-			]);
-			if { hit } then { return true; }
-			ii++;
+	## Returns true when every reachable path from entry in [fn] hits a noreturn
+	## panic call before reaching any Ret instruction.
+	local Function of Boolean is fnAlwaysPanics(IrFunction is fn, Map of Boolean is alwaysPanic){
+		if { fn:blocks:length() == 0 } then { return false; }
+		local Map of Int is blkByLabel: Map();
+		times fn:blocks:length() { (Int is bi)
+			blkByLabel:set(key: fn:blocks:get(index: bi):label, value: bi);
 		}
-		return false;
+		local Map of Boolean is visited: Map();
+		local [Int] is queue: [0];
+		visited:set(key: '0', value: true);
+		local Int is qi: 0;
+		local Boolean is sawPanic: false;
+		while { qi < queue:length() } {
+			local Int is bi: queue:get(index: qi);
+			qi++;
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is ii: 0;
+			local Boolean is stopped: false;
+			while { ii < blk:insts:length() && !stopped } {
+				local IrInst is inst: blk:insts:get(index: ii);
+				local Int is status: match(on: inst, when: [
+					IrInst:IrCall: local Function of Int(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+					){
+						if { RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee) } then {
+							return 1;
+						}
+						return 0;
+					},
+					IrInst:Ret: { return 2; },
+					IrInst:Br: local Function of Int(String is target){
+						local Int is ti: blkByLabel:get(key: target, default: -1);
+						if { ti >= 0 && !visited:has(key: "{{ti}}") } then {
+							visited:set(key: "{{ti}}", value: true);
+							queue:push(item: ti);
+						}
+						return 0;
+					},
+					IrInst:CondBr: local Function of Int(String is _c, String is thenLabel, String is elseLabel){
+						local Int is ti: blkByLabel:get(key: thenLabel, default: -1);
+						if { ti >= 0 && !visited:has(key: "{{ti}}") } then {
+							visited:set(key: "{{ti}}", value: true);
+							queue:push(item: ti);
+						}
+						local Int is ei: blkByLabel:get(key: elseLabel, default: -1);
+						if { ei >= 0 && !visited:has(key: "{{ei}}") } then {
+							visited:set(key: "{{ei}}", value: true);
+							queue:push(item: ei);
+						}
+						return 0;
+					},
+					else: { return 0; }
+				]);
+				if { status == 1 } then {
+					sawPanic: true;
+					stopped: true;
+				} else {
+					if { status == 2 } then {
+						return false;
+					}
+				}
+				ii++;
+			}
+		}
+		return sawPanic;
+	}
+
+	local Function of Boolean is vtableCallIsReadOnly(
+		String is fnPtr, Map of String is vtableCalls, VtableFamily is vtFam,
+		Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic
+	){
+		if { !vtableCalls:has(key: fnPtr) } then { return false; }
+		local Array of String is targets: vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: ''));
+		if { targets:length() == 0 } then { return false; }
+		local Int is ti: 0;
+		while { ti < targets:length() } {
+			local String is t: targets:get(index: ti, default: '');
+			if { !alwaysPanic:has(key: t) && !(definedFns:has(key: t) && readOnly:get(key: t, default: false)) } then {
+				return false;
+			}
+			ti++;
+		}
+		return true;
 	}
 
 	## Returns true when [fn] performs no heap Ptr stores, no AllocObj, no Release,
-	## and no IndirectCall. Scalar field stores (F64/I64/I1) cannot drop ARC refs.
-	local Function of Boolean is isLocallyReadOnly(IrFunction is fn){
+	## and no non-vtable IndirectCall. Scalar field stores (F64/I64/I1) cannot drop ARC refs.
+	local Function of Boolean is isLocallyReadOnly(IrFunction is fn, VtableFamily is vtFam){
 		if { fn:blocks:length() == 0 } then { return false; }
 		local Map of Boolean is safeAllocas: collectLocalAllocas(fn: fn);
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -397,7 +483,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 					},
 					IrInst:Release: { return true; },
 					IrInst:AllocObj: { return true; },
-					IrInst:IndirectCall: { return true; },
+					IrInst:IndirectCall: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
+					){
+						if { !vtableCalls:has(key: fnPtr) } then { return true; }
+						return vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: '')):length() == 0;
+					},
 					else: { return false; }
 				]);
 				if { bad } then { return false; }
@@ -408,11 +499,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 		return true;
 	}
 
-	## Returns true when every direct call in [fn] targets a pool intrinsic,
+	## Returns true when every direct or vtable call in [fn] targets a pool intrinsic,
 	## pure read-only/math intrinsic, noreturn panic helper, or Ptr-read-only defined function.
 	local Function of Boolean is callsOnlyReadOnly(
-		IrFunction is fn, Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic
+		IrFunction is fn, VtableFamily is vtFam, Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic
 	){
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
@@ -425,12 +517,20 @@ Class of SpecOptimizer is ArcBorrowPass{
 						if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return true; }
 						if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
 						if { RuntimeSymbols:isPureReadIntrinsic(callee: callee) } then { return true; }
-						if { callee == RuntimeSymbols:SPEC_PANIC } then { return true; }
+						if { RuntimeSymbols:isPanic(callee: callee) } then { return true; }
 						if { alwaysPanic:has(key: callee) } then { return true; }
 						if { definedFns:has(key: callee) } then {
 							return readOnly:get(key: callee, default: false);
 						}
 						return false;
+					},
+					IrInst:IndirectCall: local Function of Boolean(
+						String is _dst, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
+					){
+						return vtableCallIsReadOnly(
+							fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam,
+							definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
+						);
 					},
 					else: { return true; }
 				]);
@@ -608,6 +708,220 @@ Class of SpecOptimizer is ArcBorrowPass{
 				}
 			}
 			bi++;
+		}
+	}
+
+	## Elides adjacent `Retain(v); spec_claim_pool(v)` pairs inside any balanced
+	## (spec_pool_frame -> spec_pool_release_to) region of [fn] whose reachable
+	## instructions are entirely Ptr-read-only (e.g. read-only hot loops inside
+	## functions that allocate during setup).
+	local Function is elideBorrowedRetainsInPoolRegions(
+		IrFunction is fn, VtableFamily is vtFam, Map of Boolean is definedFns,
+		Map of Boolean is readOnly, Map of Boolean is alwaysPanic
+	){
+		if { fn:blocks:length() == 0 } then { return; }
+		local Map of Boolean is safeAllocas: collectLocalAllocas(fn: fn);
+		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
+		local Map of Boolean is retRegs: collectReturnedRegs(fn: fn);
+		local Map of Int is labelToIdx: Map();
+		times fn:blocks:length() { (Int is bi)
+			labelToIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+
+		local Int is bi: 0;
+		while { bi < fn:blocks:length() } {
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is ii: 0;
+			while { ii < blk:insts:length() } {
+				local String is mark: match(on: blk:insts:get(index: ii), when: [
+					IrInst:IrCall: local Function of String(
+						String is dst, Boolean is hasDst, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+					){
+						if { hasDst && callee == RuntimeSymbols:POOL_FRAME } then { return dst; }
+						return '';
+					},
+					else: { return ''; }
+				]);
+				if { mark != '' } then {
+					local [Int] is regBlks: [];
+					local [Int] is regFrom: [];
+					local [Int] is regTo: [];
+					if {
+						poolRegionIsPtrReadOnly(
+							fn: fn, startBlk: bi, startInst: ii + 1, mark: mark,
+							labelToIdx: labelToIdx, safeAllocas: safeAllocas, vtableCalls: vtableCalls,
+							vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic,
+							outBlks: regBlks, outFrom: regFrom, outTo: regTo
+						)
+					} then {
+						times regBlks:length() { (Int is ri)
+							elideBorrowedRetainsInSlice(
+								blk: fn:blocks:get(index: regBlks:get(index: ri)),
+								fromIdx: regFrom:get(index: ri),
+								toIdx: regTo:get(index: ri),
+								retRegs: retRegs
+							);
+						}
+					}
+				}
+				ii++;
+			}
+			bi++;
+		}
+	}
+
+	local Function of Boolean is poolRegionIsPtrReadOnly(
+		IrFunction is fn, Int is startBlk, Int is startInst, String is mark,
+		Map of Int is labelToIdx, Map of Boolean is safeAllocas, Map of String is vtableCalls,
+		VtableFamily is vtFam, Map of Boolean is definedFns, Map of Boolean is readOnly, Map of Boolean is alwaysPanic,
+		[Int] is outBlks, [Int] is outFrom, [Int] is outTo
+	){
+		local [Int] is workBlk: [startBlk];
+		local [Int] is workIdx: [startInst];
+		local Map of Boolean is visited: Map();
+		local Int is wi: 0;
+		local Boolean is sawRelease: false;
+
+		while { wi < workBlk:length() } {
+			local Int is bi: workBlk:get(index: wi);
+			local Int is fromIdx: workIdx:get(index: wi);
+			local Int is ii: fromIdx;
+			wi++;
+
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Boolean is closed: false;
+			local Boolean is panicked: false;
+			while { ii < blk:insts:length() && !closed && !panicked } {
+				local IrInst is inst: blk:insts:get(index: ii);
+				local Int is status: match(on: inst, when: [
+					IrInst:Ret: { return 3; },
+					IrInst:AllocObj: { return 3; },
+					IrInst:Release: { return 3; },
+					IrInst:Store: local Function of Int(String is slot, String is _v, IrType is ty){
+						if { ty == IrType:Ptr && !safeAllocas:has(key: slot) } then { return 3; }
+						return 0;
+					},
+					IrInst:IrCall: local Function of Int(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is args
+					){
+						if { callee == RuntimeSymbols:POOL_RELEASE && args:length() == 1 && args:get(index: 0, default: '') == mark } then {
+							return 1;
+						}
+						if { RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee) } then {
+							return 2;
+						}
+						if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return 0; }
+						if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return 0; }
+						if { RuntimeSymbols:isPureReadIntrinsic(callee: callee) } then { return 0; }
+						if { definedFns:has(key: callee) && readOnly:get(key: callee, default: false) } then { return 0; }
+						return 3;
+					},
+					IrInst:IndirectCall: local Function of Int(
+						String is _d, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is _args
+					){
+						if {
+							vtableCallIsReadOnly(
+								fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam,
+								definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
+							)
+						} then { return 0; }
+						return 3;
+					},
+					else: { return 0; }
+				]);
+				if { status == 1 } then {
+					closed: true;
+					sawRelease: true;
+				} else {
+					if { status == 2 } then {
+						panicked: true;
+					} else {
+						if { status == 3 } then {
+							return false;
+						}
+					}
+				}
+				ii++;
+			}
+
+			outBlks:push(item: bi);
+			outFrom:push(item: fromIdx);
+			outTo:push(item: ii);
+
+			if { !closed && !panicked && blk:insts:length() > 0 } then {
+				local IrInst is term: blk:insts:get(index: blk:insts:length() - 1);
+				match term when [
+					IrInst:Br: local Function(String is target){
+						if { labelToIdx:has(key: target) && !visited:has(key: target) } then {
+							visited:set(key: target, value: true);
+							workBlk:push(item: labelToIdx:get(key: target, default: 0));
+							workIdx:push(item: 0);
+						}
+					},
+					IrInst:CondBr: local Function(String is _c, String is thenLabel, String is elseLabel){
+						if { labelToIdx:has(key: thenLabel) && !visited:has(key: thenLabel) } then {
+							visited:set(key: thenLabel, value: true);
+							workBlk:push(item: labelToIdx:get(key: thenLabel, default: 0));
+							workIdx:push(item: 0);
+						}
+						if { labelToIdx:has(key: elseLabel) && !visited:has(key: elseLabel) } then {
+							visited:set(key: elseLabel, value: true);
+							workBlk:push(item: labelToIdx:get(key: elseLabel, default: 0));
+							workIdx:push(item: 0);
+						}
+					},
+					else: { }
+				]
+			}
+		}
+		return sawRelease;
+	}
+
+	local Function is elideBorrowedRetainsInSlice(IrBlock is blk, Int is fromIdx, Int is toIdx, Map of Boolean is retRegs){
+		local Int is n: blk:insts:length();
+		if { n < 2 || fromIdx >= toIdx } then { return; }
+		local Int is limit: if({ toIdx < n }, { toIdx }, { n });
+		local [Boolean] is drop: [];
+		times n { (Int is di)
+			drop:push(item: false);
+		}
+		local Boolean is anyDropped: false;
+		local Int is i: fromIdx;
+		while { i + 1 < limit } {
+			local String is retVal: match(on: blk:insts:get(index: i), when: [
+				IrInst:Retain: local Function of String(String is val){ return val; },
+				else: { return ''; }
+			]);
+			if { retVal != '' && !retRegs:has(key: retVal) } then {
+				local String is claimVal: claimPoolArg(inst: blk:insts:get(index: i + 1));
+				if { claimVal == retVal } then {
+					drop:set(index: i, item: true);
+					drop:set(index: i + 1, item: true);
+					anyDropped: true;
+					i: i + 2;
+				} else {
+					i++;
+				}
+			} else {
+				i++;
+			}
+		}
+		if { anyDropped } then {
+			local [IrInst] is newInsts: [];
+			local [Int] is newLines: [];
+			local [Int] is newCols: [];
+			i: 0;
+			while { i < n } {
+				if { !drop:get(index: i) } then {
+					newInsts:push(item: blk:insts:get(index: i));
+					newLines:push(item: blk:instLines:get(index: i));
+					newCols:push(item: blk:instCols:get(index: i));
+				}
+				i++;
+			}
+			blk:insts: newInsts;
+			blk:instLines: newLines;
+			blk:instCols: newCols;
 		}
 	}
 }
