@@ -13,10 +13,8 @@ Class is Arex{
 	replace [String] is namespace: ['base', 'regex'];
 
 	merge [[String]] is using: [
-		['base', 'core', Str],
-		['base', 'core', String],
-		['base', 'regex', RegexError],
-		['base', 'regex', ArexPattern],
+		['base', 'core', [Result, SpecError, Str, String]],
+		['base', 'regex', [ArexPattern, RegexError]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -50,6 +48,24 @@ Class is Arex{
 	## Disabled by default to preserve guaranteed linear-time NFA execution.
 	Function is enableBackreference(Boolean is enabled){
 		backrefEnabled: enabled;
+	}
+
+	## Synchronously compiles [pattern] (with optional [flags]), returning a typed [RegexError] on failure.
+	Function of Result[ArexPattern, RegexError] is compileResult(Str is pattern, Str is flags: ''){
+		local Str is effFlags: if({ flags != '' }, { flags }, { defaultFlags });
+		local ArexPattern is prog: ArexPattern:compile(
+			pattern: pattern,
+			flags: effFlags,
+			enableLookaround: lookaroundEnabled,
+			enableBackreference: backrefEnabled
+		);
+		if { prog:hasError() } then {
+			return Result:Err(error: SpecError(
+				kind: RegexError:COMPILE_FAILED,
+				description: 'regex compile failed: ' . prog:errorMessage()
+			));
+		}
+		return Result:Ok(value: prog);
 	}
 
 	## Registers an error callback `(Str is errorMessage)` invoked when pattern compilation fails.
