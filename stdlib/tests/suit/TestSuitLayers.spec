@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestSuitLayers{
 		['base', 'struct', Array],
 		['base', 'suit', [
 			SuitCanvas, InputEvent, InputQueue, LayerBuffer, LayerCompositor,
-			SuitApp, SuitAppState, SuitClipboardBridge, Theme
+			SuitApp, SuitAppState, SuitClipboardBridge, FocusNav, Theme
 		]],
 		['base', 'suit', 'layout', [Node, Rect]]
 	];
@@ -250,6 +250,126 @@ Class of SpecUnitTest is TestSuitLayers{
 		Assert:isTrue(leaf:isPointClippedVisible(x: 25, y: 25));
 		Assert:isFalse(leaf:isPointClippedVisible(x: 70, y: 25));
 	}
+
+	Function is testNodeOnEventClipsPressButAllowsReleaseAndMotion(){
+		local Node is clipParent: ();
+		clipParent:bounds: Rect(x: 0, y: 0, width: 50, height: 50);
+		clipParent:clipChildren: true;
+		local RecordingNode is child: ();
+		child:bounds: Rect(x: 0, y: 0, width: 100, height: 50);
+		clipParent:children:add(item: child);
+		child:setParent(parent: clipParent);
+
+		# Press outside clipParent (x=75) is blocked
+		Assert:isFalse(clipParent:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 75, y: 10)));
+		Assert:areEqualInt(0, child:pressCount);
+
+		# Press inside clipParent (x=25) succeeds
+		Assert:isTrue(clipParent:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 25, y: 10)));
+		Assert:areEqualInt(1, child:pressCount);
+
+		# Motion and release outside clipParent still propagate for active drags
+		Assert:isTrue(clipParent:onEvent(ev: InputEvent:PointerMotion(x: 80, y: 10)));
+		Assert:isTrue(clipParent:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 80, y: 10)));
+		Assert:areEqualInt(1, child:motionCount);
+		Assert:areEqualInt(1, child:releaseCount);
+	}
+
+	Function is testFocusNavTopmostClickAndOverlayTabGuard(){
+		local Node is root: ();
+		root:bounds: Rect(x: 0, y: 0, width: 200, height: 200);
+		local FocusableBox is bottom: ();
+		bottom:bounds: Rect(x: 10, y: 10, width: 100, height: 100);
+		local FocusableBox is top: ();
+		top:bounds: Rect(x: 10, y: 10, width: 100, height: 100);
+		local FocusableBox is transparentTop: ();
+		transparentTop:bounds: Rect(x: 10, y: 10, width: 100, height: 100);
+		transparentTop:pointerTransparent: true;
+		root:children:add(item: bottom);
+		bottom:setParent(parent: root);
+		root:children:add(item: top);
+		top:setParent(parent: root);
+		root:children:add(item: transparentTop);
+		transparentTop:setParent(parent: root);
+
+		# Clicking overlapping region must focus ONLY topmost non-pointerTransparent node
+		Assert:isTrue(FocusNav:shared:syncClick(root: root, x: 50, y: 50));
+		Assert:isFalse(bottom:focused);
+		Assert:isTrue(top:focused);
+		Assert:isFalse(transparentTop:focused);
+
+		# When an overlay is open, stepTab must not move focus behind the overlay
+		local OverlayFlagNode is ov: ();
+		ov:overlayOpen: true;
+		root:children:add(item: ov);
+		ov:setParent(parent: root);
+		Assert:isFalse(FocusNav:shared:stepTab(root: root, reverse: false));
+		Assert:isTrue(top:focused);
+
+		# Closing overlay allows Tab traversal again
+		ov:overlayOpen: false;
+		Assert:isTrue(FocusNav:shared:stepTab(root: root, reverse: false));
+	}
+
+	Function is testNodeEnsureVisibleCycleSafe(){
+		local Node is a: ();
+		local Node is b: ();
+		a:setParent(parent: b);
+		b:setParent(parent: a);
+		a:notifyParentEnsureVisible(targetBounds: Rect(x: 0, y: 0, width: 10, height: 10));
+		a:clearParent();
+		b:clearParent();
+		Assert:isTrue(true);
+	}
+}
+
+Class of Node is RecordingNode{
+	merge [[String]] is using: [
+		['base', 'suit', InputEvent],
+		['base', 'suit', 'layout', Node]
+	];
+
+	Int is pressCount: 0;
+	Int is releaseCount: 0;
+	Int is motionCount: 0;
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		local Boolean is hit: false;
+		match ev when [
+			InputEvent:PointerButton: local Function(Int is _b, Boolean is pressed, Int is _x, Int is _y){
+				if { pressed } then { pressCount: pressCount + 1; } else { releaseCount: releaseCount + 1; }
+				hit: true;
+			},
+			InputEvent:PointerMotion: local Function(Int is _x, Int is _y){
+				motionCount: motionCount + 1;
+				hit: true;
+			},
+			else: {}
+		]
+		return hit;
+	}
+}
+
+Class of Node is FocusableBox{
+	merge [[String]] is using: [
+		['base', 'suit', 'layout', Node]
+	];
+
+	Boolean is focused: false;
+
+	replace Function of Boolean is canFocus(){ true }
+	replace Function of Boolean is isFocused(){ focused }
+	replace Function is setFocused(Boolean is next){ focused: next; }
+}
+
+Class of Node is OverlayFlagNode{
+	merge [[String]] is using: [
+		['base', 'suit', 'layout', Node]
+	];
+
+	Boolean is overlayOpen: false;
+
+	replace Function of Boolean is hasOpenOverlay(){ overlayOpen }
 }
 
 Class of ISuitMenuBar is MockSuitMenuBar{

@@ -6,6 +6,7 @@ Class is Node{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
+		['base', 'sys', as Defer()],
 		['base', 'struct', Array],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', [DrawContext, AnimEasing, AnimKind, AnimState]],
@@ -40,6 +41,7 @@ Class is Node{
 	AnimState is anim: ();
 	local Function is onInvalidate: local Function(){};
 	local Boolean is hasOnInvalidate: false;
+	local Boolean is inEnsureVisible: false;
 
 	## Initializes a new [Node] instance.
 	replace Function is init(){
@@ -413,14 +415,39 @@ Class is Node{
 		return false;
 	}
 
+	local Function of Boolean is isClippedOutPress(InputEvent is ev){
+		if { !clipChildren } then { return false; }
+		return match(on: ev, when: [
+			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is x, Int is y){
+				return pressed && !containsPoint(x: x, y: y);
+			},
+			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is x, Int is y){
+				return !containsPoint(x: x, y: y);
+			},
+			else: { false }
+		]);
+	}
+
+	local Function of Boolean is isPointerPress(InputEvent is ev){
+		return match(on: ev, when: [
+			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is _x, Int is _y){ pressed },
+			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is _x, Int is _y){ true },
+			else: { false }
+		]);
+	}
+
 	## Routes a unified [InputEvent] to children in reverse z-order, then [onHandleEvent].
+	## Pointer press events outside a clipping container's bounds are rejected while motion/release
+	## events still propagate so active drags and hover states terminate cleanly.
 	Function of Boolean is onEvent(InputEvent is ev){
 		if { !visible } then { return false; }
+		if { isClippedOutPress(ev: ev) } then { return false; }
 		local Int is i: children:length() - 1;
 		while { i >= 0 } {
 			if { children:get(index: i):onEvent(ev: ev) } then { return true; }
 			i: i - 1;
 		}
+		if { pointerTransparent && isPointerPress(ev: ev) } then { return false; }
 		return onHandleEvent(ev: ev);
 	}
 
@@ -454,10 +481,13 @@ Class is Node{
 		notifyParentEnsureVisible(targetBounds: targetBounds);
 	}
 
-	## Bubbles [ensureChildVisible] to this node's parent if attached.
+	## Bubbles [ensureChildVisible] to this node's parent if attached (cycle-guarded).
 	Function is notifyParentEnsureVisible(Rect is targetBounds){
-		if { parentAddr >= 4096 } then {
-			local Node is p: Mem:addrToObj(addr: :parentAddr, default: :) as Node;
+		if { parentAddr < 4096 || parentAddr == Mem:objToAddr(obj: :) || inEnsureVisible } then { return; }
+		inEnsureVisible: true;
+		Defer:push(action: { inEnsureVisible: false; });
+		local Node is p: Mem:addrToObj(addr: :parentAddr, default: :) as Node;
+		if { !p:inEnsureVisible } then {
 			p:ensureChildVisible(targetBounds: targetBounds);
 		}
 	}

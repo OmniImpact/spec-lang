@@ -16,7 +16,7 @@ Class is SuitApp{
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
 		['base', 'suit', [
 			SuitWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
-			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, Theme, SuitView,
+			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, MouseButton, Theme, SuitView,
 			FocusNav, InputQueue, LayerBuffer, LayerCompositor
 		]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]]
@@ -280,7 +280,7 @@ Class is SuitApp{
 					if { !overlayWasOpen } then {
 						match ev when [
 							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
-								if { keyboardNav && pressed && (button == 1 || button == 272) } then {
+								if { keyboardNav && pressed && (button == 1 || button == MouseButton:LEFT:value()) } then {
 									if { FocusNav:shared:syncClick(root: rootNode, x: x, y: y) } then { requestUiRedraw(); }
 								}
 							},

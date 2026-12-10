@@ -38,7 +38,9 @@ Class is FocusNav{
 	}
 
 	## Advances keyboard focus across focusable descendants of [root] (forward or [reverse]).
+	## Skips focus traversal while an overlay is open so focus cannot move underneath it.
 	Function of Boolean is stepTab(Node is root, Boolean is reverse){
+		if { root:hasOpenOverlay() } then { return false; }
 		local Array of Node is focusables: collectSorted(root: root);
 		local Int is n: focusables:length();
 		if { n == 0 } then { return false; }
@@ -65,16 +67,26 @@ Class is FocusNav{
 	}
 
 	## Synchronizes focus across focusable descendants of [root] after a pointer click at ([x], [y]).
+	## Focuses only the topmost hit focusable node (in reverse z-order) and clears focus on all others.
 	Function of Boolean is syncClick(Node is root, Int is x, Int is y){
 		local Array of Node is focusables: collectSorted(root: root);
-		local Boolean is changed: false;
 		local Int is n: focusables:length();
+		local Int is hitIdx: -1;
+		local Int is scan: n - 1;
+		while { scan >= 0 && hitIdx < 0 } {
+			local Node is cand: focusables:get(index: scan);
+			if { !cand:pointerTransparent && cand:isPointClippedVisible(x: x, y: y) } then {
+				hitIdx: scan;
+			}
+			scan: scan - 1;
+		}
+		local Boolean is changed: false;
 		local Int is i: 0;
 		while { i < n } {
 			local Node is node: focusables:get(index: i);
-			local Boolean is hit: node:isPointClippedVisible(x: x, y: y);
-			if { node:isFocused() != hit } then {
-				node:setFocused(next: hit);
+			local Boolean is wantFocus: i == hitIdx;
+			if { node:isFocused() != wantFocus } then {
+				node:setFocused(next: wantFocus);
 				changed: true;
 			}
 			i: i + 1;
