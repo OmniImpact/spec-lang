@@ -16,7 +16,7 @@ Minimal desktop Vulkan 3D spinning cube example built with `base:suit` (`SuitApp
 ```bash
 bin/specbuild examples/suitshape3d/suitshape3d.json
 bin/specunit -t examples/suitshape3d/tests
-bin/speclint -t examples/suitshape3d/src -t examples/suitshape3d/tests
+bin/speclint examples/suitshape3d
 ```
 
 ## Usage & Controls
