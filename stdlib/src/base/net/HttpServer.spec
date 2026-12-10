@@ -5,7 +5,8 @@ Class is HttpServer{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
-		['base', 'net', [HttpRequest, HttpResponse, ITransport, Socket, WebSocket]],
+		['base', 'math', 'crypto', as Sha256()],
+		['base', 'net', [HttpRequest, HttpResponse, HttpRouter, ITransport, Socket, WebSocket]],
 		['base', 'net', 'tls', TlsServer],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'struct', [Array, List]],
@@ -19,7 +20,10 @@ Class is HttpServer{
 	local Boolean is useTls: false;
 	local Boolean is running: false;
 	local Int is clientTimeoutMs: 15000;
-	local Map of Function is routes: Map();
+	local Int is maxBodySize: 10485760;
+	local Int is maxKeepAliveRequests: 100;
+	local HttpRouter is router: ();
+	local Array of Function is middlewares: Array();
 	local Map of Function is wsRoutes: Map();
 	local Function is fallbackHandler: local Function of HttpResponse(HttpRequest is _req){
 		return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
@@ -32,14 +36,62 @@ Class is HttpServer{
 		useTls: false;
 		running: false;
 		clientTimeoutMs: timeoutMs;
-		routes: Map();
+		maxBodySize: 10485760;
+		maxKeepAliveRequests: 100;
+		router: HttpRouter();
+		middlewares: Array();
 		wsRoutes: Map();
 	}
 
-	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path].
+	## Configures the maximum allowed request body size in bytes (default 10 MB).
+	Function is setMaxBodyBytes(Int is bytes){
+		maxBodySize: bytes;
+	}
+
+	## Registers a composable middleware `Function of HttpResponse(HttpRequest is req, Function is next)`.
+	Function is use(Function is middleware){
+		middlewares:add(item: middleware);
+	}
+
+	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path]
+	## (supports `:param` segments and `*` wildcards).
 	Function is route(String is method, String is path, Function is handler){
-		local String is key: method:toUpper() . ' ' . path;
-		routes:set(key: key, value: handler);
+		router:route(method: method, pattern: path, handler: handler);
+	}
+
+	## Registers a `GET` route for [path].
+	Function is get(String is path, Function is handler){
+		router:get(pattern: path, handler: handler);
+	}
+
+	## Registers a `POST` route for [path].
+	Function is post(String is path, Function is handler){
+		router:post(pattern: path, handler: handler);
+	}
+
+	## Registers a `PUT` route for [path].
+	Function is put(String is path, Function is handler){
+		router:put(pattern: path, handler: handler);
+	}
+
+	## Registers a `PATCH` route for [path].
+	Function is patch(String is path, Function is handler){
+		router:patch(pattern: path, handler: handler);
+	}
+
+	## Registers a `DELETE` route for [path].
+	Function is delete(String is path, Function is handler){
+		router:delete(pattern: path, handler: handler);
+	}
+
+	## Registers a group of routes under [prefix] via [build]`(HttpRouter is sub)`.
+	Function is group(String is prefix, Function is build){
+		router:group(prefix: prefix, build: build);
+	}
+
+	## Mounts all routes from [sub] under [prefix].
+	Function is mount(String is prefix, HttpRouter is sub){
+		router:mount(prefix: prefix, sub: sub);
 	}
 
 	## Registers a WebSocket upgrade handler `Function(WebSocket is ws, HttpRequest is req)` for [path].
@@ -99,10 +151,14 @@ Class is HttpServer{
 			{ code == 204 }: { 'No Content' },
 			{ code == 301 }: { 'Moved Permanently' },
 			{ code == 302 }: { 'Found' },
+			{ code == 304 }: { 'Not Modified' },
 			{ code == 400 }: { 'Bad Request' },
+			{ code == 401 }: { 'Unauthorized' },
 			{ code == 403 }: { 'Forbidden' },
 			{ code == 404 }: { 'Not Found' },
 			{ code == 405 }: { 'Method Not Allowed' },
+			{ code == 413 }: { 'Payload Too Large' },
+			{ code == 429 }: { 'Too Many Requests' },
 			{ code == 500 }: { 'Internal Server Error' },
 			else: { 'OK' }
 		]);
@@ -147,7 +203,7 @@ Class is HttpServer{
 		return req;
 	}
 
-	local Function of String is serializeResponse(HttpResponse is resp){
+	local Function of String is serializeResponse(HttpResponse is resp, Boolean is keepAlive: false){
 		local Int is code: if({ resp:status > 0 }, { resp:status }, { 200 });
 		local String is stText: if({ resp:statusText != '' }, { resp:statusText }, { defaultStatusText(code: code) });
 		local String is out: "HTTP/1.1 {{code}} {{stText}}\r\n";
@@ -164,36 +220,44 @@ Class is HttpServer{
 			outParts:add(item: "{{k}}: {{resp:headers:getString(key: k)}}\r\n");
 			i: i + 1;
 		}
+		local Int is ci: 0;
+		while { ci < resp:setCookies:length() } {
+			outParts:add(item: "Set-Cookie: {{resp:setCookies:get(index: ci, default: '')}}\r\n");
+			ci: ci + 1;
+		}
 		if { !hasLen } then {
 			outParts:add(item: "Content-Length: {{resp:body:byteLength()}}\r\n");
 		}
 		if { !hasConn } then {
-			outParts:add(item: "Connection: close\r\n");
+			local String is connVal: if({ keepAlive }, { 'keep-alive' }, { 'close' });
+			outParts:add(item: "Connection: {{connVal}}\r\n");
 		}
 		outParts:add(item: "\r\n");
 		outParts:add(item: resp:body);
 		return outParts:join(separator: '');
 	}
 
-	local Function of HttpResponse is dispatchRequest(HttpRequest is req){
-		local String is path: req:url;
-		local Int is qIdx: path:indexOf(search: '?', default: -1);
-		if { qIdx >= 0 } then { path: path:substring(start: 0, end: qIdx); }
-		local String is key: req:method:toUpper() . ' ' . path;
-		if { routes:has(key: key) } then {
-			local Function is h: routes:get(key: key, default: fallbackHandler);
-			if { Mem:hasClosure(cb: h) } then {
-				return h(req) as HttpResponse;
-			}
+	local Function of HttpResponse is runMiddlewareChain(HttpRequest is req, Int is idx){
+		if { idx >= middlewares:length() } then {
+			return router:dispatch(req: req, fallback: fallbackHandler);
 		}
-		if { Mem:hasClosure(cb: fallbackHandler) } then {
-			return :fallbackHandler(req) as HttpResponse;
+		local Function is mw: middlewares:get(index: idx);
+		local Function is nextFn: local Function of HttpResponse(HttpRequest is nextReq){
+			return runMiddlewareChain(req: nextReq, idx: idx + 1);
+		};
+		if { Mem:hasClosure(cb: mw) } then {
+			return mw(req, nextFn) as HttpResponse;
 		}
-		return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
+		return nextFn(req) as HttpResponse;
 	}
 
-	## Serves a static file under [rootDir] for [reqPath], rejecting `..` path traversal.
-	Function of HttpResponse is staticFileResponse(String is rootDir, String is reqPath){
+	local Function of HttpResponse is dispatchRequest(HttpRequest is req){
+		return runMiddlewareChain(req: req, idx: 0);
+	}
+
+	## Serves a static file under [rootDir] for [reqPath], rejecting `..` path traversal
+	## and supporting `ETag` / `If-None-Match` (`304 Not Modified`).
+	Function of HttpResponse is staticFileResponse(String is rootDir, String is reqPath, String is ifNoneMatch: ''){
 		local String is p: reqPath;
 		local Int is qIdx: p:indexOf(search: '?', default: -1);
 		if { qIdx >= 0 } then { p: p:substring(start: 0, end: qIdx); }
@@ -206,59 +270,117 @@ Class is HttpServer{
 			return HttpResponse(status: 404, statusText: 'Not Found', body: 'Not Found');
 		}
 		local String is content: File:fileReadResult(path: fullPath):unwrapOr(default: '');
+		local Array of Int is contentBytes: Array();
+		local Int is ci: 0;
+		while { ci < content:byteLength() } {
+			contentBytes:add(item: content:byteAt(index: ci, default: 0) & 255);
+			ci: ci + 1;
+		}
+		local String is etag: "\"" . Sha256:toHex(bytes: Sha256:digest(data: contentBytes)):substring(start: 0, end: 16) . "\"";
+		if { ifNoneMatch != '' && ifNoneMatch:trim() == etag } then {
+			local HttpResponse is r304: (status: 304, statusText: 'Not Modified', body: '');
+			r304:headers:set(key: 'ETag', value: etag);
+			return r304;
+		}
 		local HttpResponse is resp: (status: 200, statusText: 'OK', body: content);
 		resp:headers:set(key: 'Content-Type', value: 'application/octet-stream');
+		resp:headers:set(key: 'ETag', value: etag);
 		if { fullPath:endsWith(suffix: '.html') } then { resp:headers:set(key: 'Content-Type', value: 'text/html; charset=utf-8'); }
 		if { fullPath:endsWith(suffix: '.txt') } then { resp:headers:set(key: 'Content-Type', value: 'text/plain; charset=utf-8'); }
-		if { fullPath:endsWith(suffix: '.json') } then { resp:headers:set(key: 'Content-Type', value: 'application/json'); }
+		if { fullPath:endsWith(suffix: '.json') } then { resp:headers:set(key: 'Content-Type', value: 'application/json; charset=utf-8'); }
 		if { fullPath:endsWith(suffix: '.css') } then { resp:headers:set(key: 'Content-Type', value: 'text/css; charset=utf-8'); }
 		if { fullPath:endsWith(suffix: '.js') } then { resp:headers:set(key: 'Content-Type', value: 'application/javascript; charset=utf-8'); }
+		if { fullPath:endsWith(suffix: '.svg') } then { resp:headers:set(key: 'Content-Type', value: 'image/svg+xml'); }
+		if { fullPath:endsWith(suffix: '.png') } then { resp:headers:set(key: 'Content-Type', value: 'image/png'); }
+		if { fullPath:endsWith(suffix: '.jpg') || fullPath:endsWith(suffix: '.jpeg') } then { resp:headers:set(key: 'Content-Type', value: 'image/jpeg'); }
+		if { fullPath:endsWith(suffix: '.webp') } then { resp:headers:set(key: 'Content-Type', value: 'image/webp'); }
+		if { fullPath:endsWith(suffix: '.ico') } then { resp:headers:set(key: 'Content-Type', value: 'image/x-icon'); }
+		if { fullPath:endsWith(suffix: '.wasm') } then { resp:headers:set(key: 'Content-Type', value: 'application/wasm'); }
 		return resp;
+	}
+
+	local Function of Int is computeExpectedLength(String is raw, Array of Boolean is tooLargeOut){
+		local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
+		if { sep < 0 } then { return -1; }
+		local HttpRequest is tmpReq: parseRawRequest(raw: raw);
+		local Int is cl: tmpReq:headers:getString(key: 'content-length', default: '0'):parseInt(default: 0);
+		if { cl > maxBodySize } then {
+			tooLargeOut:add(item: true);
+			return -2;
+		}
+		return sep + 4 + cl;
+	}
+
+	local Function of String is readOneRequest(
+		ITransport is transport,
+		String is initialRaw,
+		Array of String is carryOut,
+		Array of Boolean is tooLargeOut
+	){
+		local [Byte] is rawBuf;
+		if { initialRaw:byteLength() > 0 } then {
+			rawBuf:appendString(initialRaw);
+		}
+		local String is raw: rawBuf:toString();
+		local Int is expectedTotal: computeExpectedLength(raw: raw, tooLargeOut: tooLargeOut);
+		while { expectedTotal != -2 && (expectedTotal < 0 || rawBuf:length() < expectedTotal) } {
+			local List of Byte is chunkBytes: transport:recvBytes(maxBytes: 8192);
+			if { chunkBytes:length() == 0 } then {
+				return rawBuf:toString();
+			}
+			rawBuf:appendBytes(chunkBytes);
+			if { expectedTotal < 0 } then {
+				expectedTotal: computeExpectedLength(raw: rawBuf:toString(), tooLargeOut: tooLargeOut);
+			}
+		}
+		raw: rawBuf:toString();
+		if { expectedTotal >= 0 && raw:byteLength() > expectedTotal } then {
+			carryOut:add(item: raw:substring(start: expectedTotal, end: raw:length()));
+			return raw:substring(start: 0, end: expectedTotal);
+		}
+		return raw;
 	}
 
 	local Function is handleTransport(ITransport is transport){
 		transport:setReadTimeout(timeoutMs: clientTimeoutMs);
-		local String is raw: '';
-		local Int is expectedTotal: -1;
-		local Boolean is reading: true;
-		while { reading } {
-			local List of Byte is chunkBytes: transport:recvBytes(maxBytes: 8192);
-			if { chunkBytes:length() == 0 } then {
-				reading: false;
-			} else {
-				raw: raw . chunkBytes:toString();
-				if { expectedTotal < 0 } then {
-					local Int is sep: raw:indexOf(search: "\r\n\r\n", default: -1);
-					if { sep >= 0 } then {
-						local HttpRequest is tmpReq: parseRawRequest(raw: raw);
-						local Int is cl: tmpReq:headers:getString(key: 'content-length', default: '0'):parseInt(default: 0);
-						expectedTotal: sep + 4 + cl;
-					}
-				}
-				if { expectedTotal >= 0 && raw:byteLength() >= expectedTotal } then { reading: false; }
+		local String is carry: '';
+		local Int is reqCount: 0;
+		local Boolean is keepGoing: true;
+
+		while { keepGoing && reqCount < maxKeepAliveRequests } {
+			local Array of String is nextCarry: Array();
+			local Array of Boolean is tooLarge: Array();
+			local String is raw: readOneRequest(transport: transport, initialRaw: carry, carryOut: nextCarry, tooLargeOut: tooLarge);
+			carry: nextCarry:get(index: 0, default: '');
+
+			if { tooLarge:length() > 0 } then {
+				transport:sendText(text: serializeResponse(resp: HttpResponse:errorJson(status: 413, message: 'Payload Too Large'), keepAlive: false));
+				transport:close();
+				return;
 			}
-		}
-		if { raw:byteLength() > 0 } then {
-			local HttpRequest is req: parseRawRequest(raw: raw);
-			local String is upgradeHdr: req:headers:getString(key: 'upgrade'):toLower();
-			if { upgradeHdr == 'websocket' } then {
-				local String is wsPath: req:url;
-				local Int is qIdx: wsPath:indexOf(search: '?', default: -1);
-				if { qIdx >= 0 } then { wsPath: wsPath:substring(start: 0, end: qIdx); }
-				if { wsRoutes:has(key: wsPath) } then {
-					local Function is wsH: wsRoutes:get(key: wsPath, default: fallbackHandler);
+			if { raw:byteLength() == 0 } then {
+				keepGoing: false;
+			} else {
+				local HttpRequest is req: parseRawRequest(raw: raw);
+				local String is upgradeHdr: req:headers:getString(key: 'upgrade'):toLower();
+				if { upgradeHdr == 'websocket' && wsRoutes:has(key: req:path()) } then {
+					local Function is wsH: wsRoutes:get(key: req:path(), default: fallbackHandler);
 					local WebSocket is wsConn: ();
 					if { wsConn:upgradeFromHttp(transport: transport, req: req) } then {
-						if { Mem:hasClosure(cb: wsH) } then {
-							wsH(wsConn, req);
-						}
+						if { Mem:hasClosure(cb: wsH) } then { wsH(wsConn, req); }
 						wsConn:close();
 						return;
 					}
 				}
+				local Boolean is wantKeepAlive: req:headers:getString(key: 'connection'):toLower() == 'keep-alive';
+				local HttpResponse is resp: dispatchRequest(req: req);
+				if { transport:sendText(text: serializeResponse(resp: resp, keepAlive: wantKeepAlive)) < 0 } then {
+					keepGoing: false;
+				} else {
+					reqCount: reqCount + 1;
+					if { !wantKeepAlive } then { keepGoing: false; }
+				}
 			}
-			local HttpResponse is resp: dispatchRequest(req: req);
-			transport:sendText(text: serializeResponse(resp: resp));
 		}
 		transport:close();
 	}

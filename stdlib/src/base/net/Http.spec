@@ -6,7 +6,11 @@ Class is Http{
 	replace [String] is namespace: ['base', 'net'];
 
 	merge [[String]] is using: [
+		['base', 'compress', CompressError],
+		['base', 'compress', as Gzip()],
 		['base', 'core', [Result, SpecError]],
+		['base', 'data', as Json()],
+		['base', 'data', as JsonMapper()],
 		['base', 'net', [HttpError, NetError, Url, HttpRequest, HttpResponse, Socket]],
 		['base', 'net', 'tls', TlsClient],
 		['base', 'net', 'tls', TlsError],
@@ -69,8 +73,8 @@ Class is Http{
 		}
 
 		if { !hasUa } then { headerLines:add(item: "User-Agent: SpecNet/0.1"); }
-		if { !hasAccept } then { headerLines:add(item: "Accept: application/geo+json, application/json, */*"); }
-		if { !hasAcceptEnc } then { headerLines:add(item: "Accept-Encoding: identity"); }
+		if { !hasAccept } then { headerLines:add(item: "Accept: */*"); }
+		if { !hasAcceptEnc } then { headerLines:add(item: "Accept-Encoding: gzip, identity"); }
 		if { !hasConn } then { headerLines:add(item: "Connection: close"); }
 		if { !hasContentLen && req:body:byteLength() > 0 } then {
 			headerLines:add(item: "Content-Length: {{req:body:byteLength()}}");
@@ -134,6 +138,19 @@ Class is Http{
 					body: body:substring(start: 0, end: cl);
 				}
 			}
+		}
+
+		if { resp:header(name: 'content-encoding'):toLower():contains(needle: 'gzip') && body:byteLength() > 0 } then {
+			local Array of Int is gzIn: Array();
+			local Int is gi: 0;
+			while { gi < body:byteLength() } {
+				gzIn:add(item: body:byteAt(index: gi, default: 0) & 255);
+				gi: gi + 1;
+			}
+			match Gzip:decompressStringResult(data: gzIn) when [
+				Result:Ok: local Function(String is plain){ body: plain; },
+				Result:Err: local Function(SpecError of CompressError is _e){}
+			];
 		}
 
 		resp:body: body;
@@ -281,5 +298,76 @@ Class is Http{
 		req:setHeader(name: 'User-Agent', value: userAgent);
 		req:withBody(body: body, contentType: contentType);
 		return send(scope: scope, request: req);
+	}
+
+	local Function is applyHeaders(HttpRequest is req, Map of String is headers){
+		local Array of String is ks: headers:keys();
+		local Int is i: 0;
+		while { i < ks:length() } {
+			local String is k: ks:get(index: i, default: '');
+			req:setHeader(name: k, value: headers:get(key: k, default: ''));
+			i: i + 1;
+		}
+	}
+
+	## Sends [request] synchronously and returns `Result[HttpResponse, HttpError]`.
+	Function of Result[HttpResponse, HttpError] is sendResult(HttpRequest is request){
+		return sendSync(req: request);
+	}
+
+	## Performs a synchronous HTTP/HTTPS `GET` request returning `Result[HttpResponse, HttpError]`.
+	Function of Result[HttpResponse, HttpError] is getResult(
+		String is url,
+		Map of String is headers: [:],
+		Int is timeoutMs: 15000
+	){
+		local HttpRequest is req: (method: 'GET', url: url, timeoutMs: timeoutMs);
+		applyHeaders(req: req, headers: headers);
+		return sendSync(req: req);
+	}
+
+	local Function of String is encodeJsonPayload(Any is payload){
+		local String is tName: Introspection:typeIdentity(obj: payload);
+		local Boolean is rawJson: tName == '' || tName == 'Map' || tName == 'base:struct:Map' ||
+			tName == 'Array' || tName == 'base:struct:Array' ||
+			tName == 'String' || tName == 'Int' || tName == 'Float' || tName == 'Boolean';
+		return if({ rawJson }, { Json:stringify(value: payload) }, { JsonMapper:serialize(source: payload) });
+	}
+
+	## Performs a synchronous HTTP/HTTPS `POST` with [payload] serialized as JSON.
+	Function of Result[HttpResponse, HttpError] is postJsonResult(
+		String is url,
+		Any is payload,
+		Map of String is headers: [:],
+		Int is timeoutMs: 15000
+	){
+		local HttpRequest is req: (method: 'POST', url: url, timeoutMs: timeoutMs);
+		applyHeaders(req: req, headers: headers);
+		req:withBody(body: encodeJsonPayload(payload: payload), contentType: 'application/json');
+		return sendSync(req: req);
+	}
+
+	## Performs a synchronous HTTP/HTTPS `PUT` with [payload] serialized as JSON.
+	Function of Result[HttpResponse, HttpError] is putJsonResult(
+		String is url,
+		Any is payload,
+		Map of String is headers: [:],
+		Int is timeoutMs: 15000
+	){
+		local HttpRequest is req: (method: 'PUT', url: url, timeoutMs: timeoutMs);
+		applyHeaders(req: req, headers: headers);
+		req:withBody(body: encodeJsonPayload(payload: payload), contentType: 'application/json');
+		return sendSync(req: req);
+	}
+
+	## Performs a synchronous HTTP/HTTPS `DELETE` request returning `Result[HttpResponse, HttpError]`.
+	Function of Result[HttpResponse, HttpError] is deleteResult(
+		String is url,
+		Map of String is headers: [:],
+		Int is timeoutMs: 15000
+	){
+		local HttpRequest is req: (method: 'DELETE', url: url, timeoutMs: timeoutMs);
+		applyHeaders(req: req, headers: headers);
+		return sendSync(req: req);
 	}
 }
