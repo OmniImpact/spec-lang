@@ -309,13 +309,13 @@ Class is InheritanceChecker{
 	##
 	## @param className: Starting class name.
 	## @param fieldName: Held field name.
-	## @return: The field type name, or '' when absent.
-	Function of String is lookupHeldFieldType(String is className, String is fieldName){
+	## @return: The held field [SemType], or [SemTypes:EMPTY] when absent.
+	Function of SemType is lookupHeldFieldSem(String is className, String is fieldName){
 		local Member is m: findHeldMember(className: className, memberName: fieldName);
 		if { m:name == '' || m:kind != MemberKind:FIELD } then {
-			return '';
+			return SemTypes:EMPTY;
 		}
-		return tc:formatTypeString(t: m:memberType);
+		return tc:semReturnTypeFromAst(t: m:memberType);
 	}
 
 	## Validates visibility for a member access: `local` restricts to the

@@ -378,56 +378,59 @@ Class is TypeAssignability{
 	## or all sharing a user parent class via single or multiple inheritance.
 	## Emits a diagnostic and returns '' when incompatible.
 	##
-	## @param elemTypes: Inferred types of the array's elements.
-	## @return: The unified element type, or '' when empty or incompatible.
-	Function of String is unifyArrayElementTypes(Array of String is elemTypes){
-		local Array of String is concrete: Array();
-		elemTypes:each(action: local Function(String is rawT){
-			if { rawT != '' && rawT != Primitive:ANY:value() } then {
-				concrete:add(item: normalizeContainerType(t: rawT));
+	## @param elemTypes: Inferred [SemType]s of the array's elements.
+	## @return: The unified element [SemType], or [SemTypes:EMPTY] when empty or incompatible.
+	Function of SemType is unifyArrayElementTypes([SemType] is elemTypes){
+		local [SemType] is concrete: [];
+		times elemTypes:length() { (Int is ei)
+			local SemType is rawS: elemTypes:get(index: ei);
+			if { !rawS:isEmpty() && !rawS:isAny() } then {
+				concrete:push(item: rawS);
 			}
-		});
+		}
 		if { concrete:length() == 0 } then {
-			return '';
+			return SemTypes:EMPTY;
 		}
-		local String is firstT: concrete:get(index: 0);
+		local SemType is firstSem: concrete:get(index: 0);
 		if { concrete:length() == 1 } then {
-			return firstT;
+			return firstSem;
 		}
+		local String is firstT: firstSem:toKey();
 		local Boolean is allSame: true;
-		concrete:each(action: local Function(String is ct){
-			if { ct != firstT } then {
+		times concrete:length() { (Int is ci)
+			if { concrete:get(index: ci):toKey() != firstT } then {
 				allSame: false;
 			}
-		});
-		if { allSame } then {
-			return firstT;
 		}
-		local SemType is firstSem: tc:parseSemType(s: firstT);
+		if { allSame } then {
+			return firstSem;
+		}
 		# Function references / closures.
 		if { firstSem:isFunction() } then {
 			local String is badFn: '';
-			concrete:each(action: local Function(String is ct){
-				if { badFn == '' && !tc:parseSemType(s: ct):isFunction() } then {
-					badFn: ct;
+			times concrete:length() { (Int is ci)
+				local SemType is cSem: concrete:get(index: ci);
+				if { badFn == '' && !cSem:isFunction() } then {
+					badFn: cSem:toKey();
 				}
-			});
+			}
 			if { badFn != '' } then {
 				reportIncompatibleArrayElem(firstT: firstT, otherT: badFn);
-				return '';
+				return SemTypes:EMPTY;
 			}
-			return 'Function';
+			return SemTypes:named(name: 'Function');
 		}
 		# Primitive types must all be the exact same primitive type.
 		if { firstSem:isPrimitive() } then {
 			local String is badPrim: '';
-			concrete:each(action: local Function(String is ct){
+			times concrete:length() { (Int is ci)
+				local String is ct: concrete:get(index: ci):toKey();
 				if { badPrim == '' && ct != firstT } then {
 					badPrim: ct;
 				}
-			});
+			}
 			reportIncompatibleArrayElem(firstT: firstT, otherT: badPrim);
-			return '';
+			return SemTypes:EMPTY;
 		}
 		# Nested container types (Array, List, Map).
 		if { firstSem:isContainer() } then {
@@ -436,17 +439,18 @@ Class is TypeAssignability{
 		# Class / enum types: check that none of the remaining elements are
 		# primitives, containers, or distinct traditional enums.
 		local String is mismatchT: '';
-		concrete:each(action: local Function(String is ct){
+		times concrete:length() { (Int is ci)
+			local SemType is ctSem: concrete:get(index: ci);
+			local String is ct: ctSem:toKey();
 			if { mismatchT == '' && ct != firstT } then {
-				local SemType is ctSem: tc:parseSemType(s: ct);
 				if { ctSem:isPrimitive() || ctSem:isFunction() || ctSem:isContainer() || tc:isSimpleEnumName(name: firstT) || tc:isSimpleEnumName(name: ct) } then {
 					mismatchT: ct;
 				}
 			}
-		});
+		}
 		if { mismatchT != '' } then {
 			reportIncompatibleArrayElem(firstT: firstT, otherT: mismatchT);
-			return '';
+			return SemTypes:EMPTY;
 		}
 		# Search for a shared user parent class across single and multiple inheritance.
 		local Array of String is candidates: Array([firstT]);
@@ -455,53 +459,55 @@ Class is TypeAssignability{
 		candidates:each(action: local Function(String is cand){
 			if { sharedParent == '' && !isImplicitRootClass(name: cand) } then {
 				local Boolean is allMatch: true;
-				concrete:each(action: local Function(String is ct){
-					if { allMatch && !isSubclassOf(subName: ct, baseName: cand) } then {
+				times concrete:length() { (Int is ci)
+					if { allMatch && !isSubclassOf(subName: concrete:get(index: ci):toKey(), baseName: cand) } then {
 						allMatch: false;
 					}
-				});
+				}
 				if { allMatch } then {
 					sharedParent: cand;
 				}
 			}
 		});
 		if { sharedParent != '' } then {
-			return sharedParent;
+			return SemTypes:named(name: sharedParent);
 		}
 		local String is badCls: '';
-		concrete:each(action: local Function(String is ct){
+		times concrete:length() { (Int is ci)
+			local String is ct: concrete:get(index: ci):toKey();
 			if { badCls == '' && ct != firstT } then {
 				badCls: ct;
 			}
-		});
+		}
 		reportIncompatibleArrayElem(firstT: firstT, otherT: badCls);
-		return '';
+		return SemTypes:EMPTY;
 	}
 
-	local Function of String is unifyContainerArrayElemTypes(String is firstT, SemType is firstSem, Array of String is concrete){
+	local Function of SemType is unifyContainerArrayElemTypes(String is firstT, SemType is firstSem, [SemType] is concrete){
 		local String is firstBase: firstSem:baseName();
 		local String is badCont: '';
-		concrete:each(action: local Function(String is ct){
-			if { badCont == '' && tc:parseSemType(s: ct):baseName() != firstBase } then {
-				badCont: ct;
+		times concrete:length() { (Int is ci)
+			local SemType is cSem: concrete:get(index: ci);
+			if { badCont == '' && cSem:baseName() != firstBase } then {
+				badCont: cSem:toKey();
 			}
-		});
+		}
 		if { badCont != '' } then {
 			reportIncompatibleArrayElem(firstT: firstT, otherT: badCont);
-			return '';
+			return SemTypes:EMPTY;
 		}
 		if { firstBase == 'Array' || firstBase == 'List' } then {
-			local Array of String is innerTypes: Array();
-			concrete:each(action: local Function(String is ct){
-				local String is et: tc:parseSemType(s: ct):elemType():toKey();
-				if { et != '' } then { innerTypes:add(item: et); }
-			});
-			if { innerTypes:length() == 0 } then { return firstBase; }
-			local String is innerU: unifyArrayElementTypes(elemTypes: innerTypes);
-			if { innerU == '' } then { return ''; }
-			return (firstBase . ':' . innerU):intern();
+			local [SemType] is innerTypes: [];
+			times concrete:length() { (Int is ci)
+				local SemType is et: concrete:get(index: ci):elemType();
+				if { !et:isEmpty() } then { innerTypes:push(item: et); }
+			}
+			if { innerTypes:length() == 0 } then { return SemTypes:named(name: firstBase); }
+			local SemType is innerU: unifyArrayElementTypes(elemTypes: innerTypes);
+			if { innerU:isEmpty() } then { return SemTypes:EMPTY; }
+			return if({ firstBase == 'Array' }, { SemTypes:arrayOf(elem: innerU) }, { SemTypes:listOf(elem: innerU) });
 		}
-		return firstT;
+		return firstSem;
 	}
 
 	local Function is reportIncompatibleArrayElem(String is firstT, String is otherT){
@@ -801,18 +807,6 @@ Class is TypeAssignability{
 		return inherited;
 	}
 
-	## Looks up a field's static type on a class and its ancestors.
-	##
-	## @param className: Starting class name.
-	## @param fieldName: Field name.
-	## @return: The field type name, or '' when absent.
-	Function of String is lookupFieldType(String is className, String is fieldName){
-		if { className == '' || className == Primitive:ANY:value() } then {
-			return '';
-		}
-		return lookupFieldSemType(recvSem: tc:parseSemType(s: className), fieldName: fieldName):toKey();
-	}
-
 	## Looks up a method's return [SemType] on a class and its ancestors.
 	##
 	## @param recvSem: Receiver semantic type.
@@ -862,15 +856,4 @@ Class is TypeAssignability{
 		return inherited;
 	}
 
-	## Looks up a method's return type on a class and its ancestors.
-	##
-	## @param className: Starting class name.
-	## @param methodName: Method name.
-	## @return: The return type name, or '' when absent.
-	Function of String is lookupMethodReturnType(String is className, String is methodName){
-		if { className == '' || className == Primitive:ANY:value() } then {
-			return '';
-		}
-		return lookupMethodReturnSem(recvSem: tc:parseSemType(s: className), methodName: methodName):toKey();
-	}
 }

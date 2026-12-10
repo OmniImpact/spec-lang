@@ -28,8 +28,7 @@ Class is ExprTypeInferrer{
 	## @param targetType: The container's type name.
 	## @param method: The container method name.
 	## @param expr: The CALL expression.
-	Function is bindContainerCallbackParams(String is targetType, String is method, Expression is expr){
-		local SemType is targetSem: tc:parseSemType(s: targetType);
+	Function is bindContainerCallbackParams(SemType is targetSem, String is method, Expression is expr){
 		local SemType is cbElemSem: SemTypes:ANY;
 		if { targetSem:isArray() || targetSem:isList() } then {
 			local SemType is eSem: targetSem:elemType();
@@ -184,15 +183,15 @@ Class is ExprTypeInferrer{
 		return SemTypes:ANY;
 	}
 
-	Function of String is inferPathExpr([String] is segs, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
-		local String is res: 'Any';
+	Function of SemType is inferPathExpr([String] is segs, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
+		local SemType is resSem: SemTypes:ANY;
 		if { segs:length() == 0 } then {
-			return res;
+			return resSem;
 		}
 		local String is root: segs:get(index: 0);
-		local String is rootType: '';
+		local SemType is rootSem: SemTypes:EMPTY;
 		# Held admission: the first segment after a class-name root resolved as a held field —
-		# the path resolution loop below then consumes it via lookupHeldFieldType.
+		# the path resolution loop below then consumes it via lookupHeldFieldSem.
 		local Boolean is heldAdmitted: false;
 		local Boolean is chainResolved: false;
 		match [
@@ -200,13 +199,13 @@ Class is ExprTypeInferrer{
 				if { tc:inHeldInit || tc:inHeldFunction } then {
 					tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
 				}
-				rootType: tc:currentClassName;
+				rootSem: SemTypes:named(name: tc:currentClassName);
 				if { segs:length() >= 2 && tc:unassignedFields:has(key: segs:get(index: 1)) } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{segs:get(index: 1)}}' in class '{{tc:currentClassName}}' is read before being initialized.");
 				}
 				if { segs:length() >= 2 } then {
 					local String is fName: segs:get(index: 1);
-					if { tc:lookupFieldType(className: tc:currentClassName, fieldName: fName) != '' } then {
+					if { !tc:lookupFieldSemType(recvSem: rootSem, fieldName: fName):isEmpty() } then {
 						local String is fOwner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: fName);
 						if { fOwner != '' } then {
 							tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: tc:currentClassName, memberName: fName), memberName: fName);
@@ -219,23 +218,23 @@ Class is ExprTypeInferrer{
 				}
 			},
 			{ tc:localVars:has(key: root) }: {
-				rootType: tc:localVars:get(key: root, default: SemTypes:EMPTY):toKey();
+				rootSem: tc:localVars:get(key: root, default: SemTypes:EMPTY);
 			},
 			{ tc:fieldTypes:has(key: root) }: {
 				if { tc:unassignedFields:has(key: root) } then {
 					tc:addError(line: tc:currentLine, msg: "Field '{{root}}' in class '{{tc:currentClassName}}' is read before being initialized.");
 				}
-				rootType: tc:fieldTypes:get(key: root, default: SemTypes:EMPTY):toKey();
+				rootSem: tc:fieldTypes:get(key: root, default: SemTypes:EMPTY);
 			},
 			{ tc:isSimpleEnumName(name: root) }: {
-				rootType: root;
+				rootSem: SemTypes:named(name: root);
 			},
 			{ tc:isRegisteredClassName(name: root) }: {
-				rootType: root;
+				rootSem: SemTypes:named(name: root);
 				if { segs:length() >= 2 } then {
 					local String is nestedQ: resolveNestedClassChain(root: root, segs: segs);
 					if { nestedQ != '' } then {
-						rootType: nestedQ;
+						rootSem: SemTypes:named(name: nestedQ);
 						chainResolved: true;
 					}
 				}
@@ -254,27 +253,27 @@ Class is ExprTypeInferrer{
 					},
 					{ segs:length() == 2 && segs:get(index: 1) == 'init' && !tc:isSimpleEnumName(name: root) }: {
 						local SemType is ctorSem: resolveCtorRef(expr: expr, className: root, expected: expected);
-						if { !ctorSem:isEmpty() } then { return ctorSem:toKey(); }
-						rootType: '';
+						if { !ctorSem:isEmpty() } then { return ctorSem; }
+						rootSem: SemTypes:EMPTY;
 					},
 					{ segs:length() == 2 && tc:findHeldMethod(className: root, methodName: segs:get(index: 1)):name != '' }: {
 						local SemType is hmSem: resolveMethodRef(
 							expr: expr, recvSem: SemTypes:named(name: root),
 							className: root, methodName: segs:get(index: 1), isHeld: true, expected: expected
 						);
-						if { !hmSem:isEmpty() } then { return hmSem:toKey(); }
-						rootType: '';
+						if { !hmSem:isEmpty() } then { return hmSem; }
+						rootSem: SemTypes:EMPTY;
 					},
 					{ segs:length() >= 2 }: {
 						local String is seg1: segs:get(index: 1);
 						local Member is resolver: tc:findHeldMethod(className: root, methodName: ContractMethod:RESOLVE_HELD:value());
-						local Boolean is declaredInstance: tc:lookupFieldType(className: root, fieldName: seg1) != ''
+						local Boolean is declaredInstance: !tc:lookupFieldSemType(recvSem: SemTypes:named(name: root), fieldName: seg1):isEmpty()
 							|| tc:lookupAnyMember(className: root, methodName: seg1):kind == MemberKind:METHOD;
 						local Boolean is builtinRoot: tc:isPrimitive(t: root) || root == 'Array' || root == 'Map' || root == 'List'
 							|| root == 'Str' || root == 'String' || root == 'SpecError' || root == 'Function' || root == 'LoopControl';
 						if { !chainResolved && !tc:isSimpleEnumName(name: root) && !builtinRoot && (resolver:name == '' || declaredInstance) } then {
 							tc:addError(line: tc:currentLine, msg: "Fields are not reachable through the class-name prefix '{{root}}'; only held members are (§2.3).");
-							rootType: '';
+							rootSem: SemTypes:EMPTY;
 						} else { if { resolver:name != '' && !declaredInstance } then {
 							if { tc:inHeldFunction && tc:currentMethodName == ContractMethod:RESOLVE_HELD:value() && root == tc:currentClassName } then {
 								tc:addError(
@@ -287,7 +286,7 @@ Class is ExprTypeInferrer{
 								member: resolver,
 								memberName: ContractMethod:RESOLVE_HELD:value()
 							);
-							res: tc:formatTypeString(t: resolver:memberType);
+							resSem: tc:semReturnTypeFromAst(t: resolver:memberType);
 							heldAdmitted: true;
 						} }
 					},
@@ -298,11 +297,11 @@ Class is ExprTypeInferrer{
 		]
 		return walkPathTail(
 			expr: expr,
-			rootType: rootType,
+			rootSem: rootSem,
 			segs: segs,
 			heldAdmitted: heldAdmitted,
 			chainResolved: chainResolved,
-			fallback: res,
+			fallback: resSem,
 			expected: expected
 		);
 	}
@@ -333,25 +332,24 @@ Class is ExprTypeInferrer{
 		return '';
 	}
 
-	local Function of String is walkPathTail(
+	local Function of SemType is walkPathTail(
 		Expression is expr,
-		String is rootType,
+		SemType is rootSem,
 		[String] is segs,
 		Boolean is heldAdmitted,
 		Boolean is chainResolved,
-		String is fallback,
+		SemType is fallback,
 		SemType is expected
 	){
-		local String is currType: rootType;
+		local SemType is currSem: rootSem;
 		local Int is pIdx: 1;
-		while { !chainResolved && currType != '' && pIdx < segs:length() } {
+		while { !chainResolved && !currSem:isEmpty() && pIdx < segs:length() } {
 			local String is seg: segs:get(index: pIdx);
-			local String is prevType: currType;
-			local SemType is prevSem: tc:parseSemType(s: prevType);
+			local SemType is prevSem: currSem;
 			pIdx: pIdx + 1;
 			if { prevSem:isUnion() } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot access member '{{seg}}' on union type '{{prevSem:toDisplayString()}}'; narrow it first.");
-				return Primitive:ANY:value();
+				return SemTypes:ANY;
 			}
 			if { prevSem:isQueue() } then {
 				if { pIdx == segs:length() && (seg == 'push' || seg == 'close') } then {
@@ -361,23 +359,23 @@ Class is ExprTypeInferrer{
 					expr:methodRefIsHeld: false;
 					expr:methodRefBoundArity: if({ seg == 'push' }, { 1 }, { 0 });
 					local [SemType] is qFnPs: if({ seg == 'push' }, { [prevSem:queueElem()] }, { [] });
-					return SemTypes:fnSig(ret: SemTypes:VOID, fnParams: qFnPs):toKey();
+					return SemTypes:fnSig(ret: SemTypes:VOID, fnParams: qFnPs);
 				}
 				tc:addError(line: tc:currentLine, msg: "Queue type '{{prevSem:toDisplayString()}}' has no field '{{seg}}'.");
-				return Primitive:ANY:value();
+				return SemTypes:ANY;
 			}
 			local Boolean is wasRO: prevSem:isReadOnly();
-			local String is lookupType: if({ wasRO }, { prevSem:unwrapReadOnly():toKey() }, { currType });
-			if { !tc:isSimpleEnumName(name: lookupType) } then {
-				currType: if({ heldAdmitted && pIdx == 2 }, {
-					tc:lookupHeldFieldType(className: lookupType, fieldName: seg)
+			local SemType is lookupSem: if({ wasRO }, { prevSem:unwrapReadOnly() }, { prevSem });
+			if { !tc:isSimpleEnumName(name: lookupSem:toKey()) } then {
+				currSem: if({ heldAdmitted && pIdx == 2 }, {
+					tc:lookupHeldFieldSem(className: lookupSem:toKey(), fieldName: seg)
 				}, {
-					tc:lookupFieldType(className: lookupType, fieldName: seg)
+					tc:lookupFieldSemType(recvSem: lookupSem, fieldName: seg)
 				});
-				if { currType != '' && wasRO } then {
-					currType: tc:deepReadOnlySem(st: tc:parseSemType(s: currType)):toKey();
+				if { !currSem:isEmpty() && wasRO } then {
+					currSem: tc:deepReadOnlySem(st: currSem);
 				}
-				if { currType == '' && !(heldAdmitted && pIdx == 2) } then {
+				if { currSem:isEmpty() && !(heldAdmitted && pIdx == 2) } then {
 					local String is pBase: prevSem:baseName();
 					if { pIdx == segs:length() && pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
 						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
@@ -390,7 +388,7 @@ Class is ExprTypeInferrer{
 							expected: expected
 						);
 						if { !mrSem:isEmpty() } then {
-							return mrSem:toKey();
+							return mrSem;
 						}
 					}
 					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
@@ -401,9 +399,9 @@ Class is ExprTypeInferrer{
 				}
 			}
 		}
-		if { currType != '' } then { return currType; }
-		if { segs:length() >= 2 && !heldAdmitted && rootType != '' && rootType != Primitive:ANY:value() } then {
-			local String is rBase: rootType:split(delimiter: ':'):get(index: 0);
+		if { !currSem:isEmpty() } then { return currSem; }
+		if { segs:length() >= 2 && !heldAdmitted && !rootSem:isEmpty() && !rootSem:isAny() } then {
+			local String is rBase: rootSem:rootName();
 			local String is seg1: segs:get(index: 1);
 			if { tc:isRegisteredClassName(name: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{rBase}}:{{seg1}}' is class-scoped: reach it through the class name, not an instance.");
@@ -494,7 +492,7 @@ Class is ExprTypeInferrer{
 		return res;
 	}
 
-	Function of String is inferCastExpr(Expression is inner, String is target, [Expression] is args){
+	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args){
 		local SemType is innerSem: inferExpressionType(expr: inner);
 		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { Primitive:ANY:value() });
 		local Boolean is isFormat: target == 'Hex' || target == 'Bin' || target == 'Oct';
@@ -505,34 +503,31 @@ Class is ExprTypeInferrer{
 			if { args:length() > 1 } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' accepts at most one width argument.");
 			}
-			if { src != 'Any' && src != 'String' && src != 'Str' && src != Primitive:INT:value() } then {
+			if { !innerSem:isEmpty() && !innerSem:isAny() && !innerSem:isStringLike() && innerSem:primitive() != Primitive:INT } then {
 				tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' requires an Int or String operand (got '{{src}}').");
 			}
-			return if({ src == 'String' || src == 'Str' }, { Primitive:INT:value() }, { 'String' });
+			return if({ innerSem:isStringLike() }, { SemTypes:INT }, { SemTypes:STRING });
 		}
+		local SemType is targetSem: tc:parseSemType(s: target);
 		if { tc:isSimpleEnumName(name: target) } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
-			return target;
+			return targetSem;
 		}
 		if { tc:castableMethod(srcType: src, target: target) != '' } then {
-			return target;
+			return targetSem;
 		}
-		if { tc:isPrimitive(t: target) && target != Primitive:ANY:value() } then {
+		if { targetSem:isPrimitive() && !targetSem:isAny() } then {
 			if { !tc:isCastable(src: src, target: target) } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{target}}'.");
 			}
-			return target;
+			return targetSem;
 		}
-		local String is castRoot: target;
-		local Int is castOf: castRoot:indexOf(search: ' of ', default: -1);
-		if { castOf > 0 } then {
-			castRoot: castRoot:substring(start: 0, end: castOf);
-		}
+		local String is castRoot: targetSem:baseName();
 		local Boolean is knownCastCls: tc:isRegisteredClassName(name: target)
-			|| tc:isRegisteredClassName(name: target:split(delimiter: ':'):get(index: 0))
+			|| tc:isRegisteredClassName(name: targetSem:rootName())
 			|| tc:isRegisteredClassName(name: castRoot);
 		if { knownCastCls } then {
-			local Boolean is related: src == Primitive:ANY:value()
+			local Boolean is related: innerSem:isAny()
 				|| tc:isSubclassOf(subName: src, baseName: target)
 				|| tc:isSubclassOf(subName: target, baseName: src)
 				|| tc:isSubclassOf(subName: src, baseName: castRoot)
@@ -540,13 +535,13 @@ Class is ExprTypeInferrer{
 			if { !related } then {
 				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to unrelated class '{{target}}'.");
 			}
-			return target;
+			return targetSem;
 		}
 		if { tc:strListHas(xs: tc:currentClassDef:typeParams, target: target) || tc:currentMethodTypeParams:has(key: target) } then {
-			return target;
+			return targetSem;
 		}
 		tc:addError(line: tc:currentLine, msg: "Unknown cast target '{{target}}'.");
-		return 'Any';
+		return SemTypes:ANY;
 	}
 
 	Function of SemType is inferUnaryExpr(String is op, Expression is operand){
@@ -575,7 +570,6 @@ Class is ExprTypeInferrer{
 		local Boolean is hasExpectedList: unExp:isList();
 		local SemType is elemSem: if({ hasExpectedList }, { unExp:elemType() }, { SemTypes:EMPTY });
 		local String is elemT: elemSem:toKey();
-		local Array of String is itemTypes: Array();
 		local [SemType] is itemSems: [];
 		times items:length() { (Int is ii)
 			local SemType is itemSem: inferExpressionType(expr: items:get(index: ii), expected: elemSem);
@@ -583,12 +577,11 @@ Class is ExprTypeInferrer{
 				tc:addError(line: tc:currentLine, msg: 'List elements cannot be void.');
 			} else {
 				if { !itemSem:isEmpty() && !itemSem:isAny() } then {
-					itemTypes:add(item: itemSem:toKey());
 					itemSems:push(item: itemSem);
 				}
 			}
 		}
-		local String is unifiedElemType: if({ hasExpectedList && elemSem:isUnion() }, { elemT }, { tc:unifyArrayElementTypes(elemTypes: itemTypes) });
+		local SemType is unifiedElemSem: if({ hasExpectedList && elemSem:isUnion() }, { elemSem }, { tc:unifyArrayElementTypes(elemTypes: itemSems) });
 		if { hasExpectedList } then {
 			if { !elemSem:isEmpty() && !elemSem:isAny() } then {
 				times itemSems:length() { (Int is isi)
@@ -602,13 +595,13 @@ Class is ExprTypeInferrer{
 					}
 				}
 			}
-			if { elemSem:isEmpty() && unifiedElemType != '' } then {
-				return SemTypes:listOf(elem: tc:parseSemType(s: unifiedElemType));
+			if { elemSem:isEmpty() && !unifiedElemSem:isEmpty() } then {
+				return SemTypes:listOf(elem: unifiedElemSem);
 			}
 			return expSem;
 		}
-		if { unifiedElemType != '' } then {
-			return SemTypes:listOf(elem: tc:parseSemType(s: unifiedElemType));
+		if { !unifiedElemSem:isEmpty() } then {
+			return SemTypes:listOf(elem: unifiedElemSem);
 		}
 		return SemTypes:named(name: 'List');
 	}
@@ -1089,13 +1082,13 @@ Class is ExprTypeInferrer{
 				resSem: inferIdentExpr(name: name, expr: expr, expected: expected);
 			},
 			Expression:Path: local Function([String] is segs){
-				resSem: tc:parseSemType(s: inferPathExpr(expr: expr, segs: segs, expected: expected));
+				resSem: inferPathExpr(expr: expr, segs: segs, expected: expected);
 			},
 			Expression:Binary: local Function(String is op, Expression is left, Expression is right){
 				resSem: inferBinaryExpr(op: op, left: left, right: right, expected: expected);
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-				resSem: tc:parseSemType(s: inferCastExpr(inner: inner, target: target, args: args));
+				resSem: inferCastExpr(inner: inner, target: target, args: args);
 			},
 			Expression:Unary: local Function(String is op, Expression is operand){
 				resSem: inferUnaryExpr(op: op, operand: operand);
@@ -1126,7 +1119,7 @@ Class is ExprTypeInferrer{
 							fieldSem: tc:semTypeFromAst(t: am:memberType);
 						}
 					}
-					if { !fieldSem:isEmpty() && !thc:isThreadSafeCaptureType(t: fieldSem:toKey()) } then {
+					if { !fieldSem:isEmpty() && !thc:isThreadSafeCaptureSem(st: fieldSem) } then {
 						tc:addError(
 							line: expr:line,
 							msg: "Anonymous class input '{{ia:name}}' of type '{{fieldSem:toDisplayString()}}' must be thread-safe (use '<<T>>', '>>T<<', '|Scalar|', or an immutable value)."
@@ -1170,8 +1163,7 @@ Class is ExprTypeInferrer{
 							call:target: buildTargetCtorExpr(expected: ctorExp);
 							call:name: 'init';
 							call:isBareCall: false;
-							local String is icRes: tc:inferCall(expr: expr, call: call, expected: ctorExp:toKey());
-							resSem: tc:parseSemType(s: icRes);
+							resSem: tc:inferCall(expr: expr, call: call, expected: ctorExp);
 							if { expected:isReadOnly() } then {
 								resSem: SemTypes:readOnlyOf(inner: resSem);
 							}
@@ -1181,8 +1173,7 @@ Class is ExprTypeInferrer{
 						}
 					}
 				} else {
-					local String is callRes: tc:inferCall(expr: expr, call: call, expected: expected:unwrapReadOnly():toKey());
-					resSem: tc:parseSemType(s: callRes);
+					resSem: tc:inferCall(expr: expr, call: call, expected: expected:unwrapReadOnly());
 					expr:setSemType(st: resSem);
 					tc:checkCallArguments(callExpr: expr);
 					stampedDirect: true;
@@ -1209,8 +1200,7 @@ Class is ExprTypeInferrer{
 			synthCall:isImplicitCtor: true;
 			local Expression is synthExpr: Expression:Call(call: synthCall);
 			synthExpr:setLine(line: expr:line);
-			local String is sRes: tc:inferCall(expr: synthExpr, call: synthCall, expected: expected:toKey());
-			local SemType is sSem: tc:parseSemType(s: sRes);
+			local SemType is sSem: tc:inferCall(expr: synthExpr, call: synthCall, expected: expected);
 			synthExpr:setSemType(st: sSem);
 			tc:checkCallArguments(callExpr: synthExpr);
 			expr:parenthesized: true;

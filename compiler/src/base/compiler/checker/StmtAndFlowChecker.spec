@@ -127,7 +127,7 @@ Class is StmtAndFlowChecker{
 						Expression:StringLit: local Function(String is s){ entryFn: s; }
 					] default {}
 					if { entryTarget == target } then {
-						local String is fnRet: tc:lookupMethodReturnType(className: srcType, methodName: entryFn);
+						local String is fnRet: tc:lookupMethodReturnSem(recvSem: SemTypes:named(name: srcType), methodName: entryFn):toKey();
 						if { fnRet != target } then {
 							tc:addError(line: tc:currentLine, msg: "Cast 'as {{target}}' maps to '{{entryFn}}', which returns '{{fnRet}}', not '{{target}}'.");
 						}
@@ -232,7 +232,7 @@ Class is StmtAndFlowChecker{
 							local Boolean is hReadOnly: tc:findHeldMember(className: hRoot, memberName: hName):name != '';
 							local Boolean is hHooked: false;
 							if { !hReadOnly && tc:findHeldMethod(className: hRoot, methodName: ContractMethod:RESOLVE_HELD:value()):name != '' } then {
-								hHooked: tc:lookupFieldType(className: hRoot, fieldName: hName) == ''
+								hHooked: tc:lookupFieldSemType(recvSem: SemTypes:named(name: hRoot), fieldName: hName):isEmpty()
 									&& tc:lookupAnyMember(className: hRoot, methodName: hName):kind != MemberKind:METHOD
 									&& tc:findHeldMethod(className: hRoot, methodName: hName):name == '';
 							}

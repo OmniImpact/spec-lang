@@ -568,11 +568,6 @@ Class is TypeChecker{
 		return :semTypeFromAst(t: t);
 	}
 
-	## Stamps the canonical [SemType] on [expr].
-	Function is stampExprType(Expression is expr, String is t){
-		expr:setSemType(st: :parseSemType(s: t));
-	}
-
 	## Right-to-left arity reconstruction of a flat type string directly into [SemType].
 	Function of SemType is rebuildSemType(Array of String is rawParts, Boolean is bareContainers){
 		local [SemType] is stack: [];
@@ -708,18 +703,6 @@ Class is TypeChecker{
 		return targetSem;
 	}
 
-	## Infers the grounded generic type ('Box:String', 'Pair:String:Int', 'SpecError:FileOpError')
-	## for a constructor call `C:init(...)` from contextual expectation and/or argument types,
-	## operating over structured [SemType] trees.
-	Function of String is inferGenericInitType(String is baseClassName, String is targetType, Member is initMem, CallData is call, String is expected){
-		return :inferGenericInitSem(
-			baseClassName: baseClassName,
-			targetSem: :parseSemType(s: targetType),
-			initMem: initMem,
-			call: call,
-			expSem: :parseSemType(s: expected)
-		):toKey();
-	}
 
 	local Function is collectUsingEntry(
 		[Expression] is segs,
@@ -1479,7 +1462,7 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):normalizeContainerType(t: t);
 	}
 
-	Function of String is unifyArrayElementTypes(Array of String is elemTypes){
+	Function of SemType is unifyArrayElementTypes([SemType] is elemTypes){
 		return TypeAssignability(tc: :):unifyArrayElementTypes(elemTypes: elemTypes);
 	}
 
@@ -1507,16 +1490,8 @@ Class is TypeChecker{
 		return TypeAssignability(tc: :):lookupFieldSemType(recvSem: recvSem, fieldName: fieldName);
 	}
 
-	Function of String is lookupFieldType(String is className, String is fieldName){
-		return TypeAssignability(tc: :):lookupFieldType(className: className, fieldName: fieldName);
-	}
-
 	Function of SemType is lookupMethodReturnSem(SemType is recvSem, String is methodName){
 		return TypeAssignability(tc: :):lookupMethodReturnSem(recvSem: recvSem, methodName: methodName);
-	}
-
-	Function of String is lookupMethodReturnType(String is className, String is methodName){
-		return TypeAssignability(tc: :):lookupMethodReturnType(className: className, methodName: methodName);
 	}
 
 	Function of Boolean is isNonEmptyMatchDefault(Expression is expr){
@@ -1633,10 +1608,6 @@ Class is TypeChecker{
 		return OverloadResolver(tc: :):selectedReturnSem(recvSem: recvSem, selected: selected, expr: expr);
 	}
 
-	Function of String is selectedReturnType(String is className, Member is selected, Expression is expr: Expression:Unknown){
-		return OverloadResolver(tc: :):selectedReturnType(className: className, selected: selected, expr: expr);
-	}
-
 	Function of Member is lookupOverloadedMember(String is className, String is methodName, Int is idx){
 		return OverloadResolver(tc: :):lookupOverloadedMember(className: className, methodName: methodName, idx: idx);
 	}
@@ -1721,8 +1692,8 @@ Class is TypeChecker{
 		AccessAndVisibilityChecker(tc: :):validateTypeAccess(t: t, line: line);
 	}
 
-	Function is bindContainerCallbackParams(String is targetType, String is method, Expression is expr){
-		ExprTypeInferrer(tc: :):bindContainerCallbackParams(targetType: targetType, method: method, expr: expr);
+	Function is bindContainerCallbackParams(SemType is targetSem, String is method, Expression is expr){
+		ExprTypeInferrer(tc: :):bindContainerCallbackParams(targetSem: targetSem, method: method, expr: expr);
 	}
 
 	Function of Boolean is isBindingDeclaration(ClassInfo is cls){
@@ -1733,7 +1704,7 @@ Class is TypeChecker{
 		return ExprTypeInferrer(tc: :):inferIdentExpr(name: name);
 	}
 
-	Function of String is inferPathExpr([String] is segs){
+	Function of SemType is inferPathExpr([String] is segs){
 		return ExprTypeInferrer(tc: :):inferPathExpr(segs: segs);
 	}
 
@@ -1745,7 +1716,7 @@ Class is TypeChecker{
 		return ExprTypeInferrer(tc: :):inferBinaryExpr(op: op, left: left, right: right, expected: expected);
 	}
 
-	Function of String is inferCastExpr(Expression is inner, String is target, [Expression] is args){
+	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args){
 		return ExprTypeInferrer(tc: :):inferCastExpr(inner: inner, target: target, args: args);
 	}
 
@@ -1809,11 +1780,11 @@ Class is TypeChecker{
 		ThreadingChecker(tc: :):checkSpawnTaskCaptures(call: call, argName: argName);
 	}
 
-	Function is checkThreadingCallRules(String is targetType, String is recvName, CallData is call, String is method){
-		ThreadingChecker(tc: :):checkThreadingCallRules(targetType: targetType, recvName: recvName, call: call, method: method);
+	Function is checkThreadingCallRules(SemType is targetSem, String is recvName, CallData is call, String is method){
+		ThreadingChecker(tc: :):checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
 	}
 
-	Function of String is inferParallelCall(CallData is call, String is method){
+	Function of SemType is inferParallelCall(CallData is call, String is method){
 		return ThreadingChecker(tc: :):inferParallelCall(call: call, method: method);
 	}
 
@@ -1982,34 +1953,34 @@ Class is TypeChecker{
 		CallTypeInferrer(tc: :):validateCallReceiverModel(recvName: recvName, call: call, targetIsPath: targetIsPath, targetPathSegs: targetPathSegs);
 	}
 
-	Function of String is inferMatchCall(Expression is expr, CallData is call, String is expected, Boolean is targetIsSelf){
+	Function of SemType is inferMatchCall(Expression is expr, CallData is call, SemType is expected, Boolean is targetIsSelf){
 		return CallTypeInferrer(tc: :):inferMatchCall(expr: expr, call: call, expected: expected, targetIsSelf: targetIsSelf);
 	}
 
-	Function of String is unifyValueBranchTypes(Expression is expr){
+	Function of SemType is unifyValueBranchTypes(Expression is expr){
 		return CallTypeInferrer(tc: :):unifyValueBranchTypes(expr: expr);
 	}
 
-	Function of String is inferBareScopeCall(Expression is expr, CallData is call, String is expected, String is provider){
+	Function of SemType is inferBareScopeCall(Expression is expr, CallData is call, SemType is expected, String is provider){
 		return CallTypeInferrer(tc: :):inferBareScopeCall(expr: expr, call: call, expected: expected, provider: provider);
 	}
 
-	Function of String is inferTryCall(Expression is expr, CallData is call, String is expected){
+	Function of SemType is inferTryCall(Expression is expr, CallData is call, SemType is expected){
 		return CallTypeInferrer(tc: :):inferTryCall(expr: expr, call: call, expected: expected);
 	}
 
-	Function of Boolean is isValueBranchCall(Expression is expr, Boolean is isBranchCall, String is expected){
+	Function of Boolean is isValueBranchCall(Expression is expr, Boolean is isBranchCall, SemType is expected){
 		return CallTypeInferrer(tc: :):isValueBranchCall(expr: expr, isBranchCall: isBranchCall, expected: expected);
 	}
 
-	Function of String is inferWhileLoopCall(Expression is expr, CallData is call, String is targetType, String is method){
-		return CallTypeInferrer(tc: :):inferWhileLoopCall(expr: expr, call: call, targetType: targetType, method: method);
+	Function of SemType is inferWhileLoopCall(Expression is expr, CallData is call, SemType is targetSem, String is method){
+		return CallTypeInferrer(tc: :):inferWhileLoopCall(expr: expr, call: call, targetSem: targetSem, method: method);
 	}
 
-	Function is inferCallArgs(CallData is call, String is targetType, String is method, String is expected, Boolean is isBranchCall, Boolean is isValueBranch){
+	Function is inferCallArgs(CallData is call, SemType is targetSem, String is method, SemType is expected, Boolean is isBranchCall, Boolean is isValueBranch){
 		CallTypeInferrer(tc: :):inferCallArgs(
 			call: call,
-			targetType: targetType,
+			targetSem: targetSem,
 			method: method,
 			expected: expected,
 			isBranchCall: isBranchCall,
@@ -2017,19 +1988,19 @@ Class is TypeChecker{
 		);
 	}
 
-	Function of String is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, String is expected){
+	Function of SemType is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, SemType is expected){
 		return CallTypeInferrer(tc: :):inferHeldCall(expr: expr, call: call, heldRoot: heldRoot, method: method, heldCallFn: heldCallFn, expected: expected);
 	}
 
-	Function of String is inferRegisteredClassCall(Expression is expr, CallData is call, String is targetType, String is method, Boolean is targetIsSelf){
-		return CallTypeInferrer(tc: :):inferRegisteredClassCall(expr: expr, call: call, targetType: targetType, method: method, targetIsSelf: targetIsSelf);
+	Function of SemType is inferRegisteredClassCall(Expression is expr, CallData is call, SemType is targetSem, String is method, Boolean is targetIsSelf){
+		return CallTypeInferrer(tc: :):inferRegisteredClassCall(expr: expr, call: call, targetSem: targetSem, method: method, targetIsSelf: targetIsSelf);
 	}
 
-	Function of String is inferCall(Expression is expr, CallData is call, String is expected: ''){
+	Function of SemType is inferCall(Expression is expr, CallData is call, SemType is expected: SemTypes:EMPTY){
 		return CallTypeInferrer(tc: :):inferCall(expr: expr, call: call, expected: expected);
 	}
 
-	Function of String is inferLazyCall(CallData is call, String is expected){
+	Function of SemType is inferLazyCall(CallData is call, SemType is expected){
 		return CallTypeInferrer(tc: :):inferLazyCall(call: call, expected: expected);
 	}
 
@@ -2121,8 +2092,8 @@ Class is TypeChecker{
 		return InheritanceChecker(tc: :):findHeldMethodOwner(className: className, methodName: methodName);
 	}
 
-	Function of String is lookupHeldFieldType(String is className, String is fieldName){
-		return InheritanceChecker(tc: :):lookupHeldFieldType(className: className, fieldName: fieldName);
+	Function of SemType is lookupHeldFieldSem(String is className, String is fieldName){
+		return InheritanceChecker(tc: :):lookupHeldFieldSem(className: className, fieldName: fieldName);
 	}
 
 	Function is checkMemberVisibility(String is ownerClass, Member is member, String is memberName){

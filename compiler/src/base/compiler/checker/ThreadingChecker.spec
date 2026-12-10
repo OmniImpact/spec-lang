@@ -77,10 +77,8 @@ Class is ThreadingChecker{
 		return found;
 	}
 
-	Function of Boolean is isThreadSafeCaptureType(String is t){
-		if { t == '' } then { return true; }
-		local SemType is st: tc:parseSemType(s: t);
-		if { st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
+	Function of Boolean is isThreadSafeCaptureSem(SemType is st){
+		if { st:isEmpty() || st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
 			return true;
 		}
 		local String is base: st:baseName();
@@ -102,7 +100,7 @@ Class is ThreadingChecker{
 			match st when [
 				SemType:Named: local Function([String] is _path, [SemType] is params){
 					times params:length() { (Int is pi)
-						if { !isThreadSafeCaptureType(t: params:get(index: pi):toKey()) } then {
+						if { !isThreadSafeCaptureSem(st: params:get(index: pi)) } then {
 							allSafe: false;
 						}
 					}
@@ -120,21 +118,26 @@ Class is ThreadingChecker{
 		return false;
 	}
 
+	Function of Boolean is isThreadSafeCaptureType(String is t){
+		if { t == '' } then { return true; }
+		return isThreadSafeCaptureSem(st: tc:parseSemType(s: t));
+	}
+
 	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
 		if { reported:has(key: '__self__') } then { return; }
-		if { isThreadSafeCaptureType(t: tc:currentClassName) } then { return; }
+		if { isThreadSafeCaptureSem(st: SemTypes:named(name: tc:currentClassName)) } then { return; }
 		reported:set(key: '__self__', value: true);
 		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
 	}
 
 	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
 		if { reported:has(key: varName) } then { return; }
-		local String is vType: tc:localVars:get(key: varName, default: SemType:Empty):toKey();
-		if { isThreadSafeCaptureType(t: vType) } then { return; }
+		local SemType is vSem: tc:localVars:get(key: varName, default: SemType:Empty);
+		if { isThreadSafeCaptureSem(st: vSem) } then { return; }
 		reported:set(key: varName, value: true);
 		tc:addError(
 			line: tc:currentLine,
-			msg: "Cannot capture mutable '{{varName}}' of type '{{tc:displayType(t: vType)}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
+			msg: "Cannot capture mutable '{{varName}}' of type '{{tc:displayType(t: vSem:toKey())}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
 		);
 	}
 
@@ -295,40 +298,41 @@ Class is ThreadingChecker{
 		}
 	}
 
-	Function is checkThreadingCallRules(String is targetType, String is recvName, CallData is call, String is method){
-		if { (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'init' && tc:currentClassName != 'ThreadScope' } then {
+	Function is checkThreadingCallRules(SemType is targetSem, String is recvName, CallData is call, String is method){
+		local String is targetBase: targetSem:baseName();
+		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && method == 'init' && tc:currentClassName != 'ThreadScope' } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot construct 'ThreadScope' directly with 'ThreadScope:init'; use 'ThreadScope:open(body: ...)' so all spawned threads are joined before scope exit.");
 		}
-		if { (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'open' } then {
+		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && method == 'open' } then {
 			checkThreadScopeOpenArgs(call: call);
 		}
-		if { (targetType == 'ThreadScope' || recvName == 'ThreadScope') && method == 'spawn' } then {
+		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && method == 'spawn' } then {
 			checkSpawnTaskCaptures(call: call, argName: 'task');
 		}
 		local Boolean is inThreadPkg: tc:isInThreadPackage();
-		local Boolean is isScopeInternal: (targetType == 'ThreadScope' || recvName == 'ThreadScope')
+		local Boolean is isScopeInternal: (targetBase == 'ThreadScope' || recvName == 'ThreadScope')
 			&& (method == 'joinAll' || method == 'destroy' || method == 'registerTask');
 		if { isScopeInternal && !inThreadPkg } then {
 			tc:addError(line: tc:currentLine, msg: "Method 'ThreadScope:{{method}}' is internal to 'base:sys:thread'; 'ThreadScope:open' joins all tasks automatically.");
 		}
-		local Boolean is isTaskInternal: (tc:parseSemType(s: targetType):baseName() == 'Task' || recvName == 'Task')
+		local Boolean is isTaskInternal: (targetBase == 'Task' || recvName == 'Task')
 			&& (method == 'init' || method == 'start' || method == 'markRunning' || method == 'complete'
 				|| method == 'completeVoid' || method == 'spawnInScope' || method == 'fail'
 				|| method == 'failAddr' || method == 'joinOnly' || method == 'destroy');
 		if { isTaskInternal && !inThreadPkg } then {
 			tc:addError(line: tc:currentLine, msg: "Method 'Task:{{method}}' is internal to 'base:sys:thread'; tasks must be spawned via 'scope:spawn(task: ...)' inside a 'ThreadScope:open' block.");
 		}
-		if { (targetType == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread') && (method == 'threadSpawn' || method == 'threadJoin') } then {
+		if { (targetBase == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread') && (method == 'threadSpawn' || method == 'threadJoin') } then {
 			if { !inThreadPkg } then {
 				tc:addError(line: tc:currentLine, msg: "Raw thread management ('Thread:{{method}}') is restricted to 'base:sys:thread'; all threads must be spawned inside a 'ThreadScope:open' block.");
 			}
 		}
 	}
 
-	Function of String is inferParallelCall(CallData is call, String is method){
+	Function of SemType is inferParallelCall(CallData is call, String is method){
 		if { method == 'sync' || method == 'syncWith' } then {
 			local Boolean is hasAction: false;
-			local String is actRetT: 'Void';
+			local SemType is actRetSem: SemTypes:VOID;
 			times call:args:length() { (Int is ai)
 				local NamedArg is arg: call:args:get(index: ai);
 				local String is aName: arg:name;
@@ -345,7 +349,7 @@ Class is ThreadingChecker{
 							tc:addError(line: tc:currentLine, msg: "Parallel:{{method}} 'action' argument must be a Function, found '{{aType}}'.");
 						} else {
 							if { aSem:hasFunctionReturn() } then {
-								actRetT: aSem:functionReturn():toKey();
+								actRetSem: aSem:functionReturn();
 							}
 						}
 					}
@@ -354,7 +358,7 @@ Class is ThreadingChecker{
 			if { !hasAction } then {
 				tc:addError(line: tc:currentLine, msg: "Parallel:{{method}} requires 'action' named argument.");
 			}
-			return actRetT;
+			return actRetSem;
 		}
 		local Boolean is hasScope: false;
 		local Boolean is hasWorker: false;
@@ -391,7 +395,7 @@ Class is ThreadingChecker{
 		if { !hasWorker } then {
 			tc:addError(line: tc:currentLine, msg: 'Parallel:run requires \'worker\' named argument.');
 		}
-		return Primitive:INT:value();
+		return SemTypes:INT;
 	}
 
 	## True when [t] is `ThreadScope` or embeds `ThreadScope` as a type argument.

@@ -34,15 +34,16 @@ Class is OverloadResolver{
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		local String is targetType: cd:target:getSemType():toKey();
-		if { targetType == tc:names:selfIdent() || targetType == '' } then {
+		local SemType is targetSem: cd:target:getSemType();
+		local String is targetType: targetSem:toKey();
+		if { targetType == tc:names:selfIdent() || targetSem:isEmpty() } then {
+			targetSem: SemTypes:named(name: tc:currentClassName);
 			targetType: tc:currentClassName;
 		}
-		if { targetType == '' || targetType == Primitive:ANY:value() || tc:isSimpleEnumName(name: targetType) } then {
+		if { targetType == '' || targetSem:isAny() || tc:isSimpleEnumName(name: targetType) } then {
 			return;
 		}
-		local Array of String is parts: targetType:split(delimiter: ':');
-		local String is baseClassName: parts:get(index: 0);
+		local String is baseClassName: targetSem:rootName();
 		if { baseClassName == '' || baseClassName == Primitive:ANY:value() || baseClassName == 'Loops' } then {
 			return;
 		}
@@ -77,7 +78,7 @@ Class is OverloadResolver{
 		local SemType is gSem: if({ (cd:name == 'init' || m:hasModifier(kw: Keyword:HELD)) && !callExpr:getSemType():isEmpty() }, {
 			callExpr:getSemType()
 		}, {
-			tc:parseSemType(s: targetType)
+			targetSem
 		});
 		local [SemType] is recvTypeArgs: gSem:allArgs();
 		local ClassInfo is recvClsInfo: tc:findClass(name: baseClassName);
@@ -971,9 +972,6 @@ Class is OverloadResolver{
 		return tc:substituteSemType(rawSem: rawSem, cls: ownerCls, typeArgs: recvSem:allArgs());
 	}
 
-	Function of String is selectedReturnType(String is className, Member is selected, Expression is expr: Expression:Unknown){
-		return selectedReturnSem(recvSem: tc:parseSemType(s: className), selected: selected, expr: expr):toKey();
-	}
 
 	## The stamped member for a call: the idx-th same-name METHOD member at
 	## the nearest declaring ancestor (idx below zero resolves as the
