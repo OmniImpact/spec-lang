@@ -1299,6 +1299,18 @@ Class is CallTypeInferrer{
 				}
 				'Void'
 			},
+			['tryPop', 'tryTake']: {
+				local SemType is cbExp: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [elemSem]);
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}(action:)' requires 1 argument.");
+				} else {
+					local SemType is fnSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: cbExp);
+					if { !tc:isAssignableSem(targetSem: cbExp, sourceSem: fnSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:{{method}}' expects '{{cbExp:toDisplayString()}}', found '{{fnSem:toDisplayString()}}'.");
+					}
+				}
+				Primitive:BOOLEAN:value()
+			},
 			'close': {
 				if { call:args:length() != 0 } then {
 					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:close()' takes no arguments.");

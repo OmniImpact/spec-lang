@@ -468,12 +468,35 @@ Class is GenericAstTransformer{
 			local Type is cInner: if({ conc:isReadOnly() && conc:params:length() >= 1 }, { conc:params:get(index: 0) }, { conc });
 			return extractBoundFromTypePair(pat: pat:params:get(index: 0), conc: cInner, tpName: tpName);
 		}
+		if { pat:isQueue() && pat:params:length() >= 1 && conc:isQueue() && conc:params:length() >= 1 } then {
+			return extractBoundFromTypePair(pat: pat:params:get(index: 0), conc: conc:params:get(index: 0), tpName: tpName);
+		}
+		if { conc:params:length() == 0 && pat:params:length() > 0 && gs:specClassArgsMap:has(key: conc:name) } then {
+			local [Type] is emptyT: [];
+			local [Type] is specArgs: gs:specClassArgsMap:get(key: conc:name, default: emptyT);
+			if { specArgs:length() == pat:params:length() } then {
+				local Int is si: 0;
+				while { si < pat:params:length() } {
+					local Type is sr: extractBoundFromTypePair(pat: pat:params:get(index: si), conc: specArgs:get(index: si), tpName: tpName);
+					if { sr:name != '' } then { return sr; }
+					si++;
+				}
+			}
+		}
 		if { pat:params:length() == conc:params:length() && pat:params:length() > 0 } then {
 			local Int is i: 0;
 			while { i < pat:params:length() } {
 				local Type is r: extractBoundFromTypePair(pat: pat:params:get(index: i), conc: conc:params:get(index: i), tpName: tpName);
 				if { r:name != '' } then { return r; }
 				i++;
+			}
+		}
+		if { pat:hasFnParams && conc:hasFnParams && pat:fnParams:length() == conc:fnParams:length() } then {
+			local Int is fi: 0;
+			while { fi < pat:fnParams:length() } {
+				local Type is fr: extractBoundFromTypePair(pat: pat:fnParams:get(index: fi), conc: conc:fnParams:get(index: fi), tpName: tpName);
+				if { fr:name != '' } then { return fr; }
+				fi++;
 			}
 		}
 		return Type(name: '');
@@ -771,19 +794,57 @@ Class is GenericAstTransformer{
 		}
 		if { gs:genericMethods:has(key: gmKey) } then {
 			local Member is gm: gs:genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
-			local String is tpName: gs:genericMethodTypeParam:get(key: gmKey, default: '');
-			local Type is boundType: inferGenericMethodArgType(gm: gm, tpName: tpName, nargs: nargs);
-			if { boundType:name == '' && !gmKey:endsWith(suffix: 'Typed') && gs:genericMethods:has(key: gmKey . 'Typed') } then {
+			local [String] is emptyTps: [];
+			local [String] is tpNames: gs:genericMethodTypeParams:get(key: gmKey, default: emptyTps);
+			local [Type] is boundTypes: [];
+			local Boolean is allBound: tpNames:length() > 0;
+			local Int is tpi: 0;
+			while { allBound && tpi < tpNames:length() } {
+				local Type is bt: inferGenericMethodArgType(gm: gm, tpName: tpNames:get(index: tpi), nargs: nargs);
+				if { bt:name == '' } then {
+					allBound: false;
+				} else {
+					boundTypes:push(item: bt);
+				}
+				tpi++;
+			}
+			if { !allBound && !gmKey:endsWith(suffix: 'Typed') && gs:genericMethods:has(key: gmKey . 'Typed') } then {
 				gmKey: gmKey . 'Typed';
 				gm: gs:genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
-				tpName: gs:genericMethodTypeParam:get(key: gmKey, default: '');
-				boundType: inferGenericMethodArgType(gm: gm, tpName: tpName, nargs: nargs);
+				tpNames: gs:genericMethodTypeParams:get(key: gmKey, default: emptyTps);
+				boundTypes: [];
+				allBound: tpNames:length() > 0;
+				tpi: 0;
+				while { allBound && tpi < tpNames:length() } {
+					local Type is bt2: inferGenericMethodArgType(gm: gm, tpName: tpNames:get(index: tpi), nargs: nargs);
+					if { bt2:name == '' } then {
+						allBound: false;
+					} else {
+						boundTypes:push(item: bt2);
+					}
+					tpi++;
+				}
 			}
-			if { boundType:name != '' && gs:isConcreteType(t: boundType, tplParams: tplParams) } then {
-				local Type is specBound: transformType(t: boundType);
-				callName: gs:ensureSpecializedMethod(ownerClassName: gmOwner, methodName: gm:name, argType: specBound);
+			local Boolean is allConcrete: allBound;
+			local [Type] is specBounds: [];
+			if { allConcrete } then {
+				local Int is ci: 0;
+				while { allConcrete && ci < boundTypes:length() } {
+					local Type is cb: boundTypes:get(index: ci);
+					if { !gs:isConcreteType(t: cb, tplParams: tplParams) } then {
+						allConcrete: false;
+					} else {
+						specBounds:push(item: transformType(t: cb));
+					}
+					ci++;
+				}
+			}
+			if { allConcrete && specBounds:length() == tpNames:length() } then {
+				callName: gs:ensureSpecializedMethod(ownerClassName: gmOwner, methodName: gm:name, argTypes: specBounds);
 				local Map of Type is retSubst: Map();
-				retSubst:set(key: tpName, value: specBound);
+				times tpNames:length() { (Int is ri)
+					retSubst:set(key: tpNames:get(index: ri), value: specBounds:get(index: ri));
+				}
 				local GenericAstTransformer is retTx: (
 					gs: gs, subst: retSubst, tplParams: tplParams, selfTemplateName: selfTemplateName, selfSpecName: selfSpecName
 				);

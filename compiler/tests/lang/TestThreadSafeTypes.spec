@@ -157,6 +157,46 @@ Class of SpecUnitTest is TestThreadSafeTypes{
 		Assert:areEqualInt(16, qSum);
 	}
 
+	Function is testQueueShorthandAndTryConsume(){
+		# 1. Shorthand initializer with initial ARC and scalar items
+		local >>String<< is sq: ('one', 'two');
+		Assert:areEqualInt(2, sq:length());
+		local Array of String is got: Array();
+		Assert:isTrue(sq:tryPop(action: local Function(String is s){ got:add(item: s); }));
+		Assert:isTrue(sq:tryPop(action: local Function(String is s){ got:add(item: s); }));
+		Assert:isFalse(sq:tryPop(action: local Function(String is s){ got:add(item: s); }));
+		Assert:areEqualInt(2, got:length());
+		Assert:areEqualString('one', got:get(index: 0));
+		Assert:areEqualString('two', got:get(index: 1));
+
+		# 2. Shorthand scalar queue + blocking tryTake across threads
+		local >>Int<< is iq: (10, 20);
+		local Int is sum: 0;
+		ThreadScope:open(body: local Function(ThreadScope is scope){
+			scope:spawn(task: local Function(){
+				iq:push(item: 30);
+				iq:close();
+			});
+			while { iq:tryTake(action: local Function(Int is n){ sum: sum + n; }) } {}
+		});
+		Assert:areEqualInt(60, sum);
+	}
+
+	Function is testMultiParamGenericMethods(){
+		local PairMapper is pm: ();
+		local <<Array of String>> is words: Array(['a', 'bb', 'ccc']);
+		local Array of Int is lens: pm:mapWithFn(
+			items: words,
+			fn: local Function of Int(Int is idx, <<String>> is s){
+				return idx * 10 + s:length();
+			}
+		);
+		Assert:areEqualInt(3, lens:length());
+		Assert:areEqualInt(1, lens:get(index: 0));
+		Assert:areEqualInt(12, lens:get(index: 1));
+		Assert:areEqualInt(23, lens:get(index: 2));
+	}
+
 	Function is testNegativeDiagnostics(){
 		Assert:compilerRejects(
 			source: '''
@@ -230,6 +270,27 @@ Class is Main {
 
 		Assert:compilerRejects(
 			source: '''
+Class is Mapper {
+	merge [[String]] is using: [['base', 'struct', Array]];
+	Function of Array of R is mapItems(Array of T is items, Function of R(T) is fn){
+		local Array of R is out: Array();
+		return out;
+	}
+}
+Class is Main {
+	merge [[String]] is using: [['base', 'struct', Array]];
+	replace Function is init(){
+		local Mapper is m: ();
+		local Array of String is xs: Array(['hi']);
+		local Array of Int is ys: m:mapItems(items: xs, fn: local Function of Int(Int is n){ return n; });
+	}
+}
+''',
+			expect: 'cannot assign'
+		);
+
+		Assert:compilerRejects(
+			source: '''
 Class is Main {
 	replace Function is init(){
 		local |Int| is n: 0;
@@ -252,5 +313,19 @@ Class is ConfigBox{
 
 	Function is bump(){
 		level++;
+	}
+}
+
+Class is PairMapper{
+	merge [[String]] is using: [
+		['base', 'struct', Array]
+	];
+
+	Function of Array of R is mapWithFn(<<Array of T>> is items, Function of R(Int, <<T>>) is fn){
+		local Array of R is out: Array();
+		times items:length() { (Int is i)
+			out:add(item: fn(i, items:get(index: i)));
+		}
+		return out;
 	}
 }

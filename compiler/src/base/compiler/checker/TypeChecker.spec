@@ -1558,7 +1558,7 @@ Class is TypeChecker{
 		ClassInfo is recvCls,
 		String is displayTarget,
 		Array of String is recvTypeArgs: Array(),
-		String is methodTypeParam: ''
+		[String] is methodTypeParams: []
 	){
 		OverloadResolver(tc: :):validateArgsAgainstSignature(
 			callExpr: callExpr,
@@ -1566,7 +1566,7 @@ Class is TypeChecker{
 			recvCls: recvCls,
 			displayTarget: displayTarget,
 			recvTypeArgs: recvTypeArgs,
-			methodTypeParam: methodTypeParam
+			methodTypeParams: methodTypeParams
 		);
 	}
 
@@ -1594,6 +1594,10 @@ Class is TypeChecker{
 
 	Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
 		OverloadResolver(tc: :):collectUnboundTypeIdents(t: t, cls: cls, out: out);
+	}
+
+	Function of [String] is detectMethodTypeParamsForMember(Member is m, ClassInfo is cls){
+		return OverloadResolver(tc: :):detectMethodTypeParamsForMember(m: m, cls: cls);
 	}
 
 	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){

@@ -652,11 +652,13 @@ Class is StmtAndFlowChecker{
 		tc:anonDepth: 0;
 		tc:currentMethodIsMerge: method:hasModifier(kw: Keyword:MERGE);
 		tc:currentMethodTypeParams: Map();
-		local String is mTp: tc:detectMethodTypeParamForMember(m: method, cls: tc:currentClassDef);
-		if { mTp != '' } then {
-			tc:currentMethodTypeParams:set(key: mTp, value: true);
+		local [String] is mTps: tc:detectMethodTypeParamsForMember(m: method, cls: tc:currentClassDef);
+		if { mTps:length() > 0 } then {
+			times mTps:length() { (Int is tpi)
+				tc:currentMethodTypeParams:set(key: mTps:get(index: tpi), value: true);
+			}
 			local String is gmKey: "{{tc:currentClassName}}:{{method:name}}";
-			tc:genericMethodTemplates:set(key: gmKey, value: mTp);
+			tc:genericMethodTemplates:set(key: gmKey, value: mTps:get(index: 0));
 			tc:genericMethodLines:set(key: gmKey, value: method:line);
 			tc:genericMethodFiles:set(key: gmKey, value: tc:currentSourceFile);
 		}

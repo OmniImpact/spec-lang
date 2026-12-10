@@ -196,6 +196,64 @@ Class is SyncQueue{
 		return batch:get(index: index);
 	}
 
+	## Non-blocking single-item ARC dequeue returning a 0- or 1-element batch for `tryPop`.
+	Function of Array of Any is popOneBatch(){
+		Thread:mutexLock(handle: mtx);
+		local Array of Any is out: Array();
+		if { head < buf:length() } then {
+			out:add(item: buf:get(index: head));
+			head++;
+			compactObjIfNeeded();
+		}
+		Thread:mutexUnlock(handle: mtx);
+		return out;
+	}
+
+	## Non-blocking single-item scalar dequeue returning a 0- or 1-element batch for `tryPop`.
+	Function of Array of Int is popOneBitsBatch(){
+		Thread:mutexLock(handle: mtx);
+		local Array of Int is out: Array();
+		if { head < bitsBuf:length() } then {
+			out:add(item: bitsBuf:get(index: head));
+			head++;
+			compactBitsIfNeeded();
+		}
+		Thread:mutexUnlock(handle: mtx);
+		return out;
+	}
+
+	## Blocking single-item ARC dequeue returning a 0- or 1-element batch for `tryTake`.
+	Function of Array of Any is takeOneBatch(){
+		Thread:mutexLock(handle: mtx);
+		while { head >= buf:length() && !closed } {
+			Thread:condWait(cond: cv, mutex: mtx);
+		}
+		local Array of Any is out: Array();
+		if { head < buf:length() } then {
+			out:add(item: buf:get(index: head));
+			head++;
+			compactObjIfNeeded();
+		}
+		Thread:mutexUnlock(handle: mtx);
+		return out;
+	}
+
+	## Blocking single-item scalar dequeue returning a 0- or 1-element batch for `tryTake`.
+	Function of Array of Int is takeOneBitsBatch(){
+		Thread:mutexLock(handle: mtx);
+		while { head >= bitsBuf:length() && !closed } {
+			Thread:condWait(cond: cv, mutex: mtx);
+		}
+		local Array of Int is out: Array();
+		if { head < bitsBuf:length() } then {
+			out:add(item: bitsBuf:get(index: head));
+			head++;
+			compactBitsIfNeeded();
+		}
+		Thread:mutexUnlock(handle: mtx);
+		return out;
+	}
+
 	local Function is compactObjIfNeeded(){
 		local Int is len: buf:length();
 		if { head >= len } then {

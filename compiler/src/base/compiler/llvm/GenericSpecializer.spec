@@ -32,12 +32,12 @@ Class is GenericSpecializer{
 	Array of String is pendingMangledNames: Array();
 
 	Map of Member is genericMethods: Map:init();
-	Map of String is genericMethodTypeParam: Map:init();
+	Map of [String] is genericMethodTypeParams: Map:init();
 	Map of ClassInfo is genericMethodOwners: Map:init();
 	Map of String is specMethodKeyToName: Map:init();
 	Array of String is pendingMethodOwners: Array();
 	Array of String is pendingMethodNames: Array();
-	[Type] is pendingMethodArgTypes: [];
+	[[Type]] is pendingMethodArgTypes: [];
 	Array of String is pendingMethodMangled: Array();
 	String is curOwnerClassName: '';
 	local Map of SemType is semTypeCache: Map:init();
@@ -319,16 +319,25 @@ Class is GenericSpecializer{
 		return mangled;
 	}
 
-	Function of String is ensureSpecializedMethod(String is ownerClassName, String is methodName, Type is argType){
-		local String is key: "{{ownerClassName}}:{{methodName}}:{{typeToResolvedStr(t: argType)}}";
+	Function of String is ensureSpecializedMethod(String is ownerClassName, String is methodName, [Type] is argTypes){
+		local Array of String is keyParts: Array([ownerClassName, methodName]);
+		local Array of String is symParts: Array();
+		local [Type] is clonedArgs: [];
+		times argTypes:length() { (Int is ai)
+			local Type is at: argTypes:get(index: ai);
+			keyParts:add(item: typeToResolvedStr(t: at));
+			symParts:add(item: typeToSymbolSegment(t: at));
+			clonedArgs:push(item: cloneType(t: at));
+		}
+		local String is key: keyParts:join(separator: ':');
 		if { specMethodKeyToName:has(key: key) } then {
 			return specMethodKeyToName:get(key: key, default: methodName);
 		}
-		local String is mangled: "{{methodName}}__{{typeToSymbolSegment(t: argType)}}";
+		local String is mangled: "{{methodName}}__{{symParts:join(separator: '_')}}";
 		specMethodKeyToName:set(key: key, value: mangled);
 		pendingMethodOwners:add(item: ownerClassName);
 		pendingMethodNames:add(item: methodName);
-		pendingMethodArgTypes:push(item: cloneType(t: argType));
+		pendingMethodArgTypes:push(item: clonedArgs);
 		pendingMethodMangled:add(item: mangled);
 		return mangled;
 	}
@@ -355,30 +364,32 @@ Class is GenericSpecializer{
 		}
 	}
 
-	local Function of String is detectMethodTypeParam(Member is m, ClassInfo is cls){
+	local Function of [String] is detectMethodTypeParams(Member is m, ClassInfo is cls){
+		local [String] is result: [];
 		local Map of Int is paramCounts: Map();
+		local [String] is order: [];
 		times m:params:length() { (Int is pi)
 			local Parameter is p: m:params:get(index: pi);
 			local Array of String is idents: Array();
 			:collectUnboundTypeIdents(t: p:paramType, cls: cls, out: idents);
 			times idents:length() { (Int is ii)
 				local String is id: idents:get(index: ii, default: '');
+				if { !paramCounts:has(key: id) } then { order:push(item: id); }
 				paramCounts:set(key: id, value: paramCounts:get(key: id, default: 0) + 1);
 			}
 		}
 		local Array of String is retIdents: Array();
 		:collectUnboundTypeIdents(t: m:memberType, cls: cls, out: retIdents);
-		local Array of String is pKeys: paramCounts:keys();
 		local Int is ki: 0;
-		while { ki < pKeys:length() } {
-			local String is id: pKeys:get(index: ki, default: '');
+		while { ki < order:length() } {
+			local String is id: order:get(index: ki);
 			local Int is cnt: paramCounts:get(key: id, default: 0);
 			if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
-				return id;
+				result:push(item: id);
 			}
 			ki++;
 		}
-		return '';
+		return result;
 	}
 
 	local Function is seedBuiltinClassNames(){
@@ -403,17 +414,17 @@ Class is GenericSpecializer{
 				times cls:members:length() { (Int is mi)
 					local Member is m: cls:members:get(index: mi);
 					if { m:kind == MemberKind:METHOD } then {
-						local String is mtp: detectMethodTypeParam(m: m, cls: cls);
-						if { mtp != '' } then {
+						local [String] is mtps: detectMethodTypeParams(m: m, cls: cls);
+						if { mtps:length() > 0 } then {
 							local String is gmKey: "{{cls:name}}:{{m:name}}";
 							genericMethods:set(key: gmKey, value: m);
-							genericMethodTypeParam:set(key: gmKey, value: mtp);
+							genericMethodTypeParams:set(key: gmKey, value: mtps);
 							genericMethodOwners:set(key: gmKey, value: cls);
 							local String is fullCls: cls:fullQualifiedName();
 							if { fullCls != cls:name } then {
 								local String is fullKey: "{{fullCls}}:{{m:name}}";
 								genericMethods:set(key: fullKey, value: m);
-								genericMethodTypeParam:set(key: fullKey, value: mtp);
+								genericMethodTypeParams:set(key: fullKey, value: mtps);
 								genericMethodOwners:set(key: fullKey, value: cls);
 							}
 						} else {
@@ -503,7 +514,7 @@ Class is GenericSpecializer{
 	local Function is instantiatePendingMethod(Int is mwi, Map of Boolean is emptyTpl){
 		local String is mOwner: pendingMethodOwners:get(index: mwi, default: '');
 		local String is mName: pendingMethodNames:get(index: mwi, default: '');
-		local Type is mArgType: pendingMethodArgTypes:get(index: mwi);
+		local [Type] is mArgTypes: pendingMethodArgTypes:get(index: mwi);
 		local String is mMangled: pendingMethodMangled:get(index: mwi, default: '');
 		local String is gmKey: "{{mOwner}}:{{mName}}";
 		local String is selfTplName: '';
@@ -530,11 +541,16 @@ Class is GenericSpecializer{
 			}
 		}
 		local Member is gm: genericMethods:get(key: gmKey, default: Member(kind: MemberKind:METHOD));
-		local String is tpName: genericMethodTypeParam:get(key: gmKey, default: '');
+		local [String] is emptyTps: [];
+		local [String] is tpNames: genericMethodTypeParams:get(key: gmKey, default: emptyTps);
 		if { gm:name != '' && ownerCls:name != '' } then {
 			curOwnerClassName: ownerCls:name;
 			curOwnerClass: ownerCls;
-			mSubst:set(key: tpName, value: mArgType);
+			local Int is tpi: 0;
+			while { tpi < tpNames:length() && tpi < mArgTypes:length() } {
+				mSubst:set(key: tpNames:get(index: tpi), value: mArgTypes:get(index: tpi));
+				tpi++;
+			}
 			local GenericAstTransformer is tx: (
 				gs: :,
 				subst: mSubst,
@@ -560,7 +576,7 @@ Class is GenericSpecializer{
 		pendingTypeArgs: [];
 		pendingMangledNames: Array();
 		genericMethods: Map();
-		genericMethodTypeParam: Map();
+		genericMethodTypeParams: Map();
 		genericMethodOwners: Map();
 		specMethodKeyToName: Map();
 		pendingMethodOwners: Array();

@@ -1143,8 +1143,12 @@ Class is ExprTypeInferrer{
 				if { call:isImplicitCtor } then {
 					wasImplicitCtor: true;
 					if { expected:isQueue() } then {
-						if { call:args:length() > 0 } then {
-							tc:addError(line: tc:currentLine, msg: "Queue shorthand initializer '()' takes no arguments.");
+						local SemType is qElemSem: expected:queueElem();
+						times call:args:length() { (Int is qai)
+							local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: qai):value, expected: qElemSem);
+							if { !tc:isAssignableSem(targetSem: qElemSem, sourceSem: argSem) } then {
+								tc:addError(line: tc:currentLine, msg: "Queue '>>{{qElemSem:toDisplayString()}}<<' initializer expects '{{qElemSem:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
+							}
 						}
 						call:target: Expression:Ident(name: 'SyncQueue');
 						call:name: 'init';

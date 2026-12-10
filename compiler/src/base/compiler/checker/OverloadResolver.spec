@@ -85,14 +85,14 @@ Class is OverloadResolver{
 			recvTypeArgs:add(item: gArgs:get(index: pti):toKey());
 		}
 		local ClassInfo is recvClsInfo: tc:findClass(name: baseClassName);
-		local String is mTp: detectMethodTypeParamForMember(m: m, cls: recvClsInfo);
+		local [String] is mTps: detectMethodTypeParamsForMember(m: m, cls: recvClsInfo);
 		validateArgsAgainstSignature(
 			callExpr: callExpr,
 			params: m:params,
 			recvCls: recvClsInfo,
 			displayTarget: sigDisplay,
 			recvTypeArgs: recvTypeArgs,
-			methodTypeParam: mTp
+			methodTypeParams: mTps
 		);
 		if { cd:name == 'init' && m:params:length() > 0 } then {
 			local Parameter is lastP: m:params:get(index: m:params:length() - 1);
@@ -145,7 +145,7 @@ Class is OverloadResolver{
 	## @param recvCls: The declaring class.
 	## @param displayTarget: The display spelling for diagnostics.
 	## @param recvTypeArgs: Concrete generic type arguments of the receiver.
-	## @param methodTypeParam: Method-level type parameter name ('' when none).
+	## @param methodTypeParams: Method-level type parameter names ([] when none).
 	Function is checkUnknownNamedArgs(CallData is cd, [Parameter] is params, String is displayTarget){
 		local Boolean is hasVarMap: false;
 		times params:length() { (Int is vpi)
@@ -242,7 +242,7 @@ Class is OverloadResolver{
 		ClassInfo is recvCls,
 		String is displayTarget,
 		Array of String is recvTypeArgs: Array(),
-		String is methodTypeParam: ''
+		[String] is methodTypeParams: []
 	){
 		local [NamedArg] is emptyArgs: [];
 		local CallData is cd: match(on: callExpr, when: [
@@ -290,10 +290,35 @@ Class is OverloadResolver{
 				}
 				pTF: tc:semTypeFromAst(t: p:paramType):substitute(subst: rSubst):toKey();
 			}
-			local Boolean is isMethodGenericParam: methodTypeParam != '' && typeContainsParam(t: p:paramType, tp: methodTypeParam);
+			local Boolean is isMethodGenericParam: false;
+			if { methodTypeParams:length() > 0 } then {
+				local Int is mtpi: 0;
+				while { !isMethodGenericParam && mtpi < methodTypeParams:length() } {
+					if { typeContainsParam(t: p:paramType, tp: methodTypeParams:get(index: mtpi)) } then {
+						isMethodGenericParam: true;
+					}
+					mtpi++;
+				}
+			}
 			local Boolean is isExternalGeneric: recvTypeArgs:length() == 0 && recvCls:name != tc:currentClassName
 				&& tc:strListHas(xs: recvTypeParams, target: pTF);
 			local Boolean is isUngroundedExternalGeneric: isMethodGenericParam || isExternalGeneric;
+			if { isMethodGenericParam && methodTypeParams:length() > 0 } then {
+				local Map of SemType is mBindings: unifyMethodTypeParams(params: params, cd: cd, methodTypeParams: methodTypeParams);
+				local SemType is subP: tc:semTypeFromAst(t: p:paramType):substitute(subst: mBindings);
+				local Boolean is stillUnbound: false;
+				local Int is ui: 0;
+				while { !stillUnbound && ui < methodTypeParams:length() } {
+					if { typeContainsParam(t: subP:toAstType(), tp: methodTypeParams:get(index: ui)) } then {
+						stillUnbound: true;
+					}
+					ui++;
+				}
+				if { !stillUnbound } then {
+					pTF: subP:toKey();
+					isUngroundedExternalGeneric: isExternalGeneric;
+				}
+			}
 			if { pTF != Primitive:ANY:value() && pTF != '' && !isUngroundedExternalGeneric } then {
 				validateFixedParamArg(cd: cd, p: p, pIdx: pIdx, pTF: pTF, recvCls: recvCls, displayTarget: displayTarget);
 			}
@@ -736,32 +761,82 @@ Class is OverloadResolver{
 		return found;
 	}
 
-	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){
+	local Function of Map of SemType is unifyMethodTypeParams([Parameter] is params, CallData is cd, [String] is methodTypeParams){
+		local Map of Boolean is mTpSet: Map();
+		times methodTypeParams:length() { (Int is ti)
+			mTpSet:set(key: methodTypeParams:get(index: ti), value: true);
+		}
+		local Map of SemType is mBindings: Map();
+		times params:length() { (Int is posIdx)
+			local Parameter is p: params:get(index: posIdx);
+			local Expression is bound: Expression:Unknown;
+			local Boolean is found: false;
+			if { p:name != '' } then {
+				local Int is ai: 0;
+				while { !found && ai < cd:args:length() } {
+					local NamedArg is a: cd:args:get(index: ai);
+					if { a:name == p:name } then {
+						bound: a:value;
+						found: true;
+					}
+					ai++;
+				}
+			}
+			if { !found && posIdx < cd:args:length() } then {
+				local NamedArg is pa: cd:args:get(index: posIdx);
+				if { pa:name == '' } then {
+					bound: pa:value;
+					found: true;
+				}
+			}
+			if { found && !bound:getSemType():isEmpty() } then {
+				local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
+				local Boolean is unified: pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings);
+				if { !unified && bound:getSemType():isNamed() } then {
+					local ClassInfo is bCls: tc:findClass(name: bound:getSemType():baseName());
+					times bCls:baseTypeNodes:length() { (Int is bni)
+						if { !unified } then {
+							local SemType is bNodeSem: tc:semTypeFromAst(t: bCls:baseTypeNodes:get(index: bni));
+							unified: pSem:unify(concrete: bNodeSem, typeParams: mTpSet, bindings: mBindings);
+						}
+					}
+				}
+			}
+		}
+		return mBindings;
+	}
+
+	Function of [String] is detectMethodTypeParamsForMember(Member is m, ClassInfo is cls){
+		local [String] is result: [];
 		if { m:name == '' || m:kind != MemberKind:METHOD } then {
-			return '';
+			return result;
 		}
 		local Map of Int is paramCounts: Map();
+		local [String] is order: [];
 		times m:params:length() { (Int is mpi)
 			local Parameter is p: m:params:get(index: mpi);
 			local Array of String is idents: Array();
 			collectUnboundTypeIdents(t: p:paramType, cls: cls, out: idents);
 			idents:each(action: local Function(String is id){
+				if { !paramCounts:has(key: id) } then { order:push(item: id); }
 				paramCounts:set(key: id, value: paramCounts:get(key: id, default: 0) + 1);
 			});
 		}
 		local Array of String is retIdents: Array();
 		collectUnboundTypeIdents(t: m:memberType, cls: cls, out: retIdents);
-		local String is foundTp: '';
-		local Array of String is pKeys: paramCounts:keys();
-		pKeys:each(action: local Function(String is id){
-			if { foundTp == '' } then {
-				local Int is cnt: paramCounts:get(key: id, default: 0);
-				if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
-					foundTp: id;
-				}
+		times order:length() { (Int is oi)
+			local String is id: order:get(index: oi);
+			local Int is cnt: paramCounts:get(key: id, default: 0);
+			if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
+				result:push(item: id);
 			}
-		});
-		return foundTp;
+		}
+		return result;
+	}
+
+	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){
+		local [String] is tps: detectMethodTypeParamsForMember(m: m, cls: cls);
+		return if({ tps:length() > 0 }, { tps:get(index: 0) }, { '' });
 	}
 
 	Function of Boolean is isMethodTypeParam(
@@ -774,7 +849,8 @@ Class is OverloadResolver{
 			return false;
 		}
 		if { m:name != '' } then {
-			return detectMethodTypeParamForMember(m: m, cls: effCls) == tp;
+			local [String] is tps: detectMethodTypeParamsForMember(m: m, cls: effCls);
+			return tc:strListHas(xs: tps, target: tp);
 		}
 		return tc:currentMethodTypeParams:has(key: tp);
 	}
@@ -884,56 +960,18 @@ Class is OverloadResolver{
 		local String is ownerName: if({ ownerAcc:length() > 0 }, { ownerAcc:get(index: 0) }, { baseName });
 		local ClassInfo is ownerCls: tc:findClass(name: ownerName);
 		local String is rawT: tc:formatTypeString(t: selected:memberType);
-		local String is mTp: detectMethodTypeParamForMember(m: selected, cls: ownerCls);
+		local [String] is mTps: detectMethodTypeParamsForMember(m: selected, cls: ownerCls);
 		local [NamedArg] is emptyArgs: [];
 		local CallData is cd: match(on: expr, when: [
 			Expression:Call: local Function of CallData(CallData is call){ return call; },
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
-		if { cd:args:length() > 0 && rawT != '' && mTp != '' } then {
-			times selected:params:length() { (Int is posIdx)
-				local Parameter is p: selected:params:get(index: posIdx);
-				local Expression is bound: Expression:Unknown;
-				local Boolean is found: false;
-				if { p:name != '' } then {
-					local Int is ai: 0;
-					while { !found && ai < cd:args:length() } {
-						local NamedArg is a: cd:args:get(index: ai);
-						if { a:name == p:name } then {
-							bound: a:value;
-							found: true;
-						}
-						ai++;
-					}
-				}
-				if { !found && posIdx < cd:args:length() } then {
-					local NamedArg is pa: cd:args:get(index: posIdx);
-					if { pa:name == '' } then {
-						bound: pa:value;
-						found: true;
-					}
-				}
-				if { found && !bound:getSemType():isEmpty() } then {
-					local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
-					local Map of Boolean is mTpSet: Map();
-					mTpSet:set(key: mTp, value: true);
-					local Map of SemType is mBindings: Map();
-					local Boolean is unified: pSem:unify(concrete: bound:getSemType(), typeParams: mTpSet, bindings: mBindings);
-					if { !unified && bound:getSemType():isNamed() } then {
-						local ClassInfo is bCls: tc:findClass(name: bound:getSemType():baseName());
-						times bCls:baseTypeNodes:length() { (Int is bni)
-							if { !unified } then {
-								local SemType is bNodeSem: tc:semTypeFromAst(t: bCls:baseTypeNodes:get(index: bni));
-								unified: pSem:unify(concrete: bNodeSem, typeParams: mTpSet, bindings: mBindings);
-							}
-						}
-					}
-					if { unified && mBindings:has(key: mTp) } then {
-						tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
-						local SemType is rawSem: tc:parseSemType(s: rawT);
-						rawT: rawSem:substitute(subst: mBindings):toKey();
-					}
-				}
+		if { cd:args:length() > 0 && rawT != '' && mTps:length() > 0 } then {
+			local Map of SemType is mBindings: unifyMethodTypeParams(params: selected:params, cd: cd, methodTypeParams: mTps);
+			if { mBindings:keys():length() > 0 } then {
+				tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
+				local SemType is rawSem: tc:parseSemType(s: rawT);
+				rawT: rawSem:substitute(subst: mBindings):toKey();
 			}
 		}
 		if { group:length() <= 1 || ownerAcc:length() == 0 } then {
