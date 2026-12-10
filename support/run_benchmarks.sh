@@ -178,13 +178,11 @@ for lang in order:
 PYEOF
 }
 
-# Standard single-threaded suite runner (build once, then stripe RUNS rounds).
-# run_st_suite KEY PREFIX JAVA_CLASS SPEC_FILE UNIT COMP_N INT_N C_EXTRA_FLAGS
-run_st_suite() {
-	local key="$1" pfx="$2" jcls="$3" specfile="$4" unit="$5" comp_n="$6" int_n="$7" cflags="$8"
-	local csv="$OUT/results_${pfx}.csv"
-	: > "$csv"
-
+# Build helper for single-threaded suites.
+# build_st_suite KEY PREFIX SPEC_FILE C_EXTRA_FLAGS
+build_st_suite() {
+	local key="$1" pfx="$2" specfile="$3" cflags="$4"
+	: > "$OUT/results_${pfx}.csv"
 	echo ""
 	echo "== Building $key =="
 	have gcc && measure_step "${pfx}_c" gcc -O2 "$BENCH/${pfx}.c" -o "$OUT/${pfx}_c" $cflags | tee -a "$BUILDS"
@@ -202,43 +200,34 @@ run_st_suite() {
 	if [ -x "$ROOT/bin/spec" ]; then
 		measure_step "${pfx}_spec" "$ROOT/bin/spec" --release --quiet -i "$BENCH/${specfile}" -o "$OUT/${pfx}_spec" | tee -a "$BUILDS"
 	fi
-
-	echo ""
-	echo "== Running $key (striped across $RUNS rounds) =="
-	local r
-	for ((r = 1; r <= RUNS; r++)); do
-		echo "-- Round $r/$RUNS --"
-		[ -x "$OUT/${pfx}_c" ] && run_one "$csv" "$r" c 1 "$comp_n" "$OUT/${pfx}_c" "$comp_n"
-		[ -x "$OUT/${pfx}_cpp" ] && run_one "$csv" "$r" cpp 1 "$comp_n" "$OUT/${pfx}_cpp" "$comp_n"
-		[ -x "$OUT/${pfx}_rs" ] && run_one "$csv" "$r" rust 1 "$comp_n" "$OUT/${pfx}_rs" "$comp_n"
-		[ -x "$OUT/${pfx}_go" ] && run_one "$csv" "$r" go 1 "$comp_n" "$OUT/${pfx}_go" "$comp_n"
-		if have java && [ -n "$JAVAC" ]; then
-			run_one "$csv" "$r" java 1 "$comp_n" java -cp "$OUT/classes" "$jcls" "$comp_n"
-		fi
-		[ -f "$OUT/${pfx}_kt.jar" ] && run_one "$csv" "$r" kotlin 1 "$comp_n" java -jar "$OUT/${pfx}_kt.jar" "$comp_n"
-		if have node; then
-			local node_n="$comp_n"
-			[ "$pfx" = "cp" ] && node_n="$int_n"
-			run_one "$csv" "$r" node 1 "$node_n" node "$BENCH/${pfx}.js" "$node_n"
-		fi
-		have python3 && run_one "$csv" "$r" python 1 "$int_n" python3 "$BENCH/${pfx}.py" "$int_n"
-		have ruby && run_one "$csv" "$r" ruby 1 "$int_n" ruby "$BENCH/${pfx}.rb" "$int_n"
-		[ -x "$OUT/${pfx}_spec" ] && run_one "$csv" "$r" spec 1 "$comp_n" "$OUT/${pfx}_spec" "$comp_n"
-	done
-
-	print_medians "$csv" "$key" "$unit" 0
 }
 
-echo "== Spec cross-language benchmark runner (striped) =="
-echo "   runs per config: $RUNS   parallel fan-out: $PAR threads   suite: $SUITE"
-echo "   output: $OUT"
+# One striped round for a single-threaded suite.
+# run_st_round ROUND KEY PREFIX JAVA_CLASS COMP_N INT_N
+run_st_round() {
+	local r="$1" key="$2" pfx="$3" jcls="$4" comp_n="$5" int_n="$6"
+	local csv="$OUT/results_${pfx}.csv"
+	echo "  -- $key (round $r/$RUNS) --"
+	[ -x "$OUT/${pfx}_c" ] && run_one "$csv" "$r" c 1 "$comp_n" "$OUT/${pfx}_c" "$comp_n"
+	[ -x "$OUT/${pfx}_cpp" ] && run_one "$csv" "$r" cpp 1 "$comp_n" "$OUT/${pfx}_cpp" "$comp_n"
+	[ -x "$OUT/${pfx}_rs" ] && run_one "$csv" "$r" rust 1 "$comp_n" "$OUT/${pfx}_rs" "$comp_n"
+	[ -x "$OUT/${pfx}_go" ] && run_one "$csv" "$r" go 1 "$comp_n" "$OUT/${pfx}_go" "$comp_n"
+	if have java && [ -n "$JAVAC" ]; then
+		run_one "$csv" "$r" java 1 "$comp_n" java -cp "$OUT/classes" "$jcls" "$comp_n"
+	fi
+	[ -f "$OUT/${pfx}_kt.jar" ] && run_one "$csv" "$r" kotlin 1 "$comp_n" java -jar "$OUT/${pfx}_kt.jar" "$comp_n"
+	if have node; then
+		local node_n="$comp_n"
+		[ "$pfx" = "cp" ] && node_n="$int_n"
+		run_one "$csv" "$r" node 1 "$node_n" node "$BENCH/${pfx}.js" "$node_n"
+	fi
+	have python3 && run_one "$csv" "$r" python 1 "$int_n" python3 "$BENCH/${pfx}.py" "$int_n"
+	have ruby && run_one "$csv" "$r" ruby 1 "$int_n" ruby "$BENCH/${pfx}.rb" "$int_n"
+	[ -x "$OUT/${pfx}_spec" ] && run_one "$csv" "$r" spec 1 "$comp_n" "$OUT/${pfx}_spec" "$comp_n"
+}
 
-# =============================================================================
-# Suite 1: mc_pi (1T & PAR threads, striped)
-# =============================================================================
-if want_suite mc_pi; then
-	RESULTS="$OUT/results.csv"
-	: > "$RESULTS"
+build_mc_pi() {
+	: > "$OUT/results.csv"
 	echo ""
 	echo "== Building mc_pi =="
 	have gcc && measure_step c gcc -O2 "$BENCH/mc_pi.c" -o "$OUT/mc_pi_c" -pthread -lm | tee -a "$BUILDS"
@@ -257,38 +246,32 @@ if want_suite mc_pi; then
 	if [ -x "$ROOT/bin/spec" ]; then
 		measure_step spec "$ROOT/bin/spec" --release --quiet -i "$BENCH/McPi.spec" -o "$OUT/spec_pi" | tee -a "$BUILDS"
 	fi
+}
 
-	echo ""
-	echo "== Running mc_pi (striped across $RUNS rounds) =="
-	for ((r = 1; r <= RUNS; r++)); do
-		echo "-- Round $r/$RUNS --"
-		[ -x "$OUT/mc_pi_c" ] && { run_one "$RESULTS" "$r" c 1 "$P_COMP" "$OUT/mc_pi_c" 1 "$P_COMP"; run_one "$RESULTS" "$r" c "$PAR" "$P_COMP" "$OUT/mc_pi_c" "$PAR" "$P_COMP"; }
-		[ -x "$OUT/mc_pi_c32" ] && run_one "$RESULTS" "$r" c32 1 "$P_COMP" "$OUT/mc_pi_c32" 1 "$P_COMP"
-		[ -x "$OUT/mc_pi_cpp" ] && { run_one "$RESULTS" "$r" cpp 1 "$P_COMP" "$OUT/mc_pi_cpp" 1 "$P_COMP"; run_one "$RESULTS" "$r" cpp "$PAR" "$P_COMP" "$OUT/mc_pi_cpp" "$PAR" "$P_COMP"; }
-		[ -x "$OUT/mc_pi_rs" ] && { run_one "$RESULTS" "$r" rust 1 "$P_COMP" "$OUT/mc_pi_rs" 1 "$P_COMP"; run_one "$RESULTS" "$r" rust "$PAR" "$P_COMP" "$OUT/mc_pi_rs" "$PAR" "$P_COMP"; }
-		[ -x "$OUT/mc_pi_go" ] && { run_one "$RESULTS" "$r" go 1 "$P_COMP" "$OUT/mc_pi_go" 1 "$P_COMP"; run_one "$RESULTS" "$r" go "$PAR" "$P_COMP" "$OUT/mc_pi_go" "$PAR" "$P_COMP"; }
-		if have java && [ -n "$JAVAC" ]; then
-			run_one "$RESULTS" "$r" java 1 "$P_COMP" java -cp "$OUT/classes" McPi 1 "$P_COMP"
-			run_one "$RESULTS" "$r" java "$PAR" "$P_COMP" java -cp "$OUT/classes" McPi "$PAR" "$P_COMP"
-		fi
-		[ -f "$OUT/mc_pi_kt.jar" ] && { run_one "$RESULTS" "$r" kotlin 1 "$P_COMP" java -jar "$OUT/mc_pi_kt.jar" 1 "$P_COMP"; run_one "$RESULTS" "$r" kotlin "$PAR" "$P_COMP" java -jar "$OUT/mc_pi_kt.jar" "$PAR" "$P_COMP"; }
-		have node && { run_one "$RESULTS" "$r" node 1 "$P_COMP" node "$BENCH/mc_pi.js" 1 "$P_COMP"; run_one "$RESULTS" "$r" node "$PAR" "$P_COMP" node "$BENCH/mc_pi.js" "$PAR" "$P_COMP"; }
-		if have python3; then
-			run_one "$RESULTS" "$r" python 1 "$P_INT" python3 "$BENCH/mc_pi.py" 1 "$P_INT"
-			run_one "$RESULTS" "$r" python-jit 1 "$P_INT" env PYTHON_JIT=1 python3 "$BENCH/mc_pi.py" 1 "$P_INT"
-		fi
-		have ruby && run_one "$RESULTS" "$r" ruby 1 "$P_INT" ruby "$BENCH/mc_pi.rb" 1 "$P_INT"
-		[ -x "$OUT/spec_pi" ] && { run_one "$RESULTS" "$r" spec 1 "$P_COMP" "$OUT/spec_pi" 1 "$P_COMP"; run_one "$RESULTS" "$r" spec "$PAR" "$P_COMP" "$OUT/spec_pi" "$PAR" "$P_COMP"; }
-	done
-	print_medians "$RESULTS" "mc_pi" "pts/s" 1
-fi
+run_mc_pi_round() {
+	local r="$1" csv="$OUT/results.csv"
+	echo "  -- mc_pi (round $r/$RUNS) --"
+	[ -x "$OUT/mc_pi_c" ] && { run_one "$csv" "$r" c 1 "$P_COMP" "$OUT/mc_pi_c" 1 "$P_COMP"; run_one "$csv" "$r" c "$PAR" "$P_COMP" "$OUT/mc_pi_c" "$PAR" "$P_COMP"; }
+	[ -x "$OUT/mc_pi_c32" ] && run_one "$csv" "$r" c32 1 "$P_COMP" "$OUT/mc_pi_c32" 1 "$P_COMP"
+	[ -x "$OUT/mc_pi_cpp" ] && { run_one "$csv" "$r" cpp 1 "$P_COMP" "$OUT/mc_pi_cpp" 1 "$P_COMP"; run_one "$csv" "$r" cpp "$PAR" "$P_COMP" "$OUT/mc_pi_cpp" "$PAR" "$P_COMP"; }
+	[ -x "$OUT/mc_pi_rs" ] && { run_one "$csv" "$r" rust 1 "$P_COMP" "$OUT/mc_pi_rs" 1 "$P_COMP"; run_one "$csv" "$r" rust "$PAR" "$P_COMP" "$OUT/mc_pi_rs" "$PAR" "$P_COMP"; }
+	[ -x "$OUT/mc_pi_go" ] && { run_one "$csv" "$r" go 1 "$P_COMP" "$OUT/mc_pi_go" 1 "$P_COMP"; run_one "$csv" "$r" go "$PAR" "$P_COMP" "$OUT/mc_pi_go" "$PAR" "$P_COMP"; }
+	if have java && [ -n "$JAVAC" ]; then
+		run_one "$csv" "$r" java 1 "$P_COMP" java -cp "$OUT/classes" McPi 1 "$P_COMP"
+		run_one "$csv" "$r" java "$PAR" "$P_COMP" java -cp "$OUT/classes" McPi "$PAR" "$P_COMP"
+	fi
+	[ -f "$OUT/mc_pi_kt.jar" ] && { run_one "$csv" "$r" kotlin 1 "$P_COMP" java -jar "$OUT/mc_pi_kt.jar" 1 "$P_COMP"; run_one "$csv" "$r" kotlin "$PAR" "$P_COMP" java -jar "$OUT/mc_pi_kt.jar" "$PAR" "$P_COMP"; }
+	have node && { run_one "$csv" "$r" node 1 "$P_COMP" node "$BENCH/mc_pi.js" 1 "$P_COMP"; run_one "$csv" "$r" node "$PAR" "$P_COMP" node "$BENCH/mc_pi.js" "$PAR" "$P_COMP"; }
+	if have python3; then
+		run_one "$csv" "$r" python 1 "$P_INT" python3 "$BENCH/mc_pi.py" 1 "$P_INT"
+		run_one "$csv" "$r" python-jit 1 "$P_INT" env PYTHON_JIT=1 python3 "$BENCH/mc_pi.py" 1 "$P_INT"
+	fi
+	have ruby && run_one "$csv" "$r" ruby 1 "$P_INT" ruby "$BENCH/mc_pi.rb" 1 "$P_INT"
+	[ -x "$OUT/spec_pi" ] && { run_one "$csv" "$r" spec 1 "$P_COMP" "$OUT/spec_pi" 1 "$P_COMP"; run_one "$csv" "$r" spec "$PAR" "$P_COMP" "$OUT/spec_pi" "$PAR" "$P_COMP"; }
+}
 
-# =============================================================================
-# Suite 2: binary_trees (1T & PAR threads, striped)
-# =============================================================================
-if want_suite binary_trees; then
-	RESULTS_BT="$OUT/results_bt.csv"
-	: > "$RESULTS_BT"
+build_binary_trees() {
+	: > "$OUT/results_bt.csv"
 	echo ""
 	echo "== Building binary_trees =="
 	have gcc && measure_step bt_c gcc -O2 "$BENCH/bt.c" -o "$OUT/bt_c" -pthread | tee -a "$BUILDS"
@@ -306,37 +289,77 @@ if want_suite binary_trees; then
 	if [ -x "$ROOT/bin/spec" ]; then
 		measure_step bt_spec "$ROOT/bin/spec" --release --quiet -i "$BENCH/BinaryTrees.spec" -o "$OUT/bt_spec" | tee -a "$BUILDS"
 	fi
+}
 
+run_binary_trees_round() {
+	local r="$1" csv="$OUT/results_bt.csv"
+	echo "  -- binary_trees (round $r/$RUNS) --"
+	[ -x "$OUT/bt_c" ] && { run_one "$csv" "$r" c 1 "$BT_DEPTH_COMP" "$OUT/bt_c" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" c "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_c" "$PAR" "$BT_DEPTH_COMP"; }
+	[ -x "$OUT/bt_cpp" ] && { run_one "$csv" "$r" cpp 1 "$BT_DEPTH_COMP" "$OUT/bt_cpp" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" cpp "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_cpp" "$PAR" "$BT_DEPTH_COMP"; }
+	[ -x "$OUT/bt_rs" ] && { run_one "$csv" "$r" rust 1 "$BT_DEPTH_COMP" "$OUT/bt_rs" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" rust "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_rs" "$PAR" "$BT_DEPTH_COMP"; }
+	[ -x "$OUT/bt_go" ] && { run_one "$csv" "$r" go 1 "$BT_DEPTH_COMP" "$OUT/bt_go" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" go "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_go" "$PAR" "$BT_DEPTH_COMP"; }
+	if have java && [ -n "$JAVAC" ]; then
+		run_one "$csv" "$r" java 1 "$BT_DEPTH_COMP" java -cp "$OUT/classes" BinaryTrees 1 "$BT_DEPTH_COMP"
+		run_one "$csv" "$r" java "$PAR" "$BT_DEPTH_COMP" java -cp "$OUT/classes" BinaryTrees "$PAR" "$BT_DEPTH_COMP"
+	fi
+	[ -f "$OUT/bt_kt.jar" ] && { run_one "$csv" "$r" kotlin 1 "$BT_DEPTH_COMP" java -jar "$OUT/bt_kt.jar" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" kotlin "$PAR" "$BT_DEPTH_COMP" java -jar "$OUT/bt_kt.jar" "$PAR" "$BT_DEPTH_COMP"; }
+	have node && { run_one "$csv" "$r" node 1 "$BT_DEPTH_COMP" node "$BENCH/bt.js" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" node "$PAR" "$BT_DEPTH_COMP" node "$BENCH/bt.js" "$PAR" "$BT_DEPTH_COMP"; }
+	have python3 && run_one "$csv" "$r" python 1 "$BT_DEPTH_INT" python3 "$BENCH/bt.py" 1 "$BT_DEPTH_INT"
+	have ruby && run_one "$csv" "$r" ruby 1 "$BT_DEPTH_INT" ruby "$BENCH/bt.rb" 1 "$BT_DEPTH_INT"
+	[ -x "$OUT/bt_spec" ] && { run_one "$csv" "$r" spec 1 "$BT_DEPTH_COMP" "$OUT/bt_spec" 1 "$BT_DEPTH_COMP"; run_one "$csv" "$r" spec "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_spec" "$PAR" "$BT_DEPTH_COMP"; }
+}
+
+echo "== Spec cross-language benchmark runner (build-all, then globally striped) =="
+echo "   runs per config: $RUNS   parallel fan-out: $PAR threads   suite: $SUITE"
+echo "   output: $OUT"
+
+# =============================================================================
+# Phase 1: Compile all requested suites upfront
+# =============================================================================
+echo ""
+echo "=================================================="
+echo " Phase 1: Building all benchmarks"
+echo "=================================================="
+want_suite mc_pi         && build_mc_pi
+want_suite binary_trees  && build_binary_trees
+want_suite word_freq     && build_st_suite word_freq     wf WordFreq.spec     ""
+want_suite poly_dispatch && build_st_suite poly_dispatch pd PolyDispatch.spec ""
+want_suite channel_pipe  && build_st_suite channel_pipe  cp ChannelPipe.spec  "-pthread"
+want_suite sort_array    && build_st_suite sort_array    sa SortArray.spec    ""
+want_suite nbody         && build_st_suite nbody         nb NBody.spec        "-lm"
+want_suite closure_pipe  && build_st_suite closure_pipe  cl ClosurePipe.spec  ""
+
+# =============================================================================
+# Phase 2: Globally striped execution (Round 1..RUNS across all suites & langs)
+# =============================================================================
+echo ""
+echo "=================================================="
+echo " Phase 2: Running all benchmarks (striped across $RUNS rounds)"
+echo "=================================================="
+for ((r = 1; r <= RUNS; r++)); do
 	echo ""
-	echo "== Running binary_trees (striped across $RUNS rounds) =="
-	for ((r = 1; r <= RUNS; r++)); do
-		echo "-- Round $r/$RUNS --"
-		[ -x "$OUT/bt_c" ] && { run_one "$RESULTS_BT" "$r" c 1 "$BT_DEPTH_COMP" "$OUT/bt_c" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" c "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_c" "$PAR" "$BT_DEPTH_COMP"; }
-		[ -x "$OUT/bt_cpp" ] && { run_one "$RESULTS_BT" "$r" cpp 1 "$BT_DEPTH_COMP" "$OUT/bt_cpp" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" cpp "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_cpp" "$PAR" "$BT_DEPTH_COMP"; }
-		[ -x "$OUT/bt_rs" ] && { run_one "$RESULTS_BT" "$r" rust 1 "$BT_DEPTH_COMP" "$OUT/bt_rs" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" rust "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_rs" "$PAR" "$BT_DEPTH_COMP"; }
-		[ -x "$OUT/bt_go" ] && { run_one "$RESULTS_BT" "$r" go 1 "$BT_DEPTH_COMP" "$OUT/bt_go" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" go "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_go" "$PAR" "$BT_DEPTH_COMP"; }
-		if have java && [ -n "$JAVAC" ]; then
-			run_one "$RESULTS_BT" "$r" java 1 "$BT_DEPTH_COMP" java -cp "$OUT/classes" BinaryTrees 1 "$BT_DEPTH_COMP"
-			run_one "$RESULTS_BT" "$r" java "$PAR" "$BT_DEPTH_COMP" java -cp "$OUT/classes" BinaryTrees "$PAR" "$BT_DEPTH_COMP"
-		fi
-		[ -f "$OUT/bt_kt.jar" ] && { run_one "$RESULTS_BT" "$r" kotlin 1 "$BT_DEPTH_COMP" java -jar "$OUT/bt_kt.jar" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" kotlin "$PAR" "$BT_DEPTH_COMP" java -jar "$OUT/bt_kt.jar" "$PAR" "$BT_DEPTH_COMP"; }
-		have node && { run_one "$RESULTS_BT" "$r" node 1 "$BT_DEPTH_COMP" node "$BENCH/bt.js" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" node "$PAR" "$BT_DEPTH_COMP" node "$BENCH/bt.js" "$PAR" "$BT_DEPTH_COMP"; }
-		have python3 && run_one "$RESULTS_BT" "$r" python 1 "$BT_DEPTH_INT" python3 "$BENCH/bt.py" 1 "$BT_DEPTH_INT"
-		have ruby && run_one "$RESULTS_BT" "$r" ruby 1 "$BT_DEPTH_INT" ruby "$BENCH/bt.rb" 1 "$BT_DEPTH_INT"
-		[ -x "$OUT/bt_spec" ] && { run_one "$RESULTS_BT" "$r" spec 1 "$BT_DEPTH_COMP" "$OUT/bt_spec" 1 "$BT_DEPTH_COMP"; run_one "$RESULTS_BT" "$r" spec "$PAR" "$BT_DEPTH_COMP" "$OUT/bt_spec" "$PAR" "$BT_DEPTH_COMP"; }
-	done
-	print_medians "$RESULTS_BT" "binary_trees" "nodes/s" 1
-fi
+	echo "== Global Round $r/$RUNS =="
+	want_suite mc_pi         && run_mc_pi_round "$r"
+	want_suite binary_trees  && run_binary_trees_round "$r"
+	want_suite word_freq     && run_st_round "$r" word_freq     wf WordFreq     "$WF_COMP" "$WF_INT"
+	want_suite poly_dispatch && run_st_round "$r" poly_dispatch pd PolyDispatch "$PD_COMP" "$PD_INT"
+	want_suite channel_pipe  && run_st_round "$r" channel_pipe  cp ChannelPipe  "$CP_COMP" "$CP_INT"
+	want_suite sort_array    && run_st_round "$r" sort_array    sa SortArray    "$SA_COMP" "$SA_INT"
+	want_suite nbody         && run_st_round "$r" nbody         nb NBody        "$NB_COMP" "$NB_INT"
+	want_suite closure_pipe  && run_st_round "$r" closure_pipe  cl ClosurePipe  "$CL_COMP" "$CL_INT"
+done
 
 # =============================================================================
-# Suites 3–8: word_freq, poly_dispatch, channel_pipe, sort_array, nbody, closure_pipe
+# Phase 3: Summary medians & build timings
 # =============================================================================
-want_suite word_freq     && run_st_suite word_freq     wf WordFreq     WordFreq.spec     "lines/s" "$WF_COMP" "$WF_INT" ""
-want_suite poly_dispatch && run_st_suite poly_dispatch pd PolyDispatch PolyDispatch.spec "calls/s" "$PD_COMP" "$PD_INT" ""
-want_suite channel_pipe  && run_st_suite channel_pipe  cp ChannelPipe  ChannelPipe.spec  "msgs/s"  "$CP_COMP" "$CP_INT" "-pthread"
-want_suite sort_array    && run_st_suite sort_array    sa SortArray    SortArray.spec    "items/s" "$SA_COMP" "$SA_INT" ""
-want_suite nbody         && run_st_suite nbody         nb NBody        NBody.spec        "steps/s" "$NB_COMP" "$NB_INT" "-lm"
-want_suite closure_pipe  && run_st_suite closure_pipe  cl ClosurePipe  ClosurePipe.spec  "items/s" "$CL_COMP" "$CL_INT" ""
+want_suite mc_pi         && print_medians "$OUT/results.csv"    "mc_pi"         "pts/s"   1
+want_suite binary_trees  && print_medians "$OUT/results_bt.csv" "binary_trees"  "nodes/s" 1
+want_suite word_freq     && print_medians "$OUT/results_wf.csv" "word_freq"     "lines/s" 0
+want_suite poly_dispatch && print_medians "$OUT/results_pd.csv" "poly_dispatch" "calls/s" 0
+want_suite channel_pipe  && print_medians "$OUT/results_cp.csv" "channel_pipe"  "msgs/s"  0
+want_suite sort_array    && print_medians "$OUT/results_sa.csv" "sort_array"    "items/s" 0
+want_suite nbody         && print_medians "$OUT/results_nb.csv" "nbody"         "steps/s" 0
+want_suite closure_pipe  && print_medians "$OUT/results_cl.csv" "closure_pipe"  "items/s" 0
 
 echo ""
 echo "== Build summary (wall s | cpu s | peak RSS KB) =="
