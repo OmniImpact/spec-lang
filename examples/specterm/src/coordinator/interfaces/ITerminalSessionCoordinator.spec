@@ -1,27 +1,18 @@
 #! Package specterm:coordinator:interfaces
-#! Cohesive CIMV interface hoisted into [TerminalView] and [TermTab].
+#! Cohesive CIMV interface hoisted into [TermTab] extending [ITerminalSession].
 
-Interface is ITerminalSessionCoordinator{
+Interface of ITerminalSession is ITerminalSessionCoordinator{
 	replace [String] is namespace: ['specterm', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
-		['specterm', 'model', [TerminalBuffer, TerminalPalette]]
+		['base', 'wardrobe', 'terminal', ITerminalSession]
 	];
-
-	## Returns the active [TerminalBuffer] holding screen and scrollback cells.
-	Function of TerminalBuffer is getBuffer();
-
-	## Returns the active [TerminalPalette].
-	Function of TerminalPalette is getPalette();
 
 	## Returns the active Suit [Theme].
 	Function of Theme is getTheme();
-
-	## Returns the current terminal font size in points.
-	Function of Float is getFontPt();
 
 	## Returns the current UI scale multiplier.
 	Function of Float is getUiScale();
@@ -51,12 +42,6 @@ Interface is ITerminalSessionCoordinator{
 
 	## Drains queued PTY output chunks into the buffer on the UI thread; returns `true` if updated.
 	Function of Boolean is poll();
-
-	## Sends keyboard input [text] to the PTY and snaps viewport to live bottom.
-	Function is sendInput(String is text);
-
-	## Resizes both the terminal buffer and underlying PTY.
-	Function is resize(Int is cols, Int is rows);
 
 	## Stops the reader thread and closes the PTY.
 	Function is shutdown();

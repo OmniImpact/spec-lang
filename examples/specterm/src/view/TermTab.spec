@@ -7,8 +7,8 @@ Class is TermTab{
 
 	merge [[String]] is using: [
 		['base', 'scrap', ScrollView],
-		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
-		['specterm', 'view', TerminalView]
+		['base', 'wardrobe', 'terminal', TerminalView],
+		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
 
 	String is title: '';
@@ -29,7 +29,7 @@ Class is TermTab{
 		:title: title;
 		:coord: coord;
 		view: TerminalView(
-			coord: coord,
+			session: coord,
 			onFontDelta: onFontDelta,
 			onFontReset: onFontReset,
 			onUserInput: onUserInput

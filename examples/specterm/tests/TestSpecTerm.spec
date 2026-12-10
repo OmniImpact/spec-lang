@@ -13,11 +13,11 @@ Class of SpecUnitTest is TestSpecTerm{
 		['base', 'scrap', [ScrollView, TabBar]],
 		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod, SuitCanvas]],
 		['base', 'suit', 'layout', [Align, Column, Constraints, Node, Rect, Size, ZStack]],
-		['specterm', 'model', [AnsiParser, TerminalBuffer, TerminalCell, TerminalPalette]],
+		['base', 'wardrobe', 'terminal', [AnsiParser, TerminalBuffer, TerminalCell, TerminalPalette, TerminalView]],
 		['specterm', 'util', [TermIcons, TermSettingsStore, TermStrings]],
-		['specterm', 'coordinator', TerminalSessionCoordinator],
-		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
-		['specterm', 'view', [TerminalView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
+		['specterm', 'coordinator', [SpecTermCoordinator, TerminalSessionCoordinator]],
+		['specterm', 'coordinator', 'interfaces', [ISpecTermCoordinator, ITerminalSessionCoordinator]],
+		['specterm', 'view', [TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
 	];
 
 	replace [Str] is testGroup: ['examples', 'specterm'];
@@ -102,7 +102,7 @@ Class of SpecUnitTest is TestSpecTerm{
 		Assert:isFalse(vm:isStopping());
 		Assert:isFalse(vm:isExited());
 		vm:parser:feed(chunk: "Welcome to SpecTerm\r\n> ", buf: iface:getBuffer());
-		local TerminalView is tv: (coord: iface);
+		local TerminalView is tv: (session: iface);
 		Assert:isTrue(tv:accessibleRole() == AccessibleRole:TEXT_AREA);
 		tv:viewportH: 400;
 		local Size is sz: tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 400));
@@ -244,7 +244,7 @@ Class of SpecUnitTest is TestSpecTerm{
 	## Verifies ScrollView integration: full content height, touchpad scrolling, and snap-to-bottom.
 	Function is testTerminalViewScrollViewAndTouchpad(){
 		local TerminalSessionCoordinator is vm: ();
-		local TerminalView is tv: (coord: vm);
+		local TerminalView is tv: (session: vm);
 		tv:viewportH: 300;
 		local ScrollView is sv: (
 			child: tv,
@@ -286,7 +286,7 @@ Class of SpecUnitTest is TestSpecTerm{
 	## Verifies Ctrl control-code forwarding (e.g. Ctrl+C, Ctrl+Q) and SGR mouse reporting for TUI apps.
 	Function is testCtrlSequencesAndSgrMouseReporting(){
 		local TerminalSessionCoordinator is vm: ();
-		local TerminalView is tv: (coord: vm);
+		local TerminalView is tv: (session: vm);
 		tv:viewportH: 300;
 		tv:measure(c: Constraints(minW: 0, maxW: 640, minH: 0, maxH: 300));
 		tv:arrange(bounds: Rect(x: 0, y: 0, width: 640, height: 300));
@@ -437,5 +437,30 @@ Class of SpecUnitTest is TestSpecTerm{
 		coord1:buffer:moveCursor(row: 1, col: 5);
 		Assert:isTrue(tab1:view:onEvent(ev: InputEvent:TextChar(codepoint: 89, mods: 0)));
 		Assert:areEqualString('Y', tab1:view:lastSentInput);
+	}
+
+	## Verifies SpecTermCoordinator tab lifecycle: add, select, rename, reorder, and close.
+	Function is testSpecTermCoordinatorTabLifecycle(){
+		local TabBar is tb: (closable: true, draggable: true);
+		local ZStack is host: ();
+		local TermStatusBar is sb: TermStatusBar:build(onToggleScrollLock: {}, onToggleInsertMode: {});
+		local SpecTermCoordinator is coord: (tabBar: tb, termHost: host, statusBar: sb);
+		local ISpecTermCoordinator is iface: coord;
+
+		coord:addShellTab();
+		coord:addShellTab();
+		Assert:areEqualInt(2, iface:tabCount());
+		Assert:areEqualInt(1, iface:activeTabIndex());
+
+		iface:renameTab(idx: 1, nextTitle: 'Logs');
+		Assert:areEqualString('Logs', iface:tabTitle(idx: 1));
+
+		iface:reorderTab(fromIdx: 1, toIdx: 0);
+		Assert:areEqualString('Logs', iface:tabTitle(idx: 0));
+		Assert:areEqualInt(0, iface:activeTabIndex());
+
+		Assert:isFalse(iface:closeTab(idx: 1));
+		Assert:areEqualInt(1, iface:tabCount());
+		Assert:isTrue(iface:closeTab(idx: 0));
 	}
 }

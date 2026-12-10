@@ -9,7 +9,7 @@ Class is TermStatusBar{
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', Node],
 		['base', 'scrap', [Bar, Button]],
-		['specterm', 'model', TerminalBuffer],
+		['base', 'wardrobe', 'terminal', TerminalBuffer],
 		['specterm', 'util', TermStrings]
 	];
 

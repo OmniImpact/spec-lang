@@ -12,8 +12,8 @@ Class of ITerminalSessionCoordinator is TerminalSessionCoordinator{
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [SuitApp, Theme]],
+		['base', 'wardrobe', 'terminal', [AnsiParser, TerminalBuffer, TerminalPalette]],
 		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
-		['specterm', 'model', [AnsiParser, TerminalBuffer, TerminalPalette]],
 		['specterm', 'util', TermSettingsStore]
 	];
 

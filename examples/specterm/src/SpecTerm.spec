@@ -1,6 +1,7 @@
 #! Package specterm
-#! SpecTerm composition root — tabbed interactive terminal emulator built with Suit,
-#! standalone [TabBar], [ScrollView], [Bar], [MenuContext], [Popover], and [base:sys:Pty].
+#! SpecTerm CIMV composition root — wires [SpecTermCoordinator] with Suit views
+#! ([TabBar], [TermMenuBar], [TermStatusBar], [TermRenamePopover], [TermAboutDialogView])
+#! and hosts [base:wardrobe:terminal:TerminalView] sessions inside a [SuitApp].
 
 Class is SpecTerm{
 	replace [String] is namespace: ['specterm'];
@@ -10,151 +11,32 @@ Class is SpecTerm{
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', SuitApp],
+		['base', 'suit', [SuitApp, Theme]],
 		['base', 'suit', 'layout', [Align, Column, Node, ZStack]],
 		['base', 'scrap', [Dialog, MenuContext, MenuEntry, TabBar]],
-		['specterm', 'util', [TermIcons, TermSettingsStore, TermStrings]],
-		['specterm', 'coordinator', TerminalSessionCoordinator],
-		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator],
-		['specterm', 'view', [TermAboutDialogView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
+		['specterm', 'util', [TermIcons, TermStrings]],
+		['specterm', 'coordinator', SpecTermCoordinator],
+		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
+		['specterm', 'view', [TermAboutDialogView, TermMenuBar, TermRenamePopover, TermStatusBar]]
 	];
 
 	held Int is DEFAULT_WIDTH: 920;
 	held Int is DEFAULT_HEIGHT: 580;
 
-	local Array of TermTab is tabs: Array();
-	local Int is nextTabNum: 1;
-	local Int is selectedIdx: 0;
-	local TabBar is tabBar: (closable: true, draggable: true);
-	local ZStack is termHost: ();
-	local MenuContext is ctxMenu: ();
-
-	local Function of Int is activeTabIndex(){
-		if { selectedIdx < 0 || selectedIdx >= tabs:length() } then { return 0; }
-		return selectedIdx;
-	}
-
-	local Function is unfocusAllTabs(){
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):view:setFocused(next: false);
-		}
-	}
-
-	local Function is focusActiveTab(){
-		local Int is sel: activeTabIndex();
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):view:setFocused(next: i == sel);
-		}
-	}
-
-	local Function is syncStatusBar(TermStatusBar is statusBar){
-		if { tabs:length() > 0 } then {
-			local TermTab is cur: tabs:get(index: activeTabIndex());
-			statusBar:updateFrom(buf: cur:coord:getBuffer(), scrollLocked: cur:scrollLocked, overwriteMode: cur:overwriteMode);
-		}
-	}
-
-	local Function is applyFontAllTabs(Float is pt, TermStatusBar is statusBar, SuitApp is app){
-		times tabs:length() { (Int is i)
-			local TermTab is t: tabs:get(index: i);
-			t:coord:applyFontPt(pt: pt);
-			t:syncViewportAndScrollBottom();
-		}
-		syncStatusBar(statusBar: statusBar);
-		app:requestUiRedraw();
-	}
-
-	local Function is refreshTabsUi(Int is nextSel, TermStatusBar is statusBar){
-		local Int is sel: nextSel;
-		if { sel >= tabs:length() } then { sel: tabs:length() - 1; }
-		if { sel < 0 } then { sel: 0; }
-		selectedIdx: sel;
-
-		local Array of String is titles: Array();
-		local Array of Node is hostNodes: Array();
-		termHost:clearChildren();
-		times tabs:length() { (Int is i)
-			local TermTab is t: tabs:get(index: i);
-			titles:add(item: t:title);
-			t:scroll:visible: i == sel;
-			t:scroll:setParent(parent: termHost as Node);
-			t:scroll:setScale(scale: termHost:activeScale);
-			hostNodes:add(item: t:scroll as Node);
-		}
-		termHost:children: hostNodes;
-		tabBar:tabs: titles;
-		tabBar:setSelectedIndex(idx: sel);
-		tabBar:markLayoutDirty();
-		termHost:markLayoutDirty();
-		if { tabs:length() > 0 } then {
-			local TermTab is first: tabs:get(index: 0);
-			tabBar:applyTheme(theme: first:coord:getTheme());
-			termHost:applyTheme(theme: first:coord:getTheme());
-		}
-		focusActiveTab();
-		syncStatusBar(statusBar: statusBar);
-	}
-
-	local Function is spawnShellTab(Boolean is startNow, ThreadScope is scope, SuitApp is app, TermStatusBar is statusBar){
-		local ITerminalSessionCoordinator is tabCoord: TerminalSessionCoordinator();
-		local String is tabTitle: "{{TermStrings:TAB_SHELL_PREFIX}}{{nextTabNum}}";
-		nextTabNum: nextTabNum + 1;
-
-		local TermTab is tab: (
-			title: tabTitle,
-			coord: tabCoord,
-			onFontDelta: local Function(Float is delta){
-				applyFontAllTabs(pt: tabCoord:getFontPt() + delta, statusBar: statusBar, app: app);
-			},
-			onFontReset: local Function(){
-				applyFontAllTabs(pt: TermSettingsStore:DEFAULT_FONT_PT, statusBar: statusBar, app: app);
-			},
-			onUserInput: local Function(){
-				if { tabs:length() > 0 } then {
-					tabs:get(index: activeTabIndex()):handleUserInput();
-				}
-				app:requestUiRedraw();
-			}
-		);
-		tabs:add(item: tab);
-		refreshTabsUi(nextSel: tabs:length() - 1, statusBar: statusBar);
-		if { startNow } then {
-			tab:coord:start(scope: scope, app: app);
-			tab:syncViewportAndScrollBottom();
-			app:requestUiRedraw();
-		}
-	}
-
-	local Function is wireTabBar(SuitApp is app, TermStatusBar is statusBar, TermRenamePopover is renamePopover){
-		tabBar:onSelect: local Function(Int is idx){
-			if { idx >= 0 && idx < tabs:length() } then {
-				refreshTabsUi(nextSel: idx, statusBar: statusBar);
-				tabs:get(index: activeTabIndex()):syncViewportAndScrollBottom();
-				app:requestUiRedraw();
-			}
+	local Function is wireTabBar(
+		TabBar is tabBar,
+		ISpecTermCoordinator is coord,
+		TermRenamePopover is renamePopover,
+		SuitApp is app
+	){
+		tabBar:onSelect: local Function(Int is idx){ coord:selectTab(idx: idx); };
+		tabBar:onReorder: local Function(Int is fromIdx, Int is toIdx){ coord:reorderTab(fromIdx: fromIdx, toIdx: toIdx); };
+		tabBar:onCloseTab: local Function(Int is idx){
+			if { coord:closeTab(idx: idx) } then { app:stop(); }
 		};
-
-		tabBar:onReorder: local Function(Int is fromIdx, Int is toIdx){
-			if { fromIdx >= 0 && fromIdx < tabs:length() && toIdx >= 0 && toIdx < tabs:length() && fromIdx != toIdx } then {
-				local TermTab is mv: tabs:get(index: fromIdx);
-				if { fromIdx < toIdx } then {
-					range fromIdx toIdx { (Int is k)
-						tabs:set(index: k, item: tabs:get(index: k + 1));
-					}
-				} else {
-					downto fromIdx (toIdx + 1) { (Int is k)
-						tabs:set(index: k, item: tabs:get(index: k - 1));
-					}
-				}
-				tabs:set(index: toIdx, item: mv);
-				refreshTabsUi(nextSel: tabBar:selectedIndex, statusBar: statusBar);
-				app:requestUiRedraw();
-			}
-		};
-
 		tabBar:onRightClickTab: local Function(Int is idx, Int is x, Int is y){
-			if { idx >= 0 && idx < tabs:length() } then {
-				local String is curTitle: tabs:get(index: idx):title;
+			local String is curTitle: coord:tabTitle(idx: idx);
+			if { curTitle != '' } then {
 				MenuContext:openShared(
 					x: x,
 					y: y,
@@ -162,7 +44,7 @@ Class is SpecTerm{
 						MenuEntry(
 							label: TermStrings:MENU_RENAME_TAB,
 							onSelect: {
-								unfocusAllTabs();
+								coord:unfocusAllTabs();
 								renamePopover:openForTab(idx: idx, currentTitle: curTitle);
 								app:requestUiRedraw();
 							}
@@ -172,81 +54,6 @@ Class is SpecTerm{
 				app:requestUiRedraw();
 			}
 		};
-
-		tabBar:onCloseTab: local Function(Int is idx){
-			if { idx >= 0 && idx < tabs:length() } then {
-				if { tabs:length() <= 1 } then {
-					app:stop();
-				} else {
-					tabs:get(index: idx):shutdown();
-					local Array of TermTab is kept: Array();
-					times tabs:length() { (Int is i)
-						if { i != idx } then { kept:add(item: tabs:get(index: i)); }
-					}
-					tabs: kept;
-					local Int is nextSel: if({ idx >= tabs:length() }, { tabs:length() - 1 }, { idx });
-					refreshTabsUi(nextSel: nextSel, statusBar: statusBar);
-					app:requestUiRedraw();
-				}
-			}
-		};
-	}
-
-	local Function of TermMenuBar is buildMenuBar(
-		ThreadScope is scope,
-		SuitApp is app,
-		TermStatusBar is statusBar,
-		Column is rootCol,
-		Dialog is aboutDlg,
-		BoolEmitter is aboutOpen,
-		ITerminalSessionCoordinator is firstCoord
-	){
-		return TermMenuBar:build(
-			onNewShell: { spawnShellTab(startNow: true, scope: scope, app: app, statusBar: statusBar); },
-			onExit: { app:stop(); },
-			onThemePreset: local Function(ThemePreset is preset){
-				times tabs:length() { (Int is i)
-					tabs:get(index: i):coord:applyThemePreset(preset: preset);
-				}
-				if { tabs:length() > 0 } then {
-					local ITerminalSessionCoordinator is curCoord: tabs:get(index: activeTabIndex()):coord;
-					rootCol:applyTheme(theme: curCoord:getTheme());
-					aboutDlg:applyTheme(theme: curCoord:getTheme());
-					app:setTheme(theme: curCoord:getTheme());
-				}
-				app:requestUiRedraw();
-			},
-			onUiScale: local Function(Float is scale){
-				times tabs:length() { (Int is i)
-					tabs:get(index: i):coord:applyUiScale(scale: scale);
-				}
-				if { tabs:length() > 0 } then {
-					local ITerminalSessionCoordinator is curCoord: tabs:get(index: activeTabIndex()):coord;
-					rootCol:applyTheme(theme: curCoord:getTheme());
-					aboutDlg:applyTheme(theme: curCoord:getTheme());
-					app:setTheme(theme: curCoord:getTheme());
-					tabs:get(index: activeTabIndex()):syncViewportAndScrollBottom();
-				}
-				syncStatusBar(statusBar: statusBar);
-				app:requestUiRedraw();
-			},
-			onFontPt: local Function(Float is pt){
-				applyFontAllTabs(pt: pt, statusBar: statusBar, app: app);
-			},
-			onFontDelta: local Function(Float is delta){
-				if { tabs:length() > 0 } then {
-					applyFontAllTabs(pt: tabs:get(index: activeTabIndex()):coord:getFontPt() + delta, statusBar: statusBar, app: app);
-				}
-			},
-			onAbout: {
-				unfocusAllTabs();
-				aboutOpen:emit(value: true);
-				app:requestUiRedraw();
-			},
-			isDark: firstCoord:isDarkTheme(),
-			uiScale: firstCoord:getUiScale(),
-			fontPt: firstCoord:getFontPt()
-		);
 	}
 
 	replace Function is init(){
@@ -261,68 +68,71 @@ Class is SpecTerm{
 					height: SpecTerm:DEFAULT_HEIGHT,
 					iconSvg: TermIcons:shared:appIcon
 				);
+				local MenuContext is ctxMenu: ();
 				ctxMenu:registerShared();
 
+				local TabBar is tabBar: (closable: true, draggable: true);
+				local ZStack is termHost: ();
+				local Column is rootCol: ();
+				local Dialog is aboutDlg: ();
 				local TermStatusBar is statusBar: TermStatusBar:build(
-					onToggleScrollLock: {
-						if { tabs:length() > 0 } then {
-							local TermTab is cur: tabs:get(index: activeTabIndex());
-							cur:scrollLocked: !cur:scrollLocked;
-							if { !cur:scrollLocked } then {
-								cur:syncViewportAndScrollBottom();
-							}
-							focusActiveTab();
-							app:requestUiRedraw();
-						}
-					},
-					onToggleInsertMode: {
-						if { tabs:length() > 0 } then {
-							tabs:get(index: activeTabIndex()):toggleOverwriteMode();
-							focusActiveTab();
-							app:requestUiRedraw();
-						}
+					onToggleScrollLock: {},
+					onToggleInsertMode: {}
+				);
+
+				local ISpecTermCoordinator is coord: SpecTermCoordinator(
+					tabBar: tabBar,
+					termHost: termHost,
+					statusBar: statusBar,
+					onRedraw: { app:requestUiRedraw(); },
+					onThemeChanged: local Function(Theme is theme){
+						rootCol:applyTheme(theme: theme);
+						aboutDlg:applyTheme(theme: theme);
+						app:setTheme(theme: theme);
 					}
 				);
+				statusBar:scrollLockBtn:onClick: { coord:toggleScrollLock(); };
+				statusBar:insertModeBtn:onClick: { coord:toggleOverwriteMode(); };
 
 				local TermRenamePopover is renamePopover: (
 					anchor: tabBar as Node,
 					onRename: local Function(Int is idx, String is nextTitle){
-						if { idx >= 0 && idx < tabs:length() } then {
-							tabs:get(index: idx):title: nextTitle;
-							refreshTabsUi(nextSel: selectedIdx, statusBar: statusBar);
-							app:requestUiRedraw();
-						}
+						coord:renameTab(idx: idx, nextTitle: nextTitle);
 					},
 					onClose: {
-						focusActiveTab();
+						coord:focusActiveTab();
 						app:requestUiRedraw();
 					}
 				);
 
-				wireTabBar(app: app, statusBar: statusBar, renamePopover: renamePopover);
+				wireTabBar(tabBar: tabBar, coord: coord, renamePopover: renamePopover, app: app);
 
-				# Spawn initial shell tab
-				spawnShellTab(startNow: false, scope: scope, app: app, statusBar: statusBar);
-				local ITerminalSessionCoordinator is firstCoord: tabs:get(index: 0):coord;
+				coord:spawnShellTab(startNow: false, scope: scope, app: app);
 
-				local Dialog is aboutDlg: TermAboutDialogView:build(
+				aboutDlg: TermAboutDialogView:build(
 					open: aboutOpen,
-					theme: firstCoord:getTheme(),
+					theme: coord:activeTheme(),
 					onClose: {
-						focusActiveTab();
+						coord:focusActiveTab();
 						app:requestUiRedraw();
 					}
 				);
 
-				local Column is rootCol: ();
-				local TermMenuBar is menuHolder: buildMenuBar(
-					scope: scope,
-					app: app,
-					statusBar: statusBar,
-					rootCol: rootCol,
-					aboutDlg: aboutDlg,
-					aboutOpen: aboutOpen,
-					firstCoord: firstCoord
+				local TermMenuBar is menuHolder: TermMenuBar:build(
+					onNewShell: { coord:spawnShellTab(startNow: true, scope: scope, app: app); },
+					onExit: { app:stop(); },
+					onThemePreset: local Function(ThemePreset is preset){ coord:applyThemePreset(preset: preset); },
+					onUiScale: local Function(Float is scale){ coord:applyUiScale(scale: scale); },
+					onFontPt: local Function(Float is pt){ coord:applyFontPt(pt: pt); },
+					onFontDelta: local Function(Float is delta){ coord:adjustFontPt(delta: delta); },
+					onAbout: {
+						coord:unfocusAllTabs();
+						aboutOpen:emit(value: true);
+						app:requestUiRedraw();
+					},
+					isDark: coord:isDarkTheme(),
+					uiScale: coord:activeUiScale(),
+					fontPt: coord:activeFontPt()
 				);
 
 				rootCol: Column(
@@ -338,28 +148,20 @@ Class is SpecTerm{
 					])
 				);
 
-				rootCol:applyTheme(theme: firstCoord:getTheme());
-				aboutDlg:applyTheme(theme: firstCoord:getTheme());
-				app:setTheme(theme: firstCoord:getTheme());
+				rootCol:applyTheme(theme: coord:activeTheme());
+				aboutDlg:applyTheme(theme: coord:activeTheme());
+				app:setTheme(theme: coord:activeTheme());
 				app:setRoot(root: rootCol);
 				app:addDialog(dlg: aboutDlg);
 				app:onBeforeRenderUi: {
 					ctxMenu:viewportW: rootCol:bounds:width;
 					ctxMenu:viewportH: rootCol:bounds:height;
-					local Boolean is anyOutput: false;
-					times tabs:length() { (Int is i)
-						if { tabs:get(index: i):pollAndSync() } then { anyOutput: true; }
-					}
-					syncStatusBar(statusBar: statusBar);
-					if { anyOutput } then { app:requestUiRedraw(); }
+					if { coord:pollAllTabs() } then { app:requestUiRedraw(); }
 				};
 
-				tabs:get(index: 0):coord:start(scope: scope, app: app);
+				coord:startInitialTab(scope: scope, app: app);
 				app:run(durationMs: 0);
-
-				times tabs:length() { (Int is si)
-					tabs:get(index: si):shutdown();
-				}
+				coord:shutdownAll();
 			}
 		);
 	}
