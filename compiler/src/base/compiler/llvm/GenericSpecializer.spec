@@ -400,8 +400,15 @@ Class is GenericSpecializer{
 							genericMethods:set(key: gmKey, value: m);
 							genericMethodTypeParams:set(key: gmKey, value: mtps);
 							genericMethodOwners:set(key: gmKey, value: cls);
+							local String is qCls: cls:qualifiedName();
+							if { qCls != cls:name } then {
+								local String is qKey: "{{qCls}}:{{m:name}}";
+								genericMethods:set(key: qKey, value: m);
+								genericMethodTypeParams:set(key: qKey, value: mtps);
+								genericMethodOwners:set(key: qKey, value: cls);
+							}
 							local String is fullCls: cls:fullQualifiedName();
-							if { fullCls != cls:name } then {
+							if { fullCls != cls:name && fullCls != qCls } then {
 								local String is fullKey: "{{fullCls}}:{{m:name}}";
 								genericMethods:set(key: fullKey, value: m);
 								genericMethodTypeParams:set(key: fullKey, value: mtps);

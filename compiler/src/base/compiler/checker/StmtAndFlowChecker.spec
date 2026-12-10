@@ -602,7 +602,8 @@ Class is StmtAndFlowChecker{
 			times mTps:length() { (Int is tpi)
 				tc:currentMethodTypeParams:set(key: mTps:get(index: tpi), value: true);
 			}
-			local String is gmKey: "{{tc:currentClassName}}:{{method:name}}";
+			local String is gmOwnerKey: if({ tc:currentClassDef:name != '' }, { tc:classLookupKey(cls: tc:currentClassDef) }, { tc:currentClassName });
+			local String is gmKey: "{{gmOwnerKey}}:{{method:name}}";
 			tc:genericMethodTemplates:set(key: gmKey, value: mTps:get(index: 0));
 			tc:genericMethodLines:set(key: gmKey, value: method:line);
 			tc:genericMethodFiles:set(key: gmKey, value: tc:currentSourceFile);

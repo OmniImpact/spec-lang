@@ -953,7 +953,8 @@ Class is OverloadResolver{
 		if { cd:args:length() > 0 && !rawSem:isEmpty() && mTps:length() > 0 } then {
 			local Map of SemType is mBindings: unifyMethodTypeParams(params: selected:params, cd: cd, methodTypeParams: mTps);
 			if { mBindings:keys():length() > 0 } then {
-				tc:groundedGenericMethods:set(key: ownerName . ':' . selected:name, value: true);
+				local String is gmOwnerKey: if({ ownerCls:name != '' }, { tc:classLookupKey(cls: ownerCls) }, { ownerName });
+				tc:groundedGenericMethods:set(key: "{{gmOwnerKey}}:{{selected:name}}", value: true);
 				rawSem: rawSem:substitute(subst: mBindings);
 				substitutedMethodTp: !rawSem:equals(other: origRawSem);
 			}
