@@ -1,16 +1,18 @@
 #! Package base:suit:layout
 #! Unified base layout and UI node for `base:suit`, replacing separate single/multi-child base classes.
 
-Class is Node{
+Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible is Node{
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Defer()],
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
+		['base', 'suit', [
+			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
+			InputEvent, Theme, ThemeEffects, EffectConfig
+		]],
 		['base', 'fabric', [DrawContext, AnimEasing, AnimKind, AnimState]],
-		['base', 'suit', [Theme, ThemeEffects, EffectConfig]],
 		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale]]
 	];
 
@@ -22,6 +24,7 @@ Class is Node{
 	local Int is parentAddr: 0;
 
 	Boolean is visible: true;
+	Boolean is enabled: true;
 	Boolean is clipChildren: true;
 	Boolean is pointerTransparent: false;
 	Boolean is layoutDirty: true;
@@ -33,6 +36,16 @@ Class is Node{
 	Float is padRightPt: 0.0;
 	Float is padBottomPt: 0.0;
 	Float is padLeftPt: 0.0;
+	Float is marginTopPt: 0.0;
+	Float is marginRightPt: 0.0;
+	Float is marginBottomPt: 0.0;
+	Float is marginLeftPt: 0.0;
+	local Float is layoutWidthPt: 0.0;
+	local Float is layoutHeightPt: 0.0;
+	local Float is layoutMinWidthPt: 0.0;
+	local Float is layoutMinHeightPt: 0.0;
+	local Float is layoutMaxWidthPt: 0.0;
+	local Float is layoutMaxHeightPt: 0.0;
 
 	Theme is activeTheme: Node:defaultTheme;
 	Scale is activeScale: ();
@@ -118,7 +131,7 @@ Class is Node{
 	}
 
 	## Sets uniform or per-side padding in points.
-	Function is setPaddingPt(Float is all: -1.0, Float is top: 0.0, Float is right: 0.0, Float is bottom: 0.0, Float is left: 0.0){
+	replace Function is setPaddingPt(Float is all: -1.0, Float is top: 0.0, Float is right: 0.0, Float is bottom: 0.0, Float is left: 0.0){
 		if { all >= 0.0 } then {
 			padTopPt: all;
 			padRightPt: all;
@@ -131,6 +144,53 @@ Class is Node{
 			padLeftPt: left;
 		}
 		markLayoutDirty();
+	}
+
+	## Sets uniform or per-side outer margin in points.
+	replace Function is setMarginPt(Float is all: -1.0, Float is top: 0.0, Float is right: 0.0, Float is bottom: 0.0, Float is left: 0.0){
+		if { all >= 0.0 } then {
+			marginTopPt: all;
+			marginRightPt: all;
+			marginBottomPt: all;
+			marginLeftPt: all;
+		} else {
+			marginTopPt: top;
+			marginRightPt: right;
+			marginBottomPt: bottom;
+			marginLeftPt: left;
+		}
+		markLayoutDirty();
+	}
+
+	## Sets optional explicit size constraints in points (`0.0` = automatic).
+	replace Function is setSizePt(
+		Float is width: 0.0,
+		Float is height: 0.0,
+		Float is minWidth: 0.0,
+		Float is minHeight: 0.0,
+		Float is maxWidth: 0.0,
+		Float is maxHeight: 0.0
+	){
+		layoutWidthPt: width;
+		layoutHeightPt: height;
+		layoutMinWidthPt: minWidth;
+		layoutMinHeightPt: minHeight;
+		layoutMaxWidthPt: maxWidth;
+		layoutMaxHeightPt: maxHeight;
+		markLayoutDirty();
+	}
+
+	## Returns [bounds] inset by this node's inner padding in pixels.
+	Function of Rect is contentRect(Rect is bounds){
+		local Int is pl: px(pt: padLeftPt);
+		local Int is pt: px(pt: padTopPt);
+		local Int is pr: px(pt: padRightPt);
+		local Int is pb: px(pt: padBottomPt);
+		local Int is cw: bounds:width - pl - pr;
+		local Int is ch: bounds:height - pt - pb;
+		if { cw < 0 } then { cw: 0; }
+		if { ch < 0 } then { ch: 0; }
+		return Rect(x: bounds:x + pl, y: bounds:y + pt, width: cw, height: ch);
 	}
 
 	## Walks this node and/or its ancestor chain with zero heap allocations and a hop cap for cycle safety.
@@ -152,7 +212,7 @@ Class is Node{
 	}
 
 	## Marks this node and its ancestors as needing re-measurement.
-	Function is markLayoutDirty(){
+	replace Function is markLayoutDirty(){
 		walkAncestors(includeSelf: true, visit: local Function of Boolean(Node is cur){
 			cur:layoutDirty: true;
 			return true;
@@ -166,7 +226,7 @@ Class is Node{
 	}
 
 	## Marks layout dirty and notifies the root invalidation callback in a single ancestor walk.
-	Function is invalidate(){
+	replace Function is invalidate(){
 		walkAncestors(includeSelf: true, visit: local Function of Boolean(Node is cur){
 			cur:layoutDirty: true;
 			if { cur:parentAddr < 4096 && cur:hasOnInvalidate } then {
@@ -201,7 +261,7 @@ Class is Node{
 	}
 
 	## Propagates [theme] down the subtree.
-	Function is applyTheme(Theme is theme){
+	replace Function is applyTheme(Theme is theme){
 		activeTheme: theme;
 		local Int is i: 0;
 		while { i < children:length() } {
@@ -211,7 +271,7 @@ Class is Node{
 	}
 
 	## Propagates [scale] down the subtree and invalidates layout.
-	Function is setScale(Scale is scale){
+	replace Function is setScale(Scale is scale){
 		activeScale: scale;
 		layoutDirty: true;
 		local Int is i: 0;
@@ -221,16 +281,71 @@ Class is Node{
 		}
 	}
 
+	## Returns `true` when this node is currently visible.
+	replace Function of Boolean is isVisible(){
+		return visible;
+	}
+
 	## Sets visibility and marks layout dirty when it changes.
-	Function is setVisible(Boolean is next){
+	replace Function is setVisible(Boolean is next){
 		if { visible != next } then {
 			visible: next;
 			markLayoutDirty();
 		}
 	}
 
+	## Returns the last arranged [Rect] bounds in pixels.
+	replace Function of Rect is getBounds(){
+		return bounds;
+	}
+
+	## Returns the last measured desired [Size] in pixels.
+	replace Function of Size is getDesiredSize(){
+		return desiredSize;
+	}
+
+	local Function of Constraints is applyExplicitSizeConstraints(Constraints is c){
+		local Boolean is hasExplicit: layoutWidthPt > 0.0 || layoutHeightPt > 0.0
+			|| layoutMinWidthPt > 0.0 || layoutMinHeightPt > 0.0
+			|| layoutMaxWidthPt > 0.0 || layoutMaxHeightPt > 0.0;
+		if { !hasExplicit } then { return c; }
+		local Int is minW: c:minW;
+		local Int is maxW: c:maxW;
+		local Int is minH: c:minH;
+		local Int is maxH: c:maxH;
+		if { layoutMinWidthPt > 0.0 } then {
+			local Int is mw: px(pt: layoutMinWidthPt);
+			if { mw > minW } then { minW: mw; }
+		}
+		if { layoutMaxWidthPt > 0.0 } then {
+			local Int is xw: px(pt: layoutMaxWidthPt);
+			if { xw < maxW } then { maxW: xw; }
+		}
+		if { layoutWidthPt > 0.0 } then {
+			local Int is fw: c:clampW(w: px(pt: layoutWidthPt));
+			minW: fw;
+			maxW: fw;
+		}
+		if { layoutMinHeightPt > 0.0 } then {
+			local Int is mh: px(pt: layoutMinHeightPt);
+			if { mh > minH } then { minH: mh; }
+		}
+		if { layoutMaxHeightPt > 0.0 } then {
+			local Int is xh: px(pt: layoutMaxHeightPt);
+			if { xh < maxH } then { maxH: xh; }
+		}
+		if { layoutHeightPt > 0.0 } then {
+			local Int is fh: c:clampH(h: px(pt: layoutHeightPt));
+			minH: fh;
+			maxH: fh;
+		}
+		if { maxW < minW } then { maxW: minW; }
+		if { maxH < minH } then { maxH: minH; }
+		return Constraints(minW: minW, maxW: maxW, minH: minH, maxH: maxH);
+	}
+
 	## Measures this node under [c], returning cached [desiredSize] when clean and constraints match.
-	Function of Size is measure(Constraints is c){
+	replace Function of Size is measure(Constraints is c){
 		if { !visible } then {
 			desiredSize: Size();
 			lastConstraints: c;
@@ -242,7 +357,18 @@ Class is Node{
 		if { !layoutDirty && hasMeasured && lastMeasuredVisible && lastConstraints:equals(other: c) } then {
 			return desiredSize;
 		}
-		desiredSize: onMeasure(c: c);
+		local Int is mx: px(pt: marginLeftPt) + px(pt: marginRightPt);
+		local Int is my: px(pt: marginTopPt) + px(pt: marginBottomPt);
+		local Constraints is innerC: if({ mx > 0 || my > 0 }, { c:deflate(dw: mx, dh: my) }, { c });
+		local Constraints is sizedC: applyExplicitSizeConstraints(c: innerC);
+		local Size is bodySz: onMeasure(c: sizedC);
+		local Int is bw: sizedC:clampW(w: bodySz:width);
+		local Int is bh: sizedC:clampH(h: bodySz:height);
+		desiredSize: if({ mx > 0 || my > 0 }, {
+			Size(width: c:clampW(w: bw + mx), height: c:clampH(h: bh + my))
+		}, {
+			Size(width: bw, height: bh)
+		});
 		lastConstraints: c;
 		lastMeasuredVisible: true;
 		layoutDirty: false;
@@ -262,11 +388,23 @@ Class is Node{
 		return Size(width: c:clampW(w: padX), height: c:clampH(h: padY));
 	}
 
-	## Assigns [bounds] and arranges descendants.
-	Function is arrange(Rect is bounds){
-		:bounds: bounds;
+	## Assigns [bounds] (inset by outer margins when set) and arranges descendants.
+	replace Function is arrange(Rect is bounds){
+		local Int is ml: px(pt: marginLeftPt);
+		local Int is mt: px(pt: marginTopPt);
+		local Int is mr: px(pt: marginRightPt);
+		local Int is mb: px(pt: marginBottomPt);
+		local Rect is box: bounds;
+		if { ml > 0 || mt > 0 || mr > 0 || mb > 0 } then {
+			local Int is bw: bounds:width - ml - mr;
+			local Int is bh: bounds:height - mt - mb;
+			if { bw < 0 } then { bw: 0; }
+			if { bh < 0 } then { bh: 0; }
+			box: Rect(x: bounds:x + ml, y: bounds:y + mt, width: bw, height: bh);
+		}
+		:bounds: box;
 		if { !visible } then { return; }
-		onArrange(bounds: bounds);
+		onArrange(bounds: box);
 	}
 
 	## Subclasses override to position children inside [bounds]. Default arranges first child inside padding.
@@ -307,7 +445,7 @@ Class is Node{
 	}
 
 	## Steps animations on this node and its subtree at [nowMs]; returns `true` if any channel remains active.
-	Function of Boolean is stepAnimations(Int is nowMs){
+	replace Function of Boolean is stepAnimations(Int is nowMs){
 		if { !visible } then { return false; }
 		local Boolean is active: anim:step(nowMs: nowMs);
 		local Int is i: 0;
@@ -321,7 +459,7 @@ Class is Node{
 	}
 
 	## Starts or retargets an animation channel on this node.
-	Function is animateChannel(
+	replace Function is animateChannel(
 		AnimKind is kind,
 		Float is target,
 		Int is durationMs: 150,
@@ -371,7 +509,7 @@ Class is Node{
 	}
 
 	## Hit-tests ([x], [y]) against this node or its children.
-	Function of Boolean is hitTest(Int is x, Int is y){
+	replace Function of Boolean is hitTest(Int is x, Int is y){
 		if { !visible || pointerTransparent } then { return false; }
 		if { clipChildren && !containsPoint(x: x, y: y) } then { return false; }
 		if { containsPoint(x: x, y: y) } then { return true; }
@@ -384,7 +522,7 @@ Class is Node{
 	}
 
 	## Routes an [InputEvent] to active floating overlays (e.g. open dropdowns) before normal children.
-	Function of Boolean is onOverlayEvent(InputEvent is ev){
+	replace Function of Boolean is onOverlayEvent(InputEvent is ev){
 		if { !visible } then { return false; }
 		local Int is i: children:length() - 1;
 		while { i >= 0 } {
@@ -429,7 +567,7 @@ Class is Node{
 	## Routes a unified [InputEvent] to children in reverse z-order, then [onHandleEvent].
 	## Pointer press events outside a clipping container's bounds are rejected while motion/release
 	## events still propagate so active drags and hover states terminate cleanly.
-	Function of Boolean is onEvent(InputEvent is ev){
+	replace Function of Boolean is onEvent(InputEvent is ev){
 		if { !visible } then { return false; }
 		if { isClippedOutPress(ev: ev) } then { return false; }
 		local Int is i: children:length() - 1;
@@ -446,19 +584,51 @@ Class is Node{
 		return false;
 	}
 
+	## Returns `true` when this node accepts user interaction.
+	replace Function of Boolean is isEnabled(){ return enabled; }
+
+	## Enables or disables user interaction on this node.
+	replace Function is setEnabled(Boolean is next){
+		if { enabled != next } then {
+			enabled: next;
+			if { !next && isFocused() } then { setFocused(next: false); }
+			invalidate();
+		}
+	}
+
+	## Returns `true` when pointer hits pass through this node.
+	replace Function of Boolean is isPointerTransparent(){ return pointerTransparent; }
+
+	## Updates pointer transparency for hit-testing and click routing.
+	replace Function is setPointerTransparent(Boolean is next){
+		pointerTransparent: next;
+	}
+
 	## Keyboard focus hints.
-	Function of Boolean is canFocus(){ return false; }
+	replace Function of Boolean is canFocus(){ return false; }
 	## Returns `true` if this node currently holds keyboard focus.
-	Function of Boolean is isFocused(){ return false; }
+	replace Function of Boolean is isFocused(){ return false; }
 	## Updates keyboard focus state to [next].
-	Function is setFocused(Boolean is next){
+	replace Function is setFocused(Boolean is next){
 		local Int is _noop: 0;
 	}
+	## Returns the semantic [AccessibleRole] of this node.
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:NONE; }
+	## Returns a human-readable accessibility label for this node (defaults to [tooltip]).
+	replace Function of String is accessibleLabel(){ return tooltip; }
+	## Returns this node's own tooltip text.
+	replace Function of String is getTooltip(){ return tooltip; }
+	## Updates this node's tooltip text.
+	replace Function is setTooltip(String is text){ tooltip: text; }
+	## Returns keyboard tab-order priority (higher values come first).
+	replace Function of Int is getFocusPriority(){ return focusPriority; }
+	## Updates keyboard tab-order priority.
+	replace Function is setFocusPriority(Int is priority){ focusPriority: priority; }
 
 	## Appends focusable descendants in tab order to [out].
 	Function is collectFocusables(Array of Node is out){
 		if { !visible } then { return; }
-		if { canFocus() } then { out:add(item: :); }
+		if { canFocus() && enabled } then { out:add(item: :); }
 		local Int is i: 0;
 		while { i < children:length() } {
 			children:get(index: i):collectFocusables(out: out);
@@ -483,7 +653,7 @@ Class is Node{
 	}
 
 	## Returns tooltip text at ([x], [y]), checking children top-to-bottom first.
-	Function of String is tooltipAt(Int is x, Int is y){
+	replace Function of String is tooltipAt(Int is x, Int is y){
 		if { !visible || !containsPoint(x: x, y: y) } then { return ''; }
 		local Int is i: children:length() - 1;
 		while { i >= 0 } {
@@ -495,7 +665,7 @@ Class is Node{
 	}
 
 	## Returns native cursor shape id at ([x], [y]) (`0=DEFAULT`, `3=EW_RESIZE`, etc.), checking children top-to-bottom first.
-	Function of Int is cursorAt(Int is x, Int is y){
+	replace Function of Int is cursorAt(Int is x, Int is y){
 		if { !visible || !containsPoint(x: x, y: y) } then { return 0; }
 		local Int is i: children:length() - 1;
 		while { i >= 0 } {

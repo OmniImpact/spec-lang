@@ -75,7 +75,7 @@ Class is FocusNav{
 		local Int is scan: n - 1;
 		while { scan >= 0 && hitIdx < 0 } {
 			local Node is cand: focusables:get(index: scan);
-			if { !cand:pointerTransparent && cand:isPointClippedVisible(x: x, y: y) } then {
+			if { cand:isEnabled() && !cand:isPointerTransparent() && cand:isPointClippedVisible(x: x, y: y) } then {
 				hitIdx: scan;
 			}
 			scan: scan - 1;

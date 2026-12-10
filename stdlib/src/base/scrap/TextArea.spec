@@ -8,7 +8,7 @@ Class of Node is TextArea{
 		['base', 'sys', Time],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -17,6 +17,12 @@ Class of Node is TextArea{
 
 	String is text: '';
 	String is placeholder: '';
+
+	## Returns the semantic accessibility role (`TEXT_AREA`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:TEXT_AREA; }
+
+	## Returns the tooltip or placeholder as this text area's accessibility label.
+	replace Function of String is accessibleLabel(){ return if({ tooltip != '' }, { tooltip }, { placeholder }); }
 	Int is minLines: 4;
 	Float is minWidthPt: 220.0;
 	Float is heightPt: 84.0;

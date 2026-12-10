@@ -6,7 +6,7 @@ Class of Node is ProgressBar{
 
 	merge [[String]] is using: [
 		['base', 'fabric', [DrawContext, StrokeStyle]],
-		['base', 'suit', [Material, MaterialEdge, MaterialLayer]],
+		['base', 'suit', [AccessibleRole, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
@@ -14,6 +14,12 @@ Class of Node is ProgressBar{
 	Boolean is showPercent: false;
 	Boolean is showLabel: false;
 	String is label: '';
+
+	## Returns the semantic accessibility role (`PROGRESS_BAR`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:PROGRESS_BAR; }
+
+	## Returns the progress bar label (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ label != '' }, { label }, { tooltip }); }
 	Boolean is indeterminate: false;
 	Float is minWidthPt: 160.0;
 	Float is maxWidthPt: 0.0;

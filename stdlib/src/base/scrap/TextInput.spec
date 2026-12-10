@@ -7,7 +7,7 @@ Class of Node is TextInput{
 	merge [[String]] is using: [
 		['base', 'sys', Time],
 		['base', 'math', as Math()],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -16,13 +16,18 @@ Class of Node is TextInput{
 
 	String is text: '';
 	String is placeholder: '';
+
+	## Returns the semantic accessibility role (`TEXT_INPUT`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:TEXT_INPUT; }
+
+	## Returns the placeholder or tooltip as this input's accessibility label.
+	replace Function of String is accessibleLabel(){ return if({ tooltip != '' }, { tooltip }, { placeholder }); }
 	String is suffix: '';
 	Int is cursor: 0;
 	Int is selAnchor: 0;
 	Int is scrollX: 0;
 	Boolean is focused: false;
 	Boolean is hovered: false;
-	Boolean is enabled: true;
 	Boolean is clearable: false;
 	Boolean is borderless: false;
 	Boolean is borderEffect: true;
@@ -136,7 +141,7 @@ Class of Node is TextInput{
 	replace Function of Boolean is canFocus(){ return enabled; }
 
 	## Sets enabled using [next].
-	Function is setEnabled(Boolean is next){
+	replace Function is setEnabled(Boolean is next){
 		if { enabled != next } then {
 			enabled: next;
 			if { !next } then {

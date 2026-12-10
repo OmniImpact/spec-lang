@@ -33,13 +33,16 @@ Class of Node is Flow{
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Boolean is horiz: axis == Axis:HORIZONTAL;
+		local Int is padX: px(pt: padLeftPt) + px(pt: padRightPt);
+		local Int is padY: px(pt: padTopPt) + px(pt: padBottomPt);
 		local Int is count: children:length();
-		if { count == 0 } then { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); }
+		if { count == 0 } then { return Size(width: c:clampW(w: padX), height: c:clampH(h: padY)); }
+		local Constraints is inner: c:deflate(dw: padX, dh: padY);
 		local Int is mg: px(pt: mainGapPt);
 		local Int is cg: px(pt: crossGapPt);
-		local Boolean is bounded: if({ horiz }, { c:isBoundedW() }, { c:isBoundedH() });
-		local Int is limitMain: if({ bounded }, { if({ horiz }, { c:maxW }, { c:maxH }) }, { Constraints:UNBOUNDED });
-		local Constraints is loose: (minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
+		local Boolean is bounded: if({ horiz }, { inner:isBoundedW() }, { inner:isBoundedH() });
+		local Int is limitMain: if({ bounded }, { if({ horiz }, { inner:maxW }, { inner:maxH }) }, { Constraints:UNBOUNDED });
+		local Constraints is loose: (minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 
 		local Int is curMain: 0;
 		local Int is curCross: 0;
@@ -72,8 +75,8 @@ Class of Node is Flow{
 			if { curMain > maxMain } then { maxMain: curMain; }
 			totalCross: totalCross + curCross;
 		}
-		local Int is w: if({ horiz }, { maxMain }, { totalCross });
-		local Int is h: if({ horiz }, { totalCross }, { maxMain });
+		local Int is w: if({ horiz }, { maxMain }, { totalCross }) + padX;
+		local Int is h: if({ horiz }, { totalCross }, { maxMain }) + padY;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
@@ -82,9 +85,10 @@ Class of Node is Flow{
 		local Boolean is horiz: axis == Axis:HORIZONTAL;
 		local Int is count: children:length();
 		if { count == 0 } then { return; }
+		local Rect is inner: contentRect(bounds: bounds);
 		local Int is mg: px(pt: mainGapPt);
 		local Int is cg: px(pt: crossGapPt);
-		local Int is limitMain: if({ horiz }, { bounds:width }, { bounds:height });
+		local Int is limitMain: if({ horiz }, { inner:width }, { inner:height });
 
 		local Int is curMain: 0;
 		local Int is curCross: 0;
@@ -105,9 +109,9 @@ Class of Node is Flow{
 				}
 				local Int is posMain: if({ lineCount > 0 }, { curMain + mg }, { 0 });
 				if { horiz } then {
-					ch:arrange(bounds: Rect(x: bounds:x + posMain, y: bounds:y + crossOff, width: cm, height: cc));
+					ch:arrange(bounds: Rect(x: inner:x + posMain, y: inner:y + crossOff, width: cm, height: cc));
 				} else {
-					ch:arrange(bounds: Rect(x: bounds:x + crossOff, y: bounds:y + posMain, width: cc, height: cm));
+					ch:arrange(bounds: Rect(x: inner:x + crossOff, y: inner:y + posMain, width: cc, height: cm));
 				}
 				curMain: posMain + cm;
 				if { cc > curCross } then { curCross: cc; }

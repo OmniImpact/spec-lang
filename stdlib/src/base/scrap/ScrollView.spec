@@ -7,7 +7,7 @@ Class of Node is ScrollView{
 
 	merge [[String]] is using: [
 		['base', 'sys', Time],
-		['base', 'suit', InputEvent],
+		['base', 'suit', [AccessibleRole, InputEvent]],
 		['base', 'fabric', [AnimEasing, DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -284,6 +284,9 @@ Class of Node is ScrollView{
 	}
 
 	## Executes ensure child visible with [targetBounds].
+	## Returns the semantic accessibility role (`SCROLL_AREA`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:SCROLL_AREA; }
+
 	replace Function is ensureChildVisible(Rect is targetBounds){
 		local Int is vw: viewW();
 		local Int is vh: viewH();

@@ -7,13 +7,19 @@ Class of Node is Label{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, TextStyle]],
-		['base', 'suit', TextStyleSpec],
+		['base', 'suit', [AccessibleRole, TextStyleSpec]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
 	String is text: '';
 	Float is sizeMultiplier: 1.0;
 	Boolean is bold: false;
+
+	## Returns the semantic accessibility role (`LABEL`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:LABEL; }
+
+	## Returns the label's text (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ text != '' }, { text }, { tooltip }); }
 	Boolean is muted: false;
 	TextStyle is style: TextStyle:BODY;
 	Boolean is useTextStyle: false;

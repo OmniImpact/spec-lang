@@ -52,9 +52,12 @@ Class of Node is Grid{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
+		local Int is padX: px(pt: padLeftPt) + px(pt: padRightPt);
+		local Int is padY: px(pt: padTopPt) + px(pt: padBottomPt);
 		local Array of Node is vis: visibleChildren();
 		local Int is count: vis:length();
-		if { count == 0 } then { return Size(width: c:clampW(w: 0), height: c:clampH(h: 0)); }
+		if { count == 0 } then { return Size(width: c:clampW(w: padX), height: c:clampH(h: padY)); }
+		local Constraints is inner: c:deflate(dw: padX, dh: padY);
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
 		local Int is rg: px(pt: rowGapPt);
@@ -65,7 +68,7 @@ Class of Node is Grid{
 				colWidths:add(item: 0);
 				ci: ci + 1;
 			}
-			local Constraints is freeC: (minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH);
+			local Constraints is freeC: (minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is totalH: 0;
 			local Int is r: 0;
@@ -92,18 +95,18 @@ Class of Node is Grid{
 				ci: ci + 1;
 			}
 			cachedColWidths: colWidths;
-			return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
+			return Size(width: c:clampW(w: totalW + padX), height: c:clampH(h: totalH + padY));
 		}
 		local Int is cellW: 0;
-		if { c:isBoundedW() } then {
-			local Int is remW: c:maxW - cg * (cols - 1);
+		if { inner:isBoundedW() } then {
+			local Int is remW: inner:maxW - cg * (cols - 1);
 			if { remW < 0 } then { remW: 0; }
 			cellW: remW / cols;
 		}
 		local Constraints is cellC: if({ cellW > 0 }, {
-			Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: c:maxH)
+			Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: inner:maxH)
 		}, {
-			Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH)
+			Constraints(minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH)
 		});
 
 		local Int is rows: (count + cols - 1) / cols;
@@ -127,7 +130,7 @@ Class of Node is Grid{
 			r: r + 1;
 		}
 		local Int is totalW: maxColW * cols + cg * (cols - 1);
-		return Size(width: c:clampW(w: totalW), height: c:clampH(h: totalH));
+		return Size(width: c:clampW(w: totalW + padX), height: c:clampH(h: totalH + padY));
 	}
 
 	local Function of Array of Int is computeColWidthsFromDesired(Array of Node is vis, Int is cols){
@@ -160,6 +163,7 @@ Class of Node is Grid{
 		local Array of Node is vis: visibleChildren();
 		local Int is count: vis:length();
 		if { count == 0 } then { return; }
+		local Rect is inner: contentRect(bounds: bounds);
 		local Int is cols: if({ columns < 1 }, { 1 }, { columns });
 		local Int is cg: px(pt: colGapPt);
 		local Int is rg: px(pt: rowGapPt);
@@ -195,8 +199,8 @@ Class of Node is Grid{
 					if { idx < count } then {
 						local Node is ch: vis:get(index: idx);
 						local Size is sz: ch:desiredSize;
-						local Int is cy: bounds:y + yOff + (rowH - sz:height) / 2;
-						ch:arrange(bounds: Rect(x: bounds:x + colX:get(index: col), y: cy, width: sz:width, height: sz:height));
+						local Int is cy: inner:y + yOff + (rowH - sz:height) / 2;
+						ch:arrange(bounds: Rect(x: inner:x + colX:get(index: col), y: cy, width: sz:width, height: sz:height));
 					}
 					col: col + 1;
 				}
@@ -205,7 +209,7 @@ Class of Node is Grid{
 			}
 			return;
 		}
-		local Int is availW: bounds:width - cg * (cols - 1);
+		local Int is availW: inner:width - cg * (cols - 1);
 		if { availW < 0 } then { availW: 0; }
 		local Int is cellW: availW / cols;
 		local Int is rows: (count + cols - 1) / cols;
@@ -217,7 +221,7 @@ Class of Node is Grid{
 			while { col < cols } {
 				local Int is idx: r * cols + col;
 				if { idx < count } then {
-					local Size is sz: vis:get(index: idx):measure(c: Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: bounds:height));
+					local Size is sz: vis:get(index: idx):measure(c: Constraints(minW: cellW, maxW: cellW, minH: 0, maxH: inner:height));
 					if { sz:height > rowH } then { rowH: sz:height; }
 				}
 				col: col + 1;
@@ -226,7 +230,7 @@ Class of Node is Grid{
 			while { col < cols } {
 				local Int is idx: r * cols + col;
 				if { idx < count } then {
-					vis:get(index: idx):arrange(bounds: Rect(x: bounds:x + col * (cellW + cg), y: bounds:y + yOff, width: cellW, height: rowH));
+					vis:get(index: idx):arrange(bounds: Rect(x: inner:x + col * (cellW + cg), y: inner:y + yOff, width: cellW, height: rowH));
 				}
 				col: col + 1;
 			}

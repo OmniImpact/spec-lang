@@ -6,7 +6,7 @@ Class of DropdownBase is SelectDropdown{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', InputEvent],
+		['base', 'suit', [AccessibleRole, InputEvent]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -14,6 +14,9 @@ Class of DropdownBase is SelectDropdown{
 	];
 
 	Array of String is options: Array();
+
+	## Returns the semantic accessibility role (`DROPDOWN`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:DROPDOWN; }
 	Int is selectedIndex: 0;
 	Int is hoverIndex: -1;
 	Float is itemHeightPt: -1.0;

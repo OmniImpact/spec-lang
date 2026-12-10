@@ -7,7 +7,7 @@ Class of Node is TabBar{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, MaterialBlendShape]],
@@ -189,6 +189,8 @@ Class of Node is TabBar{
 		if { gap < 4 } then { gap: 4; }
 		return gap + dotSz;
 	}
+
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:TAB_BAR; }
 
 	local Function of Int is tabWidthPx(String is label, Int is idx: -1){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;

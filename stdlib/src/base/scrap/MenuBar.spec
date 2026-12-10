@@ -6,7 +6,7 @@ Class of Node, ISuitMenuBar is MenuBar{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', [ISuitMenuBar, SuitWindow, InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, ISuitMenuBar, SuitWindow, InputEvent, KeyCode]],
 		['base', 'fabric', [AnimState, Color, DrawContext]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
@@ -14,6 +14,9 @@ Class of Node, ISuitMenuBar is MenuBar{
 	];
 
 	Array of MenuEntry is menus: Array();
+
+	## Returns the semantic accessibility role (`MENU_BAR`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:MENU_BAR; }
 	Array of Node is trailing: Array();
 	Boolean is drawChrome: true;
 	Boolean is useOsMenuBar: true;

@@ -1,13 +1,13 @@
 #! Package base:scrap
 #! Generic non-blocking secondary dialog window host bound to a [BoolEmitter] and a [Node] content tree.
 
-Class of ISuitDialog is Dialog{
+Class of ISuitDialog, IThemeable is Dialog{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
-		['base', 'suit', [ISuitDialog, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [ISuitDialog, IThemeable, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['base', 'suit', [FocusNav, Theme]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
@@ -96,7 +96,7 @@ Class of ISuitDialog is Dialog{
 	}
 
 	## Applies [scale] to the dialog and its content subtree.
-	Function is setScale(Scale is scale){
+	replace Function is setScale(Scale is scale){
 		:scale: scale;
 		if { hasContent } then { content:setScale(scale: scale); }
 		tipOverlay:setScale(scale: scale);

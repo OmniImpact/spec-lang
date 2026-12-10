@@ -5,7 +5,7 @@ Class of Node is Slider{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
@@ -14,6 +14,9 @@ Class of Node is Slider{
 
 	Float is minVal: 0.0;
 	Float is maxVal: 100.0;
+
+	## Returns the semantic accessibility role (`SLIDER`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:SLIDER; }
 	Float is value: 50.0;
 	Float is step: 0.0;
 	Boolean is hovered: false;

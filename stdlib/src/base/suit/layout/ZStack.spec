@@ -20,23 +20,27 @@ Class of Node is ZStack{
 
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
+		local Int is padX: px(pt: padLeftPt) + px(pt: padRightPt);
+		local Int is padY: px(pt: padTopPt) + px(pt: padBottomPt);
+		local Constraints is inner: c:deflate(dw: padX, dh: padY);
 		local Int is maxW: 0;
 		local Int is maxH: 0;
 		local Int is i: 0;
 		while { i < children:length() } {
-			local Size is sz: children:get(index: i):measure(c: c);
+			local Size is sz: children:get(index: i):measure(c: inner);
 			if { sz:width > maxW } then { maxW: sz:width; }
 			if { sz:height > maxH } then { maxH: sz:height; }
 			i: i + 1;
 		}
-		return Size(width: c:clampW(w: maxW), height: c:clampH(h: maxH));
+		return Size(width: c:clampW(w: maxW + padX), height: c:clampH(h: maxH + padY));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
+		local Rect is inner: contentRect(bounds: bounds);
 		local Int is i: 0;
 		while { i < children:length() } {
-			children:get(index: i):arrange(bounds: bounds);
+			children:get(index: i):arrange(bounds: inner);
 			i: i + 1;
 		}
 	}

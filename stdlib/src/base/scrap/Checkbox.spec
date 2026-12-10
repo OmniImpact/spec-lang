@@ -5,7 +5,7 @@ Class of Node is Checkbox{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
@@ -14,7 +14,12 @@ Class of Node is Checkbox{
 
 	Boolean is checked: false;
 	String is label: '';
-	Boolean is enabled: true;
+
+	## Returns the semantic accessibility role (`CHECKBOX`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CHECKBOX; }
+
+	## Returns the checkbox label (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ label != '' }, { label }, { tooltip }); }
 	Boolean is hovered: false;
 	Boolean is focused: false;
 	Function is onChange: local Function(Boolean is next){};

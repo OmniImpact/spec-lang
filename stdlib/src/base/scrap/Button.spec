@@ -5,7 +5,7 @@ Class of Node is Button{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', InputEvent],
+		['base', 'suit', [AccessibleRole, InputEvent]],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
@@ -16,7 +16,6 @@ Class of Node is Button{
 	held String is ICON_CLOSE_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M4.5 4.5L11.5 11.5M11.5 4.5L4.5 11.5\" fill=\"none\" stroke=\"#ffffff\" stroke-width=\"1.7\" stroke-linecap=\"round\"/></svg>";
 
 	String is label: '';
-	Boolean is enabled: true;
 	Boolean is selected: false;
 	Boolean is hovered: false;
 	Boolean is pressed: false;
@@ -77,6 +76,12 @@ Class of Node is Button{
 		:onClick: onClick;
 		:onClose: onClose;
 	}
+
+	## Returns the semantic accessibility role (`BUTTON`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:BUTTON; }
+
+	## Returns the button's label (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ label != '' }, { label }, { tooltip }); }
 
 	local Function of Boolean is isUnicodeIcon(){
 		return label:runeCount() == 1 && label:codePointAtRune(runeIndex: 0) > 127;

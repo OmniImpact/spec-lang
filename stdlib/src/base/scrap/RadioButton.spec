@@ -5,7 +5,7 @@ Class of Node is RadioButton{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
@@ -14,7 +14,12 @@ Class of Node is RadioButton{
 
 	String is label: '';
 	Boolean is selected: false;
-	Boolean is enabled: true;
+
+	## Returns the semantic accessibility role (`RADIO`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:RADIO; }
+
+	## Returns the radio button label (falling back to [tooltip]).
+	replace Function of String is accessibleLabel(){ return if({ label != '' }, { label }, { tooltip }); }
 	Boolean is hovered: false;
 	Boolean is focused: false;
 	Function is onSelect: local Function(){};

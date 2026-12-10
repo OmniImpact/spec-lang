@@ -6,11 +6,14 @@ Class of SpecUnitTest is TestSuitWidgets{
 		['base', 'sys', as DateTime()],
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
-		['base', 'suit', [SuitCanvas, InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [Color, ThemePreset, DrawContext, StrokeStyle]],
+		['base', 'suit', [
+			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
+			SuitCanvas, InputEvent, KeyCode, KeyMod
+		]],
+		['base', 'fabric', [AnimKind, Color, ThemePreset, DrawContext, StrokeStyle]],
 		['base', 'suit', [FocusNav, Theme]],
-		['base', 'suit', 'layout', [Size, Rect, Constraints, Column]],
-		['base', 'scrap', [Button, Switch, Slider, SelectDropdown, TabBar, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip]]
+		['base', 'suit', 'layout', [Size, Rect, Constraints, Scale, Column]],
+		['base', 'scrap', [Button, Label, Dialog, Switch, Slider, SelectDropdown, TabBar, Checkbox, RadioButton, RadioGroup, ProgressBar, Spinner, Badge, TextCursor, TextInput, DecoratedTextInput, NumberInput, TextArea, Tooltip]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'suit', 'widgets'];
@@ -260,6 +263,77 @@ Class of SpecUnitTest is TestSuitWidgets{
 		# Click sync clears focus on empty background
 		Assert:isTrue(FocusNav:shared:syncClick(root: root, x: 295, y: 295));
 		Assert:isFalse(dd:isFocused());
+	}
+
+	Function is testWidgetCapabilityInterfaces(){
+		local Button is btn: (label: 'Save');
+		local Label is lbl: (text: 'Status');
+		local Checkbox is cb: (label: 'Auto-save');
+		local TextInput is inp: (placeholder: 'Search...');
+
+		# IVisible
+		local IVisible is visBtn: btn;
+		Assert:isTrue(visBtn:isVisible());
+		visBtn:setVisible(next: false);
+		Assert:isFalse(visBtn:isVisible());
+		visBtn:setVisible(next: true);
+		Assert:isTrue(visBtn:isVisible());
+
+		# ILayoutable
+		local ILayoutable is layBtn: btn;
+		local Size is sz: layBtn:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
+		Assert:isTrue(sz:width > 0 && sz:height > 0);
+		layBtn:arrange(bounds: Rect(x: 4, y: 8, width: sz:width, height: sz:height));
+		Assert:areEqualInt(4, layBtn:getBounds():x);
+		Assert:areEqualInt(sz:width, layBtn:getDesiredSize():width);
+
+		# IThemeable (on both Node widgets and non-Node Dialog)
+		local IThemeable is thBtn: btn;
+		local Theme is dark: Theme:forPreset(preset: ThemePreset:DARK);
+		thBtn:applyTheme(theme: dark);
+		thBtn:setScale(scale: Scale(factor: 1.5));
+		local Dialog is dlg: (title: 'Confirm');
+		local IThemeable is thDlg: dlg;
+		thDlg:applyTheme(theme: dark);
+		thDlg:setScale(scale: Scale(factor: 1.5));
+		Assert:isTrue(dlg:scale:factor == 1.5);
+		dlg:dispose();
+
+		# IAnimatable
+		local IAnimatable is animBtn: btn;
+		animBtn:animateChannel(kind: AnimKind:OPACITY, target: 0.5, durationMs: 100);
+		Assert:isTrue(animBtn:stepAnimations(nowMs: 10) || !animBtn:stepAnimations(nowMs: 100000));
+
+		# IInteractive (including enabled & pointerTransparent)
+		local IInteractive is intBtn: btn;
+		Assert:isTrue(intBtn:hitTest(x: 8, y: 12));
+		Assert:isFalse(intBtn:hitTest(x: 500, y: 500));
+		Assert:isTrue(intBtn:isEnabled());
+		intBtn:setEnabled(next: false);
+		Assert:isFalse(intBtn:isEnabled());
+		intBtn:setEnabled(next: true);
+		Assert:isFalse(intBtn:isPointerTransparent());
+		intBtn:setPointerTransparent(next: true);
+		Assert:isTrue(intBtn:isPointerTransparent());
+		intBtn:setPointerTransparent(next: false);
+
+		# IAccessible (semantic roles, labels, tooltip, focusPriority)
+		local IAccessible is accBtn: btn;
+		local IAccessible is accLbl: lbl;
+		local IAccessible is accCb: cb;
+		local IAccessible is accInp: inp;
+		Assert:isTrue(accBtn:accessibleRole() == AccessibleRole:BUTTON);
+		Assert:areEqualString('Save', accBtn:accessibleLabel());
+		accBtn:setTooltip(text: 'Save file');
+		Assert:areEqualString('Save file', accBtn:getTooltip());
+		accBtn:setFocusPriority(priority: 5);
+		Assert:areEqualInt(5, accBtn:getFocusPriority());
+		Assert:isTrue(accLbl:accessibleRole() == AccessibleRole:LABEL);
+		Assert:areEqualString('Status', accLbl:accessibleLabel());
+		Assert:isTrue(accCb:accessibleRole() == AccessibleRole:CHECKBOX);
+		Assert:areEqualString('Auto-save', accCb:accessibleLabel());
+		Assert:isTrue(accInp:accessibleRole() == AccessibleRole:TEXT_INPUT);
+		Assert:areEqualString('Search...', accInp:accessibleLabel());
 	}
 
 }

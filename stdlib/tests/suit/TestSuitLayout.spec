@@ -317,6 +317,45 @@ Class of SpecUnitTest is TestSuitLayout{
 		Assert:areEqualInt(0, c0:bounds:x);
 		Assert:areEqualInt(60, c1:bounds:x);
 	}
+
+	Function is testNodeMarginsExplicitSizeAndContainerPadding(){
+		# Outer margins apply universally in Node:measure and Node:arrange
+		local FixedBox is box: (prefW: 40, prefH: 20);
+		box:setMarginPt(top: 5.0, right: 10.0, bottom: 5.0, left: 10.0);
+		local Size is msz: box:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
+		Assert:areEqualInt(60, msz:width);
+		Assert:areEqualInt(30, msz:height);
+		box:arrange(bounds: Rect(x: 0, y: 0, width: 60, height: 30));
+		Assert:areEqualInt(10, box:bounds:x);
+		Assert:areEqualInt(5, box:bounds:y);
+		Assert:areEqualInt(40, box:bounds:width);
+		Assert:areEqualInt(20, box:bounds:height);
+
+		# Explicit size constraints apply universally in Node:measure
+		local FixedBox is sized: (prefW: 20, prefH: 10);
+		sized:setSizePt(minWidth: 50.0, height: 30.0);
+		local Size is ssz: sized:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
+		Assert:areEqualInt(50, ssz:width);
+		Assert:areEqualInt(30, ssz:height);
+
+		# Container padding honored on Center, Grid, Flow
+		local FixedBox is inner: (prefW: 20, prefH: 10);
+		local Center is ctr: (child: inner);
+		ctr:setPaddingPt(all: 10.0);
+		local Size is csz: ctr:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
+		Assert:areEqualInt(40, csz:width);
+		Assert:areEqualInt(30, csz:height);
+
+		local FixedBox is g0: (prefW: 20, prefH: 10);
+		local Grid is gr: (children: Array([g0]), columns: 1, colGapPt: 0.0, rowGapPt: 0.0);
+		gr:setPaddingPt(all: 8.0);
+		local Size is grsz: gr:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
+		Assert:areEqualInt(36, grsz:width);
+		Assert:areEqualInt(26, grsz:height);
+		gr:arrange(bounds: Rect(x: 0, y: 0, width: 36, height: 26));
+		Assert:areEqualInt(8, g0:bounds:x);
+		Assert:areEqualInt(8, g0:bounds:y);
+	}
 }
 
 Class of Node is OverflowBox{

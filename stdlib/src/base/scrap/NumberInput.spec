@@ -6,7 +6,7 @@ Class of Node is NumberInput{
 
 	merge [[String]] is using: [
 		['base', 'sys', Time],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod]],
+		['base', 'suit', [AccessibleRole, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -14,6 +14,9 @@ Class of Node is NumberInput{
 	];
 
 	Float is value: 0.0;
+
+	## Returns the semantic accessibility role (`NUMBER_INPUT`).
+	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:NUMBER_INPUT; }
 	Float is minVal: 0.0;
 	Float is maxVal: 100.0;
 	Float is step: 1.0;
