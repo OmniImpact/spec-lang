@@ -8,6 +8,7 @@ High-level data and document views for Suit: syntax-highlighted code editing, Ma
 - **Markdown**: [MarkdownView](MarkdownView.spec) (headings with anchor scrolling, tables, inline [MarkdownLink](MarkdownLink.spec)s, fenced code blocks, and heading icons) configured by [MarkdownTheme](MarkdownTheme.spec).
 - **Structured Data Views**: [TreeView](TreeView.spec) + [TreeNode](TreeNode.spec), [FileTreeView](FileTreeView.spec), [ListView](ListView.spec), and [TableView](TableView.spec).
 - **Overlays & Inspectors**: [Popover](Popover.spec), [Toast](Toast.spec) (`ToastKind`), [MaterialEditor](MaterialEditor.spec), and [TextStylesEditor](TextStylesEditor.spec).
+- **Terminal Emulator (`base:wardrobe:terminal`)**: [TerminalView](terminal/TerminalView.spec), [ITerminalSession](terminal/ITerminalSession.spec), [TerminalBuffer](terminal/TerminalBuffer.spec), [TerminalCell](terminal/TerminalCell.spec), [TerminalPalette](terminal/TerminalPalette.spec), and [AnsiParser](terminal/AnsiParser.spec) (`AnsiParseState`).
 
 ## Examples
 
