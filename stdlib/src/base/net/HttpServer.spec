@@ -129,6 +129,39 @@ Class is HttpServer{
 		return true;
 	}
 
+	## Starts listening for HTTPS (TLS 1.3) on [host]:[port] using PEM-encoded [certPem] and [keyPem]
+	## (supports both Ed25519 and ECDSA P-256 private keys).
+	Function of Boolean is listenTlsPem(
+		String is host: '0.0.0.0',
+		Int is port: 8443,
+		String is certPem,
+		String is keyPem,
+		Int is backlog: 128
+	){
+		useTls: true;
+		tlsListener: TlsServer();
+		if { !tlsListener:loadPemCredentials(certPem: certPem, keyPem: keyPem) } then { return false; }
+		if { !tlsListener:listen(host: host, port: port, backlog: backlog) } then { return false; }
+		running: true;
+		return true;
+	}
+
+	## Starts listening for HTTPS (TLS 1.3) on [host]:[port] by loading PEM files [certPath] and [keyPath].
+	Function of Boolean is listenTlsFiles(
+		String is host: '0.0.0.0',
+		Int is port: 8443,
+		String is certPath,
+		String is keyPath,
+		Int is backlog: 128
+	){
+		useTls: true;
+		tlsListener: TlsServer();
+		if { !tlsListener:loadPemFiles(certPath: certPath, keyPath: keyPath) } then { return false; }
+		if { !tlsListener:listen(host: host, port: port, backlog: backlog) } then { return false; }
+		running: true;
+		return true;
+	}
+
 	## Computes/returns local port (`Int`).
 	Function of Int is localPort(){
 		if { useTls } then { return tlsListener:localPort(); }

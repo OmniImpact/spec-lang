@@ -8,12 +8,14 @@ Class is TlsServer{
 		['base', 'net', Socket],
 		['base', 'net', 'tls', TlsServerSession],
 		['base', 'math', 'crypto', as Pem()],
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['base', 'sys', as File()]
 	];
 
 	local Socket is listener: ();
 	local Array of Array of Int is certChain: Array();
 	local Array of Int is ed25519Seed: Array();
+	local String is keyAlg: 'ed25519';
 	local Boolean is running: false;
 
 	## Initializes a new [TlsServer] instance.
@@ -21,6 +23,7 @@ Class is TlsServer{
 		listener: Socket();
 		certChain: Array();
 		ed25519Seed: Array();
+		keyAlg: 'ed25519';
 		running: false;
 	}
 
@@ -28,18 +31,58 @@ Class is TlsServer{
 	Function is setCredentials(Array of Array of Int is certChain, Array of Int is ed25519Seed){
 		:certChain: certChain;
 		:ed25519Seed: ed25519Seed;
+		keyAlg: 'ed25519';
 	}
 
-	## Configures credentials from PEM-encoded certificate chain and PKCS#8 Ed25519 private key.
+	## Configures the server certificate chain (DER bytes) and 32-byte ECDSA P-256 private scalar.
+	Function is setP256Credentials(Array of Array of Int is certChain, Array of Int is p256PrivKey){
+		:certChain: certChain;
+		ed25519Seed: p256PrivKey;
+		keyAlg: 'p256';
+	}
+
+	## Configures credentials from PEM-encoded certificate chain and PKCS#8 Ed25519 or SEC1/PKCS#8 ECDSA P-256 private key.
 	Function of Boolean is loadPemCredentials(String is certPem, String is keyPem){
 		local Array of Array of Int is certs: Pem:decodeBlocks(pemText: certPem, label: 'CERTIFICATE');
+		if { certs:length() == 0 } then { return false; }
+
+		local Array of Array of Int is ecKeys: Pem:decodeBlocks(pemText: keyPem, label: 'EC PRIVATE KEY');
+		if { ecKeys:length() > 0 } then {
+			local Array of Int is p256Key: Pem:extractP256PrivateKey(der: ecKeys:get(index: 0));
+			if { p256Key:length() == 32 } then {
+				certChain: certs;
+				ed25519Seed: p256Key;
+				keyAlg: 'p256';
+				return true;
+			}
+		}
+
 		local Array of Array of Int is keys: Pem:decodeBlocks(pemText: keyPem, label: 'PRIVATE KEY');
-		if { certs:length() == 0 || keys:length() == 0 } then { return false; }
-		local Array of Int is seed: Pem:extractEd25519Seed(der: keys:get(index: 0));
+		if { keys:length() == 0 } then { return false; }
+		local Array of Int is pkcs8Der: keys:get(index: 0);
+
+		local Array of Int is p256Pkcs8: Pem:extractP256PrivateKey(der: pkcs8Der);
+		if { p256Pkcs8:length() == 32 } then {
+			certChain: certs;
+			ed25519Seed: p256Pkcs8;
+			keyAlg: 'p256';
+			return true;
+		}
+
+		local Array of Int is seed: Pem:extractEd25519Seed(der: pkcs8Der);
 		if { seed:length() != 32 } then { return false; }
 		certChain: certs;
 		ed25519Seed: seed;
+		keyAlg: 'ed25519';
 		return true;
+	}
+
+	## Loads PEM certificate chain from [certPath] and private key from [keyPath].
+	Function of Boolean is loadPemFiles(String is certPath, String is keyPath){
+		if { !File:fileExists(path: certPath) || !File:fileExists(path: keyPath) } then { return false; }
+		local String is certPem: File:fileReadResult(path: certPath):unwrapOr(default: '');
+		local String is keyPem: File:fileReadResult(path: keyPath):unwrapOr(default: '');
+		return loadPemCredentials(certPem: certPem, keyPem: keyPem);
 	}
 
 	## Binds and listens on [host]:[port] (`port: 0` selects an ephemeral OS port).
@@ -66,7 +109,7 @@ Class is TlsServer{
 		if { !running } then { return sess; }
 		local Socket is client: listener:accept();
 		if { !client:isOpen() } then { return sess; }
-		sess:acceptHandshake(clientSocket: client, certChain: certChain, ed25519Seed: ed25519Seed, timeoutMs: timeoutMs);
+		sess:acceptHandshake(clientSocket: client, certChain: certChain, ed25519Seed: ed25519Seed, timeoutMs: timeoutMs, keyAlg: keyAlg);
 		return sess;
 	}
 

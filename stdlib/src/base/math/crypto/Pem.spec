@@ -111,4 +111,31 @@ Class is Pem{
 		}
 		return Array();
 	}
+
+	## Extracts a 32-byte ECDSA P-256 private scalar from a SEC1 (`EC PRIVATE KEY`) or
+	## PKCS#8 (`PRIVATE KEY`) DER structure. Returns empty Array on error.
+	Function of Array of Int is extractP256PrivateKey(Array of Int is der){
+		local Int is n: der:length();
+		if { n == 32 } then { return der; }
+		if { n < 36 } then { return Array(); }
+		# Scan for SEC1 ECPrivateKey pattern: INTEGER 1 (0x02 0x01 0x01) followed by OCTET STRING len 32 (0x04 0x20)
+		local Int is i: 0;
+		while { i + 37 <= n } {
+			if { der:get(index: i, default: 0) == 2 &&
+				der:get(index: i + 1, default: 0) == 1 &&
+				der:get(index: i + 2, default: 0) == 1 &&
+				der:get(index: i + 3, default: 0) == 4 &&
+				der:get(index: i + 4, default: 0) == 32 } then {
+				local Array of Int is priv: Array();
+				local Int is j: 0;
+				while { j < 32 } {
+					priv:add(item: der:get(index: i + 5 + j, default: 0) & 255);
+					j: j + 1;
+				}
+				return priv;
+			}
+			i: i + 1;
+		}
+		return Array();
+	}
 }

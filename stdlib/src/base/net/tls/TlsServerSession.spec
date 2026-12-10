@@ -13,6 +13,7 @@ Class of ITransport is TlsServerSession{
 		['base', 'math', 'crypto', as Sha256()],
 		['base', 'math', 'crypto', as X25519()],
 		['base', 'math', 'crypto', as Ed25519()],
+		['base', 'math', 'crypto', as P256()],
 		['base', 'math', 'crypto', as ChaCha20Poly1305()],
 		['base', 'math', 'crypto', as Aes128Gcm()],
 		['base', 'struct', Array],
@@ -267,7 +268,7 @@ Class of ITransport is TlsServerSession{
 	}
 
 	local Function of Boolean is sendServerEncryptedFlight(
-		Array of Array of Int is certChain, Array of Int is ed25519Seed, Array of Int is transcript,
+		Array of Array of Int is certChain, Array of Int is signingKey, String is keyAlg, Array of Int is transcript,
 		Array of Int is sHsKey, Array of Int is sHsIv, Array of Int is sHsTraffic
 	){
 		# 5a. EncryptedExtensions (empty)
@@ -299,7 +300,7 @@ Class of ITransport is TlsServerSession{
 		appendBytes(dst: transcript, src: certMsg);
 		if { !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 1, innerType: 22, plaintext: certMsg) } then { return false; }
 
-		# 5c. CertificateVerify (Ed25519 = 0x0807)
+		# 5c. CertificateVerify (Ed25519 = 0x0807 or ECDSA P-256 = 0x0403)
 		local Array of Int is cvHash: Sha256:digest(data: transcript);
 		local Array of Int is cvSignIn: Array();
 		local Int is sp: 0;
@@ -309,9 +310,24 @@ Class of ITransport is TlsServerSession{
 		while { csi < ctxStr:byteLength() } { cvSignIn:add(item: ctxStr:byteAt(index: csi, default: 0)); csi: csi + 1; }
 		cvSignIn:add(item: 0);
 		appendBytes(dst: cvSignIn, src: cvHash);
-		local Array of Int is sig64: Ed25519:sign(seed: ed25519Seed, msg: cvSignIn);
-		local Array of Int is cvMsg: Array([15, 0, 0, 68, 8, 7, 0, 64]);
-		appendBytes(dst: cvMsg, src: sig64);
+
+		local Int is sigAlgHi: 8;
+		local Int is sigAlgLo: 7;
+		local Array of Int is sigBytes: Array();
+		if { keyAlg == 'p256' } then {
+			sigAlgHi: 4;
+			sigAlgLo: 3;
+			sigBytes: P256:signDer(privKey: signingKey, msg: cvSignIn);
+		} else {
+			sigBytes: Ed25519:sign(seed: signingKey, msg: cvSignIn);
+		}
+		local Int is sLen: sigBytes:length();
+		local Int is cvBodyLen: 4 + sLen;
+		local Array of Int is cvMsg: Array([
+			15, (cvBodyLen >> 16) & 255, (cvBodyLen >> 8) & 255, cvBodyLen & 255,
+			sigAlgHi, sigAlgLo, (sLen >> 8) & 255, sLen & 255
+		]);
+		appendBytes(dst: cvMsg, src: sigBytes);
 		appendBytes(dst: transcript, src: cvMsg);
 		if { !sendEncryptedRecord(key: sHsKey, iv: sHsIv, seq: 2, innerType: 22, plaintext: cvMsg) } then { return false; }
 
@@ -407,8 +423,14 @@ Class of ITransport is TlsServerSession{
 	}
 
 	## Performs the RFC 8446 TLS 1.3 server handshake on an accepted [clientSocket]
-	## using DER certificate chain [certChain] and 32-byte [ed25519Seed].
-	Function of Boolean is acceptHandshake(Socket is clientSocket, Array of Array of Int is certChain, Array of Int is ed25519Seed, Int is timeoutMs: 15000){
+	## using DER certificate chain [certChain], 32-byte private key [ed25519Seed], and [keyAlg] (`'ed25519'` or `'p256'`).
+	Function of Boolean is acceptHandshake(
+		Socket is clientSocket,
+		Array of Array of Int is certChain,
+		Array of Int is ed25519Seed,
+		Int is timeoutMs: 15000,
+		String is keyAlg: 'ed25519'
+	){
 		sock: clientSocket;
 		sock:setTimeout(timeoutMs: timeoutMs);
 		connected: false;
@@ -487,7 +509,8 @@ Class of ITransport is TlsServerSession{
 
 		local Boolean is sentFlight: sendServerEncryptedFlight(
 			certChain: certChain,
-			ed25519Seed: ed25519Seed,
+			signingKey: ed25519Seed,
+			keyAlg: keyAlg,
 			transcript: transcript,
 			sHsKey: sHsKey,
 			sHsIv: sHsIv,
