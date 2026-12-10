@@ -1,21 +1,54 @@
 #!/usr/bin/env bash
 # Spec Programming Language - Bootstrap Script
 #
-# Builds the compiler from the canonical LLVM IR seed (bootstrap/spec.ll)
-# and runtime shim (bootstrap/spec_runtime.c), and verifies the self-hosting
-# fixed point: the freshly built compiler must recompile its own sources to
-# byte-identical LLVM IR. Converges over up to three cycles.
+# Builds the compiler from the canonical LLVM IR seed (bootstrap/spec.ll.gz,
+# decompressed to bootstrap/spec.ll on demand) and runtime shim
+# (bootstrap/spec_runtime.c), and verifies the self-hosting fixed point: the
+# freshly built compiler must recompile its own sources to byte-identical LLVM
+# IR. Converges over up to three cycles.
+#
+# Usage:
+#   ./bootstrap.sh            Bootstrap compiler (auto-decompressing spec.ll.gz)
+#   ./bootstrap.sh package    Compress bootstrap/spec.ll -> bootstrap/spec.ll.gz
 set -euo pipefail
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+cd "$SCRIPT_DIR"
+
+if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
+	if [ ! -f "bootstrap/spec.ll" ]; then
+		echo "Error: 'bootstrap/spec.ll' not found. Run './bootstrap.sh' first." >&2
+		exit 1
+	fi
+	if ! command -v gzip >/dev/null 2>&1; then
+		echo "Error: 'gzip' is required to package bootstrap/spec.ll." >&2
+		exit 1
+	fi
+	echo "Packaging bootstrap/spec.ll -> bootstrap/spec.ll.gz..."
+	gzip -n -c bootstrap/spec.ll > bootstrap/spec.ll.gz.tmp
+	mv bootstrap/spec.ll.gz.tmp bootstrap/spec.ll.gz
+	ls -lh bootstrap/spec.ll.gz
+	exit 0
+fi
 
 echo "=================================================="
 echo " Bootstrapping Spec Compiler"
 echo "=================================================="
 
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR"
+if [ ! -f "bootstrap/spec.ll" ] || { [ -f "bootstrap/spec.ll.gz" ] && [ "bootstrap/spec.ll.gz" -nt "bootstrap/spec.ll" ]; }; then
+	if [ -f "bootstrap/spec.ll.gz" ]; then
+		if ! command -v gzip >/dev/null 2>&1; then
+			echo "Error: 'gzip' is required to decompress bootstrap/spec.ll.gz." >&2
+			exit 1
+		fi
+		echo "Decompressing bootstrap/spec.ll.gz -> bootstrap/spec.ll..."
+		gzip -dc bootstrap/spec.ll.gz > bootstrap/spec.ll.tmp
+		mv bootstrap/spec.ll.tmp bootstrap/spec.ll
+	fi
+fi
 
 if [ ! -f "bootstrap/spec.ll" ] || [ ! -f "bootstrap/spec_runtime.c" ]; then
-	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll' or 'bootstrap/spec_runtime.c' not found." >&2
+	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' or 'bootstrap/spec_runtime.c' not found." >&2
 	exit 1
 fi
 
@@ -222,6 +255,9 @@ for cycle in 1 2 3; do
 		echo "Building final optimized bin/spec (-O2)..."
 		compile_seed -O2
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
+		if [ "$cycle" -gt 1 ]; then
+			echo "Note: bootstrap/spec.ll updated. Run './bootstrap.sh package' to refresh bootstrap/spec.ll.gz."
+		fi
 		echo "Spec compiler bootstrapped successfully!"
 		bin/spec --help || true
 		exit 0
