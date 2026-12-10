@@ -6,7 +6,7 @@ Class is CallTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -197,7 +197,7 @@ Class is CallTypeInferrer{
 	}
 
 	local Function is inferBareLoopsArgs(CallData is call, String is provider, Boolean is bareIsBranch, Boolean is bareHasLoopVars){
-		local Boolean is savedLoopBranch: tc:inBranchClosure;
+		local CheckerScopeState is savedLoop: tc:saveScopeState();
 		local Boolean is isInlineLoop: call:name == 'while' || call:name == 'until' || call:name == 'repeat' || call:name == 'loop';
 		times call:args:length() { (Int is lai)
 			local NamedArg is arg: call:args:get(index: lai);
@@ -231,7 +231,7 @@ Class is CallTypeInferrer{
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value, expected: bareArgExp);
 		}
-		tc:inBranchClosure: savedLoopBranch;
+		tc:restoreScopeState(state: savedLoop);
 	}
 
 	local Function is inferBareNonLoopArgs(CallData is call, String is provider, SemType is expected, Boolean is bareIsBranch, Boolean is bareIsValue){
@@ -295,20 +295,9 @@ Class is CallTypeInferrer{
 			]);
 		}
 		local Boolean is bareIsValue: bareIsBranch && expr:argCount() == 3 && !expected:isEmpty() && !expected:isVoid() && bareArg1Anon && bareArg2Anon;
-		local Map of SemType is savedLoopVars: Map();
-		local Map of Boolean is savedLoopLazyVars: Map();
+		local CheckerScopeState is savedLoopScope: tc:saveScopeState(cloneLocals: provider == 'Loops', cloneLazy: provider == 'Loops' && tc:inLazyBlock);
 		local Boolean is bareHasLoopVars: false;
 		if { provider == 'Loops' } then {
-			local Array of String is lvKeys: tc:localVars:keys();
-			lvKeys:each(action: local Function(String is k){
-				savedLoopVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
-			});
-			if { tc:inLazyBlock } then {
-				local Array of String is llvKeys: tc:lazyLocalVars:keys();
-				llvKeys:each(action: local Function(String is k){
-					savedLoopLazyVars:set(key: k, value: true);
-				});
-			}
 			bareHasLoopVars: registerBareLoopVars(call: call);
 		}
 		local SemType is bareLazyRet: SemTypes:ANY;
@@ -327,8 +316,7 @@ Class is CallTypeInferrer{
 			tc:checkMemberVisibility(ownerClass: provider, member: bareSelected, memberName: call:name);
 		}
 		if { provider == 'Loops' } then {
-			tc:localVars: savedLoopVars;
-			if { tc:inLazyBlock } then { tc:lazyLocalVars: savedLoopLazyVars; }
+			tc:restoreScopeState(state: savedLoopScope);
 			call:bareProvider: provider;
 			expr:setSemType(st: SemTypes:VOID);
 			return SemTypes:VOID;
@@ -489,7 +477,7 @@ Class is CallTypeInferrer{
 
 	Function of SemType is inferWhileLoopCall(Expression is expr, CallData is call, SemType is targetSem, String is method){
 		tc:bindContainerCallbackParams(targetSem: targetSem, method: method, expr: expr);
-		local Boolean is savedLoopBranch: tc:inBranchClosure;
+		local CheckerScopeState is savedLoop: tc:saveScopeState();
 		times call:args:length() { (Int is loopArgIdx)
 			local NamedArg is arg: call:args:get(index: loopArgIdx);
 			local Boolean is isPosCond: arg:name == '' && loopArgIdx == 0 && method != 'repeat';
@@ -519,7 +507,7 @@ Class is CallTypeInferrer{
 			tc:inBranchClosure: bodyIsVoidBlock;
 			tc:inferExpressionType(expr: arg:value);
 		}
-		tc:inBranchClosure: savedLoopBranch;
+		tc:restoreScopeState(state: savedLoop);
 		expr:setSemType(st: SemTypes:VOID);
 		return SemTypes:VOID;
 	}
@@ -637,9 +625,7 @@ Class is CallTypeInferrer{
 		# Ambient branch-closure state belongs to the ENCLOSING region
 		# inference (a try body's flags must survive a nested call's own
 		# arg inference), so this function restores rather than clears.
-		local Boolean is savedBranch: tc:inBranchClosure;
-		local Boolean is savedValue: tc:inValueBranch;
-		local SemType is savedYieldExp: tc:currentYieldExpectedSem;
+		local CheckerScopeState is savedArgScope: tc:saveScopeState();
 		while { argIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: argIdx);
 			if { isBranchCall && argIdx == 0 } then {
@@ -677,14 +663,10 @@ Class is CallTypeInferrer{
 				callArgExp: expectedParamTypeForCallArg(call: call, targetSem: targetSem, method: method, arg: arg, argIdx: argIdx);
 			}
 			tc:inferExpressionType(expr: arg:value, expected: callArgExp);
-			tc:inBranchClosure: savedBranch;
-			tc:inValueBranch: savedValue;
-			tc:currentYieldExpectedSem: savedYieldExp;
+			tc:restoreScopeState(state: savedArgScope);
 			argIdx++;
 		}
-		tc:inBranchClosure: savedBranch;
-		tc:inValueBranch: savedValue;
-		tc:currentYieldExpectedSem: savedYieldExp;
+		tc:restoreScopeState(state: savedArgScope);
 	}
 
 	Function of SemType is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, SemType is expected){
@@ -1560,11 +1542,7 @@ Class is CallTypeInferrer{
 	## @param expected: Contextual expected [SemType] from the declaration/assignment site.
 	## @return: The unwrapped return [SemType] of the lazy initializer.
 	Function of SemType is inferLazyCall(CallData is call, SemType is expected){
-		local Boolean is savedBranch: tc:inBranchClosure;
-		local Boolean is savedValBranch: tc:inValueBranch;
-		local SemType is savedYieldExp: tc:currentYieldExpectedSem;
-		local Boolean is savedInLazy: tc:inLazyBlock;
-		local Map of Boolean is savedLazyLocals: tc:lazyLocalVars;
+		local CheckerScopeState is savedLazy: tc:saveScopeState(saveLazyRef: true);
 
 		tc:inBranchClosure: false;
 		tc:inValueBranch: !expected:isEmpty() && !expected:isVoid();
@@ -1576,11 +1554,7 @@ Class is CallTypeInferrer{
 			tc:inferExpressionType(expr: call:args:get(index: lai):value);
 		}
 
-		tc:inBranchClosure: savedBranch;
-		tc:inValueBranch: savedValBranch;
-		tc:currentYieldExpectedSem: savedYieldExp;
-		tc:inLazyBlock: savedInLazy;
-		tc:lazyLocalVars: savedLazyLocals;
+		tc:restoreScopeState(state: savedLazy);
 
 		local SemType is lazyRet: SemTypes:ANY;
 		if { call:args:length() > 0 } then {

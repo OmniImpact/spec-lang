@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'plugin', 'specobj', EnumDesugar],
 		['base', 'compiler', 'ast', [Expression, ClassInfo, Member, MemberKind, Type, CallData, NamedArg, SemType]],
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
-		['base', 'compiler', 'checker', [TypeChecker, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', IrType],
 		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
@@ -312,5 +312,37 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(tc:containsThreadScopeSem(st: SemTypes:fnOf(ret: ts)));
 		Assert:isFalse(tc:containsThreadScopeSem(st: SemTypes:named(name: 'ThreadScopeHelper')));
 		Assert:isFalse(tc:containsThreadScopeSem(st: SemTypes:INT));
+	}
+
+	## Verifies CheckerScopeState snapshot/restore round-trip for flags, return type, and local maps.
+	Function is testCheckerScopeStateRoundTrip(){
+		local TypeChecker is tc: ();
+		tc:currentMethodReturnSem: SemTypes:INT;
+		tc:inBranchClosure: true;
+		tc:inValueBranch: true;
+		tc:currentYieldExpectedSem: SemTypes:STRING;
+		tc:inLazyBlock: true;
+		tc:localVars:set(key: 'x', value: SemTypes:INT);
+		tc:lazyLocalVars:set(key: 'x', value: true);
+
+		local CheckerScopeState is snap: tc:saveScopeState(cloneLocals: true, cloneLazy: true);
+		tc:currentMethodReturnSem: SemTypes:BOOLEAN;
+		tc:inBranchClosure: false;
+		tc:inValueBranch: false;
+		tc:currentYieldExpectedSem: SemTypes:EMPTY;
+		tc:inLazyBlock: false;
+		tc:localVars:set(key: 'inner', value: SemTypes:STRING);
+		tc:lazyLocalVars:set(key: 'inner', value: true);
+
+		tc:restoreScopeState(state: snap);
+		Assert:isTrue(tc:currentMethodReturnSem:equals(other: SemTypes:INT));
+		Assert:isTrue(tc:inBranchClosure);
+		Assert:isTrue(tc:inValueBranch);
+		Assert:isTrue(tc:currentYieldExpectedSem:equals(other: SemTypes:STRING));
+		Assert:isTrue(tc:inLazyBlock);
+		Assert:isTrue(tc:localVars:has(key: 'x'));
+		Assert:isFalse(tc:localVars:has(key: 'inner'));
+		Assert:isTrue(tc:lazyLocalVars:has(key: 'x'));
+		Assert:isFalse(tc:lazyLocalVars:has(key: 'inner'));
 	}
 }

@@ -6,7 +6,7 @@ Class is ExprTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ContractMethod, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker, OverloadResolver, ThreadingChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, OverloadResolver, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -927,26 +927,10 @@ Class is ExprTypeInferrer{
 	}
 
 	Function of SemType is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, SemType is expSem){
-		local Map of SemType is savedVars: Map();
-		local Array of String is existingKeys: tc:localVars:keys();
-		existingKeys:each(action: local Function(String is k){
-			savedVars:set(key: k, value: tc:localVars:get(key: k, default: SemTypes:EMPTY));
-		});
-		local Map of Boolean is savedLazyVars: Map();
-		if { tc:inLazyBlock } then {
-			local Array of String is lazyKeys: tc:lazyLocalVars:keys();
-			lazyKeys:each(action: local Function(String is k){
-				savedLazyVars:set(key: k, value: true);
-			});
-		}
-		local SemType is savedRet: tc:currentMethodReturnSem;
-		local Expression is savedAnonNode: tc:currentAnonNode;
+		local CheckerScopeState is saved: tc:saveScopeState(cloneLocals: true, cloneLazy: tc:inLazyBlock);
 		tc:currentAnonNode: expr;
-		local Boolean is savedYieldFlag: tc:checkingValueYield;
 		tc:checkingValueYield: false;
 
-		local Boolean is savedInBranch: tc:inBranchClosure;
-		local Boolean is savedInValueBranch: tc:inValueBranch;
 		if { !tc:inBranchClosure } then {
 			local SemType is initRetSem: tc:semTypeFromAst(t: returnType);
 			if { expSem:hasFunctionReturn() && (initRetSem:isEmpty() || initRetSem:isVoid()) } then {
@@ -970,21 +954,14 @@ Class is ExprTypeInferrer{
 		times bodyLen { (Int is bodyIdx)
 			local Statement is s: body:get(index: bodyIdx);
 			tc:anonDepth: tc:anonDepth + 1;
-			if { savedInValueBranch && bodyIdx == bodyLen - 1 } then {
+			if { saved:inValueBranch && bodyIdx == bodyLen - 1 } then {
 				tc:checkingValueYield: true;
 			}
 			tc:checkStatement(stmt: s);
 			tc:checkingValueYield: false;
 			tc:anonDepth: tc:anonDepth - 1;
 		}
-		tc:inBranchClosure: savedInBranch;
-		tc:inValueBranch: savedInValueBranch;
-
-		tc:localVars: savedVars;
-		if { tc:inLazyBlock } then {
-			tc:lazyLocalVars: savedLazyVars;
-		}
-		tc:currentMethodReturnSem: savedRet;
+		tc:restoreScopeState(state: saved);
 		local Int is lastIdx: body:length() - 1;
 		if { lastIdx >= 0 } then {
 			local Statement is lastStmt: body:get(index: lastIdx);
@@ -1006,8 +983,6 @@ Class is ExprTypeInferrer{
 				else: {}
 			]
 		}
-		tc:currentAnonNode: savedAnonNode;
-		tc:checkingValueYield: savedYieldFlag;
 		local SemType is anonRetSem: tc:semTypeFromAst(t: returnType);
 		local SemType is retSem: if({ !anonRetSem:isEmpty() && !anonRetSem:isVoid() }, { anonRetSem }, { SemTypes:EMPTY });
 		local [SemType] is fpSems: [];

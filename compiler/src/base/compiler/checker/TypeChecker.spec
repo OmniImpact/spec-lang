@@ -19,7 +19,7 @@ Class is TypeChecker{
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ProgramNode, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', [WellKnown, ErrorText]],
-		['base', 'compiler', 'checker', [TypeError, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
+		['base', 'compiler', 'checker', [TypeError, CheckerScopeState, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'plugin', [PluginRegistry, PluginCheckContext]],
 		['base', 'struct', [Array, Map]],
@@ -205,6 +205,64 @@ Class is TypeChecker{
 	##
 	## @param line: Source line number.
 	## @param msg: Diagnostic message.
+	## Captures a scoped snapshot of per-closure / per-branch checker state.
+	##
+	## @param cloneLocals: When true, snapshots and restores [localVars].
+	## @param cloneLazy: When true, deep-clones and restores [lazyLocalVars].
+	## @param saveLazyRef: When true, saves the [lazyLocalVars] map reference for swap-and-restore.
+	## @return: Snapshot passed to [restoreScopeState].
+	Function of CheckerScopeState is saveScopeState(Boolean is cloneLocals: false, Boolean is cloneLazy: false, Boolean is saveLazyRef: false){
+		local CheckerScopeState is st: ();
+		st:currentMethodReturnSem: currentMethodReturnSem;
+		st:currentAnonNode: currentAnonNode;
+		st:checkingValueYield: checkingValueYield;
+		st:inBranchClosure: inBranchClosure;
+		st:inValueBranch: inValueBranch;
+		st:currentYieldExpectedSem: currentYieldExpectedSem;
+		st:inLazyBlock: inLazyBlock;
+		if { cloneLocals } then {
+			local Map of SemType is lvCopy: Map();
+			localVars:keys():each(action: local Function(String is k){
+				lvCopy:set(key: k, value: localVars:get(key: k, default: SemTypes:EMPTY));
+			});
+			st:localVars: lvCopy;
+			st:restoreLocals: true;
+		}
+		if { cloneLazy } then {
+			local Map of Boolean is lzCopy: Map();
+			lazyLocalVars:keys():each(action: local Function(String is k){
+				lzCopy:set(key: k, value: true);
+			});
+			st:lazyLocalVars: lzCopy;
+			st:restoreLazy: true;
+		} else {
+			if { saveLazyRef } then {
+				st:lazyLocalVars: lazyLocalVars;
+				st:restoreLazy: true;
+			}
+		}
+		return st;
+	}
+
+	## Restores checker state captured by [saveScopeState].
+	##
+	## @param state: Snapshot returned by [saveScopeState].
+	Function is restoreScopeState(CheckerScopeState is state){
+		currentMethodReturnSem: state:currentMethodReturnSem;
+		currentAnonNode: state:currentAnonNode;
+		checkingValueYield: state:checkingValueYield;
+		inBranchClosure: state:inBranchClosure;
+		inValueBranch: state:inValueBranch;
+		currentYieldExpectedSem: state:currentYieldExpectedSem;
+		inLazyBlock: state:inLazyBlock;
+		if { state:restoreLocals } then {
+			localVars: state:localVars;
+		}
+		if { state:restoreLazy } then {
+			lazyLocalVars: state:lazyLocalVars;
+		}
+	}
+
 	Function is addError(Int is line, String is msg, Int is col: 0, Int is length: 0){
 		local String is fullMsg: if({ currentSourceFile != '' }, { "[{{currentSourceFile}}] {{msg}}" }, { msg });
 		errors:push(item: TypeError(line: line, message: fullMsg, col: col, length: length, file: currentSourceFile));
@@ -1699,13 +1757,15 @@ Class is TypeChecker{
 					},
 					else: { false }
 				];
-				if { memTarget && findClass(name: 'Mem'):namespaceJoined() == 'base:sys' } then {
+				if { memTarget && classByQual:has(key: 'base:sys:Mem') } then {
 					local String is mn: c:name;
 					if { mn:startsWith(prefix: 'load') || mn == 'cmp' || mn == 'cstrLen'
 						|| mn == 'cstrToStr' || mn == 'strFromBytes' || mn == 'internStr'
 						|| mn == 'objToAddr' || mn == 'addrToObj' || mn == 'scalarToAny'
 						|| mn == 'hasClosure' || mn == 'typeNameOf' || mn == 'floatToBits'
 						|| mn == 'bitsToFloat' || mn == 'atomicLoadI32' || mn == 'atomicLoadI64'
+						|| mn == 'atomicCasI64' || mn == 'atomicStoreI64' || mn == 'atomicStoreI32'
+						|| mn == 'retainAddr' || mn == 'claimPoolAddr' || mn == 'panic'
 						|| mn == 'classRegistryAddr' || mn == 'classRegistryCount'
 						|| mn == 'heldRegistryAddr' || mn == 'tlsGetI64'
 						|| mn == 'hasPendingError' || mn == 'isMultithreaded' } then {

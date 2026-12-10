@@ -7,7 +7,7 @@ Class is MatchChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, Statement, Parameter, Member, MemberKind, ClassInfo, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array]],
 		['base', 'iterator'],
@@ -42,15 +42,13 @@ Class is MatchChecker{
 	}
 
 	Function of SemType is checkMatchArmYield(Expression is val, SemType is expected){
-		local Boolean is savedArmValue: tc:inValueBranch;
-		local SemType is savedArmExpected: tc:currentYieldExpectedSem;
+		local CheckerScopeState is savedArm: tc:saveScopeState();
 		if { !expected:isEmpty() && !expected:isVoid() } then {
 			tc:inValueBranch: true;
 			tc:currentYieldExpectedSem: expected;
 		}
 		tc:inferExpressionType(expr: val);
-		tc:inValueBranch: savedArmValue;
-		tc:currentYieldExpectedSem: savedArmExpected;
+		tc:restoreScopeState(state: savedArm);
 		local SemType is valSem: val:getSemType();
 		if { valSem:hasFunctionReturn() } then {
 			local SemType is yieldSem: valSem:functionReturn();
