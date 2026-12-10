@@ -12,6 +12,6 @@ Class is SuitShowcase{
 
 	replace Function is init(){
 		Cli():parseOrExit();
-		ShowcaseView:build(vm: ShowcaseCoordinator()):run();
+		ShowcaseView:build(coord: ShowcaseCoordinator()):run();
 	}
 }

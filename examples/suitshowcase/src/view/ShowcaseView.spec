@@ -25,33 +25,33 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 		app:requestUiRedraw();
 	}
 
-	held Function of NavStack is buildContentNav(IShowcaseCoordinator is vm){
+	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord){
 		NavStack(
-			route: vm:routeEmitter(),
+			route: coord:routeEmitter(),
 			routes: Array([
 				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
-				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: vm); }),
+				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: coord); }),
 				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
-				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:PROGRESS:key(), builder: local Function of Node(){ return ProgressView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:BARS:key(), builder: local Function of Node(){ return BarsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:OVERLAYS:key(), builder: local Function of Node(){ return OverlaysView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: vm); }),
-				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(vm: vm); })
+				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:PROGRESS:key(), builder: local Function of Node(){ return ProgressView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:BARS:key(), builder: local Function of Node(){ return BarsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:OVERLAYS:key(), builder: local Function of Node(){ return OverlaysView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(vm: coord); })
 			])
 		)
 	}
 
-	local held Function of MenuBar is buildTopBar(IShowcaseCoordinator is vm, Dialog is aboutDlg, Theme is theme){
+	local held Function of MenuBar is buildTopBar(IShowcaseCoordinator is coord, Dialog is aboutDlg, Theme is theme){
 		local MenuEntry is lightThemeItem: (
 			label: ShowcaseStrings:THEME_LIGHT,
 			kind: MenuEntryKind:RADIO,
@@ -65,15 +65,19 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 			shortcut: ShowcaseStrings:THEME_DARK_SHORTCUT
 		);
 		lightThemeItem:onSelect: {
-			vm:applyThemePreset(preset: ThemePreset:LIGHT);
+			coord:applyThemePreset(preset: ThemePreset:LIGHT);
 			aboutDlg:applyTheme(theme: theme);
 		};
 		darkThemeItem:onSelect: {
-			vm:applyThemePreset(preset: ThemePreset:DARK);
+			coord:applyThemePreset(preset: ThemePreset:DARK);
 			aboutDlg:applyTheme(theme: theme);
 		};
 		local MenuEntry is keyHintsItem: (label: ShowcaseStrings:MENU_KEY_HINTS, kind: MenuEntryKind:TOGGLE, checked: false);
-		local MenuEntry is aboutMenuItem: (label: ShowcaseStrings:MENU_ABOUT, shortcut: ShowcaseStrings:MENU_ABOUT_SHORTCUT, onSelect: { vm:about():requestOpen(); });
+		local MenuEntry is aboutMenuItem: (
+			label: ShowcaseStrings:MENU_ABOUT,
+			shortcut: ShowcaseStrings:MENU_ABOUT_SHORTCUT,
+			onSelect: { coord:about():requestOpen(); }
+		);
 		local MenuBar is topBar: (menus: Array([
 			MenuEntry(label: ShowcaseStrings:MENU_VIEW, shortcut: ShowcaseStrings:MENU_VIEW_SHORTCUT, children: Array([
 				MenuEntry(label: ShowcaseStrings:MENU_THEME, children: Array([lightThemeItem, darkThemeItem])),
@@ -83,13 +87,13 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 		]));
 		keyHintsItem:onSelect: {
 			topBar:setShowTopShortcutBadges(next: keyHintsItem:checked);
-			vm:requestRedraw();
+			coord:requestRedraw();
 		};
 		return topBar;
 	}
 
-	held Function of SuitApp is build(IShowcaseCoordinator is vm){
-		local Theme is theme: vm:getTheme();
+	held Function of SuitApp is build(IShowcaseCoordinator is coord){
+		local Theme is theme: coord:getTheme();
 		local ShowcaseView is shell: ();
 		local SuitApp is app: (
 			title: ShowcaseStrings:APP_TITLE,
@@ -99,13 +103,13 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 			iconSvg: ShowcaseIcons:APP_ICON_SVG
 		);
 		shell:app: app;
-		vm:bindHost(host: shell);
+		coord:bindHost(host: shell);
 
-		local Dialog is aboutDlg: AboutDialogView:build(coord: vm:about(), theme: theme);
+		local Dialog is aboutDlg: AboutDialogView:build(coord: coord:about(), theme: theme);
 		app:addDialog(dlg: aboutDlg);
 
 		# Top menu bar: View -> Theme -> [Light, Dark], Menu Bar Key Hints; Help -> About
-		local MenuBar is topBar: ShowcaseView:buildTopBar(vm: vm, aboutDlg: aboutDlg, theme: theme);
+		local MenuBar is topBar: ShowcaseView:buildTopBar(coord: coord, aboutDlg: aboutDlg, theme: theme);
 
 		# Left segmented scrollable sidebar driven by ShowcaseRoute enum
 		local SectionV is navSection: (
@@ -113,13 +117,13 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 			options: ShowcaseRoute:titles(),
 			selectedIndex: 0,
 			onSelect: local Function(Int is next){
-				vm:selectRouteByIndex(idx: next);
+				coord:selectRouteByIndex(idx: next);
 			}
 		);
 		navSection:setPaddingPt(all: ShowcaseNumerics:SIDEBAR_PAD_PT);
 		local ScrollView is sidebarScroll: (child: navSection, showEndCaps: true, showJumpButtons: true);
 
-		local NavStack is contentNav: ShowcaseView:buildContentNav(vm: vm);
+		local NavStack is contentNav: ShowcaseView:buildContentNav(coord: coord);
 
 		# Bottom status bar
 		local Label is bottomStatusLabel: (text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: ShowcaseNumerics:STATUS_FONT_MULT, muted: true);
@@ -165,7 +169,7 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
 			ctxMenu:viewportW: w;
 			ctxMenu:viewportH: h;
-			bottomStatusLabel:setText(next: vm:formatBottomStatus(renderUs: app:lastUiRenderUs(), gen: app:lastUiGen()));
+			bottomStatusLabel:setText(next: coord:formatBottomStatus(renderUs: app:lastUiRenderUs(), gen: app:lastUiGen()));
 		};
 
 		app:onAfterArrangeUi: local Function(DrawContext is ctx, Int is w, Int is _h, Float is scale){

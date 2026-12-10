@@ -61,7 +61,7 @@ Class of SpecUnitTest is TestSuitShowcase{
 
 	Function is testHeadlessShowcaseRenders(){
 		local IShowcaseCoordinator is coord: ShowcaseCoordinator();
-		local SuitApp is app: ShowcaseView:build(vm: coord);
+		local SuitApp is app: ShowcaseView:build(coord: coord);
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
