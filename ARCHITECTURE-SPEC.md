@@ -1,6 +1,10 @@
-# ARCHITECTURE-SPEC.md — The CIMV Application Architecture Standard
+# ARCHITECTURE-SPEC.md — Spec Software Architecture Standard
 
-**CIMV (Coordinator–Interface–Model–View)** is Spec's official architecture standard for building applications — desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`), CLI tools (`base:cli`, `base:cli:cleo`), and network services/daemons (`base:net`, LSP, RPC).
+This document defines Spec's official architecture standards for:
+- **Applications** (Sections 1–6): **CIMV (Coordinator–Interface–Model–View)** for desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`), CLI tools (`base:cli`, `base:cli:cleo`), and network services/daemons (`base:net`, LSP, RPC).
+- **Libraries & Utilities** (Sections 7–9): **Pure Utilities & Data Libraries**, **Resource, I/O & Concurrency Libraries**, and **UI & Output Toolkits**.
+
+For language-level API conventions (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, naming, formatting, and SpecDoc), see [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md).
 
 CIMV enforces two non-negotiable rules tailored to Spec's language model:
 1. **Interface hoisting over field hoisting**: Views never depend on concrete Coordinators and never take dozens of loose field/callback parameters. Views take cohesive **Interfaces** that group related reactive `Emitter`s and intent methods.
@@ -154,8 +158,8 @@ Complex interactive widgets — such as a virtualized list, tab container, dropd
 - **External API**: Accepts reactive `Emitter`s (e.g., `Emitter of Array of T` or `StringListEmitter`, plus selection/action callbacks) so the caller's View stays 100% pure and loop-free.
 - **Internal Structure**: Pairs its own internal Coordinator (scroll offset, hover/focus, virtualization, keyboard navigation) with its own structural View.
 
-### Explicit Exclusion: Compilers & Pure Libraries
-Pure algorithm/data-structure libraries (`stdlib/src/base/struct/`, `base:data:Json`, `base:math`) and staged batch pipelines (the `spec` compiler: Lexer → Parser → Checker → IR → Optimizer → LLVM) do **not** use CIMV. They use explicit staged data-transformation pipelines and pure modules with I/O isolated at the edges.
+### When Not to Use CIMV
+Libraries, utilities, and staged batch pipelines (such as the `spec` compiler) do **not** use CIMV internally. Libraries and utilities follow Sections 7–9 so they stay minimal while composing cleanly with CIMV applications; compiler/pipeline internals are covered in [KNOWLEDGE-SPECDEV.md](KNOWLEDGE-SPECDEV.md).
 
 ---
 
@@ -168,7 +172,45 @@ Because Views contain zero logic, **100% of application behavior is unit-testabl
 
 ---
 
-## 7. Comparison to Other Ecosystems
+## 7. Pure Utilities & Data Libraries
+
+*Reference packages: `base:struct`, `base:math`, `base:text`, `base:data:Json`, `base:compress`, `base:regex`*
+
+- **Stateless helpers vs. value/container types**: Stateless utilities expose `held` functions (`Math`, `Path`, `Json:parse`) with zero hidden module state. Data structures and containers own their internal storage cleanly behind explicit methods.
+- **No I/O, no UI, no ambient globals**: Pure libraries take data in and return data out; callers handle filesystem, network, or terminal I/O at the boundary.
+- **Explicit error & fallback semantics**: Return `Result[T, E]` (with a typed `Enum` or `SpecError`) or require a caller-supplied `default:` fallback — never silent fallbacks or ambiguous sentinel values (`-1`, `''`) when failure is distinct from a valid result.
+- **Collection boundaries**: Prefer `[T]` (`List`) for small, fixed, or return-value sequences and `Array of T` for mutable/resizable buffers and indexed loops.
+
+---
+
+## 8. Resource, I/O & Concurrency Libraries
+
+*Reference packages: `base:sys:thread`, `base:net`, `base:sys:FileWatcher`, `base:sys:Process`, `base:audio`*
+
+- **Lexically scoped lifecycles**: Prefer `*:open(...)` blocks (`ThreadScope:open`) backed by `Defer` or scope-exit join/cancel so threads, file descriptors, sockets, and locks cannot leak on early return or error.
+- **Narrow, capability-specific handles**: Return typed handles (`Task of R`, `ServiceHandle`, `ThreadControl`) rather than raw OS descriptors, integer IDs, or mutable internal structures.
+- **Compiler-checked concurrency**: Build on Spec's language-level concurrency primitives — `<<T>>` (deep read-only), `>>T<<` (thread-safe FIFO queue), `|Scalar|` (lock-free atomics), and isolated anonymous classes implementing narrow `Interface` contracts (`TaskWorker of R`, `ServiceWorker`, `ItemMapper[T, R]`, `ItemVisitor of T`).
+- **Explicit supervision & cooperative cancellation**: Long-running workers accept a cancellation handle (`ThreadControl:isCancelled()`, `sleepMs`); failures surface via `Result[T, E]` or explicit `onError:` supervision callbacks.
+- **Per-instance synchronization**: Keep mutexes and queues per instance rather than in process-wide mutable globals (private internal runtime registries such as `ThreadScopeRegistry` are the rare exception and must never expose mutable global state to callers).
+
+---
+
+## 9. UI & Output Toolkits
+
+*Reference packages: `base:theo`, `base:suit`, `base:stitch`, `base:cli:cleo`*
+
+Toolkits are designed so application Views can compose them declaratively with zero logic:
+
+- **Dual static / reactive inputs**: Accept `T | *Emitter` union props (`String | TextEmitter`, `Boolean | BoolEmitter`, `[String] | StringListEmitter`) through a shared binding helper (`TheoBind`) so call sites stay concise whether values are static or reactive.
+- **Host-free, declarative composition**: Widgets, popups, and overlays compose inline in the tree without back-references to a host `Frame` or window (e.g., `base:theo`'s `Dropdown`, `Tooltip`, and inline `Overlay` participate in the widget tree's overlay pass).
+- **ARC-safe subscription ownership**: Track every reactive subscription in an instance-owned `SignalBag` and clear it in `dispose()`. Avoid retain cycles between parent/child handles and callbacks; callbacks flow *up* to Coordinators/Interfaces, never storing View references in Coordinators or Models.
+- **Thread-safe UI boundary**: Toolkits with background render loops (`Cleo`) guard per-surface state with an instance mutex (`CleoSurfaceState`). Application background workers push events into `>>T<<` queues that the UI/coordinator thread drains into `base:signal` `Emitter`s — never mutating UI state directly from worker threads.
+
+> For API-level conventions shared across all library types (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, shallow dependencies, and SpecDoc), see [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md#architecture--api-design).
+
+---
+
+## 10. Comparison to Other Ecosystems
 
 | Dimension | **Kotlin / Jetpack Compose** | **Rust (Iced / Elm / egui)** | **Spec CIMV** |
 |---|---|---|---|

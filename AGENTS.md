@@ -4,13 +4,17 @@
 Read the relevant document before starting work:
 - `KNOWLEDGE-SPEC.md` — Spec language syntax, types, stdlib, and idioms.
 - `KNOWLEDGE-SPECDEV.md` — Compiler internals, bootstrap ratchet, `speclint`, and `SpecUnit` test writing, grouping, and scoping.
-- `ARCHITECTURE-SPEC.md` — Official CIMV (Coordinator–Interface–Model–View) standard for Spec applications (GUI, TUI, CLI, and services).
+- `ARCHITECTURE-SPEC.md` — Official Spec software architecture standard: CIMV for applications (GUI, TUI, CLI, services) and architecture patterns for libraries and utilities. **MUST be referenced before any code architecture or design work.**
 - `SPEC-DEBUGGING.md` — Spec's debugging toolchain (`--debug`, `base:tooling:debug`, `support/spec-gdb.py`) and crash-triage workflow.
-- `docs/STYLE_GUIDE.md` — Formatting, naming, SpecDoc, and linter rules.
+- `docs/STYLE_GUIDE.md` — Formatting, naming, API design conventions, SpecDoc, and linter rules. **MUST be followed for all Spec code.**
 
 ## Project & Architecture
 - Use only Spec; do not rely on other languages or add external frameworks.
-- Enforce clean architecture: follow CIMV (`ARCHITECTURE-SPEC.md`) strictly. Views/boundaries must contain zero logic, zero state branching, and zero domain I/O.
+- Enforce clean architecture: consult and follow `ARCHITECTURE-SPEC.md` for **all** code architecture and design — CIMV strictly for applications (Views/boundaries must contain zero logic, zero state branching, and zero domain I/O), and Sections 7–9 for libraries and utilities.
+- Strictly follow `docs/STYLE_GUIDE.md` for all formatting, naming, API design (`Interface` vs. `Partial`, `Enum`s, shallow dependencies), and SpecDoc conventions.
+- **Non-compliant existing code**: If an existing library, utility, or application violates `ARCHITECTURE-SPEC.md` or `docs/STYLE_GUIDE.md`:
+  - **Do not** make unrequested summary refactors; instead, consistently flag the specific violations and advise refactoring.
+  - **Push back before building on top of it**: If a requested new feature relies deeply on non-compliant code, **stop before implementing**, explain the concrete violations, and recommend refactoring the underlying library, utility, or app first. Proceed without refactoring only after an **explicit user override**.
 - No magic: keep control flow, data flow, ownership, and dependencies explicit and predictable.
 - Implement completely: no shortcuts, no stubs, no half-measures, no silent fallbacks.
 

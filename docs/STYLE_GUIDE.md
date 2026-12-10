@@ -22,7 +22,7 @@ This document establishes the official code style conventions, architectural idi
    - [The "Never Null" Principle](#the-never-null-principle)
    - [Modern Control Flow & Decoupled Iteration](#modern-control-flow--decoupled-iteration)
    - [Imports & Package Structure](#imports--package-structure)
-   - [Application Architecture (CIMV)](#application-architecture-cimv)
+   - [Architecture & API Design](#architecture--api-design)
 5. [SpecDoc Documentation Standard](#5-specdoc-documentation-standard)
    - [Comment Delimiters (`##` and `#!`)](#comment-delimiters--and-)
    - [Doc Comment Structure](#doc-comment-structure)
@@ -193,8 +193,16 @@ replace [[String]] is using: [
   ending at the package imports the whole package.
 * **One Primary Class Per File**: The primary class name must match the file name (e.g. `stdlib/src/base/sys/SourceLocation.spec` defines `Class is SourceLocation`). The declared namespace — not the directory — is what makes the file's package.
 
-### Application Architecture (CIMV)
-* Spec applications (GUI, TUI, CLI, and services) follow **[ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md)** (**CIMV**: Coordinator–Interface–Model–View): hoist cohesive Interfaces into pure, logic-free Views and wire events/intents via `base:signal` emitters, `Result[T, E]`, and first-class method references.
+### Architecture & API Design
+* Follow **[ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md)** for all software architecture decisions:
+  * **Applications** (GUI, TUI, CLI, services) follow **CIMV** (Coordinator–Interface–Model–View): hoist cohesive Interfaces into pure, logic-free Views and wire events/intents via `base:signal` emitters, `Result[T, E]`, and first-class method references.
+  * **Libraries & Utilities** follow Sections 7–9 of [ARCHITECTURE-SPEC.md](../ARCHITECTURE-SPEC.md) (Pure Utilities & Data Libraries, Resource/I/O/Concurrency Libraries, and UI & Output Toolkits).
+* **`Interface` vs. `Partial` vs. Concrete Base**:
+  * Use `Interface` for behavioral contracts and extension points (`TaskWorker of R`, `ServiceWorker`, CIMV Coordinator interfaces).
+  * Use `Partial` for shared abstract scaffolding with partial implementations.
+  * Use concrete base-class inheritance (`Widget`) only when a default no-op implementation is genuinely valid.
+* **`Enum`s Over Magic Values**: Model closed option sets, modes, priorities, and error kinds with `Enum`s (`ThreadPriority`, `ThreadError`, `BorderStyle`, `ScrollbarMode`) rather than magic strings or integers.
+* **Shallow, One-Way Dependencies**: Keep package dependency graphs shallow and acyclic — lower-level packages (`base:sys`, `base:sys:thread`, `base:struct`) must never import UI or higher-level toolkits, and tools with light output needs should not pull in full TUI frameworks.
 
 ---
 
