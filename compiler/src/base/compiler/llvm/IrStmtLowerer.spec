@@ -48,6 +48,7 @@ Class is IrStmtLowerer{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:resetScopes();
 
@@ -133,7 +134,7 @@ Class is IrStmtLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			if { b:capturedNames:has(key: p:name) } then {
+			if { b:shouldBoxLocal(name: p:name, isArc: pArc) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
@@ -219,7 +220,7 @@ Class is IrStmtLowerer{
 		local Boolean is vIsArc: b:isArcTypeNode(t: varType);
 		local String is _slotTmp: b:nextTmp();
 		local String is slot: "%var_{{varName}}_{{b:tmpCounter}}";
-		local Boolean is isBoxed: b:capturedNames:has(key: varName);
+		local Boolean is isBoxed: b:shouldBoxLocal(name: varName, isArc: vIsArc);
 		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, semType: SemTypes:fromAstType(t: varType), isBoxed: isBoxed);
 		if { isBoxed } then {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));

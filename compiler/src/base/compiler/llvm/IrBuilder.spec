@@ -40,6 +40,7 @@ Class is IrBuilder{
 	Map of SemType is fieldSemTypes: Map:init();
 	Map of Boolean is boxedLocals: Map:init();
 	Map of Boolean is capturedNames: Map:init();
+	Map of Boolean is nonEscapingMutatedNames: Map:init();
 	Map of String is lazyLocalStateSlots: Map:init();
 	Map of Expression is lazyLocalExprs: Map:init();
 	[String] is ownedSlots: [];
@@ -115,6 +116,7 @@ Class is IrBuilder{
 	Map of Boolean is canUnwindMethodNames: Map:init();
 	Map of Boolean is canUnwindClosureSigs: Map:init();
 	Map of Int is maxClosureReqArity: Map:init();
+	Map of Boolean is nonEscapingFnParams: Map:init();
 	String is pathObjPtr: '';
 	String is pathStructName: '';
 	Int is pathFieldIndex: -1;
@@ -428,6 +430,7 @@ Class is IrBuilder{
 		st:localSemTypes: localSemTypes;
 		st:boxedLocals: boxedLocals;
 		st:capturedNames: capturedNames;
+		st:nonEscapingMutatedNames: nonEscapingMutatedNames;
 		st:lazyLocalStateSlots: lazyLocalStateSlots;
 		st:lazyLocalExprs: lazyLocalExprs;
 		st:ownedSlots: ownedSlots;
@@ -467,6 +470,7 @@ Class is IrBuilder{
 		localSemTypes: st:localSemTypes;
 		boxedLocals: st:boxedLocals;
 		capturedNames: st:capturedNames;
+		nonEscapingMutatedNames: st:nonEscapingMutatedNames;
 		lazyLocalStateSlots: st:lazyLocalStateSlots;
 		lazyLocalExprs: st:lazyLocalExprs;
 		ownedSlots: st:ownedSlots;
@@ -1239,6 +1243,7 @@ Class is IrBuilder{
 		}
 
 		computeCanUnwind(allClasses: allClasses);
+		computeNonEscapingFnParams(allClasses: allClasses);
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
 		local Map of Boolean is seenFns: Map();
 		ci: 0;
@@ -1751,6 +1756,16 @@ Class is IrBuilder{
 
 	Function is computeCanUnwind([ClassInfo] is allClasses){
 		IrStaticAnalysis(b: :):computeCanUnwind(allClasses: allClasses);
+	}
+
+	Function is computeNonEscapingFnParams([ClassInfo] is allClasses){
+		IrStaticAnalysis(b: :):computeNonEscapingFnParams(allClasses: allClasses);
+	}
+
+	Function of Boolean is shouldBoxLocal(String is name, Boolean is isArc){
+		if { capturedNames:has(key: name) } then { return true; }
+		if { isArc && nonEscapingMutatedNames:has(key: name) } then { return true; }
+		return false;
 	}
 
 	Function is emitUnwindCurrentFrame(Boolean is recordFrame){

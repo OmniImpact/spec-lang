@@ -1,21 +1,46 @@
 /* Runtime Implementation */
+#if defined(__GLIBC__) || defined(__APPLE__)
+#include <execinfo.h>
+#endif
+
+static void spec_print_backtrace(void) {
+    const char* no_bt = getenv("SPEC_NO_BACKTRACE");
+    if (no_bt && no_bt[0] != '\0' && no_bt[0] != '0') return;
+#if defined(__GLIBC__) || defined(__APPLE__)
+    void* frames[24];
+    int n = backtrace(frames, 24);
+    if (n <= 1) return;
+    char** syms = backtrace_symbols(frames, n);
+    if (!syms) return;
+    fprintf(stderr, "Stack trace:\n");
+    for (int i = 1; i < n; i++) {
+        fprintf(stderr, "  #%d %s\n", i - 1, syms[i]);
+    }
+    free(syms);
+#endif
+}
+
 void spec_panic(const char* msg) {
     fprintf(stderr, "[Spec Runtime Panic] %s\n", msg ? msg : "fatal error");
+    spec_print_backtrace();
     exit(1);
 }
 
 void spec_panic_bounds(const char* coll, long long idx, size_t len) {
     fprintf(stderr, "[Spec Runtime Panic] %s index out of bounds: index %lld for length %zu\n", coll ? coll : "Collection", idx, len);
+    spec_print_backtrace();
     exit(1);
 }
 
 void spec_panic_cast(const char* actual, const char* target) {
     fprintf(stderr, "[Spec Runtime Panic] Invalid downcast: instance of '%s' cannot be cast to '%s'\n", actual ? actual : "Unknown", target ? target : "Unknown");
+    spec_print_backtrace();
     exit(1);
 }
 
 void spec_panic_byte_range(long long v) {
     fprintf(stderr, "[Spec Runtime Panic] Byte cast out of range: %lld (must be 0..255)\n", v);
+    spec_print_backtrace();
     exit(1);
 }
 

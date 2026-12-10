@@ -17,6 +17,10 @@ Class is IrStaticAnalysis{
 	[Int] is closureCallStarts: [];
 	[Int] is closureCallEnds: [];
 	[UnwindCallEdge] is closureFlatCalls: [];
+	String is escParamName: '';
+	String is escSelfMethod: '';
+	Int is escSelfParamIdx: -1;
+	String is escSelfParamName: '';
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
@@ -934,7 +938,36 @@ Class is IrStaticAnalysis{
 							collectAllAnonCapturesInExpr(expr: na:value, decls: decls, out: out);
 						}
 					} else {
-						collectAllAnonCapturesInExpr(expr: na:value, decls: decls, out: out);
+						local Boolean is handledNonEsc: false;
+						local String is calleeSym: resolveCallSymForEscape(call: call);
+						if { calleeSym != '' } then {
+							local Boolean is paramNonEsc: (na:name != '' && b:nonEscapingFnParams:has(key: "{{calleeSym}}#{{na:name}}"))
+								|| (na:name == '' && b:nonEscapingFnParams:has(key: "{{calleeSym}}@{{ci}}"));
+							if { paramNonEsc } then {
+								match na:value when [
+									Expression:AnonFn: local Function(Type is _rt, [Parameter] is subParams, [Statement] is subBody){
+										handledNonEsc: true;
+										local Map of Boolean is subBound: Map();
+										times subParams:length() { (Int is pi)
+											subBound:set(key: subParams:get(index: pi):name, value: true);
+										}
+										local Map of Boolean is seen: Map();
+										local Array of String is caps: Array();
+										collectFreeInStmts(stmts: subBody, bound: subBound, outerSlots: decls, seen: seen, out: caps);
+										times caps:length() { (Int is capIdx)
+											local String is cname: caps:get(index: capIdx, default: '');
+											if { cname != ':' && varAssignedInStmts(stmts: subBody, targetName: cname) } then {
+												b:nonEscapingMutatedNames:set(key: cname, value: true);
+											}
+										}
+										collectAllAnonCapturesInStmts(stmts: subBody, decls: decls, out: out);
+									}
+								] default {}
+							}
+						}
+						if { !handledNonEsc } then {
+							collectAllAnonCapturesInExpr(expr: na:value, decls: decls, out: out);
+						}
 					}
 				}
 			},
@@ -1327,6 +1360,315 @@ Class is IrStaticAnalysis{
 				methodCallEnds:push(item: endIdx);
 			}
 		}
+	}
+
+	Function is computeNonEscapingFnParams([ClassInfo] is allClasses){
+		b:nonEscapingFnParams: Map();
+		local Map of Boolean is overridden: Map();
+		times allClasses:length() { (Int is ci)
+			markOverriddenForClass(cls: allClasses:get(index: ci), overridden: overridden);
+		}
+		times allClasses:length() { (Int is ci)
+			scanClassNonEscaping(cls: allClasses:get(index: ci), overridden: overridden);
+		}
+	}
+
+	local Function is markOverriddenForClass(ClassInfo is cls, Map of Boolean is overridden){
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
+		local Array of String is ancs: Array();
+		b:collectAncestors(cls: cls, seen: Map(), out: ancs);
+		if { ancs:length() == 0 } then { return; }
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:name != 'init' && m:name != 'destroy' } then {
+				times ancs:length() { (Int is ai)
+					local String is anc: ancs:get(index: ai, default: '');
+					if { anc != '' } then {
+						overridden:set(key: "{{b:cStructName(qname: anc)}}_{{m:name}}", value: true);
+					}
+				}
+			}
+		}
+	}
+
+	local Function is scanClassNonEscaping(ClassInfo is cls, Map of Boolean is overridden){
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
+		local String is sname: b:irStructNameForClass(cls: cls);
+		local Map of Int is mCounts: Map();
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
+				local Int is ovIdx: mCounts:get(key: m:name, default: 0);
+				mCounts:set(key: m:name, value: ovIdx + 1);
+				if { !overridden:has(key: "{{sname}}_{{m:name}}") } then {
+					local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
+					scanMethodNonEscaping(m: m, fnSym: fnSym);
+				}
+			}
+		}
+	}
+
+	local Function is scanMethodNonEscaping(Member is m, String is fnSym){
+		times m:params:length() { (Int is pi)
+			local Parameter is p: m:params:get(index: pi);
+			if { p:paramType:isFunction() } then {
+				escParamName: p:name;
+				escSelfMethod: m:name;
+				escSelfParamIdx: pi;
+				escSelfParamName: p:name;
+				if { !paramEscapesInStmts(stmts: m:body) } then {
+					b:nonEscapingFnParams:set(key: "{{fnSym}}#{{p:name}}", value: true);
+					b:nonEscapingFnParams:set(key: "{{fnSym}}@{{pi}}", value: true);
+				}
+			}
+		}
+	}
+
+	local Function of String is resolveCallSymForEscape(CallData is call){
+		local String is cnm: call:name;
+		if { cnm == '' || cnm == 'init' } then { return ''; }
+		local SemType is rtSem: call:target:getSemType();
+		local String is recvStruct: '';
+		if { !rtSem:isEmpty() && !rtSem:isAny() } then {
+			local String is rBase: rtSem:baseName();
+			if { !b:clsMap:has(key: rBase) } then { rBase: rtSem:rootName(); }
+			if { b:clsMap:has(key: rBase) } then { recvStruct: b:cStructName(qname: rBase); }
+		}
+		if { recvStruct == '' } then {
+			match call:target when [
+				Expression:Ident: local Function(String is tname){
+					if { tname == ':' && b:currentClass != '' } then {
+						recvStruct: b:currentClass;
+					} else {
+						if { tname != '' && b:clsMap:has(key: tname) } then {
+							recvStruct: b:cStructName(qname: tname);
+						}
+					}
+				}
+			] default {}
+		}
+		if { recvStruct == '' } then { return ''; }
+		local String is ovSuf: if({ call:overloadIndex > 0 }, { "_{{(call:overloadIndex + 1)}}" }, { '' });
+		return "{{recvStruct}}_{{cnm}}{{ovSuf}}";
+	}
+
+	local Function of Boolean is paramEscapesInStmts([Statement] is stmts){
+		local Int is i: 0;
+		while { i < stmts:length() } {
+			local Boolean is esc: match(on: stmts:get(index: i), when: [
+				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
+					if { vn == escParamName } then { return true; }
+					return hi && paramEscapesInExpr(expr: ie);
+				},
+				Statement:Assign: local Function of Boolean(Expression is at, Expression is av){
+					return paramEscapesInExpr(expr: at) || paramEscapesInExpr(expr: av);
+				},
+				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
+					return hr && paramEscapesInExpr(expr: re);
+				},
+				Statement:Expr: local Function of Boolean(Expression is es){
+					return paramEscapesInExpr(expr: es);
+				},
+				else: { return false; }
+			]);
+			if { esc } then { return true; }
+			i++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is paramEscapesInExpr(Expression is expr){
+		return match(on: expr, when: [
+			Expression:Ident: local Function of Boolean(String is nm){ return nm == escParamName; },
+			Expression:Unary: local Function of Boolean(String is _op, Expression is opnd){
+				return paramEscapesInExpr(expr: opnd);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return paramEscapesInExpr(expr: l) || paramEscapesInExpr(expr: r);
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _t, [Expression] is args){
+				if { paramEscapesInExpr(expr: inner) } then { return true; }
+				local Int is ai: 0;
+				while { ai < args:length() } {
+					if { paramEscapesInExpr(expr: args:get(index: ai)) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
+				return paramEscapesInExpr(expr: t);
+			},
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){
+				return paramEscapesInExpr(expr: t) || paramEscapesInExpr(expr: idx);
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Int is ii: 0;
+				while { ii < items:length() } {
+					if { paramEscapesInExpr(expr: items:get(index: ii)) } then { return true; }
+					ii++;
+				}
+				return false;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is keys, [Expression] is vals){
+				local Int is mi: 0;
+				while { mi < keys:length() } {
+					if { paramEscapesInExpr(expr: keys:get(index: mi)) } then { return true; }
+					if { paramEscapesInExpr(expr: vals:get(index: mi)) } then { return true; }
+					mi++;
+				}
+				return false;
+			},
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
+				return exprOrStmtsMentionsIdent(stmts: subBody, targetName: escParamName);
+			},
+			Expression:AnonClass: local Function of Boolean(ClassInfo is _c, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { ai < inputArgs:length() } {
+					if { paramEscapesInExpr(expr: inputArgs:get(index: ai):value) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:Call: local Function of Boolean(CallData is call){
+				return paramEscapesInCall(call: call);
+			},
+			else: { return false; }
+		]);
+	}
+
+	local Function of Boolean is paramEscapesInCall(CallData is call){
+		local String is cnm: call:name;
+		if { call:isBareCall && cnm == escParamName } then {
+			local Int is ai: 0;
+			while { ai < call:args:length() } {
+				if { paramEscapesInExpr(expr: call:args:get(index: ai):value) } then { return true; }
+				ai++;
+			}
+			return false;
+		}
+		if { paramEscapesInExpr(expr: call:target) } then { return true; }
+		local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm);
+		local Int is ai: 0;
+		while { ai < call:args:length() } {
+			local NamedArg is na: call:args:get(index: ai);
+			local Boolean is safeArg: false;
+			if { isInlineCf } then {
+				match na:value when [
+					Expression:AnonFn: local Function(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
+						safeArg: true;
+						if { paramEscapesInStmts(stmts: subBody) } then {
+							safeArg: false;
+						}
+					}
+				] default {}
+			} else {
+				if { cnm == escSelfMethod && (na:name == escSelfParamName || (na:name == '' && ai == escSelfParamIdx)) } then {
+					match na:value when [
+						Expression:Ident: local Function(String is nm){
+							if { nm == escParamName } then { safeArg: true; }
+						}
+					] default {}
+				}
+			}
+			if { !safeArg } then {
+				if { paramEscapesInExpr(expr: na:value) } then { return true; }
+			}
+			ai++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is exprOrStmtsMentionsIdent([Statement] is stmts, String is targetName){
+		local Map of Boolean is outer: Map();
+		outer:set(key: targetName, value: true);
+		local Map of Boolean is seen: Map();
+		local Array of String is out: Array();
+		collectFreeInStmts(stmts: stmts, bound: Map(), outerSlots: outer, seen: seen, out: out);
+		return out:length() > 0;
+	}
+
+	local Function of Boolean is varAssignedInStmts([Statement] is stmts, String is targetName){
+		local Int is i: 0;
+		while { i < stmts:length() } {
+			local Boolean is hit: match(on: stmts:get(index: i), when: [
+				Statement:Assign: local Function of Boolean(Expression is at, Expression is av){
+					local Boolean is lhsHit: match(on: at, when: [
+						Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
+						else: { return false; }
+					]);
+					return lhsHit || varAssignedInExpr(expr: av, targetName: targetName);
+				},
+				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
+					return hi && varAssignedInExpr(expr: ie, targetName: targetName);
+				},
+				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
+					return hr && varAssignedInExpr(expr: re, targetName: targetName);
+				},
+				Statement:Expr: local Function of Boolean(Expression is es){
+					return varAssignedInExpr(expr: es, targetName: targetName);
+				},
+				else: { return false; }
+			]);
+			if { hit } then { return true; }
+			i++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is varAssignedInExpr(Expression is expr, String is targetName){
+		return match(on: expr, when: [
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
+				return varAssignedInStmts(stmts: subBody, targetName: targetName);
+			},
+			Expression:Call: local Function of Boolean(CallData is call){
+				if { varAssignedInExpr(expr: call:target, targetName: targetName) } then { return true; }
+				local Int is ai: 0;
+				while { ai < call:args:length() } {
+					if { varAssignedInExpr(expr: call:args:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is keys, [Expression] is vals){
+				local Int is mi: 0;
+				while { mi < keys:length() } {
+					if { varAssignedInExpr(expr: keys:get(index: mi), targetName: targetName) } then { return true; }
+					if { varAssignedInExpr(expr: vals:get(index: mi), targetName: targetName) } then { return true; }
+					mi++;
+				}
+				return false;
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Int is ii: 0;
+				while { ii < items:length() } {
+					if { varAssignedInExpr(expr: items:get(index: ii), targetName: targetName) } then { return true; }
+					ii++;
+				}
+				return false;
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _t, [Expression] is args){
+				if { varAssignedInExpr(expr: inner, targetName: targetName) } then { return true; }
+				local Int is ai: 0;
+				while { ai < args:length() } {
+					if { varAssignedInExpr(expr: args:get(index: ai), targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
+				return varAssignedInExpr(expr: t, targetName: targetName);
+			},
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){
+				return varAssignedInExpr(expr: t, targetName: targetName) || varAssignedInExpr(expr: idx, targetName: targetName);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return varAssignedInExpr(expr: l, targetName: targetName) || varAssignedInExpr(expr: r, targetName: targetName);
+			},
+			Expression:Unary: local Function of Boolean(String is _op, Expression is opnd){
+				return varAssignedInExpr(expr: opnd, targetName: targetName);
+			},
+			else: { return false; }
+		]);
 	}
 
 	Function is computeCanUnwind([ClassInfo] is allClasses){

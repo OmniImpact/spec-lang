@@ -130,19 +130,21 @@ Class of SpecOptimizer is ClosureSpecPass{
 				match blk:insts:get(index: ii) when [
 					IrInst:Store: local Function(String is slot, String is val, IrType is ty){
 						if { ty == IrType:Ptr && localAllocas:has(key: slot) && !slotPoison:has(key: slot) } then {
-							if { clsFn:has(key: val) } then {
-								local String is cf: clsFn:get(key: val, default: '');
-								local Int is ca: clsArity:get(key: val, default: 0);
-								if { slotFn:has(key: slot) } then {
-									if { slotFn:get(key: slot, default: '') != cf || slotArity:get(key: slot, default: 0) != ca } then {
-										slotPoison:set(key: slot, value: true);
+							if { val != 'null' } then {
+								if { clsFn:has(key: val) } then {
+									local String is cf: clsFn:get(key: val, default: '');
+									local Int is ca: clsArity:get(key: val, default: 0);
+									if { slotFn:has(key: slot) } then {
+										if { slotFn:get(key: slot, default: '') != cf || slotArity:get(key: slot, default: 0) != ca } then {
+											slotPoison:set(key: slot, value: true);
+										}
+									} else {
+										slotFn:set(key: slot, value: cf);
+										slotArity:set(key: slot, value: ca);
 									}
 								} else {
-									slotFn:set(key: slot, value: cf);
-									slotArity:set(key: slot, value: ca);
+									slotPoison:set(key: slot, value: true);
 								}
-							} else {
-								slotPoison:set(key: slot, value: true);
 							}
 						}
 					},

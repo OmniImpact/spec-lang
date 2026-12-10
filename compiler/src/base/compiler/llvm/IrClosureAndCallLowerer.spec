@@ -396,7 +396,7 @@ Class is IrClosureAndCallLowerer{
 			b:localTypes:set(key: p:name, value: pty);
 			b:localIsArc:set(key: p:name, value: pArc);
 			b:localSemTypes:set(key: p:name, value: SemTypes:fromAstType(t: p:paramType));
-			if { b:capturedNames:has(key: p:name) } then {
+			if { b:shouldBoxLocal(name: p:name, isArc: pArc) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
 				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
@@ -453,6 +453,7 @@ Class is IrClosureAndCallLowerer{
 		b:localIsArc: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:resetScopes();
 

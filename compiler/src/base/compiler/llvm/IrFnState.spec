@@ -26,6 +26,7 @@ Class is IrFnState{
 	Map of SemType is localSemTypes: Map();
 	Map of Boolean is boxedLocals: Map();
 	Map of Boolean is capturedNames: Map();
+	Map of Boolean is nonEscapingMutatedNames: Map();
 	Map of String is lazyLocalStateSlots: Map();
 	Map of Expression is lazyLocalExprs: Map();
 	[String] is ownedSlots: [];
