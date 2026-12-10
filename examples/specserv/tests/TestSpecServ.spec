@@ -4,38 +4,21 @@ Class of SpecUnitTest is TestSpecServ{
 	replace [String] is namespace: ['specserv', 'tests'];
 
 	merge [[String]] is using: [
-		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'core', SpecError],
-		['base', 'net', [as Socket()]],
+		['specunit', [SpecUnitTest, TestScope]],
+		['specunit', as Assert()],
+		['base', 'core', [Result, SpecError]],
+		['base', 'net', [Http, HttpError, HttpResponse, Url, WebSocket]],
 		['base', 'theo', [TheoBuffer, TheoRenderer]],
 		['base', 'sys', [as File(), as Process()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
-		['specserv', 'server', [HttpRequestParser, MimeTypes, SiteServer]],
+		['specserv', 'server', SiteServer],
 		['specserv', 'coordinator', SpecServCoordinator],
 		['specserv', 'view', SpecServFrame]
 	];
 
 	replace [Str] is testGroup: ['examples', 'specserv'];
 	replace TestScope is testScope: TestScope:BEHAVIOR;
-
-	local Function of String is httpGet(Int is port, String is path){
-		local Socket is sock: connect(host: '127.0.0.1', port: port, timeoutMs: 5000);
-		sock:setTimeout(timeoutMs: 30000);
-		sock:sendString(text: "GET {{path}} HTTP/1.1\r\nHost: localhost\r\nConnection: close\r\n\r\n");
-		local String is out: '';
-		local Boolean is reading: true;
-		while { reading } {
-			local String is chunk: sock:receiveString(maxBytes: 8192);
-			if { chunk == '' } then {
-				reading: false;
-			} else {
-				out: out . chunk;
-			}
-		}
-		sock:close();
-		return out;
-	}
 
 	Function is testConfigPortAllocationAndJsonRoundTrip(){
 		local ServerConfig is cfg: ();
@@ -56,25 +39,10 @@ Class of SpecUnitTest is TestSpecServ{
 		Assert:isTrue(loaded:sites:get(index: 2):port == 47323);
 	}
 
-	Function is testRequestParserAndMimeTypes(){
-		local HttpRequestParser is getReq: HttpRequestParser():parse(rawHead: "GET /search.spec?q=ThreadScope+test%21 HTTP/1.1\r\nHost: localhost");
-		Assert:isTrue(getReq:valid);
-		Assert:isTrue(getReq:path == '/search.spec');
-		Assert:isTrue(getReq:getArgs:getString(key: 'q') == 'ThreadScope test!');
-
-		local HttpRequestParser is postReq: HttpRequestParser():parse(
-			rawHead: "POST /search.spec HTTP/1.1\r\nContent-Type: application/x-www-form-urlencoded\r\nContent-Length: 11",
-			bodyText: 'q=match+arm'
-		);
-		Assert:isTrue(postReq:postArgs:getString(key: 'q') == 'match arm');
-
-		local MimeTypes is mt: ();
-		Assert:isTrue(mt:forPath(path: 'index.html'):startsWith(prefix: 'text/html'));
-		Assert:isTrue(mt:forPath(path: 'styles.css'):startsWith(prefix: 'text/css'));
-		Assert:isTrue(mt:forPath(path: 'app.js'):startsWith(prefix: 'application/javascript'));
-		Assert:isTrue(mt:forPath(path: 'logo.svg') == 'image/svg+xml');
-		Assert:isTrue(mt:forPath(path: 'pic.png') == 'image/png');
-		Assert:isTrue(mt:forPath(path: 'notes.txt'):startsWith(prefix: 'text/plain'));
+	Function is testUrlQueryParsing(){
+		local Url is u: Url:parse(raw: 'http://localhost:47321/search.spec?q=ThreadScope+test%21');
+		Assert:areEqualString('/search.spec', u:path);
+		Assert:areEqualString('ThreadScope test!', u:queryParams():get(key: 'q', default: ''));
 	}
 
 	Function is testTheoGuiFrameRenders(){
@@ -91,7 +59,7 @@ Class of SpecUnitTest is TestSpecServ{
 		frame:dispose();
 	}
 
-	Function is testLiveStaticAndSpecServePage(){
+	Function is testLiveStaticSpecPageStatusAndWebSocket(){
 		local Int is port: 47481;
 		local SiteConfig is sc: (name: 'Docs', directory: 'examples/specserv/site', port: port, enabled: true);
 		local SiteServer is srv: (site: sc);
@@ -105,7 +73,6 @@ Class of SpecUnitTest is TestSpecServ{
 					srvQ:pop(default: SiteServer(site: SiteConfig())):serveLoop();
 				});
 
-				# Wait briefly for listener to bind
 				local Int is tries: 0;
 				while { !srv:running && tries < 50 } {
 					sleep(milliseconds: 20);
@@ -113,31 +80,60 @@ Class of SpecUnitTest is TestSpecServ{
 				}
 				Assert:isTrue(srv:running);
 
-				local String is rHtml: httpGet(port: port, path: '/index.html');
-				Assert:isTrue(rHtml:contains(needle: '200 OK'));
-				Assert:isTrue(rHtml:contains(needle: 'text/html'));
-				Assert:isTrue(rHtml:contains(needle: 'The Spec Programming Language'));
+				local Http is cli: ();
 
-				local String is rCss: httpGet(port: port, path: '/styles.css');
-				Assert:isTrue(rCss:contains(needle: 'text/css'));
+				# Live WebSocket log stream on the same HTTP port
+				local WebSocket is ws: ();
+				Assert:isTrue(ws:connectUrl(url: "ws://127.0.0.1:{{port}}/_specserv/ws", timeoutMs: 5000));
+				Assert:areEqualString('connected:Docs', ws:receiveText());
 
-				local String is rJs: httpGet(port: port, path: '/app.js');
-				Assert:isTrue(rJs:contains(needle: 'application/javascript'));
+				# JSON status endpoint
+				local HttpResponse is rStatus: cli:getResult(url: "http://127.0.0.1:{{port}}/_specserv/status", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:areEqualInt(200, rStatus:status);
+				Assert:isTrue(rStatus:body:contains(needle: '"site":"Docs"'));
 
-				local String is rSvg: httpGet(port: port, path: '/logo.svg');
-				Assert:isTrue(rSvg:contains(needle: 'image/svg+xml'));
+				# Static files + transparent gzip + ETag / 304
+				local HttpResponse is rHtml: cli:getResult(url: "http://127.0.0.1:{{port}}/index.html", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:areEqualInt(200, rHtml:status);
+				Assert:isTrue(rHtml:header(name: 'content-type'):contains(needle: 'text/html'));
+				Assert:isTrue(rHtml:body:contains(needle: 'The Spec Programming Language'));
+				local String is etag: rHtml:header(name: 'etag');
+				Assert:isTrue(etag != '');
 
-				local String is rTxt: httpGet(port: port, path: '/notes.txt');
-				Assert:isTrue(rTxt:contains(needle: 'text/plain'));
+				local HttpResponse is r304: cli:getResult(
+					url: "http://127.0.0.1:{{port}}/index.html",
+					headers: ['If-None-Match': etag],
+					timeoutMs: 5000
+				):unwrapOr(default: HttpResponse());
+				Assert:areEqualInt(304, r304:status);
 
-				local String is rSearch: httpGet(port: port, path: '/search.spec?q=ThreadScope');
-				Assert:isTrue(rSearch:contains(needle: '200 OK'));
-				Assert:isTrue(rSearch:contains(needle: 'Cache-Control: no-store'));
-				Assert:isTrue(rSearch:contains(needle: 'Spec Standard Library'));
-				Assert:isTrue(rSearch:contains(needle: 'Spec Language Overview'));
+				local HttpResponse is rCss: cli:getResult(url: "http://127.0.0.1:{{port}}/styles.css", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:isTrue(rCss:header(name: 'content-type'):contains(needle: 'text/css'));
 
-				local String is r404: httpGet(port: port, path: '/missing.html');
-				Assert:isTrue(r404:contains(needle: '404 Not Found'));
+				local HttpResponse is rJs: cli:getResult(url: "http://127.0.0.1:{{port}}/app.js", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:isTrue(rJs:header(name: 'content-type'):contains(needle: 'application/javascript'));
+
+				local HttpResponse is rSvg: cli:getResult(url: "http://127.0.0.1:{{port}}/logo.svg", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:isTrue(rSvg:header(name: 'content-type'):contains(needle: 'image/svg+xml'));
+
+				local HttpResponse is rTxt: cli:getResult(url: "http://127.0.0.1:{{port}}/notes.txt", timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:isTrue(rTxt:header(name: 'content-type'):contains(needle: 'text/plain'));
+
+				# Dynamic .spec page
+				local HttpResponse is rSearch: cli:getResult(url: "http://127.0.0.1:{{port}}/search.spec?q=ThreadScope", timeoutMs: 30000):unwrapOr(default: HttpResponse());
+				Assert:areEqualInt(200, rSearch:status);
+				Assert:isTrue(rSearch:header(name: 'cache-control'):contains(needle: 'no-store'));
+				Assert:isTrue(rSearch:body:contains(needle: 'Spec Standard Library'));
+				Assert:isTrue(rSearch:body:contains(needle: 'Spec Language Overview'));
+
+				# 404 Not Found
+				local Result[HttpResponse, HttpError] is r404: cli:getResult(url: "http://127.0.0.1:{{port}}/missing.html", timeoutMs: 5000);
+				Assert:isTrue(r404:isErr());
+
+				# Verify WebSocket client received live request log broadcast
+				local String is wsLog: ws:receiveText();
+				Assert:isTrue(wsLog:contains(needle: "GET /index.html -> 200 ("));
+				ws:close();
 
 				local Boolean is sawTimedHtmlLog: false;
 				local Boolean is sawTimedSearchLog: false;
@@ -170,7 +166,7 @@ Class of SpecUnitTest is TestSpecServ{
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is _scope){
 				local SpecServCoordinator is coord: (allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
-				coord:config:sites: [] ;
+				coord:config:sites: [];
 				coord:config:addDirectory(name: 'Docs', directory: 'examples/specserv/site', port: 47482, enabled: true);
 				coord:startServers();
 				Assert:isTrue(coord:serversRunning);
@@ -193,8 +189,9 @@ Class of SpecUnitTest is TestSpecServ{
 				}
 				Assert:isTrue(ready);
 
-				local String is body: httpGet(port: 47482, path: '/index.html');
-				Assert:isTrue(body:contains(needle: '200 OK'));
+				local Http is cli: ();
+				local HttpResponse is resp: cli:getResult(url: 'http://127.0.0.1:47482/index.html', timeoutMs: 5000):unwrapOr(default: HttpResponse());
+				Assert:areEqualInt(200, resp:status);
 
 				local Boolean is sawReqLog: false;
 				local Int is ltries: 0;

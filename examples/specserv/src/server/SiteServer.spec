@@ -1,16 +1,19 @@
 #! Package specserv:server
-#! Non-blocking-accept HTTP/1.1 server for a single [SiteConfig] directory.
+#! Concurrent HTTP/1.1 + WebSocket server for a single [SiteConfig] directory,
+#! powered by [HttpServer], [HttpMiddleware], and [WsHub].
 
 Class is SiteServer{
 	replace [String] is namespace: ['specserv', 'server'];
 
 	merge [[String]] is using: [
 		['specserv', 'model', SiteConfig],
-		['specserv', 'server', [HttpRequestParser, MimeTypes, SpecPageRunner]],
-		['base', 'core', [Result, SpecError]],
-		['base', 'net', [as Socket(), NetError]],
+		['specserv', 'server', SpecPageRunner],
+		['base', 'core', SpecError],
+		['base', 'math', 'crypto', as CryptoRandom()],
+		['base', 'net', [HttpMiddleware, HttpRequest, HttpResponse, HttpServer, WebSocket, WsHub]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as File(), as Process(), as Time()]]
+		['base', 'sys', [as File(), as Process(), as Time()]],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	SiteConfig is site: ();
@@ -18,8 +21,12 @@ Class is SiteServer{
 	>>Boolean<< is stopSignal: ();
 	>>String<< is logChannel: ();
 
+	local HttpServer is httpServer: (timeoutMs: 3000);
+	local WsHub is logHub: ();
+
 	local Function is emitLog(String is msg){
 		logChannel:push(item: msg);
+		logHub:broadcast(text: msg);
 	}
 
 	local Function of String is formatDuration(Int is elapsedNs){
@@ -38,168 +45,134 @@ Class is SiteServer{
 		return "{{secs}}.{{tenths}}s";
 	}
 
-	local Function of String is statusReason(Int is code){
-		return match(when: [
-			{ code == 200 }: { 'OK' },
-			{ code == 301 }: { 'Moved Permanently' },
-			{ code == 302 }: { 'Found' },
-			{ code == 400 }: { 'Bad Request' },
-			{ code == 403 }: { 'Forbidden' },
-			{ code == 404 }: { 'Not Found' },
-			{ code == 500 }: { 'Internal Server Error' },
-			else: { 'OK' }
-		]);
-	}
-
-	local Function is sendResponse(Socket is client, Int is status, String is contentType, Map of String is extraHeaders, String is body){
-		local String is hdr: "HTTP/1.1 {{status}} {{statusReason(code: status)}}\r\nContent-Type: {{contentType}}\r\nContent-Length: {{body:byteLength()}}\r\nConnection: close\r\nServer: SpecServ/0.1\r\n";
-		local Array of String is keys: extraHeaders:keys();
-		times keys:length() { (Int is i)
-			local String is k: keys:get(index: i, default: '');
-			local String is kl: k:toLower();
-			if { kl != 'content-type' && kl != 'content-length' && kl != 'connection' } then {
-				hdr: "{{hdr}}{{k}}: {{extraHeaders:getString(key: k)}}\r\n";
-			}
-		}
-		hdr: "{{hdr}}\r\n";
-		local Int is _hdrSent: client:sendString(text: hdr);
-		if { body:byteLength() > 0 } then {
-			local Int is _bodySent: client:sendString(text: body);
-		}
-	}
-
-	local Function of String is resolvePath(String is urlPath){
-		local String is rel: urlPath;
-		if { rel == '' || rel == '/' } then {
-			rel: '/index.html';
-		}
-		if { rel:contains(needle: '..') || rel:contains(needle: "\\") } then {
-			return '';
-		}
+	local Function of String is cleanRoot(){
 		local String is root: site:directory;
 		while { root:endsWith(suffix: '/') && root:length() > 1 } {
 			root: root:substring(start: 0, end: root:length() - 1);
 		}
-		if { !rel:startsWith(prefix: '/') } then { rel: "/{{rel}}"; }
-		return root . rel;
+		return root;
 	}
 
-	local Function is handleClient(Socket is client){
-		client:setTimeout(timeoutMs: 3000);
-		local String is raw: '';
-		local Int is sep: -1;
-		local Int is reads: 0;
-		while { sep < 0 && reads < 16 } {
-			local String is chunk: client:receiveString(maxBytes: 8192);
-			if { chunk == '' } then {
-				reads: 16;
-			} else {
-				raw: raw . chunk;
-				sep: raw:indexOf(search: "\r\n\r\n", default: -1);
-				reads++;
-			}
-		}
-		if { sep < 0 } then {
-			client:close();
-			return;
-		}
-
-		local String is rawHead: raw:substring(start: 0, end: sep);
-		local String is bodyBuf: raw:substring(start: sep + 4, end: raw:length());
-		local HttpRequestParser is req: HttpRequestParser():parse(rawHead: rawHead, bodyText: bodyBuf);
-		if { !req:valid } then {
-			sendResponse(client: client, status: 400, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: '400 Bad Request');
-			client:close();
-			return;
-		}
-
-		while { bodyBuf:byteLength() < req:contentLength } {
-			local String is more: client:receiveString(maxBytes: 8192);
-			if { more == '' } then {
-				req:contentLength: bodyBuf:byteLength();
-			} else {
-				bodyBuf: bodyBuf . more;
-			}
-		}
-		if { req:method == 'POST' && bodyBuf != req:body } then {
-			req:postArgs: HttpRequestParser():parseFormParams(raw: bodyBuf);
-		}
-
+	local Function of HttpResponse is handleSiteRequest(HttpRequest is req){
 		local Int is startNs: monotonicNs();
-		local String is fsPath: resolvePath(urlPath: req:path);
-		if { fsPath == '' } then {
-			sendResponse(client: client, status: 403, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: '403 Forbidden');
-			client:close();
-			emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 403 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
-			return;
+		local String is reqPath: req:path();
+		if { reqPath:contains(needle: '..') || reqPath:contains(needle: "\\") } then {
+			emitLog(msg: ":{{site:port}} {{req:method}} {{reqPath}} -> 403 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
+			return HttpResponse(status: 403, statusText: 'Forbidden', body: '403 Forbidden'):setHeader(name: 'Server', value: 'SpecServ/0.2');
 		}
 
-		if { !fileExists(path: fsPath) } then {
-			if { fileExists(path: "{{fsPath}}/index.html") } then {
-				fsPath: "{{fsPath}}/index.html";
-			} else {
-				sendResponse(client: client, status: 404, contentType: 'text/html; charset=utf-8', extraHeaders: Map(), body: "<h1>404 Not Found</h1><p>{{req:path}}</p>");
-				client:close();
-				emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 404 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
-				return;
-			}
+		local String is root: cleanRoot();
+		local String is rel: if({ reqPath == '' || reqPath == '/' }, { '/index.html' }, { reqPath });
+		if { !rel:startsWith(prefix: '/') } then { rel: "/{{rel}}"; }
+		local String is fsPath: root . rel;
+
+		if { !fileExists(path: fsPath) && fileExists(path: "{{fsPath}}/index.html") } then {
+			rel: "{{rel}}/index.html";
+			fsPath: "{{fsPath}}/index.html";
 		}
 
-		if { fsPath:endsWith(suffix: '.spec') } then {
-			local SpecPageRunner is pr: SpecPageRunner():runPage(specPath: fsPath, docRoot: site:directory, getArgs: req:getArgs, postArgs: req:postArgs);
+		if { fileExists(path: fsPath) && fsPath:endsWith(suffix: '.spec') } then {
+			local Map of String is getArgs: req:queryParams();
+			local Map of String is postArgs: if({ req:method:toUpper() == 'POST' }, { req:formParams() }, { Map() });
+			local SpecPageRunner is pr: SpecPageRunner():runPage(specPath: fsPath, docRoot: site:directory, getArgs: getArgs, postArgs: postArgs);
 			if { !pr:ok } then {
-				sendResponse(client: client, status: pr:statusCode, contentType: 'text/plain; charset=utf-8', extraHeaders: Map(), body: pr:errorMessage);
-				client:close();
-				emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
-				return;
+				emitLog(msg: ":{{site:port}} {{req:method}} {{reqPath}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
+				return HttpResponse(status: pr:statusCode, body: pr:errorMessage):setHeader(name: 'Content-Type', value: 'text/plain; charset=utf-8'):setHeader(name: 'Server', value: 'SpecServ/0.2');
 			}
-			sendResponse(client: client, status: pr:statusCode, contentType: pr:contentType, extraHeaders: pr:headers, body: pr:body);
-			client:close();
-			emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
-			return;
+			local HttpResponse is pageResp: (status: pr:statusCode, body: pr:body);
+			pageResp:setHeader(name: 'Content-Type', value: pr:contentType);
+			pageResp:setHeader(name: 'Server', value: 'SpecServ/0.2');
+			local Array of String is hk: pr:headers:keys();
+			times hk:length() { (Int is i)
+				local String is k: hk:get(index: i, default: '');
+				pageResp:setHeader(name: k, value: pr:headers:getString(key: k));
+			}
+			emitLog(msg: ":{{site:port}} {{req:method}} {{reqPath}} -> {{pr:statusCode}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
+			return pageResp;
 		}
 
-		local String is content: fileReadResult(path: fsPath):unwrapOr(default: '');
-		local String is mime: MimeTypes():forPath(path: fsPath);
-		sendResponse(client: client, status: 200, contentType: mime, extraHeaders: Map(), body: content);
-		client:close();
-		emitLog(msg: ":{{site:port}} {{req:method}} {{req:path}} -> 200 ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
+		local HttpResponse is resp: httpServer:staticFileResponse(
+			rootDir: root,
+			reqPath: rel,
+			ifNoneMatch: req:header(name: 'if-none-match')
+		);
+		if { resp:status == 404 } then {
+			resp:body: "<h1>404 Not Found</h1><p>{{reqPath}}</p>";
+			resp:setHeader(name: 'Content-Type', value: 'text/html; charset=utf-8');
+		}
+		resp:setHeader(name: 'Server', value: 'SpecServ/0.2');
+		emitLog(msg: ":{{site:port}} {{req:method}} {{reqPath}} -> {{resp:status}} ({{formatDuration(elapsedNs: monotonicNs() - startNs)}})");
+		return resp;
 	}
 
-	Function is serveLoop(){
-		local Socket is listener: ();
-		match listenResult(host: '127.0.0.1', port: site:port) when [
-			Result:Ok: local Function(Socket is s){ listener: s; },
-			Result:Err: local Function(SpecError of NetError is err){
-				emitLog(msg: "Failed to bind :{{site:port}}: {{err:description}}");
+	local Function is configureServer(){
+		httpServer: HttpServer(timeoutMs: 3000);
+		local HttpMiddleware is mw: ();
+		httpServer:use(middleware: mw:gzip(minBytes: 512));
+
+		httpServer:get(path: '/_specserv/status', handler: local Function of HttpResponse(HttpRequest is _req){
+			local Map of Any is info: [
+				'site': site:name,
+				'directory': site:directory,
+				'port': site:port,
+				'wsClients': logHub:clientCount()
+			];
+			return HttpResponse:json(value: info):setHeader(name: 'Server', value: 'SpecServ/0.2');
+		});
+
+		httpServer:ws(path: '/_specserv/ws', handler: local Function(WebSocket is ws, HttpRequest is _req){
+			local String is cid: CryptoRandom:uuidV4();
+			logHub:register(clientId: cid, ws: ws);
+			ws:sendText(text: "connected:{{site:name}}");
+			while { ws:isOpen() } {
+				if { ws:receiveMessage():isClose() } then {
+					ws:close();
+				}
 			}
-		];
-		if { !listener:isOpen() } then {
+			logHub:unregister(clientId: cid);
+		});
+
+		httpServer:setHandler(handler: local Function of HttpResponse(HttpRequest is req){
+			return handleSiteRequest(req: req);
+		});
+	}
+
+	## Starts serving the configured [site] until [requestStop] is called.
+	Function is serveLoop(){
+		configureServer();
+		if { !httpServer:listen(host: '127.0.0.1', port: site:port) } then {
+			emitLog(msg: "Failed to bind :{{site:port}}");
 			running: false;
 			return;
 		}
 
 		running: true;
 		emitLog(msg: "Serving {{site:directory}} at http://localhost:{{site:port}}");
-		while { running } {
-			local Boolean is stopped: stopSignal:pop(default: false);
-			if { stopped } then {
-				running: false;
-			} else {
-				if { listener:poll(mode: 1, timeoutMs: 80) } then {
-					local Socket is client: listener:accept();
-					if { client:isOpen() } then {
-						handleClient(client: client);
+		local >>SiteServer<< is selfQ: ();
+		selfQ:push(item: :);
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ true },
+			body: local Function(ThreadScope is scope){
+				local SiteServer is srvRef: selfQ:pop(default: SiteServer());
+				srvRef:httpServer:serve(scope: scope);
+				while { srvRef:running } {
+					if { srvRef:stopSignal:pop(default: false) } then {
+						srvRef:running: false;
+						srvRef:httpServer:stop();
+					} else {
+						sleep(milliseconds: 25);
 					}
 				}
+				srvRef:httpServer:stop();
 			}
-		}
-		listener:close();
+		);
 		emitLog(msg: "Stopped :{{site:port}}");
 	}
 
+	## Signals the running server to shut down cleanly.
 	Function is requestStop(){
 		running: false;
 		stopSignal:push(item: true);
+		httpServer:stop();
 	}
 }
