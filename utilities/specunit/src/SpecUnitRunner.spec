@@ -11,7 +11,7 @@ Class is SpecUnitRunner{
 
 	merge [[String]] is using: [
 		['base', 'tooling', 'unit', SpecUnitProtocol],
-		['specunit', [SpecUnitState, TestResult, CheckRecord]],
+		['specunit', [SpecUnitState, TestResult, CheckRecord, TestScope]],
 		['base', 'core', SpecError],
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cli', 'cleo', as CleoColor()],
@@ -73,13 +73,24 @@ Class is SpecUnitRunner{
 	local Function of Boolean is matchesRuntimeFilter(String is className, Int is maxScope, String is groupFilter){
 		if { maxScope < 0 && groupFilter == '' } then { return true; }
 		local Any is inst: instantiate(className: className);
+		# testScope is an enum: compare its ordinal. Casting the field
+		# straight to Int yields the variant object's address, which
+		# exceeds every scope and silently filters out all classes.
+		# Fields that reflect as null (inner classes read this way) leave
+		# the class unfiltered rather than panicking the whole suite.
 		if { maxScope >= 0 } then {
-			local Int is sc: getField(obj: inst, name: 'testScope') as Int;
-			if { sc > maxScope } then { return false; }
+			local Any is rawScope: getField(obj: inst, name: 'testScope');
+			if { typeIdentity(obj: rawScope) == 'TestScope' } then {
+				local TestScope is ts: rawScope as TestScope;
+				if { ts:ordinal() > maxScope } then { return false; }
+			}
 		}
 		if { groupFilter != '' } then {
-			local List of Str is grp: getField(obj: inst, name: 'testGroup') as List;
-			if { !:groupMatchesFilter(grp: grp, filterRaw: groupFilter) } then { return false; }
+			local Any is rawGroup: getField(obj: inst, name: 'testGroup');
+			if { typeIdentity(obj: rawGroup) != '' } then {
+				local List of Str is grp: rawGroup as List;
+				if { !:groupMatchesFilter(grp: grp, filterRaw: groupFilter) } then { return false; }
+			}
 		}
 		return true;
 	}
