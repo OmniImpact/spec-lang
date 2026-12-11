@@ -36,7 +36,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - Class: `Class of Parent1, Parent2 is Name of T { ... }` or `Class is Name[T1, T2: Default] { ... }` (`of` before name = parents; `of` or `[...]` after name = generics).
   - Field/local: `local Int is count: 0;` (uninitialized fields must be set in `init`; `[T]` auto-initializes to `[]`).
   - Default & merged `init`: omitting `init` inherits `Class:init(Map[String, Any] is *args)`, which auto-assigns named arguments matching field names & types (`Issue(line: 42, message: 'err')`). Use `merge Function is init(Map[String, Any] is *args){ (args); ... }` to keep auto-assignment and run post-init setup; use `replace Function is init(...)` for strict typed constructors with explicit `:field: param;` assignments.
-  - Method / `as Function` infix: `replace Function of Ret is name(Type is param: defaultVal){ ... }`, or `as Function is ...` for infix-callable DSL methods (`if { c } then { ... } else { ... }`). Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`).
+  - Method / `as Function` infix: `replace Function of Ret is name(Type is param: defaultVal){ ... }`, method-level generics `Function of T is name[T](T is x){ ... }`, or `as Function is ...` for infix-callable DSL methods (`if { c } then { ... } else { ... }`). Single/trailing expression before `}` auto-returns and may omit `;` (parenthesized `||` at block start needs explicit `return`). Multiline method chaining (`expr\n\t:next()\n\t:finish()`) is supported on unclosed expressions.
   - Block-parameter shorthand: `{ (Type is name) [of Ret] ... }` (alternative to `local Function [of Ret](Type is name){ ... }`).
   - **Typed `Function` signatures & first-class method references**:
     - Function types carry optional parameter and return signatures: `Function()`, `Function(InputEvent)`, `Function of Boolean(String, Int)` (covariant return, contravariant params, compile-time call checking; bare `Function` / `Function of R` remains valid for untyped interop).
@@ -47,8 +47,10 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
     - `replace [[String]] is using: [...];` or `merge [[String]] is using: [...];` (subclasses of `Class` inherit `as Conditional()` + `as Loops()` via `merge`)
     - `replace Map[Any, Function] is castable: [Target: method];`
 - **Operators**: `++ --`; `+ - * / %`; `& | ^ << >> ~`; `.` (concat); `== != < <= > >= is`; `&& || !`; `as`.
+  - `x is ClassName`: runtime `instanceof` check against a class/interface/subclass with flow-sensitive type narrowing in `if`/`unless`/`&&`/early-return guards (invalidated on reassignment).
+  - `expr as TargetType`: supports parameterized container targets (e.g., `val as Map[String, String]`, `val as [Int]`, `val as Array of String`).
 - **Strings**: `"..."` (escapes + `{{expr}}`), `'...'` (raw), `'''...'''` (raw multiline), ```` ```...{{expr}}...``` ```` (interpolated multiline).
-- **Visibility & Overrides**: none = public; `local` = private; `contained` = protected + final. `replace` mandatory on public overrides. `merge` concatenates Array/List fields or delegates methods via `(args...)`. `held` = class-scoped singleton (`ClassName:member`).
+- **Visibility & Overrides**: none = public; `local` = private; `contained` = protected + final. `replace` mandatory on public overrides. `merge` concatenates Array/List fields or delegates methods via `(args...)`. `held` = class-scoped singleton (`ClassName:member`); `held` functions support full `Conditional`/`Loops`/`match` control flow while still forbidding instance fields/`self`.
 
 ## Imports & Resolution
 ```spec
@@ -60,7 +62,7 @@ merge [[String]] is using: [
 	['base', 'scrap', '*']
 ];
 ```
-- `as ClassName()` instance imports **must** be separate entries (never `[as A(), as B()]`). Grants bare calls + `ClassName:fn(...)` as well as type/construction access.
+- `as ClassName()` instance imports may be written standalone (`['base', 'sys', as Output()]`) or grouped inside import lists (`['specunit', [SpecUnitTest, TestScope, as Assert()]]`). Grants bare calls + `ClassName:fn(...)` as well as type/construction access.
 - `['pkg', '*']` imports all classes in a namespace. Directories are organization only; `namespace` is identity.
 
 ## Control Flow (`base:sys:Conditional` & `base:sys:Loops`)
@@ -80,7 +82,8 @@ merge [[String]] is using: [
   - `range a b { (Int is i) ... }` — `[a, b)`.
   - `downto a b { (Int is i) ... }` — `[a, b]` descending.
   - `rangeStep a b s { (Int is i) ... }` — stepped range.
-  - `each xs { (String is s) ... }` — `[String]` iteration.
+  - `each xs { (T is x) ... }` — generic `[T]` iteration (inlined to zero-alloc LLVM IR loops).
+  - `breakLoop()` / `continueLoop()` — early exit / next-iteration control inside any `Loops` body (compile-time checked; lowers to direct LLVM `br` with per-iteration pool cleanup).
   - `forever { () of Boolean ... }` — repeats until `false`.
   - `run(loop: myLoop, control: myCtrl)` — `base:iterator:Loop` + `LoopControl`.
   - `Parallel:run(scope: s, threads: n, iterations: count, worker: { (Int is threadIndex, Int is count) ... })` (or `Parallel:runScoped(threads: n, iterations: count, worker: ...)`).
@@ -90,6 +93,7 @@ merge [[String]] is using: [
   - `>>T<<`: thread-safe FIFO message queue (`push`, `pop`, `take`, `tryPop`, `tryTake`, `drain`, `close`, `isClosed`, `isEmpty`, `length`), shorthand init `()` or `(item, ...)`, bound refs `q:push` / `q:close`.
   - `|Scalar|`: lock-free atomic scalar cell (`get`, `set`, `add`, `sub`, `cas`).
   - Anonymous class: `Class [of Parent1, Parent2] { [(Type is field: outerExpr, ...)] member* }` — isolated from outer scope (only explicit thread-safe header inputs allowed), hidden from runtime reflection, directly dispatchable to `ThreadScope:spawn` / `spawnService` / `ThreadPool:forEach` / `ThreadPool:map`.
+  - **Single-transfer ownership into `ThreadScope:spawn` / `spawnTyped`**: unaliased mutable locals (declared in the current scope or inside the same loop iteration) can be transferred directly into `scope:spawn(task: { ... })` without wrapping in a channel; subsequent uses in the outer scope are compile-time errors (`Use of moved variable`) until reassigned, branch moves union conservatively across `if`/`else`/`match`, and outer-loop or aliased locals are rejected at compile time.
 - **Scoped region desugaring (`as`)**: `as: call(...);` or `as (T is x): call(...);` passes the rest of the block as the trailing callback arg.
 
 ## Enums & Constants Discipline
@@ -99,7 +103,7 @@ merge [[String]] is using: [
   Enum is Route { APPEARANCE, LOCATIONS, INTERFACE }
   Enum of String is Mime { SPEC: 'text/x-spec', JSON: 'application/json' }
   ```
-  Provides `:name()`, `:ordinal()`, `:value()`, `:of(v:)`, `:values()`. Do NOT add methods to a value enum if you need `:value()` (methods trigger Enhanced Enum desugaring).
+  Provides `:name()`, `:ordinal()`, `:value()`, `:of(v:)`, `:values()`. Value enums also support user-defined methods while retaining `:value()` / `:of(v:)` (only payload-bearing variants trigger Enhanced/Sum-Type Enum desugaring).
 - **Enhanced / Sum-Type Enums**:
   ```spec
   Enum is Result[T, E: Any] {

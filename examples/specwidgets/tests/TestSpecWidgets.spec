@@ -141,15 +141,14 @@ Class of SpecUnitTest is TestSpecWidgets{
 		Assert:areClose(120.0, surf:height, 0.5);
 	}
 
-	Function is testIsIdentityAndRejectsTypeOperand(){
+	Function is testIsIdentityAndRuntimeTypeCheck(){
 		local WidgetDoc is d1: ();
 		local WidgetDoc is d2: ();
 		Assert:isTrue(d1 is d1);
 		Assert:isFalse(d1 is d2);
-		Assert:compilerRejects(
-			source: "Class is BadIsCheck {\n\tFunction is run() {\n\t\tlocal Any is x: 'hi';\n\t\tlocal Boolean is b: x is String;\n\t}\n}",
-			expect: "Operator 'is' requires two value operands"
-		);
+		local Any is boxed: d1;
+		Assert:isTrue(boxed is WidgetDoc);
+		Assert:isFalse(boxed is String);
 	}
 
 	Function is testLegacyJsonAndGradientVisibility(){

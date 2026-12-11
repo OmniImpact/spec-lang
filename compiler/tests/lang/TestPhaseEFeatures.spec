@@ -3,9 +3,7 @@
 Class of SpecUnitTest is TestPhaseEFeatures {
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', 'thread', [ThreadScope, Task]],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['compiler', 'lang'];
@@ -15,7 +13,7 @@ Class of SpecUnitTest is TestPhaseEFeatures {
 		local >>Int<< is out: ();
 		ThreadScope:open(
 			body: { (ThreadScope is scope)
-				local PhaseEBox is box: PhaseEBox(val: 10);
+				local PhaseEBox is box: (val: 10);
 				box:add(n: 5);
 				scope:spawn(task: {
 					box:add(n: 27);
@@ -32,7 +30,7 @@ Class of SpecUnitTest is TestPhaseEFeatures {
 		ThreadScope:open(
 			body: { (ThreadScope is scope)
 				times 4 { (Int is i)
-					local PhaseEBox is item: PhaseEBox(val: i * 10);
+					local PhaseEBox is item: (val: i * 10);
 					scope:spawn(task: {
 						item:add(n: 1);
 						out:push(item: item:val);
@@ -52,7 +50,7 @@ Class of SpecUnitTest is TestPhaseEFeatures {
 		local >>Int<< is out: ();
 		ThreadScope:open(
 			body: { (ThreadScope is scope)
-				local PhaseEBox is box: PhaseEBox(val: 10);
+				local PhaseEBox is box: (val: 10);
 				scope:spawn(task: {
 					box:add(n: 1);
 					out:push(item: box:val);
@@ -75,7 +73,7 @@ Class of SpecUnitTest is TestPhaseEFeatures {
 		local Int is localResult: 0;
 		ThreadScope:open(
 			body: { (ThreadScope is scope)
-				local PhaseEBox is box: PhaseEBox(val: 7);
+				local PhaseEBox is box: (val: 7);
 				if { takeSpawn } then {
 					scope:spawn(task: {
 						box:add(n: 3);
@@ -95,11 +93,7 @@ Class of SpecUnitTest is TestPhaseEFeatures {
 Class is PhaseEBox{
 	Int is val: 0;
 
-	replace Function is init(Int is val: 0){
-		:val: val;
-	}
-
 	Function is add(Int is n){
-		:val: :val + n;
+		val: val + n;
 	}
 }

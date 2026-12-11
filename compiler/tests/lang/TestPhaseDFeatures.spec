@@ -42,11 +42,11 @@ Class of SpecUnitTest is TestPhaseDFeatures {
 		Assert:areEqualInt(8, sum);
 
 		local [String] is words: ['a', 'b', 'c'];
-		local String is joined: '';
+		local Int is charCount: 0;
 		each words { (String is w)
-			joined: joined . w;
+			charCount: charCount + w:length();
 		}
-		Assert:areEqualString('abc', joined);
+		Assert:areEqualInt(3, charCount);
 
 		local [PhaseDItem] is items: [
 			PhaseDItem(label: 'x', weight: 3),

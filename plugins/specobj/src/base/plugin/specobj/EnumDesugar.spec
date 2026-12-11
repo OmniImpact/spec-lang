@@ -163,6 +163,24 @@ Class is EnumDesugar{
 		return c;
 	}
 
+	local Function of Boolean is exprHasUsingAs(Expression is expr, String is target){
+		return match(on: expr, when: [
+			Expression:UsingAs: local Function of Boolean(String is clsName, [NamedArg] is _a){
+				return clsName == target;
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Boolean is hit: false;
+				times items:length() { (Int is ii)
+					if { !hit && exprHasUsingAs(expr: items:get(index: ii), target: target) } then {
+						hit: true;
+					}
+				}
+				return hit;
+			},
+			else: { false }
+		]);
+	}
+
 	## The value-enum desugaring.
 	##
 	## @param c: The parsed enum ClassInfo.
@@ -173,11 +191,15 @@ Class is EnumDesugar{
 		local [Member] is out: [];
 		local [Member] is variants: [];
 		local [Member] is common: [];
+		local Boolean is hasExistingUsing: false;
 		# Loader directives (array-valued members) stay plain members;
 		# variants collect for the held rewrite; common members preserved.
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			if { m:hasInit && isArrayExpr(expr: m:initExpr) && m:params:length() == 0 } then {
+				if { m:name == 'using' } then {
+					hasExistingUsing: true;
+				}
 				out:push(item: m);
 			} else {
 				if { hasStaticMod(m: m) } then {
@@ -190,13 +212,6 @@ Class is EnumDesugar{
 
 		# The synthesized contract methods call `Conditional:if` — the
 		# class gains the as-import (the standard Conditional grant).
-		local Member is using: (kind: MemberKind:FIELD);
-		local Type is usingInner: (name: 'List');
-		usingInner:params: [Type(name: 'String')];
-		local Type is usingType: (name: 'List');
-		usingType:params: [usingInner];
-		using:memberType: usingType;
-		using:name: 'using';
 		local [Expression] is entryItems: [];
 		entryItems:push(item: strLit(text: 'base'));
 		entryItems:push(item: strLit(text: 'sys'));
@@ -204,11 +219,32 @@ Class is EnumDesugar{
 		local Expression is asFn: Expression:UsingAs(className: 'Conditional', args: emptyAsArgs);
 		entryItems:push(item: asFn);
 		local Expression is entry: Expression:ArrayLit(items: entryItems);
-		local [Expression] is usingItems: [entry];
-		local Expression is usingArr: Expression:ArrayLit(items: usingItems);
-		using:initExpr: usingArr;
-		using:hasInit: true;
-		out:push(item: using);
+		if { !hasExistingUsing } then {
+			local Member is using: (kind: MemberKind:FIELD);
+			local Type is usingInner: (name: 'List');
+			usingInner:params: [Type(name: 'String')];
+			local Type is usingType: (name: 'List');
+			usingType:params: [usingInner];
+			using:memberType: usingType;
+			using:name: 'using';
+			local [Expression] is usingItems: [entry];
+			local Expression is usingArr: Expression:ArrayLit(items: usingItems);
+			using:initExpr: usingArr;
+			using:hasInit: true;
+			out:push(item: using);
+		} else {
+			times out:length() { (Int is oi)
+				local Member is om: out:get(index: oi);
+				if { om:name == 'using' && !exprHasUsingAs(expr: om:initExpr, target: 'Conditional') } then {
+					match om:initExpr when [
+						Expression:ArrayLit: local Function([Expression] is items){
+							items:push(item: entry);
+						},
+						else: {}
+					]
+				}
+			}
+		}
 
 		# The synthesized backing field and constructor: the tag travels
 		# as the instance's own data.

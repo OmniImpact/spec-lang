@@ -91,7 +91,7 @@ Class of SpecUnitTest is TestSharedConcurrency{
 		Assert:areEqualString('item_5', out:get(index: 5));
 	}
 
-	## Capturing a mutable local class in ThreadScope:spawn must fail at compile time.
+	## Using a mutable local after transferring it to ThreadScope:spawn must fail at compile time.
 	Function is testRejectsMutableLocalCaptureInSpawn(){
 		Assert:compilerRejects(
 			source: '''
@@ -110,12 +110,13 @@ Class is UnsafeSpawnApp{
 				scope:spawn(task: local Function(){
 					c:count: c:count + 1;
 				});
+				c:count: c:count + 1;
 			}
 		);
 	}
 }
 ''',
-			expect: "Cannot capture mutable 'c' of type 'UnsafeCounter' in concurrent task"
+			expect: "Use of moved variable 'c'"
 		);
 	}
 
