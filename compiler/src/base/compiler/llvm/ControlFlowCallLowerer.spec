@@ -6,7 +6,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CallLowerer, IrBuilder, IrStmtLowerer, LoopCallLowererHelper]],
-		['base', 'compiler', 'ast', [ClassInfo, Member, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, SemType, CallData, NamedArg]],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst]]
 	];
@@ -109,6 +110,26 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		return ok;
 	}
 
+	local Function of Boolean is isProviderControlFlowMethod(IrBuilder is b, String is clsName, String is methodName){
+		if { !b:clsMap:has(key: clsName) } then { return false; }
+		local ClassInfo is cls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
+		local Boolean is hit: false;
+		times cls:members:length() { (Int is mi)
+			if { !hit } then {
+				local Member is m: cls:members:get(index: mi);
+				if { m:kind == MemberKind:METHOD && m:name == methodName && !m:hasModifier(kw: Keyword:HELD) && m:hasModifier(kw: Keyword:AS) } then {
+					times m:params:length() { (Int is pi)
+						local Parameter is p: m:params:get(index: pi);
+						if { !p:hasDefault && p:paramType:name == 'Function' } then {
+							hit: true;
+						}
+					}
+				}
+			}
+		}
+		return hit;
+	}
+
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		local String is nm: call:name;
 		if { b:inInlineLoopCallee && call:isBareCall && b:inlineFnParams:has(key: nm) } then {
@@ -140,14 +161,6 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				return true;
 			}
 		}
-		if { nm == 'repeat' && call:args:length() == 2 && isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
-			return true;
-		}
-		if { nm == 'until' && call:args:length() == 2 } then {
-			if { isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
-				return true;
-			}
-		}
 		if { nm == 'try' && call:args:length() == 2 } then {
 			if { isBareOrConditionalTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
 				return true;
@@ -166,8 +179,8 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { !isProviderCls } then {
 			local Boolean is isCondProv: call:bareProvider == 'Conditional' || call:bareProvider:endsWith(suffix: ':Conditional') || isSysConditionalTarget(call: call);
 			local Boolean is isLoopProv: call:bareProvider == 'Loops' || call:bareProvider:endsWith(suffix: ':Loops') || isSysLoopsTarget(call: call);
-			local Boolean is isCondCf: (nm == 'if' || nm == 'unless' || nm == 'try') && isCondProv;
-			local Boolean is isLoopCf: (nm == 'while' || nm == 'repeat' || nm == 'until' || nm == 'times' || nm == 'range' || nm == 'downto' || nm == 'rangeStep' || nm == 'forever' || nm == 'each') && isLoopProv;
+			local Boolean is isCondCf: isCondProv && isProviderControlFlowMethod(b: b, clsName: 'Conditional', methodName: nm);
+			local Boolean is isLoopCf: isLoopProv && isProviderControlFlowMethod(b: b, clsName: 'Loops', methodName: nm);
 			if { isCondCf || isLoopCf } then {
 				b:addWarning(msg: "Control-flow call '{{nm}}' could not be inlined and fell back to a closure call.");
 			}
@@ -211,14 +224,6 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			},
 			'while': {
 				LoopCallLowererHelper(cf: :):lowerWhileCall(b: b, call: call);
-				'0'
-			},
-			'repeat': {
-				LoopCallLowererHelper(cf: :):lowerRepeatCall(b: b, call: call);
-				'0'
-			},
-			'until': {
-				LoopCallLowererHelper(cf: :):lowerUntilCall(b: b, call: call);
 				'0'
 			},
 			'try': {

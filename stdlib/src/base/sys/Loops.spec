@@ -98,8 +98,14 @@ Class is Loops{
 	## @param evaluate: Predicate closure returning `true` to continue.
 	## @param iteration: Body closure executed on each step.
 	as Function is until(Function of Boolean is evaluate, Function is iteration){
-		iteration();
-		base:sysinternal:Loops:while(evaluate: { return !evaluate(); }, iterate: iteration);
+		local Boolean is first: true;
+		base:sysinternal:Loops:while(
+			evaluate: { return first || !evaluate(); },
+			iterate: {
+				first: false;
+				iteration();
+			}
+		);
 	}
 
 	## Executes [worker](index) for each zero-based index from `0` to `count - 1`.

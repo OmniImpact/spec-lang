@@ -379,7 +379,7 @@ Class is IrStaticAnalysis{
 		local String is nm: call:name;
 		local String is clsName: resolveInlineTargetClass(call: call);
 		if { clsName == '' } then { return empty; }
-		if { clsName == 'Loops' && (nm == 'while' || nm == 'loop' || nm == 'repeat' || nm == 'until') } then {
+		if { clsName == 'Loops' && (nm == 'while' || nm == 'loop') } then {
 			return empty;
 		}
 		if { clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match' || nm == 'noneOf' || nm == 'noneOfScan' || nm == 'dispatchScan') } then {

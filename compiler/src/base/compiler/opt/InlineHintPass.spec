@@ -100,6 +100,31 @@ Class of SpecOptimizer is InlineHintPass{
 		return true;
 	}
 
+	local Function of Boolean is hasNoAllocOrIndirect(IrFunction is fn){
+		local Int is bi: 0;
+		while { bi < fn:blocks:length() } {
+			local IrBlock is blk: fn:blocks:get(index: bi);
+			local Int is ii: 0;
+			while { ii < blk:insts:length() } {
+				local Boolean is ok: match(on: blk:insts:get(index: ii), when: [
+					IrInst:AllocObj: local Function of Boolean(String is _d, String is _s, String is _df){
+						return false;
+					},
+					IrInst:IndirectCall: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is _fp, [IrType] is _at, [String] is _a
+					){
+						return false;
+					},
+					else: { return true; }
+				]);
+				if { !ok } then { return false; }
+				ii++;
+			}
+			bi++;
+		}
+		return true;
+	}
+
 	local Function of Int is countInsts(IrFunction is fn){
 		local Int is total: 0;
 		local Int is bi: 0;
@@ -132,19 +157,39 @@ Class of SpecOptimizer is InlineHintPass{
 			}
 		}
 
+		local Map of Int is callSiteCount: Map();
+		times mod:functions:length() { (Int is cfi)
+			local IrFunction is cfn: mod:functions:get(index: cfi);
+			if { !cfn:isExternal } then {
+				times cfn:blocks:length() { (Int is cbi)
+					local IrBlock is cblk: cfn:blocks:get(index: cbi);
+					times cblk:insts:length() { (Int is cii)
+						match cblk:insts:get(index: cii) when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+								callSiteCount:set(key: callee, value: callSiteCount:get(key: callee, default: 0) + 1);
+							},
+							else: {}
+						]
+					}
+				}
+			}
+		}
+
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal && fn:blocks:length() > 0 && fn:name != 'main' && fn:name != 'Arc_destroyObj' && fn:name != 'Arc_release' && fn:name != 'spec_is_subclass_of' } then {
-				local Boolean is isSlabFast: fn:name == 'Slab_allocSlot' || fn:name == 'Slab_classForSize' || fn:name == 'Slab_slotSizeForClass';
-				if { isSlabFast } then {
-					fn:alwaysInline: true;
-				} else {
-					if { countInsts(fn: fn) <= 40 } then {
-						local Boolean is isSingleBlock: fn:blocks:length() == 1;
-						local Boolean is isModelFn: modelFnSet:has(key: fn:name);
-						if { isAcyclicNonRecursive(fn: fn) && (isSingleBlock || isModelFn || isIntrinsicLeaf(fn: fn)) } then {
-							fn:alwaysInline: true;
-						}
+				local Int is instCount: countInsts(fn: fn);
+				local Boolean is acyclic: isAcyclicNonRecursive(fn: fn);
+				if { acyclic } then {
+					local Boolean is isSingleBlock: fn:blocks:length() == 1;
+					local Boolean is isModelFn: modelFnSet:has(key: fn:name);
+					local Boolean is isLeaf: isIntrinsicLeaf(fn: fn);
+					local Int is callers: callSiteCount:get(key: fn:name, default: 0);
+					local Boolean is smallHot: instCount <= 40 && (isSingleBlock || isModelFn || isLeaf);
+					local Boolean is pureLookup: instCount <= 80 && isLeaf;
+					local Boolean is fewCallerFast: instCount <= 160 && callers >= 1 && callers <= 2 && hasNoAllocOrIndirect(fn: fn);
+					if { smallHot || pureLookup || fewCallerFast } then {
+						fn:alwaysInline: true;
 					}
 				}
 			}

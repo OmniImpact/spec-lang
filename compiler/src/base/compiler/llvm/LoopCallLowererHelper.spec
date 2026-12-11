@@ -276,60 +276,6 @@ Class is LoopCallLowererHelper{
 		b:enterBlock(label: endLbl);
 	}
 
-	Function is lowerRepeatCall(IrBuilder is b, CallData is call){
-		local Expression is countExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'repeat', paramPos: 0, fallbackIdx: 0);
-		local Expression is workerExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'repeat', paramPos: 1, fallbackIdx: 1);
-
-		local String is countVal: b:lowerExpr(expr: countExpr);
-		local String is doneSlot: b:nextSlot(prefix: 'rep_done');
-		b:emitAllocaInit(slot: doneSlot, ty: IrType:I64, val: '0');
-
-		local String is hdrLbl: b:nextLabel(prefix: 'rep_hdr');
-		local String is bodyLbl: b:nextLabel(prefix: 'rep_body');
-		local String is stepLbl: b:nextLabel(prefix: 'rep_step');
-		local String is endLbl: b:nextLabel(prefix: 'rep_end');
-
-		b:terminate(inst: IrInst:Br(target: hdrLbl));
-
-		b:enterBlock(label: hdrLbl);
-		local String is curDone: b:emitLoadSlot(slot: doneSlot, ty: IrType:I64);
-		local String is condVal: b:nextTmp();
-		b:emit(inst: IrInst:Cmp(dst: condVal, op: '<', lhs: curDone, rhs: countVal, ty: IrType:I64));
-		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: bodyLbl, elseLabel: endLbl));
-
-		b:enterBlock(label: bodyLbl);
-		lowerLoopBody(b: b, bodyExpr: workerExpr, contLbl: stepLbl, breakLbl: endLbl);
-
-		b:enterBlock(label: stepLbl);
-		local String is dLoad: b:emitLoadSlot(slot: doneSlot, ty: IrType:I64);
-		local String is dNext: b:nextTmp();
-		b:emit(inst: IrInst:BinOp(dst: dNext, op: '+', lhs: dLoad, rhs: '1', ty: IrType:I64));
-		b:emit(inst: IrInst:Store(slot: doneSlot, val: dNext, ty: IrType:I64));
-		b:terminate(inst: IrInst:Br(target: hdrLbl));
-
-		b:enterBlock(label: endLbl);
-	}
-
-	Function is lowerUntilCall(IrBuilder is b, CallData is call){
-		local Expression is evalExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'until', paramPos: 0, fallbackIdx: 0);
-		local Expression is iterExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'until', paramPos: 1, fallbackIdx: 1);
-
-		local String is bodyLbl: b:nextLabel(prefix: 'until_body');
-		local String is evalLbl: b:nextLabel(prefix: 'until_eval');
-		local String is endLbl: b:nextLabel(prefix: 'until_end');
-
-		b:terminate(inst: IrInst:Br(target: bodyLbl));
-
-		b:enterBlock(label: bodyLbl);
-		lowerLoopBody(b: b, bodyExpr: iterExpr, contLbl: evalLbl, breakLbl: endLbl);
-
-		b:enterBlock(label: evalLbl);
-		local String is condVal: cf:lowerCondExpr(b: b, condExpr: evalExpr);
-		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: endLbl, elseLabel: bodyLbl));
-
-		b:enterBlock(label: endLbl);
-	}
-
 	## Evaluates non-closure arguments of a structurally-inlined call in the caller's
 	## scope and collects closure-typed arguments into [fnParams].
 	local Function is evalInlineLoopArgs(
