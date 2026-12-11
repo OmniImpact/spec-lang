@@ -535,7 +535,11 @@ Class is GenericAstTransformer{
 				times args:length() { (Int is i)
 					nargs:push(item: :transformExpr(expr: args:get(index: i)));
 				}
-				return Expression:Cast(inner: ninner, target: ntarget, args: nargs);
+				local Expression is ncast: Expression:Cast(inner: ninner, target: ntarget, args: nargs);
+				if { !expr:castTargetType:isEmpty() } then {
+					ncast:castTargetType: :transformType(t: expr:castTargetType);
+				}
+				return ncast;
 			},
 			Expression:FieldAccess: local Function of Expression(Expression is target, String is fname){
 				return Expression:FieldAccess(

@@ -103,6 +103,21 @@ Class is ClassInfo{
 													found: true;
 												}
 											},
+											Expression:ArrayLit: local Function([Expression] is grpItems){
+												local Int is gi: 0;
+												while { !found && gi < grpItems:length() } {
+													local Expression is g: grpItems:get(index: gi);
+													match g when [
+														Expression:UsingAs: local Function(String is gClassName, [NamedArg] is _gargs){
+															if { gClassName == name && g:usingAsAlias == '' } then {
+																found: true;
+															}
+														},
+														else: {}
+													]
+													gi++;
+												}
+											},
 											else: {}
 										]
 										si++;

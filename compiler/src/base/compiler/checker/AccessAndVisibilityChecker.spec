@@ -249,6 +249,23 @@ Class is AccessAndVisibilityChecker{
 														}
 													}
 												}
+											},
+											Expression:ArrayLit: local Function([Expression] is grp){
+												times grp:length() { (Int is gi)
+													match grp:get(index: gi) when [
+														Expression:UsingAs: local Function(String is gClassName, [NamedArg] is _ga){
+															local ClassInfo is provCls: tc:findClass(name: gClassName);
+															if { provCls:name != '' } then {
+																times provCls:members:length() { (Int is nmi)
+																	local Member is nm: provCls:members:get(index: nmi);
+																	if { nm:kind == MemberKind:CLASS } then {
+																		appendNestedScopeEntry(bare: nm:nestedClass:name, q: nm:nestedClass:qualifiedName());
+																	}
+																}
+															}
+														}
+													] default {}
+												}
 											}
 										] default {}
 									}

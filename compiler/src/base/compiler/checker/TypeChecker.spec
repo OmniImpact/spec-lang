@@ -815,37 +815,52 @@ Class is TypeChecker{
 						while { ii < items:length() } {
 							match items:get(index: ii) when [
 								Expression:ArrayLit: local Function([Expression] is segs){
-									local String is asName: '';
-									local String is asAlias: '';
+									local [Expression] is asEntries: [];
 									times segs:length() { (Int is si)
 										local Expression is seg: segs:get(index: si);
 										match seg when [
-											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-												asName: className;
-												asAlias: seg:usingAsAlias;
+											Expression:UsingAs: local Function(String is _cn, [NamedArg] is _a){
+												asEntries:push(item: seg);
+											},
+											Expression:ArrayLit: local Function([Expression] is grp){
+												times grp:length() { (Int is gi)
+													local Expression is g: grp:get(index: gi);
+													match g when [
+														Expression:UsingAs: local Function(String is _gcn, [NamedArg] is _ga){
+															asEntries:push(item: g);
+														}
+													] default {}
+												}
 											}
 										] default {}
 									}
-									if { asName == '' } then {
-										return;
-									}
-									local String is seenKey: if({ asAlias != '' }, { asAlias }, { asName });
-									if { seen:has(key: seenKey) } then {
-										:addError(line: m:line, msg: errText:errDuplicateInstanceImport(className: classDef:name, asName: seenKey));
-										return;
-									}
-									seen:set(key: seenKey, value: 'true');
-									local ClassInfo is target: :findClass(name: asName);
-									if { target:name == '' } then {
-										return;
-									}
-									if { target:baseClass == names:enumHeader() } then {
-										:addError(line: m:line, msg: errText:errCannotInstanceImportEnum(asName: asName));
-										return;
-									}
-									if { target:typeParams:length() > 0 } then {
-										:addError(line: m:line, msg: 'Generic classes cannot be instance-imported yet (§10).');
-										return;
+									times asEntries:length() { (Int is aei)
+										local Expression is ae: asEntries:get(index: aei);
+										local String is asName: '';
+										local String is asAlias: ae:usingAsAlias;
+										match ae when [
+											Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
+												asName: className;
+											}
+										] default {}
+										if { asName != '' } then {
+											local String is seenKey: if({ asAlias != '' }, { asAlias }, { asName });
+											if { seen:has(key: seenKey) } then {
+												:addError(line: m:line, msg: errText:errDuplicateInstanceImport(className: classDef:name, asName: seenKey));
+											} else {
+												seen:set(key: seenKey, value: 'true');
+												local ClassInfo is target: :findClass(name: asName);
+												if { target:name != '' } then {
+													if { target:baseClass == names:enumHeader() } then {
+														:addError(line: m:line, msg: errText:errCannotInstanceImportEnum(asName: asName));
+													} else {
+														if { target:typeParams:length() > 0 } then {
+															:addError(line: m:line, msg: 'Generic classes cannot be instance-imported yet (§10).');
+														}
+													}
+												}
+											}
+										}
 									}
 								}
 							] default {}
@@ -876,6 +891,15 @@ Class is TypeChecker{
 										match segs:get(index: si) when [
 											Expression:UsingAs: local Function(String is className, [NamedArg] is args){
 												out:add(item: className);
+											},
+											Expression:ArrayLit: local Function([Expression] is grp){
+												times grp:length() { (Int is gi)
+													match grp:get(index: gi) when [
+														Expression:UsingAs: local Function(String is gClassName, [NamedArg] is _ga){
+															out:add(item: gClassName);
+														}
+													] default {}
+												}
 											}
 										] default {}
 									}

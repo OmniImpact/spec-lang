@@ -73,6 +73,9 @@ Enum is Expression {
 	## Bound arity (number of parameters exposed by the resulting Function value; -1 if unset).
 	Int is methodRefBoundArity: -1;
 
+	## Full parsed target [Type] for `Expression:Cast` (supports parameterized cast targets).
+	Type is castTargetType: Type:EMPTY;
+
 	## Sets the one-based source line.
 	##
 	## @param line: Source line number.

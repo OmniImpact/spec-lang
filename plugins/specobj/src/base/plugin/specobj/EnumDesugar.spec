@@ -52,9 +52,6 @@ Class is EnumDesugar{
 			if { isVariant && m:params:length() > 0 } then {
 				isTagged: true;
 			}
-			if { !isVariant && !(m:hasInit && isArrayExpr(expr: m:initExpr) && m:params:length() == 0) } then {
-				isTagged: true;
-			}
 			mi++;
 		}
 		if { isTagged } then {
@@ -256,15 +253,24 @@ Class is EnumDesugar{
 		out:push(item: synthOf(name: name, backingType: backingType, variants: variants));
 		out:push(item: synthValues(name: name, variants: variants));
 		# The sugar's render contract: variants render their NAME (the
-		# legacy emission's behavior), not the default TypeName@hash.
-		local [Statement] is tsBody: [];
-		times variants:length() { (Int is vi)
-			local Member is v: variants:get(index: vi);
-			local Expression is cond: eq(left: ident(name: ':'), right: variantRef(enumName: name, variant: v:name));
-			tsBody:push(item: guardIf(cond: cond, val: strLit(text: v:name)));
+		# legacy emission's behavior), not the default TypeName@hash —
+		# unless the user already supplied a custom toString().
+		local Boolean is hasUserToString: false;
+		times common:length() { (Int is ui)
+			if { common:get(index: ui):name == 'toString' } then {
+				hasUserToString: true;
+			}
 		}
-		tsBody:push(item: tailReturn(expr: strLit(text: name)));
-		out:push(item: synthToString(body: tsBody));
+		if { !hasUserToString } then {
+			local [Statement] is tsBody: [];
+			times variants:length() { (Int is vi)
+				local Member is v: variants:get(index: vi);
+				local Expression is cond: eq(left: ident(name: ':'), right: variantRef(enumName: name, variant: v:name));
+				tsBody:push(item: guardIf(cond: cond, val: strLit(text: v:name)));
+			}
+			tsBody:push(item: tailReturn(expr: strLit(text: name)));
+			out:push(item: synthToString(body: tsBody));
+		}
 
 		times common:length() { (Int is ci)
 			out:push(item: common:get(index: ci));

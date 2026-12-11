@@ -274,6 +274,12 @@ Class is Parser{
 		return cur:getLine() > prevTokLine;
 	}
 
+	## True when the previously consumed token was a closing brace `}`.
+	Function of Boolean is prevTokenWasBlockClose(){
+		if { pos <= 0 } then { return false; }
+		return tokens:get(index: pos - 1):getValue() == Punctuation:BLOCK_CLOSE:value();
+	}
+
 	## True when whitespace or a newline separates the previously consumed token
 	## from the current peeked token.
 	Function of Boolean is hasWhitespaceBeforeCurrent(){

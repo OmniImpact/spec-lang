@@ -495,7 +495,7 @@ Class is ExprTypeInferrer{
 		return res;
 	}
 
-	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args){
+	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args, Expression is castExpr: Expression:Unknown){
 		local SemType is innerSem: inferExpressionType(expr: inner);
 		local String is src: if({ !innerSem:isEmpty() }, { innerSem:toKey() }, { Primitive:ANY:value() });
 		local Boolean is isFormat: target == 'Hex' || target == 'Bin' || target == 'Oct';
@@ -511,7 +511,9 @@ Class is ExprTypeInferrer{
 			}
 			return if({ innerSem:isStringLike() }, { SemTypes:INT }, { SemTypes:STRING });
 		}
-		local SemType is targetSem: SemTypes:named(name: target);
+		local Type is astCastType: castExpr:castTargetType;
+		local SemType is targetSem: if({ !astCastType:isEmpty() }, { tc:semTypeFromAst(t: astCastType) }, { SemTypes:named(name: target) });
+		local String is targetDisplay: targetSem:toDisplayString();
 		if { tc:isSimpleEnumName(name: target) } then {
 			tc:addError(line: tc:currentLine, msg: "Cannot cast to enum '{{target}}'; construct a variant instead.");
 			return targetSem;
@@ -521,7 +523,21 @@ Class is ExprTypeInferrer{
 		}
 		if { targetSem:isPrimitive() && !targetSem:isAny() } then {
 			if { !tc:isCastable(src: src, target: target) } then {
-				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{target}}'.");
+				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to '{{targetDisplay}}'.");
+			}
+			return targetSem;
+		}
+		local Boolean is isCompoundCast: targetSem:isList() || targetSem:isMap() || targetSem:isArray()
+			|| targetSem:isFunction() || targetSem:isReadOnly() || targetSem:isQueue() || targetSem:isAtomic();
+		if { isCompoundCast } then {
+			local String is targetRoot: targetSem:baseName();
+			local String is srcRoot: innerSem:baseName();
+			local Boolean is compat: innerSem:isAny()
+				|| srcRoot == targetRoot
+				|| tc:isSubclassOf(subName: srcRoot, baseName: targetRoot)
+				|| tc:isSubclassOf(subName: targetRoot, baseName: srcRoot);
+			if { !compat } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to unrelated type '{{targetDisplay}}'.");
 			}
 			return targetSem;
 		}
@@ -530,20 +546,21 @@ Class is ExprTypeInferrer{
 			|| tc:isRegisteredClassName(name: targetSem:rootName())
 			|| tc:isRegisteredClassName(name: castRoot);
 		if { knownCastCls } then {
+			local String is srcRoot: innerSem:baseName();
 			local Boolean is related: innerSem:isAny()
 				|| tc:isSubclassOf(subName: src, baseName: target)
 				|| tc:isSubclassOf(subName: target, baseName: src)
-				|| tc:isSubclassOf(subName: src, baseName: castRoot)
-				|| tc:isSubclassOf(subName: castRoot, baseName: src);
+				|| tc:isSubclassOf(subName: srcRoot, baseName: castRoot)
+				|| tc:isSubclassOf(subName: castRoot, baseName: srcRoot);
 			if { !related } then {
-				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to unrelated class '{{target}}'.");
+				tc:addError(line: tc:currentLine, msg: "Cannot cast '{{src}}' to unrelated class '{{targetDisplay}}'.");
 			}
 			return targetSem;
 		}
 		if { tc:strListHas(xs: tc:currentClassDef:typeParams, target: target) || tc:currentMethodTypeParams:has(key: target) } then {
 			return targetSem;
 		}
-		tc:addError(line: tc:currentLine, msg: "Unknown cast target '{{target}}'.");
+		tc:addError(line: tc:currentLine, msg: "Unknown cast target '{{targetDisplay}}'.");
 		return SemTypes:ANY;
 	}
 
@@ -1059,7 +1076,7 @@ Class is ExprTypeInferrer{
 				resSem: inferBinaryExpr(op: op, left: left, right: right, expected: expected);
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-				resSem: inferCastExpr(inner: inner, target: target, args: args);
+				resSem: inferCastExpr(castExpr: expr, inner: inner, target: target, args: args);
 			},
 			Expression:Unary: local Function(String is op, Expression is operand){
 				resSem: inferUnaryExpr(op: op, operand: operand);

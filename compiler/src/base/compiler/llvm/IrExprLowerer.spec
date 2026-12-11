@@ -794,8 +794,9 @@ Class is IrExprLowerer{
 			b:emit(inst: IrInst:IrCall(dst: tnCast, hasDst: true, retType: IrType:Ptr, callee: 'spec_type_name', argTypes: [IrType:Ptr], args: [v]));
 			return tnCast;
 		}
-		local Boolean is isContainerTarget: target == 'Buf' || target == 'Array' || target == 'Map'
-			|| target:startsWith(prefix: 'Array of ') || target:startsWith(prefix: 'Map of ');
+		local Boolean is isContainerTarget: target == 'Buf' || target == 'Array' || target == 'Map' || target == 'List'
+			|| target:startsWith(prefix: 'Array of ') || target:startsWith(prefix: 'Map of ')
+			|| target:startsWith(prefix: 'Array__') || target:startsWith(prefix: 'Map__') || target:startsWith(prefix: 'List__');
 		if { fromTy == IrType:Ptr && inSem:isAny() && isContainerTarget } then {
 			local Int is pStrId: b:mod:internStringLiteral(value: target);
 			local String is pPtr: b:nextTmp();

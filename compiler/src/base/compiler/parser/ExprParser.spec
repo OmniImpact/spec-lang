@@ -162,7 +162,8 @@ Class is ExprParser{
 		return node;
 	}
 
-	## Parses a type cast: `value as Target` or `value as Target(width)`.
+	## Parses a type cast: `value as Target`, `value as Target(width)`, or
+	## `value as ParameterizedType` (e.g. `as Map of Any`, `as [String]`).
 	## Binding is tighter than every binary operator; chaining
 	## (`x as A as B`) is rejected.
 	##
@@ -171,19 +172,36 @@ Class is ExprParser{
 		local Expression is left: parsePostfix();
 		if { parser:checkKeyword(kw: Keyword:AS) } then {
 			parser:advance();
-			local Token is targetTok: parser:advance();
 			local [Expression] is args: [];
-			if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
-				parser:advance();
-				if { !parser:checkPunct(p: Punctuation:GROUP_CLOSE) } then {
-					args:push(item: parseExpression());
+			local String is curVal: parser:peek():getValue();
+			local Boolean is isFormat: curVal == 'Hex' || curVal == 'Bin' || curVal == 'Oct';
+			local Expression is castExpr: Expression:Unknown;
+			if { isFormat } then {
+				local Token is targetTok: parser:advance();
+				if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
+					parser:advance();
+					if { !parser:checkPunct(p: Punctuation:GROUP_CLOSE) } then {
+						args:push(item: parseExpression());
+					}
+					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
 				}
-				parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+				castExpr: Expression:Cast(inner: left, target: targetTok:getValue(), args: args);
+			} else {
+				local Type is castT: parser:parseType();
+				if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
+					parser:advance();
+					if { !parser:checkPunct(p: Punctuation:GROUP_CLOSE) } then {
+						args:push(item: parseExpression());
+					}
+					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
+				}
+				castExpr: Expression:Cast(inner: left, target: castT:name, args: args);
+				castExpr:castTargetType: castT;
 			}
 			if { parser:checkKeyword(kw: Keyword:AS) } then {
 				parser:addError(tok: parser:peek(), message: errText:errChainedAsUnsupported());
 			}
-			return Expression:Cast(inner: left, target: targetTok:getValue(), args: args);
+			return castExpr;
 		}
 		return left;
 	}
@@ -213,10 +231,16 @@ Class is ExprParser{
 			if { parser:hasWhitespaceAfter(offset: 0) } then {
 				return false;
 			}
-			# A newline before ':' starts a new ':selfMethod()' statement, not a postfix path
-			# (except when parsePrimary just synthesized Ident(':') without advancing past ':').
+			# A newline before ':' starts a new ':selfMethod()' statement after a block `}`,
+			# but allows multiline method chaining (`expr\n\t:method(...)`) on unclosed expressions.
 			if { !isSelfIdentExpr(e: currentExpr) && parser:isNewLineBeforeCurrent() } then {
-				return false;
+				if { parser:prevTokenWasBlockClose() } then {
+					return false;
+				}
+				local Token is afterIdent: parser:peekAhead(offset: 2);
+				if { afterIdent:getValue() != Punctuation:GROUP_OPEN:value() } then {
+					return false;
+				}
 			}
 			local Token is nextTok: parser:peekAhead(offset: 1);
 			return nextTok:getTokenKind() == TokenKind:IDENTIFIER || nextTok:getTokenKind() == TokenKind:KEYWORD || nextTok:getValue() == names:wildcard();
