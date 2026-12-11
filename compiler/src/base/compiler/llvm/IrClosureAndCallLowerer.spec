@@ -40,11 +40,14 @@ Class is IrClosureAndCallLowerer{
 		# Save outer method builder state
 		local IrFnState is saved: b:saveFnState();
 
+		local Boolean is prevSpawnArgInBody: b:inSpawnTaskArg;
+		b:inSpawnTaskArg: false;
 		emitAnonFnBody(
 			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
 			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
 			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes, savedBoxed: saved:boxedLocals
 		);
+		b:inSpawnTaskArg: prevSpawnArgInBody;
 		local String is destroyName: envStructName . '_destroy';
 		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
@@ -606,16 +609,23 @@ Class is IrClosureAndCallLowerer{
 				}
 				local String is dstPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: envVal, structName: envStructName, fieldIndex: oci + 2));
-				if { cname == ':' || b:boxedLocals:has(key: cname) } then {
-					local String is oVal: b:nextTmp();
-					local IrType is loadTy: if({ cname == ':' }, { oTy }, { IrType:Ptr });
-					b:emit(inst: IrInst:Load(dst: oVal, slot: oSlot, ty: loadTy));
-					if { oArc || b:boxedLocals:has(key: cname) } then {
-						b:emit(inst: IrInst:Retain(val: oVal));
-					}
-					b:emit(inst: IrInst:Store(slot: dstPtr, val: oVal, ty: IrType:Ptr));
+				if { b:inSpawnTaskArg && cname != ':' && b:boxedLocals:has(key: cname) } then {
+					local String is snapVal: b:emitLoadLocal(name: cname, ty: oTy);
+					local String is freshBox: b:emitNewBox(initVal: snapVal, ty: oTy, isArc: oArc);
+					b:emit(inst: IrInst:Retain(val: freshBox));
+					b:emit(inst: IrInst:Store(slot: dstPtr, val: freshBox, ty: IrType:Ptr));
 				} else {
-					b:emit(inst: IrInst:Store(slot: dstPtr, val: oSlot, ty: IrType:Ptr));
+					if { cname == ':' || b:boxedLocals:has(key: cname) } then {
+						local String is oVal: b:nextTmp();
+						local IrType is loadTy: if({ cname == ':' }, { oTy }, { IrType:Ptr });
+						b:emit(inst: IrInst:Load(dst: oVal, slot: oSlot, ty: loadTy));
+						if { oArc || b:boxedLocals:has(key: cname) } then {
+							b:emit(inst: IrInst:Retain(val: oVal));
+						}
+						b:emit(inst: IrInst:Store(slot: dstPtr, val: oVal, ty: IrType:Ptr));
+					} else {
+						b:emit(inst: IrInst:Store(slot: dstPtr, val: oSlot, ty: IrType:Ptr));
+					}
 				}
 			}
 			destroyPtr: b:nextTmp();
@@ -1500,8 +1510,13 @@ Class is IrClosureAndCallLowerer{
 		}
 
 		local Expression is prevCallExpr: b:currentCallExpr;
+		local Boolean is prevSpawnArg: b:inSpawnTaskArg;
 		b:currentCallExpr: expr;
+		if { (recvStruct == 'ThreadScope' && (nm == 'spawn' || nm == 'spawnTyped')) || (recvStruct == 'Parallel' && nm == 'run') } then {
+			b:inSpawnTaskArg: true;
+		}
 		lowerCallArgs(fnKey: dirCallee, callArgs: call:args, argTypes: argTypes, argVals: argVals);
+		b:inSpawnTaskArg: prevSpawnArg;
 		b:currentCallExpr: prevCallExpr;
 
 		local IrType is callRetTy: retTy;

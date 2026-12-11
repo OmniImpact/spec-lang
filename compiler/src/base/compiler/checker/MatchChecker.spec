@@ -497,6 +497,8 @@ Class is MatchChecker{
 			},
 			else: {}
 		]
+		local Map of Int is preMatchMoved: tc:cloneMovedVars();
+		local Map of Int is mergedMatchMoved: tc:cloneMovedVars();
 		local Int is ki: 0;
 		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
@@ -527,7 +529,9 @@ Class is MatchChecker{
 			if { !checkArmBodyClosure(val: val) } then {
 				bad: true;
 			} else {
+				tc:movedVars: tc:cloneMovedVarsMap(src: preMatchMoved);
 				local SemType is yieldSem: checkMatchArmYield(val: val, expected: expected);
+				tc:unionMovedVars(dst: mergedMatchMoved, src: tc:movedVars);
 				if { yieldSem:isEmpty() || yieldSem:isVoid() } then {
 					anyVoid: true;
 				} else {
@@ -548,7 +552,9 @@ Class is MatchChecker{
 			} else {
 				hasElse: true;
 				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then { bad: true; } else {
+					tc:movedVars: tc:cloneMovedVarsMap(src: preMatchMoved);
 					local SemType is defYieldSem: checkMatchArmYield(val: defaultArm, expected: expected);
+					tc:unionMovedVars(dst: mergedMatchMoved, src: tc:movedVars);
 					if { !defYieldSem:isEmpty() } then {
 						anyValue: true;
 						if { resSem:isEmpty() } then { resSem: defYieldSem; } else {
@@ -561,6 +567,7 @@ Class is MatchChecker{
 				}
 			}
 		}
+		tc:movedVars: mergedMatchMoved;
 		if { bad } then { return if { anyValue && !resSem:isEmpty() } then { resSem } else { SemTypes:VOID }; }
 		if { anyValue && anyVoid } then { tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.'); }
 		if { rooted } then { checkRootedMatchExhaustive(subjT: subjT, covered: covered, hasElse: hasElse, hasExplicitDefault: hasExplicitDefault); }
@@ -583,6 +590,8 @@ Class is MatchChecker{
 			},
 			else: {}
 		]
+		local Map of Int is prePredMoved: tc:cloneMovedVars();
+		local Map of Int is mergedPredMoved: tc:cloneMovedVars();
 		local Int is ki: 0;
 		repeat armKeys:length() {
 			local Expression is key: armKeys:get(index: ki);
@@ -618,7 +627,9 @@ Class is MatchChecker{
 				tc:addError(line: tc:currentLine, msg: 'Match arm bodies must be closures: \'key: { ... }\'.');
 				bad: true;
 			} else {
+				tc:movedVars: tc:cloneMovedVarsMap(src: prePredMoved);
 				local SemType is yieldSem: checkMatchArmYield(val: val, expected: expected);
+				tc:unionMovedVars(dst: mergedPredMoved, src: tc:movedVars);
 				if { yieldSem:isEmpty() || yieldSem:isVoid() } then {
 					anyVoid: true;
 				} else {
@@ -643,7 +654,9 @@ Class is MatchChecker{
 				if { !validateMatchDefaultClosure(defaultArm: defaultArm) } then {
 					bad: true;
 				} else {
+					tc:movedVars: tc:cloneMovedVarsMap(src: prePredMoved);
 					local SemType is defYieldSem: checkMatchArmYield(val: defaultArm, expected: expected);
+					tc:unionMovedVars(dst: mergedPredMoved, src: tc:movedVars);
 					if { !defYieldSem:isEmpty() } then {
 						anyValue: true;
 						if { resSem:isEmpty() } then {
@@ -660,6 +673,7 @@ Class is MatchChecker{
 				}
 			}
 		}
+		tc:movedVars: mergedPredMoved;
 		if { bad } then { return if { anyValue && !resSem:isEmpty() } then { resSem } else { SemTypes:VOID }; }
 		if { anyValue && anyVoid } then {
 			tc:addError(line: tc:currentLine, msg: 'The match arms mix value-yielding and void closures.');

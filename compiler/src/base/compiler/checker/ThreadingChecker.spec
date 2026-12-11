@@ -118,36 +118,60 @@ Class is ThreadingChecker{
 		return false;
 	}
 
-	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
-		if { reported:has(key: '__self__') } then { return; }
+	Function is reportUnsafeSelfCapture(Map of Boolean is reported, Int is mode: 0){
+		if { mode == 2 || reported:has(key: '__self__') } then { return; }
 		if { isThreadSafeCaptureSem(st: SemTypes:named(name: tc:currentClassName)) } then { return; }
 		reported:set(key: '__self__', value: true);
 		tc:addError(line: tc:currentLine, msg: "Cannot capture mutable 'self' ('{{tc:currentClassName}}') in concurrent task; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'.");
 	}
 
-	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
+	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported, Int is mode: 0){
 		if { reported:has(key: varName) } then { return; }
 		local SemType is vSem: tc:localVars:get(key: varName, default: SemType:Empty);
 		if { isThreadSafeCaptureSem(st: vSem) } then { return; }
 		reported:set(key: varName, value: true);
+		if { mode == 2 } then {
+			tc:aliasedVars:set(key: varName, value: true);
+			return;
+		}
+		if { mode == 1 } then {
+			if { tc:movedVars:has(key: varName) } then { return; }
+			local Int is declDepth: tc:localVarLoopDepth:get(key: varName, default: 0);
+			if { tc:loopDepth > declDepth } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Cannot transfer mutable local '{{varName}}' into 'ThreadScope:spawn' inside a loop because '{{varName}}' was declared outside the loop; declare it inside the loop or wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
+				);
+				return;
+			}
+			if { tc:aliasedVars:has(key: varName) } then {
+				tc:addError(
+					line: tc:currentLine,
+					msg: "Cannot transfer aliased mutable local '{{varName}}' of type '{{vSem:toDisplayString()}}' into 'ThreadScope:spawn'; wrap shared state in '<<T>>', '>>T<<', or '|Scalar|'."
+				);
+				return;
+			}
+			tc:movedVars:set(key: varName, value: tc:currentLine);
+			return;
+		}
 		tc:addError(
 			line: tc:currentLine,
 			msg: "Cannot capture mutable '{{varName}}' of type '{{vSem:toDisplayString()}}' in concurrent task; wrap it in '<<T>>', '>>T<<', or '|Scalar|'."
 		);
 	}
 
-	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported){
+	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported, Int is mode: 0){
 		match expr when [
 			Expression:Ident: local Function(String is name){
 				if { name == ':' || name == 'self' } then {
-					reportUnsafeSelfCapture(reported: reported);
+					reportUnsafeSelfCapture(reported: reported, mode: mode);
 				} else {
 					if { !shadowed:has(key: name) } then {
 						if { tc:localVars:has(key: name) } then {
-							reportUnsafeLocalCapture(varName: name, reported: reported);
+							reportUnsafeLocalCapture(varName: name, reported: reported, mode: mode);
 						} else {
 							if { tc:fieldTypes:has(key: name) } then {
-								reportUnsafeSelfCapture(reported: reported);
+								reportUnsafeSelfCapture(reported: reported, mode: mode);
 							}
 						}
 					}
@@ -157,17 +181,17 @@ Class is ThreadingChecker{
 				if { segments:length() >= 1 } then {
 					local String is seg0: segments:get(index: 0);
 					if { seg0 == ':' || seg0 == 'self' } then {
-						reportUnsafeSelfCapture(reported: reported);
+						reportUnsafeSelfCapture(reported: reported, mode: mode);
 					} else {
 						if { !shadowed:has(key: seg0) && tc:localVars:has(key: seg0) } then {
-							reportUnsafeLocalCapture(varName: seg0, reported: reported);
+							reportUnsafeLocalCapture(varName: seg0, reported: reported, mode: mode);
 						}
 					}
 				}
 			},
 			Expression:Call: local Function(CallData is c){
 				times c:args:length() { (Int is ai)
-					scanSpawnExpr(expr: c:args:get(index: ai):value, shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: c:args:get(index: ai):value, shadowed: shadowed, reported: reported, mode: mode);
 				}
 				local Boolean is handledTarget: false;
 				match c:target when [
@@ -176,7 +200,7 @@ Class is ThreadingChecker{
 							handledTarget: true;
 							if { c:name != 'raiseError' } then {
 								if { !c:isBareCall || tc:findMemberOwnerClass(className: tc:currentClassName, memberName: c:name) != '' } then {
-									reportUnsafeSelfCapture(reported: reported);
+									reportUnsafeSelfCapture(reported: reported, mode: mode);
 								}
 							}
 						}
@@ -184,40 +208,40 @@ Class is ThreadingChecker{
 					else: {}
 				]
 				if { !handledTarget } then {
-					scanSpawnExpr(expr: c:target, shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: c:target, shadowed: shadowed, reported: reported, mode: mode);
 				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is _fieldName){
-				scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported);
+				scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported, mode: mode);
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
-				scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported);
-				scanSpawnExpr(expr: index, shadowed: shadowed, reported: reported);
+				scanSpawnExpr(expr: target, shadowed: shadowed, reported: reported, mode: mode);
+				scanSpawnExpr(expr: index, shadowed: shadowed, reported: reported, mode: mode);
 			},
 			Expression:Binary: local Function(String is _op, Expression is left, Expression is right){
-				scanSpawnExpr(expr: left, shadowed: shadowed, reported: reported);
-				scanSpawnExpr(expr: right, shadowed: shadowed, reported: reported);
+				scanSpawnExpr(expr: left, shadowed: shadowed, reported: reported, mode: mode);
+				scanSpawnExpr(expr: right, shadowed: shadowed, reported: reported, mode: mode);
 			},
 			Expression:Unary: local Function(String is _op, Expression is operand){
-				scanSpawnExpr(expr: operand, shadowed: shadowed, reported: reported);
+				scanSpawnExpr(expr: operand, shadowed: shadowed, reported: reported, mode: mode);
 			},
 			Expression:Cast: local Function(Expression is inner, String is _target, [Expression] is args){
-				scanSpawnExpr(expr: inner, shadowed: shadowed, reported: reported);
+				scanSpawnExpr(expr: inner, shadowed: shadowed, reported: reported, mode: mode);
 				times args:length() { (Int is ai)
-					scanSpawnExpr(expr: args:get(index: ai), shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: args:get(index: ai), shadowed: shadowed, reported: reported, mode: mode);
 				}
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
 				times items:length() { (Int is ii)
-					scanSpawnExpr(expr: items:get(index: ii), shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: items:get(index: ii), shadowed: shadowed, reported: reported, mode: mode);
 				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
 				times keys:length() { (Int is ki)
-					scanSpawnExpr(expr: keys:get(index: ki), shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: keys:get(index: ki), shadowed: shadowed, reported: reported, mode: mode);
 				}
 				times values:length() { (Int is vi)
-					scanSpawnExpr(expr: values:get(index: vi), shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: values:get(index: vi), shadowed: shadowed, reported: reported, mode: mode);
 				}
 			},
 			Expression:AnonFn: local Function(Type is _rt, [Parameter] is innerParams, [Statement] is innerBody){
@@ -229,41 +253,41 @@ Class is ThreadingChecker{
 				times innerParams:length() { (Int is pi)
 					innerShadowed:set(key: innerParams:get(index: pi):name, value: true);
 				}
-				scanSpawnStmts(stmts: innerBody, shadowed: innerShadowed, reported: reported);
+				scanSpawnStmts(stmts: innerBody, shadowed: innerShadowed, reported: reported, mode: mode);
 			},
 			Expression:AnonClass: local Function(ClassInfo is _anonCls, [NamedArg] is inputArgs){
 				times inputArgs:length() { (Int is ai)
-					scanSpawnExpr(expr: inputArgs:get(index: ai):value, shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: inputArgs:get(index: ai):value, shadowed: shadowed, reported: reported, mode: mode);
 				}
 			},
 			else: {}
 		]
 	}
 
-	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported){
+	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported, Int is mode: 0){
 		times stmts:length() { (Int is si)
 			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is _mods, Type is _vt, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { hasInit } then {
-						scanSpawnExpr(expr: initExpr, shadowed: shadowed, reported: reported);
+						scanSpawnExpr(expr: initExpr, shadowed: shadowed, reported: reported, mode: mode);
 					}
 					shadowed:set(key: varName, value: true);
 				},
 				Statement:Assign: local Function(Expression is assignTarget, Expression is assignValue){
-					scanSpawnExpr(expr: assignTarget, shadowed: shadowed, reported: reported);
-					scanSpawnExpr(expr: assignValue, shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: assignTarget, shadowed: shadowed, reported: reported, mode: mode);
+					scanSpawnExpr(expr: assignValue, shadowed: shadowed, reported: reported, mode: mode);
 				},
 				Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
 					if { hasReturnExpr } then {
-						scanSpawnExpr(expr: returnExpr, shadowed: shadowed, reported: reported);
+						scanSpawnExpr(expr: returnExpr, shadowed: shadowed, reported: reported, mode: mode);
 					}
 				},
 				Statement:Expr: local Function(Expression is exprStmt){
-					scanSpawnExpr(expr: exprStmt, shadowed: shadowed, reported: reported);
+					scanSpawnExpr(expr: exprStmt, shadowed: shadowed, reported: reported, mode: mode);
 				},
 				Statement:Forward: local Function([NamedArg] is forwardArgs){
 					times forwardArgs:length() { (Int is fi)
-						scanSpawnExpr(expr: forwardArgs:get(index: fi):value, shadowed: shadowed, reported: reported);
+						scanSpawnExpr(expr: forwardArgs:get(index: fi):value, shadowed: shadowed, reported: reported, mode: mode);
 					}
 				},
 				else: {}
@@ -271,10 +295,20 @@ Class is ThreadingChecker{
 		}
 	}
 
-	Function is checkSpawnTaskCaptures(CallData is call, String is argName){
+	Function is markCapturedLocalsAliased([Parameter] is params, [Statement] is body){
+		local Map of Boolean is shadowed: Map();
+		times params:length() { (Int is pi)
+			shadowed:set(key: params:get(index: pi):name, value: true);
+		}
+		local Map of Boolean is reported: Map();
+		scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported, mode: 2);
+	}
+
+	Function is checkSpawnTaskCaptures(CallData is call, String is argName, Boolean is allowMove: false){
 		if { tc:isInThreadPackage() } then {
 			return;
 		}
+		local Int is scanMode: if({ allowMove }, { 1 }, { 0 });
 		times call:args:length() { (Int is ai)
 			local NamedArg is arg: call:args:get(index: ai);
 			if { arg:name == argName || (arg:name == '' && call:args:length() == 1) } then {
@@ -285,7 +319,7 @@ Class is ThreadingChecker{
 							shadowed:set(key: params:get(index: pi):name, value: true);
 						}
 						local Map of Boolean is reported: Map();
-						scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported);
+						scanSpawnStmts(stmts: body, shadowed: shadowed, reported: reported, mode: scanMode);
 					},
 					else: {}
 				]
@@ -301,8 +335,8 @@ Class is ThreadingChecker{
 		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && method == 'open' } then {
 			checkThreadScopeOpenArgs(call: call);
 		}
-		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && method == 'spawn' } then {
-			checkSpawnTaskCaptures(call: call, argName: 'task');
+		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && (method == 'spawn' || method == 'spawnTyped') } then {
+			checkSpawnTaskCaptures(call: call, argName: 'task', allowMove: true);
 		}
 		local Boolean is inThreadPkg: tc:isInThreadPackage();
 		local Boolean is isScopeInternal: (targetBase == 'ThreadScope' || recvName == 'ThreadScope')

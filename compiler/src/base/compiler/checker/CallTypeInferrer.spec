@@ -262,6 +262,8 @@ Class is CallTypeInferrer{
 		if { bareIsBranch && call:args:length() >= 2 } then {
 			ExprTypeInferrer(tc: tc):extractIsNarrowings(condExpr: call:args:get(index: 0):value, posOut: posNarrow, negOut: negNarrow);
 		}
+		local Map of Int is preBranchMoved: if({ bareIsBranch }, { tc:cloneMovedVars() }, { Map() });
+		local Map of Int is mergedMoved: if({ bareIsBranch }, { tc:cloneMovedVars() }, { Map() });
 		local Int is bareIdx: 0;
 		while { bareIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: bareIdx);
@@ -285,6 +287,9 @@ Class is CallTypeInferrer{
 			local SemType is prevYieldExpected: tc:currentYieldExpectedSem;
 			local CheckerScopeState is savedNarrow: tc:saveScopeState(cloneLocals: false, cloneLazy: false);
 			local Boolean is pushedNarrow: false;
+			if { bareIsBranch && bareIdx >= 1 } then {
+				tc:movedVars: tc:cloneMovedVarsMap(src: preBranchMoved);
+			}
 			if { bareIsBranch && bareIdx >= 1 && (bareIsValue || isUntypedBlock) } then {
 				tc:inBranchClosure: true;
 				if { bareIsValue } then {
@@ -307,6 +312,9 @@ Class is CallTypeInferrer{
 				{ SemTypes:EMPTY }
 			);
 			tc:inferExpressionType(expr: arg:value, expected: bareArgExp);
+			if { bareIsBranch && bareIdx >= 1 } then {
+				tc:unionMovedVars(dst: mergedMoved, src: tc:movedVars);
+			}
 			if { pushedNarrow } then {
 				tc:restoreScopeState(state: savedNarrow);
 			}
@@ -314,6 +322,9 @@ Class is CallTypeInferrer{
 			tc:inValueBranch: prevInValueBranch;
 			tc:currentYieldExpectedSem: prevYieldExpected;
 			bareIdx++;
+		}
+		if { bareIsBranch } then {
+			tc:movedVars: mergedMoved;
 		}
 		if { bareIsBranch && call:args:length() == 2 && branchAlwaysReturns(branchExpr: call:args:get(index: 1):value) } then {
 			applyNarrowMap(m: if({ isUnlessCall }, { posNarrow }, { negNarrow }));
@@ -720,6 +731,9 @@ Class is CallTypeInferrer{
 			}
 			if { !isBranchCall && callArgExp:isEmpty() } then {
 				callArgExp: expectedParamTypeForCallArg(call: call, targetSem: targetSem, method: method, arg: arg, argIdx: argIdx);
+			}
+			if { targetSem:baseName() == 'ThreadScope' && (method == 'open' || method == 'spawn' || method == 'spawnTyped') } then {
+				tc:inSyncScopeClosure: true;
 			}
 			tc:inferExpressionType(expr: arg:value, expected: callArgExp);
 			tc:restoreScopeState(state: savedArgScope);

@@ -72,6 +72,9 @@ Class is TypeChecker{
 	## Local variables in the current scope: name -> semantic type.
 	Map of SemType is localVars: Map:init();
 	Map of SemType is narrowedVars: Map:init();
+	Map of Int is movedVars: Map:init();
+	Map of Boolean is aliasedVars: Map:init();
+	Map of Int is localVarLoopDepth: Map:init();
 
 	## Field types of the current class: name -> semantic type.
 	Map of SemType is fieldTypes: Map:init();
@@ -98,6 +101,7 @@ Class is TypeChecker{
 	Boolean is inHeldFunction: false;
 	Int is loopDepth: 0;
 	Boolean is inLoopArgClosure: false;
+	Boolean is inSyncScopeClosure: false;
 
 	## True while a held body infers the TARGET of a function-variable
 	## invocation (self:missing()): the closure call never touches the
@@ -196,6 +200,9 @@ Class is TypeChecker{
 		genericMethodFiles: Map:init();
 		currentMethodTypeParams: Map:init();
 		localVars: Map:init();
+		movedVars: Map:init();
+		aliasedVars: Map:init();
+		localVarLoopDepth: Map:init();
 		fieldTypes: Map:init();
 		unassignedFields: Map:init();
 		nestedScopeMap: Map();
@@ -235,6 +242,7 @@ Class is TypeChecker{
 		st:inHeldFunction: inHeldFunction;
 		st:loopDepth: loopDepth;
 		st:inLoopArgClosure: inLoopArgClosure;
+		st:inSyncScopeClosure: inSyncScopeClosure;
 		local Map of SemType is nvCopy: Map();
 		narrowedVars:keys():each(action: local Function(String is k){
 			nvCopy:set(key: k, value: narrowedVars:get(key: k, default: SemTypes:EMPTY));
@@ -246,6 +254,11 @@ Class is TypeChecker{
 				lvCopy:set(key: k, value: localVars:get(key: k, default: SemTypes:EMPTY));
 			});
 			st:localVars: lvCopy;
+			local Map of Int is ldCopy: Map();
+			localVarLoopDepth:keys():each(action: local Function(String is k){
+				ldCopy:set(key: k, value: localVarLoopDepth:get(key: k, default: 0));
+			});
+			st:localVarLoopDepth: ldCopy;
 			st:restoreLocals: true;
 		}
 		if { cloneLazy } then {
@@ -300,9 +313,11 @@ Class is TypeChecker{
 		inHeldFunction: state:inHeldFunction;
 		loopDepth: state:loopDepth;
 		inLoopArgClosure: state:inLoopArgClosure;
+		inSyncScopeClosure: state:inSyncScopeClosure;
 		narrowedVars: state:narrowedVars;
 		if { state:restoreLocals } then {
 			localVars: state:localVars;
+			localVarLoopDepth: state:localVarLoopDepth;
 		}
 		if { state:restoreLazy } then {
 			lazyLocalVars: state:lazyLocalVars;
@@ -1316,6 +1331,9 @@ Class is TypeChecker{
 		allStringBackedEnums: Map();
 		programClasses: [];
 		localVars: Map();
+		movedVars: Map();
+		aliasedVars: Map();
+		localVarLoopDepth: Map();
 		fieldTypes: Map();
 		unassignedFields: Map();
 		currentClassDef: ClassInfo(name: '', baseClass: '', members: []);
@@ -1699,8 +1717,28 @@ Class is TypeChecker{
 		ThreadingChecker(tc: :):scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
 	}
 
-	Function is checkSpawnTaskCaptures(CallData is call, String is argName){
-		ThreadingChecker(tc: :):checkSpawnTaskCaptures(call: call, argName: argName);
+	Function of Map of Int is cloneMovedVarsMap(Map of Int is src){
+		local Map of Int is out: Map();
+		src:keys():each(action: local Function(String is k){
+			out:set(key: k, value: src:get(key: k, default: 0));
+		});
+		return out;
+	}
+
+	Function of Map of Int is cloneMovedVars(){
+		return cloneMovedVarsMap(src: movedVars);
+	}
+
+	Function is unionMovedVars(Map of Int is dst, Map of Int is src){
+		src:keys():each(action: local Function(String is k){
+			if { !dst:has(key: k) } then {
+				dst:set(key: k, value: src:get(key: k, default: 0));
+			}
+		});
+	}
+
+	Function is checkSpawnTaskCaptures(CallData is call, String is argName, Boolean is allowMove: false){
+		ThreadingChecker(tc: :):checkSpawnTaskCaptures(call: call, argName: argName, allowMove: allowMove);
 	}
 
 	Function is checkThreadingCallRules(SemType is targetSem, String is recvName, CallData is call, String is method){

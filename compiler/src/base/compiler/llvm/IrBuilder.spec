@@ -85,6 +85,7 @@ Class is IrBuilder{
 	String is expectedMapKeyType: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
+	Boolean is inSpawnTaskArg: false;
 	[CallLowerer] is callLowerers: [];
 	Map of ClassInfo is clsMap: Map:init();
 	Map of ClassInfo is sysinternalClasses: Map:init();

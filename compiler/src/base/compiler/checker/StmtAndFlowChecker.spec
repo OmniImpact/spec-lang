@@ -7,7 +7,7 @@ Class is StmtAndFlowChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ContractMethod, MetadataField, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -140,6 +140,44 @@ Class is StmtAndFlowChecker{
 		return found;
 	}
 
+	local Function is recordAliasFromExpr(String is dstLocal, SemType is dstSem, Expression is rhs){
+		if { ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: dstSem) } then { return; }
+		match rhs when [
+			Expression:Ident: local Function(String is srcName){
+				if { tc:localVars:has(key: srcName) && srcName != dstLocal } then {
+					tc:aliasedVars:set(key: srcName, value: true);
+					tc:aliasedVars:set(key: dstLocal, value: true);
+				} else {
+					if { tc:fieldTypes:has(key: srcName) } then {
+						tc:aliasedVars:set(key: dstLocal, value: true);
+					}
+				}
+			},
+			Expression:Path: local Function([String] is _segs){
+				tc:aliasedVars:set(key: dstLocal, value: true);
+			},
+			Expression:FieldAccess: local Function(Expression is _t, String is _f){
+				tc:aliasedVars:set(key: dstLocal, value: true);
+			},
+			Expression:Index: local Function(Expression is _t, Expression is _i){
+				tc:aliasedVars:set(key: dstLocal, value: true);
+			},
+			else: {}
+		]
+	}
+
+	local Function is recordAliasIntoNonLocal(Expression is rhs, SemType is rhsSem){
+		if { ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: rhsSem) } then { return; }
+		match rhs when [
+			Expression:Ident: local Function(String is srcName){
+				if { tc:localVars:has(key: srcName) } then {
+					tc:aliasedVars:set(key: srcName, value: true);
+				}
+			},
+			else: {}
+		]
+	}
+
 	## Validates type safety of a statement node.
 	##
 	## @param stmt: AST statement node.
@@ -191,6 +229,16 @@ Class is StmtAndFlowChecker{
 				}
 
 				tc:localVars:set(key: varName, value: varSem);
+				tc:localVarLoopDepth:set(key: varName, value: tc:loopDepth);
+				if { tc:movedVars:has(key: varName) } then {
+					tc:movedVars:remove(key: varName);
+				}
+				if { tc:aliasedVars:has(key: varName) } then {
+					tc:aliasedVars:remove(key: varName);
+				}
+				if { hasInit } then {
+					recordAliasFromExpr(dstLocal: varName, dstSem: varSem, rhs: initExpr);
+				}
 				if { tc:inLazyBlock } then {
 					tc:lazyLocalVars:set(key: varName, value: true);
 				}
@@ -264,8 +312,38 @@ Class is StmtAndFlowChecker{
 						local Boolean is removed: tc:unassignedFields:remove(key: name);
 					}
 				] default {}
+				local String is assignLocalName: '';
+				match assignTarget when [
+					Expression:Ident: local Function(String is aNm){
+						if { tc:localVars:has(key: aNm) } then {
+							assignLocalName: aNm;
+						}
+					},
+					else: {}
+				]
+				local Int is savedAssignMoved: 0;
+				local Boolean is wasAssignMoved: false;
+				if { assignLocalName != '' && tc:movedVars:has(key: assignLocalName) } then {
+					wasAssignMoved: true;
+					savedAssignMoved: tc:movedVars:get(key: assignLocalName, default: 0);
+					tc:movedVars:remove(key: assignLocalName);
+				}
 				local SemType is targetSem: tc:inferExpressionType(expr: assignTarget);
+				if { wasAssignMoved } then {
+					tc:movedVars:set(key: assignLocalName, value: savedAssignMoved);
+				}
 				local SemType is valSem: tc:inferExpressionType(expr: assignValue, expected: targetSem);
+				if { assignLocalName != '' } then {
+					if { tc:movedVars:has(key: assignLocalName) } then {
+						tc:movedVars:remove(key: assignLocalName);
+					}
+					if { tc:aliasedVars:has(key: assignLocalName) } then {
+						tc:aliasedVars:remove(key: assignLocalName);
+					}
+					recordAliasFromExpr(dstLocal: assignLocalName, dstSem: targetSem, rhs: assignValue);
+				} else {
+					recordAliasIntoNonLocal(rhs: assignValue, rhsSem: valSem);
+				}
 				local String is targetType: targetSem:toDisplayString();
 				local String is valType: valSem:toDisplayString();
 				if { !targetWasUnassignedField } then {
@@ -652,11 +730,27 @@ Class is StmtAndFlowChecker{
 			}
 		}
 		tc:localVars: Map();
+		tc:narrowedVars: Map();
+		tc:movedVars: Map();
+		tc:aliasedVars: Map();
+		tc:localVarLoopDepth: Map();
+
+		local Boolean is hasScopeParam: false;
+		times method:params:length() { (Int is spi)
+			if { tc:containsThreadScopeSem(st: tc:semTypeFromAst(t: method:params:get(index: spi):paramType)) } then {
+				hasScopeParam: true;
+			}
+		}
 
 		local Int is mpi: 0;
 		while { mpi < method:params:length() } {
 			local Parameter is p: method:params:get(index: mpi);
-			tc:localVars:set(key: p:name, value: tc:semTypeFromAst(t: p:paramType));
+			local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
+			tc:localVars:set(key: p:name, value: pSem);
+			tc:localVarLoopDepth:set(key: p:name, value: 0);
+			if { hasScopeParam && !ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: pSem) } then {
+				tc:aliasedVars:set(key: p:name, value: true);
+			}
 			mpi++;
 		}
 

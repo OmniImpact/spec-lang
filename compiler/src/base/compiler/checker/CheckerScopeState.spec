@@ -12,6 +12,7 @@ Class is CheckerScopeState{
 
 	Map of SemType is localVars: Map();
 	Map of SemType is narrowedVars: Map();
+	Map of Int is localVarLoopDepth: Map();
 	Map of Boolean is lazyLocalVars: Map();
 	SemType is currentMethodReturnSem: SemTypes:EMPTY;
 	Expression is currentAnonNode: Expression:Unknown;
@@ -24,6 +25,7 @@ Class is CheckerScopeState{
 	Boolean is inHeldFunction: false;
 	Int is loopDepth: 0;
 	Boolean is inLoopArgClosure: false;
+	Boolean is inSyncScopeClosure: false;
 	String is currentClassName: '';
 	ClassInfo is currentClassDef: (name: '', baseClass: '', members: []);
 	Map of SemType is fieldTypes: Map();

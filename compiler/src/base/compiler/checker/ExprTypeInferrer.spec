@@ -138,9 +138,15 @@ Class is ExprTypeInferrer{
 			return SemTypes:named(name: tc:currentClassName);
 		}
 		if { tc:narrowedVars:has(key: name) } then {
+			if { tc:movedVars:has(key: name) } then {
+				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+			}
 			return tc:narrowedVars:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:localVars:has(key: name) } then {
+			if { tc:movedVars:has(key: name) } then {
+				tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{name}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: name, default: 0)}}).");
+			}
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
 		}
 		if { tc:fieldTypes:has(key: name) } then {
@@ -221,10 +227,16 @@ Class is ExprTypeInferrer{
 				}
 			},
 			{ tc:narrowedVars:has(key: root) }: {
+				if { tc:movedVars:has(key: root) } then {
+					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+				}
 				rootSem: tc:narrowedVars:get(key: root, default: SemTypes:EMPTY);
 				expr:pathRootType: rootSem:toKey();
 			},
 			{ tc:localVars:has(key: root) }: {
+				if { tc:movedVars:has(key: root) } then {
+					tc:addError(line: tc:currentLine, msg: "Use of moved variable '{{root}}' (ownership was transferred to 'ThreadScope:spawn' at line {{tc:movedVars:get(key: root, default: 0)}}).");
+				}
 				rootSem: tc:localVars:get(key: root, default: SemTypes:EMPTY);
 			},
 			{ tc:fieldTypes:has(key: root) }: {
@@ -1038,6 +1050,8 @@ Class is ExprTypeInferrer{
 
 	Function of SemType is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, SemType is expSem){
 		local CheckerScopeState is saved: tc:saveScopeState(cloneLocals: true, cloneLazy: tc:inLazyBlock);
+		local Map of Int is savedMoved: tc:cloneMovedVars();
+		local Map of Boolean is paramNames: Map();
 		tc:currentAnonNode: expr;
 		tc:checkingValueYield: false;
 
@@ -1055,10 +1069,16 @@ Class is ExprTypeInferrer{
 		}
 		tc:inBranchClosure: false;
 		tc:inValueBranch: false;
+		tc:inSyncScopeClosure: false;
 		times params:length() { (Int is pi)
 			local Parameter is p: params:get(index: pi);
 			local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
 			tc:localVars:set(key: p:name, value: pSem);
+			tc:localVarLoopDepth:set(key: p:name, value: tc:loopDepth);
+			paramNames:set(key: p:name, value: true);
+			if { tc:movedVars:has(key: p:name) } then {
+				tc:movedVars:remove(key: p:name);
+			}
 			if { tc:inLazyBlock } then {
 				tc:lazyLocalVars:set(key: p:name, value: true);
 			}
@@ -1074,7 +1094,23 @@ Class is ExprTypeInferrer{
 			tc:checkingValueYield: false;
 			tc:anonDepth: tc:anonDepth - 1;
 		}
+		local Map of Int is postBodyMoved: tc:cloneMovedVars();
 		tc:restoreScopeState(state: saved);
+		local Map of Int is outerMoved: Map();
+		postBodyMoved:keys():each(action: local Function(String is mk){
+			if { tc:localVars:has(key: mk) && !paramNames:has(key: mk) } then {
+				outerMoved:set(key: mk, value: postBodyMoved:get(key: mk, default: 0));
+			}
+		});
+		paramNames:keys():each(action: local Function(String is pk){
+			if { savedMoved:has(key: pk) } then {
+				outerMoved:set(key: pk, value: savedMoved:get(key: pk, default: 0));
+			}
+		});
+		tc:movedVars: outerMoved;
+		if { !saved:inBranchClosure && !saved:inLoopArgClosure && !saved:inSyncScopeClosure } then {
+			ThreadingChecker(tc: tc):markCapturedLocalsAliased(params: params, body: body);
+		}
 		local Int is lastIdx: body:length() - 1;
 		if { lastIdx >= 0 } then {
 			local Statement is lastStmt: body:get(index: lastIdx);
