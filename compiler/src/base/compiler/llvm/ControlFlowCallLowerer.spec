@@ -132,6 +132,9 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				return true;
 			}
 		}
+		if { (nm == 'breakLoop' || nm == 'continueLoop') && call:args:length() == 0 && isBareOrLoopsTarget(b: b, call: call) } then {
+			return true;
+		}
 		if { nm == 'while' && call:args:length() == 2 } then {
 			if { isSysLoopsTarget(call: call) || (isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1)) } then {
 				return true;
@@ -188,6 +191,24 @@ Class of CallLowerer is ControlFlowCallLowerer{
 				'null'
 			},
 			['if', 'branch']: { lowerIfCall(b: b, expr: expr, call: call) },
+			'breakLoop': {
+				if { b:loopBreakLbl != '' } then {
+					if { b:loopIterMark != '' } then {
+						b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [b:loopIterMark]));
+					}
+					b:terminate(inst: IrInst:Br(target: b:loopBreakLbl));
+				}
+				'0'
+			},
+			'continueLoop': {
+				if { b:loopContLbl != '' } then {
+					if { b:loopIterMark != '' } then {
+						b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [b:loopIterMark]));
+					}
+					b:terminate(inst: IrInst:Br(target: b:loopContLbl));
+				}
+				'0'
+			},
 			'while': {
 				LoopCallLowererHelper(cf: :):lowerWhileCall(b: b, call: call);
 				'0'

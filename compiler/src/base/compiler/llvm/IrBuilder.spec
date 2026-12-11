@@ -75,6 +75,9 @@ Class is IrBuilder{
 	String is inlineReturnSlot: '';
 	String is inlineReturnEndLbl: '';
 	IrType is inlineReturnTy: IrType:Void;
+	String is loopContLbl: '';
+	String is loopBreakLbl: '';
+	String is loopIterMark: '';
 	Boolean is inInlineLoopCallee: false;
 	Map of Expression is inlineFnParams: Map();
 	Map of Boolean is inlineActiveMethods: Map();
@@ -760,6 +763,21 @@ Class is IrBuilder{
 		local String is dst: nextTmp();
 		emit(inst: IrInst:Load(dst: dst, slot: slot, ty: ty));
 		return dst;
+	}
+
+	## Runs [body] with loop break/continue targets redirected to ([contLbl], [breakLbl], [iterMark]),
+	## restoring the previous loop targets unconditionally on exit.
+	Function is withLoopTargets(String is contLbl, String is breakLbl, String is iterMark, Function is body){
+		local String is prevCont: loopContLbl;
+		local String is prevBreak: loopBreakLbl;
+		local String is prevMark: loopIterMark;
+		loopContLbl: contLbl;
+		loopBreakLbl: breakLbl;
+		loopIterMark: iterMark;
+		body();
+		loopContLbl: prevCont;
+		loopBreakLbl: prevBreak;
+		loopIterMark: prevMark;
 	}
 
 	## Runs [body] with inline-return target redirected to ([slot], [endLbl], [retTy]),

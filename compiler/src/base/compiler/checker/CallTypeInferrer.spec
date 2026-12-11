@@ -297,10 +297,23 @@ Class is CallTypeInferrer{
 			]);
 		}
 		local Boolean is bareIsValue: bareIsBranch && expr:argCount() == 3 && !expected:isEmpty() && !expected:isVoid() && bareArg1Anon && bareArg2Anon;
+		if { (tc:inHeldInit || tc:inHeldFunction) && provider != 'Conditional' && provider != 'Loops' } then {
+			tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: call:name));
+		}
+		if { provider == 'Loops' && (call:name == 'breakLoop' || call:name == 'continueLoop') } then {
+			if { tc:loopDepth <= 0 } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot call '{{call:name}}()' outside of a loop.");
+			}
+			call:bareProvider: provider;
+			expr:setSemType(st: SemTypes:VOID);
+			return SemTypes:VOID;
+		}
 		local CheckerScopeState is savedLoopScope: tc:saveScopeState(cloneLocals: provider == 'Loops', cloneLazy: provider == 'Loops' && tc:inLazyBlock);
 		local Boolean is bareHasLoopVars: false;
 		if { provider == 'Loops' } then {
 			bareHasLoopVars: registerBareLoopVars(call: call);
+			tc:loopDepth: tc:loopDepth + 1;
+			tc:inLoopArgClosure: true;
 		}
 		local SemType is bareLazyRet: SemTypes:ANY;
 		if { bareIsLazy } then {
@@ -1109,7 +1122,10 @@ Class is CallTypeInferrer{
 		}
 		if { targetSem:isEmpty() || targetSem:toKey() == tc:names:selfIdent() } then {
 			targetSem: SemTypes:named(name: tc:currentClassName);
-			if { tc:inHeldInit || tc:inHeldFunction } then { tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: method)); }
+			local Boolean is isOwnHeld: tc:findHeldMethod(className: tc:currentClassName, methodName: method):name != '';
+			if { (tc:inHeldInit || tc:inHeldFunction) && !isOwnHeld } then {
+				tc:addError(line: tc:currentLine, msg: tc:errText:errHeldNoInstance(method: method));
+			}
 		}
 		local Member is heldCallFn: (kind: MemberKind:METHOD);
 		local String is heldRoot: '';
@@ -1343,8 +1359,22 @@ Class is CallTypeInferrer{
 			targetIsSelf: false;
 			targetStr: ctorCls;
 		}
-		if { targetIsSelf && call:isBareCall && tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction() } then {
-			tc:inHeldFnVarTarget: true;
+		if { targetIsSelf && call:isBareCall } then {
+			local Boolean is allowHeldBare: tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction()
+				|| call:name == 'match'
+				|| tc:findHeldMethod(className: tc:currentClassName, methodName: call:name):name != '';
+			if { !allowHeldBare && (tc:inHeldInit || tc:inHeldFunction) } then {
+				local Array of String is heldProvs: tc:bareScopeProviders(methodName: call:name);
+				if { heldProvs:length() == 1 } then {
+					local String is hp: heldProvs:get(index: 0, default: '');
+					if { hp == 'Conditional' || hp == 'Loops' } then {
+						allowHeldBare: true;
+					}
+				}
+			}
+			if { allowHeldBare } then {
+				tc:inHeldFnVarTarget: true;
+			}
 		}
 		local SemType is targetSem: tc:inferExpressionType(expr: call:target);
 		tc:inHeldFnVarTarget: savedFnVarTarget;

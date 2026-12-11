@@ -226,8 +226,10 @@ Class is LoopCallLowererHelper{
 			local String is loopRetEnd: b:nextLabel(prefix: 'loop_ret');
 			b:emitAllocaInit(slot: loopRetSlot, ty: IrType:I1, val: '1');
 			local String is contVal: '';
-			b:withInlineReturn(slot: loopRetSlot, endLbl: loopRetEnd, retTy: IrType:I1, body: {
-				contVal: cf:lowerBlockExprVal(b: b, blkExpr: bodyExpr, expectedTy: IrType:I1);
+			b:withLoopTargets(contLbl: contLbl, breakLbl: breakLbl, iterMark: iterMark, body: {
+				b:withInlineReturn(slot: loopRetSlot, endLbl: loopRetEnd, retTy: IrType:I1, body: {
+					contVal: cf:lowerBlockExprVal(b: b, blkExpr: bodyExpr, expectedTy: IrType:I1);
+				});
 			});
 			if { !b:blkTerminated } then {
 				if { contVal != '' } then {
@@ -242,7 +244,9 @@ Class is LoopCallLowererHelper{
 			local String is finalCont: b:emitLoadSlot(slot: loopRetSlot, ty: IrType:I1);
 			b:terminate(inst: IrInst:CondBr(cond: finalCont, thenLabel: contLbl, elseLabel: breakLbl));
 		} else {
-			cf:lowerBlockExpr(b: b, blkExpr: bodyExpr);
+			b:withLoopTargets(contLbl: contLbl, breakLbl: breakLbl, iterMark: iterMark, body: {
+				cf:lowerBlockExpr(b: b, blkExpr: bodyExpr);
+			});
 			if { !b:blkTerminated } then {
 				if { iterMark != '' } then {
 					b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [iterMark]));
@@ -524,30 +528,33 @@ Class is LoopCallLowererHelper{
 						effRetTy: IrType:Void;
 					}
 					local String is fnEndLbl: b:nextLabel(prefix: 'inlfn_end');
-					if { effRetTy != IrType:Void } then {
-						local String is fnResSlot: b:nextSlot(prefix: 'inlfn_res');
-						b:emitAllocaInit(slot: fnResSlot, ty: effRetTy, val: b:emitDefaultVal(ty: effRetTy));
-						b:withInlineReturn(slot: fnResSlot, endLbl: fnEndLbl, retTy: effRetTy, body: {
-							local String is yielded: cf:lowerAnonBodyVal(b: b, bd: bd, expectedTy: effRetTy);
-							if { !b:blkTerminated } then {
-								if { yielded != '' } then {
-									b:emit(inst: IrInst:Store(slot: fnResSlot, val: yielded, ty: effRetTy));
+					local String is effContLbl: if({ b:loopBreakLbl != '' }, { fnEndLbl }, { b:loopContLbl });
+					b:withLoopTargets(contLbl: effContLbl, breakLbl: b:loopBreakLbl, iterMark: b:loopIterMark, body: {
+						if { effRetTy != IrType:Void } then {
+							local String is fnResSlot: b:nextSlot(prefix: 'inlfn_res');
+							b:emitAllocaInit(slot: fnResSlot, ty: effRetTy, val: b:emitDefaultVal(ty: effRetTy));
+							b:withInlineReturn(slot: fnResSlot, endLbl: fnEndLbl, retTy: effRetTy, body: {
+								local String is yielded: cf:lowerAnonBodyVal(b: b, bd: bd, expectedTy: effRetTy);
+								if { !b:blkTerminated } then {
+									if { yielded != '' } then {
+										b:emit(inst: IrInst:Store(slot: fnResSlot, val: yielded, ty: effRetTy));
+									}
+									b:terminate(inst: IrInst:Br(target: fnEndLbl));
 								}
-								b:terminate(inst: IrInst:Br(target: fnEndLbl));
-							}
-						});
-						b:enterBlock(label: fnEndLbl);
-						resVal: b:emitLoadSlot(slot: fnResSlot, ty: effRetTy);
-					} else {
-						b:withInlineReturn(slot: '', endLbl: fnEndLbl, retTy: IrType:Void, body: {
-							b:lowerStmts(stmts: bd);
-							if { !b:blkTerminated } then {
-								b:terminate(inst: IrInst:Br(target: fnEndLbl));
-							}
-						});
-						b:enterBlock(label: fnEndLbl);
-						if { retTy == IrType:Ptr } then { resVal: 'null'; }
-					}
+							});
+							b:enterBlock(label: fnEndLbl);
+							resVal: b:emitLoadSlot(slot: fnResSlot, ty: effRetTy);
+						} else {
+							b:withInlineReturn(slot: '', endLbl: fnEndLbl, retTy: IrType:Void, body: {
+								b:lowerStmts(stmts: bd);
+								if { !b:blkTerminated } then {
+									b:terminate(inst: IrInst:Br(target: fnEndLbl));
+								}
+							});
+							b:enterBlock(label: fnEndLbl);
+							if { retTy == IrType:Ptr } then { resVal: 'null'; }
+						}
+					});
 					b:popScope();
 				}
 			] default {}

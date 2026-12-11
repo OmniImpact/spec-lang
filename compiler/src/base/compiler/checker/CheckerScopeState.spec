@@ -21,6 +21,8 @@ Class is CheckerScopeState{
 	Boolean is inLazyBlock: false;
 	Boolean is inHeldInit: false;
 	Boolean is inHeldFunction: false;
+	Int is loopDepth: 0;
+	Boolean is inLoopArgClosure: false;
 	String is currentClassName: '';
 	ClassInfo is currentClassDef: (name: '', baseClass: '', members: []);
 	Map of SemType is fieldTypes: Map();

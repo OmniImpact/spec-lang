@@ -61,6 +61,16 @@ Class is Loops{
 		base:sysinternal:Loops:while(evaluate: evaluate, iterate: iteration);
 	}
 
+	## Exits the innermost enclosing loop immediately (lowered directly to a branch
+	## in compiler-inlined loops; compile-time error outside a loop).
+	Function is breakLoop(){
+	}
+
+	## Skips the remainder of the current iteration and advances the innermost
+	## enclosing loop to its next step/condition (compile-time error outside a loop).
+	Function is continueLoop(){
+	}
+
 	## Executes [worker] exactly [count] times.
 	##
 	## Composed from the floor's while over a local counter shared

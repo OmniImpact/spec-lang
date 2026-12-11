@@ -952,6 +952,9 @@ Class is ExprTypeInferrer{
 		tc:checkingValueYield: false;
 
 		if { !tc:inBranchClosure } then {
+			if { !tc:inLoopArgClosure } then {
+				tc:loopDepth: 0;
+			}
 			local SemType is initRetSem: tc:semTypeFromAst(t: returnType);
 			if { expSem:hasFunctionReturn() && (initRetSem:isEmpty() || initRetSem:isVoid()) } then {
 				local SemType is expRet: expSem:functionReturn();

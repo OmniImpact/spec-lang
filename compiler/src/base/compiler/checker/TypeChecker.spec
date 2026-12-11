@@ -95,6 +95,8 @@ Class is TypeChecker{
 	## references are fine (the call triggers the other member's lazy
 	## construction on demand — no deadlock).
 	Boolean is inHeldFunction: false;
+	Int is loopDepth: 0;
+	Boolean is inLoopArgClosure: false;
 
 	## True while a held body infers the TARGET of a function-variable
 	## invocation (self:missing()): the closure call never touches the
@@ -230,6 +232,8 @@ Class is TypeChecker{
 		st:inLazyBlock: inLazyBlock;
 		st:inHeldInit: inHeldInit;
 		st:inHeldFunction: inHeldFunction;
+		st:loopDepth: loopDepth;
+		st:inLoopArgClosure: inLoopArgClosure;
 		if { cloneLocals } then {
 			local Map of SemType is lvCopy: Map();
 			localVars:keys():each(action: local Function(String is k){
@@ -288,6 +292,8 @@ Class is TypeChecker{
 		inLazyBlock: state:inLazyBlock;
 		inHeldInit: state:inHeldInit;
 		inHeldFunction: state:inHeldFunction;
+		loopDepth: state:loopDepth;
+		inLoopArgClosure: state:inLoopArgClosure;
 		if { state:restoreLocals } then {
 			localVars: state:localVars;
 		}
