@@ -14,6 +14,10 @@ Class is TheoCell{
 	Boolean is bold: false;
 	Boolean is underline: false;
 	Boolean is reverse: false;
+	## `true` when [fg] is a private [TheoColor] created by [TheoBuffer:setCellRgb] that may be mutated in place.
+	Boolean is fgOwned: false;
+	## `true` when [bg] is a private [TheoColor] created by [TheoBuffer:setCellRgb] that may be mutated in place.
+	Boolean is bgOwned: false;
 
 	## Initializes a new [TheoCell] instance.
 	replace Function is init(){
