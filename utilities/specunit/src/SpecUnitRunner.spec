@@ -11,7 +11,7 @@ Class is SpecUnitRunner{
 
 	merge [[String]] is using: [
 		['base', 'tooling', 'unit', SpecUnitProtocol],
-		['specunit', [SpecUnitState, TestResult, CheckRecord]],
+		['specunit', [SpecUnitState, TestResult, CheckRecord, TestScope]],
 		['base', 'core', SpecError],
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoColor]],
 		['base', 'cli', 'cleo', as CleoColor()],
@@ -74,8 +74,11 @@ Class is SpecUnitRunner{
 		if { maxScope < 0 && groupFilter == '' } then { return true; }
 		local Any is inst: instantiate(className: className);
 		if { maxScope >= 0 } then {
-			local Int is sc: getField(obj: inst, name: 'testScope') as Int;
-			if { sc > maxScope } then { return false; }
+			# testScope is an enum: compare its ordinal. Casting the field
+			# straight to Int yields the variant object's address, which
+			# exceeds every scope and silently filters out all classes.
+			local TestScope is ts: getField(obj: inst, name: 'testScope') as TestScope;
+			if { ts:ordinal() > maxScope } then { return false; }
 		}
 		if { groupFilter != '' } then {
 			local List of Str is grp: getField(obj: inst, name: 'testGroup') as List;

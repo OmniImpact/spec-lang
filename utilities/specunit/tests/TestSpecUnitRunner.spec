@@ -52,7 +52,7 @@ Class of SpecUnitTest is TestSpecUnitRunner{
 			"\t\tcounter: 99;",
 			"\t}",
 			"\tFunction is testThrowsStillRunsAfterEach(){",
-			"\t\traiseError(error: SpecError(message: 'boom\\tline'));",
+			"\t\traiseError(error: SpecError(kind: 'test', description: 'boom\\tline'));",
 			"\t}",
 			"}",
 			"Class of SpecUnitTest is GroupBeta{",
@@ -103,5 +103,72 @@ Class of SpecUnitTest is TestSpecUnitRunner{
 		fileRemove(path: binPath);
 		fileRemove(path: reportPath);
 		fileRemove(path: logPath);
+	}
+
+	## Regression: specunit always exports SPECUNIT_MAX_SCOPE, and the runner
+	## used to read the testScope enum field as an Int (the variant's
+	## address), so every class was filtered out and a failing suite ran
+	## zero tests and exited 0. In-scope classes must still run and fail.
+	Function is testMaxScopeEnvStillRunsInScopeFailures(){
+		local String is tmp: Uri:systemTempDir();
+		local Int is pid: Process:getPid();
+		local String is srcPath: "{{tmp}}/specunit_scope_fix_{{pid}}.spec";
+		local String is binPath: "{{tmp}}/specunit_scope_fix_{{pid}}";
+		local String is reportPath: "{{tmp}}/specunit_scope_rep_{{pid}}.tsv";
+
+		local [String] is lines: [
+			"Class of SpecUnitTest is ScopeBehavior{",
+			"\tmerge [[String]] is using: [",
+			"\t\t['specunit', [SpecUnitTest, TestScope]],",
+			"\t\t['specunit', as Assert()]",
+			"\t];",
+			"\treplace TestScope is testScope: TestScope:BEHAVIOR;",
+			"\tFunction is testFailsTwice(){",
+			"\t\tAssert:areEqualInt(1, 2);",
+			"\t\tAssert:isTrue(false);",
+			"\t}",
+			"}",
+			"Class of SpecUnitTest is ScopeDeep{",
+			"\tmerge [[String]] is using: [",
+			"\t\t['specunit', [SpecUnitTest, TestScope]],",
+			"\t\t['specunit', as Assert()]",
+			"\t];",
+			"\treplace TestScope is testScope: TestScope:DEEP;",
+			"\tFunction is testDeepPass(){",
+			"\t\tAssert:isTrue(true);",
+			"\t}",
+			"}"
+		];
+		fileWriteResult(path: srcPath, content: Array(lines):join(separator: "\n")):isOk();
+		:compileFixture(srcPath: srcPath, binPath: binPath);
+
+		# DEEP (4) is what `specunit` exports by default: both classes run.
+		local String is deepCmd: "SPECUNIT_MAX_SCOPE=4 SPECUNIT_REPORT_PATH=\"{{reportPath}}\" \"{{binPath}}\" >/dev/null 2>&1";
+		local Map of String is deepRes: Process:measure(command: 'sh', args: Array(['-c', deepCmd]));
+		Assert:areEqualInt(1, deepRes:getInt(key: 'exit', default: 0));
+		local String is repDeep: fileRead(path: reportPath, default: '');
+		Assert:isTrue(repDeep:contains(needle: "CASE\t0\t"));
+		Assert:isTrue(repDeep:contains(needle: 'ScopeBehavior.testFailsTwice'));
+		Assert:isTrue(repDeep:contains(needle: 'ScopeDeep.testDeepPass'));
+		Assert:isTrue(repDeep:contains(needle: "SUMMARY\t1\t1\t"));
+
+		# BEHAVIOR (2) keeps the failing class and drops the DEEP one.
+		local String is behCmd: "SPECUNIT_MAX_SCOPE=2 SPECUNIT_REPORT_PATH=\"{{reportPath}}\" \"{{binPath}}\" >/dev/null 2>&1";
+		local Map of String is behRes: Process:measure(command: 'sh', args: Array(['-c', behCmd]));
+		Assert:areEqualInt(1, behRes:getInt(key: 'exit', default: 0));
+		local String is repBeh: fileRead(path: reportPath, default: '');
+		Assert:isTrue(repBeh:contains(needle: 'ScopeBehavior.testFailsTwice'));
+		Assert:isFalse(repBeh:contains(needle: 'ScopeDeep.testDeepPass'));
+		Assert:isTrue(repBeh:contains(needle: "SUMMARY\t0\t1\t"));
+
+		# STRUCTURE (1) excludes both classes: nothing runs, clean exit.
+		local String is structCmd: "SPECUNIT_MAX_SCOPE=1 SPECUNIT_REPORT_PATH=\"{{reportPath}}\" \"{{binPath}}\" >/dev/null 2>&1";
+		local Map of String is structRes: Process:measure(command: 'sh', args: Array(['-c', structCmd]));
+		Assert:areEqualInt(0, structRes:getInt(key: 'exit', default: -1));
+		Assert:isTrue(fileRead(path: reportPath, default: ''):contains(needle: "SUMMARY\t0\t0\t"));
+
+		fileRemove(path: srcPath);
+		fileRemove(path: binPath);
+		fileRemove(path: reportPath);
 	}
 }

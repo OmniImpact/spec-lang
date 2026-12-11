@@ -75,19 +75,21 @@ Class of SpecUnitTest is TestSpecUnitCli{
 		local Map of String is rGrp: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" -g alpha");
 		Assert:areEqualInt(0, rGrp:getInt(key: 'exit', default: -1));
 		local String is outGrp: rGrp:getString(key: 'output');
-		Assert:isTrue(outGrp:contains(needle: 'TestAlphaSurface.spec'));
-		Assert:isTrue(outGrp:contains(needle: 'TestAlphaSubStructure.spec'));
-		Assert:isFalse(outGrp:contains(needle: 'TestBetaBehavior.spec'));
-		Assert:isFalse(outGrp:contains(needle: 'TestBetaDeep.spec'));
+		# Each fixture has its own scope, so the scope headers identify the suites
+		# (suite paths under a long temp dir are truncated in the table).
+		Assert:isTrue(outGrp:contains(needle: 'Scope: SURFACE (1 suites'));
+		Assert:isTrue(outGrp:contains(needle: 'Scope: STRUCTURE (1 suites'));
+		Assert:isFalse(outGrp:contains(needle: 'Scope: BEHAVIOR'));
+		Assert:isFalse(outGrp:contains(needle: 'Scope: DEEP'));
 
 		# 4. Multi-group filter -g alpha:sub,beta excludes top-level alpha SURFACE
 		local Map of String is rMulti: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" -g alpha:sub,beta");
 		Assert:areEqualInt(0, rMulti:getInt(key: 'exit', default: -1));
 		local String is outMulti: rMulti:getString(key: 'output');
-		Assert:isFalse(outMulti:contains(needle: 'TestAlphaSurface.spec'));
-		Assert:isTrue(outMulti:contains(needle: 'TestAlphaSubStructure.spec'));
-		Assert:isTrue(outMulti:contains(needle: 'TestBetaBehavior.spec'));
-		Assert:isTrue(outMulti:contains(needle: 'TestBetaDeep.spec'));
+		Assert:isFalse(outMulti:contains(needle: 'Scope: SURFACE'));
+		Assert:isTrue(outMulti:contains(needle: 'Scope: STRUCTURE (1 suites'));
+		Assert:isTrue(outMulti:contains(needle: 'Scope: BEHAVIOR (1 suites'));
+		Assert:isTrue(outMulti:contains(needle: 'Scope: DEEP (1 suites'));
 
 		# 5. Invalid --scope exits non-zero
 		local Map of String is rBad: :runSpecUnit(argsStr: "-t \"{{tmpDir}}\" --scope bogus");
@@ -98,6 +100,42 @@ Class of SpecUnitTest is TestSpecUnitCli{
 		fileRemove(path: s2);
 		fileRemove(path: s3);
 		fileRemove(path: s4);
+		Process:execute(command: 'rmdir', args: Array([tmpDir]));
+	}
+
+	## Regression: a suite with failing assertions must fail the specunit run
+	## (it used to be reported as passed with zero tests actually executed),
+	## and the per-suite test counts must come from the binary's report table.
+	Function is testFailingSuiteFailsTheRun(){
+		local String is tmpDir: "{{Uri:systemTempDir()}}/specunit_cli_fail_{{Process:getPid()}}";
+		Process:execute(command: 'mkdir', args: Array(['-p', tmpDir]));
+		local String is failPath: "{{tmpDir}}/TestCliFailing.spec";
+		local [String] is lines: [
+			"Class of SpecUnitTest is TestCliFailing{",
+			"\tmerge [[String]] is using: [",
+			"\t\t['specunit', [SpecUnitTest, TestScope]],",
+			"\t\t['specunit', as Assert()]",
+			"\t];",
+			"\treplace TestScope is testScope: TestScope:BEHAVIOR;",
+			"\tFunction is testPass(){",
+			"\t\tAssert:isTrue(true);",
+			"\t}",
+			"\tFunction is testFailsTwice(){",
+			"\t\tAssert:areEqualInt(1, 2);",
+			"\t\tAssert:isTrue(false);",
+			"\t}",
+			"}"
+		];
+		fileWriteResult(path: failPath, content: Array(lines):join(separator: "\n")):isOk();
+
+		local Map of String is rFail: :runSpecUnit(argsStr: "-j 1 -t \"{{tmpDir}}\"");
+		Assert:areNotEqualInt(0, rFail:getInt(key: 'exit', default: 0));
+		local String is outFail: rFail:getString(key: 'output');
+		Assert:isTrue(outFail:contains(needle: '0 passed, 1 failed'));
+		Assert:isTrue(outFail:contains(needle: '1/2 tests'));
+		Assert:isTrue(outFail:contains(needle: 'TestCliFailing.testFailsTwice'));
+
+		fileRemove(path: failPath);
 		Process:execute(command: 'rmdir', args: Array([tmpDir]));
 	}
 }

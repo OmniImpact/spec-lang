@@ -222,14 +222,16 @@ Class is SpecUnit{
 		return "{{timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
-	local Function of [Int] is countReportTests(String is out){
+	## Counts the `[PASS]`/`[FAIL]` rows of a suite binary's report table in [out],
+	## bare or inside the Cleo box border (`│ [PASS] ...`). Returns `[passed, failed]`.
+	Function of [Int] is countReportTests(String is out){
 		local Int is p: 0;
 		local Int is f: 0;
 		out:split(delimiter: "\n"):each(action: local Function(String is ln){
-			if { ln:startsWith(prefix: '[PASS] ') } then {
+			if { ln:startsWith(prefix: '[PASS] ') || ln:startsWith(prefix: '│ [PASS] ') } then {
 				p: p + 1;
 			} else {
-				if { ln:startsWith(prefix: '[FAIL] ') } then { f: f + 1; }
+				if { ln:startsWith(prefix: '[FAIL] ') || ln:startsWith(prefix: '│ [FAIL] ') } then { f: f + 1; }
 			}
 		});
 		return [p, f];
@@ -346,6 +348,12 @@ Class is SpecUnit{
 				if { passed && !out:contains(needle: 'SpecUnit') } then {
 					passed: false;
 					note: 'exited 0 but produced no SpecUnit report table';
+				}
+				# Discovery only schedules a suite with a class in scope, so a clean
+				# exit that ran no tests means the binary filtered everything out.
+				if { passed && note == '' && tPassed + tFailed == 0 && item:expectedTests > 0 } then {
+					passed: false;
+					note: "exited 0 but ran no tests (expected {{item:expectedTests}})";
 				}
 				if { !passed && note == '' } then {
 					note: "exit {{rStatus}} — {{:firstLine(text: out)}}";
