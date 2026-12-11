@@ -941,6 +941,12 @@ Class is Parser{
 		local Token is nameTok: :advance();
 		local String is name: nameTok:getValue();
 
+		local [String] is methodTps: [];
+		if { :checkPunct(p: Punctuation:BRACKET_OPEN) } then {
+			local [Type] is _mTpDefs: [];
+			:parseDeclTypeParams(outParams: methodTps, outDefaults: _mTpDefs);
+		}
+
 		if { :checkPunct(p: Punctuation:GROUP_OPEN) } then {
 			:advance();
 			local [Parameter] is params: :parseParams();
@@ -956,6 +962,7 @@ Class is Parser{
 				m:memberType: mType;
 				m:name: name;
 				m:params: params;
+				m:explicitTypeParams: methodTps;
 				m:isAbstract: true;
 				return m;
 			}
@@ -967,6 +974,7 @@ Class is Parser{
 			m:memberType: mType;
 			m:name: name;
 			m:params: params;
+			m:explicitTypeParams: methodTps;
 			:registerStandaloneInfix(m: m);
 			if { headersOnly } then {
 				m:deferredBodyTokens: :skipMethodBody();

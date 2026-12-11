@@ -31,6 +31,9 @@ Class is Member{
 	## METHOD: formal parameter list.
 	[Parameter] is params: [];
 
+	## METHOD: explicit generic type parameters (`Function ... is name[T, U](...)`).
+	[String] is explicitTypeParams: [];
+
 	## METHOD: implementation statements.
 	[Statement] is body: [];
 

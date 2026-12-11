@@ -798,6 +798,14 @@ Class is OverloadResolver{
 		if { m:name == '' || m:kind != MemberKind:METHOD } then {
 			return result;
 		}
+		local Map of Boolean is seenTp: Map();
+		times m:explicitTypeParams:length() { (Int is epi)
+			local String is etp: m:explicitTypeParams:get(index: epi);
+			if { etp != '' && !seenTp:has(key: etp) } then {
+				seenTp:set(key: etp, value: true);
+				result:push(item: etp);
+			}
+		}
 		local Map of Int is paramCounts: Map();
 		local [String] is order: [];
 		times m:params:length() { (Int is mpi)
@@ -814,7 +822,8 @@ Class is OverloadResolver{
 		times order:length() { (Int is oi)
 			local String is id: order:get(index: oi);
 			local Int is cnt: paramCounts:get(key: id, default: 0);
-			if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
+			if { !seenTp:has(key: id) && (cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0) } then {
+				seenTp:set(key: id, value: true);
 				result:push(item: id);
 			}
 		}

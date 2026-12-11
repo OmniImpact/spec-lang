@@ -143,6 +143,9 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		if { nm == 'repeat' && call:args:length() == 2 && isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
 			return true;
 		}
+		if { nm == 'each' && call:args:length() == 2 && isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 1) } then {
+			return true;
+		}
 		if { nm == 'until' && call:args:length() == 2 } then {
 			if { isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1) } then {
 				return true;
@@ -216,6 +219,19 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			'repeat': {
 				LoopCallLowererHelper(cf: :):lowerRepeatCall(b: b, call: call);
 				'0'
+			},
+			'each': {
+				if({ call:args:length() == 2 && isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 1) }, {
+					LoopCallLowererHelper(cf: :):lowerEachCall(b: b, call: call);
+					'0'
+				}, {
+					local Member is inlEach: b:resolveInlineLoopMember(call: call);
+					if({ inlEach:name != '' }, {
+						LoopCallLowererHelper(cf: :):lowerStructuralLoopCall(b: b, expr: expr, call: call, m: inlEach)
+					}, {
+						'0'
+					})
+				})
 			},
 			'until': {
 				LoopCallLowererHelper(cf: :):lowerUntilCall(b: b, call: call);

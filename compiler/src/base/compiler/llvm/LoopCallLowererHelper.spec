@@ -310,6 +310,96 @@ Class is LoopCallLowererHelper{
 		b:enterBlock(label: endLbl);
 	}
 
+	## Inlines `each list { (T is item) ... }` generically for any `[T]` with zero allocation.
+	Function is lowerEachCall(IrBuilder is b, CallData is call){
+		local Expression is listExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'each', paramPos: 0, fallbackIdx: 0);
+		local Expression is actionExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'each', paramPos: 1, fallbackIdx: 1);
+
+		local String is listVal: b:lowerExpr(expr: listExpr);
+		local SemType is listSem: listExpr:getSemType():unwrapReadOnly();
+		local SemType is elemSem: listSem:elemType();
+		local IrType is elemTy: b:irTypeForSem(st: elemSem);
+		if { elemTy == IrType:Void } then { elemTy: IrType:Ptr; }
+
+		local String is listStruct: b:cStructName(qname: listSem:toKey());
+		local String is lenCallee: "{{listStruct}}_length";
+		if { !b:methodRetTypes:has(key: lenCallee) } then { lenCallee: 'List_length'; }
+		local String is getCallee: "{{listStruct}}_get";
+		if { !b:methodRetTypes:has(key: getCallee) } then { getCallee: 'List_get'; }
+		local IrType is getRetTy: b:methodRetTypes:get(key: getCallee, default: IrType:Ptr);
+
+		local String is lenVal: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(dst: lenVal, hasDst: true, retType: IrType:I64, callee: lenCallee, argTypes: [IrType:Ptr], args: [listVal]));
+
+		local String is idxSlot: b:nextSlot(prefix: 'each_idx');
+		b:emitAllocaInit(slot: idxSlot, ty: IrType:I64, val: '0');
+
+		local String is hdrLbl: b:nextLabel(prefix: 'each_hdr');
+		local String is bodyLbl: b:nextLabel(prefix: 'each_body');
+		local String is stepLbl: b:nextLabel(prefix: 'each_step');
+		local String is endLbl: b:nextLabel(prefix: 'each_end');
+
+		b:terminate(inst: IrInst:Br(target: hdrLbl));
+
+		b:enterBlock(label: hdrLbl);
+		local String is curIdx: b:emitLoadSlot(slot: idxSlot, ty: IrType:I64);
+		local String is condVal: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: condVal, op: '<', lhs: curIdx, rhs: lenVal, ty: IrType:I64));
+		b:terminate(inst: IrInst:CondBr(cond: condVal, thenLabel: bodyLbl, elseLabel: endLbl));
+
+		b:enterBlock(label: bodyLbl);
+		local String is iterMark: '';
+		if { b:curPoolMark != '' && !b:inInlineLoopCallee && !exprAssignsOuterUnboxedArcLocal(b: b, expr: actionExpr) } then {
+			iterMark: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(dst: iterMark, hasDst: true, retType: IrType:I64, callee: 'spec_pool_frame', argTypes: [], args: []));
+		}
+		local String is rawElem: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(dst: rawElem, hasDst: true, retType: getRetTy, callee: getCallee, argTypes: [IrType:Ptr, IrType:I64], args: [listVal, curIdx]));
+		local String is elemVal: b:castIfNeeded(val: rawElem, fromTy: getRetTy, toTy: elemTy);
+
+		match actionExpr when [
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
+				b:pushScope();
+				if { ps:length() > 0 } then {
+					local Parameter is p0: ps:get(index: 0);
+					local Map of Boolean is pCap: b:computeCapturedParamNames(params: ps, stmts: bd);
+					local Boolean is hasDecl: p0:paramType:name != '' && p0:paramType:name != 'Any';
+					local IrType is pTy: if({ hasDecl }, { b:irTypeForNode(t: p0:paramType) }, { elemTy });
+					local SemType is pSem: if({ hasDecl }, { SemTypes:fromAstType(t: p0:paramType) }, { elemSem });
+					local Boolean is pArc: if({ hasDecl }, { b:isArcTypeNode(t: p0:paramType) }, { pTy == IrType:Ptr });
+					local String is bVal: b:castIfNeeded(val: elemVal, fromTy: elemTy, toTy: pTy);
+					bindLocalSlot(
+						b: b, name: p0:name, slotPrefix: "each_{{p0:name}}",
+						ty: pTy, isArc: pArc, semType: pSem,
+						isBoxed: pCap:has(key: p0:name), initVal: bVal
+					);
+				}
+				b:withInlineReturn(slot: '', endLbl: stepLbl, retTy: IrType:Void, body: {
+					b:withLoopTargets(contLbl: stepLbl, breakLbl: endLbl, iterMark: iterMark, body: {
+						b:lowerStmts(stmts: bd);
+					});
+				});
+				b:popScope();
+			}
+		] default {}
+
+		if { !b:blkTerminated } then {
+			if { iterMark != '' } then {
+				b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'spec_pool_release_to', argTypes: [IrType:I64], args: [iterMark]));
+			}
+			b:terminate(inst: IrInst:Br(target: stepLbl));
+		}
+
+		b:enterBlock(label: stepLbl);
+		local String is iLoad: b:emitLoadSlot(slot: idxSlot, ty: IrType:I64);
+		local String is iNext: b:nextTmp();
+		b:emit(inst: IrInst:BinOp(dst: iNext, op: '+', lhs: iLoad, rhs: '1', ty: IrType:I64));
+		b:emit(inst: IrInst:Store(slot: idxSlot, val: iNext, ty: IrType:I64));
+		b:terminate(inst: IrInst:Br(target: hdrLbl));
+
+		b:enterBlock(label: endLbl);
+	}
+
 	Function is lowerUntilCall(IrBuilder is b, CallData is call){
 		local Expression is evalExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'until', paramPos: 0, fallbackIdx: 0);
 		local Expression is iterExpr: resolveLoopArgExpr(b: b, call: call, methodName: 'until', paramPos: 1, fallbackIdx: 1);

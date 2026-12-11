@@ -175,13 +175,12 @@ Class is Loops{
 
 	## Invokes [action](element) for each element of [list], in list order.
 	##
-	## The list-iterating counterpart of [range]: the worker binds the
-	## element directly, no index bookkeeping at the call site. Overloads
-	## per element type land as surfaces need them.
+	## Works generically over any `[T]` (primitives and reference types alike)
+	## and lowers to a zero-allocation indexed loop when [action] is a literal closure.
 	##
 	## @param list: The list whose elements are visited.
-	## @param action: Closure receiving each element.
-	as Function is each([String] is list, Function is action){
+	## @param action: Closure receiving each element of type `T`.
+	as Function is each([T] is list, Function(T) is action){
 		local Int is idx: 0;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < list:length(); },
