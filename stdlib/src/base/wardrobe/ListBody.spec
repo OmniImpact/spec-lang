@@ -25,14 +25,17 @@ Class of Node is ListBody{
 
 	Function is onRowSelect: local Function(Int is _idx){};
 	Function is onRowReorder: local Function(Int is _from, Int is _to){};
+	Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){};
 
 	## Initializes a new [ListBody] instance with [onRowSelect].
 	replace Function is init(
 		Function is onRowSelect: local Function(Int is _idx){},
-		Function is onRowReorder: local Function(Int is _from, Int is _to){}
+		Function is onRowReorder: local Function(Int is _from, Int is _to){},
+		Function is onRowRightClick: local Function(Int is _idx, Int is _x, Int is _y){}
 	){
 		:onRowSelect: onRowSelect;
 		:onRowReorder: onRowReorder;
+		:onRowRightClick: onRowRightClick;
 	}
 
 	local Function of Int is rowAtLocalY(Int is relY){
@@ -239,6 +242,15 @@ Class of Node is ListBody{
 					dragStartY: pe:y;
 					dragMoved: false;
 				}
+				return true;
+			}
+		}
+		if { pe:kind == 2 && pe:isRightButton() && pe:pressed && bounds:contains(px: pe:x, py: pe:y) } then {
+			local Int is rIdx: rowAtLocalY(relY: pe:y - bounds:y);
+			if { rIdx >= 0 } then {
+				selectedIndex: rIdx;
+				local Function is rccb: onRowRightClick;
+				rccb(rIdx, pe:x, pe:y);
 				return true;
 			}
 		}

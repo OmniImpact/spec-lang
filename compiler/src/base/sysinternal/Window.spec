@@ -89,6 +89,8 @@ Class is Window{
 	Function of Int is pal_window_set_size(Int is handle, Int is width, Int is height);
 	Function of Int is pal_window_center(Int is handle);
 	Function of Int is pal_window_maximize(Int is handle);
+	## Bound to `spec_pal_window_start_move`.
+	Function of Int is pal_window_start_move(Int is handle);
 
 	## Returns `1` when the host OS provides a native top-level menu bar (e.g. macOS).
 	## Bound to `spec_pal_window_supports_os_menu_bar`.

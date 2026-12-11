@@ -7,7 +7,7 @@ Class is StitchBind{
 	merge [[String]] is using: [
 		['base', 'sys', Conditional],
 		['base', 'struct', Array],
-		['base', 'fabric', [StrokeStyle, TextStyle]],
+		['base', 'fabric', [Color, StrokeStyle, TextStyle]],
 		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', 'layout', Axis],
 		['base', 'scrap', TabEdge],
@@ -21,6 +21,18 @@ Class is StitchBind{
 			onUpdate(Array(next));
 		});
 		return Array(emitter:current());
+	}
+
+	## Returns the initial [Color] from [prop]; when [prop] is an [IntEmitter] (ARGB8888),
+	## subscribes [onUpdate] to future emissions.
+	held Function of Color is color(Color | IntEmitter is prop, Function is onUpdate){
+		return Conditional:match(on: prop, when: [
+			Color: local Function of Color(Color is c){ return c; },
+			IntEmitter: local Function of Color(IntEmitter is em){
+				em:collect(onEmit: local Function(Int is next){ onUpdate(Color:fromArgb(argb: next)); });
+				return Color:fromArgb(argb: em:current());
+			}
+		]);
 	}
 
 	## Returns the initial [String] from [prop]; when [prop] is a [TextEmitter],

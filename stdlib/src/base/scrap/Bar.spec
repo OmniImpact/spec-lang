@@ -25,8 +25,10 @@ Class of Node is Bar{
 	Function is onRightClick: local Function(Int is _x, Int is _y){};
 
 	local Array of Node is leftWidgets: Array();
+	local Array of Node is centerWidgets: Array();
 	local Array of Node is rightWidgets: Array();
 	local Flex is leftRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
+	local Flex is centerRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
 	local Flex is rightRow: (axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 6.0);
 
 	## Initializes a new [Bar] instance with [leftText], [centerText], [rightText], [leftWidgets].
@@ -35,6 +37,7 @@ Class of Node is Bar{
 		String is centerText: '',
 		String is rightText: '',
 		Array of Node is leftWidgets: Array(),
+		Array of Node is centerWidgets: Array(),
 		Array of Node is rightWidgets: Array(),
 		Boolean is drawTopBorder: false,
 		Boolean is drawBottomBorder: true,
@@ -51,8 +54,10 @@ Class of Node is Bar{
 		:rightInteractive: rightInteractive;
 		:onRightClick: onRightClick;
 		:leftWidgets: leftWidgets;
+		:centerWidgets: centerWidgets;
 		:rightWidgets: rightWidgets;
 		leftRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
+		centerRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
 		rightRow: Flex(axis: Axis:HORIZONTAL, crossAlign: Align:CENTER, gapPt: 4.0);
 
 		local Int is i: 0;
@@ -60,12 +65,18 @@ Class of Node is Bar{
 			leftRow:addChild(child: leftWidgets:get(index: i));
 			i: i + 1;
 		}
+		local Int is ci: 0;
+		while { ci < centerWidgets:length() } {
+			centerRow:addChild(child: centerWidgets:get(index: ci));
+			ci: ci + 1;
+		}
 		local Int is j: 0;
 		while { j < rightWidgets:length() } {
 			rightRow:addChild(child: rightWidgets:get(index: j));
 			j: j + 1;
 		}
 		addChild(child: leftRow);
+		addChild(child: centerRow);
 		addChild(child: rightRow);
 	}
 
@@ -90,13 +101,15 @@ Class of Node is Bar{
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Int is padY: px(pt: (if({ compact }, { activeTheme:sizes:compactControlPaddingPt }, { activeTheme:sizes:controlPaddingPt })) * uiSf);
 		local Size is lsz: leftRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
+		local Size is csz: centerRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
 		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: c:maxW, minH: 0, maxH: c:maxH));
 		local Int is maxH: barH();
 		if { lsz:height + (padY * 2) > maxH } then { maxH: lsz:height + (padY * 2); }
+		if { csz:height + (padY * 2) > maxH } then { maxH: csz:height + (padY * 2); }
 		if { rsz:height + (padY * 2) > maxH } then { maxH: rsz:height + (padY * 2); }
 
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
-		local Int is minW: lsz:width + rsz:width + (padX * 2);
+		local Int is minW: lsz:width + csz:width + rsz:width + (padX * 2);
 		if { leftText != '' } then { minW: minW + DrawContext:measureWidth(text: leftText, pixelHeight: ph) + padX; }
 		if { centerText != '' } then { minW: minW + DrawContext:measureWidth(text: centerText, pixelHeight: ph) + padX; }
 		if { rightText != '' } then { minW: minW + DrawContext:measureWidth(text: rightText, pixelHeight: ph) + padX; }
@@ -109,10 +122,13 @@ Class of Node is Bar{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Size is lsz: leftRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Size is csz: centerRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
 		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
 		local Int is ly: bounds:y + ((bounds:height - lsz:height) / 2);
+		local Int is cy: bounds:y + ((bounds:height - csz:height) / 2);
 		local Int is ry: bounds:y + ((bounds:height - rsz:height) / 2);
 		leftRow:arrange(bounds: Rect(x: bounds:x + padX, y: ly, width: lsz:width, height: lsz:height));
+		centerRow:arrange(bounds: Rect(x: bounds:x + ((bounds:width - csz:width) / 2), y: cy, width: csz:width, height: csz:height));
 		rightRow:arrange(bounds: Rect(x: bounds:x + bounds:width - padX - rsz:width, y: ry, width: rsz:width, height: rsz:height));
 	}
 

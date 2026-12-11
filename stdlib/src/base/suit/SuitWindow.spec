@@ -182,6 +182,9 @@ Class is SuitWindow{
 	## Executes maximize.
 	Function is maximize(){ native:maximize(); }
 
+	## Begins an interactive window move on the current pointer press.
+	Function is startMove(){ native:startMove(); }
+
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
 	held Function of Boolean is osMenuBarSupported(){ return Window:osMenuBarSupported(); }
 

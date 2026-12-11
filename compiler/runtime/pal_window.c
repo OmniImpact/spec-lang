@@ -364,6 +364,7 @@ static void (*_libdecor_frame_set_app_id)(struct libdecor_frame*, const char*) =
 static void (*_libdecor_frame_set_visibility)(struct libdecor_frame*, bool) = NULL;
 static void (*_libdecor_frame_map)(struct libdecor_frame*) = NULL;
 static void (*_libdecor_frame_commit)(struct libdecor_frame*, struct libdecor_state*, struct libdecor_configuration*) = NULL;
+static void (*_libdecor_frame_move)(struct libdecor_frame*, struct wl_seat*, uint32_t) = NULL;
 static int (*_libdecor_dispatch)(struct libdecor*, int) = NULL;
 static struct libdecor_state* (*_libdecor_state_new)(int, int) = NULL;
 static void (*_libdecor_state_free)(struct libdecor_state*) = NULL;
@@ -458,6 +459,7 @@ static bool _spec_win_init_libdecor(void) {
     _libdecor_frame_set_visibility = dlsym(_spec_decor_so, "libdecor_frame_set_visibility");
     _libdecor_frame_map = dlsym(_spec_decor_so, "libdecor_frame_map");
     _libdecor_frame_commit = dlsym(_spec_decor_so, "libdecor_frame_commit");
+    _libdecor_frame_move = dlsym(_spec_decor_so, "libdecor_frame_move");
     _libdecor_dispatch = dlsym(_spec_decor_so, "libdecor_dispatch");
     _libdecor_state_new = dlsym(_spec_decor_so, "libdecor_state_new");
     _libdecor_state_free = dlsym(_spec_decor_so, "libdecor_state_free");
@@ -2566,6 +2568,22 @@ long long spec_pal_window_maximize(long long handle) {
     return 0;
 }
 
+long long spec_pal_window_start_move(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w || !w->seat || !w->last_input_serial) return 0;
+    if (w->use_xdg && w->xdg_toplevel) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->xdg_toplevel, 5 /* MOVE */, NULL, 1, 0, w->seat, w->last_input_serial);
+        _wl_display_flush(w->display);
+        return 1;
+    }
+    if (w->frame && _libdecor_frame_move) {
+        _libdecor_frame_move(w->frame, w->seat, w->last_input_serial);
+        _wl_display_flush(w->display);
+        return 1;
+    }
+    return 0;
+}
+
 long long spec_pal_window_supports_os_menu_bar(void) { return 0; }
 long long spec_pal_window_menu_begin(long long app_title_cstr) { (void)app_title_cstr; return 0; }
 long long spec_pal_window_menu_add_menu(long long title_cstr) { (void)title_cstr; return 0; }
@@ -3551,6 +3569,14 @@ long long spec_pal_window_maximize(long long handle) {
         w->width = (int)(cr.right - cr.left);
         w->height = (int)(cr.bottom - cr.top);
     }
+    return 1;
+}
+
+long long spec_pal_window_start_move(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w || !w->hwnd) return 0;
+    ReleaseCapture();
+    SendMessageW(w->hwnd, WM_NCLBUTTONDOWN, HTCAPTION, 0);
     return 1;
 }
 
@@ -4615,6 +4641,11 @@ long long spec_pal_window_maximize(long long handle) {
     return 1;
 }
 
+long long spec_pal_window_start_move(long long handle) {
+    (void)handle;
+    return 0;
+}
+
 #define SPEC_MAC_MENU_QUEUE_CAP 64
 #define SPEC_MAC_MAX_MENU_HANDLES 128
 #define SPEC_MAC_MAX_MENU_ITEMS 512
@@ -4985,6 +5016,7 @@ long long spec_pal_window_screen_height(long long handle) { (void)handle; return
 long long spec_pal_window_set_size(long long handle, long long width, long long height) { (void)handle; (void)width; (void)height; return 0; }
 long long spec_pal_window_center(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_maximize(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_start_move(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_supports_os_menu_bar(void) { return 0; }
 long long spec_pal_window_menu_begin(long long app_title_cstr) { (void)app_title_cstr; return 0; }
 long long spec_pal_window_menu_add_menu(long long title_cstr) { (void)title_cstr; return 0; }

@@ -571,8 +571,9 @@ Class is IrExprLowerer{
 		local String is dst: b:nextTmp();
 		local SemType is lSem: left:getSemType();
 		local SemType is rSem: right:getSemType();
-		if { op == '==' || op == '!=' || op == '<' || op == '<=' || op == '>' || op == '>=' } then {
-			return lowerCompareExpr(op: op, l: l, r: r, dst: dst, lSem: lSem, rSem: rSem);
+		if { op == '==' || op == '!=' || op == 'is' || op == '<' || op == '<=' || op == '>' || op == '>=' } then {
+			local String is cmpOpName: if({ op == 'is' }, { '==' }, { op });
+			return lowerCompareExpr(op: cmpOpName, l: l, r: r, dst: dst, lSem: lSem, rSem: rSem);
 		}
 		local SemType is eSem: expr:getSemType();
 		local IrType is ty: b:irTypeForSem(st: eSem);

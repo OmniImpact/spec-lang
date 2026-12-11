@@ -85,7 +85,7 @@ Class of Node is Grid{
 				colWidths:add(item: 0);
 				ci: ci + 1;
 			}
-			local Constraints is freeC: (minW: 0, maxW: inner:maxW, minH: 0, maxH: inner:maxH);
+			local Constraints is freeC: (minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: inner:maxH);
 			local Int is rows: (count + cols - 1) / cols;
 			local Int is totalH: 0;
 			local Int is r: 0;
@@ -188,6 +188,20 @@ Class of Node is Grid{
 			local Array of Int is colWidths: if({ cachedColWidths:length() == cols }, { cachedColWidths }, {
 				computeColWidthsFromDesired(vis: vis, cols: cols)
 			});
+			local Int is sumW: cg * (cols - 1);
+			local Int is si: 0;
+			while { si < cols } {
+				sumW: sumW + colWidths:get(index: si);
+				si: si + 1;
+			}
+			if { sumW < inner:width && cols > 0 } then {
+				local Int is lastIdx: cols - 1;
+				colWidths:set(index: lastIdx, item: colWidths:get(index: lastIdx) + (inner:width - sumW));
+			} else if { sumW > inner:width && cols > 0 } then {
+				local Int is lastIdx: cols - 1;
+				local Int is shrunk: colWidths:get(index: lastIdx) - (sumW - inner:width);
+				colWidths:set(index: lastIdx, item: if({ shrunk > 24 }, { shrunk }, { 24 }));
+			}
 			local Array of Int is colX: Array();
 			local Int is curX: 0;
 			local Int is ci: 0;

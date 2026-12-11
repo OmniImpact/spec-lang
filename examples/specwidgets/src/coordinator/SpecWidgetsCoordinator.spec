@@ -1,0 +1,1336 @@
+#! Package specwidgets:coordinator
+#! Root CIMV Coordinator for the Spectacular Widgets editor application.
+
+## Orchestrates document state, selection, canvas zoom/drag, inspector mutations, file I/O, and Run mode.
+Class of
+	ISpecWidgetsCoordinator,
+	IWelcomeCoordinator,
+	IItemListCoordinator,
+	ICanvasCoordinator,
+	IInspectorCoordinator
+is SpecWidgetsCoordinator{
+	replace [String] is namespace: ['specwidgets', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'math', as Math()],
+		['base', 'struct', Array],
+		['base', 'fabric', [Color, StrokeStyle]],
+		['base', 'suit', 'layout', Align],
+		['base', 'wardrobe', TextAlign],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'scrap', [MenuContext, MenuEntry, MenuEntryKind]],
+		['specwidgets', 'model', [CanvasHandleKind, ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetItemKind, WidgetJsonCodec]],
+		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
+		['specwidgets', 'coordinator', [AboutCoordinator, FileDialogCoordinator, InspectorEmitters]],
+		['specwidgets', 'coordinator', 'interfaces', [
+			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, IInspectorCoordinator,
+			IItemListCoordinator, IRecentStore, IRunnerHost, ISpecWidgetsCoordinator,
+			IWelcomeCoordinator, IWidgetFileStore
+		]]
+	];
+
+	IWidgetFileStore is fileStore;
+	IRecentStore is recentStore;
+	IRunnerHost is runnerHost;
+
+	local FileDialogCoordinator is fileDlg: ();
+	local AboutCoordinator is aboutDlg: ();
+	local InspectorEmitters is insp: ();
+
+	local WidgetDoc is doc: ();
+	local String is activeFilePath: '';
+	local Int is selItemIdx: -1;
+	local Int is selPlacementIdx: 0;
+	local Array of Int is multiSelIndices: Array();
+	local Float is zoom: SpecWidgetsConsts:ZOOM_DEFAULT;
+	local CanvasHandleKind is activeHandle: CanvasHandleKind:NONE;
+	local Float is dragOffsetX: 0.0;
+	local Float is dragOffsetY: 0.0;
+	local Float is dragAnchorX: 0.0;
+	local Float is dragAnchorY: 0.0;
+	local Array of WidgetItem is clipboardItemSlot: Array();
+	local Array of String is recentList: Array();
+	local Array of String is undoStack: Array();
+	local Array of String is redoStack: Array();
+	local Boolean is dirtyFlag: false;
+
+	local BoolEmitter is welcomeVisibleEm: (initial: true);
+	local BoolEmitter is editorVisibleEm: (initial: false);
+	local StringListEmitter is recentFilesEm: ();
+	local BoolEmitter is recentEmptyEm: (initial: true);
+	local Array of BoolEmitter is recentSlotVisEms: Array();
+	local Array of TextEmitter is recentSlotLabelEms: Array();
+	local StringListEmitter is itemLabelsEm: ();
+	local IntEmitter is selectedRowEm: (initial: 0);
+	local IntEmitter is canvasRevEm: (initial: 1);
+	local TextEmitter is zoomLabelEm: (initial: '100%');
+	local TextEmitter is runBtnLabelEm: (initial: SpecWidgetsStrings:BTN_RUN);
+	local TextEmitter is statusTextEm: (initial: SpecWidgetsStrings:UNTITLED_NAME);
+	local TextEmitter is windowTitleEm: (initial: SpecWidgetsStrings:APP_TITLE);
+
+	Function is onRequestExit: local Function(){};
+
+	replace Function is init(IWidgetFileStore is fileStore, IRecentStore is recentStore, IRunnerHost is runnerHost){
+		:fileStore: fileStore;
+		:recentStore: recentStore;
+		:runnerHost: runnerHost;
+		local Int is ri: 0;
+		while { ri < SpecWidgetsConsts:MAX_RECENT_FILES } {
+			recentSlotVisEms:add(item: BoolEmitter(initial: false));
+			recentSlotLabelEms:add(item: TextEmitter(initial: ''));
+			ri: ri + 1;
+		}
+		recentList: recentStore:loadRecent();
+		syncRecentEmitters();
+		refreshAll();
+	}
+
+	## Sub-coordinator accessors.
+	replace Function of IWelcomeCoordinator is welcome(){ return :; }
+	replace Function of IItemListCoordinator is itemList(){ return :; }
+	replace Function of ICanvasCoordinator is canvas(){ return :; }
+	replace Function of IInspectorCoordinator is inspector(){ return :; }
+	replace Function of IAboutCoordinator is about(){ return aboutDlg; }
+	replace Function of IFileDialogCoordinator is fileDialog(){ return fileDlg; }
+
+	## Shell emitters.
+	replace Function of BoolEmitter is isWelcomeVisible(){ return welcomeVisibleEm; }
+	replace Function of BoolEmitter is isEditorVisible(){ return editorVisibleEm; }
+	replace Function of StringListEmitter is recentFiles(){ return recentFilesEm; }
+	replace Function of BoolEmitter is isRecentEmpty(){ return recentEmptyEm; }
+	replace Function of BoolEmitter is recentSlotVisible(Int is index){
+		if { index < 0 || index >= recentSlotVisEms:length() } then { return BoolEmitter(initial: false); }
+		return recentSlotVisEms:get(index: index);
+	}
+	replace Function of TextEmitter is recentSlotLabel(Int is index){
+		if { index < 0 || index >= recentSlotLabelEms:length() } then { return TextEmitter(initial: ''); }
+		return recentSlotLabelEms:get(index: index);
+	}
+	replace Function of TextEmitter is windowTitle(){ return windowTitleEm; }
+	replace Function of TextEmitter is runButtonLabel(){ return runBtnLabelEm; }
+	replace Function of TextEmitter is statusText(){ return statusTextEm; }
+
+	replace Function of Array of MenuEntry is topMenuBarMenus(){
+		local Array of MenuEntry is recentChildren: Array();
+		local Int is ri: 0;
+		while { ri < recentList:length() } {
+			local Int is capIdx: ri;
+			recentChildren:add(item: MenuEntry(
+				label: recentList:get(index: ri),
+				onSelect: local Function(){ openRecentAt(index: capIdx); }
+			));
+			ri: ri + 1;
+		}
+		if { recentChildren:length() == 0 } then {
+			recentChildren:add(item: MenuEntry(label: SpecWidgetsStrings:RECENT_EMPTY, enabled: false));
+		}
+		local MenuEntry is fileMenu: (
+			label: SpecWidgetsStrings:MENU_FILE,
+			children: Array([
+				MenuEntry(label: SpecWidgetsStrings:ITEM_NEW, shortcut: 'Ctrl+N', onSelect: newWidget),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_OPEN, shortcut: 'Ctrl+O', onSelect: requestOpen),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_OPEN_RECENT, children: recentChildren),
+				MenuEntry(kind: MenuEntryKind:SEPARATOR),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_SAVE, shortcut: 'Ctrl+S', onSelect: saveWidget),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', onSelect: requestSaveAs),
+				MenuEntry(kind: MenuEntryKind:SEPARATOR),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_EXIT, onSelect: exitApp)
+			])
+		);
+		local MenuEntry is editMenu: (
+			label: SpecWidgetsStrings:MENU_EDIT,
+			children: Array([
+				MenuEntry(label: SpecWidgetsStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', onSelect: undo),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', onSelect: redo),
+				MenuEntry(kind: MenuEntryKind:SEPARATOR),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
+				MenuEntry(kind: MenuEntryKind:SEPARATOR),
+				MenuEntry(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
+			])
+		);
+		local MenuEntry is helpMenu: (
+			label: SpecWidgetsStrings:MENU_HELP,
+			children: Array([
+				MenuEntry(label: SpecWidgetsStrings:ITEM_ABOUT, onSelect: aboutDlg:open)
+			])
+		);
+		return Array([fileMenu, editMenu, helpMenu]);
+	}
+
+	## Welcome & File actions.
+	replace Function is newWidget(){
+		doc: WidgetDoc();
+		activeFilePath: '';
+		setSingleSelection(itemIdx: -1, placementIdx: 0);
+		zoom: SpecWidgetsConsts:ZOOM_DEFAULT;
+		undoStack: Array();
+		redoStack: Array();
+		dirtyFlag: false;
+		enterEditor();
+	}
+
+	replace Function is requestOpen(){
+		fileDlg:showOpen(onSelect: openPath);
+	}
+
+	replace Function is openRecentAt(Int is index){
+		if { index < 0 || index >= recentList:length() } then { return; }
+		openPath(path: recentList:get(index: index));
+	}
+
+	replace Function is removeRecentAt(Int is index){
+		if { index < 0 || index >= recentList:length() } then { return; }
+		recentList:removeAt(index: index);
+		recentStore:saveRecent(paths: recentList);
+		syncRecentEmitters();
+	}
+
+	Function is openPath(String is path){
+		if { path:length() == 0 } then { return; }
+		doc: fileStore:readDoc(path: path);
+		activeFilePath: path;
+		setSingleSelection(itemIdx: -1, placementIdx: 0);
+		undoStack: Array();
+		redoStack: Array();
+		dirtyFlag: false;
+		recordRecent(path: path);
+		enterEditor();
+	}
+
+	replace Function is saveWidget(){
+		if { activeFilePath:length() == 0 } then {
+			requestSaveAs();
+			return;
+		}
+		if { fileStore:writeDoc(path: activeFilePath, doc: doc) } then {
+			dirtyFlag: false;
+			recordRecent(path: activeFilePath);
+			updateWindowTitle();
+			updateStatusText();
+		}
+	}
+
+	replace Function is requestSaveAs(){
+		local String is suggested: if({ activeFilePath:length() > 0 }, { activeFilePath }, { SpecWidgetsStrings:UNTITLED_NAME });
+		fileDlg:showSave(suggestedName: suggested, onSelect: saveAsPath);
+	}
+
+	Function is saveAsPath(String is path){
+		if { path:length() == 0 } then { return; }
+		local String is finalPath: if({ path:endsWith(suffix: '.json') }, { path }, { path . '.json' });
+		activeFilePath: finalPath;
+		saveWidget();
+	}
+
+	replace Function is exitApp(){
+		runnerHost:stopRun();
+		onRequestExit();
+	}
+
+	## Edit menu intents.
+	replace Function is undo(){
+		if { undoStack:length() == 0 } then { return; }
+		redoStack:add(item: WidgetJsonCodec():encodeDoc(doc: doc));
+		local String is prevJson: undoStack:pop(default: '');
+		doc: WidgetJsonCodec():decodeDoc(jsonText: prevJson);
+		local Int is nextSel: if({ selItemIdx >= doc:items:length() }, { doc:items:length() - 1 }, { selItemIdx });
+		setSingleSelection(itemIdx: nextSel, placementIdx: 0);
+		dirtyFlag: true;
+		updateWindowTitle();
+		updateStatusText();
+		refreshAll();
+		runnerHost:syncDoc(doc: doc);
+	}
+
+	replace Function is redo(){
+		if { redoStack:length() == 0 } then { return; }
+		undoStack:add(item: WidgetJsonCodec():encodeDoc(doc: doc));
+		local String is nextJson: redoStack:pop(default: '');
+		doc: WidgetJsonCodec():decodeDoc(jsonText: nextJson);
+		local Int is nextSel: if({ selItemIdx >= doc:items:length() }, { doc:items:length() - 1 }, { selItemIdx });
+		setSingleSelection(itemIdx: nextSel, placementIdx: 0);
+		dirtyFlag: true;
+		updateWindowTitle();
+		updateStatusText();
+		refreshAll();
+		runnerHost:syncDoc(doc: doc);
+	}
+
+	replace Function is copySelected(){
+		if { selItemIdx < 0 || selItemIdx >= doc:items:length() } then { return; }
+		clipboardItemSlot:clear();
+		clipboardItemSlot:add(item: doc:items:get(index: selItemIdx):clone(newId: 0));
+		statusTextEm:emit(value: 'Copied item');
+	}
+
+	replace Function is pasteItem(){
+		if { clipboardItemSlot:length() == 0 } then { return; }
+		pushUndoSnapshot();
+		local WidgetItem is cloned: clipboardItemSlot:get(index: 0):clone(newId: doc:allocateId());
+		cloned:name: "{{cloned:name}} Copy";
+		cloned:placements:each(action: local Function(ItemPlacement is p){
+			p:x: p:x + 16.0;
+			p:y: p:y + 16.0;
+		});
+		doc:items:add(item: cloned);
+		setSingleSelection(itemIdx: doc:items:length() - 1, placementIdx: 0);
+		notifyDocMutated();
+	}
+
+	replace Function is duplicateSelected(){
+		if { selItemIdx < 0 || selItemIdx >= doc:items:length() } then { return; }
+		pushUndoSnapshot();
+		local Int is nextP: doc:duplicatePlacement(itemIndex: selItemIdx);
+		if { nextP >= 0 } then {
+			selPlacementIdx: nextP;
+			notifyDocMutated();
+		}
+	}
+
+	replace Function is deleteSelected(){
+		if { !hasSelectedItem() && multiSelIndices:length() == 0 } then { return; }
+		pushUndoSnapshot();
+		if { multiSelIndices:length() > 1 } then {
+			local Int is i: doc:items:length() - 1;
+			while { i >= 0 } {
+				if { isMultiSelected(itemIdx: i) } then {
+					doc:removeItemAt(itemIndex: i);
+				}
+				i: i - 1;
+			}
+			local Int is nextIdx: if({ doc:items:length() > 0 }, { 0 }, { -1 });
+			setSingleSelection(itemIdx: nextIdx, placementIdx: 0);
+			notifyDocMutated();
+			return;
+		}
+		if { doc:removeItemAt(itemIndex: selItemIdx) } then {
+			local Int is nextIdx: selItemIdx;
+			if { nextIdx >= doc:items:length() } then {
+				nextIdx: doc:items:length() - 1;
+			}
+			setSingleSelection(itemIdx: nextIdx, placementIdx: 0);
+			notifyDocMutated();
+		}
+	}
+
+	## Run mode.
+	replace Function is toggleRun(){
+		if { runnerHost:isRunActive() } then {
+			runnerHost:stopRun();
+			runBtnLabelEm:emit(value: SpecWidgetsStrings:BTN_RUN);
+			return;
+		}
+		if { runnerHost:startRun(doc: doc) } then {
+			runBtnLabelEm:emit(value: SpecWidgetsStrings:BTN_CLOSE_RUN);
+		}
+	}
+
+	replace Function is pollRunState(){
+		if { !runnerHost:isRunActive() && runBtnLabelEm:current() != SpecWidgetsStrings:BTN_RUN } then {
+			runBtnLabelEm:emit(value: SpecWidgetsStrings:BTN_RUN);
+		}
+	}
+
+	## IItemListCoordinator.
+	replace Function of StringListEmitter is itemLabels(){ return itemLabelsEm; }
+	replace Function of IntEmitter is selectedRowIndex(){ return selectedRowEm; }
+
+	replace Function is selectRow(Int is idx){
+		if { idx <= 0 } then {
+			setSingleSelection(itemIdx: -1, placementIdx: 0);
+		} else {
+			local Int is itemIdx: idx - 1;
+			if { itemIdx < doc:items:length() } then {
+				setSingleSelection(itemIdx: itemIdx, placementIdx: 0);
+			}
+		}
+		refreshSelection();
+	}
+
+	replace Function is onItemRightClick(Int is idx, Int is x, Int is y){
+		selectRow(idx: idx);
+		if { idx <= 0 } then { return; }
+		MenuContext:openShared(x: x, y: y, items: Array([
+			MenuEntry(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
+			MenuEntry(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
+			MenuEntry(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
+			MenuEntry(kind: MenuEntryKind:SEPARATOR),
+			MenuEntry(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
+		]));
+	}
+
+	replace Function is reorderRow(Int is fromIdx, Int is toIdx){
+		if { fromIdx <= 0 || toIdx <= 0 || fromIdx == toIdx } then {
+			rebuildItemLabels();
+			return;
+		}
+		local Int is fromItem: fromIdx - 1;
+		local Int is toItem: toIdx - 1;
+		if { fromItem >= doc:items:length() || toItem >= doc:items:length() } then {
+			rebuildItemLabels();
+			return;
+		}
+		pushUndoSnapshot();
+		local WidgetItem is moved: doc:items:removeAt(index: fromItem, default: WidgetItem());
+		local Array of WidgetItem is next: Array();
+		local Int is i: 0;
+		while { i <= doc:items:length() } {
+			if { i == toItem } then { next:add(item: moved); }
+			if { i < doc:items:length() } then { next:add(item: doc:items:get(index: i)); }
+			i: i + 1;
+		}
+		doc:items: next;
+		setSingleSelection(itemIdx: toItem, placementIdx: 0);
+		notifyDocMutated();
+	}
+
+	replace Function is addSurface(){
+		pushUndoSnapshot();
+		setSingleSelection(itemIdx: doc:addSurface(), placementIdx: 0);
+		notifyDocMutated();
+	}
+
+	replace Function is addLine(){
+		pushUndoSnapshot();
+		setSingleSelection(itemIdx: doc:addLine(), placementIdx: 0);
+		notifyDocMutated();
+	}
+
+	replace Function is addText(){
+		pushUndoSnapshot();
+		setSingleSelection(itemIdx: doc:addText(), placementIdx: 0);
+		notifyDocMutated();
+	}
+
+	## ICanvasCoordinator.
+	replace Function of IntEmitter is canvasRevision(){ return canvasRevEm; }
+	replace Function of TextEmitter is zoomLabel(){ return zoomLabelEm; }
+	replace Function of Float is zoomFactor(){ return zoom; }
+	replace Function of WidgetDoc is currentDoc(){ return doc; }
+	replace Function of Int is selectedItemIndex(){ return selItemIdx; }
+	replace Function of Int is selectedPlacementIndex(){ return selPlacementIdx; }
+	replace Function of Array of Int is selectedItemIndices(){ return multiSelIndices; }
+
+	replace Function is zoomIn(){
+		zoom: min(a: SpecWidgetsConsts:ZOOM_MAX, b: zoom + SpecWidgetsConsts:ZOOM_STEP);
+		refreshCanvasAndZoom();
+	}
+
+	replace Function is zoomOut(){
+		zoom: max(a: SpecWidgetsConsts:ZOOM_MIN, b: zoom - SpecWidgetsConsts:ZOOM_STEP);
+		refreshCanvasAndZoom();
+	}
+
+	replace Function is beginCanvasDrag(Float is wx, Float is wy, Float is handleTolPt, Boolean is shiftHeld: false){
+		if { !shiftHeld && hasSelectedItem() && multiSelIndices:length() <= 1 } then {
+			local CanvasHandleKind is h: doc:hitTestHandle(
+				itemIndex: selItemIdx,
+				placementIndex: selPlacementIdx,
+				wx: wx,
+				wy: wy,
+				tolPt: handleTolPt
+			);
+			if { h != CanvasHandleKind:NONE } then {
+				pushUndoSnapshot();
+				local WidgetItem is it: doc:items:get(index: selItemIdx);
+				local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+				activeHandle: h;
+				dragAnchorX: if({ it:kind == WidgetItemKind:LINE }, { it:endX }, { p:x + it:width });
+				dragAnchorY: if({ it:kind == WidgetItemKind:LINE }, { it:endY }, { p:y + it:height });
+				return;
+			}
+		}
+
+		local [Int] is hit: doc:hitTest(wx: wx, wy: wy);
+		local Int is hitItem: hit:get(index: 0, default: -1);
+		local Int is hitLoc: hit:get(index: 1, default: 0);
+		local Int is useLoc: if({ hitLoc >= 0 }, { hitLoc }, { 0 });
+
+		if { shiftHeld } then {
+			if { hitItem >= 0 } then {
+				toggleMultiSelection(itemIdx: hitItem, placementIdx: useLoc);
+				refreshSelection();
+			}
+			activeHandle: CanvasHandleKind:NONE;
+			return;
+		}
+
+		if { hitItem >= 0 && isMultiSelected(itemIdx: hitItem) && multiSelIndices:length() > 1 } then {
+			selItemIdx: hitItem;
+			selPlacementIdx: useLoc;
+		} else {
+			setSingleSelection(itemIdx: hitItem, placementIdx: useLoc);
+		}
+		if { hasSelectedItem() } then {
+			pushUndoSnapshot();
+			local WidgetItem is it: doc:items:get(index: selItemIdx);
+			local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+			activeHandle: CanvasHandleKind:MOVE;
+			dragOffsetX: wx - p:x;
+			dragOffsetY: wy - p:y;
+		} else {
+			activeHandle: CanvasHandleKind:NONE;
+		}
+		refreshSelection();
+	}
+
+	replace Function is dragCanvasTo(Float is wx, Float is wy){
+		if { activeHandle == CanvasHandleKind:NONE || !hasSelectedItem() } then { return; }
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx < 0 || selPlacementIdx >= it:placements:length() } then { return; }
+		local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+		local Float is sx: doc:snapCoord(coord: wx);
+		local Float is sy: doc:snapCoord(coord: wy);
+
+		match activeHandle when [
+			CanvasHandleKind:MOVE: {
+				local Float is nextX: doc:snapCoord(coord: wx - dragOffsetX);
+				local Float is nextY: doc:snapCoord(coord: wy - dragOffsetY);
+				local Float is dx: nextX - p:x;
+				local Float is dy: nextY - p:y;
+				p:x: nextX;
+				p:y: nextY;
+				if { it:kind == WidgetItemKind:LINE } then {
+					it:endX: it:endX + dx;
+					it:endY: it:endY + dy;
+				}
+				if { multiSelIndices:length() > 1 && (dx != 0.0 || dy != 0.0) } then {
+					multiSelIndices:each(action: local Function(Int is midx){
+						if { midx != selItemIdx && midx >= 0 && midx < doc:items:length() } then {
+							local WidgetItem is mit: doc:items:get(index: midx);
+							if { mit:placements:length() > 0 } then {
+								local ItemPlacement is mp: mit:placements:get(index: 0);
+								mp:x: mp:x + dx;
+								mp:y: mp:y + dy;
+								if { mit:kind == WidgetItemKind:LINE } then {
+									mit:endX: mit:endX + dx;
+									mit:endY: mit:endY + dy;
+								}
+							}
+						}
+					});
+				}
+			},
+			CanvasHandleKind:SURF_SE: {
+				it:width: max(a: 8.0, b: sx - p:x);
+				it:height: max(a: 8.0, b: sy - p:y);
+			},
+			CanvasHandleKind:SURF_NW: {
+				local Float is nx: min(a: sx, b: dragAnchorX - 8.0);
+				local Float is ny: min(a: sy, b: dragAnchorY - 8.0);
+				p:x: nx;
+				p:y: ny;
+				it:width: dragAnchorX - nx;
+				it:height: dragAnchorY - ny;
+			},
+			CanvasHandleKind:SURF_NE: {
+				local Float is ny: min(a: sy, b: dragAnchorY - 8.0);
+				p:y: ny;
+				it:width: max(a: 8.0, b: sx - p:x);
+				it:height: dragAnchorY - ny;
+			},
+			CanvasHandleKind:SURF_SW: {
+				local Float is nx: min(a: sx, b: dragAnchorX - 8.0);
+				p:x: nx;
+				it:width: dragAnchorX - nx;
+				it:height: max(a: 8.0, b: sy - p:y);
+			},
+			CanvasHandleKind:LINE_START: {
+				p:x: sx;
+				p:y: sy;
+			},
+			CanvasHandleKind:LINE_END: {
+				it:endX: sx;
+				it:endY: sy;
+			},
+			CanvasHandleKind:TEXT_SIZE: {
+				it:fontSize: max(a: 8.0, b: min(a: 256.0, b: (wy - p:y) / 1.3));
+			},
+			else: {}
+		]
+		notifyDocMutated();
+	}
+
+	replace Function is endCanvasDrag(){
+		activeHandle: CanvasHandleKind:NONE;
+	}
+
+	replace Function is nudgeSelected(Float is dirX, Float is dirY){
+		if { !hasSelectedItem() } then { return; }
+		local Float is step: if({ doc:snapEnabled && doc:gridSizePt > 0 }, { doc:gridSizePt as Float }, { 1.0 });
+		local Float is dx: dirX * step;
+		local Float is dy: dirY * step;
+		pushUndoSnapshot();
+		if { multiSelIndices:length() > 1 } then {
+			multiSelIndices:each(action: local Function(Int is midx){
+				if { midx >= 0 && midx < doc:items:length() } then {
+					local WidgetItem is mit: doc:items:get(index: midx);
+					if { mit:placements:length() > 0 } then {
+						local Int is pi: if({ midx == selItemIdx && selPlacementIdx >= 0 && selPlacementIdx < mit:placements:length() }, { selPlacementIdx }, { 0 });
+						local ItemPlacement is mp: mit:placements:get(index: pi);
+						mp:x: mp:x + dx;
+						mp:y: mp:y + dy;
+						if { mit:kind == WidgetItemKind:LINE } then {
+							mit:endX: mit:endX + dx;
+							mit:endY: mit:endY + dy;
+						}
+					}
+				}
+			});
+			notifyDocMutated();
+			return;
+		}
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx < 0 || selPlacementIdx >= it:placements:length() } then { return; }
+		local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+		p:x: p:x + dx;
+		p:y: p:y + dy;
+		if { it:kind == WidgetItemKind:LINE } then {
+			it:endX: it:endX + dx;
+			it:endY: it:endY + dy;
+		}
+		notifyDocMutated();
+	}
+
+	local Function is setSingleSelection(Int is itemIdx, Int is placementIdx){
+		selItemIdx: itemIdx;
+		selPlacementIdx: placementIdx;
+		multiSelIndices: Array();
+		if { itemIdx >= 0 } then {
+			multiSelIndices:add(item: itemIdx);
+		}
+	}
+
+	local Function of Boolean is isMultiSelected(Int is itemIdx){
+		local Int is i: 0;
+		while { i < multiSelIndices:length() } {
+			if { multiSelIndices:get(index: i) == itemIdx } then { return true; }
+			i: i + 1;
+		}
+		return false;
+	}
+
+	local Function is toggleMultiSelection(Int is itemIdx, Int is placementIdx){
+		local Array of Int is next: Array();
+		local Boolean is removed: false;
+		local Int is i: 0;
+		while { i < multiSelIndices:length() } {
+			local Int is cur: multiSelIndices:get(index: i);
+			if { cur == itemIdx } then {
+				removed: true;
+			} else {
+				next:add(item: cur);
+			}
+			i: i + 1;
+		}
+		if { !removed } then {
+			next:add(item: itemIdx);
+			selItemIdx: itemIdx;
+			selPlacementIdx: placementIdx;
+		} else {
+			if { next:length() > 0 } then {
+				selItemIdx: next:get(index: next:length() - 1);
+				selPlacementIdx: 0;
+			} else {
+				selItemIdx: -1;
+				selPlacementIdx: 0;
+			}
+		}
+		multiSelIndices: next;
+	}
+
+	## IInspectorCoordinator emitters.
+	replace Function of BoolEmitter is showWidgetProps(){ return insp:showWidgetProps; }
+	replace Function of BoolEmitter is showItemProps(){ return insp:showItemProps; }
+	replace Function of BoolEmitter is showSurfaceProps(){ return insp:showSurfaceProps; }
+	replace Function of BoolEmitter is showGradientProps(){ return insp:showGradientProps; }
+	replace Function of BoolEmitter is showLineProps(){ return insp:showLineProps; }
+	replace Function of BoolEmitter is showTextProps(){ return insp:showTextProps; }
+	replace Function of BoolEmitter is showControlKeyProp(){ return insp:showControlKeyProp; }
+	replace Function of TextEmitter is docWidgetName(){ return insp:docWidgetName; }
+	replace Function of FloatEmitter is docWidthPt(){ return insp:docWidthPt; }
+	replace Function of FloatEmitter is docHeightPt(){ return insp:docHeightPt; }
+	replace Function of FloatEmitter is docGridSizePt(){ return insp:docGridSizePt; }
+	replace Function of BoolEmitter is docSnapEnabled(){ return insp:docSnapEnabled; }
+	replace Function of BoolEmitter is docShowGrid(){ return insp:docShowGrid; }
+	replace Function of TextEmitter is itemName(){ return insp:itemName; }
+	replace Function of TextEmitter is placementSummary(){ return insp:placementSummary; }
+	replace Function of FloatEmitter is placementX(){ return insp:placementX; }
+	replace Function of FloatEmitter is placementY(){ return insp:placementY; }
+	replace Function of FloatEmitter is surfWidth(){ return insp:surfWidth; }
+	replace Function of FloatEmitter is surfHeight(){ return insp:surfHeight; }
+	replace Function of FloatEmitter is surfRadius(){ return insp:surfRadius; }
+	replace Function of IntEmitter is surfFillKindIdx(){ return insp:surfFillKindIdx; }
+	replace Function of IntEmitter is surfFillColor(){ return insp:surfFillColor; }
+	replace Function of IntEmitter is surfGradColorB(){ return insp:surfGradColorB; }
+	replace Function of FloatEmitter is surfGradAngle(){ return insp:surfGradAngle; }
+	replace Function of TextEmitter is surfGradAngleText(){ return insp:surfGradAngleText; }
+	replace Function of FloatEmitter is surfGradBlend(){ return insp:surfGradBlend; }
+	replace Function of TextEmitter is surfGradBlendText(){ return insp:surfGradBlendText; }
+	replace Function of BoolEmitter is surfGradReflected(){ return insp:surfGradReflected; }
+	replace Function of IntEmitter is surfBorderColor(){ return insp:surfBorderColor; }
+	replace Function of FloatEmitter is surfBorderWidth(){ return insp:surfBorderWidth; }
+	replace Function of IntEmitter is surfBorderStyleIdx(){ return insp:surfBorderStyleIdx; }
+	replace Function of FloatEmitter is surfShadowX(){ return insp:surfShadowX; }
+	replace Function of FloatEmitter is surfShadowY(){ return insp:surfShadowY; }
+	replace Function of FloatEmitter is surfShadowBlur(){ return insp:surfShadowBlur; }
+	replace Function of FloatEmitter is surfShadowSpread(){ return insp:surfShadowSpread; }
+	replace Function of IntEmitter is surfShadowColor(){ return insp:surfShadowColor; }
+	replace Function of FloatEmitter is lineDx(){ return insp:lineDx; }
+	replace Function of FloatEmitter is lineDy(){ return insp:lineDy; }
+	replace Function of IntEmitter is lineColor(){ return insp:lineColor; }
+	replace Function of FloatEmitter is lineThickness(){ return insp:lineThickness; }
+	replace Function of IntEmitter is lineStyleIdx(){ return insp:lineStyleIdx; }
+	replace Function of TextEmitter is textContent(){ return insp:textContent; }
+	replace Function of FloatEmitter is textWidth(){ return insp:textWidth; }
+	replace Function of FloatEmitter is textHeight(){ return insp:textHeight; }
+	replace Function of FloatEmitter is textFontSize(){ return insp:textFontSize; }
+	replace Function of IntEmitter is textColor(){ return insp:textColor; }
+	replace Function of BoolEmitter is textBold(){ return insp:textBold; }
+	replace Function of IntEmitter is textHAlignIdx(){ return insp:textHAlignIdx; }
+	replace Function of IntEmitter is textVAlignIdx(){ return insp:textVAlignIdx; }
+	replace Function of BoolEmitter is textWrap(){ return insp:textWrap; }
+	replace Function of BoolEmitter is textControllable(){ return insp:textControllable; }
+	replace Function of TextEmitter is textControlKey(){ return insp:textControlKey; }
+	replace Function of TextEmitter is textPrefix(){ return insp:textPrefix; }
+	replace Function of BoolEmitter is textPrefixBold(){ return insp:textPrefixBold; }
+	replace Function of TextEmitter is textSuffix(){ return insp:textSuffix; }
+	replace Function of BoolEmitter is textSuffixBold(){ return insp:textSuffixBold; }
+	replace Function of FloatEmitter is textOutlinePx(){ return insp:textOutlinePx; }
+	replace Function of IntEmitter is textOutlineColor(){ return insp:textOutlineColor; }
+	replace Function of FloatEmitter is textShadowX(){ return insp:textShadowX; }
+	replace Function of FloatEmitter is textShadowY(){ return insp:textShadowY; }
+	replace Function of FloatEmitter is textShadowBlur(){ return insp:textShadowBlur; }
+	replace Function of IntEmitter is textShadowColor(){ return insp:textShadowColor; }
+
+	## IInspectorCoordinator mutators.
+	replace Function is setDocWidgetName(String is v){
+		pushUndoSnapshot();
+		doc:widgetName: v;
+		dirtyFlag: true;
+		updateWindowTitle();
+		updateStatusText();
+		runnerHost:syncDoc(doc: doc);
+	}
+
+	replace Function is setDocWidth(Float is v){
+		doc:widthPt: max(a: 32.0, b: v) as Int;
+		notifyDocMutated();
+	}
+
+	replace Function is setDocHeight(Float is v){
+		doc:heightPt: max(a: 32.0, b: v) as Int;
+		notifyDocMutated();
+	}
+
+	replace Function is setDocGridSize(Float is v){
+		doc:gridSizePt: max(a: 2.0, b: v) as Int;
+		notifyDocMutated();
+	}
+
+	replace Function is setDocSnap(Boolean is v){
+		doc:snapEnabled: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setDocShowGrid(Boolean is v){
+		doc:showGrid: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setItemName(String is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):name: v;
+		rebuildItemLabels();
+		runnerHost:syncDoc(doc: doc);
+	}
+
+	replace Function is setPlacementX(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx >= 0 && selPlacementIdx < it:placements:length() } then {
+			it:placements:get(index: selPlacementIdx):x: v;
+			notifyDocMutated();
+		}
+	}
+
+	replace Function is setPlacementY(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx >= 0 && selPlacementIdx < it:placements:length() } then {
+			it:placements:get(index: selPlacementIdx):y: v;
+			notifyDocMutated();
+		}
+	}
+
+	replace Function is prevPlacement(){
+		if { !hasSelectedItem() } then { return; }
+		local Int is count: doc:items:get(index: selItemIdx):placements:length();
+		if { count <= 1 } then { return; }
+		selPlacementIdx: if({ selPlacementIdx > 0 }, { selPlacementIdx - 1 }, { count - 1 });
+		refreshSelection();
+	}
+
+	replace Function is nextPlacement(){
+		if { !hasSelectedItem() } then { return; }
+		local Int is count: doc:items:get(index: selItemIdx):placements:length();
+		if { count <= 1 } then { return; }
+		selPlacementIdx: (selPlacementIdx + 1) % count;
+		refreshSelection();
+	}
+
+	replace Function is removePlacement(){
+		if { !hasSelectedItem() } then { return; }
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { it:placements:length() <= 1 } then { return; }
+		it:placements:removeAt(index: selPlacementIdx, default: ItemPlacement());
+		if { selPlacementIdx >= it:placements:length() } then {
+			selPlacementIdx: it:placements:length() - 1;
+		}
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfWidth(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):width: max(a: 4.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfHeight(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):height: max(a: 4.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfRadius(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):cornerRadius: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfFillKindIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { idx == 1 } then {
+			it:fillKind: SurfaceFillKind:LINEAR;
+		} else if { idx == 2 } then {
+			it:fillKind: SurfaceFillKind:RADIAL;
+		} else {
+			it:fillKind: SurfaceFillKind:SOLID;
+		}
+		insp:showGradientProps:emit(value: it:fillKind != SurfaceFillKind:SOLID);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfFillColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):fillColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfGradColorB(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):gradientColorBArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfGradAngle(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):gradientAngleDeg: v;
+		insp:surfGradAngleText:emit(value: formatAngle(deg: v));
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfGradBlend(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		local Float is clamped: clamp01(val: v);
+		doc:items:get(index: selItemIdx):gradientBlendWidth: clamped;
+		insp:surfGradBlendText:emit(value: formatBlend(v: clamped));
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfGradReflected(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):gradientReflected: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfBorderColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):borderColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfBorderWidth(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):borderWidth: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfBorderStyleIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):borderStyle: idxToStrokeStyle(idx: idx);
+		notifyDocMutated();
+	}
+
+	local Function of StrokeStyle is idxToStrokeStyle(Int is idx){
+		local Array of StrokeStyle is styles: Array([
+			StrokeStyle:NONE,
+			StrokeStyle:SINGLE,
+			StrokeStyle:DOTTED,
+			StrokeStyle:DOUBLE,
+			StrokeStyle:BEVEL,
+			StrokeStyle:GROOVE,
+			StrokeStyle:INSET,
+			StrokeStyle:OUTSET
+		]);
+		return styles:get(index: idx, default: StrokeStyle:SINGLE);
+	}
+
+	replace Function is setSurfShadowX(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):shadowOffsetX: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfShadowY(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):shadowOffsetY: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfShadowBlur(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):shadowBlur: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfShadowSpread(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):shadowSpread: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setSurfShadowColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):shadowColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setLineDx(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):endX: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setLineDy(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):endY: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setLineColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):lineColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setLineThickness(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):lineThickness: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setLineStyleIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):lineStyle: idxToStrokeStyle(idx: idx);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextContent(String is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):text: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextWidth(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):width: max(a: 16.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextHeight(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):height: max(a: 16.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextFontSize(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):fontSize: max(a: 8.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setTextBold(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):bold: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextHAlignIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		local Array of TextAlign is vals: Array([TextAlign:LEFT, TextAlign:CENTER, TextAlign:RIGHT]);
+		doc:items:get(index: selItemIdx):textHAlign: vals:get(index: idx, default: TextAlign:LEFT);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextVAlignIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		local Array of Align is vals: Array([Align:START, Align:CENTER, Align:END]);
+		doc:items:get(index: selItemIdx):textVAlign: vals:get(index: idx, default: Align:START);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextWrap(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textWrap: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextControllable(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):controllable: v;
+		insp:showControlKeyProp:emit(value: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextControlKey(String is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):controlKey: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextPrefix(String is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):prefixText: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextPrefixBold(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):prefixBold: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextSuffix(String is v){
+		if { !hasSelectedItem() } then { return; }
+		doc:items:get(index: selItemIdx):suffixText: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextSuffixBold(Boolean is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):suffixBold: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextOutlinePx(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textOutlinePt: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextOutlineColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textOutlineColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	replace Function is setTextShadowX(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textShadowOffsetX: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextShadowY(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textShadowOffsetY: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextShadowBlur(Float is v){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textShadowBlur: max(a: 0.0, b: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setTextShadowColor(Color is c){
+		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):textShadowColorArgb: c:toArgb();
+		notifyDocMutated();
+	}
+
+	## Internal orchestration helpers.
+	local Function of String is formatAngle(Float is deg){
+		local Int is rounded: if({ deg >= 0.0 }, { (deg + 0.5) as Int }, { (deg - 0.5) as Int });
+		return "{{rounded}}°";
+	}
+
+	local Function of String is formatBlend(Float is v){
+		local Int is pct: ((clamp01(val: v) * 100.0) + 0.5) as Int;
+		return "{{pct}}%";
+	}
+
+	local Function of Boolean is hasSelectedItem(){
+		return selItemIdx >= 0 && selItemIdx < doc:items:length();
+	}
+
+	local Function of [String] is toStringList(Array of String is arr){
+		local [String] is out: [];
+		arr:each(action: local Function(String is s){
+			out:push(item: s);
+		});
+		return out;
+	}
+
+	local Function is pushUndoSnapshot(){
+		undoStack:add(item: WidgetJsonCodec():encodeDoc(doc: doc));
+		if { undoStack:length() > 64 } then {
+			undoStack:removeAt(index: 0, default: '');
+		}
+		redoStack: Array();
+	}
+
+	local Function is enterEditor(){
+		welcomeVisibleEm:emit(value: false);
+		editorVisibleEm:emit(value: true);
+		updateStatusText();
+		updateWindowTitle();
+		refreshAll();
+	}
+
+	local Function is updateStatusText(){
+		local String is base: if({ activeFilePath:length() > 0 }, { activeFilePath }, { SpecWidgetsStrings:UNTITLED_NAME });
+		local String is prefix: if({ dirtyFlag }, { '* ' }, { '' });
+		statusTextEm:emit(value: "{{prefix}}{{base}}");
+	}
+
+	local Function is updateWindowTitle(){
+		local String is wn: doc:widgetName:trim();
+		local String is star: if({ dirtyFlag }, { ' *' }, { '' });
+		if { wn:length() > 0 } then {
+			windowTitleEm:emit(value: "{{SpecWidgetsStrings:APP_TITLE}} — {{wn}}{{star}}");
+		} else {
+			windowTitleEm:emit(value: "{{SpecWidgetsStrings:APP_TITLE}}{{star}}");
+		}
+	}
+
+	local Function is recordRecent(String is path){
+		local Array of String is next: Array([path]);
+		recentList:each(action: local Function(String is existing){
+			if { existing != path && next:length() < SpecWidgetsConsts:MAX_RECENT_FILES } then {
+				next:add(item: existing);
+			}
+		});
+		recentList: next;
+		recentStore:saveRecent(paths: recentList);
+		syncRecentEmitters();
+	}
+
+	local Function is syncRecentEmitters(){
+		recentFilesEm:emit(value: toStringList(arr: recentList));
+		recentEmptyEm:emit(value: recentList:length() == 0);
+		local Int is i: 0;
+		while { i < recentSlotVisEms:length() } {
+			local Boolean is has: i < recentList:length();
+			recentSlotVisEms:get(index: i):emit(value: has);
+			if { has } then {
+				recentSlotLabelEms:get(index: i):emit(value: recentList:get(index: i));
+			} else {
+				recentSlotLabelEms:get(index: i):emit(value: '');
+			}
+			i: i + 1;
+		}
+	}
+
+	local Function is notifyDocMutated(){
+		dirtyFlag: true;
+		updateWindowTitle();
+		updateStatusText();
+		refreshAll();
+		runnerHost:syncDoc(doc: doc);
+	}
+
+	local Function is refreshAll(){
+		rebuildItemLabels();
+		refreshSelection();
+		refreshCanvasAndZoom();
+	}
+
+	local Function is rebuildItemLabels(){
+		local [String] is labels: [SpecWidgetsStrings:WIDGET_PROPERTIES_ITEM];
+		doc:items:each(action: local Function(WidgetItem is item){
+			local Int is locs: item:placements:length();
+			local String is suffix: if({ locs > 1 }, { " (x{{locs}})" }, { '' });
+			labels:push(item: item:name . suffix);
+		});
+		itemLabelsEm:emit(value: labels);
+	}
+
+	local Function is refreshSelection(){
+		local Int is row: if({ selItemIdx < 0 }, { 0 }, { selItemIdx + 1 });
+		selectedRowEm:emit(value: row);
+		syncInspectorFromState();
+		canvasRevEm:emit(value: canvasRevEm:current() + 1);
+	}
+
+	local Function is refreshCanvasAndZoom(){
+		local Int is pct: ((zoom * 100.0) + 0.5) as Int;
+		zoomLabelEm:emit(value: "{{pct}}%");
+		canvasRevEm:emit(value: canvasRevEm:current() + 1);
+	}
+
+	local Function is syncInspectorFromState(){
+		insp:docWidgetName:emit(value: doc:widgetName);
+		insp:docWidthPt:emit(value: doc:widthPt as Float);
+		insp:docHeightPt:emit(value: doc:heightPt as Float);
+		insp:docGridSizePt:emit(value: doc:gridSizePt as Float);
+		insp:docSnapEnabled:emit(value: doc:snapEnabled);
+		insp:docShowGrid:emit(value: doc:showGrid);
+
+		if { !hasSelectedItem() } then {
+			insp:showWidgetProps:emit(value: true);
+			insp:showItemProps:emit(value: false);
+			insp:showSurfaceProps:emit(value: false);
+			insp:showGradientProps:emit(value: false);
+			insp:showLineProps:emit(value: false);
+			insp:showTextProps:emit(value: false);
+			insp:showControlKeyProp:emit(value: false);
+			return;
+		}
+		local WidgetItem is item: doc:items:get(index: selItemIdx);
+		insp:showWidgetProps:emit(value: false);
+		insp:showItemProps:emit(value: true);
+		insp:itemName:emit(value: item:name);
+
+		local Int is pCount: item:placements:length();
+		if { selPlacementIdx >= pCount } then { selPlacementIdx: max(a: 0.0, b: (pCount - 1) as Float) as Int; }
+		insp:placementSummary:emit(value: "{{selPlacementIdx + 1}} / {{pCount}}");
+		if { pCount > 0 } then {
+			local ItemPlacement is p: item:placements:get(index: selPlacementIdx);
+			insp:placementX:emit(value: p:x);
+			insp:placementY:emit(value: p:y);
+		}
+
+		insp:showSurfaceProps:emit(value: item:kind == WidgetItemKind:SURFACE);
+		insp:showGradientProps:emit(value: item:kind == WidgetItemKind:SURFACE && item:fillKind != SurfaceFillKind:SOLID);
+		insp:showLineProps:emit(value: item:kind == WidgetItemKind:LINE);
+		insp:showTextProps:emit(value: item:kind == WidgetItemKind:TEXT);
+		insp:showControlKeyProp:emit(value: item:kind == WidgetItemKind:TEXT && item:controllable);
+
+		insp:surfWidth:emit(value: item:width);
+		insp:surfHeight:emit(value: item:height);
+		insp:surfRadius:emit(value: item:cornerRadius);
+		insp:surfFillKindIdx:emit(value: match item:fillKind when [
+			SurfaceFillKind:LINEAR: { 1 },
+			SurfaceFillKind:RADIAL: { 2 },
+			else: { 0 }
+		]);
+		insp:surfFillColor:emit(value: item:fillColorArgb);
+		insp:surfGradColorB:emit(value: item:gradientColorBArgb);
+		insp:surfGradAngle:emit(value: item:gradientAngleDeg);
+		insp:surfGradAngleText:emit(value: formatAngle(deg: item:gradientAngleDeg));
+		insp:surfGradBlend:emit(value: item:gradientBlendWidth);
+		insp:surfGradBlendText:emit(value: formatBlend(v: item:gradientBlendWidth));
+		insp:surfGradReflected:emit(value: item:gradientReflected);
+		insp:surfBorderColor:emit(value: item:borderColorArgb);
+		insp:surfBorderWidth:emit(value: item:borderWidth);
+		insp:surfBorderStyleIdx:emit(value: strokeStyleToIdx(style: item:borderStyle));
+		insp:surfShadowX:emit(value: item:shadowOffsetX);
+		insp:surfShadowY:emit(value: item:shadowOffsetY);
+		insp:surfShadowBlur:emit(value: item:shadowBlur);
+		insp:surfShadowSpread:emit(value: item:shadowSpread);
+		insp:surfShadowColor:emit(value: item:shadowColorArgb);
+
+		insp:lineDx:emit(value: item:endX);
+		insp:lineDy:emit(value: item:endY);
+		insp:lineColor:emit(value: item:lineColorArgb);
+		insp:lineThickness:emit(value: item:lineThickness);
+		insp:lineStyleIdx:emit(value: strokeStyleToIdx(style: item:lineStyle));
+
+		insp:textContent:emit(value: item:text);
+		insp:textWidth:emit(value: item:width);
+		insp:textHeight:emit(value: item:height);
+		insp:textFontSize:emit(value: item:fontSize);
+		insp:textColor:emit(value: item:textColorArgb);
+		insp:textBold:emit(value: item:bold);
+		insp:textHAlignIdx:emit(value: match item:textHAlign when [
+			TextAlign:CENTER: { 1 },
+			TextAlign:RIGHT: { 2 },
+			else: { 0 }
+		]);
+		insp:textVAlignIdx:emit(value: match item:textVAlign when [
+			Align:CENTER: { 1 },
+			Align:END: { 2 },
+			else: { 0 }
+		]);
+		insp:textWrap:emit(value: item:textWrap);
+		insp:textControllable:emit(value: item:controllable);
+		insp:textControlKey:emit(value: item:controlKey);
+		insp:textPrefix:emit(value: item:prefixText);
+		insp:textPrefixBold:emit(value: item:prefixBold);
+		insp:textSuffix:emit(value: item:suffixText);
+		insp:textSuffixBold:emit(value: item:suffixBold);
+		insp:textOutlinePx:emit(value: item:textOutlinePt);
+		insp:textOutlineColor:emit(value: item:textOutlineColorArgb);
+		insp:textShadowX:emit(value: item:textShadowOffsetX);
+		insp:textShadowY:emit(value: item:textShadowOffsetY);
+		insp:textShadowBlur:emit(value: item:textShadowBlur);
+		insp:textShadowColor:emit(value: item:textShadowColorArgb);
+	}
+
+	local Function of Int is strokeStyleToIdx(StrokeStyle is style){
+		return match style when [
+			StrokeStyle:NONE: { 0 },
+			StrokeStyle:DOTTED: { 2 },
+			StrokeStyle:DOUBLE: { 3 },
+			StrokeStyle:BEVEL: { 4 },
+			StrokeStyle:GROOVE: { 5 },
+			StrokeStyle:INSET: { 6 },
+			StrokeStyle:OUTSET: { 7 },
+			else: { 1 }
+		];
+	}
+}

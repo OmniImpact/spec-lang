@@ -7,18 +7,18 @@ Class of ColorDropdown is ColorDropdown{
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
 		['base', 'scrap', ColorDropdown],
-		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['base', 'stitch', StitchBind]
 	];
 
 	## Initializes a reactive [ColorDropdown] accepting static values or emitters for every property.
 	merge Function is init(
-		Color is color: (r: 95, g: 118, b: 141, a: 255),
+		Color | IntEmitter is color: Color(r: 95, g: 118, b: 141, a: 255),
 		Function is onChange: local Function(Color is next){},
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: ''
 	){
-		(color, onChange);
+		(StitchBind:color(prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }), onChange);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}

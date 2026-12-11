@@ -1,0 +1,27 @@
+{
+  "name": "specwidgets",
+  "version": "0.1.0",
+  "description": "Spectacular Widgets - CIMV desktop widget designer and borderless transparent widget runner",
+  "icon": "resources/icons/app-icon.svg",
+  "category": "Development",
+  "source": "src/SpecWidgets.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src"
+  ],
+  "output": "../../bin/specwidgets",
+  "physicalPixelDimensions": false,
+  "bundled": [
+    {
+      "src": "resources",
+      "dest": "resources"
+    }
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

@@ -444,6 +444,9 @@ Class is ExprTypeInferrer{
 				if { isRel && (leftStr || rightStr) && !(leftStr && rightStr) } then {
 					tc:addError(line: tc:currentLine, msg: "Relational operator '{{op}}' requires two String operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
 				}
+				if { op == 'is' && (leftSem:isEmpty() || rightSem:isEmpty()) } then {
+					tc:addError(line: tc:currentLine, msg: "Operator 'is' requires two value operands (got '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}').");
+				}
 				if { op != 'is' && leftSem:isNumeric() && rightSem:isNumeric() && !leftSem:equals(other: rightSem) } then {
 					tc:addError(line: tc:currentLine, msg: "Operator '{{op}}' cannot mix '{{leftSem:toDisplayString()}}' and '{{rightSem:toDisplayString()}}'; cast both operands to the same numeric type.");
 				}
