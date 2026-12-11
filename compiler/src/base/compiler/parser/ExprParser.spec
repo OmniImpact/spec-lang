@@ -67,9 +67,6 @@ Class is ExprParser{
 		while { ops:indexOf(search: parser:peek():getValue(), default: -1) >= 0 } {
 			local Token is opTok: parser:advance();
 			local String is op: opTok:getValue();
-			if { op == Keyword:IS:value() } then {
-				op: '==';
-			}
 			local Expression is right: Expression:Unknown;
 			if { next == PrecedenceLevel:NONE } then {
 				right: parseUnary();

@@ -203,6 +203,9 @@ Class is StmtAndFlowChecker{
 				match assignTarget when [
 					Expression:Ident: local Function(String is uName){
 						targetWasUnassignedField: tc:unassignedFields:has(key: uName);
+						if { tc:narrowedVars:has(key: uName) } then {
+							tc:narrowedVars:remove(key: uName);
+						}
 					},
 					Expression:FieldAccess: local Function(Expression is uTgt, String is uFld){
 						match uTgt when [

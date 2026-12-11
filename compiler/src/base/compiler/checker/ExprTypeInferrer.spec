@@ -137,6 +137,9 @@ Class is ExprTypeInferrer{
 			}
 			return SemTypes:named(name: tc:currentClassName);
 		}
+		if { tc:narrowedVars:has(key: name) } then {
+			return tc:narrowedVars:get(key: name, default: SemTypes:ANY);
+		}
 		if { tc:localVars:has(key: name) } then {
 			return tc:localVars:get(key: name, default: SemTypes:ANY);
 		}
@@ -216,6 +219,10 @@ Class is ExprTypeInferrer{
 						}
 					}
 				}
+			},
+			{ tc:narrowedVars:has(key: root) }: {
+				rootSem: tc:narrowedVars:get(key: root, default: SemTypes:EMPTY);
+				expr:pathRootType: rootSem:toKey();
 			},
 			{ tc:localVars:has(key: root) }: {
 				rootSem: tc:localVars:get(key: root, default: SemTypes:EMPTY);
@@ -419,6 +426,55 @@ Class is ExprTypeInferrer{
 		]);
 	}
 
+	## Extracts positive and negative `is` type-narrowing bindings from a condition expression.
+	Function is extractIsNarrowings(Expression is condExpr, Map of SemType is posOut, Map of SemType is negOut){
+		local Expression is inner: condExpr;
+		match condExpr when [
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				if { bd:length() == 1 } then {
+					match bd:get(index: 0) when [
+						Statement:Return: local Function(Expression is re, Boolean is hr){
+							if { hr } then { inner: re; }
+						},
+						Statement:Expr: local Function(Expression is es){
+							inner: es;
+						}
+					] default {}
+				}
+			}
+		] default {}
+		match inner when [
+			Expression:Binary: local Function(String is op, Expression is left, Expression is right){
+				if { op == 'is' } then {
+					local String is varName: match(on: left, when: [
+						Expression:Ident: local Function of String(String is vn){ return vn; },
+						else: { '' }
+					]);
+					local String is typeName: match(on: right, when: [
+						Expression:Ident: local Function of String(String is tn){ return tn; },
+						else: { '' }
+					]);
+					if { varName != '' && typeName != '' && tc:localVars:has(key: varName)
+						&& !tc:localVars:has(key: typeName) && !tc:fieldTypes:has(key: typeName)
+						&& tc:isRegisteredClassName(name: typeName) } then {
+						posOut:set(key: varName, value: SemTypes:named(name: typeName));
+					}
+				} else {
+					if { op == '&&' } then {
+						local Map of SemType is dummyNeg: Map();
+						extractIsNarrowings(condExpr: left, posOut: posOut, negOut: dummyNeg);
+						extractIsNarrowings(condExpr: right, posOut: posOut, negOut: dummyNeg);
+					}
+				}
+			},
+			Expression:Unary: local Function(String is op, Expression is operand){
+				if { op == '!' } then {
+					extractIsNarrowings(condExpr: operand, posOut: negOut, negOut: posOut);
+				}
+			}
+		] default {}
+	}
+
 	Function of SemType is inferBinaryExpr(String is op, Expression is left, Expression is right, SemType is expected){
 		local Boolean is passExpected: op != '.' && op != '==' && op != '!=' && op != 'is' && op != '<' && op != '<=' && op != '>' && op != '>=';
 		local SemType is leftExp: if({ passExpected }, { expected }, { SemTypes:EMPTY });
@@ -426,11 +482,45 @@ Class is ExprTypeInferrer{
 			leftExp: SemTypes:ANY;
 		}
 		local SemType is leftSem: inferExpressionType(expr: left, expected: leftExp);
+		if { op == 'is' } then {
+			local String is rightTypeName: match(on: right, when: [
+				Expression:Ident: local Function of String(String is tn){
+					if { !tc:localVars:has(key: tn) && !tc:fieldTypes:has(key: tn) && !tc:allEnumVariants:has(key: tn) && tc:isRegisteredClassName(name: tn) } then {
+						return tn;
+					}
+					return '';
+				},
+				else: { '' }
+			]);
+			if { rightTypeName != '' } then {
+				right:setSemType(st: SemTypes:named(name: rightTypeName));
+				return SemTypes:BOOLEAN;
+			}
+		}
 		local SemType is rightExp: if({ passExpected }, { expected }, { SemTypes:EMPTY });
 		if { rightExp:isEmpty() && isIfCallExpr(e: right) } then {
 			rightExp: if({ !leftSem:isEmpty() && !leftSem:isVoid() }, { leftSem }, { SemTypes:ANY });
 		}
-		local SemType is rightSem: inferExpressionType(expr: right, expected: rightExp);
+		local SemType is rightSem: SemTypes:EMPTY;
+		if { op == '&&' } then {
+			local Map of SemType is posAnd: Map();
+			local Map of SemType is negAnd: Map();
+			extractIsNarrowings(condExpr: left, posOut: posAnd, negOut: negAnd);
+			local Array of String is pKeys: posAnd:keys();
+			if { pKeys:length() > 0 } then {
+				local CheckerScopeState is savedAnd: tc:saveScopeState(cloneLocals: false, cloneLazy: false);
+				times pKeys:length() { (Int is pi)
+					local String is pk: pKeys:get(index: pi, default: '');
+					tc:narrowedVars:set(key: pk, value: posAnd:get(key: pk, default: SemTypes:ANY));
+				}
+				rightSem: inferExpressionType(expr: right, expected: rightExp);
+				tc:restoreScopeState(state: savedAnd);
+			} else {
+				rightSem: inferExpressionType(expr: right, expected: rightExp);
+			}
+		} else {
+			rightSem: inferExpressionType(expr: right, expected: rightExp);
+		}
 		local SemType is res: SemTypes:INT;
 		match op when [
 			'.': {

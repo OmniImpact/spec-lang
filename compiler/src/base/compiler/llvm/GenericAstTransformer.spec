@@ -511,7 +511,13 @@ Class is GenericAstTransformer{
 			Expression:FloatLit: local Function of Expression(String is t){ return Expression:FloatLit(text: t); },
 			Expression:BoolLit: local Function of Expression(Boolean is v){ return Expression:BoolLit(value: v); },
 			Expression:Ident: local Function of Expression(String is name){ return Expression:Ident(name: name); },
-			Expression:Path: local Function of Expression([String] is segs){ return Expression:Path(segments: segs); },
+			Expression:Path: local Function of Expression([String] is segs){
+				local Expression is np: Expression:Path(segments: segs);
+				if { expr:pathRootType != '' } then {
+					np:pathRootType: :transformClassName(s: expr:pathRootType);
+				}
+				return np;
+			},
 			Expression:ArrayLit: local Function of Expression([Expression] is items){
 				local [Expression] is nitems: [];
 				times items:length() { (Int is i)

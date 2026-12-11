@@ -30,7 +30,7 @@ Class is IrExprLowerer{
 		return b:currentClass;
 	}
 
-	Function of Int is resolvePathField([String] is segments){
+	Function of Int is resolvePathField([String] is segments, String is rootOverride: ''){
 		b:pathObjPtr: '';
 		b:pathStructName: '';
 		b:pathFieldIndex: -1;
@@ -42,7 +42,12 @@ Class is IrExprLowerer{
 		if { b:localSlots:has(key: seg0) } then {
 			local IrType is sty: b:localTypes:get(key: seg0, default: IrType:Ptr);
 			obj: b:emitLoadLocal(name: seg0, ty: sty);
-			sname: structNameForLocal(name: seg0);
+			if { rootOverride != '' } then {
+				local String is rqn: b:clsQNameMap:get(key: rootOverride, default: rootOverride);
+				sname: b:cStructName(qname: rqn);
+			} else {
+				sname: structNameForLocal(name: seg0);
+			}
 		} else {
 			local String is selfHk: "{{b:currentClass}}:{{seg0}}";
 			if { b:heldFields:has(key: selfHk) } then {
@@ -204,7 +209,7 @@ Class is IrExprLowerer{
 				}
 			},
 			Expression:Path: local Function([String] is segments){
-				local Int is fidx: resolvePathField(segments: segments);
+				local Int is fidx: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
 				if { fidx >= 0 } then {
 					local String is obj: b:pathObjPtr;
 					local String is sname: b:pathStructName;
@@ -566,6 +571,36 @@ Class is IrExprLowerer{
 		if { op == '.' } then {
 			return b:lowerConcatChainNoClaim(expr: expr);
 		}
+		if { op == 'is' } then {
+			local String is typeTestTarget: match(on: right, when: [
+				Expression:Ident: local Function of String(String is rNm){
+					if { !b:localSlots:has(key: rNm) && b:clsQNameMap:has(key: rNm) } then {
+						return rNm;
+					}
+					return '';
+				},
+				else: { '' }
+			]);
+			if { typeTestTarget != '' } then {
+				local String is lv: lowerExpr(expr: left);
+				local IrType is lTy: b:irTypeForSem(st: left:getSemType());
+				if { lTy != IrType:Ptr } then {
+					local String is fDst: b:nextTmp();
+					b:emit(inst: IrInst:ConstBool(dst: fDst, value: false));
+					return fDst;
+				}
+				local String is tQName: b:clsQNameMap:get(key: typeTestTarget, default: '');
+				local Int is tStrId: b:mod:internStringLiteral(value: tQName);
+				local String is tPtr: b:nextTmp();
+				b:emit(inst: IrInst:GlobalAddr(dst: tPtr, globalName: ".str.{{tStrId}}"));
+				local String is isDst: b:nextTmp();
+				b:emit(inst: IrInst:IrCall(
+					dst: isDst, hasDst: true, retType: IrType:I1,
+					callee: 'spec_is_instance', argTypes: [IrType:Ptr, IrType:Ptr], args: [lv, tPtr]
+				));
+				return isDst;
+			}
+		}
 		local String is l: lowerExpr(expr: left);
 		local String is r: lowerExpr(expr: right);
 		local String is dst: b:nextTmp();
@@ -689,7 +724,7 @@ Class is IrExprLowerer{
 					return rDst;
 				}
 			}
-			local Int is fidx: resolvePathField(segments: segments);
+			local Int is fidx: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
 			if { fidx >= 0 } then {
 				local String is obj: b:pathObjPtr;
 				local String is sname: b:pathStructName;

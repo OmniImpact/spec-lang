@@ -76,6 +76,9 @@ Enum is Expression {
 	## Full parsed target [Type] for `Expression:Cast` (supports parameterized cast targets).
 	Type is castTargetType: Type:EMPTY;
 
+	## Narrowed root class name for `Expression:Path` when the root local was narrowed by `is`.
+	String is pathRootType: '';
+
 	## Sets the one-based source line.
 	##
 	## @param line: Source line number.

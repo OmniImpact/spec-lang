@@ -71,6 +71,7 @@ Class is TypeChecker{
 
 	## Local variables in the current scope: name -> semantic type.
 	Map of SemType is localVars: Map:init();
+	Map of SemType is narrowedVars: Map:init();
 
 	## Field types of the current class: name -> semantic type.
 	Map of SemType is fieldTypes: Map:init();
@@ -234,6 +235,11 @@ Class is TypeChecker{
 		st:inHeldFunction: inHeldFunction;
 		st:loopDepth: loopDepth;
 		st:inLoopArgClosure: inLoopArgClosure;
+		local Map of SemType is nvCopy: Map();
+		narrowedVars:keys():each(action: local Function(String is k){
+			nvCopy:set(key: k, value: narrowedVars:get(key: k, default: SemTypes:EMPTY));
+		});
+		st:narrowedVars: nvCopy;
 		if { cloneLocals } then {
 			local Map of SemType is lvCopy: Map();
 			localVars:keys():each(action: local Function(String is k){
@@ -294,6 +300,7 @@ Class is TypeChecker{
 		inHeldFunction: state:inHeldFunction;
 		loopDepth: state:loopDepth;
 		inLoopArgClosure: state:inLoopArgClosure;
+		narrowedVars: state:narrowedVars;
 		if { state:restoreLocals } then {
 			localVars: state:localVars;
 		}

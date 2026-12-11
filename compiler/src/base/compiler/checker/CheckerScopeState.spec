@@ -11,6 +11,7 @@ Class is CheckerScopeState{
 	];
 
 	Map of SemType is localVars: Map();
+	Map of SemType is narrowedVars: Map();
 	Map of Boolean is lazyLocalVars: Map();
 	SemType is currentMethodReturnSem: SemTypes:EMPTY;
 	Expression is currentAnonNode: Expression:Unknown;

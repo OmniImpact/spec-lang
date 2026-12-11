@@ -6,7 +6,7 @@ Class is CallTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ExprTypeInferrer]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -234,7 +234,34 @@ Class is CallTypeInferrer{
 		tc:restoreScopeState(state: savedLoop);
 	}
 
+	local Function of Boolean is branchAlwaysReturns(Expression is branchExpr){
+		return match(on: branchExpr, when: [
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is bd){
+				if { bd:length() == 0 } then { return false; }
+				return match(on: bd:get(index: bd:length() - 1), when: [
+					Statement:Return: local Function of Boolean(Expression is _re, Boolean is _hr){ return true; },
+					else: { false }
+				]);
+			},
+			else: { false }
+		]);
+	}
+
+	local Function is applyNarrowMap(Map of SemType is m){
+		local Array of String is ks: m:keys();
+		times ks:length() { (Int is ki)
+			local String is k: ks:get(index: ki, default: '');
+			tc:narrowedVars:set(key: k, value: m:get(key: k, default: SemTypes:ANY));
+		}
+	}
+
 	local Function is inferBareNonLoopArgs(CallData is call, String is provider, SemType is expected, Boolean is bareIsBranch, Boolean is bareIsValue){
+		local Map of SemType is posNarrow: Map();
+		local Map of SemType is negNarrow: Map();
+		local Boolean is isUnlessCall: bareIsBranch && call:name == 'unless';
+		if { bareIsBranch && call:args:length() >= 2 } then {
+			ExprTypeInferrer(tc: tc):extractIsNarrowings(condExpr: call:args:get(index: 0):value, posOut: posNarrow, negOut: negNarrow);
+		}
 		local Int is bareIdx: 0;
 		while { bareIdx < call:args:length() } {
 			local NamedArg is arg: call:args:get(index: bareIdx);
@@ -256,11 +283,22 @@ Class is CallTypeInferrer{
 			local Boolean is prevInBranch: tc:inBranchClosure;
 			local Boolean is prevInValueBranch: tc:inValueBranch;
 			local SemType is prevYieldExpected: tc:currentYieldExpectedSem;
+			local CheckerScopeState is savedNarrow: tc:saveScopeState(cloneLocals: false, cloneLazy: false);
+			local Boolean is pushedNarrow: false;
 			if { bareIsBranch && bareIdx >= 1 && (bareIsValue || isUntypedBlock) } then {
 				tc:inBranchClosure: true;
 				if { bareIsValue } then {
 					tc:inValueBranch: true;
 					tc:currentYieldExpectedSem: expected;
+				}
+				if { bareIdx == 1 } then {
+					applyNarrowMap(m: if({ isUnlessCall }, { negNarrow }, { posNarrow }));
+					pushedNarrow: true;
+				} else {
+					if { bareIdx == 2 } then {
+						applyNarrowMap(m: if({ isUnlessCall }, { posNarrow }, { negNarrow }));
+						pushedNarrow: true;
+					}
 				}
 			}
 			local SemType is bareArgExp: if(
@@ -269,10 +307,16 @@ Class is CallTypeInferrer{
 				{ SemTypes:EMPTY }
 			);
 			tc:inferExpressionType(expr: arg:value, expected: bareArgExp);
+			if { pushedNarrow } then {
+				tc:restoreScopeState(state: savedNarrow);
+			}
 			tc:inBranchClosure: prevInBranch;
 			tc:inValueBranch: prevInValueBranch;
 			tc:currentYieldExpectedSem: prevYieldExpected;
 			bareIdx++;
+		}
+		if { bareIsBranch && call:args:length() == 2 && branchAlwaysReturns(branchExpr: call:args:get(index: 1):value) } then {
+			applyNarrowMap(m: if({ isUnlessCall }, { posNarrow }, { negNarrow }));
 		}
 	}
 

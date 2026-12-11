@@ -503,6 +503,7 @@ Class is IrClassHelperBuilder{
 		buildIsSubclassOfHelper(allClasses: allClasses);
 		local Int is nullScalarStrId: b:mod:internStringLiteral(value: 'null/scalar');
 		buildCastCheckHelper(nullScalarStrId: nullScalarStrId);
+		buildIsInstanceHelper();
 		buildPtrCheckHelper(nullScalarStrId: nullScalarStrId);
 	}
 
@@ -610,6 +611,43 @@ Class is IrClassHelperBuilder{
 		b:switchBlock(blk: ccOkBlk);
 		b:terminate(inst: IrInst:Ret(hasVal: true, val: '%obj', ty: IrType:Ptr));
 		b:mod:addFunction(fn: ccFn);
+	}
+
+	local Function is buildIsInstanceHelper(){
+		# spec_is_instance(ptr %obj, ptr %target) -> i1
+		local IrFunction is iiFn: (name: 'spec_is_instance', retType: IrType:I1);
+		iiFn:addParam(name: '%obj', ty: IrType:Ptr);
+		iiFn:addParam(name: '%target', ty: IrType:Ptr);
+		local IrBlock is iiEntry: iiFn:addBlock(label: 'entry');
+		b:curFn: iiFn;
+		b:switchBlock(blk: iiEntry);
+		b:tmpCounter: 0;
+		b:lblCounter: 0;
+		local String is objAddr: b:nextTmp();
+		b:emit(inst: IrInst:IrCast(dst: objAddr, val: '%obj', fromType: IrType:Ptr, toType: IrType:I64));
+		local String is minObjAddr: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: minObjAddr, value: 4096));
+		local String is isBadPtr: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: isBadPtr, op: 'u<', lhs: objAddr, rhs: minObjAddr, ty: IrType:I64));
+		local String is iiNullLbl: b:nextLabel(prefix: 'ii_null');
+		local String is iiChkLbl: b:nextLabel(prefix: 'ii_chk');
+		b:terminate(inst: IrInst:CondBr(cond: isBadPtr, thenLabel: iiNullLbl, elseLabel: iiChkLbl));
+
+		local IrBlock is iiNullBlk: iiFn:addBlock(label: iiNullLbl);
+		b:switchBlock(blk: iiNullBlk);
+		b:terminate(inst: IrInst:Ret(hasVal: true, val: '0', ty: IrType:I1));
+
+		local IrBlock is iiChkBlk: iiFn:addBlock(label: iiChkLbl);
+		b:switchBlock(blk: iiChkBlk);
+		local String is actualType: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: actualType, slot: '%obj', ty: IrType:Ptr));
+		local String is ok: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(
+			dst: ok, hasDst: true, retType: IrType:I1,
+			callee: 'spec_is_subclass_of', argTypes: [IrType:Ptr, IrType:Ptr], args: [actualType, '%target']
+		));
+		b:terminate(inst: IrInst:Ret(hasVal: true, val: ok, ty: IrType:I1));
+		b:mod:addFunction(fn: iiFn);
 	}
 
 	local Function is buildPtrCheckHelper(Int is nullScalarStrId){
