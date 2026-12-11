@@ -85,7 +85,6 @@ Class is IrBuilder{
 	String is expectedMapKeyType: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
-	Boolean is inSpawnTaskArg: false;
 	[CallLowerer] is callLowerers: [];
 	Map of ClassInfo is clsMap: Map:init();
 	Map of ClassInfo is sysinternalClasses: Map:init();
@@ -1910,8 +1909,8 @@ Class is IrBuilder{
 		return IrExprLowerer(b: :):lowerExpr(expr: expr);
 	}
 
-	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body){
-		return IrClosureAndCallLowerer(b: :):lowerAnonFn(returnType: returnType, params: params, body: body);
+	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body, Boolean is isConcurrentTask: false){
+		return IrClosureAndCallLowerer(b: :):lowerAnonFn(returnType: returnType, params: params, body: body, isConcurrentTask: isConcurrentTask);
 	}
 
 	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){

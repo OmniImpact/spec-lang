@@ -314,6 +314,7 @@ Class is ThreadingChecker{
 			if { arg:name == argName || (arg:name == '' && call:args:length() == 1) } then {
 				match arg:value when [
 					Expression:AnonFn: local Function(Type is _rt, [Parameter] is params, [Statement] is body){
+						arg:value:isConcurrentTask: true;
 						local Map of Boolean is shadowed: Map();
 						times params:length() { (Int is pi)
 							shadowed:set(key: params:get(index: pi):name, value: true);

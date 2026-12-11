@@ -18,7 +18,7 @@ Class is IrClosureAndCallLowerer{
 		:b: b;
 	}
 
-	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body){
+	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body, Boolean is isConcurrentTask: false){
 		b:anonCounter: b:anonCounter + 1;
 		local Int is anonId: b:anonCounter;
 		local String is fnName: "__anon_{{anonId}}";
@@ -40,14 +40,11 @@ Class is IrClosureAndCallLowerer{
 		# Save outer method builder state
 		local IrFnState is saved: b:saveFnState();
 
-		local Boolean is prevSpawnArgInBody: b:inSpawnTaskArg;
-		b:inSpawnTaskArg: false;
 		emitAnonFnBody(
 			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
 			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
 			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes, savedBoxed: saved:boxedLocals
 		);
-		b:inSpawnTaskArg: prevSpawnArgInBody;
 		local String is destroyName: envStructName . '_destroy';
 		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
@@ -61,7 +58,7 @@ Class is IrClosureAndCallLowerer{
 
 		return emitAnonClosureAlloc(
 			fnName: fnName, envStructName: envStructName, destroyName: destroyName,
-			captures: captures, params: params
+			captures: captures, params: params, isConcurrentTask: isConcurrentTask
 		);
 	}
 
@@ -592,7 +589,8 @@ Class is IrClosureAndCallLowerer{
 		String is envStructName,
 		String is destroyName,
 		Array of String is captures,
-		[Parameter] is params
+		[Parameter] is params,
+		Boolean is isConcurrentTask: false
 	){
 		local String is envVal: 'null';
 		local String is destroyPtr: 'null';
@@ -609,7 +607,7 @@ Class is IrClosureAndCallLowerer{
 				}
 				local String is dstPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: envVal, structName: envStructName, fieldIndex: oci + 2));
-				if { b:inSpawnTaskArg && cname != ':' && b:boxedLocals:has(key: cname) } then {
+				if { isConcurrentTask && cname != ':' && b:boxedLocals:has(key: cname) } then {
 					local String is snapVal: b:emitLoadLocal(name: cname, ty: oTy);
 					local String is freshBox: b:emitNewBox(initVal: snapVal, ty: oTy, isArc: oArc);
 					b:emit(inst: IrInst:Retain(val: freshBox));
@@ -1510,13 +1508,8 @@ Class is IrClosureAndCallLowerer{
 		}
 
 		local Expression is prevCallExpr: b:currentCallExpr;
-		local Boolean is prevSpawnArg: b:inSpawnTaskArg;
 		b:currentCallExpr: expr;
-		if { (recvStruct == 'ThreadScope' && (nm == 'spawn' || nm == 'spawnTyped')) || (recvStruct == 'Parallel' && nm == 'run') } then {
-			b:inSpawnTaskArg: true;
-		}
 		lowerCallArgs(fnKey: dirCallee, callArgs: call:args, argTypes: argTypes, argVals: argVals);
-		b:inSpawnTaskArg: prevSpawnArg;
 		b:currentCallExpr: prevCallExpr;
 
 		local IrType is callRetTy: retTy;

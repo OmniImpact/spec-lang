@@ -483,7 +483,7 @@ Class is GenericAstTransformer{
 					boundType: naSem2:toAstType();
 				}
 				if { boundType:name == '' && !naSem2:isEmpty() } then {
-					boundType: extractBoundFromTypePair(pat: p:paramType, conc: naSem2:toAstType(), tpName: tpName);
+					boundType: extractBoundFromTypePair(pat: p:paramType, conc: naSem2:unwrapReadOnly():toAstType(), tpName: tpName);
 				}
 				if { boundType:name == '' } then {
 					match na:value when [
@@ -579,7 +579,9 @@ Class is GenericAstTransformer{
 					nps:push(item: :transformParam(p: ps:get(index: pi)));
 				}
 				local [Statement] is nbd: :transformStmts(stmts: bd);
-				return Expression:AnonFn(returnType: nrt, params: nps, body: nbd);
+				local Expression is nfn: Expression:AnonFn(returnType: nrt, params: nps, body: nbd);
+				nfn:isConcurrentTask: expr:isConcurrentTask;
+				return nfn;
 			},
 			Expression:AnonClass: local Function of Expression(ClassInfo is anonCls, [NamedArg] is inputArgs){
 				local [NamedArg] is nArgs: [];
@@ -715,7 +717,7 @@ Class is GenericAstTransformer{
 		}
 		local String is callName: call:name;
 		local Int is ovIdx: call:overloadIndex;
-		local String is recvCls: ntarget:getSemType():toKey();
+		local String is recvCls: if({ call:bareProvider != '' }, { call:bareProvider }, { ntarget:getSemType():toKey() });
 		if { recvCls == '' || recvCls == ':' } then { recvCls: gs:curOwnerClassName; }
 		local String is resolvedRecv: gs:resolveGenericMethodOwner(recvCls: recvCls);
 		local String is gmOwner: resolvedRecv;

@@ -45,6 +45,11 @@ Enum is Expression {
 	## True when this expression was directly enclosed in parentheses `(...)`.
 	Boolean is parenthesized: false;
 
+	## True when this `AnonFn` is a concurrent task closure (`ThreadScope:spawn`,
+	## `ThreadScope:spawnTyped`, `Parallel:run`) whose captured boxed locals must be
+	## snapshotted into isolated heap boxes at closure creation time.
+	Boolean is isConcurrentTask: false;
+
 	## When non-empty, this parenthesized single-argument expression resolved as
 	## an implicit constructor call `implicitCtorType:init(self)` at a target-typed site.
 	String is implicitCtorType: '';

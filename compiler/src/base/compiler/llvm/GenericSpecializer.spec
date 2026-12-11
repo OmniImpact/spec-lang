@@ -342,10 +342,21 @@ Class is GenericSpecializer{
 		times t:params:length() { (Int is i)
 			:collectUnboundTypeIdents(t: t:params:get(index: i), cls: cls, out: out);
 		}
+		if { t:hasFnParams } then {
+			times t:fnParams:length() { (Int is fi)
+				:collectUnboundTypeIdents(t: t:fnParams:get(index: fi), cls: cls, out: out);
+			}
+		}
 	}
 
 	local Function of [String] is detectMethodTypeParams(Member is m, ClassInfo is cls){
 		local [String] is result: [];
+		times m:explicitTypeParams:length() { (Int is ei)
+			local String is ep: m:explicitTypeParams:get(index: ei);
+			if { ep != '' && !strListHas(xs: result, target: ep) } then {
+				result:push(item: ep);
+			}
+		}
 		local Map of Int is paramCounts: Map();
 		local [String] is order: [];
 		times m:params:length() { (Int is pi)
@@ -364,7 +375,7 @@ Class is GenericSpecializer{
 		while { ki < order:length() } {
 			local String is id: order:get(index: ki);
 			local Int is cnt: paramCounts:get(key: id, default: 0);
-			if { cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0 } then {
+			if { (cnt >= 2 || retIdents:indexOf(search: id, default: -1) >= 0) && !strListHas(xs: result, target: id) } then {
 				result:push(item: id);
 			}
 			ki++;

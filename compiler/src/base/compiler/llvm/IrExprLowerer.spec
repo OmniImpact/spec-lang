@@ -486,7 +486,7 @@ Class is IrExprLowerer{
 				return lowerIndexExpr(expr: expr, target: target, index: index);
 			},
 			Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-				return b:lowerAnonFn(returnType: returnType, params: params, body: body);
+				return b:lowerAnonFn(returnType: returnType, params: params, body: body, isConcurrentTask: expr:isConcurrentTask);
 			},
 			Expression:Call: local Function(CallData is call){
 				return b:lowerCall(expr: expr, call: call);
