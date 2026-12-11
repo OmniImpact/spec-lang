@@ -23,6 +23,38 @@ Class of SpecUnitTest is TestTheoBuffer{
 		Assert:areEqualString('╰──────────╯', buf:rowText(y: 3));
 	}
 
+	Function is testSetCellRgbDoesNotMutateSharedFillColor(){
+		local TheoBuffer is buf: (width: 4, height: 2);
+		buf:fillRect(x: 0, y: 0, w: 4, h: 2, fg: TheoColor:rgb(r: 1, g: 2, b: 3), bg: TheoColor:rgb(r: 10, g: 20, b: 30));
+		buf:setCellRgb(x: 1, y: 0, ch: '#', fgRgb: 16711680, bgRgb: 65280);
+
+		# The painted cell takes the new colors...
+		Assert:areEqualInt(255, buf:cellAt(x: 1, y: 0):fg:c1);
+		Assert:areEqualInt(255, buf:cellAt(x: 1, y: 0):bg:c2);
+		# ...while every other cell filled from the same shared colors keeps them.
+		Assert:areEqualInt(10, buf:cellAt(x: 0, y: 0):bg:c1);
+		Assert:areEqualInt(20, buf:cellAt(x: 3, y: 1):bg:c2);
+		Assert:areEqualInt(1, buf:cellAt(x: 2, y: 0):fg:c1);
+	}
+
+	Function is testSetCellRgbReusesOwnedColorsInPlace(){
+		local TheoBuffer is buf: (width: 2, height: 1);
+		buf:setCellRgb(x: 0, y: 0, ch: 'a', fgRgb: 1, bgRgb: 2);
+		local TheoColor is ownedBg: buf:cellAt(x: 0, y: 0):bg;
+		buf:setCellRgb(x: 0, y: 0, ch: 'b', fgRgb: 3, bgRgb: 4);
+		Assert:isTrue(buf:cellAt(x: 0, y: 0):bg == ownedBg);
+		Assert:areEqualInt(4, ownedBg:c3);
+
+		# After setCell hands the cell a caller-owned color, setCellRgb must replace it, not mutate it.
+		local TheoColor is shared: TheoColor:rgb(r: 7, g: 7, b: 7);
+		buf:setCell(x: 0, y: 0, ch: 'c', bg: shared);
+		buf:setCell(x: 1, y: 0, ch: 'd', bg: shared);
+		buf:setCellRgb(x: 0, y: 0, ch: 'e', fgRgb: 0, bgRgb: 9);
+		Assert:areEqualInt(7, shared:c3);
+		Assert:areEqualInt(7, buf:cellAt(x: 1, y: 0):bg:c3);
+		Assert:areEqualInt(9, buf:cellAt(x: 0, y: 0):bg:c3);
+	}
+
 	Function is testKeyEventAndRendererTypes(){
 		local KeyEvent is ev: (kind: KeyKind:CHAR, key: 'm', ctrl: true);
 		Assert:isTrue(ev:isChar());

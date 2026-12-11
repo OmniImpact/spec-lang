@@ -74,6 +74,8 @@ Class is TheoBuffer{
 			c:ch: ' ';
 			c:fg: none;
 			c:bg: none;
+			c:fgOwned: false;
+			c:bgOwned: false;
 			c:bold: false;
 			c:underline: false;
 			c:reverse: false;
@@ -103,14 +105,24 @@ Class is TheoBuffer{
 		}
 		local TheoCell is c: cells:get(index: y * width + x);
 		c:ch: ch;
-		if { fg:isSet() } then { c:fg: fg; }
-		if { bg:isSet() } then { c:bg: bg; }
+		# Caller-supplied colors may be shared across many cells (e.g. [fillRect]), so they are never mutated in place.
+		if { fg:isSet() } then {
+			c:fg: fg;
+			c:fgOwned: false;
+		}
+		if { bg:isSet() } then {
+			c:bg: bg;
+			c:bgOwned: false;
+		}
 		c:bold: bold;
 		c:underline: underline;
 		c:reverse: reverse;
 	}
 
-	## Sets a cell using unboxed packed 32-bit RGB colors ([Color32]), mutating RGB [TheoColor]s in place when possible.
+	## Sets a cell using unboxed packed 32-bit RGB colors ([Color32]).
+	##
+	## Reuses the cell's RGB [TheoColor]s in place only when this method created them (`fgOwned` / `bgOwned`);
+	## colors assigned through [setCell] may be shared with other cells and are replaced instead of mutated.
 	Function is setCellRgb(Int is x, Int is y, String is ch, Int is fgRgb, Int is bgRgb, Boolean is bold: false){
 		if { x < clipX || x >= clipX + clipW || y < clipY || y >= clipY + clipH } then {
 			return;
@@ -123,22 +135,24 @@ Class is TheoBuffer{
 		local Int is fr: (fgRgb >> 16) & 255;
 		local Int is fg: (fgRgb >> 8) & 255;
 		local Int is fb: fgRgb & 255;
-		if { c:fg:kind == 2 } then {
+		if { c:fgOwned && c:fg:kind == 2 } then {
 			c:fg:c1: fr;
 			c:fg:c2: fg;
 			c:fg:c3: fb;
 		} else {
 			c:fg: TheoColor:rgb(r: fr, g: fg, b: fb);
+			c:fgOwned: true;
 		}
 		local Int is br: (bgRgb >> 16) & 255;
 		local Int is bg: (bgRgb >> 8) & 255;
 		local Int is bb: bgRgb & 255;
-		if { c:bg:kind == 2 } then {
+		if { c:bgOwned && c:bg:kind == 2 } then {
 			c:bg:c1: br;
 			c:bg:c2: bg;
 			c:bg:c3: bb;
 		} else {
 			c:bg: TheoColor:rgb(r: br, g: bg, b: bb);
+			c:bgOwned: true;
 		}
 		c:bold: bold;
 		c:underline: false;
