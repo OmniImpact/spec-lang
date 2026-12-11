@@ -15,6 +15,12 @@ Class of SpecUnitTest is TestSpecUnitCli{
 	replace [Str] is testGroup: ['utilities', 'specunit', 'cli'];
 	replace TestScope is testScope: TestScope:BEHAVIOR;
 
+	## Each test drives several full `bin/specunit` runs (a compile per
+	## fixture suite), which can exceed the 30s default on a loaded machine.
+	replace Function of Int is timeoutMs(){
+		return 180000;
+	}
+
 	local Function is writeSuite(String is path, String is clsName, String is grpLit, String is scopeLit){
 		local [String] is lines: [
 			"Class of SpecUnitTest is {{clsName}}{",
