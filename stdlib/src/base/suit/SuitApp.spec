@@ -15,7 +15,7 @@ Class is SuitApp{
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
 		['base', 'suit', [
-			SuitWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
+			SuitWindow, SuitSecondaryWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
 			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, MouseButton, Theme, SuitView,
 			FocusNav, InputQueue, LayerBuffer, LayerCompositor
 		]],
@@ -32,6 +32,7 @@ Class is SuitApp{
 	Boolean is centerOnOpen: false;
 	Float is scaleFactor: 1.0;
 	Boolean is decorated: true;
+	Boolean is transparent: false;
 	Boolean is useVulkan: false;
 	String is iconSvg: '';
 	SvgAsset is iconAsset: ();
@@ -61,6 +62,7 @@ Class is SuitApp{
 	local [ISuitMenuBar] is activeMenuBarSlot: [];
 	local DrawContext is defaultDrawCtx: (canvas: SuitCanvas:EMPTY);
 	local Array of ISuitDialog is dialogs: Array();
+	local Array of SuitSecondaryWindow is secondaryWindows: Array();
 	local Float is appliedScale: 0.0;
 	local Int is windowThreadId: 0;
 	local SuitWindow is activeWin: ();
@@ -79,6 +81,7 @@ Class is SuitApp{
 		Float is screenHeightRatio: 0.0,
 		Boolean is centerOnOpen: false,
 		Boolean is decorated: true,
+		Boolean is transparent: false,
 		Boolean is useVulkan: false,
 		String | SvgAsset is iconSvg: '',
 		Int is targetFps: 0,
@@ -94,6 +97,7 @@ Class is SuitApp{
 		:screenHeightRatio: screenHeightRatio;
 		:centerOnOpen: centerOnOpen;
 		:decorated: decorated;
+		:transparent: transparent;
 		:useVulkan: useVulkan;
 		iconAsset: SvgAsset:from(svg: iconSvg);
 		:iconSvg: iconAsset:svgSrc;
@@ -161,7 +165,9 @@ Class is SuitApp{
 		}
 		onBeforeRenderUi(w, h, scale);
 		defaultDrawCtx:rebind(canvas: canvas);
-		if { hasTheme } then {
+		if { transparent } then {
+			canvas:clear(color: 0);
+		} else if { hasTheme } then {
 			activeTheme:background:render(ctx: defaultDrawCtx, x: 0, y: 0, w: w, h: h, scaleFactor: scale);
 		}
 		if { hasRoot } then {
@@ -228,10 +234,77 @@ Class is SuitApp{
 		activeMenuBarSlot: [menuBar];
 	}
 
+	## Opens and registers a secondary window pumped in-process by this [SuitApp].
+	Function of SuitSecondaryWindow is openSecondaryWindow(
+		String is title,
+		Int is width,
+		Int is height,
+		Boolean is decorated: true,
+		Boolean is transparent: false,
+		Node is root,
+		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
+	){
+		local SuitSecondaryWindow is sec: (
+			title: title,
+			width: width,
+			height: height,
+			decorated: decorated,
+			transparent: transparent,
+			rootNode: root,
+			activeTheme: activeTheme,
+			hasTheme: hasTheme,
+			onCloseRequest: onCloseRequest
+		);
+		sec:open();
+		secondaryWindows:add(item: sec);
+		return sec;
+	}
+
+	## Closes and removes a previously opened [SuitSecondaryWindow].
+	Function is closeSecondaryWindow(SuitSecondaryWindow is sec){
+		sec:close();
+		local Int is i: 0;
+		while { i < secondaryWindows:length() } {
+			if { secondaryWindows:get(index: i) is sec } then {
+				secondaryWindows:removeAt(index: i, default: SuitSecondaryWindow());
+				return;
+			}
+			i: i + 1;
+		}
+	}
+
+	local Function is pumpSecondaryWindows(){
+		local Int is i: 0;
+		while { i < secondaryWindows:length() } {
+			local SuitSecondaryWindow is sec: secondaryWindows:get(index: i);
+			sec:pump();
+			if { !sec:isOpen() } then {
+				secondaryWindows:removeAt(index: i, default: SuitSecondaryWindow());
+			} else {
+				i: i + 1;
+			}
+		}
+	}
+
 	## Registers a non-blocking secondary [ISuitDialog] to be polled and ticked on the main thread.
 	Function is addDialog(ISuitDialog is dlg){
 		if { hasTheme } then { dlg:applyTheme(theme: activeTheme); }
 		dialogs:add(item: dlg);
+	}
+
+	## Updates the OS window title.
+	Function is setTitle(String is nextTitle){
+		title: nextTitle;
+		if { hasActiveWin } then {
+			activeWin:setTitle(title: nextTitle);
+		}
+	}
+
+	## Requests an interactive OS window move on the active window (for borderless dragging).
+	Function is startWindowMove(){
+		if { hasActiveWin } then {
+			activeWin:startMove();
+		}
 	}
 
 	## Requests a Layer 1 UI re-render on the secondary UI thread.
@@ -427,6 +500,7 @@ Class is SuitApp{
 	}
 
 	local Function is pumpEventsAndDialogs(SuitWindow is win, Int is nowMs){
+		KeyMod:shared:setCurrentMods(mods: win:mods());
 		local Boolean is polling: true;
 		local Int is drained: 0;
 		while { polling && drained < 512 } {
@@ -557,7 +631,11 @@ Class is SuitApp{
 		state:beginRun(width: initW, height: initH, scale: initSc);
 
 		local SuitCanvas is presentCanvas: (width: initW, height: initH);
-		presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
+		if { transparent } then {
+			presentCanvas:clear(color: 0);
+		} else {
+			presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
+		}
 		win:present(canvas: presentCanvas);
 
 		local Int is startMs: Time:monotonicMs();
@@ -579,6 +657,7 @@ Class is SuitApp{
 							if { closeCb() } then { stop(); }
 						} else {
 							pumpEventsAndDialogs(win: win, nowMs: nowMs);
+							pumpSecondaryWindows();
 
 							local Int is nextFrameUs: renderAppFrame(
 								win: win,
@@ -601,6 +680,12 @@ Class is SuitApp{
 			}
 		});
 
+		local Int is siEnd: 0;
+		while { siEnd < secondaryWindows:length() } {
+			secondaryWindows:get(index: siEnd):close();
+			siEnd: siEnd + 1;
+		}
+		secondaryWindows:clear();
 		local Int is diEnd: 0;
 		while { diEnd < dialogs:length() } {
 			dialogs:get(index: diEnd):dispose();

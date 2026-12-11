@@ -1,0 +1,22 @@
+{
+  "name": "specwidgets",
+  "version": "0.1.0",
+  "description": "Spectacular Widgets designer and runtime",
+  "usage": "specwidgets [widget.json] [--mode editor|controller|widget] [--state path]",
+  "options": [
+    {
+      "short": "m",
+      "long": "mode",
+      "type": "string",
+      "arg": "mode",
+      "description": "Execution mode: editor, controller, or widget"
+    },
+    {
+      "short": "s",
+      "long": "state",
+      "type": "string",
+      "arg": "file.json",
+      "description": "Shared Run-mode IPC state JSON path"
+    }
+  ]
+}

@@ -290,6 +290,12 @@ Class is Window{
 		base:sysinternal:Window:pal_window_maximize(handle: handle);
 	}
 
+	## Begins an interactive window move on the current pointer press.
+	Function is startMove(){
+		if { handle <= 0 } then { return; }
+		base:sysinternal:Window:pal_window_start_move(handle: handle);
+	}
+
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
 	held Function of Boolean is osMenuBarSupported(){
 		return base:sysinternal:Window:pal_window_supports_os_menu_bar() != 0;

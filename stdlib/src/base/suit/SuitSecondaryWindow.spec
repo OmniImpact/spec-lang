@@ -1,0 +1,118 @@
+#! Package base:suit
+#! Secondary native OS window pumped in-process by [SuitApp] for multi-window applications.
+
+## Manages a secondary [SuitWindow], layout root, and software-rendered [SuitCanvas].
+Class is SuitSecondaryWindow{
+	replace [String] is namespace: ['base', 'suit'];
+
+	merge [[String]] is using: [
+		['base', 'fabric', DrawContext],
+		['base', 'suit', [InputEvent, SuitCanvas, SuitWindow, Theme]],
+		['base', 'suit', 'layout', [Constraints, Node, Rect, Scale]]
+	];
+
+	String is title: 'Window';
+	Int is width: 400;
+	Int is height: 300;
+	Boolean is decorated: true;
+	Boolean is transparent: false;
+	Node is rootNode: ();
+	Theme is activeTheme: ();
+	Boolean is hasTheme: false;
+	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
+
+	local SuitWindow is win: ();
+	local SuitCanvas is presentCanvas: ();
+	local DrawContext is drawCtx: (canvas: SuitCanvas:EMPTY);
+	local Boolean is openFlag: false;
+	local Boolean is dirtyFlag: true;
+	local Float is appliedScale: 0.0;
+
+	## Opens the native OS window and binds invalidation to trigger redraws.
+	Function of Boolean is open(){
+		win: SuitWindow(title: title, width: width, height: height, decorated: decorated, useVulkan: false);
+		if { !win:open() } then { return false; }
+		openFlag: true;
+		dirtyFlag: true;
+		local Int is w: win:width();
+		local Int is h: win:height();
+		presentCanvas: SuitCanvas(width: if({ w > 0 }, { w }, { 1 }), height: if({ h > 0 }, { h }, { 1 }));
+		local SuitSecondaryWindow is selfRef: :;
+		rootNode:setOnInvalidate(fn: { selfRef:markDirty(); });
+		if { hasTheme } then { rootNode:applyTheme(theme: activeTheme); }
+		return true;
+	}
+
+	## Marks this secondary window dirty for repaint on the next pump tick.
+	Function is markDirty(){
+		dirtyFlag: true;
+	}
+
+	## Begins an interactive OS window move on the current pointer press.
+	Function is startMove(){
+		if { openFlag } then { win:startMove(); }
+	}
+
+	## Returns `true` while this secondary window remains open.
+	Function of Boolean is isOpen(){
+		return openFlag && win:isOpen();
+	}
+
+	## Closes and disposes this secondary window.
+	Function is close(){
+		if { openFlag } then {
+			openFlag: false;
+			win:close();
+			win:destroy();
+			presentCanvas:dispose();
+		}
+	}
+
+	## Polls window events and repaints if dirty.
+	Function is pump(){
+		if { !openFlag } then { return; }
+		if { !win:pollTimeout(timeoutMs: 0) } then {
+			local Function of Boolean is cb: onCloseRequest;
+			cb();
+			close();
+			return;
+		}
+		if { win:consumeCloseRequested() } then {
+			local Function of Boolean is cb: onCloseRequest;
+			if { cb() } then { close(); }
+			return;
+		}
+		local InputEvent is ev: win:pollEvent();
+		while { ev != InputEvent:None } {
+			if { rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
+			ev: win:pollEvent();
+		}
+		local Int is curW: win:width();
+		local Int is curH: win:height();
+		local Float is curSc: win:scaleFactor();
+		if { curW > 0 && curH > 0 && (curW != presentCanvas:width || curH != presentCanvas:height) } then {
+			presentCanvas:resize(width: curW, height: curH);
+			dirtyFlag: true;
+		}
+		if { dirtyFlag && curW > 0 && curH > 0 } then {
+			dirtyFlag: false;
+			if { curSc != appliedScale } then {
+				appliedScale: curSc;
+				rootNode:setScale(scale: Scale(factor: curSc));
+			}
+			drawCtx:rebind(canvas: presentCanvas);
+			if { transparent } then {
+				presentCanvas:clear(color: 0);
+			} else if { hasTheme } then {
+				activeTheme:background:render(ctx: drawCtx, x: 0, y: 0, w: curW, h: curH, scaleFactor: curSc);
+			} else {
+				presentCanvas:clear(color: (255 << 24) | (24 << 16) | (24 << 8) | 28);
+			}
+			rootNode:measure(c: Constraints(minW: curW, maxW: curW, minH: curH, maxH: curH));
+			rootNode:arrange(bounds: Rect(x: 0, y: 0, width: curW, height: curH));
+			rootNode:paint(ctx: drawCtx);
+			rootNode:paintOverlay(ctx: drawCtx);
+			win:present(canvas: presentCanvas);
+		}
+	}
+}

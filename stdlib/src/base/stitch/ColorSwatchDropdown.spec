@@ -8,13 +8,13 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 		['base', 'struct', Array],
 		['base', 'fabric', Color],
 		['base', 'scrap', ColorSwatchDropdown],
-		['base', 'signal', [BoolEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['base', 'stitch', StitchBind]
 	];
 
 	## Initializes a reactive [ColorSwatchDropdown] accepting static values or emitters for every property.
 	merge Function is init(
-		Color is color: (r: 100, g: 180, b: 255),
+		Color | IntEmitter is color: Color(r: 100, g: 180, b: 255),
 		Boolean | BoolEmitter is showPicker: true,
 		Boolean | BoolEmitter is showHistory: true,
 		Boolean | BoolEmitter is linearPicker: false,
@@ -26,7 +26,7 @@ Class of ColorSwatchDropdown is ColorSwatchDropdown{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			color,
+			StitchBind:color(prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }),
 			StitchBind:bool(prop: showPicker, onUpdate: local Function(Boolean is v){ :showPicker: v; invalidate(); }),
 			StitchBind:bool(prop: showHistory, onUpdate: local Function(Boolean is v){ :showHistory: v; invalidate(); }),
 			StitchBind:bool(prop: linearPicker, onUpdate: local Function(Boolean is v){ :linearPicker: v; picker:linear: v; invalidate(); }),

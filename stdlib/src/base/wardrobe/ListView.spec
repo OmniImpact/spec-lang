@@ -25,6 +25,7 @@ Class of Node is ListView{
 	Boolean is showBorder: true;
 	Function is onSelect: local Function(Int is _idx){};
 	Function is onReorder: local Function(Int is _from, Int is _to){};
+	Function is onRightClick: local Function(Int is _idx, Int is _x, Int is _y){};
 
 	local ListBody is bodyNode: ();
 	local ScrollView is bodyScroll: ();
@@ -42,6 +43,7 @@ Class of Node is ListView{
 		Boolean is showBorder: true,
 		Function is onSelect: local Function(Int is _idx){},
 		Function is onReorder: local Function(Int is _from, Int is _to){},
+		Function is onRightClick: local Function(Int is _idx, Int is _x, Int is _y){},
 		String is tooltip: ''
 	){
 		:items: items;
@@ -53,6 +55,7 @@ Class of Node is ListView{
 		:showBorder: showBorder;
 		:onSelect: onSelect;
 		:onReorder: onReorder;
+		:onRightClick: onRightClick;
 		:tooltip: tooltip;
 
 		bodyNode: ListBody(
@@ -65,6 +68,11 @@ Class of Node is ListView{
 				:selectedIndex: bodyNode:selectedIndex;
 				local Function is rcb: :onReorder;
 				rcb(fromIdx, toIdx);
+			},
+			onRowRightClick: local Function(Int is idx, Int is x, Int is y){
+				:selectedIndex: idx;
+				local Function is rccb: :onRightClick;
+				rccb(idx, x, y);
 			}
 		);
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
