@@ -54,6 +54,9 @@ Class of Node is CanvasView{
 	local Int is pinchLastMidX: 0;
 	local Int is pinchLastMidY: 0;
 	local PixelCanvas is layerCache: (width: 0, height: 0);
+	local PixelCanvas is shadowCache: (width: 0, height: 0);
+	local Int is cachedShadowW: -1;
+	local Int is cachedShadowH: -1;
 	local Int is cachedDocRev: -1;
 	local Int is cachedW: -1;
 	local Int is cachedH: -1;
@@ -143,12 +146,25 @@ Class of Node is CanvasView{
 		local Int is oy: originY();
 		local Int is sw: scaledDim(raw: docWidth);
 		local Int is sh: scaledDim(raw: docHeight);
-		ctx:drawShadow(
-			x: ox, y: oy, w: sw, h: sh, radius: 0,
-			offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
-		);
 		local Float is z: effZoom();
 		if { enableLayerCache && sw > 0 && sh > 0 && sw * sh <= 16777216 } then {
+			local Int is padS: 14;
+			if { cachedShadowW != sw || cachedShadowH != sh } then {
+				local Int is sW: sw + padS * 2;
+				local Int is sH: sh + padS * 2;
+				if { shadowCache:width != sW || shadowCache:height != sH } then {
+					shadowCache: PixelCanvas(width: sW, height: sH);
+				}
+				local DrawContext is sCtx: (canvas: shadowCache);
+				sCtx:clearTransparent();
+				sCtx:drawShadow(
+					x: padS, y: padS, w: sw, h: sh, radius: 0,
+					offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
+				);
+				cachedShadowW: sw;
+				cachedShadowH: sh;
+			}
+			ctx:blitArgb(dstX: ox - padS, dstY: oy - padS, srcAddr: shadowCache:pixelsAddr(), srcW: shadowCache:width, srcH: shadowCache:height);
 			local Boolean is dirty: (
 				layerCache:width != sw || layerCache:height != sh ||
 				cachedDocRev != docRev || cachedW != sw || cachedH != sh ||
@@ -177,6 +193,10 @@ Class of Node is CanvasView{
 			}
 			ctx:blitArgb(dstX: ox, dstY: oy, srcAddr: layerCache:pixelsAddr(), srcW: sw, srcH: sh);
 		} else {
+			ctx:drawShadow(
+				x: ox, y: oy, w: sw, h: sh, radius: 0,
+				offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
+			);
 			local RenderQuality is prevQ: ctx:quality;
 			ctx:quality: quality;
 			if { z != 1.0 } then {

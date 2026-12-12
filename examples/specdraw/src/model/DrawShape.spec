@@ -126,6 +126,12 @@ Class is DrawShape{
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
 
+	## Returns `true` if the polyline cache needs to be rebuilt for [segsPerSpan].
+	Function of Boolean is needsPolylineCache(Int is segsPerSpan: 12){
+		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
+		return cachedPolySegs != segs;
+	}
+
 	## Ensures the cached sub-pixel flattened polyline for [segsPerSpan] is up to date.
 	Function is ensurePolylineCache(Int is segsPerSpan: 12){
 		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });

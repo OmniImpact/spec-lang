@@ -7,6 +7,7 @@ Class of CanvasView is DrawCanvasScrap{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
+		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
@@ -141,6 +142,7 @@ Class of CanvasView is DrawCanvasScrap{
 		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
 		local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: sxScale);
 		local Int is totalShapes: 0;
+		local Array of DrawShape is staleShapes: Array();
 		local Int is li: 0;
 		while { li < doc:layers:length() } {
 			local DrawLayer is layer: doc:layers:get(index: li);
@@ -148,8 +150,8 @@ Class of CanvasView is DrawCanvasScrap{
 				local Int is si: 0;
 				while { si < layer:shapes:length() } {
 					local DrawShape is s: layer:shapes:get(index: si);
-					if { s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE } then {
-						s:ensurePolylineCache(segsPerSpan: segs);
+					if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsPolylineCache(segsPerSpan: segs) } then {
+						staleShapes:add(item: s);
 					}
 					totalShapes: totalShapes + 1;
 					si: si + 1;
@@ -158,6 +160,8 @@ Class of CanvasView is DrawCanvasScrap{
 			li: li + 1;
 		}
 		if { totalShapes == 0 } then { return; }
+
+		DrawCanvasScrap:prepPolylineCache(staleShapes: staleShapes, segs: segs);
 
 		local PixelCanvas is targetPx: ctx:canvas;
 		local Int is cX0: if({ ctx:hasClip }, { ctx:clipX }, { 0 });
@@ -172,7 +176,7 @@ Class of CanvasView is DrawCanvasScrap{
 
 		local Int is stripCount: 1;
 		if { totalShapes >= 8 && cH >= 64 } then {
-			stripCount: if({ totalShapes >= 48 && cH >= 128 }, { 6 }, { 4 });
+			stripCount: if({ totalShapes >= 32 && cH >= 128 }, { 16 }, { 8 });
 		}
 		local Float is syScale: if({ ctx:hasVisual }, { ctx:visScaleY }, { 1.0 });
 		local Float is syAnchor: if({ ctx:hasVisual }, { ctx:visAnchorY }, { 0.0 });
@@ -227,6 +231,50 @@ Class of CanvasView is DrawCanvasScrap{
 				}
 			}
 		);
+	}
+
+	local held Function is prepPolylineCache(Array of DrawShape is staleShapes, Int is segs){
+		if { staleShapes:length() < 8 } then {
+			local Int is si: 0;
+			while { si < staleShapes:length() } {
+				staleShapes:get(index: si):ensurePolylineCache(segsPerSpan: segs);
+				si: si + 1;
+			}
+			return;
+		}
+		local Int is n: staleShapes:length();
+		local Int is bufPtr: Mem:alloc(bytes: n * 8);
+		local Int is bi: 0;
+		while { bi < n } {
+			Mem:storeI64(ptr: bufPtr, byteOffset: bi * 8, val: Mem:objToAddr(obj: staleShapes:get(index: bi)));
+			bi: bi + 1;
+		}
+		local Int is prepWorkers: if({ n >= 64 }, { 8 }, { 4 });
+		local Int is chunkSz: (n + prepWorkers - 1) / prepWorkers;
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _err){ return false; },
+			body: local Function(ThreadScope is scope){
+				local Int is wi: 0;
+				while { wi < prepWorkers } {
+					local Int is cStart: wi * chunkSz;
+					local Int is cEnd: cStart + chunkSz;
+					if { cEnd > n } then { cEnd: n; }
+					if { cEnd > cStart } then {
+						scope:spawn(task: local Function(){
+							local Int is k: cStart;
+							while { k < cEnd } {
+								local Int is addr: Mem:loadI64(ptr: bufPtr, byteOffset: k * 8);
+								local DrawShape is sh: Mem:addrToObj(addr: addr, default: DrawShape()) as DrawShape;
+								sh:ensurePolylineCache(segsPerSpan: segs);
+								k: k + 1;
+							}
+						});
+					}
+					wi: wi + 1;
+				}
+			}
+		);
+		Mem:free(ptr: bufPtr);
 	}
 
 	local held Function is paintStrip(
