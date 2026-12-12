@@ -25,7 +25,7 @@ Class of Node is CanvasView{
 	Boolean is active: true;
 	Int is padPx: 32;
 	Boolean is clipLayers: true;
-	Boolean is enableLayerCache: true;
+	Boolean is enableLayerCache: false;
 	Int is docRev: 0;
 	ICanvasBackground is background: CanvasBackground();
 	Array of ICanvasLayer is layers: Array();

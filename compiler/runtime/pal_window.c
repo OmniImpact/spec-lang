@@ -2465,7 +2465,37 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
     for (int y = 0; y < copy_h; y++) {
         const uint32_t* srow = src + (size_t)y * (size_t)width;
         uint32_t* drow = dst + (size_t)y * (size_t)w->width;
-        for (int x = 0; x < copy_w; x++) {
+        int x = 0;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+        const __m128i zero = _mm_setzero_si128();
+        const __m128i alpha32Mask = _mm_set1_epi32((int)0xFF000000u);
+        const __m128i c128 = _mm_set1_epi16(128);
+        const __m128i c257 = _mm_set1_epi16(257);
+        const __m128i alpha16Mask = _mm_set_epi16(-1, 0, 0, 0, -1, 0, 0, 0);
+        const __m128i rgb16Mask = _mm_set_epi16(0, -1, -1, -1, 0, -1, -1, -1);
+        for (; x + 4 <= copy_w; x += 4) {
+            __m128i p = _mm_loadu_si128((const __m128i*)(srow + x));
+            __m128i pa = _mm_and_si128(p, alpha32Mask);
+            if (_mm_movemask_epi8(_mm_cmpeq_epi32(pa, alpha32Mask)) == 0xFFFF) {
+                _mm_storeu_si128((__m128i*)(drow + x), p);
+                continue;
+            }
+            if (_mm_movemask_epi8(_mm_cmpeq_epi32(pa, zero)) == 0xFFFF) {
+                _mm_storeu_si128((__m128i*)(drow + x), zero);
+                continue;
+            }
+            __m128i lo = _mm_unpacklo_epi8(p, zero);
+            __m128i hi = _mm_unpackhi_epi8(p, zero);
+            __m128i aLo = _mm_shufflehi_epi16(_mm_shufflelo_epi16(lo, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
+            __m128i aHi = _mm_shufflehi_epi16(_mm_shufflelo_epi16(hi, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
+            __m128i prLo = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(lo, aLo), c128), c257);
+            __m128i prHi = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(hi, aHi), c128), c257);
+            __m128i resLo = _mm_or_si128(_mm_and_si128(lo, alpha16Mask), _mm_and_si128(prLo, rgb16Mask));
+            __m128i resHi = _mm_or_si128(_mm_and_si128(hi, alpha16Mask), _mm_and_si128(prHi, rgb16Mask));
+            _mm_storeu_si128((__m128i*)(drow + x), _mm_packus_epi16(resLo, resHi));
+        }
+#endif
+        for (; x < copy_w; x++) {
             uint32_t p = srow[x];
             uint32_t a = p >> 24;
             if (a == 255) {
