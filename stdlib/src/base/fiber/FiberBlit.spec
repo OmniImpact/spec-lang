@@ -130,15 +130,23 @@ Class is FiberBlit{
 				local Int is sx: px - x;
 				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: (sy * w + sx) * 4);
 				local Int is a: (src >> 24) & 255;
-				if { effOp < 255 } then { a: (a * effOp) / 255; }
-				if { a >= 255 } then {
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: src);
-				} else if { a > 0 } then {
-					local Int is dstOff: (py * bw + px) * 4;
-					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOver(
-						dst: dst, srcA: a, srcR: (src >> 16) & 255, srcG: (src >> 8) & 255, srcB: src & 255
-					));
+				if { a > 0 } then {
+					local Int is effSrc: src;
+					if { effOp < 255 } then {
+						local Int is na: (a * effOp + 127) / 255;
+						local Int is nr: (((src >> 16) & 255) * effOp + 127) / 255;
+						local Int is ng: (((src >> 8) & 255) * effOp + 127) / 255;
+						local Int is nb: ((src & 255) * effOp + 127) / 255;
+						effSrc: (na << 24) | (nr << 16) | (ng << 8) | nb;
+					}
+					local Int is effA: (effSrc >> 24) & 255;
+					if { effA >= 255 } then {
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: effSrc);
+					} else if { effA > 0 } then {
+						local Int is dstOff: (py * bw + px) * 4;
+						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOverPremul(dst: dst, srcPremul: effSrc));
+					}
 				}
 				px: px + 1;
 			}
@@ -172,17 +180,19 @@ Class is FiberBlit{
 				local Int is cov: (src >> 24) & 255;
 				if { cov > 0 } then {
 					local Int is lum: (77 * ((src >> 16) & 255) + 150 * ((src >> 8) & 255) + 29 * (src & 255)) / 255;
-					if { lum > 255 } then { lum: 255; }
-					local Int is srcR: (tintR * lum) / 255;
-					local Int is srcG: (tintG * lum) / 255;
-					local Int is srcB: (tintB * lum) / 255;
-					local Int is a: (cov * tintA) / 255;
+					if { lum > cov } then { lum: cov; }
+					local Int is pR: (((tintR * lum) / 255) * tintA + 127) / 255;
+					local Int is pG: (((tintG * lum) / 255) * tintA + 127) / 255;
+					local Int is pB: (((tintB * lum) / 255) * tintA + 127) / 255;
+					local Int is a: (cov * tintA + 127) / 255;
 					if { a >= 255 } then {
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (pR << 16) | (pG << 8) | pB);
 					} else if { a > 0 } then {
 						local Int is dstOff: (py * bw + px) * 4;
 						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOverPremul(
+							dst: dst, srcPremul: (a << 24) | (pR << 16) | (pG << 8) | pB
+						));
 					}
 				}
 				px: px + 1;
@@ -218,17 +228,19 @@ Class is FiberBlit{
 					local Int is tintA: (tintColor >> 24) & 255;
 					if { tintA > 0 } then {
 						local Int is lum: (77 * ((src >> 16) & 255) + 150 * ((src >> 8) & 255) + 29 * (src & 255)) / 255;
-						if { lum > 255 } then { lum: 255; }
-						local Int is srcR: (((tintColor >> 16) & 255) * lum) / 255;
-						local Int is srcG: (((tintColor >> 8) & 255) * lum) / 255;
-						local Int is srcB: ((tintColor & 255) * lum) / 255;
-						local Int is a: (cov * tintA) / 255;
+						if { lum > cov } then { lum: cov; }
+						local Int is pR: (((((tintColor >> 16) & 255) * lum) / 255) * tintA + 127) / 255;
+						local Int is pG: (((((tintColor >> 8) & 255) * lum) / 255) * tintA + 127) / 255;
+						local Int is pB: ((((tintColor & 255) * lum) / 255) * tintA + 127) / 255;
+						local Int is a: (cov * tintA + 127) / 255;
 						if { a >= 255 } then {
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (pR << 16) | (pG << 8) | pB);
 						} else if { a > 0 } then {
 							local Int is dstOff: (py * bw + px) * 4;
 							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOverPremul(
+								dst: dst, srcPremul: (a << 24) | (pR << 16) | (pG << 8) | pB
+							));
 						}
 					}
 				}

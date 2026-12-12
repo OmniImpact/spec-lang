@@ -268,19 +268,58 @@ void spec_simd_blend_span_alpha_cov(int64_t dst_ptr, int64_t cov_ptr, int64_t co
     }
 }
 
+static inline uint32_t _spec_blend_premul_over_u32(uint32_t dst, uint32_t srcPremul) {
+    uint32_t sa = (srcPremul >> 24) & 0xFFu;
+    if (sa == 0u) return dst;
+    if (sa >= 255u || dst == 0u) return srcPremul;
+    uint32_t invA = 255u - sa;
+    uint32_t outA = sa + (((dst >> 24) & 0xFFu) * invA + 127u) / 255u;
+    uint32_t outR = ((srcPremul >> 16) & 0xFFu) + (((dst >> 16) & 0xFFu) * invA + 127u) / 255u;
+    uint32_t outG = ((srcPremul >> 8) & 0xFFu) + (((dst >> 8) & 0xFFu) * invA + 127u) / 255u;
+    uint32_t outB = (srcPremul & 0xFFu) + ((dst & 0xFFu) * invA + 127u) / 255u;
+    if (outA > 255u) outA = 255u;
+    if (outR > outA) outR = outA;
+    if (outG > outA) outG = outA;
+    if (outB > outA) outB = outA;
+    return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+}
+
 void spec_simd_blit_span_src_over(int64_t dst_ptr, int64_t src_ptr, int64_t count) {
     if (dst_ptr == 0 || src_ptr == 0 || count <= 0) return;
     uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
     const uint32_t* src = (const uint32_t*)(uintptr_t)src_ptr;
-    for (int64_t i = 0; i < count; i++) {
-        uint32_t s = src[i];
-        uint32_t sa = (s >> 24) & 0xFFu;
-        if (sa == 0) continue;
-        if (sa >= 255u) {
-            dst[i] = s;
-        } else {
-            dst[i] = _spec_blend_src_over_u32(dst[i], sa, (s >> 16) & 0xFFu, (s >> 8) & 0xFFu, s & 0xFFu);
+    int64_t i = 0;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+    const __m128i zero = _mm_setzero_si128();
+    const __m128i alphaMask = _mm_set1_epi32((int32_t)0xFF000000u);
+    const __m128i c255 = _mm_set1_epi16(255);
+    const __m128i c128 = _mm_set1_epi16(128);
+    const __m128i c257 = _mm_set1_epi16(257);
+    for (; i + 4 <= count; i += 4) {
+        __m128i s = _mm_loadu_si128((const __m128i*)(src + i));
+        __m128i sa = _mm_and_si128(s, alphaMask);
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(sa, zero)) == 0xFFFF) continue;
+        if (_mm_movemask_epi8(_mm_cmpeq_epi32(sa, alphaMask)) == 0xFFFF) {
+            _mm_storeu_si128((__m128i*)(dst + i), s);
+            continue;
         }
+        __m128i d = _mm_loadu_si128((const __m128i*)(dst + i));
+        __m128i sLo = _mm_unpacklo_epi8(s, zero);
+        __m128i sHi = _mm_unpackhi_epi8(s, zero);
+        __m128i dLo = _mm_unpacklo_epi8(d, zero);
+        __m128i dHi = _mm_unpackhi_epi8(d, zero);
+        __m128i aLo = _mm_shufflehi_epi16(_mm_shufflelo_epi16(sLo, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
+        __m128i aHi = _mm_shufflehi_epi16(_mm_shufflelo_epi16(sHi, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
+        __m128i invLo = _mm_sub_epi16(c255, aLo);
+        __m128i invHi = _mm_sub_epi16(c255, aHi);
+        __m128i bdLo = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(dLo, invLo), c128), c257);
+        __m128i bdHi = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(dHi, invHi), c128), c257);
+        __m128i out8 = _mm_adds_epu8(s, _mm_packus_epi16(bdLo, bdHi));
+        _mm_storeu_si128((__m128i*)(dst + i), out8);
+    }
+#endif
+    for (; i < count; i++) {
+        dst[i] = _spec_blend_premul_over_u32(dst[i], src[i]);
     }
 }
 

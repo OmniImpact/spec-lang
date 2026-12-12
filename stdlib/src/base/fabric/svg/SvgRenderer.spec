@@ -692,9 +692,9 @@ Class is SvgRenderer{
 					local Int is cov: (hits * 255) / 16;
 					local Int is idx: py * widthPx + px;
 					Mem:storeByte(ptr: maskAddr, byteOffset: idx, val: cov);
-					local Int is outR: rSum / hits;
-					local Int is outG: gSum / hits;
-					local Int is outB: bSum / hits;
+					local Int is outR: ((rSum / hits) * cov + 127) / 255;
+					local Int is outG: ((gSum / hits) * cov + 127) / 255;
+					local Int is outB: ((bSum / hits) * cov + 127) / 255;
 					Mem:storeI32(ptr: argbAddr, byteOffset: idx * 4, val: (cov << 24) | (outR << 16) | (outG << 8) | outB);
 				}
 				px: px + 1;

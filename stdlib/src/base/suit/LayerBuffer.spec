@@ -7,7 +7,7 @@ Class is LayerBuffer{
 	merge [[String]] is using: [
 		['base', 'sys', SpinLock],
 		['base', 'sys', as Defer()],
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Mem(), as Simd()]],
 		['base', 'suit', SuitCanvas]
 	];
 
@@ -118,36 +118,9 @@ Class is LayerBuffer{
 		} else {
 			local Int is row: 0;
 			while { row < copyH } {
-				local Int is col: 0;
-				local Int is sRowBase: (sy0 + row) * sw + sx0;
-				local Int is dRowBase: (dy0 + row) * dw + dx0;
-				while { col < copyW } {
-					local Int is sp: Mem:loadI32(ptr: srcPtr, byteOffset: (sRowBase + col) * 4);
-					local Int is sa: (sp >> 24) & 255;
-					if { sa == 255 } then {
-						Mem:storeI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4, val: sp);
-					} else {
-						if { sa > 0 } then {
-							local Int is dp: Mem:loadI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4);
-							local Int is invA: 255 - sa;
-							local Int is sr: (sp >> 16) & 255;
-							local Int is sg: (sp >> 8) & 255;
-							local Int is sb: sp & 255;
-							local Int is dr: (dp >> 16) & 255;
-							local Int is dg: (dp >> 8) & 255;
-							local Int is db: dp & 255;
-							local Int is tr: (sr * sa) + (dr * invA);
-							local Int is tg: (sg * sa) + (dg * invA);
-							local Int is tb: (sb * sa) + (db * invA);
-							local Int is or: (tr + 1 + (tr >> 8)) >> 8;
-							local Int is og: (tg + 1 + (tg >> 8)) >> 8;
-							local Int is ob: (tb + 1 + (tb >> 8)) >> 8;
-							local Int is outPx: (255 << 24) | (or << 16) | (og << 8) | ob;
-							Mem:storeI32(ptr: dstPtr, byteOffset: (dRowBase + col) * 4, val: outPx);
-						}
-					}
-					col: col + 1;
-				}
+				local Int is sOff: ((sy0 + row) * sw + sx0) * 4;
+				local Int is dOff: ((dy0 + row) * dw + dx0) * 4;
+				Simd:blitSpanSrcOver(dst: dstPtr + dOff, src: srcPtr + sOff, count: copyW);
 				row: row + 1;
 			}
 		}

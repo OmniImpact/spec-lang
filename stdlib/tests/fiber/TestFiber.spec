@@ -67,9 +67,9 @@ Class of SpecUnitTest is TestFiber{
 		Assert:areEqualInt(0xFF112233, FiberBlend:srcOverArgb(dst: 0xFF000000, color: 0xFF112233));
 		Assert:areEqualInt(0xFF445566, FiberBlend:srcOverArgb(dst: 0xFF445566, color: 0x00112233));
 
-		# Transparent destination preserves source alpha directly
+		# Transparent destination premultiplies source RGB by source alpha
 		local Int is onTransparent: FiberBlend:srcOverArgb(dst: 0x00000000, color: 0x80204060);
-		Assert:areEqualInt(0x80204060, onTransparent);
+		Assert:areEqualInt(FiberBlend:premul(color: 0x80204060), onTransparent);
 
 		# Semi-transparent over semi-transparent increases alpha via Porter-Duff src-over
 		local Int is blended: FiberBlend:srcOverArgb(dst: 0x80000000, color: 0x80FFFFFF);
@@ -118,7 +118,7 @@ Class of SpecUnitTest is TestFiber{
 		FiberBlit:blendAlphaMask(target: target, x: 2, y: 2, w: 2, h: 2, maskAddr: mask, color: 0xFF00FF00);
 		Assert:areEqualInt(0xFF00FF00, readPx(ptr: dst, w: 8, x: 2, y: 2));
 		Assert:areEqualInt(0, readPx(ptr: dst, w: 8, x: 3, y: 2));
-		Assert:areEqualInt(0x8000FF00, readPx(ptr: dst, w: 8, x: 2, y: 3));
+		Assert:areEqualInt(0x80008000, readPx(ptr: dst, w: 8, x: 2, y: 3));
 
 		# blendArgbBuffer with opacity
 		writePx(ptr: src, w: 4, x: 0, y: 0, col: 0xFFFF0000);
@@ -126,7 +126,7 @@ Class of SpecUnitTest is TestFiber{
 		local Int is p44: readPx(ptr: dst, w: 8, x: 4, y: 4);
 		local Int is a44: (p44 >> 24) & 255;
 		Assert:isTrue(a44 >= 126 && a44 <= 129);
-		Assert:areEqualInt(255, (p44 >> 16) & 255);
+		Assert:areEqualInt(128, (p44 >> 16) & 255);
 
 		# blendTintedArgbBuffer
 		writePx(ptr: src, w: 4, x: 0, y: 0, col: 0xFFFFFFFF);

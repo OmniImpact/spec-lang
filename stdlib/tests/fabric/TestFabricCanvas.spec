@@ -47,7 +47,7 @@ Class of SpecUnitTest is TestFabricCanvas{
 		ctx:fillRect(x: 4, y: 4, w: 8, h: 8, color: 0x40102030);
 		local Int is p1: c:getPixel(x: 6, y: 6);
 		Assert:areEqualInt(0x40, (p1 >> 24) & 255);
-		Assert:areEqualInt(0x10, (p1 >> 16) & 255);
+		Assert:areEqualInt(4, (p1 >> 16) & 255);
 
 		# Draw a soft shadow on transparent background and verify intermediate alpha (0 < a < 255).
 		c:clear(color: 0);

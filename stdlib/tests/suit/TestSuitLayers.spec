@@ -334,9 +334,9 @@ Class of SpecUnitTest is TestSuitLayers{
 		layer:compositeInto(dst: dst);
 
 		local Int is px: Mem:loadI32(ptr: dst:pixelsAddr(), byteOffset: 0);
-		Assert:areEqualInt((200 * 128 + 40 * 127) / 255, (px >> 16) & 255);
-		Assert:areEqualInt((100 * 128 + 80 * 127) / 255, (px >> 8) & 255);
-		Assert:areEqualInt((50 * 128 + 200 * 127) / 255, px & 255);
+		Assert:areEqualInt((200 * 128 + 40 * 127 + 127) / 255, (px >> 16) & 255);
+		Assert:areEqualInt((100 * 128 + 80 * 127 + 127) / 255, (px >> 8) & 255);
+		Assert:areEqualInt((50 * 128 + 200 * 127 + 127) / 255, px & 255);
 		dst:dispose();
 		layer:dispose();
 	}

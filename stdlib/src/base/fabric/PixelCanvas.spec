@@ -89,9 +89,19 @@ Class is PixelCanvas{
 		}
 	}
 
-	## Clears the entire canvas to [color].
+	## Clears the entire canvas to [color] (premultiplied when translucent).
 	Function is clear(Int is color){
-		fillRect(x: 0, y: 0, w: width, h: height, color: color);
+		local Int is a: (color >> 24) & 255;
+		local Int is effCol: color;
+		if { a <= 0 } then {
+			effCol: 0;
+		} else if { a < 255 } then {
+			local Int is pr: (((color >> 16) & 255) * a + 127) / 255;
+			local Int is pg: (((color >> 8) & 255) * a + 127) / 255;
+			local Int is pb: ((color & 255) * a + 127) / 255;
+			effCol: (a << 24) | (pr << 16) | (pg << 8) | pb;
+		}
+		fillRect(x: 0, y: 0, w: width, h: height, color: effCol);
 	}
 
 	## Returns the raw pointer to the ARGB8888 pixel buffer.
