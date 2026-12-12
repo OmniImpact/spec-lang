@@ -13,17 +13,25 @@ Class of Node is DropTarget{
 
 	Node is child: ();
 	Function is onDrop: local Function(String is _payload){};
+	Function is onClick: local Function(){};
+	Boolean is armed: false;
 	Boolean is dragHover: false;
+	local Boolean is pressedInside: false;
 
 	## Initializes a new [DropTarget] instance with [child].
 	replace Function is init(
 		Node is child: (),
 		Function is onDrop: local Function(String is _payload){},
-		String is tooltip: ''
+		String is tooltip: '',
+		Function is onClick: local Function(){},
+		Boolean is armed: false
 	){
 		:child: child;
 		:onDrop: onDrop;
+		:onClick: onClick;
+		:armed: armed;
 		dragHover: false;
+		pressedInside: false;
 		:tooltip: tooltip;
 		addChild(child: child);
 	}
@@ -47,13 +55,33 @@ Class of Node is DropTarget{
 			children:get(index: i):paint(ctx: ctx);
 			i: i + 1;
 		}
-		if { dragHover && DragDropState:shared:active } then {
+		if { armed || (dragHover && DragDropState:shared:active) } then {
 			local Int is bw: px(pt: (activeTheme:panel:resolvedEdge():thicknessPt * 2.0) * activeTheme:sizes:uiScaleFactor);
 			if { bw < 2 } then { bw: 2; }
 			local Int is radPx: px(pt: activeTheme:panel:resolvedEdge():cornerRadiusPt * activeTheme:sizes:uiScaleFactor);
 			local Int is col: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
 			ctx:strokeRoundRect(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, radius: radPx, color: col, thickness: bw);
 		}
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		if { !visible } then { return false; }
+		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if { !DragDropState:shared:active && pe:kind == 2 && pe:isLeftButton() } then {
+			if { pe:pressed && containsPoint(x: pe:x, y: pe:y) } then {
+				pressedInside: true;
+				return true;
+			}
+			if { !pe:pressed && pressedInside } then {
+				pressedInside: false;
+				if { containsPoint(x: pe:x, y: pe:y) } then {
+					local Function is ccb: onClick;
+					ccb();
+				}
+				return true;
+			}
+		}
+		return consumePointerOrGesture(ev: ev, includeAxis: false);
 	}
 
 	## Processes overlay input [ev] and returns `true` if handled.

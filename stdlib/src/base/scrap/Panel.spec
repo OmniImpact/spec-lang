@@ -6,7 +6,7 @@ Class of Node is Panel{
 
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
-		['base', 'suit', AccessibleRole],
+		['base', 'suit', [AccessibleRole, InputEvent]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]]
 	];
 
@@ -58,5 +58,9 @@ Class of Node is Panel{
 			h: bounds:height,
 			scaleFactor: sf
 		);
+	}
+
+	replace Function of Boolean is onHandleEvent(InputEvent is ev){
+		return consumePointerOrGesture(ev: ev, includeAxis: false);
 	}
 }

@@ -331,6 +331,6 @@ Class of Node is TreeView{
 				return true;
 			}
 		}
-		return false;
+		return consumePointerOrGesture(ev: ev, includeAxis: true);
 	}
 }

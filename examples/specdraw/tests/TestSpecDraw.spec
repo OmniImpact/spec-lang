@@ -239,7 +239,15 @@ Class of SpecUnitTest is TestSpecDraw{
 		coord:properties():dropPageBackgroundColor(payload: redPayload);
 		Assert:areEqualInt(0xFFFF0000, coord:properties():pageBackgroundColor():current());
 
-		# Zoom-to-fit & dynamic limits around document/viewport size (fit ~ 1/3 of range)
+		# Arming swatch target then clicking a palette swatch assigns and disarms
+		local String is bluePayload: ColorPalette:encodePayload(argb: 0xFF0000FF);
+		coord:properties():armSwatchTarget(targetId: 'page_bg');
+		Assert:isTrue(coord:properties():isSwatchTargetArmed(targetId: 'page_bg'):current());
+		coord:palette():pickPaletteColor(payload: bluePayload);
+		Assert:isFalse(coord:properties():isSwatchTargetArmed(targetId: 'page_bg'):current());
+		Assert:areEqualInt(0xFF0000FF, coord:properties():pageBackgroundColor():current());
+
+		# Zoom-to-fit & dynamic limits around document/viewport size (2x max zoom)
 		coord:canvas():setViewportSize(width: 864, height: 664);
 		coord:properties():setPageWidth(width: 800.0);
 		coord:properties():setPageHeight(height: 600.0);
@@ -249,7 +257,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		local Float is min1: coord:zoomMinPercent():current();
 		local Float is max1: coord:zoomMaxPercent():current();
 		local Float is frac1: (fit100 - min1) / (max1 - min1);
-		Assert:isTrue(frac1 > 0.30 && frac1 < 0.37);
+		Assert:isTrue(frac1 > 0.13 && frac1 < 0.19);
 
 		# Changing document size to 1600x1200 halves fit (~50%) and recalculates limits
 		coord:properties():setPageWidth(width: 1600.0);
@@ -260,7 +268,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		local Float is min2: coord:zoomMinPercent():current();
 		local Float is max2: coord:zoomMaxPercent():current();
 		local Float is frac2: (fit50 - min2) / (max2 - min2);
-		Assert:isTrue(frac2 > 0.30 && frac2 < 0.37);
+		Assert:isTrue(frac2 > 0.13 && frac2 < 0.19);
 
 		# Manual zoomPercent clamping against dynamic bounds
 		coord:setZoomPercent(percent: 1.0);

@@ -17,6 +17,7 @@ Class of Node is Draggable{
 	Boolean is showGrip: true;
 	Function is onDragStart: local Function(String is _payload){};
 	Function is onDragEnd: local Function(String is _payload){};
+	Function is onClick: local Function(String is _payload){};
 
 	Boolean is dragging: false;
 	Int is startX: 0;
@@ -31,7 +32,8 @@ Class of Node is Draggable{
 		Boolean is showGrip: true,
 		Function is onDragStart: local Function(String is _payload){},
 		Function is onDragEnd: local Function(String is _payload){},
-		String is tooltip: ''
+		String is tooltip: '',
+		Function is onClick: local Function(String is _payload){}
 	){
 		:child: child;
 		:payload: payload;
@@ -40,6 +42,7 @@ Class of Node is Draggable{
 		:onDragStart: onDragStart;
 		:onDragEnd: onDragEnd;
 		:tooltip: tooltip;
+		:onClick: onClick;
 		addChild(child: child);
 	}
 
@@ -134,6 +137,9 @@ Class of Node is Draggable{
 				DragDropState:shared:finishDrag();
 				local Function is ecb: onDragEnd;
 				ecb(payload);
+			} else if { containsPoint(x: pe:x, y: pe:y) } then {
+				local Function is ccb: onClick;
+				ccb(payload);
 			}
 			return true;
 		}

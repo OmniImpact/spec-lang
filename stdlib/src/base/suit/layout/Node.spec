@@ -22,6 +22,57 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	held Theme is defaultTheme: ();
 	held SpinLock is dispatchLock: ();
 	held Map[Int, Node] is dispatchRootByTid: Map();
+	local held Array of Int is ptrState: Array([0, 0, 0]);
+
+	## Returns `true` when a recent pointer position has been recorded.
+	held Function of Boolean is hasPointerPos(){
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		return Node:ptrState:get(index: 2, default: 0) != 0;
+	}
+
+	## Returns the most recently tracked root-relative pointer X coordinate.
+	held Function of Int is lastPointerX(){
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		return Node:ptrState:get(index: 0, default: 0);
+	}
+
+	## Returns the most recently tracked root-relative pointer Y coordinate.
+	held Function of Int is lastPointerY(){
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		return Node:ptrState:get(index: 1, default: 0);
+	}
+
+	local held Function is setPointerPos(Int is x, Int is y, Boolean is active){
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		if { active } then {
+			Node:ptrState:set(index: 0, item: x);
+			Node:ptrState:set(index: 1, item: y);
+			Node:ptrState:set(index: 2, item: 1);
+		} else {
+			Node:ptrState:set(index: 2, item: 0);
+		}
+	}
+
+	local held Function is trackPointer(InputEvent is ev){
+		match ev when [
+			InputEvent:PointerEnter: { (Boolean is entered, Int is x, Int is y)
+				Node:setPointerPos(x: x, y: y, active: entered);
+			},
+			InputEvent:PointerMotion: { (Int is x, Int is y)
+				if { x > -50000 && y > -50000 } then {
+					Node:setPointerPos(x: x, y: y, active: true);
+				}
+			},
+			InputEvent:PointerButton: { (Int is _b, Boolean is _p, Int is x, Int is y)
+				Node:setPointerPos(x: x, y: y, active: true);
+			},
+			else: {}
+		]
+	}
 
 	## Pushes [root] as the active event-dispatching window root for the current thread.
 	held Function is pushDispatchRoot(Node is root){
@@ -673,6 +724,12 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is x, Int is y){
 				return !containsPoint(x: x, y: y);
 			},
+			InputEvent:PointerAxis: local Function of Boolean(Int is _a, Int is _d, Boolean is _p){
+				return Node:hasPointerPos() && !containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
+			},
+			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){
+				return Node:hasPointerPos() && !containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
+			},
 			else: { false }
 		]);
 	}
@@ -681,6 +738,8 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		return match(on: ev, when: [
 			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is _x, Int is _y){ pressed },
 			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is _x, Int is _y){ true },
+			InputEvent:PointerAxis: local Function of Boolean(Int is _a, Int is _d, Boolean is _p){ true },
+			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){ true },
 			else: { false }
 		]);
 	}
@@ -689,6 +748,8 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		return match(on: ev, when: [
 			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is _x, Int is _y){ pressed },
 			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is _x, Int is _y){ true },
+			InputEvent:PointerAxis: local Function of Boolean(Int is _a, Int is _d, Boolean is _p){ true },
+			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){ true },
 			InputEvent:Key: local Function of Boolean(Int is _k, Boolean is _p, Int is _m){ true },
 			InputEvent:TextChar: local Function of Boolean(Int is _cp, Int is _m){ true },
 			else: { false }
@@ -701,6 +762,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	## Disabled containers reject interactive input (presses, keys, text) for their entire subtree.
 	replace Function of Boolean is onEvent(InputEvent is ev){
 		if { !visible } then { return false; }
+		Node:trackPointer(ev: ev);
 		if { !enabled && isInteractiveInput(ev: ev) } then { return false; }
 		if { isClippedOutPress(ev: ev) } then { return false; }
 		local Int is i: children:length() - 1;
@@ -710,6 +772,27 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		}
 		if { pointerTransparent && isPointerPress(ev: ev) } then { return false; }
 		return onHandleEvent(ev: ev);
+	}
+
+	## Returns `true` when [ev] is a pointer press, touch-down, pinch, or (when [includeAxis]) scroll
+	## inside [bounds] on a non-transparent node.
+	Function of Boolean is consumePointerOrGesture(InputEvent is ev, Boolean is includeAxis: false){
+		if { pointerTransparent } then { return false; }
+		return match(on: ev, when: [
+			InputEvent:PointerButton: local Function of Boolean(Int is _b, Boolean is pressed, Int is x, Int is y){
+				return pressed && containsPoint(x: x, y: y);
+			},
+			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is x, Int is y){
+				return containsPoint(x: x, y: y);
+			},
+			InputEvent:PointerAxis: local Function of Boolean(Int is _a, Int is _d, Boolean is _p){
+				return includeAxis && Node:hasPointerPos() && containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
+			},
+			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){
+				return Node:hasPointerPos() && containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
+			},
+			else: { false }
+		]);
 	}
 
 	## Subclass hook for handling an [InputEvent] not consumed by children.

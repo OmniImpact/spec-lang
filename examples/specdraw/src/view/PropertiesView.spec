@@ -82,7 +82,9 @@ Class is PropertiesView{
 										label: SpecDrawStrings:PROP_BACKGROUND,
 										color: coord:pageBackgroundColor(),
 										onDrop: coord:dropPageBackgroundColor,
-										tooltip: 'Drop a palette swatch to set page background'
+										armed: coord:isSwatchTargetArmed(targetId: 'page_bg'),
+										onArm: local Function(){ coord:armSwatchTarget(targetId: 'page_bg'); },
+										tooltip: 'Drop a palette swatch or click then pick a swatch to set page background'
 									)
 								])
 							),
@@ -111,7 +113,9 @@ Class is PropertiesView{
 										label: SpecDrawStrings:PROP_BORDER_COLOR,
 										color: coord:shapeBorderColor(),
 										onDrop: coord:dropShapeBorderColor,
-										tooltip: 'Drop a palette swatch to set border color'
+										armed: coord:isSwatchTargetArmed(targetId: 'border'),
+										onArm: local Function(){ coord:armSwatchTarget(targetId: 'border'); },
+										tooltip: 'Drop a palette swatch or click then pick a swatch to set border color'
 									),
 									Row(
 										gapPt: 6.0,
@@ -152,13 +156,17 @@ Class is PropertiesView{
 										label: SpecDrawStrings:PROP_FILL_COLOR,
 										color: coord:shapeFillColor(),
 										onDrop: coord:dropShapeFillColor,
-										tooltip: 'Drop a palette swatch to set fill color'
+										armed: coord:isSwatchTargetArmed(targetId: 'fill1'),
+										onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill1'); },
+										tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color'
 									),
 									buildColorDropRow(
 										label: SpecDrawStrings:PROP_FILL_COLOR2,
 										color: coord:shapeFillColor2(),
 										onDrop: coord:dropShapeFillColor2,
-										tooltip: 'Drop a palette swatch to set gradient end color',
+										armed: coord:isSwatchTargetArmed(targetId: 'fill2'),
+										onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill2'); },
+										tooltip: 'Drop a palette swatch or click then pick a swatch to set gradient end color',
 										visible: coord:isGradientVisible()
 									),
 									Row(
@@ -191,6 +199,8 @@ Class is PropertiesView{
 		String is label,
 		IntEmitter is color,
 		Function(String) is onDrop,
+		BoolEmitter is armed,
+		Function() is onArm,
 		String is tooltip,
 		BoolEmitter is visible: (initial: true)
 	){
@@ -203,13 +213,15 @@ Class is PropertiesView{
 				DropTarget(
 					onDrop: onDrop,
 					tooltip: tooltip,
+					onClick: onArm,
+					armed: armed,
 					child: Panel(
 						paddingPt: 4.0,
 						child: Row(
 							gapPt: 6.0,
 							children: Array([
 								ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
-								Label(text: 'Drop swatch', muted: true)
+								Label(text: 'Drop or click', muted: true)
 							])
 						)
 					)

@@ -29,6 +29,7 @@ Class is PaletteView{
 				dragLabel: tip,
 				showGrip: false,
 				tooltip: tip,
+				onClick: coord:pickPaletteColor,
 				child: ColorSwatchNode(color: col, widthPx: 16, heightPx: 16)
 			) as Node);
 			i: i + 1;

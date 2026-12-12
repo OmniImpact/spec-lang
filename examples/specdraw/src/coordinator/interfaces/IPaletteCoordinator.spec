@@ -21,4 +21,7 @@ Interface is IPaletteCoordinator{
 
 	## Returns the ARGB colors for the active palette (transparent + 256 basic colors).
 	Function of Array of Int is activeColors();
+
+	## Assigns a clicked palette [payload] to the currently armed swatch target, if any.
+	Function is pickPaletteColor(String is payload);
 }

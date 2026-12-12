@@ -948,8 +948,8 @@ Class of Node is ScrollView{
 				childPressed: false;
 				return false;
 			}
-			return ch:onEvent(ev: ev);
+			if { ch:onEvent(ev: ev) } then { return true; }
 		}
-		return false;
+		return consumePointerOrGesture(ev: ev, includeAxis: true);
 	}
 }

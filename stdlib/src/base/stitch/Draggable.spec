@@ -20,6 +20,7 @@ Class of Draggable is Draggable{
 		Function is onDragStart: local Function(String is _payload){},
 		Function is onDragEnd: local Function(String is _payload){},
 		String | TextEmitter is tooltip: '',
+		Function is onClick: local Function(String is _payload){},
 		Boolean | BoolEmitter is visible: true
 	){
 		(
@@ -29,7 +30,8 @@ Class of Draggable is Draggable{
 			StitchBind:bool(prop: showGrip, onUpdate: local Function(Boolean is v){ :showGrip: v; invalidate(); }),
 			onDragStart,
 			onDragEnd,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			onClick
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}

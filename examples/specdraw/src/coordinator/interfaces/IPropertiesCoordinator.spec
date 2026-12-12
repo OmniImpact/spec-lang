@@ -90,6 +90,12 @@ Interface is IPropertiesCoordinator{
 	## Applies a dropped palette color [payload] to the selected shape's secondary gradient fill.
 	Function is dropShapeFillColor2(String is payload);
 
+	## Returns the armed-state emitter for swatch target [targetId].
+	Function of BoolEmitter is isSwatchTargetArmed(String is targetId);
+
+	## Arms or toggles swatch target [targetId] for click-to-assign from the palette.
+	Function is armSwatchTarget(String is targetId);
+
 	## Updates the selected shape's linear gradient angle in degrees.
 	Function is setShapeGradAngle(Float is angle);
 }

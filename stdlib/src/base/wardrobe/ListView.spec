@@ -213,6 +213,6 @@ Class of Node is ListView{
 				return true;
 			}
 		}
-		return false;
+		return consumePointerOrGesture(ev: ev, includeAxis: true);
 	}
 }

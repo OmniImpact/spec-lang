@@ -115,8 +115,34 @@ Class of Node is CanvasView{
 		local Function() is syncCb: onBeforePaint;
 		syncCb();
 		local Int is pad: padPx * 2;
-		local Int is needW: scaledDim(raw: docWidth) + pad;
-		local Int is needH: scaledDim(raw: docHeight) + pad;
+		local Int is sw: scaledDim(raw: docWidth);
+		local Int is sh: scaledDim(raw: docHeight);
+		local Int is needW: sw + pad;
+		local Int is needH: sh + pad;
+		if { lastViewW > 0 && panX != 0 } then {
+			local Int is halfPadX: (lastViewW - sw) / 2;
+			local Int is baseLeft: if({ halfPadX > padPx }, { halfPadX }, { padPx });
+			local Int is docLeft: baseLeft + panX;
+			local Int is docRight: docLeft + sw;
+			local Int is overLeft: if({ docLeft < padPx }, { padPx - docLeft }, { 0 });
+			local Int is overRight: if({ docRight + padPx > lastViewW }, { docRight + padPx - lastViewW }, { 0 });
+			if { overLeft > 0 || overRight > 0 } then {
+				local Int is panNeedW: lastViewW + overLeft + overRight;
+				if { panNeedW > needW } then { needW: panNeedW; }
+			}
+		}
+		if { lastViewH > 0 && panY != 0 } then {
+			local Int is halfPadY: (lastViewH - sh) / 2;
+			local Int is baseTop: if({ halfPadY > padPx }, { halfPadY }, { padPx });
+			local Int is docTop: baseTop + panY;
+			local Int is docBottom: docTop + sh;
+			local Int is overTop: if({ docTop < padPx }, { padPx - docTop }, { 0 });
+			local Int is overBottom: if({ docBottom + padPx > lastViewH }, { docBottom + padPx - lastViewH }, { 0 });
+			if { overTop > 0 || overBottom > 0 } then {
+				local Int is panNeedH: lastViewH + overTop + overBottom;
+				if { panNeedH > needH } then { needH: panNeedH; }
+			}
+		}
 		local Int is w: if({ needW > c:minW }, { needW }, { c:minW });
 		local Int is h: if({ needH > c:minH }, { needH }, { c:minH });
 		if { c:maxW > 0 && w > c:maxW && needW <= c:maxW } then { w: c:maxW; }
@@ -273,11 +299,13 @@ Class of Node is CanvasView{
 			},
 			InputEvent:PointerAxis: { (Int is axis, Int is delta, Boolean is precise)
 				if { !active } then { return false; }
+				if { Node:hasPointerPos() && !containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY()) } then { return false; }
 				local Function of Boolean (Int, Int, Boolean) is scrollCb: onScroll;
 				return scrollCb(axis, delta, precise);
 			},
 			InputEvent:PointerPinch: { (Int is phase, Int is scalePermille, Int is dx, Int is dy)
 				if { !active } then { return false; }
+				if { Node:hasPointerPos() && !containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY()) } then { return false; }
 				local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
 				return pinchCb(phase, scalePermille, dx, dy);
 			},
@@ -453,14 +481,16 @@ Class of Node is CanvasView{
 
 	## Returns the document top-left X coordinate in screen pixels.
 	Function of Int is originX(){
-		local Int is halfPad: (bounds:width - scaledDim(raw: docWidth)) / 2;
+		local Int is refW: if({ lastViewW > 0 }, { lastViewW }, { bounds:width });
+		local Int is halfPad: (refW - scaledDim(raw: docWidth)) / 2;
 		local Int is pad: if({ halfPad > padPx }, { halfPad }, { padPx });
 		return bounds:x + pad + panX;
 	}
 
 	## Returns the document top-left Y coordinate in screen pixels.
 	Function of Int is originY(){
-		local Int is halfPad: (bounds:height - scaledDim(raw: docHeight)) / 2;
+		local Int is refH: if({ lastViewH > 0 }, { lastViewH }, { bounds:height });
+		local Int is halfPad: (refH - scaledDim(raw: docHeight)) / 2;
 		local Int is pad: if({ halfPad > padPx }, { halfPad }, { padPx });
 		return bounds:y + pad + panY;
 	}

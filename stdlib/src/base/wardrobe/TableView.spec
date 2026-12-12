@@ -775,6 +775,6 @@ Class of Node is TableView{
 				return true;
 			}
 		}
-		return false;
+		return :consumePointerOrGesture(ev: ev, includeAxis: true);
 	}
 }

@@ -80,6 +80,11 @@ is SpecDrawCoordinator{
 
 	local IntEmitter is paletteIdxEm: (initial: 0);
 	local Array of Int is basicPaletteColors: ColorPalette:basicColors();
+	local String is armedSwatchTarget: '';
+	local BoolEmitter is armPageBgEm: (initial: false);
+	local BoolEmitter is armBorderColEm: (initial: false);
+	local BoolEmitter is armFillColEm: (initial: false);
+	local BoolEmitter is armFillCol2Em: (initial: false);
 
 	local DrawTool is activeToolVal: DrawTool:SELECT;
 	local BoolEmitter is touchActiveEm: (initial: false);
@@ -203,8 +208,8 @@ is SpecDrawCoordinator{
 		local Int is minInt: ((fit * 0.25) + 0.5) as Int;
 		if { minInt < 5 } then { minInt: 5; }
 		local Float is minZ: minInt as Float;
-		local Int is maxInt: ((fit + 2.0 * (fit - minZ)) + 0.5) as Int;
-		if { maxInt < minInt + 30 } then { maxInt: minInt + 30; }
+		local Int is maxInt: ((fit + 2.0 * (fit - minZ)) * 2.0 + 0.5) as Int;
+		if { maxInt < minInt + 60 } then { maxInt: minInt + 60; }
 		local Float is maxZ: maxInt as Float;
 		zoomMinEm:emit(value: minZ);
 		zoomMaxEm:emit(value: maxZ);
@@ -272,6 +277,42 @@ is SpecDrawCoordinator{
 		doc:unit: nextU;
 		doc:dirty: true;
 		syncDocumentEmitters();
+	}
+
+	replace Function of BoolEmitter is isSwatchTargetArmed(String is targetId){
+		if { targetId == 'page_bg' } then { return armPageBgEm; }
+		if { targetId == 'border' } then { return armBorderColEm; }
+		if { targetId == 'fill1' } then { return armFillColEm; }
+		if { targetId == 'fill2' } then { return armFillCol2Em; }
+		return BoolEmitter(initial: false);
+	}
+
+	replace Function is armSwatchTarget(String is targetId){
+		if { armedSwatchTarget == targetId } then {
+			armedSwatchTarget: '';
+		} else {
+			armedSwatchTarget: targetId;
+			statusTextEm:emit(value: 'Click a palette swatch to assign color');
+		}
+		syncArmedSwatchEmitters();
+	}
+
+	replace Function is pickPaletteColor(String is payload){
+		if { armedSwatchTarget == '' } then { return; }
+		local String is target: armedSwatchTarget;
+		armedSwatchTarget: '';
+		syncArmedSwatchEmitters();
+		if { target == 'page_bg' } then { dropPageBackgroundColor(payload: payload); return; }
+		if { target == 'border' } then { dropShapeBorderColor(payload: payload); return; }
+		if { target == 'fill1' } then { dropShapeFillColor(payload: payload); return; }
+		if { target == 'fill2' } then { dropShapeFillColor2(payload: payload); }
+	}
+
+	local Function is syncArmedSwatchEmitters(){
+		armPageBgEm:emit(value: armedSwatchTarget == 'page_bg');
+		armBorderColEm:emit(value: armedSwatchTarget == 'border');
+		armFillColEm:emit(value: armedSwatchTarget == 'fill1');
+		armFillCol2Em:emit(value: armedSwatchTarget == 'fill2');
 	}
 
 	replace Function is dropPageBackgroundColor(String is payload){
