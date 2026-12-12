@@ -9,6 +9,7 @@ Class is DrawJsonCodec{
 		['base', 'core', SpecError],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
+		['base', 'fabric', ThemePreset],
 		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -208,6 +209,27 @@ Class is DrawJsonCodec{
 			return out;
 		} guard { (SpecError is _err) of Any
 			return out;
+		}
+	}
+
+	## Encodes [preset] into settings JSON text.
+	Function of String is encodeTheme(ThemePreset is preset){
+		local Map of Any is root: Map();
+		local String is tStr: if({ preset == ThemePreset:LIGHT }, { 'light' }, { 'dark' });
+		root:set(key: 'theme', value: tStr);
+		return format(value: root);
+	}
+
+	## Decodes a [ThemePreset] from settings JSON text, defaulting to `ThemePreset:DARK`.
+	Function of ThemePreset is decodeTheme(String is jsonText){
+		if { jsonText:trim():length() == 0 } then { return ThemePreset:DARK; }
+		try {
+			local Map of Any is root: parseObjectText(text: jsonText);
+			local String is tStr: getString(obj: root, key: 'theme', default: 'dark');
+			if { tStr == 'light' } then { return ThemePreset:LIGHT; }
+			return ThemePreset:DARK;
+		} guard { (SpecError is _err) of Any
+			return ThemePreset:DARK;
 		}
 	}
 }

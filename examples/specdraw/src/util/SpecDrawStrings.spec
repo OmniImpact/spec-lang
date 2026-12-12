@@ -22,6 +22,7 @@ Class is SpecDrawStrings{
 	held String is ITEM_WELCOME: 'Welcome Screen...';
 	held String is ITEM_SAVE: 'Save';
 	held String is ITEM_SAVE_AS: 'Save As...';
+	held String is ITEM_EXPORT_SVG: 'Export SVG...';
 	held String is ITEM_CLOSE_TAB: 'Close Tab';
 	held String is ITEM_QUIT: 'Quit';
 	held String is ITEM_CUT: 'Cut';
@@ -57,6 +58,7 @@ Class is SpecDrawStrings{
 	held String is FILL_SOLID: 'Solid';
 	held String is FILL_LINEAR: 'Linear';
 	held String is FILL_RADIAL: 'Radial';
+	held String is FILL_CONICAL: 'Conical';
 	held String is UNIT_PIXELS: 'Pixels (px)';
 	held String is UNIT_POINTS: 'Points (pt)';
 
@@ -78,6 +80,7 @@ Class is SpecDrawStrings{
 
 	held String is UNTITLED_PREFIX: 'Untitled';
 	held String is UNTITLED_FILENAME: 'drawing.sdraw';
+	held String is UNTITLED_SVG_FILENAME: 'drawing.svg';
 
 	held String is ABOUT_TITLE: 'About SpecDraw';
 	held String is ABOUT_BODY: 'SpecDraw is a 2D vector drawing application built with Spec, Suit, Stitch, and Loom.';

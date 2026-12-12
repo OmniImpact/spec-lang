@@ -1,17 +1,19 @@
 #! Package specdraw:tests
 #! In-memory [IDrawFileStore] and [IRecentStore] double for headless SpecDraw tests.
 
-Class of IDrawFileStore, IRecentStore is FakeDrawStore{
+Class of IDrawFileStore, IRecentStore, ISettingsStore is FakeDrawStore{
 	replace [String] is namespace: ['specdraw', 'tests'];
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
+		['base', 'fabric', ThemePreset],
 		['specdraw', 'model', DrawDoc],
-		['specdraw', 'coordinator', 'interfaces', [IDrawFileStore, IRecentStore]]
+		['specdraw', 'coordinator', 'interfaces', [IDrawFileStore, IRecentStore, ISettingsStore]]
 	];
 
 	Map of DrawDoc is files: Map();
 	Array of String is recent: Array();
+	ThemePreset is savedTheme: ThemePreset:DARK;
 	Int is saveCount: 0;
 
 	replace Function of Boolean is exists(String is path){
@@ -44,5 +46,13 @@ Class of IDrawFileStore, IRecentStore is FakeDrawStore{
 	replace Function is saveRecent(Array of String is paths){
 		recent: paths;
 		saveCount: saveCount + 1;
+	}
+
+	replace Function of ThemePreset is loadThemePreset(){
+		return savedTheme;
+	}
+
+	replace Function is saveThemePreset(ThemePreset is preset){
+		savedTheme: preset;
 	}
 }

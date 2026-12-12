@@ -22,7 +22,7 @@ Class is SpecDraw{
 		local String is initialFile: if({ pos:length() > 0 }, { pos:get(index: 0) }, { '' });
 
 		local FileStoreAdapter is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		local SuitApp is app: (
 			title: SpecDrawStrings:APP_TITLE,
 			width: SpecDrawConsts:DEFAULT_WIN_WIDTH,

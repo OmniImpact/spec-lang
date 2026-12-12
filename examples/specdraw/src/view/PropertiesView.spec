@@ -139,7 +139,8 @@ Class is PropertiesView{
 												options: Array([
 													SpecDrawStrings:FILL_SOLID,
 													SpecDrawStrings:FILL_LINEAR,
-													SpecDrawStrings:FILL_RADIAL
+													SpecDrawStrings:FILL_RADIAL,
+													SpecDrawStrings:FILL_CONICAL
 												]),
 												selectedIndex: coord:shapeFillKindIndex(),
 												compact: true,

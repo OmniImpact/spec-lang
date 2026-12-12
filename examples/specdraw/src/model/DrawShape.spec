@@ -6,8 +6,9 @@ Class is DrawShape{
 	replace [String] is namespace: ['specdraw', 'model'];
 
 	merge [[String]] is using: [
+		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'fabric', [Color, FillStyle, GradientBounds, LinearFill, RadialFill, SolidFill]],
+		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill]],
 		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -22,35 +23,65 @@ Class is DrawShape{
 	Int is fillColor: 0xFF4C8BF5;
 	Int is fillColor2: 0xFF1E3A8A;
 	Float is gradAngleDeg: 0.0;
+	Float is gradX1: 0.0;
+	Float is gradY1: 0.5;
+	Float is gradX2: 1.0;
+	Float is gradY2: 0.5;
+	Float is gradCx: 0.5;
+	Float is gradCy: 0.5;
+	Float is gradR: 0.5;
+	Float is gradFx: 0.5;
+	Float is gradFy: 0.5;
+	Boolean is hasCustomGradCoords: false;
+	GradientSpread is gradSpread: GradientSpread:PAD;
+	Array of GradientStop is gradStops: Array();
 	Int is strokeColor: 0xFF1B3A70;
 	Int is strokeWidth: 2;
 	Boolean is closed: true;
 	Array of ShapeNode is nodes: Array();
 
-	## Builds the [FillStyle] matching this shape's [fillKind], [fillColor], [fillColor2], and [gradAngleDeg].
+	## Builds the [FillStyle] matching this shape's [fillKind], stops, and gradient geometry.
 	Function of FillStyle is buildFillStyle(){
 		local Color is c1: DrawShape:argbToColor(argb: fillColor);
-		local Color is c2: DrawShape:argbToColor(argb: fillColor2);
-		if { fillKind == FillKind:LINEAR_GRADIENT } then {
-			return LinearFill(
-				bounds: GradientBounds:INSCRIBE,
-				colorA: c1,
-				colorB: c2,
-				angleDeg: gradAngleDeg,
-				blendWidth: 1.0,
-				smooth: 0.5
-			) as FillStyle;
+		if { fillKind == FillKind:SOLID } then {
+			return SolidFill(colorA: c1) as FillStyle;
 		}
-		if { fillKind == FillKind:RADIAL_GRADIENT } then {
-			return RadialFill(
-				bounds: GradientBounds:INSCRIBE,
-				colorA: c1,
-				colorB: c2,
-				blendWidth: 1.0,
-				smooth: 0.5
-			) as FillStyle;
+		local Array of GradientStop is useStops: Array();
+		if { gradStops:length() >= 2 } then {
+			local Int is si: 0;
+			while { si < gradStops:length() } {
+				useStops:add(item: gradStops:get(index: si));
+				si: si + 1;
+			}
+		} else {
+			useStops:add(item: GradientStop(offset: 0.0, color: c1));
+			useStops:add(item: GradientStop(offset: 1.0, color: DrawShape:argbToColor(argb: fillColor2)));
 		}
-		return SolidFill(colorA: c1) as FillStyle;
+		local GradientKind is gk: GradientKind:LINEAR;
+		if { fillKind == FillKind:RADIAL_GRADIENT } then { gk: GradientKind:RADIAL; }
+		if { fillKind == FillKind:CONICAL_GRADIENT } then { gk: GradientKind:CONICAL; }
+
+		local Float is lx1: gradX1;
+		local Float is ly1: gradY1;
+		local Float is lx2: gradX2;
+		local Float is ly2: gradY2;
+		if { !hasCustomGradCoords && gk == GradientKind:LINEAR } then {
+			local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+			local Float is dx: Math:cos(value: rad) * 0.5;
+			local Float is dy: Math:sin(value: rad) * 0.5;
+			lx1: 0.5 - dx;
+			ly1: 0.5 - dy;
+			lx2: 0.5 + dx;
+			ly2: 0.5 + dy;
+		}
+		return GradientFill(
+			kind: gk,
+			spread: gradSpread,
+			stops: useStops,
+			x1: lx1, y1: ly1, x2: lx2, y2: ly2,
+			cx: gradCx, cy: gradCy, r: gradR, fx: gradFx, fy: gradFy,
+			angleDeg: gradAngleDeg
+		) as FillStyle;
 	}
 
 	## Converts a packed ARGB `Int` into a `base:fabric:Color`.

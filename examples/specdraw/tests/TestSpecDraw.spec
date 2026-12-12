@@ -5,12 +5,13 @@ Class of SpecUnitTest is TestSpecDraw{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'sys', as File()],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [Color, GradientFill, GradientKind, GradientSpread, GradientStop, ThemePreset]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, FillKind, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
 	];
@@ -20,7 +21,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testWelcomeStartupAndNewDrawingTabs(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 
 		# Welcome dialog starts open over the main window
 		Assert:isTrue(coord:welcome():isOpen():current());
@@ -56,7 +57,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		store:recent:add(item: '/tmp/b.sdraw');
 
 		# Startup loadRecent prunes missing file immediately
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		Assert:isFalse(coord:welcome():isRecentEmpty():current());
 		Assert:isTrue(coord:welcome():recentSlotVisible(index: 0):current());
 		Assert:areEqualString('/tmp/a.sdraw', coord:welcome():recentSlotLabel(index: 0):current());
@@ -102,7 +103,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testToolboxDrawMoveResizeAndDelete(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		coord:newDrawing();
 
 		# Default tool is Select
@@ -161,7 +162,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testMenuBarAndThemeSwitching(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 
 		local Array of MenuEntry is menus: coord:topMenuBarMenus();
 		Assert:areEqualInt(5, menus:length());
@@ -205,7 +206,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testPagePropertiesPaletteAndZoom(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		coord:newDrawing();
 
 		# Properties start hidden until Document -> Page is selected
@@ -298,7 +299,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testViewMenuRadioButtons(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		local Array of MenuEntry is menus: coord:topMenuBarMenus();
 		local MenuEntry is viewMenu: menus:get(index: 2);
 		local MenuEntry is themeMenu: viewMenu:children:get(index: 0);
@@ -324,7 +325,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testShapePropertiesAndLayersTree(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		coord:newDrawing();
 		local DrawDoc is doc: coord:canvas():currentDoc();
 		local Int is s1: doc:addShape(kind: ShapeKind:RECTANGLE, x: 10, y: 10, w: 40, h: 30);
@@ -359,7 +360,7 @@ Class of SpecUnitTest is TestSpecDraw{
 
 	Function is testPolygonCurveManipulateGradientsAndRadius(){
 		local FakeDrawStore is store: ();
-		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		coord:newDrawing();
 		local DrawDoc is doc: coord:canvas():currentDoc();
 
@@ -426,5 +427,47 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(decRect:fillKind == FillKind:LINEAR_GRADIENT);
 		Assert:areEqualInt(0xFFFF8800, decRect:fillColor2);
 		Assert:isTrue(decRect:gradAngleDeg > 44.0 && decRect:gradAngleDeg < 46.0);
+	}
+
+	Function is testThemePersistenceAndSvgTigerImportExport(){
+		local FakeDrawStore is store: ();
+		store:savedTheme: ThemePreset:LIGHT;
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		Assert:isTrue(coord:themePreset():current() == ThemePreset:LIGHT);
+
+		# Multi-band GradientFill linear / radial / conical sampling
+		local Array of GradientStop is stops: Array([
+			GradientStop(offset: 0.0, color: Color(r: 255, g: 0, b: 0)),
+			GradientStop(offset: 0.5, color: Color(r: 0, g: 255, b: 0)),
+			GradientStop(offset: 1.0, color: Color(r: 0, g: 0, b: 255))
+		]);
+		local GradientFill is linGrad: (kind: GradientKind:LINEAR, spread: GradientSpread:PAD, stops: stops, x1: 0.0, y1: 0.5, x2: 1.0, y2: 0.5);
+		Assert:isTrue(linGrad:sampleAt(u: 0.0, v: 0.5):red() > 240);
+		Assert:isTrue(linGrad:sampleAt(u: 0.5, v: 0.5):green() > 240);
+		Assert:isTrue(linGrad:sampleAt(u: 1.0, v: 0.5):blue() > 240);
+
+		local GradientFill is conGrad: (kind: GradientKind:CONICAL, stops: stops, cx: 0.5, cy: 0.5);
+		Assert:isTrue(conGrad:sampleAt(u: 0.9, v: 0.5):red() > 200);
+
+		# Export & re-import SVG with rounded rect & gradient
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is rid: doc:addShape(kind: ShapeKind:RECTANGLE, x: 10, y: 20, w: 100, h: 60);
+		local DrawShape is rect: doc:findShapeById(shapeId: rid);
+		rect:cornerRadius: 12;
+		rect:fillKind: FillKind:LINEAR_GRADIENT;
+		rect:fillColor: 0xFFFF0000;
+		rect:fillColor2: 0xFF0000FF;
+		local String is svgOut: DrawSvgCodec():encodeSvg(doc: doc);
+		local DrawDoc is reimported: DrawSvgCodec():decodeSvg(svgText: svgOut, fallbackTitle: 'Test');
+		Assert:isTrue(reimported:activeLayer():shapes:length() >= 1);
+
+		# Import classic Ghostscript_Tiger.svg test image using base:data:Xml
+		local String is tigerSvg: fileRead(path: 'examples/specdraw/resources/test-images/Ghostscript_Tiger.svg', default: '');
+		Assert:isTrue(tigerSvg:length() > 10000);
+		local DrawDoc is tigerDoc: DrawSvgCodec():decodeSvg(svgText: tigerSvg, fallbackTitle: 'Ghostscript_Tiger.svg');
+		Assert:areEqualInt(900, tigerDoc:width);
+		Assert:areEqualInt(900, tigerDoc:height);
+		Assert:isTrue(tigerDoc:activeLayer():shapes:length() > 100);
 	}
 }

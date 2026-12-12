@@ -51,7 +51,7 @@ Class of SuitView is SpecDrawView{
 				saveMode: coord:fileDialog():getSaveMode(),
 				dialogTitle: coord:fileDialog():getTitle(),
 				suggestedName: coord:fileDialog():getSuggestedName(),
-				filters: Array(['*.sdraw', '*.json']),
+				filters: Array(['*.sdraw', '*.svg', '*.json']),
 				defaultExt: '.sdraw',
 				onSelect: coord:fileDialog():onSelected,
 				onCancel: coord:fileDialog():cancel

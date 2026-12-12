@@ -20,13 +20,14 @@ is SpecDrawCoordinator{
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IDrawFileStore, IFileDialogCoordinator, ILayersCoordinator,
-			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISpecDrawCoordinator,
+			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISettingsStore, ISpecDrawCoordinator,
 			IToolboxCoordinator, IWelcomeCoordinator
 		]]
 	];
 
 	local IDrawFileStore is fileStore;
 	local IRecentStore is recentStore;
+	local ISettingsStore is settingsStore;
 	local AboutCoordinator is aboutDlg: ();
 	local FileDialogCoordinator is fileDlg: ();
 
@@ -112,9 +113,11 @@ is SpecDrawCoordinator{
 
 	Function is onRequestExit: local Function(){};
 
-	replace Function is init(IDrawFileStore is fileStore, IRecentStore is recentStore){
+	replace Function is init(IDrawFileStore is fileStore, IRecentStore is recentStore, ISettingsStore is settingsStore){
 		:fileStore: fileStore;
 		:recentStore: recentStore;
+		:settingsStore: settingsStore;
+		themePresetEm:emit(value: settingsStore:loadThemePreset());
 		local Int is i: 0;
 		while { i < SpecDrawConsts:MAX_RECENT_FILES } {
 			recentSlotVisEms:add(item: BoolEmitter(initial: false));
@@ -342,8 +345,10 @@ is SpecDrawCoordinator{
 		local FillKind is nextFk: FillKind:SOLID;
 		if { index == 1 } then { nextFk: FillKind:LINEAR_GRADIENT; }
 		if { index == 2 } then { nextFk: FillKind:RADIAL_GRADIENT; }
+		if { index == 3 } then { nextFk: FillKind:CONICAL_GRADIENT; }
 		if { s:fillKind == nextFk } then { return; }
 		s:fillKind: nextFk;
+		s:hasCustomGradCoords: false;
 		doc:dirty: true;
 		syncDocumentEmitters();
 	}
@@ -997,6 +1002,7 @@ is SpecDrawCoordinator{
 				MenuEntry(isSeparator: true),
 				MenuEntry(label: SpecDrawStrings:ITEM_SAVE, shortcut: 'Ctrl+S', onSelect: saveDrawing),
 				MenuEntry(label: SpecDrawStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', onSelect: requestSaveAs),
+				MenuEntry(label: SpecDrawStrings:ITEM_EXPORT_SVG, onSelect: requestExportSvg),
 				MenuEntry(label: SpecDrawStrings:ITEM_CLOSE_TAB, shortcut: 'Ctrl+W', onSelect: closeActiveTab),
 				MenuEntry(isSeparator: true),
 				MenuEntry(label: SpecDrawStrings:ITEM_QUIT, shortcut: 'Ctrl+Q', onSelect: requestQuit)
@@ -1072,11 +1078,13 @@ is SpecDrawCoordinator{
 
 	local Function is setLightTheme(){
 		themePresetEm:emit(value: ThemePreset:LIGHT);
+		settingsStore:saveThemePreset(preset: ThemePreset:LIGHT);
 		statusTextEm:emit(value: 'Theme: Light');
 	}
 
 	local Function is setDarkTheme(){
 		themePresetEm:emit(value: ThemePreset:DARK);
+		settingsStore:saveThemePreset(preset: ThemePreset:DARK);
 		statusTextEm:emit(value: 'Theme: Dark');
 	}
 
@@ -1137,9 +1145,10 @@ is SpecDrawCoordinator{
 				local Int is fkIdx: 0;
 				if { selShape:fillKind == FillKind:LINEAR_GRADIENT } then { fkIdx: 1; }
 				if { selShape:fillKind == FillKind:RADIAL_GRADIENT } then { fkIdx: 2; }
+				if { selShape:fillKind == FillKind:CONICAL_GRADIENT } then { fkIdx: 3; }
 				rectCornerVisibleEm:emit(value: selShape:kind == ShapeKind:RECTANGLE);
 				gradPropVisibleEm:emit(value: selShape:fillKind != FillKind:SOLID);
-				linearGradVisibleEm:emit(value: selShape:fillKind == FillKind:LINEAR_GRADIENT);
+				linearGradVisibleEm:emit(value: selShape:fillKind == FillKind:LINEAR_GRADIENT || selShape:fillKind == FillKind:CONICAL_GRADIENT);
 				shapeBorderWidthEm:emit(value: selShape:strokeWidth as Float);
 				shapeCornerRadiusEm:emit(value: selShape:cornerRadius as Float);
 				shapeFillKindIdxEm:emit(value: fkIdx);
@@ -1267,6 +1276,11 @@ is SpecDrawCoordinator{
 		local DrawDoc is doc: docs:get(index: activeIdx);
 		local String is suggested: if({ doc:filePath:length() > 0 }, { doc:filePath }, { SpecDrawStrings:UNTITLED_FILENAME });
 		fileDlg:showSave(suggestedName: suggested, onSelect: saveAsPath);
+	}
+
+	local Function is requestExportSvg(){
+		if { activeIdx < 0 || activeIdx >= docs:length() } then { return; }
+		fileDlg:showSave(suggestedName: SpecDrawStrings:UNTITLED_SVG_FILENAME, onSelect: saveAsPath);
 	}
 
 	## Saves the active drawing to [path].
