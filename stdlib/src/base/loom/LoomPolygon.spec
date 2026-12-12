@@ -193,7 +193,10 @@ Class is LoomPolygon{
 				rowState:set(index: 0, item: rowState:get(index: 0) + signedDy);
 				return;
 			}
-			if { li >= rowW } then { return; }
+			if { li >= rowW } then {
+				rowState:set(index: 2, item: (rowW - 1) as Float);
+				return;
+			}
 			local Float is fxMid: (x0 + x1) * 0.5 - (ix0 as Float);
 			local Int is off: li * 8;
 			Mem:storeF64(ptr: areaPtr, byteOffset: off, val: Mem:loadF64(ptr: areaPtr, byteOffset: off) + signedDy * (1.0 - fxMid));
@@ -226,6 +229,8 @@ Class is LoomPolygon{
 				local Float is fli: li as Float;
 				if { fli < rowState:get(index: 1) } then { rowState:set(index: 1, item: fli); }
 				if { fli > rowState:get(index: 2) } then { rowState:set(index: 2, item: fli); }
+			} else {
+				rowState:set(index: 2, item: (rowW - 1) as Float);
 			}
 			curX: nextBnd;
 			curY: nextY;
@@ -243,6 +248,8 @@ Class is LoomPolygon{
 			local Float is fli: tailLi as Float;
 			if { fli < rowState:get(index: 1) } then { rowState:set(index: 1, item: fli); }
 			if { fli > rowState:get(index: 2) } then { rowState:set(index: 2, item: fli); }
+		} else {
+			rowState:set(index: 2, item: (rowW - 1) as Float);
 		}
 	}
 

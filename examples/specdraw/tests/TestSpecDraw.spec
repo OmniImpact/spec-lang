@@ -8,10 +8,12 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'sys', as File()],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
-		['base', 'fabric', [Color, GradientFill, GradientKind, GradientSpread, GradientStop, ThemePreset]],
+		['base', 'fabric', [Color, DrawContext, GradientFill, GradientKind, GradientSpread, GradientStop, PixelCanvas, ThemePreset]],
+		['base', 'suit', 'layout', Rect],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind]],
+		['specdraw', 'view', DrawCanvasScrap],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
 	];
@@ -477,5 +479,45 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(900, tigerDoc:width);
 		Assert:areEqualInt(900, tigerDoc:height);
 		Assert:isTrue(tigerDoc:activeLayer():shapes:length() > 100);
+
+		# Render Ghostscript_Tiger.svg with viewport clip and zoom transitions (70% -> 150%)
+		coord:newDrawing();
+		local DrawDoc is activeDoc: coord:canvas():currentDoc();
+		activeDoc:width: tigerDoc:width;
+		activeDoc:height: tigerDoc:height;
+		activeDoc:layers:clear();
+		activeDoc:layers:add(item: tigerDoc:activeLayer());
+		# Compare 120% zoom clipped (200,60,1000,700) vs unclipped (0,0,1280,1280) inside (200,60,1000,700)
+		local DrawCanvasScrap is scrap: (coord: coord:canvas());
+		scrap:arrange(bounds: Rect(x: 200, y: 60, width: 1144, height: 1144));
+		coord:setZoomPercent(percent: 120.0);
+		local PixelCanvas is pxClip: (width: 1280, height: 800);
+		pxClip:clear(color: 0xFFFFFFFF);
+		local DrawContext is ctxClip: (canvas: pxClip);
+		ctxClip:quality: RenderQuality:MEDIUM;
+		ctxClip:setClip(x: 200, y: 60, w: 1000, h: 700);
+		scrap:onPaint(ctx: ctxClip);
+
+		local PixelCanvas is pxFull: (width: 1280, height: 1280);
+		pxFull:clear(color: 0xFFFFFFFF);
+		local DrawContext is ctxFull: (canvas: pxFull);
+		ctxFull:quality: RenderQuality:MEDIUM;
+		scrap:onPaint(ctx: ctxFull);
+
+		local Int is clipDiffs: 0;
+		local Int is cx: 220;
+		while { cx < 1180 } {
+			local Int is cy: 70;
+			while { cy < 750 } {
+				if { pxClip:getPixel(x: cx, y: cy) != pxFull:getPixel(x: cx, y: cy) } then {
+					clipDiffs: clipDiffs + 1;
+				}
+				cy: cy + 11;
+			}
+			cx: cx + 23;
+		}
+		Assert:areEqualInt(0, clipDiffs);
+		pxClip:dispose();
+		pxFull:dispose();
 	}
 }
