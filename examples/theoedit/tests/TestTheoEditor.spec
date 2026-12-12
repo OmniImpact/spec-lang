@@ -4,8 +4,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, Frame]],
-		['base', 'sys', as File()],
-		['base', 'sys', as Process()],
+		['base', 'sys', [as File(), as Process(), as Uri()]],
 		['theoedit', 'model', [EditorDocument, DirectoryListing]],
 		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, DirectoryScanner, PathTransformer]],
 		['theoedit', 'coordinator', [EditorCoordinator, FileManagerCoordinator]],
@@ -89,7 +88,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testEditorLayoutTypingFocusAndSave(){
-		local String is tmpPath: "/tmp/theo_editor_test_{{Process:getPid()}}.txt";
+		local String is tmpPath: "{{Uri:systemTempDir()}}/theo_editor_test_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: "hello\nworld");
 
 		local EditorCoordinator is coord: (filePath: tmpPath);
@@ -150,7 +149,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testMessagePanelAndFileManagerNavigation(){
-		local String is savePath: "/tmp/theo_fm_save_{{Process:getPid()}}.txt";
+		local String is savePath: "{{Uri:systemTempDir()}}/theo_fm_save_{{Process:getPid()}}.txt";
 		local Boolean is exited: false;
 		local EditorCoordinator is coord: (filePath: '');
 		local EditorFrame is frame: (coord: coord);
@@ -253,7 +252,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testFileManagerDirectoriesFirstAlphabetical(){
-		local String is rootDir: "/tmp/theo_fm_sort_{{Process:getPid()}}";
+		local String is rootDir: "{{Uri:systemTempDir()}}/theo_fm_sort_{{Process:getPid()}}";
 		local String is subZ: "{{rootDir}}/zebraDir";
 		local String is subA: "{{rootDir}}/AlphaDir";
 		Process:execute(command: 'mkdir', args: Array(['-p', subZ, subA]));
@@ -283,7 +282,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testEmptyDirectoryListedAsDirectory(){
-		local String is rootDir: "/tmp/theo_fm_empty_{{Process:getPid()}}";
+		local String is rootDir: "{{Uri:systemTempDir()}}/theo_fm_empty_{{Process:getPid()}}";
 		Process:execute(command: 'mkdir', args: Array(['-p', "{{rootDir}}/hollow"]));
 		fileWrite(path: "{{rootDir}}/note.txt", content: 'n');
 
@@ -298,7 +297,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testOpenOnDirtyDocumentPromptsFirst(){
-		local String is tmpPath: "/tmp/theo_open_dirty_{{Process:getPid()}}.txt";
+		local String is tmpPath: "{{Uri:systemTempDir()}}/theo_open_dirty_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: 'orig');
 
 		local EditorCoordinator is coord: (filePath: tmpPath);
@@ -367,7 +366,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(paths:isDirectoryEntry(entry: 'src/'));
 		Assert:isFalse(paths:isDirectoryEntry(entry: 'Main.spec'));
 
-		local String is fmDir: "/tmp/theo_fm_vm_{{Process:getPid()}}";
+		local String is fmDir: "{{Uri:systemTempDir()}}/theo_fm_vm_{{Process:getPid()}}";
 		Process:execute(command: 'mkdir', args: Array(['-p', fmDir]));
 		local FileManagerCoordinator is fmCoord: (mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
 		Assert:isTrue(fmCoord:isSaveAs());

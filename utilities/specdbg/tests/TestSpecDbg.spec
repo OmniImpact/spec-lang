@@ -21,7 +21,9 @@ Class of SpecUnitTest is TestSpecDbg{
 	## Verifies bidirectional ProcessPipe spawn, non-blocking read, and clean close.
 	Function is testProcessPipeSpawnAndRead(){
 		local ProcessPipe is p: ();
-		Assert:isTrue(p:spawn(command: '/bin/sh', args: Array(['-c', 'echo hello_specdbg_pipe'])));
+		local String is shCmd: if({ Process:osName() == 'windows' }, { 'cmd.exe' }, { '/bin/sh' });
+		local String is shFlag: if({ Process:osName() == 'windows' }, { '/c' }, { '-c' });
+		Assert:isTrue(p:spawn(command: shCmd, args: Array([shFlag, 'echo hello_specdbg_pipe'])));
 		local String is out: '';
 		local Int is tries: 0;
 		while { tries < 80 && !out:contains(needle: 'hello_specdbg_pipe') } {

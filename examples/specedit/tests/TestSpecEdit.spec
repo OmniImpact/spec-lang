@@ -77,7 +77,9 @@ Class of SpecUnitTest is TestSpecEdit{
 		coord:newDocument();
 		coord:newDocument();
 
-		# File tree starts closed; opening it matches the active document once.
+		# Ensure file tree starts closed regardless of persisted user settings.
+		if { coord:fileTreeEnabled:current() } then { coord:toggleFileTree(); }
+		spy:matchCount: 0;
 		Assert:isFalse(coord:fileTreeEnabled:current());
 		Assert:areEqualInt(0, spy:matchCount);
 		coord:toggleFileTree();

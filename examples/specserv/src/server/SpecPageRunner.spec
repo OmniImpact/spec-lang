@@ -7,7 +7,7 @@ Class is SpecPageRunner{
 	merge [[String]] is using: [
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Process(), as Time()]]
+		['base', 'sys', [as Dir(), as File(), as Process(), as Time(), as Uri()]]
 	];
 
 	Int is statusCode: 200;
@@ -77,21 +77,31 @@ Class is SpecPageRunner{
 	}
 
 	Function of String is findSpecCompiler(){
+		local String is envBin: getEnv(key: 'SPEC_BIN', default: '');
+		if { envBin != '' && fileExists(path: envBin) } then { return envBin; }
 		local String is exeDirPath: exeDir();
+		if { exeDirPath != '' && fileExists(path: "{{exeDirPath}}/spec.exe") } then {
+			return "{{exeDirPath}}/spec.exe";
+		}
 		if { exeDirPath != '' && fileExists(path: "{{exeDirPath}}/spec") } then {
 			return "{{exeDirPath}}/spec";
 		}
+		if { fileExists(path: 'bin/spec.exe') } then { return 'bin/spec.exe'; }
 		if { fileExists(path: 'bin/spec') } then { return 'bin/spec'; }
 		return 'spec';
 	}
 
 	Function of String is findStdlibDir(){
-		if { dirList(path: 'spec'):length() > 0 } then { return 'spec'; }
+		if { dirList(path: 'stdlib/src'):length() > 0 } then { return 'stdlib/src'; }
 		local String is exeDirPath: exeDir();
+		if { exeDirPath != '' && dirList(path: "{{exeDirPath}}/../stdlib/src"):length() > 0 } then {
+			return "{{exeDirPath}}/../stdlib/src";
+		}
+		if { dirList(path: 'spec'):length() > 0 } then { return 'spec'; }
 		if { exeDirPath != '' && dirList(path: "{{exeDirPath}}/../spec"):length() > 0 } then {
 			return "{{exeDirPath}}/../spec";
 		}
-		return 'spec';
+		return 'stdlib/src';
 	}
 
 	Function of String is shellQuote(String is s){
@@ -135,9 +145,11 @@ Class is SpecPageRunner{
 			. "\t\t['base', 'sys', [as File(), as Process()]],\n"
 			. "\t\t" . usingEntry . "\n"
 			. "\t];\n"
-			. "\treplace Function is init(){\n"
-			. "\t\tlocal String is reqPath: getEnv(key: 'SPECSERV_REQ', default: '');\n"
-			. "\t\tlocal String is respPath: getEnv(key: 'SPECSERV_RESP', default: '');\n"
+			. "\treplace Function is init(Map of String is args){\n"
+			. "\t\tlocal String is reqPath: args:getString(key: 'req');\n"
+			. "\t\tlocal String is respPath: args:getString(key: 'resp');\n"
+			. "\t\tif({ reqPath == '' }, { reqPath: getEnv(key: 'SPECSERV_REQ', default: ''); });\n"
+			. "\t\tif({ respPath == '' }, { respPath: getEnv(key: 'SPECSERV_RESP', default: ''); });\n"
 			. "\t\tlocal Map of String is gArgs: Map();\n"
 			. "\t\tlocal Map of String is pArgs: Map();\n"
 			. "\t\tif({ reqPath != '' && fileExists(path: reqPath) }, {\n"
@@ -203,11 +215,12 @@ Class is SpecPageRunner{
 		local String is usingEntry: usingParts:join(separator: '');
 		local String is nsRelDir: nsParts:join(separator: '');
 
-		local String is cacheDir: '/tmp/specserv_cache';
+		local String is cacheDir: "{{Uri:systemTempDir()}}/specserv_cache";
 		local String is nsDir: cacheDir . nsRelDir;
-		execute(command: 'mkdir', args: Array(['-p', nsDir]));
+		makeDirAll(path: nsDir);
 		local String is key: sanitizeKey(path: specPath);
-		local String is binPath: "{{cacheDir}}/{{key}}.bin";
+		local String is binExt: if({ osName() == 'windows' }, { '.exe' }, { '.bin' });
+		local String is binPath: "{{cacheDir}}/{{key}}{{binExt}}";
 		local String is metaPath: "{{cacheDir}}/{{key}}.meta";
 		local String is expectedMeta: "{{specPath}}:{{src:length()}}";
 		local String is existingMeta: fileReadResult(path: metaPath):unwrapOr(default: '');
@@ -241,8 +254,18 @@ Class is SpecPageRunner{
 		local String is reqJson: "{\"get\":{{serializeStrMap(m: getArgs)}},\"post\":{{serializeStrMap(m: postArgs)}}}";
 		fileWriteResult(path: reqPath, content: reqJson):isOk();
 
-		local String is cmd: "SPECSERV_ROOT={{shellQuote(s: docRoot)}} SPECSERV_REQ={{shellQuote(s: reqPath)}} SPECSERV_RESP={{shellQuote(s: respPath)}} {{shellQuote(s: binPath)}}";
-		local Int is runCode: execute(command: 'sh', args: Array(['-c', cmd]));
+		local Int is runCode: -1;
+		if { osName() == 'windows' } then {
+			local String is winRoot: docRoot:replaceAll(search: '"', replacement: '');
+			local String is winBin: binPath:replaceAll(search: '/', replacement: '\\'):replaceAll(search: '"', replacement: '');
+			local String is winReq: reqPath:replaceAll(search: '"', replacement: '');
+			local String is winResp: respPath:replaceAll(search: '"', replacement: '');
+			local String is winCmd: "set SPECSERV_ROOT={{winRoot}}&& {{winBin}} --req={{winReq}} --resp={{winResp}}";
+			runCode: execute(command: 'cmd.exe', args: Array(['/c', winCmd]));
+		} else {
+			local String is shCmd: "SPECSERV_ROOT={{shellQuote(s: docRoot)}} SPECSERV_REQ={{shellQuote(s: reqPath)}} SPECSERV_RESP={{shellQuote(s: respPath)}} {{shellQuote(s: binPath)}}";
+			runCode: execute(command: 'sh', args: Array(['-c', shCmd]));
+		}
 		fileRemove(path: reqPath);
 
 		if { runCode != 0 || !fileExists(path: respPath) } then {

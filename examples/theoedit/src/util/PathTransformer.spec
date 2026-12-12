@@ -31,7 +31,11 @@ Class is PathTransformer{
 	Function of String is resolveTargetPath(String is dir, String is typedName){
 		local String is typed: typedName:trim();
 		if { typed == '' } then { return ''; }
-		if { typed:startsWith(prefix: '/') } then { return typed; }
+		if { typed:startsWith(prefix: '/') || typed:startsWith(prefix: '\\') } then { return typed; }
+		if { typed:length() >= 3 && typed:charAt(index: 1, default: '') == ':' } then {
+			local String is sep: typed:charAt(index: 2, default: '');
+			if { sep == '/' || sep == '\\' } then { return typed; }
+		}
 		return if({ dir == '/' }, { "/{{typed}}" }, { "{{dir}}/{{typed}}" });
 	}
 

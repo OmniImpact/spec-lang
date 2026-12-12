@@ -71,9 +71,11 @@ Class of SpecUnitTest is TestSpecTerm{
 	## Verifies POSIX Pty spawns a real shell command, captures output, resizes, and closes cleanly.
 	Function is testPtySpawnReadWriteAndClose(){
 		local Pty is pty: ();
+		local String is shCmd: if({ Process:osName() == 'windows' }, { 'cmd.exe' }, { '/bin/sh' });
+		local String is shFlag: if({ Process:osName() == 'windows' }, { '/c' }, { '-c' });
 		local Boolean is ok: pty:spawn(
-			command: '/bin/sh',
-			args: Array(['-c', 'echo hello_specterm_pty']),
+			command: shCmd,
+			args: Array([shFlag, 'echo hello_specterm_pty']),
 			cols: 80,
 			rows: 24
 		);
