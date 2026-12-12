@@ -42,21 +42,46 @@ Class of Node is MenuContext{
 		helper:viewportH: viewportH;
 	}
 
-	## Registers this [MenuContext] as the active window-level context menu target.
+	## Registers this [MenuContext] as a window-level context menu target.
 	Function is registerShared(){
-		if { MenuContext:sharedStack:length() == 0 } then {
-			MenuContext:sharedStack:add(item: :);
-		} else {
-			MenuContext:sharedStack:set(index: 0, item: :);
+		local Int is i: 0;
+		while { i < MenuContext:sharedStack:length() } {
+			if { MenuContext:sharedStack:get(index: i) == : } then { return; }
+			i: i + 1;
+		}
+		MenuContext:sharedStack:add(item: :);
+	}
+
+	## Unregisters this [MenuContext] on disposal so closed windows do not retain stale entries.
+	replace Function is onDispose(){
+		local Int is i: 0;
+		while { i < MenuContext:sharedStack:length() } {
+			if { MenuContext:sharedStack:get(index: i) == : } then {
+				MenuContext:sharedStack:removeAt(index: i);
+				return;
+			}
+			i: i + 1;
 		}
 	}
 
-	## Opens the active shared [MenuContext] at ([x], [y]) with [items], if registered.
+	## Opens the [MenuContext] belonging to the currently dispatching window root (or the primary shared instance).
 	held Function is openShared(Int is x, Int is y, Array of MenuEntry is items){
-		Conditional:if({ MenuContext:sharedStack:length() > 0 }, {
-			local MenuContext is mc: MenuContext:sharedStack:get(index: 0);
-			mc:open(x: x, y: y, items: items);
-		});
+		if { MenuContext:sharedStack:length() == 0 } then { return; }
+		if { Node:hasDispatchRoot() } then {
+			local Node is curRoot: Node:currentDispatchRoot();
+			local Int is i: MenuContext:sharedStack:length() - 1;
+			while { i >= 0 } {
+				local MenuContext is mc: MenuContext:sharedStack:get(index: i);
+				if { mc:rootAncestor() == curRoot } then {
+					mc:open(x: x, y: y, items: items);
+					return;
+				}
+				i: i - 1;
+			}
+			return;
+		}
+		local MenuContext is mc: MenuContext:sharedStack:get(index: 0);
+		mc:open(x: x, y: y, items: items);
 	}
 
 	## Opens a standard Cut / Copy / Paste / Select All context menu on the active shared [MenuContext].
@@ -84,6 +109,9 @@ Class of Node is MenuContext{
 
 	## Opens the context menu at ([x], [y]) with [items].
 	Function is open(Int is x, Int is y, Array of MenuEntry is items){
+		local Node is root: rootAncestor();
+		if { root:bounds:width > 0 } then { viewportW: root:bounds:width; }
+		if { root:bounds:height > 0 } then { viewportH: root:bounds:height; }
 		posX: x;
 		posY: y;
 		:items: items;

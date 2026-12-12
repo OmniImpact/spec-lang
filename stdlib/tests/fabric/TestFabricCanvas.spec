@@ -39,4 +39,22 @@ Class of SpecUnitTest is TestFabricCanvas{
 		Assert:areEqualInt(0xFF0A141E, sc:getPixel(x: 5, y: 5));
 		sc:dispose();
 	}
+
+	Function is testTransparentAlphaPreserved(){
+		local PixelCanvas is c: (width: 40, height: 40);
+		c:clear(color: 0);
+		local DrawContext is ctx: (canvas: c);
+		ctx:fillRect(x: 4, y: 4, w: 8, h: 8, color: 0x40102030);
+		local Int is p1: c:getPixel(x: 6, y: 6);
+		Assert:areEqualInt(0x40, (p1 >> 24) & 255);
+		Assert:areEqualInt(0x10, (p1 >> 16) & 255);
+
+		# Draw a soft shadow on transparent background and verify intermediate alpha (0 < a < 255).
+		c:clear(color: 0);
+		ctx:drawShadow(x: 10, y: 10, w: 16, h: 16, radius: 4, offsetX: 0, offsetY: 2, blurRadius: 6, color: 0x80000000);
+		local Int is shadowPx: c:getPixel(x: 18, y: 29);
+		local Int is shA: (shadowPx >> 24) & 255;
+		Assert:isTrue(shA > 0 && shA < 255);
+		c:dispose();
+	}
 }

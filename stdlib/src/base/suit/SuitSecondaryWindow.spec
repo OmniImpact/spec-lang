@@ -6,6 +6,7 @@ Class is SuitSecondaryWindow{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
+		['base', 'sys', [as Time(), as Defer()]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', [InputEvent, SuitCanvas, SuitWindow, Theme]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Scale]]
@@ -27,6 +28,7 @@ Class is SuitSecondaryWindow{
 	local Boolean is openFlag: false;
 	local Boolean is dirtyFlag: true;
 	local Float is appliedScale: 0.0;
+	local Int is lastAnimMs: 0;
 
 	## Opens the native OS window and binds invalidation to trigger redraws.
 	Function of Boolean is open(){
@@ -34,6 +36,7 @@ Class is SuitSecondaryWindow{
 		if { !win:open() } then { return false; }
 		openFlag: true;
 		dirtyFlag: true;
+		lastAnimMs: Time:monotonicMs();
 		local Int is w: win:width();
 		local Int is h: win:height();
 		presentCanvas: SuitCanvas(width: if({ w > 0 }, { w }, { 1 }), height: if({ h > 0 }, { h }, { 1 }));
@@ -62,6 +65,7 @@ Class is SuitSecondaryWindow{
 	Function is close(){
 		if { openFlag } then {
 			openFlag: false;
+			rootNode:dispose();
 			win:close();
 			win:destroy();
 			presentCanvas:dispose();
@@ -83,9 +87,20 @@ Class is SuitSecondaryWindow{
 			return;
 		}
 		local InputEvent is ev: win:pollEvent();
-		while { ev != InputEvent:None } {
-			if { rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
-			ev: win:pollEvent();
+		if { ev != InputEvent:None } then {
+			Node:pushDispatchRoot(root: rootNode);
+			Defer:push(action: { Node:popDispatchRoot(); });
+			while { ev != InputEvent:None } {
+				if { rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
+				ev: win:pollEvent();
+			}
+		}
+		local Int is nowMs: Time:monotonicMs();
+		if { dirtyFlag || (nowMs - lastAnimMs >= 32) } then {
+			lastAnimMs: nowMs;
+			if { rootNode:stepAnimations(nowMs: nowMs) } then {
+				dirtyFlag: true;
+			}
 		}
 		local Int is curW: win:width();
 		local Int is curH: win:height();

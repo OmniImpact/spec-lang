@@ -6337,7 +6337,22 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
     int copy_w = (int)width < w->width ? (int)width : w->width;
     int copy_h = (int)height < w->height ? (int)height : w->height;
     for (int y = 0; y < copy_h; y++) {
-        memcpy(dst + (size_t)y * (size_t)w->width, src + (size_t)y * (size_t)width, (size_t)copy_w * 4);
+        const uint32_t* srow = src + (size_t)y * (size_t)width;
+        uint32_t* drow = dst + (size_t)y * (size_t)w->width;
+        for (int x = 0; x < copy_w; x++) {
+            uint32_t p = srow[x];
+            uint32_t a = p >> 24;
+            if (a == 255) {
+                drow[x] = p;
+            } else if (a == 0) {
+                drow[x] = 0;
+            } else {
+                uint32_t r = (((p >> 16) & 255) * a + 127) / 255;
+                uint32_t g = (((p >> 8) & 255) * a + 127) / 255;
+                uint32_t b = ((p & 255) * a + 127) / 255;
+                drow[x] = (a << 24) | (r << 16) | (g << 8) | b;
+            }
+        }
     }
     _spec_surface_present(w);
     _wl_display_flush(w->display);

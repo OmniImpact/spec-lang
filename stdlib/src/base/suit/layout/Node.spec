@@ -5,9 +5,11 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	replace [String] is namespace: ['base', 'suit', 'layout'];
 
 	merge [[String]] is using: [
+		['base', 'sys', SpinLock],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Defer()],
-		['base', 'struct', Array],
+		['base', 'sys', as Thread()],
+		['base', 'struct', [Array, Map]],
 		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag]],
 		['base', 'suit', [
 			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
@@ -18,6 +20,42 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	];
 
 	held Theme is defaultTheme: ();
+	held SpinLock is dispatchLock: ();
+	held Map[Int, Node] is dispatchRootByTid: Map();
+
+	## Pushes [root] as the active event-dispatching window root for the current thread.
+	held Function is pushDispatchRoot(Node is root){
+		local Int is tid: Thread:currentId();
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		Node:dispatchRootByTid:set(key: tid, value: root);
+	}
+
+	## Clears the active event-dispatching window root for the current thread.
+	held Function is popDispatchRoot(){
+		local Int is tid: Thread:currentId();
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		if { Node:dispatchRootByTid:has(key: tid) } then {
+			Node:dispatchRootByTid:remove(key: tid);
+		}
+	}
+
+	## Returns `true` when the current thread is actively dispatching an event for a window root.
+	held Function of Boolean is hasDispatchRoot(){
+		local Int is tid: Thread:currentId();
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		return Node:dispatchRootByTid:has(key: tid);
+	}
+
+	## Returns the active event-dispatching window root for the current thread.
+	held Function of Node is currentDispatchRoot(){
+		local Int is tid: Thread:currentId();
+		Node:dispatchLock:lock();
+		Defer:push(action: { Node:dispatchLock:unlock(); });
+		return Node:dispatchRootByTid:get(key: tid, default: Node());
+	}
 
 	Rect is bounds: ();
 	Size is desiredSize: ();
@@ -76,6 +114,16 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	## Clears the parent link.
 	Function is clearParent(){
 		parentAddr: 0;
+	}
+
+	## Walks parent links to return the topmost ancestor [Node] (or self when unparented).
+	Function of Node is rootAncestor(){
+		local Node is cur: :;
+		while { cur:parentAddr != 0 } {
+			cur: Mem:addrToObj(addr: cur:parentAddr, default: Node());
+			if { Mem:objToAddr(obj: cur) == 0 } then { return :; }
+		}
+		return cur;
 	}
 
 	## Appends [child] and marks layout dirty up the ancestor chain.

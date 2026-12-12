@@ -334,6 +334,31 @@ Class is DrawContext{
 		canvas:clear(color: 0);
 	}
 
+	local Function of Int is blendSrcOver(Int is dst, Int is srcA, Int is srcR, Int is srcG, Int is srcB){
+		if { srcA <= 0 } then { return dst; }
+		if { srcA >= 255 } then { return (255 << 24) | (srcR << 16) | (srcG << 8) | srcB; }
+		local Int is dstA: (dst >> 24) & 255;
+		if { dstA == 0 } then {
+			return (srcA << 24) | (srcR << 16) | (srcG << 8) | srcB;
+		}
+		local Int is invA: 255 - srcA;
+		if { dstA >= 255 } then {
+			local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
+			local Int is outG: (srcG * srcA + ((dst >> 8) & 255) * invA) / 255;
+			local Int is outB: (srcB * srcA + (dst & 255) * invA) / 255;
+			return (255 << 24) | (outR << 16) | (outG << 8) | outB;
+		}
+		local Int is outA255: srcA * 255 + dstA * invA;
+		local Int is outA: (outA255 + 127) / 255;
+		if { outA > 255 } then { outA: 255; }
+		local Int is halfA: outA255 / 2;
+		local Int is dstW: dstA * invA;
+		local Int is outR: (srcR * srcA * 255 + ((dst >> 16) & 255) * dstW + halfA) / outA255;
+		local Int is outG: (srcG * srcA * 255 + ((dst >> 8) & 255) * dstW + halfA) / outA255;
+		local Int is outB: (srcB * srcA * 255 + (dst & 255) * dstW + halfA) / outA255;
+		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+	}
+
 	## Fills an axis-aligned rectangle (respecting active clip bounds).
 	Function is fillRect(Int is x, Int is y, Int is w, Int is h, Int is color){
 		local Int is rx: txX(x: x);
@@ -377,17 +402,13 @@ Class is DrawContext{
 		local Int is srcR: (effColor >> 16) & 255;
 		local Int is srcG: (effColor >> 8) & 255;
 		local Int is srcB: effColor & 255;
-		local Int is invA: 255 - srcA;
 		local Int is py: ry;
 		while { py < ry + rh } {
 			local Int is px: rx;
 			while { px < rx + rw } {
 				local Int is off: (py * bw + px) * 4;
 				local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
-				local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
-				local Int is outG: (srcG * srcA + ((dst >> 8) & 255) * invA) / 255;
-				local Int is outB: (srcB * srcA + (dst & 255) * invA) / 255;
-				Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+				Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: blendSrcOver(dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB));
 				px: px + 1;
 			}
 			py: py + 1;
@@ -429,11 +450,9 @@ Class is DrawContext{
 				} else { if { srcA > 0 } then {
 					local Int is dstOff: dstRowOff + px * 4;
 					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-					local Int is invA: 255 - srcA;
-					local Int is outR: (((col >> 16) & 255) * srcA + ((dst >> 16) & 255) * invA) / 255;
-					local Int is outG: (((col >> 8) & 255) * srcA + ((dst >> 8) & 255) * invA) / 255;
-					local Int is outB: ((col & 255) * srcA + (dst & 255) * invA) / 255;
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(
+						dst: dst, srcA: srcA, srcR: (col >> 16) & 255, srcG: (col >> 8) & 255, srcB: col & 255
+					));
 				} }
 				px: px + 1;
 			}
@@ -563,11 +582,7 @@ Class is DrawContext{
 			return;
 		}
 		local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
-		local Int is invA: 255 - srcA;
-		local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
-		local Int is outG: (srcG * srcA + ((dst >> 8) & 255) * invA) / 255;
-		local Int is outB: (srcB * srcA + (dst & 255) * invA) / 255;
-		Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+		Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: blendSrcOver(dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB));
 	}
 
 	local Function is blendFastFxPixel(
@@ -2050,19 +2065,10 @@ Class is DrawContext{
 					local Int is a: (cov * srcA) / 255;
 					if { a >= 255 } then {
 						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-					} else {
-						if { a > 0 } then {
-							local Int is dstOff: (py * bw + px) * 4;
-							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-							local Int is dstR: (dst >> 16) & 255;
-							local Int is dstG: (dst >> 8) & 255;
-							local Int is dstB: dst & 255;
-							local Int is invA: 255 - a;
-							local Int is outR: (srcR * a + dstR * invA) / 255;
-							local Int is outG: (srcG * a + dstG * invA) / 255;
-							local Int is outB: (srcB * a + dstB * invA) / 255;
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
-						}
+					} else if { a > 0 } then {
+						local Int is dstOff: (py * bw + px) * 4;
+						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
 					}
 				}
 				px: px + 1;
@@ -2103,19 +2109,11 @@ Class is DrawContext{
 					Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: src);
 				} else {
 					if { a > 0 } then {
-						local Int is srcR: (src >> 16) & 255;
-						local Int is srcG: (src >> 8) & 255;
-						local Int is srcB: src & 255;
 						local Int is dstOff: (py * bw + px) * 4;
 						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-						local Int is dstR: (dst >> 16) & 255;
-						local Int is dstG: (dst >> 8) & 255;
-						local Int is dstB: dst & 255;
-						local Int is invA: 255 - a;
-						local Int is outR: (srcR * a + dstR * invA) / 255;
-						local Int is outG: (srcG * a + dstG * invA) / 255;
-						local Int is outB: (srcB * a + dstB * invA) / 255;
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(
+							dst: dst, srcA: a, srcR: (src >> 16) & 255, srcG: (src >> 8) & 255, srcB: src & 255
+						));
 					}
 				}
 				px: px + 1;
@@ -2168,19 +2166,10 @@ Class is DrawContext{
 					local Int is a: (cov * tintA) / 255;
 					if { a >= 255 } then {
 						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-					} else {
-						if { a > 0 } then {
-							local Int is dstOff: (py * bw + px) * 4;
-							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-							local Int is dstR: (dst >> 16) & 255;
-							local Int is dstG: (dst >> 8) & 255;
-							local Int is dstB: dst & 255;
-							local Int is invA: 255 - a;
-							local Int is outR: (srcR * a + dstR * invA) / 255;
-							local Int is outG: (srcG * a + dstG * invA) / 255;
-							local Int is outB: (srcB * a + dstB * invA) / 255;
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
-						}
+					} else if { a > 0 } then {
+						local Int is dstOff: (py * bw + px) * 4;
+						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
 					}
 				}
 				px: px + 1;
@@ -2234,19 +2223,10 @@ Class is DrawContext{
 						local Int is a: (cov * tintA) / 255;
 						if { a >= 255 } then {
 							Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-						} else {
-							if { a > 0 } then {
-								local Int is dstOff: (py * bw + px) * 4;
-								local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-								local Int is dstR: (dst >> 16) & 255;
-								local Int is dstG: (dst >> 8) & 255;
-								local Int is dstB: dst & 255;
-								local Int is invA: 255 - a;
-								local Int is outR: (srcR * a + dstR * invA) / 255;
-								local Int is outG: (srcG * a + dstG * invA) / 255;
-								local Int is outB: (srcB * a + dstB * invA) / 255;
-								Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: (255 << 24) | (outR << 16) | (outG << 8) | outB);
-							}
+						} else if { a > 0 } then {
+							local Int is dstOff: (py * bw + px) * 4;
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
 						}
 					}
 				}

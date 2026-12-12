@@ -8,7 +8,8 @@ Class of IRunnerHost is RunnerHostAdapter{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', [SuitApp, SuitSecondaryWindow]],
-		['base', 'suit', 'layout', [Column, Node, Padding]],
+		['base', 'suit', 'layout', [Column, Node, Padding, ZStack]],
+		['base', 'scrap', MenuContext],
 		['base', 'stitch', [Button, Label, Panel, ScrollView]],
 		['specwidgets', 'model', WidgetDoc],
 		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
@@ -46,22 +47,29 @@ Class of IRunnerHost is RunnerHostAdapter{
 			}
 		);
 
-		local Node is ctrlRoot: Panel(
-			child: Padding(
-				all: 12.0,
-				child: Column(
-					gapPt: 10.0,
-					flexFlags: Array([false, true, false]),
-					children: Array([
-						Label(text: SpecWidgetsStrings:CONTROLLER_TITLE, bold: true),
-						ScrollView(
-							compact: true,
-							child: RunnerControllerScrap(coord: ctrlCoord)
-						),
-						Button(label: SpecWidgetsStrings:BTN_CLOSE_RUN, expand: true, onClick: ctrlCoord:closeRun)
-					])
-				)
-			)
+		local MenuContext is ctrlCtxMenu: ();
+		ctrlCtxMenu:registerShared();
+		local Node is ctrlRoot: ZStack(
+			children: Array([
+				Panel(
+					child: Padding(
+						all: 12.0,
+						child: Column(
+							gapPt: 10.0,
+							flexFlags: Array([false, true, false]),
+							children: Array([
+								Label(text: SpecWidgetsStrings:CONTROLLER_TITLE, bold: true),
+								ScrollView(
+									compact: true,
+									child: RunnerControllerScrap(coord: ctrlCoord)
+								),
+								Button(label: SpecWidgetsStrings:BTN_CLOSE_RUN, expand: true, onClick: ctrlCoord:closeRun)
+							])
+						)
+					)
+				),
+				ctrlCtxMenu
+			])
 		);
 		ctrlWin: app:openSecondaryWindow(
 			title: SpecWidgetsStrings:CONTROLLER_TITLE,
@@ -77,8 +85,11 @@ Class of IRunnerHost is RunnerHostAdapter{
 		);
 
 		local Float is defaultScale: 96.0 / 72.0;
-		local Int is winW: ((doc:widthPt as Float) * defaultScale + 0.5) as Int;
-		local Int is winH: ((doc:heightPt as Float) * defaultScale + 0.5) as Int;
+		local Array of Float is pad: WidgetPreviewScrap:shadowMarginsPt(doc: doc);
+		local Float is totW: (doc:widthPt as Float) + pad:get(index: 0) + pad:get(index: 2);
+		local Float is totH: (doc:heightPt as Float) + pad:get(index: 1) + pad:get(index: 3);
+		local Int is winW: (totW * defaultScale + 0.5) as Int;
+		local Int is winH: (totH * defaultScale + 0.5) as Int;
 		local WidgetPreviewScrap is previewNode: (coord: widgetCoord);
 		widgetWin: app:openSecondaryWindow(
 			title: SpecWidgetsStrings:WIDGET_RUNNER_TITLE,

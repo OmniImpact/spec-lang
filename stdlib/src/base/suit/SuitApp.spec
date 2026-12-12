@@ -8,6 +8,7 @@ Class is SuitApp{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Time()],
+		['base', 'sys', as Defer()],
 		['base', 'sys', [Bundle, Window]],
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
@@ -150,6 +151,8 @@ Class is SuitApp{
 	## Dispatches [ev] to the attached root [Node] (overlays first) and requests a UI redraw if handled.
 	Function of Boolean is dispatchRootInput(InputEvent is ev){
 		if { !hasRoot } then { return false; }
+		Node:pushDispatchRoot(root: rootNode);
+		Defer:push(action: { Node:popDispatchRoot(); });
 		if { rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) } then {
 			inputConsumed: true;
 			requestUiRedraw();
