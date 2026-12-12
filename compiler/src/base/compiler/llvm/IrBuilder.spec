@@ -10,7 +10,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
-		['base', 'compiler', Error],
+		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SourceLocation]
 	];
@@ -134,10 +134,13 @@ Class is IrBuilder{
 
 	Function is addError(String is msg){
 		local Error is err: (
+			code: ErrorCode:CODEGEN_ERROR,
 			message: msg,
-			location: SourceLocation(file: currentSourceFile, line: currentLine, col: 0, length: 0)
+			location: SourceLocation(file: currentSourceFile, line: currentLine, col: 0, length: 0),
+			className: currentClass,
+			methodName: currentMethod
 		);
-		err:addTraceAt(className: currentClass, methodName: currentMethod, line: currentLine, col: 0);
+		err:addTraceAtFile(className: currentClass, methodName: currentMethod, file: currentSourceFile, line: currentLine, col: 0);
 		errors:push(item: err);
 	}
 

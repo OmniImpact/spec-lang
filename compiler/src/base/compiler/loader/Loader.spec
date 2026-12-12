@@ -20,7 +20,8 @@ Class is Loader{
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
-		['base', 'compiler', [Error, ErrorText]],
+		['base', 'compiler', [Error, ErrorCode, ErrorText]],
+		['base', 'sys', SourceLocation],
 		['base', 'compiler', 'loader', [InstanceImportSynthesizer, Pass2BodyParser]],
 		['base', 'sys', 'thread', ThreadScope]
 	];
@@ -30,6 +31,7 @@ Class is Loader{
 	local [ClassInfo] is loadedClasses: [];
 	local Map of String is seenClassNames: Map();
 	local [String] is parseErrors: [];
+	local [Error] is diagnosticErrors: [];
 	local ErrorText is errText: ();
 	local [String] is extraSourceDirs: [];
 	local InfixRegistry is lastInfixRegistry: ();
@@ -45,12 +47,17 @@ Class is Loader{
 		loadedClasses: [];
 		seenClassNames: Map();
 		parseErrors: [];
+		diagnosticErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
 	}
 
 	Function of [String] is getParseErrors(){
 		return parseErrors;
+	}
+
+	Function of [Error] is getDiagnosticErrors(){
+		return diagnosticErrors;
 	}
 
 	## Returns the [InfixRegistry] built during Pass 1 of the most recent load.
@@ -64,6 +71,7 @@ Class is Loader{
 		loadedClasses: [];
 		seenClassNames: Map();
 		parseErrors: [];
+		diagnosticErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
 	}
@@ -90,12 +98,19 @@ Class is Loader{
 		loadedFiles:set(key: filePath, value: 'true');
 
 		if { !fileExists(path: filePath) } then {
-			parseErrors:push(item: errText:errModuleFileNotFound(path: filePath));
+			local Error is notFoundErr: (
+				code: ErrorCode:LOAD_ERROR,
+				message: errText:errModuleFileNotFound(path: filePath),
+				location: SourceLocation(file: filePath, line: 0, col: 0, length: 0)
+			);
+			diagnosticErrors:push(item: notFoundErr);
+			parseErrors:push(item: notFoundErr:toString());
 			return;
 		}
 
 		local String is src: fileRead(path: filePath, default: '');
 		local Lexer is lexer: (source: src);
+		lexer:setSourceFile(file: filePath);
 		local Parser is parser: (tokens: []);
 		parser:setPlugins(plugins: plugins);
 		parser:setLexer(lexer: lexer);
@@ -104,13 +119,17 @@ Class is Loader{
 		if { lexer:hasErrors() } then {
 			local [Error] is lexErrors: lexer:getErrors();
 			times lexErrors:length() { (Int is lei)
-				parseErrors:push(item: "  [LexError] [{{filePath}}] {{lexErrors:get(index: lei):toString()}}");
+				local Error is le: lexErrors:get(index: lei);
+				diagnosticErrors:push(item: le);
+				parseErrors:push(item: le:toString());
 			}
 		}
 		if { parser:hasErrors() } then {
 			local [Error] is parseErrs: parser:getErrors();
 			times parseErrs:length() { (Int is pei)
-				parseErrors:push(item: parseErrs:get(index: pei):toString());
+				local Error is pe: parseErrs:get(index: pei);
+				diagnosticErrors:push(item: pe);
+				parseErrors:push(item: pe:toString());
 			}
 		}
 
@@ -616,6 +635,7 @@ Class is Loader{
 		loadedClasses: [];
 		seenClassNames: Map();
 		parseErrors: [];
+		diagnosticErrors: [];
 
 		# The input path anchors the scan roots before any resolution.
 		rootInputPath: rootPath;

@@ -15,6 +15,7 @@ Class is Driver{
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
+		['base', 'compiler', Error],
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
@@ -27,6 +28,7 @@ Class is Driver{
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
+		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Uri()],
@@ -189,13 +191,21 @@ Class is Driver{
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
 		report:substep(label: "parsed {{methodCount}} methods across {{threadCount}} thread(s) & synthesized instance imports", detail: "{{builtLoadMs}}ms");
-		if { loader:getParseErrors():length() > 0 } then {
-			Stderr:line('Compilation errors encountered during loading:');
-			local [String] is loadErrors: loader:getParseErrors();
-			each loadErrors { (String is err)
-				Stderr:line(err);
+		local [Error] is diagErrors: loader:getDiagnosticErrors();
+		if { diagErrors:length() > 0 || loader:getParseErrors():length() > 0 } then {
+			local Boolean is useColor: Ansi:isTty();
+			if { diagErrors:length() > 0 } then {
+				each diagErrors { (Error is err)
+					Stderr:line(err:format(color: useColor));
+				}
+				Stderr:line("Compilation aborted: {{diagErrors:length()}} syntax or load error(s).");
+			} else {
+				local [String] is loadErrors: loader:getParseErrors();
+				each loadErrors { (String is err)
+					Stderr:line(err);
+				}
+				Stderr:line("Compilation aborted: {{loadErrors:length()}} syntax or load error(s).");
 			}
-			Stderr:line('Compilation aborted due to syntax or load errors.');
 			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
@@ -214,11 +224,11 @@ Class is Driver{
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
 		report:substep(label: "checked {{classCount}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
-			Stderr:line('Type errors encountered during compilation:');
+			local Boolean is useColor: Ansi:isTty();
 			times errCount { (Int is tei)
-				Stderr:line(typeErrors:get(index: tei):toString());
+				Stderr:line(typeErrors:get(index: tei):format(color: useColor));
 			}
-			Stderr:line('Compilation aborted due to type errors.');
+			Stderr:line("Compilation aborted: {{errCount}} type error(s).");
 			builtFailed: true;
 			return IrModule();
 		}
@@ -246,11 +256,11 @@ Class is Driver{
 			}
 		}
 		if { irb:errors:length() > 0 } then {
-			Stderr:line('Code generation errors encountered during compilation:');
+			local Boolean is useColor: Ansi:isTty();
 			times irb:errors:length() { (Int is iei)
-				Stderr:line(irb:errors:get(index: iei):toString());
+				Stderr:line(irb:errors:get(index: iei):format(color: useColor));
 			}
-			Stderr:line('Compilation aborted due to code generation errors.');
+			Stderr:line("Compilation aborted: {{irb:errors:length()}} code generation error(s).");
 			builtFailed: true;
 			return IrModule();
 		}

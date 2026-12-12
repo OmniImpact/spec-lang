@@ -114,7 +114,7 @@ Class is CallArgumentMismatch{
 	}
 }
 ''',
-			expect: "Argument 'n' for 'CallArgumentMismatch.double': cannot assign 'String' to 'Int'"
+			expect: "Argument 'n' in 'CallArgumentMismatch:double' expects 'Int', got 'String'"
 		);
 	}
 
@@ -253,7 +253,7 @@ Class is StrictNegativeTest{
 	}
 }
 ''',
-			expect: "Member 'fetch' is not part of the root contract"
+			expect: "Member 'fetch' is not on 'Any'"
 		);
 	}
 
@@ -289,7 +289,7 @@ Class is N22FunctionTypedParam{
 	}
 }
 ''',
-			expect: "Argument 'check' for 'Conditional.if': cannot assign 'Function' to 'Function of Boolean'"
+			expect: "Argument 'check' in 'Conditional:if' expects 'Function of Boolean', got 'Function'"
 		);
 	}
 
@@ -362,7 +362,7 @@ Class is ArrayDefaultMismatch{
 	}
 }
 ''',
-			expect: "cannot assign 'String' to 'Int'"
+			expect: "Argument 'default' in 'Array:get' expects 'Int', got 'String'"
 		);
 	}
 
@@ -379,7 +379,7 @@ Class is MapDefaultMismatch{
 	}
 }
 ''',
-			expect: "cannot assign 'String' to 'Int'"
+			expect: "Argument 'default' in 'Map:get' expects 'Int', got 'String'"
 		);
 	}
 

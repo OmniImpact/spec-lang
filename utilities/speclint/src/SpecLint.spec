@@ -181,12 +181,11 @@ Class is SpecLint{
 		local Int is memMb: Process:peakMemoryKb() / 1024;
 		Output:line("loading packages · {{loader:loadedFileCount()}} files, {{program:classes:length()}} classes · {{memMb}} MB");
 		if { loader:getParseErrors():length() > 0 } then {
-			Stderr:line('Compilation errors encountered during loading:');
 			local [String] is loadErrors: loader:getParseErrors();
 			each loadErrors { (String is err)
 				Stderr:line(err);
 			}
-			Stderr:line('Compilation aborted due to syntax or load errors.');
+			Stderr:line("Lint aborted: {{loadErrors:length()}} syntax or load error(s).");
 			Process:exit(status: 1);
 		}
 		loader:cleanup();

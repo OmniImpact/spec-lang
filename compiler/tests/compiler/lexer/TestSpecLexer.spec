@@ -88,7 +88,8 @@ local String is h: ' . "'''\nheredoc\n'''" . ';';
 		local Error is first: bad:getErrors():get(index: 0);
 		local String is rendered: first:toString();
 		Assert:isTrue(bad:hasErrors());
+		Assert:isTrue(rendered:contains(needle: '[LexError E0100]'));
 		Assert:isTrue(rendered:contains(needle: 'missing closing ```'));
-		Assert:isTrue(rendered:contains(needle: 'at Lexer:addError'));
+		Assert:isTrue(rendered:contains(needle: '`Lexer:scan()`'));
 	}
 }

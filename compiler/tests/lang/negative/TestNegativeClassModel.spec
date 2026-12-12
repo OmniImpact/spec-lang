@@ -171,7 +171,7 @@ Class of SpecUnitTest is TestUnconstructible{
 	}
 }
 ''',
-			expect: "does not implement abstract member 'init' required by parent 'SpecUnitTest'"
+			expect: "does not implement abstract member 'init' required by 'SpecUnitTest'"
 		);
 	}
 

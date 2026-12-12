@@ -184,7 +184,7 @@ Class is SilentCaller{
 	}
 }
 ''',
-			expect: "Member 'errorMessage' is not declared on class 'Json'."
+			expect: "Member 'errorMessage' does not exist on 'Json'."
 		);
 	}
 

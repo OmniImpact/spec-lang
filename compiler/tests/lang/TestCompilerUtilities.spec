@@ -6,6 +6,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'compiler', 'lexer', [Lexer, Token]],
 		['base', 'compiler', 'parser', [Parser, ExprParser, TemplateStringExpander]],
 		['base', 'plugin', 'specobj', EnumDesugar],
@@ -16,8 +17,8 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'ir', IrType],
 		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
-		['base', 'sys', DateTime],
-		['base', 'sys', as DateTime()]
+		['base', 'sys', [DateTime, SourceLocation]],
+		['base', 'sys', [as DateTime(), as File()]]
 	];
 
 	replace [Str] is testGroup: ['lang', 'stdlib'];
@@ -344,5 +345,44 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isFalse(tc:localVars:has(key: 'inner'));
 		Assert:isTrue(tc:lazyLocalVars:has(key: 'x'));
 		Assert:isFalse(tc:lazyLocalVars:has(key: 'inner'));
+	}
+
+	## Verifies ErrorCode enum labels/codes and DiagnosticRenderer layout (From, caret, Trace, Note).
+	Function is testErrorCodeAndDiagnosticRenderer(){
+		Assert:areEqualString('E0100', ErrorCode:LEX_ERROR:value());
+		Assert:areEqualString('LexError', ErrorCode:LEX_ERROR:kindLabel());
+		Assert:areEqualString('E0200', ErrorCode:SYNTAX_ERROR:value());
+		Assert:areEqualString('SyntaxError', ErrorCode:SYNTAX_ERROR:kindLabel());
+		Assert:areEqualString('E0300', ErrorCode:LOAD_ERROR:value());
+		Assert:areEqualString('LoadError', ErrorCode:LOAD_ERROR:kindLabel());
+		Assert:areEqualString('E0400', ErrorCode:TYPE_ERROR:value());
+		Assert:areEqualString('TypeError', ErrorCode:TYPE_ERROR:kindLabel());
+		Assert:areEqualString('E0500', ErrorCode:CODEGEN_ERROR:value());
+		Assert:areEqualString('CodegenError', ErrorCode:CODEGEN_ERROR:kindLabel());
+
+		local String is tmpPath: '/tmp/diag_renderer_test.spec';
+		File:fileWrite(path: tmpPath, content: "Class is Demo {\n\tFunction is run() {\n\t\tlocal Int is n: 'bad';\n\t}\n}\n");
+		local SourceLocation is loc: (file: tmpPath, line: 3, col: 18, length: 5);
+		local Error is err: (
+			code: ErrorCode:TYPE_ERROR,
+			message: "Type mismatch: cannot assign 'String' to 'Int'.",
+			location: loc,
+			note: "Convert with `parseInt()` or change `n` to `String`.",
+			className: 'Demo',
+			methodName: 'run'
+		);
+		err:addTraceAtFile(className: 'Demo', methodName: 'run', file: tmpPath, line: 3, col: 18);
+		err:addTraceAtFile(className: 'Main', methodName: 'init', file: 'Main.spec', line: 10, col: 3);
+		local String is rendered: err:format(color: false);
+		File:fileRemove(path: tmpPath);
+
+		Assert:isTrue(rendered:contains(needle: "[TypeError E0400] Type mismatch: cannot assign 'String' to 'Int'."));
+		Assert:isTrue(rendered:contains(needle: "From: /tmp/diag_renderer_test.spec [3:18] in `Demo:run()`"));
+		Assert:isTrue(rendered:contains(needle: "> 3 |     local Int is n: 'bad';"));
+		Assert:isTrue(rendered:contains(needle: "^^^^^"));
+		Assert:isTrue(rendered:contains(needle: "  Trace:"));
+		Assert:isTrue(rendered:contains(needle: "╠ [3:18] `Demo:run()` in `/tmp/diag_renderer_test.spec`"));
+		Assert:isTrue(rendered:contains(needle: "╚ [10:3] `Main:init()` in `Main.spec`"));
+		Assert:isTrue(rendered:contains(needle: "Note: Convert with `parseInt()` or change `n` to `String`."));
 	}
 }

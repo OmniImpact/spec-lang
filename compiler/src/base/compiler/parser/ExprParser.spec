@@ -77,7 +77,7 @@ Class is ExprParser{
 			# lint rules key source lines off it. The template-string
 			# desugar's synthetic concat chains stay line-0 (exempt).
 			local Expression is bin: Expression:Binary(op: op, left: left, right: right);
-			bin:setLine(line: opTok:getLine());
+			bin:setLine(line: opTok:getLine(), col: opTok:getCol(), length: op:length());
 			left: bin;
 		}
 		return left;
@@ -98,9 +98,9 @@ Class is ExprParser{
 		if { op == '' } then {
 			return parseAs();
 		}
-		parser:advance();
+		local Token is uTok: parser:advance();
 		local Expression is expr: parseUnary();
-		return Expression:Unary(op: op, operand: expr);
+		return Expression:Unary(op: op, operand: expr):setLine(line: uTok:getLine(), col: uTok:getCol(), length: uTok:getValue():length());
 	}
 
 	## Parses the instance-import form `as ClassName(args)` — a using-entry
@@ -183,7 +183,9 @@ Class is ExprParser{
 					parser:matchPunct(p: Punctuation:GROUP_CLOSE);
 				}
 				castExpr: Expression:Cast(inner: left, target: targetTok:getValue(), args: args);
+				castExpr:setLine(line: targetTok:getLine(), col: targetTok:getCol(), length: targetTok:getValue():length());
 			} else {
+				local Token is tStart: parser:peek();
 				local Type is castT: parser:parseType();
 				if { parser:checkPunct(p: Punctuation:GROUP_OPEN) } then {
 					parser:advance();
@@ -194,6 +196,7 @@ Class is ExprParser{
 				}
 				castExpr: Expression:Cast(inner: left, target: castT:name, args: args);
 				castExpr:castTargetType: castT;
+				castExpr:setLine(line: tStart:getLine(), col: tStart:getCol(), length: castT:name:length());
 			}
 			if { parser:checkKeyword(kw: Keyword:AS) } then {
 				parser:addError(tok: parser:peek(), message: errText:errChainedAsUnsupported());
@@ -271,22 +274,25 @@ Class is ExprParser{
 							CallData(target: currentExpr, name: '', args: args)
 						}
 					]);
-					currentExpr: Expression:Call(call: cd);
+					local Int is baseLine: currentExpr:line;
+					local Int is baseCol: currentExpr:col;
+					local Int is baseLen: currentExpr:length;
+					currentExpr: Expression:Call(call: cd):setLine(line: baseLine, col: baseCol, length: baseLen);
 				},
 				{ parser:checkPunct(p: Punctuation:BRACKET_OPEN) }: {
-					parser:advance();
+					local Token is brTok: parser:advance();
 					local Expression is idxExpr: parseExpression();
 					parser:matchPunct(p: Punctuation:BRACKET_CLOSE);
 
-					currentExpr: Expression:Index(target: currentExpr, index: idxExpr);
+					currentExpr: Expression:Index(target: currentExpr, index: idxExpr):setLine(line: brTok:getLine(), col: brTok:getCol(), length: 1);
 				},
 				{ parser:checkSymbol(value: '++') }: {
-					parser:advance();
-					currentExpr: Expression:Unary(op: 'post++', operand: currentExpr);
+					local Token is opTok: parser:advance();
+					currentExpr: Expression:Unary(op: 'post++', operand: currentExpr):setLine(line: opTok:getLine(), col: opTok:getCol(), length: 2);
 				},
 				{ parser:checkSymbol(value: '--') }: {
-					parser:advance();
-					currentExpr: Expression:Unary(op: 'post--', operand: currentExpr);
+					local Token is opTok: parser:advance();
+					currentExpr: Expression:Unary(op: 'post--', operand: currentExpr):setLine(line: opTok:getLine(), col: opTok:getCol(), length: 2);
 				},
 				{ parser:checkPunct(p: Punctuation:ACCESSOR) }: {
 					parser:advance();
@@ -298,7 +304,9 @@ Class is ExprParser{
 						local [NamedArg] is args: parser:parseArgs();
 						parser:matchPunct(p: Punctuation:GROUP_CLOSE);
 
-						currentExpr: Expression:Call(call: CallData(target: currentExpr, name: method, args: args));
+						currentExpr: Expression:Call(call: CallData(target: currentExpr, name: method, args: args)):setLine(
+							line: mTok:getLine(), col: mTok:getCol(), length: method:length()
+						);
 					} else {
 						local Boolean is isPathOrIdent: match(on: currentExpr, when: [
 							Expression:Path: local Function of Boolean([String] is segments){ return true; },
@@ -306,7 +314,9 @@ Class is ExprParser{
 							else: { false }
 						]);
 						if { !isPathOrIdent } then {
-							currentExpr: Expression:FieldAccess(target: currentExpr, fieldName: method);
+							currentExpr: Expression:FieldAccess(target: currentExpr, fieldName: method):setLine(
+								line: mTok:getLine(), col: mTok:getCol(), length: method:length()
+							);
 						} else {
 							local [String] is segs: [];
 							match currentExpr when [
@@ -321,7 +331,9 @@ Class is ExprParser{
 								else: {}
 							]
 							segs:push(item: method);
-							currentExpr: Expression:Path(segments: segs);
+							currentExpr: Expression:Path(segments: segs):setLine(
+								line: mTok:getLine(), col: mTok:getCol(), length: method:length()
+							);
 						}
 					}
 				},
@@ -350,6 +362,7 @@ Class is ExprParser{
 		}
 
 		if { isAnonFn } then {
+			local Token is fnTok: parser:peek();
 			if { parser:checkKeyword(kw: Keyword:LOCAL) } then {
 				parser:advance();
 			}
@@ -364,7 +377,9 @@ Class is ExprParser{
 			parser:matchPunct(p: Punctuation:GROUP_CLOSE);
 			local [Statement] is body: parser:parseMethodBody(params: params);
 
-			return Expression:AnonFn(returnType: returnType, params: params, body: body);
+			return Expression:AnonFn(returnType: returnType, params: params, body: body):setLine(
+				line: fnTok:getLine(), col: fnTok:getCol(), length: fnTok:getValue():length()
+			);
 		}
 
 
@@ -373,27 +388,29 @@ Class is ExprParser{
 		return match(on: tok:getTokenKind(), when: [
 			TokenKind:STRING: {
 				parser:advance();
-				Expression:StringLit(value: tok:getValue()) as Expression
+				Expression:StringLit(value: tok:getValue()):setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length() + 2)
 			},
 			TokenKind:RAWSTRING: {
 				parser:advance();
-				Expression:StringLit(value: tok:getValue()) as Expression
+				Expression:StringLit(value: tok:getValue()):setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length() + 2)
 			},
 			TokenKind:TEMPLATESTRING: {
 				parser:advance();
-				parser:expandFancyString(raw: tok:getValue(), originTok: tok, depth: parser:getTemplateDepth())
+				local Expression is expE: parser:expandFancyString(raw: tok:getValue(), originTok: tok, depth: parser:getTemplateDepth());
+				if { expE:line <= 0 } then { expE:setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length() + 2); }
+				expE
 			},
 			TokenKind:INT: {
 				parser:advance();
-				Expression:NumberLit(value: 0, text: tok:getValue()) as Expression
+				Expression:NumberLit(value: 0, text: tok:getValue()):setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length())
 			},
 			TokenKind:FLOAT: {
 				parser:advance();
-				Expression:FloatLit(text: tok:getValue()) as Expression
+				Expression:FloatLit(text: tok:getValue()):setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length())
 			},
 			TokenKind:BOOL: {
 				parser:advance();
-				Expression:BoolLit(value: tok:getValue() == names:boolTrue()) as Expression
+				Expression:BoolLit(value: tok:getValue() == names:boolTrue()):setLine(line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length())
 			},
 			TokenKind:IDENTIFIER: {
 				local Boolean is wsAfter: parser:hasWhitespaceAfter(offset: 0);
@@ -404,9 +421,9 @@ Class is ExprParser{
 				}
 				local [InfixSignature] is infixSigs: parser:lookupInfix(name: idName);
 				if { infixSigs:length() > 0 && canStartInfixArg(wsAfter: wsAfter) } then {
-					return parseInfixCall(name: idName, sigs: infixSigs);
+					return parseInfixCall(name: idName, sigs: infixSigs):setLine(line: tok:getLine(), col: tok:getCol(), length: idName:length());
 				}
-				Expression:Ident(name: idName) as Expression
+				Expression:Ident(name: idName):setLine(line: tok:getLine(), col: tok:getCol(), length: idName:length())
 			},
 			TokenKind:KEYWORD: {
 				# Expression-initial `as` is the instance-import form

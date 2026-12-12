@@ -527,6 +527,48 @@ static long long _spec_mon_total_cpu_us = 0;
 #include <execinfo.h>
 #endif
 
+static void spec_format_backtrace_frame(const char* raw, char* out, size_t cap) {
+    if (!raw || !out || cap == 0) return;
+    const char* lp = strchr(raw, '(');
+    const char* rp = lp ? strchr(lp + 1, ')') : NULL;
+    if (!lp || !rp || rp <= lp + 1) {
+        snprintf(out, cap, "%s", raw);
+        return;
+    }
+    char sym[256];
+    size_t slen = (size_t)(rp - (lp + 1));
+    if (slen >= sizeof(sym)) slen = sizeof(sym) - 1;
+    memcpy(sym, lp + 1, slen);
+    sym[slen] = '\0';
+
+    char* plus = strchr(sym, '+');
+    char off[64];
+    off[0] = '\0';
+    if (plus) {
+        snprintf(off, sizeof(off), " %s", plus);
+        *plus = '\0';
+    }
+    if (sym[0] == '\0') {
+        snprintf(out, cap, "%s", raw);
+        return;
+    }
+    if (strncmp(sym, "__anon_", 7) == 0) {
+        snprintf(out, cap, "`<closure #%s>()`%s", sym + 7, off);
+        return;
+    }
+    if (strcmp(sym, "main") == 0) {
+        snprintf(out, cap, "`main()`%s", off);
+        return;
+    }
+    char* us = strchr(sym, '_');
+    if (us && us > sym && us[1] != '\0' && us[1] != '_') {
+        *us = ':';
+        snprintf(out, cap, "`%s()`%s", sym, off);
+        return;
+    }
+    snprintf(out, cap, "`%s()`%s", sym, off);
+}
+
 static void spec_print_backtrace(void) {
     const char* no_bt = getenv("SPEC_NO_BACKTRACE");
     if (no_bt && no_bt[0] != '\0' && no_bt[0] != '0') return;
@@ -536,28 +578,32 @@ static void spec_print_backtrace(void) {
     if (n <= 1) return;
     char** syms = backtrace_symbols(frames, n);
     if (!syms) return;
-    fprintf(stderr, "Stack trace:\n");
+    fprintf(stderr, "  Trace:\n");
     for (int i = 1; i < n; i++) {
-        fprintf(stderr, "  #%d %s\n", i - 1, syms[i]);
+        char fmt[320];
+        spec_format_backtrace_frame(syms[i], fmt, sizeof(fmt));
+        const char* spine = (i + 1 < n) ? "  ╠ " : "  ╚ ";
+        fprintf(stderr, "  %s%d: %s\n", spine, i - 1, fmt);
     }
+    fprintf(stderr, "  Note: Compile with --debug or run via specdbg for source locations and locals.\n");
     free(syms);
 #endif
 }
 
 void spec_panic(const char* msg) {
-    fprintf(stderr, "[Spec Runtime Panic] %s\n", msg ? msg : "fatal error");
+    fprintf(stderr, "[Panic P001] %s\n", msg ? msg : "fatal error");
     spec_print_backtrace();
     exit(1);
 }
 
 void spec_panic_bounds(const char* coll, long long idx, size_t len) {
-    fprintf(stderr, "[Spec Runtime Panic] %s index out of bounds: index %lld for length %zu\n", coll ? coll : "Collection", idx, len);
+    fprintf(stderr, "[Panic P002] %s index out of bounds: index %lld for length %zu\n", coll ? coll : "Collection", idx, len);
     spec_print_backtrace();
     exit(1);
 }
 
 void spec_panic_cast(const char* actual, const char* target) {
-    fprintf(stderr, "[Spec Runtime Panic] Invalid downcast: instance of '%s' cannot be cast to '%s'\n", actual ? actual : "Unknown", target ? target : "Unknown");
+    fprintf(stderr, "[Panic P003] Invalid downcast: instance of '%s' cannot be cast to '%s'\n", actual ? actual : "Unknown", target ? target : "Unknown");
     spec_print_backtrace();
     exit(1);
 }
@@ -577,7 +623,7 @@ bool spec_rt_is_subclass_of(const char* actual, const char* target, const char* 
 }
 
 void spec_panic_byte_range(long long v) {
-    fprintf(stderr, "[Spec Runtime Panic] Byte cast out of range: %lld (must be 0..255)\n", v);
+    fprintf(stderr, "[Panic P004] Byte cast out of range: %lld (must be 0..255)\n", v);
     spec_print_backtrace();
     exit(1);
 }

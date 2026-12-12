@@ -1192,6 +1192,10 @@ Class is ExprTypeInferrer{
 	}
 
 	Function of SemType is inferExpressionType(Expression is expr, SemType is expected: SemTypes:EMPTY){
+		local Int is prevLine: tc:currentLine;
+		local Int is prevCol: tc:currentCol;
+		local Int is prevLen: tc:currentLength;
+		tc:setExprSpan(expr: expr);
 		local SemType is resSem: SemTypes:ANY;
 
 		local Boolean is isUsingAs: false;
@@ -1203,6 +1207,9 @@ Class is ExprTypeInferrer{
 			}
 		] default {}
 		if { isUsingAs } then {
+			tc:currentLine: prevLine;
+			tc:currentCol: prevCol;
+			tc:currentLength: prevLen;
 			return SemTypes:EMPTY;
 		}
 
@@ -1351,8 +1358,14 @@ Class is ExprTypeInferrer{
 			expr:implicitCtorOverload: synthCall:overloadIndex;
 			expr:implicitCtorInnerSem: innerSem;
 			expr:setSemType(st: sSem);
+			tc:currentLine: prevLine;
+			tc:currentCol: prevCol;
+			tc:currentLength: prevLen;
 			return sSem;
 		}
+		tc:currentLine: prevLine;
+		tc:currentCol: prevCol;
+		tc:currentLength: prevLen;
 		return resSem;
 	}
 }

@@ -125,7 +125,7 @@ Class is App{
 	}
 }
 ''',
-			expect: "cannot assign 'String' to 'Int'"
+			expect: "Argument 'value' in 'Box:init' expects 'Int', got 'String'"
 		);
 
 		Assert:compilerRejects(
@@ -140,7 +140,7 @@ Class is App{
 	}
 }
 ''',
-			expect: "cannot assign 'String' to 'Int'"
+			expect: "Argument 'value' in 'Box:set' expects 'Int', got 'String'"
 		);
 	}
 }

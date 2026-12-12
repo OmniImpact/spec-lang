@@ -18,12 +18,13 @@ Class is TypeChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, ClassBindings, NamedArg, ProgramNode, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', [WellKnown, ErrorText]],
+		['base', 'compiler', [WellKnown, ErrorText, ErrorCode]],
 		['base', 'compiler', 'checker', [TypeError, CheckerScopeState, TypeAssignability, MatchChecker, OverloadResolver, AccessAndVisibilityChecker, ExprTypeInferrer, CallTypeInferrer, ThreadingChecker, StmtAndFlowChecker, InheritanceChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'plugin', [PluginRegistry, PluginCheckContext]],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
+		['base', 'sys', [SourceLocation, StackFrame]],
 		['base', 'sys', as Reflection()],
 		['base', 'sys', as Output()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
@@ -83,8 +84,10 @@ Class is TypeChecker{
 	## Fields of the current class not yet definitely assigned in init.
 	Map of String is unassignedFields: Map:init();
 
-	## Source line of the expression currently being checked.
+	## Source line, column, and span length of the expression currently being checked.
 	Int is currentLine: 0;
+	Int is currentCol: 0;
+	Int is currentLength: 0;
 
 	## Whether the method being checked carries `merge`.
 	Boolean is currentMethodIsMerge: false;
@@ -334,9 +337,37 @@ Class is TypeChecker{
 		}
 	}
 
-	Function is addError(Int is line, String is msg, Int is col: 0, Int is length: 0){
-		local String is fullMsg: if({ currentSourceFile != '' }, { "[{{currentSourceFile}}] {{msg}}" }, { msg });
-		errors:push(item: TypeError(line: line, message: fullMsg, col: col, length: length, file: currentSourceFile));
+	## Updates the active source span from [expr] when it carries line coordinates.
+	Function is setExprSpan(Expression is expr){
+		if { expr:line > 0 } then {
+			currentLine: expr:line;
+			currentCol: expr:col;
+			currentLength: expr:length;
+		}
+	}
+
+	Function is addError(Int is line, String is msg, Int is col: 0, Int is length: 0, ErrorCode is code: ErrorCode:TYPE_ERROR, String is note: ''){
+		local Int is effCol: if({ col > 0 }, { col }, { currentCol });
+		local Int is effLen: if({ length > 0 }, { length }, { currentLength });
+		local TypeError is te: (
+			code: code,
+			line: line,
+			message: msg,
+			col: effCol,
+			length: effLen,
+			file: currentSourceFile,
+			className: currentClassName,
+			methodName: currentMethodName,
+			note: note
+		);
+		if { currentClassName != '' || currentMethodName != '' } then {
+			te:trace:add(item: StackFrame(
+				location: SourceLocation(file: currentSourceFile, line: line, col: effCol),
+				className: currentClassName,
+				methodName: currentMethodName
+			));
+		}
+		errors:push(item: te);
 	}
 
 	## True when the name is one of the two void spellings.

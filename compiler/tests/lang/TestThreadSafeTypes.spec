@@ -286,7 +286,7 @@ Class is Main {
 	}
 }
 ''',
-			expect: 'cannot assign'
+			expect: "Argument 'fn' in 'Mapper:mapItems' expects 'Function of Int(String)', got 'Function of Int(Int)'"
 		);
 
 		Assert:compilerRejects(

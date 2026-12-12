@@ -190,6 +190,8 @@ Class is StmtAndFlowChecker{
 	Function is checkStatement(Statement is stmt){
 		if { stmt:line > 0 } then {
 			tc:currentLine: stmt:line;
+			tc:currentCol: stmt:col;
+			tc:currentLength: 0;
 		}
 		match stmt when [
 			Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
@@ -214,6 +216,7 @@ Class is StmtAndFlowChecker{
 					# initializer, typing container literals directly.
 					local SemType is initSem: tc:inferExpressionType(expr: initExpr, expected: varSem);
 					if { !tc:isAssignableSem(targetSem: varSem, sourceSem: initSem) } then {
+						tc:setExprSpan(expr: initExpr);
 						local String is msg: tc:errText:errTypeMismatchDecl(varName: varName, initType: initSem:toDisplayString(), fullType: varSem:toDisplayString());
 						# a void expression consumed as a
 						# value explains itself instead of cascading into the

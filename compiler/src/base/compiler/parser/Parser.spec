@@ -17,7 +17,7 @@ Class is Parser{
 	merge [[String]] is using: [
 		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Punctuation, Operator, Lexer]],
 		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ProgramNode]],
-		['base', 'compiler', [Error, ErrorText, WellKnown]],
+		['base', 'compiler', [Error, ErrorCode, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
 		['base', 'sys', as Reflection()],
 		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, InfixRegistry, InfixSignature]],
@@ -193,11 +193,15 @@ Class is Parser{
 	##
 	## @param tok: The offending token.
 	## @param message: What went wrong.
-	Function is addError(Token is tok, String is message){
-		local String is prefix: if({ sourceFile != '' }, { sourceFile . ':' }, { 'Line ' });
+	Function is addError(Token is tok, String is message, String is note: ''){
 		local SourceLocation is loc: (file: sourceFile, line: tok:getLine(), col: tok:getCol(), length: tok:getValue():length());
-		local Error is e: (message: "  [SyntaxError] [{{prefix}}{{tok:getLine()}}:{{tok:getCol()}}] {{message}}", location: loc);
-		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: tok:getLine(), col: tok:getCol());
+		local Error is e: (
+			code: ErrorCode:SYNTAX_ERROR,
+			message: message,
+			location: loc,
+			note: note
+		);
+		e:addTraceAtFile(className: 'Parser', methodName: 'parse', file: sourceFile, line: tok:getLine(), col: tok:getCol());
 		errors:push(item: e);
 	}
 

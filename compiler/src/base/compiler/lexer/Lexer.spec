@@ -20,8 +20,8 @@ Class is Lexer{
 	merge [[String]] is using: [
 		['base', 'compiler', 'utils', Chars],
 		['base', 'compiler', 'lexer', [Token, TokenKind, Keyword, Operator]],
-		['base', 'compiler', [WellKnown, Error, ErrorText]],
-		['base', 'sys', as Reflection()],
+		['base', 'compiler', [WellKnown, Error, ErrorCode, ErrorText]],
+		['base', 'sys', SourceLocation],
 		['base', 'iterator']
 	];
 
@@ -29,6 +29,9 @@ Class is Lexer{
 	## are collaborators that drive the cursor; lifecycle stays with the
 	## lexer.
 	Str is source: '';
+
+	## Source file path (optional; set by the loader for diagnostics).
+	String is sourceFile: '';
 
 	## Source length, cached to keep loop guards cheap.
 	Int is length: 0;
@@ -67,14 +70,18 @@ Class is Lexer{
 		errors: [];
 	}
 
-	## Records a lexical error at the current scan position: the message
-	## carries the line, and the first provenance frame records exactly
-	## where the scanner observed the problem.
+	## Sets the source file path for diagnostic locations.
+	Function is setSourceFile(String is file){
+		sourceFile: file;
+	}
+
+	## Records a lexical error at the current scan position.
 	##
 	## @param msg: Error description.
 	Function is addError(String is msg){
-		local Error is e: (message: "Line {{line}}: {{msg}}");
-		e:addTraceAt(className: Reflection:class(), methodName: Reflection:method(), line: line, col: col);
+		local SourceLocation is loc: (file: sourceFile, line: line, col: col, length: 1);
+		local Error is e: (code: ErrorCode:LEX_ERROR, message: msg, location: loc);
+		e:addTraceAtFile(className: 'Lexer', methodName: 'scan', file: sourceFile, line: line, col: col);
 		errors:push(item: e);
 	}
 

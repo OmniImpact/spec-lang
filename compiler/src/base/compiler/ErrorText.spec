@@ -81,44 +81,44 @@ Class is ErrorText{
 
 	## Message when a module file cannot be found on disk.
 	Function of String is errModuleFileNotFound(String is path){
-		return "  [LoadError] Module file not found: {{path}}";
+		return "Module file not found: '{{path}}'.";
 	}
 
 	## Message for malformed using declaration array.
 	Function of String is errMalformedImport(String is className){
-		return "  [LoadError] Malformed import in class '{{className}}': using entries are package-segment arrays.";
+		return "Malformed import in class '{{className}}': `using` entries must be package-segment arrays.";
 	}
 
 	## Message when an import package path cannot be resolved.
 	Function of String is errCannotResolveImport(String is wanted, String is className){
-		return "  [LoadError] Cannot resolve import '[{{wanted}}]' declared in class '{{className}}'.";
+		return "Cannot resolve import '[{{wanted}}]' in class '{{className}}'.";
 	}
 
 	## Message when a synthetic import field name collides with a declared member.
 	Function of String is errSyntheticImportCollision(String is fieldName, String is className){
-		return "  [LoadError] '{{fieldName}}' collides with a declared member in class '{{className}}'; synthetic import fields reserve the name.";
+		return "Member '{{fieldName}}' in class '{{className}}' collides with its synthesized instance-import field.";
 	}
 
 	# --- TypeChecker / Semantic Diagnostics ---
 
 	## Message for argument type mismatch.
 	Function of String is errCannotAssignArg(String is label, String is target, String is method, String is fromType, String is toType){
-		return "Argument '{{label}}' for '{{target}}.{{method}}': cannot assign '{{fromType}}' to '{{toType}}'.";
+		return "Argument '{{label}}' in '{{target}}:{{method}}' expects '{{toType}}', got '{{fromType}}'.";
 	}
 
 	## Message for missing named argument.
 	Function of String is errMissingArg(String is paramName, String is target, String is method){
-		return "Missing argument '{{paramName}}' for '{{target}}.{{method}}'.";
+		return "Missing required argument '{{paramName}}' in '{{target}}:{{method}}'.";
 	}
 
 	## Message for undeclared member on class.
 	Function of String is errMemberNotDeclared(String is member, String is targetType){
-		return "Member '{{member}}' is not declared on class '{{targetType}}'.";
+		return "Member '{{member}}' does not exist on '{{targetType}}'.";
 	}
 
 	## Message for calling member on Any.
 	Function of String is errMemberNotRootContract(String is member){
-		return "Member '{{member}}' is not part of the root contract; cast the Any-typed value to a concrete class before calling it (value as ClassName).";
+		return "Member '{{member}}' is not on 'Any'; cast the value to a concrete class first (`value as ClassName`).";
 	}
 
 	## Message for mismatched branch types.
@@ -293,11 +293,11 @@ Class is ErrorText{
 
 	## Message for inheriting conflicting method implementations.
 	Function of String is errConflictingInheritedMethods(String is className, String is method, String is classA, String is classB){
-		return "ClassInfo '{{className}}' inherits conflicting implementations of '{{method}}' from '{{classA}}' and '{{classB}}'; declare the method (replace or merge) to resolve the conflict.";
+		return "Class '{{className}}' inherits conflicting implementations of '{{method}}' from '{{classA}}' and '{{classB}}'; override it with `replace` or `merge`.";
 	}
 
 	## Message for unimplemented abstract member.
 	Function of String is errUnimplementedAbstract(String is className, String is member, String is parentClass){
-		return "ClassInfo '{{className}}' does not implement abstract member '{{member}}' required by parent '{{parentClass}}'.";
+		return "Class '{{className}}' does not implement abstract member '{{member}}' required by '{{parentClass}}'.";
 	}
 }

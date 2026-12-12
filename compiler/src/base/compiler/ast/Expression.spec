@@ -36,6 +36,12 @@ Enum is Expression {
 	## One-based source line where the expression starts.
 	Int is line: 0;
 
+	## One-based source column where the expression starts (0 when unspecified).
+	Int is col: 0;
+
+	## Span length in characters (0 when unspecified).
+	Int is length: 0;
+
 	## Semantic [SemType] sum-type node resolved by the checker.
 	SemType is semType: SemType:Empty;
 
@@ -84,11 +90,15 @@ Enum is Expression {
 	## Narrowed root class name for `Expression:Path` when the root local was narrowed by `is`.
 	String is pathRootType: '';
 
-	## Sets the one-based source line.
+	## Sets the one-based source line and optional column/span length.
 	##
 	## @param line: Source line number.
-	Function of Expression is setLine(Int is line){
+	## @param col: Source column number.
+	## @param length: Span length in characters.
+	Function of Expression is setLine(Int is line, Int is col: 0, Int is length: 0){
 		:line: line;
+		if { col > 0 } then { :col: col; }
+		if { length > 0 } then { :length: length; }
 		return :;
 	}
 
