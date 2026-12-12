@@ -98,20 +98,7 @@ Class of SuitView is SpecDrawView{
 			])
 		);
 
-		local Node is centerRegion: TabContainer(
-			titlesEmitter: coord:tabTitles(),
-			selectedIndex: coord:activeTabIndex(),
-			closable: true,
-			onTabChange: coord:selectTab,
-			onCloseTab: coord:closeTab,
-			pages: Array([
-				ScrollView(
-					horizontal: true,
-					compact: true,
-					child: DrawCanvasScrap(coord: coord:canvas())
-				) as Node
-			])
-		);
+		local Node is centerRegion: buildCenterRegion(coord: coord);
 
 		local Node is workspace: GridFlexH(
 			spacingPt: 4.0,
@@ -182,6 +169,28 @@ Class of SuitView is SpecDrawView{
 				topBar,
 				workspace,
 				bottomBar
+			])
+		);
+	}
+
+	local Function of Node is buildCenterRegion(ISpecDrawCoordinator is coord){
+		local DrawCanvasScrap is canvasScrap: (coord: coord:canvas());
+		local ScrollView is canvasScroll: (
+			horizontal: true,
+			compact: true,
+			child: canvasScrap
+		);
+		canvasScrap:onPanScrollAdjust: local Function(Int is dx, Int is dy){
+			canvasScroll:shiftScrollOffset(dx: dx, dy: dy);
+		};
+		return TabContainer(
+			titlesEmitter: coord:tabTitles(),
+			selectedIndex: coord:activeTabIndex(),
+			closable: true,
+			onTabChange: coord:selectTab,
+			onCloseTab: coord:closeTab,
+			pages: Array([
+				canvasScroll as Node
 			])
 		);
 	}

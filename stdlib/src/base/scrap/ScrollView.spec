@@ -179,6 +179,24 @@ Class of Node is ScrollView{
 		}
 	}
 
+	## Shifts [scrollX] and [scrollY] immediately by ([dx], [dy]) without animation.
+	Function is shiftScrollOffset(Int is dx, Int is dy){
+		if { dx != 0 } then {
+			scrollX: scrollX + dx;
+			if { scrollX < 0 } then { scrollX: 0; }
+			targetScrollX: scrollX;
+			physX:sync(pos: scrollX);
+			anim:offsetX:stop(snapVal: :scrollX as Float);
+		}
+		if { dy != 0 } then {
+			scrollY: scrollY + dy;
+			if { scrollY < 0 } then { scrollY: 0; }
+			targetScrollY: scrollY;
+			physY:sync(pos: scrollY);
+			anim:offsetY:stop(snapVal: :scrollY as Float);
+		}
+	}
+
 	local Function is scrollToX(Int is x, Boolean is animate: true){
 		local Int is target: clampX(x: x);
 		targetScrollX: target;

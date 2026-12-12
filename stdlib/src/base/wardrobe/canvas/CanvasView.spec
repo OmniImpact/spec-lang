@@ -32,6 +32,7 @@ Class of Node is CanvasView{
 	Array of ICanvasOverlay is overlays: Array();
 	Function is onBeforePaint: local Function(){};
 	Function is onViewportResize: local Function(Int is _w, Int is _h){};
+	Function is onPanScrollAdjust: local Function(Int is _dx, Int is _dy){};
 	Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; };
 	Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; };
 	Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; };
@@ -41,6 +42,8 @@ Class of Node is CanvasView{
 	local Boolean is hasFocus: false;
 	local Int is lastViewW: -1;
 	local Int is lastViewH: -1;
+	local Int is lastOverLeft: 0;
+	local Int is lastOverTop: 0;
 	local Int is lastDragX: 0;
 	local Int is lastDragY: 0;
 	local Int is touchCount: 0;
@@ -119,12 +122,14 @@ Class of Node is CanvasView{
 		local Int is sh: scaledDim(raw: docHeight);
 		local Int is needW: sw + pad;
 		local Int is needH: sh + pad;
+		local Int is overLeft: 0;
+		local Int is overTop: 0;
 		if { lastViewW > 0 && panX != 0 } then {
 			local Int is halfPadX: (lastViewW - sw) / 2;
 			local Int is baseLeft: if({ halfPadX > padPx }, { halfPadX }, { padPx });
 			local Int is docLeft: baseLeft + panX;
 			local Int is docRight: docLeft + sw;
-			local Int is overLeft: if({ docLeft < 0 }, { -docLeft }, { 0 });
+			overLeft: if({ docLeft < 0 }, { -docLeft }, { 0 });
 			local Int is overRight: if({ docRight > lastViewW }, { docRight - lastViewW }, { 0 });
 			if { overLeft > 0 || overRight > 0 } then {
 				local Int is panNeedW: lastViewW + overLeft + overRight;
@@ -136,12 +141,20 @@ Class of Node is CanvasView{
 			local Int is baseTop: if({ halfPadY > padPx }, { halfPadY }, { padPx });
 			local Int is docTop: baseTop + panY;
 			local Int is docBottom: docTop + sh;
-			local Int is overTop: if({ docTop < 0 }, { -docTop }, { 0 });
+			overTop: if({ docTop < 0 }, { -docTop }, { 0 });
 			local Int is overBottom: if({ docBottom > lastViewH }, { docBottom - lastViewH }, { 0 });
 			if { overTop > 0 || overBottom > 0 } then {
 				local Int is panNeedH: lastViewH + overTop + overBottom;
 				if { panNeedH > needH } then { needH: panNeedH; }
 			}
+		}
+		local Int is dLeft: overLeft - lastOverLeft;
+		local Int is dTop: overTop - lastOverTop;
+		if { dLeft != 0 || dTop != 0 } then {
+			lastOverLeft: overLeft;
+			lastOverTop: overTop;
+			local Function(Int, Int) is adjCb: onPanScrollAdjust;
+			adjCb(dLeft, dTop);
 		}
 		local Int is w: if({ needW > c:minW }, { needW }, { c:minW });
 		local Int is h: if({ needH > c:minH }, { needH }, { c:minH });
@@ -484,7 +497,7 @@ Class of Node is CanvasView{
 		local Int is refW: if({ lastViewW > 0 }, { lastViewW }, { bounds:width });
 		local Int is halfPad: (refW - scaledDim(raw: docWidth)) / 2;
 		local Int is pad: if({ halfPad > padPx }, { halfPad }, { padPx });
-		return bounds:x + pad + panX;
+		return bounds:x + pad + panX + lastOverLeft;
 	}
 
 	## Returns the document top-left Y coordinate in screen pixels.
@@ -492,6 +505,6 @@ Class of Node is CanvasView{
 		local Int is refH: if({ lastViewH > 0 }, { lastViewH }, { bounds:height });
 		local Int is halfPad: (refH - scaledDim(raw: docHeight)) / 2;
 		local Int is pad: if({ halfPad > padPx }, { halfPad }, { padPx });
-		return bounds:y + pad + panY;
+		return bounds:y + pad + panY + lastOverTop;
 	}
 }
