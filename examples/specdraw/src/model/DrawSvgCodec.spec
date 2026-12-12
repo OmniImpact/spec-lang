@@ -6,6 +6,9 @@ Class is DrawSvgCodec{
 	replace [String] is namespace: ['specdraw', 'model'];
 
 	merge [[String]] is using: [
+		['base', 'core', SpecError],
+		['base', 'sys', as Mem()],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'math', as Math()],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [Xml, XmlNode]],
@@ -30,9 +33,22 @@ Class is DrawSvgCodec{
 		rootStyle:set(key: 'stroke-width', value: '1');
 		rootStyle:set(key: 'opacity', value: '1');
 
+		local Array of String is pendingD: Array();
+		local Array of Array of Float is pendingMat: Array();
+		local Array of Map of String is pendingStyle: Array();
+		local Array of Int is pendingOrder: Array();
+		local Array of Array of DrawShape is nonPathSlots: Array();
+
 		walkXmlNode(
 			node: root, doc: doc, mat: rootMat, style: rootStyle,
-			gradDefs: gradDefs, activeGradId: '', pp: pp
+			gradDefs: gradDefs, activeGradId: '', pp: pp,
+			pendingD: pendingD, pendingMat: pendingMat, pendingStyle: pendingStyle,
+			pendingOrder: pendingOrder, nonPathSlots: nonPathSlots
+		);
+		finalizeDecodedShapes(
+			doc: doc, gradDefs: gradDefs, pp: pp,
+			pendingD: pendingD, pendingMat: pendingMat, pendingStyle: pendingStyle,
+			pendingOrder: pendingOrder, nonPathSlots: nonPathSlots
 		);
 		doc:dirty: false;
 		return doc;
@@ -45,7 +61,12 @@ Class is DrawSvgCodec{
 		Map of String is style,
 		Map of DrawShape is gradDefs,
 		String is activeGradId,
-		DrawSvgPathParser is pp
+		DrawSvgPathParser is pp,
+		Array of String is pendingD,
+		Array of Array of Float is pendingMat,
+		Array of Map of String is pendingStyle,
+		Array of Int is pendingOrder,
+		Array of Array of DrawShape is nonPathSlots
 	){
 		if { node:isText } then { return; }
 		local String is tagName: node:tag:toLower();
@@ -79,10 +100,26 @@ Class is DrawSvgCodec{
 						nextMat: mulMat(a: mat, b: parseTransform(tr: attrs:get(key: 'transform', default: ''), pp: pp));
 					}
 					if { tagName != 'g' && tagName != 'defs' } then {
-						decodeElement(
-							doc: doc, tagName: tagName, attrs: attrs,
-							style: nextStyle, mat: nextMat, gradDefs: gradDefs, pp: pp
-						);
+						if { tagName == 'path' } then {
+							local String is d: attrs:get(key: 'd', default: '');
+							if { d:length() > 0 } then {
+								pendingD:add(item: d);
+								pendingMat:add(item: nextMat);
+								pendingStyle:add(item: nextStyle);
+								pendingOrder:add(item: nonPathSlots:length());
+								nonPathSlots:add(item: Array());
+							}
+						} else {
+							local Array of DrawShape is slot: Array();
+							decodeNonPathElement(
+								tagName: tagName, attrs: attrs,
+								style: nextStyle, mat: nextMat, gradDefs: gradDefs, pp: pp, outShapes: slot
+							);
+							if { slot:length() > 0 } then {
+								pendingOrder:add(item: -1);
+								nonPathSlots:add(item: slot);
+							}
+						}
 					}
 				}
 			}
@@ -93,9 +130,95 @@ Class is DrawSvgCodec{
 			walkXmlNode(
 				node: node:children:get(index: ci),
 				doc: doc, mat: nextMat, style: nextStyle,
-				gradDefs: gradDefs, activeGradId: nextGradId, pp: pp
+				gradDefs: gradDefs, activeGradId: nextGradId, pp: pp,
+				pendingD: pendingD, pendingMat: pendingMat, pendingStyle: pendingStyle,
+				pendingOrder: pendingOrder, nonPathSlots: nonPathSlots
 			);
 			ci: ci + 1;
+		}
+	}
+
+	local Function is finalizeDecodedShapes(
+		DrawDoc is doc,
+		Map of DrawShape is gradDefs,
+		DrawSvgPathParser is pp,
+		Array of String is pendingD,
+		Array of Array of Float is pendingMat,
+		Array of Map of String is pendingStyle,
+		Array of Int is pendingOrder,
+		Array of Array of DrawShape is nonPathSlots
+	){
+		local Int is pCount: pendingD:length();
+		if { pCount > 0 } then {
+			if { pCount >= 16 } then {
+				local Int is jobPtr: Mem:alloc(bytes: pCount * 24);
+				local Int is ji: 0;
+				while { ji < pCount } {
+					local Int is base: ji * 24;
+					Mem:storeI64(ptr: jobPtr, byteOffset: base, val: Mem:objToAddr(obj: pendingD:get(index: ji)));
+					Mem:storeI64(ptr: jobPtr, byteOffset: base + 8, val: Mem:objToAddr(obj: pendingMat:get(index: ji)));
+					Mem:storeI64(ptr: jobPtr, byteOffset: base + 16, val: Mem:objToAddr(obj: nonPathSlots:get(index: pendingOrder:get(index: ji))));
+					ji: ji + 1;
+				}
+				local Int is workers: if({ pCount >= 64 }, { 8 }, { 4 });
+				local Int is chunkSz: (pCount + workers - 1) / workers;
+				ThreadScope:open(
+					onError: local Function of Boolean(SpecError is _err){ return false; },
+					body: local Function(ThreadScope is scope){
+						local Int is wi: 0;
+						while { wi < workers } {
+							local Int is cStart: wi * chunkSz;
+							local Int is cEnd: cStart + chunkSz;
+							if { cEnd > pCount } then { cEnd: pCount; }
+							if { cEnd > cStart } then {
+								scope:spawn(task: local Function(){
+									local DrawSvgPathParser is wPp: ();
+									local Int is k: cStart;
+									while { k < cEnd } {
+										local Int is base: k * 24;
+										local String is dStr: Mem:addrToObj(addr: Mem:loadI64(ptr: jobPtr, byteOffset: base), default: '') as String;
+										local Array of Float is mArr: Mem:addrToObj(addr: Mem:loadI64(ptr: jobPtr, byteOffset: base + 8), default: Array()) as Array;
+										local Array of DrawShape is outArr: Mem:addrToObj(addr: Mem:loadI64(ptr: jobPtr, byteOffset: base + 16), default: Array()) as Array;
+										wPp:parsePath(d: dStr, mat: mArr, outShapes: outArr);
+										k: k + 1;
+									}
+								});
+							}
+							wi: wi + 1;
+						}
+					}
+				);
+				Mem:free(ptr: jobPtr);
+			} else {
+				local Int is pi: 0;
+				while { pi < pCount } {
+					local Array of DrawShape is outArr: nonPathSlots:get(index: pendingOrder:get(index: pi));
+					pp:parsePath(d: pendingD:get(index: pi), mat: pendingMat:get(index: pi), outShapes: outArr);
+					pi: pi + 1;
+				}
+			}
+			local Int is si: 0;
+			while { si < pCount } {
+				local Array of DrawShape is subpaths: nonPathSlots:get(index: pendingOrder:get(index: si));
+				local Map of String is st: pendingStyle:get(index: si);
+				local Array of Float is mt: pendingMat:get(index: si);
+				local Int is k: 0;
+				while { k < subpaths:length() } {
+					applyStyleToShape(shape: subpaths:get(index: k), style: st, mat: mt, gradDefs: gradDefs, pp: pp);
+					k: k + 1;
+				}
+				si: si + 1;
+			}
+		}
+		local Int is slotIdx: 0;
+		while { slotIdx < nonPathSlots:length() } {
+			local Array of DrawShape is slot: nonPathSlots:get(index: slotIdx);
+			local Int is k: 0;
+			while { k < slot:length() } {
+				appendDecodedShape(doc: doc, shape: slot:get(index: k));
+				k: k + 1;
+			}
+			slotIdx: slotIdx + 1;
 		}
 	}
 
@@ -138,29 +261,15 @@ Class is DrawSvgCodec{
 		}
 	}
 
-	local Function is decodeElement(
-		DrawDoc is doc,
+	local Function is decodeNonPathElement(
 		String is tagName,
 		Map of String is attrs,
 		Map of String is style,
 		Array of Float is mat,
 		Map of DrawShape is gradDefs,
-		DrawSvgPathParser is pp
+		DrawSvgPathParser is pp,
+		Array of DrawShape is outShapes
 	){
-		if { tagName == 'path' } then {
-			local String is d: attrs:get(key: 'd', default: '');
-			if { d:length() == 0 } then { return; }
-			local Array of DrawShape is subpaths: Array();
-			pp:parsePath(d: d, mat: mat, outShapes: subpaths);
-			local Int is i: 0;
-			while { i < subpaths:length() } {
-				local DrawShape is sh: subpaths:get(index: i);
-				applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
-				appendDecodedShape(doc: doc, shape: sh);
-				i: i + 1;
-			}
-			return;
-		}
 		if { tagName == 'rect' } then {
 			local Float is rx: pp:parseFloatStr(tok: attrs:get(key: 'x', default: '0'));
 			local Float is ry: pp:parseFloatStr(tok: attrs:get(key: 'y', default: '0'));
@@ -181,7 +290,7 @@ Class is DrawSvgCodec{
 				cornerRadius: Math:round(value: rad * sx) as Int
 			);
 			applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
-			appendDecodedShape(doc: doc, shape: sh);
+			outShapes:add(item: sh);
 			return;
 		}
 		if { tagName == 'circle' || tagName == 'ellipse' } then {
@@ -204,7 +313,7 @@ Class is DrawSvgCodec{
 				h: hPx
 			);
 			applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
-			appendDecodedShape(doc: doc, shape: sh);
+			outShapes:add(item: sh);
 			return;
 		}
 		if { tagName == 'polygon' || tagName == 'polyline' } then {
@@ -227,7 +336,7 @@ Class is DrawSvgCodec{
 				local DrawShape is sh: (kind: ShapeKind:POLYGON, closed: tagName == 'polygon', nodes: nodes);
 				sh:recomputeBoundsFromNodes();
 				applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
-				appendDecodedShape(doc: doc, shape: sh);
+				outShapes:add(item: sh);
 			}
 			return;
 		}
@@ -249,7 +358,7 @@ Class is DrawSvgCodec{
 			local DrawShape is sh: (kind: ShapeKind:POLYGON, closed: false, nodes: nodes);
 			sh:recomputeBoundsFromNodes();
 			applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
-			appendDecodedShape(doc: doc, shape: sh);
+			outShapes:add(item: sh);
 		}
 	}
 

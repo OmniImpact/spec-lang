@@ -20,4 +20,8 @@ Class is Simd{
 	Function is abs4(Int is dst, Int is a);
 	Function is min4(Int is dst, Int is a, Int is b);
 	Function is max4(Int is dst, Int is a, Int is b);
+	Function is fillSpanI32(Int is dst, Int is count, Int is argb);
+	Function is blendSpanConstArgb(Int is dst, Int is count, Int is argb);
+	Function is blendSpanAlphaCov(Int is dst, Int is covPtr, Int is count, Int is argb);
+	Function is blitSpanSrcOver(Int is dst, Int is src, Int is count);
 }

@@ -30,8 +30,8 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 			'init': { ok: true; },
 			['sum4']: { ok: argc >= 1; },
 			['fill4', 'dot4', 'sqrt4', 'abs4']: { ok: argc >= 2; },
-			['add4', 'sub4', 'mul4', 'scale4', 'min4', 'max4']: { ok: argc >= 3; },
-			['fma4', 'axpy4', 'clamp4']: { ok: argc >= 4; }
+			['add4', 'sub4', 'mul4', 'scale4', 'min4', 'max4', 'fillSpanI32', 'blendSpanConstArgb', 'blitSpanSrcOver']: { ok: argc >= 3; },
+			['fma4', 'axpy4', 'clamp4', 'blendSpanAlphaCov']: { ok: argc >= 4; }
 		]
 		return ok;
 	}
@@ -121,6 +121,31 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 				local String is a: lowerNamedArg(b: b, call: call, argName: 'a', posIdx: 1, defVal: '0');
 				local String is bArg: lowerNamedArg(b: b, call: call, argName: 'b', posIdx: 2, defVal: '0');
 				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_max4', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, a, bArg]);
+			},
+			'fillSpanI32': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 1, defVal: '0');
+				local String is v: lowerNamedArg(b: b, call: call, argName: 'argb', posIdx: 2, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_fill_span_i32', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, c, v]);
+			},
+			'blendSpanConstArgb': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 1, defVal: '0');
+				local String is v: lowerNamedArg(b: b, call: call, argName: 'argb', posIdx: 2, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_blend_span_const_argb', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, c, v]);
+			},
+			'blendSpanAlphaCov': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is cp: lowerNamedArg(b: b, call: call, argName: 'covPtr', posIdx: 1, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
+				local String is v: lowerNamedArg(b: b, call: call, argName: 'argb', posIdx: 3, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_blend_span_alpha_cov', argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, cp, c, v]);
+			},
+			'blitSpanSrcOver': {
+				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');
+				local String is s: lowerNamedArg(b: b, call: call, argName: 'src', posIdx: 1, defVal: '0');
+				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
+				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_blit_span_src_over', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [d, s, c]);
 			}
 		]
 		return res;

@@ -866,6 +866,10 @@ define internal ptr @spec_string_intern(ptr %c) nounwind {
 }
 declare void @spec_pal_format_float(double, i64) nounwind
 declare i64 @spec_pal_random_bytes(i64, i64) nounwind
+declare void @spec_simd_fill_span_i32(i64, i64, i64) nounwind
+declare void @spec_simd_blend_span_const_argb(i64, i64, i64) nounwind
+declare void @spec_simd_blend_span_alpha_cov(i64, i64, i64, i64) nounwind
+declare void @spec_simd_blit_span_src_over(i64, i64, i64) nounwind
 declare i64 @spec_pal_slab_alloc() nounwind
 declare void @spec_pal_slab_free(i64) nounwind
 declare i64 @spec_pal_vm_alloc(i64) nounwind
@@ -1531,7 +1535,9 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
 			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
 			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',
-			'spec_simd_abs4', 'spec_simd_min4', 'spec_simd_max4'
+			'spec_simd_abs4', 'spec_simd_min4', 'spec_simd_max4',
+			'spec_simd_fill_span_i32', 'spec_simd_blend_span_const_argb',
+			'spec_simd_blend_span_alpha_cov', 'spec_simd_blit_span_src_over'
 		]);
 	}
 }

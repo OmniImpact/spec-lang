@@ -6,7 +6,9 @@ Class is FiberBlit{
 	replace [String] is namespace: ['base', 'fiber'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
+		['base', 'core', SpecError],
+		['base', 'sys', [as Mem(), as Simd()]],
+		['base', 'sys', 'thread', ThreadScope],
 		['base', 'fiber', [FiberBlend, FiberTarget]]
 	];
 
@@ -31,25 +33,40 @@ Class is FiberBlit{
 
 		local Int is bw: target:width;
 		local Int is pixelsPtr: target:pixelsPtr;
+		local Int is count: x1 - x0;
+		local Int is rows: y1 - y0;
+		if { !ThreadScope:inScope() && rows >= 64 && count * rows >= 65536 } then {
+			local Int is stepH: (rows + 3) / 4;
+			ThreadScope:open(
+				onError: local Function of Boolean(SpecError is _err){ return false; },
+				body: local Function(ThreadScope is scope){
+					local Int is ti: 0;
+					while { ti < 4 } {
+						local Int is sy0: y0 + ti * stepH;
+						local Int is sy1: sy0 + stepH;
+						if { sy1 > y1 } then { sy1: y1; }
+						if { sy1 > sy0 } then {
+							scope:spawn(task: local Function(){
+								local Int is py: sy0;
+								while { py < sy1 } {
+									local Int is srcOff: ((py - dstY) * srcW + (x0 - dstX)) * 4;
+									local Int is dstOff: (py * bw + x0) * 4;
+									Simd:blitSpanSrcOver(dst: pixelsPtr + dstOff, src: srcAddr + srcOff, count: count);
+									py: py + 1;
+								}
+							});
+						}
+						ti: ti + 1;
+					}
+				}
+			);
+			return;
+		}
 		local Int is py: y0;
 		while { py < y1 } {
-			local Int is srcRowOff: (py - dstY) * srcW * 4;
-			local Int is dstRowOff: py * bw * 4;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is col: Mem:loadI32(ptr: srcAddr, byteOffset: srcRowOff + (px - dstX) * 4);
-				local Int is srcA: (col >> 24) & 255;
-				if { srcA >= 255 } then {
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstRowOff + px * 4, val: col);
-				} else if { srcA > 0 } then {
-					local Int is dstOff: dstRowOff + px * 4;
-					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: FiberBlend:srcOver(
-						dst: dst, srcA: srcA, srcR: (col >> 16) & 255, srcG: (col >> 8) & 255, srcB: col & 255
-					));
-				}
-				px: px + 1;
-			}
+			local Int is srcOff: ((py - dstY) * srcW + (x0 - dstX)) * 4;
+			local Int is dstOff: (py * bw + x0) * 4;
+			Simd:blitSpanSrcOver(dst: pixelsPtr + dstOff, src: srcAddr + srcOff, count: count);
 			py: py + 1;
 		}
 	}

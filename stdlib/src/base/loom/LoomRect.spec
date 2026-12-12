@@ -6,7 +6,7 @@ Class is LoomRect{
 	replace [String] is namespace: ['base', 'loom'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Mem(), as Simd()]],
 		['base', 'math', as Math()],
 		['base', 'fiber', [FiberBlend, FiberTarget, RenderQuality]]
 	];
@@ -45,38 +45,20 @@ Class is LoomRect{
 
 		local Int is ptr: target:pixelsPtr;
 		local Int is bw: target:width;
+		local Int is strideBytes: bw * 4;
+		local Int is rowAddr: ptr + (ry * bw + rx) * 4;
 		if { srcA >= 255 } then {
-			local Int is row0Off: (ry * bw + rx) * 4;
-			local Int is row0Addr: ptr + row0Off;
-			Mem:storeI32(ptr: row0Addr, byteOffset: 0, val: color);
-			local Int is filled: 1;
-			while { filled < rw } {
-				local Int is chunk: if({ filled <= rw - filled }, { filled }, { rw - filled });
-				Mem:copy(dst: row0Addr + filled * 4, src: row0Addr, bytes: chunk * 4);
-				filled: filled + chunk;
-			}
-			local Int is rowBytes: rw * 4;
-			local Int is strideBytes: bw * 4;
-			local Int is py: 1;
+			local Int is py: 0;
 			while { py < rh } {
-				Mem:copy(dst: row0Addr + py * strideBytes, src: row0Addr, bytes: rowBytes);
+				Simd:fillSpanI32(dst: rowAddr + py * strideBytes, count: rw, argb: color);
 				py: py + 1;
 			}
 			return;
 		}
 
-		local Int is srcR: (color >> 16) & 255;
-		local Int is srcG: (color >> 8) & 255;
-		local Int is srcB: color & 255;
-		local Int is py: ry;
-		while { py < y1 } {
-			local Int is px: rx;
-			while { px < x1 } {
-				local Int is off: (py * bw + px) * 4;
-				local Int is dst: Mem:loadI32(ptr: ptr, byteOffset: off);
-				Mem:storeI32(ptr: ptr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB));
-				px: px + 1;
-			}
+		local Int is py: 0;
+		while { py < rh } {
+			Simd:blendSpanConstArgb(dst: rowAddr + py * strideBytes, count: rw, argb: color);
 			py: py + 1;
 		}
 	}

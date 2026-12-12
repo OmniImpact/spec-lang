@@ -319,15 +319,19 @@ Class of CanvasView is DrawCanvasScrap{
 			local Array of Float is cys: shape:cachedYsF();
 			local Int is n: cxs:length();
 			if { n < 2 } then { return; }
-			local Float is fox: ox as Float;
-			local Float is foy: oy as Float;
-			local Array of Float is xs: Array();
-			local Array of Float is ys: Array();
-			local Int is oi: 0;
-			while { oi < n } {
-				xs:add(item: fox + cxs:get(index: oi));
-				ys:add(item: foy + cys:get(index: oi));
-				oi: oi + 1;
+			local Array of Float is xs: cxs;
+			local Array of Float is ys: cys;
+			if { ox != 0 || oy != 0 } then {
+				local Float is fox: ox as Float;
+				local Float is foy: oy as Float;
+				xs: Array();
+				ys: Array();
+				local Int is oi: 0;
+				while { oi < n } {
+					xs:add(item: fox + cxs:get(index: oi));
+					ys:add(item: foy + cys:get(index: oi));
+					oi: oi + 1;
+				}
 			}
 			if { shape:closed && xs:length() >= 3 } then {
 				ctx:fillPolygonStyledF(xs: xs, ys: ys, fill: fillStyle);

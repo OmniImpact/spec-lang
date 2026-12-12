@@ -77,4 +77,24 @@ Class is Simd{
 	Function is max4(Int is dst, Int is a, Int is b){
 		base:sysinternal:Simd:max4(dst: dst, a: a, b: b);
 	}
+
+	## Fills [count] 32-bit ARGB pixels at [dst] with [argb] using SIMD.
+	Function is fillSpanI32(Int is dst, Int is count, Int is argb){
+		base:sysinternal:Simd:fillSpanI32(dst: dst, count: count, argb: argb);
+	}
+
+	## Blends [count] 32-bit ARGB pixels at [dst] with constant [argb] using SIMD src-over.
+	Function is blendSpanConstArgb(Int is dst, Int is count, Int is argb){
+		base:sysinternal:Simd:blendSpanConstArgb(dst: dst, count: count, argb: argb);
+	}
+
+	## Blends [count] pixels at [dst] with [argb] scaled by per-pixel `Float` coverage at [covPtr].
+	Function is blendSpanAlphaCov(Int is dst, Int is covPtr, Int is count, Int is argb){
+		base:sysinternal:Simd:blendSpanAlphaCov(dst: dst, covPtr: covPtr, count: count, argb: argb);
+	}
+
+	## Composites [count] ARGB pixels from [src] over [dst] using src-over blending.
+	Function is blitSpanSrcOver(Int is dst, Int is src, Int is count){
+		base:sysinternal:Simd:blitSpanSrcOver(dst: dst, src: src, count: count);
+	}
 }

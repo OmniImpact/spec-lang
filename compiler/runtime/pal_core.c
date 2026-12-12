@@ -170,3 +170,117 @@ void spec_drain_async_tasks(void) {
     pthread_mutex_unlock(&spec_task_mutex);
 }
 
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+#include <emmintrin.h>
+#endif
+
+static inline uint32_t _spec_blend_src_over_u32(uint32_t dst, uint32_t srcA, uint32_t srcR, uint32_t srcG, uint32_t srcB) {
+    uint32_t invA = 255u - srcA;
+    uint32_t dstA = (dst >> 24) & 0xFFu;
+    uint32_t dstR = (dst >> 16) & 0xFFu;
+    uint32_t dstG = (dst >> 8) & 0xFFu;
+    uint32_t dstB = dst & 0xFFu;
+    uint32_t outA = srcA + ((dstA * invA + 127u) / 255u);
+    uint32_t outR = (srcR * srcA + dstR * invA + 127u) / 255u;
+    uint32_t outG = (srcG * srcA + dstG * invA + 127u) / 255u;
+    uint32_t outB = (srcB * srcA + dstB * invA + 127u) / 255u;
+    return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+}
+
+void spec_simd_fill_span_i32(int64_t dst_ptr, int64_t count, int64_t argb) {
+    if (dst_ptr == 0 || count <= 0) return;
+    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
+    uint32_t val = (uint32_t)argb;
+    int64_t i = 0;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+    __m128i v = _mm_set1_epi32((int32_t)val);
+    for (; i + 4 <= count; i += 4) {
+        _mm_storeu_si128((__m128i*)(dst + i), v);
+    }
+#endif
+    for (; i < count; i++) {
+        dst[i] = val;
+    }
+}
+
+void spec_simd_blend_span_const_argb(int64_t dst_ptr, int64_t count, int64_t argb) {
+    if (dst_ptr == 0 || count <= 0) return;
+    uint32_t val = (uint32_t)argb;
+    uint32_t srcA = (val >> 24) & 0xFFu;
+    if (srcA == 0) return;
+    if (srcA >= 255u) {
+        spec_simd_fill_span_i32(dst_ptr, count, argb);
+        return;
+    }
+    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
+    uint32_t srcR = (val >> 16) & 0xFFu;
+    uint32_t srcG = (val >> 8) & 0xFFu;
+    uint32_t srcB = val & 0xFFu;
+    int64_t i = 0;
+#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
+    uint16_t invA = (uint16_t)(255u - srcA);
+    __m128i zero = _mm_setzero_si128();
+    __m128i vInvA = _mm_set1_epi16((short)invA);
+    __m128i vHalf = _mm_set1_epi16(128);
+    __m128i vSrcPremul = _mm_set_epi16(
+        (short)(srcA * 255u), (short)(srcR * srcA), (short)(srcG * srcA), (short)(srcB * srcA),
+        (short)(srcA * 255u), (short)(srcR * srcA), (short)(srcG * srcA), (short)(srcB * srcA)
+    );
+    for (; i + 2 <= count; i += 2) {
+        __m128i d = _mm_loadl_epi64((const __m128i*)(dst + i));
+        __m128i d16 = _mm_unpacklo_epi8(d, zero);
+        __m128i prod = _mm_add_epi16(_mm_mullo_epi16(d16, vInvA), vSrcPremul);
+        prod = _mm_add_epi16(prod, vHalf);
+        __m128i out16 = _mm_srli_epi16(_mm_add_epi16(prod, _mm_srli_epi16(prod, 8)), 8);
+        __m128i out8 = _mm_packus_epi16(out16, zero);
+        _mm_storel_epi64((__m128i*)(dst + i), out8);
+    }
+#endif
+    for (; i < count; i++) {
+        dst[i] = _spec_blend_src_over_u32(dst[i], srcA, srcR, srcG, srcB);
+    }
+}
+
+void spec_simd_blend_span_alpha_cov(int64_t dst_ptr, int64_t cov_ptr, int64_t count, int64_t argb) {
+    if (dst_ptr == 0 || cov_ptr == 0 || count <= 0) return;
+    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
+    const double* cov = (const double*)(uintptr_t)cov_ptr;
+    uint32_t val = (uint32_t)argb;
+    uint32_t baseA = (val >> 24) & 0xFFu;
+    if (baseA == 0) return;
+    uint32_t srcR = (val >> 16) & 0xFFu;
+    uint32_t srcG = (val >> 8) & 0xFFu;
+    uint32_t srcB = val & 0xFFu;
+    for (int64_t i = 0; i < count; i++) {
+        double c = cov[i];
+        if (c <= 0.0) continue;
+        if (c >= 1.0 && baseA >= 255u) {
+            dst[i] = val;
+        } else {
+            if (c > 1.0) c = 1.0;
+            uint32_t a = (uint32_t)((double)baseA * c + 0.5);
+            if (a >= 255u) {
+                dst[i] = val;
+            } else if (a > 0u) {
+                dst[i] = _spec_blend_src_over_u32(dst[i], a, srcR, srcG, srcB);
+            }
+        }
+    }
+}
+
+void spec_simd_blit_span_src_over(int64_t dst_ptr, int64_t src_ptr, int64_t count) {
+    if (dst_ptr == 0 || src_ptr == 0 || count <= 0) return;
+    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
+    const uint32_t* src = (const uint32_t*)(uintptr_t)src_ptr;
+    for (int64_t i = 0; i < count; i++) {
+        uint32_t s = src[i];
+        uint32_t sa = (s >> 24) & 0xFFu;
+        if (sa == 0) continue;
+        if (sa >= 255u) {
+            dst[i] = s;
+        } else {
+            dst[i] = _spec_blend_src_over_u32(dst[i], sa, (s >> 16) & 0xFFu, (s >> 8) & 0xFFu, s & 0xFFu);
+        }
+    }
+}
+

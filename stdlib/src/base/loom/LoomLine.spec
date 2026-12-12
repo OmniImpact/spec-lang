@@ -147,33 +147,39 @@ Class is LoomLine{
 		Boolean is closed: false,
 		RenderQuality is quality: RenderQuality:MEDIUM
 	){
+		if { !target:isValid() || thickness <= 0.0 || color == 0 } then { return; }
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
 		if { n < 2 } then { return; }
+		local Float is pad: thickness * 0.5 + 2.0;
+		local Float is cX0: (target:minX() as Float) - pad;
+		local Float is cY0: (target:minY() as Float) - pad;
+		local Float is cX1: (target:maxX() as Float) + pad;
+		local Float is cY1: (target:maxY() as Float) + pad;
 		local Int is i: 0;
 		while { i + 1 < n } {
-			LoomLine:drawLineF(
-				target: target,
-				x0: xs:get(index: i),
-				y0: ys:get(index: i),
-				x1: xs:get(index: i + 1),
-				y1: ys:get(index: i + 1),
-				color: color,
-				thickness: thickness,
-				quality: quality
-			);
+			local Float is ax: xs:get(index: i);
+			local Float is ay: ys:get(index: i);
+			local Float is bx: xs:get(index: i + 1);
+			local Float is by: ys:get(index: i + 1);
+			if { !(ay < cY0 && by < cY0) && !(ay > cY1 && by > cY1) && !(ax < cX0 && bx < cX0) && !(ax > cX1 && bx > cX1) } then {
+				LoomLine:drawLineF(
+					target: target, x0: ax, y0: ay, x1: bx, y1: by,
+					color: color, thickness: thickness, quality: quality
+				);
+			}
 			i: i + 1;
 		}
 		if { closed && n >= 3 } then {
-			LoomLine:drawLineF(
-				target: target,
-				x0: xs:get(index: n - 1),
-				y0: ys:get(index: n - 1),
-				x1: xs:get(index: 0),
-				y1: ys:get(index: 0),
-				color: color,
-				thickness: thickness,
-				quality: quality
-			);
+			local Float is ax: xs:get(index: n - 1);
+			local Float is ay: ys:get(index: n - 1);
+			local Float is bx: xs:get(index: 0);
+			local Float is by: ys:get(index: 0);
+			if { !(ay < cY0 && by < cY0) && !(ay > cY1 && by > cY1) && !(ax < cX0 && bx < cX0) && !(ax > cX1 && bx > cX1) } then {
+				LoomLine:drawLineF(
+					target: target, x0: ax, y0: ay, x1: bx, y1: by,
+					color: color, thickness: thickness, quality: quality
+				);
+			}
 		}
 	}
 

@@ -1,12 +1,12 @@
 #! Package base:loom
-#! Scanline polygon fill (solid or sampled, integer or float) with Active Edge Table and quality-based AA.
+#! Scanline polygon fill (solid or sampled, integer or float) with Active Edge Table, SIMD spans, and quality-based AA.
 
 ## Stateless even-odd scanline polygon fill and outline rasterizer using an Active Edge Table.
 Class is LoomPolygon{
 	replace [String] is namespace: ['base', 'loom'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Mem(), as Simd()]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'fiber', [FiberBlend, FiberTarget, RenderQuality]],
@@ -36,7 +36,7 @@ Class is LoomPolygon{
 		Array of Float is eYTop,
 		Array of Float is eYBot,
 		Array of Float is eXStart,
-		Array of Float is eXEnd,
+		Array of Float is eInvSlope,
 		Array of Array of Int is buckets
 	){
 		local Int is spanH: maxY - minY + 1;
@@ -62,7 +62,7 @@ Class is LoomPolygon{
 					eYTop:add(item: yTop);
 					eYBot:add(item: yBot);
 					eXStart:add(item: xTop);
-					eXEnd:add(item: xBot);
+					eInvSlope:add(item: (xBot - xTop) / (yBot - yTop));
 					local Int is bY: Math:floor(value: yTop) as Int;
 					if { bY < minY } then { bY: minY; }
 					if { bY > maxY } then { bY: maxY; }
@@ -105,7 +105,7 @@ Class is LoomPolygon{
 		Array of Float is eYTop,
 		Array of Float is eYBot,
 		Array of Float is eXStart,
-		Array of Float is eXEnd,
+		Array of Float is eInvSlope,
 		Float is subY,
 		Array of Float is nodes
 	){
@@ -117,8 +117,8 @@ Class is LoomPolygon{
 			local Float is yb: eYBot:get(index: eIdx);
 			if { yt <= subY && yb > subY } then {
 				local Float is xt: eXStart:get(index: eIdx);
-				local Float is xb: eXEnd:get(index: eIdx);
-				nodes:add(item: xt + ((subY - yt) * (xb - xt)) / (yb - yt));
+				local Float is slope: eInvSlope:get(index: eIdx);
+				nodes:add(item: xt + (subY - yt) * slope);
 			}
 			ai: ai + 1;
 		}
@@ -128,37 +128,22 @@ Class is LoomPolygon{
 	local held Function is fillSolidSpan(
 		Int is ptr, Int is rowOff, Int is xStart, Int is xEnd, Int is color, Int is srcA
 	){
-		local Int is off: rowOff + xStart * 4;
+		local Int is dst: ptr + rowOff + xStart * 4;
 		local Int is count: (xEnd - xStart) + 1;
 		if { srcA >= 255 } then {
-			local Int is i: 0;
-			while { i < count } {
-				Mem:storeI32(ptr: ptr, byteOffset: off, val: color);
-				off: off + 4;
-				i: i + 1;
-			}
-			return;
-		}
-		local Int is srcR: (color >> 16) & 255;
-		local Int is srcG: (color >> 8) & 255;
-		local Int is srcB: color & 255;
-		local Int is i: 0;
-		while { i < count } {
-			local Int is dst: Mem:loadI32(ptr: ptr, byteOffset: off);
-			Mem:storeI32(ptr: ptr, byteOffset: off, val: FiberBlend:srcOver(
-				dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB
-			));
-			off: off + 4;
-			i: i + 1;
+			Simd:fillSpanI32(dst: dst, count: count, argb: color);
+		} else {
+			Simd:blendSpanConstArgb(dst: dst, count: count, argb: color);
 		}
 	}
 
 	local held Function is accumulateCovSpan(
-		Array of Float is covRow,
+		Int is covPtr,
 		Int is rowX0,
 		Int is rowW,
 		Float is x0f,
 		Float is x1f,
+		Float is invSub,
 		Array of Int is touchedBounds
 	){
 		if { x1f <= x0f } then { return; }
@@ -169,60 +154,51 @@ Class is LoomPolygon{
 		if { li0 < touchedBounds:get(index: 0) } then { touchedBounds:set(index: 0, item: li0); }
 		if { li0 == li1 } then {
 			if { li0 >= 0 && li0 < rowW } then {
-				covRow:set(index: li0, item: covRow:get(index: li0) + (x1f - x0f));
+				local Int is off: li0 * 8;
+				Mem:storeF64(ptr: covPtr, byteOffset: off, val: Mem:loadF64(ptr: covPtr, byteOffset: off) + (x1f - x0f) * invSub);
 				if { li0 > touchedBounds:get(index: 1) } then { touchedBounds:set(index: 1, item: li0); }
 			}
 			return;
 		}
 		if { li0 >= 0 && li0 < rowW } then {
-			covRow:set(index: li0, item: covRow:get(index: li0) + (((ix0 + 1) as Float) - x0f));
+			local Int is off: li0 * 8;
+			Mem:storeF64(ptr: covPtr, byteOffset: off, val: Mem:loadF64(ptr: covPtr, byteOffset: off) + (((ix0 + 1) as Float) - x0f) * invSub);
 			if { li0 > touchedBounds:get(index: 1) } then { touchedBounds:set(index: 1, item: li0); }
 		}
 		local Int is fullEnd: if({ li1 > rowW }, { rowW }, { li1 });
 		local Int is fi: if({ li0 + 1 < 0 }, { 0 }, { li0 + 1 });
 		while { fi < fullEnd } {
-			covRow:set(index: fi, item: covRow:get(index: fi) + 1.0);
+			local Int is off: fi * 8;
+			Mem:storeF64(ptr: covPtr, byteOffset: off, val: Mem:loadF64(ptr: covPtr, byteOffset: off) + invSub);
 			if { fi > touchedBounds:get(index: 1) } then { touchedBounds:set(index: 1, item: fi); }
 			fi: fi + 1;
 		}
-		local Float is tailCov: x1f - (ix1 as Float);
+		local Float is tailCov: (x1f - (ix1 as Float)) * invSub;
 		if { tailCov > 0.0 && li1 >= 0 && li1 < rowW } then {
-			covRow:set(index: li1, item: covRow:get(index: li1) + tailCov);
+			local Int is off: li1 * 8;
+			Mem:storeF64(ptr: covPtr, byteOffset: off, val: Mem:loadF64(ptr: covPtr, byteOffset: off) + tailCov);
 			if { li1 > touchedBounds:get(index: 1) } then { touchedBounds:set(index: 1, item: li1); }
 		}
 	}
 
 	local held Function is flushCovRow(
 		Int is ptr, Int is rowOff, Int is rowX0, Int is rowW,
-		Array of Float is covRow, Array of Int is touchedBounds,
-		Float is invSub, Int is color, Int is srcA, Int is srcR, Int is srcG, Int is srcB
+		Int is covPtr, Array of Int is touchedBounds, Int is color
 	){
 		local Int is minT: touchedBounds:get(index: 0);
 		local Int is maxT: touchedBounds:get(index: 1);
 		if { maxT < minT } then { return; }
-		local Int is ti: if({ minT < 0 }, { 0 }, { minT });
-		local Int is tEnd: if({ maxT >= rowW }, { rowW - 1 }, { maxT });
-		while { ti <= tEnd } {
-			local Float is cSum: covRow:get(index: ti);
-			if { cSum > 0.0 } then {
-				covRow:set(index: ti, item: 0.0);
-				local Float is cov: cSum * invSub;
-				if { cov > 1.0 } then { cov: 1.0; }
-				local Int is a: ((srcA as Float) * cov + 0.5) as Int;
-				if { a > 0 } then {
-					local Int is off: rowOff + (rowX0 + ti) * 4;
-					if { a >= 255 } then {
-						Mem:storeI32(ptr: ptr, byteOffset: off, val: color);
-					} else {
-						local Int is dst: Mem:loadI32(ptr: ptr, byteOffset: off);
-						Mem:storeI32(ptr: ptr, byteOffset: off, val: FiberBlend:srcOver(
-							dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB
-						));
-					}
-				}
-			}
-			ti: ti + 1;
-		}
+		if { minT < 0 } then { minT: 0; }
+		if { maxT >= rowW } then { maxT: rowW - 1; }
+		local Int is tCount: (maxT - minT) + 1;
+		if { tCount <= 0 } then { return; }
+		Simd:blendSpanAlphaCov(
+			dst: ptr + rowOff + (rowX0 + minT) * 4,
+			covPtr: covPtr + minT * 8,
+			count: tCount,
+			argb: color
+		);
+		Mem:set(dst: covPtr + minT * 8, byteVal: 0, bytes: tCount * 8);
 	}
 
 	## Fills a polygon defined by integer vertex arrays ([xs], [ys]) using the even-odd rule at [quality].
@@ -281,24 +257,23 @@ Class is LoomPolygon{
 		if { minY > maxY } then { return; }
 
 		local Array of Float is eYTop: Array(); local Array of Float is eYBot: Array();
-		local Array of Float is eXStart: Array(); local Array of Float is eXEnd: Array();
+		local Array of Float is eXStart: Array(); local Array of Float is eInvSlope: Array();
 		local Array of Array of Int is buckets: Array();
 		LoomPolygon:buildEdgesAndBucketsF(
 			xs: xs, ys: ys, n: n, minY: minY, maxY: maxY,
-			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eXEnd: eXEnd, buckets: buckets
+			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, buckets: buckets
 		);
 		if { eYTop:length() < 2 } then { return; }
 
 		local Int is subRows: if({ quality == RenderQuality:LOW }, { 1 }, { if({ quality == RenderQuality:HIGH }, { 4 }, { 2 }) });
 		local Float is invSub: 1.0 / (subRows as Float);
-		local Array of Float is covRow: Array();
+		local Int is covPtr: 0;
 		if { subRows > 1 } then {
-			local Int is ci: 0;
-			while { ci < rowW } { covRow:add(item: 0.0); ci: ci + 1; }
+			covPtr: Mem:alloc(bytes: rowW * 8);
+			Mem:set(dst: covPtr, byteVal: 0, bytes: rowW * 8);
 		}
 
 		local Int is ptr: target:pixelsPtr; local Int is bw: target:width;
-		local Int is srcR: (color >> 16) & 255; local Int is srcG: (color >> 8) & 255; local Int is srcB: color & 255;
 		local Array of Int is active: Array(); local Array of Float is nodes: Array();
 		local Array of Int is touchedBounds: Array([rowW, -1]);
 		local Int is py: minY;
@@ -307,7 +282,7 @@ Class is LoomPolygon{
 			LoomPolygon:advanceActiveEdges(active: active, bucket: buckets:get(index: py - minY), eYBot: eYBot, pyf: pyf);
 			local Int is rowOff: py * bw * 4;
 			if { subRows == 1 } then {
-				LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eXEnd: eXEnd, subY: pyf + 0.5, nodes: nodes);
+				LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, subY: pyf + 0.5, nodes: nodes);
 				local Int is k: 0;
 				while { k + 1 < nodes:length() } {
 					local Int is xStart: (nodes:get(index: k) + 0.5) as Int;
@@ -325,26 +300,26 @@ Class is LoomPolygon{
 				local Int is sr: 0;
 				while { sr < subRows } {
 					local Float is subY: pyf + ((sr as Float) + 0.5) * invSub;
-					LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eXEnd: eXEnd, subY: subY, nodes: nodes);
+					LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, subY: subY, nodes: nodes);
 					local Int is k: 0;
 					while { k + 1 < nodes:length() } {
 						local Float is x0f: nodes:get(index: k);
 						local Float is x1f: nodes:get(index: k + 1);
 						if { x0f < (rowX0 as Float) } then { x0f: rowX0 as Float; }
 						if { x1f > ((rowX1 + 1) as Float) } then { x1f: (rowX1 + 1) as Float; }
-						LoomPolygon:accumulateCovSpan(covRow: covRow, rowX0: rowX0, rowW: rowW, x0f: x0f, x1f: x1f, touchedBounds: touchedBounds);
+						LoomPolygon:accumulateCovSpan(covPtr: covPtr, rowX0: rowX0, rowW: rowW, x0f: x0f, x1f: x1f, invSub: invSub, touchedBounds: touchedBounds);
 						k: k + 2;
 					}
 					sr: sr + 1;
 				}
 				LoomPolygon:flushCovRow(
 					ptr: ptr, rowOff: rowOff, rowX0: rowX0, rowW: rowW,
-					covRow: covRow, touchedBounds: touchedBounds,
-					invSub: invSub, color: color, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB
+					covPtr: covPtr, touchedBounds: touchedBounds, color: color
 				);
 			}
 			py: py + 1;
 		}
+		if { covPtr != 0 } then { Mem:free(ptr: covPtr); }
 	}
 
 	## Fills a polygon defined by ([xs], [ys]) by sampling [sampleColor(x, y) -> Int] per pixel.
@@ -447,11 +422,11 @@ Class is LoomPolygon{
 		if { minY > maxY } then { return; }
 
 		local Array of Float is eYTop: Array(); local Array of Float is eYBot: Array();
-		local Array of Float is eXStart: Array(); local Array of Float is eXEnd: Array();
+		local Array of Float is eXStart: Array(); local Array of Float is eInvSlope: Array();
 		local Array of Array of Int is buckets: Array();
 		LoomPolygon:buildEdgesAndBucketsF(
 			xs: xs, ys: ys, n: n, minY: minY, maxY: maxY,
-			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eXEnd: eXEnd, buckets: buckets
+			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, buckets: buckets
 		);
 		if { eYTop:length() < 2 } then { return; }
 
@@ -461,7 +436,7 @@ Class is LoomPolygon{
 		while { py <= maxY } {
 			local Float is pyf: py as Float;
 			LoomPolygon:advanceActiveEdges(active: active, bucket: buckets:get(index: py - minY), eYBot: eYBot, pyf: pyf);
-			LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eXEnd: eXEnd, subY: pyf + 0.5, nodes: nodes);
+			LoomPolygon:collectSubRowNodes(active: active, eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, subY: pyf + 0.5, nodes: nodes);
 			local Int is rowOff: py * bw * 4;
 			local Int is k: 0;
 			while { k + 1 < nodes:length() } {
