@@ -124,8 +124,8 @@ Class of Node is CanvasView{
 			local Int is baseLeft: if({ halfPadX > padPx }, { halfPadX }, { padPx });
 			local Int is docLeft: baseLeft + panX;
 			local Int is docRight: docLeft + sw;
-			local Int is overLeft: if({ docLeft < padPx }, { padPx - docLeft }, { 0 });
-			local Int is overRight: if({ docRight + padPx > lastViewW }, { docRight + padPx - lastViewW }, { 0 });
+			local Int is overLeft: if({ docLeft < 0 }, { -docLeft }, { 0 });
+			local Int is overRight: if({ docRight > lastViewW }, { docRight - lastViewW }, { 0 });
 			if { overLeft > 0 || overRight > 0 } then {
 				local Int is panNeedW: lastViewW + overLeft + overRight;
 				if { panNeedW > needW } then { needW: panNeedW; }
@@ -136,8 +136,8 @@ Class of Node is CanvasView{
 			local Int is baseTop: if({ halfPadY > padPx }, { halfPadY }, { padPx });
 			local Int is docTop: baseTop + panY;
 			local Int is docBottom: docTop + sh;
-			local Int is overTop: if({ docTop < padPx }, { padPx - docTop }, { 0 });
-			local Int is overBottom: if({ docBottom + padPx > lastViewH }, { docBottom + padPx - lastViewH }, { 0 });
+			local Int is overTop: if({ docTop < 0 }, { -docTop }, { 0 });
+			local Int is overBottom: if({ docBottom > lastViewH }, { docBottom - lastViewH }, { 0 });
 			if { overTop > 0 || overBottom > 0 } then {
 				local Int is panNeedH: lastViewH + overTop + overBottom;
 				if { panNeedH > needH } then { needH: panNeedH; }
@@ -207,7 +207,7 @@ Class of Node is CanvasView{
 					cCtx:pushVisual(scaleX: z, scaleY: z, anchorX: 0.0, anchorY: 0.0);
 				}
 				background:paint(ctx: cCtx, ox: 0, oy: 0, width: docWidth, height: docHeight);
-				paintLayers(ctx: cCtx, ox: 0, oy: 0, clipW: sw, clipH: sh);
+				paintLayers(ctx: cCtx, ox: 0, oy: 0, clipW: docWidth, clipH: docHeight);
 				if { z != 1.0 } then {
 					cCtx:popVisual();
 				}
@@ -229,7 +229,7 @@ Class of Node is CanvasView{
 				ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
 			}
 			background:paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
-			paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: sw, clipH: sh);
+			paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: docWidth, clipH: docHeight);
 			if { z != 1.0 } then {
 				ctx:popVisual();
 			}
