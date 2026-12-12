@@ -40,6 +40,10 @@ Class is DrawShape{
 	Boolean is closed: true;
 	Array of ShapeNode is nodes: Array();
 
+	local Array of Int is cachedPolyXs: Array();
+	local Array of Int is cachedPolyYs: Array();
+	local Int is cachedPolySegs: -1;
+
 	## Builds the [FillStyle] matching this shape's [fillKind], stops, and gradient geometry.
 	Function of FillStyle is buildFillStyle(){
 		local Color is c1: DrawShape:argbToColor(argb: fillColor);
@@ -96,6 +100,7 @@ Class is DrawShape{
 
 	## Recomputes ([x], [y], [w], [h]) from [nodes] for `POLYGON` and `CURVE` shapes.
 	Function is recomputeBoundsFromNodes(){
+		cachedPolySegs: -1;
 		if { nodes:length() == 0 } then { return; }
 		local Array of Int is xs: Array();
 		local Array of Int is ys: Array();
@@ -120,6 +125,22 @@ Class is DrawShape{
 		w: if({ maxX - minX < 1 }, { 1 }, { maxX - minX });
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
+
+	## Ensures the cached flattened polyline for [segsPerSpan] is up to date.
+	Function is ensurePolylineCache(Int is segsPerSpan: 12){
+		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
+		if { cachedPolySegs == segs } then { return; }
+		cachedPolyXs:clear();
+		cachedPolyYs:clear();
+		samplePolyline(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: segs);
+		cachedPolySegs: segs;
+	}
+
+	## Returns the cached flattened X coordinates (call [ensurePolylineCache] first).
+	Function of Array of Int is cachedXs(){ return cachedPolyXs; }
+
+	## Returns the cached flattened Y coordinates (call [ensurePolylineCache] first).
+	Function of Array of Int is cachedYs(){ return cachedPolyYs; }
 
 	## Populates [outXs] and [outYs] with the polygon vertices or sampled Bezier curve points.
 	Function is samplePolyline(Array of Int is outXs, Array of Int is outYs, Int is segsPerSpan: 12){
@@ -236,6 +257,14 @@ Class is DrawShape{
 		while { i < nodes:length() } {
 			nodes:get(index: i):moveBy(dx: dx, dy: dy);
 			i: i + 1;
+		}
+		if { cachedPolySegs >= 0 } then {
+			local Int is pi: 0;
+			while { pi < cachedPolyXs:length() } {
+				cachedPolyXs:set(index: pi, item: cachedPolyXs:get(index: pi) + dx);
+				cachedPolyYs:set(index: pi, item: cachedPolyYs:get(index: pi) + dy);
+				pi: pi + 1;
+			}
 		}
 	}
 }

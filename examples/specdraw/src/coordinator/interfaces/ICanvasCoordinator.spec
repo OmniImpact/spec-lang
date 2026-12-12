@@ -14,6 +14,9 @@ Interface is ICanvasCoordinator{
 	## Emits whenever canvas geometry, layers, or overlay state changes.
 	Function of IntEmitter is canvasRevision();
 
+	## Returns a monotonically increasing revision for document layer/shape geometry changes (excluding pan/overlay).
+	Function of Int is docRevision();
+
 	## Returns `true` if a drawing document is currently open.
 	Function of Boolean is hasActiveDoc();
 

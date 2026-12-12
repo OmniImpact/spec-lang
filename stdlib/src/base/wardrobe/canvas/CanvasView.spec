@@ -10,7 +10,7 @@ Class of Node is CanvasView{
 		['base', 'struct', Array],
 		['base', 'signal', [IntEmitter, SignalBag]],
 		['base', 'fiber', RenderQuality],
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [DrawContext, PixelCanvas]],
 		['base', 'suit', [InputEvent, MouseButton]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', 'canvas', [CanvasBackground, ICanvasBackground, ICanvasLayer, ICanvasOverlay]]
@@ -25,6 +25,8 @@ Class of Node is CanvasView{
 	Boolean is active: true;
 	Int is padPx: 32;
 	Boolean is clipLayers: true;
+	Boolean is enableLayerCache: true;
+	Int is docRev: 0;
 	ICanvasBackground is background: CanvasBackground();
 	Array of ICanvasLayer is layers: Array();
 	Array of ICanvasOverlay is overlays: Array();
@@ -51,6 +53,12 @@ Class of Node is CanvasView{
 	local Float is pinchBaseDist: 0.0;
 	local Int is pinchLastMidX: 0;
 	local Int is pinchLastMidY: 0;
+	local PixelCanvas is layerCache: (width: 0, height: 0);
+	local Int is cachedDocRev: -1;
+	local Int is cachedW: -1;
+	local Int is cachedH: -1;
+	local Float is cachedZoom: -1.0;
+	local RenderQuality is cachedQuality: RenderQuality:HIGH;
 
 	## Initializes a [CanvasView], optionally subscribing to a [revision] emitter for repaint/relayout.
 	replace Function is init(
@@ -140,17 +148,47 @@ Class of Node is CanvasView{
 			offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
 		);
 		local Float is z: effZoom();
-		local RenderQuality is prevQ: ctx:quality;
-		ctx:quality: quality;
-		if { z != 1.0 } then {
-			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
+		if { enableLayerCache && sw > 0 && sh > 0 && sw * sh <= 16777216 } then {
+			local Boolean is dirty: (
+				layerCache:width != sw || layerCache:height != sh ||
+				cachedDocRev != docRev || cachedW != sw || cachedH != sh ||
+				cachedZoom != z || cachedQuality != quality
+			);
+			if { dirty } then {
+				if { layerCache:width != sw || layerCache:height != sh } then {
+					layerCache: PixelCanvas(width: sw, height: sh);
+				}
+				local DrawContext is cCtx: (canvas: layerCache);
+				cCtx:clearTransparent();
+				cCtx:quality: quality;
+				if { z != 1.0 } then {
+					cCtx:pushVisual(scaleX: z, scaleY: z, anchorX: 0.0, anchorY: 0.0);
+				}
+				background:paint(ctx: cCtx, ox: 0, oy: 0, width: docWidth, height: docHeight);
+				paintLayers(ctx: cCtx, ox: 0, oy: 0, clipW: sw, clipH: sh);
+				if { z != 1.0 } then {
+					cCtx:popVisual();
+				}
+				cachedDocRev: docRev;
+				cachedW: sw;
+				cachedH: sh;
+				cachedZoom: z;
+				cachedQuality: quality;
+			}
+			ctx:blitArgb(dstX: ox, dstY: oy, srcAddr: layerCache:pixelsAddr(), srcW: sw, srcH: sh);
+		} else {
+			local RenderQuality is prevQ: ctx:quality;
+			ctx:quality: quality;
+			if { z != 1.0 } then {
+				ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
+			}
+			background:paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
+			paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: sw, clipH: sh);
+			if { z != 1.0 } then {
+				ctx:popVisual();
+			}
+			ctx:quality: prevQ;
 		}
-		background:paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
-		paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: sw, clipH: sh);
-		if { z != 1.0 } then {
-			ctx:popVisual();
-		}
-		ctx:quality: prevQ;
 		paintOverlays(ctx: ctx, ox: ox, oy: oy, zoom: z);
 	}
 

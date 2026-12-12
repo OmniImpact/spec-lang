@@ -94,6 +94,7 @@ is SpecDrawCoordinator{
 	local Float is pinchStartZoom: 100.0;
 
 	local IntEmitter is canvasRevEm: (initial: 0);
+	local Int is docRevVal: 0;
 	local Int is selectedId: -1;
 	local Boolean is drafting: false;
 	local DrawShape is draft: ();
@@ -513,6 +514,7 @@ is SpecDrawCoordinator{
 
 	## ICanvasCoordinator.
 	replace Function of IntEmitter is canvasRevision(){ return canvasRevEm; }
+	replace Function of Int is docRevision(){ return docRevVal; }
 	replace Function of Boolean is hasActiveDoc(){ return activeIdx >= 0 && activeIdx < docs:length(); }
 	replace Function of DrawTool is activeTool(){ return activeToolVal; }
 
@@ -728,6 +730,7 @@ is SpecDrawCoordinator{
 		if { dragMode == 6 } then {
 			applyManipulateDrag(shape: s, docX: docX, docY: docY);
 			doc:dirty: true;
+			docRevVal: docRevVal + 1;
 			bumpCanvasRev();
 			return;
 		}
@@ -738,6 +741,7 @@ is SpecDrawCoordinator{
 			lastDragX: docX;
 			lastDragY: docY;
 			doc:dirty: true;
+			docRevVal: docRevVal + 1;
 			statusTextEm:emit(value: "Move #{{s:id}} ({{s:x}}, {{s:y}})");
 			bumpCanvasRev();
 			return;
@@ -745,6 +749,7 @@ is SpecDrawCoordinator{
 		if { dragMode == 3 } then {
 			applyResize(shape: s, handle: resizeHandle, dx: dx, dy: dy);
 			doc:dirty: true;
+			docRevVal: docRevVal + 1;
 			statusTextEm:emit(value: "Resize #{{s:id}} ({{s:w}}x{{s:h}})");
 			bumpCanvasRev();
 		}
@@ -781,6 +786,7 @@ is SpecDrawCoordinator{
 		}
 		if { dragMode == 2 || dragMode == 3 || dragMode == 6 } then {
 			dragMode: 0;
+			docRevVal: docRevVal + 1;
 			syncDocumentEmitters();
 			return;
 		}
@@ -904,6 +910,10 @@ is SpecDrawCoordinator{
 
 	local Function is bumpCanvasRev(){
 		canvasRevEm:emit(value: canvasRevEm:current() + 1);
+	}
+
+	local Function is bumpDocRev(){
+		docRevVal: docRevVal + 1;
 	}
 
 	local Function is bumpLayersRev(){
@@ -1381,6 +1391,7 @@ is SpecDrawCoordinator{
 		}
 		syncPropertiesEmitters();
 		bumpLayersRev();
+		bumpDocRev();
 		recalcZoomBounds(snapToFit: false);
 		bumpCanvasRev();
 	}
