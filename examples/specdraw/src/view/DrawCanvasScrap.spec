@@ -198,10 +198,10 @@ Class of CanvasView is DrawCanvasScrap{
 							wPx:pixelsPtr: pxPtr;
 							local DrawContext is wCtx: (canvas: wPx);
 							wCtx:quality: qVal;
+							wCtx:setClip(x: cX0, y: y0, w: cW, h: y1 - y0);
 							if { hasVis } then {
 								wCtx:pushVisual(scaleX: sxScale, scaleY: syScale, anchorX: sxAnchor, anchorY: syAnchor);
 							}
-							wCtx:setClip(x: cX0, y: y0, w: cW, h: y1 - y0);
 							DrawCanvasScrap:paintStrip(
 								ctx: wCtx, ox: ox, oy: oy, doc: roDoc,
 								sy0: y0, sy1: y1,
