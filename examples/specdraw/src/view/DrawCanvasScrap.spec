@@ -7,12 +7,12 @@ Class of CanvasView is DrawCanvasScrap{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [DrawContext, FillStyle]],
 		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'wardrobe', 'canvas', [
 			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
 		]],
-		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, ShapeKind]],
+		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'util', SpecDrawConsts],
 		['specdraw', 'coordinator', 'interfaces', ICanvasCoordinator]
 	];
@@ -54,6 +54,14 @@ Class of CanvasView is DrawCanvasScrap{
 			},
 			onKeyInput: local Function of Boolean (Int is key, Boolean is pressed, Int is _mods){
 				if { !pressed } then { return false; }
+				if { key == KeyCode:ENTER } then {
+					coord:finishNodeDraft();
+					return true;
+				}
+				if { key == KeyCode:ESC } then {
+					coord:cancelNodeDraft();
+					return true;
+				}
 				if { key == KeyCode:DELETE || key == KeyCode:BACKSPACE } then {
 					coord:deleteSelected();
 					return true;
@@ -127,13 +135,50 @@ Class of CanvasView is DrawCanvasScrap{
 	}
 
 	local Function is paintShape(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape){
+		local FillStyle is fillStyle: shape:buildFillStyle();
+		if { shape:kind == ShapeKind:POLYGON || shape:kind == ShapeKind:CURVE } then {
+			local Array of Int is xs: Array();
+			local Array of Int is ys: Array();
+			shape:samplePolyline(outXs: xs, outYs: ys, segsPerSpan: 14);
+			if { xs:length() < 2 } then { return; }
+			if { shape:closed && xs:length() >= 3 } then {
+				ctx:fillPolygonStyled(xs: xs, ys: ys, fill: fillStyle);
+			}
+			if { shape:strokeWidth > 0 } then {
+				if { shape:closed && xs:length() >= 3 } then {
+					ctx:strokePolygon(xs: xs, ys: ys, color: shape:strokeColor, thickness: shape:strokeWidth as Float);
+				} else {
+					local Int is pi: 0;
+					while { pi + 1 < xs:length() } {
+						ctx:drawLine(
+							x0: ox + xs:get(index: pi), y0: oy + ys:get(index: pi),
+							x1: ox + xs:get(index: pi + 1), y1: oy + ys:get(index: pi + 1),
+							color: shape:strokeColor, thickness: shape:strokeWidth as Float
+						);
+						pi: pi + 1;
+					}
+				}
+			}
+			return;
+		}
 		if { shape:w <= 0 || shape:h <= 0 } then { return; }
 		local Int is sx: ox + shape:x;
 		local Int is sy: oy + shape:y;
 		if { shape:kind == ShapeKind:RECTANGLE } then {
-			ctx:fillRect(x: sx, y: sy, w: shape:w, h: shape:h, color: shape:fillColor);
+			if { shape:cornerRadius > 0 || shape:fillKind != FillKind:SOLID } then {
+				ctx:fillRoundRectStyled(x: sx, y: sy, w: shape:w, h: shape:h, radius: shape:cornerRadius, fill: fillStyle);
+			} else {
+				ctx:fillRect(x: sx, y: sy, w: shape:w, h: shape:h, color: shape:fillColor);
+			}
 			if { shape:strokeWidth > 0 } then {
-				ctx:strokeRect(x: sx, y: sy, w: shape:w, h: shape:h, color: shape:strokeColor, thickness: shape:strokeWidth);
+				if { shape:cornerRadius > 0 } then {
+					ctx:strokeRoundRect(
+						x: sx, y: sy, w: shape:w, h: shape:h, radius: shape:cornerRadius,
+						color: shape:strokeColor, thickness: shape:strokeWidth
+					);
+				} else {
+					ctx:strokeRect(x: sx, y: sy, w: shape:w, h: shape:h, color: shape:strokeColor, thickness: shape:strokeWidth);
+				}
 			}
 			return;
 		}
@@ -141,7 +186,7 @@ Class of CanvasView is DrawCanvasScrap{
 		local Int is ry: shape:h / 2;
 		local Int is cx: sx + rx;
 		local Int is cy: sy + ry;
-		ctx:fillEllipse(cx: cx, cy: cy, rx: rx, ry: ry, color: shape:fillColor);
+		ctx:fillEllipseStyled(cx: cx, cy: cy, rx: rx, ry: ry, fill: fillStyle);
 		if { shape:strokeWidth > 0 } then {
 			ctx:strokeEllipse(cx: cx, cy: cy, rx: rx, ry: ry, color: shape:strokeColor, thickness: shape:strokeWidth as Float);
 		}
@@ -150,28 +195,92 @@ Class of CanvasView is DrawCanvasScrap{
 	local Function is paintEditOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc, Float is zoom){
 		if { coord:hasDraftShape() } then {
 			local DrawShape is draft: coord:draftShape();
-			if { draft:w > 0 && draft:h > 0 } then {
-				if { draft:kind == ShapeKind:RECTANGLE } then {
-					CanvasOverlayPrimitives:paintBoundaryRect(
-						ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
-						color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
-					);
-				} else {
-					CanvasOverlayPrimitives:paintBoundaryEllipse(
-						ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
-						color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
-					);
+			if { draft:kind == ShapeKind:POLYGON || draft:kind == ShapeKind:CURVE } then {
+				local Array of Int is dxs: Array();
+				local Array of Int is dys: Array();
+				draft:samplePolyline(outXs: dxs, outYs: dys, segsPerSpan: 12);
+				CanvasOverlayPrimitives:paintPolyline(
+					ctx: ctx, ox: ox, oy: oy, xs: dxs, ys: dys, zoom: zoom,
+					color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.5, closed: false
+				);
+				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: draft, zoom: zoom);
+			} else {
+				if { draft:w > 0 && draft:h > 0 } then {
+					if { draft:kind == ShapeKind:RECTANGLE } then {
+						CanvasOverlayPrimitives:paintBoundaryRect(
+							ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
+							color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+						);
+					} else {
+						CanvasOverlayPrimitives:paintBoundaryEllipse(
+							ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
+							color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+						);
+					}
 				}
 			}
 		}
 
 		local DrawShape is s: doc:findShapeById(shapeId: coord:selectedShapeId());
 		if { s:id <= 0 } then { return; }
+		if { coord:activeTool() == DrawTool:MANIPULATE } then {
+			if { s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE } then {
+				CanvasOverlayPrimitives:paintBoundaryRect(
+					ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
+					color: 0x663898FF, thickness: 1, fillColor: 0
+				);
+				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom);
+				return;
+			}
+			if { s:kind == ShapeKind:RECTANGLE } then {
+				CanvasOverlayPrimitives:paintSelectionBox(
+					ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
+					accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
+					handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
+					handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
+				);
+				local Int is rxPt: s:x + s:cornerRadius;
+				local Int is ryPt: s:y + s:cornerRadius;
+				CanvasOverlayPrimitives:paintControlHandle(
+					ctx: ctx, ox: ox, oy: oy, x: rxPt, y: ryPt, zoom: zoom,
+					accentColor: 0xFFF59E0B, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 4
+				);
+				return;
+			}
+		}
 		CanvasOverlayPrimitives:paintSelectionBox(
 			ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
 			accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
 			handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
 			handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
 		);
+	}
+
+	local Function is paintShapeNodesOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape, Float is zoom){
+		local Int is i: 0;
+		while { i < shape:nodes:length() } {
+			local ShapeNode is nd: shape:nodes:get(index: i);
+			if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nd:x, y0: nd:y, x1: nd:cx1, y1: nd:cy1, zoom: zoom);
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nd:x, y0: nd:y, x1: nd:cx2, y1: nd:cy2, zoom: zoom);
+				CanvasOverlayPrimitives:paintControlHandle(
+					ctx: ctx, ox: ox, oy: oy, x: nd:cx1, y: nd:cy1, zoom: zoom,
+					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
+				);
+				CanvasOverlayPrimitives:paintControlHandle(
+					ctx: ctx, ox: ox, oy: oy, x: nd:cx2, y: nd:cy2, zoom: zoom,
+					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
+				);
+			}
+			local Int is hx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: nd:x, zoom: zoom);
+			local Int is hy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: nd:y, zoom: zoom);
+			CanvasOverlayPrimitives:paintHandle(
+				ctx: ctx, hx: hx, hy: hy,
+				accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
+				fillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
+				radius: SpecDrawConsts:HANDLE_RADIUS_PX
+			);
+			i: i + 1;
+		}
 	}
 }

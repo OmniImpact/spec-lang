@@ -8,7 +8,7 @@ Interface is ICanvasCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', IntEmitter],
 		['base', 'fiber', RenderQuality],
-		['specdraw', 'model', [DrawDoc, DrawShape]]
+		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool]]
 	];
 
 	## Emits whenever canvas geometry, layers, or overlay state changes.
@@ -44,8 +44,17 @@ Interface is ICanvasCoordinator{
 	## Handles touchpad/touchscreen pinch gesture ([phase]: 0=begin, 1=update, 2=end).
 	Function of Boolean is onPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy);
 
+	## Returns the currently active [DrawTool].
+	Function of DrawTool is activeTool();
+
 	## Returns the currently selected shape ID, or `-1` if none.
 	Function of Int is selectedShapeId();
+
+	## Commits an in-progress polygon or curve node draft, if active.
+	Function is finishNodeDraft();
+
+	## Cancels an in-progress polygon or curve node draft, if active.
+	Function is cancelNodeDraft();
 
 	## Returns `true` if a rubber-band draft shape is currently being drawn.
 	Function of Boolean is hasDraftShape();

@@ -6,6 +6,7 @@ Class is CanvasOverlayPrimitives{
 	replace [String] is namespace: ['base', 'wardrobe', 'canvas'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
 		['base', 'fabric', DrawContext]
 	];
 
@@ -139,5 +140,73 @@ Class is CanvasOverlayPrimitives{
 			ctx: ctx, ox: ox, oy: oy, x: x, y: y, w: w, h: h, zoom: zoom,
 			accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius
 		);
+	}
+
+	## Draws a screen-space polyline from document ([xs], [ys]) at [zoom], optionally closing the loop.
+	held Function is paintPolyline(
+		DrawContext is ctx,
+		Int is ox, Int is oy,
+		Array of Int is xs,
+		Array of Int is ys,
+		Float is zoom: 1.0,
+		Int is color: 0xFF3898FF,
+		Float is thickness: 1.0,
+		Boolean is closed: false
+	){
+		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
+		if { n < 2 } then { return; }
+		local Int is i: 0;
+		while { i + 1 < n } {
+			ctx:drawLine(
+				x0: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: xs:get(index: i), zoom: zoom),
+				y0: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ys:get(index: i), zoom: zoom),
+				x1: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: xs:get(index: i + 1), zoom: zoom),
+				y1: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ys:get(index: i + 1), zoom: zoom),
+				color: color, thickness: thickness
+			);
+			i: i + 1;
+		}
+		if { closed && n >= 3 } then {
+			ctx:drawLine(
+				x0: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: xs:get(index: n - 1), zoom: zoom),
+				y0: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ys:get(index: n - 1), zoom: zoom),
+				x1: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: xs:get(index: 0), zoom: zoom),
+				y1: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ys:get(index: 0), zoom: zoom),
+				color: color, thickness: thickness
+			);
+		}
+	}
+
+	## Draws a screen-space Bezier control arm line between document points ([x0], [y0]) and ([x1], [y1]) at [zoom].
+	held Function is paintControlArm(
+		DrawContext is ctx,
+		Int is ox, Int is oy,
+		Int is x0, Int is y0, Int is x1, Int is y1,
+		Float is zoom: 1.0,
+		Int is color: 0xFF94A3B8
+	){
+		ctx:drawLine(
+			x0: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: x0, zoom: zoom),
+			y0: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: y0, zoom: zoom),
+			x1: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: x1, zoom: zoom),
+			y1: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: y1, zoom: zoom),
+			color: color, thickness: 1.0
+		);
+	}
+
+	## Draws a circular screen-space Bezier control handle at document ([x], [y]) at [zoom].
+	held Function is paintControlHandle(
+		DrawContext is ctx,
+		Int is ox, Int is oy,
+		Int is x, Int is y,
+		Float is zoom: 1.0,
+		Int is accentColor: 0xFF3898FF,
+		Int is fillColor: 0xFFFFFFFF,
+		Int is radius: 4
+	){
+		local Int is sx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: x, zoom: zoom);
+		local Int is sy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: y, zoom: zoom);
+		ctx:fillCircle(cx: sx, cy: sy, r: radius, color: fillColor);
+		ctx:strokeCircle(cx: sx, cy: sy, r: radius, color: accentColor);
 	}
 }

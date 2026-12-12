@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, FillKind, ShapeKind]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
 	];
@@ -355,5 +355,76 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(6, updated:strokeWidth);
 		Assert:areEqualInt(0xFFFF0000, updated:strokeColor);
 		Assert:areEqualInt(0xFF00FF00, updated:fillColor);
+	}
+
+	Function is testPolygonCurveManipulateGradientsAndRadius(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+
+		# 1. Polygon tool: 3 clicks + click near start closes polygon
+		coord:toolbox():choosePolygon();
+		Assert:isTrue(coord:toolbox():isPolygonActive():current());
+		coord:canvas():onPointerDown(docX: 100, docY: 100);
+		coord:canvas():onPointerUp(docX: 100, docY: 100);
+		coord:canvas():onPointerDown(docX: 180, docY: 100);
+		coord:canvas():onPointerUp(docX: 180, docY: 100);
+		coord:canvas():onPointerDown(docX: 140, docY: 180);
+		coord:canvas():onPointerUp(docX: 140, docY: 180);
+		coord:canvas():onPointerDown(docX: 102, docY: 102);
+		local Int is polyId: coord:canvas():selectedShapeId();
+		Assert:isTrue(polyId > 0);
+		local DrawShape is poly: doc:findShapeById(shapeId: polyId);
+		Assert:isTrue(poly:kind == ShapeKind:POLYGON);
+		Assert:isTrue(poly:closed);
+		Assert:areEqualInt(3, poly:nodes:length());
+
+		# 2. Curve tool: click + drag handle + Enter commits open curve
+		coord:toolbox():chooseCurve();
+		Assert:isTrue(coord:toolbox():isCurveActive():current());
+		coord:canvas():onPointerDown(docX: 220, docY: 120);
+		coord:canvas():onPointerMove(docX: 245, docY: 100);
+		coord:canvas():onPointerUp(docX: 245, docY: 100);
+		coord:canvas():onPointerDown(docX: 300, docY: 150);
+		coord:canvas():onPointerUp(docX: 300, docY: 150);
+		coord:canvas():finishNodeDraft();
+		local Int is curveId: coord:canvas():selectedShapeId();
+		Assert:isTrue(curveId > 0);
+		local DrawShape is crv: doc:findShapeById(shapeId: curveId);
+		Assert:isTrue(crv:kind == ShapeKind:CURVE);
+		Assert:isFalse(crv:closed);
+		Assert:areEqualInt(2, crv:nodes:length());
+		Assert:isTrue(crv:nodes:get(index: 0):smooth);
+
+		# 3. Manipulate tool moves polygon vertex
+		coord:toolbox():chooseManipulate();
+		Assert:isTrue(coord:toolbox():isManipulateActive():current());
+		coord:layers():selectTreeNode(id: "shape:{{polyId}}");
+		coord:canvas():onPointerDown(docX: 180, docY: 100);
+		coord:canvas():onPointerMove(docX: 210, docY: 110);
+		coord:canvas():onPointerUp(docX: 210, docY: 110);
+		Assert:areEqualInt(210, poly:nodes:get(index: 1):x);
+		Assert:areEqualInt(110, poly:nodes:get(index: 1):y);
+
+		# 4. Rectangle corner radius and gradient fills + JSON round-trip
+		local Int is rectId: doc:addShape(kind: ShapeKind:RECTANGLE, x: 20, y: 20, w: 120, h: 80);
+		coord:layers():selectTreeNode(id: "shape:{{rectId}}");
+		Assert:isTrue(coord:properties():isRectCornerVisible():current());
+		coord:properties():setShapeCornerRadius(radius: 16.0);
+		coord:properties():setShapeFillKindIndex(index: 1);
+		coord:properties():dropShapeFillColor2(payload: ColorPalette:encodePayload(argb: 0xFFFF8800));
+		coord:properties():setShapeGradAngle(angle: 45.0);
+		Assert:isTrue(coord:properties():isGradientVisible():current());
+		Assert:isTrue(coord:properties():isLinearGradVisible():current());
+
+		local String is encoded: DrawJsonCodec():encodeDoc(doc: doc);
+		local DrawDoc is decoded: DrawJsonCodec():decodeDoc(jsonText: encoded);
+		Assert:areEqualInt(3, decoded:activeLayer():shapes:length());
+		local DrawShape is decRect: decoded:activeLayer():shapes:get(index: 2);
+		Assert:areEqualInt(16, decRect:cornerRadius);
+		Assert:isTrue(decRect:fillKind == FillKind:LINEAR_GRADIENT);
+		Assert:areEqualInt(0xFFFF8800, decRect:fillColor2);
+		Assert:isTrue(decRect:gradAngleDeg > 44.0 && decRect:gradAngleDeg < 46.0);
 	}
 }

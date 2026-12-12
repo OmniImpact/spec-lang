@@ -7,7 +7,7 @@ Class is DrawDoc{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['specdraw', 'model', [DocUnit, DrawLayer, DrawShape, ShapeKind]]
+		['specdraw', 'model', [DocUnit, DrawLayer, DrawShape, ShapeKind, ShapeNode]]
 	];
 
 	String is title: 'Untitled';
@@ -70,6 +70,28 @@ Class is DrawDoc{
 			id: sid, kind: kind, x: x, y: y, w: w, h: h,
 			fillColor: fillColor, strokeColor: strokeColor, strokeWidth: strokeWidth
 		));
+		dirty: true;
+		return sid;
+	}
+
+	## Appends a new node-based [DrawShape] (`POLYGON` or `CURVE`) to the active layer and returns its ID.
+	Function of Int is addNodeShape(
+		ShapeKind is kind,
+		Array of ShapeNode is nodes,
+		Boolean is closed: true,
+		Int is fillColor: 0xFF4C8BF5,
+		Int is strokeColor: 0xFF1B3A70,
+		Int is strokeWidth: 2
+	){
+		local Int is sid: nextShapeId;
+		nextShapeId: nextShapeId + 1;
+		local DrawShape is shape: (
+			id: sid, kind: kind, closed: closed,
+			fillColor: fillColor, strokeColor: strokeColor, strokeWidth: strokeWidth,
+			nodes: nodes
+		);
+		shape:recomputeBoundsFromNodes();
+		activeLayer():shapes:add(item: shape);
 		dirty: true;
 		return sid;
 	}

@@ -15,7 +15,7 @@ is SpecDrawCoordinator{
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawLayer, DrawShape, DrawTool, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
@@ -60,24 +60,34 @@ is SpecDrawCoordinator{
 	local Boolean is pagePropSelected: false;
 	local BoolEmitter is pagePropVisibleEm: (initial: false);
 	local BoolEmitter is shapePropVisibleEm: (initial: false);
+	local BoolEmitter is rectCornerVisibleEm: (initial: false);
+	local BoolEmitter is gradPropVisibleEm: (initial: false);
+	local BoolEmitter is linearGradVisibleEm: (initial: false);
 	local BoolEmitter is propEmptyVisibleEm: (initial: true);
 	local FloatEmitter is pageWidthEm: (initial: 800.0);
 	local FloatEmitter is pageHeightEm: (initial: 600.0);
 	local IntEmitter is pageUnitIdxEm: (initial: 0);
 	local IntEmitter is pageBgColorEm: (initial: 0xFFFFFFFF);
 	local FloatEmitter is shapeBorderWidthEm: (initial: 2.0);
+	local FloatEmitter is shapeCornerRadiusEm: (initial: 0.0);
+	local IntEmitter is shapeFillKindIdxEm: (initial: 0);
 	local IntEmitter is shapeBorderColorEm: (initial: 0xFF1B3A70);
 	local IntEmitter is shapeFillColorEm: (initial: 0xFF4C8BF5);
+	local IntEmitter is shapeFillColor2Em: (initial: 0xFF1E3A8A);
+	local FloatEmitter is shapeGradAngleEm: (initial: 0.0);
 	local IntEmitter is layersRevEm: (initial: 0);
 
 	local IntEmitter is paletteIdxEm: (initial: 0);
 	local Array of Int is basicPaletteColors: ColorPalette:basicColors();
 
-	local DrawTool is activeTool: DrawTool:SELECT;
+	local DrawTool is activeToolVal: DrawTool:SELECT;
 	local BoolEmitter is touchActiveEm: (initial: false);
 	local BoolEmitter is selectActiveEm: (initial: true);
+	local BoolEmitter is manipulateActiveEm: (initial: false);
 	local BoolEmitter is circleActiveEm: (initial: false);
 	local BoolEmitter is rectangleActiveEm: (initial: false);
+	local BoolEmitter is polygonActiveEm: (initial: false);
+	local BoolEmitter is curveActiveEm: (initial: false);
 	local Int is panXVal: 0;
 	local Int is panYVal: 0;
 	local Float is pinchStartZoom: 100.0;
@@ -88,8 +98,13 @@ is SpecDrawCoordinator{
 	local DrawShape is draft: ();
 	local Int is dragMode: 0;
 	local Int is resizeHandle: -1;
+	local Int is editNodeIdx: -1;
+	local Int is editHandlePart: 0;
+	local Boolean is curvingHandle: false;
 	local Int is dragStartX: 0;
 	local Int is dragStartY: 0;
+	local Int is lastDragX: 0;
+	local Int is lastDragY: 0;
 	local Int is origX: 0;
 	local Int is origY: 0;
 	local Int is origW: 0;
@@ -205,14 +220,21 @@ is SpecDrawCoordinator{
 	## IPropertiesCoordinator.
 	replace Function of BoolEmitter is isPageVisible(){ return pagePropVisibleEm; }
 	replace Function of BoolEmitter is isShapeVisible(){ return shapePropVisibleEm; }
+	replace Function of BoolEmitter is isRectCornerVisible(){ return rectCornerVisibleEm; }
+	replace Function of BoolEmitter is isGradientVisible(){ return gradPropVisibleEm; }
+	replace Function of BoolEmitter is isLinearGradVisible(){ return linearGradVisibleEm; }
 	replace Function of BoolEmitter is isEmptyVisible(){ return propEmptyVisibleEm; }
 	replace Function of FloatEmitter is pageWidth(){ return pageWidthEm; }
 	replace Function of FloatEmitter is pageHeight(){ return pageHeightEm; }
 	replace Function of IntEmitter is pageUnitIndex(){ return pageUnitIdxEm; }
 	replace Function of IntEmitter is pageBackgroundColor(){ return pageBgColorEm; }
 	replace Function of FloatEmitter is shapeBorderWidth(){ return shapeBorderWidthEm; }
+	replace Function of FloatEmitter is shapeCornerRadius(){ return shapeCornerRadiusEm; }
+	replace Function of IntEmitter is shapeFillKindIndex(){ return shapeFillKindIdxEm; }
 	replace Function of IntEmitter is shapeBorderColor(){ return shapeBorderColorEm; }
 	replace Function of IntEmitter is shapeFillColor(){ return shapeFillColorEm; }
+	replace Function of IntEmitter is shapeFillColor2(){ return shapeFillColor2Em; }
+	replace Function of FloatEmitter is shapeGradAngle(){ return shapeGradAngleEm; }
 
 	replace Function is setPageWidth(Float is width){
 		if { !hasActiveDoc() } then { return; }
@@ -297,6 +319,57 @@ is SpecDrawCoordinator{
 		syncDocumentEmitters();
 	}
 
+	replace Function is setShapeCornerRadius(Float is radius){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local Int is nextR: (radius + 0.5) as Int;
+		if { nextR < 0 } then { nextR: 0; }
+		if { nextR > 512 } then { nextR: 512; }
+		if { s:cornerRadius == nextR } then { return; }
+		s:cornerRadius: nextR;
+		doc:dirty: true;
+		statusTextEm:emit(value: "Shape #{{s:id}} corner radius: {{nextR}}");
+		syncDocumentEmitters();
+	}
+
+	replace Function is setShapeFillKindIndex(Int is index){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local FillKind is nextFk: FillKind:SOLID;
+		if { index == 1 } then { nextFk: FillKind:LINEAR_GRADIENT; }
+		if { index == 2 } then { nextFk: FillKind:RADIAL_GRADIENT; }
+		if { s:fillKind == nextFk } then { return; }
+		s:fillKind: nextFk;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is dropShapeFillColor2(String is payload){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:fillColor2);
+		s:fillColor2: col;
+		doc:dirty: true;
+		statusTextEm:emit(value: "Updated shape #{{s:id}} gradient color");
+		syncDocumentEmitters();
+	}
+
+	replace Function is setShapeGradAngle(Float is angle){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		s:gradAngleDeg: angle;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
 	## ILayersCoordinator.
 	replace Function of IntEmitter is layersRevision(){ return layersRevEm; }
 
@@ -311,7 +384,7 @@ is SpecDrawCoordinator{
 			local Int is si: 0;
 			while { si < layer:shapes:length() } {
 				local DrawShape is s: layer:shapes:get(index: si);
-				local String is kindName: if({ s:kind == ShapeKind:RECTANGLE }, { 'Rectangle' }, { 'Circle' });
+				local String is kindName: shapeKindLabel(kind: s:kind);
 				shapeNodes:add(item: TreeNode(
 					id: "shape:{{s:id}}",
 					label: "{{kindName}} #{{s:id}}"
@@ -396,29 +469,47 @@ is SpecDrawCoordinator{
 
 	## IToolboxCoordinator.
 	replace Function of BoolEmitter is isSelectActive(){ return selectActiveEm; }
+	replace Function of BoolEmitter is isManipulateActive(){ return manipulateActiveEm; }
 	replace Function of BoolEmitter is isTouchActive(){ return touchActiveEm; }
 	replace Function of BoolEmitter is isCircleActive(){ return circleActiveEm; }
 	replace Function of BoolEmitter is isRectangleActive(){ return rectangleActiveEm; }
+	replace Function of BoolEmitter is isPolygonActive(){ return polygonActiveEm; }
+	replace Function of BoolEmitter is isCurveActive(){ return curveActiveEm; }
 
 	replace Function is chooseTouch(){ setTool(tool: DrawTool:TOUCH); }
 	replace Function is chooseSelect(){ setTool(tool: DrawTool:SELECT); }
+	replace Function is chooseManipulate(){ setTool(tool: DrawTool:MANIPULATE); }
 	replace Function is chooseCircle(){ setTool(tool: DrawTool:CIRCLE); }
 	replace Function is chooseRectangle(){ setTool(tool: DrawTool:RECTANGLE); }
+	replace Function is choosePolygon(){ setTool(tool: DrawTool:POLYGON); }
+	replace Function is chooseCurve(){ setTool(tool: DrawTool:CURVE); }
 
 	local Function is setTool(DrawTool is tool){
-		activeTool: tool;
+		activeToolVal: tool;
 		touchActiveEm:emit(value: tool == DrawTool:TOUCH);
 		selectActiveEm:emit(value: tool == DrawTool:SELECT);
+		manipulateActiveEm:emit(value: tool == DrawTool:MANIPULATE);
 		circleActiveEm:emit(value: tool == DrawTool:CIRCLE);
 		rectangleActiveEm:emit(value: tool == DrawTool:RECTANGLE);
+		polygonActiveEm:emit(value: tool == DrawTool:POLYGON);
+		curveActiveEm:emit(value: tool == DrawTool:CURVE);
 		drafting: false;
 		dragMode: 0;
+		curvingHandle: false;
 		bumpCanvasRev();
+	}
+
+	local Function of String is shapeKindLabel(ShapeKind is kind){
+		if { kind == ShapeKind:CIRCLE } then { return 'Circle'; }
+		if { kind == ShapeKind:POLYGON } then { return 'Polygon'; }
+		if { kind == ShapeKind:CURVE } then { return 'Curve'; }
+		return 'Rectangle';
 	}
 
 	## ICanvasCoordinator.
 	replace Function of IntEmitter is canvasRevision(){ return canvasRevEm; }
 	replace Function of Boolean is hasActiveDoc(){ return activeIdx >= 0 && activeIdx < docs:length(); }
+	replace Function of DrawTool is activeTool(){ return activeToolVal; }
 
 	replace Function of DrawDoc is currentDoc(){
 		if { activeIdx >= 0 && activeIdx < docs:length() } then {
@@ -480,13 +571,13 @@ is SpecDrawCoordinator{
 
 	replace Function is onPointerDown(Int is docX, Int is docY){
 		if { !hasActiveDoc() } then { return; }
-		if { activeTool == DrawTool:TOUCH } then {
+		if { activeToolVal == DrawTool:TOUCH } then {
 			dragMode: 4;
 			return;
 		}
 		local DrawDoc is doc: currentDoc();
-		if { activeTool == DrawTool:RECTANGLE || activeTool == DrawTool:CIRCLE } then {
-			local ShapeKind is kind: if({ activeTool == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
+		if { activeToolVal == DrawTool:RECTANGLE || activeToolVal == DrawTool:CIRCLE } then {
+			local ShapeKind is kind: if({ activeToolVal == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
 			drafting: true;
 			dragMode: 1;
 			dragStartX: docX;
@@ -496,8 +587,56 @@ is SpecDrawCoordinator{
 			bumpCanvasRev();
 			return;
 		}
-		# Select tool: check resize handles on currently selected shape first
+		if { activeToolVal == DrawTool:POLYGON || activeToolVal == DrawTool:CURVE } then {
+			local ShapeKind is nk: if({ activeToolVal == DrawTool:POLYGON }, { ShapeKind:POLYGON }, { ShapeKind:CURVE });
+			if { !drafting || dragMode != 5 } then {
+				drafting: true;
+				dragMode: 5;
+				curvingHandle: activeToolVal == DrawTool:CURVE;
+				local Array of ShapeNode is initNodes: Array([
+					ShapeNode(x: docX, y: docY),
+					ShapeNode(x: docX, y: docY)
+				]);
+				draft: DrawShape(id: 0, kind: nk, closed: nk == ShapeKind:POLYGON, nodes: initNodes);
+				selectedId: -1;
+				statusTextEm:emit(value: 'Click points, Enter or click start to finish');
+				bumpCanvasRev();
+				return;
+			}
+			local Int is nCount: draft:nodes:length();
+			if { nCount >= 4 } then {
+				local ShapeNode is first: draft:nodes:get(index: 0);
+				if { nearPt(ax: docX, ay: docY, bx: first:x, by: first:y, tol: 10) } then {
+					draft:closed: true;
+					finishNodeDraft();
+					return;
+				}
+			}
+			if { nCount >= 1 } then {
+				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
+				tail:x: docX;
+				tail:y: docY;
+				tail:cx1: docX;
+				tail:cy1: docY;
+				tail:cx2: docX;
+				tail:cy2: docY;
+			}
+			draft:nodes:add(item: ShapeNode(x: docX, y: docY));
+			curvingHandle: activeToolVal == DrawTool:CURVE;
+			bumpCanvasRev();
+			return;
+		}
+		# Manipulate tool: check node / control / corner-radius handles on selected shape first
 		local DrawShape is sel: doc:findShapeById(shapeId: selectedId);
+		if { activeToolVal == DrawTool:MANIPULATE && sel:id > 0 } then {
+			if { hitTestManipulateHandle(shape: sel, px: docX, py: docY) } then {
+				dragMode: 6;
+				dragStartX: docX;
+				dragStartY: docY;
+				return;
+			}
+		}
+		# Select/Manipulate tool: check resize handles on currently selected shape
 		if { sel:id > 0 } then {
 			local Int is hIdx: hitTestHandle(shape: sel, px: docX, py: docY);
 			if { hIdx >= 0 } then {
@@ -521,6 +660,8 @@ is SpecDrawCoordinator{
 			dragMode: 2;
 			dragStartX: docX;
 			dragStartY: docY;
+			lastDragX: docX;
+			lastDragY: docY;
 			origX: hit:x;
 			origY: hit:y;
 			origW: hit:w;
@@ -540,6 +681,30 @@ is SpecDrawCoordinator{
 
 	replace Function is onPointerMove(Int is docX, Int is docY){
 		if { !hasActiveDoc() || dragMode == 0 } then { return; }
+		if { dragMode == 5 && drafting } then {
+			local Int is nCount: draft:nodes:length();
+			if { curvingHandle && nCount >= 2 } then {
+				local ShapeNode is anchor: draft:nodes:get(index: nCount - 2);
+				local Int is dx: docX - anchor:x;
+				local Int is dy: docY - anchor:y;
+				anchor:smooth: true;
+				anchor:cx2: docX;
+				anchor:cy2: docY;
+				anchor:cx1: anchor:x - dx;
+				anchor:cy1: anchor:y - dy;
+			}
+			if { nCount >= 1 } then {
+				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
+				tail:x: docX;
+				tail:y: docY;
+				tail:cx1: docX;
+				tail:cy1: docY;
+				tail:cx2: docX;
+				tail:cy2: docY;
+			}
+			bumpCanvasRev();
+			return;
+		}
 		if { dragMode == 1 && drafting } then {
 			local Int is rx: if({ docX < dragStartX }, { docX }, { dragStartX });
 			local Int is ry: if({ docY < dragStartY }, { docY }, { dragStartY });
@@ -555,11 +720,18 @@ is SpecDrawCoordinator{
 		local DrawDoc is doc: currentDoc();
 		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
 		if { s:id <= 0 } then { return; }
+		if { dragMode == 6 } then {
+			applyManipulateDrag(shape: s, docX: docX, docY: docY);
+			doc:dirty: true;
+			bumpCanvasRev();
+			return;
+		}
 		local Int is dx: docX - dragStartX;
 		local Int is dy: docY - dragStartY;
 		if { dragMode == 2 } then {
-			s:x: origX + dx;
-			s:y: origY + dy;
+			s:moveBy(dx: docX - lastDragX, dy: docY - lastDragY);
+			lastDragX: docX;
+			lastDragY: docY;
 			doc:dirty: true;
 			statusTextEm:emit(value: "Move #{{s:id}} ({{s:x}}, {{s:y}})");
 			bumpCanvasRev();
@@ -577,6 +749,11 @@ is SpecDrawCoordinator{
 		if { !hasActiveDoc() } then {
 			dragMode: 0;
 			drafting: false;
+			curvingHandle: false;
+			return;
+		}
+		if { dragMode == 5 && drafting } then {
+			curvingHandle: false;
 			return;
 		}
 		if { dragMode == 1 && drafting } then {
@@ -597,7 +774,7 @@ is SpecDrawCoordinator{
 			}
 			return;
 		}
-		if { dragMode == 2 || dragMode == 3 } then {
+		if { dragMode == 2 || dragMode == 3 || dragMode == 6 } then {
 			dragMode: 0;
 			syncDocumentEmitters();
 			return;
@@ -605,6 +782,109 @@ is SpecDrawCoordinator{
 		if { dragMode == 4 } then {
 			dragMode: 0;
 		}
+	}
+
+	replace Function is finishNodeDraft(){
+		if { !hasActiveDoc() || !drafting || dragMode != 5 } then { return; }
+		if { draft:nodes:length() >= 2 } then {
+			draft:nodes:removeAt(index: draft:nodes:length() - 1);
+		}
+		local Int is minPts: if({ draft:kind == ShapeKind:POLYGON }, { 3 }, { 2 });
+		drafting: false;
+		dragMode: 0;
+		curvingHandle: false;
+		if { draft:nodes:length() < minPts } then {
+			bumpCanvasRev();
+			return;
+		}
+		local DrawDoc is doc: currentDoc();
+		local Int is sid: doc:addNodeShape(kind: draft:kind, nodes: draft:nodes, closed: draft:closed);
+		selectedId: sid;
+		pagePropSelected: false;
+		statusTextEm:emit(value: "Created {{shapeKindLabel(kind: draft:kind)}} #{{sid}}");
+		syncDocumentEmitters();
+	}
+
+	replace Function is cancelNodeDraft(){
+		if { !drafting } then { return; }
+		drafting: false;
+		dragMode: 0;
+		curvingHandle: false;
+		bumpCanvasRev();
+	}
+
+	local Function of Boolean is nearPt(Int is ax, Int is ay, Int is bx, Int is by, Int is tol){
+		local Int is dx: if({ ax > bx }, { ax - bx }, { bx - ax });
+		local Int is dy: if({ ay > by }, { ay - by }, { by - ay });
+		return dx <= tol && dy <= tol;
+	}
+
+	local Function of Boolean is hitTestManipulateHandle(DrawShape is shape, Int is px, Int is py){
+		if { shape:kind == ShapeKind:RECTANGLE } then {
+			if { nearPt(ax: px, ay: py, bx: shape:x + shape:cornerRadius, by: shape:y + shape:cornerRadius, tol: 8) } then {
+				editNodeIdx: -1;
+				editHandlePart: 3;
+				return true;
+			}
+			return false;
+		}
+		if { shape:kind == ShapeKind:POLYGON || shape:kind == ShapeKind:CURVE } then {
+			local Int is i: 0;
+			while { i < shape:nodes:length() } {
+				local ShapeNode is nd: shape:nodes:get(index: i);
+				if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
+					if { nearPt(ax: px, ay: py, bx: nd:cx1, by: nd:cy1, tol: 7) } then {
+						editNodeIdx: i;
+						editHandlePart: 1;
+						return true;
+					}
+					if { nearPt(ax: px, ay: py, bx: nd:cx2, by: nd:cy2, tol: 7) } then {
+						editNodeIdx: i;
+						editHandlePart: 2;
+						return true;
+					}
+				}
+				if { nearPt(ax: px, ay: py, bx: nd:x, by: nd:y, tol: 8) } then {
+					editNodeIdx: i;
+					editHandlePart: 0;
+					return true;
+				}
+				i: i + 1;
+			}
+		}
+		return false;
+	}
+
+	local Function is applyManipulateDrag(DrawShape is shape, Int is docX, Int is docY){
+		if { editHandlePart == 3 && shape:kind == ShapeKind:RECTANGLE } then {
+			local Int is rx: docX - shape:x;
+			local Int is ry: docY - shape:y;
+			local Int is nextR: if({ rx < ry }, { rx }, { ry });
+			local Int is maxR: if({ shape:w < shape:h }, { shape:w / 2 }, { shape:h / 2 });
+			if { nextR < 0 } then { nextR: 0; }
+			if { nextR > maxR } then { nextR: maxR; }
+			shape:cornerRadius: nextR;
+			shapeCornerRadiusEm:emit(value: nextR as Float);
+			statusTextEm:emit(value: "Shape #{{shape:id}} corner radius: {{nextR}}");
+			return;
+		}
+		if { editNodeIdx < 0 || editNodeIdx >= shape:nodes:length() } then { return; }
+		local ShapeNode is nd: shape:nodes:get(index: editNodeIdx);
+		if { editHandlePart == 0 } then {
+			nd:moveBy(dx: docX - nd:x, dy: docY - nd:y);
+		} else {
+			if { editHandlePart == 1 } then {
+				nd:cx1: docX;
+				nd:cy1: docY;
+				nd:smooth: true;
+			} else {
+				nd:cx2: docX;
+				nd:cy2: docY;
+				nd:smooth: true;
+			}
+		}
+		shape:recomputeBoundsFromNodes();
+		statusTextEm:emit(value: "Edited node {{editNodeIdx}} of #{{shape:id}}");
 	}
 
 	replace Function is deleteSelected(){
@@ -854,9 +1134,23 @@ is SpecDrawCoordinator{
 			pageUnitIdxEm:emit(value: if({ active:unit == DocUnit:POINTS }, { 1 }, { 0 }));
 			pageBgColorEm:emit(value: active:backgroundColor);
 			if { showShape } then {
+				local Int is fkIdx: 0;
+				if { selShape:fillKind == FillKind:LINEAR_GRADIENT } then { fkIdx: 1; }
+				if { selShape:fillKind == FillKind:RADIAL_GRADIENT } then { fkIdx: 2; }
+				rectCornerVisibleEm:emit(value: selShape:kind == ShapeKind:RECTANGLE);
+				gradPropVisibleEm:emit(value: selShape:fillKind != FillKind:SOLID);
+				linearGradVisibleEm:emit(value: selShape:fillKind == FillKind:LINEAR_GRADIENT);
 				shapeBorderWidthEm:emit(value: selShape:strokeWidth as Float);
+				shapeCornerRadiusEm:emit(value: selShape:cornerRadius as Float);
+				shapeFillKindIdxEm:emit(value: fkIdx);
 				shapeBorderColorEm:emit(value: selShape:strokeColor);
 				shapeFillColorEm:emit(value: selShape:fillColor);
+				shapeFillColor2Em:emit(value: selShape:fillColor2);
+				shapeGradAngleEm:emit(value: selShape:gradAngleDeg);
+			} else {
+				rectCornerVisibleEm:emit(value: false);
+				gradPropVisibleEm:emit(value: false);
+				linearGradVisibleEm:emit(value: false);
 			}
 		}
 	}

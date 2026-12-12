@@ -7,7 +7,7 @@ Class is PropertiesView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', IntEmitter],
+		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
 		['base', 'stitch', [DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
 		['specdraw', 'util', SpecDrawStrings],
@@ -113,11 +113,69 @@ Class is PropertiesView{
 										onDrop: coord:dropShapeBorderColor,
 										tooltip: 'Drop a palette swatch to set border color'
 									),
+									Row(
+										gapPt: 6.0,
+										visible: coord:isRectCornerVisible(),
+										flexFlags: Array([false, true]),
+										children: Array([
+											Label(text: SpecDrawStrings:PROP_CORNER_RADIUS),
+											NumberInput(
+												value: coord:shapeCornerRadius(),
+												minVal: 0.0,
+												maxVal: 512.0,
+												step: 2.0,
+												decimals: 0,
+												minWidthPt: 90.0,
+												onChange: coord:setShapeCornerRadius
+											)
+										])
+									),
+									Row(
+										gapPt: 6.0,
+										flexFlags: Array([false, true]),
+										children: Array([
+											Label(text: SpecDrawStrings:PROP_FILL_MODE),
+											SelectDropdown(
+												options: Array([
+													SpecDrawStrings:FILL_SOLID,
+													SpecDrawStrings:FILL_LINEAR,
+													SpecDrawStrings:FILL_RADIAL
+												]),
+												selectedIndex: coord:shapeFillKindIndex(),
+												compact: true,
+												onSelect: coord:setShapeFillKindIndex
+											)
+										])
+									),
 									buildColorDropRow(
 										label: SpecDrawStrings:PROP_FILL_COLOR,
 										color: coord:shapeFillColor(),
 										onDrop: coord:dropShapeFillColor,
 										tooltip: 'Drop a palette swatch to set fill color'
+									),
+									buildColorDropRow(
+										label: SpecDrawStrings:PROP_FILL_COLOR2,
+										color: coord:shapeFillColor2(),
+										onDrop: coord:dropShapeFillColor2,
+										tooltip: 'Drop a palette swatch to set gradient end color',
+										visible: coord:isGradientVisible()
+									),
+									Row(
+										gapPt: 6.0,
+										visible: coord:isLinearGradVisible(),
+										flexFlags: Array([false, true]),
+										children: Array([
+											Label(text: SpecDrawStrings:PROP_GRAD_ANGLE),
+											NumberInput(
+												value: coord:shapeGradAngle(),
+												minVal: -360.0,
+												maxVal: 360.0,
+												step: 15.0,
+												decimals: 0,
+												minWidthPt: 90.0,
+												onChange: coord:setShapeGradAngle
+											)
+										])
 									)
 								])
 							)
@@ -132,10 +190,12 @@ Class is PropertiesView{
 		String is label,
 		IntEmitter is color,
 		Function(String) is onDrop,
-		String is tooltip
+		String is tooltip,
+		BoolEmitter is visible: (initial: true)
 	){
 		return Row(
 			gapPt: 8.0,
+			visible: visible,
 			flexFlags: Array([false, true]),
 			children: Array([
 				Label(text: label),

@@ -174,6 +174,62 @@ Class is LoomCurve{
 		}
 	}
 
+	## Fills an axis-aligned ellipse centered at ([cx], [cy]) with radii ([rx], [ry]) by sampling [sampleColor(px, py) -> Int].
+	held Function is fillEllipseSampled(
+		FiberTarget is target,
+		Int is cx, Int is cy, Int is rx, Int is ry,
+		Function of Int is sampleColor
+	){
+		if { !target:isValid() || rx <= 0 || ry <= 0 } then { return; }
+		local Int is x0: cx - rx - 1;
+		local Int is y0: cy - ry - 1;
+		local Int is x1: cx + rx + 2;
+		local Int is y1: cy + ry + 2;
+		if { x0 < target:minX() } then { x0: target:minX(); }
+		if { y0 < target:minY() } then { y0: target:minY(); }
+		if { x1 > target:maxX() } then { x1: target:maxX(); }
+		if { y1 > target:maxY() } then { y1: target:maxY(); }
+		if { x1 <= x0 || y1 <= y0 } then { return; }
+
+		local Float is fcx: (cx as Float) + 0.5;
+		local Float is fcy: (cy as Float) + 0.5;
+		local Float is rxf: rx as Float;
+		local Float is ryf: ry as Float;
+		local Int is pixelsPtr: target:pixelsPtr;
+		local Int is bw: target:width;
+
+		local Int is py: y0;
+		while { py < y1 } {
+			local Float is pcy: (py as Float) + 0.5;
+			local Int is rowOff: py * bw * 4;
+			local Int is px: x0;
+			while { px < x1 } {
+				local Float is sd: LoomCurve:ellipseSdf(pcx: (px as Float) + 0.5, pcy: pcy, fcx: fcx, fcy: fcy, rxf: rxf, ryf: ryf);
+				if { sd < 0.5 } then {
+					local Float is cov: 0.5 - sd;
+					if { cov > 1.0 } then { cov: 1.0; }
+					local Int is col: sampleColor(px, py);
+					local Int is baseA: (col >> 24) & 255;
+					local Int is a: ((baseA as Float) * cov + 0.5) as Int;
+					if { a > 0 } then {
+						local Int is off: rowOff + px * 4;
+						if { a >= 255 } then {
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: col);
+						} else {
+							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+							Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(
+								dst: dst, srcA: a,
+								srcR: (col >> 16) & 255, srcG: (col >> 8) & 255, srcB: col & 255
+							));
+						}
+					}
+				}
+				px: px + 1;
+			}
+			py: py + 1;
+		}
+	}
+
 	## Strokes an axis-aligned ellipse centered at ([cx], [cy]) with radii ([rx], [ry]) at [quality].
 	held Function is strokeEllipse(
 		FiberTarget is target, Int is cx, Int is cy, Int is rx, Int is ry, Int is color, Float is thickness: 1.0,

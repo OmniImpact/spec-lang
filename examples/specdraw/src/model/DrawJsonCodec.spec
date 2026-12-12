@@ -9,7 +9,7 @@ Class is DrawJsonCodec{
 		['base', 'core', SpecError],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
-		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, ShapeKind]]
+		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, FillKind, ShapeKind, ShapeNode]]
 	];
 
 	## Encodes [doc] into formatted JSON text.
@@ -30,15 +30,34 @@ Class is DrawJsonCodec{
 			local Array of Any is shapesArr: Array();
 			layer:shapes:each(action: local Function(DrawShape is s){
 				local Map of Any is sMap: Map();
-				local String is kindStr: if({ s:kind == ShapeKind:CIRCLE }, { 'circle' }, { 'rectangle' });
-				sMap:set(key: 'kind', value: kindStr);
+				sMap:set(key: 'kind', value: encodeKind(kind: s:kind));
 				sMap:set(key: 'x', value: JsonNumber(rawText: "{{s:x}}", isFloating: false));
 				sMap:set(key: 'y', value: JsonNumber(rawText: "{{s:y}}", isFloating: false));
 				sMap:set(key: 'w', value: JsonNumber(rawText: "{{s:w}}", isFloating: false));
 				sMap:set(key: 'h', value: JsonNumber(rawText: "{{s:h}}", isFloating: false));
+				sMap:set(key: 'cornerRadius', value: JsonNumber(rawText: "{{s:cornerRadius}}", isFloating: false));
+				sMap:set(key: 'fillKind', value: encodeFillKind(fk: s:fillKind));
 				sMap:set(key: 'fillColor', value: JsonNumber(rawText: "{{s:fillColor}}", isFloating: false));
+				sMap:set(key: 'fillColor2', value: JsonNumber(rawText: "{{s:fillColor2}}", isFloating: false));
+				sMap:set(key: 'gradAngleDeg', value: JsonNumber(rawText: "{{s:gradAngleDeg}}", isFloating: true));
 				sMap:set(key: 'strokeColor', value: JsonNumber(rawText: "{{s:strokeColor}}", isFloating: false));
 				sMap:set(key: 'strokeWidth', value: JsonNumber(rawText: "{{s:strokeWidth}}", isFloating: false));
+				sMap:set(key: 'closed', value: JsonBool(value: s:closed));
+				if { s:nodes:length() > 0 } then {
+					local Array of Any is nodesArr: Array();
+					s:nodes:each(action: local Function(ShapeNode is nd){
+						local Map of Any is nMap: Map();
+						nMap:set(key: 'x', value: JsonNumber(rawText: "{{nd:x}}", isFloating: false));
+						nMap:set(key: 'y', value: JsonNumber(rawText: "{{nd:y}}", isFloating: false));
+						nMap:set(key: 'cx1', value: JsonNumber(rawText: "{{nd:cx1}}", isFloating: false));
+						nMap:set(key: 'cy1', value: JsonNumber(rawText: "{{nd:cy1}}", isFloating: false));
+						nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: false));
+						nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: false));
+						nMap:set(key: 'smooth', value: JsonBool(value: nd:smooth));
+						nodesArr:add(item: nMap);
+					});
+					sMap:set(key: 'nodes', value: nodesArr);
+				}
 				shapesArr:add(item: sMap);
 			});
 			lMap:set(key: 'shapes', value: shapesArr);
@@ -89,23 +108,77 @@ Class is DrawJsonCodec{
 		local Array of Any is shapesArr: lMap:get(key: 'shapes', default: Array()) as Array;
 		shapesArr:each(action: local Function(Any is sElem){
 			local Map of Any is sMap: sElem as Map;
-			local String is kStr: getString(obj: sMap, key: 'kind', default: 'rectangle');
-			local ShapeKind is k: if({ kStr == 'circle' }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
+			local ShapeKind is k: decodeKind(kindStr: getString(obj: sMap, key: 'kind', default: 'rectangle'));
+			local FillKind is fk: decodeFillKind(fkStr: getString(obj: sMap, key: 'fillKind', default: 'solid'));
+			local Array of ShapeNode is shapeNodes: decodeNodes(sMap: sMap);
 			local Int is sid: doc:nextShapeId;
 			doc:nextShapeId: doc:nextShapeId + 1;
-			layer:shapes:add(item: DrawShape(
+			local DrawShape is shape: (
 				id: sid,
 				kind: k,
 				x: getInt(obj: sMap, key: 'x', default: 0),
 				y: getInt(obj: sMap, key: 'y', default: 0),
 				w: getInt(obj: sMap, key: 'w', default: 40),
 				h: getInt(obj: sMap, key: 'h', default: 40),
+				cornerRadius: getInt(obj: sMap, key: 'cornerRadius', default: 0),
+				fillKind: fk,
 				fillColor: getInt(obj: sMap, key: 'fillColor', default: 0xFF4C8BF5),
+				fillColor2: getInt(obj: sMap, key: 'fillColor2', default: 0xFF1E3A8A),
+				gradAngleDeg: getFloat(obj: sMap, key: 'gradAngleDeg', default: 0.0),
 				strokeColor: getInt(obj: sMap, key: 'strokeColor', default: 0xFF1B3A70),
-				strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2)
-			));
+				strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2),
+				closed: getBool(obj: sMap, key: 'closed', default: true),
+				nodes: shapeNodes
+			);
+			if { shapeNodes:length() > 0 } then { shape:recomputeBoundsFromNodes(); }
+			layer:shapes:add(item: shape);
 		});
 		return layer;
+	}
+
+	local Function of String is encodeKind(ShapeKind is kind){
+		if { kind == ShapeKind:CIRCLE } then { return 'circle'; }
+		if { kind == ShapeKind:POLYGON } then { return 'polygon'; }
+		if { kind == ShapeKind:CURVE } then { return 'curve'; }
+		return 'rectangle';
+	}
+
+	local Function of ShapeKind is decodeKind(String is kindStr){
+		if { kindStr == 'circle' } then { return ShapeKind:CIRCLE; }
+		if { kindStr == 'polygon' } then { return ShapeKind:POLYGON; }
+		if { kindStr == 'curve' } then { return ShapeKind:CURVE; }
+		return ShapeKind:RECTANGLE;
+	}
+
+	local Function of String is encodeFillKind(FillKind is fk){
+		if { fk == FillKind:LINEAR_GRADIENT } then { return 'linear'; }
+		if { fk == FillKind:RADIAL_GRADIENT } then { return 'radial'; }
+		return 'solid';
+	}
+
+	local Function of FillKind is decodeFillKind(String is fkStr){
+		if { fkStr == 'linear' } then { return FillKind:LINEAR_GRADIENT; }
+		if { fkStr == 'radial' } then { return FillKind:RADIAL_GRADIENT; }
+		return FillKind:SOLID;
+	}
+
+	local Function of Array of ShapeNode is decodeNodes(Map of Any is sMap){
+		local Array of ShapeNode is out: Array();
+		if { !sMap:has(key: 'nodes') } then { return out; }
+		local Array of Any is arr: sMap:get(key: 'nodes', default: Array()) as Array;
+		arr:each(action: local Function(Any is nElem){
+			local Map of Any is nMap: nElem as Map;
+			out:add(item: ShapeNode(
+				x: getInt(obj: nMap, key: 'x', default: 0),
+				y: getInt(obj: nMap, key: 'y', default: 0),
+				cx1: getInt(obj: nMap, key: 'cx1', default: 0),
+				cy1: getInt(obj: nMap, key: 'cy1', default: 0),
+				cx2: getInt(obj: nMap, key: 'cx2', default: 0),
+				cy2: getInt(obj: nMap, key: 'cy2', default: 0),
+				smooth: getBool(obj: nMap, key: 'smooth', default: false)
+			));
+		});
+		return out;
 	}
 
 	## Encodes recent file paths into JSON text.

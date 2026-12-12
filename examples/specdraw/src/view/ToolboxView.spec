@@ -36,6 +36,12 @@ Class is ToolboxView{
 							onClick: coord:chooseSelect
 						),
 						Button(
+							label: SpecDrawStrings:TOOL_MANIPULATE,
+							selected: coord:isManipulateActive(),
+							expand: true,
+							onClick: coord:chooseManipulate
+						),
+						Button(
 							label: SpecDrawStrings:TOOL_CIRCLE,
 							selected: coord:isCircleActive(),
 							expand: true,
@@ -46,6 +52,18 @@ Class is ToolboxView{
 							selected: coord:isRectangleActive(),
 							expand: true,
 							onClick: coord:chooseRectangle
+						),
+						Button(
+							label: SpecDrawStrings:TOOL_POLYGON,
+							selected: coord:isPolygonActive(),
+							expand: true,
+							onClick: coord:choosePolygon
+						),
+						Button(
+							label: SpecDrawStrings:TOOL_CURVE,
+							selected: coord:isCurveActive(),
+							expand: true,
+							onClick: coord:chooseCurve
 						)
 					])
 				)

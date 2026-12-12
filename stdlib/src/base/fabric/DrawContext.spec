@@ -691,13 +691,19 @@ Class is DrawContext{
 			fillRoundRect(x: x, y: y, w: w, h: h, radius: radius, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
 			return;
 		}
+		local Int is sx: txX(x: x);
+		local Int is sy: txY(y: y);
+		local Int is sw: txW(w: w);
+		local Int is sh: txH(h: h);
+		local Int is sr: txW(w: radius);
+		if { sw <= 0 || sh <= 0 } then { return; }
 		local Int is pixelsPtr: canvas:pixelsAddr();
 		if { pixelsPtr == 0 } then { return; }
 		local Int is strideW: canvas:width;
-		local Int is cX0: if({ x < 0 }, { 0 }, { x });
-		local Int is cY0: if({ y < 0 }, { 0 }, { y });
-		local Int is cX1: if({ x + w > strideW }, { strideW }, { x + w });
-		local Int is cY1: if({ y + h > canvas:height }, { canvas:height }, { y + h });
+		local Int is cX0: if({ sx < 0 }, { 0 }, { sx });
+		local Int is cY0: if({ sy < 0 }, { 0 }, { sy });
+		local Int is cX1: if({ sx + sw > strideW }, { strideW }, { sx + sw });
+		local Int is cY1: if({ sy + sh > canvas:height }, { canvas:height }, { sy + sh });
 		if { hasClip } then {
 			if { cX0 < clipX } then { cX0: clipX; }
 			if { cY0 < clipY } then { cY0: clipY; }
@@ -705,8 +711,8 @@ Class is DrawContext{
 			if { cY1 > clipY + clipH } then { cY1: clipY + clipH; }
 		}
 		if { cX1 <= cX0 || cY1 <= cY0 } then { return; }
-		local Int is maxR: if({ w < h }, { w / 2 }, { h / 2 });
-		local Int is r: if({ radius > maxR }, { maxR }, { if({ radius < 0 }, { 0 }, { radius }) });
+		local Int is maxR: if({ sw < sh }, { sw / 2 }, { sh / 2 });
+		local Int is r: if({ sr > maxR }, { maxR }, { if({ sr < 0 }, { 0 }, { sr }) });
 
 		local Int is spanH: cY1 - cY0;
 		local Int is area: (cX1 - cX0) * spanH;
@@ -734,7 +740,7 @@ Class is DrawContext{
 				cy: cy + 1;
 			}
 			if { area >= 16384 && spanH >= 16 } then {
-				local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
+				local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: sw, height: spanH, chunks: 4);
 				ThreadScope:open(
 					onError: local Function of Boolean(SpecError is _err){ return false; },
 					body: local Function(ThreadScope is scope){
@@ -746,7 +752,7 @@ Class is DrawContext{
 								wCtx:blitChunkRows(
 									pixelsPtr: strip:pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX,
 									minChunkY: minChunkY, gridW: gridW, strideW: strip:strideW,
-									x: x, y: y, w: w, h: h, yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd,
+									x: sx, y: sy, w: sw, h: sh, yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd,
 									cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY
 								);
 							});
@@ -761,7 +767,7 @@ Class is DrawContext{
 			blitChunkRows(
 				pixelsPtr: pixelsPtr, chunkGridPtr: chunkGridPtr, minChunkX: minChunkX,
 				minChunkY: minChunkY, gridW: gridW, strideW: strideW,
-				x: x, y: y, w: w, h: h, yStart: cY0, yEnd: cY1,
+				x: sx, y: sy, w: sw, h: sh, yStart: cY0, yEnd: cY1,
 				cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, offX: offX, offY: offY
 			);
 			releasePatternChunks(chunkGridPtr: chunkGridPtr, count: gridCount);
@@ -770,7 +776,7 @@ Class is DrawContext{
 		}
 		if { area >= 16384 && spanH >= 16 } then {
 			local <<FillStyle>> is roFill: fill;
-			local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: w, height: spanH, chunks: 4);
+			local Array of RowSlice is strips: RowSlice:split(pixelsPtr: pixelsPtr, strideW: strideW, width: sw, height: spanH, chunks: 4);
 			ThreadScope:open(
 				onError: local Function of Boolean(SpecError is _err){ return false; },
 				body: local Function(ThreadScope is scope){
@@ -779,7 +785,7 @@ Class is DrawContext{
 						local RowSlice is strip: strips:get(index: si);
 						scope:spawn(task: local Function(){
 							roFill:renderRows(
-								pixelsPtr: strip:pixelsPtr, strideW: strip:strideW, x: x, y: y, w: w, h: h,
+								pixelsPtr: strip:pixelsPtr, strideW: strip:strideW, x: sx, y: sy, w: sw, h: sh,
 								yStart: cY0 + strip:yStart, yEnd: cY0 + strip:yEnd,
 								cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r
 							);
@@ -791,7 +797,7 @@ Class is DrawContext{
 			return;
 		}
 		fillStyledRows(
-			pixelsPtr: pixelsPtr, strideW: strideW, x: x, y: y, w: w, h: h,
+			pixelsPtr: pixelsPtr, strideW: strideW, x: sx, y: sy, w: sw, h: sh,
 			yStart: cY0, yEnd: cY1, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, r: r, fill: fill
 		);
 	}
@@ -1452,6 +1458,66 @@ Class is DrawContext{
 			i: i + 1;
 		}
 		LoomPolygon:fillPolygon(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color));
+	}
+
+	## Fills an axis-aligned ellipse using a [FillStyle].
+	Function is fillEllipseStyled(Int is cx, Int is cy, Int is rx, Int is ry, FillStyle is fill){
+		if { fill:isSolid() } then {
+			fillEllipse(cx: cx, cy: cy, rx: rx, ry: ry, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
+			return;
+		}
+		local Int is scx: txX(x: cx);
+		local Int is scy: txY(y: cy);
+		local Int is srx: txW(w: rx);
+		local Int is sry: txH(h: ry);
+		if { srx <= 0 || sry <= 0 } then { return; }
+		local Int is bx: scx - srx;
+		local Int is by: scy - sry;
+		local Int is bw: srx * 2;
+		local Int is bh: sry * 2;
+		LoomCurve:fillEllipseSampled(
+			target: fiberTarget(), cx: scx, cy: scy, rx: srx, ry: sry,
+			sampleColor: local Function of Int(Int is px, Int is py){
+				return txColor(color: fill:sampleAtPx(lx: px - bx, ly: py - by, w: bw, h: bh):toArgb());
+			}
+		);
+	}
+
+	## Fills a closed polygon defined by ([xs], [ys]) using a [FillStyle].
+	Function is fillPolygonStyled(Array of Int is xs, Array of Int is ys, FillStyle is fill){
+		if { fill:isSolid() } then {
+			fillPolygon(xs: xs, ys: ys, color: fill:applyEffects(c: fill:baseColorA()):toArgb());
+			return;
+		}
+		local Int is n: xs:length();
+		if { n < 3 || ys:length() < 3 } then { return; }
+		local Array of Int is txs: Array();
+		local Array of Int is tys: Array();
+		local Int is minX: txX(x: xs:get(index: 0));
+		local Int is maxX: minX;
+		local Int is minY: txY(y: ys:get(index: 0));
+		local Int is maxY: minY;
+		local Int is i: 0;
+		while { i < n } {
+			local Int is tx: txX(x: xs:get(index: i));
+			local Int is ty: txY(y: ys:get(index: i));
+			txs:add(item: tx);
+			tys:add(item: ty);
+			if { tx < minX } then { minX: tx; }
+			if { tx > maxX } then { maxX: tx; }
+			if { ty < minY } then { minY: ty; }
+			if { ty > maxY } then { maxY: ty; }
+			i: i + 1;
+		}
+		local Int is bw: maxX - minX + 1;
+		local Int is bh: maxY - minY + 1;
+		if { bw <= 0 || bh <= 0 } then { return; }
+		LoomPolygon:fillPolygonSampled(
+			target: fiberTarget(), xs: txs, ys: tys,
+			sampleColor: local Function of Int(Int is px, Int is py){
+				return txColor(color: fill:sampleAtPx(lx: px - minX, ly: py - minY, w: bw, h: bh):toArgb());
+			}
+		);
 	}
 
 	## Draws a closed polygon outline defined by ([xs], [ys]).

@@ -6,5 +6,7 @@ Enum is ShapeKind{
 	replace [String] is namespace: ['specdraw', 'model'];
 
 	RECTANGLE,
-	CIRCLE
+	CIRCLE,
+	POLYGON,
+	CURVE
 }

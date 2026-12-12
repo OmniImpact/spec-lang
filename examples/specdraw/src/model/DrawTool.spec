@@ -7,6 +7,9 @@ Enum is DrawTool{
 
 	TOUCH,
 	SELECT,
+	MANIPULATE,
 	RECTANGLE,
-	CIRCLE
+	CIRCLE,
+	POLYGON,
+	CURVE
 }

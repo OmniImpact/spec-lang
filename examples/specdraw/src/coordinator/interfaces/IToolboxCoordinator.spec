@@ -15,11 +15,20 @@ Interface is IToolboxCoordinator{
 	## Whether the Select tool is active.
 	Function of BoolEmitter is isSelectActive();
 
+	## Whether the Manipulate (node editing) tool is active.
+	Function of BoolEmitter is isManipulateActive();
+
 	## Whether the Circle tool is active.
 	Function of BoolEmitter is isCircleActive();
 
 	## Whether the Rectangle tool is active.
 	Function of BoolEmitter is isRectangleActive();
+
+	## Whether the Polygon tool is active.
+	Function of BoolEmitter is isPolygonActive();
+
+	## Whether the Curve tool is active.
+	Function of BoolEmitter is isCurveActive();
 
 	## Activates the Touch (pan/zoom) tool.
 	Function is chooseTouch();
@@ -27,9 +36,18 @@ Interface is IToolboxCoordinator{
 	## Activates the Select tool.
 	Function is chooseSelect();
 
+	## Activates the Manipulate (node editing) tool.
+	Function is chooseManipulate();
+
 	## Activates the Circle drawing tool.
 	Function is chooseCircle();
 
 	## Activates the Rectangle drawing tool.
 	Function is chooseRectangle();
+
+	## Activates the Polygon drawing tool.
+	Function is choosePolygon();
+
+	## Activates the Curve drawing tool.
+	Function is chooseCurve();
 }
