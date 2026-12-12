@@ -19,6 +19,7 @@ Class of Node is Slider{
 	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:SLIDER; }
 	Float is value: 50.0;
 	Float is step: 0.0;
+	Float is widthPt: 0.0;
 	Boolean is hovered: false;
 	Boolean is dragging: false;
 	Boolean is focused: false;
@@ -30,11 +31,13 @@ Class of Node is Slider{
 		Float is maxVal: 100.0,
 		Float is value: 50.0,
 		Float is step: 0.0,
+		Float is widthPt: 0.0,
 		Function is onChange: local Function(Float is next){}
 	){
 		:minVal: minVal;
 		:maxVal: maxVal;
 		:step: step;
+		:widthPt: widthPt;
 		:onChange: onChange;
 		setValue(next: value);
 	}
@@ -71,7 +74,8 @@ Class of Node is Slider{
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { px(pt: (activeTheme:sizes:baseTextPt * 14.0) * uiSf) });
+		local Int is prefW: px(pt: (if({ widthPt > 0.0 }, { widthPt }, { activeTheme:sizes:baseTextPt * 14.0 })) * uiSf);
+		local Int is w: if({ widthPt > 0.0 }, { prefW }, { if({ c:isBoundedW() }, { c:maxW }, { prefW }) });
 		local Int is h: px(pt: (activeTheme:sizes:baseTextPt + activeTheme:sizes:compactControlPaddingPt * 2.0) * uiSf);
 		if { h < 12 } then { h: 12; }
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));

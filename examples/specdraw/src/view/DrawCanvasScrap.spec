@@ -8,9 +8,9 @@ Class of CanvasView is DrawCanvasScrap{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
-		['base', 'suit', KeyCode],
+		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'wardrobe', 'canvas', [
-			CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
+			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
 		]],
 		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, ShapeKind]],
 		['specdraw', 'util', SpecDrawConsts],
@@ -18,6 +18,11 @@ Class of CanvasView is DrawCanvasScrap{
 	];
 
 	ICanvasCoordinator is coord;
+	local CanvasBackground is docBg: (
+		fillColor: SpecDrawConsts:COLOR_CANVAS_BG,
+		borderColor: SpecDrawConsts:COLOR_CANVAS_BORDER,
+		borderThickness: 1
+	);
 
 	merge Function is init(ICanvasCoordinator is coord){
 		:coord: coord;
@@ -63,23 +68,43 @@ Class of CanvasView is DrawCanvasScrap{
 		(
 			docWidth: SpecDrawConsts:DEFAULT_DOC_WIDTH,
 			docHeight: SpecDrawConsts:DEFAULT_DOC_HEIGHT,
+			zoom: coord:zoomFactor(),
+			panX: coord:panX(),
+			panY: coord:panY(),
 			active: coord:hasActiveDoc(),
-			surroundColor: SpecDrawConsts:COLOR_CANVAS_SURROUND,
 			padPx: SpecDrawConsts:CANVAS_PAD_PX,
+			background: docBg,
 			layers: layerList,
 			overlays: overlayList,
 			revision: coord:canvasRevision(),
-			onBeforePaint: syncCanvasState
+			onBeforePaint: syncCanvasState,
+			onViewportResize: coord:setViewportSize,
+			onPanDelta: coord:onPanDelta,
+			onScroll: local Function of Boolean (Int is axis, Int is delta, Boolean is _precise){
+				if { axis == 0 && isCtrlHeld() } then {
+					coord:onCtrlScroll(delta: delta);
+					return true;
+				}
+				return false;
+			}
 		);
+	}
+
+	local Function of Boolean is isCtrlHeld(){
+		return KeyMod:hasCtrl(mods: KeyMod:shared:currentMods);
 	}
 
 	local Function is syncCanvasState(){
 		local Boolean is hasDoc: coord:hasActiveDoc();
 		active: hasDoc;
+		zoom: coord:zoomFactor();
+		panX: coord:panX();
+		panY: coord:panY();
 		if { hasDoc } then {
 			local DrawDoc is doc: coord:currentDoc();
 			docWidth: doc:width;
 			docHeight: doc:height;
+			docBg:fillColor: doc:backgroundColor;
 		}
 	}
 

@@ -2,20 +2,21 @@
 #! Root CIMV coordinator for SpecDraw.
 
 ## Coordinates open documents, tabs, tools, canvas overlay, recent files, menus, and dialogs.
-Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator is SpecDrawCoordinator{
+Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator, IPropertiesCoordinator, IPaletteCoordinator is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', MenuEntry],
-		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, DrawTool, ShapeKind]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IDrawFileStore, IFileDialogCoordinator,
-			IRecentStore, ISpecDrawCoordinator, IToolboxCoordinator, IWelcomeCoordinator
+			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISpecDrawCoordinator,
+			IToolboxCoordinator, IWelcomeCoordinator
 		]]
 	];
 
@@ -43,10 +44,30 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	local TextEmitter is activeDocTitleEm: (initial: SpecDrawStrings:CANVAS_PLACEHOLDER_TITLE);
 	local TextEmitter is activeDocInfoEm: (initial: SpecDrawStrings:CANVAS_PLACEHOLDER_HINT);
 
+	local FloatEmitter is zoomMinEm: (initial: 22.0);
+	local FloatEmitter is zoomMaxEm: (initial: 220.0);
+	local FloatEmitter is zoomPercentEm: (initial: 100.0);
+	local Int is viewportW: 720;
+	local Int is viewportH: 560;
+
+	local Boolean is pagePropSelected: false;
+	local BoolEmitter is pagePropVisibleEm: (initial: false);
+	local BoolEmitter is propEmptyVisibleEm: (initial: true);
+	local FloatEmitter is pageWidthEm: (initial: 800.0);
+	local FloatEmitter is pageHeightEm: (initial: 600.0);
+	local IntEmitter is pageUnitIdxEm: (initial: 0);
+	local IntEmitter is pageBgColorEm: (initial: 0xFFFFFFFF);
+
+	local IntEmitter is paletteIdxEm: (initial: 0);
+	local Array of Int is basicPaletteColors: ColorPalette:basicColors();
+
 	local DrawTool is activeTool: DrawTool:SELECT;
+	local BoolEmitter is touchActiveEm: (initial: false);
 	local BoolEmitter is selectActiveEm: (initial: true);
 	local BoolEmitter is circleActiveEm: (initial: false);
 	local BoolEmitter is rectangleActiveEm: (initial: false);
+	local Int is panXVal: 0;
+	local Int is panYVal: 0;
 
 	local IntEmitter is canvasRevEm: (initial: 0);
 	local Int is selectedId: -1;
@@ -91,18 +112,158 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	replace Function of IFileDialogCoordinator is fileDialog(){ return fileDlg; }
 	replace Function of IToolboxCoordinator is toolbox(){ return :; }
 	replace Function of ICanvasCoordinator is canvas(){ return :; }
+	replace Function of IPropertiesCoordinator is properties(){ return :; }
+	replace Function of IPaletteCoordinator is palette(){ return :; }
+
+	replace Function of FloatEmitter is zoomMinPercent(){ return zoomMinEm; }
+	replace Function of FloatEmitter is zoomMaxPercent(){ return zoomMaxEm; }
+	replace Function of FloatEmitter is zoomPercent(){ return zoomPercentEm; }
+
+	replace Function is setZoomPercent(Float is percent){
+		local Float is minZ: zoomMinEm:current();
+		local Float is maxZ: zoomMaxEm:current();
+		local Float is clamped: percent;
+		if { clamped < minZ } then { clamped: minZ; }
+		if { clamped > maxZ } then { clamped: maxZ; }
+		local Int is rounded: (clamped + 0.5) as Int;
+		zoomPercentEm:emit(value: rounded as Float);
+		bumpCanvasRev();
+	}
+
+	replace Function is zoomToFit(){
+		panXVal: 0;
+		panYVal: 0;
+		recalcZoomBounds(snapToFit: true);
+		bumpCanvasRev();
+	}
+
+	replace Function is setViewportSize(Int is width, Int is height){
+		if { width <= 0 || height <= 0 } then { return; }
+		if { viewportW == width && viewportH == height } then { return; }
+		viewportW: width;
+		viewportH: height;
+		recalcZoomBounds(snapToFit: false);
+	}
+
+	local Function of Float is computeFitPercent(){
+		local Int is pad: SpecDrawConsts:CANVAS_PAD_PX * 2;
+		local Int is availW: if({ viewportW - pad > 64 }, { viewportW - pad }, { 64 });
+		local Int is availH: if({ viewportH - pad > 64 }, { viewportH - pad }, { 64 });
+		local Int is docW: if({ hasActiveDoc() }, { currentDoc():width }, { SpecDrawConsts:DEFAULT_DOC_WIDTH });
+		local Int is docH: if({ hasActiveDoc() }, { currentDoc():height }, { SpecDrawConsts:DEFAULT_DOC_HEIGHT });
+		if { docW < 1 } then { docW: 1; }
+		if { docH < 1 } then { docH: 1; }
+		local Float is fitW: ((availW as Float) / (docW as Float)) * 100.0;
+		local Float is fitH: ((availH as Float) / (docH as Float)) * 100.0;
+		local Float is fit: if({ fitW < fitH }, { fitW }, { fitH });
+		if { fit < 5.0 } then { fit: 5.0; }
+		return fit;
+	}
+
+	local Function is recalcZoomBounds(Boolean is snapToFit){
+		local Float is fit: computeFitPercent();
+		local Int is minInt: ((fit * 0.25) + 0.5) as Int;
+		if { minInt < 5 } then { minInt: 5; }
+		local Float is minZ: minInt as Float;
+		local Int is maxInt: ((fit + 2.0 * (fit - minZ)) + 0.5) as Int;
+		if { maxInt < minInt + 30 } then { maxInt: minInt + 30; }
+		local Float is maxZ: maxInt as Float;
+		zoomMinEm:emit(value: minZ);
+		zoomMaxEm:emit(value: maxZ);
+		if { snapToFit } then {
+			local Int is fitInt: (fit + 0.5) as Int;
+			zoomPercentEm:emit(value: fitInt as Float);
+			return;
+		}
+		local Float is cur: zoomPercentEm:current();
+		if { cur < minZ } then {
+			zoomPercentEm:emit(value: minZ);
+		} else if { cur > maxZ } then {
+			zoomPercentEm:emit(value: maxZ);
+		}
+	}
+
+	## IPropertiesCoordinator.
+	replace Function of BoolEmitter is isPageVisible(){ return pagePropVisibleEm; }
+	replace Function of BoolEmitter is isEmptyVisible(){ return propEmptyVisibleEm; }
+	replace Function of FloatEmitter is pageWidth(){ return pageWidthEm; }
+	replace Function of FloatEmitter is pageHeight(){ return pageHeightEm; }
+	replace Function of IntEmitter is pageUnitIndex(){ return pageUnitIdxEm; }
+	replace Function of IntEmitter is pageBackgroundColor(){ return pageBgColorEm; }
+
+	replace Function is setPageWidth(Float is width){
+		if { !hasActiveDoc() } then { return; }
+		local Int is nextW: (width + 0.5) as Int;
+		if { nextW < 1 } then { nextW: 1; }
+		if { nextW > 16384 } then { nextW: 16384; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:width == nextW } then { return; }
+		doc:width: nextW;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is setPageHeight(Float is height){
+		if { !hasActiveDoc() } then { return; }
+		local Int is nextH: (height + 0.5) as Int;
+		if { nextH < 1 } then { nextH: 1; }
+		if { nextH > 16384 } then { nextH: 16384; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:height == nextH } then { return; }
+		doc:height: nextH;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is setPageUnitIndex(Int is index){
+		if { !hasActiveDoc() } then { return; }
+		local DocUnit is nextU: if({ index == 1 }, { DocUnit:POINTS }, { DocUnit:PIXELS });
+		local DrawDoc is doc: currentDoc();
+		if { doc:unit == nextU } then { return; }
+		doc:unit: nextU;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is dropPageBackgroundColor(String is payload){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: doc:backgroundColor);
+		doc:backgroundColor: col;
+		doc:dirty: true;
+		statusTextEm:emit(value: 'Updated page background');
+		syncDocumentEmitters();
+	}
+
+	## IPaletteCoordinator.
+	replace Function of IntEmitter is selectedPaletteIndex(){ return paletteIdxEm; }
+
+	replace Function is selectPalette(Int is index){
+		paletteIdxEm:emit(value: index);
+	}
+
+	replace Function is editPalette(){
+		statusTextEm:emit(value: 'Palette Editor (coming soon)');
+	}
+
+	replace Function of Array of Int is activeColors(){
+		return basicPaletteColors;
+	}
 
 	## IToolboxCoordinator.
 	replace Function of BoolEmitter is isSelectActive(){ return selectActiveEm; }
+	replace Function of BoolEmitter is isTouchActive(){ return touchActiveEm; }
 	replace Function of BoolEmitter is isCircleActive(){ return circleActiveEm; }
 	replace Function of BoolEmitter is isRectangleActive(){ return rectangleActiveEm; }
 
+	replace Function is chooseTouch(){ setTool(tool: DrawTool:TOUCH); }
 	replace Function is chooseSelect(){ setTool(tool: DrawTool:SELECT); }
 	replace Function is chooseCircle(){ setTool(tool: DrawTool:CIRCLE); }
 	replace Function is chooseRectangle(){ setTool(tool: DrawTool:RECTANGLE); }
 
 	local Function is setTool(DrawTool is tool){
 		activeTool: tool;
+		touchActiveEm:emit(value: tool == DrawTool:TOUCH);
 		selectActiveEm:emit(value: tool == DrawTool:SELECT);
 		circleActiveEm:emit(value: tool == DrawTool:CIRCLE);
 		rectangleActiveEm:emit(value: tool == DrawTool:RECTANGLE);
@@ -122,12 +283,40 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		return DrawDoc();
 	}
 
+	replace Function of Float is zoomFactor(){
+		return zoomPercentEm:current() / 100.0;
+	}
+
+	replace Function of Int is panX(){ return panXVal; }
+	replace Function of Int is panY(){ return panYVal; }
+
+	replace Function of Boolean is onPanDelta(Int is dx, Int is dy){
+		if { dragMode != 4 } then { return false; }
+		panXVal: panXVal + dx;
+		panYVal: panYVal + dy;
+		bumpCanvasRev();
+		return true;
+	}
+
+	replace Function is onCtrlScroll(Int is delta){
+		if { delta == 0 } then { return; }
+		local Float is cur: zoomPercentEm:current();
+		local Float is step: if({ delta < 0 }, { cur * 0.1 }, { -(cur * 0.1) });
+		if { step > 0.0 && step < 2.0 } then { step: 2.0; }
+		if { step < 0.0 && step > -2.0 } then { step: -2.0; }
+		setZoomPercent(percent: cur + step);
+	}
+
 	replace Function of Int is selectedShapeId(){ return selectedId; }
 	replace Function of Boolean is hasDraftShape(){ return drafting; }
 	replace Function of DrawShape is draftShape(){ return draft; }
 
 	replace Function is onPointerDown(Int is docX, Int is docY){
 		if { !hasActiveDoc() } then { return; }
+		if { activeTool == DrawTool:TOUCH } then {
+			dragMode: 4;
+			return;
+		}
 		local DrawDoc is doc: currentDoc();
 		if { activeTool == DrawTool:RECTANGLE || activeTool == DrawTool:CIRCLE } then {
 			local ShapeKind is kind: if({ activeTool == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
@@ -238,6 +427,10 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		if { dragMode == 2 || dragMode == 3 } then {
 			dragMode: 0;
 			syncDocumentEmitters();
+			return;
+		}
+		if { dragMode == 4 } then {
+			dragMode: 0;
 		}
 	}
 
@@ -361,14 +554,19 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		local MenuEntry is viewMenu: (
 			label: SpecDrawStrings:MENU_VIEW,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_THEME_LIGHT, onSelect: setLightTheme),
-				MenuEntry(label: SpecDrawStrings:ITEM_THEME_DARK, onSelect: setDarkTheme)
+				MenuEntry(
+					label: SpecDrawStrings:ITEM_THEME,
+					children: Array([
+						MenuEntry(label: SpecDrawStrings:ITEM_THEME_LIGHT, onSelect: setLightTheme),
+						MenuEntry(label: SpecDrawStrings:ITEM_THEME_DARK, onSelect: setDarkTheme)
+					])
+				)
 			])
 		);
 		local MenuEntry is docMenu: (
 			label: SpecDrawStrings:MENU_DOCUMENT,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_PAGE, onSelect: placeholderPage)
+				MenuEntry(label: SpecDrawStrings:ITEM_PAGE, onSelect: openPageProperties)
 			])
 		);
 		local MenuEntry is helpMenu: (
@@ -402,8 +600,23 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		statusTextEm:emit(value: 'Paste (placeholder)');
 	}
 
-	local Function is placeholderPage(){
-		statusTextEm:emit(value: 'Page (placeholder)');
+	local Function is openPageProperties(){
+		pagePropSelected: true;
+		syncPropertiesEmitters();
+		statusTextEm:emit(value: 'Page properties');
+	}
+
+	local Function is syncPropertiesEmitters(){
+		local Boolean is showPage: pagePropSelected && hasActiveDoc();
+		pagePropVisibleEm:emit(value: showPage);
+		propEmptyVisibleEm:emit(value: !showPage);
+		if { hasActiveDoc() } then {
+			local DrawDoc is active: currentDoc();
+			pageWidthEm:emit(value: active:width as Float);
+			pageHeightEm:emit(value: active:height as Float);
+			pageUnitIdxEm:emit(value: if({ active:unit == DocUnit:POINTS }, { 1 }, { 0 }));
+			pageBgColorEm:emit(value: active:backgroundColor);
+		}
 	}
 
 	## Opens the Welcome dialog.
@@ -616,6 +829,8 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 			activeDocTitleEm:emit(value: SpecDrawStrings:CANVAS_PLACEHOLDER_TITLE);
 			activeDocInfoEm:emit(value: SpecDrawStrings:CANVAS_PLACEHOLDER_HINT);
 		}
+		syncPropertiesEmitters();
+		recalcZoomBounds(snapToFit: false);
 		bumpCanvasRev();
 	}
 }

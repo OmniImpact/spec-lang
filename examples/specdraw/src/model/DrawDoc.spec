@@ -7,30 +7,36 @@ Class is DrawDoc{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['specdraw', 'model', [DrawLayer, DrawShape, ShapeKind]]
+		['specdraw', 'model', [DocUnit, DrawLayer, DrawShape, ShapeKind]]
 	];
 
 	String is title: 'Untitled';
 	String is filePath: '';
 	Int is width: 800;
 	Int is height: 600;
+	DocUnit is unit: DocUnit:PIXELS;
+	Int is backgroundColor: 0xFFFFFFFF;
 	Boolean is dirty: false;
 	Array of DrawLayer is layers: Array();
 	Int is activeLayerIndex: 0;
 	Int is nextShapeId: 1;
 
-	## Initializes a [DrawDoc] with optional [title], [filePath], [width], [height], and [dirty] state.
+	## Initializes a [DrawDoc] with optional [title], [filePath], [width], [height], [unit], [backgroundColor], and [dirty] state.
 	replace Function is init(
 		String is title: 'Untitled',
 		String is filePath: '',
 		Int is width: 800,
 		Int is height: 600,
+		DocUnit is unit: DocUnit:PIXELS,
+		Int is backgroundColor: 0xFFFFFFFF,
 		Boolean is dirty: false
 	){
 		:title: title;
 		:filePath: filePath;
 		:width: width;
 		:height: height;
+		:unit: unit;
+		:backgroundColor: backgroundColor;
 		:dirty: dirty;
 		layers:add(item: DrawLayer(name: 'Layer 1', visible: true));
 	}
@@ -104,6 +110,7 @@ Class is DrawDoc{
 
 	## Returns a concise dimension summary string.
 	Function of String is dimensionSummary(){
-		return "{{width}} x {{height}} px";
+		local String is unitStr: if({ unit == DocUnit:POINTS }, { 'pt' }, { 'px' });
+		return "{{width}} x {{height}} {{unitStr}}";
 	}
 }

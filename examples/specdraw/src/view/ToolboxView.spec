@@ -24,6 +24,12 @@ Class is ToolboxView{
 					children: Array([
 						Label(text: SpecDrawStrings:PANEL_TOOLBOX, bold: true),
 						Button(
+							label: SpecDrawStrings:TOOL_TOUCH,
+							selected: coord:isTouchActive(),
+							expand: true,
+							onClick: coord:chooseTouch
+						),
+						Button(
 							label: SpecDrawStrings:TOOL_SELECT,
 							selected: coord:isSelectActive(),
 							expand: true,

@@ -9,7 +9,7 @@ Class is DrawJsonCodec{
 		['base', 'core', SpecError],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
-		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, ShapeKind]]
+		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, ShapeKind]]
 	];
 
 	## Encodes [doc] into formatted JSON text.
@@ -19,6 +19,9 @@ Class is DrawJsonCodec{
 		root:set(key: 'title', value: doc:title);
 		root:set(key: 'width', value: JsonNumber(rawText: "{{doc:width}}", isFloating: false));
 		root:set(key: 'height', value: JsonNumber(rawText: "{{doc:height}}", isFloating: false));
+		local String is unitStr: if({ doc:unit == DocUnit:POINTS }, { 'pt' }, { 'px' });
+		root:set(key: 'unit', value: unitStr);
+		root:set(key: 'backgroundColor', value: JsonNumber(rawText: "{{doc:backgroundColor}}", isFloating: false));
 		local Array of Any is layersArr: Array();
 		doc:layers:each(action: local Function(DrawLayer is layer){
 			local Map of Any is lMap: Map();
@@ -57,6 +60,11 @@ Class is DrawJsonCodec{
 			if { w > 0 } then { doc:width: w; }
 			local Int is h: getInt(obj: root, key: 'height', default: 600);
 			if { h > 0 } then { doc:height: h; }
+			local String is uStr: getString(obj: root, key: 'unit', default: 'px');
+			doc:unit: if({ uStr == 'pt' }, { DocUnit:POINTS }, { DocUnit:PIXELS });
+			if { root:has(key: 'backgroundColor') } then {
+				doc:backgroundColor: getInt(obj: root, key: 'backgroundColor', default: 0xFFFFFFFF);
+			}
 			if { root:has(key: 'layers') } then {
 				local Array of Any is layersArr: root:get(key: 'layers', default: Array()) as Array;
 				if { layersArr:length() > 0 } then {

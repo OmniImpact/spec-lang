@@ -19,6 +19,24 @@ Interface is ICanvasCoordinator{
 	## Returns the currently active [DrawDoc].
 	Function of DrawDoc is currentDoc();
 
+	## Returns the current canvas zoom factor (`1.0` = 100%).
+	Function of Float is zoomFactor();
+
+	## Updates the available canvas viewport size in pixels.
+	Function is setViewportSize(Int is width, Int is height);
+
+	## Returns the horizontal pan offset in screen pixels.
+	Function of Int is panX();
+
+	## Returns the vertical pan offset in screen pixels.
+	Function of Int is panY();
+
+	## Handles a screen-space pan drag delta; returns `true` if panning consumed the drag.
+	Function of Boolean is onPanDelta(Int is dx, Int is dy);
+
+	## Handles Ctrl+scroll zoom input with raw axis [delta].
+	Function is onCtrlScroll(Int is delta);
+
 	## Returns the currently selected shape ID, or `-1` if none.
 	Function of Int is selectedShapeId();
 

@@ -5,6 +5,7 @@
 Enum is DrawTool{
 	replace [String] is namespace: ['specdraw', 'model'];
 
+	TOUCH,
 	SELECT,
 	RECTANGLE,
 	CIRCLE

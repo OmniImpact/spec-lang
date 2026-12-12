@@ -16,6 +16,7 @@ Class of Slider is Slider{
 		Float | FloatEmitter is maxVal: 100.0,
 		Float | FloatEmitter is value: 50.0,
 		Float | FloatEmitter is step: 0.0,
+		Float | FloatEmitter is widthPt: 0.0,
 		Function is onChange: local Function(Float is next){},
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: ''
@@ -25,6 +26,7 @@ Class of Slider is Slider{
 			StitchBind:float(prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
 			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ setValue(next: v); invalidate(); }),
 			StitchBind:float(prop: step, onUpdate: local Function(Float is v){ :step: v; invalidate(); }),
+			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; markLayoutDirty(); invalidate(); }),
 			onChange
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });

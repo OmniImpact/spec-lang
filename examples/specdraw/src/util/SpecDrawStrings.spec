@@ -27,16 +27,30 @@ Class is SpecDrawStrings{
 	held String is ITEM_CUT: 'Cut';
 	held String is ITEM_COPY: 'Copy';
 	held String is ITEM_PASTE: 'Paste';
+	held String is ITEM_THEME: 'Theme';
 	held String is ITEM_THEME_LIGHT: 'Light Theme';
 	held String is ITEM_THEME_DARK: 'Dark Theme';
 	held String is ITEM_PAGE: 'Page';
 	held String is ITEM_ABOUT: 'About SpecDraw';
+
+	held String is PALETTE_BASIC: 'basic';
+	held String is BTN_EDIT: 'Edit';
+	held String is BTN_FIT: 'Fit';
+	held String is PROP_EMPTY_HINT: 'Select Document -> Page to edit page settings.';
+	held String is PROP_PAGE_HEADER: 'Page';
+	held String is PROP_WIDTH: 'Width';
+	held String is PROP_HEIGHT: 'Height';
+	held String is PROP_UNITS: 'Units';
+	held String is PROP_BACKGROUND: 'Background';
+	held String is UNIT_PIXELS: 'Pixels (px)';
+	held String is UNIT_POINTS: 'Points (pt)';
 
 	held String is PANEL_TOOLBOX: 'Toolbox';
 	held String is PANEL_LAYERS: 'Layers';
 	held String is PANEL_PROPERTIES: 'Properties';
 	held String is PANEL_PALETTE: 'Palette';
 
+	held String is TOOL_TOUCH: 'Touch';
 	held String is TOOL_SELECT: 'Select';
 	held String is TOOL_CIRCLE: 'Circle';
 	held String is TOOL_RECTANGLE: 'Rectangle';

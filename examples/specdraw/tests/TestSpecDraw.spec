@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', MenuEntry],
-		['specdraw', 'model', [DrawDoc, DrawJsonCodec, DrawShape, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, ShapeKind]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
 	];
@@ -172,16 +172,98 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualString('Cut', menus:get(index: 1):children:get(index: 0):label);
 		Assert:areEqualString('Copy', menus:get(index: 1):children:get(index: 1):label);
 		Assert:areEqualString('Paste', menus:get(index: 1):children:get(index: 2):label);
-		Assert:areEqualInt(2, menus:get(index: 2):children:length());
+		Assert:areEqualInt(1, menus:get(index: 2):children:length());
+		local MenuEntry is themeSub: menus:get(index: 2):children:get(index: 0);
+		Assert:areEqualString('Theme', themeSub:label);
+		Assert:areEqualInt(2, themeSub:children:length());
 		Assert:areEqualInt(1, menus:get(index: 3):children:length());
 		Assert:areEqualString('Page', menus:get(index: 3):children:get(index: 0):label);
 
 		Assert:isTrue(coord:themePreset():current() == ThemePreset:DARK);
-		local Function() is pickLight: menus:get(index: 2):children:get(index: 0):onSelect;
+		local Function() is pickLight: themeSub:children:get(index: 0):onSelect;
 		pickLight();
 		Assert:isTrue(coord:themePreset():current() == ThemePreset:LIGHT);
-		local Function() is pickDark: menus:get(index: 2):children:get(index: 1):onSelect;
+		local Function() is pickDark: themeSub:children:get(index: 1):onSelect;
 		pickDark();
 		Assert:isTrue(coord:themePreset():current() == ThemePreset:DARK);
+	}
+
+	Function is testPagePropertiesPaletteAndZoom(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		coord:newDrawing();
+
+		# Properties start hidden until Document -> Page is selected
+		Assert:isFalse(coord:properties():isPageVisible():current());
+		Assert:isTrue(coord:properties():isEmptyVisible():current());
+
+		local MenuEntry is pageEntry: coord:topMenuBarMenus():get(index: 3):children:get(index: 0);
+		local Function() is openPage: pageEntry:onSelect;
+		openPage();
+		Assert:isTrue(coord:properties():isPageVisible():current());
+		Assert:isFalse(coord:properties():isEmptyVisible():current());
+
+		# Update size, unit, and background via swatch drop payload
+		coord:properties():setPageWidth(width: 1280.0);
+		coord:properties():setPageHeight(height: 720.0);
+		coord:properties():setPageUnitIndex(index: 1);
+		Assert:areEqualString('1280 x 720 pt', coord:docSummaryText():current());
+		Assert:isTrue(coord:canvas():currentDoc():unit == DocUnit:POINTS);
+
+		local Array of Int is colors: coord:palette():activeColors();
+		Assert:areEqualInt(257, colors:length());
+		Assert:areEqualInt(0, colors:get(index: 0));
+
+		local String is transPayload: ColorPalette:encodePayload(argb: 0);
+		coord:properties():dropPageBackgroundColor(payload: transPayload);
+		Assert:areEqualInt(0, coord:properties():pageBackgroundColor():current());
+		Assert:areEqualInt(0, coord:canvas():currentDoc():backgroundColor);
+
+		local String is redPayload: ColorPalette:encodePayload(argb: 0xFFFF0000);
+		coord:properties():dropPageBackgroundColor(payload: redPayload);
+		Assert:areEqualInt(0xFFFF0000, coord:properties():pageBackgroundColor():current());
+
+		# Zoom-to-fit & dynamic limits around document/viewport size (fit ~ 1/3 of range)
+		coord:canvas():setViewportSize(width: 864, height: 664);
+		coord:properties():setPageWidth(width: 800.0);
+		coord:properties():setPageHeight(height: 600.0);
+		coord:zoomToFit();
+		local Float is fit100: coord:zoomPercent():current();
+		Assert:isTrue(fit100 > 99.0 && fit100 < 101.0);
+		local Float is min1: coord:zoomMinPercent():current();
+		local Float is max1: coord:zoomMaxPercent():current();
+		local Float is frac1: (fit100 - min1) / (max1 - min1);
+		Assert:isTrue(frac1 > 0.30 && frac1 < 0.37);
+
+		# Changing document size to 1600x1200 halves fit (~50%) and recalculates limits
+		coord:properties():setPageWidth(width: 1600.0);
+		coord:properties():setPageHeight(height: 1200.0);
+		coord:zoomToFit();
+		local Float is fit50: coord:zoomPercent():current();
+		Assert:isTrue(fit50 > 49.0 && fit50 < 51.0);
+		local Float is min2: coord:zoomMinPercent():current();
+		local Float is max2: coord:zoomMaxPercent():current();
+		local Float is frac2: (fit50 - min2) / (max2 - min2);
+		Assert:isTrue(frac2 > 0.30 && frac2 < 0.37);
+
+		# Manual zoomPercent clamping against dynamic bounds
+		coord:setZoomPercent(percent: 1.0);
+		Assert:isTrue(coord:zoomPercent():current() >= min2 - 0.1 && coord:zoomPercent():current() <= min2 + 0.1);
+
+		# Touch tool pan and Ctrl+Scroll zoom
+		coord:toolbox():chooseTouch();
+		Assert:isTrue(coord:toolbox():isTouchActive():current());
+		coord:canvas():onPointerDown(docX: 100, docY: 100);
+		Assert:isTrue(coord:canvas():onPanDelta(dx: 45, dy: -20));
+		coord:canvas():onPointerUp(docX: 145, docY: 80);
+		Assert:areEqualInt(45, coord:canvas():panX());
+		Assert:areEqualInt(-20, coord:canvas():panY());
+
+		local Float is beforeScroll: coord:zoomPercent():current();
+		coord:canvas():onCtrlScroll(delta: -1);
+		Assert:isTrue(coord:zoomPercent():current() > beforeScroll);
+		coord:zoomToFit();
+		Assert:areEqualInt(0, coord:canvas():panX());
+		Assert:areEqualInt(0, coord:canvas():panY());
 	}
 }

@@ -11,10 +11,12 @@ Class of SuitView is SpecDrawView{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [ISuitDialog, SuitApp, Theme]],
 		['base', 'suit', 'layout', [Center, Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
-		['base', 'stitch', [Bar, Label, MenuBar, Panel, ScrollView, SuitView, TabContainer]],
+		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, Panel, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
-		['specdraw', 'view', [AboutDialogView, DrawCanvasScrap, ToolboxView, WelcomeDialogView]],
+		['specdraw', 'view', [
+			AboutDialogView, DrawCanvasScrap, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
+		]],
 		['specdraw', 'coordinator', 'interfaces', ISpecDrawCoordinator]
 	];
 
@@ -79,8 +81,16 @@ Class of SuitView is SpecDrawView{
 			spacingPt: 4.0,
 			movable: true,
 			panels: Array([
-				buildRegionPanel(title: SpecDrawStrings:PANEL_PROPERTIES),
-				buildRegionPanel(title: SpecDrawStrings:PANEL_PALETTE)
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					child: PropertiesView():build(coord: coord:properties())
+				),
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					child: PaletteView():build(coord: coord:palette())
+				)
 			])
 		);
 
@@ -129,6 +139,34 @@ Class of SuitView is SpecDrawView{
 			leftText: coord:statusText(),
 			drawTopBorder: true,
 			drawBottomBorder: false,
+			centerWidgets: Array([
+				Slider(
+					minVal: coord:zoomMinPercent(),
+					maxVal: coord:zoomMaxPercent(),
+					step: 1.0,
+					widthPt: 130.0,
+					value: coord:zoomPercent(),
+					onChange: coord:setZoomPercent,
+					tooltip: 'Canvas zoom (%)'
+				),
+				NumberInput(
+					value: coord:zoomPercent(),
+					minVal: coord:zoomMinPercent(),
+					maxVal: coord:zoomMaxPercent(),
+					step: 5.0,
+					decimals: 0,
+					suffix: '%',
+					minWidthPt: 76.0,
+					onChange: coord:setZoomPercent,
+					tooltip: 'Type zoom percentage'
+				),
+				Button(
+					label: SpecDrawStrings:BTN_FIT,
+					compact: true,
+					onClick: coord:zoomToFit,
+					tooltip: 'Zoom to fit page'
+				)
+			]),
 			rightWidgets: Array([
 				Label(text: coord:docSummaryText(), muted: true)
 			])

@@ -9,6 +9,9 @@ Interface is IToolboxCoordinator{
 		['base', 'signal', BoolEmitter]
 	];
 
+	## Whether the Touch (pan/zoom) tool is active.
+	Function of BoolEmitter is isTouchActive();
+
 	## Whether the Select tool is active.
 	Function of BoolEmitter is isSelectActive();
 
@@ -17,6 +20,9 @@ Interface is IToolboxCoordinator{
 
 	## Whether the Rectangle tool is active.
 	Function of BoolEmitter is isRectangleActive();
+
+	## Activates the Touch (pan/zoom) tool.
+	Function is chooseTouch();
 
 	## Activates the Select tool.
 	Function is chooseSelect();

@@ -7,11 +7,12 @@ Interface is ISpecDrawCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'signal', [EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', MenuEntry],
 		['specdraw', 'coordinator', 'interfaces', [
-			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, IToolboxCoordinator, IWelcomeCoordinator
+			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator,
+			IPaletteCoordinator, IPropertiesCoordinator, IToolboxCoordinator, IWelcomeCoordinator
 		]]
 	];
 
@@ -72,6 +73,27 @@ Interface is ISpecDrawCoordinator{
 	## Returns the Toolbox coordinator.
 	Function of IToolboxCoordinator is toolbox();
 
+	## Minimum zoom percentage emitter (recalculated around document & viewport size).
+	Function of FloatEmitter is zoomMinPercent();
+
+	## Maximum zoom percentage emitter (recalculated around document & viewport size).
+	Function of FloatEmitter is zoomMaxPercent();
+
+	## Zoom percentage emitter.
+	Function of FloatEmitter is zoomPercent();
+
+	## Updates the canvas zoom percentage from the bottom bar slider or input.
+	Function is setZoomPercent(Float is percent);
+
+	## Sets the canvas zoom to fit the active document inside the viewport.
+	Function is zoomToFit();
+
 	## Returns the Canvas coordinator.
 	Function of ICanvasCoordinator is canvas();
+
+	## Returns the Properties coordinator.
+	Function of IPropertiesCoordinator is properties();
+
+	## Returns the Palette coordinator.
+	Function of IPaletteCoordinator is palette();
 }

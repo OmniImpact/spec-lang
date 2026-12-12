@@ -75,6 +75,7 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 
 		view:bounds: Rect(x: 0, y: 0, width: 120, height: 100);
 		local PixelCanvas is surface: (width: 120, height: 100);
+		surface:clear(color: 0xFFEEEEEE);
 		local DrawContext is ctx: (canvas: surface);
 		view:onPaint(ctx: ctx);
 
@@ -85,8 +86,11 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:areEqualInt(0xFFFFFFFF, surface:getPixel(x: 50, y: 50));
 		# Visible layer red rect inside document
 		Assert:areEqualInt(0xFFFF0000, surface:getPixel(x: 25, y: 25));
-		# Clipped out-of-bounds draw does not bleed into surround
-		Assert:areEqualInt(0xFF1E1E22, surface:getPixel(x: 115, y: 25));
+		# Clipped out-of-bounds draw does not bleed outside document
+		Assert:isTrue(surface:getPixel(x: 115, y: 25) != 0xFFFF0000);
+		# Drop shadow darkens pixels just below the document bottom edge
+		local Int is belowEdge: surface:getPixel(x: 50, y: 92);
+		Assert:isTrue(((belowEdge >> 16) & 255) < 0xEE);
 		# Overlay selection handle at (ox+10, oy+10) = (20, 20)
 		Assert:areEqualInt(0xFFFFFFFF, surface:getPixel(x: 20, y: 20));
 
