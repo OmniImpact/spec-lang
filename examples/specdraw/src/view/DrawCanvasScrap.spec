@@ -11,7 +11,7 @@ Class of CanvasView is DrawCanvasScrap{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
-		['base', 'fabric', [DrawContext, FillStyle, PixelCanvas]],
+		['base', 'fabric', [DrawContext, FillStyle, PixelCanvas, VectorPath]],
 		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'wardrobe', 'canvas', [
 			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
@@ -151,9 +151,9 @@ Class of CanvasView is DrawCanvasScrap{
 		if { cW <= 0 || cH <= 0 } then { return; }
 
 		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
-		local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: sxScale);
+		local Float is tolDoc: VectorPath:toleranceFor(quality: ctx:quality, scale: sxScale);
 		local Int is totalShapes: 0;
-		local Array of DrawShape is staleShapes: Array();
+		local [DrawShape] is staleShapes: [];
 		local Int is li: 0;
 		while { li < doc:layers:length() } {
 			local DrawLayer is layer: doc:layers:get(index: li);
@@ -166,8 +166,8 @@ Class of CanvasView is DrawCanvasScrap{
 						x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
 						w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
 					) } then {
-						if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsPolylineCache(segsPerSpan: segs) } then {
-							staleShapes:add(item: s);
+						if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsVectorPath(tolDoc: tolDoc) } then {
+							staleShapes:push(item: s);
 						}
 						totalShapes: totalShapes + 1;
 					}
@@ -178,7 +178,7 @@ Class of CanvasView is DrawCanvasScrap{
 		}
 		if { totalShapes == 0 } then { return; }
 
-		DrawCanvasScrap:prepPolylineCache(staleShapes: staleShapes, segs: segs);
+		DrawCanvasScrap:prepPolylineCache(staleShapes: staleShapes, tolDoc: tolDoc);
 
 		local Int is stripCount: 1;
 		if { totalShapes >= 8 && cH >= 64 } then {
@@ -234,11 +234,11 @@ Class of CanvasView is DrawCanvasScrap{
 		);
 	}
 
-	local held Function is prepPolylineCache(Array of DrawShape is staleShapes, Int is segs){
+	local held Function is prepPolylineCache([DrawShape] is staleShapes, Float is tolDoc){
 		if { staleShapes:length() < 8 } then {
 			local Int is si: 0;
 			while { si < staleShapes:length() } {
-				staleShapes:get(index: si):ensurePolylineCache(segsPerSpan: segs);
+				staleShapes:get(index: si, default: DrawShape()):ensureVectorPath(tolDoc: tolDoc);
 				si: si + 1;
 			}
 			return;
@@ -247,7 +247,7 @@ Class of CanvasView is DrawCanvasScrap{
 		local Int is bufPtr: Mem:alloc(bytes: n * 8);
 		local Int is bi: 0;
 		while { bi < n } {
-			Mem:storeI64(ptr: bufPtr, byteOffset: bi * 8, val: Mem:objToAddr(obj: staleShapes:get(index: bi)));
+			Mem:storeI64(ptr: bufPtr, byteOffset: bi * 8, val: Mem:objToAddr(obj: staleShapes:get(index: bi, default: DrawShape())));
 			bi: bi + 1;
 		}
 		local Int is prepWorkers: if({ n >= 64 }, { 8 }, { 4 });
@@ -266,7 +266,7 @@ Class of CanvasView is DrawCanvasScrap{
 							while { k < cEnd } {
 								local Int is addr: Mem:loadI64(ptr: bufPtr, byteOffset: k * 8);
 								local DrawShape is sh: Mem:addrToObj(addr: addr, default: DrawShape()) as DrawShape;
-								sh:ensurePolylineCache(segsPerSpan: segs);
+								sh:ensureVectorPath(tolDoc: tolDoc);
 								k: k + 1;
 							}
 						});
@@ -304,8 +304,8 @@ Class of CanvasView is DrawCanvasScrap{
 		local FillStyle is fillStyle: shape:buildFillStyle();
 		if { shape:kind == ShapeKind:POLYGON || shape:kind == ShapeKind:CURVE } then {
 			local Float is zScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
-			local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: zScale);
-			shape:ensurePolylineCache(segsPerSpan: segs);
+			local Float is tolDoc: VectorPath:toleranceFor(quality: ctx:quality, scale: zScale);
+			shape:ensureVectorPath(tolDoc: tolDoc);
 			local Array of Float is cxs: shape:cachedXsF();
 			local Array of Float is cys: shape:cachedYsF();
 			local Int is n: cxs:length();

@@ -12,8 +12,8 @@ Class is VectorPath{
 	];
 
 	# Segment ops: 0 = moveTo(x, y), 1 = lineTo(x, y), 2 = curveTo(c1x, c1y, c2x, c2y, x, y)
-	local Array of Int is ops: Array();
-	local Array of Float is coords: Array();
+	local [Int] is ops: [];
+	local [Float] is coords: [];
 	Boolean is closed: false;
 
 	Float is minX: 0.0;
@@ -41,31 +41,31 @@ Class is VectorPath{
 
 	## Starts a new subpath at ([x], [y]).
 	Function is moveTo(Float is x, Float is y){
-		ops:add(item: 0);
-		coords:add(item: x);
-		coords:add(item: y);
+		ops:push(item: 0);
+		coords:push(item: x);
+		coords:push(item: y);
 		boundsDirty: true;
 		hasFlat: false;
 	}
 
 	## Appends a straight line segment to ([x], [y]).
 	Function is lineTo(Float is x, Float is y){
-		ops:add(item: 1);
-		coords:add(item: x);
-		coords:add(item: y);
+		ops:push(item: 1);
+		coords:push(item: x);
+		coords:push(item: y);
 		boundsDirty: true;
 		hasFlat: false;
 	}
 
 	## Appends a cubic Bezier segment with control points ([c1x], [c1y]), ([c2x], [c2y]) to ([x], [y]).
 	Function is curveTo(Float is c1x, Float is c1y, Float is c2x, Float is c2y, Float is x, Float is y){
-		ops:add(item: 2);
-		coords:add(item: c1x);
-		coords:add(item: c1y);
-		coords:add(item: c2x);
-		coords:add(item: c2y);
-		coords:add(item: x);
-		coords:add(item: y);
+		ops:push(item: 2);
+		coords:push(item: c1x);
+		coords:push(item: c1y);
+		coords:push(item: c2x);
+		coords:push(item: c2y);
+		coords:push(item: x);
+		coords:push(item: y);
 		boundsDirty: true;
 		hasFlat: false;
 	}
@@ -84,14 +84,14 @@ Class is VectorPath{
 			minX: 0.0; minY: 0.0; maxX: 0.0; maxY: 0.0;
 			return;
 		}
-		local Float is bx0: coords:get(index: 0);
+		local Float is bx0: coords:get(index: 0, default: 0.0);
 		local Float is bx1: bx0;
-		local Float is by0: coords:get(index: 1);
+		local Float is by0: coords:get(index: 1, default: 0.0);
 		local Float is by1: by0;
 		local Int is i: 2;
 		while { i + 1 < coords:length() } {
-			local Float is x: coords:get(index: i);
-			local Float is y: coords:get(index: i + 1);
+			local Float is x: coords:get(index: i, default: 0.0);
+			local Float is y: coords:get(index: i + 1, default: 0.0);
 			if { x < bx0 } then { bx0: x; }
 			if { x > bx1 } then { bx1: x; }
 			if { y < by0 } then { by0: y; }
@@ -145,25 +145,25 @@ Class is VectorPath{
 		local Int is ci: 0;
 		local Float is curX: 0.0;
 		local Float is curY: 0.0;
-		local Array of Float is stack: Array();
+		local [Float] is stack: [];
 		local Int is oi: 0;
 		while { oi < nOps } {
-			local Int is op: ops:get(index: oi);
+			local Int is op: ops:get(index: oi, default: 0);
 			if { op == 0 || op == 1 } then {
-				local Float is x: coords:get(index: ci);
-				local Float is y: coords:get(index: ci + 1);
+				local Float is x: coords:get(index: ci, default: 0.0);
+				local Float is y: coords:get(index: ci + 1, default: 0.0);
 				ci: ci + 2;
 				flatXs:add(item: x);
 				flatYs:add(item: y);
 				curX: x;
 				curY: y;
 			} else if { op == 2 } then {
-				local Float is c1x: coords:get(index: ci);
-				local Float is c1y: coords:get(index: ci + 1);
-				local Float is c2x: coords:get(index: ci + 2);
-				local Float is c2y: coords:get(index: ci + 3);
-				local Float is x3: coords:get(index: ci + 4);
-				local Float is y3: coords:get(index: ci + 5);
+				local Float is c1x: coords:get(index: ci, default: 0.0);
+				local Float is c1y: coords:get(index: ci + 1, default: 0.0);
+				local Float is c2x: coords:get(index: ci + 2, default: 0.0);
+				local Float is c2y: coords:get(index: ci + 3, default: 0.0);
+				local Float is x3: coords:get(index: ci + 4, default: 0.0);
+				local Float is y3: coords:get(index: ci + 5, default: 0.0);
 				ci: ci + 6;
 				flattenCubicIterative(
 					x0: curX, y0: curY, x1: c1x, y1: c1y, x2: c2x, y2: c2y, x3: x3, y3: y3,
@@ -180,25 +180,25 @@ Class is VectorPath{
 
 	local Function is flattenCubicIterative(
 		Float is x0, Float is y0, Float is x1, Float is y1, Float is x2, Float is y2, Float is x3, Float is y3,
-		Float is tol, Array of Float is stack
+		Float is tol, [Float] is stack
 	){
 		stack:clear();
-		stack:add(item: x0); stack:add(item: y0);
-		stack:add(item: x1); stack:add(item: y1);
-		stack:add(item: x2); stack:add(item: y2);
-		stack:add(item: x3); stack:add(item: y3);
-		stack:add(item: 0.0);
+		stack:push(item: x0); stack:push(item: y0);
+		stack:push(item: x1); stack:push(item: y1);
+		stack:push(item: x2); stack:push(item: y2);
+		stack:push(item: x3); stack:push(item: y3);
+		stack:push(item: 0.0);
 		while { stack:length() >= 9 } {
 			local Int is base: stack:length() - 9;
-			local Float is ax0: stack:get(index: base);
-			local Float is ay0: stack:get(index: base + 1);
-			local Float is ax1: stack:get(index: base + 2);
-			local Float is ay1: stack:get(index: base + 3);
-			local Float is ax2: stack:get(index: base + 4);
-			local Float is ay2: stack:get(index: base + 5);
-			local Float is ax3: stack:get(index: base + 6);
-			local Float is ay3: stack:get(index: base + 7);
-			local Float is depth: stack:get(index: base + 8);
+			local Float is ax0: stack:get(index: base, default: 0.0);
+			local Float is ay0: stack:get(index: base + 1, default: 0.0);
+			local Float is ax1: stack:get(index: base + 2, default: 0.0);
+			local Float is ay1: stack:get(index: base + 3, default: 0.0);
+			local Float is ax2: stack:get(index: base + 4, default: 0.0);
+			local Float is ay2: stack:get(index: base + 5, default: 0.0);
+			local Float is ax3: stack:get(index: base + 6, default: 0.0);
+			local Float is ay3: stack:get(index: base + 7, default: 0.0);
+			local Float is depth: stack:get(index: base + 8, default: 0.0);
 			local Int is rm: 0;
 			while { rm < 9 } { stack:pop(); rm: rm + 1; }
 
@@ -221,16 +221,16 @@ Class is VectorPath{
 				local Float is mx: (m012x + m123x) * 0.5; local Float is my: (m012y + m123y) * 0.5;
 				local Float is nd: depth + 1.0;
 				# Push right half first so left half pops first (preserves point order)
-				stack:add(item: mx); stack:add(item: my);
-				stack:add(item: m123x); stack:add(item: m123y);
-				stack:add(item: m23x); stack:add(item: m23y);
-				stack:add(item: ax3); stack:add(item: ay3);
-				stack:add(item: nd);
-				stack:add(item: ax0); stack:add(item: ay0);
-				stack:add(item: m01x); stack:add(item: m01y);
-				stack:add(item: m012x); stack:add(item: m012y);
-				stack:add(item: mx); stack:add(item: my);
-				stack:add(item: nd);
+				stack:push(item: mx); stack:push(item: my);
+				stack:push(item: m123x); stack:push(item: m123y);
+				stack:push(item: m23x); stack:push(item: m23y);
+				stack:push(item: ax3); stack:push(item: ay3);
+				stack:push(item: nd);
+				stack:push(item: ax0); stack:push(item: ay0);
+				stack:push(item: m01x); stack:push(item: m01y);
+				stack:push(item: m012x); stack:push(item: m012y);
+				stack:push(item: mx); stack:push(item: my);
+				stack:push(item: nd);
 			}
 		}
 	}

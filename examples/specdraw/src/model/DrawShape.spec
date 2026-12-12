@@ -8,7 +8,7 @@ Class is DrawShape{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill]],
+		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill, VectorPath]],
 		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -40,9 +40,8 @@ Class is DrawShape{
 	Boolean is closed: true;
 	Array of ShapeNode is nodes: Array();
 
-	local Array of Float is cachedPolyXs: Array();
-	local Array of Float is cachedPolyYs: Array();
-	local Int is cachedPolySegs: -1;
+	local VectorPath is cachedPath: ();
+	local Boolean is hasCachedPath: false;
 
 	## Builds the [FillStyle] matching this shape's [fillKind], stops, and gradient geometry.
 	Function of FillStyle is buildFillStyle(){
@@ -100,7 +99,7 @@ Class is DrawShape{
 
 	## Recomputes ([x], [y], [w], [h]) from [nodes] for `POLYGON` and `CURVE` shapes.
 	Function is recomputeBoundsFromNodes(){
-		cachedPolySegs: -1;
+		hasCachedPath: false;
 		if { nodes:length() == 0 } then { return; }
 		local Array of Int is xs: Array();
 		local Array of Int is ys: Array();
@@ -126,38 +125,58 @@ Class is DrawShape{
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
 
-	local Function of Int is quantizeSegs(Int is segsPerSpan){
-		if { kind == ShapeKind:POLYGON } then { return 1; }
-		local Int is s: if({ segsPerSpan < 4 }, { 4 }, { segsPerSpan });
-		local Int is q: 4;
-		while { q < s && q < 64 } {
-			q: q * 2;
+	local Function is buildVectorPath(){
+		if { hasCachedPath } then { return; }
+		cachedPath:clear();
+		local Int is n: nodes:length();
+		if { n == 0 } then {
+			hasCachedPath: true;
+			return;
 		}
-		return q;
+		local ShapeNode is first: nodes:get(index: 0);
+		cachedPath:moveTo(x: first:x, y: first:y);
+		if { kind == ShapeKind:POLYGON || n == 1 } then {
+			local Int is i: 1;
+			while { i < n } {
+				local ShapeNode is nd: nodes:get(index: i);
+				cachedPath:lineTo(x: nd:x, y: nd:y);
+				i: i + 1;
+			}
+		} else {
+			local Int is spanCount: if({ closed && n >= 2 }, { n }, { n - 1 });
+			local Int is si: 0;
+			while { si < spanCount } {
+				local ShapeNode is n0: nodes:get(index: si);
+				local ShapeNode is n1: nodes:get(index: (si + 1) % n);
+				cachedPath:curveTo(
+					c1x: n0:cx2, c1y: n0:cy2,
+					c2x: n1:cx1, c2y: n1:cy1,
+					x: n1:x, y: n1:y
+				);
+				si: si + 1;
+			}
+		}
+		if { closed } then { cachedPath:close(); }
+		hasCachedPath: true;
 	}
 
-	## Returns `true` if the polyline cache needs to be built or refined for [segsPerSpan].
-	Function of Boolean is needsPolylineCache(Int is segsPerSpan: 12){
-		local Int is qSegs: quantizeSegs(segsPerSpan: segsPerSpan);
-		return cachedPolySegs < qSegs;
+	## Returns `true` if the adaptive [VectorPath] cache needs to be built or refined for [tolDoc].
+	Function of Boolean is needsVectorPath(Float is tolDoc){
+		buildVectorPath();
+		return cachedPath:needsFlatten(tolDoc: tolDoc);
 	}
 
-	## Ensures the cached sub-pixel flattened polyline is at least [segsPerSpan] precision.
-	## Zooming out reuses finer cached geometry without re-tessellating.
-	Function is ensurePolylineCache(Int is segsPerSpan: 12){
-		local Int is qSegs: quantizeSegs(segsPerSpan: segsPerSpan);
-		if { cachedPolySegs >= qSegs } then { return; }
-		cachedPolyXs:clear();
-		cachedPolyYs:clear();
-		samplePolylineF(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: qSegs);
-		cachedPolySegs: qSegs;
+	## Ensures the adaptive [VectorPath] flattened polyline meets [tolDoc] precision.
+	Function is ensureVectorPath(Float is tolDoc){
+		buildVectorPath();
+		cachedPath:ensureFlattened(tolDoc: tolDoc);
 	}
 
-	## Returns the cached flattened X coordinates (call [ensurePolylineCache] first).
-	Function of Array of Float is cachedXsF(){ return cachedPolyXs; }
+	## Returns the cached flattened X coordinates (call [ensureVectorPath] first).
+	Function of Array of Float is cachedXsF(){ return cachedPath:flatXs; }
 
-	## Returns the cached flattened Y coordinates (call [ensurePolylineCache] first).
-	Function of Array of Float is cachedYsF(){ return cachedPolyYs; }
+	## Returns the cached flattened Y coordinates (call [ensureVectorPath] first).
+	Function of Array of Float is cachedYsF(){ return cachedPath:flatYs; }
 
 	## Populates [outXs] and [outYs] with rounded integer points of the polygon or sampled Bezier curve.
 	Function is samplePolyline(Array of Int is outXs, Array of Int is outYs, Int is segsPerSpan: 12){
@@ -290,13 +309,6 @@ Class is DrawShape{
 			nodes:get(index: i):moveBy(dx: fdx, dy: fdy);
 			i: i + 1;
 		}
-		if { cachedPolySegs >= 0 } then {
-			local Int is pi: 0;
-			while { pi < cachedPolyXs:length() } {
-				cachedPolyXs:set(index: pi, item: cachedPolyXs:get(index: pi) + fdx);
-				cachedPolyYs:set(index: pi, item: cachedPolyYs:get(index: pi) + fdy);
-				pi: pi + 1;
-			}
-		}
+		hasCachedPath: false;
 	}
 }

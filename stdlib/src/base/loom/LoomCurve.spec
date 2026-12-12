@@ -338,6 +338,59 @@ Class is LoomCurve{
 		return segs;
 	}
 
+	local held Function is flattenCubicAdaptive(
+		Float is x0, Float is y0, Float is x1, Float is y1, Float is x2, Float is y2, Float is x3, Float is y3,
+		Float is tol, Array of Float is outXs, Array of Float is outYs
+	){
+		outXs:add(item: x0);
+		outYs:add(item: y0);
+		local [Float] is stack: [x0, y0, x1, y1, x2, y2, x3, y3, 0.0];
+		while { stack:length() >= 9 } {
+			local Int is base: stack:length() - 9;
+			local Float is ax0: stack:get(index: base, default: 0.0);
+			local Float is ay0: stack:get(index: base + 1, default: 0.0);
+			local Float is ax1: stack:get(index: base + 2, default: 0.0);
+			local Float is ay1: stack:get(index: base + 3, default: 0.0);
+			local Float is ax2: stack:get(index: base + 4, default: 0.0);
+			local Float is ay2: stack:get(index: base + 5, default: 0.0);
+			local Float is ax3: stack:get(index: base + 6, default: 0.0);
+			local Float is ay3: stack:get(index: base + 7, default: 0.0);
+			local Float is depth: stack:get(index: base + 8, default: 0.0);
+			local Int is rm: 0;
+			while { rm < 9 } { stack:pop(); rm: rm + 1; }
+
+			local Float is d1x: ax1 - (ax0 + (ax3 - ax0) * 0.3333333);
+			local Float is d1y: ay1 - (ay0 + (ay3 - ay0) * 0.3333333);
+			local Float is d2x: ax2 - (ax0 + (ax3 - ax0) * 0.6666667);
+			local Float is d2y: ay2 - (ay0 + (ay3 - ay0) * 0.6666667);
+			local Float is err: Math:abs(value: d1x) + Math:abs(value: d1y);
+			local Float is err2: Math:abs(value: d2x) + Math:abs(value: d2y);
+			if { err2 > err } then { err: err2; }
+			if { err <= tol || depth >= 7.5 } then {
+				outXs:add(item: ax3);
+				outYs:add(item: ay3);
+			} else {
+				local Float is m01x: (ax0 + ax1) * 0.5; local Float is m01y: (ay0 + ay1) * 0.5;
+				local Float is m12x: (ax1 + ax2) * 0.5; local Float is m12y: (ay1 + ay2) * 0.5;
+				local Float is m23x: (ax2 + ax3) * 0.5; local Float is m23y: (ay2 + ay3) * 0.5;
+				local Float is m012x: (m01x + m12x) * 0.5; local Float is m012y: (m01y + m12y) * 0.5;
+				local Float is m123x: (m12x + m23x) * 0.5; local Float is m123y: (m12y + m23y) * 0.5;
+				local Float is mx: (m012x + m123x) * 0.5; local Float is my: (m012y + m123y) * 0.5;
+				local Float is nd: depth + 1.0;
+				stack:push(item: mx); stack:push(item: my);
+				stack:push(item: m123x); stack:push(item: m123y);
+				stack:push(item: m23x); stack:push(item: m23y);
+				stack:push(item: ax3); stack:push(item: ay3);
+				stack:push(item: nd);
+				stack:push(item: ax0); stack:push(item: ay0);
+				stack:push(item: m01x); stack:push(item: m01y);
+				stack:push(item: m012x); stack:push(item: m012y);
+				stack:push(item: mx); stack:push(item: my);
+				stack:push(item: nd);
+			}
+		}
+	}
+
 	## Draws a quadratic Bezier curve from ([x0], [y0]) via ([cx], [cy]) to ([x1], [y1]) at [quality].
 	held Function is drawQuadBezier(
 		FiberTarget is target,
@@ -349,20 +402,21 @@ Class is LoomCurve{
 		Int is segments: 24,
 		RenderQuality is quality: RenderQuality:HIGH
 	){
-		local Int is segs: LoomCurve:resolveCurveSegs(requested: segments, quality: quality);
-		local Array of Int is xs: Array();
-		local Array of Int is ys: Array();
-		local Int is i: 0;
-		while { i <= segs } {
-			local Float is t: (i as Float) / (segs as Float);
-			local Float is u: 1.0 - t;
-			local Float is px: u * u * (x0 as Float) + 2.0 * u * t * (cx as Float) + t * t * (x1 as Float);
-			local Float is py: u * u * (y0 as Float) + 2.0 * u * t * (cy as Float) + t * t * (y1 as Float);
-			xs:add(item: (px + 0.5) as Int);
-			ys:add(item: (py + 0.5) as Int);
-			i: i + 1;
-		}
-		LoomLine:drawPolyline(target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: false, quality: quality);
+		local Float is tol: if({ quality == RenderQuality:LOW }, { 1.5 }, { if({ quality == RenderQuality:HIGH }, { 0.2 }, { 0.5 }) });
+		local Float is fx0: x0 as Float; local Float is fy0: y0 as Float;
+		local Float is fcx: cx as Float; local Float is fcy: cy as Float;
+		local Float is fx1: x1 as Float; local Float is fy1: y1 as Float;
+		local Float is c1x: fx0 + (fcx - fx0) * 0.6666667;
+		local Float is c1y: fy0 + (fcy - fy0) * 0.6666667;
+		local Float is c2x: fx1 + (fcx - fx1) * 0.6666667;
+		local Float is c2y: fy1 + (fcy - fy1) * 0.6666667;
+		local Array of Float is xs: Array();
+		local Array of Float is ys: Array();
+		LoomCurve:flattenCubicAdaptive(
+			x0: fx0, y0: fy0, x1: c1x, y1: c1y, x2: c2x, y2: c2y, x3: fx1, y3: fy1,
+			tol: tol, outXs: xs, outYs: ys
+		);
+		LoomLine:drawPolylineF(target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: false, quality: quality);
 	}
 
 	## Draws a cubic Bezier curve from ([x0], [y0]) via ([cx0], [cy0]), ([cx1], [cy1]) to ([x1], [y1]) at [quality].
@@ -377,25 +431,14 @@ Class is LoomCurve{
 		Int is segments: 32,
 		RenderQuality is quality: RenderQuality:HIGH
 	){
-		local Int is segs: LoomCurve:resolveCurveSegs(requested: segments, quality: quality);
-		local Array of Int is xs: Array();
-		local Array of Int is ys: Array();
-		local Int is i: 0;
-		while { i <= segs } {
-			local Float is t: (i as Float) / (segs as Float);
-			local Float is u: 1.0 - t;
-			local Float is u2: u * u;
-			local Float is t2: t * t;
-			local Float is a: u2 * u;
-			local Float is b: 3.0 * u2 * t;
-			local Float is c: 3.0 * u * t2;
-			local Float is d: t2 * t;
-			local Float is px: a * (x0 as Float) + b * (cx0 as Float) + c * (cx1 as Float) + d * (x1 as Float);
-			local Float is py: a * (y0 as Float) + b * (cy0 as Float) + c * (cy1 as Float) + d * (y1 as Float);
-			xs:add(item: (px + 0.5) as Int);
-			ys:add(item: (py + 0.5) as Int);
-			i: i + 1;
-		}
-		LoomLine:drawPolyline(target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: false, quality: quality);
+		local Float is tol: if({ quality == RenderQuality:LOW }, { 1.5 }, { if({ quality == RenderQuality:HIGH }, { 0.2 }, { 0.5 }) });
+		local Array of Float is xs: Array();
+		local Array of Float is ys: Array();
+		LoomCurve:flattenCubicAdaptive(
+			x0: x0 as Float, y0: y0 as Float, x1: cx0 as Float, y1: cy0 as Float,
+			x2: cx1 as Float, y2: cy1 as Float, x3: x1 as Float, y3: y1 as Float,
+			tol: tol, outXs: xs, outYs: ys
+		);
+		LoomLine:drawPolylineF(target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: false, quality: quality);
 	}
 }
