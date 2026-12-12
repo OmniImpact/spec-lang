@@ -27,12 +27,46 @@ Class is LoomPolygon{
 		}
 	}
 
+	local held Function is computeTransformedBoundsF(
+		Array of Float is xs,
+		Array of Float is ys,
+		Int is n,
+		Float is scaleX,
+		Float is scaleY,
+		Float is biasX,
+		Float is biasY,
+		Array of Float is outBounds
+	){
+		local Float is minXf: xs:get(index: 0) * scaleX + biasX;
+		local Float is maxXf: minXf;
+		local Float is minYf: ys:get(index: 0) * scaleY + biasY;
+		local Float is maxYf: minYf;
+		local Int is vi: 1;
+		while { vi < n } {
+			local Float is vx: xs:get(index: vi) * scaleX + biasX;
+			local Float is vy: ys:get(index: vi) * scaleY + biasY;
+			if { vx < minXf } then { minXf: vx; }
+			if { vx > maxXf } then { maxXf: vx; }
+			if { vy < minYf } then { minYf: vy; }
+			if { vy > maxYf } then { maxYf: vy; }
+			vi: vi + 1;
+		}
+		outBounds:add(item: minXf);
+		outBounds:add(item: maxXf);
+		outBounds:add(item: minYf);
+		outBounds:add(item: maxYf);
+	}
+
 	local held Function is buildEdgesAndBucketsF(
 		Array of Float is xs,
 		Array of Float is ys,
 		Int is n,
 		Int is minY,
 		Int is maxY,
+		Float is scaleX,
+		Float is scaleY,
+		Float is biasX,
+		Float is biasY,
 		Array of Float is eYTop,
 		Array of Float is eYBot,
 		Array of Float is eXStart,
@@ -50,13 +84,15 @@ Class is LoomPolygon{
 		local Int is j: n - 1;
 		local Int is i: 0;
 		while { i < n } {
-			local Float is yi: ys:get(index: i);
-			local Float is yj: ys:get(index: j);
+			local Float is yi: ys:get(index: i) * scaleY + biasY;
+			local Float is yj: ys:get(index: j) * scaleY + biasY;
 			if { yi != yj } then {
+				local Float is xi: xs:get(index: i) * scaleX + biasX;
+				local Float is xj: xs:get(index: j) * scaleX + biasX;
 				local Float is yTop: if({ yi < yj }, { yi }, { yj });
 				local Float is yBot: if({ yi < yj }, { yj }, { yi });
-				local Float is xTop: if({ yi < yj }, { xs:get(index: i) }, { xs:get(index: j) });
-				local Float is xBot: if({ yi < yj }, { xs:get(index: j) }, { xs:get(index: i) });
+				local Float is xTop: if({ yi < yj }, { xi }, { xj });
+				local Float is xBot: if({ yi < yj }, { xj }, { xi });
 				if { yBot > minYf && yTop < maxYf } then {
 					local Int is eIdx: eYTop:length();
 					eYTop:add(item: yTop);
@@ -222,24 +258,20 @@ Class is LoomPolygon{
 	## Fills a polygon defined by sub-pixel vertex arrays ([xs], [ys]) using supersampled AA at [quality].
 	held Function is fillPolygonF(
 		FiberTarget is target, Array of Float is xs, Array of Float is ys, Int is color,
-		RenderQuality is quality: RenderQuality:MEDIUM
+		RenderQuality is quality: RenderQuality:MEDIUM,
+		Float is scaleX: 1.0, Float is scaleY: 1.0, Float is biasX: 0.0, Float is biasY: 0.0
 	){
 		if { !target:isValid() } then { return; }
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
 		local Int is srcA: (color >> 24) & 255;
 		if { n < 3 || srcA == 0 } then { return; }
 
-		local Float is minXf: xs:get(index: 0); local Float is maxXf: minXf;
-		local Float is minYf: ys:get(index: 0); local Float is maxYf: minYf;
-		local Int is vi: 1;
-		while { vi < n } {
-			local Float is vx: xs:get(index: vi); local Float is vy: ys:get(index: vi);
-			if { vx < minXf } then { minXf: vx; }
-			if { vx > maxXf } then { maxXf: vx; }
-			if { vy < minYf } then { minYf: vy; }
-			if { vy > maxYf } then { maxYf: vy; }
-			vi: vi + 1;
-		}
+		local Array of Float is tb: Array();
+		LoomPolygon:computeTransformedBoundsF(
+			xs: xs, ys: ys, n: n, scaleX: scaleX, scaleY: scaleY, biasX: biasX, biasY: biasY, outBounds: tb
+		);
+		local Float is minXf: tb:get(index: 0); local Float is maxXf: tb:get(index: 1);
+		local Float is minYf: tb:get(index: 2); local Float is maxYf: tb:get(index: 3);
 		local Int is cX0: target:minX(); local Int is cY0: target:minY();
 		local Int is cX1: target:maxX(); local Int is cY1: target:maxY();
 		local Int is minX: Math:floor(value: minXf) as Int;
@@ -261,6 +293,7 @@ Class is LoomPolygon{
 		local Array of Array of Int is buckets: Array();
 		LoomPolygon:buildEdgesAndBucketsF(
 			xs: xs, ys: ys, n: n, minY: minY, maxY: maxY,
+			scaleX: scaleX, scaleY: scaleY, biasX: biasX, biasY: biasY,
 			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, buckets: buckets
 		);
 		if { eYTop:length() < 2 } then { return; }
@@ -393,23 +426,22 @@ Class is LoomPolygon{
 		Array of Float is xs,
 		Array of Float is ys,
 		Function of Int is sampleColor,
-		RenderQuality is quality: RenderQuality:MEDIUM
+		RenderQuality is quality: RenderQuality:MEDIUM,
+		Float is scaleX: 1.0,
+		Float is scaleY: 1.0,
+		Float is biasX: 0.0,
+		Float is biasY: 0.0
 	){
 		if { !target:isValid() } then { return; }
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
 		if { n < 3 } then { return; }
 
-		local Float is minXf: xs:get(index: 0); local Float is maxXf: minXf;
-		local Float is minYf: ys:get(index: 0); local Float is maxYf: minYf;
-		local Int is vi: 1;
-		while { vi < n } {
-			local Float is vx: xs:get(index: vi); local Float is vy: ys:get(index: vi);
-			if { vx < minXf } then { minXf: vx; }
-			if { vx > maxXf } then { maxXf: vx; }
-			if { vy < minYf } then { minYf: vy; }
-			if { vy > maxYf } then { maxYf: vy; }
-			vi: vi + 1;
-		}
+		local Array of Float is tb: Array();
+		LoomPolygon:computeTransformedBoundsF(
+			xs: xs, ys: ys, n: n, scaleX: scaleX, scaleY: scaleY, biasX: biasX, biasY: biasY, outBounds: tb
+		);
+		local Float is minXf: tb:get(index: 0); local Float is maxXf: tb:get(index: 1);
+		local Float is minYf: tb:get(index: 2); local Float is maxYf: tb:get(index: 3);
 		local Int is cX0: target:minX(); local Int is cY0: target:minY();
 		local Int is cX1: target:maxX(); local Int is cY1: target:maxY();
 		local Int is minX: Math:floor(value: minXf) as Int;
@@ -426,6 +458,7 @@ Class is LoomPolygon{
 		local Array of Array of Int is buckets: Array();
 		LoomPolygon:buildEdgesAndBucketsF(
 			xs: xs, ys: ys, n: n, minY: minY, maxY: maxY,
+			scaleX: scaleX, scaleY: scaleY, biasX: biasX, biasY: biasY,
 			eYTop: eYTop, eYBot: eYBot, eXStart: eXStart, eInvSlope: eInvSlope, buckets: buckets
 		);
 		if { eYTop:length() < 2 } then { return; }
@@ -462,8 +495,12 @@ Class is LoomPolygon{
 	## Strokes a closed sub-pixel polygon outline through ([xs], [ys]) with [thickness] at [quality].
 	held Function is strokePolygonF(
 		FiberTarget is target, Array of Float is xs, Array of Float is ys, Int is color, Float is thickness: 1.0,
-		RenderQuality is quality: RenderQuality:MEDIUM
+		RenderQuality is quality: RenderQuality:MEDIUM,
+		Float is scaleX: 1.0, Float is scaleY: 1.0, Float is biasX: 0.0, Float is biasY: 0.0
 	){
-		LoomLine:drawPolylineF(target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: true, quality: quality);
+		LoomLine:drawPolylineF(
+			target: target, xs: xs, ys: ys, color: color, thickness: thickness, closed: true, quality: quality,
+			scaleX: scaleX, scaleY: scaleY, biasX: biasX, biasY: biasY
+		);
 	}
 }

@@ -139,30 +139,6 @@ Class of CanvasView is DrawCanvasScrap{
 	}
 
 	local Function is paintDocLayers(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
-		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
-		local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: sxScale);
-		local Int is totalShapes: 0;
-		local Array of DrawShape is staleShapes: Array();
-		local Int is li: 0;
-		while { li < doc:layers:length() } {
-			local DrawLayer is layer: doc:layers:get(index: li);
-			if { layer:visible } then {
-				local Int is si: 0;
-				while { si < layer:shapes:length() } {
-					local DrawShape is s: layer:shapes:get(index: si);
-					if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsPolylineCache(segsPerSpan: segs) } then {
-						staleShapes:add(item: s);
-					}
-					totalShapes: totalShapes + 1;
-					si: si + 1;
-				}
-			}
-			li: li + 1;
-		}
-		if { totalShapes == 0 } then { return; }
-
-		DrawCanvasScrap:prepPolylineCache(staleShapes: staleShapes, segs: segs);
-
 		local PixelCanvas is targetPx: ctx:canvas;
 		local Int is cX0: if({ ctx:hasClip }, { ctx:clipX }, { 0 });
 		local Int is cY0: if({ ctx:hasClip }, { ctx:clipY }, { 0 });
@@ -174,20 +150,47 @@ Class of CanvasView is DrawCanvasScrap{
 		if { cY0 + cH > targetPx:height } then { cH: targetPx:height - cY0; }
 		if { cW <= 0 || cH <= 0 } then { return; }
 
+		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
+		local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: sxScale);
+		local Int is totalShapes: 0;
+		local Array of DrawShape is staleShapes: Array();
+		local Int is li: 0;
+		while { li < doc:layers:length() } {
+			local DrawLayer is layer: doc:layers:get(index: li);
+			if { layer:visible } then {
+				local Int is si: 0;
+				while { si < layer:shapes:length() } {
+					local DrawShape is s: layer:shapes:get(index: si);
+					local Int is pad: s:strokeWidth + 4;
+					if { ctx:isVisibleRect(
+						x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
+						w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
+					) } then {
+						if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsPolylineCache(segsPerSpan: segs) } then {
+							staleShapes:add(item: s);
+						}
+						totalShapes: totalShapes + 1;
+					}
+					si: si + 1;
+				}
+			}
+			li: li + 1;
+		}
+		if { totalShapes == 0 } then { return; }
+
+		DrawCanvasScrap:prepPolylineCache(staleShapes: staleShapes, segs: segs);
+
 		local Int is stripCount: 1;
 		if { totalShapes >= 8 && cH >= 64 } then {
 			stripCount: if({ totalShapes >= 32 && cH >= 128 }, { 16 }, { 8 });
 		}
 		local Float is syScale: if({ ctx:hasVisual }, { ctx:visScaleY }, { 1.0 });
 		local Float is syAnchor: if({ ctx:hasVisual }, { ctx:visAnchorY }, { 0.0 });
-		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
 		local Float is sxAnchor: if({ ctx:hasVisual }, { ctx:visAnchorX }, { 0.0 });
 
 		if { stripCount <= 1 } then {
 			DrawCanvasScrap:paintStrip(
-				ctx: ctx, ox: ox, oy: oy, doc: doc,
-				sy0: cY0, sy1: cY0 + cH,
-				scaleY: syScale, anchorY: syAnchor
+				ctx: ctx, ox: ox, oy: oy, doc: doc
 			);
 			return;
 		}
@@ -220,9 +223,7 @@ Class of CanvasView is DrawCanvasScrap{
 								wCtx:pushVisual(scaleX: sxScale, scaleY: syScale, anchorX: sxAnchor, anchorY: syAnchor);
 							}
 							DrawCanvasScrap:paintStrip(
-								ctx: wCtx, ox: ox, oy: oy, doc: roDoc,
-								sy0: y0, sy1: y1,
-								scaleY: syScale, anchorY: syAnchor
+								ctx: wCtx, ox: ox, oy: oy, doc: roDoc
 							);
 							wPx:pixelsPtr: 0;
 						});
@@ -277,10 +278,7 @@ Class of CanvasView is DrawCanvasScrap{
 		Mem:free(ptr: bufPtr);
 	}
 
-	local held Function is paintStrip(
-		DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc,
-		Int is sy0, Int is sy1, Float is scaleY, Float is anchorY
-	){
+	local held Function is paintStrip(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
 		local Int is li: 0;
 		while { li < doc:layers:length() } {
 			local DrawLayer is layer: doc:layers:get(index: li);
@@ -288,7 +286,11 @@ Class of CanvasView is DrawCanvasScrap{
 				local Int is si: 0;
 				while { si < layer:shapes:length() } {
 					local DrawShape is s: layer:shapes:get(index: si);
-					if { DrawCanvasScrap:shapeIntersectsStrip(shape: s, oy: oy, sy0: sy0, sy1: sy1, scaleY: scaleY, anchorY: anchorY) } then {
+					local Int is pad: s:strokeWidth + 4;
+					if { ctx:isVisibleRect(
+						x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
+						w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
+					) } then {
 						DrawCanvasScrap:paintShape(ctx: ctx, ox: ox, oy: oy, shape: s);
 					}
 					si: si + 1;
@@ -296,17 +298,6 @@ Class of CanvasView is DrawCanvasScrap{
 			}
 			li: li + 1;
 		}
-	}
-
-	local held Function of Boolean is shapeIntersectsStrip(
-		DrawShape is shape, Int is oy, Int is sy0, Int is sy1, Float is scaleY, Float is anchorY
-	){
-		local Int is pad: shape:strokeWidth + 4;
-		local Float is docY0: ((oy + shape:y - pad) as Float);
-		local Float is docY1: ((oy + shape:y + shape:h + pad) as Float);
-		local Int is scrY0: (((docY0 - anchorY) * scaleY) + anchorY) as Int;
-		local Int is scrY1: (((docY1 - anchorY) * scaleY) + anchorY + 1.0) as Int;
-		return scrY1 >= sy0 && scrY0 < sy1;
 	}
 
 	local held Function is paintShape(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape){
@@ -319,38 +310,18 @@ Class of CanvasView is DrawCanvasScrap{
 			local Array of Float is cys: shape:cachedYsF();
 			local Int is n: cxs:length();
 			if { n < 2 } then { return; }
-			local Array of Float is xs: cxs;
-			local Array of Float is ys: cys;
-			if { ox != 0 || oy != 0 } then {
-				local Float is fox: ox as Float;
-				local Float is foy: oy as Float;
-				xs: Array();
-				ys: Array();
-				local Int is oi: 0;
-				while { oi < n } {
-					xs:add(item: fox + cxs:get(index: oi));
-					ys:add(item: foy + cys:get(index: oi));
-					oi: oi + 1;
-				}
-			}
-			if { shape:closed && xs:length() >= 3 } then {
-				ctx:fillPolygonStyledF(xs: xs, ys: ys, fill: fillStyle);
+			local Float is fox: ox as Float;
+			local Float is foy: oy as Float;
+			if { shape:closed && n >= 3 } then {
+				ctx:fillPolygonStyledF(xs: cxs, ys: cys, fill: fillStyle, offX: fox, offY: foy);
 			}
 			if { shape:strokeWidth > 0 } then {
 				local Float is sw: (shape:strokeWidth as Float) * zScale;
 				if { sw < 0.75 } then { sw: 0.75; }
-				if { shape:closed && xs:length() >= 3 } then {
-					ctx:strokePolygonF(xs: xs, ys: ys, color: shape:strokeColor, thickness: sw);
+				if { shape:closed && n >= 3 } then {
+					ctx:strokePolygonF(xs: cxs, ys: cys, color: shape:strokeColor, thickness: sw, offX: fox, offY: foy);
 				} else {
-					local Int is pi: 0;
-					while { pi + 1 < xs:length() } {
-						ctx:drawLineF(
-							x0: xs:get(index: pi), y0: ys:get(index: pi),
-							x1: xs:get(index: pi + 1), y1: ys:get(index: pi + 1),
-							color: shape:strokeColor, thickness: sw
-						);
-						pi: pi + 1;
-					}
+					ctx:drawPolylineF(xs: cxs, ys: cys, color: shape:strokeColor, thickness: sw, closed: false, offX: fox, offY: foy);
 				}
 			}
 			return;

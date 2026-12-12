@@ -5,7 +5,7 @@ Class of SpecUnitTest is TestFabricCanvas{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'fabric', [DrawContext, PixelCanvas]],
+		['base', 'fabric', [Color, DrawContext, PixelCanvas, SolidFill, VectorPath]],
 		['base', 'suit', SuitCanvas]
 	];
 
@@ -55,6 +55,36 @@ Class of SpecUnitTest is TestFabricCanvas{
 		local Int is shadowPx: c:getPixel(x: 18, y: 29);
 		local Int is shA: (shadowPx >> 24) & 255;
 		Assert:isTrue(shA > 0 && shA < 255);
+		c:dispose();
+	}
+
+	Function is testVectorPathAndViewportCulling(){
+		local VectorPath is path: ();
+		path:moveTo(x: 2.0, y: 2.0);
+		path:curveTo(c1x: 10.0, c1y: 2.0, c2x: 18.0, c2y: 10.0, x: 18.0, y: 18.0);
+		path:lineTo(x: 2.0, y: 18.0);
+		path:close();
+		path:ensureBounds();
+		Assert:isTrue(path:minX == 2.0 && path:minY == 2.0 && path:maxX == 18.0 && path:maxY == 18.0);
+
+		# Monotonic flattening: fine tolerance is reused when zooming out to coarser tolerance
+		path:ensureFlattened(tolDoc: 0.25);
+		local Int is fineCount: path:flatXs:length();
+		Assert:isTrue(fineCount > 4);
+		Assert:isFalse(path:needsFlatten(tolDoc: 1.0));
+		path:ensureFlattened(tolDoc: 1.0);
+		Assert:areEqualInt(fineCount, path:flatXs:length());
+
+		local PixelCanvas is c: (width: 32, height: 32);
+		c:clear(color: 0);
+		local DrawContext is ctx: (canvas: c);
+		ctx:setClip(x: 0, y: 0, w: 24, h: 24);
+		Assert:isTrue(ctx:isVisibleRect(x: 10.0, y: 10.0, w: 10.0, h: 10.0));
+		Assert:isFalse(ctx:isVisibleRect(x: 25.0, y: 10.0, w: 6.0, h: 6.0));
+		Assert:isFalse(ctx:isVisibleRect(x: 5.0, y: 25.0, w: 6.0, h: 6.0));
+
+		ctx:fillPath(path: path, fill: SolidFill(colorA: Color:fromArgb(argb: 0xFFFF0000)));
+		Assert:areEqualInt(0xFFFF0000, c:getPixel(x: 6, y: 14));
 		c:dispose();
 	}
 }

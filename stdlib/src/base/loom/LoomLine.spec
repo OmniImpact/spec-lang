@@ -145,7 +145,11 @@ Class is LoomLine{
 		Int is color,
 		Float is thickness: 1.0,
 		Boolean is closed: false,
-		RenderQuality is quality: RenderQuality:MEDIUM
+		RenderQuality is quality: RenderQuality:MEDIUM,
+		Float is scaleX: 1.0,
+		Float is scaleY: 1.0,
+		Float is biasX: 0.0,
+		Float is biasY: 0.0
 	){
 		if { !target:isValid() || thickness <= 0.0 || color == 0 } then { return; }
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
@@ -157,10 +161,10 @@ Class is LoomLine{
 		local Float is cY1: (target:maxY() as Float) + pad;
 		local Int is i: 0;
 		while { i + 1 < n } {
-			local Float is ax: xs:get(index: i);
-			local Float is ay: ys:get(index: i);
-			local Float is bx: xs:get(index: i + 1);
-			local Float is by: ys:get(index: i + 1);
+			local Float is ax: xs:get(index: i) * scaleX + biasX;
+			local Float is ay: ys:get(index: i) * scaleY + biasY;
+			local Float is bx: xs:get(index: i + 1) * scaleX + biasX;
+			local Float is by: ys:get(index: i + 1) * scaleY + biasY;
 			if { !(ay < cY0 && by < cY0) && !(ay > cY1 && by > cY1) && !(ax < cX0 && bx < cX0) && !(ax > cX1 && bx > cX1) } then {
 				LoomLine:drawLineF(
 					target: target, x0: ax, y0: ay, x1: bx, y1: by,
@@ -170,10 +174,10 @@ Class is LoomLine{
 			i: i + 1;
 		}
 		if { closed && n >= 3 } then {
-			local Float is ax: xs:get(index: n - 1);
-			local Float is ay: ys:get(index: n - 1);
-			local Float is bx: xs:get(index: 0);
-			local Float is by: ys:get(index: 0);
+			local Float is ax: xs:get(index: n - 1) * scaleX + biasX;
+			local Float is ay: ys:get(index: n - 1) * scaleY + biasY;
+			local Float is bx: xs:get(index: 0) * scaleX + biasX;
+			local Float is by: ys:get(index: 0) * scaleY + biasY;
 			if { !(ay < cY0 && by < cY0) && !(ay > cY1 && by > cY1) && !(ax < cX0 && bx < cX0) && !(ax > cX1 && bx > cX1) } then {
 				LoomLine:drawLineF(
 					target: target, x0: ax, y0: ay, x1: bx, y1: by,

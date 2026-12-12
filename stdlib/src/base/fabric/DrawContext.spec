@@ -14,7 +14,7 @@ Class is DrawContext{
 		['base', 'struct', Array],
 		['base', 'fiber', [FiberBlend, FiberBlit, FiberTarget, RenderQuality]],
 		['base', 'loom', [LoomCurve, LoomLine, LoomPolygon, LoomRect, LoomShadow]],
-		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle]]
+		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle, VectorPath]]
 	];
 
 	held Font is sharedFont: ();
@@ -256,6 +256,24 @@ Class is DrawContext{
 		clipY: ny;
 		clipW: nw;
 		clipH: nh;
+	}
+
+	## Returns `true` when the transformed rectangle ([x], [y], [w], [h]) intersects the active clip/canvas.
+	Function of Boolean is isVisibleRect(Float is x, Float is y, Float is w, Float is h){
+		local Int is cX0: if({ hasClip }, { clipX }, { 0 });
+		local Int is cY0: if({ hasClip }, { clipY }, { 0 });
+		local Int is cX1: if({ hasClip }, { clipX + clipW }, { canvas:width });
+		local Int is cY1: if({ hasClip }, { clipY + clipH }, { canvas:height });
+		if { cX1 <= cX0 || cY1 <= cY0 } then { return false; }
+		local Float is x0: txXF(x: x);
+		local Float is y0: txYF(y: y);
+		local Float is x1: txXF(x: x + w);
+		local Float is y1: txYF(y: y + h);
+		local Float is minX: if({ x0 < x1 }, { x0 }, { x1 });
+		local Float is maxX: if({ x0 > x1 }, { x0 }, { x1 });
+		local Float is minY: if({ y0 < y1 }, { y0 }, { y1 });
+		local Float is maxY: if({ y0 > y1 }, { y0 }, { y1 });
+		return maxX >= (cX0 as Float) && minX < (cX1 as Float) && maxY >= (cY0 as Float) && minY < (cY1 as Float);
 	}
 
 	## Executes clear clip.
@@ -1542,34 +1560,38 @@ Class is DrawContext{
 	}
 
 	## Fills a sub-pixel closed polygon defined by ([xs], [ys]) using a [FillStyle].
-	Function is fillPolygonStyledF(Array of Float is xs, Array of Float is ys, FillStyle is fill){
+	Function is fillPolygonStyledF(
+		Array of Float is xs, Array of Float is ys, FillStyle is fill,
+		Float is offX: 0.0, Float is offY: 0.0
+	){
 		local Int is n: xs:length();
 		if { n < 3 || ys:length() < 3 } then { return; }
-		local Array of Float is txs: Array();
-		local Array of Float is tys: Array();
-		local Float is minXf: txXF(x: xs:get(index: 0));
+		local Float is sx: if({ hasVisual }, { visScaleX }, { 1.0 });
+		local Float is sy: if({ hasVisual }, { visScaleY }, { 1.0 });
+		local Float is bx: if({ hasVisual }, { visAnchorX + (offX - visAnchorX) * sx + visOffsetX }, { offX });
+		local Float is by: if({ hasVisual }, { visAnchorY + (offY - visAnchorY) * sy + visOffsetY }, { offY });
+		if { fill:isSolid() } then {
+			LoomPolygon:fillPolygonF(
+				target: fiberTarget(), xs: xs, ys: ys,
+				color: txColor(color: fill:applyEffects(c: fill:baseColorA()):toArgb()),
+				quality: quality,
+				scaleX: sx, scaleY: sy, biasX: bx, biasY: by
+			);
+			return;
+		}
+		local Float is minXf: xs:get(index: 0) * sx + bx;
 		local Float is maxXf: minXf;
-		local Float is minYf: txYF(y: ys:get(index: 0));
+		local Float is minYf: ys:get(index: 0) * sy + by;
 		local Float is maxYf: minYf;
-		local Int is i: 0;
+		local Int is i: 1;
 		while { i < n } {
-			local Float is tx: txXF(x: xs:get(index: i));
-			local Float is ty: txYF(y: ys:get(index: i));
-			txs:add(item: tx);
-			tys:add(item: ty);
+			local Float is tx: xs:get(index: i) * sx + bx;
+			local Float is ty: ys:get(index: i) * sy + by;
 			if { tx < minXf } then { minXf: tx; }
 			if { tx > maxXf } then { maxXf: tx; }
 			if { ty < minYf } then { minYf: ty; }
 			if { ty > maxYf } then { maxYf: ty; }
 			i: i + 1;
-		}
-		if { fill:isSolid() } then {
-			LoomPolygon:fillPolygonF(
-				target: fiberTarget(), xs: txs, ys: tys,
-				color: txColor(color: fill:applyEffects(c: fill:baseColorA()):toArgb()),
-				quality: quality
-			);
-			return;
 		}
 		local Int is minX: Math:floor(value: minXf) as Int;
 		local Int is minY: Math:floor(value: minYf) as Int;
@@ -1577,11 +1599,12 @@ Class is DrawContext{
 		local Int is bh: (Math:ceil(value: maxYf) as Int) - minY + 1;
 		if { bw <= 0 || bh <= 0 } then { return; }
 		LoomPolygon:fillPolygonSampledF(
-			target: fiberTarget(), xs: txs, ys: tys,
+			target: fiberTarget(), xs: xs, ys: ys,
 			sampleColor: local Function of Int(Int is px, Int is py){
 				return txColor(color: fill:sampleAtPx(lx: px - minX, ly: py - minY, w: bw, h: bh):toArgb());
 			},
-			quality: quality
+			quality: quality,
+			scaleX: sx, scaleY: sy, biasX: bx, biasY: by
 		);
 	}
 
@@ -1600,17 +1623,61 @@ Class is DrawContext{
 	}
 
 	## Draws a sub-pixel closed polygon outline defined by ([xs], [ys]).
-	Function is strokePolygonF(Array of Float is xs, Array of Float is ys, Int is color, Float is thickness: 1.0){
-		local Int is n: xs:length();
-		local Array of Float is txs: Array();
-		local Array of Float is tys: Array();
-		local Int is i: 0;
-		while { i < n } {
-			txs:add(item: txXF(x: xs:get(index: i)));
-			tys:add(item: txYF(y: ys:get(index: i)));
-			i: i + 1;
+	Function is strokePolygonF(
+		Array of Float is xs, Array of Float is ys, Int is color, Float is thickness: 1.0,
+		Float is offX: 0.0, Float is offY: 0.0
+	){
+		local Float is sx: if({ hasVisual }, { visScaleX }, { 1.0 });
+		local Float is sy: if({ hasVisual }, { visScaleY }, { 1.0 });
+		local Float is bx: if({ hasVisual }, { visAnchorX + (offX - visAnchorX) * sx + visOffsetX }, { offX });
+		local Float is by: if({ hasVisual }, { visAnchorY + (offY - visAnchorY) * sy + visOffsetY }, { offY });
+		LoomPolygon:strokePolygonF(
+			target: fiberTarget(), xs: xs, ys: ys, color: txColor(color: color), thickness: thickness, quality: quality,
+			scaleX: sx, scaleY: sy, biasX: bx, biasY: by
+		);
+	}
+
+	## Fills [path] using [fill] after O(1) clip-rect culling and monotonic flatness caching.
+	Function is fillPath(VectorPath is path, FillStyle is fill, Float is offX: 0.0, Float is offY: 0.0){
+		path:ensureBounds();
+		if { !isVisibleRect(x: path:minX + offX - 1.0, y: path:minY + offY - 1.0, w: path:width() + 2.0, h: path:height() + 2.0) } then {
+			return;
 		}
-		LoomPolygon:strokePolygonF(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color), thickness: thickness, quality: quality);
+		local Float is sc: if({ hasVisual }, { if({ visScaleX > visScaleY }, { visScaleX }, { visScaleY }) }, { 1.0 });
+		path:ensureFlattened(tolDoc: VectorPath:toleranceFor(quality: quality, scale: sc));
+		fillPolygonStyledF(xs: path:flatXs, ys: path:flatYs, fill: fill, offX: offX, offY: offY);
+	}
+
+	## Strokes [path] with [color] and [thickness] after O(1) clip-rect culling and monotonic flatness caching.
+	Function is strokePath(VectorPath is path, Int is color, Float is thickness: 1.0, Float is offX: 0.0, Float is offY: 0.0){
+		if { thickness <= 0.0 || color == 0 } then { return; }
+		path:ensureBounds();
+		local Float is pad: thickness * 0.5 + 2.0;
+		if { !isVisibleRect(x: path:minX + offX - pad, y: path:minY + offY - pad, w: path:width() + pad * 2.0, h: path:height() + pad * 2.0) } then {
+			return;
+		}
+		local Float is sc: if({ hasVisual }, { if({ visScaleX > visScaleY }, { visScaleX }, { visScaleY }) }, { 1.0 });
+		path:ensureFlattened(tolDoc: VectorPath:toleranceFor(quality: quality, scale: sc));
+		if { path:closed } then {
+			strokePolygonF(xs: path:flatXs, ys: path:flatYs, color: color, thickness: thickness, offX: offX, offY: offY);
+		} else {
+			drawPolylineF(xs: path:flatXs, ys: path:flatYs, color: color, thickness: thickness, closed: false, offX: offX, offY: offY);
+		}
+	}
+
+	## Draws a sub-pixel polyline defined by ([xs], [ys]), optionally closing the loop.
+	Function is drawPolylineF(
+		Array of Float is xs, Array of Float is ys, Int is color, Float is thickness: 1.0,
+		Boolean is closed: false, Float is offX: 0.0, Float is offY: 0.0
+	){
+		local Float is sx: if({ hasVisual }, { visScaleX }, { 1.0 });
+		local Float is sy: if({ hasVisual }, { visScaleY }, { 1.0 });
+		local Float is bx: if({ hasVisual }, { visAnchorX + (offX - visAnchorX) * sx + visOffsetX }, { offX });
+		local Float is by: if({ hasVisual }, { visAnchorY + (offY - visAnchorY) * sy + visOffsetY }, { offY });
+		LoomLine:drawPolylineF(
+			target: fiberTarget(), xs: xs, ys: ys, color: txColor(color: color), thickness: thickness,
+			closed: closed, quality: quality, scaleX: sx, scaleY: sy, biasX: bx, biasY: by
+		);
 	}
 
 	## Pre-populates lock-free GPOS kerning caches across styled fonts for any non-ASCII characters in [text].

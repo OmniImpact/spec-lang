@@ -126,20 +126,31 @@ Class is DrawShape{
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
 
-	## Returns `true` if the polyline cache needs to be rebuilt for [segsPerSpan].
-	Function of Boolean is needsPolylineCache(Int is segsPerSpan: 12){
-		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
-		return cachedPolySegs != segs;
+	local Function of Int is quantizeSegs(Int is segsPerSpan){
+		if { kind == ShapeKind:POLYGON } then { return 1; }
+		local Int is s: if({ segsPerSpan < 4 }, { 4 }, { segsPerSpan });
+		local Int is q: 4;
+		while { q < s && q < 64 } {
+			q: q * 2;
+		}
+		return q;
 	}
 
-	## Ensures the cached sub-pixel flattened polyline for [segsPerSpan] is up to date.
+	## Returns `true` if the polyline cache needs to be built or refined for [segsPerSpan].
+	Function of Boolean is needsPolylineCache(Int is segsPerSpan: 12){
+		local Int is qSegs: quantizeSegs(segsPerSpan: segsPerSpan);
+		return cachedPolySegs < qSegs;
+	}
+
+	## Ensures the cached sub-pixel flattened polyline is at least [segsPerSpan] precision.
+	## Zooming out reuses finer cached geometry without re-tessellating.
 	Function is ensurePolylineCache(Int is segsPerSpan: 12){
-		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
-		if { cachedPolySegs == segs } then { return; }
+		local Int is qSegs: quantizeSegs(segsPerSpan: segsPerSpan);
+		if { cachedPolySegs >= qSegs } then { return; }
 		cachedPolyXs:clear();
 		cachedPolyYs:clear();
-		samplePolylineF(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: segs);
-		cachedPolySegs: segs;
+		samplePolylineF(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: qSegs);
+		cachedPolySegs: qSegs;
 	}
 
 	## Returns the cached flattened X coordinates (call [ensurePolylineCache] first).
