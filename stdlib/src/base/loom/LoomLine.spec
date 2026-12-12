@@ -15,23 +15,36 @@ Class is LoomLine{
 	## Draws a line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] and [quality].
 	held Function is drawLine(
 		FiberTarget is target, Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0,
-		RenderQuality is quality: RenderQuality:HIGH
+		RenderQuality is quality: RenderQuality:MEDIUM
+	){
+		LoomLine:drawLineF(
+			target: target,
+			x0: (x0 as Float) + 0.5, y0: (y0 as Float) + 0.5,
+			x1: (x1 as Float) + 0.5, y1: (y1 as Float) + 0.5,
+			color: color, thickness: thickness, quality: quality
+		);
+	}
+
+	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] and [quality].
+	held Function is drawLineF(
+		FiberTarget is target, Float is x0, Float is y0, Float is x1, Float is y1, Int is color, Float is thickness: 1.0,
+		RenderQuality is quality: RenderQuality:MEDIUM
 	){
 		if { !target:isValid() || thickness <= 0.0 || color == 0 } then { return; }
 		local Int is baseA: (color >> 24) & 255;
 		if { baseA == 0 } then { return; }
 
-		local Float is ax0: (x0 as Float) + 0.5;
-		local Float is ay0: (y0 as Float) + 0.5;
-		local Float is ax1: (x1 as Float) + 0.5;
-		local Float is ay1: (y1 as Float) + 0.5;
+		local Float is ax0: x0;
+		local Float is ay0: y0;
+		local Float is ax1: x1;
+		local Float is ay1: y1;
 		local Float is halfT: thickness * 0.5;
 		local Int is pad: (halfT + 1.5) as Int;
 
-		local Int is minX: if({ x0 < x1 }, { x0 }, { x1 }) - pad;
-		local Int is maxX: if({ x0 > x1 }, { x0 }, { x1 }) + pad;
-		local Int is minY: if({ y0 < y1 }, { y0 }, { y1 }) - pad;
-		local Int is maxY: if({ y0 > y1 }, { y0 }, { y1 }) + pad;
+		local Int is minX: (Math:floor(value: if({ x0 < x1 }, { x0 }, { x1 })) as Int) - pad;
+		local Int is maxX: (Math:ceil(value: if({ x0 > x1 }, { x0 }, { x1 })) as Int) + pad;
+		local Int is minY: (Math:floor(value: if({ y0 < y1 }, { y0 }, { y1 })) as Int) - pad;
+		local Int is maxY: (Math:ceil(value: if({ y0 > y1 }, { y0 }, { y1 })) as Int) + pad;
 
 		local Int is cX0: target:minX();
 		local Int is cY0: target:minY();
@@ -92,7 +105,7 @@ Class is LoomLine{
 		Int is color,
 		Float is thickness: 1.0,
 		Boolean is closed: false,
-		RenderQuality is quality: RenderQuality:HIGH
+		RenderQuality is quality: RenderQuality:MEDIUM
 	){
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
 		if { n < 2 } then { return; }
@@ -112,6 +125,46 @@ Class is LoomLine{
 		}
 		if { closed && n >= 3 } then {
 			LoomLine:drawLine(
+				target: target,
+				x0: xs:get(index: n - 1),
+				y0: ys:get(index: n - 1),
+				x1: xs:get(index: 0),
+				y1: ys:get(index: 0),
+				color: color,
+				thickness: thickness,
+				quality: quality
+			);
+		}
+	}
+
+	## Draws a connected sub-pixel polyline through ([xs], [ys]), optionally closing the loop.
+	held Function is drawPolylineF(
+		FiberTarget is target,
+		Array of Float is xs,
+		Array of Float is ys,
+		Int is color,
+		Float is thickness: 1.0,
+		Boolean is closed: false,
+		RenderQuality is quality: RenderQuality:MEDIUM
+	){
+		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
+		if { n < 2 } then { return; }
+		local Int is i: 0;
+		while { i + 1 < n } {
+			LoomLine:drawLineF(
+				target: target,
+				x0: xs:get(index: i),
+				y0: ys:get(index: i),
+				x1: xs:get(index: i + 1),
+				y1: ys:get(index: i + 1),
+				color: color,
+				thickness: thickness,
+				quality: quality
+			);
+			i: i + 1;
+		}
+		if { closed && n >= 3 } then {
+			LoomLine:drawLineF(
 				target: target,
 				x0: xs:get(index: n - 1),
 				y0: ys:get(index: n - 1),

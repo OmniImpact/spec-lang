@@ -21,7 +21,7 @@ Class of Node is CanvasView{
 	Float is zoom: 1.0;
 	Int is panX: 0;
 	Int is panY: 0;
-	RenderQuality is quality: RenderQuality:HIGH;
+	RenderQuality is quality: RenderQuality:MEDIUM;
 	Boolean is active: true;
 	Int is padPx: 32;
 	Boolean is clipLayers: true;
@@ -58,7 +58,7 @@ Class of Node is CanvasView{
 	local Int is cachedW: -1;
 	local Int is cachedH: -1;
 	local Float is cachedZoom: -1.0;
-	local RenderQuality is cachedQuality: RenderQuality:HIGH;
+	local RenderQuality is cachedQuality: RenderQuality:MEDIUM;
 
 	## Initializes a [CanvasView], optionally subscribing to a [revision] emitter for repaint/relayout.
 	replace Function is init(
@@ -67,7 +67,7 @@ Class of Node is CanvasView{
 		Float is zoom: 1.0,
 		Int is panX: 0,
 		Int is panY: 0,
-		RenderQuality is quality: RenderQuality:HIGH,
+		RenderQuality is quality: RenderQuality:MEDIUM,
 		Boolean is active: true,
 		Int is padPx: 32,
 		Boolean is clipLayers: true,

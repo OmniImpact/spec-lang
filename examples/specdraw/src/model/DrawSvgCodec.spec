@@ -218,8 +218,8 @@ Class is DrawSvgCodec{
 					pOut:set(index: 0, item: pts:length());
 				} else {
 					local Float is py: pp:readNum(s: pts, posOut: pOut);
-					local Int is tx: Math:round(value: mat:get(index: 0) * px + mat:get(index: 2) * py + mat:get(index: 4)) as Int;
-					local Int is ty: Math:round(value: mat:get(index: 1) * px + mat:get(index: 3) * py + mat:get(index: 5)) as Int;
+					local Float is tx: mat:get(index: 0) * px + mat:get(index: 2) * py + mat:get(index: 4);
+					local Float is ty: mat:get(index: 1) * px + mat:get(index: 3) * py + mat:get(index: 5);
 					nodes:add(item: ShapeNode(x: tx, y: ty));
 				}
 			}
@@ -238,12 +238,12 @@ Class is DrawSvgCodec{
 			local Float is y2: pp:parseFloatStr(tok: attrs:get(key: 'y2', default: '0'));
 			local Array of ShapeNode is nodes: Array([
 				ShapeNode(
-					x: Math:round(value: mat:get(index: 0) * x1 + mat:get(index: 2) * y1 + mat:get(index: 4)) as Int,
-					y: Math:round(value: mat:get(index: 1) * x1 + mat:get(index: 3) * y1 + mat:get(index: 5)) as Int
+					x: mat:get(index: 0) * x1 + mat:get(index: 2) * y1 + mat:get(index: 4),
+					y: mat:get(index: 1) * x1 + mat:get(index: 3) * y1 + mat:get(index: 5)
 				),
 				ShapeNode(
-					x: Math:round(value: mat:get(index: 0) * x2 + mat:get(index: 2) * y2 + mat:get(index: 4)) as Int,
-					y: Math:round(value: mat:get(index: 1) * x2 + mat:get(index: 3) * y2 + mat:get(index: 5)) as Int
+					x: mat:get(index: 0) * x2 + mat:get(index: 2) * y2 + mat:get(index: 4),
+					y: mat:get(index: 1) * x2 + mat:get(index: 3) * y2 + mat:get(index: 5)
 				)
 			]);
 			local DrawShape is sh: (kind: ShapeKind:POLYGON, closed: false, nodes: nodes);

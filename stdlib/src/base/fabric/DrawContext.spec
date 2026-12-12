@@ -29,7 +29,7 @@ Class is DrawContext{
 	held DrawContext is shared: (canvas: PixelCanvas:EMPTY);
 
 	PixelCanvas is canvas: PixelCanvas:EMPTY;
-	RenderQuality is quality: RenderQuality:HIGH;
+	RenderQuality is quality: RenderQuality:MEDIUM;
 	Boolean is hasClip: false;
 	Int is clipX: 0;
 	Int is clipY: 0;
@@ -184,6 +184,16 @@ Class is DrawContext{
 		if { !hasVisual } then { return y; }
 		local Float is v: visAnchorY + ((y as Float) - visAnchorY) * visScaleY + visOffsetY;
 		return if({ v >= 0.0 }, { (v + 0.5) as Int }, { (v - 0.5) as Int });
+	}
+
+	local Function of Float is txXF(Float is x){
+		if { !hasVisual } then { return x; }
+		return visAnchorX + (x - visAnchorX) * visScaleX + visOffsetX;
+	}
+
+	local Function of Float is txYF(Float is y){
+		if { !hasVisual } then { return y; }
+		return visAnchorY + (y - visAnchorY) * visScaleY + visOffsetY;
 	}
 
 	local Function of Int is txW(Int is w){
@@ -1516,7 +1526,62 @@ Class is DrawContext{
 			target: fiberTarget(), xs: txs, ys: tys,
 			sampleColor: local Function of Int(Int is px, Int is py){
 				return txColor(color: fill:sampleAtPx(lx: px - minX, ly: py - minY, w: bw, h: bh):toArgb());
-			}
+			},
+			quality: quality
+		);
+	}
+
+	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]).
+	Function is drawLineF(Float is x0, Float is y0, Float is x1, Float is y1, Int is color, Float is thickness: 1.0){
+		LoomLine:drawLineF(
+			target: fiberTarget(),
+			x0: txXF(x: x0), y0: txYF(y: y0),
+			x1: txXF(x: x1), y1: txYF(y: y1),
+			color: txColor(color: color), thickness: thickness, quality: quality
+		);
+	}
+
+	## Fills a sub-pixel closed polygon defined by ([xs], [ys]) using a [FillStyle].
+	Function is fillPolygonStyledF(Array of Float is xs, Array of Float is ys, FillStyle is fill){
+		local Int is n: xs:length();
+		if { n < 3 || ys:length() < 3 } then { return; }
+		local Array of Float is txs: Array();
+		local Array of Float is tys: Array();
+		local Float is minXf: txXF(x: xs:get(index: 0));
+		local Float is maxXf: minXf;
+		local Float is minYf: txYF(y: ys:get(index: 0));
+		local Float is maxYf: minYf;
+		local Int is i: 0;
+		while { i < n } {
+			local Float is tx: txXF(x: xs:get(index: i));
+			local Float is ty: txYF(y: ys:get(index: i));
+			txs:add(item: tx);
+			tys:add(item: ty);
+			if { tx < minXf } then { minXf: tx; }
+			if { tx > maxXf } then { maxXf: tx; }
+			if { ty < minYf } then { minYf: ty; }
+			if { ty > maxYf } then { maxYf: ty; }
+			i: i + 1;
+		}
+		if { fill:isSolid() } then {
+			LoomPolygon:fillPolygonF(
+				target: fiberTarget(), xs: txs, ys: tys,
+				color: txColor(color: fill:applyEffects(c: fill:baseColorA()):toArgb()),
+				quality: quality
+			);
+			return;
+		}
+		local Int is minX: Math:floor(value: minXf) as Int;
+		local Int is minY: Math:floor(value: minYf) as Int;
+		local Int is bw: (Math:ceil(value: maxXf) as Int) - minX + 1;
+		local Int is bh: (Math:ceil(value: maxYf) as Int) - minY + 1;
+		if { bw <= 0 || bh <= 0 } then { return; }
+		LoomPolygon:fillPolygonSampledF(
+			target: fiberTarget(), xs: txs, ys: tys,
+			sampleColor: local Function of Int(Int is px, Int is py){
+				return txColor(color: fill:sampleAtPx(lx: px - minX, ly: py - minY, w: bw, h: bh):toArgb());
+			},
+			quality: quality
 		);
 	}
 
@@ -1531,7 +1596,21 @@ Class is DrawContext{
 			tys:add(item: txY(y: ys:get(index: i)));
 			i: i + 1;
 		}
-		LoomPolygon:strokePolygon(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color), thickness: thickness);
+		LoomPolygon:strokePolygon(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color), thickness: thickness, quality: quality);
+	}
+
+	## Draws a sub-pixel closed polygon outline defined by ([xs], [ys]).
+	Function is strokePolygonF(Array of Float is xs, Array of Float is ys, Int is color, Float is thickness: 1.0){
+		local Int is n: xs:length();
+		local Array of Float is txs: Array();
+		local Array of Float is tys: Array();
+		local Int is i: 0;
+		while { i < n } {
+			txs:add(item: txXF(x: xs:get(index: i)));
+			tys:add(item: txYF(y: ys:get(index: i)));
+			i: i + 1;
+		}
+		LoomPolygon:strokePolygonF(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color), thickness: thickness, quality: quality);
 	}
 
 	## Pre-populates lock-free GPOS kerning caches across styled fonts for any non-ASCII characters in [text].

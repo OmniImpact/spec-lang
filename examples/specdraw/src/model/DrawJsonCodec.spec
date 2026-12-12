@@ -48,12 +48,12 @@ Class is DrawJsonCodec{
 					local Array of Any is nodesArr: Array();
 					s:nodes:each(action: local Function(ShapeNode is nd){
 						local Map of Any is nMap: Map();
-						nMap:set(key: 'x', value: JsonNumber(rawText: "{{nd:x}}", isFloating: false));
-						nMap:set(key: 'y', value: JsonNumber(rawText: "{{nd:y}}", isFloating: false));
-						nMap:set(key: 'cx1', value: JsonNumber(rawText: "{{nd:cx1}}", isFloating: false));
-						nMap:set(key: 'cy1', value: JsonNumber(rawText: "{{nd:cy1}}", isFloating: false));
-						nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: false));
-						nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: false));
+						nMap:set(key: 'x', value: JsonNumber(rawText: "{{nd:x}}", isFloating: true));
+						nMap:set(key: 'y', value: JsonNumber(rawText: "{{nd:y}}", isFloating: true));
+						nMap:set(key: 'cx1', value: JsonNumber(rawText: "{{nd:cx1}}", isFloating: true));
+						nMap:set(key: 'cy1', value: JsonNumber(rawText: "{{nd:cy1}}", isFloating: true));
+						nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: true));
+						nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: true));
 						nMap:set(key: 'smooth', value: JsonBool(value: nd:smooth));
 						nodesArr:add(item: nMap);
 					});
@@ -170,12 +170,12 @@ Class is DrawJsonCodec{
 		arr:each(action: local Function(Any is nElem){
 			local Map of Any is nMap: nElem as Map;
 			out:add(item: ShapeNode(
-				x: getInt(obj: nMap, key: 'x', default: 0),
-				y: getInt(obj: nMap, key: 'y', default: 0),
-				cx1: getInt(obj: nMap, key: 'cx1', default: 0),
-				cy1: getInt(obj: nMap, key: 'cy1', default: 0),
-				cx2: getInt(obj: nMap, key: 'cx2', default: 0),
-				cy2: getInt(obj: nMap, key: 'cy2', default: 0),
+				x: getFloat(obj: nMap, key: 'x', default: 0.0),
+				y: getFloat(obj: nMap, key: 'y', default: 0.0),
+				cx1: getFloat(obj: nMap, key: 'cx1', default: 0.0),
+				cy1: getFloat(obj: nMap, key: 'cy1', default: 0.0),
+				cx2: getFloat(obj: nMap, key: 'cx2', default: 0.0),
+				cy2: getFloat(obj: nMap, key: 'cy2', default: 0.0),
 				smooth: getBool(obj: nMap, key: 'smooth', default: false)
 			));
 		});

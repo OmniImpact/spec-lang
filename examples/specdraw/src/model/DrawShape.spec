@@ -40,8 +40,8 @@ Class is DrawShape{
 	Boolean is closed: true;
 	Array of ShapeNode is nodes: Array();
 
-	local Array of Int is cachedPolyXs: Array();
-	local Array of Int is cachedPolyYs: Array();
+	local Array of Float is cachedPolyXs: Array();
+	local Array of Float is cachedPolyYs: Array();
 	local Int is cachedPolySegs: -1;
 
 	## Builds the [FillStyle] matching this shape's [fillKind], stops, and gradient geometry.
@@ -126,24 +126,37 @@ Class is DrawShape{
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
 
-	## Ensures the cached flattened polyline for [segsPerSpan] is up to date.
+	## Ensures the cached sub-pixel flattened polyline for [segsPerSpan] is up to date.
 	Function is ensurePolylineCache(Int is segsPerSpan: 12){
 		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
 		if { cachedPolySegs == segs } then { return; }
 		cachedPolyXs:clear();
 		cachedPolyYs:clear();
-		samplePolyline(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: segs);
+		samplePolylineF(outXs: cachedPolyXs, outYs: cachedPolyYs, segsPerSpan: segs);
 		cachedPolySegs: segs;
 	}
 
 	## Returns the cached flattened X coordinates (call [ensurePolylineCache] first).
-	Function of Array of Int is cachedXs(){ return cachedPolyXs; }
+	Function of Array of Float is cachedXsF(){ return cachedPolyXs; }
 
 	## Returns the cached flattened Y coordinates (call [ensurePolylineCache] first).
-	Function of Array of Int is cachedYs(){ return cachedPolyYs; }
+	Function of Array of Float is cachedYsF(){ return cachedPolyYs; }
 
-	## Populates [outXs] and [outYs] with the polygon vertices or sampled Bezier curve points.
+	## Populates [outXs] and [outYs] with rounded integer points of the polygon or sampled Bezier curve.
 	Function is samplePolyline(Array of Int is outXs, Array of Int is outYs, Int is segsPerSpan: 12){
+		local Array of Float is fxs: Array();
+		local Array of Float is fys: Array();
+		samplePolylineF(outXs: fxs, outYs: fys, segsPerSpan: segsPerSpan);
+		local Int is i: 0;
+		while { i < fxs:length() } {
+			outXs:add(item: Math:round(value: fxs:get(index: i)) as Int);
+			outYs:add(item: Math:round(value: fys:get(index: i)) as Int);
+			i: i + 1;
+		}
+	}
+
+	## Populates [outXs] and [outYs] with sub-pixel `Float` points of the polygon or sampled Bezier curve.
+	Function is samplePolylineF(Array of Float is outXs, Array of Float is outYs, Int is segsPerSpan: 12){
 		local Int is n: nodes:length();
 		if { n == 0 } then { return; }
 		if { kind == ShapeKind:POLYGON || n == 1 } then {
@@ -173,10 +186,10 @@ Class is DrawShape{
 				local Float is b1: 3.0 * u2 * t;
 				local Float is b2: 3.0 * u * t2;
 				local Float is b3: t2 * t;
-				local Float is fx: b0 * (n0:x as Float) + b1 * (n0:cx2 as Float) + b2 * (n1:cx1 as Float) + b3 * (n1:x as Float);
-				local Float is fy: b0 * (n0:y as Float) + b1 * (n0:cy2 as Float) + b2 * (n1:cy1 as Float) + b3 * (n1:y as Float);
-				outXs:add(item: (fx + 0.5) as Int);
-				outYs:add(item: (fy + 0.5) as Int);
+				local Float is fx: b0 * n0:x + b1 * n0:cx2 + b2 * n1:cx1 + b3 * n1:x;
+				local Float is fy: b0 * n0:y + b1 * n0:cy2 + b2 * n1:cy1 + b3 * n1:y;
+				outXs:add(item: fx);
+				outYs:add(item: fy);
 				step: step + 1;
 			}
 			si: si + 1;
@@ -253,16 +266,18 @@ Class is DrawShape{
 	Function is moveBy(Int is dx, Int is dy){
 		x: x + dx;
 		y: y + dy;
+		local Float is fdx: dx as Float;
+		local Float is fdy: dy as Float;
 		local Int is i: 0;
 		while { i < nodes:length() } {
-			nodes:get(index: i):moveBy(dx: dx, dy: dy);
+			nodes:get(index: i):moveBy(dx: fdx, dy: fdy);
 			i: i + 1;
 		}
 		if { cachedPolySegs >= 0 } then {
 			local Int is pi: 0;
 			while { pi < cachedPolyXs:length() } {
-				cachedPolyXs:set(index: pi, item: cachedPolyXs:get(index: pi) + dx);
-				cachedPolyYs:set(index: pi, item: cachedPolyYs:get(index: pi) + dy);
+				cachedPolyXs:set(index: pi, item: cachedPolyXs:get(index: pi) + fdx);
+				cachedPolyYs:set(index: pi, item: cachedPolyYs:get(index: pi) + fdy);
 				pi: pi + 1;
 			}
 		}

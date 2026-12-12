@@ -261,16 +261,14 @@ Class is DrawSvgPathParser{
 	){
 		if { nodes:length() > 0 } then {
 			local ShapeNode is prev: nodes:get(index: nodes:length() - 1);
-			local Int is tx1: txX(x: c1x, y: c1y, mat: mat);
-			local Int is ty1: txY(x: c1x, y: c1y, mat: mat);
-			prev:cx2: tx1;
-			prev:cy2: ty1;
+			prev:cx2: txX(x: c1x, y: c1y, mat: mat);
+			prev:cy2: txY(x: c1x, y: c1y, mat: mat);
 			prev:smooth: true;
 		}
-		local Int is tex: txX(x: ex, y: ey, mat: mat);
-		local Int is tey: txY(x: ex, y: ey, mat: mat);
-		local Int is tc2x: txX(x: c2x, y: c2y, mat: mat);
-		local Int is tc2y: txY(x: c2x, y: c2y, mat: mat);
+		local Float is tex: txX(x: ex, y: ey, mat: mat);
+		local Float is tey: txY(x: ex, y: ey, mat: mat);
+		local Float is tc2x: txX(x: c2x, y: c2y, mat: mat);
+		local Float is tc2y: txY(x: c2x, y: c2y, mat: mat);
 		nodes:add(item: ShapeNode(
 			x: tex, y: tey,
 			cx1: tc2x, cy1: tc2y,
@@ -283,7 +281,9 @@ Class is DrawSvgPathParser{
 		if { closed && nodes:length() >= 3 } then {
 			local ShapeNode is first: nodes:get(index: 0);
 			local ShapeNode is last: nodes:get(index: nodes:length() - 1);
-			if { first:x == last:x && first:y == last:y } then {
+			local Float is dx: first:x - last:x;
+			local Float is dy: first:y - last:y;
+			if { (dx * dx + dy * dy) < 0.001 } then {
 				first:cx1: last:cx1;
 				first:cy1: last:cy1;
 				if { last:smooth } then { first:smooth: true; }
@@ -299,14 +299,12 @@ Class is DrawSvgPathParser{
 		return ShapeNode(x: txX(x: x, y: y, mat: mat), y: txY(x: x, y: y, mat: mat));
 	}
 
-	local Function of Int is txX(Float is x, Float is y, Array of Float is mat){
-		local Float is v: mat:get(index: 0) * x + mat:get(index: 2) * y + mat:get(index: 4);
-		return Math:round(value: v) as Int;
+	local Function of Float is txX(Float is x, Float is y, Array of Float is mat){
+		return mat:get(index: 0) * x + mat:get(index: 2) * y + mat:get(index: 4);
 	}
 
-	local Function of Int is txY(Float is x, Float is y, Array of Float is mat){
-		local Float is v: mat:get(index: 1) * x + mat:get(index: 3) * y + mat:get(index: 5);
-		return Math:round(value: v) as Int;
+	local Function of Float is txY(Float is x, Float is y, Array of Float is mat){
+		return mat:get(index: 1) * x + mat:get(index: 3) * y + mat:get(index: 5);
 	}
 
 	local Function of Boolean is isAlpha(Int is ch){

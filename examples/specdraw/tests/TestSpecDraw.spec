@@ -182,7 +182,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		local MenuEntry is qualSub: menus:get(index: 2):children:get(index: 1);
 		Assert:areEqualString('Quality', qualSub:label);
 		Assert:areEqualInt(3, qualSub:children:length());
-		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:HIGH);
+		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:MEDIUM);
 		local Function() is pickLow: qualSub:children:get(index: 0):onSelect;
 		pickLow();
 		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:LOW);
@@ -319,8 +319,8 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(medItem:kind == MenuEntryKind:RADIO);
 		Assert:isTrue(highItem:kind == MenuEntryKind:RADIO);
 		Assert:isFalse(lowItem:checked);
-		Assert:isFalse(medItem:checked);
-		Assert:isTrue(highItem:checked);
+		Assert:isTrue(medItem:checked);
+		Assert:isFalse(highItem:checked);
 	}
 
 	Function is testShapePropertiesAndLayersTree(){
@@ -405,8 +405,8 @@ Class of SpecUnitTest is TestSpecDraw{
 		coord:canvas():onPointerDown(docX: 180, docY: 100);
 		coord:canvas():onPointerMove(docX: 210, docY: 110);
 		coord:canvas():onPointerUp(docX: 210, docY: 110);
-		Assert:areEqualInt(210, poly:nodes:get(index: 1):x);
-		Assert:areEqualInt(110, poly:nodes:get(index: 1):y);
+		Assert:areEqualInt(210, (poly:nodes:get(index: 1):x + 0.5) as Int);
+		Assert:areEqualInt(110, (poly:nodes:get(index: 1):y + 0.5) as Int);
 
 		# 4. Rectangle corner radius and gradient fills + JSON round-trip
 		local Int is rectId: doc:addShape(kind: ShapeKind:RECTANGLE, x: 20, y: 20, w: 120, h: 80);

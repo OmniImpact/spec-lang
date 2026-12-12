@@ -123,10 +123,23 @@ Class of CanvasView is DrawCanvasScrap{
 		}
 	}
 
+	local held Function of Int is resolveCurveSegs(RenderQuality is q, Float is scale){
+		local Float is s: if({ scale > 1.0 }, { scale }, { 1.0 });
+		if { q == RenderQuality:LOW } then {
+			local Int is segs: (4.0 * s + 0.5) as Int;
+			return if({ segs > 16 }, { 16 }, { if({ segs < 4 }, { 4 }, { segs }) });
+		}
+		if { q == RenderQuality:MEDIUM } then {
+			local Int is segs: (8.0 * s + 0.5) as Int;
+			return if({ segs > 32 }, { 32 }, { if({ segs < 8 }, { 8 }, { segs }) });
+		}
+		local Int is segs: (14.0 * s + 0.5) as Int;
+		return if({ segs > 48 }, { 48 }, { if({ segs < 14 }, { 14 }, { segs }) });
+	}
+
 	local Function is paintDocLayers(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
-		local Int is segs: 14;
-		if { ctx:quality == RenderQuality:LOW } then { segs: 4; }
-		if { ctx:quality == RenderQuality:MEDIUM } then { segs: 8; }
+		local Float is sxScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
+		local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: sxScale);
 		local Int is totalShapes: 0;
 		local Int is li: 0;
 		while { li < doc:layers:length() } {
@@ -251,35 +264,38 @@ Class of CanvasView is DrawCanvasScrap{
 	local held Function is paintShape(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape){
 		local FillStyle is fillStyle: shape:buildFillStyle();
 		if { shape:kind == ShapeKind:POLYGON || shape:kind == ShapeKind:CURVE } then {
-			local Int is segs: 14;
-			if { ctx:quality == RenderQuality:LOW } then { segs: 4; }
-			if { ctx:quality == RenderQuality:MEDIUM } then { segs: 8; }
+			local Float is zScale: if({ ctx:hasVisual }, { ctx:visScaleX }, { 1.0 });
+			local Int is segs: DrawCanvasScrap:resolveCurveSegs(q: ctx:quality, scale: zScale);
 			shape:ensurePolylineCache(segsPerSpan: segs);
-			local Array of Int is cxs: shape:cachedXs();
-			local Array of Int is cys: shape:cachedYs();
+			local Array of Float is cxs: shape:cachedXsF();
+			local Array of Float is cys: shape:cachedYsF();
 			local Int is n: cxs:length();
 			if { n < 2 } then { return; }
-			local Array of Int is xs: Array();
-			local Array of Int is ys: Array();
+			local Float is fox: ox as Float;
+			local Float is foy: oy as Float;
+			local Array of Float is xs: Array();
+			local Array of Float is ys: Array();
 			local Int is oi: 0;
 			while { oi < n } {
-				xs:add(item: ox + cxs:get(index: oi));
-				ys:add(item: oy + cys:get(index: oi));
+				xs:add(item: fox + cxs:get(index: oi));
+				ys:add(item: foy + cys:get(index: oi));
 				oi: oi + 1;
 			}
 			if { shape:closed && xs:length() >= 3 } then {
-				ctx:fillPolygonStyled(xs: xs, ys: ys, fill: fillStyle);
+				ctx:fillPolygonStyledF(xs: xs, ys: ys, fill: fillStyle);
 			}
 			if { shape:strokeWidth > 0 } then {
+				local Float is sw: (shape:strokeWidth as Float) * zScale;
+				if { sw < 0.75 } then { sw: 0.75; }
 				if { shape:closed && xs:length() >= 3 } then {
-					ctx:strokePolygon(xs: xs, ys: ys, color: shape:strokeColor, thickness: shape:strokeWidth as Float);
+					ctx:strokePolygonF(xs: xs, ys: ys, color: shape:strokeColor, thickness: sw);
 				} else {
 					local Int is pi: 0;
 					while { pi + 1 < xs:length() } {
-						ctx:drawLine(
+						ctx:drawLineF(
 							x0: xs:get(index: pi), y0: ys:get(index: pi),
 							x1: xs:get(index: pi + 1), y1: ys:get(index: pi + 1),
-							color: shape:strokeColor, thickness: shape:strokeWidth as Float
+							color: shape:strokeColor, thickness: sw
 						);
 						pi: pi + 1;
 					}
@@ -386,20 +402,26 @@ Class of CanvasView is DrawCanvasScrap{
 		local Int is i: 0;
 		while { i < shape:nodes:length() } {
 			local ShapeNode is nd: shape:nodes:get(index: i);
+			local Int is nx: (nd:x + 0.5) as Int;
+			local Int is ny: (nd:y + 0.5) as Int;
 			if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
-				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nd:x, y0: nd:y, x1: nd:cx1, y1: nd:cy1, zoom: zoom);
-				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nd:x, y0: nd:y, x1: nd:cx2, y1: nd:cy2, zoom: zoom);
+				local Int is ncx1: (nd:cx1 + 0.5) as Int;
+				local Int is ncy1: (nd:cy1 + 0.5) as Int;
+				local Int is ncx2: (nd:cx2 + 0.5) as Int;
+				local Int is ncy2: (nd:cy2 + 0.5) as Int;
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx1, y1: ncy1, zoom: zoom);
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx2, y1: ncy2, zoom: zoom);
 				CanvasOverlayPrimitives:paintControlHandle(
-					ctx: ctx, ox: ox, oy: oy, x: nd:cx1, y: nd:cy1, zoom: zoom,
+					ctx: ctx, ox: ox, oy: oy, x: ncx1, y: ncy1, zoom: zoom,
 					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
 				);
 				CanvasOverlayPrimitives:paintControlHandle(
-					ctx: ctx, ox: ox, oy: oy, x: nd:cx2, y: nd:cy2, zoom: zoom,
+					ctx: ctx, ox: ox, oy: oy, x: ncx2, y: ncy2, zoom: zoom,
 					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
 				);
 			}
-			local Int is hx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: nd:x, zoom: zoom);
-			local Int is hy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: nd:y, zoom: zoom);
+			local Int is hx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: nx, zoom: zoom);
+			local Int is hy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ny, zoom: zoom);
 			CanvasOverlayPrimitives:paintHandle(
 				ctx: ctx, hx: hx, hy: hy,
 				accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,

@@ -44,7 +44,7 @@ is SpecDrawCoordinator{
 	local TextEmitter is windowTitleEm: (initial: SpecDrawStrings:APP_TITLE);
 	local TextEmitter is statusTextEm: (initial: 'Ready');
 	local EnumEmitter of ThemePreset is themePresetEm: (initial: ThemePreset:DARK);
-	local EnumEmitter of RenderQuality is qualityEm: (initial: RenderQuality:HIGH);
+	local EnumEmitter of RenderQuality is qualityEm: (initial: RenderQuality:MEDIUM);
 	local TextEmitter is docSummaryEm: (initial: '');
 	local StringListEmitter is tabTitlesEm: ();
 	local IntEmitter is activeTabIndexEm: (initial: 0);
@@ -601,8 +601,8 @@ is SpecDrawCoordinator{
 				dragMode: 5;
 				curvingHandle: activeToolVal == DrawTool:CURVE;
 				local Array of ShapeNode is initNodes: Array([
-					ShapeNode(x: docX, y: docY),
-					ShapeNode(x: docX, y: docY)
+					ShapeNode(x: docX as Float, y: docY as Float),
+					ShapeNode(x: docX as Float, y: docY as Float)
 				]);
 				draft: DrawShape(id: 0, kind: nk, closed: nk == ShapeKind:POLYGON, nodes: initNodes);
 				selectedId: -1;
@@ -613,7 +613,7 @@ is SpecDrawCoordinator{
 			local Int is nCount: draft:nodes:length();
 			if { nCount >= 4 } then {
 				local ShapeNode is first: draft:nodes:get(index: 0);
-				if { nearPt(ax: docX, ay: docY, bx: first:x, by: first:y, tol: 10) } then {
+				if { nearPt(ax: docX, ay: docY, bx: (first:x + 0.5) as Int, by: (first:y + 0.5) as Int, tol: 10) } then {
 					draft:closed: true;
 					finishNodeDraft();
 					return;
@@ -621,14 +621,14 @@ is SpecDrawCoordinator{
 			}
 			if { nCount >= 1 } then {
 				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
-				tail:x: docX;
-				tail:y: docY;
-				tail:cx1: docX;
-				tail:cy1: docY;
-				tail:cx2: docX;
-				tail:cy2: docY;
+				tail:x: docX as Float;
+				tail:y: docY as Float;
+				tail:cx1: docX as Float;
+				tail:cy1: docY as Float;
+				tail:cx2: docX as Float;
+				tail:cy2: docY as Float;
 			}
-			draft:nodes:add(item: ShapeNode(x: docX, y: docY));
+			draft:nodes:add(item: ShapeNode(x: docX as Float, y: docY as Float));
 			curvingHandle: activeToolVal == DrawTool:CURVE;
 			bumpCanvasRev();
 			return;
@@ -692,22 +692,22 @@ is SpecDrawCoordinator{
 			local Int is nCount: draft:nodes:length();
 			if { curvingHandle && nCount >= 2 } then {
 				local ShapeNode is anchor: draft:nodes:get(index: nCount - 2);
-				local Int is dx: docX - anchor:x;
-				local Int is dy: docY - anchor:y;
+				local Float is dx: (docX as Float) - anchor:x;
+				local Float is dy: (docY as Float) - anchor:y;
 				anchor:smooth: true;
-				anchor:cx2: docX;
-				anchor:cy2: docY;
+				anchor:cx2: docX as Float;
+				anchor:cy2: docY as Float;
 				anchor:cx1: anchor:x - dx;
 				anchor:cy1: anchor:y - dy;
 			}
 			if { nCount >= 1 } then {
 				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
-				tail:x: docX;
-				tail:y: docY;
-				tail:cx1: docX;
-				tail:cy1: docY;
-				tail:cx2: docX;
-				tail:cy2: docY;
+				tail:x: docX as Float;
+				tail:y: docY as Float;
+				tail:cx1: docX as Float;
+				tail:cy1: docY as Float;
+				tail:cx2: docX as Float;
+				tail:cy2: docY as Float;
 			}
 			bumpCanvasRev();
 			return;
@@ -844,18 +844,18 @@ is SpecDrawCoordinator{
 			while { i < shape:nodes:length() } {
 				local ShapeNode is nd: shape:nodes:get(index: i);
 				if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
-					if { nearPt(ax: px, ay: py, bx: nd:cx1, by: nd:cy1, tol: 7) } then {
+					if { nearPt(ax: px, ay: py, bx: (nd:cx1 + 0.5) as Int, by: (nd:cy1 + 0.5) as Int, tol: 7) } then {
 						editNodeIdx: i;
 						editHandlePart: 1;
 						return true;
 					}
-					if { nearPt(ax: px, ay: py, bx: nd:cx2, by: nd:cy2, tol: 7) } then {
+					if { nearPt(ax: px, ay: py, bx: (nd:cx2 + 0.5) as Int, by: (nd:cy2 + 0.5) as Int, tol: 7) } then {
 						editNodeIdx: i;
 						editHandlePart: 2;
 						return true;
 					}
 				}
-				if { nearPt(ax: px, ay: py, bx: nd:x, by: nd:y, tol: 8) } then {
+				if { nearPt(ax: px, ay: py, bx: (nd:x + 0.5) as Int, by: (nd:y + 0.5) as Int, tol: 8) } then {
 					editNodeIdx: i;
 					editHandlePart: 0;
 					return true;
@@ -882,15 +882,15 @@ is SpecDrawCoordinator{
 		if { editNodeIdx < 0 || editNodeIdx >= shape:nodes:length() } then { return; }
 		local ShapeNode is nd: shape:nodes:get(index: editNodeIdx);
 		if { editHandlePart == 0 } then {
-			nd:moveBy(dx: docX - nd:x, dy: docY - nd:y);
+			nd:moveBy(dx: (docX as Float) - nd:x, dy: (docY as Float) - nd:y);
 		} else {
 			if { editHandlePart == 1 } then {
-				nd:cx1: docX;
-				nd:cy1: docY;
+				nd:cx1: docX as Float;
+				nd:cy1: docY as Float;
 				nd:smooth: true;
 			} else {
-				nd:cx2: docX;
-				nd:cy2: docY;
+				nd:cx2: docX as Float;
+				nd:cy2: docY as Float;
 				nd:smooth: true;
 			}
 		}

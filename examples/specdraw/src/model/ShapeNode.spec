@@ -1,26 +1,26 @@
 #! Package specdraw:model
-#! Anchor node with optional cubic Bezier control handles for polygon and curve [DrawShape]s.
+#! Anchor node with optional sub-pixel cubic Bezier control handles for polygon and curve [DrawShape]s.
 
-## Vertex or Bezier anchor point in document coordinates.
+## Vertex or Bezier anchor point in document coordinates (`Float` precision).
 Class is ShapeNode{
 	replace [String] is namespace: ['specdraw', 'model'];
 
-	Int is x: 0;
-	Int is y: 0;
-	Int is cx1: 0;
-	Int is cy1: 0;
-	Int is cx2: 0;
-	Int is cy2: 0;
+	Float is x: 0.0;
+	Float is y: 0.0;
+	Float is cx1: 0.0;
+	Float is cy1: 0.0;
+	Float is cx2: 0.0;
+	Float is cy2: 0.0;
 	Boolean is smooth: false;
 
 	## Initializes a [ShapeNode] at ([x], [y]) with optional incoming/outgoing cubic handles.
 	replace Function is init(
-		Int is x: 0,
-		Int is y: 0,
-		Int is cx1: 0,
-		Int is cy1: 0,
-		Int is cx2: 0,
-		Int is cy2: 0,
+		Float is x: 0.0,
+		Float is y: 0.0,
+		Float is cx1: 0.0,
+		Float is cy1: 0.0,
+		Float is cx2: 0.0,
+		Float is cy2: 0.0,
 		Boolean is smooth: false
 	){
 		:x: x;
@@ -33,7 +33,7 @@ Class is ShapeNode{
 	}
 
 	## Translates this node and its control handles by ([dx], [dy]).
-	Function is moveBy(Int is dx, Int is dy){
+	Function is moveBy(Float is dx, Float is dy){
 		x: x + dx;
 		y: y + dy;
 		cx1: cx1 + dx;
