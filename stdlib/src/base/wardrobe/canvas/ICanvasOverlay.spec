@@ -9,8 +9,8 @@ Interface is ICanvasOverlay{
 		['base', 'fabric', DrawContext]
 	];
 
-	## Paints overlay primitives above all layers, rooted at ([ox], [oy]).
-	Function is paint(DrawContext is ctx, Int is ox, Int is oy, Int is width, Int is height);
+	## Paints overlay primitives above all layers in screen space, anchored at ([ox], [oy]) with [zoom].
+	Function is paint(DrawContext is ctx, Int is ox, Int is oy, Int is width, Int is height, Float is zoom);
 
 	## Handles pointer-down in document coordinates ([docX], [docY]); returns `true` if consumed.
 	Function of Boolean is onPointerDown(Int is docX, Int is docY);

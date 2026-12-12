@@ -8,8 +8,9 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'fiber', RenderQuality],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', MenuEntry],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, DrawTool, ShapeKind]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
@@ -38,6 +39,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	local TextEmitter is windowTitleEm: (initial: SpecDrawStrings:APP_TITLE);
 	local TextEmitter is statusTextEm: (initial: 'Ready');
 	local EnumEmitter of ThemePreset is themePresetEm: (initial: ThemePreset:DARK);
+	local EnumEmitter of RenderQuality is qualityEm: (initial: RenderQuality:HIGH);
 	local TextEmitter is docSummaryEm: (initial: '');
 	local StringListEmitter is tabTitlesEm: ();
 	local IntEmitter is activeTabIndexEm: (initial: 0);
@@ -49,6 +51,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	local FloatEmitter is zoomPercentEm: (initial: 100.0);
 	local Int is viewportW: 720;
 	local Int is viewportH: 560;
+	local Boolean is hasViewportInit: false;
 
 	local Boolean is pagePropSelected: false;
 	local BoolEmitter is pagePropVisibleEm: (initial: false);
@@ -68,6 +71,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	local BoolEmitter is rectangleActiveEm: (initial: false);
 	local Int is panXVal: 0;
 	local Int is panYVal: 0;
+	local Float is pinchStartZoom: 100.0;
 
 	local IntEmitter is canvasRevEm: (initial: 0);
 	local Int is selectedId: -1;
@@ -139,7 +143,12 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 
 	replace Function is setViewportSize(Int is width, Int is height){
 		if { width <= 0 || height <= 0 } then { return; }
-		if { viewportW == width && viewportH == height } then { return; }
+		if { hasViewportInit } then {
+			local Int is dw: if({ width > viewportW }, { width - viewportW }, { viewportW - width });
+			local Int is dh: if({ height > viewportH }, { height - viewportH }, { viewportH - height });
+			if { dw <= 20 && dh <= 20 } then { return; }
+		}
+		hasViewportInit: true;
 		viewportW: width;
 		viewportH: height;
 		recalcZoomBounds(snapToFit: false);
@@ -283,6 +292,8 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		return DrawDoc();
 	}
 
+	replace Function of RenderQuality is renderQuality(){ return qualityEm:current(); }
+
 	replace Function of Float is zoomFactor(){
 		return zoomPercentEm:current() / 100.0;
 	}
@@ -305,6 +316,27 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		if { step > 0.0 && step < 2.0 } then { step: 2.0; }
 		if { step < 0.0 && step > -2.0 } then { step: -2.0; }
 		setZoomPercent(percent: cur + step);
+	}
+
+	replace Function of Boolean is onPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy){
+		if { !hasActiveDoc() } then { return false; }
+		if { phase == 0 } then {
+			pinchStartZoom: zoomPercentEm:current();
+			return true;
+		}
+		if { phase == 1 } then {
+			local Float is factor: (scalePermille as Float) / 1000.0;
+			if { factor > 0.01 } then {
+				setZoomPercent(percent: pinchStartZoom * factor);
+			}
+			if { dx != 0 || dy != 0 } then {
+				panXVal: panXVal + dx;
+				panYVal: panYVal + dy;
+				bumpCanvasRev();
+			}
+			return true;
+		}
+		return phase == 2;
 	}
 
 	replace Function of Int is selectedShapeId(){ return selectedId; }
@@ -455,7 +487,9 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		local Int is y2: shape:y + shape:h;
 		local Int is xm: x0 + shape:w / 2;
 		local Int is ym: y0 + shape:h / 2;
-		local Int is r: SpecDrawConsts:HANDLE_HIT_PX;
+		local Float is z: zoomFactor();
+		local Int is r: (((SpecDrawConsts:HANDLE_HIT_PX as Float) / if({ z > 0.05 }, { z }, { 1.0 })) + 0.5) as Int;
+		if { r < 3 } then { r: 3; }
 		if { nearPt(px: px, py: py, tx: x0, ty: y0, r: r) } then { return 0; }
 		if { nearPt(px: px, py: py, tx: xm, ty: y0, r: r) } then { return 1; }
 		if { nearPt(px: px, py: py, tx: x2, ty: y0, r: r) } then { return 2; }
@@ -557,8 +591,41 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 				MenuEntry(
 					label: SpecDrawStrings:ITEM_THEME,
 					children: Array([
-						MenuEntry(label: SpecDrawStrings:ITEM_THEME_LIGHT, onSelect: setLightTheme),
-						MenuEntry(label: SpecDrawStrings:ITEM_THEME_DARK, onSelect: setDarkTheme)
+						MenuEntry(
+							label: SpecDrawStrings:ITEM_THEME_LIGHT,
+							kind: MenuEntryKind:RADIO,
+							checked: themePresetEm:current() == ThemePreset:LIGHT,
+							onSelect: setLightTheme
+						),
+						MenuEntry(
+							label: SpecDrawStrings:ITEM_THEME_DARK,
+							kind: MenuEntryKind:RADIO,
+							checked: themePresetEm:current() == ThemePreset:DARK,
+							onSelect: setDarkTheme
+						)
+					])
+				),
+				MenuEntry(
+					label: SpecDrawStrings:ITEM_QUALITY,
+					children: Array([
+						MenuEntry(
+							label: SpecDrawStrings:ITEM_QUALITY_LOW,
+							kind: MenuEntryKind:RADIO,
+							checked: qualityEm:current() == RenderQuality:LOW,
+							onSelect: setQualityLow
+						),
+						MenuEntry(
+							label: SpecDrawStrings:ITEM_QUALITY_MEDIUM,
+							kind: MenuEntryKind:RADIO,
+							checked: qualityEm:current() == RenderQuality:MEDIUM,
+							onSelect: setQualityMedium
+						),
+						MenuEntry(
+							label: SpecDrawStrings:ITEM_QUALITY_HIGH,
+							kind: MenuEntryKind:RADIO,
+							checked: qualityEm:current() == RenderQuality:HIGH,
+							onSelect: setQualityHigh
+						)
 					])
 				)
 			])
@@ -586,6 +653,24 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	local Function is setDarkTheme(){
 		themePresetEm:emit(value: ThemePreset:DARK);
 		statusTextEm:emit(value: 'Theme: Dark');
+	}
+
+	local Function is setQualityLow(){
+		qualityEm:emit(value: RenderQuality:LOW);
+		statusTextEm:emit(value: 'Quality: Low');
+		bumpCanvasRev();
+	}
+
+	local Function is setQualityMedium(){
+		qualityEm:emit(value: RenderQuality:MEDIUM);
+		statusTextEm:emit(value: 'Quality: Medium');
+		bumpCanvasRev();
+	}
+
+	local Function is setQualityHigh(){
+		qualityEm:emit(value: RenderQuality:HIGH);
+		statusTextEm:emit(value: 'Quality: High');
+		bumpCanvasRev();
 	}
 
 	local Function is placeholderCut(){

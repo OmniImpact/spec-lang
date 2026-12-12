@@ -126,6 +126,13 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		return cur;
 	}
 
+	## Returns the bounding [Rect] of the immediate parent [Node], or an empty [Rect] when unparented.
+	Function of Rect is parentBounds(){
+		if { parentAddr == 0 } then { return Rect(); }
+		local Node is p: Mem:addrToObj(addr: parentAddr, default: Node());
+		return p:bounds;
+	}
+
 	## Appends [child] and marks layout dirty up the ancestor chain.
 	Function is addChild(Node is child){
 		child:setParent(parent: :);

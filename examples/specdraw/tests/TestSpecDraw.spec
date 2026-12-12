@@ -6,8 +6,9 @@ Class of SpecUnitTest is TestSpecDraw{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
+		['base', 'fiber', RenderQuality],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', MenuEntry],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, ShapeKind]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
@@ -172,10 +173,23 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualString('Cut', menus:get(index: 1):children:get(index: 0):label);
 		Assert:areEqualString('Copy', menus:get(index: 1):children:get(index: 1):label);
 		Assert:areEqualString('Paste', menus:get(index: 1):children:get(index: 2):label);
-		Assert:areEqualInt(1, menus:get(index: 2):children:length());
+		Assert:areEqualInt(2, menus:get(index: 2):children:length());
 		local MenuEntry is themeSub: menus:get(index: 2):children:get(index: 0);
 		Assert:areEqualString('Theme', themeSub:label);
 		Assert:areEqualInt(2, themeSub:children:length());
+		local MenuEntry is qualSub: menus:get(index: 2):children:get(index: 1);
+		Assert:areEqualString('Quality', qualSub:label);
+		Assert:areEqualInt(3, qualSub:children:length());
+		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:HIGH);
+		local Function() is pickLow: qualSub:children:get(index: 0):onSelect;
+		pickLow();
+		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:LOW);
+		local Function() is pickMed: qualSub:children:get(index: 1):onSelect;
+		pickMed();
+		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:MEDIUM);
+		local Function() is pickHigh: qualSub:children:get(index: 2):onSelect;
+		pickHigh();
+		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:HIGH);
 		Assert:areEqualInt(1, menus:get(index: 3):children:length());
 		Assert:areEqualString('Page', menus:get(index: 3):children:get(index: 0):label);
 
@@ -265,5 +279,45 @@ Class of SpecUnitTest is TestSpecDraw{
 		coord:zoomToFit();
 		Assert:areEqualInt(0, coord:canvas():panX());
 		Assert:areEqualInt(0, coord:canvas():panY());
+
+		# Pinch zoom (touchpad & touchscreen) scales from gesture start
+		local Float is pinchBase: coord:zoomPercent():current();
+		Assert:isTrue(coord:canvas():onPinch(phase: 0, scalePermille: 1000, dx: 0, dy: 0));
+		Assert:isTrue(coord:canvas():onPinch(phase: 1, scalePermille: 1500, dx: 10, dy: -5));
+		Assert:isTrue(coord:zoomPercent():current() > pinchBase);
+		Assert:areEqualInt(10, coord:canvas():panX());
+		Assert:areEqualInt(-5, coord:canvas():panY());
+		Assert:isTrue(coord:canvas():onPinch(phase: 2, scalePermille: 1000, dx: 0, dy: 0));
+
+		# Small scrollbar-toggle viewport delta (<=20px) does not jitter zoomMin/zoomMax
+		local Float is minBefore: coord:zoomMinPercent():current();
+		coord:canvas():setViewportSize(width: 850, height: 650);
+		Assert:isTrue(coord:zoomMinPercent():current() == minBefore);
+	}
+
+	Function is testViewMenuRadioButtons(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		local Array of MenuEntry is menus: coord:topMenuBarMenus();
+		local MenuEntry is viewMenu: menus:get(index: 2);
+		local MenuEntry is themeMenu: viewMenu:children:get(index: 0);
+		local MenuEntry is qualityMenu: viewMenu:children:get(index: 1);
+
+		local MenuEntry is lightItem: themeMenu:children:get(index: 0);
+		local MenuEntry is darkItem: themeMenu:children:get(index: 1);
+		Assert:isTrue(lightItem:kind == MenuEntryKind:RADIO);
+		Assert:isTrue(darkItem:kind == MenuEntryKind:RADIO);
+		Assert:isFalse(lightItem:checked);
+		Assert:isTrue(darkItem:checked);
+
+		local MenuEntry is lowItem: qualityMenu:children:get(index: 0);
+		local MenuEntry is medItem: qualityMenu:children:get(index: 1);
+		local MenuEntry is highItem: qualityMenu:children:get(index: 2);
+		Assert:isTrue(lowItem:kind == MenuEntryKind:RADIO);
+		Assert:isTrue(medItem:kind == MenuEntryKind:RADIO);
+		Assert:isTrue(highItem:kind == MenuEntryKind:RADIO);
+		Assert:isFalse(lowItem:checked);
+		Assert:isFalse(medItem:checked);
+		Assert:isTrue(highItem:checked);
 	}
 }

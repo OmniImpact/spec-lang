@@ -7,6 +7,7 @@ Interface is ICanvasCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', IntEmitter],
+		['base', 'fiber', RenderQuality],
 		['specdraw', 'model', [DrawDoc, DrawShape]]
 	];
 
@@ -15,6 +16,9 @@ Interface is ICanvasCoordinator{
 
 	## Returns `true` if a drawing document is currently open.
 	Function of Boolean is hasActiveDoc();
+
+	## Returns the active canvas [RenderQuality].
+	Function of RenderQuality is renderQuality();
 
 	## Returns the currently active [DrawDoc].
 	Function of DrawDoc is currentDoc();
@@ -36,6 +40,9 @@ Interface is ICanvasCoordinator{
 
 	## Handles Ctrl+scroll zoom input with raw axis [delta].
 	Function is onCtrlScroll(Int is delta);
+
+	## Handles touchpad/touchscreen pinch gesture ([phase]: 0=begin, 1=update, 2=end).
+	Function of Boolean is onPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy);
 
 	## Returns the currently selected shape ID, or `-1` if none.
 	Function of Int is selectedShapeId();

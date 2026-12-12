@@ -114,7 +114,8 @@ Class is SuitWindow{
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:TouchMotion(id: a, x: b, y: c) },
 		local Function of InputEvent(Int is _a, Int is _b, Int is _c, Int is _d){ InputEvent:TouchCancel },
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:PointerEnter(entered: a != 0, x: b, y: c) },
-		local Function of InputEvent(Int is a, Int is _b, Int is _c, Int is _d){ InputEvent:KeyFocus(focused: a != 0) }
+		local Function of InputEvent(Int is a, Int is _b, Int is _c, Int is _d){ InputEvent:KeyFocus(focused: a != 0) },
+		local Function of InputEvent(Int is a, Int is b, Int is c, Int is d){ InputEvent:PointerPinch(phase: a, scalePermille: b, dx: c, dy: d) }
 	]);
 
 	## Pops the next raw input event as an [InputEvent] variant (`InputEvent:None` when empty),
@@ -123,16 +124,14 @@ Class is SuitWindow{
 	Function of InputEvent is pollEvent(){
 		if { evBufAddr == 0 } then { evBufAddr: Mem:alloc(bytes: 20); }
 		if { !native:pollEventRaw(out5I32Addr: evBufAddr) } then { return InputEvent:None; }
-		local Int is kind: Mem:loadI32(ptr: evBufAddr, byteOffset: 0);
+		local Int is kind: Mem:loadS32(ptr: evBufAddr, byteOffset: 0);
 		if { kind < 0 || kind >= SuitWindow:eventBuilders:length() } then { return InputEvent:None; }
 		local Function is ctor: SuitWindow:eventBuilders:get(index: kind);
-		local Int is rawB: Mem:loadI32(ptr: evBufAddr, byteOffset: 8);
-		local Int is bVal: if({ kind == 3 && rawB >= 2147483648 }, { rawB - 4294967296 }, { rawB });
 		return ctor(
-			Mem:loadI32(ptr: evBufAddr, byteOffset: 4),
-			bVal,
-			Mem:loadI32(ptr: evBufAddr, byteOffset: 12),
-			Mem:loadI32(ptr: evBufAddr, byteOffset: 16)
+			Mem:loadS32(ptr: evBufAddr, byteOffset: 4),
+			Mem:loadS32(ptr: evBufAddr, byteOffset: 8),
+			Mem:loadS32(ptr: evBufAddr, byteOffset: 12),
+			Mem:loadS32(ptr: evBufAddr, byteOffset: 16)
 		) as InputEvent;
 	}
 

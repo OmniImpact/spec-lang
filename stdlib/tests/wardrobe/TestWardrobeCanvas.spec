@@ -23,6 +23,9 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		local Boolean is overlayPainted: false;
 		local Int is gotDownX: -1;
 		local Int is gotDownY: -1;
+		local Int is gotPinchPhase: -1;
+		local Int is gotPinchScale: 0;
+		local Int is gotPanDx: 0;
 
 		local CanvasLayer is visibleLayer: (
 			name: 'Visible',
@@ -43,9 +46,9 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		);
 		local CanvasOverlay is overlay: (
 			visible: true,
-			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h){
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h, Float is zoom){
 				overlayPainted: true;
-				CanvasOverlay:paintSelectionBox(ctx: ctx, ox: ox, oy: oy, x: 10, y: 10, w: 20, h: 20);
+				CanvasOverlay:paintSelectionBox(ctx: ctx, ox: ox, oy: oy, x: 10, y: 10, w: 20, h: 20, zoom: zoom);
 			},
 			onDown: local Function of Boolean (Int is docX, Int is docY){
 				gotDownX: docX;
@@ -66,7 +69,16 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 			padPx: 10,
 			background: CanvasBackground(fillColor: 0xFFFFFFFF, borderColor: 0xFF000000, borderThickness: 1),
 			layers: layerList,
-			overlays: overlayList
+			overlays: overlayList,
+			onPanDelta: local Function of Boolean (Int is dx, Int is _dy){
+				gotPanDx: gotPanDx + dx;
+				return true;
+			},
+			onPinch: local Function of Boolean (Int is phase, Int is scalePermille, Int is _dx, Int is _dy){
+				gotPinchPhase: phase;
+				gotPinchScale: scalePermille;
+				return true;
+			}
 		);
 
 		local Size is measured: view:onMeasure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 400));
@@ -101,5 +113,25 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:isTrue(handled);
 		Assert:areEqualInt(15, gotDownX);
 		Assert:areEqualInt(15, gotDownY);
+
+		# Touchpad PointerPinch dispatches to onPinch
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:PointerPinch(phase: 0, scalePermille: 1000, dx: 0, dy: 0)));
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:PointerPinch(phase: 1, scalePermille: 1250, dx: 2, dy: -1)));
+		Assert:areEqualInt(1, gotPinchPhase);
+		Assert:areEqualInt(1250, gotPinchScale);
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:PointerPinch(phase: 2, scalePermille: 1000, dx: 0, dy: 0)));
+
+		# Touchscreen 1-finger pan + 2-finger pinch via TouchDown/Motion/Up
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchDown(id: 1, x: 30, y: 30)));
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchMotion(id: 1, x: 42, y: 30)));
+		Assert:areEqualInt(12, gotPanDx);
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchDown(id: 2, x: 52, y: 30)));
+		Assert:areEqualInt(0, gotPinchPhase);
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchMotion(id: 2, x: 62, y: 30)));
+		Assert:areEqualInt(1, gotPinchPhase);
+		Assert:areEqualInt(2000, gotPinchScale);
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchUp(id: 2)));
+		Assert:areEqualInt(2, gotPinchPhase);
+		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchUp(id: 1)));
 	}
 }

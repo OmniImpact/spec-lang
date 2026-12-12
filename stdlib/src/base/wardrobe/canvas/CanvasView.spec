@@ -6,11 +6,13 @@ Class of Node is CanvasView{
 	replace [String] is namespace: ['base', 'wardrobe', 'canvas'];
 
 	merge [[String]] is using: [
+		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [IntEmitter, SignalBag]],
+		['base', 'fiber', RenderQuality],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', [InputEvent, MouseButton]],
-		['base', 'suit', 'layout', [Constraints, Node, Size]],
+		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', 'canvas', [CanvasBackground, ICanvasBackground, ICanvasLayer, ICanvasOverlay]]
 	];
 
@@ -19,6 +21,7 @@ Class of Node is CanvasView{
 	Float is zoom: 1.0;
 	Int is panX: 0;
 	Int is panY: 0;
+	RenderQuality is quality: RenderQuality:HIGH;
 	Boolean is active: true;
 	Int is padPx: 32;
 	Boolean is clipLayers: true;
@@ -29,6 +32,7 @@ Class of Node is CanvasView{
 	Function is onViewportResize: local Function(Int is _w, Int is _h){};
 	Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; };
 	Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; };
+	Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; };
 
 	local SignalBag is bag: ();
 	local Boolean is dragging: false;
@@ -37,6 +41,16 @@ Class of Node is CanvasView{
 	local Int is lastViewH: -1;
 	local Int is lastDragX: 0;
 	local Int is lastDragY: 0;
+	local Int is touchCount: 0;
+	local Int is t0Id: -1;
+	local Int is t0X: 0;
+	local Int is t0Y: 0;
+	local Int is t1Id: -1;
+	local Int is t1X: 0;
+	local Int is t1Y: 0;
+	local Float is pinchBaseDist: 0.0;
+	local Int is pinchLastMidX: 0;
+	local Int is pinchLastMidY: 0;
 
 	## Initializes a [CanvasView], optionally subscribing to a [revision] emitter for repaint/relayout.
 	replace Function is init(
@@ -45,6 +59,7 @@ Class of Node is CanvasView{
 		Float is zoom: 1.0,
 		Int is panX: 0,
 		Int is panY: 0,
+		RenderQuality is quality: RenderQuality:HIGH,
 		Boolean is active: true,
 		Int is padPx: 32,
 		Boolean is clipLayers: true,
@@ -55,13 +70,15 @@ Class of Node is CanvasView{
 		Function is onBeforePaint: local Function(){},
 		Function is onViewportResize: local Function(Int is _w, Int is _h){},
 		Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; },
-		Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; }
+		Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; },
+		Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; }
 	){
 		:docWidth: docWidth;
 		:docHeight: docHeight;
 		:zoom: if({ zoom > 0.05 }, { zoom }, { 1.0 });
 		:panX: panX;
 		:panY: panY;
+		:quality: quality;
 		:active: active;
 		:padPx: padPx;
 		:clipLayers: clipLayers;
@@ -72,6 +89,7 @@ Class of Node is CanvasView{
 		:onViewportResize: onViewportResize;
 		:onPanDelta: onPanDelta;
 		:onScroll: onScroll;
+		:onPinch: onPinch;
 		bag:track(slot: 'rev', emitter: revision, collector: revision:collect(onEmit: local Function(Int is _rev){
 			markLayoutDirty();
 			invalidate();
@@ -98,9 +116,16 @@ Class of Node is CanvasView{
 	replace Function is onPaint(DrawContext is ctx){
 		local Function() is syncCb: onBeforePaint;
 		syncCb();
-		if { bounds:width > 0 && bounds:height > 0 && (bounds:width != lastViewW || bounds:height != lastViewH) } then {
-			lastViewW: bounds:width;
-			lastViewH: bounds:height;
+		local Int is vw: bounds:width;
+		local Int is vh: bounds:height;
+		local Rect is pb: parentBounds();
+		if { pb:width > 0 && pb:height > 0 } then {
+			vw: pb:width;
+			vh: pb:height;
+		}
+		if { vw > 0 && vh > 0 && (vw != lastViewW || vh != lastViewH) } then {
+			lastViewW: vw;
+			lastViewH: vh;
 			local Function(Int, Int) is resizeCb: onViewportResize;
 			resizeCb(lastViewW, lastViewH);
 		}
@@ -115,6 +140,8 @@ Class of Node is CanvasView{
 			offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
 		);
 		local Float is z: effZoom();
+		local RenderQuality is prevQ: ctx:quality;
+		ctx:quality: quality;
 		if { z != 1.0 } then {
 			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
 		}
@@ -122,12 +149,9 @@ Class of Node is CanvasView{
 		paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: sw, clipH: sh);
 		if { z != 1.0 } then {
 			ctx:popVisual();
-			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
 		}
-		paintOverlays(ctx: ctx, ox: ox, oy: oy);
-		if { z != 1.0 } then {
-			ctx:popVisual();
-		}
+		ctx:quality: prevQ;
+		paintOverlays(ctx: ctx, ox: ox, oy: oy, zoom: z);
 	}
 
 	local Function is paintLayers(DrawContext is ctx, Int is ox, Int is oy, Int is clipW, Int is clipH){
@@ -147,10 +171,10 @@ Class of Node is CanvasView{
 		}
 	}
 
-	local Function is paintOverlays(DrawContext is ctx, Int is ox, Int is oy){
+	local Function is paintOverlays(DrawContext is ctx, Int is ox, Int is oy, Float is zoom){
 		local Int is i: 0;
 		while { i < overlays:length() } {
-			overlays:get(index: i):paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
+			overlays:get(index: i):paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight, zoom: zoom);
 			i: i + 1;
 		}
 	}
@@ -194,12 +218,126 @@ Class of Node is CanvasView{
 				local Function of Boolean (Int, Int, Boolean) is scrollCb: onScroll;
 				return scrollCb(axis, delta, precise);
 			},
+			InputEvent:PointerPinch: { (Int is phase, Int is scalePermille, Int is dx, Int is dy)
+				if { !active } then { return false; }
+				local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
+				return pinchCb(phase, scalePermille, dx, dy);
+			},
+			InputEvent:TouchDown: { (Int is id, Int is x, Int is y)
+				if { !active || !bounds:contains(px: x, py: y) } then { return false; }
+				hasFocus: true;
+				return handleTouchDown(id: id, x: x, y: y);
+			},
+			InputEvent:TouchMotion: { (Int is id, Int is x, Int is y)
+				if { !active || touchCount <= 0 } then { return false; }
+				return handleTouchMotion(id: id, x: x, y: y);
+			},
+			InputEvent:TouchUp: { (Int is id)
+				return handleTouchUp(id: id);
+			},
+			InputEvent:TouchCancel: {
+				return handleTouchCancel();
+			},
 			InputEvent:Key: { (Int is key, Boolean is pressed, Int is mods)
 				if { !hasFocus } then { return false; }
 				return dispatchKey(key: key, pressed: pressed, mods: mods);
 			},
 			else: { return false; }
 		]
+	}
+
+	local Function of Float is touchDist(){
+		local Float is dx: (t1X - t0X) as Float;
+		local Float is dy: (t1Y - t0Y) as Float;
+		return Math:sqrt(value: dx * dx + dy * dy);
+	}
+
+	local Function of Boolean is handleTouchDown(Int is id, Int is x, Int is y){
+		if { touchCount == 0 } then {
+			touchCount: 1;
+			t0Id: id;
+			t0X: x;
+			t0Y: y;
+			return true;
+		}
+		if { touchCount == 1 && id != t0Id } then {
+			touchCount: 2;
+			t1Id: id;
+			t1X: x;
+			t1Y: y;
+			pinchBaseDist: touchDist();
+			if { pinchBaseDist < 1.0 } then { pinchBaseDist: 1.0; }
+			pinchLastMidX: (t0X + t1X) / 2;
+			pinchLastMidY: (t0Y + t1Y) / 2;
+			local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
+			return pinchCb(0, 1000, 0, 0);
+		}
+		return false;
+	}
+
+	local Function of Boolean is handleTouchMotion(Int is id, Int is x, Int is y){
+		if { touchCount == 1 && id == t0Id } then {
+			local Int is dx: x - t0X;
+			local Int is dy: y - t0Y;
+			t0X: x;
+			t0Y: y;
+			local Function of Boolean (Int, Int) is panCb: onPanDelta;
+			return panCb(dx, dy);
+		}
+		if { touchCount == 2 } then {
+			if { id == t0Id } then {
+				t0X: x;
+				t0Y: y;
+			} else if { id == t1Id } then {
+				t1X: x;
+				t1Y: y;
+			} else {
+				return false;
+			}
+			local Int is midX: (t0X + t1X) / 2;
+			local Int is midY: (t0Y + t1Y) / 2;
+			local Int is dx: midX - pinchLastMidX;
+			local Int is dy: midY - pinchLastMidY;
+			pinchLastMidX: midX;
+			pinchLastMidY: midY;
+			local Float is dist: touchDist();
+			local Int is permille: ((dist / pinchBaseDist) * 1000.0 + 0.5) as Int;
+			local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
+			return pinchCb(1, permille, dx, dy);
+		}
+		return false;
+	}
+
+	local Function of Boolean is handleTouchUp(Int is id){
+		if { touchCount == 2 && (id == t0Id || id == t1Id) } then {
+			if { id == t0Id } then {
+				t0Id: t1Id;
+				t0X: t1X;
+				t0Y: t1Y;
+			}
+			t1Id: -1;
+			touchCount: 1;
+			local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
+			return pinchCb(2, 1000, 0, 0);
+		}
+		if { touchCount == 1 && id == t0Id } then {
+			t0Id: -1;
+			touchCount: 0;
+			return true;
+		}
+		return false;
+	}
+
+	local Function of Boolean is handleTouchCancel(){
+		local Int is prevCount: touchCount;
+		touchCount: 0;
+		t0Id: -1;
+		t1Id: -1;
+		if { prevCount == 2 } then {
+			local Function of Boolean (Int, Int, Int, Int) is pinchCb: onPinch;
+			return pinchCb(2, 1000, 0, 0);
+		}
+		return prevCount > 0;
 	}
 
 	local Function of Boolean is dispatchPointerDown(Int is docX, Int is docY){

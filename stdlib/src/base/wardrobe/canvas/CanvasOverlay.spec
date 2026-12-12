@@ -11,16 +11,16 @@ Class of ICanvasOverlay is CanvasOverlay{
 	];
 
 	Boolean is visible: true;
-	Function is onPaint: local Function(DrawContext is _ctx, Int is _ox, Int is _oy, Int is _w, Int is _h){};
+	Function is onPaint: local Function(DrawContext is _ctx, Int is _ox, Int is _oy, Int is _w, Int is _h, Float is _z){};
 	Function of Boolean is onDown: local Function of Boolean (Int is _x, Int is _y){ return false; };
 	Function of Boolean is onMove: local Function of Boolean (Int is _x, Int is _y){ return false; };
 	Function of Boolean is onUp: local Function of Boolean (Int is _x, Int is _y){ return false; };
 	Function of Boolean is onKeyInput: local Function of Boolean (Int is _k, Boolean is _p, Int is _m){ return false; };
 
-	replace Function is paint(DrawContext is ctx, Int is ox, Int is oy, Int is width, Int is height){
+	replace Function is paint(DrawContext is ctx, Int is ox, Int is oy, Int is width, Int is height, Float is zoom){
 		if { !visible } then { return; }
-		local Function(DrawContext, Int, Int, Int, Int) is cb: onPaint;
-		cb(ctx, ox, oy, width, height);
+		local Function(DrawContext, Int, Int, Int, Int, Float) is cb: onPaint;
+		cb(ctx, ox, oy, width, height, zoom);
 	}
 
 	replace Function of Boolean is onPointerDown(Int is docX, Int is docY){
@@ -47,23 +47,29 @@ Class of ICanvasOverlay is CanvasOverlay{
 		return cb(key, pressed, mods);
 	}
 
-	## Draws a selection rectangle and 8 resize handles for ([x], [y], [w], [h]) rooted at ([ox], [oy]).
+	## Draws a screen-space selection rectangle and 8 resize handles for document ([x], [y], [w], [h]) at [zoom].
 	held Function is paintSelectionBox(
 		DrawContext is ctx,
 		Int is ox, Int is oy,
 		Int is x, Int is y, Int is w, Int is h,
+		Float is zoom: 1.0,
 		Int is accentColor: 0xFF3898FF,
 		Int is handleFillColor: 0xFFFFFFFF,
 		Int is handleRadius: 4
 	){
 		if { w <= 0 || h <= 0 } then { return; }
-		local Int is x0: ox + x;
-		local Int is y0: oy + y;
-		local Int is x2: x0 + w;
-		local Int is y2: y0 + h;
-		local Int is xm: x0 + w / 2;
-		local Int is ym: y0 + h / 2;
-		ctx:strokeRect(x: x0, y: y0, w: w, h: h, color: accentColor, thickness: 1);
+		local Float is z: if({ zoom > 0.05 }, { zoom }, { 1.0 });
+		local Int is x0: ox + (((x as Float) * z) + 0.5) as Int;
+		local Int is y0: oy + (((y as Float) * z) + 0.5) as Int;
+		local Int is sw: (((w as Float) * z) + 0.5) as Int;
+		local Int is sh: (((h as Float) * z) + 0.5) as Int;
+		if { sw < 1 } then { sw: 1; }
+		if { sh < 1 } then { sh: 1; }
+		local Int is x2: x0 + sw;
+		local Int is y2: y0 + sh;
+		local Int is xm: x0 + sw / 2;
+		local Int is ym: y0 + sh / 2;
+		ctx:strokeRect(x: x0, y: y0, w: sw, h: sh, color: accentColor, thickness: 1);
 		CanvasOverlay:paintHandle(ctx: ctx, hx: x0, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
 		CanvasOverlay:paintHandle(ctx: ctx, hx: xm, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
 		CanvasOverlay:paintHandle(ctx: ctx, hx: x2, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);

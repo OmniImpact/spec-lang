@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "SpecDraw - CIMV 2D vector drawing application",
   "category": "Graphics",
+  "icon": "resources/icons/app-icon.svg",
   "source": "src/SpecDraw.spec",
   "sourceDirs": [
     "src",

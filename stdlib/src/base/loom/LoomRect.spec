@@ -8,7 +8,7 @@ Class is LoomRect{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'math', as Math()],
-		['base', 'fiber', [FiberBlend, FiberTarget]]
+		['base', 'fiber', [FiberBlend, FiberTarget, RenderQuality]]
 	];
 
 	## Signed distance to an axis-aligned rounded rectangle centered at ([cx], [cy]).
@@ -131,8 +131,11 @@ Class is LoomRect{
 		LoomRect:fillRect(target: target, x: x + w - t, y: y, w: t, h: h, color: color);
 	}
 
-	## Fills a rounded rectangle with anti-aliased corners using solid [color].
-	held Function is fillRoundRect(FiberTarget is target, Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color){
+	## Fills a rounded rectangle with optional anti-aliased corners using solid [color] and [quality].
+	held Function is fillRoundRect(
+		FiberTarget is target, Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color,
+		RenderQuality is quality: RenderQuality:HIGH
+	){
 		if { w <= 0 || h <= 0 } then { return; }
 		if { radius <= 0 } then {
 			LoomRect:fillRect(target: target, x: x, y: y, w: w, h: h, color: color);
@@ -159,6 +162,9 @@ Class is LoomRect{
 				local Float is cxf: rf - 0.5 - (dx as Float);
 				local Float is d: Math:sqrt(value: cxf * cxf + cyf * cyf);
 				local Float is cov: Math:clamp01(val: rf - d + 0.5);
+				if { quality == RenderQuality:LOW } then {
+					cov: if({ d <= rf }, { 1.0 }, { 0.0 });
+				}
 				local Int is ab: (((baseA as Float) * cov) + 0.5) as Int;
 				if { ab > 0 } then {
 					local Int is pxCol: if({ ab >= baseA }, { color }, { (ab << 24) | rgb });

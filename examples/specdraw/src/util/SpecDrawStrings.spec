@@ -30,6 +30,10 @@ Class is SpecDrawStrings{
 	held String is ITEM_THEME: 'Theme';
 	held String is ITEM_THEME_LIGHT: 'Light Theme';
 	held String is ITEM_THEME_DARK: 'Dark Theme';
+	held String is ITEM_QUALITY: 'Quality';
+	held String is ITEM_QUALITY_LOW: 'Low';
+	held String is ITEM_QUALITY_MEDIUM: 'Medium';
+	held String is ITEM_QUALITY_HIGH: 'High';
 	held String is ITEM_PAGE: 'Page';
 	held String is ITEM_ABOUT: 'About SpecDraw';
 

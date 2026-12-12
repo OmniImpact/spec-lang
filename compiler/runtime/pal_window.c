@@ -338,10 +338,13 @@ static const struct spec_wl_interface_def _spec_wp_frac_scale_iface_def = {
     "wp_fractional_scale_v1", 1, 1, _spec_wp_frac_scale_reqs, 1, _spec_wp_frac_scale_evts
 };
 
-static const struct wl_interface* _spec_wp_vp_get_types[2] = { NULL, NULL };
+static const struct wl_interface* _spec_wp_vp_surf_types[2] = { NULL, NULL };
+static const struct wl_interface* _spec_zwp_pinch_types[2] = { NULL, NULL };
+static const struct wl_interface* _spec_zwp_swipe_types[2] = { NULL, NULL };
+static const struct wl_interface* _spec_zwp_hold_types[2] = { NULL, NULL };
 static const struct spec_wl_message _spec_wp_viewporter_reqs[] = {
     { "destroy", "", _spec_null_types },
-    { "get_viewport", "no", _spec_wp_vp_get_types }
+    { "get_viewport", "no", _spec_wp_vp_surf_types }
 };
 static const struct spec_wl_interface_def _spec_wp_viewporter_iface_def = {
     "wp_viewporter", 1, 2, _spec_wp_viewporter_reqs, 0, NULL
@@ -353,6 +356,32 @@ static const struct spec_wl_message _spec_wp_viewport_reqs[] = {
 };
 static const struct spec_wl_interface_def _spec_wp_viewport_iface_def = {
     "wp_viewport", 1, 3, _spec_wp_viewport_reqs, 0, NULL
+};
+
+struct spec_zwp_pinch_listener {
+    void (*begin)(void* data, void* pinch, uint32_t serial, uint32_t time, struct wl_surface* surface, uint32_t fingers);
+    void (*update)(void* data, void* pinch, uint32_t time, int32_t dx, int32_t dy, int32_t scale, int32_t rotation);
+    void (*end)(void* data, void* pinch, uint32_t serial, uint32_t time, int32_t cancelled);
+};
+static const struct spec_wl_message _spec_zwp_gestures_reqs[] = {
+    { "get_swipe_gesture", "no", _spec_zwp_swipe_types },
+    { "get_pinch_gesture", "no", _spec_zwp_pinch_types },
+    { "release", "", _spec_null_types },
+    { "get_hold_gesture", "no", _spec_zwp_hold_types }
+};
+static const struct spec_wl_interface_def _spec_zwp_gestures_iface_def = {
+    "zwp_pointer_gestures_v1", 3, 4, _spec_zwp_gestures_reqs, 0, NULL
+};
+static const struct spec_wl_message _spec_zwp_pinch_reqs[] = {
+    { "destroy", "", _spec_null_types }
+};
+static const struct spec_wl_message _spec_zwp_pinch_evts[] = {
+    { "begin", "uuou", _spec_null_types },
+    { "update", "uffff", _spec_null_types },
+    { "end", "uui", _spec_null_types }
+};
+static const struct spec_wl_interface_def _spec_zwp_pinch_iface_def = {
+    "zwp_pointer_gesture_pinch_v1", 1, 1, _spec_zwp_pinch_reqs, 3, _spec_zwp_pinch_evts
 };
 
 static struct libdecor* (*_libdecor_new)(struct wl_display*, struct spec_libdecor_interface*) = NULL;
@@ -419,6 +448,8 @@ static bool _spec_win_init_libs(void) {
     _spec_xdg_icon_set_types[0] = (const struct wl_interface*)&_spec_xdg_toplevel_iface_def;
     _spec_xdg_icon_set_types[1] = (const struct wl_interface*)&_spec_xdg_icon_iface_def;
     _spec_xdg_icon_buf_types[0] = _wl_buffer_iface;
+    _spec_zwp_pinch_types[0] = (const struct wl_interface*)&_spec_zwp_pinch_iface_def;
+    _spec_zwp_pinch_types[1] = _wl_pointer_iface;
 
     if (!_spec_xkb_so) {
         _spec_xkb_so = dlopen("libxkbcommon.so.0", RTLD_LAZY | RTLD_LOCAL);
@@ -528,8 +559,11 @@ typedef struct SpecWaylandWindow {
     struct wl_keyboard* keyboard;
     struct wl_pointer* pointer;
     struct wl_touch* touch;
+    void* pointer_gestures;
+    void* pinch_gesture;
     bool pointer_on_surface;
     bool touch_on_surface;
+    bool pinch_on_surface;
     SpecInputEvent* ev_queue;
     int ev_head;
     int ev_tail;
@@ -1064,6 +1098,52 @@ static const struct spec_wl_touch_listener _spec_touch_listener = {
     _spec_touch_orientation
 };
 
+static void _spec_pinch_begin(void* data, void* pinch, uint32_t serial, uint32_t time, struct wl_surface* surface, uint32_t fingers) {
+    (void)pinch; (void)time;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)data;
+    if (w) {
+        w->last_input_serial = serial;
+        if (surface == w->surface) {
+            w->pinch_on_surface = true;
+            _spec_push_event(w, 12, 0, 1000, (int)fingers, 0);
+        }
+    }
+}
+static void _spec_pinch_update(void* data, void* pinch, uint32_t time, int32_t dx_f, int32_t dy_f, int32_t scale_f, int32_t rot_f) {
+    (void)pinch; (void)time; (void)rot_f;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)data;
+    if (w && w->pinch_on_surface) {
+        double scale = (double)scale_f / 256.0;
+        int scale_permille = (int)(scale * 1000.0 + (scale >= 0.0 ? 0.5 : -0.5));
+        int dx = _spec_scale_fixed(w, dx_f);
+        int dy = _spec_scale_fixed(w, dy_f);
+        _spec_push_event(w, 12, 1, scale_permille, dx, dy);
+    }
+}
+static void _spec_pinch_end(void* data, void* pinch, uint32_t serial, uint32_t time, int32_t cancelled) {
+    (void)pinch; (void)serial; (void)time;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)data;
+    if (w && w->pinch_on_surface) {
+        w->pinch_on_surface = false;
+        _spec_push_event(w, 12, 2, 1000, cancelled, 0);
+    }
+}
+static const struct spec_zwp_pinch_listener _spec_pinch_listener = {
+    _spec_pinch_begin,
+    _spec_pinch_update,
+    _spec_pinch_end
+};
+static void _spec_ensure_pinch_gesture(SpecWaylandWindow* w) {
+    if (!w || !w->pointer_gestures || !w->pointer || w->pinch_gesture) return;
+    w->pinch_gesture = _wl_proxy_marshal_flags(
+        (struct wl_proxy*)w->pointer_gestures, 1 /* GET_PINCH_GESTURE */,
+        (const struct wl_interface*)&_spec_zwp_pinch_iface_def, 1, 0,
+        NULL, w->pointer);
+    if (w->pinch_gesture) {
+        _wl_proxy_add_listener((struct wl_proxy*)w->pinch_gesture, (void (**)(void))&_spec_pinch_listener, w);
+    }
+}
+
 static void _spec_seat_caps(void* data, struct wl_seat* seat, uint32_t caps) {
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if ((caps & 1u /* WL_SEAT_CAPABILITY_POINTER */) && !w->pointer && _wl_pointer_iface) {
@@ -1072,6 +1152,7 @@ static void _spec_seat_caps(void* data, struct wl_seat* seat, uint32_t caps) {
             (struct wl_proxy*)seat, 0 /* WL_SEAT_GET_POINTER */, _wl_pointer_iface, sv, 0, NULL);
         if (w->pointer) {
             _wl_proxy_add_listener((struct wl_proxy*)w->pointer, (void (**)(void))&_spec_ptr_listener, w);
+            _spec_ensure_pinch_gesture(w);
         }
     }
     if ((caps & 2u /* WL_SEAT_CAPABILITY_KEYBOARD */) && !w->keyboard && _wl_keyboard_iface) {
@@ -1428,6 +1509,13 @@ static void _spec_wl_reg_global(void* data, struct wl_registry* reg, uint32_t na
             (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */,
             (const struct wl_interface*)&_spec_wp_viewporter_iface_def, 1, 0,
             name, iface, 1, NULL);
+    } else if (strcmp(iface, "zwp_pointer_gestures_v1") == 0 && !w->pointer_gestures) {
+        uint32_t v = version < 3 ? version : 3;
+        w->pointer_gestures = _wl_proxy_marshal_flags(
+            (struct wl_proxy*)reg, 0 /* WL_REGISTRY_BIND */,
+            (const struct wl_interface*)&_spec_zwp_gestures_iface_def, v, 0,
+            name, iface, v, NULL);
+        _spec_ensure_pinch_gesture(w);
     }
 }
 
@@ -1863,6 +1951,10 @@ long long spec_pal_window_close(long long handle) {
     }
     if (w->frame && _libdecor_frame_unref) _libdecor_frame_unref(w->frame);
     if (w->decor && _libdecor_unref) _libdecor_unref(w->decor);
+    if (w->pinch_gesture && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->pinch_gesture, 0 /* DESTROY */, NULL, 1, 1);
+    }
+    if (w->pointer_gestures && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->pointer_gestures);
     if (w->pointer && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->pointer);
     if (w->keyboard && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->keyboard);
     if (w->seat && _wl_proxy_destroy) _wl_proxy_destroy((struct wl_proxy*)w->seat);

@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestLoom{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'fiber', FiberTarget],
+		['base', 'fiber', [FiberTarget, RenderQuality]],
 		['base', 'loom', [LoomCurve, LoomLine, LoomPolygon, LoomRect, LoomShadow]],
 		['base', 'fabric', [DrawContext, PixelCanvas]]
 	];
@@ -84,7 +84,9 @@ Class of SpecUnitTest is TestLoom{
 
 		LoomCurve:fillCircle(target: t, cx: 16, cy: 16, r: 8, color: 0xFFFF0000);
 		Assert:areEqualInt(0xFFFF0000, c:getPixel(x: 16, y: 16));
-		Assert:areEqualInt(0xFFFF0000, c:getPixel(x: 16, y: 8));
+		Assert:areEqualInt(0xFFFF0000, c:getPixel(x: 16, y: 9));
+		local Int is edgePx: (c:getPixel(x: 16, y: 8) >> 16) & 255;
+		Assert:isTrue(edgePx > 100 && edgePx < 255);
 		Assert:areEqualInt(0xFF000000, c:getPixel(x: 16, y: 7));
 
 		LoomCurve:strokeCircle(target: t, cx: 44, cy: 16, r: 6, color: 0xFF00FF00);
@@ -183,13 +185,39 @@ Class of SpecUnitTest is TestLoom{
 		Assert:isTrue(LoomShadow:innerShadowFactor(sdShift: -10.0, blur: 6, blurF: 6.0) == 0.0);
 		Assert:isTrue(LoomShadow:innerShadowFactor(sdShift: 0.0, blur: 6, blurF: 6.0) > 0.5);
 
-		# Verify DrawContext exposes Loom primitives and honors pushVisual
+		# Verify DrawContext exposes Loom primitives and honors pushVisual (translation + scale)
 		c:clear(color: 0xFF000000);
 		local DrawContext is ctx: (canvas: c);
-		ctx:pushVisual(offsetX: 10.0, offsetY: 12.0);
+		ctx:pushVisual(offsetX: 10.0, offsetY: 12.0, scaleX: 2.0, scaleY: 2.0, anchorX: 10.0, anchorY: 10.0);
 		ctx:fillEllipse(cx: 10, cy: 10, rx: 5, ry: 4, color: 0xFFABCDEF);
 		ctx:popVisual();
 		Assert:areEqualInt(0xFFABCDEF, c:getPixel(x: 20, y: 22));
+		# Scaled radius: rx=5 * 2 = 10 -> cx=20 + 9 = 29 should be filled, 20 + 11 = 31 should be background
+		Assert:areEqualInt(0xFFABCDEF, c:getPixel(x: 29, y: 22));
+		Assert:areEqualInt(0xFF000000, c:getPixel(x: 31, y: 22));
 		Assert:areEqualInt(0xFF000000, c:getPixel(x: 10, y: 10));
+
+		# Verify RenderQuality:LOW disables AA (strictly binary) while HIGH blends perimeter
+		c:clear(color: 0xFF000000);
+		LoomCurve:fillCircle(target: t, cx: 16, cy: 16, r: 8, color: 0xFFFFFFFF, quality: RenderQuality:LOW);
+		local Boolean is foundBinaryOnly: true;
+		local Int is px: 7;
+		while { px <= 25 } {
+			local Int is col: c:getPixel(x: px, y: 10);
+			if { col != 0xFF000000 && col != 0xFFFFFFFF } then { foundBinaryOnly: false; }
+			px: px + 1;
+		}
+		Assert:isTrue(foundBinaryOnly);
+
+		c:clear(color: 0xFF000000);
+		LoomCurve:fillCircle(target: t, cx: 16, cy: 16, r: 8, color: 0xFFFFFFFF, quality: RenderQuality:HIGH);
+		local Boolean is foundAaEdge: false;
+		px: 7;
+		while { px <= 25 } {
+			local Int is col: c:getPixel(x: px, y: 10);
+			if { col != 0xFF000000 && col != 0xFFFFFFFF } then { foundAaEdge: true; }
+			px: px + 1;
+		}
+		Assert:isTrue(foundAaEdge);
 	}
 }

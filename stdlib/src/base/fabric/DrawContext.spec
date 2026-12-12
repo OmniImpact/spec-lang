@@ -12,7 +12,7 @@ Class is DrawContext{
 		['base', 'sys', 'thread', [ThreadScope, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'fiber', [FiberBlend, FiberBlit, FiberTarget]],
+		['base', 'fiber', [FiberBlend, FiberBlit, FiberTarget, RenderQuality]],
 		['base', 'loom', [LoomCurve, LoomLine, LoomPolygon, LoomRect, LoomShadow]],
 		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle]]
 	];
@@ -29,6 +29,7 @@ Class is DrawContext{
 	held DrawContext is shared: (canvas: PixelCanvas:EMPTY);
 
 	PixelCanvas is canvas: PixelCanvas:EMPTY;
+	RenderQuality is quality: RenderQuality:HIGH;
 	Boolean is hasClip: false;
 	Int is clipX: 0;
 	Int is clipY: 0;
@@ -390,7 +391,7 @@ Class is DrawContext{
 	Function is fillRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color){
 		LoomRect:fillRoundRect(
 			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
-			radius: radius, color: txColor(color: color)
+			radius: radius, color: txColor(color: color), quality: quality
 		);
 	}
 
@@ -1260,7 +1261,7 @@ Class is DrawContext{
 	Function is drawLine(Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
 		LoomLine:drawLine(
 			target: fiberTarget(), x0: txX(x: x0), y0: txY(y: y0), x1: txX(x: x1), y1: txY(y: y1),
-			color: txColor(color: color), thickness: thickness
+			color: txColor(color: color), thickness: thickness, quality: quality
 		);
 	}
 
@@ -1277,7 +1278,7 @@ Class is DrawContext{
 		}
 		LoomLine:drawPolyline(
 			target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color),
-			thickness: thickness, closed: closed
+			thickness: thickness, closed: closed, quality: quality
 		);
 	}
 
@@ -1289,7 +1290,7 @@ Class is DrawContext{
 		LoomCurve:drawQuadBezier(
 			target: fiberTarget(),
 			x0: txX(x: x0), y0: txY(y: y0), cx: txX(x: cx), cy: txY(y: cy), x1: txX(x: x1), y1: txY(y: y1),
-			color: txColor(color: color), thickness: thickness, segments: segments
+			color: txColor(color: color), thickness: thickness, segments: segments, quality: quality
 		);
 	}
 
@@ -1302,7 +1303,7 @@ Class is DrawContext{
 			target: fiberTarget(),
 			x0: txX(x: x0), y0: txY(y: y0), cx0: txX(x: cx0), cy0: txY(y: cy0),
 			cx1: txX(x: cx1), cy1: txY(y: cy1), x1: txX(x: x1), y1: txY(y: y1),
-			color: txColor(color: color), thickness: thickness, segments: segments
+			color: txColor(color: color), thickness: thickness, segments: segments, quality: quality
 		);
 	}
 
@@ -1411,29 +1412,31 @@ Class is DrawContext{
 	## Fills a solid circle centered at ([cx], [cy]) with radius [r].
 	Function is fillCircle(Int is cx, Int is cy, Int is r, Int is color){
 		LoomCurve:fillCircle(
-			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: r, color: txColor(color: color)
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: txW(w: r), color: txColor(color: color), quality: quality
 		);
 	}
 
 	## Draws a 1px circle outline centered at ([cx], [cy]) with radius [r].
 	Function is strokeCircle(Int is cx, Int is cy, Int is r, Int is color){
 		LoomCurve:strokeCircle(
-			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: r, color: txColor(color: color)
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: txW(w: r), color: txColor(color: color), quality: quality
 		);
 	}
 
 	## Fills a solid ellipse centered at ([cx], [cy]) with radii ([rx], [ry]).
 	Function is fillEllipse(Int is cx, Int is cy, Int is rx, Int is ry, Int is color){
 		LoomCurve:fillEllipse(
-			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: rx, ry: ry, color: txColor(color: color)
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: txW(w: rx), ry: txH(h: ry),
+			color: txColor(color: color), quality: quality
 		);
 	}
 
 	## Draws an ellipse outline centered at ([cx], [cy]) with radii ([rx], [ry]).
 	Function is strokeEllipse(Int is cx, Int is cy, Int is rx, Int is ry, Int is color, Float is thickness: 1.0){
+		local Float is t: if({ hasVisual }, { thickness * ((visScaleX + visScaleY) * 0.5) }, { thickness });
 		LoomCurve:strokeEllipse(
-			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: rx, ry: ry,
-			color: txColor(color: color), thickness: thickness
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: txW(w: rx), ry: txH(h: ry),
+			color: txColor(color: color), thickness: t, quality: quality
 		);
 	}
 

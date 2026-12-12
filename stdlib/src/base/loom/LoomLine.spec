@@ -9,11 +9,14 @@ Class is LoomLine{
 		['base', 'sys', as Mem()],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'fiber', [FiberBlend, FiberTarget]]
+		['base', 'fiber', [FiberBlend, FiberTarget, RenderQuality]]
 	];
 
-	## Draws an anti-aliased line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] in pixels.
-	held Function is drawLine(FiberTarget is target, Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
+	## Draws a line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] and [quality].
+	held Function is drawLine(
+		FiberTarget is target, Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0,
+		RenderQuality is quality: RenderQuality:HIGH
+	){
 		if { !target:isValid() || thickness <= 0.0 || color == 0 } then { return; }
 		local Int is baseA: (color >> 24) & 255;
 		if { baseA == 0 } then { return; }
@@ -64,6 +67,9 @@ Class is LoomLine{
 				local Float is qy: dy - vy * t;
 				local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
 				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+				if { quality == RenderQuality:LOW } then {
+					cov: if({ dist <= halfT + 0.25 }, { 1.0 }, { 0.0 });
+				}
 				if { cov > 0.001 } then {
 					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
 					if { a > 0 } then {
@@ -85,7 +91,8 @@ Class is LoomLine{
 		Array of Int is ys,
 		Int is color,
 		Float is thickness: 1.0,
-		Boolean is closed: false
+		Boolean is closed: false,
+		RenderQuality is quality: RenderQuality:HIGH
 	){
 		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
 		if { n < 2 } then { return; }
@@ -98,7 +105,8 @@ Class is LoomLine{
 				x1: xs:get(index: i + 1),
 				y1: ys:get(index: i + 1),
 				color: color,
-				thickness: thickness
+				thickness: thickness,
+				quality: quality
 			);
 			i: i + 1;
 		}
@@ -110,7 +118,8 @@ Class is LoomLine{
 				x1: xs:get(index: 0),
 				y1: ys:get(index: 0),
 				color: color,
-				thickness: thickness
+				thickness: thickness,
+				quality: quality
 			);
 		}
 	}

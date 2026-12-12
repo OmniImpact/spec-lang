@@ -15,5 +15,6 @@ Enum is InputEvent{
 	TouchMotion(Int is id, Int is x, Int is y),
 	TouchCancel,
 	PointerEnter(Boolean is entered, Int is x, Int is y),
-	KeyFocus(Boolean is focused)
+	KeyFocus(Boolean is focused),
+	PointerPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy)
 }

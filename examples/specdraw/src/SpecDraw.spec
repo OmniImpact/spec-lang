@@ -8,6 +8,7 @@ Class is SpecDraw{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', Bundle],
 		['base', 'suit', SuitApp],
 		['specdraw', 'util', [FileStoreAdapter, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
@@ -28,7 +29,8 @@ Class is SpecDraw{
 			height: SpecDrawConsts:DEFAULT_WIN_HEIGHT,
 			minWidth: SpecDrawConsts:MIN_WIN_WIDTH,
 			minHeight: SpecDrawConsts:MIN_WIN_HEIGHT,
-			centerOnOpen: true
+			centerOnOpen: true,
+			iconSvg: Bundle():readText(path: 'resources/icons/app-icon.svg', default: '')
 		);
 		coord:onRequestExit: app:stop;
 		if { initialFile:length() > 0 } then {

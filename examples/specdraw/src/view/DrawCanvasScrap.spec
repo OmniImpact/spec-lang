@@ -36,9 +36,9 @@ Class of CanvasView is DrawCanvasScrap{
 		);
 		local CanvasOverlay is editOverlay: (
 			visible: true,
-			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h){
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h, Float is zoom){
 				if { !coord:hasActiveDoc() } then { return; }
-				paintEditOverlay(ctx: ctx, ox: ox, oy: oy, doc: coord:currentDoc());
+				paintEditOverlay(ctx: ctx, ox: ox, oy: oy, doc: coord:currentDoc(), zoom: zoom);
 			},
 			onDown: local Function of Boolean (Int is docX, Int is docY){
 				coord:onPointerDown(docX: docX, docY: docY);
@@ -71,6 +71,7 @@ Class of CanvasView is DrawCanvasScrap{
 			zoom: coord:zoomFactor(),
 			panX: coord:panX(),
 			panY: coord:panY(),
+			quality: coord:renderQuality(),
 			active: coord:hasActiveDoc(),
 			padPx: SpecDrawConsts:CANVAS_PAD_PX,
 			background: docBg,
@@ -80,6 +81,7 @@ Class of CanvasView is DrawCanvasScrap{
 			onBeforePaint: syncCanvasState,
 			onViewportResize: coord:setViewportSize,
 			onPanDelta: coord:onPanDelta,
+			onPinch: coord:onPinch,
 			onScroll: local Function of Boolean (Int is axis, Int is delta, Boolean is _precise){
 				if { axis == 0 && isCtrlHeld() } then {
 					coord:onCtrlScroll(delta: delta);
@@ -100,6 +102,7 @@ Class of CanvasView is DrawCanvasScrap{
 		zoom: coord:zoomFactor();
 		panX: coord:panX();
 		panY: coord:panY();
+		quality: coord:renderQuality();
 		if { hasDoc } then {
 			local DrawDoc is doc: coord:currentDoc();
 			docWidth: doc:width;
@@ -144,18 +147,22 @@ Class of CanvasView is DrawCanvasScrap{
 		}
 	}
 
-	local Function is paintEditOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
+	local Function is paintEditOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc, Float is zoom){
 		if { coord:hasDraftShape() } then {
 			local DrawShape is draft: coord:draftShape();
 			if { draft:w > 0 && draft:h > 0 } then {
-				local Int is dx: ox + draft:x;
-				local Int is dy: oy + draft:y;
+				local Int is dx: ox + (((draft:x as Float) * zoom) + 0.5) as Int;
+				local Int is dy: oy + (((draft:y as Float) * zoom) + 0.5) as Int;
+				local Int is dw: (((draft:w as Float) * zoom) + 0.5) as Int;
+				local Int is dh: (((draft:h as Float) * zoom) + 0.5) as Int;
+				if { dw < 1 } then { dw: 1; }
+				if { dh < 1 } then { dh: 1; }
 				if { draft:kind == ShapeKind:RECTANGLE } then {
-					ctx:fillRect(x: dx, y: dy, w: draft:w, h: draft:h, color: SpecDrawConsts:COLOR_DRAFT_FILL);
-					ctx:strokeRect(x: dx, y: dy, w: draft:w, h: draft:h, color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1);
+					ctx:fillRect(x: dx, y: dy, w: dw, h: dh, color: SpecDrawConsts:COLOR_DRAFT_FILL);
+					ctx:strokeRect(x: dx, y: dy, w: dw, h: dh, color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1);
 				} else {
-					local Int is rx: draft:w / 2;
-					local Int is ry: draft:h / 2;
+					local Int is rx: dw / 2;
+					local Int is ry: dh / 2;
 					ctx:fillEllipse(cx: dx + rx, cy: dy + ry, rx: rx, ry: ry, color: SpecDrawConsts:COLOR_DRAFT_FILL);
 					ctx:strokeEllipse(cx: dx + rx, cy: dy + ry, rx: rx, ry: ry, color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0);
 				}
@@ -165,7 +172,7 @@ Class of CanvasView is DrawCanvasScrap{
 		local DrawShape is s: doc:findShapeById(shapeId: coord:selectedShapeId());
 		if { s:id <= 0 } then { return; }
 		CanvasOverlay:paintSelectionBox(
-			ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h,
+			ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
 			accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
 			handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
 			handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
