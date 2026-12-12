@@ -1,0 +1,48 @@
+#! Package specdraw:tests
+#! In-memory [IDrawFileStore] and [IRecentStore] double for headless SpecDraw tests.
+
+Class of IDrawFileStore, IRecentStore is FakeDrawStore{
+	replace [String] is namespace: ['specdraw', 'tests'];
+
+	merge [[String]] is using: [
+		['base', 'struct', [Array, Map]],
+		['specdraw', 'model', DrawDoc],
+		['specdraw', 'coordinator', 'interfaces', [IDrawFileStore, IRecentStore]]
+	];
+
+	Map of DrawDoc is files: Map();
+	Array of String is recent: Array();
+	Int is saveCount: 0;
+
+	replace Function of Boolean is exists(String is path){
+		return files:has(key: path);
+	}
+
+	replace Function of DrawDoc is readDoc(String is path){
+		return files:get(key: path, default: DrawDoc());
+	}
+
+	replace Function of Boolean is writeDoc(String is path, DrawDoc is doc){
+		files:set(key: path, value: doc);
+		return true;
+	}
+
+	replace Function of Array of String is loadRecent(){
+		local Array of String is out: Array();
+		recent:each(action: local Function(String is p){
+			if { files:has(key: p) } then {
+				out:add(item: p);
+			}
+		});
+		if { out:length() != recent:length() } then {
+			recent: out;
+			saveCount: saveCount + 1;
+		}
+		return out;
+	}
+
+	replace Function is saveRecent(Array of String is paths){
+		recent: paths;
+		saveCount: saveCount + 1;
+	}
+}

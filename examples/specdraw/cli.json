@@ -1,0 +1,7 @@
+{
+  "name": "specdraw",
+  "version": "0.1.0",
+  "description": "Vector drawing application built with Spec, Suit, and Loom",
+  "usage": "specdraw [file.sdraw]",
+  "options": []
+}

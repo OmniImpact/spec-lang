@@ -1,0 +1,20 @@
+{
+  "name": "specdraw",
+  "version": "0.1.0",
+  "description": "SpecDraw - CIMV 2D vector drawing application",
+  "category": "Graphics",
+  "source": "src/SpecDraw.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src"
+  ],
+  "output": "../../bin/specdraw",
+  "physicalPixelDimensions": false,
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

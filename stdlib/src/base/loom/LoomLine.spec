@@ -1,0 +1,183 @@
+#! Package base:loom
+#! Anti-aliased line, polyline, dashed-line, and arrow rasterizers targeting [FiberTarget].
+
+## Stateless 2D line and polyline drawing primitives.
+Class is LoomLine{
+	replace [String] is namespace: ['base', 'loom'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Mem()],
+		['base', 'math', as Math()],
+		['base', 'struct', Array],
+		['base', 'fiber', [FiberBlend, FiberTarget]]
+	];
+
+	## Draws an anti-aliased line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] in pixels.
+	held Function is drawLine(FiberTarget is target, Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
+		if { !target:isValid() || thickness <= 0.0 || color == 0 } then { return; }
+		local Int is baseA: (color >> 24) & 255;
+		if { baseA == 0 } then { return; }
+
+		local Float is ax0: (x0 as Float) + 0.5;
+		local Float is ay0: (y0 as Float) + 0.5;
+		local Float is ax1: (x1 as Float) + 0.5;
+		local Float is ay1: (y1 as Float) + 0.5;
+		local Float is halfT: thickness * 0.5;
+		local Int is pad: (halfT + 1.5) as Int;
+
+		local Int is minX: if({ x0 < x1 }, { x0 }, { x1 }) - pad;
+		local Int is maxX: if({ x0 > x1 }, { x0 }, { x1 }) + pad;
+		local Int is minY: if({ y0 < y1 }, { y0 }, { y1 }) - pad;
+		local Int is maxY: if({ y0 > y1 }, { y0 }, { y1 }) + pad;
+
+		local Int is cX0: target:minX();
+		local Int is cY0: target:minY();
+		local Int is cX1: target:maxX();
+		local Int is cY1: target:maxY();
+		if { minX < cX0 } then { minX: cX0; }
+		if { minY < cY0 } then { minY: cY0; }
+		if { maxX >= cX1 } then { maxX: cX1 - 1; }
+		if { maxY >= cY1 } then { maxY: cY1 - 1; }
+		if { minX > maxX || minY > maxY } then { return; }
+
+		local Int is pixelsPtr: target:pixelsPtr;
+		local Int is cw: target:width;
+		local Float is vx: ax1 - ax0;
+		local Float is vy: ay1 - ay0;
+		local Float is lenSq: vx * vx + vy * vy;
+		local Int is srcR: (color >> 16) & 255;
+		local Int is srcG: (color >> 8) & 255;
+		local Int is srcB: color & 255;
+
+		local Int is py: minY;
+		while { py <= maxY } {
+			local Float is pcy: (py as Float) + 0.5;
+			local Int is px: minX;
+			while { px <= maxX } {
+				local Float is pcx: (px as Float) + 0.5;
+				local Float is dx: pcx - ax0;
+				local Float is dy: pcy - ay0;
+				local Float is t: if({ lenSq > 0.0001 }, {
+					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
+				}, { 0.0 });
+				local Float is qx: dx - vx * t;
+				local Float is qy: dy - vy * t;
+				local Float is dist: Math:sqrt(value: qx * qx + qy * qy);
+				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
+				if { cov > 0.001 } then {
+					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
+					if { a > 0 } then {
+						local Int is off: (py * cw + px) * 4;
+						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
+						Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: FiberBlend:srcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
+					}
+				}
+				px: px + 1;
+			}
+			py: py + 1;
+		}
+	}
+
+	## Draws a connected polyline through ([xs], [ys]), optionally closing the loop.
+	held Function is drawPolyline(
+		FiberTarget is target,
+		Array of Int is xs,
+		Array of Int is ys,
+		Int is color,
+		Float is thickness: 1.0,
+		Boolean is closed: false
+	){
+		local Int is n: if({ xs:length() < ys:length() }, { xs:length() }, { ys:length() });
+		if { n < 2 } then { return; }
+		local Int is i: 0;
+		while { i + 1 < n } {
+			LoomLine:drawLine(
+				target: target,
+				x0: xs:get(index: i),
+				y0: ys:get(index: i),
+				x1: xs:get(index: i + 1),
+				y1: ys:get(index: i + 1),
+				color: color,
+				thickness: thickness
+			);
+			i: i + 1;
+		}
+		if { closed && n >= 3 } then {
+			LoomLine:drawLine(
+				target: target,
+				x0: xs:get(index: n - 1),
+				y0: ys:get(index: n - 1),
+				x1: xs:get(index: 0),
+				y1: ys:get(index: 0),
+				color: color,
+				thickness: thickness
+			);
+		}
+	}
+
+	## Draws a dashed line segment from ([x0], [y0]) to ([x1], [y1]).
+	held Function is drawDashedLine(
+		FiberTarget is target,
+		Int is x0,
+		Int is y0,
+		Int is x1,
+		Int is y1,
+		Int is color,
+		Float is thickness: 1.0,
+		Float is dashLen: 6.0,
+		Float is gapLen: 4.0
+	){
+		local Float is dx: (x1 - x0) as Float;
+		local Float is dy: (y1 - y0) as Float;
+		local Float is dist: Math:sqrt(value: dx * dx + dy * dy);
+		if { dist < 0.5 || dashLen <= 0.0 } then {
+			LoomLine:drawLine(target: target, x0: x0, y0: y0, x1: x1, y1: y1, color: color, thickness: thickness);
+			return;
+		}
+		local Float is ux: dx / dist;
+		local Float is uy: dy / dist;
+		local Float is step: dashLen + if({ gapLen > 0.0 }, { gapLen }, { 0.0 });
+		local Float is pos: 0.0;
+		while { pos < dist } {
+			local Float is endPos: pos + dashLen;
+			if { endPos > dist } then { endPos: dist; }
+			local Int is sx0: x0 + ((ux * pos) + 0.5) as Int;
+			local Int is sy0: y0 + ((uy * pos) + 0.5) as Int;
+			local Int is sx1: x0 + ((ux * endPos) + 0.5) as Int;
+			local Int is sy1: y0 + ((uy * endPos) + 0.5) as Int;
+			LoomLine:drawLine(target: target, x0: sx0, y0: sy0, x1: sx1, y1: sy1, color: color, thickness: thickness);
+			pos: pos + step;
+		}
+	}
+
+	## Draws an arrow from ([x0], [y0]) to ([x1], [y1]) with a triangular arrowhead of [headSize] px.
+	held Function is drawArrow(
+		FiberTarget is target,
+		Int is x0,
+		Int is y0,
+		Int is x1,
+		Int is y1,
+		Int is color,
+		Float is thickness: 1.5,
+		Float is headSize: 8.0
+	){
+		LoomLine:drawLine(target: target, x0: x0, y0: y0, x1: x1, y1: y1, color: color, thickness: thickness);
+		local Float is dx: (x1 - x0) as Float;
+		local Float is dy: (y1 - y0) as Float;
+		local Float is len: Math:sqrt(value: dx * dx + dy * dy);
+		if { len < 1.0 || headSize <= 0.0 } then { return; }
+		local Float is ux: dx / len;
+		local Float is uy: dy / len;
+		local Float is nx: 0.0 - uy;
+		local Float is ny: ux;
+		local Float is backX: (x1 as Float) - ux * headSize;
+		local Float is backY: (y1 as Float) - uy * headSize;
+		local Float is wing: headSize * 0.45;
+		local Int is wx1: (backX + nx * wing + 0.5) as Int;
+		local Int is wy1: (backY + ny * wing + 0.5) as Int;
+		local Int is wx2: (backX - nx * wing + 0.5) as Int;
+		local Int is wy2: (backY - ny * wing + 0.5) as Int;
+		LoomLine:drawLine(target: target, x0: x1, y0: y1, x1: wx1, y1: wy1, color: color, thickness: thickness);
+		LoomLine:drawLine(target: target, x0: x1, y0: y1, x1: wx2, y1: wy2, color: color, thickness: thickness);
+	}
+}

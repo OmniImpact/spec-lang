@@ -1,0 +1,11 @@
+#! Package specdraw:model
+#! Active drawing tool selection enum.
+
+## Tool modes available in the SpecDraw toolbox.
+Enum is DrawTool{
+	replace [String] is namespace: ['specdraw', 'model'];
+
+	SELECT,
+	RECTANGLE,
+	CIRCLE
+}

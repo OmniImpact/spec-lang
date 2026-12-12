@@ -5,7 +5,7 @@ Read the relevant document before starting work:
 - `KNOWLEDGE-SPEC.md` — Spec language syntax, types, stdlib, and idioms.
 - `KNOWLEDGE-SPECDEV.md` — Compiler internals, bootstrap ratchet, `speclint`, and `SpecUnit` test writing, grouping, and scoping.
 - `ARCHITECTURE-SPEC.md` — Official Spec software architecture standard: CIMV for applications (GUI, TUI, CLI, services) and architecture patterns for libraries and utilities. **MUST be referenced before any code architecture or design work.**
-- `SPEC-DEBUGGING.md` — Spec's debugging toolchain (`--debug`, `base:tooling:debug`, `support/spec-gdb.py`) and crash-triage workflow.
+- `SPEC-DEBUGGING.md` — Spec's debugging toolchain (`bin/specdbg`, `--debug`, `base:tooling:debug`, `support/spec-gdb.py`) and crash-triage workflow.
 - `docs/STYLE_GUIDE.md` — Formatting, naming, API design conventions, SpecDoc, and linter rules. **MUST be followed for all Spec code.**
 
 ## Project & Architecture
@@ -26,6 +26,7 @@ Read the relevant document before starting work:
 - Prefer simple, minimalist, reliable code with fewer edge cases over premature optimization.
 - Use hard tabs exclusively; keep variable names short and clear.
 - Avoid recursion and reflection unless necessary or explicitly requested.
+- **Use `bin/specdbg` first when debugging**: When triaging crashes, segfaults, hangs, or runtime failures, always run `bin/specdbg` first (see `SPEC-DEBUGGING.md`) before dropping to raw `gdb`, `lldb`, or ad-hoc prints.
 - Follow all rules in `docs/STYLE_GUIDE.md` and `KNOWLEDGE-SPEC.md`.
 
 ## Cleanup & Verification

@@ -12,6 +12,8 @@ Class is DrawContext{
 		['base', 'sys', 'thread', [ThreadScope, RowSlice]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
+		['base', 'fiber', [FiberBlend, FiberBlit, FiberTarget]],
+		['base', 'loom', [LoomCurve, LoomLine, LoomPolygon, LoomRect, LoomShadow]],
 		['base', 'fabric', [Color, FillStyle, PixelCanvas, StrokeStyle]]
 	];
 
@@ -334,231 +336,62 @@ Class is DrawContext{
 		canvas:clear(color: 0);
 	}
 
+	local Function of FiberTarget is fiberTarget(){
+		return FiberTarget(
+			pixelsPtr: canvas:pixelsAddr(), width: canvas:width, height: canvas:height,
+			hasClip: hasClip, clipX: clipX, clipY: clipY, clipW: clipW, clipH: clipH
+		);
+	}
+
 	local Function of Int is blendSrcOver(Int is dst, Int is srcA, Int is srcR, Int is srcG, Int is srcB){
-		if { srcA <= 0 } then { return dst; }
-		if { srcA >= 255 } then { return (255 << 24) | (srcR << 16) | (srcG << 8) | srcB; }
-		local Int is dstA: (dst >> 24) & 255;
-		if { dstA == 0 } then {
-			return (srcA << 24) | (srcR << 16) | (srcG << 8) | srcB;
-		}
-		local Int is invA: 255 - srcA;
-		if { dstA >= 255 } then {
-			local Int is outR: (srcR * srcA + ((dst >> 16) & 255) * invA) / 255;
-			local Int is outG: (srcG * srcA + ((dst >> 8) & 255) * invA) / 255;
-			local Int is outB: (srcB * srcA + (dst & 255) * invA) / 255;
-			return (255 << 24) | (outR << 16) | (outG << 8) | outB;
-		}
-		local Int is outA255: srcA * 255 + dstA * invA;
-		local Int is outA: (outA255 + 127) / 255;
-		if { outA > 255 } then { outA: 255; }
-		local Int is halfA: outA255 / 2;
-		local Int is dstW: dstA * invA;
-		local Int is outR: (srcR * srcA * 255 + ((dst >> 16) & 255) * dstW + halfA) / outA255;
-		local Int is outG: (srcG * srcA * 255 + ((dst >> 8) & 255) * dstW + halfA) / outA255;
-		local Int is outB: (srcB * srcA * 255 + (dst & 255) * dstW + halfA) / outA255;
-		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+		return FiberBlend:srcOver(dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB);
 	}
 
 	## Fills an axis-aligned rectangle (respecting active clip bounds).
 	Function is fillRect(Int is x, Int is y, Int is w, Int is h, Int is color){
-		local Int is rx: txX(x: x);
-		local Int is ry: txY(y: y);
-		local Int is rw: txW(w: w);
-		local Int is rh: txH(h: h);
-		local Int is effColor: txColor(color: color);
-		if { hasClip } then {
-			local Int is x2: rx + rw;
-			local Int is y2: ry + rh;
-			local Int is cx2: clipX + clipW;
-			local Int is cy2: clipY + clipH;
-			if { rx < clipX } then { rx: clipX; }
-			if { ry < clipY } then { ry: clipY; }
-			if { x2 > cx2 } then { x2: cx2; }
-			if { y2 > cy2 } then { y2: cy2; }
-			rw: x2 - rx;
-			rh: y2 - ry;
-		}
-		if { rw <= 0 || rh <= 0 } then { return; }
-		local Int is cw: canvas:width;
-		local Int is ch: canvas:height;
-		local Int is x2c: rx + rw;
-		local Int is y2c: ry + rh;
-		if { rx < 0 } then { rx: 0; }
-		if { ry < 0 } then { ry: 0; }
-		if { x2c > cw } then { x2c: cw; }
-		if { y2c > ch } then { y2c: ch; }
-		rw: x2c - rx;
-		rh: y2c - ry;
-		if { rw <= 0 || rh <= 0 } then { return; }
-		local Int is srcA: (effColor >> 24) & 255;
-		if { srcA == 0 } then { return; }
-		if { srcA >= 255 } then {
-			canvas:fillRect(x: rx, y: ry, w: rw, h: rh, color: effColor);
-			return;
-		}
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 } then { return; }
-		local Int is bw: canvas:width;
-		local Int is srcR: (effColor >> 16) & 255;
-		local Int is srcG: (effColor >> 8) & 255;
-		local Int is srcB: effColor & 255;
-		local Int is py: ry;
-		while { py < ry + rh } {
-			local Int is px: rx;
-			while { px < rx + rw } {
-				local Int is off: (py * bw + px) * 4;
-				local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: off);
-				Mem:storeI32(ptr: pixelsPtr, byteOffset: off, val: blendSrcOver(dst: dst, srcA: srcA, srcR: srcR, srcG: srcG, srcB: srcB));
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		LoomRect:fillRect(
+			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
+			color: txColor(color: color)
+		);
 	}
 
 	## Blits an ARGB8888 native pixel buffer at [srcAddr] into the canvas at ([dstX], [dstY]) with clipping and src-over alpha blending.
 	Function is blitArgb(Int is dstX, Int is dstY, Int is srcAddr, Int is srcW, Int is srcH){
-		if { srcAddr == 0 || srcW <= 0 || srcH <= 0 } then { return; }
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 } then { return; }
-		local Int is bw: canvas:width;
-		local Int is bh: canvas:height;
-		local Int is minX: 0;
-		local Int is minY: 0;
-		local Int is maxX: bw;
-		local Int is maxY: bh;
-		if { hasClip } then {
-			if { clipX > minX } then { minX: clipX; }
-			if { clipY > minY } then { minY: clipY; }
-			if { clipX + clipW < maxX } then { maxX: clipX + clipW; }
-			if { clipY + clipH < maxY } then { maxY: clipY + clipH; }
-		}
-		local Int is x0: if({ dstX > minX }, { dstX }, { minX });
-		local Int is y0: if({ dstY > minY }, { dstY }, { minY });
-		local Int is x1: if({ dstX + srcW < maxX }, { dstX + srcW }, { maxX });
-		local Int is y1: if({ dstY + srcH < maxY }, { dstY + srcH }, { maxY });
-		if { x1 <= x0 || y1 <= y0 } then { return; }
-		local Int is py: y0;
-		while { py < y1 } {
-			local Int is srcRowOff: (py - dstY) * srcW * 4;
-			local Int is dstRowOff: py * bw * 4;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is col: Mem:loadI32(ptr: srcAddr, byteOffset: srcRowOff + (px - dstX) * 4);
-				local Int is srcA: (col >> 24) & 255;
-				if { srcA >= 255 } then {
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstRowOff + px * 4, val: col);
-				} else { if { srcA > 0 } then {
-					local Int is dstOff: dstRowOff + px * 4;
-					local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(
-						dst: dst, srcA: srcA, srcR: (col >> 16) & 255, srcG: (col >> 8) & 255, srcB: col & 255
-					));
-				} }
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		FiberBlit:blitArgb(
+			target: fiberTarget(), dstX: dstX, dstY: dstY, srcAddr: srcAddr, srcW: srcW, srcH: srcH
+		);
 	}
 
 	local Function of Int is scaleColorAlpha(Int is color, Float is cov){
-		if { cov >= 0.999 } then { return color; }
-		if { cov <= 0.0 || color == 0 } then { return 0; }
-		local Color is c: Color:fromArgb(argb: color);
-		local Int is a: (((c:alpha() as Float) * cov) + 0.5) as Int;
-		if { a <= 0 } then { return 0; }
-		return c:withAlphaByte(a: a):toArgb();
+		return FiberBlend:scaleAlpha(color: color, cov: cov);
 	}
 
 	## Draws an outline around ([x], [y], [w], [h]), antialiasing fractional thickness from the inside.
 	Function is strokeRectF(Int is x, Int is y, Int is w, Int is h, Int is color, Float is thicknessF){
-		if { w <= 0 || h <= 0 || thicknessF <= 0.0 || color == 0 } then { return; }
-		local Int is maxTi: if({ w < h }, { w / 2 }, { h / 2 });
-		local Float is maxT: maxTi as Float;
-		local Float is tF: if({ thicknessF > maxT }, { maxT }, { thicknessF });
-		local Int is whole: toInt(value: tF);
-		local Float is frac: tF - (whole as Float);
-		if { whole > 0 } then {
-			strokeRect(x: x, y: y, w: w, h: h, color: color, thickness: whole);
-		}
-		if { frac > 0.001 } then {
-			local Int is ix: x + whole;
-			local Int is iy: y + whole;
-			local Int is iw: w - whole * 2;
-			local Int is ih: h - whole * 2;
-			if { iw > 0 && ih > 0 } then {
-				local Int is aaCol: scaleColorAlpha(color: color, cov: frac);
-				if { aaCol != 0 } then {
-					strokeRect(x: ix, y: iy, w: iw, h: ih, color: aaCol, thickness: 1);
-				}
-			}
-		}
+		LoomRect:strokeRectF(
+			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
+			color: txColor(color: color), thicknessF: thicknessF
+		);
 	}
 
 	## Draws a 1px outline around ([x], [y], [w], [h]).
 	Function is strokeRect(Int is x, Int is y, Int is w, Int is h, Int is color, Int is thickness: 1){
-		if { w <= 0 || h <= 0 || thickness <= 0 } then { return; }
-		local Int is t: if({ thickness * 2 > w }, { w / 2 }, { thickness });
-		if { t * 2 > h } then { t: h / 2; }
-		if { t < 1 } then { t: 1; }
-		fillRect(x: x, y: y, w: w, h: t, color: color);
-		fillRect(x: x, y: y + h - t, w: w, h: t, color: color);
-		fillRect(x: x, y: y, w: t, h: h, color: color);
-		fillRect(x: x + w - t, y: y, w: t, h: h, color: color);
+		LoomRect:strokeRect(
+			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
+			color: txColor(color: color), thickness: thickness
+		);
 	}
 
 	local Function of Float is roundBoxSd(Float is px, Float is py, Float is cx, Float is cy, Float is halfW, Float is halfH, Float is r){
-		local Float is dxAbs: Math:abs(value: px - cx);
-		local Float is dyAbs: Math:abs(value: py - cy);
-		local Float is dx: dxAbs - (halfW - r);
-		local Float is dy: dyAbs - (halfH - r);
-		local Float is qx: Math:max(a: dx, b: 0.0);
-		local Float is qy: Math:max(a: dy, b: 0.0);
-		local Float is outD: sqrt(value: qx * qx + qy * qy);
-		local Float is maxD: Math:max(a: dx, b: dy);
-		local Float is inD: Math:min(a: maxD, b: 0.0);
-		return outD + inD - r;
+		return LoomRect:roundBoxSd(px: px, py: py, cx: cx, cy: cy, halfW: halfW, halfH: halfH, r: r);
 	}
 
 	## Fills a rounded rectangle with anti-aliased corners.
 	Function is fillRoundRect(Int is x, Int is y, Int is w, Int is h, Int is radius, Int is color){
-		if { w <= 0 || h <= 0 } then { return; }
-		if { radius <= 0 } then {
-			fillRect(x: x, y: y, w: w, h: h, color: color);
-			return;
-		}
-		local Int is maxR: if({ w < h }, { w / 2 }, { h / 2 });
-		local Int is r: if({ radius > maxR }, { maxR }, { radius });
-		if { r <= 0 } then {
-			fillRect(x: x, y: y, w: w, h: h, color: color);
-			return;
-		}
-		fillRect(x: x + r, y: y, w: w - 2 * r, h: h, color: color);
-		fillRect(x: x, y: y + r, w: r, h: h - 2 * r, color: color);
-		fillRect(x: x + w - r, y: y + r, w: r, h: h - 2 * r, color: color);
-
-		local Color is baseC: Color:fromArgb(argb: color);
-		local Int is baseA: baseC:alpha();
-		local Float is rf: r as Float;
-		local Int is dy: 0;
-		while { dy < r } {
-			local Float is cyf: rf - 0.5 - (dy as Float);
-			local Int is dx: 0;
-			while { dx < r } {
-				local Float is cxf: rf - 0.5 - (dx as Float);
-				local Float is d: sqrt(value: cxf * cxf + cyf * cyf);
-				local Float is cov: Math:clamp01(val: rf - d + 0.5);
-				local Int is ab: (((baseA as Float) * cov) + 0.5) as Int;
-				if { ab > 0 } then {
-					local Int is pxCol: if({ ab >= baseA }, { color }, { baseC:withAlphaByte(a: ab):toArgb() });
-					fillRect(x: x + dx, y: y + dy, w: 1, h: 1, color: pxCol);
-					fillRect(x: x + w - 1 - dx, y: y + dy, w: 1, h: 1, color: pxCol);
-					fillRect(x: x + dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
-					fillRect(x: x + w - 1 - dx, y: y + h - 1 - dy, w: 1, h: 1, color: pxCol);
-				}
-				dx: dx + 1;
-			}
-			dy: dy + 1;
-		}
+		LoomRect:fillRoundRect(
+			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
+			radius: radius, color: txColor(color: color)
+		);
 	}
 
 	local Function is blendDirect(
@@ -1149,217 +982,11 @@ Class is DrawContext{
 		Int is color: 1426063360,
 		Int is spread: 0
 	){
-		if { spread != 0 } then {
-			local Int is ew: w + spread * 2;
-			local Int is eh: h + spread * 2;
-			local Int is er: if({ radius > 0 }, { Math:max(a: 0, b: radius + spread) }, { 0 });
-			drawShadow(x: x - spread, y: y - spread, w: ew, h: eh, radius: er, offsetX: offsetX, offsetY: offsetY, blurRadius: blurRadius, color: color, spread: 0);
-			return;
-		}
-		if { w <= 0 || h <= 0 || color == 0 } then { return; }
-		local Int is sx: x + offsetX;
-		local Int is sy: y + offsetY;
-		if { blurRadius <= 0 } then {
-			fillRoundRect(x: sx, y: sy, w: w, h: h, radius: radius, color: color);
-			return;
-		}
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 } then { return; }
-		local Int is strideW: canvas:width;
-		local Int is cX0: 0;
-		local Int is cY0: 0;
-		local Int is cX1: strideW;
-		local Int is cY1: canvas:height;
-		if { hasClip } then {
-			if { cX0 < clipX } then { cX0: clipX; }
-			if { cY0 < clipY } then { cY0: clipY; }
-			if { cX1 > clipX + clipW } then { cX1: clipX + clipW; }
-			if { cY1 > clipY + clipH } then { cY1: clipY + clipH; }
-		}
-
-		local Int is blur: blurRadius;
-		local Int is maxR: if({ w < h }, { w / 2 }, { h / 2 });
-		local Int is r: if({ radius > maxR }, { maxR }, { if({ radius < 0 }, { 0 }, { radius }) });
-		local Color is baseC: Color:fromArgb(argb: color);
-		local Int is srcR: baseC:red();
-		local Int is srcG: baseC:green();
-		local Int is srcB: baseC:blue();
-		local Int is baseA: baseC:alpha();
-		local Float is blurF: blur as Float;
-		local Float is denom: blurF * 1.25;
-		local Int is inset: if({ r > blur }, { r }, { blur });
-		if { inset * 2 > w } then { inset: w / 2; }
-		if { inset * 2 > h } then { inset: h / 2; }
-
-		local Int is midX0: sx + inset;
-		local Int is midX1: sx + w - inset;
-		local Int is midY0: sy + inset;
-		local Int is midY1: sy + h - inset;
-		local Int is midW: midX1 - midX0;
-		local Int is midH: midY1 - midY0;
-
-		if { midW > 0 && midH > 0 } then {
-			fillRect(x: midX0, y: midY0, w: midW, h: midH, color: color);
-		}
-
-		if { midW > 0 } then {
-			local Int is ey: sy - blur;
-			while { ey < midY0 } {
-				local Float is sd: (sy as Float) - ((ey as Float) + 0.5);
-				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
-				if { u > 0.0 } then {
-					local Float is smooth: u * u * (3.0 - 2.0 * u);
-					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
-					if { ab > 0 } then {
-						local Int is rowCol: (ab << 24) | (srcR << 16) | (srcG << 8) | srcB;
-						fillRect(x: midX0, y: ey, w: midW, h: 1, color: rowCol);
-						local Int is botY: sy + h - 1 - (ey - sy);
-						fillRect(x: midX0, y: botY, w: midW, h: 1, color: rowCol);
-					}
-				}
-				ey: ey + 1;
-			}
-		}
-
-		if { midH > 0 } then {
-			local Int is ex: sx - blur;
-			while { ex < midX0 } {
-				local Float is sd: (sx as Float) - ((ex as Float) + 0.5);
-				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
-				if { u > 0.0 } then {
-					local Float is smooth: u * u * (3.0 - 2.0 * u);
-					local Int is ab: (((baseA as Float) * smooth) + 0.5) as Int;
-					if { ab > 0 } then {
-						local Int is colC: (ab << 24) | (srcR << 16) | (srcG << 8) | srcB;
-						fillRect(x: ex, y: midY0, w: 1, h: midH, color: colC);
-						local Int is rightX: sx + w - 1 - (ex - sx);
-						fillRect(x: rightX, y: midY0, w: 1, h: midH, color: colC);
-					}
-				}
-				ex: ex + 1;
-			}
-		}
-
-		drawShadowCorners(
-			pixelsPtr: pixelsPtr, strideW: strideW, sx: sx, sy: sy, w: w, h: h, blur: blur, r: r, inset: inset,
-			cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, baseA: baseA, blurF: blurF, denom: denom
+		LoomShadow:drawShadow(
+			target: fiberTarget(), x: txX(x: x), y: txY(y: y), w: txW(w: w), h: txH(h: h),
+			radius: radius, offsetX: offsetX, offsetY: offsetY, blurRadius: blurRadius,
+			color: txColor(color: color), spread: spread
 		);
-	}
-
-	local Function is drawShadowCorners(
-		Int is pixelsPtr, Int is strideW, Int is sx, Int is sy, Int is w, Int is h, Int is blur, Int is r, Int is inset,
-		Int is cX0, Int is cY0, Int is cX1, Int is cY1, Int is srcR, Int is srcG, Int is srcB, Int is baseA, Float is blurF, Float is denom
-	){
-		local Int is cornerW: inset + blur;
-		local Float is rf: r as Float;
-		local Float is cornerPivot: (blur + r) as Float;
-		local Boolean is useCornerSimd: Cpu:hasSimd() && cornerW >= 4;
-		local Int is cScratch: 0;
-		local Int is sOx: 0;
-		local Int is sOy2: 0;
-		local Int is sInD: 0;
-		local Int is sSd: 0;
-		local Int is sBaseU: 0;
-		local Int is sU: 0;
-		local Float is negInvDenom: (0.0 - 1.0) / denom;
-		if { useCornerSimd } then {
-			cScratch: Mem:alloc(bytes: 192);
-			sOx: cScratch;
-			sOy2: cScratch + 32;
-			sInD: cScratch + 64;
-			sSd: cScratch + 96;
-			sBaseU: cScratch + 128;
-			sU: cScratch + 160;
-			Simd:fill4(dst: sBaseU, val: 1.0 - (blurF * 0.25 - rf) / denom);
-		}
-		local Int is dy: 0;
-		while { dy < cornerW } {
-			local Float is qy: cornerPivot - ((dy as Float) + 0.5);
-			local Float is oyRow: if({ qy > 0.0 }, { qy }, { 0.0 });
-			if { useCornerSimd } then {
-				Simd:fill4(dst: sOy2, val: oyRow * oyRow);
-			}
-			local Int is dx: 0;
-			if { useCornerSimd } then {
-				while { dx + 4 <= cornerW } {
-					local Int is lane: 0;
-					while { lane < 4 } {
-						local Float is qxl: cornerPivot - (((dx + lane) as Float) + 0.5);
-						local Float is oxl: if({ qxl > 0.0 }, { qxl }, { 0.0 });
-						local Float is maxDl: if({ qxl > qy }, { qxl }, { qy });
-						local Float is inDl: if({ maxDl < 0.0 }, { maxDl }, { 0.0 });
-						Mem:storeF64(ptr: sOx, byteOffset: lane * 8, val: oxl);
-						Mem:storeF64(ptr: sInD, byteOffset: lane * 8, val: inDl);
-						lane: lane + 1;
-					}
-					Simd:mul4(dst: sSd, a: sOx, b: sOx);
-					Simd:add4(dst: sSd, a: sSd, b: sOy2);
-					Simd:sqrt4(dst: sSd, a: sSd);
-					Simd:add4(dst: sSd, a: sSd, b: sInD);
-					Simd:axpy4(dst: sU, a: sSd, scalar: negInvDenom, c: sBaseU);
-					Simd:clamp4(dst: sU, a: sU, lo: 0.0, hi: 1.0);
-					lane: 0;
-					while { lane < 4 } {
-						blendShadowCorner4Way(
-							pixelsPtr: pixelsPtr,
-							strideW: strideW,
-							sx: sx,
-							sy: sy,
-							w: w,
-							h: h,
-							blur: blur,
-							dx: dx + lane,
-							dy: dy,
-							cX0: cX0,
-							cY0: cY0,
-							cX1: cX1,
-							cY1: cY1,
-							srcR: srcR,
-							srcG: srcG,
-							srcB: srcB,
-							baseA: baseA,
-							u: Mem:loadF64(ptr: sU, byteOffset: lane * 8)
-						);
-						lane: lane + 1;
-					}
-					dx: dx + 4;
-				}
-			}
-			while { dx < cornerW } {
-				local Float is qx: cornerPivot - ((dx as Float) + 0.5);
-				local Float is ox: if({ qx > 0.0 }, { qx }, { 0.0 });
-				local Float is oy: oyRow;
-				local Float is maxD: if({ qx > qy }, { qx }, { qy });
-				local Float is inD: if({ maxD < 0.0 }, { maxD }, { 0.0 });
-				local Float is sd: sqrt(value: ox * ox + oy * oy) + inD - rf;
-				local Float is u: Math:clamp01(val: 1.0 - (sd + blurF * 0.25) / denom);
-				blendShadowCorner4Way(
-					pixelsPtr: pixelsPtr,
-					strideW: strideW,
-					sx: sx,
-					sy: sy,
-					w: w,
-					h: h,
-					blur: blur,
-					dx: dx,
-					dy: dy,
-					cX0: cX0,
-					cY0: cY0,
-					cX1: cX1,
-					cY1: cY1,
-					srcR: srcR,
-					srcG: srcG,
-					srcB: srcB,
-					baseA: baseA,
-					u: u
-				);
-				dx: dx + 1;
-			}
-			dy: dy + 1;
-		}
-		if { cScratch != 0 } then {
-			Mem:free(ptr: cScratch);
-		}
 	}
 
 	## Draws a soft inner shadow clipped inside a rounded rectangle with offset and blur radius.
@@ -1449,10 +1076,7 @@ Class is DrawContext{
 	}
 
 	local Function of Float is innerShadowFactor(Float is sdShift, Int is blur, Float is blurF){
-		if { blur <= 0 } then {
-			return if({ sdShift >= 0.0 }, { 1.0 }, { 0.0 });
-		}
-		return Math:clamp01(val: (sdShift + blurF) / (blurF * 1.25));
+		return LoomShadow:innerShadowFactor(sdShift: sdShift, blur: blur, blurF: blurF);
 	}
 
 	## Draws a styled box with optional drop shadow, inner shadow, background fill, corner radius, and border style (single/double/bevel/groove/inset/outset).
@@ -1634,75 +1258,52 @@ Class is DrawContext{
 
 	## Draws an anti-aliased line segment from ([x0], [y0]) to ([x1], [y1]) with [thickness] in pixels.
 	Function is drawLine(Int is x0, Int is y0, Int is x1, Int is y1, Int is color, Float is thickness: 1.0){
-		if { thickness <= 0.0 || color == 0 } then { return; }
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		local Int is cw: canvas:width;
-		local Int is ch: canvas:height;
-		if { pixelsPtr == 0 || cw <= 0 || ch <= 0 } then { return; }
-		local Int is col: txColor(color: color);
-		local Int is baseA: (col >> 24) & 255;
-		if { baseA == 0 } then { return; }
+		LoomLine:drawLine(
+			target: fiberTarget(), x0: txX(x: x0), y0: txY(y: y0), x1: txX(x: x1), y1: txY(y: y1),
+			color: txColor(color: color), thickness: thickness
+		);
+	}
 
-		local Float is ax0: (:txX(x: x0) as Float) + 0.5;
-		local Float is ay0: (:txY(y: y0) as Float) + 0.5;
-		local Float is ax1: (:txX(x: x1) as Float) + 0.5;
-		local Float is ay1: (:txY(y: y1) as Float) + 0.5;
-		local Float is halfT: thickness * 0.5;
-		local Int is pad: (halfT + 1.5) as Int;
-
-		local Int is minX: if({ ax0 < ax1 }, { toInt(value: ax0) }, { toInt(value: ax1) }) - pad;
-		local Int is maxX: if({ ax0 > ax1 }, { toInt(value: ax0) }, { toInt(value: ax1) }) + pad;
-		local Int is minY: if({ ay0 < ay1 }, { toInt(value: ay0) }, { toInt(value: ay1) }) - pad;
-		local Int is maxY: if({ ay0 > ay1 }, { toInt(value: ay0) }, { toInt(value: ay1) }) + pad;
-
-		local Int is cX0: 0;
-		local Int is cY0: 0;
-		local Int is cX1: cw;
-		local Int is cY1: ch;
-		if { hasClip } then {
-			if { clipX > cX0 } then { cX0: clipX; }
-			if { clipY > cY0 } then { cY0: clipY; }
-			if { clipX + clipW < cX1 } then { cX1: clipX + clipW; }
-			if { clipY + clipH < cY1 } then { cY1: clipY + clipH; }
+	## Draws a connected polyline through ([xs], [ys]), optionally closing the loop.
+	Function is drawPolyline(Array of Int is xs, Array of Int is ys, Int is color, Float is thickness: 1.0, Boolean is closed: false){
+		local Int is n: xs:length();
+		local Array of Int is txs: Array();
+		local Array of Int is tys: Array();
+		local Int is i: 0;
+		while { i < n } {
+			txs:add(item: txX(x: xs:get(index: i)));
+			tys:add(item: txY(y: ys:get(index: i)));
+			i: i + 1;
 		}
-		if { minX < cX0 } then { minX: cX0; }
-		if { minY < cY0 } then { minY: cY0; }
-		if { maxX >= cX1 } then { maxX: cX1 - 1; }
-		if { maxY >= cY1 } then { maxY: cY1 - 1; }
-		if { minX > maxX || minY > maxY } then { return; }
+		LoomLine:drawPolyline(
+			target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color),
+			thickness: thickness, closed: closed
+		);
+	}
 
-		local Float is vx: ax1 - ax0;
-		local Float is vy: ay1 - ay0;
-		local Float is lenSq: vx * vx + vy * vy;
-		local Int is srcR: (col >> 16) & 255;
-		local Int is srcG: (col >> 8) & 255;
-		local Int is srcB: col & 255;
+	## Draws a quadratic Bezier curve from ([x0], [y0]) via ([cx], [cy]) to ([x1], [y1]).
+	Function is drawQuadBezier(
+		Int is x0, Int is y0, Int is cx, Int is cy, Int is x1, Int is y1,
+		Int is color, Float is thickness: 1.0, Int is segments: 24
+	){
+		LoomCurve:drawQuadBezier(
+			target: fiberTarget(),
+			x0: txX(x: x0), y0: txY(y: y0), cx: txX(x: cx), cy: txY(y: cy), x1: txX(x: x1), y1: txY(y: y1),
+			color: txColor(color: color), thickness: thickness, segments: segments
+		);
+	}
 
-		local Int is py: minY;
-		while { py <= maxY } {
-			local Float is pcy: (py as Float) + 0.5;
-			local Int is px: minX;
-			while { px <= maxX } {
-				local Float is pcx: (px as Float) + 0.5;
-				local Float is dx: pcx - ax0;
-				local Float is dy: pcy - ay0;
-				local Float is t: if({ lenSq > 0.0001 }, {
-					Math:clamp01(val: (dx * vx + dy * vy) / lenSq)
-				}, { 0.0 });
-				local Float is qx: dx - vx * t;
-				local Float is qy: dy - vy * t;
-				local Float is dist: sqrt(value: qx * qx + qy * qy);
-				local Float is cov: Math:clamp01(val: halfT + 0.5 - dist);
-				if { cov > 0.001 } then {
-					local Int is a: (((baseA as Float) * cov) + 0.5) as Int;
-					if { a > 0 } then {
-						blendDirect(pixelsPtr: pixelsPtr, strideW: cw, px: px, py: py, cX0: cX0, cY0: cY0, cX1: cX1, cY1: cY1, srcR: srcR, srcG: srcG, srcB: srcB, srcA: a);
-					}
-				}
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+	## Draws a cubic Bezier curve from ([x0], [y0]) via ([cx0], [cy0]), ([cx1], [cy1]) to ([x1], [y1]).
+	Function is drawCubicBezier(
+		Int is x0, Int is y0, Int is cx0, Int is cy0, Int is cx1, Int is cy1, Int is x1, Int is y1,
+		Int is color, Float is thickness: 1.0, Int is segments: 32
+	){
+		LoomCurve:drawCubicBezier(
+			target: fiberTarget(),
+			x0: txX(x: x0), y0: txY(y: y0), cx0: txX(x: cx0), cy0: txY(y: cy0),
+			cx1: txX(x: cx1), cy1: txY(y: cy1), x1: txX(x: x1), y1: txY(y: y1),
+			color: txColor(color: color), thickness: thickness, segments: segments
+		);
 	}
 
 	## Draws a horizontal or vertical divider line using [style] ([StrokeStyle]) and optional [secondaryColor].
@@ -1804,50 +1405,64 @@ Class is DrawContext{
 	}
 
 	local Function is plotClipped(Int is x, Int is y, Int is color){
-		if { hasClip } then {
-			if { x < clipX || x >= clipX + clipW || y < clipY || y >= clipY + clipH } then { return; }
-		}
-		canvas:setPixel(x: x, y: y, color: color);
+		FiberBlend:plotClipped(target: fiberTarget(), px: x, py: y, color: color);
 	}
 
 	## Fills a solid circle centered at ([cx], [cy]) with radius [r].
 	Function is fillCircle(Int is cx, Int is cy, Int is r, Int is color){
-		if { r <= 0 } then { return; }
-		local Int is dy: 0 - r;
-		local Int is r2: r * r;
-		while { dy <= r } {
-			local Int is dx: r;
-			while { dx > 0 && (dx * dx + dy * dy) > r2 } {
-				dx: dx - 1;
-			}
-			fillRect(x: cx - dx, y: cy + dy, w: dx * 2 + 1, h: 1, color: color);
-			dy: dy + 1;
-		}
+		LoomCurve:fillCircle(
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: r, color: txColor(color: color)
+		);
 	}
 
 	## Draws a 1px circle outline centered at ([cx], [cy]) with radius [r].
 	Function is strokeCircle(Int is cx, Int is cy, Int is r, Int is color){
-		if { r <= 0 } then { return; }
-		local Int is x: r;
-		local Int is y: 0;
-		local Int is err: 1 - x;
-		while { x >= y } {
-			plotClipped(x: cx + x, y: cy + y, color: color);
-			plotClipped(x: cx + y, y: cy + x, color: color);
-			plotClipped(x: cx - y, y: cy + x, color: color);
-			plotClipped(x: cx - x, y: cy + y, color: color);
-			plotClipped(x: cx - x, y: cy - y, color: color);
-			plotClipped(x: cx - y, y: cy - x, color: color);
-			plotClipped(x: cx + y, y: cy - x, color: color);
-			plotClipped(x: cx + x, y: cy - y, color: color);
-			y: y + 1;
-			if { err < 0 } then {
-				err: err + 2 * y + 1;
-			} else {
-				x: x - 1;
-				err: err + 2 * (y - x) + 1;
-			}
+		LoomCurve:strokeCircle(
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), r: r, color: txColor(color: color)
+		);
+	}
+
+	## Fills a solid ellipse centered at ([cx], [cy]) with radii ([rx], [ry]).
+	Function is fillEllipse(Int is cx, Int is cy, Int is rx, Int is ry, Int is color){
+		LoomCurve:fillEllipse(
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: rx, ry: ry, color: txColor(color: color)
+		);
+	}
+
+	## Draws an ellipse outline centered at ([cx], [cy]) with radii ([rx], [ry]).
+	Function is strokeEllipse(Int is cx, Int is cy, Int is rx, Int is ry, Int is color, Float is thickness: 1.0){
+		LoomCurve:strokeEllipse(
+			target: fiberTarget(), cx: txX(x: cx), cy: txY(y: cy), rx: rx, ry: ry,
+			color: txColor(color: color), thickness: thickness
+		);
+	}
+
+	## Fills a closed polygon defined by ([xs], [ys]) using the even-odd rule.
+	Function is fillPolygon(Array of Int is xs, Array of Int is ys, Int is color){
+		local Int is n: xs:length();
+		local Array of Int is txs: Array();
+		local Array of Int is tys: Array();
+		local Int is i: 0;
+		while { i < n } {
+			txs:add(item: txX(x: xs:get(index: i)));
+			tys:add(item: txY(y: ys:get(index: i)));
+			i: i + 1;
 		}
+		LoomPolygon:fillPolygon(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color));
+	}
+
+	## Draws a closed polygon outline defined by ([xs], [ys]).
+	Function is strokePolygon(Array of Int is xs, Array of Int is ys, Int is color, Float is thickness: 1.0){
+		local Int is n: xs:length();
+		local Array of Int is txs: Array();
+		local Array of Int is tys: Array();
+		local Int is i: 0;
+		while { i < n } {
+			txs:add(item: txX(x: xs:get(index: i)));
+			tys:add(item: txY(y: ys:get(index: i)));
+			i: i + 1;
+		}
+		LoomPolygon:strokePolygon(target: fiberTarget(), xs: txs, ys: tys, color: txColor(color: color), thickness: thickness);
 	}
 
 	## Pre-populates lock-free GPOS kerning caches across styled fonts for any non-ASCII characters in [text].
@@ -2032,207 +1647,29 @@ Class is DrawContext{
 
 	## Alpha-blends a byte coverage mask ([maskAddr], [w]x[h]) tinted with ARGB [color] at ([x], [y]).
 	Function is blendAlphaMask(Int is x, Int is y, Int is w, Int is h, Int is maskAddr, Int is color){
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 || maskAddr == 0 || w <= 0 || h <= 0 } then { return; }
-		local Int is bw: canvas:width;
-		local Int is bh: canvas:height;
-		local Int is x0: if({ x < 0 }, { 0 }, { x });
-		local Int is y0: if({ y < 0 }, { 0 }, { y });
-		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
-		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
-		if { hasClip } then {
-			if { clipX > x0 } then { x0: clipX; }
-			if { clipY > y0 } then { y0: clipY; }
-			if { clipX + clipW < x1 } then { x1: clipX + clipW; }
-			if { clipY + clipH < y1 } then { y1: clipY + clipH; }
-		}
-		if { x1 <= x0 || y1 <= y0 } then { return; }
-
-		local Int is srcA: (color >> 24) & 255;
-		local Int is srcR: (color >> 16) & 255;
-		local Int is srcG: (color >> 8) & 255;
-		local Int is srcB: color & 255;
-		if { srcA == 0 } then { return; }
-
-		local Int is py: y0;
-		while { py < y1 } {
-			local Int is sy: py - y;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is sx: px - x;
-				local Int is cov: Mem:loadByte(ptr: maskAddr, byteOffset: sy * w + sx) & 255;
-				if { cov > 0 } then {
-					local Int is a: (cov * srcA) / 255;
-					if { a >= 255 } then {
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-					} else if { a > 0 } then {
-						local Int is dstOff: (py * bw + px) * 4;
-						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
-					}
-				}
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		FiberBlit:blendAlphaMask(
+			target: fiberTarget(), x: x, y: y, w: w, h: h, maskAddr: maskAddr, color: color
+		);
 	}
 
 	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) at ([x], [y]).
 	Function is blendArgbBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is opacity: 255){
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 || argbAddr == 0 || w <= 0 || h <= 0 || opacity <= 0 } then { return; }
-		local Int is effOp: if({ opacity > 255 }, { 255 }, { opacity });
-		local Int is bw: canvas:width;
-		local Int is bh: canvas:height;
-		local Int is x0: if({ x < 0 }, { 0 }, { x });
-		local Int is y0: if({ y < 0 }, { 0 }, { y });
-		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
-		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
-		if { hasClip } then {
-			if { clipX > x0 } then { x0: clipX; }
-			if { clipY > y0 } then { y0: clipY; }
-			if { clipX + clipW < x1 } then { x1: clipX + clipW; }
-			if { clipY + clipH < y1 } then { y1: clipY + clipH; }
-		}
-		if { x1 <= x0 || y1 <= y0 } then { return; }
-
-		local Int is py: y0;
-		while { py < y1 } {
-			local Int is sy: py - y;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is sx: px - x;
-				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: (sy * w + sx) * 4);
-				local Int is a: (src >> 24) & 255;
-				if { effOp < 255 } then { a: (a * effOp) / 255; }
-				if { a >= 255 } then {
-					Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: src);
-				} else {
-					if { a > 0 } then {
-						local Int is dstOff: (py * bw + px) * 4;
-						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(
-							dst: dst, srcA: a, srcR: (src >> 16) & 255, srcG: (src >> 8) & 255, srcB: src & 255
-						));
-					}
-				}
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		FiberBlit:blendArgbBuffer(
+			target: fiberTarget(), x: x, y: y, w: w, h: h, argbAddr: argbAddr, opacity: opacity
+		);
 	}
 
 	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) tinted by [tintColor] using source luminance as intensity (255 = full tint).
 	Function is blendTintedArgbBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is tintColor){
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 || argbAddr == 0 || w <= 0 || h <= 0 } then { return; }
-		local Int is bw: canvas:width;
-		local Int is bh: canvas:height;
-		local Int is x0: if({ x < 0 }, { 0 }, { x });
-		local Int is y0: if({ y < 0 }, { 0 }, { y });
-		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
-		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
-		if { hasClip } then {
-			if { clipX > x0 } then { x0: clipX; }
-			if { clipY > y0 } then { y0: clipY; }
-			if { clipX + clipW < x1 } then { x1: clipX + clipW; }
-			if { clipY + clipH < y1 } then { y1: clipY + clipH; }
-		}
-		if { x1 <= x0 || y1 <= y0 } then { return; }
-
-		local Int is tintA: (tintColor >> 24) & 255;
-		local Int is tintR: (tintColor >> 16) & 255;
-		local Int is tintG: (tintColor >> 8) & 255;
-		local Int is tintB: tintColor & 255;
-		if { tintA == 0 } then { return; }
-
-		local Int is py: y0;
-		while { py < y1 } {
-			local Int is sy: py - y;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is sx: px - x;
-				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: (sy * w + sx) * 4);
-				local Int is cov: (src >> 24) & 255;
-				if { cov > 0 } then {
-					local Int is sR: (src >> 16) & 255;
-					local Int is sG: (src >> 8) & 255;
-					local Int is sB: src & 255;
-					local Int is lum: (77 * sR + 150 * sG + 29 * sB) / 255;
-					if { lum > 255 } then { lum: 255; }
-					local Int is srcR: (tintR * lum) / 255;
-					local Int is srcG: (tintG * lum) / 255;
-					local Int is srcB: (tintB * lum) / 255;
-					local Int is a: (cov * tintA) / 255;
-					if { a >= 255 } then {
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-					} else if { a > 0 } then {
-						local Int is dstOff: (py * bw + px) * 4;
-						local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-						Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
-					}
-				}
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		FiberBlit:blendTintedArgbBuffer(
+			target: fiberTarget(), x: x, y: y, w: w, h: h, argbAddr: argbAddr, tintColor: tintColor
+		);
 	}
 
 	## Alpha-blends a pre-colored ARGB8888 buffer ([argbAddr], [w]x[h]) tinted per-pixel by [tintAddr] ([w]x[h]) using source luminance as intensity.
 	Function is blendTintedArgbBufferFromBuffer(Int is x, Int is y, Int is w, Int is h, Int is argbAddr, Int is tintAddr){
-		local Int is pixelsPtr: canvas:pixelsAddr();
-		if { pixelsPtr == 0 || argbAddr == 0 || tintAddr == 0 || w <= 0 || h <= 0 } then { return; }
-		local Int is bw: canvas:width;
-		local Int is bh: canvas:height;
-		local Int is x0: if({ x < 0 }, { 0 }, { x });
-		local Int is y0: if({ y < 0 }, { 0 }, { y });
-		local Int is x1: if({ x + w > bw }, { bw }, { x + w });
-		local Int is y1: if({ y + h > bh }, { bh }, { y + h });
-		if { hasClip } then {
-			if { clipX > x0 } then { x0: clipX; }
-			if { clipY > y0 } then { y0: clipY; }
-			if { clipX + clipW < x1 } then { x1: clipX + clipW; }
-			if { clipY + clipH < y1 } then { y1: clipY + clipH; }
-		}
-		if { x1 <= x0 || y1 <= y0 } then { return; }
-
-		local Int is py: y0;
-		while { py < y1 } {
-			local Int is sy: py - y;
-			local Int is px: x0;
-			while { px < x1 } {
-				local Int is sx: px - x;
-				local Int is bufOff: (sy * w + sx) * 4;
-				local Int is src: Mem:loadI32(ptr: argbAddr, byteOffset: bufOff);
-				local Int is cov: (src >> 24) & 255;
-				if { cov > 0 } then {
-					local Int is tintColor: Mem:loadI32(ptr: tintAddr, byteOffset: bufOff);
-					local Int is tintA: (tintColor >> 24) & 255;
-					if { tintA > 0 } then {
-						local Int is tintR: (tintColor >> 16) & 255;
-						local Int is tintG: (tintColor >> 8) & 255;
-						local Int is tintB: tintColor & 255;
-						local Int is sR: (src >> 16) & 255;
-						local Int is sG: (src >> 8) & 255;
-						local Int is sB: src & 255;
-						local Int is lum: (77 * sR + 150 * sG + 29 * sB) / 255;
-						if { lum > 255 } then { lum: 255; }
-						local Int is srcR: (tintR * lum) / 255;
-						local Int is srcG: (tintG * lum) / 255;
-						local Int is srcB: (tintB * lum) / 255;
-						local Int is a: (cov * tintA) / 255;
-						if { a >= 255 } then {
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: (py * bw + px) * 4, val: (255 << 24) | (srcR << 16) | (srcG << 8) | srcB);
-						} else if { a > 0 } then {
-							local Int is dstOff: (py * bw + px) * 4;
-							local Int is dst: Mem:loadI32(ptr: pixelsPtr, byteOffset: dstOff);
-							Mem:storeI32(ptr: pixelsPtr, byteOffset: dstOff, val: blendSrcOver(dst: dst, srcA: a, srcR: srcR, srcG: srcG, srcB: srcB));
-						}
-					}
-				}
-				px: px + 1;
-			}
-			py: py + 1;
-		}
+		FiberBlit:blendTintedArgbBufferFromBuffer(
+			target: fiberTarget(), x: x, y: y, w: w, h: h, argbAddr: argbAddr, tintAddr: tintAddr
+		);
 	}
 }

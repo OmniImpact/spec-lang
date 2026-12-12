@@ -1,0 +1,77 @@
+#! Package specdraw:coordinator:interfaces
+#! Root capability contract for the SpecDraw main window.
+
+## Interface hoisted onto [SpecDrawView].
+Interface is ISpecDrawCoordinator{
+	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'signal', [EnumEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'fabric', ThemePreset],
+		['base', 'scrap', MenuEntry],
+		['specdraw', 'coordinator', 'interfaces', [
+			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, IToolboxCoordinator, IWelcomeCoordinator
+		]]
+	];
+
+	## Window title emitter.
+	Function of TextEmitter is windowTitle();
+
+	## Bottom status bar text emitter.
+	Function of TextEmitter is statusText();
+
+	## Active document dimension summary emitter.
+	Function of TextEmitter is docSummaryText();
+
+	## Tab titles emitter for the center [TabContainer].
+	Function of StringListEmitter is tabTitles();
+
+	## Selected tab index emitter for the center [TabContainer].
+	Function of IntEmitter is activeTabIndex();
+
+	## Active document title emitter for the center canvas area.
+	Function of TextEmitter is activeDocTitle();
+
+	## Active document subtitle/info emitter for the center canvas area.
+	Function of TextEmitter is activeDocInfo();
+
+	## Active UI theme preset emitter.
+	Function of EnumEmitter of ThemePreset is themePreset();
+
+	## Top menu bar definitions.
+	Function of Array of MenuEntry is topMenuBarMenus();
+
+	## Selects the tab at [index].
+	Function is selectTab(Int is index);
+
+	## Closes the tab at [index].
+	Function is closeTab(Int is index);
+
+	## Creates a new blank drawing tab.
+	Function is newDrawing();
+
+	## Opens the file-chooser dialog to open a drawing.
+	Function is requestOpen();
+
+	## Saves the active drawing.
+	Function is saveDrawing();
+
+	## Prompts for a save path and saves the active drawing.
+	Function is requestSaveAs();
+
+	## Returns the Welcome dialog coordinator.
+	Function of IWelcomeCoordinator is welcome();
+
+	## Returns the About dialog coordinator.
+	Function of IAboutCoordinator is about();
+
+	## Returns the FileDialog coordinator.
+	Function of IFileDialogCoordinator is fileDialog();
+
+	## Returns the Toolbox coordinator.
+	Function of IToolboxCoordinator is toolbox();
+
+	## Returns the Canvas coordinator.
+	Function of ICanvasCoordinator is canvas();
+}
