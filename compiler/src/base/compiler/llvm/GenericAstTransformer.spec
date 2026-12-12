@@ -9,7 +9,7 @@ Class is GenericAstTransformer{
 		['base', 'compiler', 'llvm', GenericSpecializer],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', Map]
 	];
 
 	GenericSpecializer is gs;
@@ -536,7 +536,10 @@ Class is GenericAstTransformer{
 			},
 			Expression:Cast: local Function of Expression(Expression is inner, String is target, [Expression] is args){
 				local Expression is ninner: :transformExpr(expr: inner);
-				local String is ntarget: if({ !newResSem:isEmpty() }, { newResSem:toKey() }, { :transformClassName(s: target) });
+				local Boolean is isFmtTarget: target == 'Hex' || target == 'Bin' || target == 'Oct';
+				local String is ntarget: if({ isFmtTarget }, { target }, {
+					if({ !newResSem:isEmpty() }, { newResSem:toKey() }, { :transformClassName(s: target) })
+				});
 				local [Expression] is nargs: [];
 				times args:length() { (Int is i)
 					nargs:push(item: :transformExpr(expr: args:get(index: i)));

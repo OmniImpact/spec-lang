@@ -30,14 +30,15 @@ Class is IrFunction{
 		params:push(item: IrParam(name: name, ty: ty));
 	}
 
-	Function is addDebugVar(String is name, String is slot, IrType is irType, String is specType, Int is argIndex: 0, Int is line: 0){
+	Function is addDebugVar(String is name, String is slot, IrType is irType, String is specType, Int is argIndex: 0, Int is line: 0, Boolean is isBoxed: false){
 		debugVars:push(item: IrDebugVar(
 			name: name,
 			slot: slot,
 			irType: irType,
 			specType: specType,
 			argIndex: argIndex,
-			line: line
+			line: line,
+			isBoxed: isBoxed
 		));
 	}
 

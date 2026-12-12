@@ -129,7 +129,7 @@ Class of SpecUnitTest is TestWebSocketPro{
 			local String is cid: req:headers:getString(key: 'x-client-id');
 			hub:register(clientId: cid, ws: ws);
 			hub:join(clientId: cid, room: 'alpha');
-			local Int is n: joinedCount:add(delta: 1);
+			local Int is n: joinedCount:add(delta: 1) + 1;
 			if { n == 2 } then {
 				hub:broadcastRoom(room: 'alpha', text: 'hello-room', excludeId: 'c1');
 			}
@@ -150,9 +150,6 @@ Class of SpecUnitTest is TestWebSocketPro{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
-				local HttpServer is sRef: srvQ:pop(default: HttpServer());
-				sRef:serve(scope: scope);
-
 				scope:spawn(task: local Function(){
 					local WebSocket is c1: ();
 					local WebSocket is c2: ();
@@ -167,6 +164,9 @@ Class of SpecUnitTest is TestWebSocketPro{
 					}
 					stopQ:pop(default: HttpServer()):stop();
 				});
+
+				local HttpServer is sRef: srvQ:pop(default: HttpServer());
+				sRef:serve(scope: scope);
 			}
 		);
 

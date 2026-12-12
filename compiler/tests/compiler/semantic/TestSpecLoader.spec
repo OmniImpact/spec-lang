@@ -73,8 +73,8 @@ Class is LoaderE2E{
 		Assert:isTrue(h:hasClass(classes: classes, name: 'Class'));
 		Assert:areEqualString('Greeter', h:baseOf(classes: classes, name: 'LoudGreeter'));
 		Assert:areEqualString('Class', h:baseOf(classes: classes, name: 'Greeter'));
-		Assert:areEqualString('Stringable', h:baseOf(classes: classes, name: 'Class'));
-		Assert:areEqualString('Loadable', h:baseOf(classes: classes, name: 'Stringable'));
+		Assert:areEqualString('Loadable', h:baseOf(classes: classes, name: 'Class'));
+		Assert:areEqualString('Any', h:baseOf(classes: classes, name: 'Stringable'));
 		Assert:isTrue(h:baseOf(classes: classes, name: 'Loadable') == 'Any' || h:baseOf(classes: classes, name: 'Loadable') == 'base:sysinternal:Loadable');
 
 		fileRemove(path: 'compiler/tests/compiler/semantic/.loader_app_tmp.spec');

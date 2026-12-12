@@ -14,4 +14,5 @@ Class is IrDebugVar{
 	String is specType: '';
 	Int is argIndex: 0;
 	Int is line: 0;
+	Boolean is isBoxed: false;
 }

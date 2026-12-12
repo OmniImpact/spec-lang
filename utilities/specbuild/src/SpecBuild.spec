@@ -14,6 +14,7 @@ Class is SpecBuild{
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
+		['base', 'tooling', 'build', PluginDriverBuilder],
 		['specbuild', 'coordinator', [AppInstaller, AssetBundler]],
 		['specbuild', 'model', [BuildManifest, TestsManifest]],
 		['specbuild', 'util', BuildPaths]
@@ -303,6 +304,20 @@ Class is SpecBuild{
 		}
 
 		local String is compiler: paths:resolveCompiler(custom: customCompiler);
+		if { manifest:plugins:length() > 0 } then {
+			local PluginDriverBuilder is pdb: ();
+			local String is customBin: pdb:buildForPlugins(
+				configDir: configDir,
+				plugins: manifest:plugins,
+				includeDefaultPlugins: manifest:includeDefaultPlugins,
+				baseCompiler: compiler
+			);
+			if { customBin == '' } then {
+				Stderr:line("[specbuild] Error: {{pdb:errorMessage}}");
+				Process:exit(status: 1);
+			}
+			compiler: customBin;
+		}
 		local String is resolvedIcon: if({ manifest:icon != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:icon) }, { '' });
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(

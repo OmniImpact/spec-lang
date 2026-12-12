@@ -19,12 +19,12 @@ Class is PluginDriverBuilder{
 
 	String is errorMessage: '';
 
-	local Function of String is resolvePluginManifest(BuildManifest is m, String is entry){
-		local String is p: m:resolvePath(relPath: entry);
-		if { File:fileExists(path: p) && !Dir:isDirectory(path: p) } then {
+	local Function of String is resolvePluginManifest(String is configDir, String is entry){
+		local String is p: Path:normalize(path: if({ entry:startsWith(prefix: '/') }, { entry }, { "{{configDir}}/{{entry}}" }));
+		if { File:fileExists(path: p) && !Dir:isDir(path: p) } then {
 			return p;
 		}
-		if { Dir:isDirectory(path: p) } then {
+		if { Dir:isDir(path: p) } then {
 			local String is base: Path:basename(path: p);
 			local String is namedJson: "{{p}}/{{base}}.json";
 			if { File:fileExists(path: namedJson) } then { return namedJson; }
@@ -52,13 +52,13 @@ Class is PluginDriverBuilder{
 	}
 
 	local Function is collectSpecSourcesHash(String is dirPath, Array of String is acc){
-		if { !Dir:isDirectory(path: dirPath) } then { return; }
-		local Array of String is entries: Dir:list(path: dirPath);
+		if { !Dir:isDir(path: dirPath) } then { return; }
+		local Array of String is entries: Dir:dirList(path: dirPath);
 		times entries:length() { (Int is i)
 			local String is nm: entries:get(index: i);
 			if { nm != '.' && nm != '..' } then {
 				local String is full: "{{dirPath}}/{{nm}}";
-				if { Dir:isDirectory(path: full) } then {
+				if { Dir:isDir(path: full) } then {
 					collectSpecSourcesHash(dirPath: full, acc: acc);
 				} else {
 					if { nm:endsWith(suffix: '.spec') } then {
@@ -95,16 +95,25 @@ Class is PluginDriverBuilder{
 	## Builds (or reuses from `.specbuild/cache/`) a custom compiler binary linking
 	## the plugins declared in [m]. Returns the binary path, or `''` on error.
 	Function of String is buildOrReuse(BuildManifest is m, String is baseCompiler){
+		return buildForPlugins(
+			configDir: m:configDir,
+			plugins: m:plugins,
+			includeDefaultPlugins: m:includeDefaultPlugins,
+			baseCompiler: baseCompiler
+		);
+	}
+
+	Function of String is buildForPlugins(String is configDir, Array of String is plugins, Boolean is includeDefaultPlugins, String is baseCompiler){
 		errorMessage: '';
 		local Array of String is pluginClasses: Array();
 		local Array of String is pluginSrcDirs: Array();
 		local Array of String is hashParts: Array();
-		hashParts:add(item: if({ m:includeDefaultPlugins }, { 'default=1' }, { 'default=0' }));
+		hashParts:add(item: if({ includeDefaultPlugins }, { 'default=1' }, { 'default=0' }));
 
 		local Int is pi: 0;
-		while { pi < m:plugins:length() } {
-			local String is rawEntry: m:plugins:get(index: pi);
-			local String is pManifest: resolvePluginManifest(m: m, entry: rawEntry);
+		while { pi < plugins:length() } {
+			local String is rawEntry: plugins:get(index: pi);
+			local String is pManifest: resolvePluginManifest(configDir: configDir, entry: rawEntry);
 			if { pManifest == '' } then {
 				errorMessage: "Plugin manifest not found for '{{rawEntry}}'";
 				return '';
@@ -140,14 +149,19 @@ Class is PluginDriverBuilder{
 			pi++;
 		}
 
-		local String is digest: Sha256:hex(data: hashParts:join(separator: '\n')):substring(start: 0, end: 16);
-		local String is cacheDir: Path:normalize(path: "{{m:configDir}}/.specbuild/cache/{{digest}}");
+		local String is hashInput: hashParts:join(separator: '\n');
+		local Array of Int is hashBytes: Array();
+		times hashInput:byteLength() { (Int is hi)
+			hashBytes:add(item: hashInput:byteAt(index: hi));
+		}
+		local String is digest: Sha256:toHex(bytes: Sha256:digest(data: hashBytes)):substring(start: 0, end: 16);
+		local String is cacheDir: Path:normalize(path: "{{configDir}}/.specbuild/cache/{{digest}}");
 		local String is driverSrc: "{{cacheDir}}/PluginDriver.spec";
 		local String is driverBin: "{{cacheDir}}/spec-custom";
 		if { File:fileExists(path: driverBin) } then {
 			return driverBin;
 		}
-		Dir:createDirRecursive(path: cacheDir);
+		Dir:makeDirAll(path: cacheDir);
 
 		local Array of String is usingLines: Array([
 			"\t\t['base', 'compiler', 'driver', Driver]",
@@ -155,7 +169,7 @@ Class is PluginDriverBuilder{
 			"\t\t['base', 'struct', Map]"
 		]);
 		local Array of String is regLines: Array();
-		if { m:includeDefaultPlugins } then {
+		if { includeDefaultPlugins } then {
 			usingLines:add(item: "\t\t['base', 'plugin', 'specobj', SpecObjPlugin]");
 			regLines:add(item: "\t\treg:register(plugin: SpecObjPlugin());");
 		}

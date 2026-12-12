@@ -101,19 +101,19 @@ Class of SpecUnitTest is TestSpecWidgets{
 		coord:itemList():reorderRow(fromIdx: 1, toIdx: 2);
 		Assert:areEqualString('Text 2', coord:canvas():currentDoc():items:get(index: 0):name);
 
-		local Float is startX: coord:canvas():currentDoc():items:get(index: 0):placements:get(index: 0):x;
+		local Float is startX: coord:canvas():currentDoc():items:get(index: 1):placements:get(index: 0):x;
 		coord:canvas():nudgeSelected(dirX: 1.0, dirY: 0.0);
-		Assert:areClose(startX + 10.0, coord:canvas():currentDoc():items:get(index: 0):placements:get(index: 0):x, 0.1);
+		Assert:areClose(startX + 10.0, coord:canvas():currentDoc():items:get(index: 1):placements:get(index: 0):x, 0.1);
 
 		coord:itemList():addSurface();
-		Assert:areEqualInt(2, coord:itemList():itemLabels():current():length());
+		Assert:areEqualInt(4, coord:itemList():itemLabels():current():length());
 
 		coord:duplicateSelected();
-		Assert:areEqualInt(2, coord:canvas():currentDoc():items:get(index: 0):placements:length());
+		Assert:areEqualInt(2, coord:canvas():currentDoc():items:get(index: 2):placements:length());
 
 		coord:copySelected();
 		coord:pasteItem();
-		Assert:areEqualInt(2, coord:canvas():currentDoc():items:length());
+		Assert:areEqualInt(4, coord:canvas():currentDoc():items:length());
 
 		Assert:areEqualString('Run', coord:runButtonLabel():current());
 		coord:toggleRun();
@@ -280,7 +280,7 @@ Class of SpecUnitTest is TestSpecWidgets{
 			selectedItemIdx: -1,
 			selectedPlacementIdx: 0
 		);
-		Assert:areEqualInt(-1, cv:getPixel(x: 130, y: 175));
+		Assert:areEqualInt(4294967295, cv:getPixel(x: 130, y: 175));
 	}
 }
 

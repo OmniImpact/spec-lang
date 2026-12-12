@@ -109,4 +109,9 @@ Class is PixelCanvas{
 			height: 0;
 		}
 	}
+
+	## Ensures the backing pixel buffer is freed on ARC destruction.
+	replace Function is destroy(){
+		dispose();
+	}
 }

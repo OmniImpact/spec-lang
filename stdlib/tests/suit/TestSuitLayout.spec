@@ -347,7 +347,7 @@ Class of SpecUnitTest is TestSuitLayout{
 		Assert:areEqualInt(30, csz:height);
 
 		local FixedBox is g0: (prefW: 20, prefH: 10);
-		local Grid is gr: (children: Array([g0]), columns: 1, colGapPt: 0.0, rowGapPt: 0.0);
+		local Grid is gr: (children: Array([g0]), columns: 1, colGapPt: 0.0, rowGapPt: 0.0, fitColumns: true);
 		gr:setPaddingPt(all: 8.0);
 		local Size is grsz: gr:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 200));
 		Assert:areEqualInt(36, grsz:width);

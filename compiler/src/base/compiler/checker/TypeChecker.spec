@@ -74,6 +74,7 @@ Class is TypeChecker{
 	Map of SemType is narrowedVars: Map:init();
 	Map of Int is movedVars: Map:init();
 	Map of Boolean is aliasedVars: Map:init();
+	Map of Boolean is closureMutatedLocals: Map:init();
 	Map of Int is localVarLoopDepth: Map:init();
 
 	## Field types of the current class: name -> semantic type.
@@ -202,6 +203,7 @@ Class is TypeChecker{
 		localVars: Map:init();
 		movedVars: Map:init();
 		aliasedVars: Map:init();
+		closureMutatedLocals: Map:init();
 		localVarLoopDepth: Map:init();
 		fieldTypes: Map:init();
 		unassignedFields: Map:init();
@@ -1333,6 +1335,7 @@ Class is TypeChecker{
 		localVars: Map();
 		movedVars: Map();
 		aliasedVars: Map();
+		closureMutatedLocals: Map();
 		localVarLoopDepth: Map();
 		fieldTypes: Map();
 		unassignedFields: Map();

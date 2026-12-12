@@ -194,9 +194,9 @@ Class of SpecUnitTest is TestSpecEdit{
 		makeDir(path: tmpDir);
 		local String is sampleFile: "{{tmpDir}}/hello.spec";
 		fileWriteResult(path: sampleFile, content: "first line\nsecond needle line\n"):isOk();
-		coord:fileSearchVm:syncLocations(activeFilePath: sampleFile, treeRootDir: tmpDir);
 		Assert:isTrue(coord:handleShortcut(key: 102, ctrl: true, shift: true));
 		Assert:isTrue(coord:fileSearchVm:open:current());
+		coord:fileSearchVm:syncLocations(activeFilePath: sampleFile, treeRootDir: tmpDir);
 		coord:fileSearchVm:onQueryChanged(query: 'needle');
 		coord:fileSearchVm:runSearch();
 		Assert:isTrue(coord:fileSearchVm:statusText:current():contains(needle: '1 match(es)'));

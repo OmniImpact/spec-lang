@@ -6,7 +6,7 @@ Class is CallTypeInferrer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
-		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ExprTypeInferrer]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, ExprTypeInferrer, ThreadingChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -198,6 +198,25 @@ Class is CallTypeInferrer{
 
 	local Function is inferBareLoopsArgs(CallData is call, String is provider, Boolean is bareIsBranch, Boolean is bareHasLoopVars){
 		local CheckerScopeState is savedLoop: tc:saveScopeState();
+		if { tc:narrowedVars:keys():length() > 0 } then {
+			local Map of Boolean is loopAssigned: Map();
+			local ThreadingChecker is thc: (tc: tc);
+			times call:args:length() { (Int is ai)
+				match call:args:get(index: ai):value when [
+					Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
+						local Map of Boolean is sh: Map();
+						times ps:length() { (Int is pi) sh:set(key: ps:get(index: pi):name, value: true); }
+						thc:collectAssignedOuterLocals(stmts: bd, shadowed: sh, out: loopAssigned);
+					},
+					else: {}
+				]
+			}
+			loopAssigned:keys():each(action: local Function(String is ak){
+				if { tc:narrowedVars:has(key: ak) } then {
+					tc:narrowedVars:remove(key: ak);
+				}
+			});
+		}
 		local Boolean is isInlineLoop: call:name == 'while' || call:name == 'until' || call:name == 'repeat' || call:name == 'loop';
 		times call:args:length() { (Int is lai)
 			local NamedArg is arg: call:args:get(index: lai);
@@ -732,10 +751,21 @@ Class is CallTypeInferrer{
 			if { !isBranchCall && callArgExp:isEmpty() } then {
 				callArgExp: expectedParamTypeForCallArg(call: call, targetSem: targetSem, method: method, arg: arg, argIdx: argIdx);
 			}
-			if { targetSem:baseName() == 'ThreadScope' && (method == 'open' || method == 'spawn' || method == 'spawnTyped') } then {
+			local Boolean is isThreadScopeArg: targetSem:baseName() == 'ThreadScope' && (method == 'open' || method == 'spawn' || method == 'spawnTyped');
+			if { isThreadScopeArg } then {
 				tc:inSyncScopeClosure: true;
 			}
-			tc:inferExpressionType(expr: arg:value, expected: callArgExp);
+			local SemType is inferredArgSem: tc:inferExpressionType(expr: arg:value, expected: callArgExp);
+			if { !isBranchCall && !isThreadScopeArg } then {
+				match arg:value when [
+					Expression:Ident: local Function(String is argNm){
+						if { tc:localVars:has(key: argNm) && !ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: inferredArgSem) } then {
+							tc:aliasedVars:set(key: argNm, value: true);
+						}
+					},
+					else: {}
+				]
+			}
 			tc:restoreScopeState(state: savedArgScope);
 			argIdx++;
 		}
@@ -1592,6 +1622,13 @@ Class is CallTypeInferrer{
 			}
 		}
 		tc:checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
+		if { !isBranchCall && tc:closureMutatedLocals:keys():length() > 0 && tc:narrowedVars:keys():length() > 0 } then {
+			tc:closureMutatedLocals:keys():each(action: local Function(String is ck){
+				if { tc:narrowedVars:has(key: ck) } then {
+					tc:narrowedVars:remove(key: ck);
+				}
+			});
+		}
 		local SemType is resSem: resolveCallReturnType(
 			expr: expr,
 			call: call,

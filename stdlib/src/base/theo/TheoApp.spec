@@ -154,7 +154,7 @@ Class is TheoApp{
 			return;
 		}
 		local Frame is activeFrame: screen:current();
-		if { !activeFrame:wantsKeyRelease() } then {
+		if { !activeFrame:wantsKeyRelease() || !ev:isChar() } then {
 			if { ev:isRelease() } then { return; }
 			dispatchKeyEvent(screen: screen, ev: ev, mouse: mouse);
 			return;

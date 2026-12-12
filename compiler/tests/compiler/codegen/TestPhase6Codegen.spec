@@ -17,6 +17,8 @@ Class of SpecUnitTest is TestPhase6Codegen{
 		['base', 'compiler', 'parser', Parser],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'checker', TypeChecker],
+		['base', 'compiler', 'plugin', PluginRegistry],
+		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', Driver],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'compiler', 'llvm', IrBuilder],
@@ -50,10 +52,14 @@ Class of SpecUnitTest is TestPhase6Codegen{
 	# Step 2: the loaded program passes static type checking.
 	Function is testLoadedProgramTypechecks(){
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
 		Assert:isTrue(prog:classes:length() >= 1);
 		local TypeChecker is tc: ();
+		tc:setPlugins(plugins: plugins);
 		local [TypeError] is errors: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errors:length());
 	}
@@ -61,9 +67,13 @@ Class of SpecUnitTest is TestPhase6Codegen{
 	# Steps 3-4: generate the LLVM IR module and write it out.
 	Function is testCodegenEmitsAndWritesLlvm(){
 		fileWrite(path: '/tmp/pure_spec_fixture.spec', content: :fixtureSource());
+		local PluginRegistry is plugins: ();
+		plugins:register(plugin: SpecObjPlugin());
 		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
 		local ProgramNode is prog: loader:loadProgram(rootPath: '/tmp/pure_spec_fixture.spec');
 		local TypeChecker is tc: ();
+		tc:setPlugins(plugins: plugins);
 		local [TypeError] is errors: tc:checkProgram(program: prog);
 		Assert:areEqualInt(0, errors:length());
 		local IrBuilder is irb: ();

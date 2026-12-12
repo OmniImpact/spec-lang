@@ -4,7 +4,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'signal', [TextEmitter, TextCollector, IntEmitter, IntCollector, FloatEmitter, BoolEmitter, BoolCollector, EnumEmitter, EnumCollector, ListEmitter, SignalBag]],
+		['base', 'signal', [TextEmitter, TextCollector, IntEmitter, IntCollector, FloatEmitter, BoolEmitter, BoolCollector, EnumEmitter, EnumCollector, ListEmitter, ValueCollector, SignalBag]],
 		['base', 'suit', 'layout', Axis]
 	];
 
@@ -108,7 +108,7 @@ Class of SpecUnitTest is TestSignalEmitters{
 	Function is testListEmitter(){
 		local ListEmitter of String is items: (initial: ['a', 'b']);
 		local Int is count: 0;
-		local BoolCollector is c: items:collect(onEmit: {
+		local ValueCollector is c: items:collect(onEmit: {
 			count: items:current():length();
 		});
 		Assert:areEqualInt(2, count);

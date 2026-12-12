@@ -65,8 +65,6 @@ Class of SpecUnitTest is TestHttpApi{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
-				srvQ:pop(default: HttpServer()):serve(scope: scope);
-
 				scope:spawn(task: local Function(){
 					local Http is cli: ();
 					local Map of String is hdrs: ['Cookie': 'sid=abc123; theme=dark'];
@@ -107,6 +105,8 @@ Class of SpecUnitTest is TestHttpApi{
 
 					stopQ:pop(default: HttpServer()):stop();
 				});
+
+				srvQ:pop(default: HttpServer()):serve(scope: scope);
 			}
 		);
 
@@ -152,8 +152,6 @@ Class of SpecUnitTest is TestHttpApi{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ return false; },
 			body: local Function(ThreadScope is scope){
-				srvQ:pop(default: HttpServer()):serve(scope: scope);
-
 				scope:spawn(task: local Function(){
 					local Http is cli: ();
 					local Result[HttpResponse, HttpError] is rNoAuth: cli:getResult(
@@ -175,6 +173,8 @@ Class of SpecUnitTest is TestHttpApi{
 
 					stopQ:pop(default: HttpServer()):stop();
 				});
+
+				srvQ:pop(default: HttpServer()):serve(scope: scope);
 			}
 		);
 

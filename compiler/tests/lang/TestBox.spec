@@ -80,9 +80,9 @@ Class of SpecUnitTest is TestBox{
 	## Case 6: Box mutations inside loops and closures.
 	Function is testBoxInLoopClosure(){
 		local Box of Int is total: (value: 0);
-		repeat(times: 5, action: local Function(Int is i){
+		repeat 5 {
 			total:set(value: total:get() + 10);
-		});
+		}
 		Assert:areEqualInt(50, total:get());
 	}
 

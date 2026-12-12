@@ -152,6 +152,7 @@ Class of SpecUnitTest is TestTheoFractal{
 
 		local ExplorerFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 90, h: 24);
+		frame:fractalFocus:focused: false;
 		frame:aaFocus:requestFocus();
 		Assert:isTrue(frame:handleKey(event: KeyEvent(kind: KeyKind:CHAR, key: ' ')));
 		Assert:isTrue(coord:antialiasing():current());

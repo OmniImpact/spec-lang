@@ -30,7 +30,7 @@ Class of SpecUnitTest is TestTheoFramework{
 	Function is testDropdownNarrowWidthAndRunHeadless(){
 		local Frame is frame: ();
 		local Int is clicks: 0;
-		local Dropdown is dd: (host: frame, options: ['Alpha', 'Beta'], width: 3);
+		local Dropdown is dd: (options: ['Alpha', 'Beta'], width: 3);
 		local Button is btn: (label: 'Go', onClick: { clicks: clicks + 1; });
 		frame:rootWidget: Col(children: Array([dd, btn]));
 		frame:built: true;

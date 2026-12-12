@@ -138,17 +138,25 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		}
 
 		if { treeRootDir != '' && isDir(path: treeRootDir) } then {
+			local String is treePref: if({ treeRootDir:endsWith(suffix: '/') }, { treeRootDir }, { "{{treeRootDir}}/" });
+			local Boolean is treeMatches: activeFilePath == '' || activeFilePath == treeRootDir || activeFilePath:startsWith(prefix: treePref);
 			local Boolean is foundTree: false;
 			times paths:length() { (Int is i)
 				if { paths:get(index: i) == treeRootDir } then {
 					foundTree: true;
-					if { activeFilePath == '' } then { bestIdx: i; }
+					if { treeMatches && (activeFilePath == '' || treeRootDir:length() > bestLen) } then {
+						bestLen: treeRootDir:length();
+						bestIdx: i;
+					}
 				}
 			}
 			if { !foundTree } then {
 				names:push(item: baseName(path: treeRootDir));
 				paths:add(item: treeRootDir);
-				if { activeFilePath == '' } then { bestIdx: paths:length() - 1; }
+				if { treeMatches && (activeFilePath == '' || treeRootDir:length() > bestLen) } then {
+					bestLen: treeRootDir:length();
+					bestIdx: paths:length() - 1;
+				}
 			}
 		}
 

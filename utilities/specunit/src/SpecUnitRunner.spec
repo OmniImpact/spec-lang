@@ -100,15 +100,18 @@ Class is SpecUnitRunner{
 		local Int is maxScope: if({ maxScopeStr != '' }, { maxScopeStr:parseInt(default: -1) }, { -1 });
 		local String is groupFilter: Process:getEnv(key: SpecUnitProtocol:ENV_GROUP, default: '');
 		local Int is found: 0;
+		local Int is matchingSource: 0;
 		classNames():each(action: local Function(String is cn){
-			if { :isTestClass(className: cn, sourcePrefix: sourcePrefix)
-				&& :matchesRuntimeFilter(className: cn, maxScope: maxScope, groupFilter: groupFilter) } then {
-				found: found + 1;
-				:runClass(className: cn, timeoutMs: timeoutMs);
+			if { :isTestClass(className: cn, sourcePrefix: sourcePrefix) } then {
+				matchingSource: matchingSource + 1;
+				if { :matchesRuntimeFilter(className: cn, maxScope: maxScope, groupFilter: groupFilter) } then {
+					found: found + 1;
+					:runClass(className: cn, timeoutMs: timeoutMs);
+				}
 			}
 		});
 		if { found == 0 } then {
-			if { maxScope >= 0 || groupFilter != '' } then {
+			if { matchingSource > 0 && (maxScope >= 0 || groupFilter != '') } then {
 				:report();
 				return;
 			}

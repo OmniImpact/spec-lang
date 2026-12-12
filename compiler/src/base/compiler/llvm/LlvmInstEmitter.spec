@@ -400,7 +400,8 @@ Class is LlvmInstEmitter{
 			body: "!DILocalVariable(name: \"{{escV}}\"{{argPart}}, scope: !{{spId}}, file: !{{fnFileId}}, line: {{dvLine}}, type: !{{dvTyId}})"
 		);
 		local Int is declLoc: if({ instLocId >= 0 }, { instLocId }, { internDebugLoc(spId: spId, line: dvLine, col: 1) });
-		return "  call void @llvm.dbg.declare(metadata ptr {{allocSlot}}, metadata !{{varId}}, metadata !DIExpression()), !dbg !{{declLoc}}\n";
+		local String is exprStr: if({ dv:isBoxed }, { '!DIExpression(DW_OP_deref)' }, { '!DIExpression()' });
+		return "  call void @llvm.dbg.declare(metadata ptr {{allocSlot}}, metadata !{{varId}}, metadata {{exprStr}}), !dbg !{{declLoc}}\n";
 	}
 
 	Function of String is emitFunction(IrFunction is fn, Boolean is availableExternally: false){

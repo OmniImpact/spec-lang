@@ -162,6 +162,12 @@ Class is StmtAndFlowChecker{
 			Expression:Index: local Function(Expression is _t, Expression is _i){
 				tc:aliasedVars:set(key: dstLocal, value: true);
 			},
+			Expression:Call: local Function(CallData is c){
+				local SemType is recvSem: c:target:getSemType():unwrapReadOnly();
+				if { recvSem:isList() || recvSem:isArray() || recvSem:isMap() } then {
+					tc:aliasedVars:set(key: dstLocal, value: true);
+				}
+			},
 			else: {}
 		]
 	}
@@ -733,6 +739,7 @@ Class is StmtAndFlowChecker{
 		tc:narrowedVars: Map();
 		tc:movedVars: Map();
 		tc:aliasedVars: Map();
+		tc:closureMutatedLocals: Map();
 		tc:localVarLoopDepth: Map();
 
 		local Boolean is hasScopeParam: false;

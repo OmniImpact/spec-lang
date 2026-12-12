@@ -120,7 +120,7 @@ Class is BadAssignArity{
 	}
 }
 ''',
-			expect: 'Cannot assign'
+			expect: 'cannot assign'
 		);
 
 		# Wrong param type in assignment
@@ -132,7 +132,7 @@ Class is BadAssignParamType{
 	}
 }
 ''',
-			expect: 'Cannot assign'
+			expect: 'cannot assign'
 		);
 
 		# Wrong return type in assignment
@@ -144,7 +144,7 @@ Class is BadAssignRetType{
 	}
 }
 ''',
-			expect: 'Cannot assign'
+			expect: 'cannot assign'
 		);
 
 		# Contravariant param violation: Function(Dog) is NOT assignable to Function(Animal)
@@ -158,7 +158,7 @@ Class is BadParamVariance{
 	}
 }
 ''',
-			expect: 'Cannot assign'
+			expect: 'cannot assign'
 		);
 
 		# Covariant return violation: Function of BaseA() is NOT assignable to Function of SubB()
@@ -172,7 +172,7 @@ Class is BadRetVariance{
 	}
 }
 ''',
-			expect: 'Cannot assign'
+			expect: 'cannot assign'
 		);
 	}
 }

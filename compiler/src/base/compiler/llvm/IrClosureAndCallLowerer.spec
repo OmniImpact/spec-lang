@@ -127,7 +127,23 @@ Class is IrClosureAndCallLowerer{
 			local String is dval: if({ dp:hasDefault }, {
 				b:lowerExpr(expr: dp:defaultExpr)
 			}, {
-				if({ dty == IrType:Ptr }, { 'null' }, { '0' })
+				if({ dp:isVariadic && dty == IrType:Ptr }, {
+					local String is mapStruct: if({ b:mod:findStruct(name: 'Map__String__Any'):name != '' }, { 'Map__String__Any' }, { 'Map' });
+					local String is mObj: b:nextTmp();
+					b:emit(inst: IrInst:AllocObj(dst: mObj, structName: mapStruct, destroyFn: b:destroyFnFor(structName: mapStruct)));
+					local String is kkV: b:nextTmp();
+					b:emit(inst: IrInst:ConstInt(dst: kkV, value: 1));
+					local String is vkV: b:nextTmp();
+					b:emit(inst: IrInst:ConstInt(dst: vkV, value: 2));
+					b:emit(inst: IrInst:IrCall(
+						dst: '', hasDst: false, retType: IrType:Void,
+						callee: "{{mapStruct}}_init", argTypes: [IrType:Ptr, IrType:I64, IrType:I64], args: [mObj, kkV, vkV]
+					));
+					b:emitClaimPool(val: mObj);
+					mObj
+				}, {
+					if({ dty == IrType:Ptr }, { 'null' }, { '0' })
+				})
 			});
 			callArgTypes:push(item: dty);
 			callArgVals:push(item: dval);

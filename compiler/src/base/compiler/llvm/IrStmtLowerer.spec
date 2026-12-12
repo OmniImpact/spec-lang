@@ -137,6 +137,7 @@ Class is IrStmtLowerer{
 			if { b:shouldBoxLocal(name: p:name, isArc: pArc) } then {
 				b:boxedLocals:set(key: p:name, value: true);
 				b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
+				b:curFn:addDebugVar(name: p:name, slot: slot, irType: pty, specType: p:paramType:name, argIndex: pi + argOffset, line: m:line, isBoxed: true);
 				local String is boxPtr: b:emitNewBox(initVal: '%p_' . p:name, ty: pty, isArc: pArc);
 				b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
 			} else {
@@ -224,6 +225,7 @@ Class is IrStmtLowerer{
 		b:bindLocal(name: varName, slot: slot, ty: vty, isArc: vIsArc, semType: SemTypes:fromAstType(t: varType), isBoxed: isBoxed);
 		if { isBoxed } then {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: IrType:Ptr));
+			b:curFn:addDebugVar(name: varName, slot: slot, irType: vty, specType: varType:name, argIndex: 0, line: b:currentLine, isBoxed: true);
 		} else {
 			b:emit(inst: IrInst:Alloca(slot: slot, ty: vty));
 			b:curFn:addDebugVar(name: varName, slot: slot, irType: vty, specType: varType:name, argIndex: 0, line: b:currentLine);

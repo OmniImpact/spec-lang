@@ -5,6 +5,7 @@ Class is DapClient{
 	replace [String] is namespace: ['base', 'tooling', 'debug'];
 
 	merge [[String]] is using: [
+		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', Json],
@@ -47,6 +48,10 @@ Class is DapClient{
 		lastError: '';
 		eventQueue: Array();
 		local String is cmd: if({ gdbPath != '' }, { gdbPath }, { defaultAdapterCommand() });
+		if { cmd:startsWith(prefix: '/') && !File:fileExists(path: cmd) } then {
+			lastError: "Adapter binary not found: {{cmd}}";
+			return false;
+		}
 		return transport:start(
 			command: cmd,
 			args: defaultAdapterArgs(adapterCmd: cmd),

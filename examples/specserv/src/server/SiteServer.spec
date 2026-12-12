@@ -9,6 +9,7 @@ Class is SiteServer{
 		['specserv', 'model', SiteConfig],
 		['specserv', 'server', SpecPageRunner],
 		['base', 'core', SpecError],
+		['base', 'data', as Json()],
 		['base', 'math', 'crypto', as CryptoRandom()],
 		['base', 'net', [HttpMiddleware, HttpRequest, HttpResponse, HttpServer, WebSocket, WsHub]],
 		['base', 'struct', [Array, Map]],
@@ -114,8 +115,8 @@ Class is SiteServer{
 			local Map of Any is info: [
 				'site': site:name,
 				'directory': site:directory,
-				'port': site:port,
-				'wsClients': logHub:clientCount()
+				'port': Json:number(n: site:port),
+				'wsClients': Json:number(n: logHub:clientCount())
 			];
 			return HttpResponse:json(value: info):setHeader(name: 'Server', value: 'SpecServ/0.2');
 		});

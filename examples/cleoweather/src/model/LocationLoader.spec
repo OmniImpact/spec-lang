@@ -21,7 +21,12 @@ Class is LocationLoader{
 	## @return: Existing filesystem path, or [filePath] as fallback for bundle lookup.
 	Function of String is resolvePath(){
 		if { fileExists(path: filePath) } then { return filePath; }
-		if { fileExists(path: CleoWeatherConstants:REPO_LOCATIONS_PATH) } then { return CleoWeatherConstants:REPO_LOCATIONS_PATH; }
+		if {
+			filePath == CleoWeatherConstants:DEFAULT_LOCATIONS_PATH
+				&& fileExists(path: CleoWeatherConstants:REPO_LOCATIONS_PATH)
+		} then {
+			return CleoWeatherConstants:REPO_LOCATIONS_PATH;
+		}
 		return filePath;
 	}
 

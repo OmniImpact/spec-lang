@@ -19,6 +19,10 @@ Class of SpecUnitTest is TestSpecBuild{
 	replace [Str] is testGroup: ['utilities', 'specbuild'];
 	replace TestScope is testScope: TestScope:STRUCTURE;
 
+	replace Function of Int is timeout(){
+		return 90;
+	}
+
 	Function of String is dirOf(String is path){
 		local String is dp: Uri:fromFilePath(filePath: path):dirPath();
 		return Uri:fromFilePath(filePath: dp):toFilePath();

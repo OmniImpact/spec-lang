@@ -183,8 +183,14 @@ Class is ThreadingChecker{
 					if { seg0 == ':' || seg0 == 'self' } then {
 						reportUnsafeSelfCapture(reported: reported, mode: mode);
 					} else {
-						if { !shadowed:has(key: seg0) && tc:localVars:has(key: seg0) } then {
-							reportUnsafeLocalCapture(varName: seg0, reported: reported, mode: mode);
+						if { !shadowed:has(key: seg0) } then {
+							if { tc:localVars:has(key: seg0) } then {
+								reportUnsafeLocalCapture(varName: seg0, reported: reported, mode: mode);
+							} else {
+								if { tc:fieldTypes:has(key: seg0) } then {
+									reportUnsafeSelfCapture(reported: reported, mode: mode);
+								}
+							}
 						}
 					}
 				}
@@ -293,6 +299,52 @@ Class is ThreadingChecker{
 				else: {}
 			]
 		}
+	}
+
+	Function is collectAssignedOuterLocals([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is out){
+		times stmts:length() { (Int is si)
+			match stmts:get(index: si) when [
+				Statement:VarDecl: local Function([String] is _m, Type is _t, String is varName, Expression is _ie, Boolean is _hi){
+					shadowed:set(key: varName, value: true);
+				},
+				Statement:Assign: local Function(Expression is assignTarget, Expression is _av){
+					match assignTarget when [
+						Expression:Ident: local Function(String is aNm){
+							if { !shadowed:has(key: aNm) && tc:localVars:has(key: aNm) } then {
+								out:set(key: aNm, value: true);
+							}
+						},
+						else: {}
+					]
+				},
+				Statement:Expr: local Function(Expression is exprStmt){
+					collectAssignedOuterLocalsInExpr(expr: exprStmt, shadowed: shadowed, out: out);
+				},
+				else: {}
+			]
+		}
+	}
+
+	local Function is collectAssignedOuterLocalsInExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is out){
+		match expr when [
+			Expression:Call: local Function(CallData is c){
+				times c:args:length() { (Int is ai)
+					collectAssignedOuterLocalsInExpr(expr: c:args:get(index: ai):value, shadowed: shadowed, out: out);
+				}
+			},
+			Expression:AnonFn: local Function(Type is _rt, [Parameter] is innerPs, [Statement] is innerBd){
+				local Map of Boolean is innerSh: Map();
+				shadowed:keys():each(action: local Function(String is k){ innerSh:set(key: k, value: true); });
+				times innerPs:length() { (Int is pi) innerSh:set(key: innerPs:get(index: pi):name, value: true); }
+				collectAssignedOuterLocals(stmts: innerBd, shadowed: innerSh, out: out);
+			},
+			Expression:MapLit: local Function([Expression] is _ks, [Expression] is vs){
+				times vs:length() { (Int is vi)
+					collectAssignedOuterLocalsInExpr(expr: vs:get(index: vi), shadowed: shadowed, out: out);
+				}
+			},
+			else: {}
+		]
 	}
 
 	Function is markCapturedLocalsAliased([Parameter] is params, [Statement] is body){

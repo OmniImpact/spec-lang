@@ -412,7 +412,8 @@ Class is ExprTypeInferrer{
 					}
 					if { pBase != '' && pBase != Primitive:ANY:value() && tc:isRegisteredClassName(name: pBase)
 						&& !isBindingDeclaration(cls: tc:findClass(name: pBase))
-						&& tc:findHeldMember(className: pBase, memberName: seg):name == '' } then {
+						&& tc:findHeldMember(className: pBase, memberName: seg):name == ''
+						&& tc:findHeldMethod(className: pBase, methodName: seg):name == '' } then {
 						tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: seg, targetType: pBase));
 					}
 				}
@@ -422,7 +423,9 @@ Class is ExprTypeInferrer{
 		if { segs:length() >= 2 && !heldAdmitted && !rootSem:isEmpty() && !rootSem:isAny() } then {
 			local String is rBase: rootSem:rootName();
 			local String is seg1: segs:get(index: 1);
-			if { tc:isRegisteredClassName(name: rBase) && tc:findHeldMember(className: rBase, memberName: seg1):name != '' } then {
+			if { tc:isRegisteredClassName(name: rBase)
+				&& (tc:findHeldMember(className: rBase, memberName: seg1):name != ''
+					|| tc:findHeldMethod(className: rBase, methodName: seg1):name != '') } then {
 				tc:addError(line: tc:currentLine, msg: "Held member '{{rBase}}:{{seg1}}' is class-scoped: reach it through the class name, not an instance.");
 			}
 		}
@@ -693,7 +696,16 @@ Class is ExprTypeInferrer{
 		local SemType is elemSem: if({ hasExpectedList }, { unExp:elemType() }, { SemTypes:EMPTY });
 		local [SemType] is itemSems: [];
 		times items:length() { (Int is ii)
-			local SemType is itemSem: inferExpressionType(expr: items:get(index: ii), expected: elemSem);
+			local Expression is itExpr: items:get(index: ii);
+			local SemType is itemSem: inferExpressionType(expr: itExpr, expected: elemSem);
+			match itExpr when [
+				Expression:Ident: local Function(String is itNm){
+					if { tc:localVars:has(key: itNm) && !ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: itemSem) } then {
+						tc:aliasedVars:set(key: itNm, value: true);
+					}
+				},
+				else: {}
+			]
 			if { itemSem:isVoid() } then {
 				tc:addError(line: tc:currentLine, msg: 'List elements cannot be void.');
 			} else {
@@ -740,7 +752,16 @@ Class is ExprTypeInferrer{
 				}
 			}
 			times values:length() { (Int is vi)
-				local SemType is vSem: inferExpressionType(expr: values:get(index: vi), expected: valSem);
+				local Expression is valExpr: values:get(index: vi);
+				local SemType is vSem: inferExpressionType(expr: valExpr, expected: valSem);
+				match valExpr when [
+					Expression:Ident: local Function(String is vNm){
+						if { tc:localVars:has(key: vNm) && !ThreadingChecker(tc: tc):isThreadSafeCaptureSem(st: vSem) } then {
+							tc:aliasedVars:set(key: vNm, value: true);
+						}
+					},
+					else: {}
+				]
 				if { !valSem:isEmpty() && !vSem:isEmpty() && !vSem:isAny() && !tc:isAssignableSem(targetSem: valSem, sourceSem: vSem) } then {
 					local SemType is kDispSem: if({ !keySem:isEmpty() }, { keySem }, { SemTypes:STRING });
 					tc:addError(line: tc:currentLine, msg: "Cannot assign '{{SemTypes:mapOf(key: kDispSem, val: vSem):toDisplayString()}}' to '{{SemTypes:mapOf(key: kDispSem, val: valSem):toDisplayString()}}'.");
@@ -1059,6 +1080,7 @@ Class is ExprTypeInferrer{
 			if { !tc:inLoopArgClosure } then {
 				tc:loopDepth: 0;
 			}
+			tc:inLoopArgClosure: false;
 			local SemType is initRetSem: tc:semTypeFromAst(t: returnType);
 			if { expSem:hasFunctionReturn() && (initRetSem:isEmpty() || initRetSem:isVoid()) } then {
 				local SemType is expRet: expSem:functionReturn();
@@ -1109,7 +1131,11 @@ Class is ExprTypeInferrer{
 		});
 		tc:movedVars: outerMoved;
 		if { !saved:inBranchClosure && !saved:inLoopArgClosure && !saved:inSyncScopeClosure } then {
-			ThreadingChecker(tc: tc):markCapturedLocalsAliased(params: params, body: body);
+			local ThreadingChecker is thc: (tc: tc);
+			thc:markCapturedLocalsAliased(params: params, body: body);
+			local Map of Boolean is sh: Map();
+			times params:length() { (Int is pi) sh:set(key: params:get(index: pi):name, value: true); }
+			thc:collectAssignedOuterLocals(stmts: body, shadowed: sh, out: tc:closureMutatedLocals);
 		}
 		local Int is lastIdx: body:length() - 1;
 		if { lastIdx >= 0 } then {

@@ -121,7 +121,7 @@ Class of SpecUnitTest is TestSpecDbg{
 			'-e', 'p 40 + 2',
 			targetBin
 		]));
-		Assert:isTrue(batchOut:contains(needle: '#0 '));
+		Assert:isTrue(batchOut:contains(needle: '╠ 0:'));
 		Assert:isTrue(batchOut:contains(needle: '= 42'));
 
 		# 2. JSON mode emits structured frames, locals, and command outputs
@@ -287,7 +287,7 @@ Class of SpecUnitTest is TestSpecDbg{
 			'-e', 'locals',
 			targetBin
 		]));
-		Assert:isTrue(batchOut:contains(needle: '#0 '));
+		Assert:isTrue(batchOut:contains(needle: '╠ 0:'));
 		Assert:isTrue(batchOut:contains(needle: 'scaled'));
 	}
 

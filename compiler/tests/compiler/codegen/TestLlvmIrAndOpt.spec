@@ -167,7 +167,7 @@ Class of SpecUnitTest is TestLlvmIrAndOpt{
 		local LlvmEmitter is emitter: ();
 		local String is ll: emitter:emitModule(mod: mod);
 
-		Assert:isTrue(ll:contains(needle: '@__spec_rtti_pairs = private constant ['));
+		Assert:isTrue(ll:contains(needle: '@__spec_rtti_pairs = constant ['));
 		local Int is fnStart: ll:indexOf(search: 'define i1 @spec_is_subclass_of(');
 		Assert:isTrue(fnStart >= 0);
 		local String is tail: ll:substring(start: fnStart, end: ll:length());
