@@ -8,6 +8,7 @@ Class is SuitSecondaryWindow{
 	merge [[String]] is using: [
 		['base', 'sys', [as Time(), as Defer()]],
 		['base', 'fabric', DrawContext],
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', [InputEvent, SuitCanvas, SuitWindow, Theme]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Scale]]
 	];
@@ -20,6 +21,7 @@ Class is SuitSecondaryWindow{
 	Node is rootNode: ();
 	Theme is activeTheme: ();
 	Boolean is hasTheme: false;
+	SvgAsset is iconAsset: ();
 	Function of Boolean is onCloseRequest: local Function of Boolean(){ true };
 
 	local SuitWindow is win: ();
@@ -34,6 +36,7 @@ Class is SuitSecondaryWindow{
 	Function of Boolean is open(){
 		win: SuitWindow(title: title, width: width, height: height, decorated: decorated, useVulkan: false);
 		if { !win:open() } then { return false; }
+		win:setIconAsset(asset: iconAsset);
 		openFlag: true;
 		dirtyFlag: true;
 		lastAnimMs: Time:monotonicMs();

@@ -8,7 +8,7 @@ Class is SpecDraw{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', Bundle],
+		['base', 'sys', [Bundle, as Dir(), as File()]],
 		['base', 'suit', SuitApp],
 		['specdraw', 'util', [FileStoreAdapter, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
@@ -30,7 +30,7 @@ Class is SpecDraw{
 			minWidth: SpecDrawConsts:MIN_WIN_WIDTH,
 			minHeight: SpecDrawConsts:MIN_WIN_HEIGHT,
 			centerOnOpen: true,
-			iconSvg: Bundle():readText(path: 'resources/icons/app-icon.svg', default: '')
+			iconSvg: loadAppIconSvg()
 		);
 		coord:onRequestExit: app:stop;
 		if { initialFile:length() > 0 } then {
@@ -38,5 +38,22 @@ Class is SpecDraw{
 		}
 		app:setRootView(view: SpecDrawView(coord: coord));
 		app:run();
+	}
+
+	local Function of String is loadAppIconSvg(){
+		local Bundle is b: ();
+		local String is bundled: b:readText(path: 'resources/icons/app-icon.svg', default: '');
+		if { bundled:length() > 0 } then { return bundled; }
+		if { fileExists(path: 'resources/icons/app-icon.svg') } then {
+			return fileRead(path: 'resources/icons/app-icon.svg', default: '');
+		}
+		if { fileExists(path: 'examples/specdraw/resources/icons/app-icon.svg') } then {
+			return fileRead(path: 'examples/specdraw/resources/icons/app-icon.svg', default: '');
+		}
+		local String is exeRel: exeDir() . '/../examples/specdraw/resources/icons/app-icon.svg';
+		if { fileExists(path: exeRel) } then {
+			return fileRead(path: exeRel, default: '');
+		}
+		return '';
 	}
 }

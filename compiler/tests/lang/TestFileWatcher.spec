@@ -5,7 +5,9 @@ Class of SpecUnitTest is TestFileWatcher{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
+		['base', 'sys', as Process()],
 		['base', 'sys', as Time()],
+		['base', 'sys', as Uri()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatcher]],
 		['base', 'struct', Array]
@@ -15,7 +17,7 @@ Class of SpecUnitTest is TestFileWatcher{
 	replace TestScope is testScope: TestScope:STRESS;
 
 	local Function of String is freshWatchDir(String is suffix){
-		local String is root: '/tmp/spec_fw_' . suffix;
+		local String is root: Uri:systemTempDir() . '/spec_fw_' . suffix;
 		if { !Dir:isDir(path: root) } then {
 			Dir:makeDirAll(path: root);
 		}
@@ -63,7 +65,13 @@ Class of SpecUnitTest is TestFileWatcher{
 
 		Assert:isTrue(watcher:start());
 		Assert:isTrue(watcher:isRunning());
-		Assert:isTrue(watcher:activeBackend != FileWatchBackend:FALLBACK);
+		local String is os: osName();
+		local FileWatchBackend is expectedBackend: if(
+			{ os == 'windows' },
+			{ FileWatchBackend:WINDOWS },
+			{ if({ os == 'macos' }, { FileWatchBackend:OSX }, { FileWatchBackend:LINUX }) }
+		);
+		Assert:isTrue(watcher:activeBackend == expectedBackend);
 
 		# Burst: create + immediate append should coalesce into a single CREATED event
 		File:fileWriteResult(path: target, content: 'v1'):isOk();
@@ -77,7 +85,7 @@ Class of SpecUnitTest is TestFileWatcher{
 		local FileWatchEvent is ev0: events:get(index: 0, default: FileWatchEvent());
 		Assert:areEqualString(target, ev0:path);
 		Assert:isTrue(ev0:kind == FileChangeKind:CREATED);
-		Assert:isTrue(ev0:backend != FileWatchBackend:FALLBACK);
+		Assert:isTrue(ev0:backend == expectedBackend);
 		Assert:isTrue(ev0:info:exists);
 		Assert:areEqualInt(5, ev0:info:size);
 		Assert:isTrue(ev0:timestampNs > 0);

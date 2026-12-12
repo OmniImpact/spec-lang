@@ -163,7 +163,16 @@ long long spec_pal_uid_name(long long uid, long long out_buf_addr, long long cap
     out[0] = '\0';
 #ifdef _WIN32
     (void)uid;
-    return 0;
+    DWORD sz = (DWORD)cap;
+    if (GetUserNameA(out, &sz) && sz > 1) {
+        return (long long)(sz - 1);
+    }
+    const char* fb = "User";
+    size_t n = strlen(fb);
+    if (n >= (size_t)cap) n = (size_t)cap - 1;
+    memcpy(out, fb, n);
+    out[n] = '\0';
+    return (long long)n;
 #else
     struct passwd pwd;
     struct passwd* res = NULL;
@@ -185,7 +194,12 @@ long long spec_pal_gid_name(long long gid, long long out_buf_addr, long long cap
     out[0] = '\0';
 #ifdef _WIN32
     (void)gid;
-    return 0;
+    const char* fb = "Users";
+    size_t n = strlen(fb);
+    if (n >= (size_t)cap) n = (size_t)cap - 1;
+    memcpy(out, fb, n);
+    out[n] = '\0';
+    return (long long)n;
 #else
     struct group grp;
     struct group* res = NULL;
@@ -271,6 +285,20 @@ static bool spec_pal_watch_pop_evt(SpecPalWatchCtx* ctx, long long* out_kind, ch
     free(ev.path);
     return true;
 }
+
+#if defined(_WIN32)
+static bool _spec_win_arm_watch(SpecPalWatchCtx* ctx) {
+    if (!ctx || ctx->dir_handle == INVALID_HANDLE_VALUE) return false;
+    if (ctx->pending) return true;
+    ResetEvent(ctx->ov.hEvent);
+    DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE;
+    if (!ReadDirectoryChangesW(ctx->dir_handle, ctx->win_buf, ctx->win_buf_size, TRUE, filter, NULL, &ctx->ov, NULL)) {
+        if (GetLastError() != ERROR_IO_PENDING) return false;
+    }
+    ctx->pending = true;
+    return true;
+}
+#endif
 
 long long spec_pal_watch_open(long long out_backend_addr) {
     long long* out_backend = (long long*)(intptr_t)out_backend_addr;
@@ -419,6 +447,7 @@ bool spec_pal_watch_add_dir(long long watch_handle, long long dir_cstr) {
     if (h == INVALID_HANDLE_VALUE) return false;
     ctx->dir_handle = h;
     ctx->root_path = strdup(dir);
+    _spec_win_arm_watch(ctx);
     return true;
 #else
     return false;
@@ -527,43 +556,54 @@ long long spec_pal_watch_poll(long long watch_handle, long long timeout_ms, long
     }
     return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
 #elif defined(_WIN32)
-    if (ctx->dir_handle == INVALID_HANDLE_VALUE) return -1;
-    if (!ctx->pending) {
-        ResetEvent(ctx->ov.hEvent);
-        DWORD filter = FILE_NOTIFY_CHANGE_FILE_NAME | FILE_NOTIFY_CHANGE_DIR_NAME | FILE_NOTIFY_CHANGE_SIZE | FILE_NOTIFY_CHANGE_LAST_WRITE;
-        if (!ReadDirectoryChangesW(ctx->dir_handle, ctx->win_buf, ctx->win_buf_size, TRUE, filter, NULL, &ctx->ov, NULL)) {
-            if (GetLastError() != ERROR_IO_PENDING) return -1;
+    for (int attempt = 0; attempt < 8; attempt++) {
+        if (!_spec_win_arm_watch(ctx)) return -1;
+        DWORD wait_ms = (attempt == 0) ? (DWORD)(timeout_ms < 0 ? 0 : timeout_ms) : 10;
+        DWORD wr = WaitForSingleObject(ctx->ov.hEvent, wait_ms);
+        if (wr == WAIT_TIMEOUT) return 0;
+        if (wr != WAIT_OBJECT_0) return -1;
+        DWORD bytes = 0;
+        if (!GetOverlappedResult(ctx->dir_handle, &ctx->ov, &bytes, FALSE)) { ctx->pending = false; return -1; }
+        ctx->pending = false;
+        DWORD off = 0;
+        while (off < bytes) {
+            FILE_NOTIFY_INFORMATION* fni = (FILE_NOTIFY_INFORMATION*)(ctx->win_buf + off);
+            wchar_t wname[1024];
+            size_t wn = fni->FileNameLength / sizeof(wchar_t);
+            if (wn >= 1024) wn = 1023;
+            memcpy(wname, fni->FileName, wn * sizeof(wchar_t));
+            wname[wn] = L'\0';
+            char rel[2048];
+            if (spec_win_wide_to_utf8_buf(wname, rel, sizeof(rel))) {
+                for (size_t i = 0; rel[i]; i++) if (rel[i] == '\\') rel[i] = '/';
+                char full[4096];
+                snprintf(full, sizeof(full), "%s/%s", ctx->root_path ? ctx->root_path : ".", rel);
+                int kind = 1;
+                if (fni->Action == FILE_ACTION_ADDED || fni->Action == FILE_ACTION_RENAMED_NEW_NAME) kind = 0;
+                else if (fni->Action == FILE_ACTION_REMOVED || fni->Action == FILE_ACTION_RENAMED_OLD_NAME) kind = 2;
+                bool skip_dir_mod = false;
+                if (kind == 1) {
+                    wchar_t* wfull = spec_win_utf8_to_wide(full);
+                    if (wfull) {
+                        DWORD attr = GetFileAttributesW(wfull);
+                        if (attr != INVALID_FILE_ATTRIBUTES && (attr & FILE_ATTRIBUTE_DIRECTORY)) {
+                            skip_dir_mod = true;
+                        }
+                        free(wfull);
+                    }
+                }
+                if (!skip_dir_mod) {
+                    spec_pal_watch_push_evt(ctx, kind, full);
+                }
+            }
+            if (fni->NextEntryOffset == 0) break;
+            off += fni->NextEntryOffset;
         }
-        ctx->pending = true;
+        _spec_win_arm_watch(ctx);
+        if (spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap)) return 1;
+        if (timeout_ms <= 0) return 0;
     }
-    DWORD wr = WaitForSingleObject(ctx->ov.hEvent, (DWORD)(timeout_ms < 0 ? 0 : timeout_ms));
-    if (wr == WAIT_TIMEOUT) return 0;
-    if (wr != WAIT_OBJECT_0) return -1;
-    DWORD bytes = 0;
-    if (!GetOverlappedResult(ctx->dir_handle, &ctx->ov, &bytes, FALSE)) { ctx->pending = false; return -1; }
-    ctx->pending = false;
-    DWORD off = 0;
-    while (off < bytes) {
-        FILE_NOTIFY_INFORMATION* fni = (FILE_NOTIFY_INFORMATION*)(ctx->win_buf + off);
-        wchar_t wname[1024];
-        size_t wn = fni->FileNameLength / sizeof(wchar_t);
-        if (wn >= 1024) wn = 1023;
-        memcpy(wname, fni->FileName, wn * sizeof(wchar_t));
-        wname[wn] = L'\0';
-        char rel[2048];
-        if (spec_win_wide_to_utf8_buf(wname, rel, sizeof(rel))) {
-            for (size_t i = 0; rel[i]; i++) if (rel[i] == '\\') rel[i] = '/';
-            char full[4096];
-            snprintf(full, sizeof(full), "%s/%s", ctx->root_path ? ctx->root_path : ".", rel);
-            int kind = 1;
-            if (fni->Action == FILE_ACTION_ADDED || fni->Action == FILE_ACTION_RENAMED_NEW_NAME) kind = 0;
-            else if (fni->Action == FILE_ACTION_REMOVED || fni->Action == FILE_ACTION_RENAMED_OLD_NAME) kind = 2;
-            spec_pal_watch_push_evt(ctx, kind, full);
-        }
-        if (fni->NextEntryOffset == 0) break;
-        off += fni->NextEntryOffset;
-    }
-    return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
+    return 0;
 #else
     (void)timeout_ms;
     return -1;

@@ -6,6 +6,7 @@ Interface is ICanvasCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
 		['base', 'signal', IntEmitter],
 		['base', 'fiber', RenderQuality],
 		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool]]
@@ -53,6 +54,15 @@ Interface is ICanvasCoordinator{
 	## Returns the currently selected shape ID, or `-1` if none.
 	Function of Int is selectedShapeId();
 
+	## Returns `true` if [shapeId] is in the current selection.
+	Function of Boolean is isShapeSelected(Int is shapeId);
+
+	## Returns `[x, y, w, h]` of the combined selection bounds, or empty if nothing is selected.
+	Function of Array of Int is selectedBounds();
+
+	## Returns `true` when the selection overlay is in rotation-handle mode.
+	Function of Boolean is isRotateMode();
+
 	## Commits an in-progress polygon or curve node draft, if active.
 	Function is finishNodeDraft();
 
@@ -65,8 +75,8 @@ Interface is ICanvasCoordinator{
 	## Returns the active rubber-band draft [DrawShape].
 	Function of DrawShape is draftShape();
 
-	## Handles pointer-down in document pixel coordinates ([docX], [docY]).
-	Function is onPointerDown(Int is docX, Int is docY);
+	## Handles pointer-down in document pixel coordinates ([docX], [docY]), with optional [shift] multi-select.
+	Function is onPointerDown(Int is docX, Int is docY, Boolean is shift: false);
 
 	## Handles pointer-move in document pixel coordinates ([docX], [docY]).
 	Function is onPointerMove(Int is docX, Int is docY);
@@ -74,6 +84,12 @@ Interface is ICanvasCoordinator{
 	## Handles pointer-up in document pixel coordinates ([docX], [docY]).
 	Function is onPointerUp(Int is docX, Int is docY);
 
-	## Deletes the currently selected shape, if any.
+	## Deletes the currently selected shape(s), if any.
 	Function is deleteSelected();
+
+	## Undoes the last document edit, if available.
+	Function is undo();
+
+	## Redoes the last undone document edit, if available.
+	Function is redo();
 }

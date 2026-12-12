@@ -36,7 +36,7 @@ Class is Cleo{
 	replace Function is init(
 		String is title: '',
 		CleoTheme is theme: CleoTheme:rounded(),
-		CleoWidth is width: CleoWidth:percent(pct: 100),
+		CleoWidth is width: CleoWidth():percent(pct: 100),
 		Int is minWidthCols: 24,
 		Int is maxWidthCols: 0,
 		Int is tickIntervalMs: 140,
@@ -75,7 +75,7 @@ Class is Cleo{
 		return Cleo(
 			title: title,
 			theme: CleoTheme:tool(),
-			width: CleoWidth:percent(pct: 100),
+			width: CleoWidth():percent(pct: 100),
 			directOutput: directOutput
 		);
 	}
@@ -87,7 +87,7 @@ Class is Cleo{
 		ThreadScope is scope,
 		String is title: '',
 		CleoTheme is theme: CleoTheme:rounded(),
-		CleoWidth is width: CleoWidth:percent(pct: 100),
+		CleoWidth is width: CleoWidth():percent(pct: 100),
 		Int is tickIntervalMs: 140,
 		Boolean is altScreen: false,
 		Function is body

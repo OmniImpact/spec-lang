@@ -311,4 +311,84 @@ Class is DrawShape{
 		}
 		hasCachedPath: false;
 	}
+
+	## Resizes this shape to ([nx], [ny], [nw], [nh]), scaling any [nodes] proportionally.
+	Function is resizeTo(Int is nx, Int is ny, Int is nw, Int is nh){
+		if { nodes:length() > 0 } then {
+			local Float is sx: if({ w > 0 }, { (nw as Float) / (w as Float) }, { 1.0 });
+			local Float is sy: if({ h > 0 }, { (nh as Float) / (h as Float) }, { 1.0 });
+			local Float is ox: x as Float;
+			local Float is oy: y as Float;
+			local Float is fnx: nx as Float;
+			local Float is fny: ny as Float;
+			local Int is i: 0;
+			while { i < nodes:length() } {
+				local ShapeNode is nd: nodes:get(index: i);
+				nd:x: fnx + (nd:x - ox) * sx;
+				nd:y: fny + (nd:y - oy) * sy;
+				nd:cx1: fnx + (nd:cx1 - ox) * sx;
+				nd:cy1: fny + (nd:cy1 - oy) * sy;
+				nd:cx2: fnx + (nd:cx2 - ox) * sx;
+				nd:cy2: fny + (nd:cy2 - oy) * sy;
+				i: i + 1;
+			}
+			hasCachedPath: false;
+		}
+		x: nx;
+		y: ny;
+		w: nw;
+		h: nh;
+	}
+
+	## Rotates this shape around ([cx], [cy]) by [angleRad] radians.
+	Function is rotateBy(Float is cx, Float is cy, Float is angleRad){
+		if { nodes:length() == 0 } then {
+			local Float is fx0: x as Float;
+			local Float is fy0: y as Float;
+			local Float is fw: w as Float;
+			local Float is fh: h as Float;
+			if { kind == ShapeKind:RECTANGLE } then {
+				kind: ShapeKind:POLYGON;
+				closed: true;
+				nodes:add(item: ShapeNode(x: fx0, y: fy0));
+				nodes:add(item: ShapeNode(x: fx0 + fw, y: fy0));
+				nodes:add(item: ShapeNode(x: fx0 + fw, y: fy0 + fh));
+				nodes:add(item: ShapeNode(x: fx0, y: fy0 + fh));
+			} else {
+				local Float is rx: fw * 0.5;
+				local Float is ry: fh * 0.5;
+				local Float is mx: fx0 + rx;
+				local Float is my: fy0 + ry;
+				local Float is kx: rx * 0.5522847498;
+				local Float is ky: ry * 0.5522847498;
+				kind: ShapeKind:CURVE;
+				closed: true;
+				nodes:add(item: ShapeNode(x: mx, y: fy0, cx1: mx - kx, cy1: fy0, cx2: mx + kx, cy2: fy0, smooth: true));
+				nodes:add(item: ShapeNode(x: fx0 + fw, y: my, cx1: fx0 + fw, cy1: my - ky, cx2: fx0 + fw, cy2: my + ky, smooth: true));
+				nodes:add(item: ShapeNode(x: mx, y: fy0 + fh, cx1: mx + kx, cy1: fy0 + fh, cx2: mx - kx, cy2: fy0 + fh, smooth: true));
+				nodes:add(item: ShapeNode(x: fx0, y: my, cx1: fx0, cy1: my + ky, cx2: fx0, cy2: my - ky, smooth: true));
+			}
+		}
+		local Float is c: cos(value: angleRad);
+		local Float is s: sin(value: angleRad);
+		local Int is i: 0;
+		while { i < nodes:length() } {
+			local ShapeNode is nd: nodes:get(index: i);
+			local Float is dx: nd:x - cx;
+			local Float is dy: nd:y - cy;
+			nd:x: cx + dx * c - dy * s;
+			nd:y: cy + dx * s + dy * c;
+			local Float is dcx1: nd:cx1 - cx;
+			local Float is dcy1: nd:cy1 - cy;
+			nd:cx1: cx + dcx1 * c - dcy1 * s;
+			nd:cy1: cy + dcx1 * s + dcy1 * c;
+			local Float is dcx2: nd:cx2 - cx;
+			local Float is dcy2: nd:cy2 - cy;
+			nd:cx2: cx + dcx2 * c - dcy2 * s;
+			nd:cy2: cy + dcx2 * s + dcy2 * c;
+			i: i + 1;
+		}
+		recomputeBoundsFromNodes();
+		hasCachedPath: false;
+	}
 }
