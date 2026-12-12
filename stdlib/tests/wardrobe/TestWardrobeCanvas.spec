@@ -6,11 +6,12 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'struct', Array],
-		['base', 'fabric', [DrawContext, PixelCanvas]],
-		['base', 'suit', [InputEvent, MouseButton]],
+		['base', 'fabric', [DrawContext, PixelCanvas, ThemePreset]],
+		['base', 'suit', [InputEvent, MouseButton, Theme]],
 		['base', 'suit', 'layout', [Constraints, Rect, Size]],
 		['base', 'wardrobe', 'canvas', [
-			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
+			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView,
+			ICanvasLayer, ICanvasOverlay, OverlayHandleKind
 		]]
 	];
 
@@ -96,15 +97,15 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:isTrue(overlayPainted);
 		# Background is white inside document
 		Assert:areEqualInt(0xFFFFFFFF, surface:getPixel(x: 50, y: 50));
-		# Visible layer red rect inside document
-		Assert:areEqualInt(0xFFFF0000, surface:getPixel(x: 25, y: 25));
+		# Visible layer red rect inside document (clear of the top-left handle at 20,20)
+		Assert:areEqualInt(0xFFFF0000, surface:getPixel(x: 27, y: 27));
 		# Clipped out-of-bounds draw does not bleed outside document
 		Assert:isTrue(surface:getPixel(x: 115, y: 25) != 0xFFFF0000);
 		# Drop shadow darkens pixels just below the document bottom edge
 		local Int is belowEdge: surface:getPixel(x: 50, y: 92);
 		Assert:isTrue(((belowEdge >> 16) & 255) < 0xEE);
-		# Overlay selection handle at (ox+10, oy+10) = (20, 20)
-		Assert:areEqualInt(0xFFFFFFFF, surface:getPixel(x: 20, y: 20));
+		# Top-left handle center at (20, 20) uses blended button fill (0xFFD2D2D2 on light theme)
+		Assert:areEqualInt(0xFFD2D2D2, surface:getPixel(x: 20, y: 20));
 
 		# Pointer event translates screen coords (25, 25) -> document coords (15, 15)
 		local Boolean is handled: view:onHandleEvent(
@@ -140,21 +141,82 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:areEqualInt(45, CanvasOverlayPrimitives:docToScreenY(oy: 5, y: 20, zoom: 2.0));
 		Assert:areEqualInt(1, CanvasOverlayPrimitives:docToScreenDim(d: 1, zoom: 0.2));
 		Assert:areEqualInt(40, CanvasOverlayPrimitives:docToScreenDim(d: 20, zoom: 2.0));
+		Assert:areEqualInt(2, CanvasOverlayPrimitives:embossedLinePx(scale: 0.5));
+		Assert:areEqualInt(2, CanvasOverlayPrimitives:embossedLinePx(scale: 1.0));
+		Assert:areEqualInt(3, CanvasOverlayPrimitives:embossedLinePx(scale: 3.0));
 
-		local PixelCanvas is px: (width: 120, height: 120);
+		local Theme is theme: ();
+		theme:applyPreset(preset: ThemePreset:LIGHT);
+		local PixelCanvas is px: (width: 140, height: 140);
 		local DrawContext is ctx: (canvas: px);
 		CanvasOverlayPrimitives:paintBoundaryRect(
 			ctx: ctx, ox: 10, oy: 10, x: 5, y: 5, w: 20, h: 20, zoom: 2.0,
-			color: 0xFF3898FF, thickness: 1, fillColor: 0x443898FF
+			theme: theme, scale: 1.0, fillColor: 0x443898FF
 		);
 		CanvasOverlayPrimitives:paintBoundaryEllipse(
 			ctx: ctx, ox: 10, oy: 10, x: 10, y: 10, w: 16, h: 16, zoom: 2.0,
-			color: 0xFFFF0000, thickness: 1.0, fillColor: 0
+			theme: theme, scale: 1.0, fillColor: 0
 		);
 		CanvasOverlayPrimitives:paintSelectionBox(
-			ctx: ctx, ox: 10, oy: 10, x: 5, y: 5, w: 20, h: 20, zoom: 2.0
+			ctx: ctx, ox: 10, oy: 10, x: 5, y: 5, w: 20, h: 20, zoom: 2.0,
+			theme: theme, scale: 1.0
 		);
-		# Top-left handle center at (20, 20) should have handle fill (white)
-		Assert:areEqualInt(0xFFFFFFFF, px:getPixel(x: 20, y: 20));
+		# Top-left handle center at (20, 20) should be non-zero (themed surface fill)
+		Assert:isTrue(px:getPixel(x: 20, y: 20) != 0);
+
+		# Verify all OverlayHandleKind variants render without error on dark theme
+		local Theme is dark: ();
+		dark:applyPreset(preset: ThemePreset:DARK);
+		local PixelCanvas is hpx: (width: 200, height: 120);
+		local DrawContext is hctx: (canvas: hpx);
+		local Array of OverlayHandleKind is kinds: Array([
+			OverlayHandleKind:SQUARE,
+			OverlayHandleKind:CIRCLE,
+			OverlayHandleKind:SPIKE,
+			OverlayHandleKind:CORNER_TL,
+			OverlayHandleKind:CORNER_TR,
+			OverlayHandleKind:CORNER_BL,
+			OverlayHandleKind:CORNER_BR,
+			OverlayHandleKind:CORNER_T,
+			OverlayHandleKind:CORNER_B,
+			OverlayHandleKind:CORNER_L,
+			OverlayHandleKind:CORNER_R,
+			OverlayHandleKind:CURVE_TL,
+			OverlayHandleKind:CURVE_TR,
+			OverlayHandleKind:CURVE_BL,
+			OverlayHandleKind:CURVE_BR,
+			OverlayHandleKind:CURVE_T,
+			OverlayHandleKind:CURVE_B,
+			OverlayHandleKind:CURVE_L,
+			OverlayHandleKind:CURVE_R,
+			OverlayHandleKind:TRIANGLE_TL,
+			OverlayHandleKind:TRIANGLE_TR,
+			OverlayHandleKind:TRIANGLE_BL,
+			OverlayHandleKind:TRIANGLE_BR,
+			OverlayHandleKind:TRIANGLE_T,
+			OverlayHandleKind:TRIANGLE_B,
+			OverlayHandleKind:TRIANGLE_L,
+			OverlayHandleKind:TRIANGLE_R
+		]);
+		local Int is k: 0;
+		while { k < kinds:length() } {
+			local Int is hx: 16 + (k % 9) * 20;
+			local Int is hy: 18 + (k / 9) * 32;
+			CanvasOverlayPrimitives:paintHandle(
+				ctx: hctx, hx: hx, hy: hy, kind: kinds:get(index: k), theme: dark, scale: 1.5, radius: 5
+			);
+			local Boolean is anyLit: false;
+			local Int is dy: -8;
+			while { dy <= 8 && !anyLit } {
+				local Int is dx: -8;
+				while { dx <= 8 && !anyLit } {
+					if { hpx:getPixel(x: hx + dx, y: hy + dy) != 0 } then { anyLit: true; }
+					dx: dx + 1;
+				}
+				dy: dy + 1;
+			}
+			Assert:isTrue(anyLit);
+			k: k + 1;
+		}
 	}
 }

@@ -9,13 +9,14 @@ is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
@@ -100,7 +101,8 @@ is SpecDrawCoordinator{
 
 	local IntEmitter is canvasRevEm: (initial: 0);
 	local Int is docRevVal: 0;
-	local Int is selectedId: -1;
+	local Array of Int is selectedIds: Array();
+	local Boolean is rotateMode: false;
 	local Boolean is drafting: false;
 	local DrawShape is draft: ();
 	local Int is dragMode: 0;
@@ -108,6 +110,8 @@ is SpecDrawCoordinator{
 	local Int is editNodeIdx: -1;
 	local Int is editHandlePart: 0;
 	local Boolean is curvingHandle: false;
+	local Boolean is movedDuringDrag: false;
+	local Boolean is wasSelectedBeforeDown: false;
 	local Int is dragStartX: 0;
 	local Int is dragStartY: 0;
 	local Int is lastDragX: 0;
@@ -116,6 +120,16 @@ is SpecDrawCoordinator{
 	local Int is origY: 0;
 	local Int is origW: 0;
 	local Int is origH: 0;
+	local Int is rotateCenterX: 0;
+	local Int is rotateCenterY: 0;
+	local Float is rotateStartRad: 0.0;
+	local Float is lastRotateRad: 0.0;
+	local Array of Int is resizeOrigIds: Array();
+	local Array of Int is resizeOrigXs: Array();
+	local Array of Int is resizeOrigYs: Array();
+	local Array of Int is resizeOrigWs: Array();
+	local Array of Int is resizeOrigHs: Array();
+	local String is pendingDragUndo: '';
 
 	Function is onRequestExit: local Function(){};
 
@@ -326,14 +340,16 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is setShapeBorderWidth(Float is width){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
 		local Int is nextW: (width + 0.5) as Int;
 		if { nextW < 0 } then { nextW: 0; }
 		if { nextW > 64 } then { nextW: 64; }
 		if { s:strokeWidth == nextW } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:strokeWidth: nextW;
 		doc:dirty: true;
 		statusTextEm:emit(value: "Shape #{{s:id}} border thickness: {{nextW}}");
@@ -341,10 +357,12 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is dropShapeBorderColor(String is payload){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:strokeColor);
 		s:strokeColor: col;
 		doc:dirty: true;
@@ -353,10 +371,12 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is dropShapeFillColor(String is payload){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:fillColor);
 		s:fillColor: col;
 		doc:dirty: true;
@@ -365,14 +385,16 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is setShapeCornerRadius(Float is radius){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
 		local Int is nextR: (radius + 0.5) as Int;
 		if { nextR < 0 } then { nextR: 0; }
 		if { nextR > 512 } then { nextR: 512; }
 		if { s:cornerRadius == nextR } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:cornerRadius: nextR;
 		doc:dirty: true;
 		statusTextEm:emit(value: "Shape #{{s:id}} corner radius: {{nextR}}");
@@ -380,15 +402,17 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is setShapeFillKindIndex(Int is index){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
 		local FillKind is nextFk: FillKind:SOLID;
 		if { index == 1 } then { nextFk: FillKind:LINEAR_GRADIENT; }
 		if { index == 2 } then { nextFk: FillKind:RADIAL_GRADIENT; }
 		if { index == 3 } then { nextFk: FillKind:CONICAL_GRADIENT; }
 		if { s:fillKind == nextFk } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:fillKind: nextFk;
 		s:hasCustomGradCoords: false;
 		doc:dirty: true;
@@ -396,10 +420,12 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is dropShapeFillColor2(String is payload){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:fillColor2);
 		s:fillColor2: col;
 		doc:dirty: true;
@@ -408,10 +434,12 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is setShapeGradAngle(Float is angle){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
 		if { s:id <= 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:gradAngleDeg: angle;
 		doc:dirty: true;
 		syncDocumentEmitters();
@@ -453,7 +481,8 @@ is SpecDrawCoordinator{
 
 	replace Function of String is selectedTreeNodeId(){
 		if { !hasActiveDoc() } then { return ''; }
-		if { selectedId > 0 } then { return "shape:{{selectedId}}"; }
+		local Int is sid: primarySelectedId();
+		if { sid > 0 } then { return "shape:{{sid}}"; }
 		return "layer:{{currentDoc():activeLayerIndex}}";
 	}
 
@@ -469,7 +498,7 @@ is SpecDrawCoordinator{
 					local DrawShape is s: layer:shapes:get(index: si);
 					if { "shape:{{s:id}}" == id } then {
 						doc:activeLayerIndex: li;
-						selectedId: s:id;
+						setSingleSelection(id: s:id);
 						pagePropSelected: false;
 						syncPropertiesEmitters();
 						bumpLayersRev();
@@ -488,7 +517,7 @@ is SpecDrawCoordinator{
 			while { i < doc:layers:length() } {
 				if { "layer:{{i}}" == id } then {
 					doc:activeLayerIndex: i;
-					selectedId: -1;
+					clearSelection();
 					syncPropertiesEmitters();
 					bumpLayersRev();
 					bumpCanvasRev();
@@ -613,17 +642,150 @@ is SpecDrawCoordinator{
 		return phase == 2;
 	}
 
-	replace Function of Int is selectedShapeId(){ return selectedId; }
+	replace Function of Int is selectedShapeId(){ return primarySelectedId(); }
+
+	replace Function of Boolean is isShapeSelected(Int is shapeId){
+		local Int is i: 0;
+		while { i < selectedIds:length() } {
+			if { selectedIds:get(index: i) == shapeId } then { return true; }
+			i: i + 1;
+		}
+		return false;
+	}
+
+	replace Function of Array of Int is selectedBounds(){
+		local Array of Int is out: Array();
+		if { !hasActiveDoc() || selectedIds:length() == 0 } then { return out; }
+		local DrawDoc is doc: currentDoc();
+		local Boolean is hasAny: false;
+		local Int is minX: 0;
+		local Int is minY: 0;
+		local Int is maxX: 0;
+		local Int is maxY: 0;
+		local Int is i: 0;
+		while { i < selectedIds:length() } {
+			local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
+			if { s:id > 0 } then {
+				local Int is x2: s:x + s:w;
+				local Int is y2: s:y + s:h;
+				if { !hasAny } then {
+					minX: s:x;
+					minY: s:y;
+					maxX: x2;
+					maxY: y2;
+					hasAny: true;
+				} else {
+					if { s:x < minX } then { minX: s:x; }
+					if { s:y < minY } then { minY: s:y; }
+					if { x2 > maxX } then { maxX: x2; }
+					if { y2 > maxY } then { maxY: y2; }
+				}
+			}
+			i: i + 1;
+		}
+		if { !hasAny } then { return out; }
+		out:add(item: minX);
+		out:add(item: minY);
+		out:add(item: maxX - minX);
+		out:add(item: maxY - minY);
+		return out;
+	}
+
+	replace Function of Boolean is isRotateMode(){ return rotateMode; }
 	replace Function of Boolean is hasDraftShape(){ return drafting; }
 	replace Function of DrawShape is draftShape(){ return draft; }
 
-	replace Function is onPointerDown(Int is docX, Int is docY){
+	local Function of Int is primarySelectedId(){
+		if { selectedIds:length() == 0 } then { return -1; }
+		return selectedIds:get(index: selectedIds:length() - 1);
+	}
+
+	local Function is clearSelection(){
+		selectedIds:clear();
+		rotateMode: false;
+	}
+
+	local Function is setSingleSelection(Int is id){
+		selectedIds:clear();
+		if { id > 0 } then { selectedIds:add(item: id); }
+		rotateMode: false;
+	}
+
+	local Function is toggleSelection(Int is id){
+		local Int is i: 0;
+		while { i < selectedIds:length() } {
+			if { selectedIds:get(index: i) == id } then {
+				selectedIds:removeAt(index: i);
+				rotateMode: false;
+				return;
+			}
+			i: i + 1;
+		}
+		if { id > 0 } then { selectedIds:add(item: id); }
+		rotateMode: false;
+	}
+
+	local Function of String is captureUndoSnapshot(){
+		if { !hasActiveDoc() } then { return ''; }
+		return DrawJsonCodec():encodeDoc(doc: currentDoc());
+	}
+
+	local Function is pushUndoSnapshot(String is snap){
+		if { !hasActiveDoc() || snap:length() == 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:undoStack:length() >= 50 } then {
+			doc:undoStack:removeAt(index: 0);
+		}
+		doc:undoStack:add(item: snap);
+		doc:redoStack:clear();
+	}
+
+	local Function is restoreSnapshot(String is snap, String is label, Boolean is pushToRedo){
+		local DrawDoc is doc: currentDoc();
+		local String is curSnap: captureUndoSnapshot();
+		local DrawDoc is restored: DrawJsonCodec():decodeDoc(jsonText: snap, fallbackTitle: doc:title, filePath: doc:filePath);
+		restored:dirty: true;
+		restored:undoStack: doc:undoStack;
+		restored:redoStack: doc:redoStack;
+		if { curSnap:length() > 0 } then {
+			if { pushToRedo } then {
+				restored:redoStack:add(item: curSnap);
+			} else {
+				restored:undoStack:add(item: curSnap);
+			}
+		}
+		docs:set(index: activeIdx, item: restored);
+		clearSelection();
+		dragMode: 0;
+		statusTextEm:emit(value: label);
+		syncDocumentEmitters();
+	}
+
+	replace Function is undo(){
 		if { !hasActiveDoc() } then { return; }
-		if { activeToolVal == DrawTool:TOUCH } then {
-			dragMode: 4;
+		local DrawDoc is doc: currentDoc();
+		if { doc:undoStack:length() == 0 } then {
+			statusTextEm:emit(value: 'Nothing to undo');
 			return;
 		}
+		local String is snap: doc:undoStack:get(index: doc:undoStack:length() - 1);
+		doc:undoStack:removeAt(index: doc:undoStack:length() - 1);
+		restoreSnapshot(snap: snap, label: 'Undo', pushToRedo: true);
+	}
+
+	replace Function is redo(){
+		if { !hasActiveDoc() } then { return; }
 		local DrawDoc is doc: currentDoc();
+		if { doc:redoStack:length() == 0 } then {
+			statusTextEm:emit(value: 'Nothing to redo');
+			return;
+		}
+		local String is snap: doc:redoStack:get(index: doc:redoStack:length() - 1);
+		doc:redoStack:removeAt(index: doc:redoStack:length() - 1);
+		restoreSnapshot(snap: snap, label: 'Redo', pushToRedo: false);
+	}
+
+	local Function of Boolean is tryToolDraftDown(Int is docX, Int is docY){
 		if { activeToolVal == DrawTool:RECTANGLE || activeToolVal == DrawTool:CIRCLE } then {
 			local ShapeKind is kind: if({ activeToolVal == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
 			drafting: true;
@@ -631,9 +793,9 @@ is SpecDrawCoordinator{
 			dragStartX: docX;
 			dragStartY: docY;
 			draft: DrawShape(id: 0, kind: kind, x: docX, y: docY, w: 0, h: 0);
-			selectedId: -1;
+			clearSelection();
 			bumpCanvasRev();
-			return;
+			return true;
 		}
 		if { activeToolVal == DrawTool:POLYGON || activeToolVal == DrawTool:CURVE } then {
 			local ShapeKind is nk: if({ activeToolVal == DrawTool:POLYGON }, { ShapeKind:POLYGON }, { ShapeKind:CURVE });
@@ -646,10 +808,10 @@ is SpecDrawCoordinator{
 					ShapeNode(x: docX as Float, y: docY as Float)
 				]);
 				draft: DrawShape(id: 0, kind: nk, closed: nk == ShapeKind:POLYGON, nodes: initNodes);
-				selectedId: -1;
+				clearSelection();
 				statusTextEm:emit(value: 'Click points, Enter or click start to finish');
 				bumpCanvasRev();
-				return;
+				return true;
 			}
 			local Int is nCount: draft:nodes:length();
 			if { nCount >= 4 } then {
@@ -657,7 +819,7 @@ is SpecDrawCoordinator{
 				if { nearPt(ax: docX, ay: docY, bx: (first:x + 0.5) as Int, by: (first:y + 0.5) as Int, tol: 10) } then {
 					draft:closed: true;
 					finishNodeDraft();
-					return;
+					return true;
 				}
 			}
 			if { nCount >= 1 } then {
@@ -672,55 +834,103 @@ is SpecDrawCoordinator{
 			draft:nodes:add(item: ShapeNode(x: docX as Float, y: docY as Float));
 			curvingHandle: activeToolVal == DrawTool:CURVE;
 			bumpCanvasRev();
+			return true;
+		}
+		return false;
+	}
+
+	replace Function is onPointerDown(Int is docX, Int is docY, Boolean is shift: false){
+		if { !hasActiveDoc() } then { return; }
+		if { activeToolVal == DrawTool:TOUCH } then {
+			dragMode: 4;
 			return;
 		}
-		# Manipulate tool: check node / control / corner-radius handles on selected shape first
-		local DrawShape is sel: doc:findShapeById(shapeId: selectedId);
-		if { activeToolVal == DrawTool:MANIPULATE && sel:id > 0 } then {
+		if { tryToolDraftDown(docX: docX, docY: docY) } then { return; }
+		local DrawDoc is doc: currentDoc();
+		# Manipulate tool: check node / control / corner-radius handles on single selected shape first
+		local DrawShape is sel: doc:findShapeById(shapeId: primarySelectedId());
+		if { activeToolVal == DrawTool:MANIPULATE && selectedIds:length() == 1 && sel:id > 0 } then {
 			if { hitTestManipulateHandle(shape: sel, px: docX, py: docY) } then {
+				pendingDragUndo: captureUndoSnapshot();
 				dragMode: 6;
 				dragStartX: docX;
 				dragStartY: docY;
 				return;
 			}
 		}
-		# Select/Manipulate tool: check resize handles on currently selected shape
-		if { sel:id > 0 } then {
-			local Int is hIdx: hitTestHandle(shape: sel, px: docX, py: docY);
-			if { hIdx >= 0 } then {
-				dragMode: 3;
-				resizeHandle: hIdx;
-				dragStartX: docX;
-				dragStartY: docY;
-				origX: sel:x;
-				origY: sel:y;
-				origW: sel:w;
-				origH: sel:h;
-				return;
+		# Select/Manipulate tool: check rotation or resize handles on selection box
+		local Array of Int is sb: selectedBounds();
+		if { sb:length() == 4 } then {
+			local Int is bx: sb:get(index: 0);
+			local Int is by: sb:get(index: 1);
+			local Int is bw: sb:get(index: 2);
+			local Int is bh: sb:get(index: 3);
+			if { rotateMode } then {
+				local Int is rCorner: hitTestRotateCorner(bx: bx, by: by, bw: bw, bh: bh, px: docX, py: docY);
+				if { rCorner >= 0 } then {
+					pendingDragUndo: captureUndoSnapshot();
+					dragMode: 7;
+					rotateCenterX: bx + bw / 2;
+					rotateCenterY: by + bh / 2;
+					rotateStartRad: Math:atan2(y: (docY - rotateCenterY) as Float, x: (docX - rotateCenterX) as Float);
+					lastRotateRad: 0.0;
+					dragStartX: docX;
+					dragStartY: docY;
+					return;
+				}
+			} else {
+				local Int is hIdx: hitTestBoxHandle(bx: bx, by: by, bw: bw, bh: bh, px: docX, py: docY);
+				if { hIdx >= 0 } then {
+					pendingDragUndo: captureUndoSnapshot();
+					dragMode: 3;
+					resizeHandle: hIdx;
+					dragStartX: docX;
+					dragStartY: docY;
+					origX: bx;
+					origY: by;
+					origW: bw;
+					origH: bh;
+					snapshotResizeOrigins(doc: doc);
+					return;
+				}
 			}
 		}
 		# Otherwise hit-test topmost shape in active layer
 		local Int is hitIdx: doc:activeLayer():hitTestTopShape(px: docX, py: docY);
 		if { hitIdx >= 0 } then {
 			local DrawShape is hit: doc:activeLayer():shapes:get(index: hitIdx);
-			selectedId: hit:id;
+			if { shift } then {
+				toggleSelection(id: hit:id);
+				pagePropSelected: false;
+				dragMode: 0;
+				statusTextEm:emit(value: "Selected {{selectedIds:length()}} shape(s)");
+				syncPropertiesEmitters();
+				bumpLayersRev();
+				bumpCanvasRev();
+				return;
+			}
+			local Boolean is alreadySel: isShapeSelected(shapeId: hit:id);
+			if { !alreadySel } then {
+				setSingleSelection(id: hit:id);
+			}
 			pagePropSelected: false;
+			pendingDragUndo: captureUndoSnapshot();
 			dragMode: 2;
+			movedDuringDrag: false;
+			wasSelectedBeforeDown: alreadySel;
 			dragStartX: docX;
 			dragStartY: docY;
 			lastDragX: docX;
 			lastDragY: docY;
-			origX: hit:x;
-			origY: hit:y;
-			origW: hit:w;
-			origH: hit:h;
 			statusTextEm:emit(value: "Selected #{{hit:id}} ({{hit:w}}x{{hit:h}})");
 			syncPropertiesEmitters();
 			bumpLayersRev();
 			bumpCanvasRev();
 			return;
 		}
-		selectedId: -1;
+		if { !shift } then {
+			clearSelection();
+		}
 		dragMode: 0;
 		syncPropertiesEmitters();
 		bumpLayersRev();
@@ -766,9 +976,10 @@ is SpecDrawCoordinator{
 			return;
 		}
 		local DrawDoc is doc: currentDoc();
-		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
-		if { s:id <= 0 } then { return; }
+		if { selectedIds:length() == 0 } then { return; }
 		if { dragMode == 6 } then {
+			local DrawShape is s: doc:findShapeById(shapeId: primarySelectedId());
+			if { s:id <= 0 } then { return; }
 			applyManipulateDrag(shape: s, docX: docX, docY: docY);
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
@@ -778,20 +989,51 @@ is SpecDrawCoordinator{
 		local Int is dx: docX - dragStartX;
 		local Int is dy: docY - dragStartY;
 		if { dragMode == 2 } then {
-			s:moveBy(dx: docX - lastDragX, dy: docY - lastDragY);
+			local Int is adx: if({ dx >= 0 }, { dx }, { -dx });
+			local Int is ady: if({ dy >= 0 }, { dy }, { -dy });
+			if { !movedDuringDrag && adx + ady < 3 } then { return; }
+			movedDuringDrag: true;
+			local Int is stepDx: docX - lastDragX;
+			local Int is stepDy: docY - lastDragY;
+			local Int is i: 0;
+			while { i < selectedIds:length() } {
+				local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
+				if { s:id > 0 } then { s:moveBy(dx: stepDx, dy: stepDy); }
+				i: i + 1;
+			}
 			lastDragX: docX;
 			lastDragY: docY;
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
-			statusTextEm:emit(value: "Move #{{s:id}} ({{s:x}}, {{s:y}})");
+			statusTextEm:emit(value: "Moved {{selectedIds:length()}} shape(s)");
 			bumpCanvasRev();
 			return;
 		}
 		if { dragMode == 3 } then {
-			applyResize(shape: s, handle: resizeHandle, dx: dx, dy: dy);
+			applyResizeMulti(doc: doc, handle: resizeHandle, dx: dx, dy: dy);
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
-			statusTextEm:emit(value: "Resize #{{s:id}} ({{s:w}}x{{s:h}})");
+			statusTextEm:emit(value: "Resized {{selectedIds:length()}} shape(s)");
+			bumpCanvasRev();
+			return;
+		}
+		if { dragMode == 7 } then {
+			local Float is curRad: Math:atan2(y: (docY - rotateCenterY) as Float, x: (docX - rotateCenterX) as Float);
+			local Float is totalRad: curRad - rotateStartRad;
+			local Float is deltaRad: totalRad - lastRotateRad;
+			lastRotateRad: totalRad;
+			local Float is rcx: rotateCenterX as Float;
+			local Float is rcy: rotateCenterY as Float;
+			local Int is i: 0;
+			while { i < selectedIds:length() } {
+				local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
+				if { s:id > 0 } then { s:rotateBy(cx: rcx, cy: rcy, angleRad: deltaRad); }
+				i: i + 1;
+			}
+			doc:dirty: true;
+			docRevVal: docRevVal + 1;
+			local Int is deg: ((totalRad * 57.2957795) + 0.5) as Int;
+			statusTextEm:emit(value: "Rotate {{deg}}°");
 			bumpCanvasRev();
 		}
 	}
@@ -812,11 +1054,12 @@ is SpecDrawCoordinator{
 			drafting: false;
 			dragMode: 0;
 			if { draft:w >= SpecDrawConsts:MIN_SHAPE_SIZE_PX && draft:h >= SpecDrawConsts:MIN_SHAPE_SIZE_PX } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
 				local DrawDoc is doc: currentDoc();
 				local Int is sid: doc:addShape(
 					kind: draft:kind, x: draft:x, y: draft:y, w: draft:w, h: draft:h
 				);
-				selectedId: sid;
+				setSingleSelection(id: sid);
 				pagePropSelected: false;
 				statusTextEm:emit(value: "Created shape #{{sid}} ({{draft:w}}x{{draft:h}})");
 				syncDocumentEmitters();
@@ -825,8 +1068,27 @@ is SpecDrawCoordinator{
 			}
 			return;
 		}
-		if { dragMode == 2 || dragMode == 3 || dragMode == 6 } then {
+		if { dragMode == 2 } then {
 			dragMode: 0;
+			if { !movedDuringDrag && wasSelectedBeforeDown } then {
+				rotateMode: !rotateMode;
+				pendingDragUndo: '';
+				statusTextEm:emit(value: if({ rotateMode }, { 'Rotate mode: drag corner handles' }, { 'Resize mode' }));
+				bumpCanvasRev();
+				return;
+			}
+			if { movedDuringDrag } then {
+				pushUndoSnapshot(snap: pendingDragUndo);
+				pendingDragUndo: '';
+				docRevVal: docRevVal + 1;
+				syncDocumentEmitters();
+			}
+			return;
+		}
+		if { dragMode == 3 || dragMode == 6 || dragMode == 7 } then {
+			dragMode: 0;
+			pushUndoSnapshot(snap: pendingDragUndo);
+			pendingDragUndo: '';
 			docRevVal: docRevVal + 1;
 			syncDocumentEmitters();
 			return;
@@ -849,9 +1111,10 @@ is SpecDrawCoordinator{
 			bumpCanvasRev();
 			return;
 		}
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		local DrawDoc is doc: currentDoc();
 		local Int is sid: doc:addNodeShape(kind: draft:kind, nodes: draft:nodes, closed: draft:closed);
-		selectedId: sid;
+		setSingleSelection(id: sid);
 		pagePropSelected: false;
 		statusTextEm:emit(value: "Created {{shapeKindLabel(kind: draft:kind)}} #{{sid}}");
 		syncDocumentEmitters();
@@ -940,11 +1203,20 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is deleteSelected(){
-		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		if { !hasActiveDoc() || selectedIds:length() == 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
 		local DrawDoc is doc: currentDoc();
-		if { doc:removeShapeById(shapeId: selectedId) } then {
-			statusTextEm:emit(value: "Deleted shape #{{selectedId}}");
-			selectedId: -1;
+		local Int is removed: 0;
+		local Int is i: 0;
+		while { i < selectedIds:length() } {
+			if { doc:removeShapeById(shapeId: selectedIds:get(index: i)) } then {
+				removed: removed + 1;
+			}
+			i: i + 1;
+		}
+		if { removed > 0 } then {
+			statusTextEm:emit(value: "Deleted {{removed}} shape(s)");
+			clearSelection();
 			syncDocumentEmitters();
 		}
 	}
@@ -961,16 +1233,20 @@ is SpecDrawCoordinator{
 		layersRevEm:emit(value: layersRevEm:current() + 1);
 	}
 
-	local Function of Int is hitTestHandle(DrawShape is shape, Int is px, Int is py){
-		local Int is x0: shape:x;
-		local Int is y0: shape:y;
-		local Int is x2: shape:x + shape:w;
-		local Int is y2: shape:y + shape:h;
-		local Int is xm: x0 + shape:w / 2;
-		local Int is ym: y0 + shape:h / 2;
+	local Function of Int is handleHitRadius(){
 		local Float is z: zoomFactor();
 		local Int is r: (((SpecDrawConsts:HANDLE_HIT_PX as Float) / if({ z > 0.05 }, { z }, { 1.0 })) + 0.5) as Int;
-		if { r < 3 } then { r: 3; }
+		return if({ r < 3 }, { 3 }, { r });
+	}
+
+	local Function of Int is hitTestBoxHandle(Int is bx, Int is by, Int is bw, Int is bh, Int is px, Int is py){
+		local Int is x0: bx;
+		local Int is y0: by;
+		local Int is x2: bx + bw;
+		local Int is y2: by + bh;
+		local Int is xm: x0 + bw / 2;
+		local Int is ym: y0 + bh / 2;
+		local Int is r: handleHitRadius();
 		if { nearPt(px: px, py: py, tx: x0, ty: y0, r: r) } then { return 0; }
 		if { nearPt(px: px, py: py, tx: xm, ty: y0, r: r) } then { return 1; }
 		if { nearPt(px: px, py: py, tx: x2, ty: y0, r: r) } then { return 2; }
@@ -982,46 +1258,87 @@ is SpecDrawCoordinator{
 		return -1;
 	}
 
-	local Function of Boolean is nearPt(Int is px, Int is py, Int is tx, Int is ty, Int is r){
-		local Int is dx: px - tx;
-		local Int is dy: py - ty;
-		return dx >= -r && dx <= r && dy >= -r && dy <= r;
+	local Function of Int is hitTestRotateCorner(Int is bx, Int is by, Int is bw, Int is bh, Int is px, Int is py){
+		local Int is r: handleHitRadius() + 2;
+		if { nearPt(px: px, py: py, tx: bx, ty: by, r: r) } then { return 0; }
+		if { nearPt(px: px, py: py, tx: bx + bw, ty: by, r: r) } then { return 1; }
+		if { nearPt(px: px, py: py, tx: bx + bw, ty: by + bh, r: r) } then { return 2; }
+		if { nearPt(px: px, py: py, tx: bx, ty: by + bh, r: r) } then { return 3; }
+		return -1;
 	}
 
-	local Function is applyResize(DrawShape is shape, Int is handle, Int is dx, Int is dy){
+	local Function is snapshotResizeOrigins(DrawDoc is doc){
+		resizeOrigIds:clear();
+		resizeOrigXs:clear();
+		resizeOrigYs:clear();
+		resizeOrigWs:clear();
+		resizeOrigHs:clear();
+		local Int is i: 0;
+		while { i < selectedIds:length() } {
+			local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
+			if { s:id > 0 } then {
+				resizeOrigIds:add(item: s:id);
+				resizeOrigXs:add(item: s:x);
+				resizeOrigYs:add(item: s:y);
+				resizeOrigWs:add(item: s:w);
+				resizeOrigHs:add(item: s:h);
+			}
+			i: i + 1;
+		}
+	}
+
+	local Function is applyResizeMulti(DrawDoc is doc, Int is handle, Int is dx, Int is dy){
 		local Int is minS: SpecDrawConsts:MIN_SHAPE_SIZE_PX;
 		local Int is nx: origX;
 		local Int is ny: origY;
 		local Int is nw: origW;
 		local Int is nh: origH;
-		# Left edge: NW(0), SW(6), W(7)
 		if { handle == 0 || handle == 6 || handle == 7 } then {
 			local Int is maxX: origX + origW - minS;
 			nx: origX + dx;
 			if { nx > maxX } then { nx: maxX; }
 			nw: origX + origW - nx;
 		}
-		# Right edge: NE(2), E(3), SE(4)
 		if { handle == 2 || handle == 3 || handle == 4 } then {
 			nw: origW + dx;
 			if { nw < minS } then { nw: minS; }
 		}
-		# Top edge: NW(0), N(1), NE(2)
 		if { handle == 0 || handle == 1 || handle == 2 } then {
 			local Int is maxY: origY + origH - minS;
 			ny: origY + dy;
 			if { ny > maxY } then { ny: maxY; }
 			nh: origY + origH - ny;
 		}
-		# Bottom edge: SE(4), S(5), SW(6)
 		if { handle == 4 || handle == 5 || handle == 6 } then {
 			nh: origH + dy;
 			if { nh < minS } then { nh: minS; }
 		}
-		shape:x: nx;
-		shape:y: ny;
-		shape:w: nw;
-		shape:h: nh;
+		local Float is sx: if({ origW > 0 }, { (nw as Float) / (origW as Float) }, { 1.0 });
+		local Float is sy: if({ origH > 0 }, { (nh as Float) / (origH as Float) }, { 1.0 });
+		local Int is i: 0;
+		while { i < resizeOrigIds:length() } {
+			local DrawShape is s: doc:findShapeById(shapeId: resizeOrigIds:get(index: i));
+			if { s:id > 0 } then {
+				local Int is ox0: resizeOrigXs:get(index: i);
+				local Int is oy0: resizeOrigYs:get(index: i);
+				local Int is ow0: resizeOrigWs:get(index: i);
+				local Int is oh0: resizeOrigHs:get(index: i);
+				local Int is snx: nx + (((ox0 - origX) as Float) * sx + 0.5) as Int;
+				local Int is sny: ny + (((oy0 - origY) as Float) * sy + 0.5) as Int;
+				local Int is snw: ((ow0 as Float) * sx + 0.5) as Int;
+				local Int is snh: ((oh0 as Float) * sy + 0.5) as Int;
+				if { snw < 1 } then { snw: 1; }
+				if { snh < 1 } then { snh: 1; }
+				s:resizeTo(nx: snx, ny: sny, nw: snw, nh: snh);
+			}
+			i: i + 1;
+		}
+	}
+
+	local Function of Boolean is nearPt(Int is px, Int is py, Int is tx, Int is ty, Int is r){
+		local Int is dx: px - tx;
+		local Int is dy: py - ty;
+		return dx >= -r && dx <= r && dy >= -r && dy <= r;
 	}
 
 	## IWelcomeCoordinator emitters.
@@ -1062,6 +1379,9 @@ is SpecDrawCoordinator{
 		local MenuEntry is editMenu: (
 			label: SpecDrawStrings:MENU_EDIT,
 			children: Array([
+				MenuEntry(label: SpecDrawStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', onSelect: undo),
+				MenuEntry(label: SpecDrawStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', onSelect: redo),
+				MenuEntry(isSeparator: true),
 				MenuEntry(label: SpecDrawStrings:ITEM_CUT, shortcut: 'Ctrl+X', onSelect: placeholderCut),
 				MenuEntry(label: SpecDrawStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: placeholderCopy),
 				MenuEntry(label: SpecDrawStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: placeholderPaste)
@@ -1170,7 +1490,7 @@ is SpecDrawCoordinator{
 	}
 
 	local Function is openPageProperties(){
-		selectedId: -1;
+		clearSelection();
 		pagePropSelected: true;
 		syncPropertiesEmitters();
 		bumpLayersRev();
@@ -1180,7 +1500,8 @@ is SpecDrawCoordinator{
 
 	local Function is syncPropertiesEmitters(){
 		local Boolean is hasDoc: hasActiveDoc();
-		local DrawShape is selShape: if({ hasDoc && selectedId > 0 }, { currentDoc():findShapeById(shapeId: selectedId) }, { DrawShape() });
+		local Int is sid: primarySelectedId();
+		local DrawShape is selShape: if({ hasDoc && sid > 0 }, { currentDoc():findShapeById(shapeId: sid) }, { DrawShape() });
 		local Boolean is showShape: hasDoc && selShape:id > 0 && !pagePropSelected;
 		local Boolean is showPage: hasDoc && pagePropSelected && !showShape;
 		shapePropVisibleEm:emit(value: showShape);
@@ -1287,6 +1608,7 @@ is SpecDrawCoordinator{
 	replace Function is selectTab(Int is index){
 		if { index < 0 || index >= docs:length() } then { return; }
 		activeIdx: index;
+		clearSelection();
 		syncDocumentEmitters();
 	}
 

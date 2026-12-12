@@ -413,6 +413,7 @@ Class of ISuitMenuBar is MockSuitMenuBar{
 
 Class of ISuitDialog is MockSuitDialog{
 	merge [[String]] is using: [
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', [ISuitDialog, Theme]]
 	];
 
@@ -421,6 +422,8 @@ Class of ISuitDialog is MockSuitDialog{
 	replace Function is applyTheme(Theme is theme){
 		themeCount: themeCount + 1;
 	}
+
+	replace Function is setIconAsset(SvgAsset is _asset){}
 
 	replace Function is syncScaleIfOpening(Float is scaleFactor){}
 	replace Function of Boolean is tick(Int is nowMs){ false }

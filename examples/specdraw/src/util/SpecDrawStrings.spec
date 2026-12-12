@@ -25,6 +25,8 @@ Class is SpecDrawStrings{
 	held String is ITEM_EXPORT_SVG: 'Export SVG...';
 	held String is ITEM_CLOSE_TAB: 'Close Tab';
 	held String is ITEM_QUIT: 'Quit';
+	held String is ITEM_UNDO: 'Undo';
+	held String is ITEM_REDO: 'Redo';
 	held String is ITEM_CUT: 'Cut';
 	held String is ITEM_COPY: 'Copy';
 	held String is ITEM_PASTE: 'Paste';

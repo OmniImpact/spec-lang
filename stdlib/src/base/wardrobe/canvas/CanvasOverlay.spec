@@ -7,7 +7,8 @@ Class of ICanvasOverlay is CanvasOverlay{
 
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
-		['base', 'wardrobe', 'canvas', [CanvasOverlayPrimitives, ICanvasOverlay]]
+		['base', 'suit', Theme],
+		['base', 'wardrobe', 'canvas', [CanvasOverlayPrimitives, ICanvasOverlay, OverlayHandleKind]]
 	];
 
 	Boolean is visible: true;
@@ -47,32 +48,34 @@ Class of ICanvasOverlay is CanvasOverlay{
 		return cb(key, pressed, mods);
 	}
 
-	## Draws a screen-space selection rectangle and 8 resize handles for document ([x], [y], [w], [h]) at [zoom].
+	## Draws a themed, embossed screen-space selection rectangle and 8 resize handles for document ([x], [y], [w], [h]) at [zoom].
 	held Function is paintSelectionBox(
 		DrawContext is ctx,
 		Int is ox, Int is oy,
 		Int is x, Int is y, Int is w, Int is h,
 		Float is zoom: 1.0,
-		Int is accentColor: 0xFF3898FF,
-		Int is handleFillColor: 0xFFFFFFFF,
+		Theme is theme: (),
+		Float is scale: 1.0,
 		Int is handleRadius: 4
 	){
 		CanvasOverlayPrimitives:paintSelectionBox(
 			ctx: ctx, ox: ox, oy: oy, x: x, y: y, w: w, h: h, zoom: zoom,
-			accentColor: accentColor, handleFillColor: handleFillColor, handleRadius: handleRadius
+			theme: theme, scale: scale, handleRadius: handleRadius
 		);
 	}
 
-	## Draws a single square resize handle centered at ([hx], [hy]).
+	## Draws a single themed, embossed handle centered at ([hx], [hy]).
 	held Function is paintHandle(
 		DrawContext is ctx,
 		Int is hx, Int is hy,
-		Int is accentColor: 0xFF3898FF,
-		Int is fillColor: 0xFFFFFFFF,
-		Int is radius: 4
+		OverlayHandleKind is kind: OverlayHandleKind:SQUARE,
+		Theme is theme: (),
+		Float is scale: 1.0,
+		Int is radius: 4,
+		Boolean is accent: false
 	){
 		CanvasOverlayPrimitives:paintHandle(
-			ctx: ctx, hx: hx, hy: hy, accentColor: accentColor, fillColor: fillColor, radius: radius
+			ctx: ctx, hx: hx, hy: hy, kind: kind, theme: theme, scale: scale, radius: radius, accent: accent
 		);
 	}
 }

@@ -7,6 +7,7 @@ Class is SuitWindow{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'struct', Array],
+		['base', 'fabric', 'svg', [SvgAsset, SvgBitmap, SvgRenderer]],
 		['base', 'suit', SuitCanvas],
 		['base', 'suit', InputEvent],
 		['base', 'sys', Window]
@@ -162,6 +163,17 @@ Class is SuitWindow{
 	Function is setAppId(String is appId){ native:setAppId(appId: appId); }
 	## Sets icon using [pixelsAddr], [width], [height].
 	Function is setIcon(Int is pixelsAddr, Int is width, Int is height){ native:setIcon(pixelsAddr: pixelsAddr, width: width, height: height); }
+	## Rasterizes [asset] at this window's DPI scale (minimum 32px) and applies it as the window icon.
+	Function is setIconAsset(SvgAsset is asset){
+		if { asset:isEmpty() } then { return; }
+		local Float is ws: scaleFactor();
+		local Int is iconPx: (32.0 * ws) as Int;
+		if { iconPx < 32 } then { iconPx: 32; }
+		local SvgBitmap is iconBmp: SvgRenderer:shared:rasterizeAsset(asset: asset, widthPx: iconPx, heightPx: iconPx);
+		if { iconBmp:argbAddr != 0 } then {
+			setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
+		}
+	}
 	## Sets clipboard using [text].
 	Function is setClipboard(String is text){ native:setClipboard(text: text); }
 	## Returns clipboard.

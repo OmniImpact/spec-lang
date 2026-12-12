@@ -12,9 +12,10 @@ Class of CanvasView is DrawCanvasScrap{
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [DrawContext, FillStyle, PixelCanvas, VectorPath]],
-		['base', 'suit', [KeyCode, KeyMod]],
+		['base', 'suit', [KeyCode, KeyMod, Theme]],
 		['base', 'wardrobe', 'canvas', [
-			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
+			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView,
+			ICanvasLayer, ICanvasOverlay, OverlayHandleKind
 		]],
 		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'util', SpecDrawConsts],
@@ -45,7 +46,7 @@ Class of CanvasView is DrawCanvasScrap{
 				paintEditOverlay(ctx: ctx, ox: ox, oy: oy, doc: coord:currentDoc(), zoom: zoom);
 			},
 			onDown: local Function of Boolean (Int is docX, Int is docY){
-				coord:onPointerDown(docX: docX, docY: docY);
+				coord:onPointerDown(docX: docX, docY: docY, shift: KeyMod:hasShift(mods: KeyMod:shared:currentMods));
 				return true;
 			},
 			onMove: local Function of Boolean (Int is docX, Int is docY){
@@ -56,8 +57,16 @@ Class of CanvasView is DrawCanvasScrap{
 				coord:onPointerUp(docX: docX, docY: docY);
 				return true;
 			},
-			onKeyInput: local Function of Boolean (Int is key, Boolean is pressed, Int is _mods){
+			onKeyInput: local Function of Boolean (Int is key, Boolean is pressed, Int is mods){
 				if { !pressed } then { return false; }
+				if { KeyMod:hasCtrl(mods: mods) && (key == 122 || key == 90 || key == 26) } then {
+					if { KeyMod:hasShift(mods: mods) } then {
+						coord:redo();
+					} else {
+						coord:undo();
+					}
+					return true;
+				}
 				if { key == KeyCode:ENTER } then {
 					coord:finishNodeDraft();
 					return true;
@@ -358,6 +367,8 @@ Class of CanvasView is DrawCanvasScrap{
 	}
 
 	local Function is paintEditOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc, Float is zoom){
+		local Theme is theme: activeTheme;
+		local Float is uiScale: activeScale:factor * theme:sizes:uiScaleFactor;
 		if { coord:hasDraftShape() } then {
 			local DrawShape is draft: coord:draftShape();
 			if { draft:kind == ShapeKind:POLYGON || draft:kind == ShapeKind:CURVE } then {
@@ -366,7 +377,7 @@ Class of CanvasView is DrawCanvasScrap{
 				draft:samplePolyline(outXs: dxs, outYs: dys, segsPerSpan: 12);
 				CanvasOverlayPrimitives:paintPolyline(
 					ctx: ctx, ox: ox, oy: oy, xs: dxs, ys: dys, zoom: zoom,
-					color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.5, closed: false
+					theme: theme, scale: uiScale, closed: false
 				);
 				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: draft, zoom: zoom);
 			} else {
@@ -374,25 +385,30 @@ Class of CanvasView is DrawCanvasScrap{
 					if { draft:kind == ShapeKind:RECTANGLE } then {
 						CanvasOverlayPrimitives:paintBoundaryRect(
 							ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
-							color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+							theme: theme, scale: uiScale, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
 						);
 					} else {
 						CanvasOverlayPrimitives:paintBoundaryEllipse(
 							ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
-							color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+							theme: theme, scale: uiScale, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
 						);
 					}
 				}
 			}
 		}
 
+		local Array of Int is sb: coord:selectedBounds();
+		if { sb:length() < 4 } then { return; }
+		local Int is bx: sb:get(index: 0);
+		local Int is by: sb:get(index: 1);
+		local Int is bw: sb:get(index: 2);
+		local Int is bh: sb:get(index: 3);
 		local DrawShape is s: doc:findShapeById(shapeId: coord:selectedShapeId());
-		if { s:id <= 0 } then { return; }
-		if { coord:activeTool() == DrawTool:MANIPULATE } then {
+		if { coord:activeTool() == DrawTool:MANIPULATE && s:id > 0 } then {
 			if { s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE } then {
 				CanvasOverlayPrimitives:paintBoundaryRect(
 					ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
-					color: 0x663898FF, thickness: 1, fillColor: 0
+					theme: theme, scale: uiScale, fillColor: 0
 				);
 				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom);
 				return;
@@ -400,28 +416,45 @@ Class of CanvasView is DrawCanvasScrap{
 			if { s:kind == ShapeKind:RECTANGLE } then {
 				CanvasOverlayPrimitives:paintSelectionBox(
 					ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
-					accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
-					handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
-					handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
+					theme: theme, scale: uiScale, handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
 				);
 				local Int is rxPt: s:x + s:cornerRadius;
 				local Int is ryPt: s:y + s:cornerRadius;
 				CanvasOverlayPrimitives:paintControlHandle(
 					ctx: ctx, ox: ox, oy: oy, x: rxPt, y: ryPt, zoom: zoom,
-					accentColor: 0xFFF59E0B, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 4
+					kind: OverlayHandleKind:CURVE_TL, theme: theme, scale: uiScale, radius: 4, accent: true
 				);
 				return;
 			}
 		}
+		if { coord:isRotateMode() } then {
+			CanvasOverlayPrimitives:paintBoundaryRect(
+				ctx: ctx, ox: ox, oy: oy, x: bx, y: by, w: bw, h: bh, zoom: zoom,
+				theme: theme, scale: uiScale, fillColor: 0
+			);
+			local Int is x0: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: bx, zoom: zoom);
+			local Int is y0: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: by, zoom: zoom);
+			local Int is x2: x0 + CanvasOverlayPrimitives:docToScreenDim(d: bw, zoom: zoom);
+			local Int is y2: y0 + CanvasOverlayPrimitives:docToScreenDim(d: bh, zoom: zoom);
+			local Int is xm: x0 + (x2 - x0) / 2;
+			local Int is ym: y0 + (y2 - y0) / 2;
+			local Int is hr: SpecDrawConsts:HANDLE_RADIUS_PX;
+			CanvasOverlayPrimitives:paintHandle(ctx: ctx, hx: x0, hy: y0, kind: OverlayHandleKind:CURVE_TL, theme: theme, scale: uiScale, radius: hr, accent: true);
+			CanvasOverlayPrimitives:paintHandle(ctx: ctx, hx: x2, hy: y0, kind: OverlayHandleKind:CURVE_TR, theme: theme, scale: uiScale, radius: hr, accent: true);
+			CanvasOverlayPrimitives:paintHandle(ctx: ctx, hx: x2, hy: y2, kind: OverlayHandleKind:CURVE_BR, theme: theme, scale: uiScale, radius: hr, accent: true);
+			CanvasOverlayPrimitives:paintHandle(ctx: ctx, hx: x0, hy: y2, kind: OverlayHandleKind:CURVE_BL, theme: theme, scale: uiScale, radius: hr, accent: true);
+			CanvasOverlayPrimitives:paintHandle(ctx: ctx, hx: xm, hy: ym, kind: OverlayHandleKind:CIRCLE, theme: theme, scale: uiScale, radius: 3);
+			return;
+		}
 		CanvasOverlayPrimitives:paintSelectionBox(
-			ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
-			accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
-			handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
-			handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
+			ctx: ctx, ox: ox, oy: oy, x: bx, y: by, w: bw, h: bh, zoom: zoom,
+			theme: theme, scale: uiScale, handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
 		);
 	}
 
 	local Function is paintShapeNodesOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape, Float is zoom){
+		local Theme is theme: activeTheme;
+		local Float is uiScale: activeScale:factor * theme:sizes:uiScaleFactor;
 		local Int is i: 0;
 		while { i < shape:nodes:length() } {
 			local ShapeNode is nd: shape:nodes:get(index: i);
@@ -432,23 +465,24 @@ Class of CanvasView is DrawCanvasScrap{
 				local Int is ncy1: (nd:cy1 + 0.5) as Int;
 				local Int is ncx2: (nd:cx2 + 0.5) as Int;
 				local Int is ncy2: (nd:cy2 + 0.5) as Int;
-				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx1, y1: ncy1, zoom: zoom);
-				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx2, y1: ncy2, zoom: zoom);
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx1, y1: ncy1, zoom: zoom, theme: theme, scale: uiScale);
+				CanvasOverlayPrimitives:paintControlArm(ctx: ctx, ox: ox, oy: oy, x0: nx, y0: ny, x1: ncx2, y1: ncy2, zoom: zoom, theme: theme, scale: uiScale);
 				CanvasOverlayPrimitives:paintControlHandle(
 					ctx: ctx, ox: ox, oy: oy, x: ncx1, y: ncy1, zoom: zoom,
-					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
+					kind: OverlayHandleKind:CIRCLE, theme: theme, scale: uiScale, radius: 3, accent: true
 				);
 				CanvasOverlayPrimitives:paintControlHandle(
 					ctx: ctx, ox: ox, oy: oy, x: ncx2, y: ncy2, zoom: zoom,
-					accentColor: 0xFF818CF8, fillColor: SpecDrawConsts:COLOR_HANDLE_FILL, radius: 3
+					kind: OverlayHandleKind:CIRCLE, theme: theme, scale: uiScale, radius: 3, accent: true
 				);
 			}
 			local Int is hx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: nx, zoom: zoom);
 			local Int is hy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ny, zoom: zoom);
 			CanvasOverlayPrimitives:paintHandle(
 				ctx: ctx, hx: hx, hy: hy,
-				accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
-				fillColor: SpecDrawConsts:COLOR_HANDLE_FILL,
+				kind: OverlayHandleKind:SQUARE,
+				theme: theme,
+				scale: uiScale,
 				radius: SpecDrawConsts:HANDLE_RADIUS_PX
 			);
 			i: i + 1;
