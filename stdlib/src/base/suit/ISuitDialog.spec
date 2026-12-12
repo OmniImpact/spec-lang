@@ -5,11 +5,15 @@ Interface is ISuitDialog{
 	replace [String] is namespace: ['base', 'suit'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', Theme]
 	];
 
 	## Applies [theme] to the dialog and its content subtree.
 	Function is applyTheme(Theme is theme);
+
+	## Assigns the application SVG icon [asset] to this dialog window.
+	Function is setIconAsset(SvgAsset is asset);
 
 	## Synchronizes the dialog's DPI scale with [scaleFactor] when it is about to open.
 	Function is syncScaleIfOpening(Float is scaleFactor);

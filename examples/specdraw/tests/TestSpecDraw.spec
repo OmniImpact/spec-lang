@@ -12,7 +12,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'suit', 'layout', Rect],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'view', DrawCanvasScrap],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
@@ -156,6 +156,31 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(110, moved:w);
 		Assert:areEqualInt(100, moved:h);
 
+		# Draw a triangle polygon (100,100)-(200,100)-(150,200) and resize SE handle (200,200) -> (300,300)
+		local Int is polyId: coord:canvas():currentDoc():addNodeShape(
+			kind: ShapeKind:POLYGON,
+			nodes: Array([
+				ShapeNode(x: 100.0, y: 100.0),
+				ShapeNode(x: 200.0, y: 100.0),
+				ShapeNode(x: 150.0, y: 200.0)
+			]),
+			closed: true
+		);
+		coord:canvas():onPointerDown(docX: 150, docY: 130);
+		coord:canvas():onPointerUp(docX: 150, docY: 130);
+		Assert:areEqualInt(polyId, coord:canvas():selectedShapeId());
+		coord:canvas():onPointerDown(docX: 200, docY: 200);
+		coord:canvas():onPointerMove(docX: 300, docY: 300);
+		coord:canvas():onPointerUp(docX: 300, docY: 300);
+		local DrawShape is resizedPoly: coord:canvas():currentDoc():findShapeById(shapeId: polyId);
+		Assert:areEqualInt(200, resizedPoly:w);
+		Assert:areEqualInt(200, resizedPoly:h);
+		Assert:areEqualInt(300, (resizedPoly:nodes:get(index: 1):x + 0.5) as Int);
+		Assert:areEqualInt(300, (resizedPoly:nodes:get(index: 2):y + 0.5) as Int);
+		coord:canvas():deleteSelected();
+		coord:canvas():onPointerDown(docX: 250, docY: 250);
+		coord:canvas():onPointerUp(docX: 250, docY: 250);
+
 		# Delete selected circle
 		coord:canvas():deleteSelected();
 		Assert:areEqualInt(1, coord:canvas():currentDoc():activeLayer():shapes:length());
@@ -173,10 +198,12 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualString('View', menus:get(index: 2):label);
 		Assert:areEqualString('Document', menus:get(index: 3):label);
 		Assert:areEqualString('Help', menus:get(index: 4):label);
-		Assert:areEqualInt(3, menus:get(index: 1):children:length());
-		Assert:areEqualString('Cut', menus:get(index: 1):children:get(index: 0):label);
-		Assert:areEqualString('Copy', menus:get(index: 1):children:get(index: 1):label);
-		Assert:areEqualString('Paste', menus:get(index: 1):children:get(index: 2):label);
+		Assert:areEqualInt(6, menus:get(index: 1):children:length());
+		Assert:areEqualString('Undo', menus:get(index: 1):children:get(index: 0):label);
+		Assert:areEqualString('Redo', menus:get(index: 1):children:get(index: 1):label);
+		Assert:areEqualString('Cut', menus:get(index: 1):children:get(index: 3):label);
+		Assert:areEqualString('Copy', menus:get(index: 1):children:get(index: 4):label);
+		Assert:areEqualString('Paste', menus:get(index: 1):children:get(index: 5):label);
 		Assert:areEqualInt(2, menus:get(index: 2):children:length());
 		local MenuEntry is themeSub: menus:get(index: 2):children:get(index: 0);
 		Assert:areEqualString('Theme', themeSub:label);
@@ -519,5 +546,65 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(0, clipDiffs);
 		pxClip:dispose();
 		pxFull:dispose();
+	}
+
+	Function is testMultiSelectRotateAndUndoRedo(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+
+		local Int is r1: doc:addShape(kind: ShapeKind:RECTANGLE, x: 50, y: 50, w: 40, h: 40);
+		local Int is r2: doc:addShape(kind: ShapeKind:RECTANGLE, x: 150, y: 100, w: 60, h: 40);
+
+		# Select r1, then shift-click r2 for multi-selection
+		coord:canvas():onPointerDown(docX: 70, docY: 70);
+		coord:canvas():onPointerUp(docX: 70, docY: 70);
+		Assert:isTrue(coord:canvas():isShapeSelected(shapeId: r1));
+		Assert:isFalse(coord:canvas():isShapeSelected(shapeId: r2));
+
+		coord:canvas():onPointerDown(docX: 180, docY: 120, shift: true);
+		coord:canvas():onPointerUp(docX: 180, docY: 120);
+		Assert:isTrue(coord:canvas():isShapeSelected(shapeId: r1));
+		Assert:isTrue(coord:canvas():isShapeSelected(shapeId: r2));
+		local Array of Int is sb: coord:canvas():selectedBounds();
+		Assert:areEqualInt(4, sb:length());
+		Assert:areEqualInt(50, sb:get(index: 0));
+		Assert:areEqualInt(50, sb:get(index: 1));
+		Assert:areEqualInt(160, sb:get(index: 2));
+		Assert:areEqualInt(90, sb:get(index: 3));
+
+		# Dragging moves both selected shapes
+		coord:canvas():onPointerDown(docX: 70, docY: 70);
+		coord:canvas():onPointerMove(docX: 90, docY: 80);
+		coord:canvas():onPointerUp(docX: 90, docY: 80);
+		Assert:areEqualInt(70, doc:findShapeById(shapeId: r1):x);
+		Assert:areEqualInt(170, doc:findShapeById(shapeId: r2):x);
+
+		# Undo restores previous positions; redo re-applies move
+		coord:canvas():undo();
+		Assert:areEqualInt(50, coord:canvas():currentDoc():findShapeById(shapeId: r1):x);
+		Assert:areEqualInt(150, coord:canvas():currentDoc():findShapeById(shapeId: r2):x);
+		coord:canvas():redo();
+		Assert:areEqualInt(70, coord:canvas():currentDoc():findShapeById(shapeId: r1):x);
+		Assert:areEqualInt(170, coord:canvas():currentDoc():findShapeById(shapeId: r2):x);
+
+		# Click already-selected shape without dragging to toggle rotate mode
+		coord:canvas():onPointerDown(docX: 90, docY: 80);
+		coord:canvas():onPointerUp(docX: 90, docY: 80);
+		Assert:isTrue(coord:canvas():isShapeSelected(shapeId: r1));
+		Assert:isFalse(coord:canvas():isRotateMode());
+		coord:canvas():onPointerDown(docX: 90, docY: 80);
+		coord:canvas():onPointerUp(docX: 90, docY: 80);
+		Assert:isTrue(coord:canvas():isRotateMode());
+
+		# Drag SE corner (110, 100) around center (90, 80) to SW (70, 100) -> ~90 deg rotation
+		coord:canvas():onPointerDown(docX: 110, docY: 100);
+		coord:canvas():onPointerMove(docX: 70, docY: 100);
+		coord:canvas():onPointerUp(docX: 70, docY: 100);
+		local DrawShape is rotated: coord:canvas():currentDoc():findShapeById(shapeId: r1);
+		Assert:areEqualInt(4, rotated:nodes:length());
+		coord:canvas():undo();
+		Assert:areEqualInt(0, coord:canvas():currentDoc():findShapeById(shapeId: r1):nodes:length());
 	}
 }

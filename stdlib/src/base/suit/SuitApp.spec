@@ -14,7 +14,7 @@ Class is SuitApp{
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
-		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer]],
 		['base', 'suit', [
 			SuitWindow, SuitSecondaryWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
 			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, MouseButton, Theme, SuitView,
@@ -253,6 +253,7 @@ Class is SuitApp{
 			height: height,
 			decorated: decorated,
 			transparent: transparent,
+			iconAsset: iconAsset,
 			rootNode: root,
 			activeTheme: activeTheme,
 			hasTheme: hasTheme,
@@ -292,6 +293,7 @@ Class is SuitApp{
 	## Registers a non-blocking secondary [ISuitDialog] to be polled and ticked on the main thread.
 	Function is addDialog(ISuitDialog is dlg){
 		if { hasTheme } then { dlg:applyTheme(theme: activeTheme); }
+		if { !iconAsset:isEmpty() } then { dlg:setIconAsset(asset: iconAsset); }
 		dialogs:add(item: dlg);
 	}
 
@@ -491,15 +493,7 @@ Class is SuitApp{
 		if { minWidth > 0 || minHeight > 0 } then {
 			win:setMinSize(minW: minWidth, minH: minHeight);
 		}
-		if { !iconAsset:isEmpty() } then {
-			local Float is ws: win:scaleFactor();
-			local Int is iconPx: (32.0 * ws) as Int;
-			if { iconPx < 32 } then { iconPx: 32; }
-			local SvgBitmap is iconBmp: SvgRenderer:shared:rasterizeAsset(asset: iconAsset, widthPx: iconPx, heightPx: iconPx);
-			if { iconBmp:argbAddr != 0 } then {
-				win:setIcon(pixelsAddr: iconBmp:argbAddr, width: iconBmp:width, height: iconBmp:height);
-			}
-		}
+		win:setIconAsset(asset: iconAsset);
 	}
 
 	local Function is pumpEventsAndDialogs(SuitWindow is win, Int is nowMs){

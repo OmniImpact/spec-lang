@@ -210,19 +210,22 @@ Class is PropertiesView{
 			flexFlags: Array([false, true]),
 			children: Array([
 				Label(text: label),
-				DropTarget(
-					onDrop: onDrop,
-					tooltip: tooltip,
-					onClick: onArm,
-					armed: armed,
-					child: Panel(
-						paddingPt: 4.0,
-						child: Row(
-							gapPt: 6.0,
-							children: Array([
-								ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
-								Label(text: 'Drop or click', muted: true)
-							])
+				Panel(
+					paddingPt: 0.0,
+					child: DropTarget(
+						onDrop: onDrop,
+						tooltip: tooltip,
+						onClick: onArm,
+						armed: armed,
+						child: Padding(
+							all: 4.0,
+							child: Row(
+								gapPt: 6.0,
+								children: Array([
+									ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
+									Label(text: 'Drop or click', muted: true)
+								])
+							)
 						)
 					)
 				)

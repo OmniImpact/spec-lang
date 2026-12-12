@@ -20,6 +20,8 @@ Class is DrawDoc{
 	Array of DrawLayer is layers: Array();
 	Int is activeLayerIndex: 0;
 	Int is nextShapeId: 1;
+	Array of String is undoStack: Array();
+	Array of String is redoStack: Array();
 
 	## Initializes a [DrawDoc] with optional [title], [filePath], [width], [height], [unit], [backgroundColor], and [dirty] state.
 	replace Function is init(

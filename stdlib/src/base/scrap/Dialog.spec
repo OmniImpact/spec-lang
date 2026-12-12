@@ -9,6 +9,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', [ISuitDialog, IThemeable, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', [FocusNav, Theme]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
 		['base', 'scrap', [Button, DialogButton, Tooltip]]
@@ -37,6 +38,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 	local Int is lastW: 0;
 	local Int is lastH: 0;
 	local Int is lastAppliedCursor: -1;
+	local SvgAsset is iconAsset: ();
 
 	## Initializes a new [Dialog] instance with [title], [open].
 	replace Function is init(
@@ -110,6 +112,13 @@ Class of ISuitDialog, IThemeable is Dialog{
 	}
 
 	## Marks the dialog content layout and canvas dirty so it re-measures and repaints on the next poll.
+	## Assigns the application SVG icon [asset] to this dialog window.
+	replace Function is setIconAsset(SvgAsset is asset){
+		iconAsset: asset;
+		if { isShown } then { win:setIconAsset(asset: asset); }
+	}
+
+	## Marks the dialog layout as needing remeasurement and repaint.
 	Function is markLayoutDirty(){
 		layoutDirty: true;
 		isDirty: true;
@@ -187,6 +196,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 			open:emit(value: false);
 			return;
 		}
+		win:setIconAsset(asset: iconAsset);
 		local Float is winSc: win:scaleFactor();
 		if { winSc > 0.0 } then {
 			scale: Scale(factor: winSc);

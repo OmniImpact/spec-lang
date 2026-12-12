@@ -394,6 +394,7 @@ static void (*_libdecor_frame_set_visibility)(struct libdecor_frame*, bool) = NU
 static void (*_libdecor_frame_map)(struct libdecor_frame*) = NULL;
 static void (*_libdecor_frame_commit)(struct libdecor_frame*, struct libdecor_state*, struct libdecor_configuration*) = NULL;
 static void (*_libdecor_frame_move)(struct libdecor_frame*, struct wl_seat*, uint32_t) = NULL;
+static void* (*_libdecor_frame_get_xdg_toplevel)(struct libdecor_frame*) = NULL;
 static int (*_libdecor_dispatch)(struct libdecor*, int) = NULL;
 static struct libdecor_state* (*_libdecor_state_new)(int, int) = NULL;
 static void (*_libdecor_state_free)(struct libdecor_state*) = NULL;
@@ -491,6 +492,7 @@ static bool _spec_win_init_libdecor(void) {
     _libdecor_frame_map = dlsym(_spec_decor_so, "libdecor_frame_map");
     _libdecor_frame_commit = dlsym(_spec_decor_so, "libdecor_frame_commit");
     _libdecor_frame_move = dlsym(_spec_decor_so, "libdecor_frame_move");
+    _libdecor_frame_get_xdg_toplevel = dlsym(_spec_decor_so, "libdecor_frame_get_xdg_toplevel");
     _libdecor_dispatch = dlsym(_spec_decor_so, "libdecor_dispatch");
     _libdecor_state_new = dlsym(_spec_decor_so, "libdecor_state_new");
     _libdecor_state_free = dlsym(_spec_decor_so, "libdecor_state_free");
@@ -2547,7 +2549,11 @@ long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) {
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) {
     SpecWaylandWindow* w = _spec_get_window(handle);
     if (!w || !pixels_addr || width <= 0 || height <= 0) return 0;
-    if (!w->icon_mgr || !w->xdg_toplevel || !w->shm || !_wl_shm_pool_iface || !_wl_buffer_iface) return 0;
+    void* toplevel = w->xdg_toplevel;
+    if (!toplevel && w->frame && _libdecor_frame_get_xdg_toplevel) {
+        toplevel = _libdecor_frame_get_xdg_toplevel(w->frame);
+    }
+    if (!w->icon_mgr || !toplevel || !w->shm || !_wl_shm_pool_iface || !_wl_buffer_iface) return 0;
     int iw = (int)width;
     int ih = (int)height;
     int stride = iw * 4;
@@ -2578,7 +2584,7 @@ long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long
         (const struct wl_interface*)&_spec_xdg_icon_iface_def, 1, 0, NULL);
     if (icon) {
         _wl_proxy_marshal_flags((struct wl_proxy*)icon, 2 /* ADD_BUFFER */, NULL, 1, 0, wl_buf, 1);
-        _wl_proxy_marshal_flags((struct wl_proxy*)w->icon_mgr, 2 /* SET_ICON */, NULL, 1, 0, w->xdg_toplevel, icon);
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->icon_mgr, 2 /* SET_ICON */, NULL, 1, 0, toplevel, icon);
         _wl_proxy_marshal_flags((struct wl_proxy*)icon, 0 /* DESTROY */, NULL, 1, 1);
         _wl_display_flush(w->display);
         return 1;
