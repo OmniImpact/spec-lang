@@ -72,6 +72,8 @@ Class of SpecUnitTest is TestSpecEdit{
 
 	Function is testFileTreeMatchesOnlyOnOpen(){
 		local EditorCoordinator is coord: ();
+		coord:settingsVm:model:defaultShowFileTree: false;
+		coord:fileTreeEnabled:emit(value: false);
 		local SpyTreeHost is spy: ();
 		coord:bindHost(host: spy);
 		coord:newDocument();

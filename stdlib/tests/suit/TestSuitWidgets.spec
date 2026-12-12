@@ -642,7 +642,7 @@ Class of SpecUnitTest is TestSuitWidgetsOverlays{
 
 	Function is testMenuBarWithSubmenus(){
 		local String is picked: '';
-		local MenuBar is mb: (menus: Array([
+		local MenuBar is mb: (useOsMenuBar: false, menus: Array([
 			MenuEntry(label: 'View', children: Array([
 				MenuEntry(label: 'Theme', children: Array([
 					MenuEntry(label: 'Light', checked: true, onSelect: local Function(){ picked: 'Light'; }),
@@ -993,7 +993,7 @@ Class of SpecUnitTest is TestSuitWidgetsOverlays{
 		local DrawContext is ctx: (canvas: canvas);
 
 		# 2. MenuBar open/close animation
-		local MenuBar is mb: (menus: Array([
+		local MenuBar is mb: (useOsMenuBar: false, menus: Array([
 			MenuEntry(label: 'File', children: Array([
 				MenuEntry(label: 'Sub', children: Array([MenuEntry(label: 'Leaf')]))
 			]))
@@ -1015,7 +1015,7 @@ Class of SpecUnitTest is TestSuitWidgetsOverlays{
 		local MenuBar is colMb: (menus: Array([
 			MenuEntry(label: 'File', children: Array([MenuEntry(label: 'New'), MenuEntry(label: 'Open')])),
 			MenuEntry(label: 'Edit', children: Array([MenuEntry(label: 'Undo')]))
-		]), useOsMenuBar: true, drawChrome: true);
+		]), useOsMenuBar: false, drawChrome: true);
 		local Panel is bodyPanel: (child: Label(text: 'Body'));
 		colHost:addChildFlex(child: colMb, expand: false);
 		colHost:addChildFlex(child: bodyPanel, expand: true);

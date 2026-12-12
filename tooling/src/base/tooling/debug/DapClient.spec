@@ -28,11 +28,23 @@ Class is DapClient{
 	## Returns the default native DAP adapter binary for the host OS (`gdb` on Linux, `lldb-dap` on macOS/Windows).
 	Function of String is defaultAdapterCommand(){
 		local String is os: Process:osName();
-		return match(when: [
-			{ os == 'macos' }: { 'lldb-dap' },
-			{ os == 'windows' }: { 'lldb-dap' },
-			else: { 'gdb' }
-		]);
+		if { os == 'macos' } then {
+			local Array of String is macPaths: Array([
+				'/Library/Developer/CommandLineTools/usr/bin/lldb-dap',
+				'/Applications/Xcode.app/Contents/Developer/usr/bin/lldb-dap',
+				'/opt/homebrew/opt/llvm/bin/lldb-dap',
+				'/usr/local/opt/llvm/bin/lldb-dap'
+			]);
+			local Int is i: 0;
+			while { i < macPaths:length() } {
+				local String is p: macPaths:get(index: i);
+				if { File:fileExists(path: p) } then { return p; }
+				i: i + 1;
+			}
+			return 'lldb-dap';
+		}
+		if { os == 'windows' } then { return 'lldb-dap'; }
+		return 'gdb';
 	}
 
 	## Returns the default CLI arguments for [adapterCmd] (`-i dap --quiet` for `gdb`, empty for `lldb-dap`).
@@ -142,7 +154,7 @@ Class is DapClient{
 		launchedProgram: program;
 		local String is stopFlag: if({ stopAtEntry }, { 'true' }, { 'false' });
 		local String is cwdPart: if({ cwd != '' }, { ",\"cwd\":{{jsonEscape(s: cwd)}}" }, { '' });
-		local String is argsJson: "{\"program\":{{jsonEscape(s: program)}},\"args\":{{buildStringArrayJson(items: args)}},\"stopAtBeginningOfMainSubprogram\":{{stopFlag}}{{cwdPart}}}";
+		local String is argsJson: "{\"program\":{{jsonEscape(s: program)}},\"args\":{{buildStringArrayJson(items: args)}},\"stopAtBeginningOfMainSubprogram\":{{stopFlag}},\"stopOnEntry\":{{stopFlag}}{{cwdPart}}}";
 		return sendRequestAsync(command: 'launch', argsJson: argsJson) > 0;
 	}
 
@@ -282,12 +294,18 @@ Class is DapClient{
 		local Map of Any is resp: sendRequest(command: 'threads', argsJson: '{}');
 		local Map of Any is body: json:getObject(obj: resp, key: 'body');
 		local Array is arr: json:getArray(obj: body, key: 'threads');
+		local Boolean is sawStoppedTid: false;
 		times arr:length() { (Int is i)
 			local Map of Any is t: json:getObjectAt(arr: arr, index: i);
+			local Int is tid: json:getInt(obj: t, key: 'id', default: 0);
+			if { tid == lastThreadId } then { sawStoppedTid: true; }
 			out:add(item: DapThread(
-				id: json:getInt(obj: t, key: 'id', default: 0),
+				id: tid,
 				name: json:getString(obj: t, key: 'name')
 			));
+		}
+		if { lastThreadId > 0 && !sawStoppedTid } then {
+			out:add(item: DapThread(id: lastThreadId, name: "Thread {{lastThreadId}}"));
 		}
 		return out;
 	}

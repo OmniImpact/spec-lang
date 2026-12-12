@@ -12,7 +12,7 @@ Class is SpecDbg{
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'debug', [DapClient, DapStopEvent]],
 		['specdbg', 'coordinator', DbgSessionCoordinator],
-		['specdbg', 'util', [DbgFormat, DbgStrings]],
+		['specdbg', 'util', DbgFormat],
 		['specdbg', 'view', DbgOutputView]
 	];
 
@@ -30,7 +30,7 @@ Class is SpecDbg{
 			targetArgs:add(item: pos:get(index: pi));
 		}
 
-		local String is gdbPath: cli:getString(name: 'gdb', default: DbgStrings:DEFAULT_GDB);
+		local String is gdbPath: cli:getString(name: 'gdb');
 		local Boolean is jsonMode: cli:getBool(name: 'json');
 		local Array of String is rawTraces: cli:getList(name: 'trace');
 		local Array of String is traceFns: cli:getList(name: 'trace-fn');

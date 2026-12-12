@@ -1186,6 +1186,24 @@ static long long _spec_mac_pick_font_path(const char* const* candidates, int cou
 }
 
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
+    if (mono < 0) {
+        long long cp = bold;
+        if (cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF)) {
+            static const char* emoji_cands[] = {
+                "/System/Library/Fonts/Apple Color Emoji.ttc",
+                "/System/Library/Fonts/Apple Symbols.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
+            };
+            return _spec_mac_pick_font_path(emoji_cands, 3, out_buf, out_cap);
+        }
+        static const char* fb_cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/System/Library/Fonts/Apple Symbols.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/SFNS.ttf"
+        };
+        return _spec_mac_pick_font_path(fb_cands, 4, out_buf, out_cap);
+    }
     if (mono != 0) {
         if (bold != 0 && italic != 0) {
             static const char* cands[] = {
@@ -1910,6 +1928,24 @@ static long long _spec_mac_pick_font_path(const char* const* candidates, int cou
 }
 
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
+    if (mono < 0) {
+        long long cp = bold;
+        if (cp >= 0x1F000 || (cp >= 0x2600 && cp <= 0x27BF)) {
+            static const char* emoji_cands[] = {
+                "/System/Library/Fonts/Apple Color Emoji.ttc",
+                "/System/Library/Fonts/Apple Symbols.ttf",
+                "/System/Library/Fonts/Supplemental/Arial Unicode.ttf"
+            };
+            return _spec_mac_pick_font_path(emoji_cands, 3, out_buf, out_cap);
+        }
+        static const char* fb_cands[] = {
+            "/System/Library/Fonts/Supplemental/Arial Unicode.ttf",
+            "/System/Library/Fonts/Apple Symbols.ttf",
+            "/System/Library/Fonts/Supplemental/Arial.ttf",
+            "/System/Library/Fonts/SFNS.ttf"
+        };
+        return _spec_mac_pick_font_path(fb_cands, 4, out_buf, out_cap);
+    }
     if (mono != 0) {
         if (bold != 0 && italic != 0) {
             static const char* cands[] = {

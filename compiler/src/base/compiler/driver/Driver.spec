@@ -393,6 +393,9 @@ Class is Driver{
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
 		}
+		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
+			Process:execute(command: 'dsymutil', args: Array([outputPath]));
+		}
 		shardObjPaths:each(action: local Function(String is op){
 			fileRemove(path: op);
 		});
@@ -418,6 +421,9 @@ Class is Driver{
 			extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
 		);
 		local Int is llStat: Process:execute(command: 'clang', args: llArgs);
+		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
+			Process:execute(command: 'dsymutil', args: Array([outputPath]));
+		}
 		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 		return llStat;
 	}

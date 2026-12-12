@@ -63,7 +63,7 @@ Class of SpecUnitTest is TestFileWatcher{
 
 		Assert:isTrue(watcher:start());
 		Assert:isTrue(watcher:isRunning());
-		Assert:isTrue(watcher:activeBackend == FileWatchBackend:LINUX);
+		Assert:isTrue(watcher:activeBackend != FileWatchBackend:FALLBACK);
 
 		# Burst: create + immediate append should coalesce into a single CREATED event
 		File:fileWriteResult(path: target, content: 'v1'):isOk();
@@ -77,7 +77,7 @@ Class of SpecUnitTest is TestFileWatcher{
 		local FileWatchEvent is ev0: events:get(index: 0, default: FileWatchEvent());
 		Assert:areEqualString(target, ev0:path);
 		Assert:isTrue(ev0:kind == FileChangeKind:CREATED);
-		Assert:isTrue(ev0:backend == FileWatchBackend:LINUX);
+		Assert:isTrue(ev0:backend != FileWatchBackend:FALLBACK);
 		Assert:isTrue(ev0:info:exists);
 		Assert:areEqualInt(5, ev0:info:size);
 		Assert:isTrue(ev0:timestampNs > 0);
