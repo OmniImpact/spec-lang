@@ -7,6 +7,7 @@ Class is PropertiesView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', IntEmitter],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
 		['base', 'stitch', [DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
 		['specdraw', 'util', SpecDrawStrings],
@@ -77,26 +78,46 @@ Class is PropertiesView{
 											)
 										])
 									),
+									buildColorDropRow(
+										label: SpecDrawStrings:PROP_BACKGROUND,
+										color: coord:pageBackgroundColor(),
+										onDrop: coord:dropPageBackgroundColor,
+										tooltip: 'Drop a palette swatch to set page background'
+									)
+								])
+							),
+							Column(
+								gapPt: 8.0,
+								visible: coord:isShapeVisible(),
+								children: Array([
+									Label(text: SpecDrawStrings:PROP_SHAPE_HEADER, bold: true),
 									Row(
-										gapPt: 8.0,
+										gapPt: 6.0,
 										flexFlags: Array([false, true]),
 										children: Array([
-											Label(text: SpecDrawStrings:PROP_BACKGROUND),
-											DropTarget(
-												onDrop: coord:dropPageBackgroundColor,
-												tooltip: 'Drop a palette swatch to set page background',
-												child: Panel(
-													paddingPt: 4.0,
-													child: Row(
-														gapPt: 6.0,
-														children: Array([
-															ColorSwatchNode(color: coord:pageBackgroundColor(), widthPx: 28, heightPx: 18),
-															Label(text: 'Drop swatch', muted: true)
-														])
-													)
-												)
+											Label(text: SpecDrawStrings:PROP_BORDER_WIDTH),
+											NumberInput(
+												value: coord:shapeBorderWidth(),
+												minVal: 0.0,
+												maxVal: 64.0,
+												step: 1.0,
+												decimals: 0,
+												minWidthPt: 90.0,
+												onChange: coord:setShapeBorderWidth
 											)
 										])
+									),
+									buildColorDropRow(
+										label: SpecDrawStrings:PROP_BORDER_COLOR,
+										color: coord:shapeBorderColor(),
+										onDrop: coord:dropShapeBorderColor,
+										tooltip: 'Drop a palette swatch to set border color'
+									),
+									buildColorDropRow(
+										label: SpecDrawStrings:PROP_FILL_COLOR,
+										color: coord:shapeFillColor(),
+										onDrop: coord:dropShapeFillColor,
+										tooltip: 'Drop a palette swatch to set fill color'
 									)
 								])
 							)
@@ -104,6 +125,35 @@ Class is PropertiesView{
 					)
 				)
 			)
+		);
+	}
+
+	local Function of Node is buildColorDropRow(
+		String is label,
+		IntEmitter is color,
+		Function(String) is onDrop,
+		String is tooltip
+	){
+		return Row(
+			gapPt: 8.0,
+			flexFlags: Array([false, true]),
+			children: Array([
+				Label(text: label),
+				DropTarget(
+					onDrop: onDrop,
+					tooltip: tooltip,
+					child: Panel(
+						paddingPt: 4.0,
+						child: Row(
+							gapPt: 6.0,
+							children: Array([
+								ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
+								Label(text: 'Drop swatch', muted: true)
+							])
+						)
+					)
+				)
+			])
 		);
 	}
 }

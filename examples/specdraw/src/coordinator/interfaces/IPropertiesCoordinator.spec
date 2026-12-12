@@ -12,6 +12,9 @@ Interface is IPropertiesCoordinator{
 	## Whether the Page properties section is visible.
 	Function of BoolEmitter is isPageVisible();
 
+	## Whether the Shape properties section is visible.
+	Function of BoolEmitter is isShapeVisible();
+
 	## Whether the empty-properties hint is visible.
 	Function of BoolEmitter is isEmptyVisible();
 
@@ -27,6 +30,15 @@ Interface is IPropertiesCoordinator{
 	## Page background ARGB color emitter.
 	Function of IntEmitter is pageBackgroundColor();
 
+	## Selected shape border thickness emitter.
+	Function of FloatEmitter is shapeBorderWidth();
+
+	## Selected shape border ARGB color emitter.
+	Function of IntEmitter is shapeBorderColor();
+
+	## Selected shape fill ARGB color emitter.
+	Function of IntEmitter is shapeFillColor();
+
 	## Updates the active document width.
 	Function is setPageWidth(Float is width);
 
@@ -38,4 +50,13 @@ Interface is IPropertiesCoordinator{
 
 	## Applies a dropped palette color [payload] to the active document background.
 	Function is dropPageBackgroundColor(String is payload);
+
+	## Updates the selected shape's border thickness.
+	Function is setShapeBorderWidth(Float is width);
+
+	## Applies a dropped palette color [payload] to the selected shape's border.
+	Function is dropShapeBorderColor(String is payload);
+
+	## Applies a dropped palette color [payload] to the selected shape's fill.
+	Function is dropShapeFillColor(String is payload);
 }

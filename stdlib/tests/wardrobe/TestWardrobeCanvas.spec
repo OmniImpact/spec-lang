@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		['base', 'suit', [InputEvent, MouseButton]],
 		['base', 'suit', 'layout', [Constraints, Rect, Size]],
 		['base', 'wardrobe', 'canvas', [
-			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
+			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
 		]]
 	];
 
@@ -133,5 +133,28 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchUp(id: 2)));
 		Assert:areEqualInt(2, gotPinchPhase);
 		Assert:isTrue(view:onHandleEvent(ev: InputEvent:TouchUp(id: 1)));
+	}
+
+	Function is testOverlayPrimitives(){
+		Assert:areEqualInt(30, CanvasOverlayPrimitives:docToScreenX(ox: 10, x: 10, zoom: 2.0));
+		Assert:areEqualInt(45, CanvasOverlayPrimitives:docToScreenY(oy: 5, y: 20, zoom: 2.0));
+		Assert:areEqualInt(1, CanvasOverlayPrimitives:docToScreenDim(d: 1, zoom: 0.2));
+		Assert:areEqualInt(40, CanvasOverlayPrimitives:docToScreenDim(d: 20, zoom: 2.0));
+
+		local PixelCanvas is px: (width: 120, height: 120);
+		local DrawContext is ctx: (canvas: px);
+		CanvasOverlayPrimitives:paintBoundaryRect(
+			ctx: ctx, ox: 10, oy: 10, x: 5, y: 5, w: 20, h: 20, zoom: 2.0,
+			color: 0xFF3898FF, thickness: 1, fillColor: 0x443898FF
+		);
+		CanvasOverlayPrimitives:paintBoundaryEllipse(
+			ctx: ctx, ox: 10, oy: 10, x: 10, y: 10, w: 16, h: 16, zoom: 2.0,
+			color: 0xFFFF0000, thickness: 1.0, fillColor: 0
+		);
+		CanvasOverlayPrimitives:paintSelectionBox(
+			ctx: ctx, ox: 10, oy: 10, x: 5, y: 5, w: 20, h: 20, zoom: 2.0
+		);
+		# Top-left handle center at (20, 20) should have handle fill (white)
+		Assert:areEqualInt(0xFFFFFFFF, px:getPixel(x: 20, y: 20));
 	}
 }

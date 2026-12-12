@@ -7,7 +7,7 @@ Class of ICanvasOverlay is CanvasOverlay{
 
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
-		['base', 'wardrobe', 'canvas', ICanvasOverlay]
+		['base', 'wardrobe', 'canvas', [CanvasOverlayPrimitives, ICanvasOverlay]]
 	];
 
 	Boolean is visible: true;
@@ -57,27 +57,10 @@ Class of ICanvasOverlay is CanvasOverlay{
 		Int is handleFillColor: 0xFFFFFFFF,
 		Int is handleRadius: 4
 	){
-		if { w <= 0 || h <= 0 } then { return; }
-		local Float is z: if({ zoom > 0.05 }, { zoom }, { 1.0 });
-		local Int is x0: ox + (((x as Float) * z) + 0.5) as Int;
-		local Int is y0: oy + (((y as Float) * z) + 0.5) as Int;
-		local Int is sw: (((w as Float) * z) + 0.5) as Int;
-		local Int is sh: (((h as Float) * z) + 0.5) as Int;
-		if { sw < 1 } then { sw: 1; }
-		if { sh < 1 } then { sh: 1; }
-		local Int is x2: x0 + sw;
-		local Int is y2: y0 + sh;
-		local Int is xm: x0 + sw / 2;
-		local Int is ym: y0 + sh / 2;
-		ctx:strokeRect(x: x0, y: y0, w: sw, h: sh, color: accentColor, thickness: 1);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x0, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: xm, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x2, hy: y0, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x2, hy: ym, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x2, hy: y2, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: xm, hy: y2, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x0, hy: y2, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
-		CanvasOverlay:paintHandle(ctx: ctx, hx: x0, hy: ym, accentColor: accentColor, fillColor: handleFillColor, radius: handleRadius);
+		CanvasOverlayPrimitives:paintSelectionBox(
+			ctx: ctx, ox: ox, oy: oy, x: x, y: y, w: w, h: h, zoom: zoom,
+			accentColor: accentColor, handleFillColor: handleFillColor, handleRadius: handleRadius
+		);
 	}
 
 	## Draws a single square resize handle centered at ([hx], [hy]).
@@ -88,8 +71,8 @@ Class of ICanvasOverlay is CanvasOverlay{
 		Int is fillColor: 0xFFFFFFFF,
 		Int is radius: 4
 	){
-		local Int is size: radius * 2 + 1;
-		ctx:fillRect(x: hx - radius, y: hy - radius, w: size, h: size, color: fillColor);
-		ctx:strokeRect(x: hx - radius, y: hy - radius, w: size, h: size, color: accentColor, thickness: 1);
+		CanvasOverlayPrimitives:paintHandle(
+			ctx: ctx, hx: hx, hy: hy, accentColor: accentColor, fillColor: fillColor, radius: radius
+		);
 	}
 }

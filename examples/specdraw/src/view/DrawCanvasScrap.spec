@@ -10,7 +10,7 @@ Class of CanvasView is DrawCanvasScrap{
 		['base', 'fabric', DrawContext],
 		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'wardrobe', 'canvas', [
-			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
+			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView, ICanvasLayer, ICanvasOverlay
 		]],
 		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, ShapeKind]],
 		['specdraw', 'util', SpecDrawConsts],
@@ -151,27 +151,23 @@ Class of CanvasView is DrawCanvasScrap{
 		if { coord:hasDraftShape() } then {
 			local DrawShape is draft: coord:draftShape();
 			if { draft:w > 0 && draft:h > 0 } then {
-				local Int is dx: ox + (((draft:x as Float) * zoom) + 0.5) as Int;
-				local Int is dy: oy + (((draft:y as Float) * zoom) + 0.5) as Int;
-				local Int is dw: (((draft:w as Float) * zoom) + 0.5) as Int;
-				local Int is dh: (((draft:h as Float) * zoom) + 0.5) as Int;
-				if { dw < 1 } then { dw: 1; }
-				if { dh < 1 } then { dh: 1; }
 				if { draft:kind == ShapeKind:RECTANGLE } then {
-					ctx:fillRect(x: dx, y: dy, w: dw, h: dh, color: SpecDrawConsts:COLOR_DRAFT_FILL);
-					ctx:strokeRect(x: dx, y: dy, w: dw, h: dh, color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1);
+					CanvasOverlayPrimitives:paintBoundaryRect(
+						ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
+						color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+					);
 				} else {
-					local Int is rx: dw / 2;
-					local Int is ry: dh / 2;
-					ctx:fillEllipse(cx: dx + rx, cy: dy + ry, rx: rx, ry: ry, color: SpecDrawConsts:COLOR_DRAFT_FILL);
-					ctx:strokeEllipse(cx: dx + rx, cy: dy + ry, rx: rx, ry: ry, color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0);
+					CanvasOverlayPrimitives:paintBoundaryEllipse(
+						ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
+						color: SpecDrawConsts:COLOR_DRAFT_STROKE, thickness: 1.0, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
+					);
 				}
 			}
 		}
 
 		local DrawShape is s: doc:findShapeById(shapeId: coord:selectedShapeId());
 		if { s:id <= 0 } then { return; }
-		CanvasOverlay:paintSelectionBox(
+		CanvasOverlayPrimitives:paintSelectionBox(
 			ctx: ctx, ox: ox, oy: oy, x: s:x, y: s:y, w: s:w, h: s:h, zoom: zoom,
 			accentColor: SpecDrawConsts:COLOR_OVERLAY_ACCENT,
 			handleFillColor: SpecDrawConsts:COLOR_HANDLE_FILL,

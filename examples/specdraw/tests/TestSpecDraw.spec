@@ -9,6 +9,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
+		['base', 'wardrobe', TreeNode],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, ShapeKind]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
@@ -319,5 +320,40 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isFalse(lowItem:checked);
 		Assert:isFalse(medItem:checked);
 		Assert:isTrue(highItem:checked);
+	}
+
+	Function is testShapePropertiesAndLayersTree(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is s1: doc:addShape(kind: ShapeKind:RECTANGLE, x: 10, y: 10, w: 40, h: 30);
+		local Int is s2: doc:addShape(kind: ShapeKind:CIRCLE, x: 70, y: 20, w: 30, h: 30);
+
+		# Layers tree reflects layers and shapes
+		local Array of TreeNode is roots: coord:layers():layerTreeRoots();
+		Assert:areEqualInt(1, roots:length());
+		local TreeNode is layerNode: roots:get(index: 0);
+		Assert:areEqualInt(2, layerNode:children:length());
+		Assert:areEqualString("shape:{{s1}}", layerNode:children:get(index: 0):id);
+		Assert:areEqualString("Rectangle #{{s1}}", layerNode:children:get(index: 0):label);
+		Assert:areEqualString("shape:{{s2}}", layerNode:children:get(index: 1):id);
+		Assert:areEqualString("Circle #{{s2}}", layerNode:children:get(index: 1):label);
+
+		# Selecting a shape in the tree selects it on canvas and shows Shape properties
+		coord:layers():selectTreeNode(id: "shape:{{s2}}");
+		Assert:areEqualInt(s2, coord:canvas():selectedShapeId());
+		Assert:areEqualString("shape:{{s2}}", coord:layers():selectedTreeNodeId());
+		Assert:isTrue(coord:properties():isShapeVisible():current());
+		Assert:isFalse(coord:properties():isPageVisible():current());
+
+		# Updating border thickness, border color, and fill color updates the selected shape
+		coord:properties():setShapeBorderWidth(width: 6.0);
+		coord:properties():dropShapeBorderColor(payload: ColorPalette:encodePayload(argb: 0xFFFF0000));
+		coord:properties():dropShapeFillColor(payload: ColorPalette:encodePayload(argb: 0xFF00FF00));
+		local DrawShape is updated: doc:findShapeById(shapeId: s2);
+		Assert:areEqualInt(6, updated:strokeWidth);
+		Assert:areEqualInt(0xFFFF0000, updated:strokeColor);
+		Assert:areEqualInt(0xFF00FF00, updated:fillColor);
 	}
 }

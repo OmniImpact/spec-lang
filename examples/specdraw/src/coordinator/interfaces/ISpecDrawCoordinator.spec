@@ -11,7 +11,7 @@ Interface is ISpecDrawCoordinator{
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', MenuEntry],
 		['specdraw', 'coordinator', 'interfaces', [
-			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator,
+			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, ILayersCoordinator,
 			IPaletteCoordinator, IPropertiesCoordinator, IToolboxCoordinator, IWelcomeCoordinator
 		]]
 	];
@@ -90,6 +90,9 @@ Interface is ISpecDrawCoordinator{
 
 	## Returns the Canvas coordinator.
 	Function of ICanvasCoordinator is canvas();
+
+	## Returns the Layers coordinator.
+	Function of ILayersCoordinator is layers();
 
 	## Returns the Properties coordinator.
 	Function of IPropertiesCoordinator is properties();

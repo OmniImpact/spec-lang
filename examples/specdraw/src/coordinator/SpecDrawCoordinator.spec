@@ -2,7 +2,10 @@
 #! Root CIMV coordinator for SpecDraw.
 
 ## Coordinates open documents, tabs, tools, canvas overlay, recent files, menus, and dialogs.
-Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator, IPropertiesCoordinator, IPaletteCoordinator is SpecDrawCoordinator{
+Class of
+	ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator,
+	ILayersCoordinator, IPropertiesCoordinator, IPaletteCoordinator
+is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
@@ -11,11 +14,12 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, DrawTool, ShapeKind]],
+		['base', 'wardrobe', TreeNode],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawLayer, DrawShape, DrawTool, ShapeKind]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
-			IAboutCoordinator, ICanvasCoordinator, IDrawFileStore, IFileDialogCoordinator,
+			IAboutCoordinator, ICanvasCoordinator, IDrawFileStore, IFileDialogCoordinator, ILayersCoordinator,
 			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISpecDrawCoordinator,
 			IToolboxCoordinator, IWelcomeCoordinator
 		]]
@@ -55,11 +59,16 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 
 	local Boolean is pagePropSelected: false;
 	local BoolEmitter is pagePropVisibleEm: (initial: false);
+	local BoolEmitter is shapePropVisibleEm: (initial: false);
 	local BoolEmitter is propEmptyVisibleEm: (initial: true);
 	local FloatEmitter is pageWidthEm: (initial: 800.0);
 	local FloatEmitter is pageHeightEm: (initial: 600.0);
 	local IntEmitter is pageUnitIdxEm: (initial: 0);
 	local IntEmitter is pageBgColorEm: (initial: 0xFFFFFFFF);
+	local FloatEmitter is shapeBorderWidthEm: (initial: 2.0);
+	local IntEmitter is shapeBorderColorEm: (initial: 0xFF1B3A70);
+	local IntEmitter is shapeFillColorEm: (initial: 0xFF4C8BF5);
+	local IntEmitter is layersRevEm: (initial: 0);
 
 	local IntEmitter is paletteIdxEm: (initial: 0);
 	local Array of Int is basicPaletteColors: ColorPalette:basicColors();
@@ -116,6 +125,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	replace Function of IFileDialogCoordinator is fileDialog(){ return fileDlg; }
 	replace Function of IToolboxCoordinator is toolbox(){ return :; }
 	replace Function of ICanvasCoordinator is canvas(){ return :; }
+	replace Function of ILayersCoordinator is layers(){ return :; }
 	replace Function of IPropertiesCoordinator is properties(){ return :; }
 	replace Function of IPaletteCoordinator is palette(){ return :; }
 
@@ -194,11 +204,15 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 
 	## IPropertiesCoordinator.
 	replace Function of BoolEmitter is isPageVisible(){ return pagePropVisibleEm; }
+	replace Function of BoolEmitter is isShapeVisible(){ return shapePropVisibleEm; }
 	replace Function of BoolEmitter is isEmptyVisible(){ return propEmptyVisibleEm; }
 	replace Function of FloatEmitter is pageWidth(){ return pageWidthEm; }
 	replace Function of FloatEmitter is pageHeight(){ return pageHeightEm; }
 	replace Function of IntEmitter is pageUnitIndex(){ return pageUnitIdxEm; }
 	replace Function of IntEmitter is pageBackgroundColor(){ return pageBgColorEm; }
+	replace Function of FloatEmitter is shapeBorderWidth(){ return shapeBorderWidthEm; }
+	replace Function of IntEmitter is shapeBorderColor(){ return shapeBorderColorEm; }
+	replace Function of IntEmitter is shapeFillColor(){ return shapeFillColorEm; }
 
 	replace Function is setPageWidth(Float is width){
 		if { !hasActiveDoc() } then { return; }
@@ -242,6 +256,127 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		doc:dirty: true;
 		statusTextEm:emit(value: 'Updated page background');
 		syncDocumentEmitters();
+	}
+
+	replace Function is setShapeBorderWidth(Float is width){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local Int is nextW: (width + 0.5) as Int;
+		if { nextW < 0 } then { nextW: 0; }
+		if { nextW > 64 } then { nextW: 64; }
+		if { s:strokeWidth == nextW } then { return; }
+		s:strokeWidth: nextW;
+		doc:dirty: true;
+		statusTextEm:emit(value: "Shape #{{s:id}} border thickness: {{nextW}}");
+		syncDocumentEmitters();
+	}
+
+	replace Function is dropShapeBorderColor(String is payload){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:strokeColor);
+		s:strokeColor: col;
+		doc:dirty: true;
+		statusTextEm:emit(value: "Updated shape #{{s:id}} border color");
+		syncDocumentEmitters();
+	}
+
+	replace Function is dropShapeFillColor(String is payload){
+		if { !hasActiveDoc() || selectedId <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: selectedId);
+		if { s:id <= 0 } then { return; }
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: s:fillColor);
+		s:fillColor: col;
+		doc:dirty: true;
+		statusTextEm:emit(value: "Updated shape #{{s:id}} fill color");
+		syncDocumentEmitters();
+	}
+
+	## ILayersCoordinator.
+	replace Function of IntEmitter is layersRevision(){ return layersRevEm; }
+
+	replace Function of Array of TreeNode is layerTreeRoots(){
+		local Array of TreeNode is roots: Array();
+		if { !hasActiveDoc() } then { return roots; }
+		local DrawDoc is doc: currentDoc();
+		local Int is li: 0;
+		while { li < doc:layers:length() } {
+			local DrawLayer is layer: doc:layers:get(index: li);
+			local Array of TreeNode is shapeNodes: Array();
+			local Int is si: 0;
+			while { si < layer:shapes:length() } {
+				local DrawShape is s: layer:shapes:get(index: si);
+				local String is kindName: if({ s:kind == ShapeKind:RECTANGLE }, { 'Rectangle' }, { 'Circle' });
+				shapeNodes:add(item: TreeNode(
+					id: "shape:{{s:id}}",
+					label: "{{kindName}} #{{s:id}}"
+				));
+				si: si + 1;
+			}
+			roots:add(item: TreeNode(
+				id: "layer:{{li}}",
+				label: layer:name,
+				expandable: true,
+				expanded: true,
+				loaded: true,
+				children: shapeNodes
+			));
+			li: li + 1;
+		}
+		return roots;
+	}
+
+	replace Function of String is selectedTreeNodeId(){
+		if { !hasActiveDoc() } then { return ''; }
+		if { selectedId > 0 } then { return "shape:{{selectedId}}"; }
+		return "layer:{{currentDoc():activeLayerIndex}}";
+	}
+
+	replace Function is selectTreeNode(String is id){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		if { id:startsWith(prefix: 'shape:') } then {
+			local Int is li: 0;
+			while { li < doc:layers:length() } {
+				local DrawLayer is layer: doc:layers:get(index: li);
+				local Int is si: 0;
+				while { si < layer:shapes:length() } {
+					local DrawShape is s: layer:shapes:get(index: si);
+					if { "shape:{{s:id}}" == id } then {
+						doc:activeLayerIndex: li;
+						selectedId: s:id;
+						pagePropSelected: false;
+						syncPropertiesEmitters();
+						bumpLayersRev();
+						bumpCanvasRev();
+						statusTextEm:emit(value: "Selected #{{s:id}}");
+						return;
+					}
+					si: si + 1;
+				}
+				li: li + 1;
+			}
+			return;
+		}
+		if { id:startsWith(prefix: 'layer:') } then {
+			local Int is i: 0;
+			while { i < doc:layers:length() } {
+				if { "layer:{{i}}" == id } then {
+					doc:activeLayerIndex: i;
+					selectedId: -1;
+					syncPropertiesEmitters();
+					bumpLayersRev();
+					bumpCanvasRev();
+					return;
+				}
+				i: i + 1;
+			}
+		}
 	}
 
 	## IPaletteCoordinator.
@@ -382,6 +517,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 		if { hitIdx >= 0 } then {
 			local DrawShape is hit: doc:activeLayer():shapes:get(index: hitIdx);
 			selectedId: hit:id;
+			pagePropSelected: false;
 			dragMode: 2;
 			dragStartX: docX;
 			dragStartY: docY;
@@ -390,11 +526,15 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 			origW: hit:w;
 			origH: hit:h;
 			statusTextEm:emit(value: "Selected #{{hit:id}} ({{hit:w}}x{{hit:h}})");
+			syncPropertiesEmitters();
+			bumpLayersRev();
 			bumpCanvasRev();
 			return;
 		}
 		selectedId: -1;
 		dragMode: 0;
+		syncPropertiesEmitters();
+		bumpLayersRev();
 		bumpCanvasRev();
 	}
 
@@ -449,6 +589,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 					kind: draft:kind, x: draft:x, y: draft:y, w: draft:w, h: draft:h
 				);
 				selectedId: sid;
+				pagePropSelected: false;
 				statusTextEm:emit(value: "Created shape #{{sid}} ({{draft:w}}x{{draft:h}})");
 				syncDocumentEmitters();
 			} else {
@@ -478,6 +619,10 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 
 	local Function is bumpCanvasRev(){
 		canvasRevEm:emit(value: canvasRevEm:current() + 1);
+	}
+
+	local Function is bumpLayersRev(){
+		layersRevEm:emit(value: layersRevEm:current() + 1);
 	}
 
 	local Function of Int is hitTestHandle(DrawShape is shape, Int is px, Int is py){
@@ -686,21 +831,33 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 	}
 
 	local Function is openPageProperties(){
+		selectedId: -1;
 		pagePropSelected: true;
 		syncPropertiesEmitters();
+		bumpLayersRev();
+		bumpCanvasRev();
 		statusTextEm:emit(value: 'Page properties');
 	}
 
 	local Function is syncPropertiesEmitters(){
-		local Boolean is showPage: pagePropSelected && hasActiveDoc();
+		local Boolean is hasDoc: hasActiveDoc();
+		local DrawShape is selShape: if({ hasDoc && selectedId > 0 }, { currentDoc():findShapeById(shapeId: selectedId) }, { DrawShape() });
+		local Boolean is showShape: hasDoc && selShape:id > 0 && !pagePropSelected;
+		local Boolean is showPage: hasDoc && pagePropSelected && !showShape;
+		shapePropVisibleEm:emit(value: showShape);
 		pagePropVisibleEm:emit(value: showPage);
-		propEmptyVisibleEm:emit(value: !showPage);
-		if { hasActiveDoc() } then {
+		propEmptyVisibleEm:emit(value: !showPage && !showShape);
+		if { hasDoc } then {
 			local DrawDoc is active: currentDoc();
 			pageWidthEm:emit(value: active:width as Float);
 			pageHeightEm:emit(value: active:height as Float);
 			pageUnitIdxEm:emit(value: if({ active:unit == DocUnit:POINTS }, { 1 }, { 0 }));
 			pageBgColorEm:emit(value: active:backgroundColor);
+			if { showShape } then {
+				shapeBorderWidthEm:emit(value: selShape:strokeWidth as Float);
+				shapeBorderColorEm:emit(value: selShape:strokeColor);
+				shapeFillColorEm:emit(value: selShape:fillColor);
+			}
 		}
 	}
 
@@ -915,6 +1072,7 @@ Class of ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvas
 			activeDocInfoEm:emit(value: SpecDrawStrings:CANVAS_PLACEHOLDER_HINT);
 		}
 		syncPropertiesEmitters();
+		bumpLayersRev();
 		recalcZoomBounds(snapToFit: false);
 		bumpCanvasRev();
 	}

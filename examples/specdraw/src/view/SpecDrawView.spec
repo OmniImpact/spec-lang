@@ -10,12 +10,12 @@ Class of SuitView is SpecDrawView{
 		['base', 'signal', SignalBag],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [ISuitDialog, SuitApp, Theme]],
-		['base', 'suit', 'layout', [Center, Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
-		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, Panel, ScrollView, Slider, SuitView, TabContainer]],
+		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
+		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'view', [
-			AboutDialogView, DrawCanvasScrap, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
+			AboutDialogView, DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
 		]],
 		['specdraw', 'coordinator', 'interfaces', ISpecDrawCoordinator]
 	];
@@ -73,7 +73,11 @@ Class of SuitView is SpecDrawView{
 					flex: true,
 					child: ToolboxView():build(coord: coord:toolbox())
 				),
-				buildRegionPanel(title: SpecDrawStrings:PANEL_LAYERS)
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					child: LayersView():build(coord: coord:layers(), bag: bag)
+				)
 			])
 		);
 
@@ -179,19 +183,6 @@ Class of SuitView is SpecDrawView{
 				workspace,
 				bottomBar
 			])
-		);
-	}
-
-	local Function of GridFlexPanel is buildRegionPanel(String is title){
-		return GridFlexPanel(
-			minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
-			flex: true,
-			child: Panel(
-				paddingPt: 8.0,
-				child: Center(
-					child: Label(text: title, bold: true)
-				)
-			)
 		);
 	}
 }
