@@ -4440,12 +4440,19 @@ void spec_audio_close(long long handle) {
     memset(s, 0, sizeof(SpecAudioStream));
 }
 #elif defined(__APPLE__) && defined(__MACH__)
+#define SPEC_MAC_AQ_MAX_INFLIGHT 8
+
 typedef struct SpecAudioStream {
     bool active;
+    bool started;
+    bool closing;
     long long sample_rate;
     long long channels;
     long long format;
     AudioQueueRef aq_queue;
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int in_flight;
 } SpecAudioStream;
 
 static SpecAudioStream _spec_audio_streams[8] = {0};
@@ -4478,12 +4485,18 @@ static bool _spec_init_audiotoolbox(void) {
     _spec_AudioQueueAllocateBuffer = (spec_pfn_AudioQueueAllocateBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueAllocateBuffer");
     _spec_AudioQueueEnqueueBuffer = (spec_pfn_AudioQueueEnqueueBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueEnqueueBuffer");
     _spec_AudioQueueFreeBuffer = (spec_pfn_AudioQueueFreeBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueFreeBuffer");
-    return _spec_AudioQueueNewOutput && _spec_AudioQueueStart && _spec_AudioQueueAllocateBuffer;
+    return _spec_AudioQueueNewOutput && _spec_AudioQueueStart && _spec_AudioQueueAllocateBuffer && _spec_AudioQueueEnqueueBuffer;
 }
 
 static void _spec_audio_queue_cb(void* custom_data, AudioQueueRef queue, AudioQueueBufferRef buffer) {
-    (void)custom_data;
-    if (_spec_AudioQueueFreeBuffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+    SpecAudioStream* s = (SpecAudioStream*)custom_data;
+    if (_spec_AudioQueueFreeBuffer && buffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+    if (s) {
+        pthread_mutex_lock(&s->lock);
+        if (s->in_flight > 0) s->in_flight--;
+        pthread_cond_signal(&s->cond);
+        pthread_mutex_unlock(&s->lock);
+    }
 }
 
 long long spec_pal_audio_open(long long sample_rate, long long channels, long long format) {
@@ -4502,27 +4515,45 @@ long long spec_pal_audio_open(long long sample_rate, long long channels, long lo
         _spec_last_audio_err = "Audio error: Failed to initialize AudioToolbox";
         return -1;
     }
+    SpecAudioStream* s = &_spec_audio_streams[slot];
+    memset(s, 0, sizeof(SpecAudioStream));
+    pthread_mutex_init(&s->lock, NULL);
+    pthread_cond_init(&s->cond, NULL);
+
     AudioStreamBasicDescription desc;
     memset(&desc, 0, sizeof(desc));
     desc.mSampleRate = (Float64)sample_rate;
     desc.mFormatID = kAudioFormatLinearPCM;
-    desc.mFormatFlags = kLinearPCMFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
-    desc.mBytesPerPacket = (UInt32)(channels * 2);
-    desc.mFramesPerPacket = 1;
-    desc.mBytesPerFrame = (UInt32)(channels * 2);
-    desc.mChannelsPerFrame = (UInt32)channels;
-    desc.mBitsPerChannel = 16;
+    if (format == 2) {
+        desc.mFormatFlags = kLinearPCMFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+        desc.mBytesPerPacket = (UInt32)(channels * 4);
+        desc.mFramesPerPacket = 1;
+        desc.mBytesPerFrame = (UInt32)(channels * 4);
+        desc.mChannelsPerFrame = (UInt32)channels;
+        desc.mBitsPerChannel = 32;
+    } else {
+        desc.mFormatFlags = kLinearPCMFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
+        desc.mBytesPerPacket = (UInt32)(channels * 2);
+        desc.mFramesPerPacket = 1;
+        desc.mBytesPerFrame = (UInt32)(channels * 2);
+        desc.mChannelsPerFrame = (UInt32)channels;
+        desc.mBitsPerChannel = 16;
+    }
     AudioQueueRef queue = NULL;
-    if (_spec_AudioQueueNewOutput(&desc, _spec_audio_queue_cb, NULL, NULL, NULL, 0, &queue) != noErr) {
+    if (_spec_AudioQueueNewOutput(&desc, _spec_audio_queue_cb, s, NULL, NULL, 0, &queue) != noErr || !queue) {
+        pthread_cond_destroy(&s->cond);
+        pthread_mutex_destroy(&s->lock);
         _spec_last_audio_err = "Audio error: AudioQueueNewOutput failed";
         return -1;
     }
-    _spec_AudioQueueStart(queue, NULL);
-    _spec_audio_streams[slot].aq_queue = queue;
-    _spec_audio_streams[slot].active = true;
-    _spec_audio_streams[slot].sample_rate = sample_rate;
-    _spec_audio_streams[slot].channels = channels;
-    _spec_audio_streams[slot].format = format;
+    s->aq_queue = queue;
+    s->active = true;
+    s->started = false;
+    s->closing = false;
+    s->in_flight = 0;
+    s->sample_rate = sample_rate;
+    s->channels = channels;
+    s->format = format;
     return (long long)(slot + 1);
 }
 
@@ -4533,14 +4564,41 @@ long long spec_pal_audio_write(long long handle, long long data_addr, long long 
         return -1;
     }
     if (!data_addr || len_ll <= 0) return 0;
+    SpecAudioStream* s = &_spec_audio_streams[idx];
     const void* data_ptr = (const void*)(intptr_t)data_addr;
     size_t len = (size_t)len_ll;
-    AudioQueueRef queue = _spec_audio_streams[idx].aq_queue;
+    AudioQueueRef queue = s->aq_queue;
+
+    pthread_mutex_lock(&s->lock);
+    while (s->active && !s->closing && s->in_flight >= SPEC_MAC_AQ_MAX_INFLIGHT) {
+        pthread_cond_wait(&s->cond, &s->lock);
+    }
+    if (!s->active || s->closing) {
+        pthread_mutex_unlock(&s->lock);
+        return -1;
+    }
+    pthread_mutex_unlock(&s->lock);
+
     AudioQueueBufferRef buffer = NULL;
-    if (_spec_AudioQueueAllocateBuffer && _spec_AudioQueueAllocateBuffer(queue, (UInt32)len, &buffer) == noErr) {
+    if (_spec_AudioQueueAllocateBuffer && _spec_AudioQueueAllocateBuffer(queue, (UInt32)len, &buffer) == noErr && buffer) {
         memcpy(buffer->mAudioData, data_ptr, len);
         buffer->mAudioDataByteSize = (UInt32)len;
-        if (_spec_AudioQueueEnqueueBuffer) _spec_AudioQueueEnqueueBuffer(queue, buffer, 0, NULL);
+        pthread_mutex_lock(&s->lock);
+        s->in_flight++;
+        pthread_mutex_unlock(&s->lock);
+        if (_spec_AudioQueueEnqueueBuffer(queue, buffer, 0, NULL) != noErr) {
+            pthread_mutex_lock(&s->lock);
+            if (s->in_flight > 0) s->in_flight--;
+            pthread_mutex_unlock(&s->lock);
+            if (_spec_AudioQueueFreeBuffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+            _spec_last_audio_err = "Audio error: AudioQueueEnqueueBuffer failed";
+            return -1;
+        }
+        if (!s->started) {
+            if (_spec_AudioQueueStart(queue, NULL) == noErr) {
+                s->started = true;
+            }
+        }
         return (long long)len;
     }
     _spec_last_audio_err = "Audio error: Failed to allocate AudioToolbox buffer";
@@ -4550,16 +4608,25 @@ long long spec_pal_audio_write(long long handle, long long data_addr, long long 
 long long spec_audio_drain(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return 0;
-    if (_spec_AudioQueueStop) _spec_AudioQueueStop(_spec_audio_streams[idx].aq_queue, false);
-    if (_spec_AudioQueueStart) _spec_AudioQueueStart(_spec_audio_streams[idx].aq_queue, NULL);
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    if (_spec_AudioQueueStop && s->started) _spec_AudioQueueStop(s->aq_queue, false);
+    s->started = false;
     return 0;
 }
 
 void spec_audio_close(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return;
-    if (_spec_AudioQueueDispose) _spec_AudioQueueDispose(_spec_audio_streams[idx].aq_queue, true);
-    memset(&_spec_audio_streams[idx], 0, sizeof(SpecAudioStream));
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    pthread_mutex_lock(&s->lock);
+    s->closing = true;
+    s->active = false;
+    pthread_cond_broadcast(&s->cond);
+    pthread_mutex_unlock(&s->lock);
+    if (_spec_AudioQueueDispose && s->aq_queue) _spec_AudioQueueDispose(s->aq_queue, true);
+    pthread_cond_destroy(&s->cond);
+    pthread_mutex_destroy(&s->lock);
+    memset(s, 0, sizeof(SpecAudioStream));
 }
 #elif defined(__linux__)
 typedef struct SpecAudioStream {
@@ -5252,6 +5319,8 @@ typedef struct SpecWaylandWindow {
     bool pointer_on_surface;
     bool touch_on_surface;
     bool pinch_on_surface;
+    double pinch_dx_rem;
+    double pinch_dy_rem;
     SpecInputEvent* ev_queue;
     int ev_head;
     int ev_tail;
@@ -5628,6 +5697,20 @@ static void _spec_ptr_button(void* data, struct wl_pointer* ptr, uint32_t serial
 }
 static void _spec_flush_axis_frame(SpecWaylandWindow* w) {
     if (!w) return;
+    if (w->pinch_on_surface) {
+        w->scroll_rem_x = 0.0;
+        w->scroll_rem_y = 0.0;
+        for (uint32_t a = 0; a < 2; a++) {
+            w->axis_has_v[a] = false;
+            w->axis_pending_v[a] = 0.0;
+            w->axis_has_disc[a] = false;
+            w->axis_pending_disc[a] = 0;
+            w->axis_has_v120[a] = false;
+            w->axis_pending_v120[a] = 0;
+        }
+        w->axis_source = -1;
+        return;
+    }
     double sf = (double)_spec_effective_scale_milli(w) / 1000.0;
     if (sf <= 0.0) sf = 1.0;
     for (uint32_t a = 0; a < 2; a++) {
@@ -5793,6 +5876,8 @@ static void _spec_pinch_begin(void* data, void* pinch, uint32_t serial, uint32_t
         w->last_input_serial = serial;
         if (surface == w->surface) {
             w->pinch_on_surface = true;
+            w->pinch_dx_rem = 0.0;
+            w->pinch_dy_rem = 0.0;
             _spec_push_event(w, 12, 0, 1000, (int)fingers, 0);
         }
     }
@@ -5803,8 +5888,14 @@ static void _spec_pinch_update(void* data, void* pinch, uint32_t time, int32_t d
     if (w && w->pinch_on_surface) {
         double scale = (double)scale_f / 256.0;
         int scale_permille = (int)(scale * 1000.0 + (scale >= 0.0 ? 0.5 : -0.5));
-        int dx = _spec_scale_fixed(w, dx_f);
-        int dy = _spec_scale_fixed(w, dy_f);
+        double sf = (double)_spec_effective_scale_milli(w) / 1000.0;
+        if (sf <= 0.0) sf = 1.0;
+        double fdx = ((double)dx_f / 256.0) * sf + w->pinch_dx_rem;
+        double fdy = ((double)dy_f / 256.0) * sf + w->pinch_dy_rem;
+        int dx = (int)fdx;
+        int dy = (int)fdy;
+        w->pinch_dx_rem = fdx - (double)dx;
+        w->pinch_dy_rem = fdy - (double)dy;
         _spec_push_event(w, 12, 1, scale_permille, dx, dy);
     }
 }
@@ -5813,6 +5904,8 @@ static void _spec_pinch_end(void* data, void* pinch, uint32_t serial, uint32_t t
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (w && w->pinch_on_surface) {
         w->pinch_on_surface = false;
+        w->pinch_dx_rem = 0.0;
+        w->pinch_dy_rem = 0.0;
         _spec_push_event(w, 12, 2, 1000, cancelled, 0);
     }
 }
@@ -7391,9 +7484,40 @@ long long spec_pal_window_poll_menu_action(void) { return 0; }
 
 #elif defined(_WIN32)
 
+#include <directmanipulation.h>
+
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
 #endif
+#ifndef WM_POINTERUPDATE
+#define WM_POINTERUPDATE 0x0245
+#endif
+#ifndef WM_POINTERDOWN
+#define WM_POINTERDOWN 0x0246
+#endif
+#ifndef WM_POINTERUP
+#define WM_POINTERUP 0x0247
+#endif
+#ifndef WM_POINTERCAPTURECHANGED
+#define WM_POINTERCAPTURECHANGED 0x024C
+#endif
+#ifndef DM_POINTERHITTEST
+#define DM_POINTERHITTEST 0x0250
+#endif
+#ifndef PT_TOUCH
+#define PT_TOUCH 2
+#endif
+#ifndef PT_TOUCHPAD
+#define PT_TOUCHPAD 5
+#endif
+
+static const GUID _spec_CLSID_DirectManipulationManager = { 0x54e211b6, 0x3650, 0x4f75, { 0x83, 0x34, 0xfa, 0x35, 0x95, 0x98, 0xe1, 0xc5 } };
+static const GUID _spec_IID_IDirectManipulationManager = { 0xfbf5d3b4, 0x70c7, 0x4163, { 0x93, 0x22, 0x5a, 0x6f, 0x66, 0x0d, 0x6f, 0xbc } };
+static const GUID _spec_IID_IDirectManipulationUpdateManager = { 0xb0ae62fd, 0xbe34, 0x46e7, { 0x9c, 0xaa, 0xd3, 0x61, 0xfa, 0xcb, 0xb9, 0xcc } };
+static const GUID _spec_IID_IDirectManipulationViewport = { 0x28b85a3d, 0x60a0, 0x48bd, { 0x9b, 0xa1, 0x5c, 0xe8, 0xd9, 0xea, 0x3a, 0x6d } };
+static const GUID _spec_IID_IDirectManipulationViewportEventHandler = { 0x952121da, 0xd69f, 0x45f9, { 0xb0, 0xf9, 0xf2, 0x39, 0x44, 0x32, 0x1a, 0x6d } };
+static const GUID _spec_IID_IDirectManipulationContent = { 0xb89962cb, 0x3d89, 0x442b, { 0xbb, 0x58, 0x50, 0x98, 0xfa, 0x0f, 0x9f, 0x16 } };
+static const GUID _spec_IID_IUnknown = { 0x00000000, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
 
 #define SPEC_WIN32_MAX_WINDOWS 32
 
@@ -7434,6 +7558,8 @@ typedef struct {
     int right_click_y;
     int scroll_x;
     int scroll_y;
+    int wheel_rem_x;
+    int wheel_rem_y;
     int mods;
     uint16_t high_surrogate;
     int* key_queue;
@@ -7452,6 +7578,16 @@ typedef struct {
     int last_pix_h;
     size_t last_pix_cap;
     bool layered;
+    IDirectManipulationManager* dm_mgr;
+    IDirectManipulationUpdateManager* dm_update;
+    IDirectManipulationViewport* dm_vp;
+    void* dm_handler;
+    DWORD dm_cookie;
+    bool dm_active;
+    bool dm_pinching;
+    int dm_last_permille;
+    float dm_last_tx;
+    float dm_last_ty;
 } SpecWin32Window;
 
 static SpecWin32Window _spec_win32_windows[SPEC_WIN32_MAX_WINDOWS];
@@ -7466,6 +7602,252 @@ static SpecWin32Window* _spec_win32_get(long long handle) {
     if (handle <= 0 || handle > SPEC_WIN32_MAX_WINDOWS) return NULL;
     SpecWin32Window* w = &_spec_win32_windows[handle - 1];
     return w->active ? w : NULL;
+}
+
+typedef DWORD SpecWin32PointerInputType;
+typedef struct {
+    SpecWin32PointerInputType pointerType;
+    UINT32 pointerId;
+    UINT32 frameId;
+    UINT32 pointerFlags;
+    HANDLE sourceDevice;
+    HWND hwndTarget;
+    POINT ptPixelLocation;
+    POINT ptHimetricLocation;
+    POINT ptPixelLocationRaw;
+    POINT ptHimetricLocationRaw;
+    DWORD dwTime;
+    UINT32 historyCount;
+    INT32 InputData;
+    DWORD dwKeyStates;
+    UINT64 PerformanceCount;
+    int ButtonChangeType;
+} SpecWin32PointerInfo;
+
+typedef BOOL (WINAPI *SpecGetPointerTypeFn)(UINT32 pointerId, SpecWin32PointerInputType* pointerType);
+typedef BOOL (WINAPI *SpecGetPointerInfoFn)(UINT32 pointerId, SpecWin32PointerInfo* pointerInfo);
+typedef HRESULT (WINAPI *SpecCoInitializeExFn)(LPVOID pvReserved, DWORD dwCoInit);
+typedef HRESULT (WINAPI *SpecCoCreateInstanceFn)(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID* ppv);
+
+static SpecGetPointerTypeFn _spec_GetPointerType = NULL;
+static SpecGetPointerInfoFn _spec_GetPointerInfo = NULL;
+static bool _spec_pointer_api_init = false;
+
+static void _spec_win32_init_pointer_api(void) {
+    if (_spec_pointer_api_init) return;
+    _spec_pointer_api_init = true;
+    HMODULE u32 = GetModuleHandleW(L"user32.dll");
+    if (u32) {
+        _spec_GetPointerType = (SpecGetPointerTypeFn)(void*)GetProcAddress(u32, "GetPointerType");
+        _spec_GetPointerInfo = (SpecGetPointerInfoFn)(void*)GetProcAddress(u32, "GetPointerInfo");
+    }
+}
+
+typedef struct {
+    const IDirectManipulationViewportEventHandlerVtbl* lpVtbl;
+    LONG ref_count;
+    SpecWin32Window* win;
+} SpecWin32DmHandler;
+
+static void _spec_win32_push_event(SpecWin32Window* w, int32_t kind, int32_t a, int32_t b, int32_t c, int32_t d);
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_qi(IDirectManipulationViewportEventHandler* This, REFIID riid, void** ppv) {
+    if (!ppv) return E_POINTER;
+    if (IsEqualGUID(riid, &_spec_IID_IUnknown) || IsEqualGUID(riid, &_spec_IID_IDirectManipulationViewportEventHandler)) {
+        *ppv = This;
+        This->lpVtbl->AddRef(This);
+        return S_OK;
+    }
+    *ppv = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG STDMETHODCALLTYPE _spec_dm_addref(IDirectManipulationViewportEventHandler* This) {
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    return (ULONG)InterlockedIncrement(&h->ref_count);
+}
+
+static ULONG STDMETHODCALLTYPE _spec_dm_release(IDirectManipulationViewportEventHandler* This) {
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    ULONG rc = (ULONG)InterlockedDecrement(&h->ref_count);
+    if (rc == 0) free(h);
+    return rc;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_status(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport, DIRECTMANIPULATION_STATUS current, DIRECTMANIPULATION_STATUS previous) {
+    (void)previous;
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    SpecWin32Window* w = h ? h->win : NULL;
+    if (!w || !w->active) return S_OK;
+    if (current == DIRECTMANIPULATION_RUNNING && !w->dm_active) {
+        w->dm_active = true;
+        w->dm_pinching = false;
+        w->dm_last_permille = 1000;
+        w->dm_last_tx = 0.0f;
+        w->dm_last_ty = 0.0f;
+    } else if ((current == DIRECTMANIPULATION_READY || current == DIRECTMANIPULATION_ENABLED || current == DIRECTMANIPULATION_SUSPENDED) && w->dm_active) {
+        w->dm_active = false;
+        if (w->dm_pinching) {
+            w->dm_pinching = false;
+            _spec_win32_push_event(w, 12, 2, 1000, 0, 0);
+        }
+        if (viewport) {
+            float vw = (float)(w->width > 0 ? w->width : 1);
+            float vh = (float)(w->height > 0 ? w->height : 1);
+            viewport->lpVtbl->ZoomToRect(viewport, 0.0f, 0.0f, vw, vh, FALSE);
+        }
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_vp_updated(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport) {
+    (void)This; (void)viewport;
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_content_updated(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport, IDirectManipulationContent* content) {
+    (void)viewport;
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    SpecWin32Window* w = h ? h->win : NULL;
+    if (!w || !w->active || !w->dm_active || !content) return S_OK;
+    float m[6] = { 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+    if (SUCCEEDED(content->lpVtbl->GetContentTransform(content, m, 6))) {
+        float scale = m[0];
+        float tx = m[4];
+        float ty = m[5];
+        float dxf = tx - w->dm_last_tx;
+        float dyf = ty - w->dm_last_ty;
+        int dx = (int)(dxf + (dxf >= 0.0f ? 0.5f : -0.5f));
+        int dy = (int)(dyf + (dyf >= 0.0f ? 0.5f : -0.5f));
+        w->dm_last_tx += (float)dx;
+        w->dm_last_ty += (float)dy;
+        float ds = scale - 1.0f;
+        if (ds < 0.0f) ds = -ds;
+        if (!w->dm_pinching && ds > 0.005f) {
+            w->dm_pinching = true;
+            w->dm_last_permille = 1000;
+            _spec_win32_push_event(w, 12, 0, 1000, 2, 0);
+        }
+        if (w->dm_pinching) {
+            if (scale > 0.01f) {
+                int permille = (int)(scale * 1000.0f + 0.5f);
+                if (permille != w->dm_last_permille || dx != 0 || dy != 0) {
+                    w->dm_last_permille = permille;
+                    _spec_win32_push_event(w, 12, 1, permille, dx, dy);
+                }
+            }
+        } else {
+            if (dy != 0) {
+                int ady = -dy;
+                w->scroll_y += ady;
+                _spec_win32_push_event(w, 3, 0, ady, 1, 0);
+            }
+            if (dx != 0) {
+                int adx = -dx;
+                w->scroll_x += adx;
+                _spec_win32_push_event(w, 3, 1, adx, 1, 0);
+            }
+        }
+    }
+    return S_OK;
+}
+
+static const IDirectManipulationViewportEventHandlerVtbl _spec_dm_handler_vtbl = {
+    _spec_dm_qi,
+    _spec_dm_addref,
+    _spec_dm_release,
+    _spec_dm_status,
+    _spec_dm_vp_updated,
+    _spec_dm_content_updated
+};
+
+static void _spec_win32_dm_init(SpecWin32Window* w) {
+    if (!w || !w->hwnd) return;
+    _spec_win32_init_pointer_api();
+    HMODULE ole32 = LoadLibraryW(L"ole32.dll");
+    if (!ole32) return;
+    SpecCoInitializeExFn co_init = (SpecCoInitializeExFn)(void*)GetProcAddress(ole32, "CoInitializeEx");
+    SpecCoCreateInstanceFn co_create = (SpecCoCreateInstanceFn)(void*)GetProcAddress(ole32, "CoCreateInstance");
+    if (!co_init || !co_create) return;
+    co_init(NULL, 0x2 /* COINIT_APARTMENTTHREADED */);
+
+    IDirectManipulationManager* mgr = NULL;
+    if (FAILED(co_create(&_spec_CLSID_DirectManipulationManager, NULL, 1 /* CLSCTX_INPROC_SERVER */, &_spec_IID_IDirectManipulationManager, (void**)&mgr)) || !mgr) {
+        return;
+    }
+    IDirectManipulationUpdateManager* upd = NULL;
+    IDirectManipulationViewport* vp = NULL;
+    if (FAILED(mgr->lpVtbl->GetUpdateManager(mgr, &_spec_IID_IDirectManipulationUpdateManager, (void**)&upd)) || !upd ||
+        FAILED(mgr->lpVtbl->CreateViewport(mgr, NULL, w->hwnd, &_spec_IID_IDirectManipulationViewport, (void**)&vp)) || !vp) {
+        if (vp) vp->lpVtbl->Release(vp);
+        if (upd) upd->lpVtbl->Release(upd);
+        mgr->lpVtbl->Release(mgr);
+        return;
+    }
+
+    DIRECTMANIPULATION_CONFIGURATION cfg = (DIRECTMANIPULATION_CONFIGURATION)(
+        DIRECTMANIPULATION_CONFIGURATION_INTERACTION |
+        DIRECTMANIPULATION_CONFIGURATION_TRANSLATION_X |
+        DIRECTMANIPULATION_CONFIGURATION_TRANSLATION_Y |
+        DIRECTMANIPULATION_CONFIGURATION_SCALING
+    );
+    vp->lpVtbl->ActivateConfiguration(vp, cfg);
+    vp->lpVtbl->SetViewportOptions(vp, DIRECTMANIPULATION_VIEWPORT_OPTIONS_MANUALUPDATE);
+    RECT vrc = { 0, 0, w->width > 0 ? w->width : 1, w->height > 0 ? w->height : 1 };
+    vp->lpVtbl->SetViewportRect(vp, &vrc);
+    IDirectManipulationContent* content = NULL;
+    if (SUCCEEDED(vp->lpVtbl->GetPrimaryContent(vp, &_spec_IID_IDirectManipulationContent, (void**)&content)) && content) {
+        RECT crc = { -100000, -100000, 100000, 100000 };
+        content->lpVtbl->SetContentRect(content, &crc);
+        content->lpVtbl->Release(content);
+    }
+
+    SpecWin32DmHandler* handler = (SpecWin32DmHandler*)calloc(1, sizeof(SpecWin32DmHandler));
+    if (handler) {
+        handler->lpVtbl = &_spec_dm_handler_vtbl;
+        handler->ref_count = 1;
+        handler->win = w;
+        DWORD cookie = 0;
+        if (SUCCEEDED(vp->lpVtbl->AddEventHandler(vp, w->hwnd, (IDirectManipulationViewportEventHandler*)handler, &cookie))) {
+            w->dm_handler = handler;
+            w->dm_cookie = cookie;
+        } else {
+            free(handler);
+        }
+    }
+    vp->lpVtbl->Enable(vp);
+    mgr->lpVtbl->Activate(mgr, w->hwnd);
+    w->dm_mgr = mgr;
+    w->dm_update = upd;
+    w->dm_vp = vp;
+}
+
+static void _spec_win32_dm_shutdown(SpecWin32Window* w) {
+    if (!w) return;
+    if (w->dm_vp) {
+        if (w->dm_cookie) {
+            w->dm_vp->lpVtbl->RemoveEventHandler(w->dm_vp, w->dm_cookie);
+            w->dm_cookie = 0;
+        }
+        w->dm_vp->lpVtbl->Disable(w->dm_vp);
+        w->dm_vp->lpVtbl->Release(w->dm_vp);
+        w->dm_vp = NULL;
+    }
+    if (w->dm_handler) {
+        SpecWin32DmHandler* h = (SpecWin32DmHandler*)w->dm_handler;
+        h->win = NULL;
+        ((IDirectManipulationViewportEventHandler*)h)->lpVtbl->Release((IDirectManipulationViewportEventHandler*)h);
+        w->dm_handler = NULL;
+    }
+    if (w->dm_update) {
+        w->dm_update->lpVtbl->Release(w->dm_update);
+        w->dm_update = NULL;
+    }
+    if (w->dm_mgr) {
+        if (w->hwnd) w->dm_mgr->lpVtbl->Deactivate(w->dm_mgr, w->hwnd);
+        w->dm_mgr->lpVtbl->Release(w->dm_mgr);
+        w->dm_mgr = NULL;
+    }
 }
 
 static void _spec_win32_push_key(SpecWin32Window* w, int code) {
@@ -7666,6 +8048,10 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         case WM_SIZE:
             w->width = (int)LOWORD(lp);
             w->height = (int)HIWORD(lp);
+            if (w->dm_vp && w->width > 0 && w->height > 0) {
+                RECT vrc = { 0, 0, w->width, w->height };
+                w->dm_vp->lpVtbl->SetViewportRect(w->dm_vp, &vrc);
+            }
             if (_spec_in_modal_loop && _spec_main_fiber) {
                 SwitchToFiber(_spec_main_fiber);
             }
@@ -7759,17 +8145,90 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            int delta = -((int)(short)HIWORD(wp)) / 12;
+            int raw = -(int)(short)HIWORD(wp);
             int axis = (GetKeyState(VK_SHIFT) & 0x8000) ? 1 : 0;
-            if (axis == 1) { w->scroll_x += delta; } else { w->scroll_y += delta; }
-            _spec_win32_push_event(w, 3, axis, delta, 0, 0);
+            int precise = (raw % 120 != 0) ? 1 : 0;
+            int delta = 0;
+            if (axis == 1) {
+                w->wheel_rem_x += raw;
+                delta = w->wheel_rem_x / 12;
+                w->wheel_rem_x -= delta * 12;
+                w->scroll_x += delta;
+            } else {
+                w->wheel_rem_y += raw;
+                delta = w->wheel_rem_y / 12;
+                w->wheel_rem_y -= delta * 12;
+                w->scroll_y += delta;
+            }
+            if (delta != 0) _spec_win32_push_event(w, 3, axis, delta, precise, 0);
             return 0;
         }
         case WM_MOUSEHWHEEL: {
-            int delta = ((int)(short)HIWORD(wp)) / 12;
+            int raw = (int)(short)HIWORD(wp);
+            int precise = (raw % 120 != 0) ? 1 : 0;
+            w->wheel_rem_x += raw;
+            int delta = w->wheel_rem_x / 12;
+            w->wheel_rem_x -= delta * 12;
             w->scroll_x += delta;
-            _spec_win32_push_event(w, 3, 1, delta, 0, 0);
+            if (delta != 0) _spec_win32_push_event(w, 3, 1, delta, precise, 0);
             return 0;
+        }
+        case DM_POINTERHITTEST: {
+            if (w->dm_vp && _spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCHPAD) {
+                    w->dm_vp->lpVtbl->SetContact(w->dm_vp, pid);
+                    return 0;
+                }
+            }
+            break;
+        }
+        case WM_POINTERDOWN: {
+            if (_spec_GetPointerType && _spec_GetPointerInfo) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                SpecWin32PointerInfo pi;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH && _spec_GetPointerInfo(pid, &pi)) {
+                    POINT p = pi.ptPixelLocation;
+                    ScreenToClient(hwnd, &p);
+                    _spec_win32_push_event(w, 6, (int32_t)pid, p.x, p.y, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERUPDATE: {
+            if (_spec_GetPointerType && _spec_GetPointerInfo) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                SpecWin32PointerInfo pi;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH && _spec_GetPointerInfo(pid, &pi)) {
+                    POINT p = pi.ptPixelLocation;
+                    ScreenToClient(hwnd, &p);
+                    _spec_win32_push_event(w, 8, (int32_t)pid, p.x, p.y, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERUP: {
+            if (_spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH) {
+                    _spec_win32_push_event(w, 7, (int32_t)pid, 0, 0, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERCAPTURECHANGED: {
+            if (_spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH) {
+                    _spec_win32_push_event(w, 9, 0, 0, 0, 0);
+                }
+            }
+            break;
         }
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN: {
@@ -7898,6 +8357,7 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     w->dpi = _spec_win32_compute_dpi(hwnd);
 
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)w);
+    _spec_win32_dm_init(w);
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
     return (long long)(slot + 1);
@@ -7966,6 +8426,9 @@ long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
             DispatchMessageW(&msg);
         }
     }
+    if (w->dm_update) {
+        w->dm_update->lpVtbl->Update(w->dm_update, NULL);
+    }
     return w->closed ? 0 : 1;
 }
 
@@ -7976,6 +8439,7 @@ long long spec_pal_window_poll(long long handle) {
 long long spec_pal_window_close(long long handle) {
     SpecWin32Window* w = _spec_win32_get(handle);
     if (!w) return 0;
+    _spec_win32_dm_shutdown(w);
     if (w->hwnd) {
         SetWindowLongPtrW(w->hwnd, GWLP_USERDATA, 0);
         DestroyWindow(w->hwnd);
@@ -8437,6 +8901,7 @@ long long spec_pal_window_poll_menu_action(void) { return 0; }
 
 #include <objc/objc.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dispatch/dispatch.h>
 #include <ucontext.h>
 
 typedef struct {
@@ -8473,7 +8938,19 @@ typedef struct SpecMacWindow {
     double scroll_rem_x;
     int mods;
     int closed;
+    int decorated;
     int use_vulkan;
+    int pinch_active;
+    double pinch_scale;
+    int touch_centroid_valid;
+    int touch_count;
+    double touch_cx;
+    double touch_cy;
+    double pinch_dx_rem;
+    double pinch_dy_rem;
+    double pinch_pending_dx;
+    double pinch_pending_dy;
+    id last_mouse_down_ev;
     int click_pending;
     int click_x;
     int click_y;
@@ -8597,6 +9074,7 @@ static PFN_CGImageRelease _spec_cg_img_rel = NULL;
 #define _spec_m0_bool(o, s) ((signed char (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_cstr(o, s) ((const char* (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_pt(o, s) ((CGPoint (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
+#define _spec_m0_sz(o, s) ((CGSize (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 
 static inline int _spec_mac_round_px(double v) {
     return (int)(v >= 0.0 ? (v + 0.5) : (v - 0.5));
@@ -8827,6 +9305,59 @@ static int _spec_mac_translate_keycode(unsigned short kc, id ev) {
     return 0;
 }
 
+static void _spec_mac_update_touch_centroid(SpecMacWindow* target, id ev, double sf) {
+    if (!target || !ev) return;
+    id touches = ((id (*)(id, SEL, unsigned long, id))_spec_objc_msgSend)(
+        ev, _spec_sel_registerName("touchesMatchingPhase:inView:"), 7UL, nil);
+    if (!touches) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    unsigned long count = _spec_m0_u64(touches, "count");
+    if (count < 2) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    id arr = _spec_m0(touches, "allObjects");
+    if (!arr) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    double sum_x = 0.0;
+    double sum_y = 0.0;
+    int valid_count = 0;
+    for (unsigned long i = 0; i < count; i++) {
+        id touch = ((id (*)(id, SEL, unsigned long))_spec_objc_msgSend)(
+            arr, _spec_sel_registerName("objectAtIndex:"), i);
+        if (!touch) continue;
+        CGPoint np = _spec_m0_pt(touch, "normalizedPosition");
+        CGSize dsz = _spec_m0_sz(touch, "deviceSize");
+        if (dsz.width <= 0.0 || dsz.height <= 0.0) continue;
+        sum_x += np.x * dsz.width;
+        sum_y += (1.0 - np.y) * dsz.height;
+        valid_count++;
+    }
+    if (valid_count < 2) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    double cx = sum_x / (double)valid_count;
+    double cy = sum_y / (double)valid_count;
+    if (target->touch_centroid_valid && target->touch_count == valid_count) {
+        double gain = 2.5;
+        target->pinch_pending_dx += (cx - target->touch_cx) * sf * gain;
+        target->pinch_pending_dy += (cy - target->touch_cy) * sf * gain;
+    }
+    target->touch_cx = cx;
+    target->touch_cy = cy;
+    target->touch_count = valid_count;
+    target->touch_centroid_valid = 1;
+}
+
 static int _spec_mac_translate_mods(unsigned long flags) {
     int m = 0;
     if (flags & (1UL << 17)) m |= 1; /* Shift */
@@ -8836,7 +9367,16 @@ static int _spec_mac_translate_mods(unsigned long flags) {
     return m;
 }
 
-long long spec_pal_window_open_ex(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
+typedef struct {
+    long long title_cstr;
+    long long width;
+    long long height;
+    long long decorated;
+    long long use_vulkan;
+    long long result;
+} SpecMacOpenExCtx;
+
+static long long _spec_mac_open_ex_impl(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
     if (!_spec_mac_ensure_init()) return -1;
     int wpx = width > 0 ? (int)width : 800;
     int hpx = height > 0 ? (int)height : 600;
@@ -8855,6 +9395,16 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     }
     _spec_m1_bool(win, "setReleasedWhenClosed:", 0);
     _spec_m1_bool(win, "setAcceptsMouseMovedEvents:", 1);
+    if (!decorated) {
+        _spec_m1_bool(win, "setOpaque:", 0);
+        id cls_color = (id)_spec_objc_getClass("NSColor");
+        if (cls_color) {
+            id clear_col = _spec_m0(cls_color, "clearColor");
+            if (clear_col) _spec_m1_id(win, "setBackgroundColor:", clear_col);
+        }
+        _spec_m1_bool(win, "setHasShadow:", 0);
+        _spec_m1_bool(win, "setMovableByWindowBackground:", 1);
+    }
     const char* t = (const char*)(intptr_t)title_cstr;
     if (t && *t) {
         id ns_title = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
@@ -8863,6 +9413,8 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
 
     id cv = _spec_m0(win, "contentView");
     _spec_m1_bool(cv, "setWantsLayer:", 1);
+    _spec_m1_bool(cv, "setAcceptsTouchEvents:", 1);
+    _spec_m1_bool(cv, "setWantsRestingTouches:", 0);
     id layer = nil;
     if (use_vulkan) {
         id cls_metal = (id)_spec_objc_getClass("CAMetalLayer");
@@ -8884,11 +9436,26 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     sw->metal_layer = layer;
     sw->width = wpx;
     sw->height = hpx;
+    sw->decorated = decorated ? 1 : 0;
     sw->use_vulkan = use_vulkan ? 1 : 0;
     sw->scale_milli = 1000;
     _spec_mac_sync_metrics(sw);
     _spec_mac_register_win(sw);
     return (long long)(intptr_t)sw;
+}
+
+static void _spec_mac_open_ex_main(void* arg) {
+    SpecMacOpenExCtx* c = (SpecMacOpenExCtx*)arg;
+    c->result = _spec_mac_open_ex_impl(c->title_cstr, c->width, c->height, c->decorated, c->use_vulkan);
+}
+
+long long spec_pal_window_open_ex(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
+    if (pthread_main_np()) {
+        return _spec_mac_open_ex_impl(title_cstr, width, height, decorated, use_vulkan);
+    }
+    SpecMacOpenExCtx ctx = { title_cstr, width, height, decorated, use_vulkan, -1 };
+    dispatch_sync_f(dispatch_get_main_queue(), &ctx, _spec_mac_open_ex_main);
+    return ctx.result;
 }
 
 long long spec_pal_window_open(long long title_cstr, long long width, long long height, long long decorated) {
@@ -8983,6 +9550,8 @@ static void _spec_mac_ev_fiber_proc(void) {
                             }
                             if (etype == 1) {
                                 target->pointer_down = 1;
+                                if (target->last_mouse_down_ev) _spec_m0(target->last_mouse_down_ev, "release");
+                                target->last_mouse_down_ev = _spec_m0(ev, "retain");
                                 target->click_pending = 1;
                                 target->click_x = px;
                                 target->click_y = py;
@@ -9017,7 +9586,7 @@ static void _spec_mac_ev_fiber_proc(void) {
                         _spec_mac_push_key(target, tk);
                         _spec_mac_push_ev(target, 4, tk, 1, target->mods, 0);
                     }
-                    if (!(target->mods & (2 | 8))) {
+                    if (!(target->mods & (2 | 8)) && tk < 1000) {
                         id chars = _spec_m0(ev, "characters");
                         const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
                         if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
@@ -9025,8 +9594,10 @@ static void _spec_mac_ev_fiber_proc(void) {
                             if ((cp & 0xE0) == 0xC0 && u8[1]) cp = ((cp & 0x1F) << 6) | ((unsigned char)u8[1] & 0x3F);
                             else if ((cp & 0xF0) == 0xE0 && u8[1] && u8[2]) cp = ((cp & 0x0F) << 12) | (((unsigned char)u8[1] & 0x3F) << 6) | ((unsigned char)u8[2] & 0x3F);
                             else if ((cp & 0xF8) == 0xF0 && u8[1] && u8[2] && u8[3]) cp = ((cp & 0x07) << 18) | (((unsigned char)u8[1] & 0x3F) << 12) | (((unsigned char)u8[2] & 0x3F) << 6) | ((unsigned char)u8[3] & 0x3F);
-                            _spec_mac_push_char(target, (int)cp);
-                            _spec_mac_push_ev(target, 5, (int)cp, target->mods, 0, 0);
+                            if (cp < 0xF700 || cp > 0xF8FF) {
+                                _spec_mac_push_char(target, (int)cp);
+                                _spec_mac_push_ev(target, 5, (int)cp, target->mods, 0, 0);
+                            }
                         }
                     }
                 } else if (etype == 11) { /* KeyUp */
@@ -9035,7 +9606,57 @@ static void _spec_mac_ev_fiber_proc(void) {
                     if (tk != 0) {
                         _spec_mac_push_ev(target, 4, tk, 0, target->mods, 0);
                     }
+                } else if (etype == 29) { /* NSEventTypeGesture */
+                    if (target->pinch_active) {
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                    }
+                } else if (etype == 30) { /* NSEventTypeMagnify */
+                    unsigned long phase = _spec_m0_u64(ev, "phase");
+                    double mag = _spec_m0_dbl(ev, "magnification");
+                    if (phase == 1 || (!target->pinch_active && phase != 8 && phase != 16)) {
+                        target->pinch_active = 1;
+                        target->pinch_scale = 1.0;
+                        target->touch_centroid_valid = 0;
+                        target->touch_count = 0;
+                        target->pinch_dx_rem = 0.0;
+                        target->pinch_dy_rem = 0.0;
+                        target->pinch_pending_dx = 0.0;
+                        target->pinch_pending_dy = 0.0;
+                        _spec_mac_push_ev(target, 12, 0, 1000, 2, 0);
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                    }
+                    if (phase == 4 || (phase == 0 && target->pinch_active)) {
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                        target->pinch_scale *= (1.0 + mag);
+                        if (target->pinch_scale < 0.05) target->pinch_scale = 0.05;
+                        int permille = (int)(target->pinch_scale * 1000.0 + 0.5);
+                        double total_dx = target->pinch_pending_dx + target->pinch_dx_rem;
+                        double total_dy = target->pinch_pending_dy + target->pinch_dy_rem;
+                        int dx = (int)total_dx;
+                        int dy = (int)total_dy;
+                        target->pinch_dx_rem = total_dx - (double)dx;
+                        target->pinch_dy_rem = total_dy - (double)dy;
+                        target->pinch_pending_dx = 0.0;
+                        target->pinch_pending_dy = 0.0;
+                        _spec_mac_push_ev(target, 12, 1, permille, dx, dy);
+                    }
+                    if (phase == 8 || phase == 16) {
+                        if (target->pinch_active) {
+                            target->pinch_active = 0;
+                            target->touch_centroid_valid = 0;
+                            target->touch_count = 0;
+                            target->pinch_dx_rem = 0.0;
+                            target->pinch_dy_rem = 0.0;
+                            target->pinch_pending_dx = 0.0;
+                            target->pinch_pending_dy = 0.0;
+                            _spec_mac_push_ev(target, 12, 2, 1000, (phase == 16) ? 1 : 0, 0);
+                        }
+                    }
                 } else if (etype == 22) { /* ScrollWheel */
+                    if (target->pinch_active) {
+                        target->scroll_rem_x = 0.0;
+                        target->scroll_rem_y = 0.0;
+                    } else {
                     double dx = _spec_m0_dbl(ev, "scrollingDeltaX");
                     double dy = _spec_m0_dbl(ev, "scrollingDeltaY");
                     int precise = _spec_m0_bool(ev, "hasPreciseScrollingDeltas") ? 1 : 0;
@@ -9064,6 +9685,7 @@ static void _spec_mac_ev_fiber_proc(void) {
                     }
                     if (idx != 0) {
                         _spec_mac_push_ev(target, 3, 1, -idx, precise, 0);
+                    }
                     }
                 }
 
@@ -9135,14 +9757,27 @@ long long spec_pal_window_poll(long long handle) {
     return spec_pal_window_poll_timeout(handle, 0);
 }
 
+static void _spec_mac_close_win_main(void* arg) {
+    id win = (id)arg;
+    if (win) {
+        _spec_m1_id(win, "close", nil);
+        _spec_m0(win, "release");
+    }
+}
+
 long long spec_pal_window_close(long long handle) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     if (!w) return 0;
     _spec_mac_unregister_win(w);
     if (!w->closed && w->nswindow) {
-        _spec_m1_id(w->nswindow, "close", nil);
-        _spec_m0(w->nswindow, "release");
+        if (pthread_main_np()) {
+            _spec_m1_id(w->nswindow, "close", nil);
+            _spec_m0(w->nswindow, "release");
+        } else {
+            dispatch_async_f(dispatch_get_main_queue(), (void*)w->nswindow, _spec_mac_close_win_main);
+        }
     }
+    if (w->last_mouse_down_ev) _spec_m0(w->last_mouse_down_ev, "release");
     if (w->clip_utf8) free(w->clip_utf8);
     free(w);
     return 0;
@@ -9249,12 +9884,38 @@ long long spec_pal_window_pointer_down(long long handle) {
     return w ? (long long)w->pointer_down : 0;
 }
 
+typedef struct {
+    id win;
+    char* title;
+} SpecMacSetTitleCtx;
+
+static void _spec_mac_set_title_main(void* arg) {
+    SpecMacSetTitleCtx* c = (SpecMacSetTitleCtx*)arg;
+    if (c) {
+        if (c->win && c->title) {
+            id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", c->title);
+            _spec_m1_id(c->win, "setTitle:", ns);
+        }
+        if (c->win) _spec_m0(c->win, "release");
+        free(c->title);
+        free(c);
+    }
+}
+
 long long spec_pal_window_set_title(long long handle, long long title_cstr) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     const char* t = (const char*)(intptr_t)title_cstr;
     if (!w || !w->nswindow || !t) return 0;
-    id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
-    _spec_m1_id(w->nswindow, "setTitle:", ns);
+    if (pthread_main_np()) {
+        id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
+        _spec_m1_id(w->nswindow, "setTitle:", ns);
+        return 1;
+    }
+    SpecMacSetTitleCtx* ctx = (SpecMacSetTitleCtx*)malloc(sizeof(SpecMacSetTitleCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->title = strdup(t);
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_set_title_main);
     return 1;
 }
 
@@ -9263,10 +9924,10 @@ long long spec_pal_window_mods(long long handle) {
     return w ? (long long)w->mods : 0;
 }
 
-long long spec_pal_window_set_cursor(long long handle, long long kind) {
-    (void)handle;
+static void _spec_mac_set_cursor_main(void* arg) {
+    long long kind = (long long)(intptr_t)arg;
     id cls = (id)_spec_objc_getClass("NSCursor");
-    if (!cls) return 0;
+    if (!cls) return;
     id cur = nil;
     if (kind == 1) cur = _spec_m0(cls, "IBeamCursor");
     else if (kind == 2) cur = _spec_m0(cls, "pointingHandCursor");
@@ -9275,7 +9936,34 @@ long long spec_pal_window_set_cursor(long long handle, long long kind) {
     else if (kind == 5) cur = _spec_m0(cls, "resizeLeftRightCursor");
     else cur = _spec_m0(cls, "arrowCursor");
     if (cur) _spec_m0(cur, "set");
+}
+
+long long spec_pal_window_set_cursor(long long handle, long long kind) {
+    (void)handle;
+    if (pthread_main_np()) {
+        _spec_mac_set_cursor_main((void*)(intptr_t)kind);
+        return 1;
+    }
+    dispatch_async_f(dispatch_get_main_queue(), (void*)(intptr_t)kind, _spec_mac_set_cursor_main);
     return 1;
+}
+
+typedef struct {
+    id win;
+    double pt_w;
+    double pt_h;
+} SpecMacSetMinSizeCtx;
+
+static void _spec_mac_set_min_size_main(void* arg) {
+    SpecMacSetMinSizeCtx* c = (SpecMacSetMinSizeCtx*)arg;
+    if (c) {
+        if (c->win) {
+            CGSize sz = CGSizeMake(c->pt_w, c->pt_h);
+            ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(c->win, _spec_sel_registerName("setContentMinSize:"), sz);
+            _spec_m0(c->win, "release");
+        }
+        free(c);
+    }
 }
 
 long long spec_pal_window_set_min_size(long long handle, long long min_w, long long min_h) {
@@ -9286,8 +9974,17 @@ long long spec_pal_window_set_min_size(long long handle, long long min_w, long l
     double sf = _spec_mac_scale(w);
     double pt_w = min_w > 0 ? ((double)min_w / sf) : 0.0;
     double pt_h = min_h > 0 ? ((double)min_h / sf) : 0.0;
-    CGSize sz = CGSizeMake(pt_w, pt_h);
-    ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentMinSize:"), sz);
+    if (pthread_main_np()) {
+        CGSize sz = CGSizeMake(pt_w, pt_h);
+        ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentMinSize:"), sz);
+        return 1;
+    }
+    SpecMacSetMinSizeCtx* ctx = (SpecMacSetMinSizeCtx*)malloc(sizeof(SpecMacSetMinSizeCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->pt_w = pt_w;
+    ctx->pt_h = pt_h;
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_set_min_size_main);
     return 1;
 }
 
@@ -9394,9 +10091,10 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
         if (cs) _spec_cg_cs_rel(cs);
         return 0;
     }
+    CGBitmapInfo bmp_info = (CGBitmapInfo)(kCGBitmapByteOrder32Little | (w->decorated ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst));
     CGImageRef img = _spec_cg_img_create(
         (size_t)width, (size_t)height, 8, 32, (size_t)width * 4,
-        cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst),
+        cs, bmp_info,
         dp, NULL, false, kCGRenderingIntentDefault
     );
     if (img) {
@@ -9480,9 +10178,36 @@ long long spec_pal_window_maximize(long long handle) {
     return 1;
 }
 
+typedef struct {
+    id win;
+    id ev;
+} SpecMacStartMoveCtx;
+
+static void _spec_mac_start_move_main(void* arg) {
+    SpecMacStartMoveCtx* c = (SpecMacStartMoveCtx*)arg;
+    if (c) {
+        if (c->win && c->ev) {
+            _spec_m1_id(c->win, "performWindowDragWithEvent:", c->ev);
+        }
+        if (c->ev) _spec_m0(c->ev, "release");
+        if (c->win) _spec_m0(c->win, "release");
+        free(c);
+    }
+}
+
 long long spec_pal_window_start_move(long long handle) {
-    (void)handle;
-    return 0;
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || !w->nswindow || !w->last_mouse_down_ev) return 0;
+    if (pthread_main_np()) {
+        _spec_m1_id(w->nswindow, "performWindowDragWithEvent:", w->last_mouse_down_ev);
+        return 1;
+    }
+    SpecMacStartMoveCtx* ctx = (SpecMacStartMoveCtx*)malloc(sizeof(SpecMacStartMoveCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->ev = _spec_m0(w->last_mouse_down_ev, "retain");
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_start_move_main);
+    return 1;
 }
 
 #define SPEC_MAC_MENU_QUEUE_CAP 64
@@ -14751,26 +15476,72 @@ long long spec_pal_vulkan_pack_f32(long long dst_ptr, long long byte_offset, dou
     }
     return 0;
 }
-
-
 typedef const char* (*SpecMediaCodecsFn)(const char* kind);
+typedef int (*SpecMediaSupportsFn)(const char* path);
+typedef int (*SpecMediaDecodeImageFn)(const char* path, unsigned char** out_argb, int* out_w, int* out_h);
+typedef void (*SpecMediaFreeFn)(void* ptr);
+typedef void* (*SpecMediaStreamOpenFn)(const char* path, int* out_has_audio, int* out_has_video, int* out_sample_rate, int* out_channels, int* out_w, int* out_h, long long* out_duration_ms);
+typedef int (*SpecMediaStreamSeekFn)(void* handle, long long pos_ms);
+typedef int (*SpecMediaStreamReadAudioFn)(void* handle, unsigned char* out_pcm, int max_bytes, long long* out_pts_ms);
+typedef int (*SpecMediaStreamReadVideoFn)(void* handle, unsigned char* out_argb, int dst_w, int dst_h, long long* out_pts_ms);
+typedef void (*SpecMediaStreamCloseFn)(void* handle);
+
 typedef struct {
     const char* name;
     SpecMediaCodecsFn codecs_fn;
+    SpecMediaSupportsFn supports_fn;
+    SpecMediaDecodeImageFn decode_image_fn;
+    SpecMediaFreeFn free_fn;
+    SpecMediaStreamOpenFn stream_open_fn;
+    SpecMediaStreamSeekFn stream_seek_fn;
+    SpecMediaStreamReadAudioFn stream_read_audio_fn;
+    SpecMediaStreamReadVideoFn stream_read_video_fn;
+    SpecMediaStreamCloseFn stream_close_fn;
 } SpecMediaBackend;
 
 static SpecMediaBackend _spec_media_backends[16];
 static int _spec_media_backend_count = 0;
 static char _spec_media_libs_dir[1024] = {0};
 
-void spec_media_register_backend(const char* name, SpecMediaCodecsFn codecs_fn) {
+void spec_media_register_backend_v2(
+    const char* name,
+    SpecMediaCodecsFn codecs_fn,
+    SpecMediaSupportsFn supports_fn,
+    SpecMediaDecodeImageFn decode_image_fn,
+    SpecMediaFreeFn free_fn,
+    SpecMediaStreamOpenFn stream_open_fn,
+    SpecMediaStreamSeekFn stream_seek_fn,
+    SpecMediaStreamReadAudioFn stream_read_audio_fn,
+    SpecMediaStreamReadVideoFn stream_read_video_fn,
+    SpecMediaStreamCloseFn stream_close_fn
+) {
     if (!name || !codecs_fn || _spec_media_backend_count >= 16) return;
     for (int i = 0; i < _spec_media_backend_count; i++) {
         if (strcmp(_spec_media_backends[i].name, name) == 0) return;
     }
-    _spec_media_backends[_spec_media_backend_count].name = name;
-    _spec_media_backends[_spec_media_backend_count].codecs_fn = codecs_fn;
-    _spec_media_backend_count++;
+    SpecMediaBackend* b = &_spec_media_backends[_spec_media_backend_count++];
+    b->name = name;
+    b->codecs_fn = codecs_fn;
+    b->supports_fn = supports_fn;
+    b->decode_image_fn = decode_image_fn;
+    b->free_fn = free_fn;
+    b->stream_open_fn = stream_open_fn;
+    b->stream_seek_fn = stream_seek_fn;
+    b->stream_read_audio_fn = stream_read_audio_fn;
+    b->stream_read_video_fn = stream_read_video_fn;
+    b->stream_close_fn = stream_close_fn;
+}
+
+void spec_media_register_backend(const char* name, SpecMediaCodecsFn codecs_fn) {
+    spec_media_register_backend_v2(name, codecs_fn, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL);
+}
+
+static SpecMediaBackend* _spec_media_find(const char* lib) {
+    if (!lib) return NULL;
+    for (int i = 0; i < _spec_media_backend_count; i++) {
+        if (strcmp(_spec_media_backends[i].name, lib) == 0) return &_spec_media_backends[i];
+    }
+    return NULL;
 }
 
 const char* spec_media_get_libs_dir(void) {
@@ -14802,18 +15573,97 @@ long long spec_pal_media_loaded_libs(long long out_buf, long long out_cap) {
 
 long long spec_pal_media_codecs(long long lib_ptr, long long kind_ptr, long long out_buf, long long out_cap) {
     if (!lib_ptr || !kind_ptr || !out_buf || out_cap <= 1) return 0;
-    const char* lib = (const char*)(intptr_t)lib_ptr;
-    const char* kind = (const char*)(intptr_t)kind_ptr;
-    for (int i = 0; i < _spec_media_backend_count; i++) {
-        if (strcmp(_spec_media_backends[i].name, lib) == 0) {
-            const char* res = _spec_media_backends[i].codecs_fn(kind);
-            if (!res) return 0;
-            size_t len = strlen(res);
-            if ((long long)len >= out_cap) len = (size_t)(out_cap - 1);
-            memcpy((char*)(intptr_t)out_buf, res, len);
-            ((char*)(intptr_t)out_buf)[len] = '\0';
-            return (long long)len;
-        }
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->codecs_fn) return 0;
+    const char* res = b->codecs_fn((const char*)(intptr_t)kind_ptr);
+    if (!res) return 0;
+    size_t len = strlen(res);
+    if ((long long)len >= out_cap) len = (size_t)(out_cap - 1);
+    memcpy((char*)(intptr_t)out_buf, res, len);
+    ((char*)(intptr_t)out_buf)[len] = '\0';
+    return (long long)len;
+}
+
+long long spec_pal_media_supports_file(long long lib_ptr, long long path_ptr) {
+    if (!lib_ptr || !path_ptr) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->supports_fn) return 0;
+    return (long long)b->supports_fn((const char*)(intptr_t)path_ptr);
+}
+
+long long spec_pal_media_decode_image(long long lib_ptr, long long path_ptr, long long out_meta_i64_ptr) {
+    if (!lib_ptr || !path_ptr || !out_meta_i64_ptr) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->decode_image_fn) return 0;
+    unsigned char* argb = NULL;
+    int w = 0, h = 0;
+    if (!b->decode_image_fn((const char*)(intptr_t)path_ptr, &argb, &w, &h) || !argb || w <= 0 || h <= 0) {
+        return 0;
     }
+    long long* meta = (long long*)(intptr_t)out_meta_i64_ptr;
+    meta[0] = (long long)(intptr_t)argb;
+    meta[1] = (long long)w;
+    meta[2] = (long long)h;
+    return 1;
+}
+
+long long spec_pal_media_free(long long lib_ptr, long long ptr) {
+    if (!ptr) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (b && b->free_fn) b->free_fn((void*)(intptr_t)ptr);
+    else free((void*)(intptr_t)ptr);
+    return 0;
+}
+
+long long spec_pal_media_stream_open(long long lib_ptr, long long path_ptr, long long out_meta_i64_ptr) {
+    if (!lib_ptr || !path_ptr || !out_meta_i64_ptr) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->stream_open_fn) return 0;
+    int has_a = 0, has_v = 0, sr = 0, ch = 0, w = 0, h = 0;
+    long long dur = 0;
+    void* handle = b->stream_open_fn((const char*)(intptr_t)path_ptr, &has_a, &has_v, &sr, &ch, &w, &h, &dur);
+    if (!handle) return 0;
+    long long* meta = (long long*)(intptr_t)out_meta_i64_ptr;
+    meta[0] = (long long)has_a;
+    meta[1] = (long long)has_v;
+    meta[2] = (long long)sr;
+    meta[3] = (long long)ch;
+    meta[4] = (long long)w;
+    meta[5] = (long long)h;
+    meta[6] = dur;
+    return (long long)(intptr_t)handle;
+}
+
+long long spec_pal_media_stream_seek(long long lib_ptr, long long handle, long long pos_ms) {
+    if (!lib_ptr || !handle) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->stream_seek_fn) return 0;
+    return (long long)b->stream_seek_fn((void*)(intptr_t)handle, pos_ms);
+}
+
+long long spec_pal_media_stream_read_audio(long long lib_ptr, long long handle, long long out_pcm_ptr, long long max_bytes, long long out_pts_ptr) {
+    if (!lib_ptr || !handle || !out_pcm_ptr || max_bytes <= 0) return -1;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->stream_read_audio_fn) return -1;
+    long long pts = 0;
+    int n = b->stream_read_audio_fn((void*)(intptr_t)handle, (unsigned char*)(intptr_t)out_pcm_ptr, (int)max_bytes, &pts);
+    if (out_pts_ptr) *(long long*)(intptr_t)out_pts_ptr = pts;
+    return (long long)n;
+}
+
+long long spec_pal_media_stream_read_video(long long lib_ptr, long long handle, long long out_argb_ptr, long long dst_w, long long dst_h, long long out_pts_ptr) {
+    if (!lib_ptr || !handle || !out_argb_ptr || dst_w <= 0 || dst_h <= 0) return -1;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (!b || !b->stream_read_video_fn) return -1;
+    long long pts = 0;
+    int ok = b->stream_read_video_fn((void*)(intptr_t)handle, (unsigned char*)(intptr_t)out_argb_ptr, (int)dst_w, (int)dst_h, &pts);
+    if (out_pts_ptr) *(long long*)(intptr_t)out_pts_ptr = pts;
+    return (long long)ok;
+}
+
+long long spec_pal_media_stream_close(long long lib_ptr, long long handle) {
+    if (!lib_ptr || !handle) return 0;
+    SpecMediaBackend* b = _spec_media_find((const char*)(intptr_t)lib_ptr);
+    if (b && b->stream_close_fn) b->stream_close_fn((void*)(intptr_t)handle);
     return 0;
 }
