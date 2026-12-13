@@ -9,8 +9,7 @@ Class is CompilationReport{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', as Ansi()],
-		['base', 'sys', as Output()]
+		['base', 'sys', [as Ansi(), DateTime, as Output()]]
 	];
 
 	## True when stage lines and the summary are suppressed.
@@ -38,7 +37,7 @@ Class is CompilationReport{
 		if { title == '' } then {
 			return bc . leftCap . repeatCh(ch: '─', count: innerW + 2) . rightCap . rst;
 		}
-		local Int is tw: title:length();
+		local Int is tw: title:runeCount();
 		local Int is rem: (innerW + 2) - 1 - tw;
 		if { rem < 0 } then { rem: 0; }
 		local String is styled: Ansi:bg256(code: bgCode) . Ansi:fg256(code: fgCode) . Ansi:bold() . title . rst;
@@ -51,14 +50,14 @@ Class is CompilationReport{
 		local String is rst: Ansi:reset();
 		local String is content: text;
 		if { rightText != '' } then {
-			local Int is gap: innerW - text:length() - rightText:length();
+			local Int is gap: innerW - text:runeCount() - rightText:runeCount();
 			if { gap >= 1 } then {
 				content: text . repeatCh(ch: ' ', count: gap) . rightText;
 			} else {
 				content: text . ' ' . rightText;
 			}
 		}
-		local Int is pad: innerW - content:length();
+		local Int is pad: innerW - content:runeCount();
 		if { pad > 0 } then {
 			content: content . repeatCh(ch: ' ', count: pad);
 		}
@@ -90,11 +89,71 @@ Class is CompilationReport{
 		emitBoxLine(text: "[{{n}}/{{total}}] {{label}}", fgCode: 250, rightText: "{{pct}}%");
 	}
 
-	## Indented sub-step line under the current stage for fine-grained feedback.
+	local Function of String is pad2(Int is v){
+		if { v < 10 } then { return "0{{v}}"; }
+		return "{{v}}";
+	}
+
+	local Function of String is pad3(Int is v){
+		if { v < 10 } then { return "00{{v}}"; }
+		if { v < 100 } then { return "0{{v}}"; }
+		return "{{v}}";
+	}
+
+	local Function of String is formatDuration(Int is totalMs){
+		local Int is ms: if({ totalMs < 0 }, { 0 }, { totalMs });
+		local Int is mins: ms / 60000;
+		local Int is secs: (ms / 1000) % 60;
+		local Int is remMs: ms % 1000;
+		return "{{pad2(v: mins)}}:{{pad2(v: secs)}}.{{pad3(v: remMs)}}s";
+	}
+
+	local Function of String is formatCompletedTime(){
+		local DateTime is now: DateTime():now();
+		return "{{pad2(v: now:getHour())}}:{{pad2(v: now:getMinute())}}:{{pad2(v: now:getSecond())}}.{{pad3(v: now:getMillisecond())}}";
+	}
+
+	local Function of String is formatBinarySize(Int is binBytes){
+		local Int is kb: binBytes / 1024;
+		local Int is tenthsMb: (kb * 10 + 512) / 1024;
+		local Int is wholeMb: tenthsMb / 10;
+		local Int is fracMb: tenthsMb % 10;
+		return "binary: {{kb}} KB (~{{wholeMb}}.{{fracMb}} MB)";
+	}
+
+	## Indented sub-step line under the current stage, wrapping long comma/space lists cleanly.
 	Function is substep(String is label, String is detail: ''){
 		if { quiet } then { return; }
 		ensureStarted();
-		emitBoxLine(text: "  └─ {{label}}", fgCode: 244, rightText: detail);
+		local Int is innerW: frameW - 4;
+		local String is prefix: '  └─ ';
+		local Int is detailReserve: if({ detail != '' }, { detail:runeCount() + 1 }, { 0 });
+		if { prefix:runeCount() + label:runeCount() + detailReserve <= innerW } then {
+			emitBoxLine(text: "{{prefix}}{{label}}", fgCode: 244, rightText: detail);
+			return;
+		}
+		local String is sep: if({ label:contains(needle: ', ') }, { ', ' }, { ' ' });
+		local Array of String is parts: label:split(delimiter: sep);
+		local String is contPrefix: '  └─ ... ';
+		local String is cur: prefix;
+		local Boolean is hasItem: false;
+		times parts:length() { (Int is i)
+			local String is part: parts:get(index: i);
+			local String is cand: if({ hasItem }, { "{{cur}}{{sep}}{{part}}" }, { "{{cur}}{{part}}" });
+			if { hasItem && cand:runeCount() > innerW } then {
+				emitBoxLine(text: cur, fgCode: 244);
+				cur: "{{contPrefix}}{{part}}";
+			} else {
+				cur: cand;
+				hasItem: true;
+			}
+		}
+		if { detail != '' && cur:runeCount() + detail:runeCount() + 1 > innerW } then {
+			emitBoxLine(text: cur, fgCode: 244);
+			emitBoxLine(text: '  └─ ...', fgCode: 244, rightText: detail);
+		} else {
+			emitBoxLine(text: cur, fgCode: 244, rightText: detail);
+		}
 	}
 
 	## One-line progress note inside a stage (no numbering).
@@ -130,14 +189,19 @@ Class is CompilationReport{
 		emitBoxLine(text: "{{classCount}} classes · {{methodCount}} methods · {{specLines}} lines of spec -> {{cLines}} lines of LLVM IR", fgCode: 250);
 		emitSectionHeader(title: ' Metrics ');
 		local String is ccPart: if({ ccMs >= 0 }, { " · cc {{ccMs}}" }, { '' });
-		local String is times: "time {{totalMs}}ms  (load {{loadMs}} · check {{checkMs}} · gen {{genMs}}{{ccPart}})";
+		local String is timeLine: "time: completed {{formatCompletedTime()}} · {{totalMs}}ms ({{formatDuration(totalMs: totalMs)}})";
+		local String is breakdownLine: "load: {{loadMs}} · check {{checkMs}} · gen {{genMs}}{{ccPart}}";
 		local Int is avgMb: avgMemKb / 1024;
 		local Int is peakMb: peakKb / 1024;
-		local String is binPart: if({ binKb >= 0 }, { " · binary {{binKb / 1024}} KB" }, { '' });
-		local String is memLine: "memory {{avgMb}} MB avg · {{peakMb}} MB peak{{binPart}}";
-		local String is cpuLine: "cpu {{avgCpuPct}}% avg · {{peakCpuPct}}% peak";
-		emitBoxLine(text: times, fgCode: 250);
-		emitBoxLine(text: memLine, fgCode: 250, rightText: cpuLine);
+		local String is memLine: "memory: {{avgMb}} MB avg · {{peakMb}} MB peak";
+		local String is cpuLine: "cpu: {{avgCpuPct}}% avg · {{peakCpuPct}}% peak";
+		emitBoxLine(text: timeLine, fgCode: 250);
+		emitBoxLine(text: breakdownLine, fgCode: 250);
+		if { binKb >= 0 } then {
+			emitBoxLine(text: formatBinarySize(binBytes: binKb), fgCode: 250);
+		}
+		emitBoxLine(text: memLine, fgCode: 250);
+		emitBoxLine(text: cpuLine, fgCode: 250);
 		Output:line(text: ruleLine(leftCap: '╰', rightCap: '╯', title: '', fgCode: 240, bgCode: 240, borderCode: 240));
 	}
 }

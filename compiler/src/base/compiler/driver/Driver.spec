@@ -190,7 +190,8 @@ Class is Driver{
 		local Int is loadedFiles: loader:loadedFileCount();
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
-		report:substep(label: "parsed {{methodCount}} methods across {{threadCount}} thread(s) & synthesized instance imports", detail: "{{builtLoadMs}}ms");
+		report:substep(label: "Parsing across {{threadCount}} thread(s)");
+		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
 		local [Error] is diagErrors: loader:getDiagnosticErrors();
 		if { diagErrors:length() > 0 || loader:getParseErrors():length() > 0 } then {
 			local Boolean is useColor: Ansi:isTty();
