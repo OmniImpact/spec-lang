@@ -126,8 +126,10 @@ Class is SiteServer{
 			logHub:register(clientId: cid, ws: ws);
 			ws:sendText(text: "connected:{{site:name}}");
 			while { ws:isOpen() } {
-				if { ws:receiveMessage():isClose() } then {
-					ws:close();
+				if { ws:poll(timeoutMs: 200) } then {
+					if { ws:receiveMessage():isClose() } then {
+						ws:close();
+					}
 				}
 			}
 			logHub:unregister(clientId: cid);
