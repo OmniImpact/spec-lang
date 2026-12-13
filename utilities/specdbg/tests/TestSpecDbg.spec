@@ -8,6 +8,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Process()],
+		['base', 'sys', as Uri()],
 		['base', 'struct', Array],
 		['base', 'tooling', 'debug', [
 			DapClient, DapFrame, DapInstruction, DapMemoryBlock, DapStopEvent,
@@ -53,18 +54,36 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualString('"Hello"', fmt:extractGdbString(evalResult: '0x55555555 "Hello"'));
 	}
 
+	local Function of String is specCompilerBin(){
+		if { Process:osName() == 'windows' } then { return 'bin/spec.exe'; }
+		return 'bin/spec';
+	}
+
+	local Function of String is specDbgBin(){
+		if { Process:osName() == 'windows' } then { return 'bin/specdbg.exe'; }
+		return 'bin/specdbg';
+	}
+
+	local Function of String is tempTargetBin(String is stem){
+		local String is ext: if({ Process:osName() == 'windows' }, { '.exe' }, { '' });
+		return "{{Uri:systemTempDir()}}/{{stem}}{{ext}}";
+	}
+
 	## End-to-end pure-Spec DAP test: compile DebugTarget with --debug, break, inspect locals, step, and exit.
 	Function is testDapBreakpointInspectAndStep(){
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
-		local String is targetBin: '/tmp/specdbg_test_target';
+		local String is targetBin: tempTargetBin(stem: 'specdbg_test_target');
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start());
+		if { !client:start() } then {
+			Assert:isTrue(false);
+			return;
+		}
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 
@@ -107,9 +126,9 @@ Class of SpecUnitTest is TestSpecDbg{
 	## Verifies `bin/specdbg --batch`, `-e/--ex` commands, `--json`, and `--break-fn`.
 	Function is testSpecDbgBatchScriptedAndJson(){
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
-		local String is targetBin: '/tmp/specdbg_batch_target';
+		local String is targetBin: tempTargetBin(stem: 'specdbg_batch_target');
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
@@ -141,9 +160,9 @@ Class of SpecUnitTest is TestSpecDbg{
 	## Verifies DWARF column decoding, threads(), readMemory(), and disassemble() on DapClient.
 	Function is testDapThreadsMemoryDisassembleAndColumn(){
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
-		local String is targetBin: '/tmp/specdbg_ide_target';
+		local String is targetBin: tempTargetBin(stem: 'specdbg_ide_target');
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
@@ -178,9 +197,9 @@ Class of SpecUnitTest is TestSpecDbg{
 	## Verifies background-threaded CIMV DebugSessionCoordinator emits stop state without blocking caller.
 	Function is testDebugSessionCoordinatorAsync(){
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
-		local String is targetBin: '/tmp/specdbg_coord_target';
+		local String is targetBin: tempTargetBin(stem: 'specdbg_coord_target');
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
@@ -205,9 +224,9 @@ Class of SpecUnitTest is TestSpecDbg{
 	## verify >= 2 active OS threads, inspect worker locals/stack, step in worker, then hit main-thread breakpoint.
 	Function is testDapCrossThreadWorkerBreakpointAndInspection(){
 		local String is targetSrc: 'utilities/specdbg/tests/ThreadedDebugTarget.spec';
-		local String is targetBin: '/tmp/specdbg_threaded_target';
+		local String is targetBin: tempTargetBin(stem: 'specdbg_threaded_target');
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', targetBin])
 		);
 		Assert:areEqualInt(0, rc);
@@ -295,7 +314,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 	local Function of String is runSpecDbg(Array of String is args){
 		local ProcessPipe is p: ();
-		Assert:isTrue(p:spawn(command: 'bin/specdbg', args: args));
+		Assert:isTrue(p:spawn(command: specDbgBin(), args: args));
 		local String is out: '';
 		local Int is tries: 0;
 		while { tries < 300 && p:isAlive() } {

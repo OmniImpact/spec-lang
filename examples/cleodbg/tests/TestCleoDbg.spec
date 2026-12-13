@@ -8,6 +8,7 @@ Class of SpecUnitTest is TestCleoDbg{
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
+		['base', 'sys', as Uri()],
 		['base', 'struct', Array],
 		['cleodbg', 'coordinator', CleoDbgCoordinator],
 		['cleodbg', 'util', CleoDbgConstants],
@@ -17,10 +18,20 @@ Class of SpecUnitTest is TestCleoDbg{
 	replace [Str] is testGroup: ['examples', 'cleodbg'];
 	replace TestScope is testScope: TestScope:STRUCTURE;
 
+	local Function of String is specCompilerBin(){
+		if { Process:osName() == 'windows' } then { return 'bin/spec.exe'; }
+		return 'bin/spec';
+	}
+
+	local Function of String is tempTargetBin(String is stem){
+		local String is ext: if({ Process:osName() == 'windows' }, { '.exe' }, { '' });
+		return "{{Uri:systemTempDir()}}/{{stem}}{{ext}}";
+	}
+
 	local Function of String is compileDebugTarget(String is outPath){
 		local String is targetSrc: 'utilities/specdbg/tests/DebugTarget.spec';
 		local Int is rc: Process:execute(
-			command: 'bin/spec',
+			command: specCompilerBin(),
 			args: Array(['--quiet', '--debug', '-i', targetSrc, '-o', outPath])
 		);
 		Assert:areEqualInt(0, rc);
@@ -71,7 +82,7 @@ Class of SpecUnitTest is TestCleoDbg{
 	}
 
 	Function is testSteppingFramesLocalsAndInteractiveLoop(){
-		local String is targetBin: '/tmp/cleodbg_test_target_step';
+		local String is targetBin: tempTargetBin(stem: 'cleodbg_test_target_step');
 		local String is targetSrc: compileDebugTarget(outPath: targetBin);
 
 		local CleoDbgCoordinator is coord: ();
@@ -139,7 +150,7 @@ Class of SpecUnitTest is TestCleoDbg{
 	}
 
 	Function is testStopAtEntryAndFunctionBreakpoint(){
-		local String is targetBin: '/tmp/cleodbg_test_target_entry';
+		local String is targetBin: tempTargetBin(stem: 'cleodbg_test_target_entry');
 		compileDebugTarget(outPath: targetBin);
 
 		local CleoDbgCoordinator is coord: ();

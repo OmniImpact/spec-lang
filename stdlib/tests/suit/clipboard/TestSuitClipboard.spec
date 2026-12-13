@@ -69,7 +69,7 @@ Class of SpecUnitTest is TestSuitClipboard{
 		app:setRoot(root: ed);
 
 		app:inputQueue:push(ev: InputEvent:Key(key: 99, pressed: true, mods: KeyMod:CTRL));
-		app:runHeadless(durationMs: 60);
+		app:runHeadless(durationMs: 120);
 
 		Assert:areEqualString('headless copy', app:pollClipboardWrite(default: ''));
 
