@@ -24,6 +24,8 @@ Class of DropdownBase is Popover{
 	Float is padPt: 6.0;
 	Float is maxWidthPt: 420.0;
 	Float is maxHeightPt: 340.0;
+	Float is minWidthPt: 180.0;
+	Float is minHeightPt: 120.0;
 	Boolean is draggable: true;
 	Boolean is resizable: false;
 	Boolean is showCloseButton: true;
@@ -68,6 +70,8 @@ Class of DropdownBase is Popover{
 		Float is padPt: 6.0,
 		Float is maxWidthPt: 420.0,
 		Float is maxHeightPt: 340.0,
+		Float is minWidthPt: 180.0,
+		Float is minHeightPt: 120.0,
 		Boolean is draggable: true,
 		Boolean is resizable: false,
 		Boolean is showCloseButton: true,
@@ -102,6 +106,8 @@ Class of DropdownBase is Popover{
 		:padPt: padPt;
 		:maxWidthPt: maxWidthPt;
 		:maxHeightPt: maxHeightPt;
+		:minWidthPt: if({ minWidthPt < 100.0 }, { 100.0 }, { minWidthPt });
+		:minHeightPt: if({ minHeightPt < 80.0 }, { 80.0 }, { minHeightPt });
 		:draggable: draggable;
 		:resizable: resizable;
 		:showCloseButton: showCloseButton;
@@ -248,7 +254,9 @@ Class of DropdownBase is Popover{
 		}, { 0 });
 
 		local Int is cMaxW: if({ maxW > pad * 2 + bw * 2 }, { maxW - pad * 2 - bw * 2 }, { 64 });
+		local Boolean is contentDirty: content:layoutDirty;
 		local Size is cs: content:measure(c: Constraints(minW: 0, maxW: cMaxW, minH: 0, maxH: Constraints:UNBOUNDED));
+		if { contentDirty } then { content:markLayoutDirty(); }
 		local Int is pw: cs:width + pad * 2 + bw * 2;
 		local Int is ph: cs:height + gh + pad * 2 + bw;
 		if { scrollable && maxH > 0 && ph > maxH } then {
@@ -272,17 +280,19 @@ Class of DropdownBase is Popover{
 			headerMinW: headerMinW + :px(pt: 28.0 * uiSf);
 		}
 		if { pw < headerMinW } then { pw: headerMinW; }
+		local Int is minW: :px(pt: minWidthPt * uiSf);
+		local Int is minH: :px(pt: minHeightPt * uiSf);
+		if { pw < minW } then { pw: minW; }
+		if { ph < minH } then { ph: minH; }
 		if { maxW > 0 && pw > maxW && (!resizable || customWidthPx == 0) } then { pw: maxW; }
 		if { maxH > 0 && ph > maxH && (!resizable || customHeightPx == 0) } then { ph: maxH; }
 
 		if { resizable && customWidthPx > 0 } then {
-			local Int is minW: :px(pt: 180.0 * uiSf);
 			pw: customWidthPx;
 			if { pw < minW } then { pw: minW; }
 			if { viewportW > 16 && pw > viewportW - 16 } then { pw: viewportW - 16; }
 		}
 		if { resizable && customHeightPx > 0 } then {
-			local Int is minH: :px(pt: 120.0 * uiSf);
 			ph: customHeightPx;
 			if { ph < minH } then { ph: minH; }
 			if { viewportH > 16 && ph > viewportH - 16 } then { ph: viewportH - 16; }

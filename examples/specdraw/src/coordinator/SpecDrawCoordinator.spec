@@ -11,13 +11,13 @@ is SpecDrawCoordinator{
 	merge [[String]] is using: [
 		['base', 'sys', [as Defer(), as Thread(), as Time()]],
 		['base', 'math', as Math()],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, List]],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [Color, GradientStop, ThemePreset]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawShape, DrawTool, FillKind, PaletteDef, ShapeKind, ShapeNode]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawIcons, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
@@ -96,6 +96,11 @@ is SpecDrawCoordinator{
 	local IntEmitter is layersRevEm: (initial: 0);
 
 	local IntEmitter is paletteIdxEm: (initial: 0);
+	local IntEmitter is paletteRevEm: (initial: 0);
+	local StringListEmitter is paletteNamesEm: (initial: [SpecDrawStrings:PALETTE_BASIC]);
+	local BoolEmitter is paletteEditorOpenEm: (initial: false);
+	local Array of PaletteDef is palettesList: Array();
+	local Int is editorSwatchIdx: 0;
 	local Array of Int is basicPaletteColors: ColorPalette:basicColors();
 	local String is armedSwatchTarget: '';
 	local BoolEmitter is armPageBgEm: (initial: false);
@@ -165,6 +170,7 @@ is SpecDrawCoordinator{
 			i: i + 1;
 		}
 		recentList: recentStore:loadRecent();
+		loadPalettesFromStore();
 		syncRecentEmitters();
 		syncDocumentEmitters();
 	}
@@ -1193,17 +1199,247 @@ is SpecDrawCoordinator{
 
 	## IPaletteCoordinator.
 	replace Function of IntEmitter is selectedPaletteIndex(){ return paletteIdxEm; }
+	replace Function of IntEmitter is paletteRevision(){ return paletteRevEm; }
+	replace Function of BoolEmitter is isPaletteEditorOpen(){ return paletteEditorOpenEm; }
+
+	local Function is loadPalettesFromStore(){
+		palettesList:clear();
+		palettesList:add(item: PaletteDef(name: SpecDrawStrings:PALETTE_BASIC, colors: basicPaletteColors, readOnly: true));
+		local String is raw: settingsStore:loadPalettesJson();
+		local Array of PaletteDef is custom: ColorPalette:decodePalettesJson(jsonText: raw);
+		local Int is i: 0;
+		while { i < custom:length() } {
+			local PaletteDef is p: custom:get(index: i);
+			if { p:name != SpecDrawStrings:PALETTE_BASIC } then {
+				palettesList:add(item: p);
+			}
+			i: i + 1;
+		}
+		local String is activeName: ColorPalette:decodeActivePaletteName(jsonText: raw);
+		local Int is targetIdx: 0;
+		if { activeName:length() > 0 } then {
+			local Int is k: 0;
+			while { k < palettesList:length() } {
+				if { palettesList:get(index: k):name == activeName } then { targetIdx: k; }
+				k: k + 1;
+			}
+		}
+		paletteIdxEm:emit(value: targetIdx);
+		editorSwatchIdx: 0;
+		bumpPaletteRev();
+	}
+
+	local Function is savePalettesToStore(){
+		local PaletteDef is cur: activePaletteDef();
+		settingsStore:savePalettesJson(
+			palettesJson: ColorPalette:encodePalettesJson(palettes: palettesList, activeName: cur:name)
+		);
+	}
+
+	local Function is bumpPaletteRev(){
+		local Array of String is arr: paletteNames();
+		local List of String is lst: List();
+		local Int is i: 0;
+		while { i < arr:length() } {
+			lst:push(item: arr:get(index: i));
+			i: i + 1;
+		}
+		paletteNamesEm:emit(value: lst);
+		paletteRevEm:emit(value: paletteRevEm:current() + 1);
+	}
+
+	local Function of PaletteDef is activePaletteDef(){
+		local Int is idx: paletteIdxEm:current();
+		if { idx < 0 || idx >= palettesList:length() } then { idx: 0; }
+		if { palettesList:length() == 0 } then {
+			return PaletteDef(name: SpecDrawStrings:PALETTE_BASIC, colors: basicPaletteColors, readOnly: true);
+		}
+		return palettesList:get(index: idx);
+	}
+
+	local Function of String is uniquePaletteName(String is baseName){
+		local String is candidate: baseName;
+		local Int is suffix: 1;
+		forever {
+			local Boolean is taken: false;
+			local Int is i: 0;
+			while { i < palettesList:length() } {
+				if { palettesList:get(index: i):name == candidate } then { taken: true; }
+				i: i + 1;
+			}
+			if { !taken } then { return candidate; }
+			suffix: suffix + 1;
+			candidate: "{{baseName}} {{suffix}}";
+		}
+		return candidate;
+	}
+
+	replace Function of Array of String is paletteNames(){
+		local Array of String is names: Array();
+		local Int is i: 0;
+		while { i < palettesList:length() } {
+			names:add(item: palettesList:get(index: i):name);
+			i: i + 1;
+		}
+		if { names:length() == 0 } then { names:add(item: SpecDrawStrings:PALETTE_BASIC); }
+		return names;
+	}
+
+	replace Function of StringListEmitter is paletteNamesEmitter(){ return paletteNamesEm; }
+
+	replace Function of Boolean is isActivePaletteReadOnly(){
+		return activePaletteDef():readOnly;
+	}
+
+	replace Function of String is activePaletteName(){
+		return activePaletteDef():name;
+	}
+
+	replace Function of Int is selectedEditorSwatchIndex(){
+		local PaletteDef is p: activePaletteDef();
+		if { p:colors:length() == 0 } then { return -1; }
+		if { editorSwatchIdx < 0 } then { return 0; }
+		if { editorSwatchIdx >= p:colors:length() } then { return p:colors:length() - 1; }
+		return editorSwatchIdx;
+	}
 
 	replace Function is selectPalette(Int is index){
+		if { index < 0 || index >= palettesList:length() } then { return; }
+		if { paletteIdxEm:current() == index } then { return; }
 		paletteIdxEm:emit(value: index);
+		editorSwatchIdx: 0;
+		savePalettesToStore();
+		bumpPaletteRev();
 	}
 
 	replace Function is editPalette(){
-		statusTextEm:emit(value: 'Palette Editor (coming soon)');
+		editorSwatchIdx: 0;
+		paletteEditorOpenEm:emit(value: true);
+		bumpPaletteRev();
+	}
+
+	replace Function is closePaletteEditor(){
+		paletteEditorOpenEm:emit(value: false);
+	}
+
+	replace Function is createPalette(){
+		local String is name: uniquePaletteName(baseName: 'Custom');
+		local PaletteDef is next: (name: name, colors: ColorPalette:classic16Colors(), readOnly: false);
+		palettesList:add(item: next);
+		paletteIdxEm:emit(value: palettesList:length() - 1);
+		editorSwatchIdx: 0;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is duplicateActivePalette(){
+		local PaletteDef is cur: activePaletteDef();
+		local String is name: uniquePaletteName(baseName: "{{cur:name}} Copy");
+		local Array of Int is copyCols: Array();
+		local Int is i: 0;
+		while { i < cur:colors:length() } {
+			copyCols:add(item: cur:colors:get(index: i));
+			i: i + 1;
+		}
+		palettesList:add(item: PaletteDef(name: name, colors: copyCols, readOnly: false));
+		paletteIdxEm:emit(value: palettesList:length() - 1);
+		editorSwatchIdx: 0;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is renameActivePalette(String is name){
+		local PaletteDef is cur: activePaletteDef();
+		if { cur:readOnly } then { return; }
+		local String is trimmed: name:trim();
+		if { trimmed:length() == 0 || trimmed == SpecDrawStrings:PALETTE_BASIC } then { return; }
+		if { cur:name == trimmed } then { return; }
+		cur:name: trimmed;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is deleteActivePalette(){
+		local Int is idx: paletteIdxEm:current();
+		if { idx <= 0 || idx >= palettesList:length() } then { return; }
+		if { palettesList:get(index: idx):readOnly } then { return; }
+		palettesList:removeAt(index: idx);
+		local Int is nextIdx: if({ idx >= palettesList:length() }, { palettesList:length() - 1 }, { idx });
+		if { nextIdx < 0 } then { nextIdx: 0; }
+		paletteIdxEm:emit(value: nextIdx);
+		editorSwatchIdx: 0;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is selectEditorSwatch(Int is index){
+		local PaletteDef is cur: activePaletteDef();
+		if { index < 0 || index >= cur:colors:length() } then { return; }
+		editorSwatchIdx: index;
+		bumpPaletteRev();
+	}
+
+	replace Function is addPaletteSwatch(){
+		local PaletteDef is cur: activePaletteDef();
+		if { cur:readOnly } then { return; }
+		local Int is sel: selectedEditorSwatchIndex();
+		local Int is newCol: if({ sel >= 0 && sel < cur:colors:length() }, { cur:colors:get(index: sel) }, { 0xFF4C8BF5 });
+		cur:colors:add(item: newCol);
+		editorSwatchIdx: cur:colors:length() - 1;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is removePaletteSwatch(Int is index){
+		local PaletteDef is cur: activePaletteDef();
+		if { cur:readOnly } then { return; }
+		if { index < 0 || index >= cur:colors:length() } then { return; }
+		cur:colors:removeAt(index: index);
+		if { editorSwatchIdx >= cur:colors:length() } then {
+			editorSwatchIdx: cur:colors:length() - 1;
+		}
+		if { editorSwatchIdx < 0 } then { editorSwatchIdx: 0; }
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is reorderPaletteSwatch(Int is fromIdx, Int is toIdx){
+		local PaletteDef is cur: activePaletteDef();
+		if { cur:readOnly } then { return; }
+		local Int is n: cur:colors:length();
+		if { fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx } then { return; }
+		local Int is moved: cur:colors:get(index: fromIdx);
+		if { fromIdx < toIdx } then {
+			local Int is k: fromIdx;
+			while { k < toIdx } {
+				cur:colors:set(index: k, item: cur:colors:get(index: k + 1));
+				k: k + 1;
+			}
+		} else {
+			local Int is k: fromIdx;
+			while { k > toIdx } {
+				cur:colors:set(index: k, item: cur:colors:get(index: k - 1));
+				k: k - 1;
+			}
+		}
+		cur:colors:set(index: toIdx, item: moved);
+		editorSwatchIdx: toIdx;
+		savePalettesToStore();
+		bumpPaletteRev();
+	}
+
+	replace Function is setPaletteSwatchColor(Int is index, Int is argb){
+		local PaletteDef is cur: activePaletteDef();
+		if { cur:readOnly } then { return; }
+		if { index < 0 || index >= cur:colors:length() } then { return; }
+		if { cur:colors:get(index: index) == argb } then { return; }
+		cur:colors:set(index: index, item: argb);
+		savePalettesToStore();
+		bumpPaletteRev();
 	}
 
 	replace Function of Array of Int is activeColors(){
-		return basicPaletteColors;
+		return activePaletteDef():colors;
 	}
 
 	## IToolboxCoordinator.

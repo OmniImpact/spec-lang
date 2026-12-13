@@ -1972,6 +1972,56 @@ Class of SpecUnitTest is TestSuitWidgetsBehavior{
 		tbl:setCellSortNumForWidget(widget: sw0, col: 1, num: 2);
 		Assert:isTrue(tbl:rows:get(index: 0):get(index: 0) == 'Beta');
 
+		# TableView reorderable drag-to-reorder
+		local Int is reFrom: -1;
+		local Int is reTo: -1;
+		local TableView is rTbl: (
+			columns: Array(['', 'Item']),
+			colWidthsPt: Array([24.0, 120.0]),
+			rows: Array([Array(['', 'First']), Array(['', 'Second'])]),
+			sortable: false,
+			autoSort: false,
+			reorderable: true,
+			rowHeightPt: 24.0,
+			heightPt: 120.0,
+			onReorder: local Function(Int is fromIdx, Int is toIdx){
+				reFrom: fromIdx;
+				reTo: toIdx;
+			}
+		);
+		local Size is rTblSz: rTbl:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 200));
+		rTbl:arrange(bounds: Rect(x: 0, y: 0, width: rTblSz:width, height: rTblSz:height));
+		rTbl:paint(ctx: ctx);
+		local Int is bodyTop: rTbl:bodyNode:bounds:y;
+		Assert:isTrue(rTbl:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: 10, y: bodyTop + 10)));
+		Assert:isTrue(rTbl:onEvent(ev: InputEvent:PointerMotion(x: 10, y: bodyTop + 34)));
+		rTbl:paint(ctx: ctx);
+		Assert:isTrue(rTbl:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: bodyTop + 34)));
+		Assert:areEqualInt(0, reFrom);
+		Assert:areEqualInt(1, reTo);
+
+		# Popover minWidthPt / minHeightPt clamping during resize
+		local Popover is minPop: (
+			anchor: Button(label: 'Min'),
+			content: Label(text: 'Body'),
+			scrollable: false,
+			resizable: true,
+			minWidthPt: 260.0,
+			minHeightPt: 200.0
+		);
+		local Size is mpSz: minPop:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 60));
+		minPop:arrange(bounds: Rect(x: 10, y: 10, width: mpSz:width, height: mpSz:height));
+		minPop:paint(ctx: ctx);
+		minPop:viewportW: 600;
+		minPop:viewportH: 600;
+		minPop:setOpen(next: true);
+		minPop:customWidthPx: 80;
+		minPop:customHeightPx: 60;
+		minPop:paintOverlay(ctx: ctx);
+		Assert:isTrue(minPop:popupBounds:width >= 260);
+		Assert:isTrue(minPop:popupBounds:height >= 200);
+		minPop:setOpen(next: false);
+
 		# Toast with custom action buttons and no close 'X'
 		local Int is actClicks: 0;
 		local Toast is actTst: (

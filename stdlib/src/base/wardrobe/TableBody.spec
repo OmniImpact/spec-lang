@@ -31,6 +31,12 @@ Class of Node is TableBody{
 	Array of Array of Int is cellTextTintKinds: Array();
 	Array of Boolean is rowMuted: Array();
 	String is emptyText: '';
+	Boolean is reorderable: false;
+	Function is onReorder: local Function(Int is _from, Int is _to){};
+	local Int is dragIdx: -1;
+	local Int is dragTargetIdx: -1;
+	local Int is dragStartY: 0;
+	local Boolean is dragMoved: false;
 	local Int is lastClickRow: -1;
 	local Int is lastClickMs: 0;
 	local Boolean is measureCacheValid: false;
@@ -396,6 +402,11 @@ Class of Node is TableBody{
 				r: r + 1;
 			}
 		}
+		if { dragIdx >= 0 && dragMoved && dragTargetIdx >= 0 && dragTargetIdx < rows:length() } then {
+			local Int is lineY: bounds:y + rowYAt(r: dragTargetIdx);
+			if { dragTargetIdx > dragIdx } then { lineY: lineY + rowHeightAt(r: dragTargetIdx); }
+			ctx:fillRect(x: bounds:x + 2, y: lineY - 1, w: bounds:width - 4, h: 2, color: accArgb);
+		}
 	}
 
 	local Function is paintTableRow(
@@ -427,6 +438,9 @@ Class of Node is TableBody{
 				activeTheme:highlight:render(ctx: ctx, x: bounds:x, y: ry, w: bounds:width, h: rh, scaleFactor: sf);
 			}
 		}
+		if { reorderable && dragMoved && r == dragIdx } then {
+			ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: (45 << 24) | (accArgb & 0x00FFFFFF));
+		}
 
 		local Array of String is row: rows:get(index: r);
 		local Int is cx: bounds:x;
@@ -443,6 +457,17 @@ Class of Node is TableBody{
 		}
 
 		ctx:fillRect(x: bounds:x, y: ry + rh - 1, w: bounds:width, h: 1, color: divCol);
+		if { reorderable } then {
+			local Int is dotCol: if({ isSel }, { accTextCol }, { muted });
+			local Int is gx: bounds:x + padX;
+			local Int is gy: ry + (rh - 8) / 2;
+			local Int is dr: 0;
+			while { dr < 3 } {
+				ctx:fillRect(x: gx, y: gy + dr * 3, w: 2, h: 2, color: dotCol);
+				ctx:fillRect(x: gx + 4, y: gy + dr * 3, w: 2, h: 2, color: dotCol);
+				dr: dr + 1;
+			}
+		}
 	}
 
 	local Function of Int is tintedCellColor(Int is cTint, Int is fg, Boolean is isDarkBg){
@@ -543,6 +568,14 @@ Class of Node is TableBody{
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if { pe:kind == 1 } then {
+			if { reorderable && dragIdx >= 0 } then {
+				local Int is dy: pe:y - dragStartY;
+				if { dy < 0 } then { dy: -dy; }
+				if { dy > 3 } then { dragMoved: true; }
+				local Int is tgt: rowAtLocalY(relY: pe:y - bounds:y);
+				if { tgt >= 0 } then { dragTargetIdx: tgt; }
+				return true;
+			}
 			local Int is r: 0;
 			while { r < cellWidgets:length() } {
 				local Array of Node is rowW: cellWidgets:get(index: r);
@@ -571,7 +604,35 @@ Class of Node is TableBody{
 			}
 		}
 
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed && dragIdx >= 0 } then {
+			local Int is srcIdx: dragIdx;
+			local Int is dstIdx: dragTargetIdx;
+			local Boolean is wasMoved: dragMoved;
+			dragIdx: -1;
+			dragTargetIdx: -1;
+			dragMoved: false;
+			if { wasMoved && dstIdx >= 0 && dstIdx != srcIdx } then {
+				local Function is rcb: onReorder;
+				rcb(srcIdx, dstIdx);
+				return true;
+			}
+		}
+
 		if { pe:kind == 2 && pe:isLeftButton() && bounds:contains(px: pe:x, py: pe:y) } then {
+			if { pe:pressed && reorderable } then {
+				local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+				local Int is gripHitW: px(pt: (activeTheme:sizes:controlPaddingPt + 18.0) * uiSf);
+				if { pe:x < bounds:x + gripHitW } then {
+					local Int is gIdx: rowAtLocalY(relY: pe:y - bounds:y);
+					if { gIdx >= 0 } then {
+						dragIdx: gIdx;
+						dragTargetIdx: gIdx;
+						dragStartY: pe:y;
+						dragMoved: false;
+						return true;
+					}
+				}
+			}
 			local Int is r: 0;
 			while { r < cellWidgets:length() } {
 				local Array of Node is rowW: cellWidgets:get(index: r);
@@ -586,6 +647,16 @@ Class of Node is TableBody{
 					c: c + 1;
 				}
 				r: r + 1;
+			}
+			if { pe:pressed && reorderable } then {
+				local Int is pIdx: rowAtLocalY(relY: pe:y - bounds:y);
+				if { pIdx >= 0 } then {
+					dragIdx: pIdx;
+					dragTargetIdx: pIdx;
+					dragStartY: pe:y;
+					dragMoved: false;
+					return true;
+				}
 			}
 			if { !pe:pressed } then {
 				local Int is idx: rowAtLocalY(relY: pe:y - bounds:y);

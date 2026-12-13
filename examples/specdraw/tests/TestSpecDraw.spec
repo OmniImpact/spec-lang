@@ -6,16 +6,17 @@ Class of SpecUnitTest is TestSpecDraw{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
-		['base', 'sys', as File()],
+		['base', 'sys', [as File(), as Time()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [Color, DrawContext, GradientFill, GradientKind, GradientSpread, GradientStop, PixelCanvas, ThemePreset]],
-		['base', 'suit', 'layout', Rect],
+		['base', 'suit', [InputEvent, SuitCanvas]],
+		['base', 'suit', 'layout', [Constraints, Rect, Size]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind, ShapeNode]],
-		['specdraw', 'view', DrawCanvasScrap],
+		['specdraw', 'view', [DrawCanvasScrap, PaletteEditorPopover, PaletteView]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
 	];
@@ -870,5 +871,88 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(30, r:y);
 		Assert:areEqualInt(50, r:w);
 		Assert:areEqualInt(50, r:h);
+	}
+
+	Function is testCustomPalettesAndEditor(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+
+		# Basic is read-only and protected from mutation/deletion
+		Assert:isTrue(coord:palette():isActivePaletteReadOnly());
+		Assert:areEqualInt(257, coord:palette():activeColors():length());
+		coord:palette():deleteActivePalette();
+		coord:palette():addPaletteSwatch();
+		Assert:areEqualInt(257, coord:palette():activeColors():length());
+
+		# Create new palette seeded with classic 16 colors
+		coord:palette():editPalette();
+		Assert:isTrue(coord:palette():isPaletteEditorOpen():current());
+		coord:palette():createPalette();
+		Assert:isFalse(coord:palette():isActivePaletteReadOnly());
+		Assert:areEqualInt(16, coord:palette():activeColors():length());
+
+		# Rename, add, color, reorder, and remove swatches
+		coord:palette():renameActivePalette(name: 'Brand');
+		Assert:areEqualString('Brand', coord:palette():activePaletteName());
+		coord:palette():addPaletteSwatch();
+		Assert:areEqualInt(17, coord:palette():activeColors():length());
+		coord:palette():setPaletteSwatchColor(index: 16, argb: 0x80123456);
+		Assert:areEqualInt(0x80123456, coord:palette():activeColors():get(index: 16));
+		coord:palette():reorderPaletteSwatch(fromIdx: 16, toIdx: 0);
+		Assert:areEqualInt(0x80123456, coord:palette():activeColors():get(index: 0));
+		coord:palette():removePaletteSwatch(index: 1);
+		Assert:areEqualInt(16, coord:palette():activeColors():length());
+
+		# Verify persistence across coordinator restart
+		local SpecDrawCoordinator is coord2: (fileStore: store, recentStore: store, settingsStore: store);
+		Assert:areEqualString('Brand', coord2:palette():activePaletteName());
+		Assert:areEqualInt(16, coord2:palette():activeColors():length());
+		Assert:areEqualInt(0x80123456, coord2:palette():activeColors():get(index: 0));
+
+		# Delete custom palette falls back to Basic
+		coord2:palette():deleteActivePalette();
+		Assert:isTrue(coord2:palette():isActivePaletteReadOnly());
+		Assert:areEqualInt(1, coord2:palette():paletteNames():length());
+	}
+
+	Function is testPaletteEditorPopoverCloseAndRemoveButtons(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		local PaletteEditorPopover is pop: PaletteView():build(coord: coord:palette()) as PaletteEditorPopover;
+		local SuitCanvas is canvas: (width: 800, height: 600);
+		local DrawContext is ctx: (canvas: canvas);
+		local Size is sz: pop:measure(c: Constraints(minW: 0, maxW: 240, minH: 0, maxH: 400));
+		pop:arrange(bounds: Rect(x: 10, y: 300, width: sz:width, height: sz:height));
+		pop:paint(ctx: ctx);
+
+		coord:palette():createPalette();
+		coord:palette():editPalette();
+		local Int is t0: Time:monotonicMs();
+		pop:stepAnimations(nowMs: t0);
+		pop:stepAnimations(nowMs: t0 + 500);
+		pop:paintOverlay(ctx: ctx);
+		Assert:isTrue(coord:palette():isPaletteEditorOpen():current());
+
+		# Click headerRight 'x' close button on Popover
+		local Rect is hr: pop:headerRight:bounds;
+		local Int is hx: hr:x + hr:width / 2;
+		local Int is hy: hr:y + hr:height / 2;
+		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: hx, y: hy)));
+		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: hx, y: hy)));
+		Assert:isFalse(coord:palette():isPaletteEditorOpen():current());
+
+		# Re-open and click row 0 'x' remove swatch button
+		coord:palette():editPalette();
+		pop:stepAnimations(nowMs: t0 + 1000);
+		pop:stepAnimations(nowMs: t0 + 1500);
+		pop:paintOverlay(ctx: ctx);
+		Assert:isTrue(coord:palette():isPaletteEditorOpen():current());
+		local Int is beforeLen: coord:palette():activeColors():length();
+		local Rect is rmBounds: pop:swatchTable:bodyNode:cellWidgets:get(index: 0):get(index: 2):bounds;
+		local Int is rx: rmBounds:x + rmBounds:width / 2;
+		local Int is ry: rmBounds:y + rmBounds:height / 2;
+		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: rx, y: ry)));
+		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: rx, y: ry)));
+		Assert:areEqualInt(beforeLen - 1, coord:palette():activeColors():length());
 	}
 }

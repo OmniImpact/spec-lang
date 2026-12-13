@@ -25,6 +25,7 @@ Class of Node is TableView{
 	Boolean is sortable: true;
 	Boolean is autoSort: true;
 	Boolean is expand: false;
+	Boolean is reorderable: false;
 	TextAlign is headerAlign: TextAlign:LEFT;
 	Array of TextAlign is headerAligns: Array();
 	Int is flexCol: -1;
@@ -38,6 +39,7 @@ Class of Node is TableView{
 	Function is onDoubleClick: local Function(Int is _idx){};
 	Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){};
 	Function is onSort: local Function(Int is _col, Boolean is _asc){};
+	Function is onReorder: local Function(Int is _from, Int is _to){};
 
 	local Array of Array of Node is cellWidgets: Array();
 	local Array of Array of Boolean is hasCellWidget: Array();
@@ -56,6 +58,7 @@ Class of Node is TableView{
 	local Boolean is userResizedTarget: false;
 	local Boolean is didResizeDrag: false;
 	local Boolean is focused: false;
+	local Boolean is needsBodyArrange: false;
 
 	## Initializes a new [TableView] instance with [columns].
 	replace Function is init(
@@ -69,6 +72,7 @@ Class of Node is TableView{
 		Boolean is sortable: true,
 		Boolean is autoSort: true,
 		Boolean is expand: false,
+		Boolean is reorderable: false,
 		TextAlign is headerAlign: TextAlign:LEFT,
 		Array of TextAlign is headerAligns: Array(),
 		Int is flexCol: -1,
@@ -82,6 +86,7 @@ Class of Node is TableView{
 		Function is onDoubleClick: local Function(Int is _idx){},
 		Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){},
 		Function is onSort: local Function(Int is _col, Boolean is _asc){},
+		Function is onReorder: local Function(Int is _from, Int is _to){},
 		String is tooltip: ''
 	){
 		:columns: columns;
@@ -93,6 +98,7 @@ Class of Node is TableView{
 		:sortable: sortable;
 		:autoSort: autoSort;
 		:expand: expand;
+		:reorderable: reorderable;
 		:headerAlign: headerAlign;
 		:headerAligns: headerAligns;
 		:flexCol: flexCol;
@@ -106,6 +112,7 @@ Class of Node is TableView{
 		:onDoubleClick: onDoubleClick;
 		:onRightClickRow: onRightClickRow;
 		:onSort: onSort;
+		:onReorder: onReorder;
 		:tooltip: tooltip;
 
 		bodyNode: TableBody(
@@ -126,6 +133,11 @@ Class of Node is TableView{
 				rcb(rIdx, x, y);
 			}
 		);
+		bodyNode:reorderable: reorderable;
+		bodyNode:onReorder: local Function(Int is fromIdx, Int is toIdx){
+			local Function is cb: onReorder;
+			cb(fromIdx, toIdx);
+		};
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		:addChild(child: bodyScroll);
 		bodyNode:rowTintKinds: Array();
@@ -143,6 +155,13 @@ Class of Node is TableView{
 			});
 		}
 		:syncBody();
+	}
+
+	## Enables or disables drag-to-reorder row grips.
+	Function is setReorderable(Boolean is next){
+		reorderable: next;
+		bodyNode:reorderable: next;
+		:invalidate();
 	}
 
 	## Returns `true` if this node can accept keyboard focus.
@@ -180,6 +199,8 @@ Class of Node is TableView{
 		bodyNode:rowMuted: Array();
 		:syncBody();
 		bodyNode:invalidateMeasureCache();
+		bodyScroll:markLayoutDirty();
+		needsBodyArrange: true;
 		:markLayoutDirty();
 	}
 
@@ -257,6 +278,10 @@ Class of Node is TableView{
 		}
 		rW:set(index: col, item: widget);
 		rH:set(index: col, item: true);
+		bodyNode:invalidateMeasureCache();
+		bodyScroll:markLayoutDirty();
+		needsBodyArrange: true;
+		:markLayoutDirty();
 		if { sortKey != '' } then { :setCellSortKey(row: row, col: col, key: sortKey); }
 		if { hasSortNum } then { :setCellSortNum(row: row, col: col, num: sortNum); }
 		widget:applyTheme(theme: activeTheme);
@@ -267,6 +292,8 @@ Class of Node is TableView{
 		bodyNode:rowMuted: Array();
 		:syncBody();
 		bodyNode:invalidateMeasureCache();
+		bodyScroll:markLayoutDirty();
+		needsBodyArrange: true;
 		:markLayoutDirty();
 	}
 
@@ -509,6 +536,7 @@ Class of Node is TableView{
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
+		needsBodyArrange: false;
 		local Int is ins: 1;
 		local Int is hdrH: :headerHeightPx();
 		local Int is innerW: bounds:width - ins * 2;
@@ -520,8 +548,8 @@ Class of Node is TableView{
 		bodyNode:colWidthsPx: computedColWidthsPx;
 		bodyNode:trailingPadPx: emPx;
 		bodyNode:rowHeight: :rowHeightPx();
-		bodyNode:layoutDirty: true;
 		local Size is bsz: bodyNode:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
+		bodyNode:layoutDirty: true;
 		local Int is visW: innerW;
 		if { bsz:height > innerH } then {
 			local Int is sbW: bodyScroll:scrollbarSizePx();
@@ -540,15 +568,16 @@ Class of Node is TableView{
 			local Int is keepPad: (bodyScroll:scrollX + visW) - colSum;
 			bodyNode:trailingPadPx: if({ keepPad > emPx }, { keepPad }, { emPx });
 		}
+		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		bodyNode:layoutDirty: true;
 		bodyScroll:layoutDirty: true;
-		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
+		if { needsBodyArrange } then { :onArrange(bounds: bounds); }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
 		local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });

@@ -491,6 +491,7 @@ Class of Node is ScrollView{
 	replace Function is onArrange(Rect is bounds){
 		if { children:length() > 0 } then {
 			local Node is ch: children:get(index: 0);
+			local Boolean is chDirty: ch:layoutDirty;
 			if { horizontal } then {
 				local Size is csz: ch:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
 				contentW: csz:width;
@@ -500,6 +501,7 @@ Class of Node is ScrollView{
 				local Int is vh: viewH();
 				local Int is arrH: if({ csz:height > vh }, { csz:height }, { vh });
 				clampScroll();
+				if { chDirty } then { ch:layoutDirty: true; }
 				ch:arrange(bounds: Rect(x: bounds:x - scrollX, y: bounds:y - scrollY, width: arrW, height: arrH));
 			} else {
 				local Int is bw: if({ needsScrollbar() }, { barW() }, { 0 });
@@ -511,6 +513,7 @@ Class of Node is ScrollView{
 				local Int is vh: viewH();
 				local Int is arrH: if({ csz:height > vh }, { csz:height }, { vh });
 				clampScroll();
+				if { chDirty } then { ch:layoutDirty: true; }
 				ch:arrange(bounds: Rect(x: bounds:x, y: bounds:y - scrollY, width: cw, height: arrH));
 			}
 		}

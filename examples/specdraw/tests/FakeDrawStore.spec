@@ -15,6 +15,7 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FakeDrawStore{
 	Array of String is recent: Array();
 	ThemePreset is savedTheme: ThemePreset:DARK;
 	String is savedToolbarLayout: '';
+	String is savedPalettesJson: '';
 	Int is saveCount: 0;
 
 	replace Function of Boolean is exists(String is path){
@@ -63,5 +64,13 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FakeDrawStore{
 
 	replace Function is saveToolbarLayout(String is layoutJson){
 		savedToolbarLayout: layoutJson;
+	}
+
+	replace Function of String is loadPalettesJson(){
+		return savedPalettesJson;
+	}
+
+	replace Function is savePalettesJson(String is palettesJson){
+		savedPalettesJson: palettesJson;
 	}
 }

@@ -20,4 +20,10 @@ Interface is ISettingsStore{
 
 	## Persists the serialized toolbar layout [layoutJson].
 	Function is saveToolbarLayout(String is layoutJson);
+
+	## Loads the saved custom palettes JSON, or `''` if none is saved.
+	Function of String is loadPalettesJson();
+
+	## Persists the serialized custom palettes [palettesJson].
+	Function is savePalettesJson(String is palettesJson);
 }

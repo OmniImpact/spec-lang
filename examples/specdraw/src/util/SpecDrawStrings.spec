@@ -40,7 +40,7 @@ Class is SpecDrawStrings{
 	held String is ITEM_PAGE: 'Page';
 	held String is ITEM_ABOUT: 'About SpecDraw';
 
-	held String is PALETTE_BASIC: 'basic';
+	held String is PALETTE_BASIC: 'Default';
 	held String is BTN_EDIT: 'Edit';
 	held String is BTN_FIT: 'Fit';
 	held String is PROP_EMPTY_HINT: 'Open or create a document.';

@@ -1,5 +1,5 @@
 #! Package specdraw:view
-#! Pure CIMV Palette panel with palette dropdown, Edit button, and draggable 256-color + transparent swatches.
+#! Pure CIMV Palette panel with palette dropdown, Edit popover, and draggable color swatches.
 
 ## Declarative Palette panel hoisted onto [IPaletteCoordinator].
 Class is PaletteView{
@@ -11,7 +11,7 @@ Class is PaletteView{
 		['base', 'stitch', [Button, Draggable, ScrollView, SelectDropdown]],
 		['specdraw', 'model', ColorPalette],
 		['specdraw', 'util', SpecDrawStrings],
-		['specdraw', 'view', ColorSwatchNode],
+		['specdraw', 'view', [ColorSwatchNode, PaletteEditorPopover]],
 		['specdraw', 'coordinator', 'interfaces', IPaletteCoordinator]
 	];
 
@@ -21,27 +21,32 @@ Class is PaletteView{
 		Function is onDragStart: local Function(String is _payload){},
 		Function is onDragEnd: local Function(String is _payload){}
 	){
-		local Array of Int is colors: coord:activeColors();
-		local Array of Node is swatches: Array();
-		local Int is i: 0;
-		while { i < colors:length() } {
-			local Int is col: colors:get(index: i);
-			local String is payload: ColorPalette:encodePayload(argb: col);
-			local String is tip: if({ col == 0 }, { 'Transparent' }, { 'Color swatch (drag to property)' });
-			swatches:add(item: Draggable(
-				payload: payload,
-				dragLabel: tip,
-				showGrip: false,
-				tooltip: tip,
-				onDragStart: onDragStart,
-				onDragEnd: onDragEnd,
-				onClick: coord:pickPaletteColor,
-				child: ColorSwatchNode(color: col, widthPx: 16, heightPx: 16)
-			) as Node);
-			i: i + 1;
-		}
+		local FlowH is swatchFlow: (mainGapPt: 3.0, crossGapPt: 3.0);
+		local Function is rebuildSwatches: local Function(){
+			swatchFlow:clearChildren();
+			local Array of Int is colors: coord:activeColors();
+			local Int is i: 0;
+			while { i < colors:length() } {
+				local Int is col: colors:get(index: i);
+				local String is payload: ColorPalette:encodePayload(argb: col);
+				local String is tip: if({ col == 0 }, { 'Transparent' }, { 'Color swatch (drag to property)' });
+				swatchFlow:addChild(child: Draggable(
+					payload: payload,
+					dragLabel: tip,
+					showGrip: false,
+					tooltip: tip,
+					onDragStart: onDragStart,
+					onDragEnd: onDragEnd,
+					onClick: coord:pickPaletteColor,
+					child: ColorSwatchNode(color: col, widthPx: 16, heightPx: 16)
+				));
+				i: i + 1;
+			}
+			swatchFlow:markLayoutDirty();
+		};
+		rebuildSwatches();
 
-		return Padding(
+		local Node is panelNode: Padding(
 			all: 8.0,
 			child: Column(
 				gapPt: 6.0,
@@ -52,7 +57,7 @@ Class is PaletteView{
 						flexFlags: Array([true, false]),
 						children: Array([
 							SelectDropdown(
-								options: Array([SpecDrawStrings:PALETTE_BASIC]),
+								optionsEmitter: coord:paletteNamesEmitter(),
 								selectedIndex: coord:selectedPaletteIndex(),
 								compact: true,
 								onSelect: coord:selectPalette
@@ -66,14 +71,11 @@ Class is PaletteView{
 					),
 					ScrollView(
 						compact: true,
-						child: FlowH(
-							mainGapPt: 3.0,
-							crossGapPt: 3.0,
-							children: swatches
-						)
+						child: swatchFlow
 					)
 				])
 			)
 		);
+		return PaletteEditorPopover(coord: coord, anchor: panelNode, onRefresh: rebuildSwatches);
 	}
 }

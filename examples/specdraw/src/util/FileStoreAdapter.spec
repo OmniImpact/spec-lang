@@ -118,6 +118,23 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 		fileWrite(path: toolbarLayoutFilePath(), content: layoutJson);
 	}
 
+	## Loads the saved custom palettes JSON from `~/.config/specdraw/palettes.json`.
+	replace Function of String is loadPalettesJson(){
+		local String is path: palettesFilePath();
+		if { path:length() == 0 || !fileExists(path: path) } then { return ''; }
+		return fileRead(path: path, default: '');
+	}
+
+	## Saves [palettesJson] to `~/.config/specdraw/palettes.json`.
+	replace Function is savePalettesJson(String is palettesJson){
+		local String is dir: configDirPath();
+		if { dir:length() == 0 } then { return; }
+		if { !isDir(path: dir) } then {
+			makeDirAll(path: dir);
+		}
+		fileWrite(path: palettesFilePath(), content: palettesJson);
+	}
+
 	local Function of String is resolveAbsPath(String is path){
 		if { path:length() == 0 } then { return ''; }
 		if { isAbsolute(path: path) } then { return normalize(path: path); }
@@ -146,5 +163,11 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 		local String is dir: configDirPath();
 		if { dir:length() == 0 } then { return ''; }
 		return "{{dir}}/toolbar_layout.json";
+	}
+
+	local Function of String is palettesFilePath(){
+		local String is dir: configDirPath();
+		if { dir:length() == 0 } then { return ''; }
+		return "{{dir}}/palettes.json";
 	}
 }
