@@ -64,7 +64,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start(gdbPath: 'gdb'));
+		Assert:isTrue(client:start());
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 
@@ -149,7 +149,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start(gdbPath: 'gdb'));
+		Assert:isTrue(client:start());
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 		Assert:isTrue(client:setBreakpoints(file: targetSrc, lines: Array([15])):length() >= 1);
@@ -213,7 +213,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start(gdbPath: 'gdb'));
+		Assert:isTrue(client:start());
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 

@@ -264,6 +264,9 @@ Class is IrStmtLowerer{
 			}
 			return;
 		}
+		if { isBoxed } then {
+			b:emit(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr));
+		}
 		local [String] is savedMap: b:pushMapHintsFromType(t: varType);
 		local String is val: b:lowerExpr(expr: initExpr);
 		b:restoreMapHints(saved: savedMap);

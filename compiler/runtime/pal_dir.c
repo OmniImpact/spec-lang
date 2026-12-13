@@ -233,6 +233,7 @@ typedef struct {
 #elif defined(__APPLE__)
     int* fds;
     char** fd_paths;
+    int* fd_is_dir;
     int fd_len;
     int fd_cap;
 #elif defined(_WIN32)
@@ -341,6 +342,71 @@ long long spec_pal_watch_open(long long out_backend_addr) {
 #endif
 }
 
+#if defined(__APPLE__)
+static int spec_pal_watch_find_apple(SpecPalWatchCtx* ctx, const char* path) {
+    for (int i = 0; i < ctx->fd_len; i++) {
+        if (strcmp(ctx->fd_paths[i], path) == 0) return i;
+    }
+    return -1;
+}
+
+static void spec_pal_watch_remove_apple(SpecPalWatchCtx* ctx, int idx) {
+    if (idx < 0 || idx >= ctx->fd_len) return;
+    close(ctx->fds[idx]);
+    free(ctx->fd_paths[idx]);
+    int last = ctx->fd_len - 1;
+    if (idx != last) {
+        ctx->fds[idx] = ctx->fds[last];
+        ctx->fd_paths[idx] = ctx->fd_paths[last];
+        ctx->fd_is_dir[idx] = ctx->fd_is_dir[last];
+    }
+    ctx->fd_len--;
+}
+
+static bool spec_pal_watch_add_apple(SpecPalWatchCtx* ctx, const char* path, int is_dir) {
+    if (spec_pal_watch_find_apple(ctx, path) >= 0) return true;
+    int fd = open(path, O_EVTONLY);
+    if (fd < 0) return false;
+    struct kevent kev;
+    EV_SET(&kev, fd, EVFILT_VNODE, EV_ADD | EV_CLEAR, NOTE_WRITE | NOTE_DELETE | NOTE_RENAME | NOTE_ATTRIB | NOTE_EXTEND, 0, NULL);
+    if (kevent(ctx->fd_or_kq, &kev, 1, NULL, 0, NULL) < 0) { close(fd); return false; }
+    if (ctx->fd_len >= ctx->fd_cap) {
+        int nc = ctx->fd_cap == 0 ? 64 : ctx->fd_cap * 2;
+        int* nf = (int*)realloc(ctx->fds, (size_t)nc * sizeof(int));
+        char** np = (char**)realloc(ctx->fd_paths, (size_t)nc * sizeof(char*));
+        int* nd = (int*)realloc(ctx->fd_is_dir, (size_t)nc * sizeof(int));
+        if (!nf || !np || !nd) { close(fd); return false; }
+        ctx->fds = nf;
+        ctx->fd_paths = np;
+        ctx->fd_is_dir = nd;
+        ctx->fd_cap = nc;
+    }
+    ctx->fds[ctx->fd_len] = fd;
+    ctx->fd_paths[ctx->fd_len] = strdup(path);
+    ctx->fd_is_dir[ctx->fd_len] = is_dir;
+    ctx->fd_len++;
+    if (is_dir) {
+        DIR* dp = opendir(path);
+        if (dp) {
+            struct dirent* ent;
+            size_t dlen = strlen(path);
+            bool need_sep = dlen > 0 && path[dlen - 1] != '/';
+            while ((ent = readdir(dp)) != NULL) {
+                if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
+                char full[4096];
+                snprintf(full, sizeof(full), need_sep ? "%s/%s" : "%s%s", path, ent->d_name);
+                struct stat st;
+                if (lstat(full, &st) == 0 && !S_ISDIR(st.st_mode)) {
+                    spec_pal_watch_add_apple(ctx, full, 0);
+                }
+            }
+            closedir(dp);
+        }
+    }
+    return true;
+}
+#endif
+
 bool spec_pal_watch_add_dir(long long watch_handle, long long dir_cstr) {
     SpecPalWatchCtx* ctx = (SpecPalWatchCtx*)(intptr_t)watch_handle;
     const char* dir = (const char*)(intptr_t)dir_cstr;
@@ -370,24 +436,7 @@ bool spec_pal_watch_add_dir(long long watch_handle, long long dir_cstr) {
     ctx->wd_len++;
     return true;
 #elif defined(__APPLE__)
-    int fd = open(dir, O_EVTONLY);
-    if (fd < 0) return false;
-    struct kevent kev;
-    EV_SET(&kev, fd, EVFILT_VNODE, EV_ADD | EV_CLEAR, NOTE_WRITE | NOTE_DELETE | NOTE_RENAME | NOTE_ATTRIB | NOTE_EXTEND, 0, NULL);
-    if (kevent(ctx->fd_or_kq, &kev, 1, NULL, 0, NULL) < 0) { close(fd); return false; }
-    if (ctx->fd_len >= ctx->fd_cap) {
-        int nc = ctx->fd_cap == 0 ? 64 : ctx->fd_cap * 2;
-        int* nf = (int*)realloc(ctx->fds, (size_t)nc * sizeof(int));
-        char** np = (char**)realloc(ctx->fd_paths, (size_t)nc * sizeof(char*));
-        if (!nf || !np) { close(fd); return false; }
-        ctx->fds = nf;
-        ctx->fd_paths = np;
-        ctx->fd_cap = nc;
-    }
-    ctx->fds[ctx->fd_len] = fd;
-    ctx->fd_paths[ctx->fd_len] = strdup(dir);
-    ctx->fd_len++;
-    return true;
+    return spec_pal_watch_add_apple(ctx, dir, 1);
 #elif defined(_WIN32)
     if (ctx->dir_handle != INVALID_HANDLE_VALUE) return true;
     wchar_t* wp = spec_win_utf8_to_wide(dir);
@@ -453,20 +502,57 @@ long long spec_pal_watch_poll(long long watch_handle, long long timeout_ms, long
     }
     return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
 #elif defined(__APPLE__)
+    if (spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap)) return 1;
     long long ms = timeout_ms < 0 ? 0 : timeout_ms;
-    struct kevent kev;
+    struct kevent kevs[16];
     struct timespec ts;
     ts.tv_sec = ms / 1000;
     ts.tv_nsec = (ms % 1000) * 1000000L;
-    int kr = kevent(ctx->fd_or_kq, NULL, 0, &kev, 1, &ts);
+    int kr = kevent(ctx->fd_or_kq, NULL, 0, kevs, 16, &ts);
     if (kr <= 0) return kr == 0 ? 0 : -1;
-    const char* path = NULL;
-    for (int i = 0; i < ctx->fd_len; i++) {
-        if (ctx->fds[i] == (int)kev.ident) { path = ctx->fd_paths[i]; break; }
-    }
-    if (path) {
-        int kind = (kev.fflags & NOTE_DELETE) ? 2 : ((kev.fflags & NOTE_RENAME) ? 3 : 1);
-        spec_pal_watch_push_evt(ctx, kind, path);
+    for (int k = 0; k < kr; k++) {
+        int idx = -1;
+        for (int i = 0; i < ctx->fd_len; i++) {
+            if (ctx->fds[i] == (int)kevs[k].ident) { idx = i; break; }
+        }
+        if (idx < 0) continue;
+        unsigned int ff = kevs[k].fflags;
+        if (!ctx->fd_is_dir[idx]) {
+            int kind = (ff & NOTE_DELETE) ? 2 : ((ff & NOTE_RENAME) ? 3 : 1);
+            spec_pal_watch_push_evt(ctx, kind, ctx->fd_paths[idx]);
+            if (ff & (NOTE_DELETE | NOTE_RENAME)) {
+                spec_pal_watch_remove_apple(ctx, idx);
+            }
+        } else {
+            if (ff & (NOTE_DELETE | NOTE_RENAME)) {
+                int kind = (ff & NOTE_DELETE) ? 2 : 3;
+                spec_pal_watch_push_evt(ctx, kind, ctx->fd_paths[idx]);
+                spec_pal_watch_remove_apple(ctx, idx);
+            } else if (ff & NOTE_WRITE) {
+                char* dir_copy = strdup(ctx->fd_paths[idx]);
+                if (dir_copy) {
+                    DIR* dp = opendir(dir_copy);
+                    if (dp) {
+                        struct dirent* ent;
+                        size_t dlen = strlen(dir_copy);
+                        bool need_sep = dlen > 0 && dir_copy[dlen - 1] != '/';
+                        while ((ent = readdir(dp)) != NULL) {
+                            if (strcmp(ent->d_name, ".") == 0 || strcmp(ent->d_name, "..") == 0) continue;
+                            char full[4096];
+                            snprintf(full, sizeof(full), need_sep ? "%s/%s" : "%s%s", dir_copy, ent->d_name);
+                            if (spec_pal_watch_find_apple(ctx, full) < 0) {
+                                struct stat st;
+                                int is_sub = (lstat(full, &st) == 0 && S_ISDIR(st.st_mode)) ? 1 : 0;
+                                spec_pal_watch_push_evt(ctx, 0, full);
+                                spec_pal_watch_add_apple(ctx, full, is_sub);
+                            }
+                        }
+                        closedir(dp);
+                    }
+                    free(dir_copy);
+                }
+            }
+        }
     }
     return spec_pal_watch_pop_evt(ctx, out_kind, out_path, path_cap) ? 1 : 0;
 #elif defined(_WIN32)
@@ -536,6 +622,7 @@ void spec_pal_watch_close(long long watch_handle) {
     for (int i = 0; i < ctx->fd_len; i++) { close(ctx->fds[i]); free(ctx->fd_paths[i]); }
     free(ctx->fds);
     free(ctx->fd_paths);
+    free(ctx->fd_is_dir);
     if (ctx->fd_or_kq >= 0) close(ctx->fd_or_kq);
 #elif defined(_WIN32)
     if (ctx->dir_handle != INVALID_HANDLE_VALUE) { CancelIo(ctx->dir_handle); CloseHandle(ctx->dir_handle); }

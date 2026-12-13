@@ -1316,6 +1316,7 @@ long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long l
 long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
     SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
     if (!h || h->in_fd < 0 || !buf_addr || len <= 0) return -1;
+    signal(SIGPIPE, SIG_IGN);
     const char* p = (const char*)(intptr_t)buf_addr;
     size_t left = (size_t)len;
     size_t total = 0;
