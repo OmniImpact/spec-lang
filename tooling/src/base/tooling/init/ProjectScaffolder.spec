@@ -7,8 +7,8 @@ Class is ProjectScaffolder{
 	merge [[String]] is using: [
 		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
-		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
 		['base', 'tooling', 'init', ScaffoldResult]
 	];
@@ -51,8 +51,8 @@ Class is ProjectScaffolder{
 			if { isLower || isUpper || isDigit } then {
 				if { out == '' && isDigit } then { out: 'p'; }
 				match [
-					{ capNext && isLower }: { out: "{{out}}{{String:fromCharCode(code: code - 32)}}"; },
-					{ !capNext && isUpper && !isPascal }: { out: "{{out}}{{String:fromCharCode(code: code + 32)}}"; },
+					{ capNext && isLower }: { out: "{{out}}{{String:fromCodePoint(code: code - 32)}}"; },
+					{ !capNext && isUpper && !isPascal }: { out: "{{out}}{{String:fromCodePoint(code: code + 32)}}"; },
 					else: { out: "{{out}}{{ch}}"; }
 				]
 				capNext: false;
@@ -66,7 +66,7 @@ Class is ProjectScaffolder{
 
 	local Function of Boolean is ensureDir(String is dirPath){
 		if { dirPath == '' || dirPath == '.' } then { return true; }
-		return Process:execute(command: 'mkdir', args: Array(['-p', dirPath])) == 0;
+		return Dir:makeDirAll(path: dirPath);
 	}
 
 	local Function of Boolean is writeTracked(String is path, String is content, ScaffoldResult is res){
@@ -87,7 +87,6 @@ Class is ProjectScaffolder{
 		manifest['sourceDirs']: sourceDirs;
 		manifest['output']: outputBin;
 		manifest['physicalPixelDimensions']: false;
-		manifest['flags']: Array(['--quiet']);
 
 		local Map of Any is tests: [:];
 		tests['dirs']: Array(['tests']);
@@ -104,7 +103,7 @@ Class is ProjectScaffolder{
 		local String is s: "#! {{projectName}} — Spec Application\n\n";
 		s: "{{s}}Class is Main{\n";
 		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}'];\n\n";
-		s: "{{s}}\tmerge [[String]] is using: [\n";
+		s: "{{s}}\treplace [[String]] is using: [\n";
 		s: "{{s}}\t\t['base', 'sys', as Output()],\n";
 		s: "{{s}}\t\t['base', 'struct', Map]\n";
 		s: "{{s}}\t];\n\n";
@@ -135,11 +134,126 @@ Class is ProjectScaffolder{
 		s: "{{s}}Class of SpecUnitTest is MainTest{\n";
 		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n";
 		s: "{{s}}\tmerge [[String]] is using: [\n";
-		s: "{{s}}\t\t['specunit', [SpecUnitTest, as Assert()]]\n";
+		s: "{{s}}\t\t['specunit', [SpecUnitTest, TestScope, as Assert()]]\n";
 		s: "{{s}}\t];\n\n";
+		s: "{{s}}\treplace [Str] is testGroup: ['{{pkgName}}'];\n";
+		s: "{{s}}\treplace TestScope is testScope: TestScope:SURFACE;\n\n";
 		s: "{{s}}\tFunction is testSanity(){\n";
 		s: "{{s}}\t\tAssert:isTrue(true);\n";
 		s: "{{s}}\t\tAssert:areEqualInt(2, 1 + 1);\n";
+		s: "{{s}}\t}\n";
+		s: "{{s}}}\n";
+		return s;
+	}
+
+	local Function of String is buildGuiInterfaceSpec(String is projectName, String is pkgName){
+		local String is s: "#! Package {{pkgName}}:coordinator:interfaces\n";
+		s: "{{s}}#! Capability contract driving [AppView] for {{projectName}}.\n\n";
+		s: "{{s}}## Coordinator interface for [AppView].\n";
+		s: "{{s}}Interface is IAppCoordinator{\n";
+		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'coordinator', 'interfaces'];\n\n";
+		s: "{{s}}\tmerge [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'signal', TextEmitter]\n";
+		s: "{{s}}\t];\n\n";
+		s: "{{s}}\t## Emits the status greeting displayed in the window.\n";
+		s: "{{s}}\tFunction of TextEmitter is statusText();\n\n";
+		s: "{{s}}\t## Handles the primary action button.\n";
+		s: "{{s}}\tFunction is onAction();\n";
+		s: "{{s}}}\n";
+		return s;
+	}
+
+	local Function of String is buildGuiCoordinatorSpec(String is projectName, String is pkgName){
+		local String is s: "#! Package {{pkgName}}:coordinator\n";
+		s: "{{s}}#! Coordinator managing state for {{projectName}}.\n\n";
+		s: "{{s}}## Implementation of [IAppCoordinator].\n";
+		s: "{{s}}Class of IAppCoordinator is AppCoordinator{\n";
+		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'coordinator'];\n\n";
+		s: "{{s}}\tmerge [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'signal', TextEmitter],\n";
+		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n";
+		s: "{{s}}\t];\n\n";
+		s: "{{s}}\tlocal TextEmitter is statusEm: (initial: 'Ready');\n";
+		s: "{{s}}\tlocal Int is clicks: 0;\n\n";
+		s: "{{s}}\treplace Function of TextEmitter is statusText(){ return statusEm; }\n\n";
+		s: "{{s}}\treplace Function is onAction(){\n";
+		s: "{{s}}\t\tclicks: clicks + 1;\n";
+		s: "{{s}}\t\tstatusEm:emit(value: \"Clicked \" . '{' . '{clicks}' . '} time(s)\");\n";
+		s: "{{s}}\t}\n";
+		s: "{{s}}}\n";
+		return s;
+	}
+
+	local Function of String is buildGuiViewSpec(String is projectName, String is pkgName){
+		local String is s: "#! Package {{pkgName}}:view\n";
+		s: "{{s}}#! Pure declarative CIMV view for {{projectName}}.\n\n";
+		s: "{{s}}## Root [SuitView] bound to [IAppCoordinator].\n";
+		s: "{{s}}Class of SuitView is AppView{\n";
+		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n";
+		s: "{{s}}\tmerge [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'struct', Array],\n";
+		s: "{{s}}\t\t['base', 'suit', 'layout', [Center, Column, Node]],\n";
+		s: "{{s}}\t\t['base', 'stitch', [Button, Label, SuitView]],\n";
+		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n";
+		s: "{{s}}\t];\n\n";
+		s: "{{s}}\tIAppCoordinator is coord;\n\n";
+		s: "{{s}}\t## Initializes [AppView] with [coord].\n";
+		s: "{{s}}\treplace Function is init(IAppCoordinator is coord){\n";
+		s: "{{s}}\t\t:coord: coord;\n";
+		s: "{{s}}\t}\n\n";
+		s: "{{s}}\treplace Function of Node is onCreate(){\n";
+		s: "{{s}}\t\treturn Center(\n";
+		s: "{{s}}\t\t\tchild: Column(\n";
+		s: "{{s}}\t\t\t\tgapPt: 12.0,\n";
+		s: "{{s}}\t\t\t\tchildren: Array([\n";
+		s: "{{s}}\t\t\t\t\tLabel(text: coord:statusText()) as Node,\n";
+		s: "{{s}}\t\t\t\t\tButton(label: 'Click Me', onClick: coord:onAction) as Node\n";
+		s: "{{s}}\t\t\t\t])\n";
+		s: "{{s}}\t\t\t)\n";
+		s: "{{s}}\t\t);\n";
+		s: "{{s}}\t}\n";
+		s: "{{s}}}\n";
+		return s;
+	}
+
+	local Function of String is buildGuiMainSpec(String is projectName, String is pkgName){
+		local String is s: "#! Package {{pkgName}}\n";
+		s: "{{s}}#! Composition root for {{projectName}}.\n\n";
+		s: "{{s}}## Launches the {{projectName}} GUI window.\n";
+		s: "{{s}}Class is Main{\n";
+		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}'];\n\n";
+		s: "{{s}}\treplace [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'struct', Map],\n";
+		s: "{{s}}\t\t['base', 'suit', SuitApp],\n";
+		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n";
+		s: "{{s}}\t\t['{{pkgName}}', 'view', AppView]\n";
+		s: "{{s}}\t];\n\n";
+		s: "{{s}}\treplace Function is init(Map of String is args){\n";
+		s: "{{s}}\t\tlocal SuitApp is app: (width: 720, height: 480, title: '{{projectName}}', centerOnOpen: true);\n";
+		s: "{{s}}\t\tlocal AppCoordinator is coord: ();\n";
+		s: "{{s}}\t\tapp:setRootView(view: AppView(coord: coord));\n";
+		s: "{{s}}\t\tapp:run();\n";
+		s: "{{s}}\t}\n";
+		s: "{{s}}}\n";
+		return s;
+	}
+
+	local Function of String is buildGuiTestSpec(String is projectName, String is pkgName){
+		local String is s: "#! specunit: suite\n";
+		s: "{{s}}#! Starter unit tests for {{projectName}}.\n\n";
+		s: "{{s}}Class of SpecUnitTest is MainTest{\n";
+		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n";
+		s: "{{s}}\tmerge [[String]] is using: [\n";
+		s: "{{s}}\t\t['specunit', [SpecUnitTest, TestScope, as Assert()]],\n";
+		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', AppCoordinator]\n";
+		s: "{{s}}\t];\n\n";
+		s: "{{s}}\treplace [Str] is testGroup: ['{{pkgName}}'];\n";
+		s: "{{s}}\treplace TestScope is testScope: TestScope:SURFACE;\n\n";
+		s: "{{s}}\tFunction is testCoordinatorAction(){\n";
+		s: "{{s}}\t\tlocal AppCoordinator is coord: ();\n";
+		s: "{{s}}\t\tAssert:areEqualString('Ready', coord:statusText():current());\n";
+		s: "{{s}}\t\tcoord:onAction();\n";
+		s: "{{s}}\t\tAssert:areEqualString('Clicked 1 time(s)', coord:statusText():current());\n";
 		s: "{{s}}\t}\n";
 		s: "{{s}}}\n";
 		return s;
@@ -151,9 +265,11 @@ Class is ProjectScaffolder{
 		s: "{{s}}Class of SpecUnitTest is {{testClass}}{\n";
 		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n";
 		s: "{{s}}\tmerge [[String]] is using: [\n";
-		s: "{{s}}\t\t['specunit', [SpecUnitTest, as Assert()]],\n";
+		s: "{{s}}\t\t['specunit', [SpecUnitTest, TestScope, as Assert()]],\n";
 		s: "{{s}}\t\t['{{pkgName}}', {{className}}]\n";
 		s: "{{s}}\t];\n\n";
+		s: "{{s}}\treplace [Str] is testGroup: ['{{pkgName}}'];\n";
+		s: "{{s}}\treplace TestScope is testScope: TestScope:SURFACE;\n\n";
 		s: "{{s}}\tFunction is testLibrary(){\n";
 		s: "{{s}}\t\tlocal {{className}} is lib: {{className}}();\n";
 		s: "{{s}}\t\tAssert:areEqualString('0.1.0', lib:version());\n";
@@ -163,11 +279,11 @@ Class is ProjectScaffolder{
 		return s;
 	}
 
-	## Scaffolds a new Spec application or library at [targetPath] and returns a [ScaffoldResult].
-	Function of ScaffoldResult is scaffold(String is targetPath, Boolean is isLib: false, Boolean is force: false){
+	## Scaffolds a new Spec application, GUI app, or library at [targetPath] and returns a [ScaffoldResult].
+	Function of ScaffoldResult is scaffold(String is targetPath, Boolean is isLib: false, Boolean is isGui: false, Boolean is force: false){
 		local ScaffoldResult is res: ();
 		res:targetPath: targetPath;
-		res:modeLabel: if({ isLib }, { 'library' }, { 'application' });
+		res:modeLabel: if({ isLib }, { 'library' }, { if({ isGui }, { 'GUI application' }, { 'application' }) });
 
 		local String is projectName: extractProjectName(path: targetPath);
 		if { projectName == '' || projectName == '.' } then { projectName: 'spec_project'; }
@@ -208,6 +324,31 @@ Class is ProjectScaffolder{
 			if { !writeTracked(path: joinPath(baseDir: srcDir, relPath: libFile), content: libStr, res: res) } then { return res; }
 			local String is testStr: buildLibTestSpec(projectName: projectName, pkgName: pkgName, className: pascalName, testClass: testClass);
 			if { !writeTracked(path: joinPath(baseDir: testsDir, relPath: testFile), content: testStr, res: res) } then { return res; }
+		} else if { isGui } then {
+			local String is ifaceDir: joinPath(baseDir: srcDir, relPath: 'coordinator/interfaces');
+			local String is coordDir: joinPath(baseDir: srcDir, relPath: 'coordinator');
+			local String is viewDir: joinPath(baseDir: srcDir, relPath: 'view');
+			if { !ensureDir(dirPath: ifaceDir) || !ensureDir(dirPath: coordDir) || !ensureDir(dirPath: viewDir) } then {
+				res:errorMessage: "Could not create GUI project directories under '{{targetPath}}'";
+				return res;
+			}
+			local String is manifestStr: buildManifest(
+				projectName: projectName,
+				entrySource: 'src/Main.spec',
+				outputBin: "bin/{{pkgName}}",
+				sourceDirs: Array(['src'])
+			);
+			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
+			local String is ifacePath: joinPath(baseDir: ifaceDir, relPath: 'IAppCoordinator.spec');
+			local String is coordPath: joinPath(baseDir: coordDir, relPath: 'AppCoordinator.spec');
+			local String is viewPath: joinPath(baseDir: viewDir, relPath: 'AppView.spec');
+			local String is mainPath: joinPath(baseDir: srcDir, relPath: 'Main.spec');
+			local String is testPath: joinPath(baseDir: testsDir, relPath: 'MainTest.spec');
+			if { !writeTracked(path: ifacePath, content: buildGuiInterfaceSpec(projectName: projectName, pkgName: pkgName), res: res) } then { return res; }
+			if { !writeTracked(path: coordPath, content: buildGuiCoordinatorSpec(projectName: projectName, pkgName: pkgName), res: res) } then { return res; }
+			if { !writeTracked(path: viewPath, content: buildGuiViewSpec(projectName: projectName, pkgName: pkgName), res: res) } then { return res; }
+			if { !writeTracked(path: mainPath, content: buildGuiMainSpec(projectName: projectName, pkgName: pkgName), res: res) } then { return res; }
+			if { !writeTracked(path: testPath, content: buildGuiTestSpec(projectName: projectName, pkgName: pkgName), res: res) } then { return res; }
 		} else {
 			local String is manifestStr: buildManifest(
 				projectName: projectName,

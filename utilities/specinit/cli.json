@@ -1,9 +1,19 @@
 {
   "name": "specinit",
   "version": "0.1.0",
-  "description": "Project scaffolding tool for Spec",
-  "usage": "specinit <project_path> [--lib] [--force]",
+  "description": "Project scaffolding and toolchain installer for Spec",
+  "usage": "specinit <project_path> [--app|--gui|--lib] [--force]\n       specinit install",
   "options": [
+    {
+      "long": "app",
+      "type": "bool",
+      "description": "Scaffold a CLI application (default)"
+    },
+    {
+      "long": "gui",
+      "type": "bool",
+      "description": "Scaffold a CIMV Suit GUI application"
+    },
     {
       "long": "lib",
       "type": "bool",

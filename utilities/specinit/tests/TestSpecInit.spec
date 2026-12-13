@@ -102,5 +102,17 @@ Class of SpecUnitTest is TestSpecInit{
 		local String is libManifestRaw: fileReadResult(path: "{{libDir}}/specinit_lib_{{pid}}.json"):unwrapOr(default: '');
 		local Any is parsedLib: Json:parse(text: libManifestRaw);
 		Assert:areEqualString('0.1.0', Json:getString(obj: parsedLib, key: 'version'));
+
+		local String is guiDir: tmpDir . '/specinit_gui_' . pid;
+		local Int is guiCode: Process:execute(command: si, args: Array([guiDir, '--gui', '--force']));
+		Assert:areEqualInt(0, guiCode);
+		Assert:isTrue(fileExists(path: "{{guiDir}}/specinit_gui_{{pid}}.json"));
+		Assert:isTrue(fileExists(path: guiDir . '/src/Main.spec'));
+		Assert:isTrue(fileExists(path: guiDir . '/src/coordinator/interfaces/IAppCoordinator.spec'));
+		Assert:isTrue(fileExists(path: guiDir . '/src/coordinator/AppCoordinator.spec'));
+		Assert:isTrue(fileExists(path: guiDir . '/src/view/AppView.spec'));
+		Assert:isTrue(fileExists(path: guiDir . '/tests/MainTest.spec'));
+		local String is guiTestRaw: fileReadResult(path: guiDir . '/tests/MainTest.spec'):unwrapOr(default: '');
+		Assert:isTrue(guiTestRaw:contains(needle: 'TestScope:SURFACE'));
 	}
 }

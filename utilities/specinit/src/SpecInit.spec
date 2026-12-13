@@ -19,6 +19,7 @@ Class is SpecInit{
 		local Array of String is pos: cli:positionals();
 		local String is targetPath: pos:get(index: 0, default: '');
 		local Boolean is isLib: cli:getBool(name: 'lib');
+		local Boolean is isGui: cli:getBool(name: 'gui');
 		local Boolean is force: cli:getBool(name: 'force');
 
 		if { pos:length() > 1 } then {
@@ -32,7 +33,7 @@ Class is SpecInit{
 			Process:exit(status: 2);
 		}
 
-		local ScaffoldResult is res: ProjectScaffolder():scaffold(targetPath: targetPath, isLib: isLib, force: force);
+		local ScaffoldResult is res: ProjectScaffolder():scaffold(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
 		if { !res:ok } then {
 			Stderr:line(text: "Error: {{res:errorMessage}}");
 			Process:exit(status: 1);
@@ -44,6 +45,10 @@ Class is SpecInit{
 			text: "Initialized Spec {{res:modeLabel}} project '{{res:projectName}}' at {{res:targetPath}}",
 			color: CleoColor:ansi(code: 252),
 			rightText: '✔ CREATED'
+		);
+		pSec:addLine(
+			text: "Next: cd {{res:targetPath}} && specbuild run && specbuild test",
+			color: CleoColor:ansi(code: 245)
 		);
 		ui:render();
 	}
