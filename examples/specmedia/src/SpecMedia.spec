@@ -21,7 +21,7 @@ Class is SpecMedia{
 			centerOnOpen: true
 		);
 		local SpecMediaCoordinator is coord: (onRequestExit: app:stop);
-		local SpecMediaView is view: (coord: coord, attachedApp: app);
+		local SpecMediaView is view: (coord: coord);
 		app:setRootView(view: view);
 		app:run();
 		coord:closeFile();

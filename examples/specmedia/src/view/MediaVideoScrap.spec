@@ -1,23 +1,26 @@
 #! Package specmedia:view
-#! Declarative [Node] displaying video frames from [MediaPlayerController] scaled to fit its bounds.
+#! Declarative [Node] displaying video frames from [IMediaPlayer] scaled to fit its bounds.
 
+## [Node] rendering decoded video frames from an [IMediaPlayer].
 Class of Node is MediaVideoScrap{
 	replace [String] is namespace: ['specmedia', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [DrawContext, PixelCanvas]],
 		['base', 'suit', 'layout', [Constraints, Node, Size]],
-		['specmedia', 'coordinator', MediaPlayerController],
+		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, NoOpMediaPlayer]],
 		['specmedia', 'view', MediaFitBlit]
 	];
 
-	MediaPlayerController is player: ();
+	IMediaPlayer is player: NoOpMediaPlayer();
+	local PixelCanvas is cachedFrame: PixelCanvas:EMPTY;
 
-	replace Function is init(MediaPlayerController is player){
+	## Initializes a video viewport bound to [player].
+	replace Function is init(IMediaPlayer is player){
 		:player: player;
-		:player:onInvalidate: local Function(){
+		:player:setOnInvalidate(fn: local Function(){
 			invalidate();
-		};
+		});
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
@@ -26,13 +29,23 @@ Class of Node is MediaVideoScrap{
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
 
-	replace Function is onPaint(DrawContext is ctx){
+	replace Function of Boolean is stepAnimations(Int is _nowMs){
+		if { !player:isPlaying() } then { return false; }
 		player:tick();
-		if { player:hasVideoFrame } then {
-			MediaFitBlit:drawFit(ctx: ctx, src: player:videoFrame, bounds: bounds);
+		return player:isPlaying();
+	}
+
+	replace Function is onDispose(){
+		if { cachedFrame:width > 0 && cachedFrame:height > 0 } then {
+			cachedFrame:dispose();
+			cachedFrame: PixelCanvas:EMPTY;
 		}
-		if { player:playing } then {
-			invalidate();
+	}
+
+	replace Function is onPaint(DrawContext is ctx){
+		cachedFrame: player:copyVideoFrame(dst: cachedFrame);
+		if { cachedFrame:width > 0 && cachedFrame:height > 0 } then {
+			MediaFitBlit:drawFit(ctx: ctx, src: cachedFrame, bounds: bounds);
 		}
 	}
 }

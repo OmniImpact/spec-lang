@@ -1,34 +1,36 @@
 #! Package specmedia:coordinator
 #! Controls audio/video playback, seeking, and frame updates for a single [MediaStream].
 
-Class is MediaPlayerController{
+## Implementation of [IMediaPlayer] for one [MediaStream].
+Class of IMediaPlayer is MediaPlayerController{
 	replace [String] is namespace: ['specmedia', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
 		['base', 'struct', List],
-		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
-		['base', 'sys', as Process()],
+		['base', 'signal', [FloatEmitter, TextEmitter]],
+		['base', 'sys', [as Defer(), as Mem(), as Process(), SpinLock]],
 		['base', 'audio', Audio],
 		['base', 'audio', as Audio()],
-		['base', 'fabric', PixelCanvas],
-		['base', 'media', MediaStream]
+		['base', 'fabric', [Color, PixelCanvas]],
+		['base', 'media', MediaStream],
+		['specmedia', 'coordinator', 'interfaces', IMediaPlayer]
 	];
 
-	String is lib: '';
-	MediaStream is stream: ();
-	PixelCanvas is videoFrame: (width: 1, height: 1);
-	Boolean is hasVideoFrame: false;
-	Boolean is playing: false;
-	Function is onInvalidate: local Function(){};
+	local MediaStream is stream: ();
+	local PixelCanvas is videoFrameBuf: PixelCanvas:EMPTY;
+	local Boolean is videoFrameReady: false;
+	local Boolean is playing: false;
+	local Boolean is atEof: false;
+	local Function() is onInvalidate: local Function(){};
+	local SpinLock is stateLock: ();
 
-	BoolEmitter is playingEm: (initial: false);
-	FloatEmitter is positionSecEm: (initial: 0.0);
-	FloatEmitter is durationSecEm: (initial: 1.0);
-	TextEmitter is timeTextEm: (initial: '00:00 / 00:00');
-	TextEmitter is playLabelEm: (initial: 'Play');
-	TextEmitter is hwAccelTextEm: (initial: 'HW Accel: No');
-	TextEmitter is fpsTextEm: (initial: 'FPS: 0');
+	local FloatEmitter is positionSecEmVal: (initial: 0.0);
+	local FloatEmitter is durationSecEmVal: (initial: 1.0);
+	local TextEmitter is timeTextEmVal: (initial: '00:00 / 00:00');
+	local TextEmitter is playLabelEmVal: (initial: 'Play');
+	local TextEmitter is hwAccelTextEmVal: (initial: 'HW Accel: No');
+	local TextEmitter is fpsTextEmVal: (initial: 'FPS: 0');
 
 	local Boolean is closing: false;
 	local Int is currentPosMs: 0;
@@ -41,36 +43,73 @@ Class is MediaPlayerController{
 	local List of Byte is pcmBuf: (byteMode: true);
 
 	## Initializes a controller for an opened [stream].
-	replace Function is init(MediaStream is stream: (), String is lib: ''){
+	replace Function is init(MediaStream is stream: ()){
 		:stream: stream;
-		:lib: lib;
 		if { stream:isOpen() && stream:hasVideo && stream:width > 0 && stream:height > 0 } then {
-			videoFrame: PixelCanvas(width: stream:width, height: stream:height);
-			videoFrame:clear(color: -16777216);
-			hasVideoFrame: true;
-			stream:readVideoFrame(dstCanvas: videoFrame);
+			videoFrameBuf: PixelCanvas(width: stream:width, height: stream:height);
+			videoFrameBuf:clear(color: Color():toArgb());
+			videoFrameReady: true;
+			stream:readVideoFrame(dstCanvas: videoFrameBuf);
 		}
 		local Float is durSec: (stream:durationMs as Float) / 1000.0;
 		if { durSec < 0.1 } then { durSec: 1.0; }
-		durationSecEm:emit(value: durSec);
-		hwAccelTextEm:emit(value: if({ stream:hwAccel }, { 'HW Accel: Yes' }, { 'HW Accel: No' }));
-		fpsTextEm:emit(value: 'FPS: 0');
+		durationSecEmVal:emit(value: durSec);
+		hwAccelTextEmVal:emit(value: if({ stream:hwAccel }, { 'HW Accel: Yes' }, { 'HW Accel: No' }));
+		fpsTextEmVal:emit(value: 'FPS: 0');
 		updateTimeUi(posMs: 0);
+	}
+
+	replace Function of PixelCanvas is copyVideoFrame(PixelCanvas is dst){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
+		if { closing || !videoFrameReady } then { return dst; }
+		local Int is w: videoFrameBuf:width;
+		local Int is h: videoFrameBuf:height;
+		local PixelCanvas is out: dst;
+		if { out:width != w || out:height != h } then {
+			if { out:width > 0 && out:height > 0 } then { out:dispose(); }
+			out: PixelCanvas(width: w, height: h);
+		}
+		local Int is srcAddr: videoFrameBuf:pixelsAddr();
+		local Int is dstAddr: out:pixelsAddr();
+		if { srcAddr != 0 && dstAddr != 0 } then {
+			Mem:copy(dst: dstAddr, src: srcAddr, bytes: w * h * 4);
+		}
+		return out;
+	}
+
+	replace Function of Boolean is isPlaying(){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
+		return playing && !closing;
+	}
+
+	replace Function is setOnInvalidate(Function() is fn){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
+		onInvalidate: fn;
+	}
+
+	replace Function of FloatEmitter is durationSecEm(){ return durationSecEmVal; }
+	replace Function of FloatEmitter is positionSecEm(){ return positionSecEmVal; }
+	replace Function of TextEmitter is timeTextEm(){ return timeTextEmVal; }
+	replace Function of TextEmitter is playLabelEm(){ return playLabelEmVal; }
+	replace Function of TextEmitter is hwAccelTextEm(){ return hwAccelTextEmVal; }
+	replace Function of TextEmitter is fpsTextEm(){ return fpsTextEmVal; }
+
+	local Function of String is pad2(Int is n){
+		return if({ n < 10 }, { "0{{n}}" }, { "{{n}}" });
 	}
 
 	local Function of String is fmtTime(Int is ms){
 		local Int is totSec: if({ ms > 0 }, { ms / 1000 }, { 0 });
-		local Int is m: totSec / 60;
-		local Int is s: totSec % 60;
-		local String is mStr: if({ m < 10 }, { "0{{m}}" }, { "{{m}}" });
-		local String is sStr: if({ s < 10 }, { "0{{s}}" }, { "{{s}}" });
-		return "{{mStr}}:{{sStr}}";
+		return "{{pad2(n: totSec / 60)}}:{{pad2(n: totSec % 60)}}";
 	}
 
 	local Function is updateTimeUi(Int is posMs){
 		currentPosMs: posMs;
-		positionSecEm:emit(value: (posMs as Float) / 1000.0);
-		timeTextEm:emit(value: "{{fmtTime(ms: posMs)}} / {{fmtTime(ms: stream:durationMs)}}");
+		positionSecEmVal:emit(value: (posMs as Float) / 1000.0);
+		timeTextEmVal:emit(value: "{{fmtTime(ms: posMs)}} / {{fmtTime(ms: stream:durationMs)}}");
 	}
 
 	local Function is ensureAudioOpen(){
@@ -84,48 +123,62 @@ Class is MediaPlayerController{
 		];
 	}
 
-	## Toggles play/pause state.
-	Function is togglePlay(){
+	local Function is stopPlayback(){
+		playing: false;
+		playLabelEmVal:emit(value: 'Play');
+		fpsFrameCount: 0;
+		fpsTextEmVal:emit(value: 'FPS: 0');
+	}
+
+	local Function is seekLocked(Float is sec){
+		local Int is targetMs: (sec * 1000.0) as Int;
+		if { targetMs < 0 } then { targetMs: 0; }
+		if { stream:durationMs > 0 && targetMs > stream:durationMs } then {
+			targetMs: stream:durationMs;
+		}
+		stream:seek(posMs: targetMs);
+		atEof: false;
+		audioQueuedMs: 0;
+		lastTickMs: Process:clockMs();
+		if { videoFrameReady } then {
+			stream:readVideoFrame(dstCanvas: videoFrameBuf);
+		}
+		updateTimeUi(posMs: targetMs);
+	}
+
+	replace Function is togglePlay(){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
 		if { closing || !stream:isOpen() } then { return; }
 		if { playing } then {
-			playing: false;
-			playingEm:emit(value: false);
-			playLabelEm:emit(value: 'Play');
-			fpsFrameCount: 0;
-			fpsTextEm:emit(value: 'FPS: 0');
+			stopPlayback();
 			return;
 		}
-		if { stream:durationMs > 0 && currentPosMs >= stream:durationMs - 50 } then {
-			seekSeconds(sec: 0.0);
+		if { atEof || (stream:durationMs > 0 && currentPosMs >= stream:durationMs - 50) } then {
+			seekLocked(sec: 0.0);
 		}
 		ensureAudioOpen();
 		lastTickMs: Process:clockMs();
 		fpsWindowStartMs: lastTickMs;
 		fpsFrameCount: 0;
 		audioQueuedMs: 0;
+		atEof: false;
 		playing: true;
-		playingEm:emit(value: true);
-		playLabelEm:emit(value: 'Pause');
+		playLabelEmVal:emit(value: 'Pause');
 		onInvalidate();
 	}
 
-	## Seeks playback to [sec] seconds.
-	Function is seekSeconds(Float is sec){
+	replace Function is seekSeconds(Float is sec){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
 		if { closing || !stream:isOpen() } then { return; }
-		local Int is targetMs: (sec * 1000.0) as Int;
-		if { targetMs < 0 } then { targetMs: 0; }
-		stream:seek(posMs: targetMs);
-		audioQueuedMs: 0;
-		lastTickMs: Process:clockMs();
-		if { hasVideoFrame } then {
-			stream:readVideoFrame(dstCanvas: videoFrame);
-		}
-		updateTimeUi(posMs: targetMs);
+		seekLocked(sec: sec);
 		onInvalidate();
 	}
 
-	## Advances playback by one UI frame tick while [playing] is true.
-	Function is tick(){
+	replace Function is tick(){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
 		if { !playing || closing || !stream:isOpen() } then { return; }
 		local Int is nowMs: Process:clockMs();
 		local Int is dtMs: nowMs - lastTickMs;
@@ -134,7 +187,7 @@ Class is MediaPlayerController{
 		if { dtMs > 100 } then { dtMs: 100; }
 
 		local Int is nextPosMs: currentPosMs + dtMs;
-		local Boolean is eof: false;
+		local Boolean is reachedEnd: false;
 		if { stream:hasAudio } then {
 			audioQueuedMs: audioQueuedMs - dtMs;
 			if { audioQueuedMs < 0 } then { audioQueuedMs: 0; }
@@ -150,50 +203,51 @@ Class is MediaPlayerController{
 					if { chunkMs < 1 } then { chunkMs: 1; }
 					audioQueuedMs: audioQueuedMs + chunkMs;
 				} else {
-					eof: true;
+					reachedEnd: true;
 					audioQueuedMs: 100;
 				}
 			}
 		}
 
-		if { hasVideoFrame && stream:lastVideoPtsMs <= nextPosMs } then {
-			local Int is vr: stream:readVideoFrame(dstCanvas: videoFrame);
+		if { videoFrameReady && stream:lastVideoPtsMs <= nextPosMs } then {
+			local Int is vr: stream:readVideoFrame(dstCanvas: videoFrameBuf);
 			if { vr == 1 } then {
 				fpsFrameCount: fpsFrameCount + 1;
+			} else if { vr < 0 || (vr == 0 && !stream:hasAudio) } then {
+				reachedEnd: true;
 			}
-			if { vr == 0 && !stream:hasAudio } then { eof: true; }
 		}
 		local Int is fpsElapsedMs: nowMs - fpsWindowStartMs;
 		if { fpsElapsedMs >= 500 } then {
 			local Int is fpsVal: (fpsFrameCount * 1000) / fpsElapsedMs;
-			fpsTextEm:emit(value: "FPS: {{fpsVal}}");
+			fpsTextEmVal:emit(value: "FPS: {{fpsVal}}");
 			fpsFrameCount: 0;
 			fpsWindowStartMs: nowMs;
 		}
 
-		if { eof } then {
-			playing: false;
-			playingEm:emit(value: false);
-			playLabelEm:emit(value: 'Play');
-			fpsFrameCount: 0;
-			fpsTextEm:emit(value: 'FPS: 0');
+		if { reachedEnd } then {
+			atEof: true;
+			stopPlayback();
 			return;
 		}
 		updateTimeUi(posMs: nextPosMs);
 	}
 
-	## Stops playback and closes native stream, audio device, and frame canvas resources.
-	Function is close(){
+	replace Function is close(){
+		stateLock:lock();
+		Defer:push(action: local Function(){ stateLock:unlock(); });
 		closing: true;
 		playing: false;
+		onInvalidate: local Function(){};
 		if { hasAudioDev } then {
 			audioDev:close();
 			hasAudioDev: false;
 		}
 		stream:close();
-		if { hasVideoFrame } then {
-			videoFrame:dispose();
-			hasVideoFrame: false;
+		if { videoFrameReady } then {
+			videoFrameBuf:dispose();
+			videoFrameBuf: PixelCanvas:EMPTY;
+			videoFrameReady: false;
 		}
 	}
 }

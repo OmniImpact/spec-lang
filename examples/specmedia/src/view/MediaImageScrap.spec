@@ -1,6 +1,7 @@
 #! Package specmedia:view
 #! Declarative [Node] displaying a decoded [MediaImage] scaled to fit its bounds.
 
+## [Node] rendering a decoded [MediaImage] scaled to fit its bounds.
 Class of Node is MediaImageScrap{
 	replace [String] is namespace: ['specmedia', 'view'];
 
@@ -13,6 +14,7 @@ Class of Node is MediaImageScrap{
 
 	MediaImage is image: ();
 
+	## Initializes an image viewport bound to [image].
 	replace Function is init(MediaImage is image){
 		:image: image;
 	}

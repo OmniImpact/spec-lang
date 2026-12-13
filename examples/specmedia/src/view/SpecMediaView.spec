@@ -7,57 +7,50 @@ Class of SuitView is SpecMediaView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, SignalBag, TextEmitter]],
+		['base', 'signal', SignalBag],
 		['base', 'suit', [ISuitDialog, SuitApp]],
-		['base', 'suit', 'layout', [Align, Column, Node, Padding, Row, ZStack]],
+		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['base', 'scrap', TabContainer],
 		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView]],
 		['base', 'wardrobe', TreeView],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specmedia', 'coordinator', [MediaPlayerController, MediaTabEntry]],
-		['specmedia', 'coordinator', 'interfaces', ISpecMediaCoordinator],
+		['specmedia', 'model', MediaKind],
+		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry]],
 		['specmedia', 'view', [MediaImageScrap, MediaVideoScrap]]
 	];
 
 	ISpecMediaCoordinator is coord;
-	SuitApp is attachedApp: ();
+	local SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
 	local TabContainer is rootTabs: ();
 	local Node is codecsPage: ();
 
-	## Initializes [SpecMediaView] with [coord] and [attachedApp].
-	replace Function is init(ISpecMediaCoordinator is coord, SuitApp is attachedApp: ()){
+	## Initializes [SpecMediaView] with [coord].
+	replace Function is init(ISpecMediaCoordinator is coord){
 		:coord: coord;
-		:attachedApp: attachedApp;
+	}
+
+	replace Function is onAttach(SuitApp is app){
+		attachedApp: app;
 	}
 
 	replace Function is onDestroy(){
 		bag:clear();
 	}
 
-	local BoolEmitter is dlgSaveEm: (initial: false);
-	local TextEmitter is dlgTitleEm: (initial: 'Open Media File');
-
 	replace Function of Array of ISuitDialog is dialogs(){
 		return Array([
 			FileDialog(
 				open: coord:fileOpenEm(),
-				saveMode: dlgSaveEm,
-				dialogTitle: dlgTitleEm,
+				title: 'Open Media File',
 				filters: Array(['*']),
-				onSelect: local Function(Array of String is paths){
-					if { paths:length() > 0 } then {
-						coord:openPath(path: paths:get(index: 0));
-					} else {
-						coord:cancelOpen();
-					}
-				},
+				onSelect: coord:openPaths,
 				onCancel: coord:cancelOpen
 			) as ISuitDialog
 		]);
 	}
 
-	local Function of Node is buildMediaControls(MediaPlayerController is player){
+	local Function of Node is buildMediaControls(IMediaPlayer is player){
 		return Padding(
 			all: 8.0,
 			child: Row(
@@ -65,56 +58,57 @@ Class of SuitView is SpecMediaView{
 				flexFlags: Array([false, true, false]),
 				children: Array([
 					Button(
-						label: player:playLabelEm,
+						label: player:playLabelEm(),
 						compact: true,
 						onClick: player:togglePlay
 					) as Node,
 					Slider(
 						minVal: 0.0,
-						maxVal: player:durationSecEm,
-						value: player:positionSecEm,
+						maxVal: player:durationSecEm(),
+						value: player:positionSecEm(),
 						onChange: player:seekSeconds
 					) as Node,
-					Label(text: player:timeTextEm) as Node
+					Label(text: player:timeTextEm()) as Node
+				])
+			)
+		);
+	}
+
+	local Function of Node is buildStatsOverlay(IMediaPlayer is player){
+		return Padding(
+			all: 8.0,
+			child: Column(
+				crossAlign: Align:START,
+				children: Array([
+					Panel(
+						paddingPt: 6.0,
+						child: Column(
+							gapPt: 2.0,
+							children: Array([
+								Label(text: player:hwAccelTextEm()) as Node,
+								Label(text: player:fpsTextEm()) as Node
+							])
+						)
+					) as Node
 				])
 			)
 		);
 	}
 
 	local Function of Node is buildTabPage(MediaTabEntry is entry){
-		if { entry:kind == 'image' } then {
+		if { entry:kind == MediaKind:IMAGE } then {
 			return MediaImageScrap(image: entry:image);
 		}
 		local Node is controls: buildMediaControls(player: entry:player);
-		if { entry:kind == 'video' } then {
-			local Node is statsOverlay: Padding(
-				all: 8.0,
-				child: Column(
-					crossAlign: Align:START,
-					children: Array([
-						Panel(
-							paddingPt: 6.0,
-							child: Column(
-								gapPt: 2.0,
-								children: Array([
-									Label(text: entry:player:hwAccelTextEm) as Node,
-									Label(text: entry:player:fpsTextEm) as Node
-								])
-							)
-						) as Node
-					])
-				)
-			);
+		if { entry:kind == MediaKind:VIDEO } then {
 			return Column(
 				gapPt: 6.0,
 				flexFlags: Array([true, false]),
 				children: Array([
-					ZStack(
-						children: Array([
-							MediaVideoScrap(player: entry:player) as Node,
-							statsOverlay
-						])
-					) as Node,
+					ZStack(children: Array([
+						MediaVideoScrap(player: entry:player) as Node,
+						buildStatsOverlay(player: entry:player)
+					])) as Node,
 					controls
 				])
 			);
@@ -123,7 +117,7 @@ Class of SuitView is SpecMediaView{
 			gapPt: 8.0,
 			flexFlags: Array([true, false]),
 			children: Array([
-				MediaVideoScrap(player: entry:player) as Node,
+				Center(child: Label(text: 'Audio Stream')) as Node,
 				controls
 			])
 		);
@@ -132,13 +126,9 @@ Class of SuitView is SpecMediaView{
 	local Function is syncTabs(){
 		local Array of String is titles: Array(['Codecs']);
 		local Array of Node is pages: Array([codecsPage]);
-		local Array of MediaTabEntry is mediaList: coord:mediaTabs();
-		local Int is i: 0;
-		while { i < mediaList:length() } {
-			local MediaTabEntry is entry: mediaList:get(index: i);
+		each coord:mediaTabs() { (MediaTabEntry is entry)
 			titles:add(item: entry:title);
 			pages:add(item: buildTabPage(entry: entry));
-			i: i + 1;
 		}
 		rootTabs:setPages(titles: titles, pages: pages, selectedIndex: coord:activeTabIndex():current());
 	}

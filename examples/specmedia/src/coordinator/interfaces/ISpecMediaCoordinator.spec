@@ -10,7 +10,7 @@ Interface is ISpecMediaCoordinator{
 		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'scrap', MenuEntry],
 		['base', 'wardrobe', TreeNode],
-		['specmedia', 'coordinator', MediaTabEntry]
+		['specmedia', 'coordinator', 'interfaces', MediaTabEntry]
 	];
 
 	## Returns the window title.
@@ -39,6 +39,9 @@ Interface is ISpecMediaCoordinator{
 
 	## Opens [path] and creates one tab per supporting decoder.
 	Function is openPath(String is path);
+
+	## Opens the first selected path from [paths], or cancels if empty.
+	Function is openPaths(Array of String is paths);
 
 	## Cancels the open-file dialog.
 	Function is cancelOpen();

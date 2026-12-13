@@ -11,18 +11,20 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'media', [MediaImage, MediaRegistry, MediaStream]],
 		['base', 'wardrobe', TreeNode],
-		['specmedia', 'coordinator', [MediaPlayerController, MediaTabEntry]],
-		['specmedia', 'coordinator', 'interfaces', ISpecMediaCoordinator]
+		['specmedia', 'model', MediaKind],
+		['specmedia', 'coordinator', MediaPlayerController],
+		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry]]
 	];
 
-	Function is onRequestExit: local Function(){};
+	Function() is onRequestExit: local Function(){};
 
 	local BoolEmitter is openDlgEm: (initial: false);
 	local IntEmitter is tabsRevEm: (initial: 0);
 	local IntEmitter is activeTabEm: (initial: 0);
 	local Array of MediaTabEntry is tabs: Array();
 
-	replace Function is init(Function is onRequestExit: local Function(){}){
+	## Initializes the coordinator with an optional [onRequestExit] callback.
+	replace Function is init(Function() is onRequestExit: local Function(){}){
 		:onRequestExit: onRequestExit;
 	}
 
@@ -60,84 +62,82 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	}
 
 	replace Function is closeFile(){
-		local Int is i: 0;
-		while { i < tabs:length() } {
-			local MediaTabEntry is e: tabs:get(index: i);
+		each tabs { (MediaTabEntry is e)
 			if { e:hasPlayer } then { e:player:close(); }
 			if { e:image:valid } then { e:image:dispose(); }
-			i: i + 1;
 		}
 		tabs:clear();
 		activeTabEm:emit(value: 0);
 		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 
+	local Function of String is baseFileName(String is path){
+		local Array of String is parts: path:replaceAll(search: '\\', replacement: '/'):split(delimiter: '/');
+		if { parts:length() == 0 } then { return path; }
+		local String is name: parts:get(index: parts:length() - 1, default: path);
+		return if({ name == '' }, { path }, { name });
+	}
+
+	local Function of MediaTabEntry is openStreamTab(String is baseName, String is lib, String is path, MediaKind is kind){
+		local MediaStream is st: MediaStream:open(lib: lib, path: path, appName: 'specmedia');
+		if { !st:isOpen() } then { return MediaTabEntry(); }
+		local MediaPlayerController is ctrl: (stream: st);
+		return MediaTabEntry(
+			title: "{{baseName}} ({{lib}})",
+			kind: kind,
+			hasPlayer: true,
+			player: ctrl as IMediaPlayer
+		);
+	}
+
+	replace Function is openPaths(Array of String is paths){
+		if { paths:length() > 0 } then {
+			openPath(path: paths:get(index: 0));
+		} else {
+			cancelOpen();
+		}
+	}
+
 	replace Function is openPath(String is path){
 		openDlgEm:emit(value: false);
 		if { path:trim() == '' } then { return; }
-		closeFile();
 
-		local Array of String is pathParts: path:replaceAll(search: '\\', replacement: '/'):split(delimiter: '/');
-		local String is baseName: if({ pathParts:length() > 0 }, { pathParts:get(index: pathParts:length() - 1, default: path) }, { path });
-		if { baseName == '' } then { baseName: path; }
-
+		local String is baseName: baseFileName(path: path);
 		local Array of String is libs: MediaRegistry:shared:loadedLibraries(appName: 'specmedia');
-		local Int is i: 0;
-		while { i < libs:length() } {
-			local String is lib: libs:get(index: i);
+		local Array of MediaTabEntry is opened: Array();
+		each libs { (String is lib)
 			local Int is mask: MediaRegistry:shared:supportsFile(lib: lib, path: path, appName: 'specmedia');
 			if { (mask & 4) != 0 } then {
-				local MediaStream is st: MediaStream:open(lib: lib, path: path, appName: 'specmedia');
-				if { st:isOpen() } then {
-					local MediaPlayerController is ctrl: (stream: st, lib: lib);
-					tabs:add(item: MediaTabEntry(
+				local MediaTabEntry is entry: openStreamTab(baseName: baseName, lib: lib, path: path, kind: MediaKind:VIDEO);
+				if { entry:hasPlayer } then { opened:add(item: entry); }
+			} else if { (mask & 2) != 0 } then {
+				local MediaTabEntry is entry: openStreamTab(baseName: baseName, lib: lib, path: path, kind: MediaKind:AUDIO);
+				if { entry:hasPlayer } then { opened:add(item: entry); }
+			} else if { (mask & 1) != 0 } then {
+				local MediaImage is img: MediaImage:decode(lib: lib, path: path, appName: 'specmedia');
+				if { img:valid } then {
+					opened:add(item: MediaTabEntry(
 						title: "{{baseName}} ({{lib}})",
-						kind: 'video',
-						hasPlayer: true,
-						player: ctrl
+						kind: MediaKind:IMAGE,
+						image: img
 					));
 				}
-			} else {
-				if { (mask & 2) != 0 } then {
-					local MediaStream is st: MediaStream:open(lib: lib, path: path, appName: 'specmedia');
-					if { st:isOpen() } then {
-						local MediaPlayerController is ctrl: (stream: st, lib: lib);
-						tabs:add(item: MediaTabEntry(
-							title: "{{baseName}} ({{lib}})",
-							kind: 'audio',
-							hasPlayer: true,
-							player: ctrl
-						));
-					}
-				} else {
-					if { (mask & 1) != 0 } then {
-						local MediaImage is img: MediaImage:decode(lib: lib, path: path, appName: 'specmedia');
-						if { img:valid } then {
-							tabs:add(item: MediaTabEntry(
-								title: "{{baseName}} ({{lib}})",
-								kind: 'image',
-								image: img
-							));
-						}
-					}
-				}
 			}
-			i: i + 1;
 		}
-		if { tabs:length() > 0 } then {
-			activeTabEm:emit(value: 1);
+		if { opened:length() == 0 } then { return; }
+		closeFile();
+		each opened { (MediaTabEntry is entry)
+			tabs:add(item: entry);
 		}
+		activeTabEm:emit(value: 1);
 		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 
 	local Function of TreeNode is buildKindNode(String is lib, String is kind, String is label){
 		local Array of String is codecs: MediaRegistry:shared:supportedCodecs(lib: lib, kind: kind, appName: 'specmedia');
 		local Array of TreeNode is children: Array();
-		local Int is i: 0;
-		while { i < codecs:length() } {
-			local String is c: codecs:get(index: i);
+		each codecs { (String is c)
 			children:add(item: TreeNode(id: "{{lib}}/{{kind}}/{{c}}", label: c));
-			i: i + 1;
 		}
 		if { children:length() == 0 } then {
 			children:add(item: TreeNode(id: "{{lib}}/{{kind}}/none", label: '(none)'));
@@ -153,9 +153,7 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	replace Function of Array of TreeNode is codecTreeRoots(){
 		local Array of String is libs: MediaRegistry:shared:loadedLibraries(appName: 'specmedia');
 		local Array of TreeNode is roots: Array();
-		local Int is i: 0;
-		while { i < libs:length() } {
-			local String is lib: libs:get(index: i);
+		each libs { (String is lib)
 			local Array of TreeNode is kinds: Array([
 				buildKindNode(lib: lib, kind: 'audio', label: 'Audio'),
 				buildKindNode(lib: lib, kind: 'video', label: 'Video'),
@@ -167,7 +165,6 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 				expanded: true,
 				children: kinds
 			));
-			i: i + 1;
 		}
 		if { roots:length() == 0 } then {
 			roots:add(item: TreeNode(id: 'none', label: 'No third-party media libraries linked'));
