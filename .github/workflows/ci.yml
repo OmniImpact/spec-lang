@@ -225,6 +225,9 @@ jobs:
         run: sudo sysctl -w vm.mmap_rnd_bits=28
       - name: Build sanitized compiler and run suite
         run: |
+          if [ ! -f bootstrap/spec.ll ] && [ -f bootstrap/spec.ll.gz ]; then
+            gzip -dc bootstrap/spec.ll.gz > bootstrap/spec.ll
+          fi
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
               -fno-omit-frame-pointer -c bootstrap/spec_runtime.c -o /tmp/spec_rt_asan.o -pthread
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
