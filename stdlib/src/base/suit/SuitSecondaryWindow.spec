@@ -28,6 +28,7 @@ Class is SuitSecondaryWindow{
 	local SuitCanvas is presentCanvas: ();
 	local DrawContext is drawCtx: (canvas: SuitCanvas:EMPTY);
 	local Boolean is openFlag: false;
+	Boolean is openDone: false;
 	local Boolean is dirtyFlag: true;
 	local Float is appliedScale: 0.0;
 	local Int is lastAnimMs: 0;
@@ -35,9 +36,13 @@ Class is SuitSecondaryWindow{
 	## Opens the native OS window and binds invalidation to trigger redraws.
 	Function of Boolean is open(){
 		win: SuitWindow(title: title, width: width, height: height, decorated: decorated, useVulkan: false);
-		if { !win:open() } then { return false; }
+		if { !win:open() } then {
+			openDone: true;
+			return false;
+		}
 		win:setIconAsset(asset: iconAsset);
 		openFlag: true;
+		openDone: true;
 		dirtyFlag: true;
 		lastAnimMs: Time:monotonicMs();
 		local Int is w: win:width();

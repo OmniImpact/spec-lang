@@ -9,7 +9,7 @@ Class is SuitApp{
 	merge [[String]] is using: [
 		['base', 'sys', as Time()],
 		['base', 'sys', as Defer()],
-		['base', 'sys', [Bundle, Window]],
+		['base', 'sys', [Bundle, SpinLock, Window]],
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
@@ -63,7 +63,10 @@ Class is SuitApp{
 	local [ISuitMenuBar] is activeMenuBarSlot: [];
 	local DrawContext is defaultDrawCtx: (canvas: SuitCanvas:EMPTY);
 	local Array of ISuitDialog is dialogs: Array();
+	local SpinLock is secondaryLock: ();
 	local Array of SuitSecondaryWindow is secondaryWindows: Array();
+	local Array of SuitSecondaryWindow is pendingOpenSecondary: Array();
+	local Array of SuitSecondaryWindow is pendingCloseSecondary: Array();
 	local Float is appliedScale: 0.0;
 	local Int is windowThreadId: 0;
 	local SuitWindow is activeWin: ();
@@ -259,31 +262,95 @@ Class is SuitApp{
 			hasTheme: hasTheme,
 			onCloseRequest: onCloseRequest
 		);
-		sec:open();
-		secondaryWindows:add(item: sec);
+		if { !hasActiveWin || Thread:currentId() == windowThreadId } then {
+			sec:open();
+			secondaryLock:lock();
+			secondaryWindows:add(item: sec);
+			secondaryLock:unlock();
+		} else {
+			secondaryLock:lock();
+			pendingOpenSecondary:add(item: sec);
+			secondaryLock:unlock();
+			local Int is waitMs: 0;
+			while { !sec:openDone && isRunning() && waitMs < 2000 } {
+				Time:sleepMs(ms: 1);
+				waitMs: waitMs + 1;
+			}
+		}
 		return sec;
 	}
 
 	## Closes and removes a previously opened [SuitSecondaryWindow].
 	Function is closeSecondaryWindow(SuitSecondaryWindow is sec){
-		sec:close();
-		local Int is i: 0;
-		while { i < secondaryWindows:length() } {
-			if { secondaryWindows:get(index: i) is sec } then {
-				secondaryWindows:removeAt(index: i, default: SuitSecondaryWindow());
-				return;
+		if { !hasActiveWin || Thread:currentId() == windowThreadId } then {
+			sec:close();
+			secondaryLock:lock();
+			local Int is i: 0;
+			while { i < secondaryWindows:length() } {
+				if { secondaryWindows:get(index: i) is sec } then {
+					secondaryWindows:removeAt(index: i, default: SuitSecondaryWindow());
+					secondaryLock:unlock();
+					return;
+				}
+				i: i + 1;
 			}
-			i: i + 1;
+			secondaryLock:unlock();
+			return;
 		}
+		secondaryLock:lock();
+		pendingCloseSecondary:add(item: sec);
+		secondaryLock:unlock();
 	}
 
 	local Function is pumpSecondaryWindows(){
+		local Array of SuitSecondaryWindow is toOpen: Array();
+		local Array of SuitSecondaryWindow is toClose: Array();
+		secondaryLock:lock();
+		while { pendingOpenSecondary:length() > 0 } {
+			toOpen:add(item: pendingOpenSecondary:get(index: 0));
+			pendingOpenSecondary:removeAt(index: 0, default: SuitSecondaryWindow());
+		}
+		while { pendingCloseSecondary:length() > 0 } {
+			toClose:add(item: pendingCloseSecondary:get(index: 0));
+			pendingCloseSecondary:removeAt(index: 0, default: SuitSecondaryWindow());
+		}
+		secondaryLock:unlock();
+
+		local Int is oi: 0;
+		while { oi < toOpen:length() } {
+			local SuitSecondaryWindow is oSec: toOpen:get(index: oi);
+			oSec:open();
+			secondaryLock:lock();
+			secondaryWindows:add(item: oSec);
+			secondaryLock:unlock();
+			oi: oi + 1;
+		}
+		local Int is ci: 0;
+		while { ci < toClose:length() } {
+			local SuitSecondaryWindow is cSec: toClose:get(index: ci);
+			cSec:close();
+			secondaryLock:lock();
+			local Int is si: 0;
+			while { si < secondaryWindows:length() } {
+				if { secondaryWindows:get(index: si) is cSec } then {
+					secondaryWindows:removeAt(index: si, default: SuitSecondaryWindow());
+					si: secondaryWindows:length();
+				} else {
+					si: si + 1;
+				}
+			}
+			secondaryLock:unlock();
+			ci: ci + 1;
+		}
+
 		local Int is i: 0;
 		while { i < secondaryWindows:length() } {
 			local SuitSecondaryWindow is sec: secondaryWindows:get(index: i);
 			sec:pump();
 			if { !sec:isOpen() } then {
+				secondaryLock:lock();
 				secondaryWindows:removeAt(index: i, default: SuitSecondaryWindow());
+				secondaryLock:unlock();
 			} else {
 				i: i + 1;
 			}

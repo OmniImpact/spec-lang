@@ -176,7 +176,7 @@ Class is Driver{
 		local Int is methodCount: 0;
 		times classCount { (Int is ci)
 			local ClassInfo is c: program:classes:get(index: ci);
-			local String is qn: c:qualifiedName();
+			local String is qn: c:fullQualifiedName();
 			if { qn == 'base:audio:Audio' } then { builtUsesAudio: true; }
 			if { qn == 'base:sys:Window' } then { builtUsesWindow: true; }
 			times c:members:length() { (Int is mi)

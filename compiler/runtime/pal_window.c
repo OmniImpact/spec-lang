@@ -2765,6 +2765,7 @@ typedef struct {
     int last_pix_w;
     int last_pix_h;
     size_t last_pix_cap;
+    bool layered;
 } SpecWin32Window;
 
 static SpecWin32Window _spec_win32_windows[SPEC_WIN32_MAX_WINDOWS];
@@ -2942,6 +2943,10 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         case WM_ERASEBKGND:
             return 1;
         case WM_PAINT: {
+            if (w->layered) {
+                ValidateRect(hwnd, NULL);
+                return 0;
+            }
             PAINTSTRUCT ps;
             HDC hdc = BeginPaint(hwnd, &ps);
             if (hdc && w->last_pixels && w->last_pix_w > 0 && w->last_pix_h > 0) {
@@ -3176,14 +3181,16 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
 
     int req_w = width > 0 ? (int)width : 640;
     int req_h = height > 0 ? (int)height : 480;
+    bool use_layered = (decorated == 0 && use_vulkan == 0);
     DWORD style = decorated ? WS_OVERLAPPEDWINDOW : (WS_POPUP | WS_SYSMENU);
+    DWORD ex_style = use_layered ? WS_EX_LAYERED : 0;
     RECT rc = { 0, 0, req_w, req_h };
-    AdjustWindowRectEx(&rc, style, FALSE, 0);
+    AdjustWindowRectEx(&rc, style, FALSE, ex_style);
 
     const char* title = title_cstr ? (const char*)(intptr_t)title_cstr : "Spec";
     wchar_t* wtitle = spec_win_utf8_to_wide(title);
     HWND hwnd = CreateWindowExW(
-        0, cls_name, wtitle ? wtitle : L"Spec", style,
+        ex_style, cls_name, wtitle ? wtitle : L"Spec", style,
         CW_USEDEFAULT, CW_USEDEFAULT, rc.right - rc.left, rc.bottom - rc.top,
         NULL, NULL, hinst, NULL
     );
@@ -3196,6 +3203,7 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     SpecWin32Window* w = &_spec_win32_windows[slot];
     memset(w, 0, sizeof(*w));
     w->active = true;
+    w->layered = use_layered;
     w->hwnd = hwnd;
     w->hinst = hinst;
     w->cur_cursor = LoadCursorW(NULL, (LPCWSTR)IDC_ARROW);
@@ -3550,6 +3558,46 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
         memcpy(w->last_pixels, (const void*)(intptr_t)pixels_addr, needed);
         w->last_pix_w = (int)width;
         w->last_pix_h = (int)height;
+    }
+    if (w->layered) {
+        HDC screen_dc = GetDC(NULL);
+        if (!screen_dc) return 0;
+        HDC mem_dc = CreateCompatibleDC(screen_dc);
+        if (!mem_dc) {
+            ReleaseDC(NULL, screen_dc);
+            return 0;
+        }
+        BITMAPINFO bmi;
+        memset(&bmi, 0, sizeof(bmi));
+        bmi.bmiHeader.biSize = sizeof(BITMAPINFOHEADER);
+        bmi.bmiHeader.biWidth = (LONG)width;
+        bmi.bmiHeader.biHeight = -(LONG)height;
+        bmi.bmiHeader.biPlanes = 1;
+        bmi.bmiHeader.biBitCount = 32;
+        bmi.bmiHeader.biCompression = BI_RGB;
+        void* dib_bits = NULL;
+        HBITMAP hbmp = CreateDIBSection(mem_dc, &bmi, DIB_RGB_COLORS, &dib_bits, NULL, 0);
+        BOOL ok = FALSE;
+        if (hbmp && dib_bits) {
+            memcpy(dib_bits, (const void*)(intptr_t)pixels_addr, needed);
+            HGDIOBJ old_bmp = SelectObject(mem_dc, hbmp);
+            RECT wr;
+            GetWindowRect(w->hwnd, &wr);
+            POINT pt_dst = { wr.left, wr.top };
+            SIZE sz = { (LONG)width, (LONG)height };
+            POINT pt_src = { 0, 0 };
+            BLENDFUNCTION bf;
+            bf.BlendOp = AC_SRC_OVER;
+            bf.BlendFlags = 0;
+            bf.SourceConstantAlpha = 255;
+            bf.AlphaFormat = AC_SRC_ALPHA;
+            ok = UpdateLayeredWindow(w->hwnd, screen_dc, &pt_dst, &sz, mem_dc, &pt_src, 0, &bf, ULW_ALPHA);
+            SelectObject(mem_dc, old_bmp);
+        }
+        if (hbmp) DeleteObject(hbmp);
+        DeleteDC(mem_dc);
+        ReleaseDC(NULL, screen_dc);
+        return ok ? 1 : 0;
     }
     HDC hdc = GetDC(w->hwnd);
     if (!hdc) return 0;

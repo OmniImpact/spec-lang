@@ -5,12 +5,20 @@ long long spec_pal_audio_last_error(void) {
 }
 
 #if defined(_WIN32)
+#define SPEC_WIN_AUDIO_BUFS 6
+
 typedef struct SpecAudioStream {
     bool active;
     long long sample_rate;
     long long channels;
     long long format;
     HWAVEOUT h_wave_out;
+    HANDLE h_event;
+    WAVEHDR hdrs[SPEC_WIN_AUDIO_BUFS];
+    char* bufs[SPEC_WIN_AUDIO_BUFS];
+    size_t buf_caps[SPEC_WIN_AUDIO_BUFS];
+    bool in_use[SPEC_WIN_AUDIO_BUFS];
+    int next_idx;
 } SpecAudioStream;
 
 static SpecAudioStream _spec_audio_streams[8] = {0};
@@ -18,6 +26,7 @@ static SpecAudioStream _spec_audio_streams[8] = {0};
 typedef MMRESULT (WINAPI *spec_pfn_waveOutOpen)(LPHWAVEOUT, UINT, LPCWAVEFORMATEX, DWORD_PTR, DWORD_PTR, DWORD);
 typedef MMRESULT (WINAPI *spec_pfn_waveOutWrite)(HWAVEOUT, LPWAVEHDR, UINT);
 typedef MMRESULT (WINAPI *spec_pfn_waveOutPrepareHeader)(HWAVEOUT, LPWAVEHDR, UINT);
+typedef MMRESULT (WINAPI *spec_pfn_waveOutUnprepareHeader)(HWAVEOUT, LPWAVEHDR, UINT);
 typedef MMRESULT (WINAPI *spec_pfn_waveOutReset)(HWAVEOUT);
 typedef MMRESULT (WINAPI *spec_pfn_waveOutClose)(HWAVEOUT);
 
@@ -25,6 +34,7 @@ static HMODULE _spec_winmm_lib = NULL;
 static spec_pfn_waveOutOpen _spec_waveOutOpen = NULL;
 static spec_pfn_waveOutWrite _spec_waveOutWrite = NULL;
 static spec_pfn_waveOutPrepareHeader _spec_waveOutPrepareHeader = NULL;
+static spec_pfn_waveOutUnprepareHeader _spec_waveOutUnprepareHeader = NULL;
 static spec_pfn_waveOutReset _spec_waveOutReset = NULL;
 static spec_pfn_waveOutClose _spec_waveOutClose = NULL;
 
@@ -35,6 +45,7 @@ static bool _spec_init_winmm(void) {
     _spec_waveOutOpen = (spec_pfn_waveOutOpen)(void*)GetProcAddress(_spec_winmm_lib, "waveOutOpen");
     _spec_waveOutWrite = (spec_pfn_waveOutWrite)(void*)GetProcAddress(_spec_winmm_lib, "waveOutWrite");
     _spec_waveOutPrepareHeader = (spec_pfn_waveOutPrepareHeader)(void*)GetProcAddress(_spec_winmm_lib, "waveOutPrepareHeader");
+    _spec_waveOutUnprepareHeader = (spec_pfn_waveOutUnprepareHeader)(void*)GetProcAddress(_spec_winmm_lib, "waveOutUnprepareHeader");
     _spec_waveOutReset = (spec_pfn_waveOutReset)(void*)GetProcAddress(_spec_winmm_lib, "waveOutReset");
     _spec_waveOutClose = (spec_pfn_waveOutClose)(void*)GetProcAddress(_spec_winmm_lib, "waveOutClose");
     return _spec_waveOutOpen && _spec_waveOutWrite && _spec_waveOutPrepareHeader;
@@ -64,12 +75,20 @@ long long spec_pal_audio_open(long long sample_rate, long long channels, long lo
     wfx.wBitsPerSample = 16;
     wfx.nBlockAlign = (WORD)(channels * 2);
     wfx.nAvgBytesPerSec = (DWORD)(sample_rate * wfx.nBlockAlign);
+    HANDLE hEvent = CreateEventW(NULL, FALSE, FALSE, NULL);
+    if (!hEvent) {
+        _spec_last_audio_err = "Audio error: CreateEventW failed";
+        return -1;
+    }
     HWAVEOUT hWave = NULL;
-    if (_spec_waveOutOpen(&hWave, WAVE_MAPPER, &wfx, 0, 0, CALLBACK_NULL) != MMSYSERR_NOERROR) {
+    if (_spec_waveOutOpen(&hWave, WAVE_MAPPER, &wfx, (DWORD_PTR)hEvent, 0, CALLBACK_EVENT) != MMSYSERR_NOERROR) {
+        CloseHandle(hEvent);
         _spec_last_audio_err = "Audio error: waveOutOpen failed";
         return -1;
     }
+    memset(&_spec_audio_streams[slot], 0, sizeof(SpecAudioStream));
     _spec_audio_streams[slot].h_wave_out = hWave;
+    _spec_audio_streams[slot].h_event = hEvent;
     _spec_audio_streams[slot].active = true;
     _spec_audio_streams[slot].sample_rate = sample_rate;
     _spec_audio_streams[slot].channels = channels;
@@ -84,32 +103,83 @@ long long spec_pal_audio_write(long long handle, long long data_addr, long long 
         return -1;
     }
     if (!data_addr || len_ll <= 0) return 0;
+    SpecAudioStream* s = &_spec_audio_streams[idx];
     const void* data_ptr = (const void*)(intptr_t)data_addr;
     size_t len = (size_t)len_ll;
-    HWAVEOUT hWave = _spec_audio_streams[idx].h_wave_out;
-    WAVEHDR* hdr = (WAVEHDR*)spec_xmalloc(sizeof(WAVEHDR));
-    memset(hdr, 0, sizeof(WAVEHDR));
-    hdr->lpData = (LPSTR)spec_xmalloc(len);
-    memcpy(hdr->lpData, data_ptr, len);
-    hdr->dwBufferLength = (DWORD)len;
-    if (_spec_waveOutPrepareHeader) _spec_waveOutPrepareHeader(hWave, hdr, sizeof(WAVEHDR));
-    if (_spec_waveOutWrite) _spec_waveOutWrite(hWave, hdr, sizeof(WAVEHDR));
+    int bi = s->next_idx;
+
+    while (s->active && s->in_use[bi] && !(s->hdrs[bi].dwFlags & WHDR_DONE)) {
+        WaitForSingleObject(s->h_event, 20);
+    }
+    if (!s->active) return -1;
+    if (s->in_use[bi]) {
+        if (_spec_waveOutUnprepareHeader) {
+            _spec_waveOutUnprepareHeader(s->h_wave_out, &s->hdrs[bi], sizeof(WAVEHDR));
+        }
+        s->in_use[bi] = false;
+    }
+    if (len > s->buf_caps[bi]) {
+        char* next_buf = (char*)realloc(s->bufs[bi], len);
+        if (!next_buf) return -1;
+        s->bufs[bi] = next_buf;
+        s->buf_caps[bi] = len;
+    }
+    memcpy(s->bufs[bi], data_ptr, len);
+    memset(&s->hdrs[bi], 0, sizeof(WAVEHDR));
+    s->hdrs[bi].lpData = s->bufs[bi];
+    s->hdrs[bi].dwBufferLength = (DWORD)len;
+    if (_spec_waveOutPrepareHeader(s->h_wave_out, &s->hdrs[bi], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) return -1;
+    if (_spec_waveOutWrite(s->h_wave_out, &s->hdrs[bi], sizeof(WAVEHDR)) != MMSYSERR_NOERROR) {
+        if (_spec_waveOutUnprepareHeader) {
+            _spec_waveOutUnprepareHeader(s->h_wave_out, &s->hdrs[bi], sizeof(WAVEHDR));
+        }
+        return -1;
+    }
+    s->in_use[bi] = true;
+    s->next_idx = (bi + 1) % SPEC_WIN_AUDIO_BUFS;
     return (long long)len;
 }
 
 long long spec_audio_drain(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return 0;
-    Sleep(50);
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    for (int guard = 0; guard < 100 && s->active; guard++) {
+        bool any_pending = false;
+        for (int i = 0; i < SPEC_WIN_AUDIO_BUFS; i++) {
+            if (s->in_use[i]) {
+                if (s->hdrs[i].dwFlags & WHDR_DONE) {
+                    if (_spec_waveOutUnprepareHeader) {
+                        _spec_waveOutUnprepareHeader(s->h_wave_out, &s->hdrs[i], sizeof(WAVEHDR));
+                    }
+                    s->in_use[i] = false;
+                } else {
+                    any_pending = true;
+                }
+            }
+        }
+        if (!any_pending) break;
+        WaitForSingleObject(s->h_event, 20);
+    }
     return 0;
 }
 
 void spec_audio_close(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return;
-    if (_spec_waveOutReset) _spec_waveOutReset(_spec_audio_streams[idx].h_wave_out);
-    if (_spec_waveOutClose) _spec_waveOutClose(_spec_audio_streams[idx].h_wave_out);
-    memset(&_spec_audio_streams[idx], 0, sizeof(SpecAudioStream));
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    s->active = false;
+    if (s->h_event) SetEvent(s->h_event);
+    if (_spec_waveOutReset && s->h_wave_out) _spec_waveOutReset(s->h_wave_out);
+    for (int i = 0; i < SPEC_WIN_AUDIO_BUFS; i++) {
+        if (s->in_use[i] && _spec_waveOutUnprepareHeader && s->h_wave_out) {
+            _spec_waveOutUnprepareHeader(s->h_wave_out, &s->hdrs[i], sizeof(WAVEHDR));
+        }
+        free(s->bufs[i]);
+    }
+    if (_spec_waveOutClose && s->h_wave_out) _spec_waveOutClose(s->h_wave_out);
+    if (s->h_event) CloseHandle(s->h_event);
+    memset(s, 0, sizeof(SpecAudioStream));
 }
 #elif defined(__APPLE__) && defined(__MACH__)
 typedef struct SpecAudioStream {
