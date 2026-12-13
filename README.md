@@ -191,4 +191,5 @@ See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for `specdbg` batch/JSON/tracepoint m
 
 ## License
 
-Licensed under the MIT License. See [LICENSE](LICENSE) for details.
+Licensed under the Apache License 2.0
+See [LICENSE](LICENSE) for details.
