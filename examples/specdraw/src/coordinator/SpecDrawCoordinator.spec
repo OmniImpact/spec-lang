@@ -9,6 +9,7 @@ is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'sys', [as Defer(), as Thread()]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
@@ -36,6 +37,9 @@ is SpecDrawCoordinator{
 	local Int is activeIdx: -1;
 	local Int is nextUntitledNum: 1;
 	local Array of String is recentList: Array();
+	local Int is docMutex: Thread:mutexCreate();
+	local |Int| is docLockOwner: 0;
+	local Int is docLockDepth: 0;
 
 	local BoolEmitter is welcomeOpenEm: (initial: true);
 	local BoolEmitter is recentEmptyEm: (initial: true);
@@ -1000,6 +1004,30 @@ is SpecDrawCoordinator{
 		return DrawDoc();
 	}
 
+	replace Function is lockDoc(){
+		if { docMutex == 0 } then { return; }
+		local Int is tid: Thread:currentId();
+		if { docLockOwner:get() == tid } then {
+			docLockDepth: docLockDepth + 1;
+			return;
+		}
+		Thread:mutexLock(handle: docMutex);
+		docLockOwner:set(value: tid);
+		docLockDepth: 1;
+	}
+
+	replace Function is unlockDoc(){
+		if { docMutex == 0 } then { return; }
+		if { docLockOwner:get() == Thread:currentId() } then {
+			docLockDepth: docLockDepth - 1;
+			if { docLockDepth <= 0 } then {
+				docLockDepth: 0;
+				docLockOwner:set(value: 0);
+				Thread:mutexUnlock(handle: docMutex);
+			}
+		}
+	}
+
 	replace Function of RenderQuality is renderQuality(){ return qualityEm:current(); }
 
 	replace Function of Float is zoomFactor(){
@@ -1168,6 +1196,8 @@ is SpecDrawCoordinator{
 
 	replace Function is undo(){
 		if { !hasActiveDoc() } then { return; }
+		lockDoc();
+		Defer:push(action: unlockDoc);
 		local DrawDoc is doc: currentDoc();
 		if { doc:undoStack:length() == 0 } then {
 			statusTextEm:emit(value: 'Nothing to undo');
@@ -1180,6 +1210,8 @@ is SpecDrawCoordinator{
 
 	replace Function is redo(){
 		if { !hasActiveDoc() } then { return; }
+		lockDoc();
+		Defer:push(action: unlockDoc);
 		local DrawDoc is doc: currentDoc();
 		if { doc:redoStack:length() == 0 } then {
 			statusTextEm:emit(value: 'Nothing to redo');
@@ -1246,6 +1278,8 @@ is SpecDrawCoordinator{
 
 	replace Function is onPointerDown(Int is docX, Int is docY, Boolean is shift: false){
 		if { !hasActiveDoc() } then { return; }
+		lockDoc();
+		Defer:push(action: unlockDoc);
 		if { activeToolVal == DrawTool:TOUCH } then {
 			dragMode: 4;
 			return;
@@ -1343,6 +1377,8 @@ is SpecDrawCoordinator{
 
 	replace Function is onPointerMove(Int is docX, Int is docY){
 		if { !hasActiveDoc() || dragMode == 0 } then { return; }
+		lockDoc();
+		Defer:push(action: unlockDoc);
 		if { dragMode == 5 && drafting } then {
 			local Int is nCount: draft:nodes:length();
 			if { curvingHandle && nCount >= 2 } then {
@@ -1449,6 +1485,8 @@ is SpecDrawCoordinator{
 			curvingHandle: false;
 			return;
 		}
+		lockDoc();
+		Defer:push(action: unlockDoc);
 		if { dragMode == 5 && drafting } then {
 			curvingHandle: false;
 			return;

@@ -7,6 +7,7 @@ Class is DrawShape{
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
+		['base', 'sys', [as Defer(), SpinLock]],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill, VectorPath]],
 		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
@@ -43,6 +44,7 @@ Class is DrawShape{
 
 	local VectorPath is cachedPath: ();
 	local Boolean is hasCachedPath: false;
+	local SpinLock is pathLock: ();
 
 	## Builds the [FillStyle] matching this shape's [fillKind], stops, and gradient geometry.
 	Function of FillStyle is buildFillStyle(){
@@ -100,7 +102,7 @@ Class is DrawShape{
 
 	## Recomputes ([x], [y], [w], [h]) from [nodes] for `POLYGON` and `CURVE` shapes.
 	Function is recomputeBoundsFromNodes(){
-		hasCachedPath: false;
+		invalidatePath();
 		if { nodes:length() == 0 } then { return; }
 		local Array of Int is xs: Array();
 		local Array of Int is ys: Array();
@@ -126,21 +128,28 @@ Class is DrawShape{
 		h: if({ maxY - minY < 1 }, { 1 }, { maxY - minY });
 	}
 
+	local Function is invalidatePath(){
+		pathLock:lock();
+		hasCachedPath: false;
+		pathLock:unlock();
+	}
+
 	local Function is buildVectorPath(){
 		if { hasCachedPath } then { return; }
-		cachedPath:clear();
+		local VectorPath is nextPath: ();
 		local Int is n: nodes:length();
 		if { n == 0 } then {
+			cachedPath: nextPath;
 			hasCachedPath: true;
 			return;
 		}
 		local ShapeNode is first: nodes:get(index: 0);
-		cachedPath:moveTo(x: first:x, y: first:y);
+		nextPath:moveTo(x: first:x, y: first:y);
 		if { kind == ShapeKind:POLYGON || n == 1 } then {
 			local Int is i: 1;
 			while { i < n } {
 				local ShapeNode is nd: nodes:get(index: i);
-				cachedPath:lineTo(x: nd:x, y: nd:y);
+				nextPath:lineTo(x: nd:x, y: nd:y);
 				i: i + 1;
 			}
 		} else {
@@ -149,7 +158,7 @@ Class is DrawShape{
 			while { si < spanCount } {
 				local ShapeNode is n0: nodes:get(index: si);
 				local ShapeNode is n1: nodes:get(index: (si + 1) % n);
-				cachedPath:curveTo(
+				nextPath:curveTo(
 					c1x: n0:cx2, c1y: n0:cy2,
 					c2x: n1:cx1, c2y: n1:cy1,
 					x: n1:x, y: n1:y
@@ -157,27 +166,40 @@ Class is DrawShape{
 				si: si + 1;
 			}
 		}
-		if { closed } then { cachedPath:close(); }
+		if { closed } then { nextPath:close(); }
+		cachedPath: nextPath;
 		hasCachedPath: true;
 	}
 
 	## Returns `true` if the adaptive [VectorPath] cache needs to be built or refined for [tolDoc].
 	Function of Boolean is needsVectorPath(Float is tolDoc){
+		pathLock:lock();
+		Defer:push(action: local Function(){ pathLock:unlock(); });
 		buildVectorPath();
 		return cachedPath:needsFlatten(tolDoc: tolDoc);
 	}
 
 	## Ensures the adaptive [VectorPath] flattened polyline meets [tolDoc] precision.
 	Function is ensureVectorPath(Float is tolDoc){
+		pathLock:lock();
+		Defer:push(action: local Function(){ pathLock:unlock(); });
 		buildVectorPath();
 		cachedPath:ensureFlattened(tolDoc: tolDoc);
 	}
 
 	## Returns the cached flattened X coordinates (call [ensureVectorPath] first).
-	Function of Array of Float is cachedXsF(){ return cachedPath:flatXs; }
+	Function of Array of Float is cachedXsF(){
+		pathLock:lock();
+		Defer:push(action: local Function(){ pathLock:unlock(); });
+		return cachedPath:flatXs;
+	}
 
 	## Returns the cached flattened Y coordinates (call [ensureVectorPath] first).
-	Function of Array of Float is cachedYsF(){ return cachedPath:flatYs; }
+	Function of Array of Float is cachedYsF(){
+		pathLock:lock();
+		Defer:push(action: local Function(){ pathLock:unlock(); });
+		return cachedPath:flatYs;
+	}
 
 	## Populates [outXs] and [outYs] with rounded integer points of the polygon or sampled Bezier curve.
 	Function is samplePolyline(Array of Int is outXs, Array of Int is outYs, Int is segsPerSpan: 12){
@@ -310,7 +332,7 @@ Class is DrawShape{
 			nodes:get(index: i):moveBy(dx: fdx, dy: fdy);
 			i: i + 1;
 		}
-		hasCachedPath: false;
+		invalidatePath();
 	}
 
 	## Resizes this shape to ([nx], [ny], [nw], [nh]), scaling any [nodes] proportionally.
@@ -333,7 +355,7 @@ Class is DrawShape{
 				nd:cy2: fny + (nd:cy2 - oy) * sy;
 				i: i + 1;
 			}
-			hasCachedPath: false;
+			invalidatePath();
 		}
 		x: nx;
 		y: ny;
@@ -390,7 +412,7 @@ Class is DrawShape{
 			i: i + 1;
 		}
 		recomputeBoundsFromNodes();
-		hasCachedPath: false;
+		invalidatePath();
 	}
 
 	## Returns a deep copy of this shape with [newId].

@@ -5,6 +5,9 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'sys', as Time()],
+		['base', 'sys', 'thread', ThreadScope],
+		['base', 'core', SpecError],
 		['base', 'struct', Array],
 		['base', 'fabric', [DrawContext, PixelCanvas, ThemePreset]],
 		['base', 'suit', [InputEvent, MouseButton, Theme]],
@@ -218,5 +221,106 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 			Assert:isTrue(anyLit);
 			k: k + 1;
 		}
+	}
+
+	Function is testCanvasViewThreadedStagesAndStablePainting(){
+		local CanvasView is defaults: ();
+		Assert:isFalse(defaults:threadedBackground);
+		Assert:isTrue(defaults:threadedLayers);
+		Assert:isFalse(defaults:threadedOverlay);
+		Assert:isTrue(defaults:stablePainting);
+		defaults:onDispose();
+
+		local |Int| is lockCount: 0;
+		local |Int| is unlockCount: 0;
+		local CanvasLayer is layerA: (
+			name: 'A',
+			visible: true,
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h){
+				ctx:fillRect(x: ox + 4, y: oy + 4, w: 30, h: 30, color: 0xFF00FF00);
+			}
+		);
+		local CanvasLayer is layerB: (
+			name: 'B',
+			visible: true,
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h){
+				ctx:fillRect(x: ox + 12, y: oy + 12, w: 12, h: 12, color: 0xFF0000FF);
+			}
+		);
+		local CanvasOverlay is ov: (
+			visible: true,
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h, Float is _z){
+				ctx:fillRect(x: ox + 40, y: oy + 40, w: 8, h: 8, color: 0xFFFF00FF);
+			}
+		);
+
+		local CanvasView is view: (
+			docWidth: 64,
+			docHeight: 64,
+			padPx: 8,
+			threadedBackground: true,
+			threadedLayers: true,
+			threadedOverlay: true,
+			stablePainting: true,
+			background: CanvasBackground(fillColor: 0xFFFFFFFF, borderThickness: 0),
+			layers: Array([layerA as ICanvasLayer, layerB as ICanvasLayer]),
+			overlays: Array([ov as ICanvasOverlay]),
+			onLockRenderState: local Function(){ lockCount:add(delta: 1); },
+			onUnlockRenderState: local Function(){ unlockCount:add(delta: 1); }
+		);
+		view:bounds: Rect(x: 0, y: 0, width: 80, height: 80);
+		local PixelCanvas is surface: (width: 80, height: 80);
+		local DrawContext is ctx: (canvas: surface);
+		view:onPaint(ctx: ctx);
+
+		Assert:areEqualInt(4, lockCount:get());
+		Assert:areEqualInt(4, unlockCount:get());
+		Assert:areEqualInt(0xFFFFFFFF, surface:getPixel(x: 8, y: 8));
+		Assert:areEqualInt(0xFF00FF00, surface:getPixel(x: 13, y: 13));
+		Assert:areEqualInt(0xFF0000FF, surface:getPixel(x: 22, y: 22));
+		Assert:areEqualInt(0xFFFF00FF, surface:getPixel(x: 50, y: 50));
+
+		# stablePainting: false skips lock callbacks
+		view:stablePainting: false;
+		view:docRev: 1;
+		view:onPaint(ctx: ctx);
+		Assert:areEqualInt(4, lockCount:get());
+		Assert:areEqualInt(4, unlockCount:get());
+		view:onDispose();
+
+		# Inside an active ThreadScope, persistent async workers render and signal stepAnimations
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: local Function(ThreadScope is _scope){
+				local CanvasView is asyncView: (
+					docWidth: 40,
+					docHeight: 40,
+					padPx: 0,
+					threadedLayers: true,
+					background: CanvasBackground(fillColor: 0xFFFFFFFF, borderThickness: 0),
+					layers: Array([
+						CanvasLayer(
+							name: 'Async',
+							visible: true,
+							onPaint: local Function(DrawContext is lctx, Int is lox, Int is loy, Int is _lw, Int is _lh){
+								lctx:fillRect(x: lox + 5, y: loy + 5, w: 10, h: 10, color: 0xFF112233);
+							}
+						) as ICanvasLayer
+					])
+				);
+				asyncView:bounds: Rect(x: 0, y: 0, width: 40, height: 40);
+				local PixelCanvas is asyncSurf: (width: 40, height: 40);
+				local DrawContext is asyncCtx: (canvas: asyncSurf);
+				asyncView:onPaint(ctx: asyncCtx);
+				local Int is tries: 0;
+				while { !asyncView:stepAnimations(nowMs: 0) && tries < 200 } {
+					Time:sleepMs(ms: 2);
+					tries: tries + 1;
+				}
+				asyncView:onPaint(ctx: asyncCtx);
+				Assert:areEqualInt(0xFF112233, asyncSurf:getPixel(x: 10, y: 10));
+				asyncView:onDispose();
+			}
+		);
 	}
 }

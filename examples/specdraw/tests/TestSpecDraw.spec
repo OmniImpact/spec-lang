@@ -5,7 +5,9 @@ Class of SpecUnitTest is TestSpecDraw{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'core', SpecError],
 		['base', 'sys', as File()],
+		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [Color, DrawContext, GradientFill, GradientKind, GradientSpread, GradientStop, PixelCanvas, ThemePreset]],
@@ -657,5 +659,57 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(1, decVis:length());
 		Assert:isTrue(decoded:layers:get(index: 1):isGroup);
 		Assert:areEqualInt(1, decoded:layers:get(index: 1):children:length());
+	}
+
+	Function is testThreadedDragWithUnstablePainting(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is k: 0;
+		while { k < 16 } {
+			local Int is sid: doc:addShape(kind: ShapeKind:CURVE, x: 40, y: 40, w: 80, h: 80);
+			local DrawShape is s: doc:findShapeById(shapeId: sid);
+			s:closed: true;
+			s:nodes:clear();
+			s:nodes:add(item: ShapeNode(x: 40.0, y: 40.0, cx1: 40.0, cy1: 40.0, cx2: 70.0, cy2: 40.0));
+			s:nodes:add(item: ShapeNode(x: 120.0, y: 40.0, cx1: 90.0, cy1: 40.0, cx2: 120.0, cy2: 70.0));
+			s:nodes:add(item: ShapeNode(x: 120.0, y: 120.0, cx1: 120.0, cy1: 90.0, cx2: 90.0, cy2: 120.0));
+			s:nodes:add(item: ShapeNode(x: 40.0, y: 120.0, cx1: 70.0, cy1: 120.0, cx2: 40.0, cy2: 90.0));
+			k: k + 1;
+		}
+		coord:onPointerDown(docX: 80, docY: 80);
+
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: local Function(ThreadScope is scope){
+				local DrawCanvasScrap is scrap: (coord: coord:canvas());
+				scrap:stablePainting: false;
+				scrap:arrange(bounds: Rect(x: 0, y: 0, width: 320, height: 320));
+				local PixelCanvas is px: (width: 320, height: 320);
+				local DrawContext is ctx: (canvas: px);
+				local |Boolean| is done: false;
+
+				local Task of Void is dragger: scope:spawn(task: local Function(){
+					local Int is step: 0;
+					while { !done:get() } {
+						coord:onPointerMove(docX: 80 + (step % 30) - 15, docY: 80 + ((step * 3) % 30) - 15);
+						step: step + 1;
+					}
+					coord:onPointerUp(docX: 80, docY: 80);
+				});
+
+				local Int is iter: 0;
+				while { iter < 120 } {
+					scrap:onPaint(ctx: ctx);
+					iter: iter + 1;
+				}
+				done:set(value: true);
+				dragger:await();
+				scrap:onDispose();
+				px:dispose();
+			}
+		);
+		Assert:isTrue(doc:activeLayer():shapes:length() == 16);
 	}
 }

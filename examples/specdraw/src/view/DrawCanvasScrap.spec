@@ -100,6 +100,8 @@ Class of CanvasView is DrawCanvasScrap{
 			overlays: overlayList,
 			revision: coord:canvasRevision(),
 			onBeforePaint: syncCanvasState,
+			onLockRenderState: coord:lockDoc,
+			onUnlockRenderState: coord:unlockDoc,
 			onViewportResize: coord:setViewportSize,
 			onPanDelta: coord:onPanDelta,
 			onPinch: coord:onPinch,

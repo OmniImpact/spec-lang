@@ -27,6 +27,12 @@ Interface is ICanvasCoordinator{
 	## Returns the currently active [DrawDoc].
 	Function of DrawDoc is currentDoc();
 
+	## Acquires the document render lock when [CanvasView:stablePainting] is enabled.
+	Function is lockDoc();
+
+	## Releases the document render lock acquired via [lockDoc].
+	Function is unlockDoc();
+
 	## Returns the current canvas zoom factor (`1.0` = 100%).
 	Function of Float is zoomFactor();
 

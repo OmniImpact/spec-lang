@@ -13,7 +13,7 @@ Class of Node is CanvasView{
 		['base', 'fabric', [DrawContext, PixelCanvas]],
 		['base', 'suit', [InputEvent, MouseButton]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
-		['base', 'wardrobe', 'canvas', [CanvasBackground, ICanvasBackground, ICanvasLayer, ICanvasOverlay]]
+		['base', 'wardrobe', 'canvas', [CanvasBackground, CanvasSurfaceSlot, ICanvasBackground, ICanvasLayer, ICanvasOverlay]]
 	];
 
 	Int is docWidth: 800;
@@ -26,11 +26,17 @@ Class of Node is CanvasView{
 	Int is padPx: 32;
 	Boolean is clipLayers: true;
 	Boolean is enableLayerCache: false;
+	Boolean is threadedBackground: false;
+	Boolean is threadedLayers: true;
+	Boolean is threadedOverlay: false;
+	Boolean is stablePainting: true;
 	Int is docRev: 0;
 	ICanvasBackground is background: CanvasBackground();
 	Array of ICanvasLayer is layers: Array();
 	Array of ICanvasOverlay is overlays: Array();
 	Function is onBeforePaint: local Function(){};
+	Function is onLockRenderState: local Function(){};
+	Function is onUnlockRenderState: local Function(){};
 	Function is onViewportResize: local Function(Int is _w, Int is _h){};
 	Function is onPanScrollAdjust: local Function(Int is _dx, Int is _dy){};
 	Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; };
@@ -65,6 +71,13 @@ Class of Node is CanvasView{
 	local Int is cachedH: -1;
 	local Float is cachedZoom: -1.0;
 	local RenderQuality is cachedQuality: RenderQuality:MEDIUM;
+	local |Boolean| is asyncFrameReady: false;
+	local CanvasSurfaceSlot is bgSlot: ();
+	local Boolean is hasBgSlot: false;
+	local [CanvasSurfaceSlot] is layerSlots: [];
+	local CanvasSurfaceSlot is overlaySlot: ();
+	local Boolean is hasOverlaySlot: false;
+	local Int is overlayTick: 0;
 
 	## Initializes a [CanvasView], optionally subscribing to a [revision] emitter for repaint/relayout.
 	replace Function is init(
@@ -77,11 +90,17 @@ Class of Node is CanvasView{
 		Boolean is active: true,
 		Int is padPx: 32,
 		Boolean is clipLayers: true,
+		Boolean is threadedBackground: false,
+		Boolean is threadedLayers: true,
+		Boolean is threadedOverlay: false,
+		Boolean is stablePainting: true,
 		ICanvasBackground is background: CanvasBackground(),
 		Array of ICanvasLayer is layers: Array(),
 		Array of ICanvasOverlay is overlays: Array(),
 		IntEmitter is revision: (),
 		Function is onBeforePaint: local Function(){},
+		Function is onLockRenderState: local Function(){},
+		Function is onUnlockRenderState: local Function(){},
 		Function is onViewportResize: local Function(Int is _w, Int is _h){},
 		Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; },
 		Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; },
@@ -96,10 +115,16 @@ Class of Node is CanvasView{
 		:active: active;
 		:padPx: padPx;
 		:clipLayers: clipLayers;
+		:threadedBackground: threadedBackground;
+		:threadedLayers: threadedLayers;
+		:threadedOverlay: threadedOverlay;
+		:stablePainting: stablePainting;
 		:background: background;
 		:layers: layers;
 		:overlays: overlays;
 		:onBeforePaint: onBeforePaint;
+		:onLockRenderState: onLockRenderState;
+		:onUnlockRenderState: onUnlockRenderState;
 		:onViewportResize: onViewportResize;
 		:onPanDelta: onPanDelta;
 		:onScroll: onScroll;
@@ -112,6 +137,16 @@ Class of Node is CanvasView{
 
 	replace Function is onDispose(){
 		bag:clear();
+		disposeSlots();
+	}
+
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		if { asyncFrameReady:get() } then {
+			asyncFrameReady:set(value: false);
+			invalidate();
+			return true;
+		}
+		return false;
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
@@ -181,72 +216,221 @@ Class of Node is CanvasView{
 		}
 		if { !active || docWidth <= 0 || docHeight <= 0 } then { return; }
 
+		asyncFrameReady:set(value: false);
 		local Int is ox: originX();
 		local Int is oy: originY();
 		local Int is sw: scaledDim(raw: docWidth);
 		local Int is sh: scaledDim(raw: docHeight);
 		local Float is z: effZoom();
-		if { enableLayerCache && sw > 0 && sh > 0 && sw * sh <= 16777216 } then {
-			local Int is padS: 14;
-			if { cachedShadowW != sw || cachedShadowH != sh } then {
-				local Int is sW: sw + padS * 2;
-				local Int is sH: sh + padS * 2;
-				if { shadowCache:width != sW || shadowCache:height != sH } then {
-					shadowCache: PixelCanvas(width: sW, height: sH);
-				}
-				local DrawContext is sCtx: (canvas: shadowCache);
-				sCtx:clearTransparent();
-				sCtx:drawShadow(
-					x: padS, y: padS, w: sw, h: sh, radius: 0,
-					offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
-				);
-				cachedShadowW: sw;
-				cachedShadowH: sh;
-			}
-			ctx:blitArgb(dstX: ox - padS, dstY: oy - padS, srcAddr: shadowCache:pixelsAddr(), srcW: shadowCache:width, srcH: shadowCache:height);
-			local Boolean is dirty: (
-				layerCache:width != sw || layerCache:height != sh ||
-				cachedDocRev != docRev || cachedW != sw || cachedH != sh ||
-				cachedZoom != z || cachedQuality != quality
-			);
-			if { dirty } then {
-				if { layerCache:width != sw || layerCache:height != sh } then {
-					layerCache: PixelCanvas(width: sw, height: sh);
-				}
-				local DrawContext is cCtx: (canvas: layerCache);
-				cCtx:clearTransparent();
-				cCtx:quality: quality;
-				if { z != 1.0 } then {
-					cCtx:pushVisual(scaleX: z, scaleY: z, anchorX: 0.0, anchorY: 0.0);
-				}
-				background:paint(ctx: cCtx, ox: 0, oy: 0, width: docWidth, height: docHeight);
-				paintLayers(ctx: cCtx, ox: 0, oy: 0, clipW: docWidth, clipH: docHeight);
-				if { z != 1.0 } then {
-					cCtx:popVisual();
-				}
-				cachedDocRev: docRev;
-				cachedW: sw;
-				cachedH: sh;
-				cachedZoom: z;
-				cachedQuality: quality;
-			}
-			ctx:blitArgb(dstX: ox, dstY: oy, srcAddr: layerCache:pixelsAddr(), srcW: sw, srcH: sh);
+		local Boolean is canBuffer: sw > 0 && sh > 0 && sw * sh <= 16777216;
+		if { canBuffer } then {
+			paintDropShadowCached(ctx: ctx, ox: ox, oy: oy, sw: sw, sh: sh);
 		} else {
 			ctx:drawShadow(
 				x: ox, y: oy, w: sw, h: sh, radius: 0,
 				offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
 			);
-			local RenderQuality is prevQ: ctx:quality;
-			ctx:quality: quality;
-			if { z != 1.0 } then {
-				ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
+		}
+		if { !threadedBackground && !threadedLayers && enableLayerCache && canBuffer } then {
+			paintCombinedLayerCache(ctx: ctx, ox: ox, oy: oy, sw: sw, sh: sh, z: z);
+		} else {
+			paintBackgroundStage(ctx: ctx, ox: ox, oy: oy, sw: sw, sh: sh, z: z, canBuffer: canBuffer);
+			paintLayersStage(ctx: ctx, ox: ox, oy: oy, sw: sw, sh: sh, z: z, canBuffer: canBuffer);
+		}
+		paintOverlaysStage(ctx: ctx, ox: ox, oy: oy, sw: sw, sh: sh, z: z, canBuffer: canBuffer);
+	}
+
+	local Function is disposeSlots(){
+		if { hasBgSlot } then {
+			bgSlot:dispose();
+			hasBgSlot: false;
+		}
+		local Int is i: 0;
+		while { i < layerSlots:length() } {
+			layerSlots:get(index: i, default: CanvasSurfaceSlot()):dispose();
+			i: i + 1;
+		}
+		layerSlots:clear();
+		if { hasOverlaySlot } then {
+			overlaySlot:dispose();
+			hasOverlaySlot: false;
+		}
+	}
+
+	local Function of CanvasSurfaceSlot is createSlot(
+		Function is paintCb,
+		Boolean is applyZoomVisual: true
+	){
+		return CanvasSurfaceSlot(
+			paintCb: paintCb,
+			lockCb: local Function(){
+				local Function() is lockFn: onLockRenderState;
+				lockFn();
+			},
+			unlockCb: local Function(){
+				local Function() is unlockFn: onUnlockRenderState;
+				unlockFn();
+			},
+			readyCb: local Function(){
+				asyncFrameReady:set(value: true);
+			},
+			applyZoomVisual: applyZoomVisual
+		);
+	}
+
+	local Function is paintDropShadowCached(DrawContext is ctx, Int is ox, Int is oy, Int is sw, Int is sh){
+		local Int is padS: 14;
+		if { cachedShadowW != sw || cachedShadowH != sh } then {
+			local Int is sW: sw + padS * 2;
+			local Int is sH: sh + padS * 2;
+			if { shadowCache:width != sW || shadowCache:height != sH } then {
+				shadowCache: PixelCanvas(width: sW, height: sH);
 			}
-			background:paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
-			paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: docWidth, clipH: docHeight);
-			if { z != 1.0 } then {
-				ctx:popVisual();
+			local DrawContext is sCtx: (canvas: shadowCache);
+			sCtx:clearTransparent();
+			sCtx:drawShadow(
+				x: padS, y: padS, w: sw, h: sh, radius: 0,
+				offsetX: 0, offsetY: 3, blurRadius: 10, color: 0x55000000, spread: 0
+			);
+			cachedShadowW: sw;
+			cachedShadowH: sh;
+		}
+		ctx:blitArgb(dstX: ox - padS, dstY: oy - padS, srcAddr: shadowCache:pixelsAddr(), srcW: shadowCache:width, srcH: shadowCache:height);
+	}
+
+	local Function is paintCombinedLayerCache(DrawContext is ctx, Int is ox, Int is oy, Int is sw, Int is sh, Float is z){
+		local Boolean is dirty: (
+			layerCache:width != sw || layerCache:height != sh ||
+			cachedDocRev != docRev || cachedW != sw || cachedH != sh ||
+			cachedZoom != z || cachedQuality != quality
+		);
+		if { dirty } then {
+			if { layerCache:width != sw || layerCache:height != sh } then {
+				layerCache: PixelCanvas(width: sw, height: sh);
 			}
-			ctx:quality: prevQ;
+			local DrawContext is cCtx: (canvas: layerCache);
+			cCtx:clearTransparent();
+			cCtx:quality: quality;
+			if { z != 1.0 } then {
+				cCtx:pushVisual(scaleX: z, scaleY: z, anchorX: 0.0, anchorY: 0.0);
+			}
+			background:paint(ctx: cCtx, ox: 0, oy: 0, width: docWidth, height: docHeight);
+			paintLayers(ctx: cCtx, ox: 0, oy: 0, clipW: docWidth, clipH: docHeight);
+			if { z != 1.0 } then {
+				cCtx:popVisual();
+			}
+			cachedDocRev: docRev;
+			cachedW: sw;
+			cachedH: sh;
+			cachedZoom: z;
+			cachedQuality: quality;
+		}
+		ctx:blitArgb(dstX: ox, dstY: oy, srcAddr: layerCache:pixelsAddr(), srcW: sw, srcH: sh);
+	}
+
+	local Function is paintBackgroundStage(DrawContext is ctx, Int is ox, Int is oy, Int is sw, Int is sh, Float is z, Boolean is canBuffer){
+		if { threadedBackground && canBuffer } then {
+			if { !hasBgSlot } then {
+				bgSlot: createSlot(paintCb: local Function(DrawContext is bCtx, Int is box, Int is boy, Int is bw, Int is bh, Float is _bz){
+					background:paint(ctx: bCtx, ox: box, oy: boy, width: bw, height: bh);
+				});
+				hasBgSlot: true;
+			}
+			bgSlot:requestRender(
+				w: sw, h: sh, ox: 0, oy: 0, docW: docWidth, docH: docHeight,
+				zoom: z, docRev: docRev, quality: quality, stable: stablePainting
+			);
+			bgSlot:blitTo(ctx: ctx, dstX: ox, dstY: oy);
+			return;
+		}
+		local RenderQuality is prevQ: ctx:quality;
+		ctx:quality: quality;
+		if { z != 1.0 } then {
+			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
+		}
+		background:paint(ctx: ctx, ox: ox, oy: oy, width: docWidth, height: docHeight);
+		if { z != 1.0 } then {
+			ctx:popVisual();
+		}
+		ctx:quality: prevQ;
+	}
+
+	local Function is syncLayerSlots(){
+		while { layerSlots:length() > layers:length() } {
+			local Int is lastIdx: layerSlots:length() - 1;
+			layerSlots:get(index: lastIdx, default: CanvasSurfaceSlot()):dispose();
+			layerSlots:pop();
+		}
+		while { layerSlots:length() < layers:length() } {
+			local Int is idx: layerSlots:length();
+			layerSlots:push(item: createSlot(paintCb: local Function(DrawContext is lCtx, Int is lox, Int is loy, Int is lw, Int is lh, Float is _lz){
+				if { idx < layers:length() } then {
+					local ICanvasLayer is layer: layers:get(index: idx);
+					if { layer:isVisible() } then {
+						layer:paint(ctx: lCtx, ox: lox, oy: loy, width: lw, height: lh);
+					}
+				}
+			}));
+		}
+	}
+
+	local Function is paintLayersStage(DrawContext is ctx, Int is ox, Int is oy, Int is sw, Int is sh, Float is z, Boolean is canBuffer){
+		if { threadedLayers && canBuffer } then {
+			syncLayerSlots();
+			if { clipLayers } then {
+				ctx:setClip(x: ox, y: oy, w: sw, h: sh);
+			}
+			local Int is i: 0;
+			while { i < layers:length() } {
+				local ICanvasLayer is layer: layers:get(index: i);
+				if { layer:isVisible() } then {
+					local CanvasSurfaceSlot is slot: layerSlots:get(index: i, default: CanvasSurfaceSlot());
+					slot:requestRender(
+						w: sw, h: sh, ox: 0, oy: 0, docW: docWidth, docH: docHeight,
+						zoom: z, docRev: docRev, quality: quality, stable: stablePainting
+					);
+					slot:blitTo(ctx: ctx, dstX: ox, dstY: oy);
+				}
+				i: i + 1;
+			}
+			if { clipLayers } then {
+				ctx:clearClip();
+			}
+			return;
+		}
+		local RenderQuality is prevQ: ctx:quality;
+		ctx:quality: quality;
+		if { z != 1.0 } then {
+			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
+		}
+		paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: docWidth, clipH: docHeight);
+		if { z != 1.0 } then {
+			ctx:popVisual();
+		}
+		ctx:quality: prevQ;
+	}
+
+	local Function is paintOverlaysStage(DrawContext is ctx, Int is ox, Int is oy, Int is sw, Int is sh, Float is z, Boolean is canBuffer){
+		if { threadedOverlay && canBuffer } then {
+			local Int is overPad: 16;
+			if { !hasOverlaySlot } then {
+				overlaySlot: createSlot(
+					paintCb: local Function(DrawContext is oCtx, Int is oox, Int is ooy, Int is _ow, Int is _oh, Float is oz){
+						paintOverlays(ctx: oCtx, ox: oox, oy: ooy, zoom: oz);
+					},
+					applyZoomVisual: false
+				);
+				hasOverlaySlot: true;
+			}
+			overlayTick: overlayTick + 1;
+			overlaySlot:requestRender(
+				w: sw + overPad * 2, h: sh + overPad * 2,
+				ox: overPad, oy: overPad,
+				docW: docWidth, docH: docHeight,
+				zoom: z, docRev: overlayTick, quality: quality, stable: stablePainting
+			);
+			overlaySlot:blitTo(ctx: ctx, dstX: ox - overPad, dstY: oy - overPad);
+			return;
 		}
 		paintOverlays(ctx: ctx, ox: ox, oy: oy, zoom: z);
 	}
