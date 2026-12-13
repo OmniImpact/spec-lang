@@ -59,9 +59,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-compiler-stdlib.txt)
-          bin/specunit -s bin/spec -t utilities | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-utilities.txt)
-          bin/specunit -s bin/spec -t examples | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-examples.txt)
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
+          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
+          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
+          rm -f dist/reports/raw.txt
       - name: Package Linux Artifacts
         run: |
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
@@ -127,9 +131,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-compiler-stdlib.txt)
-          bin/specunit -s bin/spec -t utilities | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-utilities.txt)
-          bin/specunit -s bin/spec -t examples | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-examples.txt)
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
+          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
+          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
+          rm -f dist/reports/raw.txt
       - name: Package Linux ARM64 Artifacts
         run: |
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
@@ -193,9 +201,13 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-compiler-stdlib.txt)
-          bin/specunit -s bin/spec -t utilities | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-utilities.txt)
-          bin/specunit -s bin/spec -t examples | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-examples.txt)
+          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
+          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
+          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
+          rm -f dist/reports/raw.txt
       - name: Package macOS Artifacts
         run: |
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
@@ -301,9 +313,13 @@ jobs:
           set -o pipefail
           export SPEC_BIN="bin/spec.exe"
           mkdir -p dist/reports
-          bin/specunit.exe -s bin/spec.exe -t compiler/tests -t stdlib/tests | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-compiler-stdlib.txt)
-          bin/specunit.exe -s bin/spec.exe -t utilities | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-utilities.txt)
-          bin/specunit.exe -s bin/spec.exe -t examples | tee >(sed 's/\x1b\[[0-9;]*m//g' > dist/reports/specunit-examples.txt)
+          bin/specunit.exe -s bin/spec.exe -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
+          bin/specunit.exe -s bin/spec.exe -t utilities | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
+          bin/specunit.exe -s bin/spec.exe -t examples | tee dist/reports/raw.txt
+          sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
+          rm -f dist/reports/raw.txt
       - name: Package Windows Artifacts
         run: |
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
