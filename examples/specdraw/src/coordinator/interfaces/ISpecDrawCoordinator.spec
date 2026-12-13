@@ -40,6 +40,12 @@ Interface is ISpecDrawCoordinator{
 	## Active UI theme preset emitter.
 	Function of EnumEmitter of ThemePreset is themePreset();
 
+	## Loads the saved toolbar layout JSON, or `''` if none is saved.
+	Function of String is toolbarLayout();
+
+	## Persists the serialized toolbar layout [layoutJson].
+	Function is saveToolbarLayout(String is layoutJson);
+
 	## Top menu bar definitions.
 	Function of Array of MenuEntry is topMenuBarMenus();
 

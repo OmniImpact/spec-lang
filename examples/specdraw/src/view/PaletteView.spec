@@ -8,7 +8,7 @@ Class is PaletteView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, FlowH, Node, Padding, Row]],
-		['base', 'stitch', [Button, Draggable, Label, Panel, ScrollView, SelectDropdown]],
+		['base', 'stitch', [Button, Draggable, ScrollView, SelectDropdown]],
 		['specdraw', 'model', ColorPalette],
 		['specdraw', 'util', SpecDrawStrings],
 		['specdraw', 'view', ColorSwatchNode],
@@ -35,42 +35,38 @@ Class is PaletteView{
 			i: i + 1;
 		}
 
-		return Panel(
-			paddingPt: 8.0,
-			child: Padding(
-				all: 4.0,
-				child: Column(
-					gapPt: 6.0,
-					flexFlags: Array([false, false, true]),
-					children: Array([
-						Label(text: SpecDrawStrings:PANEL_PALETTE, bold: true),
-						Row(
-							gapPt: 6.0,
-							flexFlags: Array([true, false]),
-							children: Array([
-								SelectDropdown(
-									options: Array([SpecDrawStrings:PALETTE_BASIC]),
-									selectedIndex: coord:selectedPaletteIndex(),
-									compact: true,
-									onSelect: coord:selectPalette
-								),
-								Button(
-									label: SpecDrawStrings:BTN_EDIT,
-									compact: true,
-									onClick: coord:editPalette
-								)
-							])
-						),
-						ScrollView(
-							compact: true,
-							child: FlowH(
-								mainGapPt: 3.0,
-								crossGapPt: 3.0,
-								children: swatches
+		return Padding(
+			all: 8.0,
+			child: Column(
+				gapPt: 6.0,
+				flexFlags: Array([false, true]),
+				children: Array([
+					Row(
+						gapPt: 6.0,
+						flexFlags: Array([true, false]),
+						children: Array([
+							SelectDropdown(
+								options: Array([SpecDrawStrings:PALETTE_BASIC]),
+								selectedIndex: coord:selectedPaletteIndex(),
+								compact: true,
+								onSelect: coord:selectPalette
+							),
+							Button(
+								label: SpecDrawStrings:BTN_EDIT,
+								compact: true,
+								onClick: coord:editPalette
 							)
+						])
+					),
+					ScrollView(
+						compact: true,
+						child: FlowH(
+							mainGapPt: 3.0,
+							crossGapPt: 3.0,
+							children: swatches
 						)
-					])
-				)
+					)
+				])
 			)
 		);
 	}

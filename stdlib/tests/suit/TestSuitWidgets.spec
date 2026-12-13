@@ -405,7 +405,7 @@ Class of SpecUnitTest is TestSuitWidgetsOverlays{
 		['base', 'fabric', [Color, ThemePreset, DrawContext]],
 		['base', 'suit', Theme],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Column, Row, Padding, Center, Grid, FlowH, FlowV, ZStack, NavRoute, NavStack, GridFlexPanel, GridFlexH, GridFlexV]],
-		['base', 'scrap', [Accordion, Panel, Label, Button, ScrollView, SelectDropdown, ColorDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, Section, SectionH, SectionV, Tooltip]],
+		['base', 'scrap', [Accordion, Panel, Label, Button, ScrollView, SelectDropdown, ColorDropdown, Dialog, DialogButton, MenuDropdown, MenuBar, MenuContext, MenuEntry, MenuEntryKind, Bar, TabEdge, TabBar, TabContainer, TabToolbar, TabToolbarContainer, TabToolbarGroup, Section, SectionH, SectionV, Tooltip]],
 		['base', 'wardrobe', MaterialEditor]
 	];
 
@@ -555,6 +555,82 @@ Class of SpecUnitTest is TestSuitWidgetsOverlays{
 		tc:setEdge(edge: TabEdge:RIGHT);
 		tc:arrange(bounds: Rect(x: 0, y: 0, width: 400, height: 300));
 		tc:paint(ctx: ctx);
+		canvas:dispose();
+	}
+
+	Function is testTabToolbarContainersAndLayout(){
+		local TabBar is normalBar: (tabs: Array(['Toolbox']));
+		local TabBar is compactBar: (tabs: Array(['Toolbox']), compact: true);
+		local Size is normalSz: normalBar:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
+		local Size is compactSz: compactBar:measure(c: Constraints(minW: 0, maxW: 300, minH: 0, maxH: 100));
+		Assert:isTrue(compactSz:height < normalSz:height);
+
+		local String is savedJson: '';
+		local TabToolbarGroup is grp: (
+			onLayoutChange: local Function(String is layoutJson){
+				savedJson: layoutJson;
+			}
+		);
+		local TabToolbarContainer is c1: (containerId: 'left_top');
+		local TabToolbarContainer is c2: (containerId: 'left_bottom');
+		grp:registerContainer(container: c1);
+		grp:registerContainer(container: c2);
+		grp:registerToolbar(toolbar: TabToolbar(id: 'toolbox', title: 'Toolbox', content: Label(text: 'T'), defaultContainerId: 'left_top'));
+		grp:registerToolbar(toolbar: TabToolbar(id: 'layers', title: 'Layers', content: Label(text: 'L'), defaultContainerId: 'left_top'));
+		grp:registerToolbar(toolbar: TabToolbar(id: 'palette', title: 'Palette', content: Label(text: 'P'), defaultContainerId: 'left_bottom'));
+		grp:resetToDefaults();
+
+		Assert:areEqualInt(2, c1:toolbarCount());
+		Assert:areEqualInt(1, c2:toolbarCount());
+		Assert:isTrue(c1:visibleSignal:current());
+		Assert:isTrue(c2:visibleSignal:current());
+
+		grp:moveToolbar(toolbarId: 'palette', targetContainerId: 'left_top', targetIndex: 1);
+		Assert:areEqualInt(3, c1:toolbarCount());
+		Assert:areEqualInt(0, c2:toolbarCount());
+		Assert:areEqualString('palette', c1:toolbarAt(index: 1):id);
+		Assert:areEqualString('palette', c1:selectedToolbarId());
+		Assert:isFalse(c2:visibleSignal:current());
+		Assert:isTrue(savedJson != '');
+
+		local Size is emptySz: c2:measure(c: Constraints(minW: 0, maxW: 240, minH: 0, maxH: 200));
+		Assert:areEqualInt(0, emptySz:height);
+
+		c2:setDragSlotActive(active: true);
+		Assert:isTrue(c2:visibleSignal:current());
+		local Size is dropSz: c2:measure(c: Constraints(minW: 0, maxW: 240, minH: 0, maxH: 200));
+		Assert:isTrue(dropSz:height > 0);
+		c2:setDragSlotActive(active: false);
+		Assert:isFalse(c2:visibleSignal:current());
+
+		# Verify layout restore on a fresh group
+		local TabToolbarGroup is grp2: ();
+		local TabToolbarContainer is r1: (containerId: 'left_top');
+		local TabToolbarContainer is r2: (containerId: 'left_bottom');
+		grp2:registerContainer(container: r1);
+		grp2:registerContainer(container: r2);
+		grp2:registerToolbar(toolbar: TabToolbar(id: 'toolbox', title: 'Toolbox', content: Label(text: 'T'), defaultContainerId: 'left_top'));
+		grp2:registerToolbar(toolbar: TabToolbar(id: 'layers', title: 'Layers', content: Label(text: 'L'), defaultContainerId: 'left_top'));
+		grp2:registerToolbar(toolbar: TabToolbar(id: 'palette', title: 'Palette', content: Label(text: 'P'), defaultContainerId: 'left_bottom'));
+		grp2:applyLayoutJson(jsonStr: savedJson);
+
+		Assert:areEqualInt(3, r1:toolbarCount());
+		Assert:areEqualInt(0, r2:toolbarCount());
+		Assert:areEqualString('toolbox', r1:toolbarAt(index: 0):id);
+		Assert:areEqualString('palette', r1:toolbarAt(index: 1):id);
+		Assert:areEqualString('layers', r1:toolbarAt(index: 2):id);
+		Assert:areEqualString('palette', r1:selectedToolbarId());
+
+		# Smoke-paint populated and drag-slot states
+		local SuitCanvas is canvas: (width: 240, height: 200);
+		local DrawContext is ctx: (canvas: canvas);
+		r1:measure(c: Constraints(minW: 240, maxW: 240, minH: 200, maxH: 200));
+		r1:arrange(bounds: Rect(x: 0, y: 0, width: 240, height: 200));
+		r1:paint(ctx: ctx);
+		r2:setDragSlotActive(active: true);
+		r2:measure(c: Constraints(minW: 240, maxW: 240, minH: 0, maxH: 200));
+		r2:arrange(bounds: Rect(x: 0, y: 0, width: 240, height: 32));
+		r2:paint(ctx: ctx);
 		canvas:dispose();
 	}
 

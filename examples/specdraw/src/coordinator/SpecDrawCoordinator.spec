@@ -153,6 +153,8 @@ is SpecDrawCoordinator{
 	replace Function of TextEmitter is windowTitle(){ return windowTitleEm; }
 	replace Function of TextEmitter is statusText(){ return statusTextEm; }
 	replace Function of EnumEmitter of ThemePreset is themePreset(){ return themePresetEm; }
+	replace Function of String is toolbarLayout(){ return settingsStore:loadToolbarLayout(); }
+	replace Function is saveToolbarLayout(String is layoutJson){ settingsStore:saveToolbarLayout(layoutJson: layoutJson); }
 	replace Function of TextEmitter is docSummaryText(){ return docSummaryEm; }
 	replace Function of StringListEmitter is tabTitles(){ return tabTitlesEm; }
 	replace Function of IntEmitter is activeTabIndex(){ return activeTabIndexEm; }

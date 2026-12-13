@@ -9,9 +9,8 @@ Class is LayersView{
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
-		['base', 'stitch', [Label, Panel]],
 		['base', 'wardrobe', [TreeNode, TreeView]],
-		['specdraw', 'util', [SpecDrawIcons, SpecDrawStrings]],
+		['specdraw', 'util', SpecDrawIcons],
 		['specdraw', 'view', SvgIconButton],
 		['specdraw', 'coordinator', 'interfaces', ILayersCoordinator]
 	];
@@ -59,19 +58,15 @@ Class is LayersView{
 			])
 		);
 
-		return Panel(
-			paddingPt: 8.0,
-			child: Padding(
-				all: 4.0,
-				child: Column(
-					gapPt: 6.0,
-					flexFlags: Array([false, false, true]),
-					children: Array([
-						Label(text: SpecDrawStrings:PANEL_LAYERS, bold: true),
-						toolbar,
-						tree as Node
-					])
-				)
+		return Padding(
+			all: 8.0,
+			child: Column(
+				gapPt: 6.0,
+				flexFlags: Array([false, true]),
+				children: Array([
+					toolbar,
+					tree as Node
+				])
 			)
 		);
 	}

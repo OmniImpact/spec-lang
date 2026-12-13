@@ -17,17 +17,14 @@ Class is PropertiesView{
 
 	## Builds the Properties panel bound to [coord].
 	Function of Node is build(IPropertiesCoordinator is coord){
-		return Panel(
-			paddingPt: 8.0,
+		return Padding(
+			all: 8.0,
 			child: ScrollView(
 				compact: true,
-				child: Padding(
-					all: 4.0,
-					child: Column(
-						gapPt: 8.0,
-						children: Array([
-							Label(text: SpecDrawStrings:PANEL_PROPERTIES, bold: true),
-							Label(text: SpecDrawStrings:PROP_EMPTY_HINT, wrap: true, muted: true, visible: coord:isEmptyVisible()),
+				child: Column(
+					gapPt: 8.0,
+					children: Array([
+						Label(text: SpecDrawStrings:PROP_EMPTY_HINT, wrap: true, muted: true, visible: coord:isEmptyVisible()),
 							Column(
 								gapPt: 8.0,
 								visible: coord:isPageVisible(),
@@ -188,8 +185,7 @@ Class is PropertiesView{
 									)
 								])
 							)
-						])
-					)
+					])
 				)
 			)
 		);

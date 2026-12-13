@@ -101,6 +101,23 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 		fileWrite(path: settingsFilePath(), content: content);
 	}
 
+	## Loads the saved toolbar layout JSON from `~/.config/specdraw/toolbar_layout.json`.
+	replace Function of String is loadToolbarLayout(){
+		local String is path: toolbarLayoutFilePath();
+		if { path:length() == 0 || !fileExists(path: path) } then { return ''; }
+		return fileRead(path: path, default: '');
+	}
+
+	## Saves [layoutJson] to `~/.config/specdraw/toolbar_layout.json`.
+	replace Function is saveToolbarLayout(String is layoutJson){
+		local String is dir: configDirPath();
+		if { dir:length() == 0 } then { return; }
+		if { !isDir(path: dir) } then {
+			makeDirAll(path: dir);
+		}
+		fileWrite(path: toolbarLayoutFilePath(), content: layoutJson);
+	}
+
 	local Function of String is resolveAbsPath(String is path){
 		if { path:length() == 0 } then { return ''; }
 		if { isAbsolute(path: path) } then { return normalize(path: path); }
@@ -123,5 +140,11 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 		local String is dir: configDirPath();
 		if { dir:length() == 0 } then { return ''; }
 		return "{{dir}}/settings.json";
+	}
+
+	local Function of String is toolbarLayoutFilePath(){
+		local String is dir: configDirPath();
+		if { dir:length() == 0 } then { return ''; }
+		return "{{dir}}/toolbar_layout.json";
 	}
 }

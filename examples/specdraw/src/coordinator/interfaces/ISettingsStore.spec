@@ -14,4 +14,10 @@ Interface is ISettingsStore{
 
 	## Persists the selected [ThemePreset].
 	Function is saveThemePreset(ThemePreset is preset);
+
+	## Loads the saved toolbar layout JSON, or `''` if none is saved.
+	Function of String is loadToolbarLayout();
+
+	## Persists the serialized toolbar layout [layoutJson].
+	Function is saveToolbarLayout(String is layoutJson);
 }

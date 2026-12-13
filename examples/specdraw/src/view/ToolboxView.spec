@@ -8,27 +8,24 @@ Class is ToolboxView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, Node, Padding]],
-		['base', 'stitch', [Button, Label, Panel]],
+		['base', 'stitch', Button],
 		['specdraw', 'util', SpecDrawStrings],
 		['specdraw', 'coordinator', 'interfaces', IToolboxCoordinator]
 	];
 
 	## Builds the Toolbox panel bound to [coord].
 	Function of Node is build(IToolboxCoordinator is coord){
-		return Panel(
-			paddingPt: 8.0,
-			child: Padding(
-				all: 4.0,
-				child: Column(
-					gapPt: 6.0,
-					children: Array([
-						Label(text: SpecDrawStrings:PANEL_TOOLBOX, bold: true),
-						Button(
-							label: SpecDrawStrings:TOOL_TOUCH,
-							selected: coord:isTouchActive(),
-							expand: true,
-							onClick: coord:chooseTouch
-						),
+		return Padding(
+			all: 8.0,
+			child: Column(
+				gapPt: 6.0,
+				children: Array([
+					Button(
+						label: SpecDrawStrings:TOOL_TOUCH,
+						selected: coord:isTouchActive(),
+						expand: true,
+						onClick: coord:chooseTouch
+					),
 						Button(
 							label: SpecDrawStrings:TOOL_SELECT,
 							selected: coord:isSelectActive(),
@@ -65,8 +62,7 @@ Class is ToolboxView{
 							expand: true,
 							onClick: coord:chooseCurve
 						)
-					])
-				)
+				])
 			)
 		);
 	}

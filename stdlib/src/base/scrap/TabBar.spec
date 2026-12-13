@@ -30,6 +30,8 @@ Class of Node is TabBar{
 	Float is gapPt: -1.0;
 	Boolean is draggable: false;
 	Boolean is closable: false;
+	Boolean is compact: false;
+	String is dragPayloadPrefix: '';
 	Function is onSelect: local Function(Int is idx){};
 	Function is onReorder: local Function(Int is fromIdx, Int is toIdx){};
 	Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){};
@@ -71,7 +73,9 @@ Class of Node is TabBar{
 		Function is onSelect: local Function(Int is idx){},
 		Function is onReorder: local Function(Int is fromIdx, Int is toIdx){},
 		Function is onRightClickTab: local Function(Int is idx, Int is x, Int is y){},
-		Function is onCloseTab: local Function(Int is idx){}
+		Function is onCloseTab: local Function(Int is idx){},
+		Boolean is compact: false,
+		String is dragPayloadPrefix: ''
 	){
 		:tabs: tabs;
 		:selectedIndex: selectedIndex;
@@ -79,6 +83,8 @@ Class of Node is TabBar{
 		:axis: axis;
 		:draggable: draggable;
 		:closable: closable;
+		:compact: compact;
+		:dragPayloadPrefix: dragPayloadPrefix;
 		:onSelect: onSelect;
 		:onReorder: onReorder;
 		:onRightClickTab: onRightClickTab;
@@ -128,20 +134,27 @@ Class of Node is TabBar{
 		}
 	}
 
+	local Function of Float is tabTextPt(){
+		if { compact } then { return activeTheme:sizes:baseTextPt * 0.85; }
+		return activeTheme:sizes:baseTextPt;
+	}
+
 	local Function of Int is tabHeightPx(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
-		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Float is txtPt: tabTextPt();
+		local Int is ph: px(pt: txtPt * uiSf);
 		local Int is contentH: DrawContext:measureHeight(pixelHeight: ph);
 		if { closable } then {
 			local Int is cs: closeBtnSizePx();
 			if { cs > contentH } then { contentH: cs; }
 		}
 		if { draggable } then {
-			local Int is gh: Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
+			local Int is gh: Gripper:shared:gridHeightPx(rows: 3, baseTextPt: txtPt, scaleFactor: sf);
 			if { gh > contentH } then { contentH: gh; }
 		}
-		local Float is pyPt: if({ tabPadYPt >= 0.0 }, { tabPadYPt }, { activeTheme:sizes:controlPaddingPt * 1.5 });
+		local Float is defPadYPt: if({ compact }, { activeTheme:sizes:compactControlPaddingPt * 0.9 }, { activeTheme:sizes:controlPaddingPt * 1.5 });
+		local Float is pyPt: if({ tabPadYPt >= 0.0 }, { tabPadYPt }, { defPadYPt });
 		local Int is borderPx: px(pt: activeTheme:surface:resolvedEdge():thicknessPt * uiSf);
 		return contentH + (px(pt: pyPt * uiSf) * 2) + (borderPx * 2);
 	}
@@ -149,19 +162,22 @@ Class of Node is TabBar{
 	local Function of Int is gripReservePx(){
 		if { !draggable } then { return 0; }
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
-		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
-		return gripW + px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+		local Float is txtPt: tabTextPt();
+		local Int is gripW: Gripper:shared:gridWidthPx(cols: 2, baseTextPt: txtPt, scaleFactor: sf);
+		local Float is gapPt: if({ compact }, { activeTheme:sizes:compactControlPaddingPt }, { activeTheme:sizes:controlPaddingPt });
+		return gripW + px(pt: gapPt * activeTheme:sizes:uiScaleFactor);
 	}
 
 	local Function of Int is tabPadXPx(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Float is pxPt: if({ tabPadXPt >= 0.0 }, { tabPadXPt }, { activeTheme:sizes:controlPaddingPt * 2.0 });
+		local Float is defPadXPt: if({ compact }, { activeTheme:sizes:compactControlPaddingPt * 1.4 }, { activeTheme:sizes:controlPaddingPt * 2.0 });
+		local Float is pxPt: if({ tabPadXPt >= 0.0 }, { tabPadXPt }, { defPadXPt });
 		return px(pt: pxPt * uiSf);
 	}
 
 	local Function of Int is closeBtnSizePx(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ph: px(pt: tabTextPt() * uiSf);
 		local Int is cs: DrawContext:measureHeight(pixelHeight: ph);
 		if { cs < 12 } then { cs: 12; }
 		return cs;
@@ -194,7 +210,7 @@ Class of Node is TabBar{
 
 	local Function of Int is tabWidthPx(String is label, Int is idx: -1){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
-		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ph: px(pt: tabTextPt() * uiSf);
 		return DrawContext:measureWidth(text: label, pixelHeight: ph, bold: true) + (tabPadXPx() * 2) + gripReservePx() + closeReservePx() + dotReservePx(
 			idx: idx,
 			ph: ph
@@ -710,15 +726,16 @@ Class of Node is TabBar{
 
 		local Int is gripOff: gripReservePx();
 		if { draggable } then {
-			local Int is gPad: px(pt: activeTheme:sizes:controlPaddingPt * activeTheme:sizes:uiScaleFactor);
+			local Float is gPadPt: if({ compact }, { activeTheme:sizes:compactControlPaddingPt }, { activeTheme:sizes:controlPaddingPt });
+			local Int is gPad: px(pt: gPadPt * activeTheme:sizes:uiScaleFactor);
 			local Int is gx: tr:x + gPad;
-			local Int is gy: tr:y + ((tr:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf)) / 2);
+			local Int is gy: tr:y + ((tr:height - Gripper:shared:gridHeightPx(rows: 3, baseTextPt: tabTextPt(), scaleFactor: sf)) / 2);
 			local Int is gCol: if({ dragActive && i == dragTabIdx }, {
 				activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb()
 			}, {
 				muted
 			});
-			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: activeTheme:sizes:baseTextPt, scaleFactor: sf);
+			Gripper:shared:draw(ctx: ctx, x: gx, y: gy, color: gCol, baseTextPt: tabTextPt(), scaleFactor: sf);
 		}
 
 		local String is lbl: tabs:get(index: i, default: '');
@@ -835,7 +852,7 @@ Class of Node is TabBar{
 			activeTheme:groove:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf);
 		}
 
-		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
+		local Int is ph: px(pt: tabTextPt() * activeTheme:sizes:uiScaleFactor);
 		local Int is thText: DrawContext:measureHeight(pixelHeight: ph);
 		local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
 		local Int is muted: activeTheme:foreground:edge:color:toArgb();
@@ -970,7 +987,8 @@ Class of Node is TabBar{
 					if { dx + dy >= thresh } then {
 						dragActive: true;
 						local String is lbl: tabs:get(index: dragTabIdx, default: '');
-						DragDropState:shared:beginDrag(payload: '', label: lbl, x: pe:x, y: pe:y);
+						local String is pay: if({ dragPayloadPrefix != '' }, { "{{dragPayloadPrefix}}{{dragTabIdx}}" }, { '' });
+						DragDropState:shared:beginDrag(payload: pay, label: lbl, x: pe:x, y: pe:y);
 					}
 				}
 				if { dragActive } then {
@@ -1000,10 +1018,13 @@ Class of Node is TabBar{
 				dragTargetIdx: -1;
 				dragActive: false;
 				if { wasDrag } then {
+					local Boolean is handledExternally: DragDropState:shared:dropAccepted;
 					DragDropState:shared:finishDrag();
-					local Int is toI: if({ slot > fromI }, { slot - 1 }, { slot });
-					if { toI != fromI && toI >= 0 && toI < tabs:length() } then {
-						moveTab(fromIdx: fromI, toIdx: toI);
+					if { !handledExternally } then {
+						local Int is toI: if({ slot > fromI }, { slot - 1 }, { slot });
+						if { toI != fromI && toI >= 0 && toI < tabs:length() } then {
+							moveTab(fromIdx: fromI, toIdx: toI);
+						}
 					}
 					return true;
 				}

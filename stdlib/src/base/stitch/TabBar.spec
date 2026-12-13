@@ -27,16 +27,18 @@ Class of TabBar is TabBar{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			tabs,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
-			StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
-			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
-			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
-			StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
-			onSelect,
-			onReorder,
-			onRightClickTab,
-			onCloseTab
+			tabs: tabs,
+			selectedIndex: StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
+			axis: StitchBind:axis(prop: axis, onUpdate: local Function(Axis is v){ :axis: v; invalidate(); }),
+			draggable: StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			closable: StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			useBackgroundSurface: StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
+			onSelect: onSelect,
+			onReorder: onReorder,
+			onRightClickTab: onRightClickTab,
+			onCloseTab: onCloseTab,
+			compact: false,
+			dragPayloadPrefix: ''
 		);
 		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}

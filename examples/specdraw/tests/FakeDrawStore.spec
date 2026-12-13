@@ -14,6 +14,7 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FakeDrawStore{
 	Map of DrawDoc is files: Map();
 	Array of String is recent: Array();
 	ThemePreset is savedTheme: ThemePreset:DARK;
+	String is savedToolbarLayout: '';
 	Int is saveCount: 0;
 
 	replace Function of Boolean is exists(String is path){
@@ -54,5 +55,13 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FakeDrawStore{
 
 	replace Function is saveThemePreset(ThemePreset is preset){
 		savedTheme: preset;
+	}
+
+	replace Function of String is loadToolbarLayout(){
+		return savedToolbarLayout;
+	}
+
+	replace Function is saveToolbarLayout(String is layoutJson){
+		savedToolbarLayout: layoutJson;
 	}
 }

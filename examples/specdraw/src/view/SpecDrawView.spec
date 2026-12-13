@@ -11,6 +11,7 @@ Class of SuitView is SpecDrawView{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [ISuitDialog, SuitApp, Theme]],
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
+		['base', 'scrap', [TabToolbar, TabToolbarContainer, TabToolbarGroup]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
@@ -64,39 +65,9 @@ Class of SuitView is SpecDrawView{
 		attachedApp:setTheme(theme: Theme:forPreset(preset: coord:themePreset():current()));
 		attachedApp:setMenuBar(menuBar: topBar);
 
-		local Node is leftRegion: GridFlexV(
-			spacingPt: 4.0,
-			movable: true,
-			panels: Array([
-				GridFlexPanel(
-					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
-					flex: true,
-					child: ToolboxView():build(coord: coord:toolbox())
-				),
-				GridFlexPanel(
-					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
-					flex: true,
-					child: LayersView():build(coord: coord:layers(), bag: bag)
-				)
-			])
-		);
-
-		local Node is rightRegion: GridFlexV(
-			spacingPt: 4.0,
-			movable: true,
-			panels: Array([
-				GridFlexPanel(
-					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
-					flex: true,
-					child: PropertiesView():build(coord: coord:properties())
-				),
-				GridFlexPanel(
-					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
-					flex: true,
-					child: PaletteView():build(coord: coord:palette())
-				)
-			])
-		);
+		local Array of Node is docks: buildSidebarDocks(coord: coord);
+		local Node is leftRegion: docks:get(index: 0);
+		local Node is rightRegion: docks:get(index: 1);
 
 		local Node is centerRegion: buildCenterRegion(coord: coord);
 
@@ -193,5 +164,85 @@ Class of SuitView is SpecDrawView{
 				canvasScroll as Node
 			])
 		);
+	}
+
+	local Function of Array of Node is buildSidebarDocks(ISpecDrawCoordinator is coord){
+		local TabToolbarGroup is tbGroup: (
+			onLayoutChange: local Function(String is layoutJson){
+				coord:saveToolbarLayout(layoutJson: layoutJson);
+			}
+		);
+		local TabToolbarContainer is leftTopDock: (containerId: 'left_top');
+		local TabToolbarContainer is leftBottomDock: (containerId: 'left_bottom');
+		local TabToolbarContainer is rightTopDock: (containerId: 'right_top');
+		local TabToolbarContainer is rightBottomDock: (containerId: 'right_bottom');
+		tbGroup:registerContainer(container: leftTopDock);
+		tbGroup:registerContainer(container: leftBottomDock);
+		tbGroup:registerContainer(container: rightTopDock);
+		tbGroup:registerContainer(container: rightBottomDock);
+
+		tbGroup:registerToolbar(toolbar: TabToolbar(
+			id: 'toolbox',
+			title: SpecDrawStrings:PANEL_TOOLBOX,
+			content: ToolboxView():build(coord: coord:toolbox()),
+			defaultContainerId: 'left_top'
+		));
+		tbGroup:registerToolbar(toolbar: TabToolbar(
+			id: 'layers',
+			title: SpecDrawStrings:PANEL_LAYERS,
+			content: LayersView():build(coord: coord:layers(), bag: bag),
+			defaultContainerId: 'left_bottom'
+		));
+		tbGroup:registerToolbar(toolbar: TabToolbar(
+			id: 'properties',
+			title: SpecDrawStrings:PANEL_PROPERTIES,
+			content: PropertiesView():build(coord: coord:properties()),
+			defaultContainerId: 'right_top'
+		));
+		tbGroup:registerToolbar(toolbar: TabToolbar(
+			id: 'palette',
+			title: SpecDrawStrings:PANEL_PALETTE,
+			content: PaletteView():build(coord: coord:palette()),
+			defaultContainerId: 'right_bottom'
+		));
+		tbGroup:applyLayoutJson(jsonStr: coord:toolbarLayout());
+
+		local Node is leftRegion: GridFlexV(
+			spacingPt: 4.0,
+			movable: true,
+			panels: Array([
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					visible: leftTopDock:visibleSignal,
+					child: leftTopDock
+				),
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					visible: leftBottomDock:visibleSignal,
+					child: leftBottomDock
+				)
+			])
+		);
+		local Node is rightRegion: GridFlexV(
+			spacingPt: 4.0,
+			movable: true,
+			panels: Array([
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					visible: rightTopDock:visibleSignal,
+					child: rightTopDock
+				),
+				GridFlexPanel(
+					minSizePt: SpecDrawConsts:SUB_PANEL_MIN_HEIGHT_PT,
+					flex: true,
+					visible: rightBottomDock:visibleSignal,
+					child: rightBottomDock
+				)
+			])
+		);
+		return Array([leftRegion, rightRegion]);
 	}
 }
