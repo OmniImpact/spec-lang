@@ -1,12 +1,12 @@
 #! Package specdraw:util
 #! Filesystem adapter implementing [IDrawFileStore] and [IRecentStore].
 
-## Persists `.sdraw` files and `~/.config/specdraw/recent.json`.
+## Persists `.sdraw` files and OS-standard config (`recent.json`, `settings.json`).
 Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 	replace [String] is namespace: ['specdraw', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as Dir(), as File(), as Path(), as Process()]],
+		['base', 'sys', [as Dir(), as File(), as Path(), as Process(), Uri]],
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['specdraw', 'model', [DrawDoc, DrawJsonCodec, DrawSvgCodec]],
@@ -110,9 +110,7 @@ Class of IDrawFileStore, IRecentStore, ISettingsStore is FileStoreAdapter{
 	}
 
 	local Function of String is configDirPath(){
-		local String is home: getEnv(key: 'HOME', default: '');
-		if { home:length() == 0 } then { return ''; }
-		return "{{home}}/.config/specdraw";
+		return Uri():appConfigDir(appName: 'specdraw');
 	}
 
 	local Function of String is recentFilePath(){
