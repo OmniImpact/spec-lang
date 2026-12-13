@@ -246,7 +246,7 @@ Class is SpecBuild{
 		String is winResObj,
 		Boolean is verbose
 	){
-		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ', directOutput: true);
+		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ');
 		local CleoSection is prepSec: prepUi:addToolSection(title: " Building · {{name}} v{{version}} ");
 		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
 		if { verbose } then {
@@ -256,8 +256,7 @@ Class is SpecBuild{
 			}
 			prepSec:addLine(text: "Command: {{cmdParts:join(separator: ' ')}}", color: CleoColor:ansi(code: 245));
 		}
-		prepUi:startDirect();
-		prepUi:finish();
+		prepUi:render();
 
 		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
 		if { winResObj != '' } then { fileRemove(path: winResObj); }
