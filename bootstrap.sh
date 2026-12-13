@@ -102,10 +102,12 @@ suggest_install() {
 		MINGW*|MSYS*|CYGWIN*)
 			if command -v pacman >/dev/null 2>&1; then
 				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-gcc-libs diffutils" >&2
-				echo "  # (Or mingw-w64-x86_64-clang if using the MINGW64 environment)" >&2
+				echo "  # Recommended for specdbg/cleodbg DAP debugging:" >&2
+				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+				echo "  # (Or mingw-w64-x86_64-clang / -lldb / -gdb if using the MINGW64 environment)" >&2
 			else
 				echo "  Install MSYS2 (https://www.msys2.org/) and run inside an MSYS2/MINGW64/UCRT64 shell:" >&2
-				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils" >&2
+				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
 			fi
 			;;
 		*)
@@ -154,6 +156,32 @@ EOF
 			esac
 		fi
 		rm -f "$stb_probe_c"
+
+		if ! command -v lldb-dap >/dev/null 2>&1 && ! command -v gdb >/dev/null 2>&1; then
+			echo "Note: neither 'lldb-dap' nor 'gdb' was found; 'specdbg'/'cleodbg' DAP debugging and tests require a DAP adapter." >&2
+			case "$OS_NAME" in
+				Linux*)
+					if command -v apt-get >/dev/null 2>&1; then
+						echo "  Recommended: sudo apt-get install -y gdb" >&2
+					elif command -v dnf >/dev/null 2>&1; then
+						echo "  Recommended: sudo dnf install -y gdb" >&2
+					elif command -v pacman >/dev/null 2>&1; then
+						echo "  Recommended: sudo pacman -S --needed gdb" >&2
+					else
+						echo "  Recommended: install 'gdb' (or 'lldb-dap') via your package manager." >&2
+					fi
+					;;
+				Darwin*)
+					echo "  Recommended: brew install llvm  # provides lldb-dap" >&2
+					;;
+				MINGW*|MSYS*|CYGWIN*)
+					echo "  Recommended: pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+					;;
+				*)
+					echo "  Recommended: install 'lldb-dap' or 'gdb'." >&2
+					;;
+			esac
+		fi
 	fi
 
 	if ! command -v cmp >/dev/null 2>&1 && ! command -v diff >/dev/null 2>&1; then

@@ -238,7 +238,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 		# Line 27: `counter:add(delta: scaled);` inside anonymous TaskWorker:run() on worker thread
 		# Line 39: `Output:line(...)` on main thread after ThreadScope:open joins
-		local Array of Int is verified: client:setBreakpoints(file: targetSrc, lines: Array([27, 39]));
+		local Array of Int is verified: client:setBreakpoints(file: targetSrc, lines: Array([27, 40]));
 		Assert:isTrue(verified:length() >= 2);
 		Assert:isTrue(client:configurationDone());
 
@@ -280,7 +280,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		local Array of DapFrame is mFrames: client:stackTrace(threadId: stop3:threadId);
 		Assert:isTrue(mFrames:length() >= 1);
 		local DapFrame is mTop: mFrames:get(index: 0);
-		Assert:areEqualInt(39, mTop:line);
+		Assert:areEqualInt(40, mTop:line);
 
 		# Verify cross-thread results propagated cleanly back to main thread (result=42, finalCount=52)
 		local Array of DapVariable is mVars: client:locals(frameId: mTop:id);

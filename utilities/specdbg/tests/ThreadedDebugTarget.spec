@@ -12,8 +12,8 @@ Class is ThreadedDebugTarget{
 	replace Function is init(){
 		local <<WorkerCfg>> is cfg: WorkerCfg(label: 'dbg-job', factor: 7);
 		local >>String<< is logs: ();
+		local >>Int<< is results: ();
 		local |Int| is counter: 10;
-		local Int is result: 0;
 
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is err){ return false; },
@@ -30,11 +30,12 @@ Class is ThreadedDebugTarget{
 						}
 					}
 				);
-				result: t:await();
+				results:push(item: t:await());
 			}
 		);
 
 		local String is msg: logs:pop(default: '');
+		local Int is result: results:pop(default: 0);
 		local Int is finalCount: counter:get();
 		Output:line("{{msg}}:{{result}}:{{finalCount}}");
 	}
