@@ -282,7 +282,13 @@ Class is SpecUnitRunner{
 			rSec:addLine(text: "{{status}} {{r:name}}", color: c, rightText: "{{r:durationMs}}ms");
 			if { !r:passed } then {
 				each r:failures { (String is f)
-					rSec:addLine(text: '       - ' . f, color: CleoColor:ansi(code: 203), wrap: true);
+					local Array of String is lines: f:split(delimiter: "\n");
+					local Int is li: 0;
+					while { li < lines:length() } {
+						local String is prefix: if(check: { li == 0 }, then: { '       - ' }, else: { '       ' });
+						rSec:addLine(text: prefix . lines:get(index: li), color: CleoColor:ansi(code: 203), wrap: true);
+						li: li + 1;
+					}
 				}
 			}
 		});

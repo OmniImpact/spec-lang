@@ -159,6 +159,6 @@ Class of SpecUnitTest is TestSpecUnitAssert{
 			Assert:fail(message: 'boom');
 		});
 		Assert:isFalse(explicitFail:ok);
-		Assert:areEqualString('boom', explicitFail:msg);
+		Assert:contains(text: explicitFail:msg, needle: 'boom');
 	}
 }

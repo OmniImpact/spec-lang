@@ -222,4 +222,17 @@ Class is Process{
 	Function of Boolean is cpuHasAvx2(){
 		return base:sysinternal:Process:pal_cpu_has_avx2() != 0;
 	}
+
+	## Captures a formatted native stack trace, skipping [skipFrames] inner frames.
+	Function of String is captureBacktrace(Int is skipFrames: 2){
+		local Int is cap: 4096;
+		local Int is buf: Mem:alloc(bytes: cap);
+		if { buf == 0 } then { return ''; }
+		local Int is n: base:sysinternal:Process:pal_capture_backtrace(
+			out_buf: buf, out_cap: cap, skip_frames: skipFrames
+		);
+		local String is out: if({ n > 0 }, { Mem:strFromBytes(srcAddr: buf, len: n) }, { '' });
+		Mem:free(ptr: buf);
+		return out;
+	}
 }

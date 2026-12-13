@@ -17,6 +17,19 @@ Class is AssertHelper{
 		['specunit', CheckRecord]
 	];
 
+	Function is recordCheck(Boolean is ok, String is msg){
+		if { ok } then {
+			SpecUnitState:checks:add(item: CheckRecord(ok: true, msg: msg));
+			return;
+		}
+		local String is bt: Process:captureBacktrace(skipFrames: 4);
+		if { bt:endsWith(suffix: "\n") } then {
+			bt: bt:substring(start: 0, end: bt:length() - 1);
+		}
+		local String is fullMsg: if(check: { bt != '' }, then: { "{{msg}}\n{{bt}}" }, else: { msg });
+		SpecUnitState:checks:add(item: CheckRecord(ok: false, msg: fullMsg));
+	}
+
 	Function of String is nextStem(){
 		local Int is n: Process:atomicAdd(slot: 42, value: 1);
 		return (n as String);

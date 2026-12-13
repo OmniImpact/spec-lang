@@ -417,23 +417,34 @@ Class is Driver{
 		Array of String is extraLinkObjs,
 		Array of String is llOsFlags
 	){
-		local Array of String is llArgs: Array([optFlag, '-Wno-override-module', tempLlPath]);
-		extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { llArgs:add(item: obj); } });
-		llArgs:add(item: runtimeO);
-		llArgs:add(item: '-o');
-		llArgs:add(item: outputPath);
-		llArgs:add(item: '-pthread');
-		llArgs:add(item: '-lm');
-		if { nativeCpu } then { llArgs:add(item: '-march=native'); }
-		appendCommonLinkFlags(
-			args: llArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
-			extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
-		);
-		local Int is llStat: Process:execute(command: 'clang', args: llArgs);
+		local String is tempObjPath: "{{tempLlPath}}.o";
+		local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', tempLlPath, '-o', tempObjPath]);
+		if { !debugMode } then {
+			cArgs:add(item: '-ffunction-sections');
+			cArgs:add(item: '-fdata-sections');
+		}
+		if { nativeCpu } then { cArgs:add(item: '-march=native'); }
+		if { debugMode } then { cArgs:add(item: '-g'); }
+		local Int is llStat: Process:execute(command: 'clang', args: cArgs);
+		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
+		if { llStat == 0 } then {
+			local Array of String is linkArgs: Array([tempObjPath]);
+			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkArgs:add(item: obj); } });
+			linkArgs:add(item: runtimeO);
+			linkArgs:add(item: '-o');
+			linkArgs:add(item: outputPath);
+			linkArgs:add(item: '-pthread');
+			linkArgs:add(item: '-lm');
+			appendCommonLinkFlags(
+				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
+				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
+			);
+			llStat: Process:execute(command: 'clang', args: linkArgs);
+		}
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
 		}
-		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
+		fileRemove(path: tempObjPath);
 		return llStat;
 	}
 

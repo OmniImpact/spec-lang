@@ -93,4 +93,8 @@ Class is Process{
 	## Returns 1 when x86 AVX2 is supported at runtime, else 0.
 	## Bound to `spec_pal_cpu_has_avx2`.
 	Function of Int is pal_cpu_has_avx2();
+
+	## Captures a formatted native stack trace into [out_buf] and returns bytes written.
+	## Bound to `spec_pal_capture_backtrace`.
+	Function of Int is pal_capture_backtrace(Int is out_buf, Int is out_cap, Int is skip_frames);
 }

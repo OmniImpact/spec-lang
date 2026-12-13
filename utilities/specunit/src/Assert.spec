@@ -113,7 +113,7 @@ Class is Assert{
 	##
 	## @param message: The failure message.
 	held Function is fail(String is message){
-		SpecUnitState:checks:add(item: CheckRecord(ok: false, msg: message));
+		AssertHelper():recordCheck(ok: false, msg: message);
 	}
 
 	## Integer equality: [expected] must equal [actual].
@@ -121,7 +121,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualInt(Int is expected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualInt)"));
+		AssertHelper():recordCheck(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualInt)");
 	}
 
 	## Integer inequality: [notExpected] must differ from [actual].
@@ -129,7 +129,7 @@ Class is Assert{
 	## @param notExpected: The forbidden value.
 	## @param actual: The actual value.
 	held Function is areNotEqualInt(Int is notExpected, Int is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: "expected anything but {{actual}} (areNotEqualInt)"));
+		AssertHelper():recordCheck(ok: notExpected != actual, msg: "expected anything but {{actual}} (areNotEqualInt)");
 	}
 
 	## String equality: [expected] must equal [actual].
@@ -137,7 +137,7 @@ Class is Assert{
 	## @param expected: The expected value.
 	## @param actual: The actual value.
 	held Function is areEqualString(String is expected, String is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected '{{expected}}', got '{{actual}}' (areEqualString)"));
+		AssertHelper():recordCheck(ok: expected == actual, msg: "expected '{{expected}}', got '{{actual}}' (areEqualString)");
 	}
 
 	## Float closeness within [delta] — never raw == on doubles.
@@ -147,21 +147,21 @@ Class is Assert{
 	## @param delta: The inclusive tolerance.
 	held Function is areClose(Float is expected, Float is actual, Float is delta){
 		local Boolean is ok: !((expected - actual) > delta || (actual - expected) > delta);
-		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areClose)"));
+		AssertHelper():recordCheck(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areClose)");
 	}
 
 	## Boolean truth.
 	##
 	## @param condition: The condition that must hold.
 	held Function is isTrue(Boolean is condition){
-		SpecUnitState:checks:add(item: CheckRecord(ok: condition, msg: 'isTrue failed'));
+		AssertHelper():recordCheck(ok: condition, msg: 'isTrue failed');
 	}
 
 	## Boolean falsity.
 	##
 	## @param condition: The condition that must not hold.
 	held Function is isFalse(Boolean is condition){
-		SpecUnitState:checks:add(item: CheckRecord(ok: !condition, msg: 'isFalse failed'));
+		AssertHelper():recordCheck(ok: !condition, msg: 'isFalse failed');
 	}
 
 	## Boolean equality: [expected] must equal [actual].
@@ -169,7 +169,7 @@ Class is Assert{
 	## @param expected: The expected boolean.
 	## @param actual: The actual boolean.
 	held Function is areEqualBoolean(Boolean is expected, Boolean is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualBoolean)"));
+		AssertHelper():recordCheck(ok: expected == actual, msg: "expected {{expected}}, got {{actual}} (areEqualBoolean)");
 	}
 
 	## Float equality within [delta] (default 1e-6).
@@ -179,7 +179,7 @@ Class is Assert{
 	## @param delta: Inclusive tolerance.
 	held Function is areEqualFloat(Float is expected, Float is actual, Float is delta: 0.000001){
 		local Boolean is ok: !((expected - actual) > delta || (actual - expected) > delta);
-		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areEqualFloat)"));
+		AssertHelper():recordCheck(ok: ok, msg: "expected {{expected}} +/- {{delta}}, got {{actual}} (areEqualFloat)");
 	}
 
 	## String inequality: [notExpected] must differ from [actual].
@@ -187,7 +187,7 @@ Class is Assert{
 	## @param notExpected: The forbidden string.
 	## @param actual: The actual string.
 	held Function is areNotEqualString(String is notExpected, String is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: notExpected != actual, msg: "expected anything but '{{actual}}' (areNotEqualString)"));
+		AssertHelper():recordCheck(ok: notExpected != actual, msg: "expected anything but '{{actual}}' (areNotEqualString)");
 	}
 
 	## Substring containment: [text] must contain [needle].
@@ -195,7 +195,7 @@ Class is Assert{
 	## @param text: The outer string to search.
 	## @param needle: The required substring.
 	held Function is contains(String is text, String is needle){
-		SpecUnitState:checks:add(item: CheckRecord(ok: text:contains(needle: needle), msg: "expected '{{text}}' to contain '{{needle}}' (contains)"));
+		AssertHelper():recordCheck(ok: text:contains(needle: needle), msg: "expected '{{text}}' to contain '{{needle}}' (contains)");
 	}
 
 	## Substring absence: [text] must not contain [needle].
@@ -203,7 +203,7 @@ Class is Assert{
 	## @param text: The outer string to search.
 	## @param needle: The forbidden substring.
 	held Function is notContains(String is text, String is needle){
-		SpecUnitState:checks:add(item: CheckRecord(ok: !text:contains(needle: needle), msg: "expected '{{text}}' not to contain '{{needle}}' (notContains)"));
+		AssertHelper():recordCheck(ok: !text:contains(needle: needle), msg: "expected '{{text}}' not to contain '{{needle}}' (notContains)");
 	}
 
 	## Reference identity: [expected] and [actual] must be the same object.
@@ -211,7 +211,7 @@ Class is Assert{
 	## @param expected: The expected object reference.
 	## @param actual: The actual object reference.
 	held Function is areSame(Any is expected, Any is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: Introspection:sameRef(a: expected, b: actual), msg: 'expected same object reference (areSame)'));
+		AssertHelper():recordCheck(ok: Introspection:sameRef(a: expected, b: actual), msg: 'expected same object reference (areSame)');
 	}
 
 	## Reference inequality: [notExpected] and [actual] must be distinct objects.
@@ -219,27 +219,27 @@ Class is Assert{
 	## @param notExpected: The forbidden object reference.
 	## @param actual: The actual object reference.
 	held Function is areNotSame(Any is notExpected, Any is actual){
-		SpecUnitState:checks:add(item: CheckRecord(ok: !Introspection:sameRef(a: notExpected, b: actual), msg: 'expected distinct object references (areNotSame)'));
+		AssertHelper():recordCheck(ok: !Introspection:sameRef(a: notExpected, b: actual), msg: 'expected distinct object references (areNotSame)');
 	}
 
 	## Integer strict lower bound: [actual] > [threshold].
 	held Function is isGreaterInt(Int is actual, Int is threshold){
-		SpecUnitState:checks:add(item: CheckRecord(ok: actual > threshold, msg: "expected {{actual}} > {{threshold}} (isGreaterInt)"));
+		AssertHelper():recordCheck(ok: actual > threshold, msg: "expected {{actual}} > {{threshold}} (isGreaterInt)");
 	}
 
 	## Integer strict upper bound: [actual] < [threshold].
 	held Function is isLessInt(Int is actual, Int is threshold){
-		SpecUnitState:checks:add(item: CheckRecord(ok: actual < threshold, msg: "expected {{actual}} < {{threshold}} (isLessInt)"));
+		AssertHelper():recordCheck(ok: actual < threshold, msg: "expected {{actual}} < {{threshold}} (isLessInt)");
 	}
 
 	## Integer inclusive lower bound: [actual] >= [min].
 	held Function is isAtLeastInt(Int is actual, Int is min){
-		SpecUnitState:checks:add(item: CheckRecord(ok: actual >= min, msg: "expected {{actual}} >= {{min}} (isAtLeastInt)"));
+		AssertHelper():recordCheck(ok: actual >= min, msg: "expected {{actual}} >= {{min}} (isAtLeastInt)");
 	}
 
 	## Integer inclusive upper bound: [actual] <= [max].
 	held Function is isAtMostInt(Int is actual, Int is max){
-		SpecUnitState:checks:add(item: CheckRecord(ok: actual <= max, msg: "expected {{actual}} <= {{max}} (isAtMostInt)"));
+		AssertHelper():recordCheck(ok: actual <= max, msg: "expected {{actual}} <= {{max}} (isAtMostInt)");
 	}
 
 	## Asserts that invoking [action] raises a [SpecError] (and optionally that

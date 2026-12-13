@@ -590,6 +590,38 @@ static void spec_print_backtrace(void) {
 #endif
 }
 
+long long spec_pal_capture_backtrace(long long out_buf_addr, long long out_cap, long long skip_frames) {
+    char* out = (char*)(intptr_t)out_buf_addr;
+    if (!out || out_cap <= 1) return 0;
+    out[0] = '\0';
+#if defined(__GLIBC__) || defined(__APPLE__)
+    void* frames[28];
+    int n = backtrace(frames, 28);
+    int start = (skip_frames > 0) ? (int)skip_frames : 1;
+    if (start >= n) return 0;
+    char** syms = backtrace_symbols(frames, n);
+    if (!syms) return 0;
+    size_t pos = 0;
+    size_t cap = (size_t)out_cap;
+    int max_end = n;
+    if (max_end - start > 14) max_end = start + 14;
+    for (int i = start; i < max_end; i++) {
+        char fmt[320];
+        spec_format_backtrace_frame(syms[i], fmt, sizeof(fmt));
+        const char* spine = (i + 1 < max_end) ? "╠" : "╚";
+        int wrote = snprintf(out + pos, cap - pos, "  %s %d: %s\n", spine, i - start, fmt);
+        if (wrote < 0 || (size_t)wrote >= cap - pos) break;
+        pos += (size_t)wrote;
+        if (strstr(fmt, "SpecUnitRunner") != NULL && strstr(fmt, "runClass") != NULL) break;
+    }
+    free(syms);
+    return (long long)pos;
+#else
+    (void)skip_frames;
+    return 0;
+#endif
+}
+
 void spec_panic(const char* msg) {
     fprintf(stderr, "[Panic P001] %s\n", msg ? msg : "fatal error");
     spec_print_backtrace();
