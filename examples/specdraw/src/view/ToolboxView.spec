@@ -7,9 +7,9 @@ Class is ToolboxView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Column, Node, Padding]],
-		['base', 'stitch', Button],
-		['specdraw', 'util', SpecDrawStrings],
+		['base', 'suit', 'layout', [FlowH, Node, Padding]],
+		['specdraw', 'util', [SpecDrawIcons, SpecDrawStrings]],
+		['specdraw', 'view', SvgIconButton],
 		['specdraw', 'coordinator', 'interfaces', IToolboxCoordinator]
 	];
 
@@ -17,51 +17,73 @@ Class is ToolboxView{
 	Function of Node is build(IToolboxCoordinator is coord){
 		return Padding(
 			all: 8.0,
-			child: Column(
-				gapPt: 6.0,
+			child: FlowH(
+				mainGapPt: 6.0,
+				crossGapPt: 6.0,
 				children: Array([
-					Button(
-						label: SpecDrawStrings:TOOL_TOUCH,
+					SvgIconButton(
+						svg: SpecDrawIcons:TOOL_TOUCH,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
 						selected: coord:isTouchActive(),
-						expand: true,
+						tooltip: "{{SpecDrawStrings:TOOL_TOUCH}} (Pan canvas)",
 						onClick: coord:chooseTouch
 					),
-						Button(
-							label: SpecDrawStrings:TOOL_SELECT,
-							selected: coord:isSelectActive(),
-							expand: true,
-							onClick: coord:chooseSelect
-						),
-						Button(
-							label: SpecDrawStrings:TOOL_MANIPULATE,
-							selected: coord:isManipulateActive(),
-							expand: true,
-							onClick: coord:chooseManipulate
-						),
-						Button(
-							label: SpecDrawStrings:TOOL_CIRCLE,
-							selected: coord:isCircleActive(),
-							expand: true,
-							onClick: coord:chooseCircle
-						),
-						Button(
-							label: SpecDrawStrings:TOOL_RECTANGLE,
-							selected: coord:isRectangleActive(),
-							expand: true,
-							onClick: coord:chooseRectangle
-						),
-						Button(
-							label: SpecDrawStrings:TOOL_POLYGON,
-							selected: coord:isPolygonActive(),
-							expand: true,
-							onClick: coord:choosePolygon
-						),
-						Button(
-							label: SpecDrawStrings:TOOL_CURVE,
-							selected: coord:isCurveActive(),
-							expand: true,
-							onClick: coord:chooseCurve
-						)
+					SvgIconButton(
+						svg: SpecDrawIcons:TOOL_SELECT,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isSelectActive(),
+						tooltip: "{{SpecDrawStrings:TOOL_SELECT}} (Select & transform)",
+						onClick: coord:chooseSelect
+					),
+					SvgIconButton(
+						svg: SpecDrawIcons:TOOL_MANIPULATE,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isManipulateActive(),
+						tooltip: "{{SpecDrawStrings:TOOL_MANIPULATE}} (Edit nodes & handles)",
+						onClick: coord:chooseManipulate
+					),
+					SvgIconButton(
+						svg: SpecDrawIcons:SHAPE_CIRCLE,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isCircleActive(),
+						tooltip: SpecDrawStrings:TOOL_CIRCLE,
+						onClick: coord:chooseCircle
+					),
+					SvgIconButton(
+						svg: SpecDrawIcons:SHAPE_RECT,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isRectangleActive(),
+						tooltip: SpecDrawStrings:TOOL_RECTANGLE,
+						onClick: coord:chooseRectangle
+					),
+					SvgIconButton(
+						svg: SpecDrawIcons:SHAPE_POLY,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isPolygonActive(),
+						tooltip: SpecDrawStrings:TOOL_POLYGON,
+						onClick: coord:choosePolygon
+					),
+					SvgIconButton(
+						svg: SpecDrawIcons:SHAPE_CURVE,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isCurveActive(),
+						tooltip: SpecDrawStrings:TOOL_CURVE,
+						onClick: coord:chooseCurve
+					)
 				])
 			)
 		);

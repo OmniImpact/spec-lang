@@ -9,11 +9,13 @@ Class of SuitView is SpecDrawView{
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', [ISuitDialog, SuitApp, Theme]],
+		['base', 'fabric', 'svg', SvgAsset],
+		['base', 'suit', [ICursor, ISuitDialog, SuitApp, SvgCursor, Theme]],
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
 		['base', 'scrap', [TabToolbar, TabToolbarContainer, TabToolbarGroup]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
+		['specdraw', 'model', ColorPalette],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'view', [
 			AboutDialogView, DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
@@ -24,6 +26,7 @@ Class of SuitView is SpecDrawView{
 	ISpecDrawCoordinator is coord;
 	SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
+	local Int is dropCursorId: -1;
 
 	replace Function is init(ISpecDrawCoordinator is coord){
 		:coord: coord;
@@ -41,6 +44,7 @@ Class of SuitView is SpecDrawView{
 
 	replace Function is onDestroy(){
 		bag:clear();
+		clearDropCursor();
 	}
 
 	replace Function of Array of ISuitDialog is dialogs(){
@@ -202,7 +206,11 @@ Class of SuitView is SpecDrawView{
 		tbGroup:registerToolbar(toolbar: TabToolbar(
 			id: 'palette',
 			title: SpecDrawStrings:PANEL_PALETTE,
-			content: PaletteView():build(coord: coord:palette()),
+			content: PaletteView():build(
+				coord: coord:palette(),
+				onDragStart: onSwatchDragStart,
+				onDragEnd: onSwatchDragEnd
+			),
 			defaultContainerId: 'right_bottom'
 		));
 		tbGroup:applyLayoutJson(jsonStr: coord:toolbarLayout());
@@ -244,5 +252,52 @@ Class of SuitView is SpecDrawView{
 			])
 		);
 		return Array([leftRegion, rightRegion]);
+	}
+
+	local Function is onSwatchDragStart(String is payload){
+		clearDropCursor();
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: 0);
+		local Int is alpha: (col >> 24) & 255;
+		local String is dropPath: 'M12 2 C10 6, 4.5 11.2, 4.5 15.5 C4.5 19.7, 7.8 22.2, 12 22.2 C16.2 22.2, 19.5 19.7, 19.5 15.5 C19.5 11.2, 14 6, 12 2 Z';
+		local String is shineSvg: '<path d="M9.3 11.8 C7.9 13.6, 7.6 15.6, 8.3 17.4" fill="none" stroke="#FFFFFF" stroke-opacity="0.75" stroke-width="1.7" stroke-linecap="round"/><circle cx="9.6" cy="19.1" r="0.9" fill="#FFFFFF" fill-opacity="0.65"/>';
+		local String is svgSrc: if({ alpha == 0 }, {
+			"<svg viewBox=\"0 0 24 24\"><path d=\"{{dropPath}}\" fill=\"#FFFFFF\" stroke=\"#18181E\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/><line x1=\"8\" y1=\"12\" x2=\"16\" y2=\"19\" stroke=\"#D32F2F\" stroke-width=\"1.8\" stroke-linecap=\"round\"/>{{shineSvg}}</svg>"
+		}, {
+			local String is hex: rgbHex(argb: col);
+			"<svg viewBox=\"0 0 24 24\"><path d=\"{{dropPath}}\" fill=\"#{{hex}}\" stroke=\"#18181E\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/>{{shineSvg}}</svg>"
+		});
+		local SvgCursor is cur: (
+			asset: SvgAsset(svgSrc: svgSrc),
+			sizePx: 26,
+			hotX: 13,
+			hotY: 2
+		);
+		dropCursorId: attachedApp:registerCursor(cursor: cur as ICursor);
+		attachedApp:setCursorOverride(cursorId: dropCursorId);
+	}
+
+	local Function is onSwatchDragEnd(String is _payload){
+		clearDropCursor();
+	}
+
+	local Function is clearDropCursor(){
+		attachedApp:clearCursorOverride();
+		if { dropCursorId >= 100 } then {
+			attachedApp:unregisterCursor(id: dropCursorId);
+			dropCursorId: -1;
+		}
+	}
+
+	local Function of String is rgbHex(Int is argb){
+		local String is d: '0123456789ABCDEF';
+		local Int is n5: (argb >> 20) & 15;
+		local Int is n4: (argb >> 16) & 15;
+		local Int is n3: (argb >> 12) & 15;
+		local Int is n2: (argb >> 8) & 15;
+		local Int is n1: (argb >> 4) & 15;
+		local Int is n0: argb & 15;
+		return d:charAt(index: n5) . d:charAt(index: n4) .
+			d:charAt(index: n3) . d:charAt(index: n2) .
+			d:charAt(index: n1) . d:charAt(index: n0);
 	}
 }

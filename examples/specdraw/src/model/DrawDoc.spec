@@ -16,6 +16,9 @@ Class is DrawDoc{
 	Int is height: 600;
 	DocUnit is unit: DocUnit:PIXELS;
 	Int is backgroundColor: 0xFFFFFFFF;
+	Boolean is gridEnabled: false;
+	Boolean is snapToGrid: false;
+	Int is gridSpacing: 20;
 	Boolean is dirty: false;
 	Array of DrawLayer is layers: Array();
 	Int is activeLayerIndex: 0;
@@ -33,6 +36,9 @@ Class is DrawDoc{
 		Int is height: 600,
 		DocUnit is unit: DocUnit:PIXELS,
 		Int is backgroundColor: 0xFFFFFFFF,
+		Boolean is gridEnabled: false,
+		Boolean is snapToGrid: false,
+		Int is gridSpacing: 20,
 		Boolean is dirty: false
 	){
 		:title: title;
@@ -41,6 +47,9 @@ Class is DrawDoc{
 		:height: height;
 		:unit: unit;
 		:backgroundColor: backgroundColor;
+		:gridEnabled: gridEnabled;
+		:snapToGrid: snapToGrid;
+		:gridSpacing: if({ gridSpacing < 4 }, { 4 }, { gridSpacing });
 		:dirty: dirty;
 		layers:add(item: DrawLayer(id: 1, name: 'Layer 1', visible: true));
 		activeLayerId: 1;

@@ -9,12 +9,12 @@ is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as Defer(), as Thread()]],
+		['base', 'sys', [as Defer(), as Thread(), as Time()]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fiber', RenderQuality],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [Color, GradientStop, ThemePreset]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
@@ -69,11 +69,23 @@ is SpecDrawCoordinator{
 	local BoolEmitter is rectCornerVisibleEm: (initial: false);
 	local BoolEmitter is gradPropVisibleEm: (initial: false);
 	local BoolEmitter is linearGradVisibleEm: (initial: false);
+	local BoolEmitter is solidFillVisibleEm: (initial: true);
 	local BoolEmitter is propEmptyVisibleEm: (initial: true);
+	local IntEmitter is gradStopRevEm: (initial: 0);
+	local IntEmitter is selectedGradStopIdxEm: (initial: 0);
+	local FloatEmitter is selectedGradStopOffsetPctEm: (initial: 0.0);
+	local IntEmitter is selectedGradStopColorEm: (initial: 0xFF4C8BF5);
+	local FloatEmitter is selectedGradStopAlphaPctEm: (initial: 100.0);
+	local BoolEmitter is canRemoveGradStopEm: (initial: false);
+	local Int is selectedGradStopIdx: 0;
+	local Int is gradDragHandle: -1;
 	local FloatEmitter is pageWidthEm: (initial: 800.0);
 	local FloatEmitter is pageHeightEm: (initial: 600.0);
 	local IntEmitter is pageUnitIdxEm: (initial: 0);
 	local IntEmitter is pageBgColorEm: (initial: 0xFFFFFFFF);
+	local BoolEmitter is pageGridEnabledEm: (initial: false);
+	local BoolEmitter is pageSnapToGridEm: (initial: false);
+	local FloatEmitter is pageGridSpacingEm: (initial: 20.0);
 	local FloatEmitter is shapeBorderWidthEm: (initial: 2.0);
 	local FloatEmitter is shapeCornerRadiusEm: (initial: 0.0);
 	local IntEmitter is shapeFillKindIdxEm: (initial: 0);
@@ -90,6 +102,7 @@ is SpecDrawCoordinator{
 	local BoolEmitter is armBorderColEm: (initial: false);
 	local BoolEmitter is armFillColEm: (initial: false);
 	local BoolEmitter is armFillCol2Em: (initial: false);
+	local BoolEmitter is armGradStopEm: (initial: false);
 
 	local DrawTool is activeToolVal: DrawTool:SELECT;
 	local BoolEmitter is touchActiveEm: (initial: false);
@@ -113,6 +126,9 @@ is SpecDrawCoordinator{
 	local Int is resizeHandle: -1;
 	local Int is editNodeIdx: -1;
 	local Int is editHandlePart: 0;
+	local Int is lastNodeClickMs: 0;
+	local Int is lastNodeClickShapeId: -1;
+	local Int is lastNodeClickIdx: -1;
 	local Boolean is curvingHandle: false;
 	local Boolean is movedDuringDrag: false;
 	local Boolean is wasSelectedBeforeDown: false;
@@ -252,11 +268,29 @@ is SpecDrawCoordinator{
 	replace Function of BoolEmitter is isRectCornerVisible(){ return rectCornerVisibleEm; }
 	replace Function of BoolEmitter is isGradientVisible(){ return gradPropVisibleEm; }
 	replace Function of BoolEmitter is isLinearGradVisible(){ return linearGradVisibleEm; }
+	replace Function of BoolEmitter is isSolidFillVisible(){ return solidFillVisibleEm; }
+	replace Function of IntEmitter is gradStopRev(){ return gradStopRevEm; }
+	replace Function of IntEmitter is selectedGradStopIndex(){ return selectedGradStopIdxEm; }
+	replace Function of FloatEmitter is selectedGradStopOffsetPct(){ return selectedGradStopOffsetPctEm; }
+	replace Function of IntEmitter is selectedGradStopColor(){ return selectedGradStopColorEm; }
+	replace Function of FloatEmitter is selectedGradStopAlphaPct(){ return selectedGradStopAlphaPctEm; }
+	replace Function of BoolEmitter is canRemoveGradStop(){ return canRemoveGradStopEm; }
+	replace Function of Array of GradientStop is activeGradStops(){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return Array(); }
+		local DrawShape is s: currentDoc():findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return Array(); }
+		s:ensureGradStops();
+		return s:gradStops;
+	}
 	replace Function of BoolEmitter is isEmptyVisible(){ return propEmptyVisibleEm; }
 	replace Function of FloatEmitter is pageWidth(){ return pageWidthEm; }
 	replace Function of FloatEmitter is pageHeight(){ return pageHeightEm; }
 	replace Function of IntEmitter is pageUnitIndex(){ return pageUnitIdxEm; }
 	replace Function of IntEmitter is pageBackgroundColor(){ return pageBgColorEm; }
+	replace Function of BoolEmitter is pageGridEnabled(){ return pageGridEnabledEm; }
+	replace Function of BoolEmitter is pageSnapToGrid(){ return pageSnapToGridEm; }
+	replace Function of FloatEmitter is pageGridSpacing(){ return pageGridSpacingEm; }
 	replace Function of FloatEmitter is shapeBorderWidth(){ return shapeBorderWidthEm; }
 	replace Function of FloatEmitter is shapeCornerRadius(){ return shapeCornerRadiusEm; }
 	replace Function of IntEmitter is shapeFillKindIndex(){ return shapeFillKindIdxEm; }
@@ -299,11 +333,44 @@ is SpecDrawCoordinator{
 		syncDocumentEmitters();
 	}
 
+	replace Function is setPageGridEnabled(Boolean is enabled){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:gridEnabled == enabled } then { return; }
+		doc:gridEnabled: enabled;
+		doc:dirty: true;
+		pageGridEnabledEm:emit(value: enabled);
+		bumpCanvasRev();
+	}
+
+	replace Function is setPageSnapToGrid(Boolean is enabled){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:snapToGrid == enabled } then { return; }
+		doc:snapToGrid: enabled;
+		doc:dirty: true;
+		pageSnapToGridEm:emit(value: enabled);
+	}
+
+	replace Function is setPageGridSpacing(Float is spacing){
+		if { !hasActiveDoc() } then { return; }
+		local Int is nextSp: (spacing + 0.5) as Int;
+		if { nextSp < 4 } then { nextSp: 4; }
+		if { nextSp > 256 } then { nextSp: 256; }
+		local DrawDoc is doc: currentDoc();
+		if { doc:gridSpacing == nextSp } then { return; }
+		doc:gridSpacing: nextSp;
+		doc:dirty: true;
+		pageGridSpacingEm:emit(value: nextSp as Float);
+		if { doc:gridEnabled } then { bumpCanvasRev(); }
+	}
+
 	replace Function of BoolEmitter is isSwatchTargetArmed(String is targetId){
 		if { targetId == 'page_bg' } then { return armPageBgEm; }
 		if { targetId == 'border' } then { return armBorderColEm; }
 		if { targetId == 'fill1' } then { return armFillColEm; }
 		if { targetId == 'fill2' } then { return armFillCol2Em; }
+		if { targetId == 'grad_stop' } then { return armGradStopEm; }
 		return BoolEmitter(initial: false);
 	}
 
@@ -325,7 +392,8 @@ is SpecDrawCoordinator{
 		if { target == 'page_bg' } then { dropPageBackgroundColor(payload: payload); return; }
 		if { target == 'border' } then { dropShapeBorderColor(payload: payload); return; }
 		if { target == 'fill1' } then { dropShapeFillColor(payload: payload); return; }
-		if { target == 'fill2' } then { dropShapeFillColor2(payload: payload); }
+		if { target == 'fill2' } then { dropShapeFillColor2(payload: payload); return; }
+		if { target == 'grad_stop' } then { dropSelectedGradStopColor(payload: payload); }
 	}
 
 	local Function is syncArmedSwatchEmitters(){
@@ -333,6 +401,7 @@ is SpecDrawCoordinator{
 		armBorderColEm:emit(value: armedSwatchTarget == 'border');
 		armFillColEm:emit(value: armedSwatchTarget == 'fill1');
 		armFillCol2Em:emit(value: armedSwatchTarget == 'fill2');
+		armGradStopEm:emit(value: armedSwatchTarget == 'grad_stop');
 	}
 
 	replace Function is dropPageBackgroundColor(String is payload){
@@ -420,6 +489,7 @@ is SpecDrawCoordinator{
 		if { s:fillKind == nextFk } then { return; }
 		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:fillKind: nextFk;
+		s:ensureGradStops();
 		s:hasCustomGradCoords: false;
 		doc:dirty: true;
 		syncDocumentEmitters();
@@ -447,6 +517,190 @@ is SpecDrawCoordinator{
 		if { s:id <= 0 } then { return; }
 		pushUndoSnapshot(snap: captureUndoSnapshot());
 		s:gradAngleDeg: angle;
+		s:hasCustomGradCoords: false;
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is selectGradStop(Int is index){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawShape is s: currentDoc():findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		local Int is n: s:gradStops:length();
+		if { n == 0 } then { return; }
+		selectedGradStopIdx: if({ index < 0 }, { 0 }, { if({ index >= n }, { n - 1 }, { index }) });
+		armedSwatchTarget: 'grad_stop';
+		syncArmedSwatchEmitters();
+		syncPropertiesEmitters();
+	}
+
+	replace Function is addGradStop(Float is offset: -1.0){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		s:ensureGradStops();
+		local Float is newOff: offset;
+		if { newOff < 0.0 } then {
+			local Int is n: s:gradStops:length();
+			if { selectedGradStopIdx >= 0 && selectedGradStopIdx + 1 < n } then {
+				newOff: (s:gradStops:get(index: selectedGradStopIdx):offset + s:gradStops:get(index: selectedGradStopIdx + 1):offset) * 0.5;
+			} else if { n >= 2 } then {
+				newOff: (s:gradStops:get(index: n - 2):offset + s:gradStops:get(index: n - 1):offset) * 0.5;
+			} else {
+				newOff: 0.5;
+			}
+		}
+		if { newOff < 0.0 } then { newOff: 0.0; }
+		if { newOff > 1.0 } then { newOff: 1.0; }
+		local Int is baseArgb: if({ selectedGradStopIdx >= 0 && selectedGradStopIdx < s:gradStops:length() }, {
+			DrawShape:colorToArgb(c: s:gradStops:get(index: selectedGradStopIdx):color)
+		}, {
+			s:fillColor
+		});
+		local GradientStop is inserted: (offset: newOff, color: DrawShape:argbToColor(argb: baseArgb));
+		s:gradStops:add(item: inserted);
+		local Int is insIdx: s:gradStops:length() - 1;
+		while { insIdx > 0 && s:gradStops:get(index: insIdx - 1):offset > newOff } {
+			local GradientStop is prev: s:gradStops:get(index: insIdx - 1);
+			s:gradStops:set(index: insIdx - 1, item: inserted);
+			s:gradStops:set(index: insIdx, item: prev);
+			insIdx: insIdx - 1;
+		}
+		selectedGradStopIdx: insIdx;
+		s:syncLegacyFillColorsFromStops();
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is removeSelectedGradStop(){
+		removeGradStop(index: selectedGradStopIdx);
+	}
+
+	replace Function is removeGradStop(Int is index){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		if { s:gradStops:length() <= 2 } then { return; }
+		if { index < 0 || index >= s:gradStops:length() } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		s:gradStops:removeAt(index: index);
+		if { selectedGradStopIdx >= s:gradStops:length() } then {
+			selectedGradStopIdx: s:gradStops:length() - 1;
+		}
+		s:syncLegacyFillColorsFromStops();
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is setGradStopOffset(Int is index, Float is offset01, Boolean is commitUndo: true){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		if { index < 0 || index >= s:gradStops:length() } then { return; }
+		if { commitUndo } then {
+			pushUndoSnapshot(snap: captureUndoSnapshot());
+		}
+		local Float is cl: if({ offset01 < 0.0 }, { 0.0 }, { if({ offset01 > 1.0 }, { 1.0 }, { offset01 }) });
+		local GradientStop is target: s:gradStops:get(index: index);
+		target:offset: cl;
+		local Int is curIdx: index;
+		while { curIdx > 0 && s:gradStops:get(index: curIdx - 1):offset > s:gradStops:get(index: curIdx):offset } {
+			local GradientStop is prev: s:gradStops:get(index: curIdx - 1);
+			s:gradStops:set(index: curIdx - 1, item: target);
+			s:gradStops:set(index: curIdx, item: prev);
+			curIdx: curIdx - 1;
+		}
+		while { curIdx + 1 < s:gradStops:length() && s:gradStops:get(index: curIdx + 1):offset < s:gradStops:get(index: curIdx):offset } {
+			local GradientStop is nxt: s:gradStops:get(index: curIdx + 1);
+			s:gradStops:set(index: curIdx + 1, item: target);
+			s:gradStops:set(index: curIdx, item: nxt);
+			curIdx: curIdx + 1;
+		}
+		selectedGradStopIdx: curIdx;
+		s:syncLegacyFillColorsFromStops();
+		doc:dirty: true;
+		if { commitUndo } then {
+			syncDocumentEmitters();
+		} else {
+			docRevVal: docRevVal + 1;
+			syncPropertiesEmitters();
+			bumpCanvasRev();
+		}
+	}
+
+	replace Function is setSelectedGradStopOffsetPct(Float is pct){
+		setGradStopOffset(index: selectedGradStopIdx, offset01: pct / 100.0, commitUndo: true);
+	}
+
+	replace Function is setSelectedGradStopAlphaPct(Float is pct){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		if { selectedGradStopIdx < 0 || selectedGradStopIdx >= s:gradStops:length() } then { return; }
+		local Int is a: ((if({ pct < 0.0 }, { 0.0 }, { if({ pct > 100.0 }, { 100.0 }, { pct }) }) * 255.0 / 100.0) + 0.5) as Int;
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local GradientStop is st: s:gradStops:get(index: selectedGradStopIdx);
+		local Int is curArgb: st:color:toArgb();
+		st:color: DrawShape:argbToColor(argb: (curArgb & 0x00FFFFFF) | (a << 24));
+		s:syncLegacyFillColorsFromStops();
+		doc:dirty: true;
+		syncDocumentEmitters();
+	}
+
+	replace Function is dropSelectedGradStopColor(String is payload){
+		dropGradStopColor(index: selectedGradStopIdx, payload: payload);
+	}
+
+	replace Function is dropGradStopColor(Int is index, String is payload){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		if { index < 0 || index >= s:gradStops:length() } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local GradientStop is st: s:gradStops:get(index: index);
+		local Int is col: ColorPalette:decodePayload(payload: payload, fallback: DrawShape:colorToArgb(c: st:color));
+		st:color: DrawShape:argbToColor(argb: col);
+		selectedGradStopIdx: index;
+		s:syncLegacyFillColorsFromStops();
+		doc:dirty: true;
+		statusTextEm:emit(value: "Updated gradient stop #{{index + 1}} color");
+		syncDocumentEmitters();
+	}
+
+	replace Function is swapGradStopColors(Int is fromIdx, Int is toIdx){
+		local Int is sid: primarySelectedId();
+		if { !hasActiveDoc() || sid <= 0 || fromIdx == toIdx } then { return; }
+		local DrawDoc is doc: currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		if { s:id <= 0 } then { return; }
+		s:ensureGradStops();
+		local Int is n: s:gradStops:length();
+		if { fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local GradientStop is a: s:gradStops:get(index: fromIdx);
+		local GradientStop is b: s:gradStops:get(index: toIdx);
+		local Color is tmp: a:color;
+		a:color: b:color;
+		b:color: tmp;
+		selectedGradStopIdx: toIdx;
+		s:syncLegacyFillColorsFromStops();
 		doc:dirty: true;
 		syncDocumentEmitters();
 	}
@@ -1222,14 +1476,28 @@ is SpecDrawCoordinator{
 		restoreSnapshot(snap: snap, label: 'Redo', pushToRedo: false);
 	}
 
+	local Function of Int is snapCoord(Int is v){
+		if { !hasActiveDoc() } then { return v; }
+		local DrawDoc is doc: currentDoc();
+		if { !doc:snapToGrid || doc:gridSpacing < 4 } then { return v; }
+		local Int is sp: doc:gridSpacing;
+		local Int is rem: v % sp;
+		if { rem < 0 } then { rem: rem + sp; }
+		local Int is base: v - rem;
+		if { rem * 2 >= sp } then { return base + sp; }
+		return base;
+	}
+
 	local Function of Boolean is tryToolDraftDown(Int is docX, Int is docY){
+		local Int is sx: snapCoord(v: docX);
+		local Int is sy: snapCoord(v: docY);
 		if { activeToolVal == DrawTool:RECTANGLE || activeToolVal == DrawTool:CIRCLE } then {
 			local ShapeKind is kind: if({ activeToolVal == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
 			drafting: true;
 			dragMode: 1;
-			dragStartX: docX;
-			dragStartY: docY;
-			draft: DrawShape(id: 0, kind: kind, x: docX, y: docY, w: 0, h: 0);
+			dragStartX: sx;
+			dragStartY: sy;
+			draft: DrawShape(id: 0, kind: kind, x: sx, y: sy, w: 0, h: 0);
 			clearSelection();
 			bumpCanvasRev();
 			return true;
@@ -1241,8 +1509,8 @@ is SpecDrawCoordinator{
 				dragMode: 5;
 				curvingHandle: activeToolVal == DrawTool:CURVE;
 				local Array of ShapeNode is initNodes: Array([
-					ShapeNode(x: docX as Float, y: docY as Float),
-					ShapeNode(x: docX as Float, y: docY as Float)
+					ShapeNode(x: sx as Float, y: sy as Float),
+					ShapeNode(x: sx as Float, y: sy as Float)
 				]);
 				draft: DrawShape(id: 0, kind: nk, closed: nk == ShapeKind:POLYGON, nodes: initNodes);
 				clearSelection();
@@ -1261,14 +1529,14 @@ is SpecDrawCoordinator{
 			}
 			if { nCount >= 1 } then {
 				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
-				tail:x: docX as Float;
-				tail:y: docY as Float;
-				tail:cx1: docX as Float;
-				tail:cy1: docY as Float;
-				tail:cx2: docX as Float;
-				tail:cy2: docY as Float;
+				tail:x: sx as Float;
+				tail:y: sy as Float;
+				tail:cx1: sx as Float;
+				tail:cy1: sy as Float;
+				tail:cx2: sx as Float;
+				tail:cy2: sy as Float;
 			}
-			draft:nodes:add(item: ShapeNode(x: docX as Float, y: docY as Float));
+			draft:nodes:add(item: ShapeNode(x: sx as Float, y: sy as Float));
 			curvingHandle: activeToolVal == DrawTool:CURVE;
 			bumpCanvasRev();
 			return true;
@@ -1286,10 +1554,38 @@ is SpecDrawCoordinator{
 		}
 		if { tryToolDraftDown(docX: docX, docY: docY) } then { return; }
 		local DrawDoc is doc: currentDoc();
-		# Manipulate tool: check node / control / corner-radius handles on single selected shape first
 		local DrawShape is sel: doc:findShapeById(shapeId: primarySelectedId());
+		# Gradient overlay handles (Select or Manipulate tool on single gradient shape)
+		local Boolean is gradTool: activeToolVal == DrawTool:SELECT || activeToolVal == DrawTool:MANIPULATE;
+		if { gradTool && selectedIds:length() == 1 && sel:id > 0 && sel:fillKind != FillKind:SOLID } then {
+			local Int is gh: hitTestGradientHandle(shape: sel, px: docX, py: docY);
+			if { gh >= 0 } then {
+				pendingDragUndo: captureUndoSnapshot();
+				dragMode: 8;
+				gradDragHandle: gh;
+				dragStartX: docX;
+				dragStartY: docY;
+				if { gh >= 10 } then {
+					selectedGradStopIdx: gh - 10;
+					syncPropertiesEmitters();
+				}
+				return;
+			}
+		}
+		# Manipulate tool: check node / control / corner-radius handles on single selected shape first
 		if { activeToolVal == DrawTool:MANIPULATE && selectedIds:length() == 1 && sel:id > 0 } then {
 			if { hitTestManipulateHandle(shape: sel, px: docX, py: docY) } then {
+				if { editHandlePart == 0 && (sel:kind == ShapeKind:POLYGON || sel:kind == ShapeKind:CURVE) } then {
+					local Int is nowMs: Time:monotonicMs();
+					if { lastNodeClickShapeId == sel:id && lastNodeClickIdx == editNodeIdx && (nowMs - lastNodeClickMs) <= 400 } then {
+						lastNodeClickMs: 0;
+						cycleNodeMode(shape: sel, nodeIdx: editNodeIdx);
+						return;
+					}
+					lastNodeClickMs: nowMs;
+					lastNodeClickShapeId: sel:id;
+					lastNodeClickIdx: editNodeIdx;
+				}
 				pendingDragUndo: captureUndoSnapshot();
 				dragMode: 6;
 				dragStartX: docX;
@@ -1358,8 +1654,8 @@ is SpecDrawCoordinator{
 			wasSelectedBeforeDown: alreadySel;
 			dragStartX: docX;
 			dragStartY: docY;
-			lastDragX: docX;
-			lastDragY: docY;
+			lastDragX: snapCoord(v: docX);
+			lastDragY: snapCoord(v: docY);
 			statusTextEm:emit(value: "Selected #{{hit:id}} ({{hit:w}}x{{hit:h}})");
 			syncPropertiesEmitters();
 			bumpLayersRev();
@@ -1380,34 +1676,38 @@ is SpecDrawCoordinator{
 		lockDoc();
 		Defer:push(action: unlockDoc);
 		if { dragMode == 5 && drafting } then {
+			local Int is sx: snapCoord(v: docX);
+			local Int is sy: snapCoord(v: docY);
 			local Int is nCount: draft:nodes:length();
 			if { curvingHandle && nCount >= 2 } then {
 				local ShapeNode is anchor: draft:nodes:get(index: nCount - 2);
-				local Float is dx: (docX as Float) - anchor:x;
-				local Float is dy: (docY as Float) - anchor:y;
+				local Float is dx: (sx as Float) - anchor:x;
+				local Float is dy: (sy as Float) - anchor:y;
 				anchor:smooth: true;
-				anchor:cx2: docX as Float;
-				anchor:cy2: docY as Float;
+				anchor:cx2: sx as Float;
+				anchor:cy2: sy as Float;
 				anchor:cx1: anchor:x - dx;
 				anchor:cy1: anchor:y - dy;
 			}
 			if { nCount >= 1 } then {
 				local ShapeNode is tail: draft:nodes:get(index: nCount - 1);
-				tail:x: docX as Float;
-				tail:y: docY as Float;
-				tail:cx1: docX as Float;
-				tail:cy1: docY as Float;
-				tail:cx2: docX as Float;
-				tail:cy2: docY as Float;
+				tail:x: sx as Float;
+				tail:y: sy as Float;
+				tail:cx1: sx as Float;
+				tail:cy1: sy as Float;
+				tail:cx2: sx as Float;
+				tail:cy2: sy as Float;
 			}
 			bumpCanvasRev();
 			return;
 		}
 		if { dragMode == 1 && drafting } then {
-			local Int is rx: if({ docX < dragStartX }, { docX }, { dragStartX });
-			local Int is ry: if({ docY < dragStartY }, { docY }, { dragStartY });
-			local Int is rw: if({ docX > dragStartX }, { docX - dragStartX }, { dragStartX - docX });
-			local Int is rh: if({ docY > dragStartY }, { docY - dragStartY }, { dragStartY - docY });
+			local Int is sx: snapCoord(v: docX);
+			local Int is sy: snapCoord(v: docY);
+			local Int is rx: if({ sx < dragStartX }, { sx }, { dragStartX });
+			local Int is ry: if({ sy < dragStartY }, { sy }, { dragStartY });
+			local Int is rw: if({ sx > dragStartX }, { sx - dragStartX }, { dragStartX - sx });
+			local Int is rh: if({ sy > dragStartY }, { sy - dragStartY }, { dragStartY - sy });
 			draft:x: rx;
 			draft:y: ry;
 			draft:w: rw;
@@ -1417,10 +1717,20 @@ is SpecDrawCoordinator{
 		}
 		local DrawDoc is doc: currentDoc();
 		if { selectedIds:length() == 0 } then { return; }
+		if { dragMode == 8 } then {
+			local DrawShape is gs: doc:findShapeById(shapeId: primarySelectedId());
+			if { gs:id <= 0 } then { return; }
+			applyGradientHandleDrag(shape: gs, docX: docX, docY: docY);
+			doc:dirty: true;
+			docRevVal: docRevVal + 1;
+			syncPropertiesEmitters();
+			bumpCanvasRev();
+			return;
+		}
 		if { dragMode == 6 } then {
 			local DrawShape is s: doc:findShapeById(shapeId: primarySelectedId());
 			if { s:id <= 0 } then { return; }
-			applyManipulateDrag(shape: s, docX: docX, docY: docY);
+			applyManipulateDrag(shape: s, docX: snapCoord(v: docX), docY: snapCoord(v: docY));
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
 			bumpCanvasRev();
@@ -1433,16 +1743,18 @@ is SpecDrawCoordinator{
 			local Int is ady: if({ dy >= 0 }, { dy }, { -dy });
 			if { !movedDuringDrag && adx + ady < 3 } then { return; }
 			movedDuringDrag: true;
-			local Int is stepDx: docX - lastDragX;
-			local Int is stepDy: docY - lastDragY;
+			local Int is sx: snapCoord(v: docX);
+			local Int is sy: snapCoord(v: docY);
+			local Int is stepDx: sx - lastDragX;
+			local Int is stepDy: sy - lastDragY;
 			local Int is i: 0;
 			while { i < selectedIds:length() } {
 				local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
 				if { s:id > 0 } then { s:moveBy(dx: stepDx, dy: stepDy); }
 				i: i + 1;
 			}
-			lastDragX: docX;
-			lastDragY: docY;
+			lastDragX: sx;
+			lastDragY: sy;
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
 			statusTextEm:emit(value: "Moved {{selectedIds:length()}} shape(s)");
@@ -1450,7 +1762,9 @@ is SpecDrawCoordinator{
 			return;
 		}
 		if { dragMode == 3 } then {
-			applyResizeMulti(doc: doc, handle: resizeHandle, dx: dx, dy: dy);
+			local Int is sdx: snapCoord(v: docX) - snapCoord(v: dragStartX);
+			local Int is sdy: snapCoord(v: docY) - snapCoord(v: dragStartY);
+			applyResizeMulti(doc: doc, handle: resizeHandle, dx: sdx, dy: sdy);
 			doc:dirty: true;
 			docRevVal: docRevVal + 1;
 			statusTextEm:emit(value: "Resized {{selectedIds:length()}} shape(s)");
@@ -1527,8 +1841,9 @@ is SpecDrawCoordinator{
 			}
 			return;
 		}
-		if { dragMode == 3 || dragMode == 6 || dragMode == 7 } then {
+		if { dragMode == 3 || dragMode == 6 || dragMode == 7 || dragMode == 8 } then {
 			dragMode: 0;
+			gradDragHandle: -1;
 			pushUndoSnapshot(snap: pendingDragUndo);
 			pendingDragUndo: '';
 			docRevVal: docRevVal + 1;
@@ -1589,7 +1904,7 @@ is SpecDrawCoordinator{
 			local Int is i: 0;
 			while { i < shape:nodes:length() } {
 				local ShapeNode is nd: shape:nodes:get(index: i);
-				if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
+				if { shape:kind == ShapeKind:CURVE && nd:hasHandles() } then {
 					if { nearPt(ax: px, ay: py, bx: (nd:cx1 + 0.5) as Int, by: (nd:cy1 + 0.5) as Int, tol: 7) } then {
 						editNodeIdx: i;
 						editHandlePart: 1;
@@ -1633,15 +1948,129 @@ is SpecDrawCoordinator{
 			if { editHandlePart == 1 } then {
 				nd:cx1: docX as Float;
 				nd:cy1: docY as Float;
-				nd:smooth: true;
+				if { nd:mode == 2 } then {
+					local Float is d1x: nd:x - nd:cx1;
+					local Float is d1y: nd:y - nd:cy1;
+					local Float is len1: Math:sqrt(value: d1x * d1x + d1y * d1y);
+					local Float is o2x: nd:cx2 - nd:x;
+					local Float is o2y: nd:cy2 - nd:y;
+					local Float is len2: Math:sqrt(value: o2x * o2x + o2y * o2y);
+					if { len1 > 0.001 } then {
+						local Float is useLen: if({ len2 > 0.001 }, { len2 }, { len1 });
+						nd:cx2: nd:x + (d1x / len1) * useLen;
+						nd:cy2: nd:y + (d1y / len1) * useLen;
+					}
+				}
 			} else {
 				nd:cx2: docX as Float;
 				nd:cy2: docY as Float;
-				nd:smooth: true;
+				if { nd:mode == 2 } then {
+					local Float is d2x: nd:x - nd:cx2;
+					local Float is d2y: nd:y - nd:cy2;
+					local Float is len2: Math:sqrt(value: d2x * d2x + d2y * d2y);
+					local Float is o1x: nd:cx1 - nd:x;
+					local Float is o1y: nd:cy1 - nd:y;
+					local Float is len1: Math:sqrt(value: o1x * o1x + o1y * o1y);
+					if { len2 > 0.001 } then {
+						local Float is useLen: if({ len1 > 0.001 }, { len1 }, { len2 });
+						nd:cx1: nd:x + (d2x / len2) * useLen;
+						nd:cy1: nd:y + (d2y / len2) * useLen;
+					}
+				}
 			}
 		}
 		shape:recomputeBoundsFromNodes();
 		statusTextEm:emit(value: "Edited node {{editNodeIdx}} of #{{shape:id}}");
+	}
+
+	local Function is cycleNodeMode(DrawShape is shape, Int is nodeIdx){
+		local Int is n: shape:nodes:length();
+		if { nodeIdx < 0 || nodeIdx >= n } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local ShapeNode is nd: shape:nodes:get(index: nodeIdx);
+		local Int is nextMode: (nd:mode + 1) % 3;
+		if { nextMode == 0 } then {
+			# Smooth -> Point (collapse handles)
+			nd:mode: 0;
+			nd:smooth: false;
+			nd:cx1: nd:x;
+			nd:cy1: nd:y;
+			nd:cx2: nd:x;
+			nd:cy2: nd:y;
+			statusTextEm:emit(value: "Node {{nodeIdx}}: Point");
+		} else if { nextMode == 1 } then {
+			# Point -> Sharp (initialize independent handles if collapsed)
+			if { shape:kind == ShapeKind:POLYGON } then {
+				shape:kind: ShapeKind:CURVE;
+			}
+			nd:mode: 1;
+			nd:smooth: false;
+			initDefaultNodeHandles(shape: shape, nodeIdx: nodeIdx);
+			statusTextEm:emit(value: "Node {{nodeIdx}}: Sharp");
+		} else {
+			# Sharp -> Smooth (align handles collinearly across anchor)
+			if { shape:kind == ShapeKind:POLYGON } then {
+				shape:kind: ShapeKind:CURVE;
+			}
+			nd:mode: 2;
+			nd:smooth: true;
+			initDefaultNodeHandles(shape: shape, nodeIdx: nodeIdx);
+			alignSmoothNodeHandles(nd: nd);
+			statusTextEm:emit(value: "Node {{nodeIdx}}: Smooth");
+		}
+		shape:recomputeBoundsFromNodes();
+		currentDoc():dirty: true;
+		syncDocumentEmitters();
+	}
+
+	local Function is initDefaultNodeHandles(DrawShape is shape, Int is nodeIdx){
+		local Int is n: shape:nodes:length();
+		local ShapeNode is nd: shape:nodes:get(index: nodeIdx);
+		if { nd:cx1 == nd:x && nd:cy1 == nd:y } then {
+			if { n >= 2 && (shape:closed || nodeIdx > 0) } then {
+				local ShapeNode is prev: shape:nodes:get(index: (nodeIdx - 1 + n) % n);
+				nd:cx1: nd:x + (prev:x - nd:x) * 0.25;
+				nd:cy1: nd:y + (prev:y - nd:y) * 0.25;
+			} else {
+				nd:cx1: nd:x - 20.0;
+				nd:cy1: nd:y;
+			}
+		}
+		if { nd:cx2 == nd:x && nd:cy2 == nd:y } then {
+			if { n >= 2 && (shape:closed || nodeIdx + 1 < n) } then {
+				local ShapeNode is nxt: shape:nodes:get(index: (nodeIdx + 1) % n);
+				nd:cx2: nd:x + (nxt:x - nd:x) * 0.25;
+				nd:cy2: nd:y + (nxt:y - nd:y) * 0.25;
+			} else {
+				nd:cx2: nd:x + 20.0;
+				nd:cy2: nd:y;
+			}
+		}
+	}
+
+	local Function is alignSmoothNodeHandles(ShapeNode is nd){
+		local Float is v1x: nd:x - nd:cx1;
+		local Float is v1y: nd:y - nd:cy1;
+		local Float is v2x: nd:cx2 - nd:x;
+		local Float is v2y: nd:cy2 - nd:y;
+		local Float is l1: Math:sqrt(value: v1x * v1x + v1y * v1y);
+		local Float is l2: Math:sqrt(value: v2x * v2x + v2y * v2y);
+		local Float is tx: if({ l1 > 0.001 }, { v1x / l1 }, { 0.0 }) + if({ l2 > 0.001 }, { v2x / l2 }, { 0.0 });
+		local Float is ty: if({ l1 > 0.001 }, { v1y / l1 }, { 0.0 }) + if({ l2 > 0.001 }, { v2y / l2 }, { 0.0 });
+		local Float is tl: Math:sqrt(value: tx * tx + ty * ty);
+		if { tl <= 0.001 } then {
+			tx: 1.0;
+			ty: 0.0;
+			tl: 1.0;
+		}
+		local Float is ux: tx / tl;
+		local Float is uy: ty / tl;
+		local Float is useL1: if({ l1 > 0.001 }, { l1 }, { 20.0 });
+		local Float is useL2: if({ l2 > 0.001 }, { l2 }, { 20.0 });
+		nd:cx1: nd:x - ux * useL1;
+		nd:cy1: nd:y - uy * useL1;
+		nd:cx2: nd:x + ux * useL2;
+		nd:cy2: nd:y + uy * useL2;
 	}
 
 	replace Function is deleteSelected(){
@@ -1679,6 +2108,172 @@ is SpecDrawCoordinator{
 		local Float is z: zoomFactor();
 		local Int is r: (((SpecDrawConsts:HANDLE_HIT_PX as Float) / if({ z > 0.05 }, { z }, { 1.0 })) + 0.5) as Int;
 		return if({ r < 3 }, { 3 }, { r });
+	}
+
+	local Function of Int is hitTestGradientHandle(DrawShape is shape, Int is px, Int is py){
+		if { shape:w <= 0 || shape:h <= 0 } then { return -1; }
+		local Int is r: handleHitRadius();
+		local Float is fw: shape:w as Float;
+		local Float is fh: shape:h as Float;
+		shape:ensureGradStops();
+		if { shape:fillKind == FillKind:LINEAR_GRADIENT } then {
+			local Float is x1: (shape:x as Float) + shape:effectiveGradX1() * fw;
+			local Float is y1: (shape:y as Float) + shape:effectiveGradY1() * fh;
+			local Float is x2: (shape:x as Float) + shape:effectiveGradX2() * fw;
+			local Float is y2: (shape:y as Float) + shape:effectiveGradY2() * fh;
+			# Check intermediate stop handles first
+			local Int is si: 1;
+			while { si + 1 < shape:gradStops:length() } {
+				local Float is t: shape:gradStops:get(index: si):offset;
+				local Int is sx: (x1 + (x2 - x1) * t + 0.5) as Int;
+				local Int is sy: (y1 + (y2 - y1) * t + 0.5) as Int;
+				if { nearPt(px: px, py: py, tx: sx, ty: sy, r: r) } then { return 10 + si; }
+				si: si + 1;
+			}
+			if { nearPt(px: px, py: py, tx: (x1 + 0.5) as Int, ty: (y1 + 0.5) as Int, r: r) } then { return 0; }
+			if { nearPt(px: px, py: py, tx: (x2 + 0.5) as Int, ty: (y2 + 0.5) as Int, r: r) } then { return 1; }
+			return -1;
+		}
+		local Float is cx: (shape:x as Float) + shape:gradCx * fw;
+		local Float is cy: (shape:y as Float) + shape:gradCy * fh;
+		local Float is rad: shape:gradAngleDeg * 3.141592653589793 / 180.0;
+		local Float is cosA: Math:cos(value: rad);
+		local Float is sinA: Math:sin(value: rad);
+		if { shape:fillKind == FillKind:RADIAL_GRADIENT } then {
+			local Float is rxN: shape:effectiveGradRx();
+			local Float is ryN: shape:effectiveGradRy();
+			local Float is hx: (shape:x as Float) + (shape:gradCx + cosA * rxN) * fw;
+			local Float is hy: (shape:y as Float) + (shape:gradCy + sinA * rxN) * fh;
+			local Float is vx: (shape:x as Float) + (shape:gradCx - sinA * ryN) * fw;
+			local Float is vy: (shape:y as Float) + (shape:gradCy + cosA * ryN) * fh;
+			local Int is si: 1;
+			while { si + 1 < shape:gradStops:length() } {
+				local Float is t: shape:gradStops:get(index: si):offset;
+				local Int is sx: (cx + (hx - cx) * t + 0.5) as Int;
+				local Int is sy: (cy + (hy - cy) * t + 0.5) as Int;
+				if { nearPt(px: px, py: py, tx: sx, ty: sy, r: r) } then { return 10 + si; }
+				si: si + 1;
+			}
+			if { nearPt(px: px, py: py, tx: (cx + 0.5) as Int, ty: (cy + 0.5) as Int, r: r) } then { return 0; }
+			if { nearPt(px: px, py: py, tx: (hx + 0.5) as Int, ty: (hy + 0.5) as Int, r: r) } then { return 1; }
+			if { nearPt(px: px, py: py, tx: (vx + 0.5) as Int, ty: (vy + 0.5) as Int, r: r) } then { return 2; }
+			return -1;
+		}
+		# CONICAL_GRADIENT
+		local Float is armU: 0.35;
+		local Int is csi: 1;
+		while { csi + 1 < shape:gradStops:length() } {
+			local Float is stAng: rad + shape:gradStops:get(index: csi):offset * 6.283185307179586;
+			local Int is csx: ((shape:x as Float) + (shape:gradCx + Math:cos(value: stAng) * armU) * fw + 0.5) as Int;
+			local Int is csy: ((shape:y as Float) + (shape:gradCy + Math:sin(value: stAng) * armU) * fh + 0.5) as Int;
+			if { nearPt(px: px, py: py, tx: csx, ty: csy, r: r) } then { return 10 + csi; }
+			csi: csi + 1;
+		}
+		local Int is ax: ((shape:x as Float) + (shape:gradCx + cosA * armU) * fw + 0.5) as Int;
+		local Int is ay: ((shape:y as Float) + (shape:gradCy + sinA * armU) * fh + 0.5) as Int;
+		if { nearPt(px: px, py: py, tx: (cx + 0.5) as Int, ty: (cy + 0.5) as Int, r: r) } then { return 0; }
+		if { nearPt(px: px, py: py, tx: ax, ty: ay, r: r) } then { return 1; }
+		return -1;
+	}
+
+	local Function is applyGradientHandleDrag(DrawShape is shape, Int is docX, Int is docY){
+		if { shape:w <= 0 || shape:h <= 0 } then { return; }
+		local Float is fw: shape:w as Float;
+		local Float is fh: shape:h as Float;
+		local Float is nx: ((docX - shape:x) as Float) / fw;
+		local Float is ny: ((docY - shape:y) as Float) / fh;
+		if { shape:fillKind == FillKind:LINEAR_GRADIENT } then {
+			if { !shape:hasCustomGradCoords } then {
+				shape:gradX1: shape:effectiveGradX1();
+				shape:gradY1: shape:effectiveGradY1();
+				shape:gradX2: shape:effectiveGradX2();
+				shape:gradY2: shape:effectiveGradY2();
+				shape:hasCustomGradCoords: true;
+			}
+			if { gradDragHandle == 0 } then {
+				shape:gradX1: nx;
+				shape:gradY1: ny;
+				return;
+			}
+			if { gradDragHandle == 1 } then {
+				shape:gradX2: nx;
+				shape:gradY2: ny;
+				return;
+			}
+			if { gradDragHandle >= 10 } then {
+				local Float is dx: shape:gradX2 - shape:gradX1;
+				local Float is dy: shape:gradY2 - shape:gradY1;
+				local Float is len2: dx * dx + dy * dy;
+				if { len2 > 0.0001 } then {
+					local Float is t: ((nx - shape:gradX1) * dx + (ny - shape:gradY1) * dy) / len2;
+					setGradStopOffset(index: gradDragHandle - 10, offset01: t, commitUndo: false);
+					gradDragHandle: 10 + selectedGradStopIdx;
+				}
+				return;
+			}
+			return;
+		}
+		if { shape:fillKind == FillKind:RADIAL_GRADIENT } then {
+			if { !shape:hasCustomGradCoords } then {
+				shape:gradRx: shape:effectiveGradRx();
+				shape:gradRy: shape:effectiveGradRy();
+				shape:hasCustomGradCoords: true;
+			}
+			if { gradDragHandle == 0 } then {
+				shape:gradCx: nx;
+				shape:gradCy: ny;
+				shape:gradFx: nx;
+				shape:gradFy: ny;
+				return;
+			}
+			local Float is ddx: nx - shape:gradCx;
+			local Float is ddy: ny - shape:gradCy;
+			local Float is rr: Math:sqrt(value: ddx * ddx + ddy * ddy);
+			if { gradDragHandle == 1 } then {
+				shape:gradRx: if({ rr < 0.02 }, { 0.02 }, { rr });
+				shape:gradR: shape:gradRx;
+				if { rr >= 0.02 } then {
+					shape:gradAngleDeg: Math:atan2(y: ddy, x: ddx) * 180.0 / 3.141592653589793;
+				}
+				return;
+			}
+			if { gradDragHandle == 2 } then {
+				shape:gradRy: if({ rr < 0.02 }, { 0.02 }, { rr });
+				if { rr >= 0.02 } then {
+					shape:gradAngleDeg: Math:atan2(y: ddy, x: ddx) * 180.0 / 3.141592653589793 - 90.0;
+				}
+				return;
+			}
+			if { gradDragHandle >= 10 && shape:gradRx > 0.001 } then {
+				local Float is rad: shape:gradAngleDeg * 3.141592653589793 / 180.0;
+				local Float is proj: ddx * Math:cos(value: rad) + ddy * Math:sin(value: rad);
+				local Float is t: proj / shape:gradRx;
+				setGradStopOffset(index: gradDragHandle - 10, offset01: t, commitUndo: false);
+				gradDragHandle: 10 + selectedGradStopIdx;
+				return;
+			}
+			return;
+		}
+		# CONICAL_GRADIENT
+		if { gradDragHandle == 0 } then {
+			shape:gradCx: nx;
+			shape:gradCy: ny;
+			return;
+		}
+		local Float is cdx: nx - shape:gradCx;
+		local Float is cdy: ny - shape:gradCy;
+		if { gradDragHandle == 1 } then {
+			shape:gradAngleDeg: Math:atan2(y: cdy, x: cdx) * 180.0 / 3.141592653589793;
+			return;
+		}
+		if { gradDragHandle >= 10 } then {
+			local Float is rad: shape:gradAngleDeg * 3.141592653589793 / 180.0;
+			local Float is ang: Math:atan2(y: cdy, x: cdx) - rad;
+			local Float is norm: ang / 6.283185307179586;
+			local Float is t: norm - Math:floor(value: norm);
+			setGradStopOffset(index: gradDragHandle - 10, offset01: t, commitUndo: false);
+			gradDragHandle: 10 + selectedGradStopIdx;
+		}
 	}
 
 	local Function of Int is hitTestBoxHandle(Int is bx, Int is by, Int is bw, Int is bh, Int is px, Int is py){
@@ -1947,7 +2542,7 @@ is SpecDrawCoordinator{
 		local Int is sid: primarySelectedId();
 		local DrawShape is selShape: if({ hasDoc && sid > 0 }, { currentDoc():findShapeById(shapeId: sid) }, { DrawShape() });
 		local Boolean is showShape: hasDoc && selShape:id > 0 && !pagePropSelected;
-		local Boolean is showPage: hasDoc && pagePropSelected && !showShape;
+		local Boolean is showPage: hasDoc && !showShape;
 		shapePropVisibleEm:emit(value: showShape);
 		pagePropVisibleEm:emit(value: showPage);
 		propEmptyVisibleEm:emit(value: !showPage && !showShape);
@@ -1957,13 +2552,18 @@ is SpecDrawCoordinator{
 			pageHeightEm:emit(value: active:height as Float);
 			pageUnitIdxEm:emit(value: if({ active:unit == DocUnit:POINTS }, { 1 }, { 0 }));
 			pageBgColorEm:emit(value: active:backgroundColor);
+			pageGridEnabledEm:emit(value: active:gridEnabled);
+			pageSnapToGridEm:emit(value: active:snapToGrid);
+			pageGridSpacingEm:emit(value: active:gridSpacing as Float);
 			if { showShape } then {
 				local Int is fkIdx: 0;
 				if { selShape:fillKind == FillKind:LINEAR_GRADIENT } then { fkIdx: 1; }
 				if { selShape:fillKind == FillKind:RADIAL_GRADIENT } then { fkIdx: 2; }
 				if { selShape:fillKind == FillKind:CONICAL_GRADIENT } then { fkIdx: 3; }
 				rectCornerVisibleEm:emit(value: selShape:kind == ShapeKind:RECTANGLE);
-				gradPropVisibleEm:emit(value: selShape:fillKind != FillKind:SOLID);
+				local Boolean is isGrad: selShape:fillKind != FillKind:SOLID;
+				gradPropVisibleEm:emit(value: isGrad);
+				solidFillVisibleEm:emit(value: !isGrad);
 				linearGradVisibleEm:emit(value: selShape:fillKind == FillKind:LINEAR_GRADIENT || selShape:fillKind == FillKind:CONICAL_GRADIENT);
 				shapeBorderWidthEm:emit(value: selShape:strokeWidth as Float);
 				shapeCornerRadiusEm:emit(value: selShape:cornerRadius as Float);
@@ -1972,9 +2572,26 @@ is SpecDrawCoordinator{
 				shapeFillColorEm:emit(value: selShape:fillColor);
 				shapeFillColor2Em:emit(value: selShape:fillColor2);
 				shapeGradAngleEm:emit(value: selShape:gradAngleDeg);
+				if { isGrad } then {
+					selShape:ensureGradStops();
+					local Int is nStops: selShape:gradStops:length();
+					if { selectedGradStopIdx < 0 } then { selectedGradStopIdx: 0; }
+					if { selectedGradStopIdx >= nStops && nStops > 0 } then { selectedGradStopIdx: nStops - 1; }
+					selectedGradStopIdxEm:emit(value: selectedGradStopIdx);
+					canRemoveGradStopEm:emit(value: nStops > 2);
+					if { selectedGradStopIdx >= 0 && selectedGradStopIdx < nStops } then {
+						local GradientStop is activeSt: selShape:gradStops:get(index: selectedGradStopIdx);
+						selectedGradStopOffsetPctEm:emit(value: activeSt:offset * 100.0);
+						selectedGradStopColorEm:emit(value: DrawShape:colorToArgb(c: activeSt:color));
+						local Int is stA: (activeSt:color:toArgb() >> 24) & 255;
+						selectedGradStopAlphaPctEm:emit(value: (stA as Float) * 100.0 / 255.0);
+					}
+					gradStopRevEm:emit(value: gradStopRevEm:current() + 1);
+				}
 			} else {
 				rectCornerVisibleEm:emit(value: false);
 				gradPropVisibleEm:emit(value: false);
+				solidFillVisibleEm:emit(value: false);
 				linearGradVisibleEm:emit(value: false);
 			}
 		}

@@ -6,12 +6,14 @@ Class of Node is SvgIconButton{
 	replace [String] is namespace: ['specdraw', 'view'];
 
 	merge [[String]] is using: [
+		['base', 'signal', BoolEmitter],
 		['base', 'suit', InputEvent],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Constraints, Node, Size]],
-		['base', 'scrap', ParsedEvent]
+		['base', 'scrap', ParsedEvent],
+		['base', 'stitch', StitchBind]
 	];
 
 	String is svg: '';
@@ -19,17 +21,19 @@ Class of Node is SvgIconButton{
 	Float is iconSizePt: 10.0;
 	Float is padPt: 5.0;
 	Boolean is tintForeground: true;
+	Boolean is selectedState: false;
 	Function is onClick: local Function(){};
 	local Boolean is hovered: false;
 	local Boolean is pressed: false;
 
-	## Initializes a compact SVG icon button with [svg], [sizePt], [iconSizePt], [padPt], [tintForeground], [tooltip], and [onClick].
+	## Initializes a compact SVG icon button with [svg], [sizePt], [iconSizePt], [padPt], [tintForeground], [selected], [tooltip], and [onClick].
 	replace Function is init(
 		String is svg: '',
 		Float is sizePt: 22.0,
 		Float is iconSizePt: 10.0,
 		Float is padPt: 5.0,
 		Boolean is tintForeground: true,
+		Boolean | BoolEmitter is selected: false,
 		String is tooltip: '',
 		Function is onClick: local Function(){}
 	){
@@ -38,6 +42,7 @@ Class of Node is SvgIconButton{
 		:iconSizePt: iconSizePt;
 		:padPt: padPt;
 		:tintForeground: tintForeground;
+		selectedState: StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ selectedState: v; invalidate(); });
 		:tooltip: tooltip;
 		:onClick: onClick;
 	}
@@ -52,9 +57,9 @@ Class of Node is SvgIconButton{
 		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Float is sf: activeScale:factor * uiSf;
-		local EffectConfig is fx: ();
+		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: selectedState);
 		if { pressed } then { fx: activeTheme:effects:press; }
-		else if { hovered } then { fx: activeTheme:effects:hover; }
+		else if { hovered && !selectedState } then { fx: activeTheme:effects:hover; }
 		activeTheme:button:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 		if { svg:length() > 0 } then {
 			local Int is padPx: px(pt: padPt * uiSf);

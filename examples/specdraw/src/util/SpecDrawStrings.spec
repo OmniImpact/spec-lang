@@ -43,13 +43,16 @@ Class is SpecDrawStrings{
 	held String is PALETTE_BASIC: 'basic';
 	held String is BTN_EDIT: 'Edit';
 	held String is BTN_FIT: 'Fit';
-	held String is PROP_EMPTY_HINT: 'Select a shape or Document -> Page.';
+	held String is PROP_EMPTY_HINT: 'Open or create a document.';
 	held String is PROP_PAGE_HEADER: 'Page';
 	held String is PROP_SHAPE_HEADER: 'Shape';
 	held String is PROP_WIDTH: 'Width';
 	held String is PROP_HEIGHT: 'Height';
 	held String is PROP_UNITS: 'Units';
 	held String is PROP_BACKGROUND: 'Background';
+	held String is PROP_GRID_SHOW: 'Show Grid';
+	held String is PROP_GRID_SNAP: 'Snap to Grid';
+	held String is PROP_GRID_SPACING: 'Grid Spacing';
 	held String is PROP_FILL_COLOR: 'Fill';
 	held String is PROP_FILL_COLOR2: 'Fill 2';
 	held String is PROP_FILL_MODE: 'Fill Mode';

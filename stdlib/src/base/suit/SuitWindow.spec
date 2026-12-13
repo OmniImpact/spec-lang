@@ -157,6 +157,22 @@ Class is SuitWindow{
 	Function of Int is mods(){ return native:mods(); }
 	## Sets cursor using [kind].
 	Function is setCursor(Int is kind){ native:setCursor(kind: kind); }
+	## Sets a custom ARGB8888 cursor from [pixelsAddr] with size ([width], [height]) and hotspot ([hotX], [hotY]).
+	Function is setCustomCursorRaw(Int is pixelsAddr, Int is width, Int is height, Int is hotX: 0, Int is hotY: 0){
+		native:setCustomCursor(pixelsAddr: pixelsAddr, width: width, height: height, hotX: hotX, hotY: hotY);
+	}
+	## Sets a custom cursor from [canvas] with hotspot ([hotX], [hotY]).
+	Function is setCustomCursor(SuitCanvas is canvas, Int is hotX: 0, Int is hotY: 0){
+		native:setCustomCursor(
+			pixelsAddr: canvas:pixelsAddr(), width: canvas:width, height: canvas:height, hotX: hotX, hotY: hotY
+		);
+	}
+	## Hides the OS cursor for this window.
+	Function is hideCursor(){ native:setCursorVisible(visible: false); }
+	## Shows the OS cursor for this window (restoring default).
+	Function is showCursor(){ native:setCursorVisible(visible: true); }
+	## Shows or hides the OS cursor for this window.
+	Function is setCursorVisible(Boolean is visible){ native:setCursorVisible(visible: visible); }
 	## Sets min size using [minW], [minH].
 	Function is setMinSize(Int is minW, Int is minH){ native:setMinSize(minW: minW, minH: minH); }
 	## Sets app id using [appId].

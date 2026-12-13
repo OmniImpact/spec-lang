@@ -609,6 +609,8 @@ typedef struct SpecWaylandWindow {
     char* clipboard_in;
     void* cursor_mgr;
     void* cursor_dev;
+    struct wl_surface* custom_cursor_surface;
+    struct wl_buffer* custom_cursor_buf;
     void* xkb_ctx;
     void* xkb_keymap;
     void* xkb_state;
@@ -1956,6 +1958,12 @@ long long spec_pal_window_close(long long handle) {
     if (w->xkb_state && _xkb_state_unref) _xkb_state_unref(w->xkb_state);
     if (w->xkb_keymap && _xkb_keymap_unref) _xkb_keymap_unref(w->xkb_keymap);
     if (w->xkb_ctx && _xkb_context_unref) _xkb_context_unref(w->xkb_ctx);
+    if (w->custom_cursor_buf && _wl_proxy_destroy) {
+        _wl_proxy_destroy((struct wl_proxy*)w->custom_cursor_buf);
+    }
+    if (w->custom_cursor_surface && _wl_proxy_destroy) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->custom_cursor_surface, 0 /* DESTROY */, NULL, 1, 1);
+    }
     if (w->cursor_dev && _wl_proxy_destroy) {
         _wl_proxy_marshal_flags((struct wl_proxy*)w->cursor_dev, 0 /* DESTROY */, NULL, 1, 1);
     }
@@ -2523,7 +2531,13 @@ long long spec_pal_window_mods(long long handle) {
 
 long long spec_pal_window_set_cursor(long long handle, long long kind) {
     SpecWaylandWindow* w = _spec_get_window(handle);
-    if (!w || !w->cursor_mgr || !w->pointer || !w->last_ptr_serial) return 0;
+    if (!w || !w->pointer || !w->last_ptr_serial) return 0;
+    if (kind == 11) {
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->pointer, 0 /* SET_CURSOR */, NULL, 1, 0, w->last_ptr_serial, NULL, 0, 0);
+        _wl_display_flush(w->display);
+        return 1;
+    }
+    if (!w->cursor_mgr) return 0;
     if (!w->cursor_dev) {
         w->cursor_dev = _wl_proxy_marshal_flags(
             (struct wl_proxy*)w->cursor_mgr, 1 /* GET_POINTER */,
@@ -2536,7 +2550,65 @@ long long spec_pal_window_set_cursor(long long handle, long long kind) {
     else if (kind == 3) shape = 26; /* ew_resize */
     else if (kind == 4) shape = 27; /* ns_resize */
     else if (kind == 5) shape = 29; /* nwse_resize */
+    else if (kind == 6) shape = 28; /* nesw_resize */
+    else if (kind == 7) shape = 7;  /* crosshair */
+    else if (kind == 8) shape = 14; /* move */
+    else if (kind == 9) shape = 6;  /* wait */
+    else if (kind == 10) shape = 19; /* not_allowed */
     _wl_proxy_marshal_flags((struct wl_proxy*)w->cursor_dev, 1 /* SET_SHAPE */, NULL, 1, 0, w->last_ptr_serial, shape);
+    _wl_display_flush(w->display);
+    return 1;
+}
+
+long long spec_pal_window_set_custom_cursor(long long handle, long long pixels_addr, long long width, long long height, long long hot_x, long long hot_y) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w || !w->pointer || !w->last_ptr_serial || !w->compositor || !w->shm || !_wl_shm_pool_iface || !_wl_buffer_iface || !_wl_surface_iface) return 0;
+    if (!pixels_addr || width <= 0 || height <= 0) {
+        return spec_pal_window_set_cursor(handle, 0);
+    }
+    int cw = (int)width;
+    int ch = (int)height;
+    int stride = cw * 4;
+    size_t size = (size_t)stride * (size_t)ch;
+    char tmpl[] = "/tmp/spec_cursor_shm_XXXXXX";
+    int fd = mkstemp(tmpl);
+    if (fd < 0) return 0;
+    unlink(tmpl);
+    if (ftruncate(fd, (off_t)size) < 0) { close(fd); return 0; }
+    void* ptr = mmap(NULL, size, PROT_READ | PROT_WRITE, MAP_SHARED, fd, 0);
+    if (ptr == MAP_FAILED) { close(fd); return 0; }
+    memcpy(ptr, (const void*)(intptr_t)pixels_addr, size);
+    uint32_t shm_ver = _wl_proxy_get_version((struct wl_proxy*)w->shm);
+    struct wl_shm_pool* pool = (struct wl_shm_pool*)_wl_proxy_marshal_flags(
+        (struct wl_proxy*)w->shm, 0 /* WL_SHM_CREATE_POOL */, _wl_shm_pool_iface, shm_ver, 0,
+        NULL, fd, (int32_t)size);
+    if (!pool) { munmap(ptr, size); close(fd); return 0; }
+    uint32_t pool_ver = _wl_proxy_get_version((struct wl_proxy*)pool);
+    struct wl_buffer* wl_buf = (struct wl_buffer*)_wl_proxy_marshal_flags(
+        (struct wl_proxy*)pool, 0 /* WL_SHM_POOL_CREATE_BUFFER */, _wl_buffer_iface, pool_ver, 0,
+        NULL, 0, cw, ch, stride, 0 /* WL_SHM_FORMAT_ARGB8888 */);
+    _wl_proxy_destroy((struct wl_proxy*)pool);
+    munmap(ptr, size);
+    close(fd);
+    if (!wl_buf) return 0;
+
+    if (!w->custom_cursor_surface) {
+        uint32_t comp_ver = _wl_proxy_get_version((struct wl_proxy*)w->compositor);
+        w->custom_cursor_surface = (struct wl_surface*)_wl_proxy_marshal_flags(
+            (struct wl_proxy*)w->compositor, 0 /* WL_COMPOSITOR_CREATE_SURFACE */, _wl_surface_iface, comp_ver, 0, NULL);
+        if (!w->custom_cursor_surface) {
+            _wl_proxy_destroy((struct wl_proxy*)wl_buf);
+            return 0;
+        }
+    }
+    if (w->custom_cursor_buf && _wl_proxy_destroy) {
+        _wl_proxy_destroy((struct wl_proxy*)w->custom_cursor_buf);
+    }
+    w->custom_cursor_buf = wl_buf;
+    _wl_proxy_marshal_flags((struct wl_proxy*)w->custom_cursor_surface, 1 /* ATTACH */, NULL, 1, 0, wl_buf, 0, 0);
+    _wl_proxy_marshal_flags((struct wl_proxy*)w->custom_cursor_surface, 2 /* DAMAGE */, NULL, 1, 0, 0, 0, cw, ch);
+    _wl_proxy_marshal_flags((struct wl_proxy*)w->custom_cursor_surface, 6 /* COMMIT */, NULL, 1, 0);
+    _wl_proxy_marshal_flags((struct wl_proxy*)w->pointer, 0 /* SET_CURSOR */, NULL, 1, 0, w->last_ptr_serial, w->custom_cursor_surface, (int32_t)hot_x, (int32_t)hot_y);
     _wl_display_flush(w->display);
     return 1;
 }
@@ -2788,6 +2860,8 @@ typedef struct {
     HWND hwnd;
     HINSTANCE hinst;
     HCURSOR cur_cursor;
+    HCURSOR custom_cursor;
+    HCURSOR hidden_cursor;
     HICON cur_icon;
     bool has_compositor_size;
     long long req_w;
@@ -3693,6 +3767,8 @@ long long spec_pal_window_close(long long handle) {
         w->hwnd = NULL;
     }
     if (w->cur_icon) { DestroyIcon(w->cur_icon); w->cur_icon = NULL; }
+    if (w->custom_cursor) { DestroyCursor(w->custom_cursor); w->custom_cursor = NULL; }
+    if (w->hidden_cursor) { DestroyCursor(w->hidden_cursor); w->hidden_cursor = NULL; }
     if (w->key_queue) free(w->key_queue);
     if (w->char_queue) free(w->char_queue);
     if (w->ev_queue) free(w->ev_queue);
@@ -3824,17 +3900,89 @@ long long spec_pal_window_mods(long long handle) {
     return w ? (long long)w->mods : 0;
 }
 
+static HCURSOR _spec_win32_make_cursor_from_argb(const void* pixels, int cw, int ch, int hot_x, int hot_y) {
+    BITMAPV5HEADER bi;
+    memset(&bi, 0, sizeof(bi));
+    bi.bV5Size = sizeof(bi);
+    bi.bV5Width = cw;
+    bi.bV5Height = -ch;
+    bi.bV5Planes = 1;
+    bi.bV5BitCount = 32;
+    bi.bV5Compression = BI_BITFIELDS;
+    bi.bV5RedMask = 0x00FF0000;
+    bi.bV5GreenMask = 0x0000FF00;
+    bi.bV5BlueMask = 0x000000FF;
+    bi.bV5AlphaMask = 0xFF000000;
+    void* bits = NULL;
+    HDC hdc = GetDC(NULL);
+    HBITMAP color_bmp = CreateDIBSection(hdc, (BITMAPINFO*)&bi, DIB_RGB_COLORS, &bits, NULL, 0);
+    ReleaseDC(NULL, hdc);
+    if (!color_bmp || !bits) {
+        if (color_bmp) DeleteObject(color_bmp);
+        return NULL;
+    }
+    if (pixels) {
+        memcpy(bits, pixels, (size_t)cw * (size_t)ch * 4);
+    } else {
+        memset(bits, 0, (size_t)cw * (size_t)ch * 4);
+    }
+    HBITMAP mask_bmp = CreateBitmap(cw, ch, 1, 1, NULL);
+    ICONINFO ii;
+    memset(&ii, 0, sizeof(ii));
+    ii.fIcon = FALSE;
+    ii.xHotspot = (DWORD)(hot_x >= 0 ? hot_x : 0);
+    ii.yHotspot = (DWORD)(hot_y >= 0 ? hot_y : 0);
+    ii.hbmMask = mask_bmp;
+    ii.hbmColor = color_bmp;
+    HCURSOR cur = (HCURSOR)CreateIconIndirect(&ii);
+    DeleteObject(color_bmp);
+    if (mask_bmp) DeleteObject(mask_bmp);
+    return cur;
+}
+
 long long spec_pal_window_set_cursor(long long handle, long long kind) {
     SpecWin32Window* w = _spec_win32_get(handle);
     if (!w) return 0;
+    if (kind == 11) {
+        if (!w->hidden_cursor) {
+            w->hidden_cursor = _spec_win32_make_cursor_from_argb(NULL, 1, 1, 0, 0);
+        }
+        if (w->hidden_cursor) {
+            w->cur_cursor = w->hidden_cursor;
+            if (w->pointer_on_surface) SetCursor(w->cur_cursor);
+            return 1;
+        }
+        return 0;
+    }
     LPCWSTR id = (LPCWSTR)IDC_ARROW;
     if (kind == 1) id = (LPCWSTR)IDC_IBEAM;
     else if (kind == 2) id = (LPCWSTR)IDC_HAND;
     else if (kind == 3) id = (LPCWSTR)IDC_SIZEWE;
     else if (kind == 4) id = (LPCWSTR)IDC_SIZENS;
     else if (kind == 5) id = (LPCWSTR)IDC_SIZENWSE;
+    else if (kind == 6) id = (LPCWSTR)IDC_SIZENESW;
+    else if (kind == 7) id = (LPCWSTR)IDC_CROSS;
+    else if (kind == 8) id = (LPCWSTR)IDC_SIZEALL;
+    else if (kind == 9) id = (LPCWSTR)IDC_WAIT;
+    else if (kind == 10) id = (LPCWSTR)IDC_NO;
     w->cur_cursor = LoadCursorW(NULL, id);
     if (w->pointer_on_surface && w->cur_cursor) SetCursor(w->cur_cursor);
+    return 1;
+}
+
+long long spec_pal_window_set_custom_cursor(long long handle, long long pixels_addr, long long width, long long height, long long hot_x, long long hot_y) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w) return 0;
+    if (!pixels_addr || width <= 0 || height <= 0) {
+        return spec_pal_window_set_cursor(handle, 0);
+    }
+    HCURSOR next_cur = _spec_win32_make_cursor_from_argb((const void*)(intptr_t)pixels_addr, (int)width, (int)height, (int)hot_x, (int)hot_y);
+    if (!next_cur) return 0;
+    HCURSOR old_cur = w->custom_cursor;
+    w->custom_cursor = next_cur;
+    w->cur_cursor = next_cur;
+    if (w->pointer_on_surface) SetCursor(w->cur_cursor);
+    if (old_cur) DestroyCursor(old_cur);
     return 1;
 }
 
@@ -5171,16 +5319,34 @@ long long spec_pal_window_mods(long long handle) {
     return w ? (long long)w->mods : 0;
 }
 
+static bool _spec_mac_cursor_hidden = false;
+
 static void _spec_mac_set_cursor_main(void* arg) {
     long long kind = (long long)(intptr_t)arg;
     id cls = (id)_spec_objc_getClass("NSCursor");
     if (!cls) return;
+    if (kind == 11) {
+        if (!_spec_mac_cursor_hidden) {
+            _spec_m0(cls, "hide");
+            _spec_mac_cursor_hidden = true;
+        }
+        return;
+    }
+    if (_spec_mac_cursor_hidden) {
+        _spec_m0(cls, "unhide");
+        _spec_mac_cursor_hidden = false;
+    }
     id cur = nil;
     if (kind == 1) cur = _spec_m0(cls, "IBeamCursor");
     else if (kind == 2) cur = _spec_m0(cls, "pointingHandCursor");
     else if (kind == 3) cur = _spec_m0(cls, "resizeLeftRightCursor");
     else if (kind == 4) cur = _spec_m0(cls, "resizeUpDownCursor");
     else if (kind == 5) cur = _spec_m0(cls, "resizeLeftRightCursor");
+    else if (kind == 6) cur = _spec_m0(cls, "resizeLeftRightCursor");
+    else if (kind == 7) cur = _spec_m0(cls, "crosshairCursor");
+    else if (kind == 8) cur = _spec_m0(cls, "openHandCursor");
+    else if (kind == 9) cur = _spec_m0(cls, "arrowCursor");
+    else if (kind == 10) cur = _spec_m0(cls, "operationNotAllowedCursor");
     else cur = _spec_m0(cls, "arrowCursor");
     if (cur) _spec_m0(cur, "set");
 }
@@ -5192,6 +5358,96 @@ long long spec_pal_window_set_cursor(long long handle, long long kind) {
         return 1;
     }
     dispatch_async_f(dispatch_get_main_queue(), (void*)(intptr_t)kind, _spec_mac_set_cursor_main);
+    return 1;
+}
+
+typedef struct {
+    void* copy;
+    int width;
+    int height;
+    double pt_w;
+    double pt_h;
+    double hot_x;
+    double hot_y;
+} SpecMacCustomCursorCtx;
+
+static void _spec_mac_set_custom_cursor_main(void* arg) {
+    SpecMacCustomCursorCtx* c = (SpecMacCustomCursorCtx*)arg;
+    if (!c) return;
+    id cls_cur = (id)_spec_objc_getClass("NSCursor");
+    if (cls_cur && _spec_mac_cursor_hidden) {
+        _spec_m0(cls_cur, "unhide");
+        _spec_mac_cursor_hidden = false;
+    }
+    if (_spec_cg_cs_rgb && _spec_cg_dp_create && _spec_cg_img_create && cls_cur) {
+        size_t byte_len = (size_t)c->width * (size_t)c->height * 4;
+        CGColorSpaceRef cs = _spec_cg_cs_rgb();
+        CGDataProviderRef dp = _spec_cg_dp_create(NULL, c->copy, byte_len, _spec_mac_free_pixels);
+        if (dp) {
+            CGImageRef img = _spec_cg_img_create(
+                (size_t)c->width, (size_t)c->height, 8, 32, (size_t)c->width * 4,
+                cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaFirst),
+                dp, NULL, true, kCGRenderingIntentDefault
+            );
+            if (img) {
+                id cls_img = (id)_spec_objc_getClass("NSImage");
+                if (cls_img) {
+                    id nsimg = _spec_m0(cls_img, "alloc");
+                    CGSize sz = CGSizeMake(c->pt_w, c->pt_h);
+                    nsimg = ((id (*)(id, SEL, CGImageRef, CGSize))_spec_objc_msgSend)(
+                        nsimg, _spec_sel_registerName("initWithCGImage:size:"), img, sz
+                    );
+                    if (nsimg) {
+                        id nscur = _spec_m0(cls_cur, "alloc");
+                        CGPoint hot = CGPointMake(c->hot_x, c->hot_y);
+                        nscur = ((id (*)(id, SEL, id, CGPoint))_spec_objc_msgSend)(
+                            nscur, _spec_sel_registerName("initWithImage:hotSpot:"), nsimg, hot
+                        );
+                        if (nscur) {
+                            _spec_m0(nscur, "set");
+                            _spec_m0(nscur, "release");
+                        }
+                        _spec_m0(nsimg, "release");
+                    }
+                }
+                _spec_cg_img_rel(img);
+            }
+            _spec_cg_dp_rel(dp);
+        } else {
+            free(c->copy);
+        }
+        if (cs) _spec_cg_cs_rel(cs);
+    } else {
+        free(c->copy);
+    }
+    free(c);
+}
+
+long long spec_pal_window_set_custom_cursor(long long handle, long long pixels_addr, long long width, long long height, long long hot_x, long long hot_y) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!pixels_addr || width <= 0 || height <= 0) {
+        return spec_pal_window_set_cursor(handle, 0);
+    }
+    size_t byte_len = (size_t)width * (size_t)height * 4;
+    void* copy = malloc(byte_len);
+    if (!copy) return 0;
+    memcpy(copy, (const void*)(intptr_t)pixels_addr, byte_len);
+    double sf = w ? _spec_mac_scale(w) : 1.0;
+    if (sf <= 0.0) sf = 1.0;
+    SpecMacCustomCursorCtx* ctx = (SpecMacCustomCursorCtx*)malloc(sizeof(SpecMacCustomCursorCtx));
+    if (!ctx) { free(copy); return 0; }
+    ctx->copy = copy;
+    ctx->width = (int)width;
+    ctx->height = (int)height;
+    ctx->pt_w = (double)width / sf;
+    ctx->pt_h = (double)height / sf;
+    ctx->hot_x = (double)hot_x / sf;
+    ctx->hot_y = (double)hot_y / sf;
+    if (pthread_main_np()) {
+        _spec_mac_set_custom_cursor_main(ctx);
+        return 1;
+    }
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_set_custom_cursor_main);
     return 1;
 }
 

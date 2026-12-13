@@ -13,12 +13,13 @@ Class is SuitApp{
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [DrawContext, PixelCanvas]],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer]],
 		['base', 'suit', [
 			SuitWindow, SuitSecondaryWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
 			ISuitMenuBar, ISuitDialog, InputEvent, KeyCode, KeyMod, MouseButton, Theme, SuitView,
-			FocusNav, InputQueue, LayerBuffer, LayerCompositor
+			FocusNav, InputQueue, LayerBuffer, LayerCompositor,
+			CursorKind, CursorRegistry, ICursor
 		]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Scale]]
 	];
@@ -74,6 +75,11 @@ Class is SuitApp{
 	local Boolean is inputConsumed: false;
 	local Boolean is pinchGestureActive: false;
 	local [SuitView] is activeViewSlot: [];
+	CursorRegistry is cursors: ();
+	local Int is lastSoftCurX: -999999;
+	local Int is lastSoftCurY: -999999;
+	local Int is lastSoftCurId: -1;
+	local Boolean is lastAppliedSoft: false;
 
 	## Initializes a new [SuitApp] instance with [title], [width], [height], [minWidth], ....
 	replace Function is init(
@@ -401,6 +407,46 @@ Class is SuitApp{
 		return state:lastUiGen();
 	}
 
+	## Registers a custom [ICursor] (SVG, bitmap, or animated) and returns its ID (`>= 100`) for [Node:cursorAt].
+	Function of Int is registerCursor(ICursor is cursor){
+		return cursors:register(cursor: cursor);
+	}
+
+	## Unregisters a previously registered custom cursor [id].
+	Function is unregisterCursor(Int is id){
+		cursors:unregister(id: id);
+	}
+
+	## Hides the mouse cursor over this application window.
+	Function is hideCursor(){
+		state:setCursorVisible(visible: false);
+	}
+
+	## Shows the mouse cursor over this application window.
+	Function is showCursor(){
+		state:setCursorVisible(visible: true);
+	}
+
+	## Sets mouse cursor visibility over this application window.
+	Function is setCursorVisible(Boolean is visible){
+		state:setCursorVisible(visible: visible);
+	}
+
+	## Returns `true` when the mouse cursor is visible.
+	Function of Boolean is isCursorVisible(){
+		return state:isCursorVisible();
+	}
+
+	## Forces [cursorId] across the window (overriding `Node:cursorAt`) until [clearCursorOverride] is called.
+	Function is setCursorOverride(Int is cursorId){
+		state:setCursorOverride(id: cursorId);
+	}
+
+	## Clears any active cursor override, returning to `Node:cursorAt` hit-testing.
+	Function is clearCursorOverride(){
+		state:clearCursorOverride();
+	}
+
 	## Stops the running event/UI loops cleanly.
 	Function is stop(){
 		state:stop();
@@ -634,8 +680,56 @@ Class is SuitApp{
 		if { state:updateViewport(width: curW, height: curH, scale: curSc) } then {
 			scaleFactor: curSc;
 		}
-		if { wantCur != lastAppliedCursor || forceCur } then {
+		local Boolean is curVis: state:isCursorVisible();
+		local Boolean is softActive: false;
+		local Int is softAddr: 0;
+		local Int is softW: 0;
+		local Int is softH: 0;
+		local Int is softHotX: 0;
+		local Int is softHotY: 0;
+		local Boolean is softDirty: false;
+		if { !curVis } then {
+			if { lastAppliedCursor != CursorKind:HIDDEN:value() || forceCur } then {
+				win:setCursor(kind: CursorKind:HIDDEN:value());
+			}
+			lastAppliedSoft: false;
+		} else if { wantCur >= 100 } then {
+			local [Int] is curMeta: [];
+			if { cursors:resolve(id: wantCur, scale: curSc, nowMs: nowMs, forceStep: false, outMeta: curMeta) && curMeta:length() >= 8 } then {
+				local Boolean is isSoft: curMeta:get(index: 0, default: 0) != 0;
+				local Int is hx: curMeta:get(index: 1, default: 0);
+				local Int is hy: curMeta:get(index: 2, default: 0);
+				local Boolean is frameDirty: curMeta:get(index: 3, default: 0) != 0;
+				local Int is cAddr: curMeta:get(index: 5, default: 0);
+				local Int is cw: curMeta:get(index: 6, default: 0);
+				local Int is ch: curMeta:get(index: 7, default: 0);
+				if { isSoft } then {
+					if { !lastAppliedSoft || lastAppliedCursor != CursorKind:HIDDEN:value() || forceCur } then {
+						win:setCursor(kind: CursorKind:HIDDEN:value());
+					}
+					lastAppliedSoft: true;
+					softActive: true;
+					softAddr: cAddr;
+					softW: cw;
+					softH: ch;
+					softHotX: hx;
+					softHotY: hy;
+					softDirty: frameDirty || lastSoftCurId != wantCur;
+				} else {
+					lastAppliedSoft: false;
+					if { wantCur != lastAppliedCursor || forceCur || frameDirty } then {
+						win:setCustomCursorRaw(pixelsAddr: cAddr, width: cw, height: ch, hotX: hx, hotY: hy);
+					}
+				}
+			} else if { wantCur != lastAppliedCursor || forceCur } then {
+				lastAppliedSoft: false;
+				win:setCursor(kind: CursorKind:DEFAULT:value());
+			}
+		} else if { wantCur != lastAppliedCursor || forceCur } then {
+			lastAppliedSoft: false;
 			win:setCursor(kind: wantCur);
+		} else {
+			lastAppliedSoft: false;
 		}
 		if { curW <= 0 || curH <= 0 } then { return lastFrameUs; }
 		presentCanvas:resize(width: curW, height: curH);
@@ -655,7 +749,25 @@ Class is SuitApp{
 		} else {
 			if { compositor:overlayLayer:hasBuffers() } then { compositor:overlayLayer:dispose(); }
 		}
-		if { compositor:composite(target: presentCanvas) } then {
+		local Int is ptrX: win:pointerX();
+		local Int is ptrY: win:pointerY();
+		local Boolean is softMoved: softActive && (ptrX != lastSoftCurX || ptrY != lastSoftCurY || softDirty);
+		local Boolean is needComposite: softActive && (softMoved || lastSoftCurId != -1);
+		if { compositor:composite(target: presentCanvas, force: needComposite) || softMoved } then {
+			if { softActive && softAddr != 0 && softW > 0 && softH > 0 } then {
+				local PixelCanvas is wrapPx: (width: 0, height: 0);
+				wrapPx:width: presentCanvas:width;
+				wrapPx:height: presentCanvas:height;
+				wrapPx:pixelsPtr: presentCanvas:pixelsAddr();
+				local DrawContext is curCtx: (canvas: wrapPx);
+				curCtx:blitArgb(dstX: ptrX - softHotX, dstY: ptrY - softHotY, srcAddr: softAddr, srcW: softW, srcH: softH);
+				wrapPx:pixelsPtr: 0;
+				lastSoftCurX: ptrX;
+				lastSoftCurY: ptrY;
+				lastSoftCurId: wantCur;
+			} else {
+				lastSoftCurId: -1;
+			}
 			win:present(canvas: presentCanvas);
 		}
 		return nowUs;
@@ -758,7 +870,11 @@ Class is SuitApp{
 								local Float is instFps: 1000000.0 / (dtUs as Float);
 								smoothFps: (smoothFps * 0.9) + (instFps * 0.1);
 							}
-							lastAppliedCursor: state:getTargetCursor();
+							if { !state:isCursorVisible() || lastAppliedSoft } then {
+								lastAppliedCursor: CursorKind:HIDDEN:value();
+							} else {
+								lastAppliedCursor: state:getTargetCursor();
+							}
 						}
 					}
 				}

@@ -7,6 +7,7 @@ Class of CanvasView is DrawCanvasScrap{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
+		['base', 'math', as Math()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
@@ -37,6 +38,13 @@ Class of CanvasView is DrawCanvasScrap{
 			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h){
 				if { !coord:hasActiveDoc() } then { return; }
 				paintDocLayers(ctx: ctx, ox: ox, oy: oy, doc: coord:currentDoc());
+			}
+		);
+		local CanvasOverlay is gridOverlay: (
+			visible: true,
+			onPaint: local Function(DrawContext is ctx, Int is ox, Int is oy, Int is _w, Int is _h, Float is zoom){
+				if { !coord:hasActiveDoc() } then { return; }
+				paintGridOverlay(ctx: ctx, ox: ox, oy: oy, doc: coord:currentDoc(), zoom: zoom);
 			}
 		);
 		local CanvasOverlay is editOverlay: (
@@ -85,6 +93,7 @@ Class of CanvasView is DrawCanvasScrap{
 		local Array of ICanvasLayer is layerList: Array();
 		layerList:add(item: docLayer as ICanvasLayer);
 		local Array of ICanvasOverlay is overlayList: Array();
+		overlayList:add(item: gridOverlay as ICanvasOverlay);
 		overlayList:add(item: editOverlay as ICanvasOverlay);
 		(
 			docWidth: SpecDrawConsts:DEFAULT_DOC_WIDTH,
@@ -358,6 +367,35 @@ Class of CanvasView is DrawCanvasScrap{
 		}
 	}
 
+	local Function is paintGridOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc, Float is zoom){
+		if { !doc:gridEnabled || doc:gridSpacing < 4 || zoom <= 0.0 } then { return; }
+		local Int is sp: doc:gridSpacing;
+		local Int is dw: doc:width;
+		local Int is dh: doc:height;
+		local Int is maxX: ox + (Math:round(value: (dw as Float) * zoom) as Int);
+		local Int is maxY: oy + (Math:round(value: (dh as Float) * zoom) as Int);
+		local Int is minorCol: 0x26406090;
+		local Int is majorCol: 0x48406090;
+		local Int is gx: sp;
+		local Int is stepIdx: 1;
+		while { gx < dw } {
+			local Int is sx: ox + (Math:round(value: (gx as Float) * zoom) as Int);
+			local Int is col: if({ stepIdx % 5 == 0 }, { majorCol }, { minorCol });
+			ctx:drawLine(x0: sx, y0: oy, x1: sx, y1: maxY, color: col, thickness: 1.0);
+			gx: gx + sp;
+			stepIdx: stepIdx + 1;
+		}
+		local Int is gy: sp;
+		stepIdx: 1;
+		while { gy < dh } {
+			local Int is sy: oy + (Math:round(value: (gy as Float) * zoom) as Int);
+			local Int is col: if({ stepIdx % 5 == 0 }, { majorCol }, { minorCol });
+			ctx:drawLine(x0: ox, y0: sy, x1: maxX, y1: sy, color: col, thickness: 1.0);
+			gy: gy + sp;
+			stepIdx: stepIdx + 1;
+		}
+	}
+
 	local Function is paintEditOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc, Float is zoom){
 		local Theme is theme: activeTheme;
 		local Float is uiScale: activeScale:factor * theme:sizes:uiScaleFactor;
@@ -403,6 +441,9 @@ Class of CanvasView is DrawCanvasScrap{
 					theme: theme, scale: uiScale, fillColor: 0
 				);
 				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom);
+				if { s:fillKind != FillKind:SOLID } then {
+					paintGradientOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom, theme: theme, scale: uiScale);
+				}
 				return;
 			}
 			if { s:kind == ShapeKind:RECTANGLE } then {
@@ -416,6 +457,9 @@ Class of CanvasView is DrawCanvasScrap{
 					ctx: ctx, ox: ox, oy: oy, x: rxPt, y: ryPt, zoom: zoom,
 					kind: OverlayHandleKind:CURVE_TL, theme: theme, scale: uiScale, radius: 4, accent: true
 				);
+				if { s:fillKind != FillKind:SOLID } then {
+					paintGradientOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom, theme: theme, scale: uiScale);
+				}
 				return;
 			}
 		}
@@ -442,6 +486,126 @@ Class of CanvasView is DrawCanvasScrap{
 			ctx: ctx, ox: ox, oy: oy, x: bx, y: by, w: bw, h: bh, zoom: zoom,
 			theme: theme, scale: uiScale, handleRadius: SpecDrawConsts:HANDLE_RADIUS_PX
 		);
+		if { s:id > 0 && s:fillKind != FillKind:SOLID } then {
+			paintGradientOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, zoom: zoom, theme: theme, scale: uiScale);
+		}
+	}
+
+	local Function is paintGradientOverlay(
+		DrawContext is ctx,
+		Int is ox, Int is oy,
+		DrawShape is shape,
+		Float is zoom,
+		Theme is theme,
+		Float is scale
+	){
+		if { shape:w <= 0 || shape:h <= 0 } then { return; }
+		local Float is fw: shape:w as Float;
+		local Float is fh: shape:h as Float;
+		shape:ensureGradStops();
+		local Int is hr: SpecDrawConsts:HANDLE_RADIUS_PX;
+		if { shape:fillKind == FillKind:LINEAR_GRADIENT } then {
+			local Int is x1: ((shape:x as Float) + shape:effectiveGradX1() * fw + 0.5) as Int;
+			local Int is y1: ((shape:y as Float) + shape:effectiveGradY1() * fh + 0.5) as Int;
+			local Int is x2: ((shape:x as Float) + shape:effectiveGradX2() * fw + 0.5) as Int;
+			local Int is y2: ((shape:y as Float) + shape:effectiveGradY2() * fh + 0.5) as Int;
+			CanvasOverlayPrimitives:paintControlArm(
+				ctx: ctx, ox: ox, oy: oy, x0: x1, y0: y1, x1: x2, y1: y2,
+				zoom: zoom, theme: theme, scale: scale
+			);
+			local Int is si: 1;
+			while { si + 1 < shape:gradStops:length() } {
+				local Float is t: shape:gradStops:get(index: si):offset;
+				local Int is sx: (x1 as Float + ((x2 - x1) as Float) * t + 0.5) as Int;
+				local Int is sy: (y1 as Float + ((y2 - y1) as Float) * t + 0.5) as Int;
+				CanvasOverlayPrimitives:paintControlHandle(
+					ctx: ctx, ox: ox, oy: oy, x: sx, y: sy, zoom: zoom,
+					kind: OverlayHandleKind:SPIKE, theme: theme, scale: scale, radius: 4, accent: true
+				);
+				si: si + 1;
+			}
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: x1, y: y1, zoom: zoom,
+				kind: OverlayHandleKind:SQUARE, theme: theme, scale: scale, radius: hr, accent: true
+			);
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: x2, y: y2, zoom: zoom,
+				kind: OverlayHandleKind:CIRCLE, theme: theme, scale: scale, radius: hr, accent: true
+			);
+			return;
+		}
+		local Int is cx: ((shape:x as Float) + shape:gradCx * fw + 0.5) as Int;
+		local Int is cy: ((shape:y as Float) + shape:gradCy * fh + 0.5) as Int;
+		local Float is rad: shape:gradAngleDeg * 3.141592653589793 / 180.0;
+		local Float is cosA: Math:cos(value: rad);
+		local Float is sinA: Math:sin(value: rad);
+		if { shape:fillKind == FillKind:RADIAL_GRADIENT } then {
+			local Float is rxN: shape:effectiveGradRx();
+			local Float is ryN: shape:effectiveGradRy();
+			local Int is hx: ((shape:x as Float) + (shape:gradCx + cosA * rxN) * fw + 0.5) as Int;
+			local Int is hy: ((shape:y as Float) + (shape:gradCy + sinA * rxN) * fh + 0.5) as Int;
+			local Int is vx: ((shape:x as Float) + (shape:gradCx - sinA * ryN) * fw + 0.5) as Int;
+			local Int is vy: ((shape:y as Float) + (shape:gradCy + cosA * ryN) * fh + 0.5) as Int;
+			CanvasOverlayPrimitives:paintControlArm(
+				ctx: ctx, ox: ox, oy: oy, x0: cx, y0: cy, x1: hx, y1: hy,
+				zoom: zoom, theme: theme, scale: scale
+			);
+			CanvasOverlayPrimitives:paintControlArm(
+				ctx: ctx, ox: ox, oy: oy, x0: cx, y0: cy, x1: vx, y1: vy,
+				zoom: zoom, theme: theme, scale: scale
+			);
+			local Int is si: 1;
+			while { si + 1 < shape:gradStops:length() } {
+				local Float is t: shape:gradStops:get(index: si):offset;
+				local Int is sx: (cx as Float + ((hx - cx) as Float) * t + 0.5) as Int;
+				local Int is sy: (cy as Float + ((hy - cy) as Float) * t + 0.5) as Int;
+				CanvasOverlayPrimitives:paintControlHandle(
+					ctx: ctx, ox: ox, oy: oy, x: sx, y: sy, zoom: zoom,
+					kind: OverlayHandleKind:SPIKE, theme: theme, scale: scale, radius: 4, accent: true
+				);
+				si: si + 1;
+			}
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: cx, y: cy, zoom: zoom,
+				kind: OverlayHandleKind:SQUARE, theme: theme, scale: scale, radius: hr, accent: true
+			);
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: hx, y: hy, zoom: zoom,
+				kind: OverlayHandleKind:CIRCLE, theme: theme, scale: scale, radius: hr, accent: true
+			);
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: vx, y: vy, zoom: zoom,
+				kind: OverlayHandleKind:CIRCLE, theme: theme, scale: scale, radius: hr, accent: true
+			);
+			return;
+		}
+		# CONICAL_GRADIENT (normalized u,v space aligns arm with GradientFill:evalT angle seam)
+		local Float is armU: 0.35;
+		local Int is ax: ((shape:x as Float) + (shape:gradCx + cosA * armU) * fw + 0.5) as Int;
+		local Int is ay: ((shape:y as Float) + (shape:gradCy + sinA * armU) * fh + 0.5) as Int;
+		CanvasOverlayPrimitives:paintControlArm(
+			ctx: ctx, ox: ox, oy: oy, x0: cx, y0: cy, x1: ax, y1: ay,
+			zoom: zoom, theme: theme, scale: scale
+		);
+		local Int is csi: 1;
+		while { csi + 1 < shape:gradStops:length() } {
+			local Float is stAng: rad + shape:gradStops:get(index: csi):offset * 6.283185307179586;
+			local Int is csx: ((shape:x as Float) + (shape:gradCx + Math:cos(value: stAng) * armU) * fw + 0.5) as Int;
+			local Int is csy: ((shape:y as Float) + (shape:gradCy + Math:sin(value: stAng) * armU) * fh + 0.5) as Int;
+			CanvasOverlayPrimitives:paintControlHandle(
+				ctx: ctx, ox: ox, oy: oy, x: csx, y: csy, zoom: zoom,
+				kind: OverlayHandleKind:SPIKE, theme: theme, scale: scale, radius: 4, accent: true
+			);
+			csi: csi + 1;
+		}
+		CanvasOverlayPrimitives:paintControlHandle(
+			ctx: ctx, ox: ox, oy: oy, x: cx, y: cy, zoom: zoom,
+			kind: OverlayHandleKind:SQUARE, theme: theme, scale: scale, radius: hr, accent: true
+		);
+		CanvasOverlayPrimitives:paintControlHandle(
+			ctx: ctx, ox: ox, oy: oy, x: ax, y: ay, zoom: zoom,
+			kind: OverlayHandleKind:CIRCLE, theme: theme, scale: scale, radius: hr, accent: true
+		);
 	}
 
 	local Function is paintShapeNodesOverlay(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape, Float is zoom){
@@ -452,7 +616,7 @@ Class of CanvasView is DrawCanvasScrap{
 			local ShapeNode is nd: shape:nodes:get(index: i);
 			local Int is nx: (nd:x + 0.5) as Int;
 			local Int is ny: (nd:y + 0.5) as Int;
-			if { shape:kind == ShapeKind:CURVE && nd:smooth } then {
+			if { shape:kind == ShapeKind:CURVE && nd:hasHandles() } then {
 				local Int is ncx1: (nd:cx1 + 0.5) as Int;
 				local Int is ncy1: (nd:cy1 + 0.5) as Int;
 				local Int is ncx2: (nd:cx2 + 0.5) as Int;
@@ -470,9 +634,12 @@ Class of CanvasView is DrawCanvasScrap{
 			}
 			local Int is hx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: nx, zoom: zoom);
 			local Int is hy: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: ny, zoom: zoom);
+			local OverlayHandleKind is nodeKind: OverlayHandleKind:SQUARE;
+			if { nd:mode == 1 } then { nodeKind: OverlayHandleKind:SPIKE; }
+			if { nd:mode == 2 } then { nodeKind: OverlayHandleKind:CIRCLE; }
 			CanvasOverlayPrimitives:paintHandle(
 				ctx: ctx, hx: hx, hy: hy,
-				kind: OverlayHandleKind:SQUARE,
+				kind: nodeKind,
 				theme: theme,
 				scale: uiScale,
 				radius: SpecDrawConsts:HANDLE_RADIUS_PX

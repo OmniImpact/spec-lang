@@ -6,6 +6,8 @@ Interface is IPropertiesCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
+		['base', 'fabric', GradientStop],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]]
 	];
 
@@ -24,6 +26,30 @@ Interface is IPropertiesCoordinator{
 	## Whether the linear gradient angle row is visible.
 	Function of BoolEmitter is isLinearGradVisible();
 
+	## Whether the solid fill swatch row is visible.
+	Function of BoolEmitter is isSolidFillVisible();
+
+	## Revision emitter for gradient stop list/selection changes.
+	Function of IntEmitter is gradStopRev();
+
+	## Selected gradient stop index emitter.
+	Function of IntEmitter is selectedGradStopIndex();
+
+	## Selected gradient stop offset percentage emitter (`0..100`).
+	Function of FloatEmitter is selectedGradStopOffsetPct();
+
+	## Selected gradient stop ARGB color emitter.
+	Function of IntEmitter is selectedGradStopColor();
+
+	## Selected gradient stop alpha percentage emitter (`0..100`).
+	Function of FloatEmitter is selectedGradStopAlphaPct();
+
+	## Whether removing the selected gradient stop is allowed (`stops > 2`).
+	Function of BoolEmitter is canRemoveGradStop();
+
+	## Returns the active shape's [GradientStop] list.
+	Function of Array of GradientStop is activeGradStops();
+
 	## Whether the empty-properties hint is visible.
 	Function of BoolEmitter is isEmptyVisible();
 
@@ -38,6 +64,15 @@ Interface is IPropertiesCoordinator{
 
 	## Page background ARGB color emitter.
 	Function of IntEmitter is pageBackgroundColor();
+
+	## Whether the document grid overlay is enabled.
+	Function of BoolEmitter is pageGridEnabled();
+
+	## Whether snapping to the document grid is enabled.
+	Function of BoolEmitter is pageSnapToGrid();
+
+	## Document grid spacing emitter (in document units).
+	Function of FloatEmitter is pageGridSpacing();
 
 	## Selected shape border thickness emitter.
 	Function of FloatEmitter is shapeBorderWidth();
@@ -72,6 +107,15 @@ Interface is IPropertiesCoordinator{
 	## Applies a dropped palette color [payload] to the active document background.
 	Function is dropPageBackgroundColor(String is payload);
 
+	## Enables or disables the document grid overlay.
+	Function is setPageGridEnabled(Boolean is enabled);
+
+	## Enables or disables snapping to the document grid.
+	Function is setPageSnapToGrid(Boolean is enabled);
+
+	## Updates the document grid spacing.
+	Function is setPageGridSpacing(Float is spacing);
+
 	## Updates the selected shape's border thickness.
 	Function is setShapeBorderWidth(Float is width);
 
@@ -98,4 +142,34 @@ Interface is IPropertiesCoordinator{
 
 	## Updates the selected shape's linear gradient angle in degrees.
 	Function is setShapeGradAngle(Float is angle);
+
+	## Selects gradient stop [index].
+	Function is selectGradStop(Int is index);
+
+	## Adds a gradient stop at normalized [offset] (`< 0` inserts at midpoint) and selects it.
+	Function is addGradStop(Float is offset: -1.0);
+
+	## Removes the currently selected gradient stop (if more than 2 stops exist).
+	Function is removeSelectedGradStop();
+
+	## Removes gradient stop [index] (if more than 2 stops exist).
+	Function is removeGradStop(Int is index);
+
+	## Moves gradient stop [index] to normalized [offset01] (`0..1`), optionally committing undo.
+	Function is setGradStopOffset(Int is index, Float is offset01, Boolean is commitUndo: true);
+
+	## Sets the selected gradient stop offset in percent (`0..100`).
+	Function is setSelectedGradStopOffsetPct(Float is pct);
+
+	## Sets the selected gradient stop alpha in percent (`0..100`).
+	Function is setSelectedGradStopAlphaPct(Float is pct);
+
+	## Applies a dropped palette color [payload] to the selected gradient stop.
+	Function is dropSelectedGradStopColor(String is payload);
+
+	## Applies a dropped palette color [payload] to gradient stop [index].
+	Function is dropGradStopColor(Int is index, String is payload);
+
+	## Swaps the colors of gradient stops [fromIdx] and [toIdx] (for drag-sort).
+	Function is swapGradStopColors(Int is fromIdx, Int is toIdx);
 }

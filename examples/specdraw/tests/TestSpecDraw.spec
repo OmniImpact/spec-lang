@@ -240,9 +240,9 @@ Class of SpecUnitTest is TestSpecDraw{
 		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 		coord:newDrawing();
 
-		# Properties start hidden until Document -> Page is selected
-		Assert:isFalse(coord:properties():isPageVisible():current());
-		Assert:isTrue(coord:properties():isEmptyVisible():current());
+		# Document properties are visible when nothing is selected
+		Assert:isTrue(coord:properties():isPageVisible():current());
+		Assert:isFalse(coord:properties():isEmptyVisible():current());
 
 		local MenuEntry is pageEntry: coord:topMenuBarMenus():get(index: 3):children:get(index: 0);
 		local Function() is openPage: pageEntry:onSelect;
@@ -711,5 +711,164 @@ Class of SpecUnitTest is TestSpecDraw{
 			}
 		);
 		Assert:isTrue(doc:activeLayer():shapes:length() == 16);
+	}
+
+	Function is testMultiStopGradientsAndCanvasHandleDrag(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is sid: doc:addShape(kind: ShapeKind:RECTANGLE, x: 100, y: 100, w: 200, h: 100);
+		coord:onPointerDown(docX: 150, docY: 150);
+		coord:onPointerUp(docX: 150, docY: 150);
+
+		# Switch to Linear Gradient -> seeds 2 stops
+		coord:setShapeFillKindIndex(index: 1);
+		Assert:areEqualInt(2, coord:activeGradStops():length());
+		Assert:isFalse(coord:canRemoveGradStop():current());
+
+		# Add a 3rd stop at 0.5, set alpha to 50%, move offset to 0.35
+		coord:addGradStop(offset: 0.5);
+		Assert:areEqualInt(3, coord:activeGradStops():length());
+		Assert:isTrue(coord:canRemoveGradStop():current());
+		coord:dropSelectedGradStopColor(payload: ColorPalette:encodePayload(argb: 0xFFFF0000));
+		coord:setSelectedGradStopAlphaPct(pct: 50.0);
+		Assert:isTrue(coord:selectedGradStopAlphaPct():current() >= 49.0 && coord:selectedGradStopAlphaPct():current() <= 51.0);
+		coord:setGradStopOffset(index: coord:selectedGradStopIndex():current(), offset01: 0.35, commitUndo: true);
+
+		# Drag linear start handle on canvas from (100, 150) to (150, 125)
+		coord:onPointerDown(docX: 100, docY: 150);
+		coord:onPointerMove(docX: 150, docY: 125);
+		coord:onPointerUp(docX: 150, docY: 125);
+		local DrawShape is s: doc:findShapeById(shapeId: sid);
+		Assert:isTrue(s:hasCustomGradCoords);
+		Assert:isTrue(s:gradX1 > 0.2);
+
+		# JSON roundtrip preserves stops and custom coords
+		local String is encoded: DrawJsonCodec():encodeDoc(doc: doc);
+		local DrawDoc is decoded: DrawJsonCodec():decodeDoc(jsonText: encoded);
+		local DrawShape is ds: decoded:activeLayer():shapes:get(index: 0);
+		Assert:areEqualInt(3, ds:gradStops:length());
+		Assert:isTrue(ds:hasCustomGradCoords);
+
+		# Swap stop colors (drag-sort) and drop color directly on stop index 1
+		local Int is c0Before: DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color);
+		local Int is c1Before: DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color);
+		coord:swapGradStopColors(fromIdx: 0, toIdx: 1);
+		Assert:areEqualInt(c1Before, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color));
+		Assert:areEqualInt(c0Before, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color));
+		coord:dropGradStopColor(index: 1, payload: ColorPalette:encodePayload(argb: 0xFF00FF00));
+		Assert:areEqualInt(0xFF00FF00, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color));
+
+		# Selecting a stop arms it so clicking a palette swatch assigns its color
+		coord:selectGradStop(index: 0);
+		Assert:isTrue(coord:isSwatchTargetArmed(targetId: 'grad_stop'):current());
+		coord:pickPaletteColor(payload: ColorPalette:encodePayload(argb: 0xFF0000FF));
+		Assert:areEqualInt(0xFF0000FF, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color));
+
+		# Remove stop -> back to 2; cannot remove below 2
+		coord:removeSelectedGradStop();
+		Assert:areEqualInt(2, coord:activeGradStops():length());
+		coord:removeSelectedGradStop();
+		Assert:areEqualInt(2, coord:activeGradStops():length());
+
+		# Radial gradient separate H/V radii & angle drag
+		coord:setShapeFillKindIndex(index: 2);
+		coord:onPointerDown(docX: 300, docY: 150);
+		coord:onPointerMove(docX: 280, docY: 195);
+		coord:onPointerUp(docX: 280, docY: 195);
+		Assert:isTrue(s:gradRx != s:gradRy);
+		Assert:isTrue(s:gradAngleDeg > 10.0);
+
+		# Conical gradient wrap-around blend when stops start > 0.0 / end < 1.0
+		local GradientFill is conGrad: (
+			kind: GradientKind:CONICAL,
+			stops: Array([
+				GradientStop(offset: 0.1, color: Color(r: 255, g: 0, b: 0)),
+				GradientStop(offset: 0.9, color: Color(r: 0, g: 0, b: 255))
+			]),
+			cx: 0.5, cy: 0.5, angleDeg: 0.0
+		);
+		local Color is seamCol: conGrad:sampleAt(u: 1.0, v: 0.5);
+		Assert:isTrue(seamCol:red() > 80 && seamCol:blue() > 80);
+	}
+
+	Function is testManipulateDoubleClickNodeCycle(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is sid: doc:addShape(kind: ShapeKind:POLYGON, x: 50, y: 50, w: 100, h: 100);
+		local DrawShape is poly: doc:findShapeById(shapeId: sid);
+		poly:nodes:clear();
+		poly:nodes:add(item: ShapeNode(x: 50.0, y: 50.0));
+		poly:nodes:add(item: ShapeNode(x: 150.0, y: 50.0));
+		poly:nodes:add(item: ShapeNode(x: 100.0, y: 150.0));
+		poly:recomputeBoundsFromNodes();
+
+		coord:chooseManipulate();
+		coord:onPointerDown(docX: 100, docY: 80);
+		coord:onPointerUp(docX: 100, docY: 80);
+		local ShapeNode is n0: poly:nodes:get(index: 0);
+		Assert:areEqualInt(0, n0:mode);
+
+		# Double-click node 0 -> Point -> Sharp (promotes POLYGON to CURVE with handles)
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		Assert:areEqualInt(1, n0:mode);
+		Assert:isFalse(n0:smooth);
+		Assert:isTrue(n0:hasHandles());
+		Assert:isTrue(poly:kind == ShapeKind:CURVE);
+
+		# Double-click node 0 again -> Sharp -> Smooth
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		Assert:areEqualInt(2, n0:mode);
+		Assert:isTrue(n0:smooth);
+
+		# Double-click node 0 again -> Smooth -> Point (collapses handles)
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		coord:onPointerDown(docX: 50, docY: 50);
+		coord:onPointerUp(docX: 50, docY: 50);
+		Assert:areEqualInt(0, n0:mode);
+		Assert:isFalse(n0:hasHandles());
+	}
+
+	Function is testGridOverlayAndSnapToGrid(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+
+		coord:properties():setPageGridEnabled(enabled: true);
+		coord:properties():setPageSnapToGrid(enabled: true);
+		coord:properties():setPageGridSpacing(spacing: 10.0);
+		Assert:isTrue(doc:gridEnabled);
+		Assert:isTrue(doc:snapToGrid);
+		Assert:areEqualInt(10, doc:gridSpacing);
+
+		# Verify JSON roundtrip preserves grid/snap settings
+		local DrawJsonCodec is codec: ();
+		local String is encoded: codec:encodeDoc(doc: doc);
+		local DrawDoc is decoded: codec:decodeDoc(jsonText: encoded);
+		Assert:isTrue(decoded:gridEnabled);
+		Assert:isTrue(decoded:snapToGrid);
+		Assert:areEqualInt(10, decoded:gridSpacing);
+
+		# Draw rectangle with snap enabled: (13, 27) -> (10, 30), (64, 76) -> (60, 80)
+		coord:chooseRectangle();
+		coord:onPointerDown(docX: 13, docY: 27);
+		coord:onPointerMove(docX: 64, docY: 76);
+		coord:onPointerUp(docX: 64, docY: 76);
+		local DrawShape is r: doc:activeLayer():shapes:get(index: 0);
+		Assert:areEqualInt(10, r:x);
+		Assert:areEqualInt(30, r:y);
+		Assert:areEqualInt(50, r:w);
+		Assert:areEqualInt(50, r:h);
 	}
 }

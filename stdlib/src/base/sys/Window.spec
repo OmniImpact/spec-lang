@@ -216,6 +216,20 @@ Class is Window{
 		base:sysinternal:Window:pal_window_set_cursor(handle: handle, kind: kind);
 	}
 
+	## Sets a custom ARGB8888 cursor from [pixelsAddr] with size ([width], [height]) and hotspot ([hotX], [hotY]).
+	Function is setCustomCursor(Int is pixelsAddr, Int is width, Int is height, Int is hotX: 0, Int is hotY: 0){
+		if { handle <= 0 } then { return; }
+		base:sysinternal:Window:pal_window_set_custom_cursor(
+			handle: handle, pixels_addr: pixelsAddr, width: width, height: height, hot_x: hotX, hot_y: hotY
+		);
+	}
+
+	## Shows or hides the OS cursor for this window (`false` hides it; `true` restores default).
+	Function is setCursorVisible(Boolean is visible){
+		if { handle <= 0 } then { return; }
+		base:sysinternal:Window:pal_window_set_cursor(handle: handle, kind: if({ visible }, { 0 }, { 11 }));
+	}
+
 	## Sets min size using [minW], [minH].
 	Function is setMinSize(Int is minW, Int is minH){
 		if { handle <= 0 } then { return; }

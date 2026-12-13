@@ -16,7 +16,11 @@ Class is PaletteView{
 	];
 
 	## Builds the Palette panel bound to [coord].
-	Function of Node is build(IPaletteCoordinator is coord){
+	Function of Node is build(
+		IPaletteCoordinator is coord,
+		Function is onDragStart: local Function(String is _payload){},
+		Function is onDragEnd: local Function(String is _payload){}
+	){
 		local Array of Int is colors: coord:activeColors();
 		local Array of Node is swatches: Array();
 		local Int is i: 0;
@@ -29,6 +33,8 @@ Class is PaletteView{
 				dragLabel: tip,
 				showGrip: false,
 				tooltip: tip,
+				onDragStart: onDragStart,
+				onDragEnd: onDragEnd,
 				onClick: coord:pickPaletteColor,
 				child: ColorSwatchNode(color: col, widthPx: 16, heightPx: 16)
 			) as Node);

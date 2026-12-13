@@ -9,7 +9,7 @@ Class is DrawJsonCodec{
 		['base', 'core', SpecError],
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [GradientStop, ThemePreset]],
 		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -23,6 +23,9 @@ Class is DrawJsonCodec{
 		local String is unitStr: if({ doc:unit == DocUnit:POINTS }, { 'pt' }, { 'px' });
 		root:set(key: 'unit', value: unitStr);
 		root:set(key: 'backgroundColor', value: JsonNumber(rawText: "{{doc:backgroundColor}}", isFloating: false));
+		root:set(key: 'gridEnabled', value: JsonBool(value: doc:gridEnabled));
+		root:set(key: 'snapToGrid', value: JsonBool(value: doc:snapToGrid));
+		root:set(key: 'gridSpacing', value: JsonNumber(rawText: "{{doc:gridSpacing}}", isFloating: false));
 		local Array of Any is layersArr: Array();
 		doc:layers:each(action: local Function(DrawLayer is layer){
 			layersArr:add(item: encodeLayer(layer: layer));
@@ -51,6 +54,28 @@ Class is DrawJsonCodec{
 			sMap:set(key: 'fillColor', value: JsonNumber(rawText: "{{s:fillColor}}", isFloating: false));
 			sMap:set(key: 'fillColor2', value: JsonNumber(rawText: "{{s:fillColor2}}", isFloating: false));
 			sMap:set(key: 'gradAngleDeg', value: JsonNumber(rawText: "{{s:gradAngleDeg}}", isFloating: true));
+			sMap:set(key: 'gradX1', value: JsonNumber(rawText: "{{s:gradX1}}", isFloating: true));
+			sMap:set(key: 'gradY1', value: JsonNumber(rawText: "{{s:gradY1}}", isFloating: true));
+			sMap:set(key: 'gradX2', value: JsonNumber(rawText: "{{s:gradX2}}", isFloating: true));
+			sMap:set(key: 'gradY2', value: JsonNumber(rawText: "{{s:gradY2}}", isFloating: true));
+			sMap:set(key: 'gradCx', value: JsonNumber(rawText: "{{s:gradCx}}", isFloating: true));
+			sMap:set(key: 'gradCy', value: JsonNumber(rawText: "{{s:gradCy}}", isFloating: true));
+			sMap:set(key: 'gradR', value: JsonNumber(rawText: "{{s:gradR}}", isFloating: true));
+			sMap:set(key: 'gradRx', value: JsonNumber(rawText: "{{s:gradRx}}", isFloating: true));
+			sMap:set(key: 'gradRy', value: JsonNumber(rawText: "{{s:gradRy}}", isFloating: true));
+			sMap:set(key: 'gradFx', value: JsonNumber(rawText: "{{s:gradFx}}", isFloating: true));
+			sMap:set(key: 'gradFy', value: JsonNumber(rawText: "{{s:gradFy}}", isFloating: true));
+			sMap:set(key: 'hasCustomGradCoords', value: JsonBool(value: s:hasCustomGradCoords));
+			if { s:gradStops:length() > 0 } then {
+				local Array of Any is stopsArr: Array();
+				s:gradStops:each(action: local Function(GradientStop is st){
+					local Map of Any is stMap: Map();
+					stMap:set(key: 'offset', value: JsonNumber(rawText: "{{st:offset}}", isFloating: true));
+					stMap:set(key: 'color', value: JsonNumber(rawText: "{{DrawShape:colorToArgb(c: st:color)}}", isFloating: false));
+					stopsArr:add(item: stMap);
+				});
+				sMap:set(key: 'gradStops', value: stopsArr);
+			}
 			sMap:set(key: 'strokeColor', value: JsonNumber(rawText: "{{s:strokeColor}}", isFloating: false));
 			sMap:set(key: 'strokeWidth', value: JsonNumber(rawText: "{{s:strokeWidth}}", isFloating: false));
 			sMap:set(key: 'closed', value: JsonBool(value: s:closed));
@@ -65,6 +90,7 @@ Class is DrawJsonCodec{
 					nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: true));
 					nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: true));
 					nMap:set(key: 'smooth', value: JsonBool(value: nd:smooth));
+					nMap:set(key: 'mode', value: JsonNumber(rawText: "{{nd:mode}}", isFloating: false));
 					nodesArr:add(item: nMap);
 				});
 				sMap:set(key: 'nodes', value: nodesArr);
@@ -101,6 +127,10 @@ Class is DrawJsonCodec{
 			if { root:has(key: 'backgroundColor') } then {
 				doc:backgroundColor: getInt(obj: root, key: 'backgroundColor', default: 0xFFFFFFFF);
 			}
+			doc:gridEnabled: getBool(obj: root, key: 'gridEnabled', default: false);
+			doc:snapToGrid: getBool(obj: root, key: 'snapToGrid', default: false);
+			local Int is gSp: getInt(obj: root, key: 'gridSpacing', default: 20);
+			if { gSp >= 4 } then { doc:gridSpacing: gSp; }
 			if { root:has(key: 'layers') } then {
 				local Array of Any is layersArr: root:get(key: 'layers', default: Array()) as Array;
 				if { layersArr:length() > 0 } then {
@@ -149,6 +179,19 @@ Class is DrawJsonCodec{
 					fillColor: getInt(obj: sMap, key: 'fillColor', default: 0xFF4C8BF5),
 					fillColor2: getInt(obj: sMap, key: 'fillColor2', default: 0xFF1E3A8A),
 					gradAngleDeg: getFloat(obj: sMap, key: 'gradAngleDeg', default: 0.0),
+					gradX1: getFloat(obj: sMap, key: 'gradX1', default: 0.0),
+					gradY1: getFloat(obj: sMap, key: 'gradY1', default: 0.5),
+					gradX2: getFloat(obj: sMap, key: 'gradX2', default: 1.0),
+					gradY2: getFloat(obj: sMap, key: 'gradY2', default: 0.5),
+					gradCx: getFloat(obj: sMap, key: 'gradCx', default: 0.5),
+					gradCy: getFloat(obj: sMap, key: 'gradCy', default: 0.5),
+					gradR: getFloat(obj: sMap, key: 'gradR', default: 0.5),
+					gradRx: getFloat(obj: sMap, key: 'gradRx', default: getFloat(obj: sMap, key: 'gradR', default: 0.5)),
+					gradRy: getFloat(obj: sMap, key: 'gradRy', default: getFloat(obj: sMap, key: 'gradR', default: 0.5)),
+					gradFx: getFloat(obj: sMap, key: 'gradFx', default: 0.5),
+					gradFy: getFloat(obj: sMap, key: 'gradFy', default: 0.5),
+					hasCustomGradCoords: getBool(obj: sMap, key: 'hasCustomGradCoords', default: false),
+					gradStops: decodeGradStops(sMap: sMap),
 					strokeColor: getInt(obj: sMap, key: 'strokeColor', default: 0xFF1B3A70),
 					strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2),
 					closed: getBool(obj: sMap, key: 'closed', default: true),
@@ -183,15 +226,30 @@ Class is DrawJsonCodec{
 		return ShapeKind:RECTANGLE;
 	}
 
+	local Function of Array of GradientStop is decodeGradStops(Map of Any is sMap){
+		local Array of GradientStop is out: Array();
+		if { !sMap:has(key: 'gradStops') } then { return out; }
+		local Array of Any is arr: sMap:get(key: 'gradStops', default: Array()) as Array;
+		arr:each(action: local Function(Any is elem){
+			local Map of Any is m: elem as Map;
+			local Float is off: getFloat(obj: m, key: 'offset', default: 0.0);
+			local Int is col: getInt(obj: m, key: 'color', default: 0xFFFFFFFF);
+			out:add(item: GradientStop(offset: off, color: DrawShape:argbToColor(argb: col)));
+		});
+		return out;
+	}
+
 	local Function of String is encodeFillKind(FillKind is fk){
 		if { fk == FillKind:LINEAR_GRADIENT } then { return 'linear'; }
 		if { fk == FillKind:RADIAL_GRADIENT } then { return 'radial'; }
+		if { fk == FillKind:CONICAL_GRADIENT } then { return 'conical'; }
 		return 'solid';
 	}
 
 	local Function of FillKind is decodeFillKind(String is fkStr){
 		if { fkStr == 'linear' } then { return FillKind:LINEAR_GRADIENT; }
 		if { fkStr == 'radial' } then { return FillKind:RADIAL_GRADIENT; }
+		if { fkStr == 'conical' } then { return FillKind:CONICAL_GRADIENT; }
 		return FillKind:SOLID;
 	}
 
@@ -208,7 +266,8 @@ Class is DrawJsonCodec{
 				cy1: getFloat(obj: nMap, key: 'cy1', default: 0.0),
 				cx2: getFloat(obj: nMap, key: 'cx2', default: 0.0),
 				cy2: getFloat(obj: nMap, key: 'cy2', default: 0.0),
-				smooth: getBool(obj: nMap, key: 'smooth', default: false)
+				smooth: getBool(obj: nMap, key: 'smooth', default: false),
+				mode: getInt(obj: nMap, key: 'mode', default: -1)
 			));
 		});
 		return out;

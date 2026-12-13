@@ -22,6 +22,8 @@ Class of FillStyle, FillStyleBase is GradientFill{
 	Float is cx: 0.5;
 	Float is cy: 0.5;
 	Float is r: 0.5;
+	Float is rx: 0.5;
+	Float is ry: 0.5;
 	Float is fx: 0.5;
 	Float is fy: 0.5;
 	Float is angleDeg: 0.0;
@@ -44,6 +46,8 @@ Class of FillStyle, FillStyleBase is GradientFill{
 		Float is cx: 0.5,
 		Float is cy: 0.5,
 		Float is r: 0.5,
+		Float is rx: -1.0,
+		Float is ry: -1.0,
 		Float is fx: 0.5,
 		Float is fy: 0.5,
 		Float is angleDeg: 0.0,
@@ -62,6 +66,8 @@ Class of FillStyle, FillStyleBase is GradientFill{
 		:cx: cx;
 		:cy: cy;
 		:r: if({ r > 0.0001 }, { r }, { 0.0001 });
+		:rx: if({ rx > 0.0001 }, { rx }, { :r });
+		:ry: if({ ry > 0.0001 }, { ry }, { :r });
 		:fx: fx;
 		:fy: fy;
 		:angleDeg: angleDeg;
@@ -101,10 +107,32 @@ Class of FillStyle, FillStyleBase is GradientFill{
 		}
 	}
 
+	local Function of Color is lerpColor(Color is ca, Color is cb, Float is f){
+		return Color(
+			r: ((ca:red() as Float) + ((cb:red() - ca:red()) as Float) * f + 0.5) as Int,
+			g: ((ca:green() as Float) + ((cb:green() - ca:green()) as Float) * f + 0.5) as Int,
+			b: ((ca:blue() as Float) + ((cb:blue() - ca:blue()) as Float) * f + 0.5) as Int,
+			a: ((ca:alpha() as Float) + ((cb:alpha() - ca:alpha()) as Float) * f + 0.5) as Int
+		);
+	}
+
 	local Function of Color is evalSortedStops(Array of GradientStop is sorted, Float is t){
 		local Int is n: sorted:length();
-		if { t <= sorted:get(index: 0):offset } then { return sorted:get(index: 0):color; }
-		if { t >= sorted:get(index: n - 1):offset } then { return sorted:get(index: n - 1):color; }
+		local GradientStop is first: sorted:get(index: 0);
+		local GradientStop is last: sorted:get(index: n - 1);
+		if { kind == GradientKind:CONICAL && n >= 2 && (first:offset > 0.0001 || last:offset < 0.9999) } then {
+			local Float is gap: (1.0 - last:offset) + first:offset;
+			if { t < first:offset && gap > 0.00001 } then {
+				local Float is f: ((1.0 - last:offset) + t) / gap;
+				return lerpColor(ca: last:color, cb: first:color, f: f);
+			}
+			if { t > last:offset && gap > 0.00001 } then {
+				local Float is f: (t - last:offset) / gap;
+				return lerpColor(ca: last:color, cb: first:color, f: f);
+			}
+		}
+		if { t <= first:offset } then { return first:color; }
+		if { t >= last:offset } then { return last:color; }
 		local Int is i: 0;
 		while { i + 1 < n } {
 			local GradientStop is a: sorted:get(index: i);
@@ -113,18 +141,11 @@ Class of FillStyle, FillStyleBase is GradientFill{
 				local Float is span: b:offset - a:offset;
 				if { span <= 0.00001 } then { return b:color; }
 				local Float is f: (t - a:offset) / span;
-				local Color is ca: a:color;
-				local Color is cb: b:color;
-				return Color(
-					r: ((ca:red() as Float) + ((cb:red() - ca:red()) as Float) * f + 0.5) as Int,
-					g: ((ca:green() as Float) + ((cb:green() - ca:green()) as Float) * f + 0.5) as Int,
-					b: ((ca:blue() as Float) + ((cb:blue() - ca:blue()) as Float) * f + 0.5) as Int,
-					a: ((ca:alpha() as Float) + ((cb:alpha() - ca:alpha()) as Float) * f + 0.5) as Int
-				);
+				return lerpColor(ca: a:color, cb: b:color, f: f);
 			}
 			i: i + 1;
 		}
-		return sorted:get(index: n - 1):color;
+		return last:color;
 	}
 
 	replace Function of FillMode is fillMode(){
@@ -136,7 +157,7 @@ Class of FillStyle, FillStyleBase is GradientFill{
 	replace Function of Boolean is isScreenSpace(){ return false; }
 
 	replace Function of String is cacheKey(){
-		return "grad_{{kind}}_{{stops:length()}}_{{x1}}_{{y1}}_{{x2}}_{{y2}}_{{cx}}_{{cy}}_{{r}}_{{angleDeg}}";
+		return "grad_{{kind}}_{{stops:length()}}_{{x1}}_{{y1}}_{{x2}}_{{y2}}_{{cx}}_{{cy}}_{{rx}}_{{ry}}_{{angleDeg}}";
 	}
 
 	replace Function of Color is baseColorA(){
@@ -167,19 +188,26 @@ Class of FillStyle, FillStyleBase is GradientFill{
 			return ((u - x1) * dx + (v - y1) * dy) / lenSq;
 		}
 		if { kind == GradientKind:RADIAL } then {
-			local Float is dfx: fx - cx;
-			local Float is dfy: fy - cy;
-			if { dfx * dfx + dfy * dfy <= 0.000001 } then {
-				local Float is dx: u - cx;
-				local Float is dy: v - cy;
-				return Math:sqrt(value: dx * dx + dy * dy) / r;
+			local Float is rad: angleDeg * 3.141592653589793 / 180.0;
+			local Float is cosA: Math:cos(value: rad);
+			local Float is sinA: Math:sin(value: rad);
+			local Float is du: u - cx;
+			local Float is dv: v - cy;
+			local Float is nu: (du * cosA + dv * sinA) / rx;
+			local Float is nv: (-du * sinA + dv * cosA) / ry;
+			local Float is dfx0: fx - cx;
+			local Float is dfy0: fy - cy;
+			if { dfx0 * dfx0 + dfy0 * dfy0 <= 0.000001 } then {
+				return Math:sqrt(value: nu * nu + nv * nv);
 			}
-			local Float is pdx: u - fx;
-			local Float is pdy: v - fy;
+			local Float is nfx: (dfx0 * cosA + dfy0 * sinA) / rx;
+			local Float is nfy: (-dfx0 * sinA + dfy0 * cosA) / ry;
+			local Float is pdx: nu - nfx;
+			local Float is pdy: nv - nfy;
 			local Float is a: pdx * pdx + pdy * pdy;
 			if { a <= 0.000001 } then { return 0.0; }
-			local Float is b: 2.0 * (pdx * dfx + pdy * dfy);
-			local Float is c: (dfx * dfx + dfy * dfy) - r * r;
+			local Float is b: 2.0 * (pdx * nfx + pdy * nfy);
+			local Float is c: (nfx * nfx + nfy * nfy) - 1.0;
 			local Float is disc: b * b - 4.0 * a * c;
 			if { disc < 0.0 } then { return 1.0; }
 			local Float is s: (-b + Math:sqrt(value: disc)) / (2.0 * a);
@@ -230,7 +258,7 @@ Class of FillStyle, FillStyleBase is GradientFill{
 		return GradientFill(
 			kind: kind, spread: spread, stops: stops,
 			x1: x1, y1: y1, x2: x2, y2: y2,
-			cx: cx, cy: cy, r: r, fx: fx, fy: fy,
+			cx: cx, cy: cy, r: r, rx: rx, ry: ry, fx: fx, fy: fy,
 			angleDeg: angleDeg, smooth: smooth,
 			brightness: brightness, tintShiftDeg: tintShiftDeg, saturationShift: saturationShift
 		) as FillStyle;

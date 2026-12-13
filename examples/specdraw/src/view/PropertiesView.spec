@@ -8,10 +8,10 @@ Class is PropertiesView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, IntEmitter]],
-		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
-		['base', 'stitch', [DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
+		['base', 'suit', 'layout', [Column, Grid, Node, Padding, Row]],
+		['base', 'stitch', [Button, Checkbox, DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
 		['specdraw', 'util', SpecDrawStrings],
-		['specdraw', 'view', ColorSwatchNode],
+		['specdraw', 'view', [ColorSwatchNode, GradientStopBar, GradientStopTable]],
 		['specdraw', 'coordinator', 'interfaces', IPropertiesCoordinator]
 	];
 
@@ -30,9 +30,11 @@ Class is PropertiesView{
 								visible: coord:isPageVisible(),
 								children: Array([
 									Label(text: SpecDrawStrings:PROP_PAGE_HEADER, bold: true),
-									Row(
-										gapPt: 6.0,
-										flexFlags: Array([false, true]),
+									Grid(
+										columns: 2,
+										colGapPt: 8.0,
+										rowGapPt: 6.0,
+										fitColumns: true,
 										children: Array([
 											Label(text: SpecDrawStrings:PROP_WIDTH),
 											NumberInput(
@@ -43,13 +45,7 @@ Class is PropertiesView{
 												decimals: 0,
 												minWidthPt: 90.0,
 												onChange: coord:setPageWidth
-											)
-										])
-									),
-									Row(
-										gapPt: 6.0,
-										flexFlags: Array([false, true]),
-										children: Array([
+											),
 											Label(text: SpecDrawStrings:PROP_HEIGHT),
 											NumberInput(
 												value: coord:pageHeight(),
@@ -59,29 +55,45 @@ Class is PropertiesView{
 												decimals: 0,
 												minWidthPt: 90.0,
 												onChange: coord:setPageHeight
-											)
-										])
-									),
-									Row(
-										gapPt: 6.0,
-										flexFlags: Array([false, true]),
-										children: Array([
+											),
 											Label(text: SpecDrawStrings:PROP_UNITS),
 											SelectDropdown(
 												options: Array([SpecDrawStrings:UNIT_PIXELS, SpecDrawStrings:UNIT_POINTS]),
 												selectedIndex: coord:pageUnitIndex(),
 												compact: true,
 												onSelect: coord:setPageUnitIndex
+											),
+											Label(text: SpecDrawStrings:PROP_BACKGROUND),
+											buildColorDropTarget(
+												color: coord:pageBackgroundColor(),
+												onDrop: coord:dropPageBackgroundColor,
+												armed: coord:isSwatchTargetArmed(targetId: 'page_bg'),
+												onArm: local Function(){ coord:armSwatchTarget(targetId: 'page_bg'); },
+												tooltip: 'Drop a palette swatch or click then pick a swatch to set page background'
+											),
+											Label(text: SpecDrawStrings:PROP_GRID_SPACING),
+											NumberInput(
+												value: coord:pageGridSpacing(),
+												minVal: 4.0,
+												maxVal: 256.0,
+												step: 5.0,
+												decimals: 0,
+												minWidthPt: 90.0,
+												onChange: coord:setPageGridSpacing
 											)
 										])
 									),
-									buildColorDropRow(
-										label: SpecDrawStrings:PROP_BACKGROUND,
-										color: coord:pageBackgroundColor(),
-										onDrop: coord:dropPageBackgroundColor,
-										armed: coord:isSwatchTargetArmed(targetId: 'page_bg'),
-										onArm: local Function(){ coord:armSwatchTarget(targetId: 'page_bg'); },
-										tooltip: 'Drop a palette swatch or click then pick a swatch to set page background'
+									Checkbox(
+										label: SpecDrawStrings:PROP_GRID_SHOW,
+										checked: coord:pageGridEnabled(),
+										onChange: coord:setPageGridEnabled,
+										tooltip: 'Show grid on the document canvas'
+									),
+									Checkbox(
+										label: SpecDrawStrings:PROP_GRID_SNAP,
+										checked: coord:pageSnapToGrid(),
+										onChange: coord:setPageSnapToGrid,
+										tooltip: 'Snap drawing, moving, and nodes to the grid'
 									)
 								])
 							),
@@ -90,9 +102,11 @@ Class is PropertiesView{
 								visible: coord:isShapeVisible(),
 								children: Array([
 									Label(text: SpecDrawStrings:PROP_SHAPE_HEADER, bold: true),
-									Row(
-										gapPt: 6.0,
-										flexFlags: Array([false, true]),
+									Grid(
+										columns: 2,
+										colGapPt: 8.0,
+										rowGapPt: 6.0,
+										fitColumns: true,
 										children: Array([
 											Label(text: SpecDrawStrings:PROP_BORDER_WIDTH),
 											NumberInput(
@@ -103,23 +117,16 @@ Class is PropertiesView{
 												decimals: 0,
 												minWidthPt: 90.0,
 												onChange: coord:setShapeBorderWidth
-											)
-										])
-									),
-									buildColorDropRow(
-										label: SpecDrawStrings:PROP_BORDER_COLOR,
-										color: coord:shapeBorderColor(),
-										onDrop: coord:dropShapeBorderColor,
-										armed: coord:isSwatchTargetArmed(targetId: 'border'),
-										onArm: local Function(){ coord:armSwatchTarget(targetId: 'border'); },
-										tooltip: 'Drop a palette swatch or click then pick a swatch to set border color'
-									),
-									Row(
-										gapPt: 6.0,
-										visible: coord:isRectCornerVisible(),
-										flexFlags: Array([false, true]),
-										children: Array([
-											Label(text: SpecDrawStrings:PROP_CORNER_RADIUS),
+											),
+											Label(text: SpecDrawStrings:PROP_BORDER_COLOR),
+											buildColorDropTarget(
+												color: coord:shapeBorderColor(),
+												onDrop: coord:dropShapeBorderColor,
+												armed: coord:isSwatchTargetArmed(targetId: 'border'),
+												onArm: local Function(){ coord:armSwatchTarget(targetId: 'border'); },
+												tooltip: 'Drop a palette swatch or click then pick a swatch to set border color'
+											),
+											Label(text: SpecDrawStrings:PROP_CORNER_RADIUS, visible: coord:isRectCornerVisible()),
 											NumberInput(
 												value: coord:shapeCornerRadius(),
 												minVal: 0.0,
@@ -127,14 +134,9 @@ Class is PropertiesView{
 												step: 2.0,
 												decimals: 0,
 												minWidthPt: 90.0,
+												visible: coord:isRectCornerVisible(),
 												onChange: coord:setShapeCornerRadius
-											)
-										])
-									),
-									Row(
-										gapPt: 6.0,
-										flexFlags: Array([false, true]),
-										children: Array([
+											),
 											Label(text: SpecDrawStrings:PROP_FILL_MODE),
 											SelectDropdown(
 												options: Array([
@@ -146,40 +148,29 @@ Class is PropertiesView{
 												selectedIndex: coord:shapeFillKindIndex(),
 												compact: true,
 												onSelect: coord:setShapeFillKindIndex
+											),
+											Label(text: SpecDrawStrings:PROP_FILL_COLOR, visible: coord:isSolidFillVisible()),
+											buildColorDropTarget(
+												color: coord:shapeFillColor(),
+												onDrop: coord:dropShapeFillColor,
+												armed: coord:isSwatchTargetArmed(targetId: 'fill1'),
+												onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill1'); },
+												tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color',
+												visible: coord:isSolidFillVisible()
 											)
 										])
 									),
-									buildColorDropRow(
-										label: SpecDrawStrings:PROP_FILL_COLOR,
-										color: coord:shapeFillColor(),
-										onDrop: coord:dropShapeFillColor,
-										armed: coord:isSwatchTargetArmed(targetId: 'fill1'),
-										onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill1'); },
-										tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color'
-									),
-									buildColorDropRow(
-										label: SpecDrawStrings:PROP_FILL_COLOR2,
-										color: coord:shapeFillColor2(),
-										onDrop: coord:dropShapeFillColor2,
-										armed: coord:isSwatchTargetArmed(targetId: 'fill2'),
-										onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill2'); },
-										tooltip: 'Drop a palette swatch or click then pick a swatch to set gradient end color',
-										visible: coord:isGradientVisible()
-									),
-									Row(
+									Column(
 										gapPt: 6.0,
-										visible: coord:isLinearGradVisible(),
-										flexFlags: Array([false, true]),
+										visible: coord:isGradientVisible(),
 										children: Array([
-											Label(text: SpecDrawStrings:PROP_GRAD_ANGLE),
-											NumberInput(
-												value: coord:shapeGradAngle(),
-												minVal: -360.0,
-												maxVal: 360.0,
-												step: 15.0,
-												decimals: 0,
-												minWidthPt: 90.0,
-												onChange: coord:setShapeGradAngle
+											GradientStopBar(coord: coord),
+											GradientStopTable(coord: coord),
+											Button(
+												label: 'Add Stop',
+												compact: true,
+												tooltip: 'Add gradient stop',
+												onClick: local Function(){ coord:addGradStop(offset: -1.0); }
 											)
 										])
 									)
@@ -191,8 +182,7 @@ Class is PropertiesView{
 		);
 	}
 
-	local Function of Node is buildColorDropRow(
-		String is label,
+	local Function of Node is buildColorDropTarget(
 		IntEmitter is color,
 		Function(String) is onDrop,
 		BoolEmitter is armed,
@@ -200,32 +190,25 @@ Class is PropertiesView{
 		String is tooltip,
 		BoolEmitter is visible: (initial: true)
 	){
-		return Row(
-			gapPt: 8.0,
+		return Panel(
+			paddingPt: 0.0,
 			visible: visible,
-			flexFlags: Array([false, true]),
-			children: Array([
-				Label(text: label),
-				Panel(
-					paddingPt: 0.0,
-					child: DropTarget(
-						onDrop: onDrop,
-						tooltip: tooltip,
-						onClick: onArm,
-						armed: armed,
-						child: Padding(
-							all: 4.0,
-							child: Row(
-								gapPt: 6.0,
-								children: Array([
-									ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
-									Label(text: 'Drop or click', muted: true)
-								])
-							)
-						)
+			child: DropTarget(
+				onDrop: onDrop,
+				tooltip: tooltip,
+				onClick: onArm,
+				armed: armed,
+				child: Padding(
+					all: 4.0,
+					child: Row(
+						gapPt: 6.0,
+						children: Array([
+							ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
+							Label(text: 'Drop or click', muted: true)
+						])
 					)
 				)
-			])
+			)
 		);
 	}
 }

@@ -32,6 +32,8 @@ Class is DrawShape{
 	Float is gradCx: 0.5;
 	Float is gradCy: 0.5;
 	Float is gradR: 0.5;
+	Float is gradRx: 0.5;
+	Float is gradRy: 0.5;
 	Float is gradFx: 0.5;
 	Float is gradFy: 0.5;
 	Boolean is hasCustomGradCoords: false;
@@ -85,7 +87,7 @@ Class is DrawShape{
 			spread: gradSpread,
 			stops: useStops,
 			x1: lx1, y1: ly1, x2: lx2, y2: ly2,
-			cx: gradCx, cy: gradCy, r: gradR, fx: gradFx, fy: gradFy,
+			cx: gradCx, cy: gradCy, r: gradR, rx: effectiveGradRx(), ry: effectiveGradRy(), fx: gradFx, fy: gradFy,
 			angleDeg: gradAngleDeg
 		) as FillStyle;
 	}
@@ -98,6 +100,69 @@ Class is DrawShape{
 			b: argb & 255,
 			a: (argb >> 24) & 255
 		);
+	}
+
+	## Converts a `base:fabric:Color` into a packed ARGB `Int`.
+	held Function of Int is colorToArgb(Color is c){
+		return c:toArgb();
+	}
+
+	## Ensures [gradStops] has at least 2 stops, seeding from [fillColor] and [fillColor2] when empty.
+	Function is ensureGradStops(){
+		if { gradStops:length() >= 2 } then { return; }
+		gradStops:clear();
+		gradStops:add(item: GradientStop(offset: 0.0, color: DrawShape:argbToColor(argb: fillColor)));
+		gradStops:add(item: GradientStop(offset: 1.0, color: DrawShape:argbToColor(argb: fillColor2)));
+	}
+
+	## Keeps legacy [fillColor] and [fillColor2] synchronized with the first and last [gradStops].
+	Function is syncLegacyFillColorsFromStops(){
+		if { gradStops:length() >= 1 } then {
+			fillColor: DrawShape:colorToArgb(c: gradStops:get(index: 0):color);
+		}
+		if { gradStops:length() >= 2 } then {
+			fillColor2: DrawShape:colorToArgb(c: gradStops:get(index: gradStops:length() - 1):color);
+		}
+	}
+
+	## Effective normalized radial gradient horizontal radius (`> 0`).
+	Function of Float is effectiveGradRx(){
+		if { hasCustomGradCoords } then { return gradRx; }
+		return gradR;
+	}
+
+	## Effective normalized radial gradient vertical radius (`> 0`).
+	Function of Float is effectiveGradRy(){
+		if { hasCustomGradCoords } then { return gradRy; }
+		return gradR;
+	}
+
+	## Effective normalized linear gradient start X (`0..1`).
+	Function of Float is effectiveGradX1(){
+		if { hasCustomGradCoords } then { return gradX1; }
+		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+		return 0.5 - Math:cos(value: rad) * 0.5;
+	}
+
+	## Effective normalized linear gradient start Y (`0..1`).
+	Function of Float is effectiveGradY1(){
+		if { hasCustomGradCoords } then { return gradY1; }
+		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+		return 0.5 - Math:sin(value: rad) * 0.5;
+	}
+
+	## Effective normalized linear gradient end X (`0..1`).
+	Function of Float is effectiveGradX2(){
+		if { hasCustomGradCoords } then { return gradX2; }
+		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+		return 0.5 + Math:cos(value: rad) * 0.5;
+	}
+
+	## Effective normalized linear gradient end Y (`0..1`).
+	Function of Float is effectiveGradY2(){
+		if { hasCustomGradCoords } then { return gradY2; }
+		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+		return 0.5 + Math:sin(value: rad) * 0.5;
 	}
 
 	## Recomputes ([x], [y], [w], [h]) from [nodes] for `POLYGON` and `CURVE` shapes.
@@ -422,7 +487,7 @@ Class is DrawShape{
 		while { i < nodes:length() } {
 			local ShapeNode is nd: nodes:get(index: i);
 			copyNodes:add(item: ShapeNode(
-				x: nd:x, y: nd:y, cx1: nd:cx1, cy1: nd:cy1, cx2: nd:cx2, cy2: nd:cy2, smooth: nd:smooth
+				x: nd:x, y: nd:y, cx1: nd:cx1, cy1: nd:cy1, cx2: nd:cx2, cy2: nd:cy2, smooth: nd:smooth, mode: nd:mode
 			));
 			i: i + 1;
 		}
@@ -445,6 +510,7 @@ Class is DrawShape{
 			gradAngleDeg: gradAngleDeg,
 			gradX1: gradX1, gradY1: gradY1, gradX2: gradX2, gradY2: gradY2,
 			gradCx: gradCx, gradCy: gradCy, gradR: gradR,
+			gradRx: gradRx, gradRy: gradRy,
 			gradFx: gradFx, gradFy: gradFy,
 			hasCustomGradCoords: hasCustomGradCoords,
 			gradSpread: gradSpread,

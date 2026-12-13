@@ -14,6 +14,8 @@ Class is SuitAppState{
 	local |Boolean| is cursorDirty: true;
 	local |Int| is targetFps: 0;
 	local |Int| is targetCursor: 0;
+	local |Int| is overrideCursor: -1;
+	local |Boolean| is cursorVisibleFlag: true;
 	local |Int| is uiRenderUs: 0;
 	local |Int| is uiRenderGen: 0;
 
@@ -97,14 +99,39 @@ Class is SuitAppState{
 		}
 	}
 
-	## Returns the currently requested cursor shape.
+	## Returns the currently requested cursor shape (preferring [overrideCursor] when active).
 	Function of Int is getTargetCursor(){
+		local Int is ov: overrideCursor:get();
+		if { ov >= 0 } then { return ov; }
 		return targetCursor:get();
+	}
+
+	## Sets an override cursor ID (`>= 0`) that takes precedence over `Node:cursorAt` until cleared.
+	Function is setCursorOverride(Int is id){
+		overrideCursor:set(value: id);
+		cursorDirty:set(value: true);
+	}
+
+	## Clears the active cursor override, restoring `Node:cursorAt` hit-testing.
+	Function is clearCursorOverride(){
+		overrideCursor:set(value: -1);
+		cursorDirty:set(value: true);
 	}
 
 	## Atomically reads and clears the forced cursor-dirty flag.
 	Function of Boolean is consumeCursorDirty(){
 		return cursorDirty:cas(expected: true, desired: false);
+	}
+
+	## Sets OS/Suit cursor visibility and marks cursor state dirty.
+	Function is setCursorVisible(Boolean is visible){
+		cursorVisibleFlag:set(value: visible);
+		cursorDirty:set(value: true);
+	}
+
+	## Returns `true` when the cursor is visible.
+	Function of Boolean is isCursorVisible(){
+		return cursorVisibleFlag:get();
 	}
 
 	## Updates viewport dimensions and DPI scale if changed, marking UI dirty when updated.

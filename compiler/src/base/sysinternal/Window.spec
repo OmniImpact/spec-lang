@@ -77,6 +77,7 @@ Class is Window{
 	Function of Int is pal_window_next_char(Int is handle);
 	Function of Int is pal_window_mods(Int is handle);
 	Function of Int is pal_window_set_cursor(Int is handle, Int is kind);
+	Function of Int is pal_window_set_custom_cursor(Int is handle, Int is pixels_addr, Int is width, Int is height, Int is hot_x, Int is hot_y);
 	Function of Int is pal_window_set_min_size(Int is handle, Int is min_w, Int is min_h);
 	Function of Int is pal_window_set_app_id(Int is handle, Int is app_id_cstr);
 	Function of Int is pal_window_set_icon(Int is handle, Int is pixels_addr, Int is width, Int is height);
