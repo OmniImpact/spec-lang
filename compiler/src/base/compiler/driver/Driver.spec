@@ -33,6 +33,8 @@ Class is Driver{
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Uri()],
 		['base', 'core', SpecError],
+		['base', 'data', ToolchainConfig],
+		['base', 'sys', as Path()],
 		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
@@ -473,6 +475,10 @@ Class is Driver{
 		};
 		addRaw(raw: cli:getString(name: 'source-dir'));
 		addRaw(raw: cli:getString(name: 'source-dirs'));
+		if { !ToolchainConfig:hasStdlibDir(sourceDirs: sourceDirs) } then {
+			local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+			if { stdlibDir != '' } then { sourceDirs:add(item: stdlibDir); }
+		}
 	}
 
 	replace Function is init(){
