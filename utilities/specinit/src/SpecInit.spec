@@ -11,7 +11,7 @@ Class is SpecInit{
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
-		['base', 'tooling', 'init', [ProjectScaffolder, ScaffoldResult]]
+		['base', 'tooling', 'init', [InstallResult, ProjectScaffolder, ScaffoldResult, ToolchainInstaller]]
 	];
 
 	replace Function is init(Map of String is args){
@@ -31,6 +31,40 @@ Class is SpecInit{
 			Stderr:line(text: 'Error: Missing <project_path> argument.');
 			cli:printHelp();
 			Process:exit(status: 2);
+		}
+
+		if { targetPath == 'install' } then {
+			local String is prefix: cli:getString(name: 'prefix');
+			local InstallResult is ires: ToolchainInstaller():install(repoRoot: '.', prefix: prefix, writeConfig: prefix == '');
+			if { !ires:ok } then {
+				Stderr:line(text: "Error: {{ires:errorMessage}}");
+				Process:exit(status: 1);
+			}
+			local Cleo is ui: Cleo:toolUi(title: ' specinit ');
+			local CleoSection is iSec: ui:addToolSection(title: ' Toolchain Install ');
+			iSec:addLine(
+				text: "Installed {{ires:installedBins}} binary(ies) -> {{ires:binDir}}",
+				color: CleoColor:ansi(code: 252),
+				rightText: '✔ BIN'
+			);
+			iSec:addLine(
+				text: "Installed stdlib, specunit, compiler -> {{ires:shareDir}}",
+				color: CleoColor:ansi(code: 252),
+				rightText: '✔ SHARE'
+			);
+			iSec:addLine(
+				text: "Config -> {{ires:configPath}}",
+				color: CleoColor:ansi(code: 245),
+				rightText: '✔ CONFIG'
+			);
+			if { !ires:binInPath } then {
+				iSec:addLine(
+					text: "Add to PATH: export PATH=\"{{ires:binDir}}:\$PATH\"",
+					color: CleoColor:ansi(code: 221)
+				);
+			}
+			ui:render();
+			return;
 		}
 
 		local ScaffoldResult is res: ProjectScaffolder():scaffold(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);

@@ -114,5 +114,13 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:isTrue(fileExists(path: guiDir . '/tests/MainTest.spec'));
 		local String is guiTestRaw: fileReadResult(path: guiDir . '/tests/MainTest.spec'):unwrapOr(default: '');
 		Assert:isTrue(guiTestRaw:contains(needle: 'TestScope:SURFACE'));
+
+		local String is prefixDir: tmpDir . '/specinit_prefix_' . pid;
+		local Int is instCode: Process:execute(command: si, args: Array(['install', '--prefix', prefixDir]));
+		Assert:areEqualInt(0, instCode);
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/bin/spec{{Uri:exeSuffix()}}"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/stdlib/src/base/core/Any.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/specunit/src/SpecUnitTest.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/compiler/src/base/compiler/driver/Driver.spec"));
 	}
 }

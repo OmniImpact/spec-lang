@@ -2,7 +2,7 @@
   "name": "specinit",
   "version": "0.1.0",
   "description": "Project scaffolding and toolchain installer for Spec",
-  "usage": "specinit <project_path> [--app|--gui|--lib] [--force]\n       specinit install",
+  "usage": "specinit <project_path> [--app|--gui|--lib] [--force]\n       specinit install [--prefix <dir>]",
   "options": [
     {
       "long": "app",
@@ -18,6 +18,11 @@
       "long": "lib",
       "type": "bool",
       "description": "Scaffold a library project instead of an executable app"
+    },
+    {
+      "long": "prefix",
+      "type": "string",
+      "description": "Custom install prefix for 'specinit install'"
     },
     {
       "short": "f",
