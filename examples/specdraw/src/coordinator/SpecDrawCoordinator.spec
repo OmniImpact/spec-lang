@@ -17,7 +17,7 @@ is SpecDrawCoordinator{
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
-		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
+		['specdraw', 'util', [SpecDrawConsts, SpecDrawIcons, SpecDrawStrings]],
 		['specdraw', 'coordinator', [AboutCoordinator, FileDialogCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IDrawFileStore, IFileDialogCoordinator, ILayersCoordinator,
@@ -448,33 +448,56 @@ is SpecDrawCoordinator{
 	## ILayersCoordinator.
 	replace Function of IntEmitter is layersRevision(){ return layersRevEm; }
 
+	local Function of String is shapeIconSvg(ShapeKind is kind){
+		if { kind == ShapeKind:CIRCLE } then { return SpecDrawIcons:SHAPE_CIRCLE; }
+		if { kind == ShapeKind:POLYGON } then { return SpecDrawIcons:SHAPE_POLY; }
+		if { kind == ShapeKind:CURVE } then { return SpecDrawIcons:SHAPE_CURVE; }
+		return SpecDrawIcons:SHAPE_RECT;
+	}
+
+	local Function of TreeNode is buildLayerTreeNode(DrawLayer is layer){
+		local Array of TreeNode is childNodes: Array();
+		local Int is ci: layer:children:length() - 1;
+		while { ci >= 0 } {
+			childNodes:add(item: buildLayerTreeNode(layer: layer:children:get(index: ci)));
+			ci: ci - 1;
+		}
+		local Int is si: layer:shapes:length() - 1;
+		while { si >= 0 } {
+			local DrawShape is s: layer:shapes:get(index: si);
+			local String is kindName: shapeKindLabel(kind: s:kind);
+			childNodes:add(item: TreeNode(
+				id: "shape:{{s:id}}",
+				label: "{{kindName}} #{{s:id}}",
+				iconSvg: shapeIconSvg(kind: s:kind),
+				hasToggle: true,
+				toggled: s:visible
+			));
+			si: si - 1;
+		}
+		return TreeNode(
+			id: "layer:{{layer:id}}",
+			label: layer:name,
+			expandable: true,
+			expanded: layer:expanded,
+			loaded: true,
+			iconSvg: if({ layer:isGroup }, { SpecDrawIcons:GROUP }, { SpecDrawIcons:LAYER }),
+			hasToggle: true,
+			toggled: layer:visible,
+			canDropInto: layer:isGroup,
+			children: childNodes
+		);
+	}
+
 	replace Function of Array of TreeNode is layerTreeRoots(){
 		local Array of TreeNode is roots: Array();
 		if { !hasActiveDoc() } then { return roots; }
 		local DrawDoc is doc: currentDoc();
-		local Int is li: 0;
-		while { li < doc:layers:length() } {
-			local DrawLayer is layer: doc:layers:get(index: li);
-			local Array of TreeNode is shapeNodes: Array();
-			local Int is si: 0;
-			while { si < layer:shapes:length() } {
-				local DrawShape is s: layer:shapes:get(index: si);
-				local String is kindName: shapeKindLabel(kind: s:kind);
-				shapeNodes:add(item: TreeNode(
-					id: "shape:{{s:id}}",
-					label: "{{kindName}} #{{s:id}}"
-				));
-				si: si + 1;
-			}
-			roots:add(item: TreeNode(
-				id: "layer:{{li}}",
-				label: layer:name,
-				expandable: true,
-				expanded: true,
-				loaded: true,
-				children: shapeNodes
-			));
-			li: li + 1;
+		doc:ensureLayerIds();
+		local Int is li: doc:layers:length() - 1;
+		while { li >= 0 } {
+			roots:add(item: buildLayerTreeNode(layer: doc:layers:get(index: li)));
+			li: li - 1;
 		}
 		return roots;
 	}
@@ -483,48 +506,428 @@ is SpecDrawCoordinator{
 		if { !hasActiveDoc() } then { return ''; }
 		local Int is sid: primarySelectedId();
 		if { sid > 0 } then { return "shape:{{sid}}"; }
-		return "layer:{{currentDoc():activeLayerIndex}}";
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local DrawLayer is al: doc:findLayerById(layerId: doc:activeLayerId);
+		if { al:id > 0 } then { return "layer:{{al:id}}"; }
+		return "layer:{{doc:activeLayer():id}}";
+	}
+
+	local Function of Int is parseNodeNumId(String is id, String is prefix){
+		if { !id:startsWith(prefix: prefix) } then { return -1; }
+		local Int is p: prefix:byteLength();
+		local Int is end: id:byteLength();
+		if { p >= end } then { return -1; }
+		local Int is val: 0;
+		while { p < end } {
+			local Int is ch: id:codePointAt(byteIndex: p, default: -1);
+			if { ch < 48 || ch > 57 } then { return -1; }
+			val: val * 10 + (ch - 48);
+			p: p + 1;
+		}
+		return val;
+	}
+
+	local Function is insertShapeAt(Array of DrawShape is arr, Int is index, DrawShape is item){
+		local Int is idx: index;
+		if { idx < 0 } then { idx: 0; }
+		if { idx >= arr:length() } then {
+			arr:add(item: item);
+			return;
+		}
+		arr:add(item: arr:get(index: arr:length() - 1));
+		local Int is k: arr:length() - 2;
+		while { k > idx } {
+			arr:set(index: k, item: arr:get(index: k - 1));
+			k: k - 1;
+		}
+		arr:set(index: idx, item: item);
+	}
+
+	local Function is insertLayerAt(Array of DrawLayer is arr, Int is index, DrawLayer is item){
+		local Int is idx: index;
+		if { idx < 0 } then { idx: 0; }
+		if { idx >= arr:length() } then {
+			arr:add(item: item);
+			return;
+		}
+		arr:add(item: arr:get(index: arr:length() - 1));
+		local Int is k: arr:length() - 2;
+		while { k > idx } {
+			arr:set(index: k, item: arr:get(index: k - 1));
+			k: k - 1;
+		}
+		arr:set(index: idx, item: item);
 	}
 
 	replace Function is selectTreeNode(String is id){
 		if { !hasActiveDoc() } then { return; }
 		local DrawDoc is doc: currentDoc();
-		if { id:startsWith(prefix: 'shape:') } then {
-			local Int is li: 0;
-			while { li < doc:layers:length() } {
-				local DrawLayer is layer: doc:layers:get(index: li);
-				local Int is si: 0;
-				while { si < layer:shapes:length() } {
-					local DrawShape is s: layer:shapes:get(index: si);
-					if { "shape:{{s:id}}" == id } then {
-						doc:activeLayerIndex: li;
-						setSingleSelection(id: s:id);
-						pagePropSelected: false;
-						syncPropertiesEmitters();
-						bumpLayersRev();
-						bumpCanvasRev();
-						statusTextEm:emit(value: "Selected #{{s:id}}");
-						return;
-					}
-					si: si + 1;
-				}
-				li: li + 1;
+		doc:ensureLayerIds();
+		local Int is sid: parseNodeNumId(id: id, prefix: 'shape:');
+		if { sid > 0 } then {
+			local DrawShape is s: doc:findShapeById(shapeId: sid);
+			if { s:id > 0 } then {
+				setSingleSelection(id: s:id);
+				pagePropSelected: false;
+				syncPropertiesEmitters();
+				bumpCanvasRev();
+				statusTextEm:emit(value: "Selected #{{s:id}}");
 			}
 			return;
 		}
-		if { id:startsWith(prefix: 'layer:') } then {
-			local Int is i: 0;
-			while { i < doc:layers:length() } {
-				if { "layer:{{i}}" == id } then {
-					doc:activeLayerIndex: i;
-					clearSelection();
-					syncPropertiesEmitters();
-					bumpLayersRev();
-					bumpCanvasRev();
-					return;
+		local Int is lid: parseNodeNumId(id: id, prefix: 'layer:');
+		if { lid > 0 } then {
+			local DrawLayer is layer: doc:findLayerById(layerId: lid);
+			if { layer:id > 0 } then {
+				doc:activeLayerId: lid;
+				local Int is ri: 0;
+				while { ri < doc:layers:length() } {
+					if { doc:layers:get(index: ri):id == lid } then { doc:activeLayerIndex: ri; }
+					ri: ri + 1;
 				}
-				i: i + 1;
+				clearSelection();
+				syncPropertiesEmitters();
+				bumpCanvasRev();
 			}
+		}
+	}
+
+	replace Function is toggleTreeNodeExpanded(String is id, Boolean is expanded){
+		if { !hasActiveDoc() } then { return; }
+		local Int is lid: parseNodeNumId(id: id, prefix: 'layer:');
+		if { lid <= 0 } then { return; }
+		local DrawLayer is layer: currentDoc():findLayerById(layerId: lid);
+		if { layer:id > 0 } then {
+			layer:expanded: expanded;
+		}
+	}
+
+	replace Function is toggleNodeVisibility(String is id){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is sid: parseNodeNumId(id: id, prefix: 'shape:');
+		if { sid > 0 } then {
+			local DrawShape is s: doc:findShapeById(shapeId: sid);
+			if { s:id > 0 } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				s:visible: !s:visible;
+				doc:dirty: true;
+				syncDocumentEmitters();
+			}
+			return;
+		}
+		local Int is lid: parseNodeNumId(id: id, prefix: 'layer:');
+		if { lid > 0 } then {
+			local DrawLayer is layer: doc:findLayerById(layerId: lid);
+			if { layer:id > 0 } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				layer:visible: !layer:visible;
+				doc:dirty: true;
+				syncDocumentEmitters();
+			}
+		}
+	}
+
+	replace Function is addLayer(){
+		if { !hasActiveDoc() } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is lid: doc:nextLayerId;
+		doc:nextLayerId: doc:nextLayerId + 1;
+		local DrawLayer is nl: (id: lid, name: "Layer {{lid}}", visible: true);
+		doc:layers:add(item: nl);
+		doc:activeLayerId: lid;
+		doc:activeLayerIndex: doc:layers:length() - 1;
+		doc:dirty: true;
+		clearSelection();
+		statusTextEm:emit(value: "Added {{nl:name}}");
+		syncDocumentEmitters();
+	}
+
+	replace Function is addLayerGroup(){
+		if { !hasActiveDoc() } then { return; }
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is lid: doc:nextLayerId;
+		doc:nextLayerId: doc:nextLayerId + 1;
+		local DrawLayer is grp: (id: lid, name: "Group {{lid}}", visible: true, isGroup: true, expanded: true);
+		doc:layers:add(item: grp);
+		doc:activeLayerId: lid;
+		doc:activeLayerIndex: doc:layers:length() - 1;
+		doc:dirty: true;
+		clearSelection();
+		statusTextEm:emit(value: "Added {{grp:name}}");
+		syncDocumentEmitters();
+	}
+
+	local Function of DrawLayer is cloneLayerSubtree(DrawLayer is src, DrawDoc is doc){
+		local Int is lid: doc:nextLayerId;
+		doc:nextLayerId: doc:nextLayerId + 1;
+		local DrawLayer is copy: (
+			id: lid, name: "{{src:name}} Copy", visible: src:visible, isGroup: src:isGroup, expanded: src:expanded
+		);
+		local Int is si: 0;
+		while { si < src:shapes:length() } {
+			local Int is nsid: doc:nextShapeId;
+			doc:nextShapeId: doc:nextShapeId + 1;
+			copy:shapes:add(item: src:shapes:get(index: si):cloneWithId(newId: nsid));
+			si: si + 1;
+		}
+		local Int is ci: 0;
+		while { ci < src:children:length() } {
+			copy:children:add(item: cloneLayerSubtree(src: src:children:get(index: ci), doc: doc));
+			ci: ci + 1;
+		}
+		return copy;
+	}
+
+	local Function of DrawLayer is findParentLayerOfShape(DrawDoc is doc, Int is shapeId){
+		local Array of DrawLayer is stack: Array();
+		local Int is i: 0;
+		while { i < doc:layers:length() } {
+			stack:add(item: doc:layers:get(index: i));
+			i: i + 1;
+		}
+		while { stack:length() > 0 } {
+			local DrawLayer is cur: stack:get(index: stack:length() - 1);
+			stack:removeAt(index: stack:length() - 1);
+			local Int is si: 0;
+			while { si < cur:shapes:length() } {
+				if { cur:shapes:get(index: si):id == shapeId } then { return cur; }
+				si: si + 1;
+			}
+			local Int is ci: 0;
+			while { ci < cur:children:length() } {
+				stack:add(item: cur:children:get(index: ci));
+				ci: ci + 1;
+			}
+		}
+		return DrawLayer();
+	}
+
+	local Function of Array of DrawLayer is findContainerForLayer(DrawDoc is doc, Int is layerId){
+		local Int is i: 0;
+		while { i < doc:layers:length() } {
+			if { doc:layers:get(index: i):id == layerId } then { return doc:layers; }
+			i: i + 1;
+		}
+		local Array of DrawLayer is stack: Array();
+		i: 0;
+		while { i < doc:layers:length() } {
+			stack:add(item: doc:layers:get(index: i));
+			i: i + 1;
+		}
+		while { stack:length() > 0 } {
+			local DrawLayer is cur: stack:get(index: stack:length() - 1);
+			stack:removeAt(index: stack:length() - 1);
+			local Int is ci: 0;
+			while { ci < cur:children:length() } {
+				local DrawLayer is ch: cur:children:get(index: ci);
+				if { ch:id == layerId } then { return cur:children; }
+				stack:add(item: ch);
+				ci: ci + 1;
+			}
+		}
+		return Array();
+	}
+
+	local Function of Int is indexOfLayerIn(Array of DrawLayer is list, Int is layerId){
+		local Int is i: 0;
+		while { i < list:length() } {
+			if { list:get(index: i):id == layerId } then { return i; }
+			i: i + 1;
+		}
+		return -1;
+	}
+
+	local Function of Int is indexOfShapeIn(Array of DrawShape is list, Int is shapeId){
+		local Int is i: 0;
+		while { i < list:length() } {
+			if { list:get(index: i):id == shapeId } then { return i; }
+			i: i + 1;
+		}
+		return -1;
+	}
+
+	replace Function is duplicateSelectedLayerItem(){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is sid: primarySelectedId();
+		if { sid > 0 } then {
+			local DrawLayer is parent: findParentLayerOfShape(doc: doc, shapeId: sid);
+			local Int is idx: indexOfShapeIn(list: parent:shapes, shapeId: sid);
+			if { parent:id > 0 && idx >= 0 } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				local Int is nsid: doc:nextShapeId;
+				doc:nextShapeId: doc:nextShapeId + 1;
+				local DrawShape is copy: parent:shapes:get(index: idx):cloneWithId(newId: nsid);
+				copy:moveBy(dx: 12, dy: 12);
+				insertShapeAt(arr: parent:shapes, index: idx + 1, item: copy);
+				setSingleSelection(id: nsid);
+				doc:dirty: true;
+				statusTextEm:emit(value: "Duplicated shape #{{sid}}");
+				syncDocumentEmitters();
+			}
+			return;
+		}
+		local Int is lid: doc:activeLayerId;
+		local Array of DrawLayer is cont: findContainerForLayer(doc: doc, layerId: lid);
+		local Int is lidx: indexOfLayerIn(list: cont, layerId: lid);
+		if { lidx >= 0 } then {
+			pushUndoSnapshot(snap: captureUndoSnapshot());
+			local DrawLayer is copyL: cloneLayerSubtree(src: cont:get(index: lidx), doc: doc);
+			insertLayerAt(arr: cont, index: lidx + 1, item: copyL);
+			doc:activeLayerId: copyL:id;
+			doc:dirty: true;
+			statusTextEm:emit(value: "Duplicated {{copyL:name}}");
+			syncDocumentEmitters();
+		}
+	}
+
+	local Function is moveSelectedItemStep(Int is dir){
+		if { !hasActiveDoc() } then { return; }
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is sid: primarySelectedId();
+		if { sid > 0 } then {
+			local DrawLayer is parent: findParentLayerOfShape(doc: doc, shapeId: sid);
+			local Int is idx: indexOfShapeIn(list: parent:shapes, shapeId: sid);
+			local Int is nextIdx: idx + dir;
+			if { idx >= 0 && nextIdx >= 0 && nextIdx < parent:shapes:length() } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				local DrawShape is item: parent:shapes:get(index: idx);
+				parent:shapes:removeAt(index: idx);
+				insertShapeAt(arr: parent:shapes, index: nextIdx, item: item);
+				doc:dirty: true;
+				syncDocumentEmitters();
+			}
+			return;
+		}
+		local Int is lid: doc:activeLayerId;
+		local Array of DrawLayer is cont: findContainerForLayer(doc: doc, layerId: lid);
+		local Int is lidx: indexOfLayerIn(list: cont, layerId: lid);
+		local Int is nextL: lidx + dir;
+		if { lidx >= 0 && nextL >= 0 && nextL < cont:length() } then {
+			pushUndoSnapshot(snap: captureUndoSnapshot());
+			local DrawLayer is itemL: cont:get(index: lidx);
+			cont:removeAt(index: lidx);
+			insertLayerAt(arr: cont, index: nextL, item: itemL);
+			doc:dirty: true;
+			syncDocumentEmitters();
+		}
+	}
+
+	replace Function is moveSelectedLayerItemUp(){ moveSelectedItemStep(dir: 1); }
+	replace Function is moveSelectedLayerItemDown(){ moveSelectedItemStep(dir: -1); }
+
+	replace Function is toggleSelectedVisibility(){
+		local String is id: selectedTreeNodeId();
+		if { id:length() > 0 } then { toggleNodeVisibility(id: id); }
+	}
+
+	replace Function is deleteSelectedLayerItem(){
+		if { !hasActiveDoc() } then { return; }
+		if { primarySelectedId() > 0 } then {
+			deleteSelected();
+			return;
+		}
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is lid: doc:activeLayerId;
+		local Array of DrawLayer is cont: findContainerForLayer(doc: doc, layerId: lid);
+		if { cont is doc:layers && doc:layers:length() <= 1 } then {
+			statusTextEm:emit(value: 'Cannot delete the last layer');
+			return;
+		}
+		local Int is lidx: indexOfLayerIn(list: cont, layerId: lid);
+		if { lidx >= 0 } then {
+			pushUndoSnapshot(snap: captureUndoSnapshot());
+			cont:removeAt(index: lidx);
+			if { doc:layers:length() > 0 } then {
+				doc:activeLayerIndex: 0;
+				doc:activeLayerId: doc:layers:get(index: 0):id;
+			}
+			doc:dirty: true;
+			clearSelection();
+			statusTextEm:emit(value: 'Deleted layer');
+			syncDocumentEmitters();
+		}
+	}
+
+	replace Function is reorderTreeNode(String is srcId, String is dstId, Int is zone){
+		if { !hasActiveDoc() || srcId == dstId } then { return; }
+		local DrawDoc is doc: currentDoc();
+		doc:ensureLayerIds();
+		local Int is srcSid: parseNodeNumId(id: srcId, prefix: 'shape:');
+		local Int is dstSid: parseNodeNumId(id: dstId, prefix: 'shape:');
+		local Int is srcLid: parseNodeNumId(id: srcId, prefix: 'layer:');
+		local Int is dstLid: parseNodeNumId(id: dstId, prefix: 'layer:');
+
+		# Reorder or reparent a shape
+		if { srcSid > 0 } then {
+			local DrawLayer is srcParent: findParentLayerOfShape(doc: doc, shapeId: srcSid);
+			local Int is sIdx: indexOfShapeIn(list: srcParent:shapes, shapeId: srcSid);
+			if { sIdx < 0 } then { return; }
+			local DrawShape is movingShape: srcParent:shapes:get(index: sIdx);
+			if { dstSid > 0 } then {
+				local DrawLayer is dstParent: findParentLayerOfShape(doc: doc, shapeId: dstSid);
+				local Int is dIdx: indexOfShapeIn(list: dstParent:shapes, shapeId: dstSid);
+				if { dIdx < 0 } then { return; }
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				srcParent:shapes:removeAt(index: sIdx);
+				local Int is newDIdx: indexOfShapeIn(list: dstParent:shapes, shapeId: dstSid);
+				local Int is insIdx: if({ zone < 0 }, { newDIdx + 1 }, { newDIdx });
+				insertShapeAt(arr: dstParent:shapes, index: insIdx, item: movingShape);
+				doc:dirty: true;
+				syncDocumentEmitters();
+				return;
+			}
+			if { dstLid > 0 } then {
+				local DrawLayer is dstLayer: doc:findLayerById(layerId: dstLid);
+				if { dstLayer:id > 0 && !dstLayer:isGroup } then {
+					pushUndoSnapshot(snap: captureUndoSnapshot());
+					srcParent:shapes:removeAt(index: sIdx);
+					dstLayer:shapes:add(item: movingShape);
+					doc:dirty: true;
+					syncDocumentEmitters();
+				}
+			}
+			return;
+		}
+
+		# Reorder or reparent a layer/group
+		if { srcLid > 0 && dstLid > 0 } then {
+			local DrawLayer is srcLayer: doc:findLayerById(layerId: srcLid);
+			local DrawLayer is dstLayer: doc:findLayerById(layerId: dstLid);
+			if { srcLayer:id <= 0 || dstLayer:id <= 0 } then { return; }
+			if { srcLayer:findLayerById(layerId: dstLid):id > 0 } then { return; }
+			local Array of DrawLayer is srcCont: findContainerForLayer(doc: doc, layerId: srcLid);
+			local Int is sIdx: indexOfLayerIn(list: srcCont, layerId: srcLid);
+			if { sIdx < 0 } then { return; }
+			if { zone == 0 && dstLayer:isGroup } then {
+				pushUndoSnapshot(snap: captureUndoSnapshot());
+				srcCont:removeAt(index: sIdx);
+				dstLayer:children:add(item: srcLayer);
+				dstLayer:expanded: true;
+				doc:dirty: true;
+				syncDocumentEmitters();
+				return;
+			}
+			local Array of DrawLayer is dstCont: findContainerForLayer(doc: doc, layerId: dstLid);
+			local Int is dIdx: indexOfLayerIn(list: dstCont, layerId: dstLid);
+			if { dIdx < 0 } then { return; }
+			pushUndoSnapshot(snap: captureUndoSnapshot());
+			srcCont:removeAt(index: sIdx);
+			local Int is newDIdx: indexOfLayerIn(list: dstCont, layerId: dstLid);
+			local Int is insIdx: if({ zone < 0 }, { newDIdx + 1 }, { newDIdx });
+			insertLayerAt(arr: dstCont, index: insIdx, item: srcLayer);
+			doc:dirty: true;
+			syncDocumentEmitters();
 		}
 	}
 
@@ -895,10 +1298,9 @@ is SpecDrawCoordinator{
 				}
 			}
 		}
-		# Otherwise hit-test topmost shape in active layer
-		local Int is hitIdx: doc:activeLayer():hitTestTopShape(px: docX, py: docY);
-		if { hitIdx >= 0 } then {
-			local DrawShape is hit: doc:activeLayer():shapes:get(index: hitIdx);
+		# Otherwise hit-test topmost visible shape across visible layers/groups
+		local DrawShape is hit: doc:hitTestTopVisibleShape(px: docX, py: docY);
+		if { hit:id > 0 } then {
 			if { shift } then {
 				toggleSelection(id: hit:id);
 				pagePropSelected: false;
@@ -1364,27 +1766,27 @@ is SpecDrawCoordinator{
 		local MenuEntry is fileMenu: (
 			label: SpecDrawStrings:MENU_FILE,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_NEW, shortcut: 'Ctrl+N', onSelect: newDrawing),
-				MenuEntry(label: SpecDrawStrings:ITEM_OPEN, shortcut: 'Ctrl+O', onSelect: requestOpen),
-				MenuEntry(label: SpecDrawStrings:ITEM_WELCOME, onSelect: openWelcome),
+				MenuEntry(label: SpecDrawStrings:ITEM_NEW, shortcut: 'Ctrl+N', iconSvg: SpecDrawIcons:FILE_NEW, onSelect: newDrawing),
+				MenuEntry(label: SpecDrawStrings:ITEM_OPEN, shortcut: 'Ctrl+O', iconSvg: SpecDrawIcons:FILE_OPEN, onSelect: requestOpen),
+				MenuEntry(label: SpecDrawStrings:ITEM_WELCOME, iconSvg: SpecDrawIcons:WELCOME, onSelect: openWelcome),
 				MenuEntry(isSeparator: true),
-				MenuEntry(label: SpecDrawStrings:ITEM_SAVE, shortcut: 'Ctrl+S', onSelect: saveDrawing),
-				MenuEntry(label: SpecDrawStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', onSelect: requestSaveAs),
-				MenuEntry(label: SpecDrawStrings:ITEM_EXPORT_SVG, onSelect: requestExportSvg),
-				MenuEntry(label: SpecDrawStrings:ITEM_CLOSE_TAB, shortcut: 'Ctrl+W', onSelect: closeActiveTab),
+				MenuEntry(label: SpecDrawStrings:ITEM_SAVE, shortcut: 'Ctrl+S', iconSvg: SpecDrawIcons:FILE_SAVE, onSelect: saveDrawing),
+				MenuEntry(label: SpecDrawStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', iconSvg: SpecDrawIcons:FILE_SAVE, onSelect: requestSaveAs),
+				MenuEntry(label: SpecDrawStrings:ITEM_EXPORT_SVG, iconSvg: SpecDrawIcons:FILE_EXPORT, onSelect: requestExportSvg),
+				MenuEntry(label: SpecDrawStrings:ITEM_CLOSE_TAB, shortcut: 'Ctrl+W', iconSvg: SpecDrawIcons:CLOSE_TAB, onSelect: closeActiveTab),
 				MenuEntry(isSeparator: true),
-				MenuEntry(label: SpecDrawStrings:ITEM_QUIT, shortcut: 'Ctrl+Q', onSelect: requestQuit)
+				MenuEntry(label: SpecDrawStrings:ITEM_QUIT, shortcut: 'Ctrl+Q', iconSvg: SpecDrawIcons:QUIT, onSelect: requestQuit)
 			])
 		);
 		local MenuEntry is editMenu: (
 			label: SpecDrawStrings:MENU_EDIT,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', onSelect: undo),
-				MenuEntry(label: SpecDrawStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', onSelect: redo),
+				MenuEntry(label: SpecDrawStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', iconSvg: SpecDrawIcons:UNDO, onSelect: undo),
+				MenuEntry(label: SpecDrawStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', iconSvg: SpecDrawIcons:REDO, onSelect: redo),
 				MenuEntry(isSeparator: true),
-				MenuEntry(label: SpecDrawStrings:ITEM_CUT, shortcut: 'Ctrl+X', onSelect: placeholderCut),
-				MenuEntry(label: SpecDrawStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: placeholderCopy),
-				MenuEntry(label: SpecDrawStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: placeholderPaste)
+				MenuEntry(label: SpecDrawStrings:ITEM_CUT, shortcut: 'Ctrl+X', iconSvg: SpecDrawIcons:CUT, onSelect: placeholderCut),
+				MenuEntry(label: SpecDrawStrings:ITEM_COPY, shortcut: 'Ctrl+C', iconSvg: SpecDrawIcons:COPY, onSelect: placeholderCopy),
+				MenuEntry(label: SpecDrawStrings:ITEM_PASTE, shortcut: 'Ctrl+V', iconSvg: SpecDrawIcons:PASTE, onSelect: placeholderPaste)
 			])
 		);
 		local MenuEntry is viewMenu: (
@@ -1392,6 +1794,7 @@ is SpecDrawCoordinator{
 			children: Array([
 				MenuEntry(
 					label: SpecDrawStrings:ITEM_THEME,
+					iconSvg: SpecDrawIcons:THEME,
 					children: Array([
 						MenuEntry(
 							label: SpecDrawStrings:ITEM_THEME_LIGHT,
@@ -1409,6 +1812,7 @@ is SpecDrawCoordinator{
 				),
 				MenuEntry(
 					label: SpecDrawStrings:ITEM_QUALITY,
+					iconSvg: SpecDrawIcons:QUALITY,
 					children: Array([
 						MenuEntry(
 							label: SpecDrawStrings:ITEM_QUALITY_LOW,
@@ -1435,13 +1839,13 @@ is SpecDrawCoordinator{
 		local MenuEntry is docMenu: (
 			label: SpecDrawStrings:MENU_DOCUMENT,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_PAGE, onSelect: openPageProperties)
+				MenuEntry(label: SpecDrawStrings:ITEM_PAGE, iconSvg: SpecDrawIcons:PAGE, onSelect: openPageProperties)
 			])
 		);
 		local MenuEntry is helpMenu: (
 			label: SpecDrawStrings:MENU_HELP,
 			children: Array([
-				MenuEntry(label: SpecDrawStrings:ITEM_ABOUT, onSelect: aboutDlg:open)
+				MenuEntry(label: SpecDrawStrings:ITEM_ABOUT, iconSvg: SpecDrawIcons:ABOUT, onSelect: aboutDlg:open)
 			])
 		);
 		return Array([fileMenu, editMenu, viewMenu, docMenu, helpMenu]);

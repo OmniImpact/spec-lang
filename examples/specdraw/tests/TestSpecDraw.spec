@@ -368,15 +368,15 @@ Class of SpecUnitTest is TestSpecDraw{
 		local Int is s1: doc:addShape(kind: ShapeKind:RECTANGLE, x: 10, y: 10, w: 40, h: 30);
 		local Int is s2: doc:addShape(kind: ShapeKind:CIRCLE, x: 70, y: 20, w: 30, h: 30);
 
-		# Layers tree reflects layers and shapes
+		# Layers tree reflects layers and shapes in top-to-bottom z-order
 		local Array of TreeNode is roots: coord:layers():layerTreeRoots();
 		Assert:areEqualInt(1, roots:length());
 		local TreeNode is layerNode: roots:get(index: 0);
 		Assert:areEqualInt(2, layerNode:children:length());
-		Assert:areEqualString("shape:{{s1}}", layerNode:children:get(index: 0):id);
-		Assert:areEqualString("Rectangle #{{s1}}", layerNode:children:get(index: 0):label);
-		Assert:areEqualString("shape:{{s2}}", layerNode:children:get(index: 1):id);
-		Assert:areEqualString("Circle #{{s2}}", layerNode:children:get(index: 1):label);
+		Assert:areEqualString("shape:{{s2}}", layerNode:children:get(index: 0):id);
+		Assert:areEqualString("Circle #{{s2}}", layerNode:children:get(index: 0):label);
+		Assert:areEqualString("shape:{{s1}}", layerNode:children:get(index: 1):id);
+		Assert:areEqualString("Rectangle #{{s1}}", layerNode:children:get(index: 1):label);
 
 		# Selecting a shape in the tree selects it on canvas and shows Shape properties
 		coord:layers():selectTreeNode(id: "shape:{{s2}}");
@@ -606,5 +606,56 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualInt(4, rotated:nodes:length());
 		coord:canvas():undo();
 		Assert:areEqualInt(0, coord:canvas():currentDoc():findShapeById(shapeId: r1):nodes:length());
+	}
+
+	Function is testLayersGroupsReorderAndVisibility(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is s1: doc:addShape(kind: ShapeKind:RECTANGLE, x: 20, y: 20, w: 40, h: 40);
+
+		# Add a layer and a group
+		coord:layers():addLayer();
+		coord:layers():addLayerGroup();
+		local Array of TreeNode is roots: coord:layers():layerTreeRoots();
+		Assert:areEqualInt(3, roots:length());
+		Assert:isTrue(roots:get(index: 0):canDropInto);
+
+		# Collapse the group and verify expanded=false is preserved across rebuilds
+		local String is grpId: roots:get(index: 0):id;
+		coord:layers():toggleTreeNodeExpanded(id: grpId, expanded: false);
+		local Array of TreeNode is roots2: coord:layers():layerTreeRoots();
+		Assert:isFalse(roots2:get(index: 0):expanded);
+
+		# Drag-reparent Layer 1 into the Group (zone == 0)
+		local String is l1Id: roots2:get(index: 2):id;
+		coord:layers():reorderTreeNode(srcId: l1Id, dstId: grpId, zone: 0);
+		local Array of TreeNode is roots3: coord:layers():layerTreeRoots();
+		Assert:areEqualInt(2, roots3:length());
+		Assert:areEqualInt(1, roots3:get(index: 0):children:length());
+
+		# Toggle group visibility off -> shape s1 is hidden from hit-test and visible collection
+		coord:layers():toggleNodeVisibility(id: grpId);
+		local Array of DrawShape is visOff: Array();
+		coord:canvas():currentDoc():collectVisibleShapes(out: visOff);
+		Assert:areEqualInt(0, visOff:length());
+		Assert:areEqualInt(0, coord:canvas():currentDoc():hitTestTopVisibleShape(px: 30, py: 30):id);
+
+		# Toggle group visibility back on -> shape s1 is visible again
+		coord:layers():toggleNodeVisibility(id: grpId);
+		local Array of DrawShape is visOn: Array();
+		coord:canvas():currentDoc():collectVisibleShapes(out: visOn);
+		Assert:areEqualInt(1, visOn:length());
+		Assert:areEqualInt(s1, coord:canvas():currentDoc():hitTestTopVisibleShape(px: 30, py: 30):id);
+
+		# JSON roundtrip preserves group hierarchy and visibility
+		local String is encoded: DrawJsonCodec():encodeDoc(doc: coord:canvas():currentDoc());
+		local DrawDoc is decoded: DrawJsonCodec():decodeDoc(jsonText: encoded);
+		local Array of DrawShape is decVis: Array();
+		decoded:collectVisibleShapes(out: decVis);
+		Assert:areEqualInt(1, decVis:length());
+		Assert:isTrue(decoded:layers:get(index: 1):isGroup);
+		Assert:areEqualInt(1, decoded:layers:get(index: 1):children:length());
 	}
 }

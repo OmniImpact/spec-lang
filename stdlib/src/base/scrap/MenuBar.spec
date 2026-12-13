@@ -8,6 +8,7 @@ Class of Node, ISuitMenuBar is MenuBar{
 		['base', 'struct', Array],
 		['base', 'suit', [AccessibleRole, ISuitMenuBar, SuitWindow, InputEvent, KeyCode]],
 		['base', 'fabric', [AnimState, Color, DrawContext]],
+		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints, Axis, Align, Flex]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind, ParsedEvent]]
@@ -789,6 +790,7 @@ Class of Node, ISuitMenuBar is MenuBar{
 					local EffectConfig is fx: if({ i == activeIdx }, { activeTheme:effects:active }, { activeTheme:effects:hover });
 					activeTheme:button:render(ctx: ctx, x: rect:x + pad, y: curY, w: rect:width - (pad * 2), h: rh, scaleFactor: sf, effect: fx);
 				}
+				local Int is itemCol: if({ it:enabled }, { fg }, { muted });
 				local Int is ix: rect:x + pad + 5;
 				local Int is iy: curY + ((rh - indSz) / 2);
 				if { it:kind == MenuEntryKind:TOGGLE } then {
@@ -799,10 +801,14 @@ Class of Node, ISuitMenuBar is MenuBar{
 					} else {
 						if { it:checked } then {
 							paintRadioIndicator(ctx: ctx, x: ix, y: iy, sz: indSz, selected: true, enabled: it:enabled, sf: sf);
+						} else if { it:iconSvg:length() > 0 } then {
+							SvgRenderer:shared:draw(
+								ctx: ctx, svgSrc: it:iconSvg, x: ix, y: iy,
+								widthPx: indSz, heightPx: indSz, tintColor: itemCol, useTint: true
+							);
 						}
 					}
 				}
-				local Int is itemCol: if({ it:enabled }, { fg }, { muted });
 				local Int is subReserve: if({ it:hasChildren() }, { DrawContext:measureWidth(text: '...', pixelHeight: ph) + 6 }, { 0 });
 				drawLabelWithShortcut(
 					ctx: ctx,

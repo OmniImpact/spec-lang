@@ -248,20 +248,38 @@ Class is Color{
 		return -1;
 	}
 
+	## Computes/returns a byte (`Int`) from two hex chars in [s] at [idx], or -1 if invalid.
+	held Function of Int is hexByteAt(String is s, Int is idx){
+		local Int is hi: Color:hexVal(b: s:byteAt(index: idx));
+		local Int is lo: Color:hexVal(b: s:byteAt(index: idx + 1));
+		Conditional:if(check: { hi < 0 || lo < 0 }, then: { return -1; });
+		return (hi << 4) | lo;
+	}
+
 	## Computes/returns from hex (`Color`) from [hex], [fallback].
 	held Function of Color is fromHex(String is hex, Color is fallback){
 		local String is t: hex:trim();
 		Conditional:if(check: { t:length() > 0 && t:byteAt(index: 0) == 35 }, then: {
 			t: t:substring(start: 1, end: t:length());
 		});
-		Conditional:if(check: { t:length() != 6 }, then: { return fallback; });
-		local Int is r1: Color:hexVal(b: t:byteAt(index: 0));
-		local Int is r2: Color:hexVal(b: t:byteAt(index: 1));
-		local Int is g1: Color:hexVal(b: t:byteAt(index: 2));
-		local Int is g2: Color:hexVal(b: t:byteAt(index: 3));
-		local Int is b1: Color:hexVal(b: t:byteAt(index: 4));
-		local Int is b2: Color:hexVal(b: t:byteAt(index: 5));
-		Conditional:if(check: { r1 < 0 || r2 < 0 || g1 < 0 || g2 < 0 || b1 < 0 || b2 < 0 }, then: { return fallback; });
-		return Color(r: (r1 << 4) | r2, g: (g1 << 4) | g2, b: (b1 << 4) | b2);
+		local Int is len: t:length();
+		Conditional:if(check: { len == 3 }, then: {
+			local Int is r: Color:hexVal(b: t:byteAt(index: 0));
+			local Int is g: Color:hexVal(b: t:byteAt(index: 1));
+			local Int is b: Color:hexVal(b: t:byteAt(index: 2));
+			Conditional:if(check: { r < 0 || g < 0 || b < 0 }, then: { return fallback; });
+			return Color(r: (r << 4) | r, g: (g << 4) | g, b: (b << 4) | b);
+		});
+		Conditional:if(check: { len != 6 && len != 8 }, then: { return fallback; });
+		local Int is r: Color:hexByteAt(s: t, idx: 0);
+		local Int is g: Color:hexByteAt(s: t, idx: 2);
+		local Int is b: Color:hexByteAt(s: t, idx: 4);
+		Conditional:if(check: { r < 0 || g < 0 || b < 0 }, then: { return fallback; });
+		local Int is a: 255;
+		Conditional:if(check: { len == 8 }, then: {
+			a: Color:hexByteAt(s: t, idx: 6);
+			Conditional:if(check: { a < 0 }, then: { return fallback; });
+		});
+		return Color(r: r, g: g, b: b, a: a);
 	}
 }

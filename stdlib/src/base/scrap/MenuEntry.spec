@@ -16,6 +16,7 @@ Class is MenuEntry{
 	Boolean is enabled: true;
 	Boolean is visible: true;
 	String is shortcut: '';
+	String is iconSvg: '';
 	Array of MenuEntry is children: Array();
 	Function is onSelect: local Function(){};
 

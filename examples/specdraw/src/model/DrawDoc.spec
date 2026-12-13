@@ -19,6 +19,8 @@ Class is DrawDoc{
 	Boolean is dirty: false;
 	Array of DrawLayer is layers: Array();
 	Int is activeLayerIndex: 0;
+	Int is activeLayerId: 1;
+	Int is nextLayerId: 2;
 	Int is nextShapeId: 1;
 	Array of String is undoStack: Array();
 	Array of String is redoStack: Array();
@@ -40,19 +42,119 @@ Class is DrawDoc{
 		:unit: unit;
 		:backgroundColor: backgroundColor;
 		:dirty: dirty;
-		layers:add(item: DrawLayer(name: 'Layer 1', visible: true));
+		layers:add(item: DrawLayer(id: 1, name: 'Layer 1', visible: true));
+		activeLayerId: 1;
+		nextLayerId: 2;
+	}
+
+	## Assigns unique layer IDs to any layer or child group missing one.
+	Function is ensureLayerIds(){
+		local Array of DrawLayer is stack: Array();
+		local Int is i: 0;
+		while { i < layers:length() } {
+			stack:add(item: layers:get(index: i));
+			i: i + 1;
+		}
+		while { stack:length() > 0 } {
+			local DrawLayer is cur: stack:get(index: stack:length() - 1);
+			stack:removeAt(index: stack:length() - 1);
+			if { cur:id <= 0 } then {
+				cur:id: nextLayerId;
+				nextLayerId: nextLayerId + 1;
+			} else if { cur:id >= nextLayerId } then {
+				nextLayerId: cur:id + 1;
+			}
+			local Int is ci: 0;
+			while { ci < cur:children:length() } {
+				stack:add(item: cur:children:get(index: ci));
+				ci: ci + 1;
+			}
+		}
+	}
+
+	## Finds the [DrawLayer] with [layerId], or returns an empty layer (`id == 0`).
+	Function of DrawLayer is findLayerById(Int is layerId){
+		if { layerId <= 0 } then { return DrawLayer(); }
+		local Int is i: 0;
+		while { i < layers:length() } {
+			local DrawLayer is found: layers:get(index: i):findLayerById(layerId: layerId);
+			if { found:id > 0 } then { return found; }
+			i: i + 1;
+		}
+		return DrawLayer();
 	}
 
 	## Returns the currently active [DrawLayer], creating a default layer if empty.
 	Function of DrawLayer is activeLayer(){
 		if { layers:length() == 0 } then {
-			layers:add(item: DrawLayer(name: 'Layer 1', visible: true));
+			local Int is lid: nextLayerId;
+			nextLayerId: nextLayerId + 1;
+			layers:add(item: DrawLayer(id: lid, name: 'Layer 1', visible: true));
 			activeLayerIndex: 0;
+			activeLayerId: lid;
 		}
+		local DrawLayer is byId: findLayerById(layerId: activeLayerId);
+		if { byId:id > 0 && !byId:isGroup } then { return byId; }
 		if { activeLayerIndex < 0 || activeLayerIndex >= layers:length() } then {
 			activeLayerIndex: 0;
 		}
-		return layers:get(index: activeLayerIndex);
+		local DrawLayer is root: layers:get(index: activeLayerIndex);
+		if { !root:isGroup } then { return root; }
+		local Array of DrawLayer is stack: Array([root]);
+		while { stack:length() > 0 } {
+			local DrawLayer is cur: stack:get(index: stack:length() - 1);
+			stack:removeAt(index: stack:length() - 1);
+			if { !cur:isGroup } then { return cur; }
+			local Int is ci: cur:children:length() - 1;
+			while { ci >= 0 } {
+				stack:add(item: cur:children:get(index: ci));
+				ci: ci - 1;
+			}
+		}
+		return root;
+	}
+
+	## Collects all visible [DrawShape]s in bottom-to-top render order, respecting ancestor group visibility.
+	Function is collectVisibleShapes(Array of DrawShape is out){
+		local Array of DrawLayer is stack: Array();
+		local Int is i: layers:length() - 1;
+		while { i >= 0 } {
+			stack:add(item: layers:get(index: i));
+			i: i - 1;
+		}
+		while { stack:length() > 0 } {
+			local DrawLayer is cur: stack:get(index: stack:length() - 1);
+			stack:removeAt(index: stack:length() - 1);
+			if { cur:visible } then {
+				if { cur:isGroup } then {
+					local Int is ci: cur:children:length() - 1;
+					while { ci >= 0 } {
+						stack:add(item: cur:children:get(index: ci));
+						ci: ci - 1;
+					}
+				} else {
+					local Int is si: 0;
+					while { si < cur:shapes:length() } {
+						local DrawShape is s: cur:shapes:get(index: si);
+						if { s:visible } then { out:add(item: s); }
+						si: si + 1;
+					}
+				}
+			}
+		}
+	}
+
+	## Returns the topmost visible [DrawShape] at ([px], [py]) across all layers, or an empty shape (`id == 0`).
+	Function of DrawShape is hitTestTopVisibleShape(Int is px, Int is py){
+		local Array of DrawShape is vis: Array();
+		collectVisibleShapes(out: vis);
+		local Int is i: vis:length() - 1;
+		while { i >= 0 } {
+			local DrawShape is s: vis:get(index: i);
+			if { s:containsPoint(px: px, py: py) } then { return s; }
+			i: i - 1;
+		}
+		return DrawShape();
 	}
 
 	## Appends a new [DrawShape] to the active layer and returns its assigned shape ID.

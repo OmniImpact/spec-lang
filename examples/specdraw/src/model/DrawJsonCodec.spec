@@ -25,47 +25,63 @@ Class is DrawJsonCodec{
 		root:set(key: 'backgroundColor', value: JsonNumber(rawText: "{{doc:backgroundColor}}", isFloating: false));
 		local Array of Any is layersArr: Array();
 		doc:layers:each(action: local Function(DrawLayer is layer){
-			local Map of Any is lMap: Map();
-			lMap:set(key: 'name', value: layer:name);
-			lMap:set(key: 'visible', value: JsonBool(value: layer:visible));
-			local Array of Any is shapesArr: Array();
-			layer:shapes:each(action: local Function(DrawShape is s){
-				local Map of Any is sMap: Map();
-				sMap:set(key: 'kind', value: encodeKind(kind: s:kind));
-				sMap:set(key: 'x', value: JsonNumber(rawText: "{{s:x}}", isFloating: false));
-				sMap:set(key: 'y', value: JsonNumber(rawText: "{{s:y}}", isFloating: false));
-				sMap:set(key: 'w', value: JsonNumber(rawText: "{{s:w}}", isFloating: false));
-				sMap:set(key: 'h', value: JsonNumber(rawText: "{{s:h}}", isFloating: false));
-				sMap:set(key: 'cornerRadius', value: JsonNumber(rawText: "{{s:cornerRadius}}", isFloating: false));
-				sMap:set(key: 'fillKind', value: encodeFillKind(fk: s:fillKind));
-				sMap:set(key: 'fillColor', value: JsonNumber(rawText: "{{s:fillColor}}", isFloating: false));
-				sMap:set(key: 'fillColor2', value: JsonNumber(rawText: "{{s:fillColor2}}", isFloating: false));
-				sMap:set(key: 'gradAngleDeg', value: JsonNumber(rawText: "{{s:gradAngleDeg}}", isFloating: true));
-				sMap:set(key: 'strokeColor', value: JsonNumber(rawText: "{{s:strokeColor}}", isFloating: false));
-				sMap:set(key: 'strokeWidth', value: JsonNumber(rawText: "{{s:strokeWidth}}", isFloating: false));
-				sMap:set(key: 'closed', value: JsonBool(value: s:closed));
-				if { s:nodes:length() > 0 } then {
-					local Array of Any is nodesArr: Array();
-					s:nodes:each(action: local Function(ShapeNode is nd){
-						local Map of Any is nMap: Map();
-						nMap:set(key: 'x', value: JsonNumber(rawText: "{{nd:x}}", isFloating: true));
-						nMap:set(key: 'y', value: JsonNumber(rawText: "{{nd:y}}", isFloating: true));
-						nMap:set(key: 'cx1', value: JsonNumber(rawText: "{{nd:cx1}}", isFloating: true));
-						nMap:set(key: 'cy1', value: JsonNumber(rawText: "{{nd:cy1}}", isFloating: true));
-						nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: true));
-						nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: true));
-						nMap:set(key: 'smooth', value: JsonBool(value: nd:smooth));
-						nodesArr:add(item: nMap);
-					});
-					sMap:set(key: 'nodes', value: nodesArr);
-				}
-				shapesArr:add(item: sMap);
-			});
-			lMap:set(key: 'shapes', value: shapesArr);
-			layersArr:add(item: lMap);
+			layersArr:add(item: encodeLayer(layer: layer));
 		});
 		root:set(key: 'layers', value: layersArr);
 		return format(value: root);
+	}
+
+	local Function of Map of Any is encodeLayer(DrawLayer is layer){
+		local Map of Any is lMap: Map();
+		lMap:set(key: 'name', value: layer:name);
+		lMap:set(key: 'visible', value: JsonBool(value: layer:visible));
+		lMap:set(key: 'isGroup', value: JsonBool(value: layer:isGroup));
+		lMap:set(key: 'expanded', value: JsonBool(value: layer:expanded));
+		local Array of Any is shapesArr: Array();
+		layer:shapes:each(action: local Function(DrawShape is s){
+			local Map of Any is sMap: Map();
+			sMap:set(key: 'kind', value: encodeKind(kind: s:kind));
+			sMap:set(key: 'visible', value: JsonBool(value: s:visible));
+			sMap:set(key: 'x', value: JsonNumber(rawText: "{{s:x}}", isFloating: false));
+			sMap:set(key: 'y', value: JsonNumber(rawText: "{{s:y}}", isFloating: false));
+			sMap:set(key: 'w', value: JsonNumber(rawText: "{{s:w}}", isFloating: false));
+			sMap:set(key: 'h', value: JsonNumber(rawText: "{{s:h}}", isFloating: false));
+			sMap:set(key: 'cornerRadius', value: JsonNumber(rawText: "{{s:cornerRadius}}", isFloating: false));
+			sMap:set(key: 'fillKind', value: encodeFillKind(fk: s:fillKind));
+			sMap:set(key: 'fillColor', value: JsonNumber(rawText: "{{s:fillColor}}", isFloating: false));
+			sMap:set(key: 'fillColor2', value: JsonNumber(rawText: "{{s:fillColor2}}", isFloating: false));
+			sMap:set(key: 'gradAngleDeg', value: JsonNumber(rawText: "{{s:gradAngleDeg}}", isFloating: true));
+			sMap:set(key: 'strokeColor', value: JsonNumber(rawText: "{{s:strokeColor}}", isFloating: false));
+			sMap:set(key: 'strokeWidth', value: JsonNumber(rawText: "{{s:strokeWidth}}", isFloating: false));
+			sMap:set(key: 'closed', value: JsonBool(value: s:closed));
+			if { s:nodes:length() > 0 } then {
+				local Array of Any is nodesArr: Array();
+				s:nodes:each(action: local Function(ShapeNode is nd){
+					local Map of Any is nMap: Map();
+					nMap:set(key: 'x', value: JsonNumber(rawText: "{{nd:x}}", isFloating: true));
+					nMap:set(key: 'y', value: JsonNumber(rawText: "{{nd:y}}", isFloating: true));
+					nMap:set(key: 'cx1', value: JsonNumber(rawText: "{{nd:cx1}}", isFloating: true));
+					nMap:set(key: 'cy1', value: JsonNumber(rawText: "{{nd:cy1}}", isFloating: true));
+					nMap:set(key: 'cx2', value: JsonNumber(rawText: "{{nd:cx2}}", isFloating: true));
+					nMap:set(key: 'cy2', value: JsonNumber(rawText: "{{nd:cy2}}", isFloating: true));
+					nMap:set(key: 'smooth', value: JsonBool(value: nd:smooth));
+					nodesArr:add(item: nMap);
+				});
+				sMap:set(key: 'nodes', value: nodesArr);
+			}
+			shapesArr:add(item: sMap);
+		});
+		lMap:set(key: 'shapes', value: shapesArr);
+		if { layer:children:length() > 0 } then {
+			local Array of Any is childArr: Array();
+			local Int is ci: 0;
+			while { ci < layer:children:length() } {
+				childArr:add(item: encodeLayer(layer: layer:children:get(index: ci)));
+				ci: ci + 1;
+			}
+			lMap:set(key: 'children', value: childArr);
+		}
+		return lMap;
 	}
 
 	## Decodes [jsonText] into a [DrawDoc], returning defaults for missing fields.
@@ -92,6 +108,7 @@ Class is DrawJsonCodec{
 					layersArr:each(action: local Function(Any is lElem){
 						doc:layers:add(item: decodeLayer(lMap: lElem as Map, doc: doc));
 					});
+					doc:ensureLayerIds();
 				}
 			}
 			return doc;
@@ -101,39 +118,54 @@ Class is DrawJsonCodec{
 	}
 
 	local Function of DrawLayer is decodeLayer(Map of Any is lMap, DrawDoc is doc){
+		local Int is lid: doc:nextLayerId;
+		doc:nextLayerId: doc:nextLayerId + 1;
 		local DrawLayer is layer: (
+			id: lid,
 			name: getString(obj: lMap, key: 'name', default: 'Layer 1'),
-			visible: getBool(obj: lMap, key: 'visible', default: true)
+			visible: getBool(obj: lMap, key: 'visible', default: true),
+			isGroup: getBool(obj: lMap, key: 'isGroup', default: false),
+			expanded: getBool(obj: lMap, key: 'expanded', default: true)
 		);
-		if { !lMap:has(key: 'shapes') } then { return layer; }
-		local Array of Any is shapesArr: lMap:get(key: 'shapes', default: Array()) as Array;
-		shapesArr:each(action: local Function(Any is sElem){
-			local Map of Any is sMap: sElem as Map;
-			local ShapeKind is k: decodeKind(kindStr: getString(obj: sMap, key: 'kind', default: 'rectangle'));
-			local FillKind is fk: decodeFillKind(fkStr: getString(obj: sMap, key: 'fillKind', default: 'solid'));
-			local Array of ShapeNode is shapeNodes: decodeNodes(sMap: sMap);
-			local Int is sid: doc:nextShapeId;
-			doc:nextShapeId: doc:nextShapeId + 1;
-			local DrawShape is shape: (
-				id: sid,
-				kind: k,
-				x: getInt(obj: sMap, key: 'x', default: 0),
-				y: getInt(obj: sMap, key: 'y', default: 0),
-				w: getInt(obj: sMap, key: 'w', default: 40),
-				h: getInt(obj: sMap, key: 'h', default: 40),
-				cornerRadius: getInt(obj: sMap, key: 'cornerRadius', default: 0),
-				fillKind: fk,
-				fillColor: getInt(obj: sMap, key: 'fillColor', default: 0xFF4C8BF5),
-				fillColor2: getInt(obj: sMap, key: 'fillColor2', default: 0xFF1E3A8A),
-				gradAngleDeg: getFloat(obj: sMap, key: 'gradAngleDeg', default: 0.0),
-				strokeColor: getInt(obj: sMap, key: 'strokeColor', default: 0xFF1B3A70),
-				strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2),
-				closed: getBool(obj: sMap, key: 'closed', default: true),
-				nodes: shapeNodes
-			);
-			if { shapeNodes:length() > 0 } then { shape:recomputeBoundsFromNodes(); }
-			layer:shapes:add(item: shape);
-		});
+		if { lMap:has(key: 'shapes') } then {
+			local Array of Any is shapesArr: lMap:get(key: 'shapes', default: Array()) as Array;
+			shapesArr:each(action: local Function(Any is sElem){
+				local Map of Any is sMap: sElem as Map;
+				local ShapeKind is k: decodeKind(kindStr: getString(obj: sMap, key: 'kind', default: 'rectangle'));
+				local FillKind is fk: decodeFillKind(fkStr: getString(obj: sMap, key: 'fillKind', default: 'solid'));
+				local Array of ShapeNode is shapeNodes: decodeNodes(sMap: sMap);
+				local Int is sid: doc:nextShapeId;
+				doc:nextShapeId: doc:nextShapeId + 1;
+				local DrawShape is shape: (
+					id: sid,
+					kind: k,
+					visible: getBool(obj: sMap, key: 'visible', default: true),
+					x: getInt(obj: sMap, key: 'x', default: 0),
+					y: getInt(obj: sMap, key: 'y', default: 0),
+					w: getInt(obj: sMap, key: 'w', default: 40),
+					h: getInt(obj: sMap, key: 'h', default: 40),
+					cornerRadius: getInt(obj: sMap, key: 'cornerRadius', default: 0),
+					fillKind: fk,
+					fillColor: getInt(obj: sMap, key: 'fillColor', default: 0xFF4C8BF5),
+					fillColor2: getInt(obj: sMap, key: 'fillColor2', default: 0xFF1E3A8A),
+					gradAngleDeg: getFloat(obj: sMap, key: 'gradAngleDeg', default: 0.0),
+					strokeColor: getInt(obj: sMap, key: 'strokeColor', default: 0xFF1B3A70),
+					strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2),
+					closed: getBool(obj: sMap, key: 'closed', default: true),
+					nodes: shapeNodes
+				);
+				if { shapeNodes:length() > 0 } then { shape:recomputeBoundsFromNodes(); }
+				layer:shapes:add(item: shape);
+			});
+		}
+		if { lMap:has(key: 'children') } then {
+			local Array of Any is childArr: lMap:get(key: 'children', default: Array()) as Array;
+			local Int is ci: 0;
+			while { ci < childArr:length() } {
+				layer:children:add(item: decodeLayer(lMap: childArr:get(index: ci) as Map, doc: doc));
+				ci: ci + 1;
+			}
+		}
 		return layer;
 	}
 

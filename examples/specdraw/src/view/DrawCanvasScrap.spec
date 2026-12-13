@@ -17,7 +17,7 @@ Class of CanvasView is DrawCanvasScrap{
 			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasOverlayPrimitives, CanvasView,
 			ICanvasLayer, ICanvasOverlay, OverlayHandleKind
 		]],
-		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
+		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool, FillKind, ShapeKind, ShapeNode]],
 		['specdraw', 'util', SpecDrawConsts],
 		['specdraw', 'coordinator', 'interfaces', ICanvasCoordinator]
 	];
@@ -163,27 +163,22 @@ Class of CanvasView is DrawCanvasScrap{
 		local Float is tolDoc: VectorPath:toleranceFor(quality: ctx:quality, scale: sxScale);
 		local Int is totalShapes: 0;
 		local [DrawShape] is staleShapes: [];
-		local Int is li: 0;
-		while { li < doc:layers:length() } {
-			local DrawLayer is layer: doc:layers:get(index: li);
-			if { layer:visible } then {
-				local Int is si: 0;
-				while { si < layer:shapes:length() } {
-					local DrawShape is s: layer:shapes:get(index: si);
-					local Int is pad: s:strokeWidth + 4;
-					if { ctx:isVisibleRect(
-						x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
-						w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
-					) } then {
-						if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsVectorPath(tolDoc: tolDoc) } then {
-							staleShapes:push(item: s);
-						}
-						totalShapes: totalShapes + 1;
-					}
-					si: si + 1;
+		local Array of DrawShape is visShapes: Array();
+		doc:collectVisibleShapes(out: visShapes);
+		local Int is si: 0;
+		while { si < visShapes:length() } {
+			local DrawShape is s: visShapes:get(index: si);
+			local Int is pad: s:strokeWidth + 4;
+			if { ctx:isVisibleRect(
+				x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
+				w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
+			) } then {
+				if { (s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE) && s:needsVectorPath(tolDoc: tolDoc) } then {
+					staleShapes:push(item: s);
 				}
+				totalShapes: totalShapes + 1;
 			}
-			li: li + 1;
+			si: si + 1;
 		}
 		if { totalShapes == 0 } then { return; }
 
@@ -288,24 +283,19 @@ Class of CanvasView is DrawCanvasScrap{
 	}
 
 	local held Function is paintStrip(DrawContext is ctx, Int is ox, Int is oy, DrawDoc is doc){
-		local Int is li: 0;
-		while { li < doc:layers:length() } {
-			local DrawLayer is layer: doc:layers:get(index: li);
-			if { layer:visible } then {
-				local Int is si: 0;
-				while { si < layer:shapes:length() } {
-					local DrawShape is s: layer:shapes:get(index: si);
-					local Int is pad: s:strokeWidth + 4;
-					if { ctx:isVisibleRect(
-						x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
-						w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
-					) } then {
-						DrawCanvasScrap:paintShape(ctx: ctx, ox: ox, oy: oy, shape: s);
-					}
-					si: si + 1;
-				}
+		local Array of DrawShape is visShapes: Array();
+		doc:collectVisibleShapes(out: visShapes);
+		local Int is si: 0;
+		while { si < visShapes:length() } {
+			local DrawShape is s: visShapes:get(index: si);
+			local Int is pad: s:strokeWidth + 4;
+			if { ctx:isVisibleRect(
+				x: (ox + s:x - pad) as Float, y: (oy + s:y - pad) as Float,
+				w: (s:w + pad * 2) as Float, h: (s:h + pad * 2) as Float
+			) } then {
+				DrawCanvasScrap:paintShape(ctx: ctx, ox: ox, oy: oy, shape: s);
 			}
-			li: li + 1;
+			si: si + 1;
 		}
 	}
 

@@ -14,6 +14,9 @@ Class is TreeNode{
 	Boolean is expanded: false;
 	Boolean is loaded: false;
 	String is iconSvg: '';
+	Boolean is hasToggle: false;
+	Boolean is toggled: true;
+	Boolean is canDropInto: false;
 	Array of TreeNode is children: Array();
 
 	## Initializes a new [TreeNode] instance with [id], [label], [expandable], [expanded], ....
@@ -24,6 +27,9 @@ Class is TreeNode{
 		Boolean is expanded: false,
 		Boolean is loaded: false,
 		String is iconSvg: '',
+		Boolean is hasToggle: false,
+		Boolean is toggled: true,
+		Boolean is canDropInto: false,
 		Array of TreeNode is children: Array()
 	){
 		:id: id;
@@ -32,6 +38,9 @@ Class is TreeNode{
 		:expanded: expanded;
 		:loaded: loaded;
 		:iconSvg: iconSvg;
+		:hasToggle: hasToggle;
+		:toggled: toggled;
+		:canDropInto: canDropInto;
 		:children: children;
 	}
 }

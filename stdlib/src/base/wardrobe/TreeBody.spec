@@ -25,26 +25,40 @@ Class of Node is TreeBody{
 	Int is hoverIdx: -1;
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
+	String is eyeOnIconSvg: '';
+	String is eyeOffIconSvg: '';
+	Boolean is reorderable: false;
 	Int is animStartIdx: -1;
 	Int is animEndIdx: -1;
 	Boolean is animCollapsing: false;
 	AnimTrack is revealT: (initial: 1.0);
 	local String is lastClickId: '';
 	local Int is lastClickMs: 0;
+	local Int is dragPressIdx: -1;
+	local Int is dragPressY: 0;
+	local Boolean is dragStarted: false;
+	local Int is dropRowIdx: -1;
+	local Int is dropZone: -1;
 
 	Function is onNodeSelect: local Function(TreeNode is _node){};
 	Function is onNodeActivate: local Function(TreeNode is _node){};
 	Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){};
+	Function is onNodeAction: local Function(TreeNode is _node){};
+	Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
 
 	## Initializes a new [TreeBody] instance with [onNodeSelect].
 	replace Function is init(
 		Function is onNodeSelect: local Function(TreeNode is _node){},
 		Function is onNodeActivate: local Function(TreeNode is _node){},
-		Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){}
+		Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){},
+		Function is onNodeAction: local Function(TreeNode is _node){},
+		Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){}
 	){
 		:onNodeSelect: onNodeSelect;
 		:onNodeActivate: onNodeActivate;
 		:onNodeToggle: onNodeToggle;
+		:onNodeAction: onNodeAction;
+		:onNodeReorder: onNodeReorder;
 	}
 
 	## Computes/returns row height px (`Int`).
@@ -271,12 +285,43 @@ Class of Node is TreeBody{
 			}
 
 			ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+			paintRowToggle(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, padX: padX, curFg: curFg);
 			i: i + 1;
 		}
 
 		if { subClipped } then {
 			ctx:popVisual();
 			ctx:clearClip();
+		}
+		paintDropIndicator(ctx: ctx, rowH: rowH);
+	}
+
+	local Function is paintRowToggle(DrawContext is ctx, TreeNode is n, Int is ry, Int is rowH, Int is fpx, Int is padX, Int is curFg){
+		if { !n:hasToggle } then { return; }
+		local String is eyeSvg: if({ n:toggled }, { eyeOnIconSvg }, { eyeOffIconSvg });
+		local Int is eyeCol: if({ n:toggled }, { curFg }, { activeTheme:foreground:edge:color:toArgb() });
+		local Int is eyeX: bounds:x + bounds:width - fpx - padX;
+		local Int is eyeY: ry + (rowH - fpx) / 2;
+		if { eyeSvg:length() > 0 } then {
+			SvgRenderer:shared:draw(
+				ctx: ctx, svgSrc: eyeSvg, x: eyeX, y: eyeY,
+				widthPx: fpx, heightPx: fpx, tintColor: eyeCol, useTint: true
+			);
+		} else {
+			local Int is dotR: if({ fpx / 4 >= 2 }, { fpx / 4 }, { 2 });
+			ctx:fillCircle(cx: eyeX + fpx / 2, cy: eyeY + fpx / 2, r: dotR, color: eyeCol);
+		}
+	}
+
+	local Function is paintDropIndicator(DrawContext is ctx, Int is rowH){
+		if { !dragStarted || dropRowIdx < 0 || dropRowIdx == dragPressIdx } then { return; }
+		local Int is accCol: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		local Int is dry: bounds:y + dropRowIdx * rowH;
+		if { dropZone == 0 } then {
+			ctx:strokeRect(x: bounds:x + 1, y: dry + 1, w: bounds:width - 2, h: rowH - 2, color: accCol, thickness: 2);
+		} else {
+			local Int is ly: if({ dropZone < 0 }, { dry }, { dry + rowH - 2 });
+			ctx:fillRect(x: bounds:x + 2, y: ly, w: bounds:width - 4, h: 2, color: accCol);
 		}
 	}
 
@@ -298,43 +343,115 @@ Class of Node is TreeBody{
 		return -1;
 	}
 
+	local Function of Boolean is handleDragMotion(Int is x, Int is y){
+		local Int is dy: if({ y >= dragPressY }, { y - dragPressY }, { dragPressY - y });
+		if { !dragStarted && dy >= 5 } then {
+			dragStarted: true;
+		}
+		if { !dragStarted } then { return false; }
+		local Int is targetIdx: :rowAt(x: x, y: y);
+		dropRowIdx: targetIdx;
+		if { targetIdx >= 0 && targetIdx < flatNodes:length() } then {
+			local Int is rowH: :rowHeightPx();
+			local Int is relY: y - (bounds:y + targetIdx * rowH);
+			local TreeNode is tn: flatNodes:get(index: targetIdx);
+			if { tn:canDropInto } then {
+				if { relY < rowH / 4 } then { dropZone: -1; }
+				else if { relY > (rowH * 3) / 4 } then { dropZone: 1; }
+				else { dropZone: 0; }
+			} else {
+				dropZone: if({ relY < rowH / 2 }, { -1 }, { 1 });
+			}
+		}
+		:invalidate();
+		return true;
+	}
+
+	local Function of Boolean is handleLeftRelease(Int is x, Int is y){
+		if { dragStarted } then {
+			local Int is srcIdx: dragPressIdx;
+			local Int is dstIdx: dropRowIdx;
+			local Int is zone: dropZone;
+			dragPressIdx: -1;
+			dragStarted: false;
+			dropRowIdx: -1;
+			:invalidate();
+			if { srcIdx >= 0 && srcIdx < flatNodes:length() && dstIdx >= 0 && dstIdx < flatNodes:length() && srcIdx != dstIdx } then {
+				local Function is rcb: onNodeReorder;
+				rcb(flatNodes:get(index: srcIdx), flatNodes:get(index: dstIdx), zone);
+			}
+			return true;
+		}
+		dragPressIdx: -1;
+		local Int is idx: :rowAt(x: x, y: y);
+		if { idx < 0 || idx >= flatNodes:length() } then { return false; }
+		local TreeNode is n: flatNodes:get(index: idx);
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is fpx: :px(pt: activeTheme:sizes:baseTextPt * sf);
+		local Int is padX: :px(pt: 6.0 * uiSf);
+		if { n:hasToggle && x >= bounds:x + bounds:width - fpx - padX * 2 } then {
+			local Function is actCb: onNodeAction;
+			actCb(n);
+			return true;
+		}
+		local Int is d: flatDepths:get(index: idx);
+		local Int is ind: :px(pt: 16.0 * uiSf);
+		local Int is toggleMaxX: bounds:x + padX + (d + 1) * ind + 2;
+		if { n:expandable && x <= toggleMaxX } then {
+			lastClickId: '';
+			lastClickMs: 0;
+			local Function is tcb: onNodeToggle;
+			tcb(n, idx);
+			return true;
+		}
+		selectedId: n:id;
+		local Function is scb: onNodeSelect;
+		scb(n);
+		local Int is nowMs: Time:monotonicMs();
+		local Boolean is isDouble: (lastClickId == n:id) && (nowMs - lastClickMs <= 450);
+		if { isDouble } then {
+			lastClickId: '';
+			lastClickMs: 0;
+			if { n:expandable } then {
+				local Function is tcb: onNodeToggle;
+				tcb(n, idx);
+			} else {
+				local Function is acb: onNodeActivate;
+				acb(n);
+			}
+		} else {
+			lastClickId: n:id;
+			lastClickMs: nowMs;
+		}
+		return true;
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
 		if { pe:kind == 1 } then {
+			if { reorderable && dragPressIdx >= 0 && handleDragMotion(x: pe:x, y: pe:y) } then {
+				return true;
+			}
 			local Int is nextHov: :rowAt(x: pe:x, y: pe:y);
 			local Boolean is ch: nextHov != hoverIdx;
 			hoverIdx: nextHov;
 			return ch;
 		}
-		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
-			local Int is idx: :rowAt(x: pe:x, y: pe:y);
-			if { idx < 0 || idx >= flatNodes:length() } then { return false; }
-			local TreeNode is n: flatNodes:get(index: idx);
-			selectedId: n:id;
-			local Function is scb: onNodeSelect;
-			scb(n);
-
-			if { n:expandable } then {
-				lastClickId: '';
-				lastClickMs: 0;
-				local Function is tcb: onNodeToggle;
-				tcb(n, idx);
+		if { pe:kind == 2 && pe:isLeftButton() && pe:pressed } then {
+			local Int is pidx: :rowAt(x: pe:x, y: pe:y);
+			if { pidx >= 0 } then {
+				dragPressIdx: pidx;
+				dragPressY: pe:y;
+				dragStarted: false;
+				dropRowIdx: -1;
 				return true;
 			}
-
-			local Int is nowMs: Time:monotonicMs();
-			local Boolean is isDouble: (lastClickId == n:id) && (nowMs - lastClickMs <= 450);
-			if { isDouble } then {
-				lastClickId: '';
-				lastClickMs: 0;
-				local Function is acb: onNodeActivate;
-				acb(n);
-			} else {
-				lastClickId: n:id;
-				lastClickMs: nowMs;
-			}
-			return true;
+			return false;
+		}
+		if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+			return handleLeftRelease(x: pe:x, y: pe:y);
 		}
 		return false;
 	}

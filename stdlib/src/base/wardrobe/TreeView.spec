@@ -20,6 +20,9 @@ Class of Node is TreeView{
 	String is selectedId: '';
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
+	String is eyeOnIconSvg: '';
+	String is eyeOffIconSvg: '';
+	Boolean is reorderable: false;
 	Float is minWidthPt: 180.0;
 	Float is heightPt: 220.0;
 	Boolean is showBorder: true;
@@ -27,6 +30,8 @@ Class of Node is TreeView{
 	Function is onSelect: local Function(TreeNode is _node){};
 	Function is onActivate: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
+	Function is onAction: local Function(TreeNode is _node){};
+	Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
 
 	TreeBody is bodyNode: ();
 	ScrollView is bodyScroll: ();
@@ -37,6 +42,9 @@ Class of Node is TreeView{
 		Array of TreeNode is roots: Array(),
 		String is plusIconSvg: '',
 		String is minusIconSvg: '',
+		String is eyeOnIconSvg: '',
+		String is eyeOffIconSvg: '',
+		Boolean is reorderable: false,
 		Float is minWidthPt: 180.0,
 		Float is heightPt: 220.0,
 		Boolean is showBorder: true,
@@ -44,11 +52,16 @@ Class of Node is TreeView{
 		Function is onSelect: local Function(TreeNode is _node){},
 		Function is onActivate: local Function(TreeNode is _node){},
 		Function is onToggle: local Function(TreeNode is _node){},
+		Function is onAction: local Function(TreeNode is _node){},
+		Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){},
 		String is tooltip: ''
 	){
 		:roots: roots;
 		:plusIconSvg: plusIconSvg;
 		:minusIconSvg: minusIconSvg;
+		:eyeOnIconSvg: eyeOnIconSvg;
+		:eyeOffIconSvg: eyeOffIconSvg;
+		:reorderable: reorderable;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:showBorder: showBorder;
@@ -56,6 +69,8 @@ Class of Node is TreeView{
 		:onSelect: onSelect;
 		:onActivate: onActivate;
 		:onToggle: onToggle;
+		:onAction: onAction;
+		:onReorder: onReorder;
 		:tooltip: tooltip;
 
 		bodyNode: TreeBody(
@@ -70,10 +85,21 @@ Class of Node is TreeView{
 			},
 			onNodeToggle: local Function(TreeNode is n, Int is rowIdx){
 				handleToggleNode(node: n, idx: rowIdx);
+			},
+			onNodeAction: local Function(TreeNode is n){
+				local Function is actCb: :onAction;
+				actCb(n);
+			},
+			onNodeReorder: local Function(TreeNode is src, TreeNode is dst, Int is zone){
+				local Function is rcb: :onReorder;
+				rcb(src, dst, zone);
 			}
 		);
 		bodyNode:plusIconSvg: plusIconSvg;
 		bodyNode:minusIconSvg: minusIconSvg;
+		bodyNode:eyeOnIconSvg: eyeOnIconSvg;
+		bodyNode:eyeOffIconSvg: eyeOffIconSvg;
+		bodyNode:reorderable: reorderable;
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
 		rebuildFlat();

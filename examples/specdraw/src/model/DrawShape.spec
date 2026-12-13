@@ -14,6 +14,7 @@ Class is DrawShape{
 
 	Int is id: 0;
 	ShapeKind is kind: ShapeKind:RECTANGLE;
+	Boolean is visible: true;
 	Int is x: 0;
 	Int is y: 0;
 	Int is w: 0;
@@ -390,5 +391,46 @@ Class is DrawShape{
 		}
 		recomputeBoundsFromNodes();
 		hasCachedPath: false;
+	}
+
+	## Returns a deep copy of this shape with [newId].
+	Function of DrawShape is cloneWithId(Int is newId){
+		local Array of ShapeNode is copyNodes: Array();
+		local Int is i: 0;
+		while { i < nodes:length() } {
+			local ShapeNode is nd: nodes:get(index: i);
+			copyNodes:add(item: ShapeNode(
+				x: nd:x, y: nd:y, cx1: nd:cx1, cy1: nd:cy1, cx2: nd:cx2, cy2: nd:cy2, smooth: nd:smooth
+			));
+			i: i + 1;
+		}
+		local Array of GradientStop is copyStops: Array();
+		i: 0;
+		while { i < gradStops:length() } {
+			local GradientStop is st: gradStops:get(index: i);
+			copyStops:add(item: GradientStop(offset: st:offset, color: st:color));
+			i: i + 1;
+		}
+		return DrawShape(
+			id: newId,
+			kind: kind,
+			visible: visible,
+			x: x, y: y, w: w, h: h,
+			cornerRadius: cornerRadius,
+			fillKind: fillKind,
+			fillColor: fillColor,
+			fillColor2: fillColor2,
+			gradAngleDeg: gradAngleDeg,
+			gradX1: gradX1, gradY1: gradY1, gradX2: gradX2, gradY2: gradY2,
+			gradCx: gradCx, gradCy: gradCy, gradR: gradR,
+			gradFx: gradFx, gradFy: gradFy,
+			hasCustomGradCoords: hasCustomGradCoords,
+			gradSpread: gradSpread,
+			gradStops: copyStops,
+			strokeColor: strokeColor,
+			strokeWidth: strokeWidth,
+			closed: closed,
+			nodes: copyNodes
+		);
 	}
 }

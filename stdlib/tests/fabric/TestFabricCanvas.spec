@@ -87,4 +87,27 @@ Class of SpecUnitTest is TestFabricCanvas{
 		Assert:areEqualInt(0xFFFF0000, c:getPixel(x: 6, y: 14));
 		c:dispose();
 	}
+
+	Function is testColorFromHex(){
+		local Color is fb: (r: 1, g: 2, b: 3, a: 4);
+
+		local Color is c3: Color:fromHex(hex: '#abc', fallback: fb);
+		Assert:areEqualInt(0xFFAABBCC, c3:toArgb());
+
+		local Color is c3NoHash: Color:fromHex(hex: 'f0a', fallback: fb);
+		Assert:areEqualInt(0xFFFF00AA, c3NoHash:toArgb());
+
+		local Color is c6: Color:fromHex(hex: '#123456', fallback: fb);
+		Assert:areEqualInt(0xFF123456, c6:toArgb());
+
+		local Color is c8: Color:fromHex(hex: '#12345678', fallback: fb);
+		Assert:areEqualInt(0x78123456, c8:toArgb());
+
+		local Color is c8RoundTrip: Color:fromHex(hex: c8:toHexAlpha(), fallback: fb);
+		Assert:areEqualInt(c8:toArgb(), c8RoundTrip:toArgb());
+
+		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#1234', fallback: fb):toArgb());
+		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#12g', fallback: fb):toArgb());
+		Assert:areEqualInt(fb:toArgb(), Color:fromHex(hex: '#1234567z', fallback: fb):toArgb());
+	}
 }
