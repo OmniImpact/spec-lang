@@ -10,6 +10,7 @@ Class is SpecUnit{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'core', SpecError],
+		['base', 'data', ToolchainConfig],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Dir()],
@@ -186,28 +187,32 @@ Class is SpecUnit{
 	}
 
 	Function of String is buildSourceDirFlags(String is raw){
-		local String is out: '';
+		local Array of String is dirs: Array();
 		if { raw != '' } then {
 			raw:split(delimiter: ','):each(action: local Function(String is seg){
 				local String is sd: seg:trim();
-				if { sd != '' } then { out: out . ' -s "' . sd . '"'; }
+				if { sd != '' } then { dirs:add(item: sd); }
 			});
 		}
-		local String is exeDir: Dir:exeDir();
-		if { exeDir != '' } then {
-			local String is bundledUnit: exeDir . '/../utilities/specunit/src';
-			if { !fileExists(path: bundledUnit) } then { bundledUnit: exeDir . '/../utilities/specunit'; }
-			if { fileExists(path: bundledUnit) } then { out: out . ' -s "' . bundledUnit . '"'; }
-			local String is bundledCompiler: exeDir . '/../compiler/src';
-			if { fileExists(path: bundledCompiler) } then { out: out . ' -s "' . bundledCompiler . '"'; }
-			local String is bundledSpecObj: exeDir . '/../plugins/specobj/src';
-			if { fileExists(path: bundledSpecObj) } then { out: out . ' -s "' . bundledSpecObj . '"'; }
-			local String is bundledStdlib: exeDir . '/../stdlib/src';
-			if { fileExists(path: bundledStdlib) } then { out: out . ' -s "' . bundledStdlib . '"'; }
-			local String is bundledTooling: exeDir . '/../tooling/src';
-			if { fileExists(path: bundledTooling) } then { out: out . ' -s "' . bundledTooling . '"'; }
+		local Array of String is mDirs: ToolchainConfig:manifestSourceDirs(projectDir: '.');
+		each mDirs { (String is md)
+			if { !dirs:contains(search: md) } then { dirs:add(item: md); }
 		}
-		return out;
+		if { !ToolchainConfig:hasStdlibDir(sourceDirs: dirs) } then {
+			local String is stdDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+			if { stdDir == '' && ToolchainConfig:isStdlibDir(dir: 'stdlib/src') } then { stdDir: 'stdlib/src'; }
+			if { stdDir != '' } then { dirs:add(item: stdDir); }
+		}
+		if { !ToolchainConfig:hasSpecUnitDir(sourceDirs: dirs) } then {
+			local String is unitDir: ToolchainConfig:resolveSpecUnitDir(projectDir: '.');
+			if { unitDir == '' && ToolchainConfig:isSpecUnitDir(dir: 'utilities/specunit/src') } then { unitDir: 'utilities/specunit/src'; }
+			if { unitDir != '' } then { dirs:add(item: unitDir); }
+		}
+		local Array of String is flags: Array();
+		each dirs { (String is sd)
+			flags:add(item: "-s \"{{sd}}\"");
+		}
+		return if({ flags:length() > 0 }, { " " . flags:join(separator: ' ') }, { '' });
 	}
 
 	local Function of String is resolveItemPath(String is root, String is relOrAbs){

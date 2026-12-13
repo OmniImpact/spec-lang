@@ -6,7 +6,7 @@ Class is BuildPaths{
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'data', [JsonError, JsonMapOptions, JsonMapper]],
+		['base', 'data', [JsonError, JsonMapOptions, JsonMapper, ToolchainConfig]],
 		['base', 'struct', Array],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
@@ -32,39 +32,36 @@ Class is BuildPaths{
 		return baseUri:resolve(relativePath: relPath):toFilePath();
 	}
 
+	local Function of String is resolveToolBin(String is custom, String is envKey, String is toolName){
+		if { custom != '' && fileExists(path: custom) } then { return custom; }
+		if { envKey != '' } then {
+			local String is envBin: Process:getEnv(key: envKey, default: '');
+			if { envBin != '' && fileExists(path: envBin) } then { return envBin; }
+		}
+		local String is exeDir: Dir:exeDir();
+		if { exeDir != '' && fileExists(path: "{{exeDir}}/{{toolName}}") } then { return "{{exeDir}}/{{toolName}}"; }
+		if { exeDir != '' && fileExists(path: "{{exeDir}}/{{toolName}}.exe") } then { return "{{exeDir}}/{{toolName}}.exe"; }
+		if { fileExists(path: "bin/{{toolName}}") } then { return "bin/{{toolName}}"; }
+		if { fileExists(path: "bin/{{toolName}}.exe") } then { return "bin/{{toolName}}.exe"; }
+		local String is cfgBin: ToolchainConfig:load():binDir;
+		if { cfgBin != '' && fileExists(path: "{{cfgBin}}/{{toolName}}") } then { return "{{cfgBin}}/{{toolName}}"; }
+		if { cfgBin != '' && fileExists(path: "{{cfgBin}}/{{toolName}}.exe") } then { return "{{cfgBin}}/{{toolName}}.exe"; }
+		return toolName;
+	}
+
 	## Resolves the `spec` compiler binary path.
 	Function of String is resolveCompiler(String is custom){
-		if { custom != '' && fileExists(path: custom) } then { return custom; }
-		local String is envBin: Process:getEnv(key: 'SPEC_BIN', default: '');
-		if { envBin != '' && fileExists(path: envBin) } then { return envBin; }
-		local String is exeDir: Dir:exeDir();
-		if { exeDir != '' && fileExists(path: exeDir . '/spec') } then { return exeDir . '/spec'; }
-		if { exeDir != '' && fileExists(path: exeDir . '/spec.exe') } then { return exeDir . '/spec.exe'; }
-		if { fileExists(path: 'bin/spec') } then { return 'bin/spec'; }
-		if { fileExists(path: 'bin/spec.exe') } then { return 'bin/spec.exe'; }
-		return 'spec';
+		return resolveToolBin(custom: custom, envKey: 'SPEC_BIN', toolName: 'spec');
 	}
 
 	## Resolves the `specunit` test runner binary path.
 	Function of String is resolveRunner(String is custom){
-		if { custom != '' && fileExists(path: custom) } then { return custom; }
-		local String is exeDir: Dir:exeDir();
-		if { exeDir != '' && fileExists(path: exeDir . '/specunit') } then { return exeDir . '/specunit'; }
-		if { exeDir != '' && fileExists(path: exeDir . '/specunit.exe') } then { return exeDir . '/specunit.exe'; }
-		if { fileExists(path: 'bin/specunit') } then { return 'bin/specunit'; }
-		if { fileExists(path: 'bin/specunit.exe') } then { return 'bin/specunit.exe'; }
-		return 'specunit';
+		return resolveToolBin(custom: custom, envKey: '', toolName: 'specunit');
 	}
 
 	## Resolves the `speclint` linter binary path.
 	Function of String is resolveLinter(String is custom){
-		if { custom != '' && fileExists(path: custom) } then { return custom; }
-		local String is exeDir: Dir:exeDir();
-		if { exeDir != '' && fileExists(path: exeDir . '/speclint') } then { return exeDir . '/speclint'; }
-		if { exeDir != '' && fileExists(path: exeDir . '/speclint.exe') } then { return exeDir . '/speclint.exe'; }
-		if { fileExists(path: 'bin/speclint') } then { return 'bin/speclint'; }
-		if { fileExists(path: 'bin/speclint.exe') } then { return 'bin/speclint.exe'; }
-		return 'speclint';
+		return resolveToolBin(custom: custom, envKey: '', toolName: 'speclint');
 	}
 
 	## Resolves the project manifest inside [dir]: `<dirname>.json`, single `*.json`, or `specbuild.json`.

@@ -7,6 +7,7 @@ Class is AssertHelper{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
+		['base', 'data', ToolchainConfig],
 		['base', 'sys', as File()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Path()],
@@ -67,22 +68,20 @@ Class is AssertHelper{
 			}
 			return flags;
 		}
-		local String is binPath: :resolveSpecBin();
-		local String is repoRoot: Path:normalize(path: binPath . '/../..');
-		if { File:fileExists(path: repoRoot . '/compiler/src/base/compiler/driver/Driver.spec') } then {
-			flags: flags . ' -s "' . repoRoot . '/compiler/src"';
+		local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+		if { compDir == '' && ToolchainConfig:isCompilerDir(dir: 'compiler/src') } then { compDir: 'compiler/src'; }
+		if { compDir != '' } then { flags: flags . ' -s "' . compDir . '"'; }
+		local String is stdDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
+		if { stdDir == '' && ToolchainConfig:isStdlibDir(dir: 'stdlib/src') } then { stdDir: 'stdlib/src'; }
+		if { stdDir != '' } then { flags: flags . ' -s "' . stdDir . '"'; }
+		local String is unitDir: ToolchainConfig:resolveSpecUnitDir(projectDir: '.');
+		if { unitDir == '' && ToolchainConfig:isSpecUnitDir(dir: 'utilities/specunit/src') } then { unitDir: 'utilities/specunit/src'; }
+		if { unitDir != '' } then { flags: flags . ' -s "' . unitDir . '"'; }
+		if { File:fileExists(path: 'plugins/specobj/src/base/plugin/specobj/SpecObjPlugin.spec') } then {
+			flags: flags . ' -s "plugins/specobj/src"';
 		}
-		if { File:fileExists(path: repoRoot . '/plugins/specobj/src/base/plugin/specobj/SpecObjPlugin.spec') } then {
-			flags: flags . ' -s "' . repoRoot . '/plugins/specobj/src"';
-		}
-		if { File:fileExists(path: repoRoot . '/stdlib/src/base/core/Any.spec') } then {
-			flags: flags . ' -s "' . repoRoot . '/stdlib/src"';
-		}
-		if { File:fileExists(path: repoRoot . '/tooling/src/base/tooling/build/BuildManifest.spec') } then {
-			flags: flags . ' -s "' . repoRoot . '/tooling/src"';
-		}
-		if { File:fileExists(path: repoRoot . '/utilities/specunit/src/SpecUnitTest.spec') } then {
-			flags: flags . ' -s "' . repoRoot . '/utilities/specunit/src"';
+		if { File:fileExists(path: 'tooling/src/base/tooling/build/BuildManifest.spec') } then {
+			flags: flags . ' -s "tooling/src"';
 		}
 		return flags;
 	}
