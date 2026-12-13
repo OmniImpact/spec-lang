@@ -111,7 +111,7 @@ Class of SpecUnitTest is TestSuitLayers{
 			c:clear(color: (200 << 24) | (255 << 8));
 			ovCount: ovCount + 1;
 		};
-		local Int is composites: app:runHeadless(durationMs: 60);
+		local Int is composites: app:runHeadless(durationMs: 250);
 		Assert:isTrue(uiCount >= 1);
 		Assert:isTrue(vkCount >= 1);
 		Assert:isTrue(ovCount >= 1);

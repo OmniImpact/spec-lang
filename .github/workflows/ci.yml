@@ -16,7 +16,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
@@ -88,7 +88,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
@@ -230,7 +230,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev
+        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
         # Newer Ubuntu kernels ship vm.mmap_rnd_bits=32, which crashes
         # AddressSanitizer at startup; 28 is the known-good value.
       - name: Lower ASLR entropy for ASan compatibility
@@ -250,7 +250,15 @@ jobs:
           export UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1
           export SPEC_BIN="bin/spec-asan"
           bin/spec-asan --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
-          bin/specbuild utilities/specunit/specunit.json
+          for m in \
+            utilities/specdbg/specdbg.json \
+            utilities/specinit/specinit.json \
+            utilities/speclint/speclint.json \
+            utilities/speclsp/speclsp.json \
+            utilities/spectoolkit/spectoolkit.json \
+            utilities/specunit/specunit.json; do
+            bin/specbuild "$m"
+          done
           bin/specunit -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
 
   windows:
@@ -269,6 +277,8 @@ jobs:
             git
             diffutils
             mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lldb
+            mingw-w64-ucrt-x86_64-stb
       - name: Bootstrap compiler (MinGW UCRT64 clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild

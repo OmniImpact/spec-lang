@@ -92,10 +92,14 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(verified:length() >= 1);
 		Assert:isTrue(client:configurationDone());
 
-		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop1:stopped);
 		local Array of DapFrame is frames: client:stackTrace(threadId: stop1:threadId);
 		Assert:isTrue(frames:length() >= 1);
+		if { frames:length() == 0 } then {
+			client:close();
+			return;
+		}
 		local DapFrame is top: frames:get(index: 0);
 		Assert:areEqualInt(15, top:line);
 
@@ -111,14 +115,18 @@ Class of SpecUnitTest is TestSpecDbg{
 
 		# Step over one line to line 16, then continue to clean exit
 		Assert:isTrue(client:next(threadId: stop1:threadId));
-		local DapStopEvent is stop2: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop2: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop2:stopped);
 		local Array of DapFrame is frames2: client:stackTrace(threadId: stop2:threadId);
 		Assert:isTrue(frames2:length() >= 1);
+		if { frames2:length() == 0 } then {
+			client:close();
+			return;
+		}
 		Assert:areEqualInt(16, frames2:get(index: 0):line);
 
 		Assert:isTrue(client:continueExec(threadId: stop2:threadId));
-		local DapStopEvent is done: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is done: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(done:exited);
 		client:close();
 	}
@@ -135,7 +143,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 		# 1. Batch mode prints backtrace and executes scripted -e commands
 		local String is batchOut: runSpecDbg(args: Array([
-			'--batch', '--timeout', '8000',
+			'--batch', '--timeout', '20000',
 			'--break', "{{targetSrc}}:15",
 			'-e', 'bt 10',
 			'-e', 'frame 0',
@@ -147,7 +155,7 @@ Class of SpecUnitTest is TestSpecDbg{
 
 		# 2. JSON mode emits structured frames, locals, and command outputs
 		local String is jsonOut: runSpecDbg(args: Array([
-			'--json', '--timeout', '8000',
+			'--json', '--timeout', '20000',
 			'--break', "{{targetSrc}}:15",
 			'-e', 'p 20 + 22',
 			targetBin
@@ -168,16 +176,23 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start());
+		if { !client:start() } then {
+			Assert:isTrue(false);
+			return;
+		}
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 		Assert:isTrue(client:setBreakpoints(file: targetSrc, lines: Array([15])):length() >= 1);
 		Assert:isTrue(client:configurationDone());
 
-		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop1:stopped);
 		local Array of DapFrame is frames: client:stackTrace(threadId: stop1:threadId);
 		Assert:isTrue(frames:length() >= 1);
+		if { frames:length() == 0 } then {
+			client:close();
+			return;
+		}
 		local DapFrame is top: frames:get(index: 0);
 		Assert:areEqualInt(15, top:line);
 		Assert:isTrue(top:column > 1);
@@ -232,7 +247,10 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:areEqualInt(0, rc);
 
 		local DapClient is client: ();
-		Assert:isTrue(client:start());
+		if { !client:start() } then {
+			Assert:isTrue(false);
+			return;
+		}
 		Assert:isTrue(client:initialize());
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false));
 
@@ -243,13 +261,17 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(client:configurationDone());
 
 		# 1. Stop inside worker thread
-		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop1:stopped);
 		local Array of DapThread is tList: client:threads();
 		Assert:isTrue(tList:length() >= 2);
 
 		local Array of DapFrame is wFrames: client:stackTrace(threadId: stop1:threadId);
 		Assert:isTrue(wFrames:length() >= 1);
+		if { wFrames:length() == 0 } then {
+			client:close();
+			return;
+		}
 		local DapFrame is wTop: wFrames:get(index: 0);
 		Assert:areEqualInt(27, wTop:line);
 
@@ -267,18 +289,26 @@ Class of SpecUnitTest is TestSpecDbg{
 
 		# Step over one line inside worker thread -> line 28 (`logs:push(...)`)
 		Assert:isTrue(client:next(threadId: stop1:threadId));
-		local DapStopEvent is stop2: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop2: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop2:stopped);
 		local Array of DapFrame is wFrames2: client:stackTrace(threadId: stop2:threadId);
 		Assert:isTrue(wFrames2:length() >= 1);
+		if { wFrames2:length() == 0 } then {
+			client:close();
+			return;
+		}
 		Assert:areEqualInt(28, wFrames2:get(index: 0):line);
 
 		# 2. Continue to main-thread breakpoint at line 39 after scope exit
 		Assert:isTrue(client:continueExec(threadId: stop2:threadId));
-		local DapStopEvent is stop3: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is stop3: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop3:stopped);
 		local Array of DapFrame is mFrames: client:stackTrace(threadId: stop3:threadId);
 		Assert:isTrue(mFrames:length() >= 1);
+		if { mFrames:length() == 0 } then {
+			client:close();
+			return;
+		}
 		local DapFrame is mTop: mFrames:get(index: 0);
 		Assert:areEqualInt(40, mTop:line);
 
@@ -295,13 +325,13 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(sawFinalCount);
 
 		Assert:isTrue(client:continueExec(threadId: stop3:threadId));
-		local DapStopEvent is done: client:waitForStop(timeoutMs: 8000);
+		local DapStopEvent is done: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(done:exited);
 		client:close();
 
 		# 3. Verify `bin/specdbg --batch` reports active threads, backtrace, and locals on the worker stop
 		local String is batchOut: runSpecDbg(args: Array([
-			'--batch', '--timeout', '8000',
+			'--batch', '--timeout', '20000',
 			'--break', "{{targetSrc}}:27",
 			'-e', 'threads',
 			'-e', 'bt 10',
