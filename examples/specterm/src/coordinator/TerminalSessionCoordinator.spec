@@ -85,9 +85,13 @@ Class of ITerminalSessionCoordinator is TerminalSessionCoordinator{
 		applyFontPt(pt: fontPt + delta);
 	}
 
-	## Resolves the default interactive shell from `$SHELL` or `/bin/sh`.
+	## Resolves the default interactive shell (`COMSPEC` / `cmd.exe` on Windows, `$SHELL` or `/bin/sh` on POSIX).
 	Function of String is defaultShell(){
 		local String is sh: Process:getEnv(key: 'SHELL', default: '');
+		if { Process:osName() == 'windows' } then {
+			if { sh != '' && !sh:startsWith(prefix: '/') } then { return sh; }
+			return Process:getEnv(key: 'COMSPEC', default: 'cmd.exe');
+		}
 		return if({ sh != '' }, { sh }, { '/bin/sh' });
 	}
 
