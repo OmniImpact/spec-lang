@@ -281,8 +281,10 @@ jobs:
             mount -f "/${CUR_DRIVE}/tmp" /tmp 2>/dev/null || true
           fi
           export SPEC_BIN="bin/spec.exe"
+          cp bin/specbuild.exe /tmp/specbuild-boot.exe
+          /tmp/specbuild-boot.exe utilities/specbuild/specbuild.json
+          rm -f /tmp/specbuild-boot.exe
           for m in \
-            utilities/specbuild/specbuild.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
