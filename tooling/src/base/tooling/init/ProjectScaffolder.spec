@@ -86,7 +86,6 @@ Class is ProjectScaffolder{
 		manifest['source']: entrySource;
 		manifest['sourceDirs']: sourceDirs;
 		manifest['output']: outputBin;
-		manifest['physicalPixelDimensions']: false;
 
 		local Map of Any is tests: [:];
 		tests['dirs']: Array(['tests']);
@@ -178,7 +177,7 @@ Class is ProjectScaffolder{
 		s: "{{s}}\treplace Function of TextEmitter is statusText(){ return statusEm; }\n\n";
 		s: "{{s}}\treplace Function is onAction(){\n";
 		s: "{{s}}\t\tclicks: clicks + 1;\n";
-		s: "{{s}}\t\tstatusEm:emit(value: \"Clicked \" . '{' . '{clicks}' . '} time(s)\");\n";
+		s: "{{s}}\t\tstatusEm:emit(value: \"Clicked \" . (clicks as String) . \" time(s)\");\n";
 		s: "{{s}}\t}\n";
 		s: "{{s}}}\n";
 		return s;

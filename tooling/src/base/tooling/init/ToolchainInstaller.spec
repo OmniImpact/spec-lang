@@ -135,6 +135,7 @@ Class is ToolchainInstaller{
 		local String is stdDst: Path:join(a: shareDir, b: 'stdlib/src');
 		local String is unitDst: Path:join(a: shareDir, b: 'specunit/src');
 		local String is compDst: Path:join(a: shareDir, b: 'compiler/src');
+		local String is toolDst: Path:join(a: shareDir, b: 'tooling/src');
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'stdlib/src'), dstDir: stdDst) } then {
 			res:errorMessage: "Failed to copy stdlib/src to '{{stdDst}}'.";
 			return res;
@@ -147,9 +148,13 @@ Class is ToolchainInstaller{
 			res:errorMessage: "Failed to copy compiler/src to '{{compDst}}'.";
 			return res;
 		}
+		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'tooling/src'), dstDir: toolDst) } then {
+			res:errorMessage: "Failed to copy tooling/src to '{{toolDst}}'.";
+			return res;
+		}
 
 		if { writeConfig } then {
-			ToolchainConfig(binDir: binDir, stdlibDir: stdDst, specunitDir: unitDst, compilerDir: compDst):save();
+			ToolchainConfig(binDir: binDir, stdlibDir: stdDst, specunitDir: unitDst, compilerDir: compDst, toolingDir: toolDst):save();
 		}
 
 		res:ok: true;

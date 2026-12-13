@@ -479,6 +479,14 @@ Class is Driver{
 			local String is stdlibDir: ToolchainConfig:resolveStdlibDir(projectDir: '.');
 			if { stdlibDir != '' } then { sourceDirs:add(item: stdlibDir); }
 		}
+		local Boolean is hasComp: false;
+		each sourceDirs { (String is sd)
+			if { ToolchainConfig:isCompilerDir(dir: sd) } then { hasComp: true; }
+		}
+		if { !hasComp } then {
+			local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '.');
+			if { compDir != '' } then { sourceDirs:add(item: compDir); }
+		}
 	}
 
 	replace Function is init(){

@@ -208,6 +208,15 @@ Class is SpecUnit{
 			if { unitDir == '' && ToolchainConfig:isSpecUnitDir(dir: 'utilities/specunit/src') } then { unitDir: 'utilities/specunit/src'; }
 			if { unitDir != '' } then { dirs:add(item: unitDir); }
 		}
+		local Boolean is hasTooling: false;
+		each dirs { (String is d)
+			if { ToolchainConfig:isToolingDir(dir: d) } then { hasTooling: true; }
+		}
+		if { !hasTooling } then {
+			local String is toolDir: ToolchainConfig:resolveToolingDir(projectDir: '.');
+			if { toolDir == '' && ToolchainConfig:isToolingDir(dir: 'tooling/src') } then { toolDir: 'tooling/src'; }
+			if { toolDir != '' } then { dirs:add(item: toolDir); }
+		}
 		local Array of String is flags: Array();
 		each dirs { (String is sd)
 			flags:add(item: "-s \"{{sd}}\"");

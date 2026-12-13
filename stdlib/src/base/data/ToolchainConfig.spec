@@ -17,6 +17,7 @@ Class is ToolchainConfig{
 	String is stdlibDir: '';
 	String is specunitDir: '';
 	String is compilerDir: '';
+	String is toolingDir: '';
 
 	## Returns the path to the installed `toolchain.json` config file.
 	held Function of String is configPath(){
@@ -36,6 +37,11 @@ Class is ToolchainConfig{
 	## Returns `true` when [dir] contains the Spec compiler sources.
 	held Function of Boolean is isCompilerDir(String is dir){
 		return dir != '' && File:fileExists(path: "{{dir}}/base/compiler/driver/Driver.spec");
+	}
+
+	## Returns `true` when [dir] contains the `base:tooling` sources.
+	held Function of Boolean is isToolingDir(String is dir){
+		return dir != '' && File:fileExists(path: "{{dir}}/base/tooling/unit/SpecUnitProtocol.spec");
 	}
 
 	## Returns `true` when [sourceDirs] already includes a `stdlib/src` directory.
@@ -64,6 +70,7 @@ Class is ToolchainConfig{
 		cfg:stdlibDir: raw:getString(key: 'stdlibDir');
 		cfg:specunitDir: raw:getString(key: 'specunitDir');
 		cfg:compilerDir: raw:getString(key: 'compilerDir');
+		cfg:toolingDir: raw:getString(key: 'toolingDir');
 
 		local String is specHome: Process:getEnv(key: 'SPEC_HOME', default: ''):trim();
 		if { specHome != '' } then {
@@ -81,6 +88,9 @@ Class is ToolchainConfig{
 			local String is envComp: Path:join(a: specHome, b: 'compiler/src');
 			if { ToolchainConfig:isCompilerDir(dir: envComp) } then { cfg:compilerDir: envComp; }
 
+			local String is envTool: Path:join(a: specHome, b: 'tooling/src');
+			if { ToolchainConfig:isToolingDir(dir: envTool) } then { cfg:toolingDir: envTool; }
+
 			local String is envBin: Path:join(a: specHome, b: 'bin');
 			if { Dir:isDir(path: envBin) } then { cfg:binDir: envBin; }
 		}
@@ -94,6 +104,7 @@ Class is ToolchainConfig{
 		obj['stdlibDir']: stdlibDir;
 		obj['specunitDir']: specunitDir;
 		obj['compilerDir']: compilerDir;
+		obj['toolingDir']: toolingDir;
 		AppConfig(appName: 'spec', fileName: 'toolchain.json'):saveMap(obj: obj);
 	}
 
@@ -189,6 +200,19 @@ Class is ToolchainConfig{
 		if { found != '' } then { return found; }
 		local ToolchainConfig is cfg: ToolchainConfig:load();
 		if { ToolchainConfig:isCompilerDir(dir: cfg:compilerDir) } then { return cfg:compilerDir; }
+		return '';
+	}
+
+	## Resolves the `tooling/src` directory for [projectDir] (manifest -> `SPEC_HOME` -> `toolchain.json`).
+	held Function of String is resolveToolingDir(String is projectDir: ''){
+		local Array of String is mDirs: ToolchainConfig:manifestSourceDirs(projectDir: projectDir);
+		local String is found: '';
+		each mDirs { (String is d)
+			if { found == '' && ToolchainConfig:isToolingDir(dir: d) } then { found: d; }
+		}
+		if { found != '' } then { return found; }
+		local ToolchainConfig is cfg: ToolchainConfig:load();
+		if { ToolchainConfig:isToolingDir(dir: cfg:toolingDir) } then { return cfg:toolingDir; }
 		return '';
 	}
 }

@@ -9,11 +9,17 @@
 #
 # Usage:
 #   ./bootstrap.sh            Bootstrap compiler (auto-decompressing spec.ll.gz)
+#   ./bootstrap.sh install    Bootstrap compiler, build specbuild/specinit, and run specinit install
 #   ./bootstrap.sh package    Compress bootstrap/spec.ll -> bootstrap/spec.ll.gz
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 cd "$SCRIPT_DIR"
+
+INSTALL_AFTER=0
+if [ "${1:-}" = "install" ] || [ "${1:-}" = "--install" ]; then
+	INSTALL_AFTER=1
+fi
 
 if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 	if [ ! -f "bootstrap/spec.ll" ]; then
@@ -313,6 +319,13 @@ for cycle in 1 2 3; do
 			echo "Note: bootstrap/spec.ll updated. Run './bootstrap.sh package' to refresh bootstrap/spec.ll.gz."
 		fi
 		echo "Spec compiler bootstrapped successfully!"
+		if [ "$INSTALL_AFTER" -eq 1 ]; then
+			echo "Building specbuild and specinit..."
+			bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
+			bin/specbuild utilities/specinit/specinit.json
+			bin/specinit install
+			exit 0
+		fi
 		bin/spec --help || true
 		check_core_utilities
 		exit 0
