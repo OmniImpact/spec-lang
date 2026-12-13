@@ -72,6 +72,7 @@ Class is SuitApp{
 	local SuitWindow is activeWin: ();
 	local Boolean is hasActiveWin: false;
 	local Boolean is inputConsumed: false;
+	local Boolean is pinchGestureActive: false;
 	local [SuitView] is activeViewSlot: [];
 
 	## Initializes a new [SuitApp] instance with [title], [width], [height], [minWidth], ....
@@ -409,6 +410,74 @@ Class is SuitApp{
 		return state:isRunning();
 	}
 
+	local Function of Boolean is shouldSuppressPinchAxis(InputEvent is ev){
+		local Boolean is suppress: false;
+		match ev when [
+			InputEvent:PointerPinch: local Function(Int is phase, Int is _s, Int is _dx, Int is _dy){
+				pinchGestureActive: phase != 2;
+			},
+			InputEvent:PointerAxis: local Function(Int is _a, Int is _d, Boolean is _p){
+				if { pinchGestureActive } then { suppress: true; }
+			},
+			else: {}
+		]
+		return suppress;
+	}
+
+	local Function is dispatchUiEvent(InputEvent is ev){
+		local Boolean is overlayWasOpen: false;
+		if { hasRoot } then {
+			overlayWasOpen: rootNode:hasOpenOverlay();
+			if { !overlayWasOpen } then {
+				match ev when [
+					InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
+						if { keyboardNav && pressed && (button == 1 || button == MouseButton:LEFT:value()) } then {
+							if { FocusNav:shared:syncClick(root: rootNode, x: x, y: y) } then { requestUiRedraw(); }
+						}
+					},
+					else: {}
+				]
+			}
+		}
+		inputConsumed: false;
+		onInput(ev);
+		if { hasRoot } then {
+			match ev when [
+				InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
+					local Int is curShape: 0;
+					if { entered } then {
+						curShape: rootNode:cursorOverlayAt(x: x, y: y);
+						if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
+					}
+					state:setTargetCursor(shape: curShape, force: true);
+				},
+				InputEvent:PointerMotion: local Function(Int is x, Int is y){
+					local Int is curShape: rootNode:cursorOverlayAt(x: x, y: y);
+					if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
+					state:setTargetCursor(shape: curShape);
+				},
+				InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+					if { !inputConsumed && keyboardNav && pressed && key == KeyCode:TAB } then {
+						if { FocusNav:shared:stepTab(root: rootNode, reverse: KeyMod:hasShift(mods: mods)) } then {
+							requestUiRedraw();
+						}
+					}
+					local Boolean is hasMenu: activeMenuBarSlot:length() > 0;
+					local Boolean is menuAlreadyHandled: if({ pressed && hasMenu }, { activeMenuBarSlot:get(index: 0):consumeHandledInOnEvent() }, { false });
+					if { !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenu &&
+						(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
+						if { activeMenuBarSlot:get(index: 0):handleShortcut(key: key, mods: mods) } then {
+							requestUiRedraw();
+						}
+					}
+				},
+				else: local Function(){
+					local Int is _noop: 0;
+				}
+			]
+		}
+	}
+
 	local Function is uiWorkerLoop(){
 		local Array of InputEvent is batch: Array();
 		local Int is lastIdleAnimMs: Time:monotonicMs();
@@ -419,56 +488,8 @@ Class is SuitApp{
 			local Int is i: 0;
 			while { i < batch:length() } {
 				local InputEvent is ev: batch:get(index: i, default: InputEvent:None);
-				local Boolean is overlayWasOpen: false;
-				if { hasRoot } then {
-					overlayWasOpen: rootNode:hasOpenOverlay();
-					if { !overlayWasOpen } then {
-						match ev when [
-							InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
-								if { keyboardNav && pressed && (button == 1 || button == MouseButton:LEFT:value()) } then {
-									if { FocusNav:shared:syncClick(root: rootNode, x: x, y: y) } then { requestUiRedraw(); }
-								}
-							},
-							else: {}
-						]
-					}
-				}
-				inputConsumed: false;
-				onInput(ev);
-				if { hasRoot } then {
-					match ev when [
-						InputEvent:PointerEnter: local Function(Boolean is entered, Int is x, Int is y){
-							local Int is curShape: 0;
-							if { entered } then {
-								curShape: rootNode:cursorOverlayAt(x: x, y: y);
-								if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
-							}
-							state:setTargetCursor(shape: curShape, force: true);
-						},
-						InputEvent:PointerMotion: local Function(Int is x, Int is y){
-							local Int is curShape: rootNode:cursorOverlayAt(x: x, y: y);
-							if { curShape == 0 } then { curShape: rootNode:cursorAt(x: x, y: y); }
-							state:setTargetCursor(shape: curShape);
-						},
-						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-							if { !inputConsumed && keyboardNav && pressed && key == KeyCode:TAB } then {
-								if { FocusNav:shared:stepTab(root: rootNode, reverse: KeyMod:hasShift(mods: mods)) } then {
-									requestUiRedraw();
-								}
-							}
-							local Boolean is hasMenu: activeMenuBarSlot:length() > 0;
-							local Boolean is menuAlreadyHandled: if({ pressed && hasMenu }, { activeMenuBarSlot:get(index: 0):consumeHandledInOnEvent() }, { false });
-							if { !inputConsumed && !menuAlreadyHandled && keyboardNav && pressed && hasMenu &&
-								(KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
-								if { activeMenuBarSlot:get(index: 0):handleShortcut(key: key, mods: mods) } then {
-									requestUiRedraw();
-								}
-							}
-						},
-						else: local Function(){
-							local Int is _noop: 0;
-						}
-					]
+				if { !shouldSuppressPinchAxis(ev: ev) } then {
+					dispatchUiEvent(ev: ev);
 				}
 				i: i + 1;
 			}

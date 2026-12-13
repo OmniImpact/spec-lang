@@ -30,6 +30,7 @@ Class is SuitSecondaryWindow{
 	local Boolean is openFlag: false;
 	Boolean is openDone: false;
 	local Boolean is dirtyFlag: true;
+	local Boolean is pinchGestureActive: false;
 	local Float is appliedScale: 0.0;
 	local Int is lastAnimMs: 0;
 
@@ -99,7 +100,19 @@ Class is SuitSecondaryWindow{
 			Node:pushDispatchRoot(root: rootNode);
 			Defer:push(action: { Node:popDispatchRoot(); });
 			while { ev != InputEvent:None } {
-				if { rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
+				local Boolean is skipScrollInPinch: false;
+				match ev when [
+					InputEvent:PointerPinch: local Function(Int is phase, Int is _s, Int is _dx, Int is _dy){
+						pinchGestureActive: phase != 2;
+					},
+					InputEvent:PointerAxis: local Function(Int is _a, Int is _d, Boolean is _p){
+						if { pinchGestureActive } then { skipScrollInPinch: true; }
+					},
+					else: {}
+				]
+				if { !skipScrollInPinch } then {
+					if { rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
+				}
 				ev: win:pollEvent();
 			}
 		}

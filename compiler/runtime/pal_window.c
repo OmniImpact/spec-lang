@@ -566,6 +566,8 @@ typedef struct SpecWaylandWindow {
     bool pointer_on_surface;
     bool touch_on_surface;
     bool pinch_on_surface;
+    double pinch_dx_rem;
+    double pinch_dy_rem;
     SpecInputEvent* ev_queue;
     int ev_head;
     int ev_tail;
@@ -942,6 +944,20 @@ static void _spec_ptr_button(void* data, struct wl_pointer* ptr, uint32_t serial
 }
 static void _spec_flush_axis_frame(SpecWaylandWindow* w) {
     if (!w) return;
+    if (w->pinch_on_surface) {
+        w->scroll_rem_x = 0.0;
+        w->scroll_rem_y = 0.0;
+        for (uint32_t a = 0; a < 2; a++) {
+            w->axis_has_v[a] = false;
+            w->axis_pending_v[a] = 0.0;
+            w->axis_has_disc[a] = false;
+            w->axis_pending_disc[a] = 0;
+            w->axis_has_v120[a] = false;
+            w->axis_pending_v120[a] = 0;
+        }
+        w->axis_source = -1;
+        return;
+    }
     double sf = (double)_spec_effective_scale_milli(w) / 1000.0;
     if (sf <= 0.0) sf = 1.0;
     for (uint32_t a = 0; a < 2; a++) {
@@ -1107,6 +1123,8 @@ static void _spec_pinch_begin(void* data, void* pinch, uint32_t serial, uint32_t
         w->last_input_serial = serial;
         if (surface == w->surface) {
             w->pinch_on_surface = true;
+            w->pinch_dx_rem = 0.0;
+            w->pinch_dy_rem = 0.0;
             _spec_push_event(w, 12, 0, 1000, (int)fingers, 0);
         }
     }
@@ -1117,8 +1135,14 @@ static void _spec_pinch_update(void* data, void* pinch, uint32_t time, int32_t d
     if (w && w->pinch_on_surface) {
         double scale = (double)scale_f / 256.0;
         int scale_permille = (int)(scale * 1000.0 + (scale >= 0.0 ? 0.5 : -0.5));
-        int dx = _spec_scale_fixed(w, dx_f);
-        int dy = _spec_scale_fixed(w, dy_f);
+        double sf = (double)_spec_effective_scale_milli(w) / 1000.0;
+        if (sf <= 0.0) sf = 1.0;
+        double fdx = ((double)dx_f / 256.0) * sf + w->pinch_dx_rem;
+        double fdy = ((double)dy_f / 256.0) * sf + w->pinch_dy_rem;
+        int dx = (int)fdx;
+        int dy = (int)fdy;
+        w->pinch_dx_rem = fdx - (double)dx;
+        w->pinch_dy_rem = fdy - (double)dy;
         _spec_push_event(w, 12, 1, scale_permille, dx, dy);
     }
 }
@@ -1127,6 +1151,8 @@ static void _spec_pinch_end(void* data, void* pinch, uint32_t serial, uint32_t t
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (w && w->pinch_on_surface) {
         w->pinch_on_surface = false;
+        w->pinch_dx_rem = 0.0;
+        w->pinch_dy_rem = 0.0;
         _spec_push_event(w, 12, 2, 1000, cancelled, 0);
     }
 }
@@ -3790,6 +3816,16 @@ typedef struct SpecMacWindow {
     int closed;
     int decorated;
     int use_vulkan;
+    int pinch_active;
+    double pinch_scale;
+    int touch_centroid_valid;
+    int touch_count;
+    double touch_cx;
+    double touch_cy;
+    double pinch_dx_rem;
+    double pinch_dy_rem;
+    double pinch_pending_dx;
+    double pinch_pending_dy;
     id last_mouse_down_ev;
     int click_pending;
     int click_x;
@@ -3914,6 +3950,7 @@ static PFN_CGImageRelease _spec_cg_img_rel = NULL;
 #define _spec_m0_bool(o, s) ((signed char (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_cstr(o, s) ((const char* (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 #define _spec_m0_pt(o, s) ((CGPoint (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
+#define _spec_m0_sz(o, s) ((CGSize (*)(id, SEL))_spec_objc_msgSend)((id)(o), _spec_sel_registerName(s))
 
 static inline int _spec_mac_round_px(double v) {
     return (int)(v >= 0.0 ? (v + 0.5) : (v - 0.5));
@@ -4144,6 +4181,59 @@ static int _spec_mac_translate_keycode(unsigned short kc, id ev) {
     return 0;
 }
 
+static void _spec_mac_update_touch_centroid(SpecMacWindow* target, id ev, double sf) {
+    if (!target || !ev) return;
+    id touches = ((id (*)(id, SEL, unsigned long, id))_spec_objc_msgSend)(
+        ev, _spec_sel_registerName("touchesMatchingPhase:inView:"), 7UL, nil);
+    if (!touches) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    unsigned long count = _spec_m0_u64(touches, "count");
+    if (count < 2) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    id arr = _spec_m0(touches, "allObjects");
+    if (!arr) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    double sum_x = 0.0;
+    double sum_y = 0.0;
+    int valid_count = 0;
+    for (unsigned long i = 0; i < count; i++) {
+        id touch = ((id (*)(id, SEL, unsigned long))_spec_objc_msgSend)(
+            arr, _spec_sel_registerName("objectAtIndex:"), i);
+        if (!touch) continue;
+        CGPoint np = _spec_m0_pt(touch, "normalizedPosition");
+        CGSize dsz = _spec_m0_sz(touch, "deviceSize");
+        if (dsz.width <= 0.0 || dsz.height <= 0.0) continue;
+        sum_x += np.x * dsz.width;
+        sum_y += (1.0 - np.y) * dsz.height;
+        valid_count++;
+    }
+    if (valid_count < 2) {
+        target->touch_centroid_valid = 0;
+        target->touch_count = 0;
+        return;
+    }
+    double cx = sum_x / (double)valid_count;
+    double cy = sum_y / (double)valid_count;
+    if (target->touch_centroid_valid && target->touch_count == valid_count) {
+        double gain = 2.5;
+        target->pinch_pending_dx += (cx - target->touch_cx) * sf * gain;
+        target->pinch_pending_dy += (cy - target->touch_cy) * sf * gain;
+    }
+    target->touch_cx = cx;
+    target->touch_cy = cy;
+    target->touch_count = valid_count;
+    target->touch_centroid_valid = 1;
+}
+
 static int _spec_mac_translate_mods(unsigned long flags) {
     int m = 0;
     if (flags & (1UL << 17)) m |= 1; /* Shift */
@@ -4199,6 +4289,8 @@ static long long _spec_mac_open_ex_impl(long long title_cstr, long long width, l
 
     id cv = _spec_m0(win, "contentView");
     _spec_m1_bool(cv, "setWantsLayer:", 1);
+    _spec_m1_bool(cv, "setAcceptsTouchEvents:", 1);
+    _spec_m1_bool(cv, "setWantsRestingTouches:", 0);
     id layer = nil;
     if (use_vulkan) {
         id cls_metal = (id)_spec_objc_getClass("CAMetalLayer");
@@ -4390,7 +4482,57 @@ static void _spec_mac_ev_fiber_proc(void) {
                     if (tk != 0) {
                         _spec_mac_push_ev(target, 4, tk, 0, target->mods, 0);
                     }
+                } else if (etype == 29) { /* NSEventTypeGesture */
+                    if (target->pinch_active) {
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                    }
+                } else if (etype == 30) { /* NSEventTypeMagnify */
+                    unsigned long phase = _spec_m0_u64(ev, "phase");
+                    double mag = _spec_m0_dbl(ev, "magnification");
+                    if (phase == 1 || (!target->pinch_active && phase != 8 && phase != 16)) {
+                        target->pinch_active = 1;
+                        target->pinch_scale = 1.0;
+                        target->touch_centroid_valid = 0;
+                        target->touch_count = 0;
+                        target->pinch_dx_rem = 0.0;
+                        target->pinch_dy_rem = 0.0;
+                        target->pinch_pending_dx = 0.0;
+                        target->pinch_pending_dy = 0.0;
+                        _spec_mac_push_ev(target, 12, 0, 1000, 2, 0);
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                    }
+                    if (phase == 4 || (phase == 0 && target->pinch_active)) {
+                        _spec_mac_update_touch_centroid(target, ev, sf);
+                        target->pinch_scale *= (1.0 + mag);
+                        if (target->pinch_scale < 0.05) target->pinch_scale = 0.05;
+                        int permille = (int)(target->pinch_scale * 1000.0 + 0.5);
+                        double total_dx = target->pinch_pending_dx + target->pinch_dx_rem;
+                        double total_dy = target->pinch_pending_dy + target->pinch_dy_rem;
+                        int dx = (int)total_dx;
+                        int dy = (int)total_dy;
+                        target->pinch_dx_rem = total_dx - (double)dx;
+                        target->pinch_dy_rem = total_dy - (double)dy;
+                        target->pinch_pending_dx = 0.0;
+                        target->pinch_pending_dy = 0.0;
+                        _spec_mac_push_ev(target, 12, 1, permille, dx, dy);
+                    }
+                    if (phase == 8 || phase == 16) {
+                        if (target->pinch_active) {
+                            target->pinch_active = 0;
+                            target->touch_centroid_valid = 0;
+                            target->touch_count = 0;
+                            target->pinch_dx_rem = 0.0;
+                            target->pinch_dy_rem = 0.0;
+                            target->pinch_pending_dx = 0.0;
+                            target->pinch_pending_dy = 0.0;
+                            _spec_mac_push_ev(target, 12, 2, 1000, (phase == 16) ? 1 : 0, 0);
+                        }
+                    }
                 } else if (etype == 22) { /* ScrollWheel */
+                    if (target->pinch_active) {
+                        target->scroll_rem_x = 0.0;
+                        target->scroll_rem_y = 0.0;
+                    } else {
                     double dx = _spec_m0_dbl(ev, "scrollingDeltaX");
                     double dy = _spec_m0_dbl(ev, "scrollingDeltaY");
                     int precise = _spec_m0_bool(ev, "hasPreciseScrollingDeltas") ? 1 : 0;
@@ -4419,6 +4561,7 @@ static void _spec_mac_ev_fiber_proc(void) {
                     }
                     if (idx != 0) {
                         _spec_mac_push_ev(target, 3, 1, -idx, precise, 0);
+                    }
                     }
                 }
 
