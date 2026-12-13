@@ -90,7 +90,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		# Break on line 15: `local Int is total: answer + items:length();`
 		local Array of Int is verified: client:setBreakpoints(file: targetSrc, lines: Array([15]));
 		Assert:isTrue(verified:length() >= 1, "step: verified:length()={{verified:length()}}");
-		Assert:isTrue(client:configurationDone(), 'step: client:configurationDone()');
+		Assert:isTrue(client:configurationDone(), "step: configDone err={{client:lastError}}");
 
 		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop1:stopped, "step: stop1:stopped={{stop1:stopped}} exited={{stop1:exited}}");
@@ -183,7 +183,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(client:initialize(), 'mem: client:initialize()');
 		Assert:isTrue(client:launch(program: targetBin, args: Array(), stopAtEntry: false), 'mem: client:launch()');
 		Assert:isTrue(client:setBreakpoints(file: targetSrc, lines: Array([15])):length() >= 1, 'mem: setBreakpoints >= 1');
-		Assert:isTrue(client:configurationDone(), 'mem: client:configurationDone()');
+		Assert:isTrue(client:configurationDone(), "mem: configDone err={{client:lastError}}");
 
 		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
 		Assert:isTrue(stop1:stopped, "mem: stop1:stopped={{stop1:stopped}} exited={{stop1:exited}}");
@@ -258,7 +258,7 @@ Class of SpecUnitTest is TestSpecDbg{
 		# Line 39: `Output:line(...)` on main thread after ThreadScope:open joins
 		local Array of Int is verified: client:setBreakpoints(file: targetSrc, lines: Array([27, 40]));
 		Assert:isTrue(verified:length() >= 2, "xthread: verified:length()={{verified:length()}}");
-		Assert:isTrue(client:configurationDone(), 'xthread: client:configurationDone()');
+		Assert:isTrue(client:configurationDone(), "xthread: configDone err={{client:lastError}}");
 
 		# 1. Stop inside worker thread
 		local DapStopEvent is stop1: client:waitForStop(timeoutMs: 20000);
