@@ -97,9 +97,9 @@ Class of SpecUnitTest is TestTheoEditor{
 		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: {});
 		wireEditorFocus(frame: frame);
 
-		local TheoBuffer is buf: (width: 60, height: 14);
+		local TheoBuffer is buf: (width: 96, height: 14);
 		local TheoRenderer is renderer: ();
-		frame:layout(x: 0, y: 0, w: 60, h: 14);
+		frame:layout(x: 0, y: 0, w: 96, h: 14);
 		frame:paint(buf: buf, renderer: renderer);
 
 		Assert:isTrue(buf:rowText(y: 1):contains(needle: tmpPath));
