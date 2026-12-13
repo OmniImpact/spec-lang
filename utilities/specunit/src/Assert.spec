@@ -153,8 +153,8 @@ Class is Assert{
 	## Boolean truth.
 	##
 	## @param condition: The condition that must hold.
-	held Function is isTrue(Boolean is condition){
-		AssertHelper():recordCheck(ok: condition, msg: 'isTrue failed');
+	held Function is isTrue(Boolean is condition, String is msg: 'isTrue failed'){
+		AssertHelper():recordCheck(ok: condition, msg: msg);
 	}
 
 	## Boolean falsity.
