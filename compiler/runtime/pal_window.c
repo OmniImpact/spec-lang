@@ -2705,9 +2705,40 @@ long long spec_pal_window_poll_menu_action(void) { return 0; }
 
 #elif defined(_WIN32)
 
+#include <directmanipulation.h>
+
 #ifndef WM_DPICHANGED
 #define WM_DPICHANGED 0x02E0
 #endif
+#ifndef WM_POINTERUPDATE
+#define WM_POINTERUPDATE 0x0245
+#endif
+#ifndef WM_POINTERDOWN
+#define WM_POINTERDOWN 0x0246
+#endif
+#ifndef WM_POINTERUP
+#define WM_POINTERUP 0x0247
+#endif
+#ifndef WM_POINTERCAPTURECHANGED
+#define WM_POINTERCAPTURECHANGED 0x024C
+#endif
+#ifndef DM_POINTERHITTEST
+#define DM_POINTERHITTEST 0x0250
+#endif
+#ifndef PT_TOUCH
+#define PT_TOUCH 2
+#endif
+#ifndef PT_TOUCHPAD
+#define PT_TOUCHPAD 5
+#endif
+
+static const GUID _spec_CLSID_DirectManipulationManager = { 0x54e211b6, 0x3650, 0x4f75, { 0x83, 0x34, 0xfa, 0x35, 0x95, 0x98, 0xe1, 0xc5 } };
+static const GUID _spec_IID_IDirectManipulationManager = { 0xfbf5d3b4, 0x70c7, 0x4163, { 0x93, 0x22, 0x5a, 0x6f, 0x66, 0x0d, 0x6f, 0xbc } };
+static const GUID _spec_IID_IDirectManipulationUpdateManager = { 0xb0ae62fd, 0xbe34, 0x46e7, { 0x9c, 0xaa, 0xd3, 0x61, 0xfa, 0xcb, 0xb9, 0xcc } };
+static const GUID _spec_IID_IDirectManipulationViewport = { 0x28b85a3d, 0x60a0, 0x48bd, { 0x9b, 0xa1, 0x5c, 0xe8, 0xd9, 0xea, 0x3a, 0x6d } };
+static const GUID _spec_IID_IDirectManipulationViewportEventHandler = { 0x952121da, 0xd69f, 0x45f9, { 0xb0, 0xf9, 0xf2, 0x39, 0x44, 0x32, 0x1a, 0x6d } };
+static const GUID _spec_IID_IDirectManipulationContent = { 0xb89962cb, 0x3d89, 0x442b, { 0xbb, 0x58, 0x50, 0x98, 0xfa, 0x0f, 0x9f, 0x16 } };
+static const GUID _spec_IID_IUnknown = { 0x00000000, 0x0000, 0x0000, { 0xc0, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x46 } };
 
 #define SPEC_WIN32_MAX_WINDOWS 32
 
@@ -2748,6 +2779,8 @@ typedef struct {
     int right_click_y;
     int scroll_x;
     int scroll_y;
+    int wheel_rem_x;
+    int wheel_rem_y;
     int mods;
     uint16_t high_surrogate;
     int* key_queue;
@@ -2766,6 +2799,16 @@ typedef struct {
     int last_pix_h;
     size_t last_pix_cap;
     bool layered;
+    IDirectManipulationManager* dm_mgr;
+    IDirectManipulationUpdateManager* dm_update;
+    IDirectManipulationViewport* dm_vp;
+    void* dm_handler;
+    DWORD dm_cookie;
+    bool dm_active;
+    bool dm_pinching;
+    int dm_last_permille;
+    float dm_last_tx;
+    float dm_last_ty;
 } SpecWin32Window;
 
 static SpecWin32Window _spec_win32_windows[SPEC_WIN32_MAX_WINDOWS];
@@ -2780,6 +2823,252 @@ static SpecWin32Window* _spec_win32_get(long long handle) {
     if (handle <= 0 || handle > SPEC_WIN32_MAX_WINDOWS) return NULL;
     SpecWin32Window* w = &_spec_win32_windows[handle - 1];
     return w->active ? w : NULL;
+}
+
+typedef DWORD SpecWin32PointerInputType;
+typedef struct {
+    SpecWin32PointerInputType pointerType;
+    UINT32 pointerId;
+    UINT32 frameId;
+    UINT32 pointerFlags;
+    HANDLE sourceDevice;
+    HWND hwndTarget;
+    POINT ptPixelLocation;
+    POINT ptHimetricLocation;
+    POINT ptPixelLocationRaw;
+    POINT ptHimetricLocationRaw;
+    DWORD dwTime;
+    UINT32 historyCount;
+    INT32 InputData;
+    DWORD dwKeyStates;
+    UINT64 PerformanceCount;
+    int ButtonChangeType;
+} SpecWin32PointerInfo;
+
+typedef BOOL (WINAPI *SpecGetPointerTypeFn)(UINT32 pointerId, SpecWin32PointerInputType* pointerType);
+typedef BOOL (WINAPI *SpecGetPointerInfoFn)(UINT32 pointerId, SpecWin32PointerInfo* pointerInfo);
+typedef HRESULT (WINAPI *SpecCoInitializeExFn)(LPVOID pvReserved, DWORD dwCoInit);
+typedef HRESULT (WINAPI *SpecCoCreateInstanceFn)(REFCLSID rclsid, LPUNKNOWN pUnkOuter, DWORD dwClsContext, REFIID riid, LPVOID* ppv);
+
+static SpecGetPointerTypeFn _spec_GetPointerType = NULL;
+static SpecGetPointerInfoFn _spec_GetPointerInfo = NULL;
+static bool _spec_pointer_api_init = false;
+
+static void _spec_win32_init_pointer_api(void) {
+    if (_spec_pointer_api_init) return;
+    _spec_pointer_api_init = true;
+    HMODULE u32 = GetModuleHandleW(L"user32.dll");
+    if (u32) {
+        _spec_GetPointerType = (SpecGetPointerTypeFn)(void*)GetProcAddress(u32, "GetPointerType");
+        _spec_GetPointerInfo = (SpecGetPointerInfoFn)(void*)GetProcAddress(u32, "GetPointerInfo");
+    }
+}
+
+typedef struct {
+    const IDirectManipulationViewportEventHandlerVtbl* lpVtbl;
+    LONG ref_count;
+    SpecWin32Window* win;
+} SpecWin32DmHandler;
+
+static void _spec_win32_push_event(SpecWin32Window* w, int32_t kind, int32_t a, int32_t b, int32_t c, int32_t d);
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_qi(IDirectManipulationViewportEventHandler* This, REFIID riid, void** ppv) {
+    if (!ppv) return E_POINTER;
+    if (IsEqualGUID(riid, &_spec_IID_IUnknown) || IsEqualGUID(riid, &_spec_IID_IDirectManipulationViewportEventHandler)) {
+        *ppv = This;
+        This->lpVtbl->AddRef(This);
+        return S_OK;
+    }
+    *ppv = NULL;
+    return E_NOINTERFACE;
+}
+
+static ULONG STDMETHODCALLTYPE _spec_dm_addref(IDirectManipulationViewportEventHandler* This) {
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    return (ULONG)InterlockedIncrement(&h->ref_count);
+}
+
+static ULONG STDMETHODCALLTYPE _spec_dm_release(IDirectManipulationViewportEventHandler* This) {
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    ULONG rc = (ULONG)InterlockedDecrement(&h->ref_count);
+    if (rc == 0) free(h);
+    return rc;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_status(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport, DIRECTMANIPULATION_STATUS current, DIRECTMANIPULATION_STATUS previous) {
+    (void)previous;
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    SpecWin32Window* w = h ? h->win : NULL;
+    if (!w || !w->active) return S_OK;
+    if (current == DIRECTMANIPULATION_RUNNING && !w->dm_active) {
+        w->dm_active = true;
+        w->dm_pinching = false;
+        w->dm_last_permille = 1000;
+        w->dm_last_tx = 0.0f;
+        w->dm_last_ty = 0.0f;
+    } else if ((current == DIRECTMANIPULATION_READY || current == DIRECTMANIPULATION_ENABLED || current == DIRECTMANIPULATION_SUSPENDED) && w->dm_active) {
+        w->dm_active = false;
+        if (w->dm_pinching) {
+            w->dm_pinching = false;
+            _spec_win32_push_event(w, 12, 2, 1000, 0, 0);
+        }
+        if (viewport) {
+            float vw = (float)(w->width > 0 ? w->width : 1);
+            float vh = (float)(w->height > 0 ? w->height : 1);
+            viewport->lpVtbl->ZoomToRect(viewport, 0.0f, 0.0f, vw, vh, FALSE);
+        }
+    }
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_vp_updated(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport) {
+    (void)This; (void)viewport;
+    return S_OK;
+}
+
+static HRESULT STDMETHODCALLTYPE _spec_dm_content_updated(IDirectManipulationViewportEventHandler* This, IDirectManipulationViewport* viewport, IDirectManipulationContent* content) {
+    (void)viewport;
+    SpecWin32DmHandler* h = (SpecWin32DmHandler*)This;
+    SpecWin32Window* w = h ? h->win : NULL;
+    if (!w || !w->active || !w->dm_active || !content) return S_OK;
+    float m[6] = { 1.0f, 0.0f, 0.0f, 1.0f, 0.0f, 0.0f };
+    if (SUCCEEDED(content->lpVtbl->GetContentTransform(content, m, 6))) {
+        float scale = m[0];
+        float tx = m[4];
+        float ty = m[5];
+        float dxf = tx - w->dm_last_tx;
+        float dyf = ty - w->dm_last_ty;
+        int dx = (int)(dxf + (dxf >= 0.0f ? 0.5f : -0.5f));
+        int dy = (int)(dyf + (dyf >= 0.0f ? 0.5f : -0.5f));
+        w->dm_last_tx += (float)dx;
+        w->dm_last_ty += (float)dy;
+        float ds = scale - 1.0f;
+        if (ds < 0.0f) ds = -ds;
+        if (!w->dm_pinching && ds > 0.005f) {
+            w->dm_pinching = true;
+            w->dm_last_permille = 1000;
+            _spec_win32_push_event(w, 12, 0, 1000, 2, 0);
+        }
+        if (w->dm_pinching) {
+            if (scale > 0.01f) {
+                int permille = (int)(scale * 1000.0f + 0.5f);
+                if (permille != w->dm_last_permille || dx != 0 || dy != 0) {
+                    w->dm_last_permille = permille;
+                    _spec_win32_push_event(w, 12, 1, permille, dx, dy);
+                }
+            }
+        } else {
+            if (dy != 0) {
+                int ady = -dy;
+                w->scroll_y += ady;
+                _spec_win32_push_event(w, 3, 0, ady, 1, 0);
+            }
+            if (dx != 0) {
+                int adx = -dx;
+                w->scroll_x += adx;
+                _spec_win32_push_event(w, 3, 1, adx, 1, 0);
+            }
+        }
+    }
+    return S_OK;
+}
+
+static const IDirectManipulationViewportEventHandlerVtbl _spec_dm_handler_vtbl = {
+    _spec_dm_qi,
+    _spec_dm_addref,
+    _spec_dm_release,
+    _spec_dm_status,
+    _spec_dm_vp_updated,
+    _spec_dm_content_updated
+};
+
+static void _spec_win32_dm_init(SpecWin32Window* w) {
+    if (!w || !w->hwnd) return;
+    _spec_win32_init_pointer_api();
+    HMODULE ole32 = LoadLibraryW(L"ole32.dll");
+    if (!ole32) return;
+    SpecCoInitializeExFn co_init = (SpecCoInitializeExFn)(void*)GetProcAddress(ole32, "CoInitializeEx");
+    SpecCoCreateInstanceFn co_create = (SpecCoCreateInstanceFn)(void*)GetProcAddress(ole32, "CoCreateInstance");
+    if (!co_init || !co_create) return;
+    co_init(NULL, 0x2 /* COINIT_APARTMENTTHREADED */);
+
+    IDirectManipulationManager* mgr = NULL;
+    if (FAILED(co_create(&_spec_CLSID_DirectManipulationManager, NULL, 1 /* CLSCTX_INPROC_SERVER */, &_spec_IID_IDirectManipulationManager, (void**)&mgr)) || !mgr) {
+        return;
+    }
+    IDirectManipulationUpdateManager* upd = NULL;
+    IDirectManipulationViewport* vp = NULL;
+    if (FAILED(mgr->lpVtbl->GetUpdateManager(mgr, &_spec_IID_IDirectManipulationUpdateManager, (void**)&upd)) || !upd ||
+        FAILED(mgr->lpVtbl->CreateViewport(mgr, NULL, w->hwnd, &_spec_IID_IDirectManipulationViewport, (void**)&vp)) || !vp) {
+        if (vp) vp->lpVtbl->Release(vp);
+        if (upd) upd->lpVtbl->Release(upd);
+        mgr->lpVtbl->Release(mgr);
+        return;
+    }
+
+    DIRECTMANIPULATION_CONFIGURATION cfg = (DIRECTMANIPULATION_CONFIGURATION)(
+        DIRECTMANIPULATION_CONFIGURATION_INTERACTION |
+        DIRECTMANIPULATION_CONFIGURATION_TRANSLATION_X |
+        DIRECTMANIPULATION_CONFIGURATION_TRANSLATION_Y |
+        DIRECTMANIPULATION_CONFIGURATION_SCALING
+    );
+    vp->lpVtbl->ActivateConfiguration(vp, cfg);
+    vp->lpVtbl->SetViewportOptions(vp, DIRECTMANIPULATION_VIEWPORT_OPTIONS_MANUALUPDATE);
+    RECT vrc = { 0, 0, w->width > 0 ? w->width : 1, w->height > 0 ? w->height : 1 };
+    vp->lpVtbl->SetViewportRect(vp, &vrc);
+    IDirectManipulationContent* content = NULL;
+    if (SUCCEEDED(vp->lpVtbl->GetPrimaryContent(vp, &_spec_IID_IDirectManipulationContent, (void**)&content)) && content) {
+        RECT crc = { -100000, -100000, 100000, 100000 };
+        content->lpVtbl->SetContentRect(content, &crc);
+        content->lpVtbl->Release(content);
+    }
+
+    SpecWin32DmHandler* handler = (SpecWin32DmHandler*)calloc(1, sizeof(SpecWin32DmHandler));
+    if (handler) {
+        handler->lpVtbl = &_spec_dm_handler_vtbl;
+        handler->ref_count = 1;
+        handler->win = w;
+        DWORD cookie = 0;
+        if (SUCCEEDED(vp->lpVtbl->AddEventHandler(vp, w->hwnd, (IDirectManipulationViewportEventHandler*)handler, &cookie))) {
+            w->dm_handler = handler;
+            w->dm_cookie = cookie;
+        } else {
+            free(handler);
+        }
+    }
+    vp->lpVtbl->Enable(vp);
+    mgr->lpVtbl->Activate(mgr, w->hwnd);
+    w->dm_mgr = mgr;
+    w->dm_update = upd;
+    w->dm_vp = vp;
+}
+
+static void _spec_win32_dm_shutdown(SpecWin32Window* w) {
+    if (!w) return;
+    if (w->dm_vp) {
+        if (w->dm_cookie) {
+            w->dm_vp->lpVtbl->RemoveEventHandler(w->dm_vp, w->dm_cookie);
+            w->dm_cookie = 0;
+        }
+        w->dm_vp->lpVtbl->Disable(w->dm_vp);
+        w->dm_vp->lpVtbl->Release(w->dm_vp);
+        w->dm_vp = NULL;
+    }
+    if (w->dm_handler) {
+        SpecWin32DmHandler* h = (SpecWin32DmHandler*)w->dm_handler;
+        h->win = NULL;
+        ((IDirectManipulationViewportEventHandler*)h)->lpVtbl->Release((IDirectManipulationViewportEventHandler*)h);
+        w->dm_handler = NULL;
+    }
+    if (w->dm_update) {
+        w->dm_update->lpVtbl->Release(w->dm_update);
+        w->dm_update = NULL;
+    }
+    if (w->dm_mgr) {
+        if (w->hwnd) w->dm_mgr->lpVtbl->Deactivate(w->dm_mgr, w->hwnd);
+        w->dm_mgr->lpVtbl->Release(w->dm_mgr);
+        w->dm_mgr = NULL;
+    }
 }
 
 static void _spec_win32_push_key(SpecWin32Window* w, int code) {
@@ -2980,6 +3269,10 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
         case WM_SIZE:
             w->width = (int)LOWORD(lp);
             w->height = (int)HIWORD(lp);
+            if (w->dm_vp && w->width > 0 && w->height > 0) {
+                RECT vrc = { 0, 0, w->width, w->height };
+                w->dm_vp->lpVtbl->SetViewportRect(w->dm_vp, &vrc);
+            }
             if (_spec_in_modal_loop && _spec_main_fiber) {
                 SwitchToFiber(_spec_main_fiber);
             }
@@ -3073,17 +3366,90 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
             return 0;
         }
         case WM_MOUSEWHEEL: {
-            int delta = -((int)(short)HIWORD(wp)) / 12;
+            int raw = -(int)(short)HIWORD(wp);
             int axis = (GetKeyState(VK_SHIFT) & 0x8000) ? 1 : 0;
-            if (axis == 1) { w->scroll_x += delta; } else { w->scroll_y += delta; }
-            _spec_win32_push_event(w, 3, axis, delta, 0, 0);
+            int precise = (raw % 120 != 0) ? 1 : 0;
+            int delta = 0;
+            if (axis == 1) {
+                w->wheel_rem_x += raw;
+                delta = w->wheel_rem_x / 12;
+                w->wheel_rem_x -= delta * 12;
+                w->scroll_x += delta;
+            } else {
+                w->wheel_rem_y += raw;
+                delta = w->wheel_rem_y / 12;
+                w->wheel_rem_y -= delta * 12;
+                w->scroll_y += delta;
+            }
+            if (delta != 0) _spec_win32_push_event(w, 3, axis, delta, precise, 0);
             return 0;
         }
         case WM_MOUSEHWHEEL: {
-            int delta = ((int)(short)HIWORD(wp)) / 12;
+            int raw = (int)(short)HIWORD(wp);
+            int precise = (raw % 120 != 0) ? 1 : 0;
+            w->wheel_rem_x += raw;
+            int delta = w->wheel_rem_x / 12;
+            w->wheel_rem_x -= delta * 12;
             w->scroll_x += delta;
-            _spec_win32_push_event(w, 3, 1, delta, 0, 0);
+            if (delta != 0) _spec_win32_push_event(w, 3, 1, delta, precise, 0);
             return 0;
+        }
+        case DM_POINTERHITTEST: {
+            if (w->dm_vp && _spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCHPAD) {
+                    w->dm_vp->lpVtbl->SetContact(w->dm_vp, pid);
+                    return 0;
+                }
+            }
+            break;
+        }
+        case WM_POINTERDOWN: {
+            if (_spec_GetPointerType && _spec_GetPointerInfo) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                SpecWin32PointerInfo pi;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH && _spec_GetPointerInfo(pid, &pi)) {
+                    POINT p = pi.ptPixelLocation;
+                    ScreenToClient(hwnd, &p);
+                    _spec_win32_push_event(w, 6, (int32_t)pid, p.x, p.y, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERUPDATE: {
+            if (_spec_GetPointerType && _spec_GetPointerInfo) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                SpecWin32PointerInfo pi;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH && _spec_GetPointerInfo(pid, &pi)) {
+                    POINT p = pi.ptPixelLocation;
+                    ScreenToClient(hwnd, &p);
+                    _spec_win32_push_event(w, 8, (int32_t)pid, p.x, p.y, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERUP: {
+            if (_spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH) {
+                    _spec_win32_push_event(w, 7, (int32_t)pid, 0, 0, 0);
+                }
+            }
+            break;
+        }
+        case WM_POINTERCAPTURECHANGED: {
+            if (_spec_GetPointerType) {
+                UINT32 pid = (UINT32)LOWORD(wp);
+                SpecWin32PointerInputType pt = 0;
+                if (_spec_GetPointerType(pid, &pt) && pt == PT_TOUCH) {
+                    _spec_win32_push_event(w, 9, 0, 0, 0, 0);
+                }
+            }
+            break;
         }
         case WM_KEYDOWN:
         case WM_SYSKEYDOWN: {
@@ -3212,6 +3578,7 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     w->dpi = _spec_win32_compute_dpi(hwnd);
 
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)w);
+    _spec_win32_dm_init(w);
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
     return (long long)(slot + 1);
@@ -3280,6 +3647,9 @@ long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
             DispatchMessageW(&msg);
         }
     }
+    if (w->dm_update) {
+        w->dm_update->lpVtbl->Update(w->dm_update, NULL);
+    }
     return w->closed ? 0 : 1;
 }
 
@@ -3290,6 +3660,7 @@ long long spec_pal_window_poll(long long handle) {
 long long spec_pal_window_close(long long handle) {
     SpecWin32Window* w = _spec_win32_get(handle);
     if (!w) return 0;
+    _spec_win32_dm_shutdown(w);
     if (w->hwnd) {
         SetWindowLongPtrW(w->hwnd, GWLP_USERDATA, 0);
         DestroyWindow(w->hwnd);
