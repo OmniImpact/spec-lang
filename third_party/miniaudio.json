@@ -1,0 +1,10 @@
+{
+  "name": "miniaudio",
+  "submodule": "miniaudio",
+  "checkFile": "miniaudio.h",
+  "bridgeSource": "bridges/spec_lib_miniaudio.c",
+  "compileFlags": [
+    "-I{SUBMODULE}",
+    "-I{THIRD_PARTY}/stb"
+  ]
+}

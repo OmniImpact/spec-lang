@@ -20,6 +20,7 @@
 !bootstrap/spec_runtime.c
 !compiler/runtime/*.c
 !support/benchmarks/*.c
+!third_party/bridges/*.c
 # Editor project files
 *.kdev4
 .kdev4/
@@ -39,3 +40,4 @@ support/jetbrains/build/
 # Spec Toolkit binary index cache
 .specdoc.idx
 *.specdoc.idx
+third_party/.cache/

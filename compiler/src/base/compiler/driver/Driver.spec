@@ -339,6 +339,7 @@ Class is Driver{
 		Boolean is nativeCpu,
 		Boolean is usesWindow,
 		String is extraLinkArg,
+		Array of String is extraLinkObjs,
 		Array of String is llOsFlags,
 		ThreadScope is scope,
 		CompilationReport is report
@@ -380,6 +381,7 @@ Class is Driver{
 			local Int is linkT0: Process:clockMs();
 			local Array of String is linkArgs: Array();
 			shardObjPaths:each(action: local Function(String is op){ linkArgs:add(item: op); });
+			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkArgs:add(item: obj); } });
 			linkArgs:add(item: runtimeO);
 			linkArgs:add(item: '-o');
 			linkArgs:add(item: outputPath);
@@ -412,9 +414,16 @@ Class is Driver{
 		Boolean is nativeCpu,
 		Boolean is usesWindow,
 		String is extraLinkArg,
+		Array of String is extraLinkObjs,
 		Array of String is llOsFlags
 	){
-		local Array of String is llArgs: Array([optFlag, '-Wno-override-module', tempLlPath, runtimeO, '-o', outputPath, '-pthread', '-lm']);
+		local Array of String is llArgs: Array([optFlag, '-Wno-override-module', tempLlPath]);
+		extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { llArgs:add(item: obj); } });
+		llArgs:add(item: runtimeO);
+		llArgs:add(item: '-o');
+		llArgs:add(item: outputPath);
+		llArgs:add(item: '-pthread');
+		llArgs:add(item: '-lm');
 		if { nativeCpu } then { llArgs:add(item: '-march=native'); }
 		appendCommonLinkFlags(
 			args: llArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
@@ -615,19 +624,21 @@ Class is Driver{
 		}
 		local String is optFlag: if({ debugMode }, { '-O0' }, { '-O2' });
 		local String is extraLinkArg: args:getString(key: 'link-arg');
+		local String is linkObjRaw: args:getString(key: 'link-obj');
+		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
 		local Int is llCcT0: Process:clockMs();
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(
 				shardLlPaths: shardLlPaths, runtimeO: runtimeO, outputPath: outputPath, optFlag: optFlag,
 				debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
-				extraLinkArg: extraLinkArg, llOsFlags: llOsFlags, scope: scope, report: report
+				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags, scope: scope, report: report
 			)
 		}, {
 			compileSingleWithClang(
 				tempLlPath: tempLlPath, emitLlvmPath: emitLlvmPath, runtimeO: runtimeO, outputPath: outputPath,
 				optFlag: optFlag, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
-				extraLinkArg: extraLinkArg, llOsFlags: llOsFlags
+				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags
 			)
 		});
 		local Int is ccMs: Process:clockMs() - llCcT0;

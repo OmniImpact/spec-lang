@@ -1,0 +1,40 @@
+{
+  "name": "ffmpeg",
+  "submodule": "ffmpeg",
+  "checkFile": "configure",
+  "markerFile": "bundle_libs/.done",
+  "bridgeSource": "bridges/spec_lib_ffmpeg.c",
+  "bundleDir": "{CACHE}/bundle_libs",
+  "linkFlags": {
+    "linux": ["-ldl"]
+  },
+  "buildSteps": {
+    "linux": [
+      "mkdir -p {CACHE}/build {CACHE}/install {CACHE}/bundle_libs",
+      "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug",
+      "make -C {CACHE}/build -j$(nproc)",
+      "make -C {CACHE}/build install",
+      "cp -L {CACHE}/install/lib/libav*.so* {CACHE}/install/lib/libsw*.so* {CACHE}/bundle_libs/",
+      "clang -O2 -shared -fPIC {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -Wl,-rpath,'$ORIGIN' -o {CACHE}/bundle_libs/libspec_ffmpeg_shim.so",
+      "touch {CACHE}/bundle_libs/.done"
+    ],
+    "macos": [
+      "mkdir -p {CACHE}/build {CACHE}/install {CACHE}/bundle_libs",
+      "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug",
+      "make -C {CACHE}/build -j$(sysctl -n hw.ncpu)",
+      "make -C {CACHE}/build install",
+      "cp -L {CACHE}/install/lib/libav*.dylib {CACHE}/install/lib/libsw*.dylib {CACHE}/bundle_libs/",
+      "clang -O2 -shared -fPIC {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -Wl,-rpath,@loader_path -o {CACHE}/bundle_libs/libspec_ffmpeg_shim.dylib",
+      "touch {CACHE}/bundle_libs/.done"
+    ],
+    "windows": [
+      "mkdir -p {CACHE}/build {CACHE}/install {CACHE}/bundle_libs",
+      "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug",
+      "make -C {CACHE}/build -j$(nproc)",
+      "make -C {CACHE}/build install",
+      "cp -L {CACHE}/install/bin/av*.dll {CACHE}/install/bin/sw*.dll {CACHE}/bundle_libs/",
+      "clang -O2 -shared {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -o {CACHE}/bundle_libs/spec_ffmpeg_shim.dll",
+      "touch {CACHE}/bundle_libs/.done"
+    ]
+  }
+}

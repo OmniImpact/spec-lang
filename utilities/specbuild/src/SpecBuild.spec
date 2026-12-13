@@ -15,7 +15,7 @@ Class is SpecBuild{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'build', PluginDriverBuilder],
-		['specbuild', 'coordinator', [AppInstaller, AssetBundler]],
+		['specbuild', 'coordinator', [AppInstaller, AssetBundler, ThirdPartyLibsBuilder]],
 		['specbuild', 'model', [BuildManifest, TestsManifest]],
 		['specbuild', 'util', BuildPaths]
 	];
@@ -317,12 +317,28 @@ Class is SpecBuild{
 			}
 			compiler: customBin;
 		}
+		local ThirdPartyLibsBuilder is libsBuilder: ();
+		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
+			Stderr:line("[specbuild] Error: {{libsBuilder:errorMessage}}");
+			Process:exit(status: 1);
+		}
+		times libsBuilder:bundledAssets:length() { (Int is bi)
+			manifest:bundled:add(item: libsBuilder:bundledAssets:get(index: bi));
+		}
+
 		local String is resolvedIcon: if({ manifest:icon != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:icon) }, { '' });
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			args: args, resolvedSource: resolvedSource, output: targetOut,
 			configDir: configDir, sourceDirs: manifest:sourceDirs, flags: manifest:flags, winResObj: winResObj
 		);
+		times libsBuilder:linkObjs:length() { (Int is oi)
+			specArgs:add(item: '--link-obj');
+			specArgs:add(item: libsBuilder:linkObjs:get(index: oi));
+		}
+		times libsBuilder:linkArgs:length() { (Int is ai)
+			specArgs:add(item: "--link-arg={{libsBuilder:linkArgs:get(index: ai)}}");
+		}
 		local Int is exitCode: :compileTarget(
 			compiler: compiler, specArgs: specArgs, name: manifest:name, version: manifest:version,
 			resolvedSource: resolvedSource, output: targetOut, winResObj: winResObj, verbose: verbose

@@ -14751,3 +14751,69 @@ long long spec_pal_vulkan_pack_f32(long long dst_ptr, long long byte_offset, dou
     }
     return 0;
 }
+
+
+typedef const char* (*SpecMediaCodecsFn)(const char* kind);
+typedef struct {
+    const char* name;
+    SpecMediaCodecsFn codecs_fn;
+} SpecMediaBackend;
+
+static SpecMediaBackend _spec_media_backends[16];
+static int _spec_media_backend_count = 0;
+static char _spec_media_libs_dir[1024] = {0};
+
+void spec_media_register_backend(const char* name, SpecMediaCodecsFn codecs_fn) {
+    if (!name || !codecs_fn || _spec_media_backend_count >= 16) return;
+    for (int i = 0; i < _spec_media_backend_count; i++) {
+        if (strcmp(_spec_media_backends[i].name, name) == 0) return;
+    }
+    _spec_media_backends[_spec_media_backend_count].name = name;
+    _spec_media_backends[_spec_media_backend_count].codecs_fn = codecs_fn;
+    _spec_media_backend_count++;
+}
+
+const char* spec_media_get_libs_dir(void) {
+    return _spec_media_libs_dir;
+}
+
+long long spec_pal_media_set_libs_dir(long long dir_ptr) {
+    if (dir_ptr) {
+        snprintf(_spec_media_libs_dir, sizeof(_spec_media_libs_dir), "%s", (const char*)(intptr_t)dir_ptr);
+    }
+    return 0;
+}
+
+long long spec_pal_media_loaded_libs(long long out_buf, long long out_cap) {
+    if (!out_buf || out_cap <= 1) return 0;
+    char* dst = (char*)(intptr_t)out_buf;
+    long long pos = 0;
+    for (int i = 0; i < _spec_media_backend_count; i++) {
+        const char* nm = _spec_media_backends[i].name;
+        size_t len = strlen(nm);
+        if (pos + (long long)len + 2 >= out_cap) break;
+        if (pos > 0) dst[pos++] = '\n';
+        memcpy(dst + pos, nm, len);
+        pos += (long long)len;
+    }
+    dst[pos] = '\0';
+    return pos;
+}
+
+long long spec_pal_media_codecs(long long lib_ptr, long long kind_ptr, long long out_buf, long long out_cap) {
+    if (!lib_ptr || !kind_ptr || !out_buf || out_cap <= 1) return 0;
+    const char* lib = (const char*)(intptr_t)lib_ptr;
+    const char* kind = (const char*)(intptr_t)kind_ptr;
+    for (int i = 0; i < _spec_media_backend_count; i++) {
+        if (strcmp(_spec_media_backends[i].name, lib) == 0) {
+            const char* res = _spec_media_backends[i].codecs_fn(kind);
+            if (!res) return 0;
+            size_t len = strlen(res);
+            if ((long long)len >= out_cap) len = (size_t)(out_cap - 1);
+            memcpy((char*)(intptr_t)out_buf, res, len);
+            ((char*)(intptr_t)out_buf)[len] = '\0';
+            return (long long)len;
+        }
+    }
+    return 0;
+}

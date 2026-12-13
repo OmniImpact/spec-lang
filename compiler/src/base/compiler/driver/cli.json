@@ -78,6 +78,12 @@
       "description": "Additional linker argument passed to clang"
     },
     {
+      "long": "link-obj",
+      "type": "list",
+      "arg": "path",
+      "description": "Additional object/archive file to link (repeatable)"
+    },
+    {
       "long": "no-opt",
       "type": "bool",
       "description": "Disable LLVM IR optimization passes"

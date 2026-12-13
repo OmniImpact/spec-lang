@@ -1,0 +1,9 @@
+{
+  "name": "stb_image",
+  "submodule": "stb",
+  "checkFile": "stb_image.h",
+  "bridgeSource": "bridges/spec_lib_stb_image.c",
+  "compileFlags": [
+    "-I{SUBMODULE}"
+  ]
+}
