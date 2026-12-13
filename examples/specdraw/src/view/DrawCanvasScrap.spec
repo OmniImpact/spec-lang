@@ -374,25 +374,19 @@ Class of CanvasView is DrawCanvasScrap{
 		local Int is dh: doc:height;
 		local Int is maxX: ox + (Math:round(value: (dw as Float) * zoom) as Int);
 		local Int is maxY: oy + (Math:round(value: (dh as Float) * zoom) as Int);
-		local Int is minorCol: 0x26406090;
-		local Int is majorCol: 0x48406090;
+		local Int is themeRgb: activeTheme:accent:resolvedBackground():fill:baseColorA():toArgb() & 0x00FFFFFF;
+		local Int is gridCol: (89 << 24) | themeRgb;
 		local Int is gx: sp;
-		local Int is stepIdx: 1;
 		while { gx < dw } {
 			local Int is sx: ox + (Math:round(value: (gx as Float) * zoom) as Int);
-			local Int is col: if({ stepIdx % 5 == 0 }, { majorCol }, { minorCol });
-			ctx:drawLine(x0: sx, y0: oy, x1: sx, y1: maxY, color: col, thickness: 1.0);
+			ctx:drawLine(x0: sx, y0: oy, x1: sx, y1: maxY, color: gridCol, thickness: 1.0);
 			gx: gx + sp;
-			stepIdx: stepIdx + 1;
 		}
 		local Int is gy: sp;
-		stepIdx: 1;
 		while { gy < dh } {
 			local Int is sy: oy + (Math:round(value: (gy as Float) * zoom) as Int);
-			local Int is col: if({ stepIdx % 5 == 0 }, { majorCol }, { minorCol });
-			ctx:drawLine(x0: ox, y0: sy, x1: maxX, y1: sy, color: col, thickness: 1.0);
+			ctx:drawLine(x0: ox, y0: sy, x1: maxX, y1: sy, color: gridCol, thickness: 1.0);
 			gy: gy + sp;
-			stepIdx: stepIdx + 1;
 		}
 	}
 
