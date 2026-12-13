@@ -1,0 +1,23 @@
+{
+  "name": "spechook",
+  "version": "0.1.0",
+  "description": "Antigravity lifecycle hook handler for two-tier Spec code review with in-process linter and AST checks",
+  "source": "src/SpecHook.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src",
+    "../../compiler/src",
+    "../../tooling/src"
+  ],
+  "output": "../../bin/spechook",
+  "physicalPixelDimensions": false,
+  "flags": [
+    "--quiet"
+  ],
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

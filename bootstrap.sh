@@ -270,6 +270,32 @@ compile_seed() {
 	fi
 }
 
+check_core_utilities() {
+	local missing=()
+	for tool in specbuild speclint specunit spechook; do
+		if [ ! -x "bin/${tool}" ] && [ ! -x "bin/${tool}.exe" ]; then
+			missing+=("$tool")
+		fi
+	done
+	if [ "${#missing[@]}" -gt 0 ]; then
+		echo ""
+		echo "=================================================="
+		echo " STRONGLY RECOMMENDED: Build Core Spec Utilities"
+		echo "=================================================="
+		echo "Missing utility binaries in bin/: ${missing[*]}"
+		echo "It is strongly recommended to build these tools for building, linting, testing, and review hooks:"
+		if [ ! -x "bin/specbuild" ] && [ ! -x "bin/specbuild.exe" ]; then
+			echo "  bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild"
+		fi
+		for tool in speclint specunit spechook; do
+			if [ ! -x "bin/${tool}" ] && [ ! -x "bin/${tool}.exe" ]; then
+				echo "  bin/specbuild utilities/${tool}/${tool}.json"
+			fi
+		done
+		echo "=================================================="
+	fi
+}
+
 echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
 "${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
 
@@ -288,6 +314,7 @@ for cycle in 1 2 3; do
 		fi
 		echo "Spec compiler bootstrapped successfully!"
 		bin/spec --help || true
+		check_core_utilities
 		exit 0
 	fi
 	if [ "$cycle" -lt 3 ]; then

@@ -1,0 +1,30 @@
+{
+  "spec-arch-review": {
+    "PostToolUse": [
+      {
+        "matcher": "edit_file|write_file|replace_file_content|multi_replace_file_content|write_to_file|invoke_subagent|send_message",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "if [ -x ../bin/spechook ]; then exec ../bin/spechook; else exec ./hooks/spec_review_nudge.sh; fi",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PostInvocation": [
+      {
+        "type": "command",
+        "command": "if [ -x ../bin/spechook ]; then exec ../bin/spechook; else exec ./hooks/spec_review_nudge.sh; fi",
+        "timeout": 5
+      }
+    ],
+    "Stop": [
+      {
+        "type": "command",
+        "command": "if [ -x ../bin/spechook ]; then exec ../bin/spechook; else exec ./hooks/spec_review_nudge.sh; fi",
+        "timeout": 5
+      }
+    ]
+  }
+}

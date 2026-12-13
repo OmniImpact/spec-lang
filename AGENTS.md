@@ -34,6 +34,7 @@ Read the relevant document before starting work:
 - Document newly added functions when sibling functions are documented; update documentation whenever function arguments change.
 - When fixing an edge case, audit other call sites where the same edge case may occur.
 - Verify touched files with `bin/speclint` (0 warnings, 0 notices) and run only the `bin/specunit` suites/groups affected by your changes; do not run compiler or stdlib tests unless you modified `compiler/` or `stdlib/` (run full `bin/specunit -t .` only when compiler/stdlib changes warrant it).
+- Follow the `spec-arch-review` skill (`.agents/skills/spec-arch-review/SKILL.md`) for `.spec` changes: run the `flash_lite` idiom/architecture reviewer after edit batches and the `flash` checkpoint reviewer (with `bin/speclint` output, leak, and bug checks) before finishing or committing.
 
 ## Process & Communication
 - Give frequent, brief status updates during multi-step work.

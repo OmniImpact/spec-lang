@@ -12,6 +12,7 @@ bin/specbuild utilities/speclint/speclint.json
 bin/specbuild utilities/specinit/specinit.json
 bin/specbuild utilities/speclsp/speclsp.json
 bin/specbuild utilities/specdbg/specdbg.json
+bin/specbuild utilities/spechook/spechook.json
 bin/specbuild utilities/spectoolkit/spectoolkit.json
 ```
 
@@ -49,6 +50,8 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
 - **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `support/jetbrains/`).
 
 - **`specdbg/`** — Pure-Spec DAP CLI debugger driving `gdb -i dap` / `lldb-dap` via `base:tooling:debug:DapClient` with interactive REPL, `--batch` crash/breakpoint triage, `--trace` hit loops, and `--json` output.
+
+- **`spechook/`** — Pure-Spec Antigravity lifecycle hook handler (`PostToolUse` / `PostInvocation` / `Stop`) tracking edited `.spec` files and driving the two-tier `spec-arch-review` workflow (with `.agents/hooks/spec_review_nudge.sh` as shell fallback).
 
 - **`spectoolkit/`** — Native Suit GUI developer toolkit (CIMV) providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
   ```bash
