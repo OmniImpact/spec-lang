@@ -1,3 +1,7 @@
 # GitHub Language Detection & Text Handling
 *.spec linguist-language=Spec
 *.spec text eol=lf
+*.c text eol=lf
+*.h text eol=lf
+*.ll text eol=lf
+*.sh text eol=lf
