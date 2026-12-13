@@ -3751,6 +3751,7 @@ long long spec_pal_window_poll_menu_action(void) { return 0; }
 
 #include <objc/objc.h>
 #include <CoreGraphics/CoreGraphics.h>
+#include <dispatch/dispatch.h>
 #include <ucontext.h>
 
 typedef struct {
@@ -3787,7 +3788,9 @@ typedef struct SpecMacWindow {
     double scroll_rem_x;
     int mods;
     int closed;
+    int decorated;
     int use_vulkan;
+    id last_mouse_down_ev;
     int click_pending;
     int click_x;
     int click_y;
@@ -4150,7 +4153,16 @@ static int _spec_mac_translate_mods(unsigned long flags) {
     return m;
 }
 
-long long spec_pal_window_open_ex(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
+typedef struct {
+    long long title_cstr;
+    long long width;
+    long long height;
+    long long decorated;
+    long long use_vulkan;
+    long long result;
+} SpecMacOpenExCtx;
+
+static long long _spec_mac_open_ex_impl(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
     if (!_spec_mac_ensure_init()) return -1;
     int wpx = width > 0 ? (int)width : 800;
     int hpx = height > 0 ? (int)height : 600;
@@ -4169,6 +4181,16 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     }
     _spec_m1_bool(win, "setReleasedWhenClosed:", 0);
     _spec_m1_bool(win, "setAcceptsMouseMovedEvents:", 1);
+    if (!decorated) {
+        _spec_m1_bool(win, "setOpaque:", 0);
+        id cls_color = (id)_spec_objc_getClass("NSColor");
+        if (cls_color) {
+            id clear_col = _spec_m0(cls_color, "clearColor");
+            if (clear_col) _spec_m1_id(win, "setBackgroundColor:", clear_col);
+        }
+        _spec_m1_bool(win, "setHasShadow:", 0);
+        _spec_m1_bool(win, "setMovableByWindowBackground:", 1);
+    }
     const char* t = (const char*)(intptr_t)title_cstr;
     if (t && *t) {
         id ns_title = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
@@ -4198,11 +4220,26 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     sw->metal_layer = layer;
     sw->width = wpx;
     sw->height = hpx;
+    sw->decorated = decorated ? 1 : 0;
     sw->use_vulkan = use_vulkan ? 1 : 0;
     sw->scale_milli = 1000;
     _spec_mac_sync_metrics(sw);
     _spec_mac_register_win(sw);
     return (long long)(intptr_t)sw;
+}
+
+static void _spec_mac_open_ex_main(void* arg) {
+    SpecMacOpenExCtx* c = (SpecMacOpenExCtx*)arg;
+    c->result = _spec_mac_open_ex_impl(c->title_cstr, c->width, c->height, c->decorated, c->use_vulkan);
+}
+
+long long spec_pal_window_open_ex(long long title_cstr, long long width, long long height, long long decorated, long long use_vulkan) {
+    if (pthread_main_np()) {
+        return _spec_mac_open_ex_impl(title_cstr, width, height, decorated, use_vulkan);
+    }
+    SpecMacOpenExCtx ctx = { title_cstr, width, height, decorated, use_vulkan, -1 };
+    dispatch_sync_f(dispatch_get_main_queue(), &ctx, _spec_mac_open_ex_main);
+    return ctx.result;
 }
 
 long long spec_pal_window_open(long long title_cstr, long long width, long long height, long long decorated) {
@@ -4297,6 +4334,8 @@ static void _spec_mac_ev_fiber_proc(void) {
                             }
                             if (etype == 1) {
                                 target->pointer_down = 1;
+                                if (target->last_mouse_down_ev) _spec_m0(target->last_mouse_down_ev, "release");
+                                target->last_mouse_down_ev = _spec_m0(ev, "retain");
                                 target->click_pending = 1;
                                 target->click_x = px;
                                 target->click_y = py;
@@ -4331,7 +4370,7 @@ static void _spec_mac_ev_fiber_proc(void) {
                         _spec_mac_push_key(target, tk);
                         _spec_mac_push_ev(target, 4, tk, 1, target->mods, 0);
                     }
-                    if (!(target->mods & (2 | 8))) {
+                    if (!(target->mods & (2 | 8)) && tk < 1000) {
                         id chars = _spec_m0(ev, "characters");
                         const char* u8 = chars ? _spec_m0_cstr(chars, "UTF8String") : NULL;
                         if (u8 && (unsigned char)u8[0] >= 32 && (unsigned char)u8[0] != 127) {
@@ -4339,8 +4378,10 @@ static void _spec_mac_ev_fiber_proc(void) {
                             if ((cp & 0xE0) == 0xC0 && u8[1]) cp = ((cp & 0x1F) << 6) | ((unsigned char)u8[1] & 0x3F);
                             else if ((cp & 0xF0) == 0xE0 && u8[1] && u8[2]) cp = ((cp & 0x0F) << 12) | (((unsigned char)u8[1] & 0x3F) << 6) | ((unsigned char)u8[2] & 0x3F);
                             else if ((cp & 0xF8) == 0xF0 && u8[1] && u8[2] && u8[3]) cp = ((cp & 0x07) << 18) | (((unsigned char)u8[1] & 0x3F) << 12) | (((unsigned char)u8[2] & 0x3F) << 6) | ((unsigned char)u8[3] & 0x3F);
-                            _spec_mac_push_char(target, (int)cp);
-                            _spec_mac_push_ev(target, 5, (int)cp, target->mods, 0, 0);
+                            if (cp < 0xF700 || cp > 0xF8FF) {
+                                _spec_mac_push_char(target, (int)cp);
+                                _spec_mac_push_ev(target, 5, (int)cp, target->mods, 0, 0);
+                            }
                         }
                     }
                 } else if (etype == 11) { /* KeyUp */
@@ -4449,14 +4490,27 @@ long long spec_pal_window_poll(long long handle) {
     return spec_pal_window_poll_timeout(handle, 0);
 }
 
+static void _spec_mac_close_win_main(void* arg) {
+    id win = (id)arg;
+    if (win) {
+        _spec_m1_id(win, "close", nil);
+        _spec_m0(win, "release");
+    }
+}
+
 long long spec_pal_window_close(long long handle) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     if (!w) return 0;
     _spec_mac_unregister_win(w);
     if (!w->closed && w->nswindow) {
-        _spec_m1_id(w->nswindow, "close", nil);
-        _spec_m0(w->nswindow, "release");
+        if (pthread_main_np()) {
+            _spec_m1_id(w->nswindow, "close", nil);
+            _spec_m0(w->nswindow, "release");
+        } else {
+            dispatch_async_f(dispatch_get_main_queue(), (void*)w->nswindow, _spec_mac_close_win_main);
+        }
     }
+    if (w->last_mouse_down_ev) _spec_m0(w->last_mouse_down_ev, "release");
     if (w->clip_utf8) free(w->clip_utf8);
     free(w);
     return 0;
@@ -4563,12 +4617,38 @@ long long spec_pal_window_pointer_down(long long handle) {
     return w ? (long long)w->pointer_down : 0;
 }
 
+typedef struct {
+    id win;
+    char* title;
+} SpecMacSetTitleCtx;
+
+static void _spec_mac_set_title_main(void* arg) {
+    SpecMacSetTitleCtx* c = (SpecMacSetTitleCtx*)arg;
+    if (c) {
+        if (c->win && c->title) {
+            id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", c->title);
+            _spec_m1_id(c->win, "setTitle:", ns);
+        }
+        if (c->win) _spec_m0(c->win, "release");
+        free(c->title);
+        free(c);
+    }
+}
+
 long long spec_pal_window_set_title(long long handle, long long title_cstr) {
     SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
     const char* t = (const char*)(intptr_t)title_cstr;
     if (!w || !w->nswindow || !t) return 0;
-    id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
-    _spec_m1_id(w->nswindow, "setTitle:", ns);
+    if (pthread_main_np()) {
+        id ns = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", t);
+        _spec_m1_id(w->nswindow, "setTitle:", ns);
+        return 1;
+    }
+    SpecMacSetTitleCtx* ctx = (SpecMacSetTitleCtx*)malloc(sizeof(SpecMacSetTitleCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->title = strdup(t);
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_set_title_main);
     return 1;
 }
 
@@ -4577,10 +4657,10 @@ long long spec_pal_window_mods(long long handle) {
     return w ? (long long)w->mods : 0;
 }
 
-long long spec_pal_window_set_cursor(long long handle, long long kind) {
-    (void)handle;
+static void _spec_mac_set_cursor_main(void* arg) {
+    long long kind = (long long)(intptr_t)arg;
     id cls = (id)_spec_objc_getClass("NSCursor");
-    if (!cls) return 0;
+    if (!cls) return;
     id cur = nil;
     if (kind == 1) cur = _spec_m0(cls, "IBeamCursor");
     else if (kind == 2) cur = _spec_m0(cls, "pointingHandCursor");
@@ -4589,7 +4669,34 @@ long long spec_pal_window_set_cursor(long long handle, long long kind) {
     else if (kind == 5) cur = _spec_m0(cls, "resizeLeftRightCursor");
     else cur = _spec_m0(cls, "arrowCursor");
     if (cur) _spec_m0(cur, "set");
+}
+
+long long spec_pal_window_set_cursor(long long handle, long long kind) {
+    (void)handle;
+    if (pthread_main_np()) {
+        _spec_mac_set_cursor_main((void*)(intptr_t)kind);
+        return 1;
+    }
+    dispatch_async_f(dispatch_get_main_queue(), (void*)(intptr_t)kind, _spec_mac_set_cursor_main);
     return 1;
+}
+
+typedef struct {
+    id win;
+    double pt_w;
+    double pt_h;
+} SpecMacSetMinSizeCtx;
+
+static void _spec_mac_set_min_size_main(void* arg) {
+    SpecMacSetMinSizeCtx* c = (SpecMacSetMinSizeCtx*)arg;
+    if (c) {
+        if (c->win) {
+            CGSize sz = CGSizeMake(c->pt_w, c->pt_h);
+            ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(c->win, _spec_sel_registerName("setContentMinSize:"), sz);
+            _spec_m0(c->win, "release");
+        }
+        free(c);
+    }
 }
 
 long long spec_pal_window_set_min_size(long long handle, long long min_w, long long min_h) {
@@ -4600,8 +4707,17 @@ long long spec_pal_window_set_min_size(long long handle, long long min_w, long l
     double sf = _spec_mac_scale(w);
     double pt_w = min_w > 0 ? ((double)min_w / sf) : 0.0;
     double pt_h = min_h > 0 ? ((double)min_h / sf) : 0.0;
-    CGSize sz = CGSizeMake(pt_w, pt_h);
-    ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentMinSize:"), sz);
+    if (pthread_main_np()) {
+        CGSize sz = CGSizeMake(pt_w, pt_h);
+        ((void (*)(id, SEL, CGSize))_spec_objc_msgSend)(w->nswindow, _spec_sel_registerName("setContentMinSize:"), sz);
+        return 1;
+    }
+    SpecMacSetMinSizeCtx* ctx = (SpecMacSetMinSizeCtx*)malloc(sizeof(SpecMacSetMinSizeCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->pt_w = pt_w;
+    ctx->pt_h = pt_h;
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_set_min_size_main);
     return 1;
 }
 
@@ -4708,9 +4824,10 @@ long long spec_pal_window_present(long long handle, long long pixels_addr, long 
         if (cs) _spec_cg_cs_rel(cs);
         return 0;
     }
+    CGBitmapInfo bmp_info = (CGBitmapInfo)(kCGBitmapByteOrder32Little | (w->decorated ? kCGImageAlphaNoneSkipFirst : kCGImageAlphaPremultipliedFirst));
     CGImageRef img = _spec_cg_img_create(
         (size_t)width, (size_t)height, 8, 32, (size_t)width * 4,
-        cs, (CGBitmapInfo)(kCGBitmapByteOrder32Little | kCGImageAlphaNoneSkipFirst),
+        cs, bmp_info,
         dp, NULL, false, kCGRenderingIntentDefault
     );
     if (img) {
@@ -4794,9 +4911,36 @@ long long spec_pal_window_maximize(long long handle) {
     return 1;
 }
 
+typedef struct {
+    id win;
+    id ev;
+} SpecMacStartMoveCtx;
+
+static void _spec_mac_start_move_main(void* arg) {
+    SpecMacStartMoveCtx* c = (SpecMacStartMoveCtx*)arg;
+    if (c) {
+        if (c->win && c->ev) {
+            _spec_m1_id(c->win, "performWindowDragWithEvent:", c->ev);
+        }
+        if (c->ev) _spec_m0(c->ev, "release");
+        if (c->win) _spec_m0(c->win, "release");
+        free(c);
+    }
+}
+
 long long spec_pal_window_start_move(long long handle) {
-    (void)handle;
-    return 0;
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w || !w->nswindow || !w->last_mouse_down_ev) return 0;
+    if (pthread_main_np()) {
+        _spec_m1_id(w->nswindow, "performWindowDragWithEvent:", w->last_mouse_down_ev);
+        return 1;
+    }
+    SpecMacStartMoveCtx* ctx = (SpecMacStartMoveCtx*)malloc(sizeof(SpecMacStartMoveCtx));
+    if (!ctx) return 0;
+    ctx->win = _spec_m0(w->nswindow, "retain");
+    ctx->ev = _spec_m0(w->last_mouse_down_ev, "retain");
+    dispatch_async_f(dispatch_get_main_queue(), ctx, _spec_mac_start_move_main);
+    return 1;
 }
 
 #define SPEC_MAC_MENU_QUEUE_CAP 64

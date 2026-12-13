@@ -182,12 +182,19 @@ void spec_audio_close(long long handle) {
     memset(s, 0, sizeof(SpecAudioStream));
 }
 #elif defined(__APPLE__) && defined(__MACH__)
+#define SPEC_MAC_AQ_MAX_INFLIGHT 8
+
 typedef struct SpecAudioStream {
     bool active;
+    bool started;
+    bool closing;
     long long sample_rate;
     long long channels;
     long long format;
     AudioQueueRef aq_queue;
+    pthread_mutex_t lock;
+    pthread_cond_t cond;
+    int in_flight;
 } SpecAudioStream;
 
 static SpecAudioStream _spec_audio_streams[8] = {0};
@@ -220,12 +227,18 @@ static bool _spec_init_audiotoolbox(void) {
     _spec_AudioQueueAllocateBuffer = (spec_pfn_AudioQueueAllocateBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueAllocateBuffer");
     _spec_AudioQueueEnqueueBuffer = (spec_pfn_AudioQueueEnqueueBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueEnqueueBuffer");
     _spec_AudioQueueFreeBuffer = (spec_pfn_AudioQueueFreeBuffer)dlsym(_spec_audiotoolbox_lib, "AudioQueueFreeBuffer");
-    return _spec_AudioQueueNewOutput && _spec_AudioQueueStart && _spec_AudioQueueAllocateBuffer;
+    return _spec_AudioQueueNewOutput && _spec_AudioQueueStart && _spec_AudioQueueAllocateBuffer && _spec_AudioQueueEnqueueBuffer;
 }
 
 static void _spec_audio_queue_cb(void* custom_data, AudioQueueRef queue, AudioQueueBufferRef buffer) {
-    (void)custom_data;
-    if (_spec_AudioQueueFreeBuffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+    SpecAudioStream* s = (SpecAudioStream*)custom_data;
+    if (_spec_AudioQueueFreeBuffer && buffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+    if (s) {
+        pthread_mutex_lock(&s->lock);
+        if (s->in_flight > 0) s->in_flight--;
+        pthread_cond_signal(&s->cond);
+        pthread_mutex_unlock(&s->lock);
+    }
 }
 
 long long spec_pal_audio_open(long long sample_rate, long long channels, long long format) {
@@ -244,27 +257,45 @@ long long spec_pal_audio_open(long long sample_rate, long long channels, long lo
         _spec_last_audio_err = "Audio error: Failed to initialize AudioToolbox";
         return -1;
     }
+    SpecAudioStream* s = &_spec_audio_streams[slot];
+    memset(s, 0, sizeof(SpecAudioStream));
+    pthread_mutex_init(&s->lock, NULL);
+    pthread_cond_init(&s->cond, NULL);
+
     AudioStreamBasicDescription desc;
     memset(&desc, 0, sizeof(desc));
     desc.mSampleRate = (Float64)sample_rate;
     desc.mFormatID = kAudioFormatLinearPCM;
-    desc.mFormatFlags = kLinearPCMFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
-    desc.mBytesPerPacket = (UInt32)(channels * 2);
-    desc.mFramesPerPacket = 1;
-    desc.mBytesPerFrame = (UInt32)(channels * 2);
-    desc.mChannelsPerFrame = (UInt32)channels;
-    desc.mBitsPerChannel = 16;
+    if (format == 2) {
+        desc.mFormatFlags = kLinearPCMFormatFlagIsFloat | kAudioFormatFlagIsPacked;
+        desc.mBytesPerPacket = (UInt32)(channels * 4);
+        desc.mFramesPerPacket = 1;
+        desc.mBytesPerFrame = (UInt32)(channels * 4);
+        desc.mChannelsPerFrame = (UInt32)channels;
+        desc.mBitsPerChannel = 32;
+    } else {
+        desc.mFormatFlags = kLinearPCMFormatFlagIsSignedInteger | kAudioFormatFlagIsPacked;
+        desc.mBytesPerPacket = (UInt32)(channels * 2);
+        desc.mFramesPerPacket = 1;
+        desc.mBytesPerFrame = (UInt32)(channels * 2);
+        desc.mChannelsPerFrame = (UInt32)channels;
+        desc.mBitsPerChannel = 16;
+    }
     AudioQueueRef queue = NULL;
-    if (_spec_AudioQueueNewOutput(&desc, _spec_audio_queue_cb, NULL, NULL, NULL, 0, &queue) != noErr) {
+    if (_spec_AudioQueueNewOutput(&desc, _spec_audio_queue_cb, s, NULL, NULL, 0, &queue) != noErr || !queue) {
+        pthread_cond_destroy(&s->cond);
+        pthread_mutex_destroy(&s->lock);
         _spec_last_audio_err = "Audio error: AudioQueueNewOutput failed";
         return -1;
     }
-    _spec_AudioQueueStart(queue, NULL);
-    _spec_audio_streams[slot].aq_queue = queue;
-    _spec_audio_streams[slot].active = true;
-    _spec_audio_streams[slot].sample_rate = sample_rate;
-    _spec_audio_streams[slot].channels = channels;
-    _spec_audio_streams[slot].format = format;
+    s->aq_queue = queue;
+    s->active = true;
+    s->started = false;
+    s->closing = false;
+    s->in_flight = 0;
+    s->sample_rate = sample_rate;
+    s->channels = channels;
+    s->format = format;
     return (long long)(slot + 1);
 }
 
@@ -275,14 +306,41 @@ long long spec_pal_audio_write(long long handle, long long data_addr, long long 
         return -1;
     }
     if (!data_addr || len_ll <= 0) return 0;
+    SpecAudioStream* s = &_spec_audio_streams[idx];
     const void* data_ptr = (const void*)(intptr_t)data_addr;
     size_t len = (size_t)len_ll;
-    AudioQueueRef queue = _spec_audio_streams[idx].aq_queue;
+    AudioQueueRef queue = s->aq_queue;
+
+    pthread_mutex_lock(&s->lock);
+    while (s->active && !s->closing && s->in_flight >= SPEC_MAC_AQ_MAX_INFLIGHT) {
+        pthread_cond_wait(&s->cond, &s->lock);
+    }
+    if (!s->active || s->closing) {
+        pthread_mutex_unlock(&s->lock);
+        return -1;
+    }
+    pthread_mutex_unlock(&s->lock);
+
     AudioQueueBufferRef buffer = NULL;
-    if (_spec_AudioQueueAllocateBuffer && _spec_AudioQueueAllocateBuffer(queue, (UInt32)len, &buffer) == noErr) {
+    if (_spec_AudioQueueAllocateBuffer && _spec_AudioQueueAllocateBuffer(queue, (UInt32)len, &buffer) == noErr && buffer) {
         memcpy(buffer->mAudioData, data_ptr, len);
         buffer->mAudioDataByteSize = (UInt32)len;
-        if (_spec_AudioQueueEnqueueBuffer) _spec_AudioQueueEnqueueBuffer(queue, buffer, 0, NULL);
+        pthread_mutex_lock(&s->lock);
+        s->in_flight++;
+        pthread_mutex_unlock(&s->lock);
+        if (_spec_AudioQueueEnqueueBuffer(queue, buffer, 0, NULL) != noErr) {
+            pthread_mutex_lock(&s->lock);
+            if (s->in_flight > 0) s->in_flight--;
+            pthread_mutex_unlock(&s->lock);
+            if (_spec_AudioQueueFreeBuffer) _spec_AudioQueueFreeBuffer(queue, buffer);
+            _spec_last_audio_err = "Audio error: AudioQueueEnqueueBuffer failed";
+            return -1;
+        }
+        if (!s->started) {
+            if (_spec_AudioQueueStart(queue, NULL) == noErr) {
+                s->started = true;
+            }
+        }
         return (long long)len;
     }
     _spec_last_audio_err = "Audio error: Failed to allocate AudioToolbox buffer";
@@ -292,16 +350,25 @@ long long spec_pal_audio_write(long long handle, long long data_addr, long long 
 long long spec_audio_drain(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return 0;
-    if (_spec_AudioQueueStop) _spec_AudioQueueStop(_spec_audio_streams[idx].aq_queue, false);
-    if (_spec_AudioQueueStart) _spec_AudioQueueStart(_spec_audio_streams[idx].aq_queue, NULL);
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    if (_spec_AudioQueueStop && s->started) _spec_AudioQueueStop(s->aq_queue, false);
+    s->started = false;
     return 0;
 }
 
 void spec_audio_close(long long handle) {
     long long idx = handle - 1;
     if (idx < 0 || idx >= 8 || !_spec_audio_streams[idx].active) return;
-    if (_spec_AudioQueueDispose) _spec_AudioQueueDispose(_spec_audio_streams[idx].aq_queue, true);
-    memset(&_spec_audio_streams[idx], 0, sizeof(SpecAudioStream));
+    SpecAudioStream* s = &_spec_audio_streams[idx];
+    pthread_mutex_lock(&s->lock);
+    s->closing = true;
+    s->active = false;
+    pthread_cond_broadcast(&s->cond);
+    pthread_mutex_unlock(&s->lock);
+    if (_spec_AudioQueueDispose && s->aq_queue) _spec_AudioQueueDispose(s->aq_queue, true);
+    pthread_cond_destroy(&s->cond);
+    pthread_mutex_destroy(&s->lock);
+    memset(s, 0, sizeof(SpecAudioStream));
 }
 #elif defined(__linux__)
 typedef struct SpecAudioStream {
