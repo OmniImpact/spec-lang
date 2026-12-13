@@ -205,7 +205,15 @@ Class is DapClient{
 	## Sends `configurationDone` to start execution of the launched target.
 	Function of Boolean is configurationDone(){
 		local Map of Any is resp: sendRequest(command: 'configurationDone', argsJson: '{}');
-		return json:getBool(obj: resp, key: 'success', default: false);
+		if { json:getBool(obj: resp, key: 'success', default: false) } then {
+			return true;
+		}
+		# GDB 14/15 DAP returns `notStopped` for `configurationDone` when `stopOnEntry` is false and the target is already running.
+		if { lastError == 'notStopped' } then {
+			lastError: '';
+			return true;
+		}
+		return false;
 	}
 
 	local Function of DapStopEvent is decodeStopOrExit(Map of Any is ev){
