@@ -110,7 +110,7 @@ Class is DapClient{
 	}
 
 	## Sends a DAP request and waits up to [timeoutMs] for its matching response, queueing any events.
-	Function of Map of Any is sendRequest(String is command, String is argsJson: '{}', Int is timeoutMs: 5000){
+	Function of Map of Any is sendRequest(String is command, String is argsJson: '{}', Int is timeoutMs: 15000){
 		local Int is reqSeq: sendRequestAsync(command: command, argsJson: argsJson);
 		if { reqSeq < 0 } then {
 			lastError: "Failed to send DAP request '{{command}}'";
