@@ -8,5 +8,6 @@ Enum is ShapeKind{
 	RECTANGLE,
 	CIRCLE,
 	POLYGON,
-	CURVE
+	CURVE,
+	IMAGE
 }

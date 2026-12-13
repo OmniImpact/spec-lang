@@ -8,29 +8,30 @@ Class is PaletteView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Column, FlowH, Node, Padding, Row]],
+		['base', 'scrap', ColorSwatch],
 		['base', 'stitch', [Button, Draggable, ScrollView, SelectDropdown]],
 		['specdraw', 'model', ColorPalette],
 		['specdraw', 'util', SpecDrawStrings],
-		['specdraw', 'view', [ColorSwatchNode, PaletteEditorPopover]],
+		['specdraw', 'view', PaletteEditorPopover],
 		['specdraw', 'coordinator', 'interfaces', IPaletteCoordinator]
 	];
 
 	## Builds the Palette panel bound to [coord].
 	Function of Node is build(
 		IPaletteCoordinator is coord,
-		Function is onDragStart: local Function(String is _payload){},
-		Function is onDragEnd: local Function(String is _payload){}
+		Function(String) is onDragStart: local Function(String is _payload){},
+		Function(String) is onDragEnd: local Function(String is _payload){}
 	){
 		local FlowH is swatchFlow: (mainGapPt: 3.0, crossGapPt: 3.0);
-		local Function is rebuildSwatches: local Function(){
-			swatchFlow:clearChildren();
+		local Function() is rebuildSwatches: local Function(){
 			local Array of Int is colors: coord:activeColors();
+			local Array of Node is nodes: Array();
 			local Int is i: 0;
 			while { i < colors:length() } {
 				local Int is col: colors:get(index: i);
 				local String is payload: ColorPalette:encodePayload(argb: col);
 				local String is tip: if({ col == 0 }, { 'Transparent' }, { 'Color swatch (drag to property)' });
-				swatchFlow:addChild(child: Draggable(
+				nodes:add(item: Draggable(
 					payload: payload,
 					dragLabel: tip,
 					showGrip: false,
@@ -38,10 +39,11 @@ Class is PaletteView{
 					onDragStart: onDragStart,
 					onDragEnd: onDragEnd,
 					onClick: coord:pickPaletteColor,
-					child: ColorSwatchNode(color: col, widthPx: 16, heightPx: 16)
-				));
+					child: ColorSwatch(color: col, widthPx: 16, heightPx: 16)
+				) as Node);
 				i: i + 1;
 			}
+			swatchFlow:setChildren(children: nodes);
 			swatchFlow:markLayoutDirty();
 		};
 		rebuildSwatches();

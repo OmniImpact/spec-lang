@@ -15,6 +15,106 @@ void spec_pal_window_set_physical_dpi(long long enabled) {
     _spec_physical_dpi_mode = enabled ? 1 : 0;
 }
 
+#define SPEC_DROP_QUEUE_CAP 64
+
+typedef struct SpecDropQueue {
+    char* paths[SPEC_DROP_QUEUE_CAP];
+    int head;
+    int tail;
+    char* last_popped;
+} SpecDropQueue;
+
+static void _spec_drop_queue_push(SpecDropQueue* q, const char* path) {
+    if (!q || !path || !*path) return;
+    int next = (q->tail + 1) % SPEC_DROP_QUEUE_CAP;
+    if (next == q->head) {
+        free(q->paths[q->head]);
+        q->paths[q->head] = NULL;
+        q->head = (q->head + 1) % SPEC_DROP_QUEUE_CAP;
+    }
+    size_t len = strlen(path);
+    char* copy = (char*)malloc(len + 1);
+    if (!copy) return;
+    memcpy(copy, path, len + 1);
+    q->paths[q->tail] = copy;
+    q->tail = next;
+}
+
+static long long _spec_drop_queue_pop(SpecDropQueue* q) {
+    if (!q || q->head == q->tail) return 0;
+    free(q->last_popped);
+    q->last_popped = q->paths[q->head];
+    q->paths[q->head] = NULL;
+    q->head = (q->head + 1) % SPEC_DROP_QUEUE_CAP;
+    return q->last_popped ? (long long)(intptr_t)q->last_popped : 0;
+}
+
+static void _spec_drop_queue_free(SpecDropQueue* q) {
+    if (!q) return;
+    while (q->head != q->tail) {
+        free(q->paths[q->head]);
+        q->paths[q->head] = NULL;
+        q->head = (q->head + 1) % SPEC_DROP_QUEUE_CAP;
+    }
+    free(q->last_popped);
+    q->last_popped = NULL;
+}
+
+static int _spec_hex_val(char c) {
+    if (c >= '0' && c <= '9') return c - '0';
+    if (c >= 'a' && c <= 'f') return 10 + (c - 'a');
+    if (c >= 'A' && c <= 'F') return 10 + (c - 'A');
+    return -1;
+}
+
+static void _spec_push_uri_list(SpecDropQueue* q, const char* data, size_t len, void (*on_item)(void*), void* ctx) {
+    if (!q || !data || len == 0) return;
+    size_t i = 0;
+    while (i < len) {
+        size_t start = i;
+        while (i < len && data[i] != '\n' && data[i] != '\r') i++;
+        size_t line_len = i - start;
+        while (i < len && (data[i] == '\n' || data[i] == '\r')) i++;
+        if (line_len == 0 || data[start] == '#') continue;
+        const char* line = data + start;
+        const char* uri = NULL;
+        size_t uri_len = 0;
+        if (line_len > 7 && strncmp(line, "file://", 7) == 0) {
+            uri = line + 7;
+            uri_len = line_len - 7;
+            if (uri_len > 9 && strncmp(uri, "localhost/", 10) == 0) {
+                uri += 9;
+                uri_len -= 9;
+            }
+        } else if (line[0] == '/') {
+            uri = line;
+            uri_len = line_len;
+        }
+        if (uri && uri_len > 0) {
+            char* decoded = (char*)malloc(uri_len + 1);
+            if (decoded) {
+                size_t out = 0;
+                for (size_t k = 0; k < uri_len; k++) {
+                    if (uri[k] == '%' && k + 2 < uri_len) {
+                        int h1 = _spec_hex_val(uri[k + 1]);
+                        int h2 = _spec_hex_val(uri[k + 2]);
+                        if (h1 >= 0 && h2 >= 0) {
+                            decoded[out++] = (char)((h1 << 4) | h2);
+                            k += 2;
+                            continue;
+                        }
+                    }
+                    decoded[out++] = uri[k];
+                }
+                decoded[out] = '\0';
+                _spec_drop_queue_push(q, decoded);
+                free(decoded);
+                if (on_item) on_item(ctx);
+            }
+        }
+    }
+}
+
 #if defined(__linux__)
 
 /* Minimal Wayland + libdecor ABI declarations loaded dynamically via dlopen
@@ -601,10 +701,17 @@ typedef struct SpecWaylandWindow {
     struct wl_data_source* data_source;
     struct wl_data_offer* current_offer;
     struct wl_data_offer* pending_offer;
+    struct wl_data_offer* dnd_offer;
     bool pending_has_utf8;
     bool pending_has_plain;
+    bool pending_has_uri_list;
     bool offer_has_utf8;
     bool offer_has_plain;
+    bool dnd_has_uri_list;
+    uint32_t dnd_serial;
+    int dnd_x;
+    int dnd_y;
+    SpecDropQueue drop_q;
     char* clipboard_out;
     char* clipboard_in;
     void* cursor_mgr;
@@ -1214,9 +1321,14 @@ static const struct spec_wl_seat_listener _spec_seat_listener = {
 
 static void _spec_data_offer_offer(void* data, struct wl_data_offer* offer, const char* mime_type) {
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
-    if (!w || !mime_type || offer != w->pending_offer) return;
-    if (strcmp(mime_type, "text/plain;charset=utf-8") == 0) w->pending_has_utf8 = true;
-    else if (strcmp(mime_type, "text/plain") == 0 || strcmp(mime_type, "UTF8_STRING") == 0) w->pending_has_plain = true;
+    if (!w || !mime_type) return;
+    if (offer == w->pending_offer) {
+        if (strcmp(mime_type, "text/plain;charset=utf-8") == 0) w->pending_has_utf8 = true;
+        else if (strcmp(mime_type, "text/plain") == 0 || strcmp(mime_type, "UTF8_STRING") == 0) w->pending_has_plain = true;
+        else if (strcmp(mime_type, "text/uri-list") == 0) w->pending_has_uri_list = true;
+    } else if (offer == w->dnd_offer) {
+        if (strcmp(mime_type, "text/uri-list") == 0) w->dnd_has_uri_list = true;
+    }
 }
 static void _spec_data_offer_source_actions(void* d, struct wl_data_offer* o, uint32_t a) { (void)d;(void)o;(void)a; }
 static void _spec_data_offer_action(void* d, struct wl_data_offer* o, uint32_t a) { (void)d;(void)o;(void)a; }
@@ -1226,25 +1338,112 @@ static const struct spec_wl_data_offer_listener _spec_data_offer_listener = {
     _spec_data_offer_action
 };
 
+static void _spec_wl_on_drop_item(void* ctx) {
+    SpecWaylandWindow* w = (SpecWaylandWindow*)ctx;
+    if (w) _spec_push_event(w, 13, w->dnd_x, w->dnd_y, 0, 0);
+}
+
 static void _spec_data_dev_offer(void* data, struct wl_data_device* dev, struct wl_data_offer* id) {
     (void)dev;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
     if (!w || !id) return;
-    if (w->pending_offer && w->pending_offer != w->current_offer) {
+    if (w->pending_offer && w->pending_offer != w->current_offer && w->pending_offer != w->dnd_offer) {
         _wl_proxy_destroy((struct wl_proxy*)w->pending_offer);
     }
     w->pending_offer = id;
     w->pending_has_utf8 = false;
     w->pending_has_plain = false;
+    w->pending_has_uri_list = false;
     _wl_proxy_add_listener((struct wl_proxy*)id, (void (**)(void))&_spec_data_offer_listener, w);
 }
 static void _spec_data_dev_enter(void* d, struct wl_data_device* dev, uint32_t s, struct wl_surface* sf, int32_t x, int32_t y, struct wl_data_offer* id) {
-    (void)d;(void)dev;(void)s;(void)sf;(void)x;(void)y;
-    if (id) _wl_proxy_destroy((struct wl_proxy*)id);
+    (void)dev; (void)sf;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (!w) {
+        if (id) _wl_proxy_destroy((struct wl_proxy*)id);
+        return;
+    }
+    if (w->dnd_offer && w->dnd_offer != id) {
+        _wl_proxy_destroy((struct wl_proxy*)w->dnd_offer);
+    }
+    w->dnd_offer = id;
+    w->dnd_serial = s;
+    w->dnd_x = _spec_scale_fixed(w, x);
+    w->dnd_y = _spec_scale_fixed(w, y);
+    if (id && id == w->pending_offer) {
+        w->dnd_has_uri_list = w->pending_has_uri_list;
+        w->pending_offer = NULL;
+    } else {
+        w->dnd_has_uri_list = false;
+    }
+    if (id) {
+        uint32_t ov = _wl_proxy_get_version((struct wl_proxy*)id);
+        const char* mime = w->dnd_has_uri_list ? "text/uri-list" : "text/uri-list";
+        _wl_proxy_marshal_flags((struct wl_proxy*)id, 0 /* ACCEPT */, NULL, ov, 0, s, mime);
+        if (ov >= 3) {
+            _wl_proxy_marshal_flags((struct wl_proxy*)id, 4 /* SET_ACTIONS */, NULL, ov, 0, 7u, 1u);
+        }
+    }
 }
-static void _spec_data_dev_leave(void* d, struct wl_data_device* dev) { (void)d;(void)dev; }
-static void _spec_data_dev_motion(void* d, struct wl_data_device* dev, uint32_t t, int32_t x, int32_t y) { (void)d;(void)dev;(void)t;(void)x;(void)y; }
-static void _spec_data_dev_drop(void* d, struct wl_data_device* dev) { (void)d;(void)dev; }
+static void _spec_data_dev_leave(void* d, struct wl_data_device* dev) {
+    (void)dev;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (w && w->dnd_offer) {
+        _wl_proxy_destroy((struct wl_proxy*)w->dnd_offer);
+        w->dnd_offer = NULL;
+        w->dnd_has_uri_list = false;
+    }
+}
+static void _spec_data_dev_motion(void* d, struct wl_data_device* dev, uint32_t t, int32_t x, int32_t y) {
+    (void)dev; (void)t;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (!w) return;
+    w->dnd_x = _spec_scale_fixed(w, x);
+    w->dnd_y = _spec_scale_fixed(w, y);
+    if (w->dnd_offer) {
+        uint32_t ov = _wl_proxy_get_version((struct wl_proxy*)w->dnd_offer);
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->dnd_offer, 0 /* ACCEPT */, NULL, ov, 0, w->dnd_serial, "text/uri-list");
+    }
+}
+static void _spec_data_dev_drop(void* d, struct wl_data_device* dev) {
+    (void)dev;
+    SpecWaylandWindow* w = (SpecWaylandWindow*)d;
+    if (!w || !w->dnd_offer) return;
+    int fds[2];
+    if (pipe(fds) == 0) {
+        uint32_t ov = _wl_proxy_get_version((struct wl_proxy*)w->dnd_offer);
+        _wl_proxy_marshal_flags((struct wl_proxy*)w->dnd_offer, 1 /* RECEIVE */, NULL, ov, 0, "text/uri-list", fds[1]);
+        close(fds[1]);
+        _wl_display_flush(w->display);
+        size_t cap = 512;
+        size_t len = 0;
+        char* buf = (char*)malloc(cap);
+        if (buf) {
+            for (;;) {
+                if (len + 1 >= cap) {
+                    size_t next_cap = cap * 2;
+                    char* nb = (char*)realloc(buf, next_cap);
+                    if (!nb) break;
+                    buf = nb;
+                    cap = next_cap;
+                }
+                ssize_t n = read(fds[0], buf + len, cap - 1 - len);
+                if (n <= 0) break;
+                len += (size_t)n;
+            }
+            buf[len] = '\0';
+            _spec_push_uri_list(&w->drop_q, buf, len, _spec_wl_on_drop_item, w);
+            free(buf);
+        }
+        close(fds[0]);
+        if (ov >= 3) {
+            _wl_proxy_marshal_flags((struct wl_proxy*)w->dnd_offer, 3 /* FINISH */, NULL, ov, 0);
+        }
+    }
+    _wl_proxy_destroy((struct wl_proxy*)w->dnd_offer);
+    w->dnd_offer = NULL;
+    w->dnd_has_uri_list = false;
+}
 static void _spec_data_dev_selection(void* data, struct wl_data_device* dev, struct wl_data_offer* id) {
     (void)dev;
     SpecWaylandWindow* w = (SpecWaylandWindow*)data;
@@ -1946,6 +2145,7 @@ long long spec_pal_window_close(long long handle) {
     _spec_release_shm(w);
     if (w->key_queue) free(w->key_queue);
     if (w->char_queue) free(w->char_queue);
+    _spec_drop_queue_free(&w->drop_q);
     if (w->ev_queue) free(w->ev_queue);
     if (w->clipboard_out) free(w->clipboard_out);
     if (w->clipboard_in) free(w->clipboard_in);
@@ -2490,6 +2690,12 @@ long long spec_pal_window_get_clipboard(long long handle) {
     return (long long)(intptr_t)w->clipboard_in;
 }
 
+long long spec_pal_window_pop_dropped_file(long long handle) {
+    SpecWaylandWindow* w = _spec_get_window(handle);
+    if (!w) return 0;
+    return _spec_drop_queue_pop(&w->drop_q);
+}
+
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
     SpecWaylandWindow* w = _spec_get_window(handle);
     if (!w || !pixels_addr || width <= 0 || height <= 0) return 0;
@@ -2893,6 +3099,7 @@ typedef struct {
     int ev_head;
     int ev_tail;
     int ev_cap;
+    SpecDropQueue drop_q;
     char* clip_buf;
     void* last_pixels;
     int last_pix_w;
@@ -3331,6 +3538,37 @@ static LRESULT CALLBACK _spec_win32_wndproc(HWND hwnd, UINT msg, WPARAM wp, LPAR
             return 0;
         case WM_ERASEBKGND:
             return 1;
+        case WM_DROPFILES: {
+            HDROP hDrop = (HDROP)wp;
+            POINT pt;
+            pt.x = 0;
+            pt.y = 0;
+            DragQueryPoint(hDrop, &pt);
+            UINT count = DragQueryFileW(hDrop, 0xFFFFFFFFu, NULL, 0);
+            for (UINT i = 0; i < count; i++) {
+                UINT wlen = DragQueryFileW(hDrop, i, NULL, 0);
+                if (wlen > 0) {
+                    wchar_t* wbuf = (wchar_t*)malloc(((size_t)wlen + 1) * sizeof(wchar_t));
+                    if (wbuf) {
+                        if (DragQueryFileW(hDrop, i, wbuf, wlen + 1) > 0) {
+                            int ulen = WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, NULL, 0, NULL, NULL);
+                            if (ulen > 1) {
+                                char* ubuf = (char*)malloc((size_t)ulen);
+                                if (ubuf) {
+                                    WideCharToMultiByte(CP_UTF8, 0, wbuf, -1, ubuf, ulen, NULL, NULL);
+                                    _spec_drop_queue_push(&w->drop_q, ubuf);
+                                    _spec_win32_push_event(w, 13, (int32_t)pt.x, (int32_t)pt.y, 0, 0);
+                                    free(ubuf);
+                                }
+                            }
+                        }
+                        free(wbuf);
+                    }
+                }
+            }
+            DragFinish(hDrop);
+            return 0;
+        }
         case WM_PAINT: {
             if (w->layered) {
                 ValidateRect(hwnd, NULL);
@@ -3678,6 +3916,7 @@ long long spec_pal_window_open_ex(long long title_cstr, long long width, long lo
     w->dpi = _spec_win32_compute_dpi(hwnd);
 
     SetWindowLongPtrW(hwnd, GWLP_USERDATA, (LONG_PTR)w);
+    DragAcceptFiles(hwnd, TRUE);
     _spec_win32_dm_init(w);
     ShowWindow(hwnd, SW_SHOW);
     UpdateWindow(hwnd);
@@ -3771,6 +4010,7 @@ long long spec_pal_window_close(long long handle) {
     if (w->hidden_cursor) { DestroyCursor(w->hidden_cursor); w->hidden_cursor = NULL; }
     if (w->key_queue) free(w->key_queue);
     if (w->char_queue) free(w->char_queue);
+    _spec_drop_queue_free(&w->drop_q);
     if (w->ev_queue) free(w->ev_queue);
     if (w->clip_buf) free(w->clip_buf);
     if (w->last_pixels) free(w->last_pixels);
@@ -4088,6 +4328,12 @@ long long spec_pal_window_get_clipboard(long long handle) {
     return w->clip_buf ? (long long)(intptr_t)w->clip_buf : 0;
 }
 
+long long spec_pal_window_pop_dropped_file(long long handle) {
+    SpecWin32Window* w = _spec_win32_get(handle);
+    if (!w) return 0;
+    return _spec_drop_queue_pop(&w->drop_q);
+}
+
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
     SpecWin32Window* w = _spec_win32_get(handle);
     if (!w || !w->hwnd || !pixels_addr || width <= 0 || height <= 0) return 0;
@@ -4361,6 +4607,7 @@ typedef struct SpecMacWindow {
     SpecMacEvent ev_queue[SPEC_MAC_EV_QUEUE_CAP];
     int ev_head;
     int ev_tail;
+    SpecDropQueue drop_q;
     char* clip_utf8;
 } SpecMacWindow;
 
@@ -4637,6 +4884,86 @@ static bool _spec_mac_ensure_init(void) {
     return true;
 }
 
+static void* _spec_mac_objc_alloc_cls_pair = NULL;
+static void* _spec_mac_objc_reg_cls_pair = NULL;
+static void* _spec_mac_class_add_method = NULL;
+
+static unsigned long _spec_mac_drag_entered(id self, SEL _cmd, id sender) {
+    (void)self; (void)_cmd; (void)sender;
+    return 1UL; /* NSDragOperationCopy */
+}
+
+static unsigned long _spec_mac_drag_updated(id self, SEL _cmd, id sender) {
+    (void)self; (void)_cmd; (void)sender;
+    return 1UL; /* NSDragOperationCopy */
+}
+
+static signed char _spec_mac_perform_drop(id self, SEL _cmd, id sender) {
+    (void)_cmd;
+    id nswin = _spec_m0(self, "window");
+    SpecMacWindow* w = nswin ? _spec_mac_find_by_nswindow(nswin) : NULL;
+    if (!w) return 0;
+    id pb = _spec_m0(sender, "draggingPasteboard");
+    if (!pb) return 0;
+    CGPoint loc = _spec_m0_pt(sender, "draggingLocation");
+    double sf = _spec_mac_scale(w);
+    int px = (int)llround(loc.x * sf);
+    int py = w->height - (int)llround(loc.y * sf);
+    id ptype = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", "NSFilenamesPboardType");
+    id list = ptype ? _spec_m1_id(pb, "propertyListForType:", ptype) : nil;
+    if (!list) return 0;
+    long count = (long)_spec_m0_ll(list, "count");
+    for (long i = 0; i < count; i++) {
+        id item = ((id (*)(id, SEL, unsigned long))_spec_objc_msgSend)(list, _spec_sel_registerName("objectAtIndex:"), (unsigned long)i);
+        const char* u8 = item ? _spec_m0_cstr(item, "UTF8String") : NULL;
+        if (u8 && *u8) {
+            _spec_drop_queue_push(&w->drop_q, u8);
+            _spec_mac_push_ev(w, 13, px, py, 0, 0);
+        }
+    }
+    return count > 0 ? 1 : 0;
+}
+
+static id _spec_mac_create_drop_view(CGRect frame) {
+    if (!_spec_mac_objc_alloc_cls_pair) {
+        _spec_mac_objc_alloc_cls_pair = dlsym(_spec_mac_objc, "objc_allocateClassPair");
+        _spec_mac_objc_reg_cls_pair = dlsym(_spec_mac_objc, "objc_registerClassPair");
+        _spec_mac_class_add_method = dlsym(_spec_mac_objc, "class_addMethod");
+    }
+    id drop_cls = (id)_spec_objc_getClass("SpecMacDropView");
+    if (!drop_cls && _spec_mac_objc_alloc_cls_pair && _spec_mac_objc_reg_cls_pair && _spec_mac_class_add_method) {
+        id nsview_cls = (id)_spec_objc_getClass("NSView");
+        drop_cls = ((id (*)(id, const char*, size_t))_spec_mac_objc_alloc_cls_pair)(nsview_cls, "SpecMacDropView", 0);
+        if (drop_cls) {
+            ((signed char (*)(id, SEL, void*, const char*))_spec_mac_class_add_method)(
+                drop_cls, _spec_sel_registerName("draggingEntered:"), (void*)_spec_mac_drag_entered, "Q@:@"
+            );
+            ((signed char (*)(id, SEL, void*, const char*))_spec_mac_class_add_method)(
+                drop_cls, _spec_sel_registerName("draggingUpdated:"), (void*)_spec_mac_drag_updated, "Q@:@"
+            );
+            ((signed char (*)(id, SEL, void*, const char*))_spec_mac_class_add_method)(
+                drop_cls, _spec_sel_registerName("performDragOperation:"), (void*)_spec_mac_perform_drop, "c@:@"
+            );
+            ((void (*)(id))_spec_mac_objc_reg_cls_pair)(drop_cls);
+        }
+    }
+    if (!drop_cls) return nil;
+    id view = _spec_m0(drop_cls, "alloc");
+    view = ((id (*)(id, SEL, CGRect))_spec_objc_msgSend)(
+        view, _spec_sel_registerName("initWithFrame:"), frame
+    );
+    if (view) {
+        id ptype = _spec_m1_ptr((id)_spec_objc_getClass("NSString"), "stringWithUTF8String:", "NSFilenamesPboardType");
+        if (ptype) {
+            id arr = ((id (*)(id, SEL, id))_spec_objc_msgSend)(
+                (id)_spec_objc_getClass("NSArray"), _spec_sel_registerName("arrayWithObject:"), ptype
+            );
+            if (arr) _spec_m1_id(view, "registerForDraggedTypes:", arr);
+        }
+    }
+    return view;
+}
+
 static void _spec_mac_push_key(SpecMacWindow* w, int k) {
     int next = (w->key_tail + 1) % SPEC_MAC_KEY_QUEUE_CAP;
     if (next != w->key_head) { w->key_queue[w->key_tail] = k; w->key_tail = next; }
@@ -4806,7 +5133,13 @@ static long long _spec_mac_open_ex_impl(long long title_cstr, long long width, l
         _spec_m1_id(win, "setTitle:", ns_title);
     }
 
-    id cv = _spec_m0(win, "contentView");
+    id cv = _spec_mac_create_drop_view(frame);
+    if (cv) {
+        _spec_m1_id(win, "setContentView:", cv);
+        _spec_m0(cv, "release");
+    } else {
+        cv = _spec_m0(win, "contentView");
+    }
     _spec_m1_bool(cv, "setWantsLayer:", 1);
     _spec_m1_bool(cv, "setAcceptsTouchEvents:", 1);
     _spec_m1_bool(cv, "setWantsRestingTouches:", 0);
@@ -5173,6 +5506,7 @@ long long spec_pal_window_close(long long handle) {
         }
     }
     if (w->last_mouse_down_ev) _spec_m0(w->last_mouse_down_ev, "release");
+    _spec_drop_queue_free(&w->drop_q);
     if (w->clip_utf8) free(w->clip_utf8);
     free(w);
     return 0;
@@ -5573,6 +5907,12 @@ long long spec_pal_window_get_clipboard(long long handle) {
     if (w->clip_utf8) free(w->clip_utf8);
     w->clip_utf8 = strdup(u8);
     return (long long)(intptr_t)w->clip_utf8;
+}
+
+long long spec_pal_window_pop_dropped_file(long long handle) {
+    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
+    if (!w) return 0;
+    return _spec_drop_queue_pop(&w->drop_q);
 }
 
 long long spec_pal_window_present(long long handle, long long pixels_addr, long long width, long long height) {
@@ -6076,6 +6416,7 @@ long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) { 
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) { (void)handle; (void)pixels_addr; (void)width; (void)height; return 0; }
 long long spec_pal_window_set_clipboard(long long handle, long long text_cstr) { (void)handle; (void)text_cstr; return 0; }
 long long spec_pal_window_get_clipboard(long long handle) { (void)handle; return 0; }
+long long spec_pal_window_pop_dropped_file(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_set_intercept_close(long long handle, long long enabled) { (void)handle; (void)enabled; return 0; }
 long long spec_pal_window_consume_close_request(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_screen_width(long long handle) { (void)handle; return 1920; }

@@ -11,5 +11,6 @@ Enum is DrawTool{
 	RECTANGLE,
 	CIRCLE,
 	POLYGON,
-	CURVE
+	CURVE,
+	IMAGE
 }

@@ -6,8 +6,9 @@ Interface is IPaletteCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', Color],
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter]]
+		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	## Selected palette dropdown index emitter.
@@ -15,6 +16,21 @@ Interface is IPaletteCoordinator{
 
 	## Revision emitter bumped whenever palettes, swatches, or editor state change.
 	Function of IntEmitter is paletteRevision();
+
+	## Revision emitter bumped whenever the palette editor swatch table must rebuild.
+	Function of IntEmitter is paletteEditorTableRevision();
+
+	## Whether the active palette is editable (custom).
+	Function of BoolEmitter is isActivePaletteCustom();
+
+	## Whether the active palette is read-only.
+	Function of BoolEmitter is isActivePaletteReadOnlyEmitter();
+
+	## Reactive active palette name emitter.
+	Function of TextEmitter is activePaletteNameEmitter();
+
+	## Returns the active palette colors as [Color] values for picker widgets.
+	Function of Array of Color is activeColorValues();
 
 	## Whether the palette editor popover is open.
 	Function of BoolEmitter is isPaletteEditorOpen();
@@ -46,6 +62,9 @@ Interface is IPaletteCoordinator{
 	## Closes the palette editor popover.
 	Function is closePaletteEditor();
 
+	## Sets the palette editor popover open state.
+	Function is setPaletteEditorOpen(Boolean is open);
+
 	## Creates a new custom palette seeded with the classic 16 VGA colors.
 	Function is createPalette();
 
@@ -72,6 +91,9 @@ Interface is IPaletteCoordinator{
 
 	## Updates swatch [index] to [argb] in the active custom palette.
 	Function is setPaletteSwatchColor(Int is index, Int is argb);
+
+	## Updates swatch [index] to [color] from the live color picker without rebuilding the editor table.
+	Function is setPaletteSwatchColorFromPicker(Int is index, Color is color);
 
 	## Assigns a clicked palette [payload] to the currently armed swatch target, if any.
 	Function is pickPaletteColor(String is payload);

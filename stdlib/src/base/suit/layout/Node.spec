@@ -730,6 +730,9 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){
 				return Node:hasPointerPos() && !containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
 			},
+			InputEvent:FileDrop: local Function of Boolean(String is _p, Int is x, Int is y){
+				return !containsPoint(x: x, y: y);
+			},
 			else: { false }
 		]);
 	}
@@ -740,6 +743,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			InputEvent:TouchDown: local Function of Boolean(Int is _id, Int is _x, Int is _y){ true },
 			InputEvent:PointerAxis: local Function of Boolean(Int is _a, Int is _d, Boolean is _p){ true },
 			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){ true },
+			InputEvent:FileDrop: local Function of Boolean(String is _p, Int is _x, Int is _y){ true },
 			else: { false }
 		]);
 	}
@@ -752,6 +756,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){ true },
 			InputEvent:Key: local Function of Boolean(Int is _k, Boolean is _p, Int is _m){ true },
 			InputEvent:TextChar: local Function of Boolean(Int is _cp, Int is _m){ true },
+			InputEvent:FileDrop: local Function of Boolean(String is _p, Int is _x, Int is _y){ true },
 			else: { false }
 		]);
 	}
@@ -790,6 +795,9 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 			},
 			InputEvent:PointerPinch: local Function of Boolean(Int is _ph, Int is _sc, Int is _dx, Int is _dy){
 				return Node:hasPointerPos() && containsPoint(x: Node:lastPointerX(), y: Node:lastPointerY());
+			},
+			InputEvent:FileDrop: local Function of Boolean(String is _p, Int is x, Int is y){
+				return containsPoint(x: x, y: y);
 			},
 			else: { false }
 		]);

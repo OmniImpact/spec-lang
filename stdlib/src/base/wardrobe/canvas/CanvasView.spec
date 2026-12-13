@@ -42,6 +42,7 @@ Class of Node is CanvasView{
 	Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; };
 	Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; };
 	Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; };
+	Function of Boolean is onFileDrop: local Function of Boolean (String is _path, Int is _docX, Int is _docY){ return false; };
 
 	local SignalBag is bag: ();
 	local Boolean is dragging: false;
@@ -104,7 +105,8 @@ Class of Node is CanvasView{
 		Function is onViewportResize: local Function(Int is _w, Int is _h){},
 		Function of Boolean is onPanDelta: local Function of Boolean (Int is _dx, Int is _dy){ return false; },
 		Function of Boolean is onScroll: local Function of Boolean (Int is _axis, Int is _delta, Boolean is _precise){ return false; },
-		Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; }
+		Function of Boolean is onPinch: local Function of Boolean (Int is _phase, Int is _scale, Int is _dx, Int is _dy){ return false; },
+		Function of Boolean is onFileDrop: local Function of Boolean (String is _path, Int is _docX, Int is _docY){ return false; }
 	){
 		:docWidth: docWidth;
 		:docHeight: docHeight;
@@ -129,6 +131,7 @@ Class of Node is CanvasView{
 		:onPanDelta: onPanDelta;
 		:onScroll: onScroll;
 		:onPinch: onPinch;
+		:onFileDrop: onFileDrop;
 		bag:track(slot: 'rev', emitter: revision, collector: revision:collect(onEmit: local Function(Int is _rev){
 			markLayoutDirty();
 			invalidate();
@@ -524,6 +527,11 @@ Class of Node is CanvasView{
 			InputEvent:Key: { (Int is key, Boolean is pressed, Int is mods)
 				if { !hasFocus } then { return false; }
 				return dispatchKey(key: key, pressed: pressed, mods: mods);
+			},
+			InputEvent:FileDrop: { (String is path, Int is x, Int is y)
+				if { !active || !bounds:contains(px: x, py: y) } then { return false; }
+				local Function of Boolean (String, Int, Int) is dropCb: onFileDrop;
+				return dropCb(path, screenToDocX(sx: x), screenToDocY(sy: y));
 			},
 			else: { return false; }
 		]

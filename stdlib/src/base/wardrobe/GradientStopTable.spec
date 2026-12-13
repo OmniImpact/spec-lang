@@ -1,32 +1,52 @@
-#! Package specdraw:view
+#! Package base:wardrobe
 #! Drag-sortable table of gradient stops accepting palette color swatch drops and row drag reordering.
 
-## Drag-sortable stop list bound to [IPropertiesCoordinator].
+## Drag-sortable gradient stop list widget.
 Class of Node is GradientStopTable{
-	replace [String] is namespace: ['specdraw', 'view'];
+	replace [String] is namespace: ['base', 'wardrobe'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', SignalBag],
+		['base', 'signal', [IntEmitter, SignalBag]],
 		['base', 'fabric', GradientStop],
 		['base', 'suit', 'layout', [Column, Constraints, Node, Rect, Row, Size]],
-		['base', 'stitch', [Button, Draggable, DropTarget, Label, Panel]],
-		['specdraw', 'model', DrawShape],
-		['specdraw', 'view', ColorSwatchNode],
-		['specdraw', 'coordinator', 'interfaces', IPropertiesCoordinator]
+		['base', 'scrap', ColorSwatch],
+		['base', 'stitch', [Button, Draggable, DropTarget, Label, Panel]]
 	];
 
-	IPropertiesCoordinator is coord;
+	IntEmitter is revision: ();
+	IntEmitter is selectedIndex: ();
+	Function of Array of GradientStop() is getStops: local Function of Array of GradientStop(){ return Array(); };
+	Function(Int) is onSelect: local Function(Int is _i){};
+	Function(Int) is onRemove: local Function(Int is _i){};
+	Function(Int, Int) is onSwapColors: local Function(Int is _from, Int is _to){};
+	Function(Int, String) is onDropColor: local Function(Int is _i, String is _payload){};
+
 	local SignalBag is bag: ();
 	local Column is listCol: (gapPt: 3.0);
 
-	replace Function is init(IPropertiesCoordinator is coord){
-		:coord: coord;
+	## Initializes a [GradientStopTable] wired to [revision], [selectedIndex], [getStops], and stop callbacks.
+	replace Function is init(
+		IntEmitter is revision: (),
+		IntEmitter is selectedIndex: (),
+		Function of Array of GradientStop() is getStops: local Function of Array of GradientStop(){ return Array(); },
+		Function(Int) is onSelect: local Function(Int is _i){},
+		Function(Int) is onRemove: local Function(Int is _i){},
+		Function(Int, Int) is onSwapColors: local Function(Int is _from, Int is _to){},
+		Function(Int, String) is onDropColor: local Function(Int is _i, String is _payload){}
+	){
+		:revision: revision;
+		:selectedIndex: selectedIndex;
+		:getStops: getStops;
+		:onSelect: onSelect;
+		:onRemove: onRemove;
+		:onSwapColors: onSwapColors;
+		:onDropColor: onDropColor;
 		addChild(child: listCol);
-		bag:track(slot: 'rev', emitter: coord:gradStopRev(), collector: coord:gradStopRev():collect(onEmit: local Function(Int is _r){
+		bag:track(slot: 'rev', emitter: revision, collector: revision:collect(onEmit: local Function(Int is _r){
 			rebuildRows();
 		}));
-		bag:track(slot: 'sel', emitter: coord:selectedGradStopIndex(), collector: coord:selectedGradStopIndex():collect(onEmit: local Function(Int is _i){
+		bag:track(slot: 'sel', emitter: selectedIndex, collector: selectedIndex:collect(onEmit: local Function(Int is _i){
 			rebuildRows();
 		}));
 		rebuildRows();
@@ -45,30 +65,35 @@ Class of Node is GradientStopTable{
 	}
 
 	local Function is rebuildRows(){
-		listCol:clearChildren();
-		local Array of GradientStop is stops: coord:activeGradStops();
-		local Int is selIdx: coord:selectedGradStopIndex():current();
+		local Function of Array of GradientStop() is fetch: getStops;
+		local Array of GradientStop is stops: fetch();
+		local Int is selIdx: selectedIndex:current();
 		local Boolean is canRemove: stops:length() > 2;
+		local Array of Node is rows: Array();
+		local Function(Int) is selCb: onSelect;
+		local Function(Int) is remCb: onRemove;
+		local Function(Int, Int) is swapCb: onSwapColors;
+		local Function(Int, String) is dropCb: onDropColor;
 		local Int is i: 0;
 		while { i < stops:length() } {
 			local Int is rowIdx: i;
 			local GradientStop is st: stops:get(index: i);
 			local Int is pct: (st:offset * 100.0 + 0.5) as Int;
-			local Int is argb: DrawShape:colorToArgb(c: st:color);
+			local Int is argb: st:color:toArgb();
 			local Boolean is isSel: i == selIdx;
 			local Node is rowNode: DropTarget(
 				onDrop: local Function(String is payload){
 					if { payload:startsWith(prefix: 'gstop:') } then {
 						local Int is fromIdx: parseIntAfterPrefix(s: payload, prefixLen: 6, fallback: -1);
 						if { fromIdx >= 0 } then {
-							coord:swapGradStopColors(fromIdx: fromIdx, toIdx: rowIdx);
+							swapCb(fromIdx, rowIdx);
 						}
 					} else if { payload:startsWith(prefix: 'color:') } then {
-						coord:dropGradStopColor(index: rowIdx, payload: payload);
+						dropCb(rowIdx, payload);
 					}
 				},
 				onClick: local Function(){
-					coord:selectGradStop(index: rowIdx);
+					selCb(rowIdx);
 				},
 				armed: isSel,
 				tooltip: 'Drag to reorder stops or drop a palette swatch here',
@@ -84,27 +109,28 @@ Class of Node is GradientStopTable{
 								showGrip: true,
 								tooltip: 'Drag to reorder stop color',
 								onClick: local Function(String is _p){
-									coord:selectGradStop(index: rowIdx);
+									selCb(rowIdx);
 								},
 								child: Label(text: "{{pct}}%")
 							),
-							ColorSwatchNode(color: argb, widthPx: 32, heightPx: 16),
+							ColorSwatch(color: argb, widthPx: 32, heightPx: 16),
 							Button(
 								label: '×',
 								compact: true,
 								enabled: canRemove,
 								tooltip: 'Remove stop',
 								onClick: local Function(){
-									coord:removeGradStop(index: rowIdx);
+									remCb(rowIdx);
 								}
 							)
 						])
 					)
 				)
 			) as Node;
-			listCol:addChild(child: rowNode);
+			rows:add(item: rowNode);
 			i: i + 1;
 		}
+		listCol:setChildren(children: rows);
 		markLayoutDirty();
 		invalidate();
 	}

@@ -38,6 +38,7 @@ Class is SpecDraw{
 		}
 		app:setRootView(view: SpecDrawView(coord: coord));
 		app:run();
+		coord:destroy();
 	}
 
 	local Function of String is loadAppIconSvg(){

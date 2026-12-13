@@ -79,6 +79,11 @@ Class is DrawJsonCodec{
 			sMap:set(key: 'strokeColor', value: JsonNumber(rawText: "{{s:strokeColor}}", isFloating: false));
 			sMap:set(key: 'strokeWidth', value: JsonNumber(rawText: "{{s:strokeWidth}}", isFloating: false));
 			sMap:set(key: 'closed', value: JsonBool(value: s:closed));
+			if { s:imageHref != '' } then {
+				sMap:set(key: 'imageHref', value: s:imageHref);
+				sMap:set(key: 'imageNatW', value: JsonNumber(rawText: "{{s:imageNatW}}", isFloating: false));
+				sMap:set(key: 'imageNatH', value: JsonNumber(rawText: "{{s:imageNatH}}", isFloating: false));
+			}
 			if { s:nodes:length() > 0 } then {
 				local Array of Any is nodesArr: Array();
 				s:nodes:each(action: local Function(ShapeNode is nd){
@@ -195,7 +200,10 @@ Class is DrawJsonCodec{
 					strokeColor: getInt(obj: sMap, key: 'strokeColor', default: 0xFF1B3A70),
 					strokeWidth: getInt(obj: sMap, key: 'strokeWidth', default: 2),
 					closed: getBool(obj: sMap, key: 'closed', default: true),
-					nodes: shapeNodes
+					nodes: shapeNodes,
+					imageHref: getString(obj: sMap, key: 'imageHref'),
+					imageNatW: getInt(obj: sMap, key: 'imageNatW', default: 0),
+					imageNatH: getInt(obj: sMap, key: 'imageNatH', default: 0)
 				);
 				if { shapeNodes:length() > 0 } then { shape:recomputeBoundsFromNodes(); }
 				layer:shapes:add(item: shape);
@@ -213,17 +221,23 @@ Class is DrawJsonCodec{
 	}
 
 	local Function of String is encodeKind(ShapeKind is kind){
-		if { kind == ShapeKind:CIRCLE } then { return 'circle'; }
-		if { kind == ShapeKind:POLYGON } then { return 'polygon'; }
-		if { kind == ShapeKind:CURVE } then { return 'curve'; }
-		return 'rectangle';
+		return match kind when [
+			ShapeKind:CIRCLE: { 'circle' },
+			ShapeKind:POLYGON: { 'polygon' },
+			ShapeKind:CURVE: { 'curve' },
+			ShapeKind:IMAGE: { 'image' },
+			else: { 'rectangle' }
+		];
 	}
 
 	local Function of ShapeKind is decodeKind(String is kindStr){
-		if { kindStr == 'circle' } then { return ShapeKind:CIRCLE; }
-		if { kindStr == 'polygon' } then { return ShapeKind:POLYGON; }
-		if { kindStr == 'curve' } then { return ShapeKind:CURVE; }
-		return ShapeKind:RECTANGLE;
+		return match kindStr when [
+			'circle': { ShapeKind:CIRCLE },
+			'polygon': { ShapeKind:POLYGON },
+			'curve': { ShapeKind:CURVE },
+			'image': { ShapeKind:IMAGE },
+			else: { ShapeKind:RECTANGLE }
+		];
 	}
 
 	local Function of Array of GradientStop is decodeGradStops(Map of Any is sMap){

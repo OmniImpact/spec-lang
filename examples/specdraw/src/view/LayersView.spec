@@ -9,9 +9,9 @@ Class is LayersView{
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
+		['base', 'scrap', IconButton],
 		['base', 'wardrobe', [TreeNode, TreeView]],
 		['specdraw', 'util', SpecDrawIcons],
-		['specdraw', 'view', SvgIconButton],
 		['specdraw', 'coordinator', 'interfaces', ILayersCoordinator]
 	];
 
@@ -48,13 +48,13 @@ Class is LayersView{
 		local Node is toolbar: Row(
 			gapPt: 3.0,
 			children: Array([
-				SvgIconButton(svg: SpecDrawIcons:LAYER_ADD, tooltip: 'Add Layer', onClick: coord:addLayer) as Node,
-				SvgIconButton(svg: SpecDrawIcons:GROUP_ADD, tooltip: 'Add Layer Group', onClick: coord:addLayerGroup) as Node,
-				SvgIconButton(svg: SpecDrawIcons:DUPLICATE, tooltip: 'Duplicate', onClick: coord:duplicateSelectedLayerItem) as Node,
-				SvgIconButton(svg: SpecDrawIcons:MOVE_UP, tooltip: 'Move Up', onClick: coord:moveSelectedLayerItemUp) as Node,
-				SvgIconButton(svg: SpecDrawIcons:MOVE_DOWN, tooltip: 'Move Down', onClick: coord:moveSelectedLayerItemDown) as Node,
-				SvgIconButton(svg: SpecDrawIcons:EYE_OPEN, tooltip: 'Toggle Visibility', onClick: coord:toggleSelectedVisibility) as Node,
-				SvgIconButton(svg: SpecDrawIcons:TRASH, tooltip: 'Delete Layer / Shape', onClick: coord:deleteSelectedLayerItem) as Node
+				IconButton(svg: SpecDrawIcons:LAYER_ADD, tooltip: 'Add Layer', onClick: coord:addLayer) as Node,
+				IconButton(svg: SpecDrawIcons:GROUP_ADD, tooltip: 'Add Layer Group', onClick: coord:addLayerGroup) as Node,
+				IconButton(svg: SpecDrawIcons:DUPLICATE, tooltip: 'Duplicate', onClick: coord:duplicateSelectedLayerItem) as Node,
+				IconButton(svg: SpecDrawIcons:MOVE_UP, tooltip: 'Move Up', onClick: coord:moveSelectedLayerItemUp) as Node,
+				IconButton(svg: SpecDrawIcons:MOVE_DOWN, tooltip: 'Move Down', onClick: coord:moveSelectedLayerItemDown) as Node,
+				IconButton(svg: SpecDrawIcons:EYE_OPEN, tooltip: 'Toggle Visibility', onClick: coord:toggleSelectedVisibility) as Node,
+				IconButton(svg: SpecDrawIcons:TRASH, tooltip: 'Delete Layer / Shape', onClick: coord:deleteSelectedLayerItem) as Node
 			])
 		);
 

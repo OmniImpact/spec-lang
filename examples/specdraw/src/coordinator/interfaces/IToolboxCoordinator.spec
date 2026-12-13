@@ -30,6 +30,9 @@ Interface is IToolboxCoordinator{
 	## Whether the Curve tool is active.
 	Function of BoolEmitter is isCurveActive();
 
+	## Whether the Image tool is active.
+	Function of BoolEmitter is isImageActive();
+
 	## Activates the Touch (pan/zoom) tool.
 	Function is chooseTouch();
 
@@ -50,4 +53,7 @@ Interface is IToolboxCoordinator{
 
 	## Activates the Curve drawing tool.
 	Function is chooseCurve();
+
+	## Opens an image file dialog and activates the Image placement tool.
+	Function is chooseImage();
 }

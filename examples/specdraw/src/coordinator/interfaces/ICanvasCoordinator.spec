@@ -9,6 +9,7 @@ Interface is ICanvasCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', IntEmitter],
 		['base', 'fiber', RenderQuality],
+		['base', 'media', MediaImageCache],
 		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool]]
 	];
 
@@ -51,8 +52,20 @@ Interface is ICanvasCoordinator{
 	## Handles Ctrl+scroll zoom input with raw axis [delta].
 	Function is onCtrlScroll(Int is delta);
 
+	## Handles raw scroll wheel input from the canvas view.
+	Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods);
+
+	## Handles raw keyboard shortcut input from the canvas overlay.
+	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods);
+
 	## Handles touchpad/touchscreen pinch gesture ([phase]: 0=begin, 1=update, 2=end).
 	Function of Boolean is onPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy);
+
+	## Handles an OS file drop onto the canvas at document coordinates ([docX], [docY]).
+	Function of Boolean is onFileDrop(String is path, Int is docX, Int is docY);
+
+	## Returns the shared raster image cache for painting `ShapeKind:IMAGE` shapes.
+	Function of MediaImageCache is imageCache();
 
 	## Returns the currently active [DrawTool].
 	Function of DrawTool is activeTool();

@@ -79,6 +79,7 @@ Class is SpecDrawStrings{
 	held String is TOOL_RECTANGLE: 'Rectangle';
 	held String is TOOL_POLYGON: 'Polygon';
 	held String is TOOL_CURVE: 'Curve';
+	held String is TOOL_IMAGE: 'Image';
 
 	held String is CANVAS_PLACEHOLDER_TITLE: 'No Drawing Open';
 	held String is CANVAS_PLACEHOLDER_HINT: 'Use File -> New Drawing or Open to start.';

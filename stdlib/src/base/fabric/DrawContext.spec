@@ -391,6 +391,56 @@ Class is DrawContext{
 		);
 	}
 
+	## Blits and scales an ARGB8888 pixel buffer at [srcAddr] ([srcW]x[srcH]) into logical rect ([x], [y], [w], [h]),
+	## applying active visual transforms and clipping allocation to the visible canvas viewport.
+	Function is blitArgbScaled(Int is x, Int is y, Int is w, Int is h, Int is srcAddr, Int is srcW, Int is srcH){
+		if { srcAddr == 0 || srcW <= 0 || srcH <= 0 || w <= 0 || h <= 0 } then { return; }
+		local Int is dx: txX(x: x);
+		local Int is dy: txY(y: y);
+		local Int is dw: txW(w: w);
+		local Int is dh: txH(h: h);
+		if { dw <= 0 || dh <= 0 } then { return; }
+		if { dw == srcW && dh == srcH } then {
+			blitArgb(dstX: dx, dstY: dy, srcAddr: srcAddr, srcW: srcW, srcH: srcH);
+			return;
+		}
+		local Int is cw: canvas:width;
+		local Int is ch: canvas:height;
+		local Int is x0: if({ dx < 0 }, { 0 }, { dx });
+		local Int is y0: if({ dy < 0 }, { 0 }, { dy });
+		local Int is x1: if({ dx + dw > cw }, { cw }, { dx + dw });
+		local Int is y1: if({ dy + dh > ch }, { ch }, { dy + dh });
+		local Int is clipW: x1 - x0;
+		local Int is clipH: y1 - y0;
+		if { clipW <= 0 || clipH <= 0 } then { return; }
+		local PixelCanvas is scaled: (width: clipW, height: clipH);
+		local Int is dstAddr: scaled:pixelsAddr();
+		if { dstAddr == 0 } then {
+			scaled:dispose();
+			return;
+		}
+		local Int is py: 0;
+		while { py < clipH } {
+			local Int is srcY: ((y0 + py - dy) * srcH) / dh;
+			if { srcY < 0 } then { srcY: 0; }
+			if { srcY >= srcH } then { srcY: srcH - 1; }
+			local Int is srcRow: srcY * srcW;
+			local Int is dstRow: py * clipW;
+			local Int is px: 0;
+			while { px < clipW } {
+				local Int is srcX: ((x0 + px - dx) * srcW) / dw;
+				if { srcX < 0 } then { srcX: 0; }
+				if { srcX >= srcW } then { srcX: srcW - 1; }
+				local Int is col: Mem:loadI32(ptr: srcAddr, byteOffset: (srcRow + srcX) * 4);
+				Mem:storeI32(ptr: dstAddr, byteOffset: (dstRow + px) * 4, val: col);
+				px: px + 1;
+			}
+			py: py + 1;
+		}
+		blitArgb(dstX: x0, dstY: y0, srcAddr: dstAddr, srcW: clipW, srcH: clipH);
+		scaled:dispose();
+	}
+
 	local Function of Int is scaleColorAlpha(Int is color, Float is cov){
 		return FiberBlend:scaleAlpha(color: color, cov: cov);
 	}

@@ -262,6 +262,14 @@ Class is Window{
 		return Mem:strFromBytes(srcAddr: ptr, len: Mem:cstrLen(cstrAddr: ptr));
 	}
 
+	## Pops the next dropped OS file path for the most recent `FileDrop` event, or `''` when empty.
+	Function of String is popDroppedFile(){
+		if { handle <= 0 } then { return ''; }
+		local Int is ptr: base:sysinternal:Window:pal_window_pop_dropped_file(handle: handle);
+		if { ptr == 0 } then { return ''; }
+		return Mem:strFromBytes(srcAddr: ptr, len: Mem:cstrLen(cstrAddr: ptr));
+	}
+
 	## Sets intercept close using [enabled].
 	Function is setInterceptClose(Boolean is enabled){
 		if { handle <= 0 } then { return; }

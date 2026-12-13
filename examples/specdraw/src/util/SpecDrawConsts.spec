@@ -17,12 +17,19 @@ Class is SpecDrawConsts{
 	held Float is SUB_PANEL_MIN_HEIGHT_PT: 100.0;
 
 	held Int is MAX_RECENT_FILES: 10;
+	held Int is MAX_UNDO_STEPS: 50;
 	held Int is DEFAULT_DOC_WIDTH: 800;
 	held Int is DEFAULT_DOC_HEIGHT: 600;
+	held Int is MAX_DOC_DIM: 16384;
+	held Int is MIN_GRID_SPACING: 4;
+	held Int is MAX_GRID_SPACING: 256;
+	held Int is MAX_BORDER_WIDTH: 64;
+	held Int is MAX_CORNER_RADIUS: 512;
 	held Int is CANVAS_PAD_PX: 32;
 	held Int is HANDLE_RADIUS_PX: 4;
 	held Int is HANDLE_HIT_PX: 7;
 	held Int is MIN_SHAPE_SIZE_PX: 4;
+	held Float is BEZIER_CIRCLE_KAPPA: 0.5522847498;
 
 	held Int is COLOR_CANVAS_SURROUND: 0xFF1E1E22;
 	held Int is COLOR_CANVAS_BG: 0xFFFFFFFF;

@@ -5,6 +5,10 @@
 Class is ShapeNode{
 	replace [String] is namespace: ['specdraw', 'model'];
 
+	merge [[String]] is using: [
+		['specdraw', 'model', NodeMode]
+	];
+
 	Float is x: 0.0;
 	Float is y: 0.0;
 	Float is cx1: 0.0;
@@ -49,9 +53,20 @@ Class is ShapeNode{
 		:cy2: if({ hasH }, { cy2 }, { y });
 	}
 
+	## Returns the [NodeMode] enum corresponding to [mode].
+	Function of NodeMode is nodeMode(){
+		return NodeMode:fromInt(v: mode);
+	}
+
+	## Updates [mode] and [smooth] from [nm].
+	Function is setNodeMode(NodeMode is nm){
+		mode: nm:toInt();
+		smooth: nm == NodeMode:SMOOTH;
+	}
+
 	## Returns `true` when this node exposes cubic Bezier control handles (`SHARP` or `SMOOTH`).
 	Function of Boolean is hasHandles(){
-		return mode != 0 || smooth;
+		return nodeMode() != NodeMode:POINT || smooth;
 	}
 
 	## Translates this node and its control handles by ([dx], [dy]).

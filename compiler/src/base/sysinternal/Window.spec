@@ -83,6 +83,7 @@ Class is Window{
 	Function of Int is pal_window_set_icon(Int is handle, Int is pixels_addr, Int is width, Int is height);
 	Function of Int is pal_window_set_clipboard(Int is handle, Int is text_cstr);
 	Function of Int is pal_window_get_clipboard(Int is handle);
+	Function of Int is pal_window_pop_dropped_file(Int is handle);
 	Function of Int is pal_window_set_intercept_close(Int is handle, Int is enabled);
 	Function of Int is pal_window_consume_close_request(Int is handle);
 	Function of Int is pal_window_screen_width(Int is handle);

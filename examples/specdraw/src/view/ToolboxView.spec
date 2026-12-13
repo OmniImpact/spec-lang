@@ -8,8 +8,8 @@ Class is ToolboxView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [FlowH, Node, Padding]],
+		['base', 'scrap', IconButton],
 		['specdraw', 'util', [SpecDrawIcons, SpecDrawStrings]],
-		['specdraw', 'view', SvgIconButton],
 		['specdraw', 'coordinator', 'interfaces', IToolboxCoordinator]
 	];
 
@@ -21,7 +21,7 @@ Class is ToolboxView{
 				mainGapPt: 6.0,
 				crossGapPt: 6.0,
 				children: Array([
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:TOOL_TOUCH,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -30,7 +30,7 @@ Class is ToolboxView{
 						tooltip: "{{SpecDrawStrings:TOOL_TOUCH}} (Pan canvas)",
 						onClick: coord:chooseTouch
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:TOOL_SELECT,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -39,7 +39,7 @@ Class is ToolboxView{
 						tooltip: "{{SpecDrawStrings:TOOL_SELECT}} (Select & transform)",
 						onClick: coord:chooseSelect
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:TOOL_MANIPULATE,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -48,7 +48,7 @@ Class is ToolboxView{
 						tooltip: "{{SpecDrawStrings:TOOL_MANIPULATE}} (Edit nodes & handles)",
 						onClick: coord:chooseManipulate
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:SHAPE_CIRCLE,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -57,7 +57,7 @@ Class is ToolboxView{
 						tooltip: SpecDrawStrings:TOOL_CIRCLE,
 						onClick: coord:chooseCircle
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:SHAPE_RECT,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -66,7 +66,7 @@ Class is ToolboxView{
 						tooltip: SpecDrawStrings:TOOL_RECTANGLE,
 						onClick: coord:chooseRectangle
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:SHAPE_POLY,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -75,7 +75,7 @@ Class is ToolboxView{
 						tooltip: SpecDrawStrings:TOOL_POLYGON,
 						onClick: coord:choosePolygon
 					),
-					SvgIconButton(
+					IconButton(
 						svg: SpecDrawIcons:SHAPE_CURVE,
 						sizePt: 28.0,
 						iconSizePt: 15.0,
@@ -83,6 +83,15 @@ Class is ToolboxView{
 						selected: coord:isCurveActive(),
 						tooltip: SpecDrawStrings:TOOL_CURVE,
 						onClick: coord:chooseCurve
+					),
+					IconButton(
+						svg: SpecDrawIcons:SHAPE_IMAGE,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isImageActive(),
+						tooltip: "{{SpecDrawStrings:TOOL_IMAGE}} (Insert image)",
+						onClick: coord:chooseImage
 					)
 				])
 			)

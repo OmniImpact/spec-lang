@@ -34,11 +34,18 @@ Class of Node is Flow{
 		bindVisible(prop: visible);
 		bindEnabled(prop: enabled);
 		bindMarginPt(prop: marginPt);
+		setChildren(children: children);
+	}
+
+	## Replaces all children of this [Flow] layout with [children].
+	Function is setChildren(Array of Node is children){
+		clearChildren();
 		local Int is i: 0;
 		while { i < children:length() } {
 			addChild(child: children:get(index: i));
 			i: i + 1;
 		}
+		markLayoutDirty();
 	}
 
 	## Measures the desired size of this node within [c].

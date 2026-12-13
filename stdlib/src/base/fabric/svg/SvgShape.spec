@@ -16,4 +16,5 @@ Class is SvgShape{
 	Boolean is hasStroke: false;
 	Int is strokeColor: 0;
 	Float is strokeWidth: 1.5;
+	Int is zOrder: 0;
 }

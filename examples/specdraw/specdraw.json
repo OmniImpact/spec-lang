@@ -11,6 +11,10 @@
     "../../compiler/src"
   ],
   "output": "../../bin/specdraw",
+  "libs": [
+    "stb_image",
+    "ffmpeg"
+  ],
   "physicalPixelDimensions": false,
   "tests": {
     "dirs": [

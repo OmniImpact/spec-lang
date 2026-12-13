@@ -1,9 +1,9 @@
-#! Package specdraw:view
+#! Package base:scrap
 #! Reusable color swatch [Node] supporting transparent checkerboard and reactive [IntEmitter] colors.
 
 ## Small rectangular swatch node rendering a solid color or transparent checkerboard.
-Class of Node is ColorSwatchNode{
-	replace [String] is namespace: ['specdraw', 'view'];
+Class of Node is ColorSwatch{
+	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'signal', [IntEmitter, SignalBag]],
@@ -18,7 +18,7 @@ Class of Node is ColorSwatchNode{
 
 	local SignalBag is bag: ();
 
-	## Initializes a [ColorSwatchNode] with static or [IntEmitter]-backed [color].
+	## Initializes a [ColorSwatch] with static or [IntEmitter]-backed [color].
 	replace Function is init(
 		Int | IntEmitter is color: 0xFFFFFFFF,
 		Int is widthPx: 18,

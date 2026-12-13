@@ -5,14 +5,13 @@ Class is SvgRenderer{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
 	merge [[String]] is using: [
-		['base', 'sys', Bundle],
-		['base', 'sys', as Mem()],
+		['base', 'sys', [Bundle, as File(), MediaPal, as Mem(), as Uri()]],
 		['base', 'math', as Math()],
+		['base', 'math', 'crypto', as Pem()],
 		['base', 'struct', Array],
-		['base', 'data', Xml],
-		['base', 'data', XmlNode],
-		['base', 'fabric', [Color, DrawContext]],
-		['base', 'fabric', 'svg', [SvgAsset, SvgShape, SvgDoc, SvgBitmap, SvgRasterJob, SvgRasterResult]]
+		['base', 'data', [Xml, XmlNode]],
+		['base', 'fabric', [Color, DrawContext, PixelCanvas]],
+		['base', 'fabric', 'svg', [SvgAsset, SvgBitmap, SvgDoc, SvgImage, SvgRasterJob, SvgRasterResult, SvgShape]]
 	];
 
 	held SvgRenderer is shared: ();
@@ -21,6 +20,7 @@ Class is SvgRenderer{
 	Map of SvgDoc is docCache: Map();
 	Map of SvgBitmap is bitmapCache: Map();
 	Map of SvgAsset is bundleCache: Map();
+	Map of PixelCanvas is imageCache: Map();
 	Map of Boolean is pendingKeys: Map();
 	Boolean is asyncEnabled: false;
 	>>SvgRasterJob<< is reqChannel: ();
@@ -32,6 +32,7 @@ Class is SvgRenderer{
 		docCache: Map();
 		bitmapCache: Map();
 		bundleCache: Map();
+		imageCache: Map();
 		pendingKeys: Map();
 	}
 
@@ -467,8 +468,120 @@ Class is SvgRenderer{
 		}
 	}
 
-	local Function is collectXmlShapes(XmlNode is node, Array of SvgShape is shapes){
+	local Function of PixelCanvas is decodeImagePath(String is path){
+		if { path == '' || !File:fileExists(path: path) } then { return PixelCanvas(width: 1, height: 1); }
+		local MediaPal is mp: ();
+		local Array of Int is info: mp:decodeImage(lib: 'stb_image', path: path);
+		local String is usedLib: 'stb_image';
+		if { info:length() < 3 } then {
+			info: mp:decodeImage(lib: 'ffmpeg', path: path);
+			usedLib: 'ffmpeg';
+		}
+		if { info:length() < 3 } then { return PixelCanvas(width: 1, height: 1); }
+		local Int is argbPtr: info:get(index: 0);
+		local Int is w: info:get(index: 1);
+		local Int is h: info:get(index: 2);
+		local PixelCanvas is out: (width: 1, height: 1);
+		if { argbPtr != 0 && w > 0 && h > 0 } then {
+			local PixelCanvas is c: (width: w, height: h);
+			if { c:pixelsAddr() != 0 } then {
+				Mem:copy(dst: c:pixelsAddr(), src: argbPtr, bytes: w * h * 4);
+				out: c;
+			} else {
+				c:dispose();
+			}
+			mp:freeNative(lib: usedLib, ptr: argbPtr);
+		}
+		return out;
+	}
+
+	local Function of String is extForDataMime(String is header){
+		local String is low: header:toLower();
+		if { low:contains(needle: 'image/jpeg') || low:contains(needle: 'image/jpg') } then { return '.jpg'; }
+		if { low:contains(needle: 'image/gif') } then { return '.gif'; }
+		if { low:contains(needle: 'image/bmp') } then { return '.bmp'; }
+		if { low:contains(needle: 'image/webp') } then { return '.webp'; }
+		return '.png';
+	}
+
+	local Function of PixelCanvas is decodeDataUri(String is href){
+		local Int is commaIdx: href:indexOf(search: ',');
+		if { commaIdx <= 5 } then { return PixelCanvas(width: 1, height: 1); }
+		local String is header: href:substring(start: 0, end: commaIdx);
+		if { !header:toLower():contains(needle: ';base64') } then { return PixelCanvas(width: 1, height: 1); }
+		local String is payload: href:substring(start: commaIdx + 1, end: href:length());
+		local Array of Int is rawBytes: Pem:base64Decode(text: payload);
+		if { rawBytes:length() == 0 } then { return PixelCanvas(width: 1, height: 1); }
+		local String is ext: extForDataMime(header: header);
+		local String is tmpPath: File:fileTemp(template: "{{Uri:systemTempDir()}}/spec_svg_img_XXXXXX{{ext}}");
+		if { tmpPath == '' } then { return PixelCanvas(width: 1, height: 1); }
+		local Int is n: rawBytes:length();
+		local Int is buf: Mem:alloc(bytes: n);
+		local PixelCanvas is result: (width: 1, height: 1);
+		if { buf != 0 } then {
+			local Int is bi: 0;
+			while { bi < n } {
+				Mem:storeByte(ptr: buf, byteOffset: bi, val: rawBytes:get(index: bi));
+				bi: bi + 1;
+			}
+			local String is modeStr: 'wb';
+			local Int is pCstr: Mem:loadI64(ptr: Mem:objToAddr(obj: tmpPath), byteOffset: 0);
+			local Int is mCstr: Mem:loadI64(ptr: Mem:objToAddr(obj: modeStr), byteOffset: 0);
+			local Int is fh: File:rawOpen(pathCstr: pCstr, modeCstr: mCstr);
+			if { fh != 0 } then {
+				File:rawWriteChunk(handle: fh, srcAddr: buf, len: n);
+				File:rawClose(handle: fh);
+				result: decodeImagePath(path: tmpPath);
+			}
+			Mem:free(ptr: buf);
+		}
+		File:fileRemove(path: tmpPath);
+		return result;
+	}
+
+	local Function of PixelCanvas is decodeImageHref(String is href){
+		if { href == '' } then { return PixelCanvas(width: 1, height: 1); }
+		if { imageCache:has(key: href) } then {
+			return imageCache:get(key: href, default: PixelCanvas(width: 1, height: 1));
+		}
+		local PixelCanvas is result: if(
+			{ href:startsWith(prefix: 'data:') },
+			{ decodeDataUri(href: href) },
+			{ decodeImagePath(path: href) }
+		);
+		imageCache:set(key: href, value: result);
+		return result;
+	}
+
+	local Function is addImageElement(XmlNode is node, Array of SvgImage is images, Array of Int is orderCounter){
+		local Float is ix: parseFloatStr(s: node:attr(name: 'x', default: '0'));
+		local Float is iy: parseFloatStr(s: node:attr(name: 'y', default: '0'));
+		local Float is iw: parseFloatStr(s: node:attr(name: 'width', default: '0'));
+		local Float is ih: parseFloatStr(s: node:attr(name: 'height', default: '0'));
+		if { iw <= 0.0 || ih <= 0.0 } then { return; }
+		local String is href: node:attr(name: 'href', default: '');
+		if { href == '' } then { href: node:attr(name: 'xlink:href', default: ''); }
+		if { href == '' } then { return; }
+		local Float is op: parseFloatStr(s: node:attr(name: 'opacity', default: '1'), def: 1.0);
+		if { op < 0.0 } then { op: 0.0; }
+		if { op > 1.0 } then { op: 1.0; }
+		local PixelCanvas is pc: decodeImageHref(href: href);
+		local Int is z: orderCounter:get(index: 0);
+		orderCounter:set(index: 0, item: z + 1);
+		images:add(item: SvgImage(
+			x: ix, y: iy, w: iw, h: ih, opacity: op, href: href, zOrder: z,
+			pixelW: pc:width, pixelH: pc:height, argbAddr: pc:pixelsAddr()
+		));
+	}
+
+	local Function is collectXmlShapes(
+		XmlNode is node,
+		Array of SvgShape is shapes,
+		Array of SvgImage is images,
+		Array of Int is orderCounter
+	){
 		local String is t: node:tag:toLower();
+		local Int is prevShapes: shapes:length();
 		if { t == 'path' } then {
 			parsePathData(d: node:attr(name: 'd', default: ''), node: node, shapes: shapes);
 		} else { if { t == 'line' } then {
@@ -510,11 +623,25 @@ Class is SvgRenderer{
 			}
 		} else { if { t == 'circle' } then {
 			addCircleShape(node: node, shapes: shapes);
-		} } } } }
+		} else { if { t == 'image' } then {
+			addImageElement(node: node, images: images, orderCounter: orderCounter);
+		} } } } } }
+
+		while { prevShapes < shapes:length() } {
+			local Int is z: orderCounter:get(index: 0);
+			shapes:get(index: prevShapes):zOrder: z;
+			orderCounter:set(index: 0, item: z + 1);
+			prevShapes: prevShapes + 1;
+		}
 
 		local Int is ci: 0;
 		while { ci < node:children:length() } {
-			collectXmlShapes(node: node:children:get(index: ci), shapes: shapes);
+			collectXmlShapes(
+				node: node:children:get(index: ci),
+				shapes: shapes,
+				images: images,
+				orderCounter: orderCounter
+			);
 			ci: ci + 1;
 		}
 	}
@@ -568,8 +695,10 @@ Class is SvgRenderer{
 		if { vw <= 0.0 } then { vw: 24.0; }
 		if { vh <= 0.0 } then { vh: 24.0; }
 		local Array of SvgShape is shapes: Array();
-		collectXmlShapes(node: svgNode, shapes: shapes);
-		local SvgDoc is doc: (viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes);
+		local Array of SvgImage is images: Array();
+		local Array of Int is orderCounter: Array([0]);
+		collectXmlShapes(node: svgNode, shapes: shapes, images: images, orderCounter: orderCounter);
+		local SvgDoc is doc: (viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes, images: images);
 		docCache:set(key: svgSrc, value: doc);
 		return doc;
 	}
@@ -633,18 +762,78 @@ Class is SvgRenderer{
 		return false;
 	}
 
+	local Function of Int is blendSampleOver(Int is dst, Int is src){
+		local Int is sa: (src >> 24) & 255;
+		if { sa <= 0 } then { return dst; }
+		if { sa >= 255 || dst == -1 } then { return src; }
+		local Int is da: (dst >> 24) & 255;
+		local Int is invSa: 255 - sa;
+		local Int is sr: (src >> 16) & 255;
+		local Int is sg: (src >> 8) & 255;
+		local Int is sb: src & 255;
+		local Int is dr: (dst >> 16) & 255;
+		local Int is dg: (dst >> 8) & 255;
+		local Int is db: dst & 255;
+		local Int is outA: sa + ((da * invSa + 127) / 255);
+		local Int is outR: (sr * sa + dr * invSa + 127) / 255;
+		local Int is outG: (sg * sa + dg * invSa + 127) / 255;
+		local Int is outB: (sb * sa + db * invSa + 127) / 255;
+		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
+	}
+
+	local Function of Int is sampleImageAt(SvgImage is img, Float is vpx, Float is vpy){
+		if { img:argbAddr == 0 || img:pixelW <= 0 || img:pixelH <= 0 } then { return -1; }
+		if { vpx < img:x || vpx >= img:x + img:w || vpy < img:y || vpy >= img:y + img:h } then { return -1; }
+		local Float is u: (vpx - img:x) / img:w;
+		local Float is v: (vpy - img:y) / img:h;
+		local Int is sx: (u * (img:pixelW as Float)) as Int;
+		local Int is sy: (v * (img:pixelH as Float)) as Int;
+		if { sx < 0 } then { sx: 0; }
+		if { sx >= img:pixelW } then { sx: img:pixelW - 1; }
+		if { sy < 0 } then { sy: 0; }
+		if { sy >= img:pixelH } then { sy: img:pixelH - 1; }
+		local Int is px: Mem:loadI32(ptr: img:argbAddr, byteOffset: (sy * img:pixelW + sx) * 4);
+		local Int is a: ((px >> 24) & 255);
+		if { img:opacity < 1.0 } then {
+			a: ((a as Float) * img:opacity) as Int;
+			if { a < 0 } then { a: 0; }
+			if { a > 255 } then { a: 255; }
+		}
+		if { a <= 0 } then { return -1; }
+		return (a << 24) | (px & 16777215);
+	}
+
 	local Function of Int is sampleDocAt(SvgDoc is doc, Float is vpx, Float is vpy){
 		local Int is sampleColor: -1;
 		local Int is si: 0;
-		while { si < doc:shapes:length() } {
-			local SvgShape is sh: doc:shapes:get(index: si);
-			if { sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) } then {
-				sampleColor: sh:fillColor;
+		local Int is ii: 0;
+		local Int is sLen: doc:shapes:length();
+		local Int is iLen: doc:images:length();
+		while { si < sLen || ii < iLen } {
+			local Boolean is takeShape: true;
+			if { si >= sLen } then {
+				takeShape: false;
+			} else { if { ii < iLen } then {
+				if { doc:images:get(index: ii):zOrder < doc:shapes:get(index: si):zOrder } then {
+					takeShape: false;
+				}
+			} }
+			if { takeShape } then {
+				local SvgShape is sh: doc:shapes:get(index: si);
+				if { sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) } then {
+					sampleColor: sh:fillColor;
+				}
+				if { sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) } then {
+					sampleColor: sh:strokeColor;
+				}
+				si: si + 1;
+			} else {
+				local Int is imgCol: sampleImageAt(img: doc:images:get(index: ii), vpx: vpx, vpy: vpy);
+				if { imgCol != -1 } then {
+					sampleColor: blendSampleOver(dst: sampleColor, src: imgCol);
+				}
+				ii: ii + 1;
 			}
-			if { sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) } then {
-				sampleColor: sh:strokeColor;
-			}
-			si: si + 1;
 		}
 		return sampleColor;
 	}
@@ -668,6 +857,7 @@ Class is SvgRenderer{
 			local Int is px: 0;
 			while { px < widthPx } {
 				local Int is hits: 0;
+				local Int is aSum: 0;
 				local Int is rSum: 0;
 				local Int is gSum: 0;
 				local Int is bSum: 0;
@@ -678,8 +868,10 @@ Class is SvgRenderer{
 					while { sx < 4 } {
 						local Float is vpx: doc:viewX + (((px as Float) + (((sx as Float) + 0.5) / 4.0)) * sxScale);
 						local Int is sampleColor: sampleDocAt(doc: doc, vpx: vpx, vpy: vpy);
-						if { sampleColor != -1 } then {
+						local Int is sa: if({ sampleColor != -1 }, { (sampleColor >> 24) & 255 }, { 0 });
+						if { sa > 0 } then {
 							hits: hits + 1;
+							aSum: aSum + sa;
 							rSum: rSum + ((sampleColor >> 16) & 255);
 							gSum: gSum + ((sampleColor >> 8) & 255);
 							bSum: bSum + (sampleColor & 255);
@@ -689,7 +881,8 @@ Class is SvgRenderer{
 					sy: sy + 1;
 				}
 				if { hits > 0 } then {
-					local Int is cov: (hits * 255) / 16;
+					local Int is cov: aSum / 16;
+					if { cov > 255 } then { cov: 255; }
 					local Int is idx: py * widthPx + px;
 					Mem:storeByte(ptr: maskAddr, byteOffset: idx, val: cov);
 					local Int is outR: ((rSum / hits) * cov + 127) / 255;
@@ -714,7 +907,7 @@ Class is SvgRenderer{
 		if { bitmapCache:has(key: cacheKey) } then {
 			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		}
-		return rasterizeDoc(doc: parse(svgSrc: svgSrc), cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
+		return rasterizeDoc(doc: :parse(svgSrc: svgSrc), cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
 	}
 
 	## Rasterizes a pre-parsed [SvgAsset] at ([widthPx], [heightPx]) without re-parsing XML.

@@ -7,7 +7,7 @@ Class is DrawSvgCodec{
 
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Defer(), as Mem()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'math', as Math()],
 		['base', 'struct', [Array, Map]],
@@ -152,6 +152,9 @@ Class is DrawSvgCodec{
 		if { pCount > 0 } then {
 			if { pCount >= 16 } then {
 				local Int is jobPtr: Mem:alloc(bytes: pCount * 24);
+				Defer:push(action: local Function(){
+					Mem:free(ptr: jobPtr);
+				});
 				local Int is ji: 0;
 				while { ji < pCount } {
 					local Int is base: ji * 24;
@@ -188,7 +191,6 @@ Class is DrawSvgCodec{
 						}
 					}
 				);
-				Mem:free(ptr: jobPtr);
 			} else {
 				local Int is pi: 0;
 				while { pi < pCount } {
@@ -261,6 +263,51 @@ Class is DrawSvgCodec{
 		}
 	}
 
+	local Function of Float is mapX(Array of Float is mat, Float is x, Float is y){
+		return mat:get(index: 0) * x + mat:get(index: 2) * y + mat:get(index: 4);
+	}
+
+	local Function of Float is mapY(Array of Float is mat, Float is x, Float is y){
+		return mat:get(index: 1) * x + mat:get(index: 3) * y + mat:get(index: 5);
+	}
+
+	local Function of Float is matScaleX(Array of Float is mat){
+		return Math:sqrt(value: mat:get(index: 0) * mat:get(index: 0) + mat:get(index: 1) * mat:get(index: 1));
+	}
+
+	local Function of Float is matScaleY(Array of Float is mat){
+		return Math:sqrt(value: mat:get(index: 2) * mat:get(index: 2) + mat:get(index: 3) * mat:get(index: 3));
+	}
+
+	local Function is decodeImageElement(
+		Map of String is attrs,
+		Array of Float is mat,
+		Array of DrawShape is outShapes,
+		DrawSvgPathParser is pp
+	){
+		local Float is ix: pp:parseFloatStr(tok: attrs:get(key: 'x', default: '0'));
+		local Float is iy: pp:parseFloatStr(tok: attrs:get(key: 'y', default: '0'));
+		local Float is iw: pp:parseFloatStr(tok: attrs:get(key: 'width', default: '0'));
+		local Float is ih: pp:parseFloatStr(tok: attrs:get(key: 'height', default: '0'));
+		if { iw <= 0.0 || ih <= 0.0 } then { return; }
+		local String is href: attrs:get(key: 'href', default: '');
+		if { href == '' } then { href: attrs:get(key: 'xlink:href', default: ''); }
+		if { href == '' } then { return; }
+		local Float is x0: mapX(mat: mat, x: ix, y: iy);
+		local Float is y0: mapY(mat: mat, x: ix, y: iy);
+		local Float is sx: matScaleX(mat: mat);
+		local Float is sy: matScaleY(mat: mat);
+		local DrawShape is sh: (
+			kind: ShapeKind:IMAGE,
+			x: Math:round(value: x0) as Int,
+			y: Math:round(value: y0) as Int,
+			w: Math:round(value: iw * sx) as Int,
+			h: Math:round(value: ih * sy) as Int,
+			imageHref: href
+		);
+		outShapes:add(item: sh);
+	}
+
 	local Function is decodeNonPathElement(
 		String is tagName,
 		Map of String is attrs,
@@ -277,10 +324,10 @@ Class is DrawSvgCodec{
 			local Float is rh: pp:parseFloatStr(tok: attrs:get(key: 'height', default: '0'));
 			if { rw <= 0.0 || rh <= 0.0 } then { return; }
 			local Float is rad: pp:parseFloatStr(tok: attrs:get(key: 'rx', default: attrs:get(key: 'ry', default: '0')));
-			local Float is x0: mat:get(index: 0) * rx + mat:get(index: 2) * ry + mat:get(index: 4);
-			local Float is y0: mat:get(index: 1) * rx + mat:get(index: 3) * ry + mat:get(index: 5);
-			local Float is sx: Math:sqrt(value: mat:get(index: 0) * mat:get(index: 0) + mat:get(index: 1) * mat:get(index: 1));
-			local Float is sy: Math:sqrt(value: mat:get(index: 2) * mat:get(index: 2) + mat:get(index: 3) * mat:get(index: 3));
+			local Float is x0: mapX(mat: mat, x: rx, y: ry);
+			local Float is y0: mapY(mat: mat, x: rx, y: ry);
+			local Float is sx: matScaleX(mat: mat);
+			local Float is sy: matScaleY(mat: mat);
 			local DrawShape is sh: (
 				kind: ShapeKind:RECTANGLE,
 				x: Math:round(value: x0) as Int,
@@ -293,16 +340,20 @@ Class is DrawSvgCodec{
 			outShapes:add(item: sh);
 			return;
 		}
+		if { tagName == 'image' } then {
+			decodeImageElement(attrs: attrs, mat: mat, outShapes: outShapes, pp: pp);
+			return;
+		}
 		if { tagName == 'circle' || tagName == 'ellipse' } then {
 			local Float is cx: pp:parseFloatStr(tok: attrs:get(key: 'cx', default: '0'));
 			local Float is cy: pp:parseFloatStr(tok: attrs:get(key: 'cy', default: '0'));
 			local Float is erx: pp:parseFloatStr(tok: attrs:get(key: if({ tagName == 'circle' }, { 'r' }, { 'rx' }), default: '0'));
 			local Float is ery: pp:parseFloatStr(tok: attrs:get(key: if({ tagName == 'circle' }, { 'r' }, { 'ry' }), default: '0'));
 			if { erx <= 0.0 || ery <= 0.0 } then { return; }
-			local Float is tcx: mat:get(index: 0) * cx + mat:get(index: 2) * cy + mat:get(index: 4);
-			local Float is tcy: mat:get(index: 1) * cx + mat:get(index: 3) * cy + mat:get(index: 5);
-			local Float is sx: Math:sqrt(value: mat:get(index: 0) * mat:get(index: 0) + mat:get(index: 1) * mat:get(index: 1));
-			local Float is sy: Math:sqrt(value: mat:get(index: 2) * mat:get(index: 2) + mat:get(index: 3) * mat:get(index: 3));
+			local Float is tcx: mapX(mat: mat, x: cx, y: cy);
+			local Float is tcy: mapY(mat: mat, x: cx, y: cy);
+			local Float is sx: matScaleX(mat: mat);
+			local Float is sy: matScaleY(mat: mat);
 			local Int is wPx: Math:round(value: erx * 2.0 * sx) as Int;
 			local Int is hPx: Math:round(value: ery * 2.0 * sy) as Int;
 			local DrawShape is sh: (
@@ -420,7 +471,12 @@ Class is DrawSvgCodec{
 
 	local Function of DrawShape is buildGradTemplate(Boolean is isRadial, Map of String is attrs, DrawSvgPathParser is pp){
 		local DrawShape is tmpl: ();
-		tmpl:fillKind: if({ isRadial }, { FillKind:RADIAL_GRADIENT }, { FillKind:LINEAR_GRADIENT });
+		local String is specKind: attrs:get(key: 'data-spec-gradient', default: ''):toLower();
+		if { specKind == 'conical' } then {
+			tmpl:fillKind: FillKind:CONICAL_GRADIENT;
+		} else {
+			tmpl:fillKind: if({ isRadial }, { FillKind:RADIAL_GRADIENT }, { FillKind:LINEAR_GRADIENT });
+		}
 		tmpl:gradX1: parseCoord01(s: attrs:get(key: 'x1', default: '0'), pp: pp);
 		tmpl:gradY1: parseCoord01(s: attrs:get(key: 'y1', default: '0'), pp: pp);
 		tmpl:gradX2: parseCoord01(s: attrs:get(key: 'x2', default: '1'), pp: pp);
@@ -428,8 +484,11 @@ Class is DrawSvgCodec{
 		tmpl:gradCx: parseCoord01(s: attrs:get(key: 'cx', default: '0.5'), pp: pp);
 		tmpl:gradCy: parseCoord01(s: attrs:get(key: 'cy', default: '0.5'), pp: pp);
 		tmpl:gradR: parseCoord01(s: attrs:get(key: 'r', default: '0.5'), pp: pp);
+		tmpl:gradRx: parseCoord01(s: attrs:get(key: 'data-spec-rx', default: attrs:get(key: 'r', default: '0.5')), pp: pp);
+		tmpl:gradRy: parseCoord01(s: attrs:get(key: 'data-spec-ry', default: attrs:get(key: 'r', default: '0.5')), pp: pp);
 		tmpl:gradFx: parseCoord01(s: attrs:get(key: 'fx', default: attrs:get(key: 'cx', default: '0.5')), pp: pp);
 		tmpl:gradFy: parseCoord01(s: attrs:get(key: 'fy', default: attrs:get(key: 'cy', default: '0.5')), pp: pp);
+		tmpl:gradAngleDeg: pp:parseFloatStr(tok: attrs:get(key: 'data-spec-angle', default: '0'));
 		local String is sp: attrs:get(key: 'spreadMethod', default: 'pad'):toLower();
 		if { sp == 'reflect' } then { tmpl:gradSpread: GradientSpread:REFLECT; }
 		if { sp == 'repeat' } then { tmpl:gradSpread: GradientSpread:REPEAT; }
@@ -496,7 +555,7 @@ Class is DrawSvgCodec{
 						m:set(index: 3, item: sy);
 					} else {
 						if { fn == 'rotate' } then {
-							local Float is rad: pp:readNum(s: argsStr, posOut: pOut) * 3.141592653589793 / 180.0;
+							local Float is rad: pp:readNum(s: argsStr, posOut: pOut) * pi() / 180.0;
 							local Float is c: Math:cos(value: rad);
 							local Float is s: Math:sin(value: rad);
 							m:set(index: 0, item: c);
@@ -606,53 +665,11 @@ Class is DrawSvgCodec{
 		if { ((doc:backgroundColor >> 24) & 255) > 0 } then {
 			bodyLines:add(item: "  <rect width=\"100%\" height=\"100%\" fill=\"{{argbToHex(argb: doc:backgroundColor)}}\"/>");
 		}
-		local Int is gradIdx: 1;
+		local [Int] is gradIdxBox: [1];
 		local Int is li: 0;
 		while { li < doc:layers:length() } {
 			local DrawLayer is layer: doc:layers:get(index: li);
-			local String is visAttr: if({ layer:visible }, { '' }, { ' visibility="hidden"' });
-			bodyLines:add(item: "  <g id=\"layer-{{li}}\"{{visAttr}}>");
-			local Int is si: 0;
-			while { si < layer:shapes:length() } {
-				local DrawShape is s: layer:shapes:get(index: si);
-				local String is fillAttr: argbToHex(argb: s:fillColor);
-				if { s:fillKind == FillKind:LINEAR_GRADIENT || s:fillKind == FillKind:RADIAL_GRADIENT } then {
-					local String is gid: "grad-{{gradIdx}}";
-					gradIdx: gradIdx + 1;
-					emitGradDef(gid: gid, s: s, defsLines: defsLines);
-					fillAttr: "url(#{{gid}})";
-				}
-				local String is strokeAttr: if({ s:strokeWidth > 0 }, { argbToHex(argb: s:strokeColor) }, { 'none' });
-				local String is styleAttrs: "fill=\"{{fillAttr}}\" stroke=\"{{strokeAttr}}\" stroke-width=\"{{s:strokeWidth}}\"";
-				if { s:kind == ShapeKind:RECTANGLE } then {
-					local String is rxAttr: if({ s:cornerRadius > 0 }, { " rx=\"{{s:cornerRadius}}\"" }, { '' });
-					bodyLines:add(item: "    <rect x=\"{{s:x}}\" y=\"{{s:y}}\" width=\"{{s:w}}\" height=\"{{s:h}}\"{{rxAttr}} {{styleAttrs}}/>");
-				} else {
-					if { s:kind == ShapeKind:CIRCLE } then {
-						local Int is rx: s:w / 2;
-						local Int is ry: s:h / 2;
-						local Int is cx: s:x + rx;
-						local Int is cy: s:y + ry;
-						bodyLines:add(item: "    <ellipse cx=\"{{cx}}\" cy=\"{{cy}}\" rx=\"{{rx}}\" ry=\"{{ry}}\" {{styleAttrs}}/>");
-					} else {
-						if { s:kind == ShapeKind:POLYGON } then {
-							local Array of String is pts: Array();
-							s:nodes:each(action: local Function(ShapeNode is nd){
-								pts:add(item: "{{nd:x}},{{nd:y}}");
-							});
-							local String is tag: if({ s:closed }, { 'polygon' }, { 'polyline' });
-							bodyLines:add(item: "    <{{tag}} points=\"{{pts:join(separator: ' ')}}\" {{styleAttrs}}/>");
-						} else {
-							local String is d: encodeCurveD(nodes: s:nodes, closed: s:closed);
-							if { d:length() > 0 } then {
-								bodyLines:add(item: "    <path d=\"{{d}}\" {{styleAttrs}}/>");
-							}
-						}
-					}
-				}
-				si: si + 1;
-			}
-			bodyLines:add(item: '  </g>');
+			encodeSvgLayer(layer: layer, indent: '  ', gradIdxBox: gradIdxBox, defsLines: defsLines, bodyLines: bodyLines);
 			li: li + 1;
 		}
 		if { defsLines:length() > 0 } then {
@@ -665,12 +682,112 @@ Class is DrawSvgCodec{
 		return lines:join(separator: "\n");
 	}
 
-	local Function is emitGradDef(String is gid, DrawShape is s, Array of String is defsLines){
-		if { s:fillKind == FillKind:RADIAL_GRADIENT } then {
-			defsLines:add(item: "    <radialGradient id=\"{{gid}}\" cx=\"{{s:gradCx}}\" cy=\"{{s:gradCy}}\" r=\"{{s:gradR}}\" fx=\"{{s:gradFx}}\" fy=\"{{s:gradFy}}\">");
+	local Function of String is xmlEscape(String is s){
+		return s
+			:replaceAll(search: '&', replacement: '&amp;')
+			:replaceAll(search: '"', replacement: '&quot;')
+			:replaceAll(search: '<', replacement: '&lt;')
+			:replaceAll(search: '>', replacement: '&gt;');
+	}
+
+	local Function is encodeSvgLayer(
+		DrawLayer is layer,
+		String is indent,
+		[Int] is gradIdxBox,
+		Array of String is defsLines,
+		Array of String is bodyLines
+	){
+		local String is visAttr: if({ layer:visible }, { '' }, { ' visibility="hidden"' });
+		bodyLines:add(item: "{{indent}}<g id=\"layer-{{layer:id}}\"{{visAttr}}>");
+		local String is childIndent: "{{indent}}  ";
+		if { layer:isGroup } then {
+			layer:children:each(action: local Function(DrawLayer is child){
+				encodeSvgLayer(
+					layer: child, indent: childIndent, gradIdxBox: gradIdxBox,
+					defsLines: defsLines, bodyLines: bodyLines
+				);
+			});
 		} else {
-			defsLines:add(item: "    <linearGradient id=\"{{gid}}\" x1=\"{{s:gradX1}}\" y1=\"{{s:gradY1}}\" x2=\"{{s:gradX2}}\" y2=\"{{s:gradY2}}\">");
+			layer:shapes:each(action: local Function(DrawShape is s){
+				encodeSvgShape(
+					s: s, indent: childIndent, gradIdxBox: gradIdxBox,
+					defsLines: defsLines, bodyLines: bodyLines
+				);
+			});
 		}
+		bodyLines:add(item: "{{indent}}</g>");
+	}
+
+	local Function is encodeSvgShape(
+		DrawShape is s,
+		String is indent,
+		[Int] is gradIdxBox,
+		Array of String is defsLines,
+		Array of String is bodyLines
+	){
+		local String is fillAttr: argbToHex(argb: s:fillColor);
+		if { s:fillKind == FillKind:LINEAR_GRADIENT
+			|| s:fillKind == FillKind:RADIAL_GRADIENT
+			|| s:fillKind == FillKind:CONICAL_GRADIENT } then {
+			local Int is gNum: gradIdxBox:get(index: 0, default: 1);
+			local String is gid: "grad-{{gNum}}";
+			gradIdxBox:set(index: 0, item: gNum + 1);
+			emitGradDef(gid: gid, s: s, defsLines: defsLines);
+			fillAttr: "url(#{{gid}})";
+		}
+		local String is strokeAttr: if({ s:strokeWidth > 0 }, { argbToHex(argb: s:strokeColor) }, { 'none' });
+		local String is styleAttrs: "fill=\"{{fillAttr}}\" stroke=\"{{strokeAttr}}\" stroke-width=\"{{s:strokeWidth}}\"";
+		match s:kind when [
+			ShapeKind:RECTANGLE: {
+				local String is rxAttr: if({ s:cornerRadius > 0 }, { " rx=\"{{s:cornerRadius}}\"" }, { '' });
+				bodyLines:add(item: "{{indent}}<rect x=\"{{s:x}}\" y=\"{{s:y}}\" width=\"{{s:w}}\" height=\"{{s:h}}\"{{rxAttr}} {{styleAttrs}}/>");
+			},
+			ShapeKind:CIRCLE: {
+				local Int is rx: s:w / 2;
+				local Int is ry: s:h / 2;
+				local Int is cx: s:x + rx;
+				local Int is cy: s:y + ry;
+				bodyLines:add(item: "{{indent}}<ellipse cx=\"{{cx}}\" cy=\"{{cy}}\" rx=\"{{rx}}\" ry=\"{{ry}}\" {{styleAttrs}}/>");
+			},
+			ShapeKind:IMAGE: {
+				if { s:imageHref != '' } then {
+					local String is escHref: xmlEscape(s: s:imageHref);
+					bodyLines:add(item: "{{indent}}<image x=\"{{s:x}}\" y=\"{{s:y}}\" width=\"{{s:w}}\" height=\"{{s:h}}\" href=\"{{escHref}}\"/>");
+				}
+			},
+			ShapeKind:POLYGON: {
+				local [Byte] is ptsJoined: [];
+				local Boolean is firstPt: true;
+				s:nodes:each(action: local Function(ShapeNode is nd){
+					if { !firstPt } then { ptsJoined:appendString(value: ' '); }
+					ptsJoined:appendString(value: "{{nd:x}},{{nd:y}}");
+					firstPt: false;
+				});
+				local String is tag: if({ s:closed }, { 'polygon' }, { 'polyline' });
+				bodyLines:add(item: "{{indent}}<{{tag}} points=\"{{ptsJoined:toString()}}\" {{styleAttrs}}/>");
+			},
+			else: {
+				local String is d: encodeCurveD(nodes: s:nodes, closed: s:closed);
+				if { d:length() > 0 } then {
+					bodyLines:add(item: "{{indent}}<path d=\"{{d}}\" {{styleAttrs}}/>");
+				}
+			}
+		]
+	}
+
+	local Function is emitGradDef(String is gid, DrawShape is s, Array of String is defsLines){
+		local Boolean is isRadialTag: s:fillKind == FillKind:RADIAL_GRADIENT || s:fillKind == FillKind:CONICAL_GRADIENT;
+		match s:fillKind when [
+			FillKind:CONICAL_GRADIENT: {
+				defsLines:add(item: "    <radialGradient id=\"{{gid}}\" cx=\"{{s:gradCx}}\" cy=\"{{s:gradCy}}\" r=\"{{s:gradR}}\" data-spec-gradient=\"conical\" data-spec-angle=\"{{s:gradAngleDeg}}\">");
+			},
+			FillKind:RADIAL_GRADIENT: {
+				defsLines:add(item: "    <radialGradient id=\"{{gid}}\" cx=\"{{s:gradCx}}\" cy=\"{{s:gradCy}}\" r=\"{{s:gradR}}\" fx=\"{{s:gradFx}}\" fy=\"{{s:gradFy}}\" data-spec-rx=\"{{s:gradRx}}\" data-spec-ry=\"{{s:gradRy}}\" data-spec-angle=\"{{s:gradAngleDeg}}\">");
+			},
+			else: {
+				defsLines:add(item: "    <linearGradient id=\"{{gid}}\" x1=\"{{s:gradX1}}\" y1=\"{{s:gradY1}}\" x2=\"{{s:gradX2}}\" y2=\"{{s:gradY2}}\">");
+			}
+		]
 		if { s:gradStops:length() >= 2 } then {
 			s:gradStops:each(action: local Function(GradientStop is st){
 				defsLines:add(item: "      <stop offset=\"{{st:offset}}\" stop-color=\"{{argbToHex(argb: st:color:toArgb())}}\"/>");
@@ -679,11 +796,7 @@ Class is DrawSvgCodec{
 			defsLines:add(item: "      <stop offset=\"0\" stop-color=\"{{argbToHex(argb: s:fillColor)}}\"/>");
 			defsLines:add(item: "      <stop offset=\"1\" stop-color=\"{{argbToHex(argb: s:fillColor2)}}\"/>");
 		}
-		if { s:fillKind == FillKind:RADIAL_GRADIENT } then {
-			defsLines:add(item: '    </radialGradient>');
-		} else {
-			defsLines:add(item: '    </linearGradient>');
-		}
+		defsLines:add(item: if({ isRadialTag }, { '    </radialGradient>' }, { '    </linearGradient>' }));
 	}
 
 	local Function of String is encodeCurveD(Array of ShapeNode is nodes, Boolean is closed){

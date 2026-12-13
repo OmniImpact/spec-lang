@@ -7,24 +7,17 @@ Class of Popover is PaletteEditorPopover{
 
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
-		['base', 'signal', [BoolEmitter, SignalBag, TextEmitter]],
+		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Node, Row]],
 		['base', 'stitch', [Button, ColorSwatchDropdown, Label, SelectDropdown, TextInput]],
 		['base', 'wardrobe', [Popover, TableView, TextAlign]],
-		['specdraw', 'model', DrawShape],
-		['specdraw', 'view', ColorSwatchNode],
+		['base', 'scrap', ColorSwatch],
 		['specdraw', 'coordinator', 'interfaces', IPaletteCoordinator]
 	];
 
 	IPaletteCoordinator is coord;
 	Function is onRefresh: local Function(){};
 	local SignalBag is bag: ();
-	local Boolean is suppressTableRebuild: false;
-
-	local BoolEmitter is isCustomEm: (initial: false);
-	local BoolEmitter is isReadOnlyEm: (initial: true);
-	local TextEmitter is nameTextEm: (initial: '');
-
 	local TableView is swatchTable: ();
 
 	## Initializes a [PaletteEditorPopover] wrapping [anchor] and bound to [coord].
@@ -35,12 +28,11 @@ Class of Popover is PaletteEditorPopover{
 	){
 		:coord: coord;
 		:onRefresh: onRefresh;
-		local IPaletteCoordinator is c: coord;
 		local Node is editorRoot: buildEditorContent();
 		(
 			anchor: anchor,
 			content: editorRoot,
-			open: c:isPaletteEditorOpen(),
+			open: coord:isPaletteEditorOpen(),
 			toggleOnAnchorClick: false,
 			closeOnOutsideClick: true,
 			scrollable: false,
@@ -53,18 +45,20 @@ Class of Popover is PaletteEditorPopover{
 			resizable: true,
 			showCloseButton: true
 		);
-		onOpenChange: local Function(Boolean is open){
-			if { !open } then { c:closePaletteEditor(); }
-		};
+		onOpenChange: coord:setPaletteEditorOpen;
 		bag:track(slot: 'rev', emitter: coord:paletteRevision(), collector: coord:paletteRevision():collect(
 			onEmit: local Function(Int is _rev){
 				local Function is rf: onRefresh;
 				rf();
-				syncEditorState();
+			}
+		));
+		bag:track(slot: 'tableRev', emitter: coord:paletteEditorTableRevision(), collector: coord:paletteEditorTableRevision():collect(
+			onEmit: local Function(Int is _rev){
+				rebuildSwatchTable();
 				invalidate();
 			}
 		));
-		syncEditorState();
+		rebuildSwatchTable();
 	}
 
 	replace Function is onDispose(){
@@ -85,12 +79,8 @@ Class of Popover is PaletteEditorPopover{
 			rowHeightPt: 26.0,
 			minWidthPt: 260.0,
 			heightPt: 200.0,
-			onSelect: local Function(Int is row){
-				coord:selectEditorSwatch(index: row);
-			},
-			onReorder: local Function(Int is fromIdx, Int is toIdx){
-				coord:reorderPaletteSwatch(fromIdx: fromIdx, toIdx: toIdx);
-			}
+			onSelect: coord:selectEditorSwatch,
+			onReorder: coord:reorderPaletteSwatch
 		);
 		return Column(
 			gapPt: 6.0,
@@ -121,7 +111,7 @@ Class of Popover is PaletteEditorPopover{
 						Button(
 							label: 'Del',
 							compact: true,
-							enabled: isCustomEm,
+							enabled: coord:isActivePaletteCustom(),
 							tooltip: 'Delete custom palette',
 							onClick: coord:deleteActivePalette
 						)
@@ -131,16 +121,16 @@ Class of Popover is PaletteEditorPopover{
 					text: 'Default palette is read-only. Click New or Dup to customize.',
 					muted: true,
 					wrap: true,
-					visible: isReadOnlyEm
+					visible: coord:isActivePaletteReadOnlyEmitter()
 				),
 				Row(
 					gapPt: 6.0,
-					visible: isCustomEm,
+					visible: coord:isActivePaletteCustom(),
 					flexFlags: Array([false, true]),
 					children: Array([
 						Label(text: 'Name'),
 						TextInput(
-							text: nameTextEm,
+							text: coord:activePaletteNameEmitter(),
 							submitOnBlur: true,
 							onSubmit: coord:renameActivePalette
 						)
@@ -149,7 +139,7 @@ Class of Popover is PaletteEditorPopover{
 				swatchTable,
 				Row(
 					gapPt: 4.0,
-					visible: isCustomEm,
+					visible: coord:isActivePaletteCustom(),
 					children: Array([
 						Button(
 							label: '+ Add Swatch',
@@ -164,41 +154,28 @@ Class of Popover is PaletteEditorPopover{
 		);
 	}
 
-	local Function is syncEditorState(){
-		local Boolean is ro: coord:isActivePaletteReadOnly();
-		local Array of Int is cols: coord:activeColors();
-		local Int is sel: coord:selectedEditorSwatchIndex();
-		isReadOnlyEm:emit(value: ro);
-		isCustomEm:emit(value: !ro);
-		nameTextEm:emit(value: coord:activePaletteName());
-		if { !suppressTableRebuild } then {
-			rebuildSwatchTable(colors: cols, selIdx: sel, readOnly: ro);
-		}
-	}
-
-	local Function is rebuildSwatchTable(Array of Int is colors, Int is selIdx, Boolean is readOnly){
+	local Function is rebuildSwatchTable(){
+		local Boolean is readOnly: coord:isActivePaletteReadOnly();
+		local Array of Int is colors: coord:activeColors();
+		local Array of Color is colorVals: coord:activeColorValues();
+		local Int is selIdx: coord:selectedEditorSwatchIndex();
 		swatchTable:setReorderable(next: !readOnly);
 		local Array of Array of String is rows: Array();
-		local Int is i: 0;
-		while { i < colors:length() } {
+		times colors:length() { (Int is _i)
 			rows:add(item: Array(['', '', '']));
-			i: i + 1;
 		}
 		swatchTable:setRows(next: rows);
 		swatchTable:selectedIndex: if({ selIdx >= 0 && selIdx < colors:length() }, { selIdx }, { -1 });
-		i: 0;
-		while { i < colors:length() } {
-			local Int is idx: i;
-			local Int is argb: colors:get(index: i);
+		times colors:length() { (Int is idx)
 			if { readOnly } then {
 				swatchTable:setCellWidget(
 					row: idx,
 					col: 1,
-					widget: ColorSwatchNode(color: argb, widthPx: 18, heightPx: 18) as Node
+					widget: ColorSwatch(color: colors:get(index: idx), widthPx: 18, heightPx: 18) as Node
 				);
 			} else {
 				local Node is pickerNode: ColorSwatchDropdown(
-					color: DrawShape:argbToColor(argb: argb),
+					color: colorVals:get(index: idx),
 					showPicker: true,
 					showHistory: false,
 					linearPicker: true,
@@ -206,10 +183,7 @@ Class of Popover is PaletteEditorPopover{
 					showAlpha: true,
 					tooltip: 'Pick HSL/Alpha color',
 					onChange: local Function(Color is c){
-						suppressTableRebuild: true;
-						coord:selectEditorSwatch(index: idx);
-						coord:setPaletteSwatchColor(index: idx, argb: DrawShape:colorToArgb(c: c));
-						suppressTableRebuild: false;
+						coord:setPaletteSwatchColorFromPicker(index: idx, color: c);
 					}
 				);
 				local Node is removeBtn: Button(
@@ -225,7 +199,6 @@ Class of Popover is PaletteEditorPopover{
 				swatchTable:setCellWidget(row: idx, col: 1, widget: pickerNode);
 				swatchTable:setCellWidget(row: idx, col: 2, widget: removeBtn);
 			}
-			i: i + 1;
 		}
 	}
 }

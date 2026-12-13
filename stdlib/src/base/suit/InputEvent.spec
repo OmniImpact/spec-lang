@@ -16,5 +16,6 @@ Enum is InputEvent{
 	TouchCancel,
 	PointerEnter(Boolean is entered, Int is x, Int is y),
 	KeyFocus(Boolean is focused),
-	PointerPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy)
+	PointerPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy),
+	FileDrop(String is path, Int is x, Int is y)
 }

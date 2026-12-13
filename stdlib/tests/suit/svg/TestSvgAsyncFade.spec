@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		['base', 'sys', as Time()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'fabric', [DrawContext, ThemePreset]],
-		['base', 'fabric', 'svg', [SvgRenderer, SvgBitmap, SvgFadeTracker]],
+		['base', 'fabric', 'svg', [SvgBitmap, SvgDoc, SvgFadeTracker, SvgImage, SvgRenderer]],
 		['base', 'suit', [SuitCanvas, Theme]],
 		['base', 'suit', 'layout', [Constraints, Rect]],
 		['base', 'scrap', [Icon, ImageSvg]]
@@ -108,5 +108,21 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		img:paint(ctx: ctx);
 
 		canvas:dispose();
+	}
+
+	Function is testSvgEmbeddedImageParsing(){
+		local String is imgSvg: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"><rect x="0" y="0" width="24" height="24" fill="#112233"/><image x="2" y="3" width="16" height="8" opacity="0.5" href="data:image/png;base64,AA=="/></svg>';
+		local SvgRenderer is sr: SvgRenderer:shared;
+		local SvgDoc is doc: sr:parse(svgSrc: imgSvg);
+		Assert:areEqualInt(1, doc:shapes:length());
+		Assert:areEqualInt(1, doc:images:length());
+		local SvgImage is im: doc:images:get(index: 0);
+		Assert:isTrue(im:x == 2.0 && im:y == 3.0);
+		Assert:isTrue(im:w == 16.0 && im:h == 8.0);
+		Assert:isTrue(im:opacity == 0.5);
+		Assert:isTrue(im:zOrder > doc:shapes:get(index: 0):zOrder);
+		local SvgBitmap is bmp: sr:rasterize(svgSrc: imgSvg, widthPx: 24, heightPx: 24);
+		Assert:areEqualInt(24, bmp:width);
+		Assert:areEqualInt(24, bmp:height);
 	}
 }

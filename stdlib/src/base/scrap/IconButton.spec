@@ -1,19 +1,17 @@
-#! Package specdraw:view
-#! Compact theme-aware SVG icon button for SpecDraw toolbars.
+#! Package base:scrap
+#! Compact theme-aware SVG icon button widget.
 
 ## Square icon button rendering [Theme:button] with a centered [SvgRenderer] icon.
-Class of Node is SvgIconButton{
-	replace [String] is namespace: ['specdraw', 'view'];
+Class of Node is IconButton{
+	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
-		['base', 'signal', BoolEmitter],
-		['base', 'suit', InputEvent],
+		['base', 'signal', [BoolEmitter, SignalBag]],
+		['base', 'suit', [EffectConfig, InputEvent]],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Constraints, Node, Size]],
-		['base', 'scrap', ParsedEvent],
-		['base', 'stitch', StitchBind]
+		['base', 'scrap', ParsedEvent]
 	];
 
 	String is svg: '';
@@ -22,7 +20,8 @@ Class of Node is SvgIconButton{
 	Float is padPt: 5.0;
 	Boolean is tintForeground: true;
 	Boolean is selectedState: false;
-	Function is onClick: local Function(){};
+	Function() is onClick: local Function(){};
+	local SignalBag is bag: ();
 	local Boolean is hovered: false;
 	local Boolean is pressed: false;
 
@@ -35,16 +34,31 @@ Class of Node is SvgIconButton{
 		Boolean is tintForeground: true,
 		Boolean | BoolEmitter is selected: false,
 		String is tooltip: '',
-		Function is onClick: local Function(){}
+		Function() is onClick: local Function(){}
 	){
 		:svg: svg;
 		:sizePt: sizePt;
 		:iconSizePt: iconSizePt;
 		:padPt: padPt;
 		:tintForeground: tintForeground;
-		selectedState: StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ selectedState: v; invalidate(); });
+		match selected when [
+			BoolEmitter: { (BoolEmitter is em)
+				selectedState: em:current();
+				bag:track(slot: 'sel', emitter: em, collector: em:collect(onEmit: local Function(Boolean is v){
+					selectedState: v;
+					invalidate();
+				}));
+			},
+			Boolean: { (Boolean is v)
+				selectedState: v;
+			}
+		]
 		:tooltip: tooltip;
 		:onClick: onClick;
+	}
+
+	replace Function is onDispose(){
+		bag:clear();
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
@@ -103,7 +117,7 @@ Class of Node is SvgIconButton{
 				pressed: false;
 				invalidate();
 				if { containsPoint(x: pe:x, y: pe:y) } then {
-					local Function is cb: onClick;
+					local Function() is cb: onClick;
 					cb();
 				}
 				return true;

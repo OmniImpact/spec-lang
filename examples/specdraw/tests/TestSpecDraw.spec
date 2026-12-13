@@ -6,16 +6,18 @@ Class of SpecUnitTest is TestSpecDraw{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
-		['base', 'sys', [as File(), as Time()]],
+		['base', 'sys', [as File(), as Mem(), as Time(), as Uri()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'struct', Array],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [Color, DrawContext, GradientFill, GradientKind, GradientSpread, GradientStop, PixelCanvas, ThemePreset]],
+		['base', 'fabric', 'svg', [SvgBitmap, SvgRenderer]],
+		['base', 'media', MediaImageCache],
 		['base', 'suit', [InputEvent, SuitCanvas]],
 		['base', 'suit', 'layout', [Constraints, Rect, Size]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind, ShapeNode]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind, ShapeNode, SwatchTarget]],
 		['specdraw', 'view', [DrawCanvasScrap, PaletteEditorPopover, PaletteView]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
@@ -273,10 +275,10 @@ Class of SpecUnitTest is TestSpecDraw{
 
 		# Arming swatch target then clicking a palette swatch assigns and disarms
 		local String is bluePayload: ColorPalette:encodePayload(argb: 0xFF0000FF);
-		coord:properties():armSwatchTarget(targetId: 'page_bg');
-		Assert:isTrue(coord:properties():isSwatchTargetArmed(targetId: 'page_bg'):current());
+		coord:properties():armSwatchTarget(target: SwatchTarget:PAGE_BG);
+		Assert:isTrue(coord:properties():isSwatchTargetArmed(target: SwatchTarget:PAGE_BG):current());
 		coord:palette():pickPaletteColor(payload: bluePayload);
-		Assert:isFalse(coord:properties():isSwatchTargetArmed(targetId: 'page_bg'):current());
+		Assert:isFalse(coord:properties():isSwatchTargetArmed(target: SwatchTarget:PAGE_BG):current());
 		Assert:areEqualInt(0xFF0000FF, coord:properties():pageBackgroundColor():current());
 
 		# Zoom-to-fit & dynamic limits around document/viewport size (2x max zoom)
@@ -724,18 +726,18 @@ Class of SpecUnitTest is TestSpecDraw{
 		coord:onPointerUp(docX: 150, docY: 150);
 
 		# Switch to Linear Gradient -> seeds 2 stops
-		coord:setShapeFillKindIndex(index: 1);
-		Assert:areEqualInt(2, coord:activeGradStops():length());
-		Assert:isFalse(coord:canRemoveGradStop():current());
+		coord:properties():setShapeFillKindIndex(index: 1);
+		Assert:areEqualInt(2, coord:properties():activeGradStops():length());
+		Assert:isFalse(coord:properties():canRemoveGradStop():current());
 
 		# Add a 3rd stop at 0.5, set alpha to 50%, move offset to 0.35
-		coord:addGradStop(offset: 0.5);
-		Assert:areEqualInt(3, coord:activeGradStops():length());
-		Assert:isTrue(coord:canRemoveGradStop():current());
-		coord:dropSelectedGradStopColor(payload: ColorPalette:encodePayload(argb: 0xFFFF0000));
-		coord:setSelectedGradStopAlphaPct(pct: 50.0);
-		Assert:isTrue(coord:selectedGradStopAlphaPct():current() >= 49.0 && coord:selectedGradStopAlphaPct():current() <= 51.0);
-		coord:setGradStopOffset(index: coord:selectedGradStopIndex():current(), offset01: 0.35, commitUndo: true);
+		coord:properties():addGradStop(offset: 0.5);
+		Assert:areEqualInt(3, coord:properties():activeGradStops():length());
+		Assert:isTrue(coord:properties():canRemoveGradStop():current());
+		coord:properties():dropSelectedGradStopColor(payload: ColorPalette:encodePayload(argb: 0xFFFF0000));
+		coord:properties():setSelectedGradStopAlphaPct(pct: 50.0);
+		Assert:isTrue(coord:properties():selectedGradStopAlphaPct():current() >= 49.0 && coord:properties():selectedGradStopAlphaPct():current() <= 51.0);
+		coord:properties():setGradStopOffset(index: coord:properties():selectedGradStopIndex():current(), offset01: 0.35, commitUndo: true);
 
 		# Drag linear start handle on canvas from (100, 150) to (150, 125)
 		coord:onPointerDown(docX: 100, docY: 150);
@@ -753,28 +755,28 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(ds:hasCustomGradCoords);
 
 		# Swap stop colors (drag-sort) and drop color directly on stop index 1
-		local Int is c0Before: DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color);
-		local Int is c1Before: DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color);
-		coord:swapGradStopColors(fromIdx: 0, toIdx: 1);
-		Assert:areEqualInt(c1Before, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color));
-		Assert:areEqualInt(c0Before, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color));
-		coord:dropGradStopColor(index: 1, payload: ColorPalette:encodePayload(argb: 0xFF00FF00));
-		Assert:areEqualInt(0xFF00FF00, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 1):color));
+		local Int is c0Before: DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 0):color);
+		local Int is c1Before: DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 1):color);
+		coord:properties():swapGradStopColors(fromIdx: 0, toIdx: 1);
+		Assert:areEqualInt(c1Before, DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 0):color));
+		Assert:areEqualInt(c0Before, DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 1):color));
+		coord:properties():dropGradStopColor(index: 1, payload: ColorPalette:encodePayload(argb: 0xFF00FF00));
+		Assert:areEqualInt(0xFF00FF00, DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 1):color));
 
 		# Selecting a stop arms it so clicking a palette swatch assigns its color
-		coord:selectGradStop(index: 0);
-		Assert:isTrue(coord:isSwatchTargetArmed(targetId: 'grad_stop'):current());
-		coord:pickPaletteColor(payload: ColorPalette:encodePayload(argb: 0xFF0000FF));
-		Assert:areEqualInt(0xFF0000FF, DrawShape:colorToArgb(c: coord:activeGradStops():get(index: 0):color));
+		coord:properties():selectGradStop(index: 0);
+		Assert:isTrue(coord:properties():isSwatchTargetArmed(target: SwatchTarget:GRAD_STOP):current());
+		coord:palette():pickPaletteColor(payload: ColorPalette:encodePayload(argb: 0xFF0000FF));
+		Assert:areEqualInt(0xFF0000FF, DrawShape:colorToArgb(c: coord:properties():activeGradStops():get(index: 0):color));
 
 		# Remove stop -> back to 2; cannot remove below 2
-		coord:removeSelectedGradStop();
-		Assert:areEqualInt(2, coord:activeGradStops():length());
-		coord:removeSelectedGradStop();
-		Assert:areEqualInt(2, coord:activeGradStops():length());
+		coord:properties():removeSelectedGradStop();
+		Assert:areEqualInt(2, coord:properties():activeGradStops():length());
+		coord:properties():removeSelectedGradStop();
+		Assert:areEqualInt(2, coord:properties():activeGradStops():length());
 
 		# Radial gradient separate H/V radii & angle drag
-		coord:setShapeFillKindIndex(index: 2);
+		coord:properties():setShapeFillKindIndex(index: 2);
 		coord:onPointerDown(docX: 300, docY: 150);
 		coord:onPointerMove(docX: 280, docY: 195);
 		coord:onPointerUp(docX: 280, docY: 195);
@@ -954,5 +956,94 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: rx, y: ry)));
 		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: rx, y: ry)));
 		Assert:areEqualInt(beforeLen - 1, coord:palette():activeColors():length());
+	}
+
+	local Function of String is writeTestBmp2x1(){
+		local String is tmpPath: File:fileTemp(template: "{{Uri:systemTempDir()}}/specdraw_test_XXXXXX.bmp");
+		# 2x1 24-bit uncompressed BMP (62 bytes): pixel (0,0)=Red (BGR 0,0,255), pixel (1,0)=Blue (BGR 255,0,0)
+		local Array of Int is bytes: Array([
+			66, 77, 62, 0, 0, 0, 0, 0, 0, 0, 54, 0, 0, 0,
+			40, 0, 0, 0, 2, 0, 0, 0, 1, 0, 0, 0, 1, 0, 24, 0,
+			0, 0, 0, 0, 8, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
+			0, 0, 0, 0, 0, 0, 0, 0,
+			0, 0, 255, 255, 0, 0, 0, 0
+		]);
+		local Int is buf: Mem:alloc(bytes: bytes:length());
+		local Int is i: 0;
+		while { i < bytes:length() } {
+			Mem:storeByte(ptr: buf, byteOffset: i, val: bytes:get(index: i));
+			i: i + 1;
+		}
+		local String is modeStr: 'wb';
+		local Int is pCstr: Mem:loadI64(ptr: Mem:objToAddr(obj: tmpPath), byteOffset: 0);
+		local Int is mCstr: Mem:loadI64(ptr: Mem:objToAddr(obj: modeStr), byteOffset: 0);
+		local Int is fh: File:rawOpen(pathCstr: pCstr, modeCstr: mCstr);
+		if { fh != 0 } then {
+			File:rawWriteChunk(handle: fh, srcAddr: buf, len: bytes:length());
+			File:rawClose(handle: fh);
+		}
+		Mem:free(ptr: buf);
+		return tmpPath;
+	}
+
+	Function is testImagePlacementFileDropAndSvgRoundTrip(){
+		local String is bmpPath: writeTestBmp2x1();
+		local PixelCanvas is probed: MediaImageCache:shared:getOrDecode(href: bmpPath);
+		local Boolean is hasNativeImg: probed:width == 2 && probed:height == 1;
+		if { !hasNativeImg } then {
+			local PixelCanvas is mock2x1: (width: 2, height: 1);
+			mock2x1:setPixel(x: 0, y: 0, color: 0xFFFF0000);
+			mock2x1:setPixel(x: 1, y: 0, color: 0xFF0000FF);
+			MediaImageCache:shared:cacheCanvas(href: bmpPath, pc: mock2x1);
+		}
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local Int is baseShapes: doc:layers:get(index: 0):shapes:length();
+
+		# 1. Fixed-aspect-ratio placement via startImagePlacement (2:1 image)
+		coord:startImagePlacement(path: bmpPath);
+		Assert:isTrue(coord:toolbox():isImageActive():current());
+		coord:canvas():onPointerDown(docX: 10, docY: 10);
+		coord:canvas():onPointerMove(docX: 110, docY: 40);
+		coord:canvas():onPointerUp(docX: 110, docY: 40);
+		local DrawShape is img1: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
+		Assert:isTrue(img1:id > 0);
+		Assert:isTrue(img1:kind == ShapeKind:IMAGE);
+		Assert:areEqualInt(100, img1:w);
+		Assert:areEqualInt(50, img1:h);
+
+		# 2. OS file drop onto canvas
+		Assert:isTrue(coord:canvas():onFileDrop(path: bmpPath, docX: 300, docY: 200));
+		local DrawShape is img2: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
+		Assert:isTrue(img2:id > 0 && img2:id != img1:id);
+		Assert:isTrue(img2:kind == ShapeKind:IMAGE);
+		Assert:isTrue(img2:imageHref:startsWith(prefix: 'data:image/bmp;base64,'));
+
+		# 3. JSON & SVG round-trip + stdlib SvgRenderer rasterization of <image>
+		local String is jsonOut: DrawJsonCodec():encodeDoc(doc: doc);
+		local DrawDoc is jsonBack: DrawJsonCodec():decodeDoc(jsonText: jsonOut);
+		Assert:areEqualInt(baseShapes + 2, jsonBack:layers:get(index: 0):shapes:length());
+		Assert:isTrue(jsonBack:layers:get(index: 0):shapes:get(index: baseShapes):kind == ShapeKind:IMAGE);
+
+		local String is svgOut: DrawSvgCodec():encodeSvg(doc: doc);
+		Assert:isTrue(svgOut:contains(needle: '<image '));
+		local DrawDoc is svgBack: DrawSvgCodec():decodeSvg(svgText: svgOut);
+		Assert:areEqualInt(baseShapes + 3, svgBack:layers:get(index: 0):shapes:length());
+		Assert:isTrue(svgBack:layers:get(index: 0):shapes:get(index: baseShapes + 1):kind == ShapeKind:IMAGE);
+
+		local String is tinySvg: "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 2 1\"><image x=\"0\" y=\"0\" width=\"2\" height=\"1\" href=\"{{img2:imageHref}}\"/></svg>";
+		local SvgBitmap is bmp: SvgRenderer:shared:rasterize(svgSrc: tinySvg, widthPx: 2, heightPx: 1);
+		Assert:areEqualInt(2, bmp:width);
+		Assert:areEqualInt(1, bmp:height);
+		if { hasNativeImg } then {
+			local Int is p0: Mem:loadI32(ptr: bmp:argbAddr, byteOffset: 0);
+			local Int is p1: Mem:loadI32(ptr: bmp:argbAddr, byteOffset: 4);
+			Assert:areEqualInt(255, (p0 >> 16) & 255);
+			Assert:areEqualInt(255, p1 & 255);
+		}
+
+		File:fileRemove(path: bmpPath);
 	}
 }

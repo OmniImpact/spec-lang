@@ -6,7 +6,7 @@ Class is SvgDoc{
 
 	replace [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', 'svg', SvgShape]
+		['base', 'fabric', 'svg', [SvgImage, SvgShape]]
 	];
 
 	Float is viewX: 0.0;
@@ -14,4 +14,5 @@ Class is SvgDoc{
 	Float is viewW: 24.0;
 	Float is viewH: 24.0;
 	Array of SvgShape is shapes: Array();
+	Array of SvgImage is images: Array();
 }

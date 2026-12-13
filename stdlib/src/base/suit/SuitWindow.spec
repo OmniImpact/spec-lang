@@ -116,7 +116,8 @@ Class is SuitWindow{
 		local Function of InputEvent(Int is _a, Int is _b, Int is _c, Int is _d){ InputEvent:TouchCancel },
 		local Function of InputEvent(Int is a, Int is b, Int is c, Int is _d){ InputEvent:PointerEnter(entered: a != 0, x: b, y: c) },
 		local Function of InputEvent(Int is a, Int is _b, Int is _c, Int is _d){ InputEvent:KeyFocus(focused: a != 0) },
-		local Function of InputEvent(Int is a, Int is b, Int is c, Int is d){ InputEvent:PointerPinch(phase: a, scalePermille: b, dx: c, dy: d) }
+		local Function of InputEvent(Int is a, Int is b, Int is c, Int is d){ InputEvent:PointerPinch(phase: a, scalePermille: b, dx: c, dy: d) },
+		local Function of InputEvent(Int is a, Int is b, Int is _c, Int is _d){ InputEvent:FileDrop(path: '', x: a, y: b) }
 	]);
 
 	## Pops the next raw input event as an [InputEvent] variant (`InputEvent:None` when empty),
@@ -127,6 +128,13 @@ Class is SuitWindow{
 		if { !native:pollEventRaw(out5I32Addr: evBufAddr) } then { return InputEvent:None; }
 		local Int is kind: Mem:loadS32(ptr: evBufAddr, byteOffset: 0);
 		if { kind < 0 || kind >= SuitWindow:eventBuilders:length() } then { return InputEvent:None; }
+		if { kind == 13 } then {
+			return InputEvent:FileDrop(
+				path: native:popDroppedFile(),
+				x: Mem:loadS32(ptr: evBufAddr, byteOffset: 4),
+				y: Mem:loadS32(ptr: evBufAddr, byteOffset: 8)
+			);
+		}
 		local Function is ctor: SuitWindow:eventBuilders:get(index: kind);
 		return ctor(
 			Mem:loadS32(ptr: evBufAddr, byteOffset: 4),

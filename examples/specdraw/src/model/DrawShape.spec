@@ -13,6 +13,8 @@ Class is DrawShape{
 		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
 	];
 
+	held Float is BEZIER_CIRCLE_KAPPA: 0.5522847498;
+
 	Int is id: 0;
 	ShapeKind is kind: ShapeKind:RECTANGLE;
 	Boolean is visible: true;
@@ -43,6 +45,9 @@ Class is DrawShape{
 	Int is strokeWidth: 2;
 	Boolean is closed: true;
 	Array of ShapeNode is nodes: Array();
+	String is imageHref: '';
+	Int is imageNatW: 0;
+	Int is imageNatH: 0;
 
 	local VectorPath is cachedPath: ();
 	local Boolean is hasCachedPath: false;
@@ -74,7 +79,7 @@ Class is DrawShape{
 		local Float is lx2: gradX2;
 		local Float is ly2: gradY2;
 		if { !hasCustomGradCoords && gk == GradientKind:LINEAR } then {
-			local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
+			local Float is rad: gradAngleRad();
 			local Float is dx: Math:cos(value: rad) * 0.5;
 			local Float is dy: Math:sin(value: rad) * 0.5;
 			lx1: 0.5 - dx;
@@ -137,55 +142,55 @@ Class is DrawShape{
 		return gradR;
 	}
 
+	local Function of Float is gradAngleRad(){
+		return gradAngleDeg * pi() / 180.0;
+	}
+
 	## Effective normalized linear gradient start X (`0..1`).
 	Function of Float is effectiveGradX1(){
 		if { hasCustomGradCoords } then { return gradX1; }
-		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
-		return 0.5 - Math:cos(value: rad) * 0.5;
+		return 0.5 - Math:cos(value: gradAngleRad()) * 0.5;
 	}
 
 	## Effective normalized linear gradient start Y (`0..1`).
 	Function of Float is effectiveGradY1(){
 		if { hasCustomGradCoords } then { return gradY1; }
-		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
-		return 0.5 - Math:sin(value: rad) * 0.5;
+		return 0.5 - Math:sin(value: gradAngleRad()) * 0.5;
 	}
 
 	## Effective normalized linear gradient end X (`0..1`).
 	Function of Float is effectiveGradX2(){
 		if { hasCustomGradCoords } then { return gradX2; }
-		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
-		return 0.5 + Math:cos(value: rad) * 0.5;
+		return 0.5 + Math:cos(value: gradAngleRad()) * 0.5;
 	}
 
 	## Effective normalized linear gradient end Y (`0..1`).
 	Function of Float is effectiveGradY2(){
 		if { hasCustomGradCoords } then { return gradY2; }
-		local Float is rad: gradAngleDeg * 3.141592653589793 / 180.0;
-		return 0.5 + Math:sin(value: rad) * 0.5;
+		return 0.5 + Math:sin(value: gradAngleRad()) * 0.5;
 	}
 
 	## Recomputes ([x], [y], [w], [h]) from [nodes] for `POLYGON` and `CURVE` shapes.
 	Function is recomputeBoundsFromNodes(){
 		invalidatePath();
 		if { nodes:length() == 0 } then { return; }
-		local Array of Int is xs: Array();
-		local Array of Int is ys: Array();
-		samplePolyline(outXs: xs, outYs: ys, segsPerSpan: 8);
-		if { xs:length() == 0 } then { return; }
+		local [Int] is xs: [];
+		local [Int] is ys: [];
+		samplePolylineList(outXs: xs, outYs: ys, segsPerSpan: 8);
+		if { xs:isEmpty() } then { return; }
 		local Int is minX: xs:get(index: 0);
 		local Int is maxX: minX;
 		local Int is minY: ys:get(index: 0);
 		local Int is maxY: minY;
-		local Int is i: 1;
-		while { i < xs:length() } {
-			local Int is px: xs:get(index: i);
-			local Int is py: ys:get(index: i);
-			if { px < minX } then { minX: px; }
-			if { px > maxX } then { maxX: px; }
-			if { py < minY } then { minY: py; }
-			if { py > maxY } then { maxY: py; }
-			i: i + 1;
+		times xs:length() { (Int is i)
+			if { i > 0 } then {
+				local Int is px: xs:get(index: i);
+				local Int is py: ys:get(index: i);
+				if { px < minX } then { minX: px; }
+				if { px > maxX } then { maxX: px; }
+				if { py < minY } then { minY: py; }
+				if { py > maxY } then { maxY: py; }
+			}
 		}
 		x: minX;
 		y: minY;
@@ -211,16 +216,15 @@ Class is DrawShape{
 		local ShapeNode is first: nodes:get(index: 0);
 		nextPath:moveTo(x: first:x, y: first:y);
 		if { kind == ShapeKind:POLYGON || n == 1 } then {
-			local Int is i: 1;
-			while { i < n } {
-				local ShapeNode is nd: nodes:get(index: i);
-				nextPath:lineTo(x: nd:x, y: nd:y);
-				i: i + 1;
+			if { n > 1 } then {
+				times n - 1 { (Int is offset)
+					local ShapeNode is nd: nodes:get(index: offset + 1);
+					nextPath:lineTo(x: nd:x, y: nd:y);
+				}
 			}
 		} else {
 			local Int is spanCount: if({ closed && n >= 2 }, { n }, { n - 1 });
-			local Int is si: 0;
-			while { si < spanCount } {
+			times spanCount { (Int is si)
 				local ShapeNode is n0: nodes:get(index: si);
 				local ShapeNode is n1: nodes:get(index: (si + 1) % n);
 				nextPath:curveTo(
@@ -228,7 +232,6 @@ Class is DrawShape{
 					c2x: n1:cx1, c2y: n1:cy1,
 					x: n1:x, y: n1:y
 				);
-				si: si + 1;
 			}
 		}
 		if { closed } then { nextPath:close(); }
@@ -268,40 +271,54 @@ Class is DrawShape{
 
 	## Populates [outXs] and [outYs] with rounded integer points of the polygon or sampled Bezier curve.
 	Function is samplePolyline(Array of Int is outXs, Array of Int is outYs, Int is segsPerSpan: 12){
-		local Array of Float is fxs: Array();
-		local Array of Float is fys: Array();
-		samplePolylineF(outXs: fxs, outYs: fys, segsPerSpan: segsPerSpan);
-		local Int is i: 0;
-		while { i < fxs:length() } {
-			outXs:add(item: Math:round(value: fxs:get(index: i)) as Int);
-			outYs:add(item: Math:round(value: fys:get(index: i)) as Int);
-			i: i + 1;
+		local [Int] is xs: [];
+		local [Int] is ys: [];
+		samplePolylineList(outXs: xs, outYs: ys, segsPerSpan: segsPerSpan);
+		times xs:length() { (Int is i)
+			outXs:add(item: xs:get(index: i));
+			outYs:add(item: ys:get(index: i));
+		}
+	}
+
+	local Function is samplePolylineList([Int] is outXs, [Int] is outYs, Int is segsPerSpan: 12){
+		local [Float] is fxs: [];
+		local [Float] is fys: [];
+		samplePolylineFList(outXs: fxs, outYs: fys, segsPerSpan: segsPerSpan);
+		times fxs:length() { (Int is i)
+			outXs:push(item: Math:round(value: fxs:get(index: i)) as Int);
+			outYs:push(item: Math:round(value: fys:get(index: i)) as Int);
 		}
 	}
 
 	## Populates [outXs] and [outYs] with sub-pixel `Float` points of the polygon or sampled Bezier curve.
 	Function is samplePolylineF(Array of Float is outXs, Array of Float is outYs, Int is segsPerSpan: 12){
+		local [Float] is fxs: [];
+		local [Float] is fys: [];
+		samplePolylineFList(outXs: fxs, outYs: fys, segsPerSpan: segsPerSpan);
+		times fxs:length() { (Int is i)
+			outXs:add(item: fxs:get(index: i));
+			outYs:add(item: fys:get(index: i));
+		}
+	}
+
+	local Function is samplePolylineFList([Float] is outXs, [Float] is outYs, Int is segsPerSpan: 12){
 		local Int is n: nodes:length();
 		if { n == 0 } then { return; }
 		if { kind == ShapeKind:POLYGON || n == 1 } then {
-			local Int is i: 0;
-			while { i < n } {
-				local ShapeNode is nd: nodes:get(index: i);
-				outXs:add(item: nd:x);
-				outYs:add(item: nd:y);
-				i: i + 1;
-			}
+			nodes:each(action: local Function(ShapeNode is nd){
+				outXs:push(item: nd:x);
+				outYs:push(item: nd:y);
+			});
 			return;
 		}
 		local Int is spanCount: if({ closed && n >= 2 }, { n }, { n - 1 });
 		local Int is segs: if({ segsPerSpan < 2 }, { 2 }, { segsPerSpan });
-		local Int is si: 0;
-		while { si < spanCount } {
+		times spanCount { (Int is si)
 			local ShapeNode is n0: nodes:get(index: si);
 			local ShapeNode is n1: nodes:get(index: (si + 1) % n);
 			local Int is startStep: if({ si == 0 }, { 0 }, { 1 });
-			local Int is step: startStep;
-			while { step <= segs } {
+			times (segs - startStep + 1) { (Int is sOff)
+				local Int is step: startStep + sOff;
 				local Float is t: (step as Float) / (segs as Float);
 				local Float is u: 1.0 - t;
 				local Float is u2: u * u;
@@ -312,20 +329,18 @@ Class is DrawShape{
 				local Float is b3: t2 * t;
 				local Float is fx: b0 * n0:x + b1 * n0:cx2 + b2 * n1:cx1 + b3 * n1:x;
 				local Float is fy: b0 * n0:y + b1 * n0:cy2 + b2 * n1:cy1 + b3 * n1:y;
-				outXs:add(item: fx);
-				outYs:add(item: fy);
-				step: step + 1;
+				outXs:push(item: fx);
+				outYs:push(item: fy);
 			}
-			si: si + 1;
 		}
 	}
 
 	## Returns `true` if document point ([px], [py]) hits this shape's geometry.
 	Function of Boolean is containsPoint(Int is px, Int is py){
 		if { kind == ShapeKind:POLYGON || kind == ShapeKind:CURVE } then {
-			local Array of Int is xs: Array();
-			local Array of Int is ys: Array();
-			samplePolyline(outXs: xs, outYs: ys, segsPerSpan: 10);
+			local [Int] is xs: [];
+			local [Int] is ys: [];
+			samplePolylineList(outXs: xs, outYs: ys, segsPerSpan: 10);
 			if { xs:length() < 2 } then { return false; }
 			if { closed && xs:length() >= 3 } then {
 				return pointInPoly(px: px, py: py, xs: xs, ys: ys);
@@ -334,7 +349,7 @@ Class is DrawShape{
 		}
 		if { w <= 0 || h <= 0 } then { return false; }
 		if { px < x || px >= x + w || py < y || py >= y + h } then { return false; }
-		if { kind == ShapeKind:RECTANGLE } then { return true; }
+		if { kind == ShapeKind:RECTANGLE || kind == ShapeKind:IMAGE } then { return true; }
 		local Float is rx: (w as Float) * 0.5;
 		local Float is ry: (h as Float) * 0.5;
 		local Float is cx: (x as Float) + rx;
@@ -344,12 +359,11 @@ Class is DrawShape{
 		return (dx * dx + dy * dy) <= 1.0;
 	}
 
-	local Function of Boolean is pointInPoly(Int is px, Int is py, Array of Int is xs, Array of Int is ys){
+	local Function of Boolean is pointInPoly(Int is px, Int is py, [Int] is xs, [Int] is ys){
 		local Boolean is inside: false;
 		local Int is n: xs:length();
 		local Int is j: n - 1;
-		local Int is i: 0;
-		while { i < n } {
+		times n { (Int is i)
 			local Int is xi: xs:get(index: i);
 			local Int is yi: ys:get(index: i);
 			local Int is xj: xs:get(index: j);
@@ -359,31 +373,32 @@ Class is DrawShape{
 				if { (px as Float) < ix } then { inside: !inside; }
 			}
 			j: i;
-			i: i + 1;
 		}
 		return inside;
 	}
 
-	local Function of Boolean is nearPolyline(Int is px, Int is py, Array of Int is xs, Array of Int is ys, Int is tol){
+	local Function of Boolean is nearPolyline(Int is px, Int is py, [Int] is xs, [Int] is ys, Int is tol){
 		local Int is tolSq: tol * tol;
-		local Int is i: 0;
-		while { i + 1 < xs:length() } {
-			local Int is ax: xs:get(index: i);
-			local Int is ay: ys:get(index: i);
-			local Int is bx: xs:get(index: i + 1);
-			local Int is by: ys:get(index: i + 1);
-			local Float is vx: (bx - ax) as Float;
-			local Float is vy: (by - ay) as Float;
-			local Float is lenSq: vx * vx + vy * vy;
-			local Float is t: if({ lenSq > 0.001 }, { (((px - ax) as Float) * vx + ((py - ay) as Float) * vy) / lenSq }, { 0.0 });
-			if { t < 0.0 } then { t: 0.0; }
-			if { t > 1.0 } then { t: 1.0; }
-			local Float is dx: (px as Float) - ((ax as Float) + vx * t);
-			local Float is dy: (py as Float) - ((ay as Float) + vy * t);
-			if { (dx * dx + dy * dy) <= (tolSq as Float) } then { return true; }
-			i: i + 1;
+		local Boolean is hit: false;
+		if { xs:length() < 2 } then { return false; }
+		times xs:length() - 1 { (Int is i)
+			if { !hit } then {
+				local Int is ax: xs:get(index: i);
+				local Int is ay: ys:get(index: i);
+				local Int is bx: xs:get(index: i + 1);
+				local Int is by: ys:get(index: i + 1);
+				local Float is vx: (bx - ax) as Float;
+				local Float is vy: (by - ay) as Float;
+				local Float is lenSq: vx * vx + vy * vy;
+				local Float is t: if({ lenSq > 0.001 }, { (((px - ax) as Float) * vx + ((py - ay) as Float) * vy) / lenSq }, { 0.0 });
+				if { t < 0.0 } then { t: 0.0; }
+				if { t > 1.0 } then { t: 1.0; }
+				local Float is dx: (px as Float) - ((ax as Float) + vx * t);
+				local Float is dy: (py as Float) - ((ay as Float) + vy * t);
+				if { (dx * dx + dy * dy) <= (tolSq as Float) } then { hit: true; }
+			}
 		}
-		return false;
+		return hit;
 	}
 
 	## Translates this shape and all its [nodes] by ([dx], [dy]).
@@ -392,11 +407,9 @@ Class is DrawShape{
 		y: y + dy;
 		local Float is fdx: dx as Float;
 		local Float is fdy: dy as Float;
-		local Int is i: 0;
-		while { i < nodes:length() } {
-			nodes:get(index: i):moveBy(dx: fdx, dy: fdy);
-			i: i + 1;
-		}
+		nodes:each(action: local Function(ShapeNode is nd){
+			nd:moveBy(dx: fdx, dy: fdy);
+		});
 		invalidatePath();
 	}
 
@@ -409,17 +422,14 @@ Class is DrawShape{
 			local Float is oy: y as Float;
 			local Float is fnx: nx as Float;
 			local Float is fny: ny as Float;
-			local Int is i: 0;
-			while { i < nodes:length() } {
-				local ShapeNode is nd: nodes:get(index: i);
+			nodes:each(action: local Function(ShapeNode is nd){
 				nd:x: fnx + (nd:x - ox) * sx;
 				nd:y: fny + (nd:y - oy) * sy;
 				nd:cx1: fnx + (nd:cx1 - ox) * sx;
 				nd:cy1: fny + (nd:cy1 - oy) * sy;
 				nd:cx2: fnx + (nd:cx2 - ox) * sx;
 				nd:cy2: fny + (nd:cy2 - oy) * sy;
-				i: i + 1;
-			}
+			});
 			invalidatePath();
 		}
 		x: nx;
@@ -447,8 +457,8 @@ Class is DrawShape{
 				local Float is ry: fh * 0.5;
 				local Float is mx: fx0 + rx;
 				local Float is my: fy0 + ry;
-				local Float is kx: rx * 0.5522847498;
-				local Float is ky: ry * 0.5522847498;
+				local Float is kx: rx * DrawShape:BEZIER_CIRCLE_KAPPA;
+				local Float is ky: ry * DrawShape:BEZIER_CIRCLE_KAPPA;
 				kind: ShapeKind:CURVE;
 				closed: true;
 				nodes:add(item: ShapeNode(x: mx, y: fy0, cx1: mx - kx, cy1: fy0, cx2: mx + kx, cy2: fy0, smooth: true));
@@ -459,9 +469,7 @@ Class is DrawShape{
 		}
 		local Float is c: cos(value: angleRad);
 		local Float is s: sin(value: angleRad);
-		local Int is i: 0;
-		while { i < nodes:length() } {
-			local ShapeNode is nd: nodes:get(index: i);
+		nodes:each(action: local Function(ShapeNode is nd){
 			local Float is dx: nd:x - cx;
 			local Float is dy: nd:y - cy;
 			nd:x: cx + dx * c - dy * s;
@@ -474,8 +482,7 @@ Class is DrawShape{
 			local Float is dcy2: nd:cy2 - cy;
 			nd:cx2: cx + dcx2 * c - dcy2 * s;
 			nd:cy2: cy + dcx2 * s + dcy2 * c;
-			i: i + 1;
-		}
+		});
 		recomputeBoundsFromNodes();
 		invalidatePath();
 	}
@@ -483,21 +490,15 @@ Class is DrawShape{
 	## Returns a deep copy of this shape with [newId].
 	Function of DrawShape is cloneWithId(Int is newId){
 		local Array of ShapeNode is copyNodes: Array();
-		local Int is i: 0;
-		while { i < nodes:length() } {
-			local ShapeNode is nd: nodes:get(index: i);
+		nodes:each(action: local Function(ShapeNode is nd){
 			copyNodes:add(item: ShapeNode(
 				x: nd:x, y: nd:y, cx1: nd:cx1, cy1: nd:cy1, cx2: nd:cx2, cy2: nd:cy2, smooth: nd:smooth, mode: nd:mode
 			));
-			i: i + 1;
-		}
+		});
 		local Array of GradientStop is copyStops: Array();
-		i: 0;
-		while { i < gradStops:length() } {
-			local GradientStop is st: gradStops:get(index: i);
+		gradStops:each(action: local Function(GradientStop is st){
 			copyStops:add(item: GradientStop(offset: st:offset, color: st:color));
-			i: i + 1;
-		}
+		});
 		return DrawShape(
 			id: newId,
 			kind: kind,
@@ -518,7 +519,10 @@ Class is DrawShape{
 			strokeColor: strokeColor,
 			strokeWidth: strokeWidth,
 			closed: closed,
-			nodes: copyNodes
+			nodes: copyNodes,
+			imageHref: imageHref,
+			imageNatW: imageNatW,
+			imageNatH: imageNatH
 		);
 	}
 }

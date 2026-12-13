@@ -9,9 +9,11 @@ Class is PropertiesView{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'suit', 'layout', [Column, Grid, Node, Padding, Row]],
+		['base', 'scrap', ColorSwatch],
 		['base', 'stitch', [Button, Checkbox, DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
+		['base', 'wardrobe', [GradientStopBar, GradientStopTable]],
+		['specdraw', 'model', SwatchTarget],
 		['specdraw', 'util', SpecDrawStrings],
-		['specdraw', 'view', [ColorSwatchNode, GradientStopBar, GradientStopTable]],
 		['specdraw', 'coordinator', 'interfaces', IPropertiesCoordinator]
 	];
 
@@ -67,8 +69,8 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:pageBackgroundColor(),
 												onDrop: coord:dropPageBackgroundColor,
-												armed: coord:isSwatchTargetArmed(targetId: 'page_bg'),
-												onArm: local Function(){ coord:armSwatchTarget(targetId: 'page_bg'); },
+												armed: coord:isSwatchTargetArmed(target: SwatchTarget:PAGE_BG),
+												onArm: coord:armPageBgTarget,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set page background'
 											),
 											Label(text: SpecDrawStrings:PROP_GRID_SPACING),
@@ -122,8 +124,8 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:shapeBorderColor(),
 												onDrop: coord:dropShapeBorderColor,
-												armed: coord:isSwatchTargetArmed(targetId: 'border'),
-												onArm: local Function(){ coord:armSwatchTarget(targetId: 'border'); },
+												armed: coord:isSwatchTargetArmed(target: SwatchTarget:BORDER),
+												onArm: coord:armBorderTarget,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set border color'
 											),
 											Label(text: SpecDrawStrings:PROP_CORNER_RADIUS, visible: coord:isRectCornerVisible()),
@@ -153,8 +155,8 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:shapeFillColor(),
 												onDrop: coord:dropShapeFillColor,
-												armed: coord:isSwatchTargetArmed(targetId: 'fill1'),
-												onArm: local Function(){ coord:armSwatchTarget(targetId: 'fill1'); },
+												armed: coord:isSwatchTargetArmed(target: SwatchTarget:FILL1),
+												onArm: coord:armFill1Target,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color',
 												visible: coord:isSolidFillVisible()
 											)
@@ -164,13 +166,29 @@ Class is PropertiesView{
 										gapPt: 6.0,
 										visible: coord:isGradientVisible(),
 										children: Array([
-											GradientStopBar(coord: coord),
-											GradientStopTable(coord: coord),
+											GradientStopBar(
+												revision: coord:gradStopRev(),
+												selectedIndex: coord:selectedGradStopIndex(),
+												getStops: coord:activeGradStops,
+												onSelect: coord:selectGradStop,
+												onAdd: coord:addGradStop,
+												onMove: coord:setGradStopOffset,
+												onDropColor: coord:dropGradStopColor
+											),
+											GradientStopTable(
+												revision: coord:gradStopRev(),
+												selectedIndex: coord:selectedGradStopIndex(),
+												getStops: coord:activeGradStops,
+												onSelect: coord:selectGradStop,
+												onRemove: coord:removeGradStop,
+												onSwapColors: coord:swapGradStopColors,
+												onDropColor: coord:dropGradStopColor
+											),
 											Button(
 												label: 'Add Stop',
 												compact: true,
 												tooltip: 'Add gradient stop',
-												onClick: local Function(){ coord:addGradStop(offset: -1.0); }
+												onClick: coord:addDefaultGradStop
 											)
 										])
 									)
@@ -203,7 +221,7 @@ Class is PropertiesView{
 					child: Row(
 						gapPt: 6.0,
 						children: Array([
-							ColorSwatchNode(color: color, widthPx: 28, heightPx: 18),
+							ColorSwatch(color: color, widthPx: 28, heightPx: 18),
 							Label(text: 'Drop or click', muted: true)
 						])
 					)

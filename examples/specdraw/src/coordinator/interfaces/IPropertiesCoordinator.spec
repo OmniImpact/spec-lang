@@ -8,7 +8,8 @@ Interface is IPropertiesCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', GradientStop],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]],
+		['specdraw', 'model', SwatchTarget]
 	];
 
 	## Whether the Page properties section is visible.
@@ -134,11 +135,20 @@ Interface is IPropertiesCoordinator{
 	## Applies a dropped palette color [payload] to the selected shape's secondary gradient fill.
 	Function is dropShapeFillColor2(String is payload);
 
-	## Returns the armed-state emitter for swatch target [targetId].
-	Function of BoolEmitter is isSwatchTargetArmed(String is targetId);
+	## Returns the armed-state emitter for swatch [target].
+	Function of BoolEmitter is isSwatchTargetArmed(SwatchTarget is target);
 
-	## Arms or toggles swatch target [targetId] for click-to-assign from the palette.
-	Function is armSwatchTarget(String is targetId);
+	## Arms or toggles swatch [target] for click-to-assign from the palette.
+	Function is armSwatchTarget(SwatchTarget is target);
+
+	## Arms or toggles the page background swatch target.
+	Function is armPageBgTarget();
+
+	## Arms or toggles the shape border swatch target.
+	Function is armBorderTarget();
+
+	## Arms or toggles the shape primary fill swatch target.
+	Function is armFill1Target();
 
 	## Updates the selected shape's linear gradient angle in degrees.
 	Function is setShapeGradAngle(Float is angle);
@@ -148,6 +158,9 @@ Interface is IPropertiesCoordinator{
 
 	## Adds a gradient stop at normalized [offset] (`< 0` inserts at midpoint) and selects it.
 	Function is addGradStop(Float is offset: -1.0);
+
+	## Adds a gradient stop at the default midpoint offset.
+	Function is addDefaultGradStop();
 
 	## Removes the currently selected gradient stop (if more than 2 stops exist).
 	Function is removeSelectedGradStop();

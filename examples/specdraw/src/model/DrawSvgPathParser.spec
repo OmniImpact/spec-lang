@@ -11,6 +11,18 @@ Class is DrawSvgPathParser{
 		['specdraw', 'model', [DrawShape, ShapeKind, ShapeNode]]
 	];
 
+	local Float is curX: 0.0;
+	local Float is curY: 0.0;
+	local Float is startX: 0.0;
+	local Float is startY: 0.0;
+	local Float is lastCpX: 0.0;
+	local Float is lastCpY: 0.0;
+	local Int is prevCmd: 0;
+	local Int is cmd: 0;
+	local Int is pos: 0;
+	local Boolean is curClosed: false;
+	local Array of ShapeNode is curNodes: Array();
+
 	## Parses [d] using affine matrix [mat] (`[a, b, c, d, e, f]`) and appends subpaths to [outShapes].
 	Function is parsePath(
 		String is d,
@@ -18,238 +30,184 @@ Class is DrawSvgPathParser{
 		Array of DrawShape is outShapes
 	){
 		local Int is len: d:length();
-		local Int is pos: 0;
-		local Float is curX: 0.0;
-		local Float is curY: 0.0;
-		local Float is startX: 0.0;
-		local Float is startY: 0.0;
-		local Float is lastCpX: 0.0;
-		local Float is lastCpY: 0.0;
-		local Int is prevCmd: 0;
-		local Int is cmd: 0;
-
-		local Array of ShapeNode is curNodes: Array();
-		local Boolean is curClosed: false;
+		curX: 0.0; curY: 0.0; startX: 0.0; startY: 0.0;
+		lastCpX: 0.0; lastCpY: 0.0;
+		prevCmd: 0; cmd: 0; pos: 0;
+		curClosed: false;
+		curNodes: Array();
 
 		while { pos < len } {
 			pos: skipWsComma(s: d, pos: pos);
 			if { pos >= len } then {
 				pos: len;
 			} else {
-				local Int is ch: d:charCodeAt(index: pos, default: 0);
-				if { isAlpha(ch: ch) } then {
-					cmd: ch;
-					pos: pos + 1;
-				} else {
-					if { cmd == 0 } then {
-						pos: pos + 1;
-					} else {
-						if { cmd == 77 } then { cmd: 76; }
-						if { cmd == 109 } then { cmd: 108; }
-					}
-				}
-
-				if { cmd == 90 || cmd == 122 } then {
-					curClosed: true;
-					curX: startX;
-					curY: startY;
-					lastCpX: curX;
-					lastCpY: curY;
-					prevCmd: cmd;
-					cmd: 0;
-				} else {
-					if { cmd == 77 || cmd == 109 } then {
-						if { curNodes:length() >= 2 } then {
-							emitSubpath(nodes: curNodes, closed: curClosed, outShapes: outShapes);
-							curNodes: Array();
-							curClosed: false;
-						} else {
-							curNodes:clear();
-							curClosed: false;
-						}
-						local Array of Int is pOut: Array([pos]);
-						local Float is nx: readNum(s: d, posOut: pOut);
-						local Float is ny: readNum(s: d, posOut: pOut);
-						pos: pOut:get(index: 0);
-						if { cmd == 109 } then {
-							curX: curX + nx;
-							curY: curY + ny;
-						} else {
-							curX: nx;
-							curY: ny;
-						}
-						startX: curX;
-						startY: curY;
-						lastCpX: curX;
-						lastCpY: curY;
-						curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
-						prevCmd: cmd;
-					} else {
-						if { cmd == 76 || cmd == 108 } then {
-							local Array of Int is pOut: Array([pos]);
-							local Float is nx: readNum(s: d, posOut: pOut);
-							local Float is ny: readNum(s: d, posOut: pOut);
-							pos: pOut:get(index: 0);
-							if { cmd == 108 } then {
-								curX: curX + nx;
-								curY: curY + ny;
-							} else {
-								curX: nx;
-								curY: ny;
-							}
-							lastCpX: curX;
-							lastCpY: curY;
-							curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
-							prevCmd: cmd;
-						} else {
-							if { cmd == 72 || cmd == 104 } then {
-								local Array of Int is pOut: Array([pos]);
-								local Float is nx: readNum(s: d, posOut: pOut);
-								pos: pOut:get(index: 0);
-								curX: if({ cmd == 104 }, { curX + nx }, { nx });
-								lastCpX: curX;
-								lastCpY: curY;
-								curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
-								prevCmd: cmd;
-							} else {
-								if { cmd == 86 || cmd == 118 } then {
-									local Array of Int is pOut: Array([pos]);
-									local Float is ny: readNum(s: d, posOut: pOut);
-									pos: pOut:get(index: 0);
-									curY: if({ cmd == 118 }, { curY + ny }, { ny });
-									lastCpX: curX;
-									lastCpY: curY;
-									curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
-									prevCmd: cmd;
-								} else {
-									if { cmd == 67 || cmd == 99 } then {
-										local Array of Int is pOut: Array([pos]);
-										local Float is x1: readNum(s: d, posOut: pOut);
-										local Float is y1: readNum(s: d, posOut: pOut);
-										local Float is x2: readNum(s: d, posOut: pOut);
-										local Float is y2: readNum(s: d, posOut: pOut);
-										local Float is x3: readNum(s: d, posOut: pOut);
-										local Float is y3: readNum(s: d, posOut: pOut);
-										pos: pOut:get(index: 0);
-										if { cmd == 99 } then {
-											x1: curX + x1; y1: curY + y1;
-											x2: curX + x2; y2: curY + y2;
-											x3: curX + x3; y3: curY + y3;
-										}
-										appendCubic(nodes: curNodes, c1x: x1, c1y: y1, c2x: x2, c2y: y2, ex: x3, ey: y3, mat: mat);
-										lastCpX: x2;
-										lastCpY: y2;
-										curX: x3;
-										curY: y3;
-										prevCmd: cmd;
-									} else {
-										if { cmd == 83 || cmd == 115 } then {
-											local Array of Int is pOut: Array([pos]);
-											local Float is x2: readNum(s: d, posOut: pOut);
-											local Float is y2: readNum(s: d, posOut: pOut);
-											local Float is x3: readNum(s: d, posOut: pOut);
-											local Float is y3: readNum(s: d, posOut: pOut);
-											pos: pOut:get(index: 0);
-											if { cmd == 115 } then {
-												x2: curX + x2; y2: curY + y2;
-												x3: curX + x3; y3: curY + y3;
-											}
-											local Float is x1: curX;
-											local Float is y1: curY;
-											if { prevCmd == 67 || prevCmd == 99 || prevCmd == 83 || prevCmd == 115 } then {
-												x1: 2.0 * curX - lastCpX;
-												y1: 2.0 * curY - lastCpY;
-											}
-											appendCubic(nodes: curNodes, c1x: x1, c1y: y1, c2x: x2, c2y: y2, ex: x3, ey: y3, mat: mat);
-											lastCpX: x2;
-											lastCpY: y2;
-											curX: x3;
-											curY: y3;
-											prevCmd: cmd;
-										} else {
-											if { cmd == 81 || cmd == 113 } then {
-												local Array of Int is pOut: Array([pos]);
-												local Float is qx: readNum(s: d, posOut: pOut);
-												local Float is qy: readNum(s: d, posOut: pOut);
-												local Float is ex: readNum(s: d, posOut: pOut);
-												local Float is ey: readNum(s: d, posOut: pOut);
-												pos: pOut:get(index: 0);
-												if { cmd == 113 } then {
-													qx: curX + qx; qy: curY + qy;
-													ex: curX + ex; ey: curY + ey;
-												}
-												local Float is c1x: curX + (qx - curX) * (2.0 / 3.0);
-												local Float is c1y: curY + (qy - curY) * (2.0 / 3.0);
-												local Float is c2x: ex + (qx - ex) * (2.0 / 3.0);
-												local Float is c2y: ey + (qy - ey) * (2.0 / 3.0);
-												appendCubic(nodes: curNodes, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, mat: mat);
-												lastCpX: qx;
-												lastCpY: qy;
-												curX: ex;
-												curY: ey;
-												prevCmd: cmd;
-											} else {
-												if { cmd == 84 || cmd == 116 } then {
-													local Array of Int is pOut: Array([pos]);
-													local Float is ex: readNum(s: d, posOut: pOut);
-													local Float is ey: readNum(s: d, posOut: pOut);
-													pos: pOut:get(index: 0);
-													if { cmd == 116 } then {
-														ex: curX + ex; ey: curY + ey;
-													}
-													local Float is qx: curX;
-													local Float is qy: curY;
-													if { prevCmd == 81 || prevCmd == 113 || prevCmd == 84 || prevCmd == 116 } then {
-														qx: 2.0 * curX - lastCpX;
-														qy: 2.0 * curY - lastCpY;
-													}
-													local Float is c1x: curX + (qx - curX) * (2.0 / 3.0);
-													local Float is c1y: curY + (qy - curY) * (2.0 / 3.0);
-													local Float is c2x: ex + (qx - ex) * (2.0 / 3.0);
-													local Float is c2y: ey + (qy - ey) * (2.0 / 3.0);
-													appendCubic(nodes: curNodes, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, mat: mat);
-													lastCpX: qx;
-													lastCpY: qy;
-													curX: ex;
-													curY: ey;
-													prevCmd: cmd;
-												} else {
-													if { cmd == 65 || cmd == 97 } then {
-														local Array of Int is pOut: Array([pos]);
-														local Float is _rx: readNum(s: d, posOut: pOut);
-														local Float is _ry: readNum(s: d, posOut: pOut);
-														local Float is _rot: readNum(s: d, posOut: pOut);
-														local Float is _large: readNum(s: d, posOut: pOut);
-														local Float is _sweep: readNum(s: d, posOut: pOut);
-														local Float is ex: readNum(s: d, posOut: pOut);
-														local Float is ey: readNum(s: d, posOut: pOut);
-														pos: pOut:get(index: 0);
-														if { cmd == 97 } then {
-															ex: curX + ex; ey: curY + ey;
-														}
-														curX: ex;
-														curY: ey;
-														lastCpX: curX;
-														lastCpY: curY;
-														curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
-														prevCmd: cmd;
-													} else {
-														pos: pos + 1;
-													}
-												}
-											}
-										}
-									}
-								}
-							}
-						}
-					}
-				}
+				advanceCommandToken(d: d);
+				execCommand(d: d, mat: mat, outShapes: outShapes);
 			}
 		}
 		if { curNodes:length() >= 2 } then {
 			emitSubpath(nodes: curNodes, closed: curClosed, outShapes: outShapes);
 		}
+	}
+
+	local Function is advanceCommandToken(String is d){
+		local Int is ch: d:charCodeAt(index: pos, default: 0);
+		if { isAlpha(ch: ch) } then {
+			cmd: ch;
+			pos: pos + 1;
+			return;
+		}
+		if { cmd == 0 } then {
+			pos: pos + 1;
+			return;
+		}
+		if { cmd == 77 } then { cmd: 76; }
+		if { cmd == 109 } then { cmd: 108; }
+	}
+
+	local Function is execCommand(String is d, Array of Float is mat, Array of DrawShape is outShapes){
+		if { cmd == 90 || cmd == 122 } then {
+			curClosed: true;
+			curX: startX; curY: startY;
+			lastCpX: curX; lastCpY: curY;
+			prevCmd: cmd; cmd: 0;
+			return;
+		}
+		if { cmd == 77 || cmd == 109 } then { execMove(d: d, mat: mat, outShapes: outShapes); return; }
+		if { cmd == 76 || cmd == 108 || cmd == 72 || cmd == 104 || cmd == 86 || cmd == 118 } then {
+			execLine(d: d, mat: mat);
+			return;
+		}
+		if { cmd == 67 || cmd == 99 || cmd == 83 || cmd == 115 } then {
+			execCubic(d: d, mat: mat);
+			return;
+		}
+		if { cmd == 81 || cmd == 113 || cmd == 84 || cmd == 116 } then {
+			execQuad(d: d, mat: mat);
+			return;
+		}
+		if { cmd == 65 || cmd == 97 } then {
+			execArc(d: d, mat: mat);
+			return;
+		}
+		pos: pos + 1;
+	}
+
+	local Function is execMove(String is d, Array of Float is mat, Array of DrawShape is outShapes){
+		if { curNodes:length() >= 2 } then {
+			emitSubpath(nodes: curNodes, closed: curClosed, outShapes: outShapes);
+			curNodes: Array();
+		} else {
+			curNodes:clear();
+		}
+		curClosed: false;
+		local Array of Int is pOut: Array([pos]);
+		local Float is nx: readNum(s: d, posOut: pOut);
+		local Float is ny: readNum(s: d, posOut: pOut);
+		pos: pOut:get(index: 0);
+		if { cmd == 109 } then {
+			curX: curX + nx; curY: curY + ny;
+		} else {
+			curX: nx; curY: ny;
+		}
+		startX: curX; startY: curY;
+		lastCpX: curX; lastCpY: curY;
+		curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
+		prevCmd: cmd;
+	}
+
+	local Function is execLine(String is d, Array of Float is mat){
+		local Array of Int is pOut: Array([pos]);
+		if { cmd == 76 || cmd == 108 } then {
+			local Float is nx: readNum(s: d, posOut: pOut);
+			local Float is ny: readNum(s: d, posOut: pOut);
+			curX: if({ cmd == 108 }, { curX + nx }, { nx });
+			curY: if({ cmd == 108 }, { curY + ny }, { ny });
+		} else if { cmd == 72 || cmd == 104 } then {
+			local Float is hx: readNum(s: d, posOut: pOut);
+			curX: if({ cmd == 104 }, { curX + hx }, { hx });
+		} else {
+			local Float is vy: readNum(s: d, posOut: pOut);
+			curY: if({ cmd == 118 }, { curY + vy }, { vy });
+		}
+		pos: pOut:get(index: 0);
+		lastCpX: curX; lastCpY: curY;
+		curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
+		prevCmd: cmd;
+	}
+
+	local Function is execCubic(String is d, Array of Float is mat){
+		local Array of Int is pOut: Array([pos]);
+		local Float is x1: curX;
+		local Float is y1: curY;
+		if { cmd == 67 || cmd == 99 } then {
+			x1: readNum(s: d, posOut: pOut);
+			y1: readNum(s: d, posOut: pOut);
+			if { cmd == 99 } then { x1: curX + x1; y1: curY + y1; }
+		} else if { prevCmd == 67 || prevCmd == 99 || prevCmd == 83 || prevCmd == 115 } then {
+			x1: 2.0 * curX - lastCpX;
+			y1: 2.0 * curY - lastCpY;
+		}
+		local Float is x2: readNum(s: d, posOut: pOut);
+		local Float is y2: readNum(s: d, posOut: pOut);
+		local Float is x3: readNum(s: d, posOut: pOut);
+		local Float is y3: readNum(s: d, posOut: pOut);
+		pos: pOut:get(index: 0);
+		if { cmd == 99 || cmd == 115 } then {
+			x2: curX + x2; y2: curY + y2;
+			x3: curX + x3; y3: curY + y3;
+		}
+		appendCubic(nodes: curNodes, c1x: x1, c1y: y1, c2x: x2, c2y: y2, ex: x3, ey: y3, mat: mat);
+		lastCpX: x2; lastCpY: y2;
+		curX: x3; curY: y3;
+		prevCmd: cmd;
+	}
+
+	local Function is execQuad(String is d, Array of Float is mat){
+		local Array of Int is pOut: Array([pos]);
+		local Float is qx: curX;
+		local Float is qy: curY;
+		if { cmd == 81 || cmd == 113 } then {
+			qx: readNum(s: d, posOut: pOut);
+			qy: readNum(s: d, posOut: pOut);
+			if { cmd == 113 } then { qx: curX + qx; qy: curY + qy; }
+		} else if { prevCmd == 81 || prevCmd == 113 || prevCmd == 84 || prevCmd == 116 } then {
+			qx: 2.0 * curX - lastCpX;
+			qy: 2.0 * curY - lastCpY;
+		}
+		local Float is ex: readNum(s: d, posOut: pOut);
+		local Float is ey: readNum(s: d, posOut: pOut);
+		pos: pOut:get(index: 0);
+		if { cmd == 113 || cmd == 116 } then {
+			ex: curX + ex; ey: curY + ey;
+		}
+		local Float is c1x: curX + (qx - curX) * (2.0 / 3.0);
+		local Float is c1y: curY + (qy - curY) * (2.0 / 3.0);
+		local Float is c2x: ex + (qx - ex) * (2.0 / 3.0);
+		local Float is c2y: ey + (qy - ey) * (2.0 / 3.0);
+		appendCubic(nodes: curNodes, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, mat: mat);
+		lastCpX: qx; lastCpY: qy;
+		curX: ex; curY: ey;
+		prevCmd: cmd;
+	}
+
+	local Function is execArc(String is d, Array of Float is mat){
+		local Array of Int is pOut: Array([pos]);
+		local Float is _rx: readNum(s: d, posOut: pOut);
+		local Float is _ry: readNum(s: d, posOut: pOut);
+		local Float is _rot: readNum(s: d, posOut: pOut);
+		local Float is _large: readNum(s: d, posOut: pOut);
+		local Float is _sweep: readNum(s: d, posOut: pOut);
+		local Float is ex: readNum(s: d, posOut: pOut);
+		local Float is ey: readNum(s: d, posOut: pOut);
+		pos: pOut:get(index: 0);
+		if { cmd == 97 } then {
+			ex: curX + ex; ey: curY + ey;
+		}
+		curX: ex; curY: ey;
+		lastCpX: curX; lastCpY: curY;
+		curNodes:add(item: makeNode(x: curX, y: curY, mat: mat));
+		prevCmd: cmd;
 	}
 
 	local Function is appendCubic(
