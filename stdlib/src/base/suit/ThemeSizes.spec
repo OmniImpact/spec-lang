@@ -14,6 +14,8 @@ Class is ThemeSizes{
 	Float is containerPaddingPt: 8.0;
 	Float is dividerRatio: 0.5;
 	Int is scrollStickyDelayMs: 750;
+	Int is keyRepeatDelayMs: 450;
+	Int is keyRepeatIntervalMs: 35;
 
 	## Converts a point measurement [pt] to physical pixels using [uiScaleFactor] and [windowScale].
 	Function of Int is px(Float is pt, Float is windowScale: 1.0){

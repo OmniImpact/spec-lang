@@ -7,7 +7,7 @@ Class of Node is TextView{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'sys', [Process, Parallel, Time]],
+		['base', 'sys', [Process, Parallel, as Time()]],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'signal', [SignalBag, TextEmitter, BoolEmitter, FloatEmitter]],
@@ -16,7 +16,7 @@ Class of Node is TextView{
 		['base', 'fabric', 'svg', SvgRenderer],
 		['base', 'suit', [Theme, Material, MaterialBackground]],
 		['base', 'suit', 'layout', [Node, Size, Constraints]],
-		['base', 'scrap', [MenuContext, ParsedEvent, TextCursor, TextEditUtil, TextEditOp, UndoHistory]],
+		['base', 'scrap', [KeyRepeatState, MenuContext, ParsedEvent, TextCursor, TextEditUtil, TextEditOp, UndoHistory]],
 		['base', 'wardrobe', TextDocument],
 		['base', 'wardrobe', 'highlighter', [Highlighter, SyntaxTheme]]
 	];
@@ -88,6 +88,7 @@ Class of Node is TextView{
 	String is clipboardText: '';
 	Boolean is ignoreSelfEmit: false;
 	TextCursor is caret: ();
+	KeyRepeatState is keyRepeat: ();
 	Boolean is focused: false;
 	SignalBag is signalBag: ();
 	SyntaxTheme is syntaxThemeCache: ();
@@ -1317,10 +1318,12 @@ Class of Node is TextView{
 		local Int is nl: line;
 		if { nl < 0 } then { nl: 0; }
 		if { nl > maxLine } then { nl: maxLine; }
-		local Int is maxCol: rawLines:get(index: nl):length();
+		local String is targetLine: rawLines:get(index: nl);
+		local Int is maxCol: targetLine:length();
 		local Int is nc: col;
 		if { nc < 0 } then { nc: 0; }
 		if { nc > maxCol } then { nc: maxCol; }
+		nc: TextEditUtil:shared:snapToRuneStart(text: targetLine, bytePos: nc);
 		cursorLine: nl;
 		cursorCol: nc;
 		if { extendSel && selAnchorLine == cursorLine && selAnchorCol == cursorCol } then {
@@ -1332,7 +1335,21 @@ Class of Node is TextView{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return caret:stepBlink(nowMs: nowMs, active: focused);
+		local Boolean is blinkActive: caret:stepBlink(nowMs: nowMs, active: focused);
+		local Boolean is repActive: if({ keyRepeat:active }, {
+			keyRepeat:step(
+				nowMs: nowMs,
+				delayMs: activeTheme:sizes:keyRepeatDelayMs,
+				intervalMs: activeTheme:sizes:keyRepeatIntervalMs,
+				onRepeatKey: local Function(Int is k, Int is m){
+					handleKey(key: k, mods: m);
+				},
+				onRepeatChar: local Function(Int is cp, Int is m){
+					insertCodePoint(codepoint: cp, mods: m);
+				}
+			)
+		}, { false });
+		return blinkActive || repActive;
 	}
 
 	## Measures the desired size of this node within [c].
@@ -1401,15 +1418,16 @@ Class of Node is TextView{
 			local Int is geIdx: seg:length();
 			while { lo <= hi } {
 				local Int is mid: lo + (hi - lo) / 2;
-				local Int is mw: measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mid, fpx: fpx);
+				local Int is mIdx: TextEditUtil:shared:snapToRuneStart(text: seg, bytePos: mid);
+				local Int is mw: measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: mIdx, fpx: fpx);
 				if { mw >= relX } then {
-					geIdx: mid;
+					geIdx: mIdx;
 					hi: mid - 1;
 				} else {
 					lo: mid + 1;
 				}
 			}
-			local Int is prevIdx: geIdx - 1;
+			local Int is prevIdx: TextEditUtil:shared:prevRuneBytePos(text: seg, bytePos: geIdx);
 			local Int is wGe: measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: geIdx, fpx: fpx);
 			local Int is wPrev: if({ prevIdx > 0 }, { measureLinePrefix(ctx: DrawContext:shared, lineStr: seg, col: prevIdx, fpx: fpx) }, { 0 });
 			local Int is dGe: if({ wGe >= relX }, { wGe - relX }, { relX - wGe });
@@ -1421,40 +1439,17 @@ Class of Node is TextView{
 		return Array([rLine, rCol]);
 	}
 
-	local Function of Boolean is isWordCode(Int is cp){
-		return (cp >= 48 && cp <= 57) || (cp >= 65 && cp <= 90) || (cp >= 97 && cp <= 122) || cp == 95;
-	}
-
 	local Function is selectWordAt(Int is rLine, Int is rCol){
 		if { rLine < 0 || rLine >= rawLines:length() } then { return; }
 		local String is ln: rawLines:get(index: rLine);
-		local Int is n: ln:length();
-		if { n == 0 } then {
+		if { ln:length() == 0 } then {
 			moveCursor(line: rLine, col: 0, extendSel: false);
 			return;
 		}
-		local Int is p: rCol;
-		if { p >= n } then { p: n - 1; }
-		if { p < 0 } then { p: 0; }
-		local Int is cp: ln:codePointAtRune(runeIndex: p);
-		if { !isWordCode(cp: cp) && p > 0 && isWordCode(cp: ln:codePointAtRune(runeIndex: p - 1)) } then {
-			p: p - 1;
-			cp: ln:codePointAtRune(runeIndex: p);
-		}
-		local Int is start: p;
-		local Int is end: p + 1;
-		if { isWordCode(cp: cp) } then {
-			while { start > 0 && isWordCode(cp: ln:codePointAtRune(runeIndex: start - 1)) } {
-				start: start - 1;
-			}
-			while { end < n && isWordCode(cp: ln:codePointAtRune(runeIndex: end)) } {
-				end: end + 1;
-			}
-		}
 		selAnchorLine: rLine;
-		selAnchorCol: start;
+		selAnchorCol: TextEditUtil:shared:wordStartAt(text: ln, pos: rCol);
 		cursorLine: rLine;
-		cursorCol: end;
+		cursorCol: TextEditUtil:shared:wordEndAt(text: ln, pos: rCol);
 		hasSelection: true;
 		emitCursorStatus();
 		caret:resetBlink();
@@ -1485,6 +1480,7 @@ Class of Node is TextView{
 			selectingDrag: false;
 			draggingSelection: false;
 			didDragSelectionMove: false;
+			keyRepeat:clear();
 			caret:clearFocus();
 		}
 	}
@@ -1655,7 +1651,8 @@ Class of Node is TextView{
 
 		if { key == KeyCode:LEFT } then {
 			if { cursorCol > 0 } then {
-				moveCursor(line: cursorLine, col: cursorCol - 1, extendSel: shift);
+				local Int is prevCol: TextEditUtil:shared:prevRuneBytePos(text: rawLines:get(index: cursorLine), bytePos: cursorCol);
+				moveCursor(line: cursorLine, col: prevCol, extendSel: shift);
 			} else {
 				if { cursorLine > 0 } then {
 					local Int is prevLen: rawLines:get(index: cursorLine - 1):length();
@@ -1665,9 +1662,11 @@ Class of Node is TextView{
 			return true;
 		}
 		if { key == KeyCode:RIGHT } then {
-			local Int is curLen: rawLines:get(index: cursorLine):length();
+			local String is curLineText: rawLines:get(index: cursorLine);
+			local Int is curLen: curLineText:length();
 			if { cursorCol < curLen } then {
-				moveCursor(line: cursorLine, col: cursorCol + 1, extendSel: shift);
+				local Int is nextCol: TextEditUtil:shared:nextRuneBytePos(text: curLineText, bytePos: cursorCol);
+				moveCursor(line: cursorLine, col: nextCol, extendSel: shift);
 			} else {
 				if { cursorLine + 1 < rawLines:length() } then {
 					moveCursor(line: cursorLine + 1, col: 0, extendSel: shift);
@@ -1703,7 +1702,7 @@ Class of Node is TextView{
 			if { hasNonEmptySelection() } then { replaceSelection(replacement: ''); return true; }
 			if { cursorCol > 0 } then {
 				selAnchorLine: cursorLine;
-				selAnchorCol: cursorCol - 1;
+				selAnchorCol: TextEditUtil:shared:prevRuneBytePos(text: rawLines:get(index: cursorLine), bytePos: cursorCol);
 				hasSelection: true;
 				replaceSelection(replacement: '', editKind: 2);
 				return true;
@@ -1719,10 +1718,11 @@ Class of Node is TextView{
 		}
 		if { key == KeyCode:DELETE } then {
 			if { hasNonEmptySelection() } then { replaceSelection(replacement: ''); return true; }
-			local Int is curLen: rawLines:get(index: cursorLine):length();
+			local String is curLineText: rawLines:get(index: cursorLine);
+			local Int is curLen: curLineText:length();
 			if { cursorCol < curLen } then {
 				selAnchorLine: cursorLine;
-				selAnchorCol: cursorCol + 1;
+				selAnchorCol: TextEditUtil:shared:nextRuneBytePos(text: curLineText, bytePos: cursorCol);
 				hasSelection: true;
 				replaceSelection(replacement: '', editKind: 3);
 				return true;
@@ -1775,19 +1775,37 @@ Class of Node is TextView{
 			}
 			return true;
 		}
-		if { pe:kind == 4 && pe:pressed } then {
-			return handleKey(key: pe:key, mods: pe:mods);
+		if { pe:kind == 4 } then {
+			if { pe:pressed } then {
+				local Boolean is handled: handleKey(key: pe:key, mods: pe:mods);
+				if { handled } then {
+					keyRepeat:onKeyDown(key: pe:key, mods: pe:mods, nowMs: Time:monotonicMs());
+				}
+				return handled;
+			} else {
+				keyRepeat:onKeyUp(key: pe:key);
+				return false;
+			}
 		}
 		if { pe:kind == 5 && focused && !readOnly:current() } then {
-			if { (pe:mods & 2) != 0 || (pe:mods & 4) != 0 || (pe:mods & 8) != 0 } then { return false; }
-			if { pe:codepoint < 32 } then { return false; }
-			local String is ch: String:fromCodePoint(code: pe:codepoint);
-			if { ch == '' } then { return false; }
-			local Int is editKind: if({ hasNonEmptySelection() }, { 0 }, { 1 });
-			replaceSelection(replacement: ch, editKind: editKind);
-			return true;
+			local Boolean is inserted: insertCodePoint(codepoint: pe:codepoint, mods: pe:mods);
+			if { inserted } then {
+				keyRepeat:onCharDown(codepoint: pe:codepoint, mods: pe:mods, nowMs: Time:monotonicMs());
+			}
+			return inserted;
 		}
 		return false;
+	}
+
+	local Function of Boolean is insertCodePoint(Int is codepoint, Int is mods){
+		if { !focused || readOnly:current() } then { return false; }
+		if { (mods & 2) != 0 || (mods & 4) != 0 || (mods & 8) != 0 } then { return false; }
+		if { codepoint < 32 } then { return false; }
+		local String is ch: String:fromCodePoint(code: codepoint);
+		if { ch == '' } then { return false; }
+		local Int is editKind: if({ hasNonEmptySelection() }, { 0 }, { 1 });
+		replaceSelection(replacement: ch, editKind: editKind);
+		return true;
 	}
 
 	## Renders one display line of text; subclasses (e.g. [CodeEditorView]) can override for syntax highlighting.

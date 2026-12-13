@@ -12,7 +12,7 @@ Class of Node is TextArea{
 		['base', 'fabric', [DrawContext]],
 		['base', 'suit', EffectConfig],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
-		['base', 'scrap', [MenuContext, ParsedEvent, ScrollPhysics, TextCursor, TextEditOp, UndoHistory, TextEditUtil]]
+		['base', 'scrap', [KeyRepeatState, MenuContext, ParsedEvent, ScrollPhysics, TextCursor, TextEditOp, UndoHistory, TextEditUtil]]
 	];
 
 	String is text: '';
@@ -38,6 +38,7 @@ Class of Node is TextArea{
 	Function is onChange: local Function(String is next){};
 
 	TextCursor is caret: ();
+	KeyRepeatState is keyRepeat: ();
 	Boolean is caretVisible: true;
 	local Int is lastClickMs: 0;
 	local Int is clickStreak: 0;
@@ -105,6 +106,7 @@ Class of Node is TextArea{
 			caret:resetBlink();
 		} else {
 			selectingDrag: false;
+			keyRepeat:clear();
 			caret:clearFocus();
 		}
 		caretVisible: caret:visibleBlink;
@@ -114,6 +116,7 @@ Class of Node is TextArea{
 	Function is setText(String is next){
 		text: next;
 		cursor: Math:clamp(val: cursor, minVal: 0, maxVal: text:length());
+		cursor: TextEditUtil:shared:snapToRuneStart(text: text, bytePos: cursor);
 		selAnchor: cursor;
 	}
 
@@ -306,7 +309,7 @@ Class of Node is TextArea{
 		local Int is bestCol: 0;
 		if { relX > 0 && ln:length() > 0 } then {
 			local Int is bestDist: relX;
-			local Int is c: 1;
+			local Int is c: TextEditUtil:shared:nextRuneBytePos(text: ln, bytePos: 0);
 			while { c <= ln:length() } {
 				local Int is w: DrawContext:measureWidth(text: ln:substring(start: 0, end: c), pixelHeight: fpx);
 				local Int is d: if({ w >= relX }, { w - relX }, { relX - w });
@@ -314,7 +317,11 @@ Class of Node is TextArea{
 					bestDist: d;
 					bestCol: c;
 				}
-				c: c + 1;
+				if { c >= ln:length() } then {
+					c: ln:length() + 1;
+				} else {
+					c: TextEditUtil:shared:nextRuneBytePos(text: ln, bytePos: c);
+				}
 			}
 		}
 		return starts:get(index: li) + bestCol;
@@ -324,8 +331,21 @@ Class of Node is TextArea{
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: anim:step(nowMs: nowMs);
 		local Boolean is blinkActive: caret:stepBlink(nowMs: nowMs, active: focused);
+		local Boolean is repActive: if({ keyRepeat:active }, {
+			keyRepeat:step(
+				nowMs: nowMs,
+				delayMs: activeTheme:sizes:keyRepeatDelayMs,
+				intervalMs: activeTheme:sizes:keyRepeatIntervalMs,
+				onRepeatKey: local Function(Int is k, Int is m){
+					handleKeyDown(key: k, mods: m);
+				},
+				onRepeatChar: local Function(Int is cp, Int is m){
+					insertCodePoint(codepoint: cp, mods: m);
+				}
+			)
+		}, { false });
 		caretVisible: caret:visibleBlink;
-		return baseActive || blinkActive;
+		return baseActive || blinkActive || repActive;
 	}
 
 	## Measures the desired size of this node within [c].
@@ -454,11 +474,19 @@ Class of Node is TextArea{
 
 	local Function of Boolean is handleNavKey(Int is key, Boolean is shift){
 		if { key == KeyCode:LEFT } then {
-			if { !shift && hasSelection() } then { moveCursor(nextPos: selStart(), extendSel: false); } else { moveCursor(nextPos: cursor - 1, extendSel: shift); }
+			if { !shift && hasSelection() } then {
+				moveCursor(nextPos: selStart(), extendSel: false);
+			} else {
+				moveCursor(nextPos: TextEditUtil:shared:prevRuneBytePos(text: text, bytePos: cursor), extendSel: shift);
+			}
 			return true;
 		}
 		if { key == KeyCode:RIGHT } then {
-			if { !shift && hasSelection() } then { moveCursor(nextPos: selEnd(), extendSel: false); } else { moveCursor(nextPos: cursor + 1, extendSel: shift); }
+			if { !shift && hasSelection() } then {
+				moveCursor(nextPos: selEnd(), extendSel: false);
+			} else {
+				moveCursor(nextPos: TextEditUtil:shared:nextRuneBytePos(text: text, bytePos: cursor), extendSel: shift);
+			}
 			return true;
 		}
 		local Array of String is lines: splitLines();
@@ -467,16 +495,18 @@ Class of Node is TextArea{
 		local Int is col: cursor - starts:get(index: li);
 		if { key == KeyCode:UP } then {
 			if { li > 0 } then {
-				local Int is prevLen: lines:get(index: li - 1):length();
-				local Int is nc: if({ col < prevLen }, { col }, { prevLen });
+				local String is prevLine: lines:get(index: li - 1);
+				local Int is prevLen: prevLine:length();
+				local Int is nc: if({ col < prevLen }, { TextEditUtil:shared:snapToRuneStart(text: prevLine, bytePos: col) }, { prevLen });
 				moveCursor(nextPos: starts:get(index: li - 1) + nc, extendSel: shift);
 			}
 			return true;
 		}
 		if { key == KeyCode:DOWN } then {
 			if { li + 1 < lines:length() } then {
-				local Int is nextLen: lines:get(index: li + 1):length();
-				local Int is nc: if({ col < nextLen }, { col }, { nextLen });
+				local String is nextLine: lines:get(index: li + 1);
+				local Int is nextLen: nextLine:length();
+				local Int is nc: if({ col < nextLen }, { TextEditUtil:shared:snapToRuneStart(text: nextLine, bytePos: col) }, { nextLen });
 				moveCursor(nextPos: starts:get(index: li + 1) + nc, extendSel: shift);
 			}
 			return true;
@@ -617,48 +647,74 @@ Class of Node is TextArea{
 		if { !focused } then { return false; }
 
 		if { pe:kind == 5 && pe:codepoint >= 32 } then {
-			if { KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) } then { return false; }
-			local String is ch: '':fromCharCode(code: pe:codepoint);
+			local Boolean is inserted: insertCodePoint(codepoint: pe:codepoint, mods: pe:mods);
+			if { inserted } then {
+				keyRepeat:onCharDown(codepoint: pe:codepoint, mods: pe:mods, nowMs: clock:monotonicMs());
+			}
+			return inserted;
+		}
+
+		if { pe:kind == 4 } then {
+			if { pe:pressed } then {
+				local Boolean is handled: handleKeyDown(key: pe:key, mods: pe:mods);
+				if { handled } then {
+					keyRepeat:onKeyDown(key: pe:key, mods: pe:mods, nowMs: clock:monotonicMs());
+				}
+				return handled;
+			} else {
+				keyRepeat:onKeyUp(key: pe:key);
+				return false;
+			}
+		}
+		return false;
+	}
+
+	local Function of Boolean is insertCodePoint(Int is codepoint, Int is mods){
+		if { !focused || codepoint < 32 } then { return false; }
+		if { KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) } then { return false; }
+		local String is ch: String:fromCodePoint(code: codepoint);
+		if { ch == '' } then { return false; }
+		local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
+		local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
+		local Int is editKind: if({ s1 > s0 }, { 0 }, { 1 });
+		applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
+		notifyEdited();
+		return true;
+	}
+
+	local Function of Boolean is handleKeyDown(Int is key, Int is mods){
+		if { !focused } then { return false; }
+		local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
+		local Boolean is shift: KeyMod:hasShift(mods: mods);
+		if { ctrl } then {
+			return handleCtrlKey(key: key, shift: shift);
+		}
+
+		if { KeyCode:isEnter(key: key) } then {
+			local String is nl: '':fromCharCode(code: 10);
 			local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
 			local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
-			local Int is editKind: if({ s1 > s0 }, { 0 }, { 1 });
-			applyEdit(start: s0, end: s1, inserted: ch, kind: editKind);
+			applyEdit(start: s0, end: s1, inserted: nl, kind: 0);
 			notifyEdited();
 			return true;
 		}
-
-		if { pe:kind == 4 && pe:pressed } then {
-			local Boolean is ctrl: KeyMod:hasCtrl(mods: pe:mods);
-			local Boolean is shift: KeyMod:hasShift(mods: pe:mods);
-			if { ctrl } then {
-				return handleCtrlKey(key: pe:key, shift: shift);
-			}
-
-			if { KeyCode:isEnter(key: pe:key) } then {
-				local String is nl: '':fromCharCode(code: 10);
-				local Int is s0: if({ hasSelection() }, { selStart() }, { cursor });
-				local Int is s1: if({ hasSelection() }, { selEnd() }, { cursor });
-				applyEdit(start: s0, end: s1, inserted: nl, kind: 0);
+		if { key == KeyCode:BACKSPACE || key == KeyCode:DELETE } then {
+			if { hasSelection() } then {
+				applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
 				notifyEdited();
 				return true;
 			}
-			if { pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE } then {
-				if { hasSelection() } then {
-					applyEdit(start: selStart(), end: selEnd(), inserted: '', kind: 0);
-					notifyEdited();
-					return true;
-				}
-				if { pe:key == KeyCode:BACKSPACE && cursor > 0 } then {
-					applyEdit(start: cursor - 1, end: cursor, inserted: '', kind: 2);
-					notifyEdited();
-				} else { if { pe:key == KeyCode:DELETE && cursor < text:length() } then {
-					applyEdit(start: cursor, end: cursor + 1, inserted: '', kind: 3);
-					notifyEdited();
-				} }
-				return true;
-			}
-			return handleNavKey(key: pe:key, shift: shift);
+			if { key == KeyCode:BACKSPACE && cursor > 0 } then {
+				local Int is prevPos: TextEditUtil:shared:prevRuneBytePos(text: text, bytePos: cursor);
+				applyEdit(start: prevPos, end: cursor, inserted: '', kind: 2);
+				notifyEdited();
+			} else { if { key == KeyCode:DELETE && cursor < text:length() } then {
+				local Int is nextPos: TextEditUtil:shared:nextRuneBytePos(text: text, bytePos: cursor);
+				applyEdit(start: cursor, end: nextPos, inserted: '', kind: 3);
+				notifyEdited();
+			} }
+			return true;
 		}
-		return false;
+		return handleNavKey(key: key, shift: shift);
 	}
 }

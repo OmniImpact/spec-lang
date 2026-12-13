@@ -10,7 +10,7 @@ Class of Node is NumberInput{
 		['base', 'fabric', [DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
-		['base', 'scrap', [ParsedEvent, TextCursor, TextEditUtil]]
+		['base', 'scrap', [KeyRepeatState, ParsedEvent, TextCursor, TextEditUtil]]
 	];
 
 	Float is value: 0.0;
@@ -35,6 +35,7 @@ Class of Node is NumberInput{
 	String is editBuffer: '';
 	Boolean is allSelected: false;
 	TextCursor is caret: ();
+	KeyRepeatState is keyRepeat: ();
 	Boolean is caretVisible: true;
 	local Int is lastClickMs: 0;
 	local Int is clickStreak: 0;
@@ -77,6 +78,7 @@ Class of Node is NumberInput{
 		if { next } then {
 			caret:resetBlink();
 		} else {
+			keyRepeat:clear();
 			caret:clearFocus();
 		}
 		caretVisible: caret:visibleBlink;
@@ -183,8 +185,21 @@ Class of Node is NumberInput{
 	replace Function of Boolean is stepAnimations(Int is nowMs){
 		local Boolean is baseActive: anim:step(nowMs: nowMs);
 		local Boolean is blinkActive: caret:stepBlink(nowMs: nowMs, active: focused && editing);
+		local Boolean is repActive: if({ keyRepeat:active }, {
+			keyRepeat:step(
+				nowMs: nowMs,
+				delayMs: activeTheme:sizes:keyRepeatDelayMs,
+				intervalMs: activeTheme:sizes:keyRepeatIntervalMs,
+				onRepeatKey: local Function(Int is k, Int is m){
+					handleKeyDown(key: k, mods: m);
+				},
+				onRepeatChar: local Function(Int is cp, Int is m){
+					insertCodePoint(codepoint: cp, mods: m);
+				}
+			)
+		}, { false });
 		caretVisible: caret:visibleBlink;
-		return baseActive || blinkActive;
+		return baseActive || blinkActive || repActive;
 	}
 
 	## Measures the desired size of this node within [c].
@@ -386,61 +401,88 @@ Class of Node is NumberInput{
 		if { !focused } then { return false; }
 
 		if { pe:kind == 5 && pe:codepoint >= 32 } then {
-			if { KeyMod:hasCtrl(mods: pe:mods) || KeyMod:hasAlt(mods: pe:mods) } then { return false; }
-			local Int is cp: pe:codepoint;
-			local Boolean is ok: (cp >= 48 && cp <= 57) || cp == 46 || cp == 45;
-			if { ok } then {
-				local String is ch: '':fromCharCode(code: cp);
-				if { !editing } then {
-					editing: true;
-					editBuffer: ch;
-				} else {
-					if { allSelected } then {
-						editBuffer: ch;
-						allSelected: false;
-					} else {
-						editBuffer: editBuffer . ch;
-					}
-				}
-				caret:resetBlink();
-				caretVisible: caret:visibleBlink;
+			local Boolean is inserted: insertCodePoint(codepoint: pe:codepoint, mods: pe:mods);
+			if { inserted } then {
+				keyRepeat:onCharDown(codepoint: pe:codepoint, mods: pe:mods, nowMs: clock:monotonicMs());
 			}
-			return true;
+			return inserted;
 		}
 
-		if { pe:kind == 4 && pe:pressed } then {
-			if { KeyMod:hasCtrl(mods: pe:mods) } then {
-				return handleCtrlKey(key: pe:key);
+		if { pe:kind == 4 } then {
+			if { pe:pressed } then {
+				local Boolean is handled: handleKeyDown(key: pe:key, mods: pe:mods);
+				if { handled && !KeyCode:isEnter(key: pe:key) && pe:key != KeyCode:TAB && pe:key != KeyCode:ESC } then {
+					keyRepeat:onKeyDown(key: pe:key, mods: pe:mods, nowMs: clock:monotonicMs());
+				}
+				return handled;
+			} else {
+				keyRepeat:onKeyUp(key: pe:key);
+				return false;
 			}
-			if { pe:key == KeyCode:UP || pe:key == KeyCode:RIGHT } then {
-				stepBy(delta: step);
-				return true;
-			}
-			if { pe:key == KeyCode:DOWN || pe:key == KeyCode:LEFT } then {
-				stepBy(delta: 0.0 - step);
-				return true;
-			}
-			if { KeyCode:isEnter(key: pe:key) } then {
-				commitEdit();
-				return true;
-			}
-			if { pe:key == KeyCode:ESC || pe:key == KeyCode:TAB } then {
-				editing: false;
-				allSelected: false;
-				return true;
-			}
-			if { (pe:key == KeyCode:BACKSPACE || pe:key == KeyCode:DELETE) && editing } then {
+		}
+		return false;
+	}
+
+	local Function of Boolean is insertCodePoint(Int is codepoint, Int is mods){
+		if { !focused || codepoint < 32 } then { return false; }
+		if { KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) } then { return false; }
+		local Boolean is ok: (codepoint >= 48 && codepoint <= 57) || codepoint == 46 || codepoint == 45;
+		if { ok } then {
+			local String is ch: '':fromCharCode(code: codepoint);
+			if { !editing } then {
+				editing: true;
+				editBuffer: ch;
+			} else {
 				if { allSelected } then {
-					editBuffer: '';
+					editBuffer: ch;
 					allSelected: false;
 				} else {
-					local Int is n: editBuffer:length();
-					if { n > 0 } then { editBuffer: editBuffer:substring(start: 0, end: n - 1); }
+					editBuffer: editBuffer . ch;
 				}
-				caret:resetBlink();
-				caretVisible: caret:visibleBlink;
-				return true;
 			}
+			caret:resetBlink();
+			caretVisible: caret:visibleBlink;
+			return true;
+		}
+		return false;
+	}
+
+	local Function of Boolean is handleKeyDown(Int is key, Int is mods){
+		if { !focused } then { return false; }
+		if { KeyMod:hasCtrl(mods: mods) } then {
+			return handleCtrlKey(key: key);
+		}
+		if { key == KeyCode:UP || key == KeyCode:RIGHT } then {
+			stepBy(delta: step);
+			return true;
+		}
+		if { key == KeyCode:DOWN || key == KeyCode:LEFT } then {
+			stepBy(delta: 0.0 - step);
+			return true;
+		}
+		if { KeyCode:isEnter(key: key) } then {
+			commitEdit();
+			return true;
+		}
+		if { key == KeyCode:ESC || key == KeyCode:TAB } then {
+			editing: false;
+			allSelected: false;
+			return true;
+		}
+		if { (key == KeyCode:BACKSPACE || key == KeyCode:DELETE) && editing } then {
+			if { allSelected } then {
+				editBuffer: '';
+				allSelected: false;
+			} else {
+				local Int is n: editBuffer:length();
+				if { n > 0 } then {
+					local Int is prev: TextEditUtil:shared:prevRuneBytePos(text: editBuffer, bytePos: n);
+					editBuffer: editBuffer:substring(start: 0, end: prev);
+				}
+			}
+			caret:resetBlink();
+			caretVisible: caret:visibleBlink;
+			return true;
 		}
 		return false;
 	}
