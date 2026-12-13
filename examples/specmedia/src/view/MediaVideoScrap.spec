@@ -13,7 +13,6 @@ Class of Node is MediaVideoScrap{
 	];
 
 	IMediaPlayer is player: NoOpMediaPlayer();
-	local PixelCanvas is cachedFrame: PixelCanvas:EMPTY;
 
 	## Initializes a video viewport bound to [player].
 	replace Function is init(IMediaPlayer is player){
@@ -35,17 +34,9 @@ Class of Node is MediaVideoScrap{
 		return player:isPlaying();
 	}
 
-	replace Function is onDispose(){
-		if { cachedFrame:width > 0 && cachedFrame:height > 0 } then {
-			cachedFrame:dispose();
-			cachedFrame: PixelCanvas:EMPTY;
-		}
-	}
-
 	replace Function is onPaint(DrawContext is ctx){
-		cachedFrame: player:copyVideoFrame(dst: cachedFrame);
-		if { cachedFrame:width > 0 && cachedFrame:height > 0 } then {
-			MediaFitBlit:drawFit(ctx: ctx, src: cachedFrame, bounds: bounds);
-		}
+		player:withVideoFrame(fn: local Function(PixelCanvas is frame){
+			MediaFitBlit:drawFit(ctx: ctx, src: frame, bounds: bounds);
+		});
 	}
 }

@@ -312,9 +312,11 @@ Class is LoopCallLowererHelper{
 				local Expression is srcExpr: if({ hasArg }, { argExpr }, { p:defaultExpr });
 				local String is val: b:lowerExpr(expr: srcExpr);
 				local IrType is pty: b:irTypeForNode(t: p:paramType);
-				local IrType is valTy: b:irTypeForSem(st: srcExpr:getSemType());
+				local SemType is srcSem: srcExpr:getSemType();
+				local IrType is valTy: b:irTypeForSem(st: srcSem);
 				val: b:castIfNeeded(val: val, fromTy: valTy, toTy: pty);
-				local SemType is pSem: if({ p:paramType:name != '' && p:paramType:name != 'Any' }, { SemTypes:fromAstType(t: p:paramType) }, { srcExpr:getSemType() });
+				local Boolean is preservePtrSem: valTy == IrType:Ptr && pty == IrType:Ptr && srcSem:name != '' && !srcSem:isAny();
+				local SemType is pSem: if({ !preservePtrSem && p:paramType:name != '' && p:paramType:name != 'Any' }, { SemTypes:fromAstType(t: p:paramType) }, { srcSem });
 				bindNames:push(item: p:name);
 				bindVals:push(item: val);
 				bindTys:push(item: pty);

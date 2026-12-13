@@ -70,8 +70,11 @@ Class of SpecUnitTest is TestSpecMedia{
 
 	Function is testNoOpPlayerAndMediaFitBlit(){
 		local NoOpMediaPlayer is p: ();
-		local PixelCanvas is frame: p:copyVideoFrame(dst: PixelCanvas:EMPTY);
-		Assert:areEqualInt(0, frame:width);
+		local Boolean is called: false;
+		p:withVideoFrame(fn: local Function(PixelCanvas is _f){
+			called: true;
+		});
+		Assert:isFalse(called);
 		Assert:isFalse(p:isPlaying());
 		Assert:areEqualString('', p:timeTextEm():current());
 		p:togglePlay();

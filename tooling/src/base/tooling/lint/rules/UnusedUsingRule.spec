@@ -200,10 +200,11 @@ Class of LintRule is UnusedUsingRule{
 		if { t:name != '' } then {
 			refs:set(key: t:name, value: '1');
 		}
-		local Int is pi: 0;
-		while { pi < t:params:length() } {
-			markType(t: t:params:get(index: pi));
-			pi++;
+		each t:params { (Type is p)
+			markType(t: p);
+		}
+		each t:fnParams { (Type is fp)
+			markType(t: fp);
 		}
 	}
 

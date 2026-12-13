@@ -9,7 +9,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		['base', 'core', Result],
 		['base', 'struct', List],
 		['base', 'signal', [FloatEmitter, TextEmitter]],
-		['base', 'sys', [as Defer(), as Mem(), as Process(), SpinLock]],
+		['base', 'sys', [as Defer(), as Process(), SpinLock]],
 		['base', 'audio', Audio],
 		['base', 'audio', as Audio()],
 		['base', 'fabric', [Color, PixelCanvas]],
@@ -59,23 +59,12 @@ Class of IMediaPlayer is MediaPlayerController{
 		updateTimeUi(posMs: 0);
 	}
 
-	replace Function of PixelCanvas is copyVideoFrame(PixelCanvas is dst){
+	replace Function is withVideoFrame(Function(PixelCanvas) is fn){
 		stateLock:lock();
 		Defer:push(action: local Function(){ stateLock:unlock(); });
-		if { closing || !videoFrameReady } then { return dst; }
-		local Int is w: videoFrameBuf:width;
-		local Int is h: videoFrameBuf:height;
-		local PixelCanvas is out: dst;
-		if { out:width != w || out:height != h } then {
-			if { out:width > 0 && out:height > 0 } then { out:dispose(); }
-			out: PixelCanvas(width: w, height: h);
+		if { !closing && videoFrameReady } then {
+			fn(videoFrameBuf);
 		}
-		local Int is srcAddr: videoFrameBuf:pixelsAddr();
-		local Int is dstAddr: out:pixelsAddr();
-		if { srcAddr != 0 && dstAddr != 0 } then {
-			Mem:copy(dst: dstAddr, src: srcAddr, bytes: w * h * 4);
-		}
-		return out;
 	}
 
 	replace Function of Boolean is isPlaying(){

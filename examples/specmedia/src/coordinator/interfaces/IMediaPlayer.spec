@@ -10,9 +10,8 @@ Interface is IMediaPlayer{
 		['base', 'fabric', PixelCanvas]
 	];
 
-	## Copies the latest decoded video frame into [dst] (reallocating if dimensions changed),
-	## returning the resulting [PixelCanvas] (or [dst] unchanged if unavailable).
-	Function of PixelCanvas is copyVideoFrame(PixelCanvas is dst);
+	## Invokes [fn] with the active decoded video frame while holding the player lock.
+	Function is withVideoFrame(Function(PixelCanvas) is fn);
 
 	## Returns `true` while playback is active.
 	Function of Boolean is isPlaying();
@@ -62,7 +61,7 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	local FloatEmitter is zeroFloat: (initial: 0.0);
 	local TextEmitter is emptyText: (initial: '');
 
-	replace Function of PixelCanvas is copyVideoFrame(PixelCanvas is dst){ return dst; }
+	replace Function is withVideoFrame(Function(PixelCanvas) is fn){}
 	replace Function of Boolean is isPlaying(){ return false; }
 	replace Function is setOnInvalidate(Function() is fn){}
 	replace Function of FloatEmitter is durationSecEm(){ return zeroFloat; }

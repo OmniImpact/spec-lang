@@ -164,6 +164,15 @@ Class of SpecUnitTest is TestSpecLintFix{
 		Assert:isFalse(after:hasChanges());
 	}
 
+	## Verifies UnusedUsingRule treats parameter types inside Function(...) signatures as used.
+	Function is testUnusedUsingKeepsFunctionParamType(){
+		local String is src: "Interface is Foo{\n\t[[String]] is using: [\n\t\t['base', 'fabric', PixelCanvas]\n\t];\n\tFunction is withFrame(Function(PixelCanvas) is fn);\n}\n";
+		local ProgramNode is prog: :parseStrict(src: src);
+		local Linter is linter: ();
+		local LintFixFileResult is res: linter:fixSource(path: 'Foo.spec', source: src, program: prog, ruleFilter: 'unused-using');
+		Assert:isFalse(res:hasChanges());
+	}
+
 	## Verifies InitShorthandRule rewrites ClassName:init(...) to ClassName(...).
 	Function is testInitShorthandFix(){
 		local String is src: "Class is Foo{\n\t[[String]] is using: [\n\t\t['base', 'struct', Array]\n\t];\n\tFunction is run(){\n\t\tlocal Array of Int is a: Array:init();\n\t}\n}\n";

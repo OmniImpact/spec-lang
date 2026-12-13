@@ -723,6 +723,21 @@ Class is IrClosureAndCallLowerer{
 		return b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: s0) >= 0;
 	}
 
+	local Function of SemType is resolveCallTargetSem(Expression is target){
+		local SemType is astSem: target:getSemType();
+		local String is idName: match(on: target, when: [
+			Expression:Ident: local Function of String(String is tname){ return tname; },
+			else: { '' }
+		]);
+		if { idName != '' && b:localSemTypes:has(key: idName) } then {
+			local SemType is locSem: b:localSemTypes:get(key: idName, default: SemTypes:EMPTY);
+			if { locSem:name != '' && !locSem:isAny() } then {
+				return locSem;
+			}
+		}
+		return astSem;
+	}
+
 	local Function of String is tryLowerSpecialOrClosureCall(Expression is expr, CallData is call){
 		local String is nm: call:name;
 		if { nm == 'toBase' && call:target:getSemType():primitive() == Primitive:INT } then {
@@ -779,7 +794,7 @@ Class is IrClosureAndCallLowerer{
 			local String is cObj: b:emitLoadLocal(name: nm, ty: IrType:Ptr);
 			return emitClosureCall(cObj: cObj, expr: expr, call: call);
 		}
-		local String is recvType: call:target:getSemType():baseName();
+		local String is recvType: resolveCallTargetSem(target: call:target):baseName();
 		local Boolean is targetIsSelfCall: call:isBareCall || match(on: call:target, when: [
 			Expression:Ident: local Function of Boolean(String is tname){ return tname == ':'; },
 			else: { false }
@@ -1327,7 +1342,7 @@ Class is IrClosureAndCallLowerer{
 			b:emitClaimPool(val: qObj);
 			return qObj;
 		}
-		local SemType is callTargetSem: call:target:getSemType();
+		local SemType is callTargetSem: resolveCallTargetSem(target: call:target);
 		if { callTargetSem:isAtomic() } then {
 			return lowerAtomicCall(call: call, scalarSem: callTargetSem:atomicScalar());
 		}
@@ -1378,7 +1393,7 @@ Class is IrClosureAndCallLowerer{
 		if { specialRes != '__UNHANDLED__' } then { return specialRes; }
 
 		local String is nm: call:name;
-		local String is recvType: call:target:getSemType():baseName();
+		local String is recvType: resolveCallTargetSem(target: call:target):baseName();
 		local IrType is retTy: b:irTypeForSem(st: expr:getSemType());
 		local [IrType] is argTypes: [];
 		local [String] is argVals: [];

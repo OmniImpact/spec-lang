@@ -48,4 +48,23 @@ Class of SpecUnitTest is TestCoreAndStruct{
 		Assert:areEqualInt(2, st:length());
 		Assert:isTrue(st:has(item: 'y'));
 	}
+
+	Function is testEachOverArray(){
+		local Array of String is words: Array(['alpha', 'beta', 'gamma']);
+		local [String] is seen: [];
+		each words { (String is w)
+			seen:push(item: w);
+		}
+		Assert:areEqualInt(3, seen:length());
+		Assert:areEqualString('alpha', seen:get(index: 0));
+		Assert:areEqualString('beta', seen:get(index: 1));
+		Assert:areEqualString('gamma', seen:get(index: 2));
+
+		local Array of Int is nums: Array([10, 20, 30]);
+		local Int is sum: 0;
+		each nums { (Int is n)
+			sum: sum + n;
+		}
+		Assert:areEqualInt(60, sum);
+	}
 }
