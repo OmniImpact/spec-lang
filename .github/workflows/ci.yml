@@ -8,6 +8,7 @@ on:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  SPEC_SKIP_LIBS: ffmpeg
 
 jobs:
   linux:
@@ -37,7 +38,6 @@ jobs:
           done
       - name: Build examples
         run: |
-          sed 's/"miniaudio",/"miniaudio"/' examples/specmedia/specmedia.json | sed '/"ffmpeg"/d' > examples/specmedia/specmedia.json.tmp && mv examples/specmedia/specmedia.json.tmp examples/specmedia/specmedia.json
           for m in \
             examples/cleodbg/cleodbg.json \
             examples/cleopi/cleopi.json \
@@ -113,7 +113,6 @@ jobs:
           done
       - name: Build examples
         run: |
-          sed 's/"miniaudio",/"miniaudio"/' examples/specmedia/specmedia.json | sed '/"ffmpeg"/d' > examples/specmedia/specmedia.json.tmp && mv examples/specmedia/specmedia.json.tmp examples/specmedia/specmedia.json
           for m in \
             examples/cleodbg/cleodbg.json \
             examples/cleopi/cleopi.json \
@@ -187,7 +186,6 @@ jobs:
           done
       - name: Build examples
         run: |
-          sed 's/"miniaudio",/"miniaudio"/' examples/specmedia/specmedia.json | sed '/"ffmpeg"/d' > examples/specmedia/specmedia.json.tmp && mv examples/specmedia/specmedia.json.tmp examples/specmedia/specmedia.json
           for m in \
             examples/cleodbg/cleodbg.json \
             examples/cleopi/cleopi.json \
@@ -310,7 +308,6 @@ jobs:
           cp bin/specbuild.exe /tmp/specbuild-boot.exe
           /tmp/specbuild-boot.exe utilities/specbuild/specbuild.json
           rm -f /tmp/specbuild-boot.exe
-          sed 's/"miniaudio",/"miniaudio"/' examples/specmedia/specmedia.json | sed '/"ffmpeg"/d' > examples/specmedia/specmedia.json.tmp && mv examples/specmedia/specmedia.json.tmp examples/specmedia/specmedia.json
           for m in \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \

@@ -9,7 +9,7 @@ Class is ThirdPartyLibsBuilder{
 		['base', 'core', Result],
 		['base', 'data', [JsonError, as Json()]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Process(), as Uri()]],
+		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Uri()]],
 		['specbuild', 'model', BundledAsset]
 	];
 
@@ -122,6 +122,14 @@ Class is ThirdPartyLibsBuilder{
 		return true;
 	}
 
+	local Function of Boolean is isSkippedLib(String is libName, Array of String is skipList){
+		local Boolean is skipped: false;
+		each skipList { (String is s)
+			if { s:trim() == libName } then { skipped: true; }
+		}
+		return skipped;
+	}
+
 	## Prepares all requested [libs] from `third_party/<name>.json` recipes relative to [configDir].
 	Function of Boolean is prepare(String is configDir, Array of String is libs){
 		errorMessage: '';
@@ -141,54 +149,59 @@ Class is ThirdPartyLibsBuilder{
 				tpDir: Uri:cleanPath(rawPath: "{{pwd}}/{{tpDir}}");
 			}
 		}
+		local Array of String is skipList: Process:getEnv(key: 'SPEC_SKIP_LIBS', default: ''):split(delimiter: ',');
 		local String is osName: Process:osName();
 		local Int is li: 0;
 		while { li < libs:length() } {
 			local String is libName: libs:get(index: li);
-			local String is recipePath: "{{tpDir}}/{{libName}}.json";
-			if { !File:fileExists(path: recipePath) } then {
-				errorMessage: "Unknown third-party library '{{libName}}' (missing {{recipePath}}).";
-				return false;
-			}
-			local String is raw: File:fileReadResult(path: recipePath):unwrapOr(default: '');
-			local Result[Map of Any, JsonError] is parsed: Json:parseMapResult(text: raw);
-			if { !parsed:isOk() } then {
-				errorMessage: "Invalid JSON in recipe: {{recipePath}}";
-				return false;
-			}
-			local Map of Any is recipe: parsed:unwrapOr(default: Map());
-			local String is subName: Json:getString(obj: recipe, key: 'submodule');
-			local String is subDir: if({ subName != '' }, { "{{tpDir}}/{{subName}}" }, { tpDir });
-			local String is checkRel: Json:getString(obj: recipe, key: 'checkFile');
-			if { checkRel != '' && !File:fileExists(path: "{{subDir}}/{{checkRel}}") } then {
-				errorMessage: "Submodule '{{libName}}' is not initialized. Run: git submodule update --init --recursive {{subDir}}";
-				return false;
-			}
-			local String is cacheDir: "{{tpDir}}/.cache/{{osName}}/{{libName}}";
-			Dir:makeDirAll(path: cacheDir);
+			if { isSkippedLib(libName: libName, skipList: skipList) } then {
+				Output:line(text: "[specbuild] Notice: Skipping third-party library '{{libName}}' (SPEC_SKIP_LIBS).");
+			} else {
+				local String is recipePath: "{{tpDir}}/{{libName}}.json";
+				if { !File:fileExists(path: recipePath) } then {
+					errorMessage: "Unknown third-party library '{{libName}}' (missing {{recipePath}}).";
+					return false;
+				}
+				local String is raw: File:fileReadResult(path: recipePath):unwrapOr(default: '');
+				local Result[Map of Any, JsonError] is parsed: Json:parseMapResult(text: raw);
+				if { !parsed:isOk() } then {
+					errorMessage: "Invalid JSON in recipe: {{recipePath}}";
+					return false;
+				}
+				local Map of Any is recipe: parsed:unwrapOr(default: Map());
+				local String is subName: Json:getString(obj: recipe, key: 'submodule');
+				local String is subDir: if({ subName != '' }, { "{{tpDir}}/{{subName}}" }, { tpDir });
+				local String is checkRel: Json:getString(obj: recipe, key: 'checkFile');
+				if { checkRel != '' && !File:fileExists(path: "{{subDir}}/{{checkRel}}") } then {
+					errorMessage: "Submodule '{{libName}}' is not initialized. Run: git submodule update --init --recursive {{subDir}}";
+					return false;
+				}
+				local String is cacheDir: "{{tpDir}}/.cache/{{osName}}/{{libName}}";
+				Dir:makeDirAll(path: cacheDir);
 
-			if { !runBuildSteps(recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
-				return false;
-			}
-			if { !compileBridge(libName: libName, recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
-				return false;
-			}
+				if { !runBuildSteps(recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
+					return false;
+				}
+				if { !compileBridge(libName: libName, recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
+					return false;
+				}
 
-			local Map of Any is lfObj: Json:getObject(obj: recipe, key: 'linkFlags');
-			local Array is lfArr: Json:getArray(obj: lfObj, key: osName);
-			if { lfArr:length() == 0 } then { lfArr: Json:getArray(obj: lfObj, key: 'all'); }
-			local Int is lfi: 0;
-			while { lfi < lfArr:length() } {
-				local String is lf: Json:getStringAt(arr: lfArr, index: lfi);
-				if { lf != '' } then { linkArgs:add(item: expandVars(text: lf, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir)); }
-				lfi: lfi + 1;
-			}
+				local Map of Any is lfObj: Json:getObject(obj: recipe, key: 'linkFlags');
+				local Array is lfArr: Json:getArray(obj: lfObj, key: osName);
+				if { lfArr:length() == 0 } then { lfArr: Json:getArray(obj: lfObj, key: 'all'); }
+				local Int is lfi: 0;
+				while { lfi < lfArr:length() } {
+					local String is lf: Json:getStringAt(arr: lfArr, index: lfi);
+					if { lf != '' } then { linkArgs:add(item: expandVars(text: lf, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir)); }
+					lfi: lfi + 1;
+				}
 
-			local String is bundleDirRaw: Json:getString(obj: recipe, key: 'bundleDir');
-			if { bundleDirRaw != '' } then {
-				local String is bDir: expandVars(text: bundleDirRaw, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir);
-				if { Dir:isDir(path: bDir) } then {
-					bundledAssets:add(item: BundledAsset(src: bDir, dest: 'libs'));
+				local String is bundleDirRaw: Json:getString(obj: recipe, key: 'bundleDir');
+				if { bundleDirRaw != '' } then {
+					local String is bDir: expandVars(text: bundleDirRaw, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir);
+					if { Dir:isDir(path: bDir) } then {
+						bundledAssets:add(item: BundledAsset(src: bDir, dest: 'libs'));
+					}
 				}
 			}
 			li: li + 1;
