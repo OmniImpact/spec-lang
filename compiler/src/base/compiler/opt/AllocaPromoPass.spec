@@ -9,8 +9,9 @@ Class of SpecOptimizer is AllocaPromoPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType]],
-		['base', 'struct', Map]
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType]],
+		['base', 'struct', Map],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	Boolean is preserveDebugVars: false;
@@ -25,6 +26,10 @@ Class of SpecOptimizer is AllocaPromoPass{
 
 	replace Function of Int is order(){
 		return 36;
+	}
+
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		runParallelFunctions(mod: mod, scope: scope, threads: threads);
 	}
 
 	local Function is markEscaped(String is reg, Map of IrType is allocTy, Map of Boolean is escaped){

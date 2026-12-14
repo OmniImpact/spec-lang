@@ -6,8 +6,9 @@ Class of SpecOptimizer is ConstantFoldPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
-		['base', 'compiler', 'ir', [IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', Map]
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
+		['base', 'struct', Map],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	Boolean is foldSimdTrue: false;
@@ -22,6 +23,10 @@ Class of SpecOptimizer is ConstantFoldPass{
 
 	replace Function of Int is order(){
 		return 10;
+	}
+
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		runParallelFunctions(mod: mod, scope: scope, threads: threads);
 	}
 
 	replace Function is runOnFunction(IrFunction is fn){

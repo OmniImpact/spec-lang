@@ -12,7 +12,8 @@ Class is OptimizerPipeline{
 			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, AllocaPromoPass, InlineHintPass, DevirtPass
 		]],
 		['base', 'compiler', 'ir', IrModule],
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	[SpecOptimizer] is passes: [];
@@ -69,6 +70,12 @@ Class is OptimizerPipeline{
 	Function is run(IrModule is mod){
 		times passes:length() { (Int is i)
 			passes:get(index: i):runOnModule(mod: mod);
+		}
+	}
+
+	Function is runScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		times passes:length() { (Int is i)
+			passes:get(index: i):runOnModuleScoped(mod: mod, scope: scope, threads: threads);
 		}
 	}
 }

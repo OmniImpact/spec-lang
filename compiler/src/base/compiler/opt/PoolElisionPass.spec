@@ -10,7 +10,9 @@ Class of SpecOptimizer is PoolElisionPass{
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', 'thread', [ThreadScope, Task]],
+		['base', 'iterator']
 	];
 
 	Int is passOrder: 20;
@@ -31,6 +33,117 @@ Class of SpecOptimizer is PoolElisionPass{
 
 	replace Function is runOnFunction(IrFunction is fn){
 		return;
+	}
+
+	local Function is elideRange(
+		IrModule is mod,
+		VtableFamily is vtFam,
+		Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller,
+		Int is sIdx,
+		Int is eIdx
+	){
+		range sIdx eIdx { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				elideInFunction(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+			}
+		}
+	}
+
+	local Function of Task of Int is spawnElideWorker(
+		ThreadScope is scope,
+		IrModule is mod,
+		VtableFamily is vtFam,
+		Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller,
+		Int is sIdx,
+		Int is eIdx
+	){
+		local >>IrModule<< is modQ: ();
+		local >>VtableFamily<< is vtQ: ();
+		local >>Map of IrFunction<< is fnMapQ: ();
+		local >>Map of Boolean<< is claimQ: ();
+		local >>PoolElisionPass<< is passQ: ();
+		modQ:push(item: mod);
+		vtQ:push(item: vtFam);
+		fnMapQ:push(item: fnMap);
+		claimQ:push(item: mayClaimToCaller);
+		passQ:push(item: :);
+		return scope:spawnTyped(task: local Function of Int(){
+			local PoolElisionPass is p: passQ:pop(default: PoolElisionPass());
+			p:elideRange(
+				mod: modQ:pop(default: IrModule()),
+				vtFam: vtQ:pop(default: VtableFamily(mod: IrModule())),
+				fnMap: fnMapQ:pop(default: Map()),
+				mayClaimToCaller: claimQ:pop(default: Map()),
+				sIdx: sIdx,
+				eIdx: eIdx
+			);
+			return 0;
+		});
+	}
+
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local VtableFamily is vtFam: (mod: mod);
+		local Map of IrFunction is fnMap: Map();
+		local Map of Boolean is mayClaimToCaller: Map();
+		local Map of Boolean is balancedFrame: Map();
+
+		local Int is fi: 0;
+		while { fi < mod:functions:length() } {
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { !fn:isExternal } then {
+				fnMap:set(key: fn:name, value: fn);
+				balancedFrame:set(key: fn:name, value: hasBalancedEntryFrame(fn: fn));
+				mayClaimToCaller:set(key: fn:name, value: false);
+			}
+			fi++;
+		}
+
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			fi: 0;
+			while { fi < mod:functions:length() } {
+				local IrFunction is fn: mod:functions:get(index: fi);
+				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
+					if { !balancedFrame:get(key: fn:name, default: false) } then {
+						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+							mayClaimToCaller:set(key: fn:name, value: true);
+							changed: true;
+						}
+					}
+				}
+				fi++;
+			}
+		}
+
+		local Int is nFn: mod:functions:length();
+		if { threads <= 1 || nFn <= 1 } then {
+			elideRange(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, sIdx: 0, eIdx: nFn);
+			return;
+		}
+		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
+		local Int is baseCount: nFn / nWorkers;
+		local Int is rem: nFn % nWorkers;
+		local [Task of Int] is workerTasks: [];
+		local Int is curStart: 0;
+		local Int is w: 0;
+		while { w < nWorkers } {
+			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
+			local Int is sIdx: curStart;
+			local Int is eIdx: curStart + cnt;
+			curStart: eIdx;
+			workerTasks:push(item: spawnElideWorker(
+				scope: scope, mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller,
+				sIdx: sIdx, eIdx: eIdx
+			));
+			w++;
+		}
+		times workerTasks:length() { (Int is wi)
+			workerTasks:get(index: wi):await();
+		}
 	}
 
 	replace Function is runOnModule(IrModule is mod){
