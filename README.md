@@ -1,8 +1,26 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, class-based programming language that compiles directly to native machine code via LLVM IR — and is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll`) and C OS PAL (`bootstrap/spec_runtime.c`) seeds byte-for-byte on every build. Memory is managed by pure-Spec automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) — no garbage collector and no GC pauses.
+**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll`) and C OS PAL (`bootstrap/spec_runtime.c`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
 
-> **[README-FULL.md](README-FULL.md)** has the complete breakdown — design philosophies, full feature reference, module resolution, editor integration, and language comparison table. **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** defines **CIMV**, Spec's official application architecture standard.
+> See **[README-FULL.md](README-FULL.md)** for the full language reference and **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**, Spec's application architecture standard.
+
+---
+
+## Quick Start
+
+```bash
+# 1. Clone and install the Spec toolchain + standard library
+git clone https://github.com/OmniImpact/spec-lang.git && cd spec-lang
+./bootstrap.sh install
+
+# 2. Create and run a project anywhere
+specinit my_app && cd my_app      # or: specinit --gui my_gui / specinit --lib my_lib
+specbuild run
+specbuild test
+specbuild lint
+```
+
+Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisites on Linux, macOS, and Windows, step-by-step setup commands, guidance on the built-in utilities for building, testing, linting, and debugging, and how to enable advanced multimedia support with third-party libraries such as FFmpeg.
 
 ---
 
@@ -130,21 +148,13 @@ See [stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)
 
 ## Getting Started
 
-See [DEPENDENCIES.md](DEPENDENCIES.md) for platform prerequisites (`clang` on Linux/macOS/Windows MSYS2).
+See **[GETTING_STARTED.md](GETTING_STARTED.md)** for prerequisites, standalone project setup, and media library configuration.
 
 ```bash
-# 1. Bootstrap the compiler and verify the self-hosting fixed point
-./bootstrap.sh
+# Bootstrap and install the full toolchain (or ./bootstrap.sh for in-repo compiler work)
+./bootstrap.sh install
 
-# 2. Build the core tooling (specbuild, specunit, speclint, specinit, speclsp, specdbg)
-bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s plugins/specobj/src -s tooling/src -o bin/specbuild
-bin/specbuild utilities/specunit/specunit.json
-bin/specbuild utilities/speclint/speclint.json
-bin/specbuild utilities/specinit/specinit.json
-bin/specbuild utilities/speclsp/speclsp.json
-bin/specbuild utilities/specdbg/specdbg.json
-
-# 3. Run the full test suite (all 5 TestScope waves) and linter
+# Run the repo test suite and linter
 bin/specunit -t .
 bin/speclint .
 ```
@@ -171,21 +181,21 @@ bin/spec --debug -i examples/helloworld/src/HelloWorld.spec -s examples/hellowor
 bin/specdbg --break examples/helloworld/src/HelloWorld.spec:15 ./helloworld_dbg
 ```
 
-See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for `specdbg` batch/JSON/tracepoint modes, cross-thread inspection, and `support/spec-gdb.py`.
+See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for batch, JSON, and tracepoint modes in `specdbg`, cross-thread inspection, and `support/spec-gdb.py`.
 
 ---
 
 ## Documentation
 
-- **[README-FULL.md](README-FULL.md)** — Detailed design philosophies, full feature list, module resolution, and language comparison.
-- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** — Official **CIMV** (Coordinator–Interface–Model–View) application architecture standard for Spec applications (GUI, TUI, CLI, and services).
-- **[Documentation Portal](docs/README.md)** — Central index for language, standard library, tooling, and style docs:
+- **[GETTING_STARTED.md](GETTING_STARTED.md)**: Platform prerequisites, toolchain installation, starting projects with `specinit`, guidance on built-in utilities for building, testing, linting, and debugging, and third-party media library support.
+- **[README-FULL.md](README-FULL.md)**: Detailed design philosophies, full feature list, module resolution, and language comparison.
+- **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)**: Official **CIMV** (Coordinator-Interface-Model-View) application architecture standard for Spec applications (GUI, TUI, CLI, and services).
+- **[Documentation Portal](docs/README.md)**: Central index for language, standard library, tooling, and style docs:
   - **[Language Guide](docs/language/README.md)**
   - **[Standard Library Reference](docs/packages/README.md)**
   - **[Tooling & Compiler Guide](docs/tooling/README.md)**
   - **[Code Style & SpecDoc Guide](docs/STYLE_GUIDE.md)**
-- **[DEPENDENCIES.md](DEPENDENCIES.md)** — Build and runtime dependencies across Linux, macOS, and Windows.
-- **[README-PERFORMANCE.md](README-PERFORMANCE.md)** — Cross-language benchmarks (`support/run_benchmarks.sh`).
+- **[README-PERFORMANCE.md](README-PERFORMANCE.md)**: Cross-language benchmarks (`support/run_benchmarks.sh`).
 
 ---
 

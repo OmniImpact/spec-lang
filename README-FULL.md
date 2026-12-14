@@ -407,20 +407,21 @@ Install syntax highlighting definitions for the KDE Kate editor:
 
 ## Building and Bootstrapping
 
-Spec is **100% self-hosted**. Building it requires only `clang` with standard POSIX threads:
+Spec is **100% self-hosted**. Bootstrapping requires only `clang` and standard system threads (see [GETTING_STARTED.md](GETTING_STARTED.md) for platform prerequisites and third-party media libraries):
 
 ```bash
-# Bootstrap the official Spec compiler from the canonical LLVM IR and C PAL seeds
-# and verify the self-hosting fixed point (the compiler recompiles its own sources
-# and both bootstrap/spec.ll and bootstrap/spec_runtime.c must match byte-for-byte):
+# Bootstrap the compiler and install the full toolchain (specbuild, specinit, specunit, speclint, specdbg)
+./bootstrap.sh install
+
+# Or bootstrap the compiler alone for in-repo work:
 ./bootstrap.sh
 
-# Compile any Spec program:
-bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o helloworld
-./helloworld --name "Spec Developer"
+# Start a new standalone project anywhere:
+specinit my_app && cd my_app
+specbuild run
 
 # Run the strict whitespace and style linter:
-bin/speclint .
+speclint .
 ```
 
 ---
