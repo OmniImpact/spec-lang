@@ -7,6 +7,7 @@
 #include <windows.h>
 #include <mmeapi.h>
 #include <psapi.h>
+#include <shellapi.h>
 #include <io.h>
 #include <direct.h>
 #include <fcntl.h>
