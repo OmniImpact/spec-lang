@@ -723,6 +723,58 @@ Class is IrClosureAndCallLowerer{
 		return b:localSlots:has(key: ':') && b:mod:findStruct(name: b:currentClass):fieldIndex(name: s0) >= 0;
 	}
 
+	local Function of String is resolveClsMapKeyForBase(String is baseNm){
+		local String is k: baseNm;
+		if { !b:clsMap:has(key: k) && b:clsQNameMap:has(key: baseNm) } then {
+			k: b:clsQNameMap:get(key: baseNm, default: baseNm);
+		}
+		if { !b:clsMap:has(key: k) } then {
+			local String is cs: b:cStructName(qname: k);
+			if { b:clsMap:has(key: cs) } then {
+				return cs;
+			}
+			if { b:structToQName:has(key: cs) } then {
+				return b:structToQName:get(key: cs, default: cs);
+			}
+		}
+		return k;
+	}
+
+	local Function of Boolean is isStrictSubclassBase(String is subBase, String is supBase){
+		local String is subKey: resolveClsMapKeyForBase(baseNm: subBase);
+		local String is supKey: resolveClsMapKeyForBase(baseNm: supBase);
+		if { subKey == '' || supKey == '' || subKey == supKey } then { return false; }
+		if { !b:clsMap:has(key: subKey) || !b:clsMap:has(key: supKey) } then { return false; }
+		local [ClassInfo] is work: [b:clsMap:get(key: subKey, default: ClassInfo(name: '', baseClass: '', members: []))];
+		local Map of Boolean is seen: Map();
+		seen:set(key: subKey, value: true);
+		local Boolean is found: false;
+		local Int is wi: 0;
+		while { !found && wi < work:length() } {
+			local ClassInfo is cur: work:get(index: wi);
+			wi++;
+			times cur:baseClasses:length() { (Int is bi)
+				if { !found } then {
+					local String is bn: cur:baseClasses:get(index: bi);
+					local ClassInfo is bcls: b:resolveBaseClass(cls: cur, bname: bn, clsMap: b:clsMap);
+					if { bcls:name != '' } then {
+						local String is bKey: b:fullClassKey(cls: bcls);
+						if { !b:clsMap:has(key: bKey) } then { bKey: resolveClsMapKeyForBase(baseNm: bcls:name); }
+						if { bKey == supKey || b:cStructName(qname: bKey) == b:cStructName(qname: supKey) } then {
+							found: true;
+						} else {
+							if { !seen:has(key: bKey) } then {
+								seen:set(key: bKey, value: true);
+								work:push(item: bcls);
+							}
+						}
+					}
+				}
+			}
+		}
+		return found;
+	}
+
 	local Function of SemType is resolveCallTargetSem(Expression is target){
 		local SemType is astSem: target:getSemType();
 		local String is idName: match(on: target, when: [
@@ -731,7 +783,12 @@ Class is IrClosureAndCallLowerer{
 		]);
 		if { idName != '' && b:localSemTypes:has(key: idName) } then {
 			local SemType is locSem: b:localSemTypes:get(key: idName, default: SemTypes:EMPTY);
-			if { locSem:name != '' && !locSem:isAny() } then {
+			if { !locSem:isEmpty() && !locSem:isAny() } then {
+				if { !astSem:isEmpty() && !astSem:isAny() } then {
+					if { (locSem:isUnion() && !astSem:isUnion()) || isStrictSubclassBase(subBase: astSem:baseName(), supBase: locSem:baseName()) } then {
+						return astSem;
+					}
+				}
 				return locSem;
 			}
 		}
