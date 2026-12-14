@@ -29,7 +29,7 @@
 .zcode/
 gmon.out
 .idea/
-skills/
+/skills/
 support/jetbrains/.gradle/
 support/jetbrains/.intellijPlatform/
 support/jetbrains/build/
