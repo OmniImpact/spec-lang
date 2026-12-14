@@ -535,8 +535,8 @@ Strings in Spec provide built-in methods for lexical scanning, text transformati
 
 ## 7. Data, CLI, Compression, Regex & Unicode
 
-### `base:data` (`Json`)
-Recursive-descent JSON parser and serializer (`parseObjectText`, `parseArrayText`, `stringify`, `format`). Used by `specbuild.json`, `speclsp`, and `specedit` config persistence.
+### `base:data` (`Json`, `AppConfig`, `ToolchainConfig`)
+Recursive-descent JSON parser and serializer (`parseObjectText`, `parseArrayText`, `stringify`, `format`), per-app config persistence (`AppConfig`), and toolchain path resolution (`ToolchainConfig`). Used by `specbuild.json`, `speclsp`, `specinit`, and `specedit` config persistence.
 ```spec
 merge [[String]] is using: [
 	['base', 'data', as Json()],
@@ -566,7 +566,7 @@ Unicode codepoint classification (`isLetter`, `isDigit`, `isWhitespace`) and UTF
 
 ---
 
-## 8. Signals, Networking & Audio
+## 8. Signals, Networking, Audio & Media
 
 ### `base:signal`
 Reactive pub/sub primitives (`Emitter`, `Collector`, `TextEmitter`, `IntEmitter`, `BoolEmitter`, `EnumEmitter`, `ListEmitter`, `SignalBag`). Used across MVVM ViewModels and UI widgets to push state changes without tight coupling.
@@ -588,6 +588,9 @@ Cross-platform TCP `Socket`, `Url`, async HTTP/1.1 `Http` client (`get`, `post`,
 ### `base:audio`
 Cross-platform raw PCM audio playback (`Audio:open`, `write`, `drain`, `close`, `isOpen`) over ALSA (Linux), AudioToolbox (macOS), and WinMM (Windows).
 
+### `base:media`
+Opt-in third-party media codec discovery and decoding (`MediaRegistry`, `MediaImage`, `MediaImageCache`, `MediaStream`) backed by `"libs"` in a project's build manifest (`stb_image`, `miniaudio`, `ffmpeg`). Powers `examples/specmedia` and embedded SVG raster images in `examples/specdraw`.
+
 ---
 
 ## 9. Terminal UI (`base:theo` & `base:cli:cleo`)
@@ -603,10 +606,11 @@ Thread-safe terminal output framework (`Cleo`, `CleoSection`, `BorderStyle`, `Th
 ## 10. Desktop GUI & 3D (`base:fabric`, `base:suit`, `base:scrap`, `base:wardrobe`, `base:mold`)
 
 Spec's native desktop UI stack uses a layered architecture:
-- **`base:fabric`**: 2D vector graphics, `Color`, `DrawContext`, gradients/procedural fills, SVG rasterization (`base:fabric:svg`), `AnimTrack` transitions, `TextStyle`, and `ThemePreset` / `Theme`.
-- **`base:suit` & `base:suit:layout`**: Native windowing (`SuitWindow`, Wayland/X11/macOS/Win32 with DPI-aware `scaleFactor`), `SuitApp` multi-threaded compositor (`LayerCompositor`), input/focus routing (`InputEvent`, `FocusNav`), and declarative layout (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`).
-- **`base:scrap`**: Composable widget library (`Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`).
-- **`base:wardrobe`**: High-level composite views (`CodeEditorView` with syntax highlighters in `base:wardrobe:highlighter`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file:FileDialog`). Powers `examples/specedit` and `examples/suitshowcase`.
+- **`base:fabric`**: 2D vector graphics, `Color`, `DrawContext`, gradients/procedural fills, SVG rasterization (`base:fabric:svg`, including `SvgImage`), `AnimTrack` transitions, `TextStyle`, and `ThemePreset` / `Theme`.
+- **`base:suit` & `base:suit:layout`**: Native windowing (`SuitWindow`, Wayland/X11/macOS/Win32 with DPI-aware `scaleFactor`, custom hardware/software `CursorSpec` and cursor visibility), `SuitApp` multi-threaded compositor (`LayerCompositor`), input/focus routing (`InputEvent`, `FocusNav`), `ThemeSizes` (including `keyRepeatDelayMs` and `keyRepeatIntervalMs`), and declarative layout (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`).
+- **`base:scrap`**: Composable widget library (`Button`, `Label`, `TextInput`, `TextArea`, `NumberInput`, `KeyRepeatState`, `TextEditUtil`, `ColorSwatch`, `IconButton`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`).
+- **`base:stitch`**: Reactive declarative wrappers (`StitchBind`, reactive `Button`, `Label`, `TextInput`, `TabContainer`, `SelectDropdown`, `Icon`, `ImageSvg`, `Panel`) binding `scrap`/`wardrobe` widgets directly to `base:signal` emitters.
+- **`base:wardrobe`**: High-level composite views (`CodeEditorView` with syntax highlighters in `base:wardrobe:highlighter`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `GradientStopBar`, `GradientStopTable`, `base:wardrobe:canvas:CanvasView`, `base:wardrobe:file:FileDialog`). Powers `examples/specedit`, `examples/specdraw`, and `examples/suitshowcase`.
 - **`base:mold`**: 3D meshes (`CubeMesh`, `SphereMesh`), `Mat4` transforms, and `SpirvBuilder` for `VulkanViewport` (used in `examples/suitshape3d` and `examples/suitshowcase`).
 
 ```spec

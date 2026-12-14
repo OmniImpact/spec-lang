@@ -12,9 +12,19 @@ Anyone using an AI coding agent to develop in Spec is encouraged to copy `AGENTS
 - **[SPEC-DEBUGGING.md](SPEC-DEBUGGING.md)** — Spec's debugging toolchain (`--debug`, `base:tooling:debug`, `support/spec-gdb.py`) and crash-triage workflow.
 - **[docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md)** — Formatting, naming, SpecDoc, and linter conventions.
 - **[KNOWLEDGE-SPECDEV.md](KNOWLEDGE-SPECDEV.md)** — Compiler internals, bootstrap ratchet, `speclint`, and `SpecUnit` test writing, grouping, and scoping (primarily for compiler and tooling contributors).
+- **[.agents/skills/spec-arch-review/SKILL.md](.agents/skills/spec-arch-review/SKILL.md)** & **[.agents/hooks.json](.agents/hooks.json)** — Two-tier Spec architecture/lint review skill and hook configuration (`spechook`).
 
 ## Using in Your Own Project
 
-1. Copy `AGENTS.md`, `KNOWLEDGE-SPEC.md`, `ARCHITECTURE-SPEC.md`, and `docs/STYLE-GUIDE.md` into your project (include `KNOWLEDGE-SPECDEV.md` if working on compiler/tooling internals).
-2. Update the file paths in `AGENTS.md` if you place the companion documents in a subdirectory.
+The easiest way to set up a standalone project with all agentic files pre-configured is `specinit --agentic`:
+
+```bash
+specinit my_app --agentic          # or: specinit --gui my_gui --agentic
+```
+
+This copies `AGENTS.md` (with a `## Standard Library Location` pointing to your installed `stdlib/src`), `KNOWLEDGE-SPEC.md`, `KNOWLEDGE-SPECDEV.md`, `ARCHITECTURE-SPEC.md`, `SPEC-DEBUGGING.md`, `docs/STYLE-GUIDE.md`, and `.agents/` (`spec-arch-review` skill + hooks).
+
+Or copy them manually:
+1. Copy `AGENTS.md`, `KNOWLEDGE-SPEC.md`, `ARCHITECTURE-SPEC.md`, `SPEC-DEBUGGING.md`, and `docs/STYLE-GUIDE.md` into your project (include `KNOWLEDGE-SPECDEV.md` if working on compiler/tooling internals).
+2. Update `AGENTS.md` with the path to your installed `stdlib/src` (`~/.local/share/spec/stdlib/src`) if needed.
 3. Add any project-specific domain rules, build manifests, or test commands underneath the baseline rules.

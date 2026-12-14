@@ -17,7 +17,10 @@ Self-contained example applications demonstrating Spec across CLI tools, debugge
 | [`suitshape3d`](suitshape3d/) | Desktop 3D | Minimal Vulkan 3D spinning cube with `SuitApp`, `VulkanViewport`, framerate & speed controls | `suitshape3d/suitshape3d.json` |
 | [`suitshowcase`](suitshowcase/) | Desktop GUI | Comprehensive 18-route Suit/Stitch/Wardrobe gallery, live Material/Theme editor, FocusNav, and Vulkan 3D | `suitshowcase/suitshowcase.json` |
 | [`specedit`](specedit/) | Desktop IDE/Editor | Full multi-tab code editor with syntax highlighting, file tree, undo history, conflict resolution, and settings | `specedit/specedit.json` |
+| [`specdraw`](specdraw/) | Desktop Vector Editor | Multi-layer SVG vector editor with `CanvasView`, advanced multi-stop gradients, embedded images, palette editor, and custom cursors | `specdraw/specdraw.json` |
+| [`specmedia`](specmedia/) | Desktop Media Player | Third-party codec inspector & image/audio/video player using `base:media` (`stb_image`, `miniaudio`, `ffmpeg`) | `specmedia/specmedia.json` |
 | [`specterm`](specterm/) | Desktop Terminal | Tabbed VT100/ANSI terminal emulator built with `base:suit`, `base:scrap`, `ThreadScope`, and POSIX `Pty` | `specterm/specterm.json` |
+| [`specwidgets`](specwidgets/) | Desktop GUI Gallery | Focused widget demo showcasing `base:scrap`, `base:stitch`, and `base:wardrobe` components | `specwidgets/specwidgets.json` |
 
 ## Building, Linting & Testing
 
@@ -28,7 +31,7 @@ bin/specbuild examples/helloworld/helloworld.json
 bin/specbuild examples/specedit/specedit.json --release
 ```
 
-Run all 14 example test suites with `specunit`:
+Run all example test suites with `specunit`:
 
 ```bash
 bin/specunit -t examples

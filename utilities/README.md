@@ -2,8 +2,14 @@
 
 All Spec developer tooling is written in pure Spec and built into `bin/`. The reusable backing APIs live under [`tooling/`](../tooling/README.md) (`base:tooling:*`), while each directory here provides a thin CLI or GUI frontend.
 
-## Building the Toolchain
+## Building & Installing the Toolchain
 
+One-step bootstrap and local install (recommended for standalone development):
+```bash
+./bootstrap.sh install
+```
+
+Or build individual utilities inside the repository:
 ```bash
 ./bootstrap.sh
 bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
@@ -42,9 +48,12 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
   bin/speclint -a -i compiler/src/base/compiler/driver/Driver.spec
   ```
 
-- **`specinit/`** — Project scaffolder creating a new Spec app/library with `specbuild.json`, `src/`, and starter `test/` `SpecUnitTest` suites.
+- **`specinit/`**: Project scaffolder and toolchain installer (`install`) creating CLI (`--app`), CIMV Suit GUI (`--gui` with app icon and `Panel`), or library (`--lib`) projects with `<name>.json`, `cli.json` boilerplate, `src/`, starter `tests/` `SpecUnitTest` suites, and optional `--agentic` reference docs/skills/hooks.
   ```bash
   bin/specinit my_app
+  bin/specinit --gui my_gui
+  bin/specinit --lib my_lib
+  bin/specinit install
   ```
 
 - **`speclsp/`** — Thin stdio CLI wrapper over `base:tooling:lsp` (`SpecLspServer` + `SpecLanguageService`) providing live diagnostics, hover, go-to-definition, and completions for IDEs (used by `support/jetbrains/`).
