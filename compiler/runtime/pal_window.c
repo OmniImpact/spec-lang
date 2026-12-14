@@ -4888,6 +4888,8 @@ static void* _spec_mac_objc_alloc_cls_pair = NULL;
 static void* _spec_mac_objc_reg_cls_pair = NULL;
 static void* _spec_mac_class_add_method = NULL;
 
+static void _spec_mac_push_ev(SpecMacWindow* w, int type, int a, int b, int c, int d);
+
 static unsigned long _spec_mac_drag_entered(id self, SEL _cmd, id sender) {
     (void)self; (void)_cmd; (void)sender;
     return 1UL; /* NSDragOperationCopy */
