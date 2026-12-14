@@ -5,10 +5,11 @@ Class is ProjectScaffolder{
 	replace [String] is namespace: ['base', 'tooling', 'init'];
 
 	merge [[String]] is using: [
-		['base', 'data', as Json()],
+		['base', 'data', [as Json(), ToolchainConfig]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
+		['base', 'sys', as Path()],
 		['base', 'sys', as Uri()],
 		['base', 'tooling', 'init', [ScaffoldCheck, ScaffoldResult]]
 	];
@@ -343,8 +344,78 @@ Class is ProjectScaffolder{
 		return chk;
 	}
 
+	local Function of Boolean is installAgenticDocs(String is targetPath, ScaffoldResult is res){
+		local String is agenticDir: ToolchainConfig:resolveAgenticDir();
+		if { agenticDir == '' && ToolchainConfig:isAgenticDir(dir: '.') } then { agenticDir: '.'; }
+		if { agenticDir == '' } then {
+			res:errorMessage: "Could not locate Spec agentic reference documents. Run 'specinit install' or set SPEC_HOME.";
+			return false;
+		}
+		local String is stdDir: ToolchainConfig:resolveStdlibDir(projectDir: targetPath);
+		if { stdDir == '' && ToolchainConfig:isStdlibDir(dir: 'stdlib/src') } then { stdDir: 'stdlib/src'; }
+
+		local String is docsDir: joinPath(baseDir: targetPath, relPath: 'docs');
+		local String is skillDir: joinPath(baseDir: targetPath, relPath: '.agents/skills/spec-arch-review');
+		if { !ensureDir(dirPath: docsDir) || !ensureDir(dirPath: skillDir) } then {
+			res:errorMessage: "Could not create agentic directories under '{{targetPath}}'";
+			return false;
+		}
+
+		local Array of String is rootDocs: Array([
+			'KNOWLEDGE-SPEC.md', 'KNOWLEDGE-SPECDEV.md',
+			'ARCHITECTURE-SPEC.md', 'SPEC-DEBUGGING.md'
+		]);
+		each rootDocs { (String is docName)
+			local String is srcDoc: Path:join(a: agenticDir, b: docName);
+			if { File:fileExists(path: srcDoc) } then {
+				local String is body: File:fileReadResult(path: srcDoc):unwrapOr(default: '');
+				if { !writeTracked(path: joinPath(baseDir: targetPath, relPath: docName), content: body, res: res) } then {
+					return false;
+				}
+			}
+		}
+
+		local String is styleSrc: Path:join(a: agenticDir, b: 'docs/STYLE_GUIDE.md');
+		if { File:fileExists(path: styleSrc) } then {
+			local String is styleBody: File:fileReadResult(path: styleSrc):unwrapOr(default: '');
+			if { !writeTracked(path: joinPath(baseDir: docsDir, relPath: 'STYLE_GUIDE.md'), content: styleBody, res: res) } then {
+				return false;
+			}
+		}
+
+		local String is skillSrc: Path:join(a: agenticDir, b: '.agents/skills/spec-arch-review/SKILL.md');
+		if { File:fileExists(path: skillSrc) } then {
+			local String is skillBody: File:fileReadResult(path: skillSrc):unwrapOr(default: '');
+			if { !writeTracked(path: joinPath(baseDir: skillDir, relPath: 'SKILL.md'), content: skillBody, res: res) } then {
+				return false;
+			}
+		}
+
+		local String is agentsSrc: Path:join(a: agenticDir, b: 'AGENTS.md');
+		local String is agentsRaw: File:fileReadResult(path: agentsSrc):unwrapOr(default: '');
+		if { agentsRaw != '' } then {
+			local String is agentsBody: agentsRaw:replaceAll(search: 'bin/speclint', replacement: 'speclint');
+			agentsBody: agentsBody:replaceAll(search: 'bin/specunit', replacement: 'specunit');
+			agentsBody: agentsBody:replaceAll(search: 'bin/specdbg', replacement: 'specdbg');
+			if { stdDir != '' } then {
+				local String is stdSection: "# AGENTS.md\n\n## Standard Library Location\n- Read Spec standard library sources (`base:*`) from: `{{stdDir}}`\n";
+				agentsBody: agentsBody:replaceAll(search: "# AGENTS.md\n", replacement: stdSection);
+			}
+			if { !writeTracked(path: joinPath(baseDir: targetPath, relPath: 'AGENTS.md'), content: agentsBody, res: res) } then {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	## Scaffolds a new Spec application, GUI app, or library at [targetPath] and returns a [ScaffoldResult].
-	Function of ScaffoldResult is scaffold(String is targetPath, Boolean is isLib: false, Boolean is isGui: false, Boolean is force: false){
+	Function of ScaffoldResult is scaffold(
+		String is targetPath,
+		Boolean is isLib: false,
+		Boolean is isGui: false,
+		Boolean is isAgentic: false,
+		Boolean is force: false
+	){
 		local ScaffoldResult is res: ();
 		res:targetPath: targetPath;
 		res:modeLabel: if({ isLib }, { 'library' }, { if({ isGui }, { 'GUI application' }, { 'application' }) });
@@ -430,6 +501,10 @@ Class is ProjectScaffolder{
 			}
 			local String is appTestStr: buildAppTestSpec(projectName: projectName, pkgName: pkgName);
 			if { !writeTracked(path: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'), content: appTestStr, res: res) } then { return res; }
+		}
+
+		if { isAgentic } then {
+			if { !installAgenticDocs(targetPath: targetPath, res: res) } then { return res; }
 		}
 
 		res:ok: true;

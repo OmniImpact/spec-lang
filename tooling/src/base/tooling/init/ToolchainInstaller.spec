@@ -136,6 +136,7 @@ Class is ToolchainInstaller{
 		local String is unitDst: Path:join(a: shareDir, b: 'specunit/src');
 		local String is compDst: Path:join(a: shareDir, b: 'compiler/src');
 		local String is toolDst: Path:join(a: shareDir, b: 'tooling/src');
+		local String is agenticDst: Path:join(a: shareDir, b: 'agentic');
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'stdlib/src'), dstDir: stdDst) } then {
 			res:errorMessage: "Failed to copy stdlib/src to '{{stdDst}}'.";
 			return res;
@@ -153,8 +154,36 @@ Class is ToolchainInstaller{
 			return res;
 		}
 
+		if { ToolchainConfig:isAgenticDir(dir: repoRoot) } then {
+			local String is agenticDocsDir: Path:join(a: agenticDst, b: 'docs');
+			local String is agenticSkillDir: Path:join(a: agenticDst, b: '.agents/skills/spec-arch-review');
+			Dir:makeDirAll(path: agenticDocsDir);
+			Dir:makeDirAll(path: agenticSkillDir);
+			local Array of String is rootDocs: Array([
+				'AGENTS.md', 'KNOWLEDGE-SPEC.md', 'KNOWLEDGE-SPECDEV.md',
+				'ARCHITECTURE-SPEC.md', 'SPEC-DEBUGGING.md'
+			]);
+			each rootDocs { (String is docName)
+				local String is srcDoc: Path:join(a: repoRoot, b: docName);
+				if { File:fileExists(path: srcDoc) } then {
+					copyFile(src: srcDoc, dst: Path:join(a: agenticDst, b: docName));
+				}
+			}
+			local String is styleSrc: Path:join(a: repoRoot, b: 'docs/STYLE_GUIDE.md');
+			if { File:fileExists(path: styleSrc) } then {
+				copyFile(src: styleSrc, dst: Path:join(a: agenticDocsDir, b: 'STYLE_GUIDE.md'));
+			}
+			local String is skillSrc: Path:join(a: repoRoot, b: '.agents/skills/spec-arch-review/SKILL.md');
+			if { File:fileExists(path: skillSrc) } then {
+				copyFile(src: skillSrc, dst: Path:join(a: agenticSkillDir, b: 'SKILL.md'));
+			}
+		}
+
 		if { writeConfig } then {
-			ToolchainConfig(binDir: binDir, stdlibDir: stdDst, specunitDir: unitDst, compilerDir: compDst, toolingDir: toolDst):save();
+			ToolchainConfig(
+				binDir: binDir, stdlibDir: stdDst, specunitDir: unitDst,
+				compilerDir: compDst, toolingDir: toolDst, agenticDir: agenticDst
+			):save();
 		}
 
 		res:ok: true;

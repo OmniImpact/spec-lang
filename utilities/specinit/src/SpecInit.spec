@@ -32,6 +32,7 @@ Class is SpecInit{
 		local String is targetPath: pos:get(index: 0, default: '');
 		local Boolean is isLib: cli:getBool(name: 'lib');
 		local Boolean is isGui: cli:getBool(name: 'gui');
+		local Boolean is isAgentic: cli:getBool(name: 'agentic');
 		local Boolean is force: cli:getBool(name: 'force');
 		local Boolean is yes: cli:getBool(name: 'yes');
 
@@ -100,7 +101,9 @@ Class is SpecInit{
 			}
 		}
 
-		local ScaffoldResult is res: scaffolder:scaffold(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
+		local ScaffoldResult is res: scaffolder:scaffold(
+			targetPath: targetPath, isLib: isLib, isGui: isGui, isAgentic: isAgentic, force: force
+		);
 		if { !res:ok } then {
 			Stderr:line(text: "Error: {{res:errorMessage}}");
 			Process:exit(status: 1);

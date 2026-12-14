@@ -18,6 +18,7 @@ Class is ToolchainConfig{
 	String is specunitDir: '';
 	String is compilerDir: '';
 	String is toolingDir: '';
+	String is agenticDir: '';
 
 	## Returns the path to the installed `toolchain.json` config file.
 	held Function of String is configPath(){
@@ -42,6 +43,11 @@ Class is ToolchainConfig{
 	## Returns `true` when [dir] contains the `base:tooling` sources.
 	held Function of Boolean is isToolingDir(String is dir){
 		return dir != '' && File:fileExists(path: "{{dir}}/base/tooling/unit/SpecUnitProtocol.spec");
+	}
+
+	## Returns `true` when [dir] contains the Spec agentic reference documents (`AGENTS.md`, `KNOWLEDGE-SPEC.md`).
+	held Function of Boolean is isAgenticDir(String is dir){
+		return dir != '' && File:fileExists(path: "{{dir}}/AGENTS.md") && File:fileExists(path: "{{dir}}/KNOWLEDGE-SPEC.md");
 	}
 
 	## Returns `true` when [sourceDirs] already includes a `stdlib/src` directory.
@@ -71,6 +77,7 @@ Class is ToolchainConfig{
 		cfg:specunitDir: raw:getString(key: 'specunitDir');
 		cfg:compilerDir: raw:getString(key: 'compilerDir');
 		cfg:toolingDir: raw:getString(key: 'toolingDir');
+		cfg:agenticDir: raw:getString(key: 'agenticDir');
 
 		local String is specHome: Process:getEnv(key: 'SPEC_HOME', default: ''):trim();
 		if { specHome != '' } then {
@@ -91,6 +98,13 @@ Class is ToolchainConfig{
 			local String is envTool: Path:join(a: specHome, b: 'tooling/src');
 			if { ToolchainConfig:isToolingDir(dir: envTool) } then { cfg:toolingDir: envTool; }
 
+			local String is envAgentic: Path:join(a: specHome, b: 'agentic');
+			if { ToolchainConfig:isAgenticDir(dir: envAgentic) } then {
+				cfg:agenticDir: envAgentic;
+			} else if { ToolchainConfig:isAgenticDir(dir: specHome) } then {
+				cfg:agenticDir: specHome;
+			}
+
 			local String is envBin: Path:join(a: specHome, b: 'bin');
 			if { Dir:isDir(path: envBin) } then { cfg:binDir: envBin; }
 		}
@@ -105,6 +119,7 @@ Class is ToolchainConfig{
 		obj['specunitDir']: specunitDir;
 		obj['compilerDir']: compilerDir;
 		obj['toolingDir']: toolingDir;
+		obj['agenticDir']: agenticDir;
 		AppConfig(appName: 'spec', fileName: 'toolchain.json'):saveMap(obj: obj);
 	}
 
@@ -213,6 +228,13 @@ Class is ToolchainConfig{
 		if { found != '' } then { return found; }
 		local ToolchainConfig is cfg: ToolchainConfig:load();
 		if { ToolchainConfig:isToolingDir(dir: cfg:toolingDir) } then { return cfg:toolingDir; }
+		return '';
+	}
+
+	## Resolves the agentic reference documents directory (`SPEC_HOME` -> `toolchain.json`).
+	held Function of String is resolveAgenticDir(){
+		local ToolchainConfig is cfg: ToolchainConfig:load();
+		if { ToolchainConfig:isAgenticDir(dir: cfg:agenticDir) } then { return cfg:agenticDir; }
 		return '';
 	}
 }

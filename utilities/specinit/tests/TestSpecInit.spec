@@ -139,5 +139,23 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/stdlib/src/base/core/Any.spec"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/specunit/src/SpecUnitTest.spec"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/compiler/src/base/compiler/driver/Driver.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/agentic/AGENTS.md"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/agentic/KNOWLEDGE-SPEC.md"));
+
+		# --agentic (opt-in) includes AGENTS.md (with stdlib path), knowledge/architecture docs, and skill
+		Assert:isFalse(fileExists(path: "{{appDir}}/AGENTS.md"));
+		local String is agenticDir: "{{tmpDir}}/specinit_agentic_{{pid}}";
+		local Int is agCode: Process:execute(command: si, args: Array([agenticDir, '--agentic', '--yes']));
+		Assert:areEqualInt(0, agCode);
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/AGENTS.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/KNOWLEDGE-SPEC.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/KNOWLEDGE-SPECDEV.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/ARCHITECTURE-SPEC.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/SPEC-DEBUGGING.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/docs/STYLE_GUIDE.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/.agents/skills/spec-arch-review/SKILL.md"));
+		local String is agContent: fileReadResult(path: "{{agenticDir}}/AGENTS.md"):unwrapOr(default: '');
+		Assert:isTrue(agContent:contains(needle: 'Standard Library Location'));
+		Assert:isTrue(agContent:contains(needle: 'stdlib/src'));
 	}
 }
