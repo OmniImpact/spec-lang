@@ -6,14 +6,23 @@ Class is RuntimePrelude{
 	replace [String] is namespace: ['base', 'compiler', 'pal'];
 
 	merge [[String]] is using: [
+		['base', 'data', ToolchainConfig],
 		['base', 'struct', Array],
 		['base', 'sys', as File()],
-		['base', 'sys', as Dir()]
+		['base', 'sys', as Dir()],
+		['base', 'sys', as Path()]
 	];
 
 	local Function of String is resolveRuntimeDir(){
 		if { fileExists(path: 'compiler/runtime/pal_headers.h') } then {
 			return 'compiler/runtime';
+		}
+		local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '');
+		if { compDir != '' } then {
+			local String is tcRt: Path:join(a: Path:dirname(path: compDir), b: 'runtime');
+			if { fileExists(path: "{{tcRt}}/pal_headers.h") } then {
+				return tcRt;
+			}
 		}
 		local String is exeDir: Dir:exeDir();
 		if { exeDir != '' } then {

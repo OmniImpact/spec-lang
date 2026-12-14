@@ -454,8 +454,13 @@ Class is Driver{
 	local Function of Cli is parseDriverCli(Map of String is args){
 		local Cli is cli: ();
 		if { cli:options:length() <= 1 } then {
-			local String is cliFb: "{{Dir:exeDir()}}/../compiler/src/base/compiler/driver/cli.json";
-			if { !fileExists(path: cliFb) } then { cliFb: 'compiler/src/base/compiler/driver/cli.json'; }
+			local String is cliFb: '';
+			local String is compDir: ToolchainConfig:resolveCompilerDir(projectDir: '');
+			if { compDir != '' } then {
+				local String is tcCli: "{{compDir}}/base/compiler/driver/cli.json";
+				if { fileExists(path: tcCli) } then { cliFb: tcCli; }
+			}
+			if { cliFb == '' } then { cliFb: 'compiler/src/base/compiler/driver/cli.json'; }
 			if { fileExists(path: cliFb) } then { cli:loadSchema(jsonText: fileRead(path: cliFb, default: '')); }
 		}
 		cli:parseOrExitMap(args: args, failStatus: 2);

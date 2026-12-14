@@ -81,9 +81,13 @@ Class is BuildPaths{
 		local String is found: '';
 		local Int is count: 0;
 		Dir:dirList(path: dir):each(action: local Function(String is entry){
-			if { entry:endsWith(suffix: '.json') && !entry:startsWith(prefix: '.') } then {
-				found: if({ dir == '.' }, { entry }, { "{{dir}}/{{entry}}" });
-				count: count + 1;
+			if { entry:endsWith(suffix: '.json') && !entry:startsWith(prefix: '.') && entry != 'cli.json' } then {
+				local String is cand: if({ dir == '.' }, { entry }, { "{{dir}}/{{entry}}" });
+				local String is raw: File:fileReadResult(path: cand):unwrapOr(default: '');
+				if { raw:contains(needle: '"source"') } then {
+					found: cand;
+					count: count + 1;
+				}
 			}
 		});
 		if { count == 1 } then { return found; }

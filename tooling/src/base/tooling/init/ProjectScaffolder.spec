@@ -10,6 +10,7 @@ Class is ProjectScaffolder{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Path()],
+		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
 		['base', 'tooling', 'init', [ScaffoldCheck, ScaffoldResult]]
 	];
@@ -80,19 +81,48 @@ Class is ProjectScaffolder{
 		return false;
 	}
 
-	local Function of String is buildManifest(String is projectName, String is entrySource, String is outputBin, Array of String is sourceDirs){
+	local Function of String is buildManifest(
+		String is projectName,
+		String is entrySource,
+		String is outputBin,
+		Array of String is sourceDirs,
+		Boolean is includeIcon: false
+	){
 		local Map of Any is manifest: [:];
 		manifest['name']: projectName;
 		manifest['version']: '0.1.0';
 		manifest['source']: entrySource;
 		manifest['sourceDirs']: sourceDirs;
 		manifest['output']: outputBin;
+		if { includeIcon } then {
+			manifest['icon']: 'resources/icons/app-icon.svg';
+			local Map of Any is bundleEntry: [:];
+			bundleEntry['src']: 'resources';
+			bundleEntry['dest']: 'resources';
+			manifest['bundled']: Array([bundleEntry]);
+		}
 
 		local Map of Any is tests: [:];
 		tests['dirs']: Array(['tests']);
 		tests['runner']: 'specunit';
 		manifest['tests']: tests;
 		return "{{Json:format(value: manifest)}}\n";
+	}
+
+	local Function of String is buildCliJson(String is projectName, Boolean is includeNameOpt){
+		local String is s: "{\n  \"name\": \"{{projectName}}\",\n  \"version\": \"0.1.0\",\n";
+		s: "{{s}}  \"usage\": \"{{projectName}} [options]\",\n";
+		s: "{{s}}  \"options\": [\n";
+		if { includeNameOpt } then {
+			s: "{{s}}    {\n      \"short\": \"n\",\n      \"long\": \"name\",\n      \"type\": \"string\",\n      \"default\": \"World\",\n      \"arg\": \"name\",\n      \"description\": \"Name to greet\"\n    },\n";
+		}
+		s: "{{s}}    {\n      \"short\": \"h\",\n      \"long\": \"help\",\n      \"type\": \"bool\",\n      \"description\": \"Show this help message\"\n    }\n";
+		s: "{{s}}  ]\n}\n";
+		return s;
+	}
+
+	local Function of String is buildAppIconSvg(){
+		return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 64 64\" width=\"64\" height=\"64\">\n  <rect x=\"4\" y=\"4\" width=\"56\" height=\"56\" rx=\"14\" fill=\"#2563eb\"/>\n  <path d=\"M22 22h20v8H30v4h12v12H22v-8h12v-4H22z\" fill=\"#ffffff\"/>\n</svg>\n";
 	}
 
 	local Function of String is buildGitignore(){
@@ -104,11 +134,14 @@ Class is ProjectScaffolder{
 		s: "{{s}}Class is Main{\n";
 		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}'];\n\n";
 		s: "{{s}}\treplace [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'cli', Cli],\n";
 		s: "{{s}}\t\t['base', 'sys', as Output()],\n";
 		s: "{{s}}\t\t['base', 'struct', Map]\n";
 		s: "{{s}}\t];\n\n";
 		s: "{{s}}\treplace Function is init(Map of String is args){\n";
-		s: "{{s}}\t\tOutput:line(text: \"Hello from {{projectName}}!\");\n";
+		s: "{{s}}\t\tlocal Cli is cli: Cli():parseOrExit();\n";
+		s: "{{s}}\t\tlocal String is name: cli:getString(name: 'name');\n";
+		s: "{{s}}\t\tOutput:line(text: \"Hello, \" . name . \" from {{projectName}}!\");\n";
 		s: "{{s}}\t}\n";
 		s: "{{s}}}\n";
 		return s;
@@ -193,7 +226,7 @@ Class is ProjectScaffolder{
 		s: "{{s}}\tmerge [[String]] is using: [\n";
 		s: "{{s}}\t\t['base', 'struct', Array],\n";
 		s: "{{s}}\t\t['base', 'suit', 'layout', [Center, Column, Node]],\n";
-		s: "{{s}}\t\t['base', 'stitch', [Button, Label, SuitView]],\n";
+		s: "{{s}}\t\t['base', 'stitch', [Button, Label, Panel, SuitView]],\n";
 		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n";
 		s: "{{s}}\t];\n\n";
 		s: "{{s}}\tIAppCoordinator is coord;\n\n";
@@ -202,13 +235,15 @@ Class is ProjectScaffolder{
 		s: "{{s}}\t\t:coord: coord;\n";
 		s: "{{s}}\t}\n\n";
 		s: "{{s}}\treplace Function of Node is onCreate(){\n";
-		s: "{{s}}\t\treturn Center(\n";
-		s: "{{s}}\t\t\tchild: Column(\n";
-		s: "{{s}}\t\t\t\tgapPt: 12.0,\n";
-		s: "{{s}}\t\t\t\tchildren: Array([\n";
-		s: "{{s}}\t\t\t\t\tLabel(text: coord:statusText()) as Node,\n";
-		s: "{{s}}\t\t\t\t\tButton(label: 'Click Me', onClick: coord:onAction) as Node\n";
-		s: "{{s}}\t\t\t\t])\n";
+		s: "{{s}}\t\treturn Panel(\n";
+		s: "{{s}}\t\t\tchild: Center(\n";
+		s: "{{s}}\t\t\t\tchild: Column(\n";
+		s: "{{s}}\t\t\t\t\tgapPt: 12.0,\n";
+		s: "{{s}}\t\t\t\t\tchildren: Array([\n";
+		s: "{{s}}\t\t\t\t\t\tLabel(text: coord:statusText()) as Node,\n";
+		s: "{{s}}\t\t\t\t\t\tButton(label: 'Click Me', onClick: coord:onAction) as Node\n";
+		s: "{{s}}\t\t\t\t\t])\n";
+		s: "{{s}}\t\t\t\t)\n";
 		s: "{{s}}\t\t\t)\n";
 		s: "{{s}}\t\t);\n";
 		s: "{{s}}\t}\n";
@@ -223,13 +258,17 @@ Class is ProjectScaffolder{
 		s: "{{s}}Class is Main{\n";
 		s: "{{s}}\treplace [String] is namespace: ['{{pkgName}}'];\n\n";
 		s: "{{s}}\treplace [[String]] is using: [\n";
+		s: "{{s}}\t\t['base', 'cli', Cli],\n";
 		s: "{{s}}\t\t['base', 'struct', Map],\n";
+		s: "{{s}}\t\t['base', 'sys', Bundle],\n";
 		s: "{{s}}\t\t['base', 'suit', SuitApp],\n";
 		s: "{{s}}\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n";
 		s: "{{s}}\t\t['{{pkgName}}', 'view', AppView]\n";
 		s: "{{s}}\t];\n\n";
 		s: "{{s}}\treplace Function is init(Map of String is args){\n";
-		s: "{{s}}\t\tlocal SuitApp is app: (width: 720, height: 480, title: '{{projectName}}', centerOnOpen: true);\n";
+		s: "{{s}}\t\tCli():parseOrExit();\n";
+		s: "{{s}}\t\tlocal String is iconSvg: Bundle():readText(path: 'resources/icons/app-icon.svg', default: '');\n";
+		s: "{{s}}\t\tlocal SuitApp is app: (width: 720, height: 480, title: '{{projectName}}', iconSvg: iconSvg, centerOnOpen: true);\n";
 		s: "{{s}}\t\tlocal AppCoordinator is coord: ();\n";
 		s: "{{s}}\t\tapp:setRootView(view: AppView(coord: coord));\n";
 		s: "{{s}}\t\tapp:run();\n";
@@ -375,10 +414,10 @@ Class is ProjectScaffolder{
 			}
 		}
 
-		local String is styleSrc: Path:join(a: agenticDir, b: 'docs/STYLE_GUIDE.md');
+		local String is styleSrc: Path:join(a: agenticDir, b: 'docs/STYLE-GUIDE.md');
 		if { File:fileExists(path: styleSrc) } then {
 			local String is styleBody: File:fileReadResult(path: styleSrc):unwrapOr(default: '');
-			if { !writeTracked(path: joinPath(baseDir: docsDir, relPath: 'STYLE_GUIDE.md'), content: styleBody, res: res) } then {
+			if { !writeTracked(path: joinPath(baseDir: docsDir, relPath: 'STYLE-GUIDE.md'), content: styleBody, res: res) } then {
 				return false;
 			}
 		}
@@ -389,6 +428,32 @@ Class is ProjectScaffolder{
 			if { !writeTracked(path: joinPath(baseDir: skillDir, relPath: 'SKILL.md'), content: skillBody, res: res) } then {
 				return false;
 			}
+		}
+
+		local String is hooksDir: joinPath(baseDir: targetPath, relPath: '.agents/hooks');
+		if { !ensureDir(dirPath: hooksDir) } then {
+			res:errorMessage: "Could not create agentic hooks directory under '{{targetPath}}'";
+			return false;
+		}
+		local String is hooksJsonSrc: Path:join(a: agenticDir, b: '.agents/hooks.json');
+		if { File:fileExists(path: hooksJsonSrc) } then {
+			local String is hjRaw: File:fileReadResult(path: hooksJsonSrc):unwrapOr(default: '');
+			local String is hjBody: hjRaw:replaceAll(
+				search: 'if [ -x ../bin/spechook ]; then exec ../bin/spechook;',
+				replacement: 'if command -v spechook >/dev/null 2>&1; then exec spechook;'
+			);
+			if { !writeTracked(path: joinPath(baseDir: targetPath, relPath: '.agents/hooks.json'), content: hjBody, res: res) } then {
+				return false;
+			}
+		}
+		local String is nudgeSrc: Path:join(a: agenticDir, b: '.agents/hooks/spec_review_nudge.sh');
+		if { File:fileExists(path: nudgeSrc) } then {
+			local String is nudgeBody: File:fileReadResult(path: nudgeSrc):unwrapOr(default: '');
+			local String is nudgeDst: joinPath(baseDir: hooksDir, relPath: 'spec_review_nudge.sh');
+			if { !writeTracked(path: nudgeDst, content: nudgeBody, res: res) } then {
+				return false;
+			}
+			Process:execute(command: 'chmod', args: Array(['+x', nudgeDst]));
 		}
 
 		local String is agentsSrc: Path:join(a: agenticDir, b: 'AGENTS.md');
@@ -432,7 +497,8 @@ Class is ProjectScaffolder{
 		local String is pkgName: sanitizeIdent(raw: projectName, isPascal: false);
 		local String is pascalName: sanitizeIdent(raw: projectName, isPascal: true);
 
-		local String is manifestPath: joinPath(baseDir: targetPath, relPath: "{{projectName}}.json");
+		local String is manifestName: if({ projectName == 'cli' }, { 'specbuild.json' }, { "{{projectName}}.json" });
+		local String is manifestPath: joinPath(baseDir: targetPath, relPath: manifestName);
 		res:manifestPath: manifestPath;
 
 		local String is srcDir: joinPath(baseDir: targetPath, relPath: 'src');
@@ -466,7 +532,8 @@ Class is ProjectScaffolder{
 			local String is ifaceDir: joinPath(baseDir: srcDir, relPath: 'coordinator/interfaces');
 			local String is coordDir: joinPath(baseDir: srcDir, relPath: 'coordinator');
 			local String is viewDir: joinPath(baseDir: srcDir, relPath: 'view');
-			if { !ensureDir(dirPath: ifaceDir) || !ensureDir(dirPath: coordDir) || !ensureDir(dirPath: viewDir) } then {
+			local String is iconsDir: joinPath(baseDir: targetPath, relPath: 'resources/icons');
+			if { !ensureDir(dirPath: ifaceDir) || !ensureDir(dirPath: coordDir) || !ensureDir(dirPath: viewDir) || !ensureDir(dirPath: iconsDir) } then {
 				res:errorMessage: "Could not create GUI project directories under '{{targetPath}}'";
 				return res;
 			}
@@ -474,9 +541,14 @@ Class is ProjectScaffolder{
 				projectName: projectName,
 				entrySource: 'src/Main.spec',
 				outputBin: "bin/{{pkgName}}",
-				sourceDirs: Array(['src'])
+				sourceDirs: Array(['src']),
+				includeIcon: true
 			);
 			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
+			local String is cliPath: joinPath(baseDir: targetPath, relPath: 'cli.json');
+			if { !writeTracked(path: cliPath, content: buildCliJson(projectName: projectName, includeNameOpt: false), res: res) } then { return res; }
+			local String is iconPath: joinPath(baseDir: iconsDir, relPath: 'app-icon.svg');
+			if { !writeTracked(path: iconPath, content: buildAppIconSvg(), res: res) } then { return res; }
 			local String is ifacePath: joinPath(baseDir: ifaceDir, relPath: 'IAppCoordinator.spec');
 			local String is coordPath: joinPath(baseDir: coordDir, relPath: 'AppCoordinator.spec');
 			local String is viewPath: joinPath(baseDir: viewDir, relPath: 'AppView.spec');
@@ -495,6 +567,8 @@ Class is ProjectScaffolder{
 				sourceDirs: Array(['src'])
 			);
 			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
+			local String is cliPath: joinPath(baseDir: targetPath, relPath: 'cli.json');
+			if { !writeTracked(path: cliPath, content: buildCliJson(projectName: projectName, includeNameOpt: true), res: res) } then { return res; }
 			local String is mainStr: buildMainSpec(projectName: projectName, pkgName: pkgName);
 			if { !writeTracked(path: joinPath(baseDir: srcDir, relPath: 'Main.spec'), content: mainStr, res: res) } then {
 				return res;

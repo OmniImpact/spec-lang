@@ -74,6 +74,42 @@ Class is ToolchainInstaller{
 		return Process:execute(command: specbuildBin, args: Array([manifestPath])) == 0;
 	}
 
+	local Function is installAgenticShare(String is repoRoot, String is agenticDst){
+		if { !ToolchainConfig:isAgenticDir(dir: repoRoot) } then { return; }
+		local String is agenticDocsDir: Path:join(a: agenticDst, b: 'docs');
+		local String is agenticSkillDir: Path:join(a: agenticDst, b: '.agents/skills/spec-arch-review');
+		local String is agenticHooksDir: Path:join(a: agenticDst, b: '.agents/hooks');
+		Dir:makeDirAll(path: agenticDocsDir);
+		Dir:makeDirAll(path: agenticSkillDir);
+		Dir:makeDirAll(path: agenticHooksDir);
+		local Array of String is rootDocs: Array([
+			'AGENTS.md', 'KNOWLEDGE-SPEC.md', 'KNOWLEDGE-SPECDEV.md',
+			'ARCHITECTURE-SPEC.md', 'SPEC-DEBUGGING.md'
+		]);
+		each rootDocs { (String is docName)
+			local String is srcDoc: Path:join(a: repoRoot, b: docName);
+			if { File:fileExists(path: srcDoc) } then {
+				copyFile(src: srcDoc, dst: Path:join(a: agenticDst, b: docName));
+			}
+		}
+		local String is styleSrc: Path:join(a: repoRoot, b: 'docs/STYLE-GUIDE.md');
+		if { File:fileExists(path: styleSrc) } then {
+			copyFile(src: styleSrc, dst: Path:join(a: agenticDocsDir, b: 'STYLE-GUIDE.md'));
+		}
+		local String is skillSrc: Path:join(a: repoRoot, b: '.agents/skills/spec-arch-review/SKILL.md');
+		if { File:fileExists(path: skillSrc) } then {
+			copyFile(src: skillSrc, dst: Path:join(a: agenticSkillDir, b: 'SKILL.md'));
+		}
+		local String is hooksJsonSrc: Path:join(a: repoRoot, b: '.agents/hooks.json');
+		if { File:fileExists(path: hooksJsonSrc) } then {
+			copyFile(src: hooksJsonSrc, dst: Path:join(a: agenticDst, b: '.agents/hooks.json'));
+		}
+		local String is nudgeSrc: Path:join(a: repoRoot, b: '.agents/hooks/spec_review_nudge.sh');
+		if { File:fileExists(path: nudgeSrc) } then {
+			copyFile(src: nudgeSrc, dst: Path:join(a: agenticHooksDir, b: 'spec_review_nudge.sh'));
+		}
+	}
+
 	## Installs the Spec toolchain from [repoRoot] into [prefix] (or `~/.local` when empty).
 	Function of InstallResult is install(String is repoRoot: '.', String is prefix: '', Boolean is writeConfig: true){
 		local InstallResult is res: ();
@@ -135,6 +171,7 @@ Class is ToolchainInstaller{
 		local String is stdDst: Path:join(a: shareDir, b: 'stdlib/src');
 		local String is unitDst: Path:join(a: shareDir, b: 'specunit/src');
 		local String is compDst: Path:join(a: shareDir, b: 'compiler/src');
+		local String is rtDst: Path:join(a: shareDir, b: 'compiler/runtime');
 		local String is toolDst: Path:join(a: shareDir, b: 'tooling/src');
 		local String is agenticDst: Path:join(a: shareDir, b: 'agentic');
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'stdlib/src'), dstDir: stdDst) } then {
@@ -149,35 +186,16 @@ Class is ToolchainInstaller{
 			res:errorMessage: "Failed to copy compiler/src to '{{compDst}}'.";
 			return res;
 		}
+		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'compiler/runtime'), dstDir: rtDst) } then {
+			res:errorMessage: "Failed to copy compiler/runtime to '{{rtDst}}'.";
+			return res;
+		}
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'tooling/src'), dstDir: toolDst) } then {
 			res:errorMessage: "Failed to copy tooling/src to '{{toolDst}}'.";
 			return res;
 		}
 
-		if { ToolchainConfig:isAgenticDir(dir: repoRoot) } then {
-			local String is agenticDocsDir: Path:join(a: agenticDst, b: 'docs');
-			local String is agenticSkillDir: Path:join(a: agenticDst, b: '.agents/skills/spec-arch-review');
-			Dir:makeDirAll(path: agenticDocsDir);
-			Dir:makeDirAll(path: agenticSkillDir);
-			local Array of String is rootDocs: Array([
-				'AGENTS.md', 'KNOWLEDGE-SPEC.md', 'KNOWLEDGE-SPECDEV.md',
-				'ARCHITECTURE-SPEC.md', 'SPEC-DEBUGGING.md'
-			]);
-			each rootDocs { (String is docName)
-				local String is srcDoc: Path:join(a: repoRoot, b: docName);
-				if { File:fileExists(path: srcDoc) } then {
-					copyFile(src: srcDoc, dst: Path:join(a: agenticDst, b: docName));
-				}
-			}
-			local String is styleSrc: Path:join(a: repoRoot, b: 'docs/STYLE_GUIDE.md');
-			if { File:fileExists(path: styleSrc) } then {
-				copyFile(src: styleSrc, dst: Path:join(a: agenticDocsDir, b: 'STYLE_GUIDE.md'));
-			}
-			local String is skillSrc: Path:join(a: repoRoot, b: '.agents/skills/spec-arch-review/SKILL.md');
-			if { File:fileExists(path: skillSrc) } then {
-				copyFile(src: skillSrc, dst: Path:join(a: agenticSkillDir, b: 'SKILL.md'));
-			}
-		}
+		installAgenticShare(repoRoot: repoRoot, agenticDst: agenticDst);
 
 		if { writeConfig } then {
 			ToolchainConfig(

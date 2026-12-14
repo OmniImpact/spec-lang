@@ -4,7 +4,7 @@ This document defines Spec's official architecture standards for:
 - **Applications** (Sections 1–6): **CIMV (Coordinator–Interface–Model–View)** for desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`), CLI tools (`base:cli`, `base:cli:cleo`), and network services/daemons (`base:net`, LSP, RPC).
 - **Libraries & Utilities** (Sections 7–9): **Pure Utilities & Data Libraries**, **Resource, I/O & Concurrency Libraries**, and **UI & Output Toolkits**.
 
-For language-level API conventions (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, naming, formatting, and SpecDoc), see [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md).
+For language-level API conventions (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, naming, formatting, and SpecDoc), see [docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md).
 
 CIMV enforces two non-negotiable rules tailored to Spec's language model:
 1. **Interface hoisting over field hoisting**: Views never depend on concrete Coordinators and never take dozens of loose field/callback parameters. Views take cohesive **Interfaces** that group related reactive `Emitter`s and intent methods.
@@ -206,7 +206,7 @@ Toolkits are designed so application Views can compose them declaratively with z
 - **ARC-safe subscription ownership**: Track every reactive subscription in an instance-owned `SignalBag` and clear it in `dispose()`. Avoid retain cycles between parent/child handles and callbacks; callbacks flow *up* to Coordinators/Interfaces, never storing View references in Coordinators or Models.
 - **Thread-safe UI boundary**: Toolkits with background render loops (`Cleo`) guard per-surface state with an instance mutex (`CleoSurfaceState`). Application background workers push events into `>>T<<` queues that the UI/coordinator thread drains into `base:signal` `Emitter`s — never mutating UI state directly from worker threads.
 
-> For API-level conventions shared across all library types (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, shallow dependencies, and SpecDoc), see [docs/STYLE_GUIDE.md](docs/STYLE_GUIDE.md#architecture--api-design).
+> For API-level conventions shared across all library types (`Interface` vs. `Partial` vs. concrete inheritance, `Enum`s, shallow dependencies, and SpecDoc), see [docs/STYLE-GUIDE.md](docs/STYLE-GUIDE.md#architecture--api-design).
 
 ---
 

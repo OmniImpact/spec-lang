@@ -84,6 +84,7 @@ Class of SpecUnitTest is TestSpecInit{
 		Assert:areEqualInt(0, appCode);
 		Assert:isTrue(fileExists(path: "{{appDir}}/specinit_app_{{pid}}.json"));
 		Assert:isTrue(fileExists(path: appDir . '/.gitignore'));
+		Assert:isTrue(fileExists(path: appDir . '/cli.json'));
 		Assert:isTrue(fileExists(path: appDir . '/src/Main.spec'));
 		Assert:isTrue(fileExists(path: appDir . '/tests/MainTest.spec'));
 
@@ -107,16 +108,23 @@ Class of SpecUnitTest is TestSpecInit{
 		local Int is guiCode: Process:execute(command: si, args: Array([guiDir, '--gui', '--force']));
 		Assert:areEqualInt(0, guiCode);
 		Assert:isTrue(fileExists(path: "{{guiDir}}/specinit_gui_{{pid}}.json"));
+		Assert:isTrue(fileExists(path: guiDir . '/cli.json'));
+		Assert:isTrue(fileExists(path: guiDir . '/resources/icons/app-icon.svg'));
 		Assert:isTrue(fileExists(path: guiDir . '/src/Main.spec'));
 		Assert:isTrue(fileExists(path: guiDir . '/src/coordinator/interfaces/IAppCoordinator.spec'));
 		Assert:isTrue(fileExists(path: guiDir . '/src/coordinator/AppCoordinator.spec'));
 		Assert:isTrue(fileExists(path: guiDir . '/src/view/AppView.spec'));
+		local String is guiViewRaw: fileReadResult(path: guiDir . '/src/view/AppView.spec'):unwrapOr(default: '');
+		Assert:isTrue(guiViewRaw:contains(needle: 'Panel('));
 		Assert:isTrue(fileExists(path: guiDir . '/tests/MainTest.spec'));
 		local String is guiTestRaw: fileReadResult(path: guiDir . '/tests/MainTest.spec'):unwrapOr(default: '');
 		Assert:isTrue(guiTestRaw:contains(needle: 'TestScope:SURFACE'));
 
 		# Non-empty directory with non-conflicting files should succeed with --yes and preserve existing .gitignore
 		local String is nonEmptyDir: tmpDir . '/specinit_nonempty_' . pid;
+		File:fileRemove(path: "{{nonEmptyDir}}/specinit_nonempty_{{pid}}.json");
+		File:fileRemove(path: "{{nonEmptyDir}}/src/Main.spec");
+		File:fileRemove(path: "{{nonEmptyDir}}/tests/MainTest.spec");
 		Dir:makeDirAll(path: nonEmptyDir);
 		File:fileWrite(path: nonEmptyDir . '/README.md', content: "# Existing Readme\n");
 		File:fileWrite(path: nonEmptyDir . '/.gitignore', content: "# custom ignore\n");
@@ -145,15 +153,17 @@ Class of SpecUnitTest is TestSpecInit{
 		# --agentic (opt-in) includes AGENTS.md (with stdlib path), knowledge/architecture docs, and skill
 		Assert:isFalse(fileExists(path: "{{appDir}}/AGENTS.md"));
 		local String is agenticDir: "{{tmpDir}}/specinit_agentic_{{pid}}";
-		local Int is agCode: Process:execute(command: si, args: Array([agenticDir, '--agentic', '--yes']));
+		local Int is agCode: Process:execute(command: si, args: Array([agenticDir, '--agentic', '--force']));
 		Assert:areEqualInt(0, agCode);
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/AGENTS.md"));
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/KNOWLEDGE-SPEC.md"));
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/KNOWLEDGE-SPECDEV.md"));
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/ARCHITECTURE-SPEC.md"));
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/SPEC-DEBUGGING.md"));
-		Assert:isTrue(fileExists(path: "{{agenticDir}}/docs/STYLE_GUIDE.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/docs/STYLE-GUIDE.md"));
 		Assert:isTrue(fileExists(path: "{{agenticDir}}/.agents/skills/spec-arch-review/SKILL.md"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/.agents/hooks.json"));
+		Assert:isTrue(fileExists(path: "{{agenticDir}}/.agents/hooks/spec_review_nudge.sh"));
 		local String is agContent: fileReadResult(path: "{{agenticDir}}/AGENTS.md"):unwrapOr(default: '');
 		Assert:isTrue(agContent:contains(needle: 'Standard Library Location'));
 		Assert:isTrue(agContent:contains(needle: 'stdlib/src'));

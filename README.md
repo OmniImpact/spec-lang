@@ -194,7 +194,7 @@ See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for batch, JSON, and tracepoint modes
   - **[Language Guide](docs/language/README.md)**
   - **[Standard Library Reference](docs/packages/README.md)**
   - **[Tooling & Compiler Guide](docs/tooling/README.md)**
-  - **[Code Style & SpecDoc Guide](docs/STYLE_GUIDE.md)**
+  - **[Code Style & SpecDoc Guide](docs/STYLE-GUIDE.md)**
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)**: Cross-language benchmarks (`support/run_benchmarks.sh`).
 
 ---

@@ -20,7 +20,7 @@ Point `spectoolkit` at any Spec project directory (such as `spec/`) to browse `.
 ## Documentation Model
 
 1. **`README.md` (Package-Level Overview)**
-   Each directory's `README.md` provides the package introduction and key types. Relative Markdown links from `README.md` and `DOCS.md` (such as `STYLE_GUIDE.md` or subpackages) are followed via BFS during indexing. If a `.md` file's first line is a `# ` primary header, that title is used in the tree.
+   Each directory's `README.md` provides the package introduction and key types. Relative Markdown links from `README.md` and `DOCS.md` (such as `STYLE-GUIDE.md` or subpackages) are followed via BFS during indexing. If a `.md` file's first line is a `# ` primary header, that title is used in the tree.
 
 2. **`DOCS.md` (Namespaced & Symbol-Level Guides)**
    `DOCS.md` holds detailed narrative notes and runnable examples keyed to specific symbols via Markdown-safe HTML comment anchors:

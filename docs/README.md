@@ -40,10 +40,10 @@ Guide for building, running, linting, and editing Spec code:
 
 ---
 
-### 4. [Code Style & SpecDoc Guide](STYLE_GUIDE.md)
+### 4. [Code Style & SpecDoc Guide](STYLE-GUIDE.md)
 Official code style conventions, architectural idioms, and documentation standard:
-- **[Formatting Rules](STYLE_GUIDE.md#2-code-formatting--layout)**: Hard tabs, OTBS braces, whitespace rules, and naming conventions.
-- **[SpecDoc Standard](STYLE_GUIDE.md#5-specdoc-documentation-standard)**: Doc comments (`##`, `#!`), standard tags (`@param`, `@return`, `@fallback`, `@example`), and cross-referencing.
+- **[Formatting Rules](STYLE-GUIDE.md#2-code-formatting--layout)**: Hard tabs, OTBS braces, whitespace rules, and naming conventions.
+- **[SpecDoc Standard](STYLE-GUIDE.md#5-specdoc-documentation-standard)**: Doc comments (`##`, `#!`), standard tags (`@param`, `@return`, `@fallback`, `@example`), and cross-referencing.
 
 ---
 
@@ -56,7 +56,7 @@ Official code style conventions, architectural idioms, and documentation standar
 | 📦 **Standard Packages** | Standard library API reference | [docs/packages/README.md](packages/README.md) |
 | 📚 **Standard Library (`stdlib/`)** | Per-package READMEs, DOCS guides & `.spec` APIs | [stdlib/README.md](../stdlib/README.md) |
 | 🛠️ **Tooling Guide** | Compiler, linter, editor plugins | [docs/tooling/README.md](tooling/README.md) |
-| 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [docs/STYLE_GUIDE.md](STYLE_GUIDE.md) |
+| 📜 **Code Style & SpecDoc** | Style guide and SpecDoc documentation standard | [docs/STYLE-GUIDE.md](STYLE-GUIDE.md) |
 | 📂 **Examples** | Demo programs | [examples/](../examples) |
 | 🧪 **Compiler & Stdlib Tests** | Compiler, language, negative, and stdlib suites | [compiler/tests/](../compiler/tests), [stdlib/tests/](../stdlib/tests) |
 | ⚙️ **Compiler Dev Guide** | Bootstrap ratchet and contributor discipline | [KNOWLEDGE-SPECDEV.md](../KNOWLEDGE-SPECDEV.md) |
