@@ -9,10 +9,22 @@ Class is SpecInit{
 		['base', 'cli', 'cleo', [Cleo, CleoColor, CleoSection]],
 		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Input()],
+		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
-		['base', 'tooling', 'init', [InstallResult, ProjectScaffolder, ScaffoldResult, ToolchainInstaller]]
+		['base', 'tooling', 'init', [InstallResult, ProjectScaffolder, ScaffoldCheck, ScaffoldResult, ToolchainInstaller]]
 	];
+
+	local Function of Boolean is confirmPrompt(String is prompt){
+		Output:consOut(text: prompt);
+		local Boolean is confirmed: false;
+		Input:readLine(onLine: local Function(String is line){
+			local String is ans: line:trim():toLower();
+			if { ans == 'y' || ans == 'yes' } then { confirmed: true; }
+		});
+		return confirmed;
+	}
 
 	replace Function is init(Map of String is args){
 		local Cli is cli: Cli():parseOrExit();
@@ -21,6 +33,7 @@ Class is SpecInit{
 		local Boolean is isLib: cli:getBool(name: 'lib');
 		local Boolean is isGui: cli:getBool(name: 'gui');
 		local Boolean is force: cli:getBool(name: 'force');
+		local Boolean is yes: cli:getBool(name: 'yes');
 
 		if { pos:length() > 1 } then {
 			Stderr:line(text: "Error: Unexpected argument '{{pos:get(index: 1, default: '')}}'");
@@ -67,7 +80,27 @@ Class is SpecInit{
 			return;
 		}
 
-		local ScaffoldResult is res: ProjectScaffolder():scaffold(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
+		local ProjectScaffolder is scaffolder: ();
+		local ScaffoldCheck is chk: scaffolder:checkTarget(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
+		if { !chk:ok } then {
+			Stderr:line(text: "Error: {{chk:errorMessage}}");
+			Process:exit(status: 1);
+		}
+		if { !yes && !force } then {
+			if { !chk:dirExists } then {
+				if { !confirmPrompt(prompt: "Directory '{{targetPath}}' does not exist. Create it? [y/N]: ") } then {
+					Output:line(text: 'Aborted.');
+					Process:exit(status: 1);
+				}
+			} else if { chk:dirNotEmpty } then {
+				if { !confirmPrompt(prompt: "Directory '{{targetPath}}' is not empty (non-conflicting files found). Initialize Spec project here? [y/N]: ") } then {
+					Output:line(text: 'Aborted.');
+					Process:exit(status: 1);
+				}
+			}
+		}
+
+		local ScaffoldResult is res: scaffolder:scaffold(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
 		if { !res:ok } then {
 			Stderr:line(text: "Error: {{res:errorMessage}}");
 			Process:exit(status: 1);

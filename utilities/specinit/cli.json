@@ -2,7 +2,7 @@
   "name": "specinit",
   "version": "0.1.0",
   "description": "Project scaffolding and toolchain installer for Spec",
-  "usage": "specinit <project_path> [--app|--gui|--lib] [--force]\n       specinit install [--prefix <dir>]",
+  "usage": "specinit <project_path> [--app|--gui|--lib] [--yes] [--force]\n       specinit install [--prefix <dir>]",
   "options": [
     {
       "long": "app",
@@ -23,6 +23,12 @@
       "long": "prefix",
       "type": "string",
       "description": "Custom install prefix for 'specinit install'"
+    },
+    {
+      "short": "y",
+      "long": "yes",
+      "type": "bool",
+      "description": "Skip confirmation prompts when creating or initializing a non-empty directory"
     },
     {
       "short": "f",

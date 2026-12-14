@@ -115,6 +115,23 @@ Class of SpecUnitTest is TestSpecInit{
 		local String is guiTestRaw: fileReadResult(path: guiDir . '/tests/MainTest.spec'):unwrapOr(default: '');
 		Assert:isTrue(guiTestRaw:contains(needle: 'TestScope:SURFACE'));
 
+		# Non-empty directory with non-conflicting files should succeed with --yes and preserve existing .gitignore
+		local String is nonEmptyDir: tmpDir . '/specinit_nonempty_' . pid;
+		Dir:makeDirAll(path: nonEmptyDir);
+		File:fileWrite(path: nonEmptyDir . '/README.md', content: "# Existing Readme\n");
+		File:fileWrite(path: nonEmptyDir . '/.gitignore', content: "# custom ignore\n");
+		local Int is nonEmptyCode: Process:execute(command: si, args: Array([nonEmptyDir, '--yes']));
+		Assert:areEqualInt(0, nonEmptyCode);
+		Assert:isTrue(fileExists(path: "{{nonEmptyDir}}/specinit_nonempty_{{pid}}.json"));
+		Assert:areEqualString("# custom ignore\n", fileReadResult(path: nonEmptyDir . '/.gitignore'):unwrapOr(default: ''));
+
+		# Conflicting Spec file (src/Main.spec) without manifest must still be rejected without --force
+		local String is conflictDir: tmpDir . '/specinit_conflict_' . pid;
+		Dir:makeDirAll(path: conflictDir . '/src');
+		File:fileWrite(path: conflictDir . '/src/Main.spec', content: "# existing\n");
+		local Int is conflictCode: Process:execute(command: si, args: Array([conflictDir, '--yes']));
+		Assert:areEqualInt(1, conflictCode);
+
 		local String is prefixDir: tmpDir . '/specinit_prefix_' . pid;
 		local Int is instCode: Process:execute(command: si, args: Array(['install', '--prefix', prefixDir]));
 		Assert:areEqualInt(0, instCode);

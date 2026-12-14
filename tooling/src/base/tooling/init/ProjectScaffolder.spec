@@ -10,7 +10,7 @@ Class is ProjectScaffolder{
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()],
-		['base', 'tooling', 'init', ScaffoldResult]
+		['base', 'tooling', 'init', [ScaffoldCheck, ScaffoldResult]]
 	];
 
 	local Function of String is joinPath(String is baseDir, String is relPath){
@@ -278,11 +278,82 @@ Class is ProjectScaffolder{
 		return s;
 	}
 
+	local Function of Array of String is expectedSpecPaths(
+		String is targetPath,
+		String is projectName,
+		String is pascalName,
+		Boolean is isLib,
+		Boolean is isGui
+	){
+		local Array of String is out: Array([
+			joinPath(baseDir: targetPath, relPath: "{{projectName}}.json"),
+			joinPath(baseDir: targetPath, relPath: 'specbuild.json')
+		]);
+		local String is srcDir: joinPath(baseDir: targetPath, relPath: 'src');
+		local String is testsDir: joinPath(baseDir: targetPath, relPath: 'tests');
+		if { isLib } then {
+			out:add(item: joinPath(baseDir: srcDir, relPath: "{{pascalName}}.spec"));
+			out:add(item: joinPath(baseDir: testsDir, relPath: "{{pascalName}}Test.spec"));
+		} else if { isGui } then {
+			out:add(item: joinPath(baseDir: srcDir, relPath: 'Main.spec'));
+			out:add(item: joinPath(baseDir: srcDir, relPath: 'coordinator/interfaces/IAppCoordinator.spec'));
+			out:add(item: joinPath(baseDir: srcDir, relPath: 'coordinator/AppCoordinator.spec'));
+			out:add(item: joinPath(baseDir: srcDir, relPath: 'view/AppView.spec'));
+			out:add(item: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'));
+		} else {
+			out:add(item: joinPath(baseDir: srcDir, relPath: 'Main.spec'));
+			out:add(item: joinPath(baseDir: testsDir, relPath: 'MainTest.spec'));
+		}
+		return out;
+	}
+
+	## Inspects [targetPath] for existing Spec project conflicts and directory state.
+	Function of ScaffoldCheck is checkTarget(
+		String is targetPath,
+		Boolean is isLib: false,
+		Boolean is isGui: false,
+		Boolean is force: false
+	){
+		local ScaffoldCheck is chk: ();
+		local String is projectName: extractProjectName(path: targetPath);
+		if { projectName == '' || projectName == '.' } then { projectName: 'spec_project'; }
+		local String is pascalName: sanitizeIdent(raw: projectName, isPascal: true);
+
+		chk:dirExists: Dir:isDir(path: targetPath);
+		if { chk:dirExists } then {
+			local Array of String is entries: Dir:dirList(path: targetPath);
+			each entries { (String is entry)
+				if { entry != '.' && entry != '..' } then { chk:dirNotEmpty: true; }
+			}
+			if { !force } then {
+				local Array of String is specPaths: expectedSpecPaths(
+					targetPath: targetPath, projectName: projectName, pascalName: pascalName, isLib: isLib, isGui: isGui
+				);
+				local String is conflict: '';
+				each specPaths { (String is sp)
+					if { conflict == '' && File:fileExists(path: sp) } then { conflict: sp; }
+				}
+				if { conflict != '' } then {
+					chk:errorMessage: "Spec project file '{{conflict}}' already exists. Pass --force to overwrite.";
+					return chk;
+				}
+			}
+		}
+		chk:ok: true;
+		return chk;
+	}
+
 	## Scaffolds a new Spec application, GUI app, or library at [targetPath] and returns a [ScaffoldResult].
 	Function of ScaffoldResult is scaffold(String is targetPath, Boolean is isLib: false, Boolean is isGui: false, Boolean is force: false){
 		local ScaffoldResult is res: ();
 		res:targetPath: targetPath;
 		res:modeLabel: if({ isLib }, { 'library' }, { if({ isGui }, { 'GUI application' }, { 'application' }) });
+
+		local ScaffoldCheck is chk: checkTarget(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
+		if { !chk:ok } then {
+			res:errorMessage: chk:errorMessage;
+			return res;
+		}
 
 		local String is projectName: extractProjectName(path: targetPath);
 		if { projectName == '' || projectName == '.' } then { projectName: 'spec_project'; }
@@ -292,10 +363,6 @@ Class is ProjectScaffolder{
 
 		local String is manifestPath: joinPath(baseDir: targetPath, relPath: "{{projectName}}.json");
 		res:manifestPath: manifestPath;
-		if { File:fileExists(path: manifestPath) && !force } then {
-			res:errorMessage: "'{{manifestPath}}' already exists. Pass --force to overwrite.";
-			return res;
-		}
 
 		local String is srcDir: joinPath(baseDir: targetPath, relPath: 'src');
 		local String is testsDir: joinPath(baseDir: targetPath, relPath: 'tests');
@@ -304,8 +371,9 @@ Class is ProjectScaffolder{
 			return res;
 		}
 
-		if { !writeTracked(path: joinPath(baseDir: targetPath, relPath: '.gitignore'), content: buildGitignore(), res: res) } then {
-			return res;
+		local String is giPath: joinPath(baseDir: targetPath, relPath: '.gitignore');
+		if { force || !File:fileExists(path: giPath) } then {
+			if { !writeTracked(path: giPath, content: buildGitignore(), res: res) } then { return res; }
 		}
 
 		if { isLib } then {
