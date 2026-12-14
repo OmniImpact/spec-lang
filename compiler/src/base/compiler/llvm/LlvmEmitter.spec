@@ -542,23 +542,92 @@ Class is LlvmEmitter{
 		return results;
 	}
 
+	local Function of Boolean is scanFnSynthHelpers(IrFunction is fn, Map of Boolean is out){
+		local Boolean is added: false;
+		each fn:blocks { (IrBlock is blk)
+			each blk:insts { (IrInst is inst)
+				match inst when [
+					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+						if {
+							!out:has(key: callee)
+							&& (callee:startsWith(prefix: '__spec_concat_') || callee:contains(needle: '__cspec_'))
+						} then {
+							out:set(key: callee, value: true);
+							added: true;
+						}
+					},
+					else: {}
+				];
+			}
+		}
+		return added;
+	}
+
 	local Function is collectReferencedSynthHelpers(IrModule is mod, Map of Boolean is fnNames, Map of Boolean is out){
-		each mod:functions { (IrFunction is fn)
-			if { fnNames:has(key: fn:name) } then {
-				each fn:blocks { (IrBlock is blk)
-					each blk:insts { (IrInst is inst)
-						match inst when [
-							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
-								if { callee:startsWith(prefix: '__spec_concat_') || callee:contains(needle: '__cspec_') } then {
-									out:set(key: callee, value: true);
-								}
-							},
-							else: {}
-						];
-					}
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each mod:functions { (IrFunction is fn)
+				if { fnNames:has(key: fn:name) || out:has(key: fn:name) } then {
+					if { scanFnSynthHelpers(fn: fn, out: out) } then { changed: true; }
 				}
 			}
 		}
+	}
+
+	## Emits [shards] secondary shards containing only the functions whose names are in [fnNames]
+	## (plus any compiler-synthesized concat/closure-spec helpers they call),
+	## declaring all other functions in [mod] as external.
+	Function of [String] is emitSelectedShardsScoped(
+		IrModule is mod,
+		Map of Boolean is fnNames,
+		ThreadScope is scope,
+		Int is shards: 4
+	){
+		local Int is nFn: mod:functions:length();
+		local Map of Boolean is synthHelpers: Map();
+		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
+		local [Int] is weights: [];
+		local [String] is fnDecls: [];
+		local [String] is fnAvailExt: [];
+		local Int is activeCount: 0;
+		times nFn { (Int is i)
+			local IrFunction is f0: mod:functions:get(index: i);
+			local Boolean is keepF0: fnNames:has(key: f0:name) || synthHelpers:has(key: f0:name);
+			local Int is w0: 0;
+			if { keepF0 } then {
+				activeCount: activeCount + 1;
+				w0: 1;
+				range 0 f0:blocks:length() { (Int is bi0)
+					w0: w0 + f0:blocks:get(index: bi0):insts:length();
+				}
+			}
+			weights:push(item: w0);
+			fnDecls:push(item: emitFunctionDecl(fn: f0));
+			fnAvailExt:push(item: '');
+		}
+		if { activeCount == 0 } then { return []; }
+		local Int is nShards: if({ shards < activeCount }, { shards }, { activeCount });
+		if { nShards < 1 } then { nShards: 1; }
+		local [[Int]] is buckets: [];
+		local [Int] is ownerShard: [];
+		partitionFunctionsLpt(weights: weights, nShards: nShards, buckets: buckets, ownerShard: ownerShard);
+
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false);
+		local [Task of String] is shardTasks: [];
+		local Int is s: 0;
+		while { s < nShards } {
+			shardTasks:push(item: spawnShardWorker(
+				scope: scope, myShard: s, myHdr: secondaryHdr, dbgFlag: false, myBucket: buckets:get(index: s),
+				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
+			));
+			s++;
+		}
+		local [String] is results: [];
+		range 0 shardTasks:length() { (Int is ri)
+			results:push(item: shardTasks:get(index: ri):await());
+		}
+		return results;
 	}
 
 	## Emits a secondary shard containing only the functions whose names are in [fnNames]

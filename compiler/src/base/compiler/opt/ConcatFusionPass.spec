@@ -606,14 +606,22 @@ Class of SpecOptimizer is ConcatFusionPass{
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is concatFns: Map();
 		local Map of Boolean is intToStrFns: Map();
+		each mod:knownConcatFns { (String is cf)
+			concatFns:set(key: cf, value: true);
+		}
+		each mod:knownIntToStrFns { (String is inf)
+			intToStrFns:set(key: inf, value: true);
+		}
 		local Int is fi: 0;
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if { isBufferConcatFn(fn: fn) } then {
+			if { isBufferConcatFn(fn: fn) && !concatFns:has(key: fn:name) } then {
 				concatFns:set(key: fn:name, value: true);
+				mod:knownConcatFns:push(item: fn:name);
 			}
-			if { isIntToStrFn(fn: fn) } then {
+			if { isIntToStrFn(fn: fn) && !intToStrFns:has(key: fn:name) } then {
 				intToStrFns:set(key: fn:name, value: true);
+				mod:knownIntToStrFns:push(item: fn:name);
 			}
 			fi++;
 		}

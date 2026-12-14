@@ -23,7 +23,7 @@ Class is Driver{
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
-		['base', 'compiler', 'ir', [IrModule, as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
 		['base', 'struct', [Array, Map]],
@@ -64,9 +64,20 @@ Class is Driver{
 	local Int is builtMethodCount: 0;
 	local Int is builtLoadMs: 0;
 	local String is builtStdlibCacheKey: '';
-	local String is builtCachedStdlibObjPath: '';
+	local [String] is builtCachedStdlibObjPaths: [];
 	local Map of Boolean is builtStdlibFnNames: Map();
-	local String is builtPendingStdlibMeta: '';
+	local [IrFunction] is builtStdlibFnsList: [];
+	local [String] is builtStdlibUnitVariants: [];
+	local Int is builtStdlibStartStr: 0;
+	local Int is builtStdlibEndStr: 0;
+	local Int is builtStdlibStartGlob: 0;
+	local Int is builtStdlibEndGlob: 0;
+	local Int is builtStdlibStartVis: 0;
+	local Int is builtStdlibEndVis: 0;
+	local Int is builtStdlibStartSt: 0;
+	local Int is builtStdlibEndSt: 0;
+	local Int is builtStdlibSavedAnon: 0;
+	local Boolean is builtHasPendingStdlibCache: false;
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
 	local Boolean is builtUsesAudio: false;
@@ -160,9 +171,11 @@ Class is Driver{
 		builtClassCount: 0;
 		builtMethodCount: 0;
 		builtStdlibCacheKey: '';
-		builtCachedStdlibObjPath: '';
+		builtCachedStdlibObjPaths: [];
 		builtStdlibFnNames: Map();
-		builtPendingStdlibMeta: '';
+		builtStdlibFnsList: [];
+		builtStdlibUnitVariants: [];
+		builtHasPendingStdlibCache: false;
 		builtLoadMs: 0;
 		builtCheckMs: 0;
 		builtIrGenT0: 0;
@@ -269,9 +282,20 @@ Class is Driver{
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		builtStdlibCacheKey: irb:stdlibCacheKey;
-		builtCachedStdlibObjPath: irb:cachedStdlibObjPath;
+		builtCachedStdlibObjPaths: irb:cachedStdlibObjPaths;
 		builtStdlibFnNames: irb:stdlibFnNames;
-		builtPendingStdlibMeta: irb:pendingStdlibMeta;
+		builtStdlibFnsList: irb:stdlibFnsList;
+		builtStdlibUnitVariants: irb:stdlibUnitVariants;
+		builtStdlibStartStr: irb:stdlibStartStr;
+		builtStdlibEndStr: irb:stdlibEndStr;
+		builtStdlibStartGlob: irb:stdlibStartGlob;
+		builtStdlibEndGlob: irb:stdlibEndGlob;
+		builtStdlibStartVis: irb:stdlibStartVis;
+		builtStdlibEndVis: irb:stdlibEndVis;
+		builtStdlibStartSt: irb:stdlibStartSt;
+		builtStdlibEndSt: irb:stdlibEndSt;
+		builtStdlibSavedAnon: irb:stdlibSavedAnon;
+		builtHasPendingStdlibCache: irb:hasPendingStdlibCache;
 		local Int is irBuildMs: Process:clockMs() - builtIrGenT0;
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
@@ -325,8 +349,8 @@ Class is Driver{
 				Stderr:line("Error: Failed to compile C runtime prelude (exit {{rtCc}}).");
 				return '';
 			}
-			Process:execute(command: 'mv', args: Array(['-f', tmpC, runtimeC]));
-			Process:execute(command: 'mv', args: Array(['-f', tmpO, runtimeO]));
+			replaceFileAtomically(src: tmpC, dst: runtimeC);
+			replaceFileAtomically(src: tmpO, dst: runtimeO);
 			local Int is rtMs: Process:clockMs() - rtT0;
 			report:substep(label: 'runtime cache rebuilt (spec_runtime.o)', detail: "{{rtMs}}ms");
 		} else {
@@ -377,9 +401,36 @@ Class is Driver{
 		return '';
 	}
 
+	local Function of Boolean is replaceFileAtomically(String is src, String is dst){
+		local Int is rc: if({ Process:osName() == 'windows' }, {
+			local String is winSrc: src:sReplaceAll(search: '/', replacement: '\\');
+			local String is winDst: dst:sReplaceAll(search: '/', replacement: '\\');
+			Process:execute(command: 'cmd', args: Array(['/c', 'move', '/y', winSrc, winDst]))
+		}, {
+			Process:execute(command: 'mv', args: Array(['-f', src, dst]))
+		});
+		if { rc != 0 } then {
+			fileRemove(path: src);
+			return false;
+		}
+		return true;
+	}
+
 	local Function of Boolean is hasThinLtoLinker(){
-		if { Process:osName() == 'macos' } then { return true; }
-		return Process:execute(command: 'ld.lld', args: Array(['--version'])) == 0;
+		local String is os: Process:osName();
+		if { os == 'macos' } then { return true; }
+		local String is pathEnv: Process:getEnv(key: 'PATH', default: '');
+		local String is sep: if({ os == 'windows' }, { ';' }, { ':' });
+		local String is binName: if({ os == 'windows' }, { 'ld.lld.exe' }, { 'ld.lld' });
+		local Array of String is dirs: pathEnv:split(delimiter: sep);
+		local Boolean is found: false;
+		each dirs { (String is rawDir)
+			local String is d: rawDir:sReplaceAll(search: '"', replacement: '');
+			if { !found && d != '' && fileExists(path: "{{d}}/{{binName}}") } then {
+				found: true;
+			}
+		}
+		return found;
 	}
 
 	local Function is appendThinLtoLinkFlags(Array of String is args){
@@ -408,8 +459,8 @@ Class is Driver{
 		Array of String is llOsFlags,
 		ThreadScope is scope,
 		CompilationReport is report,
-		String is saveStdlibLl: '',
-		String is saveStdlibObj: '',
+		[String] is saveStdlibLls: [],
+		[String] is saveStdlibObjs: [],
 		String is saveStdlibMetaPath: '',
 		String is saveStdlibMetaData: ''
 	){
@@ -469,26 +520,41 @@ Class is Driver{
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
 		}
-		if { llStat == 0 && saveStdlibObj != '' && saveStdlibLl != '' } then {
+		if { llStat == 0 && saveStdlibObjs:length() > 0 && saveStdlibObjs:length() == saveStdlibLls:length() } then {
 			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+			if { saveStdlibMetaPath != '' && fileExists(path: saveStdlibMetaPath) } then {
+				fileRemove(path: saveStdlibMetaPath);
+			}
 			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
-			local String is tmpObj: "{{saveStdlibObj}}.tmp.{{tmpTag}}";
-			local String is tmpMeta: "{{saveStdlibMetaPath}}.tmp.{{tmpTag}}";
-			local String is objBytes: File:fileReadResult(path: "{{saveStdlibLl}}.o"):unwrapOr(default: '');
-			if { objBytes:length() > 0 && fileWrite(path: tmpObj, content: objBytes) && fileWrite(path: tmpMeta, content: saveStdlibMetaData) } then {
-				local Int is mvObj: Process:execute(command: 'mv', args: Array(['-f', tmpObj, saveStdlibObj]));
-				local Int is mvMeta: if({ mvObj == 0 }, { Process:execute(command: 'mv', args: Array(['-f', tmpMeta, saveStdlibMetaPath])) }, { 1 });
-				if { mvObj != 0 || mvMeta != 0 } then {
-					fileRemove(path: tmpObj);
-					fileRemove(path: tmpMeta);
-					if { Process:osName() == 'windows' } then {
-						fileWrite(path: saveStdlibObj, content: objBytes);
-						fileWrite(path: saveStdlibMetaPath, content: saveStdlibMetaData);
+			local Boolean is allSaved: true;
+			local [String] is savedObjs: [];
+			range 0 saveStdlibObjs:length() { (Int is si)
+				if { allSaved } then {
+					local String is dstObj: saveStdlibObjs:get(index: si);
+					local String is srcObj: "{{saveStdlibLls:get(index: si)}}.o";
+					local String is tmpObj: "{{dstObj}}.tmp.{{tmpTag}}";
+					local String is objBytes: File:fileReadResult(path: srcObj):unwrapOr(default: '');
+					if { objBytes:length() > 0 && fileWrite(path: tmpObj, content: objBytes) } then {
+						if { replaceFileAtomically(src: tmpObj, dst: dstObj) } then {
+							savedObjs:push(item: dstObj);
+						} else {
+							allSaved: false;
+						}
+					} else {
+						fileRemove(path: tmpObj);
+						allSaved: false;
 					}
 				}
-			} else {
-				fileRemove(path: tmpObj);
-				fileRemove(path: tmpMeta);
+			}
+			if { !allSaved } then {
+				each savedObjs { (String is ob) fileRemove(path: ob); }
+			} else if { saveStdlibMetaPath != '' && saveStdlibMetaData != '' } then {
+				local String is tmpMeta: "{{saveStdlibMetaPath}}.tmp.{{tmpTag}}";
+				if { fileWrite(path: tmpMeta, content: saveStdlibMetaData) } then {
+					replaceFileAtomically(src: tmpMeta, dst: saveStdlibMetaPath);
+				} else {
+					fileRemove(path: tmpMeta);
+				}
 			}
 		}
 		shardObjPaths:each(action: local Function(String is op){
@@ -721,7 +787,7 @@ Class is Driver{
 		emitter:debugMode: debugMode;
 		local Boolean is useShards: emitLlvmPath == '' && outputPath != ''
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL'
-			&& threadCount > 1 && (irMod:functions:length() >= 32 || builtCachedStdlibObjPath != '' || builtPendingStdlibMeta != '');
+			&& threadCount > 1 && (irMod:functions:length() >= 32 || builtCachedStdlibObjPaths:length() > 0 || builtHasPendingStdlibCache);
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
@@ -730,12 +796,13 @@ Class is Driver{
 			pathHash: ((pathHash * 33) + outputPath:byteAt(index: hi)) & 2147483647;
 		}
 		local String is tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
-		local String is saveStdlibLl: '';
-		local String is saveStdlibObj: '';
+		local [String] is saveStdlibLls: [];
+		local [String] is saveStdlibObjs: [];
 		local String is saveStdlibMetaPath: '';
+		local String is saveStdlibMetaData: '';
 		if { useShards } then {
 			local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
-			if { builtPendingStdlibMeta != '' } then {
+			if { builtHasPendingStdlibCache } then {
 				emitter:skipEmitFnNames: builtStdlibFnNames;
 			}
 			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards);
@@ -747,14 +814,37 @@ Class is Driver{
 				fileWrite(path: sPath, content: sText);
 				shardLlPaths:add(item: sPath);
 			}
-			if { builtPendingStdlibMeta != '' } then {
-				local String is stdText: emitter:emitSelectedShard(mod: irMod, fnNames: builtStdlibFnNames);
-				llLines: llLines + stdText:countByte(byteVal: 10);
-				saveStdlibLl: "{{Uri:systemTempDir()}}/_spec_stdlib_{{tmpTok}}.ll";
-				saveStdlibObj: "{{PackageCacheKey:irCacheDir()}}/stdlib_{{builtStdlibCacheKey}}.o";
-				saveStdlibMetaPath: "{{PackageCacheKey:irCacheDir()}}/stdlib_{{builtStdlibCacheKey}}.meta";
-				fileWrite(path: saveStdlibLl, content: stdText);
-				shardLlPaths:add(item: saveStdlibLl);
+			if { builtHasPendingStdlibCache } then {
+				local [String] is stdTexts: emitter:emitSelectedShardsScoped(
+					mod: irMod, fnNames: builtStdlibFnNames, scope: scope, shards: 4
+				);
+				local String is irDir: PackageCacheKey:irCacheDir();
+				range 0 stdTexts:length() { (Int is ssi)
+					local String is stText: stdTexts:get(index: ssi);
+					llLines: llLines + stText:countByte(byteVal: 10);
+					local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_stdlib_{{tmpTok}}_{{ssi}}.ll";
+					local String is sObjPath: "{{irDir}}/stdlib_{{builtStdlibCacheKey}}_{{ssi}}.o";
+					fileWrite(path: sLlPath, content: stText);
+					shardLlPaths:add(item: sLlPath);
+					saveStdlibLls:push(item: sLlPath);
+					saveStdlibObjs:push(item: sObjPath);
+				}
+				saveStdlibMetaPath: "{{irDir}}/stdlib_{{builtStdlibCacheKey}}.meta";
+				saveStdlibMetaData: IrBinaryCodec:encodeStdlibMeta(
+					mod: irMod,
+					startString: builtStdlibStartStr,
+					endString: builtStdlibEndStr,
+					startGlobal: builtStdlibStartGlob,
+					endGlobal: builtStdlibEndGlob,
+					startVisit: builtStdlibStartVis,
+					endVisit: builtStdlibEndVis,
+					startStruct: builtStdlibStartSt,
+					endStruct: builtStdlibEndSt,
+					unitVariants: builtStdlibUnitVariants,
+					anonCounter: builtStdlibSavedAnon,
+					fns: builtStdlibFnsList,
+					shardCount: stdTexts:length()
+				);
 			}
 		} else {
 			local String is llText: emitter:emitModuleScoped(mod: irMod, scope: scope, threads: threadCount);
@@ -797,9 +887,11 @@ Class is Driver{
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
 		local Int is llCcT0: Process:clockMs();
-		if { builtCachedStdlibObjPath != '' } then {
-			extraLinkObjs:add(item: builtCachedStdlibObjPath);
-			report:substep(label: 'stdlib cache hit', detail: 'cached');
+		if { builtCachedStdlibObjPaths:length() > 0 } then {
+			each builtCachedStdlibObjPaths { (String is op)
+				extraLinkObjs:add(item: op);
+			}
+			report:substep(label: "stdlib cache hit ({{builtCachedStdlibObjPaths:length()}} shards)", detail: 'cached');
 		}
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(
@@ -807,8 +899,8 @@ Class is Driver{
 				useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
 				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags,
 				scope: scope, report: report,
-				saveStdlibLl: saveStdlibLl, saveStdlibObj: saveStdlibObj,
-				saveStdlibMetaPath: saveStdlibMetaPath, saveStdlibMetaData: builtPendingStdlibMeta
+				saveStdlibLls: saveStdlibLls, saveStdlibObjs: saveStdlibObjs,
+				saveStdlibMetaPath: saveStdlibMetaPath, saveStdlibMetaData: saveStdlibMetaData
 			)
 		}, {
 			compileSingleWithClang(

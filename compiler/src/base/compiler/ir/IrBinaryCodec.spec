@@ -14,7 +14,8 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 2;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 2;
+	Int is metaVersion: 4;
+	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
 		return match(on: ty, when: [
@@ -627,16 +628,30 @@ Class is IrBinaryCodec{
 		Int is endStruct,
 		[String] is unitVariants,
 		Int is anonCounter,
-		[IrFunction] is fns
+		[IrFunction] is fns,
+		Int is shardCount: 1
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
 		w:writeUVarint(v: anonCounter);
+		w:writeUVarint(v: shardCount);
 		w:writeUVarint(v: startString);
 		w:writeUVarint(v: startGlobal);
 		w:writeUVarint(v: startVisit);
 		w:writeUVarint(v: startStruct);
+		local Map of Boolean is fnNameSet: Map();
+		each fns { (IrFunction is f0) fnNameSet:set(key: f0:name, value: true); }
+		local [String] is stdConcatFns: [];
+		each mod:knownConcatFns { (String is cf)
+			if { fnNameSet:has(key: cf) } then { stdConcatFns:push(item: cf); }
+		}
+		local [String] is stdIntToStrFns: [];
+		each mod:knownIntToStrFns { (String is inf)
+			if { fnNameSet:has(key: inf) } then { stdIntToStrFns:push(item: inf); }
+		}
 		writeStringList(w: w, items: unitVariants);
+		writeStringList(w: w, items: stdConcatFns);
+		writeStringList(w: w, items: stdIntToStrFns);
 		w:writeUVarint(v: endStruct - startStruct);
 		range startStruct endStruct { (Int is sti)
 			local IrStruct is st: mod:structs:get(index: sti);
@@ -690,6 +705,19 @@ Class is IrBinaryCodec{
 		return w:toString();
 	}
 
+	## Peeks the shard count from a stdlib metadata manifest without mutating any [IrModule].
+	## Returns 0 if the header is invalid.
+	Function of Int is peekStdlibMetaShardCount(String is data){
+		local BinaryReader is r: BinaryReader:fromString(data: data);
+		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
+			return 0;
+		}
+		r:readUVarintOr(default: 0);
+		local Int is sc: r:readUVarintOr(default: 0);
+		if { r:hasError() } then { return 0; }
+		return sc;
+	}
+
 	## Decodes a stdlib metadata manifest into [targetMod], [seenFns], and [unitVariantsOut], returning the saved anonCounter (>= 0) or -1 on error.
 	Function of Int is decodeStdlibMeta(
 		String is data,
@@ -702,6 +730,7 @@ Class is IrBinaryCodec{
 			return -1;
 		}
 		local Int is savedAnon: r:readUVarintOr(default: 0);
+		lastDecodedShardCount: r:readUVarintOr(default: 1);
 		local Int is expStr: r:readUVarintOr(default: 0);
 		local Int is expGlob: r:readUVarintOr(default: 0);
 		local Int is expVis: r:readUVarintOr(default: 0);
@@ -716,6 +745,10 @@ Class is IrBinaryCodec{
 		}
 		local [String] is uvs: readStringList(r: r);
 		each uvs { (String is uv) unitVariantsOut:push(item: uv); }
+		local [String] is cFns: readStringList(r: r);
+		each cFns { (String is cf) targetMod:knownConcatFns:push(item: cf); }
+		local [String] is iFns: readStringList(r: r);
+		each iFns { (String is inf) targetMod:knownIntToStrFns:push(item: inf); }
 		local Int is nStructs: r:readUVarintOr(default: 0);
 		times nStructs { (Int is _sti)
 			local IrStruct is st: (name: r:readStringOr(default: ''));

@@ -19,6 +19,8 @@ Class is IrModule{
 	[String] is visitDestroyFns: [];
 	[String] is visitFns: [];
 	[Int] is rttiPairStrIds: [];
+	[String] is knownConcatFns: [];
+	[String] is knownIntToStrFns: [];
 	String is entryFunction: '';
 
 	replace Function is init(){

@@ -88,9 +88,20 @@ Class is IrBuilder{
 	String is stdlibCacheFlags: '';
 	String is stdlibCacheCompilerId: '';
 	String is stdlibCacheKey: '';
-	String is cachedStdlibObjPath: '';
+	[String] is cachedStdlibObjPaths: [];
 	Map of Boolean is stdlibFnNames: Map();
-	String is pendingStdlibMeta: '';
+	[IrFunction] is stdlibFnsList: [];
+	[String] is stdlibUnitVariants: [];
+	Int is stdlibStartStr: 0;
+	Int is stdlibEndStr: 0;
+	Int is stdlibStartGlob: 0;
+	Int is stdlibEndGlob: 0;
+	Int is stdlibStartVis: 0;
+	Int is stdlibEndVis: 0;
+	Int is stdlibStartSt: 0;
+	Int is stdlibEndSt: 0;
+	Int is stdlibSavedAnon: 0;
+	Boolean is hasPendingStdlibCache: false;
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -1274,17 +1285,29 @@ Class is IrBuilder{
 			pkgName: 'stdlib', sourcePaths: stdlibPaths, layoutHash: layoutHash
 		);
 		local String is dir: PackageCacheKey:irCacheDir();
-		local String is objPath: "{{dir}}/stdlib_{{stdlibCacheKey}}.o";
 		local String is metaPath: "{{dir}}/stdlib_{{stdlibCacheKey}}.meta";
-		if { File:fileExists(path: objPath) && File:fileExists(path: metaPath) } then {
+		if { File:fileExists(path: metaPath) } then {
 			local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
-			if { metaRaw != '' } then {
+			local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaShardCount(data: metaRaw) }, { 0 });
+			local [String] is objPaths: [];
+			local Boolean is allObjsOk: nShards >= 1;
+			if { allObjsOk } then {
+				range 0 nShards { (Int is si)
+					local String is op: "{{dir}}/stdlib_{{stdlibCacheKey}}_{{si}}.o";
+					if { File:fileExists(path: op) } then {
+						objPaths:push(item: op);
+					} else {
+						allObjsOk: false;
+					}
+				}
+			}
+			if { allObjsOk } then {
 				local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
 					data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants
 				);
 				if { savedAnon >= 0 } then {
 					anonCounter: savedAnon;
-					cachedStdlibObjPath: objPath;
+					cachedStdlibObjPaths: objPaths;
 					each allClasses { (ClassInfo is cls)
 						if { !isCacheableStdlibClass(cls: cls) } then {
 							emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
@@ -1294,39 +1317,29 @@ Class is IrBuilder{
 				}
 			}
 		}
-		local Int is startStr: mod:stringLiterals:length();
-		local Int is startGlob: mod:globalNames:length();
-		local Int is startVis: mod:visitDestroyFns:length();
-		local Int is startSt: mod:structs:length();
+		stdlibStartStr: mod:stringLiterals:length();
+		stdlibStartGlob: mod:globalNames:length();
+		stdlibStartVis: mod:visitDestroyFns:length();
+		stdlibStartSt: mod:structs:length();
 		local Int is startUv: pendingUnitVariants:length();
 		each allClasses { (ClassInfo is cls)
 			if { isCacheableStdlibClass(cls: cls) } then {
 				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 			}
 		}
-		local [IrFunction] is stdlibFns: [];
 		each mod:functions { (IrFunction is fn)
-			stdlibFns:push(item: fn);
+			stdlibFnsList:push(item: fn);
 			stdlibFnNames:set(key: fn:name, value: true);
 		}
-		local [String] is stdlibUvs: [];
 		range startUv pendingUnitVariants:length() { (Int is uvi)
-			stdlibUvs:push(item: pendingUnitVariants:get(index: uvi));
+			stdlibUnitVariants:push(item: pendingUnitVariants:get(index: uvi));
 		}
-		pendingStdlibMeta: IrBinaryCodec:encodeStdlibMeta(
-			mod: mod,
-			startString: startStr,
-			endString: mod:stringLiterals:length(),
-			startGlobal: startGlob,
-			endGlobal: mod:globalNames:length(),
-			startVisit: startVis,
-			endVisit: mod:visitDestroyFns:length(),
-			startStruct: startSt,
-			endStruct: mod:structs:length(),
-			unitVariants: stdlibUvs,
-			anonCounter: anonCounter,
-			fns: stdlibFns
-		);
+		stdlibEndStr: mod:stringLiterals:length();
+		stdlibEndGlob: mod:globalNames:length();
+		stdlibEndVis: mod:visitDestroyFns:length();
+		stdlibEndSt: mod:structs:length();
+		stdlibSavedAnon: anonCounter;
+		hasPendingStdlibCache: stdlibFnsList:length() > 0;
 		each allClasses { (ClassInfo is cls)
 			if { !isCacheableStdlibClass(cls: cls) } then {
 				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
@@ -1383,9 +1396,11 @@ Class is IrBuilder{
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
 		local Map of Boolean is seenFns: Map();
 		stdlibCacheKey: '';
-		cachedStdlibObjPath: '';
+		cachedStdlibObjPaths: [];
 		stdlibFnNames: Map();
-		pendingStdlibMeta: '';
+		stdlibFnsList: [];
+		stdlibUnitVariants: [];
+		hasPendingStdlibCache: false;
 		if { useStdlibCache } then {
 			emitClassesWithStdlibCache(
 				allClasses: allClasses,
