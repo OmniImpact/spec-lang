@@ -205,6 +205,23 @@ Class is SpecBuild{
 		Process:exit(status: Process:execute(command: runner, args: testArgs));
 	}
 
+	local Function of Boolean is hasThinLtoLinker(){
+		local String is os: Process:osName();
+		if { os == 'macos' } then { return true; }
+		local String is pathEnv: Process:getEnv(key: 'PATH', default: '');
+		local String is sep: if({ os == 'windows' }, { ';' }, { ':' });
+		local String is binName: if({ os == 'windows' }, { 'ld.lld.exe' }, { 'ld.lld' });
+		local Array of String is dirs: pathEnv:split(delimiter: sep);
+		local Boolean is found: false;
+		each dirs { (String is rawDir)
+			local String is d: rawDir:sReplaceAll(search: '"', replacement: '');
+			if { !found && d != '' && fileExists(path: "{{d}}/{{binName}}") } then {
+				found: true;
+			}
+		}
+		return found;
+	}
+
 	local Function of Array of String is buildCompilerArgs(
 		Cli is cli,
 		String is resolvedSource,
@@ -215,22 +232,29 @@ Class is SpecBuild{
 		String is winResObj
 	){
 		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
-		if { (cli:getBool(name: 'release') || cli:getBool(name: 'prod')) && !cli:getBool(name: 'debug') } then {
-			specArgs:add(item: '--release');
-		}
-		if { cli:getBool(name: 'debug') } then {
+		local Boolean is isDebug: cli:getBool(name: 'debug');
+		local Boolean is isRelease: (cli:getBool(name: 'release') || cli:getBool(name: 'prod')) && !isDebug;
+		if { isDebug } then {
 			specArgs:add(item: '--debug');
 		}
 		local String is optLvl: cli:getString(name: 'opt'):trim();
 		if { optLvl != '' } then {
 			specArgs:add(item: '--opt');
 			specArgs:add(item: optLvl);
+		} else if { isRelease } then {
+			specArgs:add(item: '--opt');
+			specArgs:add(item: 's');
 		}
-		if { cli:getBool(name: 'lto') } then {
-			specArgs:add(item: '--lto');
-		}
-		if { cli:getBool(name: 'no-lto') } then {
-			specArgs:add(item: '--no-lto');
+		if { !isDebug && !cli:getBool(name: 'no-lto') } then {
+			if { cli:getBool(name: 'lto') } then {
+				specArgs:add(item: '--lto');
+			} else if { isRelease } then {
+				if { :hasThinLtoLinker() } then {
+					specArgs:add(item: '--lto');
+				} else {
+					Stderr:line("[specbuild] Notice: 'ld.lld' not found; building --release without ThinLTO.");
+				}
+			}
 		}
 		if { cli:getBool(name: 'no-cache') } then {
 			specArgs:add(item: '--no-cache');

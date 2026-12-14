@@ -140,7 +140,7 @@ merge [[String]] is using: [
 - **No hardcoded limits**: use growable structures (`[T]`, `Array`, `Map`, visited sets), never fixed capacity caps.
 - **Formatting**: tabs only; `:` on self-fields only when shadowed (`speclint` flags redundant `:`); never null (fallible reads take `default:`).
 - **Commands**:
-  - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [--release|--prod] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
+  - `bin/spec -i file.spec -o binary [-s dir] [-j threads] [-O level] [--lto] [--cpu arch] [--no-opt] [--clean-cache] [--link-arg flag] [--emit-llvm out.ll] [--emit-runtime out.c] [--debug] [--quiet]`
   - `bin/specbuild <manifest.json> [build|run|bundle|install|test|lint|clean]`
   - `bin/specunit -t . [--scope surface|structure|behavior|stress|deep] [-g group:prefix]`
   - `bin/speclint .`

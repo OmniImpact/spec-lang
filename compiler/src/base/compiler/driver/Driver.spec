@@ -385,7 +385,7 @@ Class is Driver{
 	local Function of String is resolveOptFlag(Cli is cli, Boolean is debugMode){
 		local String is raw: cli:getString(name: 'opt'):trim();
 		if { raw == '' } then {
-			return if({ debugMode }, { '-Og' }, { '-Os' });
+			return if({ debugMode }, { '-O0' }, { '-Og' });
 		}
 		if { raw:startsWith(prefix: '-O') } then {
 			raw: raw:substring(start: 2, end: raw:length());
@@ -665,8 +665,7 @@ Class is Driver{
 		local Cli is cli: parseDriverCli(args: args);
 		local String is inputPath: cli:getString(name: 'input');
 		local String is outputPath: cli:getString(name: 'output');
-		local Boolean is releaseMode: (cli:getBool(name: 'release') || cli:getBool(name: 'prod')) && !cli:getBool(name: 'debug');
-		local Boolean is debugMode: !releaseMode;
+		local Boolean is debugMode: cli:getBool(name: 'debug');
 		local Boolean is nativeCpu: cli:getString(name: 'cpu') == 'native';
 		local Boolean is quiet: cli:getBool(name: 'quiet');
 		local Int is defaultThreads: Process:threadCount() / 2;
@@ -751,15 +750,10 @@ Class is Driver{
 	){
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }
-		local Boolean is explicitLto: cli:getBool(name: 'lto');
-		local Boolean is useThinLto: (explicitLto || !debugMode) && !cli:getBool(name: 'no-lto') && !cli:getBool(name: 'debug');
+		local Boolean is useThinLto: cli:getBool(name: 'lto') && !debugMode;
 		if { useThinLto && !hasThinLtoLinker() } then {
-			if { explicitLto } then {
-				Stderr:line("Error: --lto requires 'ld.lld' on PATH (install lld or pass --no-lto).");
-				return 2;
-			}
-			Stderr:line("Notice: 'ld.lld' not found; building --release without ThinLTO.");
-			useThinLto: false;
+			Stderr:line("Error: --lto requires 'ld.lld' on PATH (install lld).");
+			return 2;
 		}
 		Process:monitorStart(scope: scope);
 		if { cli:getBool(name: 'clean-cache') } then {

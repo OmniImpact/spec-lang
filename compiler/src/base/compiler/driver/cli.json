@@ -51,31 +51,16 @@
       "description": "Emit concatenated C runtime prelude to file"
     },
     {
-      "long": "release",
-      "type": "bool",
-      "description": "Compile in release mode (-Os + ThinLTO)"
-    },
-    {
-      "long": "prod",
-      "type": "bool",
-      "description": "Alias for --release"
-    },
-    {
       "short": "O",
       "long": "opt",
       "type": "string",
       "arg": "level",
-      "description": "Clang optimization level: 0, 1, 2, 3, s, z, g (default: g dev, s release)"
+      "description": "Clang optimization level: 0, 1, 2, 3, s, z, g (default: g, or 0 with --debug)"
     },
     {
       "long": "lto",
       "type": "bool",
       "description": "Enable ThinLTO (-flto=thin)"
-    },
-    {
-      "long": "no-lto",
-      "type": "bool",
-      "description": "Disable ThinLTO even in --release mode"
     },
     {
       "long": "debug",

@@ -227,7 +227,7 @@ Class is StabProg {
 
 		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--no-opt', '-O', '0', '--quiet', '-i', specPath, '-o', binNoOpt])));
 		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-i', specPath, '-o', binDef])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--release', '--quiet', '-i', specPath, '-o', binRel])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['-O', 's', '--lto', '--quiet', '-i', specPath, '-o', binRel])));
 
 		Assert:areEqualInt(0, Process:execute(command: binNoOpt, args: Array()));
 		Assert:areEqualInt(0, Process:execute(command: binDef, args: Array()));
