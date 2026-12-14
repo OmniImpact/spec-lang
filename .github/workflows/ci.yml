@@ -19,7 +19,7 @@ jobs:
       - name: Init media submodules (stb, miniaudio)
         run: git submodule update --init --depth 1 third_party/stb third_party/miniaudio
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
+        run: sudo apt-get update && sudo apt-get install -y clang lld libstb-dev gdb
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
@@ -94,7 +94,7 @@ jobs:
       - name: Init media submodules (stb, miniaudio)
         run: git submodule update --init --depth 1 third_party/stb third_party/miniaudio
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
+        run: sudo apt-get update && sudo apt-get install -y clang lld libstb-dev gdb
       - name: Bootstrap compiler (clang)
         run: CLANG=clang ./bootstrap.sh
       - name: Build specbuild
@@ -242,7 +242,7 @@ jobs:
       - name: Init media submodules (stb, miniaudio)
         run: git submodule update --init --depth 1 third_party/stb third_party/miniaudio
       - name: Install clang
-        run: sudo apt-get update && sudo apt-get install -y clang libstb-dev gdb
+        run: sudo apt-get update && sudo apt-get install -y clang lld libstb-dev gdb
         # Newer Ubuntu kernels ship vm.mmap_rnd_bits=32, which crashes
         # AddressSanitizer at startup; 28 is the known-good value.
       - name: Lower ASLR entropy for ASan compatibility
@@ -289,6 +289,7 @@ jobs:
             git
             diffutils
             mingw-w64-ucrt-x86_64-clang
+            mingw-w64-ucrt-x86_64-lld
             mingw-w64-ucrt-x86_64-lldb
             mingw-w64-ucrt-x86_64-stb
       - name: Init media submodules (stb, miniaudio)

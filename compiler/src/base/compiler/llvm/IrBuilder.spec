@@ -8,11 +8,12 @@ Class is IrBuilder{
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule]],
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', SourceLocation]
+		['base', 'sys', [SourceLocation, as File()]],
+		['base', 'iterator']
 	];
 
 	IrModule is mod: ();
@@ -83,6 +84,13 @@ Class is IrBuilder{
 	Map of Boolean is inlineActiveMethods: Map();
 	InlineScopeSnapshot is inlineCallerSnap: ();
 	String is expectedMapKeyType: '';
+	Boolean is useStdlibCache: false;
+	String is stdlibCacheFlags: '';
+	String is stdlibCacheCompilerId: '';
+	String is stdlibCacheKey: '';
+	String is cachedStdlibObjPath: '';
+	Map of Boolean is stdlibFnNames: Map();
+	String is pendingStdlibMeta: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -1219,6 +1227,113 @@ Class is IrBuilder{
 		}
 	}
 
+	local Function of Boolean is isCacheableStdlibClass(ClassInfo is cls){
+		if { cls:sourceFile == '' || cls:name:contains(needle: '__') } then { return false; }
+		local String is ns: cls:namespaceJoined();
+		if { ns != 'base' && !ns:startsWith(prefix: 'base:') } then { return false; }
+		if { ns:startsWith(prefix: 'base:compiler') || ns:startsWith(prefix: 'base:plugin') } then { return false; }
+		return true;
+	}
+
+	local Function of [String] is collectStdlibSourcePaths([ClassInfo] is allClasses){
+		local [String] is paths: [];
+		local Map of Boolean is seen: Map();
+		each allClasses { (ClassInfo is cls)
+			if { isCacheableStdlibClass(cls: cls) && cls:sourceFile != '' && !seen:has(key: cls:sourceFile) } then {
+				seen:set(key: cls:sourceFile, value: true);
+				paths:push(item: cls:sourceFile);
+			}
+		}
+		return paths;
+	}
+
+	local Function is emitClassesWithStdlibCache(
+		[ClassInfo] is allClasses,
+		String is entryClass,
+		Map of Boolean is reachableClassMethods,
+		Map of Boolean is seenFns
+	){
+		local [String] is stdlibPaths: collectStdlibSourcePaths(allClasses: allClasses);
+		if { stdlibPaths:length() == 0 || stdlibCacheCompilerId == '' } then {
+			each allClasses { (ClassInfo is cls)
+				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+			}
+			return;
+		}
+		local String is layoutHash: PackageCacheKey:layoutFingerprint(
+			mod: mod,
+			canUnwindCallees: canUnwindCallees,
+			canUnwindMethodNames: canUnwindMethodNames,
+			canUnwindClosureSigs: canUnwindClosureSigs,
+			nonEscapingFnParams: nonEscapingFnParams,
+			reachableMethods: reachableClassMethods,
+			globalVtableMap: globalVtableMap
+		);
+		stdlibCacheKey: PackageCacheKey:computePackageKey(
+			compilerId: stdlibCacheCompilerId, flagsKey: stdlibCacheFlags,
+			pkgName: 'stdlib', sourcePaths: stdlibPaths, layoutHash: layoutHash
+		);
+		local String is dir: PackageCacheKey:irCacheDir();
+		local String is objPath: "{{dir}}/stdlib_{{stdlibCacheKey}}.o";
+		local String is metaPath: "{{dir}}/stdlib_{{stdlibCacheKey}}.meta";
+		if { File:fileExists(path: objPath) && File:fileExists(path: metaPath) } then {
+			local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+			if { metaRaw != '' } then {
+				local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
+					data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants
+				);
+				if { savedAnon >= 0 } then {
+					anonCounter: savedAnon;
+					cachedStdlibObjPath: objPath;
+					each allClasses { (ClassInfo is cls)
+						if { !isCacheableStdlibClass(cls: cls) } then {
+							emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+						}
+					}
+					return;
+				}
+			}
+		}
+		local Int is startStr: mod:stringLiterals:length();
+		local Int is startGlob: mod:globalNames:length();
+		local Int is startVis: mod:visitDestroyFns:length();
+		local Int is startSt: mod:structs:length();
+		local Int is startUv: pendingUnitVariants:length();
+		each allClasses { (ClassInfo is cls)
+			if { isCacheableStdlibClass(cls: cls) } then {
+				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+			}
+		}
+		local [IrFunction] is stdlibFns: [];
+		each mod:functions { (IrFunction is fn)
+			stdlibFns:push(item: fn);
+			stdlibFnNames:set(key: fn:name, value: true);
+		}
+		local [String] is stdlibUvs: [];
+		range startUv pendingUnitVariants:length() { (Int is uvi)
+			stdlibUvs:push(item: pendingUnitVariants:get(index: uvi));
+		}
+		pendingStdlibMeta: IrBinaryCodec:encodeStdlibMeta(
+			mod: mod,
+			startString: startStr,
+			endString: mod:stringLiterals:length(),
+			startGlobal: startGlob,
+			endGlobal: mod:globalNames:length(),
+			startVisit: startVis,
+			endVisit: mod:visitDestroyFns:length(),
+			startStruct: startSt,
+			endStruct: mod:structs:length(),
+			unitVariants: stdlibUvs,
+			anonCounter: anonCounter,
+			fns: stdlibFns
+		);
+		each allClasses { (ClassInfo is cls)
+			if { !isCacheableStdlibClass(cls: cls) } then {
+				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+			}
+		}
+	}
+
 	Function of IrModule is buildProgram(ProgramNode is program, String is entryClass){
 		if { callLowerers:length() == 0 } then {
 			callLowerers: CallLowererRegistry():loadAll();
@@ -1267,15 +1382,28 @@ Class is IrBuilder{
 		computeNonEscapingFnParams(allClasses: allClasses);
 		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
 		local Map of Boolean is seenFns: Map();
-		ci: 0;
-		while { ci < allClasses:length() } {
-			emitClassMembersAndHelpers(
-				cls: allClasses:get(index: ci),
+		stdlibCacheKey: '';
+		cachedStdlibObjPath: '';
+		stdlibFnNames: Map();
+		pendingStdlibMeta: '';
+		if { useStdlibCache } then {
+			emitClassesWithStdlibCache(
+				allClasses: allClasses,
 				entryClass: entryClass,
 				reachableClassMethods: reachableClassMethods,
 				seenFns: seenFns
 			);
-			ci++;
+		} else {
+			ci: 0;
+			while { ci < allClasses:length() } {
+				emitClassMembersAndHelpers(
+					cls: allClasses:get(index: ci),
+					entryClass: entryClass,
+					reachableClassMethods: reachableClassMethods,
+					seenFns: seenFns
+				);
+				ci++;
+			}
 		}
 		isUnmanagedClass: false;
 		currentClass: '';

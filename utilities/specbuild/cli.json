@@ -14,7 +14,7 @@
     {
       "long": "release",
       "type": "bool",
-      "description": "Build with -O2 optimization for production"
+      "description": "Build with -Os and ThinLTO for production"
     },
     {
       "long": "prod",
@@ -22,9 +22,31 @@
       "description": "Alias for --release"
     },
     {
+      "short": "O",
+      "long": "opt",
+      "type": "string",
+      "arg": "level",
+      "description": "Clang optimization level: 0, 1, 2, 3, s, z, g (default: g dev, s release)"
+    },
+    {
+      "long": "lto",
+      "type": "bool",
+      "description": "Enable ThinLTO (-flto=thin)"
+    },
+    {
+      "long": "no-lto",
+      "type": "bool",
+      "description": "Disable ThinLTO even in --release mode"
+    },
+    {
+      "long": "no-cache",
+      "type": "bool",
+      "description": "Disable per-package stdlib object caching"
+    },
+    {
       "long": "debug",
       "type": "bool",
-      "description": "Force debug -O0 build"
+      "description": "Force debug -Og build with DWARF info"
     },
     {
       "long": "bundle",

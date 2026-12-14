@@ -23,7 +23,7 @@ Class is Driver{
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
-		['base', 'compiler', 'ir', IrModule],
+		['base', 'compiler', 'ir', [IrModule, as PackageCacheKey()]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
 		['base', 'struct', [Array, Map]],
@@ -63,6 +63,10 @@ Class is Driver{
 	local Int is builtClassCount: 0;
 	local Int is builtMethodCount: 0;
 	local Int is builtLoadMs: 0;
+	local String is builtStdlibCacheKey: '';
+	local String is builtCachedStdlibObjPath: '';
+	local Map of Boolean is builtStdlibFnNames: Map();
+	local String is builtPendingStdlibMeta: '';
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
 	local Boolean is builtUsesAudio: false;
@@ -147,12 +151,18 @@ Class is Driver{
 	local Function of IrModule is loadCheckAndBuildIr(
 		String is inputPath,
 		Array of String is sourceDirs,
+		Boolean is useStdlibCache,
+		String is stdlibCacheFlags,
 		ThreadScope is scope,
 		Int is threadCount,
 		CompilationReport is report
 	){
 		builtClassCount: 0;
 		builtMethodCount: 0;
+		builtStdlibCacheKey: '';
+		builtCachedStdlibObjPath: '';
+		builtStdlibFnNames: Map();
+		builtPendingStdlibMeta: '';
 		builtLoadMs: 0;
 		builtCheckMs: 0;
 		builtIrGenT0: 0;
@@ -248,7 +258,20 @@ Class is Driver{
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
+		if { useStdlibCache } then {
+			local String is exePath: Dir:exePath();
+			local String is compFp: PackageCacheKey:compilerFingerprint(exePath: exePath);
+			if { compFp != '' } then {
+				irb:useStdlibCache: true;
+				irb:stdlibCacheFlags: stdlibCacheFlags;
+				irb:stdlibCacheCompilerId: compFp;
+			}
+		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
+		builtStdlibCacheKey: irb:stdlibCacheKey;
+		builtCachedStdlibObjPath: irb:cachedStdlibObjPath;
+		builtStdlibFnNames: irb:stdlibFnNames;
+		builtPendingStdlibMeta: irb:pendingStdlibMeta;
 		local Int is irBuildMs: Process:clockMs() - builtIrGenT0;
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
@@ -297,6 +320,8 @@ Class is Driver{
 			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.o";
 			local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
 			if { rtCc != 0 } then {
+				fileRemove(path: tmpC);
+				fileRemove(path: tmpO);
 				Stderr:line("Error: Failed to compile C runtime prelude (exit {{rtCc}}).");
 				return '';
 			}
@@ -333,11 +358,48 @@ Class is Driver{
 		}
 	}
 
+	local Function of String is resolveOptFlag(Cli is cli, Boolean is debugMode){
+		local String is raw: cli:getString(name: 'opt'):trim();
+		if { raw == '' } then {
+			return if({ debugMode }, { '-Og' }, { '-Os' });
+		}
+		if { raw:startsWith(prefix: '-O') } then {
+			raw: raw:substring(start: 2, end: raw:length());
+		} else {
+			if { raw:startsWith(prefix: 'O') } then {
+				raw: raw:substring(start: 1, end: raw:length());
+			}
+		}
+		if { raw == '0' || raw == '1' || raw == '2' || raw == '3' || raw == 's' || raw == 'z' || raw == 'g' } then {
+			return "-O{{raw}}";
+		}
+		Stderr:line("Error: Invalid --opt level '{{raw}}' (expected one of: 0, 1, 2, 3, s, z, g).");
+		return '';
+	}
+
+	local Function of Boolean is hasThinLtoLinker(){
+		if { Process:osName() == 'macos' } then { return true; }
+		return Process:execute(command: 'ld.lld', args: Array(['--version'])) == 0;
+	}
+
+	local Function is appendThinLtoLinkFlags(Array of String is args){
+		args:add(item: '-flto=thin');
+		local String is ltoCache: "{{PackageCacheKey:irCacheDir()}}/thinlto";
+		Dir:makeDirAll(path: ltoCache);
+		if { Process:osName() == 'macos' } then {
+			args:add(item: "-Wl,-cache_path_lto,{{ltoCache}}");
+		} else {
+			args:add(item: '-fuse-ld=lld');
+			args:add(item: "-Wl,--thinlto-cache-dir={{ltoCache}}");
+		}
+	}
+
 	local Function of Int is compileShardsWithClang(
 		Array of String is shardLlPaths,
 		String is runtimeO,
 		String is outputPath,
 		String is optFlag,
+		Boolean is useThinLto,
 		Boolean is debugMode,
 		Boolean is nativeCpu,
 		Boolean is usesWindow,
@@ -345,7 +407,11 @@ Class is Driver{
 		Array of String is extraLinkObjs,
 		Array of String is llOsFlags,
 		ThreadScope is scope,
-		CompilationReport is report
+		CompilationReport is report,
+		String is saveStdlibLl: '',
+		String is saveStdlibObj: '',
+		String is saveStdlibMetaPath: '',
+		String is saveStdlibMetaData: ''
 	){
 		local Int is ccT0: Process:clockMs();
 		local Array of String is shardObjPaths: Array();
@@ -362,6 +428,7 @@ Class is Driver{
 			}
 			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 			if { debugMode } then { cArgs:add(item: '-g'); }
+			if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
 			local >>Array of String<< is cArgsQ: ();
 			cArgsQ:push(item: cArgs);
 			local Task of Int is ct: scope:spawnTyped(task: local Function of Int(){
@@ -394,12 +461,35 @@ Class is Driver{
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
 				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false
 			);
+			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Process:execute(command: 'clang', args: linkArgs);
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
 		}
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
+		}
+		if { llStat == 0 && saveStdlibObj != '' && saveStdlibLl != '' } then {
+			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
+			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
+			local String is tmpObj: "{{saveStdlibObj}}.tmp.{{tmpTag}}";
+			local String is tmpMeta: "{{saveStdlibMetaPath}}.tmp.{{tmpTag}}";
+			local String is objBytes: File:fileReadResult(path: "{{saveStdlibLl}}.o"):unwrapOr(default: '');
+			if { objBytes:length() > 0 && fileWrite(path: tmpObj, content: objBytes) && fileWrite(path: tmpMeta, content: saveStdlibMetaData) } then {
+				local Int is mvObj: Process:execute(command: 'mv', args: Array(['-f', tmpObj, saveStdlibObj]));
+				local Int is mvMeta: if({ mvObj == 0 }, { Process:execute(command: 'mv', args: Array(['-f', tmpMeta, saveStdlibMetaPath])) }, { 1 });
+				if { mvObj != 0 || mvMeta != 0 } then {
+					fileRemove(path: tmpObj);
+					fileRemove(path: tmpMeta);
+					if { Process:osName() == 'windows' } then {
+						fileWrite(path: saveStdlibObj, content: objBytes);
+						fileWrite(path: saveStdlibMetaPath, content: saveStdlibMetaData);
+					}
+				}
+			} else {
+				fileRemove(path: tmpObj);
+				fileRemove(path: tmpMeta);
+			}
 		}
 		shardObjPaths:each(action: local Function(String is op){
 			fileRemove(path: op);
@@ -413,6 +503,7 @@ Class is Driver{
 		String is runtimeO,
 		String is outputPath,
 		String is optFlag,
+		Boolean is useThinLto,
 		Boolean is debugMode,
 		Boolean is nativeCpu,
 		Boolean is usesWindow,
@@ -428,6 +519,7 @@ Class is Driver{
 		}
 		if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 		if { debugMode } then { cArgs:add(item: '-g'); }
+		if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
 		local Int is llStat: Process:execute(command: 'clang', args: cArgs);
 		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 		if { llStat == 0 } then {
@@ -442,6 +534,7 @@ Class is Driver{
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
 				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: true
 			);
+			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Process:execute(command: 'clang', args: linkArgs);
 		}
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
@@ -546,7 +639,7 @@ Class is Driver{
 		local Int is exitCode: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
 			exitCode: runPipeline(
-				args: args, inputPath: inputPath, outputPath: outputPath, emitLlvmPath: emitLlvmPath,
+				cli: cli, args: args, inputPath: inputPath, outputPath: outputPath, emitLlvmPath: emitLlvmPath,
 				sourceDirs: sourceDirs, specLines: specLines, t0: t0, debugMode: debugMode,
 				nativeCpu: nativeCpu, threadCount: threadCount, scope: scope, report: report
 			);
@@ -576,6 +669,7 @@ Class is Driver{
 	}
 
 	local Function of Int is runPipeline(
+		Cli is cli,
 		Map of String is args,
 		String is inputPath,
 		String is outputPath,
@@ -589,9 +683,29 @@ Class is Driver{
 		ThreadScope is scope,
 		CompilationReport is report
 	){
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
+		if { optFlag == '' } then { return 2; }
+		local Boolean is explicitLto: cli:getBool(name: 'lto');
+		local Boolean is useThinLto: (explicitLto || !debugMode) && !cli:getBool(name: 'no-lto') && !cli:getBool(name: 'debug');
+		if { useThinLto && !hasThinLtoLinker() } then {
+			if { explicitLto } then {
+				Stderr:line("Error: --lto requires 'ld.lld' on PATH (install lld or pass --no-lto).");
+				return 2;
+			}
+			Stderr:line("Notice: 'ld.lld' not found; building --release without ThinLTO.");
+			useThinLto: false;
+		}
 		Process:monitorStart(scope: scope);
+		if { cli:getBool(name: 'clean-cache') } then {
+			PackageCacheKey:clearIrCache();
+		}
+		local Boolean is useShardsCfg: emitLlvmPath == '' && outputPath != ''
+			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL' && threadCount > 1;
+		local Boolean is useStdlibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache');
+		local String is stdlibFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{Process:osName()}}";
 		local IrModule is irMod: loadCheckAndBuildIr(
-			inputPath: inputPath, sourceDirs: sourceDirs, scope: scope, threadCount: threadCount, report: report
+			inputPath: inputPath, sourceDirs: sourceDirs, useStdlibCache: useStdlibCache,
+			stdlibCacheFlags: stdlibFlagsKey, scope: scope, threadCount: threadCount, report: report
 		);
 		if { builtFailed } then {
 			Process:monitorStop();
@@ -607,7 +721,7 @@ Class is Driver{
 		emitter:debugMode: debugMode;
 		local Boolean is useShards: emitLlvmPath == '' && outputPath != ''
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL'
-			&& threadCount > 1 && irMod:functions:length() >= 32;
+			&& threadCount > 1 && (irMod:functions:length() >= 32 || builtCachedStdlibObjPath != '' || builtPendingStdlibMeta != '');
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
@@ -616,8 +730,14 @@ Class is Driver{
 			pathHash: ((pathHash * 33) + outputPath:byteAt(index: hi)) & 2147483647;
 		}
 		local String is tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
+		local String is saveStdlibLl: '';
+		local String is saveStdlibObj: '';
+		local String is saveStdlibMetaPath: '';
 		if { useShards } then {
 			local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
+			if { builtPendingStdlibMeta != '' } then {
+				emitter:skipEmitFnNames: builtStdlibFnNames;
+			}
 			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards);
 			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
 			range 0 shardTexts:length() { (Int is si)
@@ -626,6 +746,15 @@ Class is Driver{
 				local String is sPath: "{{shardPrefix}}{{si}}.ll";
 				fileWrite(path: sPath, content: sText);
 				shardLlPaths:add(item: sPath);
+			}
+			if { builtPendingStdlibMeta != '' } then {
+				local String is stdText: emitter:emitSelectedShard(mod: irMod, fnNames: builtStdlibFnNames);
+				llLines: llLines + stdText:countByte(byteVal: 10);
+				saveStdlibLl: "{{Uri:systemTempDir()}}/_spec_stdlib_{{tmpTok}}.ll";
+				saveStdlibObj: "{{PackageCacheKey:irCacheDir()}}/stdlib_{{builtStdlibCacheKey}}.o";
+				saveStdlibMetaPath: "{{PackageCacheKey:irCacheDir()}}/stdlib_{{builtStdlibCacheKey}}.meta";
+				fileWrite(path: saveStdlibLl, content: stdText);
+				shardLlPaths:add(item: saveStdlibLl);
 			}
 		} else {
 			local String is llText: emitter:emitModuleScoped(mod: irMod, scope: scope, threads: threadCount);
@@ -655,28 +784,36 @@ Class is Driver{
 		# 6. Native compilation & linking via clang.
 		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
 		if { runtimeO == '' } then {
+			shardLlPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
+			if { emitLlvmPath == '' && tempLlPath != '' } then { fileRemove(path: tempLlPath); }
 			Process:monitorStop();
 			return 1;
 		}
 		if { Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
 		}
-		local String is optFlag: if({ debugMode }, { '-O0' }, { '-O2' });
 		local String is extraLinkArg: args:getString(key: 'link-arg');
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
 		local Int is llCcT0: Process:clockMs();
+		if { builtCachedStdlibObjPath != '' } then {
+			extraLinkObjs:add(item: builtCachedStdlibObjPath);
+			report:substep(label: 'stdlib cache hit', detail: 'cached');
+		}
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(
 				shardLlPaths: shardLlPaths, runtimeO: runtimeO, outputPath: outputPath, optFlag: optFlag,
-				debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
-				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags, scope: scope, report: report
+				useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
+				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags,
+				scope: scope, report: report,
+				saveStdlibLl: saveStdlibLl, saveStdlibObj: saveStdlibObj,
+				saveStdlibMetaPath: saveStdlibMetaPath, saveStdlibMetaData: builtPendingStdlibMeta
 			)
 		}, {
 			compileSingleWithClang(
 				tempLlPath: tempLlPath, emitLlvmPath: emitLlvmPath, runtimeO: runtimeO, outputPath: outputPath,
-				optFlag: optFlag, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
+				optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
 				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags
 			)
 		});

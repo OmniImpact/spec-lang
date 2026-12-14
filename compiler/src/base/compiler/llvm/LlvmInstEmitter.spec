@@ -442,6 +442,7 @@ Class is LlvmInstEmitter{
 		}
 
 		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { '' });
+		if { !availableExternally && (fn:name:startsWith(prefix: '__spec_concat_') || fn:name:contains(needle: '__cspec_')) } then { linkage: 'weak_odr '; }
 		local Array of String is out: Array(["define {{linkage}}{{retStr}} @{{fn:name}}({{paramsStr}}){{inlineAttr}}{{spAttr}} {\n"]);
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);

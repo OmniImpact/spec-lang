@@ -46,8 +46,11 @@ Class is SpecBuild{
 		Output:line('  -c, --config <file.json>   Path to build manifest (default: <project>.json or specbuild.json)');
 		Output:line('  --bundle [dmg|zip]         Package macOS .app into a distributable .dmg (default) or .zip');
 		Output:line('  --dmg / --zip              Shorthand for --bundle dmg / --bundle zip');
-		Output:line('  --release, --prod          Build with -O2 optimization for production (default: debug -O0)');
-		Output:line('  --debug                    Force debug -O0 build');
+		Output:line('  --release, --prod          Build with -Os and ThinLTO for production (default: dev -Og)');
+		Output:line('  -O, --opt <level>          Clang optimization level: 0, 1, 2, 3, s, z, g');
+		Output:line('  --lto / --no-lto           Enable or disable ThinLTO (-flto=thin)');
+		Output:line('  --no-cache                 Disable per-package stdlib object caching');
+		Output:line('  --debug                    Force debug -Og build with DWARF info');
 		Output:line('  -v, --verbose              Display detailed compiler commands');
 		Output:line('  -h, --help                 Display this help message');
 	}
@@ -203,7 +206,7 @@ Class is SpecBuild{
 	}
 
 	local Function of Array of String is buildCompilerArgs(
-		Map of String is args,
+		Cli is cli,
 		String is resolvedSource,
 		String is output,
 		String is configDir,
@@ -212,11 +215,25 @@ Class is SpecBuild{
 		String is winResObj
 	){
 		local Array of String is specArgs: Array(['-i', resolvedSource, '-o', output]);
-		if { (args:has(key: 'release') || args:has(key: 'prod')) && !args:has(key: 'debug') } then {
+		if { (cli:getBool(name: 'release') || cli:getBool(name: 'prod')) && !cli:getBool(name: 'debug') } then {
 			specArgs:add(item: '--release');
 		}
-		if { args:has(key: 'debug') } then {
+		if { cli:getBool(name: 'debug') } then {
 			specArgs:add(item: '--debug');
+		}
+		local String is optLvl: cli:getString(name: 'opt'):trim();
+		if { optLvl != '' } then {
+			specArgs:add(item: '--opt');
+			specArgs:add(item: optLvl);
+		}
+		if { cli:getBool(name: 'lto') } then {
+			specArgs:add(item: '--lto');
+		}
+		if { cli:getBool(name: 'no-lto') } then {
+			specArgs:add(item: '--no-lto');
+		}
+		if { cli:getBool(name: 'no-cache') } then {
+			specArgs:add(item: '--no-cache');
 		}
 		times sourceDirs:length() { (Int is si)
 			local String is sd: sourceDirs:get(index: si, default: '');
@@ -329,7 +346,7 @@ Class is SpecBuild{
 		local String is resolvedIcon: if({ manifest:icon != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:icon) }, { '' });
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
-			args: args, resolvedSource: resolvedSource, output: targetOut,
+			cli: cli, resolvedSource: resolvedSource, output: targetOut,
 			configDir: configDir, sourceDirs: manifest:sourceDirs, flags: manifest:flags, winResObj: winResObj
 		);
 		times libsBuilder:linkObjs:length() { (Int is oi)

@@ -14,6 +14,7 @@ Class is LlvmEmitter{
 
 	Boolean is debugMode: false;
 	LlvmInstEmitter is instEm: ();
+	Map of Boolean is skipEmitFnNames: Map();
 
 	Function of String is llvmType(IrType is ty){
 		return instEm:llvmType(ty: ty);
@@ -472,15 +473,19 @@ Class is LlvmEmitter{
 		times nFn { (Int is pi)
 			local Int is fi: sortedIdx:get(index: pi);
 			local Int is fw: weights:get(index: fi);
-			local Int is bestB: 0;
-			local Int is bestL: bucketWeights:get(index: 0);
-			range 1 nShards { (Int is bi)
-				local Int is curL: bucketWeights:get(index: bi);
-				if { curL < bestL } then { bestL: curL; bestB: bi; }
+			if { fw <= 0 } then {
+				ownerShard:set(index: fi, item: -1);
+			} else {
+				local Int is bestB: 0;
+				local Int is bestL: bucketWeights:get(index: 0);
+				range 1 nShards { (Int is bi)
+					local Int is curL: bucketWeights:get(index: bi);
+					if { curL < bestL } then { bestL: curL; bestB: bi; }
+				}
+				buckets:get(index: bestB):push(item: fi);
+				bucketWeights:set(index: bestB, item: bestL + fw);
+				ownerShard:set(index: fi, item: bestB);
 			}
-			buckets:get(index: bestB):push(item: fi);
-			bucketWeights:set(index: bestB, item: bestL + fw);
-			ownerShard:set(index: fi, item: bestB);
 		}
 	}
 
@@ -497,13 +502,16 @@ Class is LlvmEmitter{
 		local [String] is fnAvailExt: [];
 		times nFn { (Int is i)
 			local IrFunction is f0: mod:functions:get(index: i);
-			local Int is w0: 1;
-			range 0 f0:blocks:length() { (Int is bi0)
-				w0: w0 + f0:blocks:get(index: bi0):insts:length();
+			local Boolean is skipF0: skipEmitFnNames:has(key: f0:name);
+			local Int is w0: if({ skipF0 }, { 0 }, { 1 });
+			if { !skipF0 } then {
+				range 0 f0:blocks:length() { (Int is bi0)
+					w0: w0 + f0:blocks:get(index: bi0):insts:length();
+				}
 			}
 			weights:push(item: w0);
 			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			if { !dbgFlag && !f0:isExternal && f0:name != 'main' && (w0 <= 40 || (f0:alwaysInline && w0 <= 80)) } then {
+			if { !dbgFlag && !f0:isExternal && !skipF0 && f0:name != 'main' && (w0 <= 40 || (f0:alwaysInline && w0 <= 80)) } then {
 				fnAvailExt:push(item: instEm:emitFunction(fn: f0, availableExternally: true));
 			} else {
 				fnAvailExt:push(item: '');
@@ -532,6 +540,47 @@ Class is LlvmEmitter{
 			results:push(item: shardTasks:get(index: ri):await());
 		}
 		return results;
+	}
+
+	local Function is collectReferencedSynthHelpers(IrModule is mod, Map of Boolean is fnNames, Map of Boolean is out){
+		each mod:functions { (IrFunction is fn)
+			if { fnNames:has(key: fn:name) } then {
+				each fn:blocks { (IrBlock is blk)
+					each blk:insts { (IrInst is inst)
+						match inst when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+								if { callee:startsWith(prefix: '__spec_concat_') || callee:contains(needle: '__cspec_') } then {
+									out:set(key: callee, value: true);
+								}
+							},
+							else: {}
+						];
+					}
+				}
+			}
+		}
+	}
+
+	## Emits a secondary shard containing only the functions whose names are in [fnNames]
+	## (plus any compiler-synthesized concat/closure-spec helpers they call),
+	## declaring all other functions in [mod] as external.
+	Function of String is emitSelectedShard(IrModule is mod, Map of Boolean is fnNames){
+		instEm:debugMode: false;
+		local Map of Boolean is synthHelpers: Map();
+		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
+		local Array of String is out: Array([emitShardHeader(mod: mod, isPrimary: false)]);
+		each mod:functions { (IrFunction is fn)
+			if { !fnNames:has(key: fn:name) && !synthHelpers:has(key: fn:name) } then {
+				out:add(item: emitFunctionDecl(fn: fn));
+			}
+		}
+		out:add(item: "\n");
+		each mod:functions { (IrFunction is fn)
+			if { fnNames:has(key: fn:name) || synthHelpers:has(key: fn:name) } then {
+				out:add(item: "{{instEm:emitFunction(fn: fn)}}\n");
+			}
+		}
+		return out:join(separator: '');
 	}
 
 	Function of String is emitModule(IrModule is mod){

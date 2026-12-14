@@ -53,12 +53,29 @@
     {
       "long": "release",
       "type": "bool",
-      "description": "Compile in release mode (optimized)"
+      "description": "Compile in release mode (-Os + ThinLTO)"
     },
     {
       "long": "prod",
       "type": "bool",
       "description": "Alias for --release"
+    },
+    {
+      "short": "O",
+      "long": "opt",
+      "type": "string",
+      "arg": "level",
+      "description": "Clang optimization level: 0, 1, 2, 3, s, z, g (default: g dev, s release)"
+    },
+    {
+      "long": "lto",
+      "type": "bool",
+      "description": "Enable ThinLTO (-flto=thin)"
+    },
+    {
+      "long": "no-lto",
+      "type": "bool",
+      "description": "Disable ThinLTO even in --release mode"
     },
     {
       "long": "debug",
@@ -89,9 +106,14 @@
       "description": "Disable LLVM IR optimization passes"
     },
     {
+      "long": "no-cache",
+      "type": "bool",
+      "description": "Disable per-package stdlib object caching"
+    },
+    {
       "long": "clean-cache",
       "type": "bool",
-      "description": "Rebuild cached spec_runtime.o"
+      "description": "Rebuild cached spec_runtime.o and clear IR/stdlib cache"
     },
     {
       "long": "quiet",
