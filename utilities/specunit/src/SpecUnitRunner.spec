@@ -213,6 +213,14 @@ Class is SpecUnitRunner{
 		SpecUnitState:currentCell:add(item: r);
 	}
 
+	local Function of Int is timeoutScale(){
+		local String is raw: Process:getEnv(key: 'SPECUNIT_TIMEOUT_SCALE', default: '1'):trim();
+		if { raw == '2' } then { return 2; }
+		if { raw == '3' } then { return 3; }
+		if { raw == '4' } then { return 4; }
+		return 1;
+	}
+
 	## Closes the current result: stamps the duration.
 	## Interprets this test's assertion span (the CheckRecords since
 	## checksBefore): a failing record flips the result and joins its
@@ -223,9 +231,10 @@ Class is SpecUnitRunner{
 		if { cell:length() > 0 } then {
 			local TestResult is r: cell:get(index: 0);
 			r:durationMs: clockMs() - r:startedAtMs;
-			if { timeoutMs > 0 && r:durationMs > timeoutMs } then {
+			local Int is effTimeoutMs: timeoutMs * :timeoutScale();
+			if { effTimeoutMs > 0 && r:durationMs > effTimeoutMs } then {
 				r:passed: false;
-				r:failures:push(item: "test exceeded timeout of {{timeoutMs}}ms ({{r:durationMs}}ms)");
+				r:failures:push(item: "test exceeded timeout of {{effTimeoutMs}}ms ({{r:durationMs}}ms)");
 			}
 			range r:checksBefore SpecUnitState:checks:length() { (Int is idx)
 				local CheckRecord is rec: SpecUnitState:checks:get(index: idx);

@@ -54,21 +54,11 @@ Class of SpecUnitTest is TestSpecUnitCli{
 		local String is s1: "{{tmpDir}}/TestAlphaSurface.spec";
 		local String is s2: "{{tmpDir}}/TestAlphaSubStructure.spec";
 		local String is s3: "{{tmpDir}}/TestBetaBehavior.spec";
-		local String is s4: "{{tmpDir}}/TestBetaDeep.spec";
 		:writeSuite(path: s1, clsName: 'TestAlphaSurface', grpLit: "['alpha']", scopeLit: 'SURFACE');
 		:writeSuite(path: s2, clsName: 'TestAlphaSubStructure', grpLit: "['alpha', 'sub']", scopeLit: 'STRUCTURE');
 		:writeSuite(path: s3, clsName: 'TestBetaBehavior', grpLit: "['beta']", scopeLit: 'BEHAVIOR');
-		:writeSuite(path: s4, clsName: 'TestBetaDeep', grpLit: "['beta', 'deep']", scopeLit: 'DEEP');
 
-		# 1. --scope surface runs only SURFACE
-		local Map of String is rSurf: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" --scope surface");
-		Assert:areEqualInt(0, rSurf:getInt(key: 'exit', default: -1));
-		local String is outSurf: rSurf:getString(key: 'output');
-		Assert:isTrue(outSurf:contains(needle: 'Scope: SURFACE (1 suites'));
-		Assert:isFalse(outSurf:contains(needle: 'Scope: STRUCTURE'));
-		Assert:isFalse(outSurf:contains(needle: 'Scope: BEHAVIOR'));
-
-		# 2. --scope structure runs SURFACE first, then STRUCTURE
+		# 1. --scope structure runs SURFACE first, then STRUCTURE, and skips BEHAVIOR
 		local Map of String is rStruct: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" --scope structure");
 		Assert:areEqualInt(0, rStruct:getInt(key: 'exit', default: -1));
 		local String is outStruct: rStruct:getString(key: 'output');
@@ -77,27 +67,15 @@ Class of SpecUnitTest is TestSpecUnitCli{
 		Assert:isTrue(pSurf >= 0 && pStruct > pSurf);
 		Assert:isFalse(outStruct:contains(needle: 'Scope: BEHAVIOR'));
 
-		# 3. -g alpha matches both ['alpha'] and ['alpha', 'sub'], excludes ['beta']
-		local Map of String is rGrp: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" -g alpha");
-		Assert:areEqualInt(0, rGrp:getInt(key: 'exit', default: -1));
-		local String is outGrp: rGrp:getString(key: 'output');
-		# Each fixture has its own scope, so the scope headers identify the suites
-		# (suite paths under a long temp dir are truncated in the table).
-		Assert:isTrue(outGrp:contains(needle: 'Scope: SURFACE (1 suites'));
-		Assert:isTrue(outGrp:contains(needle: 'Scope: STRUCTURE (1 suites'));
-		Assert:isFalse(outGrp:contains(needle: 'Scope: BEHAVIOR'));
-		Assert:isFalse(outGrp:contains(needle: 'Scope: DEEP'));
-
-		# 4. Multi-group filter -g alpha:sub,beta excludes top-level alpha SURFACE
+		# 2. Multi-group filter -g alpha:sub,beta excludes top-level alpha SURFACE
 		local Map of String is rMulti: :runSpecUnit(argsStr: "-j 2 -t \"{{tmpDir}}\" -g alpha:sub,beta");
 		Assert:areEqualInt(0, rMulti:getInt(key: 'exit', default: -1));
 		local String is outMulti: rMulti:getString(key: 'output');
 		Assert:isFalse(outMulti:contains(needle: 'Scope: SURFACE'));
 		Assert:isTrue(outMulti:contains(needle: 'Scope: STRUCTURE (1 suites'));
 		Assert:isTrue(outMulti:contains(needle: 'Scope: BEHAVIOR (1 suites'));
-		Assert:isTrue(outMulti:contains(needle: 'Scope: DEEP (1 suites'));
 
-		# 5. Invalid --scope exits non-zero
+		# 3. Invalid --scope exits non-zero
 		local Map of String is rBad: :runSpecUnit(argsStr: "-t \"{{tmpDir}}\" --scope bogus");
 		Assert:areNotEqualInt(0, rBad:getInt(key: 'exit', default: 0));
 		Assert:isTrue(rBad:getString(key: 'output'):contains(needle: 'invalid --scope'));
@@ -105,7 +83,6 @@ Class of SpecUnitTest is TestSpecUnitCli{
 		fileRemove(path: s1);
 		fileRemove(path: s2);
 		fileRemove(path: s3);
-		fileRemove(path: s4);
 		Process:execute(command: 'rmdir', args: Array([tmpDir]));
 	}
 

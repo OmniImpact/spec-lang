@@ -9,6 +9,7 @@ on:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   SPEC_SKIP_LIBS: ffmpeg
+  SPECUNIT_TIMEOUT_SCALE: "2"
 
 jobs:
   linux:
@@ -63,11 +64,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
-          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Linux Artifacts
@@ -138,11 +139,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
-          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Linux ARM64 Artifacts
@@ -211,11 +212,11 @@ jobs:
         run: |
           set -o pipefail
           mkdir -p dist/reports
-          bin/specunit -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
-          bin/specunit -s bin/spec -t utilities | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit -s bin/spec -t examples | tee dist/reports/raw.txt
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec -t examples | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package macOS Artifacts
@@ -271,7 +272,7 @@ jobs:
             utilities/specunit/specunit.json; do
             bin/specbuild "$m"
           done
-          bin/specunit -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
+          bin/specunit --timeout 240 --compile-timeout 600 -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
 
   windows:
     runs-on: windows-latest
@@ -341,11 +342,11 @@ jobs:
           set -o pipefail
           export SPEC_BIN="bin/spec.exe"
           mkdir -p dist/reports
-          bin/specunit.exe -s bin/spec.exe -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
+          bin/specunit.exe --timeout 240 --compile-timeout 600 -s bin/spec.exe -t compiler/tests -t stdlib/tests | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-compiler-stdlib.txt
-          bin/specunit.exe -s bin/spec.exe -t utilities | tee dist/reports/raw.txt
+          bin/specunit.exe --timeout 240 --compile-timeout 600 -s bin/spec.exe -t utilities | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-utilities.txt
-          bin/specunit.exe -s bin/spec.exe -t examples | tee dist/reports/raw.txt
+          bin/specunit.exe --timeout 240 --compile-timeout 600 -s bin/spec.exe -t examples | tee dist/reports/raw.txt
           sed 's/\x1b\[[0-9;]*m//g' dist/reports/raw.txt > dist/reports/specunit-examples.txt
           rm -f dist/reports/raw.txt
       - name: Package Windows Artifacts

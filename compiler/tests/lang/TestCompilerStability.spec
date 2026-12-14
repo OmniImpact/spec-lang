@@ -136,20 +136,7 @@ Class is BadScopeReadOnly {
 		Assert:isTrue(RuntimeSymbols:isPoolClaim(callee: RuntimeSymbols:MEM_CLAIM_POOL_ADDR));
 	}
 
-	## Verifies --no-opt, default, and --release produce identical runtime behavior,
-	## -j 1 and -j 4 produce byte-for-byte identical LLVM IR, and PoolElisionPass elides
-	## pool frames in scalar-only helpers.
-	Function is testOptimizerEquivalenceDeterminismAndPoolElision(){
-		local String is tmp: Uri:systemTempDir();
-		local String is pid: Process:getPid() as String;
-		local String is specPath: "{{tmp}}/spec_stab_{{pid}}.spec";
-		local String is binNoOpt: "{{tmp}}/spec_stab_noopt_{{pid}}";
-		local String is binDef: "{{tmp}}/spec_stab_def_{{pid}}";
-		local String is binRel: "{{tmp}}/spec_stab_rel_{{pid}}";
-		local String is llJ1: "{{tmp}}/spec_stab_j1_{{pid}}.ll";
-		local String is llJ4: "{{tmp}}/spec_stab_j4_{{pid}}.ll";
-
-		local String is src: '''
+	String is optimizerTestSource: '''
 Class is ScalarMath {
 	Function of Int is sumTo(Int is n){
 		local Int is acc: 0;
@@ -191,17 +178,21 @@ Class is StabProg {
 	}
 }
 ''';
-		Assert:isTrue(File:fileWriteResult(path: specPath, content: src):isOk());
+
+	## Verifies -j 1 and -j 4 produce byte-for-byte identical LLVM IR and PoolElisionPass
+	## elides pool frames in scalar-only helpers (skips native link via --emit-llvm without -o).
+	Function is testOptimizerDeterminismAndPoolElision(){
+		local String is tmp: Uri:systemTempDir();
+		local String is pid: Process:getPid() as String;
+		local String is specPath: "{{tmp}}/spec_stab_det_{{pid}}.spec";
+		local String is llJ1: "{{tmp}}/spec_stab_j1_{{pid}}.ll";
+		local String is llJ4: "{{tmp}}/spec_stab_j4_{{pid}}.ll";
+
+		Assert:isTrue(File:fileWriteResult(path: specPath, content: optimizerTestSource):isOk());
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
 
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--no-opt', '--quiet', '-i', specPath, '-o', binNoOpt])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '1', '--emit-llvm', llJ1, '-i', specPath, '-o', binDef])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '4', '--emit-llvm', llJ4, '-i', specPath, '-o', binDef])));
-		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--release', '--quiet', '-i', specPath, '-o', binRel])));
-
-		Assert:areEqualInt(0, Process:execute(command: binNoOpt, args: Array()));
-		Assert:areEqualInt(0, Process:execute(command: binDef, args: Array()));
-		Assert:areEqualInt(0, Process:execute(command: binRel, args: Array()));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '1', '--emit-llvm', llJ1, '-i', specPath])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-j', '4', '--emit-llvm', llJ4, '-i', specPath])));
 
 		local String is ir1: File:fileReadResult(path: llJ1):unwrapOr(default: '');
 		local String is ir4: File:fileReadResult(path: llJ4):unwrapOr(default: '');
@@ -218,11 +209,34 @@ Class is StabProg {
 		Assert:isFalse(sumFnIr:contains(needle: 'spec_pool_frame'));
 
 		File:fileRemove(path: specPath);
+		File:fileRemove(path: llJ1);
+		File:fileRemove(path: llJ4);
+	}
+
+	## Verifies --no-opt, default, and --release produce identical runtime behavior.
+	Function is testOptimizerModesEquivalence(){
+		local String is tmp: Uri:systemTempDir();
+		local String is pid: Process:getPid() as String;
+		local String is specPath: "{{tmp}}/spec_stab_eq_{{pid}}.spec";
+		local String is binNoOpt: "{{tmp}}/spec_stab_noopt_{{pid}}";
+		local String is binDef: "{{tmp}}/spec_stab_def_{{pid}}";
+		local String is binRel: "{{tmp}}/spec_stab_rel_{{pid}}";
+
+		Assert:isTrue(File:fileWriteResult(path: specPath, content: optimizerTestSource):isOk());
+		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
+
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--no-opt', '-O', '0', '--quiet', '-i', specPath, '-o', binNoOpt])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--quiet', '-i', specPath, '-o', binDef])));
+		Assert:areEqualInt(0, Process:execute(command: specBin, args: Array(['--release', '--quiet', '-i', specPath, '-o', binRel])));
+
+		Assert:areEqualInt(0, Process:execute(command: binNoOpt, args: Array()));
+		Assert:areEqualInt(0, Process:execute(command: binDef, args: Array()));
+		Assert:areEqualInt(0, Process:execute(command: binRel, args: Array()));
+
+		File:fileRemove(path: specPath);
 		File:fileRemove(path: binNoOpt);
 		File:fileRemove(path: binDef);
 		File:fileRemove(path: binRel);
-		File:fileRemove(path: llJ1);
-		File:fileRemove(path: llJ4);
 	}
 }
 

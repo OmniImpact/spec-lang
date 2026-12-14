@@ -53,7 +53,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -109,7 +109,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -174,7 +174,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -256,7 +256,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -314,7 +314,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -369,7 +369,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -440,7 +440,7 @@ Class is LlvmP7{
 		Assert:isTrue(wroteHelper && wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-s', srcDir, '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-s', srcDir, '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -503,7 +503,7 @@ Class is LlvmP8{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -589,7 +589,7 @@ Class is LlvmP9{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -716,7 +716,7 @@ Class is LlvmP10{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--llvm', '--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
@@ -776,7 +776,7 @@ Class is LlvmP10{
 		Assert:isTrue(wrote);
 
 		local String is specBin: Process:getEnv(key: 'SPEC_BIN', default: 'bin/spec');
-		local Int is compRc: Process:execute(command: specBin, args: Array(['--emit-llvm', llPath, '--quiet', '-i', specPath, '-o', binPath]));
+		local Int is compRc: Process:execute(command: specBin, args: Array(['--emit-llvm', llPath, '-O', '0', '--quiet', '-i', specPath, '-o', binPath]));
 		Assert:areEqualInt(0, compRc);
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
