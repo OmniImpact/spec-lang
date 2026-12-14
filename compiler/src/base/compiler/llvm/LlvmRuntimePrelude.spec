@@ -17,7 +17,7 @@ Class is LlvmRuntimePrelude{
 		return '''
 @_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
-@g_spec_active_threads = external global i32
+@g_spec_active_threads = external dso_local global i32
 @.str.oom = private unnamed_addr constant [14 x i8] c"Out of memory\00"
 %struct.SpecHeader = type { i32, i32, ptr }
 define internal noalias ptr @spec_rt_alloc(i64 %size, ptr %destroy) alwaysinline {
