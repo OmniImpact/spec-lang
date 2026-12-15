@@ -1506,8 +1506,13 @@ Class is IrBuilder{
 		currentLine: 0;
 		currentCol: 1;
 
+		local Map of Boolean is builtUv: Map();
 		times pendingUnitVariants:length() { (Int is uvi)
-			buildUnitVariantSingleton(varStruct: pendingUnitVariants:get(index: uvi));
+			local String is uvs: pendingUnitVariants:get(index: uvi);
+			if { !builtUv:has(key: uvs) } then {
+				builtUv:set(key: uvs, value: true);
+				buildUnitVariantSingleton(varStruct: uvs);
+			}
 		}
 
 		local Int is rsti: 0;

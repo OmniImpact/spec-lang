@@ -16,6 +16,7 @@ Class is IrModule{
 	[String] is globalNames: [];
 	[IrType] is globalTypes: [];
 	[String] is globalInits: [];
+	Map of Boolean is globalSeen: Map();
 	[String] is visitDestroyFns: [];
 	[String] is visitFns: [];
 	[Int] is rttiPairStrIds: [];
@@ -37,6 +38,8 @@ Class is IrModule{
 	}
 
 	Function is addGlobal(String is name, IrType is ty, String is initVal){
+		if { globalSeen:has(key: name) } then { return; }
+		globalSeen:set(key: name, value: true);
 		globalNames:push(item: name);
 		globalTypes:push(item: ty);
 		globalInits:push(item: initVal);
