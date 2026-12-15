@@ -19,7 +19,9 @@ Class is Arc{
 		['base', 'sysinternal', as Conditional()],
 		['base', 'sysinternal', as Loops()],
 		['base', 'sysinternal', as Slab()],
-		['base', 'sysinternal', as Heap()]
+		['base', 'sysinternal', as Heap()],
+		['base', 'sysinternal', as Console()],
+		['base', 'sysinternal', as Process()]
 	];
 
 	Function of Int is allocObj(Int is size, Int is destroyFn){
@@ -148,17 +150,10 @@ Class is Arc{
 		Mem:storeI64(ptr: st, byteOffset: 16, val: newCap);
 	}
 
-	Function is addPossibleRoot(Int is objAddr){
-		if { objAddr == 0 } then { return; }
-		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
-		if { Mem:loadI64(ptr: st, byteOffset: 56) != 0 } then { return; }
+	local Function is insertPossibleRootLocked(Int is st, Int is objAddr){
 		local Int is h: objAddr - 16;
-		:lockRoots(st: st);
 		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-		if { (sf & 13) != 0 } then {
-			:unlockRoots(st: st);
-			return;
-		}
+		if { (sf & 13) != 0 } then { return; }
 		Mem:atomicAddI32(addr: h + 4, delta: 8);
 		local Int is used: Mem:loadI64(ptr: st, byteOffset: 8);
 		local Int is cap: Mem:loadI64(ptr: st, byteOffset: 16);
@@ -193,7 +188,41 @@ Class is Arc{
 				}
 			}
 		}
+	}
+
+	Function is addPossibleRoot(Int is objAddr){
+		if { objAddr == 0 } then { return; }
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		if { Mem:loadI64(ptr: st, byteOffset: 56) != 0 } then { return; }
+		:lockRoots(st: st);
+		:insertPossibleRootLocked(st: st, objAddr: objAddr);
 		:unlockRoots(st: st);
+	}
+
+	local Function is requeueUncollectedRoots(Int is st, Int is mBuf, Int is mCap){
+		local Int is mi: 0;
+		while { mi < mCap } {
+			local Int is dk: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32);
+			if { dk != 0 && Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 16) == 1 } then {
+				local Int is expectedRc: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 24);
+				local Int is dh: dk - 16;
+				local Int is hdr64: Mem:atomicLoadI64(addr: dh);
+				local Int is curRc: hdr64 & 4294967295;
+				local Int is curSf: (hdr64 >> 32) & 4294967295;
+				if { curRc > 0 && curRc == expectedRc && (curSf & 13) == 0 && Mem:loadI64(ptr: dh, byteOffset: 8) != 73083690742142 } then {
+					if { Mem:atomicCasI64(addr: dh, expected: hdr64, desired: hdr64 + 1) } then {
+						:lockRoots(st: st);
+						:insertPossibleRootLocked(st: st, objAddr: dk);
+						:unlockRoots(st: st);
+						local Int is oldRc: Mem:atomicSubI32(addr: dh, delta: 1);
+						if { oldRc == 1 } then {
+							:destroyObj(objAddr: dk);
+						}
+					}
+				}
+			}
+			mi: mi + 1;
+		}
 	}
 
 	Function is removePossibleRoot(Int is objAddr){
@@ -232,6 +261,45 @@ Class is Arc{
 		:unlockRoots(st: st);
 	}
 
+	local Function of Int is visitCapOf(Int is st){
+		return Mem:loadI64(ptr: st, byteOffset: 40) & 4294967295;
+	}
+
+	Function is setCycleWarning(Boolean is enabled){
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		:lockRoots(st: st);
+		local Int is cur: Mem:loadI64(ptr: st, byteOffset: 40);
+		local Int is mode: if({ enabled }, { 2 }, { 1 });
+		Mem:storeI64(ptr: st, byteOffset: 40, val: (cur & 4294967295) | (mode << 32));
+		:unlockRoots(st: st);
+	}
+
+	local Function of Boolean is isCycleWarningEnabled(Int is st){
+		local Int is mode: (Mem:loadI64(ptr: st, byteOffset: 40) >> 32) & 3;
+		if { mode == 2 } then { return true; }
+		if { mode == 1 } then { return false; }
+		local Int is kb: Heap:allocMem(bytes: 16);
+		Mem:storeByte(ptr: kb, byteOffset: 0, val: 83);
+		Mem:storeByte(ptr: kb, byteOffset: 1, val: 80);
+		Mem:storeByte(ptr: kb, byteOffset: 2, val: 69);
+		Mem:storeByte(ptr: kb, byteOffset: 3, val: 67);
+		Mem:storeByte(ptr: kb, byteOffset: 4, val: 95);
+		Mem:storeByte(ptr: kb, byteOffset: 5, val: 65);
+		Mem:storeByte(ptr: kb, byteOffset: 6, val: 82);
+		Mem:storeByte(ptr: kb, byteOffset: 7, val: 67);
+		Mem:storeByte(ptr: kb, byteOffset: 8, val: 95);
+		Mem:storeByte(ptr: kb, byteOffset: 9, val: 87);
+		Mem:storeByte(ptr: kb, byteOffset: 10, val: 65);
+		Mem:storeByte(ptr: kb, byteOffset: 11, val: 82);
+		Mem:storeByte(ptr: kb, byteOffset: 12, val: 78);
+		Mem:storeByte(ptr: kb, byteOffset: 13, val: 0);
+		local Int is envVal: base:sysinternal:Process:pal_getenv(key_cstr: kb);
+		Heap:freeMem(ptr: kb);
+		local Boolean is enabled: envVal != 0 && Mem:loadByte(ptr: envVal, byteOffset: 0) == 49 && Mem:loadByte(ptr: envVal, byteOffset: 1) == 0;
+		:setCycleWarning(enabled: enabled);
+		return enabled;
+	}
+
 	Function is ensureVisitMap(Int is st){
 		if { Mem:loadI64(ptr: st, byteOffset: 32) != 0 } then { return; }
 		local Int is regAddr: base:sysinternal:Mem:visitRegistryAddr();
@@ -240,8 +308,8 @@ Class is Arc{
 		while { cap < regCount * 2 } {
 			cap: cap * 2;
 		}
-		local Int is tbl: Heap:allocMem(bytes: cap * 16);
-		Mem:set(dst: tbl, byteVal: 0, bytes: cap * 16);
+		local Int is tbl: Heap:allocMem(bytes: cap * 16 + 512);
+		Mem:set(dst: tbl, byteVal: 0, bytes: cap * 16 + 512);
 		local Int is mask: cap - 1;
 		local Int is i: 0;
 		while { i < regCount } {
@@ -258,14 +326,17 @@ Class is Arc{
 			i: i + 1;
 		}
 		Mem:storeI64(ptr: st, byteOffset: 32, val: tbl);
-		Mem:storeI64(ptr: st, byteOffset: 40, val: cap);
+		:lockRoots(st: st);
+		local Int is prev40: Mem:loadI64(ptr: st, byteOffset: 40);
+		Mem:storeI64(ptr: st, byteOffset: 40, val: (prev40 & -4294967296) | cap);
+		:unlockRoots(st: st);
 	}
 
 	Function of Int is lookupVisitFn(Int is st, Int is destroyFn){
 		if { destroyFn == 0 } then { return 0; }
 		:ensureVisitMap(st: st);
 		local Int is tbl: Mem:loadI64(ptr: st, byteOffset: 32);
-		local Int is cap: Mem:loadI64(ptr: st, byteOffset: 40);
+		local Int is cap: :visitCapOf(st: st);
 		if { tbl == 0 || cap == 0 } then { return 0; }
 		local Int is mask: cap - 1;
 		local Int is idx: :hashAddr(addr: destroyFn) & mask;
@@ -465,6 +536,194 @@ Class is Arc{
 		}
 	}
 
+	local Function of Int is bufPutByte(Int is buf, Int is pos, Int is cap, Int is ch){
+		if { pos >= cap } then { return pos; }
+		Mem:storeByte(ptr: buf, byteOffset: pos, val: ch);
+		return pos + 1;
+	}
+
+	local Function of Int is bufPutCstr(Int is buf, Int is pos, Int is cap, Int is cstrAddr){
+		if { cstrAddr == 0 || cstrAddr < 4096 || pos >= cap } then { return pos; }
+		local Int is n: Mem:cstrLen(cstrAddr: cstrAddr);
+		local Int is rem: cap - pos;
+		if { n > rem } then { n: rem; }
+		if { n > 0 } then {
+			Mem:copy(dst: buf + pos, src: cstrAddr, bytes: n);
+		}
+		return pos + n;
+	}
+
+	local Function of Int is bufPutUInt(Int is buf, Int is pos, Int is cap, Int is val){
+		if { val <= 0 } then { return :bufPutByte(buf: buf, pos: pos, cap: cap, ch: 48); }
+		local Int is tmp: Heap:allocMem(bytes: 32);
+		local Int is len: 0;
+		local Int is n: val;
+		while { n > 0 && len < 24 } {
+			local Int is d: n % 10;
+			Mem:storeByte(ptr: tmp, byteOffset: len, val: 48 + d);
+			n: n / 10;
+			len: len + 1;
+		}
+		local Int is p: pos;
+		while { len > 0 } {
+			len: len - 1;
+			p: :bufPutByte(buf: buf, pos: p, cap: cap, ch: Mem:loadByte(ptr: tmp, byteOffset: len));
+		}
+		Heap:freeMem(ptr: tmp);
+		return p;
+	}
+
+	local Function of Int is bufPutWord4(Int is buf, Int is pos, Int is cap, Int is a, Int is b, Int is c, Int is d){
+		local Int is p: :bufPutByte(buf: buf, pos: pos, cap: cap, ch: a);
+		if { b != 0 } then { p: :bufPutByte(buf: buf, pos: p, cap: cap, ch: b); }
+		if { c != 0 } then { p: :bufPutByte(buf: buf, pos: p, cap: cap, ch: c); }
+		if { d != 0 } then { p: :bufPutByte(buf: buf, pos: p, cap: cap, ch: d); }
+		return p;
+	}
+
+	local Function of Boolean is markWarnSignature(Int is st, Int is sig){
+		:ensureVisitMap(st: st);
+		local Int is tbl: Mem:loadI64(ptr: st, byteOffset: 32);
+		local Int is vCap: :visitCapOf(st: st);
+		if { tbl == 0 || vCap == 0 } then { return false; }
+		local Int is dedup: tbl + vCap * 16;
+		local Int is s: if({ sig == 0 }, { 1 }, { sig });
+		local Int is idx: s & 63;
+		local Int is probes: 0;
+		while { probes < 64 } {
+			local Int is cur: Mem:loadI64(ptr: dedup, byteOffset: idx * 8);
+			if { cur == s } then { return false; }
+			if { cur == 0 } then {
+				Mem:storeI64(ptr: dedup, byteOffset: idx * 8, val: s);
+				return true;
+			}
+			idx: (idx + 1) & 63;
+			probes: probes + 1;
+		}
+		return false;
+	}
+
+	local Function is reportReclaimedCycle(Int is st, Int is deadObjs, Int is deadFns, Int is deadCount){
+		if { deadCount <= 0 || !:isCycleWarningEnabled(st: st) } then { return; }
+		local Int is grp: Heap:allocMem(bytes: 256);
+		local Int is uniq: 0;
+		local Int is sig: 0;
+		local Boolean is overflow: false;
+		local Int is i: 0;
+		while { i < deadCount } {
+			local Int is dfn: Mem:loadI64(ptr: deadFns, byteOffset: i * 8);
+			local Int is obj: Mem:loadI64(ptr: deadObjs, byteOffset: i * 8);
+			local Int is gi: 0;
+			local Boolean is found: false;
+			while { gi < uniq && !found } {
+				if { Mem:loadI64(ptr: grp, byteOffset: gi * 24) == dfn } then {
+					local Int is prevC: Mem:loadI64(ptr: grp, byteOffset: gi * 24 + 16);
+					Mem:storeI64(ptr: grp, byteOffset: gi * 24 + 16, val: prevC + 1);
+					found: true;
+				}
+				gi: gi + 1;
+			}
+			if { !found } then {
+				sig: sig ^ :hashAddr(addr: dfn);
+				if { uniq < 8 } then {
+					Mem:storeI64(ptr: grp, byteOffset: uniq * 24, val: dfn);
+					Mem:storeI64(ptr: grp, byteOffset: uniq * 24 + 8, val: obj);
+					Mem:storeI64(ptr: grp, byteOffset: uniq * 24 + 16, val: 1);
+					uniq: uniq + 1;
+				} else {
+					overflow: true;
+				}
+			}
+			i: i + 1;
+		}
+		if { !:markWarnSignature(st: st, sig: sig) } then {
+			Heap:freeMem(ptr: grp);
+			return;
+		}
+		local Int is regAddr: base:sysinternal:Mem:visitRegistryAddr();
+		local Int is regCount: base:sysinternal:Mem:visitRegistryCount();
+		local Int is boxDfn: if({ regCount > 0 }, { Mem:loadI64(ptr: regAddr, byteOffset: 0) }, { 0 });
+		local Int is cloDfn: if({ regCount > 1 }, { Mem:loadI64(ptr: regAddr, byteOffset: 16) }, { 0 });
+		local Int is outBuf: Heap:allocMem(bytes: 512);
+		local Int is cap: 512;
+		# "[spec:arc] reclaimed "
+		local Int is p: :bufPutWord4(buf: outBuf, pos: 0, cap: cap, a: 91, b: 115, c: 112, d: 101);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 99, b: 58, c: 97, d: 114);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 99, b: 93, c: 32, d: 114);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 101, b: 99, c: 108, d: 97);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 105, b: 109, c: 101, d: 100);
+		p: :bufPutByte(buf: outBuf, pos: p, cap: cap, ch: 32);
+		p: :bufPutUInt(buf: outBuf, pos: p, cap: cap, val: deadCount);
+		# " cyclic object(s): "
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 32, b: 99, c: 121, d: 99);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 108, b: 105, c: 99, d: 32);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 111, b: 98, c: 106, d: 101);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 99, b: 116, c: 40, d: 115);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 41, b: 58, c: 32, d: 0);
+		local Int is ui: 0;
+		while { ui < uniq } {
+			if { ui > 0 } then {
+				p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 44, b: 32, c: 0, d: 0);
+			}
+			local Int is uDfn: Mem:loadI64(ptr: grp, byteOffset: ui * 24);
+			local Int is uObj: Mem:loadI64(ptr: grp, byteOffset: ui * 24 + 8);
+			local Int is uCnt: Mem:loadI64(ptr: grp, byteOffset: ui * 24 + 16);
+			if { uDfn != 0 && uDfn == boxDfn } then {
+				p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 66, b: 111, c: 120, d: 0);
+			} else if { uDfn != 0 && uDfn == cloDfn } then {
+				p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 67, b: 108, c: 111, d: 115);
+				p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 117, b: 114, c: 101, d: 0);
+			} else {
+				local Int is tnPtr: Mem:loadI64(ptr: uObj, byteOffset: 0);
+				if { tnPtr >= 4096 } then {
+					p: :bufPutCstr(buf: outBuf, pos: p, cap: cap, cstrAddr: tnPtr);
+				} else {
+					p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 79, b: 98, c: 106, d: 0);
+				}
+			}
+			p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 32, b: 40, c: 0, d: 0);
+			p: :bufPutUInt(buf: outBuf, pos: p, cap: cap, val: uCnt);
+			p: :bufPutByte(buf: outBuf, pos: p, cap: cap, ch: 41);
+			ui: ui + 1;
+		}
+		if { overflow } then {
+			p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 44, b: 32, c: 46, d: 46);
+			p: :bufPutByte(buf: outBuf, pos: p, cap: cap, ch: 46);
+		}
+		base:sysinternal:Console:pal_error_line(data_addr: outBuf, len: p);
+		Heap:freeMem(ptr: outBuf);
+		Heap:freeMem(ptr: grp);
+	}
+
+	local Function is destroyAndFreeDead(Int is deadObjs, Int is deadFns, Int is deadCount){
+		# Run all destructors before freeing any dead object's memory
+		local Int is di: 0;
+		while { di < deadCount } {
+			local Int is fnP: Mem:loadI64(ptr: deadFns, byteOffset: di * 8);
+			if { fnP != 0 } then {
+				local Int is objP: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
+				Mem:callDestroy(fnPtr: fnP, objPtr: objP);
+			}
+			di: di + 1;
+		}
+		# Free all dead object headers
+		di: 0;
+		while { di < deadCount } {
+			local Int is objP2: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
+			local Int is dh2: objP2 - 16;
+			local Int is sf2: Mem:atomicLoadI32(addr: dh2 + 4);
+			if { (sf2 & 4) == 0 } then {
+				local Int is slen: sf2 >> 16;
+				if { slen != 0 } then {
+					Slab:freeSlot(slotAddr: dh2);
+				} else {
+					Heap:freeMem(ptr: dh2);
+				}
+			}
+			di: di + 1;
+		}
+	}
+
 	Function of Int is prune(){
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		if { !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) } then { return 0; }
@@ -516,6 +775,7 @@ Class is Arc{
 			}
 
 			if { !consistent } then {
+				:requeueUncollectedRoots(st: st, mBuf: mBuf, mCap: mCap);
 				deadCount: 0;
 			}
 
@@ -542,34 +802,8 @@ Class is Arc{
 					mi: mi + 1;
 				}
 
-				# Run all destructors before freeing any dead object's memory
-				di: 0;
-				while { di < deadCount } {
-					local Int is fnP: Mem:loadI64(ptr: deadFns, byteOffset: di * 8);
-					if { fnP != 0 } then {
-						local Int is objP: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
-						Mem:callDestroy(fnPtr: fnP, objPtr: objP);
-					}
-					di: di + 1;
-				}
-
-				# Free all dead object headers
-				di: 0;
-				while { di < deadCount } {
-					local Int is objP2: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
-					local Int is dh2: objP2 - 16;
-					local Int is sf2: Mem:atomicLoadI32(addr: dh2 + 4);
-					if { (sf2 & 4) == 0 } then {
-						local Int is slen: sf2 >> 16;
-						if { slen != 0 } then {
-							Slab:freeSlot(slotAddr: dh2);
-						} else {
-							Heap:freeMem(ptr: dh2);
-						}
-					}
-					di: di + 1;
-				}
-
+				:reportReclaimedCycle(st: st, deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
+				:destroyAndFreeDead(deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
 				Heap:freeMem(ptr: deadObjs);
 				Heap:freeMem(ptr: deadFns);
 			}

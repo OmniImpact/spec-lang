@@ -230,9 +230,15 @@ Class is Mem{
 	}
 
 	## Reclaims unreachable ARC reference cycles on demand using trial deletion.
-	## Returns the number of cyclic objects reclaimed (0 while worker threads are active).
+	## Returns the number of cyclic objects reclaimed (0 if another prune is active or concurrent mutation aborts the pass).
 	Function of Int is prune(){
 		return base:sysinternal:Arc:prune();
+	}
+
+	## Enables or disables stderr warnings when `Mem:prune()` reclaims reference cycles.
+	## Overrides the `SPEC_ARC_WARN` environment variable for the current process.
+	Function is setCycleWarning(Boolean is enabled){
+		base:sysinternal:Arc:setCycleWarning(enabled: enabled);
 	}
 
 	## Computes/returns call construct (`Any`) from [fnAddr].

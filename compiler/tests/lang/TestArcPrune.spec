@@ -4,7 +4,8 @@ Class of SpecUnitTest is TestArcPrune{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'sys', as Mem()]
+		['base', 'sys', as Mem()],
+		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	replace [Str] is testGroup: ['lang', 'arc'];
@@ -130,6 +131,55 @@ Class of SpecUnitTest is TestArcPrune{
 		}
 		# All 50 non-cyclic CycleNode temporaries must already be destroyed before the function returns
 		Assert:areEqualInt(50, ctr:destroyed);
+	}
+
+	Function is testCycleWarningEnableAndDisable(){
+		local PruneCounter is ctr: ();
+		Mem:setCycleWarning(enabled: true);
+		:makeDirectCycle(ctr: ctr);
+		local Int is r1: Mem:prune();
+		Assert:isTrue(r1 >= 2);
+		Assert:areEqualInt(2, ctr:destroyed);
+		# Second identical cycle exercises deduplication without re-entrancy
+		:makeDirectCycle(ctr: ctr);
+		local Int is r2: Mem:prune();
+		Assert:isTrue(r2 >= 2);
+		Assert:areEqualInt(4, ctr:destroyed);
+		:makeClosureCycle(ctr: ctr);
+		local Int is r3: Mem:prune();
+		Assert:isTrue(r3 >= 1);
+		Assert:areEqualInt(5, ctr:destroyed);
+		Mem:setCycleWarning(enabled: false);
+	}
+
+	Function is testConcurrentMutationPreservesDeadCycle(){
+		local PruneCounter is ctr: ();
+		local |Int| is stop: 0;
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: { (ThreadScope is scope)
+				local Task of Int is t: scope:spawn(task: local Function of Int(){
+					local PruneCounter is localCtr: ();
+					local Int is iters: 0;
+					while { stop:get() == 0 && iters < 2000 } {
+						local CycleNode is a: (tag: 'wA', counter: localCtr);
+						local CycleNode is b: (tag: 'wB', counter: localCtr);
+						a:peer: b;
+						a:peer: CycleBase();
+						iters: iters + 1;
+					}
+					return iters;
+				});
+				repeat 20 {
+					:makeDirectCycle(ctr: ctr);
+					Mem:prune();
+				}
+				stop:set(val: 1);
+				t:await();
+			}
+		);
+		Mem:prune();
+		Assert:areEqualInt(40, ctr:destroyed);
 	}
 }
 
