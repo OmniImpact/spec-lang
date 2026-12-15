@@ -32,6 +32,12 @@
       "description": "Comma-separated list of source directories"
     },
     {
+      "long": "lib-dir",
+      "type": "list",
+      "arg": "dir",
+      "description": "Library package source directory cached across builds (repeatable)"
+    },
+    {
       "short": "j",
       "long": "threads",
       "type": "int",
@@ -93,12 +99,12 @@
     {
       "long": "no-cache",
       "type": "bool",
-      "description": "Disable per-package stdlib object caching"
+      "description": "Disable per-library object caching"
     },
     {
       "long": "clean-cache",
       "type": "bool",
-      "description": "Rebuild cached spec_runtime.o and clear IR/stdlib cache"
+      "description": "Rebuild cached spec_runtime.o and clear IR/library cache"
     },
     {
       "long": "quiet",

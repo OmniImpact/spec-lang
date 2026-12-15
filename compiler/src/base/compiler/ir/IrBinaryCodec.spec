@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 2;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 4;
+	Int is metaVersion: 5;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -732,15 +732,10 @@ Class is IrBinaryCodec{
 		local Int is savedAnon: r:readUVarintOr(default: 0);
 		lastDecodedShardCount: r:readUVarintOr(default: 1);
 		local Int is expStr: r:readUVarintOr(default: 0);
-		local Int is expGlob: r:readUVarintOr(default: 0);
-		local Int is expVis: r:readUVarintOr(default: 0);
-		local Int is expSt: r:readUVarintOr(default: 0);
-		if {
-			targetMod:stringLiterals:length() != expStr
-			|| targetMod:globalNames:length() != expGlob
-			|| targetMod:visitDestroyFns:length() != expVis
-			|| targetMod:structs:length() != expSt
-		} then {
+		r:readUVarintOr(default: 0);
+		r:readUVarintOr(default: 0);
+		r:readUVarintOr(default: 0);
+		if { targetMod:stringLiterals:length() != expStr } then {
 			return -1;
 		}
 		local [String] is uvs: readStringList(r: r);

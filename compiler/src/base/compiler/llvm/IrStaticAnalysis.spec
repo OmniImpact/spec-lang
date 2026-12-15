@@ -1765,6 +1765,9 @@ Class is IrStaticAnalysis{
 			return true;
 		}
 		if { callee:startsWith(prefix: '__closure__') } then {
+			if { b:useLibCache && b:libTierForClass(cls: b:currentClassInfo) >= 0 } then {
+				return true;
+			}
 			local String is sig: callee:substring(start: 11, end: callee:length());
 			return b:canUnwindClosureSigs:has(key: sig);
 		}

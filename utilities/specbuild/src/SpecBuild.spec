@@ -49,7 +49,7 @@ Class is SpecBuild{
 		Output:line('  --release, --prod          Build with -Os and ThinLTO for production (default: dev -Og)');
 		Output:line('  -O, --opt <level>          Clang optimization level: 0, 1, 2, 3, s, z, g');
 		Output:line('  --lto / --no-lto           Enable or disable ThinLTO (-flto=thin)');
-		Output:line('  --no-cache                 Disable per-package stdlib object caching');
+		Output:line('  --no-cache                 Disable per-library object caching');
 		Output:line('  --debug                    Force debug -Og build with DWARF info');
 		Output:line('  -v, --verbose              Display detailed compiler commands');
 		Output:line('  -h, --help                 Display this help message');
@@ -228,6 +228,7 @@ Class is SpecBuild{
 		String is output,
 		String is configDir,
 		Array of String is sourceDirs,
+		Array of String is libDirs,
 		Array of String is flags,
 		String is winResObj
 	){
@@ -264,6 +265,13 @@ Class is SpecBuild{
 			if { sd != '' } then {
 				specArgs:add(item: '-s');
 				specArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
+			}
+		}
+		times libDirs:length() { (Int is li)
+			local String is ld: libDirs:get(index: li, default: '');
+			if { ld != '' } then {
+				specArgs:add(item: '--lib-dir');
+				specArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: ld));
 			}
 		}
 		times flags:length() { (Int is fi)
@@ -371,7 +379,7 @@ Class is SpecBuild{
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			cli: cli, resolvedSource: resolvedSource, output: targetOut,
-			configDir: configDir, sourceDirs: manifest:sourceDirs, flags: manifest:flags, winResObj: winResObj
+			configDir: configDir, sourceDirs: manifest:sourceDirs, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
 		);
 		times libsBuilder:linkObjs:length() { (Int is oi)
 			specArgs:add(item: '--link-obj');

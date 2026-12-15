@@ -1017,7 +1017,7 @@ Class is IrReachabilityAnalyzer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
-			if { isSysCls || entryClass == '' } then {
+			if { isSysCls || entryClass == '' || (b:useLibCache && b:libTierForClass(cls: cls) >= 0) } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
 					if { m:kind == MemberKind:METHOD } then {

@@ -16,6 +16,7 @@ Class of JsonModel is BuildManifest{
 	String is source: '';
 	String is output: '';
 	Array of String is sourceDirs: Array();
+	Array of String is libDirs: Array();
 	Array of String is flags: Array();
 	Array of String is libs: Array();
 	Array of String is plugins: Array();
