@@ -138,7 +138,19 @@ Class is Arc{
 	Function is rootsGrow(Int is st){
 		local Int is oldBuf: Mem:loadI64(ptr: st, byteOffset: 0);
 		local Int is oldCap: Mem:loadI64(ptr: st, byteOffset: 16);
-		local Int is newCap: if({ oldCap == 0 }, { 64 }, { oldCap * 2 });
+		local Int is live: 0;
+		if { oldBuf != 0 } then {
+			local Int is ci: 0;
+			while { ci < oldCap } {
+				if { Mem:loadI64(ptr: oldBuf, byteOffset: ci * 8) > 1 } then {
+					live: live + 1;
+				}
+				ci: ci + 1;
+			}
+		}
+		local Int is newCap: if({ oldCap == 0 }, { 64 }, {
+			if({ live * 10 >= oldCap * 4 }, { oldCap * 2 }, { oldCap })
+		});
 		local Int is newBuf: Heap:allocMem(bytes: newCap * 8);
 		Mem:set(dst: newBuf, byteVal: 0, bytes: newCap * 8);
 		local Int is newMask: newCap - 1;
@@ -170,8 +182,8 @@ Class is Arc{
 		:lockRoots(st: st);
 		sp: Mem:loadI64(ptr: st, byteOffset: 0);
 		if { sp == 0 } then {
-			sp: Heap:allocMem(bytes: 576);
-			Mem:set(dst: sp, byteVal: 0, bytes: 576);
+			sp: Heap:allocMem(bytes: 1600);
+			Mem:set(dst: sp, byteVal: 0, bytes: 1600);
 			Mem:atomicStoreI64(addr: st, val: sp);
 		}
 		:unlockRoots(st: st);
@@ -213,15 +225,25 @@ Class is Arc{
 	Function is freeOrQuarantine(Int is ptr, Int is kind){
 		if { ptr == 0 } then { return; }
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		if { !base:sysinternal:Mem:isMultithreaded() && Mem:loadI64(ptr: st, byteOffset: 56) == 0 } then {
+			if { kind == 0 } then {
+				Slab:freeSlot(slotAddr: ptr);
+			} else {
+				Heap:freeMem(ptr: ptr);
+			}
+			return;
+		}
 		local Int is sp: :ensureStripes(st: st);
 		local Int is ext: sp + 512;
 		if { Mem:atomicLoadI64(addr: st + 56) != 0 } then {
 			:quarantinePush(ext: ext, ptr: ptr, kind: kind);
 			return;
 		}
-		Mem:atomicAddI64(addr: ext, delta: 1);
+		local Int is tid: Mem:tlsGetI64(slot: 14);
+		local Int is inFreeSlot: ext + 64 + ((tid >> 12) & 15) * 64;
+		Mem:atomicAddI64(addr: inFreeSlot, delta: 1);
 		if { Mem:atomicLoadI64(addr: st + 56) != 0 } then {
-			Mem:atomicAddI64(addr: ext, delta: -1);
+			Mem:atomicAddI64(addr: inFreeSlot, delta: -1);
 			:quarantinePush(ext: ext, ptr: ptr, kind: kind);
 			return;
 		}
@@ -230,7 +252,7 @@ Class is Arc{
 		} else {
 			Heap:freeMem(ptr: ptr);
 		}
-		Mem:atomicAddI64(addr: ext, delta: -1);
+		Mem:atomicAddI64(addr: inFreeSlot, delta: -1);
 	}
 
 	local Function is freeQuarantinedList(Int is qBuf, Int is qLen){
@@ -1006,7 +1028,11 @@ Class is Arc{
 		local Int is sp: :ensureStripes(st: st);
 		local Int is ext: sp + 512;
 		if { !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) } then { return 0; }
-		while { Mem:atomicLoadI64(addr: ext) != 0 } {
+		local Int is fi: 0;
+		while { fi < 16 } {
+			while { Mem:atomicLoadI64(addr: ext + 64 + fi * 64) != 0 } {
+			}
+			fi: fi + 1;
 		}
 
 		local Int is ctx: Heap:allocMem(bytes: 64);

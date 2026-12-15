@@ -96,29 +96,16 @@ mark:
 done:
   ret void
 }
-define internal void @spec_rt_release(ptr %obj) alwaysinline {
-  %isnull = icmp eq ptr %obj, null
-  br i1 %isnull, label %done, label %chk_mt
-chk_mt:
+define internal void @__spec_rt_release_slow(ptr %obj) noinline {
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
-  %is_freed = icmp eq i64 %df, 73083690742142
-  br i1 %is_freed, label %uaf, label %chk_mt_ok
-uaf:
-  call void @spec_panic(ptr @.str.uaf_release)
-  unreachable
-chk_mt_ok:
   %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
   %is_mt = icmp sgt i32 %mt, 0
   br i1 %is_mt, label %atomic_path, label %fast_path
 fast_path:
   %sfp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
   %sf = load i32, ptr %sfp, align 4
-  %imm = and i32 %sf, 1
-  %is_imm = icmp ne i32 %imm, 0
-  br i1 %is_imm, label %done, label %fast_dec
-fast_dec:
   %rc = load i32, ptr %h, align 4
   %is_one = icmp eq i32 %rc, 1
   br i1 %is_one, label %fast_destroy, label %fast_chk0
@@ -181,6 +168,45 @@ atomic_destroy:
 reentrant_slow:
   %oa0 = ptrtoint ptr %obj to i64
   call void @Arc_release(ptr null, i64 %oa0)
+  br label %done
+done:
+  ret void
+}
+define internal void @spec_rt_release(ptr %obj) alwaysinline {
+  %isnull = icmp eq ptr %obj, null
+  br i1 %isnull, label %done, label %chk_mt
+chk_mt:
+  %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
+  %dfp = getelementptr inbounds i8, ptr %h, i64 8
+  %df = load i64, ptr %dfp, align 8
+  %is_freed = icmp eq i64 %df, 73083690742142
+  br i1 %is_freed, label %uaf, label %chk_mt_ok
+uaf:
+  call void @spec_panic(ptr @.str.uaf_release)
+  unreachable
+chk_mt_ok:
+  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
+  %is_mt = icmp sgt i32 %mt, 0
+  br i1 %is_mt, label %slow_call, label %fast_path
+fast_path:
+  %sfp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
+  %sf = load i32, ptr %sfp, align 4
+  %imm = and i32 %sf, 1
+  %is_imm = icmp ne i32 %imm, 0
+  br i1 %is_imm, label %done, label %fast_chk
+fast_chk:
+  %rc = load i32, ptr %h, align 4
+  %gt1 = icmp sgt i32 %rc, 1
+  %skip_pr = and i32 %sf, 28
+  %is_skip_pr = icmp ne i32 %skip_pr, 0
+  %fast_ok = and i1 %gt1, %is_skip_pr
+  br i1 %fast_ok, label %fast_dec, label %slow_call
+fast_dec:
+  %rc1 = sub i32 %rc, 1
+  store i32 %rc1, ptr %h, align 4
+  br label %done
+slow_call:
+  call void @__spec_rt_release_slow(ptr %obj)
   br label %done
 done:
   ret void
@@ -1520,6 +1546,7 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 			text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = hidden global [2 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = hidden global [54 x ptr] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
+			text: text:replaceAll(search: 'define internal void @__spec_rt_release_slow(ptr %obj) noinline {', replacement: 'define hidden void @__spec_rt_release_slow(ptr %obj) noinline {');
 			return text;
 		}
 		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external thread_local global [32 x i64]');
@@ -1537,6 +1564,13 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 		text: text:replaceAll(search: 'define void @__spec_closure_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_closure_visit(ptr %self, ptr %cb) {');
 		text: text:replaceAll(search: 'define void @__spec_box_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_box_destroy(ptr %self) {');
 		text: text:replaceAll(search: 'define void @__spec_box_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_box_visit(ptr %self, ptr %cb) {');
+		local Int is rslIdx: text:indexOf(search: 'define internal void @__spec_rt_release_slow(ptr %obj) noinline {', default: -1);
+		if { rslIdx >= 0 } then {
+			local Int is rslEnd: text:indexOfFrom(search: "\n}\n", from: rslIdx, default: -1);
+			if { rslEnd > rslIdx } then {
+				text: "{{text:substring(start: 0, end: rslIdx)}}declare hidden void @__spec_rt_release_slow(ptr)\n{{text:substring(start: rslEnd + 3, end: text:length())}}";
+			}
+		}
 		return text;
 	}
 

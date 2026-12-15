@@ -486,7 +486,8 @@ Class is LlvmEmitter{
 			}
 			weights:push(item: w0);
 			fnDecls:push(item: emitFunctionDecl(fn: f0));
-			if { !dbgFlag && !f0:isExternal && !skipF0 && f0:name != 'main' && (w0 <= 40 || (f0:alwaysInline && w0 <= 80)) } then {
+			local Boolean is isPoolDrain: f0:name == 'Pool_poolReleaseTo' || f0:name == 'Pool_releaseToTransferring';
+			if { !dbgFlag && !f0:isExternal && !skipF0 && !isPoolDrain && f0:name != 'main' && (w0 <= 40 || (f0:alwaysInline && w0 <= 80)) } then {
 				fnAvailExt:push(item: instEm:emitFunction(fn: f0, availableExternally: true));
 			} else {
 				fnAvailExt:push(item: '');

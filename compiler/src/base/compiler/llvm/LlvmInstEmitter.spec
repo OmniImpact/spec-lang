@@ -501,8 +501,49 @@ Class is LlvmInstEmitter{
 		return found;
 	}
 
+	local Function of Boolean is isScalarOrStringType(String is ft){
+		return ft == 'String' || ft == 'Str' || ft == 'Int' || ft == 'Int8' || ft == 'Int16'
+			|| ft == 'Int32' || ft == 'Int64' || ft == 'UInt8' || ft == 'UInt16'
+			|| ft == 'UInt32' || ft == 'UInt64' || ft == 'Float' || ft == 'Float32'
+			|| ft == 'Float64' || ft == 'Boolean' || ft == 'Byte';
+	}
+
+	local Function of Boolean is pushTypeDep(String is ft, Map of String is nameByKey, [String] is outDeps){
+		if { isScalarOrStringType(ft: ft) } then { return true; }
+		local String is depName: nameByKey:get(key: ft, default: '');
+		if { depName != '' } then {
+			outDeps:push(item: depName);
+			return true;
+		}
+		return false;
+	}
+
+	local Function of Boolean is collectSpecializedContainerDeps(String is sname, Map of String is nameByKey, [String] is outDeps){
+		if { sname:startsWith(prefix: 'Array__') } then {
+			return pushTypeDep(ft: sname:substring(start: 7, end: sname:length()), nameByKey: nameByKey, outDeps: outDeps);
+		}
+		if { sname:startsWith(prefix: 'List__') } then {
+			return pushTypeDep(ft: sname:substring(start: 6, end: sname:length()), nameByKey: nameByKey, outDeps: outDeps);
+		}
+		if { sname:startsWith(prefix: 'Map__') } then {
+			local String is rest: sname:substring(start: 5, end: sname:length());
+			local Int is sep: rest:indexOf(search: '__', default: -1);
+			if { sep <= 0 } then { return false; }
+			local String is kType: rest:substring(start: 0, end: sep);
+			local String is vType: rest:substring(start: sep + 2, end: rest:length());
+			if { vType:contains(needle: '__') } then { return false; }
+			return pushTypeDep(ft: kType, nameByKey: nameByKey, outDeps: outDeps)
+				&& pushTypeDep(ft: vType, nameByKey: nameByKey, outDeps: outDeps);
+		}
+		return false;
+	}
+
 	local Function of Boolean is collectStructDeps(IrStruct is st, Map of String is nameByKey, Map of Boolean is customVisit, [String] is outDeps){
-		if { st:isAnonymous || st:name == 'SpecUnion' || customVisit:get(key: st:name, default: false) } then { return false; }
+		if { st:isAnonymous || st:name == 'SpecUnion' } then { return false; }
+		if { st:name:startsWith(prefix: 'Array__') || st:name:startsWith(prefix: 'List__') || st:name:startsWith(prefix: 'Map__') } then {
+			return collectSpecializedContainerDeps(sname: st:name, nameByKey: nameByKey, outDeps: outDeps);
+		}
+		if { customVisit:get(key: st:name, default: false) } then { return false; }
 		local Map[Int, String] is typeByIdx: Map();
 		local Int is mfCount: st:metaFieldIndices:length();
 		times mfCount { (Int is mfi)

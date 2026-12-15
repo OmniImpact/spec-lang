@@ -491,8 +491,16 @@ Class is IrReachabilityAnalyzer{
 			}
 		}
 		enqueueInheritedCalledMethods(sname: sname);
+		if { b:specBaseMap:get(key: sname, default: '') == 'Result' } then {
+			local String is okSn: resolveReachStruct(rawName: "{{sname}}_Ok");
+			if { okSn != '' } then { markClassLive(sname: okSn); }
+			local String is errSn: resolveReachStruct(rawName: "{{sname}}_Err");
+			if { errSn != '' } then { markClassLive(sname: errSn); }
+		}
 		if { classByStruct:has(key: sname) } then {
+			local ClassInfo is prevClsInfo: b:currentClassInfo;
 			local ClassInfo is cls: classByStruct:get(key: sname, default: ClassInfo(name: '', baseClass: '', members: []));
+			b:currentClassInfo: cls;
 			local Boolean is hasHeld: false;
 			each cls:members { (Member is m)
 				local Boolean is isHeldField: m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD);
@@ -515,6 +523,7 @@ Class is IrReachabilityAnalyzer{
 				markClassMethodHierarchy(sname: 'Map', mname: 'get');
 				markClassMethodHierarchy(sname: 'Map', mname: 'set');
 			}
+			b:currentClassInfo: prevClsInfo;
 		}
 	}
 
@@ -971,6 +980,10 @@ Class is IrReachabilityAnalyzer{
 			while { mIdx >= 0 } {
 				local Member is mm: allMethods:get(index: mIdx);
 				local String is ownerSn: allMethodOwners:get(index: mIdx);
+				local ClassInfo is prevMethodCls: b:currentClassInfo;
+				if { classByStruct:has(key: ownerSn) } then {
+					b:currentClassInfo: classByStruct:get(key: ownerSn, default: prevMethodCls);
+				}
 				times mm:params:length() { (Int is pi)
 					local Parameter is p: mm:params:get(index: pi);
 					if { p:hasDefault } then {
@@ -978,6 +991,7 @@ Class is IrReachabilityAnalyzer{
 					}
 				}
 				collectRefsInStmts(stmts: mm:body, curSname: ownerSn);
+				b:currentClassInfo: prevMethodCls;
 				mIdx: nextSameKey:get(index: mIdx);
 			}
 			# Structural reflection contract: if Introspection:instantiate/instantiateSubclasses
