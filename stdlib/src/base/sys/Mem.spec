@@ -230,7 +230,7 @@ Class is Mem{
 	}
 
 	## Reclaims unreachable ARC reference cycles on demand using trial deletion.
-	## Returns the number of cyclic objects reclaimed (0 if another prune is active or concurrent mutation aborts the pass).
+	## Returns the number of cyclic objects reclaimed (0 while worker threads are active; roots stay queued for the next prune).
 	Function of Int is prune(){
 		return base:sysinternal:Arc:prune();
 	}
@@ -239,6 +239,18 @@ Class is Mem{
 	## Overrides the `SPEC_ARC_WARN` environment variable for the current process.
 	Function is setCycleWarning(Boolean is enabled){
 		base:sysinternal:Arc:setCycleWarning(enabled: enabled);
+	}
+
+	## Configures automatic threshold-driven ARC cycle pruning.
+	## When [enabled] is `true`, pruning triggers automatically once pending possible
+	## roots reach [threshold] (with automatic backoff on live shared graphs).
+	Function is setAutoPrune(Boolean is enabled, Int is threshold: 4096){
+		base:sysinternal:Arc:setAutoPrune(enabled: enabled, threshold: threshold);
+	}
+
+	## Returns the approximate number of pending possible ARC cycle roots.
+	Function of Int is pendingPossibleRoots(){
+		return base:sysinternal:Arc:pendingPossibleRoots();
 	}
 
 	## Computes/returns call construct (`Any`) from [fnAddr].

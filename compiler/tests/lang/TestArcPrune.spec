@@ -213,6 +213,19 @@ Class of SpecUnitTest is TestArcPrune{
 		Assert:isTrue(destroyed:get() >= 200);
 		Assert:areEqualInt(0, Mem:prune());
 	}
+
+	Function is testAutoPruneReclaimsWithoutManualCall(){
+		local PruneCounter is ctr: ();
+		Mem:setAutoPrune(enabled: true, threshold: 32);
+		repeat 40 {
+			:makeDirectCycle(ctr: ctr);
+		}
+		# Auto-prune must have already reclaimed cycles without calling Mem:prune()
+		Assert:isTrue(ctr:destroyed > 0);
+		Mem:setAutoPrune(enabled: true, threshold: 4096);
+		Mem:prune();
+		Assert:areEqualInt(80, ctr:destroyed);
+	}
 }
 
 Class is PruneCounter{

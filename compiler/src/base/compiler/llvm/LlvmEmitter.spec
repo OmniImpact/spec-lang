@@ -54,35 +54,6 @@ Class is LlvmEmitter{
 		return out:join(separator: '');
 	}
 
-	local Function of Boolean is blockUsesArcPrune(IrBlock is blk){
-		local Boolean is found: false;
-		times blk:insts:length() { (Int is ii)
-			if { !found } then {
-				match blk:insts:get(index: ii) when [
-					IrInst:IrCall: local Function(String is _dst, Boolean is _hasDst, IrType is _ret, String is callee, [IrType] is _at, [String] is _av){
-						if { callee == 'Arc_prune' || callee == 'Mem_prune' } then { found: true; }
-					}
-				] default {}
-			}
-		}
-		return found;
-	}
-
-	local Function of Boolean is moduleUsesArcPrune(IrModule is mod){
-		local Boolean is found: false;
-		times mod:functions:length() { (Int is fi)
-			if { !found } then {
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { fn:name != 'Mem_prune' && fn:name != 'Arc_prune' } then {
-					times fn:blocks:length() { (Int is bi)
-						if { !found && blockUsesArcPrune(blk: fn:blocks:get(index: bi)) } then { found: true; }
-					}
-				}
-			}
-		}
-		return found;
-	}
-
 	local Function is emitStructReflectionMeta(
 		IrStruct is st,
 		Array of String is out,
@@ -251,8 +222,7 @@ Class is LlvmEmitter{
 
 	local Function of String is emitModuleHeader(IrModule is mod){
 		local LlvmRuntimePrelude is prelude: ();
-		local Boolean is hasPrune: moduleUsesArcPrune(mod: mod);
-		local Str is preText: prelude:emitAll(enablePrune: hasPrune);
+		local Str is preText: prelude:emitAll(enablePrune: true);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		local String is body: emitPrimaryBody(mod: mod, isShard: false);
 		return "; Spec LLVM IR\n{{preText}}\n{{extDecls}}\n{{body}}";
@@ -260,8 +230,7 @@ Class is LlvmEmitter{
 
 	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary){
 		local LlvmRuntimePrelude is prelude: ();
-		local Boolean is hasPrune: moduleUsesArcPrune(mod: mod);
-		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: hasPrune);
+		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: true);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		if { isPrimary } then {
 			local String is body: emitPrimaryBody(mod: mod, isShard: true);
@@ -358,6 +327,8 @@ Class is LlvmEmitter{
 		calledInShard:set(key: 'Arc_allocObjAcyclic', value: true);
 		calledInShard:set(key: 'Arc_retain', value: true);
 		calledInShard:set(key: 'Arc_release', value: true);
+		calledInShard:set(key: 'Arc_addPossibleRoot', value: true);
+		calledInShard:set(key: 'Arc_prune', value: true);
 		calledInShard:set(key: 'Pool_poolFrame', value: true);
 		calledInShard:set(key: 'Pool_poolReleaseTo', value: true);
 		calledInShard:set(key: 'Pool_claimPool', value: true);

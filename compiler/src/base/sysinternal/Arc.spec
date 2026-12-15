@@ -217,6 +217,52 @@ Class is Arc{
 		}
 	}
 
+	Function is setAutoPrune(Boolean is enabled, Int is threshold){
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		local Int is baseT: if({ threshold > 0 }, { threshold }, { 4096 });
+		if { baseT > 1073741823 } then { baseT: 1073741823; }
+		local Int is disBit: if({ enabled }, { 0 }, { 4611686018427387904 });
+		:lockRoots(st: st);
+		Mem:atomicStoreI64(addr: st + 16, val: disBit | (baseT << 32) | baseT);
+		:unlockRoots(st: st);
+	}
+
+	Function of Int is pendingPossibleRoots(){
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		local Int is n: Mem:atomicLoadI64(addr: st + 8);
+		return if({ n > 0 }, { n }, { 0 });
+	}
+
+	local Function is updateAutoPruneBackoff(Int is st, Int is scanned, Int is reclaimed){
+		if { scanned <= 0 } then { return; }
+		:lockRoots(st: st);
+		local Int is cfg: Mem:loadI64(ptr: st, byteOffset: 16);
+		local Int is disBit: cfg & 4611686018427387904;
+		local Int is baseT: (cfg >> 32) & 1073741823;
+		if { baseT == 0 } then { baseT: 4096; }
+		local Int is curT: cfg & 4294967295;
+		if { curT == 0 } then { curT: baseT; }
+		local Int is nextT: baseT;
+		if { reclaimed * 10 < scanned } then {
+			nextT: curT * 2;
+			if { nextT > 65536 } then { nextT: 65536; }
+			if { nextT < baseT } then { nextT: baseT; }
+		}
+		Mem:atomicStoreI64(addr: st + 16, val: disBit | (baseT << 32) | nextT);
+		:unlockRoots(st: st);
+	}
+
+	local Function is maybeAutoPrune(Int is st){
+		if { base:sysinternal:Mem:isMultithreaded() } then { return; }
+		local Int is cfg: Mem:atomicLoadI64(addr: st + 16);
+		if { (cfg & 4611686018427387904) != 0 } then { return; }
+		local Int is thresh: cfg & 4294967295;
+		if { thresh == 0 } then { thresh: 4096; }
+		if { Mem:atomicLoadI64(addr: st + 8) >= thresh && Mem:atomicLoadI64(addr: st + 56) == 0 } then {
+			:prune();
+		}
+	}
+
 	Function is addPossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
@@ -225,6 +271,7 @@ Class is Arc{
 		:lockRoots(st: stripe);
 		:insertPossibleRootStripeLocked(st: st, stripe: stripe, objAddr: objAddr);
 		:unlockRoots(st: stripe);
+		:maybeAutoPrune(st: st);
 	}
 
 	local Function is requeueUncollectedRoots(Int is st, Int is mBuf, Int is mCap){
@@ -774,6 +821,7 @@ Class is Arc{
 	}
 
 	Function of Int is prune(){
+		if { base:sysinternal:Mem:isMultithreaded() } then { return 0; }
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		if { !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) } then { return 0; }
 
@@ -783,8 +831,9 @@ Class is Arc{
 		Mem:storeI64(ptr: ctx, byteOffset: 56, val: st);
 		Mem:storeI64(ptr: st, byteOffset: 48, val: ctx);
 
-		# Snapshot and clear possible roots under rootsLock
+		# Snapshot and clear possible roots under stripe locks
 		snapshotPossibleRoots(st: st, ctx: ctx);
+		local Int is scannedRoots: Mem:loadI64(ptr: ctx, byteOffset: 16);
 		local Int is deadCount: 0;
 		if { Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 } then {
 			# Phase 1: Trial deletion (mark gray, subtract internal edges)
@@ -826,6 +875,8 @@ Class is Arc{
 			if { !consistent } then {
 				:requeueUncollectedRoots(st: st, mBuf: mBuf, mCap: mCap);
 				deadCount: 0;
+			} else {
+				:updateAutoPruneBackoff(st: st, scanned: scannedRoots, reclaimed: deadCount);
 			}
 
 			if { deadCount > 0 } then {
