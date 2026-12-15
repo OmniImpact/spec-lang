@@ -342,8 +342,12 @@ Class is Driver{
 				fileWrite(path: tmpC, content: rtText);
 			}
 			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.o";
-			local Array of String is rtCcArgs: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO]);
-			if { Process:osName() != 'windows' } then { rtCcArgs:add(item: '-pthread'); }
+			local Array of String is rtCcArgs: Array(['-O2', '-c', tmpC, '-o', tmpO]);
+			if { Process:osName() != 'windows' } then {
+				rtCcArgs:add(item: '-ffunction-sections');
+				rtCcArgs:add(item: '-fdata-sections');
+				rtCcArgs:add(item: '-pthread');
+			}
 			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
 			if { rtCc != 0 } then {
 				fileRemove(path: tmpC);
@@ -374,7 +378,7 @@ Class is Driver{
 		if { extraLinkArg != '' } then { args:add(item: extraLinkArg); }
 		if { debugMode } then {
 			args:add(item: '-g');
-		} else {
+		} else if { Process:osName() != 'windows' } then {
 			if { withSections } then {
 				args:add(item: '-ffunction-sections');
 				args:add(item: '-fdata-sections');
@@ -475,7 +479,7 @@ Class is Driver{
 			local String is sObj: "{{sLl}}.o";
 			shardObjPaths:add(item: sObj);
 			local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', sLl, '-o', sObj]);
-			if { !debugMode } then {
+			if { !debugMode && Process:osName() != 'windows' } then {
 				cArgs:add(item: '-ffunction-sections');
 				cArgs:add(item: '-fdata-sections');
 			}
@@ -581,7 +585,7 @@ Class is Driver{
 	){
 		local String is tempObjPath: "{{tempLlPath}}.o";
 		local Array of String is cArgs: Array([optFlag, '-Wno-override-module', '-c', tempLlPath, '-o', tempObjPath]);
-		if { !debugMode } then {
+		if { !debugMode && Process:osName() != 'windows' } then {
 			cArgs:add(item: '-ffunction-sections');
 			cArgs:add(item: '-fdata-sections');
 		}
