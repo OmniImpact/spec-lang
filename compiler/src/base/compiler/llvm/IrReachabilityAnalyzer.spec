@@ -6,7 +6,7 @@ Class is IrReachabilityAnalyzer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, Statement, Expression, CallData, NamedArg, ContractMethod]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrStruct]],
@@ -20,6 +20,10 @@ Class is IrReachabilityAnalyzer{
 	local Map of Int is headByKey: Map();
 	local Map of [String] is ownersByName: Map();
 	local Map of Boolean is seenKeys: Map();
+	local Map of Boolean is liveClasses: Map();
+	local Map of ClassInfo is classByStruct: Map();
+	local Map of Boolean is calledAnyMethods: Map();
+	local Map[String, [String]] is calledOnStruct: Map();
 	local [String] is queue: [];
 
 	replace Function is init(IrBuilder is b){
@@ -393,7 +397,7 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
-	local Function is markMethodDown(
+	local Function is markMethodDownLive(
 		String is sname,
 		String is mname,
 		Map of [String] is childrenOf,
@@ -402,29 +406,143 @@ Class is IrReachabilityAnalyzer{
 	){
 		if { sname == '' || vis:has(key: sname) } then { return; }
 		vis:set(key: sname, value: true);
-		local String is k: "{{sname}}:{{mname}}";
-		if { headByKey:has(key: k) } then {
-			enqueueReachKey(cmKey: k);
+		if { liveClasses:has(key: sname) } then {
+			local String is k: "{{sname}}:{{mname}}";
+			if { headByKey:has(key: k) } then {
+				enqueueReachKey(cmKey: k);
+			}
 		}
 		local [String] is cs: childrenOf:get(key: sname, default: []);
 		local Int is ci: 0;
 		while { ci < cs:length() } {
-			markMethodDown(sname: cs:get(index: ci), mname: mname, childrenOf: childrenOf, headByKey: headByKey, vis: vis);
+			markMethodDownLive(sname: cs:get(index: ci), mname: mname, childrenOf: childrenOf, headByKey: headByKey, vis: vis);
 			ci++;
+		}
+	}
+
+	local Function is enqueueInheritedCalledMethods(String is sname){
+		local [String] is stack: [sname];
+		local Map of Boolean is vis: Map();
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			if { !vis:has(key: cur) } then {
+				vis:set(key: cur, value: true);
+				local [String] is ms: calledOnStruct:get(key: cur, default: []);
+				each ms { (String is mn)
+					local String is k: "{{sname}}:{{mn}}";
+					if { headByKey:has(key: k) } then {
+						enqueueReachKey(cmKey: k);
+					}
+				}
+				local [String] is ps: parentsOf:get(key: cur, default: []);
+				each ps { (String is p)
+					if { !vis:has(key: p) } then { stack:push(item: p); }
+				}
+				local String is sb: b:specBaseMap:get(key: cur, default: '');
+				if { sb != '' && !vis:has(key: sb) } then { stack:push(item: sb); }
+			}
+		}
+		each calledAnyMethods:keys() { (String is am)
+			local String is ak: "{{sname}}:{{am}}";
+			if { headByKey:has(key: ak) } then {
+				enqueueReachKey(cmKey: ak);
+			}
+		}
+	}
+
+	local Function is markLiveErrorHandlerKind(Member is m){
+		if { m:kind != MemberKind:METHOD || m:name != ContractMethod:ERROR_HANDLER:value() || m:params:length() != 1 } then { return; }
+		local Type is ep: m:params:get(index: 0):paramType;
+		local String is kindName: '';
+		if { ep:name == 'SpecError' && ep:isGeneric() && ep:params:length() > 0 } then {
+			kindName: ep:params:get(index: 0):name;
+		} else if { ep:name:startsWith(prefix: 'SpecError__') } then {
+			kindName: ep:name:substring(start: 11, end: ep:name:length());
+		}
+		if { kindName == '' } then { return; }
+		local String is kSn: resolveReachStruct(rawName: kindName);
+		if { kSn == '' } then { return; }
+		markClassLive(sname: kSn);
+		each childrenOf:get(key: kSn, default: []) { (String is kSub)
+			markClassLive(sname: kSub);
+		}
+	}
+
+	local Function is markClassLive(String is sname){
+		if { sname == '' || liveClasses:has(key: sname) || !knownStructs:has(key: sname) } then { return; }
+		liveClasses:set(key: sname, value: true);
+		seenKeys:set(key: "{{sname}}:__live__", value: true);
+		local [String] is ps: parentsOf:get(key: sname, default: []);
+		each ps { (String is p)
+			markClassLive(sname: p);
+		}
+		local [String] is life: [
+			ContractMethod:INIT:value(),
+			ContractMethod:DESTROY:value(),
+			ContractMethod:VISIT_ARC:value(),
+			ContractMethod:TO_STRING:value(),
+			ContractMethod:ERROR_HANDLER:value(),
+			ContractMethod:RESOLVE_HELD:value()
+		];
+		each life { (String is lm)
+			local String is lk: "{{sname}}:{{lm}}";
+			if { headByKey:has(key: lk) } then {
+				enqueueReachKey(cmKey: lk);
+			}
+		}
+		enqueueInheritedCalledMethods(sname: sname);
+		if { classByStruct:has(key: sname) } then {
+			local ClassInfo is cls: classByStruct:get(key: sname, default: ClassInfo(name: '', baseClass: '', members: []));
+			local Boolean is hasHeld: false;
+			each cls:members { (Member is m)
+				local Boolean is isHeldField: m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD);
+				local Boolean is isResHeld: m:kind == MemberKind:METHOD && m:name == ContractMethod:RESOLVE_HELD:value();
+				if { isHeldField || isResHeld } then { hasHeld: true; }
+				if { m:kind == MemberKind:FIELD && m:hasInit && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
+					collectRefsInExpr(expr: m:initExpr, curSname: sname);
+				}
+				if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:MERGE) && m:name != 'using' } then {
+					local String is mSn: resolveReachSemStruct(st: SemTypes:fromAstType(t: m:memberType));
+					if { mSn != '' } then {
+						markClassMethodHierarchy(sname: mSn, mname: 'merge');
+					}
+				}
+				markLiveErrorHandlerKind(m: m);
+			}
+			if { hasHeld } then {
+				markClassMethodHierarchy(sname: 'Map', mname: 'init');
+				markClassMethodHierarchy(sname: 'Map', mname: 'has');
+				markClassMethodHierarchy(sname: 'Map', mname: 'get');
+				markClassMethodHierarchy(sname: 'Map', mname: 'set');
+			}
 		}
 	}
 
 	local Function is markClassMethodHierarchy(String is sname, String is mname){
 		if { mname == '' } then { return; }
 		if { sname != '' } then {
+			local [String] is ms: calledOnStruct:get(key: sname, default: []);
+			local Boolean is already: false;
+			each ms { (String is ex)
+				if { ex == mname } then { already: true; }
+			}
+			if { !already } then {
+				ms:push(item: mname);
+				calledOnStruct:set(key: sname, value: ms);
+			}
+			markClassLive(sname: sname);
 			markMethodUp(sname: sname, mname: mname, headByKey: headByKey, vis: Map());
-			markMethodDown(sname: sname, mname: mname, childrenOf: childrenOf, headByKey: headByKey, vis: Map());
+			markMethodDownLive(sname: sname, mname: mname, childrenOf: childrenOf, headByKey: headByKey, vis: Map());
 			return;
 		}
+		calledAnyMethods:set(key: mname, value: true);
 		local [String] is owners: ownersByName:get(key: mname, default: []);
 		local Int is oi: 0;
 		while { oi < owners:length() } {
-			enqueueReachKey(cmKey: "{{owners:get(index: oi)}}:{{mname}}");
+			local String is own: owners:get(index: oi);
+			if { liveClasses:has(key: own) } then {
+				enqueueReachKey(cmKey: "{{own}}:{{mname}}");
+			}
 			oi++;
 		}
 	}
@@ -438,6 +556,39 @@ Class is IrReachabilityAnalyzer{
 			if { knownStructs:has(key: qn) } then { return qn; }
 		}
 		return '';
+	}
+
+	local Function of String is resolveReachSemStruct(SemType is st){
+		if { st:isEmpty() || st:isAny() } then { return ''; }
+		local String is mSn: '';
+		match st when [
+			SemType:ArrayOf: local Function(SemType is elem){
+				mSn: resolveReachStruct(rawName: "Array__{{elem:baseName()}}");
+			},
+			SemType:ListOf: local Function(SemType is elem){
+				mSn: resolveReachStruct(rawName: "List__{{elem:baseName()}}");
+			},
+			SemType:MapOf: local Function(SemType is k, SemType is v){
+				mSn: resolveReachStruct(rawName: "Map__{{k:baseName()}}__{{v:baseName()}}");
+			},
+			SemType:Named: local Function([String] is _path, [SemType] is ps){
+				if { ps:length() > 0 } then {
+					local Array of String is parts: Array([st:baseName()]);
+					each ps { (SemType is p)
+						parts:add(item: p:baseName());
+					}
+					mSn: resolveReachStruct(rawName: parts:join(separator: '__'));
+				}
+			},
+			SemType:ReadOnlyOf: local Function(SemType is inner){
+				mSn: resolveReachSemStruct(st: inner);
+			},
+			SemType:QueueOf: local Function(SemType is _elem){
+				mSn: resolveReachStruct(rawName: 'SyncQueue');
+			}
+		] default {}
+		if { mSn != '' } then { return mSn; }
+		return resolveReachStruct(rawName: st:baseName());
 	}
 
 	local Function is collectRefsInExpr(Expression is expr, String is curSname){
@@ -470,11 +621,28 @@ Class is IrReachabilityAnalyzer{
 					local String is lastSeg: segments:get(index: segments:length() - 1);
 					local String is prevSeg: segments:get(index: segments:length() - 2);
 					local String is recvSn: resolveReachStruct(rawName: prevSeg);
+					if { recvSn == '' && segments:length() >= 3 } then {
+						local Array of String is qParts: Array();
+						range 0 (segments:length() - 1) { (Int is qi)
+							qParts:add(item: segments:get(index: qi));
+						}
+						recvSn: resolveReachStruct(rawName: qParts:join(separator: ':'));
+					}
 					markClassMethodHierarchy(sname: recvSn, mname: lastSeg);
+					local String is varSn: resolveReachStruct(rawName: "{{prevSeg}}_{{lastSeg}}");
+					if { varSn != '' } then { markClassLive(sname: varSn); }
+					if { recvSn != '' && recvSn != prevSeg } then {
+						local String is varSn2: resolveReachStruct(rawName: "{{recvSn}}_{{lastSeg}}");
+						if { varSn2 != '' } then { markClassLive(sname: varSn2); }
+					}
+					if { !expr:semType:isEmpty() && !expr:semType:isAny() } then {
+						local String is semSn: resolveReachSemStruct(st: expr:semType);
+						if { semSn != '' } then { markClassLive(sname: semSn); }
+					}
 				}
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is fieldName){
-				local String is tSn: resolveReachStruct(rawName: target:semType:baseName());
+				local String is tSn: resolveReachSemStruct(st: target:semType);
 				markClassMethodHierarchy(sname: tSn, mname: fieldName);
 				collectRefsInExpr(expr: target, curSname: curSname);
 			},
@@ -496,15 +664,36 @@ Class is IrReachabilityAnalyzer{
 							}
 						] default {}
 						if { recvSn == '' && !call:target:semType:isEmpty() && !call:target:semType:isAny() } then {
-							recvSn: resolveReachStruct(rawName: call:target:semType:baseName());
+							recvSn: resolveReachSemStruct(st: call:target:semType);
 						}
 					}
 				}
 				if { call:name != '' } then {
 					markClassMethodHierarchy(sname: recvSn, mname: call:name);
+					if { recvSn != '' } then {
+						local String is cvSn: resolveReachStruct(rawName: "{{recvSn}}_{{call:name}}");
+						if { cvSn != '' } then { markClassLive(sname: cvSn); }
+					}
+					if { !expr:semType:isEmpty() && !expr:semType:isAny() } then {
+						local String is retSn: resolveReachSemStruct(st: expr:semType);
+						if { retSn != '' } then {
+							markClassLive(sname: retSn);
+							local String is rvSn: resolveReachStruct(rawName: "{{retSn}}_{{call:name}}");
+							if { rvSn != '' } then { markClassLive(sname: rvSn); }
+						}
+					}
+					if { call:name == 'toHex' || call:name == 'toBin' || call:name == 'toOct' || call:name == 'toBase' } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
+					}
+					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {
+						markSyncQueueRuntimeMethods();
+					}
 				} else {
 					if { recvSn != '' } then {
 						markClassMethodHierarchy(sname: recvSn, mname: 'init');
+						if { recvSn == 'SyncQueue' } then {
+							markSyncQueueRuntimeMethods();
+						}
 					}
 				}
 				collectRefsInExpr(expr: call:target, curSname: curSname);
@@ -513,11 +702,37 @@ Class is IrReachabilityAnalyzer{
 				}
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
+				local SemType is alSem: expr:getSemType();
+				local String is alSn: resolveReachSemStruct(st: alSem);
+				if { b:isListSem(st: alSem) } then {
+					markClassMethodHierarchy(sname: 'List', mname: 'init');
+					markClassMethodHierarchy(sname: 'List', mname: 'push');
+					if { alSn != '' } then {
+						markClassMethodHierarchy(sname: alSn, mname: 'init');
+						markClassMethodHierarchy(sname: alSn, mname: 'push');
+					}
+				} else {
+					markClassMethodHierarchy(sname: 'Array', mname: 'init');
+					markClassMethodHierarchy(sname: 'Array', mname: 'add');
+					if { alSn != '' } then {
+						markClassMethodHierarchy(sname: alSn, mname: 'init');
+						markClassMethodHierarchy(sname: alSn, mname: 'add');
+					}
+				}
 				times items:length() { (Int is ii)
 					collectRefsInExpr(expr: items:get(index: ii), curSname: curSname);
 				}
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
+				markClassMethodHierarchy(sname: 'Map', mname: 'init');
+				markClassMethodHierarchy(sname: 'Map', mname: 'set');
+				markClassMethodHierarchy(sname: 'Map', mname: 'setEntry');
+				local String is mlSn: resolveReachSemStruct(st: expr:semType);
+				if { mlSn != '' } then {
+					markClassMethodHierarchy(sname: mlSn, mname: 'init');
+					markClassMethodHierarchy(sname: mlSn, mname: 'set');
+					markClassMethodHierarchy(sname: mlSn, mname: 'setEntry');
+				}
 				times keys:length() { (Int is ki)
 					collectRefsInExpr(expr: keys:get(index: ki), curSname: curSname);
 				}
@@ -526,16 +741,57 @@ Class is IrReachabilityAnalyzer{
 				}
 			},
 			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
+				local SemType is inSem: inner:getSemType();
+				if { (target == 'String' || target == 'Str') && !inSem:isStringLike() } then {
+					markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
+				} else if { target == 'Hex' || target == 'Bin' || target == 'Oct' } then {
+					if { inSem:isStringLike() || b:irTypeForSem(st: inSem) == IrType:Ptr } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
+					} else {
+						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
+					}
+				} else if { inSem:isStringLike() && b:isIntIrType(ty: b:irTypeFor(specType: target)) } then {
+					markClassMethodHierarchy(sname: 'Str', mname: 'parseInt');
+				}
 				collectRefsInExpr(expr: inner, curSname: curSname);
 				times args:length() { (Int is ai)
 					collectRefsInExpr(expr: args:get(index: ai), curSname: curSname);
 				}
 			},
 			Expression:Index: local Function(Expression is target, Expression is index){
+				local SemType is tSem: target:getSemType();
+				local String is tType: tSem:baseName();
+				if { tSem:isMap() || b:isMapRecvType(specType: tType) } then {
+					markClassMethodHierarchy(sname: 'Map', mname: 'get');
+					markClassMethodHierarchy(sname: 'Map', mname: 'getChecked');
+					markClassMethodHierarchy(sname: 'Map', mname: 'setEntry');
+				} else if { b:isListSem(st: tSem) } then {
+					markClassMethodHierarchy(sname: 'List', mname: 'get');
+					markClassMethodHierarchy(sname: 'List', mname: 'set');
+				} else {
+					markClassMethodHierarchy(sname: 'Array', mname: 'get');
+					markClassMethodHierarchy(sname: 'Array', mname: 'set');
+				}
 				collectRefsInExpr(expr: target, curSname: curSname);
 				collectRefsInExpr(expr: index, curSname: curSname);
 			},
 			Expression:Binary: local Function(String is op, Expression is left, Expression is right){
+				local SemType is lSem: left:getSemType();
+				local SemType is rSem: right:getSemType();
+				if { op == '.' } then {
+					markClassMethodHierarchy(sname: 'String', mname: 'concat');
+					if { !lSem:isStringLike() || !rSem:isStringLike() } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
+					}
+				} else if { op == '==' || op == '!=' } then {
+					if { lSem:isStringLike() || rSem:isStringLike() } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'stringEquals');
+					}
+				} else if { op == '<' || op == '<=' || op == '>' || op == '>=' } then {
+					if { lSem:isStringLike() || rSem:isStringLike() } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'stringCompare');
+					}
+				}
 				collectRefsInExpr(expr: left, curSname: curSname);
 				collectRefsInExpr(expr: right, curSname: curSname);
 			},
@@ -581,6 +837,14 @@ Class is IrReachabilityAnalyzer{
 		while { si < stmts:length() } {
 			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
+					if { varType:isQueue() } then {
+						markSyncQueueRuntimeMethods();
+					} else if { !hasInit } then {
+						local String is vtSn: resolveReachStruct(rawName: varType:name);
+						if { vtSn != '' } then {
+							markClassLive(sname: vtSn);
+						}
+					}
 					if { hasInit } then {
 						collectRefsInExpr(expr: initExpr, curSname: curSname);
 					}
@@ -607,23 +871,29 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
-	Function of Boolean is isAlwaysKeepReachClass(String is sname, Boolean is isSysCls){
-		if { isSysCls } then { return true; }
-		if { sname == 'Array' || sname == 'Map' || sname == 'List' || sname == 'String' || sname == 'Str' || sname == 'Math' } then { return true; }
-		if { sname == 'Conditional' || sname == 'Loops' || sname == 'Task' || sname == 'ThreadScope' || sname == 'SyncQueue' } then { return true; }
-		if { sname == 'SpecError' || sname == 'Error' || sname == 'SourceLocation' || sname == 'StackFrame' } then { return true; }
-		if { sname == 'Print' || sname == 'Stdout' || sname == 'Stderr' || sname == 'CliArgs' } then { return true; }
-		local String is sb: b:specBaseMap:get(key: sname, default: '');
-		return sb == 'Array' || sb == 'Map' || sb == 'List';
+	local Function is markSyncQueueRuntimeMethods(){
+		local [String] is qms: [
+			'init', 'push', 'pushBits', 'pop', 'popBits', 'take', 'takeBits',
+			'drainBatch', 'drainBitsBatch', 'popOneBatch', 'popOneBitsBatch',
+			'takeOneBatch', 'takeOneBitsBatch', 'batchLength', 'bitsBatchLength',
+			'batchGet', 'bitsBatchGet', 'close', 'isClosed', 'isEmpty', 'length'
+		];
+		each qms { (String is qm)
+			markClassMethodHierarchy(sname: 'SyncQueue', mname: qm);
+		}
 	}
 
-	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap){
+	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap, String is entryClass){
 		knownStructs: Map();
 		parentsOf: Map();
 		childrenOf: Map();
 		headByKey: Map();
 		ownersByName: Map();
 		seenKeys: Map();
+		liveClasses: Map();
+		classByStruct: Map();
+		calledAnyMethods: Map();
+		calledOnStruct: Map();
 		queue: [];
 		local [Member] is allMethods: [];
 		local [String] is allMethodOwners: [];
@@ -634,6 +904,7 @@ Class is IrReachabilityAnalyzer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			knownStructs:set(key: sname, value: true);
+			classByStruct:set(key: sname, value: cls);
 			ci++;
 		}
 
@@ -651,6 +922,12 @@ Class is IrReachabilityAnalyzer{
 					chs:push(item: sname);
 					childrenOf:set(key: bsname, value: chs);
 				}
+			}
+			local String is sb: b:specBaseMap:get(key: sname, default: '');
+			if { sb != '' && sb != sname && knownStructs:has(key: sb) } then {
+				local [String] is sbChs: childrenOf:get(key: sb, default: []);
+				sbChs:push(item: sname);
+				childrenOf:set(key: sb, value: sbChs);
 			}
 			parentsOf:set(key: sname, value: ps);
 			ci++;
@@ -682,10 +959,11 @@ Class is IrReachabilityAnalyzer{
 			ci++;
 		}
 
-		seedReachableRoots(allClasses: allClasses);
+		seedReachableRoots(allClasses: allClasses, entryClass: entryClass);
 
 		local Int is qHead: 0;
 		local Boolean is introExpanded: false;
+		local Boolean is instExpanded: false;
 		while { qHead < queue:length() } {
 			local String is curKey: queue:get(index: qHead);
 			qHead++;
@@ -702,6 +980,12 @@ Class is IrReachabilityAnalyzer{
 				collectRefsInStmts(stmts: mm:body, curSname: ownerSn);
 				mIdx: nextSameKey:get(index: mIdx);
 			}
+			# Structural reflection contract: if Introspection:instantiate/instantiateSubclasses
+			# is reachable, any non-sysinternal class may be constructed dynamically.
+			if { !instExpanded && qHead == queue:length() && (seenKeys:has(key: 'Introspection:instantiate') || seenKeys:has(key: 'Introspection:instantiateSubclasses')) } then {
+				instExpanded: true;
+				expandInstantiateReachable(allClasses: allClasses);
+			}
 			# Structural reflection contract: if Introspection:invokeVoid is reachable,
 			# any non-local zero-parameter Void (or zero-arg Function) method may be invoked dynamically.
 			if { !introExpanded && qHead == queue:length() && seenKeys:has(key: 'Introspection:invokeVoid') } then {
@@ -713,38 +997,44 @@ Class is IrReachabilityAnalyzer{
 		return seenKeys;
 	}
 
-	local Function is seedReachableRoots([ClassInfo] is allClasses){
+	local Function is seedReachableRoots([ClassInfo] is allClasses, String is entryClass){
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
-			local Boolean is keepAll: isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls);
-			local Map of Int is mCountsSeed: Map();
-			local Int is mi: 0;
-			while { mi < cls:members:length() } {
-				local Member is m: cls:members:get(index: mi);
-				if { m:kind == MemberKind:FIELD && m:hasInit && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
-					collectRefsInExpr(expr: m:initExpr, curSname: sname);
-				}
-				if { m:kind == MemberKind:METHOD } then {
-					local Int is ovSeed: mCountsSeed:get(key: m:name, default: 0);
-					mCountsSeed:set(key: m:name, value: ovSeed + 1);
-					local String is vkeySeed: if({ ovSeed > 0 }, { "{{m:name}}_{{(ovSeed + 1)}}" }, { m:name });
-					local Boolean is isLifecycle: m:name == ContractMethod:INIT:value()
-						|| m:name == ContractMethod:DESTROY:value()
-						|| m:name == ContractMethod:VISIT_ARC:value()
-						|| m:name == ContractMethod:TO_STRING:value();
-					local Boolean is isSpecial: m:name == ContractMethod:ERROR_HANDLER:value()
-						|| m:name == ContractMethod:RESOLVE_HELD:value();
-					local Boolean is isOverride: m:hasModifier(kw: Keyword:REPLACE) || m:hasModifier(kw: Keyword:MERGE);
-					if { keepAll || isLifecycle || isSpecial || isOverride || b:globalVtableMap:has(key: vkeySeed) } then {
+			if { isSysCls || entryClass == '' } then {
+				markClassLive(sname: sname);
+				each cls:members { (Member is m)
+					if { m:kind == MemberKind:METHOD } then {
 						enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
 					}
 				}
-				mi++;
 			}
 			ci++;
+		}
+		if { entryClass != '' } then {
+			local String is entrySn: resolveReachStruct(rawName: entryClass);
+			if { entrySn != '' } then {
+				markClassMethodHierarchy(sname: entrySn, mname: 'init');
+			}
+			markClassMethodHierarchy(sname: 'CliArgs', mname: 'fromGlobals');
+			markClassMethodHierarchy(sname: 'Class', mname: 'SpecErrorHandler');
+			markClassMethodHierarchy(sname: 'Class', mname: 'raiseError');
+			markClassMethodHierarchy(sname: 'SpecError', mname: 'init');
+			markClassMethodHierarchy(sname: 'SourceLocation', mname: 'init');
+			markClassMethodHierarchy(sname: 'StackFrame', mname: 'init');
+			markClassMethodHierarchy(sname: 'String', mname: 'concat');
+			markClassMethodHierarchy(sname: 'Str', mname: 'stringEquals');
+			markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
+		}
+	}
+
+	local Function is expandInstantiateReachable([ClassInfo] is allClasses){
+		each allClasses { (ClassInfo is rcls)
+			if { !b:bindings:isSysinternal(cls: rcls) } then {
+				markClassLive(sname: b:irStructNameForClass(cls: rcls));
+			}
 		}
 	}
 
@@ -758,6 +1048,7 @@ Class is IrReachabilityAnalyzer{
 				local Member is rm: rcls:members:get(index: rmi);
 				local Boolean is isVoidOrFn: rm:memberType:name == 'Void' || (rm:memberType:name == 'Function' && rm:memberType:params:length() == 0);
 				if { rm:kind == MemberKind:METHOD && !rm:hasModifier(kw: Keyword:LOCAL) && rm:params:length() == 0 && isVoidOrFn } then {
+					markClassLive(sname: rsname);
 					enqueueReachKey(cmKey: "{{rsname}}:{{rm:name}}");
 				}
 				rmi++;

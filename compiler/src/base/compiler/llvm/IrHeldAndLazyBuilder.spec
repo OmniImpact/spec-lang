@@ -337,16 +337,18 @@ Class is IrHeldAndLazyBuilder{
 		return found;
 	}
 
-	Function is buildHeldResolvers(){
+	Function is buildHeldResolvers(Map of Boolean is seenFns){
 		local Array of String is rKeys: b:heldResolverRetTypes:keys();
 		times rKeys:length() { (Int is ri)
 			local String is rSym: rKeys:get(index: ri, default: '');
-			local Type is retTypeNode: b:heldResolverRetTypes:get(key: rSym, default: Type:EMPTY);
-			local IrType is resTy: b:irTypeForNode(t: retTypeNode);
-			if { resTy == IrType:Void } then { resTy: IrType:Ptr; }
-			local Boolean is resArc: b:isArcTypeNode(t: retTypeNode);
-			buildHeldMissingFn(rSym: rSym, resTy: resTy);
-			buildHeldResolveWrapper(rSym: rSym, resTy: resTy, resArc: resArc);
+			if { seenFns:has(key: "{{rSym}}_resolveHeld") } then {
+				local Type is retTypeNode: b:heldResolverRetTypes:get(key: rSym, default: Type:EMPTY);
+				local IrType is resTy: b:irTypeForNode(t: retTypeNode);
+				if { resTy == IrType:Void } then { resTy: IrType:Ptr; }
+				local Boolean is resArc: b:isArcTypeNode(t: retTypeNode);
+				buildHeldMissingFn(rSym: rSym, resTy: resTy);
+				buildHeldResolveWrapper(rSym: rSym, resTy: resTy, resArc: resArc);
+			}
 		}
 	}
 

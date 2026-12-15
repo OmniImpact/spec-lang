@@ -28,6 +28,12 @@ Class is Mem{
 		base:sysinternal:Mem:free(ptr: ptr);
 	}
 
+	## Frees [ptr] immediately when cycle pruning is idle, or defers freeing until
+	## the active [Arc:prune] pass completes so concurrent graph visitors never read unmapped memory.
+	Function is freeDeferred(Int is ptr){
+		base:sysinternal:Arc:freeOrQuarantine(ptr: ptr, kind: 1);
+	}
+
 	## Executes copy with [dst], [src], [bytes].
 	Function is copy(Int is dst, Int is src, Int is bytes){
 		base:sysinternal:Mem:copy(dst: dst, src: src, bytes: bytes);
@@ -230,7 +236,7 @@ Class is Mem{
 	}
 
 	## Reclaims unreachable ARC reference cycles on demand using trial deletion.
-	## Returns the number of cyclic objects reclaimed (0 while worker threads are active; roots stay queued for the next prune).
+	## Returns the number of cyclic objects reclaimed. Safe to call in multithreaded programs.
 	Function of Int is prune(){
 		return base:sysinternal:Arc:prune();
 	}

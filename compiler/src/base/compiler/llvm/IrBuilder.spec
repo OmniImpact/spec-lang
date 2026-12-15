@@ -1154,6 +1154,7 @@ Class is IrBuilder{
 		local Boolean is isSysCls: bindings:isSysinternal(cls: cls);
 		isUnmanagedClass: isSysCls;
 		local String is sname: irStructNameForClass(cls: cls);
+		if { !isSysCls && mod:findStruct(name: sname):name == '' } then { return; }
 		currentClass: sname;
 		currentClassInfo: cls;
 		currentSourceFile: cls:sourceFile;
@@ -1177,17 +1178,18 @@ Class is IrBuilder{
 			}
 		}
 		local Boolean is ehDispatch: ehKinded || ehCount > 1;
+		local Boolean is classIsLive: entryClass == '' || isSysCls || reachableClassMethods:has(key: "{{sname}}:__live__") || reachableClassMethods:has(key: "{{sname}}:init");
 		local Map of Int is mCounts2: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if { m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
+			if { classIsLive && m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD) } then {
 				local String is ensureFn: "{{sname}}_{{m:name}}__ensure";
 				if { !seenFns:has(key: ensureFn) } then {
 					seenFns:set(key: ensureFn, value: true);
 					buildHeldEnsure(sname: sname, m: m);
 				}
 			}
-			if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:hasInit && isLazyCallExpr(expr: m:initExpr) } then {
+			if { classIsLive && m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:hasInit && isLazyCallExpr(expr: m:initExpr) } then {
 				local String is lazyFn: "{{sname}}_{{m:name}}__lazy_init";
 				if { !seenFns:has(key: lazyFn) } then {
 					seenFns:set(key: lazyFn, value: true);
@@ -1199,23 +1201,18 @@ Class is IrBuilder{
 				mCounts2:set(key: m:name, value: ovIdx + 1);
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
-				local String is vkeyChk: if({ ovIdx > 0 }, { "{{m:name}}_{{ovIdx + 1}}" }, { m:name });
-				local Boolean is isSpecialMethod: m:name == ContractMethod:INIT:value()
-					|| m:name == ContractMethod:DESTROY:value()
-					|| m:name == ContractMethod:VISIT_ARC:value()
-					|| m:name == ContractMethod:TO_STRING:value()
-					|| m:name == ContractMethod:ERROR_HANDLER:value()
-					|| m:name == ContractMethod:RESOLVE_HELD:value();
-				local Boolean is isKeepMethod: entryClass == '' || isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls)
-					|| isSpecialMethod || globalVtableMap:has(key: vkeyChk) || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
+				local Boolean is isKeepMethod: entryClass == '' || isSysCls || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				if { isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					buildMethod(cls: cls, m: m, fnName: fnName);
 				}
 			}
 		}
-		if { ehDispatch } then { buildSpecErrorHandlerDispatcher(cls: cls, sname: sname); }
-		if { !isSysCls } then {
+		if { classIsLive && ehDispatch } then {
+			seenFns:set(key: "{{sname}}_SpecErrorHandler", value: true);
+			buildSpecErrorHandlerDispatcher(cls: cls, sname: sname);
+		}
+		if { classIsLive && !isSysCls } then {
 			local String is initFnName: "{{sname}}_init";
 			if { !seenFns:has(key: initFnName) } then {
 				seenFns:set(key: initFnName, value: true);
@@ -1223,16 +1220,16 @@ Class is IrBuilder{
 			}
 		}
 		local IrStruct is st2: mod:findStruct(name: sname);
-		if { st2:destroyFn != 'null' && !seenFns:has(key: st2:destroyFn) } then {
+		if { classIsLive && st2:destroyFn != 'null' && !seenFns:has(key: st2:destroyFn) } then {
 			seenFns:set(key: st2:destroyFn, value: true);
 			buildDestroyHelper(st: st2, cls: cls, sname: sname, destroyFn: st2:destroyFn);
 		}
-		if { st2:visitFn != 'null' && !seenFns:has(key: st2:visitFn) } then {
+		if { classIsLive && st2:visitFn != 'null' && !seenFns:has(key: st2:visitFn) } then {
 			seenFns:set(key: st2:visitFn, value: true);
 			buildVisitHelper(st: st2, cls: cls, sname: sname, visitFn: st2:visitFn);
 			mod:addVisitEntry(destroyFn: st2:destroyFn, visitFn: st2:visitFn);
 		}
-		if { st2:constructFn != 'null' && !seenFns:has(key: st2:constructFn) } then {
+		if { classIsLive && st2:constructFn != 'null' && !seenFns:has(key: st2:constructFn) } then {
 			seenFns:set(key: st2:constructFn, value: true);
 			buildConstructHelper(cls: cls, sname: sname, ctorFn: st2:constructFn);
 		}
@@ -1393,7 +1390,7 @@ Class is IrBuilder{
 
 		computeCanUnwind(allClasses: allClasses);
 		computeNonEscapingFnParams(allClasses: allClasses);
-		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
+		local Map of Boolean is reachableClassMethods: computeReachableMethods(allClasses: allClasses, clsMap: clsMap, entryClass: entryClass);
 		local Map of Boolean is seenFns: Map();
 		stdlibCacheKey: '';
 		cachedStdlibObjPaths: [];
@@ -1443,10 +1440,29 @@ Class is IrBuilder{
 				}
 				rmi++;
 			}
+			local Int is rvi: 0;
+			while { rvi < rstM:vtableFns:length() } {
+				local String is vfn: rstM:vtableFns:get(index: rvi);
+				if { vfn != 'null' && !seenFns:has(key: vfn) } then {
+					rstM:vtableFns:set(index: rvi, item: 'null');
+				}
+				rvi++;
+			}
+			local Int is rhi: 0;
+			while { rhi < rstM:heldGetters:length() } {
+				local String is hfn: rstM:heldGetters:get(index: rhi);
+				if { hfn != 'null' && !seenFns:has(key: hfn) } then {
+					rstM:heldGetters:set(index: rhi, item: 'null');
+				}
+				rhi++;
+			}
+			if { rstM:constructFn != 'null' && !seenFns:has(key: rstM:constructFn) } then { rstM:constructFn: 'null'; }
+			if { rstM:destroyFn != 'null' && !seenFns:has(key: rstM:destroyFn) } then { rstM:destroyFn: 'null'; }
+			if { rstM:visitFn != 'null' && !seenFns:has(key: rstM:visitFn) } then { rstM:visitFn: 'null'; }
 			rsti++;
 		}
 
-		buildHeldResolvers();
+		buildHeldResolvers(seenFns: seenFns);
 		buildRttiHelpers(allClasses: allClasses);
 		if { entryClass != '' } then { buildMainEntry(entryClass: entryClass); }
 		return mod;
@@ -1780,12 +1796,8 @@ Class is IrBuilder{
 		IrReachabilityAnalyzer(b: :):buildVtable(st: st, cls: cls, clsMap: clsMap);
 	}
 
-	Function of Boolean is isAlwaysKeepReachClass(String is sname, Boolean is isSysCls){
-		return IrReachabilityAnalyzer(b: :):isAlwaysKeepReachClass(sname: sname, isSysCls: isSysCls);
-	}
-
-	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap){
-		return IrReachabilityAnalyzer(b: :):computeReachableMethods(allClasses: allClasses, clsMap: clsMap);
+	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap, String is entryClass){
+		return IrReachabilityAnalyzer(b: :):computeReachableMethods(allClasses: allClasses, clsMap: clsMap, entryClass: entryClass);
 	}
 
 	Function is collectAllClasses(ClassInfo is cls, [ClassInfo] is out){
@@ -1870,8 +1882,8 @@ Class is IrBuilder{
 		return IrHeldAndLazyBuilder(b: :):findHeldResolver(clsName: clsName);
 	}
 
-	Function is buildHeldResolvers(){
-		IrHeldAndLazyBuilder(b: :):buildHeldResolvers();
+	Function is buildHeldResolvers(Map of Boolean is seenFns){
+		IrHeldAndLazyBuilder(b: :):buildHeldResolvers(seenFns: seenFns);
 	}
 
 	Function of Boolean is isLazyCallExpr(Expression is expr){

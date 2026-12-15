@@ -328,6 +328,7 @@ Class is LlvmEmitter{
 		calledInShard:set(key: 'Arc_retain', value: true);
 		calledInShard:set(key: 'Arc_release', value: true);
 		calledInShard:set(key: 'Arc_addPossibleRoot', value: true);
+		calledInShard:set(key: 'Arc_recordPruneRescue', value: true);
 		calledInShard:set(key: 'Arc_prune', value: true);
 		calledInShard:set(key: 'Pool_poolFrame', value: true);
 		calledInShard:set(key: 'Pool_poolReleaseTo', value: true);

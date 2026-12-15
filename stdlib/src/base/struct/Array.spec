@@ -61,21 +61,43 @@ Class of Mergeable is Array of T{
 					i: i + 1;
 				}
 			}
-			Mem:free(ptr: items);
+			local Int is oldItems: items;
 			items: 0;
+			Mem:freeDeferred(ptr: oldItems - 8);
+		}
+	}
+
+	local Function is growItems(Int is newCap){
+		local Int is raw: Mem:alloc(bytes: 8 + newCap * 8);
+		Mem:storeI64(ptr: raw, byteOffset: 0, val: newCap);
+		local Int is grown: raw + 8;
+		local Int is oldItems: items;
+		if { oldItems != 0 && len > 0 } then {
+			Mem:copy(dst: grown, src: oldItems, bytes: len * 8);
+		}
+		items: grown;
+		cap: newCap;
+		if { oldItems != 0 } then {
+			Mem:freeDeferred(ptr: oldItems - 8);
 		}
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if { items != 0 && elemKind == 1 } then {
+		lockSelf();
+		local Int is buf: items;
+		if { buf != 0 && elemKind == 1 } then {
+			local Int is bufCap: Mem:loadI64(ptr: buf, byteOffset: -8);
+			local Int is n: len;
+			if { n > bufCap } then { n: bufCap; }
 			local Int is i: 0;
-			while { i < len } {
-				local Int is it: Mem:loadI64(ptr: items, byteOffset: i * 8);
+			while { i < n } {
+				local Int is it: Mem:loadI64(ptr: buf, byteOffset: i * 8);
 				if { it != 0 } then { Mem:callVisitCb(cbPtr: cb, childAddr: it); }
 				i: i + 1;
 			}
 		}
+		unlockSelf();
 	}
 
 	local Function is notifyError(Function is error, String is msg){
@@ -105,8 +127,7 @@ Class of Mergeable is Array of T{
 			if { n + n > cap } then {
 				local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 				while { ncap < n + n } { ncap: ncap * 2; }
-				items: Mem:realloc(ptr: items, bytes: ncap * 8);
-				cap: ncap;
+				:growItems(newCap: ncap);
 			}
 			local Int is i: 0;
 			while { i < n } {
@@ -131,8 +152,7 @@ Class of Mergeable is Array of T{
 		if { len + oLen > cap } then {
 			local Int is ncap2: if({ cap == 0 }, { 8 }, { cap * 2 });
 			while { ncap2 < len + oLen } { ncap2: ncap2 * 2; }
-			items: Mem:realloc(ptr: items, bytes: ncap2 * 8);
-			cap: ncap2;
+			:growItems(newCap: ncap2);
 		}
 		local Int is j: 0;
 		while { j < oLen } {
@@ -163,8 +183,7 @@ Class of Mergeable is Array of T{
 		if { len + oLen > cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 			while { ncap < len + oLen } { ncap: ncap * 2; }
-			items: Mem:realloc(ptr: items, bytes: ncap * 8);
-			cap: ncap;
+			:growItems(newCap: ncap);
 		}
 		local Int is j: 0;
 		while { j < oLen } {
@@ -301,8 +320,7 @@ Class of Mergeable is Array of T{
 		lockSelf();
 		if { len >= cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
-			items: Mem:realloc(ptr: items, bytes: ncap * 8);
-			cap: ncap;
+			:growItems(newCap: ncap);
 		}
 		local Int is itemAddr: Mem:objToAddr(obj: item);
 		if { elemKind == 1 && itemAddr != 0 } then {
@@ -356,6 +374,7 @@ Class of Mergeable is Array of T{
 		}
 		len: len - 1;
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
@@ -380,6 +399,7 @@ Class of Mergeable is Array of T{
 		}
 		len: len - 1;
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
@@ -406,6 +426,7 @@ Class of Mergeable is Array of T{
 		}
 		len: len - 1;
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: len * 8);
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
@@ -432,6 +453,7 @@ Class of Mergeable is Array of T{
 			Mem:move(dst: items + (index * 8), src: items + ((index + 1) * 8), bytes: tailCount * 8);
 		}
 		len: len - 1;
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
@@ -461,6 +483,7 @@ Class of Mergeable is Array of T{
 			Mem:move(dst: items + (index * 8), src: items + ((index + 1) * 8), bytes: tailCount * 8);
 		}
 		len: len - 1;
+		Mem:storeI64(ptr: items, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
@@ -517,7 +540,7 @@ Class of Mergeable is Array of T{
 					i: i + 1;
 				}
 			}
-			Mem:free(ptr: oldItems);
+			Mem:freeDeferred(ptr: oldItems - 8);
 		}
 	}
 

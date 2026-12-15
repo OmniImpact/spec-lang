@@ -863,8 +863,18 @@ Class is GenericAstTransformer{
 			times sub:members:length() { (Int is smi)
 				subMembers:push(item: :transformMember(m: sub:members:get(index: smi)));
 			}
-			local ClassInfo is nsub: (name: sub:name, baseClass: sub:baseClass, members: subMembers);
-			nsub:withBaseClasses(name: sub:name, baseClasses: sub:baseClasses, members: subMembers);
+			local [String] is subBases: [];
+			times sub:baseClasses:length() { (Int is sbi)
+				local String is sbn: sub:baseClasses:get(index: sbi);
+				if { selfTemplateName != '' && selfSpecName != '' && sbn == selfTemplateName } then {
+					subBases:push(item: selfSpecName);
+				} else {
+					subBases:push(item: sbn);
+				}
+			}
+			local String is subBase: if({ selfTemplateName != '' && selfSpecName != '' && sub:baseClass == selfTemplateName }, { selfSpecName }, { sub:baseClass });
+			local ClassInfo is nsub: (name: sub:name, baseClass: subBase, members: subMembers);
+			nsub:withBaseClasses(name: sub:name, baseClasses: subBases, members: subMembers);
 			nsub:setLine(line: sub:line);
 			nsub:setSourceFile(file: sub:sourceFile);
 			nsub:setTypeParams(params: []);

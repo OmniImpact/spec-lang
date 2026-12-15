@@ -35,6 +35,8 @@ Class of SpecUnitTest is TestSpecChecker{
 			'compiler/src/base/sysinternal/Mem.spec',
 			'compiler/src/base/sysinternal/Slab.spec',
 			'compiler/src/base/sysinternal/Heap.spec',
+			'compiler/src/base/sysinternal/Console.spec',
+			'compiler/src/base/sysinternal/Process.spec',
 			'compiler/src/base/sysinternal/Arc.spec',
 			'compiler/src/base/sysinternal/Intern.spec',
 			'compiler/src/base/sysinternal/Pool.spec',

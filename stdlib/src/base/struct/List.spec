@@ -17,11 +17,25 @@ Class of Mergeable is List of T{
 		['base', 'sys', as Conditional()]
 	];
 
+	## Inline atomic spinlock state (must remain first field, byte offset 16).
+	local Int is lockState: 0;
 	local Int is data: 0;
 	local Int is len: 0;
 	local Int is cap: 0;
 	local Int is elemKind: 0;
 	local Boolean is byteMode: false;
+
+	local Function is lockSelf(){
+		if { !Mem:isMultithreaded() } then { return; }
+		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
+		while { !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } {
+		}
+	}
+
+	local Function is unlockSelf(){
+		if { !Mem:isMultithreaded() } then { return; }
+		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
+	}
 
 	## Initializes a new [List] instance with [byteMode], [elemKind].
 	replace Function is init(Boolean is byteMode: false, Int is elemKind: 0){
@@ -40,21 +54,47 @@ Class of Mergeable is List of T{
 					i: i + 1;
 				}
 			}
-			Mem:free(ptr: data);
+			local Int is oldData: data;
 			data: 0;
+			if { byteMode } then {
+				Mem:free(ptr: oldData);
+			} else {
+				Mem:freeDeferred(ptr: oldData - 8);
+			}
+		}
+	}
+
+	local Function is growObjectBuf(Int is newCap){
+		local Int is raw: Mem:alloc(bytes: 8 + newCap * 8);
+		Mem:storeI64(ptr: raw, byteOffset: 0, val: newCap);
+		local Int is grown: raw + 8;
+		local Int is oldData: data;
+		if { oldData != 0 && len > 0 } then {
+			Mem:copy(dst: grown, src: oldData, bytes: len * 8);
+		}
+		data: grown;
+		cap: newCap;
+		if { oldData != 0 } then {
+			Mem:freeDeferred(ptr: oldData - 8);
 		}
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if { data != 0 && !byteMode && elemKind == 1 } then {
+		:lockSelf();
+		local Int is buf: data;
+		if { buf != 0 && !byteMode && elemKind == 1 } then {
+			local Int is bufCap: Mem:loadI64(ptr: buf, byteOffset: -8);
+			local Int is n: len;
+			if { n > bufCap } then { n: bufCap; }
 			local Int is i: 0;
-			while { i < len } {
-				local Int is it: Mem:loadI64(ptr: data, byteOffset: i * 8);
+			while { i < n } {
+				local Int is it: Mem:loadI64(ptr: buf, byteOffset: i * 8);
 				if { it != 0 } then { Mem:callVisitCb(cbPtr: cb, childAddr: it); }
 				i: i + 1;
 			}
 		}
+		:unlockSelf();
 	}
 
 	## Returns the raw backing buffer address (for low-level I/O bridges).
@@ -102,16 +142,17 @@ Class of Mergeable is List of T{
 			len: len + 1;
 			return;
 		}
+		:lockSelf();
 		if { len >= cap } then {
 			local Int is ncap2: if({ cap == 0 }, { 8 }, { cap * 2 });
-			data: Mem:realloc(ptr: data, bytes: ncap2 * 8);
-			cap: ncap2;
+			:growObjectBuf(newCap: ncap2);
 		}
 		if { elemKind == 1 && itemBits != 0 } then {
 			Mem:retainAddr(objAddr: itemBits);
 		}
 		Mem:storeI64(ptr: data, byteOffset: len * 8, val: itemBits);
 		len: len + 1;
+		:unlockSelf();
 	}
 
 	## Appends the bytes of [value] to a [Byte] buffer. Infallible: the buffer grows.
@@ -168,37 +209,48 @@ Class of Mergeable is List of T{
 
 	## Overwrites the element at [index], panicking if out of bounds.
 	Function is set(Int is index, T is item){
+		:lockSelf();
 		if { index < 0 || index >= len } then {
+			:unlockSelf();
 			:panicOob(op: 'List assignment', index: index);
 			return;
 		}
 		local Int is itemBits: Mem:objToAddr(obj: item);
 		if { byteMode } then {
 			Mem:storeByte(ptr: data, byteOffset: index, val: itemBits);
+			:unlockSelf();
 			return;
 		}
+		local Int is oldAddr: 0;
 		if { elemKind == 1 } then {
 			if { itemBits != 0 } then { Mem:retainAddr(objAddr: itemBits); }
-			local Int is oldAddr: Mem:loadI64(ptr: data, byteOffset: index * 8);
-			if { oldAddr != 0 } then { Mem:releaseAddr(objAddr: oldAddr); }
+			oldAddr: Mem:loadI64(ptr: data, byteOffset: index * 8);
 		}
 		Mem:storeI64(ptr: data, byteOffset: index * 8, val: itemBits);
+		:unlockSelf();
+		if { elemKind == 1 && oldAddr != 0 } then { Mem:releaseAddr(objAddr: oldAddr); }
 	}
 
 	## Removes and returns the last element, panicking if empty.
 	Function of T is pop(){
+		:lockSelf();
 		if { len == 0 } then {
+			:unlockSelf();
 			Mem:panic(msg: 'List pop on empty list');
 			return Mem:scalarToAny(val: 0);
 		}
 		len: len - 1;
 		if { byteMode } then {
-			return Mem:scalarToAny(val: Mem:loadByte(ptr: data, byteOffset: len));
+			local Int is bVal: Mem:loadByte(ptr: data, byteOffset: len);
+			:unlockSelf();
+			return Mem:scalarToAny(val: bVal);
 		}
 		local Int is valAddr: Mem:loadI64(ptr: data, byteOffset: len * 8);
+		Mem:storeI64(ptr: data, byteOffset: len * 8, val: 0);
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
+		:unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -218,11 +270,13 @@ Class of Mergeable is List of T{
 			len: 0;
 			return;
 		}
+		:lockSelf();
 		local Int is oldData: data;
 		local Int is oldLen: len;
 		data: 0;
 		len: 0;
 		cap: 0;
+		:unlockSelf();
 		if { oldData != 0 } then {
 			if { elemKind == 1 } then {
 				local Int is i: 0;
@@ -232,7 +286,7 @@ Class of Mergeable is List of T{
 					i: i + 1;
 				}
 			}
-			Mem:free(ptr: oldData);
+			Mem:freeDeferred(ptr: oldData - 8);
 		}
 	}
 

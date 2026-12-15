@@ -47,7 +47,9 @@ Class of Mergeable is Map[K: String, V]{
 		nbuckets: 16;
 		len: 0;
 		used: 0;
-		buckets: Mem:alloc(bytes: 512);
+		local Int is raw: Mem:alloc(bytes: 8 + 512);
+		Mem:storeI64(ptr: raw, byteOffset: 0, val: 16);
+		buckets: raw + 8;
 	}
 
 	## Destroys native/backing storage owned by this instance.
@@ -69,16 +71,23 @@ Class of Mergeable is Map[K: String, V]{
 			}
 			i: i + 1;
 		}
-		Mem:free(ptr: buckets);
+		local Int is oldBuckets: buckets;
 		buckets: 0;
+		Mem:freeDeferred(ptr: oldBuckets - 8);
 	}
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		if { buckets == 0 } then { return; }
+		:lockSelf();
+		local Int is b: buckets;
+		if { b == 0 } then {
+			:unlockSelf();
+			return;
+		}
+		local Int is nb: Mem:loadI64(ptr: b, byteOffset: -8);
 		local Int is i: 0;
-		while { i < nbuckets } {
-			local Int is slot: buckets + (i * 32);
+		while { i < nb } {
+			local Int is slot: b + (i * 32);
 			if { Mem:loadByte(ptr: slot, byteOffset: 24) == 1 } then {
 				local Int is kBits: Mem:loadI64(ptr: slot, byteOffset: 0);
 				if { keyKind == 0 && kBits != 0 } then {
@@ -92,6 +101,7 @@ Class of Mergeable is Map[K: String, V]{
 			}
 			i: i + 1;
 		}
+		:unlockSelf();
 	}
 
 	local Function of Int is hashString(Int is strAddr){
@@ -159,7 +169,9 @@ Class of Mergeable is Map[K: String, V]{
 	local Function is growBuckets(){
 		local Int is newNb: if({ len * 2 < nbuckets }, { nbuckets }, { nbuckets * 2 });
 		local Int is newMask: newNb - 1;
-		local Int is grown: Mem:alloc(bytes: newNb * 32);
+		local Int is grownRaw: Mem:alloc(bytes: 8 + newNb * 32);
+		Mem:storeI64(ptr: grownRaw, byteOffset: 0, val: newNb);
+		local Int is grown: grownRaw + 8;
 		local Int is i: 0;
 		while { i < nbuckets } {
 			local Int is oldSlot: buckets + (i * 32);
@@ -173,15 +185,16 @@ Class of Mergeable is Map[K: String, V]{
 				Mem:storeI64(ptr: dst, byteOffset: 0, val: Mem:loadI64(ptr: oldSlot, byteOffset: 0));
 				Mem:storeI64(ptr: dst, byteOffset: 8, val: Mem:loadI64(ptr: oldSlot, byteOffset: 8));
 				Mem:storeI64(ptr: dst, byteOffset: 16, val: h);
-				Mem:storeByte(ptr: dst, byteOffset: 24, val: 1);
 				Mem:storeByte(ptr: dst, byteOffset: 25, val: Mem:loadByte(ptr: oldSlot, byteOffset: 25));
+				Mem:storeByte(ptr: dst, byteOffset: 24, val: 1);
 			}
 			i: i + 1;
 		}
-		Mem:free(ptr: buckets);
+		local Int is oldBuckets: buckets;
 		buckets: grown;
 		nbuckets: newNb;
 		used: len;
+		Mem:freeDeferred(ptr: oldBuckets - 8);
 	}
 
 	local Function of Int is normKeyBits(Int is keyBits){
@@ -333,8 +346,8 @@ Class of Mergeable is Map[K: String, V]{
 				Mem:storeI64(ptr: target, byteOffset: 0, val: keyBits);
 				Mem:storeI64(ptr: target, byteOffset: 8, val: valBits);
 				Mem:storeI64(ptr: target, byteOffset: 16, val: h);
-				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
 				Mem:storeByte(ptr: target, byteOffset: 25, val: arcByte);
+				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
 				len: len + 1;
 				if { firstTomb == 0 } then { used: used + 1; }
 				:unlockSelf();
@@ -356,12 +369,12 @@ Class of Mergeable is Map[K: String, V]{
 						}
 						local Int is oldVal: Mem:loadI64(ptr: slot, byteOffset: 8);
 						local Int is oldIsArc: Mem:loadByte(ptr: slot, byteOffset: 25);
-						if { (oldIsArc != 0 || valKind == 1) && oldVal != 0 } then {
-							Mem:releaseAddr(objAddr: oldVal);
-						}
 						Mem:storeI64(ptr: slot, byteOffset: 8, val: valBits);
 						Mem:storeByte(ptr: slot, byteOffset: 25, val: arcByte);
 						:unlockSelf();
+						if { (oldIsArc != 0 || valKind == 1) && oldVal != 0 } then {
+							Mem:releaseAddr(objAddr: oldVal);
+						}
 						return;
 					}
 				}
@@ -420,8 +433,8 @@ Class of Mergeable is Map[K: String, V]{
 				Mem:storeI64(ptr: target, byteOffset: 0, val: keyBits);
 				Mem:storeI64(ptr: target, byteOffset: 8, val: nextBits);
 				Mem:storeI64(ptr: target, byteOffset: 16, val: h);
-				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
 				Mem:storeByte(ptr: target, byteOffset: 25, val: arcByte);
+				Mem:storeByte(ptr: target, byteOffset: 24, val: 1);
 				len: len + 1;
 				if { firstTomb == 0 } then { used: used + 1; }
 				:unlockSelf();
@@ -441,10 +454,10 @@ Class of Mergeable is Map[K: String, V]{
 					local V is nextVal: fn(value: curVal);
 					local Int is nextBits: Mem:objToAddr(obj: nextVal);
 					if { valKind == 1 && nextBits != 0 } then { Mem:retainAddr(objAddr: nextBits); }
-					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then { Mem:releaseAddr(objAddr: oldBits); }
 					Mem:storeI64(ptr: slot, byteOffset: 8, val: nextBits);
 					Mem:storeByte(ptr: slot, byteOffset: 25, val: arcByte);
 					:unlockSelf();
+					if { (oldIsArc != 0 || valKind == 1) && oldBits != 0 } then { Mem:releaseAddr(objAddr: oldBits); }
 					return nextVal;
 				}
 			}
@@ -491,13 +504,13 @@ Class of Mergeable is Map[K: String, V]{
 			Mem:storeByte(ptr: slot, byteOffset: 24, val: 2);
 			Mem:storeByte(ptr: slot, byteOffset: 25, val: 0);
 			len: len - 1;
+			:unlockSelf();
 			if { keyKind == 0 && cKey != 0 } then {
 				Mem:releaseAddr(objAddr: cKey);
 			}
 			if { (isArc != 0 || valKind == 1) && valBits != 0 } then {
 				Mem:releaseAddr(objAddr: valBits);
 			}
-			:unlockSelf();
 			return true;
 		}
 		:unlockSelf();

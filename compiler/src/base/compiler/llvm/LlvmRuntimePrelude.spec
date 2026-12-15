@@ -69,6 +69,18 @@ atomic_path:
   br i1 %is_imm2, label %done, label %atomic_inc
 atomic_inc:
   %unused = atomicrmw add ptr %h, i32 1 monotonic, align 4
+  %acyc2 = and i32 %sf2, 16
+  %is_acyc2 = icmp ne i32 %acyc2, 0
+  br i1 %is_acyc2, label %done, label %chk_prune
+chk_prune:
+  %pa_ptr = getelementptr inbounds [8 x i64], ptr @_spec_arc_prune_state, i64 0, i64 7
+  %pa = load atomic i64, ptr %pa_ptr monotonic, align 8
+  %is_pa = icmp ne i64 %pa, 0
+  br i1 %is_pa, label %do_rescue, label %done
+do_rescue:
+  %st_i = ptrtoint ptr @_spec_arc_prune_state to i64
+  %obj_i = ptrtoint ptr %obj to i64
+  call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
   br label %done
 done:
   ret ptr %obj
@@ -1510,14 +1522,17 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
 			return text;
 		}
-		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external hidden thread_local global [32 x i64]');
+		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external thread_local global [32 x i64]');
 		text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = external hidden global [8 x i64]');
 		text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = external hidden global [2 x i64]');
 		text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = external hidden global [54 x ptr]');
 		text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = external hidden global i32');
 		text: text:replaceAll(search: 'define void @spec_pool_thread_cleanup() nounwind {', replacement: 'define available_externally void @spec_pool_thread_cleanup() nounwind {');
 		text: text:replaceAll(search: 'define void @spec_buf_destroy(ptr %self) nounwind {', replacement: 'define available_externally void @spec_buf_destroy(ptr %self) nounwind {');
-		text: text:replaceAll(search: 'define void @spec_fast_random_seed(i64 %idx) nounwind {', replacement: 'define available_externally void @spec_fast_random_seed(i64 %idx) nounwind {');
+		text: text:replaceAll(
+			search: "define void @spec_fast_random_seed(i64 %idx) nounwind {\n  %m = mul i64 %idx, -4658895280553007687\n  %a = add i64 %m, -7723592293110705685\n  %s0 = xor i64 %a, -7046029254386353131\n  %isz = icmp eq i64 %s0, 0\n  %s1 = select i1 %isz, i64 1, i64 %s0\n  store i64 %s1, ptr @_spec_tls_i64, align 8\n  %r1 = call i64 @__spec_rng_next()\n  %r2 = call i64 @__spec_rng_next()\n  %r3 = call i64 @__spec_rng_next()\n  ret void\n}",
+			replacement: 'declare void @spec_fast_random_seed(i64) nounwind'
+		);
 		text: text:replaceAll(search: 'define void @__spec_closure_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_closure_destroy(ptr %self) {');
 		text: text:replaceAll(search: 'define void @__spec_closure_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_closure_visit(ptr %self, ptr %cb) {');
 		text: text:replaceAll(search: 'define void @__spec_box_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_box_destroy(ptr %self) {');
