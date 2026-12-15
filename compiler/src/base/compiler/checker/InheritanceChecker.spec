@@ -65,7 +65,7 @@ Class is InheritanceChecker{
 		}
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if { m:kind == MemberKind:METHOD && m:name == methodName && m:body:length() > 0 } then {
+			if { m:kind == MemberKind:METHOD && m:name == methodName && (m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) } then {
 				local Boolean is present: false;
 				acc:each(action: local Function(String is n){
 					if { !present && n == className } then {
@@ -546,14 +546,16 @@ Class is InheritanceChecker{
 		times parent:members:length() { (Int is pmi)
 			local Member is parentM: parent:members:get(index: pmi);
 			local Boolean is isAbstract: (parentM:kind == MemberKind:FIELD && !parentM:hasInit)
-				|| (parentM:kind == MemberKind:METHOD && parentM:body:length() == 0);
+				|| (parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parent:bodiesOmitted && parentM:body:length() == 0)));
 			if { !isAbstract } then { return; }
 			local Boolean is isImplemented: false;
 			local Int is mIdx: 0;
 			while { !isImplemented && mIdx < classDef:members:length() } {
 				local Member is subM: classDef:members:get(index: mIdx);
 				if { subM:name == parentM:name } then {
-					if { (subM:kind == MemberKind:METHOD && subM:body:length() > 0) || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
+					local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
+						&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
+					if { hasImplMethod || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
 						isImplemented: true;
 					}
 				}
@@ -617,7 +619,7 @@ Class is InheritanceChecker{
 		}
 	}
 
-	local Function is checkParentOverrideMember(ClassInfo is classDef, Member is subM, Member is parentM, String is baseName){
+	local Function is checkParentOverrideMember(ClassInfo is classDef, Member is subM, Member is parentM, String is baseName, Boolean is parentOmitted){
 		if { parentM:hasModifier(kw: Keyword:LOCAL) || parentM:hasModifier(kw: Keyword:CONTAINED) } then {
 			local String is vis: if({ parentM:hasModifier(kw: Keyword:LOCAL) }, { 'local' }, { 'contained' });
 			local String is msg: "Member '{{subM:name}}' is {{vis}} in ancestor '{{baseName}}' and cannot be replaced or merged.";
@@ -627,7 +629,7 @@ Class is InheritanceChecker{
 		local Boolean is hasMerge: subM:hasModifier(kw: Keyword:MERGE);
 		if { hasMerge } then {
 			if { subM:kind == MemberKind:METHOD } then {
-				if { parentM:kind == MemberKind:METHOD && parentM:body:length() == 0 } then {
+				if { parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parentOmitted && parentM:body:length() == 0)) } then {
 					local String is msg: "Cannot merge method '{{subM:name}}' in class '{{classDef:name}}' with abstract method from '{{baseName}}'.";
 					tc:addError(line: subM:line, msg: msg);
 				}
@@ -658,7 +660,10 @@ Class is InheritanceChecker{
 				while { pmi < parent:members:length() } {
 					local Member is parentM: parent:members:get(index: pmi);
 					if { parentM:kind != MemberKind:CLASS && subM:name == parentM:name } then {
-						checkParentOverrideMember(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
+						checkParentOverrideMember(
+							classDef: classDef, subM: subM, parentM: parentM,
+							baseName: baseName, parentOmitted: parent:bodiesOmitted
+						);
 					}
 					pmi++;
 				}
@@ -1002,7 +1007,42 @@ Class is InheritanceChecker{
 		}
 	}
 
+	local Function is annotateSkippedClassDefaults(ClassInfo is classDef){
+		tc:currentClassName: classDef:name;
+		tc:currentClassDef: classDef;
+		tc:currentSourceFile: classDef:sourceFile;
+		tc:fieldTypes: Map();
+		collectClassFieldTypes(classDef: classDef);
+		times classDef:members:length() { (Int is mi)
+			local Member is m: classDef:members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:hasInit && m:name != MetadataField:USING:value() && m:name != MetadataField:NAMESPACE:value() } then {
+				local SemType is fSem: tc:semTypeFromAst(t: m:memberType);
+				tc:inferExpressionType(expr: m:initExpr, expected: fSem);
+			} else if { m:kind == MemberKind:METHOD } then {
+				if { m:explicitTypeParams:length() > 0 } then {
+					checkClassMethodMember(classDef: classDef, m: m);
+				} else {
+					times m:params:length() { (Int is pi)
+						local Parameter is p: m:params:get(index: pi);
+						if { p:hasDefault } then {
+							local SemType is pSem: tc:semTypeFromAst(t: p:paramType);
+							tc:inferExpressionType(expr: p:defaultExpr, expected: pSem);
+						}
+					}
+				}
+			} else if { m:kind == MemberKind:CLASS } then {
+				local CheckerScopeState is savedCls: tc:saveScopeState(saveClassContext: true);
+				annotateSkippedClassDefaults(classDef: m:nestedClass);
+				tc:restoreScopeState(state: savedCls);
+			}
+		}
+	}
+
 	Function is checkClass(ClassInfo is classDef){
+		if { classDef:skipBodyCheck } then {
+			annotateSkippedClassDefaults(classDef: classDef);
+			return;
+		}
 		tc:currentClassName: classDef:name;
 		tc:currentClassDef: classDef;
 		tc:currentSourceFile: classDef:sourceFile;

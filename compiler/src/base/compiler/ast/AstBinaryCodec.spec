@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 1;
+	Int is version: 3;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -149,7 +149,7 @@ Class is AstBinaryCodec{
 	local Function of Type is readType(BinaryReader is r, [String] is atoms){
 		local String is nm: readAtom(r: r, atoms: atoms);
 		local TypeKind is kd: byteToTypeKind(b: r:readByteOr(default: 0));
-		local Int is np: r:readUVarintOr(default: 0);
+		local Int is np: readCount(r: r);
 		local [Type] is ps: [];
 		times np { (Int is _i)
 			ps:push(item: readType(r: r, atoms: atoms));
@@ -157,13 +157,10 @@ Class is AstBinaryCodec{
 		local Boolean is hasFp: r:readBoolOr(default: false);
 		local [Type] is fps: [];
 		if { hasFp } then {
-			local Int is nfp: r:readUVarintOr(default: 0);
+			local Int is nfp: readCount(r: r);
 			times nfp { (Int is _j)
 				fps:push(item: readType(r: r, atoms: atoms));
 			}
-		}
-		if { nm == '' && kd == TypeKind:NORMAL && np == 0 && !hasFp } then {
-			return Type:EMPTY;
 		}
 		local Type is ty: (name: nm);
 		ty:kind: kd;
@@ -248,20 +245,20 @@ Class is AstBinaryCodec{
 		if { tag == 6 } then {
 			local SemType is ret: readSemType(r: r, atoms: atoms);
 			local Boolean is hasFp: r:readBoolOr(default: false);
-			local Int is nfp: r:readUVarintOr(default: 0);
+			local Int is nfp: readCount(r: r);
 			local [SemType] is fps: [];
 			times nfp { (Int is _i) fps:push(item: readSemType(r: r, atoms: atoms)); }
 			return SemType:FnOf(ret: ret, fnParams: fps, hasFnParams: hasFp);
 		}
 		if { tag == 7 } then {
 			local [String] is path: readAtomList(r: r, atoms: atoms);
-			local Int is np: r:readUVarintOr(default: 0);
+			local Int is np: readCount(r: r);
 			local [SemType] is ps: [];
 			times np { (Int is _i) ps:push(item: readSemType(r: r, atoms: atoms)); }
 			return SemType:Named(path: path, params: ps);
 		}
 		if { tag == 8 } then {
-			local Int is nm: r:readUVarintOr(default: 0);
+			local Int is nm: readCount(r: r);
 			local [SemType] is ms: [];
 			times nm { (Int is _i) ms:push(item: readSemType(r: r, atoms: atoms)); }
 			return SemType:UnionOf(members: ms);
@@ -281,7 +278,7 @@ Class is AstBinaryCodec{
 	}
 
 	local Function of [NamedArg] is readNamedArgs(BinaryReader is r, [String] is atoms){
-		local Int is n: r:readUVarintOr(default: 0);
+		local Int is n: readCount(r: r);
 		local [NamedArg] is out: [];
 		times n { (Int is _i)
 			local String is nm: readAtom(r: r, atoms: atoms);
@@ -305,7 +302,7 @@ Class is AstBinaryCodec{
 	}
 
 	local Function of [Parameter] is readParams(BinaryReader is r, [String] is atoms){
-		local Int is n: r:readUVarintOr(default: 0);
+		local Int is n: readCount(r: r);
 		local [Parameter] is out: [];
 		times n { (Int is _i)
 			local Parameter is p: ();
@@ -521,13 +518,13 @@ Class is AstBinaryCodec{
 		if { tag == 4 } then { return Expression:Ident(name: readAtom(r: r, atoms: atoms)); }
 		if { tag == 5 } then { return Expression:Path(segments: readAtomList(r: r, atoms: atoms)); }
 		if { tag == 6 } then {
-			local Int is ni: r:readUVarintOr(default: 0);
+			local Int is ni: readCount(r: r);
 			local [Expression] is items: [];
 			times ni { (Int is _i) items:push(item: readExpr(r: r, atoms: atoms)); }
 			return Expression:ArrayLit(items: items);
 		}
 		if { tag == 7 } then {
-			local Int is nm: r:readUVarintOr(default: 0);
+			local Int is nm: readCount(r: r);
 			local [Expression] is ks: [];
 			local [Expression] is vs: [];
 			times nm { (Int is _i)
@@ -539,7 +536,7 @@ Class is AstBinaryCodec{
 		if { tag == 8 } then {
 			local Expression is inner: readExpr(r: r, atoms: atoms);
 			local String is target: readAtom(r: r, atoms: atoms);
-			local Int is na: r:readUVarintOr(default: 0);
+			local Int is na: readCount(r: r);
 			local [Expression] is args: [];
 			times na { (Int is _i) args:push(item: readExpr(r: r, atoms: atoms)); }
 			return Expression:Cast(inner: inner, target: target, args: args);
@@ -671,6 +668,16 @@ Class is AstBinaryCodec{
 		return out;
 	}
 
+	local Function of Boolean is methodNeedsBodyForInterface(Member is m){
+		if { m:explicitTypeParams:length() > 0 } then { return true; }
+		if { m:params:length() == 1 && m:params:get(index: 0):isVariadic } then { return true; }
+		local Boolean is hasFnParam: false;
+		each m:params { (Parameter is p)
+			if { p:paramType:name == 'Function' || p:paramType:hasFnParams } then { hasFnParam: true; }
+		}
+		return hasFnParam;
+	}
+
 	local Function is writeMember(BinaryWriter is w, Member is m, Boolean is includeBodies, [String] is atoms, Map of Int is atomIds){
 		w:writeByte(v: memberKindToByte(k: m:kind));
 		w:writeUVarint(v: if({ m:line >= 0 }, { m:line }, { 0 }));
@@ -681,8 +688,8 @@ Class is AstBinaryCodec{
 		if { m:kind == MemberKind:METHOD } then {
 			writeParams(w: w, params: m:params, atoms: atoms, atomIds: atomIds);
 			writeAtomList(w: w, items: m:explicitTypeParams, atoms: atoms, atomIds: atomIds);
-			local Boolean is keepBody: includeBodies || m:explicitTypeParams:length() > 0;
-			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 });
+			local Boolean is keepBody: includeBodies || methodNeedsBodyForInterface(m: m);
+			local Int is mf: if({ m:isAbstract }, { 1 }, { 0 }) + if({ keepBody }, { 2 }, { 0 }) + ((m:cachedPurity & 3) << 2);
 			w:writeByte(v: mf);
 			if { keepBody } then {
 				writeStmtList(w: w, stmts: m:body, atoms: atoms, atomIds: atomIds);
@@ -714,6 +721,7 @@ Class is AstBinaryCodec{
 			m:explicitTypeParams: readAtomList(r: r, atoms: atoms);
 			local Int is mf: r:readByteOr(default: 0);
 			m:isAbstract: (mf & 1) != 0;
+			m:cachedPurity: (mf >> 2) & 3;
 			if { (mf & 2) != 0 } then {
 				m:body: readStmtList(r: r, atoms: atoms);
 			}
@@ -751,9 +759,18 @@ Class is AstBinaryCodec{
 		each cls:typeParamDefaults { (Type is td)
 			writeType(w: w, ty: td, atoms: atoms, atomIds: atomIds);
 		}
-		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0;
-		w:writeUVarint(v: cls:members:length());
+		local Boolean is isInlineCtrl: cls:name == 'Loops' || cls:name == 'Conditional'
+			|| cls:name == 'Iterator' || cls:name == 'Control';
+		local Boolean is keepBodies: includeBodies || cls:typeParams:length() > 0 || isInlineCtrl;
+		w:writeBool(v: !keepBodies);
+		local [Member] is persistMembers: [];
 		each cls:members { (Member is m)
+			if { !(m:kind == MemberKind:FIELD && m:name:startsWith(prefix: '_import_')) } then {
+				persistMembers:push(item: m);
+			}
+		}
+		w:writeUVarint(v: persistMembers:length());
+		each persistMembers { (Member is m)
 			writeMember(w: w, m: m, includeBodies: keepBodies, atoms: atoms, atomIds: atomIds);
 		}
 	}
@@ -767,15 +784,16 @@ Class is AstBinaryCodec{
 		local String is sf: readAtom(r: r, atoms: atoms);
 		local String is bc: readAtom(r: r, atoms: atoms);
 		local [String] is bcs: readAtomList(r: r, atoms: atoms);
-		local Int is nbt: r:readUVarintOr(default: 0);
+		local Int is nbt: readCount(r: r);
 		local [Type] is bts: [];
 		times nbt { (Int is _i) bts:push(item: readType(r: r, atoms: atoms)); }
 		local Boolean is anon: r:readBoolOr(default: false);
 		local [String] is tps: readAtomList(r: r, atoms: atoms);
-		local Int is ntd: r:readUVarintOr(default: 0);
+		local Int is ntd: readCount(r: r);
 		local [Type] is tds: [];
 		times ntd { (Int is _i) tds:push(item: readType(r: r, atoms: atoms)); }
-		local Int is nm2: r:readUVarintOr(default: 0);
+		local Boolean is omitted: r:readBoolOr(default: false);
+		local Int is nm2: readCount(r: r);
 		local [Member] is ms: [];
 		times nm2 { (Int is _i) ms:push(item: readMember(r: r, atoms: atoms)); }
 		local ClassInfo is cls: (name: nm, baseClass: bc, members: ms);
@@ -787,6 +805,7 @@ Class is AstBinaryCodec{
 		cls:baseClasses: bcs;
 		cls:baseTypeNodes: bts;
 		cls:isAnonymous: anon;
+		cls:bodiesOmitted: omitted;
 		cls:typeParams: tps;
 		cls:typeParamDefaults: tds;
 		return cls;

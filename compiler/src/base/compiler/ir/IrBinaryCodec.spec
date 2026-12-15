@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 2;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 5;
+	Int is metaVersion: 7;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -629,7 +629,10 @@ Class is IrBinaryCodec{
 		[String] is unitVariants,
 		Int is anonCounter,
 		[IrFunction] is fns,
-		Int is shardCount: 1
+		Int is shardCount: 1,
+		[String] is unwindCallees: [],
+		[String] is nonEscParams: [],
+		[IrStruct] is extraStructs: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
@@ -652,29 +655,12 @@ Class is IrBinaryCodec{
 		writeStringList(w: w, items: unitVariants);
 		writeStringList(w: w, items: stdConcatFns);
 		writeStringList(w: w, items: stdIntToStrFns);
-		w:writeUVarint(v: endStruct - startStruct);
+		w:writeUVarint(v: (endStruct - startStruct) + extraStructs:length());
 		range startStruct endStruct { (Int is sti)
-			local IrStruct is st: mod:structs:get(index: sti);
-			w:writeString(s: st:name);
-			w:writeString(s: st:qualifiedName);
-			w:writeString(s: st:fullName);
-			w:writeBool(v: st:isAnonymous);
-			w:writeString(s: st:constructFn);
-			w:writeString(s: st:destroyFn);
-			w:writeString(s: st:visitFn);
-			w:writeUVarint(v: st:fieldNames:length());
-			range 0 st:fieldNames:length() { (Int is fi)
-				w:writeString(s: st:fieldNames:get(index: fi));
-				w:writeByte(v: typeToByte(ty: st:fieldTypes:get(index: fi)));
-				local Boolean is isArc: if({ fi < st:fieldIsArc:length() }, { st:fieldIsArc:get(index: fi) }, { false });
-				w:writeBool(v: isArc);
-			}
-			writeStringList(w: w, items: st:vtableMethodNames);
-			writeStringList(w: w, items: st:vtableFns);
-			writeStringList(w: w, items: st:metaMethodNames);
-			writeStringList(w: w, items: st:metaMethodFns);
-			writeStringList(w: w, items: st:heldNames);
-			writeStringList(w: w, items: st:heldGetters);
+			writeMetaStruct(w: w, st: mod:structs:get(index: sti));
+		}
+		each extraStructs { (IrStruct is est)
+			writeMetaStruct(w: w, st: est);
 		}
 		w:writeUVarint(v: endString - startString);
 		range startString endString { (Int is si)
@@ -702,7 +688,56 @@ Class is IrBinaryCodec{
 				w:writeByte(v: typeToByte(ty: p:ty));
 			}
 		}
+		writeStringList(w: w, items: unwindCallees);
+		writeStringList(w: w, items: nonEscParams);
 		return w:toString();
+	}
+
+	local Function is writeIntList(BinaryWriter is w, [Int] is items){
+		w:writeUVarint(v: items:length());
+		each items { (Int is v)
+			w:writeVarint(v: v);
+		}
+	}
+
+	local Function of [Int] is readIntList(BinaryReader is r){
+		local Int is n: r:readUVarintOr(default: 0);
+		local [Int] is out: [];
+		times n { (Int is _i)
+			out:push(item: r:readVarintOr(default: 0));
+		}
+		return out;
+	}
+
+	local Function is writeMetaStruct(BinaryWriter is w, IrStruct is st){
+		w:writeString(s: st:name);
+		w:writeString(s: st:qualifiedName);
+		w:writeString(s: st:fullName);
+		w:writeString(s: st:sourceFileBase);
+		w:writeBool(v: st:isAnonymous);
+		w:writeString(s: st:constructFn);
+		w:writeString(s: st:destroyFn);
+		w:writeString(s: st:visitFn);
+		w:writeUVarint(v: st:fieldNames:length());
+		range 0 st:fieldNames:length() { (Int is fi)
+			w:writeString(s: st:fieldNames:get(index: fi));
+			w:writeByte(v: typeToByte(ty: st:fieldTypes:get(index: fi)));
+			local Boolean is isArc: if({ fi < st:fieldIsArc:length() }, { st:fieldIsArc:get(index: fi) }, { false });
+			w:writeBool(v: isArc);
+		}
+		writeStringList(w: w, items: st:baseNames);
+		writeStringList(w: w, items: st:vtableMethodNames);
+		writeStringList(w: w, items: st:vtableFns);
+		writeStringList(w: w, items: st:metaMethodNames);
+		writeStringList(w: w, items: st:metaMethodFns);
+		writeIntList(w: w, items: st:metaMethodFlags);
+		writeIntList(w: w, items: st:metaMethodLines);
+		writeStringList(w: w, items: st:metaFieldNames);
+		writeStringList(w: w, items: st:metaFieldTypes);
+		writeIntList(w: w, items: st:metaFieldIndices);
+		writeIntList(w: w, items: st:metaFieldFlags);
+		writeStringList(w: w, items: st:heldNames);
+		writeStringList(w: w, items: st:heldGetters);
 	}
 
 	## Peeks the shard count from a stdlib metadata manifest without mutating any [IrModule].
@@ -723,7 +758,9 @@ Class is IrBinaryCodec{
 		String is data,
 		IrModule is targetMod,
 		Map of Boolean is seenFns,
-		[String] is unitVariantsOut
+		[String] is unitVariantsOut,
+		Map of Boolean is unwindOut: Map(),
+		Map of Boolean is nonEscOut: Map()
 	){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
@@ -749,6 +786,7 @@ Class is IrBinaryCodec{
 			local IrStruct is st: (name: r:readStringOr(default: ''));
 			st:qualifiedName: r:readStringOr(default: '');
 			st:fullName: r:readStringOr(default: '');
+			st:sourceFileBase: r:readStringOr(default: '');
 			st:isAnonymous: r:readBoolOr(default: false);
 			st:constructFn: r:readStringOr(default: 'null');
 			st:destroyFn: r:readStringOr(default: 'null');
@@ -760,10 +798,17 @@ Class is IrBinaryCodec{
 				local Boolean is farc: r:readBoolOr(default: false);
 				st:addFieldArc(name: fnm, ty: fty, isArc: farc);
 			}
+			st:baseNames: readStringList(r: r);
 			st:vtableMethodNames: readStringList(r: r);
 			st:vtableFns: readStringList(r: r);
 			st:metaMethodNames: readStringList(r: r);
 			st:metaMethodFns: readStringList(r: r);
+			st:metaMethodFlags: readIntList(r: r);
+			st:metaMethodLines: readIntList(r: r);
+			st:metaFieldNames: readStringList(r: r);
+			st:metaFieldTypes: readStringList(r: r);
+			st:metaFieldIndices: readIntList(r: r);
+			st:metaFieldFlags: readIntList(r: r);
 			st:heldNames: readStringList(r: r);
 			st:heldGetters: readStringList(r: r);
 			targetMod:addStruct(s: st);
@@ -804,6 +849,10 @@ Class is IrBinaryCodec{
 				targetMod:addFunction(fn: fn);
 			}
 		}
+		local [String] is ucs: readStringList(r: r);
+		each ucs { (String is uc) unwindOut:set(key: uc, value: true); }
+		local [String] is nes: readStringList(r: r);
+		each nes { (String is ne) nonEscOut:set(key: ne, value: true); }
 		if { r:hasError() } then { return -1; }
 		return savedAnon;
 	}

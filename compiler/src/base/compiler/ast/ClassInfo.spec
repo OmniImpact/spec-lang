@@ -48,6 +48,14 @@ Class is ClassInfo{
 	## True when this class was synthesized from an anonymous `Class of ... { (...) ... }` expression.
 	Boolean is isAnonymous: false;
 
+	## In-memory flag: true when this class belongs to a cached library tier whose
+	## typecheck and object cache are already valid (not serialized).
+	Boolean is skipBodyCheck: false;
+
+	## True when this class was decoded from an interface-only `.speci` blob with
+	## concrete method bodies omitted.
+	Boolean is bodiesOmitted: false;
+
 	## Generic type parameter names declared on the class (e.g. T).
 	[String] is typeParams: [];
 

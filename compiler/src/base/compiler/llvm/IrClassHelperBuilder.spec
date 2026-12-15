@@ -877,7 +877,7 @@ Class is IrClassHelperBuilder{
 					if { m:params:length() == 0 } then { flags: flags + 2; }
 					if { m:memberType:name == 'Function' && m:memberType:params:length() == 0 } then { flags: flags + 4; }
 					st:metaMethodNames:push(item: m:name);
-					if { b:bindings:isSysinternal(cls: cls) && m:body:length() == 0 } then {
+					if { b:bindings:isSysinternal(cls: cls) && !cls:bodiesOmitted && m:body:length() == 0 } then {
 						st:metaMethodFns:push(item: 'null');
 					} else {
 						st:metaMethodFns:push(item: "{{sname}}_{{m:name}}");

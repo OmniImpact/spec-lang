@@ -5,7 +5,7 @@ Class is IrBuilder{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
@@ -704,7 +704,7 @@ Class is IrBuilder{
 		local Int is i: 0;
 		while { i < cls:members:length() } {
 			local Member is m: cls:members:get(index: i);
-			if { m:kind == MemberKind:METHOD && m:body:length() > 0 } then {
+			if { m:kind == MemberKind:METHOD && (m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) } then {
 				return true;
 			}
 			i++;
@@ -967,7 +967,42 @@ Class is IrBuilder{
 		return emittableClasses;
 	}
 
-	local Function is registerClassTablesAndVtables([ClassInfo] is allClasses){
+	local Function is registerVtableCandidatesForClass(ClassInfo is vc){
+		local Map of Int is vmCounts: Map();
+		times vc:members:length() { (Int is vmi)
+			local Member is vm: vc:members:get(index: vmi);
+			if { vm:kind == MemberKind:METHOD } then {
+				local Int is vOv: vmCounts:get(key: vm:name, default: 0);
+				vmCounts:set(key: vm:name, value: vOv + 1);
+				local Boolean is isVtableCandidate: vm:name != 'init' && vm:name != 'destroy'
+					&& !vm:hasModifier(kw: Keyword:HELD)
+					&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
+				if { isVtableCandidate } then {
+					local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
+					if { !globalVtableMap:has(key: vk) } then {
+						globalVtableMap:set(key: vk, value: globalVtableNames:length());
+						globalVtableNames:add(item: vk);
+					}
+				}
+			}
+		}
+	}
+
+	local Function of Int is vtableTierForRawClass(ClassInfo is cls){
+		if { cls:sourceFile == '' || cls:name:contains(needle: '__') } then { return -1; }
+		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
+		if { libTierPrefixes:length() > 1 } then {
+			range 1 libTierPrefixes:length() { (Int is ti)
+				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
+					return ti;
+				}
+			}
+		}
+		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then { return 0; }
+		return -1;
+	}
+
+	local Function is registerClassTablesAndVtables([ClassInfo] is allClasses, [ClassInfo] is rawClasses){
 		collidingNames: Map();
 		fullToIrName: Map();
 		currentImportMap: Map();
@@ -1035,31 +1070,50 @@ Class is IrBuilder{
 		times libTierNames:length() { (Int is _ti)
 			tierVtableLimits:push(item: 2);
 		}
+		if { useLibCache } then {
+			local [ClassInfo] is rawSorted: [];
+			each rawClasses { (ClassInfo is rc)
+				if { vtableTierForRawClass(cls: rc) >= 0 } then { rawSorted:push(item: rc); }
+			}
+			local Int is rn: rawSorted:length();
+			local Int is ri: 1;
+			while { ri < rn } {
+				local ClassInfo is curR: rawSorted:get(index: ri);
+				local Int is curRt: vtableTierForRawClass(cls: curR);
+				local String is curRk: curR:qualifiedName();
+				local Int is rj: ri - 1;
+				local Boolean is rMoving: true;
+				while { rj >= 0 && rMoving } {
+					local ClassInfo is prevR: rawSorted:get(index: rj);
+					local Int is prevRt: vtableTierForRawClass(cls: prevR);
+					if { prevRt > curRt || (prevRt == curRt && prevR:qualifiedName() > curRk) } then {
+						rawSorted:set(index: rj + 1, item: prevR);
+						rj--;
+					} else {
+						rMoving: false;
+					}
+				}
+				rawSorted:set(index: rj + 1, item: curR);
+				ri++;
+			}
+			each rawSorted { (ClassInfo is rvc)
+				registerVtableCandidatesForClass(vc: rvc);
+				local Int is rvcTier: vtableTierForRawClass(cls: rvc);
+				range rvcTier tierVtableLimits:length() { (Int is uti)
+					tierVtableLimits:set(index: uti, item: globalVtableNames:length());
+				}
+			}
+		}
 		ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is vc: allClasses:get(index: ci);
-			local Map of Int is vmCounts: Map();
-			times vc:members:length() { (Int is vmi)
-				local Member is vm: vc:members:get(index: vmi);
-				if { vm:kind == MemberKind:METHOD } then {
-					local Int is vOv: vmCounts:get(key: vm:name, default: 0);
-					vmCounts:set(key: vm:name, value: vOv + 1);
-					local Boolean is isVtableCandidate: vm:name != 'init' && vm:name != 'destroy'
-						&& !vm:hasModifier(kw: Keyword:HELD)
-						&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
-					if { isVtableCandidate } then {
-						local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
-						if { !globalVtableMap:has(key: vk) } then {
-							globalVtableMap:set(key: vk, value: globalVtableNames:length());
-							globalVtableNames:add(item: vk);
-						}
+			registerVtableCandidatesForClass(vc: vc);
+			if { !useLibCache } then {
+				local Int is vcTier: libTierForClass(cls: vc);
+				if { vcTier >= 0 } then {
+					range vcTier tierVtableLimits:length() { (Int is uti)
+						tierVtableLimits:set(index: uti, item: globalVtableNames:length());
 					}
-				}
-			}
-			local Int is vcTier: libTierForClass(cls: vc);
-			if { vcTier >= 0 } then {
-				range vcTier tierVtableLimits:length() { (Int is uti)
-					tierVtableLimits:set(index: uti, item: globalVtableNames:length());
 				}
 			}
 			ci++;
@@ -1204,13 +1258,13 @@ Class is IrBuilder{
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local Boolean is isKeepMethod: entryClass == '' || isSysCls || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
-				if { isKeepMethod && (!isSysCls || m:body:length() > 0) && !seenFns:has(key: fnName) } then {
+				if { isKeepMethod && (!isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					buildMethod(cls: cls, m: m, fnName: fnName);
 				}
 			}
 		}
-		if { classIsLive && ehDispatch } then {
+		if { classIsLive && ehDispatch && !seenFns:has(key: "{{sname}}_SpecErrorHandler") } then {
 			seenFns:set(key: "{{sname}}_SpecErrorHandler", value: true);
 			buildSpecErrorHandlerDispatcher(cls: cls, sname: sname);
 		}
@@ -1259,19 +1313,58 @@ Class is IrBuilder{
 		}
 	}
 
+	local Function of Boolean is isStdlibSourcePath(String is rawPath){
+		if { rawPath == '' } then { return false; }
+		local String is sf: canonicalizePath(rawPath: rawPath);
+		if { libTierPrefixes:length() > 1 } then {
+			range 1 libTierPrefixes:length() { (Int is ti)
+				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then { return false; }
+			}
+		}
+		return sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
+	}
+
+	local Function of Boolean is isStdlibTypeArg(Type is ty){
+		if { ty:isEmpty() || ty:isPrimitive() || ty:name == 'Str' || ty:name == 'StrView' } then { return true; }
+		if { ty:kind != TypeKind:NORMAL } then {
+			if { ty:params:length() > 0 } then { return isStdlibTypeArg(ty: ty:params:get(index: 0)); }
+			return true;
+		}
+		local Boolean is ok: true;
+		each ty:params { (Type is pt)
+			if { !isStdlibTypeArg(ty: pt) } then { ok: false; }
+		}
+		if { !ok } then { return false; }
+		if { clsMap:has(key: ty:name) } then {
+			local ClassInfo is tc: clsMap:get(key: ty:name, default: ClassInfo:EMPTY);
+			return isStdlibSourcePath(rawPath: tc:sourceFile);
+		}
+		return false;
+	}
+
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:name:contains(needle: '__') || cls:typeParams:length() > 0 } then { return -1; }
-		local String is ns: cls:namespaceJoined();
-		if { (ns == 'base' || ns:startsWith(prefix: 'base:')) && !ns:startsWith(prefix: 'base:compiler') && !ns:startsWith(prefix: 'base:plugin') } then {
+		if { cls:sourceFile == '' || cls:typeParams:length() > 0 } then { return -1; }
+		if { cls:name:contains(needle: '__') } then {
+			if { !isStdlibSourcePath(rawPath: cls:sourceFile) } then { return -1; }
+			local String is lookupName: if({ specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
+			if { !specClassArgsMap:has(key: lookupName) } then { return -1; }
+			local [Type] is emptyTys: [];
+			local [Type] is targs: specClassArgsMap:get(key: lookupName, default: emptyTys);
+			each targs { (Type is ta)
+				if { !isStdlibTypeArg(ty: ta) } then { return -1; }
+			}
 			return 0;
 		}
+		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
 		if { libTierPrefixes:length() > 1 } then {
-			local String is sf: canonicalizePath(rawPath: cls:sourceFile);
 			range 1 libTierPrefixes:length() { (Int is ti)
 				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
 					return ti;
 				}
 			}
+		}
+		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then {
+			return 0;
 		}
 		return -1;
 	}
@@ -1307,6 +1400,107 @@ Class is IrBuilder{
 		return sorted;
 	}
 
+	local Function of Boolean is tryLoadLibTierCache(
+		String is dir,
+		String is tierName,
+		String is tierKey,
+		[ClassInfo] is tierClasses,
+		String is entryClass,
+		Map of Boolean is reachableClassMethods,
+		Map of Boolean is seenFns
+	){
+		local String is metaPath: "{{dir}}/{{tierName}}_{{tierKey}}.meta";
+		if { !File:fileExists(path: metaPath) } then { return false; }
+		local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+		local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaShardCount(data: metaRaw) }, { 0 });
+		if { nShards < 1 } then { return false; }
+		local [String] is objPaths: [];
+		local Boolean is allObjsOk: true;
+		range 0 nShards { (Int is si)
+			local String is op: "{{dir}}/{{tierName}}_{{tierKey}}_{{si}}.o";
+			if { File:fileExists(path: op) } then {
+				objPaths:push(item: op);
+			} else {
+				allObjsOk: false;
+			}
+		}
+		if { !allObjsOk } then { return false; }
+		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
+			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
+			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams
+		);
+		if { savedAnon < 0 } then { return false; }
+		anonCounter: savedAnon;
+		each objPaths { (String is op2)
+			cachedLibObjPaths:push(item: op2);
+		}
+		return true;
+	}
+
+	local Function is emitLibTierSlice(
+		String is tierName,
+		String is tierKey,
+		[String] is tierPaths,
+		[ClassInfo] is tierClasses,
+		String is entryClass,
+		Map of Boolean is reachableClassMethods,
+		Map of Boolean is seenFns
+	){
+		local LibCacheSlice is slice: (
+			name: tierName,
+			cacheKey: tierKey,
+			startStr: mod:stringLiterals:length(),
+			startGlob: mod:globalNames:length(),
+			startVis: mod:visitDestroyFns:length(),
+			startSt: mod:structs:length(),
+			sourcePaths: tierPaths
+		);
+		local Int is startFn: mod:functions:length();
+		local Int is startUv: pendingUnitVariants:length();
+		local Map of Boolean is specStructNames: Map();
+		each tierClasses { (ClassInfo is cls)
+			if { cls:name:contains(needle: '__') } then {
+				specStructNames:set(key: irStructNameForClass(cls: cls), value: true);
+			}
+			emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
+		}
+		if { specStructNames:keys():length() > 0 } then {
+			each mod:structs { (IrStruct is ms)
+				if { specStructNames:has(key: ms:name) } then {
+					slice:extraStructs:push(item: ms);
+				}
+			}
+		}
+		range startFn mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			slice:fnsList:push(item: fn);
+			slice:fnNames:set(key: fn:name, value: true);
+			pendingLibFnNames:set(key: fn:name, value: true);
+			if { canUnwindCallees:has(key: fn:name) } then {
+				slice:unwindCallees:push(item: fn:name);
+			}
+		}
+		local Array of String is neKeys: nonEscapingFnParams:keys();
+		each neKeys { (String is nek)
+			local Int is sep: nek:indexOf(search: '#', default: -1);
+			if { sep < 0 } then { sep: nek:indexOf(search: '@', default: -1); }
+			if { sep > 0 && slice:fnNames:has(key: nek:substring(start: 0, end: sep)) } then {
+				slice:nonEscParams:push(item: nek);
+			}
+		}
+		range startUv pendingUnitVariants:length() { (Int is uvi)
+			slice:unitVariants:push(item: pendingUnitVariants:get(index: uvi));
+		}
+		slice:endStr: mod:stringLiterals:length();
+		slice:endGlob: mod:globalNames:length();
+		slice:endVis: mod:visitDestroyFns:length();
+		slice:endSt: mod:structs:length();
+		slice:savedAnon: anonCounter;
+		if { slice:fnsList:length() > 0 } then {
+			pendingLibSlices:push(item: slice);
+		}
+	}
+
 	local Function is emitClassesWithLibCache(
 		[ClassInfo] is allClasses,
 		String is entryClass,
@@ -1320,7 +1514,8 @@ Class is IrBuilder{
 			return;
 		}
 		local String is dir: PackageCacheKey:irCacheDir();
-		local Map of Boolean is cumStructs: Map();
+		local String is prevTierKey: '';
+		local [ClassInfo] is deferredSpecClasses: [];
 		range 0 libTierNames:length() { (Int is ti)
 			local String is tierName: libTierNames:get(index: ti);
 			local [ClassInfo] is tierClasses: [];
@@ -1329,8 +1524,7 @@ Class is IrBuilder{
 			each allClasses { (ClassInfo is cls)
 				if { libTierForClass(cls: cls) == ti } then {
 					tierClasses:push(item: cls);
-					cumStructs:set(key: irStructNameForClass(cls: cls), value: true);
-					if { cls:sourceFile != '' && !seenPaths:has(key: cls:sourceFile) } then {
+					if { !cls:name:contains(needle: '__') && cls:sourceFile != '' && !seenPaths:has(key: cls:sourceFile) } then {
 						seenPaths:set(key: cls:sourceFile, value: true);
 						tierPaths:push(item: cls:sourceFile);
 					}
@@ -1338,84 +1532,32 @@ Class is IrBuilder{
 			}
 			if { tierPaths:length() > 0 } then {
 				local Int is vLim: if({ ti < tierVtableLimits:length() }, { tierVtableLimits:get(index: ti) }, { -1 });
-				local String is layoutHash: PackageCacheKey:layoutFingerprint(
-					mod: mod,
-					canUnwindCallees: canUnwindCallees,
-					nonEscapingFnParams: nonEscapingFnParams,
-					globalVtableMap: globalVtableMap,
-					includedStructs: cumStructs,
-					filterToStructs: true,
-					vtableLimit: vLim,
-					startStr: mod:stringLiterals:length(),
-					startAnon: anonCounter
-				);
 				local String is tierKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
-					pkgName: tierName, sourcePaths: tierPaths, layoutHash: layoutHash
+					pkgName: tierName, sourcePaths: tierPaths,
+					layoutHash: "{{prevTierKey}}|{{mod:stringLiterals:length()}}|{{anonCounter}}|{{vLim}}"
 				);
-				local String is metaPath: "{{dir}}/{{tierName}}_{{tierKey}}.meta";
-				local Boolean is hit: false;
-				if { File:fileExists(path: metaPath) } then {
-					local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
-					local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaShardCount(data: metaRaw) }, { 0 });
-					local [String] is objPaths: [];
-					local Boolean is allObjsOk: nShards >= 1;
-					if { allObjsOk } then {
-						range 0 nShards { (Int is si)
-							local String is op: "{{dir}}/{{tierName}}_{{tierKey}}_{{si}}.o";
-							if { File:fileExists(path: op) } then {
-								objPaths:push(item: op);
-							} else {
-								allObjsOk: false;
-							}
+				prevTierKey: tierKey;
+				local Boolean is hit: tryLoadLibTierCache(
+					dir: dir, tierName: tierName, tierKey: tierKey, tierClasses: tierClasses,
+					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
+				);
+				if { hit } then {
+					each tierClasses { (ClassInfo is tCls)
+						if { tCls:name:contains(needle: '__') } then {
+							deferredSpecClasses:push(item: tCls);
 						}
 					}
-					if { allObjsOk } then {
-						local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
-							data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants
-						);
-						if { savedAnon >= 0 } then {
-							anonCounter: savedAnon;
-							each objPaths { (String is op2)
-								cachedLibObjPaths:push(item: op2);
-							}
-							hit: true;
-						}
-					}
-				}
-				if { !hit } then {
-					local LibCacheSlice is slice: (
-						name: tierName,
-						cacheKey: tierKey,
-						startStr: mod:stringLiterals:length(),
-						startGlob: mod:globalNames:length(),
-						startVis: mod:visitDestroyFns:length(),
-						startSt: mod:structs:length()
+				} else {
+					emitLibTierSlice(
+						tierName: tierName, tierKey: tierKey, tierPaths: tierPaths, tierClasses: tierClasses,
+						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
 					);
-					local Int is startFn: mod:functions:length();
-					local Int is startUv: pendingUnitVariants:length();
-					each tierClasses { (ClassInfo is cls)
-						emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
-					}
-					range startFn mod:functions:length() { (Int is fi)
-						local IrFunction is fn: mod:functions:get(index: fi);
-						slice:fnsList:push(item: fn);
-						slice:fnNames:set(key: fn:name, value: true);
-						pendingLibFnNames:set(key: fn:name, value: true);
-					}
-					range startUv pendingUnitVariants:length() { (Int is uvi)
-						slice:unitVariants:push(item: pendingUnitVariants:get(index: uvi));
-					}
-					slice:endStr: mod:stringLiterals:length();
-					slice:endGlob: mod:globalNames:length();
-					slice:endVis: mod:visitDestroyFns:length();
-					slice:endSt: mod:structs:length();
-					slice:savedAnon: anonCounter;
-					if { slice:fnsList:length() > 0 } then {
-						pendingLibSlices:push(item: slice);
-					}
 				}
 			}
+		}
+		each deferredSpecClasses { (ClassInfo is dsCls)
+			emitClassMembersAndHelpers(cls: dsCls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 		}
 		each allClasses { (ClassInfo is cls)
 			if { libTierForClass(cls: cls) < 0 } then {
@@ -1435,7 +1577,7 @@ Class is IrBuilder{
 		local [ClassInfo] is allClasses: [];
 		times program:classes:length() { (Int is pci)
 			local ClassInfo is pc0: program:classes:get(index: pci);
-			if { bindings:isSysinternal(cls: pc0) && !hasMethodBodies(cls: pc0) } then {
+			if { bindings:isSysinternal(cls: pc0) && !pc0:bodiesOmitted && !hasMethodBodies(cls: pc0) } then {
 				sysinternalClasses:set(key: pc0:name, value: pc0);
 			}
 			if { !isStdlibClass(cls: pc0) } then {
@@ -1453,7 +1595,7 @@ Class is IrBuilder{
 		if { useLibCache } then {
 			allClasses: sortClassesByLibTier(allClasses: allClasses);
 		}
-		registerClassTablesAndVtables(allClasses: allClasses);
+		registerClassTablesAndVtables(allClasses: allClasses, rawClasses: program:classes);
 
 		local Map of Boolean is seenStructs: Map();
 		local Int is ci: 0;

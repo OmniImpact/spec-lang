@@ -10,6 +10,7 @@ Class is IrModule{
 	];
 
 	[IrStruct] is structs: [];
+	Map of Boolean is structSeen: Map();
 	[IrFunction] is functions: [];
 	[String] is stringLiterals: [];
 	Map of Int is stringIds: Map();
@@ -55,7 +56,13 @@ Class is IrModule{
 		return id;
 	}
 
+	Function of Boolean is hasStruct(String is name){
+		return structSeen:has(key: name);
+	}
+
 	Function is addStruct(IrStruct is s){
+		if { structSeen:has(key: s:name) } then { return; }
+		structSeen:set(key: s:name, value: true);
 		structs:push(item: s);
 	}
 

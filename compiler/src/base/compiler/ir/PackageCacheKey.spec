@@ -255,8 +255,24 @@ Class is PackageCacheKey{
 		w:writeString(s: flagsKey);
 		w:writeString(s: pkgName);
 		w:writeString(s: layoutHash);
-		w:writeUVarint(v: sourcePaths:length());
-		each sourcePaths { (String is sp)
+		local [String] is sortedPaths: [];
+		each sourcePaths { (String is rawSp)
+			sortedPaths:push(item: rawSp);
+		}
+		local Int is pn: sortedPaths:length();
+		local Int is pi: 1;
+		while { pi < pn } {
+			local String is curP: sortedPaths:get(index: pi);
+			local Int is pj: pi - 1;
+			while { pj >= 0 && sortedPaths:get(index: pj) > curP } {
+				sortedPaths:set(index: pj + 1, item: sortedPaths:get(index: pj));
+				pj--;
+			}
+			sortedPaths:set(index: pj + 1, item: curP);
+			pi++;
+		}
+		w:writeUVarint(v: pn);
+		each sortedPaths { (String is sp)
 			w:writeString(s: sp);
 			local String is content: File:fileReadResult(path: sp):unwrapOr(default: '');
 			w:writeString(s: sha256Hex(data: content));
@@ -264,6 +280,46 @@ Class is PackageCacheKey{
 		return sha256Hex(data: w:toString());
 	}
 
+	local Function of String is hex64(Int is v){
+		local String is hexChars: '0123456789abcdef';
+		local Array of String is out: Array();
+		local Int is shift: 60;
+		while { shift >= 0 } {
+			local Int is nib: (v >> shift) & 15;
+			out:add(item: hexChars:substring(start: nib, end: nib + 1));
+			shift: shift - 4;
+		}
+		return out:join(separator: '');
+	}
+
+	## Computes a fast, collision-resistant 128-bit FNV-1a + length hex key for a single
+	## `.spec` file's AST cache entry.
+	Function of String is fileAstCacheKey(String is compilerId, String is flagsKey, String is filePath, String is source){
+		local Int is h1: -3750763034362895579;
+		local Int is h2: 7809847782465536322;
+		local Int is p1: 1099511628211;
+		local Int is p2: 1099511628221;
+		local String is prefix: "{{formatVersion}}|{{compilerId}}|{{flagsKey}}|{{filePath}}|";
+		times prefix:length() { (Int is pi)
+			local Int is b: prefix:byteAt(index: pi);
+			h1: (h1 ^ b) * p1;
+			h2: (h2 ^ (b + 31)) * p2;
+		}
+		local Int is sn: source:length();
+		times sn { (Int is si)
+			local Int is b: source:byteAt(index: si);
+			h1: (h1 ^ b) * p1;
+			h2: (h2 ^ (b + 17)) * p2;
+		}
+		return "{{hex64(v: h1)}}{{hex64(v: h2)}}_{{sn}}";
+	}
+
+	## Returns the cache directory for per-file serialized AST `.speci` blobs.
+	Function of String is astCacheDir(){
+		local String is dir: "{{irCacheDir()}}/ast";
+		Dir:makeDirAll(path: dir);
+		return dir;
+	}
 	## Returns the cache directory for serialized per-package IR blobs.
 	Function of String is irCacheDir(){
 		local String is dir: "{{Uri:runtimeCacheDir()}}/../ir";
@@ -275,15 +331,26 @@ Class is PackageCacheKey{
 		return dir;
 	}
 
-	## Removes cached library (stdlib and --lib-dir) `.o` and `.meta` artifacts from [irCacheDir].
+	## Removes cached library `.o`, `.meta`, `tc_ok_*.ok`, and `ast/*.speci` artifacts from [irCacheDir].
 	Function is clearIrCache(){
 		local String is dir: irCacheDir();
 		if { !Dir:isDir(path: dir) } then { return; }
 		local Array of String is entries: Dir:dirList(path: dir);
 		each entries { (String is name)
-			local Boolean is isLibArtifact: name:startsWith(prefix: 'stdlib_') || name:startsWith(prefix: 'lib');
-			if { isLibArtifact && (name:endsWith(suffix: '.o') || name:endsWith(suffix: '.meta') || name:contains(needle: '.tmp.')) } then {
+			local Boolean is isLibArtifact: name:startsWith(prefix: 'stdlib_') || name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_');
+			local Boolean is isCacheFile: name:endsWith(suffix: '.o') || name:endsWith(suffix: '.meta')
+				|| name:endsWith(suffix: '.ok') || name:contains(needle: '.tmp.');
+			if { isLibArtifact && isCacheFile } then {
 				File:fileRemove(path: "{{dir}}/{{name}}");
+			}
+		}
+		local String is astDir: "{{dir}}/ast";
+		if { Dir:isDir(path: astDir) } then {
+			local Array of String is astEntries: Dir:dirList(path: astDir);
+			each astEntries { (String is aname)
+				if { aname:endsWith(suffix: '.speci') || aname:contains(needle: '.tmp.') } then {
+					File:fileRemove(path: "{{astDir}}/{{aname}}");
+				}
 			}
 		}
 		local String is ltoDir: "{{dir}}/thinlto";

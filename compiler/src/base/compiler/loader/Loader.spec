@@ -14,7 +14,8 @@ Class is Loader{
 	merge [[String]] is using: [
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, NamedArg, Expression, Parameter, Statement, CallData, Type]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, NamedArg, Expression, Parameter, Statement, CallData, Type]],
+		['base', 'compiler', 'ir', as PackageCacheKey()],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -36,6 +37,11 @@ Class is Loader{
 	local [String] is extraSourceDirs: [];
 	local InfixRegistry is lastInfixRegistry: ();
 	local PluginRegistry is plugins: ();
+	String is astCacheDir: '';
+	String is astCacheCompilerId: '';
+	String is astCacheFlags: '';
+	Int is astCacheHits: 0;
+	Map of String is pendingAstCacheKeys: Map();
 
 	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
 	Function is setPlugins(PluginRegistry is plugins){
@@ -50,6 +56,8 @@ Class is Loader{
 		diagnosticErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
+		astCacheHits: 0;
+		pendingAstCacheKeys: Map();
 	}
 
 	Function of [String] is getParseErrors(){
@@ -74,6 +82,8 @@ Class is Loader{
 		diagnosticErrors: [];
 		extraSourceDirs: [];
 		lastInfixRegistry: InfixRegistry();
+		astCacheHits: 0;
+		pendingAstCacheKeys: Map();
 	}
 
 	## Adds an explicit source directory to scan for packages and modules.
@@ -109,6 +119,24 @@ Class is Loader{
 		}
 
 		local String is src: fileRead(path: filePath, default: '');
+		if { astCacheDir != '' && astCacheCompilerId != '' } then {
+			local String is fKey: PackageCacheKey:fileAstCacheKey(
+				compilerId: astCacheCompilerId, flagsKey: astCacheFlags, filePath: filePath, source: src
+			);
+			local String is cachePath: "{{astCacheDir}}/{{fKey}}.speci";
+			if { fileExists(path: cachePath) } then {
+				local String is rawAst: fileRead(path: cachePath, default: '');
+				local [ClassInfo] is cachedClasses: AstBinaryCodec():decodeClasses(data: rawAst);
+				if { cachedClasses:length() > 0 } then {
+					astCacheHits: astCacheHits + 1;
+					range 0 cachedClasses:length() { (Int is cci)
+						registerLoadedClass(c: cachedClasses:get(index: cci), filePath: filePath);
+					}
+					return;
+				}
+			}
+			pendingAstCacheKeys:set(key: filePath, value: fKey);
+		}
 		local Lexer is lexer: (source: src);
 		lexer:setSourceFile(file: filePath);
 		local Parser is parser: (tokens: []);
@@ -134,31 +162,25 @@ Class is Loader{
 		}
 
 		range 0 prog:classes:length() { (Int is pci)
-			local ClassInfo is c: prog:classes:get(index: pci);
-			times c:members:length() { (Int is mi)
-				local Member is m: c:members:get(index: mi);
-				m:setSourceFile(file: filePath);
-				if { m:kind == MemberKind:CLASS } then {
-					m:nestedClass:setSourceFile(file: filePath);
-				}
-			}
-			# Class identity is namespace-qualified: a base:sys wrapper and
-			# its same-name sysinternal floor coexist in one program, and
-			# same-bare-name classes from DIFFERENT namespaces (base:theo
-			# Widget vs a pkgres fixture Widget) are distinct classes —
-			# exact-duplicate detection keys on the qualified name alone.
-			# A bare-name dedup here would let a scan-root-loaded class
-			# shadow a namespace-matching fixture (the input-dir scan runs
-			# after the -s roots), failing the import wholesale.
-			local String is qName: c:namespaceJoined() . ':' . c:name;
-			local Boolean is isFloor: c:isSysinternal();
-			local Boolean is dup: seenClassNames:has(key: qName);
-			if { !dup } then {
-				seenClassNames:set(key: qName, value: 'true');
-				loadedClasses:push(item: c);
-			}
-			:collectImportsFromClass(c: c);
+			registerLoadedClass(c: prog:classes:get(index: pci), filePath: filePath);
 		}
+	}
+
+	local Function is registerLoadedClass(ClassInfo is c, String is filePath){
+		times c:members:length() { (Int is mi)
+			local Member is m: c:members:get(index: mi);
+			m:setSourceFile(file: filePath);
+			if { m:kind == MemberKind:CLASS } then {
+				m:nestedClass:setSourceFile(file: filePath);
+			}
+		}
+		local String is qName: c:namespaceJoined() . ':' . c:name;
+		local Boolean is dup: seenClassNames:has(key: qName);
+		if { !dup } then {
+			seenClassNames:set(key: qName, value: 'true');
+			loadedClasses:push(item: c);
+		}
+		:collectImportsFromClass(c: c);
 	}
 
 	## Gathers and loads all `using` imports declared in a class definition.
@@ -686,7 +708,6 @@ Class is Loader{
 
 		:loadFile(filePath: rootPath);
 		:appendImplicitClass();
-		:synthesizeInstanceImports();
 
 		lastInfixRegistry: Pass2BodyParser():buildInfixRegistry(loader: :, classes: loadedClasses);
 		return lastInfixRegistry;
@@ -700,6 +721,7 @@ Class is Loader{
 		times bodyErrs:length() { (Int is ei)
 			parseErrors:push(item: bodyErrs:get(index: ei));
 		}
+		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
 		return ProgramNode(classes: loadedClasses);
@@ -718,18 +740,85 @@ Class is Loader{
 		times bodyErrs:length() { (Int is ei)
 			parseErrors:push(item: bodyErrs:get(index: ei));
 		}
+		:synthesizeInstanceImports();
 		:hoistAnonymousClasses();
 		:appendImplicitClass();
 		return ProgramNode(classes: loadedClasses);
+	}
+
+	## Re-parses [paths] from source with full method bodies and replaces their
+	## interface-only `bodiesOmitted` [ClassInfo] entries in [program].
+	Function is reparseOmittedFiles(ProgramNode is program, [String] is paths, ThreadScope is scope, Int is threads: 1){
+		if { paths:length() == 0 } then { return; }
+		local [ClassInfo] is freshClasses: [];
+		each paths { (String is fp)
+			if { fileExists(path: fp) } then {
+				local String is src: fileRead(path: fp, default: '');
+				local Lexer is lexer: (source: src);
+				lexer:setSourceFile(file: fp);
+				local Parser is parser: (tokens: []);
+				parser:setPlugins(plugins: plugins);
+				parser:setLexer(lexer: lexer);
+				parser:setSourceFile(file: fp);
+				local ProgramNode is prog: parser:parseProgramHeaders();
+				range 0 prog:classes:length() { (Int is pci)
+					local ClassInfo is c: prog:classes:get(index: pci);
+					times c:members:length() { (Int is mi)
+						local Member is m: c:members:get(index: mi);
+						m:setSourceFile(file: fp);
+						if { m:kind == MemberKind:CLASS } then {
+							m:nestedClass:setSourceFile(file: fp);
+						}
+					}
+					freshClasses:push(item: c);
+				}
+			}
+		}
+		if { freshClasses:length() == 0 } then { return; }
+		Pass2BodyParser():parseBodiesScoped(
+			classes: freshClasses,
+			registry: lastInfixRegistry,
+			scope: scope,
+			threads: threads
+		);
+		local Map of ClassInfo is byKey: Map();
+		each freshClasses { (ClassInfo is fc)
+			byKey:set(key: "{{fc:sourceFile}}|{{fc:namespaceJoined()}}|{{fc:name}}", value: fc);
+		}
+		local Int is beforeLen: loadedClasses:length();
+		range 0 loadedClasses:length() { (Int is li)
+			local ClassInfo is oldC: loadedClasses:get(index: li);
+			local String is k: "{{oldC:sourceFile}}|{{oldC:namespaceJoined()}}|{{oldC:name}}";
+			if { byKey:has(key: k) } then {
+				loadedClasses:set(index: li, item: byKey:get(key: k, default: oldC));
+			}
+		}
+		:synthesizeInstanceImports();
+		:hoistAnonymousClassesFor(classes: freshClasses);
+		:appendImplicitClass();
+		range 0 program:classes:length() { (Int is pi)
+			if { pi < loadedClasses:length() } then {
+				program:classes:set(index: pi, item: loadedClasses:get(index: pi));
+			}
+		}
+		if { loadedClasses:length() > beforeLen } then {
+			range beforeLen loadedClasses:length() { (Int is ni)
+				program:classes:push(item: loadedClasses:get(index: ni));
+			}
+		}
 	}
 
 	## Deterministically hoists all anonymous `Class of ... { ... }` expressions
 	## into [loadedClasses] so inheritance, type checking, generic specialization,
 	## and IR lowering process them as first-class [ClassInfo] nodes.
 	local Function is hoistAnonymousClasses(){
+		hoistAnonymousClassesFor(classes: loadedClasses);
+	}
+
+	local Function is hoistAnonymousClassesFor([ClassInfo] is classes){
 		local Int is ci: 0;
-		while { ci < loadedClasses:length() } {
-			local ClassInfo is owner: loadedClasses:get(index: ci);
+		while { ci < classes:length() } {
+			local ClassInfo is owner: classes:get(index: ci);
 			local Array of Int is seqBox: Array([0]);
 			times owner:members:length() { (Int is mi)
 				local Member is m: owner:members:get(index: mi);

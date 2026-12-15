@@ -16,7 +16,7 @@ Class is Driver{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -66,6 +66,9 @@ Class is Driver{
 	local [String] is builtCachedLibObjPaths: [];
 	local [LibCacheSlice] is builtPendingLibSlices: [];
 	local Map of Boolean is builtPendingLibFnNames: Map();
+	local Map of String is builtPendingTcOkPaths: Map();
+	local Map of String is builtPendingSpeciPaths: Map();
+	local Map of String is builtPendingSpeciBlobs: Map();
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
 	local Boolean is builtUsesAudio: false;
@@ -162,6 +165,9 @@ Class is Driver{
 		builtCachedLibObjPaths: [];
 		builtPendingLibSlices: [];
 		builtPendingLibFnNames: Map();
+		builtPendingTcOkPaths: Map();
+		builtPendingSpeciPaths: Map();
+		builtPendingSpeciBlobs: Map();
 		builtLoadMs: 0;
 		builtCheckMs: 0;
 		builtIrGenT0: 0;
@@ -175,8 +181,17 @@ Class is Driver{
 
 		# 1. Multi-file module loading and dependency resolution.
 		local Int is loadT0: Process:clockMs();
+		local String is compFp: '';
+		if { useLibCache } then {
+			compFp: PackageCacheKey:compilerFingerprint(exePath: Dir:exePath());
+		}
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
+		if { useLibCache && compFp != '' } then {
+			loader:astCacheDir: PackageCacheKey:astCacheDir();
+			loader:astCacheCompilerId: compFp;
+			loader:astCacheFlags: libCacheFlags;
+		}
 		sourceDirs:each(action: local Function(String is d){
 			loader:addSourceDir(dir: d);
 		});
@@ -202,6 +217,9 @@ Class is Driver{
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
 		report:substep(label: "Parsing across {{threadCount}} thread(s)");
+		if { loader:astCacheHits > 0 } then {
+			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
+		}
 		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
 		local [Error] is diagErrors: loader:getDiagnosticErrors();
 		if { diagErrors:length() > 0 || loader:getParseErrors():length() > 0 } then {
@@ -222,19 +240,35 @@ Class is Driver{
 			builtFailed: true;
 			return IrModule();
 		}
-		loader:cleanup();
+		local Map of String is pendingSpeciKeys: loader:pendingAstCacheKeys;
+		local String is speciCacheDir: loader:astCacheDir;
 
 		# 2. Semantic static type checking.
 		local Int is checkT0: Process:clockMs();
+		local Int is skippedTcClasses: 0;
+		if { useLibCache && compFp != '' } then {
+			skippedTcClasses: prepareLibTypecheckCache(
+				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
+				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount
+			);
+		}
+		loader:cleanup();
 		local TypeChecker is tc: ();
 		tc:setPlugins(plugins: plugins);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
 		builtCheckMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();
+		if { errCount == 0 && useLibCache && compFp != '' && speciCacheDir != '' && pendingSpeciKeys:keys():length() > 0 } then {
+			captureLibrarySpeciBlobs(
+				program: program, tc: tc, libDirs: libDirs,
+				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir
+			);
+		}
 		tc:cleanup();
 		local Int is checkPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
-		report:substep(label: "checked {{classCount}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
+		local Int is checkedNow: classCount - skippedTcClasses;
+		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
 			local Boolean is useColor: Ansi:isTty();
 			times errCount { (Int is tei)
@@ -257,15 +291,11 @@ Class is Driver{
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
-		if { useLibCache } then {
-			local String is exePath: Dir:exePath();
-			local String is compFp: PackageCacheKey:compilerFingerprint(exePath: exePath);
-			if { compFp != '' } then {
-				irb:useLibCache: true;
-				irb:libDirs: libDirs;
-				irb:libCacheFlags: libCacheFlags;
-				irb:libCacheCompilerId: compFp;
-			}
+		if { useLibCache && compFp != '' } then {
+			irb:useLibCache: true;
+			irb:libDirs: libDirs;
+			irb:libCacheFlags: libCacheFlags;
+			irb:libCacheCompilerId: compFp;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		builtCachedLibObjPaths: irb:cachedLibObjPaths;
@@ -543,11 +573,197 @@ Class is Driver{
 		if { sl:saveMetaPath != '' && sl:saveMetaData != '' } then {
 			local String is tmpMeta: "{{sl:saveMetaPath}}.tmp.{{tmpTag}}";
 			if { fileWrite(path: tmpMeta, content: sl:saveMetaData) } then {
-				replaceFileAtomically(src: tmpMeta, dst: sl:saveMetaPath);
+				if { replaceFileAtomically(src: tmpMeta, dst: sl:saveMetaPath) } then {
+					writeSliceCacheMarkers(sl: sl, tmpTag: tmpTag);
+				}
 			} else {
 				fileRemove(path: tmpMeta);
 			}
 		}
+	}
+
+	local Function is writeSliceCacheMarkers(LibCacheSlice is sl, String is tmpTag){
+		if { builtPendingTcOkPaths:has(key: sl:name) } then {
+			local String is tcOkPath: builtPendingTcOkPaths:get(key: sl:name, default: '');
+			local String is tmpOk: "{{tcOkPath}}.tmp.{{tmpTag}}";
+			if { fileWrite(path: tmpOk, content: sl:saveMetaPath) } then {
+				replaceFileAtomically(src: tmpOk, dst: tcOkPath);
+			} else {
+				fileRemove(path: tmpOk);
+			}
+		}
+		each sl:sourcePaths { (String is sp)
+			if { builtPendingSpeciPaths:has(key: sp) } then {
+				local String is spDst: builtPendingSpeciPaths:get(key: sp, default: '');
+				local String is spBlob: builtPendingSpeciBlobs:get(key: sp, default: '');
+				if { spDst != '' && spBlob != '' && !fileExists(path: spDst) } then {
+					local String is tmpSp: "{{spDst}}.tmp.{{tmpTag}}";
+					if { fileWrite(path: tmpSp, content: spBlob) } then {
+						replaceFileAtomically(src: tmpSp, dst: spDst);
+					} else {
+						fileRemove(path: tmpSp);
+					}
+				}
+			}
+		}
+	}
+
+	local Function is captureLibrarySpeciBlobs(
+		ProgramNode is program,
+		TypeChecker is tc,
+		[String] is libDirs,
+		Map of String is pendingKeys,
+		String is astDir
+	){
+		local [String] is libPrefixes: [];
+		each libDirs { (String is rawDir)
+			local String is clean: Path:normalize(path: Uri:cleanPath(rawPath: rawDir));
+			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
+				clean: clean:substring(start: 0, end: clean:length() - 1);
+			}
+			if { clean != '' } then { libPrefixes:push(item: "{{clean}}/"); }
+		}
+		local Map of String is eligibleKeys: Map();
+		local Map of [ClassInfo] is byFile: Map();
+		each program:classes { (ClassInfo is cls)
+			local String is sf: cls:sourceFile;
+			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
+				&& !cls:name:contains(needle: '__') && cls:typeParams:length() == 0 && pendingKeys:has(key: sf);
+			if { eligibleCls } then {
+				local String is normSf: Path:normalize(path: Uri:cleanPath(rawPath: sf));
+				local Boolean is isLib: normSf:startsWith(prefix: 'stdlib/src/base/') || normSf:contains(needle: '/stdlib/src/base/');
+				if { !isLib } then {
+					each libPrefixes { (String is lp)
+						if { normSf:startsWith(prefix: lp) } then { isLib: true; }
+					}
+				}
+				if { isLib } then {
+					eligibleKeys:set(key: sf, value: pendingKeys:get(key: sf, default: ''));
+					if { !byFile:has(key: sf) } then { byFile:set(key: sf, value: []); }
+					byFile:get(key: sf, default: []):push(item: cls);
+				}
+			}
+		}
+		local Array of String is files: eligibleKeys:keys();
+		if { files:length() == 0 } then { return; }
+		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
+		local AstBinaryCodec is codec: ();
+		each files { (String is fp)
+			local String is fKey: eligibleKeys:get(key: fp, default: '');
+			local String is dst: "{{astDir}}/{{fKey}}.speci";
+			if { !fileExists(path: dst) } then {
+				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
+				if { fClasses:length() > 0 } then {
+					builtPendingSpeciPaths:set(key: fp, value: dst);
+					builtPendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
+				}
+			}
+		}
+	}
+
+	local Function of Int is prepareLibTypecheckCache(
+		ProgramNode is program,
+		Loader is loader,
+		[String] is libDirs,
+		String is compFp,
+		String is libCacheFlags,
+		ThreadScope is scope,
+		Int is threads
+	){
+		local [String] is tierNames: ['stdlib'];
+		local [String] is tierPrefixes: [''];
+		local Int is lidx: 1;
+		each libDirs { (String is rawDir)
+			local String is clean: Path:normalize(path: Uri:cleanPath(rawPath: rawDir));
+			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
+				clean: clean:substring(start: 0, end: clean:length() - 1);
+			}
+			if { clean != '' } then {
+				tierNames:push(item: "lib{{lidx}}");
+				tierPrefixes:push(item: "{{clean}}/");
+				lidx++;
+			}
+		}
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local String is prevKey: '';
+		local Int is skipped: 0;
+		local [String] is reparsePaths: [];
+		local Map of Boolean is seenReparse: Map();
+		range 0 tierNames:length() { (Int is ti)
+			local String is tName: tierNames:get(index: ti);
+			local [ClassInfo] is tClasses: [];
+			local [String] is tPaths: [];
+			local [String] is tOmittedPaths: [];
+			local Map of Boolean is seenP: Map();
+			each program:classes { (ClassInfo is cls)
+				if { cls:sourceFile != '' && !cls:name:contains(needle: '__') } then {
+					local Int is cTier: -1;
+					local String is sf: Path:normalize(path: Uri:cleanPath(rawPath: cls:sourceFile));
+					if { tierPrefixes:length() > 1 } then {
+						range 1 tierPrefixes:length() { (Int is lti)
+							if { cTier < 0 && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { cTier: lti; }
+						}
+					}
+					if { cTier < 0 && (sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/')) } then {
+						cTier: 0;
+					}
+					if { cTier == ti } then {
+						if { cls:typeParams:length() == 0 } then {
+							tClasses:push(item: cls);
+						}
+						if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
+							tOmittedPaths:push(item: cls:sourceFile);
+						}
+						if { !seenP:has(key: cls:sourceFile) } then {
+							seenP:set(key: cls:sourceFile, value: true);
+							tPaths:push(item: cls:sourceFile);
+						}
+					}
+				}
+			}
+			if { tPaths:length() > 0 } then {
+				local String is tcKey: PackageCacheKey:computePackageKey(
+					compilerId: compFp, flagsKey: libCacheFlags,
+					pkgName: "tc_{{tName}}", sourcePaths: tPaths, layoutHash: prevKey
+				);
+				prevKey: tcKey;
+				local String is okPath: "{{irDir}}/tc_ok_{{tName}}_{{tcKey}}.ok";
+				local String is savedMeta: if({ fileExists(path: okPath) }, { fileRead(path: okPath, default: '') }, { '' });
+				if { verifySavedMetaAndObjs(metaPath: savedMeta) } then {
+					each tClasses { (ClassInfo is tcCls)
+						tcCls:skipBodyCheck: true;
+						skipped: skipped + 1;
+					}
+				} else {
+					builtPendingTcOkPaths:set(key: tName, value: okPath);
+					each tOmittedPaths { (String is op)
+						if { !seenReparse:has(key: op) } then {
+							seenReparse:set(key: op, value: true);
+							reparsePaths:push(item: op);
+						}
+					}
+				}
+			}
+		}
+		if { reparsePaths:length() > 0 } then {
+			loader:reparseOmittedFiles(program: program, paths: reparsePaths, scope: scope, threads: threads);
+		}
+		return skipped;
+	}
+
+	local Function of Boolean is verifySavedMetaAndObjs(String is metaPath){
+		if { metaPath == '' || !metaPath:endsWith(suffix: '.meta') || !fileExists(path: metaPath) } then {
+			return false;
+		}
+		local String is raw: fileRead(path: metaPath, default: '');
+		local Int is nShards: if({ raw != '' }, { IrBinaryCodec:peekStdlibMetaShardCount(data: raw) }, { 0 });
+		if { nShards < 1 } then { return false; }
+		local String is stem: metaPath:substring(start: 0, end: metaPath:length() - 5);
+		local Boolean is ok: true;
+		range 0 nShards { (Int is si)
+			if { !fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
+		}
+		return ok;
 	}
 
 	local Function of Int is compileSingleWithClang(
@@ -828,7 +1044,10 @@ Class is Driver{
 						unitVariants: sl:unitVariants,
 						anonCounter: sl:savedAnon,
 						fns: sl:fnsList,
-						shardCount: libTexts:length()
+						shardCount: libTexts:length(),
+						unwindCallees: sl:unwindCallees,
+						nonEscParams: sl:nonEscParams,
+						extraStructs: sl:extraStructs
 					);
 				}
 			}

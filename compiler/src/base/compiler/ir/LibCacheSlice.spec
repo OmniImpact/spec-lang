@@ -5,7 +5,7 @@ Class is LibCacheSlice{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', IrFunction],
+		['base', 'compiler', 'ir', [IrFunction, IrStruct]],
 		['base', 'struct', Map]
 	];
 
@@ -27,4 +27,8 @@ Class is LibCacheSlice{
 	[String] is saveObjs: [];
 	String is saveMetaPath: '';
 	String is saveMetaData: '';
+	[String] is unwindCallees: [];
+	[String] is nonEscParams: [];
+	[String] is sourcePaths: [];
+	[IrStruct] is extraStructs: [];
 }

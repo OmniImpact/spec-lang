@@ -45,6 +45,9 @@ Class is Member{
 	## METHOD: true when declared with a trailing `;` and no `{ ... }` body block.
 	Boolean is isAbstract: false;
 
+	## METHOD: cached read-only purity for `.speci` (`0` = unknown, `1` = pure, `2` = mutating).
+	Int is cachedPurity: 0;
+
 	## FIELD: initializer expression and its presence flag.
 	Expression is initExpr: Expression:Unknown;
 	Boolean is hasInit: false;

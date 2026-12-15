@@ -1805,11 +1805,31 @@ Class is TypeChecker{
 	## or call mutating `Mem` / `self` methods.
 	Function of Boolean is isMethodReadOnly(String is className, Member is method){
 		if { method:name == '' } then { return true; }
+		if { method:cachedPurity == 1 } then { return true; }
+		if { method:cachedPurity == 2 } then { return false; }
 		local Map of Boolean is visited: Map();
 		return checkMethodPurity(className: className, method: method, visited: visited);
 	}
 
+	## Precomputes and caches read-only purity on all methods of classes loaded from [fileKeys]
+	## so interface-only `.speci` files preserve exact `<<T>>` mutability checks.
+	Function is cacheMethodPurities(ProgramNode is program, Map of String is fileKeys){
+		each program:classes { (ClassInfo is cls)
+			if { cls:sourceFile != '' && !cls:bodiesOmitted && fileKeys:has(key: cls:sourceFile) } then {
+				local String is cKey: classLookupKey(cls: cls);
+				each cls:members { (Member is m)
+					if { m:kind == MemberKind:METHOD && m:cachedPurity == 0 && !m:isAbstract } then {
+						local Boolean is pure: isMethodReadOnly(className: cKey, method: m);
+						m:cachedPurity: if({ pure }, { 1 }, { 2 });
+					}
+				}
+			}
+		}
+	}
+
 	local Function of Boolean is checkMethodPurity(String is className, Member is method, Map of Boolean is visited){
+		if { method:cachedPurity == 1 } then { return true; }
+		if { method:cachedPurity == 2 } then { return false; }
 		local String is key: "{{className}}:{{method:name}}:{{method:params:length()}}";
 		if { visited:has(key: key) } then { return true; }
 		visited:set(key: key, value: true);
