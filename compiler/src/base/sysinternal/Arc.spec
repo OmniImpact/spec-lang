@@ -1093,7 +1093,7 @@ Class is Arc{
 	local Function of Boolean is claimDeadObjects(Int is mBuf, Int is mCap, Int is deadCount, Int is outPair){
 		local Int is deadObjs: Heap:allocMem(bytes: deadCount * 8);
 		local Int is deadFns: Heap:allocMem(bytes: deadCount * 8);
-		local Int is savedHdrs: Heap:allocMem(bytes: deadCount * 8);
+		local Int is savedRcs: Heap:allocMem(bytes: deadCount * 8);
 		local Boolean is ok: true;
 		local Int is di: 0;
 		local Int is mi: 0;
@@ -1105,38 +1105,64 @@ Class is Arc{
 				local Int is curHdr: Mem:atomicLoadI64(addr: dh);
 				local Int is curRc: curHdr & 4294967295;
 				local Int is curSf: (curHdr >> 32) & 4294967295;
-				local Int is newSf: (curSf | 1) & (-9);
+				local Int is newSf: curSf & (-9);
 				local Int is deadHdr: (newSf << 32) | 1073741824;
 				if { curRc != expRc || !Mem:atomicCasI64(addr: dh, expected: curHdr, desired: deadHdr) } then {
 					ok: false;
 				} else {
 					Mem:storeI64(ptr: deadObjs, byteOffset: di * 8, val: dk);
 					Mem:storeI64(ptr: deadFns, byteOffset: di * 8, val: Mem:loadI64(ptr: dh, byteOffset: 8));
-					Mem:storeI64(ptr: savedHdrs, byteOffset: di * 8, val: curHdr);
+					Mem:storeI64(ptr: savedRcs, byteOffset: di * 8, val: expRc);
 					di: di + 1;
 				}
 			}
 			mi: mi + 1;
 		}
+		if { ok } then {
+			local Int is vi: 0;
+			while { ok && vi < di } {
+				local Int is vObj: Mem:loadI64(ptr: deadObjs, byteOffset: vi * 8);
+				if { Mem:atomicLoadI32(addr: vObj - 16) != 1073741824 } then {
+					ok: false;
+				}
+				vi: vi + 1;
+			}
+		}
 		if { !ok } then {
+			local Int is rbObjs: Heap:allocMem(bytes: if({ di > 0 }, { di * 8 }, { 8 }));
+			local Int is rbCount: 0;
 			local Int is ri: 0;
 			while { ri < di } {
 				local Int is rObj: Mem:loadI64(ptr: deadObjs, byteOffset: ri * 8);
-				Mem:atomicStoreI64(addr: rObj - 16, val: Mem:loadI64(ptr: savedHdrs, byteOffset: ri * 8));
+				local Int is delta: 1073741824 - Mem:loadI64(ptr: savedRcs, byteOffset: ri * 8);
+				local Int is oldRc: Mem:atomicSubI32(addr: rObj - 16, delta: delta);
+				if { oldRc == delta } then {
+					Mem:storeI64(ptr: rbObjs, byteOffset: rbCount * 8, val: rObj);
+					rbCount: rbCount + 1;
+				}
 				ri: ri + 1;
+			}
+			if { rbCount > 0 } then {
+				Mem:storeI64(ptr: outPair, byteOffset: 16, val: rbObjs);
+				Mem:storeI64(ptr: outPair, byteOffset: 24, val: rbCount);
+			} else {
+				Heap:freeMem(ptr: rbObjs);
 			}
 			Heap:freeMem(ptr: deadObjs);
 			Heap:freeMem(ptr: deadFns);
-			Heap:freeMem(ptr: savedHdrs);
+			Heap:freeMem(ptr: savedRcs);
 			return false;
 		}
 		local Int is zi: 0;
 		while { zi < di } {
 			local Int is zObj: Mem:loadI64(ptr: deadObjs, byteOffset: zi * 8);
-			Mem:storeI64(ptr: zObj - 16, byteOffset: 8, val: 0);
+			local Int is zh: zObj - 16;
+			local Int is zSf: Mem:atomicLoadI32(addr: zh + 4);
+			Mem:atomicStoreI32(addr: zh + 4, val: zSf | 1);
+			Mem:storeI64(ptr: zh, byteOffset: 8, val: 0);
 			zi: zi + 1;
 		}
-		Heap:freeMem(ptr: savedHdrs);
+		Heap:freeMem(ptr: savedRcs);
 		Mem:storeI64(ptr: outPair, byteOffset: 0, val: deadObjs);
 		Mem:storeI64(ptr: outPair, byteOffset: 8, val: deadFns);
 		return true;
@@ -1166,6 +1192,8 @@ Class is Arc{
 		local Int is deadCount: 0;
 		local Int is deadObjs: 0;
 		local Int is deadFns: 0;
+		local Int is rbDeadObjs: 0;
+		local Int is rbDeadCount: 0;
 		if { Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 } then {
 			# Phase 1: Trial deletion (mark gray, subtract internal edges)
 			drainPruneWorklist(st: st, ctx: ctx);
@@ -1218,11 +1246,14 @@ Class is Arc{
 			}
 
 			if { consistent && deadCount > 0 } then {
-				local Int is outPair: Heap:allocMem(bytes: 16);
+				local Int is outPair: Heap:allocMem(bytes: 32);
+				Mem:set(dst: outPair, byteVal: 0, bytes: 32);
 				if { :claimDeadObjects(mBuf: mBuf, mCap: mCap, deadCount: deadCount, outPair: outPair) } then {
 					deadObjs: Mem:loadI64(ptr: outPair, byteOffset: 0);
 					deadFns: Mem:loadI64(ptr: outPair, byteOffset: 8);
 				} else {
+					rbDeadObjs: Mem:loadI64(ptr: outPair, byteOffset: 16);
+					rbDeadCount: Mem:loadI64(ptr: outPair, byteOffset: 24);
 					consistent: false;
 					deadCount: 0;
 				}
@@ -1253,6 +1284,14 @@ Class is Arc{
 		:unlockExt(lockAddr: ext + 8);
 		Mem:atomicStoreI64(addr: st + 56, val: 0);
 
+		if { rbDeadCount > 0 } then {
+			local Int is rbi: 0;
+			while { rbi < rbDeadCount } {
+				:destroyObj(objAddr: Mem:loadI64(ptr: rbDeadObjs, byteOffset: rbi * 8));
+				rbi: rbi + 1;
+			}
+			Heap:freeMem(ptr: rbDeadObjs);
+		}
 		if { deadCount > 0 } then {
 			:reportReclaimedCycle(st: st, deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
 			:destroyAndFreeDead(deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);

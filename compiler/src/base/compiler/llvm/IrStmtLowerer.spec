@@ -362,15 +362,18 @@ Class is IrStmtLowerer{
 		local IrType is hty: b:irTypeForNode(t: hTypeNode);
 		if { hty == IrType:Void } then { hty: IrType:Ptr; }
 		local String is hcval: b:castIfNeeded(val: val, fromTy: valTy, toTy: hty);
+		local String is oldHVal: '';
 		if { b:isArcTypeNode(t: hTypeNode) && hty == IrType:Ptr } then {
 			if { hcval != '' && hcval != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: hcval));
 			}
-			local String is oldHVal: b:nextTmp();
+			oldHVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: oldHVal, slot: "@.held_val.{{owner}}.{{fieldName}}", ty: IrType:Ptr));
-			b:emitClaimPool(val: oldHVal);
 		}
 		b:emit(inst: IrInst:Store(slot: "@.held_val.{{owner}}.{{fieldName}}", val: hcval, ty: hty));
+		if { oldHVal != '' } then {
+			b:emitClaimPool(val: oldHVal);
+		}
 		local String is hStateAddr: b:nextTmp();
 		b:emit(inst: IrInst:IrCast(dst: hStateAddr, val: "@.held_init.{{owner}}.{{fieldName}}", fromType: IrType:Ptr, toType: IrType:I64));
 		local String is hTwo: b:nextTmp();
@@ -406,20 +409,26 @@ Class is IrStmtLowerer{
 		cval: b:castIfNeeded(val: cval, fromTy: cvalTy, toTy: fty);
 		local String is ptr: b:nextTmp();
 		b:emit(inst: IrInst:FieldPtr(dst: ptr, objPtr: obj, structName: sname, fieldIndex: fidx));
+		local String is oldFVal: '';
+		local Boolean is storedAny: false;
 		if { fIsArc } then {
 			if { cval != '' && cval != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: cval));
 			}
-			local String is oldFVal: b:nextTmp();
+			oldFVal: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: oldFVal, slot: ptr, ty: IrType:Ptr));
-			b:emitClaimPool(val: oldFVal);
 		} else {
-			b:emitStoreAnyFieldArc(
+			storedAny: b:emitStoreAnyFieldArc(
 				objPtr: obj, sname: sname, st: st,
-				fieldName: fieldName, fPtr: ptr, newVal: cval, valExpr: assignValue
+				fieldName: fieldName, fPtr: ptr, newVal: cval, fty: fty, valExpr: assignValue
 			);
 		}
-		b:emit(inst: IrInst:Store(slot: ptr, val: cval, ty: fty));
+		if { !storedAny } then {
+			b:emit(inst: IrInst:Store(slot: ptr, val: cval, ty: fty));
+		}
+		if { oldFVal != '' } then {
+			b:emitClaimPool(val: oldFVal);
+		}
 		b:emitMarkLazyFieldDone(objPtr: obj, sname: sname, st: st, fieldName: fieldName);
 	}
 

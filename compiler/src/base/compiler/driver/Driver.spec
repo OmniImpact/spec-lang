@@ -413,18 +413,20 @@ Class is Driver{
 	}
 
 	local Function of Boolean is replaceFileAtomically(String is src, String is dst){
-		local Int is rc: if({ Process:osName() == 'windows' }, {
-			local String is winSrc: src:sReplaceAll(search: '/', replacement: '\\');
-			local String is winDst: dst:sReplaceAll(search: '/', replacement: '\\');
-			Process:execute(command: 'cmd', args: Array(['/c', 'move', '/y', winSrc, winDst]))
-		}, {
-			Process:execute(command: 'mv', args: Array(['-f', src, dst]))
-		});
-		if { rc != 0 } then {
-			fileRemove(path: src);
-			return false;
+		if { fileRename(src: src, dst: dst) } then {
+			return true;
 		}
-		return true;
+		fileRemove(path: src);
+		return false;
+	}
+
+	local Function of String is normMatchPath(String is rawPath){
+		if { rawPath == '' } then { return ''; }
+		local String is clean: Uri:cleanPath(rawPath: rawPath);
+		if { Process:osName() == 'windows' } then {
+			return clean:toLower();
+		}
+		return clean;
 	}
 
 	local Function of Boolean is hasThinLtoLinker(){
@@ -617,7 +619,7 @@ Class is Driver{
 	){
 		local [String] is libPrefixes: [];
 		each libDirs { (String is rawDir)
-			local String is clean: Path:normalize(path: Uri:cleanPath(rawPath: rawDir));
+			local String is clean: normMatchPath(rawPath: rawDir);
 			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
 				clean: clean:substring(start: 0, end: clean:length() - 1);
 			}
@@ -630,7 +632,7 @@ Class is Driver{
 			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
 				&& !cls:name:contains(needle: '__') && cls:typeParams:length() == 0 && pendingKeys:has(key: sf);
 			if { eligibleCls } then {
-				local String is normSf: Path:normalize(path: Uri:cleanPath(rawPath: sf));
+				local String is normSf: normMatchPath(rawPath: sf);
 				local Boolean is isLib: normSf:startsWith(prefix: 'stdlib/src/base/') || normSf:contains(needle: '/stdlib/src/base/');
 				if { !isLib } then {
 					each libPrefixes { (String is lp)
@@ -674,7 +676,7 @@ Class is Driver{
 		local [String] is tierPrefixes: [''];
 		local Int is lidx: 1;
 		each libDirs { (String is rawDir)
-			local String is clean: Path:normalize(path: Uri:cleanPath(rawPath: rawDir));
+			local String is clean: normMatchPath(rawPath: rawDir);
 			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
 				clean: clean:substring(start: 0, end: clean:length() - 1);
 			}
@@ -698,7 +700,7 @@ Class is Driver{
 			each program:classes { (ClassInfo is cls)
 				if { cls:sourceFile != '' && !cls:name:contains(needle: '__') } then {
 					local Int is cTier: -1;
-					local String is sf: Path:normalize(path: Uri:cleanPath(rawPath: cls:sourceFile));
+					local String is sf: normMatchPath(rawPath: cls:sourceFile);
 					if { tierPrefixes:length() > 1 } then {
 						range 1 tierPrefixes:length() { (Int is lti)
 							if { cTier < 0 && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { cTier: lti; }

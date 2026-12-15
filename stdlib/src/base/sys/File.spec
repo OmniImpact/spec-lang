@@ -135,6 +135,24 @@ Class is File{
 		return fileRemoveResult(path: path):isOk();
 	}
 
+	## Atomically renames or replaces [dst] with [src], returning `Result[Boolean, FileError]`.
+	Function of Result[Boolean, FileError] is fileRenameResult(String is src, String is dst){
+		local Int is sc: cstrOf(s: src);
+		local Int is dc: cstrOf(s: dst);
+		if { sc == 0 || dc == 0 } then {
+			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
+		}
+		if { base:sysinternal:File:pal_file_rename(src_cstr: sc, dst_cstr: dc) } then {
+			return Result:Ok(value: true);
+		}
+		return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'rename failed')));
+	}
+
+	## Atomically renames or replaces [dst] with [src], returning `true` on success.
+	Function of Boolean is fileRename(String is src, String is dst){
+		return fileRenameResult(src: src, dst: dst):isOk();
+	}
+
 	## Creates a unique temporary file securely, returning `Result[String, FileError]` with its path.
 	Function of Result[String, FileError] is fileTempResult(String is template: '/tmp/spec_XXXXXX.c'){
 		local Int is tc: cstrOf(s: template);

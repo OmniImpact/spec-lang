@@ -1681,6 +1681,22 @@ bool spec_pal_file_remove(long long path_cstr) {
 #endif
 }
 
+bool spec_pal_file_rename(long long src_cstr, long long dst_cstr) {
+    const char* sc = (const char*)(intptr_t)src_cstr;
+    const char* dc = (const char*)(intptr_t)dst_cstr;
+    if (!sc || !*sc || !dc || !*dc) return false;
+#ifdef _WIN32
+    wchar_t* wsc = spec_win_utf8_to_wide(sc);
+    wchar_t* wdc = spec_win_utf8_to_wide(dc);
+    bool ok = (wsc && wdc) ? (MoveFileExW(wsc, wdc, MOVEFILE_REPLACE_EXISTING) != 0) : false;
+    free(wsc);
+    free(wdc);
+    return ok;
+#else
+    return rename(sc, dc) == 0;
+#endif
+}
+
 long long spec_pal_file_temp(long long tpl_cstr) {
     _spec_pal_ensure_tmp_dir(NULL);
     const char* tpl = (const char*)(intptr_t)tpl_cstr;

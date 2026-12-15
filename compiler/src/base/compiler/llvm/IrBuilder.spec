@@ -12,7 +12,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path()]],
+		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path(), as Process()]],
 		['base', 'iterator']
 	];
 
@@ -1293,7 +1293,11 @@ Class is IrBuilder{
 
 	local Function of String is canonicalizePath(String is rawPath){
 		if { rawPath == '' } then { return ''; }
-		return Path:normalize(path: Uri:cleanPath(rawPath: rawPath));
+		local String is clean: Uri:cleanPath(rawPath: rawPath);
+		if { Process:osName() == 'windows' } then {
+			return clean:toLower();
+		}
+		return clean;
 	}
 
 	local Function is initLibTiers(){
@@ -1784,11 +1788,11 @@ Class is IrBuilder{
 		return res;
 	}
 
-	Function is emitStoreAnyFieldArc(
-		String is objPtr, String is sname, IrStruct is st, String is fieldName, String is fPtr, String is newVal, Expression is valExpr
+	Function of Boolean is emitStoreAnyFieldArc(
+		String is objPtr, String is sname, IrStruct is st, String is fieldName, String is fPtr, String is newVal, IrType is fty, Expression is valExpr
 	){
 		local Int is arcIdx: st:fieldIndex(name: '_arc_' . fieldName);
-		if { arcIdx < 0 } then { return; }
+		if { arcIdx < 0 } then { return false; }
 		local Boolean is newIsArc: :isExprArcManaged(expr: valExpr) && newVal != '' && newVal != 'null';
 		if { newIsArc } then {
 			:emit(inst: IrInst:Retain(val: newVal));
@@ -1797,13 +1801,17 @@ Class is IrBuilder{
 		:emit(inst: IrInst:FieldPtr(dst: tagPtr, objPtr: objPtr, structName: sname, fieldIndex: arcIdx));
 		local String is oldTag: :nextTmp();
 		:emit(inst: IrInst:Load(dst: oldTag, slot: tagPtr, ty: IrType:I1));
+		local String is oldVal: :nextTmp();
+		:emit(inst: IrInst:Load(dst: oldVal, slot: fPtr, ty: IrType:Ptr));
+		:emit(inst: IrInst:Store(slot: fPtr, val: newVal, ty: fty));
+		local String is tagConst: :nextTmp();
+		:emit(inst: IrInst:ConstBool(dst: tagConst, value: newIsArc));
+		:emit(inst: IrInst:Store(slot: tagPtr, val: tagConst, ty: IrType:I1));
 		local String is relLbl: :nextLabel(prefix: 'any_old_rel');
 		local String is doneLbl: :nextLabel(prefix: 'any_old_done');
 		:terminate(inst: IrInst:CondBr(cond: oldTag, thenLabel: relLbl, elseLabel: doneLbl));
 		local IrBlock is relBlk: curFn:addBlock(label: relLbl);
 		:switchBlock(blk: relBlk);
-		local String is oldVal: :nextTmp();
-		:emit(inst: IrInst:Load(dst: oldVal, slot: fPtr, ty: IrType:Ptr));
 		if { curPoolMark != '' } then {
 			:emitClaimPool(val: oldVal);
 		} else {
@@ -1812,9 +1820,7 @@ Class is IrBuilder{
 		:terminate(inst: IrInst:Br(target: doneLbl));
 		local IrBlock is doneBlk: curFn:addBlock(label: doneLbl);
 		:switchBlock(blk: doneBlk);
-		local String is tagConst: :nextTmp();
-		:emit(inst: IrInst:ConstBool(dst: tagConst, value: newIsArc));
-		:emit(inst: IrInst:Store(slot: tagPtr, val: tagConst, ty: IrType:I1));
+		return true;
 	}
 
 	Function of String is emitLoadField(String is objPtr, String is sname, IrStruct is st, Int is fidx, String is fieldName){

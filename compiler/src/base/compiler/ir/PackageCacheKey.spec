@@ -322,10 +322,10 @@ Class is PackageCacheKey{
 	}
 	## Returns the cache directory for serialized per-package IR blobs.
 	Function of String is irCacheDir(){
-		local String is dir: "{{Uri:runtimeCacheDir()}}/../ir";
+		local String is dir: Uri:cleanPath(rawPath: "{{Uri:runtimeCacheDir()}}/../ir");
 		Dir:makeDirAll(path: dir);
 		if { !Dir:isDir(path: dir) } then {
-			dir: "{{Uri:systemTempDir()}}/spec_cache/ir";
+			dir: Uri:cleanPath(rawPath: "{{Uri:systemTempDir()}}/spec_cache/ir");
 			Dir:makeDirAll(path: dir);
 		}
 		return dir;

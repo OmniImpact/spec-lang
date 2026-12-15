@@ -765,23 +765,29 @@ Class is IrClassHelperBuilder{
 		if { m:hasModifier(kw: Keyword:MERGE) && seen:has(key: m:name) } then {
 			emitMergeFieldDefault(st: st, m: m, fidx: fidx, fty: fty, ptr: ptr, val: val);
 		} else {
+			local String is oldF: '';
+			local Boolean is storedAny: false;
 			if { st:fieldIsArc:get(index: fidx) } then {
 				if { val != '' && val != 'null' } then {
 					b:emit(inst: IrInst:Retain(val: val));
 				}
 				if { seen:has(key: m:name) } then {
-					local String is oldF: b:nextTmp();
+					oldF: b:nextTmp();
 					b:emit(inst: IrInst:Load(dst: oldF, slot: ptr, ty: IrType:Ptr));
-					b:emitClaimPool(val: oldF);
 				}
 			} else {
-				b:emitStoreAnyFieldArc(
+				storedAny: b:emitStoreAnyFieldArc(
 					objPtr: '%self', sname: b:currentClass, st: st,
-					fieldName: m:name, fPtr: ptr, newVal: val, valExpr: m:initExpr
+					fieldName: m:name, fPtr: ptr, newVal: val, fty: fty, valExpr: m:initExpr
 				);
 			}
 			seen:set(key: m:name, value: true);
-			b:emit(inst: IrInst:Store(slot: ptr, val: val, ty: fty));
+			if { !storedAny } then {
+				b:emit(inst: IrInst:Store(slot: ptr, val: val, ty: fty));
+			}
+			if { oldF != '' } then {
+				b:emitClaimPool(val: oldF);
+			}
 		}
 	}
 
