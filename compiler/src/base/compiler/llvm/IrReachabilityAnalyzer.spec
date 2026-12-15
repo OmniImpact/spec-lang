@@ -1017,11 +1017,15 @@ Class is IrReachabilityAnalyzer{
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
-			if { isSysCls || entryClass == '' || (b:useLibCache && !cls:name:contains(needle: '__') && b:libTierForClass(cls: cls) >= 0) } then {
+			local Boolean is isLibCls: b:useLibCache && !cls:name:contains(needle: '__') && b:libTierForClass(cls: cls) >= 0;
+			if { isSysCls || entryClass == '' || isLibCls } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
 					if { m:kind == MemberKind:METHOD } then {
 						enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
+						if { isLibCls && !m:hasModifier(kw: Keyword:LOCAL) } then {
+							markClassMethodHierarchy(sname: sname, mname: m:name);
+						}
 					}
 				}
 			}
