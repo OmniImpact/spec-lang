@@ -265,4 +265,13 @@ Class of SpecUnitTest is TestSpeclint{
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: true));
 		Assert:areEqualInt(0, :countKind(issues: issues, wantWarnings: false));
 	}
+
+	Function is testSelfCaptureCycleNotice(){
+		local [LintIssue] is bad: :lintSource(src: "Class is W{\n\tFunction is go(){\n\t\tlocal Widget is w: ();\n\t\tw:cb: local Function(){\n\t\t\tlocal String is _t: w:tag;\n\t\t};\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: bad, wantWarnings: true));
+		Assert:areEqualInt(1, :countKind(issues: bad, wantWarnings: false));
+
+		local [LintIssue] is good: :lintSource(src: "Class is W{\n\tFunction is go(){\n\t\tlocal Widget is w: ();\n\t\tlocal String is t: w:tag;\n\t\tw:cb: local Function(){\n\t\t\tlocal String is _s: t;\n\t\t};\n\t}\n}\n");
+		Assert:areEqualInt(0, :countKind(issues: good, wantWarnings: false));
+	}
 }
