@@ -866,12 +866,16 @@ define internal i64 @__spec_mem_held_reg_addr() alwaysinline {
   %a = ptrtoint ptr @spec_held_registry to i64
   ret i64 %a
 }
+declare void @spec_register_visit_entries(ptr, i32)
+declare ptr @spec_visit_registry_data()
+declare i32 @spec_visit_registry_len()
 define internal i64 @__spec_mem_visit_reg_addr() alwaysinline {
-  %a = ptrtoint ptr @spec_visit_registry to i64
+  %p = call ptr @spec_visit_registry_data()
+  %a = ptrtoint ptr %p to i64
   ret i64 %a
 }
 define internal i64 @__spec_mem_visit_reg_count() alwaysinline {
-  %c32 = call i32 @spec_visit_registry_count()
+  %c32 = call i32 @spec_visit_registry_len()
   %c64 = zext i32 %c32 to i64
   ret i64 %c64
 }

@@ -355,3 +355,34 @@ void spec_simd_blit_span_src_over(int64_t dst_ptr, int64_t src_ptr, int64_t coun
     }
 }
 
+typedef struct {
+    void* destroy_fn;
+    void* visit_fn;
+} SpecVisitEntry;
+
+static SpecVisitEntry* g_spec_visit_entries = NULL;
+static int32_t g_spec_visit_count = 0;
+static int32_t g_spec_visit_cap = 0;
+
+void spec_register_visit_entries(const SpecVisitEntry* entries, int32_t count) {
+    if (!entries || count <= 0) return;
+    if (g_spec_visit_count + count > g_spec_visit_cap) {
+        int32_t new_cap = g_spec_visit_cap ? g_spec_visit_cap * 2 : 64;
+        while (new_cap < g_spec_visit_count + count) new_cap *= 2;
+        SpecVisitEntry* nb = (SpecVisitEntry*)realloc(g_spec_visit_entries, (size_t)new_cap * sizeof(SpecVisitEntry));
+        if (!nb) return;
+        g_spec_visit_entries = nb;
+        g_spec_visit_cap = new_cap;
+    }
+    memcpy(g_spec_visit_entries + g_spec_visit_count, entries, (size_t)count * sizeof(SpecVisitEntry));
+    g_spec_visit_count += count;
+}
+
+void* spec_visit_registry_data(void) {
+    return (void*)g_spec_visit_entries;
+}
+
+int32_t spec_visit_registry_len(void) {
+    return g_spec_visit_count;
+}
+

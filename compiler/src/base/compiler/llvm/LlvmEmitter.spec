@@ -205,7 +205,9 @@ Class is LlvmEmitter{
 			out:add(item: "@spec_class_registry = constant [1 x ptr] zeroinitializer\n");
 		}
 		out:add(item: "define i32 @spec_class_registry_count() {\n  ret i32 {{cmCount}}\n}\n");
-		out:add(item: emitVisitRegistry(mod: mod));
+		if { !isShard } then {
+			out:add(item: emitVisitCtor(mod: mod, ownedFns: Map(), matchAll: true, includeBuiltins: true));
+		}
 
 		heldEntryItems:add(item: "{{heldEntryType}} zeroinitializer");
 		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n");
@@ -252,9 +254,7 @@ Class is LlvmEmitter{
 			out:add(item: "@.typename.{{est:name}} = external hidden unnamed_addr constant i8\n");
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
-		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n"
-			. "@spec_visit_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\n"
-			. "declare i32 @spec_class_registry_count()\ndeclare i32 @spec_visit_registry_count()\n");
+		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n");
 		range 0 mod:stringLiterals:length() { (Int is eli)
 			out:add(item: "@.str.{{eli}} = external hidden unnamed_addr constant i8\n@.str.cache.{{eli}} = external hidden global ptr\n");
 		}
@@ -274,20 +274,38 @@ Class is LlvmEmitter{
 		return "@__spec_rtti_pairs = constant [{{n}} x ptr] [{{items:join(separator: ', ')}}]\n";
 	}
 
-	local Function of String is emitVisitRegistry(IrModule is mod){
+	local Function of String is emitVisitCtor(
+		IrModule is mod,
+		Map of Boolean is ownedFns,
+		Boolean is matchAll,
+		Boolean is includeBuiltins
+	){
+		local Array of String is out: Array();
+		local Array of String is ctors: Array();
+		if { includeBuiltins } then {
+			out:add(item: "@.spec_visit_builtins = private unnamed_addr constant [2 x { ptr, ptr }] [{ ptr, ptr } { ptr @__spec_box_destroy, ptr @__spec_box_visit }, { ptr, ptr } { ptr @__spec_closure_destroy, ptr @__spec_closure_visit }]\n");
+			out:add(item: "define internal void @__spec_reg_visit_builtins() {\n  call void @spec_register_visit_entries(ptr @.spec_visit_builtins, i32 2)\n  ret void\n}\n");
+			ctors:add(item: "{ i32, ptr, ptr } { i32 65534, ptr @__spec_reg_visit_builtins, ptr null }");
+		}
+		local Array of String is items: Array();
 		local Int is nMod: mod:visitDestroyFns:length();
-		local Int is total: nMod + 2;
-		local Array of String is items: Array([
-			'{ ptr, ptr } { ptr @__spec_box_destroy, ptr @__spec_box_visit }',
-			'{ ptr, ptr } { ptr @__spec_closure_destroy, ptr @__spec_closure_visit }'
-		]);
 		range 0 nMod { (Int is vi)
 			local String is dfn: mod:visitDestroyFns:get(index: vi);
 			local String is vfn: mod:visitFns:get(index: vi);
-			items:add(item: "{ ptr, ptr } { ptr @{{dfn}}, ptr @{{vfn}} }");
+			if { matchAll || ownedFns:has(key: vfn) } then {
+				items:add(item: "{ ptr, ptr } { ptr @{{dfn}}, ptr @{{vfn}} }");
+			}
 		}
-		local String is joinedItems: items:join(separator: ', ');
-		return "@spec_visit_registry = constant [{{total}} x { ptr, ptr }] [{{joinedItems}}]\ndefine i32 @spec_visit_registry_count() {\n  ret i32 {{total}}\n}\n";
+		if { items:length() > 0 } then {
+			local Int is cnt: items:length();
+			out:add(item: "@.spec_visit_entries = private unnamed_addr constant [{{cnt}} x { ptr, ptr }] [{{items:join(separator: ', ')}}]\n");
+			out:add(item: "define internal void @__spec_reg_visit_entries() {\n  call void @spec_register_visit_entries(ptr @.spec_visit_entries, i32 {{cnt}})\n  ret void\n}\n");
+			ctors:add(item: "{ i32, ptr, ptr } { i32 65535, ptr @__spec_reg_visit_entries, ptr null }");
+		}
+		if { ctors:length() > 0 } then {
+			out:add(item: "@llvm.global_ctors = appending global [{{ctors:length()}} x { i32, ptr, ptr }] [{{ctors:join(separator: ', ')}}]\n");
+		}
+		return out:join(separator: '');
 	}
 
 	local Function of String is emitFunctionDecl(IrFunction is fn){
@@ -362,6 +380,7 @@ Class is LlvmEmitter{
 		Int is myShard,
 		String is myHdr,
 		Boolean is dbgFlag,
+		Boolean is includeBuiltins,
 		[Int] is myBucket,
 		IrModule is mod,
 		[Int] is ownerShard,
@@ -410,9 +429,13 @@ Class is LlvmEmitter{
 				}
 			}
 			out:add(item: "\n");
+			local Map of Boolean is ownedFns: Map();
 			range 0 myFnsLocal:length() { (Int is k)
-				out:add(item: "{{wEm:instEm:emitFunction(fn: modLocal:functions:get(index: myFnsLocal:get(index: k)))}}\n");
+				local IrFunction is myFn: modLocal:functions:get(index: myFnsLocal:get(index: k));
+				ownedFns:set(key: myFn:name, value: true);
+				out:add(item: "{{wEm:instEm:emitFunction(fn: myFn)}}\n");
 			}
+			out:add(item: wEm:emitVisitCtor(mod: modLocal, ownedFns: ownedFns, matchAll: false, includeBuiltins: includeBuiltins));
 			if { dbgFlag } then { out:add(item: wEm:instEm:emitDebugMetadata()); }
 			return out:join(separator: '');
 		});
@@ -506,7 +529,7 @@ Class is LlvmEmitter{
 		while { s < nShards } {
 			local String is myHdr: if({ s == 0 }, { primaryHdr }, { secondaryHdr });
 			shardTasks:push(item: spawnShardWorker(
-				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, myBucket: buckets:get(index: s),
+				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, includeBuiltins: s == 0, myBucket: buckets:get(index: s),
 				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 			));
 			s++;
@@ -594,7 +617,7 @@ Class is LlvmEmitter{
 		local Int is s: 0;
 		while { s < nShards } {
 			shardTasks:push(item: spawnShardWorker(
-				scope: scope, myShard: s, myHdr: secondaryHdr, dbgFlag: false, myBucket: buckets:get(index: s),
+				scope: scope, myShard: s, myHdr: secondaryHdr, dbgFlag: false, includeBuiltins: false, myBucket: buckets:get(index: s),
 				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 			));
 			s++;
@@ -626,6 +649,7 @@ Class is LlvmEmitter{
 				out:add(item: "{{instEm:emitFunction(fn: fn)}}\n");
 			}
 		}
+		out:add(item: emitVisitCtor(mod: mod, ownedFns: fnNames, matchAll: false, includeBuiltins: false));
 		return out:join(separator: '');
 	}
 
