@@ -283,8 +283,8 @@ Class is LlvmEmitter{
 			out:add(item: "@.typename.{{est:name}} = external hidden unnamed_addr constant i8\n");
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
-		out:add(item: "@spec_class_registry = external constant i8\n@spec_held_registry = external constant i8\n"
-			. "@spec_visit_registry = external constant i8\n@__spec_rtti_pairs = external constant i8\n"
+		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n"
+			. "@spec_visit_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\n"
 			. "declare i32 @spec_class_registry_count()\ndeclare i32 @spec_visit_registry_count()\n");
 		range 0 mod:stringLiterals:length() { (Int is eli)
 			out:add(item: "@.str.{{eli}} = external hidden unnamed_addr constant i8\n@.str.cache.{{eli}} = external hidden global ptr\n");

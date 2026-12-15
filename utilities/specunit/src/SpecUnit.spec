@@ -281,7 +281,7 @@ Class is SpecUnit{
 			local String is note: if(
 				{ cStatus == 124 || cStatus == 137 },
 				{ "compilation timed out after {{timeoutSec}}s (killed)" },
-				{ "compilation failed: {{:firstLine(text: diag)}}" }
+				{ "compilation failed: {{:firstErrorLine(text: diag)}}" }
 			);
 			sched:recordResult(
 				res: SuiteResult(
@@ -493,6 +493,27 @@ Class is SpecUnit{
 		if { text == '' } then { return ''; }
 		local Int is nl: text:indexOf(search: "\n", default: text:length());
 		return text:substring(start: 0, end: nl);
+	}
+
+	local Function of String is firstErrorLine(String is text){
+		if { text == '' } then { return ''; }
+		local String is fallback: '';
+		local Array of String is lines: text:split(delimiter: "\n");
+		each lines { (String is rawLine)
+			local String is line: rawLine:trim();
+			if { line != '' } then {
+				if { fallback == '' } then { fallback: line; }
+				if {
+					line:contains(needle: 'error:')
+					|| line:contains(needle: 'undefined reference')
+					|| line:contains(needle: 'ld:')
+					|| line:contains(needle: 'ld.lld:')
+				} then {
+					return line;
+				}
+			}
+		}
+		return fallback;
 	}
 
 	local Function of String is fileStem(String is path){

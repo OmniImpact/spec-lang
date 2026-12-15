@@ -342,7 +342,9 @@ Class is Driver{
 				fileWrite(path: tmpC, content: rtText);
 			}
 			local String is tmpO: "{{cacheDir}}/spec_runtime_tmp_{{rtTok}}.o";
-			local Int is rtCc: Process:execute(command: 'clang', args: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO, '-pthread']));
+			local Array of String is rtCcArgs: Array(['-O2', '-ffunction-sections', '-fdata-sections', '-c', tmpC, '-o', tmpO]);
+			if { Process:osName() != 'windows' } then { rtCcArgs:add(item: '-pthread'); }
+			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
 			if { rtCc != 0 } then {
 				fileRemove(path: tmpC);
 				fileRemove(path: tmpO);
@@ -506,7 +508,7 @@ Class is Driver{
 			linkArgs:add(item: runtimeO);
 			linkArgs:add(item: '-o');
 			linkArgs:add(item: outputPath);
-			linkArgs:add(item: '-pthread');
+			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
 			linkArgs:add(item: '-lm');
 			appendCommonLinkFlags(
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
@@ -594,7 +596,7 @@ Class is Driver{
 			linkArgs:add(item: runtimeO);
 			linkArgs:add(item: '-o');
 			linkArgs:add(item: outputPath);
-			linkArgs:add(item: '-pthread');
+			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
 			linkArgs:add(item: '-lm');
 			appendCommonLinkFlags(
 				args: linkArgs, llOsFlags: llOsFlags, usesWindow: usesWindow,
