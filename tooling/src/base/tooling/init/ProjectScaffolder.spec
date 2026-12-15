@@ -459,7 +459,8 @@ Class is ProjectScaffolder{
 		local String is agentsSrc: Path:join(a: agenticDir, b: 'AGENTS.md');
 		local String is agentsRaw: File:fileReadResult(path: agentsSrc):unwrapOr(default: '');
 		if { agentsRaw != '' } then {
-			local String is agentsBody: agentsRaw:replaceAll(search: 'bin/speclint', replacement: 'speclint');
+			local String is agentsBody: agentsRaw:replaceAll(search: "\r\n", replacement: "\n");
+			agentsBody: agentsBody:replaceAll(search: 'bin/speclint', replacement: 'speclint');
 			agentsBody: agentsBody:replaceAll(search: 'bin/specunit', replacement: 'specunit');
 			agentsBody: agentsBody:replaceAll(search: 'bin/specdbg', replacement: 'specdbg');
 			if { stdDir != '' } then {
