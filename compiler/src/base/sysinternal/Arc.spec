@@ -4,11 +4,12 @@
 ## Compiled in unmanaged mode by IrBuilder (no automatic retain/release/pool instrumentation).
 ## SpecHeader layout (16 bytes preceding object pointer):
 ##   offset  0: ref_count  (atomic i32)
-##   offset  4: flags_slen (i32: low 16 bits = sflags [1=IMMORTAL, 2=HASLEN, 4=ARENA, 8=POSSIBLE_ROOT, 16=ACYCLIC],
+##   offset  4: flags_slen (i32: low 16 bits = sflags [1=IMMORTAL, 2=HASLEN, 4=ARENA, 8=POSSIBLE_ROOT, 16=ACYCLIC, 32=IN_TLS_ROOT],
 ##                              high 16 bits = slen [0 = >64B, 1..4 = 16B..64B bucket + 1])
 ##   offset  8: destroy    (i64 function pointer: void (*)(void*))
 ##
-## Small-object freelists live in Slab's per-thread ThreadState (TLS slot 14).
+## Small-object freelists live in Slab's per-thread ThreadState (TLS slot 14, offsets 0..239);
+## the 256-slot direct-mapped per-thread possible-root cache lives at offsets 512..2559.
 ## See Pool.spec / Cleanup.spec / Slab.spec for the @_spec_tls_i64 slot map.
 
 Class is Arc{
@@ -115,6 +116,7 @@ Class is Arc{
 	}
 
 	Function is threadCleanup(){
+		:flushTlsRoots(st: base:sysinternal:Mem:arcPruneStateAddr());
 		Slab:threadCleanup();
 	}
 
@@ -329,11 +331,7 @@ Class is Arc{
 		return stripes + (:hashAddr(addr: objAddr) & 15) * 32;
 	}
 
-	local Function is insertPossibleRootStripeLocked(Int is st, Int is stripe, Int is objAddr){
-		local Int is h: objAddr - 16;
-		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-		if { (sf & 29) != 0 } then { return; }
-		Mem:atomicAddI32(addr: h + 4, delta: 8);
+	local Function is insertStripeEntryLocked(Int is st, Int is stripe, Int is objAddr){
 		local Int is used: Mem:loadI64(ptr: stripe, byteOffset: 8);
 		local Int is cap: Mem:loadI64(ptr: stripe, byteOffset: 16);
 		if { cap == 0 || used * 10 >= cap * 6 } then {
@@ -370,6 +368,100 @@ Class is Arc{
 		}
 	}
 
+	local Function of Boolean is trySetFlagBit8(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { (sf & 61) == 0 } {
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr | 34359738368) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function of Boolean is trySetTlsRootBits(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { (sf & 61) == 0 } {
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr | 171798691840) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function of Boolean is tryClearTlsRootBits(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { (sf & 32) != 0 } {
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr & (-171798691841)) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function of Boolean is trySwapTlsToStripe(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is rc: hdr & 4294967295;
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { rc > 0 && (sf & 32) != 0 && (sf & 21) == 0 } {
+			local Int is desired: (hdr & (-137438953473)) | 34359738368;
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: desired) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			rc: hdr & 4294967295;
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function of Boolean is tryClearFlagBit8(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { (sf & 40) != 0 } {
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr & (-171798691841)) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function is insertPossibleRootStripeLocked(Int is st, Int is stripe, Int is objAddr){
+		local Int is h: objAddr - 16;
+		if { !:trySetFlagBit8(h: h) } then { return; }
+		:insertStripeEntryLocked(st: st, stripe: stripe, objAddr: objAddr);
+	}
+
+	local Function is flushTlsObjToStripe(Int is st, Int is objAddr, Boolean is checkAutoPrune){
+		local Int is stripes: :ensureStripes(st: st);
+		local Int is stripe: :stripeFor(stripes: stripes, objAddr: objAddr);
+		local Int is h: objAddr - 16;
+		:lockRoots(st: stripe);
+		local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
+		if { df != 0 && df != 73083690742142 && :trySwapTlsToStripe(h: h) } then {
+			:insertStripeEntryLocked(st: st, stripe: stripe, objAddr: objAddr);
+		}
+		:unlockRoots(st: stripe);
+		if { checkAutoPrune } then {
+			:maybeAutoPrune(st: st);
+		}
+	}
+
+	local Function is flushTlsRoots(Int is st){
+		local Int is myState: Mem:tlsGetI64(slot: 14);
+		if { myState == 0 } then { return; }
+		local Int is cache: myState + 512;
+		local Int is i: 0;
+		while { i < 256 } {
+			local Int is obj: Mem:loadI64(ptr: cache, byteOffset: i * 8);
+			if { obj != 0 } then {
+				Mem:storeI64(ptr: cache, byteOffset: i * 8, val: 0);
+				:flushTlsObjToStripe(st: st, objAddr: obj, checkAutoPrune: false);
+			}
+			i: i + 1;
+		}
+	}
+
 	Function is setAutoPrune(Boolean is enabled, Int is threshold){
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		local Int is baseT: if({ threshold > 0 }, { threshold }, { 4096 });
@@ -382,6 +474,7 @@ Class is Arc{
 
 	Function of Int is pendingPossibleRoots(){
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		:flushTlsRoots(st: st);
 		local Int is n: Mem:atomicLoadI64(addr: st + 8);
 		return if({ n > 0 }, { n }, { 0 });
 	}
@@ -413,6 +506,26 @@ Class is Arc{
 
 	Function is addPossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
+		local Int is h: objAddr - 16;
+		local Int is myState: Mem:tlsGetI64(slot: 14);
+		if { myState != 0 } then {
+			local Int is sf: Mem:atomicLoadI32(addr: h + 4);
+			if { (sf & 61) != 0 } then { return; }
+			if { (sf >> 16) != 0 } then {
+				local Int is slab: h & (-65536);
+				if { Mem:loadI64(ptr: slab, byteOffset: 16) == myState } then {
+					local Int is slotOff: (:hashAddr(addr: objAddr) & 255) * 8;
+					local Int is cache: myState + 512;
+					local Int is old: Mem:loadI64(ptr: cache, byteOffset: slotOff);
+					if { !:trySetTlsRootBits(h: h) } then { return; }
+					Mem:storeI64(ptr: cache, byteOffset: slotOff, val: objAddr);
+					if { old != 0 && old != objAddr } then {
+						:flushTlsObjToStripe(st: base:sysinternal:Mem:arcPruneStateAddr(), objAddr: old, checkAutoPrune: true);
+					}
+					return;
+				}
+			}
+		}
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		local Int is stripes: :ensureStripes(st: st);
 		local Int is stripe: :stripeFor(stripes: stripes, objAddr: objAddr);
@@ -452,18 +565,27 @@ Class is Arc{
 
 	Function is removePossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
+		local Int is myState: Mem:tlsGetI64(slot: 14);
+		if { myState != 0 } then {
+			local Int is slotOff: (:hashAddr(addr: objAddr) & 255) * 8;
+			local Int is cache: myState + 512;
+			if { Mem:loadI64(ptr: cache, byteOffset: slotOff) == objAddr } then {
+				Mem:storeI64(ptr: cache, byteOffset: slotOff, val: 0);
+				if { :tryClearTlsRootBits(h: objAddr - 16) } then {
+					return;
+				}
+			}
+		}
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		local Int is stripes: Mem:atomicLoadI64(addr: st);
 		if { stripes == 0 } then { return; }
 		local Int is stripe: :stripeFor(stripes: stripes, objAddr: objAddr);
 		local Int is h: objAddr - 16;
 		:lockRoots(st: stripe);
-		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-		if { (sf & 8) == 0 } then {
+		if { !:tryClearFlagBit8(h: h) } then {
 			:unlockRoots(st: stripe);
 			return;
 		}
-		Mem:atomicSubI32(addr: h + 4, delta: 8);
 		local Int is buf: Mem:loadI64(ptr: stripe, byteOffset: 0);
 		local Int is cap: Mem:loadI64(ptr: stripe, byteOffset: 16);
 		if { buf != 0 && cap > 0 } then {
@@ -734,11 +856,8 @@ Class is Arc{
 				if { obj > 1 } then {
 					drained: drained + 1;
 					local Int is h: obj - 16;
+					:tryClearFlagBit8(h: h);
 					local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-					if { (sf & 8) != 0 } then {
-						Mem:atomicSubI32(addr: h + 4, delta: 8);
-						sf: sf - 8;
-					}
 					local Int is rc: Mem:atomicLoadI32(addr: h);
 					local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
 					if { (sf & 5) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 } then {
@@ -1041,7 +1160,8 @@ Class is Arc{
 		Mem:storeI64(ptr: ctx, byteOffset: 56, val: st);
 		Mem:storeI64(ptr: st, byteOffset: 48, val: ctx);
 
-		# Snapshot and clear possible roots under stripe locks
+		# Flush calling thread's TLS cache and snapshot all stripes
+		:flushTlsRoots(st: st);
 		snapshotPossibleRoots(st: st, ctx: ctx);
 		local Int is deadCount: 0;
 		local Int is deadObjs: 0;
