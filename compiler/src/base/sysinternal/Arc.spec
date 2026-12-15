@@ -814,7 +814,7 @@ Class is Arc{
 		local Int is cdf: Mem:loadI64(ptr: ch, byteOffset: 8);
 		if { cdf == 0 || cdf == 73083690742142 } then { return; }
 		local Int is sf: Mem:atomicLoadI32(addr: ch + 4);
-		if { (sf & 5) != 0 } then { return; }
+		if { (sf & 21) != 0 } then { return; }
 		local Int is rc: Mem:atomicLoadI32(addr: ch);
 		if { rc <= 0 } then { return; }
 		local Int is phase: Mem:loadI64(ptr: ctx, byteOffset: 0);
@@ -860,7 +860,7 @@ Class is Arc{
 					local Int is sf: Mem:atomicLoadI32(addr: h + 4);
 					local Int is rc: Mem:atomicLoadI32(addr: h);
 					local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
-					if { (sf & 5) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 } then {
+					if { (sf & 21) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 } then {
 						:ctxMapInsert(ctx: ctx, objAddr: obj, trialRc: rc, state: 1, snapRc: rc);
 						:ctxPushWork(ctx: ctx, objAddr: obj);
 					}
