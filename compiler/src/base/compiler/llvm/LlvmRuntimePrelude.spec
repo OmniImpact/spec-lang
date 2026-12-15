@@ -26,6 +26,12 @@ define internal noalias ptr @spec_rt_alloc(i64 %size, ptr %destroy) alwaysinline
   %obj = inttoptr i64 %oa to ptr
   ret ptr %obj
 }
+define internal noalias ptr @spec_rt_alloc_acyclic(i64 %size, ptr %destroy) alwaysinline {
+  %da = ptrtoint ptr %destroy to i64
+  %oa = call i64 @Arc_allocObjAcyclic(ptr null, i64 %size, i64 %da)
+  %obj = inttoptr i64 %oa to ptr
+  ret ptr %obj
+}
 @.str.uaf_retain = private unnamed_addr constant [36 x i8] c"arc: retain of already-freed object\00"
 @.str.uaf_release = private unnamed_addr constant [37 x i8] c"arc: release of already-freed object\00"
 define internal ptr @spec_rt_retain(ptr %obj) alwaysinline {
@@ -115,7 +121,7 @@ fast_chk0:
 fast_store:
   %rc1 = sub i32 %rc, 1
   store i32 %rc1, ptr %h, align 4
-  %skip_pr = and i32 %sf, 12
+  %skip_pr = and i32 %sf, 28
   %is_skip_pr = icmp ne i32 %skip_pr, 0
   br i1 %is_skip_pr, label %done, label %fast_chk_pr
 fast_chk_pr:
@@ -143,7 +149,7 @@ atomic_dec:
   %is1 = icmp eq i32 %old, 1
   br i1 %is1, label %atomic_destroy, label %atomic_chk_pr
 atomic_chk_pr:
-  %skip_pr2 = and i32 %sf2, 12
+  %skip_pr2 = and i32 %sf2, 28
   %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
   br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
 atomic_chk_pr2:
@@ -1478,11 +1484,11 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 {{emitCliAndAtomics()}}```;
 		if { !enablePrune } then {
 			text: text:replaceAll(
-				search: "  %skip_pr = and i32 %sf, 12\n  %is_skip_pr = icmp ne i32 %skip_pr, 0\n  br i1 %is_skip_pr, label %done, label %fast_chk_pr\nfast_chk_pr:\n  %has_df = icmp ne i64 %df, 0\n  %buf_df = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf = icmp ne i64 %df, %buf_df\n  %do_pr = and i1 %has_df, %not_buf\n  br i1 %do_pr, label %fast_add_pr, label %done\nfast_add_pr:\n  %oa_pr = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)\n  br label %done",
+				search: "  %skip_pr = and i32 %sf, 28\n  %is_skip_pr = icmp ne i32 %skip_pr, 0\n  br i1 %is_skip_pr, label %done, label %fast_chk_pr\nfast_chk_pr:\n  %has_df = icmp ne i64 %df, 0\n  %buf_df = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf = icmp ne i64 %df, %buf_df\n  %do_pr = and i1 %has_df, %not_buf\n  br i1 %do_pr, label %fast_add_pr, label %done\nfast_add_pr:\n  %oa_pr = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)\n  br label %done",
 				replacement: "  br label %done"
 			);
 			text: text:replaceAll(
-				search: "atomic_chk_pr:\n  %skip_pr2 = and i32 %sf2, 12\n  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0\n  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2\natomic_chk_pr2:\n  %has_df2 = icmp ne i64 %df, 0\n  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf2 = icmp ne i64 %df, %buf_df2\n  %do_pr2 = and i1 %has_df2, %not_buf2\n  br i1 %do_pr2, label %atomic_add_pr, label %done\natomic_add_pr:\n  %oa_pr2 = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)\n  br label %done",
+				search: "atomic_chk_pr:\n  %skip_pr2 = and i32 %sf2, 28\n  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0\n  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2\natomic_chk_pr2:\n  %has_df2 = icmp ne i64 %df, 0\n  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf2 = icmp ne i64 %df, %buf_df2\n  %do_pr2 = and i1 %has_df2, %not_buf2\n  br i1 %do_pr2, label %atomic_add_pr, label %done\natomic_add_pr:\n  %oa_pr2 = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)\n  br label %done",
 				replacement: "atomic_chk_pr:\n  br label %done"
 			);
 		}
@@ -1522,7 +1528,7 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 	## Single source of truth for runtime symbols defined/declared by this prelude.
 	held Function of Array of String is definedSymbols(){
 		return Array([
-			'spec_rt_alloc', 'spec_rt_retain', 'spec_rt_release', 'spec_rt_mark_immortal',
+			'spec_rt_alloc', 'spec_rt_alloc_acyclic', 'spec_rt_retain', 'spec_rt_release', 'spec_rt_mark_immortal',
 			'spec_pool_frame', 'spec_pool_release_to', 'spec_pool_release_to_transfer', 'spec_claim_pool',
 			'spec_rt_closure_new', 'spec_rt_closure_new_arity', 'spec_rt_check_closure_arity',
 			'spec_rt_box_new', 'spec_rt_box_get', 'spec_rt_box_set',

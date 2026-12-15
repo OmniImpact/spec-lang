@@ -4,7 +4,7 @@
 ## Compiled in unmanaged mode by IrBuilder (no automatic retain/release/pool instrumentation).
 ## SpecHeader layout (16 bytes preceding object pointer):
 ##   offset  0: ref_count  (atomic i32)
-##   offset  4: flags_slen (i32: low 16 bits = sflags [1=IMMORTAL, 2=HASLEN, 4=ARENA],
+##   offset  4: flags_slen (i32: low 16 bits = sflags [1=IMMORTAL, 2=HASLEN, 4=ARENA, 8=POSSIBLE_ROOT, 16=ACYCLIC],
 ##                              high 16 bits = slen [0 = >64B, 1..4 = 16B..64B bucket + 1])
 ##   offset  8: destroy    (i64 function pointer: void (*)(void*))
 ##
@@ -24,21 +24,29 @@ Class is Arc{
 		['base', 'sysinternal', as Process()]
 	];
 
-	Function of Int is allocObj(Int is size, Int is destroyFn){
+	local Function of Int is allocObjWithFlags(Int is size, Int is destroyFn, Int is extraFlags){
 		local Int is req: if({ size <= 0 }, { 1 }, { size });
 		local Int is cls: Slab:classForSize(totalBytes: 16 + req);
 		if { cls >= 0 } then {
 			local Int is sh: Slab:allocSlot(cls: cls);
 			Mem:storeI32(ptr: sh, byteOffset: 0, val: 1);
-			Mem:storeI32(ptr: sh, byteOffset: 4, val: (cls + 1) << 16);
+			Mem:storeI32(ptr: sh, byteOffset: 4, val: ((cls + 1) << 16) | extraFlags);
 			Mem:storeI64(ptr: sh, byteOffset: 8, val: destroyFn);
 			return sh + 16;
 		}
 		local Int is h: Heap:allocMem(bytes: 16 + req);
 		Mem:storeI32(ptr: h, byteOffset: 0, val: 1);
-		Mem:storeI32(ptr: h, byteOffset: 4, val: 0);
+		Mem:storeI32(ptr: h, byteOffset: 4, val: extraFlags);
 		Mem:storeI64(ptr: h, byteOffset: 8, val: destroyFn);
 		return h + 16;
+	}
+
+	Function of Int is allocObj(Int is size, Int is destroyFn){
+		return :allocObjWithFlags(size: size, destroyFn: destroyFn, extraFlags: 0);
+	}
+
+	Function of Int is allocObjAcyclic(Int is size, Int is destroyFn){
+		return :allocObjWithFlags(size: size, destroyFn: destroyFn, extraFlags: 16);
 	}
 
 	Function of Int is retain(Int is objAddr){
@@ -150,19 +158,37 @@ Class is Arc{
 		Mem:storeI64(ptr: st, byteOffset: 16, val: newCap);
 	}
 
-	local Function is insertPossibleRootLocked(Int is st, Int is objAddr){
+	local Function of Int is ensureStripes(Int is st){
+		local Int is sp: Mem:atomicLoadI64(addr: st);
+		if { sp != 0 } then { return sp; }
+		:lockRoots(st: st);
+		sp: Mem:loadI64(ptr: st, byteOffset: 0);
+		if { sp == 0 } then {
+			sp: Heap:allocMem(bytes: 512);
+			Mem:set(dst: sp, byteVal: 0, bytes: 512);
+			Mem:atomicStoreI64(addr: st, val: sp);
+		}
+		:unlockRoots(st: st);
+		return sp;
+	}
+
+	local Function of Int is stripeFor(Int is stripes, Int is objAddr){
+		return stripes + (:hashAddr(addr: objAddr) & 15) * 32;
+	}
+
+	local Function is insertPossibleRootStripeLocked(Int is st, Int is stripe, Int is objAddr){
 		local Int is h: objAddr - 16;
 		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-		if { (sf & 13) != 0 } then { return; }
+		if { (sf & 29) != 0 } then { return; }
 		Mem:atomicAddI32(addr: h + 4, delta: 8);
-		local Int is used: Mem:loadI64(ptr: st, byteOffset: 8);
-		local Int is cap: Mem:loadI64(ptr: st, byteOffset: 16);
+		local Int is used: Mem:loadI64(ptr: stripe, byteOffset: 8);
+		local Int is cap: Mem:loadI64(ptr: stripe, byteOffset: 16);
 		if { cap == 0 || used * 10 >= cap * 6 } then {
-			:rootsGrow(st: st);
-			used: Mem:loadI64(ptr: st, byteOffset: 8);
-			cap: Mem:loadI64(ptr: st, byteOffset: 16);
+			:rootsGrow(st: stripe);
+			used: Mem:loadI64(ptr: stripe, byteOffset: 8);
+			cap: Mem:loadI64(ptr: stripe, byteOffset: 16);
 		}
-		local Int is buf: Mem:loadI64(ptr: st, byteOffset: 0);
+		local Int is buf: Mem:loadI64(ptr: stripe, byteOffset: 0);
 		local Int is mask: cap - 1;
 		local Int is idx: :hashAddr(addr: objAddr) & mask;
 		local Int is firstTomb: -1;
@@ -177,8 +203,9 @@ Class is Arc{
 						Mem:storeI64(ptr: buf, byteOffset: firstTomb * 8, val: objAddr);
 					} else {
 						Mem:storeI64(ptr: buf, byteOffset: idx * 8, val: objAddr);
-						Mem:storeI64(ptr: st, byteOffset: 8, val: used + 1);
+						Mem:storeI64(ptr: stripe, byteOffset: 8, val: used + 1);
 					}
+					Mem:atomicAddI64(addr: st + 8, delta: 1);
 					done: true;
 				} else {
 					if { slot == 1 && firstTomb < 0 } then {
@@ -193,13 +220,15 @@ Class is Arc{
 	Function is addPossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
-		if { Mem:loadI64(ptr: st, byteOffset: 56) != 0 } then { return; }
-		:lockRoots(st: st);
-		:insertPossibleRootLocked(st: st, objAddr: objAddr);
-		:unlockRoots(st: st);
+		local Int is stripes: :ensureStripes(st: st);
+		local Int is stripe: :stripeFor(stripes: stripes, objAddr: objAddr);
+		:lockRoots(st: stripe);
+		:insertPossibleRootStripeLocked(st: st, stripe: stripe, objAddr: objAddr);
+		:unlockRoots(st: stripe);
 	}
 
 	local Function is requeueUncollectedRoots(Int is st, Int is mBuf, Int is mCap){
+		local Int is stripes: :ensureStripes(st: st);
 		local Int is mi: 0;
 		while { mi < mCap } {
 			local Int is dk: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32);
@@ -209,11 +238,12 @@ Class is Arc{
 				local Int is hdr64: Mem:atomicLoadI64(addr: dh);
 				local Int is curRc: hdr64 & 4294967295;
 				local Int is curSf: (hdr64 >> 32) & 4294967295;
-				if { curRc > 0 && curRc == expectedRc && (curSf & 13) == 0 && Mem:loadI64(ptr: dh, byteOffset: 8) != 73083690742142 } then {
+				if { curRc > 0 && curRc == expectedRc && (curSf & 29) == 0 && Mem:loadI64(ptr: dh, byteOffset: 8) != 73083690742142 } then {
 					if { Mem:atomicCasI64(addr: dh, expected: hdr64, desired: hdr64 + 1) } then {
-						:lockRoots(st: st);
-						:insertPossibleRootLocked(st: st, objAddr: dk);
-						:unlockRoots(st: st);
+						local Int is stripe: :stripeFor(stripes: stripes, objAddr: dk);
+						:lockRoots(st: stripe);
+						:insertPossibleRootStripeLocked(st: st, stripe: stripe, objAddr: dk);
+						:unlockRoots(st: stripe);
 						local Int is oldRc: Mem:atomicSubI32(addr: dh, delta: 1);
 						if { oldRc == 1 } then {
 							:destroyObj(objAddr: dk);
@@ -228,16 +258,19 @@ Class is Arc{
 	Function is removePossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		local Int is stripes: Mem:atomicLoadI64(addr: st);
+		if { stripes == 0 } then { return; }
+		local Int is stripe: :stripeFor(stripes: stripes, objAddr: objAddr);
 		local Int is h: objAddr - 16;
-		:lockRoots(st: st);
+		:lockRoots(st: stripe);
 		local Int is sf: Mem:atomicLoadI32(addr: h + 4);
 		if { (sf & 8) == 0 } then {
-			:unlockRoots(st: st);
+			:unlockRoots(st: stripe);
 			return;
 		}
 		Mem:atomicSubI32(addr: h + 4, delta: 8);
-		local Int is buf: Mem:loadI64(ptr: st, byteOffset: 0);
-		local Int is cap: Mem:loadI64(ptr: st, byteOffset: 16);
+		local Int is buf: Mem:loadI64(ptr: stripe, byteOffset: 0);
+		local Int is cap: Mem:loadI64(ptr: stripe, byteOffset: 16);
 		if { buf != 0 && cap > 0 } then {
 			local Int is mask: cap - 1;
 			local Int is idx: :hashAddr(addr: objAddr) & mask;
@@ -247,6 +280,7 @@ Class is Arc{
 				local Int is slot: Mem:loadI64(ptr: buf, byteOffset: idx * 8);
 				if { slot == objAddr } then {
 					Mem:storeI64(ptr: buf, byteOffset: idx * 8, val: 1);
+					Mem:atomicAddI64(addr: st + 8, delta: -1);
 					done: true;
 				} else {
 					if { slot == 0 } then {
@@ -258,7 +292,7 @@ Class is Arc{
 				}
 			}
 		}
-		:unlockRoots(st: st);
+		:unlockRoots(st: stripe);
 	}
 
 	local Function of Int is visitCapOf(Int is st){
@@ -490,37 +524,52 @@ Class is Arc{
 		}
 	}
 
-	local Function is snapshotPossibleRoots(Int is st, Int is ctx){
-		:lockRoots(st: st);
-		local Int is rootsBuf: Mem:loadI64(ptr: st, byteOffset: 0);
-		local Int is rootsUsed: Mem:loadI64(ptr: st, byteOffset: 8);
-		local Int is rootsCap: Mem:loadI64(ptr: st, byteOffset: 16);
-		if { rootsBuf != 0 && rootsUsed > 0 && rootsCap > 0 } then {
-			local Int is ri: 0;
-			while { ri < rootsCap } {
-				local Int is obj: Mem:loadI64(ptr: rootsBuf, byteOffset: ri * 8);
-				if { obj != 0 } then {
-					Mem:storeI64(ptr: rootsBuf, byteOffset: ri * 8, val: 0);
-					if { obj > 1 } then {
-						local Int is h: obj - 16;
-						local Int is sf: Mem:atomicLoadI32(addr: h + 4);
-						if { (sf & 8) != 0 } then {
-							Mem:atomicSubI32(addr: h + 4, delta: 8);
-							sf: sf - 8;
-						}
-						local Int is rc: Mem:atomicLoadI32(addr: h);
-						local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
-						if { (sf & 5) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 } then {
-							:ctxMapInsert(ctx: ctx, objAddr: obj, trialRc: rc, state: 1, snapRc: rc);
-							:ctxPushWork(ctx: ctx, objAddr: obj);
-						}
+	local Function is snapshotStripeLocked(Int is st, Int is stripe, Int is ctx){
+		local Int is rootsBuf: Mem:loadI64(ptr: stripe, byteOffset: 0);
+		local Int is rootsUsed: Mem:loadI64(ptr: stripe, byteOffset: 8);
+		local Int is rootsCap: Mem:loadI64(ptr: stripe, byteOffset: 16);
+		if { rootsBuf == 0 || rootsUsed <= 0 || rootsCap <= 0 } then { return; }
+		local Int is drained: 0;
+		local Int is ri: 0;
+		while { ri < rootsCap } {
+			local Int is obj: Mem:loadI64(ptr: rootsBuf, byteOffset: ri * 8);
+			if { obj != 0 } then {
+				Mem:storeI64(ptr: rootsBuf, byteOffset: ri * 8, val: 0);
+				if { obj > 1 } then {
+					drained: drained + 1;
+					local Int is h: obj - 16;
+					local Int is sf: Mem:atomicLoadI32(addr: h + 4);
+					if { (sf & 8) != 0 } then {
+						Mem:atomicSubI32(addr: h + 4, delta: 8);
+						sf: sf - 8;
+					}
+					local Int is rc: Mem:atomicLoadI32(addr: h);
+					local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
+					if { (sf & 5) == 0 && rc > 0 && df != 73083690742142 && :ctxMapFind(ctx: ctx, objAddr: obj) < 0 } then {
+						:ctxMapInsert(ctx: ctx, objAddr: obj, trialRc: rc, state: 1, snapRc: rc);
+						:ctxPushWork(ctx: ctx, objAddr: obj);
 					}
 				}
-				ri: ri + 1;
 			}
-			Mem:storeI64(ptr: st, byteOffset: 8, val: 0);
+			ri: ri + 1;
 		}
-		:unlockRoots(st: st);
+		Mem:storeI64(ptr: stripe, byteOffset: 8, val: 0);
+		if { drained > 0 } then {
+			Mem:atomicAddI64(addr: st + 8, delta: 0 - drained);
+		}
+	}
+
+	local Function is snapshotPossibleRoots(Int is st, Int is ctx){
+		local Int is stripes: Mem:atomicLoadI64(addr: st);
+		if { stripes == 0 } then { return; }
+		local Int is si: 0;
+		while { si < 16 } {
+			local Int is stripe: stripes + si * 32;
+			:lockRoots(st: stripe);
+			:snapshotStripeLocked(st: st, stripe: stripe, ctx: ctx);
+			:unlockRoots(st: stripe);
+			si: si + 1;
+		}
 	}
 
 	local Function is drainPruneWorklist(Int is st, Int is ctx){
@@ -796,6 +845,9 @@ Class is Arc{
 						local Int is dsf: Mem:atomicLoadI32(addr: dh + 4);
 						if { (dsf & 8) != 0 } then {
 							Mem:atomicSubI32(addr: dh + 4, delta: 8);
+						}
+						if { (dsf & 1) == 0 } then {
+							Mem:atomicAddI32(addr: dh + 4, delta: 1);
 						}
 						di: di + 1;
 					}

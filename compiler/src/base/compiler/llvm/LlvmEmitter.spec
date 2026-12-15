@@ -355,6 +355,7 @@ Class is LlvmEmitter{
 			recordCalls(scanFn: modLocal:functions:get(index: myFnsLocal:get(index: k)));
 		}
 		calledInShard:set(key: 'Arc_allocObj', value: true);
+		calledInShard:set(key: 'Arc_allocObjAcyclic', value: true);
 		calledInShard:set(key: 'Arc_retain', value: true);
 		calledInShard:set(key: 'Arc_release', value: true);
 		calledInShard:set(key: 'Pool_poolFrame', value: true);
@@ -410,6 +411,7 @@ Class is LlvmEmitter{
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
 			local IrModule is modLocal: modQ:pop(default: IrModule());
+			wEm:instEm:initAcyclicStructs(structs: modLocal:structs);
 			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
 			local Array of String is out: Array([myHdr]);
 			if { dbgFlag } then { out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n"); }
@@ -497,6 +499,7 @@ Class is LlvmEmitter{
 		local Int is nShards: if({ shards < nFn }, { shards }, { nFn });
 		local Boolean is dbgFlag: debugMode;
 		instEm:debugMode: dbgFlag;
+		instEm:initAcyclicStructs(structs: mod:structs);
 		local [Int] is weights: [];
 		local [String] is fnDecls: [];
 		local [String] is fnAvailExt: [];
@@ -635,6 +638,7 @@ Class is LlvmEmitter{
 	## declaring all other functions in [mod] as external.
 	Function of String is emitSelectedShard(IrModule is mod, Map of Boolean is fnNames){
 		instEm:debugMode: false;
+		instEm:initAcyclicStructs(structs: mod:structs);
 		local Map of Boolean is synthHelpers: Map();
 		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
 		local Array of String is out: Array([emitShardHeader(mod: mod, isPrimary: false)]);
@@ -654,6 +658,7 @@ Class is LlvmEmitter{
 
 	Function of String is emitModule(IrModule is mod){
 		instEm:debugMode: debugMode;
+		instEm:initAcyclicStructs(structs: mod:structs);
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
 		if { debugMode } then {
 			instEm:initDebugState(structs: mod:structs);
@@ -677,6 +682,7 @@ Class is LlvmEmitter{
 		return scope:spawnTyped(task: local Function of String(){
 			local LlvmInstEmitter is wInst: ();
 			local IrModule is modLocal: modQ:pop(default: IrModule());
+			wInst:initAcyclicStructs(structs: modLocal:structs);
 			local Array of String is chunk: Array();
 			range sIdx eIdx { (Int is k)
 				chunk:add(item: "{{wInst:emitFunction(fn: modLocal:functions:get(index: k))}}\n");

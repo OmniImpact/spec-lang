@@ -181,6 +181,38 @@ Class of SpecUnitTest is TestArcPrune{
 		Mem:prune();
 		Assert:areEqualInt(40, ctr:destroyed);
 	}
+
+	Function is testConcurrentCycleDropsDuringPruneNotLost(){
+		local |Int| is destroyed: 0;
+		ThreadScope:open(
+			onError: local Function of Boolean(SpecError is _e){ return false; },
+			body: { (ThreadScope is scope)
+				local [Task of Int] is workers: [];
+				repeat 4 {
+					local Task of Int is w: scope:spawn(task: local Function of Int(){
+						local PruneCounter is wCtr: ();
+						repeat 25 {
+							local CycleNode is a: (tag: 'a', counter: wCtr);
+							local CycleNode is b: (tag: 'b', counter: wCtr);
+							a:peer: b;
+							b:peer: a;
+						}
+						return 50;
+					});
+					workers:push(item: w);
+				}
+				repeat 30 {
+					destroyed:add(delta: Mem:prune());
+				}
+				each workers { (Task of Int is w)
+					w:await();
+				}
+			}
+		);
+		destroyed:add(delta: Mem:prune());
+		Assert:isTrue(destroyed:get() >= 200);
+		Assert:areEqualInt(0, Mem:prune());
+	}
 }
 
 Class is PruneCounter{

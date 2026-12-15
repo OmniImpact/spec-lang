@@ -12,6 +12,7 @@ Class is LlvmInstEmitter{
 	];
 
 	Boolean is debugMode: false;
+	Map of Boolean is acyclicStructs: Map();
 	[String] is dbgNodes: [];
 	Map of Int is dbgFileIds: Map();
 	Map of Int is dbgLocIds: Map();
@@ -484,6 +485,162 @@ Class is LlvmInstEmitter{
 		return parts:join(separator: ', ');
 	}
 
+	local Function of Boolean is hasCustomVisitOrAny(IrStruct is st){
+		local Boolean is found: false;
+		each st:vtableMethodNames { (String is mn)
+			if { mn == 'visitArc' } then { found: true; }
+		}
+		each st:metaMethodNames { (String is mn)
+			if { mn == 'visitArc' } then { found: true; }
+		}
+		local Int is fi: 2;
+		while { fi < st:fieldNames:length() && !found } {
+			if { st:fieldNames:get(index: fi):startsWith(prefix: '_arc_') } then { found: true; }
+			fi++;
+		}
+		return found;
+	}
+
+	local Function of Boolean is collectStructDeps(IrStruct is st, Map of String is nameByKey, Map of Boolean is customVisit, [String] is outDeps){
+		if { st:isAnonymous || st:name == 'SpecUnion' || customVisit:get(key: st:name, default: false) } then { return false; }
+		local Map[Int, String] is typeByIdx: Map();
+		local Int is mfCount: st:metaFieldIndices:length();
+		times mfCount { (Int is mfi)
+			if { mfi < st:metaFieldTypes:length() } then {
+				typeByIdx:set(key: st:metaFieldIndices:get(index: mfi), value: st:metaFieldTypes:get(index: mfi));
+			}
+		}
+		local Boolean is candidate: true;
+		local Int is arcFields: 0;
+		local Int is fi: 2;
+		while { fi < st:fieldIsArc:length() && candidate } {
+			if { st:fieldIsArc:get(index: fi) } then {
+				arcFields++;
+				local String is ft: typeByIdx:get(key: fi, default: '');
+				if { ft == 'String' || ft == 'Str' } then {
+					# Immutable strings cannot form reference cycles.
+				} else {
+					local String is depName: nameByKey:get(key: ft, default: '');
+					if { depName != '' } then {
+						outDeps:push(item: depName);
+					} else {
+						candidate: false;
+					}
+				}
+			}
+			fi++;
+		}
+		if { candidate && arcFields == 0 && st:visitFn != '' && st:visitFn != 'null' } then {
+			return false;
+		}
+		return candidate;
+	}
+
+	local Function of Boolean is typeTreeAcyclic(String is clsName, Map of Boolean is acyclic, Map[String, [String]] is children){
+		local [String] is stack: [clsName];
+		local Map of Boolean is visited: Map();
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			if { !visited:has(key: cur) } then {
+				visited:set(key: cur, value: true);
+				if { !acyclic:get(key: cur, default: false) } then { return false; }
+				local [String] is subs: children:get(key: cur, default: []);
+				each subs { (String is sub)
+					if { !visited:has(key: sub) } then {
+						stack:push(item: sub);
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	local Function is markCustomVisitDescendants([IrStruct] is structs, Map[String, [String]] is children, Map of Boolean is customVisit){
+		local [String] is stack: [];
+		each structs { (IrStruct is st)
+			if { hasCustomVisitOrAny(st: st) } then {
+				customVisit:set(key: st:name, value: true);
+				stack:push(item: st:name);
+			}
+		}
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			local [String] is subs: children:get(key: cur, default: []);
+			each subs { (String is sub)
+				if { !customVisit:get(key: sub, default: false) } then {
+					customVisit:set(key: sub, value: true);
+					stack:push(item: sub);
+				}
+			}
+		}
+	}
+
+	## Computes the set of provably acyclic structs in [structs] using a bottom-up
+	## fixed-point pass so self-referential, mutually recursive, container-bearing,
+	## closure-bearing, and polymorphic cyclic hierarchies stay conservatively cyclic.
+	Function is initAcyclicStructs([IrStruct] is structs){
+		acyclicStructs: Map();
+		local Map of String is nameByKey: Map();
+		local Map[String, [String]] is children: Map();
+		each structs { (IrStruct is st)
+			nameByKey:set(key: st:name, value: st:name);
+			if { st:qualifiedName != '' && st:qualifiedName != st:name } then {
+				if { nameByKey:has(key: st:qualifiedName) } then {
+					nameByKey:set(key: st:qualifiedName, value: '');
+				} else {
+					nameByKey:set(key: st:qualifiedName, value: st:name);
+				}
+			}
+			if { st:fullName != '' } then { nameByKey:set(key: st:fullName, value: st:name); }
+		}
+		each structs { (IrStruct is st)
+			each st:baseNames { (String is b)
+				local String is bName: nameByKey:get(key: b, default: '');
+				if { bName != '' } then {
+					local [String] is list: children:get(key: bName, default: []);
+					list:push(item: st:name);
+					children:set(key: bName, value: list);
+				}
+			}
+		}
+		local Map of Boolean is customVisit: Map();
+		markCustomVisitDescendants(structs: structs, children: children, customVisit: customVisit);
+		local [IrStruct] is pending: [];
+		local Map[String, [String]] is depsMap: Map();
+		each structs { (IrStruct is st)
+			local [String] is deps: [];
+			if { collectStructDeps(st: st, nameByKey: nameByKey, customVisit: customVisit, outDeps: deps) } then {
+				if { deps:length() == 0 } then {
+					acyclicStructs:set(key: st:name, value: true);
+				} else {
+					pending:push(item: st);
+					depsMap:set(key: st:name, value: deps);
+				}
+			}
+		}
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each pending { (IrStruct is st)
+				if { !acyclicStructs:get(key: st:name, default: false) } then {
+					local [String] is deps: depsMap:get(key: st:name, default: []);
+					local Boolean is allOk: true;
+					local Int is di: 0;
+					while { di < deps:length() && allOk } {
+						if { !typeTreeAcyclic(clsName: deps:get(index: di), acyclic: acyclicStructs, children: children) } then {
+							allOk: false;
+						}
+						di++;
+					}
+					if { allOk } then {
+						acyclicStructs:set(key: st:name, value: true);
+						changed: true;
+					}
+				}
+			}
+		}
+	}
+
 	local Function of String is emitAllocObjInst(String is dst, String is structName, String is destroyFn){
 		local LlvmStructLayout is hdr: LlvmStructLayout:objHeader();
 		local Int is tnIdx: hdr:fieldIndex(name: 'type_name');
@@ -492,10 +649,11 @@ Class is LlvmInstEmitter{
 		local String is szVal: "{{dst}}_sz";
 		local String is tnPtr: "{{dst}}_tnp";
 		local String is vtPtr: "{{dst}}_vtp";
+		local String is allocFn: if({ acyclicStructs:get(key: structName, default: false) }, { '@spec_rt_alloc_acyclic' }, { '@spec_rt_alloc' });
 		local Array of String is lines: Array([
 			"{{szPtr}} = getelementptr %struct.{{structName}}, ptr null, i32 1",
 			"  {{szVal}} = ptrtoint ptr {{szPtr}} to i64",
-			"  {{dst}} = call ptr @spec_rt_alloc(i64 {{szVal}}, ptr {{destroyFn}})",
+			"  {{dst}} = call ptr {{allocFn}}(i64 {{szVal}}, ptr {{destroyFn}})",
 			"  {{tnPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{tnIdx}}",
 			"  store ptr @.typename.{{structName}}, ptr {{tnPtr}}",
 			"  {{vtPtr}} = getelementptr inbounds %struct.{{structName}}, ptr {{dst}}, i32 0, i32 {{vtIdx}}",
