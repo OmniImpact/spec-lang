@@ -39,11 +39,14 @@ Class is SpecWidgetsStrings{
 	held String is BTN_ZOOM_OUT: '-';
 
 	held String is WIDGET_PROPERTIES_ITEM: 'Widget Properties';
+	held String is WIDGET_VARIABLES_ITEM: 'Widget Variables';
+	held String is VAR_NONE_OPTION: '(None)';
 	held String is WELCOME_SUBTITLE: 'Design custom desktop widgets with surfaces, gradients, lines, and controllable text.';
 	held String is RECENT_EMPTY: 'No recent widget files';
 
 	held String is ABOUT_TITLE: 'About Spectacular Widgets';
-	held String is ABOUT_BODY: "Spectacular Widgets (specwidgets)\n\nVisual widget designer built in Spec with CIMV, Suit, Stitch, Fabric, and borderless transparent Run windows.";
+	held String is ABOUT_BODY: "Spectacular Widgets (specwidgets)\n\n"
+		. "Visual widget designer built in Spec with CIMV, Suit, Stitch, Fabric, and borderless transparent Run windows.";
 	held String is DIALOG_OK: 'OK';
 
 	held String is MODE_EDITOR: 'editor';

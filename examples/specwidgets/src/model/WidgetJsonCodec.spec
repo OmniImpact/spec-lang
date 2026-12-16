@@ -36,6 +36,11 @@ Class is WidgetJsonCodec{
 			itemsArr:add(item: itemToMap(item: item));
 		});
 		root:set(key: 'items', value: itemsArr);
+		local Array of Any is varsArr: Array();
+		doc:variables:each(action: local Function(String is vk){
+			varsArr:add(item: vk);
+		});
+		root:set(key: 'variables', value: varsArr);
 		return root;
 	}
 
@@ -72,6 +77,12 @@ Class is WidgetJsonCodec{
 				doc:items:add(item: item);
 			});
 			doc:nextItemId: maxId;
+		}
+		if { root:has(key: 'variables') } then {
+			local Array of Any is varArr: root:get(key: 'variables', default: Array()) as Array;
+			varArr:each(action: local Function(Any is elem){
+				doc:addVariable(rawKey: elem as String);
+			});
 		}
 		return doc;
 	}
@@ -218,8 +229,10 @@ Class is WidgetJsonCodec{
 		m:set(key: 'controlKey', value: item:controlKey);
 		m:set(key: 'prefixText', value: item:prefixText);
 		m:set(key: 'prefixBold', value: JsonBool(value: item:prefixBold));
+		m:set(key: 'prefixVarKey', value: item:prefixVarKey);
 		m:set(key: 'suffixText', value: item:suffixText);
 		m:set(key: 'suffixBold', value: JsonBool(value: item:suffixBold));
+		m:set(key: 'suffixVarKey', value: item:suffixVarKey);
 		return m;
 	}
 
@@ -293,8 +306,10 @@ Class is WidgetJsonCodec{
 		item:controlKey: getString(obj: m, key: 'controlKey', default: 'label_1');
 		item:prefixText: getString(obj: m, key: 'prefixText');
 		item:prefixBold: getBool(obj: m, key: 'prefixBold', default: false);
+		item:prefixVarKey: getString(obj: m, key: 'prefixVarKey');
 		item:suffixText: getString(obj: m, key: 'suffixText');
 		item:suffixBold: getBool(obj: m, key: 'suffixBold', default: false);
+		item:suffixVarKey: getString(obj: m, key: 'suffixVarKey');
 		return item;
 	}
 

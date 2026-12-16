@@ -41,6 +41,9 @@ is SpecWidgetsCoordinator{
 	local String is activeFilePath: '';
 	local Int is selItemIdx: -1;
 	local Int is selPlacementIdx: 0;
+	local Boolean is varsPanelActive: false;
+	local Int is selVarIdx: -1;
+	local String is pendingVarKey: '';
 	local Array of Int is multiSelIndices: Array();
 	local Float is zoom: SpecWidgetsConsts:ZOOM_DEFAULT;
 	local CanvasHandleKind is activeHandle: CanvasHandleKind:NONE;
@@ -159,10 +162,18 @@ is SpecWidgetsCoordinator{
 		return Array([fileMenu, editMenu, helpMenu]);
 	}
 
+	local Function is resetVariableState(){
+		varsPanelActive: false;
+		selVarIdx: -1;
+		pendingVarKey: '';
+		insp:newVarKey:emit(value: '');
+	}
+
 	## Welcome & File actions.
 	replace Function is newWidget(){
 		doc: WidgetDoc();
 		activeFilePath: '';
+		resetVariableState();
 		setSingleSelection(itemIdx: -1, placementIdx: 0);
 		zoom: SpecWidgetsConsts:ZOOM_DEFAULT;
 		undoStack: Array();
@@ -191,6 +202,7 @@ is SpecWidgetsCoordinator{
 		if { path:length() == 0 } then { return; }
 		doc: fileStore:readDoc(path: path);
 		activeFilePath: path;
+		resetVariableState();
 		setSingleSelection(itemIdx: -1, placementIdx: 0);
 		undoStack: Array();
 		redoStack: Array();
@@ -338,10 +350,11 @@ is SpecWidgetsCoordinator{
 	replace Function of IntEmitter is selectedRowIndex(){ return selectedRowEm; }
 
 	replace Function is selectRow(Int is idx){
-		if { idx <= 0 } then {
+		if { idx <= 1 } then {
+			varsPanelActive: idx == 1;
 			setSingleSelection(itemIdx: -1, placementIdx: 0);
 		} else {
-			local Int is itemIdx: idx - 1;
+			local Int is itemIdx: idx - 2;
 			if { itemIdx < doc:items:length() } then {
 				setSingleSelection(itemIdx: itemIdx, placementIdx: 0);
 			}
@@ -351,7 +364,7 @@ is SpecWidgetsCoordinator{
 
 	replace Function is onItemRightClick(Int is idx, Int is x, Int is y){
 		selectRow(idx: idx);
-		if { idx <= 0 } then { return; }
+		if { idx < 2 } then { return; }
 		MenuContext:openShared(x: x, y: y, items: Array([
 			MenuEntry(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
 			MenuEntry(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
@@ -362,12 +375,12 @@ is SpecWidgetsCoordinator{
 	}
 
 	replace Function is reorderRow(Int is fromIdx, Int is toIdx){
-		if { fromIdx <= 0 || toIdx <= 0 || fromIdx == toIdx } then {
+		if { fromIdx < 2 || toIdx < 2 || fromIdx == toIdx } then {
 			rebuildItemLabels();
 			return;
 		}
-		local Int is fromItem: fromIdx - 1;
-		local Int is toItem: toIdx - 1;
+		local Int is fromItem: fromIdx - 2;
+		local Int is toItem: toIdx - 2;
 		if { fromItem >= doc:items:length() || toItem >= doc:items:length() } then {
 			rebuildItemLabels();
 			return;
@@ -643,6 +656,7 @@ is SpecWidgetsCoordinator{
 
 	## IInspectorCoordinator emitters.
 	replace Function of BoolEmitter is showWidgetProps(){ return insp:showWidgetProps; }
+	replace Function of BoolEmitter is showWidgetVars(){ return insp:showWidgetVars; }
 	replace Function of BoolEmitter is showItemProps(){ return insp:showItemProps; }
 	replace Function of BoolEmitter is showSurfaceProps(){ return insp:showSurfaceProps; }
 	replace Function of BoolEmitter is showGradientProps(){ return insp:showGradientProps; }
@@ -655,6 +669,11 @@ is SpecWidgetsCoordinator{
 	replace Function of FloatEmitter is docGridSizePt(){ return insp:docGridSizePt; }
 	replace Function of BoolEmitter is docSnapEnabled(){ return insp:docSnapEnabled; }
 	replace Function of BoolEmitter is docShowGrid(){ return insp:docShowGrid; }
+	replace Function of StringListEmitter is variableKeys(){ return insp:variableKeys; }
+	replace Function of IntEmitter is selectedVarRow(){ return insp:selectedVarRow; }
+	replace Function of TextEmitter is newVarKey(){ return insp:newVarKey; }
+	replace Function of StringListEmitter is varDropdownOptions(){ return insp:varDropdownOptions; }
+	replace Function of BoolEmitter is showVarDropdowns(){ return insp:showVarDropdowns; }
 	replace Function of TextEmitter is itemName(){ return insp:itemName; }
 	replace Function of TextEmitter is placementSummary(){ return insp:placementSummary; }
 	replace Function of FloatEmitter is placementX(){ return insp:placementX; }
@@ -696,8 +715,10 @@ is SpecWidgetsCoordinator{
 	replace Function of TextEmitter is textControlKey(){ return insp:textControlKey; }
 	replace Function of TextEmitter is textPrefix(){ return insp:textPrefix; }
 	replace Function of BoolEmitter is textPrefixBold(){ return insp:textPrefixBold; }
+	replace Function of IntEmitter is textPrefixVarIdx(){ return insp:textPrefixVarIdx; }
 	replace Function of TextEmitter is textSuffix(){ return insp:textSuffix; }
 	replace Function of BoolEmitter is textSuffixBold(){ return insp:textSuffixBold; }
+	replace Function of IntEmitter is textSuffixVarIdx(){ return insp:textSuffixVarIdx; }
 	replace Function of FloatEmitter is textOutlinePx(){ return insp:textOutlinePx; }
 	replace Function of IntEmitter is textOutlineColor(){ return insp:textOutlineColor; }
 	replace Function of FloatEmitter is textShadowX(){ return insp:textShadowX; }
@@ -1024,31 +1045,96 @@ is SpecWidgetsCoordinator{
 
 	replace Function is setTextControllable(Boolean is v){
 		if { !hasSelectedItem() } then { return; }
-		doc:items:get(index: selItemIdx):controllable: v;
+		pushUndoSnapshot();
+		local WidgetItem is item: doc:items:get(index: selItemIdx);
+		item:controllable: v;
+		if { v } then {
+			item:controlKey: doc:makeUniqueControlKey(base: item:controlKey, excludeIdx: selItemIdx);
+			insp:textControlKey:emit(value: item:controlKey);
+		}
 		insp:showControlKeyProp:emit(value: v);
+		notifyDocMutated();
+	}
+
+	replace Function is setNewVarKey(String is v){
+		pendingVarKey: v;
+		insp:newVarKey:emit(value: v);
+	}
+
+	replace Function is submitNewVarKey(String is v){
+		pendingVarKey: v;
+		addVariable();
+	}
+
+	replace Function is addVariable(){
+		if { doc:hasVariableKey(key: pendingVarKey:trim()) || doc:hasControlKey(key: pendingVarKey:trim()) || pendingVarKey:trim():length() == 0 } then {
+			return;
+		}
+		pushUndoSnapshot();
+		doc:addVariable(rawKey: pendingVarKey);
+		pendingVarKey: '';
+		insp:newVarKey:emit(value: '');
+		selVarIdx: doc:variables:length() - 1;
+		notifyDocMutated();
+	}
+
+	replace Function is selectVariableRow(Int is idx){
+		if { idx >= 0 && idx < doc:variables:length() } then {
+			selVarIdx: idx;
+		} else {
+			selVarIdx: -1;
+		}
+		insp:selectedVarRow:emit(value: selVarIdx);
+	}
+
+	replace Function is removeSelectedVariable(){
+		if { selVarIdx < 0 || selVarIdx >= doc:variables:length() } then { return; }
+		pushUndoSnapshot();
+		doc:removeVariableAt(idx: selVarIdx);
+		if { selVarIdx >= doc:variables:length() } then {
+			selVarIdx: doc:variables:length() - 1;
+		}
 		notifyDocMutated();
 	}
 
 	replace Function is setTextControlKey(String is v){
 		if { !hasSelectedItem() } then { return; }
-		doc:items:get(index: selItemIdx):controlKey: v;
+		local WidgetItem is item: doc:items:get(index: selItemIdx);
+		local String is k: v:trim();
+		if { k:length() == 0 || doc:hasVariableKey(key: k) || doc:hasControlKey(key: k, excludeIdx: selItemIdx) } then {
+			insp:textControlKey:emit(value: item:controlKey);
+			return;
+		}
+		pushUndoSnapshot();
+		item:controlKey: k;
 		notifyDocMutated();
 	}
 
 	replace Function is setTextPrefix(String is v){
 		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
 		doc:items:get(index: selItemIdx):prefixText: v;
 		notifyDocMutated();
 	}
 
 	replace Function is setTextPrefixBold(Boolean is v){
 		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
 		doc:items:get(index: selItemIdx):prefixBold: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextPrefixVarIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		local String is varKey: varKeyForDropdownIdx(idx: idx);
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):prefixVarKey: varKey;
 		notifyDocMutated();
 	}
 
 	replace Function is setTextSuffix(String is v){
 		if { !hasSelectedItem() } then { return; }
+		pushUndoSnapshot();
 		doc:items:get(index: selItemIdx):suffixText: v;
 		notifyDocMutated();
 	}
@@ -1057,6 +1143,14 @@ is SpecWidgetsCoordinator{
 		if { !hasSelectedItem() } then { return; }
 		pushUndoSnapshot();
 		doc:items:get(index: selItemIdx):suffixBold: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setTextSuffixVarIdx(Int is idx){
+		if { !hasSelectedItem() } then { return; }
+		local String is varKey: varKeyForDropdownIdx(idx: idx);
+		pushUndoSnapshot();
+		doc:items:get(index: selItemIdx):suffixVarKey: varKey;
 		notifyDocMutated();
 	}
 
@@ -1200,7 +1294,7 @@ is SpecWidgetsCoordinator{
 	}
 
 	local Function is rebuildItemLabels(){
-		local [String] is labels: [SpecWidgetsStrings:WIDGET_PROPERTIES_ITEM];
+		local [String] is labels: [SpecWidgetsStrings:WIDGET_PROPERTIES_ITEM, SpecWidgetsStrings:WIDGET_VARIABLES_ITEM];
 		doc:items:each(action: local Function(WidgetItem is item){
 			local Int is locs: item:placements:length();
 			local String is suffix: if({ locs > 1 }, { " (x{{locs}})" }, { '' });
@@ -1210,7 +1304,7 @@ is SpecWidgetsCoordinator{
 	}
 
 	local Function is refreshSelection(){
-		local Int is row: if({ selItemIdx < 0 }, { 0 }, { selItemIdx + 1 });
+		local Int is row: if({ selItemIdx < 0 }, { if({ varsPanelActive }, { 1 }, { 0 }) }, { selItemIdx + 2 });
 		selectedRowEm:emit(value: row);
 		syncInspectorFromState();
 		canvasRevEm:emit(value: canvasRevEm:current() + 1);
@@ -1230,8 +1324,22 @@ is SpecWidgetsCoordinator{
 		insp:docSnapEnabled:emit(value: doc:snapEnabled);
 		insp:docShowGrid:emit(value: doc:showGrid);
 
+		local [String] is varList: toStringList(arr: doc:variables);
+		insp:variableKeys:emit(value: varList);
+		if { selVarIdx >= doc:variables:length() } then {
+			selVarIdx: doc:variables:length() - 1;
+		}
+		insp:selectedVarRow:emit(value: selVarIdx);
+		local [String] is ddOpts: [SpecWidgetsStrings:VAR_NONE_OPTION];
+		doc:variables:each(action: local Function(String is vk){
+			ddOpts:push(item: vk);
+		});
+		insp:varDropdownOptions:emit(value: ddOpts);
+		insp:showVarDropdowns:emit(value: doc:variables:length() > 0);
+
 		if { !hasSelectedItem() } then {
-			insp:showWidgetProps:emit(value: true);
+			insp:showWidgetProps:emit(value: !varsPanelActive);
+			insp:showWidgetVars:emit(value: varsPanelActive);
 			insp:showItemProps:emit(value: false);
 			insp:showSurfaceProps:emit(value: false);
 			insp:showGradientProps:emit(value: false);
@@ -1242,6 +1350,7 @@ is SpecWidgetsCoordinator{
 		}
 		local WidgetItem is item: doc:items:get(index: selItemIdx);
 		insp:showWidgetProps:emit(value: false);
+		insp:showWidgetVars:emit(value: false);
 		insp:showItemProps:emit(value: true);
 		insp:itemName:emit(value: item:name);
 
@@ -1311,14 +1420,34 @@ is SpecWidgetsCoordinator{
 		insp:textControlKey:emit(value: item:controlKey);
 		insp:textPrefix:emit(value: item:prefixText);
 		insp:textPrefixBold:emit(value: item:prefixBold);
+		insp:textPrefixVarIdx:emit(value: dropdownIdxForVarKey(varKey: item:prefixVarKey));
 		insp:textSuffix:emit(value: item:suffixText);
 		insp:textSuffixBold:emit(value: item:suffixBold);
+		insp:textSuffixVarIdx:emit(value: dropdownIdxForVarKey(varKey: item:suffixVarKey));
 		insp:textOutlinePx:emit(value: item:textOutlinePt);
 		insp:textOutlineColor:emit(value: item:textOutlineColorArgb);
 		insp:textShadowX:emit(value: item:textShadowOffsetX);
 		insp:textShadowY:emit(value: item:textShadowOffsetY);
 		insp:textShadowBlur:emit(value: item:textShadowBlur);
 		insp:textShadowColor:emit(value: item:textShadowColorArgb);
+	}
+
+	local Function of String is varKeyForDropdownIdx(Int is idx){
+		local Int is varIdx: idx - 1;
+		if { varIdx >= 0 && varIdx < doc:variables:length() } then {
+			return doc:variables:get(index: varIdx);
+		}
+		return '';
+	}
+
+	local Function of Int is dropdownIdxForVarKey(String is varKey){
+		if { varKey:length() == 0 } then { return 0; }
+		local Int is i: 0;
+		while { i < doc:variables:length() } {
+			if { doc:variables:get(index: i) == varKey } then { return i + 1; }
+			i: i + 1;
+		}
+		return 0;
 	}
 
 	local Function of Int is strokeStyleToIdx(StrokeStyle is style){

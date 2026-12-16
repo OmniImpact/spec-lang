@@ -69,5 +69,13 @@ Class of IRunnerControllerCoordinator is RunnerControllerCoordinator{
 				}
 			}
 		});
+		doc:variables:each(action: local Function(String is vk){
+			if { !keys:contains(search: vk) } then {
+				keys:add(item: vk);
+				if { !values:has(key: vk) } then {
+					values:set(key: vk, value: '');
+				}
+			}
+		});
 	}
 }

@@ -156,6 +156,12 @@ Class is WidgetRenderer{
 				}, {
 					item:text
 				});
+				local String is resolvedPrefix: resolveAffix(
+					overrides: textOverrides, varKey: item:prefixVarKey, fallback: item:prefixText
+				);
+				local String is resolvedSuffix: resolveAffix(
+					overrides: textOverrides, varKey: item:suffixVarKey, fallback: item:suffixText
+				);
 				local Int is boxW: maxInt(a: 16, b: toPx(v: item:width, scale: scale));
 				local Int is boxH: maxInt(a: 16, b: toPx(v: item:height, scale: scale));
 				local Int is pxH: maxInt(a: 8, b: toPx(v: item:fontSize, scale: scale));
@@ -174,6 +180,8 @@ Class is WidgetRenderer{
 						ctx: ctx,
 						item: item,
 						resolvedText: resolvedText,
+						resolvedPrefix: resolvedPrefix,
+						resolvedSuffix: resolvedSuffix,
 						x: x,
 						y: y,
 						boxW: boxW,
@@ -229,10 +237,20 @@ Class is WidgetRenderer{
 		]
 	}
 
+	local Function of String is resolveAffix(Map of String is overrides, String is varKey, String is fallback){
+		if { varKey:length() > 0 && overrides:has(key: varKey) } then {
+			local String is val: overrides:get(key: varKey, default: '');
+			if { val:length() > 0 } then { return val; }
+		}
+		return fallback;
+	}
+
 	local Function is drawTextBox(
 		DrawContext is ctx,
 		WidgetItem is item,
 		String is resolvedText,
+		String is resolvedPrefix,
+		String is resolvedSuffix,
 		Int is x,
 		Int is y,
 		Int is boxW,
@@ -244,19 +262,29 @@ Class is WidgetRenderer{
 		Int is shBlur
 	){
 		local Int is lineH: maxInt(a: 12, b: ctx:measureTextHeight(pixelHeight: pxH, bold: item:bold));
-		local Boolean is hasPrefix: item:controllable && item:prefixText:length() > 0;
-		local Boolean is hasSuffix: item:controllable && item:suffixText:length() > 0;
+		local Boolean is hasPrefix: item:controllable && resolvedPrefix:length() > 0;
+		local Boolean is hasSuffix: item:controllable && resolvedSuffix:length() > 0;
+		local String is drawPrefix: if({ hasPrefix && resolvedText:length() > 0 && !resolvedPrefix:sEndsWith(suffix: ' ') }, {
+			"{{resolvedPrefix}} "
+		}, {
+			if({ hasPrefix }, { resolvedPrefix }, { '' })
+		});
+		local String is drawSuffix: if({ hasSuffix && (resolvedText:length() > 0 || hasPrefix) && !resolvedSuffix:sStartsWith(prefix: ' ') }, {
+			" {{resolvedSuffix}}"
+		}, {
+			if({ hasSuffix }, { resolvedSuffix }, { '' })
+		});
 		if { !item:textWrap || hasPrefix || hasSuffix } then {
-			local Int is preW: if({ hasPrefix }, { ctx:measureTextWidth(text: item:prefixText, pixelHeight: pxH, bold: item:prefixBold) }, { 0 });
+			local Int is preW: if({ hasPrefix }, { ctx:measureTextWidth(text: drawPrefix, pixelHeight: pxH, bold: item:prefixBold) }, { 0 });
 			local Int is bodyW: ctx:measureTextWidth(text: resolvedText, pixelHeight: pxH, bold: item:bold);
-			local Int is sufW: if({ hasSuffix }, { ctx:measureTextWidth(text: item:suffixText, pixelHeight: pxH, bold: item:suffixBold) }, { 0 });
+			local Int is sufW: if({ hasSuffix }, { ctx:measureTextWidth(text: drawSuffix, pixelHeight: pxH, bold: item:suffixBold) }, { 0 });
 			local Int is totalW: preW + bodyW + sufW;
 			if { !item:textWrap || totalW <= boxW } then {
 				local Int is curX: alignedX(x: x, boxW: boxW, lineW: totalW, hAlign: item:textHAlign);
 				local Int is curY: alignedY(y: y, boxH: boxH, totalH: lineH, vAlign: item:textVAlign);
 				if { hasPrefix } then {
 					drawStyledSpan(
-						ctx: ctx, x: curX, y: curY, text: item:prefixText, item: item,
+						ctx: ctx, x: curX, y: curY, text: drawPrefix, item: item,
 						pxH: pxH, bold: item:prefixBold, outPx: outPx, shX: shX, shY: shY, shBlur: shBlur
 					);
 					curX: curX + preW;
@@ -268,7 +296,7 @@ Class is WidgetRenderer{
 				curX: curX + bodyW;
 				if { hasSuffix } then {
 					drawStyledSpan(
-						ctx: ctx, x: curX, y: curY, text: item:suffixText, item: item,
+						ctx: ctx, x: curX, y: curY, text: drawSuffix, item: item,
 						pxH: pxH, bold: item:suffixBold, outPx: outPx, shX: shX, shY: shY, shBlur: shBlur
 					);
 				}
@@ -276,7 +304,7 @@ Class is WidgetRenderer{
 			}
 		}
 
-		local String is full: if({ item:controllable }, { "{{item:prefixText}}{{resolvedText}}{{item:suffixText}}" }, { resolvedText });
+		local String is full: if({ item:controllable }, { "{{drawPrefix}}{{resolvedText}}{{drawSuffix}}" }, { resolvedText });
 		local Array of String is lines: wrapLines(ctx: ctx, text: full, maxW: boxW, pxH: pxH, bold: item:bold);
 		local Int is totalH: lines:length() * lineH;
 		local Int is curY: alignedY(y: y, boxH: boxH, totalH: totalH, vAlign: item:textVAlign);

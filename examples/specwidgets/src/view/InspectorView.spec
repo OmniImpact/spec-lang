@@ -10,6 +10,7 @@ Class is InspectorView{
 		['base', 'signal', FloatEmitter],
 		['base', 'suit', 'layout', [Column, Grid, Node, Padding, Row]],
 		['base', 'stitch', [Button, Checkbox, ColorSwatchDropdown, Label, NumberInput, Panel, ScrollView, Section, SelectDropdown, Slider, TextInput]],
+		['base', 'wardrobe', ListView],
 		['specwidgets', 'util', SpecWidgetsConsts],
 		['specwidgets', 'coordinator', 'interfaces', IInspectorCoordinator]
 	];
@@ -28,6 +29,7 @@ Class is InspectorView{
 						gapPt: SpecWidgetsConsts:SECTION_GAP_PT,
 						children: Array([
 							buildWidgetPropsSection(coord: coord),
+							buildWidgetVarsSection(coord: coord),
 							buildItemCommonSection(coord: coord),
 							buildSurfaceSection(coord: coord),
 							buildLineSection(coord: coord),
@@ -65,6 +67,30 @@ Class is InspectorView{
 						Checkbox(label: '', checked: coord:docShowGrid(), onChange: coord:setDocShowGrid)
 					])
 				)
+			])
+		)
+	}
+
+	local Function of Node is buildWidgetVarsSection(IInspectorCoordinator is coord){
+		Section(
+			title: 'Widget Variables',
+			visible: coord:showWidgetVars(),
+			gapPt: SpecWidgetsConsts:ROW_GAP_PT,
+			children: Array([
+				TextInput(
+					text: coord:newVarKey(),
+					placeholder: 'Variable key...',
+					onChange: coord:setNewVarKey,
+					onSubmit: coord:submitNewVarKey
+				),
+				Button(label: 'Add Variable', expand: true, onClick: coord:addVariable),
+				ListView(
+					itemsEmitter: coord:variableKeys(),
+					minWidthPt: 180.0,
+					heightPt: 180.0,
+					onSelect: coord:selectVariableRow
+				),
+				Button(label: 'Remove Selected', expand: true, onClick: coord:removeSelectedVariable)
 			])
 		)
 	}
@@ -306,10 +332,26 @@ Class is InspectorView{
 								TextInput(text: coord:textControlKey(), minWidthPt: 92.0, onChange: coord:setTextControlKey),
 								Label(text: 'Prefix', muted: true),
 								TextInput(text: coord:textPrefix(), minWidthPt: 92.0, onChange: coord:setTextPrefix),
+								Label(text: 'Prefix Var', muted: true, visible: coord:showVarDropdowns()),
+								SelectDropdown(
+									optionsEmitter: coord:varDropdownOptions(),
+									selectedIndex: coord:textPrefixVarIdx(),
+									compact: true,
+									visible: coord:showVarDropdowns(),
+									onSelect: coord:setTextPrefixVarIdx
+								),
 								Label(text: 'Prefix Bold', muted: true),
 								Checkbox(label: '', checked: coord:textPrefixBold(), onChange: coord:setTextPrefixBold),
 								Label(text: 'Suffix', muted: true),
 								TextInput(text: coord:textSuffix(), minWidthPt: 92.0, onChange: coord:setTextSuffix),
+								Label(text: 'Suffix Var', muted: true, visible: coord:showVarDropdowns()),
+								SelectDropdown(
+									optionsEmitter: coord:varDropdownOptions(),
+									selectedIndex: coord:textSuffixVarIdx(),
+									compact: true,
+									visible: coord:showVarDropdowns(),
+									onSelect: coord:setTextSuffixVarIdx
+								),
 								Label(text: 'Suffix Bold', muted: true),
 								Checkbox(label: '', checked: coord:textSuffixBold(), onChange: coord:setTextSuffixBold)
 							])

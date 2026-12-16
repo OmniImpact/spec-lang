@@ -62,8 +62,10 @@ Class is WidgetItem{
 	String is controlKey: 'label_1';
 	String is prefixText: '';
 	Boolean is prefixBold: false;
+	String is prefixVarKey: '';
 	String is suffixText: '';
 	Boolean is suffixBold: false;
+	String is suffixVarKey: '';
 
 	## Returns a deep copy of this item with [newId] and cloned placements.
 	Function of WidgetItem is clone(Int is newId){
@@ -115,8 +117,10 @@ Class is WidgetItem{
 			controlKey: controlKey,
 			prefixText: prefixText,
 			prefixBold: prefixBold,
+			prefixVarKey: prefixVarKey,
 			suffixText: suffixText,
-			suffixBold: suffixBold
+			suffixBold: suffixBold,
+			suffixVarKey: suffixVarKey
 		);
 	}
 }

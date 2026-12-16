@@ -9,7 +9,7 @@ Class is SuitSecondaryWindow{
 		['base', 'sys', [as Time(), as Defer()]],
 		['base', 'fabric', DrawContext],
 		['base', 'fabric', 'svg', SvgAsset],
-		['base', 'suit', [InputEvent, SuitCanvas, SuitWindow, Theme]],
+		['base', 'suit', [FocusNav, InputEvent, KeyCode, KeyMod, MouseButton, SuitCanvas, SuitWindow, Theme]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Scale]]
 	];
 
@@ -101,7 +101,13 @@ Class is SuitSecondaryWindow{
 			Defer:push(action: { Node:popDispatchRoot(); });
 			while { ev != InputEvent:None } {
 				local Boolean is skipScrollInPinch: false;
+				local Boolean is overlayWasOpen: rootNode:hasOpenOverlay();
 				match ev when [
+					InputEvent:PointerButton: local Function(Int is button, Boolean is pressed, Int is x, Int is y){
+						if { !overlayWasOpen && pressed && (button == 1 || button == MouseButton:LEFT:value()) } then {
+							if { FocusNav:shared:syncClick(root: rootNode, x: x, y: y) } then { dirtyFlag: true; }
+						}
+					},
 					InputEvent:PointerPinch: local Function(Int is phase, Int is _s, Int is _dx, Int is _dy){
 						pinchGestureActive: phase != 2;
 					},
@@ -110,8 +116,22 @@ Class is SuitSecondaryWindow{
 					},
 					else: {}
 				]
+				local Boolean is inputConsumed: false;
 				if { !skipScrollInPinch } then {
-					if { rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev) } then { dirtyFlag: true; }
+					inputConsumed: rootNode:onOverlayEvent(ev: ev) || rootNode:onEvent(ev: ev);
+					if { inputConsumed } then { dirtyFlag: true; }
+				}
+				if { !inputConsumed } then {
+					match ev when [
+						InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
+							if { pressed && key == KeyCode:TAB } then {
+								if { FocusNav:shared:stepTab(root: rootNode, reverse: KeyMod:hasShift(mods: mods)) } then {
+									dirtyFlag: true;
+								}
+							}
+						},
+						else: {}
+					]
 				}
 				ev: win:pollEvent();
 			}

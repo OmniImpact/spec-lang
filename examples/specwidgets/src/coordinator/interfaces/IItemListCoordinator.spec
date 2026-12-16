@@ -9,19 +9,19 @@ Interface is IItemListCoordinator{
 		['base', 'signal', [IntEmitter, StringListEmitter]]
 	];
 
-	## Item labels starting with `Widget Properties` followed by each item.
+	## Item labels starting with `Widget Properties` and `Widget Variables` followed by each item.
 	Function of StringListEmitter is itemLabels();
 
-	## Selected row index (`0` = Widget Properties, `1..N` = items).
+	## Selected row index (`0` = Widget Properties, `1` = Widget Variables, `2..N+1` = items).
 	Function of IntEmitter is selectedRowIndex();
 
-	## Selects row [idx] (`0` = Widget Properties).
+	## Selects row [idx] (`0` = Widget Properties, `1` = Widget Variables).
 	Function is selectRow(Int is idx);
 
 	## Opens context menu for right-clicked row [idx] at ([x], [y]).
 	Function is onItemRightClick(Int is idx, Int is x, Int is y);
 
-	## Reorders item from [fromIdx] to [toIdx] (`0` = Widget Properties stays fixed).
+	## Reorders item from [fromIdx] to [toIdx] (`0` and `1` stay fixed).
 	Function is reorderRow(Int is fromIdx, Int is toIdx);
 
 	## Adds a new Surface item and selects it.

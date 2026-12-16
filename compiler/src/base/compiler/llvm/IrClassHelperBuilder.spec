@@ -512,7 +512,7 @@ Class is IrClassHelperBuilder{
 		local Int is pairCount: 0;
 		times allClasses:length() { (Int is ci)
 			local ClassInfo is cls: allClasses:get(index: ci);
-			if { b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 } then { return; }
+			if { b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 && !b:specBaseMap:has(key: cls:qualifiedName()) } then { return; }
 			local Array of String is ancs: Array();
 			collectAncestors(cls: cls, seen: Map(), out: ancs);
 			if { b:specBaseMap:has(key: cls:qualifiedName()) } then {

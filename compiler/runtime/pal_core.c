@@ -120,9 +120,18 @@ bool spec_rt_is_subclass_of(const char* actual, const char* target, const char* 
     if (!actual || !target) return false;
     if (actual == target || strcmp(actual, target) == 0) return true;
     if (strcmp(target, "Any") == 0 || strcmp(target, "Stringable") == 0) return true;
+    const char* gen_sep = strstr(actual, "__");
+    size_t gen_base_len = gen_sep ? (size_t)(gen_sep - actual) : 0;
+    if (gen_base_len > 0 && strlen(target) == gen_base_len && memcmp(actual, target, gen_base_len) == 0) {
+        return true;
+    }
     for (long long i = 0; i < pair_count; i++) {
         const char* a = pairs[i * 2];
-        if (a == actual || strcmp(a, actual) == 0) {
+        bool match_actual = (a == actual || strcmp(a, actual) == 0);
+        if (!match_actual && gen_base_len > 0 && strlen(a) == gen_base_len && memcmp(a, actual, gen_base_len) == 0) {
+            match_actual = true;
+        }
+        if (match_actual) {
             const char* t = pairs[i * 2 + 1];
             if (t == target || strcmp(t, target) == 0) return true;
         }

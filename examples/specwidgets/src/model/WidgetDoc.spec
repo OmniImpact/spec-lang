@@ -18,6 +18,7 @@ Class is WidgetDoc{
 	Boolean is snapEnabled: true;
 	Boolean is showGrid: true;
 	Array of WidgetItem is items: Array();
+	Array of String is variables: Array();
 	Int is nextItemId: 1;
 
 	## Allocates a unique item id and increments [nextItemId].
@@ -61,6 +62,7 @@ Class is WidgetDoc{
 	Function of Int is addText(){
 		local Int is id: allocateId();
 		local Array of ItemPlacement is locs: Array([ItemPlacement(x: 56.0, y: 68.0)]);
+		local String is initialKey: makeUniqueControlKey(base: "text_{{id}}", excludeIdx: -1);
 		local WidgetItem is item: (
 			id: id,
 			kind: WidgetItemKind:TEXT,
@@ -68,7 +70,7 @@ Class is WidgetDoc{
 			placements: locs,
 			width: 160.0,
 			height: 48.0,
-			controlKey: "text_{{id}}"
+			controlKey: initialKey
 		);
 		items:add(item: item);
 		return items:length() - 1;
@@ -84,6 +86,61 @@ Class is WidgetDoc{
 		local Float is offset: if({ snapEnabled && gridSizePt > 0 }, { gridSizePt as Float }, { 16.0 });
 		item:placements:add(item: ItemPlacement(x: baseX + offset, y: baseY + offset));
 		return item:placements:length() - 1;
+	}
+
+	## Returns `true` if [key] is already defined in [variables].
+	Function of Boolean is hasVariableKey(String is key){
+		return variables:contains(search: key);
+	}
+
+	## Returns `true` if [key] is already used as a controllable text `controlKey` (excluding [excludeIdx]).
+	Function of Boolean is hasControlKey(String is key, Int is excludeIdx: -1){
+		local Int is i: 0;
+		while { i < items:length() } {
+			local WidgetItem is item: items:get(index: i);
+			if { i != excludeIdx && item:kind == WidgetItemKind:TEXT && item:controllable && item:controlKey == key } then {
+				return true;
+			}
+			i: i + 1;
+		}
+		return false;
+	}
+
+	## Returns [base] or a suffixed variant that does not collide with [variables] or other controllable `controlKey`s.
+	Function of String is makeUniqueControlKey(String is base, Int is excludeIdx: -1){
+		if { !hasVariableKey(key: base) && !hasControlKey(key: base, excludeIdx: excludeIdx) } then {
+			return base;
+		}
+		local Int is n: 2;
+		while { true } {
+			local String is candidate: "{{base}}_{{n}}";
+			if { !hasVariableKey(key: candidate) && !hasControlKey(key: candidate, excludeIdx: excludeIdx) } then {
+				return candidate;
+			}
+			n: n + 1;
+		}
+		return base;
+	}
+
+	## Adds a unique non-empty variable key [rawKey] to [variables], returning `true` if added.
+	Function of Boolean is addVariable(String is rawKey){
+		local String is k: rawKey:trim();
+		if { k:length() == 0 || hasVariableKey(key: k) || hasControlKey(key: k) } then { return false; }
+		variables:add(item: k);
+		return true;
+	}
+
+	## Removes the variable at [idx] and clears any item prefix/suffix bindings referencing it.
+	Function of Boolean is removeVariableAt(Int is idx){
+		if { idx < 0 || idx >= variables:length() } then { return false; }
+		local String is removed: variables:removeAt(index: idx, default: '');
+		if { removed:length() > 0 } then {
+			items:each(action: local Function(WidgetItem is item){
+				if { item:prefixVarKey == removed } then { item:prefixVarKey: ''; }
+				if { item:suffixVarKey == removed } then { item:suffixVarKey: ''; }
+			});
+		}
+		return true;
 	}
 
 	## Removes the item at [itemIndex] if valid.

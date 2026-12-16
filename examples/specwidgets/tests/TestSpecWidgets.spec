@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestSpecWidgets{
 		['specunit', as Assert()],
 		['specwidgets', 'model', [SurfaceFillKind, WidgetDoc, WidgetItem, WidgetJsonCodec]],
 		['specwidgets', 'util', WidgetRenderer],
-		['specwidgets', 'coordinator', SpecWidgetsCoordinator]
+		['specwidgets', 'coordinator', [RunnerControllerCoordinator, SpecWidgetsCoordinator]]
 	];
 
 	replace [Str] is testGroup: ['examples', 'specwidgets'];
@@ -98,7 +98,7 @@ Class of SpecUnitTest is TestSpecWidgets{
 
 		coord:itemList():addSurface();
 		coord:itemList():addText();
-		coord:itemList():reorderRow(fromIdx: 1, toIdx: 2);
+		coord:itemList():reorderRow(fromIdx: 2, toIdx: 3);
 		Assert:areEqualString('Text 2', coord:canvas():currentDoc():items:get(index: 0):name);
 
 		local Float is startX: coord:canvas():currentDoc():items:get(index: 1):placements:get(index: 0):x;
@@ -106,7 +106,7 @@ Class of SpecUnitTest is TestSpecWidgets{
 		Assert:areClose(startX + 10.0, coord:canvas():currentDoc():items:get(index: 1):placements:get(index: 0):x, 0.1);
 
 		coord:itemList():addSurface();
-		Assert:areEqualInt(4, coord:itemList():itemLabels():current():length());
+		Assert:areEqualInt(5, coord:itemList():itemLabels():current():length());
 
 		coord:duplicateSelected();
 		Assert:areEqualInt(2, coord:canvas():currentDoc():items:get(index: 2):placements:length());
@@ -152,7 +152,12 @@ Class of SpecUnitTest is TestSpecWidgets{
 	}
 
 	Function is testLegacyJsonAndGradientVisibility(){
-		local String is oldJson: '{"widthPt":360,"heightPt":240,"gridSizePt":12,"snapEnabled":true,"showGrid":true,"nextItemId":3,"items":[{"id":1,"kind":"surface","name":"Surface 1","placements":[{"x":20,"y":20}],"width":140,"height":80,"cornerRadius":8,"fillKind":"solid","fillColorArgb":-13615272,"borderColorArgb":-9799528,"borderWidth":1},{"id":2,"kind":"text","name":"Text 2","placements":[{"x":56,"y":68}],"text":"Hello","fontSize":16,"textColorArgb":-1,"bold":false,"controllable":true,"controlKey":"text_2"}]}';
+		local String is oldJson: '{"widthPt":360,"heightPt":240,"gridSizePt":12,"snapEnabled":true,'
+			. '"showGrid":true,"nextItemId":3,"items":[{"id":1,"kind":"surface","name":"Surface 1",'
+			. '"placements":[{"x":20,"y":20}],"width":140,"height":80,"cornerRadius":8,"fillKind":"solid",'
+			. '"fillColorArgb":-13615272,"borderColorArgb":-9799528,"borderWidth":1},'
+			. '{"id":2,"kind":"text","name":"Text 2","placements":[{"x":56,"y":68}],"text":"Hello",'
+			. '"fontSize":16,"textColorArgb":-1,"bold":false,"controllable":true,"controlKey":"text_2"}]}';
 		local WidgetDoc is decoded: WidgetJsonCodec():decodeDoc(jsonText: oldJson);
 		Assert:areEqualInt(360, decoded:widthPt);
 		Assert:areEqualInt(2, decoded:items:length());
@@ -281,6 +286,98 @@ Class of SpecUnitTest is TestSpecWidgets{
 			selectedPlacementIdx: 0
 		);
 		Assert:areEqualInt(4294967295, cv:getPixel(x: 130, y: 175));
+	}
+
+	Function is testWidgetVariablesLifecycleAndControllerKeys(){
+		local MockWidgetStore is store: ();
+		local MockRunnerHost is runner: ();
+		local SpecWidgetsCoordinator is coord: (fileStore: store, recentStore: store, runnerHost: runner);
+		coord:welcome():newWidget();
+
+		# Selecting row 1 opens Widget Variables in the inspector.
+		coord:itemList():selectRow(idx: 1);
+		Assert:isFalse(coord:inspector():showWidgetProps():current());
+		Assert:isTrue(coord:inspector():showWidgetVars():current());
+
+		# Add unique variable keys via both button & Enter submit; duplicates & blanks are ignored.
+		coord:inspector():setNewVarKey(v: 'unit');
+		coord:inspector():addVariable();
+		coord:inspector():setNewVarKey(v: 'unit');
+		coord:inspector():addVariable();
+		coord:inspector():setNewVarKey(v: '  ');
+		coord:inspector():addVariable();
+		coord:inspector():submitNewVarKey(v: 'currency');
+		Assert:areEqualInt(2, coord:canvas():currentDoc():variables:length());
+		Assert:isTrue(coord:inspector():showVarDropdowns():current());
+		Assert:areEqualInt(3, coord:inspector():varDropdownOptions():current():length());
+
+		# Bind controllable Text item prefix/suffix to variables; controlKey cannot collide with variables.
+		coord:itemList():addText();
+		coord:inspector():setTextControllable(v: true);
+		coord:inspector():setTextControlKey(v: 'currency');
+		Assert:areEqualString('text_1', coord:canvas():currentDoc():items:get(index: 0):controlKey);
+		Assert:areEqualString('text_1', coord:inspector():textControlKey():current());
+		coord:inspector():setTextPrefix(v: '$');
+		coord:inspector():setTextPrefixVarIdx(idx: 2);
+		coord:inspector():setTextSuffixVarIdx(idx: 1);
+		local WidgetItem is txt: coord:canvas():currentDoc():items:get(index: 0);
+		Assert:areEqualString('currency', txt:prefixVarKey);
+		Assert:areEqualString('unit', txt:suffixVarKey);
+
+		# JSON round-trip preserves variables and item var keys.
+		local String is encoded: WidgetJsonCodec():encodeDoc(doc: coord:canvas():currentDoc());
+		local WidgetDoc is decoded: WidgetJsonCodec():decodeDoc(jsonText: encoded);
+		Assert:areEqualInt(2, decoded:variables:length());
+		Assert:areEqualString('currency', decoded:items:get(index: 0):prefixVarKey);
+		Assert:areEqualString('unit', decoded:items:get(index: 0):suffixVarKey);
+
+		# Controller presents both controllable text keys and widget variable keys.
+		local RunnerControllerCoordinator is ctrl: (doc: decoded);
+		Assert:isTrue(ctrl:controlKeys():contains(search: 'text_1'));
+		Assert:isTrue(ctrl:controlKeys():contains(search: 'currency'));
+		Assert:isTrue(ctrl:controlKeys():contains(search: 'unit'));
+
+		# Renderer uses variable override when non-empty and falls back to default prefixText when cleared.
+		local PixelCanvas is cv: (width: 240, height: 120);
+		local DrawContext is ctx: (canvas: cv);
+		local WidgetRenderer is renderer: ();
+		local Map of String is ov: Map();
+		ov['currency']: '';
+		renderer:render(
+			ctx: ctx,
+			doc: decoded,
+			originX: 0.0,
+			originY: 0.0,
+			scale: 1.0,
+			textOverrides: ov,
+			showGuides: false,
+			selectedItemIdx: -1,
+			selectedPlacementIdx: 0
+		);
+		ov['currency']: 'EUR ';
+		renderer:render(
+			ctx: ctx,
+			doc: decoded,
+			originX: 0.0,
+			originY: 0.0,
+			scale: 1.0,
+			textOverrides: ov,
+			showGuides: false,
+			selectedItemIdx: -1,
+			selectedPlacementIdx: 0
+		);
+		ov['currency']: '';
+
+		# Removing a variable immediately clears Prefix/Suffix var bindings; undo restores both.
+		coord:itemList():selectRow(idx: 1);
+		coord:inspector():selectVariableRow(idx: 1);
+		coord:inspector():removeSelectedVariable();
+		Assert:areEqualInt(1, coord:canvas():currentDoc():variables:length());
+		Assert:areEqualString('', coord:canvas():currentDoc():items:get(index: 0):prefixVarKey);
+		Assert:areEqualString('unit', coord:canvas():currentDoc():items:get(index: 0):suffixVarKey);
+		coord:undo();
+		Assert:areEqualInt(2, coord:canvas():currentDoc():variables:length());
+		Assert:areEqualString('currency', coord:canvas():currentDoc():items:get(index: 0):prefixVarKey);
 	}
 }
 

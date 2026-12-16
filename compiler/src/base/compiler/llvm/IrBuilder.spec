@@ -94,6 +94,7 @@ Class is IrBuilder{
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	[Int] is tierVtableLimits: [];
+	local String is libOverrideVtableSig: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -988,6 +989,71 @@ Class is IrBuilder{
 		}
 	}
 
+	local Function is collectDeclaredOverridableVkeys(ClassInfo is vc, Map of Boolean is out){
+		local Map of Int is vmCounts: Map();
+		times vc:members:length() { (Int is vmi)
+			local Member is vm: vc:members:get(index: vmi);
+			if { vm:kind == MemberKind:METHOD } then {
+				local Int is vOv: vmCounts:get(key: vm:name, default: 0);
+				vmCounts:set(key: vm:name, value: vOv + 1);
+				if { vm:name != 'init' && vm:name != 'destroy' && !vm:hasModifier(kw: Keyword:HELD) && !vm:hasModifier(kw: Keyword:LOCAL) } then {
+					local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
+					out:set(key: vk, value: true);
+				}
+			}
+		}
+	}
+
+	local Function is registerAppLibOverrideVkeys([ClassInfo] is allClasses, Map of Boolean is libDeclared){
+		local Map of Boolean is seenExtra: Map();
+		local [String] is extras: [];
+		each allClasses { (ClassInfo is vc)
+			local Map of Int is vmCounts: Map();
+			times vc:members:length() { (Int is vmi)
+				local Member is vm: vc:members:get(index: vmi);
+				if { vm:kind == MemberKind:METHOD } then {
+					local Int is vOv: vmCounts:get(key: vm:name, default: 0);
+					vmCounts:set(key: vm:name, value: vOv + 1);
+					local Boolean is isOv: vm:name != 'init' && vm:name != 'destroy'
+						&& !vm:hasModifier(kw: Keyword:HELD)
+						&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
+					if { isOv } then {
+						local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
+						if { libDeclared:has(key: vk) && !globalVtableMap:has(key: vk) && !seenExtra:has(key: vk) } then {
+							seenExtra:set(key: vk, value: true);
+							extras:push(item: vk);
+						}
+					}
+				}
+			}
+		}
+		local Int is en: extras:length();
+		local Int is ei: 1;
+		while { ei < en } {
+			local String is keyStr: extras:get(index: ei);
+			local Int is ej: ei - 1;
+			local Boolean is moving: true;
+			while { ej >= 0 && moving } {
+				local String is prevStr: extras:get(index: ej);
+				if { prevStr > keyStr } then {
+					extras:set(index: ej + 1, item: prevStr);
+					ej--;
+				} else {
+					moving: false;
+				}
+			}
+			extras:set(index: ej + 1, item: keyStr);
+			ei++;
+		}
+		local String is sig: '';
+		each extras { (String is xk)
+			globalVtableMap:set(key: xk, value: globalVtableNames:length());
+			globalVtableNames:add(item: xk);
+			sig: if({ sig == '' }, { xk }, { "{{sig}},{{xk}}" });
+		}
+		libOverrideVtableSig: sig;
+	}
+
 	local Function of Int is vtableTierForRawClass(ClassInfo is cls){
 		if { cls:sourceFile == '' || cls:name:contains(needle: '__') } then { return -1; }
 		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
@@ -1067,6 +1133,7 @@ Class is IrBuilder{
 		globalVtableMap:set(key: 'SpecErrorHandler', value: 1);
 
 		tierVtableLimits: [];
+		libOverrideVtableSig: '';
 		times libTierNames:length() { (Int is _ti)
 			tierVtableLimits:push(item: 2);
 		}
@@ -1096,12 +1163,18 @@ Class is IrBuilder{
 				rawSorted:set(index: rj + 1, item: curR);
 				ri++;
 			}
+			local Map of Boolean is libDeclaredVkeys: Map();
 			each rawSorted { (ClassInfo is rvc)
 				registerVtableCandidatesForClass(vc: rvc);
+				collectDeclaredOverridableVkeys(vc: rvc, out: libDeclaredVkeys);
 				local Int is rvcTier: vtableTierForRawClass(cls: rvc);
 				range rvcTier tierVtableLimits:length() { (Int is uti)
 					tierVtableLimits:set(index: uti, item: globalVtableNames:length());
 				}
+			}
+			registerAppLibOverrideVkeys(allClasses: allClasses, libDeclared: libDeclaredVkeys);
+			range 0 tierVtableLimits:length() { (Int is uti2)
+				tierVtableLimits:set(index: uti2, item: globalVtableNames:length());
 			}
 		}
 		ci: 0;
@@ -1539,7 +1612,7 @@ Class is IrBuilder{
 				local String is tierKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: tierName, sourcePaths: tierPaths,
-					layoutHash: "{{prevTierKey}}|{{mod:stringLiterals:length()}}|{{anonCounter}}|{{vLim}}"
+					layoutHash: "{{prevTierKey}}|{{mod:stringLiterals:length()}}|{{anonCounter}}|{{vLim}}|{{libOverrideVtableSig}}"
 				);
 				prevTierKey: tierKey;
 				local Boolean is hit: tryLoadLibTierCache(

@@ -6,10 +6,11 @@ Class is InspectorEmitters{
 	replace [String] is namespace: ['specwidgets', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	BoolEmitter is showWidgetProps: (initial: true);
+	BoolEmitter is showWidgetVars: (initial: false);
 	BoolEmitter is showItemProps: (initial: false);
 	BoolEmitter is showSurfaceProps: (initial: false);
 	BoolEmitter is showGradientProps: (initial: false);
@@ -23,6 +24,12 @@ Class is InspectorEmitters{
 	FloatEmitter is docGridSizePt: (initial: 10.0);
 	BoolEmitter is docSnapEnabled: (initial: true);
 	BoolEmitter is docShowGrid: (initial: true);
+
+	StringListEmitter is variableKeys: ();
+	IntEmitter is selectedVarRow: (initial: -1);
+	TextEmitter is newVarKey: (initial: '');
+	StringListEmitter is varDropdownOptions: (initial: ['(None)']);
+	BoolEmitter is showVarDropdowns: (initial: false);
 
 	TextEmitter is itemName: (initial: '');
 	TextEmitter is placementSummary: (initial: '1 / 1');
@@ -68,8 +75,10 @@ Class is InspectorEmitters{
 	TextEmitter is textControlKey: (initial: 'label_1');
 	TextEmitter is textPrefix: (initial: '');
 	BoolEmitter is textPrefixBold: (initial: false);
+	IntEmitter is textPrefixVarIdx: (initial: 0);
 	TextEmitter is textSuffix: (initial: '');
 	BoolEmitter is textSuffixBold: (initial: false);
+	IntEmitter is textSuffixVarIdx: (initial: 0);
 	FloatEmitter is textOutlinePx: (initial: 0.0);
 	IntEmitter is textOutlineColor: (initial: -16777216);
 	FloatEmitter is textShadowX: (initial: 0.0);

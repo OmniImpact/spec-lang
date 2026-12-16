@@ -7,11 +7,12 @@ Interface is IInspectorCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	## Visibility flags for inspector sections.
 	Function of BoolEmitter is showWidgetProps();
+	Function of BoolEmitter is showWidgetVars();
 	Function of BoolEmitter is showItemProps();
 	Function of BoolEmitter is showSurfaceProps();
 	Function of BoolEmitter is showGradientProps();
@@ -33,6 +34,19 @@ Interface is IInspectorCoordinator{
 	Function is setDocGridSize(Float is v);
 	Function is setDocSnap(Boolean is v);
 	Function is setDocShowGrid(Boolean is v);
+
+	## Widget Variables emitters & mutators.
+	Function of StringListEmitter is variableKeys();
+	Function of IntEmitter is selectedVarRow();
+	Function of TextEmitter is newVarKey();
+	Function of StringListEmitter is varDropdownOptions();
+	Function of BoolEmitter is showVarDropdowns();
+
+	Function is setNewVarKey(String is v);
+	Function is submitNewVarKey(String is v);
+	Function is addVariable();
+	Function is selectVariableRow(Int is idx);
+	Function is removeSelectedVariable();
 
 	## Common item & placement emitters & mutators.
 	Function of TextEmitter is itemName();
@@ -113,8 +127,10 @@ Interface is IInspectorCoordinator{
 	Function of TextEmitter is textControlKey();
 	Function of TextEmitter is textPrefix();
 	Function of BoolEmitter is textPrefixBold();
+	Function of IntEmitter is textPrefixVarIdx();
 	Function of TextEmitter is textSuffix();
 	Function of BoolEmitter is textSuffixBold();
+	Function of IntEmitter is textSuffixVarIdx();
 	Function of FloatEmitter is textOutlinePx();
 	Function of IntEmitter is textOutlineColor();
 	Function of FloatEmitter is textShadowX();
@@ -135,8 +151,10 @@ Interface is IInspectorCoordinator{
 	Function is setTextControlKey(String is v);
 	Function is setTextPrefix(String is v);
 	Function is setTextPrefixBold(Boolean is v);
+	Function is setTextPrefixVarIdx(Int is idx);
 	Function is setTextSuffix(String is v);
 	Function is setTextSuffixBold(Boolean is v);
+	Function is setTextSuffixVarIdx(Int is idx);
 	Function is setTextOutlinePx(Float is v);
 	Function is setTextOutlineColor(Color is c);
 	Function is setTextShadowX(Float is v);
