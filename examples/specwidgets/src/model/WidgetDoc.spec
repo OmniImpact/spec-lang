@@ -15,6 +15,7 @@ Class is WidgetDoc{
 	Int is widthPt: 400;
 	Int is heightPt: 300;
 	Int is gridSizePt: 10;
+	Int is gridOpacity: 64;
 	Boolean is snapEnabled: true;
 	Boolean is showGrid: true;
 	Array of WidgetItem is items: Array();
@@ -45,7 +46,9 @@ Class is WidgetDoc{
 	## Appends a new default Line item and returns its index in [items].
 	Function of Int is addLine(){
 		local Int is id: allocateId();
-		local Array of ItemPlacement is locs: Array([ItemPlacement(x: 40.0, y: 150.0)]);
+		local Array of ItemPlacement is locs: Array([
+			ItemPlacement(x: 40.0, y: 150.0, hasEnd: true, endX: 160.0, endY: 150.0)
+		]);
 		local WidgetItem is item: (
 			id: id,
 			kind: WidgetItemKind:LINE,
@@ -81,10 +84,16 @@ Class is WidgetDoc{
 		if { itemIndex < 0 || itemIndex >= items:length() } then { return -1; }
 		local WidgetItem is item: items:get(index: itemIndex);
 		local Int is pCount: item:placements:length();
-		local Float is baseX: if({ pCount > 0 }, { item:placements:get(index: pCount - 1):x }, { 20.0 });
-		local Float is baseY: if({ pCount > 0 }, { item:placements:get(index: pCount - 1):y }, { 20.0 });
+		local ItemPlacement is prevP: if({ pCount > 0 }, { item:placements:get(index: pCount - 1) }, { ItemPlacement(x: 20.0, y: 20.0) });
+		local Float is baseX: prevP:x;
+		local Float is baseY: prevP:y;
 		local Float is offset: if({ snapEnabled && gridSizePt > 0 }, { gridSizePt as Float }, { 16.0 });
-		item:placements:add(item: ItemPlacement(x: baseX + offset, y: baseY + offset));
+		local Boolean is hasLineEnd: item:kind == WidgetItemKind:LINE;
+		local Float is nextEndX: if({ hasLineEnd }, { item:lineEndXFor(p: prevP) + offset }, { 160.0 });
+		local Float is nextEndY: if({ hasLineEnd }, { item:lineEndYFor(p: prevP) + offset }, { 150.0 });
+		item:placements:add(item: ItemPlacement(
+			x: baseX + offset, y: baseY + offset, hasEnd: hasLineEnd, endX: nextEndX, endY: nextEndY
+		));
 		return item:placements:length() - 1;
 	}
 
@@ -179,6 +188,14 @@ Class is WidgetDoc{
 		match item:kind when [
 			[WidgetItemKind:SURFACE, WidgetItemKind:TEXT]: {
 				if { nearPt(ax: p:x, ay: p:y, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:SURF_NW; }
+				if { item:kind == WidgetItemKind:SURFACE } then {
+					local Float is rOff: item:cornerRadius;
+					local Float is maxOff: item:height * 0.5;
+					if { rOff > maxOff } then { rOff: maxOff; }
+					if { nearPt(ax: p:x + item:width, ay: p:y + rOff, bx: wx, by: wy, tol: tolPt) } then {
+						return CanvasHandleKind:SURF_RADIUS;
+					}
+				}
 				if { nearPt(ax: p:x + item:width, ay: p:y, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:SURF_NE; }
 				if { nearPt(ax: p:x + item:width, ay: p:y + item:height, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:SURF_SE; }
 				if { nearPt(ax: p:x, ay: p:y + item:height, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:SURF_SW; }
@@ -186,7 +203,7 @@ Class is WidgetDoc{
 			},
 			WidgetItemKind:LINE: {
 				if { nearPt(ax: p:x, ay: p:y, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:LINE_START; }
-				if { nearPt(ax: item:endX, ay: item:endY, bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:LINE_END; }
+				if { nearPt(ax: item:lineEndXFor(p: p), ay: item:lineEndYFor(p: p), bx: wx, by: wy, tol: tolPt) } then { return CanvasHandleKind:LINE_END; }
 				return CanvasHandleKind:NONE;
 			}
 		]
@@ -222,7 +239,7 @@ Class is WidgetDoc{
 				return wx >= p:x && wx <= p:x + item:width && wy >= p:y && wy <= p:y + item:height;
 			},
 			WidgetItemKind:LINE: {
-				return pointToSegmentDistSq(px: wx, py: wy, ax: p:x, ay: p:y, bx: item:endX, by: item:endY) <= 64.0;
+				return pointToSegmentDistSq(px: wx, py: wy, ax: p:x, ay: p:y, bx: item:lineEndXFor(p: p), by: item:lineEndYFor(p: p)) <= 64.0;
 			}
 		]
 	}

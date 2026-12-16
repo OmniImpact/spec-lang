@@ -24,6 +24,8 @@ Class is InspectorEmitters{
 	FloatEmitter is docGridSizePt: (initial: 10.0);
 	BoolEmitter is docSnapEnabled: (initial: true);
 	BoolEmitter is docShowGrid: (initial: true);
+	FloatEmitter is docGridOpacity: (initial: 64.0);
+	TextEmitter is docGridOpacityText: (initial: '25%');
 
 	StringListEmitter is variableKeys: ();
 	IntEmitter is selectedVarRow: (initial: -1);

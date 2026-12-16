@@ -64,7 +64,16 @@ Class is InspectorView{
 						Label(text: 'Snap to Grid', muted: true),
 						Checkbox(label: '', checked: coord:docSnapEnabled(), onChange: coord:setDocSnap),
 						Label(text: 'Show Grid', muted: true),
-						Checkbox(label: '', checked: coord:docShowGrid(), onChange: coord:setDocShowGrid)
+						Checkbox(label: '', checked: coord:docShowGrid(), onChange: coord:setDocShowGrid),
+						Label(text: 'Grid Opacity', muted: true),
+						Row(
+							gapPt: 6.0,
+							flexFlags: Array([true, false]),
+							children: Array([
+								Slider(minVal: 5.0, maxVal: 213.0, step: 1.0, value: coord:docGridOpacity(), onChange: coord:setDocGridOpacity),
+								Label(text: coord:docGridOpacityText(), muted: true)
+							])
+						)
 					])
 				)
 			])

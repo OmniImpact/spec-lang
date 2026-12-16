@@ -40,6 +40,40 @@ Class is WidgetRenderer{
 			}
 		}
 
+		renderItemsOnly(ctx: ctx, doc: doc, originX: originX, originY: originY, scale: scale, textOverrides: textOverrides);
+
+		if { showGuides } then {
+			ctx:strokeRect(x: ox, y: oy, w: docW, h: docH, color: SpecWidgetsConsts:COLOR_WIDGET_FRAME, thickness: 1);
+			local Int is idx: 0;
+			while { idx < doc:items:length() } {
+				local WidgetItem is item: doc:items:get(index: idx);
+				local Int is pi: 0;
+				while { pi < item:placements:length() } {
+					local Boolean is isMultiSel: pi == 0 && containsInt(arr: selectedItemIndices, target: idx);
+					local Boolean is isSel: (idx == selectedItemIdx && pi == selectedPlacementIdx) || isMultiSel;
+					if { isSel } then {
+						drawSelectionAt(ctx: ctx, item: item, p: item:placements:get(index: pi), ox: ox, oy: oy, scale: scale);
+					}
+					pi: pi + 1;
+				}
+				idx: idx + 1;
+			}
+		}
+	}
+
+	## Paints only [doc]'s widget items (clipped to [doc] bounds) for use inside a `CanvasLayer`.
+	Function is renderItemsOnly(
+		DrawContext is ctx,
+		WidgetDoc is doc,
+		Float is originX,
+		Float is originY,
+		Float is scale,
+		Map of String is textOverrides
+	){
+		local Int is docW: toPx(v: doc:widthPt as Float, scale: scale);
+		local Int is docH: toPx(v: doc:heightPt as Float, scale: scale);
+		local Int is ox: toPx(v: originX, scale: 1.0);
+		local Int is oy: toPx(v: originY, scale: 1.0);
 		ctx:setClip(x: ox, y: oy, w: docW, h: docH);
 		local Int is idx: 0;
 		while { idx < doc:items:length() } {
@@ -63,24 +97,6 @@ Class is WidgetRenderer{
 			idx: idx + 1;
 		}
 		ctx:clearClip();
-
-		if { showGuides } then {
-			ctx:strokeRect(x: ox, y: oy, w: docW, h: docH, color: SpecWidgetsConsts:COLOR_WIDGET_FRAME, thickness: 1);
-			idx: 0;
-			while { idx < doc:items:length() } {
-				local WidgetItem is item: doc:items:get(index: idx);
-				local Int is pi: 0;
-				while { pi < item:placements:length() } {
-					local Boolean is isMultiSel: pi == 0 && containsInt(arr: selectedItemIndices, target: idx);
-					local Boolean is isSel: (idx == selectedItemIdx && pi == selectedPlacementIdx) || isMultiSel;
-					if { isSel } then {
-						drawSelectionAt(ctx: ctx, item: item, p: item:placements:get(index: pi), ox: ox, oy: oy, scale: scale);
-					}
-					pi: pi + 1;
-				}
-				idx: idx + 1;
-			}
-		}
 	}
 
 	local Function is drawGrid(DrawContext is ctx, WidgetDoc is doc, Int is ox, Int is oy, Int is docW, Int is docH, Float is scale){
@@ -137,8 +153,8 @@ Class is WidgetRenderer{
 				);
 			},
 			WidgetItemKind:LINE: {
-				local Int is x1: ox + toPx(v: item:endX, scale: scale);
-				local Int is y1: oy + toPx(v: item:endY, scale: scale);
+				local Int is x1: ox + toPx(v: item:lineEndXFor(p: p), scale: scale);
+				local Int is y1: oy + toPx(v: item:lineEndYFor(p: p), scale: scale);
 				drawStyledLine(
 					ctx: ctx,
 					x0: x,
@@ -220,8 +236,8 @@ Class is WidgetRenderer{
 				drawHandle(ctx: ctx, hx: x, hy: y + h);
 			},
 			WidgetItemKind:LINE: {
-				local Int is x1: ox + toPx(v: item:endX, scale: scale);
-				local Int is y1: oy + toPx(v: item:endY, scale: scale);
+				local Int is x1: ox + toPx(v: item:lineEndXFor(p: p), scale: scale);
+				local Int is y1: oy + toPx(v: item:lineEndYFor(p: p), scale: scale);
 				drawHandle(ctx: ctx, hx: x, hy: y);
 				drawHandle(ctx: ctx, hx: x1, hy: y1);
 			},

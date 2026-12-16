@@ -64,11 +64,11 @@ Class is CanvasOverlayPrimitives{
 		return [lightArgb, darkArgb, surfArgb];
 	}
 
-	## Computes total embossed line thickness in pixels (`1.0 pt` at [scale], minimum `2 px`).
+	## Computes total embossed line thickness in pixels (`1.4 pt` at [scale], minimum `3 px`).
 	held Function of Int is embossedLinePx(Float is scale: 1.0){
 		local Float is s: if({ scale > 0.25 }, { scale }, { 1.0 });
-		local Int is total: (1.0 * s + 0.5) as Int;
-		return if({ total < 2 }, { 2 }, { total });
+		local Int is total: (1.4 * s + 0.5) as Int;
+		return if({ total < 3 }, { 3 }, { total });
 	}
 
 	## Computes handle bevel thickness in pixels (`1.5 pt` at [scale], minimum `2 px`) for thicker handle embossing.
@@ -134,14 +134,12 @@ Class is CanvasOverlayPrimitives{
 		if { fillColor != 0 } then {
 			ctx:fillRect(x: x0, y: y0, w: sw, h: sh, color: fillColor);
 		}
-		local [Int] is pal: CanvasOverlayPrimitives:resolveThemePalette(theme: theme);
-		local Int is lightCol: pal:get(index: 0, default: 0xFFFFFFFF);
-		local Int is darkCol: pal:get(index: 1, default: 0xFF18181B);
-		local Int is total: CanvasOverlayPrimitives:embossedLinePx(scale: scale);
-		ctx:strokeRoundRectSplit(
-			x: x0, y: y0, w: sw, h: sh, radius: 1,
-			topLeftColor: lightCol, botRightColor: darkCol, thickness: total
-		);
+		local Int is x1: x0 + sw;
+		local Int is y1: y0 + sh;
+		CanvasOverlayPrimitives:paintEmbossedLine(ctx: ctx, x0: x0, y0: y0, x1: x1, y1: y0, theme: theme, scale: scale);
+		CanvasOverlayPrimitives:paintEmbossedLine(ctx: ctx, x0: x1, y0: y0, x1: x1, y1: y1, theme: theme, scale: scale);
+		CanvasOverlayPrimitives:paintEmbossedLine(ctx: ctx, x0: x0, y0: y1, x1: x1, y1: y1, theme: theme, scale: scale);
+		CanvasOverlayPrimitives:paintEmbossedLine(ctx: ctx, x0: x0, y0: y0, x1: x0, y1: y1, theme: theme, scale: scale);
 	}
 
 	## Draws a screen-space embossed elliptical boundary for document ([x], [y], [w], [h]) at [zoom].
@@ -301,28 +299,26 @@ Class is CanvasOverlayPrimitives{
 			);
 			return;
 		}
-		local Float is dx: sx as Float;
-		local Float is dy: sy as Float;
-		local Array of Float is xs: Array([
-			fx - dx * thk * 0.4, fx + dx * arm, fx + dx * arm,
-			fx + dx * thk * 0.6, fx + dx * thk * 0.6, fx - dx * thk * 0.4
-		]);
-		local Array of Float is ys: Array([
-			fy - dy * thk * 0.4, fy - dy * thk * 0.4, fy + dy * thk * 0.6,
-			fy + dy * thk * 0.6, fy + dy * arm, fy + dy * arm
-		]);
-		local Array of Float is cxs: Array([
-			fx, fx + dx * (arm - 1.5), fx + dx * (arm - 1.5),
-			fx + dx * coreThk, fx + dx * coreThk, fx
-		]);
-		local Array of Float is cys: Array([
-			fy, fy, fy + dy * coreThk,
-			fy + dy * coreThk, fy + dy * (arm - 1.5), fy + dy * (arm - 1.5)
-		]);
-		CanvasOverlayPrimitives:fillEmbossedPoly(
-			ctx: ctx, xs: xs, ys: ys, lightCol: lightCol, darkCol: darkCol, surfCol: surfCol,
-			coreXs: cxs, coreYs: cys, bevel: bevel
-		);
+		local Int is outerR: r + bevel - 1;
+		local Int is sqSz: outerR * 2 + 1;
+		local Int is ext: outerR;
+		local Int is legLen: sqSz + ext;
+		local Int is cornerR: if({ bevel >= 3 }, { 2 }, { 1 });
+		local Int is innerR: if({ cornerR > 1 }, { cornerR - 1 }, { 0 });
+		local Int is hx0: if({ sx > 0 }, { hx - outerR }, { hx - outerR - ext });
+		local Int is hy0: hy - outerR;
+		local Int is vx0: hx - outerR;
+		local Int is vy0: if({ sy > 0 }, { hy - outerR }, { hy - outerR - ext });
+
+		# Pass 1: bottom-right dark bevel across both legs.
+		ctx:fillRoundRect(x: hx0, y: hy0, w: legLen, h: sqSz, radius: cornerR, color: darkCol);
+		ctx:fillRoundRect(x: vx0, y: vy0, w: sqSz, h: legLen, radius: cornerR, color: darkCol);
+		# Pass 2: top-left light bevel inset from bottom-right by [bevel].
+		ctx:fillRoundRect(x: hx0, y: hy0, w: legLen - bevel, h: sqSz - bevel, radius: cornerR, color: lightCol);
+		ctx:fillRoundRect(x: vx0, y: vy0, w: sqSz - bevel, h: legLen - bevel, radius: cornerR, color: lightCol);
+		# Pass 3: seamless inner surface core inset by [bevel] on all sides.
+		ctx:fillRoundRect(x: hx0 + bevel, y: hy0 + bevel, w: legLen - bevel * 2, h: sqSz - bevel * 2, radius: innerR, color: surfCol);
+		ctx:fillRoundRect(x: vx0 + bevel, y: vy0 + bevel, w: sqSz - bevel * 2, h: legLen - bevel * 2, radius: innerR, color: surfCol);
 	}
 
 	local held Function is paintCurveHandle(

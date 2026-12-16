@@ -61,6 +61,16 @@ Class of SuitView is SpecWidgetsView{
 			coord:pollRunState();
 		};
 
+		local WidgetCanvasScrap is canvasScrap: (coord: coord:canvas());
+		local ScrollView is canvasScroll: (
+			horizontal: true,
+			compact: true,
+			child: canvasScrap
+		);
+		canvasScrap:onPanScrollAdjust: local Function(Int is dx, Int is dy){
+			canvasScroll:shiftScrollOffset(dx: dx, dy: dy);
+		};
+
 		local Node is editorArea: Column(
 			visible: coord:isEditorVisible(),
 			flexFlags: Array([true, false]),
@@ -77,11 +87,7 @@ Class of SuitView is SpecWidgetsView{
 							flex: false
 						),
 						GridFlexPanel(
-							child: ScrollView(
-								horizontal: true,
-								compact: true,
-								child: WidgetCanvasScrap(coord: coord:canvas())
-							),
+							child: canvasScroll,
 							minSizePt: 260.0,
 							flex: true
 						),

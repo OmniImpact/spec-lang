@@ -27,6 +27,7 @@ Class is WidgetJsonCodec{
 		root:set(key: 'widthPt', value: JsonNumber(rawText: "{{doc:widthPt}}", isFloating: false));
 		root:set(key: 'heightPt', value: JsonNumber(rawText: "{{doc:heightPt}}", isFloating: false));
 		root:set(key: 'gridSizePt', value: JsonNumber(rawText: "{{doc:gridSizePt}}", isFloating: false));
+		root:set(key: 'gridOpacity', value: JsonNumber(rawText: "{{doc:gridOpacity}}", isFloating: false));
 		root:set(key: 'snapEnabled', value: JsonBool(value: doc:snapEnabled));
 		root:set(key: 'showGrid', value: JsonBool(value: doc:showGrid));
 		root:set(key: 'nextItemId', value: JsonNumber(rawText: "{{doc:nextItemId}}", isFloating: false));
@@ -63,6 +64,10 @@ Class is WidgetJsonCodec{
 		doc:widthPt: getInt(obj: root, key: 'widthPt', default: 400);
 		doc:heightPt: getInt(obj: root, key: 'heightPt', default: 300);
 		doc:gridSizePt: getInt(obj: root, key: 'gridSizePt', default: 10);
+		local Int is gOp: getInt(obj: root, key: 'gridOpacity', default: 64);
+		if { gOp < 5 } then { gOp: 5; }
+		if { gOp > 213 } then { gOp: 213; }
+		doc:gridOpacity: gOp;
 		doc:snapEnabled: getBool(obj: root, key: 'snapEnabled', default: true);
 		doc:showGrid: getBool(obj: root, key: 'showGrid', default: true);
 		doc:nextItemId: getInt(obj: root, key: 'nextItemId', default: 1);
@@ -184,6 +189,11 @@ Class is WidgetJsonCodec{
 			local Map of Any is pm: Map();
 			pm:set(key: 'x', value: JsonNumber(rawText: "{{p:x}}", isFloating: true));
 			pm:set(key: 'y', value: JsonNumber(rawText: "{{p:y}}", isFloating: true));
+			if { p:hasEnd } then {
+				pm:set(key: 'hasEnd', value: JsonBool(value: true));
+				pm:set(key: 'endX', value: JsonNumber(rawText: "{{p:endX}}", isFloating: true));
+				pm:set(key: 'endY', value: JsonNumber(rawText: "{{p:endY}}", isFloating: true));
+			}
 			locs:add(item: pm);
 		});
 		m:set(key: 'placements', value: locs);
@@ -248,7 +258,10 @@ Class is WidgetJsonCodec{
 				local Map of Any is pm: elem as Map;
 				item:placements:add(item: ItemPlacement(
 					x: getFloat(obj: pm, key: 'x', default: 0.0),
-					y: getFloat(obj: pm, key: 'y', default: 0.0)
+					y: getFloat(obj: pm, key: 'y', default: 0.0),
+					hasEnd: getBool(obj: pm, key: 'hasEnd', default: false),
+					endX: getFloat(obj: pm, key: 'endX', default: 160.0),
+					endY: getFloat(obj: pm, key: 'endY', default: 150.0)
 				));
 			});
 		}

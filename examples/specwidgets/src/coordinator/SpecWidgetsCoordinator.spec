@@ -15,6 +15,7 @@ is SpecWidgetsCoordinator{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, StrokeStyle]],
+		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'suit', 'layout', Align],
 		['base', 'wardrobe', TextAlign],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
@@ -61,6 +62,7 @@ is SpecWidgetsCoordinator{
 	local BoolEmitter is editorVisibleEm: (initial: false);
 	local StringListEmitter is recentFilesEm: ();
 	local BoolEmitter is recentEmptyEm: (initial: true);
+	local Int is docRevVal: 0;
 	local Array of BoolEmitter is recentSlotVisEms: Array();
 	local Array of TextEmitter is recentSlotLabelEms: Array();
 	local StringListEmitter is itemLabelsEm: ();
@@ -286,6 +288,10 @@ is SpecWidgetsCoordinator{
 			p:x: p:x + 16.0;
 			p:y: p:y + 16.0;
 		});
+		if { cloned:kind == WidgetItemKind:LINE } then {
+			cloned:endX: cloned:endX + 16.0;
+			cloned:endY: cloned:endY + 16.0;
+		}
 		doc:items:add(item: cloned);
 		setSingleSelection(itemIdx: doc:items:length() - 1, placementIdx: 0);
 		notifyDocMutated();
@@ -419,6 +425,7 @@ is SpecWidgetsCoordinator{
 
 	## ICanvasCoordinator.
 	replace Function of IntEmitter is canvasRevision(){ return canvasRevEm; }
+	replace Function of Int is docRevision(){ return docRevVal; }
 	replace Function of TextEmitter is zoomLabel(){ return zoomLabelEm; }
 	replace Function of Float is zoomFactor(){ return zoom; }
 	replace Function of WidgetDoc is currentDoc(){ return doc; }
@@ -436,6 +443,23 @@ is SpecWidgetsCoordinator{
 		refreshCanvasAndZoom();
 	}
 
+	replace Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is _mods){
+		if { !pressed } then { return false; }
+		if { key == KeyCode:LEFT } then { nudgeSelected(dirX: -1.0, dirY: 0.0); return true; }
+		if { key == KeyCode:RIGHT } then { nudgeSelected(dirX: 1.0, dirY: 0.0); return true; }
+		if { key == KeyCode:UP } then { nudgeSelected(dirX: 0.0, dirY: -1.0); return true; }
+		if { key == KeyCode:DOWN } then { nudgeSelected(dirX: 0.0, dirY: 1.0); return true; }
+		return false;
+	}
+
+	replace Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods){
+		if { axis == 0 && delta != 0 && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
+			if { delta < 0 } then { zoomIn(); } else { zoomOut(); }
+			return true;
+		}
+		return false;
+	}
+
 	replace Function is beginCanvasDrag(Float is wx, Float is wy, Float is handleTolPt, Boolean is shiftHeld: false){
 		if { !shiftHeld && hasSelectedItem() && multiSelIndices:length() <= 1 } then {
 			local CanvasHandleKind is h: doc:hitTestHandle(
@@ -450,8 +474,8 @@ is SpecWidgetsCoordinator{
 				local WidgetItem is it: doc:items:get(index: selItemIdx);
 				local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
 				activeHandle: h;
-				dragAnchorX: if({ it:kind == WidgetItemKind:LINE }, { it:endX }, { p:x + it:width });
-				dragAnchorY: if({ it:kind == WidgetItemKind:LINE }, { it:endY }, { p:y + it:height });
+				dragAnchorX: if({ it:kind == WidgetItemKind:LINE }, { it:lineEndXFor(p: p) }, { p:x + it:width });
+				dragAnchorY: if({ it:kind == WidgetItemKind:LINE }, { it:lineEndYFor(p: p) }, { p:y + it:height });
 				return;
 			}
 		}
@@ -505,10 +529,7 @@ is SpecWidgetsCoordinator{
 				local Float is dy: nextY - p:y;
 				p:x: nextX;
 				p:y: nextY;
-				if { it:kind == WidgetItemKind:LINE } then {
-					it:endX: it:endX + dx;
-					it:endY: it:endY + dy;
-				}
+				syncLinePlacementMove(it: it, pi: selPlacementIdx, p: p, dx: dx, dy: dy);
 				if { multiSelIndices:length() > 1 && (dx != 0.0 || dy != 0.0) } then {
 					multiSelIndices:each(action: local Function(Int is midx){
 						if { midx != selItemIdx && midx >= 0 && midx < doc:items:length() } then {
@@ -517,10 +538,7 @@ is SpecWidgetsCoordinator{
 								local ItemPlacement is mp: mit:placements:get(index: 0);
 								mp:x: mp:x + dx;
 								mp:y: mp:y + dy;
-								if { mit:kind == WidgetItemKind:LINE } then {
-									mit:endX: mit:endX + dx;
-									mit:endY: mit:endY + dy;
-								}
+								syncLinePlacementMove(it: mit, pi: 0, p: mp, dx: dx, dy: dy);
 							}
 						}
 					});
@@ -550,13 +568,23 @@ is SpecWidgetsCoordinator{
 				it:width: dragAnchorX - nx;
 				it:height: max(a: 8.0, b: sy - p:y);
 			},
+			CanvasHandleKind:SURF_RADIUS: {
+				local Float is maxR: min(a: it:width, b: it:height) * 0.5;
+				local Float is rawR: max(a: 0.0, b: min(a: maxR, b: wy - p:y));
+				it:cornerRadius: ((rawR + 0.5) as Int) as Float;
+			},
 			CanvasHandleKind:LINE_START: {
 				p:x: sx;
 				p:y: sy;
 			},
 			CanvasHandleKind:LINE_END: {
-				it:endX: sx;
-				it:endY: sy;
+				p:hasEnd: true;
+				p:endX: sx;
+				p:endY: sy;
+				if { selPlacementIdx == 0 } then {
+					it:endX: sx;
+					it:endY: sy;
+				}
 			},
 			CanvasHandleKind:TEXT_SIZE: {
 				it:fontSize: max(a: 8.0, b: min(a: 256.0, b: (wy - p:y) / 1.3));
@@ -585,10 +613,7 @@ is SpecWidgetsCoordinator{
 						local ItemPlacement is mp: mit:placements:get(index: pi);
 						mp:x: mp:x + dx;
 						mp:y: mp:y + dy;
-						if { mit:kind == WidgetItemKind:LINE } then {
-							mit:endX: mit:endX + dx;
-							mit:endY: mit:endY + dy;
-						}
+						syncLinePlacementMove(it: mit, pi: pi, p: mp, dx: dx, dy: dy);
 					}
 				}
 			});
@@ -600,11 +625,20 @@ is SpecWidgetsCoordinator{
 		local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
 		p:x: p:x + dx;
 		p:y: p:y + dy;
-		if { it:kind == WidgetItemKind:LINE } then {
+		syncLinePlacementMove(it: it, pi: selPlacementIdx, p: p, dx: dx, dy: dy);
+		notifyDocMutated();
+	}
+
+	local Function is syncLinePlacementMove(WidgetItem is it, Int is pi, ItemPlacement is p, Float is dx, Float is dy){
+		if { it:kind != WidgetItemKind:LINE } then { return; }
+		if { p:hasEnd } then {
+			p:endX: p:endX + dx;
+			p:endY: p:endY + dy;
+		}
+		if { pi == 0 } then {
 			it:endX: it:endX + dx;
 			it:endY: it:endY + dy;
 		}
-		notifyDocMutated();
 	}
 
 	local Function is setSingleSelection(Int is itemIdx, Int is placementIdx){
@@ -669,6 +703,8 @@ is SpecWidgetsCoordinator{
 	replace Function of FloatEmitter is docGridSizePt(){ return insp:docGridSizePt; }
 	replace Function of BoolEmitter is docSnapEnabled(){ return insp:docSnapEnabled; }
 	replace Function of BoolEmitter is docShowGrid(){ return insp:docShowGrid; }
+	replace Function of FloatEmitter is docGridOpacity(){ return insp:docGridOpacity; }
+	replace Function of TextEmitter is docGridOpacityText(){ return insp:docGridOpacityText; }
 	replace Function of StringListEmitter is variableKeys(){ return insp:variableKeys; }
 	replace Function of IntEmitter is selectedVarRow(){ return insp:selectedVarRow; }
 	replace Function of TextEmitter is newVarKey(){ return insp:newVarKey; }
@@ -758,6 +794,16 @@ is SpecWidgetsCoordinator{
 
 	replace Function is setDocShowGrid(Boolean is v){
 		doc:showGrid: v;
+		notifyDocMutated();
+	}
+
+	replace Function is setDocGridOpacity(Float is v){
+		local Int is clamped: Math:round(value: v) as Int;
+		if { clamped < 5 } then { clamped: 5; }
+		if { clamped > 213 } then { clamped: 213; }
+		doc:gridOpacity: clamped;
+		insp:docGridOpacity:emit(value: clamped as Float);
+		insp:docGridOpacityText:emit(value: formatGridOpacityPct(alpha: clamped));
 		notifyDocMutated();
 	}
 
@@ -949,13 +995,31 @@ is SpecWidgetsCoordinator{
 
 	replace Function is setLineDx(Float is v){
 		if { !hasSelectedItem() } then { return; }
-		doc:items:get(index: selItemIdx):endX: v;
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx >= 0 && selPlacementIdx < it:placements:length() } then {
+			local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+			if { !p:hasEnd } then {
+				p:endY: it:lineEndYFor(p: p);
+			}
+			p:hasEnd: true;
+			p:endX: v;
+		}
+		if { selPlacementIdx == 0 } then { it:endX: v; }
 		notifyDocMutated();
 	}
 
 	replace Function is setLineDy(Float is v){
 		if { !hasSelectedItem() } then { return; }
-		doc:items:get(index: selItemIdx):endY: v;
+		local WidgetItem is it: doc:items:get(index: selItemIdx);
+		if { selPlacementIdx >= 0 && selPlacementIdx < it:placements:length() } then {
+			local ItemPlacement is p: it:placements:get(index: selPlacementIdx);
+			if { !p:hasEnd } then {
+				p:endX: it:lineEndXFor(p: p);
+			}
+			p:hasEnd: true;
+			p:endY: v;
+		}
+		if { selPlacementIdx == 0 } then { it:endY: v; }
 		notifyDocMutated();
 	}
 
@@ -1207,6 +1271,11 @@ is SpecWidgetsCoordinator{
 		return "{{pct}}%";
 	}
 
+	local Function of String is formatGridOpacityPct(Int is alpha){
+		local Int is pct: Math:round(value: (alpha as Float) * 100.0 / 255.0) as Int;
+		return "{{pct}}%";
+	}
+
 	local Function of Boolean is hasSelectedItem(){
 		return selItemIdx >= 0 && selItemIdx < doc:items:length();
 	}
@@ -1288,6 +1357,7 @@ is SpecWidgetsCoordinator{
 	}
 
 	local Function is refreshAll(){
+		docRevVal: docRevVal + 1;
 		rebuildItemLabels();
 		refreshSelection();
 		refreshCanvasAndZoom();
@@ -1311,18 +1381,25 @@ is SpecWidgetsCoordinator{
 	}
 
 	local Function is refreshCanvasAndZoom(){
+		docRevVal: docRevVal + 1;
 		local Int is pct: ((zoom * 100.0) + 0.5) as Int;
 		zoomLabelEm:emit(value: "{{pct}}%");
 		canvasRevEm:emit(value: canvasRevEm:current() + 1);
 	}
 
-	local Function is syncInspectorFromState(){
+	local Function is syncDocInspectorProps(){
 		insp:docWidgetName:emit(value: doc:widgetName);
 		insp:docWidthPt:emit(value: doc:widthPt as Float);
 		insp:docHeightPt:emit(value: doc:heightPt as Float);
 		insp:docGridSizePt:emit(value: doc:gridSizePt as Float);
 		insp:docSnapEnabled:emit(value: doc:snapEnabled);
 		insp:docShowGrid:emit(value: doc:showGrid);
+		insp:docGridOpacity:emit(value: doc:gridOpacity as Float);
+		insp:docGridOpacityText:emit(value: formatGridOpacityPct(alpha: doc:gridOpacity));
+	}
+
+	local Function is syncInspectorFromState(){
+		syncDocInspectorProps();
 
 		local [String] is varList: toStringList(arr: doc:variables);
 		insp:variableKeys:emit(value: varList);
@@ -1393,8 +1470,14 @@ is SpecWidgetsCoordinator{
 		insp:surfShadowSpread:emit(value: item:shadowSpread);
 		insp:surfShadowColor:emit(value: item:shadowColorArgb);
 
-		insp:lineDx:emit(value: item:endX);
-		insp:lineDy:emit(value: item:endY);
+		if { pCount > 0 } then {
+			local ItemPlacement is activeP: item:placements:get(index: selPlacementIdx);
+			insp:lineDx:emit(value: item:lineEndXFor(p: activeP));
+			insp:lineDy:emit(value: item:lineEndYFor(p: activeP));
+		} else {
+			insp:lineDx:emit(value: item:endX);
+			insp:lineDy:emit(value: item:endY);
+		}
 		insp:lineColor:emit(value: item:lineColorArgb);
 		insp:lineThickness:emit(value: item:lineThickness);
 		insp:lineStyleIdx:emit(value: strokeStyleToIdx(style: item:lineStyle));

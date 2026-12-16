@@ -28,6 +28,7 @@ Class of Node is CanvasView{
 	Boolean is enableLayerCache: false;
 	Boolean is threadedBackground: false;
 	Boolean is threadedLayers: true;
+	Boolean is applyLayerZoomVisual: true;
 	Boolean is threadedOverlay: false;
 	Boolean is stablePainting: true;
 	Int is docRev: 0;
@@ -93,6 +94,7 @@ Class of Node is CanvasView{
 		Boolean is clipLayers: true,
 		Boolean is threadedBackground: false,
 		Boolean is threadedLayers: true,
+		Boolean is applyLayerZoomVisual: true,
 		Boolean is threadedOverlay: false,
 		Boolean is stablePainting: true,
 		ICanvasBackground is background: CanvasBackground(),
@@ -119,6 +121,7 @@ Class of Node is CanvasView{
 		:clipLayers: clipLayers;
 		:threadedBackground: threadedBackground;
 		:threadedLayers: threadedLayers;
+		:applyLayerZoomVisual: applyLayerZoomVisual;
 		:threadedOverlay: threadedOverlay;
 		:stablePainting: stablePainting;
 		:background: background;
@@ -373,7 +376,7 @@ Class of Node is CanvasView{
 						layer:paint(ctx: lCtx, ox: lox, oy: loy, width: lw, height: lh);
 					}
 				}
-			}));
+			}, applyZoomVisual: applyLayerZoomVisual));
 		}
 	}
 
@@ -403,11 +406,16 @@ Class of Node is CanvasView{
 		}
 		local RenderQuality is prevQ: ctx:quality;
 		ctx:quality: quality;
-		if { z != 1.0 } then {
+		local Boolean is pushVis: applyLayerZoomVisual && z != 1.0;
+		if { pushVis } then {
 			ctx:pushVisual(scaleX: z, scaleY: z, anchorX: ox as Float, anchorY: oy as Float);
 		}
-		paintLayers(ctx: ctx, ox: ox, oy: oy, clipW: docWidth, clipH: docHeight);
-		if { z != 1.0 } then {
+		paintLayers(
+			ctx: ctx, ox: ox, oy: oy,
+			clipW: if({ applyLayerZoomVisual }, { docWidth }, { sw }),
+			clipH: if({ applyLayerZoomVisual }, { docHeight }, { sh })
+		);
+		if { pushVis } then {
 			ctx:popVisual();
 		}
 		ctx:quality: prevQ;

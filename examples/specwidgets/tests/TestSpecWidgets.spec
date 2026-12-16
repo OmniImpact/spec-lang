@@ -9,7 +9,7 @@ Class of SpecUnitTest is TestSpecWidgets{
 		['base', 'fabric', [DrawContext, PixelCanvas, StrokeStyle]],
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['specwidgets', 'model', [SurfaceFillKind, WidgetDoc, WidgetItem, WidgetJsonCodec]],
+		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetJsonCodec]],
 		['specwidgets', 'util', WidgetRenderer],
 		['specwidgets', 'coordinator', [RunnerControllerCoordinator, SpecWidgetsCoordinator]]
 	];
@@ -378,6 +378,52 @@ Class of SpecUnitTest is TestSpecWidgets{
 		coord:undo();
 		Assert:areEqualInt(2, coord:canvas():currentDoc():variables:length());
 		Assert:areEqualString('currency', coord:canvas():currentDoc():items:get(index: 0):prefixVarKey);
+	}
+
+	Function is testDuplicateLineCreatesIndependentEndpoints(){
+		local MockWidgetStore is store: ();
+		local MockRunnerHost is runner: ();
+		local SpecWidgetsCoordinator is coord: (fileStore: store, recentStore: store, runnerHost: runner);
+		coord:welcome():newWidget();
+		coord:itemList():addLine();
+		local WidgetItem is orig: coord:canvas():currentDoc():items:get(index: 0);
+		local Float is origEndX: orig:endX;
+		local Float is origEndY: orig:endY;
+
+		coord:duplicateSelected();
+		Assert:areEqualInt(1, coord:canvas():currentDoc():items:length());
+		Assert:areEqualInt(2, orig:placements:length());
+		local ItemPlacement is p0: orig:placements:get(index: 0);
+		local ItemPlacement is p1: orig:placements:get(index: 1);
+		Assert:isTrue(orig:lineEndXFor(p: p1) > origEndX);
+		Assert:isTrue(orig:lineEndYFor(p: p1) > origEndY);
+		Assert:areClose(origEndX, orig:lineEndXFor(p: p0), 0.01);
+		Assert:areClose(origEndY, orig:lineEndYFor(p: p0), 0.01);
+
+		# Moving duplicated placement 1's start or end does not move placement 0's start or end.
+		coord:canvas():nudgeSelected(dirX: 1.0, dirY: 0.0);
+		Assert:areClose(origEndX, orig:lineEndXFor(p: p0), 0.01);
+		Assert:isTrue(orig:lineEndXFor(p: p1) > origEndX + 12.0);
+		local Float is p1EndBeforeX: orig:lineEndXFor(p: p1);
+		local Float is p1EndBeforeY: orig:lineEndYFor(p: p1);
+		coord:canvas():beginCanvasDrag(wx: p1EndBeforeX, wy: p1EndBeforeY, handleTolPt: 8.0);
+		coord:canvas():dragCanvasTo(wx: p1EndBeforeX + 40.0, wy: p1EndBeforeY + 25.0);
+		coord:canvas():endCanvasDrag();
+		Assert:areClose(origEndX, orig:lineEndXFor(p: p0), 0.01);
+		Assert:areClose(origEndY, orig:lineEndYFor(p: p0), 0.01);
+		Assert:areClose(p1EndBeforeX + 40.0, orig:lineEndXFor(p: p1), 12.0);
+		Assert:areClose(p1EndBeforeY + 25.0, orig:lineEndYFor(p: p1), 12.0);
+
+		# Surface corner-radius dot handle on top-right edge adjusts cornerRadius.
+		coord:itemList():addSurface();
+		local WidgetItem is surf: coord:canvas():currentDoc():items:get(index: 1);
+		local ItemPlacement is sp0: surf:placements:get(index: 0);
+		local Float is rHandleX: sp0:x + surf:width;
+		local Float is rHandleY: sp0:y + surf:cornerRadius;
+		coord:canvas():beginCanvasDrag(wx: rHandleX, wy: rHandleY, handleTolPt: 8.0);
+		coord:canvas():dragCanvasTo(wx: rHandleX, wy: sp0:y + 22.0);
+		coord:canvas():endCanvasDrag();
+		Assert:areClose(22.0, surf:cornerRadius, 0.5);
 	}
 }
 

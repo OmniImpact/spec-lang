@@ -11,6 +11,7 @@ Enum is CanvasHandleKind{
 	SURF_NE,
 	SURF_SE,
 	SURF_SW,
+	SURF_RADIUS,
 	LINE_START,
 	LINE_END,
 	TEXT_SIZE

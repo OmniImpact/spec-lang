@@ -14,6 +14,9 @@ Interface is ICanvasCoordinator{
 	## Increments whenever canvas contents, selection, or zoom change.
 	Function of IntEmitter is canvasRevision();
 
+	## Monotonically increasing revision for document item/geometry changes.
+	Function of Int is docRevision();
+
 	## Formatted zoom percentage label (e.g. `100%`).
 	Function of TextEmitter is zoomLabel();
 
@@ -49,4 +52,10 @@ Interface is ICanvasCoordinator{
 
 	## Nudges the selected item placement by ([dirX], [dirY]) grid/pt steps.
 	Function is nudgeSelected(Float is dirX, Float is dirY);
+
+	## Handles key events from the `CanvasView` overlay.
+	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods);
+
+	## Handles scroll wheel events from `CanvasView` (Ctrl+wheel zoom).
+	Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods);
 }

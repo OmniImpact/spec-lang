@@ -27,6 +27,8 @@ Interface is IInspectorCoordinator{
 	Function of FloatEmitter is docGridSizePt();
 	Function of BoolEmitter is docSnapEnabled();
 	Function of BoolEmitter is docShowGrid();
+	Function of FloatEmitter is docGridOpacity();
+	Function of TextEmitter is docGridOpacityText();
 
 	Function is setDocWidgetName(String is v);
 	Function is setDocWidth(Float is v);
@@ -34,6 +36,7 @@ Interface is IInspectorCoordinator{
 	Function is setDocGridSize(Float is v);
 	Function is setDocSnap(Boolean is v);
 	Function is setDocShowGrid(Boolean is v);
+	Function is setDocGridOpacity(Float is v);
 
 	## Widget Variables emitters & mutators.
 	Function of StringListEmitter is variableKeys();

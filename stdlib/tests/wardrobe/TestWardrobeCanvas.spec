@@ -144,9 +144,9 @@ Class of SpecUnitTest is TestWardrobeCanvas{
 		Assert:areEqualInt(45, CanvasOverlayPrimitives:docToScreenY(oy: 5, y: 20, zoom: 2.0));
 		Assert:areEqualInt(1, CanvasOverlayPrimitives:docToScreenDim(d: 1, zoom: 0.2));
 		Assert:areEqualInt(40, CanvasOverlayPrimitives:docToScreenDim(d: 20, zoom: 2.0));
-		Assert:areEqualInt(2, CanvasOverlayPrimitives:embossedLinePx(scale: 0.5));
-		Assert:areEqualInt(2, CanvasOverlayPrimitives:embossedLinePx(scale: 1.0));
-		Assert:areEqualInt(3, CanvasOverlayPrimitives:embossedLinePx(scale: 3.0));
+		Assert:areEqualInt(3, CanvasOverlayPrimitives:embossedLinePx(scale: 0.5));
+		Assert:areEqualInt(3, CanvasOverlayPrimitives:embossedLinePx(scale: 1.0));
+		Assert:areEqualInt(4, CanvasOverlayPrimitives:embossedLinePx(scale: 3.0));
 
 		local Theme is theme: ();
 		theme:applyPreset(preset: ThemePreset:LIGHT);

@@ -7,9 +7,12 @@ Class is ItemPlacement{
 
 	Float is x: 0.0;
 	Float is y: 0.0;
+	Boolean is hasEnd: false;
+	Float is endX: 160.0;
+	Float is endY: 150.0;
 
 	## Returns an independent copy of this placement.
 	Function of ItemPlacement is clone(){
-		return ItemPlacement(x: x, y: y);
+		return ItemPlacement(x: x, y: y, hasEnd: hasEnd, endX: endX, endY: endY);
 	}
 }

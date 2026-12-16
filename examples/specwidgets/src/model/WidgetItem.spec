@@ -67,6 +67,22 @@ Class is WidgetItem{
 	Boolean is suffixBold: false;
 	String is suffixVarKey: '';
 
+	## Returns the X endpoint for [p] (per-placement when [p:hasEnd], else offsetting [endX] by `p:x - p0:x`).
+	Function of Float is lineEndXFor(ItemPlacement is p){
+		if { p:hasEnd } then { return p:endX; }
+		if { placements:length() == 0 } then { return endX; }
+		local ItemPlacement is p0: placements:get(index: 0);
+		return endX + (p:x - p0:x);
+	}
+
+	## Returns the Y endpoint for [p] (per-placement when [p:hasEnd], else offsetting [endY] by `p:y - p0:y`).
+	Function of Float is lineEndYFor(ItemPlacement is p){
+		if { p:hasEnd } then { return p:endY; }
+		if { placements:length() == 0 } then { return endY; }
+		local ItemPlacement is p0: placements:get(index: 0);
+		return endY + (p:y - p0:y);
+	}
+
 	## Returns a deep copy of this item with [newId] and cloned placements.
 	Function of WidgetItem is clone(Int is newId){
 		local Array of ItemPlacement is clonedPlacements: Array();
