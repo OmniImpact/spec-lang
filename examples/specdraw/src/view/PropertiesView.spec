@@ -10,7 +10,7 @@ Class is PropertiesView{
 		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'suit', 'layout', [Column, Grid, Node, Padding, Row]],
 		['base', 'scrap', ColorSwatch],
-		['base', 'stitch', [Button, Checkbox, DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown]],
+		['base', 'stitch', [Button, Checkbox, DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown, TextInput]],
 		['base', 'wardrobe', [GradientStopBar, GradientStopTable]],
 		['specdraw', 'model', SwatchTarget],
 		['specdraw', 'util', SpecDrawStrings],
@@ -159,6 +159,67 @@ Class is PropertiesView{
 												onArm: coord:armFill1Target,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color',
 												visible: coord:isSolidFillVisible()
+											)
+										])
+									),
+									Column(
+										gapPt: 6.0,
+										visible: coord:isTextVisible(),
+										children: Array([
+											Grid(
+												columns: 2,
+												colGapPt: 8.0,
+												rowGapPt: 6.0,
+												fitColumns: true,
+												children: Array([
+													Label(text: SpecDrawStrings:PROP_TEXT_CONTENT),
+													TextInput(
+														text: coord:shapeTextContent(),
+														minWidthPt: 90.0,
+														onChange: coord:setShapeTextContent
+													),
+													Label(text: SpecDrawStrings:PROP_FONT_SIZE),
+													NumberInput(
+														value: coord:shapeFontSize(),
+														minVal: 6.0,
+														maxVal: 256.0,
+														step: 2.0,
+														decimals: 0,
+														minWidthPt: 90.0,
+														onChange: coord:setShapeFontSize
+													),
+													Label(text: SpecDrawStrings:PROP_TEXT_ALIGN),
+													SelectDropdown(
+														options: Array([
+															SpecDrawStrings:ALIGN_LEFT,
+															SpecDrawStrings:ALIGN_CENTER,
+															SpecDrawStrings:ALIGN_RIGHT
+														]),
+														selectedIndex: coord:shapeTextAlignIndex(),
+														compact: true,
+														onSelect: coord:setShapeTextAlignIndex
+													)
+												])
+											),
+											Row(
+												gapPt: 8.0,
+												children: Array([
+													Checkbox(
+														label: SpecDrawStrings:PROP_TEXT_BOLD,
+														checked: coord:shapeTextBold(),
+														onChange: coord:setShapeTextBold
+													),
+													Checkbox(
+														label: SpecDrawStrings:PROP_TEXT_ITALIC,
+														checked: coord:shapeTextItalic(),
+														onChange: coord:setShapeTextItalic
+													),
+													Checkbox(
+														label: SpecDrawStrings:PROP_TEXT_MONO,
+														checked: coord:shapeTextMono(),
+														onChange: coord:setShapeTextMono
+													)
+												])
 											)
 										])
 									),

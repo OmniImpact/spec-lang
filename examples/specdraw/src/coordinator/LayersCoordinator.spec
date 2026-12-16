@@ -47,6 +47,8 @@ Class of ILayersCoordinator is LayersCoordinator{
 			ShapeKind:POLYGON: { SpecDrawIcons:SHAPE_POLY },
 			ShapeKind:CURVE: { SpecDrawIcons:SHAPE_CURVE },
 			ShapeKind:IMAGE: { SpecDrawIcons:SHAPE_IMAGE },
+			ShapeKind:TEXT: { SpecDrawIcons:SHAPE_TEXT },
+			ShapeKind:TEXT_BOX: { SpecDrawIcons:SHAPE_TEXT_BOX },
 			else: { SpecDrawIcons:SHAPE_RECT }
 		];
 	}
@@ -57,6 +59,8 @@ Class of ILayersCoordinator is LayersCoordinator{
 			ShapeKind:POLYGON: { 'Polygon' },
 			ShapeKind:CURVE: { 'Curve' },
 			ShapeKind:IMAGE: { 'Image' },
+			ShapeKind:TEXT: { 'Text' },
+			ShapeKind:TEXT_BOX: { 'Text Box' },
 			else: { 'Rectangle' }
 		];
 	}

@@ -8,7 +8,7 @@ Interface is IPropertiesCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', GradientStop],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['specdraw', 'model', SwatchTarget]
 	];
 
@@ -20,6 +20,9 @@ Interface is IPropertiesCoordinator{
 
 	## Whether the Rectangle corner-radius row is visible.
 	Function of BoolEmitter is isRectCornerVisible();
+
+	## Whether the Text / Text Box properties section is visible.
+	Function of BoolEmitter is isTextVisible();
 
 	## Whether the gradient secondary fill row is visible.
 	Function of BoolEmitter is isGradientVisible();
@@ -95,6 +98,24 @@ Interface is IPropertiesCoordinator{
 
 	## Selected shape linear gradient angle emitter (degrees).
 	Function of FloatEmitter is shapeGradAngle();
+
+	## Selected text shape content emitter.
+	Function of TextEmitter is shapeTextContent();
+
+	## Selected text shape font size emitter.
+	Function of FloatEmitter is shapeFontSize();
+
+	## Selected text shape bold emitter.
+	Function of BoolEmitter is shapeTextBold();
+
+	## Selected text shape italic emitter.
+	Function of BoolEmitter is shapeTextItalic();
+
+	## Selected text shape monospace emitter.
+	Function of BoolEmitter is shapeTextMono();
+
+	## Selected text shape alignment index emitter (`0` = Left, `1` = Center, `2` = Right).
+	Function of IntEmitter is shapeTextAlignIndex();
 
 	## Updates the active document width.
 	Function is setPageWidth(Float is width);
@@ -185,4 +206,22 @@ Interface is IPropertiesCoordinator{
 
 	## Swaps the colors of gradient stops [fromIdx] and [toIdx] (for drag-sort).
 	Function is swapGradStopColors(Int is fromIdx, Int is toIdx);
+
+	## Updates the selected text shape's content.
+	Function is setShapeTextContent(String is text);
+
+	## Updates the selected text shape's font size in pixels/points.
+	Function is setShapeFontSize(Float is size);
+
+	## Updates whether the selected text shape uses bold weight.
+	Function is setShapeTextBold(Boolean is bold);
+
+	## Updates whether the selected text shape uses italic style.
+	Function is setShapeTextItalic(Boolean is italic);
+
+	## Updates whether the selected text shape uses monospace font.
+	Function is setShapeTextMono(Boolean is mono);
+
+	## Updates the selected text shape's horizontal alignment (`0` = Left, `1` = Center, `2` = Right).
+	Function is setShapeTextAlignIndex(Int is index);
 }

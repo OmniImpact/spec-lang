@@ -33,6 +33,12 @@ Interface is IToolboxCoordinator{
 	## Whether the Image tool is active.
 	Function of BoolEmitter is isImageActive();
 
+	## Whether the Text tool is active.
+	Function of BoolEmitter is isTextActive();
+
+	## Whether the Text Box tool is active.
+	Function of BoolEmitter is isTextBoxActive();
+
 	## Activates the Touch (pan/zoom) tool.
 	Function is chooseTouch();
 
@@ -56,4 +62,10 @@ Interface is IToolboxCoordinator{
 
 	## Opens an image file dialog and activates the Image placement tool.
 	Function is chooseImage();
+
+	## Activates the point Text tool.
+	Function is chooseText();
+
+	## Activates the wrapped Text Box tool.
+	Function is chooseTextBox();
 }

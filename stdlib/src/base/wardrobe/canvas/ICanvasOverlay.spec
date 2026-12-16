@@ -23,4 +23,7 @@ Interface is ICanvasOverlay{
 
 	## Handles key events when the canvas has focus; returns `true` if consumed.
 	Function of Boolean is onKey(Int is key, Boolean is pressed, Int is mods);
+
+	## Handles text codepoint input when the canvas has focus; returns `true` if consumed.
+	Function of Boolean is onText(Int is codepoint, Int is mods);
 }

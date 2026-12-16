@@ -12,5 +12,7 @@ Enum is DrawTool{
 	CIRCLE,
 	POLYGON,
 	CURVE,
-	IMAGE
+	IMAGE,
+	TEXT,
+	TEXT_BOX
 }

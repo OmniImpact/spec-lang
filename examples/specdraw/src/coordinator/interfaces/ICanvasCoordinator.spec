@@ -58,6 +58,18 @@ Interface is ICanvasCoordinator{
 	## Handles raw keyboard shortcut input from the canvas overlay.
 	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods);
 
+	## Handles text codepoint input from the canvas overlay.
+	Function of Boolean is onTextInput(Int is codepoint, Int is mods);
+
+	## Returns `true` when inline text editing is active on the canvas.
+	Function of Boolean is isEditingText();
+
+	## Returns the ID of the text shape currently being edited inline, or `-1`.
+	Function of Int is editingTextShapeId();
+
+	## Returns the byte offset of the inline text caret.
+	Function of Int is editingCaretPos();
+
 	## Handles touchpad/touchscreen pinch gesture ([phase]: 0=begin, 1=update, 2=end).
 	Function of Boolean is onPinch(Int is phase, Int is scalePermille, Int is dx, Int is dy);
 

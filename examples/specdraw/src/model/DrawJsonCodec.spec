@@ -10,6 +10,7 @@ Class is DrawJsonCodec{
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
 		['base', 'fabric', [GradientStop, ThemePreset]],
+		['base', 'wardrobe', TextAlign],
 		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -83,6 +84,14 @@ Class is DrawJsonCodec{
 				sMap:set(key: 'imageHref', value: s:imageHref);
 				sMap:set(key: 'imageNatW', value: JsonNumber(rawText: "{{s:imageNatW}}", isFloating: false));
 				sMap:set(key: 'imageNatH', value: JsonNumber(rawText: "{{s:imageNatH}}", isFloating: false));
+			}
+			if { s:isTextKind() } then {
+				sMap:set(key: 'textContent', value: s:textContent);
+				sMap:set(key: 'fontSize', value: JsonNumber(rawText: "{{s:fontSize}}", isFloating: false));
+				sMap:set(key: 'textBold', value: JsonBool(value: s:textBold));
+				sMap:set(key: 'textItalic', value: JsonBool(value: s:textItalic));
+				sMap:set(key: 'textMono', value: JsonBool(value: s:textMono));
+				sMap:set(key: 'textAlign', value: encodeTextAlign(align: s:textAlign));
 			}
 			if { s:nodes:length() > 0 } then {
 				local Array of Any is nodesArr: Array();
@@ -203,7 +212,13 @@ Class is DrawJsonCodec{
 					nodes: shapeNodes,
 					imageHref: getString(obj: sMap, key: 'imageHref'),
 					imageNatW: getInt(obj: sMap, key: 'imageNatW', default: 0),
-					imageNatH: getInt(obj: sMap, key: 'imageNatH', default: 0)
+					imageNatH: getInt(obj: sMap, key: 'imageNatH', default: 0),
+					textContent: getString(obj: sMap, key: 'textContent', default: 'Text'),
+					fontSize: getInt(obj: sMap, key: 'fontSize', default: 24),
+					textBold: getBool(obj: sMap, key: 'textBold', default: false),
+					textItalic: getBool(obj: sMap, key: 'textItalic', default: false),
+					textMono: getBool(obj: sMap, key: 'textMono', default: false),
+					textAlign: decodeTextAlign(alignStr: getString(obj: sMap, key: 'textAlign', default: 'left'))
 				);
 				if { shapeNodes:length() > 0 } then { shape:recomputeBoundsFromNodes(); }
 				layer:shapes:add(item: shape);
@@ -226,6 +241,8 @@ Class is DrawJsonCodec{
 			ShapeKind:POLYGON: { 'polygon' },
 			ShapeKind:CURVE: { 'curve' },
 			ShapeKind:IMAGE: { 'image' },
+			ShapeKind:TEXT: { 'text' },
+			ShapeKind:TEXT_BOX: { 'textbox' },
 			else: { 'rectangle' }
 		];
 	}
@@ -236,7 +253,25 @@ Class is DrawJsonCodec{
 			'polygon': { ShapeKind:POLYGON },
 			'curve': { ShapeKind:CURVE },
 			'image': { ShapeKind:IMAGE },
+			'text': { ShapeKind:TEXT },
+			'textbox': { ShapeKind:TEXT_BOX },
 			else: { ShapeKind:RECTANGLE }
+		];
+	}
+
+	local Function of String is encodeTextAlign(TextAlign is align){
+		return match align when [
+			TextAlign:CENTER: { 'center' },
+			TextAlign:RIGHT: { 'right' },
+			else: { 'left' }
+		];
+	}
+
+	local Function of TextAlign is decodeTextAlign(String is alignStr){
+		return match alignStr when [
+			'center': { TextAlign:CENTER },
+			'right': { TextAlign:RIGHT },
+			else: { TextAlign:LEFT }
 		];
 	}
 

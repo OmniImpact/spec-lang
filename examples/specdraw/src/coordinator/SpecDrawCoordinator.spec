@@ -78,6 +78,8 @@ is SpecDrawCoordinator{
 	local BoolEmitter is polygonActiveEm: (initial: false);
 	local BoolEmitter is curveActiveEm: (initial: false);
 	local BoolEmitter is imageActiveEm: (initial: false);
+	local BoolEmitter is textActiveEm: (initial: false);
+	local BoolEmitter is textBoxActiveEm: (initial: false);
 
 	local IntEmitter is canvasRevEm: (initial: 0);
 	local Int is docRevVal: 0;
@@ -245,6 +247,8 @@ is SpecDrawCoordinator{
 	replace Function of BoolEmitter is isPolygonActive(){ return polygonActiveEm; }
 	replace Function of BoolEmitter is isCurveActive(){ return curveActiveEm; }
 	replace Function of BoolEmitter is isImageActive(){ return imageActiveEm; }
+	replace Function of BoolEmitter is isTextActive(){ return textActiveEm; }
+	replace Function of BoolEmitter is isTextBoxActive(){ return textBoxActiveEm; }
 
 	replace Function is chooseTouch(){ setTool(tool: DrawTool:TOUCH); }
 	replace Function is chooseSelect(){ setTool(tool: DrawTool:SELECT); }
@@ -257,6 +261,8 @@ is SpecDrawCoordinator{
 		if { !hasActiveDoc() } then { newDrawing(); }
 		fileDlg:showOpen(onSelect: startImagePlacement);
 	}
+	replace Function is chooseText(){ setTool(tool: DrawTool:TEXT); }
+	replace Function is chooseTextBox(){ setTool(tool: DrawTool:TEXT_BOX); }
 
 	## Stages an image file from [path] for fixed-aspect-ratio rectangle placement on the canvas.
 	Function is startImagePlacement(String is path){
@@ -287,6 +293,8 @@ is SpecDrawCoordinator{
 		polygonActiveEm:emit(value: tool == DrawTool:POLYGON);
 		curveActiveEm:emit(value: tool == DrawTool:CURVE);
 		imageActiveEm:emit(value: tool == DrawTool:IMAGE);
+		textActiveEm:emit(value: tool == DrawTool:TEXT);
+		textBoxActiveEm:emit(value: tool == DrawTool:TEXT_BOX);
 		canvasCoord:resetDragState();
 		bumpCanvasRev();
 	}
@@ -339,6 +347,12 @@ is SpecDrawCoordinator{
 	replace Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods){
 		return canvasCoord:onKeyInput(key: key, pressed: pressed, mods: mods);
 	}
+	replace Function of Boolean is onTextInput(Int is codepoint, Int is mods){
+		return canvasCoord:onTextInput(codepoint: codepoint, mods: mods);
+	}
+	replace Function of Boolean is isEditingText(){ return canvasCoord:isEditingText(); }
+	replace Function of Int is editingTextShapeId(){ return canvasCoord:editingTextShapeId(); }
+	replace Function of Int is editingCaretPos(){ return canvasCoord:editingCaretPos(); }
 	replace Function is onCtrlScroll(Int is delta){
 		if { delta == 0 } then { return; }
 		local Float is cur: zoomPercentEm:current();

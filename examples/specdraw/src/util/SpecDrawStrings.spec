@@ -60,6 +60,15 @@ Class is SpecDrawStrings{
 	held String is PROP_CORNER_RADIUS: 'Corner Radius';
 	held String is PROP_BORDER_COLOR: 'Border';
 	held String is PROP_BORDER_WIDTH: 'Thickness';
+	held String is PROP_TEXT_CONTENT: 'Text';
+	held String is PROP_FONT_SIZE: 'Size';
+	held String is PROP_TEXT_BOLD: 'Bold';
+	held String is PROP_TEXT_ITALIC: 'Italic';
+	held String is PROP_TEXT_MONO: 'Mono';
+	held String is PROP_TEXT_ALIGN: 'Align';
+	held String is ALIGN_LEFT: 'Left';
+	held String is ALIGN_CENTER: 'Center';
+	held String is ALIGN_RIGHT: 'Right';
 	held String is FILL_SOLID: 'Solid';
 	held String is FILL_LINEAR: 'Linear';
 	held String is FILL_RADIAL: 'Radial';
@@ -80,6 +89,8 @@ Class is SpecDrawStrings{
 	held String is TOOL_POLYGON: 'Polygon';
 	held String is TOOL_CURVE: 'Curve';
 	held String is TOOL_IMAGE: 'Image';
+	held String is TOOL_TEXT: 'Text';
+	held String is TOOL_TEXT_BOX: 'Text Box';
 
 	held String is CANVAS_PLACEHOLDER_TITLE: 'No Drawing Open';
 	held String is CANVAS_PLACEHOLDER_HINT: 'Use File -> New Drawing or Open to start.';

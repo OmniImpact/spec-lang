@@ -17,6 +17,7 @@ Class of ICanvasOverlay is CanvasOverlay{
 	Function of Boolean is onMove: local Function of Boolean (Int is _x, Int is _y){ return false; };
 	Function of Boolean is onUp: local Function of Boolean (Int is _x, Int is _y){ return false; };
 	Function of Boolean is onKeyInput: local Function of Boolean (Int is _k, Boolean is _p, Int is _m){ return false; };
+	Function of Boolean is onTextInput: local Function of Boolean (Int is _cp, Int is _m){ return false; };
 
 	replace Function is paint(DrawContext is ctx, Int is ox, Int is oy, Int is width, Int is height, Float is zoom){
 		if { !visible } then { return; }
@@ -46,6 +47,12 @@ Class of ICanvasOverlay is CanvasOverlay{
 		if { !visible } then { return false; }
 		local Function of Boolean (Int, Boolean, Int) is cb: onKeyInput;
 		return cb(key, pressed, mods);
+	}
+
+	replace Function of Boolean is onText(Int is codepoint, Int is mods){
+		if { !visible } then { return false; }
+		local Function of Boolean (Int, Int) is cb: onTextInput;
+		return cb(codepoint, mods);
 	}
 
 	## Draws a themed, embossed screen-space selection rectangle and 8 resize handles for document ([x], [y], [w], [h]) at [zoom].

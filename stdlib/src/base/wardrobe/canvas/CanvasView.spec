@@ -528,6 +528,10 @@ Class of Node is CanvasView{
 				if { !hasFocus } then { return false; }
 				return dispatchKey(key: key, pressed: pressed, mods: mods);
 			},
+			InputEvent:TextChar: { (Int is codepoint, Int is mods)
+				if { !hasFocus } then { return false; }
+				return dispatchText(codepoint: codepoint, mods: mods);
+			},
 			InputEvent:FileDrop: { (String is path, Int is x, Int is y)
 				if { !active || !bounds:contains(px: x, py: y) } then { return false; }
 				local Function of Boolean (String, Int, Int) is dropCb: onFileDrop;
@@ -662,6 +666,15 @@ Class of Node is CanvasView{
 		local Int is i: overlays:length() - 1;
 		while { i >= 0 } {
 			if { overlays:get(index: i):onKey(key: key, pressed: pressed, mods: mods) } then { return true; }
+			i: i - 1;
+		}
+		return false;
+	}
+
+	local Function of Boolean is dispatchText(Int is codepoint, Int is mods){
+		local Int is i: overlays:length() - 1;
+		while { i >= 0 } {
+			if { overlays:get(index: i):onText(codepoint: codepoint, mods: mods) } then { return true; }
 			i: i - 1;
 		}
 		return false;

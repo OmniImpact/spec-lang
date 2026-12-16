@@ -1046,4 +1046,75 @@ Class of SpecUnitTest is TestSpecDraw{
 
 		File:fileRemove(path: bmpPath);
 	}
+
+	Function is testTextAndTextBoxLifecycleAndCodecs(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+
+		# 1. Point Text tool: click -> inline edit -> type -> Enter -> ESC commit.
+		coord:toolbox():chooseText();
+		Assert:isTrue(coord:toolbox():isTextActive():current());
+		coord:canvas():onPointerDown(docX: 80, docY: 90);
+		Assert:isTrue(coord:canvas():isEditingText());
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 72, mods: 0));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 105, mods: 0));
+		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ENTER, pressed: true, mods: 0));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 33, mods: 0));
+		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ESC, pressed: true, mods: 0));
+		Assert:isFalse(coord:canvas():isEditingText());
+
+		local DrawShape is ptTxt: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
+		Assert:isTrue(ptTxt:kind == ShapeKind:TEXT);
+		Assert:areEqualString("Hi\n!", ptTxt:textContent);
+
+		# 2. Text Box tool: drag box -> inline edit -> type -> properties update.
+		coord:toolbox():chooseTextBox();
+		Assert:isTrue(coord:toolbox():isTextBoxActive():current());
+		coord:canvas():onPointerDown(docX: 120, docY: 120);
+		coord:canvas():onPointerMove(docX: 260, docY: 220);
+		coord:canvas():onPointerUp(docX: 260, docY: 220);
+		Assert:isTrue(coord:canvas():isEditingText());
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 65, mods: 0));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 66, mods: 0));
+		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ESC, pressed: true, mods: 0));
+
+		local DrawShape is boxTxt: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
+		Assert:isTrue(boxTxt:kind == ShapeKind:TEXT_BOX);
+		Assert:areEqualString('AB', boxTxt:textContent);
+		Assert:isTrue(coord:properties():isTextVisible():current());
+		coord:properties():setShapeFontSize(size: 32.0);
+		coord:properties():setShapeTextBold(bold: true);
+		coord:properties():setShapeTextItalic(italic: true);
+		coord:properties():setShapeTextMono(mono: true);
+		coord:properties():setShapeTextAlignIndex(index: 1);
+		Assert:areEqualInt(32, boxTxt:fontSize);
+		Assert:isTrue(boxTxt:textBold);
+		Assert:isTrue(boxTxt:textItalic);
+		Assert:isTrue(boxTxt:textMono);
+		Assert:areEqualInt(1, coord:properties():shapeTextAlignIndex():current());
+
+		# 3. JSON round-trip preserves TEXT and TEXT_BOX properties.
+		local String is jsonOut: DrawJsonCodec():encodeDoc(doc: doc);
+		local DrawDoc is jsonBack: DrawJsonCodec():decodeDoc(jsonText: jsonOut);
+		local Array of DrawShape is jShapes: jsonBack:layers:get(index: 0):shapes;
+		Assert:isTrue(jShapes:get(index: 0):kind == ShapeKind:TEXT);
+		Assert:areEqualString("Hi\n!", jShapes:get(index: 0):textContent);
+		Assert:isTrue(jShapes:get(index: 1):kind == ShapeKind:TEXT_BOX);
+		Assert:areEqualInt(32, jShapes:get(index: 1):fontSize);
+		Assert:isTrue(jShapes:get(index: 1):textBold);
+
+		# 4. SVG export emits <text>/<tspan> and import restores TEXT and TEXT_BOX.
+		local String is svgOut: DrawSvgCodec():encodeSvg(doc: doc);
+		Assert:isTrue(svgOut:contains(needle: '<text '));
+		Assert:isTrue(svgOut:contains(needle: '<tspan '));
+		local DrawDoc is svgBack: DrawSvgCodec():decodeSvg(svgText: svgOut);
+		local Array of DrawShape is sShapes: svgBack:layers:get(index: 0):shapes;
+		Assert:areEqualInt(3, sShapes:length());
+		Assert:isTrue(sShapes:get(index: 1):kind == ShapeKind:TEXT);
+		Assert:areEqualString("Hi\n!", sShapes:get(index: 1):textContent);
+		Assert:isTrue(sShapes:get(index: 2):kind == ShapeKind:TEXT_BOX);
+		Assert:areEqualString('AB', sShapes:get(index: 2):textContent);
+	}
 }

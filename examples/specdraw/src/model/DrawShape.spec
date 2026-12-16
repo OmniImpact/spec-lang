@@ -10,6 +10,7 @@ Class is DrawShape{
 		['base', 'sys', [as Defer(), SpinLock]],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill, VectorPath]],
+		['base', 'wardrobe', TextAlign],
 		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -48,6 +49,12 @@ Class is DrawShape{
 	String is imageHref: '';
 	Int is imageNatW: 0;
 	Int is imageNatH: 0;
+	String is textContent: 'Text';
+	Int is fontSize: 24;
+	Boolean is textBold: false;
+	Boolean is textItalic: false;
+	Boolean is textMono: false;
+	TextAlign is textAlign: TextAlign:LEFT;
 
 	local VectorPath is cachedPath: ();
 	local Boolean is hasCachedPath: false;
@@ -349,7 +356,7 @@ Class is DrawShape{
 		}
 		if { w <= 0 || h <= 0 } then { return false; }
 		if { px < x || px >= x + w || py < y || py >= y + h } then { return false; }
-		if { kind == ShapeKind:RECTANGLE || kind == ShapeKind:IMAGE } then { return true; }
+		if { kind == ShapeKind:RECTANGLE || kind == ShapeKind:IMAGE || isTextKind() } then { return true; }
 		local Float is rx: (w as Float) * 0.5;
 		local Float is ry: (h as Float) * 0.5;
 		local Float is cx: (x as Float) + rx;
@@ -487,6 +494,11 @@ Class is DrawShape{
 		invalidatePath();
 	}
 
+	## Returns `true` when this shape is either `TEXT` or `TEXT_BOX`.
+	Function of Boolean is isTextKind(){
+		return kind == ShapeKind:TEXT || kind == ShapeKind:TEXT_BOX;
+	}
+
 	## Returns a deep copy of this shape with [newId].
 	Function of DrawShape is cloneWithId(Int is newId){
 		local Array of ShapeNode is copyNodes: Array();
@@ -522,7 +534,13 @@ Class is DrawShape{
 			nodes: copyNodes,
 			imageHref: imageHref,
 			imageNatW: imageNatW,
-			imageNatH: imageNatH
+			imageNatH: imageNatH,
+			textContent: textContent,
+			fontSize: fontSize,
+			textBold: textBold,
+			textItalic: textItalic,
+			textMono: textMono,
+			textAlign: textAlign
 		);
 	}
 }

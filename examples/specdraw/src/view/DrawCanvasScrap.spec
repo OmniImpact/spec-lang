@@ -15,7 +15,7 @@ Class of CanvasView is DrawCanvasScrap{
 			ICanvasLayer, ICanvasOverlay, OverlayHandleKind
 		]],
 		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool, FillKind, NodeMode, ShapeKind, ShapeNode]],
-		['specdraw', 'util', [CanvasLayerRenderer, SpecDrawConsts]],
+		['specdraw', 'util', [CanvasLayerRenderer, SpecDrawConsts, TextLayoutUtil]],
 		['specdraw', 'coordinator', 'interfaces', ICanvasCoordinator]
 	];
 
@@ -61,7 +61,8 @@ Class of CanvasView is DrawCanvasScrap{
 				coord:onPointerUp(docX: docX, docY: docY);
 				return true;
 			},
-			onKeyInput: coord:onKeyInput
+			onKeyInput: coord:onKeyInput,
+			onTextInput: coord:onTextInput
 		);
 		local Array of ICanvasLayer is layerList: Array();
 		layerList:add(item: docLayer as ICanvasLayer);
@@ -149,7 +150,7 @@ Class of CanvasView is DrawCanvasScrap{
 				paintShapeNodesOverlay(ctx: ctx, ox: ox, oy: oy, shape: draft, zoom: zoom);
 			} else {
 				if { draft:w > 0 && draft:h > 0 } then {
-					if { draft:kind == ShapeKind:RECTANGLE || draft:kind == ShapeKind:IMAGE } then {
+					if { draft:kind == ShapeKind:RECTANGLE || draft:kind == ShapeKind:IMAGE || draft:kind == ShapeKind:TEXT_BOX } then {
 						CanvasOverlayPrimitives:paintBoundaryRect(
 							ctx: ctx, ox: ox, oy: oy, x: draft:x, y: draft:y, w: draft:w, h: draft:h, zoom: zoom,
 							theme: theme, scale: uiScale, fillColor: SpecDrawConsts:COLOR_DRAFT_FILL
@@ -171,6 +172,10 @@ Class of CanvasView is DrawCanvasScrap{
 		local Int is bw: sb:get(index: 2);
 		local Int is bh: sb:get(index: 3);
 		local DrawShape is s: doc:findShapeById(shapeId: coord:selectedShapeId());
+		if { coord:isEditingText() && s:id == coord:editingTextShapeId() && s:isTextKind() } then {
+			paintInlineTextCaretOverlay(ctx: ctx, ox: ox, oy: oy, shape: s, caretByte: coord:editingCaretPos(), zoom: zoom, theme: theme, scale: uiScale);
+			return;
+		}
 		if { coord:activeTool() == DrawTool:MANIPULATE && s:id > 0 } then {
 			if { s:kind == ShapeKind:POLYGON || s:kind == ShapeKind:CURVE } then {
 				CanvasOverlayPrimitives:paintBoundaryRect(
@@ -389,5 +394,34 @@ Class of CanvasView is DrawCanvasScrap{
 				radius: SpecDrawConsts:HANDLE_RADIUS_PX
 			);
 		});
+	}
+
+	local Function is paintInlineTextCaretOverlay(
+		DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape,
+		Int is caretByte, Float is zoom, Theme is theme, Float is scale
+	){
+		CanvasOverlayPrimitives:paintBoundaryRect(
+			ctx: ctx, ox: ox, oy: oy, x: shape:x, y: shape:y, w: shape:w, h: shape:h, zoom: zoom,
+			theme: theme, scale: scale, fillColor: 0
+		);
+		local String is prefix: shape:textContent:substring(start: 0, end: caretByte);
+		local Array of String is lines: prefix:split(delimiter: "\n");
+		local Int is lineIdx: if({ lines:length() > 0 }, { lines:length() - 1 }, { 0 });
+		local String is curLine: if({ lines:length() > 0 }, { lines:get(index: lineIdx) }, { '' });
+		local Int is fs: if({ shape:fontSize > 4 }, { shape:fontSize }, { 4 });
+		local Int is lh: TextLayoutUtil:lineHeightPx(s: shape);
+		local Int is lineW: TextLayoutUtil:measureWidth(ctx: ctx, hasCtx: true, s: shape, text: curLine);
+		local Int is fullLineW: lineW;
+		local Array of String is allLines: TextLayoutUtil:layoutLines(ctx: ctx, hasCtx: true, s: shape);
+		if { lineIdx < allLines:length() } then {
+			fullLineW: TextLayoutUtil:measureWidth(ctx: ctx, hasCtx: true, s: shape, text: allLines:get(index: lineIdx));
+		}
+		local Int is docCaretX: TextLayoutUtil:alignedLineX(s: shape, lineW: fullLineW) + lineW;
+		local Int is docCaretY: shape:y + lineIdx * lh;
+		local Int is sx: CanvasOverlayPrimitives:docToScreenX(ox: ox, x: docCaretX, zoom: zoom);
+		local Int is sy0: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: docCaretY, zoom: zoom);
+		local Int is sy1: CanvasOverlayPrimitives:docToScreenY(oy: oy, y: docCaretY + fs, zoom: zoom);
+		local Int is caretCol: theme:accent:resolvedBackground():fill:baseColorA():toArgb();
+		ctx:drawLine(x0: sx, y0: sy0, x1: sx, y1: sy1, color: caretCol, thickness: 2.0);
 	}
 }

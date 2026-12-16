@@ -11,6 +11,7 @@ Class is CanvasInteractionCoordinator{
 		['base', 'sys', [as Defer(), as Time()]],
 		['base', 'fabric', PixelCanvas],
 		['base', 'media', [MediaImage, MediaImageCache]],
+		['base', 'scrap', TextEditUtil],
 		['base', 'suit', [KeyCode, KeyMod]],
 		['specdraw', 'model', [
 			BoxHandle, DragMode, DrawDoc, DrawShape, DrawTool, FillKind,
@@ -83,6 +84,12 @@ Class is CanvasInteractionCoordinator{
 	local [Int] is resizeOrigWs: [];
 	local [Int] is resizeOrigHs: [];
 	local String is pendingDragUndo: '';
+	local Int is editingShapeIdVal: -1;
+	local Int is editingCaretVal: 0;
+	local String is pendingTextUndo: '';
+	local String is origTextContent: '';
+	local Int is lastTextClickMs: 0;
+	local Int is lastTextClickShapeId: -1;
 
 	## Initializes [CanvasInteractionCoordinator] with [host] and [propsCoord].
 	replace Function is init(IDocHost is host, PropertiesCoordinator is propsCoord){
@@ -92,9 +99,47 @@ Class is CanvasInteractionCoordinator{
 
 	## Resets transient drafting/drag flags when switching tools.
 	Function is resetDragState(){
+		commitTextEdit();
 		drafting: false;
 		dragMode: DragMode:NONE;
 		curvingHandle: false;
+	}
+
+	Function of Boolean is isEditingText(){ return editingShapeIdVal > 0; }
+	Function of Int is editingTextShapeId(){ return editingShapeIdVal; }
+	Function of Int is editingCaretPos(){ return editingCaretVal; }
+
+	local Function is beginTextEdit(DrawShape is s){
+		if { !s:isTextKind() } then { return; }
+		pendingTextUndo: host:captureUndoSnapshot();
+		origTextContent: s:textContent;
+		editingShapeIdVal: s:id;
+		editingCaretVal: s:textContent:length();
+		rotateMode: false;
+		host:emitStatus(text: 'Editing text (Esc or click outside to finish)');
+		host:bumpCanvasRevision();
+	}
+
+	Function is commitTextEdit(){
+		if { editingShapeIdVal <= 0 || !host:hasActiveDoc() } then {
+			editingShapeIdVal: -1;
+			return;
+		}
+		local DrawDoc is doc: host:currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: editingShapeIdVal);
+		editingShapeIdVal: -1;
+		if { s:id > 0 } then {
+			if { s:textContent:trim():length() == 0 } then {
+				s:textContent: 'Text';
+			}
+			if { s:textContent != origTextContent && pendingTextUndo != '' } then {
+				host:pushUndoSnapshot(snap: pendingTextUndo);
+				markDocVisualDirty(doc: doc);
+			}
+		}
+		pendingTextUndo: '';
+		origTextContent: '';
+		host:syncAllEmitters();
 	}
 
 	## Clears coordinator-bound callbacks on teardown to break retain cycles.
@@ -134,9 +179,16 @@ Class is CanvasInteractionCoordinator{
 		return false;
 	}
 
-	## Handles raw keyboard shortcuts for undo/redo, node draft commit/cancel, and delete.
+	## Handles raw keyboard shortcuts for inline text editing, undo/redo, node draft commit/cancel, and delete.
 	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods){
 		if { !pressed } then { return false; }
+		if { editingShapeIdVal > 0 } then {
+			if { key == KeyCode:ESC } then {
+				commitTextEdit();
+				return true;
+			}
+			return handleInlineTextKey(key: key, mods: mods);
+		}
 		if { KeyMod:hasCtrl(mods: mods) && (key == CanvasInteractionCoordinator:KEY_LOWER_Z
 			|| key == CanvasInteractionCoordinator:KEY_UPPER_Z
 			|| key == CanvasInteractionCoordinator:KEY_CTRL_Z) } then {
@@ -163,6 +215,85 @@ Class is CanvasInteractionCoordinator{
 			return true;
 		}
 		return false;
+	}
+
+	## Handles text codepoint input when inline text editing is active.
+	Function of Boolean is onTextInput(Int is codepoint, Int is mods){
+		if { editingShapeIdVal <= 0 || !host:hasActiveDoc() } then { return false; }
+		if { codepoint < 32 || KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) } then { return false; }
+		local String is ch: String:fromCodePoint(code: codepoint);
+		if { ch == '' } then { return false; }
+		local DrawDoc is doc: host:currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: editingShapeIdVal);
+		if { s:id <= 0 } then { editingShapeIdVal: -1; return false; }
+		insertInlineText(doc: doc, s: s, inserted: ch);
+		return true;
+	}
+
+	local Function is insertInlineText(DrawDoc is doc, DrawShape is s, String is inserted){
+		local Int is len: s:textContent:length();
+		if { editingCaretVal < 0 } then { editingCaretVal: 0; }
+		if { editingCaretVal > len } then { editingCaretVal: len; }
+		local String is pre: s:textContent:substring(start: 0, end: editingCaretVal);
+		local String is post: s:textContent:substring(start: editingCaretVal, end: len);
+		s:textContent: "{{pre}}{{inserted}}{{post}}";
+		editingCaretVal: editingCaretVal + inserted:length();
+		markDocVisualDirty(doc: doc);
+		propsCoord:sync();
+	}
+
+	local Function of Boolean is handleInlineTextKey(Int is key, Int is mods){
+		if { !host:hasActiveDoc() } then { return false; }
+		local DrawDoc is doc: host:currentDoc();
+		local DrawShape is s: doc:findShapeById(shapeId: editingShapeIdVal);
+		if { s:id <= 0 } then { editingShapeIdVal: -1; return false; }
+		local Int is len: s:textContent:length();
+		if { editingCaretVal < 0 } then { editingCaretVal: 0; }
+		if { editingCaretVal > len } then { editingCaretVal: len; }
+		if { KeyCode:isEnter(key: key) } then {
+			insertInlineText(doc: doc, s: s, inserted: "\n");
+			return true;
+		}
+		if { key == KeyCode:LEFT } then {
+			editingCaretVal: TextEditUtil:shared:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+			host:bumpCanvasRevision();
+			return true;
+		}
+		if { key == KeyCode:RIGHT } then {
+			editingCaretVal: TextEditUtil:shared:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+			host:bumpCanvasRevision();
+			return true;
+		}
+		if { key == KeyCode:HOME } then {
+			editingCaretVal: 0;
+			host:bumpCanvasRevision();
+			return true;
+		}
+		if { key == KeyCode:END } then {
+			editingCaretVal: len;
+			host:bumpCanvasRevision();
+			return true;
+		}
+		if { key == KeyCode:BACKSPACE && editingCaretVal > 0 } then {
+			local Int is prevPos: TextEditUtil:shared:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+			local String is pre: s:textContent:substring(start: 0, end: prevPos);
+			local String is post: s:textContent:substring(start: editingCaretVal, end: len);
+			s:textContent: "{{pre}}{{post}}";
+			editingCaretVal: prevPos;
+			markDocVisualDirty(doc: doc);
+			propsCoord:sync();
+			return true;
+		}
+		if { key == KeyCode:DELETE && editingCaretVal < len } then {
+			local Int is nextPos: TextEditUtil:shared:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+			local String is pre: s:textContent:substring(start: 0, end: editingCaretVal);
+			local String is post: s:textContent:substring(start: nextPos, end: len);
+			s:textContent: "{{pre}}{{post}}";
+			markDocVisualDirty(doc: doc);
+			propsCoord:sync();
+			return true;
+		}
+		return KeyMod:hasCtrl(mods: mods) == false;
 	}
 
 	## Handles touchpad/touchscreen pinch gestures.
@@ -250,6 +381,13 @@ Class is CanvasInteractionCoordinator{
 		if { !host:hasActiveDoc() } then { return; }
 		host:lockDoc();
 		Defer:push(action: host:unlockDoc);
+		if { editingShapeIdVal > 0 } then {
+			local DrawShape is edShape: host:currentDoc():findShapeById(shapeId: editingShapeIdVal);
+			if { edShape:id > 0 && edShape:containsPoint(px: docX, py: docY) } then {
+				return;
+			}
+			commitTextEdit();
+		}
 		if { activeToolVal == DrawTool:TOUCH } then {
 			dragMode: DragMode:PAN;
 			return;
@@ -311,6 +449,18 @@ Class is CanvasInteractionCoordinator{
 			}
 			local Function of Boolean(Int) is selFn: checkShapeSelected;
 			local Boolean is alreadySel: selFn(hit:id);
+			local Int is nowMs: Time:monotonicMs();
+			if { !shift && hit:isTextKind() && hit:id == lastTextClickShapeId && (nowMs - lastTextClickMs) <= 450 } then {
+				lastTextClickMs: 0;
+				lastTextClickShapeId: -1;
+				host:setSingleSelection(id: hit:id);
+				host:setPagePropSelected(selected: false);
+				beginTextEdit(s: hit);
+				propsCoord:sync();
+				return;
+			}
+			lastTextClickMs: nowMs;
+			lastTextClickShapeId: hit:id;
 			if { !alreadySel } then {
 				host:setSingleSelection(id: hit:id);
 			}
@@ -439,10 +589,28 @@ Class is CanvasInteractionCoordinator{
 			onPointerMove(docX: docX, docY: docY);
 			drafting: false;
 			dragMode: DragMode:NONE;
+			if { draft:kind == ShapeKind:TEXT_BOX && draft:w < 12 && draft:h < 12 } then {
+				draft:w: 200;
+				draft:h: 100;
+			}
 			if { draft:w >= SpecDrawConsts:MIN_SHAPE_SIZE_PX && draft:h >= SpecDrawConsts:MIN_SHAPE_SIZE_PX } then {
 				host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
 				local DrawDoc is doc: host:currentDoc();
 				local Int is sid: doc:addShape(kind: draft:kind, x: draft:x, y: draft:y, w: draft:w, h: draft:h);
+				if { draft:kind == ShapeKind:TEXT_BOX } then {
+					local DrawShape is placedTxt: doc:findShapeById(shapeId: sid);
+					if { placedTxt:id > 0 } then {
+						host:setSingleSelection(id: sid);
+						host:setPagePropSelected(selected: false);
+						local Function(DrawTool) is stcb: onSetTool;
+						stcb(DrawTool:SELECT);
+						placedTxt:strokeWidth: 0;
+						placedTxt:textContent: '';
+						beginTextEdit(s: placedTxt);
+						host:syncAllEmitters();
+						return;
+					}
+				}
 				if { draft:kind == ShapeKind:IMAGE } then {
 					local DrawShape is placed: doc:findShapeById(shapeId: sid);
 					if { placed:id > 0 } then {
@@ -552,6 +720,8 @@ Class is CanvasInteractionCoordinator{
 			ShapeKind:POLYGON: { 'Polygon' },
 			ShapeKind:CURVE: { 'Curve' },
 			ShapeKind:IMAGE: { 'Image' },
+			ShapeKind:TEXT: { 'Text' },
+			ShapeKind:TEXT_BOX: { 'Text Box' },
 			else: { 'Rectangle' }
 		];
 	}
@@ -597,8 +767,29 @@ Class is CanvasInteractionCoordinator{
 			host:bumpCanvasRevision();
 			return true;
 		}
-		if { activeToolVal == DrawTool:RECTANGLE || activeToolVal == DrawTool:CIRCLE } then {
-			local ShapeKind is kind: if({ activeToolVal == DrawTool:CIRCLE }, { ShapeKind:CIRCLE }, { ShapeKind:RECTANGLE });
+		if { activeToolVal == DrawTool:TEXT } then {
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			local DrawDoc is doc: host:currentDoc();
+			local Int is sid: doc:addShape(kind: ShapeKind:TEXT, x: sx, y: sy, w: 60, h: 30);
+			local DrawShape is placedTxt: doc:findShapeById(shapeId: sid);
+			if { placedTxt:id > 0 } then {
+				host:setSingleSelection(id: sid);
+				host:setPagePropSelected(selected: false);
+				local Function(DrawTool) is stcb: onSetTool;
+				stcb(DrawTool:SELECT);
+				placedTxt:strokeWidth: 0;
+				placedTxt:textContent: '';
+				beginTextEdit(s: placedTxt);
+				host:syncAllEmitters();
+			}
+			return true;
+		}
+		if { activeToolVal == DrawTool:RECTANGLE || activeToolVal == DrawTool:CIRCLE || activeToolVal == DrawTool:TEXT_BOX } then {
+			local ShapeKind is kind: match activeToolVal when [
+				DrawTool:CIRCLE: { ShapeKind:CIRCLE },
+				DrawTool:TEXT_BOX: { ShapeKind:TEXT_BOX },
+				else: { ShapeKind:RECTANGLE }
+			];
 			drafting: true;
 			dragMode: DragMode:CREATE_SHAPE;
 			dragStartX: sx;

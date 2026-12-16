@@ -7,8 +7,9 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'fabric', [Color, GradientStop]],
+		['base', 'wardrobe', TextAlign],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, FillKind, ShapeKind, SwatchTarget]],
 		['specdraw', 'util', SpecDrawConsts],
 		['specdraw', 'coordinator', 'interfaces', [IDocHost, IPropertiesCoordinator]]
@@ -19,6 +20,7 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 	local BoolEmitter is pagePropVisibleEm: (initial: false);
 	local BoolEmitter is shapePropVisibleEm: (initial: false);
 	local BoolEmitter is rectCornerVisibleEm: (initial: false);
+	local BoolEmitter is textPropVisibleEm: (initial: false);
 	local BoolEmitter is gradPropVisibleEm: (initial: false);
 	local BoolEmitter is solidFillVisibleEm: (initial: true);
 	local BoolEmitter is linearGradVisibleEm: (initial: false);
@@ -44,6 +46,12 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 	local IntEmitter is shapeFillColorEm: (initial: 0xFF4C8BF5);
 	local IntEmitter is shapeFillColor2Em: (initial: 0xFF1E3A8A);
 	local FloatEmitter is shapeGradAngleEm: (initial: 0.0);
+	local TextEmitter is shapeTextContentEm: (initial: '');
+	local FloatEmitter is shapeFontSizeEm: (initial: 24.0);
+	local BoolEmitter is shapeTextBoldEm: (initial: false);
+	local BoolEmitter is shapeTextItalicEm: (initial: false);
+	local BoolEmitter is shapeTextMonoEm: (initial: false);
+	local IntEmitter is shapeTextAlignIdxEm: (initial: 0);
 
 	local SwatchTarget is armedSwatchTarget: SwatchTarget:NONE;
 	local BoolEmitter is armPageBgEm: (initial: false);
@@ -75,6 +83,7 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 	replace Function of BoolEmitter is isPageVisible(){ return pagePropVisibleEm; }
 	replace Function of BoolEmitter is isShapeVisible(){ return shapePropVisibleEm; }
 	replace Function of BoolEmitter is isRectCornerVisible(){ return rectCornerVisibleEm; }
+	replace Function of BoolEmitter is isTextVisible(){ return textPropVisibleEm; }
 	replace Function of BoolEmitter is isGradientVisible(){ return gradPropVisibleEm; }
 	replace Function of BoolEmitter is isSolidFillVisible(){ return solidFillVisibleEm; }
 	replace Function of BoolEmitter is isLinearGradVisible(){ return linearGradVisibleEm; }
@@ -98,6 +107,12 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 	replace Function of IntEmitter is shapeBorderColor(){ return shapeBorderColorEm; }
 	replace Function of IntEmitter is shapeFillColor(){ return shapeFillColorEm; }
 	replace Function of IntEmitter is shapeFillColor2(){ return shapeFillColor2Em; }
+	replace Function of TextEmitter is shapeTextContent(){ return shapeTextContentEm; }
+	replace Function of FloatEmitter is shapeFontSize(){ return shapeFontSizeEm; }
+	replace Function of BoolEmitter is shapeTextBold(){ return shapeTextBoldEm; }
+	replace Function of BoolEmitter is shapeTextItalic(){ return shapeTextItalicEm; }
+	replace Function of BoolEmitter is shapeTextMono(){ return shapeTextMonoEm; }
+	replace Function of IntEmitter is shapeTextAlignIndex(){ return shapeTextAlignIdxEm; }
 	replace Function of FloatEmitter is shapeGradAngle(){ return shapeGradAngleEm; }
 
 	## Returns the currently selected gradient stop index.
@@ -503,6 +518,74 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 		});
 	}
 
+	replace Function is setShapeTextContent(String is text){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			if { s:textContent == text } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:textContent: text;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
+	replace Function is setShapeFontSize(Float is size){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			local Int is nextFs: (size + 0.5) as Int;
+			if { nextFs < 6 } then { nextFs: 6; }
+			if { nextFs > 256 } then { nextFs: 256; }
+			if { s:fontSize == nextFs } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:fontSize: nextFs;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
+	replace Function is setShapeTextBold(Boolean is bold){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			if { s:textBold == bold } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:textBold: bold;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
+	replace Function is setShapeTextItalic(Boolean is italic){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			if { s:textItalic == italic } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:textItalic: italic;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
+	replace Function is setShapeTextMono(Boolean is mono){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			if { s:textMono == mono } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:textMono: mono;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
+	replace Function is setShapeTextAlignIndex(Int is index){
+		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
+			local TextAlign is nextAl: match [
+				{ index == 1 }: { TextAlign:CENTER },
+				{ index == 2 }: { TextAlign:RIGHT },
+				else: { TextAlign:LEFT }
+			];
+			if { s:textAlign == nextAl } then { return; }
+			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
+			s:textAlign: nextAl;
+			doc:dirty: true;
+			host:syncAllEmitters();
+		});
+	}
+
 	## Synchronizes all page, shape, and gradient property emitters from the active document and selection.
 	Function is sync(){
 		local Boolean is hasDoc: host:hasActiveDoc();
@@ -526,6 +609,7 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 			syncShapeProps(selShape: selShape);
 		} else {
 			rectCornerVisibleEm:emit(value: false);
+			textPropVisibleEm:emit(value: false);
 			gradPropVisibleEm:emit(value: false);
 			solidFillVisibleEm:emit(value: false);
 			linearGradVisibleEm:emit(value: false);
@@ -540,6 +624,21 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 			else: { 0 }
 		];
 		rectCornerVisibleEm:emit(value: selShape:kind == ShapeKind:RECTANGLE);
+		local Boolean is isTxt: selShape:isTextKind();
+		textPropVisibleEm:emit(value: isTxt);
+		if { isTxt } then {
+			shapeTextContentEm:emit(value: selShape:textContent);
+			shapeFontSizeEm:emit(value: selShape:fontSize as Float);
+			shapeTextBoldEm:emit(value: selShape:textBold);
+			shapeTextItalicEm:emit(value: selShape:textItalic);
+			shapeTextMonoEm:emit(value: selShape:textMono);
+			local Int is alIdx: match selShape:textAlign when [
+				TextAlign:CENTER: { 1 },
+				TextAlign:RIGHT: { 2 },
+				else: { 0 }
+			];
+			shapeTextAlignIdxEm:emit(value: alIdx);
+		}
 		local Boolean is isGrad: selShape:fillKind != FillKind:SOLID;
 		gradPropVisibleEm:emit(value: isGrad);
 		solidFillVisibleEm:emit(value: !isGrad);

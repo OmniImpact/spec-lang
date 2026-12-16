@@ -92,6 +92,24 @@ Class is ToolboxView{
 						selected: coord:isImageActive(),
 						tooltip: "{{SpecDrawStrings:TOOL_IMAGE}} (Insert image)",
 						onClick: coord:chooseImage
+					),
+					IconButton(
+						svg: SpecDrawIcons:SHAPE_TEXT,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isTextActive(),
+						tooltip: "{{SpecDrawStrings:TOOL_TEXT}} (Point text)",
+						onClick: coord:chooseText
+					),
+					IconButton(
+						svg: SpecDrawIcons:SHAPE_TEXT_BOX,
+						sizePt: 28.0,
+						iconSizePt: 15.0,
+						padPt: 6.0,
+						selected: coord:isTextBoxActive(),
+						tooltip: "{{SpecDrawStrings:TOOL_TEXT_BOX}} (Wrapped text box)",
+						onClick: coord:chooseTextBox
 					)
 				])
 			)

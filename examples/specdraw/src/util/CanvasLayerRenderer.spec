@@ -14,7 +14,8 @@ Class is CanvasLayerRenderer{
 		['base', 'struct', Array],
 		['base', 'sys', [as Defer(), as Mem()]],
 		['base', 'sys', 'thread', ThreadScope],
-		['specdraw', 'model', [DrawDoc, DrawShape, FillKind, ShapeKind]]
+		['specdraw', 'model', [DrawDoc, DrawShape, FillKind, ShapeKind]],
+		['specdraw', 'util', TextLayoutUtil]
 	];
 
 	## Paints all visible layers of [doc] into [ctx] at document origin ([ox], [oy]).
@@ -182,6 +183,10 @@ Class is CanvasLayerRenderer{
 			}
 			return;
 		}
+		if { shape:kind == ShapeKind:TEXT || shape:kind == ShapeKind:TEXT_BOX } then {
+			CanvasLayerRenderer:paintTextShape(ctx: ctx, ox: ox, oy: oy, shape: shape);
+			return;
+		}
 		if { shape:w <= 0 || shape:h <= 0 } then { return; }
 		local Int is sx: ox + shape:x;
 		local Int is sy: oy + shape:y;
@@ -218,6 +223,37 @@ Class is CanvasLayerRenderer{
 		ctx:fillEllipseStyled(cx: cx, cy: cy, rx: rx, ry: ry, fill: fillStyle);
 		if { shape:strokeWidth > 0 } then {
 			ctx:strokeEllipse(cx: cx, cy: cy, rx: rx, ry: ry, color: shape:strokeColor, thickness: shape:strokeWidth as Float);
+		}
+	}
+
+	local held Function is paintTextShape(DrawContext is ctx, Int is ox, Int is oy, DrawShape is shape){
+		if { shape:kind == ShapeKind:TEXT } then {
+			TextLayoutUtil:syncPointTextBounds(ctx: ctx, hasCtx: true, s: shape);
+		}
+		local Array of String is lines: TextLayoutUtil:layoutLines(ctx: ctx, hasCtx: true, s: shape);
+		local Int is fs: if({ shape:fontSize > 4 }, { shape:fontSize }, { 4 });
+		local Int is lh: TextLayoutUtil:lineHeightPx(s: shape);
+		local Int is boxX: ox + shape:x;
+		local Int is boxY: oy + shape:y;
+		local Boolean is clipBox: shape:kind == ShapeKind:TEXT_BOX && shape:w > 0 && shape:h > 0;
+		if { clipBox } then {
+			ctx:setClip(x: boxX, y: boxY, w: shape:w, h: shape:h);
+		}
+		local Int is curY: boxY;
+		lines:each(action: local Function(String is lineStr){
+			if { !clipBox || curY < boxY + shape:h } then {
+				local Int is lw: TextLayoutUtil:measureWidth(ctx: ctx, hasCtx: true, s: shape, text: lineStr);
+				local Int is lx: ox + TextLayoutUtil:alignedLineX(s: shape, lineW: lw);
+				ctx:drawTextStyled(
+					x: lx, y: curY, text: lineStr, color: shape:fillColor,
+					pixelHeight: fs, bold: shape:textBold, italic: shape:textItalic, mono: shape:textMono,
+					outlinePx: shape:strokeWidth, outlineColor: shape:strokeColor
+				);
+			}
+			curY: curY + lh;
+		});
+		if { clipBox } then {
+			ctx:clearClip();
 		}
 	}
 }

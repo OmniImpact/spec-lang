@@ -13,6 +13,7 @@ Class is DrawSvgCodec{
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [Xml, XmlNode]],
 		['base', 'fabric', [Color, GradientSpread, GradientStop]],
+		['base', 'wardrobe', TextAlign],
 		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawSvgPathParser, FillKind, ShapeKind, ShapeNode]]
 	];
 
@@ -100,7 +101,18 @@ Class is DrawSvgCodec{
 						nextMat: mulMat(a: mat, b: parseTransform(tr: attrs:get(key: 'transform', default: ''), pp: pp));
 					}
 					if { tagName != 'g' && tagName != 'defs' } then {
-						if { tagName == 'path' } then {
+						if { tagName == 'text' } then {
+							local Array of DrawShape is tSlot: Array();
+							decodeTextElement(
+								node: node, style: nextStyle, mat: nextMat,
+								gradDefs: gradDefs, pp: pp, outShapes: tSlot
+							);
+							if { tSlot:length() > 0 } then {
+								pendingOrder:add(item: -1);
+								nonPathSlots:add(item: tSlot);
+							}
+							return;
+						} else if { tagName == 'path' } then {
 							local String is d: attrs:get(key: 'd', default: '');
 							if { d:length() > 0 } then {
 								pendingD:add(item: d);
@@ -411,6 +423,82 @@ Class is DrawSvgCodec{
 			applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
 			outShapes:add(item: sh);
 		}
+	}
+
+	local Function is decodeTextElement(
+		XmlNode is node,
+		Map of String is style,
+		Array of Float is mat,
+		Map of DrawShape is gradDefs,
+		DrawSvgPathParser is pp,
+		Array of DrawShape is outShapes
+	){
+		local Map of String is attrs: node:attrs;
+		local Float is rx: pp:parseFloatStr(tok: attrs:get(key: 'x', default: '0'));
+		local Float is ry: pp:parseFloatStr(tok: attrs:get(key: 'y', default: '0'));
+		local Float is fsRaw: pp:parseFloatStr(tok: style:get(key: 'font-size', default: attrs:get(key: 'font-size', default: '24')));
+		local Int is fs: Math:round(value: fsRaw * matScaleY(mat: mat)) as Int;
+		if { fs < 6 } then { fs: 24; }
+		local String is fw: style:get(key: 'font-weight', default: attrs:get(key: 'font-weight', default: 'normal'));
+		local String is fst: style:get(key: 'font-style', default: attrs:get(key: 'font-style', default: 'normal'));
+		local String is ff: style:get(key: 'font-family', default: attrs:get(key: 'font-family', default: ''));
+		local String is ta: style:get(key: 'text-anchor', default: attrs:get(key: 'text-anchor', default: 'start'));
+		local TextAlign is align: TextAlign:LEFT;
+		if { ta == 'middle' } then { align: TextAlign:CENTER; }
+		if { ta == 'end' } then { align: TextAlign:RIGHT; }
+
+		local String is kindAttr: attrs:get(key: 'data-spec-text-kind', default: 'text');
+		local ShapeKind is tKind: if({ kindAttr == 'textbox' }, { ShapeKind:TEXT_BOX }, { ShapeKind:TEXT });
+		local Int is boxW: pp:parseFloatStr(tok: attrs:get(key: 'data-spec-box-w', default: '0')) as Int;
+		local Int is boxH: pp:parseFloatStr(tok: attrs:get(key: 'data-spec-box-h', default: '0')) as Int;
+
+		local [Byte] is textBuf: [];
+		local Int is tspanCount: 0;
+		each node:children { (XmlNode is ch)
+			if { ch:isText } then {
+				local String is t: ch:text:trim();
+				if { t:length() > 0 } then {
+					if { textBuf:length() > 0 } then { textBuf:appendString(value: "\n"); }
+					textBuf:appendString(value: ch:text);
+				}
+			} else if { ch:tag:toLower() == 'tspan' } then {
+				if { tspanCount > 0 } then { textBuf:appendString(value: "\n"); }
+				textBuf:appendString(value: ch:textContent());
+				tspanCount: tspanCount + 1;
+			}
+		}
+		local String is content: textBuf:toString();
+		if { content:length() == 0 } then { content: 'Text'; }
+
+		local Int is tx: Math:round(value: mapX(mat: mat, x: rx, y: ry)) as Int;
+		local Int is ty: Math:round(value: mapY(mat: mat, x: rx, y: ry)) as Int - fs;
+		if { boxW <= 0 } then {
+			boxW: ((content:length() as Float) * (fs as Float) * 0.6 + 8.0) as Int;
+		}
+		if { boxH <= 0 } then {
+			local Int is lineCnt: content:split(delimiter: "\n"):length();
+			boxH: lineCnt * ((fs as Float) * 1.25 + 0.5) as Int;
+		}
+		if { tKind == ShapeKind:TEXT_BOX } then {
+			if { align == TextAlign:CENTER } then { tx: tx - boxW / 2; }
+			if { align == TextAlign:RIGHT } then { tx: tx - boxW; }
+		}
+		local DrawShape is sh: (
+			kind: tKind,
+			x: tx,
+			y: ty,
+			w: boxW,
+			h: boxH,
+			strokeWidth: 0,
+			textContent: content,
+			fontSize: fs,
+			textBold: fw == 'bold' || fw == '700',
+			textItalic: fst == 'italic',
+			textMono: ff:toLower():contains(needle: 'mono'),
+			textAlign: align
+		);
+		applyStyleToShape(shape: sh, style: style, mat: mat, gradDefs: gradDefs, pp: pp);
+		outShapes:add(item: sh);
 	}
 
 	local Function is appendDecodedShape(DrawDoc is doc, DrawShape is shape){
@@ -766,6 +854,12 @@ Class is DrawSvgCodec{
 				local String is tag: if({ s:closed }, { 'polygon' }, { 'polyline' });
 				bodyLines:add(item: "{{indent}}<{{tag}} points=\"{{ptsJoined:toString()}}\" {{styleAttrs}}/>");
 			},
+			ShapeKind:TEXT: {
+				encodeSvgText(s: s, indent: indent, styleAttrs: styleAttrs, bodyLines: bodyLines);
+			},
+			ShapeKind:TEXT_BOX: {
+				encodeSvgText(s: s, indent: indent, styleAttrs: styleAttrs, bodyLines: bodyLines);
+			},
 			else: {
 				local String is d: encodeCurveD(nodes: s:nodes, closed: s:closed);
 				if { d:length() > 0 } then {
@@ -773,6 +867,64 @@ Class is DrawSvgCodec{
 				}
 			}
 		]
+	}
+
+	local Function is encodeSvgText(DrawShape is s, String is indent, String is styleAttrs, Array of String is bodyLines){
+		local Int is fs: if({ s:fontSize > 4 }, { s:fontSize }, { 4 });
+		local Int is lh: ((fs as Float) * 1.25 + 0.5) as Int;
+		local String is anchor: 'start';
+		local Int is ax: s:x;
+		if { s:textAlign == TextAlign:CENTER } then {
+			anchor: 'middle';
+			ax: s:x + s:w / 2;
+		} else if { s:textAlign == TextAlign:RIGHT } then {
+			anchor: 'end';
+			ax: s:x + s:w;
+		}
+		local Int is baseY: s:y + fs;
+		local String is fontAttrs: "font-size=\"{{fs}}\" text-anchor=\"{{anchor}}\"";
+		if { s:textBold } then { fontAttrs: "{{fontAttrs}} font-weight=\"bold\""; }
+		if { s:textItalic } then { fontAttrs: "{{fontAttrs}} font-style=\"italic\""; }
+		if { s:textMono } then { fontAttrs: "{{fontAttrs}} font-family=\"monospace\""; }
+		local String is kindAttr: if({ s:kind == ShapeKind:TEXT_BOX }, { 'textbox' }, { 'text' });
+		local String is metaAttrs: "data-spec-text-kind=\"{{kindAttr}}\" data-spec-box-w=\"{{s:w}}\" data-spec-box-h=\"{{s:h}}\"";
+		local Array of String is lines: wrapLinesForSvg(s: s);
+		local [Byte] is tspans: [];
+		local Int is li: 0;
+		while { li < lines:length() } {
+			local String is escLine: xmlEscape(s: lines:get(index: li));
+			local String is dyStr: if({ li == 0 }, { '0' }, { "{{lh}}" });
+			tspans:appendString(value: "<tspan x=\"{{ax}}\" dy=\"{{dyStr}}\">{{escLine}}</tspan>");
+			li: li + 1;
+		}
+		bodyLines:add(item: "{{indent}}<text x=\"{{ax}}\" y=\"{{baseY}}\" {{fontAttrs}} {{metaAttrs}} {{styleAttrs}}>{{tspans:toString()}}</text>");
+	}
+
+	local Function of Array of String is wrapLinesForSvg(DrawShape is s){
+		local Array of String is paragraphs: s:textContent:split(delimiter: "\n");
+		if { s:kind != ShapeKind:TEXT_BOX || s:w <= 8 } then { return paragraphs; }
+		local Int is fs: if({ s:fontSize > 4 }, { s:fontSize }, { 4 });
+		local Array of String is out: Array();
+		paragraphs:each(action: local Function(String is para){
+			if { para:length() == 0 } then {
+				out:add(item: '');
+				return;
+			}
+			local Array of String is words: para:split(delimiter: ' ');
+			local String is cur: '';
+			words:each(action: local Function(String is w){
+				local String is cand: if({ cur:length() == 0 }, { w }, { "{{cur}} {{w}}" });
+				local Int is estW: ((cand:length() as Float) * (fs as Float) * 0.58 + 0.5) as Int;
+				if { cur:length() == 0 || estW <= s:w } then {
+					cur: cand;
+				} else {
+					out:add(item: cur);
+					cur: w;
+				}
+			});
+			out:add(item: cur);
+		});
+		return out;
 	}
 
 	local Function is emitGradDef(String is gid, DrawShape is s, Array of String is defsLines){
