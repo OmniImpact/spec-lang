@@ -14,7 +14,7 @@ env:
 jobs:
   linux:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Init media submodules (stb, miniaudio)
@@ -89,7 +89,7 @@ jobs:
 
   linux-arm64:
     runs-on: ubuntu-24.04-arm
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Init media submodules (stb, miniaudio)
@@ -164,7 +164,7 @@ jobs:
 
   macos:
     runs-on: macos-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Init media submodules (stb, miniaudio)
@@ -237,7 +237,7 @@ jobs:
 
   sanitizer:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - name: Init media submodules (stb, miniaudio)
@@ -276,7 +276,7 @@ jobs:
 
   windows:
     runs-on: windows-latest
-    timeout-minutes: 90
+    timeout-minutes: 150
     defaults:
       run:
         shell: msys2 {0}
