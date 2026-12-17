@@ -5,14 +5,9 @@ Interface of ITerminalSession is ITerminalSessionCoordinator{
 	replace [String] is namespace: ['specterm', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', [SuitApp, Theme]],
 		['base', 'wardrobe', 'terminal', ITerminalSession]
 	];
-
-	## Returns the active Suit [Theme].
-	Function of Theme is getTheme();
 
 	## Returns the current UI scale multiplier.
 	Function of Float is getUiScale();
@@ -20,7 +15,7 @@ Interface of ITerminalSession is ITerminalSessionCoordinator{
 	## Returns `true` when the dark theme is active.
 	Function of Boolean is isDarkTheme();
 
-	## Applies [preset] to the Suit theme and terminal palette and persists it.
+	## Applies [preset] to the terminal palette and persists it.
 	Function is applyThemePreset(ThemePreset is preset);
 
 	## Applies and persists UI [scale].
@@ -32,10 +27,8 @@ Interface of ITerminalSession is ITerminalSessionCoordinator{
 	## Adjusts terminal font size by [delta] points.
 	Function is adjustFontPt(Float is delta);
 
-	## Spawns [command] (or default shell when empty) in a PTY on [scope].
+	## Spawns [command] (or default shell when empty) in a PTY via the configured [IPtyPort].
 	Function of Boolean is start(
-		ThreadScope is scope,
-		SuitApp is app,
 		String is command: '',
 		String is cwd: ''
 	);

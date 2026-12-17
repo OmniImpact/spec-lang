@@ -1,6 +1,5 @@
 #! Package specterm:view
-#! Single shell tab session bundling [ITerminalSessionCoordinator], [TerminalView], [ScrollView],
-#! and per-tab Scroll Lock state.
+#! Single shell tab view bundling [ITerminalSessionCoordinator], [TerminalView], and [ScrollView].
 
 Class is TermTab{
 	replace [String] is namespace: ['specterm', 'view'];
@@ -11,22 +10,21 @@ Class is TermTab{
 		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
 
-	String is title: '';
+	Int is tabId: 0;
 	ITerminalSessionCoordinator is coord;
 	TerminalView is view;
 	ScrollView is scroll: ();
 	Boolean is scrollLocked: false;
-	Boolean is overwriteMode: false;
 
-	## Initializes a [TermTab] with [title], [coord], and font/input callbacks.
+	## Initializes a [TermTab] with [tabId], [coord], and font/input callbacks.
 	replace Function is init(
-		String is title: '',
+		Int is tabId: 0,
 		ITerminalSessionCoordinator is coord,
 		Function is onFontDelta: local Function(Float is _d){},
 		Function is onFontReset: local Function(){},
 		Function is onUserInput: local Function(){}
 	){
-		:title: title;
+		:tabId: tabId;
 		:coord: coord;
 		view: TerminalView(
 			session: coord,
@@ -83,19 +81,5 @@ Class is TermTab{
 		if { !scrollLocked && !coord:getBuffer():inAltScreen } then {
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
-	}
-
-	## Toggles Insert/Overwrite mode (forwards `ESC [ 2 ~` to alt-screen TUI apps; handled on input in normal shells).
-	Function is toggleOverwriteMode(){
-		overwriteMode: !overwriteMode;
-		view:overwriteMode: overwriteMode;
-		if { coord:getBuffer():inAltScreen } then {
-			coord:sendInput(text: "{{String:fromCodePoint(code: 27)}}[2~");
-		}
-	}
-
-	## Terminates this tab's underlying PTY session.
-	Function is shutdown(){
-		coord:shutdown();
 	}
 }

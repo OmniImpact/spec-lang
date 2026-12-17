@@ -1,32 +1,29 @@
 #! Package specterm:view
-#! Pure composable About dialog for [SpecTerm].
+#! Pure composable About dialog for [SpecTerm] bound to [ISpecTermCoordinator].
 
 Class of SuitView is TermAboutDialogView{
 	replace [String] is namespace: ['specterm', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
 		['base', 'suit', Theme],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, ImageSvg]],
+		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
 		['specterm', 'util', [TermIcons, TermStrings]]
 	];
 
-	## Builds the About [Dialog] bound to [open] and [theme].
-	held Function of Dialog is build(BoolEmitter is open, Theme is theme, Function is onClose){
+	## Builds the About [Dialog] bound to [coord] and [theme].
+	held Function of Dialog is build(ISpecTermCoordinator is coord, Theme is theme){
 		local Button is okBtn: (
 			label: TermStrings:BTN_OK,
 			selected: true,
 			padXPt: 18.0,
-			onClick: {
-				open:emit(value: false);
-				onClose();
-			}
+			onClick: coord:closeAbout
 		);
 		return Dialog(
 			title: TermStrings:formatAboutTitle(),
-			open: open,
+			open: coord:aboutOpen(),
 			theme: theme,
 			widthPt: 0.0,
 			heightPt: 0.0,

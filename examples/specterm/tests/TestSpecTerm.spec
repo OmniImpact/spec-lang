@@ -166,18 +166,8 @@ Class of SpecUnitTest is TestSpecTerm{
 		Assert:isTrue(reloaded:uiScale > 1.49 && reloaded:uiScale < 1.51);
 		Assert:isTrue(reloaded:fontPt > 15.9 && reloaded:fontPt < 16.1);
 
-		local TermMenuBar is mb: TermMenuBar:build(
-			onNewShell: {},
-			onExit: {},
-			onThemePreset: local Function(ThemePreset is _p){},
-			onUiScale: local Function(Float is _s){},
-			onFontPt: local Function(Float is _f){},
-			onFontDelta: local Function(Float is _d){},
-			onAbout: {},
-			isDark: false,
-			uiScale: 1.5,
-			fontPt: 16.0
-		);
+		local SpecTermCoordinator is coord: ();
+		local TermMenuBar is mb: TermMenuBar:build(coord: coord);
 		Assert:areEqualInt(3, mb:menuBar:menus:length());
 		Assert:areEqualString(TermStrings:MENU_NEW_SHELL, mb:menuBar:menus:get(index: 0):children:get(index: 0):label);
 		Assert:isTrue(TermIcons:shared:appIcon:contains(needle: '<svg'));
@@ -353,40 +343,27 @@ Class of SpecUnitTest is TestSpecTerm{
 
 	## Verifies standalone TabBar, TermRenamePopover, full-height layout, and TermStatusBar toggles.
 	Function is testStatusBarAndFullHeightTabbedLayout(){
-		local TerminalSessionCoordinator is coord1: ();
-		local TermTab is tab1: (title: 'Shell 1', coord: coord1);
-		local TermTab is tab2: (title: 'Shell 2', coord: TerminalSessionCoordinator());
+		local SpecTermCoordinator is appCoord: ();
+		appCoord:addShellTab();
+		appCoord:addShellTab();
+		appCoord:selectTab(idx: 0);
+		local ITerminalSessionCoordinator is coord1: appCoord:sessionAt(idx: 0);
+		local TermTab is tab1: (tabId: appCoord:tabIdAt(idx: 0), coord: coord1);
+		local TermTab is tab2: (tabId: appCoord:tabIdAt(idx: 1), coord: appCoord:sessionAt(idx: 1));
 		tab2:scroll:visible: false;
 		local TabBar is tb: (
-			tabs: Array([tab1:title, tab2:title]),
+			tabs: Array([appCoord:tabTitle(idx: 0), appCoord:tabTitle(idx: 1)]),
 			selectedIndex: 0,
 			closable: true,
 			draggable: true
 		);
-		local Int is renamedIdx: -1;
-		local String is renamedTitle: '';
 		local TermRenamePopover is pop: (
 			anchor: tb as Node,
-			onRename: local Function(Int is idx, String is nextTitle){
-				renamedIdx: idx;
-				renamedTitle: nextTitle;
-			},
-			onClose: {}
+			coord: appCoord
 		);
 		local ZStack is host: (children: Array([tab1:scroll as Node, tab2:scroll as Node]));
-		local TermStatusBar is sb: TermStatusBar:build(
-			onToggleScrollLock: { tab1:scrollLocked: !tab1:scrollLocked; },
-			onToggleInsertMode: { coord1:buffer:insertMode: !coord1:buffer:insertMode; }
-		);
-		local TermMenuBar is mb: TermMenuBar:build(
-			onNewShell: {},
-			onExit: {},
-			onThemePreset: local Function(ThemePreset is _p){},
-			onUiScale: local Function(Float is _s){},
-			onFontPt: local Function(Float is _f){},
-			onFontDelta: local Function(Float is _d){},
-			onAbout: {}
-		);
+		local TermStatusBar is sb: TermStatusBar:build(coord: appCoord);
+		local TermMenuBar is mb: TermMenuBar:build(coord: appCoord);
 
 		local Column is rootCol: (gapPt: 0.0, crossAlign: Align:STRETCH);
 		rootCol:addChildFlex(child: mb:menuBar as Node, expand: false);
@@ -400,66 +377,82 @@ Class of SpecUnitTest is TestSpecTerm{
 
 		# Standalone TabBar + ZStack host must fill remaining height (> 550px in a 700px window)
 		Assert:isTrue(tab1:scroll:bounds:height > 550);
-		Assert:isTrue(coord1:buffer:rows > 24);
+		Assert:isTrue(coord1:getBuffer():rows > 24);
 
-		# Rename popover pre-fills title and commits on Enter key
+		# Rename popover pre-fills title and commits on Enter key via ISpecTermCoordinator
 		pop:openForTab(idx: 1, currentTitle: 'Shell 2');
 		Assert:isTrue(pop:popover:isOpen);
 		Assert:areEqualString('Shell 2', pop:input:text);
 		pop:input:text: 'Build Shell';
 		Assert:isTrue(pop:input:onEvent(ev: InputEvent:Key(key: KeyCode:ENTER, pressed: true, mods: 0)));
-		Assert:areEqualInt(1, renamedIdx);
-		Assert:areEqualString('Build Shell', renamedTitle);
+		Assert:areEqualString('Build Shell', appCoord:tabTitle(idx: 1));
 		Assert:isFalse(pop:popover:isOpen);
 
 		# Status bar reflects rows/cols, cursor position, Scroll Lock, and INS/OVR state (defaults to INS)
-		coord1:parser:feed(chunk: "Hello\r\nWorld", buf: coord1:buffer);
-		sb:updateFrom(buf: coord1:buffer, scrollLocked: false, overwriteMode: tab1:overwriteMode);
-		Assert:isTrue(sb:bar:leftText:contains(needle: "Rows: {{coord1:buffer:rows}}"));
-		Assert:isTrue(sb:bar:leftText:contains(needle: "Cols: {{coord1:buffer:cols}}"));
+		local TerminalBuffer is buf1: coord1:getBuffer();
+		AnsiParser():feed(chunk: "Hello\r\nWorld", buf: buf1);
+		appCoord:syncStatus();
+		Assert:isTrue(sb:bar:leftText:contains(needle: "Rows: {{buf1:rows}}"));
+		Assert:isTrue(sb:bar:leftText:contains(needle: "Cols: {{buf1:cols}}"));
 		Assert:isTrue(sb:bar:leftText:contains(needle: 'Row 2, Col 6'));
 		Assert:isFalse(sb:scrollLockBtn:selected);
 		Assert:isFalse(sb:insertModeBtn:selected);
 		Assert:areEqualString(TermStrings:STATUS_INSERT, sb:insertModeBtn:label);
 
 		# Toggle Scroll Lock & Overwrite Mode (must NOT corrupt VT100 buf:insertMode)
-		tab1:scrollLocked: true;
-		tab1:toggleOverwriteMode();
-		sb:updateFrom(buf: coord1:buffer, scrollLocked: tab1:scrollLocked, overwriteMode: tab1:overwriteMode);
+		appCoord:toggleScrollLock();
+		appCoord:toggleOverwriteMode();
+		tab1:view:overwriteMode: appCoord:overwriteMode():current();
 		Assert:isTrue(sb:scrollLockBtn:selected);
 		Assert:isTrue(sb:insertModeBtn:selected);
 		Assert:areEqualString(TermStrings:STATUS_OVERWRITE, sb:insertModeBtn:label);
-		Assert:isFalse(coord1:buffer:insertMode);
+		Assert:isFalse(buf1:insertMode);
 
 		# In overwrite mode with text ahead of cursor, typing sends Delete (ESC[3~) + char; at EOL sends char only
 		local String is esc: String:fromCodePoint(code: 27);
-		coord1:buffer:moveCursor(row: 1, col: 0);
+		buf1:moveCursor(row: 1, col: 0);
 		Assert:isTrue(tab1:view:onEvent(ev: InputEvent:TextChar(codepoint: 88, mods: 0)));
 		Assert:areEqualString("{{esc}}[3~X", tab1:view:lastSentInput);
-		coord1:buffer:moveCursor(row: 1, col: 5);
+		buf1:moveCursor(row: 1, col: 5);
 		Assert:isTrue(tab1:view:onEvent(ev: InputEvent:TextChar(codepoint: 89, mods: 0)));
 		Assert:areEqualString('Y', tab1:view:lastSentInput);
+		sb:dispose();
 	}
 
-	## Verifies SpecTermCoordinator tab lifecycle: add, select, rename, reorder, and close.
+	## Verifies SpecTermCoordinator tab lifecycle headlessly (no TabBar, ZStack, or TermStatusBar).
 	Function is testSpecTermCoordinatorTabLifecycle(){
-		local TabBar is tb: (closable: true, draggable: true);
-		local ZStack is host: ();
-		local TermStatusBar is sb: TermStatusBar:build(onToggleScrollLock: {}, onToggleInsertMode: {});
-		local SpecTermCoordinator is coord: (tabBar: tb, termHost: host, statusBar: sb);
+		local SpecTermCoordinator is coord: ();
 		local ISpecTermCoordinator is iface: coord;
 
 		coord:addShellTab();
 		coord:addShellTab();
 		Assert:areEqualInt(2, iface:tabCount());
 		Assert:areEqualInt(1, iface:activeTabIndex());
+		Assert:areEqualInt(1, iface:activeTab():current());
+		Assert:areEqualInt(2, iface:tabTitles():current():length());
+		Assert:isTrue(iface:terminalFocused():current());
 
 		iface:renameTab(idx: 1, nextTitle: 'Logs');
 		Assert:areEqualString('Logs', iface:tabTitle(idx: 1));
+		Assert:areEqualString('Logs', iface:tabTitles():current():get(index: 1));
 
 		iface:reorderTab(fromIdx: 1, toIdx: 0);
 		Assert:areEqualString('Logs', iface:tabTitle(idx: 0));
 		Assert:areEqualInt(0, iface:activeTabIndex());
+		Assert:areEqualInt(0, iface:activeTab():current());
+
+		iface:toggleScrollLock();
+		Assert:isTrue(iface:scrollLocked():current());
+		iface:toggleOverwriteMode();
+		Assert:isTrue(iface:overwriteMode():current());
+		Assert:areEqualString(TermStrings:STATUS_OVERWRITE, iface:insertModeLabel():current());
+
+		iface:openAbout();
+		Assert:isTrue(iface:aboutOpen():current());
+		Assert:isFalse(iface:terminalFocused():current());
+		iface:closeAbout();
+		Assert:isFalse(iface:aboutOpen():current());
+		Assert:isTrue(iface:terminalFocused():current());
 
 		Assert:isFalse(iface:closeTab(idx: 1));
 		Assert:areEqualInt(1, iface:tabCount());

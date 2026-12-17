@@ -33,43 +33,41 @@ Class of SpecUnitTest is TestSuitShape3D{
 		Assert:isTrue(coord:running():current());
 		Assert:isFalse(coord:aboutOpen():current());
 		Assert:areEqualInt(Shape3DConstants:FPS_60, coord:targetFps():current());
-		Assert:isTrue(coord:isFps60());
+		Assert:isTrue(coord:fps60Checked():current());
 		Assert:areEqualInt(Shape3DConstants:SPEED_100, coord:speedPercent():current());
-		Assert:isTrue(coord:isSpeed100());
+		Assert:isTrue(coord:speed100Checked():current());
 
-		local Int is menuUpdates: 0;
-		local Int is redraws: 0;
-		local Int is lastFpsCallback: -1;
-		local Boolean is stopped: false;
-		coord:bindViewCallbacks(
-			onStop: { stopped: true; },
-			onTargetFps: local Function(Int is fps){ lastFpsCallback: fps; },
-			onRedraw: { redraws: redraws + 1; },
-			onMenuStateChanged: { menuUpdates: menuUpdates + 1; }
-		);
+		local Int is fpsUpdates: 0;
+		local Int is lastFps: -1;
+		coord:targetFps():collect(onEmit: local Function(Int is fps){
+			fpsUpdates: fpsUpdates + 1;
+			lastFps: fps;
+		});
 
 		coord:setFps30();
 		Assert:areEqualInt(30, coord:targetFps():current());
-		Assert:areEqualInt(30, lastFpsCallback);
-		Assert:isTrue(coord:isFps30());
-		Assert:isFalse(coord:isFps60());
+		Assert:areEqualInt(30, lastFps);
+		Assert:isTrue(coord:fps30Checked():current());
+		Assert:isFalse(coord:fps60Checked():current());
 
 		coord:setFpsUnlocked();
 		Assert:areEqualInt(0, coord:targetFps():current());
-		Assert:isTrue(coord:isFpsUnlocked());
+		Assert:isTrue(coord:fpsUnlockedChecked():current());
+		Assert:isFalse(coord:fps30Checked():current());
 
 		coord:setSpeed50();
 		Assert:areEqualInt(50, coord:speedPercent():current());
-		Assert:isTrue(coord:isSpeed50());
+		Assert:isTrue(coord:speed50Checked():current());
+		Assert:isFalse(coord:speed100Checked():current());
 		Assert:areClose(0.5, coord:speedMult():current(), 0.01);
 
 		coord:setSpeed200();
 		Assert:areEqualInt(200, coord:speedPercent():current());
-		Assert:isTrue(coord:isSpeed200());
+		Assert:isTrue(coord:speed200Checked():current());
+		Assert:isFalse(coord:speed50Checked():current());
 		Assert:areClose(2.0, coord:speedMult():current(), 0.01);
 
-		Assert:areEqualInt(4, menuUpdates);
-		Assert:areEqualInt(4, redraws);
+		Assert:areEqualInt(3, fpsUpdates);
 
 		coord:recordFrame(nowMs: 1000);
 		repeat 12 { coord:recordFrame(nowMs: 1200); }
@@ -79,7 +77,6 @@ Class of SpecUnitTest is TestSuitShape3D{
 		Assert:isTrue(coord:aboutOpen():current());
 		coord:requestQuit();
 		Assert:isFalse(coord:running():current());
-		Assert:isTrue(stopped);
 	}
 
 	Function is testHeadlessAppRendersFrames(){

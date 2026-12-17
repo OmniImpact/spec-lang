@@ -1,29 +1,20 @@
 #! Package suitshowcase:view
 #! Main Suit Showcase shell view: MenuBar, resizable sidebar, lazy NavStack, status bar, and About dialog.
 
-Class of SuitView, IShowcaseHost is ShowcaseView{
+Class of SuitView is ShowcaseView{
 	replace [String] is namespace: ['suitshowcase', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', SignalBag],
 		['base', 'suit', [SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
 		['base', 'fabric', [ThemePreset, DrawContext]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
-		['suitshowcase', 'coordinator', 'interfaces', [IShowcaseCoordinator, IShowcaseHost]],
+		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator],
 		['suitshowcase', 'view', [IntroView, ThemeBuilderView, MaterialPlaygroundView, FillsFxView, ColorsView, DateTimeView, SurfaceView, InputsView, ProgressView, BarsView, OverlaysView, CollectionsView, TreeViewPage, FileTreeViewPage, CodeEditorPage, InteractionView, IconsView, VulkanView, AboutDialogView]]
 	];
-
-	SuitApp is app: (title: ShowcaseStrings:APP_TITLE);
-
-	replace Function is onRedraw(){
-		app:requestUiRedraw();
-	}
-
-	replace Function is onRouteSelect(ShowcaseRoute is _route){
-		app:requestUiRedraw();
-	}
 
 	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord){
 		NavStack(
@@ -94,7 +85,6 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 
 	held Function of SuitApp is build(IShowcaseCoordinator is coord){
 		local Theme is theme: coord:getTheme();
-		local ShowcaseView is shell: ();
 		local SuitApp is app: (
 			title: ShowcaseStrings:APP_TITLE,
 			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
@@ -102,8 +92,16 @@ Class of SuitView, IShowcaseHost is ShowcaseView{
 			useVulkan: false,
 			iconSvg: ShowcaseIcons:APP_ICON_SVG
 		);
-		shell:app: app;
-		coord:bindHost(host: shell);
+		local SignalBag is bag: ();
+		bag:track(slot: 'redraw', emitter: coord:redrawRevision(), collector: coord:redrawRevision():collect(
+			onEmit: local Function(Int is _rev){
+				app:requestUiRedraw();
+			}
+		));
+		app:onCloseRequest: local Function of Boolean(){
+			bag:clear();
+			return true;
+		};
 
 		local Dialog is aboutDlg: AboutDialogView:build(coord: coord:about(), theme: theme);
 		app:addDialog(dlg: aboutDlg);

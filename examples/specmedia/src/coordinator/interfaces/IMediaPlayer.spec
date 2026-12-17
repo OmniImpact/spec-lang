@@ -6,7 +6,7 @@ Interface is IMediaPlayer{
 	replace [String] is namespace: ['specmedia', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [FloatEmitter, TextEmitter]],
+		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'fabric', PixelCanvas]
 	];
 
@@ -16,8 +16,8 @@ Interface is IMediaPlayer{
 	## Returns `true` while playback is active.
 	Function of Boolean is isPlaying();
 
-	## Registers [fn] to be invoked when a frame or state change requires repaint.
-	Function is setOnInvalidate(Function() is fn);
+	## Emits an incrementing revision counter when a frame or playback state change requires repaint.
+	Function of IntEmitter is frameRevision();
 
 	## Emits total media duration in seconds.
 	Function of FloatEmitter is durationSecEm();
@@ -59,11 +59,12 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	];
 
 	local FloatEmitter is zeroFloat: (initial: 0.0);
+	local IntEmitter is zeroInt: (initial: 0);
 	local TextEmitter is emptyText: (initial: '');
 
 	replace Function is withVideoFrame(Function(PixelCanvas) is fn){}
 	replace Function of Boolean is isPlaying(){ return false; }
-	replace Function is setOnInvalidate(Function() is fn){}
+	replace Function of IntEmitter is frameRevision(){ return zeroInt; }
 	replace Function of FloatEmitter is durationSecEm(){ return zeroFloat; }
 	replace Function of FloatEmitter is positionSecEm(){ return zeroFloat; }
 	replace Function of TextEmitter is timeTextEm(){ return emptyText; }

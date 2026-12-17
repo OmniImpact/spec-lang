@@ -6,11 +6,11 @@ Interface is IShowcaseCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [FloatEmitter, TextEmitter]],
+		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
 		['suitshowcase', 'util', ShowcaseRoute],
-		['suitshowcase', 'coordinator', 'interfaces', [IAboutCoordinator, IShowcaseHost]]
+		['suitshowcase', 'coordinator', 'interfaces', IAboutCoordinator]
 	];
 
 	## Returns the sub-coordinator interface for the About dialog.
@@ -46,16 +46,16 @@ Interface is IShowcaseCoordinator{
 	## Returns the reactive stepped progress label emitter.
 	Function of TextEmitter is stepBarLabel();
 
-	## Binds the outbound [IShowcaseHost] port.
-	Function is bindHost(IShowcaseHost is host);
+	## Returns the reactive UI redraw revision emitter.
+	Function of IntEmitter is redrawRevision();
 
-	## Requests a host UI redraw.
+	## Requests a UI redraw.
 	Function is requestRedraw();
 
 	## Applies [preset] to the active theme and requests a redraw.
 	Function is applyThemePreset(ThemePreset is preset);
 
-	## Navigates to [r] and notifies the host.
+	## Navigates to [r] and requests a redraw.
 	Function is selectRoute(ShowcaseRoute is r);
 
 	## Navigates to the route at [idx].

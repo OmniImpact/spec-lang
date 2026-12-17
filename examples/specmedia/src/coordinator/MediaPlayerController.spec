@@ -8,7 +8,7 @@ Class of IMediaPlayer is MediaPlayerController{
 	merge [[String]] is using: [
 		['base', 'core', Result],
 		['base', 'struct', List],
-		['base', 'signal', [FloatEmitter, TextEmitter]],
+		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'sys', [as Defer(), as Process(), SpinLock]],
 		['base', 'audio', Audio],
 		['base', 'audio', as Audio()],
@@ -22,8 +22,10 @@ Class of IMediaPlayer is MediaPlayerController{
 	local Boolean is videoFrameReady: false;
 	local Boolean is playing: false;
 	local Boolean is atEof: false;
-	local Function() is onInvalidate: local Function(){};
 	local SpinLock is stateLock: ();
+
+	local IntEmitter is frameRevisionEmVal: (initial: 0);
+	local Int is frameRevCounter: 0;
 
 	local FloatEmitter is positionSecEmVal: (initial: 0.0);
 	local FloatEmitter is durationSecEmVal: (initial: 1.0);
@@ -50,6 +52,7 @@ Class of IMediaPlayer is MediaPlayerController{
 			videoFrameBuf:clear(color: Color():toArgb());
 			videoFrameReady: true;
 			stream:readVideoFrame(dstCanvas: videoFrameBuf);
+			bumpFrameRevision();
 		}
 		local Float is durSec: (stream:durationMs as Float) / 1000.0;
 		if { durSec < 0.1 } then { durSec: 1.0; }
@@ -73,10 +76,11 @@ Class of IMediaPlayer is MediaPlayerController{
 		return playing && !closing;
 	}
 
-	replace Function is setOnInvalidate(Function() is fn){
-		stateLock:lock();
-		Defer:push(action: local Function(){ stateLock:unlock(); });
-		onInvalidate: fn;
+	replace Function of IntEmitter is frameRevision(){ return frameRevisionEmVal; }
+
+	local Function is bumpFrameRevision(){
+		frameRevCounter: frameRevCounter + 1;
+		frameRevisionEmVal:emit(value: frameRevCounter);
 	}
 
 	replace Function of FloatEmitter is durationSecEm(){ return durationSecEmVal; }
@@ -117,6 +121,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		playLabelEmVal:emit(value: 'Play');
 		fpsFrameCount: 0;
 		fpsTextEmVal:emit(value: 'FPS: 0');
+		bumpFrameRevision();
 	}
 
 	local Function is seekLocked(Float is sec){
@@ -131,6 +136,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		lastTickMs: Process:clockMs();
 		if { videoFrameReady } then {
 			stream:readVideoFrame(dstCanvas: videoFrameBuf);
+			bumpFrameRevision();
 		}
 		updateTimeUi(posMs: targetMs);
 	}
@@ -154,7 +160,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		atEof: false;
 		playing: true;
 		playLabelEmVal:emit(value: 'Pause');
-		onInvalidate();
+		bumpFrameRevision();
 	}
 
 	replace Function is seekSeconds(Float is sec){
@@ -162,7 +168,6 @@ Class of IMediaPlayer is MediaPlayerController{
 		Defer:push(action: local Function(){ stateLock:unlock(); });
 		if { closing || !stream:isOpen() } then { return; }
 		seekLocked(sec: sec);
-		onInvalidate();
 	}
 
 	replace Function is tick(){
@@ -202,6 +207,7 @@ Class of IMediaPlayer is MediaPlayerController{
 			local Int is vr: stream:readVideoFrame(dstCanvas: videoFrameBuf);
 			if { vr == 1 } then {
 				fpsFrameCount: fpsFrameCount + 1;
+				bumpFrameRevision();
 			} else if { vr < 0 || (vr == 0 && !stream:hasAudio) } then {
 				reachedEnd: true;
 			}
@@ -227,7 +233,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		Defer:push(action: local Function(){ stateLock:unlock(); });
 		closing: true;
 		playing: false;
-		onInvalidate: local Function(){};
+		bumpFrameRevision();
 		if { hasAudioDev } then {
 			audioDev:close();
 			hasAudioDev: false;

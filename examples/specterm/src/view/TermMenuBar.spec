@@ -1,5 +1,5 @@
 #! Package specterm:view
-#! Top [MenuBar] for [SpecTerm] providing File -> Exit, View -> Theme/Scale/Text Size, and Help -> About.
+#! Top [MenuBar] for [SpecTerm] bound to hoisted [ISpecTermCoordinator].
 
 Class is TermMenuBar{
 	replace [String] is namespace: ['specterm', 'view'];
@@ -8,95 +8,98 @@ Class is TermMenuBar{
 		['base', 'struct', Array],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuBar, MenuEntry, MenuEntryKind]],
+		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
 		['specterm', 'util', TermStrings]
 	];
 
 	MenuBar is menuBar: ();
 
-	held local Function of MenuEntry is makeScaleEntry(Int is pct, Float is scaleVal, Int is activePct, Function is onUiScale){
+	held local Function of MenuEntry is makeScaleEntry(
+		Int is pct,
+		Float is scaleVal,
+		Int is activePct,
+		ISpecTermCoordinator is coord
+	){
 		return MenuEntry(
 			label: "{{pct}}%",
 			kind: MenuEntryKind:RADIO,
 			checked: pct == activePct,
-			onSelect: { onUiScale(scaleVal); }
+			onSelect: { coord:applyUiScale(scale: scaleVal); }
 		);
 	}
 
-	held local Function of MenuEntry is makeFontEntry(Int is ptInt, Float is ptVal, Int is activePt, Function is onFontPt){
+	held local Function of MenuEntry is makeFontEntry(
+		Int is ptInt,
+		Float is ptVal,
+		Int is activePt,
+		ISpecTermCoordinator is coord
+	){
 		return MenuEntry(
 			label: "{{ptInt}}pt",
 			kind: MenuEntryKind:RADIO,
 			checked: ptInt == activePt,
-			onSelect: { onFontPt(ptVal); }
+			onSelect: { coord:applyFontPt(pt: ptVal); }
 		);
 	}
 
-	## Builds the [TermMenuBar] wired to new-shell, theme, scale, text size, about, and exit callbacks.
-	held Function of TermMenuBar is build(
-		Function is onNewShell,
-		Function is onExit,
-		Function is onThemePreset,
-		Function is onUiScale,
-		Function is onFontPt,
-		Function is onFontDelta,
-		Function is onAbout,
-		Boolean is isDark: true,
-		Float is uiScale: 1.0,
-		Float is fontPt: 13.0
-	){
+	## Builds the [TermMenuBar] bound to [coord].
+	held Function of TermMenuBar is build(ISpecTermCoordinator is coord){
 		local TermMenuBar is out: ();
+		local Boolean is isDark: coord:isDarkTheme();
+		local Float is uiScale: coord:activeUiScale();
+		local Float is fontPt: coord:activeFontPt();
 
 		local MenuEntry is newShellItem: (
 			label: TermStrings:MENU_NEW_SHELL,
-			onSelect: onNewShell
+			onSelect: coord:spawnNewShellTab
 		);
 		local MenuEntry is exitItem: (
 			label: TermStrings:MENU_EXIT,
-			onSelect: onExit
+			onSelect: coord:requestExit
 		);
 
 		local MenuEntry is lightItem: (
 			label: TermStrings:MENU_THEME_LIGHT,
 			kind: MenuEntryKind:RADIO,
 			checked: !isDark,
-			onSelect: { onThemePreset(ThemePreset:LIGHT); }
+			onSelect: { coord:applyThemePreset(preset: ThemePreset:LIGHT); }
 		);
 		local MenuEntry is darkItem: (
 			label: TermStrings:MENU_THEME_DARK,
 			kind: MenuEntryKind:RADIO,
 			checked: isDark,
-			onSelect: { onThemePreset(ThemePreset:DARK); }
+			onSelect: { coord:applyThemePreset(preset: ThemePreset:DARK); }
 		);
 
 		local Int is activePct: ((uiScale * 100.0) + 0.5) as Int;
 		local Array of MenuEntry is scaleItems: Array([
-			TermMenuBar:makeScaleEntry(pct: 75, scaleVal: 0.75, activePct: activePct, onUiScale: onUiScale),
-			TermMenuBar:makeScaleEntry(pct: 100, scaleVal: 1.0, activePct: activePct, onUiScale: onUiScale),
-			TermMenuBar:makeScaleEntry(pct: 125, scaleVal: 1.25, activePct: activePct, onUiScale: onUiScale),
-			TermMenuBar:makeScaleEntry(pct: 150, scaleVal: 1.5, activePct: activePct, onUiScale: onUiScale),
-			TermMenuBar:makeScaleEntry(pct: 175, scaleVal: 1.75, activePct: activePct, onUiScale: onUiScale),
-			TermMenuBar:makeScaleEntry(pct: 200, scaleVal: 2.0, activePct: activePct, onUiScale: onUiScale)
+			TermMenuBar:makeScaleEntry(pct: 75, scaleVal: 0.75, activePct: activePct, coord: coord),
+			TermMenuBar:makeScaleEntry(pct: 100, scaleVal: 1.0, activePct: activePct, coord: coord),
+			TermMenuBar:makeScaleEntry(pct: 125, scaleVal: 1.25, activePct: activePct, coord: coord),
+			TermMenuBar:makeScaleEntry(pct: 150, scaleVal: 1.5, activePct: activePct, coord: coord),
+			TermMenuBar:makeScaleEntry(pct: 175, scaleVal: 1.75, activePct: activePct, coord: coord),
+			TermMenuBar:makeScaleEntry(pct: 200, scaleVal: 2.0, activePct: activePct, coord: coord)
 		]);
 
 		local Int is activePt: (fontPt + 0.5) as Int;
 		local Array of MenuEntry is fontItems: Array([
-			MenuEntry(label: TermStrings:MENU_TEXT_LARGER, shortcut: 'Ctrl+=', onSelect: { onFontDelta(1.0); }),
-			MenuEntry(label: TermStrings:MENU_TEXT_SMALLER, shortcut: 'Ctrl+-', onSelect: { onFontDelta(-1.0); }),
-			MenuEntry(label: TermStrings:MENU_TEXT_RESET, shortcut: 'Ctrl+0', onSelect: { onFontPt(13.0); }),
+			MenuEntry(label: TermStrings:MENU_TEXT_LARGER, shortcut: 'Ctrl+=', onSelect: { coord:adjustFontPt(delta: 1.0); }),
+			MenuEntry(label: TermStrings:MENU_TEXT_SMALLER, shortcut: 'Ctrl+-', onSelect: { coord:adjustFontPt(delta: -1.0); }),
+			MenuEntry(label: TermStrings:MENU_TEXT_RESET, shortcut: 'Ctrl+0', onSelect: coord:resetFontPt),
 			MenuEntry(kind: MenuEntryKind:SEPARATOR),
-			TermMenuBar:makeFontEntry(ptInt: 10, ptVal: 10.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 12, ptVal: 12.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 13, ptVal: 13.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 14, ptVal: 14.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 16, ptVal: 16.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 18, ptVal: 18.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 20, ptVal: 20.0, activePt: activePt, onFontPt: onFontPt),
-			TermMenuBar:makeFontEntry(ptInt: 24, ptVal: 24.0, activePt: activePt, onFontPt: onFontPt)
+			TermMenuBar:makeFontEntry(ptInt: 10, ptVal: 10.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 12, ptVal: 12.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 13, ptVal: 13.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 14, ptVal: 14.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 16, ptVal: 16.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 18, ptVal: 18.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 20, ptVal: 20.0, activePt: activePt, coord: coord),
+			TermMenuBar:makeFontEntry(ptInt: 24, ptVal: 24.0, activePt: activePt, coord: coord)
 		]);
 
 		local MenuEntry is aboutItem: (
 			label: TermStrings:MENU_ABOUT,
-			onSelect: onAbout
+			onSelect: coord:openAbout
 		);
 
 		out:menuBar: MenuBar(menus: Array([

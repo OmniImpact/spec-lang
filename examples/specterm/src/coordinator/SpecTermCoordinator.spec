@@ -1,46 +1,63 @@
 #! Package specterm:coordinator
-#! CIMV application coordinator for [SpecTerm]: owns tab lifecycle, ordering,
-#! rename, theme/scale/font propagation, focus management, and PTY polling.
+#! CIMV application coordinator for [SpecTerm]: owns [TermTabModel] lifecycle, ordering,
+#! rename, theme/scale/font propagation, reactive emitters, and PTY polling via [ITermHost]/[IPtyPort].
 
 Class of ISpecTermCoordinator is SpecTermCoordinator{
 	replace [String] is namespace: ['specterm', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
-		['base', 'suit', [SuitApp, Theme]],
-		['base', 'suit', 'layout', [Node, ZStack]],
-		['base', 'scrap', TabBar],
+		['base', 'wardrobe', 'terminal', TerminalBuffer],
+		['specterm', 'model', [TermSettings, TermTabModel]],
 		['specterm', 'coordinator', TerminalSessionCoordinator],
-		['specterm', 'coordinator', 'interfaces', [ISpecTermCoordinator, ITerminalSessionCoordinator]],
-		['specterm', 'util', [TermSettingsStore, TermStrings]],
-		['specterm', 'view', [TermStatusBar, TermTab]]
+		['specterm', 'coordinator', 'interfaces', [IPtyPort, ISpecTermCoordinator, ITermHost, ITerminalSessionCoordinator, NoOpPtyPort, NoOpTermHost]],
+		['specterm', 'util', TermStrings]
 	];
 
-	Array of TermTab is tabs: Array();
+	Array of TermTabModel is tabs: Array();
+	Array of ITerminalSessionCoordinator is sessions: Array();
 	local Int is nextTabNum: 1;
+	local Int is nextTabId: 1;
 	local Int is selectedIdx: 0;
-	TabBar is tabBar;
-	ZStack is termHost;
-	TermStatusBar is statusBar;
-	Function is onRedraw: local Function(){};
-	Function is onThemeChanged: local Function(Theme is _theme){};
+	ITermHost is host: NoOpTermHost();
+	Function of IPtyPort() is ptyFactory: local Function of IPtyPort(){ return NoOpPtyPort(); };
 
-	## Initializes a [SpecTermCoordinator] wired to [tabBar], [termHost], and [statusBar].
+	StringListEmitter is tabTitlesEmitter: (initial: []);
+	StringListEmitter is tabIdsEmitter: (initial: []);
+	IntEmitter is activeTabEmitter: (initial: 0);
+	BoolEmitter is terminalFocusedEmitter: (initial: true);
+	BoolEmitter is scrollLockedEmitter: (initial: false);
+	BoolEmitter is overwriteModeEmitter: (initial: false);
+	TextEmitter is insertModeLabelEmitter: (initial: TermStrings:STATUS_INSERT);
+	TextEmitter is statusSummaryEmitter: (initial: '');
+	BoolEmitter is darkThemeEmitter: (initial: true);
+	FloatEmitter is uiScaleEmitter: (initial: TermSettings:DEFAULT_SCALE);
+	FloatEmitter is fontPtEmitter: (initial: TermSettings:DEFAULT_FONT_PT);
+	BoolEmitter is aboutOpenEmitter: (initial: false);
+
+	## Initializes a [SpecTermCoordinator] with optional [host] and [ptyFactory] ports.
 	replace Function is init(
-		TabBar is tabBar,
-		ZStack is termHost,
-		TermStatusBar is statusBar,
-		Function is onRedraw: local Function(){},
-		Function is onThemeChanged: local Function(Theme is _theme){}
+		ITermHost is host: NoOpTermHost(),
+		Function of IPtyPort() is ptyFactory: local Function of IPtyPort(){ return NoOpPtyPort(); }
 	){
-		:tabBar: tabBar;
-		:termHost: termHost;
-		:statusBar: statusBar;
-		:onRedraw: onRedraw;
-		:onThemeChanged: onThemeChanged;
+		:host: host;
+		:ptyFactory: ptyFactory;
 	}
+
+	replace Function of StringListEmitter is tabTitles(){ return tabTitlesEmitter; }
+	replace Function of StringListEmitter is tabIds(){ return tabIdsEmitter; }
+	replace Function of IntEmitter is activeTab(){ return activeTabEmitter; }
+	replace Function of BoolEmitter is terminalFocused(){ return terminalFocusedEmitter; }
+	replace Function of BoolEmitter is scrollLocked(){ return scrollLockedEmitter; }
+	replace Function of BoolEmitter is overwriteMode(){ return overwriteModeEmitter; }
+	replace Function of TextEmitter is insertModeLabel(){ return insertModeLabelEmitter; }
+	replace Function of TextEmitter is statusSummary(){ return statusSummaryEmitter; }
+	replace Function of BoolEmitter is darkTheme(){ return darkThemeEmitter; }
+	replace Function of FloatEmitter is uiScale(){ return uiScaleEmitter; }
+	replace Function of FloatEmitter is fontPt(){ return fontPtEmitter; }
+	replace Function of BoolEmitter is aboutOpen(){ return aboutOpenEmitter; }
 
 	replace Function of Int is tabCount(){ return tabs:length(); }
 
@@ -54,248 +71,271 @@ Class of ISpecTermCoordinator is SpecTermCoordinator{
 		return tabs:get(index: idx):title;
 	}
 
-	replace Function of Theme is activeTheme(){
-		if { tabs:length() > 0 } then { return tabs:get(index: activeTabIndex()):coord:getTheme(); }
-		return Theme();
+	replace Function of Int is tabIdAt(Int is idx){
+		if { idx < 0 || idx >= tabs:length() } then { return -1; }
+		return tabs:get(index: idx):id;
+	}
+
+	replace Function of ITerminalSessionCoordinator is sessionAt(Int is idx){
+		if { idx < 0 || idx >= sessions:length() } then { return TerminalSessionCoordinator(); }
+		return sessions:get(index: idx);
 	}
 
 	replace Function of Boolean is isDarkTheme(){
-		if { tabs:length() > 0 } then { return tabs:get(index: activeTabIndex()):coord:isDarkTheme(); }
+		if { sessions:length() > 0 } then { return sessions:get(index: activeTabIndex()):isDarkTheme(); }
 		return true;
 	}
 
 	replace Function of Float is activeUiScale(){
-		if { tabs:length() > 0 } then { return tabs:get(index: activeTabIndex()):coord:getUiScale(); }
-		return TermSettingsStore:DEFAULT_SCALE;
+		if { sessions:length() > 0 } then { return sessions:get(index: activeTabIndex()):getUiScale(); }
+		return TermSettings:DEFAULT_SCALE;
 	}
 
 	replace Function of Float is activeFontPt(){
-		if { tabs:length() > 0 } then { return tabs:get(index: activeTabIndex()):coord:getFontPt(); }
-		return TermSettingsStore:DEFAULT_FONT_PT;
-	}
-
-	local Function is notifyRedraw(){
-		local Function is cb: onRedraw;
-		cb();
-	}
-
-	local Function is notifyTheme(Theme is theme){
-		local Function is cb: onThemeChanged;
-		cb(theme);
+		if { sessions:length() > 0 } then { return sessions:get(index: activeTabIndex()):getFontPt(); }
+		return TermSettings:DEFAULT_FONT_PT;
 	}
 
 	local Function is syncStatusBar(){
 		if { tabs:length() > 0 } then {
-			local TermTab is cur: tabs:get(index: activeTabIndex());
-			statusBar:updateFrom(buf: cur:coord:getBuffer(), scrollLocked: cur:scrollLocked, overwriteMode: cur:overwriteMode);
+			local Int is sel: activeTabIndex();
+			local TermTabModel is cur: tabs:get(index: sel);
+			local TerminalBuffer is buf: sessions:get(index: sel):getBuffer();
+			local Int is curRow: buf:cursorRow + 1;
+			local Int is curCol: buf:cursorCol + 1;
+			statusSummaryEmitter:emit(value: "Rows: {{buf:rows}}  Cols: {{buf:cols}}   ·   Row {{curRow}}, Col {{curCol}}");
+			scrollLockedEmitter:emit(value: cur:scrollLocked);
+			overwriteModeEmitter:emit(value: cur:overwriteMode);
+			insertModeLabelEmitter:emit(value: if({ cur:overwriteMode }, { TermStrings:STATUS_OVERWRITE }, { TermStrings:STATUS_INSERT }));
 		}
 	}
 
-	local Function is refreshTabsUi(Int is nextSel){
+	local Function is syncSettingsEmitters(){
+		darkThemeEmitter:emit(value: isDarkTheme());
+		uiScaleEmitter:emit(value: activeUiScale());
+		fontPtEmitter:emit(value: activeFontPt());
+	}
+
+	local Function is refreshTabsState(Int is nextSel){
 		local Int is sel: nextSel;
 		if { sel >= tabs:length() } then { sel: tabs:length() - 1; }
 		if { sel < 0 } then { sel: 0; }
 		selectedIdx: sel;
 
-		local Array of String is titles: Array();
-		local Array of Node is hostNodes: Array();
-		termHost:clearChildren();
+		local [String] is titles: [];
+		local [String] is ids: [];
 		times tabs:length() { (Int is i)
-			local TermTab is t: tabs:get(index: i);
-			titles:add(item: t:title);
-			t:scroll:visible: i == sel;
-			t:scroll:setParent(parent: termHost as Node);
-			t:scroll:setScale(scale: termHost:activeScale);
-			hostNodes:add(item: t:scroll as Node);
+			local TermTabModel is t: tabs:get(index: i);
+			titles:push(item: t:title);
+			ids:push(item: "{{t:id}}");
 		}
-		termHost:children: hostNodes;
-		tabBar:tabs: titles;
-		tabBar:setSelectedIndex(idx: sel);
-		tabBar:markLayoutDirty();
-		termHost:markLayoutDirty();
-		if { tabs:length() > 0 } then {
-			local Theme is curTheme: tabs:get(index: 0):coord:getTheme();
-			tabBar:applyTheme(theme: curTheme);
-			termHost:applyTheme(theme: curTheme);
-		}
-		focusActiveTab();
+		tabIdsEmitter:emit(value: ids);
+		tabTitlesEmitter:emit(value: titles);
+		activeTabEmitter:emit(value: sel);
+		terminalFocusedEmitter:emit(value: true);
 		syncStatusBar();
 	}
 
 	## Adds a new tab without starting a PTY (used by tests and initial setup).
 	Function is addShellTab(){
-		local ITerminalSessionCoordinator is tabCoord: TerminalSessionCoordinator();
+		local Function of IPtyPort() is factory: ptyFactory;
+		local ITerminalSessionCoordinator is tabCoord: TerminalSessionCoordinator(ptyPort: factory(), host: host);
 		local String is title: "{{TermStrings:TAB_SHELL_PREFIX}}{{nextTabNum}}";
+		local Int is id: nextTabId;
 		nextTabNum: nextTabNum + 1;
+		nextTabId: nextTabId + 1;
 
-		local TermTab is tab: (
-			title: title,
-			coord: tabCoord,
-			onFontDelta: local Function(Float is delta){
-				applyFontPt(pt: tabCoord:getFontPt() + delta);
-			},
-			onFontReset: local Function(){
-				applyFontPt(pt: TermSettingsStore:DEFAULT_FONT_PT);
-			},
-			onUserInput: local Function(){
-				if { tabs:length() > 0 } then {
-					tabs:get(index: activeTabIndex()):handleUserInput();
-				}
-				notifyRedraw();
-			}
-		);
-		tabs:add(item: tab);
-		refreshTabsUi(nextSel: tabs:length() - 1);
+		tabs:add(item: TermTabModel(id: id, title: title));
+		sessions:add(item: tabCoord);
+		if { tabs:length() == 1 } then {
+			syncSettingsEmitters();
+		}
+		refreshTabsState(nextSel: tabs:length() - 1);
 	}
 
-	replace Function is spawnShellTab(Boolean is startNow, ThreadScope is scope, SuitApp is app){
+	replace Function is spawnShellTab(Boolean is startNow){
 		addShellTab();
-		if { startNow && tabs:length() > 0 } then {
-			local TermTab is newest: tabs:get(index: tabs:length() - 1);
-			newest:coord:start(scope: scope, app: app);
-			newest:syncViewportAndScrollBottom();
-			notifyRedraw();
+		if { startNow && sessions:length() > 0 } then {
+			sessions:get(index: sessions:length() - 1):start();
+			host:requestUiRedraw();
 		}
+	}
+
+	replace Function is spawnNewShellTab(){
+		spawnShellTab(startNow: true);
 	}
 
 	replace Function is selectTab(Int is idx){
 		if { idx >= 0 && idx < tabs:length() } then {
-			refreshTabsUi(nextSel: idx);
-			tabs:get(index: activeTabIndex()):syncViewportAndScrollBottom();
-			notifyRedraw();
+			refreshTabsState(nextSel: idx);
+			host:requestUiRedraw();
 		}
 	}
 
 	replace Function is reorderTab(Int is fromIdx, Int is toIdx){
 		if { fromIdx >= 0 && fromIdx < tabs:length() && toIdx >= 0 && toIdx < tabs:length() && fromIdx != toIdx } then {
-			local TermTab is mv: tabs:get(index: fromIdx);
+			local TermTabModel is mvTab: tabs:get(index: fromIdx);
+			local ITerminalSessionCoordinator is mvSession: sessions:get(index: fromIdx);
 			if { fromIdx < toIdx } then {
 				range fromIdx toIdx { (Int is k)
 					tabs:set(index: k, item: tabs:get(index: k + 1));
+					sessions:set(index: k, item: sessions:get(index: k + 1));
 				}
 			} else {
 				downto fromIdx (toIdx + 1) { (Int is k)
 					tabs:set(index: k, item: tabs:get(index: k - 1));
+					sessions:set(index: k, item: sessions:get(index: k - 1));
 				}
 			}
-			tabs:set(index: toIdx, item: mv);
-			refreshTabsUi(nextSel: toIdx);
-			notifyRedraw();
+			tabs:set(index: toIdx, item: mvTab);
+			sessions:set(index: toIdx, item: mvSession);
+			refreshTabsState(nextSel: toIdx);
+			host:requestUiRedraw();
 		}
 	}
 
 	replace Function is renameTab(Int is idx, String is nextTitle){
 		if { idx >= 0 && idx < tabs:length() } then {
 			tabs:get(index: idx):title: nextTitle;
-			refreshTabsUi(nextSel: selectedIdx);
-			notifyRedraw();
+			refreshTabsState(nextSel: selectedIdx);
+			host:requestUiRedraw();
 		}
 	}
 
 	replace Function of Boolean is closeTab(Int is idx){
 		if { idx < 0 || idx >= tabs:length() } then { return false; }
 		if { tabs:length() <= 1 } then { return true; }
-		tabs:get(index: idx):shutdown();
-		local Array of TermTab is kept: Array();
+		sessions:get(index: idx):shutdown();
+		local Array of TermTabModel is keptTabs: Array();
+		local Array of ITerminalSessionCoordinator is keptSessions: Array();
 		times tabs:length() { (Int is i)
-			if { i != idx } then { kept:add(item: tabs:get(index: i)); }
+			if { i != idx } then {
+				keptTabs:add(item: tabs:get(index: i));
+				keptSessions:add(item: sessions:get(index: i));
+			}
 		}
-		tabs: kept;
+		tabs: keptTabs;
+		sessions: keptSessions;
 		local Int is nextSel: if({ idx >= tabs:length() }, { tabs:length() - 1 }, { idx });
-		refreshTabsUi(nextSel: nextSel);
-		notifyRedraw();
+		refreshTabsState(nextSel: nextSel);
+		host:requestUiRedraw();
 		return false;
 	}
 
+	replace Function is closeTabOrStop(Int is idx){
+		if { closeTab(idx: idx) } then {
+			host:requestStop();
+		}
+	}
+
 	replace Function is applyThemePreset(ThemePreset is preset){
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):coord:applyThemePreset(preset: preset);
+		times sessions:length() { (Int is i)
+			sessions:get(index: i):applyThemePreset(preset: preset);
 		}
-		if { tabs:length() > 0 } then {
-			notifyTheme(theme: activeTheme());
-		}
-		notifyRedraw();
+		darkThemeEmitter:emit(value: isDarkTheme());
+		host:requestUiRedraw();
 	}
 
 	replace Function is applyUiScale(Float is scale){
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):coord:applyUiScale(scale: scale);
+		times sessions:length() { (Int is i)
+			sessions:get(index: i):applyUiScale(scale: scale);
 		}
-		if { tabs:length() > 0 } then {
-			notifyTheme(theme: activeTheme());
-			tabs:get(index: activeTabIndex()):syncViewportAndScrollBottom();
-		}
+		uiScaleEmitter:emit(value: activeUiScale());
 		syncStatusBar();
-		notifyRedraw();
+		host:requestUiRedraw();
 	}
 
 	replace Function is applyFontPt(Float is pt){
-		times tabs:length() { (Int is i)
-			local TermTab is t: tabs:get(index: i);
-			t:coord:applyFontPt(pt: pt);
-			t:syncViewportAndScrollBottom();
+		times sessions:length() { (Int is i)
+			sessions:get(index: i):applyFontPt(pt: pt);
 		}
+		fontPtEmitter:emit(value: activeFontPt());
 		syncStatusBar();
-		notifyRedraw();
+		host:requestUiRedraw();
 	}
 
 	replace Function is adjustFontPt(Float is delta){
-		if { tabs:length() > 0 } then {
+		if { sessions:length() > 0 } then {
 			applyFontPt(pt: activeFontPt() + delta);
 		}
 	}
 
+	replace Function is resetFontPt(){
+		applyFontPt(pt: TermSettings:DEFAULT_FONT_PT);
+	}
+
 	replace Function is toggleScrollLock(){
 		if { tabs:length() > 0 } then {
-			local TermTab is cur: tabs:get(index: activeTabIndex());
-			cur:scrollLocked: !cur:scrollLocked;
-			if { !cur:scrollLocked } then {
-				cur:syncViewportAndScrollBottom();
-			}
+			tabs:get(index: activeTabIndex()):toggleScrollLock();
+			syncStatusBar();
 			focusActiveTab();
-			notifyRedraw();
+			host:requestUiRedraw();
 		}
 	}
 
 	replace Function is toggleOverwriteMode(){
 		if { tabs:length() > 0 } then {
-			tabs:get(index: activeTabIndex()):toggleOverwriteMode();
+			local Int is sel: activeTabIndex();
+			tabs:get(index: sel):toggleOverwriteMode();
+			if { sessions:get(index: sel):getBuffer():inAltScreen } then {
+				sessions:get(index: sel):sendInput(text: "{{String:fromCodePoint(code: 27)}}[2~");
+			}
+			syncStatusBar();
 			focusActiveTab();
-			notifyRedraw();
+			host:requestUiRedraw();
 		}
 	}
 
 	replace Function is unfocusAllTabs(){
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):view:setFocused(next: false);
-		}
+		terminalFocusedEmitter:emit(value: false);
 	}
 
 	replace Function is focusActiveTab(){
-		local Int is sel: activeTabIndex();
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):view:setFocused(next: i == sel);
-		}
+		terminalFocusedEmitter:emit(value: true);
+	}
+
+	replace Function is openAbout(){
+		unfocusAllTabs();
+		aboutOpenEmitter:emit(value: true);
+		host:requestUiRedraw();
+	}
+
+	replace Function is closeAbout(){
+		aboutOpenEmitter:emit(value: false);
+		focusActiveTab();
+		host:requestUiRedraw();
+	}
+
+	replace Function is requestExit(){
+		host:requestStop();
+	}
+
+	replace Function is requestRedraw(){
+		host:requestUiRedraw();
 	}
 
 	replace Function of Boolean is pollAllTabs(){
 		local Boolean is anyOutput: false;
-		times tabs:length() { (Int is i)
-			if { tabs:get(index: i):pollAndSync() } then { anyOutput: true; }
+		times sessions:length() { (Int is i)
+			if { sessions:get(index: i):poll() } then { anyOutput: true; }
 		}
 		syncStatusBar();
 		return anyOutput;
 	}
 
-	replace Function is startInitialTab(ThreadScope is scope, SuitApp is app){
-		if { tabs:length() > 0 } then {
-			tabs:get(index: 0):coord:start(scope: scope, app: app);
+	replace Function is syncStatus(){
+		syncStatusBar();
+	}
+
+	replace Function is startInitialTab(){
+		if { sessions:length() > 0 } then {
+			sessions:get(index: 0):start();
 		}
 	}
 
 	replace Function is shutdownAll(){
-		times tabs:length() { (Int is i)
-			tabs:get(index: i):shutdown();
+		times sessions:length() { (Int is i)
+			sessions:get(index: i):shutdown();
 		}
 	}
 }

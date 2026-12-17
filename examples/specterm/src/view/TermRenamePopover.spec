@@ -9,29 +9,26 @@ Class is TermRenamePopover{
 		['base', 'suit', 'layout', [Align, Column, Node, Row]],
 		['base', 'scrap', [Button, Label, TextInput]],
 		['base', 'wardrobe', Popover],
+		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
 		['specterm', 'util', TermStrings]
 	];
 
 	Popover is popover: ();
 	TextInput is input: ();
 	Int is targetIndex: -1;
-	Function is onRename: local Function(Int is _idx, String is _name){};
-	Function is onClose: local Function(){};
+	ISpecTermCoordinator is coord;
 
-	## Initializes a [TermRenamePopover] anchored to [anchor] with [onRename] and [onClose] callbacks.
+	## Initializes a [TermRenamePopover] anchored to [anchor] and bound to [coord].
 	replace Function is init(
-		Node is anchor: (),
-		Function is onRename: local Function(Int is _idx, String is _name){},
-		Function is onClose: local Function(){}
+		ISpecTermCoordinator is coord,
+		Node is anchor: ()
 	){
-		:onRename: onRename;
-		:onClose: onClose;
+		:coord: coord;
 
 		local Function is commitRename: local Function(){
 			local String is nextName: input:text:trim();
 			if { targetIndex >= 0 && nextName:length() > 0 } then {
-				local Function is cb: :onRename;
-				cb(targetIndex, nextName);
+				coord:renameTab(idx: targetIndex, nextTitle: nextName);
 			}
 			input:setFocused(next: false);
 			popover:setOpen(next: false);
@@ -82,8 +79,8 @@ Class is TermRenamePopover{
 			onOpenChange: local Function(Boolean is isOpen){
 				if { !isOpen } then {
 					input:setFocused(next: false);
-					local Function is closeCb: :onClose;
-					closeCb();
+					coord:focusActiveTab();
+					coord:requestRedraw();
 				}
 			}
 		);

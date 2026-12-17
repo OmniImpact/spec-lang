@@ -9,21 +9,15 @@ Class is TermSettingsStore{
 		['base', 'data', [AppConfig, JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
 		['base', 'sys', as File()],
+		['specterm', 'model', TermSettings],
 		['specterm', 'util', TermStrings]
 	];
-
-	held Float is DEFAULT_SCALE: 1.0;
-	held Float is MIN_SCALE: 0.5;
-	held Float is MAX_SCALE: 2.5;
-	held Float is DEFAULT_FONT_PT: 13.0;
-	held Float is MIN_FONT_PT: 8.0;
-	held Float is MAX_FONT_PT: 32.0;
 
 	local AppConfig is config: (appName: TermStrings:APP_CONFIG_NAME, fileName: TermStrings:SETTINGS_FILE);
 	String is overridePath: '';
 	String is themeName: TermStrings:VAL_DARK;
-	Float is uiScale: TermSettingsStore:DEFAULT_SCALE;
-	Float is fontPt: TermSettingsStore:DEFAULT_FONT_PT;
+	Float is uiScale: TermSettings:DEFAULT_SCALE;
+	Float is fontPt: TermSettings:DEFAULT_FONT_PT;
 
 	replace Function is init(String is overridePath: ''){
 		config: AppConfig(appName: TermStrings:APP_CONFIG_NAME, fileName: TermStrings:SETTINGS_FILE);
@@ -54,14 +48,14 @@ Class is TermSettingsStore{
 		local String is t: data:theme:trim():toLower();
 		themeName: if({ t == TermStrings:VAL_LIGHT }, { TermStrings:VAL_LIGHT }, { TermStrings:VAL_DARK });
 		uiScale: if(
-			{ data:scale >= TermSettingsStore:MIN_SCALE && data:scale <= TermSettingsStore:MAX_SCALE },
+			{ data:scale >= TermSettings:MIN_SCALE && data:scale <= TermSettings:MAX_SCALE },
 			{ data:scale },
-			{ TermSettingsStore:DEFAULT_SCALE }
+			{ TermSettings:DEFAULT_SCALE }
 		);
 		fontPt: if(
-			{ data:fontPt >= TermSettingsStore:MIN_FONT_PT && data:fontPt <= TermSettingsStore:MAX_FONT_PT },
+			{ data:fontPt >= TermSettings:MIN_FONT_PT && data:fontPt <= TermSettings:MAX_FONT_PT },
 			{ data:fontPt },
-			{ TermSettingsStore:DEFAULT_FONT_PT }
+			{ TermSettings:DEFAULT_FONT_PT }
 		);
 	}
 
@@ -79,17 +73,13 @@ Class is TermSettingsStore{
 
 	## Persists [scale] to disk (clamped to `[0.5, 2.5]`).
 	Function is saveUiScale(Float is scale){
-		uiScale: if({ scale < TermSettingsStore:MIN_SCALE }, { TermSettingsStore:MIN_SCALE }, {
-			if({ scale > TermSettingsStore:MAX_SCALE }, { TermSettingsStore:MAX_SCALE }, { scale })
-		});
+		uiScale: TermSettings:clampScale(scale: scale);
 		writeSettings();
 	}
 
 	## Persists terminal [pt] font size to disk (clamped to `[8.0, 32.0]`).
 	Function is saveFontPt(Float is pt){
-		fontPt: if({ pt < TermSettingsStore:MIN_FONT_PT }, { TermSettingsStore:MIN_FONT_PT }, {
-			if({ pt > TermSettingsStore:MAX_FONT_PT }, { TermSettingsStore:MAX_FONT_PT }, { pt })
-		});
+		fontPt: TermSettings:clampFontPt(pt: pt);
 		writeSettings();
 	}
 }

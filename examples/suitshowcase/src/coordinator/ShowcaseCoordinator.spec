@@ -8,12 +8,12 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	merge [[String]] is using: [
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
-		['base', 'signal', [FloatEmitter, TextEmitter]],
+		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings]],
-		['suitshowcase', 'coordinator', [AboutCoordinator, NoOpShowcaseHost]],
-		['suitshowcase', 'coordinator', 'interfaces', [IAboutCoordinator, IShowcaseCoordinator, IShowcaseHost]]
+		['suitshowcase', 'coordinator', AboutCoordinator],
+		['suitshowcase', 'coordinator', 'interfaces', [IAboutCoordinator, IShowcaseCoordinator]]
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
@@ -29,8 +29,7 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	local TextEmitter is progressEchoEm: (initial: ShowcaseStrings:INITIAL_PROGRESS_ECHO);
 	local TextEmitter is taskProgressLabelEm: (initial: ShowcaseStrings:INITIAL_TASK_PROGRESS);
 	local TextEmitter is stepBarLabelEm: (initial: ShowcaseStrings:INITIAL_STEP_LABEL);
-
-	IShowcaseHost is host: NoOpShowcaseHost();
+	local IntEmitter is redrawRevEm: (initial: 0);
 
 	replace Function of IAboutCoordinator is about(){ return aboutCoord; }
 	replace Function of Theme is getTheme(){ return theme; }
@@ -43,13 +42,10 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	replace Function of TextEmitter is progressEcho(){ return progressEchoEm; }
 	replace Function of TextEmitter is taskProgressLabel(){ return taskProgressLabelEm; }
 	replace Function of TextEmitter is stepBarLabel(){ return stepBarLabelEm; }
-
-	replace Function is bindHost(IShowcaseHost is host){
-		:host: host;
-	}
+	replace Function of IntEmitter is redrawRevision(){ return redrawRevEm; }
 
 	replace Function is requestRedraw(){
-		host:onRedraw();
+		redrawRevEm:emit(value: redrawRevEm:current() + 1);
 	}
 
 	replace Function is applyThemePreset(ThemePreset is preset){
@@ -61,7 +57,6 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	replace Function is selectRoute(ShowcaseRoute is r){
 		activeRoute: r;
 		routeEm:emit(value: r:key());
-		host:onRouteSelect(route: r);
 		requestRedraw();
 	}
 

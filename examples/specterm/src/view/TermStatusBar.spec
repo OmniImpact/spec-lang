@@ -1,59 +1,85 @@
 #! Package specterm:view
-#! Bottom status [Bar] for [SpecTerm] displaying active terminal dimensions,
-#! cursor position, and toggle buttons for Scroll Lock and Insert/Overwrite mode.
+#! Bottom status [Bar] for [SpecTerm] bound to [ISpecTermCoordinator] reactive emitters.
 
 Class is TermStatusBar{
 	replace [String] is namespace: ['specterm', 'view'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', Node],
 		['base', 'scrap', [Bar, Button]],
-		['base', 'wardrobe', 'terminal', TerminalBuffer],
+		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
 		['specterm', 'util', TermStrings]
 	];
 
 	Bar is bar: ();
 	Button is scrollLockBtn: ();
 	Button is insertModeBtn: ();
+	local SignalBag is signals: ();
 
-	## Builds a [TermStatusBar] wired to [onToggleScrollLock] and [onToggleInsertMode].
-	held Function of TermStatusBar is build(
-		Function is onToggleScrollLock,
-		Function is onToggleInsertMode
-	){
+	## Builds a [TermStatusBar] bound to [coord] emitters and toggle intents.
+	held Function of TermStatusBar is build(ISpecTermCoordinator is coord){
 		local TermStatusBar is out: ();
-		out:scrollLockBtn: Button(
+		local Button is slBtn: (
 			label: TermStrings:STATUS_SCROLL_LOCK,
 			compact: true,
-			selected: false,
-			onClick: onToggleScrollLock
+			selected: coord:scrollLocked():current(),
+			onClick: coord:toggleScrollLock
 		);
-		out:insertModeBtn: Button(
-			label: TermStrings:STATUS_INSERT,
+		local Button is imBtn: (
+			label: coord:insertModeLabel():current(),
 			compact: true,
-			selected: false,
-			onClick: onToggleInsertMode
+			selected: coord:overwriteMode():current(),
+			onClick: coord:toggleOverwriteMode
 		);
-		out:bar: Bar(
+		local Bar is barNode: (
+			leftText: coord:statusSummary():current(),
 			drawTopBorder: true,
 			drawBottomBorder: false,
 			compact: true,
 			rightWidgets: Array([
-				out:scrollLockBtn as Node,
-				out:insertModeBtn as Node
+				slBtn as Node,
+				imBtn as Node
 			])
+		);
+		out:scrollLockBtn: slBtn;
+		out:insertModeBtn: imBtn;
+		out:bar: barNode;
+
+		out:signals:track(
+			slot: 'statusSummary',
+			emitter: coord:statusSummary(),
+			collector: coord:statusSummary():collect(onEmit: local Function(String is next){
+				barNode:setLeftText(next: next);
+			})
+		);
+		out:signals:track(
+			slot: 'scrollLocked',
+			emitter: coord:scrollLocked(),
+			collector: coord:scrollLocked():collect(onEmit: local Function(Boolean is next){
+				slBtn:selected: next;
+			})
+		);
+		out:signals:track(
+			slot: 'overwriteMode',
+			emitter: coord:overwriteMode(),
+			collector: coord:overwriteMode():collect(onEmit: local Function(Boolean is next){
+				imBtn:selected: next;
+			})
+		);
+		out:signals:track(
+			slot: 'insertModeLabel',
+			emitter: coord:insertModeLabel(),
+			collector: coord:insertModeLabel():collect(onEmit: local Function(String is next){
+				imBtn:label: next;
+			})
 		);
 		return out;
 	}
 
-	## Refreshes dimensions, 1-based cursor coordinates, and toggle states from [buf], [scrollLocked], and [overwriteMode].
-	Function is updateFrom(TerminalBuffer is buf, Boolean is scrollLocked, Boolean is overwriteMode){
-		local Int is curRow: buf:cursorRow + 1;
-		local Int is curCol: buf:cursorCol + 1;
-		bar:setLeftText(next: "Rows: {{buf:rows}}  Cols: {{buf:cols}}   ·   Row {{curRow}}, Col {{curCol}}");
-		scrollLockBtn:selected: scrollLocked;
-		insertModeBtn:selected: overwriteMode;
-		insertModeBtn:label: if({ overwriteMode }, { TermStrings:STATUS_OVERWRITE }, { TermStrings:STATUS_INSERT });
+	## Detaches all reactive signal subscriptions owned by this status bar.
+	Function is dispose(){
+		signals:clear();
 	}
 }

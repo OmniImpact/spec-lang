@@ -1,7 +1,7 @@
 #! Package cleopi:coordinator:interfaces
 #! Interface contract driving [CleoDashboard] with live Monte Carlo Pi telemetry and formatted rows.
 
-## Cohesive CIMV interface exposing benchmark display strings, progress, and refresh binding to [CleoDashboard].
+## Cohesive CIMV interface exposing benchmark display strings and progress to [CleoDashboard].
 Interface is ICleoPiCoordinator{
 	replace [String] is namespace: ['cleopi', 'coordinator', 'interfaces'];
 
@@ -63,9 +63,4 @@ Interface is ICleoPiCoordinator{
 	##
 	## @return: Completion fraction clamped to `1.0`.
 	Function of Float is progressFraction();
-
-	## Registers the view refresh callback invoked whenever a snapshot updates.
-	##
-	## @param handler: Zero-argument callback triggered after [CleoPiCoordinator:syncSnapshot].
-	Function is bindOnStateChanged(Function() is handler);
 }

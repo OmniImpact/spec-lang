@@ -21,33 +21,16 @@ Class of IShape3DCoordinator is Shape3DCoordinator{
 	IntEmitter is speedPercentEmitter: (initial: Shape3DConstants:SPEED_100);
 	FloatEmitter is speedMultEmitter: (initial: 1.0);
 	TextEmitter is fpsTextEmitter: (initial: Shape3DConstants:INITIAL_FPS_TEXT);
+	BoolEmitter is fps30CheckedEmitter: (initial: false);
+	BoolEmitter is fps60CheckedEmitter: (initial: true);
+	BoolEmitter is fpsUnlockedCheckedEmitter: (initial: false);
+	BoolEmitter is speed50CheckedEmitter: (initial: false);
+	BoolEmitter is speed100CheckedEmitter: (initial: true);
+	BoolEmitter is speed200CheckedEmitter: (initial: false);
 
 	local Int is fpsWindowStartMs: 0;
 	local Int is frameCount: 0;
 	local Float is emaFps: 0.0;
-
-	Function() is onStop: {};
-	Function(Int) is onTargetFps: local Function(Int is fps){};
-	Function() is onRedraw: {};
-	Function() is onMenuStateChanged: {};
-
-	## Registers app-level lifecycle callbacks from [Shape3DView:onAttach].
-	##
-	## @param onStop: Callback invoked to stop the [SuitApp] loop.
-	## @param onTargetFps: Callback invoked with the new target FPS cap.
-	## @param onRedraw: Callback invoked when menu/UI state requires a redraw.
-	## @param onMenuStateChanged: Callback invoked when FPS or speed radio checks change.
-	replace Function is bindViewCallbacks(
-		Function() is onStop,
-		Function(Int) is onTargetFps,
-		Function() is onRedraw,
-		Function() is onMenuStateChanged
-	){
-		:onStop: onStop;
-		:onTargetFps: onTargetFps;
-		:onRedraw: onRedraw;
-		:onMenuStateChanged: onMenuStateChanged;
-	}
 
 	## Returns the application display name.
 	##
@@ -94,54 +77,55 @@ Class of IShape3DCoordinator is Shape3DCoordinator{
 	## @return: FPS [TextEmitter].
 	replace Function of TextEmitter is fpsText(){ fpsTextEmitter }
 
-	## Returns `true` when target FPS is `30`.
+	## Returns the reactive checked-state emitter for the 30 FPS menu item.
 	##
-	## @return: Checked state for 30 FPS.
-	replace Function of Boolean is isFps30(){ targetFpsEmitter:current() == Shape3DConstants:FPS_30 }
+	## @return: Checked [BoolEmitter] for 30 FPS.
+	replace Function of BoolEmitter is fps30Checked(){ fps30CheckedEmitter }
 
-	## Returns `true` when target FPS is `60`.
+	## Returns the reactive checked-state emitter for the 60 FPS menu item.
 	##
-	## @return: Checked state for 60 FPS.
-	replace Function of Boolean is isFps60(){ targetFpsEmitter:current() == Shape3DConstants:FPS_60 }
+	## @return: Checked [BoolEmitter] for 60 FPS.
+	replace Function of BoolEmitter is fps60Checked(){ fps60CheckedEmitter }
 
-	## Returns `true` when target FPS is unlocked (`0`).
+	## Returns the reactive checked-state emitter for the Unlocked FPS menu item.
 	##
-	## @return: Checked state for Unlocked FPS.
-	replace Function of Boolean is isFpsUnlocked(){ targetFpsEmitter:current() == Shape3DConstants:FPS_UNLOCKED }
+	## @return: Checked [BoolEmitter] for Unlocked FPS.
+	replace Function of BoolEmitter is fpsUnlockedChecked(){ fpsUnlockedCheckedEmitter }
 
-	## Returns `true` when rotation speed is `50%`.
+	## Returns the reactive checked-state emitter for the 0.5x speed menu item.
 	##
-	## @return: Checked state for 0.5x speed.
-	replace Function of Boolean is isSpeed50(){ speedPercentEmitter:current() == Shape3DConstants:SPEED_50 }
+	## @return: Checked [BoolEmitter] for 0.5x speed.
+	replace Function of BoolEmitter is speed50Checked(){ speed50CheckedEmitter }
 
-	## Returns `true` when rotation speed is `100%`.
+	## Returns the reactive checked-state emitter for the 1.0x speed menu item.
 	##
-	## @return: Checked state for 1.0x speed.
-	replace Function of Boolean is isSpeed100(){ speedPercentEmitter:current() == Shape3DConstants:SPEED_100 }
+	## @return: Checked [BoolEmitter] for 1.0x speed.
+	replace Function of BoolEmitter is speed100Checked(){ speed100CheckedEmitter }
 
-	## Returns `true` when rotation speed is `200%`.
+	## Returns the reactive checked-state emitter for the 2.0x speed menu item.
 	##
-	## @return: Checked state for 2.0x speed.
-	replace Function of Boolean is isSpeed200(){ speedPercentEmitter:current() == Shape3DConstants:SPEED_200 }
+	## @return: Checked [BoolEmitter] for 2.0x speed.
+	replace Function of BoolEmitter is speed200Checked(){ speed200CheckedEmitter }
 
-	## Updates target FPS to [fps], updates menu state, and requests redraw.
+	## Updates target FPS to [fps] and emits menu checked states.
 	##
 	## @param fps: Target FPS (`30`, `60`, or `0` for unlocked).
 	Function is setTargetFps(Int is fps){
 		targetFpsEmitter:emit(value: fps);
-		onTargetFps(fps);
-		onMenuStateChanged();
-		onRedraw();
+		fps30CheckedEmitter:emit(value: fps == Shape3DConstants:FPS_30);
+		fps60CheckedEmitter:emit(value: fps == Shape3DConstants:FPS_60);
+		fpsUnlockedCheckedEmitter:emit(value: fps == Shape3DConstants:FPS_UNLOCKED);
 	}
 
-	## Updates rotation speed percentage to [pct], updates [speedMultEmitter], and requests redraw.
+	## Updates rotation speed percentage to [pct], updates [speedMultEmitter], and emits menu checked states.
 	##
 	## @param pct: Speed percentage (`50`, `100`, or `200`).
 	Function is setSpeedPercent(Int is pct){
 		speedPercentEmitter:emit(value: pct);
 		speedMultEmitter:emit(value: toFloat(value: pct) / 100.0);
-		onMenuStateChanged();
-		onRedraw();
+		speed50CheckedEmitter:emit(value: pct == Shape3DConstants:SPEED_50);
+		speed100CheckedEmitter:emit(value: pct == Shape3DConstants:SPEED_100);
+		speed200CheckedEmitter:emit(value: pct == Shape3DConstants:SPEED_200);
 	}
 
 	## Sets target framerate cap to 30 FPS.
@@ -165,7 +149,6 @@ Class of IShape3DCoordinator is Shape3DCoordinator{
 	## Requests application exit.
 	replace Function is requestQuit(){
 		runningEmitter:emit(value: false);
-		onStop();
 	}
 
 	## Opens the About dialog.

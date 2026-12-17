@@ -26,7 +26,7 @@ Class is CleoDashboard{
 	local CleoSlot is statSlot: ();
 	local CleoSlot is pSlot: ();
 
-	## Initializes the Cleo dashboard sections and binds [sync] to [coord].
+	## Initializes the Cleo dashboard sections from [coord].
 	##
 	## @param coord: Coordinator interface supplying telemetry and formatted strings.
 	replace Function is init(ICleoPiCoordinator is coord){
@@ -93,8 +93,6 @@ Class is CleoDashboard{
 			trackColor: ansi(code: CleoPiConstants:COLOR_PROGRESS_TRACK),
 			showTwoStagePercent: false
 		);
-
-		coord:bindOnStateChanged(handler: sync);
 	}
 
 	## Starts the Cleo live render loop on [scope].

@@ -80,14 +80,10 @@ Class of SpecUnitTest is TestCleoPi{
 		Assert:areEqualString('0/2 active', coord:workerCountText());
 		Assert:areEqualString('0 ms · 0 pts/sec', coord:throughputText());
 
-		local Int is notifications: 0;
-		coord:bindOnStateChanged(handler: local Function(){ notifications: notifications + 1; });
-
 		coord:telemetry:setWorkerActive(threadIndex: 0, active: true);
 		coord:telemetry:setWorkerPos(threadIndex: 0, x: 500, y: 500);
 		coord:syncSnapshot(samples: 250, hits: 196, timestampMs: coord:startedAtMs + 500);
 
-		Assert:areEqualInt(1, notifications);
 		Assert:areEqualString('■ □', coord:workerBarText());
 		Assert:areEqualString('1/2 active', coord:workerCountText());
 		Assert:areEqualString('Pi ≈ 3.136', coord:piEstimateText());
@@ -108,14 +104,19 @@ Class of SpecUnitTest is TestCleoPi{
 		local CleoDashboard is dashboard: (coord: coord);
 
 		local Array of Boolean is flags: Array([false, false]);
+		local Int is ticks: 0;
 		coord:run(
 			onStart: local Function(ThreadScope is scope){ flags:set(index: 0, item: true); },
+			onTick: local Function(){
+				ticks++;
+				dashboard:sync();
+			},
 			onFinish: local Function(){ flags:set(index: 1, item: true); }
 		);
-		dashboard:sync();
 
 		Assert:isTrue(flags:get(index: 0, default: false));
 		Assert:isTrue(flags:get(index: 1, default: false));
+		Assert:isTrue(ticks >= 1);
 		Assert:areEqualInt(50000, coord:curSamples);
 		Assert:isTrue(coord:curHits > 30000 && coord:curHits < 45000);
 		Assert:areEqualString('50000/50000 points', coord:progressText());

@@ -9,19 +9,6 @@ Interface is IShape3DCoordinator{
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]]
 	];
 
-	## Registers app-level lifecycle callbacks from [Shape3DView:onAttach].
-	##
-	## @param onStop: Callback invoked to stop the [SuitApp] loop.
-	## @param onTargetFps: Callback invoked with the new target FPS cap.
-	## @param onRedraw: Callback invoked when menu/UI state requires a redraw.
-	## @param onMenuStateChanged: Callback invoked when FPS or speed radio checks change.
-	Function is bindViewCallbacks(
-		Function() is onStop,
-		Function(Int) is onTargetFps,
-		Function() is onRedraw,
-		Function() is onMenuStateChanged
-	);
-
 	## Returns the application display name.
 	##
 	## @return: App name string.
@@ -67,35 +54,35 @@ Interface is IShape3DCoordinator{
 	## @return: FPS [TextEmitter].
 	Function of TextEmitter is fpsText();
 
-	## Returns `true` when target FPS is `30`.
+	## Returns the reactive checked-state emitter for the 30 FPS menu item.
 	##
-	## @return: Checked state for 30 FPS menu item.
-	Function of Boolean is isFps30();
+	## @return: Checked [BoolEmitter] for 30 FPS.
+	Function of BoolEmitter is fps30Checked();
 
-	## Returns `true` when target FPS is `60`.
+	## Returns the reactive checked-state emitter for the 60 FPS menu item.
 	##
-	## @return: Checked state for 60 FPS menu item.
-	Function of Boolean is isFps60();
+	## @return: Checked [BoolEmitter] for 60 FPS.
+	Function of BoolEmitter is fps60Checked();
 
-	## Returns `true` when target FPS is unlocked (`0`).
+	## Returns the reactive checked-state emitter for the Unlocked FPS menu item.
 	##
-	## @return: Checked state for Unlocked menu item.
-	Function of Boolean is isFpsUnlocked();
+	## @return: Checked [BoolEmitter] for Unlocked FPS.
+	Function of BoolEmitter is fpsUnlockedChecked();
 
-	## Returns `true` when rotation speed is `50%`.
+	## Returns the reactive checked-state emitter for the 0.5x speed menu item.
 	##
-	## @return: Checked state for 0.5x speed menu item.
-	Function of Boolean is isSpeed50();
+	## @return: Checked [BoolEmitter] for 0.5x speed.
+	Function of BoolEmitter is speed50Checked();
 
-	## Returns `true` when rotation speed is `100%`.
+	## Returns the reactive checked-state emitter for the 1.0x speed menu item.
 	##
-	## @return: Checked state for 1.0x speed menu item.
-	Function of Boolean is isSpeed100();
+	## @return: Checked [BoolEmitter] for 1.0x speed.
+	Function of BoolEmitter is speed100Checked();
 
-	## Returns `true` when rotation speed is `200%`.
+	## Returns the reactive checked-state emitter for the 2.0x speed menu item.
 	##
-	## @return: Checked state for 2.0x speed menu item.
-	Function of Boolean is isSpeed200();
+	## @return: Checked [BoolEmitter] for 2.0x speed.
+	Function of BoolEmitter is speed200Checked();
 
 	## Sets target framerate cap to 30 FPS.
 	Function is setFps30();

@@ -26,6 +26,7 @@ Class is CleoPi{
 		local CleoDashboard is dashboard: (coord: coord);
 		coord:run(
 			onStart: dashboard:start,
+			onTick: dashboard:sync,
 			onFinish: dashboard:finish
 		);
 	}

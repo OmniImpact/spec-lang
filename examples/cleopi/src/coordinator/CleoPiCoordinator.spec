@@ -9,8 +9,8 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		['base', 'core', SpecError],
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'sys', [Parallel, as Process()]],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', [Parallel, as Defer(), as Process()]],
+		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
 		['cleopi', 'model', [DomainGrid, PiStats, PiTelemetry]],
 		['cleopi', 'util', CleoPiConstants]
@@ -30,8 +30,6 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 	Int is curSamples: 0;
 	Int is curHits: 0;
 	Int is nowMs: 0;
-
-	Function() is onStateChanged: {};
 
 	## Initializes the coordinator, clamping [threads] to `[MIN_THREADS, MAX_THREADS]` and resetting telemetry.
 	##
@@ -57,13 +55,6 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		:gridHeight: gridHeight;
 		grid: DomainGrid(width: gridWidth, height: gridHeight);
 		telemetry:reset(threads: t);
-	}
-
-	## Registers the view refresh callback invoked when a snapshot updates.
-	##
-	## @param handler: Zero-argument callback invoked from [syncSnapshot].
-	replace Function is bindOnStateChanged(Function() is handler){
-		onStateChanged: handler;
 	}
 
 	## Returns the formatted title for the unit-circle domain section.
@@ -162,7 +153,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		return pct;
 	}
 
-	## Updates the snapshot and notifies [onStateChanged].
+	## Updates the snapshot counters and timestamp.
 	##
 	## @param samples: Total completed samples.
 	## @param hits: Total unit-circle hits.
@@ -171,22 +162,27 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		curSamples: samples;
 		curHits: hits;
 		nowMs: timestampMs;
-		onStateChanged();
 	}
 
-	## Runs the parallel Monte Carlo benchmark, invoking [onStart] and [onFinish] on the [ThreadScope].
+	## Runs the parallel Monte Carlo benchmark, invoking [onStart], [onTick], and [onFinish] on the calling thread.
 	##
 	## @param onStart: Callback invoked with the open [ThreadScope] before workers start.
+	## @param onTick: Callback invoked on the calling thread whenever a snapshot updates.
 	## @param onFinish: Callback invoked after all workers complete and the final snapshot syncs.
-	Function is run(Function(ThreadScope) is onStart, Function() is onFinish){
+	Function is run(Function(ThreadScope) is onStart, Function() is onTick, Function() is onFinish){
 		telemetry:reset(threads: threads);
 		startedAtMs: clockMs();
 		curSamples: 0;
 		curHits: 0;
 		nowMs: startedAtMs;
 
+		local Int is nThreads: threads;
+		local Int is nPoints: points;
+		local Int is intervalMs: refreshMs;
+		local >>Int<< is tickCh: ();
 		local Function of Int(Int, Int) is sampler: local Function of Int(Int is threadIndex, Int is count){
-			telemetry:setWorkerActive(threadIndex: threadIndex, active: true);
+			local PiTelemetry is tel: ();
+			tel:setWorkerActive(threadIndex: threadIndex, active: true);
 			local Int is hits: 0;
 			local Int is done: 0;
 			local Int is batch: count / 100 + 1;
@@ -208,30 +204,53 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 					done++;
 					b++;
 				}
-				telemetry:recordBatch(batchSamples: b, batchHits: hits - lastHits);
+				tel:recordBatch(batchSamples: b, batchHits: hits - lastHits);
 				lastHits: hits;
-				telemetry:setWorkerPos(threadIndex: threadIndex, x: toInt(value: lastXf * 1000.0), y: toInt(value: lastYf * 1000.0));
+				tel:setWorkerPos(threadIndex: threadIndex, x: toInt(value: lastXf * 1000.0), y: toInt(value: lastYf * 1000.0));
 
 				if { threadIndex == 0 } then {
 					local Int is now: clockMs();
-					if { now - lastDraw >= refreshMs } then {
-						syncSnapshot(samples: telemetry:samples(), hits: telemetry:hits(), timestampMs: now);
+					if { now - lastDraw >= intervalMs } then {
+						tickCh:push(item: now);
 						lastDraw: now;
 					}
 				}
 			}
-			telemetry:setWorkerActive(threadIndex: threadIndex, active: false);
+			tel:setWorkerActive(threadIndex: threadIndex, active: false);
 			return hits;
 		};
 
-		local Parallel is par: ();
 		local Int is totalHits: 0;
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
 				onStart(scope);
-				totalHits: par:run(scope: scope, threads: threads, iterations: points, worker: sampler);
+				Defer:push(action: onFinish);
+				local Task of Int is runTask: scope:spawn(task: local Function of Int(){
+					Defer:push(action: local Function(){
+						tickCh:close();
+					});
+					local Parallel is par: ();
+					return par:run(scope: scope, threads: nThreads, iterations: nPoints, worker: sampler);
+				});
+				local Boolean is draining: true;
+				while { draining } {
+					local Int is tickMs: tickCh:take(default: -1);
+					if { tickMs < 0 } then {
+						draining: false;
+					} else {
+						local Int is latestMs: tickMs;
+						local Int is nextMs: tickCh:pop(default: -1);
+						while { nextMs >= 0 } {
+							latestMs: nextMs;
+							nextMs: tickCh:pop(default: -1);
+						}
+						syncSnapshot(samples: telemetry:samples(), hits: telemetry:hits(), timestampMs: latestMs);
+						onTick();
+					}
+				}
+				totalHits: runTask:await();
 				syncSnapshot(samples: points, hits: totalHits, timestampMs: clockMs());
-				onFinish();
+				onTick();
 			},
 			onError: local Function of Boolean(SpecError is err){ false }
 		);
