@@ -85,94 +85,47 @@ Class of SpecUnitTest is TestTypedFunctionSignatures{
 	}
 
 	Function is testNegativeTypedFunctionErrors(){
-		# Wrong arity calling typed Function
-		Assert:compilerRejects(
+		# Batch all 7 independent typed-Function negative diagnostics into one compile pass
+		Assert:compilerRejectsAll(
 			source: '''
-Class is BadArityCall{
+Class is BaseA{}
+Class of BaseA is SubB{}
+Class is BadTypedFunctions{
 	replace Function is init(){
-		local Function(Int, String) is cb: local Function(Int is a, String is b){};
-		cb(1);
-	}
-}
-''',
-			expect: 'expects 2 argument(s), but got 1'
-		);
+		# Wrong arity calling typed Function
+		local Function(Int, String) is cb1: local Function(Int is a, String is b){};
+		cb1(1);
 
 		# Wrong argument type calling typed Function
-		Assert:compilerRejects(
-			source: '''
-Class is BadArgTypeCall{
-	replace Function is init(){
-		local Function(Int) is cb: local Function(Int is a){};
-		cb('oops');
-	}
-}
-''',
-			expect: "expects 'Int', but got 'String'"
-		);
+		local Function(Int) is cb2: local Function(Int is a){};
+		cb2('oops');
 
 		# Wrong param count in assignment
-		Assert:compilerRejects(
-			source: '''
-Class is BadAssignArity{
-	replace Function is init(){
-		local Function(Int, String) is cb: local Function(Int is a){};
-	}
-}
-''',
-			expect: 'cannot assign'
-		);
+		local Function(Int, String) is cbArity: local Function(Int is a){};
 
 		# Wrong param type in assignment
-		Assert:compilerRejects(
-			source: '''
-Class is BadAssignParamType{
-	replace Function is init(){
-		local Function(Int) is cb: local Function(String is s){};
-	}
-}
-''',
-			expect: 'cannot assign'
-		);
+		local Function(Int) is cbParamType: local Function(String is s){};
 
 		# Wrong return type in assignment
-		Assert:compilerRejects(
-			source: '''
-Class is BadAssignRetType{
-	replace Function is init(){
-		local Function of Int(String) is cb: local Function of String(String is s){ return s; };
-	}
-}
-''',
-			expect: 'cannot assign'
-		);
+		local Function of Int(String) is cbRetType: local Function of String(String is s){ return s; };
 
 		# Contravariant param violation: Function(Dog) is NOT assignable to Function(Animal)
-		Assert:compilerRejects(
-			source: '''
-Class is BaseA{}
-Class of BaseA is SubB{}
-Class is BadParamVariance{
-	replace Function is init(){
-		local Function(BaseA) is cb: local Function(SubB is b){};
-	}
-}
-''',
-			expect: 'cannot assign'
-		);
+		local Function(BaseA) is cbParamVar: local Function(SubB is b){};
 
 		# Covariant return violation: Function of BaseA() is NOT assignable to Function of SubB()
-		Assert:compilerRejects(
-			source: '''
-Class is BaseA{}
-Class of BaseA is SubB{}
-Class is BadRetVariance{
-	replace Function is init(){
-		local Function of SubB() is cb: local Function of BaseA(){ return BaseA(); };
+		local Function of SubB() is cbRetVar: local Function of BaseA(){ return BaseA(); };
 	}
 }
 ''',
-			expect: 'cannot assign'
+			expects: Array([
+				'expects 2 argument(s), but got 1',
+				"expects 'Int', but got 'String'",
+				"cannot assign 'Function(Int)' to 'Function(Int, String)'",
+				"cannot assign 'Function(String)' to 'Function(Int)'",
+				"cannot assign 'Function of String(String)' to 'Function of Int(String)'",
+				"cannot assign 'Function(SubB)' to 'Function(BaseA)'",
+				"cannot assign 'Function of BaseA()' to 'Function of SubB()'"
+			])
 		);
 	}
 }

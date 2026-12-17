@@ -187,6 +187,7 @@ Class is Driver{
 		}
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
+		loader:setLibDirs(dirs: libDirs);
 		if { useLibCache && compFp != '' } then {
 			loader:astCacheDir: PackageCacheKey:astCacheDir();
 			loader:astCacheCompilerId: compFp;
@@ -199,6 +200,7 @@ Class is Driver{
 		builtLoadMs: Process:clockMs() - loadT0;
 
 		local Int is classCount: program:classes:length();
+		builtClassCount: classCount;
 		local Int is methodCount: 0;
 		times classCount { (Int is ci)
 			local ClassInfo is c: program:classes:get(index: ci);
@@ -221,21 +223,7 @@ Class is Driver{
 			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
 		}
 		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
-		local [Error] is diagErrors: loader:getDiagnosticErrors();
-		if { diagErrors:length() > 0 || loader:getParseErrors():length() > 0 } then {
-			local Boolean is useColor: Ansi:isTty();
-			if { diagErrors:length() > 0 } then {
-				each diagErrors { (Error is err)
-					Stderr:line(err:format(color: useColor));
-				}
-				Stderr:line("Compilation aborted: {{diagErrors:length()}} syntax or load error(s).");
-			} else {
-				local [String] is loadErrors: loader:getParseErrors();
-				each loadErrors { (String is err)
-					Stderr:line(err);
-				}
-				Stderr:line("Compilation aborted: {{loadErrors:length()}} syntax or load error(s).");
-			}
+		if { reportLoaderErrors(loader: loader) } then {
 			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
@@ -270,11 +258,7 @@ Class is Driver{
 		local Int is checkedNow: classCount - skippedTcClasses;
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
-			local Boolean is useColor: Ansi:isTty();
-			times errCount { (Int is tei)
-				Stderr:line(typeErrors:get(index: tei):format(color: useColor));
-			}
-			Stderr:line("Compilation aborted: {{errCount}} type error(s).");
+			reportTypeErrors(typeErrors: typeErrors);
 			builtFailed: true;
 			return IrModule();
 		}
@@ -670,7 +654,8 @@ Class is Driver{
 		String is compFp,
 		String is libCacheFlags,
 		ThreadScope is scope,
-		Int is threads
+		Int is threads,
+		Map of Boolean is verifiedLibPaths: Map()
 	){
 		local [String] is tierNames: ['stdlib'];
 		local [String] is tierPrefixes: [''];
@@ -699,26 +684,28 @@ Class is Driver{
 			local Map of Boolean is seenP: Map();
 			each program:classes { (ClassInfo is cls)
 				if { cls:sourceFile != '' && !cls:name:contains(needle: '__') } then {
-					local Int is cTier: -1;
 					local String is sf: normMatchPath(rawPath: cls:sourceFile);
-					if { tierPrefixes:length() > 1 } then {
-						range 1 tierPrefixes:length() { (Int is lti)
-							if { cTier < 0 && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { cTier: lti; }
+					if { !verifiedLibPaths:has(key: sf) } then {
+						local Int is cTier: -1;
+						if { tierPrefixes:length() > 1 } then {
+							range 1 tierPrefixes:length() { (Int is lti)
+								if { cTier < 0 && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { cTier: lti; }
+							}
 						}
-					}
-					if { cTier < 0 && (sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/')) } then {
-						cTier: 0;
-					}
-					if { cTier == ti } then {
-						if { cls:typeParams:length() == 0 } then {
-							tClasses:push(item: cls);
+						if { cTier < 0 && (sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/')) } then {
+							cTier: 0;
 						}
-						if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
-							tOmittedPaths:push(item: cls:sourceFile);
-						}
-						if { !seenP:has(key: cls:sourceFile) } then {
-							seenP:set(key: cls:sourceFile, value: true);
-							tPaths:push(item: cls:sourceFile);
+						if { cTier == ti } then {
+							if { cls:typeParams:length() == 0 } then {
+								tClasses:push(item: cls);
+							}
+							if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
+								tOmittedPaths:push(item: cls:sourceFile);
+							}
+							if { !seenP:has(key: cls:sourceFile) } then {
+								seenP:set(key: cls:sourceFile, value: true);
+								tPaths:push(item: cls:sourceFile);
+							}
 						}
 					}
 				}
@@ -862,6 +849,305 @@ Class is Driver{
 		}
 	}
 
+	local Function of Boolean is reportLoaderErrors(Loader is loader){
+		local [Error] is diagErrors: loader:getDiagnosticErrors();
+		if { diagErrors:length() == 0 && loader:getParseErrors():length() == 0 } then {
+			return false;
+		}
+		local Boolean is useColor: Ansi:isTty();
+		if { diagErrors:length() > 0 } then {
+			each diagErrors { (Error is err)
+				Stderr:line(err:format(color: useColor));
+			}
+			Stderr:line("Compilation aborted: {{diagErrors:length()}} syntax or load error(s).");
+		} else {
+			local [String] is loadErrors: loader:getParseErrors();
+			each loadErrors { (String is err)
+				Stderr:line(err);
+			}
+			Stderr:line("Compilation aborted: {{loadErrors:length()}} syntax or load error(s).");
+		}
+		return true;
+	}
+
+	local Function is reportTypeErrors([TypeError] is typeErrors){
+		local Boolean is useColor: Ansi:isTty();
+		local Int is errCount: typeErrors:length();
+		times errCount { (Int is tei)
+			Stderr:line(typeErrors:get(index: tei):format(color: useColor));
+		}
+		Stderr:line("Compilation aborted: {{errCount}} type error(s).");
+	}
+
+	local Function of Int is applyVerifiedLibPaths(
+		ProgramNode is program,
+		Loader is loader,
+		Map of Boolean is verifiedLibPaths
+	){
+		if { verifiedLibPaths:keys():length() == 0 } then { return 0; }
+		local Int is skipped: 0;
+		each program:classes { (ClassInfo is cls)
+			if { cls:sourceFile != '' && !cls:skipBodyCheck && cls:typeParams:length() == 0 && !cls:name:contains(needle: '__') } then {
+				local String is normKey: loader:normPathKey(rawPath: cls:sourceFile);
+				if { verifiedLibPaths:has(key: normKey) } then {
+					cls:skipBodyCheck: true;
+					skipped: skipped + 1;
+				}
+			}
+		}
+		return skipped;
+	}
+
+	local Function is cacheVerifiedBatchLibraries(
+		ProgramNode is program,
+		Loader is loader,
+		TypeChecker is tc,
+		[TypeError] is typeErrors,
+		Map of Boolean is verifiedLibPaths
+	){
+		local Map of Boolean is errorFiles: Map();
+		local Boolean is hasUnattributed: false;
+		each typeErrors { (TypeError is te)
+			if { te:file == '' } then {
+				hasUnattributed: true;
+			} else {
+				errorFiles:set(key: loader:normPathKey(rawPath: te:file), value: true);
+			}
+		}
+		if { hasUnattributed } then { return; }
+
+		local Map of String is encodeFileKeys: Map();
+		local Map of [ClassInfo] is byFile: Map();
+		local Map of Boolean is fileHasOmitted: Map();
+		each program:classes { (ClassInfo is cls)
+			local String is sf: cls:sourceFile;
+			if { sf != '' && !cls:isAnonymous && !cls:name:contains(needle: '__') && loader:isLibraryPath(filePath: sf) } then {
+				local String is normKey: loader:normPathKey(rawPath: sf);
+				if { !errorFiles:has(key: normKey) } then {
+					verifiedLibPaths:set(key: normKey, value: true);
+					if { !loader:memLibAstCache:has(key: normKey) } then {
+						if { !byFile:has(key: sf) } then { byFile:set(key: sf, value: []); }
+						byFile:get(key: sf, default: []):push(item: cls);
+						if { cls:bodiesOmitted } then {
+							fileHasOmitted:set(key: sf, value: true);
+						} else {
+							encodeFileKeys:set(key: sf, value: normKey);
+						}
+					}
+				}
+			}
+		}
+		if { encodeFileKeys:keys():length() > 0 } then {
+			tc:cacheMethodPurities(program: program, fileKeys: encodeFileKeys);
+		}
+		local AstBinaryCodec is codec: ();
+		local Array of String is files: byFile:keys();
+		each files { (String is fp)
+			local String is normKey: loader:normPathKey(rawPath: fp);
+			if { !loader:memLibAstCache:has(key: normKey) } then {
+				if { fileHasOmitted:has(key: fp) && loader:diskSpeciBlobs:has(key: normKey) } then {
+					loader:memLibAstCache:set(key: normKey, value: loader:diskSpeciBlobs:get(key: normKey, default: ''));
+				} else {
+					local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
+					if { fClasses:length() > 0 } then {
+						loader:memLibAstCache:set(
+							key: normKey,
+							value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false)
+						);
+					}
+				}
+			}
+		}
+	}
+
+	local Function of [String] is resolveBatchPaths(String is batchArg){
+		local [String] is out: [];
+		local String is trimmed: batchArg:trim();
+		if { trimmed == '' } then { return out; }
+		if { !trimmed:endsWith(suffix: '.spec') && fileExists(path: trimmed) } then {
+			local String is content: fileRead(path: trimmed, default: '');
+			each content:lines() { (String is rawLine)
+				local String is line: rawLine:trim();
+				if { line != '' } then {
+					out:push(item: line);
+				}
+			}
+			return out;
+		}
+		local String is delim: if({ trimmed:contains(needle: ',') }, { ',' }, {
+			if({ Process:osName() != 'windows' && trimmed:contains(needle: ':') }, { ':' }, { '' })
+		});
+		if { delim != '' } then {
+			trimmed:split(delimiter: delim):each(action: local Function(String is part){
+				local String is p: part:trim();
+				if { p != '' } then { out:push(item: p); }
+			});
+		} else {
+			out:push(item: trimmed);
+		}
+		return out;
+	}
+
+	local Function of Int is checkSingleProgram(
+		String is inputPath,
+		Loader is loader,
+		[String] is libDirs,
+		Boolean is useDiskCache,
+		String is compFp,
+		String is libCacheFlags,
+		Map of Boolean is verifiedLibPaths,
+		Boolean is updateMemCache,
+		ThreadScope is scope,
+		Int is threadCount,
+		CompilationReport is report
+	){
+		if { !fileExists(path: inputPath) } then {
+			Stderr:line("Error: Source file not found: {{inputPath}}");
+			return 1;
+		}
+		local Int is loadT0: Process:clockMs();
+		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
+		local Int is loadMs: Process:clockMs() - loadT0;
+		local Int is classCount: program:classes:length();
+		builtClassCount: classCount;
+		local Int is loadedFiles: loader:loadedFileCount();
+		report:stage(n: 1, total: 2, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes");
+		if { loader:astCacheHits > 0 } then {
+			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
+		}
+		report:substep(label: "Loaded in {{loadMs}}ms", detail: "{{loadMs}}ms");
+		if { reportLoaderErrors(loader: loader) } then {
+			return 1;
+		}
+
+		local Int is checkT0: Process:clockMs();
+		local Int is skippedTcClasses: applyVerifiedLibPaths(
+			program: program, loader: loader, verifiedLibPaths: verifiedLibPaths
+		);
+		if { useDiskCache && compFp != '' } then {
+			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
+				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
+				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
+				verifiedLibPaths: verifiedLibPaths
+			);
+		}
+		local TypeChecker is tc: ();
+		tc:setPlugins(plugins: plugins);
+		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
+		local Int is checkMs: Process:clockMs() - checkT0;
+		local Int is errCount: typeErrors:length();
+		if { updateMemCache } then {
+			cacheVerifiedBatchLibraries(
+				program: program, loader: loader, tc: tc, typeErrors: typeErrors,
+				verifiedLibPaths: verifiedLibPaths
+			);
+		}
+		tc:cleanup();
+		report:stage(n: 2, total: 2, label: "type checking · {{errCount}} errors");
+		local Int is checkedNow: classCount - skippedTcClasses;
+		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{checkMs}}ms");
+		if { errCount > 0 } then {
+			reportTypeErrors(typeErrors: typeErrors);
+			return 1;
+		}
+		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
+		if { entryName == '' } then {
+			return 1;
+		}
+		return 0;
+	}
+
+	local Function of Int is runCheckOnly(
+		Cli is cli,
+		String is inputPath,
+		Array of String is sourceDirs,
+		[String] is libDirs,
+		Int is threadCount,
+		ThreadScope is scope,
+		CompilationReport is report
+	){
+		if { plugins:isEmpty() } then {
+			plugins:register(plugin: SpecObjPlugin());
+		}
+		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
+		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: cli:getBool(name: 'debug'));
+		local String is libFlagsKey: "opt={{optFlag}}|lto=false|dbg={{cli:getBool(name: 'debug')}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{cli:getString(name: 'cpu') == 'native'}}|os={{Process:osName()}}";
+		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
+		loader:setLibDirs(dirs: libDirs);
+		if { useDiskCache && compFp != '' } then {
+			loader:astCacheDir: PackageCacheKey:astCacheDir();
+			loader:astCacheCompilerId: compFp;
+			loader:astCacheFlags: libFlagsKey;
+		}
+		sourceDirs:each(action: local Function(String is d){
+			loader:addSourceDir(dir: d);
+		});
+		local Int is rc: checkSingleProgram(
+			inputPath: inputPath, loader: loader, libDirs: libDirs, useDiskCache: useDiskCache,
+			compFp: compFp, libCacheFlags: libFlagsKey, verifiedLibPaths: Map(),
+			updateMemCache: false, scope: scope, threadCount: threadCount, report: report
+		);
+		loader:cleanup();
+		return rc;
+	}
+
+	local Function of Int is runCheckBatch(
+		Cli is cli,
+		String is batchArg,
+		Array of String is sourceDirs,
+		[String] is libDirs,
+		Int is threadCount,
+		Boolean is quiet,
+		ThreadScope is scope
+	){
+		local [String] is batchPaths: resolveBatchPaths(batchArg: batchArg);
+		if { batchPaths:length() == 0 } then {
+			Stderr:line("Error: No input files specified for --check-batch: {{batchArg}}");
+			return 2;
+		}
+		if { plugins:isEmpty() } then {
+			plugins:register(plugin: SpecObjPlugin());
+		}
+		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
+		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: cli:getBool(name: 'debug'));
+		local String is libFlagsKey: "opt={{optFlag}}|lto=false|dbg={{cli:getBool(name: 'debug')}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{cli:getString(name: 'cpu') == 'native'}}|os={{Process:osName()}}";
+		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
+		loader:setLibDirs(dirs: libDirs);
+		if { useDiskCache && compFp != '' } then {
+			loader:astCacheDir: PackageCacheKey:astCacheDir();
+			loader:astCacheCompilerId: compFp;
+			loader:astCacheFlags: libFlagsKey;
+		}
+		sourceDirs:each(action: local Function(String is d){
+			loader:addSourceDir(dir: d);
+		});
+		local Map of Boolean is verifiedLibPaths: Map();
+		local CompilationReport is report: (quiet: quiet);
+		local Int is overallExit: 0;
+		range 0 batchPaths:length() { (Int is bi)
+			local String is itemPath: batchPaths:get(index: bi);
+			if { bi > 0 } then {
+				loader:resetForNextProgram(nextRootPath: itemPath);
+			}
+			Output:consOut(text: "=== BATCH_ITEM {{itemPath}} ===\n");
+			local Int is itemCode: checkSingleProgram(
+				inputPath: itemPath, loader: loader, libDirs: libDirs, useDiskCache: useDiskCache,
+				compFp: compFp, libCacheFlags: libFlagsKey, verifiedLibPaths: verifiedLibPaths,
+				updateMemCache: true, scope: scope, threadCount: threadCount, report: report
+			);
+			Output:consOut(text: "=== BATCH_RESULT {{itemPath}} {{itemCode}} ===\n");
+			if { itemCode != 0 } then {
+				overallExit: 1;
+			}
+		}
+		loader:cleanup();
+		return overallExit;
+	}
+
 	replace Function is init(){
 	}
 
@@ -889,6 +1175,19 @@ Class is Driver{
 
 		local String is emitLlvmPath: args:getString(key: 'emit-llvm');
 		local String is emitRuntimePath: args:getString(key: 'emit-runtime');
+		local Boolean is checkOnly: cli:getBool(name: 'check-only');
+		local String is checkBatchArg: cli:getString(name: 'check-batch');
+		if { checkBatchArg != '' } then {
+			local Int is batchExit: 0;
+			ThreadScope:open(body: local Function(ThreadScope is scope){
+				batchExit: runCheckBatch(
+					cli: cli, batchArg: checkBatchArg, sourceDirs: sourceDirs, libDirs: libDirs,
+					threadCount: threadCount, quiet: quiet, scope: scope
+				);
+			});
+			if { batchExit != 0 } then { Process:exit(status: batchExit); }
+			return;
+		}
 		if { inputPath == '' && emitRuntimePath == '' } then {
 			cli:printHelp();
 			Process:exit(status: 2);
@@ -896,10 +1195,22 @@ Class is Driver{
 		if { emitRuntimePath != '' } then {
 			fileWrite(path: emitRuntimePath, content: RuntimePrelude():emitRuntime());
 		}
-		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' } then { return; }
+		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' && !checkOnly } then { return; }
 		if { !fileExists(path: inputPath) } then {
 			Stderr:line("Error: Source file not found: {{inputPath}}");
 			Process:exit(status: 1);
+		}
+		if { checkOnly } then {
+			local CompilationReport is checkReport: (quiet: quiet);
+			local Int is checkExit: 0;
+			ThreadScope:open(body: local Function(ThreadScope is scope){
+				checkExit: runCheckOnly(
+					cli: cli, inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
+					threadCount: threadCount, scope: scope, report: checkReport
+				);
+			});
+			if { checkExit != 0 } then { Process:exit(status: checkExit); }
+			return;
 		}
 		if { outputPath == '' && emitLlvmPath == '' } then {
 			Stderr:line('Error: Missing output binary path (-o <output_binary>)');

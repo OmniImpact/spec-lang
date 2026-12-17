@@ -7,7 +7,8 @@
 Class of SpecUnitTest is TestMethodReferences{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
-		['specunit', as Assert()]
+		['specunit', as Assert()],
+		['base', 'struct', Array]
 	];
 
 	replace [Str] is testGroup: ['lang', 'closures'];
@@ -145,131 +146,70 @@ Class of SpecUnitTest is TestMethodReferences{
 	}
 
 	Function is testNegativeMethodReferenceErrors(){
-		# Ambiguous overloaded method without expected Function signature
-		Assert:compilerRejects(
+		# Batch independent negative method-reference diagnostics into one compile pass
+		Assert:compilerRejectsAll(
 			source: '''
 Class is OvCls{
 	Function of Int is f(Int is a){ return a; }
 	Function of String is f(String is s){ return s; }
 }
-Class is BadAmbig{
-	replace Function is init(){
-		local OvCls is o: ();
-		local Function is fn: o:f;
-	}
+Class is SingleOvCls{
+	Function of Int is g(Int is a){ return a; }
 }
-''',
-			expect: 'is overloaded'
-		);
-
-		# No overload matches expected Function signature
-		Assert:compilerRejects(
-			source: '''
-Class is OvCls{
-	Function of Int is f(Int is a){ return a; }
-}
-Class is BadNoMatch{
-	replace Function is init(){
-		local OvCls is o: ();
-		local Function of Int(String) is fn: o:f;
-	}
-}
-''',
-			expect: 'No overload of'
-		);
-
-		# Held method reached via instance
-		Assert:compilerRejects(
-			source: '''
 Class is HeldCls{
 	held Function of Int is h(Int is a){ return a; }
 }
-Class is BadHeldInst{
-	replace Function is init(){
-		local HeldCls is c: ();
-		local Function of Int(Int) is fn: c:h;
-	}
-}
-''',
-			expect: 'is class-scoped'
-		);
-
-		# Instance method reached via class name
-		Assert:compilerRejects(
-			source: '''
 Class is InstCls{
 	Function of Int is m(Int is a){ return a; }
 }
-Class is BadClsInst{
-	replace Function is init(){
-		local Function of Int(Int) is fn: InstCls:m;
-	}
-}
-''',
-			expect: 'only held members are'
-		);
-
-		# Never-null: union receiver (T | Nothing) must be narrowed before method ref
-		Assert:compilerRejects(
-			source: '''
 Class is TargetCls{
 	Function is ping(){}
 }
-Class is BadUnionRecv{
-	replace Function is init(){
-		local TargetCls | Nothing is maybe: Nothing;
-		local Function() is fn: maybe:ping;
-	}
-}
-''',
-			expect: 'Cannot access member'
-		);
-
-		# Private (local) method cannot be referenced from outside its class
-		Assert:compilerRejects(
-			source: '''
 Class is SecretCls{
 	local Function is hidden(){}
 }
-Class is BadVisRef{
-	replace Function is init(){
-		local SecretCls is s: ();
-		local Function() is fn: s:hidden;
-	}
-}
-''',
-			expect: 'local'
-		);
-
-		# Interface constructor reference is rejected
-		Assert:compilerRejects(
-			source: '''
 Interface is IFoo{
 	Function is bar();
 }
-Class is BadIfaceCtor{
-	replace Function is init(){
-		local Function of IFoo() is fn: IFoo:init;
-	}
-}
-''',
-			expect: 'on interface'
-		);
-
-		# Ambiguous overloaded constructor without expected Function signature
-		Assert:compilerRejects(
-			source: '''
 Class is DualCtor{
 	replace Function is init(Int is a){}
 	replace Function is init(String is s){}
 }
-Class is BadAmbigCtor{
+Class is BadMethodRefs{
 	replace Function is init(){
-		local Function is fn: DualCtor:init;
+		local OvCls is o: ();
+		local Function is fnAmbig: o:f;
+
+		local SingleOvCls is so: ();
+		local Function of Int(String) is fnNoMatch: so:g;
+
+		local HeldCls is c: ();
+		local Function of Int(Int) is fnHeld: c:h;
+
+		local Function of Int(Int) is fnInst: InstCls:m;
+
+		local TargetCls | Nothing is maybe: Nothing;
+		local Function() is fnUnion: maybe:ping;
+
+		local SecretCls is s: ();
+		local Function() is fnVis: s:hidden;
+
+		local Function of IFoo() is fnIface: IFoo:init;
+
+		local Function is fnAmbigCtor: DualCtor:init;
 	}
 }
 ''',
-			expect: 'is overloaded'
+			expects: Array([
+				"'OvCls:f' is overloaded",
+				"No overload of 'SingleOvCls:g'",
+				'is class-scoped',
+				'only held members are',
+				'Cannot access member',
+				'hidden',
+				'on interface',
+				"'DualCtor:init' is overloaded"
+			])
 		);
 	}
 }

@@ -1,27 +1,39 @@
 Class of SpecUnitTest is TestNegativeRuntime{
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, TestScope, Assert]]
+		['specunit', [SpecUnitTest, TestScope, Assert]],
+		['base', 'struct', Array]
 	];
 
 	replace [Str] is testGroup: ['lang', 'negative'];
 	replace TestScope is testScope: TestScope:DEEP;
 
-	Function is testByteRangePanic(){
-		Assert:runFails(
+	Function is testRuntimePanicsCleanly(){
+		Assert:runFailsCases(
 			source: '''
-Class is ByteRangePanicTest{
+Class is NegativeRuntimeApp{
+	replace [[String]] is using: [
+		['specunit', [SpecUnitTest, SpecUnitRunner]]
+	];
+
 	replace Function is init(Map of String is args){
-		local Byte is b: 300 as Byte;
+		local String is mode: args:get(key: '0', default: '');
+		if { mode == 'byte-range' } then {
+			local Byte is b: 300 as Byte;
+		}
+		if { mode == 'held-resolver' } then {
+			local HeldEntry2 is boom: HeldPanicRegistry:phantom;
+		}
+		if { mode == 'bad-signature' } then {
+			local SpecUnitRunner is runner: ();
+			runner:runClass(className: 'TestBadSignature');
+		}
+		if { mode == 'empty-suite' } then {
+			local TestEmptySuite is suite: ();
+			suite:runTests();
+		}
 	}
 }
-''',
-			expect: 'Byte cast out of range: 300'
-		);
-	}
 
-	Function is testByteHeldResolverPanic(){
-		Assert:runFails(
-			source: '''
 Class is HeldEntry2{
 	local String is name;
 
@@ -43,36 +55,11 @@ Class is HeldPanicRegistry{
 	}
 }
 
-Class is HeldResolverPanicTest{
-	replace Function is init(Map of String is args){
-		local HeldEntry2 is boom: HeldPanicRegistry:phantom;
-	}
-}
-''',
-			expect: "No held member 'phantom' on HeldPanicRegistry"
-		);
-	}
-
-	Function is testSpecUnitBadSignature(){
-		Assert:runFails(
-			source: '''
-Class of SpecUnitTest is TestBadSignature{
-	replace [[String]] is using: [
-		['specunit', SpecUnitTest],
-		['specunit', SpecUnitRunner]
-	];
-
+Class is TestBadSignature{
 	Function is testWithParams(Int is n){
 	}
 }
-''',
-			expect: 'Introspection:invoke supports void zero-parameter methods only'
-		);
-	}
 
-	Function is testSpecUnitEmptySuite(){
-		Assert:runFails(
-			source: '''
 Class of SpecUnitTest is TestEmptySuite{
 	replace [[String]] is using: [
 		['specunit', SpecUnitTest],
@@ -83,7 +70,13 @@ Class of SpecUnitTest is TestEmptySuite{
 	}
 }
 ''',
-			expect: 'No test classes found in'
+			caseArgs: Array(['byte-range', 'held-resolver', 'bad-signature', 'empty-suite']),
+			expects: Array([
+				'Byte cast out of range: 300',
+				"No held member 'phantom' on HeldPanicRegistry",
+				'Introspection:invoke supports void zero-parameter methods only',
+				'No test classes found in'
+			])
 		);
 	}
 }

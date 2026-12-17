@@ -24,6 +24,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestErrors{
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
+		['base', 'struct', Array],
 		['base', 'sys', StackFrame],
 		['base', 'sys', 'thread', ThreadScope]
 	];
@@ -197,7 +198,7 @@ Class is BubblingApp{
 			expect: '[BUBBLED_TO_TOP] handler returned false at root'
 		);
 
-		Assert:compilerRejects(
+		Assert:compilerRejectsAll(
 			source: '''
 Class is UnhandledScopeCaller{
 	replace [[String]] is using: [
@@ -208,12 +209,6 @@ Class is UnhandledScopeCaller{
 		});
 	}
 }
-''',
-			expect: "ThreadScope:open requires either an 'onError:' handler argument or an enclosing class that replaces 'SpecErrorHandler'"
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is VoidOnErrorCaller{
 	replace [[String]] is using: [
 		['base', 'core', SpecError],
@@ -229,7 +224,10 @@ Class is VoidOnErrorCaller{
 	}
 }
 ''',
-			expect: "ThreadScope:open 'onError' handler must return Boolean"
+			expects: Array([
+				"ThreadScope:open requires either an 'onError:' handler argument or an enclosing class that replaces 'SpecErrorHandler'",
+				"ThreadScope:open 'onError' handler must return Boolean"
+			])
 		);
 	}
 
@@ -245,41 +243,26 @@ Class is VoidOnErrorCaller{
 	}
 
 	Function is testHandlerSignatureValidation(){
-		Assert:compilerRejects(
+		Assert:compilerRejectsAll(
 			source: '''
+Enum is ProbeKind{
+	PROBE
+}
 Class is BadParamHandler{
 	replace Function of Boolean is SpecErrorHandler(String is e){
 		return true;
 	}
 }
-''',
-			expect: "SpecErrorHandler parameter must be SpecError or SpecError of <kind enum>; found 'String'."
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is NoParamHandler{
 	replace Function of Boolean is SpecErrorHandler(){
 		return true;
 	}
 }
-''',
-			expect: 'SpecErrorHandler must take exactly one parameter; found 0.'
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is WrongReturnHandler{
 	replace Function of String is SpecErrorHandler(SpecError is e){
 		return '';
 	}
 }
-''',
-			expect: "SpecErrorHandler must return Boolean; found 'String'."
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is TwoCatchAllClass{
 	replace Function of Boolean is SpecErrorHandler(SpecError is e){
 		return true;
@@ -287,15 +270,6 @@ Class is TwoCatchAllClass{
 	replace Function of Boolean is SpecErrorHandler(SpecError is e){
 		return false;
 	}
-}
-''',
-			expect: 'A class may declare at most one catch-all SpecErrorHandler; found 2.'
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Enum is ProbeKind{
-	PROBE
 }
 Class is DupKindHandler{
 	replace Function of Boolean is SpecErrorHandler(SpecError of ProbeKind is e){
@@ -306,7 +280,13 @@ Class is DupKindHandler{
 	}
 }
 ''',
-			expect: 'Duplicate SpecErrorHandler kind \'ProbeKind\'; a class declares each kind at most once.'
+			expects: Array([
+				"SpecErrorHandler parameter must be SpecError or SpecError of <kind enum>; found 'String'.",
+				'SpecErrorHandler must take exactly one parameter; found 0.',
+				"SpecErrorHandler must return Boolean; found 'String'.",
+				'A class may declare at most one catch-all SpecErrorHandler; found 2.',
+				'Duplicate SpecErrorHandler kind \'ProbeKind\'; a class declares each kind at most once.'
+			])
 		);
 	}
 

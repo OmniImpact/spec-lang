@@ -6,6 +6,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestAsCast{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'struct', Array],
 		['base', 'lint', [LintOverride, LintRuleId, SpecLintOverrides]]
 	];
 
@@ -76,47 +77,36 @@ Class of SpecUnitTest, SpecLintOverrides is TestAsCast{
 	}
 
 	Function is testDowncastNullOrScalarPanicsCleanly(){
-		Assert:runFails(
+		Assert:runFailsCases(
 			source: '''
-Class is NullCastApp{
-	replace [[String]] is using: [['base', 'sys', as Mem()]];
-	replace Function is init(){
-		local Any is raw: Mem:scalarToAny(val: 0);
-		local CastUser is u: raw as CastUser;
-	}
-}
-Class is CastUser{
-	String is name: 'ok';
-}
-''',
-			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'"
-		);
-		Assert:runFails(
-			source: '''
-Class is ScalarCastApp{
-	replace [[String]] is using: [['base', 'sys', as Mem()]];
-	replace Function is init(){
-		local Any is raw: Mem:scalarToAny(val: 42);
-		local CastUser is u: raw as CastUser;
-	}
-}
-Class is CastUser{
-	String is name: 'ok';
-}
-''',
-			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'"
-		);
-		Assert:runFails(
-			source: '''
-Class is ArrayCastApp{
+Class is DowncastPanicApp{
 	replace [[String]] is using: [['base', 'sys', as Mem()], ['base', 'struct', Array]];
-	replace Function is init(){
-		local Any is raw: Mem:scalarToAny(val: 0);
-		local Array is a: raw as Array;
+	replace Function is init(Map of String is args){
+		local String is mode: args:get(key: '0', default: '');
+		if { mode == 'null-user' } then {
+			local Any is raw: Mem:scalarToAny(val: 0);
+			local CastUser is u: raw as CastUser;
+		}
+		if { mode == 'scalar-user' } then {
+			local Any is raw: Mem:scalarToAny(val: 42);
+			local CastUser is u: raw as CastUser;
+		}
+		if { mode == 'null-array' } then {
+			local Any is raw: Mem:scalarToAny(val: 0);
+			local Array is a: raw as Array;
+		}
 	}
 }
+Class is CastUser{
+	String is name: 'ok';
+}
 ''',
-			expect: "Invalid downcast: instance of 'null/scalar' cannot be cast to 'Array'"
+			caseArgs: Array(['null-user', 'scalar-user', 'null-array']),
+			expects: Array([
+				"Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'",
+				"Invalid downcast: instance of 'null/scalar' cannot be cast to 'CastUser'",
+				"Invalid downcast: instance of 'null/scalar' cannot be cast to 'Array'"
+			])
 		);
 	}
 }

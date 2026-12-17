@@ -1,71 +1,159 @@
 Class of SpecUnitTest is TestNegativeTypeSafety{
 	replace [[String]] is using: [
-		['specunit', [SpecUnitTest, TestScope, as Assert()]]
+		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'struct', Array]
 	];
 
 	replace [Str] is testGroup: ['lang', 'negative'];
 	replace TestScope is testScope: TestScope:BEHAVIOR;
 
-	Function is testNarrowFloatField(){
+	Function is testSyntaxAndParseErrors(){
 		Assert:compilerRejects(
+			source: '''
+Class is InvalidHexLiteral{
+	local Int is mask: 0xGG;
+}
+''',
+			expect: 'Invalid digit in base-16 number literal'
+		);
+
+		Assert:compilerRejects(
+			source: '''
+Class is N24FunctionColonSyntax{
+	replace Function is init(Map of String is args){
+		local Function:Int is fn: { 42 };
+	}
+}
+''',
+			expect: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax."
+		);
+	}
+
+	Function is testFieldAndCollectionTypeMismatches(){
+		Assert:compilerRejectsAll(
 			source: '''
 Class is NarrowFloatField{
 	local Int is samples: 3.7;
 }
-''',
-			expect: "cannot assign 'Float' to 'Int'"
-		);
-	}
-
-	Function is testArrayElementMismatch(){
-		Assert:compilerRejects(
-			source: '''
 Class is ArrayElementMismatch{
 	local Array of Int is flags: Array(['on', 'off']);
 }
-''',
-			expect: "Cannot assign 'List of String' to 'List of Int'"
-		);
-	}
-
-	Function is testStrictListNotArray(){
-		Assert:compilerRejects(
-			source: '''
 Class is StrictListNotArray{
 	local Array of Int is nums: [1, 2, 3];
 }
-''',
-			expect: "cannot assign 'List of Int' to 'Array of Int'"
-		);
-	}
-
-	Function is testMapValueMismatch(){
-		Assert:compilerRejects(
-			source: '''
 Class is MapValueMismatch{
 	local Map of Int is ages: ['ana': 'ten'];
 }
+Class is IncompatibleArrayElements{
+	replace Function is init(Map of String is args){
+		local Int is n: [1, 'mixed']:length();
+	}
+}
+Class is BareListGuard{
+	replace Function is init(Map of String is args){
+		local List is bare;
+	}
+}
+Class is ArrayDefaultMismatch{
+	replace [[String]] is using: [
+		['base', 'struct', Array]
+	];
+	replace Function is init(){
+		local Array of Int is nums: Array([1, 2, 3]);
+		local Int is v: nums:get(index: 0, default: 'bad');
+	}
+}
+Class is MapDefaultMismatch{
+	replace [[String]] is using: [
+		['base', 'struct', Map]
+	];
+	replace Function is init(){
+		local Map of Int is ages: ['a': 1];
+		local Int is v: ages:get(key: 'a', default: 'bad');
+	}
+}
 ''',
-			expect: "Cannot assign 'Map[String, String]' to 'Map[String, Int]'"
+			expects: Array([
+				"cannot assign 'Float' to 'Int'",
+				"Cannot assign 'List of String' to 'List of Int'",
+				"cannot assign 'List of Int' to 'Array of Int'",
+				"Cannot assign 'Map[String, String]' to 'Map[String, Int]'",
+				'Incompatible array element types',
+				'Bare List type requires',
+				"Argument 'default' in 'Array:get' expects 'Int', got 'String'",
+				"Argument 'default' in 'Map:get' expects 'Int', got 'String'"
+			])
 		);
 	}
 
-	Function is testUndefinedIdentifier(){
-		Assert:compilerRejects(
+	Function is testByteBitwiseAndNumericOperators(){
+		Assert:compilerRejectsAll(
 			source: '''
+Class is NumericOperatorErrors{
+	replace Function is init(Map of String is args){
+		local Byte is direct: 5;
+		local Byte is fromString: 'hello' as Byte;
+		local Int is badBit: 'oops' & 1;
+		local Int is badComplement: ~2.5;
+
+		local String is s: 'm';
+		local Int is n: 5;
+		local Boolean is relBad: s >= n;
+
+		local Int is si: -1;
+		local UInt8 is u8: 1 as UInt8;
+		local Boolean is cmpBad: si < u8;
+
+		local UInt32 is u32: 1000 as UInt32;
+		local UInt8 is widBad: u8 + u32;
+
+		local UInt8 is addBad: u8 + 1;
+
+		local UInt32 is mask: 255 as UInt32;
+		local UInt32 is bitMix: mask & 15;
+	}
+}
+''',
+			expects: Array([
+				"cannot assign 'Int' to 'Byte'",
+				"Cannot cast 'String' to 'Byte'",
+				"Bitwise operator '&' requires Int operands",
+				"Bitwise complement '~' requires an Int operand",
+				'requires two String operands',
+				"Operator '<' cannot mix 'Int' and 'UInt8'",
+				"Operator '+' cannot mix 'UInt8' and 'UInt32'",
+				"Operator '+' cannot mix 'UInt8' and 'Int'",
+				"Operator '&' cannot mix 'UInt32' and 'Int'"
+			])
+		);
+	}
+
+	Function is testCallsControlFlowAndMatchErrors(){
+		Assert:compilerRejectsAll(
+			source: '''
+Enum is TransportMode{
+	CAR,
+	BIKE
+}
+Enum is Maybe of T {
+	Some(T is value),
+	None
+}
+Class is StrictAnimal{
+	Function of String is speak(){
+		return '...';
+	}
+}
+Class of StrictAnimal is StrictDog{
+	Function of String is fetch(){
+		return 'ball';
+	}
+}
 Class is UndefinedIdentifier{
 	replace Function is init(Map of String is args){
 		local Int is total: untrackedTotal + 1;
 	}
 }
-''',
-			expect: "Undefined identifier 'untrackedTotal'"
-		);
-	}
-
-	Function is testNonBooleanConditionControl(){
-		Assert:compilerRejects(
-			source: '''
 Class is NonBooleanConditionControl{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -77,33 +165,6 @@ Class is NonBooleanConditionControl{
 		});
 	}
 }
-''',
-			expect: "Method declared return type 'Boolean', but returned 'Int'"
-		);
-	}
-
-	Function is testUnassignedFieldRead(){
-		Assert:compilerRejects(
-			source: '''
-Class is UnassignedFieldRead{
-	replace [[String]] is using: [
-		['base', 'sys', as Output()]
-	];
-
-	local String is label;
-
-	replace Function is init(Map of String is args){
-		Output:line(:label);
-	}
-}
-''',
-			expect: 'is read before being initialized'
-		);
-	}
-
-	Function is testCallArgumentMismatch(){
-		Assert:compilerRejects(
-			source: '''
 Class is CallArgumentMismatch{
 	Function of Int is double(Int is n){
 		return n * 2;
@@ -113,19 +174,6 @@ Class is CallArgumentMismatch{
 		local Int is result: :double(n: 'not-a-number');
 	}
 }
-''',
-			expect: "Argument 'n' in 'CallArgumentMismatch:double' expects 'Int', got 'String'"
-		);
-	}
-
-	Function is testIncompleteWhenBranches(){
-		Assert:compilerRejects(
-			source: '''
-Enum is TransportMode{
-	CAR,
-	BIKE
-}
-
 Class is IncompleteWhenBranches{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -137,144 +185,12 @@ Class is IncompleteWhenBranches{
 		]);
 	}
 }
-''',
-			expect: 'Non-exhaustive match: missing arm(s) TransportMode:BIKE'
-		);
-	}
-
-	Function is testIncompatibleArrayElements(){
-		Assert:compilerRejects(
-			source: '''
-Class is IncompatibleArrayElements{
-	replace Function is init(Map of String is args){
-		local Int is n: [1, 'mixed']:length();
-	}
-}
-''',
-			expect: 'Incompatible array element types'
-		);
-	}
-
-	Function is testByteAssignmentAndCast_1(){
-		Assert:compilerRejects(
-			source: '''
-Class is ByteAssignmentMismatch{
-	replace Function is init(Map of String is args){
-		local Byte is direct: 5;
-	}
-}
-''',
-			expect: "cannot assign 'Int' to 'Byte'"
-		);
-	}
-
-	Function is testByteAssignmentAndCast_2(){
-		Assert:compilerRejects(
-			source: '''
-Class is ByteStringCastMismatch{
-	replace Function is init(Map of String is args){
-		local Byte is fromString: 'hello' as Byte;
-	}
-}
-''',
-			expect: "Cannot cast 'String' to 'Byte'"
-		);
-	}
-
-	Function is testBitwiseOperands_1(){
-		Assert:compilerRejects(
-			source: '''
-Class is BitwiseOperandMismatch{
-	replace Function is init(Map of String is args){
-		local Int is bad: 'oops' & 1;
-	}
-}
-''',
-			expect: "Bitwise operator '&' requires Int operands"
-		);
-	}
-
-	Function is testBitwiseOperands_2(){
-		Assert:compilerRejects(
-			source: '''
-Class is BitwiseComplementMismatch{
-	replace Function is init(Map of String is args){
-		local Int is badComplement: ~2.5;
-	}
-}
-''',
-			expect: "Bitwise complement '~' requires an Int operand"
-		);
-	}
-
-	Function is testInvalidHexLiteral(){
-		Assert:compilerRejects(
-			source: '''
-Class is InvalidHexLiteral{
-	local Int is mask: 0xGG;
-}
-''',
-			expect: 'Invalid digit in base-16 number literal'
-		);
-	}
-
-	Function is testListGuard_1(){
-		Assert:compilerRejects(
-			source: '''
-Class is BareListGuard{
-	replace Function is init(Map of String is args){
-		local List is bare;
-	}
-}
-''',
-			expect: 'Bare List type requires'
-		);
-	}
-
-	Function is testAnyContractRootOnly(){
-		Assert:compilerRejects(
-			source: '''
-Class is StrictAnimal{
-	Function of String is speak(){
-		return '...';
-	}
-}
-
-Class of StrictAnimal is StrictDog{
-	Function of String is fetch(){
-		return 'ball';
-	}
-}
-
 Class is StrictNegativeTest{
 	replace Function is init(Map of String is args){
 		local Any is anyRef: StrictDog:init();
 		anyRef:fetch();
 	}
 }
-''',
-			expect: "Member 'fetch' is not on 'Any'"
-		);
-	}
-
-	Function is testStringRelationalMixed(){
-		Assert:compilerRejects(
-			source: '''
-Class is N17StringRelationalMixed{
-	replace Function is init(Map of String is args){
-		local String is s: 'm';
-		local Int is n: 5;
-		local Boolean is b: s >= n;
-	}
-}
-''',
-			expect: 'requires two String operands'
-		);
-	}
-
-	Function is testFunctionTypedParam(){
-		Assert:compilerRejects(
-			source: '''
 Class is N22FunctionTypedParam{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
@@ -288,14 +204,6 @@ Class is N22FunctionTypedParam{
 		});
 	}
 }
-''',
-			expect: "Argument 'check' in 'Conditional:if' expects 'Function of Boolean', got 'Function'"
-		);
-	}
-
-	Function is testVoidInValueContext(){
-		Assert:compilerRejects(
-			source: '''
 Class is N23VoidInValueContext{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -305,95 +213,7 @@ Class is N23VoidInValueContext{
 		local String is a: Conditional:if(check: { true }, then: { 'x' });
 	}
 }
-''',
-			expect: "'Conditional.if' declares no return value"
-		);
-	}
-
-	Function is testFunctionColonSyntaxRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is N24FunctionColonSyntax{
-	replace Function is init(Map of String is args){
-		local Function:Int is fn: { 42 };
-	}
-}
-''',
-			expect: "Function type must use 'Function of <Ret>' or 'Function[<Arg>, <Ret>]', not colon syntax."
-		);
-	}
-
-	Function is testMethodSignatureTypoRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is MethodSigTypo{
-	Function is greet(Strng is name){}
-	replace Function is init(){}
-}
-''',
-			expect: "Unknown or unimported type 'Strng'"
-		);
-	}
-
-	Function is testUngroundedGenericMethodRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is UngroundedGenericMethod{
-	Function of T is identity(T is x){
-		return x;
-	}
-	replace Function is init(){}
-}
-''',
-			expect: 'defined but never grounded by any concrete call'
-		);
-	}
-
-	Function is testArrayGetDefaultTypeMismatch(){
-		Assert:compilerRejects(
-			source: '''
-Class is ArrayDefaultMismatch{
-	replace [[String]] is using: [
-		['base', 'struct', Array]
-	];
-	replace Function is init(){
-		local Array of Int is nums: Array([1, 2, 3]);
-		local Int is v: nums:get(index: 0, default: 'bad');
-	}
-}
-''',
-			expect: "Argument 'default' in 'Array:get' expects 'Int', got 'String'"
-		);
-	}
-
-	Function is testMapGetDefaultTypeMismatch(){
-		Assert:compilerRejects(
-			source: '''
-Class is MapDefaultMismatch{
-	replace [[String]] is using: [
-		['base', 'struct', Map]
-	];
-	replace Function is init(){
-		local Map of Int is ages: ['a': 1];
-		local Int is v: ages:get(key: 'a', default: 'bad');
-	}
-}
-''',
-			expect: "Argument 'default' in 'Map:get' expects 'Int', got 'String'"
-		);
-	}
-
-	Function is testGenericVariantArmMismatch(){
-		Assert:compilerRejects(
-			source: '''
-#! Generic variant payload types are grounded through the subject's
-#! instantiation before the comparison — the diagnostic names the
-#! concrete type ('Int'), not the parameter ('T').
-Enum is Maybe of T {
-	Some(T is value),
-	None
-}
-Class is App{
+Class is GenericVariantArmMismatchApp{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
 	];
@@ -405,77 +225,6 @@ Class is App{
 		]);
 	}
 }
-''',
-			expect: "Match arm parameter 'v' for 'Maybe:Some' has type 'String', expected 'Int'"
-		);
-	}
-
-	Function is testUninitializedObjectLocalRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is UninitLocalApp{
-	replace Function is init(Map of String is args){
-		local String is s;
-	}
-}
-''',
-			expect: 'must be initialized (Spec does not have null)'
-		);
-	}
-
-	Function is testUninitializedLocalFieldRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is UninitFieldHolder{
-	local String is label;
-	replace Function is init(){
-		local Int is x: 1;
-	}
-}
-Class is UninitFieldApp{
-	replace Function is init(Map of String is args){
-		local UninitFieldHolder is h: UninitFieldHolder:init();
-	}
-}
-''',
-			expect: "is not initialized by 'init' (Spec does not have null)"
-		);
-	}
-
-	Function is testUninitializedHeldFieldRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is UninitHeldApp{
-	held String is cached;
-	replace Function is init(Map of String is args){
-		local Int is x: 1;
-	}
-}
-''',
-			expect: 'must be initialized (Spec does not have null)'
-		);
-	}
-
-	Function is testUninitializedPublicFieldRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is UninitPubDummy{}
-Class is UninitPubHolder{
-	UninitPubDummy is item;
-}
-Class is UninitPubApp{
-	replace Function is init(Map of String is args){
-		local UninitPubHolder is h: UninitPubHolder:init();
-	}
-}
-''',
-			expect: "must be initialized or assigned in 'init' (Spec does not have null)"
-		);
-	}
-
-	Function is testMissingReturnPathRejected(){
-		Assert:compilerRejects(
-			source: '''
 Class is MissingReturnApp{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()]
@@ -490,85 +239,91 @@ Class is MissingReturnApp{
 	}
 }
 ''',
-			expect: 'not all control-flow paths return a value'
+			expects: Array([
+				"Undefined identifier 'untrackedTotal'",
+				"Method declared return type 'Boolean', but returned 'Int'",
+				"Argument 'n' in 'CallArgumentMismatch:double' expects 'Int', got 'String'",
+				'Non-exhaustive match: missing arm(s) TransportMode:BIKE',
+				"Member 'fetch' is not on 'Any'",
+				"Argument 'check' in 'Conditional:if' expects 'Function of Boolean', got 'Function'",
+				"'Conditional.if' declares no return value",
+				"Match arm parameter 'v' for 'Maybe:Some' has type 'String', expected 'Int'",
+				'not all control-flow paths return a value'
+			])
 		);
 	}
 
-	Function is testMixedSignedUnsignedCompareRejected(){
-		Assert:compilerRejects(
+	Function is testUninitializedVariablesAndFields(){
+		Assert:compilerRejectsAll(
 			source: '''
-Class is MixedSignedUnsignedCompare{
+Class is UnassignedFieldRead{
+	replace [[String]] is using: [
+		['base', 'sys', as Output()]
+	];
+
+	local String is label;
+
 	replace Function is init(Map of String is args){
-		local Int is a: -1;
-		local UInt8 is b: 1 as UInt8;
-		local Boolean is c: a < b;
+		Output:line(:label);
+	}
+}
+Class is UninitLocalApp{
+	replace Function is init(Map of String is args){
+		local String is uninitLocalStr;
+	}
+}
+Class is UninitFieldHolder{
+	local String is label;
+	replace Function is init(){
+		local Int is x: 1;
+	}
+}
+Class is UninitHeldApp{
+	held String is cached;
+	replace Function is init(Map of String is args){
+		local Int is x: 1;
+	}
+}
+Class is UninitPubDummy{}
+Class is UninitPubHolder{
+	UninitPubDummy is item;
+}
+Class is UninitContainerApp{
+	replace Function is init(Map of String is args){
+		local UninitFieldHolder is h1: UninitFieldHolder:init();
+		local UninitPubHolder is h2: UninitPubHolder:init();
 	}
 }
 ''',
-			expect: "Operator '<' cannot mix 'Int' and 'UInt8'"
+			expects: Array([
+				'is read before being initialized',
+				"'uninitLocalStr' of type 'String' must be initialized (Spec does not have null)",
+				"is not initialized by 'init' (Spec does not have null)",
+				"Held field 'cached' of type 'String' in class 'UninitHeldApp' must be initialized (Spec does not have null)",
+				"must be initialized or assigned in 'init' (Spec does not have null)"
+			])
 		);
 	}
 
-	Function is testMixedUnsignedWidthsRejected(){
-		Assert:compilerRejects(
+	Function is testDeclarationsGenericsAndMergeErrors(){
+		Assert:compilerRejectsAll(
 			source: '''
-Class is MixedUnsignedWidths{
-	replace Function is init(Map of String is args){
-		local UInt8 is a: 1 as UInt8;
-		local UInt32 is b: 1000 as UInt32;
-		local UInt8 is c: a + b;
-	}
+Class is MethodSigTypo{
+	Function is greet(Strng is name){}
+	replace Function is init(){}
 }
-''',
-			expect: "Operator '+' cannot mix 'UInt8' and 'UInt32'"
-		);
+Class is UngroundedGenericMethod{
+	Function of T is identity(T is x){
+		return x;
 	}
-
-	Function is testMixedSignedUnsignedAddRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is MixedSignedUnsignedAdd{
-	replace Function is init(Map of String is args){
-		local UInt8 is a: 1 as UInt8;
-		local UInt8 is b: a + 1;
-	}
+	replace Function is init(){}
 }
-''',
-			expect: "Operator '+' cannot mix 'UInt8' and 'Int'"
-		);
-	}
-
-	Function is testMixedSignedUnsignedBitwiseRejected(){
-		Assert:compilerRejects(
-			source: '''
-Class is MixedSignedUnsignedBitwise{
-	replace Function is init(Map of String is args){
-		local UInt32 is a: 255 as UInt32;
-		local UInt32 is b: a & 15;
-	}
-}
-''',
-			expect: "Operator '&' cannot mix 'UInt32' and 'Int'"
-		);
-	}
-
-	Function is testMergeNonMergeableField(){
-		Assert:compilerRejects(
-			source: '''
 Class is MergeNonMergeableBase{
 	Int is count: 1;
 }
 Class of MergeNonMergeableBase is MergeNonMergeableChild{
 	merge Int is count: 2;
 }
-''',
-			expect: 'does not extend Mergeable'
-		);
-	}
-
-	Function is testMergeTypeMismatch(){
-		Assert:compilerRejects(
-			source: '''
 Class is MergeTypeMismatchBase{
 	Map of Int is scores: ['a': 1];
 }
@@ -576,7 +331,12 @@ Class of MergeTypeMismatchBase is MergeTypeMismatchChild{
 	merge Map of String is scores: ['a': 'one'];
 }
 ''',
-			expect: 'does not match ancestor type'
+			expects: Array([
+				"Unknown or unimported type 'Strng'",
+				'defined but never grounded by any concrete call',
+				'does not extend Mergeable',
+				'does not match ancestor type'
+			])
 		);
 	}
 }

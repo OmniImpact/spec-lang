@@ -14,6 +14,8 @@ Class is Loader{
 	merge [[String]] is using: [
 		['base', 'sys', as File()],
 		['base', 'sys', as Dir()],
+		['base', 'sys', as Process()],
+		['base', 'sys', as Uri()],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, NamedArg, Expression, Parameter, Statement, CallData, Type]],
 		['base', 'compiler', 'ir', as PackageCacheKey()],
 		['base', 'compiler', 'lexer', Lexer],
@@ -42,6 +44,11 @@ Class is Loader{
 	String is astCacheFlags: '';
 	Int is astCacheHits: 0;
 	Map of String is pendingAstCacheKeys: Map();
+	Map of String is memLibAstCache: Map();
+	Map of String is diskSpeciBlobs: Map();
+	[String] is libDirs: [];
+	local [String] is libDirPrefixes: [];
+	local String is lastScanInputDir: '';
 
 	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
 	Function is setPlugins(PluginRegistry is plugins){
@@ -58,6 +65,11 @@ Class is Loader{
 		lastInfixRegistry: InfixRegistry();
 		astCacheHits: 0;
 		pendingAstCacheKeys: Map();
+		memLibAstCache: Map();
+		diskSpeciBlobs: Map();
+		libDirs: [];
+		libDirPrefixes: [];
+		lastScanInputDir: '';
 	}
 
 	Function of [String] is getParseErrors(){
@@ -84,6 +96,71 @@ Class is Loader{
 		lastInfixRegistry: InfixRegistry();
 		astCacheHits: 0;
 		pendingAstCacheKeys: Map();
+		memLibAstCache: Map();
+		diskSpeciBlobs: Map();
+		libDirs: [];
+		libDirPrefixes: [];
+		lastScanInputDir: '';
+		indexBuilt: false;
+	}
+
+	## Resets per-program loading state for the next batch file while preserving
+	## [memLibAstCache], [libDirs], source directories, and the scan index when
+	## the input directory is unchanged.
+	Function is resetForNextProgram(String is nextRootPath){
+		loadedFiles: Map();
+		loadedClasses: [];
+		seenClassNames: Map();
+		parseErrors: [];
+		diagnosticErrors: [];
+		lastInfixRegistry: InfixRegistry();
+		astCacheHits: 0;
+		pendingAstCacheKeys: Map();
+		diskSpeciBlobs: Map();
+		if { dirOf(path: nextRootPath) != lastScanInputDir } then {
+			indexBuilt: false;
+		}
+	}
+
+	## Normalizes [rawPath] for consistent cache and library-prefix lookups.
+	Function of String is normPathKey(String is rawPath){
+		if { rawPath == '' } then { return ''; }
+		local String is clean: Uri:cleanPath(rawPath: rawPath);
+		if { Process:osName() == 'windows' } then {
+			return clean:toLower();
+		}
+		return clean;
+	}
+
+	## Configures library source directories eligible for in-memory AST caching.
+	Function is setLibDirs([String] is dirs){
+		libDirs: dirs;
+		libDirPrefixes: [];
+		each dirs { (String is rawDir)
+			local String is clean: normPathKey(rawPath: rawDir);
+			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
+				clean: clean:substring(start: 0, end: clean:length() - 1);
+			}
+			if { clean != '' } then {
+				libDirPrefixes:push(item: "{{clean}}/");
+			}
+		}
+	}
+
+	## Returns true when [filePath] belongs to stdlib or any configured library directory.
+	Function of Boolean is isLibraryPath(String is filePath){
+		local String is norm: normPathKey(rawPath: filePath);
+		if { norm == '' } then { return false; }
+		if { norm:startsWith(prefix: 'stdlib/src/base/') || norm:contains(needle: '/stdlib/src/base/') } then {
+			return true;
+		}
+		local Boolean is matched: false;
+		each libDirPrefixes { (String is lp)
+			if { !matched && norm:startsWith(prefix: lp) } then {
+				matched: true;
+			}
+		}
+		return matched;
 	}
 
 	## Adds an explicit source directory to scan for packages and modules.
@@ -107,6 +184,20 @@ Class is Loader{
 		}
 		loadedFiles:set(key: filePath, value: 'true');
 
+		local Boolean is isLib: isLibraryPath(filePath: filePath);
+		local String is normKey: if({ isLib }, { normPathKey(rawPath: filePath) }, { '' });
+		if { isLib && memLibAstCache:has(key: normKey) } then {
+			local String is memRaw: memLibAstCache:get(key: normKey, default: '');
+			local [ClassInfo] is memClasses: AstBinaryCodec():decodeClasses(data: memRaw);
+			if { memClasses:length() > 0 } then {
+				astCacheHits: astCacheHits + 1;
+				range 0 memClasses:length() { (Int is mci)
+					registerLoadedClass(c: memClasses:get(index: mci), filePath: filePath);
+				}
+				return;
+			}
+		}
+
 		if { !fileExists(path: filePath) } then {
 			local Error is notFoundErr: (
 				code: ErrorCode:LOAD_ERROR,
@@ -128,6 +219,9 @@ Class is Loader{
 				local String is rawAst: fileRead(path: cachePath, default: '');
 				local [ClassInfo] is cachedClasses: AstBinaryCodec():decodeClasses(data: rawAst);
 				if { cachedClasses:length() > 0 } then {
+					if { isLib && normKey != '' } then {
+						diskSpeciBlobs:set(key: normKey, value: rawAst);
+					}
 					astCacheHits: astCacheHits + 1;
 					range 0 cachedClasses:length() { (Int is cci)
 						registerLoadedClass(c: cachedClasses:get(index: cci), filePath: filePath);
@@ -167,6 +261,7 @@ Class is Loader{
 	}
 
 	local Function is registerLoadedClass(ClassInfo is c, String is filePath){
+		c:sourceFile: filePath;
 		times c:members:length() { (Int is mi)
 			local Member is m: c:members:get(index: mi);
 			m:setSourceFile(file: filePath);
@@ -329,6 +424,7 @@ Class is Loader{
 		# whose packages sit at the cwd, or a stage binary run from the
 		# repository root during bootstrap.
 		:scanTree(dir: '.', depth: 0);
+		lastScanInputDir: inDir;
 		indexBuilt: true;
 	}
 

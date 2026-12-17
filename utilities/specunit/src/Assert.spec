@@ -57,7 +57,7 @@ Class is Assert{
 		files:fileWriteResult(path: tmp, content: source):isOk();
 		local String is bin: helper:resolveSpecBin();
 		local String is srcFlags: helper:resolveSourceDirFlags();
-		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o /dev/null > "' . outPath . '" 2>&1']);
+		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --check-only --threads 1' . srcFlags . ' -i "' . tmp . '" > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
 		local String is output: files:fileReadResult(path: outPath):unwrapOr(default: '');
 		files:fileRemove(path: tmp);
@@ -66,6 +66,36 @@ Class is Assert{
 		local Boolean is ok: status != 0 && output:contains(needle: expect);
 		local String is msg: "expected compile error containing '{{expect}}', exit {{status}}, got: {{output}}";
 		SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
+	}
+
+	## Asserts that compiling [source] once fails with diagnostics containing every substring in [expects].
+	##
+	## @param source: The Spec code snippet to compile.
+	## @param expects: The list of expected diagnostic substrings.
+	held Function is compilerRejectsAll(String is source, Array of String is expects){
+		local Process is proc: ();
+		local File is files: ();
+		local AssertHelper is helper: ();
+		local String is stem: helper:nextStem();
+		local String is tmp: helper:workPath(suffix: '.spec', stem: stem);
+		local String is outPath: helper:workPath(suffix: '.out', stem: stem);
+		files:fileWriteResult(path: tmp, content: source):isOk();
+		local String is bin: helper:resolveSpecBin();
+		local String is srcFlags: helper:resolveSourceDirFlags();
+		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --check-only --threads 1' . srcFlags . ' -i "' . tmp . '" > "' . outPath . '" 2>&1']);
+		local Int is status: proc:execute(command: 'sh', args: args);
+		local String is output: files:fileReadResult(path: outPath):unwrapOr(default: '');
+		files:fileRemove(path: tmp);
+		files:fileRemove(path: outPath);
+
+		local Int is i: 0;
+		while { i < expects:length() } {
+			local String is expect: expects:get(index: i);
+			local Boolean is ok: status != 0 && output:contains(needle: expect);
+			local String is msg: "expected compile error containing '{{expect}}', exit {{status}}, got: {{output}}";
+			SpecUnitState:checks:add(item: CheckRecord(ok: ok, msg: msg));
+			i: i + 1;
+		}
 	}
 
 	## Asserts that compiling [filePath] fails with a diagnostic containing [expect].
@@ -81,7 +111,7 @@ Class is Assert{
 		local String is bin: helper:resolveSpecBin();
 		local String is srcFlags: helper:resolveSourceDirFlags();
 		local String is inPath: filePath:replaceAll(search: '\\', replacement: '/');
-		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . inPath . '" -o /dev/null > "' . outPath . '" 2>&1']);
+		local Array of String is args: Array(['-c', 'cd "." && "' . bin . '" --quiet --check-only --threads 1' . srcFlags . ' -i "' . inPath . '" > "' . outPath . '" 2>&1']);
 		local Int is status: proc:execute(command: 'sh', args: args);
 		local String is output: files:fileReadResult(path: outPath):unwrapOr(default: '');
 		files:fileRemove(path: outPath);
@@ -98,6 +128,21 @@ Class is Assert{
 	held Function is runFails(String is source, String is expect){
 		local AssertHelper is helper: ();
 		SpecUnitState:checks:add(item: helper:runSnippetCheck(source: source, expect: expect, expectZeroExit: false));
+	}
+
+	## Compiles [source] once and asserts that each CLI argument in [caseArgs] aborts with its matching [expects] substring.
+	##
+	## @param source: The Spec code snippet to compile once.
+	## @param caseArgs: Per-case CLI argument strings passed to the compiled binary.
+	## @param expects: Expected runtime error substrings matching [caseArgs].
+	held Function is runFailsCases(String is source, Array of String is caseArgs, Array of String is expects){
+		local AssertHelper is helper: ();
+		local Array of CheckRecord is results: helper:runSnippetCases(source: source, caseArgs: caseArgs, expects: expects, expectZeroExit: false);
+		local Int is i: 0;
+		while { i < results:length() } {
+			SpecUnitState:checks:add(item: results:get(index: i));
+			i: i + 1;
+		}
 	}
 
 	## Asserts that compiling and running [source] succeeds with [expect] in output.

@@ -5,7 +5,8 @@ Class of SpecUnitTest is TestBox{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'sys', Box]
+		['base', 'sys', Box],
+		['base', 'struct', Array]
 	];
 
 	replace [Str] is testGroup: ['lang', 'stdlib'];
@@ -88,59 +89,31 @@ Class of SpecUnitTest is TestBox{
 
 	## Case 7: Compile-time rejection of mismatched generic arguments and defaults.
 	Function is testCompileTimeGenericTypeEnforcement(){
-		Assert:compilerRejects(
+		Assert:compilerRejectsAll(
 			source: '''
 Class is BadBox of T{
 	T is val: 0;
 }
-Class is App{
-	replace Function is init(){
-	}
-}
-''',
-			expect: "Type mismatch in field 'BadBox:val': cannot assign 'Int' to 'T'"
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is BadParamDefault of T{
 	Function is set(T is v: 'invalid'){}
 }
 Class is App{
-	replace Function is init(){
-	}
-}
-''',
-			expect: "Default value for parameter 'v' in 'BadParamDefault:set' has type 'String', expected 'T'"
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is App{
 	replace [[String]] is using: [
 		['base', 'sys', Box]
 	];
 	replace Function is init(){
-		local Box of Int is b: Box:init(value: 'not-an-int');
+		local Box of Int is b1: Box:init(value: 'not-an-int');
+		local Box of Int is b2: Box:init(value: 10);
+		b2:set(value: 'not-an-int');
 	}
 }
 ''',
-			expect: "Argument 'value' in 'Box:init' expects 'Int', got 'String'"
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is App{
-	replace [[String]] is using: [
-		['base', 'sys', Box]
-	];
-	replace Function is init(){
-		local Box of Int is b: Box:init(value: 10);
-		b:set(value: 'not-an-int');
-	}
-}
-''',
-			expect: "Argument 'value' in 'Box:set' expects 'Int', got 'String'"
+			expects: Array([
+				"Type mismatch in field 'BadBox:val': cannot assign 'Int' to 'T'",
+				"Default value for parameter 'v' in 'BadParamDefault:set' has type 'String', expected 'T'",
+				"Argument 'value' in 'Box:init' expects 'Int', got 'String'",
+				"Argument 'value' in 'Box:set' expects 'Int', got 'String'"
+			])
 		);
 	}
 }

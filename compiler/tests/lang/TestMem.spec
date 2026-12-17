@@ -4,6 +4,7 @@ Class of SpecUnitTest is TestMem{
 
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'struct', Array],
 		['base', 'sys', as Mem()]
 	];
 
@@ -111,38 +112,30 @@ Class of SpecUnitTest is TestMem{
 
 	## Null pointer passed to public Mem operations must panic cleanly instead of segfaulting.
 	Function is testNullPointerMemOpsPanicCleanly(){
-		Assert:runFails(
+		Assert:runFailsCases(
 			source: '''
-Class is NullLoadApp{
+Class is NullMemApp{
 	replace [[String]] is using: [['base', 'sys', as Mem()]];
-	replace Function is init(){
-		local Int is v: Mem:loadI64(ptr: 0, byteOffset: 0);
+	replace Function is init(Map of String is args){
+		local String is mode: args:get(key: '0', default: '');
+		if { mode == 'load' } then {
+			local Int is v: Mem:loadI64(ptr: 0, byteOffset: 0);
+		}
+		if { mode == 'store' } then {
+			Mem:storeI32(ptr: 0, byteOffset: 0, val: 7);
+		}
+		if { mode == 'atomic' } then {
+			local Int is v: Mem:atomicLoadI64(addr: 0);
+		}
 	}
 }
 ''',
-			expect: 'null pointer passed to Mem'
-		);
-		Assert:runFails(
-			source: '''
-Class is NullStoreApp{
-	replace [[String]] is using: [['base', 'sys', as Mem()]];
-	replace Function is init(){
-		Mem:storeI32(ptr: 0, byteOffset: 0, val: 7);
-	}
-}
-''',
-			expect: 'null pointer passed to Mem'
-		);
-		Assert:runFails(
-			source: '''
-Class is NullAtomicApp{
-	replace [[String]] is using: [['base', 'sys', as Mem()]];
-	replace Function is init(){
-		local Int is v: Mem:atomicLoadI64(addr: 0);
-	}
-}
-''',
-			expect: 'null pointer passed to Mem'
+			caseArgs: Array(['load', 'store', 'atomic']),
+			expects: Array([
+				'null pointer passed to Mem',
+				'null pointer passed to Mem',
+				'null pointer passed to Mem'
+			])
 		);
 	}
 }

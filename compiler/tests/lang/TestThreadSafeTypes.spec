@@ -198,78 +198,12 @@ Class of SpecUnitTest is TestThreadSafeTypes{
 	}
 
 	Function is testNegativeDiagnostics(){
-		Assert:compilerRejects(
+		Assert:compilerRejectsAll(
 			source: '''
 Class is Box {
 	Int is x: 1;
 	Function is bump(){ x++; }
 }
-Class is Main {
-	replace Function is init(){
-		local <<Box>> is b: Box();
-		b:x: 2;
-	}
-}
-''',
-			expect: 'Cannot mutate field'
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is Box {
-	Int is x: 1;
-	Function is bump(){ x++; }
-}
-Class is Main {
-	replace Function is init(){
-		local <<Box>> is b: Box();
-		b:bump();
-	}
-}
-''',
-			expect: 'Cannot call mutating method'
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is Box {
-	Int is x: 1;
-}
-Class is Main {
-	replace Function is init(){
-		local <<Box>> is ro: Box();
-		local Box is mut: ro;
-	}
-}
-''',
-			expect: 'Type mismatch'
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is Main {
-	replace Function is init(){
-		local |String| is bad: 'nope';
-	}
-}
-''',
-			expect: 'only supports primitive scalar types'
-		);
-
-		Assert:compilerRejects(
-			source: '''
-Class is Main {
-	replace Function is init(){
-		local |Boolean| is b: false;
-		b:add(delta: true);
-	}
-}
-''',
-			expect: 'only supported on integer atomics'
-		);
-
-		Assert:compilerRejects(
-			source: '''
 Class is Mapper {
 	merge [[String]] is using: [['base', 'struct', Array]];
 	Function of Array of R is mapItems(Array of T is items, Function of R(T) is fn){
@@ -280,25 +214,34 @@ Class is Mapper {
 Class is Main {
 	merge [[String]] is using: [['base', 'struct', Array]];
 	replace Function is init(){
+		local <<Box>> is b: Box();
+		b:x: 2;
+		b:bump();
+		local Box is mut: b;
+
+		local |String| is bad: 'nope';
+
+		local |Boolean| is flg: false;
+		flg:add(delta: true);
+
 		local Mapper is m: ();
 		local Array of String is xs: Array(['hi']);
 		local Array of Int is ys: m:mapItems(items: xs, fn: local Function of Int(Int is n){ return n; });
-	}
-}
-''',
-			expect: "Argument 'fn' in 'Mapper:mapItems' expects 'Function of Int(String)', got 'Function of Int(Int)'"
-		);
 
-		Assert:compilerRejects(
-			source: '''
-Class is Main {
-	replace Function is init(){
 		local |Int| is n: 0;
 		n: 5;
 	}
 }
 ''',
-			expect: 'Cannot assign scalar directly to atomic'
+			expects: Array([
+				'Cannot mutate field',
+				'Cannot call mutating method',
+				'Type mismatch',
+				'only supports primitive scalar types',
+				'only supported on integer atomics',
+				"Argument 'fn' in 'Mapper:mapItems' expects 'Function of Int(String)', got 'Function of Int(Int)'",
+				'Cannot assign scalar directly to atomic'
+			])
 		);
 	}
 }

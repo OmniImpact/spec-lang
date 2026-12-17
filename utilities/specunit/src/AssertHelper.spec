@@ -120,6 +120,51 @@ Class is AssertHelper{
 		return CheckRecord(ok: ok, msg: msg);
 	}
 
+	Function of Array of CheckRecord is runSnippetCases(
+		String is source,
+		Array of String is caseArgs,
+		Array of String is expects,
+		Boolean is expectZeroExit
+	){
+		local Process is proc: ();
+		local File is files: ();
+		local String is stem: :nextStem();
+		local String is tmp: :workPath(suffix: '.spec', stem: stem);
+		local String is targetBin: :workPath(suffix: :resolveExeSuffix(), stem: stem);
+		local String is outPath: :workPath(suffix: '.out', stem: stem);
+		files:fileWriteResult(path: tmp, content: source):isOk();
+		local String is bin: :resolveSpecBin();
+		local String is srcFlags: :resolveSourceDirFlags();
+		local Array of String is cArgs: Array(['-c', 'cd "." && "' . bin . '" --quiet --threads 1' . srcFlags . ' -i "' . tmp . '" -o "' . targetBin . '" > "' . outPath . '" 2>&1']);
+		local Int is cStatus: proc:execute(command: 'sh', args: cArgs);
+		local String is cOut: files:fileReadResult(path: outPath):unwrapOr(default: '');
+		local Array of CheckRecord is results: Array();
+		local String is kindLabel: if({ expectZeroExit }, { 'success' }, { 'error' });
+		local Int is count: caseArgs:length();
+		if { expects:length() < count } then { count: expects:length(); }
+		local Int is i: 0;
+		while { i < count } {
+			local String is caseArg: caseArgs:get(index: i);
+			local String is expect: expects:get(index: i);
+			local Int is rStatus: -1;
+			local String is rOut: cOut;
+			if { cStatus == 0 } then {
+				local Array of String is rArgs: Array(['-c', 'cd "." && "' . targetBin . '" ' . caseArg . ' < /dev/null > "' . outPath . '" 2>&1']);
+				rStatus: proc:execute(command: 'sh', args: rArgs);
+				rOut: files:fileReadResult(path: outPath):unwrapOr(default: '');
+			}
+			local Boolean is statusOk: if({ expectZeroExit }, { rStatus == 0 }, { rStatus != 0 });
+			local Boolean is ok: cStatus == 0 && statusOk && rOut:contains(needle: expect);
+			local String is msg: "case '{{caseArg}}': expected run {{kindLabel}} containing '{{expect}}', compile {{cStatus}}, exit {{rStatus}}, got: {{rOut}}";
+			results:add(item: CheckRecord(ok: ok, msg: msg));
+			i: i + 1;
+		}
+		if { File:fileExists(path: tmp) } then { files:fileRemove(path: tmp); }
+		if { File:fileExists(path: targetBin) } then { files:fileRemove(path: targetBin); }
+		if { File:fileExists(path: outPath) } then { files:fileRemove(path: outPath); }
+		return results;
+	}
+
 	Function of CheckRecord is checkRaisesError(Function is action, String is expect){
 		local Int is errAddr: Mem:callCatching(action: action);
 		if { errAddr == 0 } then {

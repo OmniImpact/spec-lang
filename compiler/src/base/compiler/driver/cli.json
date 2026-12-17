@@ -107,6 +107,17 @@
       "description": "Rebuild cached spec_runtime.o and clear IR/library cache"
     },
     {
+      "long": "check-only",
+      "type": "bool",
+      "description": "Run load and typecheck stages only without emitting IR or compiling"
+    },
+    {
+      "long": "check-batch",
+      "type": "string",
+      "arg": "list",
+      "description": "Check multiple .spec files in one process (file-list path or comma/colon-separated paths)"
+    },
+    {
       "long": "quiet",
       "type": "bool",
       "description": "Suppress compiler progress output"
