@@ -5,10 +5,8 @@ Interface is IShowcaseCoordinator{
 	replace [String] is namespace: ['suitshowcase', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
 		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
-		['base', 'fabric', ThemePreset],
-		['base', 'suit', [Theme, Material]],
+		['suitshowcase', 'model', ShowcaseThemeMode],
 		['suitshowcase', 'util', ShowcaseRoute],
 		['suitshowcase', 'coordinator', 'interfaces', [
 			IAboutCoordinator, IBarsCoordinator, ICodeEditorCoordinator,
@@ -61,12 +59,6 @@ Interface is IShowcaseCoordinator{
 	## Returns the sub-coordinator interface for [VulkanView].
 	Function of IVulkanCoordinator is vulkan();
 
-	## Returns the active Suit [Theme].
-	Function of Theme is getTheme();
-
-	## Returns the standalone playground [Material] for [MaterialPlaygroundView].
-	Function of Material is playgroundMaterial();
-
 	## Returns the reactive navigation route key emitter.
 	Function of TextEmitter is routeEmitter();
 
@@ -97,8 +89,8 @@ Interface is IShowcaseCoordinator{
 	## Requests a UI redraw.
 	Function is requestRedraw();
 
-	## Applies [preset] to the active theme and requests a redraw.
-	Function is applyThemePreset(ThemePreset is preset);
+	## Applies [mode] to the active theme and requests a redraw.
+	Function is applyThemeMode(ShowcaseThemeMode is mode);
 
 	## Applies the Light theme preset.
 	Function is selectLightTheme();
@@ -123,9 +115,6 @@ Interface is IShowcaseCoordinator{
 
 	## Updates the stepped progress level (`0..10`) and derived labels.
 	Function is setSteppedLevel(Float is v);
-
-	## Returns all 9 theme [Material]s for live inspection and editing.
-	Function of Array of Material is allThemeMaterials();
 
 	## Formats the bottom status bar text from Layer 1 render metrics.
 	Function of String is formatBottomStatus(Int is renderUs, Int is gen);

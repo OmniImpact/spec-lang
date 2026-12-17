@@ -11,7 +11,7 @@ Class of SuitView is SpecWidgetsView{
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, Node, ZStack]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, MenuContext, ScrollView, SuitView]],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
+		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings, WidgetMenuUtil]],
 		['specwidgets', 'view', [AboutDialogView, InspectorView, LeftPanelView, WelcomeView, WidgetCanvasScrap]],
 		['specwidgets', 'coordinator', 'interfaces', ISpecWidgetsCoordinator]
 	];
@@ -43,7 +43,7 @@ Class of SuitView is SpecWidgetsView{
 	}
 
 	replace Function of Node is onCreate(){
-		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
+		local MenuBar is topBar: (menus: WidgetMenuUtil:toMenuEntries(items: coord:topMenuBarMenus()), useOsMenuBar: true, drawChrome: true);
 		topMenuBar: topBar;
 		local MenuContext is ctxMenu: ();
 		ctxMenu:registerShared();

@@ -6,12 +6,15 @@ Class is SuitShowcase{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
+		['suitshowcase', 'util', ShowcaseThemeAdapter],
 		['suitshowcase', 'coordinator', ShowcaseCoordinator],
 		['suitshowcase', 'view', ShowcaseView]
 	];
 
 	replace Function is init(){
 		Cli():parseOrExit();
-		ShowcaseView:build(coord: ShowcaseCoordinator()):run();
+		local ShowcaseThemeAdapter is themeAdapter: ();
+		local ShowcaseCoordinator is coord: (themePort: themeAdapter);
+		ShowcaseView:build(coord: coord, theme: themeAdapter:getTheme()):run();
 	}
 }

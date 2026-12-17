@@ -8,7 +8,7 @@ Interface is ICanvasCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [IntEmitter, TextEmitter]],
-		['specwidgets', 'model', WidgetDoc]
+		['specwidgets', 'model', [WidgetDoc, WidgetNavKey]]
 	];
 
 	## Increments whenever canvas contents, selection, or zoom change.
@@ -59,9 +59,9 @@ Interface is ICanvasCoordinator{
 	## Nudges the selected item placement by ([dirX], [dirY]) grid/pt steps.
 	Function is nudgeSelected(Float is dirX, Float is dirY);
 
-	## Handles key events from the `CanvasView` overlay.
-	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods);
+	## Handles directional navigation key events from the `CanvasView` overlay.
+	Function of Boolean is onKeyInput(WidgetNavKey is key, Boolean is pressed);
 
-	## Handles scroll wheel events from `CanvasView` (Ctrl+wheel zoom).
-	Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods);
+	## Handles scroll wheel events from `CanvasView` (zoom modifier + wheel zoom).
+	Function of Boolean is onScrollInput(Int is axis, Int is delta, Boolean is zoomModHeld);
 }

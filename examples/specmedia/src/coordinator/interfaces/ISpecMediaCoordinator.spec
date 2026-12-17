@@ -9,19 +9,15 @@ Interface is ISpecMediaCoordinator{
 		['base', 'struct', Array],
 		['base', 'media', MediaImage],
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
-		['base', 'scrap', MenuEntry],
-		['base', 'wardrobe', TreeNode],
+		['specmedia', 'model', CodecTreeItem],
 		['specmedia', 'coordinator', 'interfaces', IMediaPlayer]
 	];
 
 	## Returns the window title.
 	Function of String is windowTitle();
 
-	## Returns the top menu bar entries (`File -> Open / Close / Quit`).
-	Function of Array of MenuEntry is topMenuBarMenus();
-
-	## Builds the root [TreeNode] hierarchy of loaded media libraries and codecs.
-	Function of Array of TreeNode is codecTreeRoots();
+	## Builds the root [CodecTreeItem] hierarchy of loaded media libraries and codecs.
+	Function of Array of CodecTreeItem is codecTreeItems();
 
 	## Emits whether the Open File dialog is visible.
 	Function of BoolEmitter is fileOpenEm();
@@ -62,9 +58,15 @@ Interface is ISpecMediaCoordinator{
 	## Opens the first selected path from [paths], or cancels if empty.
 	Function is openPaths(Array of String is paths);
 
+	## Opens the open-file dialog.
+	Function is requestOpen();
+
 	## Cancels the open-file dialog.
 	Function is cancelOpen();
 
 	## Closes the currently opened file and its tabs.
 	Function is closeFile();
+
+	## Closes open media and requests application exit.
+	Function is requestQuit();
 }

@@ -9,10 +9,9 @@ Class of BaseCoordinator, IUndoHistoryCoordinator is UndoHistoryCoordinator{
 		['base', 'signal', [BoolEmitter, ListEmitter]],
 		['base', 'sys', [DateTime, Time]],
 		['base', 'sys', as DateTime()],
-		['base', 'scrap', [TextEditOp, UndoHistory]],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
-		['specedit', 'coordinator', 'interfaces', IUndoHistoryCoordinator]
+		['specedit', 'coordinator', 'interfaces', [IEditorHost, IUndoHistoryCoordinator, NoOpEditorHost]]
 	];
 
 	BoolEmitter is open: (initial: false);
@@ -21,19 +20,22 @@ Class of BaseCoordinator, IUndoHistoryCoordinator is UndoHistoryCoordinator{
 
 	Array of Int is cachedStepIndices: Array();
 	Int is cachedCursorIdx: 0;
+	IEditorHost is host: NoOpEditorHost();
 
 	Function is openChangedHandler: local Function(Boolean is _open){};
 	Function is restoreHandler: local Function(Int is _stepIdx){};
-	Function of UndoHistory is historyProvider: local Function of UndoHistory(){ UndoHistory() };
 
 	replace Function is init(
 		Function is onOpenChanged: local Function(Boolean is _open){},
-		Function is onRestore: local Function(Int is _stepIdx){},
-		Function of UndoHistory is historyProvider: local Function of UndoHistory(){ UndoHistory() }
+		Function is onRestore: local Function(Int is _stepIdx){}
 	){
 		openChangedHandler: onOpenChanged;
 		restoreHandler: onRestore;
-		:historyProvider: historyProvider;
+	}
+
+	## Binds the [IEditorHost] port for querying undo history entries.
+	Function is bindHost(IEditorHost is host){
+		:host: host;
 	}
 
 	replace Function of BoolEmitter is getOpen(){ open }
@@ -62,22 +64,20 @@ Class of BaseCoordinator, IUndoHistoryCoordinator is UndoHistoryCoordinator{
 		]);
 	}
 
-	## Rebuilds formatted timeline rows from the active [UndoHistory] and emits them.
+	## Rebuilds formatted timeline rows from the active undo history and emits them.
 	Function is refresh(){
-		local UndoHistory is hist: historyProvider();
-		local Array of TextEditOp is ops: hist:ops;
+		local Int is opCount: host:undoOpCount();
 		local Int is nowMs: clock:nowMs();
-		cachedCursorIdx: hist:cursor;
+		cachedCursorIdx: host:undoCursor();
 		local [Array of String] is nextRows: [];
 		local Array of Int is nextSteps: Array();
-		if { ops:length() > 0 } then {
-			downto (ops:length() - 1) 0 { (Int is i)
+		if { opCount > 0 } then {
+			downto (opCount - 1) 0 { (Int is i)
 				local Int is stepIdx: i + 1;
-				local TextEditOp is op: ops:get(index: i);
-				local String is tStr: formatHistoryTime(tsMs: op:timestampMs, nowMs: nowMs);
-				local String is cStr: if({ op:changeSummary != '' }, { op:changeSummary }, { op:label });
+				local String is tStr: formatHistoryTime(tsMs: host:undoOpTimestampMs(index: i), nowMs: nowMs);
+				local String is cStr: host:undoOpSummary(index: i);
 				local String is actStr: actionLabel(stepIdx: stepIdx, cursorIdx: cachedCursorIdx);
-				nextRows:push(item: Array([tStr, op:changeType, cStr, actStr]));
+				nextRows:push(item: Array([tStr, host:undoOpChangeType(index: i), cStr, actStr]));
 				nextSteps:add(item: stepIdx);
 			}
 			local String is initAct: actionLabel(stepIdx: 0, cursorIdx: cachedCursorIdx);

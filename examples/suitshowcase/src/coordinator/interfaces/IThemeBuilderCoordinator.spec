@@ -5,17 +5,9 @@ Interface is IThemeBuilderCoordinator{
 	replace [String] is namespace: ['suitshowcase', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
 		['base', 'signal', TextEmitter],
-		['base', 'fabric', Color],
-		['base', 'suit', [Theme, Material]]
+		['base', 'fabric', Color]
 	];
-
-	## Returns the active [Theme] for binding editors.
-	Function of Theme is getTheme();
-
-	## Returns all 9 theme [Material]s for anchor choices.
-	Function of Array of Material is allThemeMaterials();
 
 	## Returns the reactive cursor width label emitter.
 	Function of TextEmitter is cursorWidthText();

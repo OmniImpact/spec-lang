@@ -10,7 +10,7 @@ Class is LeftPanelView{
 		['base', 'suit', 'layout', [Column, Node, Padding]],
 		['base', 'stitch', [Button, Panel]],
 		['base', 'wardrobe', ListView],
-		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
+		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings, WidgetMenuUtil]],
 		['specwidgets', 'coordinator', 'interfaces', IItemListCoordinator]
 	];
 
@@ -30,7 +30,9 @@ Class is LeftPanelView{
 							heightPt: 360.0,
 							onSelect: coord:selectRow,
 							onReorder: coord:reorderRow,
-							onRightClick: coord:onItemRightClick
+							onRightClick: local Function(Int is idx, Int is x, Int is y){
+								WidgetMenuUtil:openContextMenu(x: x, y: y, items: coord:itemContextMenuItems(idx: idx));
+							}
 						),
 						Button(label: SpecWidgetsStrings:BTN_ADD_SURFACE, expand: true, onClick: coord:addSurface),
 						Button(label: SpecWidgetsStrings:BTN_ADD_LINE, expand: true, onClick: coord:addLine),

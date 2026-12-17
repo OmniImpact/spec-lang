@@ -8,7 +8,6 @@ Class of BaseCoordinator, IFindReplaceCoordinator is FindReplaceCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['base', 'regex', ArexPattern],
-		['base', 'fabric', Color],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
 		['specedit', 'coordinator', 'interfaces', IFindReplaceCoordinator]
@@ -43,7 +42,7 @@ Class of BaseCoordinator, IFindReplaceCoordinator is FindReplaceCoordinator{
 	Function of Int is cursorColProvider: local Function of Int(){ 0 };
 	Function of Boolean is darkThemeProvider: local Function of Boolean(){ true };
 	Function is clearHighlightsFn: local Function(){};
-	Function is addHighlightFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec, Color is _c){};
+	Function is addHighlightFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec, Int is _r, Int is _g, Int is _b, Int is _a){};
 	Function is selectRangeFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec){};
 	Function is replaceRangeFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec, String is _rep){};
 	Function is focusEditorFn: local Function(Boolean is _focused){};
@@ -230,18 +229,25 @@ Class of BaseCoordinator, IFindReplaceCoordinator is FindReplaceCoordinator{
 		clearHighlightsFn();
 		local Int is total: matchStartLines:length();
 		local Boolean is isDark: darkThemeProvider();
-		local Color is otherBg: if({ isDark }, { (r: 255, g: 213, b: 79, a: 45) }, { (r: 255, g: 213, b: 79, a: 72) });
-		local Color is activeBg: if({ isDark }, { (r: 255, g: 167, b: 38, a: 95) }, { (r: 255, g: 167, b: 38, a: 145) });
+		local Int is baseA: if({ isDark }, { 45 }, { 72 });
+		local Int is activeA: if({ isDark }, { 95 }, { 145 });
 
 		local Int is i: 0;
 		while { i < total } {
-			local Color is col: if({ i == currentMatchIdx }, { activeBg }, { otherBg });
+			local Boolean is isActive: i == currentMatchIdx;
+			local Int is cr: 255;
+			local Int is cg: if({ isActive }, { 167 }, { 213 });
+			local Int is cb: if({ isActive }, { 38 }, { 79 });
+			local Int is ca: if({ isActive }, { activeA }, { baseA });
 			addHighlightFn(
 				matchStartLines:get(index: i),
 				matchStartCols:get(index: i),
 				matchEndLines:get(index: i),
 				matchEndCols:get(index: i),
-				col
+				cr,
+				cg,
+				cb,
+				ca
 			);
 			i++;
 		}

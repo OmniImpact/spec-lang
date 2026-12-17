@@ -6,7 +6,9 @@ Interface is IItemListCoordinator{
 	replace [String] is namespace: ['specwidgets', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [IntEmitter, StringListEmitter]]
+		['base', 'struct', Array],
+		['base', 'signal', [IntEmitter, StringListEmitter]],
+		['specwidgets', 'model', WidgetMenuItem]
 	];
 
 	## Item labels starting with `Widget Properties` and `Widget Variables` followed by each item.
@@ -18,8 +20,8 @@ Interface is IItemListCoordinator{
 	## Selects row [idx] (`0` = Widget Properties, `1` = Widget Variables).
 	Function is selectRow(Int is idx);
 
-	## Opens context menu for right-clicked row [idx] at ([x], [y]).
-	Function is onItemRightClick(Int is idx, Int is x, Int is y);
+	## Selects row [idx] and returns context menu descriptors when [idx] is an item row (`>= 2`).
+	Function of Array of WidgetMenuItem is itemContextMenuItems(Int is idx);
 
 	## Reorders item from [fromIdx] to [toIdx] (`0` and `1` stay fixed).
 	Function is reorderRow(Int is fromIdx, Int is toIdx);

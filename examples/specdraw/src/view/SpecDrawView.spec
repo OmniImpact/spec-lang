@@ -13,7 +13,7 @@ Class of SuitView is SpecDrawView{
 		['base', 'scrap', [TabToolbar, TabToolbarContainer, TabToolbarGroup]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
+		['specdraw', 'util', [DrawMenuUtil, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'view', [
 			AboutDialogView, DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
 		]],
@@ -53,7 +53,7 @@ Class of SuitView is SpecDrawView{
 	}
 
 	replace Function of Node is onCreate(){
-		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
+		local MenuBar is topBar: (menus: DrawMenuUtil:toMenuEntries(items: coord:topMenuBarMenus()), useOsMenuBar: true, drawChrome: true);
 		topMenuBar: topBar;
 
 		local Array of Node is docks: buildSidebarDocks(coord: coord);

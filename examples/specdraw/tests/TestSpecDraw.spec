@@ -16,9 +16,11 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'media', MediaImageCache],
 		['base', 'suit', [InputEvent, SuitCanvas]],
 		['base', 'suit', 'layout', [Constraints, Rect, Size]],
-		['base', 'scrap', [MenuEntry, MenuEntryKind]],
-		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawShape, DrawSvgCodec, FillKind, ShapeKind, ShapeNode, SwatchTarget]],
+		['specdraw', 'model', [
+			CanvasKey, ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawMenuItem,
+			DrawMenuItemKind, DrawShape, DrawSvgCodec, FillKind, LayerTreeItem,
+			ShapeKind, ShapeNode, SwatchTarget
+		]],
 		['specdraw', 'view', [DrawCanvasScrap, PaletteEditorPopover, PaletteView]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'tests', FakeDrawStore]
@@ -197,7 +199,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		local FakeDrawStore is store: ();
 		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
 
-		local Array of MenuEntry is menus: coord:topMenuBarMenus();
+		local Array of DrawMenuItem is menus: coord:topMenuBarMenus();
 		Assert:areEqualInt(5, menus:length());
 		Assert:areEqualString('File', menus:get(index: 0):label);
 		Assert:areEqualString('Edit', menus:get(index: 1):label);
@@ -211,10 +213,10 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualString('Copy', menus:get(index: 1):children:get(index: 4):label);
 		Assert:areEqualString('Paste', menus:get(index: 1):children:get(index: 5):label);
 		Assert:areEqualInt(2, menus:get(index: 2):children:length());
-		local MenuEntry is themeSub: menus:get(index: 2):children:get(index: 0);
+		local DrawMenuItem is themeSub: menus:get(index: 2):children:get(index: 0);
 		Assert:areEqualString('Theme', themeSub:label);
 		Assert:areEqualInt(2, themeSub:children:length());
-		local MenuEntry is qualSub: menus:get(index: 2):children:get(index: 1);
+		local DrawMenuItem is qualSub: menus:get(index: 2):children:get(index: 1);
 		Assert:areEqualString('Quality', qualSub:label);
 		Assert:areEqualInt(3, qualSub:children:length());
 		Assert:isTrue(coord:canvas():renderQuality() == RenderQuality:MEDIUM);
@@ -248,7 +250,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(coord:properties():isPageVisible():current());
 		Assert:isFalse(coord:properties():isEmptyVisible():current());
 
-		local MenuEntry is pageEntry: coord:topMenuBarMenus():get(index: 3):children:get(index: 0);
+		local DrawMenuItem is pageEntry: coord:topMenuBarMenus():get(index: 3):children:get(index: 0);
 		local Function() is openPage: pageEntry:onSelect;
 		openPage();
 		Assert:isTrue(coord:properties():isPageVisible():current());
@@ -343,24 +345,24 @@ Class of SpecUnitTest is TestSpecDraw{
 	Function is testViewMenuRadioButtons(){
 		local FakeDrawStore is store: ();
 		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
-		local Array of MenuEntry is menus: coord:topMenuBarMenus();
-		local MenuEntry is viewMenu: menus:get(index: 2);
-		local MenuEntry is themeMenu: viewMenu:children:get(index: 0);
-		local MenuEntry is qualityMenu: viewMenu:children:get(index: 1);
+		local Array of DrawMenuItem is menus: coord:topMenuBarMenus();
+		local DrawMenuItem is viewMenu: menus:get(index: 2);
+		local DrawMenuItem is themeMenu: viewMenu:children:get(index: 0);
+		local DrawMenuItem is qualityMenu: viewMenu:children:get(index: 1);
 
-		local MenuEntry is lightItem: themeMenu:children:get(index: 0);
-		local MenuEntry is darkItem: themeMenu:children:get(index: 1);
-		Assert:isTrue(lightItem:kind == MenuEntryKind:RADIO);
-		Assert:isTrue(darkItem:kind == MenuEntryKind:RADIO);
+		local DrawMenuItem is lightItem: themeMenu:children:get(index: 0);
+		local DrawMenuItem is darkItem: themeMenu:children:get(index: 1);
+		Assert:isTrue(lightItem:kind == DrawMenuItemKind:RADIO);
+		Assert:isTrue(darkItem:kind == DrawMenuItemKind:RADIO);
 		Assert:isFalse(lightItem:checked);
 		Assert:isTrue(darkItem:checked);
 
-		local MenuEntry is lowItem: qualityMenu:children:get(index: 0);
-		local MenuEntry is medItem: qualityMenu:children:get(index: 1);
-		local MenuEntry is highItem: qualityMenu:children:get(index: 2);
-		Assert:isTrue(lowItem:kind == MenuEntryKind:RADIO);
-		Assert:isTrue(medItem:kind == MenuEntryKind:RADIO);
-		Assert:isTrue(highItem:kind == MenuEntryKind:RADIO);
+		local DrawMenuItem is lowItem: qualityMenu:children:get(index: 0);
+		local DrawMenuItem is medItem: qualityMenu:children:get(index: 1);
+		local DrawMenuItem is highItem: qualityMenu:children:get(index: 2);
+		Assert:isTrue(lowItem:kind == DrawMenuItemKind:RADIO);
+		Assert:isTrue(medItem:kind == DrawMenuItemKind:RADIO);
+		Assert:isTrue(highItem:kind == DrawMenuItemKind:RADIO);
 		Assert:isFalse(lowItem:checked);
 		Assert:isTrue(medItem:checked);
 		Assert:isFalse(highItem:checked);
@@ -375,9 +377,9 @@ Class of SpecUnitTest is TestSpecDraw{
 		local Int is s2: doc:addShape(kind: ShapeKind:CIRCLE, x: 70, y: 20, w: 30, h: 30);
 
 		# Layers tree reflects layers and shapes in top-to-bottom z-order
-		local Array of TreeNode is roots: coord:layers():layerTreeRoots();
+		local Array of LayerTreeItem is roots: coord:layers():layerTreeRoots();
 		Assert:areEqualInt(1, roots:length());
-		local TreeNode is layerNode: roots:get(index: 0);
+		local LayerTreeItem is layerNode: roots:get(index: 0);
 		Assert:areEqualInt(2, layerNode:children:length());
 		Assert:areEqualString("shape:{{s2}}", layerNode:children:get(index: 0):id);
 		Assert:areEqualString("Circle #{{s2}}", layerNode:children:get(index: 0):label);
@@ -624,20 +626,20 @@ Class of SpecUnitTest is TestSpecDraw{
 		# Add a layer and a group
 		coord:layers():addLayer();
 		coord:layers():addLayerGroup();
-		local Array of TreeNode is roots: coord:layers():layerTreeRoots();
+		local Array of LayerTreeItem is roots: coord:layers():layerTreeRoots();
 		Assert:areEqualInt(3, roots:length());
 		Assert:isTrue(roots:get(index: 0):canDropInto);
 
 		# Collapse the group and verify expanded=false is preserved across rebuilds
 		local String is grpId: roots:get(index: 0):id;
 		coord:layers():toggleTreeNodeExpanded(id: grpId, expanded: false);
-		local Array of TreeNode is roots2: coord:layers():layerTreeRoots();
+		local Array of LayerTreeItem is roots2: coord:layers():layerTreeRoots();
 		Assert:isFalse(roots2:get(index: 0):expanded);
 
 		# Drag-reparent Layer 1 into the Group (zone == 0)
 		local String is l1Id: roots2:get(index: 2):id;
 		coord:layers():reorderTreeNode(srcId: l1Id, dstId: grpId, zone: 0);
-		local Array of TreeNode is roots3: coord:layers():layerTreeRoots();
+		local Array of LayerTreeItem is roots3: coord:layers():layerTreeRoots();
 		Assert:areEqualInt(2, roots3:length());
 		Assert:areEqualInt(1, roots3:get(index: 0):children:length());
 
@@ -1061,11 +1063,11 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:isTrue(coord:toolbox():isTextActive():current());
 		coord:canvas():onPointerDown(docX: 80, docY: 90);
 		Assert:isTrue(coord:canvas():isEditingText());
-		Assert:isTrue(coord:canvas():onTextInput(codepoint: 72, mods: 0));
-		Assert:isTrue(coord:canvas():onTextInput(codepoint: 105, mods: 0));
-		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ENTER, pressed: true, mods: 0));
-		Assert:isTrue(coord:canvas():onTextInput(codepoint: 33, mods: 0));
-		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ESC, pressed: true, mods: 0));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 72, ctrlHeld: false, altHeld: false));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 105, ctrlHeld: false, altHeld: false));
+		Assert:isTrue(coord:canvas():onKeyInput(key: CanvasKey:ENTER, pressed: true, ctrlHeld: false, shiftHeld: false));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 33, ctrlHeld: false, altHeld: false));
+		Assert:isTrue(coord:canvas():onKeyInput(key: CanvasKey:ESC, pressed: true, ctrlHeld: false, shiftHeld: false));
 		Assert:isFalse(coord:canvas():isEditingText());
 
 		local DrawShape is ptTxt: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
@@ -1079,9 +1081,9 @@ Class of SpecUnitTest is TestSpecDraw{
 		coord:canvas():onPointerMove(docX: 260, docY: 220);
 		coord:canvas():onPointerUp(docX: 260, docY: 220);
 		Assert:isTrue(coord:canvas():isEditingText());
-		Assert:isTrue(coord:canvas():onTextInput(codepoint: 65, mods: 0));
-		Assert:isTrue(coord:canvas():onTextInput(codepoint: 66, mods: 0));
-		Assert:isTrue(coord:canvas():onKeyInput(key: KeyCode:ESC, pressed: true, mods: 0));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 65, ctrlHeld: false, altHeld: false));
+		Assert:isTrue(coord:canvas():onTextInput(codepoint: 66, ctrlHeld: false, altHeld: false));
+		Assert:isTrue(coord:canvas():onKeyInput(key: CanvasKey:ESC, pressed: true, ctrlHeld: false, shiftHeld: false));
 
 		local DrawShape is boxTxt: doc:findShapeById(shapeId: coord:canvas():selectedShapeId());
 		Assert:isTrue(boxTxt:kind == ShapeKind:TEXT_BOX);

@@ -30,20 +30,27 @@ Class is SpecEdit{
 			interceptClose: true,
 			onCloseRequest: coord:requestWindowClose
 		);
-		app:onInput: coord:onAppInput;
 		app:onBeforeRenderUi: coord:onAppBeforeRender;
 		local EditorView is view: (coord: coord);
-		app:setTheme(theme: coord:initialTheme());
+		app:setTheme(theme: EditorHostAdapter:buildTheme(
+			preset: coord:initialThemePreset(),
+			baseTextPt: coord:initialBaseTextPt(),
+			uiScaleFactor: coord:initialZoomFactor()
+		));
 		app:setRootView(view: view);
 		app:setMenuBar(menuBar: view:getMenuBar());
-		coord:bindHost(host: EditorHostAdapter(
+		local EditorHostAdapter is host: (
 			app: app,
 			root: view:getRootNode(),
 			editorBody: view:getEditorBody(),
 			fileTree: view:getFileTree(),
 			ctxMenu: view:getContextMenu(),
-			readOnlyMode: coord:conflict():getReadOnlyMode()
-		));
+			menuController: view:getMenuController(),
+			onKeyInput: coord:onKeyInput,
+			onInputHandled: coord:onInputHandled
+		);
+		app:onInput: host:handleAppInput;
+		coord:bindHost(host: host);
 		app:run();
 	}
 }

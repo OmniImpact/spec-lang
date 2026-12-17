@@ -8,14 +8,14 @@ Interface is ILayersCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', IntEmitter],
-		['base', 'wardrobe', TreeNode]
+		['specdraw', 'model', LayerTreeItem]
 	];
 
 	## Revision emitter incremented whenever layers, shapes, or selection change.
 	Function of IntEmitter is layersRevision();
 
-	## Builds the current layer and shape [TreeNode] hierarchy for the active document.
-	Function of Array of TreeNode is layerTreeRoots();
+	## Builds the current layer and shape [LayerTreeItem] hierarchy for the active document.
+	Function of Array of LayerTreeItem is layerTreeRoots();
 
 	## Returns the tree node ID (`"shape:<id>"`, `"layer:<id>"`, or `""`) currently selected.
 	Function of String is selectedTreeNodeId();
@@ -31,12 +31,6 @@ Interface is ILayersCoordinator{
 
 	## Reorders or reparents [srcId] relative to [dstId] ([zone]: `-1` before, `0` into group, `1` after).
 	Function is reorderTreeNode(String is srcId, String is dstId, Int is zone);
-
-	## Tree-widget adapter callbacks forwarding [TreeNode] events directly to the coordinator.
-	Function is onTreeSelect(TreeNode is node);
-	Function is onTreeToggle(TreeNode is node);
-	Function is onTreeAction(TreeNode is node);
-	Function is onTreeReorder(TreeNode is src, TreeNode is dst, Int is zone);
 
 	## Adds a new drawing layer.
 	Function is addLayer();

@@ -9,7 +9,7 @@ Interface is ISpecDrawCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', MenuEntry],
+		['specdraw', 'model', DrawMenuItem],
 		['specdraw', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, ILayersCoordinator,
 			IPaletteCoordinator, IPropertiesCoordinator, IToolboxCoordinator, IWelcomeCoordinator
@@ -47,7 +47,7 @@ Interface is ISpecDrawCoordinator{
 	Function is saveToolbarLayout(String is layoutJson);
 
 	## Top menu bar definitions.
-	Function of Array of MenuEntry is topMenuBarMenus();
+	Function of Array of DrawMenuItem is topMenuBarMenus();
 
 	## Selects the tab at [index].
 	Function is selectTab(Int is index);

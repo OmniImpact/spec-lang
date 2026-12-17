@@ -7,12 +7,9 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Process()],
-		['base', 'struct', Array],
 		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
-		['base', 'fabric', [Color, LinearFill, ThemePreset]],
-		['base', 'suit', [Theme, Material, MaterialBackground, MaterialEdge, MaterialLayer]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings]],
-		['suitshowcase', 'model', ShowcaseGalleryModel],
+		['suitshowcase', 'model', [ShowcaseGalleryModel, ShowcaseThemeMode]],
 		['suitshowcase', 'coordinator', [
 			AboutCoordinator, BarsCoordinator, CodeEditorCoordinator,
 			CollectionsCoordinator, ColorsCoordinator, DateTimeCoordinator,
@@ -25,11 +22,12 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 			ICollectionsCoordinator, IColorsCoordinator, IDateTimeCoordinator,
 			IFileTreeCoordinator, IInputsCoordinator, IInteractionCoordinator,
 			IOverlaysCoordinator, IShowcaseCoordinator, ISurfaceCoordinator,
-			IThemeBuilderCoordinator, ITreeCoordinator, IVulkanCoordinator
+			IThemeBuilderCoordinator, IThemePort, ITreeCoordinator, IVulkanCoordinator,
+			NoOpThemePort
 		]]
 	];
 
-	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
+	IThemePort is themePort: NoOpThemePort();
 	ShowcaseGalleryModel is galleryModel: ();
 	AboutCoordinator is aboutCoord: ();
 	local BarsCoordinator is barsCoord: ();
@@ -47,16 +45,6 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	local TreeCoordinator is treeCoord: ();
 	local InputsCoordinator is inputsCoord: ();
 
-	local Material is playgroundMat: (
-		name: 'playground',
-		background: MaterialBackground(fill: LinearFill(
-			colorA: Color(r: 52, g: 92, b: 168),
-			colorB: Color(r: 120, g: 185, b: 245)
-		)),
-		edge: MaterialEdge(thicknessPt: 1.5, cornerRadiusPt: 8.0),
-		layer: MaterialLayer(shadowBlurPt: 8.0, shadowOffsetYPt: 3.0)
-	);
-
 	local TextEmitter is routeEm: (initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
@@ -69,11 +57,12 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	local TextEmitter is stepBarLabelEm: (initial: ShowcaseStrings:INITIAL_STEP_LABEL);
 	local IntEmitter is redrawRevEm: (initial: 0);
 
-	replace Function is init(){
+	replace Function is init(IThemePort is themePort: NoOpThemePort()){
+		:themePort: themePort;
 		local Function is redrawCb: requestRedraw;
-		themeBuilderCoord: ThemeBuilderCoordinator(theme: theme, onRedraw: redrawCb);
+		themeBuilderCoord: ThemeBuilderCoordinator(themePort: themePort, onRedraw: redrawCb);
 		colorsCoord: ColorsCoordinator(model: galleryModel, onRedraw: redrawCb);
-		codeEditorCoord: CodeEditorCoordinator(model: galleryModel, theme: theme, onRedraw: redrawCb);
+		codeEditorCoord: CodeEditorCoordinator(model: galleryModel, themePort: themePort, onRedraw: redrawCb);
 		fileTreeCoord: FileTreeCoordinator(onRedraw: redrawCb);
 		surfaceCoord: SurfaceCoordinator(onRedraw: redrawCb);
 		treeCoord: TreeCoordinator(onRedraw: redrawCb);
@@ -95,8 +84,6 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	replace Function of IInteractionCoordinator is interaction(){ return interactionCoord; }
 	replace Function of IVulkanCoordinator is vulkan(){ return vulkanCoord; }
 
-	replace Function of Theme is getTheme(){ return theme; }
-	replace Function of Material is playgroundMaterial(){ return playgroundMat; }
 	replace Function of TextEmitter is routeEmitter(){ return routeEm; }
 	replace Function of FloatEmitter is progressLevel(){ return progressLevelEm; }
 	replace Function of FloatEmitter is progressNorm(){ return progressNormEm; }
@@ -111,18 +98,18 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 		redrawRevEm:emit(value: redrawRevEm:current() + 1);
 	}
 
-	replace Function is applyThemePreset(ThemePreset is preset){
-		theme:applyPreset(preset: preset);
-		isDarkTheme: preset == ThemePreset:DARK;
+	replace Function is applyThemeMode(ShowcaseThemeMode is mode){
+		themePort:applyMode(mode: mode);
+		isDarkTheme: mode == ShowcaseThemeMode:DARK;
 		requestRedraw();
 	}
 
 	replace Function is selectLightTheme(){
-		applyThemePreset(preset: ThemePreset:LIGHT);
+		applyThemeMode(mode: ShowcaseThemeMode:LIGHT);
 	}
 
 	replace Function is selectDarkTheme(){
-		applyThemePreset(preset: ThemePreset:DARK);
+		applyThemeMode(mode: ShowcaseThemeMode:DARK);
 	}
 
 	replace Function is selectRoute(ShowcaseRoute is r){
@@ -154,10 +141,6 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 		stepBarLabelEm:emit(value: "Step {{stp}} / 10");
 		steppedNormEm:emit(value: v / 10.0);
 		progressEchoEm:emit(value: "Level: {{pct}}%  |  Step: {{stp}} / 10");
-	}
-
-	replace Function of Array of Material is allThemeMaterials(){
-		return themeBuilderCoord:allThemeMaterials();
 	}
 
 	replace Function of String is formatBottomStatus(Int is renderUs, Int is gen){

@@ -15,12 +15,11 @@ is SpecWidgetsCoordinator{
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, StrokeStyle]],
-		['base', 'suit', [KeyCode, KeyMod]],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'scrap', [MenuContext, MenuEntry, MenuEntryKind]],
 		['specwidgets', 'model', [
 			CanvasHandleKind, ItemPlacement, SurfaceFillKind, WidgetAlign, WidgetDoc,
-			WidgetItem, WidgetItemKind, WidgetJsonCodec, WidgetTextAlign
+			WidgetItem, WidgetItemKind, WidgetJsonCodec, WidgetMenuItem, WidgetMenuItemKind,
+			WidgetNavKey, WidgetTextAlign
 		]],
 		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
 		['specwidgets', 'coordinator', [AboutCoordinator, FileDialogCoordinator, InspectorEmitters]],
@@ -116,50 +115,50 @@ is SpecWidgetsCoordinator{
 	replace Function of TextEmitter is runButtonLabel(){ return runBtnLabelEm; }
 	replace Function of TextEmitter is statusText(){ return statusTextEm; }
 
-	replace Function of Array of MenuEntry is topMenuBarMenus(){
-		local Array of MenuEntry is recentChildren: Array();
+	replace Function of Array of WidgetMenuItem is topMenuBarMenus(){
+		local Array of WidgetMenuItem is recentChildren: Array();
 		local Int is ri: 0;
 		while { ri < recentList:length() } {
 			local Int is capIdx: ri;
-			recentChildren:add(item: MenuEntry(
+			recentChildren:add(item: WidgetMenuItem(
 				label: recentList:get(index: ri),
 				onSelect: local Function(){ openRecentAt(index: capIdx); }
 			));
 			ri: ri + 1;
 		}
 		if { recentChildren:length() == 0 } then {
-			recentChildren:add(item: MenuEntry(label: SpecWidgetsStrings:RECENT_EMPTY, enabled: false));
+			recentChildren:add(item: WidgetMenuItem(label: SpecWidgetsStrings:RECENT_EMPTY, enabled: false));
 		}
-		local MenuEntry is fileMenu: (
+		local WidgetMenuItem is fileMenu: (
 			label: SpecWidgetsStrings:MENU_FILE,
 			children: Array([
-				MenuEntry(label: SpecWidgetsStrings:ITEM_NEW, shortcut: 'Ctrl+N', onSelect: newWidget),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_OPEN, shortcut: 'Ctrl+O', onSelect: requestOpen),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_OPEN_RECENT, children: recentChildren),
-				MenuEntry(kind: MenuEntryKind:SEPARATOR),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_SAVE, shortcut: 'Ctrl+S', onSelect: saveWidget),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', onSelect: requestSaveAs),
-				MenuEntry(kind: MenuEntryKind:SEPARATOR),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_EXIT, onSelect: exitApp)
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_NEW, shortcut: 'Ctrl+N', onSelect: newWidget),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_OPEN, shortcut: 'Ctrl+O', onSelect: requestOpen),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_OPEN_RECENT, children: recentChildren),
+				WidgetMenuItem(kind: WidgetMenuItemKind:SEPARATOR),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_SAVE, shortcut: 'Ctrl+S', onSelect: saveWidget),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_SAVE_AS, shortcut: 'Ctrl+Shift+S', onSelect: requestSaveAs),
+				WidgetMenuItem(kind: WidgetMenuItemKind:SEPARATOR),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_EXIT, onSelect: exitApp)
 			])
 		);
-		local MenuEntry is editMenu: (
+		local WidgetMenuItem is editMenu: (
 			label: SpecWidgetsStrings:MENU_EDIT,
 			children: Array([
-				MenuEntry(label: SpecWidgetsStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', onSelect: undo),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', onSelect: redo),
-				MenuEntry(kind: MenuEntryKind:SEPARATOR),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
-				MenuEntry(kind: MenuEntryKind:SEPARATOR),
-				MenuEntry(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_UNDO, shortcut: 'Ctrl+Z', onSelect: undo),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_REDO, shortcut: 'Ctrl+Shift+Z', onSelect: redo),
+				WidgetMenuItem(kind: WidgetMenuItemKind:SEPARATOR),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
+				WidgetMenuItem(kind: WidgetMenuItemKind:SEPARATOR),
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
 			])
 		);
-		local MenuEntry is helpMenu: (
+		local WidgetMenuItem is helpMenu: (
 			label: SpecWidgetsStrings:MENU_HELP,
 			children: Array([
-				MenuEntry(label: SpecWidgetsStrings:ITEM_ABOUT, onSelect: aboutDlg:open)
+				WidgetMenuItem(label: SpecWidgetsStrings:ITEM_ABOUT, onSelect: aboutDlg:open)
 			])
 		);
 		return Array([fileMenu, editMenu, helpMenu]);
@@ -369,16 +368,16 @@ is SpecWidgetsCoordinator{
 		refreshSelection();
 	}
 
-	replace Function is onItemRightClick(Int is idx, Int is x, Int is y){
+	replace Function of Array of WidgetMenuItem is itemContextMenuItems(Int is idx){
 		selectRow(idx: idx);
-		if { idx < 2 } then { return; }
-		MenuContext:openShared(x: x, y: y, items: Array([
-			MenuEntry(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
-			MenuEntry(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
-			MenuEntry(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
-			MenuEntry(kind: MenuEntryKind:SEPARATOR),
-			MenuEntry(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
-		]));
+		if { idx < 2 } then { return Array(); }
+		return Array([
+			WidgetMenuItem(label: SpecWidgetsStrings:ITEM_COPY, shortcut: 'Ctrl+C', onSelect: copySelected),
+			WidgetMenuItem(label: SpecWidgetsStrings:ITEM_PASTE, shortcut: 'Ctrl+V', onSelect: pasteItem),
+			WidgetMenuItem(label: SpecWidgetsStrings:ITEM_DUPLICATE, shortcut: 'Ctrl+D', onSelect: duplicateSelected),
+			WidgetMenuItem(kind: WidgetMenuItemKind:SEPARATOR),
+			WidgetMenuItem(label: SpecWidgetsStrings:ITEM_DELETE, shortcut: 'Delete', onSelect: deleteSelected)
+		]);
 	}
 
 	replace Function is reorderRow(Int is fromIdx, Int is toIdx){
@@ -446,17 +445,17 @@ is SpecWidgetsCoordinator{
 		refreshCanvasAndZoom();
 	}
 
-	replace Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is _mods){
+	replace Function of Boolean is onKeyInput(WidgetNavKey is key, Boolean is pressed){
 		if { !pressed } then { return false; }
-		if { key == KeyCode:LEFT } then { nudgeSelected(dirX: -1.0, dirY: 0.0); return true; }
-		if { key == KeyCode:RIGHT } then { nudgeSelected(dirX: 1.0, dirY: 0.0); return true; }
-		if { key == KeyCode:UP } then { nudgeSelected(dirX: 0.0, dirY: -1.0); return true; }
-		if { key == KeyCode:DOWN } then { nudgeSelected(dirX: 0.0, dirY: 1.0); return true; }
+		if { key == WidgetNavKey:LEFT } then { nudgeSelected(dirX: -1.0, dirY: 0.0); return true; }
+		if { key == WidgetNavKey:RIGHT } then { nudgeSelected(dirX: 1.0, dirY: 0.0); return true; }
+		if { key == WidgetNavKey:UP } then { nudgeSelected(dirX: 0.0, dirY: -1.0); return true; }
+		if { key == WidgetNavKey:DOWN } then { nudgeSelected(dirX: 0.0, dirY: 1.0); return true; }
 		return false;
 	}
 
-	replace Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods){
-		if { axis == 0 && delta != 0 && (KeyMod:hasCtrl(mods: mods) || KeyMod:hasSuper(mods: mods)) } then {
+	replace Function of Boolean is onScrollInput(Int is axis, Int is delta, Boolean is zoomModHeld){
+		if { axis == 0 && delta != 0 && zoomModHeld } then {
 			if { delta < 0 } then { zoomIn(); } else { zoomOut(); }
 			return true;
 		}

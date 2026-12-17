@@ -1,8 +1,8 @@
-#! Package specedit:coordinator
-#! Builds and synchronizes the top-level File, Edit, View, and Help menus for [EditorCoordinator].
+#! Package specedit:util
+#! Builds and synchronizes the top-level File, Edit, View, and Help menus for [EditorView] and [EditorHostAdapter].
 
 Class is EditorMenuController{
-	replace [String] is namespace: ['specedit', 'coordinator'];
+	replace [String] is namespace: ['specedit', 'util'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
@@ -114,6 +114,10 @@ Class is EditorMenuController{
 		Boolean is writable,
 		Boolean is hasText,
 		Boolean is undoHistoryOpen,
+		Boolean is wrapChecked,
+		Boolean is lineNumsChecked,
+		Boolean is monoChecked,
+		Boolean is fileTreeChecked,
 		Boolean is hasUndo,
 		Boolean is hasRedo,
 		Boolean is hasSel,
@@ -131,6 +135,10 @@ Class is EditorMenuController{
 		findItem:enabled: hasDoc;
 		replaceItem:enabled: writable;
 		undoHistoryItem:checked: undoHistoryOpen;
+		wrapItem:checked: wrapChecked;
+		lineNumsItem:checked: lineNumsChecked;
+		monospaceItem:checked: monoChecked;
+		fileTreeItem:checked: fileTreeChecked;
 		cutItem:enabled: hasSel && writable;
 		copyItem:enabled: hasSel;
 		pasteItem:enabled: hasClip;

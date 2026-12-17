@@ -7,14 +7,13 @@ Class of ICodeEditorCoordinator is CodeEditorCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
-		['base', 'fabric', [FillStyle, SolidFill]],
-		['base', 'suit', Theme],
+		['base', 'fabric', [Color, FillStyle, SolidFill]],
 		['suitshowcase', 'model', ShowcaseGalleryModel],
-		['suitshowcase', 'coordinator', 'interfaces', ICodeEditorCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', [ICodeEditorCoordinator, IThemePort, NoOpThemePort]]
 	];
 
 	ShowcaseGalleryModel is model: ();
-	Theme is theme: ();
+	IThemePort is themePort: NoOpThemePort();
 	Function is onRedraw: local Function(){};
 
 	local TextEmitter is docTextEm: (initial: '');
@@ -26,9 +25,9 @@ Class of ICodeEditorCoordinator is CodeEditorCoordinator{
 	local BoolEmitter is bgEm: (initial: true);
 	local TextEmitter is cursorEm: (initial: 'Ln 1, Col 1');
 
-	replace Function is init(ShowcaseGalleryModel is model: (), Theme is theme: (), Function is onRedraw: local Function(){}){
+	replace Function is init(ShowcaseGalleryModel is model: (), IThemePort is themePort: NoOpThemePort(), Function is onRedraw: local Function(){}){
 		:model: model;
-		:theme: theme;
+		:themePort: themePort;
 		:onRedraw: onRedraw;
 		docTextEm:emit(value: model:getEditorDocText());
 	}
@@ -44,7 +43,7 @@ Class of ICodeEditorCoordinator is CodeEditorCoordinator{
 	replace Function of Array of String is languages(){ return model:getEditorLanguages(); }
 
 	replace Function of FillStyle is demoGutterFill(){
-		return SolidFill(colorA: theme:tints:hint:baseColorA():withAlphaByte(a: 80)) as FillStyle;
+		return SolidFill(colorA: Color:fromArgb(argb: themePort:hintTintArgb()):withAlphaByte(a: 80)) as FillStyle;
 	}
 
 	replace Function is setWrap(Boolean is next){

@@ -233,7 +233,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 	}
 
 	## Opens the Settings dialog and refreshes all bound category views.
-	Function is openSettings(){
+	replace Function is openSettings(){
 		pinned:load();
 		open:emit(value: true);
 		notifyRefresh();

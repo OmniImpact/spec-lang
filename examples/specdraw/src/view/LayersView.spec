@@ -10,29 +10,31 @@ Class is LayersView{
 		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
 		['base', 'scrap', IconButton],
-		['base', 'wardrobe', TreeView],
-		['specdraw', 'util', SpecDrawIcons],
+		['base', 'wardrobe', [TreeNode, TreeView]],
+		['specdraw', 'util', [LayerTreeUtil, SpecDrawIcons]],
 		['specdraw', 'coordinator', 'interfaces', ILayersCoordinator]
 	];
 
 	## Builds the Layers tree panel bound to [coord] and tracked by [bag].
 	Function of Node is build(ILayersCoordinator is coord, SignalBag is bag){
 		local TreeView is tree: (
-			roots: coord:layerTreeRoots(),
+			roots: LayerTreeUtil:toTreeNodes(items: coord:layerTreeRoots()),
 			eyeOnIconSvg: SpecDrawIcons:EYE_OPEN,
 			eyeOffIconSvg: SpecDrawIcons:EYE_CLOSED,
 			reorderable: true,
 			showBorder: false,
 			showBackground: false,
-			onSelect: coord:onTreeSelect,
-			onToggle: coord:onTreeToggle,
-			onAction: coord:onTreeAction,
-			onReorder: coord:onTreeReorder
+			onSelect: local Function(TreeNode is node){ coord:selectTreeNode(id: node:id); },
+			onToggle: local Function(TreeNode is node){ coord:toggleTreeNodeExpanded(id: node:id, expanded: node:expanded); },
+			onAction: local Function(TreeNode is node){ coord:toggleNodeVisibility(id: node:id); },
+			onReorder: local Function(TreeNode is src, TreeNode is dst, Int is zone){
+				coord:reorderTreeNode(srcId: src:id, dstId: dst:id, zone: zone);
+			}
 		);
 		tree:selectById(id: coord:selectedTreeNodeId());
 		bag:track(slot: 'layersRev', emitter: coord:layersRevision(), collector: coord:layersRevision():collect(
 			onEmit: local Function(Int is _rev){
-				tree:setRoots(roots: coord:layerTreeRoots());
+				tree:setRoots(roots: LayerTreeUtil:toTreeNodes(items: coord:layerTreeRoots()));
 				tree:selectById(id: coord:selectedTreeNodeId());
 			}
 		));

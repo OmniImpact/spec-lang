@@ -8,12 +8,10 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['base', 'sys', Time],
-		['base', 'suit', [InputEvent, KeyCode, KeyMod, Theme]],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', [MenuEntry, UndoHistory]],
 		['specedit', 'model', EditorModel],
 		['specedit', 'coordinator', [
-			AboutCoordinator, BaseCoordinator, ConflictCoordinator, EditorMenuController,
+			AboutCoordinator, BaseCoordinator, ConflictCoordinator,
 			FileDialogCoordinator, FileSearchCoordinator, FindReplaceCoordinator,
 			SettingsCoordinator, SyntaxCoordinator, TabsCoordinator, UndoHistoryCoordinator
 		]],
@@ -23,13 +21,11 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			IFindReplaceCoordinator, ISettingsCoordinator, ISettingsStore, NoOpSettingsStore,
 			ISyntaxCoordinator, ITabsCoordinator, IUndoHistoryCoordinator
 		]],
-		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings]]
+		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]]
 	];
 
 	EditorModel is model: ();
 	Array of EditorModel is documents: Array();
-	Array of UndoHistory is docHistories: Array();
-	UndoHistory is activeUndoHistory: (maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 	Int is activeDocIdx: -1;
 	IEditorHost is host: NoOpEditorHost();
 	IFileStore is fileStore: NoOpFileStore();
@@ -61,8 +57,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	SettingsCoordinator is settingsVm: ();
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
-	Array of MenuEntry is menuBarMenus: Array();
-	EditorMenuController is menuController: ();
 	Time is monitorClock: ();
 
 	## Initializes Coordinator state, loads user settings defaults, builds the menu toolbar,
@@ -76,8 +70,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		:settingsStore: settingsStore;
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		documents: Array();
-		docHistories: Array();
-		activeUndoHistory: UndoHistory(maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 		activeDocIdx: -1;
 		aboutVm: AboutCoordinator();
 		conflictVm: ConflictCoordinator();
@@ -109,8 +101,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		);
 		undoHistoryVm: UndoHistoryCoordinator(
 			onOpenChanged: local Function(Boolean is _open){ refreshMenuStates(); },
-			onRestore: restoreUndoHistory,
-			historyProvider: local Function of UndoHistory(){ activeUndoHistory }
+			onRestore: restoreUndoHistory
 		);
 		settingsVm:bindUndoLimitHandler(onUndoLimitChange: applyUndoLimit);
 		conflictVm:bindBannerActions(
@@ -125,7 +116,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
 		fileTreeEnabled: BoolEmitter(initial: false);
 		title: TextEmitter(initial: computeTitle());
-		menuBarMenus: buildMenuBarMenus();
 		refreshMenuStates();
 		if { files:length() > 0 } then {
 			openFiles(paths: files);
@@ -152,7 +142,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	replace Function of IAboutCoordinator is about(){ aboutVm }
 	replace Function of IConflictCoordinator is conflict(){ conflictVm }
 	replace Function of ISettingsCoordinator is settings(){ settingsVm }
-	replace Function of Array of MenuEntry is topMenuBarMenus(){ menuBarMenus }
 
 	replace Function is openFile(String is path){
 		openFiles(paths: Array([path]));
@@ -175,29 +164,40 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		return SpecEditStrings:baseName(path: path, fallback: SpecEditStrings:UNTITLED);
 	}
 
-	local Function of Theme is buildTheme(ThemePreset is preset, Float is baseTextPt){
-		local Theme is t: Theme:forPreset(preset: preset);
-		t:sizes:baseTextPt: baseTextPt;
-		t:sizes:uiScaleFactor: settingsVm:model:zoomFactor();
-		return t;
+	replace Function of ThemePreset is initialThemePreset(){
+		settingsVm:model:themePreset
 	}
 
-	replace Function of Theme is initialTheme(){
-		buildTheme(preset: settingsVm:model:themePreset, baseTextPt: settingsVm:model:baseTextPt)
+	replace Function of Float is initialBaseTextPt(){
+		settingsVm:model:baseTextPt
+	}
+
+	replace Function of Float is initialZoomFactor(){
+		settingsVm:model:zoomFactor()
 	}
 
 	## Binds the [IEditorHost] contract implementation and pushes initial tab, tree, undo, and syntax state.
 	replace Function is bindHost(IEditorHost is host){
 		:host: host;
 		hasHost: true;
+		syntaxVm:bindHost(host: host);
+		undoHistoryVm:bindHost(host: host);
 		settingsVm:bindHandlers(
 			onThemeChange: local Function(ThemePreset is preset, Float is baseTextPt){
-				:host:onThemeChanged(theme: buildTheme(preset: preset, baseTextPt: baseTextPt), markDirty: false);
+				:host:onThemeChanged(
+					preset: preset,
+					baseTextPt: baseTextPt,
+					uiScaleFactor: settingsVm:model:zoomFactor(),
+					markDirty: false
+				);
 			},
 			onZoomChange: local Function(Float is z){
-				local Theme is zoomed: buildTheme(preset: settingsVm:model:themePreset, baseTextPt: settingsVm:model:baseTextPt);
-				zoomed:sizes:uiScaleFactor: z;
-				:host:onThemeChanged(theme: zoomed, markDirty: true);
+				:host:onThemeChanged(
+					preset: settingsVm:model:themePreset,
+					baseTextPt: settingsVm:model:baseTextPt,
+					uiScaleFactor: z,
+					markDirty: true
+				);
 			},
 			onDocTextDeltaChange: local Function(Float is _d){
 				:host:onRequestUiRedraw();
@@ -213,10 +213,28 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			onAddLocation: local Function(){ requestPinLocation(); },
 			getActiveDir: local Function of String(){ :host:activeFileTreeDir() }
 		);
-		:host:bindFindReplace(frCoord: findReplaceVm);
+		findReplaceVm:bindTarget(
+			isWritable: local Function of Boolean(){ !conflictVm:readOnlyMode:current() },
+			lineCount: host:editorLineCount,
+			lineText: host:editorLineText,
+			cursorLine: host:editorCursorLine,
+			cursorCol: host:editorCursorCol,
+			isDarkTheme: host:isDarkTheme,
+			clearHighlights: host:clearInlineHighlights,
+			addHighlight: host:addInlineHighlight,
+			selectRange: host:selectRange,
+			replaceRange: host:replaceRange,
+			focusEditor: host:focusEditor
+		);
+		:host:onDocHistoriesCleared(limit: settingsVm:model:undoLimit);
+		times documents:length() { (Int is _i)
+			:host:onDocHistoryAdded(limit: settingsVm:model:undoLimit);
+		}
+		if { activeDocIdx >= 0 } then {
+			:host:onDocHistoryActivated(index: activeDocIdx, limit: settingsVm:model:undoLimit);
+		}
 		syncTabs();
 		syncFileTreeDirtyPaths();
-		:host:onUndoHistoryChanged(next: activeUndoHistory);
 		:host:onUndoLimitChanged(limit: settingsVm:model:undoLimit);
 		if { fileTreeEnabled:current() } then {
 			:host:onMatchFileTreeToDocument(path: activeFilePath:current());
@@ -251,10 +269,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	Function is applyUndoLimit(Int is limit){
-		activeUndoHistory:setLimit(maxSteps: limit);
-		docHistories:each(action: local Function(UndoHistory is h){
-			h:setLimit(maxSteps: limit);
-		});
 		if { hasHost } then {
 			host:onUndoLimitChanged(limit: limit);
 		}
@@ -270,46 +284,12 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		syncSyntaxState();
 	}
 
-	## Opens the syntax-language picker context menu at ([x], [y]) in window coordinates.
-	##
-	## @param x: Pointer X coordinate.
-	## @param y: Pointer Y coordinate.
-	Function is showSyntaxMenu(Int is x, Int is y){
-		if { !hasOpenDocument() || !hasHost } then { return; }
-		local String is detectedName: syntaxVm:resolveDisplayName(langOverride: '', path: model:filePath);
-		local String is curOverride: model:languageOverride;
-		local Array of MenuEntry is items: Array();
-		items:add(item: SpecEditMenus:radio(
-			label: SpecEditStrings:SYNTAX_AUTO_PREFIX . detectedName . SpecEditStrings:SYNTAX_AUTO_SUFFIX,
-			checked: (curOverride == ''),
-			onSelect: local Function(){ setDocumentLanguage(langId: ''); }
-		));
-		items:add(item: SpecEditMenus:radio(
-			label: SpecEditStrings:SYNTAX_PLAIN_LABEL,
-			checked: (curOverride == SpecEditStrings:SYNTAX_PLAIN_ID),
-			onSelect: local Function(){ setDocumentLanguage(langId: SpecEditStrings:SYNTAX_PLAIN_ID); }
-		));
-		local Array of String is regIds: syntaxVm:syntaxIds();
-		local Array of String is regNames: syntaxVm:syntaxNames();
-		times regIds:length() { (Int is i)
-			local String is lid: regIds:get(index: i);
-			items:add(item: SpecEditMenus:radio(
-				label: regNames:get(index: i),
-				checked: (curOverride == lid),
-				onSelect: local Function(){ setDocumentLanguage(langId: lid); }
-			));
-		}
-		host:onContextMenu(x: x, y: y, items: items);
-	}
-
 	local Function is activateDocument(Int is idx){
 		if { idx < 0 || idx >= documents:length() } then { return; }
 		activeDocIdx: idx;
 		model: documents:get(index: idx);
-		activeUndoHistory: docHistories:get(index: idx);
-		activeUndoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
 		if { hasHost } then {
-			host:onUndoHistoryChanged(next: activeUndoHistory);
+			host:onDocHistoryActivated(index: idx, limit: settingsVm:model:undoLimit);
 		}
 		undoHistoryVm:refreshIfOpen();
 		activeRoute:emit(value: SpecEditStrings:ROUTE_FILES);
@@ -332,18 +312,23 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 
 	## Updates toolbar/menu item visibility and enabled flags to match the active document and selection.
 	Function is refreshMenuStates(){
+		if { !hasHost } then { return; }
 		local Boolean is hasDoc: hasOpenDocument();
 		local Boolean is writable: hasDoc && !model:readOnly;
-		local Boolean is hasUndo: if({ writable && hasHost }, { host:canUndo() }, { false });
-		local Boolean is hasRedo: if({ writable && hasHost }, { host:canRedo() }, { false });
-		local Boolean is hasSel: if({ hasDoc && hasHost }, { host:canCopy() }, { false });
-		local Boolean is hasClip: if({ writable && hasHost }, { host:canPaste() }, { false });
-		menuController:refresh(
+		local Boolean is hasUndo: if({ writable }, { host:canUndo() }, { false });
+		local Boolean is hasRedo: if({ writable }, { host:canRedo() }, { false });
+		local Boolean is hasSel: if({ hasDoc }, { host:canCopy() }, { false });
+		local Boolean is hasClip: if({ writable }, { host:canPaste() }, { false });
+		host:onMenuStateChanged(
 			hasDoc: hasDoc,
 			dirty: model:dirty,
 			writable: writable,
 			hasText: model:text:length() > 0,
 			undoHistoryOpen: undoHistoryVm:open:current(),
+			wrapChecked: wrapEnabled:current(),
+			lineNumsChecked: lineNumbersEnabled:current(),
+			monoChecked: monospaceEnabled:current(),
+			fileTreeChecked: fileTreeEnabled:current(),
 			hasUndo: hasUndo,
 			hasRedo: hasRedo,
 			hasSel: hasSel,
@@ -351,42 +336,13 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		);
 	}
 
-	local Function of Array of MenuEntry is buildMenuBarMenus(){
-		menuController:buildMenus(
-			undoHistoryOpen: undoHistoryVm:open:current(),
-			wrapChecked: wrapEnabled:current(),
-			lineNumsChecked: lineNumbersEnabled:current(),
-			monoChecked: monospaceEnabled:current(),
-			fileTreeChecked: fileTreeEnabled:current(),
-			onNew: local Function(){ newDocument(); },
-			onOpen: local Function(){ requestOpen(); },
-			onSearchFiles: local Function(){ requestFileSearch(); },
-			onSave: local Function(){ requestSave(); },
-			onSaveAs: local Function(){ requestSaveAs(); },
-			onSettings: local Function(){ settingsVm:openSettings(); },
-			onQuit: local Function(){ requestQuit(); },
-			onUndo: local Function(){ requestUndo(); },
-			onRedo: local Function(){ requestRedo(); },
-			onUndoHistory: local Function(){ requestUndoHistory(); },
-			onCopy: local Function(){ requestCopy(); },
-			onCut: local Function(){ requestCut(); },
-			onPaste: local Function(){ requestPaste(); },
-			onSelectAll: local Function(){ requestSelectAll(); },
-			onFind: local Function(){ requestFind(); },
-			onReplace: local Function(){ requestReplace(); },
-			onToggleWrap: local Function(){ toggleWrap(); },
-			onToggleLineNums: local Function(){ toggleLineNumbers(); },
-			onToggleMono: local Function(){ toggleMonospace(); },
-			onToggleFileTree: local Function(){ toggleFileTree(); },
-			onAbout: local Function(){ requestAbout(); }
-		)
-	}
-
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
 	replace Function is newDocument(){
 		local EditorModel is doc: (documentName: SpecEditStrings:UNTITLED);
 		documents:add(item: doc);
-		docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
+		if { hasHost } then {
+			host:onDocHistoryAdded(limit: settingsVm:model:undoLimit);
+		}
 		activateDocument(idx: documents:length() - 1);
 	}
 
@@ -401,7 +357,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Saves the active document to its existing path, or falls back to Save As when untitled.
-	Function is requestSave(){
+	replace Function is requestSave(){
 		if { !hasOpenDocument() } then { return; }
 		if { model:filePath != '' } then {
 			saveDocumentToPath(path: model:filePath);
@@ -411,7 +367,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Opens the file-chooser dialog in Save As mode with a suggested filename.
-	Function is requestSaveAs(){
+	replace Function is requestSaveAs(){
 		if { !hasOpenDocument() } then { return; }
 		local String is suggested: if({ model:filePath != '' }, { baseName(path: model:filePath) }, { '' });
 		fileDialogVm:openForSave(suggested: suggested);
@@ -449,7 +405,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			model:diskText: model:text;
 			model:diskSize: fileStore:fileSize(path: path);
 			model:dirty: false;
-			model:savedCursor: activeUndoHistory:cursor;
+			model:savedCursor: if({ hasHost }, { host:undoCursor() }, { 0 });
 			model:conflictPending: false;
 			model:readOnly: false;
 			conflictVm:clear();
@@ -490,7 +446,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 					model:dirty: false;
 					model:conflictPending: false;
 					model:readOnly: false;
-					docHistories:set(index: 0, item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
+					if { hasHost } then {
+						host:onDocHistoryReplaced(index: 0, limit: settingsVm:model:undoLimit);
+					}
 					activateDocument(idx: 0);
 				} else {
 					local EditorModel is doc: (documentName: baseName(path: path));
@@ -502,7 +460,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 					doc:conflictPending: false;
 					doc:readOnly: false;
 					documents:add(item: doc);
-					docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
+					if { hasHost } then {
+						host:onDocHistoryAdded(limit: settingsVm:model:undoLimit);
+					}
 					activateDocument(idx: documents:length() - 1);
 				}
 			}
@@ -524,25 +484,22 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		local Int is n: documents:length();
 		if { fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx } then { return; }
 		local EditorModel is moved: documents:get(index: fromIdx);
-		local UndoHistory is movedHist: docHistories:get(index: fromIdx);
 		local Array of EditorModel is nextDocs: Array();
-		local Array of UndoHistory is nextHists: Array();
 		times n { (Int is i)
 			if { i == toIdx && toIdx < fromIdx } then {
 				nextDocs:add(item: moved);
-				nextHists:add(item: movedHist);
 			}
 			if { i != fromIdx } then {
 				nextDocs:add(item: documents:get(index: i));
-				nextHists:add(item: docHistories:get(index: i));
 			}
 			if { i == toIdx && toIdx > fromIdx } then {
 				nextDocs:add(item: moved);
-				nextHists:add(item: movedHist);
 			}
 		}
 		documents: nextDocs;
-		docHistories: nextHists;
+		if { hasHost } then {
+			host:onDocHistoryReordered(fromIdx: fromIdx, toIdx: toIdx);
+		}
 		activeDocIdx: match(when: [
 			{ activeDocIdx == fromIdx }: { toIdx },
 			{ fromIdx < activeDocIdx && activeDocIdx <= toIdx }: { activeDocIdx - 1 },
@@ -559,7 +516,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			return;
 		}
 		documents:removeAt(index: index);
-		docHistories:removeAt(index: index);
+		if { hasHost } then {
+			host:onDocHistoryRemoved(index: index);
+		}
 		local Int is nextActive: activeDocIdx;
 		if { index < activeDocIdx } then {
 			nextActive: activeDocIdx - 1;
@@ -573,18 +532,20 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	local Function is performCloseOtherTabs(Int is keepIndex){
 		if { keepIndex < 0 || keepIndex >= documents:length() } then { return; }
 		local EditorModel is kept: documents:get(index: keepIndex);
-		local UndoHistory is keptHist: docHistories:get(index: keepIndex);
 		documents: Array([kept]);
-		docHistories: Array([keptHist]);
+		if { hasHost } then {
+			host:onDocHistoryKeptOnly(keepIndex: keepIndex);
+		}
 		activateDocument(idx: 0);
 	}
 
 	local Function is performCloseAllTabs(){
 		documents: Array();
-		docHistories: Array();
 		activeDocIdx: -1;
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
-		activeUndoHistory: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true);
+		if { hasHost } then {
+			host:onDocHistoriesCleared(limit: settingsVm:model:undoLimit);
+		}
 		activeRoute:emit(value: SpecEditStrings:ROUTE_WELCOME);
 		documentText:emit(value: '');
 		activeFilePath:emit(value: '');
@@ -655,11 +616,14 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	## @param x: Pointer X coordinate.
 	## @param y: Pointer Y coordinate.
 	Function is showTabContextMenu(Int is index, Int is x, Int is y){
-		local Array of MenuEntry is items: Array([
-			SpecEditMenus:closeOthers(enabled: documents:length() > 1, onSelect: local Function(){ closeOtherTabs(keepIndex: index); }),
-			SpecEditMenus:closeAll(enabled: documents:length() > 0, onSelect: local Function(){ closeAllTabs(); })
-		]);
-		host:onContextMenu(x: x, y: y, items: items);
+		host:onTabContextMenu(
+			x: x,
+			y: y,
+			closeOthersEnabled: documents:length() > 1,
+			closeAllEnabled: documents:length() > 0,
+			onCloseOthers: local Function(){ closeOtherTabs(keepIndex: index); },
+			onCloseAll: closeAllTabs
+		);
 	}
 
 	## Opens the editor body right-click context menu (Cut/Copy/Paste) at ([x], [y]).
@@ -668,12 +632,16 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		local Boolean is writable: hasDoc && !model:readOnly;
 		local Boolean is hasSel: if({ hasDoc && hasHost }, { host:canCopy() }, { false });
 		local Boolean is hasClip: if({ writable && hasHost }, { host:canPaste() }, { false });
-		local Array of MenuEntry is items: Array([
-			SpecEditMenus:cut(enabled: hasSel && writable, onSelect: local Function(){ requestCut(); }),
-			SpecEditMenus:copy(enabled: hasSel, onSelect: local Function(){ requestCopy(); }),
-			SpecEditMenus:paste(enabled: hasClip, onSelect: local Function(){ requestPaste(); })
-		]);
-		host:onContextMenu(x: x, y: y, items: items);
+		host:onEditorContextMenu(
+			x: x,
+			y: y,
+			cutEnabled: hasSel && writable,
+			copyEnabled: hasSel,
+			pasteEnabled: hasClip,
+			onCut: requestCut,
+			onCopy: requestCopy,
+			onPaste: requestPaste
+		);
 	}
 
 	## Syncs edited buffer text from the editor view into the active [EditorModel] and marks it dirty.
@@ -684,7 +652,8 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		model:text: text;
 		local String is normText: text:replaceAll(search: "\r\n", replacement: "\n");
 		local String is normDisk: model:diskText:replaceAll(search: "\r\n", replacement: "\n");
-		local Boolean is atSavedCursor: (model:savedCursor >= 0 && activeUndoHistory:cursor == model:savedCursor);
+		local Int is curCursor: if({ hasHost }, { host:undoCursor() }, { -1 });
+		local Boolean is atSavedCursor: (model:savedCursor >= 0 && curCursor == model:savedCursor);
 		local Boolean is nextDirty: (!atSavedCursor) && (normText != normDisk);
 		if { nextDirty != model:dirty } then {
 			model:dirty: nextDirty;
@@ -786,24 +755,26 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		copyDoc:dirty: true;
 		copyDoc:languageOverride: model:languageOverride;
 		documents:add(item: copyDoc);
-		docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
+		if { hasHost } then {
+			host:onDocHistoryAdded(limit: settingsVm:model:undoLimit);
+		}
 		reloadActiveFromDisk();
 		conflictVm:showBackgroundCopyNotice(docName: origName);
 	}
 
-	Function is requestUndo(){
+	replace Function is requestUndo(){
 		if { hasHost } then { host:onUndo(); }
 		undoHistoryVm:refreshIfOpen();
 		refreshMenuStates();
 	}
 
-	Function is requestRedo(){
+	replace Function is requestRedo(){
 		if { hasHost } then { host:onRedo(); }
 		undoHistoryVm:refreshIfOpen();
 		refreshMenuStates();
 	}
 
-	Function is requestUndoHistory(){
+	replace Function is requestUndoHistory(){
 		undoHistoryVm:toggle();
 	}
 
@@ -814,33 +785,33 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Invokes the bound editor copy action.
-	Function is requestCopy(){
+	replace Function is requestCopy(){
 		if { hasHost } then { host:onCopy(); }
 	}
 
 	## Invokes the bound editor cut action.
-	Function is requestCut(){
+	replace Function is requestCut(){
 		if { hasHost } then { host:onCut(); }
 	}
 
 	## Invokes the bound editor paste action.
-	Function is requestPaste(){
+	replace Function is requestPaste(){
 		if { hasHost } then { host:onPaste(); }
 	}
 
 	## Invokes the bound editor select-all action.
-	Function is requestSelectAll(){
+	replace Function is requestSelectAll(){
 		if { hasHost } then { host:onSelectAll(); }
 	}
 
 	## Opens or toggles the in-editor Find panel.
-	Function is requestFind(){
+	replace Function is requestFind(){
 		if { !hasOpenDocument() } then { return; }
 		findReplaceVm:openFind();
 	}
 
 	## Opens or toggles the in-editor Find & Replace panel.
-	Function is requestReplace(){
+	replace Function is requestReplace(){
 		if { !hasOpenDocument() } then { return; }
 		findReplaceVm:openReplace();
 	}
@@ -856,7 +827,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Opens or toggles the Find Across Files popover.
-	Function is requestFileSearch(){
+	replace Function is requestFileSearch(){
 		fileSearchVm:toggle();
 	}
 
@@ -881,31 +852,29 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Toggles word wrapping in the editor and updates the View menu checkmark.
-	Function is toggleWrap(){
+	replace Function is toggleWrap(){
 		local Boolean is next: !wrapEnabled:current();
 		wrapEnabled:emit(value: next);
 		horizontalScroll:emit(value: !next);
-		menuController:wrapItem:checked: next;
+		refreshMenuStates();
 	}
 
 	## Toggles gutter line numbers and updates the View menu checkmark.
-	Function is toggleLineNumbers(){
-		local Boolean is next: !lineNumbersEnabled:current();
-		lineNumbersEnabled:emit(value: next);
-		menuController:lineNumsItem:checked: next;
+	replace Function is toggleLineNumbers(){
+		lineNumbersEnabled:emit(value: !lineNumbersEnabled:current());
+		refreshMenuStates();
 	}
 
 	## Toggles monospace font mode and updates the View menu checkmark.
-	Function is toggleMonospace(){
-		local Boolean is next: !monospaceEnabled:current();
-		monospaceEnabled:emit(value: next);
-		menuController:monospaceItem:checked: next;
+	replace Function is toggleMonospace(){
+		monospaceEnabled:emit(value: !monospaceEnabled:current());
+		refreshMenuStates();
 	}
 
 	local Function is setFileTreeEnabled(Boolean is next){
 		local Boolean is wasOpen: fileTreeEnabled:current();
 		fileTreeEnabled:emit(value: next);
-		menuController:fileTreeItem:checked: next;
+		refreshMenuStates();
 		# Match the file tree root to the active document only on the off -> on transition.
 		if { !wasOpen && next && hasHost } then {
 			host:onMatchFileTreeToDocument(path: activeFilePath:current());
@@ -919,15 +888,14 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	## @param showTree: Default file-tree sidebar visibility flag.
 	Function is applyInterfaceDefaults(Boolean is mono, Boolean is wrap, Boolean is showTree){
 		monospaceEnabled:emit(value: mono);
-		menuController:monospaceItem:checked: mono;
 		wrapEnabled:emit(value: wrap);
 		horizontalScroll:emit(value: !wrap);
-		menuController:wrapItem:checked: wrap;
 		setFileTreeEnabled(next: showTree);
+		refreshMenuStates();
 	}
 
 	## Toggles the workspace file-tree sidebar visibility and updates the View menu checkmark.
-	Function is toggleFileTree(){
+	replace Function is toggleFileTree(){
 		setFileTreeEnabled(next: !fileTreeEnabled:current());
 	}
 
@@ -960,18 +928,16 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	## Command invoked by menu/keyboard bindings to exit the application.
-	Function is requestQuit(){
+	replace Function is requestQuit(){
 		if { requestWindowClose() } then {
 			running:emit(value: false);
 		}
 	}
 
-	## Handles raw key events forwarded from the view shell.
-	Function of Boolean is onKeyEvent(Int is key, Boolean is pressed, Int is mods){
+	## Handles decoded key events forwarded from the host adapter.
+	replace Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Boolean is ctrl, Boolean is shift, Boolean is isEscape){
 		if { !pressed } then { return false; }
-		local Boolean is shift: KeyMod:hasShift(mods: mods);
-		local Boolean is ctrl: KeyMod:hasCtrl(mods: mods);
-		if { key == KeyCode:ESC } then {
+		if { isEscape } then {
 			if { closeSearchOverlays() } then { return true; }
 		}
 		if { key == SpecEditNumerics:KEY_F3 && hasOpenDocument() } then {
@@ -981,23 +947,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		return handleShortcut(key: key, ctrl: ctrl, shift: shift);
 	}
 
-	## Routes application input events through shortcut handling and UI fallback dispatch.
-	replace Function is onAppInput(InputEvent is ev){
-		local Boolean is handled: false;
-		match ev when [
-			InputEvent:Key: local Function(Int is key, Boolean is pressed, Int is mods){
-				handled: onKeyEvent(key: key, pressed: pressed, mods: mods);
-			},
-			else: {}
-		]
-		if { !handled && hasHost } then {
-			handled: host:onDispatchUiEvent(ev: ev);
-		}
-		if { handled } then {
-			if { hasHost } then { host:onMarkInputHandled(); }
-			refreshMenuStates();
-			if { hasHost } then { host:onRequestUiRedraw(); }
-		}
+	## Refreshes menu states after an input event is handled by the host shell.
+	replace Function is onInputHandled(){
+		refreshMenuStates();
 	}
 
 	## Advances background file monitoring and viewport state before each UI frame.

@@ -12,7 +12,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		['base', 'sys', [as Defer(), as Process(), SpinLock]],
 		['base', 'audio', Audio],
 		['base', 'audio', as Audio()],
-		['base', 'fabric', [Color, PixelCanvas]],
+		['base', 'fabric', PixelCanvas],
 		['base', 'media', MediaStream],
 		['specmedia', 'coordinator', 'interfaces', IMediaPlayer]
 	];
@@ -49,7 +49,7 @@ Class of IMediaPlayer is MediaPlayerController{
 		:stream: stream;
 		if { stream:isOpen() && stream:hasVideo && stream:width > 0 && stream:height > 0 } then {
 			videoFrameBuf: PixelCanvas(width: stream:width, height: stream:height);
-			videoFrameBuf:clear(color: Color():toArgb());
+			videoFrameBuf:clear(color: 0);
 			videoFrameReady: true;
 			stream:readVideoFrame(dstCanvas: videoFrameBuf);
 			bumpFrameRevision();

@@ -10,7 +10,7 @@ Interface is ICanvasCoordinator{
 		['base', 'signal', IntEmitter],
 		['base', 'fiber', RenderQuality],
 		['base', 'media', MediaImageCache],
-		['specdraw', 'model', [DrawDoc, DrawShape, DrawTool]]
+		['specdraw', 'model', [CanvasKey, DrawDoc, DrawShape, DrawTool]]
 	];
 
 	## Emits whenever canvas geometry, layers, or overlay state changes.
@@ -61,14 +61,14 @@ Interface is ICanvasCoordinator{
 	## Handles Ctrl+scroll zoom input with raw axis [delta].
 	Function is onCtrlScroll(Int is delta);
 
-	## Handles raw scroll wheel input from the canvas view.
-	Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods);
+	## Handles scroll wheel input from the canvas view.
+	Function of Boolean is onScrollInput(Int is axis, Int is delta, Boolean is ctrlHeld);
 
-	## Handles raw keyboard shortcut input from the canvas overlay.
-	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods);
+	## Handles keyboard shortcut input from the canvas overlay.
+	Function of Boolean is onKeyInput(CanvasKey is key, Boolean is pressed, Boolean is ctrlHeld, Boolean is shiftHeld);
 
 	## Handles text codepoint input from the canvas overlay.
-	Function of Boolean is onTextInput(Int is codepoint, Int is mods);
+	Function of Boolean is onTextInput(Int is codepoint, Boolean is ctrlHeld, Boolean is altHeld);
 
 	## Returns `true` when inline text editing is active on the canvas.
 	Function of Boolean is isEditingText();

@@ -84,4 +84,31 @@ Class is TextLayoutUtil{
 		}
 		return s:x;
 	}
+
+	## Returns the UTF-8 byte offset of the previous code point before [bytePos],
+	## clamping to `0` and skipping UTF-8 continuation bytes (`0x80..0xBF`).
+	held Function of Int is prevRuneBytePos(String is text, Int is bytePos){
+		local Int is n: text:length();
+		local Int is p: bytePos;
+		if { p <= 0 } then { return 0; }
+		if { p > n } then { p: n; }
+		p: p - 1;
+		while { p > 0 && (text:charCodeAt(index: p) & 192) == 128 } {
+			p: p - 1;
+		}
+		return p;
+	}
+
+	## Returns the UTF-8 byte offset immediately after the code point starting at
+	## [bytePos], clamping to `text:length()`.
+	held Function of Int is nextRuneBytePos(String is text, Int is bytePos){
+		local Int is n: text:length();
+		local Int is p: bytePos;
+		if { p < 0 } then { return 0; }
+		if { p >= n } then { return n; }
+		local Int is step: text:codePointByteLen(byteIndex: p);
+		if { step <= 0 } then { step: 1; }
+		local Int is next: p + step;
+		return if({ next > n }, { n }, { next });
+	}
 }

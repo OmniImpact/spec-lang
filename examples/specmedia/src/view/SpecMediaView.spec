@@ -11,9 +11,11 @@ Class of SuitView is SpecMediaView{
 		['base', 'suit', [ISuitDialog, SuitApp]],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView, TabBar]],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', TreeView],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator]],
+		['specmedia', 'util', MediaTreeMapper],
 		['specmedia', 'view', [MediaImageScrap, MediaVideoScrap]]
 	];
 
@@ -93,7 +95,18 @@ Class of SuitView is SpecMediaView{
 	}
 
 	replace Function of Node is onCreate(){
-		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
+		local MenuBar is topBar: (
+			menus: Array([
+				MenuEntry(label: 'File', children: Array([
+					MenuEntry(label: 'Open...', shortcut: 'Ctrl+O', onSelect: coord:requestOpen),
+					MenuEntry(label: 'Close', shortcut: 'Ctrl+W', onSelect: coord:closeFile),
+					MenuEntry(kind: MenuEntryKind:SEPARATOR),
+					MenuEntry(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: coord:requestQuit)
+				]))
+			]),
+			useOsMenuBar: true,
+			drawChrome: true
+		);
 		attachedApp:setMenuBar(menuBar: topBar);
 
 		tabBar: TabBar(
@@ -114,7 +127,7 @@ Class of SuitView is SpecMediaView{
 		local Node is codecsPage: Padding(
 			all: 0.0,
 			visible: coord:codecsVisible(),
-			child: TreeView(roots: coord:codecTreeRoots())
+			child: TreeView(roots: MediaTreeMapper:toTreeNodes(items: coord:codecTreeItems()))
 		);
 		local Node is imagePage: Padding(
 			all: 0.0,

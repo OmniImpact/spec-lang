@@ -9,11 +9,12 @@ Class of SpecUnitTest is TestSpecMedia{
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, DrawContext, PixelCanvas]],
 		['base', 'media', MediaRegistry],
-		['base', 'scrap', MenuEntry],
 		['base', 'suit', 'layout', Rect],
 		['base', 'wardrobe', TreeNode],
 		['specmedia', 'coordinator', SpecMediaCoordinator],
 		['specmedia', 'coordinator', 'interfaces', NoOpMediaPlayer],
+		['specmedia', 'model', CodecTreeItem],
+		['specmedia', 'util', MediaTreeMapper],
 		['specmedia', 'view', MediaFitBlit]
 	];
 
@@ -27,7 +28,11 @@ Class of SpecUnitTest is TestSpecMedia{
 		Assert:areEqualInt(0, emptyCodecs:length());
 
 		local SpecMediaCoordinator is coord: ();
-		local Array of TreeNode is roots: coord:codecTreeRoots();
+		local Array of CodecTreeItem is items: coord:codecTreeItems();
+		Assert:areEqualInt(1, items:length());
+		Assert:areEqualString('none', items:get(index: 0):id);
+
+		local Array of TreeNode is roots: MediaTreeMapper:toTreeNodes(items: items);
 		Assert:areEqualInt(1, roots:length());
 		Assert:areEqualString('none', roots:get(index: 0):id);
 	}
@@ -39,12 +44,7 @@ Class of SpecUnitTest is TestSpecMedia{
 		});
 		Assert:areEqualString('SpecMedia', coord:windowTitle());
 
-		local Array of MenuEntry is menus: coord:topMenuBarMenus();
-		Assert:areEqualInt(1, menus:length());
-		Assert:areEqualString('File', menus:get(index: 0):label);
-		Assert:areEqualInt(4, menus:get(index: 0):children:length());
-
-		menus:get(index: 0):children:get(index: 0):onSelect();
+		coord:requestOpen();
 		Assert:isTrue(coord:fileOpenEm():current());
 		coord:cancelOpen();
 		Assert:isFalse(coord:fileOpenEm():current());
@@ -66,6 +66,9 @@ Class of SpecUnitTest is TestSpecMedia{
 		Assert:areEqualInt(rev0 + 1, coord:tabsRevision():current());
 		Assert:areEqualInt(0, coord:mediaTabs():length());
 		Assert:isFalse(exited);
+
+		coord:requestQuit();
+		Assert:isTrue(exited);
 	}
 
 	Function is testNoOpPlayerAndMediaFitBlit(){

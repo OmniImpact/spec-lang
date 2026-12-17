@@ -7,8 +7,7 @@ Interface is IEditorCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
-		['base', 'suit', [InputEvent, Theme]],
-		['base', 'scrap', MenuEntry],
+		['base', 'fabric', ThemePreset],
 		['specedit', 'coordinator', 'interfaces', [
 			IAboutCoordinator, IConflictCoordinator, IEditorHost,
 			IFileDialogCoordinator, IFileSearchCoordinator, IFindReplaceCoordinator,
@@ -41,10 +40,12 @@ Interface is IEditorCoordinator{
 	Function of ISettingsCoordinator is settings();
 
 	## Top-level chrome and lifecycle hooks.
-	Function of Theme is initialTheme();
-	Function of Array of MenuEntry is topMenuBarMenus();
+	Function of ThemePreset is initialThemePreset();
+	Function of Float is initialBaseTextPt();
+	Function of Float is initialZoomFactor();
 	Function is bindHost(IEditorHost is host);
-	Function is onAppInput(InputEvent is ev);
+	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Boolean is ctrl, Boolean is shift, Boolean is isEscape);
+	Function is onInputHandled();
 	Function is onAppBeforeRender(Int is w, Int is h, Float is scale);
 
 	## Workspace commands invoked by the view.
@@ -54,6 +55,23 @@ Interface is IEditorCoordinator{
 	Function is showEditorContextMenu(Int is x, Int is y);
 	Function is requestOpen();
 	Function is newDocument();
+	Function is requestFileSearch();
+	Function is requestSave();
+	Function is requestSaveAs();
+	Function is requestQuit();
+	Function is requestUndo();
+	Function is requestRedo();
+	Function is requestUndoHistory();
+	Function is requestCopy();
+	Function is requestCut();
+	Function is requestPaste();
+	Function is requestSelectAll();
+	Function is requestFind();
+	Function is requestReplace();
+	Function is toggleWrap();
+	Function is toggleLineNumbers();
+	Function is toggleMonospace();
+	Function is toggleFileTree();
 	Function is requestReloadConfirm();
 	Function is requestOverwriteConfirm();
 	Function is openConflictAsNewTab();

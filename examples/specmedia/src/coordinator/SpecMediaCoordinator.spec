@@ -8,10 +8,8 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
-		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'media', [MediaImage, MediaRegistry, MediaStream]],
-		['base', 'wardrobe', TreeNode],
-		['specmedia', 'model', MediaKind],
+		['specmedia', 'model', [CodecTreeItem, MediaKind]],
 		['specmedia', 'coordinator', [ActiveMediaPlayerProxy, MediaPlayerController]],
 		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry, NoOpMediaPlayer]]
 	];
@@ -84,23 +82,13 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		syncActiveTab();
 	}
 
-	replace Function of Array of MenuEntry is topMenuBarMenus(){
-		local Array of MenuEntry is fileItems: Array([
-			MenuEntry(label: 'Open...', shortcut: 'Ctrl+O', onSelect: local Function(){
-				openDlgEm:emit(value: true);
-			}),
-			MenuEntry(label: 'Close', shortcut: 'Ctrl+W', onSelect: local Function(){
-				closeFile();
-			}),
-			MenuEntry(kind: MenuEntryKind:SEPARATOR),
-			MenuEntry(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: local Function(){
-				closeFile();
-				onRequestExit();
-			})
-		]);
-		return Array([
-			MenuEntry(label: 'File', children: fileItems)
-		]);
+	replace Function is requestOpen(){
+		openDlgEm:emit(value: true);
+	}
+
+	replace Function is requestQuit(){
+		closeFile();
+		onRequestExit();
 	}
 
 	replace Function is cancelOpen(){
@@ -183,16 +171,16 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 
-	local Function of TreeNode is buildKindNode(String is lib, String is kind, String is label){
+	local Function of CodecTreeItem is buildKindItem(String is lib, String is kind, String is label){
 		local Array of String is codecs: MediaRegistry:shared:supportedCodecs(lib: lib, kind: kind, appName: 'specmedia');
-		local Array of TreeNode is children: Array();
+		local Array of CodecTreeItem is children: Array();
 		each codecs { (String is c)
-			children:add(item: TreeNode(id: "{{lib}}/{{kind}}/{{c}}", label: c));
+			children:add(item: CodecTreeItem(id: "{{lib}}/{{kind}}/{{c}}", label: c));
 		}
 		if { children:length() == 0 } then {
-			children:add(item: TreeNode(id: "{{lib}}/{{kind}}/none", label: '(none)'));
+			children:add(item: CodecTreeItem(id: "{{lib}}/{{kind}}/none", label: '(none)'));
 		}
-		return TreeNode(
+		return CodecTreeItem(
 			id: "{{lib}}/{{kind}}",
 			label: "{{label}} ({{codecs:length()}})",
 			expanded: false,
@@ -200,16 +188,16 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		);
 	}
 
-	replace Function of Array of TreeNode is codecTreeRoots(){
+	replace Function of Array of CodecTreeItem is codecTreeItems(){
 		local Array of String is libs: MediaRegistry:shared:loadedLibraries(appName: 'specmedia');
-		local Array of TreeNode is roots: Array();
+		local Array of CodecTreeItem is roots: Array();
 		each libs { (String is lib)
-			local Array of TreeNode is kinds: Array([
-				buildKindNode(lib: lib, kind: 'audio', label: 'Audio'),
-				buildKindNode(lib: lib, kind: 'video', label: 'Video'),
-				buildKindNode(lib: lib, kind: 'image', label: 'Image')
+			local Array of CodecTreeItem is kinds: Array([
+				buildKindItem(lib: lib, kind: 'audio', label: 'Audio'),
+				buildKindItem(lib: lib, kind: 'video', label: 'Video'),
+				buildKindItem(lib: lib, kind: 'image', label: 'Image')
 			]);
-			roots:add(item: TreeNode(
+			roots:add(item: CodecTreeItem(
 				id: lib,
 				label: lib,
 				expanded: true,
@@ -217,7 +205,7 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 			));
 		}
 		if { roots:length() == 0 } then {
-			roots:add(item: TreeNode(id: 'none', label: 'No third-party media libraries linked'));
+			roots:add(item: CodecTreeItem(id: 'none', label: 'No third-party media libraries linked'));
 		}
 		return roots;
 	}

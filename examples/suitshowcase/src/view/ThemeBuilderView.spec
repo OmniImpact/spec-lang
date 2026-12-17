@@ -10,6 +10,7 @@ Class of SuitView is ThemeBuilderView{
 		['base', 'stitch', SuitView],
 		['base', 'scrap', TabEdge],
 		['base', 'wardrobe', [MaterialEditor, TextStylesEditor]],
+		['suitshowcase', 'util', ShowcaseThemeAdapter],
 		['suitshowcase', 'coordinator', 'interfaces', IThemeBuilderCoordinator]
 	];
 
@@ -42,8 +43,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildNumbersPage(IThemeBuilderCoordinator is coord){
-		local Theme is theme: coord:getTheme();
+	held Function of Node is buildNumbersPage(IThemeBuilderCoordinator is coord, Theme is theme){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -83,8 +83,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildEffectsPage(IThemeBuilderCoordinator is coord){
-		local Theme is theme: coord:getTheme();
+	held Function of Node is buildEffectsPage(IThemeBuilderCoordinator is coord, Theme is theme){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -125,8 +124,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildCursorPage(IThemeBuilderCoordinator is coord){
-		local Theme is theme: coord:getTheme();
+	held Function of Node is buildCursorPage(IThemeBuilderCoordinator is coord, Theme is theme){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -188,8 +186,7 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is buildTintsPage(IThemeBuilderCoordinator is coord){
-		local Theme is theme: coord:getTheme();
+	held Function of Node is buildTintsPage(IThemeBuilderCoordinator is coord, Theme is theme){
 		ScrollView(
 			showEndCaps: true,
 			showJumpButtons: true,
@@ -261,9 +258,8 @@ Class of SuitView is ThemeBuilderView{
 		)
 	}
 
-	held Function of Node is build(IThemeBuilderCoordinator is coord){
-		local Theme is theme: coord:getTheme();
-		local Array of Material is allMats: coord:allThemeMaterials();
+	held Function of Node is build(IThemeBuilderCoordinator is coord, Theme is theme){
+		local Array of Material is allMats: ShowcaseThemeAdapter:materialsForTheme(theme: theme);
 
 		Padding(
 			all: 12.0,
@@ -284,11 +280,11 @@ Class of SuitView is ThemeBuilderView{
 							MaterialEditor(material: theme:foreground, anchorChoices: allMats, textPreview: true, compactColorPicker: true, onChange: coord:onEdited),
 							MaterialEditor(material: theme:highlight, anchorChoices: allMats, compactColorPicker: true, onChange: coord:onEdited),
 							MaterialEditor(material: theme:accent, anchorChoices: allMats, compactColorPicker: true, onChange: coord:onEdited),
-							ThemeBuilderView:buildCursorPage(coord: coord),
-							ThemeBuilderView:buildTintsPage(coord: coord),
+							ThemeBuilderView:buildCursorPage(coord: coord, theme: theme),
+							ThemeBuilderView:buildTintsPage(coord: coord, theme: theme),
 							TextStylesEditor(textStyles: theme:textStyles, compactColorPicker: true, onChange: coord:onEdited),
-							ThemeBuilderView:buildNumbersPage(coord: coord),
-							ThemeBuilderView:buildEffectsPage(coord: coord)
+							ThemeBuilderView:buildNumbersPage(coord: coord, theme: theme),
+							ThemeBuilderView:buildEffectsPage(coord: coord, theme: theme)
 						]),
 						edge: TabEdge:TOP,
 						onTabChange: coord:onTabChanged

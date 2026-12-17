@@ -7,11 +7,9 @@ Class of BaseCoordinator, ISyntaxCoordinator is SyntaxCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'wardrobe', CodeEditorView],
-		['base', 'wardrobe', 'highlighter', Highlighter],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
-		['specedit', 'coordinator', 'interfaces', ISyntaxCoordinator]
+		['specedit', 'coordinator', 'interfaces', [IEditorHost, ISyntaxCoordinator, NoOpEditorHost]]
 	];
 
 	StringListEmitter is options: (initial: []);
@@ -20,10 +18,16 @@ Class of BaseCoordinator, ISyntaxCoordinator is SyntaxCoordinator{
 	TextEmitter is statusLabel: (initial: '');
 
 	Array of String is currentIds: Array();
+	IEditorHost is host: NoOpEditorHost();
 	Function is languageSelectedHandler: local Function(String is _langId){};
 
 	replace Function is init(Function is onLanguageSelected: local Function(String is _langId){}){
 		languageSelectedHandler: onLanguageSelected;
+	}
+
+	## Binds the [IEditorHost] port for querying built-in syntax highlighters.
+	Function is bindHost(IEditorHost is host){
+		:host: host;
 	}
 
 	replace Function of StringListEmitter is getOptions(){ options }
@@ -32,34 +36,17 @@ Class of BaseCoordinator, ISyntaxCoordinator is SyntaxCoordinator{
 
 	## Resolves the display name of the built-in highlighter for [langOverride] or [path].
 	Function of String is resolveDisplayName(String is langOverride, String is path){
-		local String is lang: langOverride:toLower();
-		local String is low: path:toLower();
-		local Array of Highlighter is list: CodeEditorView:builtInHighlighters();
-		local Int is i: 0;
-		while { i < list:length() } {
-			local Highlighter is h: list:get(index: i);
-			if { lang != '' } then {
-				if { h:languageId() == lang } then { return h:displayName(); }
-			} else {
-				if { h:matchesExtension(lowPath: low) } then { return h:displayName(); }
-			}
-			i++;
-		}
-		return Highlighter():displayName();
+		return host:resolveSyntaxDisplayName(langOverride: langOverride, path: path);
 	}
 
 	## Returns language IDs for all built-in highlighters.
 	Function of Array of String is syntaxIds(){
-		local Array of String is ids: Array();
-		CodeEditorView:builtInHighlighters():each(action: local Function(Highlighter is h){ ids:add(item: h:languageId()); });
-		return ids;
+		return host:syntaxIds();
 	}
 
 	## Returns display names for all built-in highlighters.
 	Function of Array of String is syntaxNames(){
-		local Array of String is names: Array();
-		CodeEditorView:builtInHighlighters():each(action: local Function(Highlighter is h){ names:add(item: h:displayName()); });
-		return names;
+		return host:syntaxNames();
 	}
 
 	## Recomputes dropdown options, selected index, visibility, and status label for the active document.

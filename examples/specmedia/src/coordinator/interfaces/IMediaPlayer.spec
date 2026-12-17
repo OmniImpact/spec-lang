@@ -11,6 +11,7 @@ Interface is IMediaPlayer{
 	];
 
 	## Invokes [fn] with the active decoded video frame while holding the player lock.
+	## Note: [PixelCanvas] is retained here because [base:media:MediaStream:readVideoFrame] decodes directly into it.
 	Function is withVideoFrame(Function(PixelCanvas) is fn);
 
 	## Returns `true` while playback is active.

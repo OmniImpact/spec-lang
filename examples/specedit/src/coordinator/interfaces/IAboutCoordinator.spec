@@ -15,6 +15,7 @@ Interface is IAboutCoordinator{
 	Function of Float is getHeightPt();
 	Function of TextEmitter is getProcessStatsText();
 
-	## Frame-tick stats sampling hook.
+	## Frame-tick stats sampling hook and open intent.
+	Function is requestOpen();
 	Function is stepStats(Int is nowMs);
 }

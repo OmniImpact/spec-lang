@@ -8,8 +8,7 @@ Class of ILayersCoordinator is LayersCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', IntEmitter],
-		['base', 'wardrobe', TreeNode],
-		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, ShapeKind]],
+		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, LayerTreeItem, ShapeKind]],
 		['specdraw', 'util', SpecDrawIcons],
 		['specdraw', 'coordinator', 'interfaces', [IDocHost, ILayersCoordinator]]
 	];
@@ -65,8 +64,8 @@ Class of ILayersCoordinator is LayersCoordinator{
 		];
 	}
 
-	local Function of TreeNode is buildLayerTreeNode(DrawLayer is layer){
-		local Array of TreeNode is childNodes: Array();
+	local Function of LayerTreeItem is buildLayerTreeNode(DrawLayer is layer){
+		local Array of LayerTreeItem is childNodes: Array();
 		local Int is cLen: layer:children:length();
 		times cLen { (Int is idx)
 			childNodes:add(item: buildLayerTreeNode(layer: layer:children:get(index: cLen - 1 - idx)));
@@ -75,7 +74,7 @@ Class of ILayersCoordinator is LayersCoordinator{
 		times sLen { (Int is idx)
 			local DrawShape is s: layer:shapes:get(index: sLen - 1 - idx);
 			local String is kindName: shapeKindLabel(kind: s:kind);
-			childNodes:add(item: TreeNode(
+			childNodes:add(item: LayerTreeItem(
 				id: "{{LayersCoordinator:NODE_SHAPE_PREFIX}}{{s:id}}",
 				label: "{{kindName}} #{{s:id}}",
 				iconSvg: shapeIconSvg(kind: s:kind),
@@ -83,7 +82,7 @@ Class of ILayersCoordinator is LayersCoordinator{
 				toggled: s:visible
 			));
 		}
-		return TreeNode(
+		return LayerTreeItem(
 			id: "{{LayersCoordinator:NODE_LAYER_PREFIX}}{{layer:id}}",
 			label: layer:name,
 			expandable: true,
@@ -97,8 +96,8 @@ Class of ILayersCoordinator is LayersCoordinator{
 		);
 	}
 
-	replace Function of Array of TreeNode is layerTreeRoots(){
-		local Array of TreeNode is roots: Array();
+	replace Function of Array of LayerTreeItem is layerTreeRoots(){
+		local Array of LayerTreeItem is roots: Array();
 		withActiveDoc(action: local Function(DrawDoc is doc){
 			local Int is n: doc:layers:length();
 			times n { (Int is idx)
@@ -147,22 +146,6 @@ Class of ILayersCoordinator is LayersCoordinator{
 			k: k - 1;
 		}
 		arr:set(index: idx, item: item);
-	}
-
-	replace Function is onTreeSelect(TreeNode is node){
-		selectTreeNode(id: node:id);
-	}
-
-	replace Function is onTreeToggle(TreeNode is node){
-		toggleTreeNodeExpanded(id: node:id, expanded: node:expanded);
-	}
-
-	replace Function is onTreeAction(TreeNode is node){
-		toggleNodeVisibility(id: node:id);
-	}
-
-	replace Function is onTreeReorder(TreeNode is src, TreeNode is dst, Int is zone){
-		reorderTreeNode(srcId: src:id, dstId: dst:id, zone: zone);
 	}
 
 	replace Function is selectTreeNode(String is id){

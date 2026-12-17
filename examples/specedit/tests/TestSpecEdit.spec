@@ -38,7 +38,6 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:areEqualInt(1, coord:documents:length());
 		Assert:areEqualInt(0, coord:activeDocIdx);
 
-		coord:activeUndoHistory:cursor: 1;
 		coord:onDocumentEdited(text: 'hello spec');
 		Assert:isTrue(coord:model:dirty);
 		Assert:areEqualString('hello spec', coord:model:text);
@@ -162,7 +161,9 @@ Class of SpecUnitTest is TestSpecEdit{
 			editorBody: ev:getEditorBody(),
 			fileTree: ev:getFileTree(),
 			ctxMenu: ev:getContextMenu(),
-			readOnlyMode: coord:conflict():getReadOnlyMode()
+			menuController: ev:getMenuController(),
+			onKeyInput: coord:onKeyInput,
+			onInputHandled: coord:onInputHandled
 		));
 		Assert:isFalse(coord:fileTreeEnabled:current());
 

@@ -6,13 +6,14 @@ Class of SuitView is CodeEditorPage{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'suit', Theme],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', CodeEditorView],
 		['suitshowcase', 'util', ShowcaseIcons],
 		['suitshowcase', 'coordinator', 'interfaces', [ICodeEditorCoordinator, IShowcaseCoordinator]]
 	];
 
-	held Function of Node is build(IShowcaseCoordinator is vm){
+	held Function of Node is build(IShowcaseCoordinator is vm, Theme is theme){
 		local ICodeEditorCoordinator is coord: vm:codeEditor();
 		local CodeEditorView is editor: (
 			text: coord:docText(),
@@ -23,7 +24,7 @@ Class of SuitView is CodeEditorPage{
 			showBackground: coord:showBackground(),
 			cursorStatus: coord:cursorStatus()
 		);
-		editor:addGutterBar(startLine: 1, endLine: 3, fill: vm:getTheme():tints:positive);
+		editor:addGutterBar(startLine: 1, endLine: 3, fill: theme:tints:positive);
 		editor:addGutterLineBackground(startLine: 5, endLine: 7, fill: coord:demoGutterFill());
 		editor:setGutterIcon(line: 5, svg: ShowcaseIcons:FILLED_STAR_SVG);
 

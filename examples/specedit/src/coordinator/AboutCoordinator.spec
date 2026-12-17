@@ -84,7 +84,7 @@ Class of BaseCoordinator, IAboutCoordinator is AboutCoordinator{
 	}
 
 	## Refreshes process stats and opens the About dialog.
-	Function is requestOpen(){
+	replace Function is requestOpen(){
 		refreshStats();
 		open:emit(value: true);
 	}

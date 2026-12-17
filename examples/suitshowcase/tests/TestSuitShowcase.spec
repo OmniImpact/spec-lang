@@ -5,11 +5,11 @@ Class of SpecUnitTest is TestSuitShowcase{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'fabric', [Color, ThemePreset]],
+		['base', 'fabric', Color],
 		['base', 'suit', SuitApp],
 		['base', 'scrap', TabEdge],
-		['suitshowcase', 'util', ShowcaseRoute],
-		['suitshowcase', 'model', ShowcaseGalleryModel],
+		['suitshowcase', 'model', [ShowcaseGalleryModel, ShowcaseThemeMode]],
+		['suitshowcase', 'util', [ShowcaseRoute, ShowcaseThemeAdapter]],
 		['suitshowcase', 'coordinator', [ShowcaseCoordinator, AboutCoordinator]],
 		['suitshowcase', 'coordinator', 'interfaces', [
 			IShowcaseCoordinator, IAboutCoordinator, IBarsCoordinator,
@@ -37,12 +37,13 @@ Class of SpecUnitTest is TestSuitShowcase{
 	}
 
 	Function is testCoordinatorStateAndTheme(){
-		local ShowcaseCoordinator is coord: ();
+		local ShowcaseThemeAdapter is themeAdapter: ();
+		local ShowcaseCoordinator is coord: (themePort: themeAdapter);
 		local IShowcaseCoordinator is iface: coord;
 		Assert:isFalse(coord:isDarkTheme);
-		Assert:areEqualInt(9, iface:allThemeMaterials():length());
+		Assert:areEqualInt(9, themeAdapter:allThemeMaterials():length());
 
-		iface:applyThemePreset(preset: ThemePreset:DARK);
+		iface:applyThemeMode(mode: ShowcaseThemeMode:DARK);
 		Assert:isTrue(coord:isDarkTheme);
 
 		iface:selectRoute(r: ShowcaseRoute:COLORS);
@@ -78,7 +79,8 @@ Class of SpecUnitTest is TestSuitShowcase{
 	}
 
 	Function is testGallerySubCoordinators(){
-		local IShowcaseCoordinator is coord: ShowcaseCoordinator();
+		local ShowcaseThemeAdapter is themeAdapter: ();
+		local IShowcaseCoordinator is coord: ShowcaseCoordinator(themePort: themeAdapter);
 
 		local IColorsCoordinator is col: coord:colors();
 		col:setLinear(next: true);
@@ -137,12 +139,13 @@ Class of SpecUnitTest is TestSuitShowcase{
 
 		local IThemeBuilderCoordinator is tb: coord:themeBuilder();
 		tb:setBaseTextPt(v: 13.0);
-		Assert:areEqualFloat(13.0, tb:getTheme():sizes:baseTextPt, 0.01);
+		Assert:areEqualFloat(13.0, themeAdapter:getTheme():sizes:baseTextPt, 0.01);
 	}
 
 	Function is testHeadlessShowcaseRenders(){
-		local IShowcaseCoordinator is coord: ShowcaseCoordinator();
-		local SuitApp is app: ShowcaseView:build(coord: coord);
+		local ShowcaseThemeAdapter is themeAdapter: ();
+		local IShowcaseCoordinator is coord: ShowcaseCoordinator(themePort: themeAdapter);
+		local SuitApp is app: ShowcaseView:build(coord: coord, theme: themeAdapter:getTheme());
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}

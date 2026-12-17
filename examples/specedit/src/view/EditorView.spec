@@ -10,7 +10,7 @@ Class of SuitView is EditorView{
 		['base', 'stitch', [Bar, MenuBar, MenuContext, ScrollView, SelectDropdown, SuitView, TabContainer, Tooltip]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]],
+		['specedit', 'util', [EditorMenuController, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'coordinator', 'interfaces', IEditorCoordinator]
@@ -22,6 +22,7 @@ Class of SuitView is EditorView{
 	local FileTreeView is fileTreeNode: ();
 	local MenuBar is topMenuBar: ();
 	local MenuContext is ctxMenuNode: ();
+	local EditorMenuController is menuCtrl: ();
 
 	replace Function is init(IEditorCoordinator is coord){
 		:coord: coord;
@@ -41,6 +42,9 @@ Class of SuitView is EditorView{
 
 	## Returns the [MenuContext] built by [onCreate].
 	Function of MenuContext is getContextMenu(){ ctxMenuNode }
+
+	## Returns the [EditorMenuController] built by [onCreate].
+	Function of EditorMenuController is getMenuController(){ menuCtrl }
 
 	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
@@ -94,6 +98,43 @@ Class of SuitView is EditorView{
 		)
 	}
 
+	local Function of MenuBar is buildTopMenuBar(){
+		local EditorMenuController is mc: ();
+		menuCtrl: mc;
+		return MenuBar(
+			menus: mc:buildMenus(
+				undoHistoryOpen: coord:undoHistory():getOpen():current(),
+				wrapChecked: coord:getWrapEnabled():current(),
+				lineNumsChecked: coord:getLineNumbersEnabled():current(),
+				monoChecked: coord:getMonospaceEnabled():current(),
+				fileTreeChecked: coord:getFileTreeEnabled():current(),
+				onNew: coord:newDocument,
+				onOpen: coord:requestOpen,
+				onSearchFiles: coord:requestFileSearch,
+				onSave: coord:requestSave,
+				onSaveAs: coord:requestSaveAs,
+				onSettings: coord:settings():openSettings,
+				onQuit: coord:requestQuit,
+				onUndo: coord:requestUndo,
+				onRedo: coord:requestRedo,
+				onUndoHistory: coord:requestUndoHistory,
+				onCopy: coord:requestCopy,
+				onCut: coord:requestCut,
+				onPaste: coord:requestPaste,
+				onSelectAll: coord:requestSelectAll,
+				onFind: coord:requestFind,
+				onReplace: coord:requestReplace,
+				onToggleWrap: coord:toggleWrap,
+				onToggleLineNums: coord:toggleLineNumbers,
+				onToggleMono: coord:toggleMonospace,
+				onToggleFileTree: coord:toggleFileTree,
+				onAbout: coord:about():requestOpen
+			),
+			useOsMenuBar: true,
+			drawChrome: true
+		);
+	}
+
 	replace Function of Node is onCreate(){
 		local CodeEditorView is editorBody: (
 			text: coord:getDocumentText(),
@@ -115,7 +156,7 @@ Class of SuitView is EditorView{
 			minWidthPt: SpecEditNumerics:FILE_TREE_MIN_WIDTH_PT,
 			onOpenFile: coord:openFile
 		);
-		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
+		local MenuBar is topBar: buildTopMenuBar();
 		local Tooltip is tipOverlay: ();
 		local MenuContext is ctxMenu: ();
 		ctxMenu:registerShared();

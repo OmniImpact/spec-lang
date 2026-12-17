@@ -30,6 +30,7 @@ Interface is ISettingsCoordinator{
 	Function of Array of String is zoomLabels();
 
 	## User intents.
+	Function is openSettings();
 	Function is closeSettings();
 	Function is onDialogTick(Int is nowMs);
 	Function is selectCategoryByIndex(Int is idx);

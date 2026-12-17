@@ -7,10 +7,10 @@ Class of SuitView is ShowcaseView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'suit', [SuitApp, Theme]],
+		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
-		['base', 'fabric', DrawContext],
+		['base', 'fabric', [Color, DrawContext, LinearFill, ThemePreset]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
 		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator],
 		['suitshowcase', 'view', [
@@ -22,13 +22,15 @@ Class of SuitView is ShowcaseView{
 		]]
 	];
 
-	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord){
+	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord, Theme is theme, Material is playgroundMat){
 		NavStack(
 			route: coord:routeEmitter(),
 			routes: Array([
 				NavRoute(name: ShowcaseRoute:INTRO:key(), builder: local Function of Node(){ return IntroView:build(); }),
-				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(coord: coord:themeBuilder()); }),
-				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){ return MaterialPlaygroundView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:THEME:key(), builder: local Function of Node(){ return ThemeBuilderView:build(coord: coord:themeBuilder(), theme: theme); }),
+				NavRoute(name: ShowcaseRoute:PLAYGROUND:key(), builder: local Function of Node(){
+					return MaterialPlaygroundView:build(vm: coord, theme: theme, playgroundMat: playgroundMat);
+				}),
 				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
 				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(coord: coord:colors()); }),
 				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(coord: coord:dateTime()); }),
@@ -40,9 +42,9 @@ Class of SuitView is ShowcaseView{
 				NavRoute(name: ShowcaseRoute:COLLECTIONS:key(), builder: local Function of Node(){ return CollectionsView:build(coord: coord:collections()); }),
 				NavRoute(name: ShowcaseRoute:TREE:key(), builder: local Function of Node(){ return TreeViewPage:build(coord: coord:tree()); }),
 				NavRoute(name: ShowcaseRoute:FILETREE:key(), builder: local Function of Node(){ return FileTreeViewPage:build(coord: coord:fileTree()); }),
-				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:CODE:key(), builder: local Function of Node(){ return CodeEditorPage:build(vm: coord, theme: theme); }),
 				NavRoute(name: ShowcaseRoute:INTERACTION:key(), builder: local Function of Node(){ return InteractionView:build(coord: coord:interaction()); }),
-				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: coord); }),
+				NavRoute(name: ShowcaseRoute:ICONS:key(), builder: local Function of Node(){ return IconsView:build(vm: coord, theme: theme); }),
 				NavRoute(name: ShowcaseRoute:VULKAN:key(), builder: local Function of Node(){ return VulkanView:build(coord: coord:vulkan()); })
 			])
 		)
@@ -91,8 +93,16 @@ Class of SuitView is ShowcaseView{
 		return topBar;
 	}
 
-	held Function of SuitApp is build(IShowcaseCoordinator is coord){
-		local Theme is theme: coord:getTheme();
+	held Function of SuitApp is build(IShowcaseCoordinator is coord, Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT)){
+		local Material is playgroundMat: (
+			name: 'playground',
+			background: MaterialBackground(fill: LinearFill(
+				colorA: Color(r: 52, g: 92, b: 168),
+				colorB: Color(r: 120, g: 185, b: 245)
+			)),
+			edge: MaterialEdge(thicknessPt: 1.5, cornerRadiusPt: 8.0),
+			layer: MaterialLayer(shadowBlurPt: 8.0, shadowOffsetYPt: 3.0)
+		);
 		local SuitApp is app: (
 			title: ShowcaseStrings:APP_TITLE,
 			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
@@ -125,7 +135,7 @@ Class of SuitView is ShowcaseView{
 		navSection:setPaddingPt(all: ShowcaseNumerics:SIDEBAR_PAD_PT);
 		local ScrollView is sidebarScroll: (child: navSection, showEndCaps: true, showJumpButtons: true);
 
-		local NavStack is contentNav: ShowcaseView:buildContentNav(coord: coord);
+		local NavStack is contentNav: ShowcaseView:buildContentNav(coord: coord, theme: theme, playgroundMat: playgroundMat);
 
 		local Label is bottomStatusLabel: (text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: ShowcaseNumerics:STATUS_FONT_MULT, muted: true);
 		local Row is bottomBar: (

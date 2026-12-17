@@ -15,8 +15,7 @@ is SpecDrawCoordinator{
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [PixelCanvas, ThemePreset]],
 		['base', 'media', [MediaImage, MediaImageCache]],
-		['base', 'scrap', MenuEntry],
-		['specdraw', 'model', [DrawDoc, DrawJsonCodec, DrawShape, DrawTool]],
+		['specdraw', 'model', [CanvasKey, DrawDoc, DrawJsonCodec, DrawMenuItem, DrawShape, DrawTool]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [
 			AboutCoordinator, CanvasInteractionCoordinator, FileDialogCoordinator,
@@ -367,14 +366,14 @@ is SpecDrawCoordinator{
 	replace Function of Int is panX(){ return canvasCoord:panXVal; }
 	replace Function of Int is panY(){ return canvasCoord:panYVal; }
 	replace Function of Boolean is onPanDelta(Int is dx, Int is dy){ return canvasCoord:onPanDelta(dx: dx, dy: dy); }
-	replace Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods){
-		return canvasCoord:onScrollInput(axis: axis, delta: delta, mods: mods);
+	replace Function of Boolean is onScrollInput(Int is axis, Int is delta, Boolean is ctrlHeld){
+		return canvasCoord:onScrollInput(axis: axis, delta: delta, ctrlHeld: ctrlHeld);
 	}
-	replace Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods){
-		return canvasCoord:onKeyInput(key: key, pressed: pressed, mods: mods);
+	replace Function of Boolean is onKeyInput(CanvasKey is key, Boolean is pressed, Boolean is ctrlHeld, Boolean is shiftHeld){
+		return canvasCoord:onKeyInput(key: key, pressed: pressed, ctrlHeld: ctrlHeld, shiftHeld: shiftHeld);
 	}
-	replace Function of Boolean is onTextInput(Int is codepoint, Int is mods){
-		return canvasCoord:onTextInput(codepoint: codepoint, mods: mods);
+	replace Function of Boolean is onTextInput(Int is codepoint, Boolean is ctrlHeld, Boolean is altHeld){
+		return canvasCoord:onTextInput(codepoint: codepoint, ctrlHeld: ctrlHeld, altHeld: altHeld);
 	}
 	replace Function of Boolean is isEditingText(){ return canvasCoord:isEditingText(); }
 	replace Function of Int is editingTextShapeId(){ return canvasCoord:editingTextShapeId(); }
@@ -587,7 +586,7 @@ is SpecDrawCoordinator{
 	}
 
 	## Top menu bar definitions.
-	replace Function of Array of MenuEntry is topMenuBarMenus(){
+	replace Function of Array of DrawMenuItem is topMenuBarMenus(){
 		return SpecDrawMenuBuilder:buildMenus(
 			theme: themePresetEm:current(),
 			quality: qualityEm:current(),

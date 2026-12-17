@@ -8,7 +8,7 @@ Interface is ISpecWidgetsCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
-		['base', 'scrap', MenuEntry],
+		['specwidgets', 'model', WidgetMenuItem],
 		['specwidgets', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator,
 			IInspectorCoordinator, IItemListCoordinator, IWelcomeCoordinator
@@ -28,7 +28,7 @@ Interface is ISpecWidgetsCoordinator{
 	Function of TextEmitter is windowTitle();
 	Function of TextEmitter is runButtonLabel();
 	Function of TextEmitter is statusText();
-	Function of Array of MenuEntry is topMenuBarMenus();
+	Function of Array of WidgetMenuItem is topMenuBarMenus();
 
 	## File menu & toolbar intents.
 	Function is newWidget();

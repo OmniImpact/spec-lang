@@ -8,7 +8,6 @@ Interface is ISpecTermCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', MenuEntry],
 		['base', 'struct', Array],
 		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
@@ -54,9 +53,6 @@ Interface is ISpecTermCoordinator{
 
 	## Reactive tab-rename input text.
 	Function of TextEmitter is renameText();
-
-	## Builds menu bar entries reflecting active theme, UI scale, and font size.
-	Function of Array of MenuEntry is menuBarMenus();
 
 	## Converts [tabTitles] list into an [Array] for [TabBar].
 	Function of Array of String is tabTitleArray();
@@ -109,6 +105,12 @@ Interface is ISpecTermCoordinator{
 	## Applies [preset] across all tabs and emits theme state.
 	Function is applyThemePreset(ThemePreset is preset);
 
+	## Applies the Light theme preset across all tabs.
+	Function is selectLightTheme();
+
+	## Applies the Dark theme preset across all tabs.
+	Function is selectDarkTheme();
+
 	## Applies UI [scale] across all tabs and emits scale state.
 	Function is applyUiScale(Float is scale);
 
@@ -120,6 +122,12 @@ Interface is ISpecTermCoordinator{
 
 	## Resets terminal font size to the default across all tabs.
 	Function is resetFontPt();
+
+	## Increases terminal font size by 1pt across all tabs.
+	Function is increaseFontPt();
+
+	## Decreases terminal font size by 1pt across all tabs.
+	Function is decreaseFontPt();
 
 	## Toggles Scroll Lock on the active tab.
 	Function is toggleScrollLock();

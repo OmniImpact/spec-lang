@@ -12,7 +12,7 @@ Class of CanvasView is WidgetCanvasScrap{
 		['base', 'wardrobe', 'canvas', [
 			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
 		]],
-		['specwidgets', 'util', [SpecWidgetsConsts, WidgetOverlayRenderer, WidgetRenderer]],
+		['specwidgets', 'util', [SpecWidgetsConsts, WidgetInputUtil, WidgetOverlayRenderer, WidgetRenderer]],
 		['specwidgets', 'coordinator', 'interfaces', ICanvasCoordinator]
 	];
 
@@ -70,7 +70,9 @@ Class of CanvasView is WidgetCanvasScrap{
 				coord:endCanvasDrag();
 				return true;
 			},
-			onKeyInput: coord:onKeyInput
+			onKeyInput: local Function of Boolean (Int is key, Boolean is pressed, Int is _mods){
+				return coord:onKeyInput(key: WidgetInputUtil:mapNavKey(key: key), pressed: pressed);
+			}
 		);
 		local Array of ICanvasLayer is layerList: Array();
 		layerList:add(item: docLayer as ICanvasLayer);
@@ -89,7 +91,7 @@ Class of CanvasView is WidgetCanvasScrap{
 			revision: coord:canvasRevision(),
 			onBeforePaint: syncCanvasState,
 			onScroll: local Function of Boolean (Int is axis, Int is delta, Boolean is _precise){
-				return coord:onScrollInput(axis: axis, delta: delta, mods: KeyMod:shared:currentMods);
+				return coord:onScrollInput(axis: axis, delta: delta, zoomModHeld: WidgetInputUtil:isCurrentZoomModHeld());
 			}
 		);
 	}

@@ -12,7 +12,7 @@ Class of CanvasView is DrawCanvasScrap{
 		['base', 'wardrobe', 'canvas', [
 			CanvasBackground, CanvasLayer, CanvasOverlay, CanvasView, ICanvasLayer, ICanvasOverlay
 		]],
-		['specdraw', 'util', [CanvasLayerRenderer, CanvasOverlayRenderer, SpecDrawConsts]],
+		['specdraw', 'util', [CanvasLayerRenderer, CanvasOverlayRenderer, DrawInputUtil, SpecDrawConsts]],
 		['specdraw', 'coordinator', 'interfaces', ICanvasCoordinator]
 	];
 
@@ -62,8 +62,21 @@ Class of CanvasView is DrawCanvasScrap{
 				coord:onPointerUp(docX: docX, docY: docY);
 				return true;
 			},
-			onKeyInput: coord:onKeyInput,
-			onTextInput: coord:onTextInput
+			onKeyInput: local Function of Boolean (Int is key, Boolean is pressed, Int is mods){
+				return coord:onKeyInput(
+					key: DrawInputUtil:mapKey(key: key),
+					pressed: pressed,
+					ctrlHeld: DrawInputUtil:hasCtrl(mods: mods),
+					shiftHeld: DrawInputUtil:hasShift(mods: mods)
+				);
+			},
+			onTextInput: local Function of Boolean (Int is codepoint, Int is mods){
+				return coord:onTextInput(
+					codepoint: codepoint,
+					ctrlHeld: DrawInputUtil:hasCtrl(mods: mods),
+					altHeld: DrawInputUtil:hasAlt(mods: mods)
+				);
+			}
 		);
 		local Array of ICanvasLayer is layerList: Array();
 		layerList:add(item: docLayer as ICanvasLayer);
@@ -91,7 +104,7 @@ Class of CanvasView is DrawCanvasScrap{
 			onPinch: coord:onPinch,
 			onFileDrop: coord:onFileDrop,
 			onScroll: local Function of Boolean (Int is axis, Int is delta, Boolean is _precise){
-				return coord:onScrollInput(axis: axis, delta: delta, mods: KeyMod:shared:currentMods);
+				return coord:onScrollInput(axis: axis, delta: delta, ctrlHeld: DrawInputUtil:isCurrentCtrlHeld());
 			}
 		);
 	}

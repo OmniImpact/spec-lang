@@ -11,20 +11,14 @@ Class is CanvasInteractionCoordinator{
 		['base', 'sys', [as Defer(), as Time()]],
 		['base', 'fabric', PixelCanvas],
 		['base', 'media', [MediaImage, MediaImageCache]],
-		['base', 'scrap', TextEditUtil],
-		['base', 'suit', [KeyCode, KeyMod]],
 		['specdraw', 'model', [
-			BoxHandle, DragMode, DrawDoc, DrawShape, DrawTool, FillKind,
+			BoxHandle, CanvasKey, DragMode, DrawDoc, DrawShape, DrawTool, FillKind,
 			GradHandle, HandlePart, NodeMode, PinchPhase, ShapeKind, ShapeNode
 		]],
-		['specdraw', 'util', SpecDrawConsts],
+		['specdraw', 'util', [SpecDrawConsts, TextLayoutUtil]],
 		['specdraw', 'coordinator', [GradHandleHelper, PropertiesCoordinator]],
 		['specdraw', 'coordinator', 'interfaces', IDocHost]
 	];
-
-	held Int is KEY_LOWER_Z: 122;
-	held Int is KEY_UPPER_Z: 90;
-	held Int is KEY_CTRL_Z: 26;
 
 	local IDocHost is host;
 	local PropertiesCoordinator is propsCoord;
@@ -169,9 +163,9 @@ Class is CanvasInteractionCoordinator{
 		return true;
 	}
 
-	## Handles raw scroll wheel input, zooming when Ctrl is held on the vertical axis.
-	Function of Boolean is onScrollInput(Int is axis, Int is delta, Int is mods){
-		if { axis == 0 && KeyMod:hasCtrl(mods: mods) } then {
+	## Handles scroll wheel input, zooming when Ctrl is held on the vertical axis.
+	Function of Boolean is onScrollInput(Int is axis, Int is delta, Boolean is ctrlHeld){
+		if { axis == 0 && ctrlHeld } then {
 			local Function(Int) is cb: onCtrlScroll;
 			cb(delta);
 			return true;
@@ -179,20 +173,18 @@ Class is CanvasInteractionCoordinator{
 		return false;
 	}
 
-	## Handles raw keyboard shortcuts for inline text editing, undo/redo, node draft commit/cancel, and delete.
-	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Int is mods){
+	## Handles keyboard shortcuts for inline text editing, undo/redo, node draft commit/cancel, and delete.
+	Function of Boolean is onKeyInput(CanvasKey is key, Boolean is pressed, Boolean is ctrlHeld, Boolean is shiftHeld){
 		if { !pressed } then { return false; }
 		if { editingShapeIdVal > 0 } then {
-			if { key == KeyCode:ESC } then {
+			if { key == CanvasKey:ESC } then {
 				commitTextEdit();
 				return true;
 			}
-			return handleInlineTextKey(key: key, mods: mods);
+			return handleInlineTextKey(key: key, ctrlHeld: ctrlHeld);
 		}
-		if { KeyMod:hasCtrl(mods: mods) && (key == CanvasInteractionCoordinator:KEY_LOWER_Z
-			|| key == CanvasInteractionCoordinator:KEY_UPPER_Z
-			|| key == CanvasInteractionCoordinator:KEY_CTRL_Z) } then {
-			if { KeyMod:hasShift(mods: mods) } then {
+		if { ctrlHeld && key == CanvasKey:Z } then {
+			if { shiftHeld } then {
 				local Function() is rcb: onRedo;
 				rcb();
 			} else {
@@ -201,15 +193,15 @@ Class is CanvasInteractionCoordinator{
 			}
 			return true;
 		}
-		if { key == KeyCode:ENTER } then {
+		if { key == CanvasKey:ENTER } then {
 			finishNodeDraft();
 			return true;
 		}
-		if { key == KeyCode:ESC } then {
+		if { key == CanvasKey:ESC } then {
 			cancelNodeDraft();
 			return true;
 		}
-		if { key == KeyCode:DELETE || key == KeyCode:BACKSPACE } then {
+		if { key == CanvasKey:DELETE || key == CanvasKey:BACKSPACE } then {
 			local Function() is dcb: onDeleteSelected;
 			dcb();
 			return true;
@@ -218,9 +210,9 @@ Class is CanvasInteractionCoordinator{
 	}
 
 	## Handles text codepoint input when inline text editing is active.
-	Function of Boolean is onTextInput(Int is codepoint, Int is mods){
+	Function of Boolean is onTextInput(Int is codepoint, Boolean is ctrlHeld, Boolean is altHeld){
 		if { editingShapeIdVal <= 0 || !host:hasActiveDoc() } then { return false; }
-		if { codepoint < 32 || KeyMod:hasCtrl(mods: mods) || KeyMod:hasAlt(mods: mods) } then { return false; }
+		if { codepoint < 32 || ctrlHeld || altHeld } then { return false; }
 		local String is ch: String:fromCodePoint(code: codepoint);
 		if { ch == '' } then { return false; }
 		local DrawDoc is doc: host:currentDoc();
@@ -242,7 +234,7 @@ Class is CanvasInteractionCoordinator{
 		propsCoord:sync();
 	}
 
-	local Function of Boolean is handleInlineTextKey(Int is key, Int is mods){
+	local Function of Boolean is handleInlineTextKey(CanvasKey is key, Boolean is ctrlHeld){
 		if { !host:hasActiveDoc() } then { return false; }
 		local DrawDoc is doc: host:currentDoc();
 		local DrawShape is s: doc:findShapeById(shapeId: editingShapeIdVal);
@@ -250,32 +242,32 @@ Class is CanvasInteractionCoordinator{
 		local Int is len: s:textContent:length();
 		if { editingCaretVal < 0 } then { editingCaretVal: 0; }
 		if { editingCaretVal > len } then { editingCaretVal: len; }
-		if { KeyCode:isEnter(key: key) } then {
+		if { key == CanvasKey:ENTER } then {
 			insertInlineText(doc: doc, s: s, inserted: "\n");
 			return true;
 		}
-		if { key == KeyCode:LEFT } then {
-			editingCaretVal: TextEditUtil:shared:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+		if { key == CanvasKey:LEFT } then {
+			editingCaretVal: TextLayoutUtil:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
 			host:bumpCanvasRevision();
 			return true;
 		}
-		if { key == KeyCode:RIGHT } then {
-			editingCaretVal: TextEditUtil:shared:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+		if { key == CanvasKey:RIGHT } then {
+			editingCaretVal: TextLayoutUtil:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
 			host:bumpCanvasRevision();
 			return true;
 		}
-		if { key == KeyCode:HOME } then {
+		if { key == CanvasKey:HOME } then {
 			editingCaretVal: 0;
 			host:bumpCanvasRevision();
 			return true;
 		}
-		if { key == KeyCode:END } then {
+		if { key == CanvasKey:END } then {
 			editingCaretVal: len;
 			host:bumpCanvasRevision();
 			return true;
 		}
-		if { key == KeyCode:BACKSPACE && editingCaretVal > 0 } then {
-			local Int is prevPos: TextEditUtil:shared:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+		if { key == CanvasKey:BACKSPACE && editingCaretVal > 0 } then {
+			local Int is prevPos: TextLayoutUtil:prevRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
 			local String is pre: s:textContent:substring(start: 0, end: prevPos);
 			local String is post: s:textContent:substring(start: editingCaretVal, end: len);
 			s:textContent: "{{pre}}{{post}}";
@@ -284,8 +276,8 @@ Class is CanvasInteractionCoordinator{
 			propsCoord:sync();
 			return true;
 		}
-		if { key == KeyCode:DELETE && editingCaretVal < len } then {
-			local Int is nextPos: TextEditUtil:shared:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
+		if { key == CanvasKey:DELETE && editingCaretVal < len } then {
+			local Int is nextPos: TextLayoutUtil:nextRuneBytePos(text: s:textContent, bytePos: editingCaretVal);
 			local String is pre: s:textContent:substring(start: 0, end: editingCaretVal);
 			local String is post: s:textContent:substring(start: nextPos, end: len);
 			s:textContent: "{{pre}}{{post}}";
@@ -293,7 +285,7 @@ Class is CanvasInteractionCoordinator{
 			propsCoord:sync();
 			return true;
 		}
-		return KeyMod:hasCtrl(mods: mods) == false;
+		return !ctrlHeld;
 	}
 
 	## Handles touchpad/touchscreen pinch gestures.
