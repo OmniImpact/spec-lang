@@ -750,7 +750,7 @@ Class is DrawSvgCodec{
 		local Array of String is bodyLines: Array();
 
 		if { ((doc:backgroundColor >> 24) & 255) > 0 } then {
-			bodyLines:add(item: "  <rect width=\"100%\" height=\"100%\" fill=\"{{argbToHex(argb: doc:backgroundColor)}}\"/>");
+			bodyLines:add(item: "  <rect width=\"{{doc:width}}\" height=\"{{doc:height}}\" fill=\"{{argbToHex(argb: doc:backgroundColor)}}\"/>");
 		}
 		local [Int] is gradIdxBox: [1];
 		local Int is li: 0;
@@ -961,7 +961,7 @@ Class is DrawSvgCodec{
 		while { i < spans } {
 			local ShapeNode is a: nodes:get(index: i);
 			local ShapeNode is b: nodes:get(index: (i + 1) % n);
-			if { a:smooth || b:smooth } then {
+			if { a:hasHandles() || b:hasHandles() } then {
 				parts:add(item: "C {{a:cx2}} {{a:cy2}} {{b:cx1}} {{b:cy1}} {{b:x}} {{b:y}}");
 			} else {
 				parts:add(item: "L {{b:x}} {{b:y}}");

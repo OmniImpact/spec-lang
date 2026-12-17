@@ -340,6 +340,13 @@ Class is SvgRenderer{
 		curPos:set(index: 1, item: curY);
 	}
 
+	local Function of Int is adaptiveCurveSegs(Float is polyLen, Int is minSegs, Int is maxSegs){
+		local Int is segs: ((polyLen / 4.0) + 0.5) as Int;
+		if { segs < minSegs } then { return minSegs; }
+		if { segs > maxSegs } then { return maxSegs; }
+		return segs;
+	}
+
 	local Function is emitQuadraticSegs(
 		Float is curX,
 		Float is curY,
@@ -350,9 +357,12 @@ Class is SvgRenderer{
 		Array of Float is xs,
 		Array of Float is ys
 	){
+		local Float is polyLen: Math:abs(value: cx1 - curX) + Math:abs(value: cy1 - curY)
+			+ Math:abs(value: ex - cx1) + Math:abs(value: ey - cy1);
+		local Int is total: adaptiveCurveSegs(polyLen: polyLen, minSegs: 10, maxSegs: 32);
 		local Int is seg: 1;
-		while { seg <= 6 } {
-			local Float is t: (seg as Float) / 6.0;
+		while { seg <= total } {
+			local Float is t: (seg as Float) / (total as Float);
 			local Float is u: 1.0 - t;
 			xs:add(item: u * u * curX + 2.0 * u * t * cx1 + t * t * ex);
 			ys:add(item: u * u * curY + 2.0 * u * t * cy1 + t * t * ey);
@@ -372,9 +382,13 @@ Class is SvgRenderer{
 		Array of Float is xs,
 		Array of Float is ys
 	){
+		local Float is polyLen: Math:abs(value: c1x - curX) + Math:abs(value: c1y - curY)
+			+ Math:abs(value: c2x - c1x) + Math:abs(value: c2y - c1y)
+			+ Math:abs(value: ex - c2x) + Math:abs(value: ey - c2y);
+		local Int is total: adaptiveCurveSegs(polyLen: polyLen, minSegs: 12, maxSegs: 48);
 		local Int is seg: 1;
-		while { seg <= 8 } {
-			local Float is t: (seg as Float) / 8.0;
+		while { seg <= total } {
+			local Float is t: (seg as Float) / (total as Float);
 			local Float is u: 1.0 - t;
 			xs:add(item: u * u * u * curX + 3.0 * u * u * t * c1x + 3.0 * u * t * t * c2x + t * t * t * ex);
 			ys:add(item: u * u * u * curY + 3.0 * u * u * t * c1y + 3.0 * u * t * t * c2y + t * t * t * ey);
