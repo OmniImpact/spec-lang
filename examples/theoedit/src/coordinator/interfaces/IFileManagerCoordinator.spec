@@ -6,7 +6,7 @@ Interface is IFileManagerCoordinator{
 	replace [String] is namespace: ['theoedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [EnumEmitter, ListEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, ListEmitter, TextEmitter]],
 		['theoedit', 'util', FileManagerFocus]
 	];
 
@@ -44,6 +44,12 @@ Interface is IFileManagerCoordinator{
 	##
 	## @return: Focus [EnumEmitter].
 	Function of EnumEmitter of FileManagerFocus is focus();
+
+	## Returns a reactive active-focus [BoolEmitter] for [target].
+	##
+	## @param target: Target [FileManagerFocus] control.
+	## @return: Active state [BoolEmitter].
+	Function of BoolEmitter is focusActive(FileManagerFocus is target);
 
 	## Updates the active focus target to [target].
 	##
@@ -95,4 +101,14 @@ Interface is IFileManagerCoordinator{
 	##
 	## @return: `true` if focus changed.
 	Function of Boolean is handleUpFromActions();
+
+	## Routes a file manager key event to dialog shortcuts.
+	##
+	## @param key: Key character string.
+	## @param ctrl: `true` when Ctrl is held.
+	## @param alt: `true` when Alt is held.
+	## @param isEsc: `true` when Esc was pressed.
+	## @param isUp: `true` when Up arrow was pressed.
+	## @return: `true` if handled.
+	Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is alt, Boolean is isEsc, Boolean is isUp);
 }

@@ -6,6 +6,7 @@ Class is TermRenamePopover{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Align, Column, Node, Row]],
 		['base', 'scrap', [Button, Label, TextInput]],
 		['base', 'wardrobe', Popover],
@@ -15,8 +16,8 @@ Class is TermRenamePopover{
 
 	Popover is popover: ();
 	TextInput is input: ();
-	Int is targetIndex: -1;
 	ISpecTermCoordinator is coord;
+	local SignalBag is bag: ();
 
 	## Initializes a [TermRenamePopover] anchored to [anchor] and bound to [coord].
 	replace Function is init(
@@ -26,17 +27,7 @@ Class is TermRenamePopover{
 		:coord: coord;
 
 		local Function is commitRename: local Function(){
-			local String is nextName: input:text:trim();
-			if { targetIndex >= 0 && nextName:length() > 0 } then {
-				coord:renameTab(idx: targetIndex, nextTitle: nextName);
-			}
-			input:setFocused(next: false);
-			popover:setOpen(next: false);
-		};
-
-		local Function is cancelRename: local Function(){
-			input:setFocused(next: false);
-			popover:setOpen(next: false);
+			coord:commitRename(nextTitle: input:text);
 		};
 
 		input: TextInput(
@@ -50,7 +41,7 @@ Class is TermRenamePopover{
 			flexFlags: Array([true, false, false]),
 			children: Array([
 				Node(),
-				Button(label: TermStrings:BTN_CANCEL, compact: true, onClick: cancelRename) as Node,
+				Button(label: TermStrings:BTN_CANCEL, compact: true, onClick: coord:cancelRename) as Node,
 				Button(label: TermStrings:BTN_RENAME, compact: true, selected: true, onClick: commitRename) as Node
 			])
 		);
@@ -76,23 +67,29 @@ Class is TermRenamePopover{
 			showCloseButton: true,
 			maxWidthPt: 280.0,
 			maxHeightPt: 150.0,
-			onOpenChange: local Function(Boolean is isOpen){
-				if { !isOpen } then {
-					input:setFocused(next: false);
-					coord:focusActiveTab();
-					coord:requestRedraw();
-				}
-			}
+			onOpenChange: coord:onRenameOpenChange
 		);
+
+		bag:track(slot: 'renameText', emitter: coord:renameText(), collector: coord:renameText():collect(onEmit: local Function(String is next){
+			input:text: next;
+			input:cursor: next:length();
+			input:selAnchor: 0;
+		}));
+		bag:track(slot: 'renameOpen', emitter: coord:renameOpen(), collector: coord:renameOpen():collect(onEmit: local Function(Boolean is isOpen){
+			input:setFocused(next: isOpen);
+			popover:setOpen(next: isOpen);
+		}));
 	}
 
 	## Opens the rename popover pre-filled with [currentTitle] for tab [idx].
 	Function is openForTab(Int is idx, String is currentTitle){
-		targetIndex: idx;
-		input:text: currentTitle;
-		input:cursor: currentTitle:length();
-		input:selAnchor: 0;
-		input:setFocused(next: true);
-		popover:setOpen(next: true);
+		coord:startRenameTab(idx: idx, currentTitle: currentTitle);
+	}
+
+	## Detaches reactive signal subscriptions owned by this popover.
+	Function is dispose(){
+		bag:clear();
+		input:onSubmit: local Function(String is _val){};
+		popover:dispose();
 	}
 }

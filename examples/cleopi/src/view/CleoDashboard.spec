@@ -7,22 +7,18 @@ Class is CleoDashboard{
 
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
-		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
-		['cleopi', 'model', DomainCell],
-		['cleopi', 'util', [CleoPiConstants, DomainGridFormatter]]
+		['cleopi', 'util', CleoPiConstants]
 	];
 
 	ICleoPiCoordinator is coord;
-	local DomainGridFormatter is gridFormatter: ();
 
 	local Cleo is ui: ();
 	local CleoSection is domainSec: ();
 	local CleoSection is wSec: ();
 	local CleoSection is sSec: ();
 	local CleoSection is pSec: ();
-	local [CleoSlot] is domainSlots: [];
 	local CleoSlot is wBarSlot: ();
 	local CleoSlot is estSlot: ();
 	local CleoSlot is statSlot: ();
@@ -56,14 +52,7 @@ Class is CleoDashboard{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)
 		);
-		domainSlots: [];
-		local Array of Array of DomainCell is rows: coord:domainRows();
-		times rows:length() { (Int is r)
-			domainSlots:push(item: domainSec:addLine(
-				text: gridFormatter:formatRow(cells: rows:get(index: r)),
-				color: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)
-			));
-		}
+		domainSec:bindLines(items: coord:domainLines(), color: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG));
 
 		wSec: ui:addSection(
 			title: coord:workersTitle(),
@@ -109,11 +98,6 @@ Class is CleoDashboard{
 
 	## Refreshes all dashboard sections from [coord].
 	Function is sync(){
-		local Array of Array of DomainCell is rows: coord:domainRows();
-		times rows:length() { (Int is r)
-			domainSlots:get(index: r):update(text: gridFormatter:formatRow(cells: rows:get(index: r)));
-		}
-
 		wBarSlot:update(text: coord:workerBarText(), rightText: coord:workerCountText());
 		estSlot:update(text: coord:piEstimateText(), rightText: coord:piErrorText());
 		statSlot:update(text: coord:samplesText(), rightText: coord:throughputText());

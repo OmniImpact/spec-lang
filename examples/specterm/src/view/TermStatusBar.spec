@@ -6,9 +6,8 @@ Class is TermStatusBar{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', Node],
-		['base', 'scrap', [Bar, Button]],
+		['base', 'stitch', [Bar, Button]],
 		['specterm', 'coordinator', 'interfaces', ISpecTermCoordinator],
 		['specterm', 'util', TermStrings]
 	];
@@ -16,7 +15,6 @@ Class is TermStatusBar{
 	Bar is bar: ();
 	Button is scrollLockBtn: ();
 	Button is insertModeBtn: ();
-	local SignalBag is signals: ();
 
 	## Builds a [TermStatusBar] bound to [coord] emitters and toggle intents.
 	held Function of TermStatusBar is build(ISpecTermCoordinator is coord){
@@ -24,17 +22,17 @@ Class is TermStatusBar{
 		local Button is slBtn: (
 			label: TermStrings:STATUS_SCROLL_LOCK,
 			compact: true,
-			selected: coord:scrollLocked():current(),
+			selected: coord:scrollLocked(),
 			onClick: coord:toggleScrollLock
 		);
 		local Button is imBtn: (
-			label: coord:insertModeLabel():current(),
+			label: coord:insertModeLabel(),
 			compact: true,
-			selected: coord:overwriteMode():current(),
+			selected: coord:overwriteMode(),
 			onClick: coord:toggleOverwriteMode
 		);
 		local Bar is barNode: (
-			leftText: coord:statusSummary():current(),
+			leftText: coord:statusSummary(),
 			drawTopBorder: true,
 			drawBottomBorder: false,
 			compact: true,
@@ -46,40 +44,11 @@ Class is TermStatusBar{
 		out:scrollLockBtn: slBtn;
 		out:insertModeBtn: imBtn;
 		out:bar: barNode;
-
-		out:signals:track(
-			slot: 'statusSummary',
-			emitter: coord:statusSummary(),
-			collector: coord:statusSummary():collect(onEmit: local Function(String is next){
-				barNode:setLeftText(next: next);
-			})
-		);
-		out:signals:track(
-			slot: 'scrollLocked',
-			emitter: coord:scrollLocked(),
-			collector: coord:scrollLocked():collect(onEmit: local Function(Boolean is next){
-				slBtn:selected: next;
-			})
-		);
-		out:signals:track(
-			slot: 'overwriteMode',
-			emitter: coord:overwriteMode(),
-			collector: coord:overwriteMode():collect(onEmit: local Function(Boolean is next){
-				imBtn:selected: next;
-			})
-		);
-		out:signals:track(
-			slot: 'insertModeLabel',
-			emitter: coord:insertModeLabel(),
-			collector: coord:insertModeLabel():collect(onEmit: local Function(String is next){
-				imBtn:label: next;
-			})
-		);
 		return out;
 	}
 
 	## Detaches all reactive signal subscriptions owned by this status bar.
 	Function is dispose(){
-		signals:clear();
+		bar:dispose();
 	}
 }

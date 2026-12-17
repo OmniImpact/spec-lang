@@ -66,11 +66,7 @@ Class of Frame is GameFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:isEsc() } then {
-			coord:goHome();
-			return true;
-		}
-		return false;
+		coord:handleKey(isEsc: event:isEsc());
 	}
 
 	local Function of Widget is statusBar(){
@@ -100,7 +96,7 @@ Class of Frame is GameFrame{
 			child: Row(
 				align: RowAlign:CENTER,
 				children: Array([
-					HandView(coord: coord, isDealer: true),
+					HandView(hand: coord:dealerHand()),
 					Spacer(weight: 1.0),
 					TextLine(value: coord:dealerScoreText(), color: activeTheme:mutedColor)
 				])
@@ -118,7 +114,7 @@ Class of Frame is GameFrame{
 			child: Row(
 				align: RowAlign:CENTER,
 				children: Array([
-					HandView(coord: coord, isDealer: false),
+					HandView(hand: coord:playerHand()),
 					Spacer(weight: 1.0),
 					TextLine(value: coord:playerScoreText(), color: activeTheme:mutedColor)
 				])

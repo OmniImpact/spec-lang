@@ -6,63 +6,88 @@ Class of SuitView is SurfaceView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
-		['base', 'scrap', TabEdge],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', ISurfaceCoordinator]
 	];
 
 	local held Function of Node is makeVerticalScrollDemo(Boolean is compact){
-		local Array of Node is kids: Array();
-		Loops:times(count: 12, worker: local Function(Int is i){
-			kids:add(item: Label(text: "Scrollable row #{{i + 1}}"));
-		});
 		Panel(
-			child: ScrollView(child: Column(gapPt: 4.0, children: kids), compact: compact, showEndCaps: true, showJumpButtons: true),
-			heightPt: 100.0
+			heightPt: 100.0,
+			child: ScrollView(
+				compact: compact,
+				showEndCaps: true,
+				showJumpButtons: true,
+				child: Column(
+					gapPt: 4.0,
+					children: Array([
+						Label(text: 'Scrollable row #1'), Label(text: 'Scrollable row #2'),
+						Label(text: 'Scrollable row #3'), Label(text: 'Scrollable row #4'),
+						Label(text: 'Scrollable row #5'), Label(text: 'Scrollable row #6'),
+						Label(text: 'Scrollable row #7'), Label(text: 'Scrollable row #8'),
+						Label(text: 'Scrollable row #9'), Label(text: 'Scrollable row #10'),
+						Label(text: 'Scrollable row #11'), Label(text: 'Scrollable row #12')
+					])
+				)
+			)
 		)
 	}
 
 	local held Function of Node is makeHorizontalScrollDemo(Boolean is compact){
-		local Array of Node is kids: Array();
-		Loops:times(count: 14, worker: local Function(Int is i){
-			kids:add(item: Button(label: "Item {{i + 1}}"));
-		});
 		Panel(
+			heightPt: 66.0,
 			child: ScrollView(
-				child: Padding(all: 6.0, child: Row(gapPt: 8.0, children: kids)),
 				horizontal: true,
 				compact: compact,
 				showEndCaps: true,
-				showJumpButtons: true
-			),
-			heightPt: 66.0
+				showJumpButtons: true,
+				child: Padding(
+					all: 6.0,
+					child: Row(
+						gapPt: 8.0,
+						children: Array([
+							Button(label: 'Item 1'), Button(label: 'Item 2'), Button(label: 'Item 3'),
+							Button(label: 'Item 4'), Button(label: 'Item 5'), Button(label: 'Item 6'),
+							Button(label: 'Item 7'), Button(label: 'Item 8'), Button(label: 'Item 9'),
+							Button(label: 'Item 10'), Button(label: 'Item 11'), Button(label: 'Item 12')
+						])
+					)
+				)
+			)
 		)
 	}
 
 	local held Function of Node is makeBothScrollDemo(Boolean is compact){
-		local Array of Node is rows: Array();
-		Loops:times(count: 14, worker: local Function(Int is r){
-			local Array of Node is cells: Array();
-			Loops:times(count: 10, worker: local Function(Int is c){
-				cells:add(item: Label(text: "Cell {{r + 1}},{{c + 1}}"));
-			});
-			rows:add(item: Row(gapPt: 8.0, children: cells));
-		});
 		Panel(
+			heightPt: 110.0,
 			child: ScrollView(
-				child: Padding(all: 4.0, child: Column(gapPt: 4.0, children: rows)),
 				horizontal: true,
 				compact: compact,
 				showEndCaps: true,
-				showJumpButtons: true
-			),
-			heightPt: 110.0
+				showJumpButtons: true,
+				child: Padding(
+					all: 4.0,
+					child: Grid(
+						columns: 6,
+						colGapPt: 8.0,
+						rowGapPt: 4.0,
+						children: Array([
+							Label(text: 'Cell 1,1'), Label(text: 'Cell 1,2'), Label(text: 'Cell 1,3'), Label(text: 'Cell 1,4'), Label(text: 'Cell 1,5'), Label(text: 'Cell 1,6'),
+							Label(text: 'Cell 2,1'), Label(text: 'Cell 2,2'), Label(text: 'Cell 2,3'), Label(text: 'Cell 2,4'), Label(text: 'Cell 2,5'), Label(text: 'Cell 2,6'),
+							Label(text: 'Cell 3,1'), Label(text: 'Cell 3,2'), Label(text: 'Cell 3,3'), Label(text: 'Cell 3,4'), Label(text: 'Cell 3,5'), Label(text: 'Cell 3,6'),
+							Label(text: 'Cell 4,1'), Label(text: 'Cell 4,2'), Label(text: 'Cell 4,3'), Label(text: 'Cell 4,4'), Label(text: 'Cell 4,5'), Label(text: 'Cell 4,6'),
+							Label(text: 'Cell 5,1'), Label(text: 'Cell 5,2'), Label(text: 'Cell 5,3'), Label(text: 'Cell 5,4'), Label(text: 'Cell 5,5'), Label(text: 'Cell 5,6'),
+							Label(text: 'Cell 6,1'), Label(text: 'Cell 6,2'), Label(text: 'Cell 6,3'), Label(text: 'Cell 6,4'), Label(text: 'Cell 6,5'), Label(text: 'Cell 6,6'),
+							Label(text: 'Cell 7,1'), Label(text: 'Cell 7,2'), Label(text: 'Cell 7,3'), Label(text: 'Cell 7,4'), Label(text: 'Cell 7,5'), Label(text: 'Cell 7,6'),
+							Label(text: 'Cell 8,1'), Label(text: 'Cell 8,2'), Label(text: 'Cell 8,3'), Label(text: 'Cell 8,4'), Label(text: 'Cell 8,5'), Label(text: 'Cell 8,6')
+						])
+					)
+				)
+			)
 		)
 	}
 
-	held Function of Node is buildPanelsAndSections(IShowcaseCoordinator is vm){
+	held Function of Node is buildPanelsAndSections(ISurfaceCoordinator is coord){
 		Column(
 			gapPt: 12.0,
 			children: Array([
@@ -87,7 +112,7 @@ Class of SuitView is SurfaceView{
 					segmented: true,
 					options: Array(['Alpha', 'Beta', 'Gamma', 'Delta']),
 					selectedIndex: 0,
-					onSelect: local Function(Int is _idx){ vm:requestRedraw(); }
+					onSelect: coord:onSectionChanged
 				),
 				Row(
 					gapPt: 12.0,
@@ -101,7 +126,7 @@ Class of SuitView is SurfaceView{
 							segmented: true,
 							options: Array(['Top', 'Middle', 'Bottom']),
 							selectedIndex: 1,
-							onSelect: local Function(Int is _idx){ vm:requestRedraw(); }
+							onSelect: coord:onSectionChanged
 						)
 					])
 				)
@@ -209,31 +234,7 @@ Class of SuitView is SurfaceView{
 		)
 	}
 
-	held Function of Node is buildTabsNavAndDropdownsSection(IShowcaseCoordinator is vm){
-		local TabContainer is demoTabs: (
-			titles: Array(['Overview', 'Details', 'Extra']),
-			pages: Array([
-				Label(text: 'TabContainer content area rendered with theme:surface.'),
-				Label(text: 'Active tab seamlessly blends into the surface edge.'),
-				Label(text: 'Switch TabEdge below to TOP, BOTTOM, LEFT, or RIGHT.')
-			]),
-			edge: TabEdge:TOP,
-			onTabChange: local Function(Int is _idx){ vm:requestRedraw(); }
-		);
-		local Array of TabEdge is tabEdges: Array([TabEdge:TOP, TabEdge:BOTTOM, TabEdge:LEFT, TabEdge:RIGHT]);
-
-		local TextEmitter is inlineRoute: (initial: 'one');
-		local NavStack is inlineNav: (
-			route: inlineRoute,
-			routes: Array([
-				NavRoute(name: 'one', child: Label(text: 'Route 1: Initial view')),
-				NavRoute(name: 'two', child: Label(text: 'Route 2: Pushed view')),
-				NavRoute(name: 'three', child: Label(text: 'Route 3: Deepest view'))
-			])
-		);
-
-		local TextEmitter is ddStatusEm: (initial: 'Select an option, color, or menu item');
-
+	held Function of Node is buildTabsNavAndDropdownsSection(ISurfaceCoordinator is coord){
 		Column(
 			gapPt: 12.0,
 			children: Array([
@@ -242,25 +243,42 @@ Class of SuitView is SurfaceView{
 					segmented: true,
 					options: Array(['TOP', 'BOTTOM', 'LEFT', 'RIGHT']),
 					selectedIndex: 0,
-					onSelect: local Function(Int is idx){
-						Conditional:if({ idx >= 0 && idx < tabEdges:length() }, {
-							demoTabs:setEdge(edge: tabEdges:get(index: idx));
-							vm:requestRedraw();
-						});
-					}
+					onSelect: coord:selectTabEdge
 				),
-				Panel(child: demoTabs, heightPt: 120.0),
+				Panel(
+					heightPt: 120.0,
+					child: TabContainer(
+						titles: Array(['Overview', 'Details', 'Extra']),
+						pages: Array([
+							Label(text: 'TabContainer content area rendered with theme:surface.'),
+							Label(text: 'Active tab seamlessly blends into the surface edge.'),
+							Label(text: 'Switch TabEdge below to TOP, BOTTOM, LEFT, or RIGHT.')
+						]),
+						edge: coord:tabEdge(),
+						onTabChange: coord:onTabChanged
+					)
+				),
 				Label(text: 'NavStack (Route Stack)', bold: true),
 				Row(
 					gapPt: 6.0,
 					children: Array([
-						Button(label: 'Route 1', onClick: local Function(){ inlineNav:replaceRoute(name: 'one'); vm:requestRedraw(); }),
-						Button(label: 'Route 2', onClick: local Function(){ inlineNav:push(name: 'two'); vm:requestRedraw(); }),
-						Button(label: 'Route 3', onClick: local Function(){ inlineNav:push(name: 'three'); vm:requestRedraw(); }),
-						Button(label: 'Pop', onClick: local Function(){ inlineNav:pop(); vm:requestRedraw(); })
+						Button(label: 'Route 1', onClick: coord:goRouteOne),
+						Button(label: 'Route 2', onClick: coord:goRouteTwo),
+						Button(label: 'Route 3', onClick: coord:goRouteThree),
+						Button(label: 'Pop', onClick: coord:popRoute)
 					])
 				),
-				Panel(child: inlineNav, heightPt: 46.0),
+				Panel(
+					heightPt: 46.0,
+					child: NavStack(
+						route: coord:inlineRoute(),
+						routes: Array([
+							NavRoute(name: 'one', child: Label(text: 'Route 1: Initial view')),
+							NavRoute(name: 'two', child: Label(text: 'Route 2: Pushed view')),
+							NavRoute(name: 'three', child: Label(text: 'Route 3: Deepest view'))
+						])
+					)
+				),
 				Label(text: 'Dropdowns (Select, Color & Menu)', bold: true),
 				Row(
 					gapPt: 8.0,
@@ -268,32 +286,26 @@ Class of SuitView is SurfaceView{
 						SelectDropdown(
 							options: Array(['Light', 'Dark', 'Marble', 'Slate']),
 							selectedIndex: 0,
-							onSelect: local Function(Int is idx){
-								ddStatusEm:emit(value: "Selected option #{{idx}}");
-							}
+							onSelect: coord:onSelectDropdown
 						),
 						ColorSwatchDropdown(
 							color: Color(r: 90, g: 150, b: 235, a: 220),
 							showAlpha: true,
-							onChange: local Function(Color is nextCol){
-								ddStatusEm:emit(value: "Picked color: {{nextCol:toHexAlpha()}}");
-							}
+							onChange: coord:onColorDropdown
 						),
 						MenuDropdown(
 							title: 'Actions',
 							items: Array(['Duplicate', 'Rename', 'Export', 'Delete']),
-							onSelect: local Function(Int is idx){
-								ddStatusEm:emit(value: "Menu action #{{idx}}");
-							}
+							onSelect: coord:onMenuDropdown
 						)
 					])
 				),
-				Label(text: ddStatusEm, muted: true)
+				Label(text: coord:dropdownStatusText(), muted: true)
 			])
 		)
 	}
 
-	held Function of Node is build(IShowcaseCoordinator is vm){
+	held Function of Node is build(ISurfaceCoordinator is coord){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -301,10 +313,10 @@ Class of SuitView is SurfaceView{
 					gapPt: 12.0,
 					children: Array([
 						Label(text: 'Surface & Container', sizeMultiplier: 1.25, bold: true),
-						SurfaceView:buildPanelsAndSections(vm: vm),
+						SurfaceView:buildPanelsAndSections(coord: coord),
 						SurfaceView:buildGridsAndSplitsSection(),
 						SurfaceView:buildScrollDemosSection(),
-						SurfaceView:buildTabsNavAndDropdownsSection(vm: vm)
+						SurfaceView:buildTabsNavAndDropdownsSection(coord: coord)
 					])
 				)
 			),

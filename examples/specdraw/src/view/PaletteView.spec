@@ -7,46 +7,32 @@ Class is PaletteView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, FlowH, Node, Padding, Row]],
-		['base', 'scrap', ColorSwatch],
-		['base', 'stitch', [Button, Draggable, ScrollView, SelectDropdown]],
-		['specdraw', 'model', ColorPalette],
-		['specdraw', 'util', SpecDrawStrings],
+		['base', 'stitch', [Button, ScrollView, SelectDropdown]],
+		['specdraw', 'util', [PaletteSwatchBuilder, SpecDrawStrings]],
 		['specdraw', 'view', PaletteEditorPopover],
 		['specdraw', 'coordinator', 'interfaces', IPaletteCoordinator]
 	];
 
-	## Builds the Palette panel bound to [coord].
-	Function of Node is build(
-		IPaletteCoordinator is coord,
-		Function(String) is onDragStart: local Function(String is _payload){},
-		Function(String) is onDragEnd: local Function(String is _payload){}
-	){
+	## Builds the Palette panel bound to [coord] and tracked by [bag].
+	Function of Node is build(IPaletteCoordinator is coord, SignalBag is bag){
 		local FlowH is swatchFlow: (mainGapPt: 3.0, crossGapPt: 3.0);
-		local Function() is rebuildSwatches: local Function(){
-			local Array of Int is colors: coord:activeColors();
-			local Array of Node is nodes: Array();
-			local Int is i: 0;
-			while { i < colors:length() } {
-				local Int is col: colors:get(index: i);
-				local String is payload: ColorPalette:encodePayload(argb: col);
-				local String is tip: if({ col == 0 }, { 'Transparent' }, { 'Color swatch (drag to property)' });
-				nodes:add(item: Draggable(
-					payload: payload,
-					dragLabel: tip,
-					showGrip: false,
-					tooltip: tip,
-					onDragStart: onDragStart,
-					onDragEnd: onDragEnd,
-					onClick: coord:pickPaletteColor,
-					child: ColorSwatch(color: col, widthPx: 16, heightPx: 16)
-				) as Node);
-				i: i + 1;
-			}
-			swatchFlow:setChildren(children: nodes);
+		local Function() is syncSwatches: local Function(){
+			swatchFlow:setChildren(children: PaletteSwatchBuilder:buildSwatches(
+				colors: coord:activeColors(),
+				payloads: coord:activeSwatchPayloads(),
+				tooltips: coord:activeSwatchTooltips(),
+				onDragStart: coord:beginSwatchDrag,
+				onDragEnd: coord:endSwatchDrag,
+				onClick: coord:pickPaletteColor
+			));
 			swatchFlow:markLayoutDirty();
 		};
-		rebuildSwatches();
+		syncSwatches();
+		bag:track(slot: 'paletteRev', emitter: coord:paletteRevision(), collector: coord:paletteRevision():collect(
+			onEmit: local Function(Int is _rev){ syncSwatches(); }
+		));
 
 		local Node is panelNode: Padding(
 			all: 8.0,
@@ -78,6 +64,6 @@ Class is PaletteView{
 				])
 			)
 		);
-		return PaletteEditorPopover(coord: coord, anchor: panelNode, onRefresh: rebuildSwatches);
+		return PaletteEditorPopover(coord: coord, anchor: panelNode);
 	}
 }

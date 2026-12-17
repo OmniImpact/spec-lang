@@ -21,6 +21,9 @@ Class of BaseCoordinator, IConflictCoordinator is ConflictCoordinator{
 	TextEmitter is alertConfirmLabel: (initial: SpecEditStrings:CONFLICT_OK);
 	BoolEmitter is alertShowCancel: (initial: false);
 	Function is pendingAlertConfirm: local Function(){};
+	Function is reloadAction: local Function(){};
+	Function is overwriteAction: local Function(){};
+	Function is openNewAction: local Function(){};
 	Int is lastFileMonitorMs: 0;
 
 	replace Function of BoolEmitter is getReadOnlyMode(){ readOnlyMode }
@@ -123,6 +126,31 @@ Class of BaseCoordinator, IConflictCoordinator is ConflictCoordinator{
 		alertShowCancel:emit(value: true);
 		pendingAlertConfirm: onConfirm;
 		alertOpen:emit(value: true);
+	}
+
+	## Binds banner action handlers invoked by [ConflictBannerView].
+	Function is bindBannerActions(Function is onReload, Function is onOverwrite, Function is onOpenNew){
+		reloadAction: onReload;
+		overwriteAction: onOverwrite;
+		openNewAction: onOpenNew;
+	}
+
+	## Requests reload confirmation from the conflict banner.
+	replace Function is requestReload(){
+		local Function is fn: reloadAction;
+		fn();
+	}
+
+	## Requests overwrite confirmation from the conflict banner.
+	replace Function is requestOverwrite(){
+		local Function is fn: overwriteAction;
+		fn();
+	}
+
+	## Copies conflicted edits into a new tab and reloads from disk.
+	replace Function is openAsNewTab(){
+		local Function is fn: openNewAction;
+		fn();
 	}
 
 	## Executes the pending confirmation callback and closes the alert dialog.

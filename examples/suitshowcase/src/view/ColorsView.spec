@@ -6,87 +6,12 @@ Class of SuitView is ColorsView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', IColorsCoordinator]
 	];
 
-	held Function of Node is buildConfiguratorSection(IShowcaseCoordinator is vm){
-		local TextEmitter is configStatusEm: (initial: 'Selected: #64B4FFDC');
-		local Boolean is cfgLinear: false;
-		local Boolean is cfgCompact: false;
-		local Boolean is cfgAlpha: true;
-		local Boolean is cfgCurrent: true;
-		local Color is cfgColor: (r: 100, g: 180, b: 255, a: 220);
-
-		local Column is previewHost: (gapPt: 8.0);
-		local ColorSwatchHistory is cfgHistory: (
-			colors: Array([
-				Color(r: 20, g: 23, b: 33),
-				Color(r: 66, g: 133, b: 244),
-				Color(r: 76, g: 175, b: 80),
-				Color(r: 239, g: 83, b: 80),
-				Color(r: 255, g: 193, b: 7)
-			]),
-			maxColors: 10,
-			compact: cfgCompact,
-			showEmptySlots: true
-		);
-
-		local Function is rebuildConfigurable: local Function(){
-			local ColorSelector is sel: (
-				color: cfgColor,
-				currentColor: Color(r: 100, g: 180, b: 255, a: 220),
-				hasCurrent: cfgCurrent,
-				linear: cfgLinear,
-				compact: cfgCompact,
-				showAlpha: cfgAlpha,
-				onChange: local Function(Color is next){
-					cfgColor: next;
-					local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
-					configStatusEm:emit(value: "Selected: {{hex}}");
-				},
-				onCommit: local Function(Color is next){
-					cfgHistory:addColor(c: next);
-					vm:requestRedraw();
-				}
-			);
-			local ColorSwatchDropdown is dd: (
-				color: cfgColor,
-				linearPicker: cfgLinear,
-				compactPicker: cfgCompact,
-				showAlpha: cfgAlpha,
-				onChange: local Function(Color is next){
-					cfgColor: next;
-					sel:setColor(next: next);
-					local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
-					configStatusEm:emit(value: "Dropdown: {{hex}}");
-				}
-			);
-			cfgHistory:compact: cfgCompact;
-			cfgHistory:onSelect: local Function(Color is next){
-				cfgColor: next;
-				sel:setColor(next: next);
-				dd:setColor(next: next);
-				local String is hex: Conditional:if({ cfgAlpha }, { next:toHexAlpha() }, { next:toHex() });
-				configStatusEm:emit(value: "History: {{hex}}");
-			};
-			previewHost:setChildren(children: Array([
-				Row(children: Array([
-					Panel(child: sel),
-					Column(gapPt: 8.0, children: Array([
-						dd,
-						Label(text: 'History Strip:', muted: true),
-						cfgHistory
-					]))
-				]), gapPt: 16.0) as Node
-			]));
-			previewHost:applyTheme(theme: vm:getTheme());
-		};
-
-		rebuildConfigurable();
-
+	held Function of Node is buildConfiguratorSection(IColorsCoordinator is coord){
 		Column(
 			gapPt: 8.0,
 			children: Array([
@@ -96,25 +21,61 @@ Class of SuitView is ColorsView{
 					crossGapPt: 6.0,
 					children: Array([
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: cfgLinear, onChange: local Function(Boolean is next){ cfgLinear: next; rebuildConfigurable(); vm:requestRedraw(); }),
+							Switch(checked: false, onChange: coord:setLinear),
 							Label(text: 'Linear')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: cfgCompact, onChange: local Function(Boolean is next){ cfgCompact: next; rebuildConfigurable(); vm:requestRedraw(); }),
+							Switch(checked: false, onChange: coord:setCompact),
 							Label(text: 'Compact')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: cfgAlpha, onChange: local Function(Boolean is next){ cfgAlpha: next; rebuildConfigurable(); vm:requestRedraw(); }),
+							Switch(checked: true, onChange: coord:setShowAlpha),
 							Label(text: 'Alpha')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: cfgCurrent, onChange: local Function(Boolean is next){ cfgCurrent: next; rebuildConfigurable(); vm:requestRedraw(); }),
+							Switch(checked: true, onChange: coord:setHasCurrent),
 							Label(text: 'Current Swatch')
 						]))
 					])
 				),
-				previewHost,
-				Label(text: configStatusEm, muted: true)
+				Row(
+					gapPt: 16.0,
+					children: Array([
+						Panel(
+							child: ColorSelector(
+								color: coord:initialColor(),
+								currentColor: coord:initialColor(),
+								hasCurrent: coord:hasCurrent(),
+								linear: coord:linear(),
+								compact: coord:compact(),
+								showAlpha: coord:showAlpha(),
+								onChange: coord:onSelectorChange,
+								onCommit: coord:onSelectorCommit
+							)
+						),
+						Column(
+							gapPt: 8.0,
+							children: Array([
+								ColorSwatchDropdown(
+									color: coord:selectedColorInt(),
+									linearPicker: coord:linear(),
+									compactPicker: coord:compact(),
+									showAlpha: coord:showAlpha(),
+									onChange: coord:onDropdownChange
+								),
+								Label(text: 'History Strip:', muted: true),
+								ColorSwatchHistory(
+									colors: coord:initialHistoryColors(),
+									maxColors: 10,
+									compact: coord:compact(),
+									showEmptySlots: true,
+									onSelect: coord:onHistorySelect
+								)
+							])
+						)
+					])
+				),
+				Label(text: coord:configStatusText(), muted: true)
 			])
 		)
 	}
@@ -193,7 +154,7 @@ Class of SuitView is ColorsView{
 		)
 	}
 
-	held Function of Node is build(IShowcaseCoordinator is vm){
+	held Function of Node is build(IColorsCoordinator is coord){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -201,8 +162,8 @@ Class of SuitView is ColorsView{
 					gapPt: 12.0,
 					children: Array([
 						Label(text: 'Color Pickers', sizeMultiplier: 1.25, bold: true),
-						Label(text: 'Circular & linear ColorSelector, ColorSwatchHistory, and ColorSwatchDropdown using theme:button border, corner radius, and shadow.', muted: true),
-						ColorsView:buildConfiguratorSection(vm: vm),
+						Label(text: 'Circular HSV ring and linear saturation/value selectors with alpha, current swatch, swatch history, and dropdowns.', muted: true),
+						ColorsView:buildConfiguratorSection(coord: coord),
 						ColorsView:buildVariationsSection(),
 						ColorsView:buildDropdownsSection()
 					])

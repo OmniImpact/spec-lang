@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestTheoJack{
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, MouseEvent, MouseKind, FocusTarget, ShortcutKey]],
 		['base', 'sys', [as File(), as Process()]],
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
-		['theojack', 'util', [OptionsStorage, RulesLoader]],
+		['theojack', 'util', [CardDisplayFormatter, OptionsStorage, RulesLoader]],
 		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
 		['theojack', 'view', [CardView, GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
@@ -120,7 +120,7 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:DOWN)));
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isFalse(opts:hasOpenOverlay());
-		Assert:isTrue(opts:previewCard:style == CardStyle:METALLIC);
+		Assert:isTrue(oCoord:selectedStyleName() == 'Metallic');
 
 		oCoord:selectAmountText(raw: '1250');
 		oCoord:selectRounds(next: 20);
@@ -132,13 +132,13 @@ Class of SpecUnitTest is TestTheoJack{
 		# Save persists JSON, pops back, and updates HomeFrame card style
 		oCoord:save();
 		Assert:areEqualInt(1, scr:stack:length());
-		Assert:isTrue(home:heroCard:style == CardStyle:METALLIC);
+		Assert:isTrue(hCoord:cardStyle():current() == CardStyle:METALLIC);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:METALLIC);
 		Assert:areEqualInt(1250, storage:startingAmount);
 		Assert:areEqualInt(20, storage:numRounds);
 
 		# Card 10 of Diamonds renders without shifting border
-		local CardView is tenDia: (card: Card(rank: Rank:TEN, suit: Suit:DIAMONDS), style: CardStyle:BLACK);
+		local CardView is tenDia: (display: CardDisplayFormatter:fromCard(card: Card(rank: Rank:TEN, suit: Suit:DIAMONDS), style: CardStyle:BLACK));
 		tenDia:layout(x: 0, y: 0, w: 11, h: 7);
 		buf:clear();
 		tenDia:paint(buf: buf, renderer: ren);

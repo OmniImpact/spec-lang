@@ -7,8 +7,7 @@ Interface is ISynthCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, IntEmitter]],
-		['base', 'struct', Array],
-		['theosynth', 'model', PianoKey]
+		['theosynth', 'coordinator', 'interfaces', PianoKeyDisplay]
 	];
 
 	## Monotonic revision emitter incremented on key/instrument/mode changes.
@@ -23,8 +22,11 @@ Interface is ISynthCoordinator{
 	## Reactive About overlay visibility flag.
 	Function of BoolEmitter is aboutOpen();
 
-	## Returns all 21 piano keys across the 3 octave rows.
-	Function of Array of PianoKey is keys();
+	## Returns all 21 piano key display DTOs across the 3 octave rows.
+	Function of [PianoKeyDisplay] is keyDisplays();
+
+	## Returns the octave row labels (`Oct 5`, `Oct 4`, `Oct 3`).
+	Function of [String] is octaveLabels();
 
 	## Returns `true` when key [idx] is currently active/illuminated.
 	Function of Boolean is isKeyActive(Int is idx);
@@ -67,4 +69,7 @@ Interface is ISynthCoordinator{
 
 	## Processes a keyboard event from [SynthFrame].
 	Function of Boolean is handleKeyAction(String is key, Boolean is ctrl, Boolean is isPress, Boolean is isRepeat, Boolean is isRelease);
+
+	## Processes a mouse event on [PianoBoard] at hit-tested key index [idx].
+	Function of Boolean is handleBoardMouse(Boolean is isRelease, Boolean is isMove, Boolean is isLeftPress, Int is button, Int is idx, Boolean is inside);
 }

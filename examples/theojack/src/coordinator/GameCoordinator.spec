@@ -6,17 +6,18 @@ Class of IGameCoordinator is GameCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
-		['theojack', 'coordinator', 'interfaces', IGameCoordinator],
-		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase]],
-		['theojack', 'util', HomeStrings]
+		['base', 'signal', [BoolEmitter, ListEmitter, TextEmitter]],
+		['theojack', 'coordinator', 'interfaces', [CardDisplay, IGameCoordinator]],
+		['theojack', 'model', [BlackjackGame, CardStyle, GamePhase]],
+		['theojack', 'util', [CardDisplayFormatter, HomeStrings]]
 	];
 
 	BlackjackGame is game: ();
 	CardStyle is activeCardStyle: CardStyle:WIREFRAME;
 	Function() is onHome: {};
 
-	local IntEmitter is handVersionEm: (initial: 0);
+	local ListEmitter of CardDisplay is dealerHandEm: ();
+	local ListEmitter of CardDisplay is playerHandEm: ();
 	local BoolEmitter is bettingEm: (initial: true);
 	local BoolEmitter is playingEm: (initial: false);
 	local BoolEmitter is canDoubleEm: (initial: false);
@@ -84,15 +85,14 @@ Class of IGameCoordinator is GameCoordinator{
 			}
 		}
 
-		handVersionEm:emit(value: handVersionEm:current() + 1);
+		dealerHandEm:emit(value: CardDisplayFormatter:fromHand(cards: game:dealerHand:cards, style: activeCardStyle, hideSecond: shouldHideDealerHole()));
+		playerHandEm:emit(value: CardDisplayFormatter:fromHand(cards: game:playerHand:cards, style: activeCardStyle, hideSecond: false));
 	}
 
-	replace Function of CardStyle is cardStyle(){ activeCardStyle }
-	replace Function of [Card] is dealerCards(){ game:dealerHand:cards }
-	replace Function of [Card] is playerCards(){ game:playerHand:cards }
-	replace Function of Boolean is shouldHideDealerHole(){ game:phase == GamePhase:PLAYER_TURN }
+	Function of Boolean is shouldHideDealerHole(){ game:phase == GamePhase:PLAYER_TURN }
 
-	replace Function of IntEmitter is handVersion(){ handVersionEm }
+	replace Function of ListEmitter of CardDisplay is dealerHand(){ dealerHandEm }
+	replace Function of ListEmitter of CardDisplay is playerHand(){ playerHandEm }
 	replace Function of BoolEmitter is betting(){ bettingEm }
 	replace Function of BoolEmitter is playing(){ playingEm }
 	replace Function of BoolEmitter is canDouble(){ canDoubleEm }
@@ -129,4 +129,13 @@ Class of IGameCoordinator is GameCoordinator{
 	}
 
 	replace Function is goHome(){ onHome(); }
+
+	## Handles a gameplay screen key event; returns `true` if consumed.
+	replace Function of Boolean is handleKey(Boolean is isEsc){
+		if { isEsc } then {
+			goHome();
+			return true;
+		}
+		false;
+	}
 }

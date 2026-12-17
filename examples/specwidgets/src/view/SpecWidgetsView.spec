@@ -7,9 +7,7 @@ Class of SuitView is SpecWidgetsView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', SignalBag],
-		['base', 'fabric', ThemePreset],
-		['base', 'suit', [ISuitDialog, SuitApp, Theme]],
+		['base', 'suit', ISuitDialog],
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, Node, ZStack]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, MenuContext, ScrollView, SuitView]],
 		['base', 'wardrobe', 'file', FileDialog],
@@ -19,21 +17,14 @@ Class of SuitView is SpecWidgetsView{
 	];
 
 	ISpecWidgetsCoordinator is coord;
-	SuitApp is attachedApp: ();
-	local SignalBag is bag: ();
+	local MenuBar is topMenuBar: ();
 
 	replace Function is init(ISpecWidgetsCoordinator is coord){
 		:coord: coord;
 	}
 
-	replace Function is onAttach(SuitApp is app){
-		attachedApp: app;
-		bag:track(slot: 'title', emitter: coord:windowTitle(), collector: coord:windowTitle():collect(onEmit: attachedApp:setTitle));
-	}
-
-	replace Function is onDestroy(){
-		bag:clear();
-	}
+	## Returns the [MenuBar] built by [onCreate].
+	Function of MenuBar is getMenuBar(){ topMenuBar }
 
 	replace Function of Array of ISuitDialog is dialogs(){
 		return Array([
@@ -53,13 +44,9 @@ Class of SuitView is SpecWidgetsView{
 
 	replace Function of Node is onCreate(){
 		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
+		topMenuBar: topBar;
 		local MenuContext is ctxMenu: ();
 		ctxMenu:registerShared();
-		attachedApp:setTheme(theme: Theme:forPreset(preset: ThemePreset:DARK));
-		attachedApp:setMenuBar(menuBar: topBar);
-		attachedApp:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _s){
-			coord:pollRunState();
-		};
 
 		local WidgetCanvasScrap is canvasScrap: (coord: coord:canvas());
 		local ScrollView is canvasScroll: (

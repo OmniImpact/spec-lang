@@ -8,13 +8,12 @@ Class of Frame is OptionsFrame{
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
 		['theojack', 'coordinator', 'interfaces', IOptionsCoordinator],
-		['theojack', 'model', [Card, CardStyle, Rank, Suit]],
 		['theojack', 'util', HomeStrings],
 		['theojack', 'view', CardView]
 	];
 
 	IOptionsCoordinator is coord;
-	CardView is previewCard: (card: Card(rank: Rank:ACE, suit: Suit:HEARTS));
+	CardView is previewCard: ();
 	FocusTarget is styleFocus: (initial: true);
 	FocusTarget is amountFocus: ();
 	FocusTarget is roundsFocus: ();
@@ -26,29 +25,15 @@ Class of Frame is OptionsFrame{
 	## @param coord: Options coordinator contract.
 	replace Function is init(IOptionsCoordinator is coord){
 		:coord: coord;
-		previewCard: CardView(
-			card: Card(rank: Rank:ACE, suit: Suit:HEARTS),
-			style: coord:selectedStyle():current()
-		);
-		coord:selectedStyle():collect(onEmit: syncPreviewCard);
+		previewCard: CardView(display: coord:previewCard());
 	}
 
-	## Updates [previewCard] style when [coord:selectedStyle] changes.
-	local Function is syncPreviewCard(){
-		previewCard:setStyle(next: coord:selectedStyle():current());
-		invalidate();
-	}
-
-	## Handles `Esc` key presses to cancel and return home.
+	## Routes key events to [coord].
 	##
 	## @param event: Incoming key event.
 	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:isEsc() } then {
-			coord:cancel();
-			return true;
-		}
-		return false;
+		coord:handleKey(isEsc: event:isEsc());
 	}
 
 	## Builds the card style dropdown row.
@@ -61,13 +46,8 @@ Class of Frame is OptionsFrame{
 			children: Array([
 				TextLine(value: HomeStrings:OPTION_CARD_STYLE, bold: true, width: 16),
 				Dropdown(
-					options: [
-						CardStyle:WIREFRAME:value(),
-						CardStyle:BLACK:value(),
-						CardStyle:WHITE:value(),
-						CardStyle:METALLIC:value()
-					],
-					selected: coord:selectedStyle():current():value(),
+					options: coord:styleOptions(),
+					selected: coord:selectedStyleName(),
 					width: 15,
 					focusTarget: styleFocus,
 					onSelect: coord:selectStyleByName
@@ -94,7 +74,7 @@ Class of Frame is OptionsFrame{
 						children: Array([
 							TextLine(value: '$', bold: true),
 							TextInput(
-								value: coord:selectedAmount():current() as String,
+								value: coord:selectedAmountText(),
 								placeholder: '500',
 								width: 12,
 								focusTarget: amountFocus,
@@ -117,8 +97,8 @@ Class of Frame is OptionsFrame{
 			children: Array([
 				TextLine(value: HomeStrings:OPTION_NUM_ROUNDS, bold: true, width: 16),
 				Dropdown(
-					options: ['5', '10', '20', '50'],
-					selected: coord:selectedRounds():current() as String,
+					options: coord:roundOptions(),
+					selected: coord:selectedRoundsText(),
 					width: 15,
 					focusTarget: roundsFocus,
 					onSelect: coord:selectRoundsText

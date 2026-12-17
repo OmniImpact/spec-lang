@@ -6,6 +6,7 @@ Interface is ICleoDbgCoordinator{
 	replace [String] is namespace: ['cleodbg', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array]
 	];
 
@@ -33,6 +34,26 @@ Interface is ICleoDbgCoordinator{
 	##
 	## @return: Array of program output lines.
 	Function of Array of String is outputLines();
+
+	## Returns a reactive [StringListEmitter] of formatted backtrace lines.
+	##
+	## @return: Backtrace line emitter.
+	Function of StringListEmitter is backtraceEmitter();
+
+	## Returns a reactive [StringListEmitter] of formatted local variable lines.
+	##
+	## @return: Locals line emitter.
+	Function of StringListEmitter is localEmitter();
+
+	## Returns a reactive [StringListEmitter] of captured program output lines.
+	##
+	## @return: Output line emitter.
+	Function of StringListEmitter is outputEmitter();
+
+	## Returns the debugger command to execute when interactive input reaches EOF.
+	##
+	## @return: Default EOF command string.
+	Function of String is eofCommand();
 
 	## Returns the text result produced by the most recent [runCommand] invocation.
 	##

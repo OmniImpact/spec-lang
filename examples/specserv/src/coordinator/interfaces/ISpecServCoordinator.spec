@@ -81,6 +81,9 @@ Interface is ISpecServCoordinator{
 	## Polls daemon logs and exit status; returns `true` when new output arrived.
 	Function of Boolean is pollLogs();
 
+	## Handles a dashboard key shortcut, returning `true` when consumed.
+	Function of Boolean is handleKey(Boolean is ctrl, String is key);
+
 	## Quits the TUI (stopping managed servers if not externally attached).
 	Function is quit();
 }

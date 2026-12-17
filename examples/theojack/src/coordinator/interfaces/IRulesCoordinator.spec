@@ -5,19 +5,13 @@
 Interface is IRulesCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
-	merge [[String]] is using: [
-		['theojack', 'model', [CardStyle, RuleItem]]
-	];
-
-	## Returns the active [CardStyle] for rendering example cards.
+	## Returns the formatted rules text for display.
 	##
-	## @return: Active [CardStyle].
-	Function of CardStyle is cardStyle();
+	## @return: Rules display text.
+	Function of String is rulesText();
 
-	## Returns the ordered list of [RuleItem] sections to display.
-	##
-	## @return: List of [RuleItem]s.
-	Function of [RuleItem] is items();
+	## Handles a rules screen key event; returns `true` if consumed.
+	Function of Boolean is handleKey(String is key, Boolean is isEsc, Boolean is isChar);
 
 	## Closes the Rules screen and returns to the home screen.
 	Function is done();

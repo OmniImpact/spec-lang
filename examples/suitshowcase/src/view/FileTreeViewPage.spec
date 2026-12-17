@@ -6,24 +6,18 @@ Class of SuitView is FileTreeViewPage{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', FileTreeView],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', IFileTreeCoordinator]
 	];
 
-	held Function of Node is build(IShowcaseCoordinator is vm){
-		local TextEmitter is statusEm: (initial: 'Select a pinned location or double-click a file.');
+	held Function of Node is build(IFileTreeCoordinator is coord){
 		local FileTreeView is ftv: (
 			rootDir: 'spec/lib/base/wardrobe',
 			minWidthPt: 360.0,
 			heightPt: 260.0,
-			onSelectFile: local Function(String is path, Boolean is isDir){
-				statusEm:emit(value: Conditional:if({ isDir }, { 'Dir: ' }, { 'File: ' }) . path);
-			},
-			onOpenFile: local Function(String is path){
-				statusEm:emit(value: "Opened file: {{path}}");
-			}
+			onSelectFile: coord:onSelectFile,
+			onOpenFile: coord:onOpenFile
 		);
 
 		ScrollView(
@@ -42,35 +36,35 @@ Class of SuitView is FileTreeViewPage{
 							children: Array([
 								Button(label: 'base:wardrobe', onClick: {
 									ftv:setRootDir(dirPath: 'spec/lib/base/wardrobe');
-									statusEm:emit(value: 'Root: spec/lib/base/wardrobe');
+									coord:onRootChanged(dirPath: 'spec/lib/base/wardrobe');
 								}),
 								Button(label: 'base:suit', onClick: {
 									ftv:setRootDir(dirPath: 'spec/lib/base/suit');
-									statusEm:emit(value: 'Root: spec/lib/base/suit');
+									coord:onRootChanged(dirPath: 'spec/lib/base/suit');
 								}),
 								Button(label: 'suitshowcase', onClick: {
 									ftv:setRootDir(dirPath: 'examples/suitshowcase');
-									statusEm:emit(value: 'Root: examples/suitshowcase');
+									coord:onRootChanged(dirPath: 'examples/suitshowcase');
 								}),
 								Button(label: 'Mark Dirty', onClick: {
-									ftv:setDirtyPaths(paths: Array(['spec/lib/base/wardrobe/TreeView.spec', 'spec/lib/base/wardrobe/FileTreeView.spec']));
-									statusEm:emit(value: 'Marked TreeView.spec & FileTreeView.spec dirty');
+									ftv:setDirtyPaths(paths: coord:sampleDirtyPaths());
+									coord:onMarkedDirty();
 								}),
 								Button(label: 'Refresh', onClick: {
 									ftv:refreshOpenNodes();
-									statusEm:emit(value: 'Refreshed open nodes');
+									coord:onRefreshed();
 								}),
 								Row(gapPt: 6.0, children: Array([
 									Switch(checked: false, onChange: local Function(Boolean is next){
 										ftv:setShowHidden(next: next);
-										vm:requestRedraw();
+										coord:onShowHiddenChanged();
 									}),
 									Label(text: 'Show Hidden')
 								]))
 							])
 						),
 						ftv,
-						Label(text: statusEm, muted: true)
+						Label(text: coord:statusText(), muted: true)
 					])
 				)
 			)

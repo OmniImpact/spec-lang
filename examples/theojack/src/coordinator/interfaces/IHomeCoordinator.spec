@@ -7,33 +7,26 @@ Interface is IHomeCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter]],
-		['theojack', 'model', [Card, CardStyle]]
+		['theojack', 'coordinator', 'interfaces', CardDisplay]
 	];
 
-	## Returns the current hero [Card] displayed on the home screen.
+	## Returns the reactive hero [CardDisplay] emitter for the home screen.
 	##
-	## @return: Active [Card].
-	Function of Card is heroCard();
-
-	## Returns the reactive [CardStyle] emitter.
-	##
-	## @return: Style emitter.
-	Function of EnumEmitter of CardStyle is cardStyle();
+	## @return: Hero card display emitter.
+	Function of EnumEmitter of CardDisplay is heroCard();
 
 	## Returns the reactive About-dialog visibility emitter.
 	##
 	## @return: Boolean visibility emitter.
 	Function of BoolEmitter is aboutOpen();
 
-	## Registers [handler] to be invoked when the hero card rotates.
-	##
-	## @param handler: Callback receiving the new [Card].
-	Function is bindOnCardChanged(Function(Card) is handler);
-
 	## Advances the hero-card rotation timer; returns `true` when the card changed.
 	##
 	## @return: `true` if a redraw is needed.
 	Function of Boolean is onTick();
+
+	## Handles a home screen key event; returns `true` if consumed.
+	Function of Boolean is handleKey(String is key, Boolean is isEsc, Boolean is isChar);
 
 	## Navigates to the Blackjack gameplay screen.
 	Function is play();

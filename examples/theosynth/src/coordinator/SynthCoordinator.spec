@@ -9,7 +9,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', 'thread', ThreadScope],
-		['theosynth', 'coordinator', 'interfaces', [IAudioOutputPort, ISynthCoordinator]],
+		['theosynth', 'coordinator', 'interfaces', [IAudioOutputPort, ISynthCoordinator, PianoKeyDisplay]],
 		['theosynth', 'coordinator', NoOpAudioOutput],
 		['theosynth', 'model', [PianoKey, SynthEngine, Waveform]],
 		['theosynth', 'util', SynthStrings]
@@ -23,6 +23,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 
 	Waveform is selectedWaveform: Waveform:SINE;
 	Int is lastPlayedIdx: -1;
+	Int is mousePressedIdx: -1;
 	Boolean is playMode: true;
 	Boolean is seenKittyRelease: false;
 	Boolean is audioEnabled: true;
@@ -99,7 +100,25 @@ Class of ISynthCoordinator is SynthCoordinator{
 		buildOctave(row: 2, baseMidi: 48, octStr: '3', chars: ['z', 'x', 'c', 'v', 'b', 'n', 'm']);
 	}
 
-	replace Function of Array of PianoKey is keys(){ keyList }
+	Function of Array of PianoKey is keys(){ keyList }
+
+	replace Function of [String] is octaveLabels(){ ['Oct 5', 'Oct 4', 'Oct 3'] }
+
+	replace Function of [PianoKeyDisplay] is keyDisplays(){
+		local [PianoKeyDisplay] is out: [];
+		local Int is idx: 0;
+		keyList:each(action: local Function(PianoKey is pk){
+			out:push(item: PianoKeyDisplay(
+				row: pk:octaveRow,
+				col: pk:semitoneCol,
+				noteName: pk:noteName,
+				keyChar: pk:keyChar,
+				active: isKeyActive(idx: idx)
+			));
+			idx++;
+		});
+		out;
+	}
 
 	replace Function of Boolean is isKeyActive(Int is idx){
 		if { idx < 0 || idx >= activeTicks:length() } then { return false; }
@@ -271,5 +290,47 @@ Class of ISynthCoordinator is SynthCoordinator{
 			return true;
 		}
 		return false;
+	}
+
+	local Function is releaseMouseKey(){
+		if { mousePressedIdx >= 0 } then {
+			releaseKeyIndex(idx: mousePressedIdx);
+			mousePressedIdx: -1;
+		}
+	}
+
+	replace Function of Boolean is handleBoardMouse(Boolean is isRelease, Boolean is isMove, Boolean is isLeftPress, Int is button, Int is idx, Boolean is inside){
+		if { isRelease } then {
+			if { mousePressedIdx >= 0 && button == 0 } then {
+				releaseMouseKey();
+				return true;
+			}
+			return false;
+		}
+		if { isMove } then {
+			if { mousePressedIdx < 0 } then { return false; }
+			if { button != 0 } then {
+				releaseMouseKey();
+				return true;
+			}
+			if { idx != mousePressedIdx } then {
+				releaseMouseKey();
+				if { idx >= 0 } then {
+					mousePressedIdx: idx;
+					triggerKeyIndex(idx: idx, autoRelease: false, holdUntilRelease: true);
+				}
+			}
+			return true;
+		}
+		if { !isLeftPress || !inside } then { return false; }
+		setPlayMode(enabled: true);
+		if { idx >= 0 } then {
+			if { mousePressedIdx >= 0 && mousePressedIdx != idx } then {
+				releaseMouseKey();
+			}
+			mousePressedIdx: idx;
+			triggerKeyIndex(idx: idx, autoRelease: false, holdUntilRelease: true);
+		}
+		true;
 	}
 }

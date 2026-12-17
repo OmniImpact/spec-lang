@@ -7,13 +7,13 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'media', [MediaImage, MediaRegistry, MediaStream]],
 		['base', 'wardrobe', TreeNode],
 		['specmedia', 'model', MediaKind],
-		['specmedia', 'coordinator', MediaPlayerController],
-		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry]]
+		['specmedia', 'coordinator', [ActiveMediaPlayerProxy, MediaPlayerController]],
+		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry, NoOpMediaPlayer]]
 	];
 
 	Function() is onRequestExit: local Function(){};
@@ -21,6 +21,12 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	local BoolEmitter is openDlgEm: (initial: false);
 	local IntEmitter is tabsRevEm: (initial: 0);
 	local IntEmitter is activeTabEm: (initial: 0);
+	local BoolEmitter is codecsVisibleEm: (initial: true);
+	local BoolEmitter is imageVisibleEm: (initial: false);
+	local BoolEmitter is videoVisibleEm: (initial: false);
+	local BoolEmitter is audioVisibleEm: (initial: false);
+	local EnumEmitter of MediaImage is activeImageEm: (initial: MediaImage());
+	local ActiveMediaPlayerProxy is playerProxy: ();
 	local Array of MediaTabEntry is tabs: Array();
 
 	## Initializes the coordinator with an optional [onRequestExit] callback.
@@ -34,9 +40,49 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 
 	replace Function of BoolEmitter is fileOpenEm(){ return openDlgEm; }
 	replace Function of IntEmitter is tabsRevision(){ return tabsRevEm; }
-	replace Function of Array of MediaTabEntry is mediaTabs(){ return tabs; }
+	Function of Array of MediaTabEntry is mediaTabs(){ return tabs; }
+	replace Function of Array of String is tabTitles(){
+		local Array of String is titles: Array(['Codecs']);
+		each tabs { (MediaTabEntry is entry)
+			titles:add(item: entry:title);
+		}
+		titles;
+	}
 	replace Function of IntEmitter is activeTabIndex(){ return activeTabEm; }
-	replace Function is selectTab(Int is index){ activeTabEm:emit(value: index); }
+	replace Function of BoolEmitter is codecsVisible(){ return codecsVisibleEm; }
+	replace Function of BoolEmitter is imageVisible(){ return imageVisibleEm; }
+	replace Function of BoolEmitter is videoVisible(){ return videoVisibleEm; }
+	replace Function of BoolEmitter is audioVisible(){ return audioVisibleEm; }
+	replace Function of EnumEmitter of MediaImage is activeImage(){ return activeImageEm; }
+	replace Function of IMediaPlayer is activePlayer(){ return playerProxy; }
+
+	local Function is syncActiveTab(){
+		local Int is idx: activeTabEm:current();
+		if { idx <= 0 || idx > tabs:length() } then {
+			codecsVisibleEm:emit(value: true);
+			imageVisibleEm:emit(value: false);
+			videoVisibleEm:emit(value: false);
+			audioVisibleEm:emit(value: false);
+			playerProxy:setDelegate(next: NoOpMediaPlayer());
+			return;
+		}
+		local MediaTabEntry is entry: tabs:get(index: idx - 1);
+		codecsVisibleEm:emit(value: false);
+		imageVisibleEm:emit(value: entry:kind == MediaKind:IMAGE);
+		videoVisibleEm:emit(value: entry:kind == MediaKind:VIDEO);
+		audioVisibleEm:emit(value: entry:kind == MediaKind:AUDIO);
+		if { entry:kind == MediaKind:IMAGE } then {
+			activeImageEm:emit(value: entry:image);
+			playerProxy:setDelegate(next: NoOpMediaPlayer());
+		} else {
+			playerProxy:setDelegate(next: entry:player);
+		}
+	}
+
+	replace Function is selectTab(Int is index){
+		activeTabEm:emit(value: index);
+		syncActiveTab();
+	}
 
 	replace Function of Array of MenuEntry is topMenuBarMenus(){
 		local Array of MenuEntry is fileItems: Array([
@@ -67,7 +113,10 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 			if { e:image:valid } then { e:image:dispose(); }
 		}
 		tabs:clear();
+		playerProxy:setDelegate(next: NoOpMediaPlayer());
+		activeImageEm:emit(value: MediaImage());
 		activeTabEm:emit(value: 0);
+		syncActiveTab();
 		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 
@@ -130,6 +179,7 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 			tabs:add(item: entry);
 		}
 		activeTabEm:emit(value: 1);
+		syncActiveTab();
 		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 

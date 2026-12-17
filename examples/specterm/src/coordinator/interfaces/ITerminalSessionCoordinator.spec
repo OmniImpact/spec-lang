@@ -36,6 +36,9 @@ Interface of ITerminalSession is ITerminalSessionCoordinator{
 	## Drains queued PTY output chunks into the buffer on the UI thread; returns `true` if updated.
 	Function of Boolean is poll();
 
+	## Returns `true` when the scroll view should snap to bottom for [atBottom] and [scrollLocked].
+	Function of Boolean is shouldSnapToBottom(Boolean is atBottom, Boolean is scrollLocked);
+
 	## Stops the reader thread and closes the PTY.
 	Function is shutdown();
 }

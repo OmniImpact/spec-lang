@@ -6,12 +6,8 @@ Class is CleoForecastView{
 	replace [String] is namespace: ['cleoweather', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'core', SpecError],
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
-		['base', 'struct', Array],
-		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
-		['cleoweather', 'model', ForecastRow],
 		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
@@ -62,29 +58,19 @@ Class is CleoForecastView{
 			fgColor: ansi(code: CleoWeatherConstants:COLOR_BODY_FG)
 		);
 
-		ThreadScope:open(
-			body: local Function(ThreadScope is scope){
-				ui:start(scope: scope);
-				coord:fetchAndApply(scope: scope);
+		fcSec:bindLines(items: coord:forecastLineEmitter(), color: ansi(code: CleoWeatherConstants:COLOR_BODY_FG));
+
+		coord:runForecastSession(
+			onStart: ui:start,
+			onResolved: local Function(){
 				reqSlot:resolve(
 					badge: coord:statusBadge(),
 					text: url,
 					color: ansi(code: coord:statusColorCode()),
 					rightText: coord:statusRightText()
 				);
-				local Array of ForecastRow is rows: coord:forecastRows();
-				times rows:length() { (Int is i)
-					local ForecastRow is r: rows:get(index: i);
-					fcSec:addLine(
-						text: r:text,
-						color: ansi(code: r:colorCode),
-						rightText: r:rightText,
-						bold: r:bold
-					);
-				}
 				ui:finish();
-			},
-			onError: local Function of Boolean(SpecError is err){ false }
+			}
 		);
 	}
 }

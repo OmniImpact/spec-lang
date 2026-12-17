@@ -6,6 +6,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', SpecError],
+		['base', 'signal', SignalBag],
 		['base', 'sys', [as File(), as Mem(), as Time(), as Uri()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['base', 'struct', Array],
@@ -920,7 +921,8 @@ Class of SpecUnitTest is TestSpecDraw{
 	Function is testPaletteEditorPopoverCloseAndRemoveButtons(){
 		local FakeDrawStore is store: ();
 		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
-		local PaletteEditorPopover is pop: PaletteView():build(coord: coord:palette()) as PaletteEditorPopover;
+		local SignalBag is bag: ();
+		local PaletteEditorPopover is pop: PaletteView():build(coord: coord:palette(), bag: bag) as PaletteEditorPopover;
 		local SuitCanvas is canvas: (width: 800, height: 600);
 		local DrawContext is ctx: (canvas: canvas);
 		local Size is sz: pop:measure(c: Constraints(minW: 0, maxW: 240, minH: 0, maxH: 400));
@@ -950,12 +952,13 @@ Class of SpecUnitTest is TestSpecDraw{
 		pop:paintOverlay(ctx: ctx);
 		Assert:isTrue(coord:palette():isPaletteEditorOpen():current());
 		local Int is beforeLen: coord:palette():activeColors():length();
-		local Rect is rmBounds: pop:swatchTable:bodyNode:cellWidgets:get(index: 0):get(index: 2):bounds;
+		local Rect is rmBounds: pop:removeBtn:bounds;
 		local Int is rx: rmBounds:x + rmBounds:width / 2;
 		local Int is ry: rmBounds:y + rmBounds:height / 2;
 		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: true, x: rx, y: ry)));
 		Assert:isTrue(pop:onOverlayEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: rx, y: ry)));
 		Assert:areEqualInt(beforeLen - 1, coord:palette():activeColors():length());
+		bag:clear();
 	}
 
 	local Function of String is writeTestBmp2x1(){

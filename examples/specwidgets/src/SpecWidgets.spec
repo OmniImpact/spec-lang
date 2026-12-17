@@ -8,8 +8,10 @@ Class is SpecWidgets{
 	merge [[String]] is using: [
 		['base', 'sys', Bundle],
 		['base', 'cli', Cli],
+		['base', 'fabric', ThemePreset],
+		['base', 'signal', SignalBag],
 		['base', 'struct', [Array, Map]],
-		['base', 'suit', SuitApp],
+		['base', 'suit', [SuitApp, Theme]],
 		['specwidgets', 'util', [FileStoreAdapter, RunnerHostAdapter, SpecWidgetsConsts, SpecWidgetsStrings]],
 		['specwidgets', 'coordinator', SpecWidgetsCoordinator],
 		['specwidgets', 'view', SpecWidgetsView]
@@ -39,8 +41,17 @@ Class is SpecWidgets{
 		if { initialFile:length() > 0 } then {
 			coord:openPath(path: initialFile);
 		}
-		app:setRootView(view: SpecWidgetsView(coord: coord));
+		local SignalBag is appBag: ();
+		appBag:track(slot: 'title', emitter: coord:windowTitle(), collector: coord:windowTitle():collect(onEmit: app:setTitle));
+		app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _s){
+			coord:pollRunState();
+		};
+		local SpecWidgetsView is view: (coord: coord);
+		app:setTheme(theme: Theme:forPreset(preset: ThemePreset:DARK));
+		app:setRootView(view: view);
+		app:setMenuBar(menuBar: view:getMenuBar());
 		app:run();
+		appBag:clear();
 		runner:stopRun();
 	}
 }

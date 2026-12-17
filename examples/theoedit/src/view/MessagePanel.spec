@@ -18,6 +18,7 @@ Class of Frame is MessagePanel{
 	Function() is onSave: {};
 	Function() is onDiscard: {};
 	Function() is onCancel: {};
+	Function of Boolean(Boolean) is onKeyIntent: local Function of Boolean(Boolean is isEsc){ false };
 
 	## Initializes the message panel with reactive [visible] and action callbacks.
 	replace Function is init(
@@ -28,6 +29,7 @@ Class of Frame is MessagePanel{
 		Function() is onSave: {},
 		Function() is onDiscard: {},
 		Function() is onCancel: {},
+		Function of Boolean(Boolean) is onKeyIntent: local Function of Boolean(Boolean is isEsc){ false },
 		Boolean | BoolEmitter is visible: true
 	){
 		:messageText: messageText;
@@ -37,18 +39,15 @@ Class of Frame is MessagePanel{
 		:onSave: onSave;
 		:onDiscard: onDiscard;
 		:onCancel: onCancel;
+		:onKeyIntent: onKeyIntent;
 		:visible: TheoBind:bool(owner: :, prop: visible, slot: 'visible', onUpdate: local Function(Boolean is next){
 			setVisible(next: next);
 		});
 	}
 
-	## Cancels the active prompt when `Esc` is pressed on any prompt button.
+	## Routes key events to [onKeyIntent].
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { (saveFocus:focused || discardFocus:focused || cancelFocus:focused) && event:isEsc() } then {
-			onCancel();
-			return true;
-		}
-		false;
+		onKeyIntent(event:isEsc());
 	}
 
 	## Builds the message/prompt banner panel.

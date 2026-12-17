@@ -12,7 +12,7 @@ Class of IRunnerHost is RunnerHostAdapter{
 		['base', 'scrap', MenuContext],
 		['base', 'stitch', [Button, Label, Panel, ScrollView]],
 		['specwidgets', 'model', WidgetDoc],
-		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
+		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings, WidgetRenderer]],
 		['specwidgets', 'coordinator', [RunnerControllerCoordinator, WidgetRunnerCoordinator]],
 		['specwidgets', 'view', [RunnerControllerScrap, WidgetPreviewScrap]],
 		['specwidgets', 'coordinator', 'interfaces', IRunnerHost]
@@ -85,7 +85,7 @@ Class of IRunnerHost is RunnerHostAdapter{
 		);
 
 		local Float is defaultScale: 96.0 / 72.0;
-		local Array of Float is pad: WidgetPreviewScrap:shadowMarginsPt(doc: doc);
+		local Array of Float is pad: WidgetRenderer:shadowMarginsPt(doc: doc);
 		local Float is totW: (doc:widthPt as Float) + pad:get(index: 0) + pad:get(index: 2);
 		local Float is totH: (doc:heightPt as Float) + pad:get(index: 1) + pad:get(index: 3);
 		local Int is winW: (totW * defaultScale + 0.5) as Int;

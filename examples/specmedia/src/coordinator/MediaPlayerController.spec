@@ -228,6 +228,12 @@ Class of IMediaPlayer is MediaPlayerController{
 		updateTimeUi(posMs: nextPosMs);
 	}
 
+	replace Function of Boolean is stepFrame(){
+		if { !isPlaying() } then { return false; }
+		tick();
+		return isPlaying();
+	}
+
 	replace Function is close(){
 		stateLock:lock();
 		Defer:push(action: local Function(){ stateLock:unlock(); });

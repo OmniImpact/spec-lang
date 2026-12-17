@@ -8,15 +8,37 @@ Class of Node is MediaImageScrap{
 	merge [[String]] is using: [
 		['base', 'fabric', DrawContext],
 		['base', 'media', MediaImage],
+		['base', 'signal', [EnumEmitter, SignalBag]],
 		['base', 'suit', 'layout', [Constraints, Node, Size]],
 		['specmedia', 'view', MediaFitBlit]
 	];
 
 	MediaImage is image: ();
+	local SignalBag is bag: ();
 
 	## Initializes an image viewport bound to [image].
-	replace Function is init(MediaImage is image){
-		:image: image;
+	replace Function is init(MediaImage | EnumEmitter of MediaImage is image: MediaImage()){
+		local MediaImageScrap is selfRef: :;
+		match image when [
+			MediaImage: local Function(MediaImage is img){
+				:image: img;
+			},
+			EnumEmitter: local Function(EnumEmitter of MediaImage is em){
+				:image: em:current();
+				bag:track(slot: 'image', emitter: em, collector: em:collect(onEmit: {
+					selfRef:setImage(next: em:current());
+				}));
+			}
+		];
+	}
+
+	Function is setImage(MediaImage is next){
+		image: next;
+		invalidate();
+	}
+
+	replace Function is onDispose(){
+		bag:clear();
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
@@ -26,8 +48,6 @@ Class of Node is MediaImageScrap{
 	}
 
 	replace Function is onPaint(DrawContext is ctx){
-		if { image:valid } then {
-			MediaFitBlit:drawFit(ctx: ctx, src: image:canvas, bounds: bounds);
-		}
+		MediaFitBlit:drawFit(ctx: ctx, src: image:canvas, bounds: bounds);
 	}
 }

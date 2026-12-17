@@ -113,6 +113,11 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			historyProvider: local Function of UndoHistory(){ activeUndoHistory }
 		);
 		settingsVm:bindUndoLimitHandler(onUndoLimitChange: applyUndoLimit);
+		conflictVm:bindBannerActions(
+			onReload: requestReloadConfirm,
+			onOverwrite: requestOverwriteConfirm,
+			onOpenNew: openConflictAsNewTab
+		);
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
 		wrapEnabled: BoolEmitter(initial: settingsVm:model:defaultWrap);
 		horizontalScroll: BoolEmitter(initial: !settingsVm:model:defaultWrap);

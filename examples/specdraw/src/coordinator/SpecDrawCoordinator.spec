@@ -25,13 +25,14 @@ is SpecDrawCoordinator{
 		['specdraw', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IDocHost, IDrawFileStore, IFileDialogCoordinator, ILayersCoordinator,
 			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISettingsStore, ISpecDrawCoordinator,
-			IToolboxCoordinator, IWelcomeCoordinator
+			ISpecDrawHost, IToolboxCoordinator, IWelcomeCoordinator, NoOpSpecDrawHost
 		]]
 	];
 
 	local IDrawFileStore is fileStore;
 	local IRecentStore is recentStore;
 	local ISettingsStore is settingsStore;
+	local ISpecDrawHost is appHost: NoOpSpecDrawHost() as ISpecDrawHost;
 	local AboutCoordinator is aboutDlg: ();
 	local FileDialogCoordinator is fileDlg: ();
 	local PaletteCoordinator is paletteCoord;
@@ -49,6 +50,7 @@ is SpecDrawCoordinator{
 
 	local BoolEmitter is welcomeOpenEm: (initial: true);
 	local BoolEmitter is recentEmptyEm: (initial: true);
+	local StringListEmitter is recentFilesEm: ();
 	local [BoolEmitter] is recentSlotVisEms: [];
 	local [TextEmitter] is recentSlotLabelEms: [];
 
@@ -94,6 +96,10 @@ is SpecDrawCoordinator{
 		propsCoord: PropertiesCoordinator(host: :);
 		layersCoord: LayersCoordinator(host: :, onDeleteSelected: deleteSelected);
 		paletteCoord: PaletteCoordinator(settingsStore: settingsStore, onPickColor: propsCoord:pickPaletteColor);
+		paletteCoord:bindDragCallbacks(
+			onDragStart: local Function(String is payload){ appHost:setDropCursor(payload: payload); },
+			onDragEnd: local Function(String is _payload){ appHost:clearDropCursor(); }
+		);
 		canvasCoord: CanvasInteractionCoordinator(host: :, propsCoord: propsCoord);
 		canvasCoord:onUndo: undo;
 		canvasCoord:onRedo: redo;
@@ -310,6 +316,26 @@ is SpecDrawCoordinator{
 			return docs:get(index: activeIdx);
 		}
 		return DrawDoc();
+	}
+
+	replace Function of Int is docWidth(){
+		if { hasActiveDoc() } then { return currentDoc():width; }
+		return SpecDrawConsts:DEFAULT_DOC_WIDTH;
+	}
+
+	replace Function of Int is docHeight(){
+		if { hasActiveDoc() } then { return currentDoc():height; }
+		return SpecDrawConsts:DEFAULT_DOC_HEIGHT;
+	}
+
+	replace Function of Int is docBackgroundColor(){
+		if { hasActiveDoc() } then { return currentDoc():backgroundColor; }
+		return SpecDrawConsts:COLOR_CANVAS_BG;
+	}
+
+	## Binds the window-level [ISpecDrawHost] adapter from the composition root.
+	Function is bindHost(ISpecDrawHost is host){
+		appHost: host;
 	}
 
 	replace Function is lockDoc(){
@@ -544,6 +570,7 @@ is SpecDrawCoordinator{
 	## IWelcomeCoordinator emitters.
 	replace Function of BoolEmitter is isOpen(){ return welcomeOpenEm; }
 	replace Function of BoolEmitter is isRecentEmpty(){ return recentEmptyEm; }
+	replace Function of StringListEmitter is recentFiles(){ return recentFilesEm; }
 
 	replace Function of BoolEmitter is recentSlotVisible(Int is index){
 		if { index >= 0 && index < recentSlotVisEms:length() } then {
@@ -798,6 +825,9 @@ is SpecDrawCoordinator{
 
 	local Function is syncRecentEmitters(){
 		recentEmptyEm:emit(value: recentList:length() == 0);
+		local [String] is paths: [];
+		recentList:each(action: local Function(String is p){ paths:push(item: p); });
+		recentFilesEm:emit(value: paths);
 		times recentSlotVisEms:length() { (Int is i)
 			local Boolean is has: i < recentList:length();
 			recentSlotVisEms:get(index: i, default: BoolEmitter()):emit(value: has);

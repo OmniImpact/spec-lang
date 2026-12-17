@@ -346,6 +346,14 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 		return anyNew;
 	}
 
+	replace Function of Boolean is handleKey(Boolean is ctrl, String is key){
+		if { ctrl && (key == 'q' || key == 'Q') } then {
+			quit();
+			return true;
+		}
+		return false;
+	}
+
 	replace Function is quit(){
 		if { !attachedExternal } then {
 			stopServers();

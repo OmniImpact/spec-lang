@@ -12,12 +12,7 @@ Class of SuitView is ConflictBannerView{
 	];
 
 	## Builds the reactive conflict warning banner composed with [Bar], [Badge], [Label], and action [Button]s.
-	held Function of Node is build(
-		IConflictCoordinator is coord,
-		Function is onReload: local Function(){},
-		Function is onOverwrite: local Function(){},
-		Function is onOpenNew: local Function(){}
-	){
+	held Function of Node is build(IConflictCoordinator is coord){
 		Bar(
 			visible: coord:getBannerOpen(),
 			drawTopBorder: false,
@@ -28,9 +23,9 @@ Class of SuitView is ConflictBannerView{
 				Label(text: coord:getBannerMessage())
 			]),
 			rightWidgets: Array([
-				Button(label: SpecEditStrings:CONFLICT_BTN_RELOAD, compact: true, onClick: onReload),
-				Button(label: SpecEditStrings:CONFLICT_BTN_OVERWRITE, compact: true, onClick: onOverwrite),
-				Button(label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW, compact: true, onClick: onOpenNew)
+				Button(label: SpecEditStrings:CONFLICT_BTN_RELOAD, compact: true, onClick: coord:requestReload),
+				Button(label: SpecEditStrings:CONFLICT_BTN_OVERWRITE, compact: true, onClick: coord:requestOverwrite),
+				Button(label: SpecEditStrings:CONFLICT_BTN_OPEN_NEW, compact: true, onClick: coord:openAsNewTab)
 			])
 		)
 	}

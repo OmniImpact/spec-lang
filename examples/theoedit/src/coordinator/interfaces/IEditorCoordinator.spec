@@ -40,6 +40,12 @@ Interface is IEditorCoordinator{
 	## @return: Focus [EnumEmitter].
 	Function of EnumEmitter of EditorFocus is focus();
 
+	## Returns a reactive active-focus [BoolEmitter] for [target].
+	##
+	## @param target: Target [EditorFocus] control.
+	## @return: Active state [BoolEmitter].
+	Function of BoolEmitter is focusActive(EditorFocus is target);
+
 	## Returns the reactive message banner visibility emitter.
 	##
 	## @return: Message banner [BoolEmitter].
@@ -89,4 +95,25 @@ Interface is IEditorCoordinator{
 
 	## Toggles focus between the editor and bottom action bar, or cancels an active prompt.
 	Function is toggleMenuOrCancelPrompt();
+
+	## Routes a frame key event to editor shortcuts.
+	##
+	## @param key: Key character string.
+	## @param ctrl: `true` when Ctrl is held.
+	## @param alt: `true` when Alt is held.
+	## @param isEsc: `true` when Esc was pressed.
+	## @return: `true` if handled.
+	Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is alt, Boolean is isEsc);
+
+	## Routes a bottom action bar key event (`Up` returns focus to editor).
+	##
+	## @param isUp: `true` when Up arrow was pressed.
+	## @return: `true` if handled.
+	Function of Boolean is handleActionBarKey(Boolean is isUp);
+
+	## Routes a message panel key event (`Esc` cancels active prompt).
+	##
+	## @param isEsc: `true` when Esc was pressed.
+	## @return: `true` if handled.
+	Function of Boolean is handleMessageKey(Boolean is isEsc);
 }

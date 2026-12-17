@@ -7,10 +7,11 @@ Interface is ISpecMediaCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter]],
+		['base', 'media', MediaImage],
+		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
 		['base', 'scrap', MenuEntry],
 		['base', 'wardrobe', TreeNode],
-		['specmedia', 'coordinator', 'interfaces', MediaTabEntry]
+		['specmedia', 'coordinator', 'interfaces', IMediaPlayer]
 	];
 
 	## Returns the window title.
@@ -28,11 +29,29 @@ Interface is ISpecMediaCoordinator{
 	## Emits a revision counter whenever opened media tabs change.
 	Function of IntEmitter is tabsRevision();
 
-	## Returns the currently opened [MediaTabEntry] tabs.
-	Function of Array of MediaTabEntry is mediaTabs();
+	## Returns the ordered tab title labels (`Codecs` followed by opened tabs).
+	Function of Array of String is tabTitles();
 
 	## Emits the active tab index.
 	Function of IntEmitter is activeTabIndex();
+
+	## Emits whether the Codecs tab page is visible.
+	Function of BoolEmitter is codecsVisible();
+
+	## Emits whether the Image tab page is visible.
+	Function of BoolEmitter is imageVisible();
+
+	## Emits whether the Video tab page is visible.
+	Function of BoolEmitter is videoVisible();
+
+	## Emits whether the Audio tab page is visible.
+	Function of BoolEmitter is audioVisible();
+
+	## Emits the currently active [MediaImage] for the Image tab.
+	Function of EnumEmitter of MediaImage is activeImage();
+
+	## Returns the active [IMediaPlayer] proxy for Video and Audio tabs.
+	Function of IMediaPlayer is activePlayer();
 
 	## Selects tab at [index].
 	Function is selectTab(Int is index);

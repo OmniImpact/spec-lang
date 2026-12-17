@@ -119,6 +119,10 @@ Class of ITerminalSessionCoordinator is TerminalSessionCoordinator{
 		return changed;
 	}
 
+	replace Function of Boolean is shouldSnapToBottom(Boolean is atBottom, Boolean is scrollLocked){
+		return (!scrollLocked && atBottom) || buffer:inAltScreen;
+	}
+
 	## Sends keyboard input [text] to the PTY and snaps viewport to the live bottom.
 	replace Function is sendInput(String is text){
 		if { text:length() == 0 } then { return; }

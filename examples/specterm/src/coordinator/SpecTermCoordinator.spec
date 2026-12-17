@@ -9,6 +9,7 @@ Class of ISpecTermCoordinator is SpecTermCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
+		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'wardrobe', 'terminal', TerminalBuffer],
 		['specterm', 'model', [TermSettings, TermTabModel]],
 		['specterm', 'coordinator', TerminalSessionCoordinator],
@@ -33,6 +34,9 @@ Class of ISpecTermCoordinator is SpecTermCoordinator{
 	TextEmitter is insertModeLabelEmitter: (initial: TermStrings:STATUS_INSERT);
 	TextEmitter is statusSummaryEmitter: (initial: '');
 	BoolEmitter is darkThemeEmitter: (initial: true);
+	BoolEmitter is renameOpenEmitter: (initial: false);
+	TextEmitter is renameTextEmitter: (initial: '');
+	local Int is renameTargetIdx: -1;
 	FloatEmitter is uiScaleEmitter: (initial: TermSettings:DEFAULT_SCALE);
 	FloatEmitter is fontPtEmitter: (initial: TermSettings:DEFAULT_FONT_PT);
 	BoolEmitter is aboutOpenEmitter: (initial: false);
@@ -336,6 +340,112 @@ Class of ISpecTermCoordinator is SpecTermCoordinator{
 	replace Function is shutdownAll(){
 		times sessions:length() { (Int is i)
 			sessions:get(index: i):shutdown();
+		}
+	}
+
+	replace Function of BoolEmitter is renameOpen(){ renameOpenEmitter }
+	replace Function of TextEmitter is renameText(){ renameTextEmitter }
+
+	replace Function of Array of String is tabTitleArray(){
+		local Array of String is arr: Array();
+		each tabTitlesEmitter:current() { (String is title)
+			arr:add(item: title);
+		}
+		arr;
+	}
+
+	local Function of MenuEntry is makeScaleEntry(Int is pct, Float is scaleVal, Int is activePct){
+		MenuEntry(
+			label: "{{pct}}%",
+			kind: MenuEntryKind:RADIO,
+			checked: pct == activePct,
+			onSelect: { applyUiScale(scale: scaleVal); }
+		);
+	}
+
+	local Function of MenuEntry is makeFontEntry(Int is ptInt, Float is ptVal, Int is activePt){
+		MenuEntry(
+			label: "{{ptInt}}pt",
+			kind: MenuEntryKind:RADIO,
+			checked: ptInt == activePt,
+			onSelect: { applyFontPt(pt: ptVal); }
+		);
+	}
+
+	replace Function of Array of MenuEntry is menuBarMenus(){
+		local Boolean is isDark: isDarkTheme();
+		local Int is activePct: ((activeUiScale() * 100.0) + 0.5) as Int;
+		local Int is activePt: (activeFontPt() + 0.5) as Int;
+		local Array of MenuEntry is scaleItems: Array([
+			makeScaleEntry(pct: 75, scaleVal: 0.75, activePct: activePct),
+			makeScaleEntry(pct: 100, scaleVal: 1.0, activePct: activePct),
+			makeScaleEntry(pct: 125, scaleVal: 1.25, activePct: activePct),
+			makeScaleEntry(pct: 150, scaleVal: 1.5, activePct: activePct),
+			makeScaleEntry(pct: 175, scaleVal: 1.75, activePct: activePct),
+			makeScaleEntry(pct: 200, scaleVal: 2.0, activePct: activePct)
+		]);
+		local Array of MenuEntry is fontItems: Array([
+			MenuEntry(label: TermStrings:MENU_TEXT_LARGER, shortcut: 'Ctrl+=', onSelect: { adjustFontPt(delta: 1.0); }),
+			MenuEntry(label: TermStrings:MENU_TEXT_SMALLER, shortcut: 'Ctrl+-', onSelect: { adjustFontPt(delta: -1.0); }),
+			MenuEntry(label: TermStrings:MENU_TEXT_RESET, shortcut: 'Ctrl+0', onSelect: resetFontPt),
+			MenuEntry(kind: MenuEntryKind:SEPARATOR),
+			makeFontEntry(ptInt: 10, ptVal: 10.0, activePt: activePt),
+			makeFontEntry(ptInt: 12, ptVal: 12.0, activePt: activePt),
+			makeFontEntry(ptInt: 13, ptVal: 13.0, activePt: activePt),
+			makeFontEntry(ptInt: 14, ptVal: 14.0, activePt: activePt),
+			makeFontEntry(ptInt: 16, ptVal: 16.0, activePt: activePt),
+			makeFontEntry(ptInt: 18, ptVal: 18.0, activePt: activePt),
+			makeFontEntry(ptInt: 20, ptVal: 20.0, activePt: activePt),
+			makeFontEntry(ptInt: 24, ptVal: 24.0, activePt: activePt)
+		]);
+		Array([
+			MenuEntry(label: TermStrings:MENU_FILE, shortcut: 'Alt+F', children: Array([
+				MenuEntry(label: TermStrings:MENU_NEW_SHELL, onSelect: spawnNewShellTab),
+				MenuEntry(kind: MenuEntryKind:SEPARATOR),
+				MenuEntry(label: TermStrings:MENU_EXIT, onSelect: requestExit)
+			])),
+			MenuEntry(label: TermStrings:MENU_VIEW, shortcut: 'Alt+V', children: Array([
+				MenuEntry(label: TermStrings:MENU_THEME, children: Array([
+					MenuEntry(label: TermStrings:MENU_THEME_LIGHT, kind: MenuEntryKind:RADIO, checked: !isDark, onSelect: { applyThemePreset(preset: ThemePreset:LIGHT); }),
+					MenuEntry(label: TermStrings:MENU_THEME_DARK, kind: MenuEntryKind:RADIO, checked: isDark, onSelect: { applyThemePreset(preset: ThemePreset:DARK); })
+				])),
+				MenuEntry(label: TermStrings:MENU_SCALE, children: scaleItems),
+				MenuEntry(label: TermStrings:MENU_TEXT_SIZE, children: fontItems)
+			])),
+			MenuEntry(label: TermStrings:MENU_HELP, shortcut: 'Alt+H', children: Array([
+				MenuEntry(label: TermStrings:MENU_ABOUT, onSelect: openAbout)
+			]))
+		]);
+	}
+
+	replace Function is startRenameTab(Int is idx, String is currentTitle){
+		unfocusAllTabs();
+		renameTargetIdx: idx;
+		renameTextEmitter:emit(value: currentTitle);
+		renameOpenEmitter:emit(value: true);
+		requestRedraw();
+	}
+
+	replace Function is commitRename(String is nextTitle){
+		local String is trimmed: nextTitle:trim();
+		if { renameTargetIdx >= 0 && trimmed:length() > 0 } then {
+			renameTab(idx: renameTargetIdx, nextTitle: trimmed);
+		}
+		renameTargetIdx: -1;
+		renameOpenEmitter:emit(value: false);
+	}
+
+	replace Function is cancelRename(){
+		renameTargetIdx: -1;
+		renameOpenEmitter:emit(value: false);
+	}
+
+	replace Function is onRenameOpenChange(Boolean is isOpen){
+		renameOpenEmitter:emit(value: isOpen);
+		if { !isOpen } then {
+			renameTargetIdx: -1;
+			focusActiveTab();
+			requestRedraw();
 		}
 	}
 }

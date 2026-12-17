@@ -7,10 +7,12 @@ Class is SpecDraw{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
+		['base', 'fabric', ThemePreset],
+		['base', 'signal', SignalBag],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [Bundle, as Dir(), as File()]],
-		['base', 'suit', SuitApp],
-		['specdraw', 'util', [FileStoreAdapter, SpecDrawConsts, SpecDrawStrings]],
+		['base', 'suit', [SuitApp, Theme]],
+		['specdraw', 'util', [DrawHostAdapter, FileStoreAdapter, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'view', SpecDrawView]
 	];
@@ -33,11 +35,23 @@ Class is SpecDraw{
 			iconSvg: loadAppIconSvg()
 		);
 		coord:onRequestExit: app:stop;
+		coord:bindHost(host: DrawHostAdapter(app: app));
 		if { initialFile:length() > 0 } then {
 			coord:openPath(path: initialFile);
 		}
-		app:setRootView(view: SpecDrawView(coord: coord));
+		local SignalBag is appBag: ();
+		appBag:track(slot: 'title', emitter: coord:windowTitle(), collector: coord:windowTitle():collect(onEmit: app:setTitle));
+		appBag:track(slot: 'theme', emitter: coord:themePreset(), collector: coord:themePreset():collect(
+			onEmit: local Function(ThemePreset is preset){
+				app:setTheme(theme: Theme:forPreset(preset: preset));
+			}
+		));
+		local SpecDrawView is view: (coord: coord);
+		app:setTheme(theme: Theme:forPreset(preset: coord:themePreset():current()));
+		app:setRootView(view: view);
+		app:setMenuBar(menuBar: view:getMenuBar());
 		app:run();
+		appBag:clear();
 		coord:destroy();
 	}
 

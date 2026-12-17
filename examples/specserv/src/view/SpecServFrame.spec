@@ -37,11 +37,7 @@ Class of Frame is SpecServFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:ctrl && (event:key == 'q' || event:key == 'Q') } then {
-			coord:quit();
-			return true;
-		}
-		return false;
+		return coord:handleKey(ctrl: event:ctrl, key: event:key);
 	}
 
 	local Function of Widget is buildEditorPanel(){

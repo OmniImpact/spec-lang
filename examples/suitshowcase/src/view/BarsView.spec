@@ -6,14 +6,12 @@ Class of SuitView is BarsView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
-		['suitshowcase', 'util', ShowcaseStrings],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', IBarsCoordinator]
 	];
 
-	held Function of Node is buildBarsSection(TextEmitter is statusEm){
+	held Function of Node is buildBarsSection(IBarsCoordinator is coord){
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -22,11 +20,8 @@ Class of SuitView is BarsView{
 				Label(text: 'Bar with Embedded Widgets', bold: true),
 				Bar(
 					leftWidgets: Array([
-						Button(label: 'Run', compact: true, onClick: { statusEm:emit(value: 'Bar embedded Run clicked'); }),
-						Switch(checked: true, onChange: local Function(Boolean is next){
-							local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
-							statusEm:emit(value: "Bar embedded Switch: {{state}}");
-						})
+						Button(label: 'Run', compact: true, onClick: coord:onRunClick),
+						Switch(checked: true, onChange: coord:onEmbeddedSwitch)
 					]),
 					centerText: 'Build Target',
 					rightWidgets: Array([Badge(text: 'READY', accent: true)])
@@ -35,27 +30,7 @@ Class of SuitView is BarsView{
 		)
 	}
 
-	held Function of Node is buildMenusSection(TextEmitter is statusEm){
-		local MenuEntry is mbToggleA: (label: 'Show Grid', kind: MenuEntryKind:TOGGLE, checked: true, shortcut: 'Ctrl+G');
-		local MenuEntry is mbToggleB: (label: 'Snap to Guides', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+S');
-		local MenuEntry is mbUndo: (label: 'Undo', shortcut: 'Ctrl+Z', onSelect: { statusEm:emit(value: 'MenuBar Action: Undo (Ctrl+Z)'); });
-		mbToggleA:onSelect: {
-			local String is state: Conditional:if({ mbToggleA:checked }, { 'ON' }, { 'OFF' });
-			statusEm:emit(value: "MenuBar Toggle: Show Grid = {{state}}");
-		};
-		mbToggleB:onSelect: {
-			local String is state: Conditional:if({ mbToggleB:checked }, { 'ON' }, { 'OFF' });
-			statusEm:emit(value: "MenuBar Toggle: Snap = {{state}}");
-		};
-		local MenuEntry is mbRad1: (label: '100% Zoom', kind: MenuEntryKind:RADIO, checked: true);
-		local MenuEntry is mbRad2: (label: '150% Zoom', kind: MenuEntryKind:RADIO, checked: false);
-		mbRad1:onSelect: { statusEm:emit(value: 'MenuBar Radio: 100% Zoom'); };
-		mbRad2:onSelect: {
-			mbRad1:checked: false;
-			mbRad2:checked: true;
-			statusEm:emit(value: 'MenuBar Radio: 150% Zoom');
-		};
-
+	held Function of Node is buildMenusSection(IBarsCoordinator is coord){
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -64,21 +39,21 @@ Class of SuitView is BarsView{
 					useOsMenuBar: false,
 					menus: Array([
 						MenuEntry(label: 'File', shortcut: 'Alt+F', children: Array([
-							MenuEntry(label: 'New', shortcut: 'Ctrl+N', onSelect: { statusEm:emit(value: 'Demo Menu: File -> New'); }),
-							mbUndo,
+							MenuEntry(label: 'New', shortcut: 'Ctrl+N', onSelect: coord:onFileNew),
+							MenuEntry(label: 'Undo', shortcut: 'Ctrl+Z', onSelect: coord:onUndo),
 							MenuEntry(label: 'Disabled Item', enabled: false),
 							MenuEntry(kind: MenuEntryKind:SEPARATOR),
 							MenuEntry(label: 'Export', children: Array([
-								MenuEntry(label: 'PNG', onSelect: { statusEm:emit(value: 'Demo Menu: Export PNG'); }),
-								MenuEntry(label: 'SVG', onSelect: { statusEm:emit(value: 'Demo Menu: Export SVG'); })
+								MenuEntry(label: 'PNG', onSelect: coord:onExportPng),
+								MenuEntry(label: 'SVG', onSelect: coord:onExportSvg)
 							]))
 						])),
 						MenuEntry(label: 'View', shortcut: 'Alt+V', children: Array([
-							mbToggleA,
-							mbToggleB,
+							MenuEntry(label: 'Show Grid', kind: MenuEntryKind:TOGGLE, checked: true, shortcut: 'Ctrl+G', onSelect: coord:onToggleGrid),
+							MenuEntry(label: 'Snap to Guides', kind: MenuEntryKind:TOGGLE, checked: false, shortcut: 'Ctrl+S', onSelect: coord:onToggleSnap),
 							MenuEntry(kind: MenuEntryKind:SEPARATOR),
-							mbRad1,
-							mbRad2
+							MenuEntry(label: '100% Zoom', kind: MenuEntryKind:RADIO, checked: true, onSelect: coord:onZoom100),
+							MenuEntry(label: '150% Zoom', kind: MenuEntryKind:RADIO, checked: false, onSelect: coord:onZoom150)
 						])),
 						MenuEntry(label: 'Edit', children: Array([MenuEntry(label: 'Undo')])),
 						MenuEntry(label: 'Tools', children: Array([MenuEntry(label: 'Inspect')])),
@@ -105,7 +80,7 @@ Class of SuitView is BarsView{
 		)
 	}
 
-	held Function of Node is buildTabsAndDropdownsSection(TextEmitter is statusEm){
+	held Function of Node is buildTabsAndDropdownsSection(IBarsCoordinator is coord){
 		Column(
 			gapPt: 10.0,
 			children: Array([
@@ -113,7 +88,7 @@ Class of SuitView is BarsView{
 				TabBar(
 					tabs: Array(['Files', 'Search', 'Git', 'Debug', 'Extensions']),
 					selectedIndex: 0,
-					onSelect: local Function(Int is idx){ statusEm:emit(value: "Standalone TabBar: Tab {{idx}}"); }
+					onSelect: coord:onTabSelect
 				),
 				Label(text: 'Standalone TabBar with Overflow Scroll & Menu', bold: true),
 				Panel(
@@ -121,27 +96,22 @@ Class of SuitView is BarsView{
 					child: TabBar(
 						tabs: Array(['Overview', 'Metrics', 'Logs', 'Traces', 'Profiles', 'Alerts', 'Settings', 'Audit']),
 						selectedIndex: 0,
-						onSelect: local Function(Int is idx){ statusEm:emit(value: "Overflow TabBar: Tab {{idx}}"); }
+						onSelect: coord:onOverflowTabSelect
 					)
 				),
 				Label(text: 'Dropdowns & Menus', bold: true),
 				Row(
 					gapPt: 8.0,
 					children: Array([
-						MenuDropdown(title: 'File', items: Array(['New', 'Open', 'Save', 'Export']), onSelect: local Function(Int is idx){
-							statusEm:emit(value: "File menu item #{{idx}}");
-						}),
-						SelectDropdown(options: Array(['Default', 'Compact', 'Comfortable']), selectedIndex: 0, onSelect: local Function(Int is idx){
-							statusEm:emit(value: "Density: #{{idx}}");
-						})
+						MenuDropdown(title: 'File', items: Array(['New', 'Open', 'Save', 'Export']), onSelect: coord:onFileMenuSelect),
+						SelectDropdown(options: Array(['Default', 'Compact', 'Comfortable']), selectedIndex: 0, onSelect: coord:onDensitySelect)
 					])
 				)
 			])
 		)
 	}
 
-	held Function of Node is build(IShowcaseCoordinator is _vm){
-		local TextEmitter is statusEm: (initial: ShowcaseStrings:DEFAULT_BARS_STATUS);
+	held Function of Node is build(IBarsCoordinator is coord){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -149,10 +119,10 @@ Class of SuitView is BarsView{
 					gapPt: 10.0,
 					children: Array([
 						Label(text: 'Bars, Tabs & Menus', sizeMultiplier: 1.25, bold: true),
-						Label(text: statusEm, muted: true),
-						BarsView:buildBarsSection(statusEm: statusEm),
-						BarsView:buildMenusSection(statusEm: statusEm),
-						BarsView:buildTabsAndDropdownsSection(statusEm: statusEm)
+						Label(text: coord:statusText(), muted: true),
+						BarsView:buildBarsSection(coord: coord),
+						BarsView:buildMenusSection(coord: coord),
+						BarsView:buildTabsAndDropdownsSection(coord: coord)
 					])
 				)
 			),

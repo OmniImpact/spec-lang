@@ -1,5 +1,5 @@
 #! Package suitshowcase:coordinator:interfaces
-#! Cohesive CIMV interface hoisted into [ShowcaseView] and all 18 gallery views.
+#! Cohesive CIMV interface hoisted into [ShowcaseView] and gallery views.
 
 Interface is IShowcaseCoordinator{
 	replace [String] is namespace: ['suitshowcase', 'coordinator', 'interfaces'];
@@ -10,20 +10,65 @@ Interface is IShowcaseCoordinator{
 		['base', 'fabric', ThemePreset],
 		['base', 'suit', [Theme, Material]],
 		['suitshowcase', 'util', ShowcaseRoute],
-		['suitshowcase', 'coordinator', 'interfaces', IAboutCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', [
+			IAboutCoordinator, IBarsCoordinator, ICodeEditorCoordinator,
+			ICollectionsCoordinator, IColorsCoordinator, IDateTimeCoordinator,
+			IFileTreeCoordinator, IInputsCoordinator, IInteractionCoordinator,
+			IOverlaysCoordinator, ISurfaceCoordinator, IThemeBuilderCoordinator,
+			ITreeCoordinator, IVulkanCoordinator
+		]]
 	];
 
 	## Returns the sub-coordinator interface for the About dialog.
 	Function of IAboutCoordinator is about();
 
+	## Returns the sub-coordinator interface for [ThemeBuilderView].
+	Function of IThemeBuilderCoordinator is themeBuilder();
+
+	## Returns the sub-coordinator interface for [ColorsView].
+	Function of IColorsCoordinator is colors();
+
+	## Returns the sub-coordinator interface for [DateTimeView].
+	Function of IDateTimeCoordinator is dateTime();
+
+	## Returns the sub-coordinator interface for [CodeEditorPage].
+	Function of ICodeEditorCoordinator is codeEditor();
+
+	## Returns the sub-coordinator interface for [FileTreeViewPage].
+	Function of IFileTreeCoordinator is fileTree();
+
+	## Returns the sub-coordinator interface for [SurfaceView].
+	Function of ISurfaceCoordinator is surface();
+
+	## Returns the sub-coordinator interface for [CollectionsView].
+	Function of ICollectionsCoordinator is collections();
+
+	## Returns the sub-coordinator interface for [TreeViewPage].
+	Function of ITreeCoordinator is tree();
+
+	## Returns the sub-coordinator interface for [InputsView].
+	Function of IInputsCoordinator is inputs();
+
+	## Returns the sub-coordinator interface for [BarsView].
+	Function of IBarsCoordinator is bars();
+
+	## Returns the sub-coordinator interface for [OverlaysView].
+	Function of IOverlaysCoordinator is overlays();
+
+	## Returns the sub-coordinator interface for [InteractionView].
+	Function of IInteractionCoordinator is interaction();
+
+	## Returns the sub-coordinator interface for [VulkanView].
+	Function of IVulkanCoordinator is vulkan();
+
 	## Returns the active Suit [Theme].
 	Function of Theme is getTheme();
 
+	## Returns the standalone playground [Material] for [MaterialPlaygroundView].
+	Function of Material is playgroundMaterial();
+
 	## Returns the reactive navigation route key emitter.
 	Function of TextEmitter is routeEmitter();
-
-	## Returns the reactive 3D rotation speed multiplier emitter.
-	Function of FloatEmitter is speedMult();
 
 	## Returns the reactive continuous progress level emitter (`0..100`).
 	Function of FloatEmitter is progressLevel();
@@ -55,17 +100,26 @@ Interface is IShowcaseCoordinator{
 	## Applies [preset] to the active theme and requests a redraw.
 	Function is applyThemePreset(ThemePreset is preset);
 
+	## Applies the Light theme preset.
+	Function is selectLightTheme();
+
+	## Applies the Dark theme preset.
+	Function is selectDarkTheme();
+
 	## Navigates to [r] and requests a redraw.
 	Function is selectRoute(ShowcaseRoute is r);
 
 	## Navigates to the route at [idx].
 	Function is selectRouteByIndex(Int is idx);
 
-	## Updates the 3D rotation speed multiplier to [v].
-	Function is setSpeedMult(Float is v);
-
 	## Updates the continuous progress level (`0..100`) and derived labels.
 	Function is setProgressLevel(Float is v);
+
+	## Sets continuous progress level to `25%`.
+	Function is setProgress25();
+
+	## Sets continuous progress level to `85%`.
+	Function is setProgress85();
 
 	## Updates the stepped progress level (`0..10`) and derived labels.
 	Function is setSteppedLevel(Float is v);

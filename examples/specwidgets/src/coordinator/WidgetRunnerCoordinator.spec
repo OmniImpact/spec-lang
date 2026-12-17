@@ -6,9 +6,10 @@ Class of IWidgetRunnerCoordinator is WidgetRunnerCoordinator{
 	replace [String] is namespace: ['specwidgets', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Map],
+		['base', 'struct', [Array, Map]],
 		['base', 'signal', IntEmitter],
 		['specwidgets', 'model', WidgetDoc],
+		['specwidgets', 'util', WidgetRenderer],
 		['specwidgets', 'coordinator', 'interfaces', IWidgetRunnerCoordinator]
 	];
 
@@ -34,6 +35,9 @@ Class of IWidgetRunnerCoordinator is WidgetRunnerCoordinator{
 
 	replace Function of IntEmitter is revision(){ return revEm; }
 	replace Function of WidgetDoc is currentDoc(){ return doc; }
+	replace Function of Int is docWidthPt(){ return doc:widthPt; }
+	replace Function of Int is docHeightPt(){ return doc:heightPt; }
+	replace Function of Array of Float is shadowMarginsPt(){ return WidgetRenderer:shadowMarginsPt(doc: doc); }
 	replace Function of Map of String is textOverrides(){ return texts; }
 
 	replace Function of Boolean is pollActive(){

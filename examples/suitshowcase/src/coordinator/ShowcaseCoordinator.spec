@@ -1,5 +1,5 @@
 #! Package suitshowcase:coordinator
-#! Shared CIMV Coordinator holding persistent application, theme, navigation, and page state
+#! Shared CIMV Coordinator holding persistent application, theme, navigation, and gallery sub-coordinators
 #! across lazy NavStack page mounts/unmounts.
 
 Class of IShowcaseCoordinator is ShowcaseCoordinator{
@@ -9,19 +9,57 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
 		['base', 'signal', [FloatEmitter, IntEmitter, TextEmitter]],
-		['base', 'fabric', ThemePreset],
-		['base', 'suit', [Theme, Material]],
+		['base', 'fabric', [Color, LinearFill, ThemePreset]],
+		['base', 'suit', [Theme, Material, MaterialBackground, MaterialEdge, MaterialLayer]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings]],
-		['suitshowcase', 'coordinator', AboutCoordinator],
-		['suitshowcase', 'coordinator', 'interfaces', [IAboutCoordinator, IShowcaseCoordinator]]
+		['suitshowcase', 'model', ShowcaseGalleryModel],
+		['suitshowcase', 'coordinator', [
+			AboutCoordinator, BarsCoordinator, CodeEditorCoordinator,
+			CollectionsCoordinator, ColorsCoordinator, DateTimeCoordinator,
+			FileTreeCoordinator, InputsCoordinator, InteractionCoordinator,
+			OverlaysCoordinator, SurfaceCoordinator, ThemeBuilderCoordinator,
+			TreeCoordinator, VulkanCoordinator
+		]],
+		['suitshowcase', 'coordinator', 'interfaces', [
+			IAboutCoordinator, IBarsCoordinator, ICodeEditorCoordinator,
+			ICollectionsCoordinator, IColorsCoordinator, IDateTimeCoordinator,
+			IFileTreeCoordinator, IInputsCoordinator, IInteractionCoordinator,
+			IOverlaysCoordinator, IShowcaseCoordinator, ISurfaceCoordinator,
+			IThemeBuilderCoordinator, ITreeCoordinator, IVulkanCoordinator
+		]]
 	];
 
 	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
+	ShowcaseGalleryModel is galleryModel: ();
 	AboutCoordinator is aboutCoord: ();
+	local BarsCoordinator is barsCoord: ();
+	local CollectionsCoordinator is collectionsCoord: (model: galleryModel);
+	local DateTimeCoordinator is dateTimeCoord: (model: galleryModel);
+	local InteractionCoordinator is interactionCoord: ();
+	local OverlaysCoordinator is overlaysCoord: ();
+	local VulkanCoordinator is vulkanCoord: ();
+
+	local ThemeBuilderCoordinator is themeBuilderCoord: ();
+	local ColorsCoordinator is colorsCoord: ();
+	local CodeEditorCoordinator is codeEditorCoord: ();
+	local FileTreeCoordinator is fileTreeCoord: ();
+	local SurfaceCoordinator is surfaceCoord: ();
+	local TreeCoordinator is treeCoord: ();
+	local InputsCoordinator is inputsCoord: ();
+
+	local Material is playgroundMat: (
+		name: 'playground',
+		background: MaterialBackground(fill: LinearFill(
+			colorA: Color(r: 52, g: 92, b: 168),
+			colorB: Color(r: 120, g: 185, b: 245)
+		)),
+		edge: MaterialEdge(thicknessPt: 1.5, cornerRadiusPt: 8.0),
+		layer: MaterialLayer(shadowBlurPt: 8.0, shadowOffsetYPt: 3.0)
+	);
+
 	local TextEmitter is routeEm: (initial: ShowcaseRoute:INTRO:key());
 	ShowcaseRoute is activeRoute: ShowcaseRoute:INTRO;
 	Boolean is isDarkTheme: false;
-	local FloatEmitter is speedMultEm: (initial: ShowcaseNumerics:SPEED_DEFAULT_MULT);
 	local FloatEmitter is progressLevelEm: (initial: ShowcaseNumerics:PROGRESS_DEFAULT_LEVEL);
 	local FloatEmitter is progressNormEm: (initial: ShowcaseNumerics:PROGRESS_DEFAULT_NORM);
 	local FloatEmitter is steppedLevelEm: (initial: ShowcaseNumerics:STEPPED_DEFAULT_LEVEL);
@@ -31,10 +69,35 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	local TextEmitter is stepBarLabelEm: (initial: ShowcaseStrings:INITIAL_STEP_LABEL);
 	local IntEmitter is redrawRevEm: (initial: 0);
 
+	replace Function is init(){
+		local Function is redrawCb: requestRedraw;
+		themeBuilderCoord: ThemeBuilderCoordinator(theme: theme, onRedraw: redrawCb);
+		colorsCoord: ColorsCoordinator(model: galleryModel, onRedraw: redrawCb);
+		codeEditorCoord: CodeEditorCoordinator(model: galleryModel, theme: theme, onRedraw: redrawCb);
+		fileTreeCoord: FileTreeCoordinator(onRedraw: redrawCb);
+		surfaceCoord: SurfaceCoordinator(onRedraw: redrawCb);
+		treeCoord: TreeCoordinator(onRedraw: redrawCb);
+		inputsCoord: InputsCoordinator(onRedraw: redrawCb);
+	}
+
 	replace Function of IAboutCoordinator is about(){ return aboutCoord; }
+	replace Function of IThemeBuilderCoordinator is themeBuilder(){ return themeBuilderCoord; }
+	replace Function of IColorsCoordinator is colors(){ return colorsCoord; }
+	replace Function of IDateTimeCoordinator is dateTime(){ return dateTimeCoord; }
+	replace Function of ICodeEditorCoordinator is codeEditor(){ return codeEditorCoord; }
+	replace Function of IFileTreeCoordinator is fileTree(){ return fileTreeCoord; }
+	replace Function of ISurfaceCoordinator is surface(){ return surfaceCoord; }
+	replace Function of ICollectionsCoordinator is collections(){ return collectionsCoord; }
+	replace Function of ITreeCoordinator is tree(){ return treeCoord; }
+	replace Function of IInputsCoordinator is inputs(){ return inputsCoord; }
+	replace Function of IBarsCoordinator is bars(){ return barsCoord; }
+	replace Function of IOverlaysCoordinator is overlays(){ return overlaysCoord; }
+	replace Function of IInteractionCoordinator is interaction(){ return interactionCoord; }
+	replace Function of IVulkanCoordinator is vulkan(){ return vulkanCoord; }
+
 	replace Function of Theme is getTheme(){ return theme; }
+	replace Function of Material is playgroundMaterial(){ return playgroundMat; }
 	replace Function of TextEmitter is routeEmitter(){ return routeEm; }
-	replace Function of FloatEmitter is speedMult(){ return speedMultEm; }
 	replace Function of FloatEmitter is progressLevel(){ return progressLevelEm; }
 	replace Function of FloatEmitter is progressNorm(){ return progressNormEm; }
 	replace Function of FloatEmitter is steppedLevel(){ return steppedLevelEm; }
@@ -54,6 +117,14 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 		requestRedraw();
 	}
 
+	replace Function is selectLightTheme(){
+		applyThemePreset(preset: ThemePreset:LIGHT);
+	}
+
+	replace Function is selectDarkTheme(){
+		applyThemePreset(preset: ThemePreset:DARK);
+	}
+
 	replace Function is selectRoute(ShowcaseRoute is r){
 		activeRoute: r;
 		routeEm:emit(value: r:key());
@@ -62,10 +133,6 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 
 	replace Function is selectRouteByIndex(Int is idx){
 		selectRoute(r: ShowcaseRoute:byIndex(idx: idx));
-	}
-
-	replace Function is setSpeedMult(Float is v){
-		speedMultEm:emit(value: v);
 	}
 
 	replace Function is setProgressLevel(Float is v){
@@ -77,6 +144,9 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 		progressEchoEm:emit(value: "Level: {{pct}}%  |  Step: {{stp}} / 10");
 	}
 
+	replace Function is setProgress25(){ setProgressLevel(v: 25.0); }
+	replace Function is setProgress85(){ setProgressLevel(v: 85.0); }
+
 	replace Function is setSteppedLevel(Float is v){
 		steppedLevelEm:emit(value: v);
 		local Int is stp: (v + 0.5) as Int;
@@ -87,17 +157,7 @@ Class of IShowcaseCoordinator is ShowcaseCoordinator{
 	}
 
 	replace Function of Array of Material is allThemeMaterials(){
-		return Array([
-			theme:background,
-			theme:panel,
-			theme:surface,
-			theme:button,
-			theme:groove,
-			theme:layer,
-			theme:foreground,
-			theme:highlight,
-			theme:accent
-		]);
+		return themeBuilderCoord:allThemeMaterials();
 	}
 
 	replace Function of String is formatBottomStatus(Int is renderUs, Int is gen){

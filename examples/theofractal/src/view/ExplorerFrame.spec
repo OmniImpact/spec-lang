@@ -34,10 +34,7 @@ Class of Frame is ExplorerFrame{
 	}
 
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:isChar() } then {
-			return coord:handleShortcut(key: event:key, ctrl: event:ctrl);
-		}
-		return false;
+		coord:handleKey(key: event:key, ctrl: event:ctrl, isChar: event:isChar());
 	}
 
 	replace Function of Widget is ui(){

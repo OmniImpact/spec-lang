@@ -8,7 +8,7 @@ Interface is IPaletteCoordinator{
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	## Selected palette dropdown index emitter.
@@ -47,8 +47,20 @@ Interface is IPaletteCoordinator{
 	## Returns the active palette name.
 	Function of String is activePaletteName();
 
+	## Reactive table rows (`[index, hexColor]`) for [PaletteEditorPopover].
+	Function of ListEmitter of Array of String is editorSwatchRows();
+
+	## Reactive ARGB color emitter for the currently selected swatch in [PaletteEditorPopover].
+	Function of IntEmitter is selectedSwatchArgb();
+
 	## Returns the ARGB colors for the active palette.
 	Function of Array of Int is activeColors();
+
+	## Returns encoded drag-drop payloads for each swatch in the active palette.
+	Function of Array of String is activeSwatchPayloads();
+
+	## Returns tooltip strings for each swatch in the active palette.
+	Function of Array of String is activeSwatchTooltips();
 
 	## Returns the currently selected swatch index inside the palette editor.
 	Function of Int is selectedEditorSwatchIndex();
@@ -95,6 +107,18 @@ Interface is IPaletteCoordinator{
 	## Updates swatch [index] to [color] from the live color picker without rebuilding the editor table.
 	Function is setPaletteSwatchColorFromPicker(Int is index, Color is color);
 
+	## Updates the currently selected swatch to [color] from the live color picker.
+	Function is setSelectedSwatchColorFromPicker(Color is color);
+
+	## Removes the currently selected swatch from the active custom palette.
+	Function is removeSelectedPaletteSwatch();
+
 	## Assigns a clicked palette [payload] to the currently armed swatch target, if any.
 	Function is pickPaletteColor(String is payload);
+
+	## Notifies the host to display a drag-swatch cursor for [payload].
+	Function is beginSwatchDrag(String is payload);
+
+	## Notifies the host to clear the drag-swatch cursor.
+	Function is endSwatchDrag(String is payload);
 }

@@ -430,6 +430,8 @@ is SpecWidgetsCoordinator{
 	replace Function of TextEmitter is zoomLabel(){ return zoomLabelEm; }
 	replace Function of Float is zoomFactor(){ return zoom; }
 	replace Function of WidgetDoc is currentDoc(){ return doc; }
+	replace Function of Int is canvasDocWidthPt(){ return doc:widthPt; }
+	replace Function of Int is canvasDocHeightPt(){ return doc:heightPt; }
 	replace Function of Int is selectedItemIndex(){ return selItemIdx; }
 	replace Function of Int is selectedPlacementIndex(){ return selPlacementIdx; }
 	replace Function of Array of Int is selectedItemIndices(){ return multiSelIndices; }

@@ -49,8 +49,8 @@ Class of SuitView is ProgressView{
 						),
 						Row(
 							children: Array([
-								Button(label: '25%', onClick: { vm:setProgressLevel(v: 25.0); }),
-								Button(label: '85%', onClick: { vm:setProgressLevel(v: 85.0); })
+								Button(label: '25%', onClick: vm:setProgress25),
+								Button(label: '85%', onClick: vm:setProgress85)
 							]),
 							gapPt: 8.0
 						),

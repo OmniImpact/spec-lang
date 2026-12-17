@@ -7,7 +7,7 @@ Class is CleoDbgView{
 
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
-		['base', 'struct', Array],
+		['base', 'signal', StringListEmitter],
 		['base', 'sys', as Input()],
 		['base', 'sys', as Output()],
 		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator],
@@ -47,18 +47,21 @@ Class is CleoDbgView{
 			fgColor: ansi(code: CleoDbgConstants:COLOR_STATUS_FG)
 		);
 		statusSec:addLine(text: coord:statusSummary(), color: ansi(code: CleoDbgConstants:COLOR_STATUS_FG));
-		addLinesSection(ui: ui, title: ' Backtrace ', lines: coord:backtraceLines(), fg: CleoDbgConstants:COLOR_BACKTRACE_FG);
-		addLinesSection(ui: ui, title: ' Locals ', lines: coord:localLines(), fg: CleoDbgConstants:COLOR_LOCALS_FG);
-		addLinesSection(ui: ui, title: ' Output ', lines: coord:outputLines(), fg: CleoDbgConstants:COLOR_OUTPUT_FG);
+		local CleoSection is btSec: addBoundSection(ui: ui, title: ' Backtrace ', items: coord:backtraceEmitter(), fg: CleoDbgConstants:COLOR_BACKTRACE_FG);
+		local CleoSection is locSec: addBoundSection(ui: ui, title: ' Locals ', items: coord:localEmitter(), fg: CleoDbgConstants:COLOR_LOCALS_FG);
+		local CleoSection is outSec: addBoundSection(ui: ui, title: ' Output ', items: coord:outputEmitter(), fg: CleoDbgConstants:COLOR_OUTPUT_FG);
 		ui:render();
+		btSec:unbind();
+		locSec:unbind();
+		outSec:unbind();
 	}
 
-	## Prompts for one interactive debugger command, returning `'q'` on EOF.
+	## Prompts for one interactive debugger command, falling back to [ICleoDbgCoordinator:eofCommand] on EOF.
 	##
-	## @return: Command line entered by the user, or `'q'` when stdin reaches EOF.
+	## @return: Command line entered by the user, or the coordinator's EOF command when stdin reaches EOF.
 	Function of String is promptCommand(){
 		Output:consOut(text: CleoDbgConstants:REPL_PROMPT);
-		local String is line: 'q';
+		local String is line: coord:eofCommand();
 		Input:readLine(onLine: local Function(String is text){ line: text; });
 		return line;
 	}
@@ -70,21 +73,21 @@ Class is CleoDbgView{
 		Output:line(text);
 	}
 
-	## Appends a titled [CleoSection] populated with [lines] colored with ANSI code [fg].
+	## Appends a titled [CleoSection] bound to [items] and colored with ANSI code [fg].
 	##
 	## @param ui: Target [Cleo] layout instance.
 	## @param title: Section header title.
-	## @param lines: Pre-formatted display lines to render.
+	## @param items: Reactive line emitter to render.
 	## @param fg: ANSI 256-color foreground code.
-	local Function is addLinesSection(Cleo is ui, String is title, Array of String is lines, Int is fg){
+	## @return: Bound [CleoSection] handle.
+	local Function of CleoSection is addBoundSection(Cleo is ui, String is title, StringListEmitter is items, Int is fg){
 		local CleoSection is sec: ui:addSection(
 			title: title,
 			titleColor: ansi(code: CleoDbgConstants:COLOR_SECTION_TITLE),
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: fg)
 		);
-		times lines:length() { (Int is i)
-			sec:addLine(text: lines:get(index: i), color: ansi(code: fg));
-		}
+		sec:bindLines(items: items, color: ansi(code: fg));
+		return sec;
 	}
 }

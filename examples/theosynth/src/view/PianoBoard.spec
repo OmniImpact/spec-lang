@@ -7,13 +7,11 @@ Class of Widget is PianoBoard{
 
 	merge [[String]] is using: [
 		['base', 'theo', '*'],
-		['theosynth', 'coordinator', 'interfaces', ISynthCoordinator],
-		['theosynth', 'model', PianoKey]
+		['theosynth', 'coordinator', 'interfaces', [ISynthCoordinator, PianoKeyDisplay]]
 	];
 
 	ISynthCoordinator is coord;
 	FocusTarget is focusTarget: (initial: true);
-	Int is mousePressedIdx: -1;
 
 	## Initializes the piano board with its hoisted [ISynthCoordinator] and [focusTarget].
 	##
@@ -22,6 +20,9 @@ Class of Widget is PianoBoard{
 	replace Function is init(ISynthCoordinator is coord, FocusTarget is focusTarget: (initial: true)){
 		:coord: coord;
 		:focusTarget: focusTarget;
+		focusTarget:onFocus(handler: {
+			coord:syncFocusPlayMode(focused: true);
+		});
 	}
 
 	## Returns vertical flex weight (`1.0`) so the board fills available space.
@@ -92,8 +93,8 @@ Class of Widget is PianoBoard{
 	## @param ky: Tile top Y coordinate.
 	## @param kw: Tile width.
 	## @param kh: Tile height.
-	## @param active: Whether the key is currently pressed/active.
-	local Function is paintKeyTile(TheoBuffer is buf, PianoKey is pk, Int is kx, Int is ky, Int is kw, Int is kh, Boolean is active){
+	local Function is paintKeyTile(TheoBuffer is buf, PianoKeyDisplay is pk, Int is kx, Int is ky, Int is kw, Int is kh){
+		local Boolean is active: pk:active;
 		local TheoColor is fg: TheoColor:rgb(r: 22, g: 24, b: 30);
 		local TheoColor is bg: TheoColor:rgb(r: 235, g: 237, b: 242);
 		if { active } then {
@@ -126,7 +127,6 @@ Class of Widget is PianoBoard{
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
 		if { boxW <= 0 || boxH <= 0 } then { return; }
 		local Boolean is focused: focusTarget:focused;
-		coord:syncFocusPlayMode(focused: focused);
 
 		buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: activeTheme:foreground, bg: activeTheme:background);
 		local TheoColor is panelBorder: activeTheme:borderColor;
@@ -146,20 +146,16 @@ Class of Widget is PianoBoard{
 		local Int is kh: keyHeight();
 		local Int is ox: boardOriginX();
 		local Int is oy: boardOriginY();
-		local [String] is rowLabels: ['Oct 5', 'Oct 4', 'Oct 3'];
-		local Array of PianoKey is keys: coord:keys();
-
-		times 3 { (Int is r)
+		local Int is r: 0;
+		each coord:octaveLabels() { (String is rowLabel)
 			local Int is ry: oy + r * (kh + 1);
-			buf:drawText(x: ox, y: ry + kh / 2, text: rowLabels:get(index: r), fg: activeTheme:foreground, bg: activeTheme:background, bold: true);
-			times 7 { (Int is c)
-				local Int is idx: r * 7 + c;
-				if { idx < keys:length() } then {
-					local PianoKey is pk: keys:get(index: idx);
-					local Int is kx: ox + 7 + c * kw;
-					paintKeyTile(buf: buf, pk: pk, kx: kx, ky: ry, kw: kw - 1, kh: kh, active: coord:isKeyActive(idx: idx));
-				}
-			}
+			buf:drawText(x: ox, y: ry + kh / 2, text: rowLabel, fg: activeTheme:foreground, bg: activeTheme:background, bold: true);
+			r++;
+		}
+		each coord:keyDisplays() { (PianoKeyDisplay is pk)
+			local Int is ry: oy + pk:row * (kh + 1);
+			local Int is kx: ox + 7 + pk:col * kw;
+			paintKeyTile(buf: buf, pk: pk, kx: kx, ky: ry, kw: kw - 1, kh: kh);
 		}
 	}
 
@@ -191,54 +187,23 @@ Class of Widget is PianoBoard{
 		return -1;
 	}
 
-	## Releases the currently mouse-pressed key, if any.
-	local Function is releaseMouseKey(){
-		if { mousePressedIdx >= 0 } then {
-			coord:releaseKeyIndex(idx: mousePressedIdx);
-			mousePressedIdx: -1;
-		}
-	}
-
 	## Handles mouse press, drag-move, and release across piano key tiles.
 	##
 	## @param event: Incoming [MouseEvent].
 	## @return: `true` if handled.
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if { event:isRelease() } then {
-			if { mousePressedIdx >= 0 && event:button == 0 } then {
-				releaseMouseKey();
-				return true;
-			}
-			return false;
+		local Boolean is inside: containsPoint(x: event:x, y: event:y);
+		if { event:isLeftPress() && inside } then {
+			focusTarget:requestFocus();
 		}
-		if { event:isMove() } then {
-			if { mousePressedIdx < 0 } then { return false; }
-			if { event:button != 0 } then {
-				releaseMouseKey();
-				return true;
-			}
-			local Int is idx: keyIndexAt(x: event:x, y: event:y);
-			if { idx != mousePressedIdx } then {
-				releaseMouseKey();
-				if { idx >= 0 } then {
-					mousePressedIdx: idx;
-					coord:triggerKeyIndex(idx: idx, autoRelease: false, holdUntilRelease: true);
-				}
-			}
-			return true;
-		}
-		if { !event:isLeftPress() || !containsPoint(x: event:x, y: event:y) } then { return false; }
-		focusTarget:requestFocus();
-		coord:setPlayMode(enabled: true);
-		local Int is idx: keyIndexAt(x: event:x, y: event:y);
-		if { idx >= 0 } then {
-			if { mousePressedIdx >= 0 && mousePressedIdx != idx } then {
-				releaseMouseKey();
-			}
-			mousePressedIdx: idx;
-			coord:triggerKeyIndex(idx: idx, autoRelease: false, holdUntilRelease: true);
-		}
-		return true;
+		coord:handleBoardMouse(
+			isRelease: event:isRelease(),
+			isMove: event:isMove(),
+			isLeftPress: event:isLeftPress(),
+			button: event:button,
+			idx: keyIndexAt(x: event:x, y: event:y),
+			inside: inside
+		);
 	}
 
 	## Registers [focusTarget] with Theo's focus traversal list.
@@ -248,5 +213,11 @@ Class of Widget is PianoBoard{
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
 		targets:add(item: focusTarget);
 		owners:add(item: :);
+	}
+
+	## Releases focus target listeners owned by this board.
+	replace Function is dispose(){
+		signalBag:clear();
+		focusTarget:dispose();
 	}
 }

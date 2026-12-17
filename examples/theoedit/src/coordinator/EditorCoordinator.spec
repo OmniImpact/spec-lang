@@ -33,6 +33,14 @@ Class of IEditorCoordinator is EditorCoordinator{
 
 	EnumEmitter of EditorFocus is focusEmitter: (initial: EditorFocus:EDITOR);
 	EnumEmitter of EditorFocus is hoverEmitter: (initial: EditorFocus:NONE);
+	BoolEmitter is editorFocusActive: (initial: true);
+	BoolEmitter is saveFocusActive: (initial: false);
+	BoolEmitter is saveAsFocusActive: (initial: false);
+	BoolEmitter is openFocusActive: (initial: false);
+	BoolEmitter is quitFocusActive: (initial: false);
+	BoolEmitter is promptSaveFocusActive: (initial: false);
+	BoolEmitter is promptDiscardFocusActive: (initial: false);
+	BoolEmitter is promptCancelFocusActive: (initial: false);
 
 	TextEmitter is titleEmitter: (initial: EditorStrings:UNTITLED);
 	TextEmitter is currentPathEmitter: (initial: '');
@@ -48,6 +56,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function is init(String is filePath: '', IFileStore is fileStore: InMemoryFileStore()){
 		:filePath: filePath;
 		storage: fileStore;
+		syncFocusActive(cur: EditorFocus:EDITOR);
 		load();
 	}
 
@@ -100,6 +109,35 @@ Class of IEditorCoordinator is EditorCoordinator{
 	##
 	## @return: Focus [EnumEmitter].
 	replace Function of EnumEmitter of EditorFocus is focus(){ focusEmitter }
+
+	## Returns a reactive active-focus [BoolEmitter] for [target].
+	##
+	## @param target: Target [EditorFocus] control.
+	## @return: Active state [BoolEmitter].
+	replace Function of BoolEmitter is focusActive(EditorFocus is target){
+		match target when [
+			EditorFocus:EDITOR: { return editorFocusActive; },
+			EditorFocus:SAVE: { return saveFocusActive; },
+			EditorFocus:SAVE_AS: { return saveAsFocusActive; },
+			EditorFocus:OPEN: { return openFocusActive; },
+			EditorFocus:QUIT: { return quitFocusActive; },
+			EditorFocus:PROMPT_SAVE: { return promptSaveFocusActive; },
+			EditorFocus:PROMPT_DISCARD: { return promptDiscardFocusActive; },
+			EditorFocus:PROMPT_CANCEL: { return promptCancelFocusActive; },
+			EditorFocus:NONE: { return BoolEmitter(initial: false); }
+		];
+	}
+
+	local Function is syncFocusActive(EditorFocus is cur){
+		editorFocusActive:emit(value: cur == EditorFocus:EDITOR);
+		saveFocusActive:emit(value: cur == EditorFocus:SAVE);
+		saveAsFocusActive:emit(value: cur == EditorFocus:SAVE_AS);
+		openFocusActive:emit(value: cur == EditorFocus:OPEN);
+		quitFocusActive:emit(value: cur == EditorFocus:QUIT);
+		promptSaveFocusActive:emit(value: cur == EditorFocus:PROMPT_SAVE);
+		promptDiscardFocusActive:emit(value: cur == EditorFocus:PROMPT_DISCARD);
+		promptCancelFocusActive:emit(value: cur == EditorFocus:PROMPT_CANCEL);
+	}
 
 	## Synchronizes reactive emitters from [doc].
 	##
@@ -177,12 +215,17 @@ Class of IEditorCoordinator is EditorCoordinator{
 		return ok;
 	}
 
+	local Function is emitFocus(EditorFocus is target){
+		focusEmitter:emit(value: target);
+		syncFocusActive(cur: target);
+	}
+
 	## Updates the active focus target to [target].
 	##
 	## @param target: Target [EditorFocus] control.
 	replace Function is setFocus(EditorFocus is target){
 		if { focusEmitter:current() != target } then {
-			focusEmitter:emit(value: target);
+			emitFocus(target: target);
 		}
 	}
 
@@ -204,17 +247,17 @@ Class of IEditorCoordinator is EditorCoordinator{
 
 	## Moves focus to the editor body.
 	local Function is focusEditor(){
-		focusEmitter:emit(value: EditorFocus:EDITOR);
+		emitFocus(target: EditorFocus:EDITOR);
 	}
 
 	## Moves focus to the bottom action bar.
 	local Function is focusMenu(){
-		focusEmitter:emit(value: EditorFocus:SAVE);
+		emitFocus(target: EditorFocus:SAVE);
 	}
 
 	## Moves focus to the unsaved-changes prompt's Save button.
 	local Function is focusPromptSave(){
-		focusEmitter:emit(value: EditorFocus:PROMPT_SAVE);
+		emitFocus(target: EditorFocus:PROMPT_SAVE);
 	}
 
 	## Pushes a [FileManagerCoordinator] dialog in [mode] (`OPEN` or `SAVE_AS`).
@@ -348,6 +391,47 @@ Class of IEditorCoordinator is EditorCoordinator{
 		} else {
 			focusEditor();
 		}
+	}
+
+	## Routes a frame key event to editor shortcuts.
+	##
+	## @param key: Key character string.
+	## @param ctrl: `true` when Ctrl is held.
+	## @param alt: `true` when Alt is held.
+	## @param isEsc: `true` when Esc was pressed.
+	## @return: `true` if handled.
+	replace Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is alt, Boolean is isEsc){
+		if { ((ctrl || alt) && key == 'm') || isEsc } then {
+			toggleMenuOrCancelPrompt();
+			return true;
+		}
+		false;
+	}
+
+	## Routes a bottom action bar key event (`Up` returns focus to editor).
+	##
+	## @param isUp: `true` when Up arrow was pressed.
+	## @return: `true` if handled.
+	replace Function of Boolean is handleActionBarKey(Boolean is isUp){
+		local EditorFocus is cur: focusEmitter:current();
+		if { isUp && (cur == EditorFocus:SAVE || cur == EditorFocus:SAVE_AS || cur == EditorFocus:OPEN || cur == EditorFocus:QUIT) } then {
+			focusEditor();
+			return true;
+		}
+		false;
+	}
+
+	## Routes a message panel key event (`Esc` cancels active prompt).
+	##
+	## @param isEsc: `true` when Esc was pressed.
+	## @return: `true` if handled.
+	replace Function of Boolean is handleMessageKey(Boolean is isEsc){
+		local EditorFocus is cur: focusEmitter:current();
+		if { isEsc && (cur == EditorFocus:PROMPT_SAVE || cur == EditorFocus:PROMPT_DISCARD || cur == EditorFocus:PROMPT_CANCEL) } then {
+			triggerPromptCancel();
+			return true;
+		}
+		false;
 	}
 
 	## Applies a confirmed file dialog result in [mode] for [path].

@@ -14,71 +14,52 @@ Class of Frame is FileManagerFrame{
 
 	IFileManagerCoordinator is coord;
 
-	FocusTarget is listFocus: (initial: true);
+	FocusTarget is listFocus: ();
 	FocusTarget is inputFocus: ();
 	FocusTarget is okFocus: ();
 	FocusTarget is cancelFocus: ();
+
+	## Wires focus and hover listeners for [ft] to [coord] under [target].
+	local Function is bindFocus(FocusTarget is ft, FileManagerFocus is target){
+		ft:onFocus(handler: {
+			coord:setFocus(target: target);
+		});
+		ft:onHover(handler: {
+			coord:setHover(target: target, isHovered: ft:hovered);
+		});
+	}
 
 	## Initializes the file manager frame with its hoisted [IFileManagerCoordinator] interface.
 	##
 	## @param coord: File manager coordinator contract.
 	replace Function is init(IFileManagerCoordinator is coord){
 		:coord: coord;
-		if { coord:isSaveAs() } then {
-			listFocus: FocusTarget(initial: false);
-			inputFocus: FocusTarget(initial: true);
-		}
+		listFocus: FocusTarget(active: coord:focusActive(target: FileManagerFocus:LIST));
+		inputFocus: FocusTarget(active: coord:focusActive(target: FileManagerFocus:INPUT));
+		okFocus: FocusTarget(active: coord:focusActive(target: FileManagerFocus:OK));
+		cancelFocus: FocusTarget(active: coord:focusActive(target: FileManagerFocus:CANCEL));
 
-		local [FocusTarget] is targets: [listFocus, inputFocus, okFocus, cancelFocus];
-		local [FileManagerFocus] is focusIds: [FileManagerFocus:LIST, FileManagerFocus:INPUT, FileManagerFocus:OK, FileManagerFocus:CANCEL];
-
-		times targets:length() { (Int is i)
-			local FocusTarget is ft: targets:get(index: i);
-			local FileManagerFocus is fid: focusIds:get(index: i);
-			ft:onFocus(handler: {
-				coord:setFocus(target: fid);
-			});
-			ft:onHover(handler: {
-				coord:setHover(target: fid, isHovered: ft:hovered);
-			});
-		}
-
-		coord:focus():collect(onEmit: {
-			local FileManagerFocus is cur: coord:focus():current();
-			times targets:length() { (Int is i)
-				local FocusTarget is ft: targets:get(index: i);
-				if { focusIds:get(index: i) == cur } then {
-					if { !ft:focused } then {
-						ft:requestFocus();
-					}
-				} else {
-					ft:focused: false;
-				}
-			}
-		});
+		bindFocus(ft: listFocus, target: FileManagerFocus:LIST);
+		bindFocus(ft: inputFocus, target: FileManagerFocus:INPUT);
+		bindFocus(ft: okFocus, target: FileManagerFocus:OK);
+		bindFocus(ft: cancelFocus, target: FileManagerFocus:CANCEL);
 	}
 
-	## Routes `Esc`, `Ctrl/Alt+M`, `Ctrl/Alt+F`, and `Up` key events to [coord].
+	## Releases focus target subscriptions owned by this frame.
+	merge Function is dispose(){
+		();
+		listFocus:dispose();
+		inputFocus:dispose();
+		okFocus:dispose();
+		cancelFocus:dispose();
+	}
+
+	## Routes key events to [coord].
 	##
 	## @param event: Incoming [KeyEvent].
 	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:isEsc() } then {
-			coord:handleEscKey();
-			return true;
-		}
-		if { (event:ctrl || event:alt) && event:key == 'm' } then {
-			coord:handleMenuKey();
-			return true;
-		}
-		if { (event:ctrl || event:alt) && event:key == 'f' } then {
-			coord:handleFocusToggleKey();
-			return true;
-		}
-		if { event:isUp() } then {
-			return coord:handleUpFromActions();
-		}
-		false;
+		coord:handleKey(key: event:key, ctrl: event:ctrl, alt: event:alt, isEsc: event:isEsc(), isUp: event:isUp());
 	}
 
 	## Builds the file manager widget tree.

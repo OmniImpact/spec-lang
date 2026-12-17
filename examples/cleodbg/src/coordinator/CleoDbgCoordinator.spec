@@ -6,6 +6,7 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	replace [String] is namespace: ['cleodbg', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', [Array, Map]],
 		['base', 'tooling', 'debug', [DapFrame, DapStopEvent, DapVariable]],
 		['cleodbg', 'coordinator', 'interfaces', [ICleoDbgCoordinator, IDapClient]],
@@ -15,6 +16,9 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 
 	IDapClient is client;
 	CleoDbgState is state: ();
+	local StringListEmitter is backtraceEm: (initial: [CleoDbgConstants:EMPTY_BACKTRACE]);
+	local StringListEmitter is localsEm: (initial: [CleoDbgConstants:EMPTY_LOCALS]);
+	local StringListEmitter is outputEm: (initial: [CleoDbgConstants:EMPTY_OUTPUT]);
 
 	## Initializes the coordinator with an [IDapClient] implementation.
 	##
@@ -46,10 +50,12 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		state:resetSession(program: program, timeout: resolvedTimeout);
 		if { !client:start(gdbPath: gdbPath) } then {
 			state:markFailed(message: "Failed to start DAP adapter ({{client:lastError()}})");
+			syncEmitters();
 			return false;
 		}
 		if { !client:initialize() } then {
 			state:markFailed(message: "DAP initialize failed: {{client:lastError()}}");
+			syncEmitters();
 			client:close();
 			return false;
 		}
@@ -147,6 +153,7 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 			nextLoc:add(item: CleoDbgConstants:EMPTY_LOCALS);
 		}
 		state:locals: nextLoc;
+		syncEmitters();
 	}
 
 	## Splits captured target output into display lines with an empty-state fallback.
@@ -163,6 +170,21 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 			lines:add(item: CleoDbgConstants:EMPTY_OUTPUT);
 		}
 		state:outputLines: lines;
+		syncEmitters();
+	}
+
+	local Function of [String] is toStringList(Array of String is arr){
+		local [String] is list: [];
+		times arr:length() { (Int is i)
+			list:push(item: arr:get(index: i));
+		}
+		return list;
+	}
+
+	local Function is syncEmitters(){
+		backtraceEm:emit(value: toStringList(arr: state:frames));
+		localsEm:emit(value: toStringList(arr: state:locals));
+		outputEm:emit(value: toStringList(arr: state:outputLines));
 	}
 
 	## Returns the formatted session title including [state:programPath].
@@ -189,6 +211,26 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	##
 	## @return: Array of output lines.
 	replace Function of Array of String is outputLines(){ state:outputLines }
+
+	## Returns a reactive [StringListEmitter] of formatted backtrace lines.
+	##
+	## @return: Backtrace line emitter.
+	replace Function of StringListEmitter is backtraceEmitter(){ backtraceEm }
+
+	## Returns a reactive [StringListEmitter] of formatted local variable lines.
+	##
+	## @return: Locals line emitter.
+	replace Function of StringListEmitter is localEmitter(){ localsEm }
+
+	## Returns a reactive [StringListEmitter] of captured target output lines.
+	##
+	## @return: Output line emitter.
+	replace Function of StringListEmitter is outputEmitter(){ outputEm }
+
+	## Returns the debugger command to execute when interactive input reaches EOF.
+	##
+	## @return: Default EOF command string.
+	replace Function of String is eofCommand(){ 'q' }
 
 	## Returns the result string from the last executed command.
 	##

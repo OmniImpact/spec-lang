@@ -48,7 +48,7 @@ Class is TermTab{
 		view:markLayoutDirty();
 		scroll:markLayoutDirty();
 		scroll:onArrange(bounds: scroll:bounds);
-		if { !scrollLocked || coord:getBuffer():inAltScreen } then {
+		if { coord:shouldSnapToBottom(atBottom: true, scrollLocked: scrollLocked) } then {
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
 	}
@@ -67,7 +67,7 @@ Class is TermTab{
 				view:markLayoutDirty();
 				scroll:markLayoutDirty();
 				scroll:onArrange(bounds: scroll:bounds);
-				if { (!scrollLocked && atBottom) || coord:getBuffer():inAltScreen } then {
+				if { coord:shouldSnapToBottom(atBottom: atBottom, scrollLocked: scrollLocked) } then {
 					scroll:scrollTo(x: 0, y: 99999999, animate: false);
 				}
 			}
@@ -78,7 +78,7 @@ Class is TermTab{
 
 	## Snaps scroll view to bottom on user input unless Scroll Lock is active.
 	Function is handleUserInput(){
-		if { !scrollLocked && !coord:getBuffer():inAltScreen } then {
+		if { coord:shouldSnapToBottom(atBottom: true, scrollLocked: scrollLocked) } then {
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
 	}

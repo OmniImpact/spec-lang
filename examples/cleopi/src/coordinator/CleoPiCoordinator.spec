@@ -8,12 +8,13 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 	merge [[String]] is using: [
 		['base', 'core', SpecError],
 		['base', 'math', as Math()],
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
 		['base', 'sys', [Parallel, as Defer(), as Process()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
 		['cleopi', 'model', [DomainCell, DomainGrid, PiStats, PiTelemetry]],
-		['cleopi', 'util', CleoPiConstants]
+		['cleopi', 'util', [CleoPiConstants, DomainGridFormatter]]
 	];
 
 	Int is threads: CleoPiConstants:DEFAULT_THREADS;
@@ -25,6 +26,8 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 	PiTelemetry is telemetry: ();
 	local PiStats is stats: ();
 	local DomainGrid is grid: ();
+	local DomainGridFormatter is gridFormatter: ();
+	local StringListEmitter is domainLinesEm: (initial: []);
 
 	Int is startedAtMs: 0;
 	Int is curSamples: 0;
@@ -55,6 +58,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		:gridHeight: gridHeight;
 		grid: DomainGrid(width: gridWidth, height: gridHeight);
 		telemetry:reset(threads: t);
+		publishDomainLines();
 	}
 
 	## Returns the formatted title for the unit-circle domain section.
@@ -77,6 +81,19 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		}
 		return rows;
 	}
+
+	local Function is publishDomainLines(){
+		local [String] is lines: [];
+		times gridHeight { (Int is r)
+			lines:push(item: gridFormatter:formatRow(cells: grid:rowCells(row: r, threads: threads, telemetry: telemetry)));
+		}
+		domainLinesEm:emit(value: lines);
+	}
+
+	## Returns a reactive [StringListEmitter] of formatted unit-circle domain rows.
+	##
+	## @return: Domain grid line emitter.
+	replace Function of StringListEmitter is domainLines(){ domainLinesEm }
 
 	## Returns a visual bar of active (`■`) and idle (`□`) worker indicators.
 	##
@@ -162,6 +179,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		curSamples: samples;
 		curHits: hits;
 		nowMs: timestampMs;
+		publishDomainLines();
 	}
 
 	## Runs the parallel Monte Carlo benchmark, invoking [onStart], [onTick], and [onFinish] on the calling thread.

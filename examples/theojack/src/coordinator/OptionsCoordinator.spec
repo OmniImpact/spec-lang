@@ -8,12 +8,14 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [EnumEmitter, IntEmitter]],
 		['theojack', 'coordinator', InMemoryOptionsStore],
-		['theojack', 'coordinator', 'interfaces', [IOptionsCoordinator, IOptionsStore]],
-		['theojack', 'model', CardStyle]
+		['theojack', 'coordinator', 'interfaces', [CardDisplay, IOptionsCoordinator, IOptionsStore]],
+		['theojack', 'model', [Card, CardStyle, Rank, Suit]],
+		['theojack', 'util', CardDisplayFormatter]
 	];
 
 	IOptionsStore is storage: InMemoryOptionsStore();
 	EnumEmitter of CardStyle is selectedStyleEmitter: (initial: CardStyle:WIREFRAME);
+	EnumEmitter of CardDisplay is previewCardEmitter: (initial: CardDisplay());
 	IntEmitter is selectedAmountEmitter: (initial: 500);
 	IntEmitter is selectedRoundsEmitter: (initial: 10);
 	Function() is onCancel: {};
@@ -37,32 +39,53 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 	){
 		:storage: storage;
 		selectedStyleEmitter: EnumEmitter(initial: initialStyle);
+		previewCardEmitter: EnumEmitter(initial: CardDisplayFormatter:fromCard(card: Card(rank: Rank:ACE, suit: Suit:HEARTS), style: initialStyle));
 		selectedAmountEmitter: IntEmitter(initial: initialAmount);
 		selectedRoundsEmitter: IntEmitter(initial: initialRounds);
 		:onCancel: onCancel;
 		:onSave: onSave;
 	}
 
-	## Returns the reactive emitter for the pending [CardStyle].
-	##
-	## @return: Card style emitter.
-	replace Function of EnumEmitter of CardStyle is selectedStyle(){ selectedStyleEmitter }
+	## Returns the reactive preview [CardDisplay] emitter.
+	replace Function of EnumEmitter of CardDisplay is previewCard(){ previewCardEmitter }
 
-	## Returns the reactive emitter for the pending starting bankroll.
-	##
-	## @return: Starting amount emitter.
-	replace Function of IntEmitter is selectedAmount(){ selectedAmountEmitter }
+	## Returns the available card style option labels.
+	replace Function of [String] is styleOptions(){
+		[
+			CardStyle:WIREFRAME:value(),
+			CardStyle:BLACK:value(),
+			CardStyle:WHITE:value(),
+			CardStyle:METALLIC:value()
+		];
+	}
 
-	## Returns the reactive emitter for the pending round count.
-	##
-	## @return: Round count emitter.
-	replace Function of IntEmitter is selectedRounds(){ selectedRoundsEmitter }
+	## Returns the currently selected card style label.
+	replace Function of String is selectedStyleName(){ selectedStyleEmitter:current():value() }
+
+	## Returns the currently selected starting bankroll as text.
+	replace Function of String is selectedAmountText(){ selectedAmountEmitter:current() as String }
+
+	## Returns the available round-count option labels.
+	replace Function of [String] is roundOptions(){ ['5', '10', '20', '50'] }
+
+	## Returns the currently selected round count as text.
+	replace Function of String is selectedRoundsText(){ selectedRoundsEmitter:current() as String }
+
+	## Handles an options screen key event; returns `true` if consumed.
+	replace Function of Boolean is handleKey(Boolean is isEsc){
+		if { isEsc } then {
+			cancel();
+			return true;
+		}
+		false;
+	}
 
 	## Emits [next] as the pending card style.
 	##
 	## @param next: Selected [CardStyle].
 	Function is selectStyle(CardStyle is next){
 		selectedStyleEmitter:emit(value: next);
+		previewCardEmitter:emit(value: CardDisplayFormatter:fromCard(card: Card(rank: Rank:ACE, suit: Suit:HEARTS), style: next));
 	}
 
 	## Updates the pending card style by display [name].

@@ -6,73 +6,105 @@ Class of SuitView is CollectionsView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [ListView, TableView]],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', ICollectionsCoordinator]
 	];
 
-	held Function of Node is build(IShowcaseCoordinator is _vm){
-		local TextEmitter is listStatusEm: (initial: 'Select or drag-reorder list items.');
-		local Array of String is baseItems: Array([
-			'Alpha Component',
-			'Beta Renderer',
-			'Gamma Shader',
-			'Delta Compositor',
-			'Epsilon Layout',
-			'Zeta Typography',
-			'Eta Vector Cache',
-			'Theta Event Bus'
-		]);
+	local held Function is bindRowSwitch(TableView is tbl, ICollectionsCoordinator is coord, Int is row, Boolean is initOn){
+		local Switch is sw: (checked: initOn);
+		local Switch is swRef: sw;
+		sw:onChange: local Function(Boolean is next){
+			local Int is curRow: tbl:rowOfWidget(widget: swRef);
+			tbl:setCellSortNumForWidget(widget: swRef, col: 3, num: coord:sortNumForSwitch(next: next));
+			coord:onRowSwitchChanged(rowIdx: curRow, next: next);
+		};
+		tbl:setCellWidget(
+			row: row,
+			col: 3,
+			widget: sw,
+			sortNum: coord:sortNumForSwitch(next: initOn),
+			hasSortNum: true
+		);
+	}
 
-		local TextEmitter is tableStatusEm: (initial: 'Click headers to sort, drag dividers to resize, or click rows.');
+	held Function of Node is buildListSection(ICollectionsCoordinator is coord){
+		Column(
+			gapPt: 10.0,
+			children: Array([
+				Label(text: 'ListView', bold: true),
+				FlowH(
+					mainGapPt: 16.0,
+					crossGapPt: 10.0,
+					children: Array([
+						Column(
+							gapPt: 4.0,
+							children: Array([
+								Label(text: 'Standard Selectable', sizeMultiplier: 0.9, muted: true),
+								ListView(
+									items: coord:baseItems(),
+									selectedIndex: 1,
+									minWidthPt: 190.0,
+									heightPt: 140.0,
+									onSelect: coord:onBaseListSelect
+								)
+							])
+						),
+						Column(
+							gapPt: 4.0,
+							children: Array([
+								Label(text: 'Reorderable (Drag Rows)', sizeMultiplier: 0.9, muted: true),
+								ListView(
+									items: coord:reorderItems(),
+									selectedIndex: 0,
+									reorderable: true,
+									minWidthPt: 200.0,
+									heightPt: 140.0,
+									onSelect: coord:onReorderListSelect,
+									onReorder: coord:onReorderListReorder
+								)
+							])
+						)
+					])
+				),
+				Label(text: coord:listStatusText(), muted: true)
+			])
+		)
+	}
+
+	held Function of Node is buildTableSection(ICollectionsCoordinator is coord){
 		local TableView is tbl: (
-			columns: Array(['Widget', 'Package', 'Status', 'Active']),
-			colWidthsPt: Array([130.0, 110.0, 90.0, 70.0]),
-			rows: Array([
-				Array(['Toast', 'base:wardrobe', 'Ported', '']),
-				Array(['Popover', 'base:wardrobe', 'Ported', '']),
-				Array(['ListView', 'base:wardrobe', 'Ported', '']),
-				Array(['TableView', 'base:wardrobe', 'Ported', '']),
-				Array(['DateSelector', 'base:suit', 'Ported', '']),
-				Array(['TimeSelector', 'base:suit', 'Ported', ''])
-			]),
+			columns: coord:tableColumns(),
+			colWidthsPt: coord:tableColWidths(),
+			rows: coord:tableRows(),
 			selectedIndex: 0,
 			sortable: true,
 			autoSort: true,
 			flexCol: 1,
 			minWidthPt: 420.0,
 			heightPt: 170.0,
-			onSelect: local Function(Int is idx){
-				tableStatusEm:emit(value: "Selected row #{{idx}}");
-			},
-			onDoubleClick: local Function(Int is idx){
-				tableStatusEm:emit(value: "Double-clicked row #{{idx}}");
-			},
-			onSort: local Function(Int is colIdx, Boolean is asc){
-				local String is dir: Conditional:if({ asc }, { 'ASC' }, { 'DESC' });
-				tableStatusEm:emit(value: "Sorted col #{{colIdx}} ({{dir}})");
-			}
+			onSelect: coord:onTableSelect,
+			onDoubleClick: coord:onTableDoubleClick,
+			onSort: coord:onTableSort
 		);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 0, initOn: true);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 1, initOn: false);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 2, initOn: true);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 3, initOn: false);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 4, initOn: true);
+		CollectionsView:bindRowSwitch(tbl: tbl, coord: coord, row: 5, initOn: false);
 
-		Loops:times(count: 6, worker: local Function(Int is r){
-			local Boolean is initOn: r % 2 == 0;
-			local Switch is sw: (checked: initOn);
-			sw:onChange: local Function(Boolean is next){
-				local Int is curRow: tbl:rowOfWidget(widget: sw);
-				tbl:setCellSortNumForWidget(widget: sw, col: 3, num: Conditional:if({ next }, { 1 }, { 0 }));
-				local String is state: Conditional:if({ next }, { 'ON' }, { 'OFF' });
-				tableStatusEm:emit(value: "Row #{{curRow}} switch: {{state}}");
-			};
-			tbl:setCellWidget(
-				row: r,
-				col: 3,
-				widget: sw,
-				sortNum: Conditional:if({ initOn }, { 1 }, { 0 }),
-				hasSortNum: true
-			);
-		});
+		Column(
+			gapPt: 10.0,
+			children: Array([
+				Label(text: 'TableView', bold: true),
+				tbl,
+				Label(text: coord:tableStatusText(), muted: true)
+			])
+		)
+	}
 
+	held Function of Node is build(ICollectionsCoordinator is coord){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -81,58 +113,8 @@ Class of SuitView is CollectionsView{
 					children: Array([
 						Label(text: 'Lists & Tables', sizeMultiplier: 1.25, bold: true),
 						Label(text: 'Wardrobe ListView (selection, keyboard nav, 6-dot drag reorder) and TableView (sortable headers, resizable columns, cell widgets).', muted: true),
-						Label(text: 'ListView', bold: true),
-						FlowH(
-							mainGapPt: 16.0,
-							crossGapPt: 10.0,
-							children: Array([
-								Column(
-									gapPt: 4.0,
-									children: Array([
-										Label(text: 'Standard Selectable', sizeMultiplier: 0.9, muted: true),
-										ListView(
-											items: baseItems,
-											selectedIndex: 1,
-											minWidthPt: 190.0,
-											heightPt: 140.0,
-											onSelect: local Function(Int is idx){
-												listStatusEm:emit(value: "Selected list item #{{idx}}: {{baseItems:get(index: idx)}}");
-											}
-										)
-									])
-								),
-								Column(
-									gapPt: 4.0,
-									children: Array([
-										Label(text: 'Reorderable (Drag Rows)', sizeMultiplier: 0.9, muted: true),
-										ListView(
-											items: Array([
-												'1. Load Assets',
-												'2. Build Theme',
-												'3. Measure Tree',
-												'4. Arrange Bounds',
-												'5. Paint Layers',
-												'6. Present Frame'
-											]),
-											selectedIndex: 0,
-											reorderable: true,
-											minWidthPt: 200.0,
-											heightPt: 140.0,
-											onSelect: local Function(Int is idx){
-												listStatusEm:emit(value: "Reorderable item selected: #{{idx}}");
-											},
-											onReorder: local Function(Int is fromIdx, Int is toIdx){
-												listStatusEm:emit(value: "Reordered item {{fromIdx}} -> {{toIdx}}");
-											}
-										)
-									])
-								)
-							])
-						),
-						Label(text: listStatusEm, muted: true),
-						Label(text: 'TableView', bold: true),
-						tbl,
-						Label(text: tableStatusEm, muted: true)
+						CollectionsView:buildListSection(coord: coord),
+						CollectionsView:buildTableSection(coord: coord)
 					])
 				)
 			),

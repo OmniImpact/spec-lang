@@ -8,6 +8,8 @@ Interface is ISpecTermCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
+		['base', 'scrap', MenuEntry],
+		['base', 'struct', Array],
 		['specterm', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
 
@@ -46,6 +48,18 @@ Interface is ISpecTermCoordinator{
 
 	## Reactive About dialog open state.
 	Function of BoolEmitter is aboutOpen();
+
+	## Reactive tab-rename popover open state.
+	Function of BoolEmitter is renameOpen();
+
+	## Reactive tab-rename input text.
+	Function of TextEmitter is renameText();
+
+	## Builds menu bar entries reflecting active theme, UI scale, and font size.
+	Function of Array of MenuEntry is menuBarMenus();
+
+	## Converts [tabTitles] list into an [Array] for [TabBar].
+	Function of Array of String is tabTitleArray();
 
 	## Returns the number of open shell tabs.
 	Function of Int is tabCount();
@@ -142,4 +156,16 @@ Interface is ISpecTermCoordinator{
 
 	## Terminates all open tab PTY sessions.
 	Function is shutdownAll();
+
+	## Opens the rename popover for tab [idx] pre-filled with [currentTitle].
+	Function is startRenameTab(Int is idx, String is currentTitle);
+
+	## Commits [nextTitle] for the active rename target tab and closes the popover.
+	Function is commitRename(String is nextTitle);
+
+	## Cancels tab renaming and closes the popover.
+	Function is cancelRename();
+
+	## Handles rename popover open-state changes.
+	Function is onRenameOpenChange(Boolean is isOpen);
 }

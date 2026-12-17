@@ -32,8 +32,7 @@ Class is SpecTerm{
 
 	held local Function is wireTabBar(
 		TabBar is tabBar,
-		ISpecTermCoordinator is coord,
-		TermRenamePopover is renamePopover
+		ISpecTermCoordinator is coord
 	){
 		tabBar:onSelect: coord:selectTab;
 		tabBar:onReorder: coord:reorderTab;
@@ -47,11 +46,7 @@ Class is SpecTerm{
 					items: Array([
 						MenuEntry(
 							label: TermStrings:MENU_RENAME_TAB,
-							onSelect: {
-								coord:unfocusAllTabs();
-								renamePopover:openForTab(idx: idx, currentTitle: curTitle);
-								coord:requestRedraw();
-							}
+							onSelect: { coord:startRenameTab(idx: idx, currentTitle: curTitle); }
 						)
 					])
 				);
@@ -88,8 +83,8 @@ Class is SpecTerm{
 					onFontReset: coord:resetFontPt,
 					onUserInput: local Function(){
 						local Int is curIdx: coord:activeTabIndex();
-						if { curIdx >= 0 && curIdx < nextViews:length() } then {
-							nextViews:get(index: curIdx):handleUserInput();
+						if { curIdx >= 0 && curIdx < tabViews:length() } then {
+							tabViews:get(index: curIdx):handleUserInput();
 						}
 						coord:requestRedraw();
 					}
@@ -140,20 +135,16 @@ Class is SpecTerm{
 			slot: 'fontPt',
 			emitter: coord:fontPt(),
 			collector: coord:fontPt():collect(onEmit: local Function(Float is _p){
-				times tabViews:length() { (Int is i)
-					tabViews:get(index: i):syncViewportAndScrollBottom();
-				}
+				tabViews:each(action: local Function(TermTab is t){
+					t:syncViewportAndScrollBottom();
+				});
 			})
 		);
 		signals:track(
 			slot: 'tabTitles',
 			emitter: coord:tabTitles(),
-			collector: coord:tabTitles():collect(onEmit: local Function([String] is titles){
-				local Array of String is arr: Array();
-				times titles:length() { (Int is i)
-					arr:add(item: titles:get(index: i));
-				}
-				tabBar:tabs: arr;
+			collector: coord:tabTitles():collect(onEmit: local Function([String] is _titles){
+				tabBar:tabs: coord:tabTitleArray();
 				tabBar:markLayoutDirty();
 			})
 		);
@@ -186,9 +177,11 @@ Class is SpecTerm{
 			emitter: coord:terminalFocused(),
 			collector: coord:terminalFocused():collect(onEmit: local Function(Boolean is focused){
 				local Int is sel: coord:activeTabIndex();
-				times tabViews:length() { (Int is i)
-					tabViews:get(index: i):view:setFocused(next: focused && (i == sel));
-				}
+				local Int is idx: 0;
+				tabViews:each(action: local Function(TermTab is t){
+					t:view:setFocused(next: focused && (idx == sel));
+					idx++;
+				});
 			})
 		);
 		signals:track(
@@ -248,7 +241,7 @@ Class is SpecTerm{
 				local Array of TermTab is tabViews: Array();
 				local SignalBag is signals: ();
 
-				SpecTerm:wireTabBar(tabBar: tabBar, coord: coord, renamePopover: renamePopover);
+				SpecTerm:wireTabBar(tabBar: tabBar, coord: coord);
 				coord:spawnShellTab(startNow: false);
 
 				local Theme is initialTheme: SpecTerm:makeTheme(isDark: coord:isDarkTheme(), uiScale: coord:activeUiScale());
@@ -258,9 +251,10 @@ Class is SpecTerm{
 				rootCol: Column(
 					gapPt: 0.0,
 					crossAlign: Align:STRETCH,
-					flexFlags: Array([false, false, true, false, false]),
+					flexFlags: Array([false, false, false, true, false, false]),
 					children: Array([
 						menuHolder:menuBar as Node,
+						tabBar as Node,
 						renamePopover:popover as Node,
 						termHost as Node,
 						statusBar:bar as Node,
@@ -305,6 +299,7 @@ Class is SpecTerm{
 				coord:startInitialTab();
 				app:run(durationMs: 0);
 				signals:clear();
+				renamePopover:dispose();
 				statusBar:dispose();
 				coord:shutdownAll();
 			}

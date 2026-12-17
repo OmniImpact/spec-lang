@@ -10,20 +10,17 @@ Class of SuitView is SpecMediaView{
 		['base', 'signal', SignalBag],
 		['base', 'suit', [ISuitDialog, SuitApp]],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
-		['base', 'scrap', TabContainer],
-		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView]],
+		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView, TabBar]],
 		['base', 'wardrobe', TreeView],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specmedia', 'model', MediaKind],
-		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator, MediaTabEntry]],
+		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator]],
 		['specmedia', 'view', [MediaImageScrap, MediaVideoScrap]]
 	];
 
 	ISpecMediaCoordinator is coord;
 	local SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
-	local TabContainer is rootTabs: ();
-	local Node is codecsPage: ();
+	local TabBar is tabBar: ();
 
 	## Initializes [SpecMediaView] with [coord].
 	replace Function is init(ISpecMediaCoordinator is coord){
@@ -95,69 +92,56 @@ Class of SuitView is SpecMediaView{
 		);
 	}
 
-	local Function of Node is buildTabPage(MediaTabEntry is entry){
-		if { entry:kind == MediaKind:IMAGE } then {
-			return MediaImageScrap(image: entry:image);
-		}
-		local Node is controls: buildMediaControls(player: entry:player);
-		if { entry:kind == MediaKind:VIDEO } then {
-			return Column(
-				gapPt: 6.0,
-				flexFlags: Array([true, false]),
-				children: Array([
-					ZStack(children: Array([
-						MediaVideoScrap(player: entry:player) as Node,
-						buildStatsOverlay(player: entry:player)
-					])) as Node,
-					controls
-				])
-			);
-		}
-		return Column(
-			gapPt: 8.0,
-			flexFlags: Array([true, false]),
-			children: Array([
-				Center(child: Label(text: 'Audio Stream')) as Node,
-				controls
-			])
-		);
-	}
-
-	local Function is syncTabs(){
-		local Array of String is titles: Array(['Codecs']);
-		local Array of Node is pages: Array([codecsPage]);
-		each coord:mediaTabs() { (MediaTabEntry is entry)
-			titles:add(item: entry:title);
-			pages:add(item: buildTabPage(entry: entry));
-		}
-		rootTabs:setPages(titles: titles, pages: pages, selectedIndex: coord:activeTabIndex():current());
-	}
-
 	replace Function of Node is onCreate(){
 		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
 		attachedApp:setMenuBar(menuBar: topBar);
 
-		codecsPage: TreeView(roots: coord:codecTreeRoots());
-		rootTabs: TabContainer(
-			titles: Array(['Codecs']),
-			pages: Array([codecsPage]),
-			closable: false,
-			onTabChange: coord:selectTab
+		tabBar: TabBar(
+			tabs: coord:tabTitles(),
+			selectedIndex: coord:activeTabIndex(),
+			onSelect: coord:selectTab
 		);
-		syncTabs();
 
 		bag:track(slot: 'tabsRev', emitter: coord:tabsRevision(), collector: coord:tabsRevision():collect(
 			onEmit: local Function(Int is _rev){
-				syncTabs();
+				tabBar:tabs: coord:tabTitles();
+				tabBar:markLayoutDirty();
+				tabBar:invalidate();
 			}
 		));
-		bag:track(slot: 'activeTab', emitter: coord:activeTabIndex(), collector: coord:activeTabIndex():collect(
-			onEmit: local Function(Int is idx){
-				if { rootTabs:selectedIndex != idx } then {
-					rootTabs:setSelectedIndex(idx: idx);
-				}
-			}
-		));
+
+		local IMediaPlayer is player: coord:activePlayer();
+		local Node is codecsPage: Padding(
+			all: 0.0,
+			visible: coord:codecsVisible(),
+			child: TreeView(roots: coord:codecTreeRoots())
+		);
+		local Node is imagePage: Padding(
+			all: 0.0,
+			visible: coord:imageVisible(),
+			child: MediaImageScrap(image: coord:activeImage())
+		);
+		local Node is videoPage: Column(
+			gapPt: 6.0,
+			visible: coord:videoVisible(),
+			flexFlags: Array([true, false]),
+			children: Array([
+				ZStack(children: Array([
+					MediaVideoScrap(player: player) as Node,
+					buildStatsOverlay(player: player)
+				])) as Node,
+				buildMediaControls(player: player)
+			])
+		);
+		local Node is audioPage: Column(
+			gapPt: 8.0,
+			visible: coord:audioVisible(),
+			flexFlags: Array([true, false]),
+			children: Array([
+				Center(child: Label(text: 'Audio Stream')) as Node,
+				buildMediaControls(player: player)
+			])
+		);
 
 		return Column(
 			flexFlags: Array([false, true]),
@@ -165,7 +149,14 @@ Class of SuitView is SpecMediaView{
 				topBar as Node,
 				Panel(
 					paddingPt: 6.0,
-					child: rootTabs
+					child: Column(
+						gapPt: 4.0,
+						flexFlags: Array([false, true]),
+						children: Array([
+							tabBar as Node,
+							ZStack(children: Array([codecsPage, imagePage, videoPage, audioPage])) as Node
+						])
+					)
 				) as Node
 			])
 		);

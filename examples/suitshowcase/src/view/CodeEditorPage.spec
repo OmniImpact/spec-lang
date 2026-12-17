@@ -6,42 +6,26 @@ Class of SuitView is CodeEditorPage{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [TextEmitter, BoolEmitter]],
-		['base', 'fabric', [FillStyle, SolidFill]],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', CodeEditorView],
 		['suitshowcase', 'util', ShowcaseIcons],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', [ICodeEditorCoordinator, IShowcaseCoordinator]]
 	];
 
 	held Function of Node is build(IShowcaseCoordinator is vm){
-		local TextEmitter is docText: (initial: "#! Spec syntax highlighting demo\nClass is Greeter{\n\tString is name: 'World';\n\tInt is count: 42;\n\n\tFunction is greet(){\n\t\t# Print a greeting\n\t\tlocal String is msg: 'Hello, ' . :name;\n\t}\n}\n");
-		local TextEmitter is langEm: (initial: 'spec');
-		local BoolEmitter is wrapEm: (initial: true);
-		local BoolEmitter is numsEm: (initial: true);
-		local BoolEmitter is monoEm: (initial: true);
-		local BoolEmitter is bgEm: (initial: true);
-		local TextEmitter is cursorEm: (initial: 'Ln 1, Col 1');
-
+		local ICodeEditorCoordinator is coord: vm:codeEditor();
 		local CodeEditorView is editor: (
-			text: docText,
-			language: langEm,
-			wrap: wrapEm,
-			lineNumbers: numsEm,
-			monospace: monoEm,
-			showBackground: bgEm,
-			cursorStatus: cursorEm
+			text: coord:docText(),
+			language: coord:language(),
+			wrap: coord:wrap(),
+			lineNumbers: coord:lineNumbers(),
+			monospace: coord:monospace(),
+			showBackground: coord:showBackground(),
+			cursorStatus: coord:cursorStatus()
 		);
 		editor:addGutterBar(startLine: 1, endLine: 3, fill: vm:getTheme():tints:positive);
-		editor:addGutterLineBackground(startLine: 5, endLine: 7, fill: SolidFill(colorA: vm:getTheme():tints:hint:baseColorA():withAlphaByte(a: 80)) as FillStyle);
+		editor:addGutterLineBackground(startLine: 5, endLine: 7, fill: coord:demoGutterFill());
 		editor:setGutterIcon(line: 5, svg: ShowcaseIcons:FILLED_STAR_SVG);
-
-		local Array of String is langs: Array(['spec', 'json', 'python', 'c', 'markdown', 'plain']);
-		local ScrollView is editorScroll: (child: editor, horizontal: !wrapEm:current(), compact: true, showEndCaps: true, showJumpButtons: true);
-		wrapEm:collect(onEmit: local Function(Boolean is wrap){
-			editorScroll:setHorizontal(next: !wrap);
-			vm:requestRedraw();
-		});
 
 		ScrollView(
 			showEndCaps: true,
@@ -58,44 +42,45 @@ Class of SuitView is CodeEditorPage{
 							crossGapPt: 6.0,
 							children: Array([
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: local Function(Boolean is next){ wrapEm:emit(value: next); vm:requestRedraw(); }),
+									Switch(checked: true, onChange: coord:setWrap),
 									Label(text: 'Wrap')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: local Function(Boolean is next){ numsEm:emit(value: next); vm:requestRedraw(); }),
+									Switch(checked: true, onChange: coord:setLineNumbers),
 									Label(text: 'Line Numbers')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: local Function(Boolean is next){ monoEm:emit(value: next); vm:requestRedraw(); }),
+									Switch(checked: true, onChange: coord:setMonospace),
 									Label(text: 'Monospace')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: local Function(Boolean is next){ bgEm:emit(value: next); vm:requestRedraw(); }),
+									Switch(checked: true, onChange: coord:setShowBackground),
 									Label(text: 'Background')
 								])),
 								Row(gapPt: 6.0, children: Array([
 									Label(text: 'Language:'),
 									SelectDropdown(
-										options: langs,
+										options: coord:languages(),
 										selectedIndex: 0,
-										onSelect: local Function(Int is idx){
-											Conditional:if({ idx >= 0 && idx < langs:length() }, {
-												langEm:emit(value: langs:get(index: idx));
-												vm:requestRedraw();
-											});
-										}
+										onSelect: coord:selectLanguage
 									)
 								])),
-								Button(label: 'Undo', onClick: local Function(){ editor:undo(); vm:requestRedraw(); }),
-								Button(label: 'Redo', onClick: local Function(){ editor:redo(); vm:requestRedraw(); })
+								Button(label: 'Undo', onClick: editor:undo),
+								Button(label: 'Redo', onClick: editor:redo)
 							])
 						),
 						Panel(
 							heightPt: 260.0,
 							paddingPt: 2.0,
-							child: editorScroll
+							child: ScrollView(
+								child: editor,
+								horizontal: coord:horizontalScroll(),
+								compact: true,
+								showEndCaps: true,
+								showJumpButtons: true
+							)
 						),
-						Label(text: cursorEm, muted: true)
+						Label(text: coord:cursorStatus(), muted: true)
 					])
 				)
 			)

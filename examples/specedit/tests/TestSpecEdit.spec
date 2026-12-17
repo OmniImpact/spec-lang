@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		['base', 'stitch', [MenuBar, Panel]],
 		['base', 'sys', [as Dir(), as File()]],
 		['base', 'wardrobe', [FileTreeView, TreeNode, TreeView]],
-		['specedit', 'util', [FileStoreAdapter, SettingsCategory, SpecEditStrings]],
+		['specedit', 'util', [EditorHostAdapter, FileStoreAdapter, SettingsCategory, SpecEditStrings]],
 		['specedit', 'coordinator', [AboutCoordinator, EditorCoordinator]],
 		['specedit', 'view', EditorView]
 	];
@@ -156,6 +156,14 @@ Class of SpecUnitTest is TestSpecEdit{
 		local EditorCoordinator is coord: (fileStore: FileStoreAdapter());
 		local EditorView is ev: (coord: coord);
 		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: ev);
+		coord:bindHost(host: EditorHostAdapter(
+			app: app,
+			root: ev:getRootNode(),
+			editorBody: ev:getEditorBody(),
+			fileTree: ev:getFileTree(),
+			ctxMenu: ev:getContextMenu(),
+			readOnlyMode: coord:conflict():getReadOnlyMode()
+		));
 		Assert:isFalse(coord:fileTreeEnabled:current());
 
 		# Open a document with repeated text

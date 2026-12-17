@@ -28,6 +28,15 @@ Interface is ICanvasCoordinator{
 	## Returns the currently active [DrawDoc].
 	Function of DrawDoc is currentDoc();
 
+	## Returns the active document width in pixels (or default when no doc is open).
+	Function of Int is docWidth();
+
+	## Returns the active document height in pixels (or default when no doc is open).
+	Function of Int is docHeight();
+
+	## Returns the active document background ARGB color (or default when no doc is open).
+	Function of Int is docBackgroundColor();
+
 	## Acquires the document render lock when [CanvasView:stablePainting] is enabled.
 	Function is lockDoc();
 

@@ -6,24 +6,30 @@ Interface is IOptionsCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [EnumEmitter, IntEmitter]],
-		['theojack', 'model', CardStyle]
+		['base', 'signal', EnumEmitter],
+		['theojack', 'coordinator', 'interfaces', CardDisplay]
 	];
 
-	## Returns the reactive emitter for the pending [CardStyle].
-	##
-	## @return: Card style emitter.
-	Function of EnumEmitter of CardStyle is selectedStyle();
+	## Returns the reactive preview [CardDisplay] emitter.
+	Function of EnumEmitter of CardDisplay is previewCard();
 
-	## Returns the reactive emitter for the pending starting bankroll.
-	##
-	## @return: Starting amount emitter.
-	Function of IntEmitter is selectedAmount();
+	## Returns the available card style option labels.
+	Function of [String] is styleOptions();
 
-	## Returns the reactive emitter for the pending round count.
-	##
-	## @return: Round count emitter.
-	Function of IntEmitter is selectedRounds();
+	## Returns the currently selected card style label.
+	Function of String is selectedStyleName();
+
+	## Returns the currently selected starting bankroll as text.
+	Function of String is selectedAmountText();
+
+	## Returns the available round-count option labels.
+	Function of [String] is roundOptions();
+
+	## Returns the currently selected round count as text.
+	Function of String is selectedRoundsText();
+
+	## Handles an options screen key event; returns `true` if consumed.
+	Function of Boolean is handleKey(Boolean is isEsc);
 
 	## Updates the pending card style by display [name].
 	##

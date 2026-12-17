@@ -149,6 +149,22 @@ Class of ILayersCoordinator is LayersCoordinator{
 		arr:set(index: idx, item: item);
 	}
 
+	replace Function is onTreeSelect(TreeNode is node){
+		selectTreeNode(id: node:id);
+	}
+
+	replace Function is onTreeToggle(TreeNode is node){
+		toggleTreeNodeExpanded(id: node:id, expanded: node:expanded);
+	}
+
+	replace Function is onTreeAction(TreeNode is node){
+		toggleNodeVisibility(id: node:id);
+	}
+
+	replace Function is onTreeReorder(TreeNode is src, TreeNode is dst, Int is zone){
+		reorderTreeNode(srcId: src:id, dstId: dst:id, zone: zone);
+	}
+
 	replace Function is selectTreeNode(String is id){
 		withActiveDoc(action: local Function(DrawDoc is doc){
 			local Int is sid: parseNodeNumId(id: id, prefix: LayersCoordinator:NODE_SHAPE_PREFIX);

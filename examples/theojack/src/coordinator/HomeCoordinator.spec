@@ -8,15 +8,16 @@ Class of IHomeCoordinator is HomeCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, EnumEmitter]],
 		['base', 'sys', as Time()],
-		['theojack', 'coordinator', 'interfaces', IHomeCoordinator],
-		['theojack', 'model', [Card, CardStyle]]
+		['theojack', 'coordinator', 'interfaces', [CardDisplay, IHomeCoordinator]],
+		['theojack', 'model', [Card, CardStyle]],
+		['theojack', 'util', CardDisplayFormatter]
 	];
 
 	Card is heroCardValue: ();
 	EnumEmitter of CardStyle is cardStyleEmitter: (initial: CardStyle:WIREFRAME);
+	EnumEmitter of CardDisplay is heroCardEmitter: (initial: CardDisplay());
 	BoolEmitter is aboutOpenEmitter: (initial: false);
 	Int is lastCardMs: 0;
-	Function(Card) is onCardChanged: local Function(Card is next){};
 	Function() is onOpenPlay: {};
 	Function() is onOpenRules: {};
 	Function() is onOpenOptions: {};
@@ -38,6 +39,7 @@ Class of IHomeCoordinator is HomeCoordinator{
 	){
 		heroCardValue: Card():randomCard();
 		cardStyleEmitter: EnumEmitter(initial: initialStyle);
+		heroCardEmitter: EnumEmitter(initial: CardDisplayFormatter:fromCard(card: heroCardValue, style: initialStyle));
 		aboutOpenEmitter: BoolEmitter(initial: false);
 		lastCardMs: monotonicMs();
 		:onOpenPlay: onOpenPlay;
@@ -46,40 +48,43 @@ Class of IHomeCoordinator is HomeCoordinator{
 		:onQuit: onQuit;
 	}
 
-	## Returns the current hero [Card].
+	## Returns the reactive hero [CardDisplay] emitter.
 	##
-	## @return: Active [Card].
-	replace Function of Card is heroCard(){ heroCardValue }
+	## @return: Hero card display emitter.
+	replace Function of EnumEmitter of CardDisplay is heroCard(){ heroCardEmitter }
 
 	## Returns the reactive [CardStyle] emitter.
 	##
 	## @return: Style emitter.
-	replace Function of EnumEmitter of CardStyle is cardStyle(){ cardStyleEmitter }
+	Function of EnumEmitter of CardStyle is cardStyle(){ cardStyleEmitter }
 
 	## Returns the reactive About-dialog visibility emitter.
 	##
 	## @return: Boolean visibility emitter.
 	replace Function of BoolEmitter is aboutOpen(){ aboutOpenEmitter }
 
-	## Registers [handler] to be invoked when the hero card rotates.
-	##
-	## @param handler: Callback receiving the new [Card].
-	replace Function is bindOnCardChanged(Function(Card) is handler){
-		onCardChanged: handler;
-	}
-
 	## Updates the active [CardStyle] emitter to [next].
 	##
 	## @param next: New [CardStyle].
 	Function is setCardStyle(CardStyle is next){
 		cardStyleEmitter:emit(value: next);
+		heroCardEmitter:emit(value: CardDisplayFormatter:fromCard(card: heroCardValue, style: next));
 	}
 
-	## Picks a new random hero card and notifies [onCardChanged].
+	## Picks a new random hero card and emits an updated [CardDisplay].
 	Function is randomizeCard(){
 		heroCardValue: Card():randomCard();
 		lastCardMs: monotonicMs();
-		onCardChanged(heroCardValue);
+		heroCardEmitter:emit(value: CardDisplayFormatter:fromCard(card: heroCardValue, style: cardStyleEmitter:current()));
+	}
+
+	## Handles a home screen key event; returns `true` if consumed.
+	replace Function of Boolean is handleKey(String is key, Boolean is isEsc, Boolean is isChar){
+		if { isEsc || (isChar && key:toLower() == 'q') } then {
+			quit();
+			return true;
+		}
+		false;
 	}
 
 	## Advances the hero-card rotation timer; returns `true` when the card changed.

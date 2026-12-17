@@ -8,13 +8,12 @@ Class of SuitView is SpecDrawView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'fabric', ThemePreset],
-		['base', 'suit', [ICursor, ISuitDialog, SuitApp, SvgCursor, Theme]],
+		['base', 'suit', ISuitDialog],
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
 		['base', 'scrap', [TabToolbar, TabToolbarContainer, TabToolbarGroup]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specdraw', 'util', [DropCursorUtil, SpecDrawConsts, SpecDrawStrings]],
+		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'view', [
 			AboutDialogView, DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
 		]],
@@ -22,27 +21,18 @@ Class of SuitView is SpecDrawView{
 	];
 
 	ISpecDrawCoordinator is coord;
-	SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
-	local Int is dropCursorId: -1;
+	local MenuBar is topMenuBar: ();
 
 	replace Function is init(ISpecDrawCoordinator is coord){
 		:coord: coord;
 	}
 
-	replace Function is onAttach(SuitApp is app){
-		attachedApp: app;
-		bag:track(slot: 'title', emitter: coord:windowTitle(), collector: coord:windowTitle():collect(onEmit: attachedApp:setTitle));
-		bag:track(slot: 'theme', emitter: coord:themePreset(), collector: coord:themePreset():collect(
-			onEmit: local Function(ThemePreset is preset){
-				attachedApp:setTheme(theme: Theme:forPreset(preset: preset));
-			}
-		));
-	}
+	## Returns the [MenuBar] built by [onCreate].
+	Function of MenuBar is getMenuBar(){ topMenuBar }
 
 	replace Function is onDestroy(){
 		bag:clear();
-		clearDropCursor();
 	}
 
 	replace Function of Array of ISuitDialog is dialogs(){
@@ -64,8 +54,7 @@ Class of SuitView is SpecDrawView{
 
 	replace Function of Node is onCreate(){
 		local MenuBar is topBar: (menus: coord:topMenuBarMenus(), useOsMenuBar: true, drawChrome: true);
-		attachedApp:setTheme(theme: Theme:forPreset(preset: coord:themePreset():current()));
-		attachedApp:setMenuBar(menuBar: topBar);
+		topMenuBar: topBar;
 
 		local Array of Node is docks: buildSidebarDocks(coord: coord);
 		local Node is leftRegion: docks:get(index: 0);
@@ -202,11 +191,7 @@ Class of SuitView is SpecDrawView{
 		tbGroup:registerToolbar(toolbar: TabToolbar(
 			id: 'palette',
 			title: SpecDrawStrings:PANEL_PALETTE,
-			content: PaletteView():build(
-				coord: coord:palette(),
-				onDragStart: onSwatchDragStart,
-				onDragEnd: onSwatchDragEnd
-			),
+			content: PaletteView():build(coord: coord:palette(), bag: bag),
 			defaultContainerId: 'right_bottom'
 		));
 		tbGroup:applyLayoutJson(jsonStr: coord:toolbarLayout());
@@ -248,24 +233,5 @@ Class of SuitView is SpecDrawView{
 			])
 		);
 		return Array([leftRegion, rightRegion]);
-	}
-
-	local Function is onSwatchDragStart(String is payload){
-		clearDropCursor();
-		local SvgCursor is cur: DropCursorUtil:buildDropCursor(payload: payload);
-		dropCursorId: attachedApp:registerCursor(cursor: cur as ICursor);
-		attachedApp:setCursorOverride(cursorId: dropCursorId);
-	}
-
-	local Function is onSwatchDragEnd(String is _payload){
-		clearDropCursor();
-	}
-
-	local Function is clearDropCursor(){
-		attachedApp:clearCursorOverride();
-		if { dropCursorId >= 100 } then {
-			attachedApp:unregisterCursor(id: dropCursorId);
-			dropCursorId: -1;
-		}
 	}
 }

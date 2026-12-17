@@ -27,6 +27,8 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 	[Int] is cachedPixels: [];
 	Int is cachedW: 0;
 	Int is cachedH: 0;
+	Int is canvasW: 0;
+	Int is canvasH: 0;
 	Boolean is renderDirty: true;
 	Boolean is paletteDirty: true;
 
@@ -38,6 +40,7 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 
 	Function is onQuit: {};
 
+	local BoolEmitter is hasFractalEm: (initial: false);
 	local BoolEmitter is antialiasingEm: (initial: false);
 	local BoolEmitter is paletteRotateEm: (initial: false);
 	local BoolEmitter is helpOpenEm: (initial: false);
@@ -48,6 +51,7 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 		:onQuit: onQuit;
 	}
 
+	replace Function of BoolEmitter is hasFractalEmitter(){ hasFractalEm }
 	replace Function of BoolEmitter is antialiasing(){ antialiasingEm }
 	replace Function of BoolEmitter is paletteRotate(){ paletteRotateEm }
 	replace Function of BoolEmitter is helpOpen(){ helpOpenEm }
@@ -83,6 +87,7 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 		if { activeFractal:length() > 0 } then {
 			viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
 		}
+		hasFractalEm:emit(value: activeFractal:length() > 0);
 		markRenderDirty();
 	}
 
@@ -113,6 +118,7 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 		if { elapsed < 0 } then { elapsed: elapsed + 6000; }
 		paletteOffset: toFloat(value: elapsed) / 6000.0;
 		paletteDirty: true;
+		notifyRenderChanged();
 		return true;
 	}
 
@@ -212,6 +218,28 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 		if { key == 'h' || key == 'H' || key == '?' } then { openHelp(); return true; }
 		return false;
 	}
+
+	replace Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is isChar){
+		if { isChar } then {
+			return handleShortcut(key: key, ctrl: ctrl);
+		}
+		return false;
+	}
+
+	replace Function is setCanvasSize(Int is w, Int is h){
+		if { canvasW == w && canvasH == h } then { return; }
+		canvasW: w;
+		canvasH: h;
+		ensurePixels(w: w, h: h);
+	}
+
+	replace Function of [Int] is currentPixels(){
+		ensurePixels(w: canvasW, h: canvasH);
+	}
+
+	replace Function of Int is currentPixelWidth(){ cachedW }
+
+	replace Function of Int is currentPixelHeight(){ cachedH }
 
 	replace Function of [Int] is ensurePixels(Int is w, Int is h){
 		if { !hasFractal() || w <= 0 || h <= 0 } then {

@@ -6,24 +6,15 @@ Interface is IGameCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
-		['theojack', 'model', [Card, CardStyle]]
+		['base', 'signal', [BoolEmitter, ListEmitter, TextEmitter]],
+		['theojack', 'coordinator', 'interfaces', CardDisplay]
 	];
 
-	## Returns the active [CardStyle] for rendering cards.
-	Function of CardStyle is cardStyle();
+	## Reactive dealer hand display DTO list.
+	Function of ListEmitter of CardDisplay is dealerHand();
 
-	## Returns the dealer's current cards.
-	Function of [Card] is dealerCards();
-
-	## Returns the player's current cards.
-	Function of [Card] is playerCards();
-
-	## Returns `true` while the dealer's hole card should remain face-down.
-	Function of Boolean is shouldHideDealerHole();
-
-	## Monotonic revision emitter incremented whenever card hands or visibility change.
-	Function of IntEmitter is handVersion();
+	## Reactive player hand display DTO list.
+	Function of ListEmitter of CardDisplay is playerHand();
 
 	## Reactive flag: `true` during the betting phase before cards are dealt.
 	Function of BoolEmitter is betting();
@@ -84,4 +75,7 @@ Interface is IGameCoordinator{
 
 	## Returns to the home screen.
 	Function is goHome();
+
+	## Handles a gameplay screen key event; returns `true` if consumed.
+	Function of Boolean is handleKey(Boolean is isEsc);
 }

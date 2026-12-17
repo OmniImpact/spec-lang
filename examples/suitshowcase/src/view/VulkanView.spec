@@ -6,13 +6,11 @@ Class of SuitView is VulkanView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', TextEmitter],
-		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
-		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
+		['suitshowcase', 'coordinator', 'interfaces', IVulkanCoordinator]
 	];
 
-	held Function of Node is buildCubeCard(IShowcaseCoordinator is vm){
+	held Function of Node is buildCubeCard(IVulkanCoordinator is coord){
 		Column(gapPt: 6.0, children: Array([
 			Label(text: 'Spinning 3D Cube', bold: true),
 			Panel(
@@ -20,7 +18,7 @@ Class of SuitView is VulkanView{
 					widthPt: 200.0,
 					heightPt: 200.0,
 					sphereInCube: false,
-					speedMult: vm:speedMult(),
+					speedMult: coord:speedMult(),
 					tooltip: 'Spinning Vulkan 3D cube (transparent background)'
 				)
 			),
@@ -30,9 +28,9 @@ Class of SuitView is VulkanView{
 					Slider(
 						minVal: 0.2,
 						maxVal: 4.0,
-						value: vm:speedMult(),
+						value: coord:speedMult(),
 						step: 0.1,
-						onChange: vm:setSpeedMult
+						onChange: coord:setSpeedMult
 					)
 				]),
 				gapPt: 8.0,
@@ -41,17 +39,16 @@ Class of SuitView is VulkanView{
 		]))
 	}
 
-	held Function of Node is buildSphereCard(IShowcaseCoordinator is vm){
-		local Color is initSphereCol: (r: 175, g: 178, b: 184);
+	held Function of Node is buildSphereCard(IVulkanCoordinator is coord){
 		local VulkanViewport is sphereCubeView: (
 			widthPt: 200.0,
 			heightPt: 200.0,
 			sphereInCube: true,
-			sphereColor: initSphereCol,
+			sphereColor: coord:initialSphereColor(),
+			specularity: coord:specularity(),
+			reflectivity: coord:reflectivity(),
 			tooltip: 'Gray sphere inside inward-facing colored Vulkan cube room'
 		);
-		local TextEmitter is specEm: (initial: '55%');
-		local TextEmitter is reflEm: (initial: '25%');
 
 		Column(gapPt: 6.0, children: Array([
 			Label(text: 'Sphere in Colored Cube Room', bold: true),
@@ -60,11 +57,8 @@ Class of SuitView is VulkanView{
 				children: Array([
 					Label(text: 'Sphere Color:'),
 					ColorSwatchDropdown(
-						color: initSphereCol,
-						onChange: local Function(Color is nextCol){
-							sphereCubeView:setSphereColor(next: nextCol);
-							vm:requestRedraw();
-						}
+						color: coord:initialSphereColor(),
+						onChange: sphereCubeView:setSphereColor
 					)
 				]),
 				gapPt: 8.0
@@ -77,12 +71,9 @@ Class of SuitView is VulkanView{
 						maxVal: 100.0,
 						value: 55.0,
 						step: 1.0,
-						onChange: local Function(Float is v){
-							sphereCubeView:setSpecularity(next: v / 100.0);
-							specEm:emit(value: "{{v as Int}}%");
-						}
+						onChange: coord:setSpecularity
 					),
-					Label(text: specEm, muted: true)
+					Label(text: coord:specularityText(), muted: true)
 				]),
 				gapPt: 8.0,
 				flexFlags: Array([false, true, false])
@@ -95,12 +86,9 @@ Class of SuitView is VulkanView{
 						maxVal: 100.0,
 						value: 25.0,
 						step: 1.0,
-						onChange: local Function(Float is v){
-							sphereCubeView:setReflectivity(next: v / 100.0);
-							reflEm:emit(value: "{{v as Int}}%");
-						}
+						onChange: coord:setReflectivity
 					),
-					Label(text: reflEm, muted: true)
+					Label(text: coord:reflectivityText(), muted: true)
 				]),
 				gapPt: 8.0,
 				flexFlags: Array([false, true, false])
@@ -108,7 +96,7 @@ Class of SuitView is VulkanView{
 		]))
 	}
 
-	held Function of Node is build(IShowcaseCoordinator is vm){
+	held Function of Node is build(IVulkanCoordinator is coord){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -119,8 +107,8 @@ Class of SuitView is VulkanView{
 						Label(text: 'Offscreen Vulkan 3D viewports composited over Suit panels with transparent backgrounds.', muted: true),
 						Row(
 							children: Array([
-								VulkanView:buildCubeCard(vm: vm),
-								VulkanView:buildSphereCard(vm: vm)
+								VulkanView:buildCubeCard(coord: coord),
+								VulkanView:buildSphereCard(coord: coord)
 							]),
 							gapPt: 16.0
 						)

@@ -7,10 +7,9 @@ Class is CleoSelectorView{
 
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
-		['base', 'struct', Array],
+		['base', 'signal', StringListEmitter],
 		['base', 'sys', [as Input(), as Output()]],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
-		['cleoweather', 'model', MenuRow],
 		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
@@ -43,23 +42,19 @@ Class is CleoSelectorView{
 		);
 	}
 
-	## Renders a titled selection menu and prompts until [trySelect] returns `''`.
+	## Renders a titled selection menu bound to [items].
 	##
 	## @param subtitle: Window title suffix (`Step 1 of 2` / `Step 2 of 2`).
 	## @param title: Section header text.
 	## @param titleColor: Section title ANSI foreground color code.
 	## @param titleBg: Section title ANSI background color code.
-	## @param rows: Pre-formatted [MenuRow] entries to display.
-	## @param prompt: Input prompt label.
-	## @param trySelect: Validation callback returning `''` on success or an error message.
-	local Function is renderMenuAndPrompt(
+	## @param items: Reactive menu line emitter.
+	local Function is renderMenu(
 		String is subtitle,
 		String is title,
 		Int is titleColor,
 		Int is titleBg,
-		Array of MenuRow is rows,
-		String is prompt,
-		Function of String(String) is trySelect
+		StringListEmitter is items
 	){
 		local Cleo is ui: buildMenuUi(subtitle: subtitle);
 		local CleoSection is sec: ui:addSection(
@@ -69,50 +64,51 @@ Class is CleoSelectorView{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: CleoWeatherConstants:COLOR_MENU_FG)
 		);
-		times rows:length() { (Int is i)
-			local MenuRow is r: rows:get(index: i);
-			sec:addLine(text: r:text, color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW), rightText: r:rightText);
-		}
+		sec:bindLines(items: items, color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW));
 		ui:render();
+		sec:unbind();
+	}
 
-		local Boolean is picked: false;
-		until { picked } {
-			consOut(text: prompt);
-			readLine(onLine: local Function(String is lineText){
-				local String is errMsg: trySelect(lineText);
-				if { errMsg == '' } then {
-					picked: true;
-				} else {
-					line(errMsg);
-				}
-			});
-		}
+	## Prompts stdin once with [prompt] and returns the entered line (or empty on EOF).
+	##
+	## @param prompt: Prompt label written to stdout.
+	## @return: Entered line text.
+	local Function of String is promptLine(String is prompt){
+		consOut(text: prompt);
+		local String is text: '';
+		readLine(onLine: local Function(String is lineText){ text: lineText; });
+		return text;
+	}
+
+	## Prints a validation error line to stdout.
+	##
+	## @param errMsg: Error text to display.
+	local Function is renderError(String is errMsg){
+		line(errMsg);
 	}
 
 	## Prompts the user to select a US state from [coord].
 	Function is chooseState(){
-		renderMenuAndPrompt(
+		renderMenu(
 			subtitle: 'Step 1 of 2',
 			title: ' Choose a US State ',
 			titleColor: CleoWeatherConstants:COLOR_STATE_TITLE,
 			titleBg: CleoWeatherConstants:COLOR_STATE_BG,
-			rows: coord:stateMenuRows(),
-			prompt: coord:statePrompt(),
-			trySelect: coord:trySelectStateInput
+			items: coord:stateMenuLineEmitter()
 		);
+		coord:promptSelectState(onPrompt: promptLine, onInvalid: renderError);
 	}
 
 	## Prompts the user to select a major city in the chosen state from [coord].
 	Function is chooseCity(){
-		renderMenuAndPrompt(
+		renderMenu(
 			subtitle: 'Step 2 of 2',
 			title: coord:cityMenuTitle(),
 			titleColor: CleoWeatherConstants:COLOR_CITY_TITLE,
 			titleBg: CleoWeatherConstants:COLOR_CITY_BG,
-			rows: coord:cityMenuRows(),
-			prompt: coord:cityPrompt(),
-			trySelect: coord:trySelectCityInput
+			items: coord:cityMenuLineEmitter()
 		);
+		coord:promptSelectCity(onPrompt: promptLine, onInvalid: renderError);
 	}
 
 	## Prints an error message when `locations.json` could not be loaded.

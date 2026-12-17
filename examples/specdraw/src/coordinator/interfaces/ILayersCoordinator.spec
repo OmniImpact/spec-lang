@@ -32,6 +32,12 @@ Interface is ILayersCoordinator{
 	## Reorders or reparents [srcId] relative to [dstId] ([zone]: `-1` before, `0` into group, `1` after).
 	Function is reorderTreeNode(String is srcId, String is dstId, Int is zone);
 
+	## Tree-widget adapter callbacks forwarding [TreeNode] events directly to the coordinator.
+	Function is onTreeSelect(TreeNode is node);
+	Function is onTreeToggle(TreeNode is node);
+	Function is onTreeAction(TreeNode is node);
+	Function is onTreeReorder(TreeNode is src, TreeNode is dst, Int is zone);
+
 	## Adds a new drawing layer.
 	Function is addLayer();
 

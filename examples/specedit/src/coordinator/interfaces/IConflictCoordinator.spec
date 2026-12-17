@@ -21,4 +21,9 @@ Interface is IConflictCoordinator{
 	## Alert confirmation intents.
 	Function is confirmAlert();
 	Function is dismissAlert();
+
+	## Conflict resolution intents triggered from [ConflictBannerView].
+	Function is requestReload();
+	Function is requestOverwrite();
+	Function is openAsNewTab();
 }

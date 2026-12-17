@@ -8,6 +8,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
 		['base', 'net', [HttpError, HttpResponse]],
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleoweather', 'coordinator', 'interfaces', [ILocationStore, IWeatherClient, IWeatherCoordinator]],
@@ -25,6 +26,9 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 	String is errorDetail: '';
 	ForecastReport is report: ();
 	local ForecastParser is parser: ();
+	local StringListEmitter is stateMenuEm: (initial: []);
+	local StringListEmitter is cityMenuEm: (initial: []);
+	local StringListEmitter is forecastEm: (initial: []);
 
 	## Initializes the coordinator by loading US states and cities from [locationStore].
 	##
@@ -268,6 +272,78 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		return "  Unknown city '{{trimmed}}'. Enter a number (1-{{st:cities:length()}}) or city name.";
 	}
 
+	local Function of [String] is formatMenuLines(Array of MenuRow is rows){
+		local [String] is out: [];
+		times rows:length() { (Int is i)
+			local MenuRow is r: rows:get(index: i);
+			if { r:rightText != '' } then {
+				out:push(item: "{{r:text}}  ({{r:rightText}})");
+			} else {
+				out:push(item: r:text);
+			}
+		}
+		return out;
+	}
+
+	## Returns a reactive [StringListEmitter] of formatted state menu lines.
+	##
+	## @return: State menu line emitter.
+	replace Function of StringListEmitter is stateMenuLineEmitter(){
+		stateMenuEm:emit(value: formatMenuLines(rows: stateMenuRows()));
+		return stateMenuEm;
+	}
+
+	## Returns a reactive [StringListEmitter] of formatted city menu lines.
+	##
+	## @return: City menu line emitter.
+	replace Function of StringListEmitter is cityMenuLineEmitter(){
+		cityMenuEm:emit(value: formatMenuLines(rows: cityMenuRows()));
+		return cityMenuEm;
+	}
+
+	local Function is promptUntilValid(
+		String is prompt,
+		Function of String(String) is trySelect,
+		Function of String(String) is onPrompt,
+		Function(String) is onInvalid
+	){
+		local Boolean is picked: false;
+		until { picked } {
+			local String is errMsg: trySelect(onPrompt(prompt));
+			if { errMsg == '' } then {
+				picked: true;
+			} else {
+				onInvalid(errMsg);
+			}
+		}
+	}
+
+	## Prompts and retries state selection via [onPrompt] and [onInvalid] until valid.
+	##
+	## @param onPrompt: Boundary callback displaying a prompt and returning one input line.
+	## @param onInvalid: Boundary callback displaying a validation message.
+	replace Function is promptSelectState(Function of String(String) is onPrompt, Function(String) is onInvalid){
+		promptUntilValid(
+			prompt: statePrompt(),
+			trySelect: trySelectStateInput,
+			onPrompt: onPrompt,
+			onInvalid: onInvalid
+		);
+	}
+
+	## Prompts and retries city selection via [onPrompt] and [onInvalid] until valid.
+	##
+	## @param onPrompt: Boundary callback displaying a prompt and returning one input line.
+	## @param onInvalid: Boundary callback displaying a validation message.
+	replace Function is promptSelectCity(Function of String(String) is onPrompt, Function(String) is onInvalid){
+		promptUntilValid(
+			prompt: cityPrompt(),
+			trySelect: trySelectCityInput,
+			onPrompt: onPrompt,
+			onInvalid: onInvalid
+		);
+	}
+
 	## Starts an async forecast request for the selected city via [weatherClient] on [scope].
 	##
 	## @param scope: Active [ThreadScope] hosting the request task.
@@ -377,5 +453,40 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 			));
 		}
 		return rows;
+	}
+
+	## Returns a reactive [StringListEmitter] of formatted forecast lines.
+	##
+	## @return: Forecast line emitter.
+	replace Function of StringListEmitter is forecastLineEmitter(){ forecastEm }
+
+	local Function is syncForecastEmitter(){
+		local Array of ForecastRow is rows: forecastRows();
+		local [String] is out: [];
+		times rows:length() { (Int is i)
+			local ForecastRow is r: rows:get(index: i);
+			if { r:rightText != '' } then {
+				out:push(item: "{{r:text}}  ({{r:rightText}})");
+			} else {
+				out:push(item: r:text);
+			}
+		}
+		forecastEm:emit(value: out);
+	}
+
+	## Opens a [ThreadScope], runs [onStart], fetches the forecast, and invokes [onResolved].
+	##
+	## @param onStart: Boundary callback receiving the open [ThreadScope].
+	## @param onResolved: Boundary callback invoked after the forecast has been fetched and applied.
+	replace Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved){
+		ThreadScope:open(
+			body: local Function(ThreadScope is scope){
+				onStart(scope);
+				fetchAndApply(scope: scope);
+				syncForecastEmitter();
+				onResolved();
+			},
+			onError: local Function of Boolean(SpecError is err){ false }
+		);
 	}
 }

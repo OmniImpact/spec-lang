@@ -6,27 +6,14 @@ Class of SuitView is MaterialPlaygroundView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', [Color, LinearFill]],
-		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer]],
+		['base', 'suit', Material],
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', [MaterialEditor, MaterialSwatch]],
 		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator]
 	];
 
 	held Function of Node is build(IShowcaseCoordinator is vm){
-		local Array of Material is allMats: vm:allThemeMaterials();
-		local Material is playgroundMat: (
-			name: 'playground',
-			background: MaterialBackground(fill: LinearFill(
-				colorA: Color(r: 52, g: 92, b: 168),
-				colorB: Color(r: 120, g: 185, b: 245)
-			)),
-			edge: MaterialEdge(thicknessPt: 1.5, cornerRadiusPt: 8.0),
-			layer: MaterialLayer(shadowBlurPt: 8.0, shadowOffsetYPt: 3.0)
-		);
-		local Function is onMatChange: local Function(){
-			vm:requestRedraw();
-		};
+		local Material is playgroundMat: vm:playgroundMaterial();
 
 		Padding(
 			all: 12.0,
@@ -36,7 +23,7 @@ Class of SuitView is MaterialPlaygroundView{
 				children: Array([
 					Label(text: 'Material Playground', sizeMultiplier: 1.25, bold: true),
 					Center(child: MaterialSwatch(material: playgroundMat, minWidthPt: 240.0, minHeightPt: 110.0)),
-					MaterialEditor(material: playgroundMat, anchorChoices: allMats, showSwatch: false, onChange: onMatChange)
+					MaterialEditor(material: playgroundMat, anchorChoices: vm:allThemeMaterials(), showSwatch: false, onChange: vm:requestRedraw)
 				])
 			)
 		)

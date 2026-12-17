@@ -6,26 +6,41 @@ Class of SuitView is EditorView{
 
 	merge [[String]] is using: [
 		['base', 'signal', BoolEmitter],
-		['base', 'suit', [ISuitDialog, SuitApp]],
+		['base', 'suit', ISuitDialog],
 		['base', 'stitch', [Bar, MenuBar, MenuContext, ScrollView, SelectDropdown, SuitView, TabContainer, Tooltip]],
 		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
-		['specedit', 'util', [EditorHostAdapter, SpecEditNumerics, SpecEditStrings]],
+		['specedit', 'util', [SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'coordinator', 'interfaces', IEditorCoordinator]
 	];
 
 	IEditorCoordinator is coord;
-	SuitApp is attachedApp: ();
+	local Column is rootNode: ();
+	local CodeEditorView is editorBodyNode: ();
+	local FileTreeView is fileTreeNode: ();
+	local MenuBar is topMenuBar: ();
+	local MenuContext is ctxMenuNode: ();
 
 	replace Function is init(IEditorCoordinator is coord){
 		:coord: coord;
 	}
 
-	replace Function is onAttach(SuitApp is app){
-		attachedApp: app;
-	}
+	## Returns the root [Column] built by [onCreate].
+	Function of Column is getRootNode(){ rootNode }
+
+	## Returns the [CodeEditorView] built by [onCreate].
+	Function of CodeEditorView is getEditorBody(){ editorBodyNode }
+
+	## Returns the [FileTreeView] built by [onCreate].
+	Function of FileTreeView is getFileTree(){ fileTreeNode }
+
+	## Returns the [MenuBar] built by [onCreate].
+	Function of MenuBar is getMenuBar(){ topMenuBar }
+
+	## Returns the [MenuContext] built by [onCreate].
+	Function of MenuContext is getContextMenu(){ ctxMenuNode }
 
 	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
@@ -53,12 +68,7 @@ Class of SuitView is EditorView{
 				Column(
 					flexFlags: Array([false, true, false]),
 					children: Array([
-						ConflictBannerView:build(
-							coord: coord:conflict(),
-							onReload: coord:requestReloadConfirm,
-							onOverwrite: coord:requestOverwriteConfirm,
-							onOpenNew: coord:openConflictAsNewTab
-						),
+						ConflictBannerView:build(coord: coord:conflict()),
 						UndoHistoryPopoverView:build(
 							coord: coord:undoHistory(),
 							anchor: ScrollView(
@@ -165,18 +175,11 @@ Class of SuitView is EditorView{
 		tipOverlay:setTarget(root: root);
 		root:setScale(scale: Scale(factor: 1.0));
 
-		attachedApp:setTheme(theme: coord:initialTheme());
-		attachedApp:setMenuBar(menuBar: topBar);
-		coord:bindHost(host: EditorHostAdapter(
-			app: attachedApp,
-			root: root,
-			editorBody: editorBody,
-			fileTree: fileTree,
-			ctxMenu: ctxMenu,
-			readOnlyMode: coord:conflict():getReadOnlyMode()
-		));
-		attachedApp:onInput: coord:onAppInput;
-		attachedApp:onBeforeRenderUi: coord:onAppBeforeRender;
+		rootNode: root;
+		editorBodyNode: editorBody;
+		fileTreeNode: fileTree;
+		topMenuBar: topBar;
+		ctxMenuNode: ctxMenu;
 
 		root
 	}

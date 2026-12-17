@@ -9,6 +9,9 @@ Interface is IExplorerCoordinator{
 		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]]
 	];
 
+	## Reactive fractal-selected state.
+	Function of BoolEmitter is hasFractalEmitter();
+
 	## Reactive antialiasing toggle state.
 	Function of BoolEmitter is antialiasing();
 
@@ -29,6 +32,18 @@ Interface is IExplorerCoordinator{
 
 	## Returns `true` when a fractal is currently selected.
 	Function of Boolean is hasFractal();
+
+	## Updates the canvas pixel dimensions ([w], [h]) and refreshes cached pixels if needed.
+	Function is setCanvasSize(Int is w, Int is h);
+
+	## Returns the current cached RGB pixel buffer.
+	Function of [Int] is currentPixels();
+
+	## Returns the current cached pixel buffer width.
+	Function of Int is currentPixelWidth();
+
+	## Returns the current cached pixel buffer height.
+	Function of Int is currentPixelHeight();
 
 	## Computes or returns cached RGB pixels for viewport size ([w], [h]).
 	Function of [Int] is ensurePixels(Int is w, Int is h);
@@ -80,4 +95,7 @@ Interface is IExplorerCoordinator{
 
 	## Handles a keyboard shortcut ([key], [ctrl]); returns `true` if consumed.
 	Function of Boolean is handleShortcut(String is key, Boolean is ctrl);
+
+	## Handles a frame key event ([key], [ctrl], [isChar]); returns `true` if consumed.
+	Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is isChar);
 }

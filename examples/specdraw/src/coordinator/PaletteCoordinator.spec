@@ -8,7 +8,7 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
 		['base', 'struct', [Array, List]],
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
 		['specdraw', 'model', [ColorPalette, DrawShape, PaletteDef]],
 		['specdraw', 'util', SpecDrawStrings],
 		['specdraw', 'coordinator', 'interfaces', [IPaletteCoordinator, ISettingsStore]]
@@ -16,6 +16,8 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 
 	local ISettingsStore is settingsStore;
 	local Function(String) is onPickColor: local Function(String is _payload){};
+	local Function(String) is onDragStartCb: local Function(String is _payload){};
+	local Function(String) is onDragEndCb: local Function(String is _payload){};
 	local Array of Int is defaultColors: ColorPalette:basicColors();
 	local Array of PaletteDef is palettesList: Array();
 	local Int is editorSwatchIdx: 0;
@@ -28,6 +30,8 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 	local BoolEmitter is activeReadOnlyEm: (initial: true);
 	local TextEmitter is activeNameEm: (initial: '');
 	local StringListEmitter is paletteNamesEm: ();
+	local ListEmitter of Array of String is editorRowsEm: ();
+	local IntEmitter is selectedSwatchArgbEm: (initial: 0xFF000000);
 
 	## Initializes [PaletteCoordinator] with [settingsStore] and swatch-click [onPickColor] handler.
 	replace Function is init(
@@ -47,6 +51,14 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 	replace Function of TextEmitter is activePaletteNameEmitter(){ return activeNameEm; }
 	replace Function of BoolEmitter is isPaletteEditorOpen(){ return paletteEditorOpenEm; }
 	replace Function of StringListEmitter is paletteNamesEmitter(){ return paletteNamesEm; }
+	replace Function of ListEmitter of Array of String is editorSwatchRows(){ return editorRowsEm; }
+	replace Function of IntEmitter is selectedSwatchArgb(){ return selectedSwatchArgbEm; }
+
+	## Binds host drag-cursor callbacks for swatch dragging.
+	Function is bindDragCallbacks(Function(String) is onDragStart, Function(String) is onDragEnd){
+		onDragStartCb: onDragStart;
+		onDragEndCb: onDragEnd;
+	}
 
 	local Function is loadFromStore(){
 		palettesList:clear();
@@ -87,6 +99,19 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 		activeReadOnlyEm:emit(value: cur:readOnly);
 		activeCustomEm:emit(value: !cur:readOnly);
 		activeNameEm:emit(value: cur:name);
+		local Int is sel: selectedEditorSwatchIndex();
+		if { sel >= 0 && sel < cur:colors:length() } then {
+			selectedSwatchArgbEm:emit(value: cur:colors:get(index: sel));
+		} else {
+			selectedSwatchArgbEm:emit(value: 0);
+		}
+		local [Array of String] is rows: [];
+		times cur:colors:length() { (Int is idx)
+			local Int is argb: cur:colors:get(index: idx);
+			local String is label: if({ argb == 0 }, { 'Transparent' }, { DrawShape:argbToColor(argb: argb):toHexAlpha() });
+			rows:push(item: Array(["{{idx + 1}}", label]));
+		}
+		editorRowsEm:emit(value: rows);
 	}
 
 	local Function is bumpRev(Boolean is rebuildTable: true){
@@ -143,6 +168,25 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 	replace Function of Boolean is isActivePaletteReadOnly(){ return activePaletteDef():readOnly; }
 	replace Function of String is activePaletteName(){ return activePaletteDef():name; }
 	replace Function of Array of Int is activeColors(){ return activePaletteDef():colors; }
+
+	replace Function of Array of String is activeSwatchPayloads(){
+		local Array of Int is cols: activePaletteDef():colors;
+		local Array of String is out: Array();
+		times cols:length() { (Int is i)
+			out:add(item: ColorPalette:encodePayload(argb: cols:get(index: i)));
+		}
+		return out;
+	}
+
+	replace Function of Array of String is activeSwatchTooltips(){
+		local Array of Int is cols: activePaletteDef():colors;
+		local Array of String is out: Array();
+		times cols:length() { (Int is i)
+			local Int is col: cols:get(index: i);
+			out:add(item: if({ col == 0 }, { 'Transparent' }, { 'Color swatch (drag to property)' }));
+		}
+		return out;
+	}
 
 	replace Function of Array of Color is activeColorValues(){
 		local Array of Int is cols: activePaletteDef():colors;
@@ -314,6 +358,28 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 
 	replace Function is pickPaletteColor(String is payload){
 		local Function(String) is cb: onPickColor;
+		cb(payload);
+	}
+
+	replace Function is setSelectedSwatchColorFromPicker(Color is color){
+		local Int is idx: selectedEditorSwatchIndex();
+		if { idx < 0 } then { return; }
+		setPaletteSwatchColorFromPicker(index: idx, color: color);
+	}
+
+	replace Function is removeSelectedPaletteSwatch(){
+		local Int is idx: selectedEditorSwatchIndex();
+		if { idx < 0 } then { return; }
+		removePaletteSwatch(index: idx);
+	}
+
+	replace Function is beginSwatchDrag(String is payload){
+		local Function(String) is cb: onDragStartCb;
+		cb(payload);
+	}
+
+	replace Function is endSwatchDrag(String is payload){
+		local Function(String) is cb: onDragEndCb;
 		cb(payload);
 	}
 }

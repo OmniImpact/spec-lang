@@ -6,6 +6,7 @@ Interface is IWeatherCoordinator{
 	replace [String] is namespace: ['cleoweather', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleoweather', 'model', [ForecastRow, MenuRow]]
@@ -53,6 +54,28 @@ Interface is IWeatherCoordinator{
 	## @return: Empty string on success, or a human-readable validation message.
 	Function of String is trySelectCityInput(String is input);
 
+	## Returns a reactive [StringListEmitter] of formatted state menu lines.
+	##
+	## @return: State menu line emitter.
+	Function of StringListEmitter is stateMenuLineEmitter();
+
+	## Returns a reactive [StringListEmitter] of formatted city menu lines.
+	##
+	## @return: City menu line emitter.
+	Function of StringListEmitter is cityMenuLineEmitter();
+
+	## Prompts and retries state selection via [onPrompt] and [onInvalid] until valid.
+	##
+	## @param onPrompt: Boundary callback displaying a prompt and returning one input line.
+	## @param onInvalid: Boundary callback displaying a validation message.
+	Function is promptSelectState(Function of String(String) is onPrompt, Function(String) is onInvalid);
+
+	## Prompts and retries city selection via [onPrompt] and [onInvalid] until valid.
+	##
+	## @param onPrompt: Boundary callback displaying a prompt and returning one input line.
+	## @param onInvalid: Boundary callback displaying a validation message.
+	Function is promptSelectCity(Function of String(String) is onPrompt, Function(String) is onInvalid);
+
 	## Returns the NWS forecast endpoint URL for the currently selected city.
 	##
 	## @return: Gridpoint forecast URL.
@@ -87,4 +110,15 @@ Interface is IWeatherCoordinator{
 	##
 	## @return: Array of [ForecastRow] entries ready for display.
 	Function of Array of ForecastRow is forecastRows();
+
+	## Returns a reactive [StringListEmitter] of formatted forecast lines.
+	##
+	## @return: Forecast line emitter.
+	Function of StringListEmitter is forecastLineEmitter();
+
+	## Opens a [ThreadScope], runs [onStart], fetches the forecast, and invokes [onResolved].
+	##
+	## @param onStart: Boundary callback receiving the open [ThreadScope].
+	## @param onResolved: Boundary callback invoked after the forecast has been fetched and applied.
+	Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved);
 }

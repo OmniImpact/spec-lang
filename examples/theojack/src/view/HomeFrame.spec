@@ -24,11 +24,7 @@ Class of Frame is HomeFrame{
 	## Initializes the home screen with its hoisted [IHomeCoordinator] interface.
 	replace Function is init(IHomeCoordinator is coord){
 		:coord: coord;
-		heroCard: CardView(card: coord:heroCard(), style: coord:cardStyle():current());
-		coord:bindOnCardChanged(handler: heroCard:setCard);
-		trackBinding(slot: 'cardStyle', emitter: coord:cardStyle(), collector: coord:cardStyle():collect(onEmit: {
-			heroCard:setStyle(next: coord:cardStyle():current());
-		}));
+		heroCard: CardView(display: coord:heroCard());
 	}
 
 	## Returns `true` when the About overlay is currently open.
@@ -37,13 +33,9 @@ Class of Frame is HomeFrame{
 	## Advances the hero-card timer via [coord].
 	replace Function of Boolean is onTick(){ coord:onTick() }
 
-	## Handles `Esc` and `q` key presses to quit from the home screen.
+	## Routes key events to [coord].
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { event:isEsc() || (event:isChar() && event:key:toLower() == 'q') } then {
-			coord:quit();
-			return true;
-		}
-		return false;
+		coord:handleKey(key: event:key, isEsc: event:isEsc(), isChar: event:isChar());
 	}
 
 	local Function of Widget is aboutDialog(){

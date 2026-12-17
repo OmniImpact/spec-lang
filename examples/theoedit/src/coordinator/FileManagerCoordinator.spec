@@ -8,7 +8,7 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	replace [String] is namespace: ['theoedit', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [EnumEmitter, ListEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, ListEmitter, TextEmitter]],
 		['theoedit', 'coordinator', InMemoryFileStore],
 		['theoedit', 'coordinator', 'interfaces', [IFileManagerCoordinator, IFileStore]],
 		['theoedit', 'model', DirectoryListing],
@@ -25,6 +25,10 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	TextEmitter is headerTitleEmitter: (initial: EditorStrings:FILE_MANAGER_TITLE);
 	EnumEmitter of FileManagerFocus is focusEmitter: (initial: FileManagerFocus:LIST);
 	EnumEmitter of FileManagerFocus is hoverEmitter: (initial: FileManagerFocus:NONE);
+	BoolEmitter is listFocusActive: (initial: true);
+	BoolEmitter is inputFocusActive: (initial: false);
+	BoolEmitter is okFocusActive: (initial: false);
+	BoolEmitter is cancelFocusActive: (initial: false);
 	Function(String) is onConfirm: local Function(String is chosenPath){};
 	Function() is onCancel: {};
 
@@ -50,7 +54,9 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 		:onConfirm: onConfirm;
 		:onCancel: onCancel;
 		if { isSaveAs() } then {
-			focusEmitter:emit(value: FileManagerFocus:INPUT);
+			emitFocus(target: FileManagerFocus:INPUT);
+		} else {
+			syncFocusActive(cur: FileManagerFocus:LIST);
 		}
 		navigateTo(nextDir: initialDir);
 	}
@@ -95,6 +101,27 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	##
 	## @return: Focus [EnumEmitter].
 	replace Function of EnumEmitter of FileManagerFocus is focus(){ focusEmitter }
+
+	## Returns a reactive active-focus [BoolEmitter] for [target].
+	##
+	## @param target: Target [FileManagerFocus] control.
+	## @return: Active state [BoolEmitter].
+	replace Function of BoolEmitter is focusActive(FileManagerFocus is target){
+		match target when [
+			FileManagerFocus:LIST: { return listFocusActive; },
+			FileManagerFocus:INPUT: { return inputFocusActive; },
+			FileManagerFocus:OK: { return okFocusActive; },
+			FileManagerFocus:CANCEL: { return cancelFocusActive; },
+			FileManagerFocus:NONE: { return BoolEmitter(initial: false); }
+		];
+	}
+
+	local Function is syncFocusActive(FileManagerFocus is cur){
+		listFocusActive:emit(value: cur == FileManagerFocus:LIST);
+		inputFocusActive:emit(value: cur == FileManagerFocus:INPUT);
+		okFocusActive:emit(value: cur == FileManagerFocus:OK);
+		cancelFocusActive:emit(value: cur == FileManagerFocus:CANCEL);
+	}
 
 	## Scans [nextDir] and updates [entriesEmitter] and [headerTitleEmitter].
 	##
@@ -161,12 +188,17 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 		onCancel();
 	}
 
+	local Function is emitFocus(FileManagerFocus is target){
+		focusEmitter:emit(value: target);
+		syncFocusActive(cur: target);
+	}
+
 	## Updates the active focus target to [target].
 	##
 	## @param target: Target [FileManagerFocus] control.
 	replace Function is setFocus(FileManagerFocus is target){
 		if { focusEmitter:current() != target } then {
-			focusEmitter:emit(value: target);
+			emitFocus(target: target);
 		}
 	}
 
@@ -196,21 +228,21 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 		local FileManagerFocus is cur: focusEmitter:current();
 		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
 			if { isSaveAs() } then {
-				focusEmitter:emit(value: FileManagerFocus:INPUT);
+				emitFocus(target: FileManagerFocus:INPUT);
 			} else {
-				focusEmitter:emit(value: FileManagerFocus:LIST);
+				emitFocus(target: FileManagerFocus:LIST);
 			}
 			return;
 		}
-		focusEmitter:emit(value: FileManagerFocus:OK);
+		emitFocus(target: FileManagerFocus:OK);
 	}
 
 	## Toggles focus between the directory list and filename input.
 	replace Function is handleFocusToggleKey(){
 		if { focusEmitter:current() == FileManagerFocus:LIST } then {
-			focusEmitter:emit(value: FileManagerFocus:INPUT);
+			emitFocus(target: FileManagerFocus:INPUT);
 		} else {
-			focusEmitter:emit(value: FileManagerFocus:LIST);
+			emitFocus(target: FileManagerFocus:LIST);
 		}
 	}
 
@@ -220,9 +252,36 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	replace Function of Boolean is handleUpFromActions(){
 		local FileManagerFocus is cur: focusEmitter:current();
 		if { cur == FileManagerFocus:OK || cur == FileManagerFocus:CANCEL } then {
-			focusEmitter:emit(value: FileManagerFocus:INPUT);
+			emitFocus(target: FileManagerFocus:INPUT);
 			return true;
 		}
 		return false;
+	}
+
+	## Routes a file manager key event to dialog shortcuts.
+	##
+	## @param key: Key character string.
+	## @param ctrl: `true` when Ctrl is held.
+	## @param alt: `true` when Alt is held.
+	## @param isEsc: `true` when Esc was pressed.
+	## @param isUp: `true` when Up arrow was pressed.
+	## @return: `true` if handled.
+	replace Function of Boolean is handleKey(String is key, Boolean is ctrl, Boolean is alt, Boolean is isEsc, Boolean is isUp){
+		if { isEsc } then {
+			handleEscKey();
+			return true;
+		}
+		if { (ctrl || alt) && key == 'm' } then {
+			handleMenuKey();
+			return true;
+		}
+		if { (ctrl || alt) && key == 'f' } then {
+			handleFocusToggleKey();
+			return true;
+		}
+		if { isUp } then {
+			return handleUpFromActions();
+		}
+		false;
 	}
 }

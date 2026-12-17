@@ -18,18 +18,14 @@ Class of Frame is BottomActionBar{
 	Function() is onSaveAs: {};
 	Function() is onOpen: {};
 	Function() is onQuit: {};
-	Function() is onReturnToEditor: {};
+	Function of Boolean(Boolean) is onKeyIntent: local Function of Boolean(Boolean is isUp){ false };
 
-	## Returns focus to the editor when `Up` is pressed on any action button.
+	## Routes key events to [onKeyIntent].
 	##
 	## @param event: Incoming [KeyEvent].
 	## @return: `true` if handled.
 	replace Function of Boolean is onKey(KeyEvent is event){
-		if { (saveFocus:focused || saveAsFocus:focused || openFocus:focused || exitFocus:focused) && event:isUp() } then {
-			onReturnToEditor();
-			return true;
-		}
-		false;
+		onKeyIntent(event:isUp());
 	}
 
 	## Builds the bottom action bar panel.

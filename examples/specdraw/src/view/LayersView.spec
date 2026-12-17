@@ -10,7 +10,7 @@ Class is LayersView{
 		['base', 'signal', SignalBag],
 		['base', 'suit', 'layout', [Column, Node, Padding, Row]],
 		['base', 'scrap', IconButton],
-		['base', 'wardrobe', [TreeNode, TreeView]],
+		['base', 'wardrobe', TreeView],
 		['specdraw', 'util', SpecDrawIcons],
 		['specdraw', 'coordinator', 'interfaces', ILayersCoordinator]
 	];
@@ -24,18 +24,10 @@ Class is LayersView{
 			reorderable: true,
 			showBorder: false,
 			showBackground: false,
-			onSelect: local Function(TreeNode is node){
-				coord:selectTreeNode(id: node:id);
-			},
-			onToggle: local Function(TreeNode is node){
-				coord:toggleTreeNodeExpanded(id: node:id, expanded: node:expanded);
-			},
-			onAction: local Function(TreeNode is node){
-				coord:toggleNodeVisibility(id: node:id);
-			},
-			onReorder: local Function(TreeNode is src, TreeNode is dst, Int is zone){
-				coord:reorderTreeNode(srcId: src:id, dstId: dst:id, zone: zone);
-			}
+			onSelect: coord:onTreeSelect,
+			onToggle: coord:onTreeToggle,
+			onAction: coord:onTreeAction,
+			onReorder: coord:onTreeReorder
 		);
 		tree:selectById(id: coord:selectedTreeNodeId());
 		bag:track(slot: 'layersRev', emitter: coord:layersRevision(), collector: coord:layersRevision():collect(

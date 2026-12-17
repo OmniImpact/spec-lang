@@ -6,6 +6,7 @@ Interface is ICleoPiCoordinator{
 	replace [String] is namespace: ['cleopi', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
 		['cleopi', 'model', DomainCell]
 	];
@@ -24,6 +25,11 @@ Interface is ICleoPiCoordinator{
 	##
 	## @return: Array of [DomainCell] rows.
 	Function of Array of Array of DomainCell is domainRows();
+
+	## Returns a reactive [StringListEmitter] of formatted unit-circle domain rows.
+	##
+	## @return: Domain grid line emitter.
+	Function of StringListEmitter is domainLines();
 
 	## Returns the visual worker activity bar (`■` active, `□` idle).
 	##

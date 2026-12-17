@@ -5,11 +5,19 @@ Class of SpecUnitTest is TestSuitShowcase{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'fabric', ThemePreset],
+		['base', 'fabric', [Color, ThemePreset]],
 		['base', 'suit', SuitApp],
+		['base', 'scrap', TabEdge],
 		['suitshowcase', 'util', ShowcaseRoute],
+		['suitshowcase', 'model', ShowcaseGalleryModel],
 		['suitshowcase', 'coordinator', [ShowcaseCoordinator, AboutCoordinator]],
-		['suitshowcase', 'coordinator', 'interfaces', [IShowcaseCoordinator, IAboutCoordinator]],
+		['suitshowcase', 'coordinator', 'interfaces', [
+			IShowcaseCoordinator, IAboutCoordinator, IBarsCoordinator,
+			ICodeEditorCoordinator, ICollectionsCoordinator, IColorsCoordinator,
+			IDateTimeCoordinator, IFileTreeCoordinator, IInputsCoordinator,
+			IInteractionCoordinator, IOverlaysCoordinator, ISurfaceCoordinator,
+			IThemeBuilderCoordinator, ITreeCoordinator, IVulkanCoordinator
+		]],
 		['suitshowcase', 'view', ShowcaseView]
 	];
 
@@ -57,6 +65,79 @@ Class of SpecUnitTest is TestSuitShowcase{
 		Assert:isTrue(ac:isOpen():current());
 		ac:requestClose();
 		Assert:isFalse(ac:isOpen():current());
+	}
+
+	Function is testGalleryModel(){
+		local ShowcaseGalleryModel is m: ();
+		Assert:areEqualInt(6, m:getEditorLanguages():length());
+		Assert:areEqualString('json', m:editorLanguageAt(idx: 1));
+		Assert:areEqualInt(8, m:getListBaseItems():length());
+		Assert:areEqualString('Alpha Component', m:listBaseItemAt(idx: 0));
+		m:setColorLinear(next: true);
+		Assert:isTrue(m:isColorLinear());
+	}
+
+	Function is testGallerySubCoordinators(){
+		local IShowcaseCoordinator is coord: ShowcaseCoordinator();
+
+		local IColorsCoordinator is col: coord:colors();
+		col:setLinear(next: true);
+		Assert:isTrue(col:linear():current());
+		col:onSelectorChange(next: Color(r: 10, g: 20, b: 30, a: 255));
+		Assert:isTrue(col:configStatusText():current():contains(needle: 'Selected:'));
+
+		local ICodeEditorCoordinator is ce: coord:codeEditor();
+		ce:setWrap(next: false);
+		Assert:isFalse(ce:wrap():current());
+		Assert:isTrue(ce:horizontalScroll():current());
+		ce:selectLanguage(idx: 1);
+		Assert:areEqualString('json', ce:language():current());
+
+		local ISurfaceCoordinator is sf: coord:surface();
+		sf:selectTabEdge(idx: 2);
+		Assert:isTrue(sf:tabEdge():current() == TabEdge:LEFT);
+		sf:goRouteTwo();
+		Assert:areEqualString('two', sf:inlineRoute():current());
+		sf:popRoute();
+		Assert:areEqualString('one', sf:inlineRoute():current());
+
+		local ICollectionsCoordinator is cc: coord:collections();
+		cc:onBaseListSelect(idx: 0);
+		Assert:isTrue(cc:listStatusText():current():contains(needle: 'Alpha Component'));
+
+		local IVulkanCoordinator is vk: coord:vulkan();
+		vk:setSpecularity(v: 80.0);
+		Assert:areEqualString('80%', vk:specularityText():current());
+
+		local IInputsCoordinator is inp: coord:inputs();
+		inp:onAnimationsChanged(next: false);
+		Assert:areEqualString('Checkbox: unchecked', inp:statusText():current());
+
+		local IBarsCoordinator is br: coord:bars();
+		br:onToggleGrid();
+		Assert:isTrue(br:statusText():current():contains(needle: 'OFF'));
+
+		local IOverlaysCoordinator is ov: coord:overlays();
+		ov:onInfoPopoverChange(open: true);
+		Assert:areEqualString('Info Popover: open', ov:popoverStatusText():current());
+
+		local IInteractionCoordinator is ia: coord:interaction();
+		ia:onDrop(payload: 'alpha');
+		Assert:areEqualString('Dropped: alpha', ia:dropZoneText():current());
+
+		local IFileTreeCoordinator is ft: coord:fileTree();
+		ft:onSelectFile(path: 'src/Main.spec', isDir: false);
+		Assert:areEqualString('File: src/Main.spec', ft:statusText():current());
+
+		local IDateTimeCoordinator is dt: coord:dateTime();
+		Assert:isTrue(dt:liveReadout():current():contains(needle: 'Selected:'));
+
+		local ITreeCoordinator is tr: coord:tree();
+		Assert:areEqualInt(2, tr:roots():length());
+
+		local IThemeBuilderCoordinator is tb: coord:themeBuilder();
+		tb:setBaseTextPt(v: 13.0);
+		Assert:areEqualFloat(13.0, tb:getTheme():sizes:baseTextPt, 0.01);
 	}
 
 	Function is testHeadlessShowcaseRenders(){

@@ -11,11 +11,20 @@ Class of Widget is FractalCanvas{
 	];
 
 	IExplorerCoordinator is coord;
+	PixelCanvas is canvas: ();
 	NavOverlay is navOverlay;
 
 	replace Function is init(IExplorerCoordinator is coord){
 		:coord: coord;
 		navOverlay: NavOverlay(coord: coord);
+		signalBag:track(slot: 'renderVersion', emitter: coord:renderVersion(), collector: coord:renderVersion():collect(onEmit: {
+			syncCanvas();
+		}));
+	}
+
+	local Function is syncCanvas(){
+		local [Int] is px: coord:currentPixels();
+		canvas:setPixels(w: coord:currentPixelWidth(), pixH: coord:currentPixelHeight(), pixels: px);
 	}
 
 	replace Function of Float is flexWeight(){ 1.0 }
@@ -26,11 +35,13 @@ Class of Widget is FractalCanvas{
 
 	replace Function is applyTheme(TheoTheme is theme){
 		activeTheme: theme;
+		canvas:applyTheme(theme: theme);
 		navOverlay:applyTheme(theme: theme);
 	}
 
 	replace Function is bindDirty(Function is cb){
 		dirtyListeners: Array([cb]);
+		canvas:bindDirty(cb: cb);
 		navOverlay:bindDirty(cb: cb);
 	}
 
@@ -39,35 +50,33 @@ Class of Widget is FractalCanvas{
 		boxY: y;
 		boxW: w;
 		boxH: h;
+		canvas:layout(x: x, y: y, w: w, h: h);
 		navOverlay:layout(x: x, y: y, w: w, h: h);
+		coord:setCanvasSize(w: w, h: h * 2);
+		syncCanvas();
 	}
 
 	replace Function is paint(TheoBuffer is buf, TheoRenderer is renderer){
-		if { boxW <= 0 || boxH <= 0 } then { return; }
-		if { !coord:hasFractal() } then {
-			buf:fillRect(x: boxX, y: boxY, w: boxW, h: boxH, fg: activeTheme:foreground, bg: activeTheme:background);
-			return;
-		}
-
-		local Int is pixH: boxH * 2;
-		local [Int] is pixels: coord:ensurePixels(w: boxW, h: pixH);
-		buf:blitRgb(x: boxX, y: boxY, w: boxW, h: boxH, pixels: pixels);
-
+		canvas:paint(buf: buf, renderer: renderer);
 		navOverlay:paint(buf: buf, renderer: renderer);
 	}
 
 	replace Function of Boolean is handleMouse(MouseEvent is event){
-		if { !coord:hasFractal() } then { return false; }
-		return navOverlay:handleMouse(event: event);
+		navOverlay:handleMouse(event: event);
 	}
 
 	replace Function of Boolean is handleKey(KeyEvent is event){
-		if { !coord:hasFractal() } then { return false; }
-		return navOverlay:handleKey(event: event);
+		navOverlay:handleKey(event: event);
 	}
 
 	replace Function is collectFocus(Array of FocusTarget is targets, Array of Widget is owners){
-		if { !coord:hasFractal() } then { return; }
 		navOverlay:collectFocus(targets: targets, owners: owners);
+	}
+
+	## Releases child widget and reactive signal subscriptions.
+	replace Function is dispose(){
+		signalBag:clear();
+		canvas:dispose();
+		navOverlay:dispose();
 	}
 }

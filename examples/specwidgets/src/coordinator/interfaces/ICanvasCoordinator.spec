@@ -26,6 +26,12 @@ Interface is ICanvasCoordinator{
 	## Current [WidgetDoc] snapshot for rendering.
 	Function of WidgetDoc is currentDoc();
 
+	## Current document width in points.
+	Function of Int is canvasDocWidthPt();
+
+	## Current document height in points.
+	Function of Int is canvasDocHeightPt();
+
 	## Currently selected item index (`-1` when Widget Properties is selected).
 	Function of Int is selectedItemIndex();
 

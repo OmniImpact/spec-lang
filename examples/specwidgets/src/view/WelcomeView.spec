@@ -8,8 +8,9 @@ Class is WelcomeView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Center, Column, Node, Padding, Row, ZStack]],
-		['base', 'stitch', [Button, Label, Panel, ScrollView]],
-		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
+		['base', 'stitch', [Button, Label, Panel]],
+		['base', 'wardrobe', ListView],
+		['specwidgets', 'util', SpecWidgetsStrings],
 		['specwidgets', 'coordinator', 'interfaces', IWelcomeCoordinator]
 	];
 
@@ -35,52 +36,30 @@ Class is WelcomeView{
 									])
 								),
 								Label(text: SpecWidgetsStrings:ITEM_OPEN_RECENT, bold: true),
-								buildRecentList(coord: coord)
+								Panel(
+									widthPt: 440.0,
+									heightPt: 200.0,
+									paddingPt: 6.0,
+									child: Column(
+										gapPt: 4.0,
+										flexFlags: Array([false, true]),
+										children: Array([
+											Label(text: SpecWidgetsStrings:RECENT_EMPTY, muted: true, visible: coord:isRecentEmpty()) as Node,
+											ListView(
+												itemsEmitter: coord:recentFiles(),
+												minWidthPt: 416.0,
+												heightPt: 170.0,
+												showBorder: false,
+												onSelect: coord:openRecentAt
+											) as Node
+										])
+									)
+								)
 							])
 						)
 					)
 				)
 			])
 		)
-	}
-
-	local Function of Node is buildRecentList(IWelcomeCoordinator is coord){
-		local Array of Node is rows: Array();
-		rows:add(item: Label(text: SpecWidgetsStrings:RECENT_EMPTY, muted: true, visible: coord:isRecentEmpty()) as Node);
-		local Int is i: 0;
-		while { i < SpecWidgetsConsts:MAX_RECENT_FILES } {
-			local Int is capIdx: i;
-			rows:add(item: Row(
-				visible: coord:recentSlotVisible(index: capIdx),
-				gapPt: 4.0,
-				flexFlags: Array([true, false]),
-				children: Array([
-					Button(
-						label: coord:recentSlotLabel(index: capIdx),
-						compact: true,
-						expand: true,
-						onClick: local Function(){ coord:openRecentAt(index: capIdx); }
-					),
-					Button(
-						label: 'X',
-						compact: true,
-						onClick: local Function(){ coord:removeRecentAt(index: capIdx); }
-					)
-				])
-			));
-			i: i + 1;
-		}
-		return Panel(
-			widthPt: 440.0,
-			heightPt: 200.0,
-			paddingPt: 6.0,
-			child: ScrollView(
-				compact: true,
-				child: Column(
-					gapPt: 4.0,
-					children: rows
-				)
-			)
-		);
 	}
 }

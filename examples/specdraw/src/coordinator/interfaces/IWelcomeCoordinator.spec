@@ -6,7 +6,7 @@ Interface is IWelcomeCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	## Whether the Welcome dialog is open over the main window.
@@ -14,6 +14,9 @@ Interface is IWelcomeCoordinator{
 
 	## Whether the recent-files list is currently empty.
 	Function of BoolEmitter is isRecentEmpty();
+
+	## List of recent file paths for display.
+	Function of StringListEmitter is recentFiles();
 
 	## Visibility emitter for recent file slot [index].
 	Function of BoolEmitter is recentSlotVisible(Int is index);

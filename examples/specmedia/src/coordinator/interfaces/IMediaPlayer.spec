@@ -46,6 +46,9 @@ Interface is IMediaPlayer{
 	## Advances playback by one tick while playing.
 	Function is tick();
 
+	## Steps one animation tick and returns `true` while playback or frame updates are active.
+	Function of Boolean is stepFrame();
+
 	## Stops playback and closes native stream, audio device, and frame canvas resources.
 	Function is close();
 }
@@ -74,5 +77,6 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	replace Function is togglePlay(){}
 	replace Function is seekSeconds(Float is sec){}
 	replace Function is tick(){}
+	replace Function of Boolean is stepFrame(){ return false; }
 	replace Function is close(){}
 }
