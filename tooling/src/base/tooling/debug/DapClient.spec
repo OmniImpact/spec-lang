@@ -23,6 +23,10 @@ Class is DapClient{
 	String is launchedProgram: '';
 	String is lastOutput: '';
 	local String is lastError: '';
+	local Boolean is isLldbAdapter: false;
+	local Boolean is autoContinueOnConfigDone: false;
+	local Boolean is hasPendingExit: false;
+	local DapStopEvent is pendingExitEvent: ();
 	Array of Map of Any is eventQueue: Array();
 
 	## Returns the default native DAP adapter binary for the host OS (`gdb` on Linux, `lldb-dap` on macOS/Windows).
@@ -60,6 +64,10 @@ Class is DapClient{
 		lastError: '';
 		eventQueue: Array();
 		local String is cmd: if({ gdbPath != '' }, { gdbPath }, { defaultAdapterCommand() });
+		isLldbAdapter: cmd:toLower():contains(needle: 'lldb');
+		autoContinueOnConfigDone: false;
+		hasPendingExit: false;
+		pendingExitEvent: DapStopEvent();
 		if { cmd:startsWith(prefix: '/') && !File:fileExists(path: cmd) } then {
 			lastError: "Adapter binary not found: {{cmd}}";
 			return false;
@@ -152,7 +160,15 @@ Class is DapClient{
 	## Queues a DAP `launch` request for [program] with [args] and [cwd]. Call [setBreakpoints] then [configurationDone] next.
 	Function of Boolean is launch(String is program, Array of String is args, String is cwd: '', Boolean is stopAtEntry: false){
 		launchedProgram: program;
-		local String is stopFlag: if({ stopAtEntry }, { 'true' }, { 'false' });
+		local Boolean is effStop: stopAtEntry;
+		autoContinueOnConfigDone: false;
+		# GDB 14/15 DAP can start running immediately on `launch` when stopOnEntry is false,
+		# racing `setBreakpoints`. Force an internal entry stop on GDB and auto-continue in `configurationDone`.
+		if { !isLldbAdapter && !stopAtEntry } then {
+			effStop: true;
+			autoContinueOnConfigDone: true;
+		}
+		local String is stopFlag: if({ effStop }, { 'true' }, { 'false' });
 		local String is cwdPart: if({ cwd != '' }, { ",\"cwd\":{{jsonEscape(s: cwd)}}" }, { '' });
 		local String is argsJson: "{\"program\":{{jsonEscape(s: program)}},\"args\":{{buildStringArrayJson(items: args)}},\"stopAtBeginningOfMainSubprogram\":{{stopFlag}},\"stopOnEntry\":{{stopFlag}}{{cwdPart}}}";
 		return sendRequestAsync(command: 'launch', argsJson: argsJson) > 0;
@@ -205,15 +221,26 @@ Class is DapClient{
 	## Sends `configurationDone` to start execution of the launched target.
 	Function of Boolean is configurationDone(){
 		local Map of Any is resp: sendRequest(command: 'configurationDone', argsJson: '{}');
-		if { json:getBool(obj: resp, key: 'success', default: false) } then {
-			return true;
-		}
-		# GDB 14/15 DAP returns `notStopped` for `configurationDone` when `stopOnEntry` is false and the target is already running.
-		if { lastError == 'notStopped' } then {
+		local Boolean is ok: json:getBool(obj: resp, key: 'success', default: false);
+		if { !ok && lastError == 'notStopped' } then {
+			# GDB 14/15 DAP returns `notStopped` for `configurationDone` when the target is already running.
 			lastError: '';
-			return true;
+			ok: true;
 		}
-		return false;
+		if { !ok } then { return false; }
+		if { autoContinueOnConfigDone } then {
+			autoContinueOnConfigDone: false;
+			local DapStopEvent is entryEv: waitForStop(timeoutMs: 15000);
+			if { entryEv:stopped && !entryEv:exited } then {
+				return continueExec(threadId: entryEv:threadId);
+			}
+			if { entryEv:exited } then {
+				hasPendingExit: true;
+				pendingExitEvent: entryEv;
+				return true;
+			}
+		}
+		return true;
 	}
 
 	local Function of DapStopEvent is decodeStopOrExit(Map of Any is ev){
@@ -251,6 +278,12 @@ Class is DapClient{
 
 	## Waits up to [timeoutMs] for the next `stopped`, `exited`, or `terminated` event.
 	Function of DapStopEvent is waitForStop(Int is timeoutMs: 8000){
+		if { hasPendingExit } then {
+			hasPendingExit: false;
+			local DapStopEvent is evOut: pendingExitEvent;
+			pendingExitEvent: DapStopEvent();
+			return evOut;
+		}
 		local DapStopEvent is found: ();
 		# Check any already-queued events first
 		while { eventQueue:length() > 0 && !found:stopped && !found:exited } {
