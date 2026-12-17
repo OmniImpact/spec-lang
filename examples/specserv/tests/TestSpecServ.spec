@@ -14,6 +14,7 @@ Class of SpecUnitTest is TestSpecServ{
 		['specserv', 'model', [ServerConfig, SiteConfig]],
 		['specserv', 'server', SiteServer],
 		['specserv', 'coordinator', SpecServCoordinator],
+		['specserv', 'util', [ServerConfigStoreAdapter, ServerControlAdapter]],
 		['specserv', 'view', SpecServFrame]
 	];
 
@@ -30,8 +31,9 @@ Class of SpecUnitTest is TestSpecServ{
 		Assert:isTrue(s3:port == 47323);
 
 		local String is tmpPath: '/tmp/test_specserv_cfg.json';
-		Assert:isTrue(cfg:saveToFile(path: tmpPath));
-		local ServerConfig is loaded: ServerConfig():loadFromFile(path: tmpPath);
+		local ServerConfigStoreAdapter is store: ();
+		Assert:isTrue(store:save(config: cfg, path: tmpPath));
+		local ServerConfig is loaded: store:load(path: tmpPath);
 		fileRemove(path: tmpPath);
 		Assert:isTrue(loaded:sites:length() == 3);
 		Assert:isTrue(loaded:sites:get(index: 0):name == 'Docs');
@@ -46,7 +48,12 @@ Class of SpecUnitTest is TestSpecServ{
 	}
 
 	Function is testTheoGuiFrameRenders(){
-		local SpecServCoordinator is coord: (allowThreads: false, configPath: '/tmp/nonexistent_specserv.json');
+		local SpecServCoordinator is coord: (
+			allowThreads: false,
+			configPath: '/tmp/nonexistent_specserv.json',
+			configStore: ServerConfigStoreAdapter(),
+			control: ServerControlAdapter()
+		);
 		local SpecServFrame is frame: (coord: coord);
 		frame:layout(x: 0, y: 0, w: 100, h: 30);
 		local TheoBuffer is buf: (width: 100, height: 30);
@@ -165,7 +172,12 @@ Class of SpecUnitTest is TestSpecServ{
 		ThreadScope:open(
 			onError: local Function of Boolean(SpecError is _e){ true },
 			body: local Function(ThreadScope is _scope){
-				local SpecServCoordinator is coord: (allowThreads: true, configPath: '/tmp/nonexistent_vm_ctrl.json');
+				local SpecServCoordinator is coord: (
+					allowThreads: true,
+					configPath: '/tmp/nonexistent_vm_ctrl.json',
+					configStore: ServerConfigStoreAdapter(),
+					control: ServerControlAdapter()
+				);
 				coord:config:sites: [];
 				coord:config:addDirectory(name: 'Docs', directory: 'examples/specserv/site', port: 47482, enabled: true);
 				coord:startServers();
@@ -211,8 +223,8 @@ Class of SpecUnitTest is TestSpecServ{
 					}
 				}
 				Assert:isTrue(sawReqLog);
-				Assert:isTrue(coord:control:memKb > 0);
-				Assert:isTrue(coord:control:reqLast60s >= 1);
+				Assert:isTrue(coord:control:memKb() > 0);
+				Assert:isTrue(coord:control:reqLast60s() >= 1);
 				Assert:isTrue(coord:logPanelTitle():current():contains(needle: 'req/s (1m)'));
 
 				coord:stopServers();

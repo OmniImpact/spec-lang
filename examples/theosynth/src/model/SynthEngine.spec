@@ -1,5 +1,5 @@
 #! Package theosynth:model
-#! Real-time polyphonic audio mixer and voice-pool host over [Instrument] implementations.
+#! Pure polyphonic PCM synthesizer and voice-pool mixer over [Instrument] implementations.
 
 Class is SynthEngine{
 	replace [String] is namespace: ['theosynth', 'model'];
@@ -8,14 +8,11 @@ Class is SynthEngine{
 		['theosynth', 'model', [Instrument, InstrumentVoice, InstrumentRegistry, Waveform]],
 		['base', 'math', as Math()],
 		['base', 'struct', List],
-		['base', 'audio', as Audio()],
-		['base', 'sys', as Thread()],
-		['base', 'sys', 'thread', ThreadScope]
+		['base', 'sys', as Thread()]
 	];
 
 	Int is sampleRate: 22050;
 	Int is mutex: 0;
-	Boolean is running: false;
 	Float is normGain: 1.0;
 
 	InstrumentRegistry is registry: ();
@@ -141,51 +138,6 @@ Class is SynthEngine{
 			pushSample16(outBuf: outBuf, sample: out);
 		}
 		mutexUnlock(handle: mutex);
-	}
-
-	## Starts the low-latency background audio mixer thread inside [scope].
-	Function is startAudio(ThreadScope is scope){
-		mutexLock(handle: mutex);
-		if { running } then {
-			mutexUnlock(handle: mutex);
-			return;
-		}
-		running: true;
-		mutexUnlock(handle: mutex);
-
-		local >>SynthEngine<< is engQ: ();
-		engQ:push(item: :);
-		scope:spawn(task: local Function(){
-			local SynthEngine is eng: engQ:pop(default: SynthEngine());
-			local Audio is dev: Audio:open(
-				sampleRate: eng:sampleRate,
-				channels: 2,
-				format: 1
-			):unwrapOr(default: Audio());
-			if { !dev:isOpen() } then { return; }
-
-			local List of Byte is chunkBuf;
-			local Int is chunkFrames: 220;
-			while { true } {
-				Thread:mutexLock(handle: eng:mutex);
-				local Boolean is keepGoing: eng:running;
-				Thread:mutexUnlock(handle: eng:mutex);
-				if { !keepGoing } then {
-					dev:close();
-					return;
-				}
-				eng:mixChunk(outBuf: chunkBuf, frames: chunkFrames);
-				local Int is _written: dev:write(samples: chunkBuf):unwrapOr(default: 0);
-			}
-		});
-	}
-
-	Function is close(){
-		if { mutex != 0 } then {
-			mutexLock(handle: mutex);
-			running: false;
-			mutexUnlock(handle: mutex);
-		}
 	}
 
 	## Destroys native mutex resources owned by this instance.

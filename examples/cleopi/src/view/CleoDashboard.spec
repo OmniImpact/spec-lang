@@ -10,10 +10,12 @@ Class is CleoDashboard{
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
-		['cleopi', 'util', CleoPiConstants]
+		['cleopi', 'model', DomainCell],
+		['cleopi', 'util', [CleoPiConstants, DomainGridFormatter]]
 	];
 
 	ICleoPiCoordinator is coord;
+	local DomainGridFormatter is gridFormatter: ();
 
 	local Cleo is ui: ();
 	local CleoSection is domainSec: ();
@@ -55,9 +57,12 @@ Class is CleoDashboard{
 			fgColor: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)
 		);
 		domainSlots: [];
-		local Array of String is rows: coord:domainRows();
+		local Array of Array of DomainCell is rows: coord:domainRows();
 		times rows:length() { (Int is r)
-			domainSlots:push(item: domainSec:addLine(text: rows:get(index: r), color: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)));
+			domainSlots:push(item: domainSec:addLine(
+				text: gridFormatter:formatRow(cells: rows:get(index: r)),
+				color: ansi(code: CleoPiConstants:COLOR_DOMAIN_FG)
+			));
 		}
 
 		wSec: ui:addSection(
@@ -104,9 +109,9 @@ Class is CleoDashboard{
 
 	## Refreshes all dashboard sections from [coord].
 	Function is sync(){
-		local Array of String is rows: coord:domainRows();
+		local Array of Array of DomainCell is rows: coord:domainRows();
 		times rows:length() { (Int is r)
-			domainSlots:get(index: r):update(text: rows:get(index: r));
+			domainSlots:get(index: r):update(text: gridFormatter:formatRow(cells: rows:get(index: r)));
 		}
 
 		wBarSlot:update(text: coord:workerBarText(), rightText: coord:workerCountText());

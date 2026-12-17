@@ -10,8 +10,10 @@ Class of SpecUnitTest is TestCleoDbg{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
 		['base', 'struct', Array],
+		['base', 'tooling', 'debug', [DapFrame, DapStopEvent, DapVariable]],
 		['cleodbg', 'coordinator', CleoDbgCoordinator],
-		['cleodbg', 'util', CleoDbgConstants],
+		['cleodbg', 'tests', MockDapClient],
+		['cleodbg', 'util', [CleoDbgConstants, DapClientAdapter]],
 		['cleodbg', 'view', CleoDbgView]
 	];
 
@@ -39,7 +41,7 @@ Class of SpecUnitTest is TestCleoDbg{
 	}
 
 	Function is testInitialPlaceholdersAndCommandDispatch(){
-		local CleoDbgCoordinator is coord: ();
+		local CleoDbgCoordinator is coord: (client: MockDapClient());
 		Assert:areEqualString('cleodbg · ', coord:sessionTitle());
 		Assert:areEqualString('Idle', coord:statusSummary());
 		Assert:isFalse(coord:isFinished());
@@ -61,13 +63,82 @@ Class of SpecUnitTest is TestCleoDbg{
 		coord:runCommand(rawCmd: 'q');
 		Assert:isTrue(coord:isFinished());
 
-		local CleoDbgCoordinator is coord2: ();
+		local CleoDbgCoordinator is coord2: (client: MockDapClient());
 		coord2:runCommand(rawCmd: 'quit');
 		Assert:isTrue(coord2:isFinished());
 	}
 
+	Function is testHeadlessMockSessionAndCommands(){
+		local MockDapClient is mock: (
+			outText: "hello\nworld",
+			evalResult: '99',
+			mockFrames: Array([
+				DapFrame(id: 10, name: 'main', file: 'app.spec', line: 12),
+				DapFrame(id: 11, name: 'helper', file: 'util.spec', line: 4)
+			]),
+			mockLocals: Array([
+				DapVariable(name: 'count', typeName: 'Int', value: '7')
+			]),
+			stopEvents: Array([
+				DapStopEvent(stopped: true, reason: 'breakpoint', threadId: 3, description: 'hit bp'),
+				DapStopEvent(stopped: true, reason: 'step', threadId: 3, description: 'stepped'),
+				DapStopEvent(exited: true, reason: 'exited', exitCode: 0)
+			])
+		);
+		local CleoDbgCoordinator is coord: (client: mock);
+		Assert:isTrue(coord:startSession(
+			program: '/tmp/app',
+			targetArgs: Array(),
+			lineBreaks: Array(['app.spec:12']),
+			fnBreaks: Array(['main'])
+		));
+		Assert:areEqualString('cleodbg · /tmp/app', coord:sessionTitle());
+		Assert:isFalse(coord:isFinished());
+		Assert:isTrue(coord:state:stopped);
+		Assert:isTrue(coord:statusSummary():contains(needle: 'STOPPED'));
+		Assert:areEqualInt(2, coord:backtraceLines():length());
+		Assert:isTrue(coord:backtraceLines():get(index: 0, default: ''):startsWith(prefix: '> #0'));
+		Assert:areEqualString('count : Int = 7', coord:localLines():get(index: 0, default: ''));
+		Assert:areEqualInt(2, coord:outputLines():length());
+		Assert:areEqualInt(1, mock:recordedBpFiles:length());
+		Assert:areEqualInt(1, mock:recordedFnBps:length());
+
+		coord:runCommand(rawCmd: 'frame 1');
+		Assert:areEqualString('Selected frame #1', coord:lastCommandResult());
+		Assert:isTrue(coord:backtraceLines():get(index: 1, default: ''):startsWith(prefix: '> #1'));
+
+		coord:runCommand(rawCmd: 'p count + 1');
+		Assert:areEqualString('99', coord:lastCommandResult());
+
+		coord:runCommand(rawCmd: 'n');
+		Assert:isFalse(coord:isFinished());
+		Assert:isTrue(coord:statusSummary():contains(needle: 'STOPPED'));
+
+		coord:runCommand(rawCmd: 'c');
+		Assert:isTrue(coord:isFinished());
+		Assert:isFalse(coord:state:stopped);
+		Assert:isTrue(coord:statusSummary():contains(needle: 'EXITED'));
+
+		coord:close();
+		Assert:isTrue(mock:closed);
+	}
+
+	Function is testHeadlessMockInitFailure(){
+		local MockDapClient is mock: (initOk: false, errText: 'handshake error');
+		local CleoDbgCoordinator is coord: (client: mock);
+		Assert:isFalse(coord:startSession(
+			program: '/tmp/app',
+			targetArgs: Array(),
+			lineBreaks: Array(),
+			fnBreaks: Array()
+		));
+		Assert:isTrue(coord:isFinished());
+		Assert:isTrue(coord:statusSummary():contains(needle: 'handshake error'));
+		Assert:isTrue(mock:closed);
+	}
+
 	Function is testStartSessionInvalidAdapterFailsCleanly(){
-		local CleoDbgCoordinator is coord: ();
+		local CleoDbgCoordinator is coord: (client: DapClientAdapter());
 		local Boolean is started: coord:startSession(
 			program: '/tmp/cleodbg_nonexistent_bin',
 			targetArgs: Array(),
@@ -85,7 +156,7 @@ Class of SpecUnitTest is TestCleoDbg{
 		local String is targetBin: tempTargetBin(stem: 'cleodbg_test_target_step');
 		local String is targetSrc: compileDebugTarget(outPath: targetBin);
 
-		local CleoDbgCoordinator is coord: ();
+		local CleoDbgCoordinator is coord: (client: DapClientAdapter());
 		Assert:isTrue(coord:startSession(
 			program: targetBin,
 			targetArgs: Array(['arg1']),
@@ -153,7 +224,7 @@ Class of SpecUnitTest is TestCleoDbg{
 		local String is targetBin: tempTargetBin(stem: 'cleodbg_test_target_entry');
 		compileDebugTarget(outPath: targetBin);
 
-		local CleoDbgCoordinator is coord: ();
+		local CleoDbgCoordinator is coord: (client: DapClientAdapter());
 		Assert:isTrue(coord:startSession(
 			program: targetBin,
 			targetArgs: Array(),

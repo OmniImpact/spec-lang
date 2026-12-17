@@ -1,13 +1,14 @@
 #! Package theojack:util
 #! Loads TheoJack rules from JSON into pure [RuleItem] models.
 
-Class is RulesLoader{
+Class of IRulesStore is RulesLoader{
 	replace [String] is namespace: ['theojack', 'util'];
 
 	merge [[String]] is using: [
 		['base', 'data', as Json()],
 		['base', 'struct', Map],
 		['base', 'sys', [Bundle, as File()]],
+		['theojack', 'coordinator', 'interfaces', IRulesStore],
 		['theojack', 'model', [Card, RuleItem, RuleKind]]
 	];
 
@@ -19,7 +20,7 @@ Class is RulesLoader{
 		return filePath;
 	}
 
-	Function of [RuleItem] is loadItems(){
+	replace Function of [RuleItem] is loadItems(){
 		local [RuleItem] is out: [];
 		local String is raw: '';
 		local String is diskPath: resolvePath();

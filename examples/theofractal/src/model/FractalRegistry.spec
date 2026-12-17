@@ -5,9 +5,8 @@ Class is FractalRegistry{
 	replace [String] is namespace: ['theofractal', 'model'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', Fractal],
-		['theofractal', 'model', 'fractals', [SierpinskiFractal, SnowflakeFractal, MandelbrotFractal, BarnsleyFernFractal, JuliaFractal, BurningShipFractal, DragonFractal]],
-		['theofractal', 'util', FractalStrings]
+		['theofractal', 'model', [Fractal, FractalKind]],
+		['theofractal', 'model', 'fractals', [SierpinskiFractal, SnowflakeFractal, MandelbrotFractal, BarnsleyFernFractal, JuliaFractal, BurningShipFractal, DragonFractal]]
 	];
 
 	Array of Fractal is fractals: Array([
@@ -20,21 +19,12 @@ Class is FractalRegistry{
 		DragonFractal()
 	]);
 
-	## Returns dropdown option labels starting with `"Select Fractal"`, followed by each registered fractal's name.
-	Function of [String] is optionNames(){
-		local [String] is out: [FractalStrings:OPT_SELECT_FRACTAL];
-		times fractals:length() { (Int is i)
-			out:push(item: fractals:get(index: i):name());
-		}
-		return out;
-	}
-
-	## Returns a 0-or-1-element array containing the [Fractal] matching [name], or empty if none.
-	Function of Array of Fractal is findByName(String is name){
+	## Returns a 0-or-1-element array containing the [Fractal] matching [kind], or empty if none.
+	Function of Array of Fractal is findByKind(FractalKind is kind){
 		local Int is i: 0;
 		while { i < fractals:length() } {
 			local Fractal is f: fractals:get(index: i);
-			if { f:name() == name } then {
+			if { f:kind() == kind } then {
 				return Array([f]);
 			}
 			i++;

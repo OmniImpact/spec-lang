@@ -5,13 +5,12 @@ Class of EscapeFractal is JuliaFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [EscapeFractal, FractalViewport]],
-		['theofractal', 'util', FractalStrings],
+		['theofractal', 'model', [EscapeFractal, FractalKind, FractalViewport]],
 		['base', 'math', [as Math(), Vector]],
 		['base', 'sys', [as Cpu(), as Simd(), as Mem()]]
 	];
 
-	replace Function of String is name(){ FractalStrings:OPT_JULIA }
+	replace Function of FractalKind is kind(){ FractalKind:JULIA }
 
 	replace Function of FractalViewport is defaultViewport(){
 		FractalViewport(centerX: 0.0, centerY: 0.0, baseSpan: 2.6, zoom: 1.0)

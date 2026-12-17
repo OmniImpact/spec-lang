@@ -9,9 +9,7 @@ Class is WidgetRenderer{
 		['base', 'math', as Math()],
 		['base', 'struct', [Array, Map]],
 		['base', 'fabric', [Color, DrawContext, FillStyle, GradientBounds, LinearFill, RadialFill, SolidFill, StrokeStyle]],
-		['base', 'suit', 'layout', Align],
-		['base', 'wardrobe', TextAlign],
-		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetItemKind]]
+		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetAlign, WidgetDoc, WidgetItem, WidgetItemKind, WidgetTextAlign]]
 	];
 
 	## Paints [doc] onto [ctx] at pixel origin ([originX], [originY]) with [scale] (zoom * dpiScale).
@@ -384,18 +382,18 @@ Class is WidgetRenderer{
 		return out;
 	}
 
-	local Function of Int is alignedX(Int is x, Int is boxW, Int is lineW, TextAlign is hAlign){
+	local Function of Int is alignedX(Int is x, Int is boxW, Int is lineW, WidgetTextAlign is hAlign){
 		match hAlign when [
-			TextAlign:CENTER: { return x + ((boxW - lineW) / 2); },
-			TextAlign:RIGHT: { return x + (boxW - lineW); },
+			WidgetTextAlign:CENTER: { return x + ((boxW - lineW) / 2); },
+			WidgetTextAlign:RIGHT: { return x + (boxW - lineW); },
 			else: { return x; }
 		]
 	}
 
-	local Function of Int is alignedY(Int is y, Int is boxH, Int is totalH, Align is vAlign){
+	local Function of Int is alignedY(Int is y, Int is boxH, Int is totalH, WidgetAlign is vAlign){
 		match vAlign when [
-			Align:CENTER: { return y + ((boxH - totalH) / 2); },
-			Align:END: { return y + (boxH - totalH); },
+			WidgetAlign:CENTER: { return y + ((boxH - totalH) / 2); },
+			WidgetAlign:END: { return y + (boxH - totalH); },
 			else: { return y; }
 		]
 	}

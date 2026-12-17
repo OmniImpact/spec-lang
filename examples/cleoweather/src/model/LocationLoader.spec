@@ -1,7 +1,7 @@
 #! Package cleoweather:model
-#! Loads US states and major cities with NWS grid coordinates from `locations.json`.
+#! Parses US states and major cities with NWS grid coordinates from `locations.json` text.
 
-## Reads and parses bundled or disk `locations.json` into [StateGroup] entries.
+## Parses raw `locations.json` text into [StateGroup] entries.
 Class is LocationLoader{
 	replace [String] is namespace: ['cleoweather', 'model'];
 
@@ -9,43 +9,18 @@ Class is LocationLoader{
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', [JsonError, as Json()]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [Bundle, as File()]],
-		['cleoweather', 'model', [CityLocation, StateGroup]],
-		['cleoweather', 'util', CleoWeatherConstants]
+		['cleoweather', 'model', [CityLocation, StateGroup]]
 	];
 
-	String is filePath: CleoWeatherConstants:DEFAULT_LOCATIONS_PATH;
-
-	## Resolves [filePath] locally or relative to the repository root.
+	## Parses all states and their cities from [rawJson].
 	##
-	## @return: Existing filesystem path, or [filePath] as fallback for bundle lookup.
-	Function of String is resolvePath(){
-		if { fileExists(path: filePath) } then { return filePath; }
-		if {
-			filePath == CleoWeatherConstants:DEFAULT_LOCATIONS_PATH
-				&& fileExists(path: CleoWeatherConstants:REPO_LOCATIONS_PATH)
-		} then {
-			return CleoWeatherConstants:REPO_LOCATIONS_PATH;
-		}
-		return filePath;
-	}
-
-	## Loads all states and their cities from the configured JSON file or embedded bundle.
-	##
-	## @return: List of valid [StateGroup] entries (empty when unreadable or malformed).
-	Function of [StateGroup] is loadStates(){
+	## @param rawJson: Raw JSON text for `locations.json`.
+	## @return: List of valid [StateGroup] entries (empty when blank or malformed).
+	Function of [StateGroup] is parseStates(String is rawJson){
 		local [StateGroup] is out: [];
-		local String is raw: '';
-		local String is diskPath: resolvePath();
-		if { fileExists(path: diskPath) } then {
-			raw: fileRead(path: diskPath, default: '');
-		}
-		if { raw == '' } then {
-			raw: Bundle():readText(path: filePath, default: '');
-		}
-		if { raw == '' } then { return out; }
+		if { rawJson == '' } then { return out; }
 
-		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: raw);
+		local Result[Map of Any, JsonError] is rootR: parseMapResult(text: rawJson);
 		local Map of Any is root: Map();
 		local Boolean is ok: false;
 		match rootR when [

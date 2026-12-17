@@ -6,8 +6,7 @@ Class of Fractal is EscapeFractal{
 
 	merge [[String]] is using: [
 		['theofractal', 'model', [Fractal, FractalViewport, SampleGrid]],
-		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [Parallel, Process]]
+		['base', 'math', [as Math(), Vector]]
 	];
 
 	## Override to evaluate smooth escape count at `(cr, ci)` up to [maxIter], or `-1.0` if interior.
@@ -188,33 +187,15 @@ Class of Fractal is EscapeFractal{
 		local Int is total: w * h;
 		local Vector is outBuf: (length: total, initial: -1.0);
 		local Vector is deBuf: (length: total, initial: 0.0);
-		local Int is nThreads: Process():threadCount();
-		if { nThreads > h } then { nThreads: h; }
-		if { nThreads < 1 } then { nThreads: 1; }
-		lastThreadCount: if({ nThreads == 1 || total < 1024 }, { 1 }, { nThreads });
-
-		if { nThreads == 1 || total < 1024 } then {
-			local Int is py: 0;
+		local Int is threadsUsed: rowRunner(h, total, local Function(Int is tid, Int is stride){
+			local Int is py: tid;
 			while { py < h } {
 				local Float is ci: yMin + ((toFloat(value: py) + 0.5) / toFloat(value: h)) * spanY;
 				evaluateRow(crVec: crVec, ci: ci, w: w, maxIter: maxIter, pixelSpan: pixelSpan, outBuf: outBuf, deBuf: deBuf, rowOff: py * w);
-				py: py + 1;
+				py: py + stride;
 			}
-		} else {
-			Parallel():runScoped(
-				threads: nThreads,
-				iterations: h,
-				worker: local Function of Int(Int is tid, Int is cnt){
-					local Int is py: tid;
-					while { py < h } {
-						local Float is ci: yMin + ((toFloat(value: py) + 0.5) / toFloat(value: h)) * spanY;
-						evaluateRow(crVec: crVec, ci: ci, w: w, maxIter: maxIter, pixelSpan: pixelSpan, outBuf: outBuf, deBuf: deBuf, rowOff: py * w);
-						py: py + nThreads;
-					}
-					return 0;
-				}
-			);
-		}
+		});
+		lastThreadCount: threadsUsed;
 
 		local SampleGrid is sg: normalizeEscapeChannels(outBuf: outBuf, deBuf: deBuf, total: total);
 		crVec:destroy();

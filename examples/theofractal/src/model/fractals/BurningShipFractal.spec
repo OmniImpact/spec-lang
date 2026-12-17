@@ -5,13 +5,12 @@ Class of EscapeFractal is BurningShipFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [EscapeFractal, FractalViewport]],
-		['theofractal', 'util', FractalStrings],
+		['theofractal', 'model', [EscapeFractal, FractalKind, FractalViewport]],
 		['base', 'math', [as Math(), Vector]],
 		['base', 'sys', [as Cpu(), as Simd(), as Mem()]]
 	];
 
-	replace Function of String is name(){ FractalStrings:OPT_BURNING_SHIP }
+	replace Function of FractalKind is kind(){ FractalKind:BURNING_SHIP }
 
 	replace Function of FractalViewport is defaultViewport(){
 		FractalViewport(centerX: -0.45, centerY: -0.55, baseSpan: 2.8, zoom: 1.0)

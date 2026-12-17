@@ -7,15 +7,12 @@ Class of Instrument is PluckInstrument{
 	merge [[String]] is using: [
 		['theosynth', 'model', [Instrument, InstrumentVoice, Waveform]],
 		['theosynth', 'model', 'instruments', PluckVoice],
-		['theosynth', 'util', SynthStrings],
 		['base', 'math', [as Math(), Vector]]
 	];
 
 	Int is seed: 1337;
 
 	replace Function of Waveform is waveform(){ Waveform:PLUCK }
-
-	replace Function of String is name(){ SynthStrings:WAVE_PLUCK }
 
 	Function of Vector is makeNoiseDelayLine(Float is freqHz, Int is rate){
 		local Int is delayLen: toInt(value: round(value: toFloat(value: rate) / freqHz));

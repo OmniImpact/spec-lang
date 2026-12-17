@@ -9,8 +9,10 @@ Class of ISynthCoordinator is SynthCoordinator{
 		['base', 'signal', [BoolEmitter, IntEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', 'thread', ThreadScope],
-		['theosynth', 'coordinator', 'interfaces', ISynthCoordinator],
-		['theosynth', 'model', [Instrument, InstrumentRegistry, PianoKey, SynthEngine, Waveform]]
+		['theosynth', 'coordinator', 'interfaces', [IAudioOutputPort, ISynthCoordinator]],
+		['theosynth', 'coordinator', NoOpAudioOutput],
+		['theosynth', 'model', [PianoKey, SynthEngine, Waveform]],
+		['theosynth', 'util', SynthStrings]
 	];
 
 	Array of PianoKey is keyList: Array();
@@ -19,7 +21,6 @@ Class of ISynthCoordinator is SynthCoordinator{
 	[Int] is heldFlags: [];
 	[Int] is fallbackTicks: [];
 
-	InstrumentRegistry is registry: ();
 	Waveform is selectedWaveform: Waveform:SINE;
 	Int is lastPlayedIdx: -1;
 	Boolean is playMode: true;
@@ -27,6 +28,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 	Boolean is audioEnabled: true;
 
 	Function() is onQuit: {};
+	IAudioOutputPort is audioPort: NoOpAudioOutput();
 
 	local IntEmitter is stateVersionEm: (initial: 0);
 	local BoolEmitter is playModeFocusedEm: (initial: true);
@@ -35,18 +37,24 @@ Class of ISynthCoordinator is SynthCoordinator{
 
 	SynthEngine is engine: ();
 
-	## Initializes the coordinator with [onQuit] callback and [audioEnabled] flag.
-	replace Function is init(Function() is onQuit: {}, Boolean is audioEnabled: true){
+	## Initializes the coordinator with [onQuit] callback, [audioEnabled] flag, and [audioPort].
+	replace Function is init(Function() is onQuit: {}, Boolean is audioEnabled: true, IAudioOutputPort is audioPort: NoOpAudioOutput()){
 		:onQuit: onQuit;
 		:audioEnabled: audioEnabled;
+		:audioPort: audioPort;
 		buildKeyboard();
 	}
 
 	## Starts the background audio mixer thread on [scope] when [audioEnabled] is `true`.
 	Function is startAudio(ThreadScope is scope){
 		if { audioEnabled } then {
-			engine:startAudio(scope: scope);
+			audioPort:start(engine: engine, scope: scope);
 		}
+	}
+
+	## Signals the audio output port to stop background playback.
+	Function is stopAudio(){
+		audioPort:stop();
 	}
 
 	replace Function of IntEmitter is stateVersion(){ stateVersionEm }
@@ -122,17 +130,16 @@ Class of ISynthCoordinator is SynthCoordinator{
 		setPlayMode(enabled: !playMode);
 	}
 
-	replace Function of [String] is instrumentOptions(){ registry:optionNames() }
+	replace Function of [String] is instrumentOptions(){ SynthStrings:instrumentOptions() }
 
 	replace Function is selectInstrument(String is name){
-		local Instrument is inst: registry:findByName(name: name);
-		selectedWaveform: inst:waveform();
+		selectedWaveform: SynthStrings:waveformByLabel(label: name);
 		notifyStateChanged();
 	}
 
 	## Returns the display name of the currently selected waveform.
 	Function of String is selectedInstrumentName(){
-		return registry:findByWaveform(wave: selectedWaveform):name();
+		return SynthStrings:waveformLabel(wave: selectedWaveform);
 	}
 
 	replace Function of String is lastNoteLabel(){
@@ -221,7 +228,7 @@ Class of ISynthCoordinator is SynthCoordinator{
 	}
 
 	replace Function is quit(){
-		engine:close();
+		stopAudio();
 		onQuit();
 	}
 

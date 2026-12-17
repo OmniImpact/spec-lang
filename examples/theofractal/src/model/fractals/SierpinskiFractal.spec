@@ -5,12 +5,12 @@ Class of Fractal is SierpinskiFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, FractalViewport]],
-		['theofractal', 'util', [FractalStrings, as GridRasterizer()]],
+		['theofractal', 'model', [Fractal, FractalKind, FractalViewport]],
+		['theofractal', 'util', as GridRasterizer()],
 		['base', 'math', as Math()]
 	];
 
-	replace Function of String is name(){ FractalStrings:OPT_SIERPINSKI }
+	replace Function of FractalKind is kind(){ FractalKind:SIERPINSKI }
 
 	replace Function of Boolean is isYUp(){ true }
 

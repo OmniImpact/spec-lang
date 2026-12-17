@@ -4,6 +4,10 @@
 Class is SynthStrings{
 	replace [String] is namespace: ['theosynth', 'util'];
 
+	merge [[String]] is using: [
+		['theosynth', 'model', Waveform]
+	];
+
 	held String is APP_TITLE: 'TheoSynth';
 	held String is ACTION_QUIT: 'Quit';
 	held String is ACTION_ABOUT: 'About';
@@ -25,5 +29,27 @@ Class is SynthStrings{
 
 	held Function of [String] is instrumentOptions(){
 		[SynthStrings:WAVE_SINE, SynthStrings:WAVE_SQUARE, SynthStrings:WAVE_SAWTOOTH, SynthStrings:WAVE_PLUCK, SynthStrings:WAVE_PIANO]
+	}
+
+	## Returns the display label for [wave].
+	held Function of String is waveformLabel(Waveform is wave){
+		match wave when [
+			Waveform:SINE:     { SynthStrings:WAVE_SINE },
+			Waveform:SQUARE:   { SynthStrings:WAVE_SQUARE },
+			Waveform:SAWTOOTH: { SynthStrings:WAVE_SAWTOOTH },
+			Waveform:PLUCK:    { SynthStrings:WAVE_PLUCK },
+			Waveform:PIANO:    { SynthStrings:WAVE_PIANO }
+		]
+	}
+
+	## Maps a display [label] back to its corresponding [Waveform].
+	held Function of Waveform is waveformByLabel(String is label){
+		match [
+			{ label == SynthStrings:WAVE_SQUARE }:   { Waveform:SQUARE },
+			{ label == SynthStrings:WAVE_SAWTOOTH }: { Waveform:SAWTOOTH },
+			{ label == SynthStrings:WAVE_PLUCK }:    { Waveform:PLUCK },
+			{ label == SynthStrings:WAVE_PIANO }:    { Waveform:PIANO },
+			else:                                    { Waveform:SINE }
+		]
 	}
 }

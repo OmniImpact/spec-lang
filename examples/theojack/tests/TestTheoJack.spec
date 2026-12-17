@@ -8,7 +8,7 @@ Class of SpecUnitTest is TestTheoJack{
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, MouseEvent, MouseKind, FocusTarget, ShortcutKey]],
 		['base', 'sys', [as File(), as Process()]],
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
-		['theojack', 'util', OptionsStorage],
+		['theojack', 'util', [OptionsStorage, RulesLoader]],
 		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
 		['theojack', 'view', [CardView, GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
@@ -155,6 +155,7 @@ Class of SpecUnitTest is TestTheoJack{
 		local HomeFrame is home: (coord: HomeCoordinator());
 		local TheoScreen is scr: (root: home);
 		local RulesCoordinator is rCoord: (
+			loader: RulesLoader(),
 			cardStyle: CardStyle:METALLIC,
 			onDone: { scr:pop(); }
 		);

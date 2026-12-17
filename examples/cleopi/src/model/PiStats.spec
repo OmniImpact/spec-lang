@@ -6,7 +6,6 @@ Class is PiStats{
 	replace [String] is namespace: ['cleopi', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Ansi()],
 		['base', 'math', as Math()]
 	];
 
@@ -41,6 +40,6 @@ Class is PiStats{
 	## @param index: Zero-based worker thread index.
 	## @return: ANSI 256-color cube index.
 	Function of Int is threadColor(Int is index){
-		cubeIndex(r: index % 6, g: (index / 2) % 6, b: 5 - (index % 5))
+		16 + (36 * (index % 6)) + (6 * ((index / 2) % 6)) + (5 - (index % 5))
 	}
 }

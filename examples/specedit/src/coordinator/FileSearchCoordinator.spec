@@ -7,11 +7,10 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'sys', [as Dir(), as File(), as Process()]],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
-		['specedit', 'coordinator', 'interfaces', IFileSearchCoordinator]
+		['specedit', 'coordinator', 'interfaces', [IFileSearchCoordinator, IFileStore, NoOpFileStore]]
 	];
 
 	BoolEmitter is open: (initial: false);
@@ -24,6 +23,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	IntEmitter is selectedLocationIndex: (initial: 0);
 	StringListEmitter is resultLabels: (initial: []);
 
+	IFileStore is fileStore: NoOpFileStore();
 	FilePinnedLocations is pinned: ();
 	String is queryText: '';
 	String is filterText: '';
@@ -40,10 +40,12 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	Function is openResultHandler: local Function(String is _p, Int is _ln, Int is _col, Int is _len){};
 
 	replace Function is init(
+		IFileStore is fileStore: NoOpFileStore(),
 		Function of String is activeFileProvider: local Function of String(){ '' },
 		Function of String is treeRootProvider: local Function of String(){ '' },
 		Function is onOpenResult: local Function(String is _p, Int is _ln, Int is _col, Int is _len){}
 	){
+		:fileStore: fileStore;
 		:activeFileProvider: activeFileProvider;
 		:treeRootProvider: treeRootProvider;
 		openResultHandler: onOpenResult;
@@ -137,7 +139,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 			}
 		}
 
-		if { treeRootDir != '' && isDir(path: treeRootDir) } then {
+		if { treeRootDir != '' && fileStore:isDir(path: treeRootDir) } then {
 			local String is treePref: if({ treeRootDir:endsWith(suffix: '/') }, { treeRootDir }, { "{{treeRootDir}}/" });
 			local Boolean is treeMatches: activeFilePath == '' || activeFilePath == treeRootDir || activeFilePath:startsWith(prefix: treePref);
 			local Boolean is foundTree: false;
@@ -211,9 +213,9 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		Array of Int is fileMatchCounter
 	){
 		if { resultPaths:length() >= maxResults } then { return; }
-		local Int is sz: fileSize(path: filePath);
+		local Int is sz: fileStore:fileSize(path: filePath);
 		if { sz <= 0 || sz > maxFileBytes } then { return; }
-		local String is content: fileReadResult(path: filePath):unwrapOr(default: '');
+		local String is content: fileStore:readText(path: filePath, default: '');
 		if { content == '' || isLikelyBinary(content: content) } then { return; }
 
 		local String is rel: if({ filePath:startsWith(prefix: baseRoot) }, {
@@ -268,13 +270,13 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		Int is depth
 	){
 		if { depth > 12 || resultPaths:length() >= maxResults } then { return; }
-		local Array of String is entries: dirList(path: curDir);
+		local Array of String is entries: fileStore:listDir(path: curDir);
 		local Int is i: 0;
 		while { i < entries:length() && resultPaths:length() < maxResults } {
 			local String is name: entries:get(index: i);
 			if { !isSkippedDir(name: name) } then {
 				local String is full: if({ curDir:endsWith(suffix: '/') }, { "{{curDir}}{{name}}" }, { "{{curDir}}/{{name}}" });
-				if { isDir(path: full) } then {
+				if { fileStore:isDir(path: full) } then {
 					walkDir(
 						baseRoot: baseRoot,
 						curDir: full,
@@ -317,7 +319,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		local String is baseRoot: if({ selIdx >= 0 && selIdx < locationPaths:length() }, {
 			locationPaths:get(index: selIdx)
 		}, {
-			getEnv(key: 'HOME', default: '/')
+			fileStore:getEnv(key: 'HOME', default: '/')
 		});
 		local String is needle: if({ matchCase:current() }, { queryText }, { queryText:toLower() });
 		local Array of Int is fileMatchCounter: Array([0]);

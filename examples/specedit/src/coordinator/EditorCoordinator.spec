@@ -7,7 +7,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
-		['base', 'sys', [as File(), as Process(), Dir, FileWatcher, FileWatchEvent, Time]],
+		['base', 'sys', Time],
 		['base', 'suit', [InputEvent, KeyCode, KeyMod, Theme]],
 		['base', 'fabric', ThemePreset],
 		['base', 'scrap', [MenuEntry, UndoHistory]],
@@ -19,16 +19,21 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		]],
 		['specedit', 'coordinator', 'interfaces', [
 			IAboutCoordinator, IConflictCoordinator, IEditorCoordinator, IEditorHost, NoOpEditorHost,
-			IFileDialogCoordinator, IFileSearchCoordinator, IFindReplaceCoordinator,
-			ISettingsCoordinator, ISyntaxCoordinator, ITabsCoordinator, IUndoHistoryCoordinator
+			IFileDialogCoordinator, IFileSearchCoordinator, IFileStore, NoOpFileStore,
+			IFindReplaceCoordinator, ISettingsCoordinator, ISettingsStore, NoOpSettingsStore,
+			ISyntaxCoordinator, ITabsCoordinator, IUndoHistoryCoordinator
 		]],
 		['specedit', 'util', [SpecEditMenus, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	EditorModel is model: ();
 	Array of EditorModel is documents: Array();
+	Array of UndoHistory is docHistories: Array();
+	UndoHistory is activeUndoHistory: (maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 	Int is activeDocIdx: -1;
 	IEditorHost is host: NoOpEditorHost();
+	IFileStore is fileStore: NoOpFileStore();
+	ISettingsStore is settingsStore: NoOpSettingsStore();
 	Boolean is hasHost: false;
 
 	TextEmitter is title: (initial: SpecEditStrings:APP_NAME);
@@ -54,7 +59,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	AboutCoordinator is aboutVm: ();
 	ConflictCoordinator is conflictVm: ();
 	SettingsCoordinator is settingsVm: ();
-	FileWatcher is fileWatcher: ();
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
 	Array of MenuEntry is menuBarMenus: Array();
@@ -63,13 +67,21 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 
 	## Initializes Coordinator state, loads user settings defaults, builds the menu toolbar,
 	## and opens any initial [files] passed on startup.
-	replace Function is init(Array of String is files: Array()){
+	replace Function is init(
+		Array of String is files: Array(),
+		IFileStore is fileStore: NoOpFileStore(),
+		ISettingsStore is settingsStore: NoOpSettingsStore()
+	){
+		:fileStore: fileStore;
+		:settingsStore: settingsStore;
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
 		documents: Array();
+		docHistories: Array();
+		activeUndoHistory: UndoHistory(maxSteps: SpecEditNumerics:UNDO_LIMIT_DEFAULT, useLineCol: true);
 		activeDocIdx: -1;
 		aboutVm: AboutCoordinator();
 		conflictVm: ConflictCoordinator();
-		settingsVm: SettingsCoordinator();
+		settingsVm: SettingsCoordinator(store: settingsStore, fileStore: fileStore);
 		tabsVm: TabsCoordinator(
 			onSelect: selectTab,
 			onReorder: reorderTab,
@@ -87,6 +99,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		);
 		findReplaceVm: FindReplaceCoordinator();
 		fileSearchVm: FileSearchCoordinator(
+			fileStore: fileStore,
 			activeFileProvider: activeFilePath:current,
 			treeRootProvider: local Function of String(){
 				if { hasHost } then { return host:activeFileTreeDir(); }
@@ -97,7 +110,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		undoHistoryVm: UndoHistoryCoordinator(
 			onOpenChanged: local Function(Boolean is _open){ refreshMenuStates(); },
 			onRestore: restoreUndoHistory,
-			historyProvider: local Function of UndoHistory(){ model:undoHistory }
+			historyProvider: local Function of UndoHistory(){ activeUndoHistory }
 		);
 		settingsVm:bindUndoLimitHandler(onUndoLimitChange: applyUndoLimit);
 		# Seed editor toggles from persisted interface defaults so new sessions match user preferences.
@@ -198,7 +211,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		:host:bindFindReplace(frCoord: findReplaceVm);
 		syncTabs();
 		syncFileTreeDirtyPaths();
-		:host:onUndoHistoryChanged(next: model:undoHistory);
+		:host:onUndoHistoryChanged(next: activeUndoHistory);
 		:host:onUndoLimitChanged(limit: settingsVm:model:undoLimit);
 		if { fileTreeEnabled:current() } then {
 			:host:onMatchFileTreeToDocument(path: activeFilePath:current());
@@ -233,9 +246,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	Function is applyUndoLimit(Int is limit){
-		model:undoHistory:setLimit(maxSteps: limit);
-		documents:each(action: local Function(EditorModel is d){
-			d:undoHistory:setLimit(maxSteps: limit);
+		activeUndoHistory:setLimit(maxSteps: limit);
+		docHistories:each(action: local Function(UndoHistory is h){
+			h:setLimit(maxSteps: limit);
 		});
 		if { hasHost } then {
 			host:onUndoLimitChanged(limit: limit);
@@ -288,9 +301,10 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		if { idx < 0 || idx >= documents:length() } then { return; }
 		activeDocIdx: idx;
 		model: documents:get(index: idx);
-		model:undoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
+		activeUndoHistory: docHistories:get(index: idx);
+		activeUndoHistory:setLimit(maxSteps: settingsVm:model:undoLimit);
 		if { hasHost } then {
-			host:onUndoHistoryChanged(next: model:undoHistory);
+			host:onUndoHistoryChanged(next: activeUndoHistory);
 		}
 		undoHistoryVm:refreshIfOpen();
 		activeRoute:emit(value: SpecEditStrings:ROUTE_FILES);
@@ -365,8 +379,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 
 	## Opens a fresh untitled document tab and switches to the Files workspace route.
 	replace Function is newDocument(){
-		local EditorModel is doc: (documentName: SpecEditStrings:UNTITLED, undoLimit: settingsVm:model:undoLimit);
+		local EditorModel is doc: (documentName: SpecEditStrings:UNTITLED);
 		documents:add(item: doc);
+		docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
 		activateDocument(idx: documents:length() - 1);
 	}
 
@@ -422,14 +437,14 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 
 	local Function is saveDocumentToPath(String is path){
 		if { !hasOpenDocument() || path == '' } then { return; }
-		local Boolean is ok: fileWriteResult(path: path, content: model:text):isOk();
+		local Boolean is ok: fileStore:writeText(path: path, content: model:text);
 		if { ok } then {
 			model:filePath: path;
 			model:documentName: baseName(path: path);
 			model:diskText: model:text;
-			model:diskSize: Dir():fileSize(path: path);
+			model:diskSize: fileStore:fileSize(path: path);
 			model:dirty: false;
-			model:savedCursor: model:undoHistory:cursor;
+			model:savedCursor: activeUndoHistory:cursor;
 			model:conflictPending: false;
 			model:readOnly: false;
 			conflictVm:clear();
@@ -459,28 +474,30 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			if { existingIdx >= 0 } then {
 				activateDocument(idx: existingIdx);
 			} else {
-				local String is content: fileReadResult(path: path):unwrapOr(default: '');
+				local String is content: fileStore:readText(path: path, default: '');
 				local Boolean is reuseEmpty: (documents:length() == 1) && (model:filePath == '') && (model:text == '') && (!model:dirty);
 				if { reuseEmpty } then {
 					model:filePath: path;
 					model:documentName: baseName(path: path);
 					model:text: content;
 					model:diskText: content;
-					model:diskSize: Dir():fileSize(path: path);
+					model:diskSize: fileStore:fileSize(path: path);
 					model:dirty: false;
 					model:conflictPending: false;
 					model:readOnly: false;
+					docHistories:set(index: 0, item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
 					activateDocument(idx: 0);
 				} else {
-					local EditorModel is doc: (documentName: baseName(path: path), undoLimit: settingsVm:model:undoLimit);
+					local EditorModel is doc: (documentName: baseName(path: path));
 					doc:filePath: path;
 					doc:text: content;
 					doc:diskText: content;
-					doc:diskSize: Dir():fileSize(path: path);
+					doc:diskSize: fileStore:fileSize(path: path);
 					doc:dirty: false;
 					doc:conflictPending: false;
 					doc:readOnly: false;
 					documents:add(item: doc);
+					docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
 					activateDocument(idx: documents:length() - 1);
 				}
 			}
@@ -502,13 +519,25 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		local Int is n: documents:length();
 		if { fromIdx < 0 || fromIdx >= n || toIdx < 0 || toIdx >= n || fromIdx == toIdx } then { return; }
 		local EditorModel is moved: documents:get(index: fromIdx);
+		local UndoHistory is movedHist: docHistories:get(index: fromIdx);
 		local Array of EditorModel is nextDocs: Array();
+		local Array of UndoHistory is nextHists: Array();
 		times n { (Int is i)
-			if { i == toIdx && toIdx < fromIdx } then { nextDocs:add(item: moved); }
-			if { i != fromIdx } then { nextDocs:add(item: documents:get(index: i)); }
-			if { i == toIdx && toIdx > fromIdx } then { nextDocs:add(item: moved); }
+			if { i == toIdx && toIdx < fromIdx } then {
+				nextDocs:add(item: moved);
+				nextHists:add(item: movedHist);
+			}
+			if { i != fromIdx } then {
+				nextDocs:add(item: documents:get(index: i));
+				nextHists:add(item: docHistories:get(index: i));
+			}
+			if { i == toIdx && toIdx > fromIdx } then {
+				nextDocs:add(item: moved);
+				nextHists:add(item: movedHist);
+			}
 		}
 		documents: nextDocs;
+		docHistories: nextHists;
 		activeDocIdx: match(when: [
 			{ activeDocIdx == fromIdx }: { toIdx },
 			{ fromIdx < activeDocIdx && activeDocIdx <= toIdx }: { activeDocIdx - 1 },
@@ -525,6 +554,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			return;
 		}
 		documents:removeAt(index: index);
+		docHistories:removeAt(index: index);
 		local Int is nextActive: activeDocIdx;
 		if { index < activeDocIdx } then {
 			nextActive: activeDocIdx - 1;
@@ -538,14 +568,18 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	local Function is performCloseOtherTabs(Int is keepIndex){
 		if { keepIndex < 0 || keepIndex >= documents:length() } then { return; }
 		local EditorModel is kept: documents:get(index: keepIndex);
+		local UndoHistory is keptHist: docHistories:get(index: keepIndex);
 		documents: Array([kept]);
+		docHistories: Array([keptHist]);
 		activateDocument(idx: 0);
 	}
 
 	local Function is performCloseAllTabs(){
 		documents: Array();
+		docHistories: Array();
 		activeDocIdx: -1;
 		model: EditorModel(documentName: SpecEditStrings:UNTITLED);
+		activeUndoHistory: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true);
 		activeRoute:emit(value: SpecEditStrings:ROUTE_WELCOME);
 		documentText:emit(value: '');
 		activeFilePath:emit(value: '');
@@ -645,7 +679,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		model:text: text;
 		local String is normText: text:replaceAll(search: "\r\n", replacement: "\n");
 		local String is normDisk: model:diskText:replaceAll(search: "\r\n", replacement: "\n");
-		local Boolean is atSavedCursor: (model:savedCursor >= 0 && model:undoHistory:cursor == model:savedCursor);
+		local Boolean is atSavedCursor: (model:savedCursor >= 0 && activeUndoHistory:cursor == model:savedCursor);
 		local Boolean is nextDirty: (!atSavedCursor) && (normText != normDisk);
 		if { nextDirty != model:dirty } then {
 			model:dirty: nextDirty;
@@ -661,38 +695,37 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	## Checks whether the active file has changed on disk; locks it read-only and shows the conflict banner if so.
 	Function is checkActiveFileChanges(){
 		if { !hasOpenDocument() || model:filePath == '' || model:conflictPending } then { return; }
-		if { !fileExists(path: model:filePath) } then { return; }
-		local String is diskNow: fileReadResult(path: model:filePath):unwrapOr(default: model:diskText);
+		if { !fileStore:exists(path: model:filePath) } then { return; }
+		local String is diskNow: fileStore:readText(path: model:filePath, default: model:diskText);
 		if { diskNow != model:diskText } then {
 			conflictVm:triggerConflict(doc: model);
 			refreshMenuStates();
 		}
 	}
 
-	## Starts or updates [fileWatcher] to watch the active document's path for external changes.
+	## Starts or updates the file watch on the active document's path for external changes.
 	Function is syncFileWatcher(){
 		if { !hasOpenDocument() || model:filePath == '' } then {
-			if { fileWatcher:isRunning() } then { fileWatcher:stop(); }
+			if { fileStore:isWatching() } then { fileStore:stopWatch(); }
 			watchedFilePath: '';
 			return;
 		}
-		if { model:filePath != watchedFilePath || !fileWatcher:isRunning() } then {
-			fileWatcher:stop();
+		if { model:filePath != watchedFilePath || !fileStore:isWatching() } then {
 			watchedFilePath: model:filePath;
-			fileWatcher: FileWatcher(rootPath: model:filePath, debounceMs: 80);
-			fileWatcher:subscribe(handler: local Function(FileWatchEvent is _ev){
-				checkActiveFileChanges();
-			});
-			fileWatcher:start();
+			fileStore:watchFile(
+				path: model:filePath,
+				debounceMs: 80,
+				onChanged: local Function(){ checkActiveFileChanges(); }
+			);
 		}
 	}
 
-	## Polls [fileWatcher] for native disk-change events, plus fallback/tree monitoring.
+	## Polls [fileStore] for native disk-change events, plus fallback/tree monitoring.
 	##
 	## @param nowMs: Current monotonic clock in milliseconds.
 	Function is stepFileMonitor(Int is nowMs){
-		if { fileWatcher:isRunning() } then {
-			fileWatcher:pollOnce(timeoutMs: 0);
+		if { fileStore:isWatching() } then {
+			fileStore:pollWatch(timeoutMs: 0);
 		}
 		if { conflictVm:shouldPollMonitor(nowMs: nowMs) } then {
 			checkActiveFileChanges();
@@ -717,10 +750,10 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 
 	local Function is reloadActiveFromDisk(){
 		if { !hasOpenDocument() || model:filePath == '' } then { return; }
-		local String is diskNow: fileReadResult(path: model:filePath):unwrapOr(default: model:diskText);
+		local String is diskNow: fileStore:readText(path: model:filePath, default: model:diskText);
 		model:text: diskNow;
 		model:diskText: diskNow;
-		model:diskSize: Dir():fileSize(path: model:filePath);
+		model:diskSize: fileStore:fileSize(path: model:filePath);
 		model:dirty: false;
 		model:savedCursor: 0;
 		model:conflictPending: false;
@@ -743,11 +776,12 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	replace Function is openConflictAsNewTab(){
 		if { !hasOpenDocument() } then { return; }
 		local String is origName: model:documentName;
-		local EditorModel is copyDoc: (documentName: origName . SpecEditStrings:COPY_SUFFIX, undoLimit: settingsVm:model:undoLimit);
+		local EditorModel is copyDoc: (documentName: origName . SpecEditStrings:COPY_SUFFIX);
 		copyDoc:text: model:text;
 		copyDoc:dirty: true;
 		copyDoc:languageOverride: model:languageOverride;
 		documents:add(item: copyDoc);
+		docHistories:add(item: UndoHistory(maxSteps: settingsVm:model:undoLimit, useLineCol: true));
 		reloadActiveFromDisk();
 		conflictVm:showBackgroundCopyNotice(docName: origName);
 	}

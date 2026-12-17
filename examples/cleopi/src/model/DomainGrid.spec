@@ -1,14 +1,14 @@
 #! Package cleopi:model
-#! Unit-circle ASCII visualization with live colored worker position markers.
+#! Pure unit-circle grid model with live worker position markers.
 
-## Renders rows of the `[-1, 1] x [-1, 1]` unit-circle domain and overlays active worker markers.
+## Builds rows of [DomainCell] for the `[-1, 1] x [-1, 1]` unit-circle domain.
 Class is DomainGrid{
 	replace [String] is namespace: ['cleopi', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Ansi()],
 		['base', 'math', as Math()],
-		['cleopi', 'model', [PiStats, PiTelemetry]],
+		['base', 'struct', Array],
+		['cleopi', 'model', [DomainCell, PiStats, PiTelemetry]],
 		['cleopi', 'util', CleoPiConstants]
 	];
 
@@ -34,25 +34,25 @@ Class is DomainGrid{
 		return -1;
 	}
 
-	## Renders a single [row] of the unit circle with live worker markers from [telemetry].
+	## Builds a single [row] of [DomainCell] values with live worker markers from [telemetry].
 	##
-	## @param row: Zero-based grid row to render.
+	## @param row: Zero-based grid row to build.
 	## @param threads: Total number of worker threads.
-	## @param telemetry: Live shared-slot telemetry source.
-	## @return: ANSI-colored ASCII row string.
-	Function of String is renderRow(Int is row, Int is threads, PiTelemetry is telemetry){
-		local String is buf: '';
+	## @param telemetry: Live telemetry source.
+	## @return: Array of [DomainCell] values for [row].
+	Function of Array of DomainCell is rowCells(Int is row, Int is threads, PiTelemetry is telemetry){
+		local Array of DomainCell is cells: Array();
 		times width { (Int is col)
 			local Float is cx: ((toFloat(value: col) + 0.5) / toFloat(value: width)) * 2.0 - 1.0;
 			local Float is cy: ((toFloat(value: row) + 0.5) / toFloat(value: height)) * 2.0 - 1.0;
 			local Float is dist: sqrt(value: cx * cx + cy * cy);
 			local Int is marker: markerAt(col: col, row: row, threads: threads, telemetry: telemetry);
 			match [
-				{ marker >= 0 }: { buf: buf . color256(code: stats:threadColor(index: marker), text: '●'); },
-				{ dist <= 1.0 }: { buf: buf . color256(code: CleoPiConstants:COLOR_GRID_CIRCLE, text: '·'); },
-				else:            { buf: "{{buf}} "; }
+				{ marker >= 0 }: { cells:add(item: DomainCell(glyph: '●', colorCode: stats:threadColor(index: marker))); },
+				{ dist <= 1.0 }: { cells:add(item: DomainCell(glyph: '·', colorCode: CleoPiConstants:COLOR_GRID_CIRCLE)); },
+				else:            { cells:add(item: DomainCell(glyph: ' ', colorCode: -1)); }
 			]
 		}
-		return buf;
+		return cells;
 	}
 }

@@ -6,15 +6,17 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 	replace [String] is namespace: ['specserv', 'coordinator'];
 
 	merge [[String]] is using: [
-		['specserv', 'coordinator', 'interfaces', ISpecServCoordinator],
+		['specserv', 'coordinator', 'interfaces', [
+			IServerConfigStore, IServerControlPort, ISpecServCoordinator,
+			NoOpServerConfigStore, NoOpServerControlPort
+		]],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
-		['specserv', 'util', ServerControlClient],
-		['base', 'signal', [IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'sys', [as Dir(), as File()]]
+		['base', 'signal', [IntEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	ServerConfig is config: ();
-	ServerControlClient is control: ();
+	IServerConfigStore is configStore: NoOpServerConfigStore();
+	IServerControlPort is control: NoOpServerControlPort();
 	Boolean is serversRunning: false;
 	Boolean is attachedExternal: false;
 	String is logFilePath: '';
@@ -35,14 +37,22 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 	local TextEmitter is draftPortEm: (initial: '47321');
 	local TextEmitter is configPathEm: (initial: 'specserv.json');
 
-	replace Function is init(Boolean is allowThreads: false, String is configPath: 'specserv.json', Function is onQuit: {}){
+	replace Function is init(
+		Boolean is allowThreads: false,
+		String is configPath: 'specserv.json',
+		IServerConfigStore is configStore: NoOpServerConfigStore(),
+		IServerControlPort is control: NoOpServerControlPort(),
+		Function is onQuit: {}
+	){
 		:allowThreads: allowThreads;
+		:configStore: configStore;
+		:control: control;
 		configPathEm:emit(value: configPath);
 		:onQuit: onQuit;
-		if { fileExists(path: configPath) } then {
-			config: ServerConfig():loadFromFile(path: configPath);
+		if { configStore:exists(path: configPath) } then {
+			config: configStore:load(path: configPath);
 		} else {
-			if { dirList(path: 'examples/specserv/site'):length() > 0 } then {
+			if { control:hasFilesInDir(path: 'examples/specserv/site') } then {
 				config:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);
 			}
 		}
@@ -237,7 +247,7 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 	Function is saveConfig(String is path){
 		local String is target: if({ path:trim() != '' }, { path:trim() }, { configPathEm:current() });
 		configPathEm:emit(value: target);
-		if { config:saveToFile(path: target) } then {
+		if { configStore:save(config: config, path: target) } then {
 			statusMessage: "Saved config to {{target}}";
 			appendLog(line: statusMessage);
 		} else {
@@ -255,7 +265,7 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 	Function is loadConfig(String is path){
 		local String is target: if({ path:trim() != '' }, { path:trim() }, { configPathEm:current() });
 		configPathEm:emit(value: target);
-		config: ServerConfig():loadFromFile(path: target);
+		config: configStore:load(path: target);
 		if { config:sites:length() > 0 } then {
 			selectSite(index: 0);
 		} else {
@@ -287,7 +297,7 @@ Class of ISpecServCoordinator is SpecServCoordinator{
 			return;
 		}
 		local String is cfgPath: configPathEm:current();
-		if { !config:saveToFile(path: cfgPath) } then {
+		if { !configStore:save(config: config, path: cfgPath) } then {
 			statusMessage: "Failed to save {{cfgPath}}";
 			appendLog(line: statusMessage);
 			publishAll();

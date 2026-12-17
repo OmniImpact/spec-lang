@@ -12,8 +12,6 @@ Class is Instrument{
 
 	Function of Waveform is waveform(){ Waveform:SINE }
 
-	Function of String is name(){ 'Sine' }
-
 	Function of InstrumentVoice is createVoice(Int is midi, Float is freqHz, Int is sampleRate){
 		InstrumentVoice(midi: midi, step: freqHz / toFloat(value: sampleRate), initialEnv: 0.0)
 	}

@@ -6,7 +6,8 @@ Interface is ICleoPiCoordinator{
 	replace [String] is namespace: ['cleopi', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['cleopi', 'model', DomainCell]
 	];
 
 	## Returns the formatted title for the unit-circle domain section.
@@ -19,10 +20,10 @@ Interface is ICleoPiCoordinator{
 	## @return: Section header showing thread count.
 	Function of String is workersTitle();
 
-	## Returns pre-rendered ANSI rows for the unit-circle domain and active worker markers.
+	## Returns pure [DomainCell] rows for the unit-circle domain and active worker markers.
 	##
-	## @return: Array of formatted terminal rows.
-	Function of Array of String is domainRows();
+	## @return: Array of [DomainCell] rows.
+	Function of Array of Array of DomainCell is domainRows();
 
 	## Returns the visual worker activity bar (`■` active, `□` idle).
 	##

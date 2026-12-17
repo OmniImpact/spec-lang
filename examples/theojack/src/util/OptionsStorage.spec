@@ -2,13 +2,14 @@
 #! JSON persistence for TheoJack user options in the OS-standard config directory
 #! serialized and deserialized deterministically via [JsonMapper].
 
-Class is OptionsStorage{
+Class of IOptionsStore is OptionsStorage{
 	replace [String] is namespace: ['theojack', 'util'];
 
 	merge [[String]] is using: [
 		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'struct', Array],
 		['base', 'sys', [as File(), as Process(), as Uri()]],
+		['theojack', 'coordinator', 'interfaces', IOptionsStore],
 		['theojack', 'model', CardStyle]
 	];
 
@@ -37,7 +38,7 @@ Class is OptionsStorage{
 		}
 	}
 
-	Function of CardStyle is styleFromName(String is name){
+	replace Function of CardStyle is styleFromName(String is name){
 		if { name == CardStyle:BLACK:value() } then { return CardStyle:BLACK; }
 		if { name == CardStyle:WHITE:value() } then { return CardStyle:WHITE; }
 		if { name == CardStyle:METALLIC:value() } then { return CardStyle:METALLIC; }
@@ -63,7 +64,7 @@ Class is OptionsStorage{
 		return cardStyle;
 	}
 
-	Function is save(CardStyle is style, Int is startingAmount: 500, Int is numRounds: 10){
+	replace Function is save(CardStyle is style, Int is startingAmount: 500, Int is numRounds: 10){
 		cardStyle: style;
 		:startingAmount: startingAmount;
 		:numRounds: numRounds;

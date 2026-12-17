@@ -7,12 +7,12 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [EnumEmitter, IntEmitter]],
-		['theojack', 'coordinator', 'interfaces', IOptionsCoordinator],
-		['theojack', 'model', CardStyle],
-		['theojack', 'util', OptionsStorage]
+		['theojack', 'coordinator', InMemoryOptionsStore],
+		['theojack', 'coordinator', 'interfaces', [IOptionsCoordinator, IOptionsStore]],
+		['theojack', 'model', CardStyle]
 	];
 
-	OptionsStorage is storage: ();
+	IOptionsStore is storage: InMemoryOptionsStore();
 	EnumEmitter of CardStyle is selectedStyleEmitter: (initial: CardStyle:WIREFRAME);
 	IntEmitter is selectedAmountEmitter: (initial: 500);
 	IntEmitter is selectedRoundsEmitter: (initial: 10);
@@ -28,7 +28,7 @@ Class of IOptionsCoordinator is OptionsCoordinator{
 	## @param onCancel: Callback invoked when Cancel is pressed.
 	## @param onSave: Callback invoked with the saved [CardStyle] after persistence.
 	replace Function is init(
-		OptionsStorage is storage: (),
+		IOptionsStore is storage: InMemoryOptionsStore(),
 		CardStyle is initialStyle: CardStyle:WIREFRAME,
 		Int is initialAmount: 500,
 		Int is initialRounds: 10,

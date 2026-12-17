@@ -16,11 +16,12 @@ is SpecWidgetsCoordinator{
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, StrokeStyle]],
 		['base', 'suit', [KeyCode, KeyMod]],
-		['base', 'suit', 'layout', Align],
-		['base', 'wardrobe', TextAlign],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'scrap', [MenuContext, MenuEntry, MenuEntryKind]],
-		['specwidgets', 'model', [CanvasHandleKind, ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetItemKind, WidgetJsonCodec]],
+		['specwidgets', 'model', [
+			CanvasHandleKind, ItemPlacement, SurfaceFillKind, WidgetAlign, WidgetDoc,
+			WidgetItem, WidgetItemKind, WidgetJsonCodec, WidgetTextAlign
+		]],
 		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings]],
 		['specwidgets', 'coordinator', [AboutCoordinator, FileDialogCoordinator, InspectorEmitters]],
 		['specwidgets', 'coordinator', 'interfaces', [
@@ -1087,16 +1088,16 @@ is SpecWidgetsCoordinator{
 	replace Function is setTextHAlignIdx(Int is idx){
 		if { !hasSelectedItem() } then { return; }
 		pushUndoSnapshot();
-		local Array of TextAlign is vals: Array([TextAlign:LEFT, TextAlign:CENTER, TextAlign:RIGHT]);
-		doc:items:get(index: selItemIdx):textHAlign: vals:get(index: idx, default: TextAlign:LEFT);
+		local Array of WidgetTextAlign is vals: Array([WidgetTextAlign:LEFT, WidgetTextAlign:CENTER, WidgetTextAlign:RIGHT]);
+		doc:items:get(index: selItemIdx):textHAlign: vals:get(index: idx, default: WidgetTextAlign:LEFT);
 		notifyDocMutated();
 	}
 
 	replace Function is setTextVAlignIdx(Int is idx){
 		if { !hasSelectedItem() } then { return; }
 		pushUndoSnapshot();
-		local Array of Align is vals: Array([Align:START, Align:CENTER, Align:END]);
-		doc:items:get(index: selItemIdx):textVAlign: vals:get(index: idx, default: Align:START);
+		local Array of WidgetAlign is vals: Array([WidgetAlign:START, WidgetAlign:CENTER, WidgetAlign:END]);
+		doc:items:get(index: selItemIdx):textVAlign: vals:get(index: idx, default: WidgetAlign:START);
 		notifyDocMutated();
 	}
 
@@ -1367,8 +1368,7 @@ is SpecWidgetsCoordinator{
 		local [String] is labels: [SpecWidgetsStrings:WIDGET_PROPERTIES_ITEM, SpecWidgetsStrings:WIDGET_VARIABLES_ITEM];
 		doc:items:each(action: local Function(WidgetItem is item){
 			local Int is locs: item:placements:length();
-			local String is suffix: if({ locs > 1 }, { " (x{{locs}})" }, { '' });
-			labels:push(item: item:name . suffix);
+			labels:push(item: if({ locs > 1 }, { "{{item:name}} (x{{locs}})" }, { item:name }));
 		});
 		itemLabelsEm:emit(value: labels);
 	}
@@ -1489,13 +1489,13 @@ is SpecWidgetsCoordinator{
 		insp:textColor:emit(value: item:textColorArgb);
 		insp:textBold:emit(value: item:bold);
 		insp:textHAlignIdx:emit(value: match item:textHAlign when [
-			TextAlign:CENTER: { 1 },
-			TextAlign:RIGHT: { 2 },
+			WidgetTextAlign:CENTER: { 1 },
+			WidgetTextAlign:RIGHT: { 2 },
 			else: { 0 }
 		]);
 		insp:textVAlignIdx:emit(value: match item:textVAlign when [
-			Align:CENTER: { 1 },
-			Align:END: { 2 },
+			WidgetAlign:CENTER: { 1 },
+			WidgetAlign:END: { 2 },
 			else: { 0 }
 		]);
 		insp:textWrap:emit(value: item:textWrap);

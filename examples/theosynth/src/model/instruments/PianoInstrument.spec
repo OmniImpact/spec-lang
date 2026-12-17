@@ -7,15 +7,12 @@ Class of Instrument is PianoInstrument{
 	merge [[String]] is using: [
 		['theosynth', 'model', [Instrument, InstrumentVoice, Waveform]],
 		['theosynth', 'model', 'instruments', [PianoVoice, PluckInstrument]],
-		['theosynth', 'util', SynthStrings],
 		['base', 'math', [as Math(), Vector]]
 	];
 
 	PluckInstrument is pluckBase: ();
 
 	replace Function of Waveform is waveform(){ Waveform:PIANO }
-
-	replace Function of String is name(){ SynthStrings:WAVE_PIANO }
 
 	local Function of Vector is makeHammerDelayLine(Float is freqHz, Int is rate){
 		local Vector is dl: pluckBase:makeNoiseDelayLine(freqHz: freqHz, rate: rate);

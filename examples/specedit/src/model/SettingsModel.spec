@@ -1,16 +1,13 @@
 #! Package specedit:model
-#! Persistent SpecEdit user settings stored in the default config directory
-#! and serialized/deserialized deterministically via [JsonMapper].
+#! Pure SpecEdit user settings model serialized/deserialized deterministically via [JsonMapper].
 
 Class is SettingsModel{
 	replace [String] is namespace: ['specedit', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'data', [AppConfig, JsonMapOptions, JsonMapper]],
+		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
 		['base', 'math', as Math()],
-		['base', 'struct', Array],
-		['base', 'sys', Uri],
 		['specedit', 'util', SpecEditNumerics]
 	];
 
@@ -23,27 +20,16 @@ Class is SettingsModel{
 	Boolean is defaultShowFileTree: false;
 	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
 	Boolean is hasPersistedConfig: false;
-	AppConfig is cfg: (
-		appName: 'specedit',
-		legacyPaths: Array([
-			Uri():appConfigDir(appName: 'spec') . '/specedit.json',
-			Uri():configDir() . '/specedit_settings.json'
-		])
-	);
-
-	Function of String is configPath(){
-		return cfg:path();
-	}
 
 	Function of Float is zoomFactor(){
 		return toFloat(value: uiZoomPct) / 100.0;
 	}
 
-	Function is load(){
-		local String is raw: cfg:loadText();
+	## Deserializes settings from JSON [raw], returning `true` when non-empty.
+	Function of Boolean is loadFromJson(String is raw){
 		if { raw == '' } then {
 			hasPersistedConfig: false;
-			return;
+			return false;
 		}
 		hasPersistedConfig: true;
 		local SpecEditSettingsData is data: ();
@@ -62,9 +48,11 @@ Class is SettingsModel{
 		if { ul < SpecEditNumerics:UNDO_LIMIT_MIN } then { ul: SpecEditNumerics:UNDO_LIMIT_MIN; }
 		if { ul > SpecEditNumerics:UNDO_LIMIT_MAX } then { ul: SpecEditNumerics:UNDO_LIMIT_MAX; }
 		undoLimit: ul;
+		return true;
 	}
 
-	Function is save(){
+	## Serializes the current settings into a JSON string.
+	Function of String is toJsonString(){
 		local SpecEditSettingsData is data: (
 			theme: if({ themePreset == ThemePreset:DARK }, { 'dark' }, { 'light' }),
 			docTextDeltaPt: docTextDeltaPt,
@@ -75,8 +63,7 @@ Class is SettingsModel{
 			defaultShowFileTree: defaultShowFileTree,
 			undoLimit: undoLimit
 		);
-		cfg:saveText(content: JsonMapper():serialize(source: data));
-		hasPersistedConfig: true;
+		return JsonMapper():serialize(source: data);
 	}
 }
 

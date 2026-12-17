@@ -12,7 +12,7 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		['base', 'sys', [Parallel, as Defer(), as Process()]],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleopi', 'coordinator', 'interfaces', ICleoPiCoordinator],
-		['cleopi', 'model', [DomainGrid, PiStats, PiTelemetry]],
+		['cleopi', 'model', [DomainCell, DomainGrid, PiStats, PiTelemetry]],
 		['cleopi', 'util', CleoPiConstants]
 	];
 
@@ -67,13 +67,13 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 	## @return: Workers section header string.
 	replace Function of String is workersTitle(){ " Workers ({{threads}} threads) " }
 
-	## Renders all rows of the unit-circle domain with live worker markers.
+	## Returns all rows of the unit-circle domain as pure [DomainCell] arrays.
 	##
-	## @return: Array of ANSI-colored domain grid rows.
-	replace Function of Array of String is domainRows(){
-		local Array of String is rows: Array();
+	## @return: Array of [DomainCell] rows.
+	replace Function of Array of Array of DomainCell is domainRows(){
+		local Array of Array of DomainCell is rows: Array();
 		times gridHeight { (Int is r)
-			rows:add(item: grid:renderRow(row: r, threads: threads, telemetry: telemetry));
+			rows:add(item: grid:rowCells(row: r, threads: threads, telemetry: telemetry));
 		}
 		return rows;
 	}
@@ -179,9 +179,9 @@ Class of ICleoPiCoordinator is CleoPiCoordinator{
 		local Int is nThreads: threads;
 		local Int is nPoints: points;
 		local Int is intervalMs: refreshMs;
+		local PiTelemetry is tel: telemetry;
 		local >>Int<< is tickCh: ();
 		local Function of Int(Int, Int) is sampler: local Function of Int(Int is threadIndex, Int is count){
-			local PiTelemetry is tel: ();
 			tel:setWorkerActive(threadIndex: threadIndex, active: true);
 			local Int is hits: 0;
 			local Int is done: 0;

@@ -7,16 +7,19 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'sys', Dir],
 		['base', 'fabric', ThemePreset],
 		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'coordinator', BaseCoordinator],
-		['specedit', 'coordinator', 'interfaces', ISettingsCoordinator],
+		['specedit', 'coordinator', 'interfaces', [
+			IFileStore, ISettingsCoordinator, ISettingsStore, NoOpFileStore, NoOpSettingsStore
+		]],
 		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'model', SettingsModel]
 	];
 
 	SettingsModel is model: ();
+	ISettingsStore is store: NoOpSettingsStore();
+	IFileStore is fileStore: NoOpFileStore();
 	FilePinnedLocations is pinned: ();
 	BoolEmitter is open: (initial: false);
 	TextEmitter is selectedRoute: (initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
@@ -45,15 +48,21 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 	Function of String is activeDirProvider: local Function of String(){ '' };
 
 	## Loads persisted settings and pinned locations on startup.
-	replace Function is init(){
+	replace Function is init(ISettingsStore is store: NoOpSettingsStore(), IFileStore is fileStore: NoOpFileStore()){
+		:store: store;
+		:fileStore: fileStore;
 		model: SettingsModel();
-		model:load();
-		if { !model:hasPersistedConfig } then {
-			model:save();
+		if { !model:loadFromJson(raw: store:loadText()) } then {
+			saveModel();
 		}
 		pinned: FilePinnedLocations();
 		pinned:load();
 		syncEmitters();
+	}
+
+	local Function is saveModel(){
+		store:saveText(content: model:toJsonString());
+		model:hasPersistedConfig: true;
 	}
 
 	local Function of Int is zoomIndexOf(Int is pct){
@@ -269,7 +278,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		notifyRefresh();
 		local Float is pt: model:baseTextPt;
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is cb: themeChangeHandler;
 			cb(preset, pt);
 		});
@@ -285,7 +294,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		model:docTextDeltaPt: next;
 		notifyRefresh();
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is cb: docDeltaHandler;
 			cb(next);
 		});
@@ -302,7 +311,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		notifyRefresh();
 		local ThemePreset is preset: model:themePreset;
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is cb: themeChangeHandler;
 			cb(preset, next);
 		});
@@ -317,7 +326,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		notifyRefresh();
 		local Float is z: model:zoomFactor();
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is cb: zoomChangeHandler;
 			cb(z);
 		});
@@ -346,7 +355,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		model:uiZoomPct: 100;
 		notifyRefresh();
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is tcb: themeChangeHandler;
 			tcb(ThemePreset:LIGHT, 10.0);
 			local Function is dcb: docDeltaHandler;
@@ -385,7 +394,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 	##
 	## @param path: Directory path to pin.
 	Function is pinPath(String is path){
-		if { path == '' || !Dir():isDir(path: path) } then { return; }
+		if { path == '' || !fileStore:isDir(path: path) } then { return; }
 		local String is name: SpecEditStrings:baseName(path: path, fallback: path);
 		if { pinned:add(name: name, path: path) } then {
 			pinned:save();
@@ -413,7 +422,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		local Boolean is w: model:defaultWrap;
 		local Boolean is t: model:defaultShowFileTree;
 		enqueueApply(work: local Function(){
-			model:save();
+			saveModel();
 			local Function is cb: defaultsChangeHandler;
 			cb(m, w, t);
 		});
@@ -449,7 +458,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 			model:undoLimit: clamped;
 			notifyRefresh();
 			enqueueApply(work: local Function(){
-				model:save();
+				saveModel();
 				local Function is cb: undoLimitChangeHandler;
 				cb(clamped);
 			});

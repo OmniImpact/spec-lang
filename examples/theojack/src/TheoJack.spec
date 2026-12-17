@@ -11,7 +11,7 @@ Class is TheoJack{
 		['base', 'struct', Map],
 		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
 		['theojack', 'model', CardStyle],
-		['theojack', 'util', OptionsStorage],
+		['theojack', 'util', [OptionsStorage, RulesLoader]],
 		['theojack', 'view', [GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
 
@@ -34,6 +34,7 @@ Class is TheoJack{
 	## Pushes the Rules screen onto [screen].
 	local Function is openRules(){
 		local RulesCoordinator is rCoord: (
+			loader: RulesLoader(),
 			cardStyle: homeCoord:cardStyle():current(),
 			onDone: popScreen
 		);

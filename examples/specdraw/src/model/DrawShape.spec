@@ -10,8 +10,7 @@ Class is DrawShape{
 		['base', 'sys', [as Defer(), SpinLock]],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, FillStyle, GradientFill, GradientKind, GradientSpread, GradientStop, SolidFill, VectorPath]],
-		['base', 'wardrobe', TextAlign],
-		['specdraw', 'model', [FillKind, ShapeKind, ShapeNode]]
+		['specdraw', 'model', [DrawTextAlign, FillKind, ShapeKind, ShapeNode]]
 	];
 
 	held Float is BEZIER_CIRCLE_KAPPA: 0.5522847498;
@@ -54,7 +53,7 @@ Class is DrawShape{
 	Boolean is textBold: false;
 	Boolean is textItalic: false;
 	Boolean is textMono: false;
-	TextAlign is textAlign: TextAlign:LEFT;
+	DrawTextAlign is textAlign: DrawTextAlign:LEFT;
 
 	local VectorPath is cachedPath: ();
 	local Boolean is hasCachedPath: false;

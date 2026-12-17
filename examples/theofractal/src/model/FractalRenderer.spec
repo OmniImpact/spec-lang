@@ -1,12 +1,11 @@
 #! Package theofractal:model
-#! Renders any [Fractal] implementation through [ColorPalette] into a flat packed [Color32] pixel list.
+#! Samples any [Fractal] implementation into a [SampleGrid] with optional coverage-weighted 2x2 SSAA.
 
 Class is FractalRenderer{
 	replace [String] is namespace: ['theofractal', 'model'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, ColorTheme, FractalViewport, SampleGrid]],
-		['theofractal', 'util', as ColorPalette()]
+		['theofractal', 'model', [Fractal, FractalViewport, SampleGrid]]
 	];
 
 	## Samples [fractal] into a `w * h` [SampleGrid] for [viewport], with coverage-weighted 2x2 SSAA.
@@ -15,9 +14,14 @@ Class is FractalRenderer{
 		FractalViewport is viewport,
 		Int is w,
 		Int is h,
-		Boolean is antialiasing: false
+		Boolean is antialiasing: false,
+		Function of Int(Int, Int, Function(Int, Int)) is rowRunner: local Function of Int(Int is rows, Int is total, Function(Int, Int) is worker){
+			worker(0, 1);
+			return 1;
+		}
 	){
 		if { w <= 0 || h <= 0 } then { return SampleGrid(); }
+		fractal:rowRunner: rowRunner;
 		if { !antialiasing } then {
 			return fractal:sampleGridChannels(viewport: viewport, w: w, h: h);
 		}
@@ -69,37 +73,5 @@ Class is FractalRenderer{
 			py++;
 		}
 		return SampleGrid(paletteT: pal, coverage: cov, edgeGlow: glow);
-	}
-
-	## Maps precomputed [samples] through [ColorPalette] combining base color, edge glow, and AA coverage.
-	Function of [Int] is colorizeSamples(SampleGrid is samples, ColorTheme is theme, Float is offset: 0.0){
-		local [Int] is pixels: [];
-		local Int is n: samples:length();
-		local Int is i: 0;
-		while { i < n } {
-			pixels:push(item: color32ForSample(
-				paletteT: samples:paletteT:get(index: i),
-				coverage: samples:coverage:get(index: i),
-				edgeGlow: samples:edgeGlow:get(index: i),
-				theme: theme,
-				offset: offset
-			));
-			i++;
-		}
-		return pixels;
-	}
-
-	## Renders [fractal] into a flat packed [Color32] pixel list of size `w * h` for [viewport] and [theme], with optional 2x2 SSAA.
-	Function of [Int] is renderPixels(
-		Fractal is fractal,
-		ColorTheme is theme,
-		FractalViewport is viewport,
-		Int is w,
-		Int is h,
-		Boolean is antialiasing: false,
-		Float is offset: 0.0
-	){
-		local SampleGrid is samples: sampleFractal(fractal: fractal, viewport: viewport, w: w, h: h, antialiasing: antialiasing);
-		return colorizeSamples(samples: samples, theme: theme, offset: offset);
 	}
 }

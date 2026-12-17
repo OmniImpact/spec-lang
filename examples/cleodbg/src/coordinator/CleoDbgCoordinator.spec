@@ -1,28 +1,27 @@
 #! Package cleodbg:coordinator
-#! CIMV Coordinator driving [DapClient] and preparing formatted snapshot lines for [CleoDbgView].
+#! CIMV Coordinator driving [IDapClient] and updating [CleoDbgState] for [CleoDbgView].
 
-## CIMV Coordinator driving [DapClient] and formatting snapshot lines for [ICleoDbgCoordinator].
+## CIMV Coordinator driving [IDapClient] and formatting snapshot lines for [ICleoDbgCoordinator].
 Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	replace [String] is namespace: ['cleodbg', 'coordinator'];
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
-		['base', 'tooling', 'debug', [DapClient, DapFrame, DapStopEvent, DapVariable]],
-		['cleodbg', 'coordinator', 'interfaces', ICleoDbgCoordinator],
+		['base', 'tooling', 'debug', [DapFrame, DapStopEvent, DapVariable]],
+		['cleodbg', 'coordinator', 'interfaces', [ICleoDbgCoordinator, IDapClient]],
+		['cleodbg', 'model', CleoDbgState],
 		['cleodbg', 'util', CleoDbgConstants]
 	];
 
-	DapClient is client: ();
-	String is programPath: '';
-	Int is timeoutMs: CleoDbgConstants:DEFAULT_TIMEOUT_MS;
-	Int is activeThreadId: -1;
-	Int is selectedFrameIdx: 0;
-	Boolean is finished: false;
-	String is statusText: 'Idle';
-	String is cmdResult: '';
-	Array of String is btLines: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
-	Array of String is locLines: Array([CleoDbgConstants:EMPTY_LOCALS]);
-	Array of String is outLines: Array([CleoDbgConstants:EMPTY_OUTPUT]);
+	IDapClient is client;
+	CleoDbgState is state: ();
+
+	## Initializes the coordinator with an [IDapClient] implementation.
+	##
+	## @param client: DAP client port used to drive debugging sessions.
+	replace Function is init(IDapClient is client){
+		:client: client;
+	}
 
 	## Starts a DAP debugging session for [program] with optional breakpoints and [targetArgs].
 	##
@@ -43,25 +42,21 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		Int is timeoutMs: CleoDbgConstants:DEFAULT_TIMEOUT_MS,
 		String is gdbPath: ''
 	){
-		programPath: program;
-		:timeoutMs: if({ timeoutMs > 0 }, { timeoutMs }, { CleoDbgConstants:DEFAULT_TIMEOUT_MS });
-		finished: false;
-		cmdResult: '';
+		local Int is resolvedTimeout: if({ timeoutMs > 0 }, { timeoutMs }, { CleoDbgConstants:DEFAULT_TIMEOUT_MS });
+		state:resetSession(program: program, timeout: resolvedTimeout);
 		if { !client:start(gdbPath: gdbPath) } then {
-			statusText: "Failed to start DAP adapter ({{client:lastError}})";
-			finished: true;
+			state:markFailed(message: "Failed to start DAP adapter ({{client:lastError()}})");
 			return false;
 		}
 		if { !client:initialize() } then {
-			statusText: "DAP initialize failed: {{client:lastError}}";
+			state:markFailed(message: "DAP initialize failed: {{client:lastError()}}");
 			client:close();
-			finished: true;
 			return false;
 		}
 		client:launch(program: program, args: targetArgs, stopAtEntry: stopAtEntry);
 		applyBreakpoints(lineBreaks: lineBreaks, fnBreaks: fnBreaks);
 		client:configurationDone();
-		refreshAfterStop(ev: client:waitForStop(timeoutMs: :timeoutMs));
+		refreshAfterStop(ev: client:waitForStop(timeoutMs: state:timeoutMs));
 		return true;
 	}
 
@@ -107,34 +102,28 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 
 	## Updates status, stack, locals, and output lines from a DAP stop/exit event [ev].
 	##
-	## @param ev: Stop event returned by `DapClient:waitForStop`.
+	## @param ev: Stop event returned by `IDapClient:waitForStop`.
 	local Function is refreshAfterStop(DapStopEvent is ev){
 		if { ev:exited } then {
-			statusText: "EXITED  reason={{ev:reason}}  code={{ev:exitCode}}";
-			finished: true;
-			btLines: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
-			locLines: Array([CleoDbgConstants:EMPTY_LOCALS]);
+			state:markExited(reason: ev:reason, exitCode: ev:exitCode);
 		} else if { !ev:stopped } then {
-			statusText: 'TIMEOUT  no stop event received';
-			finished: true;
+			state:markTimedOut();
 		} else {
-			activeThreadId: ev:threadId;
-			selectedFrameIdx: 0;
-			statusText: "STOPPED  reason={{ev:reason}}  thread={{ev:threadId}}  {{ev:description}}";
+			state:markStopped(threadId: ev:threadId, reason: ev:reason, description: ev:description);
 			refreshFramesAndLocals();
 		}
 		refreshOutputLines();
 	}
 
-	## Queries stack frames and local variables for [activeThreadId] and formats display lines.
+	## Queries stack frames and local variables for [state:activeThreadId] and formats display lines.
 	local Function is refreshFramesAndLocals(){
-		local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
+		local Array of DapFrame is frames: client:stackTrace(threadId: state:activeThreadId);
 		local Array of String is nextBt: Array();
 		local Int is maxFrames: CleoDbgConstants:MAX_BACKTRACE_FRAMES;
 		local Int is limit: if({ frames:length() > maxFrames }, { maxFrames }, { frames:length() });
 		times limit { (Int is i)
 			local DapFrame is f: frames:get(index: i);
-			local String is mark: if({ i == selectedFrameIdx }, { '>' }, { ' ' });
+			local String is mark: if({ i == state:selectedFrameIdx }, { '>' }, { ' ' });
 			nextBt:add(item: "{{mark}} #{{i}}  {{f:name}}  ({{f:file}}:{{f:line}})");
 		}
 		if { frames:length() > limit } then {
@@ -143,11 +132,11 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		if { nextBt:length() == 0 } then {
 			nextBt:add(item: CleoDbgConstants:EMPTY_BACKTRACE);
 		}
-		btLines: nextBt;
+		state:frames: nextBt;
 
 		local Array of String is nextLoc: Array();
 		if { frames:length() > 0 } then {
-			local Int is fIdx: if({ selectedFrameIdx >= 0 && selectedFrameIdx < frames:length() }, { selectedFrameIdx }, { 0 });
+			local Int is fIdx: if({ state:selectedFrameIdx >= 0 && state:selectedFrameIdx < frames:length() }, { state:selectedFrameIdx }, { 0 });
 			local Array of DapVariable is vars: client:locals(frameId: frames:get(index: fIdx):id);
 			times vars:length() { (Int is vi)
 				local DapVariable is v: vars:get(index: vi);
@@ -157,14 +146,15 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		if { nextLoc:length() == 0 } then {
 			nextLoc:add(item: CleoDbgConstants:EMPTY_LOCALS);
 		}
-		locLines: nextLoc;
+		state:locals: nextLoc;
 	}
 
 	## Splits captured target output into display lines with an empty-state fallback.
 	local Function is refreshOutputLines(){
 		local Array of String is lines: Array();
-		if { client:lastOutput != '' } then {
-			local Array of String is raw: client:lastOutput:lines();
+		local String is rawOutput: client:lastOutput();
+		if { rawOutput != '' } then {
+			local Array of String is raw: rawOutput:lines();
 			times raw:length() { (Int is i)
 				lines:add(item: raw:get(index: i));
 			}
@@ -172,43 +162,43 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		if { lines:length() == 0 } then {
 			lines:add(item: CleoDbgConstants:EMPTY_OUTPUT);
 		}
-		outLines: lines;
+		state:outputLines: lines;
 	}
 
-	## Returns the formatted session title including [programPath].
+	## Returns the formatted session title including [state:programPath].
 	##
 	## @return: Session title string.
-	replace Function of String is sessionTitle(){ "cleodbg · {{programPath}}" }
+	replace Function of String is sessionTitle(){ "cleodbg · {{state:programPath}}" }
 
 	## Returns the current stop/exit status summary.
 	##
 	## @return: Status summary string.
-	replace Function of String is statusSummary(){ statusText }
+	replace Function of String is statusSummary(){ state:statusText }
 
 	## Returns the formatted backtrace lines.
 	##
 	## @return: Array of backtrace lines.
-	replace Function of Array of String is backtraceLines(){ btLines }
+	replace Function of Array of String is backtraceLines(){ state:frames }
 
 	## Returns the formatted local variable lines.
 	##
 	## @return: Array of local variable lines.
-	replace Function of Array of String is localLines(){ locLines }
+	replace Function of Array of String is localLines(){ state:locals }
 
 	## Returns the captured target output lines.
 	##
 	## @return: Array of output lines.
-	replace Function of Array of String is outputLines(){ outLines }
+	replace Function of Array of String is outputLines(){ state:outputLines }
 
 	## Returns the result string from the last executed command.
 	##
 	## @return: Last command output string.
-	replace Function of String is lastCommandResult(){ cmdResult }
+	replace Function of String is lastCommandResult(){ state:cmdResult }
 
 	## Returns `true` when the debugging session has ended.
 	##
 	## @return: Session completion flag.
-	replace Function of Boolean is isFinished(){ finished }
+	replace Function of Boolean is isFinished(){ state:finished }
 
 	## Executes one interactive debugger command (`c`, `n`, `s`, `o`, `frame <n>`, `p <expr>`, `q`).
 	##
@@ -218,31 +208,32 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 		match [
 			{ cmd == '' }: {},
 			{ cmd == 'q' || cmd == 'quit' }: {
-				finished: true;
+				state:finished: true;
+				state:stopped: false;
 			},
 			{ cmd:startsWith(prefix: 'frame ') || cmd:startsWith(prefix: 'f ') }: {
 				local Int is off: if({ cmd:startsWith(prefix: 'frame ') }, { 6 }, { 2 });
-				selectedFrameIdx: cmd:substring(start: off, end: cmd:length()):trim():parseInt(default: 0);
+				state:selectedFrameIdx: cmd:substring(start: off, end: cmd:length()):trim():parseInt(default: 0);
 				refreshFramesAndLocals();
-				cmdResult: "Selected frame #{{selectedFrameIdx}}";
+				state:cmdResult: "Selected frame #{{state:selectedFrameIdx}}";
 			},
 			{ cmd:startsWith(prefix: 'p ') }: {
-				local Array of DapFrame is frames: client:stackTrace(threadId: activeThreadId);
+				local Array of DapFrame is frames: client:stackTrace(threadId: state:activeThreadId);
 				local Int is fid: if({ frames:length() > 0 }, { frames:get(index: 0):id }, { 0 });
-				cmdResult: client:evaluate(expr: cmd:substring(start: 2, end: cmd:length()):trim(), frameId: fid);
+				state:cmdResult: client:evaluate(expr: cmd:substring(start: 2, end: cmd:length()):trim(), frameId: fid);
 			},
 			{ cmd == 'c' || cmd == 'n' || cmd == 's' || cmd == 'o' }: {
 				match [
-					{ cmd == 'c' }: { client:continueExec(threadId: activeThreadId); },
-					{ cmd == 'n' }: { client:next(threadId: activeThreadId); },
-					{ cmd == 's' }: { client:stepIn(threadId: activeThreadId); },
-					else: { client:stepOut(threadId: activeThreadId); }
+					{ cmd == 'c' }: { client:continueExec(threadId: state:activeThreadId); },
+					{ cmd == 'n' }: { client:next(threadId: state:activeThreadId); },
+					{ cmd == 's' }: { client:stepIn(threadId: state:activeThreadId); },
+					else: { client:stepOut(threadId: state:activeThreadId); }
 				];
-				cmdResult: '';
-				refreshAfterStop(ev: client:waitForStop(timeoutMs: timeoutMs));
+				state:cmdResult: '';
+				refreshAfterStop(ev: client:waitForStop(timeoutMs: state:timeoutMs));
 			},
 			else: {
-				cmdResult: "Unknown command '{{cmd}}' {{CleoDbgConstants:COMMAND_HELP}}";
+				state:cmdResult: "Unknown command '{{cmd}}' {{CleoDbgConstants:COMMAND_HELP}}";
 			}
 		];
 	}
@@ -253,12 +244,12 @@ Class of ICleoDbgCoordinator is CleoDbgCoordinator{
 	## @param onReadLine: Callback invoked to read the next command line from the user.
 	## @param onOutput: Callback invoked when [runCommand] produces a non-empty response line.
 	Function is runInteractive(Function() is onRender, Function of String() is onReadLine, Function(String) is onOutput){
-		while { !finished } {
+		while { !state:finished } {
 			runCommand(rawCmd: onReadLine());
-			if { cmdResult != '' } then {
-				onOutput(cmdResult);
+			if { state:cmdResult != '' } then {
+				onOutput(state:cmdResult);
 			}
-			if { !finished } then {
+			if { !state:finished } then {
 				onRender();
 			}
 		}

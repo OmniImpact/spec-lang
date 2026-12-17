@@ -8,8 +8,7 @@ Class is TextLayoutUtil{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', DrawContext],
-		['base', 'wardrobe', TextAlign],
-		['specdraw', 'model', [DrawShape, ShapeKind]]
+		['specdraw', 'model', [DrawShape, DrawTextAlign, ShapeKind]]
 	];
 
 	## Returns line height in document pixels for [s].
@@ -77,10 +76,10 @@ Class is TextLayoutUtil{
 
 	## Returns the left X coordinate for a line of width [lineW] inside [s] according to [s:textAlign].
 	held Function of Int is alignedLineX(DrawShape is s, Int is lineW){
-		if { s:textAlign == TextAlign:CENTER } then {
+		if { s:textAlign == DrawTextAlign:CENTER } then {
 			return s:x + (s:w - lineW) / 2;
 		}
-		if { s:textAlign == TextAlign:RIGHT } then {
+		if { s:textAlign == DrawTextAlign:RIGHT } then {
 			return s:x + s:w - lineW;
 		}
 		return s:x;

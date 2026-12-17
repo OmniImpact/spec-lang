@@ -21,24 +21,6 @@ Class is InstrumentRegistry{
 		]);
 	}
 
-	Function of [String] is optionNames(){
-		local [String] is names: [];
-		times instruments:length() { (Int is i)
-			names:push(item: instruments:get(index: i):name());
-		}
-		return names;
-	}
-
-	Function of Instrument is findByName(String is name){
-		local Int is i: 0;
-		while { i < instruments:length() } {
-			local Instrument is inst: instruments:get(index: i);
-			if { inst:name() == name } then { return inst; }
-			i++;
-		}
-		return instruments:get(index: 0);
-	}
-
 	Function of Instrument is findByWaveform(Waveform is wave){
 		local Int is i: 0;
 		while { i < instruments:length() } {

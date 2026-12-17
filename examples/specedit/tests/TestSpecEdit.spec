@@ -11,7 +11,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		['base', 'stitch', [MenuBar, Panel]],
 		['base', 'sys', [as Dir(), as File()]],
 		['base', 'wardrobe', [FileTreeView, TreeNode, TreeView]],
-		['specedit', 'util', [SpecEditStrings, SettingsCategory]],
+		['specedit', 'util', [FileStoreAdapter, SettingsCategory, SpecEditStrings]],
 		['specedit', 'coordinator', [AboutCoordinator, EditorCoordinator]],
 		['specedit', 'view', EditorView]
 	];
@@ -29,7 +29,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testEditorCoordinatorMultiTabLifecycle(){
-		local EditorCoordinator is coord: ();
+		local EditorCoordinator is coord: (fileStore: FileStoreAdapter());
 		Assert:isFalse(coord:hasOpenDocument());
 		Assert:areEqualInt(0, coord:documents:length());
 
@@ -38,7 +38,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:areEqualInt(1, coord:documents:length());
 		Assert:areEqualInt(0, coord:activeDocIdx);
 
-		coord:model:undoHistory:cursor: 1;
+		coord:activeUndoHistory:cursor: 1;
 		coord:onDocumentEdited(text: 'hello spec');
 		Assert:isTrue(coord:model:dirty);
 		Assert:areEqualString('hello spec', coord:model:text);
@@ -64,14 +64,14 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testHeadlessEditorViewRenders(){
-		local EditorCoordinator is coord: ();
+		local EditorCoordinator is coord: (fileStore: FileStoreAdapter());
 		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: EditorView(coord: coord));
 		local Int is frames: app:runHeadless(durationMs: 60);
 		Assert:isTrue(frames > 0);
 	}
 
 	Function is testFileTreeMatchesOnlyOnOpen(){
-		local EditorCoordinator is coord: ();
+		local EditorCoordinator is coord: (fileStore: FileStoreAdapter());
 		coord:settingsVm:model:defaultShowFileTree: false;
 		coord:fileTreeEnabled:emit(value: false);
 		local SpyTreeHost is spy: ();
@@ -153,7 +153,7 @@ Class of SpecUnitTest is TestSpecEdit{
 	}
 
 	Function is testFindReplaceAndFileSearchAndTreeMatch(){
-		local EditorCoordinator is coord: ();
+		local EditorCoordinator is coord: (fileStore: FileStoreAdapter());
 		local EditorView is ev: (coord: coord);
 		local SuitApp is app: SuitApp(title: 'SpecEdit Test'):setRootView(view: ev);
 		Assert:isFalse(coord:fileTreeEnabled:current());
@@ -224,7 +224,7 @@ Class of SpecUnitTest is TestSpecEdit{
 		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, coord:activeRoute:current());
 
 		# 5. EditorCoordinator(files:) opens initial files and renders headlessly
-		local EditorCoordinator is initCoord: (files: Array([sampleFile]));
+		local EditorCoordinator is initCoord: (files: Array([sampleFile]), fileStore: FileStoreAdapter());
 		Assert:isTrue(initCoord:hasOpenDocument());
 		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, initCoord:activeRoute:current());
 		local EditorView is initEv: (coord: initCoord);

@@ -12,6 +12,7 @@ Class is SpecServUi{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Process()],
 		['specserv', 'coordinator', SpecServCoordinator],
+		['specserv', 'util', [ServerConfigStoreAdapter, ServerControlAdapter]],
 		['specserv', 'view', SpecServFrame]
 	];
 
@@ -27,6 +28,8 @@ Class is SpecServUi{
 				local SpecServCoordinator is coord: (
 					allowThreads: true,
 					configPath: cfgPath,
+					configStore: ServerConfigStoreAdapter(),
+					control: ServerControlAdapter(),
 					onQuit: app:quit
 				);
 				coord:logFilePath: logFilePath;

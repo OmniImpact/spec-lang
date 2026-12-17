@@ -13,8 +13,7 @@ Class is DrawSvgCodec{
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [Xml, XmlNode]],
 		['base', 'fabric', [Color, GradientSpread, GradientStop]],
-		['base', 'wardrobe', TextAlign],
-		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawSvgPathParser, FillKind, ShapeKind, ShapeNode]]
+		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, DrawSvgPathParser, DrawTextAlign, FillKind, ShapeKind, ShapeNode]]
 	];
 
 	## Decodes [svgText] into a [DrawDoc] with [fallbackTitle] and [filePath].
@@ -443,9 +442,9 @@ Class is DrawSvgCodec{
 		local String is fst: style:get(key: 'font-style', default: attrs:get(key: 'font-style', default: 'normal'));
 		local String is ff: style:get(key: 'font-family', default: attrs:get(key: 'font-family', default: ''));
 		local String is ta: style:get(key: 'text-anchor', default: attrs:get(key: 'text-anchor', default: 'start'));
-		local TextAlign is align: TextAlign:LEFT;
-		if { ta == 'middle' } then { align: TextAlign:CENTER; }
-		if { ta == 'end' } then { align: TextAlign:RIGHT; }
+		local DrawTextAlign is align: DrawTextAlign:LEFT;
+		if { ta == 'middle' } then { align: DrawTextAlign:CENTER; }
+		if { ta == 'end' } then { align: DrawTextAlign:RIGHT; }
 
 		local String is kindAttr: attrs:get(key: 'data-spec-text-kind', default: 'text');
 		local ShapeKind is tKind: if({ kindAttr == 'textbox' }, { ShapeKind:TEXT_BOX }, { ShapeKind:TEXT });
@@ -480,8 +479,8 @@ Class is DrawSvgCodec{
 			boxH: lineCnt * ((fs as Float) * 1.25 + 0.5) as Int;
 		}
 		if { tKind == ShapeKind:TEXT_BOX } then {
-			if { align == TextAlign:CENTER } then { tx: tx - boxW / 2; }
-			if { align == TextAlign:RIGHT } then { tx: tx - boxW; }
+			if { align == DrawTextAlign:CENTER } then { tx: tx - boxW / 2; }
+			if { align == DrawTextAlign:RIGHT } then { tx: tx - boxW; }
 		}
 		local DrawShape is sh: (
 			kind: tKind,
@@ -874,10 +873,10 @@ Class is DrawSvgCodec{
 		local Int is lh: ((fs as Float) * 1.25 + 0.5) as Int;
 		local String is anchor: 'start';
 		local Int is ax: s:x;
-		if { s:textAlign == TextAlign:CENTER } then {
+		if { s:textAlign == DrawTextAlign:CENTER } then {
 			anchor: 'middle';
 			ax: s:x + s:w / 2;
-		} else if { s:textAlign == TextAlign:RIGHT } then {
+		} else if { s:textAlign == DrawTextAlign:RIGHT } then {
 			anchor: 'end';
 			ax: s:x + s:w;
 		}

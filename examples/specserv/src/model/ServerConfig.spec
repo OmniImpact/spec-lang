@@ -6,8 +6,7 @@ Class is ServerConfig{
 
 	merge [[String]] is using: [
 		['specserv', 'model', SiteConfig],
-		['base', 'data', [JsonMapOptions, JsonMapper]],
-		['base', 'sys', as File()]
+		['base', 'data', [JsonMapOptions, JsonMapper]]
 	];
 
 	held Int is DEFAULT_BASE_PORT: 47321;
@@ -59,10 +58,6 @@ Class is ServerConfig{
 		return JsonMapper():serializePretty(source: :);
 	}
 
-	Function of Boolean is saveToFile(String is path){
-		return fileWriteResult(path: path, content: "{{toJsonString()}}\n"):isOk();
-	}
-
 	Function of ServerConfig is loadFromJson(String is jsonText){
 		local ServerConfig is rawCfg: ();
 		local ServerConfig is cfg: ();
@@ -73,14 +68,5 @@ Class is ServerConfig{
 			}
 		}
 		return cfg;
-	}
-
-	Function of ServerConfig is loadFromFile(String is path){
-		if { !fileExists(path: path) } then {
-			return ServerConfig();
-		}
-		local String is text: fileReadResult(path: path):unwrapOr(default: '');
-		if { text:trim() == '' } then { return ServerConfig(); }
-		return loadFromJson(jsonText: text);
 	}
 }

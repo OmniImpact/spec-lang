@@ -8,9 +8,7 @@ Class is WidgetItem{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'fabric', StrokeStyle],
-		['base', 'suit', 'layout', Align],
-		['base', 'wardrobe', TextAlign],
-		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetItemKind]]
+		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetAlign, WidgetItemKind, WidgetTextAlign]]
 	];
 
 	Int is id: 1;
@@ -49,8 +47,8 @@ Class is WidgetItem{
 	Float is fontSize: 16.0;
 	Int is textColorArgb: -1;
 	Boolean is bold: false;
-	TextAlign is textHAlign: TextAlign:LEFT;
-	Align is textVAlign: Align:START;
+	WidgetTextAlign is textHAlign: WidgetTextAlign:LEFT;
+	WidgetAlign is textVAlign: WidgetAlign:START;
 	Boolean is textWrap: true;
 	Float is textOutlinePt: 0.0;
 	Int is textOutlineColorArgb: -16777216;

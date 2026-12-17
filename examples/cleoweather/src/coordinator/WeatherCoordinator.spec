@@ -7,14 +7,16 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'net', [HttpError, HttpResponse, as Http()]],
+		['base', 'net', [HttpError, HttpResponse]],
 		['base', 'struct', Array],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
-		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
+		['cleoweather', 'coordinator', 'interfaces', [ILocationStore, IWeatherClient, IWeatherCoordinator]],
 		['cleoweather', 'model', [CityLocation, FetchStatus, ForecastParser, ForecastPeriod, ForecastReport, ForecastRow, LocationLoader, MenuRow, StateGroup]],
 		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
+	ILocationStore is locationStore;
+	IWeatherClient is weatherClient;
 	[StateGroup] is states: [];
 	Int is selectedStateIdx: -1;
 	Int is selectedCityIdx: -1;
@@ -24,12 +26,20 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 	ForecastReport is report: ();
 	local ForecastParser is parser: ();
 
-	## Initializes the coordinator by loading US states and cities from [locationsPath].
+	## Initializes the coordinator by loading US states and cities from [locationStore].
 	##
+	## @param locationStore: Outbound port supplying `locations.json` text.
+	## @param weatherClient: Outbound port executing async forecast HTTP requests.
 	## @param locationsPath: Path or bundle key for `locations.json`.
-	replace Function is init(String is locationsPath: CleoWeatherConstants:DEFAULT_LOCATIONS_PATH){
-		local LocationLoader is loader: (filePath: locationsPath);
-		states: loader:loadStates();
+	replace Function is init(
+		ILocationStore is locationStore,
+		IWeatherClient is weatherClient,
+		String is locationsPath: CleoWeatherConstants:DEFAULT_LOCATIONS_PATH
+	){
+		:locationStore: locationStore;
+		:weatherClient: weatherClient;
+		local LocationLoader is loader: ();
+		states: loader:parseStates(rawJson: locationStore:readLocationsText(filePath: locationsPath));
 		if { states:length() > 0 } then {
 			selectedStateIdx: 0;
 			if { states:get(index: 0):cities:length() > 0 } then {
@@ -258,7 +268,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		return "  Unknown city '{{trimmed}}'. Enter a number (1-{{st:cities:length()}}) or city name.";
 	}
 
-	## Starts an async HTTP GET for the selected city's NWS forecast on [scope].
+	## Starts an async forecast request for the selected city via [weatherClient] on [scope].
 	##
 	## @param scope: Active [ThreadScope] hosting the request task.
 	## @return: Async [Task] yielding `Result[HttpResponse, HttpError]`.
@@ -267,7 +277,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		httpStatusCode: 0;
 		status: FetchStatus:PENDING;
 		errorDetail: '';
-		return get(scope: scope, url: url);
+		return weatherClient:fetchForecast(scope: scope, url: url);
 	}
 
 	## Applies a completed HTTP [result] to [status], [report], and [errorDetail].

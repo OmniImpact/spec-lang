@@ -4,6 +4,10 @@
 Class is FractalStrings{
 	replace [String] is namespace: ['theofractal', 'util'];
 
+	merge [[String]] is using: [
+		['theofractal', 'model', FractalKind]
+	];
+
 	held String is ACTION_QUIT: ' Quit ';
 	held String is ACTION_HELP: ' Help ';
 	held String is ACTION_CLOSE: ' Close ';
@@ -69,6 +73,33 @@ Class is FractalStrings{
 			FractalStrings:THEME_RAINBOW,
 			FractalStrings:THEME_FOREST,
 			FractalStrings:THEME_SUNSET
+		]
+	}
+
+	## Returns the display label for [kind].
+	held Function of String is fractalLabel(FractalKind is kind){
+		match kind when [
+			FractalKind:SIERPINSKI:    { FractalStrings:OPT_SIERPINSKI },
+			FractalKind:SNOWFLAKE:     { FractalStrings:OPT_SNOWFLAKE },
+			FractalKind:MANDELBROT:    { FractalStrings:OPT_MANDELBROT },
+			FractalKind:BARNSLEY_FERN: { FractalStrings:OPT_BARNSLEY_FERN },
+			FractalKind:JULIA:         { FractalStrings:OPT_JULIA },
+			FractalKind:BURNING_SHIP:  { FractalStrings:OPT_BURNING_SHIP },
+			FractalKind:DRAGON:        { FractalStrings:OPT_DRAGON }
+		]
+	}
+
+	## Maps a display [label] to a 0-or-1-element list containing the matching [FractalKind].
+	held Function of [FractalKind] is fractalKindByLabel(String is label){
+		match [
+			{ label == FractalStrings:OPT_SIERPINSKI }:    { [FractalKind:SIERPINSKI] },
+			{ label == FractalStrings:OPT_SNOWFLAKE }:     { [FractalKind:SNOWFLAKE] },
+			{ label == FractalStrings:OPT_MANDELBROT }:    { [FractalKind:MANDELBROT] },
+			{ label == FractalStrings:OPT_BARNSLEY_FERN }: { [FractalKind:BARNSLEY_FERN] },
+			{ label == FractalStrings:OPT_JULIA }:         { [FractalKind:JULIA] },
+			{ label == FractalStrings:OPT_BURNING_SHIP }:  { [FractalKind:BURNING_SHIP] },
+			{ label == FractalStrings:OPT_DRAGON }:        { [FractalKind:DRAGON] },
+			else:                                          { [] }
 		]
 	}
 }

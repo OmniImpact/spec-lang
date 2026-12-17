@@ -6,8 +6,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		['base', 'theo', [TheoBuffer, TheoRenderer, TheoScreen, KeyEvent, KeyKind, Frame]],
 		['base', 'sys', [as File(), as Process(), as Uri()]],
 		['theoedit', 'model', [EditorDocument, DirectoryListing]],
-		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, DirectoryScanner, PathTransformer]],
-		['theoedit', 'coordinator', [EditorCoordinator, FileManagerCoordinator]],
+		['theoedit', 'util', [DiskFileStore, EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileManagerFocus, DirectoryScanner, PathTransformer]],
+		['theoedit', 'coordinator', [EditorCoordinator, FileManagerCoordinator, InMemoryFileStore]],
 		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
 		['theoedit', 'view', [EditorFrame, FileManagerFrame]]
 	];
@@ -91,7 +91,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		local String is tmpPath: "{{Uri:systemTempDir()}}/theo_editor_test_{{Process:getPid()}}.txt";
 		fileWrite(path: tmpPath, content: "hello\nworld");
 
-		local EditorCoordinator is coord: (filePath: tmpPath);
+		local EditorCoordinator is coord: (filePath: tmpPath, fileStore: DiskFileStore());
 		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
 		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: {});
@@ -151,7 +151,7 @@ Class of SpecUnitTest is TestTheoEditor{
 	Function is testMessagePanelAndFileManagerNavigation(){
 		local String is savePath: "{{Uri:systemTempDir()}}/theo_fm_save_{{Process:getPid()}}.txt";
 		local Boolean is exited: false;
-		local EditorCoordinator is coord: (filePath: '');
+		local EditorCoordinator is coord: (filePath: '', fileStore: DiskFileStore());
 		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
 		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: { exited: true; });
@@ -265,6 +265,7 @@ Class of SpecUnitTest is TestTheoEditor{
 		local FileManagerCoordinator is fmCoord: (
 			mode: FileDialogMode:OPEN,
 			initialDir: rootDir,
+			fileStore: DiskFileStore(),
 			onConfirm: local Function(String is chosen){},
 			onCancel: {}
 		);
@@ -297,10 +298,11 @@ Class of SpecUnitTest is TestTheoEditor{
 	}
 
 	Function is testOpenOnDirtyDocumentPromptsFirst(){
-		local String is tmpPath: "{{Uri:systemTempDir()}}/theo_open_dirty_{{Process:getPid()}}.txt";
-		fileWrite(path: tmpPath, content: 'orig');
+		local String is tmpPath: '/mem/open_dirty.txt';
+		local InMemoryFileStore is memStore: ();
+		memStore:writeText(path: tmpPath, content: 'orig');
 
-		local EditorCoordinator is coord: (filePath: tmpPath);
+		local EditorCoordinator is coord: (filePath: tmpPath, fileStore: memStore);
 		local EditorFrame is frame: (coord: coord);
 		local TheoScreen is scr: (root: frame);
 		wireCoordinatorCallbacks(coord: coord, frame: frame, scr: scr, onQuit: {});
@@ -324,10 +326,10 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:areEqualInt(1, scr:stack:length());
 		Assert:areEqualString('edited', coord:content():current());
 
-		# Save writes the file, then opens the file manager.
+		# Save writes the file via the in-memory port, then opens the file manager.
 		coord:triggerOpen();
 		coord:triggerPromptSave();
-		Assert:areEqualString('edited', fileRead(path: tmpPath, default: ''));
+		Assert:areEqualString('edited', memStore:readText(path: tmpPath));
 		Assert:areEqualInt(2, scr:stack:length());
 		scr:pop();
 
@@ -335,10 +337,8 @@ Class of SpecUnitTest is TestTheoEditor{
 		coord:onTextChanged(nextText: 'again');
 		coord:triggerOpen();
 		coord:triggerPromptDiscard();
-		Assert:areEqualString('edited', fileRead(path: tmpPath, default: ''));
+		Assert:areEqualString('edited', memStore:readText(path: tmpPath));
 		Assert:areEqualInt(2, scr:stack:length());
-
-		fileRemove(path: tmpPath);
 	}
 
 	Function is testPureModelsAndCoordinators(){
@@ -366,14 +366,11 @@ Class of SpecUnitTest is TestTheoEditor{
 		Assert:isTrue(paths:isDirectoryEntry(entry: 'src/'));
 		Assert:isFalse(paths:isDirectoryEntry(entry: 'Main.spec'));
 
-		local String is fmDir: "{{Uri:systemTempDir()}}/theo_fm_vm_{{Process:getPid()}}";
-		Process:execute(command: 'mkdir', args: Array(['-p', fmDir]));
-		local FileManagerCoordinator is fmCoord: (mode: FileDialogMode:SAVE_AS, initialDir: fmDir, initialName: 'out.txt');
+		local FileManagerCoordinator is fmCoord: (mode: FileDialogMode:SAVE_AS, initialDir: '/mem', initialName: 'out.txt');
 		Assert:isTrue(fmCoord:isSaveAs());
 		Assert:areEqualString(EditorStrings:LABEL_SAVE, fmCoord:actionLabel());
 		Assert:areEqualString(EditorStrings:KEY_SAVE, fmCoord:actionKey());
 		Assert:isTrue(fmCoord:focus():current() == FileManagerFocus:INPUT);
-		Process:execute(command: 'rm', args: Array(['-rf', fmDir]));
 
 		# Two-way EnumEmitter focus + hover sync on EditorFrame / EditorCoordinator
 		local EditorCoordinator is eCoord: (filePath: '');

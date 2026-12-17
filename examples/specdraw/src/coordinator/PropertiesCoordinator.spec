@@ -9,8 +9,7 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'fabric', [Color, GradientStop]],
-		['base', 'wardrobe', TextAlign],
-		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, FillKind, ShapeKind, SwatchTarget]],
+		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, DrawTextAlign, FillKind, ShapeKind, SwatchTarget]],
 		['specdraw', 'util', SpecDrawConsts],
 		['specdraw', 'coordinator', 'interfaces', [IDocHost, IPropertiesCoordinator]]
 	];
@@ -573,10 +572,10 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 
 	replace Function is setShapeTextAlignIndex(Int is index){
 		withSelectedShape(action: local Function(DrawDoc is doc, DrawShape is s){
-			local TextAlign is nextAl: match [
-				{ index == 1 }: { TextAlign:CENTER },
-				{ index == 2 }: { TextAlign:RIGHT },
-				else: { TextAlign:LEFT }
+			local DrawTextAlign is nextAl: match [
+				{ index == 1 }: { DrawTextAlign:CENTER },
+				{ index == 2 }: { DrawTextAlign:RIGHT },
+				else: { DrawTextAlign:LEFT }
 			];
 			if { s:textAlign == nextAl } then { return; }
 			host:pushUndoSnapshot(snap: host:captureUndoSnapshot());
@@ -633,8 +632,8 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 			shapeTextItalicEm:emit(value: selShape:textItalic);
 			shapeTextMonoEm:emit(value: selShape:textMono);
 			local Int is alIdx: match selShape:textAlign when [
-				TextAlign:CENTER: { 1 },
-				TextAlign:RIGHT: { 2 },
+				DrawTextAlign:CENTER: { 1 },
+				DrawTextAlign:RIGHT: { 2 },
 				else: { 0 }
 			];
 			shapeTextAlignIdxEm:emit(value: alIdx);

@@ -5,7 +5,7 @@ Class is ColorPalette{
 	replace [String] is namespace: ['theofractal', 'util'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', ColorTheme],
+		['theofractal', 'model', [ColorTheme, SampleGrid]],
 		['theofractal', 'util', [FractalStrings, as GridRasterizer()]],
 		['base', 'theo', [TheoColor, Color32]],
 		['base', 'math', as Math()]
@@ -122,5 +122,23 @@ Class is ColorPalette{
 	## Maps a normalized value [t] in `[0.0, 1.0]` (or `< 0.0` for background) to a [TheoColor] under [theme].
 	Function of TheoColor is colorForValue(Float is t, ColorTheme is theme, Float is offset: 0.0){
 		return Color32:toTheoColor(color: color32ForValue(t: t, theme: theme, offset: offset));
+	}
+
+	## Maps precomputed [samples] through the palette combining base color, edge glow, and AA coverage.
+	Function of [Int] is colorizeSamples(SampleGrid is samples, ColorTheme is theme, Float is offset: 0.0){
+		local [Int] is pixels: [];
+		local Int is n: samples:length();
+		local Int is i: 0;
+		while { i < n } {
+			pixels:push(item: color32ForSample(
+				paletteT: samples:paletteT:get(index: i),
+				coverage: samples:coverage:get(index: i),
+				edgeGlow: samples:edgeGlow:get(index: i),
+				theme: theme,
+				offset: offset
+			));
+			i++;
+		}
+		return pixels;
 	}
 }

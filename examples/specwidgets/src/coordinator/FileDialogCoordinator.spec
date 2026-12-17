@@ -6,7 +6,6 @@ Class of IFileDialogCoordinator is FileDialogCoordinator{
 	replace [String] is namespace: ['specwidgets', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'sys'],
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['specwidgets', 'coordinator', 'interfaces', IFileDialogCoordinator]

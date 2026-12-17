@@ -11,14 +11,14 @@ Class of IEditorCoordinator is EditorCoordinator{
 		['base', 'core', [Result, SpecError]],
 		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter]],
 		['base', 'sys', FileError],
-		['theoedit', 'coordinator', FileManagerCoordinator],
-		['theoedit', 'coordinator', 'interfaces', [IEditorCoordinator, IFileManagerCoordinator]],
+		['theoedit', 'coordinator', [FileManagerCoordinator, InMemoryFileStore]],
+		['theoedit', 'coordinator', 'interfaces', [IEditorCoordinator, IFileManagerCoordinator, IFileStore]],
 		['theoedit', 'model', EditorDocument],
-		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, FileStorage, PathTransformer]]
+		['theoedit', 'util', [EditorFocus, EditorMessageMode, EditorStrings, FileDialogMode, PathTransformer]]
 	];
 
 	EditorDocument is doc: ();
-	FileStorage is storage: ();
+	IFileStore is storage: InMemoryFileStore();
 	PathTransformer is paths: ();
 	String is filePath: '';
 	Boolean is dirty: false;
@@ -44,8 +44,10 @@ Class of IEditorCoordinator is EditorCoordinator{
 	## Initializes the editor coordinator and loads [filePath] when non-empty.
 	##
 	## @param filePath: Optional initial file path to open.
-	replace Function is init(String is filePath: ''){
+	## @param fileStore: Outbound [IFileStore] port for file/directory operations.
+	replace Function is init(String is filePath: '', IFileStore is fileStore: InMemoryFileStore()){
 		:filePath: filePath;
+		storage: fileStore;
 		load();
 	}
 
@@ -224,6 +226,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 			mode: mode,
 			initialDir: '.',
 			initialName: initName,
+			fileStore: storage,
 			onConfirm: local Function(String is chosenPath){
 				local Boolean is finished: false;
 				completeFileDialog(

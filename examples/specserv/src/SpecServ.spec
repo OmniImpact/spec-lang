@@ -12,7 +12,8 @@ Class is SpecServ{
 		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Time()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['specserv', 'model', [ServerConfig, SiteConfig]],
-		['specserv', 'server', SiteServer]
+		['specserv', 'server', SiteServer],
+		['specserv', 'util', ServerConfigStoreAdapter]
 	];
 
 	Array of Int is reqTimestamps: Array();
@@ -112,7 +113,7 @@ Class is SpecServ{
 
 		local ServerConfig is cfg: ();
 		if { fileExists(path: cfgPath) } then {
-			cfg: ServerConfig():loadFromFile(path: cfgPath);
+			cfg: ServerConfigStoreAdapter():load(path: cfgPath);
 		} else {
 			if { dirList(path: 'examples/specserv/site'):length() > 0 } then {
 				cfg:addDirectory(name: 'Spec Docs', directory: 'examples/specserv/site', port: 0, enabled: true);

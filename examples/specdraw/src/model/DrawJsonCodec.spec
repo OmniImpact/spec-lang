@@ -10,8 +10,7 @@ Class is DrawJsonCodec{
 		['base', 'struct', [Array, Map]],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
 		['base', 'fabric', [GradientStop, ThemePreset]],
-		['base', 'wardrobe', TextAlign],
-		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, FillKind, ShapeKind, ShapeNode]]
+		['specdraw', 'model', [DocUnit, DrawDoc, DrawLayer, DrawShape, DrawTextAlign, FillKind, ShapeKind, ShapeNode]]
 	];
 
 	## Encodes [doc] into formatted JSON text.
@@ -259,19 +258,19 @@ Class is DrawJsonCodec{
 		];
 	}
 
-	local Function of String is encodeTextAlign(TextAlign is align){
+	local Function of String is encodeTextAlign(DrawTextAlign is align){
 		return match align when [
-			TextAlign:CENTER: { 'center' },
-			TextAlign:RIGHT: { 'right' },
+			DrawTextAlign:CENTER: { 'center' },
+			DrawTextAlign:RIGHT: { 'right' },
 			else: { 'left' }
 		];
 	}
 
-	local Function of TextAlign is decodeTextAlign(String is alignStr){
+	local Function of DrawTextAlign is decodeTextAlign(String is alignStr){
 		return match alignStr when [
-			'center': { TextAlign:CENTER },
-			'right': { TextAlign:RIGHT },
-			else: { TextAlign:LEFT }
+			'center': { DrawTextAlign:CENTER },
+			'right': { DrawTextAlign:RIGHT },
+			else: { DrawTextAlign:LEFT }
 		];
 	}
 

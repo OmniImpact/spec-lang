@@ -12,6 +12,7 @@ Class is TheoSynth{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'theo', [TheoApp, TheoScreen]],
 		['theosynth', 'coordinator', SynthCoordinator],
+		['theosynth', 'util', AudioOutputAdapter],
 		['theosynth', 'view', SynthFrame]
 	];
 
@@ -21,14 +22,15 @@ Class is TheoSynth{
 	replace Function is init(Map of String is args){
 		Cli():parseOrExit();
 		local TheoApp is app: ();
-		local SynthCoordinator is coord: (onQuit: app:quit);
+		local AudioOutputAdapter is audioPort: ();
+		local SynthCoordinator is coord: (onQuit: app:quit, audioPort: audioPort);
 		local SynthFrame is frame: (coord: coord);
 		local TheoScreen is screen: (root: frame);
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
 				coord:startAudio(scope: scope);
 				app:run(screen: screen);
-				coord:engine:close();
+				coord:stopAudio();
 			},
 			onError: local Function of Boolean(SpecError is err){ false }
 		);

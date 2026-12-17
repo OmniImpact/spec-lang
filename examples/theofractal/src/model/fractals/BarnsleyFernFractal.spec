@@ -5,13 +5,13 @@ Class of Fractal is BarnsleyFernFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, FractalViewport, SampleGrid]],
-		['theofractal', 'util', [FractalStrings, as GridRasterizer()]],
+		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, SampleGrid]],
+		['theofractal', 'util', as GridRasterizer()],
 		['base', 'math', [as Math(), Vector]],
 		['base', 'sys', [as Mem(), Parallel, Process]]
 	];
 
-	replace Function of String is name(){ FractalStrings:OPT_BARNSLEY_FERN }
+	replace Function of FractalKind is kind(){ FractalKind:BARNSLEY_FERN }
 
 	replace Function of Boolean is isYUp(){ true }
 

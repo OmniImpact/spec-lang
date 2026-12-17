@@ -21,9 +21,10 @@ Class of SpecUnitTest is TestTheoSynth{
 		Assert:isTrue(eng:midiToFreq(midi: 69) > 439.9 && eng:midiToFreq(midi: 69) < 440.1);
 
 		local InstrumentRegistry is reg: ();
-		Assert:isTrue(reg:optionNames():length() == 5);
+		Assert:isTrue(SynthStrings:instrumentOptions():length() == 5);
 		local Instrument is sqInst: reg:findByWaveform(wave: Waveform:SQUARE);
-		Assert:isTrue(sqInst:name() == SynthStrings:WAVE_SQUARE);
+		Assert:isTrue(sqInst:waveform() == Waveform:SQUARE);
+		Assert:isTrue(SynthStrings:waveformLabel(wave: sqInst:waveform()) == SynthStrings:WAVE_SQUARE);
 
 		local List of Byte is sinePcm: eng:synthesize(wave: Waveform:SINE, freqHz: 440.0, durationMs: 20, rate: 22050);
 		local List of Byte is sqPcm: eng:synthesize(wave: Waveform:SQUARE, freqHz: 440.0, durationMs: 20, rate: 22050);

@@ -9,9 +9,11 @@ Class of SpecUnitTest is TestCleoWeather{
 		['base', 'core', [Result, SpecError]],
 		['base', 'data', JsonError],
 		['base', 'net', [HttpError, HttpResponse]],
+		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleoweather', 'coordinator', WeatherCoordinator],
+		['cleoweather', 'coordinator', 'interfaces', [ILocationStore, IWeatherClient]],
 		['cleoweather', 'model', [CityLocation, FetchStatus, ForecastParser, ForecastPeriod, ForecastReport, ForecastRow, LocationLoader, MenuRow, StateGroup]],
-		['cleoweather', 'util', CleoWeatherConstants],
+		['cleoweather', 'util', [CleoWeatherConstants, LocationStoreAdapter, NwsWeatherClient]],
 		['cleoweather', 'view', [CleoForecastView, CleoSelectorView]]
 	];
 
@@ -19,8 +21,10 @@ Class of SpecUnitTest is TestCleoWeather{
 	replace TestScope is testScope: TestScope:SURFACE;
 
 	Function is testLoadLocationsJsonAndMissingFallback(){
+		local LocationStoreAdapter is store: ();
 		local LocationLoader is loader: ();
-		local [StateGroup] is states: loader:loadStates();
+		local String is raw: store:readLocationsText(filePath: CleoWeatherConstants:DEFAULT_LOCATIONS_PATH);
+		local [StateGroup] is states: loader:parseStates(rawJson: raw);
 		Assert:areEqualInt(50, states:length());
 
 		local StateGroup is first: states:get(index: 0);
@@ -31,13 +35,17 @@ Class of SpecUnitTest is TestCleoWeather{
 		Assert:isTrue(city:forecastUrl():startsWith(prefix: 'https://api.weather.gov/gridpoints/'));
 		Assert:isTrue(city:gridLabel():contains(needle: '('));
 
-		# Missing locations file returns an empty list safely
-		local LocationLoader is missingLoader: (filePath: '/nonexistent/cleoweather_missing.json');
-		Assert:areEqualInt(0, missingLoader:loadStates():length());
+		# Missing locations file returns empty text and empty state list safely
+		local String is missingRaw: store:readLocationsText(filePath: '/nonexistent/cleoweather_missing.json');
+		Assert:areEqualString('', missingRaw);
+		Assert:areEqualInt(0, loader:parseStates(rawJson: missingRaw):length());
 	}
 
 	Function is testStateAndCitySelectionAndMenus(){
-		local WeatherCoordinator is coord: ();
+		local WeatherCoordinator is coord: (
+			locationStore: LocationStoreAdapter(),
+			weatherClient: NwsWeatherClient()
+		);
 		Assert:isTrue(coord:hasStates());
 		Assert:isTrue(coord:selectStateByInput(input: 'nc'));
 		Assert:areEqualString('NC', coord:selectedState():code);
@@ -108,7 +116,10 @@ Class of SpecUnitTest is TestCleoWeather{
 	}
 
 	Function is testCoordinatorFetchStatusAndForecastRows(){
-		local WeatherCoordinator is coord: ();
+		local WeatherCoordinator is coord: (
+			locationStore: LocationStoreAdapter(),
+			weatherClient: NwsWeatherClient()
+		);
 		Assert:isTrue(coord:status == FetchStatus:PENDING);
 		Assert:areEqualString('✖', coord:statusBadge());
 		Assert:areEqualString('pending', coord:statusRightText());
@@ -149,7 +160,11 @@ Class of SpecUnitTest is TestCleoWeather{
 	}
 
 	Function is testCoordinatorRunFlowAndViewConstruction(){
-		local WeatherCoordinator is missingCoord: (locationsPath: '/nonexistent/locations.json');
+		local WeatherCoordinator is missingCoord: (
+			locationStore: LocationStoreAdapter(),
+			weatherClient: NwsWeatherClient(),
+			locationsPath: '/nonexistent/locations.json'
+		);
 		local Boolean is missingCalled: false;
 		missingCoord:runFlow(
 			stateArg: 'CA',
@@ -161,7 +176,10 @@ Class of SpecUnitTest is TestCleoWeather{
 		);
 		Assert:isTrue(missingCalled);
 
-		local WeatherCoordinator is coord: ();
+		local WeatherCoordinator is coord: (
+			locationStore: LocationStoreAdapter(),
+			weatherClient: NwsWeatherClient()
+		);
 		local CleoSelectorView is sel: (coord: coord);
 		local CleoForecastView is fc: (coord: coord);
 		Assert:isTrue(sel:coord:hasStates());
@@ -208,5 +226,58 @@ Class of SpecUnitTest is TestCleoWeather{
 		Assert:areEqualInt(1, sCount);
 		Assert:areEqualInt(2, cCount);
 		Assert:areEqualInt(3, fCount);
+	}
+
+	Function is testCoordinatorFetchAndApplyWithMockPorts(){
+		local ILocationStore is mockStore: Class of ILocationStore {
+			replace Function of String is readLocationsText(String is filePath){
+				return '{"states":[{"code":"NC","name":"North Carolina","cities":[{"name":"Raleigh","office":"RAH","gridX":74,"gridY":58}]}]}';
+			}
+		};
+
+		local IWeatherClient is okClient: Class of IWeatherClient {
+			replace Function of Task of Result[HttpResponse, HttpError] is fetchForecast(ThreadScope is scope, String is url){
+				return scope:spawn(task: local Function of Result[HttpResponse, HttpError](){
+					local String is okBody: '{"properties":{"updateTime":"2026-12-01T12:00:00Z","periods":[{"name":"Today","temperature":72,"temperatureUnit":"F","windSpeed":"8 mph","windDirection":"SW","shortForecast":"Sunny"}]}}';
+					return Result:Ok(value: HttpResponse(status: 200, body: okBody));
+				});
+			}
+		};
+
+		local WeatherCoordinator is okCoord: (locationStore: mockStore, weatherClient: okClient);
+		Assert:isTrue(okCoord:hasStates());
+		Assert:areEqualString('https://api.weather.gov/gridpoints/RAH/74,58/forecast', okCoord:forecastUrl());
+
+		ThreadScope:open(
+			body: local Function(ThreadScope is scope){
+				okCoord:fetchAndApply(scope: scope);
+			},
+			onError: local Function of Boolean(SpecError is err){ false }
+		);
+		Assert:isTrue(okCoord:status == FetchStatus:OK);
+		Assert:areEqualInt(200, okCoord:httpStatusCode);
+		Assert:areEqualString('●', okCoord:statusBadge());
+		Assert:areEqualString('HTTP 200', okCoord:statusRightText());
+		Assert:areEqualInt(2, okCoord:forecastRows():length());
+		Assert:areEqualString('Today: 72°F · Sunny', okCoord:forecastRows():get(index: 1):text);
+
+		local IWeatherClient is errClient: Class of IWeatherClient {
+			replace Function of Task of Result[HttpResponse, HttpError] is fetchForecast(ThreadScope is scope, String is url){
+				return scope:spawn(task: local Function of Result[HttpResponse, HttpError](){
+					local SpecError of HttpError is netErr: (kind: HttpError:CONNECTION_FAILED, description: 'mock timeout');
+					return Result:Err(error: netErr);
+				});
+			}
+		};
+		local WeatherCoordinator is errCoord: (locationStore: mockStore, weatherClient: errClient);
+		ThreadScope:open(
+			body: local Function(ThreadScope is scope){
+				errCoord:fetchAndApply(scope: scope);
+			},
+			onError: local Function of Boolean(SpecError is err){ false }
+		);
+		Assert:isTrue(errCoord:status == FetchStatus:HTTP_ERROR);
+		Assert:areEqualString('failed', errCoord:statusRightText());
+		Assert:isTrue(errCoord:forecastRows():get(index: 0):text:contains(needle: 'mock timeout'));
 	}
 }

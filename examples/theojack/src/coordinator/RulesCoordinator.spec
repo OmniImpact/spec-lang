@@ -6,12 +6,12 @@ Class of IRulesCoordinator is RulesCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator'];
 
 	merge [[String]] is using: [
-		['theojack', 'coordinator', 'interfaces', IRulesCoordinator],
-		['theojack', 'model', [CardStyle, RuleItem]],
-		['theojack', 'util', RulesLoader]
+		['theojack', 'coordinator', InMemoryRulesStore],
+		['theojack', 'coordinator', 'interfaces', [IRulesCoordinator, IRulesStore]],
+		['theojack', 'model', [CardStyle, RuleItem]]
 	];
 
-	RulesLoader is loader: ();
+	IRulesStore is loader: InMemoryRulesStore();
 	CardStyle is activeCardStyle: CardStyle:WIREFRAME;
 	[RuleItem] is loadedItems: [];
 	Function() is onDone: {};
@@ -22,7 +22,7 @@ Class of IRulesCoordinator is RulesCoordinator{
 	## @param cardStyle: Active [CardStyle] for rendering example cards.
 	## @param onDone: Callback invoked when Done is pressed.
 	replace Function is init(
-		RulesLoader is loader: (),
+		IRulesStore is loader: InMemoryRulesStore(),
 		CardStyle is cardStyle: CardStyle:WIREFRAME,
 		Function() is onDone: {}
 	){

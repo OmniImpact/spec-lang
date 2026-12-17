@@ -9,12 +9,14 @@ Class is SpecEdit{
 		['base', 'suit', SuitApp],
 		['specedit', 'coordinator', EditorCoordinator],
 		['specedit', 'view', EditorView],
-		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
+		['specedit', 'util', [EditorIcon, EditorIcons, FileStoreAdapter, SettingsStoreAdapter, SpecEditNumerics, SpecEditStrings]]
 	];
 
 	replace Function is init(Map of String is args){
 		local EditorCoordinator is coord: (
-			files: Cli():parseOrExit():positionals()
+			files: Cli():parseOrExit():positionals(),
+			fileStore: FileStoreAdapter(),
+			settingsStore: SettingsStoreAdapter()
 		);
 		SuitApp(
 			title: SpecEditStrings:APP_NAME,

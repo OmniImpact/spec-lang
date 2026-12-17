@@ -7,8 +7,8 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 
 	merge [[String]] is using: [
 		['theofractal', 'coordinator', 'interfaces', IExplorerCoordinator],
-		['theofractal', 'model', [Fractal, FractalRegistry, ColorTheme, FractalViewport, FractalRenderer, SampleGrid]],
-		['theofractal', 'util', as ColorPalette()],
+		['theofractal', 'model', [Fractal, FractalKind, FractalRegistry, ColorTheme, FractalViewport, FractalRenderer, SampleGrid]],
+		['theofractal', 'util', [FractalStrings, ParallelRowRunner, as ColorPalette()]],
 		['base', 'math', as Math()],
 		['base', 'signal', [BoolEmitter, IntEmitter, TextEmitter]],
 		['base', 'sys', as Time()]
@@ -54,14 +54,14 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 	replace Function of TextEmitter is metricsTitle(){ metricsTitleEm }
 	replace Function of IntEmitter is renderVersion(){ renderVersionEm }
 
-	replace Function of [String] is fractalOptions(){ registry:optionNames() }
+	replace Function of [String] is fractalOptions(){ FractalStrings:fractalOptions() }
 
 	replace Function of Boolean is hasFractal(){ activeFractal:length() > 0 }
 
 	## Returns the active fractal name, or `''` when none is selected.
 	Function of String is activeFractalName(){
 		if { activeFractal:length() == 0 } then { return ''; }
-		return activeFractal:get(index: 0):name();
+		return FractalStrings:fractalLabel(kind: activeFractal:get(index: 0):kind());
 	}
 
 	local Function is notifyRenderChanged(){
@@ -74,7 +74,12 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 	}
 
 	replace Function is selectFractal(String is name){
-		activeFractal: registry:findByName(name: name);
+		local [FractalKind] is matched: FractalStrings:fractalKindByLabel(label: name);
+		if { matched:length() > 0 } then {
+			activeFractal: registry:findByKind(kind: matched:get(index: 0));
+		} else {
+			activeFractal: Array();
+		}
 		if { activeFractal:length() > 0 } then {
 			viewport:copyFrom(other: activeFractal:get(index: 0):defaultViewport());
 		}
@@ -244,7 +249,8 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 					viewport: viewport,
 					w: w,
 					h: h,
-					antialiasing: antialiasingEm:current()
+					antialiasing: antialiasingEm:current(),
+					rowRunner: ParallelRowRunner:run
 				);
 				cachedW: w;
 				cachedH: h;
@@ -252,7 +258,7 @@ Class of IExplorerCoordinator is ExplorerCoordinator{
 				lastIterations: frac:lastIterations;
 				lastThreadCount: frac:lastThreadCount;
 			}
-			cachedPixels: renderer:colorizeSamples(
+			cachedPixels: colorizeSamples(
 				samples: cachedSamples,
 				theme: selectedTheme,
 				offset: paletteOffset

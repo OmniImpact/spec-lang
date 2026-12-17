@@ -6,10 +6,11 @@ Class of SpecUnitTest is TestCleoPi{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'struct', Array],
 		['base', 'sys', 'thread', ThreadScope],
 		['cleopi', 'coordinator', CleoPiCoordinator],
-		['cleopi', 'model', [DomainGrid, PiStats, PiTelemetry]],
-		['cleopi', 'util', CleoPiConstants],
+		['cleopi', 'model', [DomainCell, DomainGrid, PiStats, PiTelemetry]],
+		['cleopi', 'util', [CleoPiConstants, DomainGridFormatter]],
 		['cleopi', 'view', CleoDashboard]
 	];
 
@@ -61,8 +62,19 @@ Class of SpecUnitTest is TestCleoPi{
 		Assert:areEqualInt(1, grid:markerAt(col: 2, row: 8, threads: 3, telemetry: tel));
 		Assert:areEqualInt(0, grid:markerAt(col: 5, row: 5, threads: 3, telemetry: tel));
 		Assert:areEqualInt(-1, grid:markerAt(col: 0, row: 0, threads: 3, telemetry: tel));
-		Assert:isTrue(grid:renderRow(row: 8, threads: 3, telemetry: tel):contains(needle: '●'));
-		Assert:isTrue(grid:renderRow(row: 0, threads: 3, telemetry: tel):length() > 0);
+		local Array of DomainCell is row8: grid:rowCells(row: 8, threads: 3, telemetry: tel);
+		Assert:areEqualInt(10, row8:length());
+		Assert:areEqualString('●', row8:get(index: 2):glyph);
+		Assert:isTrue(row8:get(index: 2):colorCode >= 16);
+		local DomainGridFormatter is fmt: ();
+		Assert:isTrue(fmt:formatRow(cells: row8):contains(needle: '●'));
+		Assert:isTrue(fmt:formatRow(cells: grid:rowCells(row: 0, threads: 3, telemetry: tel)):length() > 0);
+
+		# Separate PiTelemetry instances maintain independent state
+		local PiTelemetry is otherTel: ();
+		otherTel:reset(threads: 2);
+		Assert:areEqualInt(0, otherTel:samples());
+		Assert:areEqualInt(150, tel:samples());
 	}
 
 	Function is testCoordinatorClampingAndFormatting(){

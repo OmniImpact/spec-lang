@@ -11,6 +11,7 @@ Class is TheoEdit{
 		['base', 'struct', Map],
 		['theoedit', 'coordinator', EditorCoordinator],
 		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
+		['theoedit', 'util', DiskFileStore],
 		['theoedit', 'view', [EditorFrame, FileManagerFrame]]
 	];
 
@@ -31,7 +32,7 @@ Class is TheoEdit{
 
 		local String is filePath: cli:positionals():get(index: 0, default: '');
 		local TheoApp is app: ();
-		local EditorCoordinator is coord: (filePath: filePath);
+		local EditorCoordinator is coord: (filePath: filePath, fileStore: DiskFileStore());
 		local EditorFrame is rootFrame: (coord: coord);
 		screen: TheoScreen(root: rootFrame);
 		coord:bindCallbacks(

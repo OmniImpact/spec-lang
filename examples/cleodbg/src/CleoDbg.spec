@@ -10,7 +10,7 @@ Class is CleoDbg{
 		['base', 'sys', as Process()],
 		['base', 'struct', Array],
 		['cleodbg', 'coordinator', CleoDbgCoordinator],
-		['cleodbg', 'util', CleoDbgConstants],
+		['cleodbg', 'util', [CleoDbgConstants, DapClientAdapter]],
 		['cleodbg', 'view', CleoDbgView]
 	];
 
@@ -31,7 +31,7 @@ Class is CleoDbg{
 			targetArgs:add(item: pos:get(index: i));
 		}
 
-		local CleoDbgCoordinator is coord: ();
+		local CleoDbgCoordinator is coord: (client: DapClientAdapter());
 		local CleoDbgView is view: (coord: coord);
 		coord:startSession(
 			program: program,

@@ -6,13 +6,10 @@ Class is WidgetJsonCodec{
 	replace [String] is namespace: ['specwidgets', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'sys'],
 		['base', 'struct', [Array, Map]],
 		['base', 'fabric', StrokeStyle],
-		['base', 'suit', 'layout', Align],
-		['base', 'wardrobe', TextAlign],
 		['base', 'data', [as Json(), JsonBool, JsonNumber]],
-		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetItemKind]]
+		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetAlign, WidgetDoc, WidgetItem, WidgetItemKind, WidgetTextAlign]]
 	];
 
 	## Serializes [doc] into pretty-formatted JSON text.
@@ -375,35 +372,35 @@ Class is WidgetJsonCodec{
 		]
 	}
 
-	Function of String is hAlignToString(TextAlign is a){
+	Function of String is hAlignToString(WidgetTextAlign is a){
 		match a when [
-			TextAlign:CENTER: { return 'center'; },
-			TextAlign:RIGHT: { return 'right'; },
+			WidgetTextAlign:CENTER: { return 'center'; },
+			WidgetTextAlign:RIGHT: { return 'right'; },
 			else: { return 'left'; }
 		]
 	}
 
-	Function of TextAlign is stringToHAlign(String is s){
+	Function of WidgetTextAlign is stringToHAlign(String is s){
 		match s when [
-			'center': { return TextAlign:CENTER; },
-			'right': { return TextAlign:RIGHT; },
-			else: { return TextAlign:LEFT; }
+			'center': { return WidgetTextAlign:CENTER; },
+			'right': { return WidgetTextAlign:RIGHT; },
+			else: { return WidgetTextAlign:LEFT; }
 		]
 	}
 
-	Function of String is vAlignToString(Align is a){
+	Function of String is vAlignToString(WidgetAlign is a){
 		match a when [
-			Align:CENTER: { return 'center'; },
-			Align:END: { return 'end'; },
+			WidgetAlign:CENTER: { return 'center'; },
+			WidgetAlign:END: { return 'end'; },
 			else: { return 'start'; }
 		]
 	}
 
-	Function of Align is stringToVAlign(String is s){
+	Function of WidgetAlign is stringToVAlign(String is s){
 		match s when [
-			'center': { return Align:CENTER; },
-			'end': { return Align:END; },
-			else: { return Align:START; }
+			'center': { return WidgetAlign:CENTER; },
+			'end': { return WidgetAlign:END; },
+			else: { return WidgetAlign:START; }
 		]
 	}
 }

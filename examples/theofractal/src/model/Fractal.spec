@@ -5,14 +5,18 @@ Class is Fractal{
 	replace [String] is namespace: ['theofractal', 'model'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [FractalViewport, SampleGrid]]
+		['theofractal', 'model', [FractalKind, FractalViewport, SampleGrid]]
 	];
 
 	Int is lastIterations: 0;
 	Int is lastThreadCount: 1;
+	Function of Int(Int, Int, Function(Int, Int)) is rowRunner: local Function of Int(Int is rows, Int is total, Function(Int, Int) is worker){
+		worker(0, 1);
+		return 1;
+	};
 
-	## Display name shown in the fractal selector dropdown.
-	Function of String is name(){ '' }
+	## Domain identifier for this fractal.
+	Function of FractalKind is kind(){ FractalKind:SIERPINSKI }
 
 	## True when world +Y points upward on screen (geometric/IFS fractals).
 	Function of Boolean is isYUp(){ false }

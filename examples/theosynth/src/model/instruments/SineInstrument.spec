@@ -6,13 +6,10 @@ Class of Instrument is SineInstrument{
 
 	merge [[String]] is using: [
 		['theosynth', 'model', [Instrument, InstrumentVoice, Waveform]],
-		['theosynth', 'model', 'instruments', SineVoice],
-		['theosynth', 'util', SynthStrings]
+		['theosynth', 'model', 'instruments', SineVoice]
 	];
 
 	replace Function of Waveform is waveform(){ Waveform:SINE }
-
-	replace Function of String is name(){ SynthStrings:WAVE_SINE }
 
 	replace Function of InstrumentVoice is createVoice(Int is midi, Float is freqHz, Int is sampleRate){
 		SineVoice(midi: midi, step: freqHz / toFloat(value: sampleRate), initialEnv: 0.0)

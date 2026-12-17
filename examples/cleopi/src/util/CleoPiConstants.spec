@@ -14,11 +14,7 @@ Class is CleoPiConstants{
 	held Int is DEFAULT_GRID_HEIGHT: 20;
 	held Float is PI_EXACT: 3.14159265358979;
 
-	## Atomic shared-slot offsets for [PiTelemetry].
-	held Int is SLOT_SAMPLES: 0;
-	held Int is SLOT_HITS: 1;
-	held Int is SLOT_COORDS_BASE: 2;
-	held Int is SLOT_ACTIVE_BASE: 100;
+	## Default centered worker coordinate for [PiTelemetry].
 	held Int is IDLE_COORD: 500;
 
 	## ANSI 256-color palette codes for Cleo sections and domain grid.

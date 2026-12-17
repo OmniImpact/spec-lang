@@ -9,12 +9,13 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [EnumEmitter, ListEmitter, TextEmitter]],
-		['theoedit', 'coordinator', 'interfaces', IFileManagerCoordinator],
+		['theoedit', 'coordinator', InMemoryFileStore],
+		['theoedit', 'coordinator', 'interfaces', [IFileManagerCoordinator, IFileStore]],
 		['theoedit', 'model', DirectoryListing],
-		['theoedit', 'util', [DirectoryScanner, EditorStrings, FileDialogMode, FileManagerFocus, PathTransformer]]
+		['theoedit', 'util', [EditorStrings, FileDialogMode, FileManagerFocus, PathTransformer]]
 	];
 
-	DirectoryScanner is scanner: ();
+	IFileStore is scanner: InMemoryFileStore();
 	PathTransformer is paths: ();
 	DirectoryListing is listing: ();
 	FileDialogMode is mode: FileDialogMode:OPEN;
@@ -34,14 +35,17 @@ Class of IFileManagerCoordinator is FileManagerCoordinator{
 	## @param initialName: Initial filename pre-populated in Save As mode.
 	## @param onConfirm: Callback invoked with the resolved target file path.
 	## @param onCancel: Callback invoked when the dialog is cancelled.
+	## @param fileStore: Outbound [IFileStore] port for directory scanning.
 	replace Function is init(
 		FileDialogMode is mode: FileDialogMode:OPEN,
 		String is initialDir: '.',
 		String is initialName: '',
 		Function(String) is onConfirm: local Function(String is chosenPath){},
-		Function() is onCancel: {}
+		Function() is onCancel: {},
+		IFileStore is fileStore: InMemoryFileStore()
 	){
 		:mode: mode;
+		scanner: fileStore;
 		fileNameEmitter:emit(value: initialName);
 		:onConfirm: onConfirm;
 		:onCancel: onCancel;
