@@ -7,19 +7,15 @@ Class of Dialog is AboutDialogView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'suit', 'layout', [Center, Column, Padding]],
+		['base', 'suit', 'layout', [Center, Column, Node, Padding]],
 		['base', 'stitch', [Button, Dialog, Label]],
 		['specwidgets', 'util', SpecWidgetsStrings],
 		['specwidgets', 'coordinator', 'interfaces', IAboutCoordinator]
 	];
 
-	replace Function is init(IAboutCoordinator is coord){
-		title: SpecWidgetsStrings:ABOUT_TITLE;
-		open: coord:isOpen();
-		widthPt: 380.0;
-		heightPt: 220.0;
-		hasContent: true;
-		content: Center(
+	merge Function is init(IAboutCoordinator is coord){
+		local String is dlgTitle: SpecWidgetsStrings:ABOUT_TITLE;
+		local Node is body: Center(
 			child: Padding(
 				all: 16.0,
 				child: Column(
@@ -31,6 +27,14 @@ Class of Dialog is AboutDialogView{
 					])
 				)
 			)
+		);
+		(
+			title: dlgTitle,
+			open: coord:isOpen(),
+			widthPt: 380.0,
+			heightPt: 220.0,
+			hasContent: true,
+			content: body
 		);
 	}
 }

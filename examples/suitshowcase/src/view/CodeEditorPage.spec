@@ -43,19 +43,19 @@ Class of SuitView is CodeEditorPage{
 							crossGapPt: 6.0,
 							children: Array([
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: coord:setWrap),
+									Switch(checked: coord:wrap(), onChange: coord:setWrap),
 									Label(text: 'Wrap')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: coord:setLineNumbers),
+									Switch(checked: coord:lineNumbers(), onChange: coord:setLineNumbers),
 									Label(text: 'Line Numbers')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: coord:setMonospace),
+									Switch(checked: coord:monospace(), onChange: coord:setMonospace),
 									Label(text: 'Monospace')
 								])),
 								Row(gapPt: 6.0, children: Array([
-									Switch(checked: true, onChange: coord:setShowBackground),
+									Switch(checked: coord:showBackground(), onChange: coord:setShowBackground),
 									Label(text: 'Background')
 								])),
 								Row(gapPt: 6.0, children: Array([

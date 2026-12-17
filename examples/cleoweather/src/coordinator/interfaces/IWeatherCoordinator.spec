@@ -116,9 +116,10 @@ Interface is IWeatherCoordinator{
 	## @return: Forecast line emitter.
 	Function of StringListEmitter is forecastLineEmitter();
 
-	## Opens a [ThreadScope], runs [onStart], fetches the forecast, and invokes [onResolved].
+	## Opens a [ThreadScope], runs [onStart], guards [onFinish] with [Defer], fetches the forecast, and invokes [onResolved].
 	##
 	## @param onStart: Boundary callback receiving the open [ThreadScope].
 	## @param onResolved: Boundary callback invoked after the forecast has been fetched and applied.
-	Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved);
+	## @param onFinish: Cleanup callback guaranteed to run when the session scope exits.
+	Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved, Function() is onFinish);
 }

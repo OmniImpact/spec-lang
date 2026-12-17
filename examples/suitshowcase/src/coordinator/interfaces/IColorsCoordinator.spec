@@ -28,6 +28,9 @@ Interface is IColorsCoordinator{
 	## Returns the reactive ARGB color emitter for the configurable dropdown.
 	Function of IntEmitter is selectedColorInt();
 
+	## Returns the reactive ARGB color emitter fired when a color is committed.
+	Function of IntEmitter is committedColorInt();
+
 	## Returns the initial configurator [Color].
 	Function of Color is initialColor();
 

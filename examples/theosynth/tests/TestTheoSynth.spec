@@ -120,6 +120,14 @@ Class of SpecUnitTest is TestTheoSynth{
 		];
 		app2:runHeadless(screen: screen2, keys: ddKeys, width: 90, height: 24);
 		Assert:isTrue(coord2:selectedWaveform == Waveform:SQUARE);
+
+		# Verify Tabbing off PianoBoard exits Play Mode cleanly
+		local SynthCoordinator is coord3: (audioEnabled: false);
+		local SynthFrame is frame3: (coord: coord3);
+		local TheoScreen is screen3: (root: frame3);
+		local TheoApp is app3: ();
+		app3:runHeadless(screen: screen3, keys: [KeyEvent(kind: KeyKind:TAB, action: KeyAction:PRESS)], width: 90, height: 24);
+		Assert:isFalse(coord3:playMode);
 	}
 
 	Function is testMouseHoldAndDrag(){

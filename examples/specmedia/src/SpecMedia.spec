@@ -24,6 +24,7 @@ Class is SpecMedia{
 		local SpecMediaView is view: (coord: coord);
 		app:setRootView(view: view);
 		app:run();
+		coord:onRequestExit: local Function(){};
 		coord:closeFile();
 	}
 }

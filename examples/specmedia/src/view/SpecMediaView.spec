@@ -22,6 +22,7 @@ Class of SuitView is SpecMediaView{
 	ISpecMediaCoordinator is coord;
 	local SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
+	local Node is rootNode: ();
 
 	## Initializes [SpecMediaView] with [coord].
 	replace Function is init(ISpecMediaCoordinator is coord){
@@ -34,6 +35,7 @@ Class of SuitView is SpecMediaView{
 
 	replace Function is onDestroy(){
 		bag:clear();
+		rootNode:dispose();
 	}
 
 	replace Function of Array of ISuitDialog is dialogs(){
@@ -162,7 +164,7 @@ Class of SuitView is SpecMediaView{
 			}
 		));
 
-		return Column(
+		rootNode: Column(
 			flexFlags: Array([false, true]),
 			children: Array([
 				topBar as Node,
@@ -172,5 +174,6 @@ Class of SuitView is SpecMediaView{
 				) as Node
 			])
 		);
+		return rootNode;
 	}
 }

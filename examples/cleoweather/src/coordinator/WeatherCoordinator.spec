@@ -10,6 +10,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		['base', 'net', [HttpError, HttpResponse]],
 		['base', 'signal', StringListEmitter],
 		['base', 'struct', Array],
+		['base', 'sys', as Defer()],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['cleoweather', 'coordinator', 'interfaces', [ILocationStore, IWeatherClient, IWeatherCoordinator]],
 		['cleoweather', 'model', [CityLocation, FetchStatus, ForecastParser, ForecastPeriod, ForecastReport, ForecastRow, LocationLoader, MenuRow, StateGroup]],
@@ -385,6 +386,7 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 	replace Function is fetchAndApply(ThreadScope is scope){
 		local Task of Result[HttpResponse, HttpError] is fetchTask: fetchForecast(scope: scope);
 		applyForecastResult(result: fetchTask:await());
+		syncForecastEmitter();
 	}
 
 	## Returns the status badge glyph (`●` or `✖`) for the resolved request slot.
@@ -474,16 +476,17 @@ Class of IWeatherCoordinator is WeatherCoordinator{
 		forecastEm:emit(value: out);
 	}
 
-	## Opens a [ThreadScope], runs [onStart], fetches the forecast, and invokes [onResolved].
+	## Opens a [ThreadScope], runs [onStart], guards [onFinish] with [Defer], fetches the forecast, and invokes [onResolved].
 	##
 	## @param onStart: Boundary callback receiving the open [ThreadScope].
 	## @param onResolved: Boundary callback invoked after the forecast has been fetched and applied.
-	replace Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved){
+	## @param onFinish: Cleanup callback guaranteed to run when the session scope exits.
+	replace Function is runForecastSession(Function(ThreadScope) is onStart, Function() is onResolved, Function() is onFinish){
 		ThreadScope:open(
 			body: local Function(ThreadScope is scope){
 				onStart(scope);
+				Defer:push(action: onFinish);
 				fetchAndApply(scope: scope);
-				syncForecastEmitter();
 				onResolved();
 			},
 			onError: local Function of Boolean(SpecError is err){ false }

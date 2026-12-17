@@ -17,12 +17,12 @@ Class of IEditorHost is EditorHostAdapter{
 		['specedit', 'util', [EditorMenuController, SpecEditMenus, SpecEditNumerics]]
 	];
 
-	SuitApp is app: ();
-	Column is root: ();
-	CodeEditorView is editorBody: ();
-	FileTreeView is fileTree: ();
-	MenuContext is ctxMenu: ();
-	EditorMenuController is menuController: ();
+	SuitApp is app;
+	Column is root;
+	CodeEditorView is editorBody;
+	FileTreeView is fileTree;
+	MenuContext is ctxMenu;
+	EditorMenuController is menuController;
 	Function of Boolean is onKeyInputHandler: local Function of Boolean(Int is _k, Boolean is _p, Boolean is _c, Boolean is _s, Boolean is _e){ false };
 	Function is onInputHandledHandler: local Function(){};
 	Array of UndoHistory is docHistories: Array();
@@ -365,15 +365,11 @@ Class of IEditorHost is EditorHostAdapter{
 	replace Function of Boolean is canCopy(){ return editorBody:hasSelectedText(); }
 	replace Function of Boolean is canPaste(){ return editorBody:hasClipboardText(); }
 
-	## Releases UI widget, app, and coordinator callback references on teardown.
+	## Releases undo histories and coordinator callback closures on teardown.
 	Function is destroy(){
 		onKeyInputHandler: local Function of Boolean(Int is _k, Boolean is _p, Boolean is _c, Boolean is _s, Boolean is _e){ false };
 		onInputHandledHandler: local Function(){};
-		app: ();
-		root: ();
-		editorBody: ();
-		fileTree: ();
-		ctxMenu: ();
-		menuController: ();
+		docHistories:clear();
+		activeUndoHistory:clear();
 	}
 }

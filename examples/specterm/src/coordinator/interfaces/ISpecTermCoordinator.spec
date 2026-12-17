@@ -165,6 +165,9 @@ Interface is ISpecTermCoordinator{
 	## Terminates all open tab PTY sessions.
 	Function is shutdownAll();
 
+	## Detaches the host adapter and PTY factory for teardown.
+	Function is clearHost();
+
 	## Opens the rename popover for tab [idx] pre-filled with [currentTitle].
 	Function is startRenameTab(Int is idx, String is currentTitle);
 

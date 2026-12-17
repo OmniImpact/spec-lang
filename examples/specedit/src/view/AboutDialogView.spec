@@ -5,20 +5,14 @@ Class of Dialog is AboutDialogView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'suit', 'layout', [Column, Center, Padding]],
+		['base', 'suit', 'layout', [Column, Center, Node, Padding]],
 		['base', 'stitch', [Dialog, Label, ImageSvg]],
 		['specedit', 'coordinator', 'interfaces', IAboutCoordinator],
 		['specedit', 'util', [EditorIcon, EditorIcons, SpecEditNumerics, SpecEditStrings]]
 	];
 
-	replace Function is init(IAboutCoordinator is coord){
-		title: coord:getTitle();
-		open: coord:getOpen();
-		widthPt: coord:getWidthPt();
-		heightPt: coord:getHeightPt();
-		hasContent: true;
-		onTick: coord:stepStats;
-		content: Center(
+	merge Function is init(IAboutCoordinator is coord){
+		local Node is body: Center(
 			child: Padding(
 				all: SpecEditNumerics:ABOUT_PAD_PT,
 				child: Column(
@@ -37,6 +31,15 @@ Class of Dialog is AboutDialogView{
 					])
 				)
 			)
+		);
+		(
+			title: coord:getTitle(),
+			open: coord:getOpen(),
+			widthPt: coord:getWidthPt(),
+			heightPt: coord:getHeightPt(),
+			hasContent: true,
+			onTick: coord:stepStats,
+			content: body
 		);
 	}
 }

@@ -97,6 +97,18 @@ Class is SpecTerm{
 			nextViews:add(item: tab);
 			hostNodes:add(item: tab:scroll as Node);
 		}
+		times tabViews:length() { (Int is i)
+			local TermTab is oldTab: tabViews:get(index: i);
+			local Boolean is kept: false;
+			times nextViews:length() { (Int is j)
+				if { nextViews:get(index: j):tabId == oldTab:tabId } then {
+					kept: true;
+				}
+			}
+			if { !kept } then {
+				oldTab:dispose();
+			}
+		}
 		tabViews:clear();
 		times nextViews:length() { (Int is i)
 			tabViews:add(item: nextViews:get(index: i));
@@ -270,7 +282,9 @@ Class is SpecTerm{
 					aboutDlg:applyTheme(theme: nextTheme);
 					tabBar:applyTheme(theme: nextTheme);
 					termHost:applyTheme(theme: nextTheme);
-					app:setTheme(theme: nextTheme);
+					app:setTheme(theme: nextTheme, markLayoutDirty: true);
+					rootCol:markLayoutDirty();
+					tabBar:markLayoutDirty();
 				};
 
 				SpecTerm:bindCoordinatorSignals(
@@ -281,6 +295,11 @@ Class is SpecTerm{
 					termHost: termHost,
 					applyAllThemes: applyAllThemes
 				);
+				SpecTerm:reconcileTabViews(tabViews: tabViews, coord: coord, termHost: termHost);
+				tabBar:tabs: coord:tabTitleArray();
+				tabBar:setSelectedIndex(idx: coord:activeTabIndex());
+				tabBar:markLayoutDirty();
+				tabBar:invalidate();
 
 				applyAllThemes();
 				app:setRoot(root: rootCol);
@@ -300,10 +319,15 @@ Class is SpecTerm{
 
 				coord:startInitialTab();
 				app:run(durationMs: 0);
+				app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){};
 				signals:clear();
 				renamePopover:dispose();
 				statusBar:dispose();
+				tabViews:each(action: local Function(TermTab is t){ t:dispose(); });
+				tabViews:clear();
+				rootCol:dispose();
 				coord:shutdownAll();
+				coord:clearHost();
 			}
 		);
 	}

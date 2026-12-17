@@ -1,21 +1,21 @@
 #! Package theojack:coordinator
-#! Coordinator for the TheoJack rules screen: loads structured [RuleItem]s and handles Done navigation.
+#! Coordinator for the TheoJack rules screen: loads structured [RuleItem]s and maps them to [RuleBlockDisplay] DTOs.
 
 ## Implements [IRulesCoordinator] to drive [RulesFrame].
 Class of IRulesCoordinator is RulesCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
 		['theojack', 'coordinator', InMemoryRulesStore],
-		['theojack', 'coordinator', 'interfaces', [IRulesCoordinator, IRulesStore]],
-		['theojack', 'model', [Card, CardStyle, RuleItem, RuleKind]]
+		['theojack', 'coordinator', 'interfaces', [IRulesCoordinator, IRulesStore, RuleBlockDisplay, RuleBlockKind]],
+		['theojack', 'model', [CardStyle, RuleItem, RuleKind]],
+		['theojack', 'util', CardDisplayFormatter]
 	];
 
 	IRulesStore is loader: InMemoryRulesStore();
 	CardStyle is activeCardStyle: CardStyle:WIREFRAME;
 	[RuleItem] is loadedItems: [];
-	String is formattedRules: '';
+	[RuleBlockDisplay] is displayBlocks: [];
 	Function() is onDone: {};
 
 	## Initializes the rules coordinator and loads rules via [loader].
@@ -31,54 +31,38 @@ Class of IRulesCoordinator is RulesCoordinator{
 		:loader: loader;
 		activeCardStyle: cardStyle;
 		loadedItems: loader:loadItems();
-		formattedRules: formatRules(items: loadedItems);
+		displayBlocks: buildBlocks(items: loadedItems, style: activeCardStyle);
 		:onDone: onDone;
 	}
 
-	local Function of String is formatRules([RuleItem] is items){
-		local Array of String is out: Array();
+	local Function of [RuleBlockDisplay] is buildBlocks([RuleItem] is items, CardStyle is style){
+		local [RuleBlockDisplay] is out: [];
 		each items { (RuleItem is item)
 			match item:kind when [
 				RuleKind:HEADER: {
-					if { out:length() > 0 } then { out:add(item: "\n"); }
-					out:add(item: "{{item:text}}\n");
+					out:push(item: RuleBlockDisplay(kind: RuleBlockKind:HEADER, text: item:text));
 				},
 				RuleKind:TEXT: {
-					out:add(item: "{{item:text}}\n\n");
+					out:push(item: RuleBlockDisplay(kind: RuleBlockKind:TEXT, text: item:text));
 				},
 				RuleKind:BULLET: {
-					each item:bullets { (String is line)
-						out:add(item: "  • {{line}}\n");
-					}
-					out:add(item: "\n");
+					out:push(item: RuleBlockDisplay(kind: RuleBlockKind:BULLET, bullets: item:bullets));
 				},
 				RuleKind:CARDS: {
-					local Array of String is top: Array(['  ']);
-					local Array of String is mid1: Array(['  ']);
-					local Array of String is mid2: Array(['  ']);
-					local Array of String is mid3: Array(['  ']);
-					local Array of String is bot: Array(['  ']);
-					each item:cards { (Card is c)
-						local String is r: c:rank:value();
-						local String is s: c:suit:value();
-						local String is pad: if({ r:length() == 1 }, { ' ' }, { '' });
-						top:add(item: '╭─────────╮  ');
-						mid1:add(item: "│ {{r}}{{pad}}      │  ");
-						mid2:add(item: "│    {{s}}    │  ");
-						mid3:add(item: "│      {{pad}}{{r}} │  ");
-						bot:add(item: '╰─────────╯  ');
-					}
-					out:add(item: "{{top:join(separator: '')}}\n{{mid1:join(separator: '')}}\n{{mid2:join(separator: '')}}\n{{mid3:join(separator: '')}}\n{{bot:join(separator: '')}}\n\n");
+					out:push(item: RuleBlockDisplay(
+						kind: RuleBlockKind:CARDS,
+						cards: CardDisplayFormatter:fromHand(cards: item:cards, style: style)
+					));
 				}
 			];
 		}
-		out:join(separator: '');
+		out;
 	}
 
-	## Returns the formatted rules text for display.
+	## Returns the styled rules display blocks for [RulesFrame].
 	##
-	## @return: Rules display text.
-	replace Function of String is rulesText(){ formattedRules }
+	## @return: Ordered list of [RuleBlockDisplay] entries.
+	replace Function of [RuleBlockDisplay] is ruleBlocks(){ displayBlocks }
 
 	## Handles a rules screen key event; returns `true` if consumed.
 	replace Function of Boolean is handleKey(String is key, Boolean is isEsc, Boolean is isChar){

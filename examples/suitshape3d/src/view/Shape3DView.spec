@@ -41,6 +41,7 @@ Class of SuitView is Shape3DView{
 
 	## Binds a radio [MenuEntry] checkmark reactively to a [BoolEmitter].
 	local Function is bindMenuCheck(String is slot, MenuEntry is entry, BoolEmitter is emitter){
+		entry:checked: emitter:current();
 		bag:track(
 			slot: slot,
 			emitter: emitter,

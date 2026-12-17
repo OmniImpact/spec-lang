@@ -1,14 +1,18 @@
 #! Package theojack:coordinator:interfaces
 #! Interface contract driving [RulesFrame].
 
-## Cohesive CIMV interface exposing loaded [RuleItem]s, active [CardStyle], and Done navigation.
+## Cohesive CIMV interface exposing styled [RuleBlockDisplay] entries and Done navigation.
 Interface is IRulesCoordinator{
 	replace [String] is namespace: ['theojack', 'coordinator', 'interfaces'];
 
-	## Returns the formatted rules text for display.
+	merge [[String]] is using: [
+		['theojack', 'coordinator', 'interfaces', RuleBlockDisplay]
+	];
+
+	## Returns the styled rules display blocks for [RulesFrame].
 	##
-	## @return: Rules display text.
-	Function of String is rulesText();
+	## @return: Ordered list of [RuleBlockDisplay] entries.
+	Function of [RuleBlockDisplay] is ruleBlocks();
 
 	## Handles a rules screen key event; returns `true` if consumed.
 	Function of Boolean is handleKey(String is key, Boolean is isEsc, Boolean is isChar);

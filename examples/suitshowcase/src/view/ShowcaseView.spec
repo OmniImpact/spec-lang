@@ -7,7 +7,7 @@ Class of SuitView is ShowcaseView{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', SignalBag],
-		['base', 'suit', [Material, MaterialBackground, MaterialEdge, MaterialLayer, SuitApp, Theme]],
+		['base', 'suit', [ISuitDialog, Material, MaterialBackground, MaterialEdge, MaterialLayer, SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
 		['base', 'fabric', [Color, DrawContext, LinearFill, ThemePreset]],
@@ -22,7 +22,63 @@ Class of SuitView is ShowcaseView{
 		]]
 	];
 
-	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord, Theme is theme, Material is playgroundMat){
+	IShowcaseCoordinator is coord;
+	Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
+	local SuitApp is attachedApp: ();
+	local SignalBag is bag: ();
+	local Dialog is aboutDlg: ();
+	local MenuBar is topBar: ();
+	local ScrollView is sidebarScroll: ();
+	local GridFlexH is midSplit: ();
+	local Row is bottomBar: ();
+	local Label is bottomStatusLabel: ();
+	local MenuContext is ctxMenu: ();
+	local Node is rootNode: ();
+
+	replace Function is init(IShowcaseCoordinator is coord, Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT)){
+		:coord: coord;
+		:theme: theme;
+		aboutDlg: AboutDialogView:build(coord: coord:about(), theme: theme);
+	}
+
+	replace Function of Array of ISuitDialog is dialogs(){
+		return Array([aboutDlg as ISuitDialog]);
+	}
+
+	local Function is handleBeforeRenderUi(Int is w, Int is h, Float is _scale){
+		ctxMenu:viewportW: w;
+		ctxMenu:viewportH: h;
+		bottomStatusLabel:setText(next: coord:formatBottomStatus(renderUs: attachedApp:lastUiRenderUs(), gen: attachedApp:lastUiGen()));
+	}
+
+	local Function is drawShellChrome(DrawContext is ctx, Int is w, Int is _h, Float is scale){
+		theme:panel:render(ctx: ctx, x: 0, y: 0, w: w, h: topBar:bounds:height, scaleFactor: scale);
+		theme:groove:render(ctx: ctx, x: 0, y: topBar:bounds:height - 1, w: w, h: 2, scaleFactor: scale);
+		theme:panel:render(ctx: ctx, x: 0, y: midSplit:bounds:y, w: sidebarScroll:bounds:width, h: midSplit:bounds:height, scaleFactor: scale);
+		theme:panel:render(ctx: ctx, x: 0, y: bottomBar:bounds:y, w: w, h: bottomBar:bounds:height, scaleFactor: scale);
+		theme:groove:render(ctx: ctx, x: 0, y: bottomBar:bounds:y, w: w, h: 2, scaleFactor: scale);
+	}
+
+	replace Function is onAttach(SuitApp is app){
+		attachedApp: app;
+		app:setTheme(theme: theme);
+		app:onBeforeRenderUi: handleBeforeRenderUi;
+		app:onAfterArrangeUi: drawShellChrome;
+		bag:track(slot: 'redraw', emitter: coord:redrawRevision(), collector: coord:redrawRevision():collect(
+			onEmit: local Function(Int is _rev){
+				attachedApp:requestUiRedraw();
+			}
+		));
+	}
+
+	replace Function is onDestroy(){
+		bag:clear();
+		attachedApp:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _scale){};
+		attachedApp:onAfterArrangeUi: local Function(DrawContext is _ctx, Int is _w, Int is _h, Float is _scale){};
+		rootNode:dispose();
+	}
+
+	held Function of NavStack is buildContentNav(IShowcaseCoordinator is coord, Theme is theme, Material is playgroundMat, SignalBag is bag: ()){
 		NavStack(
 			route: coord:routeEmitter(),
 			routes: Array([
@@ -32,7 +88,7 @@ Class of SuitView is ShowcaseView{
 					return MaterialPlaygroundView:build(vm: coord, theme: theme, playgroundMat: playgroundMat);
 				}),
 				NavRoute(name: ShowcaseRoute:FILLS:key(), builder: local Function of Node(){ return FillsFxView:build(); }),
-				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(coord: coord:colors()); }),
+				NavRoute(name: ShowcaseRoute:COLORS:key(), builder: local Function of Node(){ return ColorsView:build(coord: coord:colors(), bag: bag); }),
 				NavRoute(name: ShowcaseRoute:DATETIME:key(), builder: local Function of Node(){ return DateTimeView:build(coord: coord:dateTime()); }),
 				NavRoute(name: ShowcaseRoute:SURFACE:key(), builder: local Function of Node(){ return SurfaceView:build(coord: coord:surface()); }),
 				NavRoute(name: ShowcaseRoute:INPUTS:key(), builder: local Function of Node(){ return InputsView:build(coord: coord:inputs()); }),
@@ -93,7 +149,7 @@ Class of SuitView is ShowcaseView{
 		return topBar;
 	}
 
-	held Function of SuitApp is build(IShowcaseCoordinator is coord, Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT)){
+	replace Function of Node is onCreate(){
 		local Material is playgroundMat: (
 			name: 'playground',
 			background: MaterialBackground(fill: LinearFill(
@@ -103,28 +159,8 @@ Class of SuitView is ShowcaseView{
 			edge: MaterialEdge(thicknessPt: 1.5, cornerRadiusPt: 8.0),
 			layer: MaterialLayer(shadowBlurPt: 8.0, shadowOffsetYPt: 3.0)
 		);
-		local SuitApp is app: (
-			title: ShowcaseStrings:APP_TITLE,
-			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
-			minHeight: ShowcaseNumerics:WINDOW_MIN_HEIGHT_PX,
-			useVulkan: false,
-			iconSvg: ShowcaseIcons:APP_ICON_SVG
-		);
-		local SignalBag is bag: ();
-		bag:track(slot: 'redraw', emitter: coord:redrawRevision(), collector: coord:redrawRevision():collect(
-			onEmit: local Function(Int is _rev){
-				app:requestUiRedraw();
-			}
-		));
-		app:onCloseRequest: local Function of Boolean(){
-			bag:clear();
-			return true;
-		};
 
-		local Dialog is aboutDlg: AboutDialogView:build(coord: coord:about(), theme: theme);
-		app:addDialog(dlg: aboutDlg);
-
-		local MenuBar is topBar: ShowcaseView:buildTopBar(coord: coord, aboutDlg: aboutDlg, theme: theme);
+		topBar: ShowcaseView:buildTopBar(coord: coord, aboutDlg: aboutDlg, theme: theme);
 
 		local SectionV is navSection: (
 			segmented: true,
@@ -133,12 +169,12 @@ Class of SuitView is ShowcaseView{
 			onSelect: coord:selectRouteByIndex
 		);
 		navSection:setPaddingPt(all: ShowcaseNumerics:SIDEBAR_PAD_PT);
-		local ScrollView is sidebarScroll: (child: navSection, showEndCaps: true, showJumpButtons: true);
+		sidebarScroll: ScrollView(child: navSection, showEndCaps: true, showJumpButtons: true);
 
-		local NavStack is contentNav: ShowcaseView:buildContentNav(coord: coord, theme: theme, playgroundMat: playgroundMat);
+		local NavStack is contentNav: ShowcaseView:buildContentNav(coord: coord, theme: theme, playgroundMat: playgroundMat, bag: bag);
 
-		local Label is bottomStatusLabel: (text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: ShowcaseNumerics:STATUS_FONT_MULT, muted: true);
-		local Row is bottomBar: (
+		bottomStatusLabel: Label(text: ShowcaseStrings:INITIAL_BOTTOM_STATUS, sizeMultiplier: ShowcaseNumerics:STATUS_FONT_MULT, muted: true);
+		bottomBar: Row(
 			flexFlags: Array([true]),
 			children: Array([bottomStatusLabel])
 		);
@@ -149,7 +185,7 @@ Class of SuitView is ShowcaseView{
 			left: ShowcaseNumerics:STATUS_BAR_PAD_X_PT
 		);
 
-		local GridFlexH is midSplit: (
+		midSplit: GridFlexH(
 			panels: Array([
 				GridFlexPanel(
 					child: sidebarScroll,
@@ -165,7 +201,7 @@ Class of SuitView is ShowcaseView{
 		);
 
 		local Tooltip is tipOverlay: ();
-		local MenuContext is ctxMenu: ();
+		ctxMenu: MenuContext();
 		ctxMenu:registerShared();
 		local Column is root: (
 			flexFlags: Array([false, true, false, false, false]),
@@ -173,25 +209,20 @@ Class of SuitView is ShowcaseView{
 		);
 		tipOverlay:setTarget(root: root);
 		root:applyTheme(theme: theme);
-		app:setRoot(root: root);
-		app:setTheme(theme: theme);
-		app:setMenuBar(menuBar: topBar);
+		attachedApp:setMenuBar(menuBar: topBar);
+		rootNode: root;
+		return root;
+	}
 
-		local SuitApp is appRef: app;
-		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
-			ctxMenu:viewportW: w;
-			ctxMenu:viewportH: h;
-			bottomStatusLabel:setText(next: coord:formatBottomStatus(renderUs: appRef:lastUiRenderUs(), gen: appRef:lastUiGen()));
-		};
-
-		app:onAfterArrangeUi: local Function(DrawContext is ctx, Int is w, Int is _h, Float is scale){
-			theme:panel:render(ctx: ctx, x: 0, y: 0, w: w, h: topBar:bounds:height, scaleFactor: scale);
-			theme:groove:render(ctx: ctx, x: 0, y: topBar:bounds:height - 1, w: w, h: 2, scaleFactor: scale);
-			theme:panel:render(ctx: ctx, x: 0, y: midSplit:bounds:y, w: sidebarScroll:bounds:width, h: midSplit:bounds:height, scaleFactor: scale);
-			theme:panel:render(ctx: ctx, x: 0, y: bottomBar:bounds:y, w: w, h: bottomBar:bounds:height, scaleFactor: scale);
-			theme:groove:render(ctx: ctx, x: 0, y: bottomBar:bounds:y, w: w, h: 2, scaleFactor: scale);
-		};
-
+	held Function of SuitApp is build(IShowcaseCoordinator is coord, Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT)){
+		local SuitApp is app: (
+			title: ShowcaseStrings:APP_TITLE,
+			minWidth: ShowcaseNumerics:WINDOW_MIN_WIDTH_PX,
+			minHeight: ShowcaseNumerics:WINDOW_MIN_HEIGHT_PX,
+			useVulkan: false,
+			iconSvg: ShowcaseIcons:APP_ICON_SVG
+		);
+		app:setRootView(view: ShowcaseView(coord: coord, theme: theme));
 		return app;
 	}
 }

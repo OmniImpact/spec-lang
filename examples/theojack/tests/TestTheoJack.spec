@@ -10,6 +10,7 @@ Class of SpecUnitTest is TestTheoJack{
 		['theojack', 'model', [BlackjackGame, Card, CardStyle, GamePhase, Hand, Rank, Suit]],
 		['theojack', 'util', [CardDisplayFormatter, OptionsStorage, RulesLoader]],
 		['theojack', 'coordinator', [GameCoordinator, HomeCoordinator, OptionsCoordinator, RulesCoordinator]],
+		['theojack', 'coordinator', 'interfaces', CardDisplay],
 		['theojack', 'view', [CardView, GameFrame, HomeFrame, OptionsFrame, RulesFrame]]
 	];
 
@@ -121,6 +122,9 @@ Class of SpecUnitTest is TestTheoJack{
 		Assert:isTrue(opts:handleKey(event: KeyEvent(kind: KeyKind:ENTER)));
 		Assert:isFalse(opts:hasOpenOverlay());
 		Assert:isTrue(oCoord:selectedStyleName() == 'Metallic');
+		local CardDisplay is expectedPreview: CardDisplayFormatter:fromCard(card: Card(rank: Rank:ACE, suit: Suit:HEARTS), style: CardStyle:METALLIC);
+		Assert:areEqualInt(expectedPreview:fgCode, opts:previewCard:card:fgCode);
+		Assert:areEqualInt(expectedPreview:bgCode, opts:previewCard:card:bgCode);
 
 		oCoord:selectAmountText(raw: '1250');
 		oCoord:selectRounds(next: 20);
@@ -133,6 +137,9 @@ Class of SpecUnitTest is TestTheoJack{
 		oCoord:save();
 		Assert:areEqualInt(1, scr:stack:length());
 		Assert:isTrue(hCoord:cardStyle():current() == CardStyle:METALLIC);
+		local CardDisplay is expectedHero: CardDisplayFormatter:fromCard(card: hCoord:heroCardValue, style: CardStyle:METALLIC);
+		Assert:areEqualInt(expectedHero:fgCode, home:heroCard:card:fgCode);
+		Assert:areEqualInt(expectedHero:bgCode, home:heroCard:card:bgCode);
 		Assert:isTrue(storage:loadCardStyle() == CardStyle:METALLIC);
 		Assert:areEqualInt(1250, storage:startingAmount);
 		Assert:areEqualInt(20, storage:numRounds);

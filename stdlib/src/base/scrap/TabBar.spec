@@ -223,23 +223,34 @@ Class of Node is TabBar{
 		return if({ p < 1 }, { 1 }, { p });
 	}
 
+	local Function of Int is grooveBorderPx(){
+		local MaterialEdge is ed: activeTheme:groove:resolvedEdge();
+		if { ed:style == StrokeStyle:NONE || ed:thicknessPt <= 0.0 } then { return 0; }
+		local Int is thPx: px(pt: ed:thicknessPt * activeTheme:sizes:uiScaleFactor);
+		return if({ thPx < 1 }, { 1 }, { thPx });
+	}
+
 	local Function of Int is padTopPx(){
 		if { attachedToSurface } then { return 0; }
+		if { attachedEdge == TabEdge:BOTTOM } then { return grooveBorderPx(); }
 		return groovePadPx();
 	}
 
 	local Function of Int is padBottomPx(){
 		if { attachedToSurface } then { return 0; }
+		if { attachedEdge == TabEdge:TOP } then { return grooveBorderPx(); }
 		return groovePadPx();
 	}
 
 	local Function of Int is padLeftPx(){
 		if { attachedToSurface } then { return 0; }
+		if { attachedEdge == TabEdge:RIGHT } then { return grooveBorderPx(); }
 		return groovePadPx();
 	}
 
 	local Function of Int is padRightPx(){
 		if { attachedToSurface } then { return 0; }
+		if { attachedEdge == TabEdge:LEFT } then { return grooveBorderPx(); }
 		return groovePadPx();
 	}
 
@@ -627,10 +638,10 @@ Class of Node is TabBar{
 			}
 		}
 
-		local Boolean is drawTopEdge: (attachedEdge != TabEdge:BOTTOM || !attachedToSurface) && (axis == Axis:HORIZONTAL || i == 0);
-		local Boolean is drawBotEdge: (attachedEdge != TabEdge:TOP || !attachedToSurface);
-		local Boolean is drawLeftEdge: (attachedEdge != TabEdge:RIGHT || !attachedToSurface) && (axis == Axis:VERTICAL || i == 0);
-		local Boolean is drawRightEdge: (attachedEdge != TabEdge:LEFT || !attachedToSurface);
+		local Boolean is drawTopEdge: attachedEdge != TabEdge:BOTTOM && (axis == Axis:HORIZONTAL || i == 0);
+		local Boolean is drawBotEdge: attachedEdge != TabEdge:TOP;
+		local Boolean is drawLeftEdge: attachedEdge != TabEdge:RIGHT && (axis == Axis:VERTICAL || i == 0);
+		local Boolean is drawRightEdge: attachedEdge != TabEdge:LEFT;
 
 		if { drawTopEdge } then {
 			local Int is x0: tr:x;

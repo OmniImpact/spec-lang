@@ -6,12 +6,53 @@ Class of SuitView is ColorsView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', SignalBag],
 		['base', 'fabric', Color],
 		['base', 'stitch', SuitView],
 		['suitshowcase', 'coordinator', 'interfaces', IColorsCoordinator]
 	];
 
-	held Function of Node is buildConfiguratorSection(IColorsCoordinator is coord){
+	held Function of Node is buildConfiguratorSection(IColorsCoordinator is coord, SignalBag is bag: ()){
+		local ColorSelector is sel: (
+			color: coord:initialColor(),
+			currentColor: coord:initialColor(),
+			hasCurrent: coord:hasCurrent(),
+			linear: coord:linear(),
+			compact: coord:compact(),
+			showAlpha: coord:showAlpha(),
+			onChange: coord:onSelectorChange,
+			onCommit: coord:onSelectorCommit
+		);
+		local ColorSwatchDropdown is dd: (
+			color: coord:selectedColorInt(),
+			linearPicker: coord:linear(),
+			compactPicker: coord:compact(),
+			showAlpha: coord:showAlpha(),
+			onChange: coord:onDropdownChange
+		);
+		local ColorSwatchHistory is hist: (
+			colors: coord:initialHistoryColors(),
+			maxColors: 10,
+			compact: coord:compact(),
+			showEmptySlots: true,
+			onSelect: coord:onHistorySelect
+		);
+		bag:track(
+			slot: 'colorsSelectorSync',
+			emitter: coord:selectedColorInt(),
+			collector: coord:selectedColorInt():collect(onEmit: local Function(Int is argb){
+				sel:setColor(next: Color:fromArgb(argb: argb));
+				sel:invalidate();
+			})
+		);
+		bag:track(
+			slot: 'colorsHistorySync',
+			emitter: coord:committedColorInt(),
+			collector: coord:committedColorInt():collect(onEmit: local Function(Int is argb){
+				hist:addColor(c: Color:fromArgb(argb: argb));
+				hist:invalidate();
+			})
+		);
 		Column(
 			gapPt: 8.0,
 			children: Array([
@@ -21,19 +62,19 @@ Class of SuitView is ColorsView{
 					crossGapPt: 6.0,
 					children: Array([
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: false, onChange: coord:setLinear),
+							Switch(checked: coord:linear(), onChange: coord:setLinear),
 							Label(text: 'Linear')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: false, onChange: coord:setCompact),
+							Switch(checked: coord:compact(), onChange: coord:setCompact),
 							Label(text: 'Compact')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: true, onChange: coord:setShowAlpha),
+							Switch(checked: coord:showAlpha(), onChange: coord:setShowAlpha),
 							Label(text: 'Alpha')
 						])),
 						Row(gapPt: 6.0, children: Array([
-							Switch(checked: true, onChange: coord:setHasCurrent),
+							Switch(checked: coord:hasCurrent(), onChange: coord:setHasCurrent),
 							Label(text: 'Current Swatch')
 						]))
 					])
@@ -41,36 +82,13 @@ Class of SuitView is ColorsView{
 				Row(
 					gapPt: 16.0,
 					children: Array([
-						Panel(
-							child: ColorSelector(
-								color: coord:initialColor(),
-								currentColor: coord:initialColor(),
-								hasCurrent: coord:hasCurrent(),
-								linear: coord:linear(),
-								compact: coord:compact(),
-								showAlpha: coord:showAlpha(),
-								onChange: coord:onSelectorChange,
-								onCommit: coord:onSelectorCommit
-							)
-						),
+						Panel(child: sel),
 						Column(
 							gapPt: 8.0,
 							children: Array([
-								ColorSwatchDropdown(
-									color: coord:selectedColorInt(),
-									linearPicker: coord:linear(),
-									compactPicker: coord:compact(),
-									showAlpha: coord:showAlpha(),
-									onChange: coord:onDropdownChange
-								),
+								dd,
 								Label(text: 'History Strip:', muted: true),
-								ColorSwatchHistory(
-									colors: coord:initialHistoryColors(),
-									maxColors: 10,
-									compact: coord:compact(),
-									showEmptySlots: true,
-									onSelect: coord:onHistorySelect
-								)
+								hist
 							])
 						)
 					])
@@ -154,7 +172,7 @@ Class of SuitView is ColorsView{
 		)
 	}
 
-	held Function of Node is build(IColorsCoordinator is coord){
+	held Function of Node is build(IColorsCoordinator is coord, SignalBag is bag: ()){
 		ScrollView(
 			child: Padding(
 				all: 12.0,
@@ -163,7 +181,7 @@ Class of SuitView is ColorsView{
 					children: Array([
 						Label(text: 'Color Pickers', sizeMultiplier: 1.25, bold: true),
 						Label(text: 'Circular HSV ring and linear saturation/value selectors with alpha, current swatch, swatch history, and dropdowns.', muted: true),
-						ColorsView:buildConfiguratorSection(coord: coord),
+						ColorsView:buildConfiguratorSection(coord: coord, bag: bag),
 						ColorsView:buildVariationsSection(),
 						ColorsView:buildDropdownsSection()
 					])

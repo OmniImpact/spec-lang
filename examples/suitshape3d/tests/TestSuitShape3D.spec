@@ -6,7 +6,9 @@ Class of SpecUnitTest is TestSuitShape3D{
 
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
+		['base', 'scrap', [MenuBar, MenuEntry]],
 		['base', 'suit', SuitApp],
+		['base', 'suit', 'layout', Node],
 		['suitshape3d', 'coordinator', Shape3DCoordinator],
 		['suitshape3d', 'model', Shape3DModel],
 		['suitshape3d', 'util', Shape3DConstants],
@@ -77,6 +79,31 @@ Class of SpecUnitTest is TestSuitShape3D{
 		Assert:isTrue(coord:aboutOpen():current());
 		coord:requestQuit();
 		Assert:isFalse(coord:running():current());
+	}
+
+	Function is testViewInitialMenuChecks(){
+		local Shape3DCoordinator is coord: ();
+		local Shape3DView is view: (coord: coord);
+		local SuitApp is app: (
+			title: coord:appName(),
+			width: Shape3DConstants:WINDOW_WIDTH_PX,
+			height: Shape3DConstants:WINDOW_HEIGHT_PX,
+			targetFps: coord:targetFps():current()
+		);
+		view:onAttach(app: app);
+		local Node is root: view:onCreate();
+		local MenuBar is topBar: root:children:get(index: 0) as MenuBar;
+		local MenuEntry is configMenu: topBar:menus:get(index: 1);
+		local MenuEntry is fpsMenu: configMenu:children:get(index: 0);
+		local MenuEntry is speedMenu: configMenu:children:get(index: 1);
+		Assert:isFalse(fpsMenu:children:get(index: 0):checked);
+		Assert:isTrue(fpsMenu:children:get(index: 1):checked);
+		Assert:isFalse(fpsMenu:children:get(index: 2):checked);
+		Assert:isFalse(speedMenu:children:get(index: 0):checked);
+		Assert:isTrue(speedMenu:children:get(index: 1):checked);
+		Assert:isFalse(speedMenu:children:get(index: 2):checked);
+		view:onDestroy();
+		root:dispose();
 	}
 
 	Function is testHeadlessAppRendersFrames(){

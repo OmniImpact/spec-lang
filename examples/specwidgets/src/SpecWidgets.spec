@@ -52,7 +52,7 @@ Class is SpecWidgets{
 		app:setMenuBar(menuBar: view:getMenuBar());
 		app:run();
 		appBag:clear();
-		runner:stopRun();
+		runner:destroy();
 		coord:destroy();
 	}
 }

@@ -14,13 +14,9 @@ Class of Dialog is WelcomeDialogView{
 		['specdraw', 'coordinator', 'interfaces', IWelcomeCoordinator]
 	];
 
-	replace Function is init(IWelcomeCoordinator is coord){
-		title: SpecDrawStrings:WELCOME_TITLE;
-		open: coord:isOpen();
-		widthPt: 480.0;
-		heightPt: 380.0;
-		hasContent: true;
-		content: Padding(
+	merge Function is init(IWelcomeCoordinator is coord){
+		local String is dlgTitle: SpecDrawStrings:WELCOME_TITLE;
+		local Node is body: Padding(
 			all: 16.0,
 			child: Column(
 				gapPt: 12.0,
@@ -57,6 +53,14 @@ Class of Dialog is WelcomeDialogView{
 					Center(child: Button(label: SpecDrawStrings:DIALOG_CLOSE, onClick: coord:close))
 				])
 			)
+		);
+		(
+			title: dlgTitle,
+			open: coord:isOpen(),
+			widthPt: 480.0,
+			heightPt: 380.0,
+			hasContent: true,
+			content: body
 		);
 	}
 }

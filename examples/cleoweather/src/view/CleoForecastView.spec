@@ -7,7 +7,9 @@ Class is CleoForecastView{
 
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoSlot, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, ThrobberShape, ThrobberEffect, TitlePlacement]],
+		['base', 'struct', Array],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
+		['cleoweather', 'model', ForecastRow],
 		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
@@ -58,8 +60,6 @@ Class is CleoForecastView{
 			fgColor: ansi(code: CleoWeatherConstants:COLOR_BODY_FG)
 		);
 
-		fcSec:bindLines(items: coord:forecastLineEmitter(), color: ansi(code: CleoWeatherConstants:COLOR_BODY_FG));
-
 		coord:runForecastSession(
 			onStart: ui:start,
 			onResolved: local Function(){
@@ -69,8 +69,18 @@ Class is CleoForecastView{
 					color: ansi(code: coord:statusColorCode()),
 					rightText: coord:statusRightText()
 				);
-				ui:finish();
-			}
+				local Array of ForecastRow is rows: coord:forecastRows();
+				times rows:length() { (Int is i)
+					local ForecastRow is r: rows:get(index: i);
+					fcSec:addLine(
+						text: r:text,
+						color: ansi(code: r:colorCode),
+						rightText: r:rightText,
+						bold: r:bold
+					);
+				}
+			},
+			onFinish: ui:finish
 		);
 	}
 }

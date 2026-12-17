@@ -358,6 +358,11 @@ Class of ISpecTermCoordinator is SpecTermCoordinator{
 		}
 	}
 
+	replace Function is clearHost(){
+		host: NoOpTermHost();
+		ptyFactory: local Function of IPtyPort(){ return NoOpPtyPort(); };
+	}
+
 	replace Function of BoolEmitter is renameOpen(){ renameOpenEmitter }
 	replace Function of TextEmitter is renameText(){ renameTextEmitter }
 

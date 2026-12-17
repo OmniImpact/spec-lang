@@ -7,9 +7,10 @@ Class is CleoSelectorView{
 
 	merge [[String]] is using: [
 		['base', 'cli', 'cleo', [Cleo, CleoSection, CleoTheme, as CleoColor(), as CleoWidth(), BorderStyle, TitlePlacement]],
-		['base', 'signal', StringListEmitter],
+		['base', 'struct', Array],
 		['base', 'sys', [as Input(), as Output()]],
 		['cleoweather', 'coordinator', 'interfaces', IWeatherCoordinator],
+		['cleoweather', 'model', MenuRow],
 		['cleoweather', 'util', CleoWeatherConstants]
 	];
 
@@ -42,19 +43,19 @@ Class is CleoSelectorView{
 		);
 	}
 
-	## Renders a titled selection menu bound to [items].
+	## Renders a titled selection menu displaying pre-formatted [rows].
 	##
 	## @param subtitle: Window title suffix (`Step 1 of 2` / `Step 2 of 2`).
 	## @param title: Section header text.
 	## @param titleColor: Section title ANSI foreground color code.
 	## @param titleBg: Section title ANSI background color code.
-	## @param items: Reactive menu line emitter.
+	## @param rows: Pre-formatted [MenuRow] entries to display.
 	local Function is renderMenu(
 		String is subtitle,
 		String is title,
 		Int is titleColor,
 		Int is titleBg,
-		StringListEmitter is items
+		Array of MenuRow is rows
 	){
 		local Cleo is ui: buildMenuUi(subtitle: subtitle);
 		local CleoSection is sec: ui:addSection(
@@ -64,9 +65,15 @@ Class is CleoSelectorView{
 			titlePlacement: TitlePlacement:INLINE_BORDER,
 			fgColor: ansi(code: CleoWeatherConstants:COLOR_MENU_FG)
 		);
-		sec:bindLines(items: items, color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW));
+		times rows:length() { (Int is i)
+			local MenuRow is r: rows:get(index: i);
+			sec:addLine(
+				text: r:text,
+				color: ansi(code: CleoWeatherConstants:COLOR_MENU_ROW),
+				rightText: r:rightText
+			);
+		}
 		ui:render();
-		sec:unbind();
 	}
 
 	## Prompts stdin once with [prompt] and returns the entered line (or empty on EOF).
@@ -94,7 +101,7 @@ Class is CleoSelectorView{
 			title: ' Choose a US State ',
 			titleColor: CleoWeatherConstants:COLOR_STATE_TITLE,
 			titleBg: CleoWeatherConstants:COLOR_STATE_BG,
-			items: coord:stateMenuLineEmitter()
+			rows: coord:stateMenuRows()
 		);
 		coord:promptSelectState(onPrompt: promptLine, onInvalid: renderError);
 	}
@@ -106,7 +113,7 @@ Class is CleoSelectorView{
 			title: coord:cityMenuTitle(),
 			titleColor: CleoWeatherConstants:COLOR_CITY_TITLE,
 			titleBg: CleoWeatherConstants:COLOR_CITY_BG,
-			items: coord:cityMenuLineEmitter()
+			rows: coord:cityMenuRows()
 		);
 		coord:promptSelectCity(onPrompt: promptLine, onInvalid: renderError);
 	}

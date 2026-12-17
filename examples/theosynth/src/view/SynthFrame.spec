@@ -24,6 +24,15 @@ Class of Frame is SynthFrame{
 		:coord: coord;
 		pianoFocus: FocusTarget(active: coord:playModeFocused());
 		instrumentFocus: FocusTarget(active: coord:controlsFocused());
+		quitFocus:onFocus(handler: {
+			coord:syncFocusPlayMode(focused: false);
+		});
+		instrumentFocus:onFocus(handler: {
+			coord:syncFocusPlayMode(focused: false);
+		});
+		aboutFocus:onFocus(handler: {
+			coord:syncFocusPlayMode(focused: false);
+		});
 		trackBinding(slot: 'stateVersion', emitter: coord:stateVersion(), collector: coord:stateVersion():collect(onEmit: {
 			invalidate();
 		}));
@@ -97,5 +106,26 @@ Class of Frame is SynthFrame{
 			isRepeat: event:isRepeat(),
 			isRelease: event:isRelease()
 		);
+	}
+
+	## Releases focus targets, frame bindings, overlays, and the widget tree.
+	replace Function is dispose(){
+		pianoFocus:dispose();
+		instrumentFocus:dispose();
+		quitFocus:dispose();
+		aboutFocus:dispose();
+		aboutCloseFocus:dispose();
+		disposeBindings();
+		local Int is i: 0;
+		while { i < overlays:length() } {
+			overlays:get(index: i):dispose();
+			i: i + 1;
+		}
+		overlays: Array();
+		if { built } then {
+			rootWidget:dispose();
+			rootWidget: Widget();
+			built: false;
+		}
 	}
 }

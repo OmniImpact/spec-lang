@@ -82,4 +82,13 @@ Class is TermTab{
 			scroll:scrollTo(x: 0, y: 99999999, animate: false);
 		}
 	}
+
+	## Disposes the tab's views and releases callback closures.
+	Function is dispose(){
+		view:onFontDelta: local Function(Float is _d){};
+		view:onFontReset: local Function(){};
+		view:onUserInput: local Function(){};
+		view:dispose();
+		scroll:dispose();
+	}
 }

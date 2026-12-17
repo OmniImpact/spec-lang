@@ -131,9 +131,14 @@ Class of IRunnerHost is RunnerHostAdapter{
 		}
 	}
 
-	## Closes both Run windows and clears run-session callbacks.
+	## Closes both Run windows without clearing the persistent [onRunEnded] callback.
 	replace Function is stopRun(){
 		closeActiveWindows();
+	}
+
+	## Stops any active Run session and clears callbacks on application teardown.
+	Function is destroy(){
+		stopRun();
 		onRunEnded: local Function(){};
 	}
 
