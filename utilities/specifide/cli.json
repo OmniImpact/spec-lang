@@ -1,0 +1,21 @@
+{
+  "name": "specifide",
+  "version": "0.1.0",
+  "description": "Specified - the Spec IDE",
+  "options": [
+    {
+      "short": "d",
+      "long": "dir",
+      "type": "string",
+      "default": "",
+      "description": "Project directory to open on launch"
+    }
+  ],
+  "positionals": [
+    {
+      "name": "dir",
+      "required": false,
+      "description": "Optional project directory to open on launch"
+    }
+  ]
+}

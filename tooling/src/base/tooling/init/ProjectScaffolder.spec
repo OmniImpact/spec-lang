@@ -474,17 +474,18 @@ Class is ProjectScaffolder{
 		return true;
 	}
 
-	## Scaffolds a new Spec application, GUI app, or library at [targetPath] and returns a [ScaffoldResult].
+	## Scaffolds a new Spec application, GUI app, library, or empty project at [targetPath] and returns a [ScaffoldResult].
 	Function of ScaffoldResult is scaffold(
 		String is targetPath,
 		Boolean is isLib: false,
 		Boolean is isGui: false,
 		Boolean is isAgentic: false,
-		Boolean is force: false
+		Boolean is force: false,
+		Boolean is isEmpty: false
 	){
 		local ScaffoldResult is res: ();
 		res:targetPath: targetPath;
-		res:modeLabel: if({ isLib }, { 'library' }, { if({ isGui }, { 'GUI application' }, { 'application' }) });
+		res:modeLabel: if({ isEmpty }, { 'empty project' }, { if({ isLib }, { 'library' }, { if({ isGui }, { 'GUI application' }, { 'application' }) }) });
 
 		local ScaffoldCheck is chk: checkTarget(targetPath: targetPath, isLib: isLib, isGui: isGui, force: force);
 		if { !chk:ok } then {
@@ -514,7 +515,15 @@ Class is ProjectScaffolder{
 			if { !writeTracked(path: giPath, content: buildGitignore(), res: res) } then { return res; }
 		}
 
-		if { isLib } then {
+		if { isEmpty } then {
+			local String is manifestStr: buildManifest(
+				projectName: projectName,
+				entrySource: "src/{{pascalName}}.spec",
+				outputBin: "bin/{{pkgName}}",
+				sourceDirs: Array(['src'])
+			);
+			if { !writeTracked(path: manifestPath, content: manifestStr, res: res) } then { return res; }
+		} else if { isLib } then {
 			local String is libFile: "{{pascalName}}.spec";
 			local String is testClass: "{{pascalName}}Test";
 			local String is testFile: "{{testClass}}.spec";

@@ -52,6 +52,7 @@ Class of Node is RadioButton{
 		if { selected != next } then {
 			selected: next;
 			anim:offsetX:animateTo(target: if({ next }, { 1.0 }, { 0.0 }), durationMs: 140);
+			invalidate();
 		}
 	}
 

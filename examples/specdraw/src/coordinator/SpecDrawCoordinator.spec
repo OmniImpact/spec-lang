@@ -15,7 +15,7 @@ is SpecDrawCoordinator{
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [PixelCanvas, ThemePreset]],
 		['base', 'media', [MediaImage, MediaImageCache]],
-		['specdraw', 'model', [CanvasKey, DrawDoc, DrawJsonCodec, DrawMenuItem, DrawShape, DrawTool]],
+		['specdraw', 'model', [CanvasKey, DrawDoc, DrawJsonCodec, DrawLayer, DrawMenuItem, DrawShape, DrawTool]],
 		['specdraw', 'util', [SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', [
 			AboutCoordinator, CanvasInteractionCoordinator, FileDialogCoordinator,
@@ -43,6 +43,8 @@ is SpecDrawCoordinator{
 	local Int is activeIdx: -1;
 	local Int is nextUntitledNum: 1;
 	local Array of String is recentList: Array();
+	local Array of DrawShape is copiedShapes: Array();
+	local Int is pasteOffsetCount: 0;
 	local Int is docMutex: Thread:mutexCreate();
 	local |Int| is docLockOwner: 0;
 	local Int is docLockDepth: 0;
@@ -604,9 +606,9 @@ is SpecDrawCoordinator{
 			onQuit: requestQuit,
 			onUndo: undo,
 			onRedo: redo,
-			onCut: placeholderCut,
-			onCopy: placeholderCopy,
-			onPaste: placeholderPaste,
+			onCut: cutSelectedShapes,
+			onCopy: copySelectedShapes,
+			onPaste: pasteCopiedShapes,
 			onLightTheme: setLightTheme,
 			onDarkTheme: setDarkTheme,
 			onQualityLow: setQualityLow,
@@ -636,9 +638,66 @@ is SpecDrawCoordinator{
 		bumpCanvasRev();
 	}
 
-	local Function is placeholderCut(){ statusTextEm:emit(value: 'Cut (placeholder)'); }
-	local Function is placeholderCopy(){ statusTextEm:emit(value: 'Copy (placeholder)'); }
-	local Function is placeholderPaste(){ statusTextEm:emit(value: 'Paste (placeholder)'); }
+	## Cuts selected shapes to the internal clipboard.
+	Function is cutSelectedShapes(){
+		if { !hasActiveDoc() || selectedIds:length() == 0 } then {
+			statusTextEm:emit(value: 'Nothing selected to cut');
+			return;
+		}
+		copySelectedShapes();
+		deleteSelected();
+	}
+
+	## Copies selected shapes to the internal clipboard.
+	Function is copySelectedShapes(){
+		if { !hasActiveDoc() || selectedIds:length() == 0 } then {
+			statusTextEm:emit(value: 'Nothing selected to copy');
+			return;
+		}
+		local DrawDoc is doc: currentDoc();
+		local Array of DrawShape is nextCopied: Array();
+		times selectedIds:length() { (Int is i)
+			local DrawShape is s: doc:findShapeById(shapeId: selectedIds:get(index: i));
+			if { s:id > 0 } then {
+				nextCopied:add(item: s:cloneWithId(newId: s:id));
+			}
+		}
+		copiedShapes: nextCopied;
+		pasteOffsetCount: 0;
+		statusTextEm:emit(value: "Copied {{copiedShapes:length()}} shape(s)");
+	}
+
+	## Pastes previously copied shapes into the active layer with an incremental offset.
+	Function is pasteCopiedShapes(){
+		if { !hasActiveDoc() || copiedShapes:length() == 0 } then {
+			statusTextEm:emit(value: 'Nothing to paste');
+			return;
+		}
+		local DrawDoc is doc: currentDoc();
+		local DrawLayer is target: doc:findLayerById(layerId: doc:activeLayerId);
+		if { target:id <= 0 && doc:layers:length() > 0 } then {
+			target: doc:layers:get(index: 0);
+		}
+		if { target:id <= 0 } then { return; }
+
+		pushUndoSnapshot(snap: captureUndoSnapshot());
+		pasteOffsetCount: pasteOffsetCount + 1;
+		local Int is offset: pasteOffsetCount * 12;
+		local Array of Int is newSel: Array();
+		times copiedShapes:length() { (Int is i)
+			local Int is nsid: doc:nextShapeId;
+			doc:nextShapeId: doc:nextShapeId + 1;
+			local DrawShape is cloned: copiedShapes:get(index: i):cloneWithId(newId: nsid);
+			cloned:moveBy(dx: offset, dy: offset);
+			target:shapes:add(item: cloned);
+			newSel:add(item: nsid);
+		}
+		selectedIds: newSel;
+		pagePropSelected: false;
+		doc:dirty: true;
+		syncAllEmitters();
+		statusTextEm:emit(value: "Pasted {{newSel:length()}} shape(s)");
+	}
 
 	local Function is openPageProperties(){
 		clearSelection();

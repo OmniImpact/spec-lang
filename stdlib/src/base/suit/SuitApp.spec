@@ -527,6 +527,7 @@ Class is SuitApp{
 	local Function is uiWorkerLoop(){
 		local Array of InputEvent is batch: Array();
 		local Int is lastIdleAnimMs: Time:monotonicMs();
+		local Boolean is wasAnimating: false;
 		while { isRunning() } {
 			batch:clear();
 			inputQueue:drain(out: batch);
@@ -565,7 +566,9 @@ Class is SuitApp{
 				if { hasRoot } then {
 					animating: rootNode:stepAnimations(nowMs: Time:monotonicMs());
 				}
-				state:recordUiFrame(elapsedUs: elapsedUs, gen: gen, animating: animating);
+				local Boolean is needNextFrame: animating || wasAnimating;
+				wasAnimating: animating;
+				state:recordUiFrame(elapsedUs: elapsedUs, gen: gen, animating: needNextFrame);
 				local Int is capFps: state:getTargetFps();
 				if { animating && capFps > 0 } then {
 					local Int is sleepUs: (1000000 / capFps) - elapsedUs;
@@ -575,7 +578,9 @@ Class is SuitApp{
 				local Int is nowMs: Time:monotonicMs();
 				if { hasRoot && nowMs - lastIdleAnimMs >= 32 } then {
 					lastIdleAnimMs: nowMs;
-					if { rootNode:stepAnimations(nowMs: nowMs) } then {
+					local Boolean is stepActive: rootNode:stepAnimations(nowMs: nowMs);
+					if { stepActive || wasAnimating } then {
+						wasAnimating: stepActive;
 						state:markUiDirty();
 					}
 				}

@@ -21,7 +21,7 @@ Class of RadioButton is RadioButton{
 	){
 		(
 			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
+			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ setSelected(next: v); invalidate(); }),
 			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
 			onSelect,
 			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })

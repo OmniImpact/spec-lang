@@ -17,7 +17,7 @@ Class of SpecUnitTest is TestSpecDraw{
 		['base', 'suit', [InputEvent, SuitCanvas]],
 		['base', 'suit', 'layout', [Constraints, Rect, Size]],
 		['specdraw', 'model', [
-			CanvasKey, ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawMenuItem,
+			CanvasKey, ColorPalette, DocUnit, DrawDoc, DrawJsonCodec, DrawLayer, DrawMenuItem,
 			DrawMenuItemKind, DrawShape, DrawSvgCodec, FillKind, LayerTreeItem,
 			ShapeKind, ShapeNode, SwatchTarget
 		]],
@@ -1121,5 +1121,38 @@ Class of SpecUnitTest is TestSpecDraw{
 		Assert:areEqualString("Hi\n!", sShapes:get(index: 1):textContent);
 		Assert:isTrue(sShapes:get(index: 2):kind == ShapeKind:TEXT_BOX);
 		Assert:areEqualString('AB', sShapes:get(index: 2):textContent);
+	}
+
+	Function is testCopyCutAndPasteShapes(){
+		local FakeDrawStore is store: ();
+		local SpecDrawCoordinator is coord: (fileStore: store, recentStore: store, settingsStore: store);
+		coord:newDrawing();
+		local DrawDoc is doc: coord:canvas():currentDoc();
+		local DrawLayer is layer: doc:layers:get(index: 0);
+		local DrawShape is r: (
+			id: 10,
+			kind: ShapeKind:RECTANGLE,
+			name: 'Rect1',
+			x: 40,
+			y: 50,
+			w: 80,
+			h: 60
+		);
+		doc:nextShapeId: 11;
+		layer:shapes:add(item: r);
+		coord:setSingleSelection(id: 10);
+
+		coord:copySelectedShapes();
+		coord:pasteCopiedShapes();
+		Assert:areEqualInt(2, layer:shapes:length());
+		local DrawShape is pasted: layer:shapes:get(index: 1);
+		Assert:areEqualInt(52, pasted:x);
+		Assert:areEqualInt(62, pasted:y);
+		Assert:areEqualInt(pasted:id, coord:primarySelectedShapeId());
+
+		coord:cutSelectedShapes();
+		Assert:areEqualInt(1, layer:shapes:length());
+		coord:pasteCopiedShapes();
+		Assert:areEqualInt(2, layer:shapes:length());
 	}
 }

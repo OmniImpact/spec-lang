@@ -1,0 +1,18 @@
+{
+  "name": "svgrender",
+  "version": "0.1.0",
+  "description": "SvgRender - Pure Spec SVG rasterizer rendering SVG files to PPM or BMP images",
+  "category": "Graphics",
+  "source": "src/SvgRender.spec",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src"
+  ],
+  "output": "../../bin/svgrender",
+  "tests": {
+    "dirs": [
+      "tests"
+    ],
+    "runner": "specunit"
+  }
+}

@@ -12,12 +12,14 @@ Class of Dialog is FileDialog{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, TextEmitter, SignalBag]],
 		['base', 'suit', [Theme]],
-		['base', 'suit', 'layout', [Node, Scale, Column, Row, Padding, GridFlexH, GridFlexPanel]],
+		['base', 'suit', 'layout', [Align, Node, Scale, Column, Row, Padding, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', ThemePreset],
-		['base', 'scrap', [Button, TextInput, Label, MenuContext, MenuEntry, SelectDropdown, Dialog, DialogButton]],
+		['base', 'scrap', [Button, ImageSvg, TextInput, Label, MenuContext, MenuEntry, SelectDropdown, Dialog, DialogButton]],
 		['base', 'wardrobe', TableView],
 		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
 	];
+
+	held String is DEFAULT_FOLDER_ICON_SVG: "<svg viewBox=\"0 0 16 16\"><path d=\"M2 3.5h4.5l1.3 1.5H14v7.5H2z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linejoin=\"round\"/></svg>";
 
 	BoolEmitter is saveMode: (initial: false);
 	BoolEmitter is directoryMode: (initial: false);
@@ -29,6 +31,8 @@ Class of Dialog is FileDialog{
 	String is defaultExt: '';
 	Function is onSelect: local Function(Array of String is _paths){};
 	Function is onCancel: local Function(){};
+	Function of String is folderIconResolver: local Function of String (String is _dirPath){ return ''; };
+	Function of String is directoryValidator: local Function of String (String is _dirPath){ return ''; };
 
 	SignalBag is signalBag: ();
 	String is curDir: '.';
@@ -92,7 +96,9 @@ Class of Dialog is FileDialog{
 		Float is widthPt: 600.0,
 		Float is heightPt: 400.0,
 		Function is onSelect: local Function(Array of String is _paths){},
-		Function is onCancel: local Function(){}
+		Function is onCancel: local Function(){},
+		Function of String is folderIconResolver: local Function of String (String is _dirPath){ return ''; },
+		Function of String is directoryValidator: local Function of String (String is _dirPath){ return ''; }
 	){
 		:title: title;
 		:open: open;
@@ -114,6 +120,8 @@ Class of Dialog is FileDialog{
 		hasContent: true;
 		:onSelect: onSelect;
 		:onCancel: onCancel;
+		:folderIconResolver: folderIconResolver;
+		:directoryValidator: directoryValidator;
 		pinned: FilePinnedLocations();
 		pinned:load();
 		entryNames: Array();
@@ -598,14 +606,33 @@ Class of Dialog is FileDialog{
 		fwdBtn:enabled: historyForward:length() > 0;
 	}
 
+	local Function of String is currentCandidateDir(){
+		local String is chosenDir: curDir;
+		local Int is srow: fileGrid:selectedIndex;
+		if { srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) } then {
+			chosenDir: joinPath(dir: curDir, name: entryNames:get(index: srow));
+		}
+		return chosenDir;
+	}
+
 	local Function is syncConfirmButton(){
 		local String is okLabel: if({ directoryMode:current() }, { 'Select' }, { if({ saveMode:current() }, { 'Save' }, { 'Open' }) });
 		confirmBtn:label: okLabel;
+		if { directoryMode:current() } then {
+			local Function of String (String) is valFn: directoryValidator;
+			local String is err: valFn(currentCandidateDir());
+			confirmBtn:enabled: err == '';
+			setStatus(msg: err);
+			return;
+		}
 		confirmBtn:enabled: canConfirm();
 	}
 
 	local Function of Boolean is canConfirm(){
-		if { directoryMode:current() } then { return true; }
+		if { directoryMode:current() } then {
+			local Function of String (String) is valFn: directoryValidator;
+			return valFn(currentCandidateDir()) == '';
+		}
 		if { saveMode:current() } then { return fileName:trim() != ''; }
 		if { fileName:trim() != '' || selectedPaths:length() > 0 } then { return true; }
 		local Int is srow: fileGrid:selectedIndex;
@@ -746,6 +773,42 @@ Class of Dialog is FileDialog{
 		}
 	}
 
+	local Function of Node is makeDirCellWidget(Int is rowIdx, String is dirLabel){
+		local String is fullDirPath: joinPath(dir: curDir, name: dirLabel);
+		local Function of String (String) is iconFn: folderIconResolver;
+		local String is customSvg: iconFn(fullDirPath);
+		local ImageSvg is iconWidget: if({ customSvg != '' }, {
+			ImageSvg(svg: customSvg, widthPt: 14.0, heightPt: 14.0, tintMaterial: theme:accent, useTint: true)
+		}, {
+			ImageSvg(svg: FileDialog:DEFAULT_FOLDER_ICON_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true)
+		});
+		local Button is dirBtn: (
+			label: dirLabel,
+			compact: true,
+			expand: true,
+			dragPayload: fullDirPath,
+			onClick: local Function(){
+				local Int is nowMs: dirClickClock:monotonicMs();
+				local Boolean is isDouble: (rowIdx == lastDirClickRow) && ((nowMs - lastDirClickMs) <= 500);
+				lastDirClickRow: rowIdx;
+				lastDirClickMs: nowMs;
+				fileGrid:setSelectedIndex(index: rowIdx);
+				if { isDouble } then {
+					onGridDoubleClick(idx: rowIdx);
+				} else {
+					onGridSelect(idx: rowIdx);
+				}
+			}
+		);
+		local Row is dirCell: (
+			gapPt: 4.0,
+			crossAlign: Align:CENTER,
+			flexFlags: Array([false, true]),
+			children: Array([iconWidget as Node, dirBtn as Node])
+		);
+		return dirCell as Node;
+	}
+
 	## Loads directory entries from [dirPath].
 	Function is loadDirectory(String is dirPath){
 		local Dir is d: ();
@@ -813,29 +876,10 @@ Class of Dialog is FileDialog{
 			local String is en2: entryNames:get(index: i);
 			local String is enLow: en2:toLower();
 			if { entryIsDir:get(index: i) } then {
-				local Int is rowIdx: i;
-				local String is dirLabel: en2;
 				fileGrid:setCellWidget(
 					row: i,
 					col: 0,
-					widget: Button(
-						label: dirLabel,
-						compact: true,
-						expand: true,
-						dragPayload: :joinPath(dir: curDir, name: dirLabel),
-						onClick: local Function(){
-							local Int is nowMs: dirClickClock:monotonicMs();
-							local Boolean is isDouble: (rowIdx == lastDirClickRow) && ((nowMs - lastDirClickMs) <= 500);
-							lastDirClickRow: rowIdx;
-							lastDirClickMs: nowMs;
-							fileGrid:setSelectedIndex(index: rowIdx);
-							if { isDouble } then {
-								onGridDoubleClick(idx: rowIdx);
-							} else {
-								onGridSelect(idx: rowIdx);
-							}
-						}
-					),
+					widget: makeDirCellWidget(rowIdx: i, dirLabel: en2),
 					sortKey: enLow,
 					sortNum: -1,
 					hasSortNum: false
@@ -869,10 +913,13 @@ Class of Dialog is FileDialog{
 
 	local Function is finishOpen(){
 		if { directoryMode:current() } then {
-			local String is chosenDir: curDir;
-			local Int is srow: fileGrid:selectedIndex;
-			if { srow >= 0 && srow < entryIsDir:length() && entryIsDir:get(index: srow) } then {
-				chosenDir: joinPath(dir: curDir, name: entryNames:get(index: srow));
+			local String is chosenDir: currentCandidateDir();
+			local Function of String (String) is valFn: directoryValidator;
+			local String is err: valFn(chosenDir);
+			if { err != '' } then {
+				setStatus(msg: err);
+				syncConfirmButton();
+				return;
 			}
 			completeWithPaths(paths: Array([chosenDir]));
 			return;
@@ -953,5 +1000,11 @@ Class of Dialog is FileDialog{
 			chosen: Array([resolved]);
 		}
 		completeWithPaths(paths: chosen);
+	}
+
+	replace Function is dispose(){
+		signalBag:clear();
+		overwriteDialog:dispose();
+		closeWindow();
 	}
 }

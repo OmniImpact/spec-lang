@@ -1,0 +1,45 @@
+{
+  "name": "svgrender",
+  "version": "0.1.0",
+  "usage": "svgrender -i <input.svg> -o <output.bmp|output.ppm> [options]",
+  "options": [
+    {
+      "short": "i",
+      "long": "input",
+      "type": "string",
+      "default": "",
+      "arg": "path",
+      "description": "Input SVG file path"
+    },
+    {
+      "short": "o",
+      "long": "out",
+      "type": "string",
+      "default": "out.bmp",
+      "arg": "path",
+      "description": "Output image path (.bmp or .ppm)"
+    },
+    {
+      "short": "s",
+      "long": "size",
+      "type": "int",
+      "default": 256,
+      "arg": "px",
+      "description": "Square output size in pixels"
+    },
+    {
+      "short": "b",
+      "long": "bg",
+      "type": "string",
+      "default": "0xFF0F172A",
+      "arg": "argb",
+      "description": "Background ARGB hex color (e.g. 0xFF0F172A)"
+    },
+    {
+      "short": "h",
+      "long": "help",
+      "type": "bool",
+      "description": "Show this help message"
+    }
+  ]
+}

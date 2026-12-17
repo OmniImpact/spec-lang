@@ -21,7 +21,7 @@ Class of Checkbox is Checkbox{
 	){
 		(
 			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:bool(prop: checked, onUpdate: local Function(Boolean is v){ :checked: v; invalidate(); }),
+			StitchBind:bool(prop: checked, onUpdate: local Function(Boolean is v){ setChecked(next: v); invalidate(); }),
 			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
 			onChange,
 			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
