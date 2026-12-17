@@ -5,10 +5,8 @@ Class of Fractal is SnowflakeFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, SampleGrid]],
-		['theofractal', 'util', as GridRasterizer()],
-		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [Parallel, Process]]
+		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, SampleGrid, as GridRasterizer()]],
+		['base', 'math', [as Math(), Vector]]
 	];
 
 	replace Function of FractalKind is kind(){ FractalKind:SNOWFLAKE }
@@ -101,13 +99,8 @@ Class of Fractal is SnowflakeFractal{
 
 		local Int is total: w * h;
 		local Vector is outBuf: (length: total, initial: -1.0);
-		local Int is nThreads: Process():threadCount();
-		if { nThreads > h } then { nThreads: h; }
-		if { nThreads < 1 } then { nThreads: 1; }
-		lastThreadCount: if({ nThreads == 1 || total < 1024 }, { 1 }, { nThreads });
-
-		if { nThreads == 1 || total < 1024 } then {
-			local Int is py: 0;
+		local Int is threadsUsed: rowRunner(h, total, local Function(Int is tid, Int is stride){
+			local Int is py: tid;
 			while { py < h } {
 				local Float is wy: yMax - ((toFloat(value: py) + 0.5) / toFloat(value: h)) * spanY;
 				local Int is rowOff: py * w;
@@ -117,29 +110,10 @@ Class of Fractal is SnowflakeFractal{
 					outBuf:set(index: rowOff + px, value: evaluateSnowflake(wx: wx, wy: wy, folds: folds));
 					px: px + 1;
 				}
-				py: py + 1;
+				py: py + stride;
 			}
-		} else {
-			Parallel():runScoped(
-				threads: nThreads,
-				iterations: h,
-				worker: local Function of Int(Int is tid, Int is cnt){
-					local Int is py: tid;
-					while { py < h } {
-						local Float is wy: yMax - ((toFloat(value: py) + 0.5) / toFloat(value: h)) * spanY;
-						local Int is rowOff: py * w;
-						local Int is px: 0;
-						while { px < w } {
-							local Float is wx: xMin + ((toFloat(value: px) + 0.5) / toFloat(value: w)) * spanX;
-							outBuf:set(index: rowOff + px, value: evaluateSnowflake(wx: wx, wy: wy, folds: folds));
-							px: px + 1;
-						}
-						py: py + nThreads;
-					}
-					return 0;
-				}
-			);
-		}
+		});
+		lastThreadCount: threadsUsed;
 
 		local [Float] is pal: [];
 		local [Float] is cov: [];

@@ -74,6 +74,21 @@ Class of BaseCoordinator, IFindReplaceCoordinator is FindReplaceCoordinator{
 		focusEditorFn: focusEditor;
 	}
 
+	## Resets bound editor buffer callbacks to no-ops on teardown.
+	Function is unbindTarget(){
+		writableProvider: local Function of Boolean(){ false };
+		lineCountProvider: local Function of Int(){ 0 };
+		lineTextProvider: local Function of String(Int is _idx){ '' };
+		cursorLineProvider: local Function of Int(){ 0 };
+		cursorColProvider: local Function of Int(){ 0 };
+		darkThemeProvider: local Function of Boolean(){ true };
+		clearHighlightsFn: local Function(){};
+		addHighlightFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec, Int is _r, Int is _g, Int is _b, Int is _a){};
+		selectRangeFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec){};
+		replaceRangeFn: local Function(Int is _sl, Int is _sc, Int is _el, Int is _ec, String is _rep){};
+		focusEditorFn: local Function(Boolean is _focused){};
+	}
+
 	replace Function of BoolEmitter is getOpen(){ open }
 	replace Function of BoolEmitter is getReplaceMode(){ replaceMode }
 	replace Function of BoolEmitter is getFindInputFocused(){ findInputFocused }

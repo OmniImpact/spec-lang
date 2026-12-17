@@ -17,7 +17,7 @@ Class is CanvasInteractionCoordinator{
 		]],
 		['specdraw', 'util', [SpecDrawConsts, TextLayoutUtil]],
 		['specdraw', 'coordinator', [GradHandleHelper, PropertiesCoordinator]],
-		['specdraw', 'coordinator', 'interfaces', IDocHost]
+		['specdraw', 'coordinator', 'interfaces', [IDocHost, NoOpDocHost]]
 	];
 
 	local IDocHost is host;
@@ -136,8 +136,9 @@ Class is CanvasInteractionCoordinator{
 		host:syncAllEmitters();
 	}
 
-	## Clears coordinator-bound callbacks on teardown to break retain cycles.
+	## Clears coordinator-bound callbacks and host reference on teardown to break retain cycles.
 	Function is clearCallbacks(){
+		host: NoOpDocHost() as IDocHost;
 		onUndo: local Function(){};
 		onRedo: local Function(){};
 		onDeleteSelected: local Function(){};

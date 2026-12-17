@@ -55,3 +55,24 @@ Interface is IDocHost{
 	## Notifies the root coordinator that only canvas visuals changed.
 	Function is bumpCanvasRevision();
 }
+
+## Headless no-op [IDocHost] used to break host retain cycles on teardown.
+Class of IDocHost is NoOpDocHost{
+	replace [String] is namespace: ['specdraw', 'coordinator', 'interfaces'];
+
+	replace Function of Boolean is hasActiveDoc(){ return false; }
+	replace Function of DrawDoc is currentDoc(){ return DrawDoc(); }
+	replace Function of Array of Int is selectedShapeIds(){ return Array(); }
+	replace Function of Int is primarySelectedShapeId(){ return -1; }
+	replace Function of Boolean is isPagePropSelected(){ return false; }
+	replace Function is setPagePropSelected(Boolean is _selected){}
+	replace Function is setSingleSelection(Int is _id){}
+	replace Function is clearSelection(){}
+	replace Function is lockDoc(){}
+	replace Function is unlockDoc(){}
+	replace Function of String is captureUndoSnapshot(){ return ''; }
+	replace Function is pushUndoSnapshot(String is _snap){}
+	replace Function is emitStatus(String is _text){}
+	replace Function is syncAllEmitters(){}
+	replace Function is bumpCanvasRevision(){}
+}

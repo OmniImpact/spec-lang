@@ -81,14 +81,41 @@ Class is IrClassHelperBuilder{
 		local Array of String is destroyChain: Array();
 		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: b:clsMap, visited: dVis, outFns: destroyChain);
-		local Int is di: 0;
-		while { di < destroyChain:length() } {
-			b:emit(inst: IrInst:IrCall(
-				dst: '', hasDst: false, retType: IrType:Void,
-				callee: destroyChain:get(index: di), argTypes: [IrType:Ptr], args: ['%self']
-			));
-			di++;
+		local String is phaseVal: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(
+			dst: phaseVal, hasDst: true, retType: IrType:I64,
+			callee: '__spec_mem_tls_get_i64', argTypes: [IrType:I64], args: ['16']
+		));
+		if { destroyChain:length() > 0 } then {
+			local String is runUserCmp: b:nextTmp();
+			b:emit(inst: IrInst:Cmp(dst: runUserCmp, op: '!=', lhs: phaseVal, rhs: '2', ty: IrType:I64));
+			local String is userLbl: b:nextLabel(prefix: 'd_user');
+			local String is afterUserLbl: b:nextLabel(prefix: 'd_after_user');
+			b:terminate(inst: IrInst:CondBr(cond: runUserCmp, thenLabel: userLbl, elseLabel: afterUserLbl));
+			local IrBlock is userBlk: fn:addBlock(label: userLbl);
+			b:switchBlock(blk: userBlk);
+			local Int is di: 0;
+			while { di < destroyChain:length() } {
+				b:emit(inst: IrInst:IrCall(
+					dst: '', hasDst: false, retType: IrType:Void,
+					callee: destroyChain:get(index: di), argTypes: [IrType:Ptr], args: ['%self']
+				));
+				di++;
+			}
+			b:terminate(inst: IrInst:Br(target: afterUserLbl));
+			local IrBlock is afterUserBlk: fn:addBlock(label: afterUserLbl);
+			b:switchBlock(blk: afterUserBlk);
 		}
+		local String is isPhase1: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: isPhase1, op: '==', lhs: phaseVal, rhs: '1', ty: IrType:I64));
+		local String is retEarlyLbl: b:nextLabel(prefix: 'd_ret_p1');
+		local String is relFieldsLbl: b:nextLabel(prefix: 'd_rel_fields');
+		b:terminate(inst: IrInst:CondBr(cond: isPhase1, thenLabel: retEarlyLbl, elseLabel: relFieldsLbl));
+		local IrBlock is retEarlyBlk: fn:addBlock(label: retEarlyLbl);
+		b:switchBlock(blk: retEarlyBlk);
+		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		local IrBlock is relFieldsBlk: fn:addBlock(label: relFieldsLbl);
+		b:switchBlock(blk: relFieldsBlk);
 		range 2 st:fieldTypes:length() { (Int is fi)
 			if { st:fieldIsArc:get(index: fi) } then {
 				local String is fptr: b:nextTmp();

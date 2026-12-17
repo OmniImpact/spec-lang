@@ -131,7 +131,11 @@ is SpecDrawCoordinator{
 			Thread:mutexDestroy(handle: docMutex);
 			docMutex: 0;
 		}
+		appHost: NoOpSpecDrawHost() as ISpecDrawHost;
 		onRequestExit: local Function(){};
+		propsCoord:clearHost();
+		layersCoord:clearCallbacks();
+		paletteCoord:clearCallbacks();
 		canvasCoord:clearCallbacks();
 	}
 

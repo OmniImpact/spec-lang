@@ -166,9 +166,9 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		each opened { (MediaTabEntry is entry)
 			tabs:add(item: entry);
 		}
+		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 		activeTabEm:emit(value: 1);
 		syncActiveTab();
-		tabsRevEm:emit(value: tabsRevEm:current() + 1);
 	}
 
 	local Function of CodecTreeItem is buildKindItem(String is lib, String is kind, String is label){

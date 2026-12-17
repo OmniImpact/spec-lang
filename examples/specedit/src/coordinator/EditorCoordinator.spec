@@ -243,6 +243,24 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		refreshMenuStates();
 	}
 
+	## Detaches the bound [IEditorHost] and clears child coordinator host/handler bindings.
+	replace Function is unbindHost(){
+		hasHost: false;
+		host: NoOpEditorHost();
+		syntaxVm:unbindHost();
+		undoHistoryVm:unbindHost();
+		settingsVm:unbindHandlers();
+		findReplaceVm:unbindTarget();
+	}
+
+	## Releases host bindings and stops active file watchers on application teardown.
+	replace Function is destroy(){
+		if { fileStore:isWatching() } then {
+			fileStore:stopWatch();
+		}
+		unbindHost();
+	}
+
 	local Function is syncFileTreeDirtyPaths(){
 		if { !hasHost } then { return; }
 		local Array of String is dirtyList: Array();

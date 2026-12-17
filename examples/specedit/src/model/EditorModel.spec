@@ -4,12 +4,8 @@
 Class is EditorModel{
 	replace [String] is namespace: ['specedit', 'model'];
 
-	merge [[String]] is using: [
-		['specedit', 'util', SpecEditStrings]
-	];
-
 	String is filePath: '';
-	String is documentName: SpecEditStrings:UNTITLED;
+	String is documentName: 'Untitled';
 	Boolean is dirty: false;
 	String is text: '';
 	String is diskText: '';

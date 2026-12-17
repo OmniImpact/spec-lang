@@ -8,12 +8,15 @@ Class is DomainGrid{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['cleopi', 'model', [DomainCell, PiStats, PiTelemetry]],
-		['cleopi', 'util', CleoPiConstants]
+		['cleopi', 'model', [DomainCell, PiStats, PiTelemetry]]
 	];
 
-	Int is width: CleoPiConstants:DEFAULT_GRID_WIDTH;
-	Int is height: CleoPiConstants:DEFAULT_GRID_HEIGHT;
+	held Int is DEFAULT_GRID_WIDTH: 44;
+	held Int is DEFAULT_GRID_HEIGHT: 20;
+	held Int is COLOR_GRID_CIRCLE: 24;
+
+	Int is width: DomainGrid:DEFAULT_GRID_WIDTH;
+	Int is height: DomainGrid:DEFAULT_GRID_HEIGHT;
 	local PiStats is stats: ();
 
 	## Returns the thread index occupying `(col, row)`, or `-1` if none.
@@ -49,7 +52,7 @@ Class is DomainGrid{
 			local Int is marker: markerAt(col: col, row: row, threads: threads, telemetry: telemetry);
 			match [
 				{ marker >= 0 }: { cells:add(item: DomainCell(glyph: '●', colorCode: stats:threadColor(index: marker))); },
-				{ dist <= 1.0 }: { cells:add(item: DomainCell(glyph: '·', colorCode: CleoPiConstants:COLOR_GRID_CIRCLE)); },
+				{ dist <= 1.0 }: { cells:add(item: DomainCell(glyph: '·', colorCode: DomainGrid:COLOR_GRID_CIRCLE)); },
 				else:            { cells:add(item: DomainCell(glyph: ' ', colorCode: -1)); }
 			]
 		}

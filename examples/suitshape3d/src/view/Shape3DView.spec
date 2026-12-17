@@ -71,15 +71,6 @@ Class of SuitView is Shape3DView{
 		app:onBeforeRenderUi: coord:onBeforeRenderUi;
 		app:onAfterArrangeUi: drawMenuBarChrome;
 		bag:track(
-			slot: 'running',
-			emitter: coord:running(),
-			collector: coord:running():collect(onEmit: local Function(Boolean is isRunning){
-				unless { isRunning } then {
-					attachedApp:stop();
-				}
-			})
-		);
-		bag:track(
 			slot: 'targetFps',
 			emitter: coord:targetFps(),
 			collector: coord:targetFps():collect(onEmit: local Function(Int is fps){

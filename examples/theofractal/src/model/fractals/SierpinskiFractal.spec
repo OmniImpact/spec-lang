@@ -5,8 +5,7 @@ Class of Fractal is SierpinskiFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, FractalKind, FractalViewport]],
-		['theofractal', 'util', as GridRasterizer()],
+		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, as GridRasterizer()]],
 		['base', 'math', as Math()]
 	];
 

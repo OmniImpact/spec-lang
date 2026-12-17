@@ -53,5 +53,6 @@ Class is SpecWidgets{
 		app:run();
 		appBag:clear();
 		runner:stopRun();
+		coord:destroy();
 	}
 }

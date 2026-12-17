@@ -6,7 +6,7 @@ Class is ColorPalette{
 
 	merge [[String]] is using: [
 		['theofractal', 'model', [ColorTheme, SampleGrid]],
-		['theofractal', 'util', [FractalStrings, as GridRasterizer()]],
+		['theofractal', 'util', FractalStrings],
 		['base', 'theo', [TheoColor, Color32]],
 		['base', 'math', as Math()]
 	];

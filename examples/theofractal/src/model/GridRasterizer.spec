@@ -1,8 +1,8 @@
-#! Package theofractal:util
+#! Package theofractal:model
 #! Shared 2D float-grid and integer hit-density rasterization helpers.
 
 Class is GridRasterizer{
-	replace [String] is namespace: ['theofractal', 'util'];
+	replace [String] is namespace: ['theofractal', 'model'];
 
 	merge [[String]] is using: [
 		['base', 'math', as Math()]

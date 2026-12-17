@@ -26,7 +26,7 @@ is SpecWidgetsCoordinator{
 		['specwidgets', 'coordinator', 'interfaces', [
 			IAboutCoordinator, ICanvasCoordinator, IFileDialogCoordinator, IInspectorCoordinator,
 			IItemListCoordinator, IRecentStore, IRunnerHost, ISpecWidgetsCoordinator,
-			IWelcomeCoordinator, IWidgetFileStore
+			IWelcomeCoordinator, IWidgetFileStore, NoOpRunnerHost
 		]]
 	];
 
@@ -88,6 +88,13 @@ is SpecWidgetsCoordinator{
 		recentList: recentStore:loadRecent();
 		syncRecentEmitters();
 		refreshAll();
+	}
+
+	## Clears host and exit callback references on teardown to break retain cycles.
+	Function is destroy(){
+		runnerHost:stopRun();
+		runnerHost: NoOpRunnerHost() as IRunnerHost;
+		onRequestExit: local Function(){};
 	}
 
 	## Sub-coordinator accessors.

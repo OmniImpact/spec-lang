@@ -7,18 +7,20 @@ Class is SettingsModel{
 	merge [[String]] is using: [
 		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'fabric', ThemePreset],
-		['base', 'math', as Math()],
-		['specedit', 'util', SpecEditNumerics]
+		['base', 'math', as Math()]
 	];
 
+	held Int is UNDO_LIMIT_MIN: 10;
+	held Int is UNDO_LIMIT_MAX: 1000;
+
 	ThemePreset is themePreset: ThemePreset:LIGHT;
-	Float is docTextDeltaPt: SpecEditNumerics:DOC_DELTA_DEFAULT_PT;
+	Float is docTextDeltaPt: 0.0;
 	Float is baseTextPt: 10.0;
-	Int is uiZoomPct: SpecEditNumerics:DEFAULT_UI_ZOOM_PCT;
+	Int is uiZoomPct: 100;
 	Boolean is defaultMonospace: false;
 	Boolean is defaultWrap: false;
 	Boolean is defaultShowFileTree: false;
-	Int is undoLimit: SpecEditNumerics:UNDO_LIMIT_DEFAULT;
+	Int is undoLimit: 200;
 	Boolean is hasPersistedConfig: false;
 
 	Function of Float is zoomFactor(){
@@ -45,8 +47,8 @@ Class is SettingsModel{
 		defaultWrap: data:defaultWrap;
 		defaultShowFileTree: data:defaultShowFileTree;
 		local Int is ul: data:undoLimit;
-		if { ul < SpecEditNumerics:UNDO_LIMIT_MIN } then { ul: SpecEditNumerics:UNDO_LIMIT_MIN; }
-		if { ul > SpecEditNumerics:UNDO_LIMIT_MAX } then { ul: SpecEditNumerics:UNDO_LIMIT_MAX; }
+		if { ul < SettingsModel:UNDO_LIMIT_MIN } then { ul: SettingsModel:UNDO_LIMIT_MIN; }
+		if { ul > SettingsModel:UNDO_LIMIT_MAX } then { ul: SettingsModel:UNDO_LIMIT_MAX; }
 		undoLimit: ul;
 		return true;
 	}

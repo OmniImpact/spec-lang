@@ -38,6 +38,11 @@ Class of BaseCoordinator, IUndoHistoryCoordinator is UndoHistoryCoordinator{
 		:host: host;
 	}
 
+	## Detaches the bound [IEditorHost] port.
+	Function is unbindHost(){
+		host: NoOpEditorHost();
+	}
+
 	replace Function of BoolEmitter is getOpen(){ open }
 	replace Function of ListEmitter of Array of String is getRows(){ rowsEmitter }
 

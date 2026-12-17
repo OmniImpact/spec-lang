@@ -36,7 +36,7 @@ Class of IRunnerHost is RunnerHostAdapter{
 	## Opens the controller and borderless transparent widget windows in-process.
 	replace Function of Boolean is startRun(WidgetDoc is doc){
 		if { !hasApp } then { return false; }
-		stopRun();
+		closeActiveWindows();
 		local RunnerHostAdapter is selfRef: :;
 		widgetCoord: WidgetRunnerCoordinator(doc: doc);
 		ctrlCoord: RunnerControllerCoordinator(
@@ -115,15 +115,26 @@ Class of IRunnerHost is RunnerHostAdapter{
 		widgetCoord:syncDoc(nextDoc: doc);
 	}
 
-	## Closes both Run windows.
-	replace Function is stopRun(){
-		if { !runActiveFlag } then { return; }
+	local Function is closeActiveWindows(){
+		local Boolean is wasActive: runActiveFlag;
 		runActiveFlag: false;
-		if { hasApp } then {
+		if { wasActive && hasApp } then {
 			app:closeSecondaryWindow(sec: ctrlWin);
 			app:closeSecondaryWindow(sec: widgetWin);
 		}
-		onRunEnded();
+		ctrlCoord: RunnerControllerCoordinator(doc: WidgetDoc());
+		widgetCoord: WidgetRunnerCoordinator(doc: WidgetDoc());
+		ctrlWin: SuitSecondaryWindow();
+		widgetWin: SuitSecondaryWindow();
+		if { wasActive } then {
+			onRunEnded();
+		}
+	}
+
+	## Closes both Run windows and clears run-session callbacks.
+	replace Function is stopRun(){
+		closeActiveWindows();
+		onRunEnded: local Function(){};
 	}
 
 	## Returns `true` while both Run windows remain open.

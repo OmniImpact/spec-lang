@@ -8,10 +8,10 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fabric', ThemePreset],
-		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'coordinator', BaseCoordinator],
 		['specedit', 'coordinator', 'interfaces', [
-			IFileStore, ISettingsCoordinator, ISettingsStore, NoOpFileStore, NoOpSettingsStore
+			IFileStore, IPinnedLocations, ISettingsCoordinator, ISettingsStore,
+			NoOpFileStore, NoOpPinnedLocations, NoOpSettingsStore
 		]],
 		['specedit', 'util', [SettingsCategory, SpecEditNumerics, SpecEditStrings]],
 		['specedit', 'model', SettingsModel]
@@ -20,7 +20,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 	SettingsModel is model: ();
 	ISettingsStore is store: NoOpSettingsStore();
 	IFileStore is fileStore: NoOpFileStore();
-	FilePinnedLocations is pinned: ();
+	IPinnedLocations is pinned: NoOpPinnedLocations();
 	BoolEmitter is open: (initial: false);
 	TextEmitter is selectedRoute: (initial: SpecEditStrings:SETTINGS_ROUTE_APPEARANCE);
 	IntEmitter is selectedCategoryIdx: (initial: 0);
@@ -55,8 +55,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		if { !model:loadFromJson(raw: store:loadText()) } then {
 			saveModel();
 		}
-		pinned: FilePinnedLocations();
-		pinned:load();
+		pinned: fileStore:loadPinnedLocations();
 		syncEmitters();
 	}
 
@@ -90,13 +89,15 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 
 	local Function is syncPinnedEmitters(){
 		local [String] is labels: [];
-		times pinned:paths:length() { (Int is i)
-			local String is nm: pinned:names:get(index: i);
-			local String is pp: pinned:paths:get(index: i);
+		local Array of String is paths: pinned:paths();
+		local Array of String is names: pinned:names();
+		times paths:length() { (Int is i)
+			local String is nm: names:get(index: i);
+			local String is pp: paths:get(index: i);
 			labels:push(item: "{{nm}}  ({{pp}})");
 		}
 		pinnedLabels:emit(value: labels);
-		if { selectedPinnedIdx >= pinned:paths:length() } then {
+		if { selectedPinnedIdx >= paths:length() } then {
 			selectedPinnedIdx: -1;
 		}
 		local Boolean is canRem: selectedPinnedIdx >= 0 && !pinned:isDefaultAt(index: selectedPinnedIdx);
@@ -183,12 +184,12 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 
 	replace Function is selectPinned(Int is idx){
 		selectedPinnedIdx: idx;
-		local Boolean is canRem: idx >= 0 && idx < pinned:paths:length() && !pinned:isDefaultAt(index: idx);
+		local Boolean is canRem: idx >= 0 && idx < pinned:paths():length() && !pinned:isDefaultAt(index: idx);
 		canRemoveSelectedPinned:emit(value: canRem);
 	}
 
 	replace Function is removeSelectedPinned(){
-		if { selectedPinnedIdx >= 0 && selectedPinnedIdx < pinned:paths:length() } then {
+		if { selectedPinnedIdx >= 0 && selectedPinnedIdx < pinned:paths():length() } then {
 			removePinned(index: selectedPinnedIdx);
 		}
 	}
@@ -220,6 +221,20 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 		activeDirProvider: getActiveDir;
 	}
 
+	## Resets bound host callbacks and listeners to release references on teardown.
+	Function is unbindHandlers(){
+		themeChangeHandler: local Function(ThemePreset is _preset, Float is _baseTextPt){};
+		zoomChangeHandler: local Function(Float is _z){};
+		docDeltaHandler: local Function(Float is _d){};
+		pinnedChangeHandler: local Function(){};
+		defaultsChangeHandler: local Function(Boolean is _mono, Boolean is _wrap, Boolean is _tree){};
+		undoLimitChangeHandler: local Function(Int is _limit){};
+		addLocationHandler: local Function(){};
+		activeDirProvider: local Function of String(){ '' };
+		viewRefreshListeners: Array();
+		pendingApplies: Array();
+	}
+
 	## Registers a listener invoked whenever settings state changes so views can resync.
 	##
 	## @param onRefresh: Zero-arg callback run after state updates.
@@ -234,7 +249,7 @@ Class of BaseCoordinator, ISettingsCoordinator is SettingsCoordinator{
 
 	## Opens the Settings dialog and refreshes all bound category views.
 	replace Function is openSettings(){
-		pinned:load();
+		pinned: fileStore:loadPinnedLocations();
 		open:emit(value: true);
 		notifyRefresh();
 	}

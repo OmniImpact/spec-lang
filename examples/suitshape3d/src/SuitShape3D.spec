@@ -7,6 +7,7 @@ Class is SuitShape3D{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
+		['base', 'signal', SignalBag],
 		['base', 'struct', Map],
 		['base', 'suit', SuitApp],
 		['suitshape3d', 'coordinator', Shape3DCoordinator],
@@ -27,15 +28,27 @@ Class is SuitShape3D{
 
 		local Shape3DModel is model: (appName: name, version: ver, description: desc);
 		local Shape3DCoordinator is coord: (model: model);
-		SuitApp(
+		local SuitApp is app: (
 			title: model:appName,
 			width: Shape3DConstants:WINDOW_WIDTH_PX,
 			height: Shape3DConstants:WINDOW_HEIGHT_PX,
 			minWidth: Shape3DConstants:WINDOW_MIN_WIDTH_PX,
 			minHeight: Shape3DConstants:WINDOW_MIN_HEIGHT_PX,
 			targetFps: coord:targetFps():current()
-		):setRootView(
+		);
+		local SignalBag is bag: ();
+		bag:track(
+			slot: 'running',
+			emitter: coord:running(),
+			collector: coord:running():collect(onEmit: local Function(Boolean is isRunning){
+				unless { isRunning } then {
+					app:stop();
+				}
+			})
+		);
+		app:setRootView(
 			view: Shape3DView(coord: coord)
 		):run();
+		bag:clear();
 	}
 }

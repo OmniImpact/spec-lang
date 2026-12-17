@@ -80,7 +80,10 @@ Class is Arc{
 		}
 		Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
 		if { d != 0 } then {
+			local Int is prevPhase: Mem:tlsGetI64(slot: 16);
+			Mem:tlsSetI64(slot: 16, val: 0);
 			Mem:callDestroy(fnPtr: d, objPtr: objAddr);
+			Mem:tlsSetI64(slot: 16, val: prevPhase);
 		}
 		local Int is sf2: Mem:atomicLoadI32(addr: h + 4);
 		if { (sf2 & 4) != 0 } then { return; }
@@ -105,7 +108,10 @@ Class is Arc{
 			local Int is d0: Mem:loadI64(ptr: h, byteOffset: 8);
 			Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
 			if { d0 != 0 } then {
+				local Int is prevPhase: Mem:tlsGetI64(slot: 16);
+				Mem:tlsSetI64(slot: 16, val: 0);
 				Mem:callDestroy(fnPtr: d0, objPtr: objAddr);
+				Mem:tlsSetI64(slot: 16, val: prevPhase);
 			}
 			return;
 		}
@@ -839,6 +845,17 @@ Class is Arc{
 					:ctxPushWork(ctx: ctx, objAddr: childAddr);
 				}
 			}
+			return;
+		}
+		if { phase == 3 } then {
+			local Int is idx3: :ctxMapFind(ctx: ctx, objAddr: childAddr);
+			if { idx3 >= 0 } then {
+				local Int is buf3: Mem:loadI64(ptr: ctx, byteOffset: 8);
+				if { Mem:loadI64(ptr: buf3, byteOffset: idx3 * 32 + 16) == 0 } then {
+					Mem:storeI64(ptr: buf3, byteOffset: idx3 * 32 + 16, val: 1);
+					:ctxPushWork(ctx: ctx, objAddr: childAddr);
+				}
+			}
 		}
 	}
 
@@ -1061,8 +1078,96 @@ Class is Arc{
 		Heap:freeMem(ptr: grp);
 	}
 
-	local Function is destroyAndFreeDead(Int is deadObjs, Int is deadFns, Int is deadCount){
-		# Run all destructors before freeing any dead object's memory
+	local Function is reportResurrectedCycle(Int is count){
+		local Int is cap: 128;
+		local Int is outBuf: Heap:allocMem(bytes: cap);
+		local Int is p: 0;
+		# "[ARC] Warning: "
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 91, b: 65, c: 82, d: 67);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 93, b: 32, c: 87, d: 97);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 114, b: 110, c: 105, d: 110);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 103, b: 58, c: 32, d: 0);
+		p: :bufPutUInt(buf: outBuf, pos: p, cap: cap, val: count);
+		# " object(s) resurrected during destroy()"
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 32, b: 111, c: 98, d: 106);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 101, b: 99, c: 116, d: 40);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 115, b: 41, c: 32, d: 114);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 101, b: 115, c: 117, d: 114);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 114, b: 101, c: 99, d: 116);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 101, b: 100, c: 32, d: 100);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 117, b: 114, c: 105, d: 110);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 103, b: 32, c: 100, d: 101);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 115, b: 116, c: 114, d: 111);
+		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 121, b: 40, c: 41, d: 0);
+		base:sysinternal:Console:pal_error_line(data_addr: outBuf, len: p);
+		Heap:freeMem(ptr: outBuf);
+	}
+
+	local Function of Int is spareResurrectedCycles(Int is deadObjs, Int is savedRcs, Int is deadCount){
+		local Int is resCount: 0;
+		local Int is i: 0;
+		while { i < deadCount } {
+			local Int is objP: Mem:loadI64(ptr: deadObjs, byteOffset: i * 8);
+			if { Mem:atomicLoadI32(addr: objP - 16) > 1073741824 } then {
+				resCount: resCount + 1;
+			}
+			i: i + 1;
+		}
+		if { resCount == 0 } then { return 0; }
+		:reportResurrectedCycle(count: resCount);
+
+		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+		while { !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) } {}
+		local Int is ctx: Heap:allocMem(bytes: 64);
+		Mem:set(dst: ctx, byteVal: 0, bytes: 64);
+		Mem:storeI64(ptr: ctx, byteOffset: 0, val: 3);
+		Mem:storeI64(ptr: ctx, byteOffset: 56, val: st);
+		Mem:storeI64(ptr: st, byteOffset: 48, val: ctx);
+
+		i: 0;
+		while { i < deadCount } {
+			local Int is objP2: Mem:loadI64(ptr: deadObjs, byteOffset: i * 8);
+			local Int is isRes: if({ Mem:atomicLoadI32(addr: objP2 - 16) > 1073741824 }, { 1 }, { 0 });
+			:ctxMapInsert(ctx: ctx, objAddr: objP2, trialRc: i, state: isRes, snapRc: 0);
+			if { isRes == 1 } then {
+				:ctxPushWork(ctx: ctx, objAddr: objP2);
+			}
+			i: i + 1;
+		}
+		drainPruneWorklist(st: st, ctx: ctx);
+
+		local Int is sparedArr: Heap:allocMem(bytes: deadCount);
+		Mem:set(dst: sparedArr, byteVal: 0, bytes: deadCount);
+		i: 0;
+		while { i < deadCount } {
+			local Int is objP3: Mem:loadI64(ptr: deadObjs, byteOffset: i * 8);
+			local Int is cidx: :ctxMapFind(ctx: ctx, objAddr: objP3);
+			if { cidx >= 0 } then {
+				local Int is cbuf: Mem:loadI64(ptr: ctx, byteOffset: 8);
+				if { Mem:loadI64(ptr: cbuf, byteOffset: cidx * 32 + 16) == 1 } then {
+					Mem:storeByte(ptr: sparedArr, byteOffset: i, val: 1);
+					local Int is delta: 1073741824 - Mem:loadI64(ptr: savedRcs, byteOffset: i * 8);
+					Mem:atomicSubI32(addr: objP3 - 16, delta: delta);
+					:addPossibleRoot(objAddr: objP3);
+				}
+			}
+			i: i + 1;
+		}
+
+		local Int is finMap: Mem:loadI64(ptr: ctx, byteOffset: 8);
+		if { finMap != 0 } then { Heap:freeMem(ptr: finMap); }
+		local Int is finWork: Mem:loadI64(ptr: ctx, byteOffset: 32);
+		if { finWork != 0 } then { Heap:freeMem(ptr: finWork); }
+		Heap:freeMem(ptr: ctx);
+		Mem:storeI64(ptr: st, byteOffset: 48, val: 0);
+		Mem:atomicStoreI64(addr: st + 56, val: 0);
+		return sparedArr;
+	}
+
+	local Function is destroyAndFreeDead(Int is deadObjs, Int is deadFns, Int is savedRcs, Int is deadCount){
+		local Int is prevPhase: Mem:tlsGetI64(slot: 16);
+		# Phase 1: run user destroy() hooks while all dead objects' fields are still intact
+		Mem:tlsSetI64(slot: 16, val: 1);
 		local Int is di: 0;
 		while { di < deadCount } {
 			local Int is fnP: Mem:loadI64(ptr: deadFns, byteOffset: di * 8);
@@ -1072,21 +1177,61 @@ Class is Arc{
 			}
 			di: di + 1;
 		}
-		# Free all dead object headers
+		Mem:tlsSetI64(slot: 16, val: prevPhase);
+
+		local Int is sparedArr: :spareResurrectedCycles(deadObjs: deadObjs, savedRcs: savedRcs, deadCount: deadCount);
+
+		# Mark non-spared objects dead (skip retain/release, clear destroyFn, remove from possibleRoots)
 		di: 0;
 		while { di < deadCount } {
-			local Int is objP2: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
-			local Int is dh2: objP2 - 16;
-			local Int is sf2: Mem:atomicLoadI32(addr: dh2 + 4);
-			if { (sf2 & 4) == 0 } then {
-				local Int is slen: sf2 >> 16;
-				if { slen != 0 } then {
-					:freeOrQuarantine(ptr: dh2, kind: 0);
-				} else {
-					:freeOrQuarantine(ptr: dh2, kind: 1);
+			if { sparedArr == 0 || Mem:loadByte(ptr: sparedArr, byteOffset: di) == 0 } then {
+				local Int is zObj: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
+				local Int is zh: zObj - 16;
+				local Int is zSf: Mem:atomicLoadI32(addr: zh + 4);
+				if { (zSf & 8) != 0 } then {
+					:removePossibleRoot(objAddr: zObj);
+					zSf: Mem:atomicLoadI32(addr: zh + 4);
+				}
+				Mem:atomicStoreI32(addr: zh + 4, val: zSf | 1);
+				Mem:storeI64(ptr: zh, byteOffset: 8, val: 0);
+			}
+			di: di + 1;
+		}
+
+		# Phase 2: release ARC fields on all non-spared dead objects before freeing their headers
+		Mem:tlsSetI64(slot: 16, val: 2);
+		di: 0;
+		while { di < deadCount } {
+			if { sparedArr == 0 || Mem:loadByte(ptr: sparedArr, byteOffset: di) == 0 } then {
+				local Int is fnP2: Mem:loadI64(ptr: deadFns, byteOffset: di * 8);
+				if { fnP2 != 0 } then {
+					local Int is objP2: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
+					Mem:callDestroy(fnPtr: fnP2, objPtr: objP2);
 				}
 			}
 			di: di + 1;
+		}
+		Mem:tlsSetI64(slot: 16, val: prevPhase);
+		# Free all non-spared dead object headers
+		di: 0;
+		while { di < deadCount } {
+			if { sparedArr == 0 || Mem:loadByte(ptr: sparedArr, byteOffset: di) == 0 } then {
+				local Int is objP3: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
+				local Int is dh2: objP3 - 16;
+				local Int is sf2: Mem:atomicLoadI32(addr: dh2 + 4);
+				if { (sf2 & 4) == 0 } then {
+					local Int is slen: sf2 >> 16;
+					if { slen != 0 } then {
+						:freeOrQuarantine(ptr: dh2, kind: 0);
+					} else {
+						:freeOrQuarantine(ptr: dh2, kind: 1);
+					}
+				}
+			}
+			di: di + 1;
+		}
+		if { sparedArr != 0 } then {
+			Heap:freeMem(ptr: sparedArr);
 		}
 	}
 
@@ -1153,18 +1298,9 @@ Class is Arc{
 			Heap:freeMem(ptr: savedRcs);
 			return false;
 		}
-		local Int is zi: 0;
-		while { zi < di } {
-			local Int is zObj: Mem:loadI64(ptr: deadObjs, byteOffset: zi * 8);
-			local Int is zh: zObj - 16;
-			local Int is zSf: Mem:atomicLoadI32(addr: zh + 4);
-			Mem:atomicStoreI32(addr: zh + 4, val: zSf | 1);
-			Mem:storeI64(ptr: zh, byteOffset: 8, val: 0);
-			zi: zi + 1;
-		}
-		Heap:freeMem(ptr: savedRcs);
 		Mem:storeI64(ptr: outPair, byteOffset: 0, val: deadObjs);
 		Mem:storeI64(ptr: outPair, byteOffset: 8, val: deadFns);
+		Mem:storeI64(ptr: outPair, byteOffset: 16, val: savedRcs);
 		return true;
 	}
 
@@ -1192,6 +1328,7 @@ Class is Arc{
 		local Int is deadCount: 0;
 		local Int is deadObjs: 0;
 		local Int is deadFns: 0;
+		local Int is savedRcs: 0;
 		local Int is rbDeadObjs: 0;
 		local Int is rbDeadCount: 0;
 		if { Mem:loadI64(ptr: ctx, byteOffset: 40) > 0 } then {
@@ -1251,6 +1388,7 @@ Class is Arc{
 				if { :claimDeadObjects(mBuf: mBuf, mCap: mCap, deadCount: deadCount, outPair: outPair) } then {
 					deadObjs: Mem:loadI64(ptr: outPair, byteOffset: 0);
 					deadFns: Mem:loadI64(ptr: outPair, byteOffset: 8);
+					savedRcs: Mem:loadI64(ptr: outPair, byteOffset: 16);
 				} else {
 					rbDeadObjs: Mem:loadI64(ptr: outPair, byteOffset: 16);
 					rbDeadCount: Mem:loadI64(ptr: outPair, byteOffset: 24);
@@ -1294,9 +1432,10 @@ Class is Arc{
 		}
 		if { deadCount > 0 } then {
 			:reportReclaimedCycle(st: st, deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
-			:destroyAndFreeDead(deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
+			:destroyAndFreeDead(deadObjs: deadObjs, deadFns: deadFns, savedRcs: savedRcs, deadCount: deadCount);
 			Heap:freeMem(ptr: deadObjs);
 			Heap:freeMem(ptr: deadFns);
+			Heap:freeMem(ptr: savedRcs);
 		}
 		:freeQuarantinedList(qBuf: qBuf, qLen: qLen);
 		Slab:trimSpares();

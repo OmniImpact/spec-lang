@@ -6,7 +6,7 @@ Class is SpecEdit{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'suit', SuitApp],
+		['base', 'suit', [InputEvent, SuitApp]],
 		['specedit', 'coordinator', EditorCoordinator],
 		['specedit', 'view', EditorView],
 		['specedit', 'util', [EditorHostAdapter, EditorIcon, EditorIcons, FileStoreAdapter, SettingsStoreAdapter, SpecEditNumerics, SpecEditStrings]]
@@ -52,5 +52,10 @@ Class is SpecEdit{
 		app:onInput: host:handleAppInput;
 		coord:bindHost(host: host);
 		app:run();
+		coord:destroy();
+		host:destroy();
+		app:onCloseRequest: local Function of Boolean(){ true };
+		app:onBeforeRenderUi: local Function(Int is _w, Int is _h, Float is _s){};
+		app:onInput: local Function(InputEvent is _ev){};
 	}
 }

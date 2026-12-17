@@ -60,6 +60,13 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 		onDragEndCb: onDragEnd;
 	}
 
+	## Clears bound callbacks on teardown to break retain cycles.
+	Function is clearCallbacks(){
+		onPickColor: local Function(String is _payload){};
+		onDragStartCb: local Function(String is _payload){};
+		onDragEndCb: local Function(String is _payload){};
+	}
+
 	local Function is loadFromStore(){
 		palettesList:clear();
 		palettesList:add(item: PaletteDef(name: SpecDrawStrings:PALETTE_BASIC, colors: defaultColors, readOnly: true));

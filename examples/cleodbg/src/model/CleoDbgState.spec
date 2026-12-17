@@ -6,15 +6,19 @@ Class is CleoDbgState{
 	replace [String] is namespace: ['cleodbg', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
-		['cleodbg', 'util', CleoDbgConstants]
+		['base', 'struct', Array]
 	];
+
+	held Int is DEFAULT_TIMEOUT_MS: 10000;
+	held String is EMPTY_BACKTRACE: '(no stack frames)';
+	held String is EMPTY_LOCALS: '(no Spec locals in scope)';
+	held String is EMPTY_OUTPUT: '(no program output)';
 
 	## Target program path being debugged.
 	String is programPath: '';
 
 	## Stop-event wait timeout in milliseconds.
-	Int is timeoutMs: CleoDbgConstants:DEFAULT_TIMEOUT_MS;
+	Int is timeoutMs: CleoDbgState:DEFAULT_TIMEOUT_MS;
 
 	## Currently active DAP thread identifier, or `-1` before the first stop.
 	Int is activeThreadId: -1;
@@ -35,13 +39,13 @@ Class is CleoDbgState{
 	String is cmdResult: '';
 
 	## Formatted stack frame lines for display.
-	Array of String is frames: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
+	Array of String is frames: Array([CleoDbgState:EMPTY_BACKTRACE]);
 
 	## Formatted local variable lines for the selected frame.
-	Array of String is locals: Array([CleoDbgConstants:EMPTY_LOCALS]);
+	Array of String is locals: Array([CleoDbgState:EMPTY_LOCALS]);
 
 	## Captured target stdout/stderr lines.
-	Array of String is outputLines: Array([CleoDbgConstants:EMPTY_OUTPUT]);
+	Array of String is outputLines: Array([CleoDbgState:EMPTY_OUTPUT]);
 
 	## Resets session state for a new launch of [program] with [timeout].
 	##
@@ -56,9 +60,9 @@ Class is CleoDbgState{
 		finished: false;
 		statusText: 'Idle';
 		cmdResult: '';
-		frames: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
-		locals: Array([CleoDbgConstants:EMPTY_LOCALS]);
-		outputLines: Array([CleoDbgConstants:EMPTY_OUTPUT]);
+		frames: Array([CleoDbgState:EMPTY_BACKTRACE]);
+		locals: Array([CleoDbgState:EMPTY_LOCALS]);
+		outputLines: Array([CleoDbgState:EMPTY_OUTPUT]);
 	}
 
 	## Records a fatal session startup or initialization failure with [message].
@@ -78,8 +82,8 @@ Class is CleoDbgState{
 		statusText: "EXITED  reason={{reason}}  code={{exitCode}}";
 		stopped: false;
 		finished: true;
-		frames: Array([CleoDbgConstants:EMPTY_BACKTRACE]);
-		locals: Array([CleoDbgConstants:EMPTY_LOCALS]);
+		frames: Array([CleoDbgState:EMPTY_BACKTRACE]);
+		locals: Array([CleoDbgState:EMPTY_LOCALS]);
 	}
 
 	## Updates state when waiting for a stop event times out.

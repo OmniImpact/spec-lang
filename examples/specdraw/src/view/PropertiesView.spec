@@ -12,7 +12,6 @@ Class is PropertiesView{
 		['base', 'scrap', ColorSwatch],
 		['base', 'stitch', [Button, Checkbox, DropTarget, Label, NumberInput, Panel, ScrollView, SelectDropdown, TextInput]],
 		['base', 'wardrobe', [GradientStopBar, GradientStopTable]],
-		['specdraw', 'model', SwatchTarget],
 		['specdraw', 'util', SpecDrawStrings],
 		['specdraw', 'coordinator', 'interfaces', IPropertiesCoordinator]
 	];
@@ -69,7 +68,7 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:pageBackgroundColor(),
 												onDrop: coord:dropPageBackgroundColor,
-												armed: coord:isSwatchTargetArmed(target: SwatchTarget:PAGE_BG),
+												armed: coord:isPageBgTargetArmed(),
 												onArm: coord:armPageBgTarget,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set page background'
 											),
@@ -124,7 +123,7 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:shapeBorderColor(),
 												onDrop: coord:dropShapeBorderColor,
-												armed: coord:isSwatchTargetArmed(target: SwatchTarget:BORDER),
+												armed: coord:isBorderTargetArmed(),
 												onArm: coord:armBorderTarget,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set border color'
 											),
@@ -155,7 +154,7 @@ Class is PropertiesView{
 											buildColorDropTarget(
 												color: coord:shapeFillColor(),
 												onDrop: coord:dropShapeFillColor,
-												armed: coord:isSwatchTargetArmed(target: SwatchTarget:FILL1),
+												armed: coord:isFill1TargetArmed(),
 												onArm: coord:armFill1Target,
 												tooltip: 'Drop a palette swatch or click then pick a swatch to set fill color',
 												visible: coord:isSolidFillVisible()

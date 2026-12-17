@@ -7,10 +7,11 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'wardrobe', 'file', FilePinnedLocations],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
-		['specedit', 'coordinator', 'interfaces', [IFileSearchCoordinator, IFileStore, NoOpFileStore]]
+		['specedit', 'coordinator', 'interfaces', [
+			IFileSearchCoordinator, IFileStore, IPinnedLocations, NoOpFileStore, NoOpPinnedLocations
+		]]
 	];
 
 	BoolEmitter is open: (initial: false);
@@ -24,7 +25,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	StringListEmitter is resultLabels: (initial: []);
 
 	IFileStore is fileStore: NoOpFileStore();
-	FilePinnedLocations is pinned: ();
+	IPinnedLocations is pinned: NoOpPinnedLocations();
 	String is queryText: '';
 	String is filterText: '';
 	Array of String is locationPaths: Array();
@@ -49,7 +50,6 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		:activeFileProvider: activeFileProvider;
 		:treeRootProvider: treeRootProvider;
 		openResultHandler: onOpenResult;
-		pinned: FilePinnedLocations();
 	}
 
 	replace Function of BoolEmitter is getOpen(){ open }
@@ -109,16 +109,18 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 
 	## Refreshes pinned locations and chooses the best matching base directory.
 	Function is syncLocations(String is activeFilePath, String is treeRootDir){
-		pinned:load();
+		pinned: fileStore:loadPinnedLocations();
 		local [String] is names: [];
 		local Array of String is paths: Array();
 		local Int is bestIdx: -1;
 		local Int is bestLen: -1;
 		local Int is homeIdx: -1;
 
-		times pinned:paths:length() { (Int is i)
-			local String is nm: pinned:names:get(index: i);
-			local String is pp: pinned:paths:get(index: i);
+		local Array of String is pinnedPaths: pinned:paths();
+		local Array of String is pinnedNames: pinned:names();
+		times pinnedPaths:length() { (Int is i)
+			local String is nm: pinnedNames:get(index: i);
+			local String is pp: pinnedPaths:get(index: i);
 			names:push(item: nm);
 			paths:add(item: pp);
 			if { nm == 'Home' } then { homeIdx: i; }

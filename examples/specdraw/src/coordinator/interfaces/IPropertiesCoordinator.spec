@@ -159,6 +159,15 @@ Interface is IPropertiesCoordinator{
 	## Returns the armed-state emitter for swatch [target].
 	Function of BoolEmitter is isSwatchTargetArmed(SwatchTarget is target);
 
+	## Returns the armed-state emitter for the page background swatch target.
+	Function of BoolEmitter is isPageBgTargetArmed();
+
+	## Returns the armed-state emitter for the shape border swatch target.
+	Function of BoolEmitter is isBorderTargetArmed();
+
+	## Returns the armed-state emitter for the shape primary fill swatch target.
+	Function of BoolEmitter is isFill1TargetArmed();
+
 	## Arms or toggles swatch [target] for click-to-assign from the palette.
 	Function is armSwatchTarget(SwatchTarget is target);
 

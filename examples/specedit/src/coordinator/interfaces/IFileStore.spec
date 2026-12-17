@@ -41,6 +41,9 @@ Interface is IFileStore{
 
 	## Polls the active file watch for pending events up to [timeoutMs].
 	Function is pollWatch(Int is timeoutMs);
+
+	## Loads and returns the persisted [IPinnedLocations] list.
+	Function of IPinnedLocations is loadPinnedLocations();
 }
 
 ## No-op [IFileStore] implementation for headless/isolated unit testing.
@@ -84,4 +87,69 @@ Class of IFileStore is NoOpFileStore{
 	}
 
 	replace Function is pollWatch(Int is _timeoutMs){}
+
+	replace Function of IPinnedLocations is loadPinnedLocations(){
+		return NoOpPinnedLocations();
+	}
+}
+
+## Port contract abstracting pinned directory persistence.
+Interface is IPinnedLocations{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
+
+	merge [[String]] is using: [
+		['base', 'struct', Array]
+	];
+
+	## Returns display names of pinned locations.
+	Function of Array of String is names();
+
+	## Returns filesystem paths of pinned locations.
+	Function of Array of String is paths();
+
+	## Returns `true` when the entry at [index] is a built-in default location.
+	Function of Boolean is isDefaultAt(Int is index);
+
+	## Adds a pinned location with [name] and [path], returning `true` on success.
+	Function of Boolean is add(String is name, String is path);
+
+	## Removes the non-default location at [index], returning `true` on success.
+	Function of Boolean is removeAt(Int is index);
+
+	## Moves a location from [fromIdx] to [toIdx], returning `true` on success.
+	Function of Boolean is move(Int is fromIdx, Int is toIdx);
+
+	## Persists the current pinned locations list.
+	Function is save();
+}
+
+## No-op [IPinnedLocations] implementation for headless/isolated unit testing.
+Class of IPinnedLocations is NoOpPinnedLocations{
+	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
+
+	replace Function of Array of String is names(){
+		return Array();
+	}
+
+	replace Function of Array of String is paths(){
+		return Array();
+	}
+
+	replace Function of Boolean is isDefaultAt(Int is _index){
+		return false;
+	}
+
+	replace Function of Boolean is add(String is _name, String is _path){
+		return false;
+	}
+
+	replace Function of Boolean is removeAt(Int is _index){
+		return false;
+	}
+
+	replace Function of Boolean is move(Int is _fromIdx, Int is _toIdx){
+		return false;
+	}
+
+	replace Function is save(){}
 }

@@ -90,7 +90,7 @@ Class is SpecTerm{
 					}
 				)
 			});
-			tab:scroll:visible: i == sel;
+			tab:scroll:setVisible(next: i == sel);
 			tab:scroll:setParent(parent: termHost as Node);
 			tab:scroll:setScale(scale: termHost:activeScale);
 			tab:view:setFocused(next: focused && (i == sel));
@@ -102,7 +102,7 @@ Class is SpecTerm{
 			tabViews:add(item: nextViews:get(index: i));
 		}
 		termHost:children: hostNodes;
-		termHost:markLayoutDirty();
+		termHost:invalidate();
 		local Theme is curTheme: SpecTerm:makeTheme(isDark: coord:isDarkTheme(), uiScale: coord:activeUiScale());
 		termHost:applyTheme(theme: curTheme);
 	}
@@ -145,7 +145,9 @@ Class is SpecTerm{
 			emitter: coord:tabTitles(),
 			collector: coord:tabTitles():collect(onEmit: local Function([String] is _titles){
 				tabBar:tabs: coord:tabTitleArray();
+				tabBar:setSelectedIndex(idx: coord:activeTabIndex());
 				tabBar:markLayoutDirty();
+				tabBar:invalidate();
 			})
 		);
 		signals:track(
@@ -160,13 +162,14 @@ Class is SpecTerm{
 			emitter: coord:activeTab(),
 			collector: coord:activeTab():collect(onEmit: local Function(Int is sel){
 				tabBar:setSelectedIndex(idx: sel);
-				tabBar:markLayoutDirty();
+				tabBar:invalidate();
 				local Boolean is focused: coord:terminalFocused():current();
 				times tabViews:length() { (Int is i)
 					local TermTab is t: tabViews:get(index: i);
-					t:scroll:visible: i == sel;
+					t:scroll:setVisible(next: i == sel);
 					t:view:setFocused(next: focused && (i == sel));
 				}
+				termHost:invalidate();
 				if { sel >= 0 && sel < tabViews:length() } then {
 					tabViews:get(index: sel):syncViewportAndScrollBottom();
 				}
@@ -251,10 +254,9 @@ Class is SpecTerm{
 				rootCol: Column(
 					gapPt: 0.0,
 					crossAlign: Align:STRETCH,
-					flexFlags: Array([false, false, false, true, false, false]),
+					flexFlags: Array([false, false, true, false, false]),
 					children: Array([
 						menuHolder:menuBar as Node,
-						tabBar as Node,
 						renamePopover:popover as Node,
 						termHost as Node,
 						statusBar:bar as Node,

@@ -10,7 +10,7 @@ Class of ILayersCoordinator is LayersCoordinator{
 		['base', 'signal', IntEmitter],
 		['specdraw', 'model', [DrawDoc, DrawLayer, DrawShape, LayerTreeItem, ShapeKind]],
 		['specdraw', 'util', SpecDrawIcons],
-		['specdraw', 'coordinator', 'interfaces', [IDocHost, ILayersCoordinator]]
+		['specdraw', 'coordinator', 'interfaces', [IDocHost, ILayersCoordinator, NoOpDocHost]]
 	];
 
 	held String is NODE_SHAPE_PREFIX: 'shape:';
@@ -24,6 +24,12 @@ Class of ILayersCoordinator is LayersCoordinator{
 	replace Function is init(IDocHost is host, Function() is onDeleteSelected: local Function(){}){
 		:host: host;
 		:onDeleteSelected: onDeleteSelected;
+	}
+
+	## Clears host and callback references on teardown to break retain cycles.
+	Function is clearCallbacks(){
+		host: NoOpDocHost() as IDocHost;
+		onDeleteSelected: local Function(){};
 	}
 
 	replace Function of IntEmitter is layersRevision(){ return layersRevEm; }

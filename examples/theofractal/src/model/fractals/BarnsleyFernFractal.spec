@@ -5,10 +5,9 @@ Class of Fractal is BarnsleyFernFractal{
 	replace [String] is namespace: ['theofractal', 'model', 'fractals'];
 
 	merge [[String]] is using: [
-		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, SampleGrid]],
-		['theofractal', 'util', as GridRasterizer()],
+		['theofractal', 'model', [Fractal, FractalKind, FractalViewport, SampleGrid, as GridRasterizer()]],
 		['base', 'math', [as Math(), Vector]],
-		['base', 'sys', [as Mem(), Parallel, Process]]
+		['base', 'sys', as Mem()]
 	];
 
 	replace Function of FractalKind is kind(){ FractalKind:BARNSLEY_FERN }
@@ -264,41 +263,19 @@ Class of Fractal is BarnsleyFernFractal{
 		set(dst: chunkBufs, byteVal: 0, bytes: chunks * chunkBytes);
 		local Int is perChunk: totalSamples / chunks;
 
-		local Int is nThreads: Process():threadCount();
-		if { nThreads > chunks } then { nThreads: chunks; }
-		if { nThreads < 1 } then { nThreads: 1; }
-		lastThreadCount: nThreads;
-
-		if { nThreads == 1 } then {
-			local Int is c0: 0;
-			while { c0 < chunks } {
+		local Int is threadsUsed: rowRunner(chunks, totalSamples, local Function(Int is tid, Int is stride){
+			local Int is c1: tid;
+			while { c1 < chunks } {
 				sampleChaosChunk(
 					branchPtr: branchPtr, cumPtr: cumPtr, branchCount: branchCount, totalW: totalW,
-					countPtr: chunkBufs + c0 * chunkBytes,
+					countPtr: chunkBufs + c1 * chunkBytes,
 					w: w, h: h, xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax, scaleX: scaleX, scaleY: scaleY,
-					samples: perChunk, initSeed1: 1337 + c0 * 97, initSeed2: 7919 + c0 * 131
+					samples: perChunk, initSeed1: 1337 + c1 * 97, initSeed2: 7919 + c1 * 131
 				);
-				c0: c0 + 1;
+				c1: c1 + stride;
 			}
-		} else {
-			Parallel():runScoped(
-				threads: nThreads,
-				iterations: chunks,
-				worker: local Function of Int(Int is tid, Int is cnt){
-					local Int is c1: tid;
-					while { c1 < chunks } {
-						sampleChaosChunk(
-							branchPtr: branchPtr, cumPtr: cumPtr, branchCount: branchCount, totalW: totalW,
-							countPtr: chunkBufs + c1 * chunkBytes,
-							w: w, h: h, xMin: xMin, xMax: xMax, yMin: yMin, yMax: yMax, scaleX: scaleX, scaleY: scaleY,
-							samples: perChunk, initSeed1: 1337 + c1 * 97, initSeed2: 7919 + c1 * 131
-						);
-						c1: c1 + nThreads;
-					}
-					return 0;
-				}
-			);
-		}
+		});
+		lastThreadCount: threadsUsed;
 
 		local Int is pi: 0;
 		while { pi < totalPixels } {

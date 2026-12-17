@@ -11,7 +11,7 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 		['base', 'fabric', [Color, GradientStop]],
 		['specdraw', 'model', [ColorPalette, DocUnit, DrawDoc, DrawShape, DrawTextAlign, FillKind, ShapeKind, SwatchTarget]],
 		['specdraw', 'util', SpecDrawConsts],
-		['specdraw', 'coordinator', 'interfaces', [IDocHost, IPropertiesCoordinator]]
+		['specdraw', 'coordinator', 'interfaces', [IDocHost, IPropertiesCoordinator, NoOpDocHost]]
 	];
 
 	local IDocHost is host;
@@ -63,6 +63,11 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 	## Initializes [PropertiesCoordinator] backed by [host].
 	replace Function is init(IDocHost is host){
 		:host: host;
+	}
+
+	## Clears the host reference on teardown to break retain cycles.
+	Function is clearHost(){
+		host: NoOpDocHost() as IDocHost;
 	}
 
 	local Function is withActiveDoc(Function(DrawDoc) is action){
@@ -213,6 +218,10 @@ Class of IPropertiesCoordinator is PropertiesCoordinator{
 			else: { armNoneEm }
 		];
 	}
+
+	replace Function of BoolEmitter is isPageBgTargetArmed(){ return armPageBgEm; }
+	replace Function of BoolEmitter is isBorderTargetArmed(){ return armBorderColEm; }
+	replace Function of BoolEmitter is isFill1TargetArmed(){ return armFillColEm; }
 
 	local Function is toggleSwatchTarget(SwatchTarget is target){
 		if { armedSwatchTarget == target } then {

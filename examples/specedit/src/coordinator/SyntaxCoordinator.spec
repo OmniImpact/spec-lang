@@ -30,6 +30,11 @@ Class of BaseCoordinator, ISyntaxCoordinator is SyntaxCoordinator{
 		:host: host;
 	}
 
+	## Detaches the bound [IEditorHost] port.
+	Function is unbindHost(){
+		host: NoOpEditorHost();
+	}
+
 	replace Function of StringListEmitter is getOptions(){ options }
 	replace Function of IntEmitter is getSelectedIndex(){ selectedIndex }
 	replace Function of BoolEmitter is getVisible(){ visible }

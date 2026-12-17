@@ -44,6 +44,8 @@ Interface is IEditorCoordinator{
 	Function of Float is initialBaseTextPt();
 	Function of Float is initialZoomFactor();
 	Function is bindHost(IEditorHost is host);
+	Function is unbindHost();
+	Function is destroy();
 	Function of Boolean is onKeyInput(Int is key, Boolean is pressed, Boolean is ctrl, Boolean is shift, Boolean is isEscape);
 	Function is onInputHandled();
 	Function is onAppBeforeRender(Int is w, Int is h, Float is scale);

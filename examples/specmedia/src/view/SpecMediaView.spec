@@ -10,8 +10,8 @@ Class of SuitView is SpecMediaView{
 		['base', 'signal', SignalBag],
 		['base', 'suit', [ISuitDialog, SuitApp]],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
-		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView, TabBar]],
-		['base', 'scrap', [MenuEntry, MenuEntryKind]],
+		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView]],
+		['base', 'scrap', [MenuEntry, MenuEntryKind, TabContainer]],
 		['base', 'wardrobe', TreeView],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator]],
@@ -22,7 +22,6 @@ Class of SuitView is SpecMediaView{
 	ISpecMediaCoordinator is coord;
 	local SuitApp is attachedApp: ();
 	local SignalBag is bag: ();
-	local TabBar is tabBar: ();
 
 	## Initializes [SpecMediaView] with [coord].
 	replace Function is init(ISpecMediaCoordinator is coord){
@@ -109,20 +108,6 @@ Class of SuitView is SpecMediaView{
 		);
 		attachedApp:setMenuBar(menuBar: topBar);
 
-		tabBar: TabBar(
-			tabs: coord:tabTitles(),
-			selectedIndex: coord:activeTabIndex(),
-			onSelect: coord:selectTab
-		);
-
-		bag:track(slot: 'tabsRev', emitter: coord:tabsRevision(), collector: coord:tabsRevision():collect(
-			onEmit: local Function(Int is _rev){
-				tabBar:tabs: coord:tabTitles();
-				tabBar:markLayoutDirty();
-				tabBar:invalidate();
-			}
-		));
-
 		local IMediaPlayer is player: coord:activePlayer();
 		local Node is codecsPage: Padding(
 			all: 0.0,
@@ -156,20 +141,34 @@ Class of SuitView is SpecMediaView{
 			])
 		);
 
+		local TabContainer is rootTabs: (
+			titles: coord:tabTitles(),
+			pages: Array([ZStack(children: Array([codecsPage, imagePage, videoPage, audioPage])) as Node]),
+			selectedIndex: coord:activeTabIndex():current(),
+			closable: false,
+			onTabChange: coord:selectTab
+		);
+
+		bag:track(slot: 'tabsRev', emitter: coord:tabsRevision(), collector: coord:tabsRevision():collect(
+			onEmit: local Function(Int is _rev){
+				rootTabs:setTabs(titles: coord:tabTitles(), selectedIndex: coord:activeTabIndex():current());
+				rootTabs:invalidate();
+			}
+		));
+		bag:track(slot: 'activeTab', emitter: coord:activeTabIndex(), collector: coord:activeTabIndex():collect(
+			onEmit: local Function(Int is idx){
+				rootTabs:setSelectedIndex(idx: idx);
+				rootTabs:invalidate();
+			}
+		));
+
 		return Column(
 			flexFlags: Array([false, true]),
 			children: Array([
 				topBar as Node,
 				Panel(
 					paddingPt: 6.0,
-					child: Column(
-						gapPt: 4.0,
-						flexFlags: Array([false, true]),
-						children: Array([
-							tabBar as Node,
-							ZStack(children: Array([codecsPage, imagePage, videoPage, audioPage])) as Node
-						])
-					)
+					child: rootTabs as Node
 				) as Node
 			])
 		);

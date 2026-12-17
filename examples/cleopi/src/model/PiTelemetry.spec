@@ -6,9 +6,10 @@ Class is PiTelemetry{
 	replace [String] is namespace: ['cleopi', 'model'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
-		['cleopi', 'util', CleoPiConstants]
+		['base', 'struct', Array]
 	];
+
+	held Int is IDLE_COORD: 500;
 
 	local |Int| is totalSamples: 0;
 	local |Int| is totalHits: 0;
@@ -26,8 +27,8 @@ Class is PiTelemetry{
 		workerYs: Array();
 		workerActives: Array();
 		times threads { (Int is _wi)
-			local |Int| is xBox: CleoPiConstants:IDLE_COORD;
-			local |Int| is yBox: CleoPiConstants:IDLE_COORD;
+			local |Int| is xBox: PiTelemetry:IDLE_COORD;
+			local |Int| is yBox: PiTelemetry:IDLE_COORD;
 			local |Int| is activeBox: 0;
 			workerXs:add(item: xBox);
 			workerYs:add(item: yBox);
@@ -84,7 +85,7 @@ Class is PiTelemetry{
 		if { threadIndex >= 0 && threadIndex < workerXs:length() } then {
 			return workerXs:get(index: threadIndex):get();
 		}
-		return CleoPiConstants:IDLE_COORD;
+		return PiTelemetry:IDLE_COORD;
 	}
 
 	## Returns the last recorded normalized Y coordinate for [threadIndex].
@@ -95,7 +96,7 @@ Class is PiTelemetry{
 		if { threadIndex >= 0 && threadIndex < workerYs:length() } then {
 			return workerYs:get(index: threadIndex):get();
 		}
-		return CleoPiConstants:IDLE_COORD;
+		return PiTelemetry:IDLE_COORD;
 	}
 
 	## Returns `true` when [threadIndex] is currently marked active.
