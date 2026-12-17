@@ -63,6 +63,9 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local IntEmitter is wizTmplIdxEm: (initial: 1);
 	local TextEmitter is wizTmplDescEm: (initial: '');
 	local TextEmitter is wizSummaryEm: (initial: '');
+	local StringListEmitter is editorTabTitlesEm: ();
+	local IntEmitter is activeEditorTabEm: (initial: 0);
+	local String is toolbarLayoutJson: '';
 
 	## Initializes [IdeCoordinator] with [recentStore], [inspector], [scaffolder], and [host].
 	replace Function is init(
@@ -322,6 +325,13 @@ Class of IIdeCoordinator is IdeCoordinator{
 		}
 		return rows;
 	}
+
+	replace Function of StringListEmitter is editorTabTitles(){ return editorTabTitlesEm; }
+	replace Function of IntEmitter is activeEditorTabIndex(){ return activeEditorTabEm; }
+	replace Function is selectEditorTab(Int is idx){ activeEditorTabEm:emit(value: idx); }
+	replace Function is closeEditorTab(Int is _idx){ host:requestUiRedraw(); }
+	replace Function of String is toolbarLayout(){ return toolbarLayoutJson; }
+	replace Function is saveToolbarLayout(String is json){ toolbarLayoutJson: json; }
 
 	replace Function is wizardBack(){
 		if { wizardCfg:goBack() } then {

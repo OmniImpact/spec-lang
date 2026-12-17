@@ -194,6 +194,24 @@ Interface is IIdeCoordinator{
 	## Returns display rows for Wizard Step 4 template selection.
 	Function of Array of Array of String is wizardTemplateRows();
 
+	## Open editor tab titles in the workspace central Tab Area.
+	Function of StringListEmitter is editorTabTitles();
+
+	## Active editor tab index in the workspace central Tab Area.
+	Function of IntEmitter is activeEditorTabIndex();
+
+	## Selects the editor tab at [idx].
+	Function is selectEditorTab(Int is idx);
+
+	## Closes the editor tab at [idx].
+	Function is closeEditorTab(Int is idx);
+
+	## Returns the saved dockable toolbar layout JSON string.
+	Function of String is toolbarLayout();
+
+	## Persists the dockable toolbar layout [json].
+	Function is saveToolbarLayout(String is json);
+
 	## Moves back in the wizard (or returns to Welcome from Step 1).
 	Function is wizardBack();
 
