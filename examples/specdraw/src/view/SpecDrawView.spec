@@ -121,6 +121,7 @@ Class of SuitView is SpecDrawView{
 				)
 			]),
 			rightWidgets: Array([
+				Label(text: coord:activeDocTitle(), bold: true),
 				Label(text: coord:docSummaryText(), muted: true)
 			])
 		);

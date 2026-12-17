@@ -390,9 +390,11 @@ Class is CanvasInteractionCoordinator{
 		local DrawShape is sel: doc:findShapeById(shapeId: host:primarySelectedShapeId());
 		if { tryStartGradientOrManipulateDrag(sel: sel, docX: docX, docY: docY) } then { return; }
 
+		local Int is selCount: host:selectedShapeIds():length();
+		local Boolean is skipBoxHandles: activeToolVal == DrawTool:MANIPULATE && selCount == 1 && sel:id > 0 && (sel:kind == ShapeKind:POLYGON || sel:kind == ShapeKind:CURVE);
 		local Function of Array of Int() is sbFn: getSelectedBounds;
 		local Array of Int is sb: sbFn();
-		if { sb:length() == 4 } then {
+		if { sb:length() == 4 && !skipBoxHandles } then {
 			local Int is bx: sb:get(index: 0);
 			local Int is by: sb:get(index: 1);
 			local Int is bw: sb:get(index: 2);
@@ -928,8 +930,10 @@ Class is CanvasInteractionCoordinator{
 	}
 
 	local Function of Boolean is hitTestManipulateHandle(DrawShape is shape, Int is px, Int is py){
+		local Int is hitR: handleHitRadius();
+		local Int is anchorTol: hitR + 2;
 		if { shape:kind == ShapeKind:RECTANGLE } then {
-			if { nearPt(ax: px, ay: py, bx: shape:x + shape:cornerRadius, by: shape:y + shape:cornerRadius, tol: 8) } then {
+			if { nearPt(ax: px, ay: py, bx: shape:x + shape:cornerRadius, by: shape:y + shape:cornerRadius, tol: anchorTol) } then {
 				editNodeIdx: -1;
 				editHandlePart: HandlePart:CORNER_RADIUS;
 				return true;
@@ -942,17 +946,17 @@ Class is CanvasInteractionCoordinator{
 				if { !hit } then {
 					local ShapeNode is nd: shape:nodes:get(index: i);
 					if { shape:kind == ShapeKind:CURVE && nd:hasHandles() } then {
-						if { nearPt(ax: px, ay: py, bx: (nd:cx1 + 0.5) as Int, by: (nd:cy1 + 0.5) as Int, tol: 7) } then {
+						if { nearPt(ax: px, ay: py, bx: (nd:cx1 + 0.5) as Int, by: (nd:cy1 + 0.5) as Int, tol: hitR) } then {
 							editNodeIdx: i;
 							editHandlePart: HandlePart:CTRL_IN;
 							hit: true;
-						} else if { nearPt(ax: px, ay: py, bx: (nd:cx2 + 0.5) as Int, by: (nd:cy2 + 0.5) as Int, tol: 7) } then {
+						} else if { nearPt(ax: px, ay: py, bx: (nd:cx2 + 0.5) as Int, by: (nd:cy2 + 0.5) as Int, tol: hitR) } then {
 							editNodeIdx: i;
 							editHandlePart: HandlePart:CTRL_OUT;
 							hit: true;
 						}
 					}
-					if { !hit && nearPt(ax: px, ay: py, bx: (nd:x + 0.5) as Int, by: (nd:y + 0.5) as Int, tol: 8) } then {
+					if { !hit && nearPt(ax: px, ay: py, bx: (nd:x + 0.5) as Int, by: (nd:y + 0.5) as Int, tol: anchorTol) } then {
 						editNodeIdx: i;
 						editHandlePart: HandlePart:ANCHOR;
 						hit: true;
