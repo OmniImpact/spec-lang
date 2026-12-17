@@ -190,7 +190,7 @@ Class is CanvasOverlayPrimitives{
 		local Int is r: if({ radius >= 3 }, { radius }, { 3 });
 
 		if { kind == OverlayHandleKind:CIRCLE } then {
-			local Int is outerR: r + bevel - 1;
+			local Int is outerR: r + bevel;
 			local Int is outerSz: outerR * 2 + 1;
 			ctx:fillRoundRect(x: hx - outerR, y: hy - outerR, w: outerSz, h: outerSz, radius: outerR, color: surfCol);
 			ctx:strokeRoundRectSplit(
@@ -212,7 +212,7 @@ Class is CanvasOverlayPrimitives{
 		}
 		if { kind == OverlayHandleKind:SPIKE } then {
 			local Float is outer: (r + bevel) as Float;
-			local Int is coreI: if({ r - 1 >= 1 }, { r - 1 }, { 1 });
+			local Int is coreI: if({ r >= 2 }, { r }, { 2 });
 			local Float is core: coreI as Float;
 			local Float is fx: hx as Float;
 			local Float is fy: hy as Float;
@@ -254,7 +254,7 @@ Class is CanvasOverlayPrimitives{
 		Array of Float is coreXs, Array of Float is coreYs,
 		Int is bevel
 	){
-		local Float is shift: if({ bevel >= 2 }, { 1.5 }, { 1.0 });
+		local Float is shift: (bevel as Float) * 0.5;
 		ctx:fillPolygonStyledF(xs: xs, ys: ys, fill: SolidFill(colorA: Color:fromArgb(argb: darkCol)), offX: shift, offY: shift);
 		ctx:fillPolygonStyledF(xs: xs, ys: ys, fill: SolidFill(colorA: Color:fromArgb(argb: lightCol)), offX: -shift, offY: -shift);
 		ctx:fillPolygonStyledF(xs: coreXs, ys: coreYs, fill: SolidFill(colorA: Color:fromArgb(argb: surfCol)));
@@ -264,47 +264,32 @@ Class is CanvasOverlayPrimitives{
 		DrawContext is ctx, Int is hx, Int is hy, OverlayHandleKind is kind, Int is r, Int is bevel,
 		Int is lightCol, Int is darkCol, Int is surfCol
 	){
-		local Float is fx: hx as Float;
-		local Float is fy: hy as Float;
-		local Float is arm: (r + bevel) as Float;
-		local Float is thk: ((bevel + 1) as Float) * 1.4;
-		local Float is coreThk: if({ thk * 0.45 >= 1.5 }, { thk * 0.45 }, { 1.5 });
-		local Int is sx: 1;
-		local Int is sy: 1;
-		if { kind == OverlayHandleKind:CORNER_TR || kind == OverlayHandleKind:CORNER_BR } then { sx: -1; }
-		if { kind == OverlayHandleKind:CORNER_BL || kind == OverlayHandleKind:CORNER_BR } then { sy: -1; }
-		if { kind == OverlayHandleKind:CORNER_T || kind == OverlayHandleKind:CORNER_B } then {
-			local Float is dirY: if({ kind == OverlayHandleKind:CORNER_T }, { 1.0 }, { -1.0 });
-			local Float is halfW: arm;
-			local Array of Float is xs: Array([fx - halfW, fx + halfW, fx + halfW, fx - halfW]);
-			local Array of Float is ys: Array([fy - dirY * thk * 0.5, fy - dirY * thk * 0.5, fy + dirY * thk * 0.5, fy + dirY * thk * 0.5]);
-			local Array of Float is cxs: Array([fx - halfW + 1.5, fx + halfW - 1.5, fx + halfW - 1.5, fx - halfW + 1.5]);
-			local Array of Float is cys: Array([fy - dirY * coreThk * 0.5, fy - dirY * coreThk * 0.5, fy + dirY * coreThk * 0.5, fy + dirY * coreThk * 0.5]);
-			CanvasOverlayPrimitives:fillEmbossedPoly(
-				ctx: ctx, xs: xs, ys: ys, lightCol: lightCol, darkCol: darkCol, surfCol: surfCol,
-				coreXs: cxs, coreYs: cys, bevel: bevel
-			);
-			return;
-		}
-		if { kind == OverlayHandleKind:CORNER_L || kind == OverlayHandleKind:CORNER_R } then {
-			local Float is dirX: if({ kind == OverlayHandleKind:CORNER_L }, { 1.0 }, { -1.0 });
-			local Float is halfH: arm;
-			local Array of Float is xs: Array([fx - dirX * thk * 0.5, fx + dirX * thk * 0.5, fx + dirX * thk * 0.5, fx - dirX * thk * 0.5]);
-			local Array of Float is ys: Array([fy - halfH, fy - halfH, fy + halfH, fy + halfH]);
-			local Array of Float is cxs: Array([fx - dirX * coreThk * 0.5, fx + dirX * coreThk * 0.5, fx + dirX * coreThk * 0.5, fx - dirX * coreThk * 0.5]);
-			local Array of Float is cys: Array([fy - halfH + 1.5, fy - halfH + 1.5, fy + halfH - 1.5, fy + halfH - 1.5]);
-			CanvasOverlayPrimitives:fillEmbossedPoly(
-				ctx: ctx, xs: xs, ys: ys, lightCol: lightCol, darkCol: darkCol, surfCol: surfCol,
-				coreXs: cxs, coreYs: cys, bevel: bevel
-			);
-			return;
-		}
 		local Int is outerR: r + bevel - 1;
 		local Int is sqSz: outerR * 2 + 1;
 		local Int is ext: outerR;
 		local Int is legLen: sqSz + ext;
 		local Int is cornerR: if({ bevel >= 3 }, { 2 }, { 1 });
 		local Int is innerR: if({ cornerR > 1 }, { cornerR - 1 }, { 0 });
+		if { kind == OverlayHandleKind:CORNER_T || kind == OverlayHandleKind:CORNER_B } then {
+			local Int is bx0: hx - legLen / 2;
+			local Int is by0: hy - outerR;
+			ctx:fillRoundRect(x: bx0, y: by0, w: legLen, h: sqSz, radius: cornerR, color: darkCol);
+			ctx:fillRoundRect(x: bx0, y: by0, w: legLen - bevel, h: sqSz - bevel, radius: cornerR, color: lightCol);
+			ctx:fillRoundRect(x: bx0 + bevel, y: by0 + bevel, w: legLen - bevel * 2, h: sqSz - bevel * 2, radius: innerR, color: surfCol);
+			return;
+		}
+		if { kind == OverlayHandleKind:CORNER_L || kind == OverlayHandleKind:CORNER_R } then {
+			local Int is bx0: hx - outerR;
+			local Int is by0: hy - legLen / 2;
+			ctx:fillRoundRect(x: bx0, y: by0, w: sqSz, h: legLen, radius: cornerR, color: darkCol);
+			ctx:fillRoundRect(x: bx0, y: by0, w: sqSz - bevel, h: legLen - bevel, radius: cornerR, color: lightCol);
+			ctx:fillRoundRect(x: bx0 + bevel, y: by0 + bevel, w: sqSz - bevel * 2, h: legLen - bevel * 2, radius: innerR, color: surfCol);
+			return;
+		}
+		local Int is sx: 1;
+		local Int is sy: 1;
+		if { kind == OverlayHandleKind:CORNER_TR || kind == OverlayHandleKind:CORNER_BR } then { sx: -1; }
+		if { kind == OverlayHandleKind:CORNER_BL || kind == OverlayHandleKind:CORNER_BR } then { sy: -1; }
 		local Int is hx0: if({ sx > 0 }, { hx - outerR }, { hx - outerR - ext });
 		local Int is hy0: hy - outerR;
 		local Int is vx0: hx - outerR;
@@ -348,10 +333,11 @@ Class is CanvasOverlayPrimitives{
 			ys:add(item: (hy as Float) + Math:sin(value: a) * rad);
 			i: i + 1;
 		}
-		local Float is outerW: (bevel + 2) as Float;
-		local Float is coreW: if({ outerW * 0.4 >= 1.5 }, { outerW * 0.4 }, { 1.5 });
-		ctx:drawPolylineF(xs: xs, ys: ys, color: darkCol, thickness: outerW, closed: false, offX: 1.0, offY: 1.0);
-		ctx:drawPolylineF(xs: xs, ys: ys, color: lightCol, thickness: outerW, closed: false, offX: -1.0, offY: -1.0);
+		local Float is outerW: (r + bevel * 2) as Float;
+		local Float is coreW: if({ outerW - (bevel as Float) * 2.0 >= 1.5 }, { outerW - (bevel as Float) * 2.0 }, { 1.5 });
+		local Float is off: (bevel as Float) * 0.5;
+		ctx:drawPolylineF(xs: xs, ys: ys, color: darkCol, thickness: outerW, closed: false, offX: off, offY: off);
+		ctx:drawPolylineF(xs: xs, ys: ys, color: lightCol, thickness: outerW, closed: false, offX: -off, offY: -off);
 		ctx:drawPolylineF(xs: xs, ys: ys, color: surfCol, thickness: coreW, closed: false);
 	}
 
@@ -369,8 +355,8 @@ Class is CanvasOverlayPrimitives{
 		else if { kind == OverlayHandleKind:TRIANGLE_L } then { angleDeg: 180.0; }
 
 		local Float is rad: angleDeg * 0.0174532925;
-		local Float is outer: (r + bevel + 1) as Float;
-		local Int is coreI: if({ r - 1 >= 1 }, { r - 1 }, { 1 });
+		local Float is outer: (r + bevel) as Float;
+		local Int is coreI: if({ r >= 2 }, { r }, { 2 });
 		local Float is core: coreI as Float;
 		local Float is a1: rad + 2.35619449;
 		local Float is a2: rad - 2.35619449;
