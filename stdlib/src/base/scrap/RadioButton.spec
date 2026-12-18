@@ -5,6 +5,7 @@ Class of Node is RadioButton{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
+		['base', 'struct', Array],
 		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
 		['base', 'suit', [EffectConfig, Material, MaterialEdge, MaterialLayer]],
@@ -61,6 +62,31 @@ Class of Node is RadioButton{
 		return if({ px < 12 }, { 12 }, { px });
 	}
 
+	local Function of Array of String is wrapLabelLines(String is src, Int is maxPx, Int is ph){
+		local Array of String is lines: Array();
+		if { src == '' } then { return lines; }
+		if { maxPx <= 0 || DrawContext:measureWidth(text: src, pixelHeight: ph) <= maxPx } then {
+			lines:add(item: src);
+			return lines;
+		}
+		local Array of String is words: src:split(delimiter: ' ');
+		local String is cur: '';
+		local Int is wi: 0;
+		while { wi < words:length() } {
+			local String is w: words:get(index: wi);
+			local String is cand: if({ cur == '' }, { w }, { "{{cur}} {{w}}" });
+			if { cur != '' && DrawContext:measureWidth(text: cand, pixelHeight: ph) > maxPx } then {
+				lines:add(item: cur);
+				cur: w;
+			} else {
+				cur: cand;
+			}
+			wi: wi + 1;
+		}
+		if { cur != '' } then { lines:add(item: cur); }
+		return lines;
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -68,8 +94,21 @@ Class of Node is RadioButton{
 		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Int is padSmall: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
-		local Int is textW: if({ label != '' }, { padX + DrawContext:measureWidth(text: label, pixelHeight: ph) }, { 0 });
-		local Int is textH: if({ label != '' }, { DrawContext:measureHeight(pixelHeight: ph) }, { 0 });
+		local Int is textW: 0;
+		local Int is textH: 0;
+		if { label != '' } then {
+			local Int is availTextW: if({ c:isBoundedW() }, { c:maxW - dia - padX - padSmall }, { 0 });
+			local Array of String is lines: wrapLabelLines(src: label, maxPx: availTextW, ph: ph);
+			local Int is maxLw: 0;
+			local Int is i: 0;
+			while { i < lines:length() } {
+				local Int is lw: DrawContext:measureWidth(text: lines:get(index: i), pixelHeight: ph);
+				if { lw > maxLw } then { maxLw: lw; }
+				i: i + 1;
+			}
+			textW: padX + maxLw;
+			textH: lines:length() * DrawContext:measureHeight(pixelHeight: ph);
+		}
 		local Int is h: if({ textH > dia }, { textH }, { dia }) + (padSmall * 2);
 		local Int is w: dia + textW + padSmall;
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
@@ -81,7 +120,20 @@ Class of Node is RadioButton{
 		local Float is sf: activeScale:factor * uiSf;
 		local Int is dia: circleSizePx();
 		local Int is bx: bounds:x;
-		local Int is by: bounds:y + ((bounds:height - dia) / 2);
+		local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is th: DrawContext:measureHeight(pixelHeight: ph);
+		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		local Int is padSmall: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is availTextW: bounds:width - dia - padX - padSmall;
+		local Array of String is lines: wrapLabelLines(src: label, maxPx: availTextW, ph: ph);
+		local Int is lineCount: lines:length();
+		local Int is textBlockH: lineCount * th;
+		local Int is textStartY: bounds:y + ((bounds:height - textBlockH) / 2);
+		local Int is by: if({ lineCount > 1 }, {
+			textStartY + ((th - dia) / 2)
+		}, {
+			bounds:y + ((bounds:height - dia) / 2)
+		});
 
 		local EffectConfig is fx: if({ enabled }, {
 			blendInteractiveEffect(effects: activeTheme:effects, active: selected)
@@ -141,22 +193,23 @@ Class of Node is RadioButton{
 			}
 		}
 
-		if { label != '' } then {
-			local Int is ph: px(pt: activeTheme:sizes:baseTextPt * uiSf);
-			local Int is th: DrawContext:measureHeight(pixelHeight: ph);
-			local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
+		if { lineCount > 0 } then {
 			local Int is fg: if({ enabled }, {
 				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
 				activeTheme:foreground:edge:color:toArgb()
 			});
-			ctx:drawText(
-				x: bx + dia + padX,
-				y: bounds:y + ((bounds:height - th) / 2),
-				text: label,
-				color: fg,
-				pixelHeight: ph
-			);
+			local Int is li: 0;
+			while { li < lineCount } {
+				ctx:drawText(
+					x: bx + dia + padX,
+					y: textStartY + (li * th),
+					text: lines:get(index: li),
+					color: fg,
+					pixelHeight: ph
+				);
+				li: li + 1;
+			}
 		}
 	}
 

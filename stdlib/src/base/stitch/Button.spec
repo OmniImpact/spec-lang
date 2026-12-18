@@ -28,7 +28,14 @@ Class of Button is Button{
 	){
 		(
 			StitchBind:text(prop: label, onUpdate: local Function(String is v){ :label: v; invalidate(); }),
-			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){
+				:enabled: v;
+				if { !v } then {
+					hovered: false;
+					pressed: false;
+				}
+				invalidate();
+			}),
 			StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
 			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
 			StitchBind:bool(prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),

@@ -240,10 +240,12 @@ Class of Node is Button{
 		}
 	}
 
-	## Paints this node onto [ctx].
-	replace Function is onPaint(DrawContext is ctx){
+	local Function of EffectConfig is resolveEffect(){
+		if { !enabled } then {
+			return EffectConfig(brightness: -0.08, saturationShift: -0.5);
+		}
 		local EffectConfig is fx: blendInteractiveEffect(effects: activeTheme:effects, active: selected);
-		if { enabled && focused && !hovered && !pressed } then {
+		if { focused && !hovered && !pressed } then {
 			fx: EffectConfig(
 				brightness: fx:brightness + activeTheme:effects:focus:brightness,
 				saturationShift: fx:saturationShift + activeTheme:effects:focus:saturationShift,
@@ -251,6 +253,12 @@ Class of Node is Button{
 				glowBoostPt: fx:glowBoostPt + activeTheme:effects:focus:glowBoostPt
 			);
 		}
+		return fx;
+	}
+
+	## Paints this node onto [ctx].
+	replace Function is onPaint(DrawContext is ctx){
+		local EffectConfig is fx: resolveEffect();
 		local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 		if { drawTop && drawRight && drawBottom && drawLeft && !flatCorners } then {
 			activeTheme:button:render(
@@ -291,7 +299,7 @@ Class of Node is Button{
 			local Int is col: if({ enabled }, {
 				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
-				activeTheme:foreground:edge:color:toArgb()
+				activeTheme:foreground:background:fill:baseColorA():withAlpha(a: 0.45):toArgb()
 			});
 			local Int is clipW: if({ closable }, { textAreaW - padX }, { bounds:width });
 			if { clipW > 0 } then {
@@ -308,7 +316,7 @@ Class of Node is Button{
 			local Int is triCol: if({ enabled }, {
 				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
-				activeTheme:foreground:edge:color:toArgb()
+				activeTheme:foreground:background:fill:baseColorA():withAlpha(a: 0.45):toArgb()
 			});
 			local Int is tx: bounds:x + gripOff + ((triAreaW - triSz) / 2);
 			local Int is ty: bounds:y + ((bounds:height - triSz) / 2);
@@ -333,7 +341,7 @@ Class of Node is Button{
 			local Int is iconCol: if({ enabled }, {
 				activeTheme:foreground:background:fill:baseColorA():toArgb()
 			}, {
-				activeTheme:foreground:edge:color:toArgb()
+				activeTheme:foreground:background:fill:baseColorA():withAlpha(a: 0.45):toArgb()
 			});
 			SvgRenderer:shared:draw(
 				ctx: ctx,

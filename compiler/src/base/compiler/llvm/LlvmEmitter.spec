@@ -488,9 +488,9 @@ Class is LlvmEmitter{
 
 	## Emits [mod] split across [shards] independent LLVM IR translation units
 	## for parallel clang -c compilation.
-	Function of [String] is emitShardsScoped(IrModule is mod, ThreadScope is scope, Int is shards: 1){
+	Function of [String] is emitShardsScoped(IrModule is mod, ThreadScope is scope, Int is shards: 1, Boolean is allowSingleModule: true){
 		local Int is nFn: mod:functions:length();
-		if { shards <= 1 || nFn <= 1 } then { return [emitModule(mod: mod)]; }
+		if { allowSingleModule && (shards <= 1 || nFn <= 1) && skipEmitFnNames:length() == 0 } then { return [emitModule(mod: mod)]; }
 		local Int is nShards: if({ shards < nFn }, { shards }, { nFn });
 		local Boolean is dbgFlag: debugMode;
 		instEm:debugMode: dbgFlag;

@@ -9,6 +9,7 @@ Class is IdeConstants{
 	held String is APP_SUBTITLE: 'Specified — the Spec IDE';
 	held String is CONFIG_APP_NAME: 'specifide';
 	held String is RECENT_CONFIG_FILE: 'recent.json';
+	held String is LAYOUT_CONFIG_FILE: 'layout.json';
 
 	held Int is DEFAULT_WIDTH: 1080;
 	held Int is DEFAULT_HEIGHT: 720;

@@ -529,9 +529,6 @@ Class is Driver{
 
 	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag){
 		if { sl:saveObjs:length() == 0 || sl:saveObjs:length() != sl:saveLls:length() } then { return; }
-		if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then {
-			fileRemove(path: sl:saveMetaPath);
-		}
 		local Boolean is allSaved: true;
 		local [String] is savedObjs: [];
 		range 0 sl:saveObjs:length() { (Int is si)
@@ -1282,7 +1279,7 @@ Class is Driver{
 			PackageCacheKey:clearIrCache();
 		}
 		local Boolean is useShardsCfg: emitLlvmPath == '' && outputPath != ''
-			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL' && threadCount > 1;
+			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL';
 		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
 		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
 		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{Process:osName()}}";
@@ -1304,7 +1301,7 @@ Class is Driver{
 		emitter:debugMode: debugMode;
 		local Boolean is useShards: emitLlvmPath == '' && outputPath != ''
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL'
-			&& threadCount > 1 && (irMod:functions:length() >= 32 || builtCachedLibObjPaths:length() > 0 || builtPendingLibSlices:length() > 0);
+			&& (irMod:functions:length() >= 32 || builtCachedLibObjPaths:length() > 0 || builtPendingLibSlices:length() > 0);
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
@@ -1318,7 +1315,8 @@ Class is Driver{
 			if { builtPendingLibSlices:length() > 0 } then {
 				emitter:skipEmitFnNames: builtPendingLibFnNames;
 			}
-			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards);
+			local Boolean is allowSingle: builtCachedLibObjPaths:length() == 0 && builtPendingLibSlices:length() == 0;
+			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards, allowSingleModule: allowSingle);
 			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
 			range 0 shardTexts:length() { (Int is si)
 				local String is sText: shardTexts:get(index: si);

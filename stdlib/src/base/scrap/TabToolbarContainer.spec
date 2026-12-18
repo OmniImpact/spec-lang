@@ -25,6 +25,7 @@ Class of Node is TabToolbarContainer{
 	Array of TabToolbar is toolbars: Array();
 	Int is selectedIndex: 0;
 	BoolEmitter is visibleSignal: (initial: false);
+	BoolEmitter is emptyDragSlotSignal: (initial: false);
 
 	local Rect is contentBounds: ();
 	local Boolean is dragSlotActive: false;
@@ -199,6 +200,10 @@ Class of Node is TabToolbarContainer{
 	}
 
 	local Function is syncVisibleSignal(){
+		local Boolean is emptyDrag: toolbars:length() == 0 && dragSlotActive;
+		if { emptyDragSlotSignal:current() != emptyDrag } then {
+			emptyDragSlotSignal:emit(value: emptyDrag);
+		}
 		local Boolean is wantVisible: toolbars:length() > 0 || dragSlotActive;
 		if { visibleSignal:current() != wantVisible } then {
 			visibleSignal:emit(value: wantVisible);
@@ -257,9 +262,10 @@ Class of Node is TabToolbarContainer{
 			if { !dragSlotActive } then {
 				return Size(width: c:clampW(w: 0), height: c:clampH(h: 0));
 			}
-			local Int is dropH: px(pt: 24.0 * activeTheme:sizes:uiScaleFactor);
-			local Int is dropW: if({ c:isBoundedW() }, { c:maxW }, { px(pt: 120.0 * activeTheme:sizes:uiScaleFactor) });
-			return Size(width: c:clampW(w: dropW), height: c:clampH(h: dropH));
+			local Int is emPx: px(pt: activeTheme:sizes:baseTextPt * activeTheme:sizes:uiScaleFactor);
+			if { emPx < 8 } then { emPx: 8; }
+			local Int is dropW: if({ c:isBoundedW() }, { c:maxW }, { emPx });
+			return Size(width: c:clampW(w: dropW), height: c:clampH(h: emPx));
 		}
 		syncBarEdge();
 		syncPageVisibility();

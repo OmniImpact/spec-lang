@@ -9,7 +9,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', Array],
 		['base', 'wardrobe', TreeNode],
-		['specifide', 'model', [IdeScreen, IdeState, ProjectKind, ProjectTemplate, WizardConfig, WizardStep]],
+		['specifide', 'model', [IdeScreen, IdeState, ProjectKind, ProjectProps, ProjectTemplate, WizardConfig, WizardStep]],
 		['specifide', 'coordinator', 'interfaces', [
 			IIdeCoordinator, IIdeHost, IProjectInspector, IProjectScaffolderPort, IRecentStore,
 			InMemoryProjectInspector, InMemoryProjectScaffolderPort, InMemoryRecentStore, NoOpIdeHost
@@ -19,6 +19,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 
 	local IdeState is state: ();
 	local WizardConfig is wizardCfg: ();
+	local ProjectProps is activeProps: ();
+	local ProjectProps is savedProps: ();
 	local IRecentStore is recentStore: InMemoryRecentStore();
 	local IProjectInspector is inspector: InMemoryProjectInspector();
 	local IProjectScaffolderPort is scaffolder: InMemoryProjectScaffolderPort();
@@ -66,6 +68,20 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local StringListEmitter is editorTabTitlesEm: ();
 	local IntEmitter is activeEditorTabEm: (initial: 0);
 	local String is toolbarLayoutJson: '';
+	local BoolEmitter is projPropsVisibleEm: (initial: true);
+	local TextEmitter is projPropsManifestFileEm: (initial: '');
+	local TextEmitter is projPropsNameEm: (initial: '');
+	local TextEmitter is projPropsVersionEm: (initial: '0.1.0');
+	local TextEmitter is projPropsDescEm: (initial: '');
+	local TextEmitter is projPropsCategoryEm: (initial: '');
+	local IntEmitter is projPropsScalingEm: (initial: 0);
+	local TextEmitter is projPropsStatusEm: (initial: '');
+	local BoolEmitter is projPropsDirtyEm: (initial: false);
+	local BoolEmitter is projPropsNameDirtyEm: (initial: false);
+	local BoolEmitter is projPropsVersionDirtyEm: (initial: false);
+	local BoolEmitter is projPropsDescDirtyEm: (initial: false);
+	local BoolEmitter is projPropsCategoryDirtyEm: (initial: false);
+	local BoolEmitter is projPropsScalingDirtyEm: (initial: false);
 
 	## Initializes [IdeCoordinator] with [recentStore], [inspector], [scaffolder], and [host].
 	replace Function is init(
@@ -79,6 +95,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 		:scaffolder: scaffolder;
 		:host: host;
 		state:setRecent(paths: :recentStore:loadRecent());
+		toolbarLayoutJson: :recentStore:loadToolbarLayout();
+		projPropsVisibleEm:emit(value: :recentStore:loadProjectPropsVisible());
 		syncEmitters();
 		syncWizardEmitters();
 	}
@@ -206,6 +224,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		local ProjectKind is kind: inspector:inspectDirectory(dirPath: clean);
 		if { kind == ProjectKind:SPEC_PROJECT } then {
 			state:openProject(dirPath: clean);
+			loadActiveProjectProps();
 			recentStore:saveRecent(paths: state:recentProjects);
 			syncEmitters();
 			host:requestUiRedraw();
@@ -244,6 +263,9 @@ Class of IIdeCoordinator is IdeCoordinator{
 
 	replace Function is closeProject(){
 		state:closeProject();
+		activeProps:reset();
+		savedProps:reset();
+		syncProjectPropsEmitters();
 		syncEmitters();
 		host:requestUiRedraw();
 	}
@@ -331,7 +353,10 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function is selectEditorTab(Int is idx){ activeEditorTabEm:emit(value: idx); }
 	replace Function is closeEditorTab(Int is _idx){ host:requestUiRedraw(); }
 	replace Function of String is toolbarLayout(){ return toolbarLayoutJson; }
-	replace Function is saveToolbarLayout(String is json){ toolbarLayoutJson: json; }
+	replace Function is saveToolbarLayout(String is json){
+		toolbarLayoutJson: json;
+		recentStore:saveToolbarLayout(json: json);
+	}
 
 	replace Function is wizardBack(){
 		if { wizardCfg:goBack() } then {
@@ -377,6 +402,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 				return;
 			}
 			state:openProject(dirPath: wizardCfg:targetDir);
+			loadActiveProjectProps();
 			recentStore:saveRecent(paths: state:recentProjects);
 			syncEmitters();
 			host:requestUiRedraw();
@@ -453,6 +479,109 @@ Class of IIdeCoordinator is IdeCoordinator{
 			wizTmplIdxEm:emit(value: idx);
 			wizTmplDescEm:emit(value: ProjectTemplateGenerator:templateDescription(tmpl: wizardCfg:template));
 		}
+	}
+
+	replace Function of BoolEmitter is projectPropsVisible(){ return projPropsVisibleEm; }
+	replace Function of TextEmitter is projPropsManifestFile(){ return projPropsManifestFileEm; }
+	replace Function of TextEmitter is projPropsName(){ return projPropsNameEm; }
+	replace Function of TextEmitter is projPropsVersion(){ return projPropsVersionEm; }
+	replace Function of TextEmitter is projPropsDescription(){ return projPropsDescEm; }
+	replace Function of TextEmitter is projPropsCategory(){ return projPropsCategoryEm; }
+	replace Function of IntEmitter is projPropsScalingIndex(){ return projPropsScalingEm; }
+	replace Function of TextEmitter is projPropsStatus(){ return projPropsStatusEm; }
+	replace Function of BoolEmitter is projPropsDirty(){ return projPropsDirtyEm; }
+	replace Function of BoolEmitter is projPropsNameDirty(){ return projPropsNameDirtyEm; }
+	replace Function of BoolEmitter is projPropsVersionDirty(){ return projPropsVersionDirtyEm; }
+	replace Function of BoolEmitter is projPropsDescriptionDirty(){ return projPropsDescDirtyEm; }
+	replace Function of BoolEmitter is projPropsCategoryDirty(){ return projPropsCategoryDirtyEm; }
+	replace Function of BoolEmitter is projPropsScalingDirty(){ return projPropsScalingDirtyEm; }
+
+	replace Function is toggleProjectProps(){
+		setProjectPropsVisible(visible: !projPropsVisibleEm:current());
+	}
+
+	replace Function is setProjectPropsVisible(Boolean is visible){
+		if { visible == projPropsVisibleEm:current() } then { return; }
+		projPropsVisibleEm:emit(value: visible);
+		recentStore:saveProjectPropsVisible(visible: visible);
+		host:requestUiRedraw();
+	}
+
+	replace Function is setProjPropsName(String is value){
+		activeProps:projectName: value;
+		syncProjectPropsDirty();
+	}
+	replace Function is setProjPropsVersion(String is value){
+		activeProps:version: value;
+		syncProjectPropsDirty();
+	}
+	replace Function is setProjPropsDescription(String is value){
+		activeProps:description: value;
+		syncProjectPropsDirty();
+	}
+	replace Function is setProjPropsCategory(String is value){
+		activeProps:category: value;
+		syncProjectPropsDirty();
+	}
+
+	replace Function is setProjPropsScalingIndex(Int is idx){
+		local Boolean is phys: idx == 1;
+		if { phys == activeProps:physicalPixelDimensions && idx == projPropsScalingEm:current() } then { return; }
+		activeProps:physicalPixelDimensions: phys;
+		projPropsScalingEm:emit(value: idx);
+		syncProjectPropsDirty();
+	}
+
+	replace Function is saveProjectProps(){
+		local String is err: inspector:saveProjectProps(props: activeProps);
+		if { err != '' } then {
+			projPropsStatusEm:emit(value: err);
+			host:requestUiRedraw();
+			return;
+		}
+		activeProps:projectName: activeProps:projectName:trim();
+		activeProps:version: activeProps:version:trim();
+		activeProps:description: activeProps:description:trim();
+		activeProps:category: activeProps:category:trim();
+		savedProps:copyFrom(other: activeProps);
+		if { activeProps:projectName != '' } then {
+			state:activeProjectName: activeProps:projectName;
+			titleEm:emit(value: "{{IdeConstants:APP_TITLE}} — {{activeProps:projectName}}");
+		}
+		projPropsStatusEm:emit(value: '');
+		syncProjectPropsDirty();
+		host:requestUiRedraw();
+	}
+
+	local Function is loadActiveProjectProps(){
+		activeProps: inspector:loadProjectProps(dirPath: state:activeProjectDir);
+		savedProps:copyFrom(other: activeProps);
+		syncProjectPropsEmitters();
+	}
+
+	local Function is syncProjectPropsDirty(){
+		local Boolean is dName: activeProps:projectName != savedProps:projectName;
+		local Boolean is dVer: activeProps:version != savedProps:version;
+		local Boolean is dDesc: activeProps:description != savedProps:description;
+		local Boolean is dCat: activeProps:category != savedProps:category;
+		local Boolean is dScale: activeProps:physicalPixelDimensions != savedProps:physicalPixelDimensions;
+		projPropsNameDirtyEm:emit(value: dName);
+		projPropsVersionDirtyEm:emit(value: dVer);
+		projPropsDescDirtyEm:emit(value: dDesc);
+		projPropsCategoryDirtyEm:emit(value: dCat);
+		projPropsScalingDirtyEm:emit(value: dScale);
+		projPropsDirtyEm:emit(value: dName || dVer || dDesc || dCat || dScale);
+	}
+
+	local Function is syncProjectPropsEmitters(){
+		projPropsManifestFileEm:emit(value: activeProps:manifestFileName());
+		projPropsNameEm:emit(value: activeProps:projectName);
+		projPropsVersionEm:emit(value: activeProps:version);
+		projPropsDescEm:emit(value: activeProps:description);
+		projPropsCategoryEm:emit(value: activeProps:category);
+		projPropsScalingEm:emit(value: if({ activeProps:physicalPixelDimensions }, { 1 }, { 0 }));
+		projPropsStatusEm:emit(value: activeProps:errorMessage);
+		syncProjectPropsDirty();
 	}
 
 	## Resets outbound host reference during application teardown.

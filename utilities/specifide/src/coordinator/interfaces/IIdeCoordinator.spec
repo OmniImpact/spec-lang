@@ -268,4 +268,70 @@ Interface is IIdeCoordinator{
 
 	## Selects the starter template at [idx].
 	Function is setWizardTemplateIndex(Int is idx);
+
+	## Visibility emitter for the dockable `Project Properties` tool window (defaults to `true`).
+	Function of BoolEmitter is projectPropsVisible();
+
+	## Toggles visibility of the dockable `Project Properties` tool window.
+	Function is toggleProjectProps();
+
+	## Sets visibility of the dockable `Project Properties` tool window.
+	Function is setProjectPropsVisible(Boolean is visible);
+
+	## Active project manifest filename emitter shown in the `Project Properties` panel.
+	Function of TextEmitter is projPropsManifestFile();
+
+	## Active project name emitter in the `Project Properties` panel.
+	Function of TextEmitter is projPropsName();
+
+	## Active project version emitter in the `Project Properties` panel.
+	Function of TextEmitter is projPropsVersion();
+
+	## Active project description emitter in the `Project Properties` panel.
+	Function of TextEmitter is projPropsDescription();
+
+	## Active project category emitter in the `Project Properties` panel.
+	Function of TextEmitter is projPropsCategory();
+
+	## Active project scaling index emitter (`0` = Logical Points, `1` = Physical Pixels).
+	Function of IntEmitter is projPropsScalingIndex();
+
+	## Save/validation status message emitter in the `Project Properties` panel.
+	Function of TextEmitter is projPropsStatus();
+
+	## Sets active project name in the `Project Properties` panel.
+	Function is setProjPropsName(String is value);
+
+	## Sets active project version in the `Project Properties` panel.
+	Function is setProjPropsVersion(String is value);
+
+	## Sets active project description in the `Project Properties` panel.
+	Function is setProjPropsDescription(String is value);
+
+	## Sets active project category in the `Project Properties` panel.
+	Function is setProjPropsCategory(String is value);
+
+	## Sets active project scaling mode (`0` = Logical Points, `1` = Physical Pixels).
+	Function is setProjPropsScalingIndex(Int is idx);
+
+	## Validates and writes edited `Project Properties` fields back to the project's `specbuild` manifest.
+	Function is saveProjectProps();
+
+	## `true` when any `Project Properties` field differs from the last saved manifest.
+	Function of BoolEmitter is projPropsDirty();
+
+	## `true` when `Project Name` differs from the last saved manifest.
+	Function of BoolEmitter is projPropsNameDirty();
+
+	## `true` when `Version` differs from the last saved manifest.
+	Function of BoolEmitter is projPropsVersionDirty();
+
+	## `true` when `Description` differs from the last saved manifest.
+	Function of BoolEmitter is projPropsDescriptionDirty();
+
+	## `true` when `Category` differs from the last saved manifest.
+	Function of BoolEmitter is projPropsCategoryDirty();
+
+	## `true` when `Scaling Type` differs from the last saved manifest.
+	Function of BoolEmitter is projPropsScalingDirty();
 }
