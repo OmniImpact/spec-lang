@@ -15,6 +15,8 @@ Class is IdeIcons{
 
 	String is appIcon: IdeIcons:DEFAULT_APP_SVG;
 	String is specProjectFolderSvg: "<svg viewBox=\"0 0 16 16\"><path d=\"M1.5 3.2h4.4l1.2 1.4h7.4v8.2H1.5z\" fill=\"currentColor\" fill-opacity=\"0.18\" stroke=\"currentColor\" stroke-width=\"1.2\" stroke-linejoin=\"round\"/><path d=\"M6.4 6.6L4.6 8.7l1.8 2.1M9.6 6.6l1.8 2.1-1.8 2.1\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.3\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
+	String is expandAllSvg: "<svg viewBox=\"0 0 16 16\"><path d=\"M4 6.5L8 3l4 3.5M4 9.5L8 13l4-3.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
+	String is collapseAllSvg: "<svg viewBox=\"0 0 16 16\"><path d=\"M4 3.5L8 7l4-3.5M4 12.5L8 9l4 3.5\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.4\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/></svg>";
 
 	replace Function is init(){
 		local Bundle is b: ();

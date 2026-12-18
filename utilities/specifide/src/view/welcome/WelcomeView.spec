@@ -1,9 +1,9 @@
-#! Package specifide:view
+#! Package specifide:view:welcome
 #! Pure welcome screen with Open Project button and Recent Projects table (inline centered-x + right-click removal).
 
 ## Pure [SuitView] rendering the recent-projects start screen.
 Class of SuitView is WelcomeView{
-	replace [String] is namespace: ['specifide', 'view'];
+	replace [String] is namespace: ['specifide', 'view', 'welcome'];
 
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],

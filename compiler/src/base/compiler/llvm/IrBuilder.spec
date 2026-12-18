@@ -90,6 +90,7 @@ Class is IrBuilder{
 	[String] is libTierPrefixes: [];
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
+	[String] is omittedTierMissPaths: [];
 	[String] is cachedLibObjPaths: [];
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
@@ -1523,6 +1524,14 @@ Class is IrBuilder{
 		Map of Boolean is reachableClassMethods,
 		Map of Boolean is seenFns
 	){
+		local Boolean is hasOmitted: false;
+		each tierClasses { (ClassInfo is oc)
+			if { oc:bodiesOmitted && oc:sourceFile != '' } then {
+				hasOmitted: true;
+				omittedTierMissPaths:push(item: oc:sourceFile);
+			}
+		}
+		if { hasOmitted } then { return; }
 		local LibCacheSlice is slice: (
 			name: tierName,
 			cacheKey: tierKey,
@@ -1578,6 +1587,63 @@ Class is IrBuilder{
 		}
 	}
 
+	local Function of Int is fnvMixInt(Int is h, Int is v){
+		return (h ^ v) * 1099511628211;
+	}
+
+	local Function of Int is fnvMixStr(Int is h, String is s){
+		local Int is out: h;
+		times s:length() { (Int is i)
+			out: (out ^ (s:byteAt(index: i) & 255)) * 1099511628211;
+		}
+		return (out ^ 124) * 1099511628211;
+	}
+
+	local Function of String is buildTierLayoutHash(
+		String is prevTierKey,
+		Int is vLim,
+		[ClassInfo] is tierClasses,
+		Map of Boolean is reachableClassMethods
+	){
+		local Int is h: -3750763034362895579;
+		h: fnvMixStr(h: h, s: prevTierKey);
+		h: fnvMixInt(h: h, v: mod:stringLiterals:length());
+		h: fnvMixInt(h: h, v: anonCounter);
+		h: fnvMixInt(h: h, v: vLim);
+		h: fnvMixStr(h: h, s: libOverrideVtableSig);
+		each tierClasses { (ClassInfo is tc)
+			local String is tsn: tc:fullQualifiedName();
+			h: fnvMixStr(h: h, s: tsn);
+			h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:__live__") }, { 1 }, { 0 }));
+			each tc:members { (MemberInfo is tm)
+				if { tm:kind == MemberKind:METHOD } then {
+					h: fnvMixStr(h: h, s: tm:name);
+					h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:{{tm:name}}") }, { 1 }, { 0 }));
+				}
+			}
+		}
+		each mod:stringLiterals { (String is lit)
+			h: fnvMixStr(h: h, s: lit);
+		}
+		each mod:structs { (IrStruct is st)
+			h: fnvMixStr(h: h, s: st:name);
+			h: fnvMixInt(h: h, v: st:fieldNames:length());
+			range 0 st:fieldNames:length() { (Int is fi)
+				h: fnvMixStr(h: h, s: st:fieldNames:get(index: fi));
+				h: fnvMixStr(h: h, s: st:fieldTypes:get(index: fi):name());
+			}
+			h: fnvMixInt(h: h, v: st:vtableMethodNames:length());
+			range 0 st:vtableMethodNames:length() { (Int is vi)
+				h: fnvMixStr(h: h, s: st:vtableMethodNames:get(index: vi));
+				h: fnvMixStr(h: h, s: st:vtableFns:get(index: vi));
+			}
+		}
+		each mod:globalNames { (String is gn)
+			h: fnvMixStr(h: h, s: gn);
+		}
+		return "{{h}}";
+	}
+
 	local Function is emitClassesWithLibCache(
 		[ClassInfo] is allClasses,
 		String is entryClass,
@@ -1612,7 +1678,7 @@ Class is IrBuilder{
 				local String is tierKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: tierName, sourcePaths: tierPaths,
-					layoutHash: "{{prevTierKey}}|{{mod:stringLiterals:length()}}|{{anonCounter}}|{{vLim}}|{{libOverrideVtableSig}}"
+					layoutHash: buildTierLayoutHash(prevTierKey: prevTierKey, vLim: vLim, tierClasses: tierClasses, reachableClassMethods: reachableClassMethods)
 				);
 				prevTierKey: tierKey;
 				local Boolean is hit: tryLoadLibTierCache(

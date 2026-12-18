@@ -46,7 +46,7 @@ Class of IIdeHost is IdeHostAdapter{
 		app:requestUiRedraw();
 	}
 
-	replace Function is postUi(Function is action){
+	replace Function is postUi(Function() is action){
 		lock:lock();
 		Defer:push(action: { lock:unlock(); });
 		uiQueue:add(item: action);

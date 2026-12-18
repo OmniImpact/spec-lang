@@ -1,9 +1,9 @@
-#! Package specifide:view
-#! Compact tinted circular indicator dot for modified form fields.
+#! Package specifide:view:shared
+#! Compact anti-aliased tinted circular indicator dot for modified form fields.
 
 ## Pure [Node] drawing a small solid circle in the active theme's [tint] color when [visible].
 Class of Node is ModifiedDot{
-	replace [String] is namespace: ['specifide', 'view'];
+	replace [String] is namespace: ['specifide', 'view', 'shared'];
 
 	merge [[String]] is using: [
 		['base', 'fabric', [Color, DrawContext]],

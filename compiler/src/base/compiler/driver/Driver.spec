@@ -240,7 +240,6 @@ Class is Driver{
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount
 			);
 		}
-		loader:cleanup();
 		local TypeChecker is tc: ();
 		tc:setPlugins(plugins: plugins);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
@@ -258,6 +257,7 @@ Class is Driver{
 		local Int is checkedNow: classCount - skippedTcClasses;
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
+			loader:cleanup();
 			reportTypeErrors(typeErrors: typeErrors);
 			builtFailed: true;
 			return IrModule();
@@ -266,6 +266,7 @@ Class is Driver{
 		# 3. Entry resolution + IR construction.
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
 		if { entryName == '' } then {
+			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
 		}
@@ -282,6 +283,15 @@ Class is Driver{
 			irb:libCacheCompilerId: compFp;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
+		if { irb:omittedTierMissPaths:length() > 0 } then {
+			loader:cleanup();
+			return loadCheckAndBuildIr(
+				inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
+				useLibCache: false, libCacheFlags: libCacheFlags,
+				scope: scope, threadCount: threadCount, report: report
+			);
+		}
+		loader:cleanup();
 		builtCachedLibObjPaths: irb:cachedLibObjPaths;
 		builtPendingLibSlices: irb:pendingLibSlices;
 		builtPendingLibFnNames: irb:pendingLibFnNames;
@@ -529,7 +539,9 @@ Class is Driver{
 
 	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag){
 		if { sl:saveObjs:length() == 0 || sl:saveObjs:length() != sl:saveLls:length() } then { return; }
+		if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then { return; }
 		local Boolean is allSaved: true;
+		local [String] is stagedTmps: [];
 		local [String] is savedObjs: [];
 		range 0 sl:saveObjs:length() { (Int is si)
 			if { allSaved } then {
@@ -538,15 +550,32 @@ Class is Driver{
 				local String is tmpObj: "{{dstObj}}.tmp.{{tmpTag}}";
 				local String is objBytes: File:fileReadResult(path: srcObj):unwrapOr(default: '');
 				if { objBytes:length() > 0 && fileWrite(path: tmpObj, content: objBytes) } then {
-					if { replaceFileAtomically(src: tmpObj, dst: dstObj) } then {
-						savedObjs:push(item: dstObj);
-					} else {
-						allSaved: false;
-					}
+					stagedTmps:push(item: tmpObj);
 				} else {
 					fileRemove(path: tmpObj);
 					allSaved: false;
 				}
+			}
+		}
+		if { !allSaved } then {
+			each stagedTmps { (String is tp) fileRemove(path: tp); }
+			return;
+		}
+		if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then {
+			each stagedTmps { (String is tp) fileRemove(path: tp); }
+			return;
+		}
+		range 0 sl:saveObjs:length() { (Int is si)
+			if { allSaved } then {
+				local String is dstObj: sl:saveObjs:get(index: si);
+				local String is tmpObj: stagedTmps:get(index: si);
+				if { replaceFileAtomically(src: tmpObj, dst: dstObj) } then {
+					savedObjs:push(item: dstObj);
+				} else {
+					allSaved: false;
+				}
+			} else {
+				fileRemove(path: stagedTmps:get(index: si));
 			}
 		}
 		if { !allSaved } then {

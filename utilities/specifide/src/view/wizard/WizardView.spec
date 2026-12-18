@@ -1,32 +1,33 @@
-#! Package specifide:view
-#! Pure 5-step project setup wizard [SuitView] for initializing non-project directories.
+#! Package specifide:view:wizard
+#! Pure 5-step project setup wizard [SuitView] reusing [ManifestPropsForm].
 
 ## Pure CIMV [SuitView] rendering the 5-step Spec project creation wizard.
 Class of SuitView is WizardView{
-	replace [String] is namespace: ['specifide', 'view'];
+	replace [String] is namespace: ['specifide', 'view', 'wizard'];
 
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Center, Column, NavRoute, NavStack, Node, Row]],
-		['base', 'stitch', [Button, Checkbox, Label, Panel, RadioButton, RadioGroup, ScrollView, SuitView, TabContainer, TextInput]],
+		['base', 'stitch', [Button, Checkbox, Label, Panel, RadioButton, ScrollView, SuitView, TabContainer, TextInput]],
 		['base', 'wardrobe', [TableView, TreeView]],
-		['specifide', 'coordinator', 'interfaces', IIdeCoordinator]
+		['specifide', 'coordinator', 'interfaces', IWizardCoordinator],
+		['specifide', 'view', 'shared', ManifestPropsForm]
 	];
 
-	IIdeCoordinator is coord;
+	IWizardCoordinator is wiz;
 	local SignalBag is bag: ();
 
-	## Initializes [WizardView] with hoisted [coord].
-	replace Function is init(IIdeCoordinator is coord){
-		:coord: coord;
+	## Initializes [WizardView] with hoisted [wiz].
+	replace Function is init(IWizardCoordinator is wiz){
+		:wiz: wiz;
 	}
 
 	replace Function is onDestroy(){
 		bag:clear();
 	}
 
-	local Function of Node is labeledBrowseField(String is title, String is hint, TextInput is input, Function is onBrowse){
+	local Function of Node is labeledBrowseField(String is title, String is hint, TextInput is input, Function() is onBrowse){
 		return Column(
 			gapPt: 4.0,
 			crossAlign: Align:STRETCH,
@@ -45,28 +46,16 @@ Class of SuitView is WizardView{
 		) as Node;
 	}
 
-	local Function of Node is labeledField(String is title, String is hint, TextInput is input){
-		return Column(
-			gapPt: 4.0,
-			crossAlign: Align:STRETCH,
-			children: Array([
-				Label(text: title, bold: true),
-				input as Node,
-				Label(text: hint, muted: true, wrap: true)
-			])
-		) as Node;
-	}
-
 	local Function of Node is buildDirectoryStep(){
 		local TreeView is dirTree: (
-			roots: coord:wizardDirTreeNodes(),
+			roots: wiz:dirTreeNodes(),
 			heightPt: 250.0
 		);
 		bag:track(
 			slot: 'wizDirTree',
-			emitter: coord:wizardTargetDir(),
-			collector: coord:wizardTargetDir():collect(onEmit: local Function(String is _dir){
-				dirTree:setRoots(roots: coord:wizardDirTreeNodes());
+			emitter: wiz:targetDir(),
+			collector: wiz:targetDir():collect(onEmit: local Function(String is _dir){
+				dirTree:setRoots(roots: wiz:dirTreeNodes());
 			})
 		);
 		return Column(
@@ -80,11 +69,11 @@ Class of SuitView is WizardView{
 					flexFlags: Array([true, false]),
 					children: Array([
 						TextInput(
-							text: coord:wizardTargetDir(),
+							text: wiz:targetDir(),
 							placeholder: 'Select or enter an empty/non-conflicting directory...',
-							onChange: coord:setWizardTargetDir
+							onChange: wiz:setTargetDir
 						) as Node,
-						Button(label: 'Browse...', onClick: coord:browseWizardDir) as Node
+						Button(label: 'Browse...', onClick: wiz:browseDir) as Node
 					])
 				) as Node,
 				dirTree as Node
@@ -96,43 +85,18 @@ Class of SuitView is WizardView{
 		local Node is form: Column(
 			gapPt: 10.0,
 			crossAlign: Align:STRETCH,
-			children: Array([
-				labeledField(
-					title: 'Project Name',
-					hint: 'Package and binary name written into the project JSON manifest ("name").',
-					input: TextInput(text: coord:wizardProjectName(), onChange: coord:setWizardProjectName)
-				),
-				labeledField(
-					title: 'Version',
-					hint: 'Semantic version string for the project ("version", e.g. 0.1.0).',
-					input: TextInput(text: coord:wizardVersion(), onChange: coord:setWizardVersion)
-				),
-				labeledField(
-					title: 'Description',
-					hint: 'Short summary stored in the manifest ("description").',
-					input: TextInput(text: coord:wizardDescription(), onChange: coord:setWizardDescription)
-				),
-				labeledField(
-					title: 'Category',
-					hint: 'Application or library category ("category", e.g. Utility, Development, AudioVideo).',
-					input: TextInput(text: coord:wizardCategory(), onChange: coord:setWizardCategory)
-				),
-				Label(text: 'Scaling Type', bold: true),
-				RadioGroup(
-					options: Array([
-						'Logical Points (DPI-scaled layout coordinates, default)',
-						'Physical Pixels (physicalPixelDimensions: true, 1:1 device pixels)'
-					]),
-					selectedIndex: coord:wizardScalingIndex(),
-					gapPt: 6.0,
-					onSelect: coord:setWizardScalingIndex
-				) as Node,
-				Label(
-					text: 'Controls whether Suit layout coordinates use DPI-scaled logical points or raw physical pixels.',
-					muted: true,
-					wrap: true
-				)
-			])
+			children: ManifestPropsForm:buildFields(
+				name: wiz:projectName(),
+				onName: wiz:setProjectName,
+				version: wiz:version(),
+				onVersion: wiz:setVersion,
+				description: wiz:description(),
+				onDescription: wiz:setDescription,
+				category: wiz:category(),
+				onCategory: wiz:setCategory,
+				scalingIndex: wiz:scalingIndex(),
+				onScaling: wiz:setScalingIndex
+			)
 		) as Node;
 		return ScrollView(child: form) as Node;
 	}
@@ -145,49 +109,37 @@ Class of SuitView is WizardView{
 				children: Array([
 					Label(text: 'Standard Library', bold: true),
 					RadioButton(
-						label: coord:wizardDefaultStdlibLabel(),
-						selected: coord:wizardUseDefaultStdlib(),
-						enabled: coord:wizardHasDefaultStdlib(),
-						onSelect: local Function(){ coord:setWizardUseDefaultStdlib(useDefault: true); }
+						label: wiz:defaultStdlibLabel(),
+						selected: wiz:useDefaultStdlib(),
+						enabled: wiz:hasDefaultStdlib(),
+						onSelect: local Function(){ wiz:setUseDefaultStdlib(useDefault: true); }
 					) as Node,
 					RadioButton(
 						label: 'Select Standard Library',
-						selected: coord:wizardUseCustomStdlib(),
-						onSelect: local Function(){ coord:setWizardUseDefaultStdlib(useDefault: false); }
+						selected: wiz:useCustomStdlib(),
+						onSelect: local Function(){ wiz:setUseDefaultStdlib(useDefault: false); }
 					) as Node,
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false]),
 						children: Array([
 							TextInput(
-								text: coord:wizardCustomStdlibPath(),
+								text: wiz:customStdlibPath(),
 								placeholder: 'Path to custom stdlib/src directory...',
-								enabled: coord:wizardUseCustomStdlib(),
-								onChange: coord:setWizardCustomStdlibPath
+								enabled: wiz:useCustomStdlib(),
+								onChange: wiz:setCustomStdlibPath
 							) as Node,
 							Button(
 								label: 'Browse...',
-								enabled: coord:wizardUseCustomStdlib(),
-								onClick: coord:browseCustomStdlib
+								enabled: wiz:useCustomStdlib(),
+								onClick: wiz:browseCustomStdlib
 							) as Node
 						])
 					) as Node,
 					Label(text: 'Multimedia Dependencies', bold: true),
-					Checkbox(
-						label: 'stb_image (image decoding)',
-						checked: coord:wizardStbImage(),
-						onChange: coord:setWizardStbImage
-					) as Node,
-					Checkbox(
-						label: 'miniaudio (audio playback & capture)',
-						checked: coord:wizardMiniaudio(),
-						onChange: coord:setWizardMiniaudio
-					) as Node,
-					Checkbox(
-						label: 'ffmpeg (video & codec decoding)',
-						checked: coord:wizardFfmpeg(),
-						onChange: coord:setWizardFfmpeg
-					) as Node
+					Checkbox(label: 'stb_image (image decoding)', checked: wiz:stbImage(), onChange: wiz:setStbImage) as Node,
+					Checkbox(label: 'miniaudio (audio playback & capture)', checked: wiz:miniaudio(), onChange: wiz:setMiniaudio) as Node,
+					Checkbox(label: 'ffmpeg (video & codec decoding)', checked: wiz:ffmpeg(), onChange: wiz:setFfmpeg) as Node
 				])
 			) as Node
 		) as Node;
@@ -200,40 +152,40 @@ Class of SuitView is WizardView{
 					labeledBrowseField(
 						title: 'speclint Binary Path',
 						hint: 'Preferred linter executable path ("linter").',
-						input: TextInput(text: coord:wizardSpeclintPath(), onChange: coord:setWizardSpeclintPath),
-						onBrowse: coord:browseSpeclint
+						input: TextInput(text: wiz:speclintPath(), onChange: wiz:setSpeclintPath),
+						onBrowse: wiz:browseSpeclint
 					),
 					labeledBrowseField(
 						title: 'specunit Binary Path',
 						hint: 'Preferred unit test runner executable path ("specunit").',
-						input: TextInput(text: coord:wizardSpecunitPath(), onChange: coord:setWizardSpecunitPath),
-						onBrowse: coord:browseSpecunit
+						input: TextInput(text: wiz:specunitPath(), onChange: wiz:setSpecunitPath),
+						onBrowse: wiz:browseSpecunit
 					),
 					labeledBrowseField(
 						title: 'specbuild Binary Path',
 						hint: 'Preferred compiler/build driver executable path ("compiler").',
-						input: TextInput(text: coord:wizardSpecbuildPath(), onChange: coord:setWizardSpecbuildPath),
-						onBrowse: coord:browseSpecbuild
+						input: TextInput(text: wiz:specbuildPath(), onChange: wiz:setSpecbuildPath),
+						onBrowse: wiz:browseSpecbuild
 					),
 					Checkbox(
 						label: 'Use Spec Source Repository',
-						checked: coord:wizardUseSpecSource(),
-						onChange: coord:setWizardUseSpecSource
+						checked: wiz:useSpecSource(),
+						onChange: wiz:setUseSpecSource
 					) as Node,
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([true, false]),
 						children: Array([
 							TextInput(
-								text: coord:wizardSpecSourcePath(),
+								text: wiz:specSourcePath(),
 								placeholder: 'Path to local spec-lang source repository...',
-								enabled: coord:wizardUseSpecSource(),
-								onChange: coord:setWizardSpecSourcePath
+								enabled: wiz:useSpecSource(),
+								onChange: wiz:setSpecSourcePath
 							) as Node,
 							Button(
 								label: 'Browse...',
-								enabled: coord:wizardUseSpecSource(),
-								onClick: coord:browseSpecSource
+								enabled: wiz:useSpecSource(),
+								onClick: wiz:browseSpecSource
 							) as Node
 						])
 					) as Node,
@@ -261,14 +213,14 @@ Class of SuitView is WizardView{
 			sortable: false,
 			expand: true,
 			rowHeightPt: 26.0,
-			rows: coord:wizardTemplateRows(),
+			rows: wiz:templateRows(),
 			selectedIndex: 1,
-			onSelect: coord:setWizardTemplateIndex
+			onSelect: wiz:setTemplateIndex
 		);
 		bag:track(
 			slot: 'wizTmplIdx',
-			emitter: coord:wizardTemplateIndex(),
-			collector: coord:wizardTemplateIndex():collect(onEmit: local Function(Int is idx){
+			emitter: wiz:templateIndex(),
+			collector: wiz:templateIndex():collect(onEmit: local Function(Int is idx){
 				tmplTable:setSelectedIndex(index: idx);
 				tmplTable:invalidate();
 			})
@@ -281,7 +233,7 @@ Class of SuitView is WizardView{
 				tmplTable as Node,
 				Panel(
 					paddingPt: 10.0,
-					child: Label(text: coord:wizardTemplateDesc(), muted: true, wrap: true)
+					child: Label(text: wiz:templateDesc(), muted: true, wrap: true)
 				) as Node
 			])
 		) as Node;
@@ -289,15 +241,15 @@ Class of SuitView is WizardView{
 
 	local Function of Node is buildConfirmationStep(){
 		local TreeView is confirmTree: (
-			roots: coord:wizardConfirmTreeNodes(),
+			roots: wiz:confirmTreeNodes(),
 			heightPt: 210.0
 		);
 		bag:track(
 			slot: 'wizConfirmTree',
-			emitter: coord:wizardStepRoute(),
-			collector: coord:wizardStepRoute():collect(onEmit: local Function(String is route){
+			emitter: wiz:stepRoute(),
+			collector: wiz:stepRoute():collect(onEmit: local Function(String is route){
 				if { route == 'confirmation' } then {
-					confirmTree:setRoots(roots: coord:wizardConfirmTreeNodes());
+					confirmTree:setRoots(roots: wiz:confirmTreeNodes());
 				}
 			})
 		);
@@ -310,7 +262,7 @@ Class of SuitView is WizardView{
 				confirmTree as Node,
 				Panel(
 					paddingPt: 10.0,
-					child: Label(text: coord:wizardSummaryText(), muted: true, wrap: true)
+					child: Label(text: wiz:summaryText(), muted: true, wrap: true)
 				) as Node
 			])
 		) as Node;
@@ -318,7 +270,7 @@ Class of SuitView is WizardView{
 
 	replace Function of Node is onCreate(){
 		local Node is stepsStack: NavStack(
-			route: coord:wizardStepRoute(),
+			route: wiz:stepRoute(),
 			routes: Array([
 				NavRoute(name: 'directory', child: buildDirectoryStep()),
 				NavRoute(name: 'properties', child: buildPropertiesStep()),
@@ -337,17 +289,17 @@ Class of SuitView is WizardView{
 				crossAlign: Align:STRETCH,
 				flexFlags: Array([false, true, false, false]),
 				children: Array([
-					Label(text: coord:wizardStepTitle(), sizeMultiplier: 1.25, bold: true),
+					Label(text: wiz:stepTitle(), sizeMultiplier: 1.25, bold: true),
 					stepsStack,
-					Label(text: coord:wizardError(), muted: true, wrap: true),
+					Label(text: wiz:error(), muted: true, wrap: true),
 					Row(
 						gapPt: 8.0,
 						flexFlags: Array([false, true, false, false]),
 						children: Array([
-							Button(label: 'Cancel', onClick: coord:wizardCancel) as Node,
+							Button(label: 'Cancel', onClick: wiz:cancel) as Node,
 							Label(text: '') as Node,
-							Button(label: 'Back', onClick: coord:wizardBack) as Node,
-							Button(label: coord:wizardNextLabel(), selected: true, onClick: coord:wizardContinue) as Node
+							Button(label: 'Back', onClick: wiz:back) as Node,
+							Button(label: wiz:nextLabel(), selected: true, onClick: wiz:next) as Node
 						])
 					) as Node
 				])

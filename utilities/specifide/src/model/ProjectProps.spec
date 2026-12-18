@@ -5,6 +5,10 @@
 Class is ProjectProps{
 	replace [String] is namespace: ['specifide', 'model'];
 
+	merge [[String]] is using: [
+		['specifide', 'model', IdeState]
+	];
+
 	String is manifestPath: '';
 	String is projectName: '';
 	String is version: '0.1.0';
@@ -59,17 +63,6 @@ Class is ProjectProps{
 
 	## Returns the trailing manifest filename from [manifestPath].
 	Function of String is manifestFileName(){
-		local String is p: manifestPath:trim();
-		if { p == '' } then { return ''; }
-		local Int is len: p:length();
-		local Int is lastSep: -1;
-		times len { (Int is i)
-			local String is ch: p:substring(start: i, end: i + 1);
-			if { ch == '/' || ch == '\\' } then { lastSep: i; }
-		}
-		if { lastSep >= 0 && lastSep + 1 < len } then {
-			return p:substring(start: lastSep + 1, end: len);
-		}
-		return p;
+		return IdeState:dirDisplayName(dirPath: manifestPath);
 	}
 }

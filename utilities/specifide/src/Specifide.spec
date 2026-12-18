@@ -1,53 +1,42 @@
 #! Package specifide
-#! Composition root for Specified (`specifide`).
+#! Entry point for `specifide` ("Specified - the Spec IDE").
 
-## Entrypoint wiring `IdeCoordinator`, outbound adapters, and `IdeRootView` into `SuitApp`.
+## Application composition root wiring theme, ports, coordinators, and [IdeRootView].
 Class is Specifide{
 	replace [String] is namespace: ['specifide'];
 
 	merge [[String]] is using: [
-		['base', 'cli', Cli],
 		['base', 'fabric', ThemePreset],
-		['base', 'struct', Array],
 		['base', 'suit', [SuitApp, Theme]],
 		['specifide', 'coordinator', IdeCoordinator],
-		['specifide', 'util', [IdeConstants, IdeHostAdapter, IdeIcons, ProjectInspectorAdapter, ProjectScaffolderAdapter, RecentStoreAdapter]],
+		['specifide', 'util', [
+			AppConfigStoreAdapter, FileTreeProviderAdapter, IdeConstants, IdeHostAdapter, IdeIcons,
+			ProjectInspectorAdapter, ProjectManifestStoreAdapter, ProjectScaffolderAdapter, RecentStoreAdapter
+		]],
 		['specifide', 'view', IdeRootView]
 	];
 
+	## Launches the Specified desktop IDE window.
 	replace Function is init(){
-		local Cli is cli: Cli():parseOrExit();
-		local String is dirArg: cli:getString(name: 'dir');
-		if { dirArg == '' } then {
-			local Array of String is pos: cli:positionals();
-			if { pos:length() > 0 } then {
-				dirArg: pos:get(index: 0);
-			}
-		}
-
 		local SuitApp is app: (
 			title: IdeConstants:APP_TITLE,
 			width: IdeConstants:DEFAULT_WIDTH,
 			height: IdeConstants:DEFAULT_HEIGHT,
-			centerOnOpen: true,
 			iconSvg: IdeIcons:shared:appIcon
 		);
-		local Theme is theme: Theme:forPreset(preset: ThemePreset:DARK);
-		app:setTheme(theme: theme);
+		app:setTheme(theme: Theme:forPreset(preset: ThemePreset:DARK));
 
-		local IdeHostAdapter is host: (app: app);
 		local IdeCoordinator is coord: (
 			recentStore: RecentStoreAdapter(),
+			configStore: AppConfigStoreAdapter(),
 			inspector: ProjectInspectorAdapter(),
+			manifestStore: ProjectManifestStoreAdapter(),
+			fileTreeProvider: FileTreeProviderAdapter(),
 			scaffolder: ProjectScaffolderAdapter(),
-			host: host
+			host: IdeHostAdapter(app: app)
 		);
-		if { dirArg != '' } then {
-			coord:openProjectDir(dirPath: dirArg);
-		}
-
 		app:setRootView(view: IdeRootView(coord: coord));
-		app:run(durationMs: 0);
+		app:run();
 		coord:destroy();
 	}
 }

@@ -13,7 +13,10 @@ Class of SuitView is IdeRootView{
 		['base', 'stitch', SuitView],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specifide', 'coordinator', 'interfaces', IIdeCoordinator],
-		['specifide', 'view', [AboutDialogView, WelcomeView, WizardView, WorkspaceView]]
+		['specifide', 'view', AboutDialogView],
+		['specifide', 'view', 'welcome', WelcomeView],
+		['specifide', 'view', 'wizard', WizardView],
+		['specifide', 'view', 'workspace', WorkspaceView]
 	];
 
 	IIdeCoordinator is coord;
@@ -29,7 +32,7 @@ Class of SuitView is IdeRootView{
 	replace Function is init(IIdeCoordinator is coord){
 		:coord: coord;
 		welcomeView: WelcomeView(coord: coord);
-		wizardView: WizardView(coord: coord);
+		wizardView: WizardView(wiz: coord:wizard());
 		workspaceView: WorkspaceView(coord: coord);
 		aboutDlg: AboutDialogView(coord: coord);
 	}

@@ -12,7 +12,7 @@ Interface is IIdeHost{
 	Function is requestUiRedraw();
 
 	## Marshals [action] onto the UI thread for safe widget/emitter updates.
-	Function is postUi(Function is action);
+	Function is postUi(Function() is action);
 }
 
 ## No-op [IIdeHost] implementation for headless unit tests and teardown.
@@ -34,7 +34,7 @@ Class of IIdeHost is NoOpIdeHost{
 		redrawCount: redrawCount + 1;
 	}
 
-	replace Function is postUi(Function is action){
+	replace Function is postUi(Function() is action){
 		action();
 	}
 }

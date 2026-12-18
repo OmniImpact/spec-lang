@@ -337,7 +337,8 @@ Class is IrExprLowerer{
 			b:terminate(inst: IrInst:CondBr(cond: isStr, thenLabel: sLbl, elseLabel: oLbl));
 			local IrBlock is sBlk: b:curFn:addBlock(label: sLbl);
 			b:switchBlock(blk: sBlk);
-			b:emit(inst: IrInst:Store(slot: outSlot, val: objVal, ty: IrType:Ptr));
+			local String is objPtrVal: if({ objVal == '0' }, { 'null' }, { objVal });
+			b:emit(inst: IrInst:Store(slot: outSlot, val: objPtrVal, ty: IrType:Ptr));
 			b:terminate(inst: IrInst:Br(target: eLbl));
 			local IrBlock is oBlk: b:curFn:addBlock(label: oLbl);
 			b:switchBlock(blk: oBlk);
