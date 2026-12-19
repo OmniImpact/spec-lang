@@ -403,6 +403,10 @@ done:
 	}
 
 	Function of Str is emitMemIntrinsics(){
+		return "{{emitMemAllocAndLoadStore()}}{{emitMemObjAndString()}}{{emitMemAtomics()}}{{emitMemReflectAndVisit()}}";
+	}
+
+	local Function of Str is emitMemAllocAndLoadStore(){
 		return '''
 @.str.mem_null = private unnamed_addr constant [27 x i8] c"null pointer passed to Mem\00"
 define internal void @__spec_mem_check_ptr(i64 %p) alwaysinline {
@@ -595,7 +599,11 @@ define internal void @__spec_mem_store_f64(i64 %base, i64 %off, double %val) alw
   %p = getelementptr i8, ptr %p0, i64 %off
   store double %val, ptr %p
   ret void
-}
+}''';
+	}
+
+	local Function of Str is emitMemObjAndString(){
+		return '''
 define internal i64 @__spec_mem_obj_to_addr(ptr %obj) alwaysinline {
   %a = ptrtoint ptr %obj to i64
   ret i64 %a
@@ -746,7 +754,11 @@ define internal i64 @__spec_mem_float_to_bits(double %v) alwaysinline {
 define internal double @__spec_mem_bits_to_float(i64 %b) alwaysinline {
   %v = bitcast i64 %b to double
   ret double %v
-}
+}''';
+	}
+
+	local Function of Str is emitMemAtomics(){
+		return '''
 define internal i64 @__spec_mem_atomic_load_i32(i64 %addr) alwaysinline {
   %p = inttoptr i64 %addr to ptr
   %v = load atomic i32, ptr %p monotonic, align 4
@@ -819,7 +831,11 @@ define internal i1 @__spec_atomic_cell_cas(ptr %cell, i64 %exp, i64 %des) always
   %res = cmpxchg ptr %cell, i64 %exp, i64 %des seq_cst acquire, align 8
   %ok = extractvalue { i64, i1 } %res, 1
   ret i1 %ok
-}
+}''';
+	}
+
+	local Function of Str is emitMemReflectAndVisit(){
+		return '''
 define internal void @__spec_mem_call_destroy(i64 %fnAddr, i64 %objAddr) alwaysinline {
   %fn = inttoptr i64 %fnAddr to ptr
   %obj = inttoptr i64 %objAddr to ptr
