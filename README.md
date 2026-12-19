@@ -1,6 +1,6 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL (`bootstrap/spec_runtime.c`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
+**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec, bootstraps from `bootstrap/spec.ll.gz` and the C OS PAL (`compiler/runtime/pal_*.c` / `bootstrap/spec_runtime.c`), and verifies its emitted LLVM IR (`bootstrap/spec.ll`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
 
 > See **[README-FULL.md](README-FULL.md)** for the full language reference and **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**, Spec's application architecture standard.
 
@@ -31,7 +31,8 @@ Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisite
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
 - **Thread-Safe Concurrency by Design**: Three language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, and lock-free atomic scalars `|Scalar|` — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`).
-- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio (`base:audio`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fabric`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
+- **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), text editing & diffs (`base:text`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio & opt-in media decoding (`base:audio`, `base:media`), pure-Spec TrueType/emoji fonts (`base:sys:font`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fiber`, `base:loom`, `base:fabric`, `base:fabric:svg`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
+- **Batteries-Included Tooling & IDE**: Self-hosted `specbuild`, `specinit`, `specunit` (pipelined multi-scope test runner), `speclint` (auto-fixing linter), `specdbg` (DAP debugger), `speclsp` (LSP server), `spectoolkit` (docs/lint/test GUI), and **`specifide`** — Spec's native desktop IDE.
 
 ---
 
@@ -97,7 +98,7 @@ repeat 3 {
 }
 
 # Collection combinators with block-parameter shorthand
-local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
+local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
 ```
 
 ### Thread-Safe Concurrency & Isolated Anonymous Classes
@@ -146,37 +147,24 @@ See [stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)
 
 ---
 
-## Getting Started
-
-See **[GETTING_STARTED.md](GETTING_STARTED.md)** for prerequisites, standalone project setup, and media library configuration.
+## Building, Testing & Debugging
 
 ```bash
-# Bootstrap and install the full toolchain (or ./bootstrap.sh for in-repo compiler work)
-./bootstrap.sh install
-
 # Run the repo test suite and linter
 bin/specunit -t .
 bin/speclint .
-```
 
-### Building & Running Examples
+# Build & run Specifide (native Spec IDE)
+bin/specbuild utilities/specifide/specifide.json
 
-```bash
-# Hello World
+# Build examples
 bin/spec -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o bin/helloworld
 ./bin/helloworld --name Daniel
-
-# SpecEdit (desktop GUI text editor) & SuitShowcase (GUI widget showcase)
 bin/specbuild examples/specedit/specedit.json
 bin/specbuild examples/suitshowcase/suitshowcase.json
-
-# CleoWeather (pure-Spec HTTPS + TLS 1.3 terminal app)
 bin/specbuild examples/cleoweather/cleoweather.json
-```
 
-### Debugging
-
-```bash
+# Debug with specdbg
 bin/spec --debug -i examples/helloworld/src/HelloWorld.spec -s examples/helloworld/src -o helloworld_dbg
 bin/specdbg --break examples/helloworld/src/HelloWorld.spec:15 ./helloworld_dbg
 ```
@@ -195,6 +183,8 @@ See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for batch, JSON, and tracepoint modes
   - **[Standard Library Reference](docs/packages/README.md)**
   - **[Tooling & Compiler Guide](docs/tooling/README.md)**
   - **[Code Style & SpecDoc Guide](docs/STYLE-GUIDE.md)**
+- **[Utilities](utilities/README.md)**: `specbuild`, `specinit`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, and `specifide`.
+- **[Examples](examples/README.md)**: 18 CLI, TUI, HTTP, audio, Vulkan 3D, vector/SVG, media, and desktop GUI apps.
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)**: Cross-language benchmarks (`support/run_benchmarks.sh`).
 
 ---

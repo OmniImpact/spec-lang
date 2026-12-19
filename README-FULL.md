@@ -249,7 +249,7 @@ replace [[String]] is using: [
 
 - **Functional Collection Combinators**: Transform and reduce collections fluently using higher-order combinators:
   ```spec
-  local [Int] is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
+  local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return n * 2; });
   local Int is total: numbers:fold(initial: 0, accumulate: { (Int is acc, Int is n) of Int return acc + n; });
   ```
 
