@@ -20,7 +20,7 @@ compares to the languages it draws on.
    - [Language Features](#8-language-features)
 2. [The Call Model & Conditional Provider](#the-call-model--conditional-provider)
 3. [Application Architecture (CIMV)](#application-architecture-cimv)
-4. [Editor Support (Kate / KWrite)](#editor-support-kate--kwrite)
+4. [Editor, IDE & Debugging Support](#editor-ide--debugging-support)
 5. [Building and Bootstrapping](#building-and-bootstrapping)
 6. [How Spec Compares](#how-spec-compares)
 
@@ -234,19 +234,6 @@ replace [[String]] is using: [
 
 - **The Resolution Hook (`resolveHeld`)**: A class declaring `held Function of <T> is resolveHeld(String is name, Function of <T> is missing)` admits any undeclared name through its class-name prefix — the runtime resolves, caches, and hands the mandatory missing-branch as the safe failure path.
 
-- **Scoped Region Desugaring (`as`)**: Linearizes nested callbacks into sequential blocks without rightward drift:
-  ```spec
-  replace [[String]] is using: [
-  	['base', 'sys', as Output()]
-  ];
-
-  as: withResource(name: "file.txt", log: log);
-  log:add(item: "processing data");
-
-  as (String is text): readFile(path: "config.json");
-  line("Loaded: " . text);
-  ```
-
 - **Default Parameter Values & Call-Site Reordering**: Functions declare optional parameters with default values; call sites may omit defaults and pass named arguments in any order:
   ```spec
   Function of Int is connect(String is host, Int is port: 8080, Int is timeout: 30){ ... }
@@ -271,11 +258,12 @@ replace [[String]] is using: [
   [SyntaxError] [src/main.spec:42:15] Expected ';' after expression
   ```
 
-- **Type Casts (`as`)**: Unifies class up/downcasts, numeric casts, and base conversions:
+- **Type Casts (`as`) & Scalar `:toString()`**: Unifies class up/downcasts, numeric casts, and base conversions. Non-`Void` scalar primitives (`Int`, `held Int`, `Float`, `Boolean`, `Byte`, etc.) also support direct 0-arg `:toString()` calls:
   ```spec
   local Animal is a: dog as Animal;
   local String is hexStr: value as Hex;
   local String is binStr: flags as Bin(8);
+  local String is label: count:toString();
   ```
 
 - **Visibility Model**: `local` (private), `contained` (protected + final), and public by default — enforced by the compiler:
@@ -395,13 +383,17 @@ For AI-assisted development, Spec also provides a default `AGENTS.md` and compan
 
 ---
 
-## Editor Support (Kate / KWrite)
+## Editor, IDE & Debugging Support
 
-Install syntax highlighting definitions for the KDE Kate editor:
-```bash
-./support/install-kate-syntax.sh
-```
-*Installs `spec.xml` to `~/.local/share/org.kde.syntax-highlighting/syntax/` with priority association for `*.spec`.*
+- **`specifide` (`utilities/specifide/`)**: Spec's native desktop IDE built on `base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe` (CIMV), featuring project explorer, tabbed editor with syntax highlighting, PTY terminals, integrated `speclint` (rule/file `MultiCheckDropdown` filters + side-by-side auto-fix diff preview), `specunit` runner (pass/fail-tinted `Accordion` results + suite docstrings), and cached/ranked docs (`.specifide-docs.idx` + `DocSearchRanker`).
+- **`spectoolkit` (`utilities/spectoolkit/`)**: Native Suit GUI developer toolkit for browsing documentation (`README.md`, `DOCS.md`, `.specdoc.idx`), running live `base:tooling:lint` analysis with auto-fix diffs, and executing `base:tooling:unit` suites.
+- **`speclsp` (`utilities/speclsp/`)**: Thin stdio LSP server over `base:tooling:lsp` providing live diagnostics, hover, go-to-definition, document symbols, and completions (used by the JetBrains plugin in `support/jetbrains/`).
+- **`specdbg` (`utilities/specdbg/`)**: Pure-Spec DAP debugger over `base:tooling:debug` driving `gdb -i dap` / `lldb-dap` with interactive REPL, `--batch` triage, `--trace` hit loops, and `--json` output (paired with `--debug` builds and `support/spec-gdb.py`). See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md).
+- **Kate / KWrite syntax highlighting**:
+  ```bash
+  ./support/install-kate-syntax.sh
+  ```
+  *Installs `spec.xml` to `~/.local/share/org.kde.syntax-highlighting/syntax/` with priority association for `*.spec`.*
 
 ---
 
@@ -418,11 +410,15 @@ Spec is **100% self-hosted**. Bootstrapping requires only `clang` and standard s
 
 # Start a new standalone project anywhere:
 specinit my_app && cd my_app
-specbuild run
+specbuild run              # dev build (-Og) + run; use --release (-Os + ThinLTO) for production
+specbuild bundle --zip     # platform bundle (.zip / .dmg) or `specbuild install`
 
-# Run the strict whitespace and style linter:
+# Run tests (pipelined across SURFACE -> STRUCTURE -> BEHAVIOR -> STRESS -> DEEP scopes) and linter:
+specunit -t .
 speclint .
 ```
+
+Optional third-party media libraries (`stb_image`, `miniaudio`, `ffmpeg`) are enabled per manifest via `"libs"` for `base:media`. Use `{ "name": "ffmpeg", "external": true }` to stage FFmpeg shared libraries next to the executable in `libs/` instead of embedding them inside `SPECBNDL`.
 
 ---
 
@@ -456,6 +452,7 @@ only call root members — cast for the rest), and a compiler written in itself 
 reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
 `base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
 `base:signal`, `base:theo`/`base:cli:cleo` TUI & CLI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
-`base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
+`base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`, `base:sys:font` (pure-Spec TrueType/emoji font engine on Linux and Windows; CoreText on macOS),
+`base:fiber`/`base:loom` (pure-Spec SIMD rasterizers), `base:fabric:svg`, `base:media` (`stb_image`, `miniaudio`, `ffmpeg`), `base:text` (`TextEdit`, `Patch`), and `base:lint` (`SpecLintOverrides`)) and
 CLI/GUI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, `specifide`) cover end-to-end systems
 development with stricter compile-time guarantees than C.
