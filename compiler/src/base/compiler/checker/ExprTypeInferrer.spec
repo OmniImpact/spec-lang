@@ -350,6 +350,32 @@ Class is ExprTypeInferrer{
 		return '';
 	}
 
+	## Resolves a method reference on a `>>T<<` queue by inspecting `SyncQueue`'s [ClassInfo]
+	## and substituting `Any` element slots with [queueSem:queueElem()].
+	local Function of SemType is resolveQueueMethodRef(Expression is expr, SemType is queueSem, String is memberName){
+		local Member is m: tc:lookupAnyMember(className: 'SyncQueue', methodName: memberName);
+		local Boolean is isInternal: memberName == 'init' || memberName == 'destroy'
+			|| memberName:contains(needle: 'Bits') || memberName:contains(needle: 'Batch') || memberName:contains(needle: 'batch');
+		if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:LOCAL) && !isInternal } then {
+			local SemType is elemSem: queueSem:queueElem();
+			local [SemType] is qFnPs: [];
+			times m:params:length() { (Int is pi)
+				local SemType is ps: tc:semTypeFromAst(t: m:params:get(index: pi):paramType);
+				qFnPs:push(item: if({ ps:isAny() }, { elemSem }, { ps }));
+			}
+			local SemType is rawRet: tc:semReturnTypeFromAst(t: m:memberType);
+			local SemType is retSem: if({ rawRet:isEmpty() }, { SemTypes:VOID }, { if({ rawRet:isAny() }, { elemSem }, { rawRet }) });
+			expr:methodRefOwner: 'SyncQueue';
+			expr:methodRefName: memberName;
+			expr:methodRefOverload: 0;
+			expr:methodRefIsHeld: false;
+			expr:methodRefBoundArity: m:params:length();
+			return SemTypes:fnSig(ret: retSem, fnParams: qFnPs);
+		}
+		tc:addError(line: tc:currentLine, msg: "Queue type '{{queueSem:toDisplayString()}}' has no field '{{memberName}}'.");
+		return SemTypes:ANY;
+	}
+
 	local Function of SemType is walkPathTail(
 		Expression is expr,
 		SemType is rootSem,
@@ -370,14 +396,8 @@ Class is ExprTypeInferrer{
 				return SemTypes:ANY;
 			}
 			if { prevSem:isQueue() } then {
-				if { pIdx == segs:length() && (seg == 'push' || seg == 'close') } then {
-					expr:methodRefOwner: 'SyncQueue';
-					expr:methodRefName: seg;
-					expr:methodRefOverload: 0;
-					expr:methodRefIsHeld: false;
-					expr:methodRefBoundArity: if({ seg == 'push' }, { 1 }, { 0 });
-					local [SemType] is qFnPs: if({ seg == 'push' }, { [prevSem:queueElem()] }, { [] });
-					return SemTypes:fnSig(ret: SemTypes:VOID, fnParams: qFnPs);
+				if { pIdx == segs:length() } then {
+					return resolveQueueMethodRef(expr: expr, queueSem: prevSem, memberName: seg);
 				}
 				tc:addError(line: tc:currentLine, msg: "Queue type '{{prevSem:toDisplayString()}}' has no field '{{seg}}'.");
 				return SemTypes:ANY;
@@ -1002,17 +1022,7 @@ Class is ExprTypeInferrer{
 			return SemTypes:ANY;
 		}
 		if { leftSem:isQueue() } then {
-			if { fName == 'push' || fName == 'close' } then {
-				expr:methodRefOwner: 'SyncQueue';
-				expr:methodRefName: fName;
-				expr:methodRefOverload: 0;
-				expr:methodRefIsHeld: false;
-				expr:methodRefBoundArity: if({ fName == 'push' }, { 1 }, { 0 });
-				local [SemType] is qFnPs: if({ fName == 'push' }, { [leftSem:queueElem()] }, { [] });
-				return SemTypes:fnSig(ret: SemTypes:VOID, fnParams: qFnPs);
-			}
-			tc:addError(line: tc:currentLine, msg: "Queue type '{{leftSem:toDisplayString()}}' has no field '{{fName}}'.");
-			return SemTypes:ANY;
+			return resolveQueueMethodRef(expr: expr, queueSem: leftSem, memberName: fName);
 		}
 		local Boolean is wasReadOnly: leftSem:isReadOnly();
 		local SemType is innerRecv: leftSem:unwrapReadOnly();
