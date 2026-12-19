@@ -178,7 +178,7 @@ long long spec_process_get_pid(void) {
 long long spec_pal_os_name(void) {
     return (long long)(intptr_t)"windows";
 }
-#elif defined(__APPLE__) && defined(__MACH__)
+#elif defined(__linux__) || (defined(__APPLE__) && defined(__MACH__))
 long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
     const char* cc = (const char*)(intptr_t)cmd_cstr;
     if (!cc || !*cc) return -1;
@@ -256,101 +256,11 @@ void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long
         if (wall_us < 0) wall_us = 0;
         if (wres > 0) {
             cpu_us = (long long)(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * 1000000LL + (long long)(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec);
+#if defined(__APPLE__) && defined(__MACH__)
             rss_kb = (long long)ru.ru_maxrss / 1024;
-            if (WIFEXITED(status)) exit_code = (long long)WEXITSTATUS(status);
-            else if (WIFSIGNALED(status)) exit_code = 128 + (long long)WTERMSIG(status);
-        }
-    }
-    free(argv_exec);
-    if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
-}
-
-long long spec_process_get_pid(void) {
-    return (long long)getpid();
-}
-
-long long spec_pal_os_name(void) {
-    return (long long)(intptr_t)"macos";
-}
-#elif defined(__linux__)
-long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) return -1;
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    size_t total_len = strlen(cc) + 1;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        size_t quotes = 0;
-        for (size_t k = 0; a[k]; k++) if (a[k] == 39) quotes++;
-        total_len += strlen(a) + 3 * quotes + 3;
-    }
-    char* cmd_line = (char*)spec_xmalloc(total_len + 1);
-    char* w = cmd_line;
-    size_t cmd_len = strlen(cc);
-    memcpy(w, cc, cmd_len);
-    w += cmd_len;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        *w++ = ' ';
-        *w++ = 39;
-        for (size_t k = 0; a[k]; k++) {
-            if (a[k] == 39) { *w++ = 39; *w++ = 92; *w++ = 39; *w++ = 39; }
-            else *w++ = a[k];
-        }
-        *w++ = 39;
-    }
-    *w = 0;
-    int status = system(cmd_line);
-    free(cmd_line);
-    if (status == -1) return -1;
-    if (WIFSIGNALED(status)) return 128 + (long long)WTERMSIG(status);
-    return (long long)WEXITSTATUS(status);
-}
-
-void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
-    long long* out = (long long*)(intptr_t)out_addr;
-    long long exit_code = -1;
-    long long wall_us = 0;
-    long long cpu_us = 0;
-    long long rss_kb = 0;
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) {
-        if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
-        return;
-    }
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    fflush(stdout);
-    fflush(stderr);
-    char** argv_exec = (char**)spec_xmalloc((nargs + 2) * sizeof(char*));
-    argv_exec[0] = (char*)cc;
-    for (size_t i = 0; i < nargs; i++) {
-        argv_exec[i + 1] = (char*)(raw_args[i] ? raw_args[i] : "");
-    }
-    argv_exec[nargs + 1] = NULL;
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execvp(cc, argv_exec);
-        _exit(127);
-    } else if (pid > 0) {
-        int status = 0;
-        struct rusage ru;
-        memset(&ru, 0, sizeof(ru));
-        pid_t wres;
-        do {
-            wres = wait4(pid, &status, 0, &ru);
-        } while (wres == -1 && errno == EINTR);
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        fflush(stdout);
-        fflush(stderr);
-        wall_us = (long long)(t1.tv_sec - t0.tv_sec) * 1000000LL + (long long)(t1.tv_nsec - t0.tv_nsec) / 1000LL;
-        if (wall_us < 0) wall_us = 0;
-        if (wres > 0) {
-            cpu_us = (long long)(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * 1000000LL + (long long)(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec);
+#else
             rss_kb = (long long)ru.ru_maxrss;
+#endif
             if (WIFEXITED(status)) exit_code = (long long)WEXITSTATUS(status);
             else if (WIFSIGNALED(status)) exit_code = 128 + (long long)WTERMSIG(status);
         }
@@ -364,7 +274,11 @@ long long spec_process_get_pid(void) {
 }
 
 long long spec_pal_os_name(void) {
+#if defined(__APPLE__) && defined(__MACH__)
+    return (long long)(intptr_t)"macos";
+#else
     return (long long)(intptr_t)"linux";
+#endif
 }
 #endif
 
@@ -516,94 +430,6 @@ long long spec_pal_pid_threads(long long pid_ll) {
     if (got < 18 || threads < 0) return 0;
     return threads;
 #endif
-}
-
-long long spec_monitor_avg_cpu_pct(void) {
-    if (_spec_mon_total_wall_us <= 0) return 0;
-    return (_spec_mon_total_cpu_us * 100) / _spec_mon_total_wall_us;
-}
-
-long long spec_monitor_peak_cpu_pct(void) {
-    return _spec_mon_peak_cpu_pct;
-}
-
-long long spec_monitor_avg_mem_kb(void) {
-    long long count = _spec_mon_sample_count;
-    if (count <= 0) return _spec_mon_peak_mem_kb;
-    return _spec_mon_mem_sum_kb / count;
-}
-
-long long spec_monitor_peak_mem_kb(void) {
-    return _spec_mon_peak_mem_kb;
-}
-
-void spec_monitor_start(void) {
-    int expected = 0;
-    if (!atomic_compare_exchange_strong(&_spec_mon_state, &expected, 1)) {
-        _spec_mon_state = 0;
-        return;
-    }
-    _spec_mon_sample_count = 0;
-    _spec_mon_mem_sum_kb = 0;
-    _spec_mon_peak_mem_kb = 0;
-    _spec_mon_peak_cpu_pct = 0;
-
-    _spec_mon_start_wall_us = spec_time_monotonic_ns() / 1000LL;
-    _spec_mon_start_cpu_us = spec_pal_get_cpu_time_us();
-
-    long long page_size = spec_pal_get_page_size();
-    long long last_wall_us = _spec_mon_start_wall_us;
-    long long last_cpu_us = _spec_mon_start_cpu_us;
-
-    while (atomic_load(&_spec_mon_state) == 1) {
-        for (int s = 0; s < 4 && atomic_load(&_spec_mon_state) == 1; s++) {
-            spec_time_sleep_ns(5000000LL);
-        }
-        if (atomic_load(&_spec_mon_state) != 1) break;
-
-        long long cur_rss_kb = spec_pal_get_current_rss_kb(page_size);
-        if (cur_rss_kb > 0) {
-            _spec_mon_mem_sum_kb += cur_rss_kb;
-            _spec_mon_sample_count++;
-            if (cur_rss_kb > _spec_mon_peak_mem_kb) {
-                _spec_mon_peak_mem_kb = cur_rss_kb;
-            }
-        }
-
-        long long now_wall_us = spec_time_monotonic_ns() / 1000LL;
-        long long now_cpu_us = spec_pal_get_cpu_time_us();
-
-        long long d_wall = now_wall_us - last_wall_us;
-        long long d_cpu = now_cpu_us - last_cpu_us;
-        if (d_wall >= 15000) {
-            long long cpu_pct = (d_cpu * 100) / d_wall;
-            if (cpu_pct > _spec_mon_peak_cpu_pct) {
-                _spec_mon_peak_cpu_pct = cpu_pct;
-            }
-            last_wall_us = now_wall_us;
-            last_cpu_us = now_cpu_us;
-        }
-    }
-    _spec_mon_state = 0;
-}
-
-void spec_monitor_stop(void) {
-    atomic_store(&_spec_mon_state, 2);
-
-    long long end_wall_us = spec_time_monotonic_ns() / 1000LL;
-    long long end_cpu_us = spec_pal_get_cpu_time_us();
-
-    _spec_mon_total_wall_us = end_wall_us - _spec_mon_start_wall_us;
-    _spec_mon_total_cpu_us = end_cpu_us - _spec_mon_start_cpu_us;
-
-    long long peak_ru = spec_pal_get_peak_rss_kb();
-    if (peak_ru > _spec_mon_peak_mem_kb) {
-        _spec_mon_peak_mem_kb = peak_ru;
-    }
-    long long avg_cpu = spec_monitor_avg_cpu_pct();
-    if (avg_cpu > _spec_mon_peak_cpu_pct) {
-        _spec_mon_peak_cpu_pct = avg_cpu;
-    }
 }
 
 void spec_process_exit(long long status) {

@@ -27,7 +27,7 @@ Class is IrHeldAndLazyBuilder{
 		fn:sourceFile: b:currentSourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;
-		b:currentMethod: m:name . '__ensure';
+		b:currentMethod: "{{m:name}}__ensure";
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
 		b:switchBlock(blk: entry);
@@ -93,6 +93,14 @@ Class is IrHeldAndLazyBuilder{
 				}
 				iv: b:emitDefaultVal(ty: hty);
 			}
+			if { m:memberType:isAtomic() && !m:initExpr:getSemType():isAtomic() && m:memberType:params:length() >= 1 } then {
+				local IrType is vty: b:irTypeForSem(st: m:initExpr:getSemType());
+				iv: b:emitAtomicCellNew(
+					scalarVal: iv,
+					fromTy: vty,
+					scalarSem: SemTypes:fromAstType(t: m:memberType:params:get(index: 0))
+				);
+			}
 			if { hty == IrType:Ptr && iv != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: iv));
 				b:emit(inst: IrInst:IrCall(
@@ -144,7 +152,7 @@ Class is IrHeldAndLazyBuilder{
 		fn:sourceFile: cls:sourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;
-		b:currentMethod: m:name . '__lazy_init';
+		b:currentMethod: "{{m:name}}__lazy_init";
 		fn:addParam(name: '%self', ty: IrType:Ptr);
 
 		local IrBlock is entry: fn:addBlock(label: 'entry');

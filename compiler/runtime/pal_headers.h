@@ -477,13 +477,3 @@ long long spec_pal_os_last_error_cstr(void);
 static int spec_in_flight_tasks = 0;
 static pthread_mutex_t spec_task_mutex = PTHREAD_MUTEX_INITIALIZER;
 static pthread_cond_t spec_task_cond = PTHREAD_COND_INITIALIZER;
-/* Process Resource Monitoring (instantaneous RSS and CPU sampling) */
-static _Atomic int _spec_mon_state = 0;
-static _Atomic long long _spec_mon_sample_count = 0;
-static _Atomic long long _spec_mon_mem_sum_kb = 0;
-static _Atomic long long _spec_mon_peak_mem_kb = 0;
-static _Atomic long long _spec_mon_peak_cpu_pct = 0;
-static long long _spec_mon_start_wall_us = 0;
-static long long _spec_mon_start_cpu_us = 0;
-static long long _spec_mon_total_wall_us = 0;
-static long long _spec_mon_total_cpu_us = 0;

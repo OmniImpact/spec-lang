@@ -14,8 +14,37 @@ Class is Process{
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Mem()],
-		['base', 'sysinternal', Process]
+		['base', 'sysinternal', [Process, Time]]
 	];
+
+	## Atomic monitor state block (9 x i64 slots: state, samples, memSum, peakMem, peakCpu, startWall, startCpu, totalWall, totalCpu).
+	held Int is monBuf: Process:allocMonBuf();
+
+	local held Function of Int is allocMonBuf(){
+		local Int is p: Mem:alloc(bytes: 72);
+		if { p != 0 } then {
+			Mem:set(dst: p, byteVal: 0, bytes: 72);
+		}
+		return p;
+	}
+
+	local Function of Int is monLoad(Int is slot){
+		local Int is p: Process:monBuf;
+		if { p == 0 } then { return 0; }
+		return Mem:atomicLoadI64(addr: p + slot * 8);
+	}
+
+	local Function is monStore(Int is slot, Int is val){
+		local Int is p: Process:monBuf;
+		if { p == 0 } then { return; }
+		Mem:atomicStoreI64(addr: p + slot * 8, val: val);
+	}
+
+	local Function is monAdd(Int is slot, Int is delta){
+		local Int is p: Process:monBuf;
+		if { p == 0 } then { return; }
+		Mem:atomicAddI64(addr: p + slot * 8, delta: delta);
+	}
 
 	local Function of Int is cstrAddr(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -184,36 +213,105 @@ Class is Process{
 
 	## Starts the background resource monitor task inside [scope] (samples RSS and CPU).
 	Function is monitorStart(ThreadScope is scope){
+		times 9 { (Int is i)
+			monStore(slot: i, val: 0);
+		}
+		local Int is startWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+		local Int is startCpu: base:sysinternal:Process:cpu_time_us();
+		monStore(slot: 5, val: startWall);
+		monStore(slot: 6, val: startCpu);
+		monStore(slot: 0, val: 1);
 		scope:spawn(task: local Function(){
 			if { !scope:isCancelled() } then {
-				base:sysinternal:Process:monitor_start();
+				runMonitorLoop(startWall: startWall, startCpu: startCpu);
+			} else {
+				monStore(slot: 0, val: 0);
 			}
 		});
 	}
 
+	local Function is runMonitorLoop(Int is startWall, Int is startCpu){
+		local Int is lastWall: startWall;
+		local Int is lastCpu: startCpu;
+		while { monLoad(slot: 0) == 1 } {
+			local Int is s: 0;
+			while { s < 4 && monLoad(slot: 0) == 1 } {
+				base:sysinternal:Time:time_sleep_ns(ns: 5000000);
+				s++;
+			}
+			if { monLoad(slot: 0) == 1 } then {
+				local Int is curRss: base:sysinternal:Process:mem_current_kb();
+				if { curRss > 0 } then {
+					monAdd(slot: 2, delta: curRss);
+					monAdd(slot: 1, delta: 1);
+					if { curRss > monLoad(slot: 3) } then {
+						monStore(slot: 3, val: curRss);
+					}
+				}
+				local Int is nowWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+				local Int is nowCpu: base:sysinternal:Process:cpu_time_us();
+				local Int is dWall: nowWall - lastWall;
+				local Int is dCpu: nowCpu - lastCpu;
+				if { dWall >= 15000 } then {
+					local Int is cpuPct: (dCpu * 100) / dWall;
+					if { cpuPct > monLoad(slot: 4) } then {
+						monStore(slot: 4, val: cpuPct);
+					}
+					lastWall: nowWall;
+					lastCpu: nowCpu;
+				}
+			}
+		}
+		local Int is p: Process:monBuf;
+		if { p != 0 } then {
+			Mem:atomicCasI64(addr: p, expected: 2, desired: 0);
+		}
+	}
+
 	## Stops the background resource monitor thread and computes final metrics.
 	Function is monitorStop(){
-		base:sysinternal:Process:monitor_stop();
+		monStore(slot: 0, val: 2);
+		local Int is waitIters: 0;
+		while { monLoad(slot: 0) == 2 && waitIters < 50 } {
+			base:sysinternal:Time:time_sleep_ns(ns: 1000000);
+			waitIters++;
+		}
+		local Int is endWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+		local Int is endCpu: base:sysinternal:Process:cpu_time_us();
+		monStore(slot: 7, val: endWall - monLoad(slot: 5));
+		monStore(slot: 8, val: endCpu - monLoad(slot: 6));
+		local Int is peakRu: base:sysinternal:Process:mem_peak_kb();
+		if { peakRu > monLoad(slot: 3) } then {
+			monStore(slot: 3, val: peakRu);
+		}
+		local Int is avgCpu: monitorAvgCpuPct();
+		if { avgCpu > monLoad(slot: 4) } then {
+			monStore(slot: 4, val: avgCpu);
+		}
 	}
 
 	## Returns the average memory usage in kilobytes.
 	Function of Int is monitorAvgMemKb(){
-		return base:sysinternal:Process:monitor_avg_mem_kb();
+		local Int is count: monLoad(slot: 1);
+		if { count <= 0 } then { return monLoad(slot: 3); }
+		return monLoad(slot: 2) / count;
 	}
 
 	## Returns the peak memory usage in kilobytes.
 	Function of Int is monitorPeakMemKb(){
-		return base:sysinternal:Process:monitor_peak_mem_kb();
+		return monLoad(slot: 3);
 	}
 
 	## Returns the average CPU usage percentage (sum of cores, can exceed 100%).
 	Function of Int is monitorAvgCpuPct(){
-		return base:sysinternal:Process:monitor_avg_cpu_pct();
+		local Int is wall: monLoad(slot: 7);
+		if { wall <= 0 } then { return 0; }
+		return (monLoad(slot: 8) * 100) / wall;
 	}
 
 	## Returns the peak interval CPU usage percentage (sum of cores, can exceed 100%).
 	Function of Int is monitorPeakCpuPct(){
-		return base:sysinternal:Process:monitor_peak_cpu_pct();
+		return monLoad(slot: 4);
 	}
 
 	## Freezes a map for lock-free concurrent reads across worker threads.

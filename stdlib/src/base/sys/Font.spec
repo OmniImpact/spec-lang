@@ -9,6 +9,7 @@ Class is Font{
 		['base', 'sys', as File()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', [FontConfig, OpenTypeGpos, OsError, as Process(), SpinLock]],
+		['base', 'sys', 'font', FontEngine],
 		['base', 'struct', Array],
 		['base', 'sysinternal', [Font, Math]]
 	];
@@ -48,6 +49,63 @@ Class is Font{
 	OpenTypeGpos is gposTable: ();
 	Boolean is hasGposTable: false;
 	local SpinLock is cacheLock: ();
+
+	local Function of Boolean is usePureSpecEngine(){
+		return Process:osName() != 'macos';
+	}
+
+	local Function of Int is engInitMemory(Int is dataPtr, Int is dataLen){
+		if { usePureSpecEngine() } then { return FontEngine:initMemory(dataPtr: dataPtr, dataLen: dataLen); }
+		return base:sysinternal:Font:pal_font_init_memory(data_ptr: dataPtr, data_len: dataLen);
+	}
+
+	local Function is engClose(Int is fh){
+		if { usePureSpecEngine() } then { FontEngine:close(handle: fh); }
+		else { base:sysinternal:Font:pal_font_close(handle: fh); }
+	}
+
+	local Function of Float is engScale(Int is fh, Int is pixelHeight){
+		if { usePureSpecEngine() } then { return FontEngine:scale(handle: fh, pixelHeight: pixelHeight); }
+		return base:sysinternal:Font:pal_font_scale(handle: fh, pixel_height: pixelHeight);
+	}
+
+	local Function of Int is engVmetrics(Int is fh, Int is outPtr){
+		if { usePureSpecEngine() } then { return FontEngine:vmetrics(handle: fh, outPtr: outPtr); }
+		return base:sysinternal:Font:pal_font_vmetrics(handle: fh, out_3_i32_ptr: outPtr);
+	}
+
+	local Function of Int is engHmetrics(Int is fh, Int is cp, Int is outPtr){
+		if { usePureSpecEngine() } then { return FontEngine:hmetrics(handle: fh, cp: cp, outPtr: outPtr); }
+		return base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: outPtr);
+	}
+
+	local Function of Int is engKern(Int is fh, Int is cp1, Int is cp2){
+		if { usePureSpecEngine() } then { return FontEngine:kernAdvance(handle: fh, cp1: cp1, cp2: cp2); }
+		return base:sysinternal:Font:pal_font_kern_advance(handle: fh, cp1: cp1, cp2: cp2);
+	}
+
+	local Function of Int is engGlyphBoxSubpixel(Int is fh, Int is cp, Int is pixelHeight, Float is shiftX, Int is outPtr){
+		if { usePureSpecEngine() } then {
+			return FontEngine:glyphBoxSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, outPtr: outPtr);
+		}
+		return base:sysinternal:Font:pal_font_glyph_box_subpixel(
+			handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, out_4_i32_ptr: outPtr
+		);
+	}
+
+	local Function of Int is engRasterizeSubpixel(Int is fh, Int is cp, Int is pixelHeight, Float is shiftX, Int is dstPtr, Int is gw, Int is gh){
+		if { usePureSpecEngine() } then {
+			return FontEngine:rasterizeGlyphSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, dstPtr: dstPtr, gw: gw, gh: gh);
+		}
+		return base:sysinternal:Font:pal_font_rasterize_glyph_subpixel(
+			handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, dst_ptr: dstPtr, gw: gw, gh: gh
+		);
+	}
+
+	local Function of Boolean is engHasGlyph(Int is fh, Int is cp){
+		if { usePureSpecEngine() } then { return FontEngine:hasGlyph(handle: fh, cp: cp); }
+		return base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: cp) != 0;
+	}
 
 	local Function of Int is cstrAddr(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -171,14 +229,14 @@ Class is Font{
 			if { existing == key } then { return off; }
 			if { existing == 0 } then {
 				local Float is shiftX: base:sysinternal:Math:math_to_float(v: phase) * 0.25;
-				base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: metricsAddr);
+				engHmetrics(fh: fh, cp: cp, outPtr: metricsAddr);
 				local Int is adv: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
-				local Int is boxRet: base:sysinternal:Font:pal_font_glyph_box_subpixel(
-					handle: fh,
+				local Int is boxRet: engGlyphBoxSubpixel(
+					fh: fh,
 					cp: cp,
-					pixel_height: pixelHeight,
-					shift_x: shiftX,
-					out_4_i32_ptr: metricsAddr
+					pixelHeight: pixelHeight,
+					shiftX: shiftX,
+					outPtr: metricsAddr
 				);
 				local Int is isColor: if({ boxRet == 2 }, { 1 }, { 0 });
 				local Int is bpp: if({ isColor != 0 }, { 4 }, { 1 });
@@ -192,12 +250,12 @@ Class is Font{
 				if { gw > 0 && gh > 0 } then {
 					bmp: Mem:alloc(bytes: gw * gh * bpp);
 					if { bmp != 0 } then {
-						base:sysinternal:Font:pal_font_rasterize_glyph_subpixel(
-							handle: fh,
+						engRasterizeSubpixel(
+							fh: fh,
 							cp: cp,
-							pixel_height: pixelHeight,
-							shift_x: shiftX,
-							dst_ptr: bmp,
+							pixelHeight: pixelHeight,
+							shiftX: shiftX,
+							dstPtr: bmp,
 							gw: gw,
 							gh: gh
 						);
@@ -225,7 +283,7 @@ Class is Font{
 	Function of Boolean is loadMemory(Int is dataAddr, Int is byteLen){
 		if { handle > 0 } then { close(); }
 		if { dataAddr == 0 || byteLen <= 0 } then { return false; }
-		handle: base:sysinternal:Font:pal_font_init_memory(data_ptr: dataAddr, data_len: byteLen);
+		handle: engInitMemory(dataPtr: dataAddr, dataLen: byteLen);
 		ownsHandle: true;
 		return handle > 0;
 	}
@@ -259,7 +317,7 @@ Class is Font{
 	}
 
 	local Function of Int is kernAdvanceFor(Int is fontHandle, Int is cp1, Int is cp2){
-		local Int is k: base:sysinternal:Font:pal_font_kern_advance(handle: fontHandle, cp1: cp1, cp2: cp2);
+		local Int is k: engKern(fh: fontHandle, cp1: cp1, cp2: cp2);
 		if { k != 0 } then { return k; }
 		if { fontHandle == handle } then {
 			if { !hasGposTable } then { return 0; }
@@ -298,7 +356,7 @@ Class is Font{
 		local Int is cached: Font:cachedState:get(index: 0);
 		if { cached > 0 } then {
 			if { handle > 0 && ownsHandle } then {
-				base:sysinternal:Font:pal_font_close(handle: handle);
+				engClose(fh: handle);
 			}
 			handle: cached;
 			ownsHandle: false;
@@ -348,7 +406,7 @@ Class is Font{
 		local Int is cached: Font:cachedState:get(index: slot);
 		if { cached > 0 } then {
 			if { handle > 0 && ownsHandle } then {
-				base:sysinternal:Font:pal_font_close(handle: handle);
+				engClose(fh: handle);
 			}
 			handle: cached;
 			ownsHandle: false;
@@ -409,7 +467,7 @@ Class is Font{
 		local Int is cached: Font:cachedState:get(index: slot);
 		if { cached > 0 } then {
 			if { handle > 0 && ownsHandle } then {
-				base:sysinternal:Font:pal_font_close(handle: handle);
+				engClose(fh: handle);
 			}
 			handle: cached;
 			ownsHandle: false;
@@ -506,7 +564,7 @@ Class is Font{
 	## Returns `true` if this font contains a non-`.notdef` glyph for Unicode codepoint [cp].
 	Function of Boolean is hasGlyph(Int is cp){
 		if { handle <= 0 } then { return false; }
-		return base:sysinternal:Font:pal_font_has_glyph(handle: handle, cp: cp) != 0;
+		return engHasGlyph(fh: handle, cp: cp);
 	}
 
 	## Registers an additional fallback [font] used when a codepoint is missing from this font.
@@ -525,7 +583,7 @@ Class is Font{
 		if { !fileExists(path: p) } then { return -1; }
 		local String is bytes: fileReadResult(path: p):unwrapOr(default: '');
 		if { bytes:length() <= 0 } then { return -1; }
-		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: :cstrAddr(s: bytes), data_len: bytes:length());
+		local Int is fh: engInitMemory(dataPtr: :cstrAddr(s: bytes), dataLen: bytes:length());
 		if { fh > 0 } then {
 			Font:cachedFallbackHandles:add(item: fh);
 			local OpenTypeGpos is fbGpos: ();
@@ -591,7 +649,7 @@ Class is Font{
 			local Int is i: 0;
 			while { i < Font:cachedFallbackHandles:length() } {
 				local Int is fh: Font:cachedFallbackHandles:get(index: i);
-				if { base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: 128220) != 0 } then {
+				if { engHasGlyph(fh: fh, cp: 128220) } then {
 					found: fh;
 					i: Font:cachedFallbackHandles:length();
 				}
@@ -606,7 +664,7 @@ Class is Font{
 		Font:fallbackLock:lock();
 		push(action: local Function(){ Font:fallbackLock:unlock(); });
 		local Int is eh: ensureEmojiHandleLocked();
-		if { eh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: eh, cp: cp) != 0 } then {
+		if { eh > 0 && engHasGlyph(fh: eh, cp: cp) } then {
 			return eh;
 		}
 		return 0;
@@ -633,7 +691,7 @@ Class is Font{
 		i: 0;
 		while { i < Font:cachedFallbackHandles:length() } {
 			local Int is fh: Font:cachedFallbackHandles:get(index: i);
-			if { base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: cp) != 0 } then {
+			if { engHasGlyph(fh: fh, cp: cp) } then {
 				Font:fallbackLock:unlock();
 				return fh;
 			}
@@ -662,7 +720,7 @@ Class is Font{
 			}
 			if { fbPath != '' } then {
 				local Int is newFh: loadFallbackPathLocked(p: fbPath);
-				if { newFh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: newFh, cp: cp) != 0 } then {
+				if { newFh > 0 && engHasGlyph(fh: newFh, cp: cp) } then {
 					Font:fallbackLock:unlock();
 					return newFh;
 				}
@@ -683,7 +741,7 @@ Class is Font{
 			ensureMetricsBuf();
 			p: metricsAddr;
 		}
-		base:sysinternal:Font:pal_font_hmetrics(handle: handle, cp: 32, out_2_i32_ptr: p);
+		engHmetrics(fh: handle, cp: 32, outPtr: p);
 		local Int is adv: Mem:loadS32(ptr: p, byteOffset: 0);
 		return base:sysinternal:Math:math_to_float(v: adv) * baseScale + tracking;
 	}
@@ -706,7 +764,7 @@ Class is Font{
 				ensureMetricsBuf();
 				bufPtr: metricsAddr;
 			}
-			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
+			local Float is baseScale: engScale(fh: handle, pixelHeight: pixelHeight);
 			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
 			local Float is tracking: base:sysinternal:Math:math_to_float(v: pixelHeight) * sp;
 			local Float is tabAdv: -1.0;
@@ -730,12 +788,12 @@ Class is Font{
 						local Int is nextOff: idx + step;
 						local Boolean is hasVs16: (nextOff < len) && (utf8CodeAt(text: text, idx: nextOff, len: len) == 65039);
 						local Int is gh: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
-						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
+						local Float is gScale: if({ gh == handle }, { baseScale }, { engScale(fh: gh, pixelHeight: pixelHeight) });
 						if { prevCp != 0 && prevH == gh } then {
 							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
 							xpos: xpos + base:sysinternal:Math:math_to_float(v: kern) * gScale;
 						}
-						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
+						engHmetrics(fh: gh, cp: cp, outPtr: bufPtr);
 						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
 						xpos: xpos + base:sysinternal:Math:math_to_float(v: adv) * gScale + tracking;
 						prevCp: cp;
@@ -765,7 +823,7 @@ Class is Font{
 				ensureMetricsBuf();
 				bufPtr: metricsAddr;
 			}
-			local Float is baseScale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
+			local Float is baseScale: engScale(fh: handle, pixelHeight: pixelHeight);
 			local Float is sp: if({ spacing >= 0.0 }, { spacing }, { letterSpacing });
 			local Float is tracking: base:sysinternal:Math:math_to_float(v: pixelHeight) * sp;
 			local Float is tabAdv: -1.0;
@@ -788,12 +846,12 @@ Class is Font{
 					if { cp >= 32 && !isVariationSelector(cp: cp) } then {
 						local Boolean is hasVs16: (idx < len) && (utf8CodeAt(text: text, idx: idx, len: len) == 65039);
 						local Int is gh: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
-						local Float is gScale: if({ gh == handle }, { baseScale }, { base:sysinternal:Font:pal_font_scale(handle: gh, pixel_height: pixelHeight) });
+						local Float is gScale: if({ gh == handle }, { baseScale }, { engScale(fh: gh, pixelHeight: pixelHeight) });
 						if { prevCp != 0 && prevH == gh } then {
 							local Int is kern: kernAdvanceFor(fontHandle: gh, cp1: prevCp, cp2: cp);
 							xpos: xpos + base:sysinternal:Math:math_to_float(v: kern) * gScale;
 						}
-						base:sysinternal:Font:pal_font_hmetrics(handle: gh, cp: cp, out_2_i32_ptr: bufPtr);
+						engHmetrics(fh: gh, cp: cp, outPtr: bufPtr);
 						local Int is adv: Mem:loadS32(ptr: bufPtr, byteOffset: 0);
 						xpos: xpos + base:sysinternal:Math:math_to_float(v: adv) * gScale + tracking;
 						prevCp: cp;
@@ -819,8 +877,8 @@ Class is Font{
 		local Int is res: pixelHeight;
 		if { handle > 0 } then {
 			ensureMetricsBuf();
-			local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
-			base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
+			local Float is scale: engScale(fh: handle, pixelHeight: pixelHeight);
+			engVmetrics(fh: handle, outPtr: metricsAddr);
 			local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
 			local Int is descent: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
 			local Int is h: roundToInt(v: ((ascent - descent) as Float) * scale);
@@ -839,7 +897,7 @@ Class is Font{
 		fallbacksLoaded: false;
 		if { handle > 0 } then {
 			if { ownsHandle } then {
-				base:sysinternal:Font:pal_font_close(handle: handle);
+				engClose(fh: handle);
 			}
 			handle: -1;
 			ownsHandle: true;
@@ -995,7 +1053,7 @@ Class is Font{
 		Int is prevCp, Int is prevH, Array of Int is outPrev
 	){
 		local Int is gHandle: resolveHandleForWithHint(cp: cp, preferEmoji: isEmojiCandidate(cp: cp, hasVs16: hasVs16));
-		local Float is gScale: if({ gHandle == handle }, { scale }, { base:sysinternal:Font:pal_font_scale(handle: gHandle, pixel_height: pixelHeight) });
+		local Float is gScale: if({ gHandle == handle }, { scale }, { engScale(fh: gHandle, pixelHeight: pixelHeight) });
 		local Float is nextX: xpos;
 		if { prevCp != 0 && prevH == gHandle } then {
 			nextX: nextX + base:sysinternal:Math:math_to_float(v: kernAdvanceFor(fontHandle: gHandle, cp1: prevCp, cp2: cp)) * gScale;
@@ -1060,8 +1118,8 @@ Class is Font{
 			return true;
 		}
 		ensureMetricsBuf();
-		local Float is scale: base:sysinternal:Font:pal_font_scale(handle: handle, pixel_height: pixelHeight);
-		base:sysinternal:Font:pal_font_vmetrics(handle: handle, out_3_i32_ptr: metricsAddr);
+		local Float is scale: engScale(fh: handle, pixelHeight: pixelHeight);
+		engVmetrics(fh: handle, outPtr: metricsAddr);
 		local Int is ascent: Mem:loadS32(ptr: metricsAddr, byteOffset: 0);
 		local Int is descent: Mem:loadS32(ptr: metricsAddr, byteOffset: 4);
 		local Int is lineGap: Mem:loadS32(ptr: metricsAddr, byteOffset: 8);
