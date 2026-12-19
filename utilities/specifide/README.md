@@ -1,6 +1,6 @@
-# Specified (`specifide`)
+# Specifide (`specifide`)
 
-Specified — the Spec IDE, built with Spec's `base:suit`, `base:scrap`, `base:stitch`, and `base:wardrobe` GUI stack using strict CIMV architecture.
+Specifide — the Spec IDE, built with Spec's `base:suit`, `base:scrap`, `base:stitch`, and `base:wardrobe` GUI stack using strict CIMV architecture.
 
 ## Build & Run
 

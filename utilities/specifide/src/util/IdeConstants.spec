@@ -5,8 +5,8 @@
 Class is IdeConstants{
 	replace [String] is namespace: ['specifide', 'util'];
 
-	held String is APP_TITLE: 'Specified';
-	held String is APP_SUBTITLE: 'Specified — the Spec IDE';
+	held String is APP_TITLE: 'Specifide';
+	held String is APP_SUBTITLE: 'Specifide — the Spec IDE';
 	held String is CONFIG_APP_NAME: 'specifide';
 	held String is RECENT_CONFIG_FILE: 'recent.json';
 	held String is LAYOUT_CONFIG_FILE: 'layout.json';

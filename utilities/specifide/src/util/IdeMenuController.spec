@@ -145,7 +145,7 @@ Class is IdeMenuController{
 		local MenuEntry is helpMenu: (
 			label: 'Help',
 			shortcut: 'Alt+H',
-			children: Array([IdeMenus:action(label: 'About Specified', onSelect: actions:onAbout)])
+			children: Array([IdeMenus:action(label: 'About Specifide', onSelect: actions:onAbout)])
 		);
 		return Array([fileMenu, eMenu, vMenu, rMenu, dMenu, toolsMenu, helpMenu]);
 	}

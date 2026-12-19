@@ -1,7 +1,7 @@
 {
   "name": "specifide",
   "version": "0.1.0",
-  "description": "Specified - the Spec IDE",
+  "description": "Specifide - the Spec IDE",
   "options": [
     {
       "short": "d",

@@ -190,7 +190,7 @@ Class of SuitView is WizardView{
 						])
 					) as Node,
 					Label(
-						text: 'Adds "specSourcePath" to the project manifest so Specified can manage, build, and contribute to the Spec repository.',
+						text: 'Adds "specSourcePath" to the project manifest so Specifide can manage, build, and contribute to the Spec repository.',
 						muted: true,
 						wrap: true
 					)

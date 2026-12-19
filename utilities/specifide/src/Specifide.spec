@@ -1,5 +1,5 @@
 #! Package specifide
-#! Entry point for `specifide` ("Specified - the Spec IDE").
+#! Entry point for `specifide` ("Specifide - the Spec IDE").
 
 ## Application composition root wiring theme, `ThreadScope`, ports, coordinators, and [IdeRootView].
 Class is Specifide{
@@ -23,7 +23,7 @@ Class is Specifide{
 		['specifide', 'view', 'tools', TerminalWindowHost]
 	];
 
-	## Launches the Specified desktop IDE window with background parser and PTY workers.
+	## Launches the Specifide desktop IDE window with background parser and PTY workers.
 	replace Function is init(){
 		local SuitApp is app: (
 			title: IdeConstants:APP_TITLE,
