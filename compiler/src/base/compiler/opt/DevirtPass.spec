@@ -160,6 +160,7 @@ Class of SpecOptimizer is DevirtPass{
 					IrInst:Release: local Function of Boolean(String is val){ return val == selfName; },
 					IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){ return hasVal && val == selfName; },
 					IrInst:IrCast: local Function of Boolean(String is dst, String is val, IrType is fromType, IrType is toType){ return val == selfName; },
+					IrInst:IrCastU: local Function of Boolean(String is dst, String is val, IrType is fromType, IrType is toType){ return val == selfName; },
 					IrInst:Cmp: local Function of Boolean(String is dst, String is op, String is lhs, String is rhs, IrType is ty){
 						return lhs == selfName || rhs == selfName;
 					},

@@ -293,6 +293,7 @@ Class of SpecOptimizer is PoolElisionPass{
 			IrInst:FieldPtr: local Function of Boolean(String is dst, String is objPtr, String is structName, Int is fieldIndex){ return objPtr == reg; },
 			IrInst:PtrElem: local Function of Boolean(String is dst, String is basePtr, Int is index){ return basePtr == reg; },
 			IrInst:IrCast: local Function of Boolean(String is dst, String is val, IrType is fromType, IrType is toType){ return val == reg; },
+			IrInst:IrCastU: local Function of Boolean(String is dst, String is val, IrType is fromType, IrType is toType){ return val == reg; },
 			IrInst:Retain: local Function of Boolean(String is val){ return val == reg; },
 			IrInst:Release: local Function of Boolean(String is val){ return val == reg; },
 			IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){ return hasVal && val == reg; },
@@ -434,6 +435,7 @@ Class of SpecOptimizer is PoolElisionPass{
 
 			if { !closed && blk:insts:length() > 0 } then {
 				local IrInst is term: blk:insts:get(index: blk:insts:length() - 1);
+				local Boolean is escapedRet: false;
 				match term when [
 					IrInst:Br: local Function(String is target){
 						if { labelToIdx:has(key: target) && !visited:has(key: target) } then {
@@ -454,8 +456,12 @@ Class of SpecOptimizer is PoolElisionPass{
 							workIdx:push(item: 0);
 						}
 					},
+					IrInst:Ret: local Function(Boolean is _hv, String is _v, IrType is _t){
+						escapedRet: true;
+					},
 					else: { }
 				]
+				if { escapedRet } then { return false; }
 			}
 		}
 		return true;

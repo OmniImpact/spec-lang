@@ -325,7 +325,7 @@ Class of SpecOptimizer is IrInlinePass{
 					elseLabel: pfx . elseLabel
 				);
 			},
-			else: { return IrInst:Br(target: contLbl); }
+			else: { return inst; }
 		]);
 	}
 
