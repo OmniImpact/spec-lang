@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestTtfFont{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'sys', [as File(), FontConfig, as Mem(), as Process()]],
-		['base', 'sys', 'font', TtfFont]
+		['base', 'sys', 'font', [TtfFont, WinFontScan]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'sys', 'ttf'];
@@ -89,5 +89,15 @@ Class of SpecUnitTest is TestTtfFont{
 			Assert:isTrue(condition: eNz > 10);
 		}
 		font:destroy();
+	}
+
+	Function is testWinFontScanInspectAndCodepoint(){
+		local String is path: findSystemTtf();
+		if { path == '' } then { return; }
+		local [Int] is info: WinFontScan:inspectTtf(path: path);
+		Assert:areEqualInt(expected: 2, actual: info:length());
+		Assert:isTrue(condition: info:get(index: 1, default: 0) >= 80);
+		Assert:isTrue(condition: WinFontScan:ttfHasCodepoint(path: path, cp: 65));
+		Assert:isFalse(condition: WinFontScan:ttfHasCodepoint(path: path, cp: 1114110));
 	}
 }

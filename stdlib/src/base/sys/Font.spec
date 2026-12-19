@@ -9,7 +9,7 @@ Class is Font{
 		['base', 'sys', as File()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', [FontConfig, OpenTypeGpos, OsError, as Process(), SpinLock]],
-		['base', 'sys', 'font', FontEngine],
+		['base', 'sys', 'font', [FontEngine, WinFontScan]],
 		['base', 'struct', Array],
 		['base', 'sysinternal', [Font, Math]]
 	];
@@ -351,6 +351,41 @@ Class is Font{
 		return true;
 	}
 
+	local Function of String is palFindPath(Int is mono, Int is bold, Int is italic){
+		local Int is pathBuf: Mem:alloc(bytes: 512);
+		if { pathBuf == 0 } then { return ''; }
+		local Int is pathLen: base:sysinternal:Font:pal_font_find_path(
+			mono: mono, bold: bold, italic: italic, out_buf: pathBuf, out_cap: 512
+		);
+		local String is out: if({ pathLen > 0 }, { Mem:strFromBytes(srcAddr: pathBuf, len: pathLen) }, { '' });
+		Mem:free(ptr: pathBuf);
+		return out;
+	}
+
+	local Function of String is findSystemFontPath(Boolean is mono, Boolean is bold, Boolean is italic){
+		local String is os: Process:osName();
+		if { os == 'windows' } then {
+			return WinFontScan:findStyledPath(mono: mono, bold: bold, italic: italic);
+		}
+		if { os == 'linux' && !mono && !bold && !italic } then {
+			return FontConfig:defaultSansPath();
+		}
+		if { os == 'macos' } then {
+			return palFindPath(mono: if({ mono }, { 1 }, { 0 }), bold: if({ bold }, { 1 }, { 0 }), italic: if({ italic }, { 1 }, { 0 }));
+		}
+		return '';
+	}
+
+	local Function of String is findFallbackFontPath(Int is cp){
+		local String is os: Process:osName();
+		return match os when [
+			'linux': FontConfig:findFallbackPath(cp: cp),
+			'windows': WinFontScan:findFallbackPath(cp: cp),
+			'macos': palFindPath(mono: -1, bold: cp, italic: 0),
+			else: ''
+		];
+	}
+
 	## Resolves and loads the OS default sans-serif TrueType font (cached process-wide).
 	Function of Boolean is loadDefault(){
 		local Int is cached: Font:cachedState:get(index: 0);
@@ -363,17 +398,7 @@ Class is Font{
 			bindCachedGpos(fontHandle: cached);
 			return true;
 		}
-		local String is resolved: '';
-		if { Process:osName() == 'linux' } then {
-			resolved: FontConfig:defaultSansPath();
-		} else {
-			local Int is pathBuf: Mem:alloc(bytes: 512);
-			local Int is pathLen: base:sysinternal:Font:pal_font_default_path(out_buf: pathBuf, out_cap: 512);
-			if { pathLen > 0 } then {
-				resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
-			}
-			Mem:free(ptr: pathBuf);
-		}
+		local String is resolved: findSystemFontPath(mono: false, bold: false, italic: false);
 		if { resolved != '' && load(path: resolved) } then {
 			Font:cachedState:set(index: 0, item: handle);
 			ownsHandle: false;
@@ -413,15 +438,7 @@ Class is Font{
 			bindCachedGpos(fontHandle: cached);
 			return true;
 		}
-		local Int is bFlag: if({ bold }, { 1 }, { 0 });
-		local Int is iFlag: if({ italic }, { 1 }, { 0 });
-		local Int is pathBuf: Mem:alloc(bytes: 512);
-		local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: 0, bold: bFlag, italic: iFlag, out_buf: pathBuf, out_cap: 512);
-		local String is resolved: '';
-		if { pathLen > 0 } then {
-			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
-		}
-		Mem:free(ptr: pathBuf);
+		local String is resolved: findSystemFontPath(mono: false, bold: bold, italic: italic);
 		if { resolved != '' && load(path: resolved) } then {
 			Font:cachedState:set(index: slot, item: handle);
 			ownsHandle: false;
@@ -474,15 +491,7 @@ Class is Font{
 			bindCachedGpos(fontHandle: cached);
 			return true;
 		}
-		local Int is bFlag: if({ bold }, { 1 }, { 0 });
-		local Int is iFlag: if({ italic }, { 1 }, { 0 });
-		local Int is pathBuf: Mem:alloc(bytes: 512);
-		local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: 1, bold: bFlag, italic: iFlag, out_buf: pathBuf, out_cap: 512);
-		local String is resolved: '';
-		if { pathLen > 0 } then {
-			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
-		}
-		Mem:free(ptr: pathBuf);
+		local String is resolved: findSystemFontPath(mono: true, bold: bold, italic: italic);
 		if { resolved != '' && load(path: resolved) } then {
 			Font:cachedState:set(index: slot, item: handle);
 			ownsHandle: false;
@@ -630,17 +639,7 @@ Class is Font{
 		local Int is eh: Font:cachedEmojiHandle:get(index: 0);
 		if { eh != -1 } then { return eh; }
 		local Int is found: 0;
-		local String is emojiPath: '';
-		if { Process:osName() == 'linux' } then {
-			emojiPath: FontConfig:findFallbackPath(cp: 128220);
-		} else {
-			local Int is pathBuf: Mem:alloc(bytes: 512);
-			if { pathBuf != 0 } then {
-				local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: 128220, italic: 0, out_buf: pathBuf, out_cap: 512);
-				if { pathLen > 0 } then { emojiPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen); }
-				Mem:free(ptr: pathBuf);
-			}
-		}
+		local String is emojiPath: findFallbackFontPath(cp: 128220);
 		if { emojiPath != '' } then {
 			local Int is newFh: loadFallbackPathLocked(p: emojiPath);
 			if { newFh > 0 } then { found: newFh; }
@@ -707,17 +706,7 @@ Class is Font{
 			i: i + 1;
 		}
 		if { !alreadyMissing } then {
-			local String is fbPath: '';
-			if { Process:osName() == 'linux' } then {
-				fbPath: FontConfig:findFallbackPath(cp: cp);
-			} else {
-				local Int is pathBuf: Mem:alloc(bytes: 512);
-				if { pathBuf != 0 } then {
-					local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: cp, italic: 0, out_buf: pathBuf, out_cap: 512);
-					if { pathLen > 0 } then { fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen); }
-					Mem:free(ptr: pathBuf);
-				}
-			}
+			local String is fbPath: findFallbackFontPath(cp: cp);
 			if { fbPath != '' } then {
 				local Int is newFh: loadFallbackPathLocked(p: fbPath);
 				if { newFh > 0 && engHasGlyph(fh: newFh, cp: cp) } then {
