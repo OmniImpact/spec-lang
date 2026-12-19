@@ -1,5 +1,5 @@
 #! Package specifide:view:editor
-#! Pure CIMV [SuitView] rendering the main-area tabs (`CodeEditorView`, `LintView`, and `TestsView`).
+#! Pure CIMV [SuitView] rendering the main-area tabs (`CodeEditorView`, `LintView`, `TestsView`, `SettingsView`).
 
 ## Central main-area tab host driven by [IEditorCoordinator].
 Class of SuitView is EditorAreaView{
@@ -19,16 +19,19 @@ Class of SuitView is EditorAreaView{
 	local CodeEditorView is editorBody: ();
 	local Node is lintPage: ();
 	local Node is testsPage: ();
+	local Node is settingsPage: ();
 
 	## Initializes [EditorAreaView] with hoisted [editorCoord] and optional main-area tool pages.
 	replace Function is init(
 		IEditorCoordinator is editorCoord,
 		Node is lintPage: (),
-		Node is testsPage: ()
+		Node is testsPage: (),
+		Node is settingsPage: ()
 	){
 		:editorCoord: editorCoord;
 		:lintPage: lintPage;
 		:testsPage: testsPage;
+		:settingsPage: settingsPage;
 	}
 
 	## Releases the embedded [CodeEditorView] and owned tool views during workspace teardown.
@@ -91,11 +94,19 @@ Class of SuitView is EditorAreaView{
 			children: Array([testsPage])
 		) as Node;
 
+		local Node is settingsSlot: Column(
+			gapPt: 0.0,
+			crossAlign: Align:STRETCH,
+			visible: editorCoord:activePageIsSettings(),
+			flexFlags: Array([true]),
+			children: Array([settingsPage])
+		) as Node;
+
 		local Node is mainStack: Column(
 			gapPt: 0.0,
 			crossAlign: Align:STRETCH,
-			flexFlags: Array([true, true, true]),
-			children: Array([editorPane, lintSlot, testsSlot])
+			flexFlags: Array([true, true, true, true]),
+			children: Array([editorPane, lintSlot, testsSlot, settingsSlot])
 		) as Node;
 
 		return TabContainer(

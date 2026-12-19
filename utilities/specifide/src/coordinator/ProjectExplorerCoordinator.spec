@@ -250,6 +250,13 @@ Class of IProjectExplorerCoordinator is ProjectExplorerCoordinator{
 		reloadActiveDir(preserveExpanded: true);
 	}
 
+	## Explicitly sets hidden-file visibility to [next] and reloads the tree when changed.
+	Function is setShowHidden(Boolean is next){
+		if { showHiddenEm:current() == next } then { return; }
+		showHiddenEm:emit(value: next);
+		reloadActiveDir(preserveExpanded: true);
+	}
+
 	replace Function is expandAll(){
 		local [TreeNode] is stack: [];
 		local Map of Boolean is visited: Map();

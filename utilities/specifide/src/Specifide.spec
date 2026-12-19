@@ -14,7 +14,7 @@ Class is Specifide{
 		['specifide', 'coordinator', IdeCoordinator],
 		['specifide', 'coordinator', 'interfaces', IPtyPort],
 		['specifide', 'util', [
-			AppConfigStoreAdapter, AppRunnerAdapter, BuildServiceAdapter, DapSessionAdapter,
+			AppConfigStoreAdapter, AppRunnerAdapter, AppSettingsStoreAdapter, BuildServiceAdapter, DapSessionAdapter,
 			FileStoreAdapter, FileTreeProviderAdapter, FileWatcherAdapter, IdeConstants, IdeHostAdapter, IdeIcons,
 			ParserServiceAdapter, ProjectInspectorAdapter, ProjectManifestStoreAdapter,
 			ProjectScaffolderAdapter, ProjectSettingsStoreAdapter, PtyPortAdapter, RecentStoreAdapter
@@ -45,6 +45,7 @@ Class is Specifide{
 			local IdeCoordinator is coord: (
 				recentStore: RecentStoreAdapter(),
 				configStore: AppConfigStoreAdapter(),
+				appSettingsStore: AppSettingsStoreAdapter(),
 				inspector: ProjectInspectorAdapter(),
 				manifestStore: ProjectManifestStoreAdapter(),
 				fileTreeProvider: FileTreeProviderAdapter(),

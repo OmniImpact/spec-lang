@@ -6,6 +6,7 @@ Interface is IIdeHost{
 	replace [String] is namespace: ['specifide', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', ThemePreset],
 		['specifide', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
 	];
 
@@ -26,6 +27,9 @@ Interface is IIdeHost{
 
 	## Closes the currently open standalone secondary terminal window, if any.
 	Function is closeTerminalWindow();
+
+	## Applies theme preset, base UI text size, and UI zoom factor to the active host window.
+	Function is applyAppearance(ThemePreset is preset, Float is baseTextPt, Float is uiScaleFactor);
 }
 
 ## No-op [IIdeHost] implementation for headless unit tests and teardown.
@@ -63,4 +67,6 @@ Class of IIdeHost is NoOpIdeHost{
 	replace Function is closeTerminalWindow(){
 		secondaryOpen: false;
 	}
+
+	replace Function is applyAppearance(ThemePreset is _preset, Float is _baseTextPt, Float is _uiScaleFactor){}
 }

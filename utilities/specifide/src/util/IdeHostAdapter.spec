@@ -6,8 +6,9 @@ Class of IIdeHost is IdeHostAdapter{
 	replace [String] is namespace: ['specifide', 'util'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', ThemePreset],
 		['base', 'struct', Array],
-		['base', 'suit', [SuitApp, SuitSecondaryWindow]],
+		['base', 'suit', [SuitApp, SuitSecondaryWindow, Theme]],
 		['base', 'sys', [SpinLock, as Defer()]],
 		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITerminalSessionCoordinator]],
 		['specifide', 'view', 'tools', TerminalPaneView]
@@ -125,5 +126,13 @@ Class of IIdeHost is IdeHostAdapter{
 			activeSecWin: SuitSecondaryWindow();
 		}
 		disposeActiveTermPane();
+	}
+
+	replace Function is applyAppearance(ThemePreset is preset, Float is baseTextPt, Float is uiScaleFactor){
+		local Theme is t: Theme:forPreset(preset: preset);
+		t:sizes:baseTextPt: baseTextPt;
+		t:sizes:uiScaleFactor: uiScaleFactor;
+		app:setTheme(theme: t, markLayoutDirty: true);
+		app:requestUiRedraw();
 	}
 }

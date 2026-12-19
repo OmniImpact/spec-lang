@@ -6,22 +6,23 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'fabric', ThemePreset],
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [FileWatchEvent, SpinLock]],
-		['specifide', 'model', [AppKind, BuildLaunchPlan, DirBrowseMode, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
+		['specifide', 'model', [AppKind, AppSettings, BuildLaunchPlan, DirBrowseMode, EditorPageKind, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
 		['specifide', 'coordinator', [
 			BuildCoordinator, DebugCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
-			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, TerminalSessionCoordinator,
+			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, SettingsCoordinator, TerminalSessionCoordinator,
 			TerminalsCoordinator, TestCoordinator, WizardCoordinator, WorkspaceLayoutCoordinator
 		]],
 		['specifide', 'coordinator', 'interfaces', [
-			IAppConfigStore, IAppRunnerPort, IBuildCoordinator, IBuildServicePort, IDebugCoordinator, IDebugSessionPort,
+			IAppConfigStore, IAppRunnerPort, IAppSettingsStore, IBuildCoordinator, IBuildServicePort, IDebugCoordinator, IDebugSessionPort,
 			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IFileWatcherPort, IIdeCoordinator, IIdeHost, ILintCoordinator,
 			IParserService, IProjectExplorerCoordinator, IProjectInspector, IProjectManifestStore,
 			IProjectPropsCoordinator, IProjectScaffolderPort, IProjectSettingsStore, IPtyPort, IRecentStore,
-			IRunCoordinator, IRunMonitorCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator,
-			IWorkspaceLayoutCoordinator, InMemoryAppConfigStore, InMemoryFileStore, InMemoryFileTreeProvider,
+			IRunCoordinator, IRunMonitorCoordinator, ISettingsCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator,
+			IWorkspaceLayoutCoordinator, InMemoryAppConfigStore, InMemoryAppSettingsStore, InMemoryFileStore, InMemoryFileTreeProvider,
 			InMemoryParserService, InMemoryProjectInspector, InMemoryProjectManifestStore,
 			InMemoryProjectScaffolderPort, InMemoryProjectSettingsStore, InMemoryRecentStore,
 			NoOpAppRunnerPort, NoOpBuildServicePort, NoOpDebugSessionPort, NoOpFileWatcherPort, NoOpIdeHost, NoOpPtyPort
@@ -47,6 +48,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local DebugCoordinator is debugCoord: ();
 	local LintCoordinator is lintCoord: ();
 	local TestCoordinator is testCoord: ();
+	local SettingsCoordinator is settingsCoord: ();
 	local IProjectSettingsStore is projSettingsStore: InMemoryProjectSettingsStore();
 	local IFileWatcherPort is fileWatcher: NoOpFileWatcherPort();
 	local Boolean is pendingDebugLaunch: false;
@@ -75,6 +77,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function is init(
 		IRecentStore is recentStore: InMemoryRecentStore(),
 		IAppConfigStore is configStore: InMemoryAppConfigStore(),
+		IAppSettingsStore is appSettingsStore: InMemoryAppSettingsStore(),
 		IProjectInspector is inspector: InMemoryProjectInspector(),
 		IProjectManifestStore is manifestStore: InMemoryProjectManifestStore(),
 		IFileTreeProvider is fileTreeProvider: InMemoryFileTreeProvider(),
@@ -99,6 +102,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		ptyFactoryFn: ptyFactory;
 		projSettingsStore: settingsStore;
 		:fileWatcher: fileWatcher;
+		settingsCoord: SettingsCoordinator(store: appSettingsStore);
 		layoutCoord: WorkspaceLayoutCoordinator(configStore: configStore, host: host);
 		terminalsCoord: TerminalsCoordinator(host: host, ptyFactory: ptyFactory);
 		editorCoord: EditorCoordinator(
@@ -132,6 +136,21 @@ Class of IIdeCoordinator is IdeCoordinator{
 				editorCoord:openFile(filePath: filePath);
 			}
 		);
+		local AppSettings is initCfg: settingsCoord:current();
+		settingsCoord:setCallbacks(
+			onAppearance: local Function(ThemePreset is preset, Float is basePt, Float is zoomFactor, Float is _docDelta){
+				:host:applyAppearance(preset: preset, baseTextPt: basePt, uiScaleFactor: zoomFactor);
+			},
+			onEditorDefaults: local Function(Boolean is mono, Boolean is wrap, Boolean is lineNums, Int is limit){
+				editorCoord:applyEditorDefaults(mono: mono, wrap: wrap, lineNums: lineNums, limit: limit);
+			},
+			onShowHidden: local Function(Boolean is showHidden){
+				explorerCoord:setShowHidden(next: showHidden);
+			}
+		);
+		host:applyAppearance(preset: initCfg:themePreset, baseTextPt: initCfg:baseTextPt, uiScaleFactor: initCfg:zoomFactor());
+		editorCoord:applyEditorDefaults(mono: initCfg:defaultMonospace, wrap: initCfg:defaultWrap, lineNums: initCfg:defaultLineNumbers, limit: initCfg:undoLimit);
+		explorerCoord:setShowHidden(next: initCfg:defaultShowHidden);
 		propsCoord: ProjectPropsCoordinator(
 			manifestStore: manifestStore,
 			host: host,
@@ -379,6 +398,12 @@ Class of IIdeCoordinator is IdeCoordinator{
 			parts:add(item: RunCommandBuilder:quoteArg(arg: plan:programArgs:get(index: i)));
 		}
 		terminalsCoord:openCommandTab(title: plan:title, command: parts:join(separator: ' '), cwd: plan:workingDir);
+	}
+
+	replace Function of ISettingsCoordinator is settings(){ return settingsCoord; }
+
+	replace Function is openSettings(){
+		editorCoord:openToolTab(kind: EditorPageKind:SETTINGS, title: 'Settings');
 	}
 
 	## Attaches the concrete [IEditorHost] adapter to the underlying [EditorCoordinator].
@@ -670,6 +695,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		debugCoord:destroy();
 		lintCoord:destroy();
 		testCoord:destroy();
+		settingsCoord:destroy();
 		closeTheoWindow();
 		terminalsCoord:destroy();
 		runCoord:destroy();

@@ -19,6 +19,7 @@ Class of SuitView is WorkspaceView{
 		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
 		['specifide', 'view', 'editor', EditorAreaView],
 		['specifide', 'view', 'run', RunConfigPopoverView],
+		['specifide', 'view', 'settings', SettingsView],
 		['specifide', 'view', 'tools', [BuildView, DebugView, LintView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView, TestsView]],
 		['specifide', 'view', 'workspace', [DockLayoutBuilder, ToolPanelDescriptor]]
 	];
@@ -43,7 +44,8 @@ Class of SuitView is WorkspaceView{
 		editorArea: EditorAreaView(
 			editorCoord: coord:editor(),
 			lintPage: LintView(lintCoord: coord:lint()):onCreate(),
-			testsPage: testsView:onCreate()
+			testsPage: testsView:onCreate(),
+			settingsPage: SettingsView(settingsCoord: coord:settings(), runCoord: coord:run()):onCreate()
 		);
 		terminalsView: TerminalsView(termCoord: coord:terminals());
 		local IWorkspaceLayoutCoordinator is layout: coord:workspaceLayout();
@@ -296,6 +298,7 @@ Class of SuitView is WorkspaceView{
 			onCloseProject: coord:closeProject,
 			onSave: ed:requestSave,
 			onSaveAs: ed:requestSaveAs,
+			onSettings: coord:openSettings,
 			onQuit: coord:requestQuit,
 			onUndo: ed:requestUndo,
 			onRedo: ed:requestRedo,

@@ -11,7 +11,7 @@ Interface is IIdeCoordinator{
 		['specifide', 'coordinator', 'interfaces', [
 			IBuildCoordinator, IDebugCoordinator, IEditorCoordinator, IEditorHost, ILintCoordinator,
 			IProjectExplorerCoordinator, IProjectPropsCoordinator, IRunCoordinator, IRunMonitorCoordinator,
-			ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
+			ISettingsCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
 		]]
 	];
 
@@ -47,6 +47,12 @@ Interface is IIdeCoordinator{
 
 	## Feature coordinator for the dockable `Tests` tool window.
 	Function of ITestCoordinator is tests();
+
+	## Feature coordinator for the main-area `Settings` tab.
+	Function of ISettingsCoordinator is settings();
+
+	## Opens or focuses the `Settings` tab in the main area.
+	Function is openSettings();
 
 	## Builds the active target with `--debug` and launches a DAP debugging session.
 	Function is startDebug();

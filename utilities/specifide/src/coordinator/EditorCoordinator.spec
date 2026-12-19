@@ -47,6 +47,8 @@ Class of IEditorCoordinator is EditorCoordinator{
 	local BoolEmitter is pageIsEditorEm: (initial: true);
 	local BoolEmitter is pageIsLintEm: (initial: false);
 	local BoolEmitter is pageIsTestsEm: (initial: false);
+	local BoolEmitter is pageIsSettingsEm: (initial: false);
+	local Int is undoLimit: EditorCoordinator:DEFAULT_UNDO_LIMIT;
 	local TextEmitter is docTextEm: (initial: '');
 	local TextEmitter is activePathEm: (initial: '');
 	local TextEmitter is activeLangEm: (initial: '');
@@ -134,6 +136,17 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function of BoolEmitter is activePageIsEditor(){ return pageIsEditorEm; }
 	replace Function of BoolEmitter is activePageIsLint(){ return pageIsLintEm; }
 	replace Function of BoolEmitter is activePageIsTests(){ return pageIsTestsEm; }
+	replace Function of BoolEmitter is activePageIsSettings(){ return pageIsSettingsEm; }
+
+	## Applies editor display defaults and undo limit from user settings.
+	Function is applyEditorDefaults(Boolean is mono, Boolean is wrap, Boolean is lineNums, Int is limit){
+		monoEm:emit(value: mono);
+		wrapEm:emit(value: wrap);
+		horizScrollEm:emit(value: !wrap);
+		lineNumsEm:emit(value: lineNums);
+		undoLimit: limit;
+		editorHost:onMenuStateChanged();
+	}
 
 	local Function of String is toolSentinel(EditorPageKind is kind){
 		match kind when [
@@ -229,6 +242,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 			pageIsEditorEm:emit(value: true);
 			pageIsLintEm:emit(value: false);
 			pageIsTestsEm:emit(value: false);
+			pageIsSettingsEm:emit(value: false);
 			selectedTabEm:emit(value: 0);
 			syncingDoc: true;
 			docTextEm:emit(value: '');
@@ -246,6 +260,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 		pageIsEditorEm:emit(value: doc:pageKind == EditorPageKind:EDITOR);
 		pageIsLintEm:emit(value: doc:pageKind == EditorPageKind:LINT);
 		pageIsTestsEm:emit(value: doc:pageKind == EditorPageKind:TESTS);
+		pageIsSettingsEm:emit(value: doc:pageKind == EditorPageKind:SETTINGS);
 		selectedTabEm:emit(value: activeIdx);
 		if { doc:pageKind != EditorPageKind:EDITOR } then {
 			activePathEm:emit(value: '');
