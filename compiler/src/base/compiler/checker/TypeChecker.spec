@@ -1968,19 +1968,18 @@ Class is TypeChecker{
 				];
 				if { memTarget && classByQual:has(key: 'base:sys:Mem') } then {
 					local String is mn: c:name;
-					if { mn:startsWith(prefix: 'load') || mn == 'cmp' || mn == 'cstrLen'
-						|| mn == 'cstrToStr' || mn == 'strFromBytes' || mn == 'internStr'
-						|| mn == 'objToAddr' || mn == 'addrToObj' || mn == 'scalarToAny'
-						|| mn == 'hasClosure' || mn == 'typeNameOf' || mn == 'floatToBits'
-						|| mn == 'bitsToFloat' || mn == 'atomicLoadI32' || mn == 'atomicLoadI64'
-						|| mn == 'atomicCasI64' || mn == 'atomicStoreI64' || mn == 'atomicStoreI32'
-						|| mn == 'retainAddr' || mn == 'claimPoolAddr' || mn == 'panic'
-						|| mn == 'classRegistryAddr' || mn == 'classRegistryCount'
-						|| mn == 'heldRegistryAddr' || mn == 'tlsGetI64'
-						|| mn == 'hasPendingError' || mn == 'isMultithreaded' } then {
-						return true;
+					if { mn == 'panic' } then { return true; }
+					local Member is memM: lookupAnyMember(className: 'Mem', methodName: mn);
+					if { memM:kind != MemberKind:METHOD } then { return false; }
+					local SemType is memRet: semReturnTypeFromAst(t: memM:memberType);
+					if { memRet:isEmpty() || memRet:isVoid() } then { return false; }
+					if { mn == 'alloc' || mn == 'realloc' || mn == 'prune'
+						|| mn == 'takePendingErrorAddr' || mn == 'callConstruct'
+						|| mn:startsWith(prefix: 'atomicAdd') || mn:startsWith(prefix: 'atomicSub')
+						|| mn:startsWith(prefix: 'atomicCas') } then {
+						return false;
 					}
-					return false;
+					return true;
 				}
 				local Boolean is isSelfRecv: match c:target when [
 					Expression:Ident: local Function of Boolean(String is tn){ return tn == ':' || tn == 'self'; },
