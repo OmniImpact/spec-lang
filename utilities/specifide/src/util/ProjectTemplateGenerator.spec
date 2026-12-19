@@ -55,18 +55,34 @@ Class is ProjectTemplateGenerator{
 		local String is out: '';
 		match tmpl when [
 			ProjectTemplate:EMPTY: { out: 'Minimal <projectname>.spec entry file with a single line() printing the project name.'; },
-			ProjectTemplate:CIMV_BASE: { out: 'Clean CIMV console application with coordinator, view boundary, and unit tests.'; },
-			ProjectTemplate:CLEO_TUI: { out: 'Terminal application rendering styled output using base:cli:cleo (Cleo).'; },
-			ProjectTemplate:THEO_TUI: { out: 'Interactive full-screen terminal UI application built on base:theo (TheoApp).'; },
+			ProjectTemplate:CIMV_BASE: { out: 'Clean CIMV console application with coordinator interface, view boundary, and unit tests.'; },
+			ProjectTemplate:CLEO_TUI: { out: 'Terminal application rendering styled output using base:cli:cleo (Cleo:toolUi).'; },
+			ProjectTemplate:THEO_TUI: { out: 'Interactive full-screen terminal UI built on base:theo with q/Ctrl+C exit and headless test.'; },
 			ProjectTemplate:SUIT_GUI: { out: 'CIMV desktop GUI application built with base:suit, base:stitch, and SuitApp.'; },
 			ProjectTemplate:SPEC_LIBRARY: { out: 'Reusable Spec library package with public class API and SpecUnit test suite.'; },
-			ProjectTemplate:SYSTEM_SERVICE: { out: 'Long-running Spec system service with lifecycle coordinator and signal handling.'; },
-			ProjectTemplate:HEADLESS_UTILITY: { out: 'CLI utility with cli.json option schema, coordinator, and headless tests.'; },
-			ProjectTemplate:SERVICE_WITH_TUI: { out: 'System service paired with an interactive Theo TUI status/control frontend.'; },
-			ProjectTemplate:SERVICE_WITH_GUI: { out: 'System service paired with a CIMV Suit desktop GUI control window.'; },
+			ProjectTemplate:SYSTEM_SERVICE: { out: 'Starter Spec system service with explicit ServiceHost lifecycle coordinator and unit tests.'; },
+			ProjectTemplate:HEADLESS_UTILITY: { out: 'CLI utility with cli.json option schema and unit tests.'; },
+			ProjectTemplate:SERVICE_WITH_TUI: { out: 'System service lifecycle paired with an interactive Theo TUI frontend.'; },
+			ProjectTemplate:SERVICE_WITH_GUI: { out: 'System service lifecycle paired with a CIMV Suit desktop GUI control window.'; },
 			ProjectTemplate:UTILITY_WITH_TUI: { out: 'CLI utility (cli.json) paired with an interactive Theo TUI interface.'; },
 			ProjectTemplate:UTILITY_WITH_GUI: { out: 'CLI utility (cli.json) paired with a CIMV Suit desktop GUI frontend.'; }
 		]
+		return out;
+	}
+
+	## Escapes backslashes and single quotes for embedding [raw] in a Spec single-quoted literal.
+	held local Function of String is escapeSpecStr(String is raw){
+		local String is out: '';
+		times raw:length() { (Int is i)
+			local String is ch: raw:substring(start: i, end: i + 1);
+			if { ch == '\\' } then {
+				out: "{{out}}\\\\";
+			} else if { ch == '\'' } then {
+				out: "{{out}}\\'";
+			} else {
+				out: "{{out}}{{ch}}";
+			}
+		}
 		return out;
 	}
 
@@ -161,7 +177,7 @@ Class is ProjectTemplateGenerator{
 			m['libs']: libs;
 		}
 
-		if { cfg:specbuildPath:trim() != '' } then { m['compiler']: cfg:specbuildPath:trim(); }
+		if { cfg:compilerPath:trim() != '' } then { m['compiler']: cfg:compilerPath:trim(); }
 		if { cfg:speclintPath:trim() != '' } then { m['linter']: cfg:speclintPath:trim(); }
 		if { cfg:specunitPath:trim() != '' } then { m['specunit']: cfg:specunitPath:trim(); }
 		if { cfg:useSpecSourceRepo && cfg:specSourcePath:trim() != '' } then {
@@ -176,25 +192,43 @@ Class is ProjectTemplateGenerator{
 			m['bundled']: Array([b]);
 		}
 
-		local Map of Any is tests: [:];
-		tests['dirs']: Array(['tests']);
-		tests['runner']: 'specunit';
-		m['tests']: tests;
+		if { cfg:template != ProjectTemplate:EMPTY } then {
+			local Map of Any is tests: [:];
+			tests['dirs']: Array(['tests']);
+			tests['runner']: 'specunit';
+			m['tests']: tests;
+		}
 		return "{{Json:format(value: m)}}\n";
+	}
+
+	## Builds the `cli.json` option schema text for [name] and [version].
+	held local Function of String is buildCliJson(String is name, String is version){
+		local Map of Any is helpOpt: [:];
+		helpOpt['short']: 'h';
+		helpOpt['long']: 'help';
+		helpOpt['type']: 'bool';
+		helpOpt['description']: 'Show this help message';
+		local Map of Any is cliMap: [:];
+		cliMap['name']: name;
+		cliMap['version']: version;
+		cliMap['usage']: "{{name}} [options]";
+		cliMap['options']: Array([helpOpt]);
+		return "{{Json:format(value: cliMap)}}\n";
 	}
 
 	## Generates all template [PlannedFile]s (including manifest) for [cfg].
 	held Function of Array of PlannedFile is generateFiles(WizardConfig is cfg){
 		local Array of PlannedFile is files: Array();
 		local String is name: cfg:projectName:trim();
+		local String is escName: ProjectTemplateGenerator:escapeSpecStr(raw: name);
+		local String is escVer: ProjectTemplateGenerator:escapeSpecStr(raw: cfg:version:trim());
 		local String is pkgName: ProjectTemplateGenerator:sanitizeIdent(raw: name, isPascal: false);
 		local String is pascalName: ProjectTemplateGenerator:sanitizeIdent(raw: name, isPascal: true);
 
 		files:add(item: PlannedFile(relPath: cfg:manifestFileName(), content: ProjectTemplateGenerator:buildManifestJson(cfg: cfg)));
 
 		if { ProjectTemplateGenerator:usesCliJson(tmpl: cfg:template) } then {
-			local String is cliJson: "{\n  \"name\": \"{{name}}\",\n  \"version\": \"{{cfg:version:trim()}}\",\n  \"usage\": \"{{name}} [options]\",\n  \"options\": [\n    {\n      \"short\": \"h\",\n      \"long\": \"help\",\n      \"type\": \"bool\",\n      \"description\": \"Show this help message\"\n    }\n  ]\n}\n";
-			files:add(item: PlannedFile(relPath: 'cli.json', content: cliJson));
+			files:add(item: PlannedFile(relPath: 'cli.json', content: ProjectTemplateGenerator:buildCliJson(name: name, version: cfg:version:trim())));
 		}
 
 		if { ProjectTemplateGenerator:usesGui(tmpl: cfg:template) } then {
@@ -205,37 +239,41 @@ Class is ProjectTemplateGenerator{
 			ProjectTemplate:EMPTY: {
 				files:add(item: PlannedFile(
 					relPath: "src/{{pascalName}}.spec",
-					content: "#! Package {{pkgName}}\n\nClass is {{pascalName}}{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\n\treplace Function is init(){\n\t\tline('{{name}}');\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Minimal entry point for {{name}}.\n\n## Entry point class printing the project name.\nClass is {{pascalName}}{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\n\treplace Function is init(){\n\t\tline('{{escName}}');\n\t}\n}\n"
 				));
 				return files;
 			},
 			ProjectTemplate:CIMV_BASE: {
 				files:add(item: PlannedFile(
+					relPath: 'src/coordinator/interfaces/IAppCoordinator.spec',
+					content: "#! Package {{pkgName}}:coordinator:interfaces\n#! Coordinator contract for {{name}}.\n\n## Narrow coordinator interface consumed by views.\nInterface is IAppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator', 'interfaces'];\n\n\t## Returns the greeting message for display.\n\tFunction of String is greeting();\n}\n"
+				));
+				files:add(item: PlannedFile(
 					relPath: 'src/coordinator/AppCoordinator.spec',
-					content: "#! Package {{pkgName}}:coordinator\n\nClass is AppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator'];\n\n\tFunction of String is greeting(){\n\t\treturn 'Hello from {{name}}!';\n\t}\n}\n"
+					content: "#! Package {{pkgName}}:coordinator\n#! Default [IAppCoordinator] implementation for {{name}}.\n\n## Supplies application state and greeting text.\nClass of IAppCoordinator is AppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator'];\n\n\tmerge [[String]] is using: [\n\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n\t];\n\n\treplace Function of String is greeting(){ 'Hello from {{escName}}!' }\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: 'src/view/CliView.spec',
-					content: "#! Package {{pkgName}}:view\n\nClass is CliView{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\n\tFunction is render(String is text){\n\t\tline(text);\n\t}\n}\n"
+					content: "#! Package {{pkgName}}:view\n#! Pure console output boundary for {{name}}.\n\n## Writes rendered text to stdout.\nClass is CliView{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\n\t## Prints [text] to stdout.\n\tFunction is render(String is text){\n\t\tline(text);\n\t}\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', CliView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal AppCoordinator is coord: ();\n\t\tCliView():render(text: coord:greeting());\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Composition root wiring [AppCoordinator] and [CliView].\n\n## Entry point for {{name}}.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', CliView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal AppCoordinator is coord: ();\n\t\tCliView():render(text: coord:greeting());\n\t}\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: 'tests/MainTest.spec',
-					content: "#! specunit: suite\n\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator]\n\t];\n\n\tFunction is testGreeting(){\n\t\tAssert:areEqualString('Hello from {{name}}!', AppCoordinator():greeting());\n\t}\n}\n"
+					content: "#! specunit: suite\n\n## Unit tests for [AppCoordinator].\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator]\n\t];\n\n\tFunction is testGreeting(){\n\t\tAssert:areEqualString('Hello from {{escName}}!', AppCoordinator():greeting());\n\t}\n}\n"
 				));
 				return files;
 			},
 			ProjectTemplate:CLEO_TUI: {
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', 'cleo', [Cleo, CleoSection]]\n\t];\n\n\treplace Function is init(){\n\t\tlocal Cleo is tui: (title: '{{name}}');\n\t\tlocal CleoSection is sec: tui:addSection(title: '{{name}}');\n\t\tsec:addLine(text: '{{name}}');\n\t\ttui:render();\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Entry point rendering styled terminal output with Cleo.\n\n## Terminal application built with `base:cli:cleo`.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', 'cleo', [Cleo, CleoSection]]\n\t];\n\n\t## Builds the configured [Cleo] output surface.\n\theld Function of Cleo is buildSurface(){\n\t\tlocal Cleo is tui: Cleo:toolUi(title: '{{escName}}');\n\t\tlocal CleoSection is sec: tui:addSection(title: '{{escName}}');\n\t\tsec:addLine(text: '{{escName}}');\n\t\ttui\n\t}\n\n\treplace Function is init(){\n\t\tMain:buildSurface():render();\n\t}\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: 'tests/MainTest.spec',
-					content: ProjectTemplateGenerator:buildSimpleTestSpec(pkgName: pkgName, name: name)
+					content: "#! specunit: suite\n\n## Smoke tests for the Cleo output surface.\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['base', 'struct', Array],\n\t\t['{{pkgName}}', Main]\n\t];\n\n\tFunction is testRendersProjectName(){\n\t\tlocal Array of String is lines: Main:buildSurface():buildFrameLines();\n\t\tlocal String is joined: lines:join(separator: \"\\n\");\n\t\tAssert:isTrue(joined:contains(needle: '{{escName}}'));\n\t}\n}\n"
 				));
 				return files;
 			},
@@ -246,27 +284,27 @@ Class is ProjectTemplateGenerator{
 				));
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Frame, TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'view', MainFrame]\n\t];\n\n\treplace Function is init(){\n\t\tTheoApp():run(screen: TheoScreen(root: MainFrame() as Frame));\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Entry point for the {{name}} Theo TUI application.\n\n## Composition root launching [MainFrame] inside [TheoApp].\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'view', MainFrame]\n\t];\n\n\treplace Function is init(){\n\t\tlocal TheoApp is app: ();\n\t\tapp:run(screen: TheoScreen(root: MainFrame(onQuit: app:quit)));\n\t}\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: 'tests/MainTest.spec',
-					content: ProjectTemplateGenerator:buildSimpleTestSpec(pkgName: pkgName, name: name)
+					content: ProjectTemplateGenerator:buildTheoTestSpec(pkgName: pkgName, frameClass: 'MainFrame')
 				));
 				return files;
 			},
 			ProjectTemplate:SPEC_LIBRARY: {
 				files:add(item: PlannedFile(
 					relPath: "src/{{pascalName}}.spec",
-					content: "#! Package {{pkgName}}\n\nClass is {{pascalName}}{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tFunction of String is version(){\n\t\treturn '{{cfg:version:trim()}}';\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Public entry class for the {{name}} library.\n\n## Public API for {{name}}.\nClass is {{pascalName}}{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\t## Returns the library version string.\n\tFunction of String is version(){ '{{escVer}}' }\n}\n"
 				));
 				files:add(item: PlannedFile(
 					relPath: "tests/{{pascalName}}Test.spec",
-					content: "#! specunit: suite\n\nClass of SpecUnitTest is {{pascalName}}Test{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', {{pascalName}}]\n\t];\n\n\tFunction is testVersion(){\n\t\tAssert:areEqualString('{{cfg:version:trim()}}', {{pascalName}}():version());\n\t}\n}\n"
+					content: "#! specunit: suite\n\n## Unit tests for [{{pascalName}}].\nClass of SpecUnitTest is {{pascalName}}Test{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', {{pascalName}}]\n\t];\n\n\tFunction is testVersion(){\n\t\tAssert:areEqualString('{{escVer}}', {{pascalName}}():version());\n\t}\n}\n"
 				));
 				return files;
 			},
 			else: {
-				ProjectTemplateGenerator:appendCompositeTemplate(files: files, cfg: cfg, pkgName: pkgName, name: name);
+				ProjectTemplateGenerator:appendCompositeTemplate(files: files, cfg: cfg, pkgName: pkgName, name: name, escName: escName);
 				return files;
 			}
 		]
@@ -274,54 +312,58 @@ Class is ProjectTemplateGenerator{
 	}
 
 	## Appends GUI, Service, and Utility composite template files to [files].
-	held Function is appendCompositeTemplate(
+	held local Function is appendCompositeTemplate(
 		Array of PlannedFile is files,
 		WizardConfig is cfg,
 		String is pkgName,
-		String is name
+		String is name,
+		String is escName
 	){
 		local ProjectTemplate is t: cfg:template;
 		if { ProjectTemplateGenerator:usesGui(tmpl: t) } then {
 			files:add(item: PlannedFile(
 				relPath: 'src/coordinator/interfaces/IAppCoordinator.spec',
-				content: "#! Package {{pkgName}}:coordinator:interfaces\n\nInterface is IAppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator', 'interfaces'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'signal', TextEmitter]\n\t];\n\n\tFunction of TextEmitter is statusText();\n}\n"
+				content: "#! Package {{pkgName}}:coordinator:interfaces\n#! Coordinator contract for {{name}}.\n\n## Narrow coordinator interface consumed by [AppView].\nInterface is IAppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator', 'interfaces'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'signal', TextEmitter]\n\t];\n\n\t## Emits the status message displayed by the view.\n\tFunction of TextEmitter is statusText();\n}\n"
 			));
 			files:add(item: PlannedFile(
 				relPath: 'src/coordinator/AppCoordinator.spec',
-				content: "#! Package {{pkgName}}:coordinator\n\nClass of IAppCoordinator is AppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'signal', TextEmitter],\n\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n\t];\n\n\tlocal TextEmitter is statusEm: (initial: 'Hello from {{name}}!');\n\n\treplace Function of TextEmitter is statusText(){\n\t\treturn statusEm;\n\t}\n}\n"
+				content: "#! Package {{pkgName}}:coordinator\n#! Default [IAppCoordinator] implementation for {{name}}.\n\n## Manages reactive UI state for {{name}}.\nClass of IAppCoordinator is AppCoordinator{\n\treplace [String] is namespace: ['{{pkgName}}', 'coordinator'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'signal', TextEmitter],\n\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n\t];\n\n\tlocal TextEmitter is statusEm: (initial: 'Hello from {{escName}}!');\n\n\treplace Function of TextEmitter is statusText(){ statusEm }\n}\n"
 			));
 			files:add(item: PlannedFile(
 				relPath: 'src/view/AppView.spec',
-				content: "#! Package {{pkgName}}:view\n\nClass of SuitView is AppView{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'suit', 'layout', [Center, Node]],\n\t\t['base', 'stitch', [Label, SuitView]],\n\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n\t];\n\n\tIAppCoordinator is coord;\n\n\treplace Function is init(IAppCoordinator is coord){\n\t\t:coord: coord;\n\t}\n\n\treplace Function of Node is onCreate(){\n\t\treturn Center(child: Label(text: coord:statusText()) as Node) as Node;\n\t}\n}\n"
+				content: "#! Package {{pkgName}}:view\n#! Pure CIMV [SuitView] bound to [IAppCoordinator].\n\n## Root desktop GUI view for {{name}}.\nClass of SuitView is AppView{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'stitch', SuitView],\n\t\t['{{pkgName}}', 'coordinator', 'interfaces', IAppCoordinator]\n\t];\n\n\tIAppCoordinator is coord;\n\n\t## Initializes [AppView] with hoisted [coord].\n\treplace Function is init(IAppCoordinator is coord){\n\t\t:coord: coord;\n\t}\n\n\treplace Function of Node is onCreate(){\n\t\tPanel(\n\t\t\tchild: Center(\n\t\t\t\tchild: Label(text: coord:statusText())\n\t\t\t)\n\t\t)\n\t}\n}\n"
 			));
 			if { t == ProjectTemplate:SERVICE_WITH_GUI } then {
 				files:add(item: PlannedFile(
 					relPath: 'src/service/ServiceHost.spec',
-					content: "#! Package {{pkgName}}:service\n\nClass is ServiceHost{\n\treplace [String] is namespace: ['{{pkgName}}', 'service'];\n\n\tBoolean is running: true;\n\n\tFunction is stop(){\n\t\trunning: false;\n\t}\n}\n"
+					content: ProjectTemplateGenerator:buildServiceHostSpec(pkgName: pkgName, name: name)
 				));
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'suit', SuitApp],\n\t\t['{{pkgName}}', 'service', ServiceHost],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\tlocal AppCoordinator is coord: ();\n\t\tlocal SuitApp is app: (title: '{{name}} Service', width: 640, height: 400);\n\t\tapp:setRootView(view: AppView(coord: coord));\n\t\tapp:run(durationMs: 0);\n\t\thost:stop();\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Composition root wiring [ServiceHost], [AppCoordinator], and [AppView].\n\n## Entry point for the {{name}} desktop service app.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'suit', SuitApp],\n\t\t['base', 'sys', Bundle],\n\t\t['{{pkgName}}', 'service', ServiceHost],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\thost:start();\n\t\tlocal String is icon: Bundle(autoLoad: true):readText(path: 'resources/icons/app-icon.svg', default: '');\n\t\tSuitApp(title: '{{escName}} Service', iconSvg: icon, width: 640, height: 400):setRootView(view: AppView(coord: AppCoordinator())):run();\n\t\thost:stop();\n\t}\n}\n"
 				));
 			} else if { t == ProjectTemplate:UTILITY_WITH_GUI } then {
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'suit', SuitApp],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal Cli is _cli: Cli():parseOrExit();\n\t\tlocal AppCoordinator is coord: ();\n\t\tlocal SuitApp is app: (title: '{{name}}', width: 640, height: 400);\n\t\tapp:setRootView(view: AppView(coord: coord));\n\t\tapp:run(durationMs: 0);\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Composition root parsing CLI flags and launching [AppView].\n\n## Entry point for the {{name}} desktop utility.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'struct', Map],\n\t\t['base', 'suit', SuitApp],\n\t\t['base', 'sys', Bundle],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(Map of String is args){\n\t\tCli():parseOrExit();\n\t\tlocal String is icon: Bundle(autoLoad: true):readText(path: 'resources/icons/app-icon.svg', default: '');\n\t\tSuitApp(title: '{{escName}}', iconSvg: icon, width: 640, height: 400):setRootView(view: AppView(coord: AppCoordinator())):run();\n\t}\n}\n"
 				));
 			} else {
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'suit', SuitApp],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal AppCoordinator is coord: ();\n\t\tlocal SuitApp is app: (title: '{{name}}', width: 640, height: 400);\n\t\tapp:setRootView(view: AppView(coord: coord));\n\t\tapp:run(durationMs: 0);\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Composition root wiring [AppCoordinator] and [AppView].\n\n## Entry point for the {{name}} desktop GUI app.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'suit', SuitApp],\n\t\t['base', 'sys', Bundle],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator],\n\t\t['{{pkgName}}', 'view', AppView]\n\t];\n\n\treplace Function is init(){\n\t\tlocal String is icon: Bundle(autoLoad: true):readText(path: 'resources/icons/app-icon.svg', default: '');\n\t\tSuitApp(title: '{{escName}}', iconSvg: icon, width: 640, height: 400):setRootView(view: AppView(coord: AppCoordinator())):run();\n\t}\n}\n"
 				));
 			}
-			files:add(item: PlannedFile(relPath: 'tests/MainTest.spec', content: ProjectTemplateGenerator:buildSimpleTestSpec(pkgName: pkgName, name: name)));
+			files:add(item: PlannedFile(
+				relPath: 'tests/MainTest.spec',
+				content: "#! specunit: suite\n\n## Unit tests for [AppCoordinator].\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', 'coordinator', AppCoordinator]\n\t];\n\n\tFunction is testStatusText(){\n\t\tAssert:areEqualString('Hello from {{escName}}!', AppCoordinator():statusText():current());\n\t}\n}\n"
+			));
 			return;
 		}
 
 		if { t == ProjectTemplate:SYSTEM_SERVICE || t == ProjectTemplate:SERVICE_WITH_TUI } then {
 			files:add(item: PlannedFile(
 				relPath: 'src/service/ServiceHost.spec',
-				content: "#! Package {{pkgName}}:service\n\nClass is ServiceHost{\n\treplace [String] is namespace: ['{{pkgName}}', 'service'];\n\n\tBoolean is running: true;\n\n\tFunction is stop(){\n\t\trunning: false;\n\t}\n}\n"
+				content: ProjectTemplateGenerator:buildServiceHostSpec(pkgName: pkgName, name: name)
 			));
 			if { t == ProjectTemplate:SERVICE_WITH_TUI } then {
 				files:add(item: PlannedFile(
@@ -330,15 +372,23 @@ Class is ProjectTemplateGenerator{
 				));
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Frame, TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'service', ServiceHost],\n\t\t['{{pkgName}}', 'view', ServiceTuiFrame]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\tTheoApp():run(screen: TheoScreen(root: ServiceTuiFrame() as Frame));\n\t\thost:stop();\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Entry point for the {{name}} service with Theo TUI.\n\n## Composition root managing [ServiceHost] and [ServiceTuiFrame].\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'service', ServiceHost],\n\t\t['{{pkgName}}', 'view', ServiceTuiFrame]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\thost:start();\n\t\tlocal TheoApp is app: ();\n\t\tapp:run(screen: TheoScreen(root: ServiceTuiFrame(onQuit: app:quit)));\n\t\thost:stop();\n\t}\n}\n"
+				));
+				files:add(item: PlannedFile(
+					relPath: 'tests/MainTest.spec',
+					content: ProjectTemplateGenerator:buildTheoTestSpec(pkgName: pkgName, frameClass: 'ServiceTuiFrame')
 				));
 			} else {
+				local String is statusLine: 'line("{{title}} service: {{host:statusText()}}");';
 				files:add(item: PlannedFile(
 					relPath: 'src/Main.spec',
-					content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()],\n\t\t['{{pkgName}}', 'service', ServiceHost]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\tline('{{name}} service started.');\n\t\thost:stop();\n\t}\n}\n"
+					content: "#! Package {{pkgName}}\n#! Entry point for the {{name}} system service.\n\n## Composition root driving [ServiceHost].\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'sys', as Output()],\n\t\t['{{pkgName}}', 'service', ServiceHost]\n\t];\n\n\treplace Function is init(){\n\t\tlocal ServiceHost is host: ();\n\t\thost:start();\n\t\tlocal String is title: '{{escName}}';\n\t\t{{statusLine}}\n\t\thost:stop();\n\t}\n}\n"
+				));
+				files:add(item: PlannedFile(
+					relPath: 'tests/MainTest.spec',
+					content: "#! specunit: suite\n\n## Lifecycle tests for [ServiceHost].\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', 'service', ServiceHost]\n\t];\n\n\tFunction is testServiceLifecycle(){\n\t\tlocal ServiceHost is host: ();\n\t\tAssert:isFalse(host:isRunning());\n\t\thost:start();\n\t\tAssert:isTrue(host:isRunning());\n\t\tAssert:areEqualString('Running', host:statusText());\n\t\thost:stop();\n\t\tAssert:isFalse(host:isRunning());\n\t\tAssert:areEqualString('Stopped', host:statusText());\n\t}\n}\n"
 				));
 			}
-			files:add(item: PlannedFile(relPath: 'tests/MainTest.spec', content: ProjectTemplateGenerator:buildSimpleTestSpec(pkgName: pkgName, name: name)));
 			return;
 		}
 
@@ -349,24 +399,38 @@ Class is ProjectTemplateGenerator{
 			));
 			files:add(item: PlannedFile(
 				relPath: 'src/Main.spec',
-				content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'theo', [Frame, TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'view', UtilityTuiFrame]\n\t];\n\n\treplace Function is init(){\n\t\tlocal Cli is _cli: Cli():parseOrExit();\n\t\tTheoApp():run(screen: TheoScreen(root: UtilityTuiFrame() as Frame));\n\t}\n}\n"
+				content: "#! Package {{pkgName}}\n#! Entry point parsing CLI flags and launching [UtilityTuiFrame].\n\n## Composition root for the {{name}} CLI + Theo TUI utility.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'struct', Map],\n\t\t['base', 'theo', [TheoApp, TheoScreen]],\n\t\t['{{pkgName}}', 'view', UtilityTuiFrame]\n\t];\n\n\treplace Function is init(Map of String is args){\n\t\tCli():parseOrExit();\n\t\tlocal TheoApp is app: ();\n\t\tapp:run(screen: TheoScreen(root: UtilityTuiFrame(onQuit: app:quit)));\n\t}\n}\n"
+			));
+			files:add(item: PlannedFile(
+				relPath: 'tests/MainTest.spec',
+				content: ProjectTemplateGenerator:buildTheoTestSpec(pkgName: pkgName, frameClass: 'UtilityTuiFrame')
 			));
 		} else {
 			files:add(item: PlannedFile(
 				relPath: 'src/Main.spec',
-				content: "#! Package {{pkgName}}\n\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'sys', as Output()]\n\t];\n\n\treplace Function is init(){\n\t\tlocal Cli is _cli: Cli():parseOrExit();\n\t\tline('{{name}}');\n\t}\n}\n"
+				content: "#! Package {{pkgName}}\n#! Entry point for the {{name}} headless CLI utility.\n\n## CLI utility entry point.\nClass is Main{\n\treplace [String] is namespace: ['{{pkgName}}'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'cli', Cli],\n\t\t['base', 'struct', Map],\n\t\t['base', 'sys', as Output()]\n\t];\n\n\t## Returns the utility display name.\n\theld Function of String is appTitle(){ '{{escName}}' }\n\n\treplace Function is init(Map of String is args){\n\t\tCli():parseOrExit();\n\t\tline(Main:appTitle());\n\t}\n}\n"
+			));
+			files:add(item: PlannedFile(
+				relPath: 'tests/MainTest.spec',
+				content: "#! specunit: suite\n\n## Smoke tests for [Main].\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['{{pkgName}}', Main]\n\t];\n\n\tFunction is testAppTitle(){\n\t\tAssert:areEqualString('{{escName}}', Main:appTitle());\n\t}\n}\n"
 			));
 		}
-		files:add(item: PlannedFile(relPath: 'tests/MainTest.spec', content: ProjectTemplateGenerator:buildSimpleTestSpec(pkgName: pkgName, name: name)));
 	}
 
-	## Builds a [Frame] subclass for Theo TUI templates.
+	## Builds the `ServiceHost` lifecycle class for service templates.
+	held local Function of String is buildServiceHostSpec(String is pkgName, String is name){
+		return "#! Package {{pkgName}}:service\n#! Lifecycle host for the {{name}} service.\n\n## Manages explicit start/stop state for the {{name}} service.\nClass is ServiceHost{\n\treplace [String] is namespace: ['{{pkgName}}', 'service'];\n\n\tBoolean is running: false;\n\n\t## Starts the service.\n\tFunction is start(){\n\t\trunning: true;\n\t}\n\n\t## Stops the service.\n\tFunction is stop(){\n\t\trunning: false;\n\t}\n\n\t## Returns `true` while the service is running.\n\tFunction of Boolean is isRunning(){ running }\n\n\t## Returns a human-readable status label.\n\tFunction of String is statusText(){\n\t\tif { running } then { 'Running' } else { 'Stopped' }\n\t}\n}\n";
+	}
+
+	## Builds a [Frame] subclass with `ui()` and `q`/`Ctrl+C` quit handling for Theo TUI templates.
 	held Function of String is buildTheoFrameSpec(String is pkgName, String is className, String is title, String is message){
-		return "#! Package {{pkgName}}:view\n\nClass of Frame is {{className}}{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Frame, Panel, TextLine, Widget]]\n\t];\n\n\treplace Function of Widget is build(){\n\t\treturn Panel(topTitle: '{{title}}', border: true, child: TextLine(value: '{{message}}') as Widget) as Widget;\n\t}\n}\n";
+		local String is escTitle: ProjectTemplateGenerator:escapeSpecStr(raw: title);
+		local String is escMsg: ProjectTemplateGenerator:escapeSpecStr(raw: message);
+		return "#! Package {{pkgName}}:view\n#! Theo TUI root frame for {{title}}.\n\n## Root [Frame] rendering the main panel and handling quit keys.\nClass of Frame is {{className}}{\n\treplace [String] is namespace: ['{{pkgName}}', 'view'];\n\n\tmerge [[String]] is using: [\n\t\t['base', 'theo', [Frame, KeyEvent, Panel, TextLine, Widget]]\n\t];\n\n\tFunction() is onQuit: local Function(){};\n\n\t## Initializes [{{className}}] with an optional [onQuit] callback.\n\treplace Function is init(Function() is onQuit: local Function(){}){\n\t\t:onQuit: onQuit;\n\t}\n\n\treplace Function of Boolean is onKey(KeyEvent is event){\n\t\tif { event:isChar() && (event:key == 'q' || event:key == 'Q' || (event:ctrl && (event:key == 'c' || event:key == 'C'))) } then {\n\t\t\tonQuit();\n\t\t\treturn true;\n\t\t}\n\t\tfalse\n\t}\n\n\treplace Function of Widget is ui(){\n\t\tPanel(topTitle: '{{escTitle}}', border: true, child: TextLine(value: '{{escMsg}} (press q or Ctrl+C to quit)'))\n\t}\n}\n";
 	}
 
-	## Builds a starter SpecUnit smoke test file for [pkgName].
-	held Function of String is buildSimpleTestSpec(String is pkgName, String is name){
-		return "#! specunit: suite\n\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]]\n\t];\n\n\tFunction is testSmoke(){\n\t\tAssert:isTrue('{{name}}' != '');\n\t}\n}\n";
+	## Builds a headless SpecUnit test file for Theo TUI [frameClass].
+	held local Function of String is buildTheoTestSpec(String is pkgName, String is frameClass){
+		return "#! specunit: suite\n\n## Headless tests for [{{frameClass}}].\nClass of SpecUnitTest is MainTest{\n\treplace [String] is namespace: ['{{pkgName}}', 'tests'];\n\n\tmerge [[String]] is using: [\n\t\t['specunit', [SpecUnitTest, as Assert()]],\n\t\t['base', 'theo', [KeyEvent, KeyKind, TheoApp, TheoBuffer, TheoScreen]],\n\t\t['{{pkgName}}', 'view', {{frameClass}}]\n\t];\n\n\tFunction is testFrameRendersAndQuits(){\n\t\tlocal Boolean is quitCalled: false;\n\t\tlocal {{frameClass}} is frame: (onQuit: local Function(){ quitCalled: true; });\n\t\tlocal TheoBuffer is buf: TheoApp():runHeadless(\n\t\t\tscreen: TheoScreen(root: frame),\n\t\t\tkeys: [KeyEvent(kind: KeyKind:CHAR, key: 'q')]\n\t\t);\n\t\tAssert:isTrue(quitCalled);\n\t\tAssert:isTrue(buf:width > 0 && buf:height > 0);\n\t}\n}\n";
 	}
 }

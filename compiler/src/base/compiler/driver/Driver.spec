@@ -14,6 +14,7 @@ Class is Driver{
 		['base', 'cli', Cli],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
+		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
@@ -180,6 +181,7 @@ Class is Driver{
 		}
 
 		# 1. Multi-file module loading and dependency resolution.
+		report:stageStart(n: 1, total: 6, phase: 'load', label: 'loading packages');
 		local Int is loadT0: Process:clockMs();
 		local String is compFp: '';
 		if { useLibCache } then {
@@ -207,6 +209,10 @@ Class is Driver{
 			local String is qn: c:fullQualifiedName();
 			if { qn == 'base:audio:Audio' } then { builtUsesAudio: true; }
 			if { qn == 'base:sys:Window' } then { builtUsesWindow: true; }
+			if { report:jsonMode } then {
+				local String is loadSt: if({ c:bodiesOmitted }, { 'cached' }, { 'done' });
+				report:item(phase: 'load', kind: 'class', name: c:name, path: c:sourceFile, status: loadSt, index: ci + 1, total: classCount);
+			}
 			times c:members:length() { (Int is mi)
 				if { c:members:get(index: mi):kind == MemberKind:METHOD } then {
 					methodCount: methodCount + 1;
@@ -223,7 +229,12 @@ Class is Driver{
 			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
 		}
 		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
-		if { reportLoaderErrors(loader: loader) } then {
+		if { reportLoaderErrors(loader: loader, report: report) } then {
+			loader:cleanup();
+			builtFailed: true;
+			return IrModule();
+		}
+		if { report:isCancelled() } then {
 			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
@@ -232,6 +243,7 @@ Class is Driver{
 		local String is speciCacheDir: loader:astCacheDir;
 
 		# 2. Semantic static type checking.
+		report:stageStart(n: 2, total: 6, phase: 'check', label: 'type checking');
 		local Int is checkT0: Process:clockMs();
 		local Int is skippedTcClasses: 0;
 		if { useLibCache && compFp != '' } then {
@@ -258,12 +270,18 @@ Class is Driver{
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
 			loader:cleanup();
-			reportTypeErrors(typeErrors: typeErrors);
+			reportTypeErrors(typeErrors: typeErrors, report: report);
+			builtFailed: true;
+			return IrModule();
+		}
+		if { report:isCancelled() } then {
+			loader:cleanup();
 			builtFailed: true;
 			return IrModule();
 		}
 
 		# 3. Entry resolution + IR construction.
+		report:stageStart(n: 3, total: 6, phase: 'ir', label: 'building IR');
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
 		if { entryName == '' } then {
 			loader:cleanup();
@@ -301,15 +319,28 @@ Class is Driver{
 		report:substep(label: "entry '{{entryName}}' lowered to Spec IR", detail: "{{irBuildMs}}ms");
 		if { irb:warnings:length() > 0 } then {
 			times irb:warnings:length() { (Int is iwi)
-				Stderr:line(irb:warnings:get(index: iwi));
+				local String is wMsg: irb:warnings:get(index: iwi);
+				report:diagnostic(severity: 'warning', source: 'ir', code: '', file: inputPath, lineNum: 0, col: 0, message: wMsg, formatted: wMsg);
 			}
 		}
 		if { irb:errors:length() > 0 } then {
-			local Boolean is useColor: Ansi:isTty();
+			local Boolean is useColor: Ansi:isTty() && !report:jsonMode;
 			times irb:errors:length() { (Int is iei)
-				Stderr:line(irb:errors:get(index: iei):format(color: useColor));
+				local Error is ie: irb:errors:get(index: iei);
+				report:diagnostic(
+					severity: 'error',
+					source: 'ir',
+					code: ie:getCode():value(),
+					file: ie:getLocation():getFile(),
+					lineNum: ie:getLocation():getLine(),
+					col: ie:getLocation():getCol(),
+					message: ie:getMessage(),
+					formatted: ie:format(color: useColor)
+				);
 			}
-			Stderr:line("Compilation aborted: {{irb:errors:length()}} code generation error(s).");
+			if { !report:jsonMode } then {
+				Stderr:line("Compilation aborted: {{irb:errors:length()}} code generation error(s).");
+			}
 			builtFailed: true;
 			return IrModule();
 		}
@@ -486,8 +517,20 @@ Class is Driver{
 			if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
 			local >>Array of String<< is cArgsQ: ();
 			cArgsQ:push(item: cArgs);
+			local >>CompilationReport<< is repQ: ();
+			repQ:push(item: report);
+			local Int is sIdx: ci + 1;
+			local Int is sTot: shardLlPaths:length();
 			local Task of Int is ct: scope:spawnTyped(task: local Function of Int(){
-				return Process:execute(command: 'clang', args: cArgsQ:pop(default: Array()));
+				local CompilationReport is rep: repQ:pop(default: CompilationReport());
+				local Array of String is a: cArgsQ:pop(default: Array());
+				local String is llp: a:get(index: 3, default: '');
+				local Int is st0: Process:clockMs();
+				rep:shard(phase: 'clang', index: sIdx, total: sTot, path: llp, status: 'start');
+				local Int is rc: Driver:execClang(cArgs: a, report: rep);
+				local Int is sMs: Process:clockMs() - st0;
+				rep:shard(phase: 'clang', index: sIdx, total: sTot, path: llp, status: if({ rc == 0 }, { 'done' }, { 'failed' }), ms: sMs);
+				return rc;
 			});
 			ccTasks:push(item: ct);
 			ci++;
@@ -517,7 +560,7 @@ Class is Driver{
 				extraLinkArg: extraLinkArg, debugMode: debugMode, withSections: false
 			);
 			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
-			llStat: Process:execute(command: 'clang', args: linkArgs);
+			llStat: Driver:execClang(cArgs: linkArgs, report: report);
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
 		}
@@ -875,34 +918,89 @@ Class is Driver{
 		}
 	}
 
-	local Function of Boolean is reportLoaderErrors(Loader is loader){
+	held local Function of Int is execClang(Array of String is cArgs, CompilationReport is report){
+		if { !report:jsonMode } then {
+			return Process:execute(command: 'clang', args: cArgs);
+		}
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: 'clang', args: cArgs) } then {
+			report:diagnostic(severity: 'error', source: 'clang', code: '', file: '', lineNum: 0, col: 0, message: 'Failed to spawn clang', formatted: 'Failed to spawn clang');
+			return 1;
+		}
+		local String is errBuf: '';
+		while { pipe:isAlive() } {
+			if { report:isCancelled() } then {
+				pipe:close();
+				return 130;
+			}
+			local String is errChunk: pipe:readErrChunk(maxBytes: 4096);
+			if { errChunk != '' } then { errBuf: "{{errBuf}}{{errChunk}}"; }
+			local String is _outChunk: pipe:readChunk(maxBytes: 4096);
+			if { errChunk == '' } then { Process:sleep(milliseconds: 5); }
+		}
+		local String is remErr: pipe:readErrChunk(maxBytes: 16384);
+		if { remErr != '' } then { errBuf: "{{errBuf}}{{remErr}}"; }
+		local Int is rc: pipe:exitCode();
+		pipe:close();
+		if { rc != 0 && errBuf:trim() != '' } then {
+			report:diagnostic(severity: 'error', source: 'clang', code: '', file: '', lineNum: 0, col: 0, message: errBuf:trim(), formatted: errBuf:trim());
+		}
+		return if({ rc >= 0 }, { rc }, { 1 });
+	}
+
+	local Function of Boolean is reportLoaderErrors(Loader is loader, CompilationReport is report){
 		local [Error] is diagErrors: loader:getDiagnosticErrors();
 		if { diagErrors:length() == 0 && loader:getParseErrors():length() == 0 } then {
 			return false;
 		}
-		local Boolean is useColor: Ansi:isTty();
+		local Boolean is useColor: Ansi:isTty() && !report:jsonMode;
 		if { diagErrors:length() > 0 } then {
 			each diagErrors { (Error is err)
-				Stderr:line(err:format(color: useColor));
+				report:diagnostic(
+					severity: 'error',
+					source: 'loader',
+					code: err:getCode():value(),
+					file: err:getLocation():getFile(),
+					lineNum: err:getLocation():getLine(),
+					col: err:getLocation():getCol(),
+					message: err:getMessage(),
+					formatted: err:format(color: useColor)
+				);
 			}
-			Stderr:line("Compilation aborted: {{diagErrors:length()}} syntax or load error(s).");
+			if { !report:jsonMode } then {
+				Stderr:line("Compilation aborted: {{diagErrors:length()}} syntax or load error(s).");
+			}
 		} else {
 			local [String] is loadErrors: loader:getParseErrors();
 			each loadErrors { (String is err)
-				Stderr:line(err);
+				report:diagnostic(severity: 'error', source: 'loader', code: '', file: '', lineNum: 0, col: 0, message: err, formatted: err);
 			}
-			Stderr:line("Compilation aborted: {{loadErrors:length()}} syntax or load error(s).");
+			if { !report:jsonMode } then {
+				Stderr:line("Compilation aborted: {{loadErrors:length()}} syntax or load error(s).");
+			}
 		}
 		return true;
 	}
 
-	local Function is reportTypeErrors([TypeError] is typeErrors){
-		local Boolean is useColor: Ansi:isTty();
+	local Function is reportTypeErrors([TypeError] is typeErrors, CompilationReport is report){
+		local Boolean is useColor: Ansi:isTty() && !report:jsonMode;
 		local Int is errCount: typeErrors:length();
 		times errCount { (Int is tei)
-			Stderr:line(typeErrors:get(index: tei):format(color: useColor));
+			local TypeError is te: typeErrors:get(index: tei);
+			report:diagnostic(
+				severity: 'error',
+				source: 'checker',
+				code: te:code:value(),
+				file: te:file,
+				lineNum: te:line,
+				col: te:col,
+				message: te:message,
+				formatted: te:format(color: useColor)
+			);
 		}
-		Stderr:line("Compilation aborted: {{errCount}} type error(s).");
+		if { !report:jsonMode } then {
+			Stderr:line("Compilation aborted: {{errCount}} type error(s).");
+		}
 	}
 
 	local Function of Int is applyVerifiedLibPaths(
@@ -1042,7 +1140,7 @@ Class is Driver{
 			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
 		}
 		report:substep(label: "Loaded in {{loadMs}}ms", detail: "{{loadMs}}ms");
-		if { reportLoaderErrors(loader: loader) } then {
+		if { reportLoaderErrors(loader: loader, report: report) } then {
 			return 1;
 		}
 
@@ -1073,7 +1171,7 @@ Class is Driver{
 		local Int is checkedNow: classCount - skippedTcClasses;
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{checkMs}}ms");
 		if { errCount > 0 } then {
-			reportTypeErrors(typeErrors: typeErrors);
+			reportTypeErrors(typeErrors: typeErrors, report: report);
 			return 1;
 		}
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
@@ -1189,6 +1287,7 @@ Class is Driver{
 		local Boolean is debugMode: cli:getBool(name: 'debug');
 		local Boolean is nativeCpu: cli:getString(name: 'cpu') == 'native';
 		local Boolean is quiet: cli:getBool(name: 'quiet');
+		local Boolean is jsonMode: cli:getString(name: 'output-format'):toLower() == 'json';
 		local Int is defaultThreads: Process:threadCount() / 2;
 		if { defaultThreads < 1 } then { defaultThreads: 1; }
 		local Int is threadCount: if({ cli:has(name: 'threads') }, {
@@ -1227,7 +1326,7 @@ Class is Driver{
 			Process:exit(status: 1);
 		}
 		if { checkOnly } then {
-			local CompilationReport is checkReport: (quiet: quiet);
+			local CompilationReport is checkReport: (quiet: quiet, jsonMode: jsonMode);
 			local Int is checkExit: 0;
 			ThreadScope:open(body: local Function(ThreadScope is scope){
 				checkExit: runCheckOnly(
@@ -1246,7 +1345,7 @@ Class is Driver{
 		local String is source: fileRead(path: inputPath, default: '');
 		local Int is specLines: source:lines():length();
 		local Int is t0: Process:clockMs();
-		local CompilationReport is report: (quiet: quiet);
+		local CompilationReport is report: (quiet: quiet, jsonMode: jsonMode);
 
 		local Int is exitCode: 0;
 		ThreadScope:open(body: local Function(ThreadScope is scope){
@@ -1268,10 +1367,18 @@ Class is Driver{
 		Int is threadCount,
 		CompilationReport is report
 	){
+		report:stageStart(n: 4, total: 6, phase: 'opt', label: 'optimizing IR');
 		local Int is optT0: Process:clockMs();
 		if { !args:has(key: 'no-opt') } then {
 			local OptimizerPipeline is optPipe: (assumeSimd: nativeCpu, debugMode: debugMode);
-			optPipe:runScoped(mod: irMod, scope: scope, threads: threadCount);
+			optPipe:runScoped(
+				mod: irMod,
+				scope: scope,
+				threads: threadCount,
+				onPassStart: report:passStart,
+				onPassDone: report:passDone,
+				isCancelled: report:isCancelled
+			);
 			local Int is optMs: Process:clockMs() - optT0;
 			report:stage(n: 4, total: 6, label: "optimizing IR · {{optMs}}ms");
 			report:substep(label: "passes: {{optPipe:passNames()}}", detail: "{{optMs}}ms");
@@ -1304,6 +1411,8 @@ Class is Driver{
 			return 2;
 		}
 		Process:monitorStart(scope: scope);
+		report:sessionStart(command: 'compile', input: inputPath, output: outputPath, threads: threadCount);
+		report:startControlLoop(scope: scope);
 		if { cli:getBool(name: 'clean-cache') } then {
 			PackageCacheKey:clearIrCache();
 		}
@@ -1317,14 +1426,23 @@ Class is Driver{
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report
 		);
 		if { builtFailed } then {
+			report:stopControlLoop();
 			Process:monitorStop();
+			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0, isCancelled: report:isCancelled());
 			return 1;
 		}
 
 		# 4. IR optimization passes.
 		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: irMod, scope: scope, threadCount: threadCount, report: report);
+		if { report:isCancelled() } then {
+			report:stopControlLoop();
+			Process:monitorStop();
+			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 130, totalMs: Process:clockMs() - t0, isCancelled: true);
+			return 130;
+		}
 
 		# 5. LLVM IR emission.
+		report:stageStart(n: 5, total: 6, phase: 'emit', label: 'emitting LLVM IR');
 		local Int is emitT0: Process:clockMs();
 		local LlvmEmitter is emitter: ();
 		emitter:debugMode: debugMode;
@@ -1349,10 +1467,12 @@ Class is Driver{
 			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
 			range 0 shardTexts:length() { (Int is si)
 				local String is sText: shardTexts:get(index: si);
-				llLines: llLines + sText:countByte(byteVal: 10);
+				local Int is sLines: sText:countByte(byteVal: 10);
+				llLines: llLines + sLines;
 				local String is sPath: "{{shardPrefix}}{{si}}.ll";
 				fileWrite(path: sPath, content: sText);
 				shardLlPaths:add(item: sPath);
+				report:shard(phase: 'emit', index: si + 1, total: shardTexts:length(), path: sPath, status: 'done', irLines: sLines);
 			}
 			if { builtPendingLibSlices:length() > 0 } then {
 				local String is irDir: PackageCacheKey:irCacheDir();
@@ -1406,6 +1526,7 @@ Class is Driver{
 
 		if { outputPath == '' || outputPath == '/dev/null' || outputPath == 'nul' || outputPath == 'NUL' } then {
 			if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
+			report:stopControlLoop();
 			Process:monitorStop();
 			report:summary(
 				inputPath: inputPath, outputPath: emitLlvmPath, classCount: builtClassCount, methodCount: builtMethodCount,
@@ -1417,11 +1538,14 @@ Class is Driver{
 		}
 
 		# 6. Native compilation & linking via clang.
+		report:stageStart(n: 6, total: 6, phase: 'clang', label: "compiling (clang {{optFlag}})");
 		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
 		if { runtimeO == '' } then {
 			shardLlPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
 			if { emitLlvmPath == '' && tempLlPath != '' } then { fileRemove(path: tempLlPath); }
+			report:stopControlLoop();
 			Process:monitorStop();
+			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0);
 			return 1;
 		}
 		if { Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
@@ -1455,12 +1579,15 @@ Class is Driver{
 		});
 		local Int is ccMs: Process:clockMs() - llCcT0;
 		if { llStat != 0 } then {
+			report:stopControlLoop();
 			Process:monitorStop();
-			Stderr:line("Error: clang failed on LLVM IR with exit status {{llStat}}");
+			report:diagnostic(severity: 'error', source: 'clang', code: '', file: outputPath, lineNum: 0, col: 0, message: "clang failed on LLVM IR with exit status {{llStat}}", formatted: "Error: clang failed on LLVM IR with exit status {{llStat}}");
+			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: llStat, totalMs: Process:clockMs() - t0, isCancelled: report:isCancelled());
 			return 1;
 		}
 		local Int is binBytes: Dir:fileSize(path: outputPath);
 		report:stage(n: 6, total: 6, label: "compiling (clang {{optFlag}}) · {{ccMs}}ms");
+		report:stopControlLoop();
 		Process:monitorStop();
 		report:summary(
 			inputPath: inputPath, outputPath: outputPath, classCount: builtClassCount, methodCount: builtMethodCount,

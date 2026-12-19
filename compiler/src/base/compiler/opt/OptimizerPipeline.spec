@@ -13,6 +13,7 @@ Class is OptimizerPipeline{
 		]],
 		['base', 'compiler', 'ir', IrModule],
 		['base', 'struct', Array],
+		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
@@ -73,9 +74,26 @@ Class is OptimizerPipeline{
 		}
 	}
 
-	Function is runScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		times passes:length() { (Int is i)
-			passes:get(index: i):runOnModuleScoped(mod: mod, scope: scope, threads: threads);
+	## Runs all registered passes over [mod] using [scope] and [threads], invoking optional progress callbacks.
+	Function is runScoped(
+		IrModule is mod,
+		ThreadScope is scope,
+		Int is threads: 1,
+		Function(Int, Int, String, Int) is onPassStart: local Function(Int is _idx, Int is _tot, String is _name, Int is _ord){},
+		Function(Int, Int, String, Int, Int, Int) is onPassDone: local Function(Int is _idx, Int is _tot, String is _name, Int is _ord, Int is _ms, Int is _fns){},
+		Function of Boolean() is isCancelled: local Function of Boolean(){ false }
+	){
+		local Int is total: passes:length();
+		times total { (Int is i)
+			if { isCancelled() } then { return; }
+			local SpecOptimizer is p: passes:get(index: i);
+			local String is pName: p:name();
+			local Int is pOrd: p:order();
+			onPassStart(i + 1, total, pName, pOrd);
+			local Int is t0: Process:clockMs();
+			p:runOnModuleScoped(mod: mod, scope: scope, threads: threads);
+			local Int is elapsed: Process:clockMs() - t0;
+			onPassDone(i + 1, total, pName, pOrd, elapsed, mod:functions:length());
 		}
 	}
 }

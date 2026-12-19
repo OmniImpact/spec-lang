@@ -42,9 +42,9 @@ Class of IProjectScaffolderPort is InMemoryProjectScaffolderPort{
 			defaultName: IdeState:dirDisplayName(dirPath: dirPath),
 			entries: mockEntries,
 			detectedStdlib: detectedStdlib,
-			detectedLint: 'speclint',
-			detectedUnit: 'specunit',
-			detectedBuild: 'specbuild'
+			detectedLint: '',
+			detectedUnit: '',
+			detectedCompiler: ''
 		);
 	}
 

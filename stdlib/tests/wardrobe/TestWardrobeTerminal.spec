@@ -6,7 +6,7 @@ Class of SpecUnitTest is TestWardrobeTerminal{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
-		['base', 'suit', 'layout', [Constraints, Rect, Size]],
+		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', 'terminal', [AnsiParser, TerminalBuffer, TerminalCell, TerminalPalette, TerminalView]]
 	];
 
@@ -49,6 +49,20 @@ Class of SpecUnitTest is TestWardrobeTerminal{
 		local InputEvent is enterEv: InputEvent:Key(key: KeyCode:ENTER, mods: 0, pressed: true);
 		Assert:isTrue(tv:onEvent(ev: enterEv));
 		Assert:areEqualString("\r", sess:lastInput);
+	}
+
+	Function is testTerminalViewTracksParentBoundsOverStaleViewport(){
+		local StubTerminalSession is sess: ();
+		local TerminalView is tv: (session: sess);
+		local Node is host: ();
+		host:addChild(child: tv);
+
+		# Simulate stale 4-line viewport values after the container expands
+		tv:viewportH: 80;
+		tv:viewportTopY: 500;
+		host:bounds: Rect(x: 0, y: 100, width: 640, height: 420);
+		tv:arrange(bounds: Rect(x: 0, y: 100, width: 640, height: 420));
+		Assert:isTrue(sess:lastRows > 10);
 	}
 }
 

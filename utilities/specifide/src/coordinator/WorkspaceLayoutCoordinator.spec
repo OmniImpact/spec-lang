@@ -6,7 +6,7 @@ Class of IWorkspaceLayoutCoordinator is WorkspaceLayoutCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'signal', BoolEmitter],
+		['base', 'signal', [BoolEmitter, TextEmitter]],
 		['base', 'struct', Map],
 		['specifide', 'coordinator', 'interfaces', [IAppConfigStore, IIdeHost, IWorkspaceLayoutCoordinator, InMemoryAppConfigStore, NoOpIdeHost]]
 	];
@@ -15,6 +15,7 @@ Class of IWorkspaceLayoutCoordinator is WorkspaceLayoutCoordinator{
 	local IIdeHost is host: NoOpIdeHost();
 	local String is toolbarLayoutJson: '';
 	local Map of BoolEmitter is toolEmitters: Map();
+	local TextEmitter is activateToolEm: (initial: '');
 
 	## Initializes [WorkspaceLayoutCoordinator] with [configStore] and [host].
 	replace Function is init(
@@ -58,6 +59,16 @@ Class of IWorkspaceLayoutCoordinator is WorkspaceLayoutCoordinator{
 		if { em:current() == visible } then { return; }
 		em:emit(value: visible);
 		configStore:saveToolVisible(toolId: toolId, visible: visible);
+		host:requestUiRedraw();
+	}
+
+	replace Function of TextEmitter is toolActivated(){
+		return activateToolEm;
+	}
+
+	replace Function is activateTool(String is toolId){
+		setToolVisible(toolId: toolId, visible: true);
+		activateToolEm:emit(value: toolId);
 		host:requestUiRedraw();
 	}
 }

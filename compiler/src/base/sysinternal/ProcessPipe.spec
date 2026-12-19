@@ -25,6 +25,14 @@ Class is ProcessPipe{
 	## Bound to `spec_pal_pipe_is_alive`.
 	Function of Int is pal_pipe_is_alive(Int is handle);
 
+	## Returns the child process ID (PID), or `0` if unavailable.
+	## Bound to `spec_pal_pipe_pid`.
+	Function of Int is pal_pipe_pid(Int is handle);
+
+	## Returns the reaped child exit code, or `-1` if still running or unavailable.
+	## Bound to `spec_pal_pipe_exit_code`.
+	Function of Int is pal_pipe_exit_code(Int is handle);
+
 	## Closes all pipe fds and terminates/reaps the child process.
 	## Bound to `spec_pal_pipe_close`.
 	Function is pal_pipe_close(Int is handle);

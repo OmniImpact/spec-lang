@@ -14,6 +14,7 @@ Class of Node is Flow{
 	Axis is axis: Axis:HORIZONTAL;
 	Float is mainGapPt: 6.0;
 	Float is crossGapPt: 6.0;
+	Boolean is stretchCross: false;
 
 	## Returns the semantic accessibility role (`CONTAINER`).
 	replace Function of AccessibleRole is accessibleRole(){ return AccessibleRole:CONTAINER; }
@@ -24,6 +25,7 @@ Class of Node is Flow{
 		Array of Node is children: Array(),
 		Float is mainGapPt: 6.0,
 		Float is crossGapPt: 6.0,
+		Boolean is stretchCross: false,
 		Boolean | BoolEmitter is visible: true,
 		Boolean | BoolEmitter is enabled: true,
 		Float | FloatEmitter is marginPt: 0.0
@@ -31,6 +33,7 @@ Class of Node is Flow{
 		:axis: axis;
 		:mainGapPt: mainGapPt;
 		:crossGapPt: crossGapPt;
+		:stretchCross: stretchCross;
 		bindVisible(prop: visible);
 		bindEnabled(prop: enabled);
 		bindMarginPt(prop: marginPt);
@@ -107,11 +110,19 @@ Class of Node is Flow{
 		local Int is mg: px(pt: mainGapPt);
 		local Int is cg: px(pt: crossGapPt);
 		local Int is limitMain: if({ horiz }, { inner:width }, { inner:height });
+		local Int is availCross: if({ horiz }, { inner:height }, { inner:width });
+
+		local Array of Node is visNodes: Array();
+		local Array of Int is itemLine: Array();
+		local Array of Int is itemPosMain: Array();
+		local Array of Int is itemMain: Array();
+		local Array of Int is itemCross: Array();
+		local Array of Int is lineCrosses: Array();
 
 		local Int is curMain: 0;
 		local Int is curCross: 0;
-		local Int is crossOff: 0;
 		local Int is lineCount: 0;
+		local Int is lineIdx: 0;
 		local Int is i: 0;
 		while { i < count } {
 			local Node is ch: children:get(index: i);
@@ -120,20 +131,48 @@ Class of Node is Flow{
 				local Int is cc: if({ horiz }, { ch:desiredSize:height }, { ch:desiredSize:width });
 				local Int is nextMain: if({ lineCount > 0 }, { curMain + mg + cm }, { cm });
 				if { lineCount > 0 && nextMain > limitMain } then {
-					crossOff: crossOff + curCross + cg;
+					lineCrosses:add(item: curCross);
+					lineIdx: lineIdx + 1;
 					curMain: 0;
 					curCross: 0;
 					lineCount: 0;
 				}
 				local Int is posMain: if({ lineCount > 0 }, { curMain + mg }, { 0 });
-				if { horiz } then {
-					ch:arrange(bounds: Rect(x: inner:x + posMain, y: inner:y + crossOff, width: cm, height: cc));
-				} else {
-					ch:arrange(bounds: Rect(x: inner:x + crossOff, y: inner:y + posMain, width: cc, height: cm));
-				}
+				visNodes:add(item: ch);
+				itemLine:add(item: lineIdx);
+				itemPosMain:add(item: posMain);
+				itemMain:add(item: cm);
+				itemCross:add(item: cc);
 				curMain: posMain + cm;
 				if { cc > curCross } then { curCross: cc; }
 				lineCount: lineCount + 1;
+			}
+			i: i + 1;
+		}
+		if { lineCount > 0 } then {
+			lineCrosses:add(item: curCross);
+		}
+		if { stretchCross && lineCrosses:length() == 1 && availCross > lineCrosses:get(index: 0) } then {
+			lineCrosses:set(index: 0, item: availCross);
+		}
+
+		local Int is crossOff: 0;
+		local Int is prevLine: 0;
+		i: 0;
+		while { i < visNodes:length() } {
+			local Int is li: itemLine:get(index: i);
+			if { li > prevLine } then {
+				crossOff: crossOff + lineCrosses:get(index: prevLine) + cg;
+				prevLine: li;
+			}
+			local Node is node: visNodes:get(index: i);
+			local Int is pm: itemPosMain:get(index: i);
+			local Int is m: itemMain:get(index: i);
+			local Int is c: if({ stretchCross }, { lineCrosses:get(index: li) }, { itemCross:get(index: i) });
+			if { horiz } then {
+				node:arrange(bounds: Rect(x: inner:x + pm, y: inner:y + crossOff, width: m, height: c));
+			} else {
+				node:arrange(bounds: Rect(x: inner:x + crossOff, y: inner:y + pm, width: c, height: m));
 			}
 			i: i + 1;
 		}

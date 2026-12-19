@@ -151,21 +151,21 @@ Class of SuitView is WizardView{
 				children: Array([
 					labeledBrowseField(
 						title: 'speclint Binary Path',
-						hint: 'Preferred linter executable path ("linter").',
+						hint: 'Optional path to the linter executable ("linter"); leave blank to auto-detect.',
 						input: TextInput(text: wiz:speclintPath(), onChange: wiz:setSpeclintPath),
 						onBrowse: wiz:browseSpeclint
 					),
 					labeledBrowseField(
 						title: 'specunit Binary Path',
-						hint: 'Preferred unit test runner executable path ("specunit").',
+						hint: 'Optional path to the unit test runner executable ("specunit"); leave blank to auto-detect.',
 						input: TextInput(text: wiz:specunitPath(), onChange: wiz:setSpecunitPath),
 						onBrowse: wiz:browseSpecunit
 					),
 					labeledBrowseField(
-						title: 'specbuild Binary Path',
-						hint: 'Preferred compiler/build driver executable path ("compiler").',
-						input: TextInput(text: wiz:specbuildPath(), onChange: wiz:setSpecbuildPath),
-						onBrowse: wiz:browseSpecbuild
+						title: 'spec Compiler Binary Path',
+						hint: 'Optional path to the spec compiler executable ("compiler"); leave blank to auto-detect.',
+						input: TextInput(text: wiz:compilerPath(), onChange: wiz:setCompilerPath),
+						onBrowse: wiz:browseCompiler
 					),
 					Checkbox(
 						label: 'Use Spec Source Repository',

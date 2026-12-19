@@ -45,7 +45,7 @@ Class of IWizardCoordinator is WizardCoordinator{
 	local BoolEmitter is ffmpegEm: (initial: false);
 	local TextEmitter is lintEm: (initial: '');
 	local TextEmitter is unitEm: (initial: '');
-	local TextEmitter is buildEm: (initial: '');
+	local TextEmitter is compilerEm: (initial: '');
 	local BoolEmitter is useSourceEm: (initial: false);
 	local TextEmitter is sourcePathEm: (initial: '');
 	local IntEmitter is tmplIdxEm: (initial: 1);
@@ -104,7 +104,7 @@ Class of IWizardCoordinator is WizardCoordinator{
 	replace Function of BoolEmitter is ffmpeg(){ return ffmpegEm; }
 	replace Function of TextEmitter is speclintPath(){ return lintEm; }
 	replace Function of TextEmitter is specunitPath(){ return unitEm; }
-	replace Function of TextEmitter is specbuildPath(){ return buildEm; }
+	replace Function of TextEmitter is compilerPath(){ return compilerEm; }
 	replace Function of BoolEmitter is useSpecSource(){ return useSourceEm; }
 	replace Function of TextEmitter is specSourcePath(){ return sourcePathEm; }
 	replace Function of IntEmitter is templateIndex(){ return tmplIdxEm; }
@@ -140,7 +140,7 @@ Class of IWizardCoordinator is WizardCoordinator{
 	replace Function is browseCustomStdlib(){ onOpenPicker(DirBrowseMode:CUSTOM_STDLIB, true, 'Select Standard Library Directory'); }
 	replace Function is browseSpeclint(){ onOpenPicker(DirBrowseMode:SPECLINT, false, 'Select speclint Binary'); }
 	replace Function is browseSpecunit(){ onOpenPicker(DirBrowseMode:SPECUNIT, false, 'Select specunit Binary'); }
-	replace Function is browseSpecbuild(){ onOpenPicker(DirBrowseMode:SPECBUILD, false, 'Select specbuild Binary'); }
+	replace Function is browseCompiler(){ onOpenPicker(DirBrowseMode:COMPILER, false, 'Select spec Compiler Binary'); }
 	replace Function is browseSpecSource(){ onOpenPicker(DirBrowseMode:SPEC_SOURCE, true, 'Select Spec Source Repository Directory'); }
 
 	replace Function is setTargetDir(String is dirPath){
@@ -242,7 +242,7 @@ Class of IWizardCoordinator is WizardCoordinator{
 
 	replace Function is setSpeclintPath(String is value){ cfg:speclintPath: value; lintEm:emit(value: value); }
 	replace Function is setSpecunitPath(String is value){ cfg:specunitPath: value; unitEm:emit(value: value); }
-	replace Function is setSpecbuildPath(String is value){ cfg:specbuildPath: value; buildEm:emit(value: value); }
+	replace Function is setCompilerPath(String is value){ cfg:compilerPath: value; compilerEm:emit(value: value); }
 
 	replace Function is setUseSpecSource(Boolean is enabled){
 		if { enabled == cfg:useSpecSourceRepo } then { return; }
@@ -296,7 +296,7 @@ Class of IWizardCoordinator is WizardCoordinator{
 		ffmpegEm:emit(value: cfg:enableFfmpeg);
 		lintEm:emit(value: cfg:speclintPath);
 		unitEm:emit(value: cfg:specunitPath);
-		buildEm:emit(value: cfg:specbuildPath);
+		compilerEm:emit(value: cfg:compilerPath);
 		useSourceEm:emit(value: cfg:useSpecSourceRepo);
 		sourcePathEm:emit(value: cfg:specSourcePath);
 
@@ -320,6 +320,9 @@ Class of IWizardCoordinator is WizardCoordinator{
 		local String is libsStr: if({ libs:length() > 0 }, { libs:join(separator: ', ') }, { 'None' });
 		local String is srcRepoStr: if({ cfg:useSpecSourceRepo }, { cfg:specSourcePath }, { 'Disabled' });
 		local String is tmplStr: ProjectTemplateGenerator:templateTitle(tmpl: cfg:template);
-		return "Directory: {{cfg:targetDir}}\nName: {{cfg:projectName}}  |  Version: {{cfg:version}}\nCategory: {{cfg:category}}  |  Scaling: {{scaleStr}}\nTemplate: {{tmplStr}}\nStandard Library: {{stdStr}}\nMultimedia Libs: {{libsStr}}\nTools: speclint={{cfg:speclintPath}}, specunit={{cfg:specunitPath}}, specbuild={{cfg:specbuildPath}}\nSpec Source Repo: {{srcRepoStr}}";
+		local String is lintStr: if({ cfg:speclintPath:trim() != '' }, { cfg:speclintPath }, { '(auto)' });
+		local String is unitStr: if({ cfg:specunitPath:trim() != '' }, { cfg:specunitPath }, { '(auto)' });
+		local String is compStr: if({ cfg:compilerPath:trim() != '' }, { cfg:compilerPath }, { '(auto)' });
+		return "Directory: {{cfg:targetDir}}\nName: {{cfg:projectName}}  |  Version: {{cfg:version}}\nCategory: {{cfg:category}}  |  Scaling: {{scaleStr}}\nTemplate: {{tmplStr}}\nStandard Library: {{stdStr}}\nMultimedia Libs: {{libsStr}}\nTools: speclint={{lintStr}}, specunit={{unitStr}}, compiler={{compStr}}\nSpec Source Repo: {{srcRepoStr}}";
 	}
 }

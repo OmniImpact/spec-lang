@@ -83,6 +83,7 @@ Class of Node is TextView{
 	Array of Int is gutterIconLines: Array();
 	Array of String is gutterIconSvgs: Array();
 	Array of Int is gutterIconColors: Array();
+	Function(Int) is onGutterClick: local Function(Int is _line){};
 	Int is lastWrapW: -1;
 	Int is maxDispW: 0;
 	String is clipboardText: '';
@@ -1493,8 +1494,29 @@ Class of Node is TextView{
 		return 1;
 	}
 
+	local Function of Int is hitTestGutterLine(Int is x, Int is y){
+		if { !lineNumsCached || !bounds:contains(px: x, py: y) } then { return -1; }
+		local Int is fpx: fontPx();
+		local Int is gw: gutterWidthPx(fpx: fpx);
+		if { gw <= 0 || x >= bounds:x + gw } then { return -1; }
+		local Int is rowH: rowHeightPx(fpx: fpx, gapPx: gapPxVal());
+		if { rowH <= 0 || dispLines:length() == 0 } then { return -1; }
+		local Int is dy: y - (bounds:y + padPxVal());
+		if { dy < 0 } then { return -1; }
+		local Int is dIdx: dy / rowH;
+		if { dIdx < 0 || dIdx >= dispRawLine:length() } then { return -1; }
+		return dispRawLine:get(index: dIdx);
+	}
+
 	local Function of Boolean is handlePress(Int is x, Int is y, Int is mods){
-		if { !focused || !isPointClippedVisible(x: x, y: y) } then { return false; }
+		if { !isPointClippedVisible(x: x, y: y) } then { return false; }
+		local Int is gLine: hitTestGutterLine(x: x, y: y);
+		if { gLine >= 0 } then {
+			local Function(Int) is gcb: onGutterClick;
+			gcb(gLine);
+			return true;
+		}
+		if { !focused } then { return false; }
 		local Array of Int is pos: hitTestLineCol(x: x, y: y, requireInside: !selectingDrag);
 		if { pos:length() < 2 } then { return false; }
 		local Int is rLine: pos:get(index: 0);

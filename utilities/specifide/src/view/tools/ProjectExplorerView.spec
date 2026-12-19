@@ -1,5 +1,5 @@
 #! Package specifide:view:tools
-#! Dockable `Project Explorer` [SuitView] with Expand All / Collapse All bar and lazy file [TreeView].
+#! Dockable `Project Explorer` [SuitView] with icon bar, collapsible filter box, and lazy file [TreeView].
 
 ## Pure declarative CIMV [SuitView] rendering the active project's lazy file tree.
 Class of SuitView is ProjectExplorerView{
@@ -10,10 +10,11 @@ Class of SuitView is ProjectExplorerView{
 		['base', 'struct', Array],
 		['base', 'scrap', [Bar, IconButton]],
 		['base', 'suit', 'layout', [Align, Column, Node]],
-		['base', 'stitch', SuitView],
+		['base', 'stitch', [Panel, SuitView, TextInput]],
 		['base', 'wardrobe', TreeView],
 		['specifide', 'coordinator', 'interfaces', IProjectExplorerCoordinator],
-		['specifide', 'util', IdeIcons]
+		['specifide', 'util', [IdeIcons, IdeStrings]],
+		['specifide', 'view', 'shared', ToggleIconButton]
 	];
 
 	IProjectExplorerCoordinator is explorerCoord;
@@ -32,7 +33,8 @@ Class of SuitView is ProjectExplorerView{
 	replace Function of Node is onCreate(){
 		tree: TreeView(
 			roots: explorerCoord:rootNodes(),
-			onToggle: explorerCoord:onNodeToggled
+			onToggle: explorerCoord:onNodeToggled,
+			onActivate: explorerCoord:onFileActivated
 		);
 
 		bag:track(
@@ -43,29 +45,59 @@ Class of SuitView is ProjectExplorerView{
 			})
 		);
 
+		local IconButton is hiddenBtn: ToggleIconButton:create(
+			bag: bag,
+			slot: 'hiddenToggle',
+			state: explorerCoord:showHidden(),
+			onSvg: IdeIcons:shared:hiddenFilesSvg,
+			offSvg: IdeIcons:shared:hiddenFilesOffSvg,
+			onTooltip: IdeStrings:EXPLORER_TOOLTIP_HIDE_HIDDEN,
+			offTooltip: IdeStrings:EXPLORER_TOOLTIP_SHOW_HIDDEN,
+			onClick: explorerCoord:toggleShowHidden
+		);
+
 		local Bar is actionBar: (
 			drawTopBorder: false,
 			drawBottomBorder: true,
 			leftWidgets: Array([
 				IconButton(
 					svg: IdeIcons:shared:expandAllSvg,
-					tooltip: 'Expand All',
+					tooltip: IdeStrings:EXPLORER_TOOLTIP_EXPAND_ALL,
 					onClick: explorerCoord:expandAll
 				) as Node,
 				IconButton(
 					svg: IdeIcons:shared:collapseAllSvg,
-					tooltip: 'Collapse All',
+					tooltip: IdeStrings:EXPLORER_TOOLTIP_COLLAPSE_ALL,
 					onClick: explorerCoord:collapseAll
-				) as Node
+				) as Node,
+				IconButton(
+					svg: IdeIcons:shared:filterSvg,
+					selected: explorerCoord:filterOpen(),
+					tooltip: IdeStrings:EXPLORER_TOOLTIP_FILTER,
+					onClick: explorerCoord:toggleFilter
+				) as Node,
+				hiddenBtn as Node
 			])
 		);
+
+		local Node is filterRow: Panel(
+			paddingPt: 4.0,
+			visible: explorerCoord:filterOpen(),
+			child: TextInput(
+				placeholder: IdeStrings:EXPLORER_FILTER_PLACEHOLDER,
+				text: explorerCoord:filterText(),
+				clearable: true,
+				onChange: explorerCoord:setFilterText
+			) as Node
+		) as Node;
 
 		return Column(
 			gapPt: 0.0,
 			crossAlign: Align:STRETCH,
-			flexFlags: Array([false, true]),
+			flexFlags: Array([false, false, true]),
 			children: Array([
 				actionBar as Node,
+				filterRow,
 				tree as Node
 			])
 		) as Node;

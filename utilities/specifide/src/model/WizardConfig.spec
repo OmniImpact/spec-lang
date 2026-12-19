@@ -31,7 +31,7 @@ Class is WizardConfig{
 
 	String is speclintPath: '';
 	String is specunitPath: '';
-	String is specbuildPath: '';
+	String is compilerPath: '';
 	Boolean is useSpecSourceRepo: false;
 	String is specSourcePath: '';
 
@@ -46,7 +46,7 @@ Class is WizardConfig{
 		String is detectedStdlib,
 		String is detectedLint,
 		String is detectedUnit,
-		String is detectedBuild
+		String is detectedCompiler
 	){
 		step: WizardStep:DIRECTORY;
 		targetDir: dirPath;
@@ -68,7 +68,7 @@ Class is WizardConfig{
 
 		speclintPath: detectedLint;
 		specunitPath: detectedUnit;
-		specbuildPath: detectedBuild;
+		compilerPath: detectedCompiler;
 		useSpecSourceRepo: false;
 		specSourcePath: '';
 		template: ProjectTemplate:CIMV_BASE;
@@ -127,6 +127,10 @@ Class is WizardConfig{
 			}
 			if { pname == '.' || pname:contains(needle: '..') || pname:contains(needle: '/') || pname:contains(needle: '\\') } then {
 				errorMessage: 'Project name cannot contain path separators or relative segments.';
+				return false;
+			}
+			if { pname:contains(needle: "\n") || pname:contains(needle: "\r") } then {
+				errorMessage: 'Project name cannot contain newline characters.';
 				return false;
 			}
 			if { version:trim() == '' } then {

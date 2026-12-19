@@ -5,8 +5,6 @@ Class is AssetBundler{
 	replace [String] is namespace: ['specbuild', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'cli', 'cleo', [CleoColor, CleoSection]],
-		['base', 'cli', 'cleo', as CleoColor()],
 		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'struct', Array],
 		['base', 'sys', Bundle],
@@ -14,10 +12,11 @@ Class is AssetBundler{
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['specbuild', 'model', BundledAsset],
-		['specbuild', 'util', BuildPaths]
+		['specbuild', 'util', [BuildPaths, IBuildReporter]]
 	];
 
 	BuildPaths is paths: ();
+	String is errorMessage: '';
 
 	local Function is collectBundleEntry(String is srcPath, String is destPath, Array of String is dests, Array of String is payloads){
 		if { !Dir:isDir(path: srcPath) && fileExists(path: srcPath) } then {
@@ -55,8 +54,9 @@ Class is AssetBundler{
 		String is appVersion,
 		String is appDescription,
 		Boolean is physicalPixelDimensions,
-		CleoSection is bSec
+		IBuildReporter is reporter
 	){
+		errorMessage: '';
 		local Array of String is dests: Array();
 		local Array of String is payloads: Array();
 		local Boolean is hasCliJson: false;
@@ -69,8 +69,8 @@ Class is AssetBundler{
 				local Int is before: dests:length();
 				collectBundleEntry(srcPath: resolvedSrc, destPath: dest, dests: dests, payloads: payloads);
 				if { dests:length() == before } then {
-					bSec:addLine(text: "Bundle path not found: {{resolvedSrc}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-					Process:exit(status: 1);
+					errorMessage: "Bundle path not found: {{resolvedSrc}}";
+					return '';
 				}
 				if { dest == 'cli.json' || dest:endsWith(suffix: '/cli.json') } then { hasCliJson: true; }
 			}
@@ -98,18 +98,25 @@ Class is AssetBundler{
 				payloads:set(index: pi, item: updated);
 			}
 		}
+		local Int is totalAssets: dests:length();
+		times totalAssets { (Int is ai)
+			local String is d: dests:get(index: ai, default: '');
+			local String is p: payloads:get(index: ai, default: '');
+			reporter:assetBundled(src: d, dest: d, bytes: p:length(), index: ai + 1, total: totalAssets);
+		}
 		local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
-		bSec:addLine(text: "Bundled {{dests:length()}} asset(s)", color: CleoColor:ansi(code: 250), rightText: 'SPECBNDL');
+		reporter:substep(label: "Bundled {{totalAssets}} asset(s)", detail: 'SPECBNDL');
 		return blob;
 	}
 
-	## Appends [blob] onto the compiled binary at [output].
-	Function is appendBundleBlob(String is output, String is blob, CleoSection is bSec){
-		if { blob == '' } then { return; }
+	## Appends [blob] onto the compiled binary at [output]. Returns `true` on success.
+	Function of Boolean is appendBundleBlob(String is output, String is blob, IBuildReporter is reporter){
+		if { blob == '' } then { return true; }
 		if { !File:fileAppendResult(path: output, content: blob):isOk() } then {
-			bSec:addLine(text: "Failed to append bundle to {{output}}", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-			Process:exit(status: 1);
+			errorMessage: "Failed to append bundle to {{output}}";
+			return false;
 		}
+		return true;
 	}
 }
 

@@ -247,14 +247,18 @@ Class is LlvmInstEmitter{
 			return "{{dst}} = fptosi {{ft}} {{val}} to {{tt}}";
 		}
 		if { fBits > 0 && toType == IrType:Ptr } then { return "{{dst}} = inttoptr {{ft}} {{val}} to ptr"; }
-		if { fromType == IrType:Ptr && tBits > 0 } then { return "{{dst}} = ptrtoint ptr {{val}} to {{tt}}"; }
+		if { fromType == IrType:Ptr && tBits > 0 } then {
+			local String is pv: if({ val == '0' }, { 'null' }, { val });
+			return "{{dst}} = ptrtoint ptr {{pv}} to {{tt}}";
+		}
 		if { fromType == IrType:F64 && toType == IrType:Ptr } then {
 			local String is bits64: "{{dst}}_bits";
 			return "{{bits64}} = bitcast double {{val}} to i64\n  {{dst}} = inttoptr i64 {{bits64}} to ptr";
 		}
 		if { fromType == IrType:Ptr && toType == IrType:F64 } then {
 			local String is bits64: "{{dst}}_bits";
-			return "{{bits64}} = ptrtoint ptr {{val}} to i64\n  {{dst}} = bitcast i64 {{bits64}} to double";
+			local String is pv64: if({ val == '0' }, { 'null' }, { val });
+			return "{{bits64}} = ptrtoint ptr {{pv64}} to i64\n  {{dst}} = bitcast i64 {{bits64}} to double";
 		}
 		if { fromType == IrType:F32 && toType == IrType:Ptr } then {
 			local String is bits32: "{{dst}}_bits";
@@ -262,7 +266,8 @@ Class is LlvmInstEmitter{
 		}
 		if { fromType == IrType:Ptr && toType == IrType:F32 } then {
 			local String is bits32: "{{dst}}_bits";
-			return "{{bits32}} = ptrtoint ptr {{val}} to i32\n  {{dst}} = bitcast i32 {{bits32}} to float";
+			local String is pv32: if({ val == '0' }, { 'null' }, { val });
+			return "{{bits32}} = ptrtoint ptr {{pv32}} to i32\n  {{dst}} = bitcast i32 {{bits32}} to float";
 		}
 		return "{{dst}} = bitcast {{ft}} {{val}} to {{tt}}";
 	}

@@ -186,6 +186,20 @@ Class is DockLayoutBuilder{
 		return panel;
 	}
 
+	## Selects the tab matching [toolId] inside whichever container currently owns it.
+	held Function is selectTool(TabToolbarGroup is tbGroup, String is toolId){
+		if { toolId == '' } then { return; }
+		times tbGroup:containers:length() { (Int is ci)
+			local TabToolbarContainer is c: tbGroup:containers:get(index: ci);
+			times c:toolbars:length() { (Int is ti)
+				if { c:toolbars:get(index: ti):id == toolId } then {
+					c:selectToolbarById(id: toolId);
+					return;
+				}
+			}
+		}
+	}
+
 	## Applies [visible] state for [desc] within [tbGroup], syncing its menu checkbox and container attachment.
 	held Function is applyToolVisibility(
 		TabToolbarGroup is tbGroup,
@@ -213,7 +227,9 @@ Class is DockLayoutBuilder{
 			return;
 		}
 		if { foundIdx >= 0 } then {
-			desc:lastContainerId: tbGroup:containers:get(index: foundIdx):containerId;
+			local TabToolbarContainer is owner: tbGroup:containers:get(index: foundIdx);
+			desc:lastContainerId: owner:containerId;
+			owner:selectToolbarById(id: desc:id);
 			return;
 		}
 		local Int is dstIdx: tbGroup:findContainerIndex(containerId: desc:lastContainerId);

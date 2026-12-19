@@ -29,7 +29,7 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 		return items;
 	}
 
-	replace Function of Array of TreeNode is createRootNodes(String is dirPath){
+	replace Function of Array of TreeNode is createRootNodes(String is dirPath, Boolean is showHidden: false){
 		if { dirPath:trim() == '' || !Dir:isDir(path: dirPath) } then {
 			return Array();
 		}
@@ -39,12 +39,12 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 			expandable: true,
 			expanded: true,
 			loaded: true,
-			children: listChildren(dirPath: dirPath)
+			children: listChildren(dirPath: dirPath, showHidden: showHidden)
 		);
 		return Array([root]);
 	}
 
-	replace Function of Array of TreeNode is listChildren(String is dirPath){
+	replace Function of Array of TreeNode is listChildren(String is dirPath, Boolean is showHidden: false){
 		local Array of TreeNode is out: Array();
 		if { dirPath:trim() == '' || !Dir:isDir(path: dirPath) } then {
 			return out;
@@ -54,7 +54,8 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 		local Array of String is files: Array();
 		times entries:length() { (Int is ei)
 			local String is name: entries:get(index: ei);
-			if { name != '.git' && name != '' } then {
+			local Boolean is skip: name == '' || name == '.git' || (!showHidden && name:startsWith(prefix: '.'));
+			if { !skip } then {
 				local String is full: IdePaths:joinPath(dirPath: dirPath, entry: name);
 				if { Dir:isDir(path: full) } then {
 					dirs:add(item: name);

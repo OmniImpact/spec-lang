@@ -6,7 +6,7 @@ Interface is IWorkspaceLayoutCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', BoolEmitter]
+		['base', 'signal', [BoolEmitter, TextEmitter]]
 	];
 
 	## Returns the persisted dockable toolbar layout JSON string.
@@ -23,4 +23,10 @@ Interface is IWorkspaceLayoutCoordinator{
 
 	## Sets visibility for [toolId] to [visible] and persists the new state.
 	Function is setToolVisible(String is toolId, Boolean is visible);
+
+	## Emits the tool ID whenever a dockable tool tab should be brought to the front.
+	Function of TextEmitter is toolActivated();
+
+	## Ensures [toolId] is visible and activates its tab inside its dock container.
+	Function is activateTool(String is toolId);
 }

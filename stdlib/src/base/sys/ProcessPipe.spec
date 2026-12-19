@@ -92,6 +92,18 @@ Class is ProcessPipe{
 		return base:sysinternal:ProcessPipe:pal_pipe_is_alive(handle: handle) != 0;
 	}
 
+	## Returns the OS process ID of the spawned child, or `0` if closed/unavailable.
+	Function of Int is childPid(){
+		if { handle == 0 } then { return 0; }
+		return base:sysinternal:ProcessPipe:pal_pipe_pid(handle: handle);
+	}
+
+	## Returns the child's exit code once exited, or `-1` while still running.
+	Function of Int is exitCode(){
+		if { handle == 0 } then { return -1; }
+		return base:sysinternal:ProcessPipe:pal_pipe_exit_code(handle: handle);
+	}
+
 	## Closes pipe descriptors, terminates/reaps the child process, and frees internal read memory.
 	Function is close(){
 		if { handle != 0 } then {

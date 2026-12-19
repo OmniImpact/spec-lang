@@ -14,6 +14,7 @@ Class of Dialog is FileDialog{
 		['base', 'suit', [Theme]],
 		['base', 'suit', 'layout', [Align, Node, Scale, Column, Row, Padding, GridFlexH, GridFlexPanel]],
 		['base', 'fabric', ThemePreset],
+		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'scrap', [Button, ImageSvg, TextInput, Label, MenuContext, MenuEntry, SelectDropdown, Dialog, DialogButton]],
 		['base', 'wardrobe', TableView],
 		['base', 'wardrobe', 'file', [FilePinnedLocations, FilePinnedPane]]
@@ -60,6 +61,8 @@ Class of Dialog is FileDialog{
 	Time is dirClickClock: ();
 	Int is lastDirClickRow: -1;
 	Int is lastDirClickMs: 0;
+	local SvgAsset is defaultFolderAsset: ();
+	local Map of SvgAsset is iconAssetCache: Map();
 
 	Button is backBtn: ();
 	Button is fwdBtn: ();
@@ -773,14 +776,30 @@ Class of Dialog is FileDialog{
 		}
 	}
 
+	local Function of SvgAsset is resolveFolderIconAsset(String is svgSrc){
+		if { svgSrc == '' } then {
+			if { defaultFolderAsset:isEmpty() } then {
+				defaultFolderAsset: SvgAsset(svgSrc: FileDialog:DEFAULT_FOLDER_ICON_SVG);
+			}
+			return defaultFolderAsset;
+		}
+		if { iconAssetCache:has(key: svgSrc) } then {
+			return iconAssetCache:get(key: svgSrc, default: SvgAsset());
+		}
+		local SvgAsset is parsed: (svgSrc: svgSrc);
+		iconAssetCache:set(key: svgSrc, value: parsed);
+		return parsed;
+	}
+
 	local Function of Node is makeDirCellWidget(Int is rowIdx, String is dirLabel){
 		local String is fullDirPath: joinPath(dir: curDir, name: dirLabel);
 		local Function of String (String) is iconFn: folderIconResolver;
 		local String is customSvg: iconFn(fullDirPath);
+		local SvgAsset is iconAsset: resolveFolderIconAsset(svgSrc: customSvg);
 		local ImageSvg is iconWidget: if({ customSvg != '' }, {
-			ImageSvg(svg: customSvg, widthPt: 14.0, heightPt: 14.0, tintMaterial: theme:accent, useTint: true)
+			ImageSvg(svg: iconAsset, widthPt: 14.0, heightPt: 14.0, tintMaterial: theme:accent, useTint: true)
 		}, {
-			ImageSvg(svg: FileDialog:DEFAULT_FOLDER_ICON_SVG, widthPt: 14.0, heightPt: 14.0, useTint: true)
+			ImageSvg(svg: iconAsset, widthPt: 14.0, heightPt: 14.0, useTint: true)
 		});
 		local Button is dirBtn: (
 			label: dirLabel,

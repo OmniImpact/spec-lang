@@ -6,9 +6,12 @@ Interface is IIdeCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', Array],
-		['specifide', 'coordinator', 'interfaces', [IProjectExplorerCoordinator, IProjectPropsCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator]]
+		['specifide', 'coordinator', 'interfaces', [
+			IBuildCoordinator, IDebugCoordinator, IEditorCoordinator, IEditorHost, IProjectExplorerCoordinator, IProjectPropsCoordinator,
+			IRunCoordinator, IRunMonitorCoordinator, ITerminalsCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
+		]]
 	];
 
 	## Feature coordinator for the new-project setup wizard.
@@ -22,6 +25,30 @@ Interface is IIdeCoordinator{
 
 	## Feature coordinator for dockable toolbar layout and tool visibility toggles.
 	Function of IWorkspaceLayoutCoordinator is workspaceLayout();
+
+	## Feature coordinator for open editor tabs, editing commands, and unsaved-changes prompts.
+	Function of IEditorCoordinator is editor();
+
+	## Feature coordinator for entry-point discovery, Run configs, and build/run launches.
+	Function of IRunCoordinator is run();
+
+	## Feature coordinator for the dockable `Build` tool window.
+	Function of IBuildCoordinator is build();
+
+	## Feature coordinator for the dockable `Run` monitoring tool window.
+	Function of IRunMonitorCoordinator is runMonitor();
+
+	## Feature coordinator for the dockable `Debug` tool window.
+	Function of IDebugCoordinator is debug();
+
+	## Builds the active target with `--debug` and launches a DAP debugging session.
+	Function is startDebug();
+
+	## Feature coordinator for the dockable `Terminals` tool window.
+	Function of ITerminalsCoordinator is terminals();
+
+	## Attaches the concrete [IEditorHost] adapter to the editor coordinator.
+	Function is bindEditorHost(IEditorHost is editorHost);
 
 	## Route name (`'welcome'`, `'wizard'`, or `'workspace'`) driving the root [NavStack].
 	Function of TextEmitter is activeRoute();
@@ -52,6 +79,9 @@ Interface is IIdeCoordinator{
 
 	## Shared file/folder picker directory-mode emitter (`true` = directories, `false` = files).
 	Function of BoolEmitter is folderDialogDirMode();
+
+	## Shared file/folder picker save-mode emitter (`true` = save dialog, `false` = open dialog).
+	Function of BoolEmitter is folderDialogSaveMode();
 
 	## Shared file/folder picker title emitter.
 	Function of TextEmitter is folderDialogTitle();
@@ -97,16 +127,4 @@ Interface is IIdeCoordinator{
 
 	## Returns `''` if [dirPath] is selectable as a project/initializable directory, or a conflict message.
 	Function of String is validateProjectDir(String is dirPath);
-
-	## Open editor tab titles in the workspace central Tab Area.
-	Function of StringListEmitter is editorTabTitles();
-
-	## Active editor tab index in the workspace central Tab Area.
-	Function of IntEmitter is activeEditorTabIndex();
-
-	## Selects the editor tab at [idx].
-	Function is selectEditorTab(Int is idx);
-
-	## Closes the editor tab at [idx].
-	Function is closeEditorTab(Int is idx);
 }

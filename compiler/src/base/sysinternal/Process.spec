@@ -51,6 +51,18 @@ Class is Process{
 	## Returns the number of hardware threads available. Bound to `spec_thread_count`.
 	Function of Int is thread_count();
 
+	## Returns current resident memory (KB) for process [pid], or `0` if unavailable.
+	## Bound to `spec_pal_pid_rss_kb`.
+	Function of Int is pal_pid_rss_kb(Int is pid);
+
+	## Returns cumulative CPU time (microseconds) for process [pid], or `0` if unavailable.
+	## Bound to `spec_pal_pid_cpu_us`.
+	Function of Int is pal_pid_cpu_us(Int is pid);
+
+	## Returns active OS thread count for process [pid], or `0` if unavailable.
+	## Bound to `spec_pal_pid_threads`.
+	Function of Int is pal_pid_threads(Int is pid);
+
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
 	## Bound to `spec_atomic_add`.
 	Function of Int is atomic_add(Int is slot, Int is value);

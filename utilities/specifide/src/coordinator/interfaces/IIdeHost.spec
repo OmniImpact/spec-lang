@@ -5,6 +5,10 @@
 Interface is IIdeHost{
 	replace [String] is namespace: ['specifide', 'coordinator', 'interfaces'];
 
+	merge [[String]] is using: [
+		['specifide', 'coordinator', 'interfaces', ITerminalSessionCoordinator]
+	];
+
 	## Requests that the host exit the application event loop.
 	Function is requestExit();
 
@@ -13,6 +17,15 @@ Interface is IIdeHost{
 
 	## Marshals [action] onto the UI thread for safe widget/emitter updates.
 	Function is postUi(Function() is action);
+
+	## Opens a standalone secondary terminal window hosting [session], invoking [onClosed] when closed by the user.
+	Function is openTerminalWindow(String is title, ITerminalSessionCoordinator is session, Function() is onClosed);
+
+	## Syncs the standalone secondary terminal window viewport after PTY output arrives.
+	Function is syncTerminalWindow();
+
+	## Closes the currently open standalone secondary terminal window, if any.
+	Function is closeTerminalWindow();
 }
 
 ## No-op [IIdeHost] implementation for headless unit tests and teardown.
@@ -25,6 +38,8 @@ Class of IIdeHost is NoOpIdeHost{
 
 	Boolean is exitRequested: false;
 	Int is redrawCount: 0;
+	Boolean is secondaryOpen: false;
+	String is lastSecondaryTitle: '';
 
 	replace Function is requestExit(){
 		exitRequested: true;
@@ -36,5 +51,16 @@ Class of IIdeHost is NoOpIdeHost{
 
 	replace Function is postUi(Function() is action){
 		action();
+	}
+
+	replace Function is openTerminalWindow(String is title, ITerminalSessionCoordinator is _session, Function() is _onClosed){
+		secondaryOpen: true;
+		lastSecondaryTitle: title;
+	}
+
+	replace Function is syncTerminalWindow(){}
+
+	replace Function is closeTerminalWindow(){
+		secondaryOpen: false;
 	}
 }

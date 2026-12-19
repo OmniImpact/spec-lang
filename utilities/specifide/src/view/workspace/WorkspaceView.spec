@@ -1,5 +1,5 @@
 #! Package specifide:view:workspace
-#! Data-driven IDE workspace frame with menus, action bar, 10 dockable zones, and bottom status bar.
+#! Data-driven IDE workspace frame with menus, Run action bar, 10 dockable zones, editor tabs, and status bar.
 
 ## Pure [SuitView] rendering the dockable IDE workspace frame driven by [ToolPanelDescriptor]s.
 Class of SuitView is WorkspaceView{
@@ -9,11 +9,17 @@ Class of SuitView is WorkspaceView{
 		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', 'layout', [Align, Column, Node]],
-		['base', 'scrap', [Bar, MenuBar, MenuEntry, MenuEntryKind, TabToolbar, TabToolbarContainer, TabToolbarGroup]],
-		['base', 'stitch', [SuitView, TabContainer]],
-		['specifide', 'coordinator', 'interfaces', [IIdeCoordinator, IWorkspaceLayoutCoordinator]],
-		['specifide', 'util', RecentTableMapper],
-		['specifide', 'view', 'tools', [ProjectExplorerView, ProjectPropsView]],
+		['base', 'scrap', [IconButton, MenuBar, MenuEntry, MenuEntryKind, TabToolbar, TabToolbarContainer, TabToolbarGroup]],
+		['base', 'stitch', [Bar, MenuContext, SelectDropdown, SuitView]],
+		['specifide', 'coordinator', 'interfaces', [
+			IEditorCoordinator, IEditorHost, IIdeCoordinator, IRunCoordinator,
+			ITerminalsCoordinator, IWorkspaceLayoutCoordinator, NoOpEditorHost
+		]],
+		['specifide', 'model', RunCommandKind],
+		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
+		['specifide', 'view', 'editor', EditorAreaView],
+		['specifide', 'view', 'run', RunConfigPopoverView],
+		['specifide', 'view', 'tools', [BuildView, DebugView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView]],
 		['specifide', 'view', 'workspace', [DockLayoutBuilder, ToolPanelDescriptor]]
 	];
 
@@ -23,25 +29,64 @@ Class of SuitView is WorkspaceView{
 	local MenuEntry is openRecentMenu: ();
 	local TabToolbarGroup is tbGroup: ();
 	local Array of ToolPanelDescriptor is toolPanels: Array();
+	local EditorAreaView is editorArea;
+	local TerminalsView is terminalsView;
+	local MenuContext is ctxMenu: ();
+	local IdeMenuController is menuCtrl: ();
+	local IEditorHost is editorHost: NoOpEditorHost();
 
 	## Initializes [WorkspaceView] with hoisted [coord] and registers built-in tool panels.
 	replace Function is init(IIdeCoordinator is coord){
 		:coord: coord;
+		editorArea: EditorAreaView(editorCoord: coord:editor());
+		terminalsView: TerminalsView(termCoord: coord:terminals());
 		local IWorkspaceLayoutCoordinator is layout: coord:workspaceLayout();
 		toolPanels: Array([
 			ToolPanelDescriptor(
 				id: 'project_explorer',
-				title: 'Project Explorer',
+				title: IdeStrings:TOOL_TITLE_PROJECT_EXPLORER,
 				defaultContainerId: 'inner_left_top',
 				view: ProjectExplorerView(explorerCoord: coord:projectExplorer()),
 				visibleEmitter: layout:toolVisible(toolId: 'project_explorer', defaultVisible: true)
 			),
 			ToolPanelDescriptor(
 				id: 'project_properties',
-				title: 'Project Properties',
+				title: IdeStrings:TOOL_TITLE_PROJECT_PROPS,
 				defaultContainerId: 'inner_right_top',
 				view: ProjectPropsView(propsCoord: coord:projectProps()),
 				visibleEmitter: layout:toolVisible(toolId: 'project_properties', defaultVisible: true)
+			),
+			ToolPanelDescriptor(
+				id: 'build',
+				title: IdeStrings:TOOL_TITLE_BUILD,
+				defaultContainerId: 'inner_bottom',
+				defaultVisible: false,
+				view: BuildView(buildCoord: coord:build()),
+				visibleEmitter: layout:toolVisible(toolId: 'build', defaultVisible: false)
+			),
+			ToolPanelDescriptor(
+				id: 'run',
+				title: IdeStrings:TOOL_TITLE_RUN,
+				defaultContainerId: 'inner_bottom',
+				defaultVisible: false,
+				view: RunView(runMonCoord: coord:runMonitor()),
+				visibleEmitter: layout:toolVisible(toolId: 'run', defaultVisible: false)
+			),
+			ToolPanelDescriptor(
+				id: 'debug',
+				title: IdeStrings:TOOL_TITLE_DEBUG,
+				defaultContainerId: 'inner_bottom',
+				defaultVisible: false,
+				view: DebugView(debugCoord: coord:debug()),
+				visibleEmitter: layout:toolVisible(toolId: 'debug', defaultVisible: false)
+			),
+			ToolPanelDescriptor(
+				id: 'terminals',
+				title: IdeStrings:TOOL_TITLE_TERMINALS,
+				defaultContainerId: 'inner_bottom',
+				defaultVisible: false,
+				view: terminalsView,
+				visibleEmitter: layout:toolVisible(toolId: 'terminals', defaultVisible: false)
 			)
 		]);
 	}
@@ -51,11 +96,45 @@ Class of SuitView is WorkspaceView{
 		return topBar;
 	}
 
+	## Syncs the active terminal pane viewport after PTY output arrives.
+	Function is syncActiveTerminal(){
+		terminalsView:syncActivePane();
+	}
+
 	replace Function is onDestroy(){
 		bag:clear();
+		editorHost:destroy();
+		editorHost: NoOpEditorHost();
+		editorArea:getEditorBody():dispose();
+		ctxMenu:dispose();
 		times toolPanels:length() { (Int is i)
 			toolPanels:get(index: i):view:onDestroy();
 		}
+	}
+
+	local Function is refreshMenus(){
+		local IEditorCoordinator is ed: coord:editor();
+		local Boolean is hasDoc: ed:hasOpenDoc():current();
+		local Boolean is dirty: ed:isActiveDirty();
+		local Boolean is hasText: ed:documentText():current():length() > 0;
+		local Boolean is hasUndo: editorHost:hasUndo();
+		local Boolean is hasRedo: editorHost:hasRedo();
+		local Boolean is hasSel: editorHost:hasSelection();
+		local Boolean is hasClip: editorHost:hasClipboard();
+		menuCtrl:refresh(
+			hasDoc: hasDoc,
+			dirty: dirty,
+			hasText: hasText,
+			undoHistoryOpen: ed:undoHistory():getOpen():current(),
+			wrapChecked: ed:wrapEnabled():current(),
+			lineNumsChecked: ed:lineNumbersEnabled():current(),
+			monoChecked: ed:monospaceEnabled():current(),
+			hasUndo: hasUndo,
+			hasRedo: hasRedo,
+			hasSel: hasSel,
+			hasClip: hasClip
+		);
+		topBar:invalidate();
 	}
 
 	local Function of Array of MenuEntry is buildToolsMenuItems(){
@@ -117,35 +196,108 @@ Class of SuitView is WorkspaceView{
 			);
 		}
 
-		local Node is tabArea: TabContainer(
-			titlesEmitter: coord:editorTabTitles(),
-			selectedIndex: coord:activeEditorTabIndex(),
-			closable: true,
-			onTabChange: coord:selectEditorTab,
-			onCloseTab: coord:closeEditorTab,
-			pages: Array()
-		) as Node;
+		bag:track(
+			slot: 'toolActivate',
+			emitter: layout:toolActivated(),
+			collector: layout:toolActivated():collect(onEmit: local Function(String is toolId){
+				DockLayoutBuilder:selectTool(tbGroup: tbGroup, toolId: toolId);
+			})
+		);
+
+		local Node is tabArea: editorArea:onCreate();
 		return DockLayoutBuilder(bag: bag):build(docks: docks, tabArea: tabArea);
 	}
 
+	local Function of Bar is buildActionBar(IRunCoordinator is runCoord){
+		local Node is gearBtn: IconButton(
+			svg: IdeIcons:shared:gearSvg,
+			selected: runCoord:popoverOpen(),
+			tooltip: IdeStrings:RUN_BAR_TOOLTIP_EDIT_CONFIGS,
+			onClick: runCoord:togglePopover
+		) as Node;
+		local Node is gearWithPopover: RunConfigPopoverView:build(runCoord: runCoord, anchor: gearBtn) as Node;
+		return Bar(
+			drawTopBorder: false,
+			drawBottomBorder: true,
+			rightWidgets: Array([
+				SelectDropdown(
+					compact: true,
+					optionsEmitter: runCoord:entryPointLabels(),
+					selectedIndex: runCoord:selectedEntryIndex(),
+					tooltip: IdeStrings:RUN_BAR_TOOLTIP_ENTRY_POINT,
+					onSelect: runCoord:selectEntryAt
+				) as Node,
+				SelectDropdown(
+					compact: true,
+					optionsEmitter: runCoord:configNames(),
+					selectedIndex: runCoord:selectedConfigIndex(),
+					tooltip: IdeStrings:RUN_BAR_TOOLTIP_CONFIG,
+					onSelect: runCoord:selectConfigAt
+				) as Node,
+				gearWithPopover,
+				IconButton(
+					svg: IdeIcons:shared:runSvg,
+					tooltip: IdeStrings:RUN_BAR_TOOLTIP_RUN,
+					onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); }
+				) as Node,
+				IconButton(
+					svg: IdeIcons:shared:debugSvg,
+					tooltip: IdeStrings:RUN_BAR_TOOLTIP_DEBUG,
+					onClick: coord:startDebug
+				) as Node,
+				IconButton(
+					svg: IdeIcons:shared:buildSvg,
+					tooltip: IdeStrings:RUN_BAR_TOOLTIP_BUILD,
+					onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); }
+				) as Node
+			])
+		);
+	}
+
 	replace Function of Node is onCreate(){
-		openRecentMenu: MenuEntry(label: 'Open Recent', children: Array());
+		local IEditorCoordinator is ed: coord:editor();
+		local IRunCoordinator is runCoord: coord:run();
+		local ITerminalsCoordinator is termCoord: coord:terminals();
+		local IWorkspaceLayoutCoordinator is layout: coord:workspaceLayout();
+		ctxMenu: MenuContext();
+		ctxMenu:registerShared();
+		openRecentMenu: MenuEntry(label: IdeStrings:MENU_OPEN_RECENT, children: Array());
+		menuCtrl: IdeMenuController();
 		topBar: MenuBar(
 			useOsMenuBar: true,
 			drawChrome: true,
-			menus: Array([
-				MenuEntry(label: 'File', shortcut: 'Alt+F', children: Array([
-					MenuEntry(label: 'Open...', shortcut: 'Ctrl+O', onSelect: coord:requestOpenProject),
-					openRecentMenu,
-					MenuEntry(label: 'Close Project', shortcut: 'Ctrl+W', onSelect: coord:closeProject),
-					MenuEntry(kind: MenuEntryKind:SEPARATOR),
-					MenuEntry(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: coord:requestQuit)
-				])),
-				MenuEntry(label: 'Tools', shortcut: 'Alt+T', children: buildToolsMenuItems()),
-				MenuEntry(label: 'Help', shortcut: 'Alt+H', children: Array([
-					MenuEntry(label: 'About Specified', onSelect: coord:openAbout)
-				]))
-			])
+			menus: menuCtrl:buildMenus(
+				openRecentMenu: openRecentMenu,
+				toolsItems: buildToolsMenuItems(),
+				onOpenProject: coord:requestOpenProject,
+				onCloseProject: coord:closeProject,
+				onSave: ed:requestSave,
+				onSaveAs: ed:requestSaveAs,
+				onQuit: coord:requestQuit,
+				onUndo: ed:requestUndo,
+				onRedo: ed:requestRedo,
+				onUndoHistory: ed:requestUndoHistory,
+				onCopy: ed:requestCopy,
+				onCut: ed:requestCut,
+				onPaste: ed:requestPaste,
+				onSelectAll: ed:requestSelectAll,
+				onFind: ed:requestFind,
+				onReplace: ed:requestReplace,
+				onToggleWrap: ed:toggleWrap,
+				onToggleLineNums: ed:toggleLineNumbers,
+				onToggleMono: ed:toggleMonospace,
+				onRun: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); },
+				onBuild: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); },
+				onTest: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:TEST, useOverride: true); },
+				onLint: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:LINT, useOverride: true); },
+				onClean: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:CLEAN, useOverride: true); },
+				onEditRunConfigs: runCoord:togglePopover,
+				onNewTerminal: local Function(){
+					layout:setToolVisible(toolId: 'terminals', visible: true);
+					termCoord:openShellTab();
+				},
+				onAbout: coord:openAbout
+			)
 		);
 
 		bag:track(
@@ -157,17 +309,39 @@ Class of SuitView is WorkspaceView{
 			})
 		);
 
-		local Bar is actionBar: (drawTopBorder: false, drawBottomBorder: true);
-		local Bar is bottomBar: (drawTopBorder: true, drawBottomBorder: false);
+		local Node is docksNode: buildDocks();
+		editorHost: EditorHostAdapter(
+			editorBody: editorArea:getEditorBody(),
+			ctxMenu: ctxMenu,
+			onMenuChanged: refreshMenus
+		);
+		coord:bindEditorHost(editorHost: editorHost);
+
+		local Bar is actionBar: buildActionBar(runCoord: runCoord);
+		local Bar is bottomBar: (
+			drawTopBorder: true,
+			drawBottomBorder: false,
+			leftText: ed:cursorStatus(),
+			rightWidgets: Array([
+				SelectDropdown(
+					compact: true,
+					optionsEmitter: ed:syntax():getOptions(),
+					selectedIndex: ed:syntax():getSelectedIndex(),
+					visible: ed:syntax():getVisible(),
+					onSelect: ed:syntax():selectByIndex
+				) as Node
+			])
+		);
 		return Column(
 			gapPt: 0.0,
 			crossAlign: Align:STRETCH,
-			flexFlags: Array([false, false, true, false]),
+			flexFlags: Array([false, false, true, false, false]),
 			children: Array([
 				topBar as Node,
 				actionBar as Node,
-				buildDocks(),
-				bottomBar as Node
+				docksNode,
+				bottomBar as Node,
+				ctxMenu as Node
 			])
 		) as Node;
 	}

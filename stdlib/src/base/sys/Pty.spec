@@ -92,6 +92,18 @@ Class is Pty{
 		return base:sysinternal:Pty:pal_pty_is_alive(handle: handle) != 0;
 	}
 
+	## Returns the OS process ID of the spawned PTY child, or `0` if closed/unavailable.
+	Function of Int is childPid(){
+		if { handle == 0 } then { return 0; }
+		return base:sysinternal:Pty:pal_pty_pid(handle: handle);
+	}
+
+	## Returns the PTY child's exit code once exited, or `-1` while still running.
+	Function of Int is exitCode(){
+		if { handle == 0 } then { return -1; }
+		return base:sysinternal:Pty:pal_pty_exit_code(handle: handle);
+	}
+
 	## Closes the PTY master handle and frees internal read buffer memory.
 	Function is close(){
 		if { handle != 0 } then {

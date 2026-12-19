@@ -75,12 +75,20 @@ Class of Node is TerminalView{
 		cellH: if({ ch > fpx }, { ch }, { fpx });
 	}
 
+	local Function of Rect is effectiveViewport(){
+		local Rect is pb: parentBounds();
+		if { pb:height > 0 } then { return pb; }
+		if { viewportH > 0 } then { return Rect(x: bounds:x, y: viewportTopY, width: bounds:width, height: viewportH); }
+		return bounds;
+	}
+
 	## Measures full scrollable content height (`totalLines * cellH + padding`) for the hosting [ScrollView].
 	replace Function of Size is onMeasure(Constraints is c){
 		updateMetrics();
+		local Rect is vp: effectiveViewport();
 		local Int is w: if({ c:isBoundedW() }, { c:maxW }, { (cellW * 80) + (TerminalView:PAD_PX * 2) });
 		local Int is totalH: (session:getBuffer():totalLines() * cellH) + (TerminalView:PAD_PX * 2);
-		local Int is minH: if({ viewportH > 0 }, { viewportH }, { (cellH * 24) + (TerminalView:PAD_PX * 2) });
+		local Int is minH: if({ vp:height > 0 }, { vp:height }, { (cellH * 24) + (TerminalView:PAD_PX * 2) });
 		local Int is h: if({ totalH > minH }, { totalH }, { minH });
 		return Size(width: c:clampW(w: w), height: c:clampH(h: h));
 	}
@@ -88,7 +96,8 @@ Class of Node is TerminalView{
 	## Syncs PTY dimensions from the visible viewport width/height.
 	replace Function is onArrange(Rect is bounds){
 		updateMetrics();
-		local Int is effH: if({ viewportH > 0 }, { viewportH }, { bounds:height });
+		local Rect is vp: effectiveViewport();
+		local Int is effH: if({ vp:height > 0 }, { vp:height }, { bounds:height });
 		if { bounds:width <= (TerminalView:PAD_PX * 2) || effH <= (TerminalView:PAD_PX * 2) } then { return; }
 		local Int is innerW: bounds:width - (TerminalView:PAD_PX * 2);
 		local Int is innerH: effH - (TerminalView:PAD_PX * 2);
@@ -231,8 +240,9 @@ Class of Node is TerminalView{
 		local Int is originX: bounds:x + TerminalView:PAD_PX;
 		local Int is originY: bounds:y + TerminalView:PAD_PX;
 
-		local Int is visTop: if({ viewportH > 0 }, { viewportTopY }, { bounds:y });
-		local Int is visBot: visTop + if({ viewportH > 0 }, { viewportH }, { bounds:height });
+		local Rect is vp: effectiveViewport();
+		local Int is visTop: if({ vp:height > 0 }, { vp:y }, { bounds:y });
+		local Int is visBot: visTop + if({ vp:height > 0 }, { vp:height }, { bounds:height });
 		local Int is firstRow: (visTop - originY) / cellH;
 		if { firstRow < 0 } then { firstRow: 0; }
 		local Int is lastRow: ((visBot - originY) / cellH) + 1;

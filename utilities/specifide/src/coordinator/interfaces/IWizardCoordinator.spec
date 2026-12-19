@@ -71,8 +71,8 @@ Interface is IWizardCoordinator{
 	## Preferred `specunit` binary path.
 	Function of TextEmitter is specunitPath();
 
-	## Preferred `specbuild` binary path.
-	Function of TextEmitter is specbuildPath();
+	## Preferred `spec` compiler binary path.
+	Function of TextEmitter is compilerPath();
 
 	## `Use Spec Source Repository` toggle.
 	Function of BoolEmitter is useSpecSource();
@@ -119,8 +119,8 @@ Interface is IWizardCoordinator{
 	## Opens the file dialog to pick the `specunit` binary path.
 	Function is browseSpecunit();
 
-	## Opens the file dialog to pick the `specbuild` binary path.
-	Function is browseSpecbuild();
+	## Opens the file dialog to pick the `spec` compiler binary path.
+	Function is browseCompiler();
 
 	## Opens the folder dialog to pick the Spec source repository directory.
 	Function is browseSpecSource();
@@ -164,8 +164,8 @@ Interface is IWizardCoordinator{
 	## Sets preferred `specunit` binary path.
 	Function is setSpecunitPath(String is value);
 
-	## Sets preferred `specbuild` binary path.
-	Function is setSpecbuildPath(String is value);
+	## Sets preferred `spec` compiler binary path.
+	Function is setCompilerPath(String is value);
 
 	## Toggles `Use Spec Source Repository`.
 	Function is setUseSpecSource(Boolean is enabled);

@@ -152,6 +152,21 @@ Class is Process{
 		return base:sysinternal:Process:thread_count();
 	}
 
+	## Returns the current resident memory (KB) of process [pid], or `0` if unavailable.
+	Function of Int is pidMemoryKb(Int is pid){
+		return base:sysinternal:Process:pal_pid_rss_kb(pid: pid);
+	}
+
+	## Returns cumulative CPU time (microseconds) of process [pid], or `0` if unavailable.
+	Function of Int is pidCpuTimeUs(Int is pid){
+		return base:sysinternal:Process:pal_pid_cpu_us(pid: pid);
+	}
+
+	## Returns the active OS thread count of process [pid], or `0` if unavailable.
+	Function of Int is pidThreadCount(Int is pid){
+		return base:sysinternal:Process:pal_pid_threads(pid: pid);
+	}
+
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
 	Function of Int is atomicAdd(Int is slot, Int is value){
 		return base:sysinternal:Process:atomic_add(slot: slot, value: value);

@@ -7,22 +7,24 @@ Class is SpecBuild{
 
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
-		['base', 'cli', 'cleo', [Cleo, CleoColor, CleoSection]],
-		['base', 'cli', 'cleo', as CleoColor()],
+		['base', 'data', as Json()],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', as File()],
+		['base', 'sys', as Input()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
+		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'build', PluginDriverBuilder],
 		['specbuild', 'coordinator', [AppInstaller, AssetBundler, ThirdPartyLibsBuilder]],
 		['specbuild', 'model', [BuildManifest, TestsManifest]],
-		['specbuild', 'util', BuildPaths]
+		['specbuild', 'util', [BuildPaths, CleoBuildReporter, IBuildReporter, JsonBuildReporter]]
 	];
 
 	BuildPaths is paths: ();
 	AssetBundler is bundler: ();
 	AppInstaller is installer: ();
+	local Boolean is buildCancelled: false;
 
 	## Prints SpecBuild CLI usage and subcommand reference.
 	Function is printHelp(){
@@ -61,6 +63,10 @@ Class is SpecBuild{
 		local String is configPath: cli:getString(name: 'config');
 		local String is command: 'build';
 		local Boolean is verbose: cli:getBool(name: 'verbose');
+		local Boolean is jsonMode: cli:getString(name: 'output-format'):toLower() == 'json';
+		local Boolean is noLaunch: cli:getBool(name: 'no-launch') || jsonMode;
+		local IBuildReporter is reporter: if({ jsonMode }, { JsonBuildReporter() as IBuildReporter }, { CleoBuildReporter() as IBuildReporter });
+		local Int is t0: Process:clockMs();
 
 		local Array of String is pos: cli:positionals();
 		local String is pos0: pos:get(index: 0, default: '');
@@ -96,15 +102,15 @@ Class is SpecBuild{
 		local String is customLinter: if({ manifest:linter != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:linter) }, { '' });
 
 		if { command == 'clean' } then {
-			:runCleanCommand(output: output, configDir: configDir, name: manifest:name);
+			:runCleanCommand(output: output, configDir: configDir, name: manifest:name, reporter: reporter, t0: t0);
 			return;
 		}
 		if { command == 'lint' } then {
-			:runLintCommand(name: manifest:name, configDir: configDir, customLinter: customLinter, sourceDirs: manifest:sourceDirs);
+			:runLintCommand(name: manifest:name, configDir: configDir, customLinter: customLinter, sourceDirs: manifest:sourceDirs, reporter: reporter, t0: t0);
 			return;
 		}
 		if { command == 'test' } then {
-			:runTestCommand(name: manifest:name, configDir: configDir, customCompiler: customCompiler, sourceDirs: manifest:sourceDirs, testsCfg: manifest:tests);
+			:runTestCommand(name: manifest:name, configDir: configDir, customCompiler: customCompiler, sourceDirs: manifest:sourceDirs, testsCfg: manifest:tests, reporter: reporter, t0: t0);
 			return;
 		}
 
@@ -113,11 +119,14 @@ Class is SpecBuild{
 			args: args,
 			command: command,
 			verbose: verbose,
+			noLaunch: noLaunch,
 			configPath: configPath,
 			configDir: configDir,
 			manifest: manifest,
 			output: output,
-			customCompiler: customCompiler
+			customCompiler: customCompiler,
+			reporter: reporter,
+			t0: t0
 		);
 	}
 
@@ -126,31 +135,37 @@ Class is SpecBuild{
 			|| cmd == 'test' || cmd == 'clean' || cmd == 'lint' || cmd == 'help';
 	}
 
-	local Function is runCleanCommand(String is output, String is configDir, String is name){
+	local Function is runCleanCommand(String is output, String is configDir, String is name, IBuildReporter is reporter, Int is t0){
 		local String is target: if({ output != '' }, { output }, { paths:resolvePath(baseDir: configDir, relPath: 'bin/' . name) });
+		reporter:sessionStart(command: 'clean', manifestPath: '', name: name, version: '', source: '', output: target);
 		local Boolean is cleanedAny: false;
 		if { fileExists(path: target) } then {
 			File:fileRemove(path: target);
-			Output:line('[specbuild] Removed: ' . target);
+			if { reporter:isJsonMode() } then { reporter:substep(label: "Removed: {{target}}", detail: 'clean'); }
+			else { Output:line('[specbuild] Removed: ' . target); }
 			cleanedAny: true;
 		}
 		if { fileExists(path: target . '.exe') } then {
 			File:fileRemove(path: target . '.exe');
-			Output:line("[specbuild] Removed: {{target}}.exe");
+			if { reporter:isJsonMode() } then { reporter:substep(label: "Removed: {{target}}.exe", detail: 'clean'); }
+			else { Output:line("[specbuild] Removed: {{target}}.exe"); }
 			cleanedAny: true;
 		}
 		if { Process:osName() == 'macos' && fileExists(path: target . '.app/Contents/Info.plist') } then {
 			Process:execute(command: 'rm', args: Array(['-rf', target . '.app']));
-			Output:line("[specbuild] Removed: {{target}}.app");
+			if { reporter:isJsonMode() } then { reporter:substep(label: "Removed: {{target}}.app", detail: 'clean'); }
+			else { Output:line("[specbuild] Removed: {{target}}.app"); }
 			cleanedAny: true;
 		}
 		if { !cleanedAny } then {
-			Output:line("[specbuild] Clean: target {{target}} does not exist.");
+			if { reporter:isJsonMode() } then { reporter:substep(label: "Clean: target {{target}} does not exist.", detail: 'clean'); }
+			else { Output:line("[specbuild] Clean: target {{target}} does not exist."); }
 		}
+		reporter:finished(ok: true, cancelled: false, exitCode: 0, command: 'clean', output: target, bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
 		Process:exit(status: 0);
 	}
 
-	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array of String is sourceDirs){
+	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array of String is sourceDirs, IBuildReporter is reporter, Int is t0){
 		local String is linter: paths:resolveLinter(custom: customLinter);
 		local Array of String is lintArgs: Array();
 		local Int is dirCount: sourceDirs:length();
@@ -166,11 +181,14 @@ Class is SpecBuild{
 				}
 			}
 		}
-		Output:line("[specbuild] Linting {{name}} via {{linter}}");
-		Process:exit(status: Process:execute(command: linter, args: lintArgs));
+		reporter:sessionStart(command: 'lint', manifestPath: '', name: name, version: '', source: '', output: '');
+		if { !reporter:isJsonMode() } then { Output:line("[specbuild] Linting {{name}} via {{linter}}"); }
+		local Int is rc: :runSubtoolStreaming(cmd: linter, args: lintArgs, phase: 'lint', reporter: reporter);
+		reporter:finished(ok: rc == 0, cancelled: buildCancelled, exitCode: rc, command: 'lint', output: '', bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
+		Process:exit(status: rc);
 	}
 
-	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array of String is sourceDirs, TestsManifest is testsCfg){
+	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array of String is sourceDirs, TestsManifest is testsCfg, IBuildReporter is reporter, Int is t0){
 		local String is runnerName: testsCfg:runner;
 		local String is resolvedRunner: if(
 			{ runnerName != '' && runnerName != 'specunit' },
@@ -201,8 +219,61 @@ Class is SpecBuild{
 				}
 			}
 		}
-		Output:line("[specbuild] Running tests for {{name}} via {{runner}}");
-		Process:exit(status: Process:execute(command: runner, args: testArgs));
+		reporter:sessionStart(command: 'test', manifestPath: '', name: name, version: '', source: '', output: '');
+		if { !reporter:isJsonMode() } then { Output:line("[specbuild] Running tests for {{name}} via {{runner}}"); }
+		local Int is rc: :runSubtoolStreaming(cmd: runner, args: testArgs, phase: 'test', reporter: reporter);
+		reporter:finished(ok: rc == 0, cancelled: buildCancelled, exitCode: rc, command: 'test', output: '', bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
+		Process:exit(status: rc);
+	}
+
+	local Function of Int is runSubtoolStreaming(String is cmd, Array of String is args, String is phase, IBuildReporter is reporter){
+		if { !reporter:isJsonMode() } then {
+			return Process:execute(command: cmd, args: args);
+		}
+		reporter:stageStart(phase: phase, label: "Running {{phase}}");
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: cmd, args: args) } then {
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "Failed to spawn {{cmd}}");
+			return 1;
+		}
+		local String is outBuf: '';
+		local String is errBuf: '';
+		while { pipe:isAlive() } {
+			local String is oc: pipe:readChunk(maxBytes: 4096);
+			local String is ec: pipe:readErrChunk(maxBytes: 4096);
+			if { oc != '' } then {
+				outBuf: "{{outBuf}}{{oc}}";
+				outBuf: :drainLines(buf: outBuf, isErr: false, phase: phase, reporter: reporter);
+			}
+			if { ec != '' } then {
+				errBuf: "{{errBuf}}{{ec}}";
+				errBuf: :drainLines(buf: errBuf, isErr: true, phase: phase, reporter: reporter);
+			}
+			if { oc == '' && ec == '' } then { Process:sleep(milliseconds: 10); }
+		}
+		local String is remOut: pipe:readChunk(maxBytes: 16384);
+		if { remOut != '' } then { outBuf: :drainLines(buf: "{{outBuf}}{{remOut}}\n", isErr: false, phase: phase, reporter: reporter); }
+		local String is remErr: pipe:readErrChunk(maxBytes: 16384);
+		if { remErr != '' } then { errBuf: :drainLines(buf: "{{errBuf}}{{remErr}}\n", isErr: true, phase: phase, reporter: reporter); }
+		local Int is rc: pipe:exitCode();
+		pipe:close();
+		reporter:stageDone(phase: phase, label: "Completed {{phase}}", ms: 0);
+		return if({ rc >= 0 }, { rc }, { 1 });
+	}
+
+	local Function of String is drainLines(String is buf, Boolean is isErr, String is phase, IBuildReporter is reporter){
+		local String is cur: buf;
+		local Int is nl: cur:indexOf(search: "\n");
+		while { nl >= 0 } {
+			local String is ln: cur:substring(start: 0, end: nl):trim();
+			cur: cur:substring(start: nl + 1, end: cur:length());
+			if { ln != '' } then {
+				if { isErr } then { reporter:diagnostic(severity: 'error', source: phase, message: ln); }
+				else { reporter:substep(label: ln, detail: phase); }
+			}
+			nl: cur:indexOf(search: "\n");
+		}
+		return cur;
 	}
 
 	local Function of Boolean is hasThinLtoLinker(){
@@ -288,26 +359,90 @@ Class is SpecBuild{
 	local Function of Int is compileTarget(
 		String is compiler,
 		Array of String is specArgs,
-		String is name,
-		String is version,
-		String is resolvedSource,
-		String is output,
 		String is winResObj,
-		Boolean is verbose
+		Boolean is verbose,
+		IBuildReporter is reporter
 	){
-		local Cleo is prepUi: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is prepSec: prepUi:addToolSection(title: " Building · {{name}} v{{version}} ");
-		prepSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . output);
+		local String is cmdLine: '';
 		if { verbose } then {
 			local Array of String is cmdParts: Array([compiler]);
 			times specArgs:length() { (Int is ai)
 				cmdParts:add(item: specArgs:get(index: ai, default: ''));
 			}
-			prepSec:addLine(text: "Command: {{cmdParts:join(separator: ' ')}}", color: CleoColor:ansi(code: 245));
+			cmdLine: cmdParts:join(separator: ' ');
 		}
-		prepUi:render();
+		reporter:showCompileCommand(commandLine: cmdLine);
 
-		local Int is exitCode: Process:execute(command: compiler, args: specArgs);
+		local Int is exitCode: 0;
+		if { !reporter:isJsonMode() } then {
+			exitCode: Process:execute(command: compiler, args: specArgs);
+		} else {
+			specArgs:add(item: '--output-format');
+			specArgs:add(item: 'json');
+			local ProcessPipe is pipe: ();
+			if { !pipe:spawn(command: compiler, args: specArgs) } then {
+				reporter:diagnostic(severity: 'error', source: 'specbuild', message: "Failed to spawn compiler: {{compiler}}");
+				if { winResObj != '' } then { fileRemove(path: winResObj); }
+				return 1;
+			}
+			local String is outBuf: '';
+			local String is errBuf: '';
+			local String is inBuf: '';
+			while { pipe:isAlive() } {
+				local Int is b: Input:pollByte(timeoutMs: 0);
+				while { b >= 0 } {
+					if { b == 10 } then {
+						local String is req: inBuf:trim();
+						inBuf: '';
+						if { req:startsWith(prefix: '{') } then {
+							local Map of Any is obj: Json:parseObjectText(text: req);
+							local String is cmd: Json:getString(obj: obj, key: 'cmd');
+							pipe:write(text: "{{req}}\n");
+							if { cmd == 'cancel' } then {
+								buildCancelled: true;
+								Process:sleep(milliseconds: 50);
+								pipe:close();
+							}
+						}
+					} else if { b != 13 && inBuf:length() < 4096 } then {
+						inBuf: "{{inBuf}}{{String:fromCodePoint(code: b)}}";
+					}
+					b: Input:pollByte(timeoutMs: 0);
+				}
+				local String is oc: pipe:readChunk(maxBytes: 8192);
+				local String is ec: pipe:readErrChunk(maxBytes: 4096);
+				if { oc != '' } then {
+					outBuf: "{{outBuf}}{{oc}}";
+					local Int is nl: outBuf:indexOf(search: "\n");
+					while { nl >= 0 } {
+						local String is ln: outBuf:substring(start: 0, end: nl);
+						outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
+						reporter:forwardSpecJson(rawLine: ln);
+						nl: outBuf:indexOf(search: "\n");
+					}
+				}
+				if { ec != '' } then {
+					errBuf: "{{errBuf}}{{ec}}";
+					errBuf: :drainLines(buf: errBuf, isErr: true, phase: 'spec', reporter: reporter);
+				}
+				if { oc == '' && ec == '' } then { Process:sleep(milliseconds: 10); }
+			}
+			local String is remOut: pipe:readChunk(maxBytes: 16384);
+			if { remOut != '' } then {
+				outBuf: "{{outBuf}}{{remOut}}\n";
+				local Int is nl2: outBuf:indexOf(search: "\n");
+				while { nl2 >= 0 } {
+					reporter:forwardSpecJson(rawLine: outBuf:substring(start: 0, end: nl2));
+					outBuf: outBuf:substring(start: nl2 + 1, end: outBuf:length());
+					nl2: outBuf:indexOf(search: "\n");
+				}
+			}
+			local String is remErr: pipe:readErrChunk(maxBytes: 16384);
+			if { remErr != '' } then { :drainLines(buf: "{{errBuf}}{{remErr}}\n", isErr: true, phase: 'spec', reporter: reporter); }
+			local Int is rc: pipe:exitCode();
+			pipe:close();
+			exitCode: if({ buildCancelled }, { 130 }, { if({ rc >= 0 }, { rc }, { 1 }) });
+		}
 		if { winResObj != '' } then { fileRemove(path: winResObj); }
 		return exitCode;
 	}
@@ -326,19 +461,26 @@ Class is SpecBuild{
 		Map of String is args,
 		String is command,
 		Boolean is verbose,
+		Boolean is noLaunch,
 		String is configPath,
 		String is configDir,
 		BuildManifest is manifest,
 		String is output,
-		String is customCompiler
+		String is customCompiler,
+		IBuildReporter is reporter,
+		Int is t0
 	){
 		local String is resolvedSource: paths:resolvePath(baseDir: configDir, relPath: manifest:source);
 		if { resolvedSource == '' } then {
-			Stderr:line('[specbuild] Error: Missing required property \"source\" in ' . configPath);
+			local String is err1: 'Missing required property "source" in ' . configPath;
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{err1}}");
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: '', bundlePath: '', error: err1, totalMs: Process:clockMs() - t0);
 			Process:exit(status: 1);
 		}
 		if { !fileExists(path: resolvedSource) } then {
-			Stderr:line('[specbuild] Error: Source file not found: ' . resolvedSource);
+			local String is err2: 'Source file not found: ' . resolvedSource;
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{err2}}");
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: '', bundlePath: '', error: err2, totalMs: Process:clockMs() - t0);
 			Process:exit(status: 1);
 		}
 
@@ -346,6 +488,7 @@ Class is SpecBuild{
 		if { Process:osName() == 'windows' && !targetOut:toLower():endsWith(suffix: '.exe') } then {
 			targetOut: targetOut . '.exe';
 		}
+		reporter:sessionStart(command: command, manifestPath: configPath, name: manifest:name, version: manifest:version, source: resolvedSource, output: targetOut);
 		local String is outParent: paths:dirOf(path: targetOut);
 		if { outParent != '' && !fileExists(path: outParent) } then {
 			Process:execute(command: 'mkdir', args: Array(['-p', outParent]));
@@ -353,6 +496,7 @@ Class is SpecBuild{
 
 		local String is compiler: paths:resolveCompiler(custom: customCompiler);
 		if { manifest:plugins:length() > 0 } then {
+			reporter:stageStart(phase: 'plugins', label: 'Building compiler plugins');
 			local PluginDriverBuilder is pdb: ();
 			local String is customBin: pdb:buildForPlugins(
 				configDir: configDir,
@@ -361,15 +505,30 @@ Class is SpecBuild{
 				baseCompiler: compiler
 			);
 			if { customBin == '' } then {
-				Stderr:line("[specbuild] Error: {{pdb:errorMessage}}");
+				reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{pdb:errorMessage}}");
+				reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: pdb:errorMessage, totalMs: Process:clockMs() - t0);
 				Process:exit(status: 1);
 			}
 			compiler: customBin;
+			reporter:stageDone(phase: 'plugins', label: 'Compiler plugins ready');
 		}
 		local ThirdPartyLibsBuilder is libsBuilder: ();
+		if { manifest:libs:length() > 0 } then {
+			reporter:stageStart(phase: 'third_party', label: 'Preparing third-party libraries');
+			times manifest:libs:length() { (Int is li)
+				reporter:libStep(lib: manifest:libs:get(index: li, default: ''), step: 'recipe', status: 'start');
+			}
+		}
 		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
-			Stderr:line("[specbuild] Error: {{libsBuilder:errorMessage}}");
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{libsBuilder:errorMessage}}");
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: libsBuilder:errorMessage, totalMs: Process:clockMs() - t0);
 			Process:exit(status: 1);
+		}
+		if { manifest:libs:length() > 0 } then {
+			times manifest:libs:length() { (Int is li)
+				reporter:libStep(lib: manifest:libs:get(index: li, default: ''), step: 'recipe', status: 'done');
+			}
+			reporter:stageDone(phase: 'third_party', label: 'Third-party libraries ready');
 		}
 		times libsBuilder:bundledAssets:length() { (Int is bi)
 			manifest:bundled:add(item: libsBuilder:bundledAssets:get(index: bi));
@@ -389,22 +548,27 @@ Class is SpecBuild{
 			specArgs:add(item: "--link-arg={{libsBuilder:linkArgs:get(index: ai)}}");
 		}
 		local Int is exitCode: :compileTarget(
-			compiler: compiler, specArgs: specArgs, name: manifest:name, version: manifest:version,
-			resolvedSource: resolvedSource, output: targetOut, winResObj: winResObj, verbose: verbose
+			compiler: compiler, specArgs: specArgs, winResObj: winResObj, verbose: verbose, reporter: reporter
 		);
 
-		local Cleo is ui: Cleo:toolUi(title: ' specbuild ');
-		local CleoSection is bSec: ui:addToolSection(title: " Build · {{manifest:name}} v{{manifest:version}} ");
-		bSec:addLine(text: 'Source: ' . resolvedSource, color: CleoColor:ansi(code: 250), rightText: 'Output: ' . targetOut);
 		if { exitCode != 0 } then {
-			bSec:addLine(text: "Build failed (exit {{exitCode}})", color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-			ui:render();
+			reporter:finished(
+				ok: false, cancelled: buildCancelled, exitCode: exitCode, command: command,
+				output: targetOut, bundlePath: '', error: if({ buildCancelled }, { 'Build cancelled.' }, { "Build failed (exit {{exitCode}})" }),
+				totalMs: Process:clockMs() - t0
+			);
 			Process:exit(status: exitCode);
 		}
+		reporter:stageStart(phase: 'bundle', label: 'Packing assets');
 		local String is bundleBlob: bundler:buildBundleBlob(
 			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appVersion: manifest:version,
-			appDescription: manifest:description, physicalPixelDimensions: manifest:physicalPixelDimensions, bSec: bSec
+			appDescription: manifest:description, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
 		);
+		if { bundler:errorMessage != '' } then {
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: bundler:errorMessage);
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: bundler:errorMessage, totalMs: Process:clockMs() - t0);
+			Process:exit(status: 1);
+		}
 		local String is bundleFmt: :resolveBundleFormat(cli: cli, command: command);
 		local Boolean is wantBundle: bundleFmt != '';
 
@@ -417,18 +581,26 @@ Class is SpecBuild{
 			);
 			if { bundledApp } then {
 				builtAppBundle: appBundlePath;
-				bSec:addLine(text: 'App bundle -> ' . appBundlePath, color: CleoColor:ansi(code: 250), rightText: 'APP');
+				reporter:substep(label: 'App bundle -> ' . appBundlePath, detail: 'APP');
 			}
 		}
 		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . manifest:name }, { targetOut });
-		bundler:appendBundleBlob(output: targetOut, blob: bundleBlob, bSec: bSec);
-		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
-			installer:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: manifest:name, ui: ui, bSec: bSec);
+		if { !bundler:appendBundleBlob(output: targetOut, blob: bundleBlob, reporter: reporter) } then {
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: bundler:errorMessage);
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: builtAppBundle, error: bundler:errorMessage, totalMs: Process:clockMs() - t0);
+			Process:exit(status: 1);
 		}
-		bSec:addLine(text: 'Build succeeded -> ' . targetOut, color: CleoColor:ansi(code: 252), rightText: '✔ BUILT');
-		ui:render();
+		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
+			if { !installer:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: manifest:name, reporter: reporter) } then {
+				reporter:diagnostic(severity: 'error', source: 'specbuild', message: installer:errorMessage);
+				reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: builtAppBundle, error: installer:errorMessage, totalMs: Process:clockMs() - t0);
+				Process:exit(status: 1);
+			}
+		}
+		reporter:stageDone(phase: 'bundle', label: 'Assets ready');
+		reporter:finished(ok: true, cancelled: false, exitCode: 0, command: command, output: targetOut, bundlePath: builtAppBundle, error: '', totalMs: Process:clockMs() - t0);
 
-		if { command == 'run' } then {
+		if { command == 'run' && !noLaunch } then {
 			Process:exit(status: Process:execute(command: targetOut, args: Array()));
 		}
 		if { command == 'install' } then {

@@ -71,6 +71,17 @@
       "description": "Display detailed compiler commands"
     },
     {
+      "long": "output-format",
+      "type": "string",
+      "arg": "text|json",
+      "description": "Output format: text (default) or json (NDJSON event stream)"
+    },
+    {
+      "long": "no-launch",
+      "type": "bool",
+      "description": "Skip launching the compiled binary even when running the 'run' command"
+    },
+    {
       "short": "h",
       "long": "help",
       "type": "bool",

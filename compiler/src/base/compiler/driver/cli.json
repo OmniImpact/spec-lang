@@ -123,6 +123,12 @@
       "description": "Suppress compiler progress output"
     },
     {
+      "long": "output-format",
+      "type": "string",
+      "arg": "text|json",
+      "description": "Output format: text (default) or json (NDJSON event stream)"
+    },
+    {
       "short": "h",
       "long": "help",
       "type": "bool",

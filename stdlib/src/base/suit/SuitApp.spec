@@ -797,6 +797,11 @@ Class is SuitApp{
 
 			stop();
 			uiTask:await();
+			teardownActiveView();
+			if { hasRoot } then {
+				rootNode:dispose();
+				hasRoot: false;
+			}
 			svgShared:stopWorker();
 			svgTask:await();
 			svgShared:enableAsync(enabled: false);

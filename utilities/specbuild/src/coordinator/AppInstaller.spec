@@ -19,19 +19,20 @@ Class is AppInstaller{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
 		['base', 'sys', as Uri()],
-		['specbuild', 'util', BuildPaths]
+		['specbuild', 'util', [BuildPaths, IBuildReporter]]
 	];
 
 	BuildPaths is paths: ();
+	String is errorMessage: '';
 
-	Function is packageMacosArchive(
+	Function of Boolean is packageMacosArchive(
 		String is bundleFmt,
 		String is builtAppBundle,
 		String is output,
 		String is name,
-		Cleo is ui,
-		CleoSection is bSec
+		IBuildReporter is reporter
 	){
+		errorMessage: '';
 		if { bundleFmt == 'zip' } then {
 			local String is zipPath: output . '.zip';
 			local Int is zRc: Process:execute(command: '/bin/sh', args: Array([
@@ -40,13 +41,11 @@ Class is AppInstaller{
 				'_', builtAppBundle, zipPath
 			]));
 			if { zRc == 0 } then {
-				bSec:addLine(text: 'ZIP bundle -> ' . zipPath, color: CleoColor:ansi(code: 250), rightText: 'ZIP');
-			} else {
-				bSec:addLine(text: 'ZIP bundle failed -> ' . zipPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-				ui:render();
-				Process:exit(status: 1);
+				reporter:substep(label: 'ZIP bundle -> ' . zipPath, detail: 'ZIP');
+				return true;
 			}
-			return;
+			errorMessage: 'ZIP bundle failed -> ' . zipPath;
+			return false;
 		}
 		local String is dmgPath: output . '.dmg';
 		local String is stageDir: "{{Uri:systemTempDir()}}/specbuild_dmg_{{Process:getPid()}}";
@@ -77,12 +76,11 @@ Class is AppInstaller{
 			]));
 		}
 		if { dRc == 0 } then {
-			bSec:addLine(text: 'DMG bundle -> ' . dmgPath, color: CleoColor:ansi(code: 250), rightText: 'DMG');
-		} else {
-			bSec:addLine(text: 'DMG bundle failed -> ' . dmgPath, color: CleoColor:ansi(code: 203), rightText: '✖ FAILED');
-			ui:render();
-			Process:exit(status: 1);
+			reporter:substep(label: 'DMG bundle -> ' . dmgPath, detail: 'DMG');
+			return true;
 		}
+		errorMessage: 'DMG bundle failed -> ' . dmgPath;
+		return false;
 	}
 
 	local Function of String is normalizeExt(String is ext){

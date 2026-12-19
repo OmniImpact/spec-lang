@@ -8,19 +8,12 @@ Class of IProjectScaffolderPort is ProjectScaffolderAdapter{
 	merge [[String]] is using: [
 		['base', 'data', ToolchainConfig],
 		['base', 'struct', Array],
-		['base', 'sys', [as Dir(), as File(), as Path(), as Process()]],
+		['base', 'sys', [as Dir(), as File(), as Path()]],
 		['base', 'tooling', 'init', [ProjectScaffolder, ScaffoldResult]],
 		['specifide', 'model', [IdeState, PlannedFile, WizardConfig]],
 		['specifide', 'coordinator', 'interfaces', IProjectScaffolderPort],
 		['specifide', 'util', ProjectTemplateGenerator]
 	];
-
-	local Function of String is findBinary(String is name){
-		if { File:fileExists(path: "bin/{{name}}") } then {
-			return "bin/{{name}}";
-		}
-		return name;
-	}
 
 	local Function of String is parentDir(String is path){
 		local Int is lastSep: -1;
@@ -67,9 +60,9 @@ Class of IProjectScaffolderPort is ProjectScaffolderAdapter{
 			defaultName: IdeState:dirDisplayName(dirPath: dirPath),
 			entries: entries,
 			detectedStdlib: stdDir,
-			detectedLint: findBinary(name: 'speclint'),
-			detectedUnit: findBinary(name: 'specunit'),
-			detectedBuild: findBinary(name: 'specbuild')
+			detectedLint: '',
+			detectedUnit: '',
+			detectedCompiler: ''
 		);
 	}
 

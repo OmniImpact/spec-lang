@@ -25,6 +25,14 @@ Class is Pty{
 	## Bound to `spec_pal_pty_is_alive`.
 	Function of Int is pal_pty_is_alive(Int is handle);
 
+	## Returns the child process ID (PID), or `0` if unavailable.
+	## Bound to `spec_pal_pty_pid`.
+	Function of Int is pal_pty_pid(Int is handle);
+
+	## Returns the reaped child exit code, or `-1` if still running or unavailable.
+	## Bound to `spec_pal_pty_exit_code`.
+	Function of Int is pal_pty_exit_code(Int is handle);
+
 	## Closes the PTY master fd and terminates/reaps the child process.
 	## Bound to `spec_pal_pty_close`.
 	Function is pal_pty_close(Int is handle);

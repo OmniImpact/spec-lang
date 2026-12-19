@@ -399,6 +399,125 @@ long long spec_thread_count(void) {
     return spec_pal_get_cpu_count();
 }
 
+long long spec_pal_pid_rss_kb(long long pid_ll) {
+    if (pid_ll <= 0) return 0;
+#if defined(_WIN32)
+    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)pid_ll);
+    if (!hp) return 0;
+    PROCESS_MEMORY_COUNTERS pmc;
+    memset(&pmc, 0, sizeof(pmc));
+    long long kb = 0;
+    if (GetProcessMemoryInfo(hp, &pmc, sizeof(pmc))) {
+        kb = (long long)(pmc.WorkingSetSize / 1024);
+    }
+    CloseHandle(hp);
+    return kb;
+#elif defined(__APPLE__)
+    struct proc_taskinfo ti;
+    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
+    if (r <= 0) return 0;
+    return (long long)(ti.pti_resident_size / 1024ULL);
+#else
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%lld/statm", pid_ll);
+    FILE* f = fopen(path, "r");
+    if (!f) return 0;
+    long long size_pg = 0, rss_pg = 0;
+    int got = fscanf(f, "%lld %lld", &size_pg, &rss_pg);
+    fclose(f);
+    if (got < 2 || rss_pg <= 0) return 0;
+    long long pg = spec_pal_get_page_size();
+    return (rss_pg * pg) / 1024LL;
+#endif
+}
+
+long long spec_pal_pid_cpu_us(long long pid_ll) {
+    if (pid_ll <= 0) return 0;
+#if defined(_WIN32)
+    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid_ll);
+    if (!hp) return 0;
+    FILETIME ft_c, ft_e, ft_k, ft_u;
+    long long us = 0;
+    if (GetProcessTimes(hp, &ft_c, &ft_e, &ft_k, &ft_u)) {
+        ULARGE_INTEGER k, u;
+        k.LowPart = ft_k.dwLowDateTime; k.HighPart = ft_k.dwHighDateTime;
+        u.LowPart = ft_u.dwLowDateTime; u.HighPart = ft_u.dwHighDateTime;
+        us = (long long)((k.QuadPart + u.QuadPart) / 10ULL);
+    }
+    CloseHandle(hp);
+    return us;
+#elif defined(__APPLE__)
+    struct proc_taskinfo ti;
+    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
+    if (r <= 0) return 0;
+    mach_timebase_info_data_t tb;
+    mach_timebase_info(&tb);
+    uint64_t ticks = ti.pti_total_user + ti.pti_total_system;
+    if (tb.denom == 0) return (long long)(ticks / 1000ULL);
+    return (long long)((ticks * tb.numer) / (tb.denom * 1000ULL));
+#else
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
+    FILE* f = fopen(path, "r");
+    if (!f) return 0;
+    char buf[1024];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    if (n == 0) return 0;
+    buf[n] = '\0';
+    char* rp = strrchr(buf, ')');
+    if (!rp || !rp[1]) return 0;
+    const char* p = rp + 2;
+    unsigned long long utime = 0, stime = 0;
+    char state = 0;
+    long long dummy = 0;
+    int got = sscanf(
+        p,
+        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %llu %llu",
+        &state, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy,
+        &utime, &stime
+    );
+    if (got < 13) return 0;
+    long hz = sysconf(_SC_CLK_TCK);
+    if (hz <= 0) hz = 100;
+    return (long long)(((utime + stime) * 1000000ULL) / (unsigned long long)hz);
+#endif
+}
+
+long long spec_pal_pid_threads(long long pid_ll) {
+    if (pid_ll <= 0) return 0;
+#if defined(_WIN32)
+    return 0;
+#elif defined(__APPLE__)
+    struct proc_taskinfo ti;
+    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
+    if (r <= 0) return 0;
+    return (long long)ti.pti_threadnum;
+#else
+    char path[64];
+    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
+    FILE* f = fopen(path, "r");
+    if (!f) return 0;
+    char buf[1024];
+    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
+    fclose(f);
+    if (n == 0) return 0;
+    buf[n] = '\0';
+    char* rp = strrchr(buf, ')');
+    if (!rp || !rp[1]) return 0;
+    const char* p = rp + 2;
+    char state = 0;
+    long long d = 0, threads = 0;
+    int got = sscanf(
+        p,
+        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld",
+        &state, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &threads
+    );
+    if (got < 18 || threads < 0) return 0;
+    return threads;
+#endif
+}
+
 long long spec_monitor_avg_cpu_pct(void) {
     if (_spec_mon_total_wall_us <= 0) return 0;
     return (_spec_mon_total_cpu_us * 100) / _spec_mon_total_wall_us;
@@ -759,6 +878,7 @@ typedef struct {
     int master_fd;
     pid_t child_pid;
     int alive;
+    int exit_code;
 } SpecPtyHandle;
 
 long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
@@ -843,6 +963,7 @@ long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long 
     h->master_fd = master_fd;
     h->child_pid = pid;
     h->alive = 1;
+    h->exit_code = -1;
     return (long long)(intptr_t)h;
 }
 
@@ -889,8 +1010,33 @@ long long spec_pal_pty_is_alive(long long handle_ll) {
     int status = 0;
     pid_t res = waitpid(h->child_pid, &status, WNOHANG);
     if (res == 0) return 1;
+    if (res > 0) {
+        if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
+        else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
+    }
     h->alive = 0;
     return 0;
+}
+
+long long spec_pal_pty_pid(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->child_pid <= 0) return 0;
+    return (long long)h->child_pid;
+}
+
+long long spec_pal_pty_exit_code(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    if (h->exit_code < 0 && h->child_pid > 0) {
+        int status = 0;
+        pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+        if (res > 0) {
+            if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
+            else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
+            h->alive = 0;
+        }
+    }
+    return (long long)h->exit_code;
 }
 
 void spec_pal_pty_close(long long handle_ll) {
@@ -930,6 +1076,7 @@ typedef struct {
     HANDLE h_process;
     HANDLE h_thread;
     int alive;
+    int exit_code;
 } SpecPtyHandle;
 
 static char* _spec_win_build_cmdline(const char* cmd, long long argv_addr, long long nargs_ll) {
@@ -1131,6 +1278,7 @@ long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long 
     h->h_process = pi.hProcess;
     h->h_thread = pi.hThread;
     h->alive = 1;
+    h->exit_code = -1;
     return (long long)(intptr_t)h;
 }
 
@@ -1162,10 +1310,33 @@ long long spec_pal_pty_is_alive(long long handle_ll) {
     SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
     if (!h || !h->alive || h->h_process == INVALID_HANDLE_VALUE) return 0;
     if (WaitForSingleObject(h->h_process, 0) == WAIT_OBJECT_0) {
+        DWORD ec = 0;
+        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
+            h->exit_code = (int)ec;
+        }
         h->alive = 0;
         return 0;
     }
     return 1;
+}
+
+long long spec_pal_pty_pid(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h || h->h_process == INVALID_HANDLE_VALUE) return 0;
+    return (long long)GetProcessId(h->h_process);
+}
+
+long long spec_pal_pty_exit_code(long long handle_ll) {
+    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    if (h->exit_code < 0 && h->h_process != INVALID_HANDLE_VALUE) {
+        DWORD ec = 0;
+        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
+            h->exit_code = (int)ec;
+            h->alive = 0;
+        }
+    }
+    return (long long)h->exit_code;
 }
 
 void spec_pal_pty_close(long long handle_ll) {
@@ -1203,6 +1374,7 @@ typedef struct {
     int err_fd;
     pid_t child_pid;
     int alive;
+    int exit_code;
 } SpecPipeHandle;
 
 long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
@@ -1289,6 +1461,7 @@ long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long
     h->err_fd = err_pipe[0];
     h->child_pid = pid;
     h->alive = 1;
+    h->exit_code = -1;
     return (long long)(intptr_t)h;
 }
 
@@ -1340,8 +1513,33 @@ long long spec_pal_pipe_is_alive(long long handle_ll) {
     int status = 0;
     pid_t res = waitpid(h->child_pid, &status, WNOHANG);
     if (res == 0) return 1;
+    if (res > 0) {
+        if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
+        else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
+    }
     h->alive = 0;
     return 0;
+}
+
+long long spec_pal_pipe_pid(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || h->child_pid <= 0) return 0;
+    return (long long)h->child_pid;
+}
+
+long long spec_pal_pipe_exit_code(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    if (h->exit_code < 0 && h->child_pid > 0) {
+        int status = 0;
+        pid_t res = waitpid(h->child_pid, &status, WNOHANG);
+        if (res > 0) {
+            if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
+            else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
+            h->alive = 0;
+        }
+    }
+    return (long long)h->exit_code;
 }
 
 void spec_pal_pipe_close(long long handle_ll) {
@@ -1372,6 +1570,7 @@ typedef struct {
     HANDLE h_process;
     HANDLE h_thread;
     int alive;
+    int exit_code;
 } SpecPipeHandle;
 
 long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
@@ -1454,6 +1653,7 @@ long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long
     h->h_process = pi.hProcess;
     h->h_thread = pi.hThread;
     h->alive = 1;
+    h->exit_code = -1;
     return (long long)(intptr_t)h;
 }
 
@@ -1481,10 +1681,33 @@ long long spec_pal_pipe_is_alive(long long handle_ll) {
     SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
     if (!h || !h->alive || h->h_process == INVALID_HANDLE_VALUE) return 0;
     if (WaitForSingleObject(h->h_process, 0) == WAIT_OBJECT_0) {
+        DWORD ec = 0;
+        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
+            h->exit_code = (int)ec;
+        }
         h->alive = 0;
         return 0;
     }
     return 1;
+}
+
+long long spec_pal_pipe_pid(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h || h->h_process == INVALID_HANDLE_VALUE) return 0;
+    return (long long)GetProcessId(h->h_process);
+}
+
+long long spec_pal_pipe_exit_code(long long handle_ll) {
+    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
+    if (!h) return -1;
+    if (h->exit_code < 0 && h->h_process != INVALID_HANDLE_VALUE) {
+        DWORD ec = 0;
+        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
+            h->exit_code = (int)ec;
+            h->alive = 0;
+        }
+    }
+    return (long long)h->exit_code;
 }
 
 void spec_pal_pipe_close(long long handle_ll) {
