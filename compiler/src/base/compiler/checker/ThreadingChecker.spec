@@ -390,6 +390,9 @@ Class is ThreadingChecker{
 		if { (targetBase == 'ThreadScope' || recvName == 'ThreadScope') && (method == 'spawn' || method == 'spawnTyped') } then {
 			checkSpawnTaskCaptures(call: call, argName: 'task', allowMove: true);
 		}
+		if { (targetBase == 'Parallel' || recvName == 'Parallel') && (method == 'run' || method == 'runScoped') } then {
+			checkSpawnTaskCaptures(call: call, argName: 'worker');
+		}
 		local Boolean is inThreadPkg: tc:isInThreadPackage();
 		local Boolean is isScopeInternal: (targetBase == 'ThreadScope' || recvName == 'ThreadScope')
 			&& (method == 'joinAll' || method == 'destroy' || method == 'registerTask');
@@ -414,75 +417,6 @@ Class is ThreadingChecker{
 				tc:addError(line: tc:currentLine, msg: "Raw mutex handle management ('Thread:{{method}}') is restricted to 'base:sys'; use 'base:sys:thread:Mutex' instead.");
 			}
 		}
-	}
-
-	Function of SemType is inferParallelCall(CallData is call, String is method){
-		if { method == 'sync' || method == 'syncWith' } then {
-			local Boolean is hasAction: false;
-			local SemType is actRetSem: SemTypes:VOID;
-			times call:args:length() { (Int is ai)
-				local NamedArg is arg: call:args:get(index: ai);
-				local String is aName: arg:name;
-				local SemType is aSem: tc:inferExpressionType(expr: arg:value);
-				local String is aType: aSem:toKey();
-				if { aName == 'lock' } then {
-					if { aType != Primitive:INT:value() && aType != 'Any' } then {
-						tc:addError(line: tc:currentLine, msg: "Parallel:syncWith 'lock' argument must be Int, found '{{aType}}'.");
-					}
-				} else {
-					if { aName == 'action' } then {
-						hasAction: true;
-						if { !aSem:isFunction() && !aSem:isAny() } then {
-							tc:addError(line: tc:currentLine, msg: "Parallel:{{method}} 'action' argument must be a Function, found '{{aType}}'.");
-						} else {
-							if { aSem:hasFunctionReturn() } then {
-								actRetSem: aSem:functionReturn();
-							}
-						}
-					}
-				}
-			}
-			if { !hasAction } then {
-				tc:addError(line: tc:currentLine, msg: "Parallel:{{method}} requires 'action' named argument.");
-			}
-			return actRetSem;
-		}
-		local Boolean is hasScope: false;
-		local Boolean is hasWorker: false;
-		times call:args:length() { (Int is rai)
-			local NamedArg is arg: call:args:get(index: rai);
-			local String is aName: arg:name;
-			local SemType is aSem: tc:inferExpressionType(expr: arg:value);
-			local String is aType: aSem:toKey();
-			if { aName == 'scope' } then {
-				hasScope: true;
-				if { aType != 'ThreadScope' && aType != 'Any' } then {
-					tc:addError(line: tc:currentLine, msg: "Parallel:run 'scope' argument must be ThreadScope, found '{{aType}}'.");
-				}
-			} else {
-				if { aName == 'threads' || aName == 'iterations' } then {
-					if { aType != Primitive:INT:value() && aType != 'Any' } then {
-						tc:addError(line: tc:currentLine, msg: "Parallel:run '{{aName}}' argument must be Int, found '{{aType}}'.");
-					}
-				} else {
-					if { aName == 'worker' } then {
-						hasWorker: true;
-						if { !aSem:isFunction() && !aSem:isAny() } then {
-							tc:addError(line: tc:currentLine, msg: "Parallel:run 'worker' argument must be a Function, found '{{aType}}'.");
-						} else {
-							checkSpawnTaskCaptures(call: call, argName: 'worker');
-						}
-					}
-				}
-			}
-		}
-		if { !hasScope } then {
-			tc:addError(line: tc:currentLine, msg: 'Parallel:run requires \'scope\' (ThreadScope) named argument; all parallel execution must run in a ThreadScope.');
-		}
-		if { !hasWorker } then {
-			tc:addError(line: tc:currentLine, msg: 'Parallel:run requires \'worker\' named argument.');
-		}
-		return SemTypes:INT;
 	}
 
 	## True when [st] is `ThreadScope` or embeds `ThreadScope` anywhere in its type tree.

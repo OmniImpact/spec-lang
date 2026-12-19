@@ -241,7 +241,7 @@ Class is BadUnscopedParallelRun{
 	}
 }
 ''',
-			expect: "Parallel:run requires 'scope' (ThreadScope)"
+			expect: "Missing required argument 'scope' in 'Parallel:run'"
 		);
 	}
 }

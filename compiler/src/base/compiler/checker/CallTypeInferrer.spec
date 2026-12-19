@@ -1065,9 +1065,6 @@ Class is CallTypeInferrer{
 		SemType is fnVarSem
 	){
 		local String is targetType: targetSem:toKey();
-		if { targetSem:baseName() == 'Parallel' && (method == 'sync' || method == 'syncWith' || method == 'run') && tc:findClass(name: targetSem:baseName()):namespaceJoined() == 'base:sys' } then {
-			return tc:inferParallelCall(call: call, method: method);
-		}
 		if { fnVarSem:isFunction() } then {
 			if { fnVarSem:hasFunctionParams() } then {
 				local [SemType] is fnPs: fnVarSem:functionParams();

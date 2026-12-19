@@ -1816,10 +1816,6 @@ Class is TypeChecker{
 		hThread:checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
 	}
 
-	Function of SemType is inferParallelCall(CallData is call, String is method){
-		return hThread:inferParallelCall(call: call, method: method);
-	}
-
 	Function of Boolean is containsThreadScopeSem(SemType is st){
 		return hThread:containsThreadScopeSem(st: st);
 	}
