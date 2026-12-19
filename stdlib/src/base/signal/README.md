@@ -1,6 +1,6 @@
 # `base:signal`
 
-Lightweight reactive emitters, collectors, and lifecycle bags for MVVM data binding in Spec.
+Lightweight reactive emitters, collectors, and lifecycle bags for CIMV data binding in Spec.
 
 ## Overview
 

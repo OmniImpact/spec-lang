@@ -1244,6 +1244,15 @@ Class is IrStaticAnalysis{
 				} else {
 					if { cnm != 'if' && cnm != 'while' && cnm != 'until' && cnm != 'repeat' && cnm != 'match' && cnm != 'branch' && cnm != 'lazy' && cnm != 'eval' && cnm != 'get' && cnm != 'set' && cnm != 'add' && cnm != 'length' && cnm != 'has' && cnm != 'toString' && cnm != 'destroy' } then {
 						local SemType is rtSem: call:target:getSemType();
+						if { rtSem:isLocked() && cnm == 'with' } then {
+							local SemType is lkCallSem: expr:getSemType();
+							if { lkCallSem:isAny() } then {
+								outCalls:push(item: UnwindCallEdge:Seed);
+							} else {
+								local String is lkRetKey: b:irTypeForSem(st: lkCallSem) as String;
+								outCalls:push(item: UnwindCallEdge:Closure(sigKey: "{{lkRetKey}}:1"));
+							}
+						} else {
 						local String is recvStruct: '';
 						if { !rtSem:isEmpty() && !rtSem:isAny() } then {
 							local String is rBase: rtSem:baseName();
@@ -1272,6 +1281,7 @@ Class is IrStaticAnalysis{
 							outCalls:push(item: UnwindCallEdge:Direct(sym: "{{recvStruct}}_{{cnm}}{{ovSuf}}"));
 						} else {
 							outCalls:push(item: UnwindCallEdge:Dynamic(methodName: cnm));
+						}
 						}
 					}
 				}

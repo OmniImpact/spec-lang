@@ -14,7 +14,7 @@ All 18 examples ship with a `<name>.json` manifest and can be built directly wit
   bin/specbuild examples/cleodbg/cleodbg.json
   ./bin/cleodbg --help
   ```
-- **`cleoweather/`** — HTTPS + pure-Spec TLS 1.3 weather client with `base:cleo` TUI output and MVVM structure.
+- **`cleoweather/`** — HTTPS + pure-Spec TLS 1.3 weather client with `base:cleo` TUI output and CIMV structure.
   ```bash
   bin/specbuild examples/cleoweather/cleoweather.json
   ./bin/cleoweather
@@ -24,7 +24,7 @@ All 18 examples ship with a `<name>.json` manifest and can be built directly wit
 
 ## Desktop GUI Examples (`base:suit` / `base:scrap` / `base:wardrobe`)
 
-- **`suithelloworld/`** — Minimal Suit MVVM click-counter app with bundled SVG icon (`suithelloworld.json`).
+- **`suithelloworld/`** — Minimal Suit CIMV click-counter app with bundled SVG icon (`suithelloworld.json`).
 - **`specedit/`** — Multi-tab code editor with syntax highlighting, file tree, settings dialog, file picker, and unsaved-changes confirmation.
   ```bash
   bin/specbuild examples/specedit/specedit.json

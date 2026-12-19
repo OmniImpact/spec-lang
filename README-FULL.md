@@ -377,9 +377,55 @@ inlines them into native LLVM IR branches with zero closure allocation.
 
 ## Application Architecture (CIMV)
 
-Spec formalizes **CIMV (Coordinator–Interface–Model–View)** as its standard architecture for GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), TUI (`base:theo`), CLI (`base:cli`, `base:cli:cleo`), and network service applications. Views are pure declarative boundaries that hoist cohesive **Interfaces** (never loose field lists or concrete Coordinators) and wire directly to reactive `Emitter`s, `Result[T, E]`, and first-class method references (`coord:onSave`, `coord:onAppInput`).
+Spec formalizes **CIMV (Coordinator–Interface–Model–View)** as its official application architecture standard for desktop GUI (`base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`), terminal UI (`base:theo`), CLI tools (`base:cli`, `base:cli:cleo`), and network services/daemons (`base:net`, LSP, RPC).
 
-See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the complete specification, Pure-View contract, application profiles, fractal widget model, and comparisons with Kotlin/Compose and Rust.
+### The Four Layers & Unidirectional Ownership
+
+| Layer | Directory | Owns | Forbidden |
+|---|---|---|---|
+| **Model** | `model/` | Domain entities, invariants, pure domain operations | UI/transport imports, filesystem/process I/O |
+| **Interface** | `coordinator/interfaces/` | Cohesive `Interface` capability contracts (`Emitter`s + intent methods) and narrow outbound host/I/O ports | Implementation logic, concrete widget or transport types |
+| **Coordinator** | `coordinator/` | Application/feature state, `base:signal` emitters, intent handlers, lifecycle & I/O orchestration | Concrete View / widget / socket-handler references |
+| **View** | `view/` | Pure external boundary (GUI/TUI composition, CLI arg-to-intent dispatch, HTTP/RPC routing) | `if`/`match` on domain state, loops over domain data, mutable state, direct domain I/O |
+
+Because Spec uses pure-Spec Automatic Reference Counting (`base:sysinternal:Arc`) with no tracing GC, CIMV's strict **View → Interface (Coordinator) → Model** ownership direction is cycle-free by construction. Coordinators never hold references to Views; updates flow outward through typed reactive `Emitter`s (`TextEmitter`, `BoolEmitter`, `IntEmitter`, `EnumEmitter`, `ListEmitter`, `Emitter of T`) or `Result[T, E]` return values, and platform/I/O calls go through narrow outbound port interfaces (`IEditorHost`, `IFileStore`).
+
+### Interface Hoisting & Pure Views
+
+Rather than passing concrete Coordinators into Views or prop-drilling dozens of individual state values and callbacks, CIMV **hoists cohesive Interfaces** (`Interface is ...`, enforced at compile time by `plugins/specobj/`). Paired with Spec's typed `Function(...)` signatures and first-class method references, Views wire directly to Interfaces with zero wrapper closures and zero logic:
+
+```spec
+Interface is IFindReplaceCoordinator{
+	Function of BoolEmitter is isOpen();
+	Function of TextEmitter is query();
+	Function is onQueryChanged(String is text);
+	Function is findNext();
+	Function is close();
+}
+
+Class of SuitView is FindReplaceBarView{
+	IFindReplaceCoordinator is coord;
+	replace Function is init(IFindReplaceCoordinator is coord){ :coord: coord; }
+
+	replace Function of Node is onCreate(){
+		Padding(padPt: 6, visible: coord:isOpen(), child:
+			Row(gapPt: 6, children: [
+				TextInput(text: coord:query(), onChange: coord:onQueryChanged),
+				Button(label: 'Next', onClick: coord:findNext),
+				Button(label: 'Close', onClick: coord:close)
+			])
+		)
+	}
+}
+```
+
+Coordinators expose interfaces either directly via multiple inheritance (`Class of IEditorCoordinator, ISyntaxCoordinator is EditorCoordinator`) or by delegating to sub-coordinators when features grow complex.
+
+See **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for the full specification:
+- [The Four Layers & Unidirectional Ownership](ARCHITECTURE-SPEC.md#1-the-four-layers--unidirectional-ownership)
+- [Interface Hoisting vs. Field Hoisting](ARCHITECTURE-SPEC.md#2-interface-hoisting-vs-field-hoisting)
+- [Coordinator Patterns](ARCHITECTURE-SPEC.md#3-two-coordinator-patterns-for-exposing-interfaces) & [Pure View Rules](ARCHITECTURE-SPEC.md#4-strict-view-purity-rules)
+- Application profiles (GUI, TUI, CLI, Services) and Library/Utility architecture guidelines
 
 For AI-assisted development, Spec also provides a default `AGENTS.md` and companion reference documents; see **[SPEC-AGENTS.md](SPEC-AGENTS.md)**.
 

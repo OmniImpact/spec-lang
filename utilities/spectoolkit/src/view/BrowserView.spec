@@ -1,5 +1,5 @@
 #! Package spectoolkit:view
-#! Pure declarative MVVM View for [SpecToolkit], binding [BrowserCoordinator]
+#! Pure declarative CIMV View for [SpecToolkit], binding [BrowserCoordinator]
 #! to [SuitApp], [BrowserMenuBar], Back/Forward [Bar], shrink-wrapped search cards + [TreeView],
 #! multi-tab [DocTabsHost], [WelcomeView], and bottom status [Bar] with indeterminate [ProgressBar].
 

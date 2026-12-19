@@ -65,7 +65,7 @@ isDirty:emit(value: true);
 <!-- @end -->
 
 <!-- @before base:signal:Emitter -->
-`Emitter` is the base reactive signal source (`replay` cache, `attach`, `detach`, `notifyCollectors`). Concrete typed emitters ([TextEmitter], [IntEmitter], [BoolEmitter], [EnumEmitter], [ListEmitter]) extend `Emitter` to power MVVM data binding in Suit.
+`Emitter` is the base reactive signal source (`replay` cache, `attach`, `detach`, `notifyCollectors`). Concrete typed emitters ([TextEmitter], [IntEmitter], [BoolEmitter], [EnumEmitter], [ListEmitter]) extend `Emitter` to power CIMV data binding in Suit.
 <!-- @after base:signal:Emitter -->
 ```spec
 local TextEmitter is e: TextEmitter(initial: 'ready');

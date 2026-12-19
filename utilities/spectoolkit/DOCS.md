@@ -1,6 +1,6 @@
 # `spectoolkit` Symbol Guides
 
-Detailed usage notes and examples for `spectoolkit`'s MVVM components.
+Detailed usage notes and examples for `spectoolkit`'s CIMV components.
 
 <!-- @before spectoolkit:coordinator:BrowserCoordinator:navigateToId -->
 `navigateToId` accepts `md:<path>`, `pkg:<name>`, or `spec:<path>`, optionally suffixed with `#<anchor>`. When already viewing the same base document, it scrolls directly to `#<anchor>`.

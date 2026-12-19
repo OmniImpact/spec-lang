@@ -10,7 +10,7 @@ Class of SpecUnitTest is TestThreadPackage{
 		['base', 'sys', 'thread', [Mutex, ThreadScope, ThreadPool, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
 		['base', 'signal', [Emitter, Collector]],
 		['base', 'struct', [Array, Map]],
-		['base', 'core', SpecError]
+		['base', 'core', [SpecError, Result]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'thread'];
@@ -250,21 +250,18 @@ Class of SpecUnitTest is TestThreadPackage{
 			}
 		});
 
-		local Int is arrLen: 0;
-		sharedArr:with(action: local Function(Array of String is a){
-			arrLen: a:length();
+		local Int is arrLen: sharedArr:with(action: local Function of Int(Array of String is a){
+			return a:length();
 		});
 		Assert:areEqualInt(100, arrLen);
 
-		local Int is listLen: 0;
-		sharedList:with(action: local Function([Int] is xs){
-			listLen: xs:length();
+		local Int is listLen: sharedList:with(action: local Function of Int([Int] is xs){
+			return xs:length();
 		});
 		Assert:areEqualInt(100, listLen);
 
-		local Int is mapSum: 0;
-		sharedMap:with(action: local Function(Map[String, Int] is m){
-			mapSum: m:get(key: 'worker_0', default: 0)
+		local Int is mapSum: sharedMap:with(action: local Function of Int(Map[String, Int] is m){
+			return m:get(key: 'worker_0', default: 0)
 				+ m:get(key: 'worker_1', default: 0)
 				+ m:get(key: 'worker_2', default: 0)
 				+ m:get(key: 'worker_3', default: 0);
@@ -272,15 +269,113 @@ Class of SpecUnitTest is TestThreadPackage{
 		Assert:areEqualInt(10, mapSum);
 
 		sharedArr:set(value: Array(['replaced']));
-		local String is firstItem: '';
-		sharedArr:with(action: local Function(Array of String is a){
-			firstItem: a:get(index: 0, default: '');
+		local String is firstItem: sharedArr:with(action: local Function of String(Array of String is a){
+			return a:get(index: 0, default: '');
 		});
 		Assert:areEqualString('replaced', firstItem);
+	}
+
+	Function is testLockedWithReturnTypesMethodRefsAndUnwind(){
+		local ||Array of String|| is sharedArr: Array(['alpha', 'beta']);
+
+		## Value returns across Int, String, Boolean, Float, Result, and freshly constructed objects
+		local Int is count: sharedArr:with(action: { (Array of String is a) a:length() });
+		Assert:areEqualInt(2, count);
+
+		local String is joined: sharedArr:with(action: local Function of String(Array of String is a){
+			return "{{a:get(index: 0, default: '')}}-{{a:get(index: 1, default: '')}}";
+		});
+		Assert:areEqualString('alpha-beta', joined);
+
+		local Boolean is nonEmpty: sharedArr:with(action: local Function of Boolean(Array of String is a){
+			return a:length() > 0;
+		});
+		Assert:isTrue(nonEmpty);
+
+		local Float is half: sharedArr:with(action: local Function of Float(Array of String is a){
+			return Float(a:length()) / 2.0;
+		});
+		Assert:isTrue(half > 0.9 && half < 1.1);
+
+		local Result[Int, String] is res: sharedArr:with(action: local Function of Result[Int, String](Array of String is a){
+			return Result:Ok(value: a:length());
+		});
+		Assert:areEqualInt(2, res:unwrapOr(default: -1));
+
+		local WorkConfig is snap: sharedArr:with(action: local Function of WorkConfig(Array of String is a){
+			local Array of String is alias: a;
+			return WorkConfig(label: alias:get(index: 0, default: ''), factor: alias:length());
+		});
+		Assert:areEqualString('alpha', snap:label);
+		Assert:areEqualInt(2, snap:factor);
+
+		## Statically resolved method references (held and instance, arbitrary method names)
+		sharedArr:with(action: LockOps:appendMarker);
+		local LockOps is ops: (prefix: 'item');
+		local Int is afterAppend: sharedArr:with(action: ops:countWithPrefix);
+		Assert:areEqualInt(3, afterAppend);
+
+		## Nested ||T||:with across two distinct locks
+		local ||[Int]|| is nums: [10, 20];
+		local Int is combined: sharedArr:with(action: local Function of Int(Array of String is a){
+			return nums:with(action: local Function of Int([Int] is xs){
+				return a:length() + xs:length();
+			});
+		});
+		Assert:areEqualInt(5, combined);
+
+		## SpecError raised inside ||T||:with must unconditionally release the lock
+		local Boolean is caught: false;
+		try {
+			sharedArr:with(action: local Function of Int(Array of String is a){
+				a:add(item: 'before-fail');
+				raiseError(error: SpecError(kind: 'LOCK_TEST', description: 'boom inside lock'));
+				return 0;
+			});
+		} guard { (SpecError is err)
+			caught: err:description == 'boom inside lock';
+		}
+		Assert:isTrue(caught);
+
+		## Subsequent with call must succeed without deadlocking
+		local Int is afterUnwind: sharedArr:with(action: local Function of Int(Array of String is a){
+			return a:length();
+		});
+		Assert:areEqualInt(4, afterUnwind);
+
+		## Enclosing helper calling value-returning with that unwinds must propagate SpecError
+		local Boolean is helperCaught: false;
+		try {
+			local Int is _ignored: ops:failingRead(shared: sharedArr);
+		} guard { (SpecError is err)
+			helperCaught: err:description == 'boom from helper';
+		}
+		Assert:isTrue(helperCaught);
+		Assert:areEqualInt(4, sharedArr:with(action: { (Array of String is a) a:length() }));
 	}
 }
 
 Class is WorkConfig{
 	String is label: '';
 	Int is factor: 0;
+}
+
+Class is LockOps{
+	String is prefix: '';
+
+	held Function is appendMarker(Array of String is arr){
+		arr:add(item: 'marked');
+	}
+
+	Function of Int is countWithPrefix(Array of String is arr){
+		if { prefix == '' } then { return 0; }
+		return arr:length();
+	}
+
+	Function of Int is failingRead(||Array of String|| is shared){
+		return shared:with(action: local Function of Int(Array of String is _a){
+			raiseError(error: SpecError(kind: 'LOCK_HELPER', description: 'boom from helper'));
+			return 0;
+		});
+	}
 }

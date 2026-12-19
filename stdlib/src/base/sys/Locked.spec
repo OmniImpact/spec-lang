@@ -23,6 +23,25 @@ Class is Locked{
 		}
 	}
 
+	## Acquires the internal OS mutex (used by compiler-lowered `||T||:with`).
+	Function is lock(){
+		if { mtx != 0 } then {
+			Thread:mutexLock(handle: mtx);
+		}
+	}
+
+	## Releases the internal OS mutex (used by compiler-lowered `||T||:with`).
+	Function is unlock(){
+		if { mtx != 0 } then {
+			Thread:mutexUnlock(handle: mtx);
+		}
+	}
+
+	## Returns the guarded object reference while the mutex is held (used by compiler-lowered `||T||:with`).
+	Function of Any is borrow(){
+		return Mem:addrToObj(addr: valAddr, default: Mem:scalarToAny(val: 0));
+	}
+
 	## Acquires the lock, invokes [action] with the guarded object, and guarantees unlock on exit or unwind.
 	Function is with(Function is action){
 		local Int is h: mtx;

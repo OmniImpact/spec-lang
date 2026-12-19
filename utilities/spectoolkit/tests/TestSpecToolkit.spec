@@ -1,5 +1,5 @@
 #! specunit: suite
-#! Thorough unit & integration tests for SpecToolkit MVVM, parser, binary index,
+#! Thorough unit & integration tests for SpecToolkit CIMV, parser, binary index,
 #! navigation history, recent store, search, anchor scrolling, and pure views.
 
 Class of SpecUnitTest, IBrowserHost is TestSpecToolkit{

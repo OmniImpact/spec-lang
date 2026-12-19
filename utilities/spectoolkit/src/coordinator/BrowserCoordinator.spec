@@ -1,5 +1,5 @@
 #! Package spectoolkit:coordinator
-#! MVVM CIMV Coordinator for [SpecToolkit], managing [DocIndex], [NavHistory], [RecentHistoryStore],
+#! CIMV Coordinator for [SpecToolkit], managing [DocIndex], [NavHistory], [RecentHistoryStore],
 #! search queries, link resolution, and reactive UI state emitters without widget dependencies.
 
 Class is BrowserCoordinator{

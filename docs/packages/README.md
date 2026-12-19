@@ -575,7 +575,7 @@ Unicode codepoint classification (`isLetter`, `isDigit`, `isWhitespace`) and UTF
 ## 8. Signals, Networking, Audio & Media
 
 ### `base:signal`
-Reactive pub/sub primitives (`Emitter`, `Collector`, `TextEmitter`, `IntEmitter`, `BoolEmitter`, `EnumEmitter`, `ListEmitter`, `SignalBag`). Used across MVVM ViewModels and UI widgets to push state changes without tight coupling.
+Reactive pub/sub primitives (`Emitter`, `Collector`, `TextEmitter`, `IntEmitter`, `BoolEmitter`, `EnumEmitter`, `ListEmitter`, `SignalBag`). Used across CIMV Coordinators and UI widgets to push state changes without tight coupling.
 ```spec
 local TextEmitter is status: TextEmitter(initial: 'Ready');
 local SignalBag is bag: SignalBag();

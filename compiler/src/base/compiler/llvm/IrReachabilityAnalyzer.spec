@@ -913,7 +913,7 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	local Function is markLockedRuntimeMethods(){
-		local [String] is lms: ['init', 'with', 'set', 'visitArc', 'destroy'];
+		local [String] is lms: ['init', 'lock', 'unlock', 'borrow', 'with', 'set', 'visitArc', 'destroy'];
 		each lms { (String is lm)
 			markClassMethodHierarchy(sname: 'Locked', mname: lm);
 		}

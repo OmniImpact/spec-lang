@@ -46,6 +46,7 @@
    - [Deeply Read-Only Types (`<<T>>`)](#deeply-read-only-types-t)
    - [Thread-Safe FIFO Queues (`>>T<<`)](#thread-safe-fifo-queues-t)
    - [Lock-Free Atomic Scalars (`|Scalar|`)](#lock-free-atomic-scalars-scalar)
+   - [Mutex-Guarded Shared Objects (`||T||`)](#mutex-guarded-shared-objects-t)
    - [Isolated Anonymous Classes](#isolated-anonymous-classes)
 
 ---
@@ -1060,7 +1061,8 @@ local Boolean is swapped: hits:cas(expected: 1, desired: 2);
 
 ### Mutex-Guarded Shared Objects (`||T||`)
 Surrounding a non-scalar type (`Array of T`, `[T]`, `Map[K, V]`, or a domain `Class`) with `||...||` declares a mutex-guarded shared mutable object backed by `base:sys:Locked`:
-- Methods: `with(action: local Function(T is v){ ... })` (acquires the lock, guarantees `Defer` unlock on normal return or error unwind, and passes the inner `T`), and `set(value:)` (atomically swaps the guarded object under lock).
+- Methods: `with(action:)` (acquires the lock, invokes `action` with the inner `T`, unconditionally unlocks on normal return or `SpecError` unwind, and returns `action`'s return value `R` directly — `Void` or any value type), and `set(value:)` (atomically swaps the guarded object under lock).
+- **Compile-time escape checking**: `with(action:)` accepts inline closures or statically resolved method references (whose body is structurally verified not to escape parameter 0); opaque `Function` variables are rejected. Inside `with`, the borrowed `T` and any non-immutable fields or container elements read from it cannot escape into outer variables, `self` fields, non-borrowed calls, or the return value. Inherently immutable or thread-safe types (scalars, `String`/`Str`, simple enums, `<<T>>`, `>>T<<`, `|Scalar|`, `||U||`) and freshly constructed objects copy or return freely.
 - Scalar types (`Int`, `Float`, `Boolean`, etc.) are rejected inside `||...||` — use lock-free `|Scalar|` instead. Direct assignment (`shared: newVal;`) fails at compile time — use `shared:set(value: newVal);`.
 - Plain containers (`[T]`, `Array of T`, `Map[K, V]`) are lock-free on their owning thread; wrap them in `||T||` when sharing mutable containers across threads.
 
@@ -1069,6 +1071,7 @@ local ||Map[String, Int]|| is counts: Map();
 counts:with(action: local Function(Map[String, Int] is m){
 	m:set(key: 'hits', value: m:get(key: 'hits', default: 0) + 1);
 });
+local Int is hits: counts:with(action: { (Map[String, Int] is m) m:get(key: 'hits', default: 0) });
 ```
 
 ### Isolated Anonymous Classes

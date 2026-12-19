@@ -246,6 +246,12 @@ Class is StmtAndFlowChecker{
 				}
 				if { hasInit } then {
 					recordAliasFromExpr(dstLocal: varName, dstSem: varSem, rhs: initExpr);
+					if { tc:lockWithDepth > 0 } then {
+						local Int is initBorrowDepth: tc:hThread:lockBorrowDepth(expr: initExpr);
+						if { initBorrowDepth > 0 } then {
+							tc:lockBorrowedVars:set(key: varName, value: initBorrowDepth);
+						}
+					}
 				}
 				if { tc:inLazyBlock } then {
 					tc:lazyLocalVars:set(key: varName, value: true);
@@ -373,6 +379,8 @@ Class is StmtAndFlowChecker{
 							} else {
 								if { targetSem:isReadOnly() } then {
 									tc:addError(line: stmt:line, msg: "Cannot reassign read-only field '{{faFld}}' of type '{{targetSem:toDisplayString()}}'.");
+								} else if { targetSem:isLocked() && !valSem:isLocked() } then {
+									tc:addError(line: stmt:line, msg: "Cannot assign value directly to locked field '{{faFld}}'; use ':set(value: ...)' instead.");
 								}
 							}
 						},
@@ -389,6 +397,8 @@ Class is StmtAndFlowChecker{
 								} else {
 									if { targetSem:isReadOnly() } then {
 										tc:addError(line: stmt:line, msg: "Cannot reassign read-only field '{{pSegs:get(index: pSegs:length() - 1)}}'.");
+									} else if { targetSem:isLocked() && !valSem:isLocked() } then {
+										tc:addError(line: stmt:line, msg: "Cannot assign value directly to locked field '{{pSegs:get(index: pSegs:length() - 1)}}'; use ':set(value: ...)' instead.");
 									}
 								}
 							}
@@ -399,6 +409,38 @@ Class is StmtAndFlowChecker{
 							}
 						}
 					] default {}
+				}
+				if { tc:lockWithDepth > 0 } then {
+					local Int is valDepth: tc:hThread:lockBorrowDepth(expr: assignValue);
+					if { valDepth > 0 } then {
+						match assignTarget when [
+							Expression:Ident: local Function(String is lName){
+								if { tc:lockOuterVars:has(key: lName) || tc:fieldTypes:has(key: lName) } then {
+									tc:addError(line: stmt:line, msg: "Cannot escape lock-borrowed value into outer variable or field '{{lName}}'.");
+								} else {
+									tc:lockBorrowedVars:set(key: lName, value: valDepth);
+								}
+							},
+							Expression:FieldAccess: local Function(Expression is faT, String is _faF){
+								if { tc:hThread:lockBorrowDepth(expr: faT) != valDepth } then {
+									tc:addError(line: stmt:line, msg: "Cannot escape lock-borrowed value into field outside '||...||:with'.");
+								}
+							},
+							Expression:Index: local Function(Expression is idxT, Expression is _idxE){
+								if { tc:hThread:lockBorrowDepth(expr: idxT) != valDepth } then {
+									tc:addError(line: stmt:line, msg: "Cannot escape lock-borrowed value into element outside '||...||:with'.");
+								}
+							},
+							Expression:Path: local Function([String] is pS){
+								if { pS:length() == 0 || tc:lockBorrowedVars:get(key: pS:get(index: 0), default: 0) != valDepth } then {
+									tc:addError(line: stmt:line, msg: "Cannot escape lock-borrowed value into field outside '||...||:with'.");
+								}
+							},
+							else: {
+								tc:addError(line: stmt:line, msg: "Cannot escape lock-borrowed value outside '||...||:with'.");
+							}
+						]
+					}
 				}
 				local Boolean is inThreadPkgAssign: tc:isInThreadPackage();
 				if { !inThreadPkgAssign && (tc:containsThreadScopeSem(st: targetSem) || tc:containsThreadScopeSem(st: valSem)) } then {
@@ -429,6 +471,9 @@ Class is StmtAndFlowChecker{
 						yieldExpectedSem: tc:currentYieldExpectedSem;
 					}
 					local SemType is retSem: tc:inferExpressionType(expr: returnExpr, expected: yieldExpectedSem);
+					if { tc:lockWithDepth > 0 && !tc:checkingValueYield && tc:hThread:isLockBorrowedExpr(expr: returnExpr) } then {
+						tc:addError(line: stmt:line, msg: "Cannot return lock-borrowed value from '||...||:with'; return a scalar, String, <<T>>, or copy instead.");
+					}
 					local String is retDisp: retSem:toDisplayString();
 					# the last statement of a
 					# value-yielding branch closure establishes the branch's

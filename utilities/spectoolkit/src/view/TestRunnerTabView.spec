@@ -1,5 +1,5 @@
 #! Package spectoolkit:view
-#! Pure MVVM view for the SpecUnit Test Runner tab with per-suite progress bars,
+#! Pure CIMV view for the SpecUnit Test Runner tab with per-suite progress bars,
 #! pass/fail row tinting, overall progress + Run/Stop bar, and a right-side
 #! pre-expanded Accordion output panel backed by [TestRunnerCoordinator].
 

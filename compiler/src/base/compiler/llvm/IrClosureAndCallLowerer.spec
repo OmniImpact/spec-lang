@@ -1197,16 +1197,48 @@ Class is IrClosureAndCallLowerer{
 		return '';
 	}
 
-	local Function of String is lowerLockedCall(CallData is call){
+	local Function of String is lowerLockedCall(CallData is call, SemType is retSem){
 		local String is lk: b:lowerExpr(expr: call:target);
 		local String is nm: call:name;
 		if { nm == 'with' && call:args:length() >= 1 } then {
 			local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
+			local String is fnPtrAddr: b:nextTmp();
+			b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 0));
+			local String is fnPtrVal: b:nextTmp();
+			b:emit(inst: IrInst:Load(dst: fnPtrVal, slot: fnPtrAddr, ty: IrType:Ptr));
+			local String is envPtrAddr: b:nextTmp();
+			b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 1));
+			local String is envVal: b:nextTmp();
+			b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void,
-				callee: 'Locked_with', argTypes: [IrType:Ptr, IrType:Ptr], args: [lk, cbObj]
+				callee: 'Locked_lock', argTypes: [IrType:Ptr], args: [lk]
 			));
-			return '';
+			local String is borrowed: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: borrowed, hasDst: true, retType: IrType:Ptr,
+				callee: 'Locked_borrow', argTypes: [IrType:Ptr], args: [lk]
+			));
+			local IrType is retIrTy: b:irTypeForSem(st: retSem);
+			local String is res: '';
+			if { retIrTy == IrType:Void } then {
+				b:emit(inst: IrInst:IndirectCall(
+					dst: '', hasDst: false, retType: IrType:Void,
+					fnPtr: fnPtrVal, argTypes: [IrType:Ptr, IrType:Ptr], args: [envVal, borrowed]
+				));
+			} else {
+				res: b:nextTmp();
+				b:emit(inst: IrInst:IndirectCall(
+					dst: res, hasDst: true, retType: retIrTy,
+					fnPtr: fnPtrVal, argTypes: [IrType:Ptr, IrType:Ptr], args: [envVal, borrowed]
+				));
+			}
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'Locked_unlock', argTypes: [IrType:Ptr], args: [lk]
+			));
+			b:emitCheckUnwindAfterCall(callee: '__indirect__');
+			return res;
 		}
 		if { nm == 'set' && call:args:length() >= 1 } then {
 			local Expression is a0: call:args:get(index: 0):value;
@@ -1424,7 +1456,7 @@ Class is IrClosureAndCallLowerer{
 			return lowerAtomicCall(call: call, scalarSem: callTargetSem:atomicScalar());
 		}
 		if { callTargetSem:isLocked() } then {
-			return lowerLockedCall(call: call);
+			return lowerLockedCall(call: call, retSem: expr:getSemType());
 		}
 		if { callTargetSem:isQueue() } then {
 			return lowerQueueCall(call: call, elemSem: callTargetSem:queueElem());

@@ -6,7 +6,7 @@ Point `spectoolkit` at any Spec project directory (such as `spec/`) to browse `.
 
 ---
 
-## Architecture (MVVM)
+## Architecture (CIMV)
 
 - **`src/SpecToolkit.spec`** — Thin composition root wiring `Cli` → `BrowserCoordinator` → `BrowserView` → `SuitApp`.
 - **`src/model/`** (`spectoolkit:model`) — [`DocSymbol`](src/model/DocSymbol.spec), [`DocFileEntry`](src/model/DocFileEntry.spec), [`DocPackage`](src/model/DocPackage.spec), [`NavHistory`](src/model/NavHistory.spec), [`DocTabKind`](src/model/DocTabKind.spec), [`DocTabState`](src/model/DocTabState.spec), [`SearchHitKind`](src/model/SearchHitKind.spec), [`SearchHit`](src/model/SearchHit.spec), [`SearchResultBatch`](src/model/SearchResultBatch.spec), [`SuiteDocSummary`](src/model/SuiteDocSummary.spec), [`UnitDiscoveryBatch`](src/model/UnitDiscoveryBatch.spec), [`UnitProgressEvent`](src/model/UnitProgressEvent.spec), [`UnitProgressKind`](src/model/UnitProgressKind.spec), and [`UnitRunRequest`](src/model/UnitRunRequest.spec).

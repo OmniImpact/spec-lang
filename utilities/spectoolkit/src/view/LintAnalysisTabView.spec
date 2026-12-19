@@ -1,5 +1,5 @@
 #! Package spectoolkit:view
-#! Pure MVVM view for the Spec Lint Analysis tab backed by [LintAnalysisCoordinator].
+#! Pure CIMV view for the Spec Lint Analysis tab backed by [LintAnalysisCoordinator].
 
 Class of SuitView is LintAnalysisTabView{
 	replace [String] is namespace: ['spectoolkit', 'view'];

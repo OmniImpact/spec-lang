@@ -75,6 +75,9 @@ Class is TypeChecker{
 	Map of Boolean is aliasedVars: Map:init();
 	Map of Boolean is closureMutatedLocals: Map:init();
 	Map of Int is localVarLoopDepth: Map:init();
+	Map of Int is lockBorrowedVars: Map:init();
+	Map of Boolean is lockOuterVars: Map:init();
+	Int is lockWithDepth: 0;
 
 	## Field types of the current class: name -> semantic type.
 	Map of SemType is fieldTypes: Map:init();

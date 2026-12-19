@@ -467,7 +467,7 @@ legible, and fast:
   - Prefer `Type is x: ()` / `Type is x: (k: v)` / `Type is x: (a, b)` over repeating `Type is x: Type(...)` (enforced by `PreferShorthandInitializerRule`).
 - **Enums, `held` constants, and UI composition**:
   - Use `Enum` (simple/value or payload sum types) and `held` constants over raw strings or magic numbers so `match` exhaustiveness and type checking catch drift at compile time.
-  - Keep UI views composable: small `Node`/`Widget` subviews and private `local Function of Node` section builders, with MVVM separating `model/`, `util/`, `vm/`, and `view/`.
+  - Keep UI views composable: small `Node`/`Widget` subviews and private `local Function of Node` section builders, with CIMV separating `model/`, `util/`, `coordinator/` (with `coordinator/interfaces/`), and `view/`.
 - **Infix notation for conditionals**:
   - Single branch: `if { cond } then { ... }`.
   - Two branches: `if { cond } then { ... } else { ... }`.

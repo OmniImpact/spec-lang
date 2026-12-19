@@ -769,6 +769,9 @@ Class is CallTypeInferrer{
 			argIdx++;
 		}
 		tc:restoreScopeState(state: savedArgScope);
+		if { tc:lockWithDepth > 0 && !isBranchCall } then {
+			tc:hThread:checkLockEscapeInCall(call: call);
+		}
 	}
 
 	Function of SemType is inferHeldCall(Expression is expr, CallData is call, String is heldRoot, String is method, Member is heldCallFn, SemType is expected){
@@ -1299,20 +1302,100 @@ Class is CallTypeInferrer{
 		return primSem;
 	}
 
-	local Function of SemType is inferLockedCall(CallData is call, SemType is innerSem, String is method){
+	local Function of SemType is inferLockedCall(CallData is call, SemType is innerSem, String is method, SemType is expected){
 		local String is iDisp: innerSem:toDisplayString();
 		return match method when [
 			'with': {
 				if { call:args:length() != 1 } then {
 					tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:with(action:)' requires 1 argument.");
+					SemTypes:VOID
 				} else {
-					local SemType is expFn: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [innerSem]);
-					local SemType is aSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: expFn);
-					if { !aSem:isAny() && !tc:isAssignableSem(targetSem: expFn, sourceSem: aSem) } then {
+					local Expression is actExpr: call:args:get(index: 0):value;
+					local SemType is expRet: if({ !expected:isEmpty() && !expected:isVoid() && !expected:isAny() }, { expected }, { SemTypes:EMPTY });
+					local SemType is expFn: SemTypes:fnSig(ret: expRet, fnParams: [innerSem]);
+					local Boolean is isInlineAnon: false;
+					local String is param0Name: '';
+					local [Statement] is anonBody: [];
+					match actExpr when [
+						Expression:AnonFn: local Function(Type is _rt, [Parameter] is ps, [Statement] is bd){
+							isInlineAnon: true;
+							anonBody: bd;
+							if { ps:length() >= 1 } then {
+								param0Name: ps:get(index: 0):name;
+							}
+						}
+					] default {}
+					local SemType is aSem: SemTypes:EMPTY;
+					if { isInlineAnon } then {
+						local Map of Int is prevBorrowed: tc:lockBorrowedVars;
+						local Map of Boolean is prevOuter: tc:lockOuterVars;
+						local Int is prevDepth: tc:lockWithDepth;
+						local Int is nextDepth: prevDepth + 1;
+						local Map of Boolean is nextOuter: Map();
+						local Array of String is curKeys: tc:localVars:keys();
+						times curKeys:length() { (Int is ki)
+							nextOuter:set(key: curKeys:get(index: ki, default: ''), value: true);
+						}
+						local Map of Int is nextBorrowed: Map();
+						local Array of String is prevBKeys: prevBorrowed:keys();
+						times prevBKeys:length() { (Int is bi)
+							local String is bk: prevBKeys:get(index: bi, default: '');
+							nextBorrowed:set(key: bk, value: prevBorrowed:get(key: bk, default: 0));
+						}
+						if { param0Name != '' } then {
+							nextBorrowed:set(key: param0Name, value: nextDepth);
+						}
+						tc:lockBorrowedVars: nextBorrowed;
+						tc:lockOuterVars: nextOuter;
+						tc:lockWithDepth: nextDepth;
+						aSem: tc:inferExpressionType(expr: actExpr, expected: expFn);
+						if { anonBody:length() > 0 } then {
+							local Statement is lastSt: anonBody:get(index: anonBody:length() - 1);
+							match lastSt when [
+								Statement:Expr: local Function(Expression is lastEx){
+									local SemType is lastS: lastEx:getSemType();
+									if { !lastS:isEmpty() && !lastS:isVoid() && tc:hThread:isLockBorrowedExpr(expr: lastEx) } then {
+										tc:addError(line: tc:currentLine, msg: "Cannot return lock-borrowed value from '||T||:with'; copy or extract an immutable value instead.");
+									}
+								},
+								else: {}
+							]
+						}
+						tc:lockBorrowedVars: prevBorrowed;
+						tc:lockOuterVars: prevOuter;
+						tc:lockWithDepth: prevDepth;
+					} else {
+						aSem: tc:inferExpressionType(expr: actExpr, expected: expFn);
+						if { actExpr:methodRefOwner != '' && actExpr:methodRefName != '' } then {
+							tc:hThread:checkMethodRefDoesNotEscape(
+								ownerCls: actExpr:methodRefOwner,
+								methodName: actExpr:methodRefName,
+								overloadIdx: actExpr:methodRefOverload,
+								isHeld: actExpr:methodRefIsHeld
+							);
+						} else {
+							tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:with' requires an inline closure or statically resolved method reference so borrow escape can be verified at compile time.");
+						}
+					}
+					local Boolean is sigOk: aSem:isAny();
+					if { !sigOk && aSem:isFunction() } then {
+						if { !aSem:hasFunctionParams() } then {
+							sigOk: true;
+						} else {
+							local [SemType] is fps: aSem:functionParams();
+							if { fps:length() == 1 && !fps:get(index: 0):isUnion() && tc:isAssignableSem(targetSem: fps:get(index: 0), sourceSem: innerSem) } then {
+								sigOk: true;
+							}
+						}
+					}
+					if { !sigOk } then {
 						tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:with' expects 'Function({{iDisp}})', found '{{aSem:toDisplayString()}}'.");
+						SemTypes:VOID
+					} else {
+						local SemType is retS: aSem:functionReturn();
+						if({ retS:isEmpty() }, { SemTypes:VOID }, { retS })
 					}
 				}
-				SemTypes:VOID
 			},
 			'set': {
 				if { call:args:length() != 1 } then {
@@ -1396,6 +1479,9 @@ Class is CallTypeInferrer{
 					local SemType is itSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: elemSem);
 					if { !tc:isAssignableSem(targetSem: elemSem, sourceSem: itSem) } then {
 						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:push' expects '{{eDisp}}', found '{{itSem:toDisplayString()}}'.");
+					}
+					if { tc:lockWithDepth > 0 } then {
+						tc:hThread:checkLockEscapeInCall(call: call);
 					}
 				}
 				SemTypes:VOID
@@ -1524,7 +1610,7 @@ Class is CallTypeInferrer{
 			return inferAtomicCall(call: call, scalarSem: targetSem:atomicScalar(), method: method);
 		}
 		if { targetSem:isLocked() } then {
-			return inferLockedCall(call: call, innerSem: targetSem:lockedInner(), method: method);
+			return inferLockedCall(call: call, innerSem: targetSem:lockedInner(), method: method, expected: expected);
 		}
 		if { targetSem:isQueue() } then {
 			return inferQueueCall(call: call, elemSem: targetSem:queueElem(), method: method);

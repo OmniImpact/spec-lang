@@ -1,7 +1,7 @@
 {
   "name": "cleopi",
   "version": "0.1.0",
-  "description": "Monte Carlo Pi benchmark with live Cleo MVVM dashboard",
+  "description": "Monte Carlo Pi benchmark with live Cleo CIMV dashboard",
   "source": "src/CleoPi.spec",
   "sourceDirs": [
     "src",

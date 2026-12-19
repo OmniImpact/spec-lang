@@ -543,4 +543,398 @@ Class is ThreadingChecker{
 			else: { false }
 		]);
 	}
+
+	## Strictly true only for value types, enums, and thread-safe handles that can safely cross a `||T||:with` boundary.
+	## Excludes `Function` (closures/bound method refs may capture borrowed state), `Any`, and arbitrary fieldless classes/interfaces.
+	local Function of Boolean is isLockSafeSem(SemType is st){
+		if { st:isEmpty() || st:isAny() || st:isFunction() } then { return false; }
+		if { st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
+			return true;
+		}
+		local String is base: st:baseName();
+		if { base == '' } then { return false; }
+		if { base:contains(needle: ':') } then {
+			local Array of String is segs: base:split(delimiter: ':');
+			if { segs:length() > 0 } then {
+				base: segs:get(index: segs:length() - 1);
+			}
+		}
+		if { base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt'
+			|| base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64'
+			|| base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64'
+			|| base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' } then {
+			return true;
+		}
+		if { base == 'Task' || base == 'ThreadScope' || base == 'ThreadControl' || base == 'ServiceHandle'
+			|| base == 'ThreadPool' || base == 'SpinLock' || base == 'Mutex' || base == 'RowSlice' || base == 'SpecError' } then {
+			return true;
+		}
+		if { base == 'Result' } then {
+			local Boolean is allSafe: true;
+			match st when [
+				SemType:Named: local Function([String] is _path, [SemType] is params){
+					times params:length() { (Int is pi)
+						if { !isLockSafeSem(st: params:get(index: pi)) } then {
+							allSafe: false;
+						}
+					}
+				}
+			] default {}
+			return allSafe;
+		}
+		return tc:isSimpleEnumName(name: base) || tc:bindings:isClassModelEnum(c: tc:findClass(name: base));
+	}
+
+	## Returns the deepest active lock-borrow depth (> 0) referenced by [expr], or 0 if not borrowed.
+	Function of Int is lockBorrowDepth(Expression is expr){
+		return lockBorrowDepthInMap(expr: expr, borrowed: tc:lockBorrowedVars);
+	}
+
+	## True when [expr] evaluates to a mutable reference (or closure/literal containing one) borrowed from an active `||T||:with` lock.
+	Function of Boolean is isLockBorrowedExpr(Expression is expr){
+		return lockBorrowDepthInMap(expr: expr, borrowed: tc:lockBorrowedVars) > 0;
+	}
+
+	## Rejects passing a lock-borrowed value into a call on a receiver outside that same lock depth.
+	Function is checkLockEscapeInCall(CallData is call){
+		if { tc:lockWithDepth <= 0 } then { return; }
+		local Int is tgtDepth: lockBorrowDepth(expr: call:target);
+		times call:args:length() { (Int is ai)
+			local Expression is argVal: call:args:get(index: ai):value;
+			local Int is argDepth: lockBorrowDepth(expr: argVal);
+			if { argDepth > 0 && argDepth != tgtDepth } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot pass lock-borrowed value out of '||...||:with' via '{{call:name}}'.");
+			}
+		}
+	}
+
+	local Function of Int is maxInt(Int is a, Int is b){
+		return if({ a > b }, { a }, { b });
+	}
+
+	local Function of Int is exprRefBorrowedDepth(Expression is expr, Map of Int is borrowed, Map of Boolean is shadowed){
+		return match(on: expr, when: [
+			Expression:Ident: local Function of Int(String is nm){
+				if { shadowed:has(key: nm) } then { return 0; }
+				return borrowed:get(key: nm, default: 0);
+			},
+			Expression:FieldAccess: local Function of Int(Expression is t, String is _f){
+				return exprRefBorrowedDepth(expr: t, borrowed: borrowed, shadowed: shadowed);
+			},
+			Expression:Index: local Function of Int(Expression is t, Expression is i){
+				return maxInt(
+					a: exprRefBorrowedDepth(expr: t, borrowed: borrowed, shadowed: shadowed),
+					b: exprRefBorrowedDepth(expr: i, borrowed: borrowed, shadowed: shadowed)
+				);
+			},
+			Expression:Cast: local Function of Int(Expression is t, String is _ty){
+				return exprRefBorrowedDepth(expr: t, borrowed: borrowed, shadowed: shadowed);
+			},
+			Expression:Path: local Function of Int([String] is segs){
+				if { segs:length() == 0 || shadowed:has(key: segs:get(index: 0)) } then { return 0; }
+				return borrowed:get(key: segs:get(index: 0), default: 0);
+			},
+			Expression:ArrayLit: local Function of Int([Expression] is items){
+				local Int is best: 0;
+				times items:length() { (Int is ii)
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: items:get(index: ii), borrowed: borrowed, shadowed: shadowed));
+				}
+				return best;
+			},
+			Expression:MapLit: local Function of Int([Expression] is keys, [Expression] is values){
+				local Int is best: 0;
+				times keys:length() { (Int is ki)
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: keys:get(index: ki), borrowed: borrowed, shadowed: shadowed));
+				}
+				times values:length() { (Int is vi)
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: values:get(index: vi), borrowed: borrowed, shadowed: shadowed));
+				}
+				return best;
+			},
+			Expression:Call: local Function of Int(CallData is cd){
+				local Int is best: exprRefBorrowedDepth(expr: cd:target, borrowed: borrowed, shadowed: shadowed);
+				times cd:args:length() { (Int is ai)
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: cd:args:get(index: ai):value, borrowed: borrowed, shadowed: shadowed));
+				}
+				return best;
+			},
+			Expression:AnonFn: local Function of Int(Type is _rt, [Parameter] is ps, [Statement] is body){
+				local Map of Boolean is innerSh: Map();
+				local Array of String is sks: shadowed:keys();
+				times sks:length() { (Int is si) innerSh:set(key: sks:get(index: si, default: ''), value: true); }
+				times ps:length() { (Int is pi) innerSh:set(key: ps:get(index: pi):name, value: true); }
+				return stmtsRefBorrowedDepth(stmts: body, borrowed: borrowed, shadowed: innerSh);
+			},
+			else: { 0 }
+		]);
+	}
+
+	local Function of Int is stmtsRefBorrowedDepth([Statement] is stmts, Map of Int is borrowed, Map of Boolean is shadowed){
+		local Int is best: 0;
+		times stmts:length() { (Int is si)
+			local Statement is st: stmts:get(index: si);
+			match st when [
+				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
+					if { hi } then {
+						best: maxInt(a: best, b: exprRefBorrowedDepth(expr: ie, borrowed: borrowed, shadowed: shadowed));
+					}
+					shadowed:set(key: vn, value: true);
+				},
+				Statement:Assign: local Function(Expression is tg, Expression is ve){
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: tg, borrowed: borrowed, shadowed: shadowed));
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: ve, borrowed: borrowed, shadowed: shadowed));
+				},
+				Statement:Return: local Function(Expression is re, Boolean is hr){
+					if { hr } then {
+						best: maxInt(a: best, b: exprRefBorrowedDepth(expr: re, borrowed: borrowed, shadowed: shadowed));
+					}
+				},
+				Statement:Expr: local Function(Expression is e){
+					best: maxInt(a: best, b: exprRefBorrowedDepth(expr: e, borrowed: borrowed, shadowed: shadowed));
+				}
+			] default {}
+		}
+		return best;
+	}
+
+	local Function of Int is lockBorrowDepthInMap(Expression is expr, Map of Int is borrowed){
+		local SemType is eSem: expr:getSemType();
+		if { isLockSafeSem(st: eSem) } then {
+			return 0;
+		}
+		return match(on: expr, when: [
+			Expression:Ident: local Function of Int(String is nm){
+				return borrowed:get(key: nm, default: 0);
+			},
+			Expression:FieldAccess: local Function of Int(Expression is target, String is _fld){
+				return lockBorrowDepthInMap(expr: target, borrowed: borrowed);
+			},
+			Expression:Index: local Function of Int(Expression is target, Expression is _idx){
+				return lockBorrowDepthInMap(expr: target, borrowed: borrowed);
+			},
+			Expression:Cast: local Function of Int(Expression is target, String is _t){
+				return lockBorrowDepthInMap(expr: target, borrowed: borrowed);
+			},
+			Expression:Path: local Function of Int([String] is segs){
+				if { segs:length() == 0 } then { return 0; }
+				return borrowed:get(key: segs:get(index: 0), default: 0);
+			},
+			Expression:ArrayLit: local Function of Int([Expression] is items){
+				local Int is best: 0;
+				times items:length() { (Int is ii)
+					best: maxInt(a: best, b: lockBorrowDepthInMap(expr: items:get(index: ii), borrowed: borrowed));
+				}
+				return best;
+			},
+			Expression:MapLit: local Function of Int([Expression] is keys, [Expression] is values){
+				local Int is best: 0;
+				times keys:length() { (Int is ki)
+					best: maxInt(a: best, b: lockBorrowDepthInMap(expr: keys:get(index: ki), borrowed: borrowed));
+				}
+				times values:length() { (Int is vi)
+					best: maxInt(a: best, b: lockBorrowDepthInMap(expr: values:get(index: vi), borrowed: borrowed));
+				}
+				return best;
+			},
+			Expression:AnonFn: local Function of Int(Type is _rt, [Parameter] is ps, [Statement] is body){
+				local Map of Boolean is sh: Map();
+				times ps:length() { (Int is pi) sh:set(key: ps:get(index: pi):name, value: true); }
+				return stmtsRefBorrowedDepth(stmts: body, borrowed: borrowed, shadowed: sh);
+			},
+			Expression:Call: local Function of Int(CallData is cd){
+				if { cd:name == 'copy' || cd:name == 'clone' } then {
+					return 0;
+				}
+				if { cd:name == 'if' || cd:name == 'unless' || cd:name == 'match' } then {
+					local Int is best: 0;
+					times cd:args:length() { (Int is ai)
+						best: maxInt(a: best, b: lockBorrowDepthInMap(expr: cd:args:get(index: ai):value, borrowed: borrowed));
+					}
+					return best;
+				}
+				return lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
+			},
+			else: { 0 }
+		]);
+	}
+
+	local Function of Boolean is stmtEscapesBorrowed(Statement is stmt, Map of Int is borrowed, Map of Boolean is selfFields, Boolean is retIsSafe){
+		return match(on: stmt, when: [
+			Statement:VarDecl: local Function of Boolean([String] is _mods, Type is _vt, String is vName, Expression is initE, Boolean is hasInit){
+				if { hasInit } then {
+					local Int is bd: lockBorrowDepthInMap(expr: initE, borrowed: borrowed);
+					if { bd > 0 } then {
+						borrowed:set(key: vName, value: bd);
+					}
+				}
+				return false;
+			},
+			Statement:Assign: local Function of Boolean(Expression is tgt, Expression is valE){
+				local Int is valDepth: lockBorrowDepthInMap(expr: valE, borrowed: borrowed);
+				if { valDepth == 0 } then {
+					return false;
+				}
+				return match(on: tgt, when: [
+					Expression:Ident: local Function of Boolean(String is nm){
+						if { selfFields:has(key: nm) } then { return true; }
+						borrowed:set(key: nm, value: valDepth);
+						return false;
+					},
+					Expression:FieldAccess: local Function of Boolean(Expression is ft, String is _fn){
+						return lockBorrowDepthInMap(expr: ft, borrowed: borrowed) != valDepth;
+					},
+					Expression:Index: local Function of Boolean(Expression is it, Expression is _ie){
+						return lockBorrowDepthInMap(expr: it, borrowed: borrowed) != valDepth;
+					},
+					Expression:Path: local Function of Boolean([String] is segs){
+						return segs:length() == 0 || borrowed:get(key: segs:get(index: 0), default: 0) != valDepth;
+					},
+					else: { true }
+				]);
+			},
+			Statement:Return: local Function of Boolean(Expression is retE, Boolean is hasRet){
+				if { retIsSafe } then { return false; }
+				return hasRet && lockBorrowDepthInMap(expr: retE, borrowed: borrowed) > 0;
+			},
+			Statement:Expr: local Function of Boolean(Expression is e){
+				return exprEscapesBorrowed(expr: e, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe);
+			},
+			else: { false }
+		]);
+	}
+
+	local Function of Boolean is exprEscapesBorrowed(Expression is expr, Map of Int is borrowed, Map of Boolean is selfFields, Boolean is retIsSafe){
+		return match(on: expr, when: [
+			Expression:Call: local Function of Boolean(CallData is cd){
+				local Int is tgtDepth: lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
+				local Boolean is hit: false;
+				local Boolean is isBranch: cd:name == 'if' || cd:name == 'unless' || cd:name == 'match';
+				times cd:args:length() { (Int is ai)
+					local Expression is av: cd:args:get(index: ai):value;
+					if { !isBranch } then {
+						local Int is argDepth: lockBorrowDepthInMap(expr: av, borrowed: borrowed);
+						if { argDepth > 0 && argDepth != tgtDepth } then {
+							hit: true;
+						}
+					}
+					if { exprEscapesBorrowed(expr: av, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe) } then {
+						hit: true;
+					}
+				}
+				return hit || exprEscapesBorrowed(expr: cd:target, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe);
+			},
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
+				return stmtsEscapeBorrowed(stmts: body, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe);
+			},
+			else: { false }
+		]);
+	}
+
+	local Function of Boolean is stmtsEscapeBorrowed([Statement] is stmts, Map of Int is borrowed, Map of Boolean is selfFields, Boolean is retIsSafe){
+		local Int is si: 0;
+		while { si < stmts:length() } {
+			if { stmtEscapesBorrowed(stmt: stmts:get(index: si), borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe) } then {
+				return true;
+			}
+			si++;
+		}
+		if { !retIsSafe && stmts:length() > 0 } then {
+			local Statement is lastSt: stmts:get(index: stmts:length() - 1);
+			local Boolean is implicitLeak: false;
+			match lastSt when [
+				Statement:Expr: local Function(Expression is lastEx){
+					if { lockBorrowDepthInMap(expr: lastEx, borrowed: borrowed) > 0 } then {
+						implicitLeak: true;
+					}
+				}
+			] default {}
+			if { implicitLeak } then { return true; }
+		}
+		return false;
+	}
+
+	local Function is collectAllSelfFields(ClassInfo is cls, Map of Boolean is out, Map of Boolean is visited){
+		local String is key: tc:classLookupKey(cls: cls);
+		if { key == '' || visited:has(key: key) } then { return; }
+		visited:set(key: key, value: true);
+		times cls:members:length() { (Int is fi)
+			local Member is fm: cls:members:get(index: fi);
+			if { fm:kind == MemberKind:FIELD } then {
+				out:set(key: fm:name, value: true);
+			}
+		}
+		times cls:baseClasses:length() { (Int is bi)
+			local ClassInfo is bCls: tc:findBaseClass(childCls: cls, baseName: cls:baseClasses:get(index: bi));
+			if { bCls:name != '' } then {
+				collectAllSelfFields(cls: bCls, out: out, visited: visited);
+			}
+		}
+	}
+
+	local Function of Boolean is verifySingleMethodBodyNoEscape(ClassInfo is cls, Member is m, String is ownerCls, String is methodName){
+		if { m:params:length() == 0 } then { return true; }
+		if { m:body:length() == 0 } then {
+			tc:addError(line: tc:currentLine, msg: "Method '{{ownerCls}}:{{methodName}}' has no concrete body and cannot be verified for '||...||:with'.");
+			return false;
+		}
+		local Map of Boolean is selfFields: Map();
+		local Map of Boolean is visited: Map();
+		collectAllSelfFields(cls: cls, out: selfFields, visited: visited);
+		local Map of Int is borrowed: Map();
+		borrowed:set(key: m:params:get(index: 0):name, value: 1);
+		local SemType is retSem: tc:semReturnTypeFromAst(t: m:memberType);
+		local Boolean is retIsSafe: isLockSafeSem(st: retSem);
+		if { stmtsEscapeBorrowed(stmts: m:body, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe) } then {
+			tc:addError(line: tc:currentLine, msg: "Method '{{ownerCls}}:{{methodName}}' escapes its locked parameter and cannot be passed to '||...||:with'.");
+			return false;
+		}
+		return true;
+	}
+
+	## Structurally verifies that a resolved method reference passed to `||T||:with`
+	## does not escape its first parameter into fields (including inherited), outer containers,
+	## closures, or its return value, and checks all overriding subclasses for instance methods.
+	Function is checkMethodRefDoesNotEscape(String is ownerCls, String is methodName, Int is overloadIdx, Boolean is isHeld){
+		local ClassInfo is cls: tc:findClass(name: ownerCls);
+		if { cls:name == '' } then { return; }
+		local Int is matchCount: 0;
+		local Member is found: (
+			kind: MemberKind:METHOD,
+			name: '',
+			memberType: Type:EMPTY,
+			params: [],
+			body: [],
+			hasInit: false,
+			initExpr: Expression:Unknown,
+			modifiers: []
+		);
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:name == methodName && m:hasModifier(kw: Keyword:HELD) == isHeld } then {
+				if { matchCount == overloadIdx } then {
+					found: m;
+				}
+				matchCount++;
+			}
+		}
+		if { found:name == '' } then { return; }
+		if { !verifySingleMethodBodyNoEscape(cls: cls, m: found, ownerCls: ownerCls, methodName: methodName) } then {
+			return;
+		}
+		if { !isHeld } then {
+			local Array of String is allKeys: tc:registeredClasses:keys();
+			times allKeys:length() { (Int is ki)
+				local String is subKey: allKeys:get(index: ki, default: '');
+				if { subKey != '' && subKey != ownerCls && tc:isSubclassOf(subName: subKey, baseName: ownerCls) } then {
+					local ClassInfo is subCls: tc:findClass(name: subKey);
+					times subCls:members:length() { (Int is smi)
+						local Member is sm: subCls:members:get(index: smi);
+						if { sm:kind == MemberKind:METHOD && sm:name == methodName && !sm:hasModifier(kw: Keyword:HELD) } then {
+							verifySingleMethodBodyNoEscape(cls: subCls, m: sm, ownerCls: subKey, methodName: methodName);
+						}
+					}
+				}
+			}
+		}
+	}
 }
