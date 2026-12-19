@@ -10,7 +10,7 @@ Class is IrHeldAndLazyBuilder{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map, as Sort()]]
 	];
 
 	IrBuilder is b;
@@ -347,6 +347,7 @@ Class is IrHeldAndLazyBuilder{
 
 	Function is buildHeldResolvers(Map of Boolean is seenFns){
 		local Array of String is rKeys: b:heldResolverRetTypes:keys();
+		Sort:sortStrings(values: rKeys);
 		times rKeys:length() { (Int is ri)
 			local String is rSym: rKeys:get(index: ri, default: '');
 			if { seenFns:has(key: "{{rSym}}_resolveHeld") } then {

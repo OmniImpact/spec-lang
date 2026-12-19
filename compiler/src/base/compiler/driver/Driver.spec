@@ -27,7 +27,7 @@ Class is Driver{
 		['base', 'compiler', 'ir', [IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator'],
 		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
@@ -701,6 +701,7 @@ Class is Driver{
 		}
 		local Array of String is files: eligibleKeys:keys();
 		if { files:length() == 0 } then { return; }
+		Sort:sortStrings(values: files);
 		tc:cacheMethodPurities(program: program, fileKeys: eligibleKeys);
 		local AstBinaryCodec is codec: ();
 		each files { (String is fp)
@@ -1066,6 +1067,7 @@ Class is Driver{
 		}
 		local AstBinaryCodec is codec: ();
 		local Array of String is files: byFile:keys();
+		Sort:sortStrings(values: files);
 		each files { (String is fp)
 			local String is normKey: loader:normPathKey(rawPath: fp);
 			if { !loader:memLibAstCache:has(key: normKey) } then {

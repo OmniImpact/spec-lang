@@ -11,7 +11,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path(), as Process()]],
 		['base', 'iterator']
 	];
@@ -1633,6 +1633,7 @@ Class is IrBuilder{
 			}
 		}
 		local Array of String is neKeys: nonEscapingFnParams:keys();
+		Sort:sortStrings(values: neKeys);
 		each neKeys { (String is nek)
 			local Int is sep: nek:indexOf(search: '#', default: -1);
 			if { sep < 0 } then { sep: nek:indexOf(search: '@', default: -1); }
