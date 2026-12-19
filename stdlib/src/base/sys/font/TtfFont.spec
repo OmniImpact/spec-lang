@@ -146,7 +146,8 @@ Class is TtfFont{
 		numHMetrics: u16(off: hheaOff + 34);
 		numGlyphs: u16(off: maxpOff + 4);
 		parseCmapSubtables();
-		hasColr: colrOff >= 0 && cpalOff >= 0 && u16(off: colrOff) == 0;
+		local Int is colrVer: if({ colrOff >= 0 }, { u16(off: colrOff) }, { -1 });
+		hasColr: colrOff >= 0 && cpalOff >= 0 && (colrVer == 0 || colrVer == 1) && u16(off: colrOff + 2) > 0;
 		valid: cmapFmt4Off >= 0 || cmapFmt12Off >= 0;
 		if { !valid } then { destroy(); }
 		return valid;
