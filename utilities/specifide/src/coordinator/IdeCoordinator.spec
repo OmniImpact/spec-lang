@@ -8,7 +8,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', SpinLock],
+		['base', 'sys', [FileWatchEvent, SpinLock]],
 		['specifide', 'model', [AppKind, BuildLaunchPlan, DirBrowseMode, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
 		['specifide', 'coordinator', [
 			BuildCoordinator, DebugCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
@@ -17,14 +17,14 @@ Class of IIdeCoordinator is IdeCoordinator{
 		]],
 		['specifide', 'coordinator', 'interfaces', [
 			IAppConfigStore, IAppRunnerPort, IBuildCoordinator, IBuildServicePort, IDebugCoordinator, IDebugSessionPort,
-			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IIdeCoordinator, IIdeHost, ILintCoordinator,
+			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IFileWatcherPort, IIdeCoordinator, IIdeHost, ILintCoordinator,
 			IParserService, IProjectExplorerCoordinator, IProjectInspector, IProjectManifestStore,
 			IProjectPropsCoordinator, IProjectScaffolderPort, IProjectSettingsStore, IPtyPort, IRecentStore,
 			IRunCoordinator, IRunMonitorCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator,
 			IWorkspaceLayoutCoordinator, InMemoryAppConfigStore, InMemoryFileStore, InMemoryFileTreeProvider,
 			InMemoryParserService, InMemoryProjectInspector, InMemoryProjectManifestStore,
 			InMemoryProjectScaffolderPort, InMemoryProjectSettingsStore, InMemoryRecentStore,
-			NoOpAppRunnerPort, NoOpBuildServicePort, NoOpDebugSessionPort, NoOpIdeHost, NoOpPtyPort
+			NoOpAppRunnerPort, NoOpBuildServicePort, NoOpDebugSessionPort, NoOpFileWatcherPort, NoOpIdeHost, NoOpPtyPort
 		]],
 		['specifide', 'util', [IdeConstants, IdeIcons, IdeStrings, RunCommandBuilder]]
 	];
@@ -48,6 +48,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local LintCoordinator is lintCoord: ();
 	local TestCoordinator is testCoord: ();
 	local IProjectSettingsStore is projSettingsStore: InMemoryProjectSettingsStore();
+	local IFileWatcherPort is fileWatcher: NoOpFileWatcherPort();
 	local Boolean is pendingDebugLaunch: false;
 	local Function of IPtyPort() is ptyFactoryFn: local Function of IPtyPort(){ return NoOpPtyPort(); };
 	local TerminalSessionCoordinator is theoWinSession: ();
@@ -78,6 +79,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		IProjectManifestStore is manifestStore: InMemoryProjectManifestStore(),
 		IFileTreeProvider is fileTreeProvider: InMemoryFileTreeProvider(),
 		IFileStore is fileStore: InMemoryFileStore(),
+		IFileWatcherPort is fileWatcher: NoOpFileWatcherPort(),
 		IProjectSettingsStore is settingsStore: InMemoryProjectSettingsStore(),
 		IParserService is parserService: InMemoryParserService(),
 		Function of IPtyPort() is ptyFactory: local Function of IPtyPort(){ return NoOpPtyPort(); },
@@ -96,6 +98,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		:parserService: parserService;
 		ptyFactoryFn: ptyFactory;
 		projSettingsStore: settingsStore;
+		:fileWatcher: fileWatcher;
 		layoutCoord: WorkspaceLayoutCoordinator(configStore: configStore, host: host);
 		terminalsCoord: TerminalsCoordinator(host: host, ptyFactory: ptyFactory);
 		editorCoord: EditorCoordinator(
@@ -398,6 +401,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		debugCoord:pollSnapshots();
 		lintCoord:pollResults();
 		testCoord:pollResults();
+		drainFileWatchEvents();
 		if { theoWinActive } then {
 			if { theoWinSession:poll() } then {
 				host:syncTerminalWindow();
@@ -453,6 +457,32 @@ Class of IIdeCoordinator is IdeCoordinator{
 		host:requestUiRedraw();
 	}
 
+	local Function is drainFileWatchEvents(){
+		local Array of FileWatchEvent is evs: fileWatcher:drainEvents();
+		if { evs:length() == 0 } then { return; }
+		local Boolean is needTreeRefresh: false;
+		local Boolean is needManifestReload: false;
+		local Boolean is needEntryRescan: false;
+		times evs:length() { (Int is i)
+			local String is p: evs:get(index: i):path;
+			needTreeRefresh: true;
+			editorCoord:notifyExternalFileChange(filePath: p);
+			if { p:endsWith(suffix: '.json') } then {
+				needManifestReload: true;
+				needEntryRescan: true;
+			} else if { p:endsWith(suffix: '.spec') } then {
+				needEntryRescan: true;
+			}
+		}
+		if { needTreeRefresh } then { explorerCoord:refresh(); }
+		if { needManifestReload && state:activeProjectDir != '' } then {
+			propsCoord:reloadIfClean(dirPath: state:activeProjectDir);
+		}
+		if { needEntryRescan && state:activeProjectDir != '' } then {
+			runCoord:refreshEntryPoints();
+		}
+	}
+
 	local Function is activateProject(String is dirPath){
 		local String is clean: IdeState:normalizeDirPath(dirPath: dirPath);
 		if { clean == '' } then { return; }
@@ -463,6 +493,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		runCoord:setActiveProject(dirPath: clean);
 		lintCoord:setProjectDir(dirPath: clean);
 		testCoord:setProjectDir(dirPath: clean);
+		fileWatcher:start(rootDir: clean);
 		local ProjectSettings is ps: projSettingsStore:load(projectDir: clean);
 		debugCoord:loadPersistedState(bpSpecs: ps:breakpoints, savedWatches: ps:watches);
 		recentStore:saveRecent(paths: state:recentProjects);
@@ -579,6 +610,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	}
 
 	local Function is finishCloseProject(){
+		fileWatcher:stop();
 		state:closeProject();
 		propsCoord:clear();
 		explorerCoord:setActiveDir(dirPath: '');
@@ -631,6 +663,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 
 	## Resets outbound host references and stops background services during teardown.
 	Function is destroy(){
+		fileWatcher:stop();
 		parserService:stop();
 		buildCoord:destroy();
 		runMonCoord:destroy();

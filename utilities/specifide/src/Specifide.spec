@@ -15,7 +15,7 @@ Class is Specifide{
 		['specifide', 'coordinator', 'interfaces', IPtyPort],
 		['specifide', 'util', [
 			AppConfigStoreAdapter, AppRunnerAdapter, BuildServiceAdapter, DapSessionAdapter,
-			FileStoreAdapter, FileTreeProviderAdapter, IdeConstants, IdeHostAdapter, IdeIcons,
+			FileStoreAdapter, FileTreeProviderAdapter, FileWatcherAdapter, IdeConstants, IdeHostAdapter, IdeIcons,
 			ParserServiceAdapter, ProjectInspectorAdapter, ProjectManifestStoreAdapter,
 			ProjectScaffolderAdapter, ProjectSettingsStoreAdapter, PtyPortAdapter, RecentStoreAdapter
 		]],
@@ -49,6 +49,13 @@ Class is Specifide{
 				manifestStore: ProjectManifestStoreAdapter(),
 				fileTreeProvider: FileTreeProviderAdapter(),
 				fileStore: FileStoreAdapter(),
+				fileWatcher: FileWatcherAdapter(
+					spawnTask: local Function(Function is task){
+						scope:spawn(task: task);
+					},
+					host: host,
+					enableWorker: true
+				),
 				settingsStore: ProjectSettingsStoreAdapter(),
 				parserService: parserSvc,
 				ptyFactory: local Function of IPtyPort(){

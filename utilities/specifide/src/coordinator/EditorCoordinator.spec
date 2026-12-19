@@ -604,6 +604,30 @@ Class of IEditorCoordinator is EditorCoordinator{
 		}
 	}
 
+	## Reloads [filePath] from disk when it is open and has no unsaved local edits.
+	Function is notifyExternalFileChange(String is filePath){
+		local Int is idx: findTabByPath(path: filePath);
+		if { idx < 0 } then { return; }
+		local EditorDocument is doc: docs:get(index: idx);
+		if { doc:pageKind != EditorPageKind:EDITOR || doc:dirty } then { return; }
+		local String is diskText: fileStore:readText(path: filePath);
+		if { diskText == doc:savedText } then { return; }
+		doc:text: diskText;
+		doc:savedText: diskText;
+		doc:dirty: false;
+		if { idx == activeIdx } then {
+			syncingDoc: true;
+			docTextEm:emit(value: diskText);
+			syncingDoc: false;
+			if { findCoord:getOpen():current() } then {
+				findCoord:refreshMatches(jumpToNearest: false);
+			}
+			editorHost:onMenuStateChanged();
+		}
+		local Function is cb: onNotifyRedrawCb;
+		cb();
+	}
+
 	replace Function is onDocumentEdited(String is nextText){
 		if { syncingDoc || activeIdx < 0 || activeIdx >= docs:length() } then { return; }
 		local EditorDocument is doc: docs:get(index: activeIdx);

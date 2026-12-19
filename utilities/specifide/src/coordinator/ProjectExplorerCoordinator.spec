@@ -198,6 +198,12 @@ Class of IProjectExplorerCoordinator is ProjectExplorerCoordinator{
 		reloadActiveDir(preserveExpanded: false);
 	}
 
+	## Reloads the active project directory tree while preserving expanded folders and filter state.
+	Function is refresh(){
+		if { activeDir == '' } then { return; }
+		reloadActiveDir(preserveExpanded: true);
+	}
+
 	replace Function of IntEmitter is revision(){ return revEm; }
 	replace Function of BoolEmitter is filterOpen(){ return filterOpenEm; }
 	replace Function of TextEmitter is filterText(){ return filterTextEm; }

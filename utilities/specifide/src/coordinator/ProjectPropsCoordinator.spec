@@ -55,6 +55,12 @@ Class of IProjectPropsCoordinator is ProjectPropsCoordinator{
 		syncEmitters();
 	}
 
+	## Reloads manifest properties from disk when there are no unsaved local edits.
+	Function is reloadIfClean(String is dirPath){
+		if { dirPath == '' || dirtyEm:current() } then { return; }
+		loadForProject(dirPath: dirPath);
+	}
+
 	## Clears loaded manifest properties when no project is open.
 	Function is clear(){
 		activeProps:reset();
