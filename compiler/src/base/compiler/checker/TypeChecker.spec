@@ -400,18 +400,6 @@ Class is TypeChecker{
 		return Primitive:of(t) != Primitive:NONE;
 	}
 
-	## Return [SemType] for data-optimal methods on the Byte primitive, or EMPTY if unknown.
-	Function of SemType is lookupByteMethodReturnSem(String is methodName){
-		return match(on: methodName, when: [
-			'toUInt8': { SemTypes:named(name: Primitive:UINT8:value()) },
-			['toInt', 'base64Value']: { SemTypes:INT },
-			'toHex': { SemTypes:STRING },
-			['highNibble', 'lowNibble', 'setBit', 'clearBit', 'toggleBit', 'rotateLeft', 'rotateRight', 'toUpper', 'toLower', 'toBase64Char']: { SemTypes:named(name: Primitive:BYTE:value()) },
-			['bit', 'isAscii', 'isDigit', 'isAlpha', 'isAlphaNum', 'isHexDigit', 'isWhitespace', 'isPrintable', 'isBase64']: { SemTypes:BOOLEAN },
-			else: { SemTypes:EMPTY }
-		]);
-	}
-
 	Function of Boolean is isSignedInt(String is t){
 		local Primitive is p: Primitive:of(t);
 		return p == Primitive:INT || p == Primitive:INT8 || p == Primitive:INT16 || p == Primitive:INT32 || p == Primitive:INT128 || p == Primitive:ISIZE;

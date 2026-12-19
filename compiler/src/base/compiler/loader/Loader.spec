@@ -775,6 +775,7 @@ Class is Loader{
 			'Interface',
 			'Enum',
 			'SpecError',
+			'Byte',
 			'Str',
 			'String',
 			'Array',
