@@ -507,10 +507,10 @@ Class is IrReachabilityAnalyzer{
 				local Boolean is isResHeld: m:kind == MemberKind:METHOD && m:name == ContractMethod:RESOLVE_HELD:value();
 				if { isHeldField || isResHeld } then { hasHeld: true; }
 				if { m:kind == MemberKind:FIELD && m:memberType:isQueue() } then {
-					markSyncQueueRuntimeMethods();
+					markAllPublicClassMethods(sname: 'SyncQueue');
 				}
 				if { m:kind == MemberKind:FIELD && m:memberType:isLocked() } then {
-					markLockedRuntimeMethods();
+					markAllPublicClassMethods(sname: 'Locked');
 				}
 				if { m:kind == MemberKind:FIELD && m:hasInit && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
 					collectRefsInExpr(expr: m:initExpr, curSname: sname);
@@ -707,19 +707,19 @@ Class is IrReachabilityAnalyzer{
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
 					}
 					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {
-						markSyncQueueRuntimeMethods();
+						markAllPublicClassMethods(sname: 'SyncQueue');
 					}
 					if { recvSn == 'Locked' || call:target:semType:isLocked() } then {
-						markLockedRuntimeMethods();
+						markAllPublicClassMethods(sname: 'Locked');
 					}
 				} else {
 					if { recvSn != '' } then {
 						markClassMethodHierarchy(sname: recvSn, mname: 'init');
 						if { recvSn == 'SyncQueue' } then {
-							markSyncQueueRuntimeMethods();
+							markAllPublicClassMethods(sname: 'SyncQueue');
 						}
 						if { recvSn == 'Locked' } then {
-							markLockedRuntimeMethods();
+							markAllPublicClassMethods(sname: 'Locked');
 						}
 					}
 				}
@@ -865,9 +865,9 @@ Class is IrReachabilityAnalyzer{
 			match stmts:get(index: si) when [
 				Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { varType:isQueue() } then {
-						markSyncQueueRuntimeMethods();
+						markAllPublicClassMethods(sname: 'SyncQueue');
 					} else if { varType:isLocked() } then {
-						markLockedRuntimeMethods();
+						markAllPublicClassMethods(sname: 'Locked');
 					} else if { !hasInit } then {
 						local String is vtSn: resolveReachStruct(rawName: varType:name);
 						if { vtSn != '' } then {
@@ -900,22 +900,14 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
-	local Function is markSyncQueueRuntimeMethods(){
-		local [String] is qms: [
-			'init', 'push', 'pushBits', 'pop', 'popBits', 'take', 'takeBits',
-			'drainBatch', 'drainBitsBatch', 'popOneBatch', 'popOneBitsBatch',
-			'takeOneBatch', 'takeOneBitsBatch', 'batchLength', 'bitsBatchLength',
-			'batchGet', 'bitsBatchGet', 'close', 'isClosed', 'isEmpty', 'length'
-		];
-		each qms { (String is qm)
-			markClassMethodHierarchy(sname: 'SyncQueue', mname: qm);
-		}
-	}
-
-	local Function is markLockedRuntimeMethods(){
-		local [String] is lms: ['init', 'lock', 'unlock', 'borrow', 'with', 'set', 'visitArc', 'destroy'];
-		each lms { (String is lm)
-			markClassMethodHierarchy(sname: 'Locked', mname: lm);
+	local Function is markAllPublicClassMethods(String is sname){
+		if { !classByStruct:has(key: sname) } then { return; }
+		local ClassInfo is cls: classByStruct:get(key: sname, default: ClassInfo(name: '', baseClass: '', members: []));
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:LOCAL) } then {
+				markClassMethodHierarchy(sname: sname, mname: m:name);
+			}
 		}
 	}
 
