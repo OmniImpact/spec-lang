@@ -23,7 +23,7 @@ Core system I/O, control-flow providers, high-resolution timing, filesystem & na
 - [`Time`](Time.spec), [`DateTime`](DateTime.spec) — Monotonic/wall clocks and calendar date/time formatting.
 - [`Mem`](Mem.spec), [`Buf`](Buf.spec), [`Box`](Box.spec), [`FileStream`](FileStream.spec), [`Defer`](Defer.spec), [`Lazy`](Lazy.spec), [`SpinLock`](SpinLock.spec), [`Parallel`](Parallel.spec), [`Thread`](Thread.spec), [`Simd`](Simd.spec) — Memory buffers, streaming I/O, RAII `Defer`, lazy init, locks, threads, and SIMD helpers.
 - [`Reflection`](Reflection.spec), [`Introspection`](Introspection.spec), [`SourceLocation`](SourceLocation.spec), [`StackFrame`](StackFrame.spec) — Runtime type metadata and stack traces.
-- [`Window`](Window.spec), [`Font`](Font.spec), [`OpenTypeGpos`](OpenTypeGpos.spec), [`Vulkan`](Vulkan.spec) — Native windowing, font shaping, and Vulkan surface/device wrappers.
+- [`Window`](Window.spec), [`Font`](Font.spec), [`OpenTypeGpos`](OpenTypeGpos.spec), [`Vulkan`](Vulkan.spec) — Native windowing, pure-Spec TrueType/emoji font engine (`base:sys:font` on Linux and Windows; CoreText on macOS), and Vulkan surface/device wrappers.
 - **Structured Concurrency**: [`base:sys:thread`](thread/README.md) (`ThreadScope`, `Task`, `Channel`, `Flow`, `Shared`, `ReadOnly`, `ThreadError`).
 
 ---

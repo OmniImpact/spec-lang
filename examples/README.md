@@ -21,6 +21,7 @@ Self-contained example applications demonstrating Spec across CLI tools, debugge
 | [`specmedia`](specmedia/) | Desktop Media Player | Third-party codec inspector & image/audio/video player using `base:media` (`stb_image`, `miniaudio`, `ffmpeg`) | `specmedia/specmedia.json` |
 | [`specterm`](specterm/) | Desktop Terminal | Tabbed VT100/ANSI terminal emulator built with `base:suit`, `base:scrap`, `ThreadScope`, and POSIX `Pty` | `specterm/specterm.json` |
 | [`specwidgets`](specwidgets/) | Desktop GUI Gallery | Focused widget demo showcasing `base:scrap`, `base:stitch`, and `base:wardrobe` components | `specwidgets/specwidgets.json` |
+| [`svgrender`](svgrender/) | CLI / Graphics | Pure-Spec SVG to BMP rasterizer built on `base:fabric:svg` | `svgrender/svgrender.json` |
 
 ## Building, Linting & Testing
 

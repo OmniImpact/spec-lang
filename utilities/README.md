@@ -20,6 +20,7 @@ bin/specbuild utilities/speclsp/speclsp.json
 bin/specbuild utilities/specdbg/specdbg.json
 bin/specbuild utilities/spechook/spechook.json
 bin/specbuild utilities/spectoolkit/spectoolkit.json
+bin/specbuild utilities/specifide/specifide.json
 ```
 
 ---
@@ -65,6 +66,11 @@ bin/specbuild utilities/spectoolkit/spectoolkit.json
 - **`spectoolkit/`** — Native Suit GUI developer toolkit (CIMV) providing documentation browsing, live `base:tooling:lint` analysis, and `base:tooling:unit` test running.
   ```bash
   bin/specbuild utilities/spectoolkit/spectoolkit.json
+  ```
+
+- **`specifide/`** — Native Suit GUI IDE (CIMV) with project explorer, tabbed code editor, syntax highlighting, background parser/PTY terminals, integrated `speclint` (rule/file filtering + before/after auto-fix diff preview), `specunit` runner (tinted `Accordion` results + suite docstrings), and cached/ranked docs browser (`.specifide-docs.idx`).
+  ```bash
+  bin/specbuild utilities/specifide/specifide.json
   ```
 
 For non-Spec editor/IDE plugins, syntax highlighters, GDB/DAP scripts, and cross-language benchmarks, see [`support/`](../support/).

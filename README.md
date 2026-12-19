@@ -1,6 +1,6 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll`) and C OS PAL (`bootstrap/spec_runtime.c`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
+**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec and reproduces its own LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL (`bootstrap/spec_runtime.c`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
 
 > See **[README-FULL.md](README-FULL.md)** for the full language reference and **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**, Spec's application architecture standard.
 

@@ -10,12 +10,12 @@ Spec bootstraps from `bootstrap/spec.ll.gz` and `bootstrap/spec_runtime.c` using
 
 ### Linux (`x86_64`, `arm64`)
 - **Required**: `clang`, `bash`, `diffutils` (`cmp`), `coreutils`
-- **GUI & Audio (optional for CLI)**: `libstb-dev` (`<stb/stb_truetype.h>` for `base:sys:Font` / `base:suit`), ALSA (`libasound2-dev` / `libasound.so.2`), Wayland/X11 runtime
+- **GUI & Audio (optional for CLI)**: ALSA (`libasound2-dev` / `libasound.so.2`), Wayland/X11 runtime
 - **Linker flags**: `-pthread -lm -ldl -no-pie`
 
 ```bash
 # Debian / Ubuntu
-sudo apt-get update && sudo apt-get install -y clang diffutils libstb-dev libasound2-dev
+sudo apt-get update && sudo apt-get install -y clang diffutils libasound2-dev
 ```
 
 ### macOS (`arm64`, `x86_64`)
@@ -24,7 +24,7 @@ sudo apt-get update && sudo apt-get install -y clang diffutils libstb-dev libaso
 
 ### Windows (`x86_64` via MSYS2 UCRT64)
 - **Environment**: [MSYS2](https://www.msys2.org/) **UCRT64** shell
-- **Linker flags**: `-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -Wl,-Bstatic,-lpthread,-Bdynamic`
+- **Linker flags**: `-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -lshell32 -Wl,-Bstatic,-lpthread,-Bdynamic`
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils git
@@ -98,9 +98,9 @@ Run these inside any project directory:
 
 ```bash
 # Build & Run
-specbuild                  # Debug build (-O0)
+specbuild                  # Dev build (-Og)
 specbuild run              # Build and run
-specbuild --release        # Production build (-O2)
+specbuild --release        # Production build (-Os + ThinLTO when ld.lld is available)
 specbuild bundle --zip     # Self-contained bundle (.zip / .dmg)
 specbuild install          # Install binary + desktop icon/entry locally
 specbuild clean            # Clean build artifacts
@@ -137,7 +137,7 @@ These are loaded dynamically at runtime (`dlopen` / OS frameworks). They are not
 | | macOS | `AudioToolbox.framework` (built-in) |
 | | Windows | `winmm.dll` (built-in) |
 | **Windowing** (`base:suit`) | Linux | `libwayland-client.so.0`, `libdecor-0.so.0`, active Wayland compositor (`WAYLAND_DISPLAY`) |
-| **Vulkan 3D** (`base:scrap:VulkanSurface`) | Linux | `libvulkan.so.1` + Vulkan ICD (GPU driver or Mesa Lavapipe) |
+| **Vulkan 3D** (`base:scrap:VulkanViewport`, `base:sys:Vulkan`) | Linux | `libvulkan.so.1` + Vulkan ICD (GPU driver or Mesa Lavapipe) |
 | **Networking** (`base:net`) | All | Standard OS sockets (`libc` / `ws2_32`) |
 
 ### Third-Party Media Libraries (`ffmpeg`, `stb_image`, `miniaudio`)
@@ -150,9 +150,11 @@ To enable audio, video, and image decoding in `base:media` (`MediaRegistry`, `Me
   "source": "src/Main.spec",
   "sourceDirs": ["src"],
   "output": "bin/my_media_app",
-  "libs": ["stb_image", "miniaudio", "ffmpeg"]
+  "libs": ["stb_image", "miniaudio", { "name": "ffmpeg", "external": true }]
 }
 ```
+
+Use `{ "name": "ffmpeg", "external": true }` to stage shared libraries into `<output_dir>/libs/` as sidecar files instead of embedding them inside the executable's `SPECBNDL` blob (as used by [examples/specmedia/specmedia.json](examples/specmedia/specmedia.json)).
 
 If you include `"ffmpeg"`, install FFmpeg's development headers:
 - **Debian / Ubuntu**: `sudo apt-get install -y libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev`

@@ -30,7 +30,7 @@ compares to the languages it draws on.
 
 ### 1. Minimal Core & Maximum Standard Library
 Spec is architected with a strict philosophy: **keep the compiler minimal, and build the language in the standard library**.
-- **Ultra-Lean Compiler**: The entire grammar is the nine-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`, `[T]`). Structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
+- **Ultra-Lean Compiler**: The entire grammar is the nine-keyword table in the overview (`local`, `contained`, `replace`, `merge`, `held`, `is`, `as`, `of`, `return`), plus the primitive types (`Int`, `Int8`/`Int16`/`Int32`/`Int128`, `ISize`, `Byte`/`UInt8`, `UInt16`/`UInt32`/`UInt64`/`UInt128`, `USize`, `Float`/`Float32`, `Boolean`, `Rune`, `RawPtr`, `Void`, `Str`, `String`, `Function`, `Any`). `[T]` is shorthand syntax for `List of T` (`base:struct:List`), and structural conventions such as `using` and `namespace` are Loader-recognized typed metadata fields, not keywords.
 - **Userland Implementation**: Rich language features live in the standard library (`stdlib/src/`) written in pure Spec — including dynamic collections (`Array`, `Map`, `List`), filesystem operations (`File`), process management (`Process`), the conditional provider (`Conditional` — `if`, `unless`, `try`, `noneOf`, and `match` tables), and concurrency/iteration runners (`Loops`, `Loop`, `Parallel`, `ThreadScope`, `ThreadPool`, `ServiceWorker`).
 - **Plugin-Based OOP Model**: Even Spec's standard object-oriented rules are not hardcoded into the core compiler. The compiler provides `Any`, inheritance mechanics, and `ICompilerPlugin` hooks; the sibling statically linked `specobj` plugin (`plugins/specobj/`) registers and enforces `Object`, `Class`, `Partial`, `Interface`, and `Enum` (interface purity, abstract method enforcement, instantiation rules, and enum desugaring). Projects can add or swap object-model extensions statically via `"plugins"` (and `"includeDefaultPlugins"`) in `specbuild` manifests.
 - **No Magic**: Language abstractions are not compiler special cases; they can be inspected, extended, or replaced using ordinary Spec code.
@@ -315,7 +315,7 @@ replace [[String]] is using: [
   );
   ```
 
-- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO) with zero-allocation immortal empty strings and direct ≤ 23-byte SBO concatenation, flat open-addressing `Map` with cached 64-bit hashes, 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 11 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `IrInlinePass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `InlineHintPass`), and zero-allocation character table lookups.
+- **High-Efficiency LLVM IR Backend & Pure-Spec Runtime**: 24-byte `SpecBuf` small-buffer optimization (SBO) with zero-allocation immortal empty strings and direct ≤ 23-byte SBO concatenation, flat open-addressing `Map` with cached 64-bit hashes, 16-byte packed `SpecHeader`, 10-class 64 KiB aligned slab cartons (`Slab.spec`, `32..4096` bytes) with single-threaded non-atomic fast paths in `Arc` and `Slab`, general raw heap (`Heap.spec`) over `Slab` and OS virtual memory (`mmap`/`mremap`/`VirtualAlloc`, zero glibc `malloc`/`free` in Spec-managed memory), 14 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `ConstFieldPass`, `DevirtPass`, `ClosureSpecPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `IrInlinePass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `AllocaPromoPass`, `InlineHintPass`), and zero-allocation character table lookups.
 - **One Uniform Memory Path — Pure-Spec ARC with Claim Pools, Compiler Included**: Memory is automatic reference counting (`base:sysinternal:Arc`) over thread-local claim pools (`base:sysinternal:Pool`) drained at scope exit. `Arc`, `Slab`, `Heap`, `Pool`, `Arena`, and `Intern` are all written in pure Spec over `base:sysinternal:Mem`'s OS virtual memory floor and compiled inside the same `IrModule` as user code. There is no garbage collector and no separate compiler arena: the compiler runs on the exact same ARC machinery it generates for user programs.
 
 - **Scope-Merged Imports (`as ClassName()`)**: Instance imports materialize an owned singleton instance scoped to the declaring class, merging its methods directly into bare scope with zero global namespace pollution:
@@ -410,7 +410,7 @@ Install syntax highlighting definitions for the KDE Kate editor:
 Spec is **100% self-hosted**. Bootstrapping requires only `clang` and standard system threads (see [GETTING_STARTED.md](GETTING_STARTED.md) for platform prerequisites and third-party media libraries):
 
 ```bash
-# Bootstrap the compiler and install the full toolchain (specbuild, specinit, specunit, speclint, specdbg)
+# Bootstrap the compiler and install the full toolchain (specbuild, specinit, specunit, speclint, specdbg, spechook)
 ./bootstrap.sh install
 
 # Or bootstrap the compiler alone for in-repo work:
@@ -430,7 +430,7 @@ speclint .
 
 Spec is a statically typed, class-based language that compiles directly to native
 code via LLVM IR and is fully self-hosted: the compiler is written in Spec and
-rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll`) and scalar OS PAL
+rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL
 (`bootstrap/spec_runtime.c`) seeds. Where it sits relative to the systems languages it draws on:
 
 | Dimension | **Spec** | **C** | **Java** | **Rust** |
@@ -447,7 +447,7 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll`) and scalar OS P
 | **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
 | **Conditionals** | `if { ... } then { ... } else if { ... } then { ... } else { ... }`, `unless`, `try { ... } guard { ... }`, `match val when [ ... ]`, and `match [ ... ]` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
 | **Concurrency** | Language-level thread-safe types (`<<T>>` deep read-only with structural purity checks, `>>T<<` FIFO queues, `\|Scalar\|` lock-free atomics) + isolated anonymous classes (`TaskWorker`, `ServiceWorker`, `ItemMapper`, `ItemVisitor`); structured lifetimes via `ThreadScope:open` + `Task` + `ThreadPool` (`forEach`, `map`, `mapFn`, `mapIndices`) + `ThreadPriority`; compile-time scope-escape and mutable-capture rejection; async `File`/`Time`/`Http` | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
-| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `runtime/*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, and `spectoolkit`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
+| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `compiler/runtime/pal_*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |
 
 Spec's distinguishing ground: the override discipline (`replace`/`merge`), never-null
@@ -457,5 +457,5 @@ reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its sta
 `base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
 `base:signal`, `base:theo`/`base:cli:cleo` TUI & CLI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
 `base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`) and
-CLI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`) cover end-to-end systems
+CLI/GUI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, `specifide`) cover end-to-end systems
 development with stricter compile-time guarantees than C.

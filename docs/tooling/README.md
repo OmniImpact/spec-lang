@@ -35,7 +35,7 @@ Building Spec requires `clang` with standard POSIX threads:
 
 To also build and install the full toolchain (`specbuild`, `specinit`, `specunit`, `speclint`, `specdbg`, `spechook`) along with `stdlib/src` and `toolchain.json` for standalone projects outside this repository, run `./bootstrap.sh install` (see [GETTING_STARTED.md](../../GETTING_STARTED.md)).
 
-This compiles the canonical converged LLVM IR seed at `bootstrap/spec.ll` and scalar C OS PAL at `bootstrap/spec_runtime.c` into the `bin/spec` executable.
+This compiles the canonical compressed LLVM IR seed at `bootstrap/spec.ll.gz` (decompressed to `bootstrap/spec.ll`) and the C OS PAL at `bootstrap/spec_runtime.c` into the `bin/spec` executable.
 
 The bootstrap verifies the self-hosting fixed point on every run: the freshly
 built compiler recompiles its own sources and the emitted LLVM IR and C PAL must match the
@@ -115,7 +115,7 @@ All resolved classes are merged into an AST with per-file source provenance befo
 2. **Multi-File Loader (`compiler/src/base/compiler/loader/Loader.spec`)**: Recursively discovers and parses dependent modules specified in `using` blocks, preloading the root lattice and pure-Spec runtime floor (`Arc`, `Pool`, `Arena`, `Intern`, `CliArgs`).
 3. **Syntactic Parsing (`compiler/src/base/compiler/parser/`)**: Constructs the abstract syntax tree (`compiler/src/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
 4. **Static Type Checking (`compiler/src/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
-5. **Typed SSA IR & Structural Optimization (`compiler/src/base/compiler/ir/`, `compiler/src/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 8 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `DevirtPass`, `ArcPeepholePass`, `PoolElisionPass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `PoolElisionPass` cleanup, `InlineHintPass`).
+5. **Typed SSA IR & Structural Optimization (`compiler/src/base/compiler/ir/`, `compiler/src/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 14 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `ConstFieldPass`, `DevirtPass`, `ClosureSpecPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `IrInlinePass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `AllocaPromoPass`, `InlineHintPass`).
 6. **LLVM IR Emission & Native Clang Compilation (`compiler/src/base/compiler/llvm/`, `compiler/src/base/compiler/pal/`, `compiler/runtime/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, concatenated from `compiler/runtime/pal_*.c` by `RuntimePrelude.spec`) via `clang`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
 
 ---
@@ -132,7 +132,7 @@ and iterating on lint rules never rebuilds or reconverges the compiler.
 Build the linter binary, then lint one file or whole trees:
 
 ```bash
-bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -o bin/speclint
+bin/specbuild utilities/speclint/speclint.json
 
 bin/speclint -i path/to/file.spec
 bin/speclint -t examples -t compiler/tests -t stdlib/tests

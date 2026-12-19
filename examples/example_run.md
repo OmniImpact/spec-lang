@@ -1,6 +1,6 @@
 # Running Spec Examples
 
-All 14 examples ship with a `<name>.json` manifest and can be built directly with `bin/specbuild` (or compiled directly with `bin/spec`).
+All 18 examples ship with a `<name>.json` manifest and can be built directly with `bin/specbuild` (or compiled directly with `bin/spec`).
 
 ## CLI & Networking Examples
 
@@ -9,10 +9,10 @@ All 14 examples ship with a `<name>.json` manifest and can be built directly wit
   bin/specbuild examples/helloworld/helloworld.json
   ./bin/helloworld --name Daniel
   ```
-- **`specdbg/`** — Pure-Spec CLI DAP debugger driving `gdb -i dap` / `lldb-dap` via `base:tooling:debug`.
+- **`cleodbg/`** — Pure-Spec DAP TUI debugger driving `gdb -i dap` / `lldb-dap` via `base:tooling:debug` + `base:cli:cleo`. (The CLI debugger `specdbg` lives under `utilities/specdbg/`.)
   ```bash
-  bin/specbuild examples/specdbg/specdbg.json
-  ./bin/specdbg --help
+  bin/specbuild examples/cleodbg/cleodbg.json
+  ./bin/cleodbg --help
   ```
 - **`cleoweather/`** — HTTPS + pure-Spec TLS 1.3 weather client with `base:cleo` TUI output and MVVM structure.
   ```bash
@@ -41,6 +41,10 @@ All 14 examples ship with a `<name>.json` manifest and can be built directly wit
   ./bin/suitshowcase
   ```
 - **`suitshape3d/`** — Minimal Vulkan 3D spinning cube example using `SuitApp` and `VulkanViewport` (backed by `base:mold`).
+- **`specdraw/`** — Multi-layer SVG vector editor with `CanvasView`, multi-stop gradients, embedded images, and custom cursors (`specdraw.json`).
+- **`specmedia/`** — Codec inspector & image/audio/video player using `base:media` (`stb_image`, `miniaudio`, and sidecar `ffmpeg`) (`specmedia.json`).
+- **`specwidgets/`** — Focused widget demo showcasing `base:scrap`, `base:stitch`, and `base:wardrobe` components (`specwidgets.json`).
+- **`svgrender/`** — Pure-Spec SVG to BMP rasterizer built on `base:fabric:svg` (`svgrender.json`).
 
 ## Terminal UI Examples (`base:theo` / `base:audio`)
 

@@ -136,9 +136,9 @@ the conflict. Abstract declarations never conflict: unimplemented methods and
 valueless fields compose into interface contracts. A shared base reached via
 multiple paths counts once (diamond sharing is not a conflict).
 
-### The Root Classes (`Class` and `Any`)
-`Any` (`Class is Any{}`) is the universal top type for heterogeneous containers (`Map of Any`). Every class without explicit parents implicitly extends `Class` (`Class of Stringable is Class`), which supplies:
-- `toString()` — default rendering via the declaring class name (override with `replace`)
+### The Root Classes (`Any`, `Object`, and `Class`)
+`Any` (`Any is Any{}`) is the universal top type for heterogeneous containers (`Map of Any`). `Object` (`Any of Stringable is Object`) introduces the `Stringable` contract, and every class without explicit parents implicitly extends `Class` (`Object of Loadable is Class`), which supplies:
+- `toString()` — default rendering returning `TypeName@hash` (override with `replace`)
 - `init()` — default constructor with named-argument field assignment
 - `raiseError()` and `SpecErrorHandler` support
 - the `using` and `namespace` declaration slots (inherited via `Stringable -> Loadable`)
@@ -674,9 +674,9 @@ explicit form for fallible parsing. Casting between unrelated classes is a compi
 error; enum types are classes (an upcast to the enum root is an ordinary class cast).
 
 ### String Rendering
-Concatenation and `as String` render every value type: primitives via their
-canonical text, enum variants by name, and class instances through a generated
-`toString()` that returns the class name (a user-defined `toString` method
+Concatenation, `as String`, and direct 0-arg `:toString()` calls on non-`Void` scalar
+primitives render canonical text (enum variants by name). Class instances inherit
+`Class:toString()`, which returns `TypeName@hash` (a user-defined `toString` method
 overrides it and requires `replace`).
 
 ### Bitwise Operators

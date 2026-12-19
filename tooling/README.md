@@ -1,6 +1,6 @@
 # `base:tooling` — Spec Developer Tooling Standard Library
 
-Pure-Spec backing APIs for building, scaffolding, linting, testing, debugging, and analyzing Spec projects. Every CLI utility in `utilities/` (`specbuild`, `specinit`, `speclint`, `specunit`, `speclsp`, `spectoolkit`) and example (`specdbg`) is a thin frontend over these libraries.
+Pure-Spec backing APIs for building, scaffolding, linting, testing, debugging, and analyzing Spec projects. The utilities in `utilities/` (`specbuild`, `specinit`, `speclint`, `specunit`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`) are frontends over these libraries (`spectoolkit` and `specifide` are Suit GUI apps).
 
 ---
 
@@ -11,7 +11,7 @@ Pure-Spec backing APIs for building, scaffolding, linting, testing, debugging, a
 | `base:tooling:build` | Manifest loading, compilation, `SPECBNDL` packing, and clean | `BuildManifest`, `BuildRunner`, `BuildResult` |
 | `base:tooling:init` | Application & library project scaffolding | `ProjectScaffolder`, `ScaffoldResult` |
 | `base:tooling:lint` | AST/source code-standards linter engine | `LintRunner`, `Linter`, `LintReport`, `LintFileResult`, `LintIssue`, `SourceMasker`, `FixApplier` |
-| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (39 rules) | `EncourageInfixNotationRule`, `PreferShorthandInitializerRule`, `TabIndentationRule`, `TemplateStringRule`, etc. |
+| `base:tooling:lint:rules` | Built-in reflection-discovered lint rules (48 rules) | `EncourageInfixNotationRule`, `PreferShorthandInitializerRule`, `TabIndentationRule`, `TemplateStringRule`, etc. |
 | `base:tooling:unit` | Parallel test discovery & batch execution | `SpecUnitBatchRunner`, `SpecUnitBatchListener`, `SpecUnitSuiteWork`, `SpecUnitSuiteOutcome` |
 | `base:tooling:lsp` | In-process diagnostics, hover, go-to-definition, completions & JSON-RPC server | `SpecLanguageService`, `LspProtocol`, `SpecLspServer` |
 | `base:tooling:debug` | Pure-Spec DAP client driving `gdb -i dap` / `lldb-dap` (zero Python) | `DapClient`, `DapTransport`, `SpecValueFormatter`, `DapFrame`, `DapVariable`, `DapStopEvent` |

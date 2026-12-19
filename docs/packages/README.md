@@ -25,10 +25,16 @@ This document details the standard library packages available in the Spec runtim
 | **`base:theo`** | `TheoApp`, `TheoScreen`, `Frame`, `Widget`, `Grid`, `Row`, `Col`, `Panel`, `Button`, `TextInput`, `TextArea`, `CodeTextArea`, `ListView`, `Dropdown`, `Overlay`, `TheoTheme` | Retained + reactive terminal UI framework. |
 | **`base:cli:cleo`** | `Cleo`, `CleoTheme`, `CleoSection`, `CleoSlot`, `CleoSlotKind`, `CleoSurfaceState`, `CleoColor`, `CleoWidth`, `CleoImage`, `BorderStyle`, `ThrobberShape`, `ThrobberEffect`, `TitlePlacement` | Thread-safe themed CLI/terminal UI framework with typed slot handles and reactive `base:signal` bindings. |
 | **`base:fabric`** | `DrawContext`, `Color`, `Theme`, `ThemePreset`, `TextStyle`, fills, gradients, `AnimTrack`, `base:fabric:svg` | 2D vector, text, SVG, animation, and theme rendering engine. |
+| **`base:fiber`** | `FiberTarget`, `FiberBlend`, `FiberBlit`, `FiberFilter`, `RenderQuality` | Low-level pure-Spec ARGB8888 pixel blending, blitting, and filtering primitives backing `base:loom` and `base:fabric`. |
+| **`base:loom`** | `LoomRect`, `LoomLine`, `LoomCurve`, `LoomPolygon`, `LoomShadow` | Low-level pure-Spec 2D geometry rasterizers with Active Edge Table, SIMD spans, and SDF shadows. |
 | **`base:suit`** | `SuitApp`, `SuitWindow`, `SuitCanvas`, `SuitFont`, `InputEvent`, `KeyCode`, `KeyMod`, `FocusNav`, `LayerCompositor`, `Theme`, `base:suit:layout` (`Node`, `Column`, `Row`, `Stack`, `Grid`, `NavStack`, `Padding`, `Spacer`, `Align`, `Scale`) | Retained desktop GUI runtime, windowing/input/DPI PAL, and declarative layout engine. |
 | **`base:scrap`** | `Button`, `Label`, `TextInput`, `TextArea`, `ScrollView`, `MenuBar`, `MenuEntry`, `SelectDropdown`, `TabBar`, `Dialog`, `Panel`, `Slider`, `Switch`, `Checkbox`, `RadioGroup`, `ProgressBar`, `Tooltip`, `VulkanViewport`, etc. | Composable desktop GUI widget library over `base:suit` and `base:fabric`. |
+| **`base:stitch`** | `SuitView`, `StitchBind`, reactive `Button`, `Checkbox`, `TextInput`, `Label`, `ProgressBar`, `TabBar`, `Accordion`, `Dialog`, etc. | Declarative reactive widget wrappers binding `base:signal` emitters to `base:scrap` and `base:suit`. |
 | **`base:wardrobe`** | `CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `base:wardrobe:file:FileDialog`, `base:wardrobe:highlighter` | High-level composite desktop views, file dialog, and syntax highlighters. |
 | **`base:mold`** | `CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder` | 3D mesh, matrix math, and SPIR-V shader builder helpers for Vulkan viewports. |
+| **`base:text`** | `TextEdit`, `PatchHunk`, `Patch` | 1-based line/0-based col text edits and unified diff generation, parsing, and application. |
+| **`base:lint`** | `SpecLintOverrides`, `LintOverride`, `LintRuleId`, `LintTarget` | In-source lint override declarations consumed by `speclint` and `base:tooling:lint`. |
+| **`base:media`** | `MediaRegistry`, `MediaImage`, `MediaImageCache`, `MediaStream` | Opt-in third-party image, audio, and video decoding (`stb_image`, `miniaudio`, `ffmpeg` including `"external": true` sidecar `libs/`). |
 | **`base:audio`** | `Audio` (`open`, `write`, `drain`, `close`, `isOpen`) (`AudioError` lives in `base:sys`) | Cross-platform raw PCM audio playback. |
 | **`base:sys`** | `Loadable`, `AudioError`, `Conditional` (`if`, `unless`, `try`, `noneOf`, `match`), `Loops` (`while`, `loop`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`, `run`), `Output`, `Stderr`, `Input`, `File`, `Dir`, `Path`, `Time`, `DateTime`, `Uri`, `OsDispatch`, `Box`, `Mem`, `Buf`, `CliArgs`, `AudioDevice`, `Ansi`, `Process`, `Parallel`, `SpinLock`, `Defer`, `Lazy`, `FileWatcher`, `Window`, `Font`, `Vulkan`, `SyncQueue`, `base:sys:thread` (`ThreadScope`, `Task`, `TaskWorker`, `ServiceWorker`, `ServiceHandle`, `ThreadControl`, `ThreadPool`, `ItemVisitor`, `ItemMapper`, `QueueHandler`, `ThreadPriority`, `ThreadError`, `RowSlice`), `SourceLocation`, `StackFrame` | Control-flow providers, system I/O, CSPRNG, structured concurrency, timing, paths, OS dispatch, and windowing/font/Vulkan wrappers over `base:sysinternal`. |
 
@@ -130,7 +136,7 @@ replace [[String]] is using: [
   ```
 
 ### Pure Spec Math Primitives
-Implemented in pure Spec (`lib/base/math/Math.spec`):
+Implemented in pure Spec (`stdlib/src/base/math/Math.spec`):
 
 - **`Math:abs(Float is value) -> Float`**: Returns the absolute value of a number.
 - **`Math:min(Float is a, Float is b) -> Float`**: Returns the minimum of two values.
@@ -157,7 +163,7 @@ replace [[String]] is using: [
 ```
 
 ### `base:struct:Array`
-A dynamic, auto-resizing array container (`lib/base/struct/Array.spec`).
+A dynamic, auto-resizing array container (`stdlib/src/base/struct/Array.spec`).
 
 #### Literal Initialization
 ```spec
@@ -380,12 +386,12 @@ replace [[String]] is using: [
 
 The iterator package decouples iteration state and termination logic from loop execution bodies. The loop CONSTRUCTS (the `Loops` provider) live in `base:sys` beside the conditional — see package 5.
 
-### `base:iterator:Loop` (`lib/base/iterator/Loop.spec`)
+### `base:iterator:Loop` (`stdlib/src/base/iterator/Loop.spec`)
 Base class for iterator implementations:
 - **`evaluate() -> Boolean`**: Evaluated before each step. Returns `true` to continue, `false` to end.
 - **`iteration(LoopControl is control) -> Boolean`**: Executes a single step.
 
-### `base:iterator:LoopControl` (`lib/base/iterator/LoopControl.spec`)
+### `base:iterator:LoopControl` (`stdlib/src/base/iterator/LoopControl.spec`)
 Controls loop continuation and completion triggers:
 - **`stop()`**: Halts iteration.
 - **`isStopped() -> Boolean`**: Whether a halt was requested.
@@ -444,7 +450,7 @@ Class is InputExample{
 ```
 
 ### File Operations
-Available via `base:sys:File` (`lib/base/sys/File.spec`):
+Available via `base:sys:File` (`stdlib/src/base/sys/File.spec`):
 
 - **`File:fileRead(path: String, default: String) -> String`**:
   Reads the full contents of the file at `path`. If reading fails or the file does not exist, returns `default`.
@@ -473,7 +479,7 @@ Available via `base:sys:File` (`lib/base/sys/File.spec`):
 
 Detection order: `ioctl(TIOCGWINSZ)`, then the `COLUMNS`/`LINES` environment variables, then built-in defaults (78/24). The zero-when-piped contract lets programs fall back to explicit defaults under redirection and in CI.
 
-### `base:sys:Process` (`lib/base/sys/Process.spec`)
+### `base:sys:Process` (`stdlib/src/base/sys/Process.spec`)
 Provides external process execution and operating system invocation:
 
 - **`Process:execute(command: String, args: Array of String) -> Int`**:

@@ -217,14 +217,14 @@ check, and emit the NEXT generation's sources. Consequences:
   (single-signature, so suites can `replace` it — the overloaded init
   itself cannot be), then calls `runTests()`. Suites pin
   entry-selection semantics by replacing `onEntry`
-  (`spec/tests/lang/TestEntryPreference.spec`); the two-hop inherited-entry chain
-  is `spec/tests/lang/TestEntryInheritedInit.spec`. The runner FAILS any
+  (`compiler/tests/lang/TestEntryPreference.spec`); the two-hop inherited-entry chain
+  is `compiler/tests/lang/TestEntryInheritedInit.spec`. The runner FAILS any
   suite whose binary exits 0 without a `SpecUnit` report table —
   entry-init machinery failing to start the runner is loud, never silent
   empty-green. Entry-emission properties for non-suite entries (a root
   class with no init anywhere, a zero-arg init called at true arity,
   the non-constructible-overload fallback) are verified via
-  `Assert:runSucceeds` in `spec/tests/lang/TestEntrySelection.spec`.
+  `Assert:runSucceeds` in `compiler/tests/lang/TestEntrySelection.spec`.
 - **Report vocabulary**: a test GROUP is a class, a TEST is one method
   execution — the suite summary reports both (`N test groups, M tests
   passed, F failed`).
@@ -232,7 +232,7 @@ check, and emit the NEXT generation's sources. Consequences:
   typical suite compile peaks ~7 MB; the self-compile (the heaviest
   regular path) ~70 MB, ~71 MB under `--debug`. `/usr/bin/time -v`
   readings of a compile-to-binary are dominated by the GCC CHILD
-  (~90 MB on suite-sized C, ~330 MB on the 62k-line seed at -O2) — not
+  (~90 MB on suite-sized C, dominated by clang compiling the ~1.4M-line seed at -O2) — not
   the compiler's own usage; use the driver report's `memory X MB peak`
   line for the compiler process itself.
 - **Sanitized gate**: build an ASan+UBSan compiler from the seeds, then
@@ -246,10 +246,12 @@ check, and emit the NEXT generation's sources. Consequences:
   clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-recover=undefined \
       -fno-omit-frame-pointer bootstrap/spec.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
   ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
-      -i utilities/specunit/src/SpecUnit.spec -o bin/specunit-asan
+      -i utilities/specunit/src/SpecUnit.spec \
+      -s utilities/specunit/src -s tooling/src -s compiler/src -s plugins/specobj/src -s stdlib/src \
+      -o bin/specunit-asan
   ASAN_OPTIONS=detect_leaks=0 \
   UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
-      bin/specunit-asan -s bin/spec-asan -t spec/tests -t utilities -j 2
+      bin/specunit-asan -s bin/spec-asan -t compiler/tests -t stdlib/tests -t utilities -j 2
   ```
 
   Leak detection is OFF by default: strings are refcounted and
@@ -271,7 +273,7 @@ check, and emit the NEXT generation's sources. Consequences:
 - **Building and invoking:**
 
   ```
-  bin/spec --quiet -i utilities/speclint/src/SpecLint.spec -s utilities/speclint/src -s tooling/src -s compiler/src -s stdlib/src -o bin/speclint
+  bin/specbuild utilities/speclint/speclint.json
   bin/speclint path/to/file.spec           # one file
   bin/speclint .                           # entire repository (recursive)
   ```
@@ -384,8 +386,8 @@ check, and emit the NEXT generation's sources. Consequences:
      lowered directly by the LLVM IR builder and `CallLowerer` plugins.
   3. **Scalar / byte-slice OS PAL declarations (`Console`, `Dir`, `File`, `Process`, `Socket`, `Audio`, `Time`)**:
      body-less declarations bound structurally by `SysinternalCallLowerer` to
-     `spec_<method>` in the C OS PAL (`spec/runtime/pal_*.c`, concatenated by
-     `spec/base/compiler/pal/RuntimePrelude.spec`).
+     `spec_<method>` in the C OS PAL (`compiler/runtime/pal_*.c`, concatenated by
+     `compiler/src/base/compiler/pal/RuntimePrelude.spec`).
 - The C PAL accepts and returns only scalar `Int`/`Float`/`Boolean` handles and
   raw byte pointers — it never allocates or inspects Spec objects (`SpecHeader`,
   `String`, `Array`, `Map`, `SpecClosure`). All `String`/`Array` construction and
@@ -555,7 +557,7 @@ legible, and fast:
   `Intern`, `Mem`, `Buf`, `CliArgs`, `OsDispatch`, `Math`, and the
   containers (`String`, `Array`, `Map`, `List`) are all implemented in pure
   Spec over `base:sysinternal:Mem`, with OS-specific C PAL files in
-  `spec/runtime/` concatenated by `spec/base/compiler/pal/RuntimePrelude.spec`.
+  `compiler/runtime/` concatenated by `compiler/src/base/compiler/pal/RuntimePrelude.spec`.
 - **docs/ refresh:** the language guide's runtime-dispatch sections
   should stay in step with the wrapper bodies. Content work, do from
   the code and tests.
