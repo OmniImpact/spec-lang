@@ -191,6 +191,14 @@ Class is TypeChecker{
 
 	## The shared floor-class classification (emission + call contracts).
 	ClassBindings is bindings: ();
+	local TypeAssignability is hAssign;
+	local AccessAndVisibilityChecker is hAccess;
+	local InheritanceChecker is hInherit;
+	local OverloadResolver is hOverload;
+	local ExprTypeInferrer is hExpr;
+	local ThreadingChecker is hThread;
+	local StmtAndFlowChecker is hStmt;
+	local MatchChecker is hMatch;
 
 
 	replace Function is init(){
@@ -215,6 +223,14 @@ Class is TypeChecker{
 		nestedScopeFor: '';
 		currentLine: 0;
 		currentSourceFile: '';
+		hAssign: TypeAssignability(tc: :);
+		hAccess: AccessAndVisibilityChecker(tc: :);
+		hInherit: InheritanceChecker(tc: :);
+		hOverload: OverloadResolver(tc: :);
+		hExpr: ExprTypeInferrer(tc: :);
+		hThread: ThreadingChecker(tc: :);
+		hStmt: StmtAndFlowChecker(tc: :);
+		hMatch: MatchChecker(tc: :);
 	}
 
 	## Records a type error with provenance.
@@ -1344,6 +1360,7 @@ Class is TypeChecker{
 			gKeys:each(action: local Function(String is gk){
 				groundedGenericMethods:set(key: gk, value: true);
 			});
+			doneTc:cleanup();
 		}
 
 		times nCls { (Int is mi)
@@ -1380,21 +1397,31 @@ Class is TypeChecker{
 		genericMethodLines: Map();
 		genericMethodFiles: Map();
 		currentMethodTypeParams: Map();
+		classByQual: Map();
+		nsToClasses: Map();
+		classByBare: Map();
+		classByFloor: Map();
+		classByNested: Map();
+		classesByFile: Map();
+		accessGrantCache: Map();
+		returnCallerCache: Map();
+		semTypeCache: Map();
+		workerClassErrors: Map();
 		errors: [];
 	}
 
 	# --- Delegators to extracted checker subsystems ---
 
 	Function is rebuildClassIndex(){
-		TypeAssignability(tc: :):rebuildClassIndex();
+		hAssign:rebuildClassIndex();
 	}
 
 	Function of ClassInfo is findClass(String is name){
-		return TypeAssignability(tc: :):findClass(name: name);
+		return hAssign:findClass(name: name);
 	}
 
 	Function of String is classLookupKey(ClassInfo is cls){
-		return TypeAssignability(tc: :):classLookupKey(cls: cls);
+		return hAssign:classLookupKey(cls: cls);
 	}
 
 	## Scope-aware check for whether [name] resolves to a simple (non-class-model) enum.
@@ -1426,63 +1453,63 @@ Class is TypeChecker{
 	}
 
 	Function of String is directImportQualifiedFor(ClassInfo is cls, String is bareName){
-		return TypeAssignability(tc: :):directImportQualifiedFor(cls: cls, bareName: bareName);
+		return hAssign:directImportQualifiedFor(cls: cls, bareName: bareName);
 	}
 
 	Function of ClassInfo is findBaseClass(ClassInfo is childCls, String is baseName){
-		return TypeAssignability(tc: :):findBaseClass(childCls: childCls, baseName: baseName);
+		return hAssign:findBaseClass(childCls: childCls, baseName: baseName);
 	}
 
 	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map:init()){
-		return TypeAssignability(tc: :):isSubclassOf(subName: subName, baseName: baseName, visited: visited);
+		return hAssign:isSubclassOf(subName: subName, baseName: baseName, visited: visited);
 	}
 
 	Function of Boolean is isImplicitRootClass(String is name){
-		return TypeAssignability(tc: :):isImplicitRootClass(name: name);
+		return hAssign:isImplicitRootClass(name: name);
 	}
 
 	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
-		TypeAssignability(tc: :):collectUserAncestors(className: className, visited: visited, acc: acc);
+		hAssign:collectUserAncestors(className: className, visited: visited, acc: acc);
 	}
 
 	Function of SemType is unifyArrayElementTypes([SemType] is elemTypes){
-		return TypeAssignability(tc: :):unifyArrayElementTypes(elemTypes: elemTypes);
+		return hAssign:unifyArrayElementTypes(elemTypes: elemTypes);
 	}
 
 	Function of Boolean is isAssignableSem(SemType is targetSem, SemType is sourceSem){
-		return TypeAssignability(tc: :):isAssignableSem(targetSem: targetSem, sourceSem: sourceSem);
+		return hAssign:isAssignableSem(targetSem: targetSem, sourceSem: sourceSem);
 	}
 
 	Function of String is memberLookupRoot(String is className){
-		return TypeAssignability(tc: :):memberLookupRoot(className: className);
+		return hAssign:memberLookupRoot(className: className);
 	}
 
 	Function of Member is lookupAnyMember(String is className, String is methodName){
-		return TypeAssignability(tc: :):lookupAnyMember(className: className, methodName: methodName);
+		return hAssign:lookupAnyMember(className: className, methodName: methodName);
 	}
 
 	Function of Member is lookupEnumVariant(String is enumName, String is variantName){
-		return TypeAssignability(tc: :):lookupEnumVariant(enumName: enumName, variantName: variantName);
+		return hAssign:lookupEnumVariant(enumName: enumName, variantName: variantName);
 	}
 
 	Function of SemType is lookupFieldSemType(SemType is recvSem, String is fieldName){
-		return TypeAssignability(tc: :):lookupFieldSemType(recvSem: recvSem, fieldName: fieldName);
+		return hAssign:lookupFieldSemType(recvSem: recvSem, fieldName: fieldName);
 	}
 
 	Function of SemType is lookupMethodReturnSem(SemType is recvSem, String is methodName){
-		return TypeAssignability(tc: :):lookupMethodReturnSem(recvSem: recvSem, methodName: methodName);
+		return hAssign:lookupMethodReturnSem(recvSem: recvSem, methodName: methodName);
 	}
 
 	Function of Boolean is isNonEmptyMatchDefault(Expression is expr){
-		return MatchChecker(tc: :):isNonEmptyMatchDefault(expr: expr);
+		return hMatch:isNonEmptyMatchDefault(expr: expr);
 	}
 
 	Function of SemType is checkMatchArmYield(Expression is val, SemType is expected){
-		return MatchChecker(tc: :):checkMatchArmYield(val: val, expected: expected);
+		return hMatch:checkMatchArmYield(val: val, expected: expected);
 	}
 
 	Function of SemType is checkUnionMatchArms(SemType is subjSem, Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
-		return MatchChecker(tc: :):checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
+		return hMatch:checkUnionMatchArms(subjSem: subjSem, arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 	}
 
 	Function of SemType is checkMatchArms(
@@ -1493,7 +1520,7 @@ Class is TypeChecker{
 		Boolean is hasDefault,
 		Boolean is hasExplicitDefault: false
 	){
-		return MatchChecker(tc: :):checkMatchArms(
+		return hMatch:checkMatchArms(
 			subj: subj,
 			arms: arms,
 			expected: expected,
@@ -1504,15 +1531,15 @@ Class is TypeChecker{
 	}
 
 	Function of SemType is checkPredicateArms(Expression is arms, SemType is expected, Expression is defaultArm, Boolean is hasDefault){
-		return MatchChecker(tc: :):checkPredicateArms(arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
+		return hMatch:checkPredicateArms(arms: arms, expected: expected, defaultArm: defaultArm, hasDefault: hasDefault);
 	}
 
 	Function is checkCallArguments(Expression is callExpr){
-		OverloadResolver(tc: :):checkCallArguments(callExpr: callExpr);
+		hOverload:checkCallArguments(callExpr: callExpr);
 	}
 
 	Function is checkVariadicInitRequiredFields(ClassInfo is recvCls, CallData is cd){
-		OverloadResolver(tc: :):checkVariadicInitRequiredFields(recvCls: recvCls, cd: cd);
+		hOverload:checkVariadicInitRequiredFields(recvCls: recvCls, cd: cd);
 	}
 
 	Function is validateArgsAgainstSignature(
@@ -1523,7 +1550,7 @@ Class is TypeChecker{
 		[SemType] is recvTypeArgs: [],
 		[String] is methodTypeParams: []
 	){
-		OverloadResolver(tc: :):validateArgsAgainstSignature(
+		hOverload:validateArgsAgainstSignature(
 			callExpr: callExpr,
 			params: params,
 			recvCls: recvCls,
@@ -1534,7 +1561,7 @@ Class is TypeChecker{
 	}
 
 	Function of Member is selectOverload(String is className, String is methodName, Expression is expr){
-		return OverloadResolver(tc: :):selectOverload(className: className, methodName: methodName, expr: expr);
+		return hOverload:selectOverload(className: className, methodName: methodName, expr: expr);
 	}
 
 	Function is collectOverloadGroup(
@@ -1544,27 +1571,27 @@ Class is TypeChecker{
 		[Member] is acc,
 		Array of String is ownerAcc
 	){
-		OverloadResolver(tc: :):collectOverloadGroup(className: className, methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
+		hOverload:collectOverloadGroup(className: className, methodName: methodName, visited: visited, acc: acc, ownerAcc: ownerAcc);
 	}
 
 	Function of Boolean is scopeSlotOk(Member is m, Int is explicitCount){
-		return OverloadResolver(tc: :):scopeSlotOk(m: m, explicitCount: explicitCount);
+		return hOverload:scopeSlotOk(m: m, explicitCount: explicitCount);
 	}
 
 	Function of Boolean is isUnboundTypeIdent(String is tp, ClassInfo is cls){
-		return OverloadResolver(tc: :):isUnboundTypeIdent(tp: tp, cls: cls);
+		return hOverload:isUnboundTypeIdent(tp: tp, cls: cls);
 	}
 
 	Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
-		OverloadResolver(tc: :):collectUnboundTypeIdents(t: t, cls: cls, out: out);
+		hOverload:collectUnboundTypeIdents(t: t, cls: cls, out: out);
 	}
 
 	Function of [String] is detectMethodTypeParamsForMember(Member is m, ClassInfo is cls){
-		return OverloadResolver(tc: :):detectMethodTypeParamsForMember(m: m, cls: cls);
+		return hOverload:detectMethodTypeParamsForMember(m: m, cls: cls);
 	}
 
 	Function of String is detectMethodTypeParamForMember(Member is m, ClassInfo is cls){
-		return OverloadResolver(tc: :):detectMethodTypeParamForMember(m: m, cls: cls);
+		return hOverload:detectMethodTypeParamForMember(m: m, cls: cls);
 	}
 
 	Function of Boolean is isMethodTypeParam(
@@ -1572,187 +1599,187 @@ Class is TypeChecker{
 		Member is m: (kind: MemberKind:METHOD),
 		ClassInfo is cls: (name: '', baseClass: '', members: [])
 	){
-		return OverloadResolver(tc: :):isMethodTypeParam(tp: tp, m: m, cls: cls);
+		return hOverload:isMethodTypeParam(tp: tp, m: m, cls: cls);
 	}
 
 	Function of Boolean is exactTypeMatch(Member is m, Expression is expr){
-		return OverloadResolver(tc: :):exactTypeMatch(m: m, expr: expr);
+		return hOverload:exactTypeMatch(m: m, expr: expr);
 	}
 
 	Function of Int is indexOfMember([Member] is group, Member is m){
-		return OverloadResolver(tc: :):indexOfMember(group: group, m: m);
+		return hOverload:indexOfMember(group: group, m: m);
 	}
 
 	Function of SemType is selectedReturnSem(SemType is recvSem, Member is selected, Expression is expr: Expression:Unknown){
-		return OverloadResolver(tc: :):selectedReturnSem(recvSem: recvSem, selected: selected, expr: expr);
+		return hOverload:selectedReturnSem(recvSem: recvSem, selected: selected, expr: expr);
 	}
 
 	Function of Member is lookupOverloadedMember(String is className, String is methodName, Int is idx){
-		return OverloadResolver(tc: :):lookupOverloadedMember(className: className, methodName: methodName, idx: idx);
+		return hOverload:lookupOverloadedMember(className: className, methodName: methodName, idx: idx);
 	}
 
 	Function of Boolean is isAsImportedInherited(String is className){
-		return AccessAndVisibilityChecker(tc: :):isAsImportedInherited(className: className);
+		return hAccess:isAsImportedInherited(className: className);
 	}
 
 	Function of Boolean is shadowsAsFunction(String is name, Boolean is isBareCall: true){
-		return AccessAndVisibilityChecker(tc: :):shadowsAsFunction(name: name, isBareCall: isBareCall);
+		return hAccess:shadowsAsFunction(name: name, isBareCall: isBareCall);
 	}
 
 	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):importsAsAnywhere(clsName: clsName, targetName: targetName, visited: visited);
+		return hAccess:importsAsAnywhere(clsName: clsName, targetName: targetName, visited: visited);
 	}
 
 	Function of Array of String is bareScopeProviders(String is methodName){
-		return AccessAndVisibilityChecker(tc: :):bareScopeProviders(methodName: methodName);
+		return hAccess:bareScopeProviders(methodName: methodName);
 	}
 
 	Function is collectBareProviders(String is clsName, String is methodName, Map of String is visited: Map:init(), Array of String is acc){
-		AccessAndVisibilityChecker(tc: :):collectBareProviders(clsName: clsName, methodName: methodName, visited: visited, acc: acc);
+		hAccess:collectBareProviders(clsName: clsName, methodName: methodName, visited: visited, acc: acc);
 	}
 
 	Function of Array of String is nestedScopeResolve(String is className, String is typeName){
-		return AccessAndVisibilityChecker(tc: :):nestedScopeResolve(className: className, typeName: typeName);
+		return hAccess:nestedScopeResolve(className: className, typeName: typeName);
 	}
 
 	Function is collectNestedScopeEntries(String is clsName, Map of String is visited: Map:init()){
-		AccessAndVisibilityChecker(tc: :):collectNestedScopeEntries(clsName: clsName, visited: visited);
+		hAccess:collectNestedScopeEntries(clsName: clsName, visited: visited);
 	}
 
 	Function is appendNestedScopeEntry(String is bare, String is q){
-		AccessAndVisibilityChecker(tc: :):appendNestedScopeEntry(bare: bare, q: q);
+		hAccess:appendNestedScopeEntry(bare: bare, q: q);
 	}
 
 	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):ancestorDeclares(className: className, methodName: methodName, visited: visited);
+		return hAccess:ancestorDeclares(className: className, methodName: methodName, visited: visited);
 	}
 
 	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):declaresOrInherits(className: className, methodName: methodName, visited: visited);
+		return hAccess:declaresOrInherits(className: className, methodName: methodName, visited: visited);
 	}
 
 	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):ancestorOverloaded(className: className, methodName: methodName, visited: visited);
+		return hAccess:ancestorOverloaded(className: className, methodName: methodName, visited: visited);
 	}
 
 	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):nearestGroupOverloaded(className: className, methodName: methodName, visited: visited);
+		return hAccess:nearestGroupOverloaded(className: className, methodName: methodName, visited: visited);
 	}
 
 	Function is checkOverloadLegality(){
-		AccessAndVisibilityChecker(tc: :):checkOverloadLegality();
+		hAccess:checkOverloadLegality();
 	}
 
 	Function of Boolean is checkerSameSignature(Member is a, Member is b){
-		return AccessAndVisibilityChecker(tc: :):checkerSameSignature(a: a, b: b);
+		return hAccess:checkerSameSignature(a: a, b: b);
 	}
 
 	Function of Boolean is classHasAccess(String is className, String is targetName){
-		return AccessAndVisibilityChecker(tc: :):classHasAccess(className: className, targetName: targetName);
+		return hAccess:classHasAccess(className: className, targetName: targetName);
 	}
 
 	Function of Boolean is namespaceHasPrefix(Array of String is fullSegs, Array of String is prefixSegs){
-		return AccessAndVisibilityChecker(tc: :):namespaceHasPrefix(fullSegs: fullSegs, prefixSegs: prefixSegs);
+		return hAccess:namespaceHasPrefix(fullSegs: fullSegs, prefixSegs: prefixSegs);
 	}
 
 	Function of Boolean is namespaceEquals(Array of String is segs, Array of String is want){
-		return AccessAndVisibilityChecker(tc: :):namespaceEquals(segs: segs, want: want);
+		return hAccess:namespaceEquals(segs: segs, want: want);
 	}
 
 	Function of Boolean is fileGrants(String is sourceFile, String is targetName, Array of String is targetNsSegs){
-		return AccessAndVisibilityChecker(tc: :):fileGrants(sourceFile: sourceFile, targetName: targetName, targetNsSegs: targetNsSegs);
+		return hAccess:fileGrants(sourceFile: sourceFile, targetName: targetName, targetNsSegs: targetNsSegs);
 	}
 
 	Function of Boolean is accessInClass(String is className, String is targetName, Map of String is visited: Map:init()){
-		return AccessAndVisibilityChecker(tc: :):accessInClass(className: className, targetName: targetName, visited: visited);
+		return hAccess:accessInClass(className: className, targetName: targetName, visited: visited);
 	}
 
 	Function is validateTypeAccess(Type is t, Int is line){
-		AccessAndVisibilityChecker(tc: :):validateTypeAccess(t: t, line: line);
+		hAccess:validateTypeAccess(t: t, line: line);
 	}
 
 	Function is bindContainerCallbackParams(SemType is targetSem, String is method, Expression is expr){
-		ExprTypeInferrer(tc: :):bindContainerCallbackParams(targetSem: targetSem, method: method, expr: expr);
+		hExpr:bindContainerCallbackParams(targetSem: targetSem, method: method, expr: expr);
 	}
 
 	Function of Boolean is isBindingDeclaration(ClassInfo is cls){
-		return ExprTypeInferrer(tc: :):isBindingDeclaration(cls: cls);
+		return hExpr:isBindingDeclaration(cls: cls);
 	}
 
 	Function of SemType is inferIdentExpr(String is name){
-		return ExprTypeInferrer(tc: :):inferIdentExpr(name: name);
+		return hExpr:inferIdentExpr(name: name);
 	}
 
 	Function of SemType is inferPathExpr([String] is segs){
-		return ExprTypeInferrer(tc: :):inferPathExpr(segs: segs);
+		return hExpr:inferPathExpr(segs: segs);
 	}
 
 	Function of Boolean is isIfCallExpr(Expression is e){
-		return ExprTypeInferrer(tc: :):isIfCallExpr(e: e);
+		return hExpr:isIfCallExpr(e: e);
 	}
 
 	Function of SemType is inferBinaryExpr(String is op, Expression is left, Expression is right, SemType is expected){
-		return ExprTypeInferrer(tc: :):inferBinaryExpr(op: op, left: left, right: right, expected: expected);
+		return hExpr:inferBinaryExpr(op: op, left: left, right: right, expected: expected);
 	}
 
 	Function of SemType is inferCastExpr(Expression is inner, String is target, [Expression] is args){
-		return ExprTypeInferrer(tc: :):inferCastExpr(inner: inner, target: target, args: args);
+		return hExpr:inferCastExpr(inner: inner, target: target, args: args);
 	}
 
 	Function of SemType is inferUnaryExpr(String is op, Expression is operand){
-		return ExprTypeInferrer(tc: :):inferUnaryExpr(op: op, operand: operand);
+		return hExpr:inferUnaryExpr(op: op, operand: operand);
 	}
 
 	Function of SemType is inferArrayLitExpr([Expression] is items, SemType is expSem){
-		return ExprTypeInferrer(tc: :):inferArrayLitExpr(items: items, expSem: expSem);
+		return hExpr:inferArrayLitExpr(items: items, expSem: expSem);
 	}
 
 	Function of SemType is inferMapLitExpr([Expression] is keys, [Expression] is values, SemType is expSem){
-		return ExprTypeInferrer(tc: :):inferMapLitExpr(keys: keys, values: values, expSem: expSem);
+		return hExpr:inferMapLitExpr(keys: keys, values: values, expSem: expSem);
 	}
 
 	Function of SemType is inferFieldAccessExpr(Expression is target, String is fName){
-		return ExprTypeInferrer(tc: :):inferFieldAccessExpr(target: target, fName: fName);
+		return hExpr:inferFieldAccessExpr(target: target, fName: fName);
 	}
 
 	Function of SemType is inferIndexExpr(Expression is target, Expression is index){
-		return ExprTypeInferrer(tc: :):inferIndexExpr(target: target, index: index);
+		return hExpr:inferIndexExpr(target: target, index: index);
 	}
 
 	Function of SemType is inferAnonFnExpr(Expression is expr, Type is returnType, [Parameter] is params, [Statement] is body, SemType is expSem){
-		return ExprTypeInferrer(tc: :):inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expSem: expSem);
+		return hExpr:inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expSem: expSem);
 	}
 
 	Function of SemType is inferExpressionType(Expression is expr, SemType is expected: SemTypes:EMPTY){
-		return ExprTypeInferrer(tc: :):inferExpressionType(expr: expr, expected: expected);
+		return hExpr:inferExpressionType(expr: expr, expected: expected);
 	}
 
 	Function is checkThreadScopeOpenArgs(CallData is call){
-		ThreadingChecker(tc: :):checkThreadScopeOpenArgs(call: call);
+		hThread:checkThreadScopeOpenArgs(call: call);
 	}
 
 	Function of Boolean is classHasInstanceFields(String is clsName, Map of Boolean is visited){
-		return ThreadingChecker(tc: :):classHasInstanceFields(clsName: clsName, visited: visited);
+		return hThread:classHasInstanceFields(clsName: clsName, visited: visited);
 	}
 
 	Function of Boolean is isThreadSafeCaptureSem(SemType is st){
-		return ThreadingChecker(tc: :):isThreadSafeCaptureSem(st: st);
+		return hThread:isThreadSafeCaptureSem(st: st);
 	}
 
 	Function is reportUnsafeSelfCapture(Map of Boolean is reported){
-		ThreadingChecker(tc: :):reportUnsafeSelfCapture(reported: reported);
+		hThread:reportUnsafeSelfCapture(reported: reported);
 	}
 
 	Function is reportUnsafeLocalCapture(String is varName, Map of Boolean is reported){
-		ThreadingChecker(tc: :):reportUnsafeLocalCapture(varName: varName, reported: reported);
+		hThread:reportUnsafeLocalCapture(varName: varName, reported: reported);
 	}
 
 	Function is scanSpawnExpr(Expression is expr, Map of Boolean is shadowed, Map of Boolean is reported){
-		ThreadingChecker(tc: :):scanSpawnExpr(expr: expr, shadowed: shadowed, reported: reported);
+		hThread:scanSpawnExpr(expr: expr, shadowed: shadowed, reported: reported);
 	}
 
 	Function is scanSpawnStmts([Statement] is stmts, Map of Boolean is shadowed, Map of Boolean is reported){
-		ThreadingChecker(tc: :):scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
+		hThread:scanSpawnStmts(stmts: stmts, shadowed: shadowed, reported: reported);
 	}
 
 	Function of Map of Int is cloneMovedVarsMap(Map of Int is src){
@@ -1776,19 +1803,19 @@ Class is TypeChecker{
 	}
 
 	Function is checkSpawnTaskCaptures(CallData is call, String is argName, Boolean is allowMove: false){
-		ThreadingChecker(tc: :):checkSpawnTaskCaptures(call: call, argName: argName, allowMove: allowMove);
+		hThread:checkSpawnTaskCaptures(call: call, argName: argName, allowMove: allowMove);
 	}
 
 	Function is checkThreadingCallRules(SemType is targetSem, String is recvName, CallData is call, String is method){
-		ThreadingChecker(tc: :):checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
+		hThread:checkThreadingCallRules(targetSem: targetSem, recvName: recvName, call: call, method: method);
 	}
 
 	Function of SemType is inferParallelCall(CallData is call, String is method){
-		return ThreadingChecker(tc: :):inferParallelCall(call: call, method: method);
+		return hThread:inferParallelCall(call: call, method: method);
 	}
 
 	Function of Boolean is containsThreadScopeSem(SemType is st){
-		return ThreadingChecker(tc: :):containsThreadScopeSem(st: st);
+		return hThread:containsThreadScopeSem(st: st);
 	}
 
 	## True when the current class belongs to `base:sys:thread`.
@@ -1799,7 +1826,7 @@ Class is TypeChecker{
 
 	## Wraps [st] in `<<...>>` unless it is already inherently immutable (primitive, String/Str, simple enum, ReadOnly/Queue/Atomic).
 	Function of SemType is deepReadOnlySem(SemType is st){
-		if { TypeAssignability(tc: :):isInherentlyImmutableSem(st: st) || st:isVoid() } then {
+		if { hAssign:isInherentlyImmutableSem(st: st) || st:isVoid() } then {
 			return st;
 		}
 		return SemTypes:readOnlyOf(inner: st);
@@ -2040,118 +2067,118 @@ Class is TypeChecker{
 	}
 
 	Function of Boolean is isLazyLocalTarget(Expression is expr){
-		return StmtAndFlowChecker(tc: :):isLazyLocalTarget(expr: expr);
+		return hStmt:isLazyLocalTarget(expr: expr);
 	}
 
 	Function of Boolean is isCastable(String is src, String is target){
-		return StmtAndFlowChecker(tc: :):isCastable(src: src, target: target);
+		return hStmt:isCastable(src: src, target: target);
 	}
 
 	Function of String is castableMethod(SemType is srcSem, String is target){
-		return StmtAndFlowChecker(tc: :):castableMethod(srcSem: srcSem, target: target);
+		return hStmt:castableMethod(srcSem: srcSem, target: target);
 	}
 
 	Function is checkStatement(Statement is stmt){
-		StmtAndFlowChecker(tc: :):checkStatement(stmt: stmt);
+		hStmt:checkStatement(stmt: stmt);
 	}
 
 	Function of String is voidUseNote(Expression is expr){
-		return StmtAndFlowChecker(tc: :):voidUseNote(expr: expr);
+		return hStmt:voidUseNote(expr: expr);
 	}
 
 	Function is checkForward([NamedArg] is args, Int is line){
-		StmtAndFlowChecker(tc: :):checkForward(args: args, line: line);
+		hStmt:checkForward(args: args, line: line);
 	}
 
 	Function is checkMethod(Member is method){
-		StmtAndFlowChecker(tc: :):checkMethod(method: method);
+		hStmt:checkMethod(method: method);
 	}
 
 	Function of Boolean is stmtsAlwaysReturn([Statement] is stmts){
-		return StmtAndFlowChecker(tc: :):stmtsAlwaysReturn(stmts: stmts);
+		return hStmt:stmtsAlwaysReturn(stmts: stmts);
 	}
 
 	Function of Boolean is anonAlwaysTerminates(Expression is expr){
-		return StmtAndFlowChecker(tc: :):anonAlwaysTerminates(expr: expr);
+		return hStmt:anonAlwaysTerminates(expr: expr);
 	}
 
 	Function of Boolean is exprAlwaysTerminates(Expression is expr){
-		return StmtAndFlowChecker(tc: :):exprAlwaysTerminates(expr: expr);
+		return hStmt:exprAlwaysTerminates(expr: expr);
 	}
 
 	Function of Member is findFirstSuperMethod(String is className, String is methodName){
-		return InheritanceChecker(tc: :):findFirstSuperMethod(className: className, methodName: methodName);
+		return hInherit:findFirstSuperMethod(className: className, methodName: methodName);
 	}
 
 	Function is collectConcreteDeclarers(String is className, String is methodName, Map of String is seen, Array of String is acc){
-		InheritanceChecker(tc: :):collectConcreteDeclarers(className: className, methodName: methodName, seen: seen, acc: acc);
+		hInherit:collectConcreteDeclarers(className: className, methodName: methodName, seen: seen, acc: acc);
 	}
 
 	Function of Member is findAncestorMember(String is className, String is memberName){
-		return InheritanceChecker(tc: :):findAncestorMember(className: className, memberName: memberName);
+		return hInherit:findAncestorMember(className: className, memberName: memberName);
 	}
 
 	Function of String is findMemberOwnerClass(String is className, String is memberName){
-		return InheritanceChecker(tc: :):findMemberOwnerClass(className: className, memberName: memberName);
+		return hInherit:findMemberOwnerClass(className: className, memberName: memberName);
 	}
 
 	Function of String is findHeldOwnerClass(String is className, String is memberName){
-		return InheritanceChecker(tc: :):findHeldOwnerClass(className: className, memberName: memberName);
+		return hInherit:findHeldOwnerClass(className: className, memberName: memberName);
 	}
 
 	Function of Member is findHeldMember(String is className, String is memberName){
-		return InheritanceChecker(tc: :):findHeldMember(className: className, memberName: memberName);
+		return hInherit:findHeldMember(className: className, memberName: memberName);
 	}
 
 	Function of Member is findHeldMethod(String is className, String is methodName){
-		return InheritanceChecker(tc: :):findHeldMethod(className: className, methodName: methodName);
+		return hInherit:findHeldMethod(className: className, methodName: methodName);
 	}
 
 	Function of String is findHeldMethodOwner(String is className, String is methodName){
-		return InheritanceChecker(tc: :):findHeldMethodOwner(className: className, methodName: methodName);
+		return hInherit:findHeldMethodOwner(className: className, methodName: methodName);
 	}
 
 	Function of SemType is lookupHeldFieldSem(String is className, String is fieldName){
-		return InheritanceChecker(tc: :):lookupHeldFieldSem(className: className, fieldName: fieldName);
+		return hInherit:lookupHeldFieldSem(className: className, fieldName: fieldName);
 	}
 
 	Function is checkMemberVisibility(String is ownerClass, Member is member, String is memberName){
-		InheritanceChecker(tc: :):checkMemberVisibility(ownerClass: ownerClass, member: member, memberName: memberName);
+		hInherit:checkMemberVisibility(ownerClass: ownerClass, member: member, memberName: memberName);
 	}
 
 	Function is checkShadowTargets(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkShadowTargets(classDef: classDef);
+		hInherit:checkShadowTargets(classDef: classDef);
 	}
 
 	Function is checkHeldMembers(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkHeldMembers(classDef: classDef);
+		hInherit:checkHeldMembers(classDef: classDef);
 	}
 
 	Function is checkMethodConflicts(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkMethodConflicts(classDef: classDef);
+		hInherit:checkMethodConflicts(classDef: classDef);
 	}
 
 	Function is checkInheritance(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkInheritance(classDef: classDef);
+		hInherit:checkInheritance(classDef: classDef);
 	}
 
 	Function is checkMetadataFieldTypes(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkMetadataFieldTypes(classDef: classDef);
+		hInherit:checkMetadataFieldTypes(classDef: classDef);
 	}
 
 	Function is applyMerge(ClassInfo is classDef, Member is subM, Member is parentM, String is baseName){
-		InheritanceChecker(tc: :):applyMerge(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
+		hInherit:applyMerge(classDef: classDef, subM: subM, parentM: parentM, baseName: baseName);
 	}
 
 	Function is collectClassFieldTypes(ClassInfo is classDef){
-		InheritanceChecker(tc: :):collectClassFieldTypes(classDef: classDef);
+		hInherit:collectClassFieldTypes(classDef: classDef);
 	}
 
 	Function is checkSpecErrorHandlerGroup(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkSpecErrorHandlerGroup(classDef: classDef);
+		hInherit:checkSpecErrorHandlerGroup(classDef: classDef);
 	}
 
 	Function is checkClass(ClassInfo is classDef){
-		InheritanceChecker(tc: :):checkClass(classDef: classDef);
+		hInherit:checkClass(classDef: classDef);
 	}
 }

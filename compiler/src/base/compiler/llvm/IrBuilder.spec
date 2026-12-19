@@ -145,7 +145,18 @@ Class is IrBuilder{
 	[String] is warnings: [];
 	Map of Boolean is seenWarnings: Map:init();
 
+	local IrClassHelperBuilder is hClassHelper;
+	local IrHeldAndLazyBuilder is hHeldLazy;
+	local IrStmtLowerer is hStmtLowerer;
+	local IrExprLowerer is hExprLowerer;
+	local IrClosureAndCallLowerer is hCallLowerer;
+
 	replace Function is init(){
+		hClassHelper: IrClassHelperBuilder(b: :);
+		hHeldLazy: IrHeldAndLazyBuilder(b: :);
+		hStmtLowerer: IrStmtLowerer(b: :);
+		hExprLowerer: IrExprLowerer(b: :);
+		hCallLowerer: IrClosureAndCallLowerer(b: :);
 	}
 
 	Function is addError(String is msg){
@@ -2193,95 +2204,95 @@ Class is IrBuilder{
 	Function is inheritHeldFromAncestors(
 		ClassInfo is cls, ClassInfo is cur, String is sname, Map of ClassInfo is clsMap, Map of Boolean is hvis
 	){
-		IrClassHelperBuilder(b: :):inheritHeldFromAncestors(cls: cls, cur: cur, sname: sname, clsMap: clsMap, hvis: hvis);
+		hClassHelper:inheritHeldFromAncestors(cls: cls, cur: cur, sname: sname, clsMap: clsMap, hvis: hvis);
 	}
 
 	Function is collectDestroyChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
-		IrClassHelperBuilder(b: :):collectDestroyChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
+		hClassHelper:collectDestroyChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
 	}
 
 	Function is buildDestroyHelper(IrStruct is st, ClassInfo is cls, String is sname, String is destroyFn){
-		IrClassHelperBuilder(b: :):buildDestroyHelper(st: st, cls: cls, sname: sname, destroyFn: destroyFn);
+		hClassHelper:buildDestroyHelper(st: st, cls: cls, sname: sname, destroyFn: destroyFn);
 	}
 
 	Function is collectVisitChain(ClassInfo is cls, Map of ClassInfo is clsMap, Map of Boolean is visited, Array of String is outFns){
-		IrClassHelperBuilder(b: :):collectVisitChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
+		hClassHelper:collectVisitChain(cls: cls, clsMap: clsMap, visited: visited, outFns: outFns);
 	}
 
 	Function is buildVisitHelper(IrStruct is st, ClassInfo is cls, String is sname, String is visitFn){
-		IrClassHelperBuilder(b: :):buildVisitHelper(st: st, cls: cls, sname: sname, visitFn: visitFn);
+		hClassHelper:buildVisitHelper(st: st, cls: cls, sname: sname, visitFn: visitFn);
 	}
 
 	Function is buildSpecErrorHandlerDispatcher(ClassInfo is cls, String is sname){
-		IrClassHelperBuilder(b: :):buildSpecErrorHandlerDispatcher(cls: cls, sname: sname);
+		hClassHelper:buildSpecErrorHandlerDispatcher(cls: cls, sname: sname);
 	}
 
 	Function is buildMainEntry(String is entryClass){
-		IrClassHelperBuilder(b: :):buildMainEntry(entryClass: entryClass);
+		hClassHelper:buildMainEntry(entryClass: entryClass);
 	}
 
 	Function is collectAncestors(ClassInfo is cls, Map of Boolean is seen, Array of String is out){
-		IrClassHelperBuilder(b: :):collectAncestors(cls: cls, seen: seen, out: out);
+		hClassHelper:collectAncestors(cls: cls, seen: seen, out: out);
 	}
 
 	Function is buildRttiHelpers([ClassInfo] is allClasses){
-		IrClassHelperBuilder(b: :):buildRttiHelpers(allClasses: allClasses);
+		hClassHelper:buildRttiHelpers(allClasses: allClasses);
 	}
 
 	Function is emitFieldDefaults(ClassInfo is cls, Map of Boolean is seen){
-		IrClassHelperBuilder(b: :):emitFieldDefaults(cls: cls, seen: seen);
+		hClassHelper:emitFieldDefaults(cls: cls, seen: seen);
 	}
 
 	Function is registerClassMetaAndHeld(IrStruct is st, ClassInfo is cls, String is sname){
-		IrClassHelperBuilder(b: :):registerClassMetaAndHeld(st: st, cls: cls, sname: sname);
+		hClassHelper:registerClassMetaAndHeld(st: st, cls: cls, sname: sname);
 	}
 
 	Function is buildConstructHelper(ClassInfo is cls, String is sname, String is ctorFn){
-		IrClassHelperBuilder(b: :):buildConstructHelper(cls: cls, sname: sname, ctorFn: ctorFn);
+		hClassHelper:buildConstructHelper(cls: cls, sname: sname, ctorFn: ctorFn);
 	}
 
 	Function is buildDefaultInit(ClassInfo is cls, String is sname, String is initFn){
-		IrClassHelperBuilder(b: :):buildDefaultInit(cls: cls, sname: sname, initFn: initFn);
+		hClassHelper:buildDefaultInit(cls: cls, sname: sname, initFn: initFn);
 	}
 
 	Function is buildUnitVariantSingleton(String is varStruct){
-		IrClassHelperBuilder(b: :):buildUnitVariantSingleton(varStruct: varStruct);
+		hClassHelper:buildUnitVariantSingleton(varStruct: varStruct);
 	}
 
 	Function is buildHeldEnsure(String is sname, Member is m){
-		IrHeldAndLazyBuilder(b: :):buildHeldEnsure(sname: sname, m: m);
+		hHeldLazy:buildHeldEnsure(sname: sname, m: m);
 	}
 
 	Function is buildLazyFieldEnsure(ClassInfo is cls, String is sname, Member is m){
-		IrHeldAndLazyBuilder(b: :):buildLazyFieldEnsure(cls: cls, sname: sname, m: m);
+		hHeldLazy:buildLazyFieldEnsure(cls: cls, sname: sname, m: m);
 	}
 
 	Function of String is findParentMethodImpl(String is clsName, String is methodName, String is suffix){
-		return IrHeldAndLazyBuilder(b: :):findParentMethodImpl(clsName: clsName, methodName: methodName, suffix: suffix);
+		return hHeldLazy:findParentMethodImpl(clsName: clsName, methodName: methodName, suffix: suffix);
 	}
 
 	Function of String is findHeldResolver(String is clsName){
-		return IrHeldAndLazyBuilder(b: :):findHeldResolver(clsName: clsName);
+		return hHeldLazy:findHeldResolver(clsName: clsName);
 	}
 
 	Function is buildHeldResolvers(Map of Boolean is seenFns){
-		IrHeldAndLazyBuilder(b: :):buildHeldResolvers(seenFns: seenFns);
+		hHeldLazy:buildHeldResolvers(seenFns: seenFns);
 	}
 
 	Function of Boolean is isLazyCallExpr(Expression is expr){
-		return IrHeldAndLazyBuilder(b: :):isLazyCallExpr(expr: expr);
+		return hHeldLazy:isLazyCallExpr(expr: expr);
 	}
 
 	Function of Expression is getLazyBodyExpr(Expression is expr){
-		return IrHeldAndLazyBuilder(b: :):getLazyBodyExpr(expr: expr);
+		return hHeldLazy:getLazyBodyExpr(expr: expr);
 	}
 
 	Function of String is lowerLazyBodyVal(Expression is blkExpr, IrType is expectedTy){
-		return IrHeldAndLazyBuilder(b: :):lowerLazyBodyVal(blkExpr: blkExpr, expectedTy: expectedTy);
+		return hHeldLazy:lowerLazyBodyVal(blkExpr: blkExpr, expectedTy: expectedTy);
 	}
 
 	Function is emitMarkLazyFieldDone(String is objPtr, String is sname, IrStruct is st, String is fieldName){
-		IrHeldAndLazyBuilder(b: :):emitMarkLazyFieldDone(objPtr: objPtr, sname: sname, st: st, fieldName: fieldName);
+		hHeldLazy:emitMarkLazyFieldDone(objPtr: objPtr, sname: sname, st: st, fieldName: fieldName);
 	}
 
 	Function of Boolean is frameDeferExcluded(){
@@ -2346,11 +2357,11 @@ Class is IrBuilder{
 	}
 
 	Function is buildMethod(ClassInfo is cls, Member is m, String is fnName){
-		IrStmtLowerer(b: :):buildMethod(cls: cls, m: m, fnName: fnName);
+		hStmtLowerer:buildMethod(cls: cls, m: m, fnName: fnName);
 	}
 
 	Function is lowerFnBody([Statement] is stmts, IrType is retTy){
-		IrStmtLowerer(b: :):lowerFnBody(stmts: stmts, retTy: retTy);
+		hStmtLowerer:lowerFnBody(stmts: stmts, retTy: retTy);
 	}
 
 	Function of Member is resolveInlineLoopMember(CallData is call){
@@ -2378,11 +2389,11 @@ Class is IrBuilder{
 	}
 
 	Function is lowerStmts([Statement] is stmts){
-		IrStmtLowerer(b: :):lowerStmts(stmts: stmts);
+		hStmtLowerer:lowerStmts(stmts: stmts);
 	}
 
 	Function is lowerStmt(Statement is stmt){
-		IrStmtLowerer(b: :):lowerStmt(stmt: stmt);
+		hStmtLowerer:lowerStmt(stmt: stmt);
 	}
 
 	## Saves the current expected map key/value hints for scoped restoration.
@@ -2418,55 +2429,55 @@ Class is IrBuilder{
 	}
 
 	Function is setMapHintsFromSem(SemType is st){
-		IrStmtLowerer(b: :):setMapHintsFromSem(st: st);
+		hStmtLowerer:setMapHintsFromSem(st: st);
 	}
 
 	Function of String is emitScalarToString(String is val, IrType is fromTy, String is fromSpec, Boolean is claimPool){
-		return IrStmtLowerer(b: :):emitScalarToString(val: val, fromTy: fromTy, fromSpec: fromSpec, claimPool: claimPool);
+		return hStmtLowerer:emitScalarToString(val: val, fromTy: fromTy, fromSpec: fromSpec, claimPool: claimPool);
 	}
 
 	Function of String is lowerConcatChainNoClaim(Expression is expr){
-		return IrStmtLowerer(b: :):lowerConcatChainNoClaim(expr: expr);
+		return hStmtLowerer:lowerConcatChainNoClaim(expr: expr);
 	}
 
 	Function of Int is resolvePathField([String] is segments){
-		return IrExprLowerer(b: :):resolvePathField(segments: segments);
+		return hExprLowerer:resolvePathField(segments: segments);
 	}
 
 	Function of String is structNameForExpr(Expression is expr){
-		return IrExprLowerer(b: :):structNameForExpr(expr: expr);
+		return hExprLowerer:structNameForExpr(expr: expr);
 	}
 
 	Function of String is emitConstStrVal(String is value){
-		return IrExprLowerer(b: :):emitConstStrVal(value: value);
+		return hExprLowerer:emitConstStrVal(value: value);
 	}
 
 	Function of String is emitObjectToString(String is objVal, String is specType){
-		return IrExprLowerer(b: :):emitObjectToString(objVal: objVal, specType: specType);
+		return hExprLowerer:emitObjectToString(objVal: objVal, specType: specType);
 	}
 
 	Function of String is lowerExpr(Expression is expr){
-		return IrExprLowerer(b: :):lowerExpr(expr: expr);
+		return hExprLowerer:lowerExpr(expr: expr);
 	}
 
 	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body, Boolean is isConcurrentTask: false){
-		return IrClosureAndCallLowerer(b: :):lowerAnonFn(returnType: returnType, params: params, body: body, isConcurrentTask: isConcurrentTask);
+		return hCallLowerer:lowerAnonFn(returnType: returnType, params: params, body: body, isConcurrentTask: isConcurrentTask);
 	}
 
 	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){
-		return IrClosureAndCallLowerer(b: :):lowerMethodRef(expr: expr, recvObj: recvObj, recvStruct: recvStruct);
+		return hCallLowerer:lowerMethodRef(expr: expr, recvObj: recvObj, recvStruct: recvStruct);
 	}
 
 	Function of String is lowerCall(Expression is expr, CallData is call){
-		return IrClosureAndCallLowerer(b: :):lowerCall(expr: expr, call: call);
+		return hCallLowerer:lowerCall(expr: expr, call: call);
 	}
 
 	Function of Boolean is stmtsCallMethod([Statement] is stmts, String is methodName){
-		return IrClosureAndCallLowerer(b: :):stmtsCallMethod(stmts: stmts, methodName: methodName);
+		return hCallLowerer:stmtsCallMethod(stmts: stmts, methodName: methodName);
 	}
 
 	Function is lowerCallArgs(String is fnKey, [NamedArg] is callArgs, [IrType] is argTypes, [String] is argVals){
-		IrClosureAndCallLowerer(b: :):lowerCallArgs(fnKey: fnKey, callArgs: callArgs, argTypes: argTypes, argVals: argVals);
+		hCallLowerer:lowerCallArgs(fnKey: fnKey, callArgs: callArgs, argTypes: argTypes, argVals: argVals);
 	}
 
 }
