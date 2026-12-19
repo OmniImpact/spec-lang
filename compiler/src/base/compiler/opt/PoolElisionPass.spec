@@ -11,6 +11,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
 	];
@@ -128,6 +129,8 @@ Class of SpecOptimizer is PoolElisionPass{
 			elideRange(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, sIdx: 0, eIdx: nFn);
 			return;
 		}
+		Process:mapFreeze(m: fnMap);
+		Process:mapFreeze(m: mayClaimToCaller);
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;

@@ -22,6 +22,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
 	];
@@ -201,6 +202,9 @@ Class of SpecOptimizer is ArcBorrowPass{
 			dupClaimRange(mod: mod, returnsClaimed: returnsClaimed, sIdx: 0, eIdx: nFn);
 			return;
 		}
+		Process:mapFreeze(m: definedFns);
+		Process:mapFreeze(m: alwaysPanic);
+		Process:mapFreeze(m: readOnly);
 
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
@@ -221,6 +225,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 			local [String] is claimed: bTasks:get(index: wi):await();
 			each claimed { (String is fnm) returnsClaimed:set(key: fnm, value: true); }
 		}
+		Process:mapFreeze(m: returnsClaimed);
 
 		local [Task of Int] is dTasks: [];
 		curStart: 0;
