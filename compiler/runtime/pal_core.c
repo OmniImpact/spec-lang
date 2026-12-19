@@ -211,159 +211,6 @@ void spec_drain_async_tasks(void) {
     pthread_mutex_unlock(&spec_task_mutex);
 }
 
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-#include <emmintrin.h>
-#endif
-
-static inline uint32_t _spec_blend_src_over_u32(uint32_t dst, uint32_t srcA, uint32_t srcR, uint32_t srcG, uint32_t srcB) {
-    uint32_t invA = 255u - srcA;
-    uint32_t dstA = (dst >> 24) & 0xFFu;
-    uint32_t dstR = (dst >> 16) & 0xFFu;
-    uint32_t dstG = (dst >> 8) & 0xFFu;
-    uint32_t dstB = dst & 0xFFu;
-    uint32_t outA = srcA + ((dstA * invA + 127u) / 255u);
-    uint32_t outR = (srcR * srcA + dstR * invA + 127u) / 255u;
-    uint32_t outG = (srcG * srcA + dstG * invA + 127u) / 255u;
-    uint32_t outB = (srcB * srcA + dstB * invA + 127u) / 255u;
-    return (outA << 24) | (outR << 16) | (outG << 8) | outB;
-}
-
-void spec_simd_fill_span_i32(int64_t dst_ptr, int64_t count, int64_t argb) {
-    if (dst_ptr == 0 || count <= 0) return;
-    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
-    uint32_t val = (uint32_t)argb;
-    int64_t i = 0;
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-    __m128i v = _mm_set1_epi32((int32_t)val);
-    for (; i + 4 <= count; i += 4) {
-        _mm_storeu_si128((__m128i*)(dst + i), v);
-    }
-#endif
-    for (; i < count; i++) {
-        dst[i] = val;
-    }
-}
-
-void spec_simd_blend_span_const_argb(int64_t dst_ptr, int64_t count, int64_t argb) {
-    if (dst_ptr == 0 || count <= 0) return;
-    uint32_t val = (uint32_t)argb;
-    uint32_t srcA = (val >> 24) & 0xFFu;
-    if (srcA == 0) return;
-    if (srcA >= 255u) {
-        spec_simd_fill_span_i32(dst_ptr, count, argb);
-        return;
-    }
-    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
-    uint32_t srcR = (val >> 16) & 0xFFu;
-    uint32_t srcG = (val >> 8) & 0xFFu;
-    uint32_t srcB = val & 0xFFu;
-    int64_t i = 0;
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-    uint16_t invA = (uint16_t)(255u - srcA);
-    __m128i zero = _mm_setzero_si128();
-    __m128i vInvA = _mm_set1_epi16((short)invA);
-    __m128i vHalf = _mm_set1_epi16(128);
-    __m128i vSrcPremul = _mm_set_epi16(
-        (short)(srcA * 255u), (short)(srcR * srcA), (short)(srcG * srcA), (short)(srcB * srcA),
-        (short)(srcA * 255u), (short)(srcR * srcA), (short)(srcG * srcA), (short)(srcB * srcA)
-    );
-    for (; i + 2 <= count; i += 2) {
-        __m128i d = _mm_loadl_epi64((const __m128i*)(dst + i));
-        __m128i d16 = _mm_unpacklo_epi8(d, zero);
-        __m128i prod = _mm_add_epi16(_mm_mullo_epi16(d16, vInvA), vSrcPremul);
-        prod = _mm_add_epi16(prod, vHalf);
-        __m128i out16 = _mm_srli_epi16(_mm_add_epi16(prod, _mm_srli_epi16(prod, 8)), 8);
-        __m128i out8 = _mm_packus_epi16(out16, zero);
-        _mm_storel_epi64((__m128i*)(dst + i), out8);
-    }
-#endif
-    for (; i < count; i++) {
-        dst[i] = _spec_blend_src_over_u32(dst[i], srcA, srcR, srcG, srcB);
-    }
-}
-
-void spec_simd_blend_span_alpha_cov(int64_t dst_ptr, int64_t cov_ptr, int64_t count, int64_t argb) {
-    if (dst_ptr == 0 || cov_ptr == 0 || count <= 0) return;
-    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
-    const double* cov = (const double*)(uintptr_t)cov_ptr;
-    uint32_t val = (uint32_t)argb;
-    uint32_t baseA = (val >> 24) & 0xFFu;
-    if (baseA == 0) return;
-    uint32_t srcR = (val >> 16) & 0xFFu;
-    uint32_t srcG = (val >> 8) & 0xFFu;
-    uint32_t srcB = val & 0xFFu;
-    for (int64_t i = 0; i < count; i++) {
-        double c = cov[i];
-        if (c <= 0.0) continue;
-        if (c >= 1.0 && baseA >= 255u) {
-            dst[i] = val;
-        } else {
-            if (c > 1.0) c = 1.0;
-            uint32_t a = (uint32_t)((double)baseA * c + 0.5);
-            if (a >= 255u) {
-                dst[i] = val;
-            } else if (a > 0u) {
-                dst[i] = _spec_blend_src_over_u32(dst[i], a, srcR, srcG, srcB);
-            }
-        }
-    }
-}
-
-static inline uint32_t _spec_blend_premul_over_u32(uint32_t dst, uint32_t srcPremul) {
-    uint32_t sa = (srcPremul >> 24) & 0xFFu;
-    if (sa == 0u) return dst;
-    if (sa >= 255u || dst == 0u) return srcPremul;
-    uint32_t invA = 255u - sa;
-    uint32_t outA = sa + (((dst >> 24) & 0xFFu) * invA + 127u) / 255u;
-    uint32_t outR = ((srcPremul >> 16) & 0xFFu) + (((dst >> 16) & 0xFFu) * invA + 127u) / 255u;
-    uint32_t outG = ((srcPremul >> 8) & 0xFFu) + (((dst >> 8) & 0xFFu) * invA + 127u) / 255u;
-    uint32_t outB = (srcPremul & 0xFFu) + ((dst & 0xFFu) * invA + 127u) / 255u;
-    if (outA > 255u) outA = 255u;
-    if (outR > outA) outR = outA;
-    if (outG > outA) outG = outA;
-    if (outB > outA) outB = outA;
-    return (outA << 24) | (outR << 16) | (outG << 8) | outB;
-}
-
-void spec_simd_blit_span_src_over(int64_t dst_ptr, int64_t src_ptr, int64_t count) {
-    if (dst_ptr == 0 || src_ptr == 0 || count <= 0) return;
-    uint32_t* dst = (uint32_t*)(uintptr_t)dst_ptr;
-    const uint32_t* src = (const uint32_t*)(uintptr_t)src_ptr;
-    int64_t i = 0;
-#if defined(__x86_64__) || defined(_M_X64) || defined(__SSE2__)
-    const __m128i zero = _mm_setzero_si128();
-    const __m128i alphaMask = _mm_set1_epi32((int32_t)0xFF000000u);
-    const __m128i c255 = _mm_set1_epi16(255);
-    const __m128i c128 = _mm_set1_epi16(128);
-    const __m128i c257 = _mm_set1_epi16(257);
-    for (; i + 4 <= count; i += 4) {
-        __m128i s = _mm_loadu_si128((const __m128i*)(src + i));
-        __m128i sa = _mm_and_si128(s, alphaMask);
-        if (_mm_movemask_epi8(_mm_cmpeq_epi32(sa, zero)) == 0xFFFF) continue;
-        if (_mm_movemask_epi8(_mm_cmpeq_epi32(sa, alphaMask)) == 0xFFFF) {
-            _mm_storeu_si128((__m128i*)(dst + i), s);
-            continue;
-        }
-        __m128i d = _mm_loadu_si128((const __m128i*)(dst + i));
-        __m128i sLo = _mm_unpacklo_epi8(s, zero);
-        __m128i sHi = _mm_unpackhi_epi8(s, zero);
-        __m128i dLo = _mm_unpacklo_epi8(d, zero);
-        __m128i dHi = _mm_unpackhi_epi8(d, zero);
-        __m128i aLo = _mm_shufflehi_epi16(_mm_shufflelo_epi16(sLo, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
-        __m128i aHi = _mm_shufflehi_epi16(_mm_shufflelo_epi16(sHi, _MM_SHUFFLE(3, 3, 3, 3)), _MM_SHUFFLE(3, 3, 3, 3));
-        __m128i invLo = _mm_sub_epi16(c255, aLo);
-        __m128i invHi = _mm_sub_epi16(c255, aHi);
-        __m128i bdLo = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(dLo, invLo), c128), c257);
-        __m128i bdHi = _mm_mulhi_epu16(_mm_add_epi16(_mm_mullo_epi16(dHi, invHi), c128), c257);
-        __m128i out8 = _mm_adds_epu8(s, _mm_packus_epi16(bdLo, bdHi));
-        _mm_storeu_si128((__m128i*)(dst + i), out8);
-    }
-#endif
-    for (; i < count; i++) {
-        dst[i] = _spec_blend_premul_over_u32(dst[i], src[i]);
-    }
-}
-
 typedef struct {
     void* destroy_fn;
     void* visit_fn;
@@ -393,5 +240,102 @@ void* spec_visit_registry_data(void) {
 
 int32_t spec_visit_registry_len(void) {
     return g_spec_visit_count;
+}
+
+/* Unified thread-local OS error capture */
+#if defined(_WIN32)
+static __declspec(thread) long long _spec_os_last_errno = 0;
+static __declspec(thread) char _spec_os_last_err[512] = {0};
+#else
+static _Thread_local long long _spec_os_last_errno = 0;
+static _Thread_local char _spec_os_last_err[512] = {0};
+#endif
+
+void spec_os_set_error(long long code, const char* msg) {
+    _spec_os_last_errno = code;
+    if (msg) {
+        snprintf(_spec_os_last_err, sizeof(_spec_os_last_err), "%s", msg);
+    } else {
+        _spec_os_last_err[0] = '\0';
+    }
+}
+
+void spec_os_set_errno(void) {
+#if defined(_WIN32)
+    DWORD err = GetLastError();
+    _spec_os_last_errno = (long long)err;
+    if (err == 0) {
+        _spec_os_last_err[0] = '\0';
+        return;
+    }
+    FormatMessageA(
+        FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
+        NULL, err, 0, _spec_os_last_err, (DWORD)sizeof(_spec_os_last_err), NULL
+    );
+#else
+    int err = errno;
+    _spec_os_last_errno = (long long)err;
+    if (err == 0) {
+        _spec_os_last_err[0] = '\0';
+        return;
+    }
+    snprintf(_spec_os_last_err, sizeof(_spec_os_last_err), "%s", strerror(err));
+#endif
+}
+
+long long spec_pal_os_last_errno(void) {
+    return _spec_os_last_errno;
+}
+
+long long spec_pal_os_last_error_cstr(void) {
+    return (long long)(intptr_t)_spec_os_last_err;
+}
+
+/* Dynamic library loader floor (base:sysinternal:DynLib) */
+#if !defined(_WIN32)
+#include <dlfcn.h>
+#endif
+
+long long spec_pal_dynlib_open(long long path_cstr) {
+    const char* p = (const char*)(intptr_t)path_cstr;
+    if (!p || !*p) return 0;
+#if defined(_WIN32)
+    HMODULE h = LoadLibraryA(p);
+    if (!h) spec_os_set_errno();
+    return (long long)(intptr_t)h;
+#else
+    void* h = dlopen(p, RTLD_LAZY | RTLD_LOCAL);
+    if (!h) {
+        const char* e = dlerror();
+        spec_os_set_error(-1, e ? e : "dlopen failed");
+    }
+    return (long long)(intptr_t)h;
+#endif
+}
+
+long long spec_pal_dynlib_sym(long long handle, long long name_cstr) {
+    const char* nm = (const char*)(intptr_t)name_cstr;
+    if (!handle || !nm || !*nm) return 0;
+#if defined(_WIN32)
+    FARPROC p = GetProcAddress((HMODULE)(intptr_t)handle, nm);
+    if (!p) spec_os_set_errno();
+    return (long long)(intptr_t)p;
+#else
+    void* p = dlsym((void*)(intptr_t)handle, nm);
+    if (!p) {
+        const char* e = dlerror();
+        spec_os_set_error(-1, e ? e : "dlsym failed");
+    }
+    return (long long)(intptr_t)p;
+#endif
+}
+
+void spec_pal_dynlib_close(long long handle) {
+    if (!handle) return;
+#if defined(_WIN32)
+    FreeLibrary((HMODULE)(intptr_t)handle);
+#else
+    dlclose((void*)(intptr_t)handle);
+#endif
 }
 

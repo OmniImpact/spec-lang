@@ -1,12 +1,5 @@
-static __thread char _spec_last_sock_err[128] = "";
-
 static inline void _spec_set_sock_error(const char* msg) {
-    const char* m = msg ? msg : "Socket error";
-    snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "%s", m);
-}
-
-long long spec_pal_socket_last_error(void) {
-    return (long long)(intptr_t)_spec_last_sock_err;
+    spec_os_set_error(-1, msg ? msg : "Socket error");
 }
 
 #if defined(_WIN32)
@@ -22,7 +15,9 @@ static void _spec_ensure_winsock(void) {
 static inline void _spec_set_last_os_sock_error(const char* fallback) {
     int err = WSAGetLastError();
     if (err != 0) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: WSA error %d", err);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: WSA error %d", err);
+        spec_os_set_error(err, _ebuf);
         return;
     }
     _spec_set_sock_error(fallback ? fallback : "Socket error");
@@ -45,7 +40,9 @@ long long spec_pal_tcp_connect(long long host_cstr, long long port, long long ti
 
     int gai_rc = getaddrinfo(h, port_str, &hints, &res);
     if (gai_rc != 0 || !res) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        spec_os_set_error(gai_rc, _ebuf);
         return -1;
     }
 
@@ -68,7 +65,9 @@ long long spec_pal_tcp_connect(long long host_cstr, long long port, long long ti
     }
     freeaddrinfo(res);
     if (sock_fd < 0) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: WSA error %d", last_err);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: WSA error %d", last_err);
+        spec_os_set_error(last_err, _ebuf);
     }
     return sock_fd;
 }
@@ -92,7 +91,9 @@ long long spec_pal_tcp_listen(long long host_cstr, long long port, long long bac
 
     int gai_rc = getaddrinfo(h, port_str, &hints, &res);
     if (gai_rc != 0 || !res) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        spec_os_set_error(gai_rc, _ebuf);
         return -1;
     }
 
@@ -210,7 +211,9 @@ long long spec_pal_udp_bind(long long host_cstr, long long port) {
     hints.ai_flags = AI_PASSIVE;
     int gai_rc = getaddrinfo(h, port_str, &hints, &res);
     if (gai_rc != 0 || !res) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        spec_os_set_error(gai_rc, _ebuf);
         return -1;
     }
     SOCKET s = socket(res->ai_family, res->ai_socktype, res->ai_protocol);
@@ -241,7 +244,9 @@ long long spec_pal_udp_sendto(long long fd, long long host_cstr, long long port,
     hints.ai_socktype = SOCK_DGRAM;
     int gai_rc = getaddrinfo((const char*)(intptr_t)host_cstr, port_str, &hints, &res);
     if (gai_rc != 0 || !res) {
-        snprintf(_spec_last_sock_err, sizeof(_spec_last_sock_err), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        char _ebuf[128];
+        snprintf(_ebuf, sizeof(_ebuf), "Socket error: getaddrinfo failed (%d)", gai_rc);
+        spec_os_set_error(gai_rc, _ebuf);
         return -1;
     }
     int n = sendto((SOCKET)fd, (const char*)(intptr_t)data_addr, (int)len, 0, res->ai_addr, (int)res->ai_addrlen);

@@ -902,10 +902,6 @@ define internal ptr @spec_string_intern(ptr %c) nounwind {
 }
 declare void @spec_pal_format_float(double, i64) nounwind
 declare i64 @spec_pal_random_bytes(i64, i64) nounwind
-declare void @spec_simd_fill_span_i32(i64, i64, i64) nounwind
-declare void @spec_simd_blend_span_const_argb(i64, i64, i64) nounwind
-declare void @spec_simd_blend_span_alpha_cov(i64, i64, i64, i64) nounwind
-declare void @spec_simd_blit_span_src_over(i64, i64, i64) nounwind
 declare i64 @spec_pal_slab_alloc() nounwind
 declare void @spec_pal_slab_free(i64) nounwind
 declare i64 @spec_pal_vm_alloc(i64) nounwind
@@ -1503,6 +1499,384 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 }''';
 	}
 
+	Function of Str is emitSimdSpanFillAndConst(){
+		return '''
+declare <16 x i8> @llvm.uadd.sat.v16i8(<16 x i8>, <16 x i8>)
+define internal i32 @_spec_blend_src_over_u32(i32 %dst, i32 %srcA, i32 %srcR, i32 %srcG, i32 %srcB) alwaysinline {
+  %invA = sub i32 255, %srcA
+  %dstA = lshr i32 %dst, 24
+  %dstR0 = lshr i32 %dst, 16
+  %dstR = and i32 %dstR0, 255
+  %dstG0 = lshr i32 %dst, 8
+  %dstG = and i32 %dstG0, 255
+  %dstB = and i32 %dst, 255
+  %ma = mul i32 %dstA, %invA
+  %ma1 = add i32 %ma, 127
+  %da = udiv i32 %ma1, 255
+  %outA = add i32 %srcA, %da
+  %sr = mul i32 %srcR, %srcA
+  %dr = mul i32 %dstR, %invA
+  %tr = add i32 %sr, %dr
+  %tr1 = add i32 %tr, 127
+  %outR = udiv i32 %tr1, 255
+  %sg = mul i32 %srcG, %srcA
+  %dg = mul i32 %dstG, %invA
+  %tg = add i32 %sg, %dg
+  %tg1 = add i32 %tg, 127
+  %outG = udiv i32 %tg1, 255
+  %sb = mul i32 %srcB, %srcA
+  %db = mul i32 %dstB, %invA
+  %tb = add i32 %sb, %db
+  %tb1 = add i32 %tb, 127
+  %outB = udiv i32 %tb1, 255
+  %pA = shl i32 %outA, 24
+  %pR = shl i32 %outR, 16
+  %pG = shl i32 %outG, 8
+  %o1 = or i32 %pA, %pR
+  %o2 = or i32 %o1, %pG
+  %o3 = or i32 %o2, %outB
+  ret i32 %o3
+}
+define internal void @spec_simd_fill_span_i32(i64 %dst_ptr, i64 %count, i64 %argb) nounwind {
+entry:
+  %z0 = icmp eq i64 %dst_ptr, 0
+  %z1 = icmp sle i64 %count, 0
+  %z = or i1 %z0, %z1
+  br i1 %z, label %done, label %prep
+prep:
+  %dst = inttoptr i64 %dst_ptr to ptr
+  %val = trunc i64 %argb to i32
+  %v0 = insertelement <4 x i32> poison, i32 %val, i32 0
+  %vs = shufflevector <4 x i32> %v0, <4 x i32> poison, <4 x i32> zeroinitializer
+  br label %vchk
+vchk:
+  %i = phi i64 [ 0, %prep ], [ %inext, %vbody ]
+  %i4 = add i64 %i, 4
+  %vok = icmp sle i64 %i4, %count
+  br i1 %vok, label %vbody, label %schk
+vbody:
+  %vp = getelementptr i32, ptr %dst, i64 %i
+  store <4 x i32> %vs, ptr %vp, align 4
+  %inext = add i64 %i, 4
+  br label %vchk
+schk:
+  %si = phi i64 [ %i, %vchk ], [ %snext, %sbody ]
+  %sok = icmp slt i64 %si, %count
+  br i1 %sok, label %sbody, label %done
+sbody:
+  %sp = getelementptr i32, ptr %dst, i64 %si
+  store i32 %val, ptr %sp, align 4
+  %snext = add i64 %si, 1
+  br label %schk
+done:
+  ret void
+}
+define internal void @spec_simd_blend_span_const_argb(i64 %dst_ptr, i64 %count, i64 %argb) nounwind {
+entry:
+  %z0 = icmp eq i64 %dst_ptr, 0
+  %z1 = icmp sle i64 %count, 0
+  %z = or i1 %z0, %z1
+  br i1 %z, label %done, label %chkA
+chkA:
+  %val = trunc i64 %argb to i32
+  %srcA = lshr i32 %val, 24
+  %is0 = icmp eq i32 %srcA, 0
+  br i1 %is0, label %done, label %chkOpaque
+chkOpaque:
+  %is255 = icmp uge i32 %srcA, 255
+  br i1 %is255, label %opaque, label %prep
+opaque:
+  tail call void @spec_simd_fill_span_i32(i64 %dst_ptr, i64 %count, i64 %argb)
+  ret void
+prep:
+  %dst = inttoptr i64 %dst_ptr to ptr
+  %srcR0 = lshr i32 %val, 16
+  %srcR = and i32 %srcR0, 255
+  %srcG0 = lshr i32 %val, 8
+  %srcG = and i32 %srcG0, 255
+  %srcB = and i32 %val, 255
+  %invA32 = sub i32 255, %srcA
+  %invA16 = trunc i32 %invA32 to i16
+  %vi0 = insertelement <16 x i16> poison, i16 %invA16, i32 0
+  %vInvA = shufflevector <16 x i16> %vi0, <16 x i16> poison, <16 x i32> zeroinitializer
+  %pB = trunc i32 %srcB to i16
+  %pG = trunc i32 %srcG to i16
+  %pR = trunc i32 %srcR to i16
+  %pA = trunc i32 %srcA to i16
+  %mB = mul i16 %pB, %pA
+  %mG = mul i16 %pG, %pA
+  %mR = mul i16 %pR, %pA
+  %mA = mul i16 %pA, 255
+  %s0 = insertelement <4 x i16> poison, i16 %mB, i32 0
+  %s1 = insertelement <4 x i16> %s0, i16 %mG, i32 1
+  %s2 = insertelement <4 x i16> %s1, i16 %mR, i32 2
+  %s3 = insertelement <4 x i16> %s2, i16 %mA, i32 3
+  %vSrc = shufflevector <4 x i16> %s3, <4 x i16> poison,
+    <16 x i32> <i32 0, i32 1, i32 2, i32 3, i32 0, i32 1, i32 2, i32 3, i32 0, i32 1, i32 2, i32 3, i32 0, i32 1, i32 2, i32 3>
+  %c128_0 = insertelement <16 x i16> poison, i16 128, i32 0
+  %c128 = shufflevector <16 x i16> %c128_0, <16 x i16> poison, <16 x i32> zeroinitializer
+  %c8_0 = insertelement <16 x i16> poison, i16 8, i32 0
+  %c8 = shufflevector <16 x i16> %c8_0, <16 x i16> poison, <16 x i32> zeroinitializer
+  br label %vchk
+vchk:
+  %i = phi i64 [ 0, %prep ], [ %inext, %vbody ]
+  %i4 = add i64 %i, 4
+  %vok = icmp sle i64 %i4, %count
+  br i1 %vok, label %vbody, label %schk
+vbody:
+  %vp = getelementptr i32, ptr %dst, i64 %i
+  %d8 = load <16 x i8>, ptr %vp, align 4
+  %d16 = zext <16 x i8> %d8 to <16 x i16>
+  %dm = mul <16 x i16> %d16, %vInvA
+  %dp = add <16 x i16> %dm, %vSrc
+  %dh = add <16 x i16> %dp, %c128
+  %dhs = lshr <16 x i16> %dh, %c8
+  %ds = add <16 x i16> %dh, %dhs
+  %o16 = lshr <16 x i16> %ds, %c8
+  %o8 = trunc <16 x i16> %o16 to <16 x i8>
+  store <16 x i8> %o8, ptr %vp, align 4
+  %inext = add i64 %i, 4
+  br label %vchk
+schk:
+  %si = phi i64 [ %i, %vchk ], [ %snext, %sbody ]
+  %sok = icmp slt i64 %si, %count
+  br i1 %sok, label %sbody, label %done
+sbody:
+  %sp = getelementptr i32, ptr %dst, i64 %si
+  %dv = load i32, ptr %sp, align 4
+  %bv = call i32 @_spec_blend_src_over_u32(i32 %dv, i32 %srcA, i32 %srcR, i32 %srcG, i32 %srcB)
+  store i32 %bv, ptr %sp, align 4
+  %snext = add i64 %si, 1
+  br label %schk
+done:
+  ret void
+}''';
+	}
+
+	Function of Str is emitSimdSpanCovAndBlit(){
+		return '''
+define internal void @spec_simd_blend_span_alpha_cov(i64 %dst_ptr, i64 %cov_ptr, i64 %count, i64 %argb) nounwind {
+entry:
+  %z0 = icmp eq i64 %dst_ptr, 0
+  %z1 = icmp eq i64 %cov_ptr, 0
+  %z2 = icmp sle i64 %count, 0
+  %za = or i1 %z0, %z1
+  %z = or i1 %za, %z2
+  br i1 %z, label %done, label %prep
+prep:
+  %val = trunc i64 %argb to i32
+  %baseA = lshr i32 %val, 24
+  %is0 = icmp eq i32 %baseA, 0
+  br i1 %is0, label %done, label %prep2
+prep2:
+  %dst = inttoptr i64 %dst_ptr to ptr
+  %cov = inttoptr i64 %cov_ptr to ptr
+  %srcR0 = lshr i32 %val, 16
+  %srcR = and i32 %srcR0, 255
+  %srcG0 = lshr i32 %val, 8
+  %srcG = and i32 %srcG0, 255
+  %srcB = and i32 %val, 255
+  %baseAF = uitofp i32 %baseA to double
+  %fullBase = icmp uge i32 %baseA, 255
+  br label %lchk
+lchk:
+  %i = phi i64 [ 0, %prep2 ], [ %inext, %lcont ]
+  %ok = icmp slt i64 %i, %count
+  br i1 %ok, label %lbody, label %done
+lbody:
+  %cp = getelementptr double, ptr %cov, i64 %i
+  %c = load double, ptr %cp, align 8
+  %cle0 = fcmp ole double %c, 0.0
+  br i1 %cle0, label %lcont, label %chkFull
+chkFull:
+  %cge1 = fcmp oge double %c, 1.0
+  %isFull = and i1 %cge1, %fullBase
+  br i1 %isFull, label %storeOpaque, label %blend
+storeOpaque:
+  %dp0 = getelementptr i32, ptr %dst, i64 %i
+  store i32 %val, ptr %dp0, align 4
+  br label %lcont
+blend:
+  %cgt1 = fcmp ogt double %c, 1.0
+  %cc = select i1 %cgt1, double 1.0, double %c
+  %af0 = fmul double %baseAF, %cc
+  %af1 = fadd double %af0, 5.000000e-01
+  %a = fptoui double %af1 to i32
+  %age255 = icmp uge i32 %a, 255
+  br i1 %age255, label %storeOpaque, label %chkNz
+chkNz:
+  %anz = icmp ugt i32 %a, 0
+  br i1 %anz, label %doBlend, label %lcont
+doBlend:
+  %dp1 = getelementptr i32, ptr %dst, i64 %i
+  %dv = load i32, ptr %dp1, align 4
+  %bv = call i32 @_spec_blend_src_over_u32(i32 %dv, i32 %a, i32 %srcR, i32 %srcG, i32 %srcB)
+  store i32 %bv, ptr %dp1, align 4
+  br label %lcont
+lcont:
+  %inext = add i64 %i, 1
+  br label %lchk
+done:
+  ret void
+}
+define internal i32 @_spec_blend_premul_over_u32(i32 %dst, i32 %src) alwaysinline {
+entry:
+  %sa = lshr i32 %src, 24
+  %s0 = icmp eq i32 %sa, 0
+  br i1 %s0, label %retDst, label %chkFull
+retDst:
+  ret i32 %dst
+chkFull:
+  %s255 = icmp uge i32 %sa, 255
+  %d0 = icmp eq i32 %dst, 0
+  %ov = or i1 %s255, %d0
+  br i1 %ov, label %retSrc, label %blend
+retSrc:
+  ret i32 %src
+blend:
+  %invA = sub i32 255, %sa
+  %dstA = lshr i32 %dst, 24
+  %dstR0 = lshr i32 %dst, 16
+  %dstR = and i32 %dstR0, 255
+  %dstG0 = lshr i32 %dst, 8
+  %dstG = and i32 %dstG0, 255
+  %dstB = and i32 %dst, 255
+  %srcR0 = lshr i32 %src, 16
+  %srcR = and i32 %srcR0, 255
+  %srcG0 = lshr i32 %src, 8
+  %srcG = and i32 %srcG0, 255
+  %srcB = and i32 %src, 255
+  %ma = mul i32 %dstA, %invA
+  %ma1 = add i32 %ma, 127
+  %da = udiv i32 %ma1, 255
+  %oA0 = add i32 %sa, %da
+  %cA = icmp ugt i32 %oA0, 255
+  %oA = select i1 %cA, i32 255, i32 %oA0
+  %mr = mul i32 %dstR, %invA
+  %mr1 = add i32 %mr, 127
+  %dr = udiv i32 %mr1, 255
+  %oR0 = add i32 %srcR, %dr
+  %cR = icmp ugt i32 %oR0, %oA
+  %oR = select i1 %cR, i32 %oA, i32 %oR0
+  %mg = mul i32 %dstG, %invA
+  %mg1 = add i32 %mg, 127
+  %dg = udiv i32 %mg1, 255
+  %oG0 = add i32 %srcG, %dg
+  %cG = icmp ugt i32 %oG0, %oA
+  %oG = select i1 %cG, i32 %oA, i32 %oG0
+  %mb = mul i32 %dstB, %invA
+  %mb1 = add i32 %mb, 127
+  %db = udiv i32 %mb1, 255
+  %oB0 = add i32 %srcB, %db
+  %cB = icmp ugt i32 %oB0, %oA
+  %oB = select i1 %cB, i32 %oA, i32 %oB0
+  %pA = shl i32 %oA, 24
+  %pR = shl i32 %oR, 16
+  %pG = shl i32 %oG, 8
+  %r1 = or i32 %pA, %pR
+  %r2 = or i32 %r1, %pG
+  %r3 = or i32 %r2, %oB
+  ret i32 %r3
+}
+define internal void @spec_simd_blit_span_src_over(i64 %dst_ptr, i64 %src_ptr, i64 %count) nounwind {
+entry:
+  %z0 = icmp eq i64 %dst_ptr, 0
+  %z1 = icmp eq i64 %src_ptr, 0
+  %z2 = icmp sle i64 %count, 0
+  %za = or i1 %z0, %z1
+  %z = or i1 %za, %z2
+  br i1 %z, label %done, label %prep
+prep:
+  %dst = inttoptr i64 %dst_ptr to ptr
+  %src = inttoptr i64 %src_ptr to ptr
+  %am128 = bitcast <4 x i32> <i32 -16777216, i32 -16777216, i32 -16777216, i32 -16777216> to i128
+  br label %vchk
+vchk:
+  %i = phi i64 [ 0, %prep ], [ %inext, %vcont ]
+  %i4 = add i64 %i, 4
+  %vok = icmp sle i64 %i4, %count
+  br i1 %vok, label %vbody, label %schk
+vbody:
+  %sp = getelementptr i32, ptr %src, i64 %i
+  %sv = load <4 x i32>, ptr %sp, align 4
+  %sa = and <4 x i32> %sv, <i32 -16777216, i32 -16777216, i32 -16777216, i32 -16777216>
+  %sa128 = bitcast <4 x i32> %sa to i128
+  %all0 = icmp eq i128 %sa128, 0
+  br i1 %all0, label %vcont, label %chkAllOpaque
+chkAllOpaque:
+  %dp = getelementptr i32, ptr %dst, i64 %i
+  %allFull = icmp eq i128 %sa128, %am128
+  br i1 %allFull, label %vstore, label %vblend
+vstore:
+  store <4 x i32> %sv, ptr %dp, align 4
+  br label %vcont
+vblend:
+  %s8 = bitcast <4 x i32> %sv to <16 x i8>
+  %d8 = load <16 x i8>, ptr %dp, align 4
+  %s16 = zext <16 x i8> %s8 to <16 x i16>
+  %d16 = zext <16 x i8> %d8 to <16 x i16>
+  %c255_0 = insertelement <16 x i16> poison, i16 255, i32 0
+  %c255 = shufflevector <16 x i16> %c255_0, <16 x i16> poison, <16 x i32> zeroinitializer
+  %c128_0 = insertelement <16 x i16> poison, i16 128, i32 0
+  %c128 = shufflevector <16 x i16> %c128_0, <16 x i16> poison, <16 x i32> zeroinitializer
+  %c8_0 = insertelement <16 x i16> poison, i16 8, i32 0
+  %c8 = shufflevector <16 x i16> %c8_0, <16 x i16> poison, <16 x i32> zeroinitializer
+  %a16 = shufflevector <16 x i16> %s16, <16 x i16> poison,
+    <16 x i32> <i32 3, i32 3, i32 3, i32 3, i32 7, i32 7, i32 7, i32 7, i32 11, i32 11, i32 11, i32 11, i32 15, i32 15, i32 15, i32 15>
+  %inv16 = sub <16 x i16> %c255, %a16
+  %dm = mul <16 x i16> %d16, %inv16
+  %dh = add <16 x i16> %dm, %c128
+  %dhs = lshr <16 x i16> %dh, %c8
+  %ds = add <16 x i16> %dh, %dhs
+  %bd16 = lshr <16 x i16> %ds, %c8
+  %bd8 = trunc <16 x i16> %bd16 to <16 x i8>
+  %out8 = call <16 x i8> @llvm.uadd.sat.v16i8(<16 x i8> %s8, <16 x i8> %bd8)
+  store <16 x i8> %out8, ptr %dp, align 4
+  br label %vcont
+vcont:
+  %inext = add i64 %i, 4
+  br label %vchk
+schk:
+  %si = phi i64 [ %i, %vchk ], [ %snext, %sbody ]
+  %sok = icmp slt i64 %si, %count
+  br i1 %sok, label %sbody, label %done
+sbody:
+  %sdp = getelementptr i32, ptr %dst, i64 %si
+  %ssp = getelementptr i32, ptr %src, i64 %si
+  %sdv = load i32, ptr %sdp, align 4
+  %ssv = load i32, ptr %ssp, align 4
+  %sbv = call i32 @_spec_blend_premul_over_u32(i32 %sdv, i32 %ssv)
+  store i32 %sbv, ptr %sdp, align 4
+  %snext = add i64 %si, 1
+  br label %schk
+done:
+  ret void
+}''';
+	}
+
+	Function of Str is emitDynLibHelpers(){
+		local Array of String is out: Array();
+		local Int is arity: 0;
+		while { arity <= 10 } {
+			local Array of String is sigParams: Array();
+			local Array of String is callArgs: Array();
+			local Int is k: 0;
+			while { k < arity } {
+				sigParams:add(item: "i64 %a{{k}}");
+				callArgs:add(item: "i64 %a{{k}}");
+				k++;
+			}
+			local String is sp: sigParams:join(separator: ', ');
+			local String is ca: callArgs:join(separator: ', ');
+			local String is fp: if({ arity == 0 }, { 'i64 %fnAddr' }, { "i64 %fnAddr, {{sp}}" });
+			out:add(item: "define internal i64 @__spec_dynlib_call_i64_{{arity}}({{fp}}) alwaysinline {\n  %fn = inttoptr i64 %fnAddr to ptr\n  %r = call i64 %fn({{ca}})\n  ret i64 %r\n}");
+			out:add(item: "define internal i64 @__spec_dynlib_call_i32_{{arity}}({{fp}}) alwaysinline {\n  %fn = inttoptr i64 %fnAddr to ptr\n  %r = call i32 %fn({{ca}})\n  %e = sext i32 %r to i64\n  ret i64 %e\n}");
+			out:add(item: "define internal void @__spec_dynlib_call_void_{{arity}}({{fp}}) alwaysinline {\n  %fn = inttoptr i64 %fnAddr to ptr\n  call void %fn({{ca}})\n  ret void\n}");
+			arity++;
+		}
+		return out:join(separator: "\n");
+	}
+
 	Function of Str is emitAll(Boolean is enablePrune: true){
 		local Str is text: ```
 {{emitArcAndPool()}}
@@ -1511,6 +1885,9 @@ define internal void @spec_simd_max4(i64 %dst, i64 %a, i64 %b) alwaysinline {
 {{emitTypeAndStringHelpers()}}
 {{emitMathHelpers()}}
 {{emitSimdHelpers()}}
+{{emitSimdSpanFillAndConst()}}
+{{emitSimdSpanCovAndBlit()}}
+{{emitDynLibHelpers()}}
 {{emitCliAndAtomics()}}```;
 		if { !enablePrune } then {
 			text: text:replaceAll(

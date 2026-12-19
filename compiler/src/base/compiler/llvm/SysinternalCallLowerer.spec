@@ -180,7 +180,7 @@ Class of CallLowerer is SysinternalCallLowerer{
 		if { cand == '' && (call:bareProvider == 'Console' || call:bareProvider == 'Terminal') } then {
 			cand: call:bareProvider;
 		}
-		if { cand == '' || cand == 'Mem' || cand == 'Math' || cand == 'Reflection' || cand == 'Conditional' || cand == 'Loops' || cand == 'Loadable' } then {
+		if { cand == '' || cand == 'Mem' || cand == 'DynLib' || cand == 'Math' || cand == 'Reflection' || cand == 'Conditional' || cand == 'Loops' || cand == 'Loadable' } then {
 			return '';
 		}
 		if { !b:sysinternalClasses:has(key: cand) || !isFloorTarget(call: call, domain: cand) } then {

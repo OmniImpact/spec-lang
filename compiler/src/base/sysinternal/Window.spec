@@ -45,10 +45,6 @@ Class is Window{
 	## Bound to `spec_pal_window_close`.
 	Function of Int is pal_window_close(Int is handle);
 
-	## Returns the C-string address of the last window error message.
-	## Bound to `spec_pal_window_last_error`.
-	Function of Int is pal_window_last_error();
-
 	## Returns the next queued key code (`'w'`, `'a'`, `'s'`, `'d'`, `'q'`, `'e'`, `27`), or `0`.
 	## Bound to `spec_pal_window_next_key`.
 	Function of Int is pal_window_next_key(Int is handle);

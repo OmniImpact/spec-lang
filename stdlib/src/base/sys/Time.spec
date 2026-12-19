@@ -21,17 +21,17 @@ Class is Time{
 
 	## Returns a monotonic high-resolution timestamp in microseconds.
 	Function of Int is monotonicUs(){
-		return base:sysinternal:Time:time_monotonic_us();
+		return base:sysinternal:Time:time_monotonic_ns() / 1000;
 	}
 
 	## Returns a monotonic timestamp in milliseconds.
 	Function of Int is monotonicMs(){
-		return base:sysinternal:Time:time_monotonic_ms();
+		return base:sysinternal:Time:time_monotonic_ns() / 1000000;
 	}
 
 	## Returns the current Unix epoch wall-clock timestamp in milliseconds.
 	Function of Int is nowMs(){
-		return base:sysinternal:Time:time_epoch_ms();
+		return base:sysinternal:Time:time_epoch_ns() / 1000000;
 	}
 
 	## Returns the current Unix epoch wall-clock timestamp in nanoseconds.
@@ -41,17 +41,21 @@ Class is Time{
 
 	## Returns the current Unix epoch wall-clock timestamp in whole seconds.
 	Function of Int is nowSec(){
-		return base:sysinternal:Time:time_epoch_ms() / 1000;
+		return base:sysinternal:Time:time_epoch_ns() / 1000000000;
 	}
 
 	## Suspends the current thread for [ms] milliseconds.
 	Function is sleepMs(Int is ms){
-		base:sysinternal:Time:time_sleep_ms(ms: ms);
+		if { ms > 0 } then {
+			base:sysinternal:Time:time_sleep_ns(ns: ms * 1000000);
+		}
 	}
 
 	## Suspends the current thread for [us] microseconds.
 	Function is sleepUs(Int is us){
-		base:sysinternal:Time:time_sleep_us(us: us);
+		if { us > 0 } then {
+			base:sysinternal:Time:time_sleep_ns(ns: us * 1000);
+		}
 	}
 
 	## Suspends the current thread for [ns] nanoseconds.
@@ -91,13 +95,13 @@ Class is Time{
 
 	## Sleeps for [ms] milliseconds and then invokes [callback].
 	Function is after(Int is ms, Function is callback){
-		base:sysinternal:Time:time_sleep_ms(ms: ms);
+		sleepMs(ms: ms);
 		callback();
 	}
 
 	## Sleeps for [us] microseconds and then invokes [callback].
 	Function is afterUs(Int is us, Function is callback){
-		base:sysinternal:Time:time_sleep_us(us: us);
+		sleepUs(us: us);
 		callback();
 	}
 

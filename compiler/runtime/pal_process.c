@@ -369,7 +369,7 @@ long long spec_pal_os_name(void) {
 #endif
 
 void spec_process_sleep(long long ms) {
-    spec_pal_sleep_ms(ms);
+    if (ms > 0) spec_time_sleep_ns(ms * 1000000LL);
 }
 
 long long spec_pal_getenv(long long key_cstr) {
@@ -380,7 +380,7 @@ long long spec_pal_getenv(long long key_cstr) {
 }
 
 long long spec_clock_ms(void) {
-    return spec_pal_get_wall_time_us() / 1000;
+    return spec_time_monotonic_ns() / 1000000LL;
 }
 
 long long spec_cpu_time_us(void) {
@@ -548,7 +548,7 @@ void spec_monitor_start(void) {
     _spec_mon_peak_mem_kb = 0;
     _spec_mon_peak_cpu_pct = 0;
 
-    _spec_mon_start_wall_us = spec_pal_get_wall_time_us();
+    _spec_mon_start_wall_us = spec_time_monotonic_ns() / 1000LL;
     _spec_mon_start_cpu_us = spec_pal_get_cpu_time_us();
 
     long long page_size = spec_pal_get_page_size();
@@ -557,7 +557,7 @@ void spec_monitor_start(void) {
 
     while (atomic_load(&_spec_mon_state) == 1) {
         for (int s = 0; s < 4 && atomic_load(&_spec_mon_state) == 1; s++) {
-            spec_pal_sleep_ms(5);
+            spec_time_sleep_ns(5000000LL);
         }
         if (atomic_load(&_spec_mon_state) != 1) break;
 
@@ -570,7 +570,7 @@ void spec_monitor_start(void) {
             }
         }
 
-        long long now_wall_us = spec_pal_get_wall_time_us();
+        long long now_wall_us = spec_time_monotonic_ns() / 1000LL;
         long long now_cpu_us = spec_pal_get_cpu_time_us();
 
         long long d_wall = now_wall_us - last_wall_us;
@@ -590,7 +590,7 @@ void spec_monitor_start(void) {
 void spec_monitor_stop(void) {
     atomic_store(&_spec_mon_state, 2);
 
-    long long end_wall_us = spec_pal_get_wall_time_us();
+    long long end_wall_us = spec_time_monotonic_ns() / 1000LL;
     long long end_cpu_us = spec_pal_get_cpu_time_us();
 
     _spec_mon_total_wall_us = end_wall_us - _spec_mon_start_wall_us;

@@ -53,16 +53,18 @@ Class is RuntimePrelude{
 		if { dir == '' } then { return ''; }
 		local [Str] is parts: [
 			'pal_core.c',
+			'pal_time.c',
 			'pal_dir.c',
 			'pal_file.c',
 			'pal_process.c',
-			'pal_time.c',
 			'pal_console.c',
 			'pal_socket.c',
 			'pal_audio.c',
 			'pal_window.c',
+			'pal_window_linux.c',
+			'pal_window_windows.c',
+			'pal_window_macos.c',
 			'pal_font.c',
-			'pal_vulkan.c',
 			'pal_media.c'
 		];
 		local Array of String is chunks: Array();

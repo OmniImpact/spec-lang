@@ -8,7 +8,7 @@ Class of ITransport is Socket{
 		['base', 'core', [Result, SpecError]],
 		['base', 'net', [ITransport, NetError]],
 		['base', 'struct', List],
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Mem(), OsError]],
 		['base', 'sysinternal', Socket]
 	];
 
@@ -21,13 +21,7 @@ Class of ITransport is Socket{
 	}
 
 	local Function of SpecError of NetError is lastError(NetError is kind){
-		local Int is errCstr: base:sysinternal:Socket:pal_socket_last_error();
-		local String is msg: if({ errCstr != 0 }, {
-			Mem:strFromBytes(srcAddr: errCstr, len: Mem:cstrLen(cstrAddr: errCstr))
-		}, {
-			'Socket error'
-		});
-		return SpecError(kind: kind, description: msg);
+		return SpecError(kind: kind, description: OsError:lastMessage(default: 'Socket error'));
 	}
 
 	## Connects to a remote TCP server at [host]:[port], returning `Result[Socket, NetError]`.
@@ -238,7 +232,7 @@ Class of ITransport is Socket{
 
 	## Computes/returns raw last error (`Int`).
 	held Function of Int is rawLastError(){
-		return base:sysinternal:Socket:pal_socket_last_error();
+		return OsError:lastMessageCstr();
 	}
 
 	## Computes/returns raw local port (`Int`) from [fd].

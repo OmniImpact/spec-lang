@@ -85,14 +85,6 @@ static long long spec_pal_get_page_size(void) {
     return si.dwPageSize > 0 ? (long long)si.dwPageSize : 4096;
 }
 
-static long long spec_pal_get_wall_time_us(void) {
-    LARGE_INTEGER freq, count;
-    if (QueryPerformanceFrequency(&freq) && QueryPerformanceCounter(&count) && freq.QuadPart > 0) {
-        return (long long)((count.QuadPart * 1000000) / freq.QuadPart);
-    }
-    return 0;
-}
-
 static long long spec_pal_get_cpu_time_us(void) {
     FILETIME creationTime, exitTime, kernelTime, userTime;
     if (GetProcessTimes(GetCurrentProcess(), &creationTime, &exitTime, &kernelTime, &userTime)) {
@@ -104,11 +96,6 @@ static long long spec_pal_get_cpu_time_us(void) {
         return (long long)((kt.QuadPart + ut.QuadPart) / 10);
     }
     return 0;
-}
-
-static void spec_pal_sleep_ms(long long ms) {
-    if (ms <= 0) return;
-    Sleep((DWORD)ms);
 }
 
 typedef BOOL (WINAPI *spec_pfn_GetProcessMemoryInfo)(HANDLE, PROCESS_MEMORY_COUNTERS*, DWORD);
@@ -249,26 +236,12 @@ static long long spec_pal_get_page_size(void) {
     return ps > 0 ? ps : 4096;
 }
 
-static long long spec_pal_get_wall_time_us(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ((long long)ts.tv_sec * 1000000) + (ts.tv_nsec / 1000);
-}
-
 static long long spec_pal_get_cpu_time_us(void) {
     struct rusage ru;
     if (getrusage(RUSAGE_SELF, &ru) == 0) {
         return ((long long)ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * 1000000 + (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec);
     }
     return 0;
-}
-
-static void spec_pal_sleep_ms(long long ms) {
-    if (ms <= 0) return;
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000000L;
-    nanosleep(&ts, NULL);
 }
 
 static long long spec_pal_get_current_rss_kb(long long page_size) {
@@ -404,26 +377,12 @@ static long long spec_pal_get_page_size(void) {
     return ps > 0 ? ps : 4096;
 }
 
-static long long spec_pal_get_wall_time_us(void) {
-    struct timespec ts;
-    clock_gettime(CLOCK_MONOTONIC, &ts);
-    return ((long long)ts.tv_sec * 1000000) + (ts.tv_nsec / 1000);
-}
-
 static long long spec_pal_get_cpu_time_us(void) {
     struct rusage ru;
     if (getrusage(RUSAGE_SELF, &ru) == 0) {
         return ((long long)ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * 1000000 + (ru.ru_utime.tv_usec + ru.ru_stime.tv_usec);
     }
     return 0;
-}
-
-static void spec_pal_sleep_ms(long long ms) {
-    if (ms <= 0) return;
-    struct timespec ts;
-    ts.tv_sec = ms / 1000;
-    ts.tv_nsec = (ms % 1000) * 1000000L;
-    nanosleep(&ts, NULL);
 }
 
 static long long spec_pal_get_current_rss_kb(long long page_size) {
@@ -507,6 +466,12 @@ static inline void* spec_xrealloc(void* old, size_t n) {
     if (!p) { fprintf(stderr, "[Spec Panic] Out of memory\n"); exit(1); }
     return p;
 }
+
+long long spec_time_monotonic_ns(void);
+void spec_time_sleep_ns(long long ns);
+void spec_os_set_error(long long code, const char* msg);
+void spec_os_set_errno(void);
+long long spec_pal_os_last_error_cstr(void);
 
 /* Spec Async Task Manager */
 static int spec_in_flight_tasks = 0;

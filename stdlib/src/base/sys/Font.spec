@@ -8,7 +8,7 @@ Class is Font{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Defer()],
-		['base', 'sys', [OpenTypeGpos, SpinLock]],
+		['base', 'sys', [FontConfig, OpenTypeGpos, OsError, as Process(), SpinLock]],
 		['base', 'struct', Array],
 		['base', 'sysinternal', [Font, Math]]
 	];
@@ -279,7 +279,7 @@ Class is Font{
 	Function of Boolean is load(String is path){
 		local String is bytes: fileReadResult(path: path):unwrapOr(default: '');
 		if { bytes:length() == 0 } then { return false; }
-		if { !loadMemory(dataAddr: cstrAddr(s: bytes), byteLen: bytes:length()) } then {
+		if { !loadMemory(dataAddr: :cstrAddr(s: bytes), byteLen: bytes:length()) } then {
 			return false;
 		}
 		local OpenTypeGpos is gpos: ();
@@ -305,13 +305,17 @@ Class is Font{
 			bindCachedGpos(fontHandle: cached);
 			return true;
 		}
-		local Int is pathBuf: Mem:alloc(bytes: 512);
-		local Int is pathLen: base:sysinternal:Font:pal_font_default_path(out_buf: pathBuf, out_cap: 512);
 		local String is resolved: '';
-		if { pathLen > 0 } then {
-			resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
+		if { Process:osName() == 'linux' } then {
+			resolved: FontConfig:defaultSansPath();
+		} else {
+			local Int is pathBuf: Mem:alloc(bytes: 512);
+			local Int is pathLen: base:sysinternal:Font:pal_font_default_path(out_buf: pathBuf, out_cap: 512);
+			if { pathLen > 0 } then {
+				resolved: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
+			}
+			Mem:free(ptr: pathBuf);
 		}
-		Mem:free(ptr: pathBuf);
 		if { resolved != '' && load(path: resolved) } then {
 			Font:cachedState:set(index: 0, item: handle);
 			ownsHandle: false;
@@ -521,7 +525,7 @@ Class is Font{
 		if { !fileExists(path: p) } then { return -1; }
 		local String is bytes: fileReadResult(path: p):unwrapOr(default: '');
 		if { bytes:length() <= 0 } then { return -1; }
-		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: cstrAddr(s: bytes), data_len: bytes:length());
+		local Int is fh: base:sysinternal:Font:pal_font_init_memory(data_ptr: :cstrAddr(s: bytes), data_len: bytes:length());
 		if { fh > 0 } then {
 			Font:cachedFallbackHandles:add(item: fh);
 			local OpenTypeGpos is fbGpos: ();
@@ -568,17 +572,20 @@ Class is Font{
 		local Int is eh: Font:cachedEmojiHandle:get(index: 0);
 		if { eh != -1 } then { return eh; }
 		local Int is found: 0;
-		local Int is pathBuf: Mem:alloc(bytes: 512);
-		if { pathBuf != 0 } then {
-			local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: 128220, italic: 0, out_buf: pathBuf, out_cap: 512);
-			if { pathLen > 0 } then {
-				local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
-				local Int is newFh: loadFallbackPathLocked(p: fbPath);
-				if { newFh > 0 } then {
-					found: newFh;
-				}
+		local String is emojiPath: '';
+		if { Process:osName() == 'linux' } then {
+			emojiPath: FontConfig:findFallbackPath(cp: 128220);
+		} else {
+			local Int is pathBuf: Mem:alloc(bytes: 512);
+			if { pathBuf != 0 } then {
+				local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: 128220, italic: 0, out_buf: pathBuf, out_cap: 512);
+				if { pathLen > 0 } then { emojiPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen); }
+				Mem:free(ptr: pathBuf);
 			}
-			Mem:free(ptr: pathBuf);
+		}
+		if { emojiPath != '' } then {
+			local Int is newFh: loadFallbackPathLocked(p: emojiPath);
+			if { newFh > 0 } then { found: newFh; }
 		}
 		if { found <= 0 } then {
 			local Int is i: 0;
@@ -642,19 +649,22 @@ Class is Font{
 			i: i + 1;
 		}
 		if { !alreadyMissing } then {
-			local Int is pathBuf: Mem:alloc(bytes: 512);
-			if { pathBuf != 0 } then {
-				local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: cp, italic: 0, out_buf: pathBuf, out_cap: 512);
-				if { pathLen > 0 } then {
-					local String is fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen);
+			local String is fbPath: '';
+			if { Process:osName() == 'linux' } then {
+				fbPath: FontConfig:findFallbackPath(cp: cp);
+			} else {
+				local Int is pathBuf: Mem:alloc(bytes: 512);
+				if { pathBuf != 0 } then {
+					local Int is pathLen: base:sysinternal:Font:pal_font_find_path(mono: -1, bold: cp, italic: 0, out_buf: pathBuf, out_cap: 512);
+					if { pathLen > 0 } then { fbPath: Mem:strFromBytes(srcAddr: pathBuf, len: pathLen); }
 					Mem:free(ptr: pathBuf);
-					local Int is newFh: loadFallbackPathLocked(p: fbPath);
-					if { newFh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: newFh, cp: cp) != 0 } then {
-						Font:fallbackLock:unlock();
-						return newFh;
-					}
-				} else {
-					Mem:free(ptr: pathBuf);
+				}
+			}
+			if { fbPath != '' } then {
+				local Int is newFh: loadFallbackPathLocked(p: fbPath);
+				if { newFh > 0 && base:sysinternal:Font:pal_font_has_glyph(handle: newFh, cp: cp) != 0 } then {
+					Font:fallbackLock:unlock();
+					return newFh;
 				}
 			}
 			Font:missingFallbackCps:add(item: cp);
@@ -1119,8 +1129,6 @@ Class is Font{
 
 	## Returns the last font loading/rasterization error message.
 	Function of String is lastError(){
-		local Int is cstr: base:sysinternal:Font:pal_font_last_error();
-		if { cstr == 0 } then { return ''; }
-		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
+		return OsError:lastMessage(default: '');
 	}
 }

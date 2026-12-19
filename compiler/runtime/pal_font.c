@@ -6,15 +6,8 @@
 #define SPEC_HAS_STB_TRUETYPE 0
 #endif
 
-static __thread char _spec_last_font_err[256] = "";
-
 static inline void _spec_set_font_error(const char* msg) {
-    const char* m = msg ? msg : "Font error";
-    snprintf(_spec_last_font_err, sizeof(_spec_last_font_err), "%s", m);
-}
-
-long long spec_pal_font_last_error(void) {
-    return (long long)(intptr_t)_spec_last_font_err;
+    spec_os_set_error(-1, msg ? msg : "Font error");
 }
 
 #if SPEC_HAS_STB_TRUETYPE
@@ -675,139 +668,14 @@ long long spec_pal_font_has_glyph(long long handle, long long cp) {
 }
 
 #if defined(__linux__)
+/* Linux Fontconfig discovery is implemented in pure Spec (`base:sys:FontConfig` via `DynLib`). */
 long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
-    if (!out_buf || out_cap <= 1) return 0;
-    void* fc = dlopen("libfontconfig.so.1", RTLD_LAZY | RTLD_LOCAL);
-    if (!fc) return 0;
-    typedef int (*PFN_FcInit)(void);
-    typedef void* (*PFN_FcNameParse)(const unsigned char*);
-    typedef int (*PFN_FcConfigSubstitute)(void*, void*, int);
-    typedef void (*PFN_FcDefaultSubstitute)(void*);
-    typedef void* (*PFN_FcFontMatch)(void*, void*, int*);
-    typedef int (*PFN_FcPatternGetString)(const void*, const char*, int, unsigned char**);
-    typedef void (*PFN_FcPatternDestroy)(void*);
-
-    PFN_FcInit pFcInit = (PFN_FcInit)dlsym(fc, "FcInit");
-    PFN_FcNameParse pFcNameParse = (PFN_FcNameParse)dlsym(fc, "FcNameParse");
-    PFN_FcConfigSubstitute pFcConfigSubstitute = (PFN_FcConfigSubstitute)dlsym(fc, "FcConfigSubstitute");
-    PFN_FcDefaultSubstitute pFcDefaultSubstitute = (PFN_FcDefaultSubstitute)dlsym(fc, "FcDefaultSubstitute");
-    PFN_FcFontMatch pFcFontMatch = (PFN_FcFontMatch)dlsym(fc, "FcFontMatch");
-    PFN_FcPatternGetString pFcPatternGetString = (PFN_FcPatternGetString)dlsym(fc, "FcPatternGetString");
-    PFN_FcPatternDestroy pFcPatternDestroy = (PFN_FcPatternDestroy)dlsym(fc, "FcPatternDestroy");
-    if (!pFcInit || !pFcNameParse || !pFcConfigSubstitute || !pFcDefaultSubstitute ||
-        !pFcFontMatch || !pFcPatternGetString || !pFcPatternDestroy) {
-        dlclose(fc);
-        return 0;
-    }
-
-    pFcInit();
-    void* pat = pFcNameParse((const unsigned char*)"sans");
-    if (!pat) { dlclose(fc); return 0; }
-    pFcConfigSubstitute(NULL, pat, 0);
-    pFcDefaultSubstitute(pat);
-    int res = 0;
-    void* match = pFcFontMatch(NULL, pat, &res);
-    pFcPatternDestroy(pat);
-    if (!match) { dlclose(fc); return 0; }
-
-    unsigned char* file = NULL;
-    long long written = 0;
-    if (pFcPatternGetString(match, "file", 0, &file) == 0 && file) {
-        size_t len = strlen((const char*)file);
-        if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
-        memcpy((char*)(intptr_t)out_buf, file, len);
-        ((char*)(intptr_t)out_buf)[len] = '\0';
-        written = (long long)len;
-    }
-    pFcPatternDestroy(match);
-    dlclose(fc);
-    return written;
+    (void)out_buf; (void)out_cap;
+    return 0;
 }
-
-static pthread_mutex_t _spec_fc_mutex = PTHREAD_MUTEX_INITIALIZER;
-static void* _spec_fc_so = NULL;
-static int _spec_fc_init_attempted = 0;
-static int (*pFcInit)(void) = NULL;
-static void* (*pFcPatternCreate)(void) = NULL;
-static void* (*pFcCharSetCreate)(void) = NULL;
-static int (*pFcCharSetAddChar)(void*, uint32_t) = NULL;
-static void (*pFcCharSetDestroy)(void*) = NULL;
-static int (*pFcPatternAddCharSet)(void*, const char*, void*) = NULL;
-static int (*pFcPatternGetCharSet)(const void*, const char*, int, void**) = NULL;
-static int (*pFcCharSetHasChar)(const void*, uint32_t) = NULL;
-static int (*pFcConfigSubstitute)(void*, void*, int) = NULL;
-static void (*pFcDefaultSubstitute)(void*) = NULL;
-static void* (*pFcFontMatch)(void*, void*, int*) = NULL;
-static int (*pFcPatternGetString)(const void*, const char*, int, unsigned char**) = NULL;
-static void (*pFcPatternDestroy)(void*) = NULL;
-
-static int _spec_fc_ensure_locked(void) {
-    if (_spec_fc_so) return 1;
-    if (_spec_fc_init_attempted) return 0;
-    _spec_fc_init_attempted = 1;
-    _spec_fc_so = dlopen("libfontconfig.so.1", RTLD_LAZY | RTLD_LOCAL);
-    if (!_spec_fc_so) return 0;
-    pFcInit = (int (*)(void))dlsym(_spec_fc_so, "FcInit");
-    pFcPatternCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcPatternCreate");
-    pFcCharSetCreate = (void* (*)(void))dlsym(_spec_fc_so, "FcCharSetCreate");
-    pFcCharSetAddChar = (int (*)(void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetAddChar");
-    pFcCharSetDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcCharSetDestroy");
-    pFcPatternAddCharSet = (int (*)(void*, const char*, void*))dlsym(_spec_fc_so, "FcPatternAddCharSet");
-    pFcPatternGetCharSet = (int (*)(const void*, const char*, int, void**))dlsym(_spec_fc_so, "FcPatternGetCharSet");
-    pFcCharSetHasChar = (int (*)(const void*, uint32_t))dlsym(_spec_fc_so, "FcCharSetHasChar");
-    pFcConfigSubstitute = (int (*)(void*, void*, int))dlsym(_spec_fc_so, "FcConfigSubstitute");
-    pFcDefaultSubstitute = (void (*)(void*))dlsym(_spec_fc_so, "FcDefaultSubstitute");
-    pFcFontMatch = (void* (*)(void*, void*, int*))dlsym(_spec_fc_so, "FcFontMatch");
-    pFcPatternGetString = (int (*)(const void*, const char*, int, unsigned char**))dlsym(_spec_fc_so, "FcPatternGetString");
-    pFcPatternDestroy = (void (*)(void*))dlsym(_spec_fc_so, "FcPatternDestroy");
-    if (!pFcInit || !pFcPatternCreate || !pFcCharSetCreate || !pFcCharSetAddChar ||
-        !pFcCharSetDestroy || !pFcPatternAddCharSet || !pFcPatternGetCharSet ||
-        !pFcCharSetHasChar || !pFcConfigSubstitute || !pFcDefaultSubstitute ||
-        !pFcFontMatch || !pFcPatternGetString || !pFcPatternDestroy) {
-        dlclose(_spec_fc_so);
-        _spec_fc_so = NULL;
-        return 0;
-    }
-    pFcInit();
-    return 1;
-}
-
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) {
-    (void)italic;
-    if (mono >= 0 || !out_buf || out_cap <= 1 || bold <= 0) return 0;
-    uint32_t cp = (uint32_t)bold;
-    long long written = 0;
-    pthread_mutex_lock(&_spec_fc_mutex);
-    if (_spec_fc_ensure_locked()) {
-        void* cs = pFcCharSetCreate();
-        void* pat = pFcPatternCreate();
-        if (cs && pat) {
-            pFcCharSetAddChar(cs, cp);
-            pFcPatternAddCharSet(pat, "charset", cs);
-            pFcConfigSubstitute(NULL, pat, 0);
-            pFcDefaultSubstitute(pat);
-            int res = 0;
-            void* match = pFcFontMatch(NULL, pat, &res);
-            if (match) {
-                void* match_cs = NULL;
-                unsigned char* file = NULL;
-                if (pFcPatternGetCharSet(match, "charset", 0, &match_cs) == 0 && match_cs &&
-                    pFcCharSetHasChar(match_cs, cp) &&
-                    pFcPatternGetString(match, "file", 0, &file) == 0 && file) {
-                    size_t len = strlen((const char*)file);
-                    if (len > (size_t)(out_cap - 1)) len = (size_t)(out_cap - 1);
-                    memcpy((char*)(intptr_t)out_buf, file, len);
-                    ((char*)(intptr_t)out_buf)[len] = '\0';
-                    written = (long long)len;
-                }
-                pFcPatternDestroy(match);
-            }
-        }
-        if (pat) pFcPatternDestroy(pat);
-        if (cs) pFcCharSetDestroy(cs);
-    }
-    pthread_mutex_unlock(&_spec_fc_mutex);
-    return written;
+    (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap;
+    return 0;
 }
 #elif defined(_WIN32)
 typedef struct {

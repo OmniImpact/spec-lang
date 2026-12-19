@@ -67,28 +67,6 @@ static bool _spec_pal_localtime_utc(long long epoch_sec, struct tm* local_tm, st
 }
 #endif
 
-long long spec_time_monotonic_us(void) {
-    return spec_time_monotonic_ns() / 1000LL;
-}
-
-long long spec_time_monotonic_ms(void) {
-    return spec_time_monotonic_ns() / 1000000LL;
-}
-
-long long spec_time_epoch_ms(void) {
-    return spec_time_epoch_ns() / 1000000LL;
-}
-
-void spec_time_sleep_us(long long us) {
-    if (us <= 0) return;
-    spec_time_sleep_ns(us * 1000LL);
-}
-
-void spec_time_sleep_ms(long long ms) {
-    if (ms <= 0) return;
-    spec_time_sleep_ns(ms * 1000000LL);
-}
-
 static long long spec_days_from_civil_c(long long y, long long m, long long d) {
     y -= (m <= 2);
     long long era = (y >= 0 ? y : y - 399) / 400;

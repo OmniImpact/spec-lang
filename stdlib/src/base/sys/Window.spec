@@ -5,7 +5,7 @@ Class is Window{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
+		['base', 'sys', [as Mem(), OsError]],
 		['base', 'sysinternal', Window]
 	];
 
@@ -97,9 +97,7 @@ Class is Window{
 
 	## Returns the last windowing error message.
 	Function of String is lastError(){
-		local Int is cstr: base:sysinternal:Window:pal_window_last_error();
-		if { cstr == 0 } then { return ''; }
-		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
+		return OsError:lastMessage(default: '');
 	}
 
 	## Returns the next queued ASCII/key code, or `0` if none.
