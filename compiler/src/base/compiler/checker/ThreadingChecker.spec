@@ -631,6 +631,80 @@ Class is ThreadingChecker{
 		return best;
 	}
 
+	## True when [cd] is a structural inline control-flow call (`Conditional`/`Loops` or any `as Function` method).
+	local Function of Boolean is isControlFlowCall(CallData is cd){
+		if { cd:bareProvider == 'Conditional' || cd:bareProvider == 'Loops' } then {
+			return true;
+		}
+		local String is recvBase: cd:target:getSemType():baseName();
+		if { recvBase == 'Conditional' || recvBase == 'Loops' } then {
+			return true;
+		}
+		if { recvBase != '' && tc:isRegisteredClassName(name: recvBase) } then {
+			local Member is m: tc:lookupAnyMember(className: recvBase, methodName: cd:name);
+			if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:AS) } then {
+				return true;
+			}
+		}
+		if { cd:isBareCall } then {
+			local Array of String is provs: tc:bareScopeProviders(methodName: cd:name);
+			if { provs:length() == 1 } then {
+				local Member is pm: tc:lookupAnyMember(className: provs:get(index: 0, default: ''), methodName: cd:name);
+				if { pm:kind == MemberKind:METHOD && pm:hasModifier(kw: Keyword:AS) } then {
+					return true;
+				}
+			}
+		}
+		return false;
+	}
+
+	## Structurally checks whether calling [cd] on a borrowed receiver is guaranteed to return
+	## a fresh object without aliasing `self` or any mutable field of `self`.
+	local Function of Boolean is calleeReturnsFreshUnaliased(CallData is cd){
+		local String is recvBase: cd:target:getSemType():baseName();
+		if { recvBase == '' || !tc:isRegisteredClassName(name: recvBase) } then { return false; }
+		local Member is m: tc:lookupAnyMember(className: recvBase, methodName: cd:name);
+		if { m:kind != MemberKind:METHOD || m:body:length() == 0 } then { return false; }
+		local ClassInfo is cls: tc:findClass(name: recvBase);
+		if { cls:name == '' } then { return false; }
+		local Map of Int is mutableSelf: Map();
+		mutableSelf:set(key: ':', value: 1);
+		mutableSelf:set(key: 'self', value: 1);
+		times cls:members:length() { (Int is fi)
+			local Member is fm: cls:members:get(index: fi);
+			if { fm:kind == MemberKind:FIELD && !isLockSafeSem(st: tc:semTypeFromAst(t: fm:memberType)) } then {
+				mutableSelf:set(key: fm:name, value: 1);
+			}
+		}
+		local Map of Boolean is emptySh: Map();
+		local Boolean is aliasesSelf: false;
+		times m:body:length() { (Int is si)
+			match m:body:get(index: si) when [
+				Statement:Return: local Function(Expression is re, Boolean is hr){
+					if { hr && exprRefBorrowedDepth(expr: re, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+						aliasesSelf: true;
+					}
+				},
+				Statement:VarDecl: local Function([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
+					if { hi && exprRefBorrowedDepth(expr: ie, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+						mutableSelf:set(key: vn, value: 1);
+					}
+				}
+			] default {}
+		}
+		if { !aliasesSelf } then {
+			local Statement is lastSt: m:body:get(index: m:body:length() - 1);
+			match lastSt when [
+				Statement:Expr: local Function(Expression is le){
+					if { exprRefBorrowedDepth(expr: le, borrowed: mutableSelf, shadowed: emptySh) > 0 } then {
+						aliasesSelf: true;
+					}
+				}
+			] default {}
+		}
+		return !aliasesSelf;
+	}
+
 	local Function of Int is lockBorrowDepthInMap(Expression is expr, Map of Int is borrowed){
 		local SemType is eSem: expr:getSemType();
 		if { isLockSafeSem(st: eSem) } then {
@@ -676,15 +750,15 @@ Class is ThreadingChecker{
 				return stmtsRefBorrowedDepth(stmts: body, borrowed: borrowed, shadowed: sh);
 			},
 			Expression:Call: local Function of Int(CallData is cd){
-				if { cd:name == 'copy' || cd:name == 'clone' } then {
-					return 0;
-				}
-				if { cd:name == 'if' || cd:name == 'unless' || cd:name == 'match' } then {
+				if { isControlFlowCall(cd: cd) } then {
 					local Int is best: 0;
 					times cd:args:length() { (Int is ai)
 						best: maxInt(a: best, b: lockBorrowDepthInMap(expr: cd:args:get(index: ai):value, borrowed: borrowed));
 					}
 					return best;
+				}
+				if { calleeReturnsFreshUnaliased(cd: cd) } then {
+					return 0;
 				}
 				return lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
 			},
@@ -742,7 +816,7 @@ Class is ThreadingChecker{
 			Expression:Call: local Function of Boolean(CallData is cd){
 				local Int is tgtDepth: lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
 				local Boolean is hit: false;
-				local Boolean is isBranch: cd:name == 'if' || cd:name == 'unless' || cd:name == 'match';
+				local Boolean is isBranch: isControlFlowCall(cd: cd);
 				times cd:args:length() { (Int is ai)
 					local Expression is av: cd:args:get(index: ai):value;
 					if { !isBranch } then {
