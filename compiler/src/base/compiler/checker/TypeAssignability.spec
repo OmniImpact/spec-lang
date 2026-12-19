@@ -25,10 +25,15 @@ Class is TypeAssignability{
 		tc:classByBare: Map();
 		tc:classByFloor: Map();
 		tc:classByNested: Map();
+		tc:classesByFile: Map();
+		tc:accessGrantCache: Map();
+		tc:returnCallerCache: Map();
 		local Int is count: tc:programClasses:length();
-		local Int is i: 0;
-		while { i < count } {
+		times count { (Int is i)
 			local ClassInfo is c: tc:programClasses:get(index: i);
+			local Array of ClassInfo is fArr: tc:classesByFile:get(key: c:sourceFile, default: Array());
+			fArr:add(item: c);
+			tc:classesByFile:set(key: c:sourceFile, value: fArr);
 			local String is cNs: c:namespaceJoined();
 			if { cNs != '' && c:outerName == '' } then {
 				local Array of String is nsArr: tc:nsToClasses:get(key: cNs, default: Array());
@@ -61,7 +66,6 @@ Class is TypeAssignability{
 					tc:classByNested:set(key: nq, value: c);
 				}
 			}
-			i++;
 		}
 	}
 

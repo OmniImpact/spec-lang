@@ -49,6 +49,9 @@ Class is Loader{
 	[String] is libDirs: [];
 	local [String] is libDirPrefixes: [];
 	local String is lastScanInputDir: '';
+	local Map of Boolean is scannedDirs: Map();
+	local Map of ClassInfo is loadedByName: Map();
+	local Map of ClassInfo is loadedByFull: Map();
 
 	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
 	Function is setPlugins(PluginRegistry is plugins){
@@ -58,6 +61,8 @@ Class is Loader{
 	replace Function is init(){
 		loadedFiles: Map();
 		loadedClasses: [];
+		loadedByName: Map();
+		loadedByFull: Map();
 		seenClassNames: Map();
 		parseErrors: [];
 		diagnosticErrors: [];
@@ -89,6 +94,8 @@ Class is Loader{
 	Function is cleanup(){
 		loadedFiles: Map();
 		loadedClasses: [];
+		loadedByName: Map();
+		loadedByFull: Map();
 		seenClassNames: Map();
 		parseErrors: [];
 		diagnosticErrors: [];
@@ -110,6 +117,8 @@ Class is Loader{
 	Function is resetForNextProgram(String is nextRootPath){
 		loadedFiles: Map();
 		loadedClasses: [];
+		loadedByName: Map();
+		loadedByFull: Map();
 		seenClassNames: Map();
 		parseErrors: [];
 		diagnosticErrors: [];
@@ -274,6 +283,10 @@ Class is Loader{
 		if { !dup } then {
 			seenClassNames:set(key: qName, value: 'true');
 			loadedClasses:push(item: c);
+			loadedByFull:set(key: qName, value: c);
+			if { !loadedByName:has(key: c:name) } then {
+				loadedByName:set(key: c:name, value: c);
+			}
 		}
 		:collectImportsFromClass(c: c);
 	}
@@ -391,6 +404,7 @@ Class is Loader{
 	Function is buildScanIndex(){
 		classPaths: Map();
 		packageDirs: Map();
+		scannedDirs: Map();
 		# 0. User-configured source directories (highest priority project roots).
 		each extraSourceDirs { (String is d)
 			if { d != '' } then {
@@ -436,21 +450,20 @@ Class is Loader{
 	## @param dir: Directory to scan.
 	## @param depth: Current recursion depth.
 	Function is scanTree(String is dir, Int is depth){
-		# the depth is the SYMLINK-CYCLE guard — a
-		# cycle of directory symlinks yields a fresh path string per
-		# visit, so no visited set can catch it (the documented exception
-		# to terminate-on-revisit). 32 levels is beyond any legitimate
-		# package tree; a hit means a loop in the filesystem, not a
-		# language limit.
 		if { depth > 32 } then {
 			return;
 		}
+		local String is normDir: normPathKey(rawPath: dir);
+		if { scannedDirs:has(key: normDir) } then {
+			return;
+		}
+		scannedDirs:set(key: normDir, value: true);
 		local Array of String is entries: Dir:dirList(path: dir);
 		entries:each(action: local Function(String is name){
 			if { name:startsWith(prefix: '.') } then {
 				return;
 			}
-			local String is child: (dir . '/' . name):copy();
+			local String is child: "{{dir}}/{{name}}";
 			if { name:endsWith(suffix: '.spec') } then {
 				local String is stem: name:substring(start: 0, end: name:length() - 5);
 				if { classPaths:has(key: stem) } then {
@@ -465,8 +478,7 @@ Class is Loader{
 				}
 				return;
 			}
-			local Array of String is subEntries: Dir:dirList(path: child);
-			if { subEntries:length() > 0 } then {
+			if { Dir:isDir(path: child) } then {
 				:scanTree(dir: child, depth: depth + 1);
 			}
 		});
@@ -492,9 +504,24 @@ Class is Loader{
 	## Used when a resolution candidate fails its namespace check.
 	##
 	## @param index: The loadedClasses length to restore.
+	local Function is rebuildLoadedIndexes(){
+		loadedByName: Map();
+		loadedByFull: Map();
+		times loadedClasses:length() { (Int is i)
+			local ClassInfo is c: loadedClasses:get(index: i);
+			local String is qName: "{{c:namespaceJoined()}}:{{c:name}}";
+			loadedByFull:set(key: qName, value: c);
+			if { !loadedByName:has(key: c:name) } then {
+				loadedByName:set(key: c:name, value: c);
+			}
+		}
+	}
+
 	Function is unloadClassesFrom(Int is index){
+		local Boolean is popped: false;
 		while { loadedClasses:length() > index } {
 			local ClassInfo is c: loadedClasses:pop();
+			popped: true;
 			seenClassNames:remove(key: c:namespaceJoined() . ':' . c:name);
 			if { c:members:length() > 0 } then {
 				local String is sf: c:members:get(index: 0):sourceFile;
@@ -503,6 +530,7 @@ Class is Loader{
 				}
 			}
 		}
+		if { popped } then { :rebuildLoadedIndexes(); }
 	}
 
 	## True when the loaded program now provides [className] declaring the
@@ -699,6 +727,8 @@ Class is Loader{
 	local Function of InfixRegistry is runPass1(String is rootPath){
 		loadedFiles: Map();
 		loadedClasses: [];
+		loadedByName: Map();
+		loadedByFull: Map();
 		seenClassNames: Map();
 		parseErrors: [];
 		diagnosticErrors: [];
@@ -836,6 +866,7 @@ Class is Loader{
 				loadedClasses:set(index: li, item: byKey:get(key: k, default: oldC));
 			}
 		}
+		:rebuildLoadedIndexes();
 		:synthesizeInstanceImports();
 		:hoistAnonymousClassesFor(classes: freshClasses);
 		:appendImplicitClass();
@@ -930,6 +961,8 @@ Class is Loader{
 					}
 				}
 				loadedClasses:push(item: anonCls);
+				loadedByName:set(key: uniqueName, value: anonCls);
+				loadedByFull:set(key: "{{anonCls:namespaceJoined()}}:{{uniqueName}}", value: anonCls);
 			},
 			Expression:Call: local Function(CallData is c){
 				hoistAnonInExpr(expr: c:target, owner: owner, seqBox: seqBox);
@@ -997,19 +1030,7 @@ Class is Loader{
 	## @param name: Class name.
 	## @return: The [ClassInfo], or an empty-named node when absent.
 	Function of ClassInfo is findLoadedClass(String is name){
-		local ClassInfo is res: (name: '', baseClass: '', members: []);
-		local Boolean is found: false;
-		local Int is count: loadedClasses:length();
-		local Int is idx: 0;
-		while { !found && idx < count } {
-			local ClassInfo is cand: loadedClasses:get(index: idx);
-			idx++;
-			if { cand:name == name } then {
-				res: cand;
-				found: true;
-			}
-		}
-		return res;
+		return loadedByName:get(key: name, default: ClassInfo(name: '', baseClass: '', members: []));
 	}
 
 	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s
@@ -1085,19 +1106,7 @@ Class is Loader{
 
 	## Looks up a loaded class by exact class [name] and colon-joined namespace [nsJoined].
 	Function of ClassInfo is findLoadedClassInNamespace(String is name, String is nsJoined){
-		local ClassInfo is res: (name: '', baseClass: '', members: []);
-		local Boolean is found: false;
-		local Int is count: loadedClasses:length();
-		local Int is idx: 0;
-		while { !found && idx < count } {
-			local ClassInfo is cand: loadedClasses:get(index: idx);
-			idx++;
-			if { cand:name == name && cand:namespaceJoined() == nsJoined } then {
-				res: cand;
-				found: true;
-			}
-		}
-		return res;
+		return loadedByFull:get(key: "{{nsJoined}}:{{name}}", default: ClassInfo(name: '', baseClass: '', members: []));
 	}
 
 	## Appends `Class` as the parent of every class without explicit parents

@@ -934,7 +934,14 @@ Class is CallTypeInferrer{
 	## `Control:returnCaller(value:)` against the enclosing function's return type.
 	local Function is checkCallerReturnCall(Member is selected, SemType is recvSem){
 		if { selected:body:length() == 0 } then { return; }
-		local String is rcBase: findReturnCallerBaseInStmts(stmts: selected:body);
+		local String is rcKey: "{{selected:sourceFile}}|{{recvSem:baseName()}}|{{selected:name}}:{{selected:line}}:{{selected:body:length()}}";
+		local String is rcBase: '';
+		if { tc:returnCallerCache:has(key: rcKey) } then {
+			rcBase: tc:returnCallerCache:get(key: rcKey, default: '');
+		} else {
+			rcBase: findReturnCallerBaseInStmts(stmts: selected:body);
+			tc:returnCallerCache:set(key: rcKey, value: rcBase);
+		}
 		if { rcBase == '' } then { return; }
 		local SemType is callerSem: tc:currentMethodReturnSem;
 		if { callerSem:isEmpty() || callerSem:isVoid() } then {

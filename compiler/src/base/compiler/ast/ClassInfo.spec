@@ -35,6 +35,8 @@ Class is ClassInfo{
 
 	## Source file where the class was declared.
 	String is sourceFile: '';
+	local String is cachedNsJoined: '';
+	local Boolean is hasCachedNs: false;
 
 	## Primary parent class name (empty when none).
 	String is baseClass: '';
@@ -147,7 +149,16 @@ Class is ClassInfo{
 	## The class's declared namespace, joined with ':' ('' when undeclared).
 	##
 	## @return: The namespace path, e.g. 'base:sysinternal'.
+	## Precomputes read-only namespace metadata before parallel checker/IR passes.
+	Function is precomputeCaches(){
+		hasCachedNs: false;
+		cachedNsJoined: namespaceJoined();
+		hasCachedNs: true;
+	}
+
+	## The class's declared namespace joined with `:` (empty when undeclared).
 	Function of String is namespaceJoined(){
+		if { hasCachedNs } then { return cachedNsJoined; }
 		local String is joined: '';
 		local Int is count: members:length();
 		local Int is idx: 0;
@@ -283,6 +294,7 @@ Class is ClassInfo{
 
 	Function is setOuterNamespace(String is ns){
 		outerNamespace: ns;
+		hasCachedNs: false;
 	}
 
 	Function is withBaseClasses(String is name, [String] is baseClasses, [Member] is members){
@@ -290,6 +302,7 @@ Class is ClassInfo{
 		:baseClasses: baseClasses;
 		baseClass: if({ baseClasses:length() > 0 }, { baseClasses:get(index: 0) }, { '' });
 		:members: members;
+		hasCachedNs: false;
 	}
 
 	## Sets the generic type parameter names.

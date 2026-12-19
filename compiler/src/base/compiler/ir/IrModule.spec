@@ -10,7 +10,7 @@ Class is IrModule{
 	];
 
 	[IrStruct] is structs: [];
-	Map of Boolean is structSeen: Map();
+	Map of IrStruct is structMap: Map();
 	[IrFunction] is functions: [];
 	[String] is stringLiterals: [];
 	Map of Int is stringIds: Map();
@@ -57,12 +57,12 @@ Class is IrModule{
 	}
 
 	Function of Boolean is hasStruct(String is name){
-		return structSeen:has(key: name);
+		return structMap:has(key: name);
 	}
 
 	Function is addStruct(IrStruct is s){
-		if { structSeen:has(key: s:name) } then { return; }
-		structSeen:set(key: s:name, value: true);
+		if { structMap:has(key: s:name) } then { return; }
+		structMap:set(key: s:name, value: s);
 		structs:push(item: s);
 	}
 
@@ -71,17 +71,6 @@ Class is IrModule{
 	}
 
 	Function of IrStruct is findStruct(String is name){
-		local Int is i: 0;
-		local Boolean is found: false;
-		local IrStruct is res: (name: '');
-		while { i < structs:length() && !found } {
-			local IrStruct is s: structs:get(index: i);
-			if { s:name == name } then {
-				res: s;
-				found: true;
-			}
-			i++;
-		}
-		return res;
+		return structMap:get(key: name, default: IrStruct(name: ''));
 	}
 }

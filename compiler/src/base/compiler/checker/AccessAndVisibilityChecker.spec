@@ -641,107 +641,36 @@ Class is AccessAndVisibilityChecker{
 	## @param targetNsSegs: The target's declared namespace segments ([] when unknown).
 	## @return: true when the file grants access.
 	Function of Boolean is fileGrants(String is sourceFile, String is targetName, Array of String is targetNsSegs){
-		# An empty sourceFile is one anonymous unit (the self-checking
-		# snippets): its classes grant one another.
+		if { !tc:classesByFile:has(key: sourceFile) } then { return false; }
+		local Array of ClassInfo is fileClasses: tc:classesByFile:get(key: sourceFile, default: Array());
 		local Boolean is granted: false;
 		local Int is pci: 0;
-		while { !granted && pci < tc:programClasses:length() } {
-			local ClassInfo is c: tc:programClasses:get(index: pci);
-			if { c:sourceFile == sourceFile } then {
-				# the flattened nested classes match their qualified
-				# identity too — the outer's own rewritten references
-				# ('LibA:Helper') grant as the bare declaration does.
-				if { c:name == targetName || c:qualifiedName() == targetName } then {
-					return true;
-				}
-				local Int is mi: 0;
-				while { !granted && mi < c:members:length() } {
-					local Member is m: c:members:get(index: mi);
-					if { m:name == 'using' && m:hasInit } then {
-						match m:initExpr when [
-							Expression:ArrayLit: local Function([Expression] is items){
-								local Int is ii: 0;
-								while { !granted && ii < items:length() } {
-									match items:get(index: ii) when [
-										Expression:ArrayLit: local Function([Expression] is segs){
-											local String is terminal: '';
-											local Array of String is terminals: Array();
-											local Array of String is nsSegs: Array();
-											times segs:length() { (Int is si)
-												match segs:get(index: si) when [
-													Expression:Ident: local Function(String is s){
-														terminal: s;
-													},
-													Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-														terminal: target;
-														match inner when [
-															Expression:Ident: local Function(String is orig){
-																terminals:add(item: orig);
-															}
-														] default {}
-													},
-													Expression:UsingAs: local Function(String is className, [NamedArg] is args){
-														terminal: className;
-													},
-													Expression:ArrayLit: local Function([Expression] is grpItems){
-														times grpItems:length() { (Int is gi)
-															match grpItems:get(index: gi) when [
-																Expression:Ident: local Function(String is gs){
-																	terminals:add(item: gs);
-																},
-																Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-																	terminals:add(item: target);
-																	match inner when [
-																		Expression:Ident: local Function(String is orig){
-																			terminals:add(item: orig);
-																		}
-																	] default {}
-																},
-																Expression:UsingAs: local Function(String is gclassName, [NamedArg] is gargs){
-																	terminals:add(item: gclassName);
-																}
-															] default {}
-														}
-													},
-													Expression:StringLit: local Function(String is s){
-														if { s != '*' } then {
-															nsSegs:add(item: s);
-														}
-													}
-												] default {
-												}
-											}
-											# The as-form and plain type import both grant the class
-											# itself (type annotations, construction, static/instance
-											# calls) as well as qualified nested references ('Outer:Inner').
-											local String is targetRoot: targetName:split(delimiter: ':'):get(index: 0);
-											if { terminal == targetName || terminal == targetRoot } then {
-												granted: true;
-											}
-											terminals:each(action: local Function(String is tm){
-												if { tm == targetName || tm == targetRoot } then {
-													granted: true;
-												}
-											});
-											if {
-												terminal == ''
-												&& terminals:length() == 0
-												&& targetNsSegs:length() > 0
-												&& namespaceHasPrefix(fullSegs: targetNsSegs, prefixSegs: nsSegs)
-											} then {
-												granted: true;
-											}
+		while { !granted && pci < fileClasses:length() } {
+			local ClassInfo is c: fileClasses:get(index: pci);
+			if { c:name == targetName || c:qualifiedName() == targetName } then {
+				return true;
+			}
+			local Int is mi: 0;
+			while { !granted && mi < c:members:length() } {
+				local Member is m: c:members:get(index: mi);
+				if { m:name == 'using' && m:hasInit } then {
+					match m:initExpr when [
+						Expression:ArrayLit: local Function([Expression] is items){
+							local Int is ii: 0;
+							while { !granted && ii < items:length() } {
+								match items:get(index: ii) when [
+									Expression:ArrayLit: local Function([Expression] is segs){
+										if { usingSegsGrantTarget(segs: segs, targetName: targetName, targetNsSegs: targetNsSegs) } then {
+											granted: true;
 										}
-									] default {
 									}
-									ii++;
-								}
+								] default {}
+								ii++;
 							}
-						] default {
 						}
-					}
-					mi++;
+					] default {}
 				}
+				mi++;
 			}
 			pci++;
 		}
@@ -803,6 +732,19 @@ Class is AccessAndVisibilityChecker{
 		if { visited:has(key: className) || className == '' } then {
 			return false;
 		}
+		local Boolean is isRoot: visited:length() == 0;
+		local String is cacheKey: if({ isRoot }, { "{{tc:classLookupKey(cls: tc:currentClassDef)}}|{{className}}->{{targetName}}" }, { '' });
+		if { isRoot && tc:accessGrantCache:has(key: cacheKey) } then {
+			return tc:accessGrantCache:get(key: cacheKey, default: false);
+		}
+		local Boolean is res: accessInClassUncached(className: className, targetName: targetName, visited: visited);
+		if { isRoot } then {
+			tc:accessGrantCache:set(key: cacheKey, value: res);
+		}
+		return res;
+	}
+
+	local Function of Boolean is accessInClassUncached(String is className, String is targetName, Map of String is visited){
 		visited:set(key: className, value: 'true');
 		if { className == targetName } then {
 			return true;

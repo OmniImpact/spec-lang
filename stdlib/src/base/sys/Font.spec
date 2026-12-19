@@ -379,10 +379,10 @@ Class is Font{
 	local Function of String is findFallbackFontPath(Int is cp){
 		local String is os: Process:osName();
 		return match os when [
-			'linux': FontConfig:findFallbackPath(cp: cp),
-			'windows': WinFontScan:findFallbackPath(cp: cp),
-			'macos': palFindPath(mono: -1, bold: cp, italic: 0),
-			else: ''
+			'linux': { FontConfig:findFallbackPath(cp: cp) },
+			'windows': { WinFontScan:findFallbackPath(cp: cp) },
+			'macos': { palFindPath(mono: -1, bold: cp, italic: 0) },
+			else: { '' }
 		];
 	}
 

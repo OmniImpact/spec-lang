@@ -133,6 +133,9 @@ Class is TypeChecker{
 	Map of ClassInfo is classByBare: Map:init();
 	Map of ClassInfo is classByFloor: Map:init();
 	Map of ClassInfo is classByNested: Map:init();
+	Map of Array of ClassInfo is classesByFile: Map();
+	Map of Boolean is accessGrantCache: Map();
+	Map of String is returnCallerCache: Map();
 	ClassInfo is currentClassDef: (name: '', baseClass: '', members: []);
 
 	## Source file of the class currently being analyzed.
@@ -1069,6 +1072,9 @@ Class is TypeChecker{
 				}
 			}
 			fi++;
+		}
+		times flattened:length() { (Int is pi)
+			flattened:get(index: pi):precomputeCaches();
 		}
 		programClasses: flattened;
 		:rebuildClassIndex();

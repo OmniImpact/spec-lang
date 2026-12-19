@@ -5,7 +5,8 @@ Class is IrStruct{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', IrType]
+		['base', 'compiler', 'ir', IrType],
+		['base', 'struct', Map]
 	];
 
 	String is name: '';
@@ -32,6 +33,10 @@ Class is IrStruct{
 	[String] is heldNames: [];
 	[String] is heldGetters: [];
 	Boolean is isAnonymous: false;
+	local Map of Int is fieldIndexMap: Map();
+	local Int is fieldIndexCount: 0;
+	local Map of Int is vtableSlotMap: Map();
+	local Int is vtableSlotCount: 0;
 
 	replace Function is init(){
 	}
@@ -46,6 +51,10 @@ Class is IrStruct{
 		fieldTypes:push(item: ty);
 		local Boolean is isPtr: ty == IrType:Ptr;
 		fieldIsArc:push(item: isPtr);
+		if { !fieldIndexMap:has(key: name) } then {
+			fieldIndexMap:set(key: name, value: idx);
+		}
+		fieldIndexCount: fieldNames:length();
 		return idx;
 	}
 
@@ -54,31 +63,41 @@ Class is IrStruct{
 		fieldNames:push(item: name);
 		fieldTypes:push(item: ty);
 		fieldIsArc:push(item: isArc);
+		if { !fieldIndexMap:has(key: name) } then {
+			fieldIndexMap:set(key: name, value: idx);
+		}
+		fieldIndexCount: fieldNames:length();
 		return idx;
 	}
 
 	Function of Int is fieldIndex(String is name){
-		local Int is res: -1;
-		local Int is i: 0;
-		while { i < fieldNames:length() && res < 0 } {
-			if { fieldNames:get(index: i) == name } then {
-				res: i;
+		local Int is n: fieldNames:length();
+		if { fieldIndexCount != n } then {
+			fieldIndexMap: Map();
+			times n { (Int is i)
+				local String is fn: fieldNames:get(index: i);
+				if { !fieldIndexMap:has(key: fn) } then {
+					fieldIndexMap:set(key: fn, value: i);
+				}
 			}
-			i++;
+			fieldIndexCount: n;
 		}
-		return res;
+		return fieldIndexMap:get(key: name, default: -1);
 	}
 
 	Function of Int is vtableSlot(String is mname){
-		local Int is res: -1;
-		local Int is i: 0;
-		while { i < vtableMethodNames:length() && res < 0 } {
-			if { vtableMethodNames:get(index: i) == mname } then {
-				res: i;
+		local Int is n: vtableMethodNames:length();
+		if { vtableSlotCount != n } then {
+			vtableSlotMap: Map();
+			times n { (Int is i)
+				local String is mn: vtableMethodNames:get(index: i);
+				if { !vtableSlotMap:has(key: mn) } then {
+					vtableSlotMap:set(key: mn, value: i);
+				}
 			}
-			i++;
+			vtableSlotCount: n;
 		}
-		return res;
+		return vtableSlotMap:get(key: mname, default: -1);
 	}
 
 	Function is setVtableMethod(String is mname, String is fnName){
@@ -88,8 +107,11 @@ Class is IrStruct{
 				vtableFns:set(index: idx, item: fnName);
 			}
 		} else {
+			local Int is newIdx: vtableMethodNames:length();
 			vtableMethodNames:push(item: mname);
 			vtableFns:push(item: fnName);
+			vtableSlotMap:set(key: mname, value: newIdx);
+			vtableSlotCount: vtableMethodNames:length();
 		}
 	}
 }
