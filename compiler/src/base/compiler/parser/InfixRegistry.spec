@@ -7,10 +7,21 @@ Class is InfixRegistry{
 	replace [String] is namespace: ['base', 'compiler', 'parser'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'parser', InfixSignature],
+		['base', 'compiler', 'lexer', [Lexer, Keyword]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, ProgramNode]],
+		['base', 'compiler', 'parser', [InfixSignature, Parser]],
+		['base', 'data', ToolchainConfig],
 		['base', 'struct', Map],
-		['base', 'sys', as Process()]
+		['base', 'sys', [File, Dir, Thread, as Process()]],
+		['base', 'sys', 'thread', Mutex]
 	];
+
+	## Thread-safe lazy cache of built-in `as Function` signatures parsed once from
+	## `stdlib/src/base/sys/{Conditional,Loops}.spec` headers for standalone single-file callers.
+	held Mutex is builtinInitLock: ();
+	held |Boolean| is builtinLoaded: false;
+	held |Int| is builtinInitOwnerTid: 0;
+	held Map[String, [InfixSignature]] is builtinCache: Map();
 
 	## Provider class key (`ns:ClassName`) -> all `as Function` overloads declared on that provider.
 	local Map of [InfixSignature] is providerSignatures: Map();
@@ -118,80 +129,106 @@ Class is InfixRegistry{
 		return false;
 	}
 
+	local held Function is collectHeaderInfix(ClassInfo is c, Map[String, [InfixSignature]] is cache){
+		times c:members:length() { (Int is mi)
+			local Member is m: c:members:get(index: mi);
+			if { m:kind == MemberKind:CLASS } then {
+				InfixRegistry:collectHeaderInfix(c: m:nestedClass, cache: cache);
+			}
+			if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:AS) } then {
+				local Int is minArity: 0;
+				local Int is maxArity: m:params:length();
+				local [String] is paramNames: [];
+				local [Boolean] is paramIsFn: [];
+				times maxArity { (Int is pi)
+					local Parameter is p: m:params:get(index: pi);
+					if { !p:hasDefault && !p:isVariadic } then {
+						minArity: minArity + 1;
+					}
+					paramNames:push(item: p:name);
+					paramIsFn:push(item: p:paramType:name == 'Function');
+				}
+				local InfixSignature is sig: (
+					name: m:name,
+					minArity: minArity,
+					maxArity: maxArity,
+					paramNames: paramNames,
+					paramIsFunction: paramIsFn
+				);
+				local [InfixSignature] is empty: [];
+				if { cache:has(key: m:name) } then {
+					cache:get(key: m:name, default: empty):push(item: sig);
+				} else {
+					cache:set(key: m:name, value: [sig]);
+				}
+			}
+		}
+	}
+
+	local held Function is loadProviderFileHeaders(String is path, Map[String, [InfixSignature]] is cache){
+		local File is fs: ();
+		if { !fs:fileExists(path: path) } then { return; }
+		local String is src: fs:fileRead(path: path, default: '');
+		if { src == '' } then { return; }
+		local Lexer is lexer: (source: src);
+		lexer:setSourceFile(file: path);
+		local Parser is parser: (tokens: []);
+		parser:setLexer(lexer: lexer);
+		parser:setSourceFile(file: path);
+		local ProgramNode is prog: parser:parseProgramHeaders();
+		times prog:classes:length() { (Int is ci)
+			InfixRegistry:collectHeaderInfix(c: prog:classes:get(index: ci), cache: cache);
+		}
+	}
+
+	local held Function of String is resolveStdlibSrcDir(){
+		local File is fs: ();
+		if { fs:fileExists(path: 'stdlib/src/base/sys/Conditional.spec') } then {
+			return 'stdlib/src';
+		}
+		local Dir is dir: ();
+		local String is exe: dir:exePath();
+		local Int is binIdx: exe:indexOf(search: '/bin/', default: -1);
+		if { binIdx > 0 } then {
+			local String is cand: "{{exe:substring(start: 0, end: binIdx)}}/stdlib/src";
+			if { fs:fileExists(path: "{{cand}}/base/sys/Conditional.spec") } then {
+				return cand;
+			}
+		}
+		return ToolchainConfig:resolveStdlibDir(projectDir: '.');
+	}
+
+	local held Function is ensureBuiltinInfixLoaded(){
+		local Thread is th: ();
+		local Int is tid: th:currentId();
+		if { InfixRegistry:builtinInitOwnerTid:get() == tid } then { return; }
+		InfixRegistry:builtinInitLock:lock();
+		if { !InfixRegistry:builtinLoaded:get() } then {
+			InfixRegistry:builtinInitOwnerTid:set(value: tid);
+			local String is stdlibDir: InfixRegistry:resolveStdlibSrcDir();
+			if { stdlibDir != '' } then {
+				InfixRegistry:loadProviderFileHeaders(path: "{{stdlibDir}}/base/sys/Conditional.spec", cache: InfixRegistry:builtinCache);
+				InfixRegistry:loadProviderFileHeaders(path: "{{stdlibDir}}/base/sys/Loops.spec", cache: InfixRegistry:builtinCache);
+			}
+			Process:mapFreeze(m: InfixRegistry:builtinCache);
+			InfixRegistry:builtinLoaded:set(value: true);
+			InfixRegistry:builtinInitOwnerTid:set(value: 0);
+		}
+		InfixRegistry:builtinInitLock:unlock();
+	}
+
 	## Fallback built-in `as Function` signatures inherited from `Class`
-	## (`Conditional` and `Loops`), used by standalone single-file `Parser`
-	## callers (`speclint`, `speclsp`, parser tests) when no `Loader` table is attached.
+	## (`Conditional` and `Loops`), lazily parsed once from stdlib headers into a frozen
+	## in-memory cache for standalone single-file `Parser` callers (`speclint`, `speclsp`, parser tests).
 	Function of [InfixSignature] is lookupBuiltinInfix(String is name){
-		if { name == 'if' } then {
-			return [
-				InfixSignature(name: 'if', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
-				InfixSignature(name: 'if', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true]),
-				InfixSignature(name: 'if', minArity: 4, maxArity: 4, paramNames: ['check', 'then', 'else', 'finally'], paramIsFunction: [true, true, true, true])
-			];
+		if { !InfixRegistry:builtinLoaded:get() } then {
+			local Thread is th: ();
+			if { InfixRegistry:builtinInitOwnerTid:get() == th:currentId() } then {
+				return [];
+			}
+			InfixRegistry:ensureBuiltinInfixLoaded();
 		}
-		if { name == 'unless' } then {
-			return [
-				InfixSignature(name: 'unless', minArity: 2, maxArity: 2, paramNames: ['check', 'then'], paramIsFunction: [true, true]),
-				InfixSignature(name: 'unless', minArity: 3, maxArity: 3, paramNames: ['check', 'then', 'else'], paramIsFunction: [true, true, true])
-			];
-		}
-		if { name == 'try' } then {
-			return [
-				InfixSignature(name: 'try', minArity: 2, maxArity: 2, paramNames: ['body', 'guard'], paramIsFunction: [true, true])
-			];
-		}
-		if { name == 'match' } then {
-			return [
-				InfixSignature(name: 'match', minArity: 1, maxArity: 1, paramNames: ['when'], paramIsFunction: [false]),
-				InfixSignature(name: 'match', minArity: 2, maxArity: 2, paramNames: ['on', 'when'], paramIsFunction: [false, false]),
-				InfixSignature(name: 'match', minArity: 3, maxArity: 3, paramNames: ['on', 'when', 'default'], paramIsFunction: [false, false, true])
-			];
-		}
-		if { name == 'while' } then {
-			return [
-				InfixSignature(name: 'while', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
-			];
-		}
-		if { name == 'until' } then {
-			return [
-				InfixSignature(name: 'until', minArity: 2, maxArity: 2, paramNames: ['evaluate', 'iteration'], paramIsFunction: [true, true])
-			];
-		}
-		if { name == 'repeat' } then {
-			return [
-				InfixSignature(name: 'repeat', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
-			];
-		}
-		if { name == 'times' } then {
-			return [
-				InfixSignature(name: 'times', minArity: 2, maxArity: 2, paramNames: ['count', 'worker'], paramIsFunction: [false, true])
-			];
-		}
-		if { name == 'range' } then {
-			return [
-				InfixSignature(name: 'range', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
-			];
-		}
-		if { name == 'downto' } then {
-			return [
-				InfixSignature(name: 'downto', minArity: 3, maxArity: 3, paramNames: ['start', 'end', 'worker'], paramIsFunction: [false, false, true])
-			];
-		}
-		if { name == 'rangeStep' } then {
-			return [
-				InfixSignature(name: 'rangeStep', minArity: 4, maxArity: 4, paramNames: ['start', 'end', 'step', 'worker'], paramIsFunction: [false, false, false, true])
-			];
-		}
-		if { name == 'each' } then {
-			return [
-				InfixSignature(name: 'each', minArity: 2, maxArity: 2, paramNames: ['list', 'action'], paramIsFunction: [false, true])
-			];
-		}
-		if { name == 'forever' } then {
-			return [
-				InfixSignature(name: 'forever', minArity: 1, maxArity: 1, paramNames: ['worker'], paramIsFunction: [true])
-			];
-		}
-		return [];
+		local [InfixSignature] is empty: [];
+		return InfixRegistry:builtinCache:get(key: name, default: empty);
 	}
 }
