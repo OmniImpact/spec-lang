@@ -1242,7 +1242,7 @@ Class is IrStaticAnalysis{
 						}
 					] default {}
 				} else {
-					if { cnm != 'if' && cnm != 'while' && cnm != 'until' && cnm != 'repeat' && cnm != 'match' && cnm != 'branch' && cnm != 'lazy' && cnm != 'eval' && cnm != 'get' && cnm != 'set' && cnm != 'add' && cnm != 'length' && cnm != 'has' && cnm != 'toString' && cnm != 'destroy' } then {
+					if { cnm != 'if' && cnm != 'while' && cnm != 'until' && cnm != 'repeat' && cnm != 'match' && cnm != 'branch' && cnm != 'lazy' && cnm != 'eval' && cnm != 'destroy' } then {
 						local SemType is rtSem: call:target:getSemType();
 						if { rtSem:isLocked() && cnm == 'with' } then {
 							local SemType is lkCallSem: expr:getSemType();
