@@ -170,7 +170,9 @@ long long spec_pal_vm_realloc(long long addr, long long old_bytes, long long new
 #include <mach-o/dyld.h>
 #include <mach/mach.h>
 #include <mach/mach_init.h>
+#include <mach/mach_time.h>
 #include <mach/task.h>
+#include <libproc.h>
 #include <sys/sysctl.h>
 #include <dlfcn.h>
 #include <AudioToolbox/AudioToolbox.h>

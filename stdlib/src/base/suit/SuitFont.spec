@@ -1,5 +1,5 @@
 #! Package base:suit
-#! TrueType/OpenType font renderer for SuitCanvas (backed by `stb_truetype`).
+#! TrueType/OpenType font renderer for SuitCanvas (backed by pure-Spec `base:sys:Font`).
 
 Class is SuitFont{
 	replace [String] is namespace: ['base', 'suit'];
