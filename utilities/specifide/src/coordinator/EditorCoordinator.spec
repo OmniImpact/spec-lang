@@ -14,7 +14,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 			IEditorCoordinator, IEditorHost, IFileStore, IFindReplaceCoordinator,
 			ISyntaxCoordinator, IUndoHistoryCoordinator, InMemoryFileStore, NoOpEditorHost
 		]],
-		['specifide', 'model', [EditorDocument, RunCommandKind, UnsavedActionKind]],
+		['specifide', 'model', [EditorDocument, EditorPageKind, RunCommandKind, UnsavedActionKind]],
 		['specifide', 'util', IdePaths]
 	];
 
@@ -135,8 +135,19 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function of BoolEmitter is activePageIsLint(){ return pageIsLintEm; }
 	replace Function of BoolEmitter is activePageIsTests(){ return pageIsTestsEm; }
 
-	replace Function is openToolTab(String is kind, String is title){
-		local String is sentinel: "__specifide_tool__:{{kind}}";
+	local Function of String is toolSentinel(EditorPageKind is kind){
+		match kind when [
+			EditorPageKind:LINT: { return "__specifide_tool__:lint"; },
+			EditorPageKind:TESTS: { return "__specifide_tool__:tests"; },
+			EditorPageKind:SETTINGS: { return "__specifide_tool__:settings"; },
+			EditorPageKind:DOCS: { return "__specifide_tool__:docs"; },
+			EditorPageKind:DOC_SEARCH: { return "__specifide_tool__:doc_search"; },
+			EditorPageKind:EDITOR: { return "__specifide_tool__:editor"; }
+		]
+	}
+
+	replace Function is openToolTab(EditorPageKind is kind, String is title){
+		local String is sentinel: toolSentinel(kind: kind);
 		local Int is existing: findTabByPath(path: sentinel);
 		if { existing >= 0 } then {
 			selectTab(idx: existing);
@@ -232,12 +243,15 @@ Class of IEditorCoordinator is EditorCoordinator{
 			return;
 		}
 		local EditorDocument is doc: docs:get(index: activeIdx);
-		pageIsEditorEm:emit(value: doc:pageKind == 'editor');
-		pageIsLintEm:emit(value: doc:pageKind == 'lint');
-		pageIsTestsEm:emit(value: doc:pageKind == 'tests');
+		pageIsEditorEm:emit(value: doc:pageKind == EditorPageKind:EDITOR);
+		pageIsLintEm:emit(value: doc:pageKind == EditorPageKind:LINT);
+		pageIsTestsEm:emit(value: doc:pageKind == EditorPageKind:TESTS);
 		selectedTabEm:emit(value: activeIdx);
-		if { doc:pageKind != 'editor' } then {
+		if { doc:pageKind != EditorPageKind:EDITOR } then {
+			activePathEm:emit(value: '');
+			activeLangEm:emit(value: '');
 			cursorStatusEm:emit(value: '');
+			syntaxCoord:sync(hasOpenDoc: false, filePath: '', langOverride: '');
 			undoCoord:setOpen(next: false);
 			findCoord:close();
 			editorHost:onMenuStateChanged();

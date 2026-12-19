@@ -6,12 +6,13 @@ Class is EditorDocument{
 	replace [String] is namespace: ['specifide', 'model'];
 
 	merge [[String]] is using: [
+		['specifide', 'model', EditorPageKind],
 		['specifide', 'util', IdePaths]
 	];
 
 	String is filePath: '';
 	String is customTitle: '';
-	String is pageKind: 'editor';
+	EditorPageKind is pageKind: EditorPageKind:EDITOR;
 	String is savedText: '';
 	String is text: '';
 	Boolean is dirty: false;
@@ -19,7 +20,7 @@ Class is EditorDocument{
 	String is cursorStatus: 'Ln 1, Col 1';
 
 	## Initializes an [EditorDocument] for [filePath] with initial [text].
-	replace Function is init(String is filePath: '', String is text: '', String is customTitle: '', String is pageKind: 'editor'){
+	replace Function is init(String is filePath: '', String is text: '', String is customTitle: '', EditorPageKind is pageKind: EditorPageKind:EDITOR){
 		:filePath: filePath;
 		:customTitle: customTitle;
 		:pageKind: pageKind;

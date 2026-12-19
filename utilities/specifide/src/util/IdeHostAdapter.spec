@@ -89,7 +89,7 @@ Class of IIdeHost is IdeHostAdapter{
 			onCloseRequest: local Function of Boolean(){
 				selfRef:hasSecWin: false;
 				selfRef:activeSecWin: SuitSecondaryWindow();
-				selfRef:activeTermPaneSlot: [];
+				selfRef:disposeActiveTermPane();
 				onClosed();
 				true
 			}
@@ -111,17 +111,19 @@ Class of IIdeHost is IdeHostAdapter{
 		}
 	}
 
+	local Function is disposeActiveTermPane(){
+		if { activeTermPaneSlot:length() > 0 } then {
+			activeTermPaneSlot:get(index: 0):dispose();
+			activeTermPaneSlot: [];
+		}
+	}
+
 	replace Function is closeTerminalWindow(){
 		if { hasSecWin } then {
 			hasSecWin: false;
 			app:closeSecondaryWindow(sec: activeSecWin);
 			activeSecWin: SuitSecondaryWindow();
-			activeTermPaneSlot: [];
-			return;
 		}
-		if { activeTermPaneSlot:length() > 0 } then {
-			activeTermPaneSlot:get(index: 0):dispose();
-			activeTermPaneSlot: [];
-		}
+		disposeActiveTermPane();
 	}
 }

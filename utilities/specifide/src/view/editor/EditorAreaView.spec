@@ -23,12 +23,17 @@ Class of SuitView is EditorAreaView{
 	## Initializes [EditorAreaView] with hoisted [editorCoord] and optional main-area tool pages.
 	replace Function is init(
 		IEditorCoordinator is editorCoord,
-		Node is lintPage: Node(),
-		Node is testsPage: Node()
+		Node is lintPage: (),
+		Node is testsPage: ()
 	){
 		:editorCoord: editorCoord;
 		:lintPage: lintPage;
 		:testsPage: testsPage;
+	}
+
+	## Releases the embedded [CodeEditorView] and owned tool views during workspace teardown.
+	replace Function is onDestroy(){
+		editorBody:dispose();
 	}
 
 	## Returns the shared [CodeEditorView] instance for [EditorHostAdapter] wiring.

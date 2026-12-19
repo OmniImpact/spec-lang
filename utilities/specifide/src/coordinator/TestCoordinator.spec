@@ -10,6 +10,7 @@ Class of ITestCoordinator is TestCoordinator{
 		['base', 'struct', Array],
 		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
 		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITestCoordinator, NoOpIdeHost]],
+		['specifide', 'model', [TestEventKind, TestProgressEvent]],
 		['specifide', 'util', TestProgressListener]
 	];
 
@@ -26,6 +27,7 @@ Class of ITestCoordinator is TestCoordinator{
 	local Array of SpecUnitSuiteOutcome is suiteOutcomes: Array();
 	local Int is selectedIdx: -1;
 	local Int is completedCount: 0;
+	local Int is currentRunGen: 0;
 
 	local BoolEmitter is runningEm: (initial: false);
 	local TextEmitter is statusEm: (initial: 'Idle — click Run All to execute SpecUnit suites.');
@@ -58,9 +60,14 @@ Class of ITestCoordinator is TestCoordinator{
 		onOpenLocationCb: local Function(String is _file, Int is _line){};
 	}
 
-	## Updates the active project directory for test discovery.
+	## Updates the active project directory and clears stale results from any previous project.
 	Function is setProjectDir(String is dirPath){
+		if { projectDir == dirPath } then { return; }
 		projectDir: dirPath;
+		listener:invalidate();
+		currentRunGen: currentRunGen + 1;
+		runningEm:emit(value: false);
+		clearResults();
 	}
 
 	replace Function of BoolEmitter is running(){ runningEm }
@@ -151,7 +158,7 @@ Class of ITestCoordinator is TestCoordinator{
 			statusEm:emit(value: 'No project directory open.');
 			return;
 		}
-		listener:reset();
+		currentRunGen: listener:reset();
 		local SpecUnitBatchRunner is disc: ();
 		suites: disc:discoverDefaultDirs(root: projectDir);
 		suiteStates: Array();
@@ -183,6 +190,7 @@ Class of ITestCoordinator is TestCoordinator{
 		local String is rootCopy: projectDir;
 		local Array of SpecUnitSuiteWork is suiteCopy: Array();
 		times suites:length() { (Int is i) suiteCopy:add(item: suites:get(index: i)); }
+		local Int is runGenCopy: currentRunGen;
 		local >>TestProgressListener<< is lQ: ();
 		lQ:push(item: listener);
 		local Function is spawner: spawnTask;
@@ -194,7 +202,7 @@ Class of ITestCoordinator is TestCoordinator{
 				listener: wL,
 				streamCompileProgress: true
 			);
-			wL:markFinished();
+			wL:markFinished(gen: runGenCopy);
 		});
 	}
 
@@ -231,46 +239,47 @@ Class of ITestCoordinator is TestCoordinator{
 		onOpenLocationCb(suites:get(index: index):path, 1);
 	}
 
-	## Drains queued background [TestProgressListener] events onto the UI thread.
-	Function is pollResults(){
-		local Array of Int is kinds: listener:drainKinds();
-		if { kinds:length() == 0 } then { return; }
-		local Array of Int is idxs: listener:drainIndices();
-		local Array of Float is fracs: listener:drainFractions();
-		local Array of SpecUnitSuiteOutcome is outs: listener:drainOutcomes();
-		local Boolean is dirty: false;
-		times kinds:length() { (Int is i)
-			local Int is k: kinds:get(index: i);
-			local Int is si: idxs:get(index: i, default: -1);
-			if { k == 1 && si >= 0 && si < suiteStates:length() } then {
+	local Function of Boolean is applyEvent(TestProgressEvent is ev){
+		if { ev:runGen != currentRunGen } then { return false; }
+		local Int is si: ev:idx;
+		match ev:kind when [
+			TestEventKind:COMPILING: {
+				if { si < 0 || si >= suiteStates:length() } then { return false; }
 				suiteStates:set(index: si, item: 'Compiling');
 				suiteProgress:set(index: si, item: 0.02);
-				statusEm:emit(value: "Compiling {{displayPath(fullPath: suites:get(index: si):path)}}...");
+				local String is suiteRel: displayPath(fullPath: suites:get(index: si):path);
+				statusEm:emit(value: "Compiling {{suiteRel}}...");
 				emitOverallProgress();
-				dirty: true;
-			} else if { k == 5 && si >= 0 && si < suiteProgress:length() } then {
-				local Float is fr: fracs:get(index: i, default: 0.0);
-				if { fr > suiteProgress:get(index: si, default: 0.0) } then {
-					suiteProgress:set(index: si, item: fr);
-					emitOverallProgress();
-					dirty: true;
-				}
-			} else if { k == 2 && si >= 0 && si < suiteStates:length() } then {
+				return true;
+			},
+			TestEventKind:COMPILE_PROGRESS: {
+				if { si < 0 || si >= suiteProgress:length() } then { return false; }
+				if { ev:fraction <= suiteProgress:get(index: si, default: 0.0) } then { return false; }
+				suiteProgress:set(index: si, item: ev:fraction);
+				emitOverallProgress();
+				return true;
+			},
+			TestEventKind:RUNNING: {
+				if { si < 0 || si >= suiteStates:length() } then { return false; }
 				suiteStates:set(index: si, item: 'Running');
 				suiteProgress:set(index: si, item: 1.0);
-				statusEm:emit(value: "Running {{displayPath(fullPath: suites:get(index: si):path)}}...");
+				local String is runRel: displayPath(fullPath: suites:get(index: si):path);
+				statusEm:emit(value: "Running {{runRel}}...");
 				emitOverallProgress();
-				dirty: true;
-			} else if { k == 3 && si >= 0 && si < suiteStates:length() } then {
-				local SpecUnitSuiteOutcome is o: outs:get(index: i, default: SpecUnitSuiteOutcome());
+				return true;
+			},
+			TestEventKind:COMPLETED: {
+				if { si < 0 || si >= suiteStates:length() } then { return false; }
+				local SpecUnitSuiteOutcome is o: ev:outcome;
 				suiteOutcomes:set(index: si, item: o);
 				suiteStates:set(index: si, item: if({ o:passed }, { 'Passed' }, { 'Failed' }));
 				suiteProgress:set(index: si, item: 1.0);
 				completedCount: completedCount + 1;
 				emitOverallProgress();
 				if { si == selectedIdx } then { refreshSelectedOutput(); }
-				dirty: true;
-			} else if { k == 4 } then {
+				return true;
+			},
+			TestEventKind:FINISHED: {
 				runningEm:emit(value: false);
 				local Int is passedSuites: 0;
 				local Int is failedSuites: 0;
@@ -285,8 +294,19 @@ Class of ITestCoordinator is TestCoordinator{
 				} else {
 					statusEm:emit(value: "Cancelled ({{passedSuites}} passed · {{failedSuites}} failed)");
 				}
-				dirty: true;
+				return true;
 			}
+		]
+		return false;
+	}
+
+	## Drains queued background [TestProgressListener] events onto the UI thread.
+	Function is pollResults(){
+		local Array of TestProgressEvent is evs: listener:drainEvents();
+		if { evs:length() == 0 } then { return; }
+		local Boolean is dirty: false;
+		times evs:length() { (Int is i)
+			if { applyEvent(ev: evs:get(index: i)) } then { dirty: true; }
 		}
 		if { dirty } then {
 			rebuildRows();

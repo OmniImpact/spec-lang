@@ -1,5 +1,5 @@
 #! Package specifide:util
-#! Builds and reactively refreshes File, Edit, View, Tools, and Help menus for `specifide`.
+#! Builds and reactively refreshes File, Edit, View, Run, Debug, Tools, and Help menus for `specifide`.
 
 ## Owns dynamic [MenuEntry] handles and synchronizes their enabled/visible/checked states.
 Class is IdeMenuController{
@@ -8,6 +8,7 @@ Class is IdeMenuController{
 	merge [[String]] is using: [
 		['base', 'scrap', MenuEntry],
 		['base', 'struct', Array],
+		['specifide', 'model', IdeMenuActions],
 		['specifide', 'util', IdeMenus]
 	];
 
@@ -28,71 +29,37 @@ Class is IdeMenuController{
 	MenuEntry is lineNumsItem: IdeMenus:emptyItem();
 	MenuEntry is monoItem: IdeMenus:emptyItem();
 
-	## Builds the full top-level menu bar entries.
-	Function of Array of MenuEntry is buildMenus(
-		MenuEntry is openRecentMenu,
-		Array of MenuEntry is toolsItems,
-		Function() is onOpenProject,
-		Function() is onCloseProject,
-		Function() is onSave,
-		Function() is onSaveAs,
-		Function() is onQuit,
-		Function() is onUndo,
-		Function() is onRedo,
-		Function() is onUndoHistory,
-		Function() is onCopy,
-		Function() is onCut,
-		Function() is onPaste,
-		Function() is onSelectAll,
-		Function() is onFind,
-		Function() is onReplace,
-		Function() is onToggleWrap,
-		Function() is onToggleLineNums,
-		Function() is onToggleMono,
-		Function() is onRun,
-		Function() is onDebug,
-		Function() is onDebugContinue,
-		Function() is onDebugStepOver,
-		Function() is onDebugStepIn,
-		Function() is onDebugStepOut,
-		Function() is onDebugStop,
-		Function() is onBuild,
-		Function() is onTest,
-		Function() is onLint,
-		Function() is onClean,
-		Function() is onEditRunConfigs,
-		Function() is onNewTerminal,
-		Function() is onAbout
-	){
-		saveItem: IdeMenus:action(label: 'Save', shortcut: 'Ctrl+S', enabled: false, onSelect: onSave);
-		saveAsItem: IdeMenus:action(label: 'Save As...', shortcut: 'Ctrl+Shift+S', enabled: false, onSelect: onSaveAs);
-		undoItem: IdeMenus:action(label: 'Undo', shortcut: 'Ctrl+Z', enabled: false, onSelect: onUndo);
-		redoItem: IdeMenus:action(label: 'Redo', shortcut: 'Ctrl+Y', enabled: false, onSelect: onRedo);
-		undoHistoryItem: IdeMenus:toggle(label: 'Undo History', checked: false, onSelect: onUndoHistory);
-		copyItem: IdeMenus:action(label: 'Copy', shortcut: 'Ctrl+C', enabled: false, onSelect: onCopy);
-		cutItem: IdeMenus:action(label: 'Cut', shortcut: 'Ctrl+X', enabled: false, onSelect: onCut);
-		pasteItem: IdeMenus:action(label: 'Paste', shortcut: 'Ctrl+V', enabled: false, onSelect: onPaste);
-		selectAllItem: IdeMenus:action(label: 'Select All', shortcut: 'Ctrl+A', enabled: false, onSelect: onSelectAll);
-		findItem: IdeMenus:action(label: 'Find', shortcut: 'Ctrl+F', enabled: false, onSelect: onFind);
-		replaceItem: IdeMenus:action(label: 'Replace', shortcut: 'Ctrl+R', enabled: false, onSelect: onReplace);
-		wrapItem: IdeMenus:toggle(label: 'Word Wrap', checked: false, onSelect: onToggleWrap);
-		lineNumsItem: IdeMenus:toggle(label: 'Line Numbers', checked: true, onSelect: onToggleLineNums);
-		monoItem: IdeMenus:toggle(label: 'Monospace', checked: true, onSelect: onToggleMono);
-
-		local MenuEntry is fileMenu: (
+	local Function of MenuEntry is buildFileMenu(MenuEntry is openRecentMenu, IdeMenuActions is a){
+		saveItem: IdeMenus:action(label: 'Save', shortcut: 'Ctrl+S', enabled: false, onSelect: a:onSave);
+		saveAsItem: IdeMenus:action(label: 'Save As...', shortcut: 'Ctrl+Shift+S', enabled: false, onSelect: a:onSaveAs);
+		return MenuEntry(
 			label: 'File',
 			shortcut: 'Alt+F',
 			children: Array([
-				IdeMenus:action(label: 'Open...', shortcut: 'Ctrl+O', onSelect: onOpenProject),
+				IdeMenus:action(label: 'Open...', shortcut: 'Ctrl+O', onSelect: a:onOpenProject),
 				openRecentMenu,
-				IdeMenus:action(label: 'Close Project', shortcut: 'Ctrl+W', onSelect: onCloseProject),
+				IdeMenus:action(label: 'Close Project', shortcut: 'Ctrl+W', onSelect: a:onCloseProject),
 				IdeMenus:separator(),
 				saveItem,
 				saveAsItem,
 				IdeMenus:separator(),
-				IdeMenus:action(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: onQuit)
+				IdeMenus:action(label: 'Settings...', shortcut: 'Ctrl+,', onSelect: a:onSettings),
+				IdeMenus:separator(),
+				IdeMenus:action(label: 'Quit', shortcut: 'Ctrl+Q', onSelect: a:onQuit)
 			])
 		);
+	}
+
+	local Function of MenuEntry is buildEditMenu(IdeMenuActions is a){
+		undoItem: IdeMenus:action(label: 'Undo', shortcut: 'Ctrl+Z', enabled: false, onSelect: a:onUndo);
+		redoItem: IdeMenus:action(label: 'Redo', shortcut: 'Ctrl+Y', enabled: false, onSelect: a:onRedo);
+		undoHistoryItem: IdeMenus:toggle(label: 'Undo History', checked: false, onSelect: a:onUndoHistory);
+		copyItem: IdeMenus:action(label: 'Copy', shortcut: 'Ctrl+C', enabled: false, onSelect: a:onCopy);
+		cutItem: IdeMenus:action(label: 'Cut', shortcut: 'Ctrl+X', enabled: false, onSelect: a:onCut);
+		pasteItem: IdeMenus:action(label: 'Paste', shortcut: 'Ctrl+V', enabled: false, onSelect: a:onPaste);
+		selectAllItem: IdeMenus:action(label: 'Select All', shortcut: 'Ctrl+A', enabled: false, onSelect: a:onSelectAll);
+		findItem: IdeMenus:action(label: 'Find', shortcut: 'Ctrl+F', enabled: false, onSelect: a:onFind);
+		replaceItem: IdeMenus:action(label: 'Replace', shortcut: 'Ctrl+R', enabled: false, onSelect: a:onReplace);
 		editMenu: MenuEntry(
 			label: 'Edit',
 			shortcut: 'Alt+E',
@@ -112,6 +79,13 @@ Class is IdeMenuController{
 				replaceItem
 			])
 		);
+		return editMenu;
+	}
+
+	local Function of MenuEntry is buildViewMenu(IdeMenuActions is a){
+		wrapItem: IdeMenus:toggle(label: 'Word Wrap', checked: false, onSelect: a:onToggleWrap);
+		lineNumsItem: IdeMenus:toggle(label: 'Line Numbers', checked: true, onSelect: a:onToggleLineNums);
+		monoItem: IdeMenus:toggle(label: 'Monospace', checked: true, onSelect: a:onToggleMono);
 		viewMenu: MenuEntry(
 			label: 'View',
 			shortcut: 'Alt+V',
@@ -119,42 +93,61 @@ Class is IdeMenuController{
 			visible: false,
 			children: Array([wrapItem, lineNumsItem, monoItem])
 		);
-		local MenuEntry is runMenu: (
+		return viewMenu;
+	}
+
+	local Function of MenuEntry is buildRunMenu(IdeMenuActions is a){
+		return MenuEntry(
 			label: 'Run',
 			shortcut: 'Alt+R',
 			children: Array([
-				IdeMenus:action(label: 'Run', shortcut: 'F5', onSelect: onRun),
-				IdeMenus:action(label: 'Build', shortcut: 'Ctrl+B', onSelect: onBuild),
-				IdeMenus:action(label: 'Test', onSelect: onTest),
-				IdeMenus:action(label: 'Lint', onSelect: onLint),
-				IdeMenus:action(label: 'Clean', onSelect: onClean),
+				IdeMenus:action(label: 'Run', shortcut: 'F5', onSelect: a:onRun),
+				IdeMenus:action(label: 'Build', shortcut: 'Ctrl+B', onSelect: a:onBuild),
+				IdeMenus:action(label: 'Test', onSelect: a:onTest),
+				IdeMenus:action(label: 'Lint', onSelect: a:onLint),
+				IdeMenus:action(label: 'Clean', onSelect: a:onClean),
 				IdeMenus:separator(),
-				IdeMenus:action(label: 'Edit Run Configurations...', onSelect: onEditRunConfigs),
-				IdeMenus:action(label: 'New Terminal', onSelect: onNewTerminal)
+				IdeMenus:action(label: 'Edit Run Configurations...', onSelect: a:onEditRunConfigs),
+				IdeMenus:action(label: 'New Terminal', onSelect: a:onNewTerminal)
 			])
 		);
-		local MenuEntry is debugMenu: (
+	}
+
+	local Function of MenuEntry is buildDebugMenu(IdeMenuActions is a){
+		return MenuEntry(
 			label: 'Debug',
 			shortcut: 'Alt+D',
 			children: Array([
-				IdeMenus:action(label: 'Start Debugging', shortcut: 'Shift+F9', onSelect: onDebug),
+				IdeMenus:action(label: 'Start Debugging', shortcut: 'Shift+F9', onSelect: a:onDebug),
 				IdeMenus:separator(),
-				IdeMenus:action(label: 'Continue', shortcut: 'F9', onSelect: onDebugContinue),
-				IdeMenus:action(label: 'Step Over', shortcut: 'F10', onSelect: onDebugStepOver),
-				IdeMenus:action(label: 'Step Into', shortcut: 'F11', onSelect: onDebugStepIn),
-				IdeMenus:action(label: 'Step Out', shortcut: 'Shift+F11', onSelect: onDebugStepOut),
+				IdeMenus:action(label: 'Continue', shortcut: 'F9', onSelect: a:onDebugContinue),
+				IdeMenus:action(label: 'Step Over', shortcut: 'F10', onSelect: a:onDebugStepOver),
+				IdeMenus:action(label: 'Step Into', shortcut: 'F11', onSelect: a:onDebugStepIn),
+				IdeMenus:action(label: 'Step Out', shortcut: 'Shift+F11', onSelect: a:onDebugStepOut),
 				IdeMenus:separator(),
-				IdeMenus:action(label: 'Stop Debugging', shortcut: 'Shift+F5', onSelect: onDebugStop)
+				IdeMenus:action(label: 'Stop Debugging', shortcut: 'Shift+F5', onSelect: a:onDebugStop)
 			])
 		);
+	}
+
+	## Builds the full top-level menu bar entries from [openRecentMenu], [toolsItems], and [actions].
+	Function of Array of MenuEntry is buildMenus(
+		MenuEntry is openRecentMenu,
+		Array of MenuEntry is toolsItems,
+		IdeMenuActions is actions
+	){
+		local MenuEntry is fileMenu: buildFileMenu(openRecentMenu: openRecentMenu, a: actions);
+		local MenuEntry is eMenu: buildEditMenu(a: actions);
+		local MenuEntry is vMenu: buildViewMenu(a: actions);
+		local MenuEntry is rMenu: buildRunMenu(a: actions);
+		local MenuEntry is dMenu: buildDebugMenu(a: actions);
 		local MenuEntry is toolsMenu: (label: 'Tools', shortcut: 'Alt+T', children: toolsItems);
 		local MenuEntry is helpMenu: (
 			label: 'Help',
 			shortcut: 'Alt+H',
-			children: Array([IdeMenus:action(label: 'About Specified', onSelect: onAbout)])
+			children: Array([IdeMenus:action(label: 'About Specified', onSelect: actions:onAbout)])
 		);
-
-		return Array([fileMenu, editMenu, viewMenu, runMenu, debugMenu, toolsMenu, helpMenu]);
+		return Array([fileMenu, eMenu, vMenu, rMenu, dMenu, toolsMenu, helpMenu]);
 	}
 
 	## Synchronizes menu item enabled/visible/checked states from the active editor state.

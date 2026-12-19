@@ -349,7 +349,7 @@ Class of IDebugSessionPort is DapSessionAdapter{
 						if { cmd == 'stop' } then {
 							keepGoing: false;
 						} else if { isPaused } then {
-							if { cmd:startsWith(prefix: 'frame:') } then { selFrame: argInt; }
+							selFrame: nextFrameForCmd(cmd: cmd, argInt: argInt, curFrame: selFrame);
 							isPaused: handlePausedCmd(client: client, cmd: cmd, argInt: argInt, activeTid: activeTid, selFrame: selFrame, wHost: wHost);
 						}
 					}
@@ -357,6 +357,11 @@ Class of IDebugSessionPort is DapSessionAdapter{
 			}
 		}
 		finishWorker(myGen: myGen, client: client, wHost: wHost, err: '');
+	}
+
+	local Function of Int is nextFrameForCmd(String is cmd, Int is argInt, Int is curFrame){
+		if { cmd:startsWith(prefix: 'frame:') } then { return argInt; }
+		return curFrame;
 	}
 
 	local Function is finishWorker(Int is myGen, DapClient is client, IIdeHost is wHost, String is err){

@@ -6,6 +6,7 @@ Class is BuildEvent{
 	replace [String] is namespace: ['specifide', 'model'];
 
 	merge [[String]] is using: [
+		['base', 'core', SpecError],
 		['base', 'data', Json],
 		['base', 'struct', Map]
 	];
@@ -75,7 +76,14 @@ Class is BuildEvent{
 			return ev;
 		}
 		local Json is j: ();
-		local Map of Any is obj: j:parseObjectText(text: trimmed);
+		local Map of Any is obj: Map();
+		try {
+			obj: j:parseObjectText(text: trimmed);
+		} guard { (SpecError is _err) of Any
+			ev:eventType: 'raw';
+			ev:label: trimmed;
+			return ev;
+		}
 		ev:eventType: j:getString(obj: obj, key: 'type');
 		ev:origin: j:getString(obj: obj, key: 'origin');
 		ev:phase: j:getString(obj: obj, key: 'phase');

@@ -15,7 +15,7 @@ Class of SuitView is WorkspaceView{
 			IEditorCoordinator, IEditorHost, IIdeCoordinator, IRunCoordinator,
 			ITerminalsCoordinator, IWorkspaceLayoutCoordinator, NoOpEditorHost
 		]],
-		['specifide', 'model', RunCommandKind],
+		['specifide', 'model', [EditorPageKind, IdeMenuActions, RunCommandKind]],
 		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
 		['specifide', 'view', 'editor', EditorAreaView],
 		['specifide', 'view', 'run', RunConfigPopoverView],
@@ -111,7 +111,7 @@ Class of SuitView is WorkspaceView{
 		bag:clear();
 		editorHost:destroy();
 		editorHost: NoOpEditorHost();
-		editorArea:getEditorBody():dispose();
+		editorArea:onDestroy();
 		testsView:onDestroy();
 		ctxMenu:dispose();
 		times toolPanels:length() { (Int is i)
@@ -264,7 +264,7 @@ Class of SuitView is WorkspaceView{
 							svg: IdeIcons:shared:testsSvg,
 							tooltip: IdeStrings:RUN_BAR_TOOLTIP_TESTS,
 							onClick: local Function(){
-								ed:openToolTab(kind: 'tests', title: 'Tests');
+								ed:openToolTab(kind: EditorPageKind:TESTS, title: 'Tests');
 								coord:tests():runAll();
 							}
 						) as Node,
@@ -272,7 +272,7 @@ Class of SuitView is WorkspaceView{
 							svg: IdeIcons:shared:lintSvg,
 							tooltip: IdeStrings:RUN_BAR_TOOLTIP_LINT,
 							onClick: local Function(){
-								ed:openToolTab(kind: 'lint', title: 'Lint');
+								ed:openToolTab(kind: EditorPageKind:LINT, title: 'Lint');
 								coord:lint():runLint();
 							}
 						) as Node
@@ -291,52 +291,55 @@ Class of SuitView is WorkspaceView{
 		ctxMenu:registerShared();
 		openRecentMenu: MenuEntry(label: IdeStrings:MENU_OPEN_RECENT, children: Array());
 		menuCtrl: IdeMenuController();
+		local IdeMenuActions is menuActions: (
+			onOpenProject: coord:requestOpenProject,
+			onCloseProject: coord:closeProject,
+			onSave: ed:requestSave,
+			onSaveAs: ed:requestSaveAs,
+			onQuit: coord:requestQuit,
+			onUndo: ed:requestUndo,
+			onRedo: ed:requestRedo,
+			onUndoHistory: ed:requestUndoHistory,
+			onCopy: ed:requestCopy,
+			onCut: ed:requestCut,
+			onPaste: ed:requestPaste,
+			onSelectAll: ed:requestSelectAll,
+			onFind: ed:requestFind,
+			onReplace: ed:requestReplace,
+			onToggleWrap: ed:toggleWrap,
+			onToggleLineNums: ed:toggleLineNumbers,
+			onToggleMono: ed:toggleMonospace,
+			onRun: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); },
+			onDebug: coord:startDebug,
+			onDebugContinue: coord:debug():continueExec,
+			onDebugStepOver: coord:debug():stepOver,
+			onDebugStepIn: coord:debug():stepIn,
+			onDebugStepOut: coord:debug():stepOut,
+			onDebugStop: coord:debug():stopSession,
+			onBuild: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); },
+			onTest: local Function(){
+				ed:openToolTab(kind: EditorPageKind:TESTS, title: 'Tests');
+				coord:tests():runAll();
+			},
+			onLint: local Function(){
+				ed:openToolTab(kind: EditorPageKind:LINT, title: 'Lint');
+				coord:lint():runLint();
+			},
+			onClean: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:CLEAN, useOverride: true); },
+			onEditRunConfigs: runCoord:togglePopover,
+			onNewTerminal: local Function(){
+				layout:setToolVisible(toolId: 'terminals', visible: true);
+				termCoord:openShellTab();
+			},
+			onAbout: coord:openAbout
+		);
 		topBar: MenuBar(
 			useOsMenuBar: true,
 			drawChrome: true,
 			menus: menuCtrl:buildMenus(
 				openRecentMenu: openRecentMenu,
 				toolsItems: buildToolsMenuItems(),
-				onOpenProject: coord:requestOpenProject,
-				onCloseProject: coord:closeProject,
-				onSave: ed:requestSave,
-				onSaveAs: ed:requestSaveAs,
-				onQuit: coord:requestQuit,
-				onUndo: ed:requestUndo,
-				onRedo: ed:requestRedo,
-				onUndoHistory: ed:requestUndoHistory,
-				onCopy: ed:requestCopy,
-				onCut: ed:requestCut,
-				onPaste: ed:requestPaste,
-				onSelectAll: ed:requestSelectAll,
-				onFind: ed:requestFind,
-				onReplace: ed:requestReplace,
-				onToggleWrap: ed:toggleWrap,
-				onToggleLineNums: ed:toggleLineNumbers,
-				onToggleMono: ed:toggleMonospace,
-				onRun: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); },
-				onDebug: coord:startDebug,
-				onDebugContinue: coord:debug():continueExec,
-				onDebugStepOver: coord:debug():stepOver,
-				onDebugStepIn: coord:debug():stepIn,
-				onDebugStepOut: coord:debug():stepOut,
-				onDebugStop: coord:debug():stopSession,
-				onBuild: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); },
-				onTest: local Function(){
-					ed:openToolTab(kind: 'tests', title: 'Tests');
-					coord:tests():runAll();
-				},
-				onLint: local Function(){
-					ed:openToolTab(kind: 'lint', title: 'Lint');
-					coord:lint():runLint();
-				},
-				onClean: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:CLEAN, useOverride: true); },
-				onEditRunConfigs: runCoord:togglePopover,
-				onNewTerminal: local Function(){
-					layout:setToolVisible(toolId: 'terminals', visible: true);
-					termCoord:openShellTab();
-				},
-				onAbout: coord:openAbout
+				actions: menuActions
 			)
 		);
 

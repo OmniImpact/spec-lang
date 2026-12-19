@@ -7,7 +7,8 @@ Interface is IEditorCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['specifide', 'coordinator', 'interfaces', [IFindReplaceCoordinator, ISyntaxCoordinator, IUndoHistoryCoordinator]]
+		['specifide', 'coordinator', 'interfaces', [IFindReplaceCoordinator, ISyntaxCoordinator, IUndoHistoryCoordinator]],
+		['specifide', 'model', EditorPageKind]
 	];
 
 	## Returns the syntax-language coordinator for the status bar selector.
@@ -37,8 +38,8 @@ Interface is IEditorCoordinator{
 	## `true` when the active main-area tab is the `Tests` runner.
 	Function of BoolEmitter is activePageIsTests();
 
-	## Opens or focuses a non-file tool tab (`'lint'` or `'tests'`) in the main area.
-	Function is openToolTab(String is kind, String is title);
+	## Opens or focuses a non-file tool tab in the main area.
+	Function is openToolTab(EditorPageKind is kind, String is title);
 
 	## Returns `true` if the active tab has unsaved changes.
 	Function of Boolean is isActiveDirty();

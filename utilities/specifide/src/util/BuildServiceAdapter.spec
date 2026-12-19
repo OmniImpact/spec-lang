@@ -82,7 +82,6 @@ Class of IBuildServicePort is BuildServiceAdapter{
 		local Boolean is hadDone: false;
 		local Boolean is isCurrent: false;
 		lock:lock();
-		Defer:push(action: { lock:unlock(); });
 		if { buildGen == myGen && active } then {
 			isCurrent: true;
 			remO: pipe:readChunk(maxBytes: 16384);
@@ -93,6 +92,7 @@ Class of IBuildServicePort is BuildServiceAdapter{
 			pipe:close();
 			active: false;
 		}
+		lock:unlock();
 		if { !isCurrent } then { return; }
 		if { outBuf != '' || remO != '' } then {
 			drainBufferLines(buf: "{{outBuf}}{{remO}}\n", isErr: false, myGen: myGen);
@@ -225,9 +225,12 @@ Class of IBuildServicePort is BuildServiceAdapter{
 		buildGen: buildGen + 1;
 		if { active } then {
 			cancelRequested: true;
+			cancelAtMs: Process:clockMs();
 			pipe:write(text: "{\"cmd\":\"cancel\"}\n");
-			pipe:close();
-			active: false;
+			if { !hasSpawner } then {
+				pipe:close();
+				active: false;
+			}
 		}
 		lock:unlock();
 	}

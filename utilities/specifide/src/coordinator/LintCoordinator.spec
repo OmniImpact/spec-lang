@@ -58,9 +58,16 @@ Class of ILintCoordinator is LintCoordinator{
 		onOpenLocationCb: local Function(String is _file, Int is _line){};
 	}
 
-	## Sets the active project directory scanned by [runLint].
+	## Sets the active project directory scanned by [runLint] and clears stale diagnostics on project switch.
 	Function is setProjectDir(String is dirPath){
+		if { projectDir == dirPath } then { return; }
 		projectDir: dirPath;
+		lock:lock();
+		runGen: runGen + 1;
+		reportQueue: Array();
+		lock:unlock();
+		runningEm:emit(value: false);
+		clearResults();
 	}
 
 	replace Function of BoolEmitter is running(){ runningEm }
