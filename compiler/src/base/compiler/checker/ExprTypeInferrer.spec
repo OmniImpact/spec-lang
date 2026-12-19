@@ -41,7 +41,19 @@ Class is ExprTypeInferrer{
 			else: { CallData(target: Expression:Unknown, name: '', args: emptyArgs) }
 		]);
 		if { !cbElemSem:isAny() && !cbElemSem:isEmpty() } then {
-			if { method == 'fold' && cd:args:length() >= 2 } then {
+			local Boolean is isSeededAccum: false;
+			if { cd:args:length() >= 2 } then {
+				local Boolean is arg0IsFn: match(on: cd:args:get(index: 0):value, when: [
+					Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
+					else: { false }
+				]);
+				local Boolean is arg1IsTwoParamFn: match(on: cd:args:get(index: 1):value, when: [
+					Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is ps, [Statement] is _bd){ return ps:length() >= 2; },
+					else: { false }
+				]);
+				isSeededAccum: !arg0IsFn && arg1IsTwoParamFn;
+			}
+			if { isSeededAccum } then {
 				local NamedArg is a0: cd:args:get(index: 0);
 				local SemType is initSem: inferExpressionType(expr: a0:value);
 				local NamedArg is a1: cd:args:get(index: 1);
@@ -80,7 +92,7 @@ Class is ExprTypeInferrer{
 				}
 			}
 		} else {
-			if { targetSem:isMap() && method == 'each' } then {
+			if { targetSem:isMap() } then {
 				local SemType is keySem: targetSem:mapKeyType();
 				local SemType is valSem: targetSem:mapValType();
 				local Type is keyNode: if({ !keySem:isEmpty() }, { keySem:toAstType() }, { Type(name: 'String') });
@@ -89,13 +101,11 @@ Class is ExprTypeInferrer{
 					local Expression is av: cd:args:get(index: ai):value;
 					match av when [
 						Expression:AnonFn: local Function(Type is returnType, [Parameter] is params, [Statement] is body){
-							if { params:length() >= 1 } then {
+							if { params:length() >= 2 } then {
 								local Parameter is p0: params:get(index: 0);
 								if { p0:paramType:name == Primitive:ANY:value() || p0:paramType:name == '' } then {
 									p0:paramType: keyNode:clone();
 								}
-							}
-							if { params:length() >= 2 } then {
 								local Parameter is p1: params:get(index: 1);
 								if { p1:paramType:name == Primitive:ANY:value() || p1:paramType:name == '' } then {
 									p1:paramType: valNode:clone();
