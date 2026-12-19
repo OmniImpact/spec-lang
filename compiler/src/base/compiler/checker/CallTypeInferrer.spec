@@ -1097,8 +1097,11 @@ Class is CallTypeInferrer{
 		if { method == 'init' && tc:isRegisteredClassName(name: targetType) && !tc:isSimpleEnumName(name: targetType) } then {
 			local Member is selInit: tc:selectOverload(className: targetType, methodName: 'init', expr: expr);
 			local String is initBaseName: targetSem:rootName();
-			if { !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) } then {
-				tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
+			local ClassInfo is initChkCls: tc:findClass(name: targetSem:baseName());
+			if { tc:hAccess:checkContainedTypeAccess(targetCls: initChkCls, line: tc:currentLine) } then {
+				if { !tc:classHasAccess(className: tc:currentClassName, targetName: initBaseName) } then {
+					tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: targetType, currentClass: tc:currentClassName));
+				}
 			}
 			if { !tc:plugins:isEmpty() } then {
 				local ClassInfo is initCls: tc:findClass(name: targetSem:baseName());
@@ -1110,6 +1113,7 @@ Class is CallTypeInferrer{
 		}
 		local String is tCallBase: targetSem:baseName();
 		if { tc:isRegisteredClassName(name: tCallBase) && !tc:isSimpleEnumName(name: targetType) } then {
+			tc:hAccess:checkContainedTypeAccess(targetCls: tc:findClass(name: tCallBase), line: tc:currentLine);
 			return inferRegisteredClassCall(expr: expr, call: call, targetSem: targetSem, method: method, targetIsSelf: targetIsSelf);
 		}
 		if { tc:isSimpleEnumName(name: targetType) } then {

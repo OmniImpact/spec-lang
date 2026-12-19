@@ -135,7 +135,7 @@ See [stdlib/src/base/sys/thread/README.md](stdlib/src/base/sys/thread/README.md)
 | Keyword | Role |
 |---|---|
 | `local` | Private to the declaring class |
-| `contained` | Protected and final (visible to subclasses, cannot be overridden) |
+| `contained` | On members: protected and final (visible to subclasses, cannot be overridden). On types (`contained Class`/`Partial`/`Interface`/`Enum`): package-private to the declaring namespace |
 | `replace` | Override an ancestor member (mandatory on public overrides) |
 | `merge` | Compose with an ancestor member (concatenate `Array`/`List` fields or delegate via `(args...)`) |
 | `held` | Class-scoped singleton member (`ClassName:member`) |

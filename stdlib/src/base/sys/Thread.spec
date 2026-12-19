@@ -14,18 +14,6 @@ Class is Thread{
 		['base', 'sysinternal', Thread]
 	];
 
-	## Spawns an OS thread executing [task] and returns its handle (`0` if run inline).
-	## Restricted by the type checker to `base:sys:thread`.
-	Function of Int is threadSpawn(Function is task){
-		return base:sysinternal:Thread:thread_spawn(task: task);
-	}
-
-	## Joins the OS thread [handle] and frees its handle.
-	## Restricted by the type checker to `base:sys:thread`.
-	Function is threadJoin(Int is handle){
-		base:sysinternal:Thread:thread_join(handle: handle);
-	}
-
 	## Returns a unique identifier for the calling OS thread.
 	Function of Int is currentId(){
 		return base:sysinternal:Thread:thread_current_id();
@@ -39,26 +27,6 @@ Class is Thread{
 	## Yields execution of the calling OS thread to the OS scheduler.
 	Function is yield(){
 		base:sysinternal:Thread:thread_yield();
-	}
-
-	## Allocates and initializes an OS mutex.
-	Function of Int is mutexCreate(){
-		return base:sysinternal:Thread:mutex_create();
-	}
-
-	## Destroys and frees an OS mutex [handle].
-	Function is mutexDestroy(Int is handle){
-		base:sysinternal:Thread:mutex_destroy(handle: handle);
-	}
-
-	## Acquires an OS mutex [handle].
-	Function is mutexLock(Int is handle){
-		base:sysinternal:Thread:mutex_lock(handle: handle);
-	}
-
-	## Releases an OS mutex [handle].
-	Function is mutexUnlock(Int is handle){
-		base:sysinternal:Thread:mutex_unlock(handle: handle);
 	}
 
 	## Allocates and initializes an OS condition variable.

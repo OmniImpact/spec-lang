@@ -941,6 +941,9 @@ Class is ExprTypeInferrer{
 				return SemTypes:BARE_FN;
 			}
 		}
+		if { !tc:hAccess:checkContainedTypeAccess(targetCls: cls, line: tc:currentLine) } then {
+			return SemTypes:BARE_FN;
+		}
 		if { !tc:classHasAccess(className: tc:currentClassName, targetName: className) } then {
 			tc:addError(line: tc:currentLine, msg: tc:errText:errTypeNotImported(targetType: className, currentClass: tc:currentClassName));
 			return SemTypes:BARE_FN;
@@ -1040,6 +1043,7 @@ Class is ExprTypeInferrer{
 			return SemTypes:ANY;
 		}
 		local String is faBase: innerRecv:baseName();
+		tc:hAccess:checkContainedTypeAccess(targetCls: tc:findClass(name: faBase), line: tc:currentLine);
 		local String is fOwner: tc:findMemberOwnerClass(className: faBase, memberName: fName);
 		if { fOwner != '' } then {
 			tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: faBase, memberName: fName), memberName: fName);

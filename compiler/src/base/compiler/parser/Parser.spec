@@ -493,11 +493,16 @@ Class is Parser{
 	local Function of ProgramNode is parseProgramInternal(){
 		local [ClassInfo] is classes: [];
 		while { !:check(kind: TokenKind:EOF, value: '') } {
-			if { :atEnumHeader() } then {
-				classes:push(item: :parseEnum());
-			} else {
-				classes:push(item: :parseClass());
+			local Boolean is isContainedDecl: false;
+			if { :checkKeyword(kw: Keyword:CONTAINED) } then {
+				:advance();
+				isContainedDecl: true;
 			}
+			local ClassInfo is parsedCls: if({ :atEnumHeader() }, { :parseEnum() }, { :parseClass() });
+			if { isContainedDecl } then {
+				parsedCls:isContained: true;
+			}
+			classes:push(item: parsedCls);
 		}
 		:linkNestedClasses(classes: classes);
 		return ProgramNode(classes: classes);

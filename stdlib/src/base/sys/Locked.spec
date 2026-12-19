@@ -7,7 +7,8 @@ Class is Locked{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [as Defer(), as Mem(), as Thread()]]
+		['base', 'sys', [as Defer(), as Mem()]],
+		['base', 'sysinternal', Thread]
 	];
 
 	local Int is mtx: 0;
@@ -15,7 +16,7 @@ Class is Locked{
 
 	## Initializes a new [Locked] guard wrapping [value].
 	replace Function is init(Any is value){
-		mtx: Thread:mutexCreate();
+		mtx: base:sysinternal:Thread:mutex_create();
 		local Int is addr: Mem:objToAddr(obj: value);
 		if { Mem:isValidAddr(addr: addr) } then {
 			Mem:retainAddr(objAddr: addr);
@@ -26,14 +27,14 @@ Class is Locked{
 	## Acquires the internal OS mutex (used by compiler-lowered `||T||:with`).
 	Function is lock(){
 		if { mtx != 0 } then {
-			Thread:mutexLock(handle: mtx);
+			base:sysinternal:Thread:mutex_lock(handle: mtx);
 		}
 	}
 
 	## Releases the internal OS mutex (used by compiler-lowered `||T||:with`).
 	Function is unlock(){
 		if { mtx != 0 } then {
-			Thread:mutexUnlock(handle: mtx);
+			base:sysinternal:Thread:mutex_unlock(handle: mtx);
 		}
 	}
 
@@ -45,9 +46,9 @@ Class is Locked{
 	## Acquires the lock, invokes [action] with the guarded object, and guarantees unlock on exit or unwind.
 	Function is with(Function is action){
 		local Int is h: mtx;
-		Thread:mutexLock(handle: h);
+		base:sysinternal:Thread:mutex_lock(handle: h);
 		Defer:push(action: local Function(){
-			Thread:mutexUnlock(handle: h);
+			base:sysinternal:Thread:mutex_unlock(handle: h);
 		});
 		local Any is obj: Mem:addrToObj(addr: valAddr, default: Mem:scalarToAny(val: 0));
 		action(obj);
@@ -60,10 +61,10 @@ Class is Locked{
 		if { Mem:isValidAddr(addr: nextAddr) } then {
 			Mem:retainAddr(objAddr: nextAddr);
 		}
-		Thread:mutexLock(handle: h);
+		base:sysinternal:Thread:mutex_lock(handle: h);
 		local Int is prevAddr: valAddr;
 		valAddr: if({ Mem:isValidAddr(addr: nextAddr) }, { nextAddr }, { 0 });
-		Thread:mutexUnlock(handle: h);
+		base:sysinternal:Thread:mutex_unlock(handle: h);
 		if { Mem:isValidAddr(addr: prevAddr) } then {
 			Mem:releaseAddr(objAddr: prevAddr);
 		}
@@ -73,14 +74,14 @@ Class is Locked{
 	Function is visitArc(Int is cb){
 		local Int is h: mtx;
 		if { h != 0 } then {
-			Thread:mutexLock(handle: h);
+			base:sysinternal:Thread:mutex_lock(handle: h);
 		}
 		local Int is addr: valAddr;
 		if { Mem:isValidAddr(addr: addr) } then {
 			Mem:callVisitCb(cbPtr: cb, childAddr: addr);
 		}
 		if { h != 0 } then {
-			Thread:mutexUnlock(handle: h);
+			base:sysinternal:Thread:mutex_unlock(handle: h);
 		}
 	}
 
@@ -92,7 +93,7 @@ Class is Locked{
 			Mem:releaseAddr(objAddr: addr);
 		}
 		if { mtx != 0 } then {
-			Thread:mutexDestroy(handle: mtx);
+			base:sysinternal:Thread:mutex_destroy(handle: mtx);
 			mtx: 0;
 		}
 	}

@@ -1010,6 +1010,10 @@ Class is InheritanceChecker{
 		tc:currentClassName: classDef:name;
 		tc:currentClassDef: classDef;
 		tc:currentSourceFile: classDef:sourceFile;
+		each classDef:baseClasses { (String is baseName)
+			local ClassInfo is bCls: tc:findBaseClass(childCls: classDef, baseName: baseName);
+			tc:hAccess:checkContainedTypeAccess(targetCls: bCls, line: classDef:line);
+		}
 		tc:fieldTypes: Map();
 		collectClassFieldTypes(classDef: classDef);
 		times classDef:members:length() { (Int is mi)
@@ -1045,6 +1049,10 @@ Class is InheritanceChecker{
 		tc:currentClassName: classDef:name;
 		tc:currentClassDef: classDef;
 		tc:currentSourceFile: classDef:sourceFile;
+		each classDef:baseClasses { (String is baseName)
+			local ClassInfo is bCls: tc:findBaseClass(childCls: classDef, baseName: baseName);
+			tc:hAccess:checkContainedTypeAccess(targetCls: bCls, line: classDef:line);
+		}
 		tc:fieldTypes: Map();
 		collectClassFieldTypes(classDef: classDef);
 

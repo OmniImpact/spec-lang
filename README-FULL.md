@@ -268,7 +268,7 @@ replace [[String]] is using: [
   local String is label: count:toString();
   ```
 
-- **Visibility Model**: `local` (private), `contained` (protected + final), and public by default — enforced by the compiler:
+- **Visibility Model**: `local` (private), `contained` (protected + final on members; package-private to the declaring namespace on `Class`/`Partial`/`Interface`/`Enum`), and public by default — enforced by the compiler:
   ```spec
   local Int is secretId;
   contained Function is internalHook(){ ... }

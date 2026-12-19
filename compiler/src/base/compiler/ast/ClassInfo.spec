@@ -50,6 +50,9 @@ Class is ClassInfo{
 	## True when this class was synthesized from an anonymous `Class of ... { (...) ... }` expression.
 	Boolean is isAnonymous: false;
 
+	## True when this type declaration is `contained` (package-private to its exact declaring namespace).
+	Boolean is isContained: false;
+
 	## True when this class was monomorphized from a generic class template by `GenericSpecializer`.
 	Boolean is isSpecializedGeneric: false;
 

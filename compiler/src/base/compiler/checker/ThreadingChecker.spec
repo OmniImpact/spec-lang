@@ -393,30 +393,6 @@ Class is ThreadingChecker{
 		if { (targetBase == 'Parallel' || recvName == 'Parallel') && (method == 'run' || method == 'runScoped') } then {
 			checkSpawnTaskCaptures(call: call, argName: 'worker');
 		}
-		local Boolean is inThreadPkg: tc:isInThreadPackage();
-		local Boolean is isScopeInternal: (targetBase == 'ThreadScope' || recvName == 'ThreadScope')
-			&& (method == 'joinAll' || method == 'destroy' || method == 'registerTask');
-		if { isScopeInternal && !inThreadPkg } then {
-			tc:addError(line: tc:currentLine, msg: "Method 'ThreadScope:{{method}}' is internal to 'base:sys:thread'; 'ThreadScope:open' joins all tasks automatically.");
-		}
-		local Boolean is isTaskInternal: (targetBase == 'Task' || recvName == 'Task')
-			&& (method == 'init' || method == 'start' || method == 'markRunning' || method == 'complete'
-				|| method == 'completeVoid' || method == 'spawnInScope' || method == 'fail'
-				|| method == 'failAddr' || method == 'joinOnly' || method == 'destroy');
-		if { isTaskInternal && !inThreadPkg } then {
-			tc:addError(line: tc:currentLine, msg: "Method 'Task:{{method}}' is internal to 'base:sys:thread'; tasks must be spawned via 'scope:spawn(task: ...)' inside a 'ThreadScope:open' block.");
-		}
-		if { (targetBase == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread') && (method == 'threadSpawn' || method == 'threadJoin') } then {
-			if { !inThreadPkg } then {
-				tc:addError(line: tc:currentLine, msg: "Raw thread management ('Thread:{{method}}') is restricted to 'base:sys:thread'; all threads must be spawned inside a 'ThreadScope:open' block.");
-			}
-		}
-		if { (targetBase == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread')
-			&& (method == 'mutexCreate' || method == 'mutexDestroy' || method == 'mutexLock' || method == 'mutexUnlock') } then {
-			if { !tc:isInSysPackage() } then {
-				tc:addError(line: tc:currentLine, msg: "Raw mutex handle management ('Thread:{{method}}') is restricted to 'base:sys'; use 'base:sys:thread:Mutex' instead.");
-			}
-		}
 	}
 
 	## True when [st] is `ThreadScope` or embeds `ThreadScope` anywhere in its type tree.

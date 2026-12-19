@@ -34,6 +34,6 @@ Class is ServiceHandle{
 	## Requests cancellation and waits for the service thread to finish.
 	Function is stopAndJoin(){
 		ctrl:cancel();
-		task:joinOnly();
+		task:core:joinOnly();
 	}
 }

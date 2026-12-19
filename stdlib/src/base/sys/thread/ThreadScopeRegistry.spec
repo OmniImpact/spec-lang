@@ -1,7 +1,7 @@
 #! Package base:sys:thread
 #! Thread-safe registry mapping OS thread IDs to active ThreadScope addresses.
 
-Class is ThreadScopeRegistry{
+contained Class is ThreadScopeRegistry{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
 	merge [[String]] is using: [
@@ -14,20 +14,20 @@ Class is ThreadScopeRegistry{
 	local Array of Int is addrs: Array();
 
 	replace Function is init(){
-		mutex: Thread:mutexCreate();
+		mutex: base:sysinternal:Thread:mutex_create();
 	}
 
 	## Pushes an active [scopeAddr] for thread [tid].
 	Function is push(Int is tid, Int is scopeAddr){
-		Thread:mutexLock(handle: mutex);
+		base:sysinternal:Thread:mutex_lock(handle: mutex);
 		tids:add(item: tid);
 		addrs:add(item: scopeAddr);
-		Thread:mutexUnlock(handle: mutex);
+		base:sysinternal:Thread:mutex_unlock(handle: mutex);
 	}
 
 	## Pops the most recently pushed scope for thread [tid].
 	Function is pop(Int is tid){
-		Thread:mutexLock(handle: mutex);
+		base:sysinternal:Thread:mutex_lock(handle: mutex);
 		local Int is i: tids:length() - 1;
 		while { i >= 0 } {
 			if { tids:get(index: i) == tid } then {
@@ -38,13 +38,13 @@ Class is ThreadScopeRegistry{
 				i: i - 1;
 			}
 		}
-		Thread:mutexUnlock(handle: mutex);
+		base:sysinternal:Thread:mutex_unlock(handle: mutex);
 	}
 
 	## Returns the innermost active scope address for the calling thread, or `0`.
 	Function of Int is current(){
 		local Int is tid: Thread:currentId();
-		Thread:mutexLock(handle: mutex);
+		base:sysinternal:Thread:mutex_lock(handle: mutex);
 		local Int is res: 0;
 		local Int is i: tids:length() - 1;
 		while { i >= 0 && res == 0 } {
@@ -53,13 +53,13 @@ Class is ThreadScopeRegistry{
 			}
 			i: i - 1;
 		}
-		Thread:mutexUnlock(handle: mutex);
+		base:sysinternal:Thread:mutex_unlock(handle: mutex);
 		return res;
 	}
 
 	replace Function is destroy(){
 		if { mutex != 0 } then {
-			Thread:mutexDestroy(handle: mutex);
+			base:sysinternal:Thread:mutex_destroy(handle: mutex);
 			mutex: 0;
 		}
 	}

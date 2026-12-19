@@ -51,7 +51,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - `x is ClassName`: runtime `instanceof` check against a class/interface/subclass with flow-sensitive type narrowing in `if`/`unless`/`&&`/early-return guards (invalidated on reassignment).
   - `expr as TargetType`: supports parameterized container targets (e.g., `val as Map[String, String]`, `val as [Int]`, `val as Array of String`).
 - **Strings**: `"..."` (escapes + `{{expr}}`), `'...'` (raw), `'''...'''` (raw multiline), ```` ```...{{expr}}...``` ```` (interpolated multiline).
-- **Visibility & Overrides**: none = public; `local` = private; `contained` = protected + final. `replace` mandatory on public overrides. `merge` concatenates Array/List fields or delegates methods via `(args...)`. `held` = class-scoped singleton (`ClassName:member`); `held` functions support full `Conditional`/`Loops`/`match` control flow while still forbidding instance fields/`self`.
+- **Visibility & Overrides**: none = public; `local` = private; `contained` = protected + final on members, or package-private (exact namespace) on type declarations (`contained Class`/`Partial`/`Interface`/`Enum`). `replace` mandatory on public overrides. `merge` concatenates Array/List fields or delegates methods via `(args...)`. `held` = class-scoped singleton (`ClassName:member`); `held` functions support full `Conditional`/`Loops`/`match` control flow while still forbidding instance fields/`self`.
 
 ## Imports & Resolution
 ```spec

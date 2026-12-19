@@ -183,7 +183,7 @@ Class is BadRawThreadSpawn{
 	}
 }
 ''',
-			expect: "restricted to 'base:sys:thread'"
+			expect: "Member 'threadSpawn' does not exist on 'Thread'"
 		);
 
 		Assert:compilerRejects(
@@ -197,7 +197,7 @@ Class is BadDirectTaskInit{
 	}
 }
 ''',
-			expect: "Method 'Task:init' is internal to 'base:sys:thread'"
+			expect: "Missing required argument 'core' in 'Task:init'"
 		);
 
 		Assert:compilerRejects(
@@ -242,6 +242,36 @@ Class is BadUnscopedParallelRun{
 }
 ''',
 			expect: "Missing required argument 'scope' in 'Parallel:run'"
+		);
+	}
+
+	Function is testCompilerEnforcesContainedTypes(){
+		Assert:compilerRejects(
+			source: '''
+Class is BadContainedClassAccess{
+	replace [[String]] is using: [
+		['base', 'sys', 'thread', ThreadScopeRegistry]
+	];
+	replace Function is init(){
+		local ThreadScopeRegistry is r: ();
+	}
+}
+''',
+			expect: "is 'contained' to package 'base:sys:thread'"
+		);
+
+		Assert:compilerRejects(
+			source: '''
+Class is BadContainedTaskCoreAccess{
+	replace [[String]] is using: [
+		['base', 'sys', 'thread', TaskCore]
+	];
+	replace Function is init(){
+		local TaskCore is c: ();
+	}
+}
+''',
+			expect: "is 'contained' to package 'base:sys:thread'"
 		);
 	}
 }

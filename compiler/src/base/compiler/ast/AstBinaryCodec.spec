@@ -13,7 +13,7 @@ Class is AstBinaryCodec{
 	];
 
 	String is magic: 'SPAC';
-	Int is version: 3;
+	Int is version: 4;
 	local Boolean is streamTruncated: false;
 
 	local Function of Int is readCount(BinaryReader is r){
@@ -759,6 +759,7 @@ Class is AstBinaryCodec{
 			writeType(w: w, ty: bt, atoms: atoms, atomIds: atomIds);
 		}
 		w:writeBool(v: cls:isAnonymous);
+		w:writeBool(v: cls:isContained);
 		writeAtomList(w: w, items: cls:typeParams, atoms: atoms, atomIds: atomIds);
 		w:writeUVarint(v: cls:typeParamDefaults:length());
 		each cls:typeParamDefaults { (Type is td)
@@ -793,6 +794,7 @@ Class is AstBinaryCodec{
 		local [Type] is bts: [];
 		times nbt { (Int is _i) bts:push(item: readType(r: r, atoms: atoms)); }
 		local Boolean is anon: r:readBoolOr(default: false);
+		local Boolean is cont: r:readBoolOr(default: false);
 		local [String] is tps: readAtomList(r: r, atoms: atoms);
 		local Int is ntd: readCount(r: r);
 		local [Type] is tds: [];
@@ -810,6 +812,7 @@ Class is AstBinaryCodec{
 		cls:baseClasses: bcs;
 		cls:baseTypeNodes: bts;
 		cls:isAnonymous: anon;
+		cls:isContained: cont;
 		cls:bodiesOmitted: omitted;
 		cls:typeParams: tps;
 		cls:typeParamDefaults: tds;

@@ -592,6 +592,19 @@ Class is AccessAndVisibilityChecker{
 	## the X3 stratum, the class itself, an ancestor, the same source
 	## file, or any using entry of the class or its ancestors (type
 	## imports, as-imports, and package wildcards all grant).
+	## Rejects accessing a `contained` (package-private) type from outside its exact declaring namespace.
+	Function of Boolean is checkContainedTypeAccess(ClassInfo is targetCls, Int is line){
+		if { targetCls:name == '' || !targetCls:isContained } then { return true; }
+		local String is targetNs: targetCls:namespaceJoined();
+		local String is callerNs: tc:currentClassDef:namespaceJoined();
+		if { targetNs != callerNs } then {
+			tc:addError(line: line, msg: "Type '{{targetCls:name}}' is 'contained' to package '{{targetNs}}' and cannot be accessed from '{{callerNs}}'.");
+			return false;
+		}
+		return true;
+	}
+
+	## True when class [className] has access to class [targetName] via builtin, same-namespace, or using import.
 	##
 	## @param className: The enclosing class.
 	## @param targetName: The referenced class name.
@@ -885,8 +898,14 @@ Class is AccessAndVisibilityChecker{
 				return;
 			}
 		}
-		if { tc:isRegisteredClassName(name: t:name) && !classHasAccess(className: tc:currentClassName, targetName: t:name) } then {
-			tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
+		if { tc:isRegisteredClassName(name: t:name) } then {
+			local ClassInfo is tCls: tc:findClass(name: t:name);
+			if { !checkContainedTypeAccess(targetCls: tCls, line: line) } then {
+				return;
+			}
+			if { !classHasAccess(className: tc:currentClassName, targetName: t:name) } then {
+				tc:addError(line: line, msg: "'{{t:name}}' is not imported by '{{tc:currentClassName}}'; add it to the using declaration (§I.6).");
+			}
 		} else {
 			local Boolean is isUnknownType: !tc:isPrimitive(t: t:name) && !tc:isRegisteredClassName(name: t:name)
 				&& !tc:isSimpleEnumName(name: t:name)

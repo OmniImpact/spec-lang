@@ -18,22 +18,22 @@ Class is Parallel{
 		['base', 'struct', Array]
 	];
 
-	held Int is tableMutex: Thread:mutexCreate();
+	held Int is tableMutex: base:sysinternal:Thread:mutex_create();
 	held Map[Int, Int] is lockSlots: Map();
 
 	local Function of Int is getLockSlot(Int is key){
-		Thread:mutexLock(handle: Parallel:tableMutex);
+		base:sysinternal:Thread:mutex_lock(handle: Parallel:tableMutex);
 		local Int is slot: 0;
 		if { Parallel:lockSlots:has(key: key) } then {
 			slot: Parallel:lockSlots:get(key: key, default: 0);
 		} else {
 			slot: Mem:alloc(bytes: 24);
-			Mem:storeI64(ptr: slot, byteOffset: 0, val: Thread:mutexCreate());
+			Mem:storeI64(ptr: slot, byteOffset: 0, val: base:sysinternal:Thread:mutex_create());
 			Mem:storeI64(ptr: slot, byteOffset: 8, val: 0);
 			Mem:storeI64(ptr: slot, byteOffset: 16, val: 0);
 			Parallel:lockSlots:set(key: key, value: slot);
 		}
-		Thread:mutexUnlock(handle: Parallel:tableMutex);
+		base:sysinternal:Thread:mutex_unlock(handle: Parallel:tableMutex);
 		return slot;
 	}
 
@@ -130,7 +130,7 @@ Class is Parallel{
 			return resInner;
 		}
 		local Int is mtx: Mem:loadI64(ptr: slot, byteOffset: 0);
-		Thread:mutexLock(handle: mtx);
+		base:sysinternal:Thread:mutex_lock(handle: mtx);
 		Mem:atomicStoreI64(addr: slot + 8, val: tid);
 		Mem:storeI64(ptr: slot, byteOffset: 16, val: 1);
 		# The lock and its bookkeeping are released by a deferred cleanup,
@@ -140,7 +140,7 @@ Class is Parallel{
 		Defer:push(action: local Function(){
 			Mem:storeI64(ptr: slot, byteOffset: 16, val: 0);
 			Mem:atomicStoreI64(addr: slot + 8, val: 0);
-			Thread:mutexUnlock(handle: mtx);
+			base:sysinternal:Thread:mutex_unlock(handle: mtx);
 		});
 		local Any is res: action();
 		return res;
