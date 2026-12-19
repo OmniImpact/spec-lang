@@ -487,6 +487,12 @@ Class is IrBuilder{
 		st:curFnSharedUnwindFn: curFnSharedUnwindFn;
 		st:curFnSharedUnwindLbl: curFnSharedUnwindLbl;
 		st:curFnUnwindLineSlot: curFnUnwindLineSlot;
+		st:curLazyStateResetSlot: curLazyStateResetSlot;
+		st:loopContLbl: loopContLbl;
+		st:loopBreakLbl: loopBreakLbl;
+		st:loopIterMark: loopIterMark;
+		st:expectedMapKeyType: expectedMapKeyType;
+		st:expectedMapValType: expectedMapValType;
 		st:inlineReturnSlot: inlineReturnSlot;
 		st:inlineReturnEndLbl: inlineReturnEndLbl;
 		st:inlineReturnTy: inlineReturnTy;
@@ -530,6 +536,12 @@ Class is IrBuilder{
 		curFnSharedUnwindFn: st:curFnSharedUnwindFn;
 		curFnSharedUnwindLbl: st:curFnSharedUnwindLbl;
 		curFnUnwindLineSlot: st:curFnUnwindLineSlot;
+		curLazyStateResetSlot: st:curLazyStateResetSlot;
+		loopContLbl: st:loopContLbl;
+		loopBreakLbl: st:loopBreakLbl;
+		loopIterMark: st:loopIterMark;
+		expectedMapKeyType: st:expectedMapKeyType;
+		expectedMapValType: st:expectedMapValType;
 		inlineReturnSlot: st:inlineReturnSlot;
 		inlineReturnEndLbl: st:inlineReturnEndLbl;
 		inlineReturnTy: st:inlineReturnTy;

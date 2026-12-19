@@ -50,6 +50,12 @@ Class is IrFnState{
 	String is curFnSharedUnwindFn: '';
 	String is curFnSharedUnwindLbl: '';
 	String is curFnUnwindLineSlot: '';
+	String is curLazyStateResetSlot: '';
+	String is loopContLbl: '';
+	String is loopBreakLbl: '';
+	String is loopIterMark: '';
+	String is expectedMapKeyType: '';
+	String is expectedMapValType: '';
 	String is inlineReturnSlot: '';
 	String is inlineReturnEndLbl: '';
 	IrType is inlineReturnTy: IrType:Void;

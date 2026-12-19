@@ -471,6 +471,16 @@ Class is IrClosureAndCallLowerer{
 		b:capturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
+		b:curInlineCatchLbl: '';
+		b:curLazyStateResetSlot: '';
+		b:curFnErrHandlerCallee: '';
+		b:curFnErrPushedSlot: '';
+		b:curFnSharedUnwindFn: '';
+		b:curFnSharedUnwindLbl: '';
+		b:curFnUnwindLineSlot: '';
+		b:loopContLbl: '';
+		b:loopBreakLbl: '';
+		b:loopIterMark: '';
 		b:resetScopes();
 
 		local Map of Boolean is decls: Map();

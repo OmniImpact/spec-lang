@@ -598,6 +598,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		local String is errPtr: b:nextTmp();
 		b:emit(inst: IrInst:IrCast(dst: errPtr, val: errAddr, fromType: IrType:I64, toType: IrType:Ptr));
 		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Ptr, callee: 'spec_claim_pool', argTypes: [IrType:Ptr], args: [errPtr]));
+		b:pushScope();
 		match guardNa:value when [
 			Expression:AnonFn: local Function(Type is rt, [Parameter] is ps, [Statement] is bd){
 				if { ps:length() > 0 } then {
@@ -616,6 +617,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		} else {
 			guardVal: lowerBlockExprVal(b: b, blkExpr: guardNa:value, expectedTy: resTy);
 		}
+		b:popScope();
 		if { !b:blkTerminated } then {
 			if { yieldVal && guardVal != '' } then {
 				b:emit(inst: IrInst:Store(slot: resSlot, val: guardVal, ty: resTy));
