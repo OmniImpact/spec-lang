@@ -50,6 +50,12 @@ Class is IdeMenuController{
 		Function() is onToggleLineNums,
 		Function() is onToggleMono,
 		Function() is onRun,
+		Function() is onDebug,
+		Function() is onDebugContinue,
+		Function() is onDebugStepOver,
+		Function() is onDebugStepIn,
+		Function() is onDebugStepOut,
+		Function() is onDebugStop,
 		Function() is onBuild,
 		Function() is onTest,
 		Function() is onLint,
@@ -127,6 +133,20 @@ Class is IdeMenuController{
 				IdeMenus:action(label: 'New Terminal', onSelect: onNewTerminal)
 			])
 		);
+		local MenuEntry is debugMenu: (
+			label: 'Debug',
+			shortcut: 'Alt+D',
+			children: Array([
+				IdeMenus:action(label: 'Start Debugging', shortcut: 'Shift+F9', onSelect: onDebug),
+				IdeMenus:separator(),
+				IdeMenus:action(label: 'Continue', shortcut: 'F9', onSelect: onDebugContinue),
+				IdeMenus:action(label: 'Step Over', shortcut: 'F10', onSelect: onDebugStepOver),
+				IdeMenus:action(label: 'Step Into', shortcut: 'F11', onSelect: onDebugStepIn),
+				IdeMenus:action(label: 'Step Out', shortcut: 'Shift+F11', onSelect: onDebugStepOut),
+				IdeMenus:separator(),
+				IdeMenus:action(label: 'Stop Debugging', shortcut: 'Shift+F5', onSelect: onDebugStop)
+			])
+		);
 		local MenuEntry is toolsMenu: (label: 'Tools', shortcut: 'Alt+T', children: toolsItems);
 		local MenuEntry is helpMenu: (
 			label: 'Help',
@@ -134,7 +154,7 @@ Class is IdeMenuController{
 			children: Array([IdeMenus:action(label: 'About Specified', onSelect: onAbout)])
 		);
 
-		return Array([fileMenu, editMenu, viewMenu, runMenu, toolsMenu, helpMenu]);
+		return Array([fileMenu, editMenu, viewMenu, runMenu, debugMenu, toolsMenu, helpMenu]);
 	}
 
 	## Synchronizes menu item enabled/visible/checked states from the active editor state.

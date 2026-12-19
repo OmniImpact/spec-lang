@@ -1,7 +1,7 @@
 #! Package specifide:view:editor
-#! Pure CIMV [SuitView] rendering the tabbed [CodeEditorView], [UndoHistoryPopoverView], and [FindReplaceBarView].
+#! Pure CIMV [SuitView] rendering the main-area tabs (`CodeEditorView`, `LintView`, and `TestsView`).
 
-## Central editor tab area driven by [IEditorCoordinator].
+## Central main-area tab host driven by [IEditorCoordinator].
 Class of SuitView is EditorAreaView{
 	replace [String] is namespace: ['specifide', 'view', 'editor'];
 
@@ -17,10 +17,18 @@ Class of SuitView is EditorAreaView{
 
 	IEditorCoordinator is editorCoord;
 	local CodeEditorView is editorBody: ();
+	local Node is lintPage: ();
+	local Node is testsPage: ();
 
-	## Initializes [EditorAreaView] with hoisted [editorCoord].
-	replace Function is init(IEditorCoordinator is editorCoord){
+	## Initializes [EditorAreaView] with hoisted [editorCoord] and optional main-area tool pages.
+	replace Function is init(
+		IEditorCoordinator is editorCoord,
+		Node is lintPage: Node(),
+		Node is testsPage: Node()
+	){
 		:editorCoord: editorCoord;
+		:lintPage: lintPage;
+		:testsPage: testsPage;
 	}
 
 	## Returns the shared [CodeEditorView] instance for [EditorHostAdapter] wiring.
@@ -45,6 +53,7 @@ Class of SuitView is EditorAreaView{
 		local Node is editorPane: Column(
 			gapPt: 0.0,
 			crossAlign: Align:STRETCH,
+			visible: editorCoord:activePageIsEditor(),
 			flexFlags: Array([true, false]),
 			children: Array([
 				UndoHistoryPopoverView:build(
@@ -61,10 +70,33 @@ Class of SuitView is EditorAreaView{
 			])
 		) as Node;
 
+		local Node is lintSlot: Column(
+			gapPt: 0.0,
+			crossAlign: Align:STRETCH,
+			visible: editorCoord:activePageIsLint(),
+			flexFlags: Array([true]),
+			children: Array([lintPage])
+		) as Node;
+
+		local Node is testsSlot: Column(
+			gapPt: 0.0,
+			crossAlign: Align:STRETCH,
+			visible: editorCoord:activePageIsTests(),
+			flexFlags: Array([true]),
+			children: Array([testsPage])
+		) as Node;
+
+		local Node is mainStack: Column(
+			gapPt: 0.0,
+			crossAlign: Align:STRETCH,
+			flexFlags: Array([true, true, true]),
+			children: Array([editorPane, lintSlot, testsSlot])
+		) as Node;
+
 		return TabContainer(
 			titlesEmitter: editorCoord:tabTitles(),
 			selectedIndex: editorCoord:selectedTabIndex(),
-			pages: Array([editorPane]),
+			pages: Array([mainStack]),
 			visible: editorCoord:hasOpenDoc(),
 			draggable: true,
 			closable: true,

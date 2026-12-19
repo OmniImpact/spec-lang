@@ -21,6 +21,7 @@ Class of IDebugCoordinator is DebugCoordinator{
 	local Function(String, Int) is onJumpToLocationCb: local Function(String is _file, Int is _line){};
 	local Function() is onClearHighlightCb: local Function(){};
 	local Function() is onBreakpointsChangedCb: local Function(){};
+	local Function() is onDebugStateChangedCb: local Function(){};
 
 	local Map of Array of Int is breakpoints: Map();
 	local Map of Array of Int is verifiedBps: Map();
@@ -63,13 +64,15 @@ Class of IDebugCoordinator is DebugCoordinator{
 		IIdeHost is host: NoOpIdeHost(),
 		Function(String, Int) is onJumpToLocation: local Function(String is _file, Int is _line){},
 		Function() is onClearHighlight: local Function(){},
-		Function() is onBreakpointsChanged: local Function(){}
+		Function() is onBreakpointsChanged: local Function(){},
+		Function() is onDebugStateChanged: local Function(){}
 	){
 		:session: session;
 		:host: host;
 		onJumpToLocationCb: onJumpToLocation;
 		onClearHighlightCb: onClearHighlight;
 		onBreakpointsChangedCb: onBreakpointsChanged;
+		onDebugStateChangedCb: onDebugStateChanged;
 	}
 
 	## Stops any active session and releases callbacks during teardown.
@@ -79,6 +82,66 @@ Class of IDebugCoordinator is DebugCoordinator{
 		onJumpToLocationCb: local Function(String is _file, Int is _line){};
 		onClearHighlightCb: local Function(){};
 		onBreakpointsChangedCb: local Function(){};
+		onDebugStateChangedCb: local Function(){};
+	}
+
+	local Function of Int is lastColonIndex(String is s){
+		local Int is last: -1;
+		times s:length() { (Int is idx)
+			if { s:substring(start: idx, end: idx + 1) == ':' } then { last: idx; }
+		}
+		return last;
+	}
+
+	## Loads persisted `<file>:<line>` breakpoints and watch expressions for the opened project.
+	Function is loadPersistedState(Array of String is bpSpecs, Array of String is savedWatches){
+		breakpoints: Map();
+		verifiedBps: Map();
+		times bpSpecs:length() { (Int is i)
+			local String is spec: bpSpecs:get(index: i):trim();
+			local Int is colon: lastColonIndex(s: spec);
+			if { colon > 0 && colon + 1 < spec:length() } then {
+				local String is f: spec:substring(start: 0, end: colon);
+				local Int is ln: spec:substring(start: colon + 1, end: spec:length()):parseInt(default: 0);
+				if { ln > 0 } then {
+					if { !breakpoints:has(key: f) } then {
+						breakpoints:set(key: f, value: Array([ln]));
+					} else {
+						breakpoints:get(key: f, default: Array()):add(item: ln);
+					}
+				}
+			}
+		}
+		watches: Array();
+		watchValues: Array();
+		times savedWatches:length() { (Int is i)
+			local String is w: savedWatches:get(index: i):trim();
+			if { w != '' } then {
+				watches:add(item: w);
+				watchValues:add(item: '—');
+			}
+		}
+		rebuildBreakpointLists();
+		rebuildWatchRows();
+		onBreakpointsChangedCb();
+	}
+
+	## Exports current breakpoints as `<file>:<line>` strings for persistence.
+	Function of Array of String is exportBreakpointSpecs(){
+		local Array of String is out: Array();
+		times bpFiles:length() { (Int is i)
+			out:add(item: "{{bpFiles:get(index: i)}}:{{bpLines:get(index: i)}}");
+		}
+		return out;
+	}
+
+	## Exports current watch expressions for persistence.
+	Function of Array of String is exportWatches(){
+		local Array of String is out: Array();
+		times watches:length() { (Int is i)
+			out:add(item: watches:get(index: i));
+		}
+		return out;
 	}
 
 	replace Function of BoolEmitter is running(){ runningEm }
@@ -283,6 +346,7 @@ Class of IDebugCoordinator is DebugCoordinator{
 			session:syncBreakpoints(breakpoints: breakpoints);
 		}
 		onBreakpointsChangedCb();
+		onDebugStateChangedCb();
 		host:requestUiRedraw();
 	}
 
@@ -313,6 +377,7 @@ Class of IDebugCoordinator is DebugCoordinator{
 			session:syncBreakpoints(breakpoints: breakpoints);
 		}
 		onBreakpointsChangedCb();
+		onDebugStateChangedCb();
 		host:requestUiRedraw();
 	}
 
@@ -420,6 +485,7 @@ Class of IDebugCoordinator is DebugCoordinator{
 		if { runningEm:current() } then {
 			session:syncWatches(watches: watches);
 		}
+		onDebugStateChangedCb();
 		host:requestUiRedraw();
 	}
 
@@ -438,6 +504,7 @@ Class of IDebugCoordinator is DebugCoordinator{
 		if { runningEm:current() } then {
 			session:syncWatches(watches: watches);
 		}
+		onDebugStateChangedCb();
 		host:requestUiRedraw();
 	}
 

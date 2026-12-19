@@ -9,22 +9,22 @@ Class of IIdeCoordinator is IdeCoordinator{
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', SpinLock],
-		['specifide', 'model', [AppKind, BuildLaunchPlan, DirBrowseMode, IdeScreen, IdeState, LaunchMode, ProjectKind, RunCommandKind]],
+		['specifide', 'model', [AppKind, BuildLaunchPlan, DirBrowseMode, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
 		['specifide', 'coordinator', [
-			BuildCoordinator, DebugCoordinator, EditorCoordinator, ProjectExplorerCoordinator, ProjectPropsCoordinator,
-			RunCoordinator, RunMonitorCoordinator, TerminalSessionCoordinator, TerminalsCoordinator,
-			WizardCoordinator, WorkspaceLayoutCoordinator
+			BuildCoordinator, DebugCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
+			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, TerminalSessionCoordinator,
+			TerminalsCoordinator, TestCoordinator, WizardCoordinator, WorkspaceLayoutCoordinator
 		]],
 		['specifide', 'coordinator', 'interfaces', [
 			IAppConfigStore, IAppRunnerPort, IBuildCoordinator, IBuildServicePort, IDebugCoordinator, IDebugSessionPort,
-			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IIdeCoordinator, IIdeHost, IParserService,
-			IProjectExplorerCoordinator, IProjectInspector, IProjectManifestStore, IProjectPropsCoordinator,
-			IProjectScaffolderPort, IProjectSettingsStore, IPtyPort, IRecentStore, IRunCoordinator,
-			IRunMonitorCoordinator, ITerminalsCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator,
-			InMemoryAppConfigStore, InMemoryFileStore, InMemoryFileTreeProvider, InMemoryParserService,
-			InMemoryProjectInspector, InMemoryProjectManifestStore, InMemoryProjectScaffolderPort,
-			InMemoryProjectSettingsStore, InMemoryRecentStore, NoOpAppRunnerPort, NoOpBuildServicePort,
-			NoOpDebugSessionPort, NoOpIdeHost, NoOpPtyPort
+			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IIdeCoordinator, IIdeHost, ILintCoordinator,
+			IParserService, IProjectExplorerCoordinator, IProjectInspector, IProjectManifestStore,
+			IProjectPropsCoordinator, IProjectScaffolderPort, IProjectSettingsStore, IPtyPort, IRecentStore,
+			IRunCoordinator, IRunMonitorCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator,
+			IWorkspaceLayoutCoordinator, InMemoryAppConfigStore, InMemoryFileStore, InMemoryFileTreeProvider,
+			InMemoryParserService, InMemoryProjectInspector, InMemoryProjectManifestStore,
+			InMemoryProjectScaffolderPort, InMemoryProjectSettingsStore, InMemoryRecentStore,
+			NoOpAppRunnerPort, NoOpBuildServicePort, NoOpDebugSessionPort, NoOpIdeHost, NoOpPtyPort
 		]],
 		['specifide', 'util', [IdeConstants, IdeIcons, IdeStrings, RunCommandBuilder]]
 	];
@@ -45,6 +45,9 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local BuildCoordinator is buildCoord: ();
 	local RunMonitorCoordinator is runMonCoord: ();
 	local DebugCoordinator is debugCoord: ();
+	local LintCoordinator is lintCoord: ();
+	local TestCoordinator is testCoord: ();
+	local IProjectSettingsStore is projSettingsStore: InMemoryProjectSettingsStore();
 	local Boolean is pendingDebugLaunch: false;
 	local Function of IPtyPort() is ptyFactoryFn: local Function of IPtyPort(){ return NoOpPtyPort(); };
 	local TerminalSessionCoordinator is theoWinSession: ();
@@ -81,6 +84,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 		IBuildServicePort is buildService: NoOpBuildServicePort(),
 		IAppRunnerPort is appRunner: NoOpAppRunnerPort(),
 		IDebugSessionPort is debugSession: NoOpDebugSessionPort(),
+		Function is spawnTask: local Function(Function is _task){},
+		Boolean is enableWorkers: false,
 		Boolean is useHeadlessBuild: false,
 		IProjectScaffolderPort is scaffolder: InMemoryProjectScaffolderPort(),
 		IIdeHost is host: NoOpIdeHost()
@@ -90,6 +95,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		:host: host;
 		:parserService: parserService;
 		ptyFactoryFn: ptyFactory;
+		projSettingsStore: settingsStore;
 		layoutCoord: WorkspaceLayoutCoordinator(configStore: configStore, host: host);
 		terminalsCoord: TerminalsCoordinator(host: host, ptyFactory: ptyFactory);
 		editorCoord: EditorCoordinator(
@@ -113,6 +119,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 			buildService: buildService,
 			appRunner: appRunner,
 			debugSession: debugSession,
+			spawnTask: spawnTask,
+			enableWorkers: enableWorkers,
 			useHeadlessBuild: useHeadlessBuild
 		);
 		explorerCoord: ProjectExplorerCoordinator(
@@ -169,14 +177,41 @@ Class of IIdeCoordinator is IdeCoordinator{
 		}
 	}
 
+	local Function is persistDebugState(){
+		local String is projDir: state:activeProjectDir;
+		if { projDir == '' } then { return; }
+		local ProjectSettings is ps: projSettingsStore:load(projectDir: projDir);
+		ps:breakpoints: debugCoord:exportBreakpointSpecs();
+		ps:watches: debugCoord:exportWatches();
+		projSettingsStore:save(projectDir: projDir, settings: ps);
+	}
+
 	local Function is initBuildAndRunCoords(
 		IParserService is parserService,
 		IProjectSettingsStore is settingsStore,
 		IBuildServicePort is buildService,
 		IAppRunnerPort is appRunner,
 		IDebugSessionPort is debugSession,
+		Function is spawnTask,
+		Boolean is enableWorkers,
 		Boolean is useHeadlessBuild
 	){
+		lintCoord: LintCoordinator(
+			host: host,
+			spawnTask: spawnTask,
+			enableWorker: enableWorkers,
+			onOpenLocation: local Function(String is file, Int is _line){
+				editorCoord:openFile(filePath: file);
+			}
+		);
+		testCoord: TestCoordinator(
+			host: host,
+			spawnTask: spawnTask,
+			enableWorker: enableWorkers,
+			onOpenLocation: local Function(String is file, Int is _line){
+				editorCoord:openFile(filePath: file);
+			}
+		);
 		debugCoord: DebugCoordinator(
 			session: debugSession,
 			host: host,
@@ -189,6 +224,9 @@ Class of IIdeCoordinator is IdeCoordinator{
 			},
 			onBreakpointsChanged: local Function(){
 				refreshDebugDecorations();
+			},
+			onDebugStateChanged: local Function(){
+				persistDebugState();
 			}
 		);
 		runMonCoord: RunMonitorCoordinator(
@@ -268,6 +306,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function of IBuildCoordinator is build(){ return buildCoord; }
 	replace Function of IRunMonitorCoordinator is runMonitor(){ return runMonCoord; }
 	replace Function of IDebugCoordinator is debug(){ return debugCoord; }
+	replace Function of ILintCoordinator is lint(){ return lintCoord; }
+	replace Function of ITestCoordinator is tests(){ return testCoord; }
 	replace Function of ITerminalsCoordinator is terminals(){ return terminalsCoord; }
 
 	replace Function is startDebug(){
@@ -356,6 +396,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 		buildCoord:pollEvents();
 		runMonCoord:pollMonitor();
 		debugCoord:pollSnapshots();
+		lintCoord:pollResults();
+		testCoord:pollResults();
 		if { theoWinActive } then {
 			if { theoWinSession:poll() } then {
 				host:syncTerminalWindow();
@@ -419,6 +461,10 @@ Class of IIdeCoordinator is IdeCoordinator{
 		explorerCoord:setActiveDir(dirPath: clean);
 		terminalsCoord:setDefaultCwd(dirPath: clean);
 		runCoord:setActiveProject(dirPath: clean);
+		lintCoord:setProjectDir(dirPath: clean);
+		testCoord:setProjectDir(dirPath: clean);
+		local ProjectSettings is ps: projSettingsStore:load(projectDir: clean);
+		debugCoord:loadPersistedState(bpSpecs: ps:breakpoints, savedWatches: ps:watches);
 		recentStore:saveRecent(paths: state:recentProjects);
 		syncEmitters();
 		host:requestUiRedraw();
@@ -589,6 +635,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 		buildCoord:destroy();
 		runMonCoord:destroy();
 		debugCoord:destroy();
+		lintCoord:destroy();
+		testCoord:destroy();
 		closeTheoWindow();
 		terminalsCoord:destroy();
 		runCoord:destroy();

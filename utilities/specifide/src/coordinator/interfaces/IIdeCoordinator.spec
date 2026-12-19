@@ -9,8 +9,9 @@ Interface is IIdeCoordinator{
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', Array],
 		['specifide', 'coordinator', 'interfaces', [
-			IBuildCoordinator, IDebugCoordinator, IEditorCoordinator, IEditorHost, IProjectExplorerCoordinator, IProjectPropsCoordinator,
-			IRunCoordinator, IRunMonitorCoordinator, ITerminalsCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
+			IBuildCoordinator, IDebugCoordinator, IEditorCoordinator, IEditorHost, ILintCoordinator,
+			IProjectExplorerCoordinator, IProjectPropsCoordinator, IRunCoordinator, IRunMonitorCoordinator,
+			ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
 		]]
 	];
 
@@ -40,6 +41,12 @@ Interface is IIdeCoordinator{
 
 	## Feature coordinator for the dockable `Debug` tool window.
 	Function of IDebugCoordinator is debug();
+
+	## Feature coordinator for the dockable `Lint` tool window.
+	Function of ILintCoordinator is lint();
+
+	## Feature coordinator for the dockable `Tests` tool window.
+	Function of ITestCoordinator is tests();
 
 	## Builds the active target with `--debug` and launches a DAP debugging session.
 	Function is startDebug();

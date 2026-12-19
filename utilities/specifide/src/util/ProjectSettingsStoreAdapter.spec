@@ -100,6 +100,16 @@ Class of IProjectSettingsStore is ProjectSettingsStoreAdapter{
 				}
 			}
 		}
+		local Array of Any is bpArr: j:getArray(obj: root, key: 'breakpoints');
+		times bpArr:length() { (Int is i)
+			local String is bp: j:getStringAt(arr: bpArr, index: i);
+			if { bp:trim() != '' } then { out:breakpoints:add(item: bp:trim()); }
+		}
+		local Array of Any is wArr: j:getArray(obj: root, key: 'watches');
+		times wArr:length() { (Int is i)
+			local String is w: j:getStringAt(arr: wArr, index: i);
+			if { w:trim() != '' } then { out:watches:add(item: w:trim()); }
+		}
 		return out;
 	}
 
@@ -133,6 +143,16 @@ Class of IProjectSettingsStore is ProjectSettingsStoreAdapter{
 			}
 		}
 		root['runConfigs']: cfgs;
+		local Array of Any is bpOut: Array();
+		times settings:breakpoints:length() { (Int is i)
+			bpOut:add(item: settings:breakpoints:get(index: i));
+		}
+		root['breakpoints']: bpOut;
+		local Array of Any is wOut: Array();
+		times settings:watches:length() { (Int is i)
+			wOut:add(item: settings:watches:get(index: i));
+		}
+		root['watches']: wOut;
 		return IdePaths:writeFileAtomic(path: path, content: "{{j:format(value: root)}}\n");
 	}
 }

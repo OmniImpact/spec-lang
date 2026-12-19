@@ -107,6 +107,8 @@ Class is IdeStrings{
 	held String is RUN_BAR_TOOLTIP_RUN: 'Run Active Entry Point (F5)';
 	held String is RUN_BAR_TOOLTIP_DEBUG: 'Debug Active Entry Point (--debug with breakpoints & stepping)';
 	held String is RUN_BAR_TOOLTIP_BUILD: 'Build Project (Ctrl+B)';
+	held String is RUN_BAR_TOOLTIP_TESTS: 'Run Tests (SpecUnit)';
+	held String is RUN_BAR_TOOLTIP_LINT: 'Run Linter (speclint)';
 
 	# --- Run / Build Configuration Popover ---
 	held String is RUN_CFG_TITLE_CONFIGURATIONS: 'Configurations';

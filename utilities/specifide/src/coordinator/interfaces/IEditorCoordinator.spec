@@ -28,6 +28,18 @@ Interface is IEditorCoordinator{
 	## Emits whether at least one document tab is open.
 	Function of BoolEmitter is hasOpenDoc();
 
+	## `true` when the active main-area tab is a text editor file.
+	Function of BoolEmitter is activePageIsEditor();
+
+	## `true` when the active main-area tab is the `Lint` runner.
+	Function of BoolEmitter is activePageIsLint();
+
+	## `true` when the active main-area tab is the `Tests` runner.
+	Function of BoolEmitter is activePageIsTests();
+
+	## Opens or focuses a non-file tool tab (`'lint'` or `'tests'`) in the main area.
+	Function is openToolTab(String is kind, String is title);
+
 	## Returns `true` if the active tab has unsaved changes.
 	Function of Boolean is isActiveDirty();
 

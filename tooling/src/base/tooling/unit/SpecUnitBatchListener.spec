@@ -18,6 +18,10 @@ Class is SpecUnitBatchListener{
 	Function is onCompiling(Int is idx){
 	}
 
+	## Invoked during compilation when suite [idx] reports progress [fraction] (`0.0..1.0`) and [label].
+	Function is onCompileProgress(Int is idx, Float is fraction, String is label){
+	}
+
 	## Invoked when compiled suite [idx] (with [expectedTests] tests) begins executing.
 	Function is onRunning(Int is idx, Int is expectedTests){
 	}

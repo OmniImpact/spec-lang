@@ -44,6 +44,9 @@ Class of IEditorCoordinator is EditorCoordinator{
 	local StringListEmitter is tabTitlesEm: ();
 	local IntEmitter is selectedTabEm: (initial: 0);
 	local BoolEmitter is hasOpenDocEm: (initial: false);
+	local BoolEmitter is pageIsEditorEm: (initial: true);
+	local BoolEmitter is pageIsLintEm: (initial: false);
+	local BoolEmitter is pageIsTestsEm: (initial: false);
 	local TextEmitter is docTextEm: (initial: '');
 	local TextEmitter is activePathEm: (initial: '');
 	local TextEmitter is activeLangEm: (initial: '');
@@ -128,6 +131,23 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function of StringListEmitter is tabTitles(){ return tabTitlesEm; }
 	replace Function of IntEmitter is selectedTabIndex(){ return selectedTabEm; }
 	replace Function of BoolEmitter is hasOpenDoc(){ return hasOpenDocEm; }
+	replace Function of BoolEmitter is activePageIsEditor(){ return pageIsEditorEm; }
+	replace Function of BoolEmitter is activePageIsLint(){ return pageIsLintEm; }
+	replace Function of BoolEmitter is activePageIsTests(){ return pageIsTestsEm; }
+
+	replace Function is openToolTab(String is kind, String is title){
+		local String is sentinel: "__specifide_tool__:{{kind}}";
+		local Int is existing: findTabByPath(path: sentinel);
+		if { existing >= 0 } then {
+			selectTab(idx: existing);
+			return;
+		}
+		saveActiveCursor();
+		docs:add(item: EditorDocument(filePath: sentinel, text: '', customTitle: title, pageKind: kind));
+		editorHost:onDocHistoryAdded(limit: EditorCoordinator:DEFAULT_UNDO_LIMIT);
+		activeIdx: docs:length() - 1;
+		syncAll();
+	}
 	replace Function of TextEmitter is documentText(){ return docTextEm; }
 	replace Function of TextEmitter is activeFilePath(){ return activePathEm; }
 	replace Function of TextEmitter is activeLanguage(){ return activeLangEm; }
@@ -195,6 +215,9 @@ Class of IEditorCoordinator is EditorCoordinator{
 		hasOpenDocEm:emit(value: hasDoc);
 		emitTabTitles();
 		if { !hasDoc } then {
+			pageIsEditorEm:emit(value: true);
+			pageIsLintEm:emit(value: false);
+			pageIsTestsEm:emit(value: false);
 			selectedTabEm:emit(value: 0);
 			syncingDoc: true;
 			docTextEm:emit(value: '');
@@ -209,7 +232,17 @@ Class of IEditorCoordinator is EditorCoordinator{
 			return;
 		}
 		local EditorDocument is doc: docs:get(index: activeIdx);
+		pageIsEditorEm:emit(value: doc:pageKind == 'editor');
+		pageIsLintEm:emit(value: doc:pageKind == 'lint');
+		pageIsTestsEm:emit(value: doc:pageKind == 'tests');
 		selectedTabEm:emit(value: activeIdx);
+		if { doc:pageKind != 'editor' } then {
+			cursorStatusEm:emit(value: '');
+			undoCoord:setOpen(next: false);
+			findCoord:close();
+			editorHost:onMenuStateChanged();
+			return;
+		}
 		syncingDoc: true;
 		docTextEm:emit(value: doc:text);
 		syncingDoc: false;

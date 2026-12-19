@@ -77,6 +77,10 @@ Class is Specifide{
 					host: host,
 					enableWorker: true
 				),
+				spawnTask: local Function(Function is task){
+					scope:spawn(task: task);
+				},
+				enableWorkers: true,
 				useHeadlessBuild: true,
 				scaffolder: ProjectScaffolderAdapter(),
 				host: host

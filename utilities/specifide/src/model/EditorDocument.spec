@@ -10,6 +10,8 @@ Class is EditorDocument{
 	];
 
 	String is filePath: '';
+	String is customTitle: '';
+	String is pageKind: 'editor';
 	String is savedText: '';
 	String is text: '';
 	Boolean is dirty: false;
@@ -17,8 +19,10 @@ Class is EditorDocument{
 	String is cursorStatus: 'Ln 1, Col 1';
 
 	## Initializes an [EditorDocument] for [filePath] with initial [text].
-	replace Function is init(String is filePath: '', String is text: ''){
+	replace Function is init(String is filePath: '', String is text: '', String is customTitle: '', String is pageKind: 'editor'){
 		:filePath: filePath;
+		:customTitle: customTitle;
+		:pageKind: pageKind;
 		:text: text;
 		savedText: text;
 		dirty: false;
@@ -28,6 +32,7 @@ Class is EditorDocument{
 
 	## Returns the display tab title, appending `•` when [dirty].
 	Function of String is tabTitle(){
+		if { customTitle != '' } then { return customTitle; }
 		local String is name: IdePaths:baseName(path: filePath);
 		if { name == '' } then { name: 'Untitled'; }
 		if { dirty } then { return "{{name}} •"; }

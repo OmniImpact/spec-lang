@@ -6,14 +6,15 @@ Class is SpecUnitBatchRunner{
 	replace [String] is namespace: ['base', 'tooling', 'unit'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [SpinLock]],
+		['base', 'data', Json],
+		['base', 'sys', [ProcessPipe, SpinLock]],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Uri()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map]],
 		['base', 'tooling', 'unit', [SpecUnitBatchListener, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitReadyRun, SpecUnitSuiteOutcome, SpecUnitSuiteWork]]
 	];
 
@@ -346,12 +347,118 @@ Class is SpecUnitBatchRunner{
 
 	## Compiles one [SpecUnitSuiteWork] item. Negative items and compile failures finish immediately (`hasOutcome: true`);
 	## runnable items return a [SpecUnitReadyRun] with `binPath` ready for [executeStep].
+	local Function of Int is compileWithJsonProgress(
+		String is specBin,
+		Array of String is effectiveDirs,
+		String is src,
+		String is bin,
+		String is root,
+		Int is idx,
+		SpecUnitBatchListener is listener,
+		String is compileOut
+	){
+		local Array of String is args: Array(['--output-format', 'json', '--threads', '1']);
+		times effectiveDirs:length() { (Int is di)
+			args:add(item: '-s');
+			args:add(item: effectiveDirs:get(index: di));
+		}
+		args:add(item: '-i');
+		args:add(item: src);
+		args:add(item: '-o');
+		args:add(item: bin);
+
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: specBin, args: args, cwd: root) } then {
+			return -1;
+		}
+		local Json is j: ();
+		local String is outBuf: '';
+		local String is errBuf: '';
+		local Int is stageN: 1;
+		local Int is stageTotal: 6;
+		local Float is maxFrac: 0.02;
+		listener:onCompileProgress(idx: idx, fraction: 0.02, label: 'loading packages');
+
+		while { pipe:isAlive() } {
+			if { listener:isCancelled() } then {
+				pipe:write(text: "{\"cmd\":\"cancel\"}\n");
+				pipe:close();
+				return SpecUnitProtocol:EXIT_TIMEOUT_TERM;
+			}
+			local String is oc: pipe:readChunk(maxBytes: 8192);
+			local String is ec: pipe:readErrChunk(maxBytes: 4096);
+			if { ec != '' } then { errBuf: "{{errBuf}}{{ec}}"; }
+			if { oc != '' } then {
+				outBuf: "{{outBuf}}{{oc}}";
+				local Int is nl: outBuf:indexOf(search: "\n");
+				while { nl >= 0 } {
+					local String is ln: outBuf:substring(start: 0, end: nl):trim();
+					outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
+					if { ln:startsWith(prefix: '{') } then {
+						local Map of Any is obj: j:parseObjectText(text: ln);
+						local String is evType: j:getString(obj: obj, key: 'type');
+						local Float is nextFrac: maxFrac;
+						local String is nextLbl: '';
+						if { evType == 'stage_start' } then {
+							local Int is n: j:getInt(obj: obj, key: 'n', default: 0);
+							local Int is tot: j:getInt(obj: obj, key: 'total', default: 6);
+							if { tot > 0 && n > 0 } then {
+								stageN: n;
+								stageTotal: tot;
+								nextFrac: ((n - 1) as Float) / (tot as Float);
+							}
+							nextLbl: j:getString(obj: obj, key: 'label');
+						} else if { evType == 'stage_done' } then {
+							local Int is n2: j:getInt(obj: obj, key: 'n', default: 0);
+							local Int is tot2: j:getInt(obj: obj, key: 'total', default: 6);
+							if { tot2 > 0 && n2 > 0 } then {
+								stageN: n2;
+								stageTotal: tot2;
+								nextFrac: (n2 as Float) / (tot2 as Float);
+							}
+							nextLbl: j:getString(obj: obj, key: 'label');
+						} else if { evType == 'item' || evType == 'pass_done' || evType == 'shard' } then {
+							local Int is ix: j:getInt(obj: obj, key: 'index', default: 0);
+							local Int is tot3: j:getInt(obj: obj, key: 'total', default: 0);
+							if { tot3 > 0 && stageTotal > 0 && stageN > 0 } then {
+								local Float is base: ((stageN - 1) as Float) / (stageTotal as Float);
+								local Float is span: 1.0 / (stageTotal as Float);
+								nextFrac: base + ((ix as Float) / (tot3 as Float)) * span;
+							}
+							nextLbl: j:getString(obj: obj, key: 'name');
+						} else if { evType == 'diagnostic' } then {
+							local String is fmt: j:getString(obj: obj, key: 'formatted');
+							if { fmt != '' } then { errBuf: "{{errBuf}}{{fmt}}\n"; }
+						}
+						if { nextFrac > 1.0 } then { nextFrac: 1.0; }
+						if { nextFrac > maxFrac || nextLbl != '' } then {
+							if { nextFrac > maxFrac } then { maxFrac: nextFrac; }
+							listener:onCompileProgress(idx: idx, fraction: maxFrac, label: nextLbl);
+						}
+					}
+					nl: outBuf:indexOf(search: "\n");
+				}
+			}
+			if { oc == '' && ec == '' } then { Process:sleep(milliseconds: 10); }
+		}
+		local String is remE: pipe:readErrChunk(maxBytes: 16384);
+		if { remE != '' } then { errBuf: "{{errBuf}}{{remE}}"; }
+		local Int is rc: pipe:exitCode();
+		pipe:close();
+		if { rc != 0 && errBuf != '' } then {
+			local Boolean is _wrote: fileWriteResult(path: compileOut, content: errBuf):isOk();
+		}
+		return if({ rc >= 0 }, { rc }, { 1 });
+	}
+
 	Function of SpecUnitReadyRun is compileStep(
 		SpecUnitSuiteWork is item,
 		Int is idx,
 		String is root,
 		String is specBin: '',
-		Int is compileTimeoutSec: 300
+		Int is compileTimeoutSec: 300,
+		Boolean is streamCompileProgress: false,
+		SpecUnitBatchListener is listener: ()
 	){
 		local String is effectiveSpecBin: if({ specBin != '' }, { specBin }, { resolveSpecBin(root: root) });
 		local Array of String is effectiveDirs: resolveSourceDirs(root: root);
@@ -406,9 +513,23 @@ Class is SpecUnitBatchRunner{
 		local String is exeSuffix: if({ Process:osName() == 'windows' }, { '.exe' }, { '.bin' });
 		local String is bin: workPath(suffix: exeSuffix, idx: idx, stem: fileStem(path: item:path));
 		local String is compileOut: "{{bin}}.compile";
-		local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
-		local Map of String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
-		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
+		local Int is cStatus: 0;
+		if { streamCompileProgress } then {
+			cStatus: compileWithJsonProgress(
+				specBin: effectiveSpecBin,
+				effectiveDirs: effectiveDirs,
+				src: src,
+				bin: bin,
+				root: root,
+				idx: idx,
+				listener: listener,
+				compileOut: compileOut
+			);
+		} else {
+			local String is compileCmd: withTimeout(cmd: "\"{{effectiveSpecBin}}\" --quiet --threads 1{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"", timeoutSec: compileTimeoutSec);
+			local Map of String is cRes: Process:measure(command: 'sh', args: Array(['-c', "cd \"{{root}}\" && {{compileCmd}} > \"{{compileOut}}\" 2>&1"]));
+			cStatus: cRes:getInt(key: 'exit', default: -1);
+		}
 		if { cStatus != 0 } then {
 			local String is diag: fileRead(path: compileOut, default: '');
 			outcome:passed: false;
@@ -529,7 +650,8 @@ Class is SpecUnitBatchRunner{
 	Function is runBatchParallel(
 		String is root,
 		Array of SpecUnitSuiteWork is suites,
-		SpecUnitBatchListener is listener
+		SpecUnitBatchListener is listener,
+		Boolean is streamCompileProgress: false
 	){
 		local Int is total: suites:length();
 		if { total <= 0 } then { return; }
@@ -611,7 +733,9 @@ Class is SpecUnitBatchRunner{
 										local SpecUnitReadyRun is compiled: wRunner:compileStep(
 											item: wItem,
 											idx: cIdx,
-											root: root
+											root: root,
+											streamCompileProgress: streamCompileProgress,
+											listener: wListener
 										);
 										if { compiled:hasOutcome } then {
 											wListener:onCompleted(idx: cIdx, expectedTests: wItem:expectedTests, outcome: compiled:outcome);

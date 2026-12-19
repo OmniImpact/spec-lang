@@ -1,0 +1,296 @@
+#! Package specifide:coordinator
+#! Feature coordinator discovering and running SpecUnit suites asynchronously via [SpecUnitBatchRunner].
+
+## Implements [ITestCoordinator] over [SpecUnitBatchRunner] and [TestProgressListener].
+Class of ITestCoordinator is TestCoordinator{
+	replace [String] is namespace: ['specifide', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
+		['base', 'struct', Array],
+		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
+		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITestCoordinator, NoOpIdeHost]],
+		['specifide', 'util', TestProgressListener]
+	];
+
+	local IIdeHost is host: NoOpIdeHost();
+	local Function is spawnTask: local Function(Function is _task){};
+	local Boolean is hasSpawner: false;
+	local Function(String, Int) is onOpenLocationCb: local Function(String is _file, Int is _line){};
+	local String is projectDir: '';
+	local TestProgressListener is listener: ();
+
+	local Array of SpecUnitSuiteWork is suites: Array();
+	local Array of String is suiteStates: Array();
+	local Array of Float is suiteProgress: Array();
+	local Array of SpecUnitSuiteOutcome is suiteOutcomes: Array();
+	local Int is selectedIdx: -1;
+	local Int is completedCount: 0;
+
+	local BoolEmitter is runningEm: (initial: false);
+	local TextEmitter is statusEm: (initial: 'Idle — click Run All to execute SpecUnit suites.');
+	local FloatEmitter is progressEm: (initial: 0.0);
+	local ListEmitter of Array of String is suiteRowsEm: (initial: []);
+	local ListEmitter of Array of String is caseRowsEm: (initial: []);
+	local ListEmitter of Float is compileProgEm: (initial: []);
+	local ListEmitter of Boolean is compilingFlagsEm: (initial: []);
+	local TextEmitter is outputEm: (initial: '');
+	local BoolEmitter is hasOutputEm: (initial: false);
+
+	## Initializes [TestCoordinator] with [host], [spawnTask], [enableWorker], and [onOpenLocation].
+	replace Function is init(
+		IIdeHost is host: NoOpIdeHost(),
+		Function is spawnTask: local Function(Function is _task){},
+		Boolean is enableWorker: false,
+		Function(String, Int) is onOpenLocation: local Function(String is _file, Int is _line){}
+	){
+		:host: host;
+		:spawnTask: spawnTask;
+		hasSpawner: enableWorker;
+		onOpenLocationCb: onOpenLocation;
+		listener: TestProgressListener(host: host);
+	}
+
+	## Cancels any running batch and releases callbacks during teardown.
+	Function is destroy(){
+		listener:requestCancel();
+		host: NoOpIdeHost();
+		onOpenLocationCb: local Function(String is _file, Int is _line){};
+	}
+
+	## Updates the active project directory for test discovery.
+	Function is setProjectDir(String is dirPath){
+		projectDir: dirPath;
+	}
+
+	replace Function of BoolEmitter is running(){ runningEm }
+	replace Function of TextEmitter is statusText(){ statusEm }
+	replace Function of FloatEmitter is progress(){ progressEm }
+	replace Function of ListEmitter of Array of String is suiteRows(){ suiteRowsEm }
+	replace Function of ListEmitter of Array of String is selectedCaseRows(){ caseRowsEm }
+	replace Function of ListEmitter of Float is compileProgress(){ compileProgEm }
+	replace Function of ListEmitter of Boolean is compilingFlags(){ compilingFlagsEm }
+	replace Function of TextEmitter is selectedOutputText(){ outputEm }
+	replace Function of BoolEmitter is hasSelectedOutput(){ hasOutputEm }
+
+	local Function is emitSelectedOutput(String is text){
+		outputEm:emit(value: text);
+		hasOutputEm:emit(value: text != '');
+	}
+
+	local Function of String is displayPath(String is fullPath){
+		local String is prefix: "{{projectDir}}/";
+		if { projectDir != '' && fullPath:startsWith(prefix: prefix) } then {
+			return fullPath:substring(start: prefix:length(), end: fullPath:length());
+		}
+		return fullPath;
+	}
+
+	local Function is rebuildRows(){
+		local [Array of String] is rows: [];
+		local [Float] is progs: [];
+		local [Boolean] is compFlags: [];
+		times suites:length() { (Int is i)
+			local SpecUnitSuiteWork is sw: suites:get(index: i);
+			local String is st: suiteStates:get(index: i, default: 'Pending');
+			local Float is pr: suiteProgress:get(index: i, default: 0.0);
+			local SpecUnitSuiteOutcome is out: suiteOutcomes:get(index: i, default: SpecUnitSuiteOutcome());
+			local String is stLabel: if({ st == 'Compiling' }, { "Compiling {{(pr * 100.0) as Int}}%" }, { st });
+			local String is pStr: if({ st == 'Passed' || st == 'Failed' }, { "{{out:testsPassed}}" }, { '' });
+			local String is fStr: if({ st == 'Passed' || st == 'Failed' }, { "{{out:testsFailed}}" }, { '' });
+			local String is noteStr: if({ st == 'Passed' || st == 'Failed' }, { out:note }, { '' });
+			rows:push(item: Array([stLabel, displayPath(fullPath: sw:path), pStr, fStr, noteStr]));
+			progs:push(item: pr);
+			compFlags:push(item: st == 'Compiling');
+		}
+		suiteRowsEm:emit(value: rows);
+		compileProgEm:emit(value: progs);
+		compilingFlagsEm:emit(value: compFlags);
+	}
+
+	local Function is emitOverallProgress(){
+		if { suites:length() == 0 } then { return; }
+		local Float is sum: 0.0;
+		times suites:length() { (Int is i)
+			local String is st: suiteStates:get(index: i, default: 'Pending');
+			if { st == 'Passed' || st == 'Failed' } then {
+				sum: sum + 1.0;
+			} else if { st == 'Running' } then {
+				sum: sum + 0.9;
+			} else if { st == 'Compiling' } then {
+				sum: sum + suiteProgress:get(index: i, default: 0.0) * 0.85;
+			}
+		}
+		progressEm:emit(value: sum / (suites:length() as Float));
+	}
+
+	local Function is refreshSelectedOutput(){
+		local [Array of String] is cRows: [];
+		if { selectedIdx < 0 || selectedIdx >= suiteOutcomes:length() } then {
+			caseRowsEm:emit(value: cRows);
+			emitSelectedOutput(text: '');
+			return;
+		}
+		local SpecUnitSuiteOutcome is out: suiteOutcomes:get(index: selectedIdx);
+		times out:cases:length() { (Int is i)
+			local SpecUnitCaseResult is cr: out:cases:get(index: i);
+			local String is tag: if({ cr:passed }, { 'PASS' }, { 'FAIL' });
+			local String is detail: if({ cr:output != '' }, { cr:output:trim() }, { if({ cr:passed }, { 'Passed' }, { 'Failed' }) });
+			cRows:push(item: Array([tag, cr:name, detail]));
+		}
+		caseRowsEm:emit(value: cRows);
+		if { cRows:length() == 0 && out:rawOutput != '' } then {
+			emitSelectedOutput(text: out:rawOutput);
+		} else {
+			emitSelectedOutput(text: '');
+		}
+	}
+
+	replace Function is runAll(){
+		if { projectDir == '' } then {
+			statusEm:emit(value: 'No project directory open.');
+			return;
+		}
+		listener:reset();
+		local SpecUnitBatchRunner is disc: ();
+		suites: disc:discoverDefaultDirs(root: projectDir);
+		suiteStates: Array();
+		suiteProgress: Array();
+		suiteOutcomes: Array();
+		completedCount: 0;
+		selectedIdx: -1;
+		caseRowsEm:emit(value: []);
+		emitSelectedOutput(text: '');
+		times suites:length() { (Int is _i)
+			suiteStates:add(item: 'Pending');
+			suiteProgress:add(item: 0.0);
+			suiteOutcomes:add(item: SpecUnitSuiteOutcome());
+		}
+		rebuildRows();
+		if { suites:length() == 0 } then {
+			progressEm:emit(value: 0.0);
+			runningEm:emit(value: false);
+			statusEm:emit(value: 'No Test*.spec suites found.');
+			host:requestUiRedraw();
+			return;
+		}
+		progressEm:emit(value: 0.02);
+		runningEm:emit(value: true);
+		statusEm:emit(value: "Running {{suites:length()}} suite(s)...");
+		host:requestUiRedraw();
+
+		if { !hasSpawner } then { return; }
+		local String is rootCopy: projectDir;
+		local Array of SpecUnitSuiteWork is suiteCopy: Array();
+		times suites:length() { (Int is i) suiteCopy:add(item: suites:get(index: i)); }
+		local >>TestProgressListener<< is lQ: ();
+		lQ:push(item: listener);
+		local Function is spawner: spawnTask;
+		spawner(local Function(){
+			local TestProgressListener is wL: lQ:pop(default: TestProgressListener());
+			SpecUnitBatchRunner():runBatchParallel(
+				root: rootCopy,
+				suites: suiteCopy,
+				listener: wL,
+				streamCompileProgress: true
+			);
+			wL:markFinished();
+		});
+	}
+
+	replace Function is stopRun(){
+		listener:requestCancel();
+		statusEm:emit(value: 'Cancelling test run...');
+		host:requestUiRedraw();
+	}
+
+	replace Function is clearResults(){
+		suites: Array();
+		suiteStates: Array();
+		suiteProgress: Array();
+		suiteOutcomes: Array();
+		selectedIdx: -1;
+		completedCount: 0;
+		progressEm:emit(value: 0.0);
+		caseRowsEm:emit(value: []);
+		emitSelectedOutput(text: '');
+		rebuildRows();
+		statusEm:emit(value: 'Idle — click Run All to execute SpecUnit suites.');
+		host:requestUiRedraw();
+	}
+
+	replace Function is selectSuiteAt(Int is index){
+		if { index < 0 || index >= suites:length() } then { return; }
+		selectedIdx: index;
+		refreshSelectedOutput();
+		host:requestUiRedraw();
+	}
+
+	replace Function is openSuiteAt(Int is index){
+		if { index < 0 || index >= suites:length() } then { return; }
+		onOpenLocationCb(suites:get(index: index):path, 1);
+	}
+
+	## Drains queued background [TestProgressListener] events onto the UI thread.
+	Function is pollResults(){
+		local Array of Int is kinds: listener:drainKinds();
+		if { kinds:length() == 0 } then { return; }
+		local Array of Int is idxs: listener:drainIndices();
+		local Array of Float is fracs: listener:drainFractions();
+		local Array of SpecUnitSuiteOutcome is outs: listener:drainOutcomes();
+		local Boolean is dirty: false;
+		times kinds:length() { (Int is i)
+			local Int is k: kinds:get(index: i);
+			local Int is si: idxs:get(index: i, default: -1);
+			if { k == 1 && si >= 0 && si < suiteStates:length() } then {
+				suiteStates:set(index: si, item: 'Compiling');
+				suiteProgress:set(index: si, item: 0.02);
+				statusEm:emit(value: "Compiling {{displayPath(fullPath: suites:get(index: si):path)}}...");
+				emitOverallProgress();
+				dirty: true;
+			} else if { k == 5 && si >= 0 && si < suiteProgress:length() } then {
+				local Float is fr: fracs:get(index: i, default: 0.0);
+				if { fr > suiteProgress:get(index: si, default: 0.0) } then {
+					suiteProgress:set(index: si, item: fr);
+					emitOverallProgress();
+					dirty: true;
+				}
+			} else if { k == 2 && si >= 0 && si < suiteStates:length() } then {
+				suiteStates:set(index: si, item: 'Running');
+				suiteProgress:set(index: si, item: 1.0);
+				statusEm:emit(value: "Running {{displayPath(fullPath: suites:get(index: si):path)}}...");
+				emitOverallProgress();
+				dirty: true;
+			} else if { k == 3 && si >= 0 && si < suiteStates:length() } then {
+				local SpecUnitSuiteOutcome is o: outs:get(index: i, default: SpecUnitSuiteOutcome());
+				suiteOutcomes:set(index: si, item: o);
+				suiteStates:set(index: si, item: if({ o:passed }, { 'Passed' }, { 'Failed' }));
+				suiteProgress:set(index: si, item: 1.0);
+				completedCount: completedCount + 1;
+				emitOverallProgress();
+				if { si == selectedIdx } then { refreshSelectedOutput(); }
+				dirty: true;
+			} else if { k == 4 } then {
+				runningEm:emit(value: false);
+				local Int is passedSuites: 0;
+				local Int is failedSuites: 0;
+				times suiteStates:length() { (Int is j)
+					local String is st: suiteStates:get(index: j);
+					if { st == 'Passed' } then { passedSuites: passedSuites + 1; }
+					else if { st == 'Failed' } then { failedSuites: failedSuites + 1; }
+				}
+				if { !listener:isCancelled() } then {
+					progressEm:emit(value: 1.0);
+					statusEm:emit(value: "{{passedSuites}} passed · {{failedSuites}} failed ({{suites:length()}} suites)");
+				} else {
+					statusEm:emit(value: "Cancelled ({{passedSuites}} passed · {{failedSuites}} failed)");
+				}
+				dirty: true;
+			}
+		}
+		if { dirty } then {
+			rebuildRows();
+			host:requestUiRedraw();
+		}
+	}
+}

@@ -19,7 +19,7 @@ Class of SuitView is WorkspaceView{
 		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
 		['specifide', 'view', 'editor', EditorAreaView],
 		['specifide', 'view', 'run', RunConfigPopoverView],
-		['specifide', 'view', 'tools', [BuildView, DebugView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView]],
+		['specifide', 'view', 'tools', [BuildView, DebugView, LintView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView, TestsView]],
 		['specifide', 'view', 'workspace', [DockLayoutBuilder, ToolPanelDescriptor]]
 	];
 
@@ -30,6 +30,7 @@ Class of SuitView is WorkspaceView{
 	local TabToolbarGroup is tbGroup: ();
 	local Array of ToolPanelDescriptor is toolPanels: Array();
 	local EditorAreaView is editorArea;
+	local TestsView is testsView;
 	local TerminalsView is terminalsView;
 	local MenuContext is ctxMenu: ();
 	local IdeMenuController is menuCtrl: ();
@@ -38,7 +39,12 @@ Class of SuitView is WorkspaceView{
 	## Initializes [WorkspaceView] with hoisted [coord] and registers built-in tool panels.
 	replace Function is init(IIdeCoordinator is coord){
 		:coord: coord;
-		editorArea: EditorAreaView(editorCoord: coord:editor());
+		testsView: TestsView(testCoord: coord:tests());
+		editorArea: EditorAreaView(
+			editorCoord: coord:editor(),
+			lintPage: LintView(lintCoord: coord:lint()):onCreate(),
+			testsPage: testsView:onCreate()
+		);
 		terminalsView: TerminalsView(termCoord: coord:terminals());
 		local IWorkspaceLayoutCoordinator is layout: coord:workspaceLayout();
 		toolPanels: Array([
@@ -106,6 +112,7 @@ Class of SuitView is WorkspaceView{
 		editorHost:destroy();
 		editorHost: NoOpEditorHost();
 		editorArea:getEditorBody():dispose();
+		testsView:onDestroy();
 		ctxMenu:dispose();
 		times toolPanels:length() { (Int is i)
 			toolPanels:get(index: i):view:onDestroy();
@@ -209,6 +216,7 @@ Class of SuitView is WorkspaceView{
 	}
 
 	local Function of Bar is buildActionBar(IRunCoordinator is runCoord){
+		local IEditorCoordinator is ed: coord:editor();
 		local Node is gearBtn: IconButton(
 			svg: IdeIcons:shared:gearSvg,
 			selected: runCoord:popoverOpen(),
@@ -220,35 +228,55 @@ Class of SuitView is WorkspaceView{
 			drawTopBorder: false,
 			drawBottomBorder: true,
 			rightWidgets: Array([
-				SelectDropdown(
-					compact: true,
-					optionsEmitter: runCoord:entryPointLabels(),
-					selectedIndex: runCoord:selectedEntryIndex(),
-					tooltip: IdeStrings:RUN_BAR_TOOLTIP_ENTRY_POINT,
-					onSelect: runCoord:selectEntryAt
-				) as Node,
-				SelectDropdown(
-					compact: true,
-					optionsEmitter: runCoord:configNames(),
-					selectedIndex: runCoord:selectedConfigIndex(),
-					tooltip: IdeStrings:RUN_BAR_TOOLTIP_CONFIG,
-					onSelect: runCoord:selectConfigAt
-				) as Node,
-				gearWithPopover,
-				IconButton(
-					svg: IdeIcons:shared:runSvg,
-					tooltip: IdeStrings:RUN_BAR_TOOLTIP_RUN,
-					onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); }
-				) as Node,
-				IconButton(
-					svg: IdeIcons:shared:debugSvg,
-					tooltip: IdeStrings:RUN_BAR_TOOLTIP_DEBUG,
-					onClick: coord:startDebug
-				) as Node,
-				IconButton(
-					svg: IdeIcons:shared:buildSvg,
-					tooltip: IdeStrings:RUN_BAR_TOOLTIP_BUILD,
-					onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); }
+				Row(
+					gapPt: 4.0,
+					crossAlign: Align:STRETCH,
+					children: Array([
+						SelectDropdown(
+							optionsEmitter: runCoord:entryPointLabels(),
+							selectedIndex: runCoord:selectedEntryIndex(),
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_ENTRY_POINT,
+							onSelect: runCoord:selectEntryAt
+						) as Node,
+						SelectDropdown(
+							optionsEmitter: runCoord:configNames(),
+							selectedIndex: runCoord:selectedConfigIndex(),
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_CONFIG,
+							onSelect: runCoord:selectConfigAt
+						) as Node,
+						gearWithPopover,
+						IconButton(
+							svg: IdeIcons:shared:runSvg,
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_RUN,
+							onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); }
+						) as Node,
+						IconButton(
+							svg: IdeIcons:shared:debugSvg,
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_DEBUG,
+							onClick: coord:startDebug
+						) as Node,
+						IconButton(
+							svg: IdeIcons:shared:buildSvg,
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_BUILD,
+							onClick: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); }
+						) as Node,
+						IconButton(
+							svg: IdeIcons:shared:testsSvg,
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_TESTS,
+							onClick: local Function(){
+								ed:openToolTab(kind: 'tests', title: 'Tests');
+								coord:tests():runAll();
+							}
+						) as Node,
+						IconButton(
+							svg: IdeIcons:shared:lintSvg,
+							tooltip: IdeStrings:RUN_BAR_TOOLTIP_LINT,
+							onClick: local Function(){
+								ed:openToolTab(kind: 'lint', title: 'Lint');
+								coord:lint():runLint();
+							}
+						) as Node
+					])
 				) as Node
 			])
 		);
@@ -287,9 +315,21 @@ Class of SuitView is WorkspaceView{
 				onToggleLineNums: ed:toggleLineNumbers,
 				onToggleMono: ed:toggleMonospace,
 				onRun: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:RUN, useOverride: false); },
+				onDebug: coord:startDebug,
+				onDebugContinue: coord:debug():continueExec,
+				onDebugStepOver: coord:debug():stepOver,
+				onDebugStepIn: coord:debug():stepIn,
+				onDebugStepOut: coord:debug():stepOut,
+				onDebugStop: coord:debug():stopSession,
 				onBuild: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:BUILD, useOverride: true); },
-				onTest: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:TEST, useOverride: true); },
-				onLint: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:LINT, useOverride: true); },
+				onTest: local Function(){
+					ed:openToolTab(kind: 'tests', title: 'Tests');
+					coord:tests():runAll();
+				},
+				onLint: local Function(){
+					ed:openToolTab(kind: 'lint', title: 'Lint');
+					coord:lint():runLint();
+				},
 				onClean: local Function(){ runCoord:triggerCommand(kind: RunCommandKind:CLEAN, useOverride: true); },
 				onEditRunConfigs: runCoord:togglePopover,
 				onNewTerminal: local Function(){
