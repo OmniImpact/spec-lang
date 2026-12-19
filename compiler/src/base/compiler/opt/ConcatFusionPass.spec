@@ -158,6 +158,9 @@ Class of SpecOptimizer is ConcatFusionPass{
 					IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
 						bumpUse(uses: uses, v: val);
 					},
+					IrInst:IrCastU: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
+						bumpUse(uses: uses, v: val);
+					},
 					IrInst:Retain: local Function(String is val){
 						bumpUse(uses: uses, v: val);
 					},

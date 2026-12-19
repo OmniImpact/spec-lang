@@ -2484,8 +2484,8 @@ Class is IrBuilder{
 		return hStmtLowerer:lowerConcatChainNoClaim(expr: expr);
 	}
 
-	Function of PathFieldTarget is resolvePathField([String] is segments){
-		return hExprLowerer:resolvePathField(segments: segments);
+	Function of PathFieldTarget is resolvePathField([String] is segments, String is rootOverride: ''){
+		return hExprLowerer:resolvePathField(segments: segments, rootOverride: rootOverride);
 	}
 
 	Function of String is structNameForExpr(Expression is expr){

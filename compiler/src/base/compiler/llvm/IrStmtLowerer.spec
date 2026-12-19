@@ -519,7 +519,7 @@ Class is IrStmtLowerer{
 				if { segments:length() == 2 && !b:localSlots:has(key: seg0) && b:heldFields:has(key: "{{seg0}}:{{seg1}}") } then {
 					emitAssignHeldField(owner: b:heldFields:get(key: "{{seg0}}:{{seg1}}", default: ''), fieldName: seg1, val: val, valTy: valTy);
 				} else {
-					local PathFieldTarget is target: b:resolvePathField(segments: segments);
+					local PathFieldTarget is target: b:resolvePathField(segments: segments, rootOverride: assignTarget:pathRootType);
 					if { target:fieldIndex >= 0 } then {
 						local String is sname: target:structName;
 						local IrStruct is st: b:mod:findStruct(name: sname);

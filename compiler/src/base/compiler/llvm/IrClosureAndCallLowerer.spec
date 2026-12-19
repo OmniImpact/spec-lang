@@ -442,11 +442,8 @@ Class is IrClosureAndCallLowerer{
 		b:curFnErrHandlerCallee: '';
 		b:curFnErrPushedSlot: '';
 		b:curInlineCatchLbl: '';
-		b:inlineReturnSlot: '';
-		b:inlineReturnEndLbl: '';
-		b:inlineReturnTy: IrType:Void;
+		b:resetFnState();
 		b:curFnRetSem: SemTypes:fromAstType(t: retTypeNode);
-		b:localSemTypes: Map();
 
 		local IrFunction is fn: (name: fnName, retType: retTy);
 		fn:sourceFile: srcFile;
@@ -462,25 +459,6 @@ Class is IrClosureAndCallLowerer{
 		local IrBlock is entry: fn:addBlock(label: 'entry');
 		b:curFn: fn;
 		b:switchBlock(blk: entry);
-		b:tmpCounter: 0;
-		b:lblCounter: 0;
-		b:localSlots: Map();
-		b:localTypes: Map();
-		b:localIsArc: Map();
-		b:boxedLocals: Map();
-		b:capturedNames: Map();
-		b:nonEscapingMutatedNames: Map();
-		b:ownedSlots: [];
-		b:curInlineCatchLbl: '';
-		b:curLazyStateResetSlot: '';
-		b:curFnErrHandlerCallee: '';
-		b:curFnErrPushedSlot: '';
-		b:curFnSharedUnwindFn: '';
-		b:curFnSharedUnwindLbl: '';
-		b:curFnUnwindLineSlot: '';
-		b:loopContLbl: '';
-		b:loopBreakLbl: '';
-		b:loopIterMark: '';
 		b:resetScopes();
 
 		local Map of Boolean is decls: Map();

@@ -81,10 +81,12 @@ Class is IrClassHelperBuilder{
 		local Array of String is destroyChain: Array();
 		local Map of Boolean is dVis: Map();
 		collectDestroyChain(cls: cls, clsMap: b:clsMap, visited: dVis, outFns: destroyChain);
+		local String is phaseSlot: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: phaseSlot, value: RuntimeSymbols:TLS_DESTROY_PHASE));
 		local String is phaseVal: b:nextTmp();
 		b:emit(inst: IrInst:IrCall(
 			dst: phaseVal, hasDst: true, retType: IrType:I64,
-			callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [RuntimeSymbols:TLS_DESTROY_PHASE:toString()]
+			callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [phaseSlot]
 		));
 		if { destroyChain:length() > 0 } then {
 			local String is runUserCmp: b:nextTmp();

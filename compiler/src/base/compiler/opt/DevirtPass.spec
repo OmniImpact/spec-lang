@@ -236,7 +236,7 @@ Class of SpecOptimizer is DevirtPass{
 							local String is target: fnPtrTarget:get(key: fnPtr, default: '');
 							local [String] is newArgs: args;
 							if { unusedSelf:has(key: target) && newArgs:length() > 0 && argTypes:length() > 0
-								&& (argTypes:get(index: 0) as String) == (IrType:Ptr as String) } then {
+								&& argTypes:get(index: 0) == IrType:Ptr } then {
 								local [String] is nulled: ['null'];
 								range 1 newArgs:length() { (Int is ai)
 									nulled:push(item: newArgs:get(index: ai, default: ''));
@@ -253,7 +253,7 @@ Class of SpecOptimizer is DevirtPass{
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
 						if { unusedSelf:has(key: callee) && args:length() > 0 && argTypes:length() > 0
-							&& (argTypes:get(index: 0) as String) == (IrType:Ptr as String)
+							&& argTypes:get(index: 0) == IrType:Ptr
 							&& args:get(index: 0, default: '') != 'null' } then {
 							local [String] is nulled: ['null'];
 							range 1 args:length() { (Int is ai)
@@ -453,6 +453,7 @@ Class of SpecOptimizer is DevirtPass{
 			IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){ usedRegs:set(key: objPtr, value: true); },
 			IrInst:PtrElem: local Function(String is dst, String is basePtr, Int is index){ usedRegs:set(key: basePtr, value: true); },
 			IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){ usedRegs:set(key: val, value: true); },
+			IrInst:IrCastU: local Function(String is dst, String is val, IrType is fromType, IrType is toType){ usedRegs:set(key: val, value: true); },
 			IrInst:Retain: local Function(String is val){ usedRegs:set(key: val, value: true); },
 			IrInst:Release: local Function(String is val){ usedRegs:set(key: val, value: true); },
 			IrInst:Ret: local Function(Boolean is hasVal, String is val, IrType is ty){ if { hasVal } then { usedRegs:set(key: val, value: true); } },
@@ -495,6 +496,9 @@ Class of SpecOptimizer is DevirtPass{
 				if { knownType:has(key: basePtr) } then { badAllocs:set(key: basePtr, value: true); }
 			},
 			IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
+				if { knownType:has(key: val) } then { badAllocs:set(key: val, value: true); }
+			},
+			IrInst:IrCastU: local Function(String is dst, String is val, IrType is fromType, IrType is toType){
 				if { knownType:has(key: val) } then { badAllocs:set(key: val, value: true); }
 			},
 			IrInst:Retain: local Function(String is val){

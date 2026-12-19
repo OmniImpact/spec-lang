@@ -49,7 +49,7 @@ atomic_add_pr:
 		}, {
 			"atomic_chk_pr:\n  br label %done"
 		});
-		return ```
+		return '''
 @_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
 @g_spec_active_threads = external dso_local global i32
@@ -167,9 +167,7 @@ fast_chk0:
   br i1 %is_zero, label %reentrant_slow, label %fast_store
 fast_store:
   %rc1 = sub i32 %rc, 1
-  store i32 %rc1, ptr %h, align 4
-{{fastPruneIr}}
-atomic_path:
+  store i32 %rc1, ptr %h, align 4''' . "\n" . fastPruneIr . "\n" . '''atomic_path:
   %sfp2 = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
   %sf2 = load atomic i32, ptr %sfp2 monotonic, align 4
   %imm2 = and i32 %sf2, 1
@@ -196,9 +194,7 @@ atomic_rescue:
   %st_i = ptrtoint ptr @_spec_arc_prune_state to i64
   %obj_i = ptrtoint ptr %obj to i64
   call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
-  br label %atomic_chk_pr
-{{atomicPruneIr}}
-atomic_destroy:
+  br label %atomic_chk_pr''' . "\n" . atomicPruneIr . "\n" . '''atomic_destroy:
   %oa2 = ptrtoint ptr %obj to i64
   call void @Arc_destroyObj(ptr null, i64 %oa2)
   br label %done
@@ -236,7 +232,7 @@ define void @spec_pool_thread_cleanup() nounwind {
   call void @Cleanup_threadCleanup(ptr null)
   call void @Pool_threadCleanup(ptr null)
   ret void
-}```;
+}''';
 	}
 
 	Function of Str is emitClosuresAndBoxes(){
