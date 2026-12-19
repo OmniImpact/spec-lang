@@ -1,6 +1,6 @@
 #! Package specbuild
 #! SpecBuild CLI composition root — manifest-driven project compilation,
-#! asset bundling, platform packaging/installation, testing, and linting.
+#! asset bundling, and platform packaging/installation.
 
 Class is SpecBuild{
 	replace [String] is namespace: ['specbuild'];
@@ -17,7 +17,7 @@ Class is SpecBuild{
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'build', PluginDriverBuilder],
 		['specbuild', 'coordinator', [AppInstaller, AssetBundler, ThirdPartyLibsBuilder]],
-		['specbuild', 'model', [BuildManifest, TestsManifest]],
+		['specbuild', 'model', BuildManifest],
 		['specbuild', 'util', [BuildPaths, CleoBuildReporter, IBuildReporter, JsonBuildReporter]]
 	];
 
@@ -39,8 +39,6 @@ Class is SpecBuild{
 		Output:line('  run      Compile target binary and execute it');
 		Output:line('  bundle   Compile and package distributable macOS .dmg (or --zip)');
 		Output:line('  install  Compile target binary and install to user desktop/bin');
-		Output:line('  test     Execute project unit tests via runner');
-		Output:line('  lint     Run speclint over project source directories');
 		Output:line('  clean    Remove compiled output binary');
 		Output:line('  help     Display usage instructions');
 		Output:line('');
@@ -99,18 +97,9 @@ Class is SpecBuild{
 		local String is configDir: paths:dirOf(path: configPath);
 		local String is output: paths:resolvePath(baseDir: configDir, relPath: manifest:output);
 		local String is customCompiler: if({ manifest:compiler != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:compiler) }, { '' });
-		local String is customLinter: if({ manifest:linter != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:linter) }, { '' });
 
 		if { command == 'clean' } then {
 			:runCleanCommand(output: output, configDir: configDir, name: manifest:name, reporter: reporter, t0: t0);
-			return;
-		}
-		if { command == 'lint' } then {
-			:runLintCommand(name: manifest:name, configDir: configDir, customLinter: customLinter, sourceDirs: manifest:sourceDirs, reporter: reporter, t0: t0);
-			return;
-		}
-		if { command == 'test' } then {
-			:runTestCommand(name: manifest:name, configDir: configDir, customCompiler: customCompiler, sourceDirs: manifest:sourceDirs, testsCfg: manifest:tests, reporter: reporter, t0: t0);
 			return;
 		}
 
@@ -132,7 +121,7 @@ Class is SpecBuild{
 
 	local Function of Boolean is isKnownCommand(String is cmd){
 		return cmd == 'build' || cmd == 'run' || cmd == 'bundle' || cmd == 'install'
-			|| cmd == 'test' || cmd == 'clean' || cmd == 'lint' || cmd == 'help';
+			|| cmd == 'clean' || cmd == 'help';
 	}
 
 	local Function is runCleanCommand(String is output, String is configDir, String is name, IBuildReporter is reporter, Int is t0){
@@ -163,102 +152,6 @@ Class is SpecBuild{
 		}
 		reporter:finished(ok: true, cancelled: false, exitCode: 0, command: 'clean', output: target, bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
 		Process:exit(status: 0);
-	}
-
-	local Function is runLintCommand(String is name, String is configDir, String is customLinter, Array of String is sourceDirs, IBuildReporter is reporter, Int is t0){
-		local String is linter: paths:resolveLinter(custom: customLinter);
-		local Array of String is lintArgs: Array();
-		local Int is dirCount: sourceDirs:length();
-		if { dirCount == 0 } then {
-			lintArgs:add(item: '-t');
-			lintArgs:add(item: if({ configDir != '' }, { configDir }, { '.' }));
-		} else {
-			times dirCount { (Int is di)
-				local String is sd: sourceDirs:get(index: di, default: '');
-				if { sd != '' } then {
-					lintArgs:add(item: '-t');
-					lintArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
-				}
-			}
-		}
-		reporter:sessionStart(command: 'lint', manifestPath: '', name: name, version: '', source: '', output: '');
-		if { !reporter:isJsonMode() } then { Output:line("[specbuild] Linting {{name}} via {{linter}}"); }
-		local Int is rc: :runSubtoolStreaming(cmd: linter, args: lintArgs, phase: 'lint', reporter: reporter);
-		reporter:finished(ok: rc == 0, cancelled: buildCancelled, exitCode: rc, command: 'lint', output: '', bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
-		Process:exit(status: rc);
-	}
-
-	local Function is runTestCommand(String is name, String is configDir, String is customCompiler, Array of String is sourceDirs, TestsManifest is testsCfg, IBuildReporter is reporter, Int is t0){
-		local String is runnerName: testsCfg:runner;
-		local String is resolvedRunner: if(
-			{ runnerName != '' && runnerName != 'specunit' },
-			{ paths:resolvePath(baseDir: configDir, relPath: runnerName) },
-			{ runnerName }
-		);
-		local String is runner: paths:resolveRunner(custom: resolvedRunner);
-		local String is testCompiler: paths:resolveCompiler(custom: customCompiler);
-		local Array of String is testDirs: testsCfg:dirs;
-		local Array of String is testArgs: Array(['-s', testCompiler]);
-		times sourceDirs:length() { (Int is si)
-			local String is sd: sourceDirs:get(index: si, default: '');
-			if { sd != '' } then {
-				testArgs:add(item: '-S');
-				testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: sd));
-			}
-		}
-		local Int is tdCount: testDirs:length();
-		if { tdCount == 0 } then {
-			testArgs:add(item: '-t');
-			testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: 'tests'));
-		} else {
-			times tdCount { (Int is ti)
-				local String is td: testDirs:get(index: ti, default: '');
-				if { td != '' } then {
-					testArgs:add(item: '-t');
-					testArgs:add(item: paths:resolvePath(baseDir: configDir, relPath: td));
-				}
-			}
-		}
-		reporter:sessionStart(command: 'test', manifestPath: '', name: name, version: '', source: '', output: '');
-		if { !reporter:isJsonMode() } then { Output:line("[specbuild] Running tests for {{name}} via {{runner}}"); }
-		local Int is rc: :runSubtoolStreaming(cmd: runner, args: testArgs, phase: 'test', reporter: reporter);
-		reporter:finished(ok: rc == 0, cancelled: buildCancelled, exitCode: rc, command: 'test', output: '', bundlePath: '', error: '', totalMs: Process:clockMs() - t0);
-		Process:exit(status: rc);
-	}
-
-	local Function of Int is runSubtoolStreaming(String is cmd, Array of String is args, String is phase, IBuildReporter is reporter){
-		if { !reporter:isJsonMode() } then {
-			return Process:execute(command: cmd, args: args);
-		}
-		reporter:stageStart(phase: phase, label: "Running {{phase}}");
-		local ProcessPipe is pipe: ();
-		if { !pipe:spawn(command: cmd, args: args) } then {
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "Failed to spawn {{cmd}}");
-			return 1;
-		}
-		local String is outBuf: '';
-		local String is errBuf: '';
-		while { pipe:isAlive() } {
-			local String is oc: pipe:readChunk(maxBytes: 4096);
-			local String is ec: pipe:readErrChunk(maxBytes: 4096);
-			if { oc != '' } then {
-				outBuf: "{{outBuf}}{{oc}}";
-				outBuf: :drainLines(buf: outBuf, isErr: false, phase: phase, reporter: reporter);
-			}
-			if { ec != '' } then {
-				errBuf: "{{errBuf}}{{ec}}";
-				errBuf: :drainLines(buf: errBuf, isErr: true, phase: phase, reporter: reporter);
-			}
-			if { oc == '' && ec == '' } then { Process:sleep(milliseconds: 10); }
-		}
-		local String is remOut: pipe:readChunk(maxBytes: 16384);
-		if { remOut != '' } then { outBuf: :drainLines(buf: "{{outBuf}}{{remOut}}\n", isErr: false, phase: phase, reporter: reporter); }
-		local String is remErr: pipe:readErrChunk(maxBytes: 16384);
-		if { remErr != '' } then { errBuf: :drainLines(buf: "{{errBuf}}{{remErr}}\n", isErr: true, phase: phase, reporter: reporter); }
-		local Int is rc: pipe:exitCode();
-		pipe:close();
-		reporter:stageDone(phase: phase, label: "Completed {{phase}}", ms: 0);
-		return if({ rc >= 0 }, { rc }, { 1 });
 	}
 
 	local Function of String is drainLines(String is buf, Boolean is isErr, String is phase, IBuildReporter is reporter){

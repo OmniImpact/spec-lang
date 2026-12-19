@@ -54,16 +54,6 @@ Class is BuildPaths{
 		return resolveToolBin(custom: custom, envKey: 'SPEC_BIN', toolName: 'spec');
 	}
 
-	## Resolves the `specunit` test runner binary path.
-	Function of String is resolveRunner(String is custom){
-		return resolveToolBin(custom: custom, envKey: '', toolName: 'specunit');
-	}
-
-	## Resolves the `speclint` linter binary path.
-	Function of String is resolveLinter(String is custom){
-		return resolveToolBin(custom: custom, envKey: '', toolName: 'speclint');
-	}
-
 	## Resolves the project manifest inside [dir]: `<dirname>.json`, single `*.json`, or `specbuild.json`.
 	Function of String is resolveDirManifest(String is dir){
 		if { dir != '.' } then {

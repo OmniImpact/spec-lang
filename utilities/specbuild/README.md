@@ -4,7 +4,7 @@ Manifest-driven build, test, lint, asset-bundling, and cross-platform packaging/
 
 ## Architecture
 
-- **Composition Root (`src/SpecBuild.spec`):** CLI parsing and subcommand dispatch (`build`, `run`, `bundle`, `install`, `test`, `lint`, `clean`, `help`) with Cleo status output.
+- **Composition Root (`src/SpecBuild.spec`):** CLI parsing and subcommand dispatch (`build`, `run`, `bundle`, `install`, `clean`, `help`) with Cleo status output.
 - **Utilities (`src/util/BuildPaths.spec`):** Relative path resolution, manifest discovery (skipping `cli.json` and non-build JSON files), and toolchain binary lookup (`spec`, `specunit`, `speclint`) via `Dir:exeDir()`, `bin/`, `ToolchainConfig`, and `PATH`.
 - **Coordinators (`src/coordinator/`):**
   - `AssetBundler` — packs SPECBNDL asset blobs and injects manifest metadata into bundled `cli.json`.

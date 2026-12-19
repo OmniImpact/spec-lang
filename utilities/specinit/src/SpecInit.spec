@@ -117,7 +117,7 @@ Class is SpecInit{
 			rightText: '✔ CREATED'
 		);
 		pSec:addLine(
-			text: "Next: cd {{res:targetPath}} && specbuild run && specbuild test",
+			text: "Next: cd {{res:targetPath}} && specbuild run && specunit -t tests",
 			color: CleoColor:ansi(code: 245)
 		);
 		ui:render();

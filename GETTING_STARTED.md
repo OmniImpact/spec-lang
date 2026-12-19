@@ -85,7 +85,7 @@ specinit my_cli && cd my_cli && specbuild run
 specinit --gui my_gui && cd my_gui && specbuild run
 
 # Reusable library
-specinit --lib my_lib && cd my_lib && specbuild test
+specinit --lib my_lib && cd my_lib && specunit -t tests
 ```
 
 Pass `--force` to overwrite an existing manifest.
@@ -109,12 +109,10 @@ specbuild clean            # Clean build artifacts
 spec -i src/Main.spec -s src -o bin/my_app
 
 # Test
-specbuild test             # Run tests via specunit
-specunit -t tests          # Run specunit directly
+specunit -t tests          # Run tests via specunit
 
 # Lint
-specbuild lint             # Lint via speclint
-speclint .                 # Lint directly
+speclint .                 # Lint via speclint
 speclint --fix .           # Auto-fix supported lint rules
 
 # Debug

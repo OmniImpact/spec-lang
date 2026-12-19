@@ -27,7 +27,7 @@ bin/specbuild utilities/specifide/specifide.json
 
 ## Tools Overview
 
-- **`specbuild/`** — Manifest-driven build orchestrator (`<project>.json` or `specbuild.json`). Handles multi-source compilation (`--release`/`--prod`/`--debug`), asset bundling (`SPECBNDL`), `run`, `test`, `lint`, `clean`, platform app bundling (`bundle`, `--bundle`, `--dmg`, `--zip`), and OS desktop installation (`install`).
+- **`specbuild/`** — Manifest-driven build orchestrator (`<project>.json` or `specbuild.json`). Handles multi-source compilation (`--release`/`--prod`/`--debug`), asset bundling (`SPECBNDL`), `run`, `clean`, platform app bundling (`bundle`, `--bundle`, `--dmg`, `--zip`), and OS desktop installation (`install`).
   ```bash
   bin/specbuild examples/specedit/specedit.json          # build bin/specedit
   bin/specbuild examples/specedit/specedit.json run      # build + run

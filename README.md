@@ -16,8 +16,8 @@ git clone https://github.com/OmniImpact/spec-lang.git && cd spec-lang
 # 2. Create and run a project anywhere
 specinit my_app && cd my_app      # or: specinit --gui my_gui / specinit --lib my_lib
 specbuild run
-specbuild test
-specbuild lint
+specunit -t tests
+speclint .
 ```
 
 Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisites on Linux, macOS, and Windows, step-by-step setup commands, guidance on the built-in utilities for building, testing, linting, and debugging, and how to enable advanced multimedia support with third-party libraries such as FFmpeg.
