@@ -552,6 +552,31 @@ Class is IrBuilder{
 		restoreFnState(st: IrFnState());
 	}
 
+	## True when class [sub] derives from [sup] (walking baseClasses).
+	local Function of Boolean is isClassDerivedFrom(String is sub, String is sup){
+		if { sub == '' || sup == '' } then { return false; }
+		if { sub == sup } then { return true; }
+		local [String] is queue: [sub];
+		local Map of Boolean is seen: Map();
+		seen:set(key: sub, value: true);
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is cur: queue:get(index: qi);
+			qi++;
+			local ClassInfo is cls: clsMap:get(key: cur, default: ClassInfo:EMPTY);
+			if { cls:name != '' } then {
+				each cls:baseClasses { (String is base)
+					if { base == sup } then { return true; }
+					if { base != '' && !seen:has(key: base) } then {
+						seen:set(key: base, value: true);
+						queue:push(item: base);
+					}
+				}
+			}
+		}
+		return false;
+	}
+
 	## Resolves the 0-based tag index of [srcSem] inside union [targetSem], supporting
 	## exact match, subclass match, and Int -> Float widening.
 	Function of Int is resolveUnionTag(SemType is srcSem, SemType is targetSem){
@@ -568,6 +593,15 @@ Class is IrBuilder{
 			}
 			i++;
 		}
+		local Int is si: 0;
+		while { si < mems:length() } {
+			local SemType is m: mems:get(index: si);
+			if { isClassDerivedFrom(sub: sBase, sup: m:baseName()) } then {
+				return si;
+			}
+			si++;
+		}
+		addError(msg: "Internal error: cannot resolve union tag for '{{srcSem:toKey()}}' in '{{targetSem:toKey()}}'.");
 		return 0;
 	}
 

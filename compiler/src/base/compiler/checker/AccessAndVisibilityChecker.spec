@@ -316,17 +316,27 @@ Class is AccessAndVisibilityChecker{
 	## @param visited: The visited-class set — the walk marks on entry
 ## and terminates on revisit (any depth, cycles included).
 
+	## Resolves a class by lookup key, only falling back to stripping a 2-part
+	## `Outer:Member` suffix (never stripping a multi-segment namespace path).
+	local Function of ClassInfo is resolveClassForWalk(String is className){
+		local ClassInfo is cls: tc:findClass(name: className);
+		if { cls:name != '' } then { return cls; }
+		if { className:contains(needle: ':') } then {
+			local Array of String is parts: className:split(delimiter: ':');
+			if { parts:length() == 2 } then {
+				return tc:findClass(name: parts:get(index: 0));
+			}
+		}
+		return cls;
+	}
+
 	## @return: true when an ancestor declares the name.
 	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String is visited: Map:init()){
 		if { className == '' || className == 'Any' || visited:has(key: className) } then {
 			return false;
 		}
 		visited:set(key: className, value: 'true');
-		local ClassInfo is cls: tc:findClass(name: className);
-		if { cls:name == '' } then {
-			local Array of String is parts: className:split(delimiter: ':');
-			cls: tc:findClass(name: parts:get(index: 0));
-		}
+		local ClassInfo is cls: resolveClassForWalk(className: className);
 		if { cls:name == '' } then {
 			return false;
 		}
@@ -356,11 +366,7 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		visited:set(key: className, value: 'true');
-		local ClassInfo is cls: tc:findClass(name: className);
-		if { cls:name == '' } then {
-			local Array of String is parts: className:split(delimiter: ':');
-			cls: tc:findClass(name: parts:get(index: 0));
-		}
+		local ClassInfo is cls: resolveClassForWalk(className: className);
 		if { cls:name == '' } then {
 			return false;
 		}
@@ -404,11 +410,7 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		visited:set(key: className, value: 'true');
-		local ClassInfo is cls: tc:findClass(name: className);
-		if { cls:name == '' } then {
-			local Array of String is parts: className:split(delimiter: ':');
-			cls: tc:findClass(name: parts:get(index: 0));
-		}
+		local ClassInfo is cls: resolveClassForWalk(className: className);
 		if { cls:name == '' } then {
 			return false;
 		}
@@ -438,11 +440,7 @@ Class is AccessAndVisibilityChecker{
 			return false;
 		}
 		visited:set(key: className, value: 'true');
-		local ClassInfo is cls: tc:findClass(name: className);
-		if { cls:name == '' } then {
-			local Array of String is parts: className:split(delimiter: ':');
-			cls: tc:findClass(name: parts:get(index: 0));
-		}
+		local ClassInfo is cls: resolveClassForWalk(className: className);
 		if { cls:name == '' } then {
 			return false;
 		}

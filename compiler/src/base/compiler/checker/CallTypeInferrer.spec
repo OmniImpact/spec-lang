@@ -1101,7 +1101,10 @@ Class is CallTypeInferrer{
 				'values': { SemTypes:arrayOf(elem: targetSem) },
 				'of': { targetSem },
 				'value': { if({ tc:isStringBackedEnumName(name: targetType) }, { SemTypes:STRING }, { SemTypes:INT }) },
-				else: { SemTypes:ANY }
+				else: {
+					tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
+					SemTypes:ANY
+				}
 			]);
 		}
 		if { targetSem:primitive() == Primitive:INT && method == 'toBase' } then { return SemTypes:STRING; }
