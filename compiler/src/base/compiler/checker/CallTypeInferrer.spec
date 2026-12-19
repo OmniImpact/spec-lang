@@ -161,6 +161,25 @@ Class is CallTypeInferrer{
 		return if({ bareArgExp:isEmpty() }, { SemTypes:ANY }, { bareArgExp });
 	}
 
+	## Resolves the declared [SemType] of the parameter matching [arg] at [argIdx] on [provider]:[call:name].
+	local Function of SemType is resolveProviderArgParamSem(String is provider, CallData is call, NamedArg is arg, Int is argIdx, Boolean is hasLoopVars: false){
+		local Member is m: tc:lookupAnyMember(className: provider, methodName: call:name);
+		if { m:kind != MemberKind:METHOD } then { return SemTypes:EMPTY; }
+		if { arg:name != '' } then {
+			times m:params:length() { (Int is pi)
+				if { m:params:get(index: pi):name == arg:name } then {
+					return tc:semTypeFromAst(t: m:params:get(index: pi):paramType);
+				}
+			}
+			return SemTypes:EMPTY;
+		}
+		local Int is effIdx: if({ hasLoopVars }, { argIdx - 1 }, { argIdx });
+		if { effIdx >= 0 && effIdx < m:params:length() } then {
+			return tc:semTypeFromAst(t: m:params:get(index: effIdx):paramType);
+		}
+		return SemTypes:EMPTY;
+	}
+
 	local Function of Boolean is registerBareLoopVars(CallData is call){
 		local Boolean is bareHasLoopVars: false;
 		times call:args:length() { (Int is blvi)
@@ -182,8 +201,10 @@ Class is CallTypeInferrer{
 		}
 		times call:args:length() { (Int is barePos)
 			local NamedArg is arg: call:args:get(index: barePos);
-			local Boolean is bareClosureSlot: arg:name == 'evaluate' || arg:name == 'iterate'
-				|| arg:name == 'iteration' || (arg:name == '' && barePos > 0);
+			local SemType is pSem: resolveProviderArgParamSem(
+				provider: 'Loops', call: call, arg: arg, argIdx: barePos, hasLoopVars: bareHasLoopVars
+			);
+			local Boolean is bareClosureSlot: pSem:isFunction() || (arg:name == '' && barePos > 0);
 			if { bareHasLoopVars && bareClosureSlot } then {
 				local Boolean is valIsAnon: match(on: arg:value, when: [
 					Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is _bd){ return true; },
@@ -216,14 +237,13 @@ Class is CallTypeInferrer{
 				}
 			});
 		}
-		local Boolean is isInlineLoop: call:name == 'while' || call:name == 'until' || call:name == 'repeat' || call:name == 'loop';
 		times call:args:length() { (Int is lai)
 			local NamedArg is arg: call:args:get(index: lai);
-			local Boolean is isPosCond: arg:name == '' && ((bareHasLoopVars && lai == 1) || (!bareHasLoopVars && lai == 0 && call:name != 'repeat'));
-			local Boolean is isCondArg: isInlineLoop && (arg:name == 'evaluate' || arg:name == 'check' || isPosCond);
-			local Boolean is isPosBody: arg:name == '' && ((bareHasLoopVars && lai == 2) || (!bareHasLoopVars && lai == 1));
-			local Boolean is isBodyArg: isInlineLoop && !isCondArg
-				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
+			local SemType is pSem: resolveProviderArgParamSem(
+				provider: provider, call: call, arg: arg, argIdx: lai, hasLoopVars: bareHasLoopVars
+			);
+			local Boolean is isCondArg: pSem:isFunction() && pSem:functionReturn():baseName() == Primitive:BOOLEAN:value();
+			local Boolean is isBodyArg: pSem:isFunction() && !isCondArg && !pSem:hasFunctionParams();
 			if { isCondArg } then {
 				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is _ps, [Statement] is _bd){
@@ -568,11 +588,9 @@ Class is CallTypeInferrer{
 		local CheckerScopeState is savedLoop: tc:saveScopeState();
 		times call:args:length() { (Int is loopArgIdx)
 			local NamedArg is arg: call:args:get(index: loopArgIdx);
-			local Boolean is isPosCond: arg:name == '' && loopArgIdx == 0 && method != 'repeat';
-			local Boolean is isCondArg: arg:name == 'evaluate' || arg:name == 'check' || isPosCond;
-			local Boolean is isPosBody: arg:name == '' && loopArgIdx == 1;
-			local Boolean is isBodyArg: !isCondArg
-				&& (arg:name == 'body' || arg:name == 'iterate' || arg:name == 'iteration' || arg:name == 'worker' || isPosBody);
+			local SemType is pSem: resolveProviderArgParamSem(provider: 'Loops', call: call, arg: arg, argIdx: loopArgIdx);
+			local Boolean is isCondArg: pSem:isFunction() && pSem:functionReturn():baseName() == Primitive:BOOLEAN:value();
+			local Boolean is isBodyArg: pSem:isFunction() && !isCondArg && !pSem:hasFunctionParams();
 			if { isCondArg } then {
 				match arg:value when [
 					Expression:AnonFn: local Function(Type is returnType, [Parameter] is ps, [Statement] is bd){
