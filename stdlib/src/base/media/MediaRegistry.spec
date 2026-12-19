@@ -26,36 +26,43 @@ Class is MediaRegistry{
 		return out;
 	}
 
-	## Extracts any bundled shared libraries from `SPECBNDL` `libs/` into the app config directory.
-	Function is ensureBundledLibsExtracted(String is appName: 'specmedia'){
-		if { libsExtracted } then { return; }
-		libsExtracted: true;
+	local Function of Boolean is extractBundledLibs(String is appName){
 		local Bundle is b: ();
-		if { !b:isBundled() } then { return; }
+		if { !b:isBundled() } then { return false; }
 		local Array of String is entries: b:list(prefix: 'libs/');
-		if { entries:length() == 0 } then { return; }
-
+		if { entries:length() == 0 } then { return false; }
 		local String is cfgDir: Uri:appConfigDir(appName: appName);
-		if { cfgDir == '' } then { return; }
+		if { cfgDir == '' } then { return false; }
 		local String is libsDir: "{{cfgDir}}/libs";
 		Dir:makeDirAll(path: libsDir);
-
-		local Int is i: 0;
-		while { i < entries:length() } {
+		times entries:length() { (Int is i)
 			local String is key: entries:get(index: i);
 			local String is rel: key:substring(start: 5, end: key:length());
 			if { rel != '' && !rel:startsWith(prefix: '.') } then {
 				local String is dstPath: "{{libsDir}}/{{rel}}";
 				local String is payload: b:readText(path: key, default: '');
-				if { payload:byteLength() > 0 } then {
-					if { !File:fileExists(path: dstPath) || Dir:fileSize(path: dstPath) != payload:byteLength() } then {
-						File:fileWrite(path: dstPath, content: payload);
-					}
+				if { payload:byteLength() > 0 && (!File:fileExists(path: dstPath) || Dir:fileSize(path: dstPath) != payload:byteLength()) } then {
+					File:fileWrite(path: dstPath, content: payload);
 				}
 			}
-			i: i + 1;
 		}
 		MediaPal():setLibsDir(dir: libsDir);
+		return true;
+	}
+
+	## Extracts any bundled shared libraries from `SPECBNDL` `libs/` into the app config directory,
+	## or falls back to a sidecar `libs/` directory placed next to the executable.
+	Function is ensureBundledLibsExtracted(String is appName: 'specmedia'){
+		if { libsExtracted } then { return; }
+		libsExtracted: true;
+		if { extractBundledLibs(appName: appName) } then { return; }
+		local String is exeDir: Dir:exeDir();
+		if { exeDir != '' } then {
+			local String is sidecarDir: "{{exeDir}}/libs";
+			if { Dir:isDir(path: sidecarDir) } then {
+				MediaPal():setLibsDir(dir: sidecarDir);
+			}
+		}
 	}
 
 	## Returns the names of opt-in third-party media libraries linked into this binary.

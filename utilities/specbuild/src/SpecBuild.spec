@@ -516,7 +516,7 @@ Class is SpecBuild{
 		if { manifest:libs:length() > 0 } then {
 			reporter:stageStart(phase: 'third_party', label: 'Preparing third-party libraries');
 			times manifest:libs:length() { (Int is li)
-				reporter:libStep(lib: manifest:libs:get(index: li, default: ''), step: 'recipe', status: 'start');
+				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'start');
 			}
 		}
 		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
@@ -526,7 +526,7 @@ Class is SpecBuild{
 		}
 		if { manifest:libs:length() > 0 } then {
 			times manifest:libs:length() { (Int is li)
-				reporter:libStep(lib: manifest:libs:get(index: li, default: ''), step: 'recipe', status: 'done');
+				reporter:libStep(lib: libsBuilder:libNameAt(libs: manifest:libs, index: li), step: 'recipe', status: 'done');
 			}
 			reporter:stageDone(phase: 'third_party', label: 'Third-party libraries ready');
 		}
@@ -558,6 +558,10 @@ Class is SpecBuild{
 				totalMs: Process:clockMs() - t0
 			);
 			Process:exit(status: exitCode);
+		}
+		if { libsBuilder:externalLibDirs:length() > 0 } then {
+			local Int is stagedCount: libsBuilder:stageExternalLibs(targetOut: targetOut);
+			reporter:substep(label: "Staged external libs next to {{targetOut}}", detail: "{{stagedCount}} updated");
 		}
 		reporter:stageStart(phase: 'bundle', label: 'Packing assets');
 		local String is bundleBlob: bundler:buildBundleBlob(

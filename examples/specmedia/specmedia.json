@@ -13,7 +13,7 @@
   "libs": [
     "stb_image",
     "miniaudio",
-    "ffmpeg"
+    { "name": "ffmpeg", "external": true }
   ],
   "tests": {
     "dirs": [

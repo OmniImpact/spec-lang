@@ -81,13 +81,6 @@ static void _ensure_shim_loaded(void) {
         _fn_stream_close = (SpecMediaStreamCloseFn)dlsym(h, "spec_ffmpeg_stream_close");
     }
 #else
-    static const char* const deps[] = {
-        "libavutil.so", "libswresample.so", "libswscale.so", "libavcodec.so", "libavformat.so"
-    };
-    for (int i = 0; i < 5; i++) {
-        snprintf(path, sizeof(path), "%s/%s", dir, deps[i]);
-        dlopen(path, RTLD_NOW | RTLD_GLOBAL);
-    }
     snprintf(path, sizeof(path), "%s/libspec_ffmpeg_shim.so", dir);
     void* h = dlopen(path, RTLD_NOW | RTLD_LOCAL);
     if (h) {

@@ -13,7 +13,7 @@
   "output": "../../bin/specdraw",
   "libs": [
     "stb_image",
-    "ffmpeg"
+    { "name": "ffmpeg", "external": true }
   ],
   "physicalPixelDimensions": false,
   "tests": {

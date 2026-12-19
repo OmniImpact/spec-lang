@@ -9,7 +9,7 @@ Class is ThirdPartyLibsBuilder{
 		['base', 'core', Result],
 		['base', 'data', [JsonError, as Json()]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Output(), as Process(), as Uri()]],
+		['base', 'sys', [as Dir(), as File(), as Output(), as Path(), as Process(), as Uri()]],
 		['specbuild', 'model', BundledAsset]
 	];
 
@@ -17,6 +17,7 @@ Class is ThirdPartyLibsBuilder{
 	Array of String is linkObjs: Array();
 	Array of String is linkArgs: Array();
 	Array of BundledAsset is bundledAssets: Array();
+	Array of String is externalLibDirs: Array();
 
 	local Function of String is findThirdPartyDir(String is startDir){
 		local String is cur: Uri:cleanPath(rawPath: startDir);
@@ -130,12 +131,57 @@ Class is ThirdPartyLibsBuilder{
 		return skipped;
 	}
 
+	## Extracts the library name from [libs] at [index] (accepts `"name"` or `{"name": "...", "external": true}`).
+	Function of String is libNameAt(Array is libs, Int is index){
+		local String is rawName: Json:getStringAt(arr: libs, index: index, default: '');
+		if { rawName != '' } then { return rawName; }
+		local Map is obj: Json:getObjectAt(arr: libs, index: index);
+		return Json:getString(obj: obj, key: 'name');
+	}
+
+	## Returns `true` when the [libs] entry at [index] requests sidecar placement (`"external": true`).
+	Function of Boolean is libExternalAt(Array is libs, Int is index){
+		if { Json:getStringAt(arr: libs, index: index, default: '') != '' } then { return false; }
+		local Map is obj: Json:getObjectAt(arr: libs, index: index);
+		return Json:getBool(obj: obj, key: 'external', default: false);
+	}
+
+	local Function of Int is copyFileIfChanged(String is srcPath, String is dstPath){
+		if { Dir:isDir(path: srcPath) } then { return 0; }
+		local Int is srcSz: Dir:fileSize(path: srcPath);
+		if { File:fileExists(path: dstPath) && Dir:fileSize(path: dstPath) == srcSz } then { return 0; }
+		local String is payload: File:fileReadResult(path: srcPath):unwrapOr(default: '');
+		if { payload:byteLength() <= 0 } then { return 0; }
+		File:fileWrite(path: dstPath, content: payload);
+		return 1;
+	}
+
+	## Stages any external (`"external": true`) library directories into `<dirOf(targetOut)>/libs`.
+	Function of Int is stageExternalLibs(String is targetOut){
+		if { externalLibDirs:length() == 0 } then { return 0; }
+		local String is outDir: Path:dirname(path: targetOut);
+		local String is dstDir: if({ outDir == '' || outDir == '.' }, { 'libs' }, { "{{outDir}}/libs" });
+		Dir:makeDirAll(path: dstDir);
+		local Int is copied: 0;
+		times externalLibDirs:length() { (Int is di)
+			local String is srcDir: externalLibDirs:get(index: di);
+			local Array of String is entries: Dir:dirList(path: srcDir);
+			each entries { (String is name)
+				if { name != '.' && name != '..' && !name:startsWith(prefix: '.') } then {
+					copied: copied + copyFileIfChanged(srcPath: "{{srcDir}}/{{name}}", dstPath: "{{dstDir}}/{{name}}");
+				}
+			}
+		}
+		return copied;
+	}
+
 	## Prepares all requested [libs] from `third_party/<name>.json` recipes relative to [configDir].
-	Function of Boolean is prepare(String is configDir, Array of String is libs){
+	Function of Boolean is prepare(String is configDir, Array is libs){
 		errorMessage: '';
 		linkObjs: Array();
 		linkArgs: Array();
 		bundledAssets: Array();
+		externalLibDirs: Array();
 		if { libs:length() == 0 } then { return true; }
 
 		local String is tpDir: findThirdPartyDir(startDir: configDir);
@@ -153,7 +199,12 @@ Class is ThirdPartyLibsBuilder{
 		local String is osName: Process:osName();
 		local Int is li: 0;
 		while { li < libs:length() } {
-			local String is libName: libs:get(index: li);
+			local String is libName: libNameAt(libs: libs, index: li);
+			local Boolean is isExternal: libExternalAt(libs: libs, index: li);
+			if { libName == '' } then {
+				errorMessage: "Invalid third-party library entry at index {{li}} (expected string or object with 'name').";
+				return false;
+			}
 			if { isSkippedLib(libName: libName, skipList: skipList) } then {
 				Output:line(text: "[specbuild] Notice: Skipping third-party library '{{libName}}' (SPEC_SKIP_LIBS).");
 			} else {
@@ -200,7 +251,11 @@ Class is ThirdPartyLibsBuilder{
 				if { bundleDirRaw != '' } then {
 					local String is bDir: expandVars(text: bundleDirRaw, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir);
 					if { Dir:isDir(path: bDir) } then {
-						bundledAssets:add(item: BundledAsset(src: bDir, dest: 'libs'));
+						if { isExternal } then {
+							externalLibDirs:add(item: bDir);
+						} else {
+							bundledAssets:add(item: BundledAsset(src: bDir, dest: 'libs'));
+						}
 					}
 				}
 			}
