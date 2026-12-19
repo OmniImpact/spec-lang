@@ -508,9 +508,11 @@ Class is LlvmInstEmitter{
 
 	local Function of Boolean is isScalarOrStringType(String is ft){
 		return ft == 'String' || ft == 'Str' || ft == 'Int' || ft == 'Int8' || ft == 'Int16'
-			|| ft == 'Int32' || ft == 'Int64' || ft == 'UInt8' || ft == 'UInt16'
-			|| ft == 'UInt32' || ft == 'UInt64' || ft == 'Float' || ft == 'Float32'
-			|| ft == 'Float64' || ft == 'Boolean' || ft == 'Byte';
+			|| ft == 'Int32' || ft == 'Int64' || ft == 'Int128' || ft == 'ISize'
+			|| ft == 'UInt8' || ft == 'UInt16' || ft == 'UInt32' || ft == 'UInt64'
+			|| ft == 'UInt128' || ft == 'USize' || ft == 'Float' || ft == 'Float32'
+			|| ft == 'Float64' || ft == 'Boolean' || ft == 'Byte' || ft == 'Rune'
+			|| ft == 'RawPtr';
 	}
 
 	local Function of Boolean is pushTypeDep(String is ft, Map of String is nameByKey, [String] is outDeps){

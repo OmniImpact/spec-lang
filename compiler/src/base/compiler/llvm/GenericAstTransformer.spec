@@ -600,6 +600,11 @@ Class is GenericAstTransformer{
 			else: { expr }
 		]);
 		res:setLine(line: ln);
+		res:col: expr:col;
+		res:length: expr:length;
+		if { expr:pathRootType != '' } then {
+			res:pathRootType: :transformClassName(s: expr:pathRootType);
+		}
 		res:parenthesized: expr:parenthesized;
 		if { expr:methodRefName != '' } then {
 			res:methodRefOwner: :transformClassName(s: expr:methodRefOwner);

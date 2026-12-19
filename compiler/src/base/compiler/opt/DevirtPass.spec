@@ -69,7 +69,7 @@ Class of SpecOptimizer is DevirtPass{
 	## allocas and returns void (no calls, no field writes, no side effects).
 	local Function of Boolean is isNoOpInit(IrFunction is fn){
 		if { fn:blocks:length() != 1 || fn:params:length() == 0 } then { return false; }
-		if { (fn:retType as String) != (IrType:Void as String) } then { return false; }
+		if { fn:retType != IrType:Void } then { return false; }
 		local IrBlock is blk: fn:blocks:get(index: 0);
 		local Map of Boolean is allocas: Map();
 		local Int is ii: 0;

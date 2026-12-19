@@ -88,7 +88,7 @@ Class of SpecOptimizer is WrapperUnwrapPass{
 	}
 
 	local Function of Boolean is sameIrType(IrType is a, IrType is b){
-		return (a as String) == (b as String);
+		return a == b;
 	}
 
 	local Function of Boolean is stepPreCallInst(
