@@ -615,11 +615,12 @@ Class of SpecOptimizer is ConcatFusionPass{
 		local Int is fi: 0;
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
-			if { isBufferConcatFn(fn: fn) && !concatFns:has(key: fn:name) } then {
+			local Boolean is isStrStdlib: fn:name:startsWith(prefix: 'Str_') || fn:name:startsWith(prefix: 'String_') || fn:name:startsWith(prefix: 'Buf_');
+			if { isStrStdlib && isBufferConcatFn(fn: fn) && !concatFns:has(key: fn:name) } then {
 				concatFns:set(key: fn:name, value: true);
 				mod:knownConcatFns:push(item: fn:name);
 			}
-			if { isIntToStrFn(fn: fn) && !intToStrFns:has(key: fn:name) } then {
+			if { isStrStdlib && isIntToStrFn(fn: fn) && !intToStrFns:has(key: fn:name) } then {
 				intToStrFns:set(key: fn:name, value: true);
 				mod:knownIntToStrFns:push(item: fn:name);
 			}

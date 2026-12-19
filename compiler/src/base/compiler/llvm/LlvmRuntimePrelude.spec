@@ -13,8 +13,43 @@ Class is LlvmRuntimePrelude{
 	replace Function is init(){
 	}
 
-	Function of Str is emitArcAndPool(){
-		return '''
+	Function of Str is emitArcAndPool(Boolean is enablePrune: true){
+		local Str is fastPruneIr: if({ enablePrune }, {
+			'''  %skip_pr = and i32 %sf, 28
+  %is_skip_pr = icmp ne i32 %skip_pr, 0
+  br i1 %is_skip_pr, label %done, label %fast_chk_pr
+fast_chk_pr:
+  %has_df = icmp ne i64 %df, 0
+  %buf_df = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf = icmp ne i64 %df, %buf_df
+  %do_pr = and i1 %has_df, %not_buf
+  br i1 %do_pr, label %fast_add_pr, label %done
+fast_add_pr:
+  %oa_pr = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)
+  br label %done'''
+		}, {
+			'  br label %done'
+		});
+		local Str is atomicPruneIr: if({ enablePrune }, {
+			'''atomic_chk_pr:
+  %skip_pr2 = and i32 %sf2, 28
+  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
+  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
+atomic_chk_pr2:
+  %has_df2 = icmp ne i64 %df, 0
+  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf2 = icmp ne i64 %df, %buf_df2
+  %do_pr2 = and i1 %has_df2, %not_buf2
+  br i1 %do_pr2, label %atomic_add_pr, label %done
+atomic_add_pr:
+  %oa_pr2 = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)
+  br label %done'''
+		}, {
+			"atomic_chk_pr:\n  br label %done"
+		});
+		return ```
 @_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
 @g_spec_active_threads = external dso_local global i32
@@ -133,19 +168,7 @@ fast_chk0:
 fast_store:
   %rc1 = sub i32 %rc, 1
   store i32 %rc1, ptr %h, align 4
-  %skip_pr = and i32 %sf, 28
-  %is_skip_pr = icmp ne i32 %skip_pr, 0
-  br i1 %is_skip_pr, label %done, label %fast_chk_pr
-fast_chk_pr:
-  %has_df = icmp ne i64 %df, 0
-  %buf_df = ptrtoint ptr @spec_buf_destroy to i64
-  %not_buf = icmp ne i64 %df, %buf_df
-  %do_pr = and i1 %has_df, %not_buf
-  br i1 %do_pr, label %fast_add_pr, label %done
-fast_add_pr:
-  %oa_pr = ptrtoint ptr %obj to i64
-  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)
-  br label %done
+{{fastPruneIr}}
 atomic_path:
   %sfp2 = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
   %sf2 = load atomic i32, ptr %sfp2 monotonic, align 4
@@ -174,20 +197,7 @@ atomic_rescue:
   %obj_i = ptrtoint ptr %obj to i64
   call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
   br label %atomic_chk_pr
-atomic_chk_pr:
-  %skip_pr2 = and i32 %sf2, 28
-  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
-  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
-atomic_chk_pr2:
-  %has_df2 = icmp ne i64 %df, 0
-  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64
-  %not_buf2 = icmp ne i64 %df, %buf_df2
-  %do_pr2 = and i1 %has_df2, %not_buf2
-  br i1 %do_pr2, label %atomic_add_pr, label %done
-atomic_add_pr:
-  %oa_pr2 = ptrtoint ptr %obj to i64
-  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)
-  br label %done
+{{atomicPruneIr}}
 atomic_destroy:
   %oa2 = ptrtoint ptr %obj to i64
   call void @Arc_destroyObj(ptr null, i64 %oa2)
@@ -226,7 +236,7 @@ define void @spec_pool_thread_cleanup() nounwind {
   call void @Cleanup_threadCleanup(ptr null)
   call void @Pool_threadCleanup(ptr null)
   ret void
-}''';
+}```;
 	}
 
 	Function of Str is emitClosuresAndBoxes(){
@@ -1889,8 +1899,8 @@ done:
 	}
 
 	Function of Str is emitAll(Boolean is enablePrune: true){
-		local Str is text: ```
-{{emitArcAndPool()}}
+		return ```
+{{emitArcAndPool(enablePrune: enablePrune)}}
 {{emitClosuresAndBoxes()}}
 {{emitMemIntrinsics()}}
 {{emitTypeAndStringHelpers()}}
@@ -1900,17 +1910,6 @@ done:
 {{emitSimdSpanCovAndBlit()}}
 {{emitDynLibHelpers()}}
 {{emitCliAndAtomics()}}```;
-		if { !enablePrune } then {
-			text: text:replaceAll(
-				search: "  %skip_pr = and i32 %sf, 28\n  %is_skip_pr = icmp ne i32 %skip_pr, 0\n  br i1 %is_skip_pr, label %done, label %fast_chk_pr\nfast_chk_pr:\n  %has_df = icmp ne i64 %df, 0\n  %buf_df = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf = icmp ne i64 %df, %buf_df\n  %do_pr = and i1 %has_df, %not_buf\n  br i1 %do_pr, label %fast_add_pr, label %done\nfast_add_pr:\n  %oa_pr = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)\n  br label %done",
-				replacement: "  br label %done"
-			);
-			text: text:replaceAll(
-				search: "atomic_chk_pr:\n  %skip_pr2 = and i32 %sf2, 28\n  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0\n  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2\natomic_chk_pr2:\n  %has_df2 = icmp ne i64 %df, 0\n  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64\n  %not_buf2 = icmp ne i64 %df, %buf_df2\n  %do_pr2 = and i1 %has_df2, %not_buf2\n  br i1 %do_pr2, label %atomic_add_pr, label %done\natomic_add_pr:\n  %oa_pr2 = ptrtoint ptr %obj to i64\n  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)\n  br label %done",
-				replacement: "atomic_chk_pr:\n  br label %done"
-			);
-		}
-		return text;
 	}
 
 	## Emits the runtime prelude adapted for multi-shard LLVM compilation.
@@ -1939,9 +1938,10 @@ done:
 		text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = external hidden global i32');
 		text: text:replaceAll(search: 'define void @spec_pool_thread_cleanup() nounwind {', replacement: 'define available_externally void @spec_pool_thread_cleanup() nounwind {');
 		text: text:replaceAll(search: 'define void @spec_buf_destroy(ptr %self) nounwind {', replacement: 'define available_externally void @spec_buf_destroy(ptr %self) nounwind {');
-		text: text:replaceAll(
-			search: "define void @spec_fast_random_seed(i64 %idx) nounwind {\n  %m = mul i64 %idx, -4658895280553007687\n  %a = add i64 %m, -7723592293110705685\n  %s0 = xor i64 %a, -7046029254386353131\n  %isz = icmp eq i64 %s0, 0\n  %s1 = select i1 %isz, i64 1, i64 %s0\n  store i64 %s1, ptr @_spec_tls_i64, align 8\n  %r1 = call i64 @__spec_rng_next()\n  %r2 = call i64 @__spec_rng_next()\n  %r3 = call i64 @__spec_rng_next()\n  ret void\n}",
-			replacement: 'declare void @spec_fast_random_seed(i64) nounwind'
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define void @spec_fast_random_seed(i64 %idx) nounwind {',
+			decl: 'declare void @spec_fast_random_seed(i64) nounwind'
 		);
 		text: text:replaceAll(search: 'define void @__spec_closure_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_closure_destroy(ptr %self) {');
 		text: text:replaceAll(search: 'define void @__spec_closure_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_closure_visit(ptr %self, ptr %cb) {');
