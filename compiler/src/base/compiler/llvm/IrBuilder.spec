@@ -9,7 +9,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
-		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
+		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path(), as Process()]],
@@ -136,9 +136,6 @@ Class is IrBuilder{
 	Map of Boolean is canUnwindClosureSigs: Map:init();
 	Map of Int is maxClosureReqArity: Map:init();
 	Map of Boolean is nonEscapingFnParams: Map:init();
-	String is pathObjPtr: '';
-	String is pathStructName: '';
-	Int is pathFieldIndex: -1;
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
 	[Error] is errors: [];
@@ -2487,7 +2484,7 @@ Class is IrBuilder{
 		return hStmtLowerer:lowerConcatChainNoClaim(expr: expr);
 	}
 
-	Function of Int is resolvePathField([String] is segments){
+	Function of PathFieldTarget is resolvePathField([String] is segments){
 		return hExprLowerer:resolvePathField(segments: segments);
 	}
 

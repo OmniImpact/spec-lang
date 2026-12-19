@@ -5,7 +5,7 @@ Class is IrStmtLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'llvm', [IrBuilder, PathFieldTarget]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, Parameter, Primitive, Type, SemType, Statement, Expression, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
@@ -519,13 +519,13 @@ Class is IrStmtLowerer{
 				if { segments:length() == 2 && !b:localSlots:has(key: seg0) && b:heldFields:has(key: "{{seg0}}:{{seg1}}") } then {
 					emitAssignHeldField(owner: b:heldFields:get(key: "{{seg0}}:{{seg1}}", default: ''), fieldName: seg1, val: val, valTy: valTy);
 				} else {
-					local Int is fidx: b:resolvePathField(segments: segments);
-					if { fidx >= 0 } then {
-						local String is sname: b:pathStructName;
+					local PathFieldTarget is target: b:resolvePathField(segments: segments);
+					if { target:fieldIndex >= 0 } then {
+						local String is sname: target:structName;
 						local IrStruct is st: b:mod:findStruct(name: sname);
 						local String is lastSeg: segments:get(index: segments:length() - 1);
 						emitAssignObjectField(
-							obj: b:pathObjPtr, sname: sname, st: st, fidx: fidx,
+							obj: target:objPtr, sname: sname, st: st, fidx: target:fieldIndex,
 							fieldName: lastSeg, val: val, valTy: valTy, assignValue: assignValue
 						);
 					}

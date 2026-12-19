@@ -239,7 +239,7 @@ Class is Driver{
 			builtFailed: true;
 			return IrModule();
 		}
-		local Map of String is pendingSpeciKeys: loader:pendingAstCacheKeys;
+		local Map of String is pendingSpeciKeys: loader:getPendingAstCacheKeys();
 		local String is speciCacheDir: loader:astCacheDir;
 
 		# 2. Semantic static type checking.
@@ -1050,7 +1050,7 @@ Class is Driver{
 				local String is normKey: loader:normPathKey(rawPath: sf);
 				if { !errorFiles:has(key: normKey) } then {
 					verifiedLibPaths:set(key: normKey, value: true);
-					if { !loader:memLibAstCache:has(key: normKey) } then {
+					if { !loader:hasMemLibAst(normKey: normKey) } then {
 						if { !byFile:has(key: sf) } then { byFile:set(key: sf, value: []); }
 						byFile:get(key: sf, default: []):push(item: cls);
 						if { cls:bodiesOmitted } then {
@@ -1070,15 +1070,13 @@ Class is Driver{
 		Sort:sortStrings(values: files);
 		each files { (String is fp)
 			local String is normKey: loader:normPathKey(rawPath: fp);
-			if { !loader:memLibAstCache:has(key: normKey) } then {
-				if { fileHasOmitted:has(key: fp) && loader:diskSpeciBlobs:has(key: normKey) } then {
-					loader:memLibAstCache:set(key: normKey, value: loader:diskSpeciBlobs:get(key: normKey, default: ''));
-				} else {
+			if { !loader:hasMemLibAst(normKey: normKey) } then {
+				if { !(fileHasOmitted:has(key: fp) && loader:promoteDiskSpeciToMem(normKey: normKey)) } then {
 					local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 					if { fClasses:length() > 0 } then {
-						loader:memLibAstCache:set(
-							key: normKey,
-							value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false)
+						loader:cacheMemLibAst(
+							normKey: normKey,
+							blob: codec:encodeClasses(classes: fClasses, includeMethodBodies: false)
 						);
 					}
 				}

@@ -5,7 +5,7 @@ Class is IrExprLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', IrBuilder],
+		['base', 'compiler', 'llvm', [IrBuilder, PathFieldTarget]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
@@ -30,11 +30,8 @@ Class is IrExprLowerer{
 		return b:currentClass;
 	}
 
-	Function of Int is resolvePathField([String] is segments, String is rootOverride: ''){
-		b:pathObjPtr: '';
-		b:pathStructName: '';
-		b:pathFieldIndex: -1;
-		if { segments:length() < 2 } then { return -1; }
+	Function of PathFieldTarget is resolvePathField([String] is segments, String is rootOverride: ''){
+		if { segments:length() < 2 } then { return PathFieldTarget(); }
 		local String is seg0: segments:get(index: 0);
 		local String is obj: '';
 		local String is sname: '';
@@ -95,7 +92,7 @@ Class is IrExprLowerer{
 				segIdx: 0;
 			}
 		}
-		if { obj == '' || sname == '' } then { return -1; }
+		if { obj == '' || sname == '' } then { return PathFieldTarget(); }
 		local Boolean is ok: true;
 		while { ok && segIdx < segments:length() - 1 } {
 			local String is seg: segments:get(index: segIdx);
@@ -130,15 +127,11 @@ Class is IrExprLowerer{
 			}
 			segIdx++;
 		}
-		if { !ok } then { return -1; }
-		b:pathObjPtr: obj;
-		b:pathStructName: sname;
+		if { !ok } then { return PathFieldTarget(); }
 		local String is fname: segments:get(index: segments:length() - 1);
 		local IrStruct is finalSt: b:mod:findStruct(name: sname);
 		local Int is finalIdx: finalSt:fieldIndex(name: fname);
-		if { finalIdx < 0 } then { return -1; }
-		b:pathFieldIndex: finalIdx;
-		return finalIdx;
+		return PathFieldTarget(objPtr: obj, structName: sname, fieldIndex: finalIdx);
 	}
 
 	Function of String is structNameForExpr(Expression is expr){
@@ -209,10 +202,11 @@ Class is IrExprLowerer{
 				}
 			},
 			Expression:Path: local Function([String] is segments){
-				local Int is fidx: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
-				if { fidx >= 0 } then {
-					local String is obj: b:pathObjPtr;
-					local String is sname: b:pathStructName;
+				local PathFieldTarget is target: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
+				if { target:fieldIndex >= 0 } then {
+					local String is obj: target:objPtr;
+					local String is sname: target:structName;
+					local Int is fidx: target:fieldIndex;
 					local IrStruct is st: b:mod:findStruct(name: sname);
 					slotTy: st:fieldTypes:get(index: fidx);
 					slot: b:nextTmp();
@@ -682,8 +676,8 @@ Class is IrExprLowerer{
 			if { expr:methodRefIsHeld } then {
 				return b:lowerMethodRef(expr: expr, recvObj: '', recvStruct: '');
 			}
-			local Int is _rf: resolvePathField(segments: segments);
-			return b:lowerMethodRef(expr: expr, recvObj: b:pathObjPtr, recvStruct: b:pathStructName);
+			local PathFieldTarget is target: resolvePathField(segments: segments);
+			return b:lowerMethodRef(expr: expr, recvObj: target:objPtr, recvStruct: target:structName);
 		}
 		if { segments:length() >= 2 } then {
 			local String is seg0: segments:get(index: 0);
@@ -725,12 +719,15 @@ Class is IrExprLowerer{
 					return rDst;
 				}
 			}
-			local Int is fidx: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
-			if { fidx >= 0 } then {
-				local String is obj: b:pathObjPtr;
-				local String is sname: b:pathStructName;
+			local PathFieldTarget is target: resolvePathField(segments: segments, rootOverride: expr:pathRootType);
+			if { target:fieldIndex >= 0 } then {
+				local String is obj: target:objPtr;
+				local String is sname: target:structName;
 				local IrStruct is st: b:mod:findStruct(name: sname);
-				return b:emitLoadField(objPtr: obj, sname: sname, st: st, fidx: fidx, fieldName: segments:get(index: segments:length() - 1));
+				return b:emitLoadField(
+					objPtr: obj, sname: sname, st: st, fidx: target:fieldIndex,
+					fieldName: segments:get(index: segments:length() - 1)
+				);
 			}
 		}
 		if { b:irTypeForSem(st: expr:getSemType()) == IrType:Ptr } then {

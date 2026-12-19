@@ -43,15 +43,38 @@ Class is Loader{
 	String is astCacheCompilerId: '';
 	String is astCacheFlags: '';
 	Int is astCacheHits: 0;
-	Map of String is pendingAstCacheKeys: Map();
-	Map of String is memLibAstCache: Map();
-	Map of String is diskSpeciBlobs: Map();
+	local Map of String is pendingAstCacheKeys: Map();
+	local Map of String is memLibAstCache: Map();
+	local Map of String is diskSpeciBlobs: Map();
 	[String] is libDirs: [];
 	local [String] is libDirPrefixes: [];
 	local String is lastScanInputDir: '';
 	local Map of Boolean is scannedDirs: Map();
 	local Map of ClassInfo is loadedByName: Map();
 	local Map of ClassInfo is loadedByFull: Map();
+
+	## Returns the map of parsed source paths to their pending `.speci` cache keys.
+	Function of Map of String is getPendingAstCacheKeys(){
+		return pendingAstCacheKeys;
+	}
+
+	## True when the in-memory library AST cache already holds an entry for [normKey].
+	Function of Boolean is hasMemLibAst(String is normKey){
+		return memLibAstCache:has(key: normKey);
+	}
+
+	## Promotes a disk `.speci` blob for [normKey] into the in-memory library AST cache.
+	## Returns true if a disk blob existed and was promoted.
+	Function of Boolean is promoteDiskSpeciToMem(String is normKey){
+		if { !diskSpeciBlobs:has(key: normKey) } then { return false; }
+		memLibAstCache:set(key: normKey, value: diskSpeciBlobs:get(key: normKey, default: ''));
+		return true;
+	}
+
+	## Stores an encoded `.speci` blob in the in-memory library AST cache for [normKey].
+	Function is cacheMemLibAst(String is normKey, String is blob){
+		memLibAstCache:set(key: normKey, value: blob);
+	}
 
 	## Sets the [PluginRegistry] forwarded to every [Parser] invoked by this loader.
 	Function is setPlugins(PluginRegistry is plugins){
