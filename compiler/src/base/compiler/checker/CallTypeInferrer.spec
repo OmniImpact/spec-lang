@@ -1109,8 +1109,16 @@ Class is CallTypeInferrer{
 		}
 		if { targetSem:primitive() == Primitive:INT && method == 'toBase' } then { return SemTypes:STRING; }
 		if { targetSem:primitive() == Primitive:BYTE } then {
+			if { method == 'toString' && call:args:length() == 0 } then { return SemTypes:STRING; }
 			local SemType is bRetSem: tc:lookupByteMethodReturnSem(methodName: method);
 			if { !bRetSem:isEmpty() } then { return bRetSem; }
+			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
+			return SemTypes:ANY;
+		}
+		if { targetSem:isPrimitive() && !targetSem:isStringLike() } then {
+			if { method == 'toString' && call:args:length() == 0 && targetSem:primitive() != Primitive:VOID } then {
+				return SemTypes:STRING;
+			}
 			tc:addError(line: tc:currentLine, msg: tc:errText:errMemberNotDeclared(member: method, targetType: targetType));
 			return SemTypes:ANY;
 		}

@@ -694,6 +694,9 @@ Class is IrReachabilityAnalyzer{
 					if { call:name == 'toHex' || call:name == 'toBin' || call:name == 'toOct' || call:name == 'toBase' } then {
 						markClassMethodHierarchy(sname: 'Str', mname: 'intToBase');
 					}
+					if { call:name == 'toString' && call:target:semType:isPrimitive() && !call:target:semType:isStringLike() } then {
+						markClassMethodHierarchy(sname: 'Str', mname: 'intToString');
+					}
 					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {
 						markSyncQueueRuntimeMethods();
 					}

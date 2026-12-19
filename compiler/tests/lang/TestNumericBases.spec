@@ -69,6 +69,8 @@ Class of SpecUnitTest is TestNumericBases{
 		Assert:areEqualInt(4919, roundTrip);
 	}
 
+	held Int is HELD_SLOT: 16;
+
 	## Case 7: negative values survive both directions.
 	Function is testNegatives(){
 		local Int is neg: -42;
@@ -76,5 +78,16 @@ Class of SpecUnitTest is TestNumericBases{
 		local Int is negBack: negHex:parseInt(base: 16, default: -1);
 		Assert:areEqualString('-2a', negHex);
 		Assert:areEqualInt(-42, negBack);
+	}
+
+	## Case 8: scalar primitives (including held Int) support :toString().
+	Function is testPrimitiveToString(){
+		local Int is n: -42;
+		local Boolean is flag: true;
+		local Byte is b: 65 as Byte;
+		Assert:areEqualString('16', TestNumericBases:HELD_SLOT:toString());
+		Assert:areEqualString('-42', n:toString());
+		Assert:areEqualString('true', flag:toString());
+		Assert:areEqualString('65', b:toString());
 	}
 }

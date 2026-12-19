@@ -785,6 +785,14 @@ Class is IrClosureAndCallLowerer{
 
 	local Function of String is tryLowerSpecialOrClosureCall(Expression is expr, CallData is call){
 		local String is nm: call:name;
+		if { nm == 'toString' && call:args:length() == 0 } then {
+			local SemType is tSem: resolveCallTargetSem(target: call:target);
+			local IrType is tIrTy: b:irTypeForSem(st: tSem);
+			if { b:isIntIrType(ty: tIrTy) || tIrTy == IrType:F32 || tIrTy == IrType:F64 || tIrTy == IrType:I1 || tSem:isRawPtr() } then {
+				local String is sv: b:lowerExpr(expr: call:target);
+				return b:emitScalarToString(val: sv, fromTy: tIrTy, fromSpec: tSem:baseName(), claimPool: true);
+			}
+		}
 		if { nm == 'toBase' && call:target:getSemType():primitive() == Primitive:INT } then {
 			local String is iv: b:lowerExpr(expr: call:target);
 			local String is baseV: '10';
