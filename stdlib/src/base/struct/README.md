@@ -1,6 +1,6 @@
 # `base:struct`
 
-Generic, growable, never-null collections, trees, and sorting utilities. All containers use explicit default fallbacks or [`Result`](../core/Result.spec) rather than returning `null`.
+Generic, growable, never-null collections, trees, and sorting utilities. All containers use explicit default fallbacks or [`Result`](../core/Result.spec) rather than returning `null`, and stay lock-free on their owning thread — wrap in `||T||` (e.g. `||Array of T||`, `||[T]||`, `||Map[K, V]||`) for cross-thread mutable sharing or `<<T>>` for concurrent read-only sharing.
 
 > Related guides: [Language Guide: Collections](../../../language/README.md) · [Core Types (`base:core`)](../core/README.md) · [Data Serialization (`base:data`)](../data/README.md) · [Symbol Guides (`DOCS.md`)](DOCS.md)
 

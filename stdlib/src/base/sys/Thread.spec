@@ -36,6 +36,11 @@ Class is Thread{
 		base:sysinternal:Thread:thread_set_priority(level: level);
 	}
 
+	## Yields execution of the calling OS thread to the OS scheduler.
+	Function is yield(){
+		base:sysinternal:Thread:thread_yield();
+	}
+
 	## Allocates and initializes an OS mutex.
 	Function of Int is mutexCreate(){
 		return base:sysinternal:Thread:mutex_create();

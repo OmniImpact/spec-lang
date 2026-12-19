@@ -506,6 +506,12 @@ Class is IrReachabilityAnalyzer{
 				local Boolean is isHeldField: m:kind == MemberKind:FIELD && m:hasModifier(kw: Keyword:HELD);
 				local Boolean is isResHeld: m:kind == MemberKind:METHOD && m:name == ContractMethod:RESOLVE_HELD:value();
 				if { isHeldField || isResHeld } then { hasHeld: true; }
+				if { m:kind == MemberKind:FIELD && m:memberType:isQueue() } then {
+					markSyncQueueRuntimeMethods();
+				}
+				if { m:kind == MemberKind:FIELD && m:memberType:isLocked() } then {
+					markLockedRuntimeMethods();
+				}
 				if { m:kind == MemberKind:FIELD && m:hasInit && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
 					collectRefsInExpr(expr: m:initExpr, curSname: sname);
 				}
@@ -594,6 +600,9 @@ Class is IrReachabilityAnalyzer{
 			},
 			SemType:QueueOf: local Function(SemType is _elem){
 				mSn: resolveReachStruct(rawName: 'SyncQueue');
+			},
+			SemType:LockedOf: local Function(SemType is _inner){
+				mSn: resolveReachStruct(rawName: 'Locked');
 			}
 		] default {}
 		if { mSn != '' } then { return mSn; }
@@ -700,11 +709,17 @@ Class is IrReachabilityAnalyzer{
 					if { recvSn == 'SyncQueue' || call:target:semType:isQueue() } then {
 						markSyncQueueRuntimeMethods();
 					}
+					if { recvSn == 'Locked' || call:target:semType:isLocked() } then {
+						markLockedRuntimeMethods();
+					}
 				} else {
 					if { recvSn != '' } then {
 						markClassMethodHierarchy(sname: recvSn, mname: 'init');
 						if { recvSn == 'SyncQueue' } then {
 							markSyncQueueRuntimeMethods();
+						}
+						if { recvSn == 'Locked' } then {
+							markLockedRuntimeMethods();
 						}
 					}
 				}
@@ -851,6 +866,8 @@ Class is IrReachabilityAnalyzer{
 				Statement:VarDecl: local Function([String] is modifiers, Type is varType, String is varName, Expression is initExpr, Boolean is hasInit){
 					if { varType:isQueue() } then {
 						markSyncQueueRuntimeMethods();
+					} else if { varType:isLocked() } then {
+						markLockedRuntimeMethods();
 					} else if { !hasInit } then {
 						local String is vtSn: resolveReachStruct(rawName: varType:name);
 						if { vtSn != '' } then {
@@ -892,6 +909,13 @@ Class is IrReachabilityAnalyzer{
 		];
 		each qms { (String is qm)
 			markClassMethodHierarchy(sname: 'SyncQueue', mname: qm);
+		}
+	}
+
+	local Function is markLockedRuntimeMethods(){
+		local [String] is lms: ['init', 'with', 'set', 'visitArc', 'destroy'];
+		each lms { (String is lm)
+			markClassMethodHierarchy(sname: 'Locked', mname: lm);
 		}
 	}
 

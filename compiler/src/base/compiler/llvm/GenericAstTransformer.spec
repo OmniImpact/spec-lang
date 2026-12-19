@@ -43,6 +43,9 @@ Class is GenericAstTransformer{
 		if { t:isAtomic() && t:params:length() >= 1 } then {
 			return Type:atomic(scalar: :transformType(t: t:params:get(index: 0)));
 		}
+		if { t:isLocked() && t:params:length() >= 1 } then {
+			return Type:locked(inner: :transformType(t: t:params:get(index: 0)));
+		}
 		if { t:name == '' } then { return Type(name: ''); }
 		if { subst:has(key: t:name) && t:params:length() == 0 } then {
 			local Type is mapped: gs:cloneType(t: subst:get(key: t:name, default: t));
@@ -153,6 +156,9 @@ Class is GenericAstTransformer{
 			},
 			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
 				return :isConcreteSemType(st: scalar);
+			},
+			SemType:LockedOf: local Function of Boolean(SemType is inner){
+				return :isConcreteSemType(st: inner);
 			}
 		]);
 	}
@@ -309,6 +315,9 @@ Class is GenericAstTransformer{
 			},
 			SemType:AtomicOf: local Function of SemType(SemType is scalar){
 				return SemType:AtomicOf(scalar: :transformSemType(st: scalar));
+			},
+			SemType:LockedOf: local Function of SemType(SemType is inner){
+				return SemType:LockedOf(inner: :transformSemType(st: inner));
 			}
 		]);
 	}

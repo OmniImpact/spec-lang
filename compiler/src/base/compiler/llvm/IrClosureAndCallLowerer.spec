@@ -1197,6 +1197,30 @@ Class is IrClosureAndCallLowerer{
 		return '';
 	}
 
+	local Function of String is lowerLockedCall(CallData is call){
+		local String is lk: b:lowerExpr(expr: call:target);
+		local String is nm: call:name;
+		if { nm == 'with' && call:args:length() >= 1 } then {
+			local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'Locked_with', argTypes: [IrType:Ptr, IrType:Ptr], args: [lk, cbObj]
+			));
+			return '';
+		}
+		if { nm == 'set' && call:args:length() >= 1 } then {
+			local Expression is a0: call:args:get(index: 0):value;
+			local String is v: b:lowerExpr(expr: a0);
+			local String is ptrV: b:castIfNeeded(val: v, fromTy: b:irTypeForSem(st: a0:getSemType()), toTy: IrType:Ptr);
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'Locked_set', argTypes: [IrType:Ptr, IrType:Ptr], args: [lk, ptrV]
+			));
+			return '';
+		}
+		return '';
+	}
+
 	local Function of String is lowerQueueCall(CallData is call, SemType is elemSem){
 		local String is q: b:lowerExpr(expr: call:target);
 		local String is nm: call:name;
@@ -1399,8 +1423,16 @@ Class is IrClosureAndCallLowerer{
 		if { callTargetSem:isAtomic() } then {
 			return lowerAtomicCall(call: call, scalarSem: callTargetSem:atomicScalar());
 		}
+		if { callTargetSem:isLocked() } then {
+			return lowerLockedCall(call: call);
+		}
 		if { callTargetSem:isQueue() } then {
 			return lowerQueueCall(call: call, elemSem: callTargetSem:queueElem());
+		}
+		if { call:name == 'init' && expr:getSemType():isLocked() && call:args:length() == 1 } then {
+			local Expression is la0: call:args:get(index: 0):value;
+			local String is lv: b:lowerExpr(expr: la0);
+			return b:emitLockedNew(val: lv, fromTy: b:irTypeForSem(st: la0:getSemType()));
 		}
 		if { call:name == 'init' && expr:getSemType():isQueue() && call:args:length() > 0 } then {
 			local SemType is qElemSem: expr:getSemType():queueElem();

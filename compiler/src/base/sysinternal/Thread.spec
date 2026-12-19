@@ -20,6 +20,10 @@ Class is Thread{
 	## Bound to `spec_thread_set_priority`.
 	Function is thread_set_priority(Int is level);
 
+	## Yields execution of the calling OS thread to the scheduler.
+	## Bound to `spec_thread_yield`.
+	Function is thread_yield();
+
 	## Allocates and initializes an OS mutex. Bound to `spec_mutex_create`.
 	Function of Int is mutex_create();
 

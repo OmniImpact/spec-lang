@@ -37,6 +37,7 @@ Enum is SemType {
 	ReadOnlyOf(SemType is inner),
 	QueueOf(SemType is elem),
 	AtomicOf(SemType is scalar),
+	LockedOf(SemType is inner),
 
 	## True when this type is unset/empty.
 	Function of Boolean is isEmpty(){
@@ -214,6 +215,14 @@ Enum is SemType {
 		]);
 	}
 
+	## True when this type is a mutex-guarded shared mutable type (`||T||`).
+	Function of Boolean is isLocked(){
+		return match(on: :, when: [
+			SemType:LockedOf: local Function of Boolean(SemType is inner){ return true; },
+			else: { false }
+		]);
+	}
+
 	## Unwraps one or more `<<...>>` read-only qualifiers, returning the underlying type.
 	Function of SemType is unwrapReadOnly(){
 		return match(on: :, when: [
@@ -234,6 +243,14 @@ Enum is SemType {
 	Function of SemType is atomicScalar(){
 		return match(on: :, when: [
 			SemType:AtomicOf: local Function of SemType(SemType is scalar){ return scalar; },
+			else: { SemType:Empty }
+		]);
+	}
+
+	## Returns the inner object type of a `||T||` locked type, or [SemType:Empty].
+	Function of SemType is lockedInner(){
+		return match(on: :, when: [
+			SemType:LockedOf: local Function of SemType(SemType is inner){ return inner; },
 			else: { SemType:Empty }
 		]);
 	}
@@ -298,7 +315,8 @@ Enum is SemType {
 			SemType:UnionOf: local Function of String([SemType] is members){ return '|'; },
 			SemType:ReadOnlyOf: local Function of String(SemType is inner){ return inner:baseName(); },
 			SemType:QueueOf: local Function of String(SemType is elem){ return '>><<'; },
-			SemType:AtomicOf: local Function of String(SemType is scalar){ return '||'; }
+			SemType:AtomicOf: local Function of String(SemType is scalar){ return '||'; },
+			SemType:LockedOf: local Function of String(SemType is inner){ return '||||'; }
 		]);
 	}
 
@@ -339,6 +357,7 @@ Enum is SemType {
 			SemType:ReadOnlyOf: local Function of [SemType](SemType is inner){ return [inner]; },
 			SemType:QueueOf: local Function of [SemType](SemType is elem){ return [elem]; },
 			SemType:AtomicOf: local Function of [SemType](SemType is scalar){ return [scalar]; },
+			SemType:LockedOf: local Function of [SemType](SemType is inner){ return [inner]; },
 			else: { [] }
 		]);
 	}
@@ -362,6 +381,7 @@ Enum is SemType {
 			SemType:ReadOnlyOf: local Function of [SemType](SemType is inner){ return [inner]; },
 			SemType:QueueOf: local Function of [SemType](SemType is elem){ return [elem]; },
 			SemType:AtomicOf: local Function of [SemType](SemType is scalar){ return [scalar]; },
+			SemType:LockedOf: local Function of [SemType](SemType is inner){ return [inner]; },
 			else: { [] }
 		]);
 	}
@@ -511,6 +531,12 @@ Enum is SemType {
 					SemType:AtomicOf: local Function of Boolean(SemType is oscalar){ return scalar:equals(other: oscalar); },
 					else: { false }
 				]);
+			},
+			SemType:LockedOf: local Function of Boolean(SemType is inner){
+				return match(on: other, when: [
+					SemType:LockedOf: local Function of Boolean(SemType is oinner){ return inner:equals(other: oinner); },
+					else: { false }
+				]);
 			}
 		]);
 	}
@@ -599,6 +625,11 @@ Enum is SemType {
 				local SemType is ns: scalar:substitute(subst: subst);
 				if({ ns:equals(other: scalar) }, { return :; });
 				return SemType:AtomicOf(scalar: ns);
+			},
+			SemType:LockedOf: local Function of SemType(SemType is inner){
+				local SemType is ni: inner:substitute(subst: subst);
+				if({ ni:equals(other: inner) }, { return :; });
+				return SemType:LockedOf(inner: ni);
 			}
 		]);
 	}
@@ -706,6 +737,14 @@ Enum is SemType {
 					else: { false }
 				]);
 			},
+			SemType:LockedOf: local Function of Boolean(SemType is inner){
+				return match(on: concrete, when: [
+					SemType:LockedOf: local Function of Boolean(SemType is cinner){
+						return inner:unify(concrete: cinner, typeParams: typeParams, bindings: bindings);
+					},
+					else: { false }
+				]);
+			},
 			else: { :equals(other: concrete) }
 		]);
 	}
@@ -772,6 +811,9 @@ Enum is SemType {
 			},
 			SemType:AtomicOf: local Function of String(SemType is scalar){
 				return "AT<{{scalar:toKey()}}>":intern();
+			},
+			SemType:LockedOf: local Function of String(SemType is inner){
+				return "LK<{{inner:toKey()}}>":intern();
 			}
 		]);
 	}
@@ -835,6 +877,9 @@ Enum is SemType {
 			},
 			SemType:AtomicOf: local Function of String(SemType is scalar){
 				return "|{{scalar:toDisplayString()}}|";
+			},
+			SemType:LockedOf: local Function of String(SemType is inner){
+				return "||{{inner:toDisplayString()}}||";
 			}
 		]);
 	}
@@ -897,6 +942,9 @@ Enum is SemType {
 			},
 			SemType:AtomicOf: local Function of Type(SemType is scalar){
 				return Type:atomic(scalar: scalar:toAstType());
+			},
+			SemType:LockedOf: local Function of Type(SemType is inner){
+				return Type:locked(inner: inner:toAstType());
 			}
 		]);
 	}

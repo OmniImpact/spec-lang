@@ -440,7 +440,7 @@ Class is TypeChecker{
 	## @param t: Type descriptor.
 	## @return: Type name string.
 	Function of String is formatVarTypeString(Type is t){
-		if { t:isReadOnly() || t:isQueue() || t:isAtomic() } then {
+		if { t:isReadOnly() || t:isQueue() || t:isAtomic() || t:isLocked() } then {
 			return :semTypeFromAst(t: t):toKey();
 		}
 		if { Primitive:of(t:name) == Primitive:FUNCTION } then {
@@ -535,6 +535,9 @@ Class is TypeChecker{
 		}
 		if { t:isAtomic() && t:params:length() >= 1 } then {
 			return SemTypes:atomicOf(scalar: :semTypeFromAst(t: t:params:get(index: 0)));
+		}
+		if { t:isLocked() && t:params:length() >= 1 } then {
+			return SemTypes:lockedOf(inner: :semTypeFromAst(t: t:params:get(index: 0)));
 		}
 		if { t:name == '' } then { return SemTypes:EMPTY; }
 		if { t:name == '|' } then {
@@ -1822,6 +1825,12 @@ Class is TypeChecker{
 	Function of Boolean is isInThreadPackage(){
 		local Array of String is segs: currentClassDef:namespaceSegments();
 		return namespaceEquals(segs: segs, want: Array(['base', 'sys', 'thread']));
+	}
+
+	## True when the current class belongs to `base:sys` or any subpackage (such as `base:sys:thread`).
+	Function of Boolean is isInSysPackage(){
+		local Array of String is segs: currentClassDef:namespaceSegments();
+		return segs:length() >= 2 && segs:get(index: 0, default: '') == 'base' && segs:get(index: 1, default: '') == 'sys';
 	}
 
 	## Wraps [st] in `<<...>>` unless it is already inherently immutable (primitive, String/Str, simple enum, ReadOnly/Queue/Atomic).

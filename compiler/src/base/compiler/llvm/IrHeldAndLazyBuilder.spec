@@ -101,6 +101,9 @@ Class is IrHeldAndLazyBuilder{
 					scalarSem: SemTypes:fromAstType(t: m:memberType:params:get(index: 0))
 				);
 			}
+			if { m:memberType:isLocked() && !m:initExpr:getSemType():isLocked() } then {
+				iv: b:emitLockedNew(val: iv, fromTy: b:irTypeForSem(st: m:initExpr:getSemType()));
+			}
 			if { hty == IrType:Ptr && iv != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: iv));
 				b:emit(inst: IrInst:IrCall(

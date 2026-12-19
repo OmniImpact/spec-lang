@@ -1132,7 +1132,6 @@ Class of SpecUnitTest is TestSpecDraw{
 		local DrawShape is r: (
 			id: 10,
 			kind: ShapeKind:RECTANGLE,
-			name: 'Rect1',
 			x: 40,
 			y: 50,
 			w: 80,

@@ -171,7 +171,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	Function of Node is rootAncestor(){
 		local Node is cur: :;
 		while { cur:parentAddr != 0 } {
-			cur: Mem:addrToObj(addr: cur:parentAddr, default: Node());
+			cur: Mem:addrToObj(addr: cur:parentAddr, default: :) as Node;
 			if { Mem:objToAddr(obj: cur) == 0 } then { return :; }
 		}
 		return cur;
@@ -180,7 +180,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 	## Returns the bounding [Rect] of the immediate parent [Node], or an empty [Rect] when unparented.
 	Function of Rect is parentBounds(){
 		if { parentAddr == 0 } then { return Rect(); }
-		local Node is p: Mem:addrToObj(addr: parentAddr, default: Node());
+		local Node is p: Mem:addrToObj(addr: parentAddr, default: :) as Node;
 		return p:bounds;
 	}
 

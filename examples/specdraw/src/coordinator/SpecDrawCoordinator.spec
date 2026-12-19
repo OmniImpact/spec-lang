@@ -10,6 +10,7 @@ is SpecDrawCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'sys', [as Defer(), as Thread()]],
+		['base', 'sys', 'thread', Mutex],
 		['base', 'struct', [Array, List]],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, StringListEmitter, TextEmitter]],
 		['base', 'fiber', RenderQuality],
@@ -45,7 +46,7 @@ is SpecDrawCoordinator{
 	local Array of String is recentList: Array();
 	local Array of DrawShape is copiedShapes: Array();
 	local Int is pasteOffsetCount: 0;
-	local Int is docMutex: Thread:mutexCreate();
+	local Mutex is docMutex: ();
 	local |Int| is docLockOwner: 0;
 	local Int is docLockDepth: 0;
 
@@ -127,12 +128,8 @@ is SpecDrawCoordinator{
 		syncDocumentEmitters();
 	}
 
-	## Destroys native mutex owned by this coordinator and breaks callback cycles.
+	## Breaks callback cycles owned by this coordinator.
 	Function is destroy(){
-		if { docMutex != 0 } then {
-			Thread:mutexDestroy(handle: docMutex);
-			docMutex: 0;
-		}
 		appHost: NoOpSpecDrawHost() as ISpecDrawHost;
 		onRequestExit: local Function(){};
 		propsCoord:clearHost();
@@ -344,25 +341,23 @@ is SpecDrawCoordinator{
 	}
 
 	replace Function is lockDoc(){
-		if { docMutex == 0 } then { return; }
 		local Int is tid: Thread:currentId();
 		if { docLockOwner:get() == tid } then {
 			docLockDepth: docLockDepth + 1;
 			return;
 		}
-		Thread:mutexLock(handle: docMutex);
+		docMutex:lock();
 		docLockOwner:set(value: tid);
 		docLockDepth: 1;
 	}
 
 	replace Function is unlockDoc(){
-		if { docMutex == 0 } then { return; }
 		if { docLockOwner:get() == Thread:currentId() } then {
 			docLockDepth: docLockDepth - 1;
 			if { docLockDepth <= 0 } then {
 				docLockDepth: 0;
 				docLockOwner:set(value: 0);
-				Thread:mutexUnlock(handle: docMutex);
+				docMutex:unlock();
 			}
 		}
 	}

@@ -10,7 +10,7 @@ Class is ThreadScope{
 	replace [String] is namespace: ['base', 'sys', 'thread'];
 
 	merge [[String]] is using: [
-		['base', 'sys', 'thread', [Task, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ThreadPriority, ThreadScopeRegistry]],
+		['base', 'sys', 'thread', [Mutex, Task, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ThreadPriority, ThreadScopeRegistry]],
 		['base', 'core', SpecError],
 		['base', 'sys', as Thread()],
 		['base', 'sys', as Mem()],
@@ -19,7 +19,7 @@ Class is ThreadScope{
 
 	local Array of Task is tasks: Array();
 	local Array of ThreadControl is serviceControls: Array();
-	local Int is mutex: 0;
+	local Mutex is mutex: ();
 	local |Boolean| is cancelled: false;
 	local Int is errorHandlerAddr: 0;
 	local Boolean is hasErrorHandler: false;
@@ -45,7 +45,7 @@ Class is ThreadScope{
 	held Function is dispatch(Function is task){
 		local Int is addr: ThreadScope:activeRegistry:current();
 		ThreadScope:heldCond:if({ addr != 0 }, {
-			local ThreadScope is activeScope: Mem:addrToObj(addr: addr, default: ThreadScope:init()) as ThreadScope;
+			local ThreadScope is activeScope: Mem:addrToObj(addr: addr, default: Mem:scalarToAny(val: 0)) as ThreadScope;
 			activeScope:spawn(task: task);
 		}, {
 			ThreadScope:open(
@@ -116,7 +116,6 @@ Class is ThreadScope{
 	replace Function is init(Function is onError: local Function of Boolean(SpecError is err){ return false; }){
 		tasks: Array();
 		serviceControls: Array();
-		mutex: Thread:mutexCreate();
 		local Int is ehAddr: Mem:objToAddr(obj: onError);
 		if { ehAddr != 0 } then {
 			Mem:retainAddr(objAddr: ehAddr);
@@ -168,16 +167,12 @@ Class is ThreadScope{
 
 	## Registers [t] with this scope so it is guaranteed to be joined on scope exit.
 	Function is registerTask(Task is t){
-		Thread:mutexLock(handle: mutex);
+		mutex:lock();
 		tasks:add(item: t);
-		Thread:mutexUnlock(handle: mutex);
+		mutex:unlock();
 	}
 
-	## Spawns an isolated [TaskWorker] returning [R] with optional scheduling [priority].
-	Function of Task of R is spawn(TaskWorker of R is worker, ThreadPriority is priority: ThreadPriority:NORMAL){
-		local Task of R is t: ();
-		registerTask(t: t);
-		local Int is prioLevel: priority:value();
+	local Function is launchTask(Task is t, Int is prioLevel, Function is runBody){
 		t:start(worker: local Function(){
 			if { prioLevel != 0 } then {
 				Thread:setPriority(level: prioLevel);
@@ -185,17 +180,24 @@ Class is ThreadScope{
 			t:markRunning();
 			local Int is workerTid: Thread:currentId();
 			ThreadScope:pushActiveScope(tid: workerTid, scopeAddr: Mem:objToAddr(obj: :));
-			local Int is errAddr: Mem:callCatching(action: local Function(){
-				local R is resVal: worker:run();
-				if { !Mem:hasPendingError() } then {
-					t:complete(value: resVal);
-				}
-			});
+			local Int is errAddr: Mem:callCatching(action: runBody);
 			ThreadScope:popActiveScope(tid: workerTid);
 			if { errAddr != 0 } then {
 				cancel();
 				t:failAddr(errAddr: errAddr);
 				Mem:releaseAddr(objAddr: errAddr);
+			}
+		});
+	}
+
+	## Spawns an isolated [TaskWorker] returning [R] with optional scheduling [priority].
+	Function of Task of R is spawn(TaskWorker of R is worker, ThreadPriority is priority: ThreadPriority:NORMAL){
+		local Task of R is t: ();
+		registerTask(t: t);
+		launchTask(t: t, prioLevel: priority:value(), runBody: local Function(){
+			local R is resVal: worker:run();
+			if { !Mem:hasPendingError() } then {
+				t:complete(value: resVal);
 			}
 		});
 		return t;
@@ -205,25 +207,10 @@ Class is ThreadScope{
 	Function of Task of R is spawnTyped(Function of R is task, ThreadPriority is priority: ThreadPriority:NORMAL){
 		local Task of R is t: ();
 		registerTask(t: t);
-		local Int is prioLevel: priority:value();
-		t:start(worker: local Function(){
-			if { prioLevel != 0 } then {
-				Thread:setPriority(level: prioLevel);
-			}
-			t:markRunning();
-			local Int is workerTid: Thread:currentId();
-			ThreadScope:pushActiveScope(tid: workerTid, scopeAddr: Mem:objToAddr(obj: :));
-			local Int is errAddr: Mem:callCatching(action: local Function(){
-				local R is resVal: task();
-				if { !Mem:hasPendingError() } then {
-					t:complete(value: resVal);
-				}
-			});
-			ThreadScope:popActiveScope(tid: workerTid);
-			if { errAddr != 0 } then {
-				cancel();
-				t:failAddr(errAddr: errAddr);
-				Mem:releaseAddr(objAddr: errAddr);
+		launchTask(t: t, prioLevel: priority:value(), runBody: local Function(){
+			local R is resVal: task();
+			if { !Mem:hasPendingError() } then {
+				t:complete(value: resVal);
 			}
 		});
 		return t;
@@ -233,25 +220,10 @@ Class is ThreadScope{
 	Function of Task is spawn(Function is task, ThreadPriority is priority: ThreadPriority:NORMAL){
 		local Task is t: ();
 		registerTask(t: t);
-		local Int is prioLevel: priority:value();
-		t:start(worker: local Function(){
-			if { prioLevel != 0 } then {
-				Thread:setPriority(level: prioLevel);
-			}
-			t:markRunning();
-			local Int is workerTid: Thread:currentId();
-			ThreadScope:pushActiveScope(tid: workerTid, scopeAddr: Mem:objToAddr(obj: :));
-			local Int is errAddr: Mem:callCatching(action: local Function(){
-				task();
-				if { !Mem:hasPendingError() } then {
-					t:completeVoid();
-				}
-			});
-			ThreadScope:popActiveScope(tid: workerTid);
-			if { errAddr != 0 } then {
-				cancel();
-				t:failAddr(errAddr: errAddr);
-				Mem:releaseAddr(objAddr: errAddr);
+		launchTask(t: t, prioLevel: priority:value(), runBody: local Function(){
+			task();
+			if { !Mem:hasPendingError() } then {
+				t:completeVoid();
 			}
 		});
 		return t;
@@ -261,12 +233,12 @@ Class is ThreadScope{
 	## cancelled and joined when the scope exits.
 	Function of ServiceHandle is spawnService(ServiceWorker is worker, ThreadPriority is priority: ThreadPriority:NORMAL){
 		local ThreadControl is ctrl: ();
-		Thread:mutexLock(handle: mutex);
+		mutex:lock();
 		serviceControls:add(item: ctrl);
 		if { cancelled:get() } then {
 			ctrl:cancel();
 		}
-		Thread:mutexUnlock(handle: mutex);
+		mutex:unlock();
 		local Task of Int is t: ();
 		registerTask(t: t);
 		local Int is prioLevel: priority:value();
@@ -289,12 +261,12 @@ Class is ThreadScope{
 	}
 
 	local Function is cancelServices(){
-		Thread:mutexLock(handle: mutex);
-		local Int is n: serviceControls:length();
-		times n { (Int is i)
-			serviceControls:get(index: i):cancel();
-		}
-		Thread:mutexUnlock(handle: mutex);
+		mutex:withLock(body: local Function(){
+			local Int is n: serviceControls:length();
+			times n { (Int is i)
+				serviceControls:get(index: i):cancel();
+			}
+		});
 	}
 
 	## Requests cooperative cancellation of this scope and all its services.
@@ -312,29 +284,33 @@ Class is ThreadScope{
 	Function is joinAll(){
 		local Int is primaryErrAddr: 0;
 		local Int is i: 0;
-		while { true } {
-			Thread:mutexLock(handle: mutex);
-			local Int is count: tasks:length();
-			if { i >= count } then {
-				Thread:mutexUnlock(handle: mutex);
-				if { primaryErrAddr != 0 } then {
-					Mem:raisePendingErrorAddr(addr: primaryErrAddr);
-					Mem:releaseAddr(objAddr: primaryErrAddr);
+		local Boolean is done: false;
+		while { !done } {
+			local Task is t: ();
+			mutex:withLock(body: local Function(){
+				local Int is count: tasks:length();
+				if { i >= count } then {
+					done: true;
+				} else {
+					t: tasks:get(index: i);
 				}
-				return;
-			}
-			local Task is t: tasks:get(index: i);
-			Thread:mutexUnlock(handle: mutex);
-			t:joinOnly();
-			if { t:isFailed() && !t:isErrorConsumed() } then {
-				t:markErrorConsumed();
-				local Int is tErrAddr: t:getErrorAddr();
-				if { tErrAddr != 0 } then {
-					Mem:retainAddr(objAddr: tErrAddr);
-					primaryErrAddr: mergeUnhandledError(primaryAddr: primaryErrAddr, nextAddr: tErrAddr);
+			});
+			if { !done } then {
+				t:joinOnly();
+				if { t:isFailed() && !t:isErrorConsumed() } then {
+					t:markErrorConsumed();
+					local Int is tErrAddr: t:getErrorAddr();
+					if { tErrAddr != 0 } then {
+						Mem:retainAddr(objAddr: tErrAddr);
+						primaryErrAddr: mergeUnhandledError(primaryAddr: primaryErrAddr, nextAddr: tErrAddr);
+					}
 				}
+				i++;
 			}
-			i++;
+		}
+		if { primaryErrAddr != 0 } then {
+			Mem:raisePendingErrorAddr(addr: primaryErrAddr);
+			Mem:releaseAddr(objAddr: primaryErrAddr);
 		}
 	}
 
@@ -374,14 +350,11 @@ Class is ThreadScope{
 		}
 	}
 
+	## Releases the retained error handler closure on ARC teardown.
 	replace Function is destroy(){
 		if { errorHandlerAddr != 0 } then {
 			Mem:releaseAddr(objAddr: errorHandlerAddr);
 			errorHandlerAddr: 0;
-		}
-		if { mutex != 0 } then {
-			Thread:mutexDestroy(handle: mutex);
-			mutex: 0;
 		}
 	}
 }

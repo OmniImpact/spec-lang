@@ -70,7 +70,7 @@ Class is JsonMapper{
 
 	local Function of Map of Any is objectToMap(Any is source, JsonMapOptions is options, Boolean is isRoot){
 		local Map of Any is out: Map();
-		if { Mem:objToAddr(obj: source) < 4096 } then { return out; }
+		if { !Mem:isValidObj(obj: source) } then { return out; }
 
 		local Map of String is fieldOverrides: Map();
 		local [String] is ignList: [];
@@ -112,7 +112,7 @@ Class is JsonMapper{
 		local String is baseType: Introspection:fieldType(obj: source, name: fname);
 		if { baseType == 'String' || baseType == 'Str' } then {
 			local Any is sv: Introspection:getField(obj: source, name: fname);
-			if { Mem:objToAddr(obj: sv) < 4096 } then { return ''; }
+			if { !Mem:isValidObj(obj: sv) } then { return ''; }
 			return (sv as String):copy();
 		}
 		if { baseType == 'Boolean' } then {
@@ -140,7 +140,7 @@ Class is JsonMapper{
 
 	local Function of Array is arrayToJsonArray(Any is raw, String is fullType, JsonMapOptions is options){
 		local Array of Any is out: Array();
-		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		if { !Mem:isValidObj(obj: raw) } then { return out; }
 		local String is elemType: :extractSingleTypeParam(fullType: fullType, baseName: 'Array');
 		if { elemType == '' || elemType == 'Any' } then {
 			return raw as Array;
@@ -182,7 +182,7 @@ Class is JsonMapper{
 
 	local Function of Array is listToJsonArray(Any is raw, String is fullType, JsonMapOptions is options){
 		local Array of Any is out: Array();
-		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		if { !Mem:isValidObj(obj: raw) } then { return out; }
 		local String is elemType: :extractSingleTypeParam(fullType: fullType, baseName: 'List');
 		if { elemType == 'String' || elemType == 'Str' } then {
 			local [String] is list: raw as List;
@@ -225,7 +225,7 @@ Class is JsonMapper{
 
 	local Function of Map of Any is mapToJsonMap(Any is raw, String is fullType, JsonMapOptions is options){
 		local Map of Any is out: Map();
-		if { Mem:objToAddr(obj: raw) < 4096 } then { return out; }
+		if { !Mem:isValidObj(obj: raw) } then { return out; }
 		local String is valType: :extractMapValueType(fullType: fullType);
 		if { valType == '' || valType == 'Any' } then {
 			return raw as Map;
@@ -502,9 +502,9 @@ Class is JsonMapper{
 			return :errType(path: path, expected: "object ({{baseType}})", actual: rawVal);
 		}
 		local Any is nested: Introspection:getField(obj: target, name: fname);
-		if { Mem:objToAddr(obj: nested) < 4096 } then {
+		if { !Mem:isValidObj(obj: nested) } then {
 			nested: Introspection:instantiate(className: baseType);
-			if { Mem:objToAddr(obj: nested) < 4096 } then {
+			if { !Mem:isValidObj(obj: nested) } then {
 				return Result:Err(error: SpecError(
 					kind: JsonError:TYPE_MISMATCH,
 					description: "{{path}}: cannot instantiate model class '{{baseType}}'"
@@ -598,7 +598,7 @@ Class is JsonMapper{
 				return :errType(path: elPath, expected: "object ({{elemType}})", actual: el);
 			}
 			local Any is inst: Introspection:instantiate(className: elemType);
-			if { Mem:objToAddr(obj: inst) < 4096 } then {
+			if { !Mem:isValidObj(obj: inst) } then {
 				return Result:Err(error: SpecError(
 					kind: JsonError:TYPE_MISMATCH,
 					description: "{{elPath}}: cannot instantiate model class '{{elemType}}'"
@@ -694,7 +694,7 @@ Class is JsonMapper{
 					return :errType(path: elPath, expected: "object ({{elemType}})", actual: el);
 				}
 				local Any is inst: Introspection:instantiate(className: elemType);
-				if { Mem:objToAddr(obj: inst) < 4096 } then {
+				if { !Mem:isValidObj(obj: inst) } then {
 					return Result:Err(error: SpecError(
 						kind: JsonError:TYPE_MISMATCH,
 						description: "{{elPath}}: cannot instantiate model class '{{elemType}}'"
@@ -799,7 +799,7 @@ Class is JsonMapper{
 				return :errType(path: vPath, expected: "object ({{valType}})", actual: v);
 			}
 			local Any is inst: Introspection:instantiate(className: valType);
-			if { Mem:objToAddr(obj: inst) < 4096 } then {
+			if { !Mem:isValidObj(obj: inst) } then {
 				return Result:Err(error: SpecError(
 					kind: JsonError:TYPE_MISMATCH,
 					description: "{{vPath}}: cannot instantiate model class '{{valType}}'"

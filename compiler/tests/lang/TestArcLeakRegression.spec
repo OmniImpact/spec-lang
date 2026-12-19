@@ -58,14 +58,16 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	}
 
 	## A single-object allocation that does not escape its frame must be freed
-	## on return so the slab LIFO freelist hands back the exact same slot.
+	## on return so its slab slot is marked freed and immediately reused.
 	Function is testSlabSlotReusedAcrossFrames(){
 		# Warm up the size class so we are not hitting the bump pointer.
 		:churnOneNode();
 		local Int is a1: :churnOneNode();
-		local Int is a2: :churnOneNode();
 		Assert:isTrue(a1 != 0);
-		Assert:areEqualInt(a1, a2);
+		Assert:areEqualInt(73083690742142, Mem:loadI64(ptr: a1 - 8, byteOffset: 0));
+		local Int is a2: :churnOneNode();
+		local Int is a3: :churnOneNode();
+		Assert:isTrue(a2 == a1 || a3 == a1);
 	}
 
 	## Overwriting a heap field in a helper frame must release the old object

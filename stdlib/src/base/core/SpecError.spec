@@ -16,8 +16,16 @@ Class is SpecError of T{
 		['base', 'sys', as Loops()]
 	];
 
-	Any is frameRecorder: '';
-	Any is panicRunner: '';
+	## Runtime callback slot (offset 16) invoked during unwinding to append stack frames.
+	Function is frameRecorder: local Function(Any is errObj, String is cName, String is mName, String is fName, Int is ln){
+		local SpecError is se: errObj as SpecError;
+		se:addFrameAt(className: cName, methodName: mName, file: fName, line: ln, col: 1);
+	};
+	## Runtime callback slot (offset 24) invoked on unhandled error termination.
+	Function is panicRunner: local Function(Any is errObj){
+		local SpecError is se: errObj as SpecError;
+		Mem:panic(msg: se:toString());
+	};
 	String is description: '';
 	String is kindName: '';
 	Array of StackFrame is stackTrace: Array();
@@ -50,16 +58,6 @@ Class is SpecError of T{
 		String is callerFile: Reflection:file(),
 		Int is callerLine: Reflection:line()
 	){
-		frameRecorder: local Function(Any is errObj, String is cName, String is mName, String is fName, Int is ln){
-			local SpecError is se: errObj as SpecError;
-			se:addFrameAt(className: cName, methodName: mName, file: fName, line: ln, col: 1);
-		};
-		Mem:retainAddr(objAddr: Mem:objToAddr(obj: frameRecorder));
-		panicRunner: local Function(Any is errObj){
-			local SpecError is se: errObj as SpecError;
-			Mem:panic(msg: se:toString());
-		};
-		Mem:retainAddr(objAddr: Mem:objToAddr(obj: panicRunner));
 		:kind: kind;
 		:description: description;
 		if { kindName != '' } then {
@@ -72,7 +70,7 @@ Class is SpecError of T{
 		addFrameAt(className: callerClass, methodName: callerMethod, file: callerFile, line: callerLine, col: 1);
 	}
 
-	## Executes add secondary with [error].
+	## Attaches [error] as a secondary error (e.g. a concurrent failure in [ThreadScope]).
 	Function is addSecondary(SpecError is error){
 		local Int is eAddr: Mem:objToAddr(obj: error);
 		if { eAddr != 0 && eAddr != Mem:objToAddr(obj: :) } then {
@@ -80,46 +78,46 @@ Class is SpecError of T{
 		}
 	}
 
-	## Returns secondary errors.
+	## Returns secondary errors attached to this error.
 	Function of Array of SpecError is getSecondaryErrors(){
 		return secondaryErrors;
 	}
 
-	## Returns description.
+	## Returns the human-readable error description.
 	Function of String is getDescription(){
 		return description;
 	}
 
-	## Returns kind name.
+	## Returns the stringified error kind name.
 	Function of String is getKindName(){
 		return kindName;
 	}
 
-	## Returns kind.
+	## Returns the typed error kind value.
 	Function of T is getKind(){
 		return kind;
 	}
 
-	## Returns stack trace.
+	## Returns the captured Spec stack frames for this error.
 	Function of Array of StackFrame is getStackTrace(){
 		return stackTrace;
 	}
 
-	## Executes add frame with [frame].
+	## Appends [frame] to this error's stack trace.
 	Function is addFrame(StackFrame is frame){
 		stackTrace:add(item: frame);
 	}
 
-	## Executes add frame at with [className], [methodName], [file], [line], ....
+	## Appends a stack frame for [className]:[methodName] at [file]:[line]:[col].
 	Function is addFrameAt(String is className, String is methodName, String is file: '', Int is line: 0, Int is col: 1){
 		stackTrace:add(item: StackFrame(location: SourceLocation(file: file, line: line, col: col), className: className, methodName: methodName));
 	}
 
-	## Returns a string representation of this [SpecError].
+	## Returns a formatted string with kind, description, stack trace, and secondary errors.
 	replace Function of String is toString(){
 		local String is head: "[{{kindName}}]";
 		if { description != '' } then {
-			head: head . ' ' . description;
+			head: "{{head}} {{description}}";
 		}
 		local String is out: head;
 		local Int is i: 0;

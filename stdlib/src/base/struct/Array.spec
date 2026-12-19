@@ -19,25 +19,11 @@ Class of Mergeable is Array of T{
 		['base', 'sys', as Conditional()]
 	];
 
-	## Inline atomic spinlock state (must remain first field, byte offset 16).
-	local Int is lockState: 0;
 	local Int is items: 0;
 	local Int is len: 0;
 	local Int is cap: 0;
 	local Int is elemKind: 0;
 	local Boolean is frozen: false;
-
-	local Function is lockSelf(){
-		if { !Mem:isMultithreaded() } then { return; }
-		local Int is slotAddr: Mem:objToAddr(obj: :) + 16;
-		while { !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } {
-		}
-	}
-
-	local Function is unlockSelf(){
-		if { !Mem:isMultithreaded() } then { return; }
-		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + 16, val: 0);
-	}
 
 	## Initializes a new [Array] instance with [elemKind].
 	replace Function is init(Int is elemKind: 0){
@@ -71,6 +57,7 @@ Class of Mergeable is Array of T{
 		local Int is raw: Mem:alloc(bytes: 8 + newCap * 8);
 		Mem:storeI64(ptr: raw, byteOffset: 0, val: newCap);
 		local Int is grown: raw + 8;
+		Mem:set(dst: grown, byteVal: 0, bytes: newCap * 8);
 		local Int is oldItems: items;
 		if { oldItems != 0 && len > 0 } then {
 			Mem:copy(dst: grown, src: oldItems, bytes: len * 8);
@@ -84,7 +71,6 @@ Class of Mergeable is Array of T{
 
 	## Executes visit arc with [cb].
 	Function is visitArc(Int is cb){
-		lockSelf();
 		local Int is buf: items;
 		if { buf != 0 && elemKind == 1 } then {
 			local Int is bufCap: Mem:loadI64(ptr: buf, byteOffset: -8);
@@ -97,7 +83,6 @@ Class of Mergeable is Array of T{
 				i: i + 1;
 			}
 		}
-		unlockSelf();
 	}
 
 	local Function is notifyError(Function is error, String is msg){
@@ -122,7 +107,6 @@ Class of Mergeable is Array of T{
 		local Int is oAddr: Mem:objToAddr(obj: other);
 		if { oAddr == 0 } then { return; }
 		if { aAddr == oAddr } then {
-			lockSelf();
 			local Int is n: len;
 			if { n + n > cap } then {
 				local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
@@ -137,15 +121,7 @@ Class of Mergeable is Array of T{
 				i: i + 1;
 			}
 			len: n + n;
-			unlockSelf();
 			return;
-		}
-		if { aAddr < oAddr } then {
-			lockSelf();
-			other:lockSelf();
-		} else {
-			other:lockSelf();
-			lockSelf();
 		}
 		local Int is oLen: other:len;
 		local Int is oItems: other:items;
@@ -162,8 +138,6 @@ Class of Mergeable is Array of T{
 			j: j + 1;
 		}
 		len: len + oLen;
-		unlockSelf();
-		other:unlockSelf();
 	}
 
 	## Appends all elements of [other] (a List) into this array.
@@ -179,7 +153,6 @@ Class of Mergeable is Array of T{
 		local Int is oData: other:rawDataAddr();
 		if { oData == 0 } then { return; }
 		local Boolean is oByteMode: other:isByteMode();
-		lockSelf();
 		if { len + oLen > cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 			while { ncap < len + oLen } { ncap: ncap * 2; }
@@ -197,7 +170,6 @@ Class of Mergeable is Array of T{
 			j: j + 1;
 		}
 		len: len + oLen;
-		unlockSelf();
 	}
 
 	## Merges all elements of [other] into this array (appending in order).
@@ -209,9 +181,7 @@ Class of Mergeable is Array of T{
 
 	## Marks this array as frozen (immutable).
 	Function is freeze(){
-		lockSelf();
 		frozen: true;
-		unlockSelf();
 	}
 
 	## Returns the number of elements contained in the array.
@@ -219,9 +189,7 @@ Class of Mergeable is Array of T{
 	## @return: Element count.
 	Function of Int is length(){
 		if { frozen } then { return len; }
-		lockSelf();
 		local Int is n: len;
-		unlockSelf();
 		return n;
 	}
 
@@ -245,11 +213,8 @@ Class of Mergeable is Array of T{
 	## @param index: Zero-based position.
 	## @return: The element at [index].
 	Function of T is get(Int is index){
-		local Boolean is isFrozen: frozen;
-		if { !isFrozen } then { lockSelf(); }
 		if { index < 0 || index >= len } then {
 			local Int is curLen: len;
-			if { !isFrozen } then { unlockSelf(); }
 			panicIndexOutOfBounds(index: index, curLen: curLen);
 			return Mem:scalarToAny(val: 0);
 		}
@@ -258,7 +223,6 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		if { !isFrozen } then { unlockSelf(); }
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -269,10 +233,7 @@ Class of Mergeable is Array of T{
 	## @return: The element, or [default].
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default){
-		local Boolean is isFrozen: frozen;
-		if { !isFrozen } then { lockSelf(); }
 		if { index < 0 || index >= len } then {
-			if { !isFrozen } then { unlockSelf(); }
 			return default;
 		}
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
@@ -280,7 +241,6 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		if { !isFrozen } then { unlockSelf(); }
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -292,11 +252,8 @@ Class of Mergeable is Array of T{
 	## @return: The element, or [default].
 	## @fallback: Returns [default] when index < 0 or index >= length().
 	Function of T is get(Int is index, T is default, Function is error){
-		local Boolean is isFrozen: frozen;
-		if { !isFrozen } then { lockSelf(); }
 		if { index < 0 || index >= len } then {
 			local Int is curLen: len;
-			if { !isFrozen } then { unlockSelf(); }
 			notifyError(error: error, msg: "Array index out of bounds: index {{index}} for length {{curLen}}");
 			return default;
 		}
@@ -305,7 +262,6 @@ Class of Mergeable is Array of T{
 			Mem:retainAddr(objAddr: valAddr);
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		if { !isFrozen } then { unlockSelf(); }
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -317,7 +273,6 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		}
-		lockSelf();
 		if { len >= cap } then {
 			local Int is ncap: if({ cap == 0 }, { 8 }, { cap * 2 });
 			:growItems(newCap: ncap);
@@ -328,7 +283,6 @@ Class of Mergeable is Array of T{
 		}
 		Mem:storeI64(ptr: items, byteOffset: len * 8, val: itemAddr);
 		len: len + 1;
-		unlockSelf();
 	}
 
 	## Replaces the element at the specified zero-based [index] with [item].
@@ -340,10 +294,8 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		}
-		lockSelf();
 		if { index < 0 || index >= len } then {
 			local Int is curLen: len;
-			unlockSelf();
 			Mem:panic(msg: "Array assignment index out of bounds: index {{index}} for length {{curLen}}");
 			return;
 		}
@@ -354,7 +306,6 @@ Class of Mergeable is Array of T{
 			oldAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
 		}
 		Mem:storeI64(ptr: items, byteOffset: index * 8, val: itemAddr);
-		unlockSelf();
 		if { elemKind == 1 && oldAddr != 0 } then {
 			Mem:releaseAddr(objAddr: oldAddr);
 		}
@@ -366,9 +317,7 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		}
-		lockSelf();
 		if { len == 0 } then {
-			unlockSelf();
 			Mem:panic(msg: 'Array pop on empty array');
 			return Mem:scalarToAny(val: 0);
 		}
@@ -378,7 +327,6 @@ Class of Mergeable is Array of T{
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -392,9 +340,7 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		}
-		lockSelf();
 		if { len == 0 } then {
-			unlockSelf();
 			return default;
 		}
 		len: len - 1;
@@ -403,7 +349,6 @@ Class of Mergeable is Array of T{
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -418,9 +363,7 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		}
-		lockSelf();
 		if { len == 0 } then {
-			unlockSelf();
 			notifyError(error: error, msg: 'Array pop on empty array');
 			return default;
 		}
@@ -430,7 +373,6 @@ Class of Mergeable is Array of T{
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -440,10 +382,8 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return Mem:scalarToAny(val: 0);
 		}
-		lockSelf();
 		if { index < 0 || index >= len } then {
 			local Int is curLen: len;
-			unlockSelf();
 			Mem:panic(msg: "Array index out of bounds: index {{index}} for length {{curLen}}");
 			return Mem:scalarToAny(val: 0);
 		}
@@ -457,7 +397,6 @@ Class of Mergeable is Array of T{
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -472,9 +411,7 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return default;
 		}
-		lockSelf();
 		if { index < 0 || index >= len } then {
-			unlockSelf();
 			return default;
 		}
 		local Int is valAddr: Mem:loadI64(ptr: items, byteOffset: index * 8);
@@ -487,7 +424,6 @@ Class of Mergeable is Array of T{
 		if { elemKind == 1 && valAddr != 0 } then {
 			Mem:claimPoolAddr(objAddr: valAddr);
 		}
-		unlockSelf();
 		return Mem:scalarToAny(val: valAddr);
 	}
 
@@ -521,14 +457,12 @@ Class of Mergeable is Array of T{
 			Mem:panic(msg: 'Mutation attempted on frozen Array');
 			return;
 		}
-		lockSelf();
 		local Int is oldLen: len;
 		local Int is oldItems: items;
 		local Int is kind: elemKind;
 		items: 0;
 		len: 0;
 		cap: 0;
-		unlockSelf();
 		if { oldItems != 0 } then {
 			if { kind == 1 } then {
 				local Int is i: 0;

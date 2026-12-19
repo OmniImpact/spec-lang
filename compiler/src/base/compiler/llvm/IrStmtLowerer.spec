@@ -276,6 +276,10 @@ Class is IrStmtLowerer{
 			val: b:emitAtomicCellNew(scalarVal: val, fromTy: initTy, scalarSem: atScalar);
 			initTy: IrType:Ptr;
 		}
+		if { varType:isLocked() && !initExpr:getSemType():isLocked() } then {
+			val: b:emitLockedNew(val: val, fromTy: initTy);
+			initTy: IrType:Ptr;
+		}
 		if { varType:isUnion() } then {
 			local SemType is varUnionSem: SemTypes:fromAstType(t: varType);
 			b:localSemTypes:set(key: varName, value: varUnionSem);
@@ -401,6 +405,14 @@ Class is IrStmtLowerer{
 		local String is fKey: "{{sname}}:{{fieldName}}";
 		if { b:fieldSemTypes:has(key: fKey) } then {
 			local SemType is fU: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
+			if { fU:isAtomic() && !assignValue:getSemType():isAtomic() } then {
+				cval: b:emitAtomicCellNew(scalarVal: cval, fromTy: cvalTy, scalarSem: fU:atomicScalar());
+				cvalTy: IrType:Ptr;
+			}
+			if { fU:isLocked() && !assignValue:getSemType():isLocked() } then {
+				cval: b:emitLockedNew(val: cval, fromTy: cvalTy);
+				cvalTy: IrType:Ptr;
+			}
 			if { fU:isUnion() } then {
 				cval: b:emitPackUnionIfNeeded(val: cval, valTy: cvalTy, srcSem: assignValue:getSemType(), targetSem: fU);
 				cvalTy: IrType:Ptr;
@@ -580,6 +592,14 @@ Class is IrStmtLowerer{
 			local String is val: b:lowerExpr(expr: returnExpr);
 			if { b:blkTerminated } then { return; }
 			local IrType is valTy: b:irTypeForSem(st: returnExpr:getSemType());
+			if { b:curFnRetSem:isAtomic() && !returnExpr:getSemType():isAtomic() } then {
+				val: b:emitAtomicCellNew(scalarVal: val, fromTy: valTy, scalarSem: b:curFnRetSem:atomicScalar());
+				valTy: IrType:Ptr;
+			}
+			if { b:curFnRetSem:isLocked() && !returnExpr:getSemType():isLocked() } then {
+				val: b:emitLockedNew(val: val, fromTy: valTy);
+				valTy: IrType:Ptr;
+			}
 			if { b:curFnRetSem:isUnion() } then {
 				val: b:emitPackUnionIfNeeded(val: val, valTy: valTy, srcSem: returnExpr:getSemType(), targetSem: b:curFnRetSem);
 				valTy: IrType:Ptr;

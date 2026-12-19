@@ -206,9 +206,9 @@ Stateless frame builder and terminal diff/rewind emitter ([CleoRenderer.spec](Cl
 
 ## `CleoSurfaceState`
 
-Per-surface synchronized state ([CleoSurfaceState.spec](CleoSurfaceState.spec)). Owns a dedicated OS mutex (`Thread:mutexCreate()` / `mutexDestroy()`) and exposes:
+Per-surface synchronized state ([CleoSurfaceState.spec](CleoSurfaceState.spec)). Owns a [`base:sys:thread:Mutex`](../../sys/thread/Mutex.spec) and exposes:
 
-- **`sync(Function is action)`**: Acquires the surface mutex, pushes `Thread:mutexUnlock` via `Defer:push`, and executes `action()`.
+- **`sync(Function is action)`**: Acquires the surface mutex via `Mutex:withLock(body: action)`, guaranteeing unlock on exit or unwind.
 - **`allocSlotId() -> Int`**: Allocates a monotonic slot ID (caller holds lock).
 - **`markDirty()`**: Flags the surface for re-render on the next flush.
 

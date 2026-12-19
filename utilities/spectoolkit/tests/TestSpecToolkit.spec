@@ -710,7 +710,7 @@ Class is CodeSample{
 		Assert:areEqualInt(0, bvm:tabs:get(index: 0):lintReport:warnings);
 
 		local Array of SpecUnitSuiteWork is suites1: Array([
-			SpecUnitSuiteWork(filePath: '/tmp/TestA.spec', testDir: '/tmp', displayName: 'TestA.spec')
+			SpecUnitSuiteWork(path: '/tmp/TestA.spec')
 		]);
 		bvm:prepareUnitDiscovery(dirPath: '/tmp');
 		bvm:applyUnitDiscovery(dirPath: '/tmp', suites: suites1);
@@ -720,8 +720,8 @@ Class is CodeSample{
 
 		bvm:unitHasRun: true;
 		local Array of SpecUnitSuiteWork is suites2: Array([
-			SpecUnitSuiteWork(filePath: '/tmp/TestA.spec', testDir: '/tmp', displayName: 'TestA.spec'),
-			SpecUnitSuiteWork(filePath: '/tmp/TestB.spec', testDir: '/tmp', displayName: 'TestB.spec')
+			SpecUnitSuiteWork(path: '/tmp/TestA.spec'),
+			SpecUnitSuiteWork(path: '/tmp/TestB.spec')
 		]);
 		bvm:refreshUnitDiscovery(dirPath: '/tmp');
 		bvm:applyUnitDiscovery(dirPath: '/tmp', suites: suites2);

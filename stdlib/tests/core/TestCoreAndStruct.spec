@@ -6,7 +6,8 @@ Class of SpecUnitTest is TestCoreAndStruct{
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['base', 'core', [Result, SpecError]],
-		['base', 'struct', [Array, HashSet, Map]]
+		['base', 'struct', [Array, HashSet, Map]],
+		['base', 'sys', [Conditional, as Mem()]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'core'];
@@ -66,5 +67,67 @@ Class of SpecUnitTest is TestCoreAndStruct{
 			sum: sum + n;
 		}
 		Assert:areEqualInt(60, sum);
+	}
+
+	Function is testConditionalRuntimeSingleEval(){
+		local Int is evalCount: 0;
+		local Int is flag: 0;
+		local Int is thenCount: 0;
+		local Int is elseCount: 0;
+		local Int is finallyCount: 0;
+
+		local Function of Boolean is checkFn: local Function of Boolean(){
+			evalCount++;
+			return flag == 0;
+		};
+		local Function is thenFn: local Function(){
+			thenCount++;
+			flag: 1;
+		};
+		local Function is elseFn: local Function(){
+			elseCount++;
+		};
+		local Function is finallyFn: local Function(){
+			finallyCount++;
+		};
+
+		local Conditional is cond: ();
+		cond:if(check: checkFn, then: thenFn, else: elseFn);
+		Assert:areEqualInt(1, evalCount);
+		Assert:areEqualInt(1, thenCount);
+		Assert:areEqualInt(0, elseCount);
+
+		flag: 0;
+		cond:if(check: checkFn, then: thenFn, else: elseFn, finally: finallyFn);
+		Assert:areEqualInt(2, evalCount);
+		Assert:areEqualInt(2, thenCount);
+		Assert:areEqualInt(0, elseCount);
+		Assert:areEqualInt(1, finallyCount);
+	}
+
+	Function is testUnicodeCaseAndMemHelpers(){
+		local String is mixed: 'ẞ Ÿ İ Ω Δ';
+		Assert:areEqualString('ß ÿ i ω δ', mixed:toLower());
+		local String is lower: 'ÿ ς δ';
+		Assert:areEqualString('Ÿ Σ Δ', lower:toUpper());
+
+		Assert:isTrue(Mem:isValidObj(obj: mixed));
+		Assert:isFalse(Mem:isValidAddr(addr: 0));
+		Assert:isFalse(Mem:isValidAddr(addr: 4095));
+		Assert:isTrue(Mem:isValidAddr(addr: 4096));
+
+		local Conditional is cond: ();
+		Assert:isTrue(cond:noneOf(checks: Array([false, false, false])));
+		Assert:isFalse(cond:noneOf(checks: Array([false, true, false])));
+
+		local Map[Any, Any] is arms: Map();
+		local Int is hit: 0;
+		arms:set(key: 'a', value: local Function(){ hit: 1; });
+		arms:set(key: 'b', value: local Function(){ hit: 2; });
+		arms:set(key: 'else', value: local Function(){ hit: 9; });
+		cond:match(on: 'b', when: arms);
+		Assert:areEqualInt(2, hit);
+		cond:match(on: 'z', when: arms);
+		Assert:areEqualInt(9, hit);
 	}
 }

@@ -632,7 +632,7 @@ Class is ExprTypeInferrer{
 			return targetSem;
 		}
 		local Boolean is isCompoundCast: targetSem:isList() || targetSem:isMap() || targetSem:isArray()
-			|| targetSem:isFunction() || targetSem:isReadOnly() || targetSem:isQueue() || targetSem:isAtomic();
+			|| targetSem:isFunction() || targetSem:isReadOnly() || targetSem:isQueue() || targetSem:isAtomic() || targetSem:isLocked();
 		if { isCompoundCast } then {
 			local String is targetRoot: targetSem:baseName();
 			local String is srcRoot: innerSem:baseName();
@@ -1243,10 +1243,12 @@ Class is ExprTypeInferrer{
 				resSem: inferUnaryExpr(op: op, operand: operand);
 			},
 			Expression:ArrayLit: local Function([Expression] is items){
-				resSem: inferArrayLitExpr(items: items, expSem: expected);
+				local SemType is arrExp: if({ expected:isLocked() }, { expected:lockedInner() }, { expected });
+				resSem: inferArrayLitExpr(items: items, expSem: arrExp);
 			},
 			Expression:MapLit: local Function([Expression] is keys, [Expression] is values){
-				resSem: inferMapLitExpr(keys: keys, values: values, expSem: expected);
+				local SemType is mapExp: if({ expected:isLocked() }, { expected:lockedInner() }, { expected });
+				resSem: inferMapLitExpr(keys: keys, values: values, expSem: mapExp);
 			},
 			Expression:FieldAccess: local Function(Expression is target, String is fName){
 				resSem: inferFieldAccessExpr(expr: expr, target: target, fName: fName, expected: expected);
@@ -1287,7 +1289,23 @@ Class is ExprTypeInferrer{
 			Expression:Call: local Function(CallData is call){
 				if { call:isImplicitCtor } then {
 					wasImplicitCtor: true;
-					if { expected:isQueue() } then {
+					if { expected:isLocked() } then {
+						local SemType is lkInner: expected:lockedInner();
+						if { call:args:length() == 1 } then {
+							local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: lkInner);
+							if { !tc:isAssignableSem(targetSem: lkInner, sourceSem: argSem) } then {
+								tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer expects '{{lkInner:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
+							}
+						} else {
+							tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer requires 1 value argument.");
+						}
+						call:target: Expression:Ident(name: 'Locked');
+						call:name: 'init';
+						call:isBareCall: false;
+						resSem: expected;
+						expr:setSemType(st: resSem);
+						stampedDirect: true;
+					} else if { expected:isQueue() } then {
 						local SemType is qElemSem: expected:queueElem();
 						times call:args:length() { (Int is qai)
 							local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: qai):value, expected: qElemSem);
@@ -1322,7 +1340,8 @@ Class is ExprTypeInferrer{
 						}
 					}
 				} else {
-					resSem: tc:inferCall(expr: expr, call: call, expected: expected:unwrapReadOnly());
+					local SemType is callExp: if({ expected:isLocked() }, { expected:lockedInner() }, { expected:unwrapReadOnly() });
+					resSem: tc:inferCall(expr: expr, call: call, expected: callExp);
 					expr:setSemType(st: resSem);
 					tc:checkCallArguments(callExpr: expr);
 					stampedDirect: true;

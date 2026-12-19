@@ -21,21 +21,42 @@ Object of Loadable is Class{
 		['base', 'sys', as Loops()]
 	];
 
+	local Function of Boolean is isScalarFieldType(String is t){
+		return t == 'Int' || t == 'Int8' || t == 'Int16' || t == 'Int32' || t == 'Int128'
+			|| t == 'UInt8' || t == 'UInt16' || t == 'UInt32' || t == 'UInt64' || t == 'UInt128'
+			|| t == 'ISize' || t == 'USize' || t == 'Float' || t == 'Float32'
+			|| t == 'Boolean' || t == 'Byte' || t == 'Rune' || t == 'RawPtr';
+	}
+
 	## Default initializer: assigns every named argument whose name and type
-	## match an instance field on this object; unmatched entries are ignored.
+	## match an instance field on this object; raises [SpecError] on unknown
+	## field names or incompatible runtime value types.
 	## Subclasses override with `replace Function is init(){}` to block it.
 	replace Function is init(Map of Any is *args){
 		args:keys():each(action: local Function(String is name){
 			local Any is val: args:getChecked(key: name);
-			if { Introspection:hasField(obj: :, name: name) } then {
-				local String is expected: Introspection:fieldType(obj: :, name: name);
-				if { expected == 'Function' } then {
+			if { !Introspection:hasField(obj: :, name: name) } then {
+				raiseError(error: SpecError(
+					kind: 'InvalidInitArg',
+					description: "Unknown field '{{name}}' in constructor call for '{{Introspection:typeIdentity(obj: :)}}'."
+				));
+				return;
+			}
+			local String is expected: Introspection:fieldType(obj: :, name: name);
+			if { expected == 'Function' || expected == 'Any' } then {
+				Introspection:setField(obj: :, name: name, value: val);
+			} else {
+				local String is actual: val:typeName();
+				local Boolean is ok: actual == expected
+					|| (actual == '' && :isScalarFieldType(t: expected))
+					|| (actual != '' && Introspection:extendsClass(className: actual, baseName: expected));
+				if { ok } then {
 					Introspection:setField(obj: :, name: name, value: val);
 				} else {
-					local String is actual: val:typeName();
-					if { actual == expected || actual == '' } then {
-						Introspection:setField(obj: :, name: name, value: val);
-					}
+					raiseError(error: SpecError(
+						kind: 'InvalidInitArg',
+						description: "Cannot assign value of type '{{actual}}' to field '{{name}}' of type '{{expected}}' on '{{Introspection:typeIdentity(obj: :)}}'."
+					));
 				}
 			}
 		});

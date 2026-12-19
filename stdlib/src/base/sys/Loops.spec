@@ -112,7 +112,7 @@ Class is Loops{
 	##
 	## @param count: Number of iterations.
 	## @param worker: Closure receiving the current `Int` index.
-	as Function is times(Int is count, Function is worker){
+	as Function is times(Int is count, Function(Int) is worker){
 		local Int is idx: 0;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < count; },
@@ -128,7 +128,7 @@ Class is Loops{
 	## @param start: Inclusive start integer.
 	## @param end: Exclusive end bound.
 	## @param worker: Closure receiving the current `Int` index.
-	as Function is range(Int is start, Int is end, Function is worker){
+	as Function is range(Int is start, Int is end, Function(Int) is worker){
 		local Int is idx: start;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx < end; },
@@ -144,7 +144,7 @@ Class is Loops{
 	## @param start: Inclusive start integer.
 	## @param end: Inclusive end integer.
 	## @param worker: Closure receiving the current `Int` index.
-	as Function is downto(Int is start, Int is end, Function is worker){
+	as Function is downto(Int is start, Int is end, Function(Int) is worker){
 		local Int is idx: start;
 		base:sysinternal:Loops:while(
 			evaluate: { return idx >= end; },
@@ -164,7 +164,7 @@ Class is Loops{
 	## @param end: Exclusive end bound.
 	## @param step: Non-zero step delta.
 	## @param worker: Closure receiving the current `Int` index.
-	as Function is rangeStep(Int is start, Int is end, Int is step, Function is worker){
+	as Function is rangeStep(Int is start, Int is end, Int is step, Function(Int) is worker){
 		local Int is idx: start;
 		if(check: { return step != 0; }, then: {
 			base:sysinternal:Loops:while(

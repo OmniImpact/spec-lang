@@ -1,6 +1,6 @@
 # `base:sys:thread`
 
-Structured, compiler-checked concurrency for Spec built on three language-level thread-safe type primitives and isolated anonymous classes.
+Structured, compiler-checked concurrency for Spec built on four language-level thread-safe type primitives and isolated anonymous classes.
 
 ## Language-Level Concurrency Primitives
 
@@ -11,7 +11,8 @@ Spec enforces thread safety in the type system without manual wrapper boilerplat
 | `<<T>>` | **Deeply read-only reference** | Field reads and pure methods only (recursively propagates `<<...>>` on nested fields/elements); mutation or impure calls fail to compile. |
 | `>>T<<` | **Thread-safe FIFO message queue** | `push(item:)`, `pop(default:)` (non-blocking), `take(default:)` (blocking), `tryPop(action:)` / `tryTake(action:)` (no dummy default), `drain(action:)`, `close()`, `isClosed()`, `isEmpty()`, `length()`. Shorthand init: `local >>String<< is q: ();` or `local >>String<< is q: ('a', 'b');`. Bound method refs: `q:push`, `q:close`. |
 | `\|Scalar\|` | **Lock-free atomic scalar cell** | `get()`, `set(value:)`, `add(delta:)`, `sub(delta:)`, `cas(expected:, desired:)`. Allowed for scalars (`Int`, `Float`, `Boolean`, `Byte`, fixed-width ints). |
-| `Class of Parent { (Type is field: expr, ...) ... }` | **Isolated anonymous class** | Self-contained anonymous class instance. Cannot implicitly capture outer variables; explicit header inputs must be thread-safe (`<<T>>`, `>>T<<`, `\|Scalar\|`, scalars, or `base:sys:thread` handles). Hidden from runtime reflection. |
+| `\|\|T\|\|` | **Mutex-guarded shared mutable object** | `with(action: local Function(T is v){ ... })` (guaranteed `Defer` unlock) and `set(value:)`. Allowed for non-scalar objects (`Array`, `[T]`, `Map`, domain classes); backed by `base:sys:Locked`. |
+| `Class of Parent { (Type is field: expr, ...) ... }` | **Isolated anonymous class** | Self-contained anonymous class instance. Cannot implicitly capture outer variables; explicit header inputs must be thread-safe (`<<T>>`, `>>T<<`, `\|Scalar\|`, `\|\|T\|\|`, scalars, or `base:sys:thread` handles). Hidden from runtime reflection. |
 
 ---
 
@@ -25,6 +26,7 @@ Spec enforces thread safety in the type system without manual wrapper boilerplat
 - **`ItemVisitor of T` / `ItemMapper[T, R]` / `QueueHandler of T`** — Worker interfaces for parallel visitors, mappers, and queue consumers.
 - **`ThreadPriority`** — Scheduling priority enum (`LOW`, `NORMAL`, `HIGH`).
 - **`ThreadError`** — Error kind enum (`POOL_SHUTDOWN`, `TASK_CANCELLED`, `TASK_FAILED`).
+- **`Mutex`** — ARC-managed OS mutual exclusion lock (`lock()`, `unlock()`, `withLock(body:)`, `rawHandle()` for condition variables).
 - **`RowSlice`** — Disjoint horizontal row-band descriptor (`RowSlice:split`) for lock-free parallel 2D buffer rasterization.
 
 ---

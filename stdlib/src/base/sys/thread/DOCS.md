@@ -1,8 +1,8 @@
 # Package `base:sys:thread`
 
-Structured concurrency, worker pools, background services, and data-parallel helpers built on Spec's language-level `<<T>>`, `>>T<<`, `|Scalar|`, and isolated anonymous classes.
+Structured concurrency, worker pools, background services, mutexes, and data-parallel helpers built on Spec's language-level `<<T>>`, `>>T<<`, `|Scalar|`, `||T||`, and isolated anonymous classes.
 
-> Direct OS thread creation (`base:sys:Thread:threadSpawn` / `threadJoin`) is restricted by the compiler to `base:sys:thread`. User and library code always runs concurrent work inside `ThreadScope:open`, ensuring deterministic joins, cancellation, and error propagation.
+> Direct OS thread creation (`base:sys:Thread:threadSpawn` / `threadJoin`) is restricted by the compiler to `base:sys:thread`, and raw OS mutex handle management (`base:sys:Thread:mutexCreate` / `mutexDestroy` / `mutexLock` / `mutexUnlock`) is restricted to `base:sys`. User and library code runs concurrent work inside `ThreadScope:open` and uses `||T||` or `Mutex` for mutual exclusion.
 
 ## Types Overview
 
@@ -20,6 +20,7 @@ Structured concurrency, worker pools, background services, and data-parallel hel
 | [`QueueHandler of T`](QueueHandler.spec) | `Interface` | Queue item consumer interface (`onItem(T is item)`). |
 | [`ThreadPriority`](ThreadPriority.spec) | `Enum of Int` | Scheduling priority (`LOW: -1`, `NORMAL: 0`, `HIGH: 1`). |
 | [`ThreadError`](ThreadError.spec) | `Enum` | Standard error kinds (`POOL_SHUTDOWN`, `TASK_CANCELLED`, `TASK_FAILED`). |
+| [`Mutex`](Mutex.spec) | `Class` | ARC-managed OS mutual exclusion lock (`lock`, `unlock`, `withLock(body:)`, `rawHandle`). |
 | [`RowSlice`](RowSlice.spec) | `Class` | Disjoint horizontal pixel-band descriptor (`RowSlice:split`) for lock-free parallel rasterizers. |
 | [`ThreadScopeRegistry`](ThreadScopeRegistry.spec) | `Class` | Internal thread-local active-scope stack backing `ThreadScope:inScope()` and `ThreadScope:dispatch()`. |
 
@@ -67,6 +68,14 @@ Structured concurrency boundary. Cannot be constructed directly, stored in a cla
 - **`ServiceHandle:isRunning() -> Boolean` / `isCancelled() -> Boolean`** — Queries service lifecycle state.
 - **`ThreadControl:isCancelled() -> Boolean`** — Lock-free atomic check polled by `ServiceWorker:run`.
 - **`ThreadControl:sleep(Int is ms)`** — Interruptible sleep that wakes early if cancellation is requested.
+
+### `Mutex`
+
+ARC-managed non-reentrant OS mutex; automatically destroys its native handle on teardown.
+
+- **`lock()` / `unlock()`** — Acquires and releases the OS mutex.
+- **`withLock(Function is body)`** — Acquires the mutex, registers unlock via `Defer:push`, and runs `body()` (guaranteed release on normal return or error unwind).
+- **`rawHandle() -> Int`** — Returns the native handle for `Thread:condWait` integration.
 
 ### `RowSlice`
 

@@ -68,8 +68,8 @@ Class is Arex{
 		return Result:Ok(value: prog);
 	}
 
-	## Registers an error callback `(Str is errorMessage)` invoked when pattern compilation fails.
-	Function is setOnError(Function is handler){
+	## Registers an error callback `(SpecError of RegexError is err)` invoked when pattern compilation fails.
+	Function is setOnError(Function(SpecError of RegexError) is handler){
 		errorHandler: handler;
 		hasErrorHandler: true;
 	}

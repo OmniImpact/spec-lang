@@ -510,6 +510,10 @@ Class is IrExprLowerer{
 						v: b:emitAtomicCellNew(scalarVal: v, fromTy: vTy, scalarSem: atSc);
 						vTy: IrType:Ptr;
 					}
+					if { fAstType:isLocked() && !valExpr:getSemType():isLocked() } then {
+						v: b:emitLockedNew(val: v, fromTy: vTy);
+						vTy: IrType:Ptr;
+					}
 					v: b:castIfNeeded(val: v, fromTy: vTy, toTy: fTy);
 					aTypes:push(item: fTy);
 					aVals:push(item: v);

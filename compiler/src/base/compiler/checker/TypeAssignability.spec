@@ -445,7 +445,7 @@ Class is TypeAssignability{
 
 	## True when [st] is an inherently immutable value type (primitive scalar, String/Str, simple enum, or already ReadOnly/Queue/Atomic).
 	Function of Boolean is isInherentlyImmutableSem(SemType is st){
-		if { st:isEmpty() || st:isAny() || st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
+		if { st:isEmpty() || st:isAny() || st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
 			return true;
 		}
 		if { st:isNumeric() || st:primitive() == Primitive:BOOLEAN || st:isStringLike() || st:isRawPtr() } then {
@@ -471,6 +471,23 @@ Class is TypeAssignability{
 				return targetSem:atomicScalar():equals(other: sourceSem:atomicScalar());
 			}
 			return isAssignableSem(targetSem: targetSem:atomicScalar(), sourceSem: sourceSem);
+		}
+		if { targetSem:isLocked() } then {
+			if { sourceSem:isLocked() } then {
+				return targetSem:lockedInner():equals(other: sourceSem:lockedInner());
+			}
+			return isAssignableSem(targetSem: targetSem:lockedInner(), sourceSem: sourceSem);
+		}
+		if { sourceSem:isLocked() } then {
+			if { targetSem:isUnion() } then {
+				local [SemType] is tmemsL: targetSem:unionMembers();
+				local Int is til: 0;
+				while { til < tmemsL:length() } {
+					if { isAssignableSem(targetSem: tmemsL:get(index: til), sourceSem: sourceSem) } then { return true; }
+					til++;
+				}
+			}
+			return false;
 		}
 		if { sourceSem:isAtomic() } then {
 			if { targetSem:isUnion() } then {

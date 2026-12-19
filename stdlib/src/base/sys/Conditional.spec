@@ -6,7 +6,7 @@ Class is Conditional{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'sysinternal', Conditional]
+		['base', 'sysinternal', [Conditional, Loops]]
 	];
 
 	## Runs [then] when [check] holds. The floor primitive.
@@ -24,8 +24,9 @@ Class is Conditional{
 	## @param then: The closure for the true case.
 	## @param else: The closure for the false case.
 	as Function is if(Function of Boolean is check, Function is then, Function is else){
-		if(check: check, then: then);
-		if(check: { return !check(); }, then: else);
+		local Boolean is cond: check();
+		base:sysinternal:Conditional:branch(check: { return cond; }, then: then);
+		base:sysinternal:Conditional:branch(check: { return !cond; }, then: else);
 	}
 
 	## Runs [then] or [else], then [finally] either way.
@@ -35,8 +36,9 @@ Class is Conditional{
 	## @param else: The closure for the false case.
 	## @param finally: Runs after whichever branch ran.
 	as Function is if(Function of Boolean is check, Function is then, Function is else, Function is finally){
-		if(check: check, then: then);
-		if(check: { return !check(); }, then: else);
+		local Boolean is cond: check();
+		base:sysinternal:Conditional:branch(check: { return cond; }, then: then);
+		base:sysinternal:Conditional:branch(check: { return !cond; }, then: else);
 		finally();
 	}
 
@@ -81,28 +83,18 @@ Class is Conditional{
 	## @param checks: Comparison results to test.
 	## @return: `true` if all elements are `false`, `false` otherwise.
 	Function of Boolean is noneOf(Array of Boolean is checks){
-		return Conditional:noneOfScan(checks: checks, index: 0);
-	}
-
-	## Recursive runtime scan for [noneOf].
-	##
-	## @param checks: Comparison results to test.
-	## @param index: Current scan index.
-	## @return: `true` if all remaining elements are `false`.
-	held Function of Boolean is noneOfScan(Array of Boolean is checks, Int is index){
 		local Boolean is res: true;
-		base:sysinternal:Conditional:branch(
-			check: { return index < checks:length(); },
-			then: {
-				local Boolean is val: checks:get(index: index, default: false);
+		local Int is idx: 0;
+		local Int is len: checks:length();
+		base:sysinternal:Loops:while(
+			evaluate: { return res && idx < len; },
+			iterate: {
+				local Boolean is val: checks:get(index: idx, default: false);
 				base:sysinternal:Conditional:branch(
 					check: { return val; },
 					then: { res: false; }
 				);
-				base:sysinternal:Conditional:branch(
-					check: { return !val; },
-					then: { res: Conditional:noneOfScan(checks: checks, index: index + 1); }
-				);
+				idx: idx + 1;
 			}
 		);
 		return res;
@@ -134,59 +126,39 @@ Class is Conditional{
 	## shape. A table that is NOT a literal at the call site — a Map
 	## built with set() — flows here. The runtime surface is
 	## STRING-KEYED (the runtime map's keys are strings): the scan
-	## walks the key array recursively (state rides the parameters —
-	## the runtime closures capture by value, so no dispatch flag can
-	## live in a frame), firing the first arm whose key equals a
-	## String subject; `else` is the fallback arm, fired when the scan
-	## is exhausted. The wrapper's members are self-free (the elided
-	## dispatch passes no receiver), so the scan is a held function.
-	## The PREDICATE form has no runtime path: a runtime map can
-	## neither preserve scan order nor carry closure keys — the
-	## checker rejects non-literal predicate tables outright.
+	## fetches the key array once and walks it iteratively via
+	## `base:sysinternal:Loops:while`, firing the first arm whose key
+	## equals a String subject; `else` is the fallback arm, fired when
+	## no arm matched. The PREDICATE form has no runtime path: a
+	## runtime map can neither preserve scan order nor carry closure
+	## keys — the checker rejects non-literal predicate tables outright.
 	##
 	## @param on: The subject value (a String for the runtime path).
 	## @param when: The arm table.
 	as Function is match(Any is on, Map[Any, Any] is when: [:], Function is default: {}){
-		Conditional:dispatchScan(when: when, on: on, index: 0);
-	}
-
-	## The recursive runtime dispatch scan (held: receiver-free — the
-	## elided dispatch passes no receiver). One level per table key:
-	## a key matching a String subject fires its arm; the sentinel
-	## `else` never matches a value; the exhausted scan fires the
-	## fallback arm when the table carries one. The floor's branch is
-	## the two-argument primitive — the continue/else pair composes as
-	## two branches, the second guarding on the negated condition (the
-	## wrapper's own if(...) pattern).
-	##
-	## @param when: The arm table.
-	## @param on: The subject value (a String for the runtime path).
-	## @param index: The scan position over the table's key array.
-	held Function is dispatchScan(Map[Any, Any] is when, Any is on, Int is index){
 		local Array of String is ks: when:keys();
-		base:sysinternal:Conditional:branch(
-			check: { return index < ks:length(); },
-			then: {
-				local String is k: ks:get(index: index, default: '');
+		local Int is len: ks:length();
+		local Int is idx: 0;
+		local Boolean is matched: false;
+		base:sysinternal:Loops:while(
+			evaluate: { return !matched && idx < len; },
+			iterate: {
+				local String is k: ks:get(index: idx, default: '');
 				base:sysinternal:Conditional:branch(
 					check: { return k != 'else' && k == on; },
 					then: {
-						local Function is body: when:get(key: k, default: '') as Function;
+						matched: true;
+						local Function is body: when:get(key: k, default: {}) as Function;
 						body();
 					}
 				);
-				base:sysinternal:Conditional:branch(
-					check: { return !(k != 'else' && k == on); },
-					then: {
-						Conditional:dispatchScan(when: when, on: on, index: index + 1);
-					}
-				);
+				idx: idx + 1;
 			}
 		);
 		base:sysinternal:Conditional:branch(
-			check: { return index >= ks:length() && when:has(key: 'else'); },
+			check: { return !matched && when:has(key: 'else'); },
 			then: {
-				local Function is body: when:get(key: 'else', default: '') as Function;
+				local Function is body: when:get(key: 'else', default: {}) as Function;
 				body();
 			}
 		);

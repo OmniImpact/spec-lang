@@ -788,7 +788,8 @@ Class is Loader{
 			'Pool',
 			'Intern',
 			'Cleanup',
-			'SyncQueue'
+			'SyncQueue',
+			'Locked'
 		]);
 		preloads:each(action: local Function(String is cls){
 			if { !indexBuilt } then {

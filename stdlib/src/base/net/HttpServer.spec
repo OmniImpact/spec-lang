@@ -48,44 +48,44 @@ Class is HttpServer{
 		maxBodySize: bytes;
 	}
 
-	## Registers a composable middleware `Function of HttpResponse(HttpRequest is req, Function is next)`.
-	Function is use(Function is middleware){
+	## Registers a composable middleware `Function of HttpResponse(HttpRequest is req, Function of HttpResponse(HttpRequest) is next)`.
+	Function is use(Function of HttpResponse(HttpRequest, Function) is middleware){
 		middlewares:add(item: middleware);
 	}
 
 	## Registers a handler closure `Function of HttpResponse(HttpRequest is req)` for [method] and [path]
 	## (supports `:param` segments and `*` wildcards).
-	Function is route(String is method, String is path, Function is handler){
+	Function is route(String is method, String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:route(method: method, pattern: path, handler: handler);
 	}
 
 	## Registers a `GET` route for [path].
-	Function is get(String is path, Function is handler){
+	Function is get(String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:get(pattern: path, handler: handler);
 	}
 
 	## Registers a `POST` route for [path].
-	Function is post(String is path, Function is handler){
+	Function is post(String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:post(pattern: path, handler: handler);
 	}
 
 	## Registers a `PUT` route for [path].
-	Function is put(String is path, Function is handler){
+	Function is put(String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:put(pattern: path, handler: handler);
 	}
 
 	## Registers a `PATCH` route for [path].
-	Function is patch(String is path, Function is handler){
+	Function is patch(String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:patch(pattern: path, handler: handler);
 	}
 
 	## Registers a `DELETE` route for [path].
-	Function is delete(String is path, Function is handler){
+	Function is delete(String is path, Function of HttpResponse(HttpRequest) is handler){
 		router:delete(pattern: path, handler: handler);
 	}
 
 	## Registers a group of routes under [prefix] via [build]`(HttpRouter is sub)`.
-	Function is group(String is prefix, Function is build){
+	Function is group(String is prefix, Function(HttpRouter) is build){
 		router:group(prefix: prefix, build: build);
 	}
 
@@ -95,7 +95,7 @@ Class is HttpServer{
 	}
 
 	## Registers a WebSocket upgrade handler `Function(WebSocket is ws, HttpRequest is req)` for [path].
-	Function is ws(String is path, Function is handler){
+	Function is ws(String is path, Function(WebSocket, HttpRequest) is handler){
 		wsRoutes:set(key: path, value: handler);
 	}
 

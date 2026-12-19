@@ -101,7 +101,8 @@ Class is Task of T{
 
 	## Returns any captured error object from the worker thread.
 	Function of Any is getError(){
-		return Mem:addrToObj(addr: errorAddr, default: SpecError(kind: '', description: ''));
+		if { errorAddr == 0 } then { return SpecError(kind: '', description: ''); }
+		return Mem:addrToObj(addr: errorAddr, default: Mem:scalarToAny(val: 0));
 	}
 
 	## True when the task's error has already been consumed by `await()` or `joinAll()`.

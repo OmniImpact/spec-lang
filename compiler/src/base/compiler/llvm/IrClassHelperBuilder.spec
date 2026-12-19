@@ -783,6 +783,10 @@ Class is IrClassHelperBuilder{
 			val: b:emitAtomicCellNew(scalarVal: val, fromTy: vty, scalarSem: atScalar);
 			vty: IrType:Ptr;
 		}
+		if { m:memberType:isLocked() && !m:initExpr:getSemType():isLocked() } then {
+			val: b:emitLockedNew(val: val, fromTy: vty);
+			vty: IrType:Ptr;
+		}
 		if { m:memberType:isUnion() } then {
 			val: b:emitPackUnionIfNeeded(
 				val: val, valTy: vty,

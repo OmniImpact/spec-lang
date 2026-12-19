@@ -8,8 +8,7 @@ Class is CleoSurfaceState{
 		['base', 'cli', 'cleo', [CleoTheme, CleoWidth]],
 		['base', 'cli', 'cleo', as CleoWidth()],
 		['base', 'struct', Array],
-		['base', 'sys', as Defer()],
-		['base', 'sys', as Thread()]
+		['base', 'sys', 'thread', Mutex]
 	];
 
 	String is title: '';
@@ -37,31 +36,11 @@ Class is CleoSurfaceState{
 	Int is prevTermH: 0;
 	Int is lastFrameW: 0;
 
-	Int is lockHandle: 0;
-
-	## Initializes a new per-surface state with its own OS mutex.
-	replace Function is init(){
-		lockHandle: Thread:mutexCreate();
-	}
-
-	## Destroys the surface mutex when the state is freed.
-	replace Function is destroy(){
-		if { lockHandle != 0 } then {
-			Thread:mutexDestroy(handle: lockHandle);
-			lockHandle: 0;
-		}
-	}
+	local Mutex is lock: ();
 
 	## Executes [action] while holding this surface's mutex, guaranteed to unlock on exit.
 	Function is sync(Function is action){
-		if { lockHandle != 0 } then {
-			Thread:mutexLock(handle: lockHandle);
-			local Function is cleanup: local Function(){
-				Thread:mutexUnlock(handle: lockHandle);
-			};
-			Defer:push(action: cleanup);
-		}
-		action();
+		lock:withLock(body: action);
 	}
 
 	## Allocates a monotonic slot identifier (caller holds lock).

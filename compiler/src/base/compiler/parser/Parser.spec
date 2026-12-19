@@ -1081,6 +1081,16 @@ Class is Parser{
 			}
 			return Type:queue(elem: elem);
 		}
+		if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:OR:value() } then {
+			:advance();
+			local Type is inner: :parseType();
+			if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == Operator:OR:value() } then {
+				:advance();
+			} else {
+				:addError(tok: :peek(), message: "Expected '||' to close locked type, found '{{:peek():getValue()}}'");
+			}
+			return Type:locked(inner: inner);
+		}
 		if { :peek():getTokenKind() == TokenKind:SYMBOL && :peek():getValue() == '|' } then {
 			:advance();
 			local Type is scalar: :parseSingleType();

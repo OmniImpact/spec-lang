@@ -77,7 +77,7 @@ Class is ThreadingChecker{
 	}
 
 	Function of Boolean is isThreadSafeCaptureSem(SemType is st){
-		if { st:isEmpty() || st:isReadOnly() || st:isQueue() || st:isAtomic() } then {
+		if { st:isEmpty() || st:isReadOnly() || st:isQueue() || st:isAtomic() || st:isLocked() } then {
 			return true;
 		}
 		local String is base: st:baseName();
@@ -91,7 +91,7 @@ Class is ThreadingChecker{
 		if { base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt' || base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64' || base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64' || base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' || base == 'Function' || base == 'Any' } then {
 			return true;
 		}
-		if { base == 'Task' || base == 'ThreadScope' || base == 'ThreadControl' || base == 'ServiceHandle' || base == 'ThreadPool' || base == 'SpinLock' || base == 'RowSlice' || base == 'SpecError' } then {
+		if { base == 'Task' || base == 'ThreadScope' || base == 'ThreadControl' || base == 'ServiceHandle' || base == 'ThreadPool' || base == 'SpinLock' || base == 'Mutex' || base == 'RowSlice' || base == 'SpecError' } then {
 			return true;
 		}
 		if { base == 'Result' } then {
@@ -408,6 +408,12 @@ Class is ThreadingChecker{
 				tc:addError(line: tc:currentLine, msg: "Raw thread management ('Thread:{{method}}') is restricted to 'base:sys:thread'; all threads must be spawned inside a 'ThreadScope:open' block.");
 			}
 		}
+		if { (targetBase == 'Thread' || recvName == 'Thread' || call:bareProvider == 'Thread')
+			&& (method == 'mutexCreate' || method == 'mutexDestroy' || method == 'mutexLock' || method == 'mutexUnlock') } then {
+			if { !tc:isInSysPackage() } then {
+				tc:addError(line: tc:currentLine, msg: "Raw mutex handle management ('Thread:{{method}}') is restricted to 'base:sys'; use 'base:sys:thread:Mutex' instead.");
+			}
+		}
 	}
 
 	Function of SemType is inferParallelCall(CallData is call, String is method){
@@ -530,6 +536,9 @@ Class is ThreadingChecker{
 			},
 			SemType:AtomicOf: local Function of Boolean(SemType is scalar){
 				return containsThreadScopeSem(st: scalar);
+			},
+			SemType:LockedOf: local Function of Boolean(SemType is inner){
+				return containsThreadScopeSem(st: inner);
 			},
 			else: { false }
 		]);

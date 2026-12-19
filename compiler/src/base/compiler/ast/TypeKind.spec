@@ -7,5 +7,6 @@ Enum is TypeKind {
 	NORMAL,
 	READ_ONLY,
 	QUEUE,
-	ATOMIC
+	ATOMIC,
+	LOCKED
 }

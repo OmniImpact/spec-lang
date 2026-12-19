@@ -30,7 +30,7 @@ Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisite
 - **First-Class Functions & Method References**: `Function` types carry full parameter and return signatures (`Function(InputEvent)`, `Function of Boolean(String, Int)`) with covariant returns, contravariant parameters, and compile-time call checking. Instance methods (`vm:onAppInput`), self methods (`handleClick`), `held` methods (`Math:clamp`), and constructors (`Point:init`) are all first-class `Function` values with bind-time vtable resolution.
 - **Never Null**: `null` does not exist. Fallible lookups require explicit `default:` fallbacks or structured `Result` / `SpecError` handling, and member/method access on un-narrowed union types (`T | Nothing`) fails to compile.
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
-- **Thread-Safe Concurrency by Design**: Three language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, and lock-free atomic scalars `|Scalar|` — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`).
+- **Thread-Safe Concurrency by Design**: Four language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, lock-free atomic scalars `|Scalar|`, and mutex-guarded shared mutable objects `||T||` (`with(action:)`, `set(value:)`) — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`, `Mutex`).
 - **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), text editing & diffs (`base:text`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio & opt-in media decoding (`base:audio`, `base:media`), pure-Spec TrueType/emoji fonts (`base:sys:font`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fiber`, `base:loom`, `base:fabric`, `base:fabric:svg`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
 - **Batteries-Included Tooling & IDE**: Self-hosted `specbuild`, `specinit`, `specunit` (pipelined multi-scope test runner), `speclint` (auto-fixing linter), `specdbg` (DAP debugger), `speclsp` (LSP server), `spectoolkit` (docs/lint/test GUI), and **`specifide`** — Spec's native desktop IDE.
 
@@ -107,6 +107,7 @@ local Array of Int is doubled: numbers:map(transform: { (Int is n) of Int return
 local <<Config>> is cfg: Config(label: 'compile', factor: 6);
 local >>String<< is logs: ();
 local |Int| is hits: 0;
+local ||Map[String, Int]|| is totals: Map();
 
 ThreadScope:open(
 	onError: local Function of Boolean(SpecError is err){ return false; },

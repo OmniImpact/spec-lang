@@ -64,11 +64,6 @@ Class is File{
 		});
 	}
 
-	## Reads [path] asynchronously inside [scope], returning `Task of Result[String, FileError]`.
-	Function of Task of Result[String, FileError] is fileReadAsyncResult(ThreadScope is scope, String is path){
-		return fileReadAsync(scope: scope, path: path);
-	}
-
 	local Function of Result[Int, FileError] is writeInternal(String is path, String is content, Int is append){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then {

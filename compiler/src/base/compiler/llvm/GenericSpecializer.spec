@@ -93,6 +93,9 @@ Class is GenericSpecializer{
 		if { t:isAtomic() && t:params:length() >= 1 } then {
 			return "AT_{{typeToSymbolSegment(t: t:params:get(index: 0))}}";
 		}
+		if { t:isLocked() && t:params:length() >= 1 } then {
+			return "LK_{{typeToSymbolSegment(t: t:params:get(index: 0))}}";
+		}
 		local Array of String is parts: Array([if({ t:name == '|' }, { 'Union' }, { t:name })]);
 		times t:params:length() { (Int is i)
 			parts:add(item: typeToSymbolSegment(t: t:params:get(index: i)));
@@ -197,9 +200,10 @@ Class is GenericSpecializer{
 	## it. A bare object derived of Any is valid, so `Map of String
 	## to Any` instantiates exactly as any typed argument does.
 	Function of Boolean is isConcreteType(Type is t, Map of Boolean is tplParams){
+		local Boolean is isQualWrapper: t:isReadOnly() || t:isQueue() || t:isAtomic() || t:isLocked();
 		if {
 			t:name == '' || t:name == 'Void' || tplParams:has(key: t:name)
-			|| (t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name))
+			|| (!isQualWrapper && t:name != '|' && !seenClassNames:has(key: t:name) && !templates:has(key: t:name))
 		} then {
 			return false;
 		}
@@ -273,7 +277,7 @@ Class is GenericSpecializer{
 
 	local Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
 		local Boolean is isUnbound: t:name != '' && t:name != '|' && t:name != ':field'
-			&& !t:isReadOnly() && !t:isQueue() && !t:isAtomic()
+			&& !t:isReadOnly() && !t:isQueue() && !t:isAtomic() && !t:isLocked()
 			&& !seenClassNames:has(key: t:name) && !strListHas(xs: cls:typeParams, target: t:name)
 			&& out:indexOf(search: t:name, default: -1) < 0;
 		if { isUnbound } then {

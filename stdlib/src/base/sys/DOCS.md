@@ -214,29 +214,25 @@ Call `pollOnce(timeoutMs: 0)` from your UI or event loop to drain coalesced even
 <!-- @end -->
 
 <!-- @before base:sys:Thread:mutexCreate -->
-Creates an OS mutex handle, acquires/releases it with `mutexLock` / `mutexUnlock`, and frees it with `mutexDestroy`. For structured user concurrency, prefer [ThreadScope], [Task], [ThreadPool], `<<T>>`, `>>T<<`, and `|Scalar|`.
+Creates an OS mutex handle (restricted by the compiler to `base:sys`). Outside `base:sys`, use [`base:sys:thread:Mutex`](thread/Mutex.spec) (`withLock`) or language-level `||T||` ([`Locked`](Locked.spec)).
 <!-- @after base:sys:Thread:mutexCreate -->
 ```spec
-local Thread is th: Thread();
-local Int is mu: th:mutexCreate();
-th:mutexLock(handle: mu);
-# Critical section
-th:mutexUnlock(handle: mu);
-th:mutexDestroy(handle: mu);
+local Mutex is mu: ();
+mu:withLock(body: local Function(){
+	# Critical section (automatically unlocked on exit or unwind)
+});
 ```
 
 <!-- @before base:sys:Thread:condCreate -->
-Creates an OS condition variable handle for waiting (`condWait`), waking one waiter (`condSignal`), or waking all waiters (`condBroadcast`) under a locked mutex.
+Creates an OS condition variable handle for waiting (`condWait`), waking one waiter (`condSignal`), or waking all waiters (`condBroadcast`) under a locked [`Mutex`](thread/Mutex.spec) (`rawHandle()`).
 <!-- @after base:sys:Thread:condCreate -->
 ```spec
-local Thread is th: Thread();
-local Int is mu: th:mutexCreate();
-local Int is cv: th:condCreate();
-th:mutexLock(handle: mu);
-th:condSignal(cond: cv);
-th:mutexUnlock(handle: mu);
-th:condDestroy(handle: cv);
-th:mutexDestroy(handle: mu);
+local Mutex is mu: ();
+local Int is cv: Thread:condCreate();
+mu:lock();
+Thread:condSignal(cond: cv);
+mu:unlock();
+Thread:condDestroy(handle: cv);
 ```
 
 <!-- @before base:sys:Thread:currentId -->
@@ -413,22 +409,33 @@ Defer:push(action: local Function(){ Mem:free(ptr: buf); });
 ```
 
 <!-- @before base:sys:Thread -->
-`Thread` is the thin Spec wrapper over OS threads, mutexes (`mutexCreate`, `mutexLock`, `mutexUnlock`, `mutexDestroy`), and condition variables (`condCreate`, `condWait`, `condSignal`, `condBroadcast`).
+`Thread` is the thin Spec wrapper over OS threads, mutexes (`mutexCreate`, `mutexLock`, `mutexUnlock`, `mutexDestroy`), condition variables (`condCreate`, `condWait`, `condSignal`, `condBroadcast`), and scheduler yielding (`yield`).
 
-Direct thread spawning (`threadSpawn` / `threadJoin`) is compiler-restricted to `base:sys:thread` so user code stays inside structured [ThreadScope] lifetimes. Use `Thread` directly only for OS mutex/condition synchronization or querying `currentId()`.
+Direct thread spawning (`threadSpawn` / `threadJoin`) is compiler-restricted to `base:sys:thread`, and raw mutex handle calls (`mutexCreate` / `mutexDestroy` / `mutexLock` / `mutexUnlock`) are restricted to `base:sys`. User code should use `ThreadScope`, `||T||`, `|Scalar|`, `>>T<<`, or `base:sys:thread:Mutex`, calling `Thread` directly only for `currentId()`, `yield()`, or condition variables.
 <!-- @after base:sys:Thread -->
 ```spec
-local Int is tid: Thread():currentId();
+local Int is tid: Thread:currentId();
+Thread:yield();
 ```
 
 <!-- @before base:sys:SpinLock -->
-`SpinLock` is a lightweight mutual-exclusion lock (`lock()`, `unlock()`) for protecting tiny, short-held critical sections shared between OS threads (such as `SuitApp` state flags). Never hold a `SpinLock` across I/O or blocking calls.
+`SpinLock` is a lightweight mutual-exclusion lock (`lock()`, `unlock()`, `withLock(body:)`) with bounded spin + `Thread:yield()` backoff for tiny, short-held critical sections shared between OS threads. Prefer `withLock(body:)` so `Defer` guarantees unlock on exit or unwind, and never hold a `SpinLock` across I/O or blocking calls (use `Mutex` or `||T||` instead).
 <!-- @after base:sys:SpinLock -->
 ```spec
-local SpinLock is lk: SpinLock:init();
-lk:lock();
-# Brief shared-state update
-lk:unlock();
+local SpinLock is lk: ();
+lk:withLock(body: local Function(){
+	# Brief shared-state update
+});
+```
+
+<!-- @before base:sys:Locked -->
+`Locked` is the ARC-managed mutex wrapper backing Spec's language-level `||T||` shared mutable object type. Exposes `with(action:)` (guaranteed `Defer` unlock) and `set(value:)`.
+<!-- @after base:sys:Locked -->
+```spec
+local ||Array of String|| is shared: Array();
+shared:with(action: local Function(Array of String is arr){
+	arr:add(item: 'ready');
+});
 ```
 
 <!-- @before base:sys:Parallel -->

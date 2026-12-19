@@ -29,7 +29,7 @@ Class is Type{
 	## True when this Function type carries an explicit parameter list (even if empty, i.e. Function()).
 	Boolean is hasFnParams: false;
 
-	## Structural qualifier kind (`NORMAL`, `READ_ONLY`, `QUEUE`, `ATOMIC`).
+	## Structural qualifier kind (`NORMAL`, `READ_ONLY`, `QUEUE`, `ATOMIC`, `LOCKED`).
 	TypeKind is kind: TypeKind:NORMAL;
 
 	## Produces a parameterized generic type descriptor. Self-free
@@ -66,6 +66,14 @@ Class is Type{
 		local Type is t: (name: '||');
 		t:kind: TypeKind:ATOMIC;
 		t:params: [scalar];
+		return t;
+	}
+
+	## Produces a mutex-guarded shared mutable object type (`||inner||`).
+	held Function of Type is locked(Type is inner){
+		local Type is t: (name: '||||');
+		t:kind: TypeKind:LOCKED;
+		t:params: [inner];
 		return t;
 	}
 
@@ -136,6 +144,11 @@ Class is Type{
 	## True when this type is a lock-free atomic scalar type (`|Scalar|`).
 	Function of Boolean is isAtomic(){
 		return kind == TypeKind:ATOMIC;
+	}
+
+	## True when this type is a mutex-guarded shared mutable type (`||T||`).
+	Function of Boolean is isLocked(){
+		return kind == TypeKind:LOCKED;
 	}
 
 	## Unwraps one or more `<<...>>` read-only qualifiers, returning the underlying [Type].
@@ -287,6 +300,9 @@ Class is Type{
 		}
 		if { kind == TypeKind:ATOMIC && params:length() >= 1 } then {
 			return "|{{params:get(index: 0):toString()}}|";
+		}
+		if { kind == TypeKind:LOCKED && params:length() >= 1 } then {
+			return "||{{params:get(index: 0):toString()}}||";
 		}
 		local String is fnSuffix: '';
 		if { hasFnParams } then {

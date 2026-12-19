@@ -8,14 +8,14 @@ Class is CanvasSurfaceSlot{
 	merge [[String]] is using: [
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Thread()],
-		['base', 'sys', 'thread', ThreadScope],
+		['base', 'sys', 'thread', [Mutex, ThreadScope]],
 		['base', 'fiber', RenderQuality],
 		['base', 'fabric', [DrawContext, PixelCanvas]]
 	];
 
-	local Int is reqMutex: 0;
+	local Mutex is reqMutex: ();
 	local Int is wakeCond: 0;
-	local Int is bufMutex: 0;
+	local Mutex is bufMutex: ();
 	local PixelCanvas is front: (width: 0, height: 0);
 	local PixelCanvas is back: (width: 0, height: 0);
 	local Boolean is hasFrame: false;
@@ -55,9 +55,7 @@ Class is CanvasSurfaceSlot{
 		:unlockCb: unlockCb;
 		:readyCb: readyCb;
 		:applyZoomVisual: applyZoomVisual;
-		reqMutex: Thread:mutexCreate();
 		wakeCond: Thread:condCreate();
-		bufMutex: Thread:mutexCreate();
 	}
 
 	## Requests an asynchronous render if the target dimensions, zoom, revision, or quality changed.
@@ -70,12 +68,12 @@ Class is CanvasSurfaceSlot{
 		RenderQuality is quality,
 		Boolean is stable
 	){
-		if { w <= 0 || h <= 0 || reqMutex == 0 } then { return; }
+		if { w <= 0 || h <= 0 } then { return; }
 		local Boolean is needRender: false;
 		local Int is targetSeq: 0;
 		local Boolean is shouldStartWorker: false;
 		local Boolean is inScope: ThreadScope:inScope();
-		Thread:mutexLock(handle: reqMutex);
+		reqMutex:lock();
 		if {
 			!hasRequested || reqW != w || reqH != h || reqOx != ox || reqOy != oy ||
 			reqDocW != docW || reqDocH != docH || reqZoom != zoom || reqDocRev != docRev || reqQuality != quality
@@ -105,7 +103,7 @@ Class is CanvasSurfaceSlot{
 			}
 			Thread:condSignal(cond: wakeCond);
 		}
-		Thread:mutexUnlock(handle: reqMutex);
+		reqMutex:unlock();
 
 		if { !needRender } then { return; }
 		if { inScope } then {
@@ -126,42 +124,47 @@ Class is CanvasSurfaceSlot{
 
 	## Blits the latest published front buffer to [ctx] at ([dstX], [dstY]), returning `true` if a frame was available.
 	Function of Boolean is blitTo(DrawContext is ctx, Int is dstX, Int is dstY){
-		if { bufMutex == 0 } then { return false; }
-		Thread:mutexLock(handle: bufMutex);
-		Defer:push(action: local Function(){ Thread:mutexUnlock(handle: bufMutex); });
-		if { !hasFrame || front:width <= 0 || front:height <= 0 } then { return false; }
-		ctx:blitArgb(dstX: dstX, dstY: dstY, srcAddr: front:pixelsAddr(), srcW: front:width, srcH: front:height);
-		return true;
+		local Boolean is blitted: false;
+		bufMutex:withLock(body: local Function(){
+			if { hasFrame && front:width > 0 && front:height > 0 } then {
+				ctx:blitArgb(dstX: dstX, dstY: dstY, srcAddr: front:pixelsAddr(), srcW: front:width, srcH: front:height);
+				blitted: true;
+			}
+		});
+		return blitted;
 	}
 
 	## Stops any active worker thread and releases OS synchronization handles.
 	Function is dispose(){
-		if { reqMutex != 0 } then {
-			Thread:mutexLock(handle: reqMutex);
-			stopRequested: true;
-			if { wakeCond != 0 } then {
-				Thread:condBroadcast(cond: wakeCond);
-			}
-			while { workerRunning } {
-				Thread:condWait(cond: wakeCond, mutex: reqMutex);
-			}
-			Thread:mutexUnlock(handle: reqMutex);
+		reqMutex:lock();
+		stopRequested: true;
+		if { wakeCond != 0 } then {
+			Thread:condBroadcast(cond: wakeCond);
 		}
+		while { workerRunning } {
+			Thread:condWait(cond: wakeCond, mutex: reqMutex:rawHandle());
+		}
+		reqMutex:unlock();
 		if { wakeCond != 0 } then {
 			Thread:condDestroy(handle: wakeCond);
 			wakeCond: 0;
 		}
-		if { reqMutex != 0 } then {
-			Thread:mutexDestroy(handle: reqMutex);
-			reqMutex: 0;
-		}
-		if { bufMutex != 0 } then {
-			Thread:mutexDestroy(handle: bufMutex);
-			bufMutex: 0;
-		}
+	}
+
+	## Ensures worker shutdown and native condition-variable cleanup on ARC teardown.
+	replace Function is destroy(){
+		dispose();
 	}
 
 	local Function is workerLoop(){
+		Defer:push(action: local Function(){
+			reqMutex:withLock(body: local Function(){
+				workerRunning: false;
+				if { wakeCond != 0 } then {
+					Thread:condBroadcast(cond: wakeCond);
+				}
+			});
+		});
 		while { true } {
 			local Int is mySeq: 0;
 			local Int is w: 0;
@@ -175,9 +178,9 @@ Class is CanvasSurfaceSlot{
 			local RenderQuality is q: RenderQuality:MEDIUM;
 			local Boolean is shouldExit: false;
 
-			Thread:mutexLock(handle: reqMutex);
+			reqMutex:lock();
 			while { !stopRequested && doneSeq == reqSeq } {
-				Thread:condWait(cond: wakeCond, mutex: reqMutex);
+				Thread:condWait(cond: wakeCond, mutex: reqMutex:rawHandle());
 			}
 			if { stopRequested } then {
 				workerRunning: false;
@@ -195,7 +198,7 @@ Class is CanvasSurfaceSlot{
 				stable: reqStable;
 				q: reqQuality;
 			}
-			Thread:mutexUnlock(handle: reqMutex);
+			reqMutex:unlock();
 
 			if { shouldExit } then { return; }
 			renderFrame(
@@ -242,20 +245,16 @@ Class is CanvasSurfaceSlot{
 			bCtx:popVisual();
 		}
 
-		if { bufMutex != 0 } then {
-			Thread:mutexLock(handle: bufMutex);
+		bufMutex:withLock(body: local Function(){
 			local PixelCanvas is tmp: front;
 			front: back;
 			back: tmp;
 			hasFrame: true;
-			Thread:mutexUnlock(handle: bufMutex);
-		}
-		if { reqMutex != 0 } then {
-			Thread:mutexLock(handle: reqMutex);
+		});
+		reqMutex:withLock(body: local Function(){
 			if { seq > doneSeq } then {
 				doneSeq: seq;
 			}
-			Thread:mutexUnlock(handle: reqMutex);
-		}
+		});
 	}
 }

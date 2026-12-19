@@ -15,7 +15,7 @@ Class is HttpMiddleware{
 
 	## Returns a CORS middleware that answers `OPTIONS` preflight requests with `204`
 	## and attaches `Access-Control-*` headers to responses.
-	Function of Function is cors(
+	Function of Function of HttpResponse(HttpRequest, Function) is cors(
 		String is allowOrigin: '*',
 		String is allowMethods: 'GET, POST, PUT, PATCH, DELETE, OPTIONS',
 		String is allowHeaders: 'Content-Type, Authorization',
@@ -39,7 +39,7 @@ Class is HttpMiddleware{
 
 	## Returns a Bearer HS256 JWT authentication middleware that stores verified claims
 	## in `req:locals[localKey]` or rejects with `401 Unauthorized` JSON.
-	Function of Function is bearerJwtHs256(
+	Function of Function of HttpResponse(HttpRequest, Function) is bearerJwtHs256(
 		String is secret,
 		String is localKey: 'claims',
 		Int is nowEpochSec: 0
@@ -65,7 +65,7 @@ Class is HttpMiddleware{
 
 	## Returns a Gzip response-compression middleware that compresses responses of at least
 	## [minBytes] bytes when the client sends `Accept-Encoding: gzip`.
-	Function of Function is gzip(Int is minBytes: 256){
+	Function of Function of HttpResponse(HttpRequest, Function) is gzip(Int is minBytes: 256){
 		return local Function of HttpResponse(HttpRequest is req, Function is next){
 			local HttpResponse is resp: next(req) as HttpResponse;
 			if { resp:body:byteLength() < minBytes } then { return resp; }
@@ -87,7 +87,7 @@ Class is HttpMiddleware{
 	}
 
 	## Returns a middleware that rejects request bodies exceeding [limit] bytes with `413`.
-	Function of Function is maxBodyBytes(Int is limit){
+	Function of Function of HttpResponse(HttpRequest, Function) is maxBodyBytes(Int is limit){
 		return local Function of HttpResponse(HttpRequest is req, Function is next){
 			if { req:body:byteLength() > limit } then {
 				return HttpResponse:errorJson(status: 413, message: 'Payload Too Large');

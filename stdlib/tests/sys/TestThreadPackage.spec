@@ -6,9 +6,10 @@
 Class of SpecUnitTest is TestThreadPackage{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'sys', 'thread', [ThreadScope, ThreadPool, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
+		['base', 'sys', [SpinLock, as Thread()]],
+		['base', 'sys', 'thread', [Mutex, ThreadScope, ThreadPool, Task, ThreadPriority, TaskWorker, ServiceWorker, ServiceHandle, ThreadControl, ItemMapper, ItemVisitor, RowSlice]],
 		['base', 'signal', [Emitter, Collector]],
-		['base', 'struct', Array],
+		['base', 'struct', [Array, Map]],
 		['base', 'core', SpecError]
 	];
 
@@ -208,6 +209,74 @@ Class of SpecUnitTest is TestThreadPackage{
 		Assert:areEqualInt(0, strips:get(index: 0):yStart);
 		Assert:areEqualInt(4, strips:get(index: 0):yEnd);
 		Assert:areEqualInt(10, strips:get(index: 2):yEnd);
+	}
+
+	Function is testMutexWithLockAndSpinLock(){
+		local Mutex is mtx: ();
+		local Int is count: 0;
+		mtx:withLock(body: local Function(){
+			count: count + 1;
+		});
+		Assert:areEqualInt(1, count);
+
+		local SpinLock is spin: ();
+		spin:withLock(body: local Function(){
+			count: count + 2;
+		});
+		Assert:areEqualInt(3, count);
+		Thread:yield();
+	}
+
+	Function is testLockedSharedContainersAcrossThreads(){
+		local ||Array of String|| is sharedArr: Array();
+		local ||[Int]|| is sharedList: [];
+		local ||Map[String, Int]|| is sharedMap: Map();
+
+		ThreadScope:open(onError: local Function of Boolean(SpecError is err){ return false; }, body: { (ThreadScope is scope)
+			times 4 { (Int is tid)
+				scope:spawn(task: local Function(){
+					times 25 { (Int is k)
+						sharedArr:with(action: local Function(Array of String is a){
+							a:add(item: "t{{tid}}_{{k}}");
+						});
+						sharedList:with(action: local Function([Int] is xs){
+							xs:push(item: tid * 100 + k);
+						});
+					}
+					sharedMap:with(action: local Function(Map[String, Int] is m){
+						m:set(key: "worker_{{tid}}", value: tid + 1);
+					});
+				});
+			}
+		});
+
+		local Int is arrLen: 0;
+		sharedArr:with(action: local Function(Array of String is a){
+			arrLen: a:length();
+		});
+		Assert:areEqualInt(100, arrLen);
+
+		local Int is listLen: 0;
+		sharedList:with(action: local Function([Int] is xs){
+			listLen: xs:length();
+		});
+		Assert:areEqualInt(100, listLen);
+
+		local Int is mapSum: 0;
+		sharedMap:with(action: local Function(Map[String, Int] is m){
+			mapSum: m:get(key: 'worker_0', default: 0)
+				+ m:get(key: 'worker_1', default: 0)
+				+ m:get(key: 'worker_2', default: 0)
+				+ m:get(key: 'worker_3', default: 0);
+		});
+		Assert:areEqualInt(10, mapSum);
+
+		sharedArr:set(value: Array(['replaced']));
+		local String is firstItem: '';
+		sharedArr:with(action: local Function(Array of String is a){
+			firstItem: a:get(index: 0, default: '');
+		});
+		Assert:areEqualString('replaced', firstItem);
 	}
 }
 

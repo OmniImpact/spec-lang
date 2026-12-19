@@ -832,6 +832,23 @@ Class is AccessAndVisibilityChecker{
 			}
 			return;
 		}
+		if { t:isLocked() } then {
+			if { t:params:length() >= 1 } then {
+				local Type is innerT: t:params:get(index: 0);
+				validateTypeAccess(t: innerT, line: line);
+				local Boolean is isTypeParam: tc:strListHas(xs: tc:currentClassDef:typeParams, target: innerT:name)
+					|| tc:currentMethodTypeParams:has(key: innerT:name);
+				if { !isTypeParam } then {
+					local SemType is innerSem: tc:semTypeFromAst(t: innerT);
+					if { innerSem:isAtomicCapableScalar() } then {
+						tc:addError(line: line, msg: "Locked type '||{{innerSem:toDisplayString()}}||' is for non-scalar types; use lock-free atomic '|{{innerSem:toDisplayString()}}|' for scalar '{{innerSem:toDisplayString()}}'.");
+					} else if { innerSem:isVoid() || innerSem:isAny() || innerSem:isRawPtr() } then {
+						tc:addError(line: line, msg: "Locked type '||{{innerSem:toDisplayString()}}||' requires a concrete non-scalar object type.");
+					}
+				}
+			}
+			return;
+		}
 		if { t:name == '' } then {
 			return;
 		}

@@ -23,7 +23,7 @@ Every `Class` in Spec sits on a shared inheritance and mixin spine:
 Spec separates raw UTF-8 byte operations from Unicode scalar-value (rune) indexing so byte-oriented protocols never pay O(n) rune decoding costs, while text processing remains full-Unicode safe:
 
 - [`Str`](Str.spec) — UTF-8-safe byte string (`length()`, `byteAt()`, `substring()`, `trim()`, `startsWith()`, `endsWith()`, `split()`).
-- [`String`](String.spec) — Subclass of [`Str`](Str.spec) adding O(1)-amortized checkpointed Unicode rune indexing (`runeCount()`, `runeAt()`, `sliceRunes()`, `codePointAtRune()`, `codePoints()`), case folding (`toLower()`, `toUpper()`), and `sFind` / `sSplit` / `sReplaceAll`. See [`base:unicode`](../unicode/README.md) for codepoint classification.
+- [`String`](String.spec) — Subclass of [`Str`](Str.spec) adding O(1)-amortized checkpointed Unicode rune indexing (`runeCount()`, `runeAt()`, `sliceRunes()`, `codePointAtRune()`, `codePoints()`), linear-time full Unicode case conversion (`toLower()`, `toUpper()`, delegating non-ASCII code points to [`base:unicode:Unicode`](../unicode/Unicode.spec)), and `sFind` / `sSplit` / `sReplaceAll`. See [`base:unicode`](../unicode/README.md) for codepoint classification.
 
 ---
 

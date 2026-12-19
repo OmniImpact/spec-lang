@@ -1020,7 +1020,7 @@ consIn(ActionHandler());
 
 ## Thread-Safe Types & Isolated Anonymous Classes
 
-Spec builds concurrency safety directly into the type system via three thread-safe type forms and isolated anonymous classes, powering the structured concurrency package [`base:sys:thread`](../../stdlib/src/base/sys/thread/README.md).
+Spec builds concurrency safety directly into the type system via four thread-safe type forms and isolated anonymous classes, powering the structured concurrency package [`base:sys:thread`](../../stdlib/src/base/sys/thread/README.md).
 
 ### Deeply Read-Only Types (`<<T>>`)
 Surrounding a type with `<<...>>` marks a reference deeply read-only:
@@ -1058,6 +1058,19 @@ hits:add(delta: 1);
 local Boolean is swapped: hits:cas(expected: 1, desired: 2);
 ```
 
+### Mutex-Guarded Shared Objects (`||T||`)
+Surrounding a non-scalar type (`Array of T`, `[T]`, `Map[K, V]`, or a domain `Class`) with `||...||` declares a mutex-guarded shared mutable object backed by `base:sys:Locked`:
+- Methods: `with(action: local Function(T is v){ ... })` (acquires the lock, guarantees `Defer` unlock on normal return or error unwind, and passes the inner `T`), and `set(value:)` (atomically swaps the guarded object under lock).
+- Scalar types (`Int`, `Float`, `Boolean`, etc.) are rejected inside `||...||` — use lock-free `|Scalar|` instead. Direct assignment (`shared: newVal;`) fails at compile time — use `shared:set(value: newVal);`.
+- Plain containers (`[T]`, `Array of T`, `Map[K, V]`) are lock-free on their owning thread; wrap them in `||T||` when sharing mutable containers across threads.
+
+```spec
+local ||Map[String, Int]|| is counts: Map();
+counts:with(action: local Function(Map[String, Int] is m){
+	m:set(key: 'hits', value: m:get(key: 'hits', default: 0) + 1);
+});
+```
+
 ### Isolated Anonymous Classes
 An anonymous class expression declares and instantiates an unnamed class inline:
 
@@ -1069,7 +1082,7 @@ Class [of Parent1, Parent2] {
 ```
 
 - **Strict isolation**: Anonymous classes cannot implicitly capture outer locals or `self`. Any outer state must be passed explicitly through the optional header `(Type is field: outerExpr, ...)`.
-- **Thread-safe by default**: Every header input must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ThreadPool:map`.
+- **Thread-safe by default**: Every header input must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, `||T||`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ThreadPool:map`.
 - **Hidden from reflection**: Anonymous classes are omitted from the runtime class registry.
 
 ```spec

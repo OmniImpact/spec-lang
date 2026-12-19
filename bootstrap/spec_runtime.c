@@ -2260,6 +2260,10 @@ void spec_thread_set_priority(long long level) {
     SetThreadPriority(GetCurrentThread(), p);
 }
 
+void spec_thread_yield(void) {
+    SwitchToThread();
+}
+
 long long spec_mutex_create(void) {
     SRWLOCK* lk = (SRWLOCK*)spec_xmalloc(sizeof(SRWLOCK));
     InitializeSRWLock(lk);
@@ -2393,6 +2397,10 @@ void spec_thread_set_priority(long long level) {
             (void)pthread_setschedparam(pthread_self(), policy, &sp);
         }
     }
+}
+
+void spec_thread_yield(void) {
+    sched_yield();
 }
 
 long long spec_mutex_create(void) {

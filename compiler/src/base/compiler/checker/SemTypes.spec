@@ -119,6 +119,12 @@ Class is SemTypes{
 		return SemType:AtomicOf(scalar: scalar);
 	}
 
+	## Constructs a mutex-guarded shared mutable object [SemType:LockedOf].
+	Function of SemType is lockedOf(SemType is inner){
+		if { inner:isEmpty() } then { return SemTypes:EMPTY; }
+		return SemType:LockedOf(inner: inner);
+	}
+
 	## Constructs a canonical [SemType:UnionOf]: flattens nested unions, deduplicates
 	## by key, sorts canonically by key, and collapses a 1-member union to its member.
 	Function of SemType is unionOf([SemType] is members){
@@ -235,6 +241,9 @@ Class is SemTypes{
 		}
 		if { t:kind == TypeKind:ATOMIC && t:params:length() >= 1 } then {
 			return atomicOf(scalar: fromAstType(t: t:params:get(index: 0)));
+		}
+		if { t:kind == TypeKind:LOCKED && t:params:length() >= 1 } then {
+			return lockedOf(inner: fromAstType(t: t:params:get(index: 0)));
 		}
 		if { t:name == '' } then { return SemTypes:EMPTY; }
 		if { t:isFunction() && t:hasFnParams } then {

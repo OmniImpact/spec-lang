@@ -16,8 +16,9 @@ Class of Str is String{
 		['base', 'sys', as Buf()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Loops()],
-		['base', 'struct', Array],
-		['base', 'sys', as Conditional()]
+		['base', 'struct', [Array, List]],
+		['base', 'sys', as Conditional()],
+		['base', 'unicode', Unicode]
 	];
 
 	## Declared casts: a String produces an Int through its parser.
@@ -301,14 +302,40 @@ Class of Str is String{
 		return res;
 	}
 
-	## Lowercase copy of this string (uses [Str]'s fast ASCII path when all bytes
-	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
+	local Function is appendCodePointBytes(List of Byte is out, Int is code){
+		local Int is cp: code;
+		if { cp < 0 || cp > 1114111 || (cp >= 55296 && cp <= 57343) } then {
+			cp: 65533;
+		}
+		if { cp <= 127 } then {
+			out:push((cp & 255) as Byte);
+			return;
+		}
+		if { cp <= 2047 } then {
+			out:push((192 | (cp >> 6)) as Byte);
+			out:push((128 | (cp & 63)) as Byte);
+			return;
+		}
+		if { cp <= 65535 } then {
+			out:push((224 | (cp >> 12)) as Byte);
+			out:push((128 | ((cp >> 6) & 63)) as Byte);
+			out:push((128 | (cp & 63)) as Byte);
+			return;
+		}
+		out:push((240 | (cp >> 18)) as Byte);
+		out:push((128 | ((cp >> 12) & 63)) as Byte);
+		out:push((128 | ((cp >> 6) & 63)) as Byte);
+		out:push((128 | (cp & 63)) as Byte);
+	}
+
+	## Lowercase copy of this string (uses fast ASCII path when all bytes
+	## are `< 128`, or delegates full Unicode case mapping to [Unicode]).
 	replace Function of String is toLower(){
 		local Int is addr: Mem:objToAddr(obj: :);
 		if { addr == 0 } then { return ''; }
-		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
+		local Int is len: Mem:loadI64(ptr: addr, byteOffset: Mem:BUF_LEN_OFFSET);
 		if { len <= 0 } then { return ''; }
-		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
+		local Int is data: Mem:loadI64(ptr: addr, byteOffset: Mem:BUF_DATA_OFFSET);
 		local Boolean is allAscii: true;
 		local Int is i: 0;
 		while { allAscii && i < len } {
@@ -334,52 +361,41 @@ Class of Str is String{
 			Mem:free(ptr: tmp);
 			return res;
 		}
-		local String is out: '';
+		local Unicode is uni: ();
+		local List of Byte is out: (byteMode: true);
 		i: 0;
 		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
 			if { b0 < 128 } then {
 				if { b0 >= 65 && b0 <= 90 } then {
-					out: out . :fromCharCode(code: b0 + 32);
+					out:push(((b0 + 32) & 255) as Byte);
 				} else {
-					out: out . :fromCharCode(code: b0);
+					out:push((b0 & 255) as Byte);
 				}
 				i: i + 1;
 			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
 				if { vlen == 0 } then {
-					out: out . String:fromCodePoint(code: 65533);
+					:appendCodePointBytes(out: out, code: 65533);
 					i: i + 1;
 				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
-					local Int is mapped: cp;
-					if { (cp >= 192 && cp <= 214) || (cp >= 216 && cp <= 222) || (cp >= 913 && cp <= 937 && cp != 930) || (cp >= 1040 && cp <= 1071) ||
-						(cp >= 65313 && cp <= 65338) } then {
-						mapped: cp + 32;
-					} else {
-						if { cp >= 256 && cp <= 310 && (cp & 1) == 0 } then {
-							mapped: cp + 1;
-						}
-						if { cp >= 1024 && cp <= 1039 } then {
-							mapped: cp + 80;
-						}
-					}
-					out: out . String:fromCodePoint(code: mapped);
+					:appendCodePointBytes(out: out, code: uni:toLowerCodePoint(cp: cp));
 					i: i + vlen;
 				}
 			}
 		}
-		return out;
+		return Mem:strFromBytes(srcAddr: out:rawDataAddr(), len: out:length());
 	}
 
-	## Uppercase copy of this string (uses [Str]'s fast ASCII path when all bytes
-	## are `< 128`, or maps Unicode case when non-ASCII bytes are present).
+	## Uppercase copy of this string (uses fast ASCII path when all bytes
+	## are `< 128`, or delegates full Unicode case mapping to [Unicode]).
 	replace Function of String is toUpper(){
 		local Int is addr: Mem:objToAddr(obj: :);
 		if { addr == 0 } then { return ''; }
-		local Int is len: Mem:loadI64(ptr: addr, byteOffset: 8);
+		local Int is len: Mem:loadI64(ptr: addr, byteOffset: Mem:BUF_LEN_OFFSET);
 		if { len <= 0 } then { return ''; }
-		local Int is data: Mem:loadI64(ptr: addr, byteOffset: 0);
+		local Int is data: Mem:loadI64(ptr: addr, byteOffset: Mem:BUF_DATA_OFFSET);
 		local Boolean is allAscii: true;
 		local Int is i: 0;
 		while { allAscii && i < len } {
@@ -405,45 +421,31 @@ Class of Str is String{
 			Mem:free(ptr: tmp);
 			return res;
 		}
-		local String is out: '';
+		local Unicode is uni: ();
+		local List of Byte is out: (byteMode: true);
 		i: 0;
 		while { i < len } {
 			local Int is b0: Mem:loadByte(ptr: data, byteOffset: i);
 			if { b0 < 128 } then {
 				if { b0 >= 97 && b0 <= 122 } then {
-					out: out . :fromCharCode(code: b0 - 32);
+					out:push(((b0 - 32) & 255) as Byte);
 				} else {
-					out: out . :fromCharCode(code: b0);
+					out:push((b0 & 255) as Byte);
 				}
 				i: i + 1;
 			} else {
 				local Int is vlen: :validUtf8SeqLen(data: data, idx: i, len: len);
 				if { vlen == 0 } then {
-					out: out . String:fromCodePoint(code: 65533);
+					:appendCodePointBytes(out: out, code: 65533);
 					i: i + 1;
 				} else {
 					local Int is cp: :codePointAt(byteIndex: i, default: 65533);
-					local Int is mapped: cp;
-					if { (cp >= 224 && cp <= 246) || (cp >= 248 && cp <= 254) || (cp >= 945 && cp <= 969 && cp != 962) || (cp >= 1072 && cp <= 1103) ||
-						(cp >= 65345 && cp <= 65370) } then {
-						mapped: cp - 32;
-					} else {
-						if { cp == 962 } then {
-							mapped: 931;
-						}
-						if { cp >= 257 && cp <= 311 && (cp & 1) == 1 } then {
-							mapped: cp - 1;
-						}
-						if { cp >= 1104 && cp <= 1119 } then {
-							mapped: cp - 80;
-						}
-					}
-					out: out . String:fromCodePoint(code: mapped);
+					:appendCodePointBytes(out: out, code: uni:toUpperCodePoint(cp: cp));
 					i: i + vlen;
 				}
 			}
 		}
-		return out;
+		return Mem:strFromBytes(srcAddr: out:rawDataAddr(), len: out:length());
 	}
 
 	## Concatenation of this string and [other].

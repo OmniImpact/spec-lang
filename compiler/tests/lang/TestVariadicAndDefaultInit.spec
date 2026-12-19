@@ -56,7 +56,7 @@ Class of SpecUnitTest is TestVariadicAndDefaultInit{
 	}
 
 	Function is testDefaultClassInitAssignsMatchingFields(){
-		local VarBox is b: (title: 'spec', count: 42, ignored: 'nope', count2: 99);
+		local VarBox is b: (title: 'spec', count: 42);
 		Assert:areEqualString('spec', b:title);
 		Assert:areEqualInt(42, b:count);
 		Assert:isTrue(b:active);

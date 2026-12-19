@@ -8,19 +8,15 @@ Class is SynthEngine{
 		['theosynth', 'model', [Instrument, InstrumentVoice, InstrumentRegistry, Waveform]],
 		['base', 'math', as Math()],
 		['base', 'struct', List],
-		['base', 'sys', as Thread()]
+		['base', 'sys', 'thread', Mutex]
 	];
 
 	Int is sampleRate: 22050;
-	Int is mutex: 0;
+	local Mutex is mutex: ();
 	Float is normGain: 1.0;
 
 	InstrumentRegistry is registry: ();
 	Array of InstrumentVoice is voices: Array();
-
-	replace Function is init(){
-		mutex: mutexCreate();
-	}
 
 	## Converts a [midi] note number (A4 = 69 = 440 Hz) to frequency in Hz.
 	Function of Float is midiToFreq(Int is midi){
@@ -37,7 +33,7 @@ Class is SynthEngine{
 		local Float is freq: midiToFreq(midi: midi);
 		local InstrumentVoice is nextVoice: instrument:createVoice(midi: midi, freqHz: freq, sampleRate: sampleRate);
 
-		mutexLock(handle: mutex);
+		mutex:lock();
 		local Int is found: -1;
 		local Int is i: 0;
 		while { i < voices:length() && found < 0 } {
@@ -62,7 +58,7 @@ Class is SynthEngine{
 				voices:add(item: nextVoice);
 			}
 		}
-		mutexUnlock(handle: mutex);
+		mutex:unlock();
 	}
 
 	## Triggers [midi] by looking up [wave] in [registry].
@@ -72,7 +68,7 @@ Class is SynthEngine{
 
 	## Begins smooth release of [midi] (respecting minimum attack hold so fast taps still sound).
 	Function is noteOff(Int is midi){
-		mutexLock(handle: mutex);
+		mutex:lock();
 		times voices:length() { (Int is i)
 			local InstrumentVoice is v: voices:get(index: i);
 			if { v:midi == midi } then {
@@ -83,7 +79,7 @@ Class is SynthEngine{
 				}
 			}
 		}
-		mutexUnlock(handle: mutex);
+		mutex:unlock();
 	}
 
 	local Function is pushSample16(List of Byte is outBuf, Float is sample){
@@ -102,7 +98,7 @@ Class is SynthEngine{
 		local Float is releaseStep: 1.0 / 440.0;
 		local Float is amp: 14000.0;
 
-		mutexLock(handle: mutex);
+		mutex:lock();
 		local Int is nv: voices:length();
 		repeat frames {
 			local Float is sum: 0.0;
@@ -137,14 +133,16 @@ Class is SynthEngine{
 			pushSample16(outBuf: outBuf, sample: out);
 			pushSample16(outBuf: outBuf, sample: out);
 		}
-		mutexUnlock(handle: mutex);
+		mutex:unlock();
 	}
 
-	## Destroys native mutex resources owned by this instance.
+	## Destroys active voice resources owned by this instance.
 	Function is destroy(){
-		if { mutex != 0 } then {
-			mutexDestroy(handle: mutex);
-			mutex: 0;
-		}
+		mutex:withLock(body: local Function(){
+			times voices:length() { (Int is i)
+				voices:get(index: i):destroy();
+			}
+			voices: Array();
+		});
 	}
 }

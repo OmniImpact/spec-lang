@@ -429,6 +429,7 @@ Class of Any is Introspection{
 	Function of String is fieldType(Any is obj, String is name){
 		local String is full: fieldTypeFull(obj: obj, name: name);
 		if { full == '' } then { return ''; }
+		if { full:startsWith(prefix: '[') } then { return 'List'; }
 		local Int is spIdx: full:indexOf(search: ' ', default: -1);
 		local Int is brIdx: full:indexOf(search: '[', default: -1);
 		local Int is duIdx: full:indexOf(search: '__', default: -1);

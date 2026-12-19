@@ -94,6 +94,37 @@ Class is OverloadResolver{
 			local Parameter is lastP: m:params:get(index: m:params:length() - 1);
 			if { lastP:isVariadic && lastP:paramType:name == 'Map' } then {
 				checkVariadicInitRequiredFields(recvCls: recvClsInfo, cd: cd);
+				if { m:params:length() == 1 } then {
+					checkVariadicInitNamedArgs(recvCls: recvClsInfo, cd: cd, recvTypeArgs: recvTypeArgs, displayTarget: sigDisplay);
+				}
+			}
+		}
+	}
+
+	Function is checkVariadicInitNamedArgs(ClassInfo is recvCls, CallData is cd, [SemType] is recvTypeArgs, String is displayTarget){
+		if { recvCls:name == '' || recvCls:name == 'Class' || recvCls:name == 'Object' || recvCls:name == 'Any' || tc:isBindingDeclaration(cls: recvCls) } then {
+			return;
+		}
+		local SemType is recvSem: SemTypes:namedWithParams(name: recvCls:name, params: recvTypeArgs);
+		times cd:args:length() { (Int is ai)
+			local NamedArg is a: cd:args:get(index: ai);
+			if { a:name != '' } then {
+				local SemType is fieldSem: tc:lookupFieldSemType(recvSem: recvSem, fieldName: a:name);
+				if { fieldSem:isEmpty() } then {
+					tc:addError(line: tc:currentLine, msg: "Unknown named argument '{{a:name}}' in call to '{{displayTarget}}.init'.");
+				} else {
+					local SemType is argSem: a:value:getSemType();
+					if { !fieldSem:isAny() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: fieldSem, sourceSem: argSem) } then {
+						local String is msg: tc:errText:errCannotAssignArg(
+							label: a:name,
+							target: displayTarget,
+							method: 'init',
+							fromType: argSem:toDisplayString(),
+							toType: fieldSem:toDisplayString()
+						);
+						tc:addError(line: tc:currentLine, msg: msg);
+					}
+				}
 			}
 		}
 	}
@@ -715,7 +746,7 @@ Class is OverloadResolver{
 	}
 
 	Function is collectUnboundTypeIdents(Type is t, ClassInfo is cls, Array of String is out){
-		if { !t:isReadOnly() && !t:isQueue() && !t:isAtomic() && t:name != '|'
+		if { !t:isReadOnly() && !t:isQueue() && !t:isAtomic() && !t:isLocked() && t:name != '|'
 			&& isUnboundTypeIdent(tp: t:name, cls: cls) && out:indexOf(search: t:name, default: -1) < 0 } then {
 			out:add(item: t:name);
 		}

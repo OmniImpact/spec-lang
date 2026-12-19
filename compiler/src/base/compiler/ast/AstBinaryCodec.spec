@@ -51,12 +51,12 @@ Class is AstBinaryCodec{
 
 	local Function of Int is typeKindToByte(TypeKind is k){
 		return match(on: k, when: [
-			TypeKind:NORMAL: { 0 }, TypeKind:READ_ONLY: { 1 }, TypeKind:QUEUE: { 2 }, TypeKind:ATOMIC: { 3 }
+			TypeKind:NORMAL: { 0 }, TypeKind:READ_ONLY: { 1 }, TypeKind:QUEUE: { 2 }, TypeKind:ATOMIC: { 3 }, TypeKind:LOCKED: { 4 }
 		]);
 	}
 
 	local Function of TypeKind is byteToTypeKind(Int is b){
-		local [TypeKind] is tbl: [TypeKind:NORMAL, TypeKind:READ_ONLY, TypeKind:QUEUE, TypeKind:ATOMIC];
+		local [TypeKind] is tbl: [TypeKind:NORMAL, TypeKind:READ_ONLY, TypeKind:QUEUE, TypeKind:ATOMIC, TypeKind:LOCKED];
 		if { b >= 0 && b < tbl:length() } then { return tbl:get(index: b); }
 		return TypeKind:NORMAL;
 	}
@@ -226,6 +226,10 @@ Class is AstBinaryCodec{
 			SemType:AtomicOf: local Function(SemType is scalar){
 				w:writeByte(v: 11);
 				writeSemType(w: w, st: scalar, atoms: atoms, atomIds: atomIds);
+			},
+			SemType:LockedOf: local Function(SemType is inner){
+				w:writeByte(v: 12);
+				writeSemType(w: w, st: inner, atoms: atoms, atomIds: atomIds);
 			}
 		];
 	}
@@ -266,6 +270,7 @@ Class is AstBinaryCodec{
 		if { tag == 9 } then { return SemType:ReadOnlyOf(inner: readSemType(r: r, atoms: atoms)); }
 		if { tag == 10 } then { return SemType:QueueOf(elem: readSemType(r: r, atoms: atoms)); }
 		if { tag == 11 } then { return SemType:AtomicOf(scalar: readSemType(r: r, atoms: atoms)); }
+		if { tag == 12 } then { return SemType:LockedOf(inner: readSemType(r: r, atoms: atoms)); }
 		return SemType:Empty;
 	}
 

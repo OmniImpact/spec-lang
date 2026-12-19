@@ -575,7 +575,7 @@ Class of Buf is Str{
 	##
 	## @param delimiter: Separator string.
 	## @param fn: Callback receiving zero-based segment index and byte range [start, end).
-	Function is splitEach(Str is delimiter, Function is fn){
+	Function is splitEach(Str is delimiter, Function(Int, Int, Int) is fn){
 		local Int is slen: :length();
 		if { slen == 0 } then { return; }
 		local Int is dlen: delimiter:length();

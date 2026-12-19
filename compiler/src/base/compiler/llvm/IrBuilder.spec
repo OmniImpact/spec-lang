@@ -273,7 +273,7 @@ Class is IrBuilder{
 		if { t:isReadOnly() && t:params:length() >= 1 } then {
 			return :irTypeForNode(t: t:params:get(index: 0));
 		}
-		if { t:isQueue() || t:isAtomic() } then {
+		if { t:isQueue() || t:isAtomic() || t:isLocked() } then {
 			return IrType:Ptr;
 		}
 		return :irTypeFor(specType: t:name);
@@ -286,6 +286,7 @@ Class is IrBuilder{
 			SemType:ReadOnlyOf: local Function of IrType(SemType is inner){ return :irTypeForSem(st: inner); },
 			SemType:QueueOf: local Function of IrType(SemType is _elem){ return IrType:Ptr; },
 			SemType:AtomicOf: local Function of IrType(SemType is _scalar){ return IrType:Ptr; },
+			SemType:LockedOf: local Function of IrType(SemType is _inner){ return IrType:Ptr; },
 			SemType:Prim: local Function of IrType(Primitive is kind){
 				return match(on: kind, when: [
 					[Primitive:INT8, Primitive:BYTE, Primitive:UINT8]: { IrType:I8 },
@@ -311,6 +312,7 @@ Class is IrBuilder{
 			SemType:ReadOnlyOf: local Function of Boolean(SemType is inner){ return :isArcTypeSem(st: inner); },
 			SemType:QueueOf: local Function of Boolean(SemType is _elem){ return true; },
 			SemType:AtomicOf: local Function of Boolean(SemType is _scalar){ return true; },
+			SemType:LockedOf: local Function of Boolean(SemType is _inner){ return true; },
 			SemType:Prim: local Function of Boolean(Primitive is kind){
 				return kind == Primitive:STRING || kind == Primitive:FUNCTION;
 			},
@@ -330,7 +332,7 @@ Class is IrBuilder{
 		if { t:isReadOnly() && t:params:length() >= 1 } then {
 			return :isArcTypeNode(t: t:params:get(index: 0));
 		}
-		if { t:isQueue() || t:isAtomic() } then {
+		if { t:isQueue() || t:isAtomic() || t:isLocked() } then {
 			return true;
 		}
 		local String is specType: t:name;
@@ -409,6 +411,19 @@ Class is IrBuilder{
 		));
 		:emitClaimPool(val: cell);
 		return cell;
+	}
+
+	## Allocates a new ARC-managed `Locked` guard wrapping [val] and claims it in the active pool.
+	Function of String is emitLockedNew(String is val, IrType is fromTy){
+		local String is ptrVal: :castIfNeeded(val: val, fromTy: fromTy, toTy: IrType:Ptr);
+		local String is lkObj: :nextTmp();
+		:emit(inst: IrInst:AllocObj(dst: lkObj, structName: 'Locked', destroyFn: :destroyFnFor(structName: 'Locked')));
+		:emit(inst: IrInst:IrCall(
+			dst: '', hasDst: false, retType: IrType:Void,
+			callee: 'Locked_init', argTypes: [IrType:Ptr, IrType:Ptr], args: [lkObj, ptrVal]
+		));
+		:emitClaimPool(val: lkObj);
+		return lkObj;
 	}
 
 	## Registers the canonical `%struct.SpecUnion` runtime struct and its ARC destroy/visit
@@ -2448,10 +2463,14 @@ Class is IrBuilder{
 	## Saves current map hints and applies hints from an AST [Type] if it is a parameterized Map.
 	Function of [String] is pushMapHintsFromType(Type is t){
 		local [String] is saved: :saveMapHints();
-		if { t:name == 'Map' && t:params:length() >= 1 } then {
-			expectedMapKeyType: t:params:get(index: 0):name;
-			if { t:params:length() >= 2 } then {
-				expectedMapValType: t:params:get(index: 1):name;
+		local Type is inner: t;
+		if { (inner:isReadOnly() || inner:isLocked()) && inner:params:length() >= 1 } then {
+			inner: inner:params:get(index: 0);
+		}
+		if { inner:name == 'Map' && inner:params:length() >= 1 } then {
+			expectedMapKeyType: inner:params:get(index: 0):name;
+			if { inner:params:length() >= 2 } then {
+				expectedMapValType: inner:params:get(index: 1):name;
 			}
 		}
 		return saved;

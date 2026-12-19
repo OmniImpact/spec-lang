@@ -1299,6 +1299,39 @@ Class is CallTypeInferrer{
 		return primSem;
 	}
 
+	local Function of SemType is inferLockedCall(CallData is call, SemType is innerSem, String is method){
+		local String is iDisp: innerSem:toDisplayString();
+		return match method when [
+			'with': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:with(action:)' requires 1 argument.");
+				} else {
+					local SemType is expFn: SemTypes:fnSig(ret: SemTypes:VOID, fnParams: [innerSem]);
+					local SemType is aSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: expFn);
+					if { !aSem:isAny() && !tc:isAssignableSem(targetSem: expFn, sourceSem: aSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:with' expects 'Function({{iDisp}})', found '{{aSem:toDisplayString()}}'.");
+					}
+				}
+				SemTypes:VOID
+			},
+			'set': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:set(value:)' requires 1 argument.");
+				} else {
+					local SemType is vSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: innerSem);
+					if { !tc:isAssignableSem(targetSem: innerSem, sourceSem: vSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Locked '||{{iDisp}}||:set' expects '{{iDisp}}', found '{{vSem:toDisplayString()}}'.");
+					}
+				}
+				SemTypes:VOID
+			},
+			else: {
+				tc:addError(line: tc:currentLine, msg: "Unknown method '{{method}}' on locked type '||{{iDisp}}||'.");
+				SemTypes:ANY
+			}
+		];
+	}
+
 	local Function of SemType is inferAtomicCall(CallData is call, SemType is scalarSem, String is method){
 		local String is sDisp: scalarSem:toDisplayString();
 		return match method when [
@@ -1489,6 +1522,9 @@ Class is CallTypeInferrer{
 		}, { targetStr });
 		if { targetSem:isAtomic() } then {
 			return inferAtomicCall(call: call, scalarSem: targetSem:atomicScalar(), method: method);
+		}
+		if { targetSem:isLocked() } then {
+			return inferLockedCall(call: call, innerSem: targetSem:lockedInner(), method: method);
 		}
 		if { targetSem:isQueue() } then {
 			return inferQueueCall(call: call, elemSem: targetSem:queueElem(), method: method);

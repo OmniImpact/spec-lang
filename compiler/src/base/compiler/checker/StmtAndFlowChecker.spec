@@ -362,6 +362,8 @@ Class is StmtAndFlowChecker{
 							} else {
 								if { targetSem:isAtomic() && !valSem:isAtomic() } then {
 									tc:addError(line: stmt:line, msg: "Cannot assign scalar directly to atomic variable '{{aName}}'; use '{{aName}}:set(value: ...)' instead.");
+								} else if { targetSem:isLocked() && !valSem:isLocked() } then {
+									tc:addError(line: stmt:line, msg: "Cannot assign value directly to locked variable '{{aName}}'; use '{{aName}}:set(value: ...)' instead.");
 								}
 							}
 						},

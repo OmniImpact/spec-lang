@@ -13,6 +13,17 @@ Class is Mem{
 		['base', 'sys', as Conditional()]
 	];
 
+	## Minimum valid heap object address (values below this are null or unboxed scalars).
+	held Int is MIN_OBJ_ADDR: 4096;
+	## Byte offset of the first instance field (inline spinlock state) in runtime objects.
+	held Int is LOCK_FIELD_OFFSET: 16;
+	## Byte offset of the data pointer in `SpecBuf` / `Str` / `String` objects.
+	held Int is BUF_DATA_OFFSET: 0;
+	## Byte offset of the byte length in `SpecBuf` / `Str` / `String` objects.
+	held Int is BUF_LEN_OFFSET: 8;
+	## Byte offset of the lazy UTF-8 rune checkpoint table pointer in `SpecBuf` / `String`.
+	held Int is BUF_CHECKPOINT_OFFSET: 40;
+
 	## Computes/returns alloc (`Int`) from [bytes].
 	Function of Int is alloc(Int is bytes){
 		return base:sysinternal:Mem:alloc(bytes: bytes);
@@ -131,6 +142,22 @@ Class is Mem{
 	Function of Any is addrToObj(Int is addr, Any is default){
 		if { addr == 0 } then { return default; }
 		return base:sysinternal:Mem:addrToObj(addr: addr);
+	}
+
+	## Converts an object address [addr] to [Any], lazily invoking [fallback] only when [addr] is 0.
+	Function of Any is addrToObjOr(Int is addr, Function of Any is fallback){
+		if { addr == 0 } then { return fallback(); }
+		return base:sysinternal:Mem:addrToObj(addr: addr);
+	}
+
+	## Returns `true` when raw address [addr] represents a valid heap object pointer.
+	Function of Boolean is isValidAddr(Int is addr){
+		return addr >= Mem:MIN_OBJ_ADDR;
+	}
+
+	## Returns `true` when [obj] holds a valid heap object pointer (neither null nor an unboxed scalar).
+	Function of Boolean is isValidObj(Any is obj){
+		return objToAddr(obj: obj) >= Mem:MIN_OBJ_ADDR;
 	}
 
 	## Boxes a raw unboxed scalar [val] (e.g. Int, Byte, Float bits) into an [Any] slot.

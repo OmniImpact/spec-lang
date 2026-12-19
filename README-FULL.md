@@ -178,17 +178,19 @@ replace [[String]] is using: [
   local Function of Point(Int, Int) is makePoint: Point:init;
   ```
 
-- **Language-Level Thread-Safe Types (`<<T>>`, `>>T<<`, `|Scalar|`)**: Thread safety is built directly into the type system with zero wrapper boilerplate:
+- **Language-Level Thread-Safe Types (`<<T>>`, `>>T<<`, `|Scalar|`, `||T||`)**: Thread safety is built directly into the type system with zero wrapper boilerplate:
   - `<<T>>` marks a reference deeply read-only; field reads and collection indexing recursively propagate `<<...>>`, and calling any mutating method fails at compile time.
   - `>>T<<` declares a thread-safe buffered FIFO queue (`push`, `pop`, `take`, `tryPop`, `tryTake`, `drain`, `close`, `isClosed`, `isEmpty`, `length`), constructible via shorthand `()` or `(item1, ...)` and supporting bound method references (`q:push`, `q:close`).
   - `|Scalar|` declares a lock-free atomic scalar cell (`get`, `set`, `add`, `sub`, `cas`) backed by inline LLVM atomic instructions.
+  - `||T||` declares a mutex-guarded shared mutable object (for non-scalar types such as `||Array of String||`, `||[Int]||`, `||Map[String, Int]||`, or domain classes) backed by `base:sys:Locked`, exposing scoped `with(action:)` (with guaranteed `Defer` unlock on exit/unwind) and atomic `set(value:)`. Plain containers (`List`, `Array`, `Map`) stay lock-free and fast on their owning thread; wrap them in `||T||` whenever cross-thread mutable sharing is needed.
   ```spec
   local <<Config>> is cfg: Config(label: 'build', workers: 4);
   local >>String<< is events: ();
   local |Int| is completed: 0;
+  local ||Map[String, Int]|| is counts: Map();
   ```
 
-- **Isolated, Thread-Safe Anonymous Classes**: Inline anonymous classes (`Class of Parent { (Type is field: outerExpr, ...) member* }`) are self-contained instances that cannot implicitly reach into outer scope. Any state passed through the optional header must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ThreadPool:map`:
+- **Isolated, Thread-Safe Anonymous Classes**: Inline anonymous classes (`Class of Parent { (Type is field: outerExpr, ...) member* }`) are self-contained instances that cannot implicitly reach into outer scope. Any state passed through the optional header must be thread-safe (`<<T>>`, `>>T<<`, `|Scalar|`, `||T||`, scalars, or `base:sys:thread` handles), making anonymous classes directly dispatchable to `ThreadScope:spawn`, `ThreadScope:spawnService`, `ThreadPool:forEach`, and `ThreadPool:map`:
   ```spec
   local Task of Int is t: scope:spawn(
   	priority: ThreadPriority:HIGH,
@@ -442,7 +444,7 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL
 | **Error handling** | Required defaults, callback pairs, `Result[T, E]`, `SpecError` / `SpecErrorHandler` | Return codes and `errno`, trivially ignored | Checked / unchecked exceptions | `Result<T, E>` + `?` propagation |
 | **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
 | **Conditionals** | `if { ... } then { ... } else if { ... } then { ... } else { ... }`, `unless`, `try { ... } guard { ... }`, `match val when [ ... ]`, and `match [ ... ]` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
-| **Concurrency** | Language-level thread-safe types (`<<T>>` deep read-only with structural purity checks, `>>T<<` FIFO queues, `\|Scalar\|` lock-free atomics) + isolated anonymous classes (`TaskWorker`, `ServiceWorker`, `ItemMapper`, `ItemVisitor`); structured lifetimes via `ThreadScope:open` + `Task` + `ThreadPool` (`forEach`, `map`, `mapFn`, `mapIndices`) + `ThreadPriority`; compile-time scope-escape and mutable-capture rejection; async `File`/`Time`/`Http` | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
+| **Concurrency** | Language-level thread-safe types (`<<T>>` deep read-only with structural purity checks, `>>T<<` FIFO queues, `\|Scalar\|` lock-free atomics, `\|\|T\|\|` mutex-guarded shared objects) + isolated anonymous classes (`TaskWorker`, `ServiceWorker`, `ItemMapper`, `ItemVisitor`); structured lifetimes via `ThreadScope:open` + `Task` + `ThreadPool` (`forEach`, `map`, `mapFn`, `mapIndices`) + `ThreadPriority` + `Mutex`; compile-time scope-escape and mutable-capture rejection; async `File`/`Time`/`Http` | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
 | **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `compiler/runtime/pal_*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |
 
