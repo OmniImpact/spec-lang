@@ -47,6 +47,9 @@ Class is IrFnState{
 	Boolean is curFnUsesDefer: false;
 	Boolean is curFnDeferExitRan: false;
 	String is curInlineCatchLbl: '';
+	String is curFnSharedUnwindFn: '';
+	String is curFnSharedUnwindLbl: '';
+	String is curFnUnwindLineSlot: '';
 	String is inlineReturnSlot: '';
 	String is inlineReturnEndLbl: '';
 	IrType is inlineReturnTy: IrType:Void;

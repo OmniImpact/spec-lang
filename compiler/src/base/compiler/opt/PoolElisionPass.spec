@@ -87,6 +87,7 @@ Class of SpecOptimizer is PoolElisionPass{
 	local Function is analyzeModule(
 		IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
 	){
+		vtFam:precomputeFnCalls(mod: mod);
 		local Map of Boolean is balancedFrame: Map();
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);

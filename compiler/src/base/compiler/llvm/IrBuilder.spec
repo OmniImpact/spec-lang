@@ -66,6 +66,9 @@ Class is IrBuilder{
 	## instead of the frame's unwind path. The pending error is consumed by
 	## the catch block's takePendingError.
 	String is curInlineCatchLbl: '';
+	String is curFnSharedUnwindFn: '';
+	String is curFnSharedUnwindLbl: '';
+	String is curFnUnwindLineSlot: '';
 	## When set (inside a generated lazy-field initializer between the
 	## winning CAS and the ready stamp), every unwind path through the
 	## frame first resets the lazy state to 0, so a failed initializer is
@@ -470,6 +473,9 @@ Class is IrBuilder{
 		st:curFnUsesDefer: curFnUsesDefer;
 		st:curFnDeferExitRan: curFnDeferExitRan;
 		st:curInlineCatchLbl: curInlineCatchLbl;
+		st:curFnSharedUnwindFn: curFnSharedUnwindFn;
+		st:curFnSharedUnwindLbl: curFnSharedUnwindLbl;
+		st:curFnUnwindLineSlot: curFnUnwindLineSlot;
 		st:inlineReturnSlot: inlineReturnSlot;
 		st:inlineReturnEndLbl: inlineReturnEndLbl;
 		st:inlineReturnTy: inlineReturnTy;
@@ -510,6 +516,9 @@ Class is IrBuilder{
 		curFnUsesDefer: st:curFnUsesDefer;
 		curFnDeferExitRan: st:curFnDeferExitRan;
 		curInlineCatchLbl: st:curInlineCatchLbl;
+		curFnSharedUnwindFn: st:curFnSharedUnwindFn;
+		curFnSharedUnwindLbl: st:curFnSharedUnwindLbl;
+		curFnUnwindLineSlot: st:curFnUnwindLineSlot;
 		inlineReturnSlot: st:inlineReturnSlot;
 		inlineReturnEndLbl: st:inlineReturnEndLbl;
 		inlineReturnTy: st:inlineReturnTy;

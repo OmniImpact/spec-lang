@@ -143,6 +143,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 		IrModule is mod, VtableFamily is vtFam,
 		Map of Boolean is definedFns, Map of Boolean is alwaysPanic, Map of Boolean is readOnly
 	){
+		vtFam:precomputeFnCalls(mod: mod);
 		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {

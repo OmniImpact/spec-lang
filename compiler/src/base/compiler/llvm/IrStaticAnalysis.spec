@@ -1777,7 +1777,7 @@ Class is IrStaticAnalysis{
 		return false;
 	}
 
-	Function is emitUnwindCurrentFrame(Boolean is recordFrame){
+	Function is emitUnwindCurrentFrame(Boolean is recordFrame, String is lineValOverride: ''){
 		if { b:curLazyStateResetSlot != '' } then {
 			local String is rsp: b:nextTmp();
 			b:emit(inst: IrInst:Load(dst: rsp, slot: b:curLazyStateResetSlot, ty: IrType:I64));
@@ -1806,8 +1806,11 @@ Class is IrStaticAnalysis{
 			local String is cStr: b:emitConstStrVal(value: b:currentClass);
 			local String is mStr: b:emitConstStrVal(value: b:currentMethod);
 			local String is fStr: b:emitConstStrVal(value: b:curFn:sourceFile);
-			local String is lVal: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: lVal, value: b:currentLine));
+			local String is lVal: lineValOverride;
+			if { lVal == '' } then {
+				lVal: b:nextTmp();
+				b:emit(inst: IrInst:ConstInt(dst: lVal, value: b:currentLine));
+			}
 			b:emit(inst: IrInst:IrCall(
 				dst: '', hasDst: false, retType: IrType:Void, callee: 'Pool_recordPendingFrame',
 				argTypes: [IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:Ptr, IrType:I64],
@@ -1912,7 +1915,28 @@ Class is IrStaticAnalysis{
 		if { b:curInlineCatchLbl == '' } then {
 			local IrBlock is unwindBlk: b:curFn:addBlock(label: unwindLbl);
 			b:switchBlock(blk: unwindBlk);
-			emitUnwindCurrentFrame(recordFrame: true);
+			if { b:curLazyStateResetSlot == '' } then {
+				local Boolean is needShared: b:curFnSharedUnwindFn != b:curFn:name || b:curFnSharedUnwindLbl == '';
+				if { needShared } then {
+					b:curFnSharedUnwindFn: b:curFn:name;
+					b:curFnSharedUnwindLbl: b:nextLabel(prefix: 'err_unwind_epilogue');
+					b:curFnUnwindLineSlot: b:nextTmp();
+					b:emit(inst: IrInst:Alloca(slot: b:curFnUnwindLineSlot, ty: IrType:I64));
+				}
+				local String is siteLine: b:nextTmp();
+				b:emit(inst: IrInst:ConstInt(dst: siteLine, value: b:currentLine));
+				b:emit(inst: IrInst:Store(slot: b:curFnUnwindLineSlot, val: siteLine, ty: IrType:I64));
+				b:terminate(inst: IrInst:Br(target: b:curFnSharedUnwindLbl));
+				if { needShared } then {
+					local IrBlock is sharedBlk: b:curFn:addBlock(label: b:curFnSharedUnwindLbl);
+					b:switchBlock(blk: sharedBlk);
+					local String is loadedLine: b:nextTmp();
+					b:emit(inst: IrInst:Load(dst: loadedLine, slot: b:curFnUnwindLineSlot, ty: IrType:I64));
+					emitUnwindCurrentFrame(recordFrame: true, lineValOverride: loadedLine);
+				}
+			} else {
+				emitUnwindCurrentFrame(recordFrame: true);
+			}
 		}
 
 		local IrBlock is contBlk: b:curFn:addBlock(label: contLbl);
