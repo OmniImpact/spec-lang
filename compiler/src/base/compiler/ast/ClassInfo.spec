@@ -356,4 +356,73 @@ Class is ClassInfo{
 	Function is setSourceFile(String is file){
 		sourceFile: file;
 	}
+
+	local Function of String is matchUsingTarget(Expression is expr, String is bareName){
+		local String is hit: '';
+		match expr when [
+			Expression:Ident: local Function(String is s){
+				if { s == bareName } then { hit: s; }
+			},
+			Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
+				if { target == bareName } then {
+					match inner when [
+						Expression:Ident: local Function(String is orig){ hit: orig; }
+					] default {}
+				}
+			}
+		] default {}
+		return hit;
+	}
+
+	local Function of String is matchUsingSegs([Expression] is segs, String is bareName){
+		local String is nsJoined: '';
+		local String is targetOrig: '';
+		times segs:length() { (Int is si)
+			local Expression is seg: segs:get(index: si);
+			match seg when [
+				Expression:StringLit: local Function(String is s){
+					if { s != '*' } then {
+						nsJoined: if({ nsJoined == '' }, { s }, { "{{nsJoined}}:{{s}}" });
+					}
+				},
+				Expression:ArrayLit: local Function([Expression] is grpItems){
+					times grpItems:length() { (Int is gi)
+						local String is m: matchUsingTarget(expr: grpItems:get(index: gi), bareName: bareName);
+						if { m != '' } then { targetOrig: m; }
+					}
+				}
+			] default {
+				local String is m: matchUsingTarget(expr: seg, bareName: bareName);
+				if { m != '' } then { targetOrig: m; }
+			}
+		}
+		if { targetOrig != '' && nsJoined != '' } then { return "{{nsJoined}}:{{targetOrig}}"; }
+		return '';
+	}
+
+	## Scans this class's own `using` declaration for [bareName] without recursing into bases.
+	Function of String is directImportQualifiedFor(String is bareName){
+		local String is found: '';
+		local Int is mi: 0;
+		while { found == '' && mi < members:length() } {
+			local Member is m: members:get(index: mi);
+			if { m:name == 'using' && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is items){
+						local Int is ii: 0;
+						while { found == '' && ii < items:length() } {
+							match items:get(index: ii) when [
+								Expression:ArrayLit: local Function([Expression] is segs){
+									found: matchUsingSegs(segs: segs, bareName: bareName);
+								}
+							] default {}
+							ii++;
+						}
+					}
+				] default {}
+			}
+			mi++;
+		}
+		return found;
+	}
 }

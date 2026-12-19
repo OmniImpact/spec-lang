@@ -20,7 +20,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrParam, IrType, RuntimeSymbols]],
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'iterator']
@@ -139,27 +139,23 @@ Class of SpecOptimizer is ArcBorrowPass{
 		});
 	}
 
-	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		local VtableFamily is vtFam: (mod: mod);
-		local Map of Boolean is definedFns: Map();
-		local Map of Boolean is alwaysPanic: Map();
-		local Map of Boolean is readOnly: Map();
-
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
+	local Function is analyzeModule(
+		IrModule is mod, VtableFamily is vtFam,
+		Map of Boolean is definedFns, Map of Boolean is alwaysPanic, Map of Boolean is readOnly
+	){
+		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				definedFns:set(key: fn:name, value: true);
 				readOnly:set(key: fn:name, value: isLocallyReadOnly(fn: fn, vtFam: vtFam));
 			}
-			fi++;
 		}
 
+		# Fixed-point: identify noreturn functions whose every path panics.
 		local Boolean is panicChanged: true;
 		while { panicChanged } {
 			panicChanged: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
+			times mod:functions:length() { (Int is fi)
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
 					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
@@ -167,15 +163,14 @@ Class of SpecOptimizer is ArcBorrowPass{
 						panicChanged: true;
 					}
 				}
-				fi++;
 			}
 		}
 
+		# Fixed-point: propagate non-read-only status from callees to callers.
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
+			times mod:functions:length() { (Int is fi)
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && readOnly:get(key: fn:name, default: false) } then {
 					if { !callsOnlyReadOnly(fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic) } then {
@@ -183,9 +178,16 @@ Class of SpecOptimizer is ArcBorrowPass{
 						changed: true;
 					}
 				}
-				fi++;
 			}
 		}
+	}
+
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local VtableFamily is vtFam: (mod: mod);
+		local Map of Boolean is definedFns: Map();
+		local Map of Boolean is alwaysPanic: Map();
+		local Map of Boolean is readOnly: Map();
+		analyzeModule(mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, readOnly: readOnly);
 
 		local Int is nFn: mod:functions:length();
 		local Map of Boolean is returnsClaimed: Map();
@@ -204,8 +206,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 		local Int is rem: nFn % nWorkers;
 		local [Task of [String]] is bTasks: [];
 		local Int is curStart: 0;
-		local Int is w: 0;
-		while { w < nWorkers } {
+		times nWorkers { (Int is w)
 			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
@@ -214,7 +215,6 @@ Class of SpecOptimizer is ArcBorrowPass{
 				scope: scope, mod: mod, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic,
 				sIdx: sIdx, eIdx: eIdx
 			));
-			w++;
 		}
 		times bTasks:length() { (Int is wi)
 			local [String] is claimed: bTasks:get(index: wi):await();
@@ -223,8 +223,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 
 		local [Task of Int] is dTasks: [];
 		curStart: 0;
-		w: 0;
-		while { w < nWorkers } {
+		times nWorkers { (Int is w)
 			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
@@ -232,7 +231,6 @@ Class of SpecOptimizer is ArcBorrowPass{
 			dTasks:push(item: spawnDupClaimWorker(
 				scope: scope, mod: mod, returnsClaimed: returnsClaimed, sIdx: sIdx, eIdx: eIdx
 			));
-			w++;
 		}
 		times dTasks:length() { (Int is wi)
 			dTasks:get(index: wi):await();
@@ -244,78 +242,16 @@ Class of SpecOptimizer is ArcBorrowPass{
 		local Map of Boolean is definedFns: Map();
 		local Map of Boolean is alwaysPanic: Map();
 		local Map of Boolean is readOnly: Map();
+		analyzeModule(mod: mod, vtFam: vtFam, definedFns: definedFns, alwaysPanic: alwaysPanic, readOnly: readOnly);
 
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				definedFns:set(key: fn:name, value: true);
-				readOnly:set(key: fn:name, value: isLocallyReadOnly(fn: fn, vtFam: vtFam));
-			}
-			fi++;
-		}
-
-		# Fixed-point: identify noreturn functions whose every path panics.
-		local Boolean is panicChanged: true;
-		while { panicChanged } {
-			panicChanged: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
-					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
-						alwaysPanic:set(key: fn:name, value: true);
-						panicChanged: true;
-					}
-				}
-				fi++;
-			}
-		}
-
-		# Fixed-point: propagate non-read-only status from callees to callers.
-		local Boolean is changed: true;
-		while { changed } {
-			changed: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && readOnly:get(key: fn:name, default: false) } then {
-					if { !callsOnlyReadOnly(fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic) } then {
-						readOnly:set(key: fn:name, value: false);
-						changed: true;
-					}
-				}
-				fi++;
-			}
-		}
-
+		local Int is nFn: mod:functions:length();
 		local Map of Boolean is returnsClaimed: Map();
-		fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				if { readOnly:get(key: fn:name, default: false) } then {
-					elideBorrowedRetains(fn: fn);
-				} else {
-					elideBorrowedRetainsInPoolRegions(
-						fn: fn, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
-					);
-				}
-				if { fnReturnsClaimedPtr(fn: fn) } then {
-					returnsClaimed:set(key: fn:name, value: true);
-				}
-			}
-			fi++;
-		}
-
-		fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				elideDuplicatePoolClaims(fn: fn, returnsClaimed: returnsClaimed);
-			}
-			fi++;
-		}
+		local [String] is claimed: borrowRange(
+			mod: mod, vtFam: vtFam, definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic,
+			sIdx: 0, eIdx: nFn
+		);
+		each claimed { (String is fnm) returnsClaimed:set(key: fnm, value: true); }
+		dupClaimRange(mod: mod, returnsClaimed: returnsClaimed, sIdx: 0, eIdx: nFn);
 	}
 
 	## Returns true when every Ptr return in [fn] is immediately preceded by

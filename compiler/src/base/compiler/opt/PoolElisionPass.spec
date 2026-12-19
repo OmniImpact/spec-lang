@@ -84,28 +84,25 @@ Class of SpecOptimizer is PoolElisionPass{
 		});
 	}
 
-	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
-		local VtableFamily is vtFam: (mod: mod);
-		local Map of IrFunction is fnMap: Map();
-		local Map of Boolean is mayClaimToCaller: Map();
+	local Function is analyzeModule(
+		IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+	){
 		local Map of Boolean is balancedFrame: Map();
-
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
+		times mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				fnMap:set(key: fn:name, value: fn);
 				balancedFrame:set(key: fn:name, value: hasBalancedEntryFrame(fn: fn));
 				mayClaimToCaller:set(key: fn:name, value: false);
 			}
-			fi++;
 		}
 
+		# Fixed-point: a defined function may leave items on the caller's pool if
+		# it lacks a balanced entry/exit pool frame AND can execute a claim/alloc.
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
+			times mod:functions:length() { (Int is fi)
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
 					if { !balancedFrame:get(key: fn:name, default: false) } then {
@@ -115,9 +112,15 @@ Class of SpecOptimizer is PoolElisionPass{
 						}
 					}
 				}
-				fi++;
 			}
 		}
+	}
+
+	replace Function is runOnModuleScoped(IrModule is mod, ThreadScope is scope, Int is threads: 1){
+		local VtableFamily is vtFam: (mod: mod);
+		local Map of IrFunction is fnMap: Map();
+		local Map of Boolean is mayClaimToCaller: Map();
+		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
 
 		local Int is nFn: mod:functions:length();
 		if { threads <= 1 || nFn <= 1 } then {
@@ -129,8 +132,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		local Int is rem: nFn % nWorkers;
 		local [Task of Int] is workerTasks: [];
 		local Int is curStart: 0;
-		local Int is w: 0;
-		while { w < nWorkers } {
+		times nWorkers { (Int is w)
 			local Int is cnt: baseCount + if({ w < rem }, { 1 }, { 0 });
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
@@ -139,7 +141,6 @@ Class of SpecOptimizer is PoolElisionPass{
 				scope: scope, mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller,
 				sIdx: sIdx, eIdx: eIdx
 			));
-			w++;
 		}
 		times workerTasks:length() { (Int is wi)
 			workerTasks:get(index: wi):await();
@@ -150,47 +151,8 @@ Class of SpecOptimizer is PoolElisionPass{
 		local VtableFamily is vtFam: (mod: mod);
 		local Map of IrFunction is fnMap: Map();
 		local Map of Boolean is mayClaimToCaller: Map();
-		local Map of Boolean is balancedFrame: Map();
-
-		local Int is fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				fnMap:set(key: fn:name, value: fn);
-				balancedFrame:set(key: fn:name, value: hasBalancedEntryFrame(fn: fn));
-				mayClaimToCaller:set(key: fn:name, value: false);
-			}
-			fi++;
-		}
-
-		# Fixed-point: a defined function may leave items on the caller's pool if
-		# it lacks a balanced entry/exit pool frame AND can execute a claim/alloc.
-		local Boolean is changed: true;
-		while { changed } {
-			changed: false;
-			fi: 0;
-			while { fi < mod:functions:length() } {
-				local IrFunction is fn: mod:functions:get(index: fi);
-				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
-					if { !balancedFrame:get(key: fn:name, default: false) } then {
-						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
-							mayClaimToCaller:set(key: fn:name, value: true);
-							changed: true;
-						}
-					}
-				}
-				fi++;
-			}
-		}
-
-		fi: 0;
-		while { fi < mod:functions:length() } {
-			local IrFunction is fn: mod:functions:get(index: fi);
-			if { !fn:isExternal } then {
-				elideInFunction(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
-			}
-			fi++;
-		}
+		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+		elideRange(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, sIdx: 0, eIdx: mod:functions:length());
 	}
 
 	local Function of Boolean is hasBalancedEntryFrame(IrFunction is fn){

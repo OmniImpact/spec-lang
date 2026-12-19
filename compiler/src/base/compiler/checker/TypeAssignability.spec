@@ -5,13 +5,12 @@ Class is TypeAssignability{
 	replace [String] is namespace: ['base', 'compiler', 'checker'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Type, SemType, Expression, Member, MemberKind, ClassInfo, ContractMethod, Primitive]],
+		['base', 'compiler', 'ast', [Type, SemType, Member, MemberKind, ClassInfo, ContractMethod, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', [TypeChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
-		['base', 'iterator'],
-		['base', 'sys', as Output()]
+		['base', 'iterator']
 	];
 
 	TypeChecker is tc;
@@ -145,67 +144,7 @@ Class is TypeAssignability{
 
 	## Scans [cls]'s own `using` declaration for [bareName] without recursing into bases.
 	Function of String is directImportQualifiedFor(ClassInfo is cls, String is bareName){
-		local String is found: '';
-		local Int is mi: 0;
-		while { found == '' && mi < cls:members:length() } {
-			local Member is m: cls:members:get(index: mi);
-			if { m:name == 'using' && m:hasInit } then {
-				match m:initExpr when [
-					Expression:ArrayLit: local Function([Expression] is items){
-						local Int is ii: 0;
-						while { found == '' && ii < items:length() } {
-							match items:get(index: ii) when [
-								Expression:ArrayLit: local Function([Expression] is segs){
-									local String is nsJoined: '';
-									local String is targetOrig: '';
-									times segs:length() { (Int is si)
-										match segs:get(index: si) when [
-											Expression:StringLit: local Function(String is s){
-												if { s != '*' } then {
-													nsJoined: if({ nsJoined == '' }, { s }, { nsJoined . ':' . s });
-												}
-											},
-											Expression:Ident: local Function(String is s){
-												if { s == bareName } then { targetOrig: s; }
-											},
-											Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-												if { target == bareName } then {
-													match inner when [
-														Expression:Ident: local Function(String is orig){ targetOrig: orig; }
-													] default {}
-												}
-											},
-											Expression:ArrayLit: local Function([Expression] is grpItems){
-												times grpItems:length() { (Int is gi)
-													match grpItems:get(index: gi) when [
-														Expression:Ident: local Function(String is gs){
-															if { gs == bareName } then { targetOrig: gs; }
-														},
-														Expression:Cast: local Function(Expression is inner, String is target, [Expression] is args){
-															if { target == bareName } then {
-																match inner when [
-																	Expression:Ident: local Function(String is orig){ targetOrig: orig; }
-																] default {}
-															}
-														}
-													] default {}
-												}
-											}
-										] default {}
-									}
-									if { targetOrig != '' && nsJoined != '' } then {
-										found: "{{nsJoined}}:{{targetOrig}}";
-									}
-								}
-							] default {}
-							ii++;
-						}
-					}
-				] default {}
-			}
-			mi++;
-		}
-		return found;
+		return cls:directImportQualifiedFor(bareName: bareName);
 	}
 
 	## Resolves [baseName] as a parent of [childCls], checking [childCls]'s

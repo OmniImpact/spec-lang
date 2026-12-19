@@ -1801,21 +1801,25 @@ long long spec_pal_file_close(long long handle) {
     return (fclose((FILE*)(intptr_t)handle) == 0) ? 0 : -1;
 }
 #if defined(_WIN32)
-long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) return -1;
+static char* _spec_win_build_cmdline(const char* cmd, long long argv_addr, long long nargs_ll) {
     const char** raw_args = (const char**)(intptr_t)argv_addr;
     size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    size_t total_len = strlen(cc) + 1;
+    size_t total_len = strlen(cmd) * 2 + 4;
     for (size_t i = 0; i < nargs; i++) {
         const char* a = raw_args[i] ? raw_args[i] : "";
         total_len += strlen(a) * 2 + 4;
     }
     char* cmd_line = (char*)spec_xmalloc(total_len + 1);
     char* w = cmd_line;
-    size_t cmd_len = strlen(cc);
-    memcpy(w, cc, cmd_len);
-    w += cmd_len;
+    bool cmd_quote = false;
+    for (size_t k = 0; cmd[k]; k++) {
+        if (cmd[k] == ' ' || cmd[k] == '\t' || cmd[k] == '\"') { cmd_quote = true; break; }
+    }
+    if (cmd_quote) *w++ = '\"';
+    size_t clen = strlen(cmd);
+    memcpy(w, cmd, clen);
+    w += clen;
+    if (cmd_quote) *w++ = '\"';
     for (size_t i = 0; i < nargs; i++) {
         const char* a = raw_args[i] ? raw_args[i] : "";
         *w++ = ' ';
@@ -1850,7 +1854,14 @@ long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr,
             *w++ = '\"';
         }
     }
-    *w = 0;
+    *w = '\0';
+    return cmd_line;
+}
+
+long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
+    const char* cc = (const char*)(intptr_t)cmd_cstr;
+    if (!cc || !*cc) return -1;
+    char* cmd_line = _spec_win_build_cmdline(cc, argv_addr, nargs_ll);
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -1884,55 +1895,9 @@ void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long
         if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
         return;
     }
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
     fflush(stdout);
     fflush(stderr);
-    size_t total_len = strlen(cc) + 1;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        total_len += strlen(a) * 2 + 4;
-    }
-    char* cmd_line = (char*)spec_xmalloc(total_len + 1);
-    char* w = cmd_line;
-    size_t cmd_len = strlen(cc);
-    memcpy(w, cc, cmd_len);
-    w += cmd_len;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        *w++ = ' ';
-        bool needs_quote = (*a == 0);
-        for (size_t k = 0; a[k]; k++) {
-            if (a[k] == ' ' || a[k] == '\t' || a[k] == '\n' || a[k] == '\v' || a[k] == '\"') {
-                needs_quote = true;
-                break;
-            }
-        }
-        if (!needs_quote) {
-            size_t alen = strlen(a);
-            memcpy(w, a, alen);
-            w += alen;
-        } else {
-            *w++ = '\"';
-            size_t slashes = 0;
-            for (size_t k = 0; a[k]; k++) {
-                if (a[k] == '\\') {
-                    slashes++;
-                } else if (a[k] == '\"') {
-                    for (size_t s = 0; s < slashes * 2 + 1; s++) *w++ = '\\';
-                    *w++ = '\"';
-                    slashes = 0;
-                } else {
-                    for (size_t s = 0; s < slashes; s++) *w++ = '\\';
-                    *w++ = a[k];
-                    slashes = 0;
-                }
-            }
-            for (size_t s = 0; s < slashes * 2; s++) *w++ = '\\';
-            *w++ = '\"';
-        }
-    }
-    *w = 0;
+    char* cmd_line = _spec_win_build_cmdline(cc, argv_addr, nargs_ll);
     STARTUPINFOW si;
     PROCESS_INFORMATION pi;
     memset(&si, 0, sizeof(si));
@@ -2706,66 +2671,6 @@ typedef struct {
     int alive;
     int exit_code;
 } SpecPtyHandle;
-
-static char* _spec_win_build_cmdline(const char* cmd, long long argv_addr, long long nargs_ll) {
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    size_t total_len = strlen(cmd) * 2 + 4;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        total_len += strlen(a) * 2 + 4;
-    }
-    char* cmd_line = (char*)malloc(total_len + 1);
-    if (!cmd_line) return NULL;
-    char* w = cmd_line;
-
-    bool cmd_quote = false;
-    for (size_t k = 0; cmd[k]; k++) {
-        if (cmd[k] == ' ' || cmd[k] == '\t' || cmd[k] == '\"') { cmd_quote = true; break; }
-    }
-    if (cmd_quote) *w++ = '\"';
-    size_t clen = strlen(cmd);
-    memcpy(w, cmd, clen);
-    w += clen;
-    if (cmd_quote) *w++ = '\"';
-
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        *w++ = ' ';
-        bool needs_quote = (*a == 0);
-        for (size_t k = 0; a[k]; k++) {
-            if (a[k] == ' ' || a[k] == '\t' || a[k] == '\n' || a[k] == '\v' || a[k] == '\"') {
-                needs_quote = true;
-                break;
-            }
-        }
-        if (!needs_quote) {
-            size_t alen = strlen(a);
-            memcpy(w, a, alen);
-            w += alen;
-        } else {
-            *w++ = '\"';
-            size_t slashes = 0;
-            for (size_t k = 0; a[k]; k++) {
-                if (a[k] == '\\') {
-                    slashes++;
-                } else if (a[k] == '\"') {
-                    for (size_t s = 0; s < slashes * 2 + 1; s++) *w++ = '\\';
-                    *w++ = '\"';
-                    slashes = 0;
-                } else {
-                    for (size_t s = 0; s < slashes; s++) *w++ = '\\';
-                    *w++ = a[k];
-                    slashes = 0;
-                }
-            }
-            for (size_t s = 0; s < slashes * 2; s++) *w++ = '\\';
-            *w++ = '\"';
-        }
-    }
-    *w = '\0';
-    return cmd_line;
-}
 
 static long long _spec_win_pipe_read_nb(HANDLE pipe_h, HANDLE proc_h, long long buf_addr, long long max_len, int* alive_out) {
     if (pipe_h == INVALID_HANDLE_VALUE || !buf_addr || max_len <= 0) return -1;
