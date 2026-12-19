@@ -7,9 +7,10 @@ Class is DocIndexer{
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [as Dir(), as File(), as Path()]],
+		['base', 'sys', [FileInfo, as Dir(), as File(), as Path()]],
 		['base', 'wardrobe', TreeNode],
-		['specifide', 'model', [DocFileRecord, DocItemKind, DocSearchHit, DocSymbolEntry]]
+		['specifide', 'model', [DocFileRecord, DocItemKind, DocSearchHit, DocSymbolEntry]],
+		['specifide', 'util', [DocIndexCache, DocSearchRanker]]
 	];
 
 	String is rootDir: '';
@@ -17,6 +18,8 @@ Class is DocIndexer{
 	Map of DocFileRecord is byPath: Map();
 	Map of Array of DocFileRecord is byPackage: Map();
 	Array of String is packageNames: Array();
+	local DocIndexCache is cacheCodec: ();
+	local DocSearchRanker is ranker: ();
 
 	local Function of Boolean is isIgnoredDir(String is name){
 		if { name == '' || name:startsWith(prefix: '.') } then { return true; }
@@ -116,7 +119,69 @@ Class is DocIndexer{
 		return rec;
 	}
 
-	## Scans [dirPath] iteratively and populates [records], [byPath], and [byPackage].
+	## Extracts declaration symbols from a `.spec` source string without indexing a directory.
+	Function of Array of DocSymbolEntry is extractSpecSymbols(String is fullPath, String is content){
+		return indexSpecFile(root: '', fullPath: fullPath, content: content):symbols;
+	}
+
+	## Extracts the `#!` header summary comment from a `.spec` source string.
+	Function of String is extractSpecHeaderDoc(String is content){
+		return indexSpecFile(root: '', fullPath: '', content: content):headerDoc;
+	}
+
+	local Function is registerPackageRecord(DocFileRecord is sRec){
+		local String is pk: if({ sRec:packageName != '' }, { sRec:packageName }, { 'root' });
+		if { !byPackage:has(key: pk) } then {
+			byPackage:set(key: pk, value: Array());
+			packageNames:add(item: pk);
+		}
+		byPackage:get(key: pk, default: Array()):add(item: sRec);
+	}
+
+	local Function of Boolean is indexSingleEntry(
+		String is dirPath,
+		String is full,
+		String is name,
+		Map of DocFileRecord is cachedMap
+	){
+		local FileInfo is info: Dir:fileInfo(path: full);
+		if { cachedMap:has(key: full) } then {
+			local DocFileRecord is prev: cachedMap:get(key: full, default: DocFileRecord());
+			if { prev:modifiedNs == info:modifiedNs && prev:size == info:size } then {
+				records:add(item: prev);
+				byPath:set(key: full, value: prev);
+				if { !prev:isMarkdown } then { registerPackageRecord(sRec: prev); }
+				return false;
+			}
+		}
+		if { name:endsWith(suffix: '.md') } then {
+			local String is md: File:fileReadResult(path: full):unwrapOr(default: '');
+			local String is rel: relativePath(root: dirPath, full: full);
+			local DocFileRecord is mRec: (
+				path: full,
+				relPath: rel,
+				title: parseMarkdownTitle(content: md, fallback: name),
+				isMarkdown: true,
+				modifiedNs: info:modifiedNs,
+				size: info:size,
+				rawContent: md,
+				searchLower: md:toLower()
+			);
+			records:add(item: mRec);
+			byPath:set(key: full, value: mRec);
+			return true;
+		}
+		local String is src: File:fileReadResult(path: full):unwrapOr(default: '');
+		local DocFileRecord is sRec: indexSpecFile(root: dirPath, fullPath: full, content: src);
+		sRec:modifiedNs: info:modifiedNs;
+		sRec:size: info:size;
+		records:add(item: sRec);
+		byPath:set(key: full, value: sRec);
+		registerPackageRecord(sRec: sRec);
+		return true;
+	}
+
+	## Scans [dirPath] iteratively, reusing unchanged entries from `.specifide-docs.idx` when valid.
 	Function is indexDirectory(String is dirPath){
 		rootDir: dirPath;
 		records: Array();
@@ -125,46 +190,31 @@ Class is DocIndexer{
 		packageNames: Array();
 		if { dirPath == '' || !Dir:isDir(path: dirPath) } then { return; }
 
+		local String is cachePath: "{{dirPath}}/{{DocIndexCache:INDEX_FILENAME}}";
+		local Map of DocFileRecord is cachedMap: Map();
+		cacheCodec:load(path: cachePath, outByPath: cachedMap);
+		local Boolean is cacheDirty: false;
+
 		local [String] is stack: [dirPath];
 		while { stack:length() > 0 } {
 			local String is cur: stack:pop();
 			local Array of String is names: Dir:dirList(path: cur);
 			times names:length() { (Int is i)
 				local String is name: names:get(index: i);
-				if { name == '' || name == '.' || name == '..' } then {
-				} else {
+				if { name != '' && name != '.' && name != '..' } then {
 					local String is full: "{{cur}}/{{name}}";
 					if { Dir:isDir(path: full) } then {
-						if { !isIgnoredDir(name: name) } then {
-							stack:push(item: full);
+						if { !isIgnoredDir(name: name) } then { stack:push(item: full); }
+					} else if { name:endsWith(suffix: '.md') || name:endsWith(suffix: '.spec') } then {
+						if { indexSingleEntry(dirPath: dirPath, full: full, name: name, cachedMap: cachedMap) } then {
+							cacheDirty: true;
 						}
-					} else if { name:endsWith(suffix: '.md') } then {
-						local String is md: File:fileReadResult(path: full):unwrapOr(default: '');
-						local String is rel: relativePath(root: dirPath, full: full);
-						local DocFileRecord is mRec: (
-							path: full,
-							relPath: rel,
-							title: parseMarkdownTitle(content: md, fallback: name),
-							isMarkdown: true,
-							rawContent: md,
-							searchLower: md:toLower()
-						);
-						records:add(item: mRec);
-						byPath:set(key: full, value: mRec);
-					} else if { name:endsWith(suffix: '.spec') } then {
-						local String is src: File:fileReadResult(path: full):unwrapOr(default: '');
-						local DocFileRecord is sRec: indexSpecFile(root: dirPath, fullPath: full, content: src);
-						records:add(item: sRec);
-						byPath:set(key: full, value: sRec);
-						local String is pk: if({ sRec:packageName != '' }, { sRec:packageName }, { 'root' });
-						if { !byPackage:has(key: pk) } then {
-							byPackage:set(key: pk, value: Array());
-							packageNames:add(item: pk);
-						}
-						byPackage:get(key: pk, default: Array()):add(item: sRec);
 					}
 				}
 			}
+		}
+		if { cacheDirty || records:length() != cachedMap:length() } then {
+			cacheCodec:save(path: cachePath, records: records);
 		}
 	}
 
@@ -237,46 +287,75 @@ Class is DocIndexer{
 		return roots;
 	}
 
-	local Function is collectRecordHits(DocFileRecord is r, String is lowQ, Array of DocSearchHit is hits, Int is maxHits){
-		if { hits:length() >= maxHits } then { return; }
+	local Function is collectRankedRecordHits(
+		DocFileRecord is r,
+		Array of String is tokens,
+		Array of DocSearchHit is hits,
+		Array of Int is scores
+	){
 		if { r:isMarkdown } then {
-			if { r:title:toLower():contains(needle: lowQ) || r:relPath:toLower():contains(needle: lowQ) || r:searchLower:contains(needle: lowQ) } then {
+			local Int is score: 0;
+			times tokens:length() { (Int is ti)
+				local String is tok: tokens:get(index: ti);
+				score: score + ranker:scoreField(haystack: r:title, token: tok, weight: 120);
+				score: score + ranker:scoreField(haystack: r:relPath, token: tok, weight: 40);
+				score: score + ranker:scoreBodyFrequency(bodyLower: r:searchLower, token: tok);
+			}
+			if { score > 0 } then {
 				hits:add(item: DocSearchHit(kindLabel: 'Guide', title: r:title, subtitle: r:relPath, targetId: "md:{{r:path}}"));
+				scores:add(item: score);
 			}
 			return;
 		}
-		if { r:title:toLower():contains(needle: lowQ) || r:relPath:toLower():contains(needle: lowQ) } then {
+		local Int is typeScore: 0;
+		times tokens:length() { (Int is ti)
+			local String is tok: tokens:get(index: ti);
+			typeScore: typeScore + ranker:scoreField(haystack: r:title, token: tok, weight: 130);
+			typeScore: typeScore + ranker:scoreField(haystack: r:relPath, token: tok, weight: 35);
+			typeScore: typeScore + ranker:scoreField(haystack: r:headerDoc, token: tok, weight: 25);
+		}
+		if { typeScore > 0 } then {
 			hits:add(item: DocSearchHit(kindLabel: 'Type', title: r:title, subtitle: r:packageName, targetId: "spec:{{r:path}}"));
-			return;
+			scores:add(item: typeScore);
 		}
 		times r:symbols:length() { (Int is si)
-			if { hits:length() < maxHits } then {
-				local DocSymbolEntry is sym: r:symbols:get(index: si);
-				if { sym:name:toLower():contains(needle: lowQ) || sym:doc:toLower():contains(needle: lowQ) } then {
+			local DocSymbolEntry is sym: r:symbols:get(index: si);
+			if { sym:kind == DocItemKind:METHOD } then {
+				local Int is mScore: 0;
+				times tokens:length() { (Int is ti)
+					local String is tok: tokens:get(index: ti);
+					mScore: mScore + ranker:scoreField(haystack: sym:name, token: tok, weight: 100);
+					mScore: mScore + ranker:scoreField(haystack: sym:doc, token: tok, weight: 25);
+				}
+				if { mScore > 0 } then {
 					hits:add(item: DocSearchHit(kindLabel: 'Method', title: "{{r:title}}:{{sym:name}}", subtitle: r:packageName, targetId: "spec:{{r:path}}"));
+					scores:add(item: mScore);
 				}
 			}
 		}
 	}
 
-	## Searches indexed guides, packages, types, and methods matching [query].
+	## Searches indexed guides, packages, types, and methods matching [query], ranked by relevance.
 	Function of Array of DocSearchHit is search(String is query){
 		local Array of DocSearchHit is hits: Array();
-		local String is lowQ: query:trim():toLower();
-		if { lowQ == '' } then { return hits; }
-		local Int is maxHits: 80;
+		local Array of Int is scores: Array();
+		local Array of String is tokens: ranker:tokenize(query: query);
+		if { tokens:length() == 0 } then { return hits; }
 		times packageNames:length() { (Int is pi)
-			if { hits:length() < maxHits } then {
-				local String is pk: packageNames:get(index: pi);
-				if { pk:toLower():contains(needle: lowQ) } then {
-					hits:add(item: DocSearchHit(kindLabel: 'Package', title: pk, subtitle: 'Package index', targetId: "pkg:{{pk}}"));
-				}
+			local String is pk: packageNames:get(index: pi);
+			local Int is pScore: 0;
+			times tokens:length() { (Int is ti)
+				pScore: pScore + ranker:scoreField(haystack: pk, token: tokens:get(index: ti), weight: 90);
+			}
+			if { pScore > 0 } then {
+				hits:add(item: DocSearchHit(kindLabel: 'Package', title: pk, subtitle: 'Package index', targetId: "pkg:{{pk}}"));
+				scores:add(item: pScore);
 			}
 		}
 		times records:length() { (Int is ri)
-			collectRecordHits(r: records:get(index: ri), lowQ: lowQ, hits: hits, maxHits: maxHits);
+			collectRankedRecordHits(r: records:get(index: ri), tokens: tokens, hits: hits, scores: scores);
 		}
-		return hits;
+		return ranker:sortAndTrim(hits: hits, scores: scores, maxHits: 80);
 	}
 
 	## Renders a Markdown page for [targetId] (`md:<path>`, `pkg:<name>`, `spec:<path>`).
@@ -284,7 +363,9 @@ Class is DocIndexer{
 		if { targetId:startsWith(prefix: 'md:') } then {
 			local String is mp: targetId:substring(start: 3, end: targetId:length());
 			if { byPath:has(key: mp) } then {
-				return byPath:get(key: mp, default: DocFileRecord()):rawContent;
+				local DocFileRecord is mRec: byPath:get(key: mp, default: DocFileRecord());
+				if { mRec:rawContent != '' } then { return mRec:rawContent; }
+				return File:fileReadResult(path: mp):unwrapOr(default: "# Document Not Found\n\n`{{mp}}`");
 			}
 			return "# Document Not Found\n\n`{{mp}}`";
 		}

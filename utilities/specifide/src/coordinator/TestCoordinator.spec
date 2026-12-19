@@ -6,12 +6,13 @@ Class of ITestCoordinator is TestCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
-		['base', 'struct', Array],
-		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, ListEmitter, TextEmitter]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as File()],
+		['base', 'tooling', 'unit', [SpecUnitBatchRunner, SpecUnitCaseResult, SpecUnitProtocol, SpecUnitSuiteOutcome, SpecUnitSuiteWork]],
 		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITestCoordinator, NoOpIdeHost]],
-		['specifide', 'model', [TestEventKind, TestProgressEvent]],
-		['specifide', 'util', TestProgressListener]
+		['specifide', 'model', [DocItemKind, DocSymbolEntry, TestCaseDetail, TestEventKind, TestProgressEvent]],
+		['specifide', 'util', [DocIndexer, TestProgressListener]]
 	];
 
 	local IIdeHost is host: NoOpIdeHost();
@@ -36,6 +37,9 @@ Class of ITestCoordinator is TestCoordinator{
 	local ListEmitter of Array of String is caseRowsEm: (initial: []);
 	local ListEmitter of Float is compileProgEm: (initial: []);
 	local ListEmitter of Boolean is compilingFlagsEm: (initial: []);
+	local TextEmitter is suiteDocEm: (initial: '');
+	local IntEmitter is caseDetRevEm: (initial: 0);
+	local Array of TestCaseDetail is caseDetails: Array();
 	local TextEmitter is outputEm: (initial: '');
 	local BoolEmitter is hasOutputEm: (initial: false);
 
@@ -75,6 +79,9 @@ Class of ITestCoordinator is TestCoordinator{
 	replace Function of FloatEmitter is progress(){ progressEm }
 	replace Function of ListEmitter of Array of String is suiteRows(){ suiteRowsEm }
 	replace Function of ListEmitter of Array of String is selectedCaseRows(){ caseRowsEm }
+	replace Function of TextEmitter is selectedSuiteDoc(){ suiteDocEm }
+	replace Function of IntEmitter is caseDetailsRevision(){ caseDetRevEm }
+	replace Function of Array of TestCaseDetail is selectedCaseDetails(){ caseDetails }
 	replace Function of ListEmitter of Float is compileProgress(){ compileProgEm }
 	replace Function of ListEmitter of Boolean is compilingFlags(){ compilingFlagsEm }
 	replace Function of TextEmitter is selectedOutputText(){ outputEm }
@@ -131,21 +138,65 @@ Class of ITestCoordinator is TestCoordinator{
 		progressEm:emit(value: sum / (suites:length() as Float));
 	}
 
+	local Function of String is extractMethodName(String is caseName){
+		local Int is dotIdx: caseName:indexOf(search: '.');
+		return if({ dotIdx >= 0 }, { caseName:substring(start: dotIdx + 1, end: caseName:length()) }, { caseName });
+	}
+
+	local Function of String is filterDirectives(String is raw){
+		local Array of String is lines: raw:trim():split(delimiter: "\n");
+		local [String] is kept: [];
+		times lines:length() { (Int is i)
+			local String is t: lines:get(index: i):trim();
+			if { t != '' && !SpecUnitProtocol:isDirectiveTag(trimmedLine: t) } then {
+				kept:push(item: t);
+			}
+		}
+		return Array(kept):join(separator: "\n");
+	}
+
 	local Function is refreshSelectedOutput(){
 		local [Array of String] is cRows: [];
+		caseDetails: Array();
 		if { selectedIdx < 0 || selectedIdx >= suiteOutcomes:length() } then {
+			suiteDocEm:emit(value: '');
 			caseRowsEm:emit(value: cRows);
+			caseDetRevEm:emit(value: caseDetRevEm:current() + 1);
 			emitSelectedOutput(text: '');
 			return;
 		}
 		local SpecUnitSuiteOutcome is out: suiteOutcomes:get(index: selectedIdx);
+		local String is suitePath: if({ out:path != '' }, { out:path }, { suites:get(index: selectedIdx):path });
+		local String is srcText: File:fileReadResult(path: suitePath):unwrapOr(default: '');
+		local String is classDoc: '';
+		local Map of String is methodDocs: Map();
+		if { srcText != '' } then {
+			local DocIndexer is docIdx: ();
+			local Array of DocSymbolEntry is syms: docIdx:extractSpecSymbols(fullPath: suitePath, content: srcText);
+			local String is hdr: filterDirectives(raw: docIdx:extractSpecHeaderDoc(content: srcText));
+			classDoc: hdr;
+			times syms:length() { (Int is si)
+				local DocSymbolEntry is sym: syms:get(index: si);
+				local String is sDoc: filterDirectives(raw: sym:doc);
+				if { sym:kind == DocItemKind:CLASS && sDoc != '' && sDoc != classDoc } then {
+					classDoc: if({ classDoc == '' }, { sDoc }, { "{{classDoc}}\n{{sDoc}}" });
+				} else if { sym:kind == DocItemKind:METHOD && sDoc != '' } then {
+					methodDocs:set(key: sym:name, value: sDoc);
+				}
+			}
+		}
+		suiteDocEm:emit(value: classDoc);
 		times out:cases:length() { (Int is i)
 			local SpecUnitCaseResult is cr: out:cases:get(index: i);
 			local String is tag: if({ cr:passed }, { 'PASS' }, { 'FAIL' });
 			local String is detail: if({ cr:output != '' }, { cr:output:trim() }, { if({ cr:passed }, { 'Passed' }, { 'Failed' }) });
+			local String is mName: extractMethodName(caseName: cr:name);
+			local String is mDoc: methodDocs:get(key: mName, default: '');
 			cRows:push(item: Array([tag, cr:name, detail]));
+			caseDetails:add(item: TestCaseDetail(name: cr:name, passed: cr:passed, doc: mDoc, output: detail));
 		}
 		caseRowsEm:emit(value: cRows);
+		caseDetRevEm:emit(value: caseDetRevEm:current() + 1);
 		if { cRows:length() == 0 && out:rawOutput != '' } then {
 			emitSelectedOutput(text: out:rawOutput);
 		} else {
@@ -166,7 +217,10 @@ Class of ITestCoordinator is TestCoordinator{
 		suiteOutcomes: Array();
 		completedCount: 0;
 		selectedIdx: -1;
+		suiteDocEm:emit(value: '');
+		caseDetails: Array();
 		caseRowsEm:emit(value: []);
+		caseDetRevEm:emit(value: caseDetRevEm:current() + 1);
 		emitSelectedOutput(text: '');
 		times suites:length() { (Int is _i)
 			suiteStates:add(item: 'Pending');

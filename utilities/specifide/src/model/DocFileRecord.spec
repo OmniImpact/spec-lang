@@ -16,6 +16,8 @@ Class is DocFileRecord{
 	String is packageName: '';
 	String is headerDoc: '';
 	Boolean is isMarkdown: false;
+	Int is modifiedNs: 0;
+	Int is size: 0;
 	String is rawContent: '';
 	String is searchLower: '';
 	Array of DocSymbolEntry is symbols: Array();

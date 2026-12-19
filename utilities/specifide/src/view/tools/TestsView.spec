@@ -8,16 +8,20 @@ Class of SuitView is TestsView{
 	merge [[String]] is using: [
 		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
-		['base', 'scrap', [Bar, Spinner]],
+		['base', 'scrap', [Accordion, Bar, Spinner]],
 		['base', 'suit', 'layout', [Align, Column, GridFlexH, GridFlexPanel, Node, Padding, Row]],
 		['base', 'stitch', [Button, Label, ProgressBar, ScrollView, SuitView]],
 		['base', 'wardrobe', TableView],
-		['specifide', 'coordinator', 'interfaces', ITestCoordinator]
+		['specifide', 'coordinator', 'interfaces', ITestCoordinator],
+		['specifide', 'model', TestCaseDetail]
 	];
 
 	ITestCoordinator is testCoord;
 	local SignalBag is bag: ();
 	local TableView is suiteTableRef: ();
+	local Column is accordionCol: ();
+	local ScrollView is casesScroll: ();
+	local Label is emptyCasesLbl: ();
 	local [Float] is latestProgs: [];
 	local [Boolean] is latestCompFlags: [];
 
@@ -53,6 +57,76 @@ Class of SuitView is TestsView{
 			}
 		}
 		suiteTableRef:invalidate();
+	}
+
+	local Function is syncCaseAccordions(){
+		local Array of TestCaseDetail is details: testCoord:selectedCaseDetails();
+		local Array of Node is accNodes: Array();
+		times details:length() { (Int is ci)
+			local TestCaseDetail is d: details:get(index: ci);
+			local Node is bodyNode: if({ d:doc != '' }, {
+				Column(
+					gapPt: 4.0,
+					crossAlign: Align:STRETCH,
+					children: Array([
+						Label(text: d:doc, muted: true, wrap: true) as Node,
+						Label(text: d:output, wrap: true) as Node
+					])
+				) as Node
+			}, {
+				Label(text: d:output, wrap: true) as Node
+			});
+			local Accordion is acc: (
+				title: d:name,
+				expanded: true,
+				child: bodyNode
+			);
+			acc:headerTintKind: if({ d:passed }, { 1 }, { -1 });
+			accNodes:add(item: acc as Node);
+		}
+		emptyCasesLbl:visible: details:length() == 0;
+		accordionCol:setChildren(children: accNodes);
+		accordionCol:markLayoutDirty();
+		casesScroll:scrollTo(x: 0, y: 0, animate: false);
+	}
+
+	local Function of Node is buildDetailsPane(){
+		accordionCol: Column(gapPt: 6.0, crossAlign: Align:STRETCH);
+		emptyCasesLbl: Label(text: 'Select a completed suite to inspect test cases.', muted: true, wrap: true);
+		casesScroll: ScrollView(
+			child: Padding(
+				all: 6.0,
+				child: Column(
+					gapPt: 6.0,
+					crossAlign: Align:STRETCH,
+					children: Array([
+						Label(text: testCoord:selectedSuiteDoc(), muted: true, wrap: true) as Node,
+						emptyCasesLbl as Node,
+						accordionCol as Node
+					])
+				) as Node
+			) as Node
+		);
+		return Column(
+			gapPt: 0.0,
+			crossAlign: Align:STRETCH,
+			flexFlags: Array([true, false]),
+			children: Array([
+				casesScroll as Node,
+				Column(
+					visible: testCoord:hasSelectedOutput(),
+					crossAlign: Align:STRETCH,
+					children: Array([
+						ScrollView(
+							child: Padding(
+								all: 6.0,
+								child: Label(text: testCoord:selectedOutputText(), wrap: true) as Node
+							) as Node
+						) as Node
+					])
+				) as Node
+			])
+		) as Node;
 	}
 
 	replace Function of Node is onCreate(){
@@ -114,35 +188,14 @@ Class of SuitView is TestsView{
 			})
 		);
 
-		local Node is detailsPane: Column(
-			gapPt: 0.0,
-			crossAlign: Align:STRETCH,
-			flexFlags: Array([true, false]),
-			children: Array([
-				TableView(
-					columns: Array(['Result', 'Test Case', 'Details']),
-					colWidthsPt: Array([56.0, 210.0, 220.0]),
-					rowsEmitter: testCoord:selectedCaseRows(),
-					maxCellLines: 4,
-					sortable: false,
-					flexCol: 2,
-					emptyText: 'Select a completed suite to inspect test cases.',
-					minWidthPt: 200.0
-				) as Node,
-				Column(
-					visible: testCoord:hasSelectedOutput(),
-					crossAlign: Align:STRETCH,
-					children: Array([
-						ScrollView(
-							child: Padding(
-								all: 6.0,
-								child: Label(text: testCoord:selectedOutputText(), wrap: true) as Node
-							) as Node
-						) as Node
-					])
-				) as Node
-			])
-		) as Node;
+		local Node is detailsPane: buildDetailsPane();
+		bag:track(
+			slot: 'caseDetailsRev',
+			emitter: testCoord:caseDetailsRevision(),
+			collector: testCoord:caseDetailsRevision():collect(onEmit: local Function(Int is _rev){
+				syncCaseAccordions();
+			})
+		);
 
 		local Node is splitBody: GridFlexH(
 			spacingPt: 4.0,

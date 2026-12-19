@@ -6,8 +6,9 @@ Interface is ITestCoordinator{
 	replace [String] is namespace: ['specifide', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, FloatEmitter, ListEmitter, TextEmitter]],
-		['base', 'struct', Array]
+		['base', 'signal', [BoolEmitter, FloatEmitter, IntEmitter, ListEmitter, TextEmitter]],
+		['base', 'struct', Array],
+		['specifide', 'model', TestCaseDetail]
 	];
 
 	## Emits `true` while suites are compiling or running.
@@ -30,6 +31,15 @@ Interface is ITestCoordinator{
 
 	## Emits individual test case rows (`['Status', 'Test', 'Details']`) for the selected suite.
 	Function of ListEmitter of Array of String is selectedCaseRows();
+
+	## Emits the class/suite doc summary for the selected suite.
+	Function of TextEmitter is selectedSuiteDoc();
+
+	## Increments whenever [selectedCaseDetails] updates.
+	Function of IntEmitter is caseDetailsRevision();
+
+	## Returns per-case [TestCaseDetail] entries (with extracted docstrings) for the selected suite.
+	Function of Array of TestCaseDetail is selectedCaseDetails();
 
 	## Emits detailed output/failure text for the selected suite (e.g. compile errors).
 	Function of TextEmitter is selectedOutputText();
