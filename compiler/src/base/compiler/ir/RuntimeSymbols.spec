@@ -18,11 +18,20 @@ Class is RuntimeSymbols{
 	held String is MEM_RETAIN_ADDR: '__spec_mem_retain_addr';
 	held String is MEM_ADDR_TO_OBJ: '__spec_mem_addr_to_obj';
 	held String is MEM_CHECK_PTR: '__spec_mem_check_ptr';
+	held String is MEM_TLS_GET_I64: '__spec_mem_tls_get_i64';
+	held String is MEM_TLS_SET_I64: '__spec_mem_tls_set_i64';
 	held String is SPEC_PANIC: 'spec_panic';
 	held String is MEM_PANIC: '__spec_mem_panic';
 	held String is SPEC_PANIC_BYTE_RANGE: 'spec_panic_byte_range';
 	held String is SPEC_PANIC_CAST: 'spec_panic_cast';
 	held String is CHECK_CLOSURE_ARITY: 'spec_rt_check_closure_arity';
+
+	## Thread-local storage slot indices in `@_spec_tls_i64`.
+	held Int is TLS_CONCAT_SCRATCH: 2;
+	held Int is TLS_ARGC: 12;
+	held Int is TLS_ARGV: 13;
+	held Int is TLS_PENDING_ERROR: 15;
+	held Int is TLS_DESTROY_PHASE: 16;
 
 	## True when [callee] is a noreturn runtime panic function.
 	held Function of Boolean is isPanic(String is callee){

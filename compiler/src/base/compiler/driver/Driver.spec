@@ -683,7 +683,7 @@ Class is Driver{
 		each program:classes { (ClassInfo is cls)
 			local String is sf: cls:sourceFile;
 			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
-				&& !cls:name:contains(needle: '__') && cls:typeParams:length() == 0 && pendingKeys:has(key: sf);
+				&& !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0 && pendingKeys:has(key: sf);
 			if { eligibleCls } then {
 				local String is normSf: normMatchPath(rawPath: sf);
 				local Boolean is isLib: normSf:startsWith(prefix: 'stdlib/src/base/') || normSf:contains(needle: '/stdlib/src/base/');
@@ -752,7 +752,7 @@ Class is Driver{
 			local [String] is tOmittedPaths: [];
 			local Map of Boolean is seenP: Map();
 			each program:classes { (ClassInfo is cls)
-				if { cls:sourceFile != '' && !cls:name:contains(needle: '__') } then {
+				if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 					local String is sf: normMatchPath(rawPath: cls:sourceFile);
 					if { !verifiedLibPaths:has(key: sf) } then {
 						local Int is cTier: -1;
@@ -1011,7 +1011,7 @@ Class is Driver{
 		if { verifiedLibPaths:keys():length() == 0 } then { return 0; }
 		local Int is skipped: 0;
 		each program:classes { (ClassInfo is cls)
-			if { cls:sourceFile != '' && !cls:skipBodyCheck && cls:typeParams:length() == 0 && !cls:name:contains(needle: '__') } then {
+			if { cls:sourceFile != '' && !cls:skipBodyCheck && cls:typeParams:length() == 0 && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 				local String is normKey: loader:normPathKey(rawPath: cls:sourceFile);
 				if { verifiedLibPaths:has(key: normKey) } then {
 					cls:skipBodyCheck: true;
@@ -1045,7 +1045,7 @@ Class is Driver{
 		local Map of Boolean is fileHasOmitted: Map();
 		each program:classes { (ClassInfo is cls)
 			local String is sf: cls:sourceFile;
-			if { sf != '' && !cls:isAnonymous && !cls:name:contains(needle: '__') && loader:isLibraryPath(filePath: sf) } then {
+			if { sf != '' && !cls:isAnonymous && !cls:isSpecializedGeneric && loader:isLibraryPath(filePath: sf) } then {
 				local String is normKey: loader:normPathKey(rawPath: sf);
 				if { !errorFiles:has(key: normKey) } then {
 					verifiedLibPaths:set(key: normKey, value: true);

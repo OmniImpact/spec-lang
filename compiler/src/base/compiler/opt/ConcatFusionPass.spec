@@ -297,9 +297,9 @@ Class of SpecOptimizer is ConcatFusionPass{
 		local String is cSlot2: '%c_slot2';
 		local String is scratch0: '%scratch0';
 		local String is needAlloc: '%need_tls_alloc';
-		smallBlk:append(inst: IrInst:ConstInt(dst: cSlot2, value: 2));
+		smallBlk:append(inst: IrInst:ConstInt(dst: cSlot2, value: RuntimeSymbols:TLS_CONCAT_SCRATCH));
 		smallBlk:append(inst: IrInst:IrCall(
-			dst: scratch0, hasDst: true, retType: IrType:I64, callee: '__spec_mem_tls_get_i64', argTypes: [IrType:I64], args: [cSlot2]
+			dst: scratch0, hasDst: true, retType: IrType:I64, callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [cSlot2]
 		));
 		smallBlk:append(inst: IrInst:Cmp(dst: needAlloc, op: '==', lhs: scratch0, rhs: zeroI64, ty: IrType:I64));
 		smallBlk:append(inst: IrInst:CondBr(cond: needAlloc, thenLabel: 'init_tls', elseLabel: 'use_tls'));
@@ -310,7 +310,7 @@ Class of SpecOptimizer is ConcatFusionPass{
 			dst: scratchNew, hasDst: true, retType: IrType:I64, callee: '__spec_mem_alloc', argTypes: [IrType:I64], args: [c256]
 		));
 		initTlsBlk:append(inst: IrInst:IrCall(
-			dst: '', hasDst: false, retType: IrType:Void, callee: '__spec_mem_tls_set_i64', argTypes: [IrType:I64, IrType:I64], args: [cSlot2, scratchNew]
+			dst: '', hasDst: false, retType: IrType:Void, callee: RuntimeSymbols:MEM_TLS_SET_I64, argTypes: [IrType:I64, IrType:I64], args: [cSlot2, scratchNew]
 		));
 		initTlsBlk:append(inst: IrInst:Store(slot: bufSlot, val: scratchNew, ty: IrType:I64));
 		initTlsBlk:append(inst: IrInst:Br(target: 'copy_0'));

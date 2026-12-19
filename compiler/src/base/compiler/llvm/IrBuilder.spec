@@ -1088,7 +1088,7 @@ Class is IrBuilder{
 	}
 
 	local Function of Int is vtableTierForRawClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:name:contains(needle: '__') } then { return -1; }
+		if { cls:sourceFile == '' || cls:isSpecializedGeneric || cls:isAnonymous } then { return -1; }
 		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
 		if { libTierPrefixes:length() > 1 } then {
 			range 1 libTierPrefixes:length() { (Int is ti)
@@ -1454,7 +1454,7 @@ Class is IrBuilder{
 
 	Function of Int is libTierForClass(ClassInfo is cls){
 		if { cls:sourceFile == '' || cls:typeParams:length() > 0 } then { return -1; }
-		if { cls:name:contains(needle: '__') } then {
+		if { cls:isSpecializedGeneric } then {
 			if { !isStdlibSourcePath(rawPath: cls:sourceFile) } then { return -1; }
 			local String is lookupName: if({ specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
 			if { !specClassArgsMap:has(key: lookupName) } then { return -1; }
@@ -1577,7 +1577,7 @@ Class is IrBuilder{
 		local Int is startUv: pendingUnitVariants:length();
 		local Map of Boolean is specStructNames: Map();
 		each tierClasses { (ClassInfo is cls)
-			if { cls:name:contains(needle: '__') } then {
+			if { cls:isSpecializedGeneric } then {
 				specStructNames:set(key: irStructNameForClass(cls: cls), value: true);
 			}
 			emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
@@ -1699,7 +1699,7 @@ Class is IrBuilder{
 			each allClasses { (ClassInfo is cls)
 				if { libTierForClass(cls: cls) == ti } then {
 					tierClasses:push(item: cls);
-					if { !cls:name:contains(needle: '__') && cls:sourceFile != '' && !seenPaths:has(key: cls:sourceFile) } then {
+					if { !cls:isSpecializedGeneric && !cls:isAnonymous && cls:sourceFile != '' && !seenPaths:has(key: cls:sourceFile) } then {
 						seenPaths:set(key: cls:sourceFile, value: true);
 						tierPaths:push(item: cls:sourceFile);
 					}
@@ -1719,7 +1719,7 @@ Class is IrBuilder{
 				);
 				if { hit } then {
 					each tierClasses { (ClassInfo is tCls)
-						if { tCls:name:contains(needle: '__') } then {
+						if { tCls:isSpecializedGeneric } then {
 							deferredSpecClasses:push(item: tCls);
 						}
 					}

@@ -441,6 +441,7 @@ Class is GenericSpecializer{
 		specCls:setLine(line: tpl:line);
 		specCls:setSourceFile(file: tpl:sourceFile);
 		specCls:setTypeParams(params: []);
+		specCls:isSpecializedGeneric: true;
 		specBaseMap:set(key: mangledName, value: baseName);
 		specClassMap:set(key: mangledName, value: specCls);
 		specClassArgsMap:set(key: mangledName, value: tArgs);

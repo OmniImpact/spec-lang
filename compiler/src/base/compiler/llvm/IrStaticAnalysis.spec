@@ -8,7 +8,7 @@ Class is IrStaticAnalysis{
 		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct]],
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -1895,10 +1895,13 @@ Class is IrStaticAnalysis{
 
 	Function is emitCheckUnwindAfterCall(String is callee){
 		if { !shouldEmitUnwindCheck(callee: callee) } then { return; }
-		local String is fifteenVal: b:nextTmp();
-		b:emit(inst: IrInst:ConstInt(dst: fifteenVal, value: 15));
+		local String is pendSlot: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: pendSlot, value: RuntimeSymbols:TLS_PENDING_ERROR));
 		local String is pendAddr: b:nextTmp();
-		b:emit(inst: IrInst:IrCall(dst: pendAddr, hasDst: true, retType: IrType:I64, callee: '__spec_mem_tls_get_i64', argTypes: [IrType:I64], args: [fifteenVal]));
+		b:emit(inst: IrInst:IrCall(
+			dst: pendAddr, hasDst: true, retType: IrType:I64,
+			callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [pendSlot]
+		));
 		local String is zeroAddr: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: zeroAddr, value: 0));
 		local String is hasPend: b:nextTmp();

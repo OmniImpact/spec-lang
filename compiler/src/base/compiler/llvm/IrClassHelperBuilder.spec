@@ -9,7 +9,7 @@ Class is IrClassHelperBuilder{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, RuntimeSymbols]],
 		['base', 'struct', [Array, Map]]
 	];
 
@@ -84,7 +84,7 @@ Class is IrClassHelperBuilder{
 		local String is phaseVal: b:nextTmp();
 		b:emit(inst: IrInst:IrCall(
 			dst: phaseVal, hasDst: true, retType: IrType:I64,
-			callee: '__spec_mem_tls_get_i64', argTypes: [IrType:I64], args: ['16']
+			callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [RuntimeSymbols:TLS_DESTROY_PHASE:toString()]
 		));
 		if { destroyChain:length() > 0 } then {
 			local String is runUserCmp: b:nextTmp();
@@ -449,18 +449,18 @@ Class is IrClassHelperBuilder{
 		# reads them and constructs the map. Replaces the prelude's
 		# spec_cli_args_map C-to-Spec map-construction call.
 		local String is tlsArgc: b:nextTmp();
-		b:emit(inst: IrInst:ConstInt(dst: tlsArgc, value: 12));
+		b:emit(inst: IrInst:ConstInt(dst: tlsArgc, value: RuntimeSymbols:TLS_ARGC));
 		b:emit(inst: IrInst:IrCall(
 			dst: '', hasDst: false, retType: IrType:Void,
-			callee: '__spec_mem_tls_set_i64', argTypes: [IrType:I64, IrType:I64], args: [tlsArgc, '%argc']
+			callee: RuntimeSymbols:MEM_TLS_SET_I64, argTypes: [IrType:I64, IrType:I64], args: [tlsArgc, '%argc']
 		));
 		local String is tlsArgv: b:nextTmp();
-		b:emit(inst: IrInst:ConstInt(dst: tlsArgv, value: 13));
+		b:emit(inst: IrInst:ConstInt(dst: tlsArgv, value: RuntimeSymbols:TLS_ARGV));
 		local String is argvInt: b:nextTmp();
 		b:emit(inst: IrInst:IrCast(dst: argvInt, val: '%argv', fromType: IrType:Ptr, toType: IrType:I64));
 		b:emit(inst: IrInst:IrCall(
 			dst: '', hasDst: false, retType: IrType:Void,
-			callee: '__spec_mem_tls_set_i64', argTypes: [IrType:I64, IrType:I64], args: [tlsArgv, argvInt]
+			callee: RuntimeSymbols:MEM_TLS_SET_I64, argTypes: [IrType:I64, IrType:I64], args: [tlsArgv, argvInt]
 		));
 		local String is argsMap: b:nextTmp();
 		b:emit(inst: IrInst:IrCall(

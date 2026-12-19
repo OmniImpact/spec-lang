@@ -9,7 +9,7 @@ Class of CallLowerer is ControlFlowCallLowerer{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Expression, Statement, Parameter, Type, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'ir', [IrType, IrInst]]
+		['base', 'compiler', 'ir', [IrType, IrInst, RuntimeSymbols]]
 	];
 
 	replace Function is init(){
@@ -581,10 +581,13 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			if { yieldVal && bodyVal != '' } then {
 				b:emit(inst: IrInst:Store(slot: resSlot, val: bodyVal, ty: resTy));
 			}
-			local String is fifteenVal: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: fifteenVal, value: 15));
+			local String is pendSlot: b:nextTmp();
+			b:emit(inst: IrInst:ConstInt(dst: pendSlot, value: RuntimeSymbols:TLS_PENDING_ERROR));
 			local String is pendAddr: b:nextTmp();
-			b:emit(inst: IrInst:IrCall(dst: pendAddr, hasDst: true, retType: IrType:I64, callee: '__spec_mem_tls_get_i64', argTypes: [IrType:I64], args: [fifteenVal]));
+			b:emit(inst: IrInst:IrCall(
+				dst: pendAddr, hasDst: true, retType: IrType:I64,
+				callee: RuntimeSymbols:MEM_TLS_GET_I64, argTypes: [IrType:I64], args: [pendSlot]
+			));
 			local String is zeroAddr: b:nextTmp();
 			b:emit(inst: IrInst:ConstInt(dst: zeroAddr, value: 0));
 			local String is noPend: b:nextTmp();

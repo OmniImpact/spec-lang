@@ -50,6 +50,9 @@ Class is ClassInfo{
 	## True when this class was synthesized from an anonymous `Class of ... { (...) ... }` expression.
 	Boolean is isAnonymous: false;
 
+	## True when this class was monomorphized from a generic class template by `GenericSpecializer`.
+	Boolean is isSpecializedGeneric: false;
+
 	## In-memory flag: true when this class belongs to a cached library tier whose
 	## typecheck and object cache are already valid (not serialized).
 	Boolean is skipBodyCheck: false;
