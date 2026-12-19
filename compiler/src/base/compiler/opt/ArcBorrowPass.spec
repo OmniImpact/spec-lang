@@ -817,6 +817,7 @@ Class of SpecOptimizer is ArcBorrowPass{
 		local [Int] is workBlk: [startBlk];
 		local [Int] is workIdx: [startInst];
 		local Map of Boolean is visited: Map();
+		visited:set(key: fn:blocks:get(index: startBlk):label, value: true);
 		local Int is wi: 0;
 		local Boolean is sawRelease: false;
 

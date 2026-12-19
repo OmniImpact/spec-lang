@@ -848,12 +848,15 @@ Class is Loader{
 			}
 		}
 		if { freshClasses:length() == 0 } then { return; }
-		Pass2BodyParser():parseBodiesScoped(
+		local [String] is reparseErrs: Pass2BodyParser():parseBodiesScoped(
 			classes: freshClasses,
 			registry: lastInfixRegistry,
 			scope: scope,
 			threads: threads
 		);
+		each reparseErrs { (String is pe)
+			parseErrors:push(item: pe);
+		}
 		local Map of ClassInfo is byKey: Map();
 		each freshClasses { (ClassInfo is fc)
 			byKey:set(key: "{{fc:sourceFile}}|{{fc:namespaceJoined()}}|{{fc:name}}", value: fc);
