@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Theme- and material-tintable monochrome SVG icon widget and inline drawing helper.
+#! Theme- and material-tintable monochrome SVG icon widget backed by [Patch] and inline drawing helper.
 
 Class of Node is Icon{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -8,9 +8,10 @@ Class of Node is Icon{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap, SvgFadeTracker]],
-		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
-		['base', 'suit', 'layout', [Node, Size, Constraints]]
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
+		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, Theme]],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Scale]],
+		['base', 'scrap', Patch]
 	];
 
 	held Material is DEFAULT_TINT: (name: '__iconDefaultTint__');
@@ -22,12 +23,49 @@ Class of Node is Icon{
 	Boolean is hasTintMaterial: false;
 	Boolean is muted: false;
 	Int is color: 0;
-	local SvgFadeTracker is svgFade: ();
+	local Patch is patch: ();
+
+	local Function is bindPatchDrawer(SvgAsset is target){
+		local SvgAsset is capAsset: target;
+		patch:onDraw: local Function(DrawContext is ctx, Int is w, Int is h, Float is _sf){
+			if { capAsset:isEmpty() || w <= 0 || h <= 0 } then { return; }
+			local SvgBitmap is bmp: SvgRenderer:shared:rasterizeAsset(asset: capAsset, widthPx: w, heightPx: h);
+			if { bmp:width <= 0 || bmp:height <= 0 || bmp:argbAddr == 0 } then { return; }
+			local Int is dstPtr: ctx:canvas:pixelsAddr();
+			if { dstPtr != 0 && bmp:width == w && bmp:height == h } then {
+				Mem:copy(dst: dstPtr, src: bmp:argbAddr, bytes: w * h * 4);
+			} else {
+				ctx:blendArgbBuffer(x: 0, y: 0, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, opacity: 255);
+			}
+		};
+	}
 
 	## Updates [svg] and [asset] from a [String] or pre-parsed [SvgAsset].
 	Function is setSvg(String | SvgAsset is next){
-		asset: SvgAsset:from(svg: next);
+		match next when [
+			String: { (String is s)
+				if { s == svg } then { return; }
+				asset: SvgAsset(svgSrc: s);
+			},
+			SvgAsset: { (SvgAsset is a)
+				if { a:svgSrc == svg } then { return; }
+				asset: a;
+			}
+		]
 		svg: asset:svgSrc;
+		bindPatchDrawer(target: asset);
+		patch:markDirty();
+	}
+
+	replace Function is applyTheme(Theme is theme){
+		activeTheme: theme;
+		patch:applyTheme(theme: theme);
+	}
+
+	replace Function is setScale(Scale is scale){
+		activeScale: scale;
+		layoutDirty: true;
+		patch:setScale(scale: scale);
 	}
 
 	## Initializes a new [Icon] instance with [svg], [sizePt], [tintMaterial], [muted], ....
@@ -39,7 +77,10 @@ Class of Node is Icon{
 		Int is color: 0,
 		String is tooltip: ''
 	){
-		setSvg(next: svg);
+		patch: Patch(fadeIn: true, useTint: true, pointerTransparent: true);
+		asset: SvgAsset:from(svg: svg);
+		:svg: asset:svgSrc;
+		bindPatchDrawer(target: asset);
 		:sizePt: sizePt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
 		:tintMaterial: if({ tintAddr != 0 }, { tintMaterial }, { Icon:DEFAULT_TINT });
@@ -99,6 +140,10 @@ Class of Node is Icon{
 		});
 	}
 
+	replace Function is onDispose(){
+		patch:onDispose();
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -110,55 +155,42 @@ Class of Node is Icon{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return svgFade:isAnimating(nowMs: nowMs);
+		return patch:stepAnimations(nowMs: nowMs);
 	}
 
-	## Paints this node onto [ctx].
+	## Paints this node onto [ctx] via its embedded async [Patch].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: svgFade:resolveAssetOpacity(asset: asset, w: bounds:width, h: bounds:height);
-		if { opacity <= 0 } then { return; }
-		if { color != 0 } then {
-			SvgRenderer:shared:drawAsset(
-				ctx: ctx,
-				asset: asset,
-				x: bounds:x,
-				y: bounds:y,
-				widthPx: bounds:width,
-				heightPx: bounds:height,
-				tintColor: color,
-				useTint: true,
-				opacity: opacity
-			);
-			return;
-		}
+		if { asset:isEmpty() || bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		if { hasTintMaterial } then {
-			Icon:draw(
-				ctx: ctx,
-				svg: asset,
-				x: bounds:x,
-				y: bounds:y,
-				w: bounds:width,
-				h: bounds:height,
-				tint: tintMaterial,
-				opacity: opacity
-			);
-			return;
+			local MaterialBackground is bg: tintMaterial:resolvedBackground();
+			local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tintMaterial:hasAnchor());
+			if { needsBuf } then {
+				Icon:draw(
+					ctx: ctx,
+					svg: asset,
+					x: bounds:x,
+					y: bounds:y,
+					w: bounds:width,
+					h: bounds:height,
+					tint: tintMaterial,
+					opacity: 255
+				);
+				return;
+			}
 		}
-		local Int is effColor: if({ muted }, {
-			activeTheme:foreground:edge:color:toArgb()
-		}, {
-			activeTheme:foreground:background:fill:baseColorA():toArgb()
-		});
-		SvgRenderer:shared:drawAsset(
-			ctx: ctx,
-			asset: asset,
-			x: bounds:x,
-			y: bounds:y,
-			widthPx: bounds:width,
-			heightPx: bounds:height,
-			tintColor: effColor,
-			useTint: true,
-			opacity: opacity
-		);
+		local Int is effColor: color;
+		if { effColor == 0 } then {
+			if { hasTintMaterial } then {
+				effColor: tintMaterial:resolvedBackground():fill:baseColorA():toArgb();
+			} else if { muted } then {
+				effColor: activeTheme:foreground:edge:color:toArgb();
+			} else {
+				effColor: activeTheme:foreground:background:fill:baseColorA():toArgb();
+			}
+		}
+		patch:bounds: bounds;
+		patch:useTint: true;
+		patch:tintColor: effColor;
+		patch:paint(ctx: ctx);
 	}
 }

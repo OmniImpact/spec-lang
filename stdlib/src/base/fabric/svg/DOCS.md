@@ -32,17 +32,6 @@ SvgRenderer:shared:draw(
 );
 ```
 
-<!-- @before base:fabric:svg:SvgFadeTracker:resolveOpacity -->
-Tracks asynchronous SVG rasterization readiness and computes an ease-out `0..255` fade-in opacity once the bitmap arrives.
-<!-- @after base:fabric:svg:SvgFadeTracker:resolveOpacity -->
-```spec
-local Int is opacity: :svgFade:resolveOpacity(svg: :svg, w: :bounds:width, h: :bounds:height);
-if({ opacity > 0 }, {
-	SvgRenderer:shared:draw(ctx: ctx, svgSrc: :svg, x: :bounds:x, y: :bounds:y, widthPx: :bounds:width, heightPx: :bounds:height, opacity: opacity);
-});
-```
-<!-- @end -->
-
 <!-- @before base:fabric:svg:SvgBitmap -->
 `SvgBitmap` holds a rasterized ARGB8888 pixel buffer (`argbAddr`, `maskAddr`, `width`, `height`) produced by [SvgRenderer].
 <!-- @after base:fabric:svg:SvgBitmap -->

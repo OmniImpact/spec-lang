@@ -13,7 +13,7 @@ Class is SuitApp{
 		['base', 'sys', as Thread()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'struct', Array],
-		['base', 'fabric', [DrawContext, PixelCanvas]],
+		['base', 'fabric', [DrawContext, PatchWorkerPool, PixelCanvas]],
 		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer]],
 		['base', 'suit', [
 			SuitWindow, SuitSecondaryWindow, SuitCanvas, SuitClipboard, SuitClipboardBridge, SuitAppState,
@@ -39,6 +39,7 @@ Class is SuitApp{
 	String is iconSvg: '';
 	SvgAsset is iconAsset: ();
 	Int is targetFps: 0;
+	Int is patchWorkers: 2;
 
 	LayerCompositor is compositor: ();
 	InputQueue is inputQueue: ();
@@ -96,6 +97,7 @@ Class is SuitApp{
 		Boolean is useVulkan: false,
 		String | SvgAsset is iconSvg: '',
 		Int is targetFps: 0,
+		Int is patchWorkers: 2,
 		Boolean is interceptClose: false,
 		Function of Boolean is onCloseRequest: local Function of Boolean(){ true }
 	){
@@ -113,6 +115,7 @@ Class is SuitApp{
 		iconAsset: SvgAsset:from(svg: iconSvg);
 		:iconSvg: iconAsset:svgSrc;
 		:targetFps: targetFps;
+		:patchWorkers: if({ patchWorkers < 1 }, { 1 }, { patchWorkers });
 		:interceptClose: interceptClose;
 		:onCloseRequest: onCloseRequest;
 		Window():setPhysicalDpi(enabled: Bundle():physicalPixelDimensions());
@@ -542,7 +545,8 @@ Class is SuitApp{
 			}
 
 			local Boolean is svgReady: SvgRenderer:shared:drainCompleted();
-			local Boolean is dirty: state:consumeUiDirty() || hadInput || svgReady;
+			local Boolean is patchReady: PatchWorkerPool:shared:drainCompleted();
+			local Boolean is dirty: state:consumeUiDirty() || hadInput || svgReady || patchReady;
 			local Int is w: 0;
 			local Int is h: 0;
 			local Float is sc: 1.0;
@@ -784,11 +788,22 @@ Class is SuitApp{
 		local SvgRenderer is svgShared: SvgRenderer:shared;
 		local >>SvgRenderer<< is svgQ: ();
 		svgQ:push(item: svgShared);
+		local PatchWorkerPool is patchShared: PatchWorkerPool:shared;
+		local >>PatchWorkerPool<< is patchQ: ();
+		local Int is pWorkers: if({ patchWorkers < 1 }, { 1 }, { patchWorkers });
+		times pWorkers { (Int is _i) patchQ:push(item: patchShared); }
 		ThreadScope:open(onError: local Function of Boolean(Any is e){ return false; }, body: local Function(ThreadScope is scope){
 			svgShared:enableAsync(enabled: true);
+			patchShared:enableAsync(enabled: true);
 			local Task of Void is svgTask: scope:spawn(task: local Function(){
 				svgQ:pop(default: SvgRenderer()):workerLoop();
 			});
+			local [Task of Void] is patchTasks: [];
+			times pWorkers { (Int is _i)
+				patchTasks:push(item: scope:spawn(task: local Function(){
+					patchQ:pop(default: PatchWorkerPool()):workerLoop();
+				}));
+			}
 			local Task of Void is uiTask: scope:spawn(task: local Function(){
 				appQ:pop(default: SuitApp()):uiWorkerLoop();
 			});
@@ -805,6 +820,11 @@ Class is SuitApp{
 			svgShared:stopWorker();
 			svgTask:await();
 			svgShared:enableAsync(enabled: false);
+			patchShared:stopWorkers(workerCount: pWorkers);
+			times patchTasks:length() { (Int is pi)
+				patchTasks:get(index: pi):await();
+			}
+			patchShared:enableAsync(enabled: false);
 		});
 	}
 

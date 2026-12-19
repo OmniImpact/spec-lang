@@ -1,5 +1,5 @@
 #! Package base:scrap
-#! Point-sized SVG image widget backed by [SvgRenderer] with optional [Material] tinting.
+#! Point-sized SVG image widget backed by [Patch] and [SvgRenderer] with optional [Material] tinting.
 
 Class of Node is ImageSvg{
 	replace [String] is namespace: ['base', 'scrap'];
@@ -8,9 +8,10 @@ Class of Node is ImageSvg{
 		['base', 'sys', as Mem()],
 		['base', 'suit', SuitCanvas],
 		['base', 'fabric', [Color, DrawContext, StrokeStyle]],
-		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap, SvgFadeTracker]],
-		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode]],
-		['base', 'suit', 'layout', [Node, Size, Constraints]]
+		['base', 'fabric', 'svg', [SvgAsset, SvgRenderer, SvgBitmap]],
+		['base', 'suit', [EffectConfig, Material, MaterialBackground, MaterialEdge, MaterialLayer, MaterialBlendMode, Theme]],
+		['base', 'suit', 'layout', [Node, Size, Constraints, Scale]],
+		['base', 'scrap', Patch]
 	];
 
 	held Material is DEFAULT_TINT: (name: '__imageSvgDefaultTint__');
@@ -22,12 +23,49 @@ Class of Node is ImageSvg{
 	Material is tintMaterial: ImageSvg:DEFAULT_TINT;
 	Boolean is hasTintMaterial: false;
 	Boolean is useTint: false;
-	local SvgFadeTracker is svgFade: ();
+	local Patch is patch: ();
+
+	local Function is bindPatchDrawer(SvgAsset is target){
+		local SvgAsset is capAsset: target;
+		patch:onDraw: local Function(DrawContext is ctx, Int is w, Int is h, Float is _sf){
+			if { capAsset:isEmpty() || w <= 0 || h <= 0 } then { return; }
+			local SvgBitmap is bmp: SvgRenderer:shared:rasterizeAsset(asset: capAsset, widthPx: w, heightPx: h);
+			if { bmp:width <= 0 || bmp:height <= 0 || bmp:argbAddr == 0 } then { return; }
+			local Int is dstPtr: ctx:canvas:pixelsAddr();
+			if { dstPtr != 0 && bmp:width == w && bmp:height == h } then {
+				Mem:copy(dst: dstPtr, src: bmp:argbAddr, bytes: w * h * 4);
+			} else {
+				ctx:blendArgbBuffer(x: 0, y: 0, w: bmp:width, h: bmp:height, argbAddr: bmp:argbAddr, opacity: 255);
+			}
+		};
+	}
 
 	## Updates [svg] and [asset] from a [String] or pre-parsed [SvgAsset].
 	Function is setSvg(String | SvgAsset is next){
-		asset: SvgAsset:from(svg: next);
+		match next when [
+			String: { (String is s)
+				if { s == svg } then { return; }
+				asset: SvgAsset(svgSrc: s);
+			},
+			SvgAsset: { (SvgAsset is a)
+				if { a:svgSrc == svg } then { return; }
+				asset: a;
+			}
+		]
 		svg: asset:svgSrc;
+		bindPatchDrawer(target: asset);
+		patch:markDirty();
+	}
+
+	replace Function is applyTheme(Theme is theme){
+		activeTheme: theme;
+		patch:applyTheme(theme: theme);
+	}
+
+	replace Function is setScale(Scale is scale){
+		activeScale: scale;
+		layoutDirty: true;
+		patch:setScale(scale: scale);
 	}
 
 	## Initializes a new [ImageSvg] instance with [svg], [widthPt], [heightPt], [tintMaterial], ....
@@ -39,7 +77,10 @@ Class of Node is ImageSvg{
 		Boolean is useTint: false,
 		String is tooltip: ''
 	){
-		setSvg(next: svg);
+		patch: Patch(fadeIn: true, useTint: useTint, pointerTransparent: true);
+		asset: SvgAsset:from(svg: svg);
+		:svg: asset:svgSrc;
+		bindPatchDrawer(target: asset);
 		:widthPt: widthPt;
 		:heightPt: heightPt;
 		local Int is tintAddr: Mem:objToAddr(obj: tintMaterial);
@@ -116,6 +157,10 @@ Class of Node is ImageSvg{
 		});
 	}
 
+	replace Function is onDispose(){
+		patch:onDispose();
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -129,39 +174,38 @@ Class of Node is ImageSvg{
 
 	## Advances active animations to [nowMs], returning `true` while still animating.
 	replace Function of Boolean is stepAnimations(Int is nowMs){
-		return svgFade:isAnimating(nowMs: nowMs);
+		return patch:stepAnimations(nowMs: nowMs);
 	}
 
-	## Paints this node onto [ctx].
+	## Paints this node onto [ctx] via its embedded async [Patch].
 	replace Function is onPaint(DrawContext is ctx){
-		local Int is opacity: svgFade:resolveAssetOpacity(asset: asset, w: bounds:width, h: bounds:height);
-		if { opacity <= 0 } then { return; }
+		if { asset:isEmpty() || bounds:width <= 0 || bounds:height <= 0 } then { return; }
 		local Boolean is doTint: useTint || hasTintMaterial;
+		if { doTint && hasTintMaterial } then {
+			local MaterialBackground is bg: tintMaterial:resolvedBackground();
+			local Boolean is needsBuf: !bg:fill:isSolid() || (bg:blendMode != MaterialBlendMode:NONE && tintMaterial:hasAnchor());
+			if { needsBuf } then {
+				ImageSvg:draw(
+					ctx: ctx,
+					svg: asset,
+					x: bounds:x,
+					y: bounds:y,
+					w: bounds:width,
+					h: bounds:height,
+					tint: tintMaterial,
+					hasTint: true,
+					useTint: true,
+					opacity: 255
+				);
+				return;
+			}
+		}
+		patch:bounds: bounds;
+		patch:useTint: doTint;
 		if { doTint } then {
 			local Material is mat: if({ hasTintMaterial }, { tintMaterial }, { activeTheme:foreground });
-			ImageSvg:draw(
-				ctx: ctx,
-				svg: asset,
-				x: bounds:x,
-				y: bounds:y,
-				w: bounds:width,
-				h: bounds:height,
-				tint: mat,
-				hasTint: hasTintMaterial,
-				useTint: true,
-				opacity: opacity
-			);
-		} else {
-			SvgRenderer:shared:drawAsset(
-				ctx: ctx,
-				asset: asset,
-				x: bounds:x,
-				y: bounds:y,
-				widthPx: bounds:width,
-				heightPx: bounds:height,
-				useTint: false,
-				opacity: opacity
-			);
+			patch:tintColor: mat:resolvedBackground():fill:baseColorA():toArgb();
 		}
+		patch:paint(ctx: ctx);
 	}
 }

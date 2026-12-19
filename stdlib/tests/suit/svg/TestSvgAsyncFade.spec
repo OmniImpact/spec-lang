@@ -1,13 +1,13 @@
 #! specunit: suite
-#! Tests off-thread SVG rasterization in [SvgRenderer] and fade-in animation in [SvgFadeTracker], [Icon], and [ImageSvg].
+#! Tests off-thread SVG rasterization in [SvgRenderer], `A/a` + `S/s` paths, and [Icon]/[ImageSvg] painting.
 
 Class of SpecUnitTest is TestSvgAsyncFade{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, as Assert()]],
-		['base', 'sys', as Time()],
+		['base', 'sys', [as Mem(), as Time()]],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'fabric', [DrawContext, ThemePreset]],
-		['base', 'fabric', 'svg', [SvgBitmap, SvgDoc, SvgFadeTracker, SvgImage, SvgRenderer]],
+		['base', 'fabric', 'svg', [SvgBitmap, SvgDoc, SvgImage, SvgRenderer]],
 		['base', 'suit', [SuitCanvas, Theme]],
 		['base', 'suit', 'layout', [Constraints, Rect]],
 		['base', 'scrap', [Icon, ImageSvg]]
@@ -54,43 +54,7 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		);
 		r:enableAsync(enabled: false);
 
-		# SvgFadeTracker fades in after waiting on async rasterization, and Icon/ImageSvg stepAnimations cleanly
-		local SvgRenderer is sr: SvgRenderer:shared;
-		sr:enableAsync(enabled: true);
-		local SvgFadeTracker is tracker: ();
-		local Int is firstOp: tracker:resolveOpacity(svg: sampleSvg, w: 18, h: 18);
-		Assert:areEqualInt(-1, firstOp);
-		Assert:isTrue(tracker:awaiting);
-
-		# Complete synchronously via a worker inside ThreadScope
-		local >>SvgRenderer<< is srQ: ();
-		srQ:push(item: sr);
-		ThreadScope:open(
-			onError: local Function of Boolean(Any is _e){ return false; },
-			body: local Function(ThreadScope is scope){
-				local Task of Void is wTask: scope:spawn(task: local Function(){
-					srQ:pop(default: SvgRenderer()):workerLoop();
-				});
-				local Boolean is drained: false;
-				local Int is t: 0;
-				while { !drained && t < 200 } {
-					if { sr:drainCompleted() } then { drained: true; }
-					if { !drained } then { Time:sleepMs(ms: 2); }
-					t: t + 1;
-				}
-				Assert:isTrue(drained);
-				sr:stopWorker();
-				wTask:await();
-			}
-		);
-		sr:enableAsync(enabled: false);
-
-		local Int is fadeOp: tracker:resolveOpacity(svg: sampleSvg, w: 18, h: 18);
-		Assert:isTrue(fadeOp >= 0 && fadeOp <= 255);
-		Assert:isTrue(tracker:isAnimating(nowMs: Time:monotonicMs()));
-		Assert:isFalse(tracker:isAnimating(nowMs: Time:monotonicMs() + SvgFadeTracker:FADE_DURATION_MS + 10));
-
-		# Icon and ImageSvg paint and animate cleanly on a SuitCanvas
+		# Icon and ImageSvg paint cleanly via their embedded Patch on a SuitCanvas
 		local SuitCanvas is canvas: (width: 64, height: 64);
 		local DrawContext is ctx: (canvas: canvas);
 		local Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT);
@@ -124,5 +88,35 @@ Class of SpecUnitTest is TestSvgAsyncFade{
 		local SvgBitmap is bmp: sr:rasterize(svgSrc: imgSvg, widthPx: 24, heightPx: 24);
 		Assert:areEqualInt(24, bmp:width);
 		Assert:areEqualInt(24, bmp:height);
+	}
+
+	Function is testArcAndSmoothCubicPaths(){
+		local SvgRenderer is sr: SvgRenderer:shared;
+		local String is refreshSvg: "<svg viewBox=\"0 0 16 16\"><path d=\"M12.8 8A4.8 4.8 0 1 1 11 4.2M12.8 2.6v2.6h-2.6\" fill=\"none\" stroke=\"#FFFFFF\" stroke-width=\"1.4\"/></svg>";
+		local String is eyeSvg: "<svg viewBox=\"0 0 16 16\"><path d=\"M1.5 8s2.5-4.2 6.5-4.2S14.5 8 14.5 8s-2.5 4.2-6.5 4.2S1.5 8 1.5 8z\" fill=\"none\" stroke=\"#FFFFFF\" stroke-opacity=\"0.5\" stroke-width=\"1.3\"/></svg>";
+
+		local SvgDoc is rDoc: sr:parse(svgSrc: refreshSvg);
+		Assert:isTrue(rDoc:shapes:length() >= 2);
+		Assert:isTrue(rDoc:shapes:get(index: 0):xs:length() >= 12);
+
+		local SvgBitmap is rBmp: sr:rasterize(svgSrc: refreshSvg, widthPx: 32, heightPx: 32);
+		Assert:areEqualInt(32, rBmp:width);
+		# Left side of the circular arc (x ~ 6, y ~ 16) must have nonzero alpha coverage
+		local Int is arcHits: 0;
+		times 16 { (Int is yOff)
+			local Int is py: 8 + yOff;
+			times 8 { (Int is xOff)
+				local Int is px: 3 + xOff;
+				local Int is a: Mem:loadByte(ptr: rBmp:maskAddr, byteOffset: py * 32 + px) & 255;
+				if { a > 0 } then { arcHits: arcHits + 1; }
+			}
+		}
+		Assert:isTrue(arcHits > 0);
+
+		local SvgDoc is eDoc: sr:parse(svgSrc: eyeSvg);
+		Assert:areEqualInt(1, eDoc:shapes:length());
+		Assert:isTrue(eDoc:shapes:get(index: 0):xs:length() >= 20);
+		local Int is sa: (eDoc:shapes:get(index: 0):strokeColor >> 24) & 255;
+		Assert:isTrue(sa > 100 && sa < 160);
 	}
 }

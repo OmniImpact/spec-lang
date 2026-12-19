@@ -16,7 +16,7 @@ Class is SvgAsset{
 	replace Function is init(String is svgSrc: ''){
 		:svgSrc: svgSrc;
 		if { svgSrc != '' } then {
-			doc: SvgRenderer():parse(svgSrc: svgSrc);
+			doc: SvgRenderer:shared:parse(svgSrc: svgSrc);
 		}
 	}
 

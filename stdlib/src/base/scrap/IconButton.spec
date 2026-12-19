@@ -1,17 +1,16 @@
 #! Package base:scrap
-#! Compact theme-aware SVG icon button widget.
+#! Compact theme-aware SVG icon button widget with synchronous chrome and async [Patch]-backed [ImageSvg] icon.
 
-## Square icon button rendering [Theme:button] with a centered [SvgRenderer] icon.
+## Square icon button rendering [Theme:button] synchronously and its centered icon via [ImageSvg] ([Patch]).
 Class of Node is IconButton{
 	replace [String] is namespace: ['base', 'scrap'];
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, SignalBag]],
-		['base', 'suit', [EffectConfig, InputEvent]],
+		['base', 'suit', [EffectConfig, InputEvent, Theme]],
 		['base', 'fabric', DrawContext],
-		['base', 'fabric', 'svg', SvgRenderer],
-		['base', 'suit', 'layout', [Constraints, Node, Size]],
-		['base', 'scrap', ParsedEvent]
+		['base', 'suit', 'layout', [Constraints, Node, Rect, Scale, Size]],
+		['base', 'scrap', [ImageSvg, ParsedEvent]]
 	];
 
 	String is svg: '';
@@ -22,6 +21,8 @@ Class of Node is IconButton{
 	Boolean is selectedState: false;
 	Function() is onClick: local Function(){};
 	local SignalBag is bag: ();
+	local ImageSvg is iconImg: ();
+	local String is lastSvg: '';
 	local Boolean is hovered: false;
 	local Boolean is pressed: false;
 
@@ -41,6 +42,8 @@ Class of Node is IconButton{
 		:iconSizePt: iconSizePt;
 		:padPt: padPt;
 		:tintForeground: tintForeground;
+		iconImg: ImageSvg(svg: svg, widthPt: iconSizePt, heightPt: iconSizePt, useTint: tintForeground);
+		lastSvg: svg;
 		match selected when [
 			BoolEmitter: { (BoolEmitter is em)
 				selectedState: em:current();
@@ -57,8 +60,24 @@ Class of Node is IconButton{
 		:onClick: onClick;
 	}
 
+	replace Function is applyTheme(Theme is theme){
+		activeTheme: theme;
+		iconImg:applyTheme(theme: theme);
+	}
+
+	replace Function is setScale(Scale is scale){
+		activeScale: scale;
+		layoutDirty: true;
+		iconImg:setScale(scale: scale);
+	}
+
 	replace Function is onDispose(){
 		bag:clear();
+		iconImg:onDispose();
+	}
+
+	replace Function of Boolean is stepAnimations(Int is nowMs){
+		return iconImg:stepAnimations(nowMs: nowMs);
 	}
 
 	replace Function of Size is onMeasure(Constraints is c){
@@ -76,6 +95,11 @@ Class of Node is IconButton{
 		else if { hovered && !selectedState } then { fx: activeTheme:effects:hover; }
 		activeTheme:button:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
 		if { svg:length() > 0 } then {
+			if { svg != lastSvg } then {
+				lastSvg: svg;
+				iconImg:setSvg(next: svg);
+			}
+			iconImg:useTint: tintForeground;
 			local Int is padPx: px(pt: padPt * uiSf);
 			if { padPx < 4 } then { padPx: 4; }
 			local Int is maxIcon: bounds:width - padPx * 2;
@@ -83,17 +107,13 @@ Class of Node is IconButton{
 			local Int is iconSz: px(pt: iconSizePt * uiSf);
 			if { iconSz < 10 } then { iconSz: 10; }
 			if { iconSz > maxIcon } then { iconSz: maxIcon; }
-			local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
-			SvgRenderer:shared:draw(
-				ctx: ctx,
-				svgSrc: svg,
+			iconImg:bounds: Rect(
 				x: bounds:x + (bounds:width - iconSz) / 2,
 				y: bounds:y + (bounds:height - iconSz) / 2,
-				widthPx: iconSz,
-				heightPx: iconSz,
-				tintColor: fg,
-				useTint: tintForeground
+				width: iconSz,
+				height: iconSz
 			);
+			iconImg:paint(ctx: ctx);
 		}
 	}
 

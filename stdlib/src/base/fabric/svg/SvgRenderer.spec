@@ -1,16 +1,17 @@
 #! Package base:fabric:svg
-#! Basic SVG parser and 4x4 subpixel supersampled rasterizer with smart size-keyed caching.
+#! Basic SVG parser and DrawContext/PixelCanvas vector rasterizer with thread-safe size-keyed caching.
 
 Class is SvgRenderer{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [Bundle, as File(), MediaPal, as Mem(), as Uri()]],
+		['base', 'sys', [Bundle, as File(), MediaPal, as Mem(), SpinLock, as Uri()]],
 		['base', 'math', as Math()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'struct', Array],
 		['base', 'data', [Xml, XmlNode]],
-		['base', 'fabric', [Color, DrawContext, PixelCanvas]],
+		['base', 'fiber', RenderQuality],
+		['base', 'fabric', [Color, DrawContext, PixelCanvas, SolidFill]],
 		['base', 'fabric', 'svg', [SvgAsset, SvgBitmap, SvgDoc, SvgImage, SvgRasterJob, SvgRasterResult, SvgShape]]
 	];
 
@@ -22,6 +23,7 @@ Class is SvgRenderer{
 	Map of SvgAsset is bundleCache: Map();
 	Map of PixelCanvas is imageCache: Map();
 	Map of Boolean is pendingKeys: Map();
+	local SpinLock is cacheLock: ();
 	Boolean is asyncEnabled: false;
 	>>SvgRasterJob<< is reqChannel: ();
 	>>SvgRasterResult<< is doneChannel: ();
@@ -80,12 +82,55 @@ Class is SvgRenderer{
 		local Boolean is any: false;
 		local SvgRasterResult is res: doneChannel:pop(default: SvgRasterResult());
 		while { res:cacheKey != '' } {
-			bitmapCache:set(key: res:cacheKey, value: res:bitmap);
+			putCachedBitmap(cacheKey: res:cacheKey, bmp: res:bitmap);
 			pendingKeys:remove(key: res:cacheKey);
 			any: true;
 			res: doneChannel:pop(default: SvgRasterResult());
 		}
 		return any;
+	}
+
+	local Function of SvgDoc is getCachedDoc(String is key){
+		cacheLock:lock();
+		local SvgDoc is doc: if({ docCache:has(key: key) }, { docCache:get(key: key, default: SvgDoc()) }, { SvgDoc() });
+		local Boolean is found: docCache:has(key: key);
+		cacheLock:unlock();
+		return if({ found }, { doc }, { SvgDoc() });
+	}
+
+	local Function of Boolean is hasCachedDoc(String is key){
+		cacheLock:lock();
+		local Boolean is found: docCache:has(key: key);
+		cacheLock:unlock();
+		return found;
+	}
+
+	local Function is putCachedDoc(String is key, SvgDoc is doc){
+		cacheLock:lock();
+		docCache:set(key: key, value: doc);
+		cacheLock:unlock();
+	}
+
+	local Function of SvgBitmap is getCachedBitmap(String is cacheKey){
+		cacheLock:lock();
+		local SvgBitmap is bmp: if({ bitmapCache:has(key: cacheKey) }, { bitmapCache:get(key: cacheKey, default: SvgBitmap()) }, { SvgBitmap() });
+		cacheLock:unlock();
+		return bmp;
+	}
+
+	local Function of SvgBitmap is putCachedBitmap(String is cacheKey, SvgBitmap is bmp){
+		local SvgBitmap is result: bmp;
+		local Boolean is duplicate: false;
+		cacheLock:lock();
+		if { bitmapCache:has(key: cacheKey) } then {
+			result: bitmapCache:get(key: cacheKey, default: SvgBitmap());
+			duplicate: true;
+		} else {
+			bitmapCache:set(key: cacheKey, value: bmp);
+		}
+		cacheLock:unlock();
+		if { duplicate } then { bmp:destroy(); }
+		return result;
 	}
 
 	local Function of Float is parseFloatStr(String is s, Float is def: 0.0){
@@ -178,9 +223,23 @@ Class is SvgRenderer{
 		return defColor;
 	}
 
+	local Function of Int is applyOpacity(Int is argb, String is opAttr){
+		if { opAttr == '' } then { return argb; }
+		local Float is op: parseFloatStr(s: opAttr, def: 1.0);
+		if { op < 0.0 } then { op: 0.0; }
+		if { op > 1.0 } then { op: 1.0; }
+		local Int is a: ((argb >> 24) & 255);
+		local Int is na: (((a as Float) * op) + 0.5) as Int;
+		if { na < 0 } then { na: 0; }
+		if { na > 255 } then { na: 255; }
+		return (na << 24) | (argb & 16777215);
+	}
+
 	local Function is appendStyleFromNode(XmlNode is node, SvgShape is shape){
 		local String is fillAttr: node:attr(name: 'fill', default: '');
+		local String is fillOpAttr: node:attr(name: 'fill-opacity', default: '');
 		local String is strokeAttr: node:attr(name: 'stroke', default: '');
+		local String is strokeOpAttr: node:attr(name: 'stroke-opacity', default: '');
 		local String is swAttr: node:attr(name: 'stroke-width', default: '');
 		local Int is defCol: -16777216;
 		if { fillAttr == 'none' } then {
@@ -188,17 +247,17 @@ Class is SvgRenderer{
 		} else {
 			if { fillAttr != '' } then {
 				shape:hasFill: true;
-				shape:fillColor: parseColor(raw: fillAttr, defColor: defCol);
+				shape:fillColor: applyOpacity(argb: parseColor(raw: fillAttr, defColor: defCol), opAttr: fillOpAttr);
 			} else {
 				if { strokeAttr == '' } then {
 					shape:hasFill: true;
-					shape:fillColor: defCol;
+					shape:fillColor: applyOpacity(argb: defCol, opAttr: fillOpAttr);
 				}
 			}
 		}
 		if { strokeAttr != '' && strokeAttr != 'none' } then {
 			shape:hasStroke: true;
-			shape:strokeColor: parseColor(raw: strokeAttr, defColor: defCol);
+			shape:strokeColor: applyOpacity(argb: parseColor(raw: strokeAttr, defColor: defCol), opAttr: strokeOpAttr);
 		}
 		if { swAttr != '' } then {
 			local Float is sw: parseFloatStr(s: swAttr, def: 1.5);
@@ -274,6 +333,8 @@ Class is SvgRenderer{
 	local Function is execCubicBezier(Int is cmd, Array of Float is nums, Array of Float is xs, Array of Float is ys, [Float] is curPos){
 		local Float is curX: curPos:get(index: 0);
 		local Float is curY: curPos:get(index: 1);
+		local Float is lastC2x: curPos:get(index: 2);
+		local Float is lastC2y: curPos:get(index: 3);
 		local Int is ni: 0;
 		local Int is nCount: nums:length();
 		while { ni + 5 < nCount } {
@@ -289,9 +350,161 @@ Class is SvgRenderer{
 				ex: curX + ex; ey: curY + ey;
 			}
 			emitCubicSegs(curX: curX, curY: curY, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, xs: xs, ys: ys);
+			lastC2x: c2x;
+			lastC2y: c2y;
 			curX: ex;
 			curY: ey;
 			ni: ni + 6;
+		}
+		curPos:set(index: 0, item: curX);
+		curPos:set(index: 1, item: curY);
+		curPos:set(index: 2, item: lastC2x);
+		curPos:set(index: 3, item: lastC2y);
+	}
+
+	local Function is execSmoothCubic(
+		Int is cmd,
+		Array of Float is nums,
+		Array of Float is xs,
+		Array of Float is ys,
+		[Float] is curPos,
+		Boolean is prevWasCubic
+	){
+		local Float is curX: curPos:get(index: 0);
+		local Float is curY: curPos:get(index: 1);
+		local Float is lastC2x: curPos:get(index: 2);
+		local Float is lastC2y: curPos:get(index: 3);
+		local Boolean is hasPrev: prevWasCubic;
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while { ni + 3 < nCount } {
+			local Float is c1x: if({ hasPrev }, { curX * 2.0 - lastC2x }, { curX });
+			local Float is c1y: if({ hasPrev }, { curY * 2.0 - lastC2y }, { curY });
+			local Float is c2x: nums:get(index: ni);
+			local Float is c2y: nums:get(index: ni + 1);
+			local Float is ex: nums:get(index: ni + 2);
+			local Float is ey: nums:get(index: ni + 3);
+			if { cmd == 115 } then {
+				c2x: curX + c2x; c2y: curY + c2y;
+				ex: curX + ex; ey: curY + ey;
+			}
+			emitCubicSegs(curX: curX, curY: curY, c1x: c1x, c1y: c1y, c2x: c2x, c2y: c2y, ex: ex, ey: ey, xs: xs, ys: ys);
+			lastC2x: c2x;
+			lastC2y: c2y;
+			curX: ex;
+			curY: ey;
+			hasPrev: true;
+			ni: ni + 4;
+		}
+		curPos:set(index: 0, item: curX);
+		curPos:set(index: 1, item: curY);
+		curPos:set(index: 2, item: lastC2x);
+		curPos:set(index: 3, item: lastC2y);
+	}
+
+	local Function of Float is angleBetween(Float is ux, Float is uy, Float is vx, Float is vy){
+		local Float is dot: ux * vx + uy * vy;
+		local Float is len: Math:sqrt(value: (ux * ux + uy * uy) * (vx * vx + vy * vy));
+		if { len <= 0.0000001 } then { return 0.0; }
+		local Float is cosA: dot / len;
+		if { cosA < -1.0 } then { cosA: -1.0; }
+		if { cosA > 1.0 } then { cosA: 1.0; }
+		local Float is ang: Math:acos(value: cosA);
+		if { ux * vy - uy * vx < 0.0 } then { return 0.0 - ang; }
+		return ang;
+	}
+
+	local Function is emitArcSegs(
+		Float is x1, Float is y1,
+		Float is rxIn, Float is ryIn,
+		Float is phiDeg,
+		Boolean is largeArc,
+		Boolean is sweep,
+		Float is x2, Float is y2,
+		Array of Float is xs,
+		Array of Float is ys
+	){
+		local Float is rx: Math:abs(value: rxIn);
+		local Float is ry: Math:abs(value: ryIn);
+		if { rx <= 0.00001 || ry <= 0.00001 } then {
+			xs:add(item: x2);
+			ys:add(item: y2);
+			return;
+		}
+		local Float is dx2: (x1 - x2) * 0.5;
+		local Float is dy2: (y1 - y2) * 0.5;
+		if { Math:abs(value: dx2) <= 0.00001 && Math:abs(value: dy2) <= 0.00001 } then { return; }
+		local Float is phi: phiDeg * 0.017453292519943295;
+		local Float is cosPhi: Math:cos(value: phi);
+		local Float is sinPhi: Math:sin(value: phi);
+		local Float is x1p: cosPhi * dx2 + sinPhi * dy2;
+		local Float is y1p: (0.0 - sinPhi) * dx2 + cosPhi * dy2;
+
+		local Float is rxSq: rx * rx;
+		local Float is rySq: ry * ry;
+		local Float is x1pSq: x1p * x1p;
+		local Float is y1pSq: y1p * y1p;
+		local Float is lam: (x1pSq / rxSq) + (y1pSq / rySq);
+		if { lam > 1.0 } then {
+			local Float is s: Math:sqrt(value: lam);
+			rx: rx * s;
+			ry: ry * s;
+			rxSq: rx * rx;
+			rySq: ry * ry;
+		}
+		local Float is num: rxSq * rySq - rxSq * y1pSq - rySq * x1pSq;
+		local Float is den: rxSq * y1pSq + rySq * x1pSq;
+		local Float is sq: if({ den > 0.0000001 && num > 0.0 }, { Math:sqrt(value: num / den) }, { 0.0 });
+		if { largeArc == sweep } then { sq: 0.0 - sq; }
+		local Float is cxp: sq * ((rx * y1p) / ry);
+		local Float is cyp: sq * (0.0 - ((ry * x1p) / rx));
+		local Float is cx: cosPhi * cxp - sinPhi * cyp + (x1 + x2) * 0.5;
+		local Float is cy: sinPhi * cxp + cosPhi * cyp + (y1 + y2) * 0.5;
+
+		local Float is ux: (x1p - cxp) / rx;
+		local Float is uy: (y1p - cyp) / ry;
+		local Float is vx: ((0.0 - x1p) - cxp) / rx;
+		local Float is vy: ((0.0 - y1p) - cyp) / ry;
+		local Float is theta1: angleBetween(ux: 1.0, uy: 0.0, vx: ux, vy: uy);
+		local Float is dTheta: angleBetween(ux: ux, uy: uy, vx: vx, vy: vy);
+		local Float is twoPi: 6.283185307179586;
+		if { !sweep && dTheta > 0.0 } then { dTheta: dTheta - twoPi; }
+		if { sweep && dTheta < 0.0 } then { dTheta: dTheta + twoPi; }
+
+		local Float is arcLen: Math:abs(value: dTheta) * ((rx + ry) * 0.5);
+		local Int is segs: adaptiveCurveSegs(polyLen: arcLen, minSegs: 12, maxSegs: 48);
+		local Int is si: 1;
+		while { si <= segs } {
+			local Float is ang: theta1 + dTheta * ((si as Float) / (segs as Float));
+			local Float is pxp: rx * Math:cos(value: ang);
+			local Float is pyp: ry * Math:sin(value: ang);
+			xs:add(item: cosPhi * pxp - sinPhi * pyp + cx);
+			ys:add(item: sinPhi * pxp + cosPhi * pyp + cy);
+			si: si + 1;
+		}
+	}
+
+	local Function is execArcTo(Int is cmd, Array of Float is nums, Array of Float is xs, Array of Float is ys, [Float] is curPos){
+		local Float is curX: curPos:get(index: 0);
+		local Float is curY: curPos:get(index: 1);
+		local Int is ni: 0;
+		local Int is nCount: nums:length();
+		while { ni + 6 < nCount } {
+			local Float is rx: nums:get(index: ni);
+			local Float is ry: nums:get(index: ni + 1);
+			local Float is rot: nums:get(index: ni + 2);
+			local Boolean is largeArc: nums:get(index: ni + 3) != 0.0;
+			local Boolean is sweep: nums:get(index: ni + 4) != 0.0;
+			local Float is ex: nums:get(index: ni + 5);
+			local Float is ey: nums:get(index: ni + 6);
+			if { cmd == 97 } then { ex: curX + ex; ey: curY + ey; }
+			emitArcSegs(
+				x1: curX, y1: curY, rxIn: rx, ryIn: ry, phiDeg: rot,
+				largeArc: largeArc, sweep: sweep, x2: ex, y2: ey, xs: xs, ys: ys
+			);
+			curX: ex;
+			curY: ey;
+			ni: ni + 7;
 		}
 		curPos:set(index: 0, item: curX);
 		curPos:set(index: 1, item: curY);
@@ -403,6 +616,9 @@ Class is SvgRenderer{
 		local Float is curY: 0.0;
 		local Float is startX: 0.0;
 		local Float is startY: 0.0;
+		local Float is lastC2x: 0.0;
+		local Float is lastC2y: 0.0;
+		local Boolean is prevWasCubic: false;
 		local Array of Float is xs: Array();
 		local Array of Float is ys: Array();
 		local Int is cmd: 0;
@@ -423,6 +639,7 @@ Class is SvgRenderer{
 					}
 					curX: startX;
 					curY: startY;
+					prevWasCubic: false;
 				}
 			} else {
 				local Boolean is isNum: (b >= 48 && b <= 57) || b == 45 || b == 43 || b == 46;
@@ -440,8 +657,6 @@ Class is SvgRenderer{
 						}
 					}
 					local Array of Float is nums: parseNumberList(text: d:substring(start: nStart, end: i));
-					local Int is ni: 0;
-					local Int is nCount: nums:length();
 					## M / m
 					if { cmd == 77 || cmd == 109 } then {
 						local [Float] is posOut: [curX, curY, startX, startY];
@@ -450,27 +665,49 @@ Class is SvgRenderer{
 						curY: posOut:get(index: 1);
 						startX: posOut:get(index: 2);
 						startY: posOut:get(index: 3);
+						prevWasCubic: false;
 						if { cmd == 77 } then { cmd: 76; } else { cmd: 108; }
-					} else { if { cmd == 76 || cmd == 108 } then { # L / l
+					} else if { cmd == 76 || cmd == 108 } then {
 						local [Float] is lp: [curX, curY];
 						execLineTo(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: lp);
 						curX: lp:get(index: 0);
 						curY: lp:get(index: 1);
-					} else { if { cmd == 72 || cmd == 104 } then { # H / h
+						prevWasCubic: false;
+					} else if { cmd == 72 || cmd == 104 } then {
 						curX: execHorizOrVert(cmd: cmd, nums: nums, xs: xs, ys: ys, curVal: curX, fixedVal: curY, isHoriz: true);
-					} else { if { cmd == 86 || cmd == 118 } then { # V / v
+						prevWasCubic: false;
+					} else if { cmd == 86 || cmd == 118 } then {
 						curY: execHorizOrVert(cmd: cmd, nums: nums, xs: xs, ys: ys, curVal: curY, fixedVal: curX, isHoriz: false);
-					} else { if { cmd == 81 || cmd == 113 } then { # Q / q (quadratic bezier flattened to 6 segments)
+						prevWasCubic: false;
+					} else if { cmd == 81 || cmd == 113 } then {
 						local [Float] is qp: [curX, curY];
 						execQuadBezier(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: qp);
 						curX: qp:get(index: 0);
 						curY: qp:get(index: 1);
-					} else { if { cmd == 67 || cmd == 99 } then { # C / c (cubic bezier flattened to 8 segments)
-						local [Float] is cp: [curX, curY];
+						prevWasCubic: false;
+					} else if { cmd == 67 || cmd == 99 } then {
+						local [Float] is cp: [curX, curY, lastC2x, lastC2y];
 						execCubicBezier(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: cp);
 						curX: cp:get(index: 0);
 						curY: cp:get(index: 1);
-					} } } } } }
+						lastC2x: cp:get(index: 2);
+						lastC2y: cp:get(index: 3);
+						prevWasCubic: true;
+					} else if { cmd == 83 || cmd == 115 } then {
+						local [Float] is sp: [curX, curY, lastC2x, lastC2y];
+						execSmoothCubic(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: sp, prevWasCubic: prevWasCubic);
+						curX: sp:get(index: 0);
+						curY: sp:get(index: 1);
+						lastC2x: sp:get(index: 2);
+						lastC2y: sp:get(index: 3);
+						prevWasCubic: true;
+					} else if { cmd == 65 || cmd == 97 } then {
+						local [Float] is ap: [curX, curY];
+						execArcTo(cmd: cmd, nums: nums, xs: xs, ys: ys, curPos: ap);
+						curX: ap:get(index: 0);
+						curY: ap:get(index: 1);
+						prevWasCubic: false;
+					}
 				}
 			}
 		}
@@ -682,8 +919,8 @@ Class is SvgRenderer{
 
 	## Computes/returns parse (`SvgDoc`) from [svgSrc].
 	Function of SvgDoc is parse(String is svgSrc){
-		if { docCache:has(key: svgSrc) } then {
-			return docCache:get(key: svgSrc, default: SvgDoc());
+		if { hasCachedDoc(key: svgSrc) } then {
+			return getCachedDoc(key: svgSrc);
 		}
 		local XmlNode is root: Xml():parseOrEmpty(input: svgSrc);
 		local XmlNode is svgNode: if({ root:tag:toLower() == 'svg' }, { root }, { root:firstByTag(tagName: 'svg') });
@@ -713,213 +950,101 @@ Class is SvgRenderer{
 		local Array of Int is orderCounter: Array([0]);
 		collectXmlShapes(node: svgNode, shapes: shapes, images: images, orderCounter: orderCounter);
 		local SvgDoc is doc: (viewX: vx, viewY: vy, viewW: vw, viewH: vh, shapes: shapes, images: images);
-		docCache:set(key: svgSrc, value: doc);
+		putCachedDoc(key: svgSrc, doc: doc);
 		return doc;
 	}
 
-	local Function of Boolean is pointInPolygon(Float is px, Float is py, Array of Float is xs, Array of Float is ys){
-		local Int is n: xs:length();
-		if { n < 3 } then { return false; }
-		local Boolean is inside: false;
-		local Int is i: 0;
-		local Int is j: n - 1;
-		while { i < n } {
-			local Float is xi: xs:get(index: i);
-			local Float is yi: ys:get(index: i);
-			local Float is xj: xs:get(index: j);
-			local Float is yj: ys:get(index: j);
-			if { (yi > py) != (yj > py) } then {
-				local Float is hitX: ((xj - xi) * (py - yi)) / (yj - yi) + xi;
-				if { px < hitX } then { inside: !inside; }
-			}
-			j: i;
-			i: i + 1;
+	local Function of SvgBitmap is rasterizeDoc(SvgDoc is doc, String is cacheKey, Int is widthPx, Int is heightPx){
+		if { widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
+		local SvgBitmap is cachedHit: getCachedBitmap(cacheKey: cacheKey);
+		if { cachedHit:width > 0 && cachedHit:height > 0 } then {
+			return cachedHit;
 		}
-		return inside;
-	}
 
-	local Function of Float is distSqToSegment(Float is px, Float is py, Float is ax, Float is ay, Float is bx, Float is by){
-		local Float is dx: bx - ax;
-		local Float is dy: by - ay;
-		local Float is len2: dx * dx + dy * dy;
-		if { len2 <= 0.000001 } then {
-			local Float is ex: px - ax;
-			local Float is ey: py - ay;
-			return ex * ex + ey * ey;
-		}
-		local Float is t: ((px - ax) * dx + (py - ay) * dy) / len2;
-		if { t < 0.0 } then { t: 0.0; }
-		if { t > 1.0 } then { t: 1.0; }
-		local Float is cx: ax + t * dx;
-		local Float is cy: ay + t * dy;
-		local Float is ex: px - cx;
-		local Float is ey: py - cy;
-		return ex * ex + ey * ey;
-	}
+		local PixelCanvas is pc: (width: widthPx, height: heightPx);
+		pc:clear(color: 0);
+		local DrawContext is ctx: (canvas: pc);
+		ctx:quality: RenderQuality:HIGH;
 
-	local Function of Boolean is pointOnStroke(Float is px, Float is py, SvgShape is sh, Float is halfW){
-		local Int is n: sh:xs:length();
-		if { n < 2 } then { return false; }
-		local Float is r2: halfW * halfW;
-		local Int is count: if({ sh:closed }, { n }, { n - 1 });
-		local Int is i: 0;
-		while { i < count } {
-			local Int is j: if({ i + 1 < n }, { i + 1 }, { 0 });
-			local Float is d2: distSqToSegment(
-				px: px, py: py,
-				ax: sh:xs:get(index: i), ay: sh:ys:get(index: i),
-				bx: sh:xs:get(index: j), by: sh:ys:get(index: j)
-			);
-			if { d2 <= r2 } then { return true; }
-			i: i + 1;
-		}
-		return false;
-	}
+		local Float is vw: if({ doc:viewW > 0.0001 }, { doc:viewW }, { widthPx as Float });
+		local Float is vh: if({ doc:viewH > 0.0001 }, { doc:viewH }, { heightPx as Float });
+		local Float is sx: (widthPx as Float) / vw;
+		local Float is sy: (heightPx as Float) / vh;
+		local Float is strokeScale: (sx + sy) * 0.5;
 
-	local Function of Int is blendSampleOver(Int is dst, Int is src){
-		local Int is sa: (src >> 24) & 255;
-		if { sa <= 0 } then { return dst; }
-		if { sa >= 255 || dst == -1 } then { return src; }
-		local Int is da: (dst >> 24) & 255;
-		local Int is invSa: 255 - sa;
-		local Int is sr: (src >> 16) & 255;
-		local Int is sg: (src >> 8) & 255;
-		local Int is sb: src & 255;
-		local Int is dr: (dst >> 16) & 255;
-		local Int is dg: (dst >> 8) & 255;
-		local Int is db: dst & 255;
-		local Int is outA: sa + ((da * invSa + 127) / 255);
-		local Int is outR: (sr * sa + dr * invSa + 127) / 255;
-		local Int is outG: (sg * sa + dg * invSa + 127) / 255;
-		local Int is outB: (sb * sa + db * invSa + 127) / 255;
-		return (outA << 24) | (outR << 16) | (outG << 8) | outB;
-	}
-
-	local Function of Int is sampleImageAt(SvgImage is img, Float is vpx, Float is vpy){
-		if { img:argbAddr == 0 || img:pixelW <= 0 || img:pixelH <= 0 } then { return -1; }
-		if { vpx < img:x || vpx >= img:x + img:w || vpy < img:y || vpy >= img:y + img:h } then { return -1; }
-		local Float is u: (vpx - img:x) / img:w;
-		local Float is v: (vpy - img:y) / img:h;
-		local Int is sx: (u * (img:pixelW as Float)) as Int;
-		local Int is sy: (v * (img:pixelH as Float)) as Int;
-		if { sx < 0 } then { sx: 0; }
-		if { sx >= img:pixelW } then { sx: img:pixelW - 1; }
-		if { sy < 0 } then { sy: 0; }
-		if { sy >= img:pixelH } then { sy: img:pixelH - 1; }
-		local Int is px: Mem:loadI32(ptr: img:argbAddr, byteOffset: (sy * img:pixelW + sx) * 4);
-		local Int is a: ((px >> 24) & 255);
-		if { img:opacity < 1.0 } then {
-			a: ((a as Float) * img:opacity) as Int;
-			if { a < 0 } then { a: 0; }
-			if { a > 255 } then { a: 255; }
-		}
-		if { a <= 0 } then { return -1; }
-		return (a << 24) | (px & 16777215);
-	}
-
-	local Function of Int is sampleDocAt(SvgDoc is doc, Float is vpx, Float is vpy){
-		local Int is sampleColor: -1;
 		local Int is si: 0;
 		local Int is ii: 0;
 		local Int is sLen: doc:shapes:length();
 		local Int is iLen: doc:images:length();
 		while { si < sLen || ii < iLen } {
-			local Boolean is takeShape: true;
-			if { si >= sLen } then {
-				takeShape: false;
-			} else { if { ii < iLen } then {
-				if { doc:images:get(index: ii):zOrder < doc:shapes:get(index: si):zOrder } then {
-					takeShape: false;
-				}
-			} }
+			local Boolean is takeShape: si < sLen && (ii >= iLen || doc:shapes:get(index: si):zOrder <= doc:images:get(index: ii):zOrder);
 			if { takeShape } then {
 				local SvgShape is sh: doc:shapes:get(index: si);
-				if { sh:hasFill && pointInPolygon(px: vpx, py: vpy, xs: sh:xs, ys: sh:ys) } then {
-					sampleColor: sh:fillColor;
-				}
-				if { sh:hasStroke && pointOnStroke(px: vpx, py: vpy, sh: sh, halfW: sh:strokeWidth * 0.5) } then {
-					sampleColor: sh:strokeColor;
+				local Int is ptCount: sh:xs:length();
+				if { ptCount >= 2 } then {
+					local Array of Float is pxs: Array();
+					local Array of Float is pys: Array();
+					times ptCount { (Int is pi)
+						pxs:add(item: (sh:xs:get(index: pi) - doc:viewX) * sx);
+						pys:add(item: (sh:ys:get(index: pi) - doc:viewY) * sy);
+					}
+					if { sh:hasFill && ptCount >= 3 } then {
+						local SolidFill is fill: (colorA: Color:fromArgb(argb: sh:fillColor));
+						ctx:fillPolygonStyledF(xs: pxs, ys: pys, fill: fill);
+					}
+					if { sh:hasStroke } then {
+						local Float is thick: sh:strokeWidth * strokeScale;
+						if { thick < 0.75 } then { thick: 0.75; }
+						if { sh:closed && ptCount >= 3 } then {
+							ctx:strokePolygonF(xs: pxs, ys: pys, color: sh:strokeColor, thickness: thick);
+						} else {
+							ctx:drawPolylineF(xs: pxs, ys: pys, color: sh:strokeColor, thickness: thick, closed: false);
+						}
+					}
 				}
 				si: si + 1;
 			} else {
-				local Int is imgCol: sampleImageAt(img: doc:images:get(index: ii), vpx: vpx, vpy: vpy);
-				if { imgCol != -1 } then {
-					sampleColor: blendSampleOver(dst: sampleColor, src: imgCol);
+				local SvgImage is img: doc:images:get(index: ii);
+				if { img:argbAddr != 0 && img:pixelW > 0 && img:pixelH > 0 } then {
+					local Int is dx: ((img:x - doc:viewX) * sx + 0.5) as Int;
+					local Int is dy: ((img:y - doc:viewY) * sy + 0.5) as Int;
+					local Int is dw: (img:w * sx + 0.5) as Int;
+					local Int is dh: (img:h * sy + 0.5) as Int;
+					if { dw > 0 && dh > 0 } then {
+						ctx:blitArgbScaled(x: dx, y: dy, w: dw, h: dh, srcAddr: img:argbAddr, srcW: img:pixelW, srcH: img:pixelH);
+					}
 				}
 				ii: ii + 1;
 			}
-		}
-		return sampleColor;
-	}
-
-	local Function of SvgBitmap is rasterizeDoc(SvgDoc is doc, String is cacheKey, Int is widthPx, Int is heightPx){
-		if { widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
-		if { bitmapCache:has(key: cacheKey) } then {
-			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
 		}
 
 		local Int is totalPix: widthPx * heightPx;
 		local Int is maskAddr: Mem:alloc(bytes: totalPix);
 		local Int is argbAddr: Mem:alloc(bytes: totalPix * 4);
-		Mem:set(dst: maskAddr, byteVal: 0, bytes: totalPix);
-		Mem:set(dst: argbAddr, byteVal: 0, bytes: totalPix * 4);
-
-		local Float is sxScale: doc:viewW / (widthPx as Float);
-		local Float is syScale: doc:viewH / (heightPx as Float);
-		local Int is py: 0;
-		while { py < heightPx } {
-			local Int is px: 0;
-			while { px < widthPx } {
-				local Int is hits: 0;
-				local Int is aSum: 0;
-				local Int is rSum: 0;
-				local Int is gSum: 0;
-				local Int is bSum: 0;
-				local Int is sy: 0;
-				while { sy < 4 } {
-					local Float is vpy: doc:viewY + (((py as Float) + (((sy as Float) + 0.5) / 4.0)) * syScale);
-					local Int is sx: 0;
-					while { sx < 4 } {
-						local Float is vpx: doc:viewX + (((px as Float) + (((sx as Float) + 0.5) / 4.0)) * sxScale);
-						local Int is sampleColor: sampleDocAt(doc: doc, vpx: vpx, vpy: vpy);
-						local Int is sa: if({ sampleColor != -1 }, { (sampleColor >> 24) & 255 }, { 0 });
-						if { sa > 0 } then {
-							hits: hits + 1;
-							aSum: aSum + sa;
-							rSum: rSum + ((sampleColor >> 16) & 255);
-							gSum: gSum + ((sampleColor >> 8) & 255);
-							bSum: bSum + (sampleColor & 255);
-						}
-						sx: sx + 1;
-					}
-					sy: sy + 1;
-				}
-				if { hits > 0 } then {
-					local Int is cov: aSum / 16;
-					if { cov > 255 } then { cov: 255; }
-					local Int is idx: py * widthPx + px;
-					Mem:storeByte(ptr: maskAddr, byteOffset: idx, val: cov);
-					local Int is outR: ((rSum / hits) * cov + 127) / 255;
-					local Int is outG: ((gSum / hits) * cov + 127) / 255;
-					local Int is outB: ((bSum / hits) * cov + 127) / 255;
-					Mem:storeI32(ptr: argbAddr, byteOffset: idx * 4, val: (cov << 24) | (outR << 16) | (outG << 8) | outB);
-				}
-				px: px + 1;
+		local Int is srcPtr: pc:pixelsAddr();
+		if { srcPtr != 0 } then {
+			Mem:copy(dst: argbAddr, src: srcPtr, bytes: totalPix * 4);
+			times totalPix { (Int is idx)
+				local Int is pxVal: Mem:loadI32(ptr: argbAddr, byteOffset: idx * 4);
+				Mem:storeByte(ptr: maskAddr, byteOffset: idx, val: (pxVal >> 24) & 255);
 			}
-			py: py + 1;
+		} else {
+			Mem:set(dst: maskAddr, byteVal: 0, bytes: totalPix);
+			Mem:set(dst: argbAddr, byteVal: 0, bytes: totalPix * 4);
 		}
+		pc:dispose();
 
 		local SvgBitmap is bmp: (width: widthPx, height: heightPx, maskAddr: maskAddr, argbAddr: argbAddr);
-		bitmapCache:set(key: cacheKey, value: bmp);
-		return bmp;
+		return putCachedBitmap(cacheKey: cacheKey, bmp: bmp);
 	}
 
 	## Computes/returns rasterize (`SvgBitmap`) from [svgSrc], [widthPx], [heightPx].
 	Function of SvgBitmap is rasterize(String is svgSrc, Int is widthPx, Int is heightPx){
 		if { widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
 		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
-		if { bitmapCache:has(key: cacheKey) } then {
-			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		local SvgBitmap is cachedHit: getCachedBitmap(cacheKey: cacheKey);
+		if { cachedHit:width > 0 && cachedHit:height > 0 } then {
+			return cachedHit;
 		}
 		return rasterizeDoc(doc: :parse(svgSrc: svgSrc), cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
 	}
@@ -928,8 +1053,9 @@ Class is SvgRenderer{
 	Function of SvgBitmap is rasterizeAsset(SvgAsset is asset, Int is widthPx, Int is heightPx){
 		if { asset:isEmpty() || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
 		local String is cacheKey: "{{asset:svgSrc}}:{{widthPx}}x{{heightPx}}";
-		if { bitmapCache:has(key: cacheKey) } then {
-			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		local SvgBitmap is cachedHit: getCachedBitmap(cacheKey: cacheKey);
+		if { cachedHit:width > 0 && cachedHit:height > 0 } then {
+			return cachedHit;
 		}
 		return rasterizeDoc(doc: asset:doc, cacheKey: cacheKey, widthPx: widthPx, heightPx: heightPx);
 	}
@@ -938,8 +1064,9 @@ Class is SvgRenderer{
 	Function of SvgBitmap is tryGetAssetBitmap(SvgAsset is asset, Int is widthPx, Int is heightPx){
 		if { asset:isEmpty() || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
 		local String is cacheKey: "{{asset:svgSrc}}:{{widthPx}}x{{heightPx}}";
-		if { bitmapCache:has(key: cacheKey) } then {
-			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		local SvgBitmap is cachedHit: getCachedBitmap(cacheKey: cacheKey);
+		if { cachedHit:width > 0 && cachedHit:height > 0 } then {
+			return cachedHit;
 		}
 		if { !asyncEnabled } then {
 			return rasterizeAsset(asset: asset, widthPx: widthPx, heightPx: heightPx);
@@ -955,8 +1082,9 @@ Class is SvgRenderer{
 	Function of SvgBitmap is tryGetBitmap(String is svgSrc, Int is widthPx, Int is heightPx){
 		if { svgSrc == '' || widthPx <= 0 || heightPx <= 0 } then { return SvgBitmap(); }
 		local String is cacheKey: "{{svgSrc}}:{{widthPx}}x{{heightPx}}";
-		if { bitmapCache:has(key: cacheKey) } then {
-			return bitmapCache:get(key: cacheKey, default: SvgBitmap());
+		local SvgBitmap is cachedHit: getCachedBitmap(cacheKey: cacheKey);
+		if { cachedHit:width > 0 && cachedHit:height > 0 } then {
+			return cachedHit;
 		}
 		if { !asyncEnabled } then {
 			return rasterize(svgSrc: svgSrc, widthPx: widthPx, heightPx: heightPx);
