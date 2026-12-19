@@ -7,6 +7,7 @@ Class of SpecOptimizer is InlineHintPass{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'ast', ContractMethod],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType]],
 		['base', 'struct', Map]
 	];
@@ -135,6 +136,14 @@ Class of SpecOptimizer is InlineHintPass{
 		return total;
 	}
 
+	local Function of Boolean is isContractMethodName(String is nm){
+		local Boolean is hit: false;
+		each ContractMethod:values() { (ContractMethod is cm)
+			if { cm:value() == nm } then { hit: true; }
+		}
+		return hit;
+	}
+
 	replace Function is runOnModule(IrModule is mod){
 		local Map of Boolean is modelFnSet: Map();
 		times mod:structs:length() { (Int is si)
@@ -143,7 +152,7 @@ Class of SpecOptimizer is InlineHintPass{
 			if { userFields < 0 } then { userFields: 0; }
 			local Int is userMethods: 0;
 			each st:metaMethodNames { (String is umName)
-				if { umName != 'init' && umName != 'toString' && umName != 'className' && umName != 'equals' && umName != 'hashCode' } then {
+				if { !isContractMethodName(nm: umName) } then {
 					userMethods++;
 				}
 			}
