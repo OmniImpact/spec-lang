@@ -90,8 +90,7 @@ Class is IrStaticAnalysis{
 			},
 			Expression:Call: local Function(CallData is call){
 				if { callTargetsDefer(call: call) } then { found: true; }
-				local String is cnm: call:name;
-				local Boolean is isInlineCf: cnm == 'if' || cnm == 'branch' || cnm == 'while' || cnm == 'repeat' || cnm == 'until' || cnm == 'loop' || cnm == 'match' || cnm == 'lazy' || cnm == 'eval' || cnm == 'try';
+				local Boolean is isInlineCf: isInlineControlFlow(call: call);
 				local Int is ci: 0;
 				while { ci < call:args:length() && !found } {
 					local NamedArg is na: call:args:get(index: ci);
@@ -382,7 +381,7 @@ Class is IrStaticAnalysis{
 		if { clsName == 'Loops' && (nm == 'while' || nm == 'loop') } then {
 			return empty;
 		}
-		if { clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match' || nm == 'noneOf' || nm == 'noneOfScan' || nm == 'dispatchScan') } then {
+		if { clsName == 'Conditional' && (nm == 'if' || nm == 'branch' || nm == 'try' || nm == 'match') } then {
 			return empty;
 		}
 		local ClassInfo is targetCls: b:clsMap:get(key: clsName, default: ClassInfo:EMPTY);
@@ -405,11 +404,11 @@ Class is IrStaticAnalysis{
 			return empty;
 		}
 		local Boolean is isArrCls: clsName == 'Array' || b:specBaseMap:get(key: clsName, default: '') == 'Array';
-		if { clsName != 'Loops' && clsName != 'Conditional' && !isArrCls } then {
-			# Generalized non-builtin structural inlining applies only to `as Function`
-			# methods on field-less `as Provider()` classes (or explicit-receiver calls).
+		if { clsName != 'Loops' && !isArrCls } then {
+			# Generalized structural inlining applies only to `as Function` methods
+			# (including `Conditional:unless` and field-less `as Provider()` classes).
 			if { !found:hasModifier(kw: Keyword:AS) } then { return empty; }
-			if { call:isBareCall && !isFieldlessInlineProvider(cls: targetCls) } then { return empty; }
+			if { clsName != 'Conditional' && call:isBareCall && !isFieldlessInlineProvider(cls: targetCls) } then { return empty; }
 		}
 		local String is mKey: "{{clsName}}:{{found:name}}#{{wantIdx}}";
 		if { b:inlineActiveMethods:has(key: mKey) } then { return empty; }
@@ -708,7 +707,7 @@ Class is IrStaticAnalysis{
 			Expression:Call: local Function(CallData is call){
 				collectDeclNamesInExpr(expr: call:target, decls: decls);
 				local String is cnm: call:name;
-				local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm) || resolveInlineLoopMember(call: call):name != '';
+				local Boolean is isInlineCf: isInlineControlFlow(call: call);
 				times call:args:length() { (Int is ci)
 					local NamedArg is na: call:args:get(index: ci);
 					if { isInlineCf } then {
@@ -800,9 +799,13 @@ Class is IrStaticAnalysis{
 		] default {}
 	}
 
-	local Function of Boolean is isInlineControlFlowName(String is cnm){
-		return cnm == 'if' || cnm == 'branch' || cnm == 'while' || cnm == 'repeat' || cnm == 'until'
-			|| cnm == 'loop' || cnm == 'match' || cnm == 'lazy' || cnm == 'eval' || cnm == 'try';
+	local Function of Boolean is isInlineControlFlow(CallData is call){
+		local String is cnm: call:name;
+		if { cnm == 'if' || cnm == 'branch' || cnm == 'while' || cnm == 'repeat' || cnm == 'until'
+			|| cnm == 'loop' || cnm == 'match' || cnm == 'lazy' || cnm == 'eval' || cnm == 'try' } then {
+			return true;
+		}
+		return resolveInlineLoopMember(call: call):name != '';
 	}
 
 	Function is collectAllAnonCapturesInStmts([Statement] is stmts, Map of Boolean is decls, Map of Boolean is out){
@@ -876,7 +879,7 @@ Class is IrStaticAnalysis{
 			Expression:Call: local Function(CallData is call){
 				collectAllAnonCapturesInExpr(expr: call:target, decls: decls, out: out);
 				local String is cnm: call:name;
-				local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm) || resolveInlineLoopMember(call: call):name != '';
+				local Boolean is isInlineCf: isInlineControlFlow(call: call);
 				times call:args:length() { (Int is ci)
 					local NamedArg is na: call:args:get(index: ci);
 					if { isInlineCf } then {
@@ -1053,11 +1056,6 @@ Class is IrStaticAnalysis{
 		recordClosureMaxArity(retKey: IrType:I32 as String, reqArity: reqArity);
 		recordClosureMaxArity(retKey: IrType:F32 as String, reqArity: reqArity);
 		recordClosureMaxArity(retKey: IrType:I8 as String, reqArity: reqArity);
-	}
-
-	local Function of Boolean is isInlineControlFlowCall(String is cnm){
-		return cnm == 'if' || cnm == 'while' || cnm == 'until' || cnm == 'repeat'
-			|| cnm == 'times' || cnm == 'range' || cnm == 'match' || cnm == 'branch';
 	}
 
 	local Function of String is resolveMethodRefRetKey(Expression is expr){
@@ -1286,7 +1284,7 @@ Class is IrStaticAnalysis{
 					}
 				}
 				collectCallsInExpr(expr: call:target, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
-				local Boolean is inlineBlk: isInlineControlFlowCall(cnm: cnm);
+				local Boolean is inlineBlk: isInlineControlFlow(call: call);
 				times call:args:length() { (Int is cai)
 					local NamedArg is cna: call:args:get(index: cai);
 					collectCallsInExpr(expr: cna:value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName, isInlineBlock: inlineBlk);
@@ -1557,7 +1555,7 @@ Class is IrStaticAnalysis{
 			return false;
 		}
 		if { paramEscapesInExpr(expr: call:target) } then { return true; }
-		local Boolean is isInlineCf: isInlineControlFlowName(cnm: cnm);
+		local Boolean is isInlineCf: isInlineControlFlow(call: call);
 		local Int is ai: 0;
 		while { ai < call:args:length() } {
 			local NamedArg is na: call:args:get(index: ai);
