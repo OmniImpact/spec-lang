@@ -48,6 +48,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 	local BoolEmitter is pageIsLintEm: (initial: false);
 	local BoolEmitter is pageIsTestsEm: (initial: false);
 	local BoolEmitter is pageIsSettingsEm: (initial: false);
+	local BoolEmitter is pageIsDocsEm: (initial: false);
 	local Int is undoLimit: EditorCoordinator:DEFAULT_UNDO_LIMIT;
 	local TextEmitter is docTextEm: (initial: '');
 	local TextEmitter is activePathEm: (initial: '');
@@ -137,6 +138,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 	replace Function of BoolEmitter is activePageIsLint(){ return pageIsLintEm; }
 	replace Function of BoolEmitter is activePageIsTests(){ return pageIsTestsEm; }
 	replace Function of BoolEmitter is activePageIsSettings(){ return pageIsSettingsEm; }
+	replace Function of BoolEmitter is activePageIsDocs(){ return pageIsDocsEm; }
 
 	## Applies editor display defaults and undo limit from user settings.
 	Function is applyEditorDefaults(Boolean is mono, Boolean is wrap, Boolean is lineNums, Int is limit){
@@ -243,6 +245,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 			pageIsLintEm:emit(value: false);
 			pageIsTestsEm:emit(value: false);
 			pageIsSettingsEm:emit(value: false);
+			pageIsDocsEm:emit(value: false);
 			selectedTabEm:emit(value: 0);
 			syncingDoc: true;
 			docTextEm:emit(value: '');
@@ -261,6 +264,7 @@ Class of IEditorCoordinator is EditorCoordinator{
 		pageIsLintEm:emit(value: doc:pageKind == EditorPageKind:LINT);
 		pageIsTestsEm:emit(value: doc:pageKind == EditorPageKind:TESTS);
 		pageIsSettingsEm:emit(value: doc:pageKind == EditorPageKind:SETTINGS);
+		pageIsDocsEm:emit(value: doc:pageKind == EditorPageKind:DOCS);
 		selectedTabEm:emit(value: activeIdx);
 		if { doc:pageKind != EditorPageKind:EDITOR } then {
 			activePathEm:emit(value: '');

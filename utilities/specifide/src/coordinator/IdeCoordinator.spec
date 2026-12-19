@@ -12,13 +12,13 @@ Class of IIdeCoordinator is IdeCoordinator{
 		['base', 'sys', [FileWatchEvent, SpinLock]],
 		['specifide', 'model', [AppKind, AppSettings, BuildLaunchPlan, DirBrowseMode, EditorPageKind, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
 		['specifide', 'coordinator', [
-			BuildCoordinator, DebugCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
+			BuildCoordinator, DebugCoordinator, DocsCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
 			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, SettingsCoordinator, TerminalSessionCoordinator,
 			TerminalsCoordinator, TestCoordinator, WizardCoordinator, WorkspaceLayoutCoordinator
 		]],
 		['specifide', 'coordinator', 'interfaces', [
 			IAppConfigStore, IAppRunnerPort, IAppSettingsStore, IBuildCoordinator, IBuildServicePort, IDebugCoordinator, IDebugSessionPort,
-			IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IFileWatcherPort, IIdeCoordinator, IIdeHost, ILintCoordinator,
+			IDocsCoordinator, IEditorCoordinator, IEditorHost, IFileStore, IFileTreeProvider, IFileWatcherPort, IIdeCoordinator, IIdeHost, ILintCoordinator,
 			IParserService, IProjectExplorerCoordinator, IProjectInspector, IProjectManifestStore,
 			IProjectPropsCoordinator, IProjectScaffolderPort, IProjectSettingsStore, IPtyPort, IRecentStore,
 			IRunCoordinator, IRunMonitorCoordinator, ISettingsCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator,
@@ -49,6 +49,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local LintCoordinator is lintCoord: ();
 	local TestCoordinator is testCoord: ();
 	local SettingsCoordinator is settingsCoord: ();
+	local DocsCoordinator is docsCoord: ();
 	local IProjectSettingsStore is projSettingsStore: InMemoryProjectSettingsStore();
 	local IFileWatcherPort is fileWatcher: NoOpFileWatcherPort();
 	local Boolean is pendingDebugLaunch: false;
@@ -151,6 +152,14 @@ Class of IIdeCoordinator is IdeCoordinator{
 		host:applyAppearance(preset: initCfg:themePreset, baseTextPt: initCfg:baseTextPt, uiScaleFactor: initCfg:zoomFactor());
 		editorCoord:applyEditorDefaults(mono: initCfg:defaultMonospace, wrap: initCfg:defaultWrap, lineNums: initCfg:defaultLineNumbers, limit: initCfg:undoLimit);
 		explorerCoord:setShowHidden(next: initCfg:defaultShowHidden);
+		docsCoord: DocsCoordinator(
+			host: host,
+			spawnTask: spawnTask,
+			enableWorker: enableWorkers,
+			onOpenDocsTab: local Function(String is _title){
+				editorCoord:openToolTab(kind: EditorPageKind:DOCS, title: 'Docs');
+			}
+		);
 		propsCoord: ProjectPropsCoordinator(
 			manifestStore: manifestStore,
 			host: host,
@@ -402,6 +411,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 
 	replace Function of ISettingsCoordinator is settings(){ return settingsCoord; }
 
+	replace Function of IDocsCoordinator is docs(){ return docsCoord; }
+
 	replace Function is openSettings(){
 		editorCoord:openToolTab(kind: EditorPageKind:SETTINGS, title: 'Settings');
 	}
@@ -426,6 +437,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		debugCoord:pollSnapshots();
 		lintCoord:pollResults();
 		testCoord:pollResults();
+		docsCoord:pollResults();
 		drainFileWatchEvents();
 		if { theoWinActive } then {
 			if { theoWinSession:poll() } then {
@@ -518,6 +530,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		runCoord:setActiveProject(dirPath: clean);
 		lintCoord:setProjectDir(dirPath: clean);
 		testCoord:setProjectDir(dirPath: clean);
+		docsCoord:setProjectDir(dirPath: clean);
 		fileWatcher:start(rootDir: clean);
 		local ProjectSettings is ps: projSettingsStore:load(projectDir: clean);
 		debugCoord:loadPersistedState(bpSpecs: ps:breakpoints, savedWatches: ps:watches);
@@ -695,6 +708,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		debugCoord:destroy();
 		lintCoord:destroy();
 		testCoord:destroy();
+		docsCoord:destroy();
 		settingsCoord:destroy();
 		closeTheoWindow();
 		terminalsCoord:destroy();

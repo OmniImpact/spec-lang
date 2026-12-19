@@ -17,10 +17,11 @@ Class of SuitView is WorkspaceView{
 		]],
 		['specifide', 'model', [EditorPageKind, IdeMenuActions, RunCommandKind]],
 		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
+		['specifide', 'view', 'docs', DocsPageView],
 		['specifide', 'view', 'editor', EditorAreaView],
 		['specifide', 'view', 'run', RunConfigPopoverView],
 		['specifide', 'view', 'settings', SettingsView],
-		['specifide', 'view', 'tools', [BuildView, DebugView, LintView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView, TestsView]],
+		['specifide', 'view', 'tools', [BuildView, DebugView, DocsToolView, LintView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView, TestsView]],
 		['specifide', 'view', 'workspace', [DockLayoutBuilder, ToolPanelDescriptor]]
 	];
 
@@ -45,7 +46,8 @@ Class of SuitView is WorkspaceView{
 			editorCoord: coord:editor(),
 			lintPage: LintView(lintCoord: coord:lint()):onCreate(),
 			testsPage: testsView:onCreate(),
-			settingsPage: SettingsView(settingsCoord: coord:settings(), runCoord: coord:run()):onCreate()
+			settingsPage: SettingsView(settingsCoord: coord:settings(), runCoord: coord:run()):onCreate(),
+			docsPage: DocsPageView(docsCoord: coord:docs()):onCreate()
 		);
 		terminalsView: TerminalsView(termCoord: coord:terminals());
 		local IWorkspaceLayoutCoordinator is layout: coord:workspaceLayout();
@@ -95,6 +97,14 @@ Class of SuitView is WorkspaceView{
 				defaultVisible: false,
 				view: terminalsView,
 				visibleEmitter: layout:toolVisible(toolId: 'terminals', defaultVisible: false)
+			),
+			ToolPanelDescriptor(
+				id: 'docs',
+				title: 'Docs',
+				defaultContainerId: 'inner_left_bottom',
+				defaultVisible: false,
+				view: DocsToolView(docsCoord: coord:docs()),
+				visibleEmitter: layout:toolVisible(toolId: 'docs', defaultVisible: false)
 			)
 		]);
 	}

@@ -41,6 +41,9 @@ Interface is IEditorCoordinator{
 	## `true` when the active main-area tab is the `Settings` view.
 	Function of BoolEmitter is activePageIsSettings();
 
+	## `true` when the active main-area tab is the `Docs` viewer.
+	Function of BoolEmitter is activePageIsDocs();
+
 	## Opens or focuses a non-file tool tab in the main area.
 	Function is openToolTab(EditorPageKind is kind, String is title);
 

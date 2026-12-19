@@ -9,7 +9,7 @@ Interface is IIdeCoordinator{
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', Array],
 		['specifide', 'coordinator', 'interfaces', [
-			IBuildCoordinator, IDebugCoordinator, IEditorCoordinator, IEditorHost, ILintCoordinator,
+			IBuildCoordinator, IDebugCoordinator, IDocsCoordinator, IEditorCoordinator, IEditorHost, ILintCoordinator,
 			IProjectExplorerCoordinator, IProjectPropsCoordinator, IRunCoordinator, IRunMonitorCoordinator,
 			ISettingsCoordinator, ITerminalsCoordinator, ITestCoordinator, IWizardCoordinator, IWorkspaceLayoutCoordinator
 		]]
@@ -50,6 +50,9 @@ Interface is IIdeCoordinator{
 
 	## Feature coordinator for the main-area `Settings` tab.
 	Function of ISettingsCoordinator is settings();
+
+	## Feature coordinator for the dockable `Docs` browser and main-area documentation tab.
+	Function of IDocsCoordinator is docs();
 
 	## Opens or focuses the `Settings` tab in the main area.
 	Function is openSettings();
