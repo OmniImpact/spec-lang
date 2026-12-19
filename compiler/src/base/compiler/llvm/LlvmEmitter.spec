@@ -629,30 +629,6 @@ Class is LlvmEmitter{
 		return results;
 	}
 
-	## Emits a secondary shard containing only the functions whose names are in [fnNames]
-	## (plus any compiler-synthesized concat/closure-spec helpers they call),
-	## declaring all other functions in [mod] as external.
-	Function of String is emitSelectedShard(IrModule is mod, Map of Boolean is fnNames){
-		instEm:debugMode: false;
-		instEm:initAcyclicStructs(structs: mod:structs);
-		local Map of Boolean is synthHelpers: Map();
-		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
-		local Array of String is out: Array([emitShardHeader(mod: mod, isPrimary: false)]);
-		each mod:functions { (IrFunction is fn)
-			if { !fnNames:has(key: fn:name) && !synthHelpers:has(key: fn:name) } then {
-				out:add(item: emitFunctionDecl(fn: fn));
-			}
-		}
-		out:add(item: "\n");
-		each mod:functions { (IrFunction is fn)
-			if { fnNames:has(key: fn:name) || synthHelpers:has(key: fn:name) } then {
-				out:add(item: "{{instEm:emitFunction(fn: fn)}}\n");
-			}
-		}
-		out:add(item: emitVisitCtor(mod: mod, ownedFns: fnNames, matchAll: false, includeBuiltins: false));
-		return out:join(separator: '');
-	}
-
 	Function of String is emitModule(IrModule is mod){
 		instEm:debugMode: debugMode;
 		instEm:initAcyclicStructs(structs: mod:structs);

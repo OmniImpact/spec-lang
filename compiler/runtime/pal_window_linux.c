@@ -2332,13 +2332,6 @@ long long spec_pal_window_dpi(long long handle) {
     return _spec_effective_dpi(w);
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecWaylandWindow* w = _spec_get_window(handle);
-    long long d = _spec_effective_dpi(w);
-    if (d <= 0) d = 96;
-    return (d * 1000LL + 36LL) / 72LL;
-}
-
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     SpecWaylandWindow* w = _spec_get_window(handle);
     if (!w || w->should_close) return 0;

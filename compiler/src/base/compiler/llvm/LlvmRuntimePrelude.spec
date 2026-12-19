@@ -1100,11 +1100,6 @@ copy_a:
   call ptr @spec_claim_pool(ptr %ac)
   ret ptr %ac
 }
-define internal i1 @__spec_cstr_eq(ptr %a, ptr %b) {
-  %r = call i32 @strcmp(ptr %a, ptr %b)
-  %eq = icmp eq i32 %r, 0
-  ret i1 %eq
-}
 define internal i64 @__spec_check_byte(i64 %v) {
   %lt = icmp slt i64 %v, 0
   %gt = icmp sgt i64 %v, 255

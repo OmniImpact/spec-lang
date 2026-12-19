@@ -4,7 +4,6 @@
 Class is Audio{
 	replace [String] is namespace: ['base', 'sysinternal'];
 
-	## Returns the C-string address of the last audio error on this thread.
 	## Opens an audio playback stream. Bound to `spec_pal_audio_open`.
 	Function of Int is pal_audio_open(Int is sample_rate, Int is channels, Int is format);
 

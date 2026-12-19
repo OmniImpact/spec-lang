@@ -933,12 +933,6 @@ long long spec_pal_window_dpi(long long handle) {
     return (w && w->dpi > 0) ? (long long)w->dpi : 96;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecWin32Window* w = _spec_win32_get(handle);
-    long long d = (w && w->dpi > 0) ? (long long)w->dpi : 96;
-    return (d * 1000LL + 48LL) / 96LL;
-}
-
 static VOID CALLBACK _spec_win32_msg_fiber_proc(LPVOID param) {
     (void)param;
     for (;;) {

@@ -10,7 +10,6 @@ Class is AccessAndVisibilityChecker{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
-		['base', 'sys', as Reflection()],
 		['base', 'sys', as Output()]
 	];
 

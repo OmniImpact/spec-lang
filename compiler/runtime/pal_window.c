@@ -137,11 +137,6 @@ long long spec_pal_window_dpi(long long handle) {
     return 96;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    (void)handle;
-    return 1000;
-}
-
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     (void)handle;
     (void)timeout_ms;
@@ -189,6 +184,10 @@ long long spec_pal_window_set_title(long long handle, long long title_cstr) { (v
 long long spec_pal_window_next_char(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_mods(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_set_cursor(long long handle, long long kind) { (void)handle; (void)kind; return 0; }
+long long spec_pal_window_set_custom_cursor(long long handle, long long pixels_addr, long long width, long long height, long long hot_x, long long hot_y) {
+    (void)handle; (void)pixels_addr; (void)width; (void)height; (void)hot_x; (void)hot_y;
+    return 0;
+}
 long long spec_pal_window_set_min_size(long long handle, long long min_w, long long min_h) { (void)handle; (void)min_w; (void)min_h; return 0; }
 long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) { (void)handle; (void)app_id_cstr; return 0; }
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) { (void)handle; (void)pixels_addr; (void)width; (void)height; return 0; }

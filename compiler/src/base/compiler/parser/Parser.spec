@@ -19,7 +19,6 @@ Class is Parser{
 		['base', 'compiler', 'ast', [Type, Expression, CallData, Statement, Parameter, Member, MemberKind, ClassInfo, NamedArg, ProgramNode]],
 		['base', 'compiler', [Error, ErrorCode, ErrorText, WellKnown]],
 		['base', 'sys', SourceLocation],
-		['base', 'sys', as Reflection()],
 		['base', 'compiler', 'parser', [ExprParser, TemplateStringExpander, InfixRegistry, InfixSignature]],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'compiler', 'utils', Chars],
@@ -588,7 +587,6 @@ Class is Parser{
 		return plugins:isEnumHeader(tok: v);
 	}
 
-	## Parses the shared `when` arm block (between the braces). Used by both
 	## Parses one class declaration: `Class of Parent is Name` with optional
 	## post-name generic parameters.
 	##

@@ -1,5 +1,5 @@
-/* Font PAL floor: Linux and Windows use pure-Spec `base:sys:font:FontEngine` (`TtfFont` + `GlyphRasterizer` + `FreeTypeEmoji`).
- * Only macOS CoreText and Windows system font-path discovery remain in C. */
+/* Font PAL floor: Linux and Windows use pure-Spec `base:sys:font:FontEngine` (`TtfFont` + `GlyphRasterizer` + `FreeTypeEmoji` + `WinFontScan`).
+ * Only macOS CoreText remains in C. */
 static inline void _spec_set_font_error(const char* msg) {
     spec_os_set_error(-1, msg ? msg : "Font error");
 }
@@ -479,10 +479,6 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
     return is_color ? 2 : 1;
 }
 
-long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) {
-    return spec_pal_font_glyph_box_subpixel(handle, cp, pixel_height, 0.0, out_4_i32_ptr);
-}
-
 long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
@@ -536,10 +532,6 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
     pCGContextRelease(ctx);
     pCFRelease(ct);
     return use_color ? 2 : 1;
-}
-
-long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) {
-    return spec_pal_font_rasterize_glyph_subpixel(handle, cp, pixel_height, 0.0, dst_ptr, gw, gh);
 }
 
 long long spec_pal_font_has_glyph(long long handle, long long cp) {
@@ -649,10 +641,6 @@ long long spec_pal_font_find_path(long long mono, long long bold, long long ital
     return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
 }
 
-long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
-    return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
-}
-
 
 #else
 long long spec_pal_font_init_memory(long long data_ptr, long long data_len) { (void)data_ptr; (void)data_len; return 0; }
@@ -661,11 +649,8 @@ double spec_pal_font_scale(long long handle, long long pixel_height) { (void)han
 long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) { (void)handle; (void)out_3_i32_ptr; return 0; }
 long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) { (void)handle; (void)cp; (void)out_2_i32_ptr; return 0; }
 long long spec_pal_font_kern_advance(long long handle, long long cp1, long long cp2) { (void)handle; (void)cp1; (void)cp2; return 0; }
-long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) { (void)handle; (void)cp; (void)pixel_height; (void)out_4_i32_ptr; return 0; }
-long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) { (void)handle; (void)cp; (void)pixel_height; (void)dst_ptr; (void)gw; (void)gh; return 0; }
 long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long out_4_i32_ptr) { (void)handle; (void)cp; (void)pixel_height; (void)shift_x; (void)out_4_i32_ptr; return 0; }
 long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) { (void)handle; (void)cp; (void)pixel_height; (void)shift_x; (void)dst_ptr; (void)gw; (void)gh; return 0; }
 long long spec_pal_font_has_glyph(long long handle, long long cp) { (void)handle; (void)cp; return 0; }
-long long spec_pal_font_default_path(long long out_buf, long long out_cap) { (void)out_buf; (void)out_cap; return 0; }
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) { (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap; return 0; }
 #endif

@@ -4792,11 +4792,6 @@ long long spec_pal_window_dpi(long long handle) {
     return 96;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    (void)handle;
-    return 1000;
-}
-
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     (void)handle;
     (void)timeout_ms;
@@ -4844,6 +4839,10 @@ long long spec_pal_window_set_title(long long handle, long long title_cstr) { (v
 long long spec_pal_window_next_char(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_mods(long long handle) { (void)handle; return 0; }
 long long spec_pal_window_set_cursor(long long handle, long long kind) { (void)handle; (void)kind; return 0; }
+long long spec_pal_window_set_custom_cursor(long long handle, long long pixels_addr, long long width, long long height, long long hot_x, long long hot_y) {
+    (void)handle; (void)pixels_addr; (void)width; (void)height; (void)hot_x; (void)hot_y;
+    return 0;
+}
 long long spec_pal_window_set_min_size(long long handle, long long min_w, long long min_h) { (void)handle; (void)min_w; (void)min_h; return 0; }
 long long spec_pal_window_set_app_id(long long handle, long long app_id_cstr) { (void)handle; (void)app_id_cstr; return 0; }
 long long spec_pal_window_set_icon(long long handle, long long pixels_addr, long long width, long long height) { (void)handle; (void)pixels_addr; (void)width; (void)height; return 0; }
@@ -7212,13 +7211,6 @@ long long spec_pal_window_dpi(long long handle) {
     return _spec_effective_dpi(w);
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecWaylandWindow* w = _spec_get_window(handle);
-    long long d = _spec_effective_dpi(w);
-    if (d <= 0) d = 96;
-    return (d * 1000LL + 36LL) / 72LL;
-}
-
 long long spec_pal_window_poll_timeout(long long handle, long long timeout_ms) {
     SpecWaylandWindow* w = _spec_get_window(handle);
     if (!w || w->should_close) return 0;
@@ -8707,12 +8699,6 @@ long long spec_pal_window_dpi(long long handle) {
     return (w && w->dpi > 0) ? (long long)w->dpi : 96;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecWin32Window* w = _spec_win32_get(handle);
-    long long d = (w && w->dpi > 0) ? (long long)w->dpi : 96;
-    return (d * 1000LL + 48LL) / 96LL;
-}
-
 static VOID CALLBACK _spec_win32_msg_fiber_proc(LPVOID param) {
     (void)param;
     for (;;) {
@@ -9975,11 +9961,6 @@ long long spec_pal_window_dpi(long long handle) {
     return ((long long)w->scale_milli * 96LL + 500LL) / 1000LL;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
-    return w ? (long long)w->scale_milli : 1000;
-}
-
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 
@@ -11102,8 +11083,8 @@ long long spec_pal_window_poll_menu_action(void) {
 
 
 #endif
-/* Font PAL floor: Linux and Windows use pure-Spec `base:sys:font:FontEngine` (`TtfFont` + `GlyphRasterizer` + `FreeTypeEmoji`).
- * Only macOS CoreText and Windows system font-path discovery remain in C. */
+/* Font PAL floor: Linux and Windows use pure-Spec `base:sys:font:FontEngine` (`TtfFont` + `GlyphRasterizer` + `FreeTypeEmoji` + `WinFontScan`).
+ * Only macOS CoreText remains in C. */
 static inline void _spec_set_font_error(const char* msg) {
     spec_os_set_error(-1, msg ? msg : "Font error");
 }
@@ -11583,10 +11564,6 @@ long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long 
     return is_color ? 2 : 1;
 }
 
-long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) {
-    return spec_pal_font_glyph_box_subpixel(handle, cp, pixel_height, 0.0, out_4_i32_ptr);
-}
-
 long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) {
     SpecMacFont* f = _spec_mac_get_font(handle);
     if (!f || !dst_ptr || pixel_height <= 0 || gw <= 0 || gh <= 0) return 0;
@@ -11640,10 +11617,6 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
     pCGContextRelease(ctx);
     pCFRelease(ct);
     return use_color ? 2 : 1;
-}
-
-long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) {
-    return spec_pal_font_rasterize_glyph_subpixel(handle, cp, pixel_height, 0.0, dst_ptr, gw, gh);
 }
 
 long long spec_pal_font_has_glyph(long long handle, long long cp) {
@@ -11753,10 +11726,6 @@ long long spec_pal_font_find_path(long long mono, long long bold, long long ital
     return _spec_mac_pick_font_path(cands, 3, out_buf, out_cap);
 }
 
-long long spec_pal_font_default_path(long long out_buf, long long out_cap) {
-    return spec_pal_font_find_path(0, 0, 0, out_buf, out_cap);
-}
-
 
 #else
 long long spec_pal_font_init_memory(long long data_ptr, long long data_len) { (void)data_ptr; (void)data_len; return 0; }
@@ -11765,12 +11734,9 @@ double spec_pal_font_scale(long long handle, long long pixel_height) { (void)han
 long long spec_pal_font_vmetrics(long long handle, long long out_3_i32_ptr) { (void)handle; (void)out_3_i32_ptr; return 0; }
 long long spec_pal_font_hmetrics(long long handle, long long cp, long long out_2_i32_ptr) { (void)handle; (void)cp; (void)out_2_i32_ptr; return 0; }
 long long spec_pal_font_kern_advance(long long handle, long long cp1, long long cp2) { (void)handle; (void)cp1; (void)cp2; return 0; }
-long long spec_pal_font_glyph_box(long long handle, long long cp, long long pixel_height, long long out_4_i32_ptr) { (void)handle; (void)cp; (void)pixel_height; (void)out_4_i32_ptr; return 0; }
-long long spec_pal_font_rasterize_glyph(long long handle, long long cp, long long pixel_height, long long dst_ptr, long long gw, long long gh) { (void)handle; (void)cp; (void)pixel_height; (void)dst_ptr; (void)gw; (void)gh; return 0; }
 long long spec_pal_font_glyph_box_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long out_4_i32_ptr) { (void)handle; (void)cp; (void)pixel_height; (void)shift_x; (void)out_4_i32_ptr; return 0; }
 long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp, long long pixel_height, double shift_x, long long dst_ptr, long long gw, long long gh) { (void)handle; (void)cp; (void)pixel_height; (void)shift_x; (void)dst_ptr; (void)gw; (void)gh; return 0; }
 long long spec_pal_font_has_glyph(long long handle, long long cp) { (void)handle; (void)cp; return 0; }
-long long spec_pal_font_default_path(long long out_buf, long long out_cap) { (void)out_buf; (void)out_cap; return 0; }
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) { (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap; return 0; }
 #endif
 /* Opt-in C media bridge registration floor (dispatch lives in pure Spec `base:sys:MediaPal`). */

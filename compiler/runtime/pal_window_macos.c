@@ -668,11 +668,6 @@ long long spec_pal_window_dpi(long long handle) {
     return ((long long)w->scale_milli * 96LL + 500LL) / 1000LL;
 }
 
-long long spec_pal_window_scale_milli(long long handle) {
-    SpecMacWindow* w = (SpecMacWindow*)(intptr_t)handle;
-    return w ? (long long)w->scale_milli : 1000;
-}
-
 #pragma clang diagnostic push
 #pragma clang diagnostic ignored "-Wdeprecated-declarations"
 

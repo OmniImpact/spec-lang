@@ -53,18 +53,6 @@ Class is ClassBindings{
 		return isFloor;
 	}
 
-	## True when [c]'s instances are compilation-phase data: the AST
-	## classes (base:compiler:ast). Their allocation routes to the object
-	## arena — refcounts guard aliasing during compilation, and the arena
-	## drains the pending field releases and blocks wholesale.
-	##
-	## @param c: The class.
-	## @return: true when arena-allocated.
-	Function of Boolean is isArenaType(ClassInfo is c){
-		local String is ns: c:namespaceJoined();
-		return ns == 'base:compiler:ast';
-	}
-
 	## True when an Enum-rooted class is CLASS-MODEL:
 	## it declares held members — the variants are class instances, not
 	## int tags — so every today's-enum path (the int-enum emission, the

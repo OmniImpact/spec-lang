@@ -48,24 +48,6 @@ Class of CallLowerer is SysinternalCallLowerer{
 		return false;
 	}
 
-	Function of Boolean is isTargetClass(CallData is call, String is clsName){
-		if { call:bareProvider == clsName || call:bareProvider:endsWith(suffix: ':' . clsName) } then { return true; }
-		local SemType is rtSem: call:target:getSemType();
-		if { rtSem:baseName() == clsName || rtSem:leafName() == clsName } then { return true; }
-		local Boolean is ok: false;
-		match call:target when [
-			Expression:Ident: local Function(String is tn){
-				if { tn == clsName } then { ok: true; }
-			},
-			Expression:Path: local Function([String] is segs){
-				if { segs:length() > 0 && segs:get(index: segs:length() - 1) == clsName } then {
-					ok: true;
-				}
-			}
-		] default {}
-		return ok;
-	}
-
 	Function of String is receiverName(CallData is call){
 		if { call:bareProvider != '' } then {
 			local String is bp: call:bareProvider;
@@ -91,16 +73,6 @@ Class of CallLowerer is SysinternalCallLowerer{
 			Expression:FieldAccess: local Function(Expression is t, String is fn){ res: fn; }
 		] default {}
 		return res;
-	}
-
-	Function of Boolean is matchesSys(CallData is call, String is recvName, String is methodName, Int is minArgs){
-		if { call:name != methodName || call:args:length() < minArgs } then { return false; }
-		return isFloorTarget(call: call, domain: recvName);
-	}
-
-	Function of String is lowerArg(IrBuilder is b, CallData is call, Int is idx){
-		local NamedArg is na: call:args:get(index: idx);
-		return b:lowerExpr(expr: na:value);
 	}
 
 	Function of String is lowerNamedArg(IrBuilder is b, CallData is call, String is argName, Int is posIdx, String is defVal){

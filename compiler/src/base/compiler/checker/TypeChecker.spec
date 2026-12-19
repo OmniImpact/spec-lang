@@ -25,8 +25,6 @@ Class is TypeChecker{
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
 		['base', 'sys', [SourceLocation, StackFrame]],
-		['base', 'sys', as Reflection()],
-		['base', 'sys', as Output()],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Process()]
 	];

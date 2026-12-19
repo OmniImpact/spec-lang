@@ -33,10 +33,6 @@ Class is Window{
 	## Bound to `spec_pal_window_dpi`.
 	Function of Int is pal_window_dpi(Int is handle);
 
-	## Returns the window content DPI scale factor in thousandths (`1000` = `1.0`).
-	## Bound to `spec_pal_window_scale_milli`.
-	Function of Int is pal_window_scale_milli(Int is handle);
-
 	## Enables (`1`) or disables (`0`, default) physical EDID/raw monitor DPI mode.
 	## Bound to `spec_pal_window_set_physical_dpi`.
 	Function is pal_window_set_physical_dpi(Int is enabled);

@@ -693,58 +693,6 @@ Class is Loader{
 		return path:substring(start: 0, end: lastIdx);
 	}
 
-	## True when two members declare the same signature — for methods:
-	## parameter count, names, and types all equal; for fields: the declared
-	## type (§I.1).
-	##
-	## @param a: First member.
-	## @param b: Second member.
-	## @return: true when signatures are identical.
-	Function of Boolean is sameSignature(Member is a, Member is b){
-		if { a:kind != b:kind } then {
-			return false;
-		}
-		if { a:kind == MemberKind:FIELD } then {
-			return a:memberType:name == b:memberType:name;
-		}
-		if { a:params:length() != b:params:length() } then {
-			return false;
-		}
-		local Boolean is same: true;
-		local Int is idx: 0;
-		while { same && idx < a:params:length() } {
-			local Parameter is pa: a:params:get(index: idx);
-			local Parameter is pb: b:params:get(index: idx);
-			if { pa:name != pb:name || pa:paramType:name != pb:paramType:name } then {
-				same: false;
-			}
-			idx++;
-		}
-		return same;
-	}
-
-	## Removes a class from the loaded registry (used to dissolve fragments).
-	##
-	## @param c: [ClassInfo] to remove.
-	Function is removeClassFromLoaded(ClassInfo is c){
-		local Boolean is found: false;
-		local Int is idx: 0;
-		while { !found && idx < loadedClasses:length() } {
-			local ClassInfo is cur: loadedClasses:get(index: idx);
-			if { cur == c } then {
-				local Int is sh: idx;
-				while { sh + 1 < loadedClasses:length() } {
-					loadedClasses:set(index: sh, item: loadedClasses:get(index: sh + 1));
-					sh++;
-				}
-				loadedClasses:pop();
-				found: true;
-			} else {
-				idx++;
-			}
-		}
-	}
-
 	## Pass 1 (serial): resolves the full import graph using header/signature parsing,
 	## appends implicit `Class` inheritance, synthesizes `as Class()` backing fields,
 	## and builds the [InfixRegistry] for Pass 2.
@@ -785,7 +733,6 @@ Class is Loader{
 			'Slab',
 			'Heap',
 			'Pool',
-			'Arena',
 			'Intern',
 			'Cleanup',
 			'SyncQueue'
