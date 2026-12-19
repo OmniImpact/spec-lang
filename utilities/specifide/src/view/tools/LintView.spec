@@ -11,7 +11,8 @@ Class of SuitView is LintView{
 		['base', 'suit', 'layout', [Align, Column, Node]],
 		['base', 'stitch', [Button, Label, SuitView]],
 		['base', 'wardrobe', TableView],
-		['specifide', 'coordinator', 'interfaces', ILintCoordinator]
+		['specifide', 'coordinator', 'interfaces', ILintCoordinator],
+		['specifide', 'model', LintFilterMode]
 	];
 
 	ILintCoordinator is lintCoord;
@@ -42,25 +43,25 @@ Class of SuitView is LintView{
 					label: 'All',
 					compact: true,
 					selected: lintCoord:filterAllSelected(),
-					onClick: local Function(){ lintCoord:setFilterMode(mode: 0); }
+					onClick: local Function(){ lintCoord:setFilterMode(mode: LintFilterMode:ALL); }
 				) as Node,
 				Button(
 					label: 'Warnings',
 					compact: true,
 					selected: lintCoord:filterWarnSelected(),
-					onClick: local Function(){ lintCoord:setFilterMode(mode: 1); }
+					onClick: local Function(){ lintCoord:setFilterMode(mode: LintFilterMode:WARNINGS); }
 				) as Node,
 				Button(
 					label: 'Notices',
 					compact: true,
 					selected: lintCoord:filterNoticeSelected(),
-					onClick: local Function(){ lintCoord:setFilterMode(mode: 2); }
+					onClick: local Function(){ lintCoord:setFilterMode(mode: LintFilterMode:NOTICES); }
 				) as Node,
 				Button(
 					label: 'Errors',
 					compact: true,
 					selected: lintCoord:filterErrorSelected(),
-					onClick: local Function(){ lintCoord:setFilterMode(mode: 3); }
+					onClick: local Function(){ lintCoord:setFilterMode(mode: LintFilterMode:ERRORS); }
 				) as Node
 			]),
 			rightWidgets: Array([

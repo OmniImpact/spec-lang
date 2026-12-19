@@ -1,9 +1,9 @@
-#! Package specifide:util
-#! Stateless helpers building recent-project table rows, centered remove buttons, and menu entries.
+#! Package specifide:view:welcome
+#! Stateless view mappers building recent-project table rows, centered remove buttons, and menu entries.
 
 ## View-boundary mappers for `specifide` recent projects and menus.
 Class is RecentTableMapper{
-	replace [String] is namespace: ['specifide', 'util'];
+	replace [String] is namespace: ['specifide', 'view', 'welcome'];
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],

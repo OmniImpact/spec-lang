@@ -7,23 +7,20 @@ Class is IdePaths{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'sys', [as Dir(), as File(), as Process()]],
-		['base', 'tooling', 'build', BuildManifest],
-		['specifide', 'model', IdeState]
+		['base', 'sys', [as Dir(), as File(), as Path(), as Process()]],
+		['base', 'tooling', 'build', BuildManifest]
 	];
 
-	## Joins [dirPath] and [entry] with a forward slash unless [dirPath] is empty or `.`.
+	## Joins [dirPath] and [entry] via `base:sys:Path:join`.
 	held Function of String is joinPath(String is dirPath, String is entry){
 		if { dirPath == '' || dirPath == '.' } then { return entry; }
-		if { dirPath:endsWith(suffix: '/') || dirPath:endsWith(suffix: '\\') } then {
-			return "{{dirPath}}{{entry}}";
-		}
-		return "{{dirPath}}/{{entry}}";
+		return Path:join(a: dirPath, b: entry);
 	}
 
-	## Extracts the trailing file or directory name from [path] (stripping trailing separators).
+	## Extracts the trailing file or directory name from [path] via `base:sys:Path:basename`.
 	held Function of String is baseName(String is path){
-		return IdeState:dirDisplayName(dirPath: path);
+		if { path == '' } then { return ''; }
+		return Path:basename(path: path);
 	}
 
 	## Returns the path to the first compliant `specbuild` JSON manifest in [dirPath], or `''`.

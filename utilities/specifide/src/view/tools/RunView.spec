@@ -11,7 +11,8 @@ Class of SuitView is RunView{
 		['base', 'suit', 'layout', [Align, Column, FlowH, Node, Padding]],
 		['base', 'stitch', [Button, Label, Panel, ScrollView, SuitView]],
 		['specifide', 'coordinator', 'interfaces', IRunMonitorCoordinator],
-		['specifide', 'util', IdeStrings]
+		['specifide', 'util', IdeStrings],
+		['specifide', 'view', 'shared', StatusCard]
 	];
 
 	IRunMonitorCoordinator is runMonCoord;
@@ -22,21 +23,7 @@ Class of SuitView is RunView{
 	}
 
 	local Function of Node is statusCard(String is title, Array of Node is content, Float is widthPt: 240.0){
-		local Array of Node is items: Array([
-			Label(text: title, bold: true) as Node
-		]);
-		times content:length() { (Int is i)
-			items:add(item: content:get(index: i));
-		}
-		return Panel(
-			widthPt: widthPt,
-			paddingPt: 8.0,
-			child: Column(
-				gapPt: 4.0,
-				crossAlign: Align:STRETCH,
-				children: items
-			) as Node
-		) as Node;
+		return StatusCard:build(title: title, content: content, widthPt: widthPt);
 	}
 
 	replace Function of Node is onCreate(){

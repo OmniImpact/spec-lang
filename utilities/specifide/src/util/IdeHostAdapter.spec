@@ -1,26 +1,26 @@
 #! Package specifide:util
-#! Concrete [IIdeHost] adapter delegating exit, redraw, and UI-thread marshaling to [SuitApp].
+#! Concrete [IIdeHost] adapter delegating exit, redraw, theme, and UI-thread marshaling to [SuitApp].
 
-## [SuitApp] adapter implementing [IIdeHost].
+## [SuitApp] adapter implementing [IIdeHost] without importing view-layer classes.
 Class of IIdeHost is IdeHostAdapter{
 	replace [String] is namespace: ['specifide', 'util'];
 
 	merge [[String]] is using: [
 		['base', 'fabric', ThemePreset],
 		['base', 'struct', Array],
-		['base', 'suit', [SuitApp, SuitSecondaryWindow, Theme]],
+		['base', 'suit', [SuitApp, Theme]],
 		['base', 'sys', [SpinLock, as Defer()]],
-		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITerminalSessionCoordinator]],
-		['specifide', 'view', 'tools', TerminalPaneView]
+		['specifide', 'coordinator', 'interfaces', [IIdeHost, ITerminalSessionCoordinator]]
 	];
 
 	local SuitApp is app;
 	local SpinLock is lock: ();
 	local Array of Function is uiQueue: Array();
 	local Function() is onFrameDrainCb: local Function(){};
-	local SuitSecondaryWindow is activeSecWin: ();
-	local [TerminalPaneView] is activeTermPaneSlot: [];
-	local Boolean is hasSecWin: false;
+	local Function(String, ITerminalSessionCoordinator, Function()) is onOpenTermWinCb:
+		local Function(String is _t, ITerminalSessionCoordinator is _s, Function() is _c){};
+	local Function() is onSyncTermWinCb: local Function(){};
+	local Function() is onCloseTermWinCb: local Function(){};
 
 	## Initializes [IdeHostAdapter] with [app] and installs the UI-thread action drain hook.
 	replace Function is init(SuitApp is app){
@@ -32,15 +32,29 @@ Class of IIdeHost is IdeHostAdapter{
 		};
 	}
 
+	## Registers view-layer secondary terminal window callbacks from the composition root.
+	Function is setTerminalWindowHooks(
+		Function(String, ITerminalSessionCoordinator, Function()) is onOpen,
+		Function() is onSync,
+		Function() is onClose
+	){
+		onOpenTermWinCb: onOpen;
+		onSyncTermWinCb: onSync;
+		onCloseTermWinCb: onClose;
+	}
+
 	## Registers a non-blocking [action] run on the UI thread before every frame.
 	Function is setOnFrameDrain(Function() is action){
 		onFrameDrainCb: action;
 	}
 
-	## Clears the frame-drain callback and closes any open secondary window during teardown.
+	## Clears callbacks and closes any open secondary window during teardown.
 	Function is destroy(){
 		closeTerminalWindow();
 		onFrameDrainCb: local Function(){};
+		onOpenTermWinCb: local Function(String is _t, ITerminalSessionCoordinator is _s, Function() is _c){};
+		onSyncTermWinCb: local Function(){};
+		onCloseTermWinCb: local Function(){};
 	}
 
 	local Function of Array of Function is takeUiQueueBatch(){
@@ -78,54 +92,18 @@ Class of IIdeHost is IdeHostAdapter{
 	}
 
 	replace Function is openTerminalWindow(String is title, ITerminalSessionCoordinator is session, Function() is onClosed){
-		closeTerminalWindow();
-		local IdeHostAdapter is selfRef: :;
-		local TerminalPaneView is pane: (session: session);
-		activeTermPaneSlot: [pane];
-		activeSecWin: app:openSecondaryWindow(
-			title: title,
-			width: 900,
-			height: 560,
-			root: pane:scroll,
-			onCloseRequest: local Function of Boolean(){
-				selfRef:hasSecWin: false;
-				selfRef:activeSecWin: SuitSecondaryWindow();
-				selfRef:disposeActiveTermPane();
-				onClosed();
-				true
-			}
-		);
-		if { !activeSecWin:isOpen() } then {
-			pane:dispose();
-			activeTermPaneSlot: [];
-			activeSecWin: SuitSecondaryWindow();
-			hasSecWin: false;
-			onClosed();
-			return;
-		}
-		hasSecWin: true;
+		local Function(String, ITerminalSessionCoordinator, Function()) is cb: onOpenTermWinCb;
+		cb(title, session, onClosed);
 	}
 
 	replace Function is syncTerminalWindow(){
-		if { hasSecWin && activeTermPaneSlot:length() > 0 } then {
-			activeTermPaneSlot:get(index: 0):syncAndScroll(scrollLocked: false);
-		}
-	}
-
-	local Function is disposeActiveTermPane(){
-		if { activeTermPaneSlot:length() > 0 } then {
-			activeTermPaneSlot:get(index: 0):dispose();
-			activeTermPaneSlot: [];
-		}
+		local Function() is cb: onSyncTermWinCb;
+		cb();
 	}
 
 	replace Function is closeTerminalWindow(){
-		if { hasSecWin } then {
-			hasSecWin: false;
-			app:closeSecondaryWindow(sec: activeSecWin);
-			activeSecWin: SuitSecondaryWindow();
-		}
-		disposeActiveTermPane();
+		local Function() is cb: onCloseTermWinCb;
+		cb();
 	}
 
 	replace Function is applyAppearance(ThemePreset is preset, Float is baseTextPt, Float is uiScaleFactor){

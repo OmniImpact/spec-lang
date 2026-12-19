@@ -7,14 +7,13 @@ Class of IEditorCoordinator is EditorCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
-		['base', 'scrap', [MenuEntry, MenuEntryKind]],
 		['base', 'struct', Array],
 		['specifide', 'coordinator', [FindReplaceCoordinator, SyntaxCoordinator, UndoHistoryCoordinator]],
 		['specifide', 'coordinator', 'interfaces', [
 			IEditorCoordinator, IEditorHost, IFileStore, IFindReplaceCoordinator,
 			ISyntaxCoordinator, IUndoHistoryCoordinator, InMemoryFileStore, NoOpEditorHost
 		]],
-		['specifide', 'model', [EditorDocument, EditorPageKind, RunCommandKind, UnsavedActionKind]],
+		['specifide', 'model', [EditorDocument, EditorPageKind, MenuActionDescriptor, RunCommandKind, UnsavedActionKind]],
 		['specifide', 'util', IdePaths]
 	];
 
@@ -741,13 +740,13 @@ Class of IEditorCoordinator is EditorCoordinator{
 		local Boolean is hasText: docs:get(index: activeIdx):text:length() > 0;
 		editorHost:showContextMenu(
 			items: Array([
-				MenuEntry(label: 'Undo', shortcut: 'Ctrl+Z', enabled: editorHost:hasUndo(), onSelect: requestUndo),
-				MenuEntry(label: 'Redo', shortcut: 'Ctrl+Y', enabled: editorHost:hasRedo(), onSelect: requestRedo),
-				MenuEntry(kind: MenuEntryKind:SEPARATOR),
-				MenuEntry(label: 'Copy', shortcut: 'Ctrl+C', enabled: hasSel, onSelect: requestCopy),
-				MenuEntry(label: 'Cut', shortcut: 'Ctrl+X', enabled: hasSel, onSelect: requestCut),
-				MenuEntry(label: 'Paste', shortcut: 'Ctrl+V', enabled: editorHost:hasClipboard(), onSelect: requestPaste),
-				MenuEntry(label: 'Select All', shortcut: 'Ctrl+A', enabled: hasText, onSelect: requestSelectAll)
+				MenuActionDescriptor(label: 'Undo', shortcut: 'Ctrl+Z', enabled: editorHost:hasUndo(), onSelect: requestUndo),
+				MenuActionDescriptor(label: 'Redo', shortcut: 'Ctrl+Y', enabled: editorHost:hasRedo(), onSelect: requestRedo),
+				MenuActionDescriptor:separator(),
+				MenuActionDescriptor(label: 'Copy', shortcut: 'Ctrl+C', enabled: hasSel, onSelect: requestCopy),
+				MenuActionDescriptor(label: 'Cut', shortcut: 'Ctrl+X', enabled: hasSel, onSelect: requestCut),
+				MenuActionDescriptor(label: 'Paste', shortcut: 'Ctrl+V', enabled: editorHost:hasClipboard(), onSelect: requestPaste),
+				MenuActionDescriptor(label: 'Select All', shortcut: 'Ctrl+A', enabled: hasText, onSelect: requestSelectAll)
 			]),
 			x: x,
 			y: y
@@ -794,9 +793,9 @@ Class of IEditorCoordinator is EditorCoordinator{
 		local Boolean is hasOthers: docs:length() > 1;
 		editorHost:showContextMenu(
 			items: Array([
-				MenuEntry(label: 'Close', onSelect: local Function(){ requestCloseTab(idx: target); }),
-				MenuEntry(label: 'Close Others', enabled: hasOthers, onSelect: local Function(){ requestCloseOtherTabs(keepIdx: target); }),
-				MenuEntry(label: 'Close All', onSelect: requestCloseAllTabs)
+				MenuActionDescriptor(label: 'Close', onSelect: local Function(){ requestCloseTab(idx: target); }),
+				MenuActionDescriptor(label: 'Close Others', enabled: hasOthers, onSelect: local Function(){ requestCloseOtherTabs(keepIdx: target); }),
+				MenuActionDescriptor(label: 'Close All', onSelect: requestCloseAllTabs)
 			]),
 			x: x,
 			y: y

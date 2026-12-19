@@ -7,12 +7,13 @@ Class of IEditorHost is EditorHostAdapter{
 
 	merge [[String]] is using: [
 		['base', 'fabric', Color],
-		['base', 'scrap', [MenuEntry, TextEditOp, UndoHistory]],
+		['base', 'scrap', [MenuEntry, MenuEntryKind, TextEditOp, UndoHistory]],
 		['base', 'stitch', MenuContext],
 		['base', 'struct', Array],
 		['base', 'wardrobe', CodeEditorView],
 		['base', 'wardrobe', 'highlighter', Highlighter],
-		['specifide', 'coordinator', 'interfaces', IEditorHost]
+		['specifide', 'coordinator', 'interfaces', IEditorHost],
+		['specifide', 'model', MenuActionDescriptor]
 	];
 
 	local CodeEditorView is editorBody;
@@ -201,8 +202,17 @@ Class of IEditorHost is EditorHostAdapter{
 		editorBody:onGutterClick: action;
 	}
 
-	replace Function is showContextMenu(Array of MenuEntry is items, Int is x, Int is y){
-		ctxMenu:open(x: x, y: y, items: items);
+	replace Function is showContextMenu(Array of MenuActionDescriptor is items, Int is x, Int is y){
+		local Array of MenuEntry is entries: Array();
+		times items:length() { (Int is i)
+			local MenuActionDescriptor is d: items:get(index: i);
+			if { d:isSeparator } then {
+				entries:add(item: MenuEntry(kind: MenuEntryKind:SEPARATOR));
+			} else {
+				entries:add(item: MenuEntry(label: d:label, shortcut: d:shortcut, enabled: d:enabled, onSelect: d:onSelect));
+			}
+		}
+		ctxMenu:open(x: x, y: y, items: entries);
 	}
 
 	replace Function is onMenuStateChanged(){

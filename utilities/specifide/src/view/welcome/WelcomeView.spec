@@ -13,7 +13,8 @@ Class of SuitView is WelcomeView{
 		['base', 'stitch', [Button, Label, Panel, SuitView]],
 		['base', 'wardrobe', TableView],
 		['specifide', 'coordinator', 'interfaces', IIdeCoordinator],
-		['specifide', 'util', [IdeConstants, IdeIcons, RecentTableMapper]]
+		['specifide', 'util', [IdeConstants, IdeIcons]],
+		['specifide', 'view', 'welcome', RecentTableMapper]
 	];
 
 	IIdeCoordinator is coord;

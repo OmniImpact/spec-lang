@@ -16,12 +16,13 @@ Class of SuitView is WorkspaceView{
 			ITerminalsCoordinator, IWorkspaceLayoutCoordinator, NoOpEditorHost
 		]],
 		['specifide', 'model', [EditorPageKind, IdeMenuActions, RunCommandKind]],
-		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings, RecentTableMapper]],
+		['specifide', 'util', [EditorHostAdapter, IdeIcons, IdeMenuController, IdeStrings]],
 		['specifide', 'view', 'docs', DocsPageView],
 		['specifide', 'view', 'editor', EditorAreaView],
 		['specifide', 'view', 'run', RunConfigPopoverView],
 		['specifide', 'view', 'settings', SettingsView],
 		['specifide', 'view', 'tools', [BuildView, DebugView, DocsToolView, LintView, ProjectExplorerView, ProjectPropsView, RunView, TerminalsView, TestsView]],
+		['specifide', 'view', 'welcome', RecentTableMapper],
 		['specifide', 'view', 'workspace', [DockLayoutBuilder, ToolPanelDescriptor]]
 	];
 

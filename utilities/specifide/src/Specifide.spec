@@ -19,7 +19,8 @@ Class is Specifide{
 			ParserServiceAdapter, ProjectInspectorAdapter, ProjectManifestStoreAdapter,
 			ProjectScaffolderAdapter, ProjectSettingsStoreAdapter, PtyPortAdapter, RecentStoreAdapter
 		]],
-		['specifide', 'view', IdeRootView]
+		['specifide', 'view', IdeRootView],
+		['specifide', 'view', 'tools', TerminalWindowHost]
 	];
 
 	## Launches the Specified desktop IDE window with background parser and PTY workers.
@@ -39,6 +40,12 @@ Class is Specifide{
 			},
 			body: local Function(ThreadScope is scope){
 			local IdeHostAdapter is host: (app: app);
+			local TerminalWindowHost is termWinHost: (app: app);
+			host:setTerminalWindowHooks(
+				onOpen: termWinHost:open,
+				onSync: termWinHost:sync,
+				onClose: termWinHost:close
+			);
 			local ParserServiceAdapter is parserSvc: (spawnTask: local Function(Function is task){
 				scope:spawn(task: task);
 			});

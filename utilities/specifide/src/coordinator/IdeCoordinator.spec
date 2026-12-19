@@ -9,11 +9,12 @@ Class of IIdeCoordinator is IdeCoordinator{
 		['base', 'fabric', ThemePreset],
 		['base', 'signal', [BoolEmitter, StringListEmitter, TextEmitter]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [FileWatchEvent, SpinLock]],
-		['specifide', 'model', [AppKind, AppSettings, BuildLaunchPlan, DirBrowseMode, EditorPageKind, IdeScreen, IdeState, LaunchMode, ProjectKind, ProjectSettings, RunCommandKind]],
+		['base', 'sys', FileWatchEvent],
+		['specifide', 'model', [AppSettings, BuildLaunchPlan, DirBrowseMode, EditorPageKind, IdeScreen, IdeState, ProjectKind, ProjectSettings, RunCommandKind]],
 		['specifide', 'coordinator', [
-			BuildCoordinator, DebugCoordinator, DocsCoordinator, EditorCoordinator, LintCoordinator, ProjectExplorerCoordinator,
-			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, SettingsCoordinator, TerminalSessionCoordinator,
+			BuildCoordinator, DebugCoordinator, DocsCoordinator, EditorCoordinator, FilePickerCoordinator,
+			LaunchCoordinator, LintCoordinator, ProjectExplorerCoordinator,
+			ProjectPropsCoordinator, RunCoordinator, RunMonitorCoordinator, SettingsCoordinator,
 			TerminalsCoordinator, TestCoordinator, WizardCoordinator, WorkspaceLayoutCoordinator
 		]],
 		['specifide', 'coordinator', 'interfaces', [
@@ -27,7 +28,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 			InMemoryProjectScaffolderPort, InMemoryProjectSettingsStore, InMemoryRecentStore,
 			NoOpAppRunnerPort, NoOpBuildServicePort, NoOpDebugSessionPort, NoOpFileWatcherPort, NoOpIdeHost, NoOpPtyPort
 		]],
-		['specifide', 'util', [IdeConstants, IdeIcons, IdeStrings, RunCommandBuilder]]
+		['specifide', 'util', [IdeConstants, IdeIcons]]
 	];
 
 	local IdeState is state: ();
@@ -50,13 +51,12 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local TestCoordinator is testCoord: ();
 	local SettingsCoordinator is settingsCoord: ();
 	local DocsCoordinator is docsCoord: ();
+	local FilePickerCoordinator is pickerCoord: ();
+	local LaunchCoordinator is launchCoord: ();
 	local IProjectSettingsStore is projSettingsStore: InMemoryProjectSettingsStore();
 	local IFileWatcherPort is fileWatcher: NoOpFileWatcherPort();
 	local Boolean is pendingDebugLaunch: false;
 	local Function of IPtyPort() is ptyFactoryFn: local Function of IPtyPort(){ return NoOpPtyPort(); };
-	local TerminalSessionCoordinator is theoWinSession: ();
-	local Boolean is theoWinActive: false;
-	local Int is theoTabId: -1;
 	local Map of String is folderIconCache: Map();
 
 	local TextEmitter is routeEm: (initial: 'welcome');
@@ -67,12 +67,6 @@ Class of IIdeCoordinator is IdeCoordinator{
 	local BoolEmitter is noRecentEm: (initial: true);
 	local TextEmitter is statusEm: (initial: '');
 	local BoolEmitter is aboutOpenEm: (initial: false);
-	local BoolEmitter is folderDialogOpenEm: (initial: false);
-	local BoolEmitter is folderDialogDirModeEm: (initial: true);
-	local BoolEmitter is folderDialogSaveModeEm: (initial: false);
-	local TextEmitter is folderDialogTitleEm: (initial: 'Open or Create Spec Project Directory');
-	local DirBrowseMode is dirBrowseMode: DirBrowseMode:OPEN_PROJECT;
-	local SpinLock is dirBrowseLock: ();
 
 	## Initializes [IdeCoordinator] with injected outbound ports.
 	replace Function is init(
@@ -104,6 +98,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		projSettingsStore: settingsStore;
 		:fileWatcher: fileWatcher;
 		settingsCoord: SettingsCoordinator(store: appSettingsStore);
+		pickerCoord: FilePickerCoordinator(host: host);
 		layoutCoord: WorkspaceLayoutCoordinator(configStore: configStore, host: host);
 		terminalsCoord: TerminalsCoordinator(host: host, ptyFactory: ptyFactory);
 		editorCoord: EditorCoordinator(
@@ -264,11 +259,18 @@ Class of IIdeCoordinator is IdeCoordinator{
 			runner: appRunner,
 			host: host,
 			onRestart: local Function(BuildLaunchPlan is plan){
-				launchBuiltArtifact(plan: plan);
+				launchCoord:launchBuiltArtifact(plan: plan);
 			},
 			onStopExternal: local Function(){
-				closeTheoWindow();
+				launchCoord:closeTheoWindow();
 			}
+		);
+		launchCoord: LaunchCoordinator(
+			host: host,
+			ptyFactory: ptyFactoryFn,
+			layoutCoord: layoutCoord,
+			runMonCoord: runMonCoord,
+			terminalsCoord: terminalsCoord
 		);
 		buildCoord: BuildCoordinator(
 			service: buildService,
@@ -286,7 +288,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 					return;
 				}
 				if { ok && plan:launchAfterBuild } then {
-					launchBuiltArtifact(plan: plan);
+					launchCoord:launchBuiltArtifact(plan: plan);
 				}
 			},
 			onRequestBuild: local Function(){
@@ -350,65 +352,6 @@ Class of IIdeCoordinator is IdeCoordinator{
 		buildCoord:startPlan(plan: plan);
 	}
 
-	local Function is closeTheoWindow(){
-		if { theoWinActive } then {
-			theoWinActive: false;
-			theoWinSession:shutdown();
-			host:closeTerminalWindow();
-		}
-		if { theoTabId >= 0 } then {
-			local Int is targetId: theoTabId;
-			theoTabId: -1;
-			times terminalsCoord:tabCount() { (Int is i)
-				if { terminalsCoord:tabIdAt(idx: i) == targetId } then {
-					terminalsCoord:closeTab(idx: i);
-					return;
-				}
-			}
-		}
-	}
-
-	local Function is launchBuiltArtifact(BuildLaunchPlan is plan){
-		local LaunchMode is eff: plan:effectiveLaunchMode();
-		if { eff == LaunchMode:GUI } then {
-			layoutCoord:activateTool(toolId: 'run');
-			runMonCoord:launchGui(plan: plan);
-			return;
-		}
-		if { eff == LaunchMode:TERMINAL_WINDOW } then {
-			closeTheoWindow();
-			local Function of IPtyPort() is factory: ptyFactoryFn;
-			theoWinSession: TerminalSessionCoordinator(ptyPort: factory(), host: host);
-			local Boolean is ok: theoWinSession:startDirect(command: plan:binaryPath, args: plan:programArgs, cwd: plan:workingDir);
-			if { ok } then {
-				theoWinActive: true;
-				host:openTerminalWindow(title: plan:title, session: theoWinSession, onClosed: local Function(){
-					theoWinActive: false;
-					theoWinSession:shutdown();
-				});
-				layoutCoord:activateTool(toolId: 'run');
-				runMonCoord:attachTheo(plan: plan, pid: theoWinSession:childPid(), modeHint: IdeStrings:RUN_MON_THEO_WINDOW_HINT);
-			}
-			return;
-		}
-		layoutCoord:activateTool(toolId: 'terminals');
-		if { plan:appKind == AppKind:THEO_TUI } then {
-			closeTheoWindow();
-			local Int is pid: terminalsCoord:openDirectTab(title: plan:title, binaryPath: plan:binaryPath, args: plan:programArgs, cwd: plan:workingDir);
-			if { terminalsCoord:tabCount() > 0 } then {
-				theoTabId: terminalsCoord:tabIdAt(idx: terminalsCoord:tabCount() - 1);
-			}
-			layoutCoord:activateTool(toolId: 'run');
-			runMonCoord:attachTheo(plan: plan, pid: pid, modeHint: IdeStrings:RUN_MON_THEO_TAB_HINT);
-			return;
-		}
-		local Array of String is parts: Array([RunCommandBuilder:quoteArg(arg: plan:binaryPath)]);
-		times plan:programArgs:length() { (Int is i)
-			parts:add(item: RunCommandBuilder:quoteArg(arg: plan:programArgs:get(index: i)));
-		}
-		terminalsCoord:openCommandTab(title: plan:title, command: parts:join(separator: ' '), cwd: plan:workingDir);
-	}
-
 	replace Function of ISettingsCoordinator is settings(){ return settingsCoord; }
 
 	replace Function of IDocsCoordinator is docs(){ return docsCoord; }
@@ -439,14 +382,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		testCoord:pollResults();
 		docsCoord:pollResults();
 		drainFileWatchEvents();
-		if { theoWinActive } then {
-			if { theoWinSession:poll() } then {
-				host:syncTerminalWindow();
-			}
-			if { theoWinSession:isExited() } then {
-				closeTheoWindow();
-			}
-		}
+		launchCoord:poll();
 		return terminalsCoord:pollAll();
 	}
 
@@ -458,40 +394,18 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function of BoolEmitter is noRecentProjects(){ return noRecentEm; }
 	replace Function of TextEmitter is statusText(){ return statusEm; }
 	replace Function of BoolEmitter is aboutOpen(){ return aboutOpenEm; }
-	replace Function of BoolEmitter is folderDialogOpen(){ return folderDialogOpenEm; }
-	replace Function of BoolEmitter is folderDialogDirMode(){ return folderDialogDirModeEm; }
-	replace Function of BoolEmitter is folderDialogSaveMode(){ return folderDialogSaveModeEm; }
-	replace Function of TextEmitter is folderDialogTitle(){ return folderDialogTitleEm; }
+	replace Function of BoolEmitter is folderDialogOpen(){ return pickerCoord:open(); }
+	replace Function of BoolEmitter is folderDialogDirMode(){ return pickerCoord:dirMode(); }
+	replace Function of BoolEmitter is folderDialogSaveMode(){ return pickerCoord:saveMode(); }
+	replace Function of TextEmitter is folderDialogTitle(){ return pickerCoord:title(); }
 
-	local Function is setDirBrowseMode(DirBrowseMode is mode){
-		dirBrowseLock:lock();
-		dirBrowseMode: mode;
-		dirBrowseLock:unlock();
-	}
-
-	local Function of DirBrowseMode is takeDirBrowseMode(){
-		dirBrowseLock:lock();
-		local DirBrowseMode is cur: dirBrowseMode;
-		dirBrowseMode: DirBrowseMode:OPEN_PROJECT;
-		dirBrowseLock:unlock();
-		return cur;
-	}
-
-	local Function of DirBrowseMode is currentDirBrowseMode(){
-		dirBrowseLock:lock();
-		local DirBrowseMode is cur: dirBrowseMode;
-		dirBrowseLock:unlock();
-		return cur;
-	}
+	local Function is setDirBrowseMode(DirBrowseMode is mode){ pickerCoord:setMode(next: mode); }
+	local Function of DirBrowseMode is takeDirBrowseMode(){ return pickerCoord:takeMode(); }
+	local Function of DirBrowseMode is currentDirBrowseMode(){ return pickerCoord:currentMode(); }
 
 	local Function is openPicker(DirBrowseMode is mode, Boolean is dirMode, Boolean is saveMode, String is title){
 		folderIconCache:clear();
-		setDirBrowseMode(mode: mode);
-		folderDialogDirModeEm:emit(value: dirMode);
-		folderDialogSaveModeEm:emit(value: saveMode);
-		folderDialogTitleEm:emit(value: title);
-		folderDialogOpenEm:emit(value: true);
-		host:requestUiRedraw();
+		pickerCoord:show(nextMode: mode, isDir: dirMode, isSave: saveMode, dialogTitle: title);
 	}
 
 	local Function is drainFileWatchEvents(){
@@ -554,7 +468,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function is onFolderDialogSelect(Array of String is paths){
 		local DirBrowseMode is mode: takeDirBrowseMode();
 		host:postUi(action: local Function(){
-			folderDialogOpenEm:emit(value: false);
+			pickerCoord:dismiss();
 			if { paths:length() > 0 } then {
 				local String is picked: paths:get(index: 0);
 				match mode when [
@@ -605,7 +519,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 	replace Function is onFolderDialogCancel(){
 		setDirBrowseMode(mode: DirBrowseMode:OPEN_PROJECT);
 		host:postUi(action: local Function(){
-			folderDialogOpenEm:emit(value: false);
+			pickerCoord:dismiss();
 		});
 	}
 
@@ -654,7 +568,7 @@ Class of IIdeCoordinator is IdeCoordinator{
 		explorerCoord:setActiveDir(dirPath: '');
 		buildCoord:cancelBuild();
 		runMonCoord:stopApp();
-		closeTheoWindow();
+		launchCoord:closeTheoWindow();
 		terminalsCoord:closeAllTabs();
 		terminalsCoord:setDefaultCwd(dirPath: '');
 		runCoord:setActiveProject(dirPath: '');
@@ -710,7 +624,8 @@ Class of IIdeCoordinator is IdeCoordinator{
 		testCoord:destroy();
 		docsCoord:destroy();
 		settingsCoord:destroy();
-		closeTheoWindow();
+		launchCoord:destroy();
+		pickerCoord:destroy();
 		terminalsCoord:destroy();
 		runCoord:destroy();
 		host: NoOpIdeHost();

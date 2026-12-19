@@ -10,9 +10,10 @@ Class of SuitView is BuildView{
 		['base', 'struct', Array],
 		['base', 'scrap', Bar],
 		['base', 'suit', 'layout', [Align, Column, FlowH, Node, Padding]],
-		['base', 'stitch', [Button, Label, Panel, ProgressBar, ScrollView, SelectDropdown, SuitView]],
+		['base', 'stitch', [Button, Label, ProgressBar, ScrollView, SelectDropdown, SuitView]],
 		['specifide', 'coordinator', 'interfaces', IBuildCoordinator],
-		['specifide', 'util', IdeStrings]
+		['specifide', 'util', IdeStrings],
+		['specifide', 'view', 'shared', StatusCard]
 	];
 
 	IBuildCoordinator is buildCoord;
@@ -28,22 +29,7 @@ Class of SuitView is BuildView{
 		Float is widthPt: 250.0,
 		Boolean | BoolEmitter is visible: true
 	){
-		local Array of Node is items: Array([
-			Label(text: title, bold: true) as Node
-		]);
-		times content:length() { (Int is i)
-			items:add(item: content:get(index: i));
-		}
-		return Panel(
-			widthPt: widthPt,
-			paddingPt: 8.0,
-			visible: visible,
-			child: Column(
-				gapPt: 4.0,
-				crossAlign: Align:STRETCH,
-				children: items
-			) as Node
-		) as Node;
+		return StatusCard:build(title: title, content: content, widthPt: widthPt, visible: visible);
 	}
 
 	local Function of Bar is buildHeaderBar(){

@@ -7,7 +7,8 @@ Interface is ILintCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'signal', [BoolEmitter, ListEmitter, TextEmitter]],
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['specifide', 'model', LintFilterMode]
 	];
 
 	## Emits `true` while a lint scan is running.
@@ -19,7 +20,7 @@ Interface is ILintCoordinator{
 	## Emits table rows (`['Severity', 'Rule', 'Location', 'Message']`).
 	Function of ListEmitter of Array of String is issueRows();
 
-	## Emits active severity filter index (`0=All, 1=Warnings, 2=Notices, 3=Errors`).
+	## Emits active severity filter selection states.
 	Function of BoolEmitter is filterAllSelected();
 	Function of BoolEmitter is filterWarnSelected();
 	Function of BoolEmitter is filterNoticeSelected();
@@ -31,8 +32,8 @@ Interface is ILintCoordinator{
 	## Clears all lint results.
 	Function is clearResults();
 
-	## Selects severity filter [mode] (`0=All, 1=Warnings, 2=Notices, 3=Errors`).
-	Function is setFilterMode(Int is mode);
+	## Selects severity filter [mode].
+	Function is setFilterMode(LintFilterMode is mode);
 
 	## Opens the source file for issue row [index] in the editor.
 	Function is openIssueAt(Int is index);

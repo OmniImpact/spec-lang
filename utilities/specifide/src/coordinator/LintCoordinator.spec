@@ -10,7 +10,8 @@ Class of ILintCoordinator is LintCoordinator{
 		['base', 'struct', Array],
 		['base', 'sys', SpinLock],
 		['base', 'tooling', 'lint', [LintFileResult, LintIssue, LintReport, LintRunner]],
-		['specifide', 'coordinator', 'interfaces', [IIdeHost, ILintCoordinator, NoOpIdeHost]]
+		['specifide', 'coordinator', 'interfaces', [IIdeHost, ILintCoordinator, NoOpIdeHost]],
+		['specifide', 'model', LintFilterMode]
 	];
 
 	local IIdeHost is host: NoOpIdeHost();
@@ -24,7 +25,7 @@ Class of ILintCoordinator is LintCoordinator{
 
 	local LintReport is lastReport: ();
 	local Boolean is hasReport: false;
-	local Int is filterMode: 0;
+	local LintFilterMode is filterMode: LintFilterMode:ALL;
 	local Array of String is rowFiles: Array();
 	local Array of Int is rowLines: Array();
 
@@ -102,7 +103,7 @@ Class of ILintCoordinator is LintCoordinator{
 			local String is shortPath: displayPath(fullPath: fr:path);
 			if { fr:broken } then {
 				broken: broken + 1;
-				if { filterMode == 0 || filterMode == 3 } then {
+				if { filterMode == LintFilterMode:ALL || filterMode == LintFilterMode:ERRORS } then {
 					local String is msg: if({ fr:syntaxErrors:length() > 0 }, { fr:syntaxErrors:get(index: 0) }, { 'Syntax error' });
 					rows:push(item: Array(['Error', 'syntax-error', shortPath, msg]));
 					rowFiles:add(item: fr:path);
@@ -113,9 +114,9 @@ Class of ILintCoordinator is LintCoordinator{
 					local LintIssue is iss: fr:issues:get(index: ii);
 					local Boolean is isWarn: iss:isWarning;
 					if { isWarn } then { warns: warns + 1; } else { notices: notices + 1; }
-					local Boolean is show: filterMode == 0
-						|| (filterMode == 1 && isWarn)
-						|| (filterMode == 2 && !isWarn);
+					local Boolean is show: filterMode == LintFilterMode:ALL
+						|| (filterMode == LintFilterMode:WARNINGS && isWarn)
+						|| (filterMode == LintFilterMode:NOTICES && !isWarn);
 					if { show } then {
 						local String is sev: if({ isWarn }, { 'Warning' }, { 'Notice' });
 						local String is rule: if({ iss:ruleName != '' }, { iss:ruleName }, { iss:ruleId });
@@ -131,12 +132,12 @@ Class of ILintCoordinator is LintCoordinator{
 		statusEm:emit(value: "{{lastReport:fileResults:length()}} file(s) · {{warns}} warning(s) · {{notices}} notice(s) · {{broken}} broken");
 	}
 
-	replace Function is setFilterMode(Int is mode){
+	replace Function is setFilterMode(LintFilterMode is mode){
 		filterMode: mode;
-		fAllEm:emit(value: mode == 0);
-		fWarnEm:emit(value: mode == 1);
-		fNoticeEm:emit(value: mode == 2);
-		fErrorEm:emit(value: mode == 3);
+		fAllEm:emit(value: mode == LintFilterMode:ALL);
+		fWarnEm:emit(value: mode == LintFilterMode:WARNINGS);
+		fNoticeEm:emit(value: mode == LintFilterMode:NOTICES);
+		fErrorEm:emit(value: mode == LintFilterMode:ERRORS);
 		rebuildRows();
 		host:requestUiRedraw();
 	}

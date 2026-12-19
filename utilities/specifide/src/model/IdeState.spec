@@ -7,6 +7,7 @@ Class is IdeState{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'sys', as Path()],
 		['specifide', 'model', IdeScreen]
 	];
 
@@ -17,32 +18,20 @@ Class is IdeState{
 	String is activeProjectName: '';
 	Array of String is recentProjects: Array();
 
-	## Normalizes [dirPath] by trimming whitespace and stripping trailing path separators.
+	## Normalizes [dirPath] by trimming whitespace and delegating to `base:sys:Path:normalize`.
 	held Function of String is normalizeDirPath(String is dirPath){
 		local String is p: dirPath:trim();
 		if { p == '' } then { return ''; }
-		local Int is len: p:length();
-		while { len > 1 && (p:substring(start: len - 1, end: len) == '/' || p:substring(start: len - 1, end: len) == '\\') } {
-			p: p:substring(start: 0, end: len - 1);
-			len: p:length();
-		}
-		return p;
+		return Path:normalize(path: p);
 	}
 
-	## Extracts the trailing directory name from [dirPath].
+	## Extracts the trailing directory name from [dirPath] via `base:sys:Path:basename`.
 	held Function of String is dirDisplayName(String is dirPath){
 		local String is p: IdeState:normalizeDirPath(dirPath: dirPath);
 		if { p == '' } then { return ''; }
-		local Int is len: p:length();
-		local Int is lastSep: -1;
-		times len { (Int is i)
-			local String is ch: p:substring(start: i, end: i + 1);
-			if { ch == '/' || ch == '\\' } then { lastSep: i; }
-		}
-		if { lastSep >= 0 && lastSep + 1 < len } then {
-			return p:substring(start: lastSep + 1, end: len);
-		}
-		return p;
+		local String is base: Path:basename(path: p);
+		if { base == '' } then { return p; }
+		return base;
 	}
 
 	## Opens [dirPath], promotes it to the top of [recentProjects], and switches [screen] to `WORKSPACE`.

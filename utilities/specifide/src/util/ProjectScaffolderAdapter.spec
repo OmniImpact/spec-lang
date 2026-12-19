@@ -16,13 +16,10 @@ Class of IProjectScaffolderPort is ProjectScaffolderAdapter{
 	];
 
 	local Function of String is parentDir(String is path){
-		local Int is lastSep: -1;
-		times path:length() { (Int is i)
-			local String is ch: path:substring(start: i, end: i + 1);
-			if { ch == '/' || ch == '\\' } then { lastSep: i; }
-		}
-		if { lastSep <= 0 } then { return ''; }
-		return path:substring(start: 0, end: lastSep);
+		if { path == '' } then { return ''; }
+		local String is d: Path:dirname(path: path);
+		if { d == '.' } then { return ''; }
+		return d;
 	}
 
 	local Function of Array of String is listDirTreeEntries(String is rootDir, String is prefix, Int is depth){

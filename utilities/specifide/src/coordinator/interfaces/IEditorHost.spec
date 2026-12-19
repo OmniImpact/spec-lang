@@ -7,7 +7,7 @@ Interface is IEditorHost{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'scrap', MenuEntry]
+		['specifide', 'model', MenuActionDescriptor]
 	];
 
 	## Appends a new per-tab undo history capped at [limit] steps.
@@ -98,7 +98,7 @@ Interface is IEditorHost{
 	Function is setOnGutterClick(Function(Int) is action);
 
 	## Opens a context menu containing [items] at screen position ([x], [y]).
-	Function is showContextMenu(Array of MenuEntry is items, Int is x, Int is y);
+	Function is showContextMenu(Array of MenuActionDescriptor is items, Int is x, Int is y);
 	## Notifies the host that reactive menu bar state should refresh.
 	Function is onMenuStateChanged();
 
@@ -174,7 +174,7 @@ Class of IEditorHost is NoOpEditorHost{
 	replace Function is clearLineBackgrounds(){}
 	replace Function is setOnGutterClick(Function(Int) is _action){}
 
-	replace Function is showContextMenu(Array of MenuEntry is _items, Int is _x, Int is _y){}
+	replace Function is showContextMenu(Array of MenuActionDescriptor is _items, Int is _x, Int is _y){}
 	replace Function is onMenuStateChanged(){ menuRefreshCount: menuRefreshCount + 1; }
 	replace Function is destroy(){}
 }

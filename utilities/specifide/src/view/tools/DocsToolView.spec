@@ -9,7 +9,7 @@ Class of SuitView is DocsToolView{
 		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'scrap', [Bar, IconButton]],
-		['base', 'stitch', [Label, SuitView, TextInput]],
+		['base', 'stitch', [Label, Panel, SuitView, TextInput]],
 		['base', 'suit', 'layout', [Align, Column, Node, Row]],
 		['base', 'wardrobe', [TableView, TreeNode, TreeView]],
 		['specifide', 'coordinator', 'interfaces', IDocsCoordinator],
@@ -30,29 +30,26 @@ Class of SuitView is DocsToolView{
 	}
 
 	replace Function of Node is onCreate(){
-		local Node is searchBar: Bar(
-			drawTopBorder: false,
-			drawBottomBorder: true,
-			leftWidgets: Array([
-				Row(
-					gapPt: 4.0,
-					crossAlign: Align:CENTER,
-					flexFlags: Array([true, false]),
-					children: Array([
-						TextInput(
-							text: docsCoord:searchQuery(),
-							placeholder: 'Search docs...',
-							clearable: true,
-							onChange: docsCoord:setSearchQuery
-						) as Node,
-						IconButton(
-							svg: IdeIcons:shared:refreshSvg,
-							tooltip: 'Re-index documentation',
-							onClick: docsCoord:refreshIndex
-						) as Node
-					])
-				) as Node
-			])
+		local Node is searchBar: Panel(
+			paddingPt: 4.0,
+			child: Row(
+				gapPt: 4.0,
+				crossAlign: Align:STRETCH,
+				flexFlags: Array([true, false]),
+				children: Array([
+					TextInput(
+						text: docsCoord:searchQuery(),
+						placeholder: 'Search docs...',
+						clearable: true,
+						onChange: docsCoord:setSearchQuery
+					) as Node,
+					IconButton(
+						svg: IdeIcons:shared:refreshSvg,
+						tooltip: 'Re-index documentation',
+						onClick: docsCoord:refreshIndex
+					) as Node
+				])
+			) as Node
 		) as Node;
 
 		local Node is resultsPane: Column(

@@ -6,7 +6,7 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 	replace [String] is namespace: ['specifide', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array],
+		['base', 'struct', [Array, as Sort()]],
 		['base', 'sys', as Dir()],
 		['base', 'wardrobe', TreeNode],
 		['specifide', 'coordinator', 'interfaces', IFileTreeProvider],
@@ -14,19 +14,13 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 	];
 
 	local Function of Array of String is sortStrings(Array of String is items){
-		local Int is i: 1;
-		while { i < items:length() } {
-			local String is cur: items:get(index: i);
-			local String is curLow: cur:toLower();
-			local Int is j: i - 1;
-			while { j >= 0 && items:get(index: j):toLower() > curLow } {
-				items:set(index: j + 1, item: items:get(index: j));
-				j: j - 1;
-			}
-			items:set(index: j + 1, item: cur);
-			i: i + 1;
-		}
-		return items;
+		return Sort:by(values: items, compare: local Function of Int(String is a, String is b){
+			local String is al: a:toLower();
+			local String is bl: b:toLower();
+			if { al < bl } then { return -1; }
+			if { al > bl } then { return 1; }
+			return 0;
+		});
 	}
 
 	replace Function of Array of TreeNode is createRootNodes(String is dirPath, Boolean is showHidden: false){
@@ -64,8 +58,8 @@ Class of IFileTreeProvider is FileTreeProviderAdapter{
 				}
 			}
 		}
-		dirs: sortStrings(items: dirs);
-		files: sortStrings(items: files);
+		dirs: :sortStrings(items: dirs);
+		files: :sortStrings(items: files);
 
 		times dirs:length() { (Int is di)
 			local String is dName: dirs:get(index: di);

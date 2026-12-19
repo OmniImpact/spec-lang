@@ -6,7 +6,7 @@ Class of IParserService is ParserServiceAdapter{
 	replace [String] is namespace: ['specifide', 'util'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [as Dir(), as Process()]],
 		['base', 'tooling', 'build', BuildManifest],
 		['specifide', 'coordinator', 'interfaces', [IIdeHost, IParserService, NoOpIdeHost]],
@@ -41,19 +41,13 @@ Class of IParserService is ParserServiceAdapter{
 	}
 
 	local Function of Array of EntryPointInfo is sortByRelPath(Array of EntryPointInfo is items){
-		local Int is i: 1;
-		while { i < items:length() } {
-			local EntryPointInfo is cur: items:get(index: i);
-			local String is curKey: cur:relPath:toLower();
-			local Int is j: i - 1;
-			while { j >= 0 && items:get(index: j):relPath:toLower() > curKey } {
-				items:set(index: j + 1, item: items:get(index: j));
-				j: j - 1;
-			}
-			items:set(index: j + 1, item: cur);
-			i: i + 1;
-		}
-		return items;
+		return Sort:by(values: items, compare: local Function of Int(EntryPointInfo is a, EntryPointInfo is b){
+			local String is ak: a:relPath:toLower();
+			local String is bk: b:relPath:toLower();
+			if { ak < bk } then { return -1; }
+			if { ak > bk } then { return 1; }
+			return 0;
+		});
 	}
 
 	local Function of Array of String is resolveScanDirs(String is projectDir, BuildManifest is mf){
