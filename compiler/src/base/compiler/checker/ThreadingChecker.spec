@@ -646,6 +646,7 @@ Class is ThreadingChecker{
 		local Map of Int is mutableSelf: Map();
 		mutableSelf:set(key: ':', value: 1);
 		mutableSelf:set(key: 'self', value: 1);
+		mutableSelf:set(key: 'Mem', value: 1);
 		times cls:members:length() { (Int is fi)
 			local Member is fm: cls:members:get(index: fi);
 			if { fm:kind == MemberKind:FIELD && !isLockSafeSem(st: tc:semTypeFromAst(t: fm:memberType)) } then {
