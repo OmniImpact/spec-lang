@@ -33,6 +33,7 @@ Class is IrModule{
 	[String] is extraVslotSyms: [];
 	String is entryFunction: '';
 	Boolean is splitOsShards: false;
+	Boolean is isLibCacheBuild: false;
 
 	replace Function is init(){
 	}

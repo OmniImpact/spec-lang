@@ -13,6 +13,7 @@ Class is Driver{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'sys', as File()],
+		['base', 'sys', as Mem()],
 		['base', 'sys', as Process()],
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
@@ -1521,6 +1522,13 @@ Class is Driver{
 				);
 			}
 			Output:consOut(text: "=== BATCH_RESULT {{itemInput}} {{itemCode}} ===\n");
+			builtCachedLibObjPaths: [];
+			builtPendingLibSlices: [];
+			builtPendingLibFnNames: Map();
+			builtPendingSpeciPaths: Map();
+			builtPendingSpeciBlobs: Map();
+			builtOsShardMods: Map();
+			Mem:prune();
 			if { itemCode != 0 } then {
 				overallExit: 1;
 			}

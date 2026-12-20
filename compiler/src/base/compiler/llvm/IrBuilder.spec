@@ -1083,6 +1083,9 @@ Class is IrBuilder{
 		local Map of Int is vmCounts: Map();
 		times vc:members:length() { (Int is vmi)
 			local Member is vm: vc:members:get(index: vmi);
+			if { vm:kind == MemberKind:CLASS || vm:kind == MemberKind:ENUM } then {
+				collectDeclaredOverridableVkeys(vc: vm:nestedClass, out: out);
+			}
 			if { vm:kind == MemberKind:METHOD } then {
 				local Int is vOv: vmCounts:get(key: vm:name, default: 0);
 				vmCounts:set(key: vm:name, value: vOv + 1);
@@ -1262,6 +1265,15 @@ Class is IrBuilder{
 				local Int is rvcTier: vtableTierForRawClass(cls: rvc);
 				range rvcTier tierVtableLimits:length() { (Int is uti)
 					tierVtableLimits:set(index: uti, item: globalVtableNames:length());
+				}
+			}
+			local Array of String is libVkeys: libDeclaredVkeys:keys();
+			Sort:sortStrings(values: libVkeys);
+			range 0 libVkeys:length() { (Int is lvi)
+				local String is lvk: libVkeys:get(index: lvi, default: '');
+				if { lvk != '' && !globalVtableMap:has(key: lvk) } then {
+					globalVtableMap:set(key: lvk, value: globalVtableNames:length());
+					globalVtableNames:add(item: lvk);
 				}
 			}
 			registerAppLibOverrideVkeys(allClasses: allClasses, libDeclared: libDeclaredVkeys);
@@ -1694,6 +1706,8 @@ Class is IrBuilder{
 		);
 		local Int is startFn: mod:functions:length();
 		local Int is startUv: pendingUnitVariants:length();
+		local Map of String is prevMrefThunks: emittedMethodRefThunks;
+		emittedMethodRefThunks: Map();
 		local Map of Boolean is specStructNames: Map();
 		each tierClasses { (ClassInfo is cls)
 			if { cls:isSpecializedGeneric } then {
@@ -1701,6 +1715,7 @@ Class is IrBuilder{
 			}
 			emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 		}
+		emittedMethodRefThunks: prevMrefThunks;
 		if { specStructNames:keys():length() > 0 } then {
 			each mod:structs { (IrStruct is ms)
 				if { specStructNames:has(key: ms:name) } then {
@@ -2007,6 +2022,7 @@ Class is IrBuilder{
 		}
 		mod: IrModule();
 		mod:entryFunction: entryClass;
+		mod:isLibCacheBuild: useLibCache && libCacheCompilerId != '';
 
 		sysinternalClasses: Map();
 		local [ClassInfo] is allClasses: [];
@@ -2061,6 +2077,10 @@ Class is IrBuilder{
 		pendingLibSlices: [];
 		pendingLibFnNames: Map();
 		if { useLibCache } then {
+			if { libCacheCompilerId != '' } then {
+				ensureSpecUnionStruct();
+				hCallLowerer:ensureBoundSelfHelpers();
+			}
 			emitClassesWithLibCache(
 				allClasses: allClasses,
 				entryClass: entryClass,

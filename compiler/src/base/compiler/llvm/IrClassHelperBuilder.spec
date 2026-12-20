@@ -975,6 +975,12 @@ Class is IrClassHelperBuilder{
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:curPoolMark: '';
+		b:localSlots:set(key: ':', value: '%self_slot');
+		b:localTypes:set(key: ':', value: IrType:Ptr);
+		b:localIsArc:set(key: ':', value: !b:isUnmanagedClass);
+		b:localSemTypes:set(key: ':', value: SemTypes:named(name: sname));
+		b:emit(inst: IrInst:Alloca(slot: '%self_slot', ty: IrType:Ptr));
+		b:emit(inst: IrInst:Store(slot: '%self_slot', val: '%self', ty: IrType:Ptr));
 		emitFieldDefaults(cls: cls, seen: Map());
 		b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
 		b:mod:addFunction(fn: fn);

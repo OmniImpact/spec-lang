@@ -58,6 +58,73 @@ Class is SpecUnit{
 	}
 
 	## Probes once at startup for GNU `timeout` or Homebrew `gtimeout`.
+	## Computes the default worker count from [cores], capped so concurrent
+	## `spec` compiler processes stay within 50% of available system memory
+	## (~3 GB worst-case peak per chunked worker).
+	local Function of Int is defaultWorkerCount(Int is cores){
+		local Int is byCores: if({ cores > 2 }, { cores - 2 }, { 1 });
+		local Int is availMb: :detectAvailableMemoryMb();
+		if { availMb <= 0 } then { return byCores; }
+		local Int is budgetMb: availMb / 2;
+		local Int is byMem: budgetMb / 3072;
+		if { byMem < 1 } then { byMem: 1; }
+		return if({ byMem < byCores }, { byMem }, { byCores });
+	}
+
+	## Returns available physical memory in MiB (or 0 when unavailable).
+	local Function of Int is detectAvailableMemoryMb(){
+		local String is os: Process:osName();
+		if { os == 'linux' } then {
+			local String is info: fileRead(path: '/proc/meminfo', default: '');
+			if { info == '' } then { return 0; }
+			local Int is availKb: :parseMemInfoKb(text: info, key: 'MemAvailable:');
+			if { availKb <= 0 } then { availKb: :parseMemInfoKb(text: info, key: 'MemTotal:'); }
+			return availKb / 1024;
+		}
+		if { os == 'macos' } then {
+			local String is out: :captureCmd(command: 'sysctl', args: Array(['-n', 'hw.memsize'])):trim();
+			local Int is bytes: out:parseInt(default: 0);
+			if { bytes > 0 } then { return bytes / 1048576; }
+		}
+		if { os == 'windows' } then {
+			local String is psCmd: '(Get-CimInstance Win32_OperatingSystem).FreePhysicalMemory';
+			local String is out: :captureCmd(command: 'powershell', args: Array(['-NoProfile', '-Command', psCmd])):trim();
+			local Int is availKb: out:parseInt(default: 0);
+			if { availKb > 0 } then { return availKb / 1024; }
+		}
+		return 0;
+	}
+
+	local Function of String is captureCmd(String is command, Array of String is args){
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: command, args: args, cwd: '.') } then { return ''; }
+		local String is out: '';
+		local Boolean is reading: true;
+		while { reading } {
+			local String is chunk: pipe:readChunk(maxBytes: 4096);
+			if { chunk != '' } then {
+				out: out . chunk;
+			} else {
+				if { !pipe:isAlive() } then { reading: false; }
+			}
+		}
+		pipe:close();
+		return out;
+	}
+
+	local Function of Int is parseMemInfoKb(String is text, String is key){
+		local Int is found: 0;
+		each text:lines() { (String is ln)
+			if { found == 0 && ln:startsWith(prefix: key) } then {
+				local String is rest: ln:substring(start: key:length(), end: ln:length()):trim();
+				local Int is sp: rest:indexOf(search: ' ', default: rest:length());
+				local String is numStr: rest:substring(start: 0, end: sp):trim();
+				found: numStr:parseInt(default: 0);
+			}
+		}
+		return found;
+	}
+
 	Function of String is detectTimeoutTool(){
 		if { Process:osName() == 'windows' } then { return ''; }
 		if { Process:execute(command: 'sh', args: Array(['-c', 'command -v timeout >/dev/null 2>&1'])) == 0 } then { return 'timeout'; }
@@ -83,7 +150,7 @@ Class is SpecUnit{
 		if { useLlvm } then { srcDirFlags: ' --llvm' . srcDirFlags; }
 
 		local Int is cores: Process:threadCount();
-		local Int is threads: if({ cli:has(name: 'threads') }, { cli:getInt(name: 'threads', default: 1) }, { cores - 2 });
+		local Int is threads: if({ cli:has(name: 'threads') }, { cli:getInt(name: 'threads', default: 1) }, { :defaultWorkerCount(cores: cores) });
 		if { threads < 1 } then { threads: 1; }
 		local Int is timeoutSec: cli:getInt(name: 'timeout', default: 120);
 		if { timeoutSec < 5 } then { timeoutSec: 5; }
@@ -268,6 +335,17 @@ Class is SpecUnit{
 		return false;
 	}
 
+	local Function is waitForMemoryBudget(Int is threadIndex, Int is minAvailMb){
+		if { threadIndex == 0 || minAvailMb <= 0 } then { return; }
+		local Int is waitedMs: 0;
+		while { waitedMs < 60000 } {
+			local Int is curAvail: :detectAvailableMemoryMb();
+			if { curAvail <= 0 || curAvail >= minAvailMb } then { return; }
+			Process:sleep(milliseconds: 250);
+			waitedMs: waitedMs + 250;
+		}
+	}
+
 	local Function is runCompileBatchForWorker(
 		Int is threadIndex,
 		SpecTestScheduler is sched,
@@ -285,6 +363,42 @@ Class is SpecUnit{
 			local String is t: sIdx:trim();
 			if { t != '' } then { bucket:add(item: t as Int); }
 		}
+		local Int is baseAvailMb: :detectAvailableMemoryMb();
+		local Int is minAvailMb: baseAvailMb / 2;
+		local Int is chunkSize: 4;
+		local Int is offset: 0;
+		local Int is chunkId: 0;
+		while { offset < bucket:length() } {
+			local Array of Int is chunk: Array();
+			local Int is endIdx: offset + chunkSize;
+			if { endIdx > bucket:length() } then { endIdx: bucket:length(); }
+			range offset endIdx { (Int is bi)
+				chunk:add(item: bucket:get(index: bi));
+			}
+			:waitForMemoryBudget(threadIndex: threadIndex, minAvailMb: minAvailMb);
+			:runCompileBatchChunk(
+				threadIndex: threadIndex, chunkId: chunkId, sched: sched, scope: scope,
+				bucket: chunk, specBin: specBin, root: root, srcDirsJoined: srcDirsJoined,
+				useLlvm: useLlvm, timeoutSec: timeoutSec, compilerThreads: compilerThreads
+			);
+			offset: endIdx;
+			chunkId: chunkId + 1;
+		}
+	}
+
+	local Function is runCompileBatchChunk(
+		Int is threadIndex,
+		Int is chunkId,
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		Array of Int is bucket,
+		String is specBin,
+		String is root,
+		String is srcDirsJoined,
+		Boolean is useLlvm,
+		Int is timeoutSec,
+		Int is compilerThreads: 1
+	){
 		local Array of String is srcDirsList: if({ srcDirsJoined != '' }, { srcDirsJoined:split(delimiter: "\n") }, { Array() });
 		local String is exeSuffix: if({ Process:osName() == 'windows' }, { '.exe' }, { '.bin' });
 		local Array of String is batchLines: Array();
@@ -301,7 +415,7 @@ Class is SpecUnit{
 			binBySrc:set(key: src, value: bin);
 		}
 		local String is tmpDir: Uri:systemTempDir();
-		local String is batchFile: "{{tmpDir}}/specunit_batch_{{Process:getPid()}}_{{threadIndex}}.txt";
+		local String is batchFile: "{{tmpDir}}/specunit_batch_{{Process:getPid()}}_{{threadIndex}}_{{chunkId}}.txt";
 		local String is batchBody: batchLines:join(separator: "\n");
 		File:fileWrite(path: batchFile, content: "{{batchBody}}\n");
 

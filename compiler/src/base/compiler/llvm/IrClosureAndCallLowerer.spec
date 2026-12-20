@@ -72,7 +72,8 @@ Class is IrClosureAndCallLowerer{
 	## Emits the shared `__bound_self_destroy` and `__bound_self_visit` helpers once per module
 	## so bound instance method references can use the receiver directly as `SpecClosure:env`
 	## with zero extra environment heap allocation and full ARC / cycle-collector support.
-	local Function is ensureBoundSelfHelpers(){
+	## Emits the shared `__bound_self_destroy` and `__bound_self_visit` helpers once per module.
+	Function is ensureBoundSelfHelpers(){
 		if { b:emittedBoundSelfHelpers } then { return; }
 		b:emittedBoundSelfHelpers: true;
 		local IrFnState is saved: b:saveFnState();
@@ -181,6 +182,7 @@ Class is IrClosureAndCallLowerer{
 		b:curFn: tFn;
 		b:switchBlock(blk: entryBlk);
 
+		tFn:isSpecializedGeneric: true;
 		emitBody();
 		b:mod:addFunction(fn: tFn);
 

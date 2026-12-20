@@ -28,9 +28,9 @@ Class of SpecUnitTest is TestArcLeakRegression{
 		return parts:get(index: 1, default: '0'):parseInt(base: 10, default: -1);
 	}
 
-	local Function of Int is churnOneNode(){
+	local Function of Int is churnOneNode(Mem is mem){
 		local LeakNode is n: (tag: 'probe');
-		return Mem:objToAddr(obj: n);
+		return mem:objToAddr(obj: n);
 	}
 
 	local Function of Int is churnContainersAndClosures(Int is seed){
@@ -60,13 +60,15 @@ Class of SpecUnitTest is TestArcLeakRegression{
 	## A single-object allocation that does not escape its frame must be freed
 	## on return so its slab slot is marked freed and immediately reused.
 	Function is testSlabSlotReusedAcrossFrames(){
+		local Mem is mem: ();
 		# Warm up the size class so we are not hitting the bump pointer.
-		:churnOneNode();
-		local Int is a1: :churnOneNode();
+		:churnOneNode(mem: mem);
+		local Int is a1: :churnOneNode(mem: mem);
+		local Int is freedMark: if({ a1 != 0 }, { mem:loadI64(ptr: a1 - 8, byteOffset: 0) }, { 0 });
+		local Int is a2: :churnOneNode(mem: mem);
+		local Int is a3: :churnOneNode(mem: mem);
 		Assert:isTrue(a1 != 0);
-		Assert:areEqualInt(73083690742142, Mem:loadI64(ptr: a1 - 8, byteOffset: 0));
-		local Int is a2: :churnOneNode();
-		local Int is a3: :churnOneNode();
+		Assert:areEqualInt(73083690742142, freedMark);
 		Assert:isTrue(a2 == a1 || a3 == a1);
 	}
 

@@ -38,6 +38,7 @@ Class of SpecOptimizer is ConstFieldPass{
 	}
 
 	replace Function is runOnModule(IrModule is mod){
+		if { mod:isLibCacheBuild } then { return; }
 		local Boolean is hasCachedExtern: false;
 		each mod:functions { (IrFunction is ef)
 			if { !hasCachedExtern && ef:isExternal && !ef:name:startsWith(prefix: 'spec_') && !ef:name:startsWith(prefix: '__spec_') } then {
