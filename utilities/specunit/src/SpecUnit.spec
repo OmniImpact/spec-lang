@@ -17,6 +17,7 @@ Class is SpecUnit{
 		['base', 'sys', as File()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
+		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Uri()],
 		['base', 'sys', 'thread', [Task, ThreadScope]],
 		['specunit', 'coordinator', [SpecTestScheduler, TestDiscovery]],
@@ -77,6 +78,7 @@ Class is SpecUnit{
 		local Boolean is prettyMode: cli:getBool(name: 'pretty');
 		maxScopeLevel: :parseScopeArg(raw: cli:getString(name: 'scope', default: 'deep'));
 		groupFilter: :normalizeGroupFilter(raw: cli:getString(name: 'group'));
+		local Array of String is srcDirsList: :buildSourceDirList(raw: srcDirsRaw);
 		local String is srcDirFlags: :buildSourceDirFlags(raw: srcDirsRaw);
 		if { useLlvm } then { srcDirFlags: ' --llvm' . srcDirFlags; }
 
@@ -110,6 +112,32 @@ Class is SpecUnit{
 			specBin: specBin
 		);
 
+		local Array of Int is nonNegIndices: Array();
+		range 0 sched:compileQueue:length() { (Int is qi)
+			local WorkItem is wi: sched:compileQueue:get(index: qi);
+			if { wi:kind != 'negative' && wi:kind != 'negative-case' } then {
+				nonNegIndices:add(item: qi);
+			}
+		}
+		local Boolean is useCompileBatch: nonNegIndices:length() >= 2;
+		if { useCompileBatch } then {
+			sched:skipNormalCompiles: true;
+		}
+		local Array of String is workerBucketStrs: Array();
+		times poolThreads { (Int is _bi)
+			workerBucketStrs:add(item: '');
+		}
+		if { useCompileBatch } then {
+			range 0 nonNegIndices:length() { (Int is ni)
+				local Int is bIdx: ni % poolThreads;
+				local String is prevB: workerBucketStrs:get(index: bIdx);
+				local String is itemIdxStr: nonNegIndices:get(index: ni) as String;
+				local String is nextB: if({ prevB == '' }, { itemIdxStr }, { "{{prevB}},{{itemIdxStr}}" });
+				workerBucketStrs:set(index: bIdx, item: nextB);
+			}
+		}
+		local String is srcDirsJoined: srcDirsList:join(separator: "\n");
+
 		local <<SpecUnit>> is roRunner: :;
 		local >>SpecTestScheduler<< is schedQ: ();
 		times poolThreads { (Int is _qi)
@@ -119,8 +147,22 @@ Class is SpecUnit{
 			sched:openInitialScope(scope: scope);
 			local Array of Task is workers: Array();
 			times poolThreads { (Int is ti)
+				local String is bucketCsv: workerBucketStrs:get(index: ti);
 				local Task is wt: scope:spawn(task: local Function(){
 					local SpecTestScheduler is wSched: schedQ:pop(default: SpecTestScheduler());
+					if { bucketCsv != '' } then {
+						roRunner:runCompileBatchForWorker(
+							threadIndex: ti,
+							sched: wSched,
+							scope: scope,
+							bucketCsv: bucketCsv,
+							specBin: specBin,
+							root: root,
+							srcDirsJoined: srcDirsJoined,
+							useLlvm: useLlvm,
+							timeoutSec: timeoutSec
+						);
+					}
 					roRunner:runWorkerLoop(
 						threadIndex: ti,
 						sched: wSched,
@@ -138,6 +180,193 @@ Class is SpecUnit{
 		});
 
 		:report(results: sched:results);
+	}
+
+	local Function is finishBatchItem(
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		WorkItem is item,
+		Int is idx,
+		String is binPath,
+		Int is exitCode,
+		String is diag
+	){
+		if { exitCode == 0 } then {
+			sched:enqueueReadyRun(rItem: ReadyRunItem(item: item, idx: idx, binPath: binPath, compileCpuUs: 0, compileRssKb: 0));
+		} else {
+			local String is note: "compilation failed: {{:firstErrorLine(text: diag)}}";
+			sched:recordResult(
+				res: SuiteResult(
+					suiteName: item:path,
+					passed: false,
+					note: note,
+					report: diag,
+					scopeLevel: item:scopeLevel,
+					expectedTests: item:expectedTests,
+					tPassed: 0,
+					tFailed: item:expectedTests
+				),
+				scope: scope
+			);
+			:safeRemove(path: binPath);
+		}
+	}
+
+	local Function of Boolean is handleBatchLine(
+		String is ln,
+		Int is threadIndex,
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		Map of Int is idxBySrc,
+		Map of String is binBySrc,
+		Map of Boolean is seenDone,
+		Array of String is diagHolder
+	){
+		if { ln:startsWith(prefix: '=== BATCH_ITEM ') && ln:endsWith(suffix: ' ===') } then {
+			local String is itemSrc: ln:substring(start: 15, end: ln:length() - 4):trim();
+			diagHolder:set(index: 0, item: '');
+			if { idxBySrc:has(key: itemSrc) } then {
+				local Int is cIdx: idxBySrc:get(key: itemSrc, default: -1);
+				sched:markStarted(threadIndex: threadIndex, item: sched:compileQueue:get(index: cIdx));
+			}
+			return true;
+		}
+		if { ln:startsWith(prefix: '=== BATCH_RESULT ') && ln:endsWith(suffix: ' ===') } then {
+			local String is body: ln:substring(start: 17, end: ln:length() - 4):trim();
+			local Array of String is parts: body:split(delimiter: ' ');
+			if { parts:length() < 2 } then { return true; }
+			local String is codeStr: parts:get(index: parts:length() - 1):trim();
+			local Int is resCode: if({ codeStr == '0' }, { 0 }, { 1 });
+			local Array of String is pathParts: Array();
+			range 0 parts:length() - 1 { (Int is pi)
+				pathParts:add(item: parts:get(index: pi));
+			}
+			local String is resSrc: pathParts:join(separator: ' '):trim();
+			if { !idxBySrc:has(key: resSrc) || seenDone:has(key: resSrc) } then { return true; }
+			seenDone:set(key: resSrc, value: true);
+			local Int is rIdx: idxBySrc:get(key: resSrc, default: -1);
+			:finishBatchItem(
+				sched: sched,
+				scope: scope,
+				item: sched:compileQueue:get(index: rIdx),
+				idx: rIdx,
+				binPath: binBySrc:get(key: resSrc, default: ''),
+				exitCode: resCode,
+				diag: diagHolder:get(index: 0)
+			);
+			sched:markWorkerIdle(threadIndex: threadIndex);
+			diagHolder:set(index: 0, item: '');
+			return true;
+		}
+		if { ln != '' } then {
+			local String is prev: diagHolder:get(index: 0);
+			diagHolder:set(index: 0, item: "{{prev}}{{ln}}\n");
+		}
+		return false;
+	}
+
+	local Function is runCompileBatchForWorker(
+		Int is threadIndex,
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		String is bucketCsv,
+		String is specBin,
+		String is root,
+		String is srcDirsJoined,
+		Boolean is useLlvm,
+		Int is timeoutSec
+	){
+		local Array of Int is bucket: Array();
+		each bucketCsv:split(delimiter: ',') { (String is sIdx)
+			local String is t: sIdx:trim();
+			if { t != '' } then { bucket:add(item: t as Int); }
+		}
+		local Array of String is srcDirsList: if({ srcDirsJoined != '' }, { srcDirsJoined:split(delimiter: "\n") }, { Array() });
+		local String is exeSuffix: if({ Process:osName() == 'windows' }, { '.exe' }, { '.bin' });
+		local Array of String is batchLines: Array();
+		local Map of Int is idxBySrc: Map();
+		local Map of String is binBySrc: Map();
+		local Map of Boolean is seenDone: Map();
+		range 0 bucket:length() { (Int is bi)
+			local Int is idx: bucket:get(index: bi);
+			local WorkItem is item: sched:compileQueue:get(index: idx);
+			local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
+			local String is bin: :workPath(suffix: exeSuffix, idx: idx, stem: :fileStem(path: item:path));
+			batchLines:add(item: "{{src}}\t{{bin}}");
+			idxBySrc:set(key: src, value: idx);
+			binBySrc:set(key: src, value: bin);
+		}
+		local String is tmpDir: Uri:systemTempDir();
+		local String is batchFile: "{{tmpDir}}/specunit_batch_{{Process:getPid()}}_{{threadIndex}}.txt";
+		local String is batchBody: batchLines:join(separator: "\n");
+		File:fileWrite(path: batchFile, content: "{{batchBody}}\n");
+
+		local Array of String is args: Array(['--quiet', '--threads', '1']);
+		if { useLlvm } then { args:add(item: '--llvm'); }
+		each srcDirsList { (String is sd)
+			if { :isCacheableLibDir(dir: sd) } then {
+				args:add(item: '--lib-dir');
+			} else {
+				args:add(item: '-s');
+			}
+			args:add(item: sd);
+		}
+		args:add(item: '--compile-batch');
+		args:add(item: batchFile);
+
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: specBin, args: args, cwd: root) } then {
+			:safeRemove(path: batchFile);
+			return;
+		}
+		local String is outBuf: '';
+		local Array of String is diagHolder: Array(['']);
+		local Boolean is alive: true;
+		while { alive } {
+			local String is outChunk: pipe:readChunk(maxBytes: 4096);
+			local String is errChunk: pipe:readErrChunk(maxBytes: 4096);
+			if { errChunk != '' } then { diagHolder:set(index: 0, item: diagHolder:get(index: 0) . errChunk); }
+			local Boolean is didWork: outChunk != '' || errChunk != '';
+			if { outChunk != '' } then {
+				outBuf: outBuf . outChunk;
+				local Int is nl: outBuf:indexOf(search: "\n");
+				while { nl >= 0 } {
+					local String is ln: outBuf:substring(start: 0, end: nl):trim();
+					outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
+					:handleBatchLine(
+						ln: ln, threadIndex: threadIndex, sched: sched, scope: scope,
+						idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone, diagHolder: diagHolder
+					);
+					nl: outBuf:indexOf(search: "\n");
+				}
+			}
+			local ReadyRunItem is rItem: sched:nextReadyRun();
+			if { rItem:idx >= 0 } then {
+				didWork: true;
+				sched:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
+				:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
+				sched:markWorkerIdle(threadIndex: threadIndex);
+			}
+			if { !pipe:isAlive() && outChunk == '' && errChunk == '' } then {
+				alive: false;
+			} else if { !didWork } then {
+				Process:sleep(milliseconds: 5);
+			}
+		}
+		pipe:close();
+		:safeRemove(path: batchFile);
+		range 0 bucket:length() { (Int is bi)
+			local Int is idx: bucket:get(index: bi);
+			local WorkItem is item: sched:compileQueue:get(index: idx);
+			local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
+			if { !seenDone:has(key: src) } then {
+				:finishBatchItem(
+					sched: sched, scope: scope, item: item, idx: idx,
+					binPath: binBySrc:get(key: src, default: ''), exitCode: 1, diag: diagHolder:get(index: 0)
+				);
+			}
+		}
+		sched:markWorkerIdle(threadIndex: threadIndex);
 	}
 
 	local Function is runWorkerLoop(
@@ -186,7 +415,7 @@ Class is SpecUnit{
 		}
 	}
 
-	Function of String is buildSourceDirFlags(String is raw){
+	Function of Array of String is buildSourceDirList(String is raw){
 		local Array of String is dirs: Array();
 		if { raw != '' } then {
 			raw:split(delimiter: ','):each(action: local Function(String is seg){
@@ -217,9 +446,21 @@ Class is SpecUnit{
 			if { toolDir == '' && ToolchainConfig:isToolingDir(dir: 'tooling/src') } then { toolDir: 'tooling/src'; }
 			if { toolDir != '' } then { dirs:add(item: toolDir); }
 		}
+		return dirs;
+	}
+
+	Function of Boolean is isCacheableLibDir(String is dir){
+		return ToolchainConfig:isSpecUnitDir(dir: dir)
+			|| ToolchainConfig:isToolingDir(dir: dir)
+			|| ToolchainConfig:isCompilerDir(dir: dir);
+	}
+
+	Function of String is buildSourceDirFlags(String is raw){
+		local Array of String is dirs: :buildSourceDirList(raw: raw);
 		local Array of String is flags: Array();
 		each dirs { (String is sd)
-			flags:add(item: "-s \"{{sd}}\"");
+			local String is flag: if({ :isCacheableLibDir(dir: sd) }, { '--lib-dir' }, { '-s' });
+			flags:add(item: "{{flag}} \"{{sd}}\"");
 		}
 		return if({ flags:length() > 0 }, { " " . flags:join(separator: ' ') }, { '' });
 	}

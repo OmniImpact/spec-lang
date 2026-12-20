@@ -32,6 +32,7 @@ Class is SpecTestScheduler{
 	local [Array of String] is inFlightAhead: [];
 
 	local Int is nextCompileIdx: 0;
+	Boolean is skipNormalCompiles: false;
 	local Int is activeScope: 0;
 	local Int is maxScopeLevel: 4;
 	local Int is activeScopeStartMs: 0;
@@ -224,9 +225,13 @@ Class is SpecTestScheduler{
 	Function of Int is nextCompileIndex(){
 		local Int is res: -1;
 		Parallel:syncWith(lock: 17, action: {
-			if { nextCompileIdx < compileQueue:length() } then {
-				res: nextCompileIdx;
+			while { res < 0 && nextCompileIdx < compileQueue:length() } {
+				local Int is cand: nextCompileIdx;
 				nextCompileIdx: nextCompileIdx + 1;
+				local WorkItem is wi: compileQueue:get(index: cand);
+				if { !skipNormalCompiles || wi:kind == 'negative' || wi:kind == 'negative-case' } then {
+					res: cand;
+				}
 			}
 		});
 		return res;

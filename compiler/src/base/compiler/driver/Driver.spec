@@ -162,7 +162,11 @@ Class is Driver{
 		Int is threadCount,
 		CompilationReport is report,
 		String is targetOs: '',
-		String is emitOsShardsDir: ''
+		String is emitOsShardsDir: '',
+		Boolean is useSharedLoader: false,
+		Loader is sharedLoader: (),
+		Map of Boolean is sharedVerifiedLibPaths: Map(),
+		String is sharedCompFp: ''
 	){
 		builtClassCount: 0;
 		builtMethodCount: 0;
@@ -187,21 +191,23 @@ Class is Driver{
 		# 1. Multi-file module loading and dependency resolution.
 		report:stageStart(n: 1, total: 6, phase: 'load', label: 'loading packages');
 		local Int is loadT0: Process:clockMs();
-		local String is compFp: '';
-		if { useLibCache } then {
+		local String is compFp: sharedCompFp;
+		if { useLibCache && compFp == '' } then {
 			compFp: PackageCacheKey:compilerFingerprint(exePath: Dir:exePath());
 		}
-		local Loader is loader: ();
-		loader:setPlugins(plugins: plugins);
-		loader:setLibDirs(dirs: libDirs);
-		if { useLibCache && compFp != '' } then {
-			loader:astCacheDir: PackageCacheKey:astCacheDir();
-			loader:astCacheCompilerId: compFp;
-			loader:astCacheFlags: libCacheFlags;
+		local Loader is loader: if({ useSharedLoader }, { sharedLoader }, { Loader() });
+		if { !useSharedLoader } then {
+			loader:setPlugins(plugins: plugins);
+			loader:setLibDirs(dirs: libDirs);
+			if { useLibCache && compFp != '' } then {
+				loader:astCacheDir: PackageCacheKey:astCacheDir();
+				loader:astCacheCompilerId: compFp;
+				loader:astCacheFlags: libCacheFlags;
+			}
+			sourceDirs:each(action: local Function(String is d){
+				loader:addSourceDir(dir: d);
+			});
 		}
-		sourceDirs:each(action: local Function(String is d){
-			loader:addSourceDir(dir: d);
-		});
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
 		builtLoadMs: Process:clockMs() - loadT0;
 
@@ -234,12 +240,12 @@ Class is Driver{
 		}
 		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
 		if { reportLoaderErrors(loader: loader, report: report) } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			builtFailed: true;
 			return IrModule();
 		}
 		if { report:isCancelled() } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			builtFailed: true;
 			return IrModule();
 		}
@@ -250,10 +256,16 @@ Class is Driver{
 		report:stageStart(n: 2, total: 6, phase: 'check', label: 'type checking');
 		local Int is checkT0: Process:clockMs();
 		local Int is skippedTcClasses: 0;
+		if { useSharedLoader } then {
+			skippedTcClasses: applyVerifiedLibPaths(
+				program: program, loader: loader, verifiedLibPaths: sharedVerifiedLibPaths
+			);
+		}
 		if { useLibCache && compFp != '' } then {
-			skippedTcClasses: prepareLibTypecheckCache(
+			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
-				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount
+				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
+				verifiedLibPaths: sharedVerifiedLibPaths
 			);
 		}
 		local TypeChecker is tc: ();
@@ -267,19 +279,25 @@ Class is Driver{
 				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir
 			);
 		}
+		if { useSharedLoader && errCount == 0 } then {
+			cacheVerifiedBatchLibraries(
+				program: program, loader: loader, tc: tc, typeErrors: typeErrors,
+				verifiedLibPaths: sharedVerifiedLibPaths
+			);
+		}
 		tc:cleanup();
 		local Int is checkPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
 		local Int is checkedNow: classCount - skippedTcClasses;
 		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
 		if { errCount > 0 } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			reportTypeErrors(typeErrors: typeErrors, report: report);
 			builtFailed: true;
 			return IrModule();
 		}
 		if { report:isCancelled() } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			builtFailed: true;
 			return IrModule();
 		}
@@ -288,7 +306,7 @@ Class is Driver{
 		report:stageStart(n: 3, total: 6, phase: 'ir', label: 'building IR');
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
 		if { entryName == '' } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			builtFailed: true;
 			return IrModule();
 		}
@@ -326,14 +344,14 @@ Class is Driver{
 			}
 		}
 		if { irb:omittedTierMissPaths:length() > 0 } then {
-			loader:cleanup();
+			if { !useSharedLoader } then { loader:cleanup(); }
 			return loadCheckAndBuildIr(
 				inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
 				useLibCache: false, libCacheFlags: libCacheFlags,
 				scope: scope, threadCount: threadCount, report: report
 			);
 		}
-		loader:cleanup();
+		if { !useSharedLoader } then { loader:cleanup(); }
 		builtCachedLibObjPaths: irb:cachedLibObjPaths;
 		builtPendingLibSlices: irb:pendingLibSlices;
 		builtPendingLibFnNames: irb:pendingLibFnNames;
@@ -1296,6 +1314,104 @@ Class is Driver{
 		return overallExit;
 	}
 
+	local Function of [String] is resolveCompileBatchEntries(String is batchArg){
+		local [String] is out: [];
+		local String is trimmed: batchArg:trim();
+		if { trimmed == '' } then { return out; }
+		local String is raw: if({ !trimmed:contains(needle: "\t") && fileExists(path: trimmed) }, {
+			fileRead(path: trimmed, default: '')
+		}, { trimmed });
+		each raw:lines() { (String is rawLine)
+			local String is line: rawLine:trim();
+			if { line != '' && line:contains(needle: "\t") } then {
+				out:push(item: line);
+			}
+		}
+		return out;
+	}
+
+	local Function of Int is runCompileBatch(
+		Cli is cli,
+		Map of String is args,
+		String is batchArg,
+		Array of String is sourceDirs,
+		[String] is libDirs,
+		Boolean is debugMode,
+		Boolean is nativeCpu,
+		Int is threadCount,
+		Boolean is quiet,
+		ThreadScope is scope
+	){
+		local [String] is entries: resolveCompileBatchEntries(batchArg: batchArg);
+		if { entries:length() == 0 } then {
+			Stderr:line("Error: No input<TAB>output entries specified for --compile-batch: {{batchArg}}");
+			return 2;
+		}
+		if { plugins:isEmpty() } then {
+			plugins:register(plugin: SpecObjPlugin());
+		}
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
+		if { optFlag == '' } then { return 2; }
+		local Boolean is useThinLto: cli:getBool(name: 'lto') && !debugMode;
+		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
+		local Boolean is useLibCache: !debugMode && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
+		local String is targetOs: args:getString(key: 'target-os');
+		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
+		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
+		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{effOs}}";
+		local Loader is loader: ();
+		loader:setPlugins(plugins: plugins);
+		loader:setLibDirs(dirs: libDirs);
+		if { useLibCache && compFp != '' } then {
+			loader:astCacheDir: PackageCacheKey:astCacheDir();
+			loader:astCacheCompilerId: compFp;
+			loader:astCacheFlags: libFlagsKey;
+		}
+		sourceDirs:each(action: local Function(String is d){
+			loader:addSourceDir(dir: d);
+		});
+		local Map of Boolean is verifiedLibPaths: Map();
+		local CompilationReport is report: (quiet: quiet);
+		local Int is overallExit: 0;
+		range 0 entries:length() { (Int is bi)
+			local String is entry: entries:get(index: bi);
+			local Int is tabIdx: entry:indexOf(search: "\t");
+			local String is itemInput: entry:substring(start: 0, end: tabIdx):trim();
+			local String is itemOutput: entry:substring(start: tabIdx + 1, end: entry:length()):trim();
+			if { bi > 0 } then {
+				loader:resetForNextProgram(nextRootPath: itemInput);
+			}
+			Output:consOut(text: "=== BATCH_ITEM {{itemInput}} ===\n");
+			local Int is itemCode: 1;
+			if { !fileExists(path: itemInput) } then {
+				Stderr:line("Error: Source file not found: {{itemInput}}");
+			} else {
+				entryInitOwner: '';
+				entryInitParams: 0;
+				entryInitFirstParam: '';
+				entryInitOverloadIndex: 0;
+				entryInitTakesMap: false;
+				entryInitSawAny: false;
+				local String is src: fileRead(path: itemInput, default: '');
+				local Int is specLines: src:lines():length();
+				local Int is t0: Process:clockMs();
+				itemCode: runPipeline(
+					cli: cli, args: args, inputPath: itemInput, outputPath: itemOutput, emitLlvmPath: '',
+					sourceDirs: sourceDirs, libDirs: libDirs, specLines: specLines, t0: t0, debugMode: debugMode,
+					nativeCpu: nativeCpu, threadCount: threadCount, scope: scope, report: report,
+					useSharedLoader: true, sharedLoader: loader, sharedVerifiedLibPaths: verifiedLibPaths,
+					sharedCompFp: compFp
+				);
+			}
+			Output:consOut(text: "=== BATCH_RESULT {{itemInput}} {{itemCode}} ===\n");
+			if { itemCode != 0 } then {
+				overallExit: 1;
+			}
+		}
+		loader:cleanup();
+		return overallExit;
+	}
+
 	replace Function is init(){
 	}
 
@@ -1335,6 +1451,18 @@ Class is Driver{
 				);
 			});
 			if { batchExit != 0 } then { Process:exit(status: batchExit); }
+			return;
+		}
+		local String is compileBatchArg: cli:getString(name: 'compile-batch');
+		if { compileBatchArg != '' } then {
+			local Int is cBatchExit: 0;
+			ThreadScope:open(body: local Function(ThreadScope is scope){
+				cBatchExit: runCompileBatch(
+					cli: cli, args: args, batchArg: compileBatchArg, sourceDirs: sourceDirs, libDirs: libDirs,
+					debugMode: debugMode, nativeCpu: nativeCpu, threadCount: threadCount, quiet: quiet, scope: scope
+				);
+			});
+			if { cBatchExit != 0 } then { Process:exit(status: cBatchExit); }
 			return;
 		}
 		if { inputPath == '' && emitRuntimePath == '' } then {
@@ -1425,7 +1553,11 @@ Class is Driver{
 		Boolean is nativeCpu,
 		Int is threadCount,
 		ThreadScope is scope,
-		CompilationReport is report
+		CompilationReport is report,
+		Boolean is useSharedLoader: false,
+		Loader is sharedLoader: (),
+		Map of Boolean is sharedVerifiedLibPaths: Map(),
+		String is sharedCompFp: ''
 	){
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }
@@ -1451,7 +1583,9 @@ Class is Driver{
 		local IrModule is irMod: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,
-			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir
+			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
+			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
+			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp
 		);
 		if { builtFailed } then {
 			report:stopControlLoop();

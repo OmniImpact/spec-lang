@@ -130,6 +130,12 @@
       "description": "Check multiple .spec files in one process (file-list path or comma/colon-separated paths)"
     },
     {
+      "long": "compile-batch",
+      "type": "string",
+      "arg": "list",
+      "description": "Compile multiple input<TAB>output pairs in one process (file-list path or newline-separated list)"
+    },
+    {
       "long": "quiet",
       "type": "bool",
       "description": "Suppress compiler progress output"
