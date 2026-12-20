@@ -7,6 +7,7 @@ Class is InstanceImportSynthesizer{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, NamedArg, CallData, Expression, Type]],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', ErrorText],
 		['base', 'struct', Map],
@@ -15,15 +16,28 @@ Class is InstanceImportSynthesizer{
 
 	Loader is loader;
 	local ErrorText is errText: ();
+	local Int is synthAdded: 0;
+	local Map of Boolean is reportedCollisions: Map();
 
 	replace Function is init(Loader is loader){
 		:loader: loader;
 	}
 
-	## Recursive synthesis walk over a class list (nested classes included).
+	## Fixed-point synthesis walk over a class list (nested classes included).
+	## Iterates until no new synthetic `_import_*` fields are added so transitive
+	## `as ClassName()` chains are independent of class load order.
 	##
 	## @param classes: Candidate [ClassInfo] definitions.
 	Function is synthesizeInto([ClassInfo] is classes){
+		local Boolean is changed: true;
+		while { changed } {
+			local Int is before: synthAdded;
+			synthesizePass(classes: classes);
+			changed: synthAdded > before;
+		}
+	}
+
+	local Function is synthesizePass([ClassInfo] is classes){
 		range 0 classes:length() { (Int is sci)
 			local ClassInfo is c: classes:get(index: sci);
 			times c:members:length() { (Int is mi)
@@ -77,7 +91,7 @@ Class is InstanceImportSynthesizer{
 				local Member is m: c:members:get(index: mi);
 				if { m:kind == MemberKind:CLASS } then {
 					local [ClassInfo] is one: [m:nestedClass];
-					synthesizeInto(classes: one);
+					synthesizePass(classes: one);
 				}
 			}
 			# an inner class inherits the enclosing
@@ -181,7 +195,7 @@ Class is InstanceImportSynthesizer{
 		}, {
 			loader:findLoadedClass(name: targetName);
 		});
-		if { target:name == '' } then {
+		if { target:name == '' || target:fullQualifiedName() == c:fullQualifiedName() } then {
 			return;
 		}
 		local String is alias: asExpr:usingAsAlias;
@@ -211,7 +225,12 @@ Class is InstanceImportSynthesizer{
 				if { isCallInit } then {
 					already: true;
 				} else {
-					loader:addParseError(item: errText:errSyntheticImportCollision(fieldName: fieldName, className: c:name));
+					already: true;
+					local String is colKey: "{{c:namespaceJoined()}}:{{c:name}}:{{fieldName}}";
+					if { !reportedCollisions:has(key: colKey) } then {
+						reportedCollisions:set(key: colKey, value: true);
+						loader:addParseError(item: errText:errSyntheticImportCollision(fieldName: fieldName, className: c:name));
+					}
 				}
 			}
 			mi++;
@@ -230,9 +249,11 @@ Class is InstanceImportSynthesizer{
 		field:setSourceFile(file: c:sourceFile);
 		field:setLine(line: asExpr:line);
 		members:push(item: field);
+		synthAdded: synthAdded + 1;
 	}
 
-	## True when [c] declares real fields (metadata pseudo-members excluded).
+	## True when [c] declares real instance fields (held and metadata
+	## pseudo-members excluded).
 	##
 	## @param c: Candidate [ClassInfo] definition.
 	## @return: true when field-ful.
@@ -241,7 +262,7 @@ Class is InstanceImportSynthesizer{
 		local Int is mi: 0;
 		while { !found && mi < c:members:length() } {
 			local Member is m: c:members:get(index: mi);
-			if { m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
+			if { m:kind == MemberKind:FIELD && !m:hasModifier(kw: Keyword:HELD) && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
 				found: true;
 			}
 			mi++;

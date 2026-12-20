@@ -79,6 +79,10 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		local ClassInfo is emptyCls: (name: 'Empty', baseClass: '', members: []);
 		Assert:isFalse(synth:isFieldFul(c: emptyCls));
 
+		local Member is heldM: (kind: MemberKind:FIELD, name: 'CONST', modifiers: ['held']);
+		local ClassInfo is heldOnlyCls: (name: 'HeldOnly', baseClass: '', members: [heldM]);
+		Assert:isFalse(synth:isFieldFul(c: heldOnlyCls));
+
 		local Member is fieldM: (kind: MemberKind:FIELD, name: 'count');
 		local ClassInfo is statefulCls: (name: 'Counter', baseClass: '', members: [fieldM]);
 		Assert:isTrue(synth:isFieldFul(c: statefulCls));
