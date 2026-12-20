@@ -511,6 +511,16 @@ Class of Node is TextView{
 		return Highlighter();
 	}
 
+	## Returns `true` when parallel wrap measurement should use the highlighter context.
+	Function of Boolean is usesHighlighterWrap(){
+		return false;
+	}
+
+	## Returns the [SyntaxTheme] used for highlighter-based wrap measurement.
+	Function of SyntaxTheme is wrapSyntaxTheme(){
+		return SyntaxTheme();
+	}
+
 	## Executes measure line advances in ctx with [hl], [lineStr], [fpx], [mono], ....
 	Function is measureLineAdvancesInCtx(Highlighter is hl, String is lineStr, Int is fpx, Boolean is mono, Int is outAdvI32Ptr, Int is scratchPtr){
 		DrawContext:shared:measurePrefixAdvances(text: lineStr, pixelHeight: fpx, mono: mono, outAdvI32Ptr: outAdvI32Ptr, scratchPtr: scratchPtr);
@@ -526,7 +536,7 @@ Class of Node is TextView{
 		return false;
 	}
 
-	local Function of Boolean is lineCannotWrap(String is line, Int is availTextW, Int is maxAsciiW, Int is tabW){
+	local held Function of Boolean is lineCannotWrap(String is line, Int is availTextW, Int is maxAsciiW, Int is tabW){
 		local Int is len: line:length();
 		if { len == 0 } then { return true; }
 		if { len * maxAsciiW <= availTextW } then {
@@ -565,7 +575,7 @@ Class of Node is TextView{
 			outStarts:add(item: 0);
 			return;
 		}
-		if { maxAsciiW > 0 && lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW) } then {
+		if { maxAsciiW > 0 && TextView:lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW) } then {
 			outSegs:add(item: line);
 			outStarts:add(item: 0);
 			return;
@@ -582,7 +592,7 @@ Class of Node is TextView{
 		}
 		local Int is pos: 0;
 		while { pos < len } {
-			local Int is segEnd: findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
+			local Int is segEnd: TextView:findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
 			outSegs:add(item: line:substring(start: pos, end: segEnd));
 			outStarts:add(item: pos);
 			pos: segEnd;
@@ -590,7 +600,7 @@ Class of Node is TextView{
 		Mem:free(ptr: advBuf);
 	}
 
-	local Function of Int is findWrapSegEnd(String is line, Int is advBuf, Int is pos, Int is len, Int is availTextW){
+	local held Function of Int is findWrapSegEnd(String is line, Int is advBuf, Int is pos, Int is len, Int is availTextW){
 		local Int is baseAdv: Mem:loadI32(ptr: advBuf, byteOffset: pos * 4);
 		local Int is totalAdv: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
 		if { totalAdv - baseAdv <= availTextW } then { return len; }
@@ -620,8 +630,10 @@ Class of Node is TextView{
 		return segEnd;
 	}
 
-	local Function is wrapLineRanges(
+	local held Function is wrapLineRanges(
 		Highlighter is wrapCtx,
+		Boolean is useHl,
+		SyntaxTheme is syntaxTheme,
 		String is line,
 		Int is availTextW,
 		Int is fpx,
@@ -633,14 +645,19 @@ Class of Node is TextView{
 		Int is maxAsciiW: 0,
 		Int is tabW: 0
 	){
-		if { line == '' || (maxAsciiW > 0 && lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW)) } then {
+		if { line == '' || (maxAsciiW > 0 && TextView:lineCannotWrap(line: line, availTextW: availTextW, maxAsciiW: maxAsciiW, tabW: tabW)) } then {
 			Mem:storeI32(ptr: slotCounts, byteOffset: rIdx * 4, val: 1);
 			Mem:storeI64(ptr: slotPtrs, byteOffset: rIdx * 8, val: 0);
 			return;
 		}
 		local Int is len: line:length();
 		local Int is advBuf: Mem:alloc(bytes: (len + 1) * 4);
-		measureLineAdvancesInCtx(hl: wrapCtx, lineStr: line, fpx: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
+		if { useHl } then {
+			wrapCtx:monoMode: mono;
+			wrapCtx:measureLineAdvances(ctx: DrawContext:shared, theme: syntaxTheme, lineStr: line, fpx: fpx, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
+		} else {
+			DrawContext:shared:measurePrefixAdvances(text: line, pixelHeight: fpx, mono: mono, outAdvI32Ptr: advBuf, scratchPtr: scratchPtr);
+		}
 		local Int is fullW: Mem:loadI32(ptr: advBuf, byteOffset: len * 4);
 		if { fullW <= availTextW } then {
 			Mem:free(ptr: advBuf);
@@ -653,7 +670,7 @@ Class of Node is TextView{
 		local Int is cnt: 0;
 		local Int is pos: 0;
 		while { pos < len } {
-			local Int is segEnd: findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
+			local Int is segEnd: TextView:findWrapSegEnd(line: line, advBuf: advBuf, pos: pos, len: len, availTextW: availTextW);
 			if { cnt >= cap } then {
 				local Int is newCap: cap * 2;
 				local Int is newBuf: Mem:alloc(bytes: newCap * 8);
@@ -700,6 +717,15 @@ Class of Node is TextView{
 		local Int is baseCount: rcount / nThreads;
 		local Int is remCount: rcount % nThreads;
 		local Boolean is monoVal: monoCached;
+		local Boolean is useHl: usesHighlighterWrap();
+		local SyntaxTheme is baseTheme: wrapSyntaxTheme();
+		local >>Highlighter<< is wrapCtxQ: ();
+		local >>SyntaxTheme<< is wrapThemeQ: ();
+		times nThreads { (Int is _ti)
+			wrapCtxQ:push(item: createWrapContext());
+			wrapThemeQ:push(item: baseTheme:clone());
+		}
+		local <<Array of String>> is snapLines: rawLines;
 		Parallel():runScoped(
 			threads: nThreads,
 			iterations: rcount,
@@ -707,11 +733,13 @@ Class of Node is TextView{
 				local Int is startR: tid * baseCount + if({ tid < remCount }, { tid }, { remCount });
 				local Int is endR: startR + cnt;
 				local Int is scratch: Mem:alloc(bytes: 8);
-				local Highlighter is wrapCtx: createWrapContext();
+				local Highlighter is wrapCtx: wrapCtxQ:pop(default: Highlighter());
+				local SyntaxTheme is wrapTheme: wrapThemeQ:pop(default: SyntaxTheme());
 				local Int is r: startR;
 				while { r < endR } {
-					wrapLineRanges(
-						wrapCtx: wrapCtx, line: rawLines:get(index: r), availTextW: availTextW, fpx: fpx, mono: monoVal,
+					TextView:wrapLineRanges(
+						wrapCtx: wrapCtx, useHl: useHl, syntaxTheme: wrapTheme, line: snapLines:get(index: r),
+						availTextW: availTextW, fpx: fpx, mono: monoVal,
 						scratchPtr: scratch, slotPtrs: slotPtrs, slotCounts: slotCounts, rIdx: r, maxAsciiW: maxAsciiW, tabW: tabW
 					);
 					r: r + 1;
@@ -791,7 +819,7 @@ Class of Node is TextView{
 				dispLines:add(item: line);
 				dispRawLine:add(item: r);
 				dispRawStart:add(item: 0);
-				if { !wrapCached && !lineCannotWrap(line: line, availTextW: maxDispW, maxAsciiW: maxAsciiW, tabW: tabW) } then {
+				if { !wrapCached && !TextView:lineCannotWrap(line: line, availTextW: maxDispW, maxAsciiW: maxAsciiW, tabW: tabW) } then {
 					local Int is lw: measureStr(s: line, fpx: fpx);
 					if { lw > maxDispW } then { maxDispW: lw; }
 				}

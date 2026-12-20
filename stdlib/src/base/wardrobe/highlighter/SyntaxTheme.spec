@@ -61,4 +61,19 @@ Class is SyntaxTheme{
 		);
 		return out;
 	}
+
+	## Returns an independent copy of this syntax theme for worker threads.
+	Function of SyntaxTheme is clone(){
+		local SyntaxTheme is out: ();
+		out:textPrimary: textPrimary;
+		out:textMuted: textMuted;
+		out:synKeyword: synKeyword;
+		out:synType: synType;
+		out:synString: synString;
+		out:synNumber: synNumber;
+		out:synComment: synComment;
+		out:synPunct: synPunct;
+		out:synHeading: synHeading;
+		return out;
+	}
 }
