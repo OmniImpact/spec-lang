@@ -25,7 +25,7 @@ Class is DrawMenuUtil{
 	## Converts a single [DrawMenuItem] and its submenu children into a [MenuEntry].
 	held Function of MenuEntry is toMenuEntry(DrawMenuItem is item){
 		if { item:kind == DrawMenuItemKind:SEPARATOR } then {
-			return MenuEntry(isSeparator: true);
+			return MenuEntry(kind: MenuEntryKind:SEPARATOR);
 		}
 		local MenuEntryKind is entryKind: if({ item:kind == DrawMenuItemKind:RADIO }, { MenuEntryKind:RADIO }, { MenuEntryKind:ACTION });
 		return MenuEntry(
