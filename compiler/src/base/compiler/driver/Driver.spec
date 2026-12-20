@@ -1555,6 +1555,15 @@ Class is Driver{
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
+		each irMod:linkLibs { (String is ll)
+			llOsFlags:add(item: "-l{{ll}}");
+		}
+		if { Process:osName() == 'macos' } then {
+			each irMod:linkFrameworks { (String is fw)
+				llOsFlags:add(item: '-framework');
+				llOsFlags:add(item: fw);
+			}
+		}
 		local Int is llCcT0: Process:clockMs();
 		if { builtCachedLibObjPaths:length() > 0 } then {
 			each builtCachedLibObjPaths { (String is op)

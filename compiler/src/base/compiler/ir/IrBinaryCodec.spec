@@ -12,9 +12,9 @@ Class is IrBinaryCodec{
 	];
 
 	String is magic: 'SPIR';
-	Int is version: 2;
+	Int is version: 3;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 7;
+	Int is metaVersion: 9;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -230,6 +230,19 @@ Class is IrBinaryCodec{
 				writeTypeList(w: w, tys: argTypes);
 				writeAtomList(w: w, items: args, atoms: atoms, atomIds: atomIds);
 			},
+			IrInst:IrCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				w:writeByte(v: 26);
+				writeAtom(w: w, s: dst, atoms: atoms, atomIds: atomIds);
+				w:writeBool(v: hasDst);
+				w:writeByte(v: typeToByte(ty: retType));
+				writeAtom(w: w, s: callee, atoms: atoms, atomIds: atomIds);
+				writeTypeList(w: w, tys: fixedTypes);
+				writeTypeList(w: w, tys: argTypes);
+				writeAtomList(w: w, items: args, atoms: atoms, atomIds: atomIds);
+			},
 			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
 				w:writeByte(v: 13);
 				writeAtom(w: w, s: dst, atoms: atoms, atomIds: atomIds);
@@ -389,6 +402,18 @@ Class is IrBinaryCodec{
 			local [IrType] is argTypes: readTypeList(r: r);
 			return IrInst:IrCall(dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: readAtomList(r: r, atoms: atoms));
 		}
+		if { tag == 26 } then {
+			local String is dst: readAtom(r: r, atoms: atoms);
+			local Boolean is hasDst: r:readBoolOr(default: false);
+			local IrType is retType: byteToType(b: r:readByteOr(default: 0));
+			local String is callee: readAtom(r: r, atoms: atoms);
+			local [IrType] is fixedTypes: readTypeList(r: r);
+			local [IrType] is argTypes: readTypeList(r: r);
+			return IrInst:IrCallVariadic(
+				dst: dst, hasDst: hasDst, retType: retType, callee: callee,
+				fixedTypes: fixedTypes, argTypes: argTypes, args: readAtomList(r: r, atoms: atoms)
+			);
+		}
 		if { tag == 13 } then {
 			local String is dst: readAtom(r: r, atoms: atoms);
 			local Boolean is hasDst: r:readBoolOr(default: false);
@@ -500,6 +525,8 @@ Class is IrBinaryCodec{
 		writeAtom(w: w, s: fn:name, atoms: atoms, atomIds: atomIds);
 		w:writeByte(v: typeToByte(ty: fn:retType));
 		w:writeBool(v: fn:isExternal);
+		w:writeBool(v: fn:isVariadic);
+		w:writeBool(v: fn:isCAbi);
 		w:writeBool(v: fn:alwaysInline);
 		writeAtom(w: w, s: fn:sourceFile, atoms: atoms, atomIds: atomIds);
 		w:writeUVarint(v: if({ fn:line >= 0 }, { fn:line }, { 0 }));
@@ -535,6 +562,8 @@ Class is IrBinaryCodec{
 		local IrType is retTy: byteToType(b: r:readByteOr(default: 0));
 		local IrFunction is fn: (name: nm, retType: retTy);
 		fn:isExternal: r:readBoolOr(default: false);
+		fn:isVariadic: r:readBoolOr(default: false);
+		fn:isCAbi: r:readBoolOr(default: false);
 		fn:alwaysInline: r:readBoolOr(default: false);
 		fn:sourceFile: readAtom(r: r, atoms: atoms);
 		fn:line: r:readUVarintOr(default: 0);
@@ -671,6 +700,8 @@ Class is IrBinaryCodec{
 			w:writeString(s: mod:globalNames:get(index: gi));
 			w:writeByte(v: typeToByte(ty: mod:globalTypes:get(index: gi)));
 			w:writeString(s: mod:globalInits:get(index: gi));
+			w:writeBool(v: mod:globalThreadLocal:get(index: gi, default: false));
+			w:writeUVarint(v: mod:globalArrayLen:get(index: gi, default: 0));
 		}
 		w:writeUVarint(v: endVisit - startVisit);
 		range startVisit endVisit { (Int is vi)
@@ -682,6 +713,8 @@ Class is IrBinaryCodec{
 			w:writeString(s: fn:name);
 			w:writeByte(v: typeToByte(ty: fn:retType));
 			w:writeBool(v: fn:alwaysInline);
+			w:writeBool(v: fn:isVariadic);
+			w:writeBool(v: fn:isCAbi);
 			w:writeUVarint(v: fn:params:length());
 			each fn:params { (IrParam is p)
 				w:writeString(s: p:name);
@@ -690,6 +723,8 @@ Class is IrBinaryCodec{
 		}
 		writeStringList(w: w, items: unwindCallees);
 		writeStringList(w: w, items: nonEscParams);
+		writeStringList(w: w, items: mod:linkLibs);
+		writeStringList(w: w, items: mod:linkFrameworks);
 		return w:toString();
 	}
 
@@ -822,7 +857,13 @@ Class is IrBinaryCodec{
 			local String is gn: r:readStringOr(default: '');
 			local IrType is gt: byteToType(b: r:readByteOr(default: 9));
 			local String is gi: r:readStringOr(default: '0');
-			targetMod:addGlobal(name: gn, ty: gt, initVal: gi);
+			local Boolean is gTls: r:readBoolOr(default: false);
+			local Int is gArr: r:readUVarintOr(default: 0);
+			if { gTls } then {
+				targetMod:addThreadLocalGlobal(name: gn, ty: gt, arrayLen: gArr, initVal: gi);
+			} else {
+				targetMod:addGlobal(name: gn, ty: gt, initVal: gi);
+			}
 		}
 		local Int is nVisits: r:readUVarintOr(default: 0);
 		times nVisits { (Int is _vi)
@@ -835,9 +876,13 @@ Class is IrBinaryCodec{
 			local String is fnm: r:readStringOr(default: '');
 			local IrType is rty: byteToType(b: r:readByteOr(default: 0));
 			local Boolean is aInl: r:readBoolOr(default: false);
+			local Boolean is isVar: r:readBoolOr(default: false);
+			local Boolean is isCabi: r:readBoolOr(default: false);
 			local IrFunction is fn: (name: fnm, retType: rty);
 			fn:isExternal: true;
 			fn:alwaysInline: aInl;
+			fn:isVariadic: isVar;
+			fn:isCAbi: isCabi;
 			local Int is nParams: r:readUVarintOr(default: 0);
 			times nParams { (Int is _pi)
 				local String is pnm: r:readStringOr(default: '');
@@ -853,6 +898,10 @@ Class is IrBinaryCodec{
 		each ucs { (String is uc) unwindOut:set(key: uc, value: true); }
 		local [String] is nes: readStringList(r: r);
 		each nes { (String is ne) nonEscOut:set(key: ne, value: true); }
+		local [String] is llibs: readStringList(r: r);
+		each llibs { (String is ll) targetMod:addLinkLib(lib: ll); }
+		local [String] is lfws: readStringList(r: r);
+		each lfws { (String is lf) targetMod:addLinkFramework(fw: lf); }
 		if { r:hasError() } then { return -1; }
 		return savedAnon;
 	}

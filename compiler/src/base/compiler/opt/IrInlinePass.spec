@@ -260,6 +260,19 @@ Class of SpecOptimizer is IrInlinePass{
 					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
 				);
 			},
+			IrInst:IrCallVariadic: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IrCallVariadic(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					hasDst: hasDst,
+					retType: retType,
+					callee: callee,
+					fixedTypes: fixedTypes,
+					argTypes: argTypes,
+					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
+				);
+			},
 			IrInst:IndirectCall: local Function of IrInst(
 				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args
 			){

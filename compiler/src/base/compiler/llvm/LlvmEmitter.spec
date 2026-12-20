@@ -154,7 +154,11 @@ Class is LlvmEmitter{
 			local String is gn: mod:globalNames:get(index: gi);
 			local IrType is gt: mod:globalTypes:get(index: gi);
 			local String is giv: mod:globalInits:get(index: gi);
-			out:add(item: "@{{gn}} = {{gLink}} global {{instEm:llvmType(ty: gt)}} {{giv}}\n");
+			local Boolean is gTls: mod:globalThreadLocal:get(index: gi, default: false);
+			local Int is gArr: mod:globalArrayLen:get(index: gi, default: 0);
+			local String is tlsKw: if({ gTls }, { 'thread_local ' }, { '' });
+			local String is tyStr: if({ gArr > 0 }, { "[{{gArr}} x {{instEm:llvmType(ty: gt)}}]" }, { instEm:llvmType(ty: gt) });
+			out:add(item: "@{{gn}} = {{gLink}} {{tlsKw}}global {{tyStr}} {{giv}}\n");
 		}
 		if { mod:globalNames:length() > 0 } then { out:add(item: "\n"); }
 
@@ -242,7 +246,11 @@ Class is LlvmEmitter{
 		range 0 mod:globalNames:length() { (Int is egi)
 			local String is egn: mod:globalNames:get(index: egi);
 			local IrType is egt: mod:globalTypes:get(index: egi);
-			out:add(item: "@{{egn}} = external hidden global {{instEm:llvmType(ty: egt)}}\n");
+			local Boolean is eTls: mod:globalThreadLocal:get(index: egi, default: false);
+			local Int is eArr: mod:globalArrayLen:get(index: egi, default: 0);
+			local String is eTlsKw: if({ eTls }, { 'thread_local ' }, { '' });
+			local String is eTyStr: if({ eArr > 0 }, { "[{{eArr}} x {{instEm:llvmType(ty: egt)}}]" }, { instEm:llvmType(ty: egt) });
+			out:add(item: "@{{egn}} = external hidden {{eTlsKw}}global {{eTyStr}}\n");
 		}
 		times mod:structs:length() { (Int is esi)
 			local IrStruct is est: mod:structs:get(index: esi);
@@ -315,7 +323,11 @@ Class is LlvmEmitter{
 			local IrParam is p: fn:params:get(index: pi);
 			paramParts:add(item: "{{instEm:llvmType(ty: p:ty)}} {{p:name}}");
 		}
-		return "declare {{retStr}} @{{fn:name}}({{paramParts:join(separator: ', ')}})\n";
+		local String is sig: paramParts:join(separator: ', ');
+		if { fn:isVariadic } then {
+			sig: if({ sig == '' }, { '...' }, { "{{sig}}, ..." });
+		}
+		return "declare {{retStr}} @{{fn:name}}({{sig}})\n";
 	}
 
 	local Function is collectShardCalledFns(
@@ -332,6 +344,12 @@ Class is LlvmEmitter{
 				times blk:insts:length() { (Int is ii)
 					match blk:insts:get(index: ii) when [
 						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
+							calledInShard:set(key: callee, value: true);
+						},
+						IrInst:IrCallVariadic: local Function(
+							String is _d, Boolean is _hd, IrType is _rt, String is callee,
+							[IrType] is _ft, [IrType] is _at, [String] is _av
+						){
 							calledInShard:set(key: callee, value: true);
 						}
 					] default {}

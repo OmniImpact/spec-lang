@@ -444,4 +444,53 @@ Class is ClassInfo{
 		}
 		return found;
 	}
+
+	## True when this class belongs to a `*:sysabi*` C-ABI interop package.
+	Function of Boolean is isSysAbi(){
+		local String is ns: namespaceJoined();
+		return ns == 'sysabi' || ns:endsWith(suffix: ':sysabi') || ns:contains(needle: ':sysabi:');
+	}
+
+	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,
+	## or `''` when cross-platform (e.g. `base:sysabi`, `base:sysabi:c`, `base:sysabi:interfaces`).
+	Function of String is sysAbiTargetOs(){
+		if { !isSysAbi() } then { return ''; }
+		local Array of String is segs: namespaceSegments();
+		local Int is i: 0;
+		while { i + 1 < segs:length() } {
+			if { segs:get(index: i) == 'sysabi' } then {
+				local String is nextSeg: segs:get(index: i + 1);
+				if { nextSeg == 'linux' || nextSeg == 'windows' || nextSeg == 'macos' } then {
+					return nextSeg;
+				}
+				return '';
+			}
+			i++;
+		}
+		return '';
+	}
+
+	## Extracts string literal entries from a class metadata field named [fieldName] (e.g. `linkLibs`, `linkFrameworks`).
+	Function of [String] is metadataStringList(String is fieldName){
+		local [String] is out: [];
+		times members:length() { (Int is mi)
+			local Member is m: members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:name == fieldName && m:hasInit } then {
+				match m:initExpr when [
+					Expression:ArrayLit: local Function([Expression] is items){
+						times items:length() { (Int is ii)
+							match items:get(index: ii) when [
+								Expression:StringLit: local Function(String is s){
+									if { s != '' } then { out:push(item: s); }
+								},
+								else: {}
+							]
+						}
+					},
+					else: {}
+				]
+			}
+		}
+		return out;
+	}
 }

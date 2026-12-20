@@ -1989,4 +1989,14 @@ done:
 			'spec_simd_blend_span_alpha_cov', 'spec_simd_blit_span_src_over'
 		]);
 	}
+
+	held Function of Array of String is declaredCSymbols(){
+		return Array([
+			'strcmp', 'strlen', 'malloc', 'calloc', 'realloc', 'free',
+			'memcpy', 'memmove', 'memset', 'memcmp',
+			'sqrt', 'round', 'ceil', 'floor', 'fabs', 'fmin', 'fmax', 'fma',
+			'sin', 'cos', 'tan', 'atan2', 'log', 'log2', 'pow', 'exp',
+			'log10', 'cbrt', 'asin', 'acos', 'atan'
+		]);
+	}
 }
