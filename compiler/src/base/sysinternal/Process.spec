@@ -16,9 +16,6 @@ Class is Process{
 	## into [out_addr]. Bound to `spec_pal_process_measure_cstr`.
 	Function is pal_process_measure_cstr(Int is cmd_cstr, Int is argv_addr, Int is nargs, Int is out_addr);
 
-	## Suspends the current thread for [milliseconds]. Bound to `spec_process_sleep`.
-	Function is process_sleep(Int is milliseconds);
-
 	## Terminates the current process with the given exit status.
 	## Bound to `spec_process_exit`.
 	Function is process_exit(Int is status);
@@ -33,10 +30,6 @@ Class is Process{
 	## Returns the C-string address of the operating system name ('linux', 'macos', 'windows', or 'unknown').
 	## Bound to `spec_pal_os_name`.
 	Function of Int is pal_os_name();
-
-	## Returns monotonic wall-clock milliseconds since an arbitrary epoch.
-	## Bound to `spec_clock_ms`.
-	Function of Int is clock_ms();
 
 	## Returns cumulative process CPU time (user + kernel) in microseconds.
 	## Bound to `spec_cpu_time_us`.

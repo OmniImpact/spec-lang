@@ -48,6 +48,9 @@ Class is Member{
 	## METHOD: cached read-only purity for `.speci` (`0` = unknown, `1` = pure, `2` = mutating).
 	Int is cachedPurity: 0;
 
+	## METHOD: true when synthesized by `GenericSpecializer` for a method-level generic instantiation.
+	Boolean is isSpecializedGeneric: false;
+
 	## FIELD: initializer expression and its presence flag.
 	Expression is initExpr: Expression:Unknown;
 	Boolean is hasInit: false;

@@ -102,6 +102,7 @@ Class is SpecUnit{
 
 		local Int is totalSuites: discovery:items:length();
 		local Int is poolThreads: if({ threads > totalSuites }, { totalSuites }, { threads });
+		local Int is compilerThreads: if({ poolThreads > 0 && cores > poolThreads }, { cores / poolThreads }, { 1 });
 		local SpecTestScheduler is sched: ();
 		sched:configure(
 			items: discovery:items,
@@ -160,7 +161,8 @@ Class is SpecUnit{
 							root: root,
 							srcDirsJoined: srcDirsJoined,
 							useLlvm: useLlvm,
-							timeoutSec: timeoutSec
+							timeoutSec: timeoutSec,
+							compilerThreads: compilerThreads
 						);
 					}
 					roRunner:runWorkerLoop(
@@ -171,7 +173,8 @@ Class is SpecUnit{
 						root: root,
 						srcDirFlags: srcDirFlags,
 						timeoutSec: timeoutSec,
-						compileTimeoutSec: compileTimeoutSec
+						compileTimeoutSec: compileTimeoutSec,
+						compilerThreads: compilerThreads
 					);
 				});
 				workers:add(item: wt);
@@ -274,7 +277,8 @@ Class is SpecUnit{
 		String is root,
 		String is srcDirsJoined,
 		Boolean is useLlvm,
-		Int is timeoutSec
+		Int is timeoutSec,
+		Int is compilerThreads: 1
 	){
 		local Array of Int is bucket: Array();
 		each bucketCsv:split(delimiter: ',') { (String is sIdx)
@@ -301,7 +305,7 @@ Class is SpecUnit{
 		local String is batchBody: batchLines:join(separator: "\n");
 		File:fileWrite(path: batchFile, content: "{{batchBody}}\n");
 
-		local Array of String is args: Array(['--quiet', '--threads', '1']);
+		local Array of String is args: Array(['--quiet', '--threads', "{{compilerThreads}}"]);
 		if { useLlvm } then { args:add(item: '--llvm'); }
 		each srcDirsList { (String is sd)
 			if { :isCacheableLibDir(dir: sd) } then {
@@ -377,7 +381,8 @@ Class is SpecUnit{
 		String is root,
 		String is srcDirFlags,
 		Int is timeoutSec,
-		Int is compileTimeoutSec
+		Int is compileTimeoutSec,
+		Int is compilerThreads: 1
 	){
 		local Boolean is keepGoing: true;
 		while { keepGoing } {
@@ -401,7 +406,8 @@ Class is SpecUnit{
 						specBin: specBin,
 						root: root,
 						srcDirFlags: srcDirFlags,
-						timeoutSec: compileTimeoutSec
+						timeoutSec: compileTimeoutSec,
+						compilerThreads: compilerThreads
 					);
 					sched:markWorkerIdle(threadIndex: threadIndex);
 				} else {
@@ -500,17 +506,24 @@ Class is SpecUnit{
 		String is specBin,
 		String is root,
 		String is srcDirFlags,
-		Int is timeoutSec
+		Int is timeoutSec,
+		Int is compilerThreads: 1
 	){
 		if { item:kind == 'negative' || item:kind == 'negative-case' } then {
-			:runNegative(sched: sched, scope: scope, item: item, idx: idx, specBin: specBin, root: root, srcDirFlags: srcDirFlags, timeoutSec: timeoutSec);
+			:runNegative(
+				sched: sched, scope: scope, item: item, idx: idx, specBin: specBin,
+				root: root, srcDirFlags: srcDirFlags, timeoutSec: timeoutSec, compilerThreads: compilerThreads
+			);
 			return;
 		}
 		local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
 		local String is exeSuffix: if({ Process:osName() == 'windows' }, { '.exe' }, { '.bin' });
 		local String is bin: :workPath(suffix: exeSuffix, idx: idx, stem: :fileStem(path: item:path));
 		local String is compileOut: bin . '.compile';
-		local String is compileCmd: :withTimeout(cmd: '"' . specBin . '" --quiet --threads 1' . srcDirFlags . ' -i "' . src . '" -o "' . bin . '"', timeoutSec: timeoutSec);
+		local String is compileCmd: :withTimeout(
+			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"",
+			timeoutSec: timeoutSec
+		);
 		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
 		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
@@ -640,7 +653,8 @@ Class is SpecUnit{
 		String is specBin,
 		String is root,
 		String is srcDirFlags,
-		Int is timeoutSec
+		Int is timeoutSec,
+		Int is compilerThreads: 1
 	){
 		local String is src: '';
 		local Boolean is tempSrc: false;
@@ -652,7 +666,10 @@ Class is SpecUnit{
 			src: :resolveItemPath(root: root, relOrAbs: item:path);
 		}
 		local String is compileOut: :workPath(suffix: '.compile', idx: idx, stem: :fileStem(path: item:path));
-		local String is compileCmd: :withTimeout(cmd: '"' . specBin . '" --quiet --threads 1' . srcDirFlags . ' -i "' . src . '" -o "/dev/null"', timeoutSec: timeoutSec);
+		local String is compileCmd: :withTimeout(
+			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"/dev/null\"",
+			timeoutSec: timeoutSec
+		);
 		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
 		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);

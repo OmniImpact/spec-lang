@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 3;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 9;
+	Int is metaVersion: 10;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -661,7 +661,8 @@ Class is IrBinaryCodec{
 		Int is shardCount: 1,
 		[String] is unwindCallees: [],
 		[String] is nonEscParams: [],
-		[IrStruct] is extraStructs: []
+		[IrStruct] is extraStructs: [],
+		[String] is vslotRefs: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
@@ -725,6 +726,7 @@ Class is IrBinaryCodec{
 		writeStringList(w: w, items: nonEscParams);
 		writeStringList(w: w, items: mod:linkLibs);
 		writeStringList(w: w, items: mod:linkFrameworks);
+		writeStringList(w: w, items: vslotRefs);
 		return w:toString();
 	}
 
@@ -803,13 +805,10 @@ Class is IrBinaryCodec{
 		}
 		local Int is savedAnon: r:readUVarintOr(default: 0);
 		lastDecodedShardCount: r:readUVarintOr(default: 1);
-		local Int is expStr: r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
-		if { targetMod:stringLiterals:length() != expStr } then {
-			return -1;
-		}
+		r:readUVarintOr(default: 0);
 		local [String] is uvs: readStringList(r: r);
 		each uvs { (String is uv) unitVariantsOut:push(item: uv); }
 		local [String] is cFns: readStringList(r: r);
@@ -902,6 +901,8 @@ Class is IrBinaryCodec{
 		each llibs { (String is ll) targetMod:addLinkLib(lib: ll); }
 		local [String] is lfws: readStringList(r: r);
 		each lfws { (String is lf) targetMod:addLinkFramework(fw: lf); }
+		local [String] is vsRefs: readStringList(r: r);
+		each vsRefs { (String is vs) targetMod:extraVslotSyms:push(item: vs); }
 		if { r:hasError() } then { return -1; }
 		return savedAnon;
 	}

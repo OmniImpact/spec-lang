@@ -17,7 +17,7 @@ Class is Driver{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
-		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -166,7 +166,8 @@ Class is Driver{
 		Boolean is useSharedLoader: false,
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
-		String is sharedCompFp: ''
+		String is sharedCompFp: '',
+		Map of Boolean is forceSourcePaths: Map()
 	){
 		builtClassCount: 0;
 		builtMethodCount: 0;
@@ -255,6 +256,11 @@ Class is Driver{
 		# 2. Semantic static type checking.
 		report:stageStart(n: 2, total: 6, phase: 'check', label: 'type checking');
 		local Int is checkT0: Process:clockMs();
+		if { forceSourcePaths:keys():length() > 0 } then {
+			local [String] is forceList: [];
+			each forceSourcePaths:keys() { (String is fsp) forceList:push(item: fsp); }
+			loader:reparseOmittedFiles(program: program, paths: forceList, scope: scope, threads: threadCount);
+		}
 		local Int is skippedTcClasses: 0;
 		if { useSharedLoader } then {
 			skippedTcClasses: applyVerifiedLibPaths(
@@ -265,7 +271,7 @@ Class is Driver{
 			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
-				verifiedLibPaths: sharedVerifiedLibPaths
+				verifiedLibPaths: sharedVerifiedLibPaths, forceSourcePaths: forceSourcePaths
 			);
 		}
 		local TypeChecker is tc: ();
@@ -344,7 +350,25 @@ Class is Driver{
 			}
 		}
 		if { irb:omittedTierMissPaths:length() > 0 } then {
+			local Map of Boolean is nextForce: Map();
+			each forceSourcePaths:keys() { (String is fk) nextForce:set(key: fk, value: true); }
+			local Boolean is addedAny: false;
+			each irb:omittedTierMissPaths { (String is mp)
+				if { !nextForce:has(key: mp) } then {
+					nextForce:set(key: mp, value: true);
+					addedAny: true;
+				}
+			}
 			if { !useSharedLoader } then { loader:cleanup(); }
+			if { addedAny } then {
+				return loadCheckAndBuildIr(
+					inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
+					useLibCache: true, libCacheFlags: libCacheFlags,
+					scope: scope, threadCount: threadCount, report: report,
+					targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
+					forceSourcePaths: nextForce
+				);
+			}
 			return loadCheckAndBuildIr(
 				inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
 				useLibCache: false, libCacheFlags: libCacheFlags,
@@ -525,6 +549,21 @@ Class is Driver{
 		}
 	}
 
+	local Function of String is writeLinkResponseFile(Array of String is objPaths, String is tag){
+		local Array of String is lines: Array();
+		each objPaths { (String is rawP)
+			if { rawP != '' } then {
+				local String is esc: rawP:sReplaceAll(search: "\\", replacement: "\\\\"):sReplaceAll(search: '"', replacement: '\\"');
+				lines:add(item: "\"{{esc}}\"");
+			}
+		}
+		local String is rspPath: "{{Uri:systemTempDir()}}/_spec_link_{{tag}}.rsp";
+		if { fileWrite(path: rspPath, content: lines:join(separator: "\n")) } then {
+			return rspPath;
+		}
+		return '';
+	}
+
 	local Function of Int is compileShardsWithClang(
 		Array of String is shardLlPaths,
 		String is runtimeO,
@@ -589,10 +628,20 @@ Class is Driver{
 		report:substep(label: "compiled {{shardLlPaths:length()}} LLVM shard(s) with clang {{optFlag}}", detail: "{{objMs}}ms");
 		if { llStat == 0 } then {
 			local Int is linkT0: Process:clockMs();
+			local Array of String is linkObjs: Array();
+			shardObjPaths:each(action: local Function(String is op){ linkObjs:add(item: op); });
+			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkObjs:add(item: obj); } });
+			linkObjs:add(item: runtimeO);
 			local Array of String is linkArgs: Array();
-			shardObjPaths:each(action: local Function(String is op){ linkArgs:add(item: op); });
-			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkArgs:add(item: obj); } });
-			linkArgs:add(item: runtimeO);
+			local String is linkRspPath: '';
+			if { linkObjs:length() >= 16 } then {
+				linkRspPath: writeLinkResponseFile(objPaths: linkObjs, tag: "{{Process:getPid()}}_{{Process:clockMs()}}");
+			}
+			if { linkRspPath != '' } then {
+				linkArgs:add(item: "@{{linkRspPath}}");
+			} else {
+				linkObjs:each(action: local Function(String is lo){ linkArgs:add(item: lo); });
+			}
 			linkArgs:add(item: '-o');
 			linkArgs:add(item: outputPath);
 			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
@@ -603,6 +652,7 @@ Class is Driver{
 			);
 			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Driver:execClang(cArgs: linkArgs, report: report);
+			if { linkRspPath != '' } then { fileRemove(path: linkRspPath); }
 			local Int is linkMs: Process:clockMs() - linkT0;
 			report:substep(label: "linked native binary -> {{outputPath}}", detail: "{{linkMs}}ms");
 		}
@@ -720,12 +770,18 @@ Class is Driver{
 			}
 			if { clean != '' } then { libPrefixes:push(item: "{{clean}}/"); }
 		}
+		local Map of Boolean is blockedFiles: Map();
+		each program:classes { (ClassInfo is cls0)
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || hasGenericMethodCls(cls: cls0)) } then {
+				blockedFiles:set(key: cls0:sourceFile, value: true);
+			}
+		}
 		local Map of String is eligibleKeys: Map();
 		local Map of [ClassInfo] is byFile: Map();
 		each program:classes { (ClassInfo is cls)
 			local String is sf: cls:sourceFile;
 			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
-				&& !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0 && pendingKeys:has(key: sf);
+				&& !cls:isSpecializedGeneric && !blockedFiles:has(key: sf) && pendingKeys:has(key: sf);
 			if { eligibleCls } then {
 				local String is normSf: normMatchPath(rawPath: sf);
 				local Boolean is isLib: normSf:startsWith(prefix: 'stdlib/src/base/') || normSf:contains(needle: '/stdlib/src/base/');
@@ -759,6 +815,59 @@ Class is Driver{
 		}
 	}
 
+	local Function of String is sanitizeClsKey(ClassInfo is cls){
+		local String is ns: cls:namespaceJoined();
+		local String is topName: cls:name;
+		if { cls:outerName != '' } then {
+			local Int is colIdx: cls:outerName:indexOf(search: ':', default: -1);
+			topName: if({ colIdx > 0 }, { cls:outerName:substring(start: 0, end: colIdx) }, { cls:outerName });
+		}
+		local String is raw: if({ ns != '' }, { "{{ns}}:{{topName}}" }, { topName });
+		local Array of String is parts: Array();
+		times raw:length() { (Int is i)
+			local Int is b: raw:byteAt(index: i);
+			local Boolean is isAlnum: (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
+			if { isAlnum } then {
+				parts:add(item: raw:substring(start: i, end: i + 1));
+			} else {
+				parts:add(item: '_');
+			}
+		}
+		return parts:join(separator: '');
+	}
+
+	local Function of Boolean is typeHasSingleUpperVar(Type is root){
+		local Array of Type is stack: Array([root]);
+		while { stack:length() > 0 } {
+			local Type is t: stack:pop();
+			if { t:name:length() == 1 } then {
+				local Int is b: t:name:byteAt(index: 0);
+				if { b >= 65 && b <= 90 } then { return true; }
+			}
+			times t:params:length() { (Int is pi) stack:add(item: t:params:get(index: pi)); }
+			if { t:hasFnParams } then {
+				times t:fnParams:length() { (Int is fi) stack:add(item: t:fnParams:get(index: fi)); }
+			}
+		}
+		return false;
+	}
+
+	local Function of Boolean is hasGenericMethodCls(ClassInfo is cls){
+		local Boolean is found: false;
+		each cls:members { (Member is m)
+			if { !found && m:kind == MemberKind:METHOD } then {
+				if { m:explicitTypeParams:length() > 0 || typeHasSingleUpperVar(root: m:memberType) } then {
+					found: true;
+				} else {
+					each m:params { (Parameter is p)
+						if { !found && typeHasSingleUpperVar(root: p:paramType) } then { found: true; }
+					}
+				}
+			}
+		}
+		return found;
+	}
+
 	local Function of Int is prepareLibTypecheckCache(
 		ProgramNode is program,
 		Loader is loader,
@@ -767,68 +876,86 @@ Class is Driver{
 		String is libCacheFlags,
 		ThreadScope is scope,
 		Int is threads,
-		Map of Boolean is verifiedLibPaths: Map()
+		Map of Boolean is verifiedLibPaths: Map(),
+		Map of Boolean is forceSourcePaths: Map()
 	){
-		local [String] is tierNames: ['stdlib'];
 		local [String] is tierPrefixes: [''];
-		local Int is lidx: 1;
 		each libDirs { (String is rawDir)
 			local String is clean: normMatchPath(rawPath: rawDir);
 			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
 				clean: clean:substring(start: 0, end: clean:length() - 1);
 			}
 			if { clean != '' } then {
-				tierNames:push(item: "lib{{lidx}}");
 				tierPrefixes:push(item: "{{clean}}/");
-				lidx++;
 			}
 		}
 		local String is irDir: PackageCacheKey:irCacheDir();
-		local String is prevKey: '';
 		local Int is skipped: 0;
 		local [String] is reparsePaths: [];
 		local Map of Boolean is seenReparse: Map();
-		range 0 tierNames:length() { (Int is ti)
-			local String is tName: tierNames:get(index: ti);
-			local [ClassInfo] is tClasses: [];
-			local [String] is tPaths: [];
-			local [String] is tOmittedPaths: [];
-			local Map of Boolean is seenP: Map();
-			each program:classes { (ClassInfo is cls)
-				if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
-					local String is sf: normMatchPath(rawPath: cls:sourceFile);
-					if { !verifiedLibPaths:has(key: sf) } then {
-						local Int is cTier: -1;
-						if { tierPrefixes:length() > 1 } then {
-							range 1 tierPrefixes:length() { (Int is lti)
-								if { cTier < 0 && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { cTier: lti; }
-							}
+		local Map of [ClassInfo] is classesByPkg: Map();
+		local Map of [String] is pathsByPkg: Map();
+		local Map of [String] is omittedByPkg: Map();
+		local Map of Map of Boolean is seenByPkg: Map();
+		local Array of String is pkgNames: Array();
+		each program:classes { (ClassInfo is cls)
+			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
+				if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
+					seenReparse:set(key: cls:sourceFile, value: true);
+					reparsePaths:push(item: cls:sourceFile);
+				}
+				local String is sf: normMatchPath(rawPath: cls:sourceFile);
+				if { !verifiedLibPaths:has(key: sf) } then {
+					local Boolean is isLib: sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
+					if { !isLib && tierPrefixes:length() > 1 } then {
+						range 1 tierPrefixes:length() { (Int is lti)
+							if { !isLib && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { isLib: true; }
 						}
-						if { cTier < 0 && (sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/')) } then {
-							cTier: 0;
+					}
+					if { isLib } then {
+						local String is cName: "cls_{{sanitizeClsKey(cls: cls)}}";
+						if { !classesByPkg:has(key: cName) } then {
+							classesByPkg:set(key: cName, value: []);
+							pathsByPkg:set(key: cName, value: []);
+							omittedByPkg:set(key: cName, value: []);
+							seenByPkg:set(key: cName, value: Map());
+							pkgNames:add(item: cName);
 						}
-						if { cTier == ti } then {
-							if { cls:typeParams:length() == 0 } then {
-								tClasses:push(item: cls);
-							}
-							if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
-								tOmittedPaths:push(item: cls:sourceFile);
-							}
-							if { !seenP:has(key: cls:sourceFile) } then {
-								seenP:set(key: cls:sourceFile, value: true);
-								tPaths:push(item: cls:sourceFile);
-							}
+						if { cls:typeParams:length() == 0 && !hasGenericMethodCls(cls: cls) && !forceSourcePaths:has(key: cls:sourceFile) } then {
+							classesByPkg:get(key: cName, default: []):push(item: cls);
+						}
+						if { (cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile)) && !hasGenericMethodCls(cls: cls) } then {
+							omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+						}
+						if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
+							seenReparse:set(key: cls:sourceFile, value: true);
+							reparsePaths:push(item: cls:sourceFile);
+						}
+						local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
+						if { !seenP:has(key: cls:sourceFile) } then {
+							seenP:set(key: cls:sourceFile, value: true);
+							pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+						}
+					} else {
+						if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
+							seenReparse:set(key: cls:sourceFile, value: true);
+							reparsePaths:push(item: cls:sourceFile);
 						}
 					}
 				}
 			}
+		}
+		Sort:sortStrings(values: pkgNames);
+		each pkgNames { (String is cName)
+			local [ClassInfo] is tClasses: classesByPkg:get(key: cName, default: []);
+			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
+			local [String] is tOmittedPaths: omittedByPkg:get(key: cName, default: []);
 			if { tPaths:length() > 0 } then {
 				local String is tcKey: PackageCacheKey:computePackageKey(
 					compilerId: compFp, flagsKey: libCacheFlags,
-					pkgName: "tc_{{tName}}", sourcePaths: tPaths, layoutHash: prevKey
+					pkgName: "tc_{{cName}}", sourcePaths: tPaths, layoutHash: 'per-cls-v1'
 				);
-				prevKey: tcKey;
-				local String is okPath: "{{irDir}}/tc_ok_{{tName}}_{{tcKey}}.ok";
+				local String is okPath: "{{irDir}}/tc_ok_{{cName}}_{{tcKey}}.ok";
 				local String is savedMeta: if({ fileExists(path: okPath) }, { fileRead(path: okPath, default: '') }, { '' });
 				if { verifySavedMetaAndObjs(metaPath: savedMeta) } then {
 					each tClasses { (ClassInfo is tcCls)
@@ -836,7 +963,7 @@ Class is Driver{
 						skipped: skipped + 1;
 					}
 				} else {
-					builtPendingTcOkPaths:set(key: tName, value: okPath);
+					builtPendingTcOkPaths:set(key: cName, value: okPath);
 					each tOmittedPaths { (String is op)
 						if { !seenReparse:has(key: op) } then {
 							seenReparse:set(key: op, value: true);
@@ -893,9 +1020,19 @@ Class is Driver{
 		local Int is llStat: Process:execute(command: 'clang', args: cArgs);
 		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 		if { llStat == 0 } then {
-			local Array of String is linkArgs: Array([tempObjPath]);
-			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkArgs:add(item: obj); } });
-			linkArgs:add(item: runtimeO);
+			local Array of String is linkObjs: Array([tempObjPath]);
+			extraLinkObjs:each(action: local Function(String is obj){ if { obj != '' } then { linkObjs:add(item: obj); } });
+			linkObjs:add(item: runtimeO);
+			local Array of String is linkArgs: Array();
+			local String is linkRspPath: '';
+			if { linkObjs:length() >= 16 } then {
+				linkRspPath: writeLinkResponseFile(objPaths: linkObjs, tag: "{{Process:getPid()}}_{{Process:clockMs()}}");
+			}
+			if { linkRspPath != '' } then {
+				linkArgs:add(item: "@{{linkRspPath}}");
+			} else {
+				linkObjs:each(action: local Function(String is lo){ linkArgs:add(item: lo); });
+			}
 			linkArgs:add(item: '-o');
 			linkArgs:add(item: outputPath);
 			if { Process:osName() != 'windows' } then { linkArgs:add(item: '-pthread'); }
@@ -906,6 +1043,7 @@ Class is Driver{
 			);
 			if { useThinLto } then { appendThinLtoLinkFlags(args: linkArgs); }
 			llStat: Process:execute(command: 'clang', args: linkArgs);
+			if { linkRspPath != '' } then { fileRemove(path: linkRspPath); }
 		}
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
@@ -1083,12 +1221,18 @@ Class is Driver{
 		}
 		if { hasUnattributed } then { return; }
 
+		local Map of Boolean is blockedFiles: Map();
+		each program:classes { (ClassInfo is cls0)
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || hasGenericMethodCls(cls: cls0)) } then {
+				blockedFiles:set(key: cls0:sourceFile, value: true);
+			}
+		}
 		local Map of String is encodeFileKeys: Map();
 		local Map of [ClassInfo] is byFile: Map();
 		local Map of Boolean is fileHasOmitted: Map();
 		each program:classes { (ClassInfo is cls)
 			local String is sf: cls:sourceFile;
-			if { sf != '' && !cls:isAnonymous && !cls:isSpecializedGeneric && loader:isLibraryPath(filePath: sf) } then {
+			if { sf != '' && !cls:isAnonymous && !cls:isSpecializedGeneric && !blockedFiles:has(key: sf) && loader:isLibraryPath(filePath: sf) } then {
 				local String is normKey: loader:normPathKey(rawPath: sf);
 				if { !errorFiles:has(key: normKey) } then {
 					verifiedLibPaths:set(key: normKey, value: true);
@@ -1557,7 +1701,8 @@ Class is Driver{
 		Boolean is useSharedLoader: false,
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
-		String is sharedCompFp: ''
+		String is sharedCompFp: '',
+		Map of Boolean is forceSourcePaths: Map()
 	){
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }
@@ -1638,15 +1783,22 @@ Class is Driver{
 			}
 			if { builtPendingLibSlices:length() > 0 } then {
 				local String is irDir: PackageCacheKey:irCacheDir();
-				each builtPendingLibSlices { (LibCacheSlice is sl)
-					local [String] is libTexts: emitter:emitSelectedShardsScoped(
-						mod: irMod, fnNames: sl:fnNames, scope: scope, shards: 4
-					);
-					range 0 libTexts:length() { (Int is ssi)
-						local String is stText: libTexts:get(index: ssi);
+				local [Map of Boolean] is sliceFnSets: [];
+				each builtPendingLibSlices { (LibCacheSlice is sl0)
+					sliceFnSets:push(item: sl0:fnNames);
+				}
+				local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
+					mod: irMod, sliceFnSets: sliceFnSets, scope: scope
+				);
+				range 0 builtPendingLibSlices:length() { (Int is sli)
+					local LibCacheSlice is sl: builtPendingLibSlices:get(index: sli);
+					local String is stText: sliceTexts:get(index: sli);
+					local Int is sCount: 0;
+					if { stText != '' } then {
+						sCount: 1;
 						llLines: llLines + stText:countByte(byteVal: 10);
-						local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_{{ssi}}.ll";
-						local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_{{ssi}}.o";
+						local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
+						local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
 						fileWrite(path: sLlPath, content: stText);
 						shardLlPaths:add(item: sLlPath);
 						sl:saveLls:push(item: sLlPath);
@@ -1666,10 +1818,11 @@ Class is Driver{
 						unitVariants: sl:unitVariants,
 						anonCounter: sl:savedAnon,
 						fns: sl:fnsList,
-						shardCount: libTexts:length(),
+						shardCount: sCount,
 						unwindCallees: sl:unwindCallees,
 						nonEscParams: sl:nonEscParams,
-						extraStructs: sl:extraStructs
+						extraStructs: sl:extraStructs,
+						vslotRefs: sl:vslotRefs
 					);
 				}
 			}

@@ -144,7 +144,7 @@ Class is LlvmEmitter{
 		}
 	}
 
-	local Function of String is emitPrimaryBody(IrModule is mod, Boolean is isShard){
+	local Function of String is emitPrimaryBody(IrModule is mod, Boolean is isShard, Boolean is emitStrings: true){
 		local Array of String is out: Array();
 		local String is gLink: if({ isShard }, { 'hidden' }, { 'internal' });
 		local String is vtLink: if({ isShard }, { 'hidden ' }, { '' });
@@ -216,13 +216,32 @@ Class is LlvmEmitter{
 		heldEntryItems:add(item: "{{heldEntryType}} zeroinitializer");
 		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n");
 		out:add(item: emitRttiPairsRegistry(mod: mod));
+		if { isShard } then {
+			local Map of Boolean is seenVs: Map();
+			range 2 mod:vtableSlotNames:length() { (Int is vi)
+				local String is vsSym: LlvmInstEmitter:vslotSymName(mname: mod:vtableSlotNames:get(index: vi));
+				if { !seenVs:has(key: vsSym) } then {
+					seenVs:set(key: vsSym, value: true);
+					out:add(item: "@{{vsSym}} = hidden constant i64 {{vi}}\n");
+				}
+			}
+			each mod:extraVslotSyms { (String is exVs)
+				local String is exSym: LlvmInstEmitter:vslotSymName(mname: exVs);
+				if { !seenVs:has(key: exSym) } then {
+					seenVs:set(key: exSym, value: true);
+					out:add(item: "@{{exSym}} = hidden constant i64 0\n");
+				}
+			}
+		}
 		out:add(item: "\n");
 
-		range 0 mod:stringLiterals:length() { (Int is li)
-			out:add(item: instEm:emitCStrGlobal(sym: "@.str.{{li}}", val: mod:stringLiterals:get(index: li), linkage: strLink));
-			out:add(item: "@.str.cache.{{li}} = {{gLink}} global ptr null, align 8\n");
+		if { emitStrings } then {
+			range 0 mod:stringLiterals:length() { (Int is li)
+				out:add(item: instEm:emitCStrGlobal(sym: "@.str.{{li}}", val: mod:stringLiterals:get(index: li), linkage: 'private'));
+				out:add(item: "@.str.cache.{{li}} = internal global ptr null, align 8\n");
+			}
+			if { mod:stringLiterals:length() > 0 } then { out:add(item: "\n"); }
 		}
-		if { mod:stringLiterals:length() > 0 } then { out:add(item: "\n"); }
 		return out:join(separator: '');
 	}
 
@@ -237,12 +256,12 @@ Class is LlvmEmitter{
 		return "; Spec LLVM IR\n{{preText}}\n{{extDecls}}\n{{body}}";
 	}
 
-	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary){
+	local Function of String is emitShardHeader(IrModule is mod, Boolean is isPrimary, Boolean is emitStrings: true){
 		local LlvmRuntimePrelude is prelude: ();
 		local Str is preText: prelude:emitAllForShard(isPrimary: isPrimary, enablePrune: true);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		if { isPrimary } then {
-			local String is body: emitPrimaryBody(mod: mod, isShard: true);
+			local String is body: emitPrimaryBody(mod: mod, isShard: true, emitStrings: emitStrings);
 			return "; Spec LLVM IR (shard)\n{{preText}}\n{{extDecls}}\n{{body}}";
 		}
 		local Array of String is out: Array(["; Spec LLVM IR (shard)\n{{preText}}\n{{extDecls}}\n"]);
@@ -266,8 +285,13 @@ Class is LlvmEmitter{
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
 		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n");
-		range 0 mod:stringLiterals:length() { (Int is eli)
-			out:add(item: "@.str.{{eli}} = external hidden unnamed_addr constant i8\n@.str.cache.{{eli}} = external hidden global ptr\n");
+		local Map of Boolean is seenExtVs: Map();
+		range 2 mod:vtableSlotNames:length() { (Int is vi)
+			local String is vsSym: LlvmInstEmitter:vslotSymName(mname: mod:vtableSlotNames:get(index: vi));
+			if { !seenExtVs:has(key: vsSym) } then {
+				seenExtVs:set(key: vsSym, value: true);
+				out:add(item: "@{{vsSym}} = external hidden constant i64\n");
+			}
 		}
 		out:add(item: "\n");
 		return out:join(separator: '');
@@ -424,6 +448,8 @@ Class is LlvmEmitter{
 			wEm:instEm:debugMode: dbgFlag;
 			local IrModule is modLocal: modQ:pop(default: IrModule());
 			wEm:instEm:initAcyclicStructs(structs: modLocal:structs);
+			wEm:instEm:vtableSlotNames: modLocal:vtableSlotNames;
+			wEm:instEm:indirectVslots: true;
 			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
 			local Array of String is out: Array([myHdr]);
 			if { dbgFlag } then { out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n"); }
@@ -439,16 +465,64 @@ Class is LlvmEmitter{
 					fnAvailExtLocal: fnAvailExtLocal, myShard: myShard, calledInShard: calledInShard
 				);
 			}
+			local Map[Int, Boolean] is usedStrIds: Map();
+			local Function is collectFnStrIds: local Function(IrFunction is sFn){
+				times sFn:blocks:length() { (Int is bi)
+					local IrBlock is blk: sFn:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						match blk:insts:get(index: ii) when [
+							IrInst:ConstString: local Function(String is _d, Int is strId){
+								usedStrIds:set(key: strId, value: true);
+							},
+							IrInst:GlobalAddr: local Function(String is _d, String is gname){
+								if { gname:startsWith(prefix: '.str.') && gname:length() > 5 } then {
+									local Int is sid: 0;
+									local Boolean is okDigits: true;
+									range 5 gname:length() { (Int is gi)
+										local Int is b: gname:byteAt(index: gi);
+										if { b >= 48 && b <= 57 } then {
+											sid: sid * 10 + (b - 48);
+										} else {
+											okDigits: false;
+										}
+									}
+									if { okDigits } then { usedStrIds:set(key: sid, value: true); }
+								}
+							}
+						] default {}
+					}
+				}
+			};
+			if { includeBuiltins } then {
+				range 0 modLocal:rttiPairStrIds:length() { (Int is rpi)
+					usedStrIds:set(key: modLocal:rttiPairStrIds:get(index: rpi), value: true);
+				}
+			}
+			range 0 myFnsLocal:length() { (Int is k0)
+				collectFnStrIds(sFn: modLocal:functions:get(index: myFnsLocal:get(index: k0)));
+			}
+			local Array of String is declOut: Array();
 			range 0 nFn { (Int is di)
 				if { ownerShardLocal:get(index: di) != myShard } then {
 					local String is aeBody: fnAvailExtLocal:get(index: di);
 					if { !dbgFlag && aeBody != '' && calledInShard:has(key: modLocal:functions:get(index: di):name) } then {
-						out:add(item: aeBody);
+						collectFnStrIds(sFn: modLocal:functions:get(index: di));
+						declOut:add(item: aeBody);
 					} else {
-						out:add(item: fnDeclsLocal:get(index: di));
+						declOut:add(item: fnDeclsLocal:get(index: di));
 					}
 				}
 			}
+			local Array of Int is strIdKeys: usedStrIds:keys();
+			range 0 strIdKeys:length() { (Int is ski)
+				local Int is sid: strIdKeys:get(index: ski, default: -1);
+				if { sid >= 0 && sid < modLocal:stringLiterals:length() } then {
+					out:add(item: wEm:instEm:emitCStrGlobal(sym: "@.str.{{sid}}", val: modLocal:stringLiterals:get(index: sid), linkage: 'private'));
+					out:add(item: "@.str.cache.{{sid}} = internal global ptr null, align 8\n");
+				}
+			}
+			if { strIdKeys:length() > 0 } then { out:add(item: "\n"); }
+			out:add(item: declOut:join(separator: ''));
 			out:add(item: "\n");
 			local Map of Boolean is ownedFns: Map();
 			range 0 myFnsLocal:length() { (Int is k)
@@ -516,6 +590,8 @@ Class is LlvmEmitter{
 		local Boolean is dbgFlag: debugMode;
 		instEm:debugMode: dbgFlag;
 		instEm:initAcyclicStructs(structs: mod:structs);
+		instEm:vtableSlotNames: mod:vtableSlotNames;
+		instEm:indirectVslots: true;
 		local [Int] is weights: [];
 		local [String] is fnDecls: [];
 		local [String] is fnAvailExt: [];
@@ -542,8 +618,8 @@ Class is LlvmEmitter{
 		local [Int] is ownerShard: [];
 		partitionFunctionsLpt(weights: weights, nShards: nShards, buckets: buckets, ownerShard: ownerShard);
 
-		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true);
-		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false);
+		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true, emitStrings: false);
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
 
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
@@ -562,19 +638,35 @@ Class is LlvmEmitter{
 		return results;
 	}
 
-	local Function of Boolean is scanFnSynthHelpers(IrFunction is fn, Map of Boolean is out){
+	local Function of Boolean is scanFnSynthHelpers(IrFunction is fn, Map of Boolean is specGenFns, Map of Boolean is out){
 		local Boolean is added: false;
+		local Function is tryAdd: local Function(String is rawSym){
+			if { rawSym == '' } then { return; }
+			local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
+			if { sym == '' || out:has(key: sym) } then { return; }
+			if {
+				specGenFns:has(key: sym)
+				|| sym:startsWith(prefix: '__spec_concat_')
+				|| sym:contains(needle: '__cspec_')
+			} then {
+				out:set(key: sym, value: true);
+				added: true;
+			}
+		};
 		each fn:blocks { (IrBlock is blk)
 			each blk:insts { (IrInst is inst)
 				match inst when [
 					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
-						if {
-							!out:has(key: callee)
-							&& (callee:startsWith(prefix: '__spec_concat_') || callee:contains(needle: '__cspec_'))
-						} then {
-							out:set(key: callee, value: true);
-							added: true;
-						}
+						tryAdd(sym: callee);
+						return;
+					},
+					IrInst:GlobalAddr: local Function(String is _d, String is globalName){
+						tryAdd(sym: globalName);
+						return;
+					},
+					IrInst:AllocObj: local Function(String is _d, String is _sn, String is destroyFn){
+						tryAdd(sym: destroyFn);
+						return;
 					},
 					else: {}
 				];
@@ -584,12 +676,18 @@ Class is LlvmEmitter{
 	}
 
 	local Function is collectReferencedSynthHelpers(IrModule is mod, Map of Boolean is fnNames, Map of Boolean is out){
+		local Map of Boolean is specGenFns: Map();
+		each mod:functions { (IrFunction is f0)
+			if { f0:isSpecializedGeneric && !f0:isExternal } then {
+				specGenFns:set(key: f0:name, value: true);
+			}
+		}
 		local Boolean is changed: true;
 		while { changed } {
 			changed: false;
 			each mod:functions { (IrFunction is fn)
 				if { fnNames:has(key: fn:name) || out:has(key: fn:name) } then {
-					if { scanFnSynthHelpers(fn: fn, out: out) } then { changed: true; }
+					if { scanFnSynthHelpers(fn: fn, specGenFns: specGenFns, out: out) } then { changed: true; }
 				}
 			}
 		}
@@ -604,6 +702,8 @@ Class is LlvmEmitter{
 		ThreadScope is scope,
 		Int is shards: 4
 	){
+		instEm:vtableSlotNames: mod:vtableSlotNames;
+		instEm:indirectVslots: true;
 		local Int is nFn: mod:functions:length();
 		local Map of Boolean is synthHelpers: Map();
 		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
@@ -633,7 +733,7 @@ Class is LlvmEmitter{
 		local [Int] is ownerShard: [];
 		partitionFunctionsLpt(weights: weights, nShards: nShards, buckets: buckets, ownerShard: ownerShard);
 
-		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false);
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
 		while { s < nShards } {
@@ -648,6 +748,76 @@ Class is LlvmEmitter{
 			results:push(item: shardTasks:get(index: ri):await());
 		}
 		return results;
+	}
+
+	## Emits one secondary shard per entry in [sliceFnSets] in parallel, sharing
+	## the secondary header, function declarations, and specialized-generic map.
+	Function of [String] is emitSlicesBatchScoped(
+		IrModule is mod,
+		[Map of Boolean] is sliceFnSets,
+		ThreadScope is scope
+	){
+		if { sliceFnSets:length() == 0 } then { return []; }
+		instEm:vtableSlotNames: mod:vtableSlotNames;
+		instEm:indirectVslots: true;
+		local Int is nFn: mod:functions:length();
+		local [String] is fnDecls: [];
+		local [String] is fnAvailExt: [];
+		local Map of Boolean is specGenFns: Map();
+		times nFn { (Int is i)
+			local IrFunction is f0: mod:functions:get(index: i);
+			fnDecls:push(item: emitFunctionDecl(fn: f0));
+			fnAvailExt:push(item: '');
+			if { f0:isSpecializedGeneric && !f0:isExternal } then {
+				specGenFns:set(key: f0:name, value: true);
+			}
+		}
+		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
+		local [Task of String] is tasks: [];
+		local [Boolean] is hasTask: [];
+		each sliceFnSets { (Map of Boolean is fnNames)
+			local Map of Boolean is synthHelpers: Map();
+			local Boolean is changed: true;
+			while { changed } {
+				changed: false;
+				each mod:functions { (IrFunction is fn)
+					if { fnNames:has(key: fn:name) || synthHelpers:has(key: fn:name) } then {
+						if { scanFnSynthHelpers(fn: fn, specGenFns: specGenFns, out: synthHelpers) } then { changed: true; }
+					}
+				}
+			}
+			local [Int] is bucket: [];
+			local [Int] is ownerShard: [];
+			times nFn { (Int is i)
+				local IrFunction is f1: mod:functions:get(index: i);
+				if { fnNames:has(key: f1:name) || synthHelpers:has(key: f1:name) } then {
+					bucket:push(item: i);
+					ownerShard:push(item: 0);
+				} else {
+					ownerShard:push(item: -1);
+				}
+			}
+			if { bucket:length() > 0 } then {
+				hasTask:push(item: true);
+				tasks:push(item: spawnShardWorker(
+					scope: scope, myShard: 0, myHdr: secondaryHdr, dbgFlag: false, includeBuiltins: false, myBucket: bucket,
+					mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
+				));
+			} else {
+				hasTask:push(item: false);
+			}
+		}
+		local [String] is out: [];
+		local Int is ti: 0;
+		each hasTask { (Boolean is ht)
+			if { ht } then {
+				out:push(item: tasks:get(index: ti):await());
+				ti++;
+			} else {
+				out:push(item: '');
+			}
+		}
+		return out;
 	}
 
 	Function of String is emitModule(IrModule is mod){

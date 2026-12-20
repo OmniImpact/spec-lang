@@ -445,7 +445,7 @@ Class is LlvmP7{
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call double @sqrt('));
-		Assert:isTrue(ll:contains(needle: 'call i64 @spec_time_monotonic_ns()'));
+		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_random_bytes('));
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_exe_dir('));
 
 		local Int is runRc: Process:execute(command: binPath, args: Array());

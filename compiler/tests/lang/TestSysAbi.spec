@@ -6,6 +6,7 @@
 Class of SpecUnitTest is TestSysAbi{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
+		['base', 'struct', Array],
 		['base', 'sys', [as Mem(), as Process()]]
 	];
 
@@ -48,14 +49,44 @@ Class of SpecUnitTest is TestSysAbi{
 	}
 
 	Function is testOsGatedSysAbiElision(){
-		local Int32 is res: 7 as Int32;
-		if { Process:osName() == 'windows' && false } then {
-			res: SysAbiFakeWin:nonexistentWinOnlySymbol(x: 1 as Int32);
+		local String is os: Process:osName();
+		local Array of String is lines: Array([
+			'Class is FakeOsElide{',
+			"\treplace [[String]] is using: [['base', 'sys', [as Output(), as Process()]]];",
+			"\treplace Function is init(){",
+			"\t\tlocal Int32 is res: 7 as Int32;"
+		]);
+		local Array of String is declLines: Array();
+		if { os != 'windows' } then {
+			lines:add(item: "\t\tif { Process:osName() == 'windows' && false } then { res: SysAbiFakeWin:nonexistentWinOnlySymbol(x: 1 as Int32); }");
+			declLines:add(item: 'Class is SysAbiFakeWin{');
+			declLines:add(item: "\treplace [String] is namespace: ['test', 'sysabi', 'windows'];");
+			declLines:add(item: "\theld [String] is linkLibs: ['nonexistent_win_only_lib_xyz'];");
+			declLines:add(item: "\theld Function of Int32 is nonexistentWinOnlySymbol(Int32 is x);");
+			declLines:add(item: '}');
 		}
-		if { Process:osName() == 'macos' && false } then {
-			res: SysAbiFakeMac:nonexistentMacOnlySymbol(x: 2 as Int32);
+		if { os != 'macos' } then {
+			lines:add(item: "\t\tif { Process:osName() == 'macos' && false } then { res: SysAbiFakeMac:nonexistentMacOnlySymbol(x: 2 as Int32); }");
+			declLines:add(item: 'Class is SysAbiFakeMac{');
+			declLines:add(item: "\treplace [String] is namespace: ['test', 'sysabi', 'macos'];");
+			declLines:add(item: "\theld [String] is linkFrameworks: ['NonexistentMacOnlyFrameworkXyz'];");
+			declLines:add(item: "\theld Function of Int32 is nonexistentMacOnlySymbol(Int32 is x);");
+			declLines:add(item: '}');
 		}
-		Assert:areEqualInt(7, res as Int);
+		if { os != 'linux' } then {
+			lines:add(item: "\t\tif { Process:osName() == 'linux' && false } then { res: SysAbiFakeLin:nonexistentLinOnlySymbol(x: 3 as Int32); }");
+			declLines:add(item: 'Class is SysAbiFakeLin{');
+			declLines:add(item: "\treplace [String] is namespace: ['test', 'sysabi', 'linux'];");
+			declLines:add(item: "\theld [String] is linkLibs: ['nonexistent_lin_only_lib_xyz'];");
+			declLines:add(item: "\theld Function of Int32 is nonexistentLinOnlySymbol(Int32 is x);");
+			declLines:add(item: '}');
+		}
+		lines:add(item: "\t\tOutput:line(res as String);");
+		lines:add(item: "\t}");
+		lines:add(item: '}');
+		each declLines { (String is dl) lines:add(item: dl); }
+		local String is joined: lines:join(separator: "\n");
+		Assert:runSucceeds(source: "{{joined}}\n", expect: '7');
 	}
 }
 
@@ -85,18 +116,4 @@ Class is SysAbiCallbacks{
 		if { va > vb } then { return 1 as Int32; }
 		return 0 as Int32;
 	}
-}
-
-Class is SysAbiFakeWin{
-	replace [String] is namespace: ['test', 'sysabi', 'windows'];
-	held [String] is linkLibs: ['nonexistent_win_only_lib_xyz'];
-
-	held Function of Int32 is nonexistentWinOnlySymbol(Int32 is x);
-}
-
-Class is SysAbiFakeMac{
-	replace [String] is namespace: ['test', 'sysabi', 'macos'];
-	held [String] is linkFrameworks: ['NonexistentMacOnlyFrameworkXyz'];
-
-	held Function of Int32 is nonexistentMacOnlySymbol(Int32 is x);
 }

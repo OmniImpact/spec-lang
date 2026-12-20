@@ -778,12 +778,13 @@ Class is IrClassHelperBuilder{
 		b:expectedMapKeyType: prevMapK;
 		b:expectedMapValType: prevMapV;
 		local IrType is vty: b:irTypeForSem(st: m:initExpr:getSemType());
-		if { m:memberType:isAtomic() && !m:initExpr:getSemType():isAtomic() && m:memberType:params:length() >= 1 } then {
+		local SemType is mInitSem: m:initExpr:getSemType();
+		if { m:memberType:isAtomic() && !mInitSem:isAtomic() && !mInitSem:isAny() && !mInitSem:isEmpty() && m:memberType:params:length() >= 1 } then {
 			local SemType is atScalar: SemTypes:fromAstType(t: m:memberType:params:get(index: 0));
 			val: b:emitAtomicCellNew(scalarVal: val, fromTy: vty, scalarSem: atScalar);
 			vty: IrType:Ptr;
 		}
-		if { m:memberType:isLocked() && !m:initExpr:getSemType():isLocked() } then {
+		if { m:memberType:isLocked() && !mInitSem:isLocked() && !mInitSem:isAny() && !mInitSem:isEmpty() } then {
 			val: b:emitLockedNew(val: val, fromTy: vty);
 			vty: IrType:Ptr;
 		}

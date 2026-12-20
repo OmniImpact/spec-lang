@@ -14,7 +14,8 @@ Class is Process{
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Mem()],
-		['base', 'sysinternal', [Process, Time]]
+		['base', 'sys', as Time()],
+		['base', 'sysinternal', Process]
 	];
 
 	## Atomic monitor state block (9 x i64 slots: state, samples, memSum, peakMem, peakCpu, startWall, startCpu, totalWall, totalCpu).
@@ -109,7 +110,7 @@ Class is Process{
 	##
 	## @param milliseconds: Duration to sleep in milliseconds.
 	Function is sleep(Int is milliseconds){
-		base:sysinternal:Process:process_sleep(milliseconds: milliseconds);
+		Time:sleepMs(ms: milliseconds);
 	}
 
 	## Returns the current process ID.
@@ -150,7 +151,7 @@ Class is Process{
 	##
 	## @return: Monotonic clock reading in milliseconds.
 	Function of Int is clockMs(){
-		return base:sysinternal:Process:clock_ms();
+		return Time:monotonicMs();
 	}
 
 	## Returns cumulative process CPU time (user + kernel) in microseconds.
@@ -216,7 +217,7 @@ Class is Process{
 		times 9 { (Int is i)
 			monStore(slot: i, val: 0);
 		}
-		local Int is startWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+		local Int is startWall: Time:monotonicNs() / 1000;
 		local Int is startCpu: base:sysinternal:Process:cpu_time_us();
 		monStore(slot: 5, val: startWall);
 		monStore(slot: 6, val: startCpu);
@@ -236,7 +237,7 @@ Class is Process{
 		while { monLoad(slot: 0) == 1 } {
 			local Int is s: 0;
 			while { s < 4 && monLoad(slot: 0) == 1 } {
-				base:sysinternal:Time:time_sleep_ns(ns: 5000000);
+				Time:sleepNs(ns: 5000000);
 				s++;
 			}
 			if { monLoad(slot: 0) == 1 } then {
@@ -248,7 +249,7 @@ Class is Process{
 						monStore(slot: 3, val: curRss);
 					}
 				}
-				local Int is nowWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+				local Int is nowWall: Time:monotonicNs() / 1000;
 				local Int is nowCpu: base:sysinternal:Process:cpu_time_us();
 				local Int is dWall: nowWall - lastWall;
 				local Int is dCpu: nowCpu - lastCpu;
@@ -273,10 +274,10 @@ Class is Process{
 		monStore(slot: 0, val: 2);
 		local Int is waitIters: 0;
 		while { monLoad(slot: 0) == 2 && waitIters < 50 } {
-			base:sysinternal:Time:time_sleep_ns(ns: 1000000);
+			Time:sleepNs(ns: 1000000);
 			waitIters++;
 		}
-		local Int is endWall: base:sysinternal:Time:time_monotonic_ns() / 1000;
+		local Int is endWall: Time:monotonicNs() / 1000;
 		local Int is endCpu: base:sysinternal:Process:cpu_time_us();
 		monStore(slot: 7, val: endWall - monLoad(slot: 5));
 		monStore(slot: 8, val: endCpu - monLoad(slot: 6));

@@ -152,13 +152,13 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 		Assert:areEqualInt(1, dstMod:functions:length());
 		Assert:isTrue(dstMod:functions:get(index: 0):isExternal);
 
-		# Mismatched base index must fail safely with -1.
-		local IrModule is badMod: ();
-		badMod:internStringLiteral(value: 'extra');
+		# String literals are private per object, so a non-zero base offset decodes cleanly.
+		local IrModule is offsetMod: ();
+		offsetMod:internStringLiteral(value: 'extra');
 		local Map of Boolean is seen2: Map();
 		local [String] is uvs2: [];
-		Assert:areEqualInt(-1, IrBinaryCodec:decodeStdlibMeta(
-			data: meta, targetMod: badMod, seenFns: seen2, unitVariantsOut: uvs2
+		Assert:areEqualInt(7, IrBinaryCodec:decodeStdlibMeta(
+			data: meta, targetMod: offsetMod, seenFns: seen2, unitVariantsOut: uvs2
 		));
 		Assert:areEqualInt(-1, IrBinaryCodec:decodeStdlibMeta(
 			data: 'BAD!', targetMod: IrModule(), seenFns: Map(), unitVariantsOut: []

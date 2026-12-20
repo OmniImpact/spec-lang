@@ -247,19 +247,11 @@ long long spec_pal_os_name(void) {
 }
 #endif
 
-void spec_process_sleep(long long ms) {
-    if (ms > 0) spec_time_sleep_ns(ms * 1000000LL);
-}
-
 long long spec_pal_getenv(long long key_cstr) {
     const char* k = (const char*)(intptr_t)key_cstr;
     if (!k || !*k) return 0;
     const char* val = getenv(k);
     return (long long)(intptr_t)val;
-}
-
-long long spec_clock_ms(void) {
-    return spec_time_monotonic_ns() / 1000000LL;
 }
 
 long long spec_cpu_time_us(void) {

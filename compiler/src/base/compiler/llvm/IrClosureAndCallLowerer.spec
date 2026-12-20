@@ -26,14 +26,14 @@ Class is IrClosureAndCallLowerer{
 	}
 
 	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body, Boolean is isConcurrentTask: false){
-		b:anonCounter: b:anonCounter + 1;
-		local Int is anonId: b:anonCounter;
-		local String is fnName: "__anon_{{anonId}}";
+		local String is ownerPrefix: if({ b:curFn:name != '' }, { b:curFn:name }, { 'global' });
+		local Int is anonId: b:nextScopedAnonId(owner: ownerPrefix);
+		local String is fnName: "__anon_{{ownerPrefix}}_{{anonId}}";
 		local Type is retTypeNode: returnType;
 		local IrType is retTy: b:irTypeForNode(t: returnType);
 
 		local Array of String is captures: collectAnonCaptures(params: params, body: body);
-		local String is envStructName: "__env_{{anonId}}";
+		local String is envStructName: "__env_{{ownerPrefix}}_{{anonId}}";
 		if { captures:length() > 0 } then {
 			local IrStruct is envSt: (name: envStructName);
 			envSt:addField(name: '_type_name', ty: IrType:Ptr);

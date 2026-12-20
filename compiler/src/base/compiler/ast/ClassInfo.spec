@@ -64,6 +64,10 @@ Class is ClassInfo{
 	## concrete method bodies omitted.
 	Boolean is bodiesOmitted: false;
 
+	## True when this class declared method-level generic templates (preserved
+	## after `GenericSpecializer` strips generic method templates from `members`).
+	Boolean is hasGenericMethods: false;
+
 	## Generic type parameter names declared on the class (e.g. T).
 	[String] is typeParams: [];
 

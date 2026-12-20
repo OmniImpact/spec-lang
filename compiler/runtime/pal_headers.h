@@ -469,8 +469,6 @@ static inline void* spec_xrealloc(void* old, size_t n) {
     return p;
 }
 
-long long spec_time_monotonic_ns(void);
-void spec_time_sleep_ns(long long ns);
 void spec_os_set_error(long long code, const char* msg);
 void spec_os_set_errno(void);
 long long spec_pal_os_last_error_cstr(void);

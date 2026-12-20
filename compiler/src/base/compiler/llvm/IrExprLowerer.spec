@@ -506,12 +506,13 @@ Class is IrExprLowerer{
 						}
 					}
 					local IrType is fTy: if({ !fAstType:isEmpty() }, { b:irTypeForNode(t: fAstType) }, { vTy });
-					if { fAstType:isAtomic() && !valExpr:getSemType():isAtomic() && fAstType:params:length() >= 1 } then {
+					local SemType is veSem: valExpr:getSemType();
+					if { fAstType:isAtomic() && !veSem:isAtomic() && !veSem:isAny() && !veSem:isEmpty() && fAstType:params:length() >= 1 } then {
 						local SemType is atSc: SemTypes:fromAstType(t: fAstType:params:get(index: 0));
 						v: b:emitAtomicCellNew(scalarVal: v, fromTy: vTy, scalarSem: atSc);
 						vTy: IrType:Ptr;
 					}
-					if { fAstType:isLocked() && !valExpr:getSemType():isLocked() } then {
+					if { fAstType:isLocked() && !veSem:isLocked() && !veSem:isAny() && !veSem:isEmpty() } then {
 						v: b:emitLockedNew(val: v, fromTy: vTy);
 						vTy: IrType:Ptr;
 					}

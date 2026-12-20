@@ -96,8 +96,9 @@ Class is Arc{
 		if { d == 73083690742142 } then {
 			Mem:panic(msg: 'arc: destroyObj of already-freed object');
 		}
+		:trySetImmortalBit(h: h);
 		local Int is sf0: Mem:atomicLoadI32(addr: h + 4);
-		if { (sf0 & 8) != 0 } then {
+		if { (sf0 & 40) != 0 } then {
 			:removePossibleRoot(objAddr: objAddr);
 		}
 		Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
@@ -390,10 +391,12 @@ Class is Arc{
 
 	local Function of Boolean is trySetFlagBit8(Int is h){
 		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is rc: hdr & 4294967295;
 		local Int is sf: (hdr >> 32) & 4294967295;
-		while { (sf & 61) == 0 } {
+		while { rc > 0 && (sf & 61) == 0 } {
 			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr | 34359738368) } then { return true; }
 			hdr: Mem:atomicLoadI64(addr: h);
+			rc: hdr & 4294967295;
 			sf: (hdr >> 32) & 4294967295;
 		}
 		return false;
@@ -401,10 +404,12 @@ Class is Arc{
 
 	local Function of Boolean is trySetTlsRootBits(Int is h){
 		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is rc: hdr & 4294967295;
 		local Int is sf: (hdr >> 32) & 4294967295;
-		while { (sf & 61) == 0 } {
+		while { rc > 0 && (sf & 61) == 0 } {
 			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr | 171798691840) } then { return true; }
 			hdr: Mem:atomicLoadI64(addr: h);
+			rc: hdr & 4294967295;
 			sf: (hdr >> 32) & 4294967295;
 		}
 		return false;
@@ -448,6 +453,8 @@ Class is Arc{
 
 	local Function is insertPossibleRootStripeLocked(Int is st, Int is stripe, Int is objAddr){
 		local Int is h: objAddr - 16;
+		local Int is df: Mem:loadI64(ptr: h, byteOffset: 8);
+		if { df == 0 || df == 73083690742142 } then { return; }
 		if { !:trySetFlagBit8(h: h) } then { return; }
 		:insertStripeEntryLocked(st: st, stripe: stripe, objAddr: objAddr);
 	}
@@ -527,6 +534,8 @@ Class is Arc{
 	Function is addPossibleRoot(Int is objAddr){
 		if { objAddr == 0 } then { return; }
 		local Int is h: objAddr - 16;
+		local Int is df0: Mem:loadI64(ptr: h, byteOffset: 8);
+		if { df0 == 0 || df0 == 73083690742142 } then { return; }
 		local Int is myState: Mem:tlsGetI64(slot: 14);
 		if { myState != 0 } then {
 			local Int is sf: Mem:atomicLoadI32(addr: h + 4);
@@ -1201,12 +1210,11 @@ Class is Arc{
 			if { sparedArr == 0 || Mem:loadByte(ptr: sparedArr, byteOffset: di) == 0 } then {
 				local Int is zObj: Mem:loadI64(ptr: deadObjs, byteOffset: di * 8);
 				local Int is zh: zObj - 16;
+				:trySetImmortalBit(h: zh);
 				local Int is zSf: Mem:atomicLoadI32(addr: zh + 4);
-				if { (zSf & 8) != 0 } then {
+				if { (zSf & 40) != 0 } then {
 					:removePossibleRoot(objAddr: zObj);
-					zSf: Mem:atomicLoadI32(addr: zh + 4);
 				}
-				Mem:atomicStoreI32(addr: zh + 4, val: zSf | 1);
 				Mem:storeI64(ptr: zh, byteOffset: 8, val: 0);
 			}
 			di: di + 1;
@@ -1264,8 +1272,7 @@ Class is Arc{
 				local Int is curHdr: Mem:atomicLoadI64(addr: dh);
 				local Int is curRc: curHdr & 4294967295;
 				local Int is curSf: (curHdr >> 32) & 4294967295;
-				local Int is newSf: curSf & (-9);
-				local Int is deadHdr: (newSf << 32) | 1073741824;
+				local Int is deadHdr: (curSf << 32) | 1073741824;
 				if { curRc != expRc || !Mem:atomicCasI64(addr: dh, expected: curHdr, desired: deadHdr) } then {
 					ok: false;
 				} else {

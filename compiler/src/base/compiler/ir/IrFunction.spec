@@ -16,6 +16,7 @@ Class is IrFunction{
 	Boolean is isExternal: false;
 	Boolean is isVariadic: false;
 	Boolean is isCAbi: false;
+	Boolean is isSpecializedGeneric: false;
 	String is sysAbiOs: '';
 	Boolean is alwaysInline: false;
 	String is sourceFile: '';

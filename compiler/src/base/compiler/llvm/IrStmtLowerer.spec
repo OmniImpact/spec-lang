@@ -273,12 +273,13 @@ Class is IrStmtLowerer{
 		local String is val: b:lowerExpr(expr: initExpr);
 		b:restoreMapHints(saved: savedMap);
 		local IrType is initTy: b:irTypeForSem(st: initExpr:getSemType());
-		if { varType:isAtomic() && !initExpr:getSemType():isAtomic() && varType:params:length() >= 1 } then {
+		local SemType is initSem: initExpr:getSemType();
+		if { varType:isAtomic() && !initSem:isAtomic() && !initSem:isAny() && !initSem:isEmpty() && varType:params:length() >= 1 } then {
 			local SemType is atScalar: SemTypes:fromAstType(t: varType:params:get(index: 0));
 			val: b:emitAtomicCellNew(scalarVal: val, fromTy: initTy, scalarSem: atScalar);
 			initTy: IrType:Ptr;
 		}
-		if { varType:isLocked() && !initExpr:getSemType():isLocked() } then {
+		if { varType:isLocked() && !initSem:isLocked() && !initSem:isAny() && !initSem:isEmpty() } then {
 			val: b:emitLockedNew(val: val, fromTy: initTy);
 			initTy: IrType:Ptr;
 		}
@@ -407,11 +408,12 @@ Class is IrStmtLowerer{
 		local String is fKey: "{{sname}}:{{fieldName}}";
 		if { b:fieldSemTypes:has(key: fKey) } then {
 			local SemType is fU: b:fieldSemTypes:get(key: fKey, default: SemTypes:EMPTY);
-			if { fU:isAtomic() && !assignValue:getSemType():isAtomic() } then {
+			local SemType is avSem: assignValue:getSemType();
+			if { fU:isAtomic() && !avSem:isAtomic() && !avSem:isAny() && !avSem:isEmpty() } then {
 				cval: b:emitAtomicCellNew(scalarVal: cval, fromTy: cvalTy, scalarSem: fU:atomicScalar());
 				cvalTy: IrType:Ptr;
 			}
-			if { fU:isLocked() && !assignValue:getSemType():isLocked() } then {
+			if { fU:isLocked() && !avSem:isLocked() && !avSem:isAny() && !avSem:isEmpty() } then {
 				cval: b:emitLockedNew(val: cval, fromTy: cvalTy);
 				cvalTy: IrType:Ptr;
 			}
@@ -593,12 +595,13 @@ Class is IrStmtLowerer{
 		if { hasReturnExpr && b:curFn:retType != IrType:Void } then {
 			local String is val: b:lowerExpr(expr: returnExpr);
 			if { b:blkTerminated } then { return; }
-			local IrType is valTy: b:irTypeForSem(st: returnExpr:getSemType());
-			if { b:curFnRetSem:isAtomic() && !returnExpr:getSemType():isAtomic() } then {
+			local SemType is retSem: returnExpr:getSemType();
+			local IrType is valTy: b:irTypeForSem(st: retSem);
+			if { b:curFnRetSem:isAtomic() && !retSem:isAtomic() && !retSem:isAny() && !retSem:isEmpty() } then {
 				val: b:emitAtomicCellNew(scalarVal: val, fromTy: valTy, scalarSem: b:curFnRetSem:atomicScalar());
 				valTy: IrType:Ptr;
 			}
-			if { b:curFnRetSem:isLocked() && !returnExpr:getSemType():isLocked() } then {
+			if { b:curFnRetSem:isLocked() && !retSem:isLocked() && !retSem:isAny() && !retSem:isEmpty() } then {
 				val: b:emitLockedNew(val: val, fromTy: valTy);
 				valTy: IrType:Ptr;
 			}

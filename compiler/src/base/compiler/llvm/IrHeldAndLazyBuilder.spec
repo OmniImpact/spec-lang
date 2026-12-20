@@ -6,7 +6,7 @@ Class is IrHeldAndLazyBuilder{
 
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', IrBuilder],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, Statement, Expression, CallData]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
@@ -93,16 +93,17 @@ Class is IrHeldAndLazyBuilder{
 				}
 				iv: b:emitDefaultVal(ty: hty);
 			}
-			if { m:memberType:isAtomic() && !m:initExpr:getSemType():isAtomic() && m:memberType:params:length() >= 1 } then {
-				local IrType is vty: b:irTypeForSem(st: m:initExpr:getSemType());
+			local SemType is hInitSem: m:initExpr:getSemType();
+			if { m:memberType:isAtomic() && !hInitSem:isAtomic() && !hInitSem:isAny() && !hInitSem:isEmpty() && m:memberType:params:length() >= 1 } then {
+				local IrType is vty: b:irTypeForSem(st: hInitSem);
 				iv: b:emitAtomicCellNew(
 					scalarVal: iv,
 					fromTy: vty,
 					scalarSem: SemTypes:fromAstType(t: m:memberType:params:get(index: 0))
 				);
 			}
-			if { m:memberType:isLocked() && !m:initExpr:getSemType():isLocked() } then {
-				iv: b:emitLockedNew(val: iv, fromTy: b:irTypeForSem(st: m:initExpr:getSemType()));
+			if { m:memberType:isLocked() && !hInitSem:isLocked() && !hInitSem:isAny() && !hInitSem:isEmpty() } then {
+				iv: b:emitLockedNew(val: iv, fromTy: b:irTypeForSem(st: hInitSem));
 			}
 			if { hty == IrType:Ptr && iv != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: iv));

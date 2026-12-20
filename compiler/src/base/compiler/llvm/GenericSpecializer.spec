@@ -351,6 +351,7 @@ Class is GenericSpecializer{
 					if { m:kind == MemberKind:METHOD } then {
 						local [String] is mtps: detectMethodTypeParams(m: m, cls: cls);
 						if { mtps:length() > 0 } then {
+							cls:hasGenericMethods: true;
 							local String is gmKey: "{{cls:name}}:{{m:name}}";
 							genericMethods:set(key: gmKey, value: m);
 							genericMethodTypeParams:set(key: gmKey, value: mtps);
@@ -503,6 +504,7 @@ Class is GenericSpecializer{
 			);
 			local Member is specM: tx:transformMember(m: gm);
 			specM:name: mMangled;
+			specM:isSpecializedGeneric: true;
 			ownerCls:members:push(item: specM);
 		}
 	}

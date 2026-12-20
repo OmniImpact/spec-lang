@@ -64,6 +64,32 @@ Class of SpecUnitTest is TestSpecInit{
 		return built;
 	}
 
+	local Function is removeTree(String is root){
+		if { root == '' || !Dir:isDir(path: root) } then { return; }
+		local Array of String is stack: Array([root]);
+		local Array of String is dirs: Array();
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			dirs:add(item: cur);
+			local Array of String is entries: Dir:dirList(path: cur);
+			each entries { (String is name)
+				if { name != '.' && name != '..' } then {
+					local String is full: cur . '/' . name;
+					if { Dir:isDir(path: full) } then {
+						stack:add(item: full);
+					} else {
+						File:fileRemove(path: full);
+					}
+				}
+			}
+		}
+		local Int is i: dirs:length() - 1;
+		while { i >= 0 } {
+			Dir:removeDir(path: dirs:get(index: i));
+			i: i - 1;
+		}
+	}
+
 	Function is testHelpAndScaffoldAppAndLib(){
 		local String is root: :resolveRoot();
 		local String is si: :resolveSpecInit(root: root);
@@ -167,5 +193,13 @@ Class of SpecUnitTest is TestSpecInit{
 		local String is agContent: fileReadResult(path: "{{agenticDir}}/AGENTS.md"):unwrapOr(default: '');
 		Assert:isTrue(agContent:contains(needle: 'Standard Library Location'));
 		Assert:isTrue(agContent:contains(needle: 'stdlib/src'));
+
+		removeTree(root: appDir);
+		removeTree(root: libDir);
+		removeTree(root: guiDir);
+		removeTree(root: nonEmptyDir);
+		removeTree(root: conflictDir);
+		removeTree(root: prefixDir);
+		removeTree(root: agenticDir);
 	}
 }

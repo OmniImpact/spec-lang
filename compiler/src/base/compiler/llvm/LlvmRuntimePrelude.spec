@@ -1238,15 +1238,18 @@ define void @spec_fast_random_seed(i64 %idx) nounwind {
   %r3 = call i64 @__spec_rng_next()
   ret void
 }
-declare i64 @spec_time_monotonic_ns()
 define internal double @spec_math_random(double %min, double %max) alwaysinline nounwind {
+  %seed_buf = alloca i64, align 8
   %st = load i64, ptr @_spec_tls_i64, align 8
   %uninit = icmp eq i64 %st, 0
   br i1 %uninit, label %seed, label %gen
 seed:
+  store i64 0, ptr %seed_buf, align 8
+  %sb_addr = ptrtoint ptr %seed_buf to i64
+  %rb_rc = call i64 @spec_pal_random_bytes(i64 %sb_addr, i64 8)
+  %rb_val = load i64, ptr %seed_buf, align 8
   %addr = ptrtoint ptr @_spec_tls_i64 to i64
-  %ns = call i64 @spec_time_monotonic_ns()
-  %sd = xor i64 %addr, %ns
+  %sd = xor i64 %addr, %rb_val
   call void @spec_fast_random_seed(i64 %sd)
   br label %gen
 gen:
@@ -1979,7 +1982,7 @@ done:
 			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast', 'spec_rt_is_subclass_of',
 			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
 			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
-			'spec_time_monotonic_ns', 'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
+			'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
 			'spec_pal_random_bytes', 'spec_simd_fill4',
 			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
 			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',

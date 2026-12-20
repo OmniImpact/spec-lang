@@ -6,7 +6,8 @@ Class is Time{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Process()],
+		['base', 'sys', as Mem()],
+		['base', 'sysinternal', Process],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'sys', as Parallel()],
@@ -20,7 +21,8 @@ Class is Time{
 	held TimeAbi is abi: Time:selectAbi();
 
 	local held Function of TimeAbi is selectAbi(){
-		local String is os: Process:osName();
+		local Int is cstr: base:sysinternal:Process:pal_os_name();
+		local String is os: if({ cstr == 0 }, { 'unknown' }, { Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr)) });
 		if { os == 'windows' } then { return WindowsTimeAbi(); }
 		if { os == 'macos' } then { return MacOsTimeAbi(); }
 		return LinuxTimeAbi();
