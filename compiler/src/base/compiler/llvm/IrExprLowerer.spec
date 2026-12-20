@@ -266,6 +266,7 @@ Class is IrExprLowerer{
 	}
 
 	Function of String is emitObjectToString(String is objVal, String is specType){
+		if { b:blkTerminated } then { return 'null'; }
 		if { specType != '' && specType != 'Any' } then {
 			local String is sname: b:cStructName(qname: specType);
 			local IrStruct is st: b:mod:findStruct(name: sname);
@@ -537,6 +538,7 @@ Class is IrExprLowerer{
 
 	local Function of String is lowerBinaryExpr(Expression is expr, String is op, Expression is left, Expression is right){
 		if { op == '&&' || op == '||' } then {
+			if { b:blkTerminated } then { return 'false'; }
 			local String is resSlot: b:nextTmp();
 			b:emit(inst: IrInst:Alloca(slot: resSlot, ty: IrType:I1));
 			local String is lVal: lowerExpr(expr: left);

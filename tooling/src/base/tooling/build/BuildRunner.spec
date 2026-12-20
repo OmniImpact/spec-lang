@@ -22,8 +22,8 @@ Class is BuildRunner{
 	}
 
 	local Function is collectBundleEntry(String is srcPath, String is destPath, Array of String is dests, Array of String is payloads){
-		if { Dir:isDirectory(path: srcPath) } then {
-			local Array of String is entries: Dir:list(path: srcPath);
+		if { Dir:isDir(path: srcPath) } then {
+			local Array of String is entries: Dir:dirList(path: srcPath);
 			times entries:length() { (Int is i)
 				local String is name: entries:get(index: i);
 				if { name != '.' && name != '..' } then {
@@ -125,7 +125,7 @@ Class is BuildRunner{
 		if { !m:ok } then { return false; }
 		local String is outPath: m:resolvePath(relPath: m:output);
 		if { File:fileExists(path: outPath) } then {
-			return File:fileDelete(path: outPath, onSuccess: {}, onError: {});
+			return File:fileRemove(path: outPath);
 		}
 		return false;
 	}
