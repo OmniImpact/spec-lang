@@ -10,7 +10,7 @@
 # Usage:
 #   ./bootstrap.sh            Bootstrap compiler (auto-decompressing spec.ll.gz)
 #   ./bootstrap.sh install    Bootstrap compiler, build specbuild/specinit, and run specinit install
-#   ./bootstrap.sh package    Compress bootstrap/spec.ll -> bootstrap/spec.ll.gz
+#   ./bootstrap.sh package    Compress bootstrap/spec.ll and sysabi-*.ll -> *.ll.gz
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -33,7 +33,14 @@ if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 	echo "Packaging bootstrap/spec.ll -> bootstrap/spec.ll.gz..."
 	gzip -n -c bootstrap/spec.ll > bootstrap/spec.ll.gz.tmp
 	mv bootstrap/spec.ll.gz.tmp bootstrap/spec.ll.gz
-	ls -lh bootstrap/spec.ll.gz
+	for os_nm in linux macos windows; do
+		if [ -f "bootstrap/sysabi-${os_nm}.ll" ]; then
+			echo "Packaging bootstrap/sysabi-${os_nm}.ll -> bootstrap/sysabi-${os_nm}.ll.gz..."
+			gzip -n -c "bootstrap/sysabi-${os_nm}.ll" > "bootstrap/sysabi-${os_nm}.ll.gz.tmp"
+			mv "bootstrap/sysabi-${os_nm}.ll.gz.tmp" "bootstrap/sysabi-${os_nm}.ll.gz"
+		fi
+	done
+	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
 	exit 0
 fi
 
@@ -52,6 +59,19 @@ if [ ! -f "bootstrap/spec.ll" ] || { [ -f "bootstrap/spec.ll.gz" ] && [ "bootstr
 		mv bootstrap/spec.ll.tmp bootstrap/spec.ll
 	fi
 fi
+for os_nm in linux macos windows; do
+	if [ ! -f "bootstrap/sysabi-${os_nm}.ll" ] || { [ -f "bootstrap/sysabi-${os_nm}.ll.gz" ] && [ "bootstrap/sysabi-${os_nm}.ll.gz" -nt "bootstrap/sysabi-${os_nm}.ll" ]; }; then
+		if [ -f "bootstrap/sysabi-${os_nm}.ll.gz" ]; then
+			if ! command -v gzip >/dev/null 2>&1; then
+				echo "Error: 'gzip' is required to decompress bootstrap/sysabi-${os_nm}.ll.gz." >&2
+				exit 1
+			fi
+			echo "Decompressing bootstrap/sysabi-${os_nm}.ll.gz -> bootstrap/sysabi-${os_nm}.ll..."
+			gzip -dc "bootstrap/sysabi-${os_nm}.ll.gz" > "bootstrap/sysabi-${os_nm}.ll.tmp"
+			mv "bootstrap/sysabi-${os_nm}.ll.tmp" "bootstrap/sysabi-${os_nm}.ll"
+		fi
+	fi
+done
 
 if [ ! -f "bootstrap/spec.ll" ] || [ ! -f "bootstrap/spec_runtime.c" ]; then
 	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' or 'bootstrap/spec_runtime.c' not found." >&2
@@ -319,7 +339,7 @@ for cycle in 1 2 3; do
 		rm -rf "$OS_SHARDS_VERIFY_DIR"
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
 		if [ "$cycle" -gt 1 ]; then
-			echo "Note: bootstrap/spec.ll updated. Run './bootstrap.sh package' to refresh bootstrap/spec.ll.gz."
+			echo "Note: bootstrap seed updated. Run './bootstrap.sh package' to refresh bootstrap/*.ll.gz."
 		fi
 		echo "Spec compiler bootstrapped successfully!"
 		if [ "$INSTALL_AFTER" -eq 1 ]; then

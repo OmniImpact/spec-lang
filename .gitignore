@@ -1,10 +1,13 @@
 # Built binaries (bin/ directory only tracks README.md)
 /bin/*
 !/bin/README.md
-# Uncompressed bootstrap LLVM IR seed (canonical tracked seed is bootstrap/spec.ll.gz)
+# Uncompressed bootstrap LLVM IR seeds (canonical tracked seeds are bootstrap/*.ll.gz)
 /bootstrap/spec.ll
 /bootstrap/spec.ll.tmp
 /bootstrap/spec.ll.gz.tmp
+/bootstrap/sysabi-*.ll
+/bootstrap/sysabi-*.ll.tmp
+/bootstrap/sysabi-*.ll.gz.tmp
 /spec-asan
 /spec-stage*
 # Demo binaries (built from examples/ on demand)
