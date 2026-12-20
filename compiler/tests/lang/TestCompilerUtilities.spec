@@ -393,19 +393,18 @@ Class of SpecUnitTest is TestCompilerUtilities{
 	## Verifies ClassAbiHash invalidates callers when a dependency's ABI changes
 	## while staying stable across method-body edits and unrelated extra classes.
 	Function is testClassAbiHashDependencyInvalidation(){
-		local Member is nsA: (kind: MemberKind:FIELD, name: 'namespace', hasInit: true, initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'demo')]));
+		local Member is nsA: (kind: MemberKind:FIELD, name: 'namespace');
+		nsA:hasInit: true;
+		nsA:initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'demo')]);
 		local Member is fArgb: (kind: MemberKind:FIELD, name: 'argb', memberType: Type(name: 'Int'));
 		local Member is mAlpha: (kind: MemberKind:METHOD, name: 'alpha', memberType: Type(name: 'Int'));
 		local ClassInfo is depV1: (name: 'Color', baseClass: '', members: [nsA, fArgb, mAlpha]);
 
-		local Member is usingDep: (
-			kind: MemberKind:FIELD,
-			name: 'using',
-			hasInit: true,
-			initExpr: Expression:ArrayLit(items: [
-				Expression:ArrayLit(items: [Expression:StringLit(value: 'demo'), Expression:Ident(name: 'Color')])
-			])
-		);
+		local Member is usingDep: (kind: MemberKind:FIELD, name: 'using');
+		usingDep:hasInit: true;
+		usingDep:initExpr: Expression:ArrayLit(items: [
+			Expression:ArrayLit(items: [Expression:StringLit(value: 'demo'), Expression:Ident(name: 'Color')])
+		]);
 		local Member is fCol: (kind: MemberKind:FIELD, name: 'c', memberType: Type(name: 'Color'));
 		local ClassInfo is caller: (name: 'Fill', baseClass: '', members: [nsA, usingDep, fCol]);
 
@@ -413,17 +412,21 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		h1:prepare(classes: [depV1, caller]);
 		local String is sigBase: h1:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]);
 
-		# Adding an unrelated same-named class in another namespace must not change Fill's ABI hash.
-		local Member is nsOther: (
-			kind: MemberKind:FIELD,
-			name: 'namespace',
-			hasInit: true,
-			initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'other')])
-		);
-		local ClassInfo is unrelated: (name: 'Color', baseClass: '', members: [nsOther]);
+		# Adding an unrelated class in another namespace must not change Fill's ABI hash.
+		local Member is nsOther: (kind: MemberKind:FIELD, name: 'namespace');
+		nsOther:hasInit: true;
+		nsOther:initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'other')]);
+		local ClassInfo is unrelated: (name: 'Unrelated', baseClass: '', members: [nsOther]);
 		local ClassAbiHash is h2: ();
 		h2:prepare(classes: [depV1, caller, unrelated]);
 		Assert:areEqualString(sigBase, h2:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]));
+
+		# Adding a colliding short-name class (other:Color) mangles demo:Color -> demo_Color,
+		# so Fill's ABI hash MUST change.
+		local ClassInfo is colliding: (name: 'Color', baseClass: '', members: [nsOther]);
+		local ClassAbiHash is hCol: ();
+		hCol:prepare(classes: [depV1, caller, colliding]);
+		Assert:isFalse(sigBase == hCol:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]));
 
 		# Adding a field to demo:Color MUST change Fill's ABI hash.
 		local Member is fExtra: (kind: MemberKind:FIELD, name: 'label', memberType: Type(name: 'String'));

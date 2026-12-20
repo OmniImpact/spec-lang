@@ -16,6 +16,7 @@ Class is ClassAbiHash{
 	local Map of ClassInfo is clsByFqn: Map();
 	local Map of Array of String is clsByName: Map();
 	local Map of Array of String is clsByNs: Map();
+	local Map of Int is qnameCounts: Map();
 	local Map of Int is selfHashes: Map();
 	local Map of Array of String is directDeps: Map();
 
@@ -27,6 +28,7 @@ Class is ClassAbiHash{
 		clsByFqn: Map();
 		clsByName: Map();
 		clsByNs: Map();
+		qnameCounts: Map();
 		selfHashes: Map();
 		directDeps: Map();
 		each classes { (ClassInfo is cls)
@@ -112,6 +114,10 @@ Class is ClassAbiHash{
 			clsByNs:set(key: ns, value: Array());
 		}
 		clsByNs:get(key: ns, default: Array()):add(item: fqn);
+		if { ns != 'base:sysinternal' && !ns:startsWith(prefix: 'base:sysinternal:') } then {
+			local String is cq: cls:qualifiedName();
+			qnameCounts:set(key: cq, value: qnameCounts:get(key: cq, default: 0) + 1);
+		}
 		each cls:members { (Member is m)
 			if { m:kind == MemberKind:CLASS || m:kind == MemberKind:ENUM } then {
 				registerClass(cls: m:nestedClass);
@@ -125,8 +131,9 @@ Class is ClassAbiHash{
 		}
 		local ClassInfo is cls: clsByFqn:get(key: fqn, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is h: -3750763034362895579;
-		h: mixStr(h: h, s: 'self-abi-v2');
+		h: mixStr(h: h, s: 'self-abi-v3');
 		h: mixStr(h: h, s: fqn);
+		h: mixInt(h: h, v: if({ qnameCounts:get(key: cls:qualifiedName(), default: 0) > 1 }, { 1 }, { 0 }));
 		h: mixStr(h: h, s: cls:declKind);
 		h: mixInt(h: h, v: if({ cls:isContained }, { 1 }, { 0 }));
 		h: mixInt(h: h, v: cls:typeParams:length());

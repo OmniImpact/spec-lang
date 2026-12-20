@@ -1749,6 +1749,8 @@ Class is IrBuilder{
 		}
 		each pendingLibSlices { (LibCacheSlice is slice)
 			local Map of Boolean is seenVsRef: Map();
+			local Map of Boolean is seenUvRef: Map();
+			each slice:unitVariants { (String is exUv) seenUvRef:set(key: exUv, value: true); }
 			local Map of Boolean is seenExtraSt: Map();
 			each slice:extraStructs { (IrStruct is es0) seenExtraSt:set(key: es0:name, value: true); }
 			local Function is addSpecStructIfNeeded: local Function(String is sn){
@@ -1799,6 +1801,13 @@ Class is IrBuilder{
 								return;
 							},
 							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
+								if { callee:endsWith(suffix: '__singleton') && callee:length() > 11 } then {
+									local String is uvs: callee:substring(start: 0, end: callee:length() - 11);
+									if { !seenUvRef:has(key: uvs) } then {
+										seenUvRef:set(key: uvs, value: true);
+										slice:unitVariants:push(item: uvs);
+									}
+								}
 								enqueueSpecFn(rawSym: callee);
 								return;
 							},
