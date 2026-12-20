@@ -68,6 +68,28 @@ Class is Arc{
 		return objAddr;
 	}
 
+	local Function of Boolean is trySetImmortalBit(Int is h){
+		local Int is hdr: Mem:atomicLoadI64(addr: h);
+		local Int is sf: (hdr >> 32) & 4294967295;
+		while { (sf & 1) == 0 } {
+			if { Mem:atomicCasI64(addr: h, expected: hdr, desired: hdr | 4294967296) } then { return true; }
+			hdr: Mem:atomicLoadI64(addr: h);
+			sf: (hdr >> 32) & 4294967295;
+		}
+		return false;
+	}
+
+	local Function is runDestroyHook(Int is h, Int is objAddr, Int is d){
+		if { d == 0 } then { return; }
+		# Prevent re-entrant destruction if the destructor (or a closure
+		# inside it) temporarily retains and releases `self` while `rc == 0`.
+		:trySetImmortalBit(h: h);
+		local Int is prevPhase: Mem:tlsGetI64(slot: 16);
+		Mem:tlsSetI64(slot: 16, val: 0);
+		Mem:callDestroy(fnPtr: d, objPtr: objAddr);
+		Mem:tlsSetI64(slot: 16, val: prevPhase);
+	}
+
 	Function is destroyObj(Int is objAddr){
 		local Int is h: objAddr - 16;
 		local Int is d: Mem:loadI64(ptr: h, byteOffset: 8);
@@ -79,12 +101,7 @@ Class is Arc{
 			:removePossibleRoot(objAddr: objAddr);
 		}
 		Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
-		if { d != 0 } then {
-			local Int is prevPhase: Mem:tlsGetI64(slot: 16);
-			Mem:tlsSetI64(slot: 16, val: 0);
-			Mem:callDestroy(fnPtr: d, objPtr: objAddr);
-			Mem:tlsSetI64(slot: 16, val: prevPhase);
-		}
+		:runDestroyHook(h: h, objAddr: objAddr, d: d);
 		local Int is sf2: Mem:atomicLoadI32(addr: h + 4);
 		if { (sf2 & 4) != 0 } then { return; }
 		local Int is slen: sf2 >> 16;
@@ -105,13 +122,10 @@ Class is Arc{
 		if { (sf & 1) != 0 } then { return; }
 		local Int is rc: Mem:atomicLoadI32(addr: h);
 		if { rc == 0 } then {
-			local Int is d0: Mem:loadI64(ptr: h, byteOffset: 8);
-			Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
-			if { d0 != 0 } then {
-				local Int is prevPhase: Mem:tlsGetI64(slot: 16);
-				Mem:tlsSetI64(slot: 16, val: 0);
-				Mem:callDestroy(fnPtr: d0, objPtr: objAddr);
-				Mem:tlsSetI64(slot: 16, val: prevPhase);
+			if { :trySetImmortalBit(h: h) } then {
+				local Int is d0: Mem:loadI64(ptr: h, byteOffset: 8);
+				Mem:storeI64(ptr: h, byteOffset: 8, val: 0);
+				:runDestroyHook(h: h, objAddr: objAddr, d: d0);
 			}
 			return;
 		}
