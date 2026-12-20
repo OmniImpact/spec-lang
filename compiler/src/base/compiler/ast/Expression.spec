@@ -84,6 +84,9 @@ Enum is Expression {
 	## Bound arity (number of parameters exposed by the resulting Function value; -1 if unset).
 	Int is methodRefBoundArity: -1;
 
+	## True when this expression resolved to a raw C-ABI function pointer (`RawPtr`) on a `sysabi` class.
+	Boolean is isSysAbiFnPtr: false;
+
 	## Full parsed target [Type] for `Expression:Cast` (supports parameterized cast targets).
 	Type is castTargetType: Type:EMPTY;
 

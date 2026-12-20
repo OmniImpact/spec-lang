@@ -855,8 +855,18 @@ Class is ExprTypeInferrer{
 		if { isHeld } then {
 			local Member is hm: tc:findHeldMethod(className: className, methodName: methodName);
 			if { hm:name == '' } then { return SemTypes:EMPTY; }
-			group:push(item: hm);
 			ownerClsName: tc:findHeldMethodOwner(className: className, methodName: methodName);
+			local ClassInfo is hOwnerCls: tc:findClass(name: ownerClsName);
+			if { hOwnerCls:isSysAbi() } then {
+				tc:checkMemberVisibility(ownerClass: ownerClsName, member: hm, memberName: methodName);
+				expr:methodRefOwner: ownerClsName;
+				expr:methodRefName: methodName;
+				expr:methodRefOverload: 0;
+				expr:methodRefIsHeld: true;
+				expr:isSysAbiFnPtr: true;
+				return SemTypes:named(name: Primitive:RAWPTR:value());
+			}
+			group:push(item: hm);
 		} else {
 			local Array of String is ownerAcc: Array();
 			OverloadResolver(tc: tc):collectOverloadGroup(

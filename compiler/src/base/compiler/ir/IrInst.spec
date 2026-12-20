@@ -21,6 +21,7 @@ Enum is IrInst {
 	UnaryOp(String is dst, String is op, String is operand, IrType is ty),
 	Cmp(String is dst, String is op, String is lhs, String is rhs, IrType is ty),
 	IrCall(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args),
+	IrCallVariadic(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is fixedTypes, [IrType] is argTypes, [String] is args),
 	IndirectCall(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args),
 	GlobalAddr(String is dst, String is globalName),
 	AllocObj(String is dst, String is structName, String is destroyFn),

@@ -14,6 +14,9 @@ Class is IrFunction{
 	[IrBlock] is blocks: [];
 	[IrDebugVar] is debugVars: [];
 	Boolean is isExternal: false;
+	Boolean is isVariadic: false;
+	Boolean is isCAbi: false;
+	String is sysAbiOs: '';
 	Boolean is alwaysInline: false;
 	String is sourceFile: '';
 	Int is line: 0;

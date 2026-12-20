@@ -84,6 +84,15 @@ Class of SpecOptimizer is AllocaPromoPass{
 			IrInst:IrCall: local Function of IrInst(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 				return IrInst:IrCall(dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: rewriteRegList(regs: args, subst: subst));
 			},
+			IrInst:IrCallVariadic: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IrCallVariadic(
+					dst: dst, hasDst: hasDst, retType: retType, callee: callee,
+					fixedTypes: fixedTypes, argTypes: argTypes, args: rewriteRegList(regs: args, subst: subst)
+				);
+			},
 			IrInst:IndirectCall: local Function of IrInst(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
 				return IrInst:IndirectCall(
 					dst: dst, hasDst: hasDst, retType: retType,
@@ -192,6 +201,12 @@ Class of SpecOptimizer is AllocaPromoPass{
 						markEscaped(reg: rhs, allocTy: allocTy, escaped: escaped);
 					},
 					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is _c, [IrType] is _at, [String] is args){
+						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
+					},
+					IrInst:IrCallVariadic: local Function(
+						String is _d, Boolean is _hd, IrType is _rt, String is _c,
+						[IrType] is _ft, [IrType] is _at, [String] is args
+					){
 						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
 					},
 					IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is args){

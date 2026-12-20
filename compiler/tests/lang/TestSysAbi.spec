@@ -1,0 +1,102 @@
+#! specunit: suite
+#! Tests for flat C-ABI interop (`*:sysabi*` packages): direct extern calls,
+#! zero-ARC flat C callbacks passed to libc `qsort`, atomic updates inside
+#! C callbacks, and OS-gated `*:sysabi:{windows,macos,linux}` dead-branch elision.
+
+Class of SpecUnitTest is TestSysAbi{
+	merge [[String]] is using: [
+		['specunit', [SpecUnitTest, TestScope, Assert]],
+		['base', 'sys', [as Mem(), as Process()]]
+	];
+
+	replace [Str] is testGroup: ['lang', 'sysabi'];
+	replace TestScope is testScope: TestScope:BEHAVIOR;
+
+	Function is testExternLibCCalls(){
+		local Int32 is a: SysAbiLibC:abs(x: -42 as Int32);
+		Assert:areEqualInt(42, a as Int);
+
+		local Int is bufA: Mem:alloc(bytes: 8);
+		local Int is bufB: Mem:alloc(bytes: 8);
+		Mem:storeI64(ptr: bufA, byteOffset: 0, val: 123456);
+		Mem:storeI64(ptr: bufB, byteOffset: 0, val: 123456);
+		local Int32 is eq: SysAbiLibC:memcmp(n: 8, b: bufB as RawPtr, a: bufA as RawPtr);
+		Assert:areEqualInt(0, eq as Int);
+		Mem:free(ptr: bufA);
+		Mem:free(ptr: bufB);
+	}
+
+	Function is testFlatCallbackWithQsort(){
+		SysAbiCallbacks:callCount:set(value: 0);
+		local Int is buf: Mem:alloc(bytes: 40);
+		Mem:storeI64(ptr: buf, byteOffset: 0, val: 42);
+		Mem:storeI64(ptr: buf, byteOffset: 8, val: -7);
+		Mem:storeI64(ptr: buf, byteOffset: 16, val: 100);
+		Mem:storeI64(ptr: buf, byteOffset: 24, val: 0);
+		Mem:storeI64(ptr: buf, byteOffset: 32, val: 13);
+
+		local RawPtr is cmpPtr: SysAbiCallbacks:cmpI64;
+		SysAbiLibC:qsort(base: buf as RawPtr, nmemb: 5, size: 8, compar: cmpPtr);
+
+		Assert:areEqualInt(-7, Mem:loadI64(ptr: buf, byteOffset: 0));
+		Assert:areEqualInt(0, Mem:loadI64(ptr: buf, byteOffset: 8));
+		Assert:areEqualInt(13, Mem:loadI64(ptr: buf, byteOffset: 16));
+		Assert:areEqualInt(42, Mem:loadI64(ptr: buf, byteOffset: 24));
+		Assert:areEqualInt(100, Mem:loadI64(ptr: buf, byteOffset: 32));
+		Assert:isTrue(SysAbiCallbacks:callCount:get() >= 4);
+		Mem:free(ptr: buf);
+	}
+
+	Function is testOsGatedSysAbiElision(){
+		local Int32 is res: 7 as Int32;
+		if { Process:osName() == 'windows' && false } then {
+			res: SysAbiFakeWin:nonexistentWinOnlySymbol(x: 1 as Int32);
+		}
+		if { Process:osName() == 'macos' && false } then {
+			res: SysAbiFakeMac:nonexistentMacOnlySymbol(x: 2 as Int32);
+		}
+		Assert:areEqualInt(7, res as Int);
+	}
+}
+
+Class is SysAbiLibC{
+	replace [String] is namespace: ['test', 'sysabi', 'c'];
+
+	held Function of Int32 is abs(Int32 is x);
+	held Function of Int is strlen(RawPtr is s);
+	held Function of Int32 is memcmp(RawPtr is a, RawPtr is b, Int is n);
+	held Function is qsort(RawPtr is base, Int is nmemb, Int is size, RawPtr is compar);
+}
+
+Class is SysAbiCallbacks{
+	replace [String] is namespace: ['test', 'sysabi', 'c'];
+
+	merge [[String]] is using: [
+		['base', 'sys', as Mem()]
+	];
+
+	held |Int| is callCount: 0;
+
+	held Function of Int32 is cmpI64(RawPtr is a, RawPtr is b){
+		SysAbiCallbacks:callCount:add(delta: 1);
+		local Int is va: Mem:loadI64(ptr: a as Int, byteOffset: 0);
+		local Int is vb: Mem:loadI64(ptr: b as Int, byteOffset: 0);
+		if { va < vb } then { return -1 as Int32; }
+		if { va > vb } then { return 1 as Int32; }
+		return 0 as Int32;
+	}
+}
+
+Class is SysAbiFakeWin{
+	replace [String] is namespace: ['test', 'sysabi', 'windows'];
+	held [String] is linkLibs: ['nonexistent_win_only_lib_xyz'];
+
+	held Function of Int32 is nonexistentWinOnlySymbol(Int32 is x);
+}
+
+Class is SysAbiFakeMac{
+	replace [String] is namespace: ['test', 'sysabi', 'macos'];
+	held [String] is linkFrameworks: ['NonexistentMacOnlyFrameworkXyz'];
+
+	held Function of Int32 is nonexistentMacOnlySymbol(Int32 is x);
+}

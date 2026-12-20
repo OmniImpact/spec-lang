@@ -145,6 +145,17 @@ Class of SpecOptimizer is DevirtPass{
 						}
 						return false;
 					},
+					IrInst:IrCallVariadic: local Function of Boolean(
+						String is dst, Boolean is hasDst, IrType is retType, String is callee,
+						[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+					){
+						local Int is ai: 0;
+						while { ai < args:length() } {
+							if { args:get(index: ai, default: '') == selfName } then { return true; }
+							ai++;
+						}
+						return false;
+					},
 					IrInst:IndirectCall: local Function of Boolean(
 						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args
 					){
@@ -445,6 +456,13 @@ Class of SpecOptimizer is DevirtPass{
 				local Int is i: 0;
 				while { i < args:length() } { usedRegs:set(key: args:get(index: i, default: ''), value: true); i++; }
 			},
+			IrInst:IrCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				local Int is i: 0;
+				while { i < args:length() } { usedRegs:set(key: args:get(index: i, default: ''), value: true); i++; }
+			},
 			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
 				usedRegs:set(key: fnPtr, value: true);
 				local Int is i: 0;
@@ -474,6 +492,17 @@ Class of SpecOptimizer is DevirtPass{
 				times args:length() { (Int is i)
 					local String is a: args:get(index: i, default: '');
 					if { knownType:has(key: a) && !(safeCall && i == 0) } then {
+						badAllocs:set(key: a, value: true);
+					}
+				}
+			},
+			IrInst:IrCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				times args:length() { (Int is i)
+					local String is a: args:get(index: i, default: '');
+					if { knownType:has(key: a) } then {
 						badAllocs:set(key: a, value: true);
 					}
 				}

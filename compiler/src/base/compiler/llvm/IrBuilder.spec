@@ -138,6 +138,7 @@ Class is IrBuilder{
 	Map of Boolean is nonEscapingFnParams: Map:init();
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
+	String is targetOs: '';
 	[Error] is errors: [];
 	[String] is warnings: [];
 	Map of Boolean is seenWarnings: Map:init();
@@ -154,6 +155,10 @@ Class is IrBuilder{
 		hStmtLowerer: IrStmtLowerer(b: :);
 		hExprLowerer: IrExprLowerer(b: :);
 		hCallLowerer: IrClosureAndCallLowerer(b: :);
+	}
+
+	Function of String is effectiveTargetOs(){
+		return if({ targetOs != '' }, { targetOs }, { Process:osName() });
 	}
 
 	Function is addError(String is msg){
@@ -1410,7 +1415,9 @@ Class is IrBuilder{
 				local String is fnName: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{m:name}}" });
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local Boolean is isKeepMethod: entryClass == '' || isSysCls || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
-				if { isKeepMethod && (!isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) && !seenFns:has(key: fnName) } then {
+				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
+					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
+				if { !skipSysAbiDecl && isKeepMethod && (!isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					buildMethod(cls: cls, m: m, fnName: fnName);
 				}
@@ -1919,7 +1926,7 @@ Class is IrBuilder{
 	}
 
 	Function is emitPoolEnter(){
-		if { isUnmanagedClass } then {
+		if { isUnmanagedClass || curFn:isCAbi } then {
 			curPoolMark: '';
 			return;
 		}
@@ -1935,7 +1942,7 @@ Class is IrBuilder{
 	}
 
 	Function is emitClaimPool(String is val){
-		if { !isUnmanagedClass && val != '' && val != 'null' } then {
+		if { !curFn:isCAbi && !isUnmanagedClass && val != '' && val != 'null' } then {
 			:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Ptr, callee: 'spec_claim_pool', argTypes: [IrType:Ptr], args: [val]));
 		}
 	}
@@ -1946,7 +1953,7 @@ Class is IrBuilder{
 	Function is emitDeferFrameEnter([Statement] is bodyStmts){
 		curFnUsesDefer: false;
 		curFnDeferExitRan: false;
-		if { :frameDeferExcluded() } then { return; }
+		if { curFn:isCAbi || :frameDeferExcluded() } then { return; }
 		if { !:bodyUsesDeferInStmts(stmts: bodyStmts) } then { return; }
 		curFnUsesDefer: true;
 		:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'Cleanup_frameEnter', argTypes: [IrType:Ptr], args: ['null']));

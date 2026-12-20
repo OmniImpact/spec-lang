@@ -352,7 +352,9 @@ Class is AstBinaryCodec{
 			writeAtom(w: w, s: expr:methodRefOwner, atoms: atoms, atomIds: atomIds);
 			writeAtom(w: w, s: expr:methodRefName, atoms: atoms, atomIds: atomIds);
 			w:writeUVarint(v: if({ expr:methodRefOverload >= 0 }, { expr:methodRefOverload }, { 0 }));
-			local Int is mrf: if({ expr:methodRefIsHeld }, { 1 }, { 0 }) + if({ expr:methodRefIsCtor }, { 2 }, { 0 });
+			local Int is mrf: if({ expr:methodRefIsHeld }, { 1 }, { 0 })
+				+ if({ expr:methodRefIsCtor }, { 2 }, { 0 })
+				+ if({ expr:isSysAbiFnPtr }, { 4 }, { 0 });
 			w:writeByte(v: mrf);
 			w:writeVarint(v: expr:methodRefBoundArity);
 		}
@@ -383,6 +385,7 @@ Class is AstBinaryCodec{
 			local Int is mrf: r:readByteOr(default: 0);
 			expr:methodRefIsHeld: (mrf & 1) != 0;
 			expr:methodRefIsCtor: (mrf & 2) != 0;
+			expr:isSysAbiFnPtr: (mrf & 4) != 0;
 			expr:methodRefBoundArity: r:readVarintOr(default: -1);
 		}
 		if { (fl & 128) != 0 } then { expr:castTargetType: readType(r: r, atoms: atoms); }

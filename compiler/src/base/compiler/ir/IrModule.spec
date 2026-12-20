@@ -17,13 +17,20 @@ Class is IrModule{
 	[String] is globalNames: [];
 	[IrType] is globalTypes: [];
 	[String] is globalInits: [];
+	[Boolean] is globalThreadLocal: [];
+	[Int] is globalArrayLen: [];
 	Map of Boolean is globalSeen: Map();
+	[String] is linkLibs: [];
+	[String] is linkFrameworks: [];
+	Map of Boolean is linkLibSeen: Map();
+	Map of Boolean is linkFwSeen: Map();
 	[String] is visitDestroyFns: [];
 	[String] is visitFns: [];
 	[Int] is rttiPairStrIds: [];
 	[String] is knownConcatFns: [];
 	[String] is knownIntToStrFns: [];
 	String is entryFunction: '';
+	Boolean is splitOsShards: false;
 
 	replace Function is init(){
 	}
@@ -44,6 +51,30 @@ Class is IrModule{
 		globalNames:push(item: name);
 		globalTypes:push(item: ty);
 		globalInits:push(item: initVal);
+		globalThreadLocal:push(item: false);
+		globalArrayLen:push(item: 0);
+	}
+
+	Function is addThreadLocalGlobal(String is name, IrType is ty, Int is arrayLen, String is initVal){
+		if { globalSeen:has(key: name) } then { return; }
+		globalSeen:set(key: name, value: true);
+		globalNames:push(item: name);
+		globalTypes:push(item: ty);
+		globalInits:push(item: initVal);
+		globalThreadLocal:push(item: true);
+		globalArrayLen:push(item: arrayLen);
+	}
+
+	Function is addLinkLib(String is lib){
+		if { lib == '' || linkLibSeen:has(key: lib) } then { return; }
+		linkLibSeen:set(key: lib, value: true);
+		linkLibs:push(item: lib);
+	}
+
+	Function is addLinkFramework(String is fw){
+		if { fw == '' || linkFwSeen:has(key: fw) } then { return; }
+		linkFwSeen:set(key: fw, value: true);
+		linkFrameworks:push(item: fw);
 	}
 
 	Function of Int is internStringLiteral(String is value){

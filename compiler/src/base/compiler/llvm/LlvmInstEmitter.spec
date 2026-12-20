@@ -420,7 +420,11 @@ Class is LlvmInstEmitter{
 		local String is paramsStr: paramParts:join(separator: ', ');
 
 		if { fn:isExternal } then {
-			return "declare {{retStr}} @{{fn:name}}({{paramsStr}})\n";
+			local String is extParams: paramsStr;
+			if { fn:isVariadic } then {
+				extParams: if({ extParams == '' }, { '...' }, { "{{extParams}}, ..." });
+			}
+			return "declare {{retStr}} @{{fn:name}}({{extParams}})\n";
 		}
 
 		local String is inlineAttr: if({ fn:alwaysInline && !debugMode }, { ' alwaysinline' }, { '' });
@@ -787,6 +791,19 @@ Class is LlvmInstEmitter{
 				local String is argsStr: formatCallArgs(argTypes: argTypes, args: args);
 				local String is rt: llvmType(ty: retType);
 				return if({ hasDst }, { "{{dst}} = call {{rt}} @{{callee}}({{argsStr}})" }, { "call {{rt}} @{{callee}}({{argsStr}})" });
+			},
+			IrInst:IrCallVariadic: local Function of String(
+				String is dst, Boolean is hasDst, IrType is retType, String is callee,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				local Array of String is fParts: Array();
+				times fixedTypes:length() { (Int is fi)
+					fParts:add(item: llvmType(ty: fixedTypes:get(index: fi)));
+				}
+				local String is fSig: if({ fParts:length() == 0 }, { '...' }, { "{{fParts:join(separator: ', ')}}, ..." });
+				local String is argsStr: formatCallArgs(argTypes: argTypes, args: args);
+				local String is rt: llvmType(ty: retType);
+				return if({ hasDst }, { "{{dst}} = call {{rt}} ({{fSig}}) @{{callee}}({{argsStr}})" }, { "call {{rt}} ({{fSig}}) @{{callee}}({{argsStr}})" });
 			},
 			IrInst:IndirectCall: local Function of String(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
 				local String is argsStr: formatCallArgs(argTypes: argTypes, args: args);

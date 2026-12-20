@@ -445,6 +445,14 @@ Class of SpecOptimizer is ConstFieldPass{
 							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldConsts: fieldConsts);
 						}
 					},
+					IrInst:IrCallVariadic: local Function(
+						String is _d, Boolean is _hd, IrType is _rt, String is _c,
+						[IrType] is _ft, [IrType] is _at, [String] is args
+					){
+						times args:length() { (Int is ai)
+							poisonIfFieldPtr(reg: args:get(index: ai), fpKey: fpKey, fieldConsts: fieldConsts);
+						}
+					},
 					IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fp, [IrType] is _at, [String] is args){
 						poisonIfFieldPtr(reg: fp, fpKey: fpKey, fieldConsts: fieldConsts);
 						times args:length() { (Int is ai)

@@ -7,7 +7,7 @@ Class is InheritanceChecker{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, Parameter, Member, MemberKind, ClassInfo, ContractMethod, MetadataField, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState]],
+		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, SysAbiChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -1082,6 +1082,9 @@ Class is InheritanceChecker{
 			]
 		}
 		checkClassUninitializedFields(classDef: classDef, classHasInit: classHasInit);
+		if { classDef:isSysAbi() } then {
+			SysAbiChecker(tc: tc):checkSysAbiClass(cls: classDef);
+		}
 		if { !tc:plugins:isEmpty() } then {
 			tc:plugins:checkClass(cls: classDef, ctx: tc:pluginContext());
 		}

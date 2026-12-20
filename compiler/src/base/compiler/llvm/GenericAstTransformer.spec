@@ -621,6 +621,7 @@ Class is GenericAstTransformer{
 			res:methodRefOverload: expr:methodRefOverload;
 			res:methodRefIsHeld: expr:methodRefIsHeld;
 			res:methodRefIsCtor: expr:methodRefIsCtor;
+			res:isSysAbiFnPtr: expr:isSysAbiFnPtr;
 			res:methodRefBoundArity: expr:methodRefBoundArity;
 		}
 		if { expr:implicitCtorType != '' } then {
@@ -861,6 +862,7 @@ Class is GenericAstTransformer{
 				nps:push(item: :transformParam(p: m:params:get(index: pi)));
 			}
 			nm:params: nps;
+			nm:isAbstract: m:isAbstract;
 			nm:body: :transformStmts(stmts: m:body);
 			return nm;
 		}

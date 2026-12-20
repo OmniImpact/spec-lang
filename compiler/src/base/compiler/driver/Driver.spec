@@ -70,6 +70,7 @@ Class is Driver{
 	local Map of String is builtPendingTcOkPaths: Map();
 	local Map of String is builtPendingSpeciPaths: Map();
 	local Map of String is builtPendingSpeciBlobs: Map();
+	local Map of IrModule is builtOsShardMods: Map();
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
 	local Boolean is builtUsesAudio: false;
@@ -159,7 +160,9 @@ Class is Driver{
 		String is libCacheFlags,
 		ThreadScope is scope,
 		Int is threadCount,
-		CompilationReport is report
+		CompilationReport is report,
+		String is targetOs: '',
+		String is emitOsShardsDir: ''
 	){
 		builtClassCount: 0;
 		builtMethodCount: 0;
@@ -169,6 +172,7 @@ Class is Driver{
 		builtPendingTcOkPaths: Map();
 		builtPendingSpeciPaths: Map();
 		builtPendingSpeciBlobs: Map();
+		builtOsShardMods: Map();
 		builtLoadMs: 0;
 		builtCheckMs: 0;
 		builtIrGenT0: 0;
@@ -291,6 +295,7 @@ Class is Driver{
 
 		builtIrGenT0: Process:clockMs();
 		local IrBuilder is irb: ();
+		irb:targetOs: targetOs;
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
@@ -301,6 +306,25 @@ Class is Driver{
 			irb:libCacheCompilerId: compFp;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
+		if { emitOsShardsDir != '' } then {
+			irMod:splitOsShards: true;
+			local String is mainOs: irb:effectiveTargetOs();
+			local [String] is shardOses: ['linux', 'macos', 'windows'];
+			each shardOses { (String is osNm)
+				if { osNm == mainOs } then {
+					builtOsShardMods:set(key: osNm, value: irMod);
+				} else {
+					local IrBuilder is osIrb: ();
+					osIrb:targetOs: osNm;
+					osIrb:entryInitOwner: entryInitOwner;
+					osIrb:entryInitOverloadIndex: entryInitOverloadIndex;
+					osIrb:entryInitTakesMap: entryInitTakesMap;
+					local IrModule is osMod: osIrb:buildProgram(program: program, entryClass: entryName);
+					osMod:splitOsShards: true;
+					builtOsShardMods:set(key: osNm, value: osMod);
+				}
+			}
+		}
 		if { irb:omittedTierMissPaths:length() > 0 } then {
 			loader:cleanup();
 			return loadCheckAndBuildIr(
@@ -1420,10 +1444,14 @@ Class is Driver{
 			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL';
 		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
 		local Boolean is useLibCache: useShardsCfg && !cli:getBool(name: 'debug') && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
-		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{Process:osName()}}";
+		local String is targetOs: args:getString(key: 'target-os');
+		local String is emitOsShardsDir: args:getString(key: 'emit-os-shards');
+		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
+		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{effOs}}";
 		local IrModule is irMod: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
-			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report
+			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,
+			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir
 		);
 		if { builtFailed } then {
 			report:stopControlLoop();
@@ -1516,6 +1544,17 @@ Class is Driver{
 			llLines: llText:countByte(byteVal: 10);
 			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
+			if { emitOsShardsDir != '' } then {
+				local [String] is shardOses: ['linux', 'macos', 'windows'];
+				each shardOses { (String is osNm)
+					local IrModule is osMod: builtOsShardMods:get(key: osNm, default: IrModule());
+					if { osNm != effOs } then {
+						runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
+					}
+					local String is osLl: emitter:emitOsShard(mod: osMod);
+					fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
+				}
+			}
 		}
 		local Int is genMs: Process:clockMs() - builtIrGenT0;
 		local Int is emitMs: Process:clockMs() - emitT0;
@@ -1555,6 +1594,15 @@ Class is Driver{
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
 		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
+		each irMod:linkLibs { (String is ll)
+			llOsFlags:add(item: "-l{{ll}}");
+		}
+		if { Process:osName() == 'macos' } then {
+			each irMod:linkFrameworks { (String is fw)
+				llOsFlags:add(item: '-framework');
+				llOsFlags:add(item: fw);
+			}
+		}
 		local Int is llCcT0: Process:clockMs();
 		if { builtCachedLibObjPaths:length() > 0 } then {
 			each builtCachedLibObjPaths { (String is op)

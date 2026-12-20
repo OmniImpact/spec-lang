@@ -5,17 +5,24 @@ Class is IrClosureAndCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer]],
-		['base', 'compiler', 'ast', [ClassInfo, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, CallLowerer, LlvmRuntimePrelude]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()]
 	];
 
 	IrBuilder is b;
+	local Map of Boolean is seenSysAbiExterns: Map();
 
 	replace Function is init(IrBuilder is b){
 		:b: b;
+		local Array of String is preC: LlvmRuntimePrelude:declaredCSymbols();
+		times preC:length() { (Int is pi)
+			seenSysAbiExterns:set(key: preC:get(index: pi, default: ''), value: true);
+		}
 	}
 
 	Function of String is lowerAnonFn(Type is returnType, [Parameter] is params, [Statement] is body, Boolean is isConcurrentTask: false){
@@ -300,7 +307,191 @@ Class is IrClosureAndCallLowerer{
 
 	## Lowers a first-class method reference (`vm:onAppInput`, `:handleClick`, `Math:clamp`, `Point:init`)
 	## into a `SpecClosure` with bind-time vtable resolution for virtual instance methods.
+	local Function is registerSysAbiLinks(ClassInfo is cls){
+		each cls:metadataStringList(fieldName: 'linkLibs') { (String is lib)
+			b:mod:addLinkLib(lib: lib);
+		}
+		each cls:metadataStringList(fieldName: 'linkFrameworks') { (String is fw)
+			b:mod:addLinkFramework(fw: fw);
+		}
+	}
+
+	local Function is ensureSysAbiExternDeclared(ClassInfo is cls, Member is m){
+		registerSysAbiLinks(cls: cls);
+		if { seenSysAbiExterns:has(key: m:name) } then { return; }
+		seenSysAbiExterns:set(key: m:name, value: true);
+		local IrType is retTy: b:methodReturnType(mt: m:memberType);
+		local IrFunction is extFn: (name: m:name, retType: retTy);
+		extFn:isExternal: true;
+		extFn:isCAbi: true;
+		extFn:sysAbiOs: cls:sysAbiTargetOs();
+		times m:params:length() { (Int is pi)
+			local Parameter is p: m:params:get(index: pi);
+			if { p:isVariadic } then {
+				extFn:isVariadic: true;
+			} else {
+				extFn:addParam(name: '%p_' . p:name, ty: b:irTypeForNode(t: p:paramType));
+			}
+		}
+		b:mod:addFunction(fn: extFn);
+	}
+
+	local Function of Member is findHeldMemberOnClass(ClassInfo is cls, String is mname){
+		local Member is found: (kind: MemberKind:METHOD);
+		local Int is mi: 0;
+		while { mi < cls:members:length() } {
+			local Member is m: cls:members:get(index: mi);
+			if { m:kind == MemberKind:METHOD && m:name == mname && m:hasModifier(kw: Keyword:HELD) } then {
+				return m;
+			}
+			mi++;
+		}
+		return found;
+	}
+
+	local Function of ClassInfo is lookupSysAbiClass(String is nm){
+		if { nm == '' } then { return ClassInfo:EMPTY; }
+		local ClassInfo is cls: b:clsMap:get(key: nm, default: ClassInfo:EMPTY);
+		if { cls:name == '' && b:clsQNameMap:has(key: nm) } then {
+			cls: b:clsMap:get(key: b:clsQNameMap:get(key: nm, default: nm), default: ClassInfo:EMPTY);
+		}
+		if { cls:name != '' && cls:isSysAbi() } then { return cls; }
+		return ClassInfo:EMPTY;
+	}
+
+	local Function of ClassInfo is resolveSysAbiTargetClass(Expression is target){
+		local String is nm: match(on: target, when: [
+			Expression:Ident: local Function of String(String is id){ return id; },
+			Expression:Path: local Function of String([String] is segs){
+				if { segs:length() == 0 } then { return ''; }
+				local String is full: Array(segs):join(separator: ':');
+				if { b:clsMap:has(key: full) } then { return full; }
+				return segs:get(index: segs:length() - 1);
+			},
+			else: { '' }
+		]);
+		return lookupSysAbiClass(nm: nm);
+	}
+
+	local Function of String is lowerSysAbiFnPtr(Expression is expr){
+		local ClassInfo is cls: lookupSysAbiClass(nm: expr:methodRefOwner);
+		if { cls:name == '' } then { return 'null'; }
+		local String is tgtOs: cls:sysAbiTargetOs();
+		if { tgtOs != '' && tgtOs != b:effectiveTargetOs() } then {
+			return 'null';
+		}
+		local Member is m: findHeldMemberOnClass(cls: cls, mname: expr:methodRefName);
+		if { m:name == '' } then { return 'null'; }
+		local String is symName: '';
+		if { m:isAbstract } then {
+			ensureSysAbiExternDeclared(cls: cls, m: m);
+			symName: m:name;
+		} else {
+			symName: "{{b:irStructNameForClass(cls: cls)}}_{{m:name}}";
+		}
+		local String is fnPtr: b:nextTmp();
+		b:emit(inst: IrInst:GlobalAddr(dst: fnPtr, globalName: symName));
+		return fnPtr;
+	}
+
+	local Function of IrType is promoteCAbiVarArgType(IrType is ty){
+		if { ty == IrType:F32 } then { return IrType:F64; }
+		if { ty == IrType:I1 || ty == IrType:I8 || ty == IrType:I16 } then { return IrType:I32; }
+		return ty;
+	}
+
+	local Function of String is lowerSysAbiCall(Expression is expr, CallData is call, ClassInfo is cls, Member is m){
+		local IrType is retTy: b:methodReturnType(mt: m:memberType);
+		local String is tgtOs: cls:sysAbiTargetOs();
+		if { tgtOs != '' && tgtOs != b:effectiveTargetOs() } then {
+			return if({ retTy == IrType:Void }, { '' }, { b:emitDefaultVal(ty: retTy) });
+		}
+		local Boolean is isExtern: m:isAbstract;
+		local Boolean is hasVar: false;
+		local [IrType] is fixedTypes: [];
+		times m:params:length() { (Int is pi)
+			local Parameter is p: m:params:get(index: pi);
+			if { p:isVariadic } then {
+				hasVar: true;
+			} else {
+				fixedTypes:push(item: b:irTypeForNode(t: p:paramType));
+			}
+		}
+		local String is callee: '';
+		if { isExtern } then {
+			ensureSysAbiExternDeclared(cls: cls, m: m);
+			callee: m:name;
+		} else {
+			callee: "{{b:irStructNameForClass(cls: cls)}}_{{m:name}}";
+		}
+		local Int is nFixed: fixedTypes:length();
+		local [String] is fixedVals: [];
+		times nFixed { (Int is _fi) fixedVals:push(item: ''); }
+		local [IrType] is varArgTypes: [];
+		local [String] is varArgVals: [];
+		times call:args:length() { (Int is ai)
+			local NamedArg is na: call:args:get(index: ai);
+			local Expression is ae: na:value;
+			local String is rawV: b:lowerExpr(expr: ae);
+			local IrType is srcTy: b:irTypeForSem(st: ae:getSemType());
+			local Int is pIdx: ai;
+			if { na:name != '' } then {
+				times nFixed { (Int is fi)
+					if { m:params:get(index: fi):name == na:name } then { pIdx: fi; }
+				}
+			}
+			if { pIdx < nFixed } then {
+				local IrType is wantTy: fixedTypes:get(index: pIdx);
+				fixedVals:set(index: pIdx, item: b:castIfNeeded(val: rawV, fromTy: srcTy, toTy: wantTy));
+			} else {
+				local IrType is promTy: promoteCAbiVarArgType(ty: srcTy);
+				local String is promV: if({ promTy != srcTy }, { b:castIfNeeded(val: rawV, fromTy: srcTy, toTy: promTy) }, { rawV });
+				varArgTypes:push(item: promTy);
+				varArgVals:push(item: promV);
+			}
+		}
+		local [IrType] is argTypes: [];
+		local [String] is argVals: [];
+		times nFixed { (Int is fi)
+			local IrType is wt: fixedTypes:get(index: fi);
+			local String is fv: fixedVals:get(index: fi, default: '');
+			if { fv == '' } then {
+				local Parameter is fp: m:params:get(index: fi);
+				if { fp:hasDefault } then {
+					local String is dv: b:lowerExpr(expr: fp:defaultExpr);
+					local IrType is dty: b:irTypeForSem(st: fp:defaultExpr:getSemType());
+					fv: if({ dty != IrType:Void && dty != wt }, { b:castIfNeeded(val: dv, fromTy: dty, toTy: wt) }, { dv });
+				} else {
+					fv: b:emitDefaultVal(ty: wt);
+				}
+			}
+			argTypes:push(item: wt);
+			argVals:push(item: fv);
+		}
+		times varArgVals:length() { (Int is vi)
+			argTypes:push(item: varArgTypes:get(index: vi));
+			argVals:push(item: varArgVals:get(index: vi));
+		}
+		local Boolean is hasDst: retTy != IrType:Void;
+		local String is dst: if({ hasDst }, { b:nextTmp() }, { '' });
+		if { hasVar } then {
+			b:emit(inst: IrInst:IrCallVariadic(
+				dst: dst, hasDst: hasDst, retType: retTy, callee: callee,
+				fixedTypes: fixedTypes, argTypes: argTypes, args: argVals
+			));
+		} else {
+			b:emit(inst: IrInst:IrCall(
+				dst: dst, hasDst: hasDst, retType: retTy, callee: callee,
+				argTypes: argTypes, args: argVals
+			));
+		}
+		return dst;
+	}
+
 	Function of String is lowerMethodRef(Expression is expr, String is recvObj, String is recvStruct){
+		if { expr:isSysAbiFnPtr } then {
+			return lowerSysAbiFnPtr(expr: expr);
+		}
 		local String is mname: expr:methodRefName;
 		local String is ovSuf: if({ expr:methodRefOverload > 0 }, { "_{{(expr:methodRefOverload + 1)}}" }, { '' });
 		local String is ownerStruct: b:cStructName(qname: expr:methodRefOwner);
@@ -1460,6 +1651,13 @@ Class is IrClosureAndCallLowerer{
 		}
 		if { callTargetSem:isQueue() } then {
 			return lowerQueueCall(call: call, elemSem: callTargetSem:queueElem());
+		}
+		local ClassInfo is abiCls: resolveSysAbiTargetClass(target: call:target);
+		if { abiCls:name != '' } then {
+			local Member is abiM: findHeldMemberOnClass(cls: abiCls, mname: call:name);
+			if { abiM:name != '' } then {
+				return lowerSysAbiCall(expr: expr, call: call, cls: abiCls, m: abiM);
+			}
 		}
 		if { call:name == 'init' && expr:getSemType():isLocked() && call:args:length() == 1 } then {
 			local Expression is la0: call:args:get(index: 0):value;
