@@ -91,6 +91,7 @@ Class is IrBuilder{
 	[String] is libDirs: [];
 	[String] is libTierNames: [];
 	[String] is libTierPrefixes: [];
+	Map of Int is structTierMap: Map();
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
 	[String] is omittedTierMissPaths: [];
@@ -812,25 +813,23 @@ Class is IrBuilder{
 	}
 
 	Function is emit(IrInst is inst){
-		if { !blkTerminated } then {
-			local Boolean is hoisted: false;
-			match inst when [
-				IrInst:Alloca: local Function(String is slot, IrType is ty){
-					if { curFn:blocks:length() > 0 } then {
-						local IrBlock is entryBlk: curFn:blocks:get(index: 0);
-						if { curBlk:label != entryBlk:label } then {
-							if { ty == IrType:Ptr } then {
-								entryBlk:prependAt(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr), line: currentLine, col: currentCol);
-							}
-							entryBlk:prependAt(inst: inst, line: currentLine, col: currentCol);
-							hoisted: true;
+		local Boolean is hoisted: false;
+		match inst when [
+			IrInst:Alloca: local Function(String is slot, IrType is ty){
+				if { curFn:blocks:length() > 0 } then {
+					local IrBlock is entryBlk: curFn:blocks:get(index: 0);
+					if { curBlk:label != entryBlk:label || blkTerminated } then {
+						if { ty == IrType:Ptr } then {
+							entryBlk:prependAt(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr), line: currentLine, col: currentCol);
 						}
+						entryBlk:prependAt(inst: inst, line: currentLine, col: currentCol);
+						hoisted: true;
 					}
 				}
-			] default {}
-			if { !hoisted } then {
-				curBlk:appendAt(inst: inst, line: currentLine, col: currentCol);
 			}
+		] default {}
+		if { !hoisted && !blkTerminated } then {
+			curBlk:appendAt(inst: inst, line: currentLine, col: currentCol);
 		}
 	}
 
@@ -1141,13 +1140,15 @@ Class is IrBuilder{
 	local Function of Int is vtableTierForRawClass(ClassInfo is cls){
 		if { cls:sourceFile == '' || cls:isSpecializedGeneric || cls:isAnonymous } then { return -1; }
 		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
+		local Int is foundTier: -1;
 		if { libTierPrefixes:length() > 1 } then {
 			range 1 libTierPrefixes:length() { (Int is ti)
-				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
-					return ti;
+				if { foundTier < 0 && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
+					foundTier: ti;
 				}
 			}
 		}
+		if { foundTier >= 0 } then { return foundTier; }
 		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then { return 0; }
 		return -1;
 	}
@@ -1314,6 +1315,9 @@ Class is IrBuilder{
 		if { sname == 'Map' || specBaseMap:get(key: sname, default: '') == 'Map' } then { qnName: 'Map'; }
 		st:qualifiedName: qnName;
 		st:isAnonymous: cls:isAnonymous;
+		if { !cls:isSpecializedGeneric } then {
+			structTierMap:set(key: st:name, value: libTierForClass(cls: cls));
+		}
 		st:fullName: cls:fullQualifiedName();
 		if { cls:sourceFile != '' } then {
 			local Array of String is srcSegs: cls:sourceFile:split(delimiter: '/');
@@ -1479,11 +1483,15 @@ Class is IrBuilder{
 	local Function of Boolean is isStdlibSourcePath(String is rawPath){
 		if { rawPath == '' } then { return false; }
 		local String is sf: canonicalizePath(rawPath: rawPath);
+		local Boolean is inExplicitLib: false;
 		if { libTierPrefixes:length() > 1 } then {
 			range 1 libTierPrefixes:length() { (Int is ti)
-				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then { return false; }
+				if { !inExplicitLib && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
+					inExplicitLib: true;
+				}
 			}
 		}
+		if { inExplicitLib } then { return false; }
 		return sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
 	}
 
@@ -1519,13 +1527,15 @@ Class is IrBuilder{
 			return 0;
 		}
 		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
+		local Int is foundTier: -1;
 		if { libTierPrefixes:length() > 1 } then {
 			range 1 libTierPrefixes:length() { (Int is ti)
-				if { sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
-					return ti;
+				if { foundTier < 0 && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
+					foundTier: ti;
 				}
 			}
 		}
+		if { foundTier >= 0 } then { return foundTier; }
 		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then {
 			return 0;
 		}
@@ -1687,6 +1697,7 @@ Class is IrBuilder{
 
 	local Function of String is buildTierLayoutHash(
 		String is prevTierKey,
+		Int is curTier,
 		Int is vLim,
 		[ClassInfo] is tierClasses,
 		Map of Boolean is reachableClassMethods
@@ -1698,13 +1709,15 @@ Class is IrBuilder{
 		h: fnvMixInt(h: h, v: vLim);
 		h: fnvMixStr(h: h, s: libOverrideVtableSig);
 		each tierClasses { (ClassInfo is tc)
-			local String is tsn: tc:fullQualifiedName();
-			h: fnvMixStr(h: h, s: tsn);
-			h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:__live__") }, { 1 }, { 0 }));
-			each tc:members { (MemberInfo is tm)
-				if { tm:kind == MemberKind:METHOD } then {
-					h: fnvMixStr(h: h, s: tm:name);
-					h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:{{tm:name}}") }, { 1 }, { 0 }));
+			if { !tc:isAnonymous && !tc:isSpecializedGeneric } then {
+				local String is tsn: tc:fullQualifiedName();
+				h: fnvMixStr(h: h, s: tsn);
+				h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:__live__") }, { 1 }, { 0 }));
+				each tc:members { (MemberInfo is tm)
+					if { tm:kind == MemberKind:METHOD } then {
+						h: fnvMixStr(h: h, s: tm:name);
+						h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:{{tm:name}}") }, { 1 }, { 0 }));
+					}
 				}
 			}
 		}
@@ -1712,16 +1725,19 @@ Class is IrBuilder{
 			h: fnvMixStr(h: h, s: lit);
 		}
 		each mod:structs { (IrStruct is st)
-			h: fnvMixStr(h: h, s: st:name);
-			h: fnvMixInt(h: h, v: st:fieldNames:length());
-			range 0 st:fieldNames:length() { (Int is fi)
-				h: fnvMixStr(h: h, s: st:fieldNames:get(index: fi));
-				h: fnvMixStr(h: h, s: st:fieldTypes:get(index: fi):name());
-			}
-			h: fnvMixInt(h: h, v: st:vtableMethodNames:length());
-			range 0 st:vtableMethodNames:length() { (Int is vi)
-				h: fnvMixStr(h: h, s: st:vtableMethodNames:get(index: vi));
-				h: fnvMixStr(h: h, s: st:vtableFns:get(index: vi));
+			local Int is stTier: structTierMap:get(key: st:name, default: -1);
+			if { !st:isAnonymous && stTier >= 0 && stTier <= curTier } then {
+				h: fnvMixStr(h: h, s: st:name);
+				h: fnvMixInt(h: h, v: st:fieldNames:length());
+				range 0 st:fieldNames:length() { (Int is fi)
+					h: fnvMixStr(h: h, s: st:fieldNames:get(index: fi));
+					h: fnvMixStr(h: h, s: st:fieldTypes:get(index: fi):name());
+				}
+				h: fnvMixInt(h: h, v: st:vtableMethodNames:length());
+				range 0 st:vtableMethodNames:length() { (Int is vi)
+					h: fnvMixStr(h: h, s: st:vtableMethodNames:get(index: vi));
+					h: fnvMixStr(h: h, s: st:vtableFns:get(index: vi));
+				}
 			}
 		}
 		each mod:globalNames { (String is gn)
@@ -1764,7 +1780,7 @@ Class is IrBuilder{
 				local String is tierKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: tierName, sourcePaths: tierPaths,
-					layoutHash: buildTierLayoutHash(prevTierKey: prevTierKey, vLim: vLim, tierClasses: tierClasses, reachableClassMethods: reachableClassMethods)
+					layoutHash: buildTierLayoutHash(prevTierKey: prevTierKey, curTier: ti, vLim: vLim, tierClasses: tierClasses, reachableClassMethods: reachableClassMethods)
 				);
 				prevTierKey: tierKey;
 				local Boolean is hit: tryLoadLibTierCache(
