@@ -1894,7 +1894,14 @@ Class is IrClosureAndCallLowerer{
 		}
 		local String is provObj: b:nextTmp();
 		b:emit(inst: IrInst:AllocObj(dst: provObj, structName: provStruct, destroyFn: b:destroyFnFor(structName: provStruct)));
-		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: provStruct . '_init', argTypes: [IrType:Ptr], args: [provObj]));
+		local String is initCallee: provStruct . '_init';
+		local [IrType] is initArgTypes: [IrType:Ptr];
+		local [String] is initArgs: [provObj];
+		if { b:methodParams:has(key: initCallee) } then {
+			local [NamedArg] is emptyCallArgs: [];
+			lowerCallArgs(fnKey: initCallee, callArgs: emptyCallArgs, argTypes: initArgTypes, argVals: initArgs);
+		}
+		b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: initCallee, argTypes: initArgTypes, args: initArgs));
 		b:emitClaimPool(val: provObj);
 		return provObj;
 	}
