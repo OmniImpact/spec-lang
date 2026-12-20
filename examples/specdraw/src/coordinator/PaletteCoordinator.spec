@@ -147,16 +147,20 @@ Class of IPaletteCoordinator is PaletteCoordinator{
 	local Function of String is uniqueName(String is baseName){
 		local String is candidate: baseName;
 		local Int is suffix: 1;
-		forever {
+		local Boolean is found: false;
+		while { !found } {
 			local Boolean is taken: false;
 			local Int is i: 0;
 			while { i < palettesList:length() } {
 				if { palettesList:get(index: i):name == candidate } then { taken: true; }
 				i: i + 1;
 			}
-			if { !taken } then { return candidate; }
-			suffix: suffix + 1;
-			candidate: "{{baseName}} {{suffix}}";
+			if { !taken } then {
+				found: true;
+			} else {
+				suffix: suffix + 1;
+				candidate: "{{baseName}} {{suffix}}";
+			}
 		}
 		return candidate;
 	}
