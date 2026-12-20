@@ -8,7 +8,7 @@ Class is IrBuilder{
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [ClassAbiHash, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map, as Sort()]],
@@ -95,7 +95,6 @@ Class is IrBuilder{
 	Map of Int is structTierMap: Map();
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
-	[String] is omittedTierMissPaths: [];
 	[String] is cachedLibObjPaths: [];
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
@@ -1377,9 +1376,7 @@ Class is IrBuilder{
 		Map of Boolean is seenFns
 	){
 		if { cls:bodiesOmitted } then {
-			if { cls:sourceFile != '' } then {
-				omittedTierMissPaths:push(item: cls:sourceFile);
-			}
+			addError(msg: "Internal cache invariant violation: attempted to lower body-omitted class '{{cls:fullQualifiedName()}}' ({{cls:sourceFile}}).");
 			return;
 		}
 		local Boolean is isSysCls: bindings:isSysinternal(cls: cls);
@@ -1686,14 +1683,6 @@ Class is IrBuilder{
 		Map of Boolean is reachableClassMethods,
 		Map of Boolean is seenFns
 	){
-		local Boolean is hasOmitted: false;
-		each tierClasses { (ClassInfo is oc)
-			if { oc:bodiesOmitted && oc:sourceFile != '' } then {
-				hasOmitted: true;
-				omittedTierMissPaths:push(item: oc:sourceFile);
-			}
-		}
-		if { hasOmitted } then { return; }
 		local LibCacheSlice is slice: (
 			name: tierName,
 			cacheKey: tierKey,
@@ -1909,32 +1898,6 @@ Class is IrBuilder{
 		return parts:join(separator: '');
 	}
 
-	local Function of String is buildClassLayoutHash(String is clsName, [ClassInfo] is clsGroup){
-		local Int is h: -3750763034362895579;
-		h: fnvMixStr(h: h, s: 'per-cls-v1');
-		h: fnvMixStr(h: h, s: clsName);
-		each clsGroup { (ClassInfo is tc)
-			if { !tc:isAnonymous && !tc:isSpecializedGeneric } then {
-				local String is tsn: tc:fullQualifiedName();
-				h: fnvMixStr(h: h, s: tsn);
-				local IrStruct is st: mod:findStruct(name: irStructNameForClass(cls: tc));
-				if { st:name != '' && !st:isAnonymous } then {
-					h: fnvMixInt(h: h, v: st:fieldNames:length());
-					range 0 st:fieldNames:length() { (Int is fi)
-						h: fnvMixStr(h: h, s: st:fieldNames:get(index: fi));
-						h: fnvMixStr(h: h, s: st:fieldTypes:get(index: fi):name());
-					}
-				}
-				each tc:members { (MemberInfo is tm)
-					if { tm:kind == MemberKind:METHOD } then {
-						h: fnvMixStr(h: h, s: tm:name);
-					}
-				}
-			}
-		}
-		return "{{h}}";
-	}
-
 	local Function is emitClassesWithLibCache(
 		[ClassInfo] is allClasses,
 		String is entryClass,
@@ -1993,6 +1956,8 @@ Class is IrBuilder{
 				deferredSpecClasses:push(item: aCls);
 			}
 		}
+		local ClassAbiHash is abiHasher: ();
+		abiHasher:prepare(classes: allClasses);
 		Sort:sortStrings(values: clsKeys);
 		each clsKeys { (String is cName)
 			local [ClassInfo] is cGroup: classesByKey:get(key: cName, default: []);
@@ -2002,7 +1967,7 @@ Class is IrBuilder{
 				local String is cKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: sliceName, sourcePaths: cPaths,
-					layoutHash: buildClassLayoutHash(clsName: cName, clsGroup: cGroup)
+					layoutHash: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup)
 				);
 				local Boolean is hit: tryLoadLibTierCache(
 					dir: dir, tierName: sliceName, tierKey: cKey, tierClasses: cGroup,

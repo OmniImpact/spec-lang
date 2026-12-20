@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		['base', 'compiler', 'loader', [Loader, InstanceImportSynthesizer]],
 		['base', 'compiler', 'checker', [TypeChecker, CheckerScopeState, TypeAssignability, ThreadingChecker, AccessAndVisibilityChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
-		['base', 'compiler', 'ir', IrType],
+		['base', 'compiler', 'ir', [ClassAbiHash, IrType]],
 		['base', 'compiler', 'llvm', [IrBuilder, IrFnState, ControlFlowCallLowerer, InlineScopeSnapshot, LlvmInstEmitter, LlvmStructLayout, LlvmRuntimePrelude, GenericSpecializer]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'sys', [DateTime, SourceLocation]],
@@ -388,5 +388,48 @@ Class of SpecUnitTest is TestCompilerUtilities{
 		Assert:isTrue(rendered:contains(needle: "╠ [3:18] `Demo:run()` in `/tmp/diag_renderer_test.spec`"));
 		Assert:isTrue(rendered:contains(needle: "╚ [10:3] `Main:init()` in `Main.spec`"));
 		Assert:isTrue(rendered:contains(needle: "Note: Convert with `parseInt()` or change `n` to `String`."));
+	}
+
+	## Verifies ClassAbiHash invalidates callers when a dependency's ABI changes
+	## while staying stable across method-body edits and unrelated extra classes.
+	Function is testClassAbiHashDependencyInvalidation(){
+		local Member is nsA: (kind: MemberKind:FIELD, name: 'namespace', hasInit: true, initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'demo')]));
+		local Member is fArgb: (kind: MemberKind:FIELD, name: 'argb', memberType: Type(name: 'Int'));
+		local Member is mAlpha: (kind: MemberKind:METHOD, name: 'alpha', memberType: Type(name: 'Int'));
+		local ClassInfo is depV1: (name: 'Color', baseClass: '', members: [nsA, fArgb, mAlpha]);
+
+		local Member is usingDep: (
+			kind: MemberKind:FIELD,
+			name: 'using',
+			hasInit: true,
+			initExpr: Expression:ArrayLit(items: [
+				Expression:ArrayLit(items: [Expression:StringLit(value: 'demo'), Expression:Ident(name: 'Color')])
+			])
+		);
+		local Member is fCol: (kind: MemberKind:FIELD, name: 'c', memberType: Type(name: 'Color'));
+		local ClassInfo is caller: (name: 'Fill', baseClass: '', members: [nsA, usingDep, fCol]);
+
+		local ClassAbiHash is h1: ();
+		h1:prepare(classes: [depV1, caller]);
+		local String is sigBase: h1:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]);
+
+		# Adding an unrelated same-named class in another namespace must not change Fill's ABI hash.
+		local Member is nsOther: (
+			kind: MemberKind:FIELD,
+			name: 'namespace',
+			hasInit: true,
+			initExpr: Expression:ArrayLit(items: [Expression:StringLit(value: 'other')])
+		);
+		local ClassInfo is unrelated: (name: 'Color', baseClass: '', members: [nsOther]);
+		local ClassAbiHash is h2: ();
+		h2:prepare(classes: [depV1, caller, unrelated]);
+		Assert:areEqualString(sigBase, h2:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]));
+
+		# Adding a field to demo:Color MUST change Fill's ABI hash.
+		local Member is fExtra: (kind: MemberKind:FIELD, name: 'label', memberType: Type(name: 'String'));
+		local ClassInfo is depV2: (name: 'Color', baseClass: '', members: [nsA, fArgb, fExtra, mAlpha]);
+		local ClassAbiHash is h3: ();
+		h3:prepare(classes: [depV2, caller]);
+		Assert:isFalse(sigBase == h3:hashClassGroup(clsName: 'cls_demo_Fill', clsGroup: [caller]));
 	}
 }

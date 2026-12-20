@@ -24,7 +24,7 @@ Class is Driver{
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
-		['base', 'compiler', 'ir', [IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [ClassAbiHash, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
 		['base', 'struct', [Array, Map, as Sort()]],
@@ -67,7 +67,6 @@ Class is Driver{
 	local [String] is builtCachedLibObjPaths: [];
 	local [LibCacheSlice] is builtPendingLibSlices: [];
 	local Map of Boolean is builtPendingLibFnNames: Map();
-	local Map of String is builtPendingTcOkPaths: Map();
 	local Map of String is builtPendingSpeciPaths: Map();
 	local Map of String is builtPendingSpeciBlobs: Map();
 	local Map of IrModule is builtOsShardMods: Map();
@@ -166,15 +165,13 @@ Class is Driver{
 		Boolean is useSharedLoader: false,
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
-		String is sharedCompFp: '',
-		Map of Boolean is forceSourcePaths: Map()
+		String is sharedCompFp: ''
 	){
 		builtClassCount: 0;
 		builtMethodCount: 0;
 		builtCachedLibObjPaths: [];
 		builtPendingLibSlices: [];
 		builtPendingLibFnNames: Map();
-		builtPendingTcOkPaths: Map();
 		builtPendingSpeciPaths: Map();
 		builtPendingSpeciBlobs: Map();
 		builtOsShardMods: Map();
@@ -256,11 +253,6 @@ Class is Driver{
 		# 2. Semantic static type checking.
 		report:stageStart(n: 2, total: 6, phase: 'check', label: 'type checking');
 		local Int is checkT0: Process:clockMs();
-		if { forceSourcePaths:keys():length() > 0 } then {
-			local [String] is forceList: [];
-			each forceSourcePaths:keys() { (String is fsp) forceList:push(item: fsp); }
-			loader:reparseOmittedFiles(program: program, paths: forceList, scope: scope, threads: threadCount);
-		}
 		local Int is skippedTcClasses: 0;
 		if { useSharedLoader } then {
 			skippedTcClasses: applyVerifiedLibPaths(
@@ -271,8 +263,20 @@ Class is Driver{
 			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
-				verifiedLibPaths: sharedVerifiedLibPaths, forceSourcePaths: forceSourcePaths
+				verifiedLibPaths: sharedVerifiedLibPaths
 			);
+		} else {
+			local [String] is omittedNoCache: [];
+			local Map of Boolean is seenNoCache: Map();
+			each program:classes { (ClassInfo is ncCls)
+				if { ncCls:bodiesOmitted && ncCls:sourceFile != '' && !seenNoCache:has(key: ncCls:sourceFile) } then {
+					seenNoCache:set(key: ncCls:sourceFile, value: true);
+					omittedNoCache:push(item: ncCls:sourceFile);
+				}
+			}
+			if { omittedNoCache:length() > 0 } then {
+				loader:reparseOmittedFiles(program: program, paths: omittedNoCache, scope: scope, threads: threadCount);
+			}
 		}
 		local TypeChecker is tc: ();
 		tc:setPlugins(plugins: plugins);
@@ -348,32 +352,6 @@ Class is Driver{
 					builtOsShardMods:set(key: osNm, value: osMod);
 				}
 			}
-		}
-		if { irb:omittedTierMissPaths:length() > 0 } then {
-			local Map of Boolean is nextForce: Map();
-			each forceSourcePaths:keys() { (String is fk) nextForce:set(key: fk, value: true); }
-			local Boolean is addedAny: false;
-			each irb:omittedTierMissPaths { (String is mp)
-				if { !nextForce:has(key: mp) } then {
-					nextForce:set(key: mp, value: true);
-					addedAny: true;
-				}
-			}
-			if { !useSharedLoader } then { loader:cleanup(); }
-			if { addedAny } then {
-				return loadCheckAndBuildIr(
-					inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
-					useLibCache: true, libCacheFlags: libCacheFlags,
-					scope: scope, threadCount: threadCount, report: report,
-					targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
-					forceSourcePaths: nextForce
-				);
-			}
-			return loadCheckAndBuildIr(
-				inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs,
-				useLibCache: false, libCacheFlags: libCacheFlags,
-				scope: scope, threadCount: threadCount, report: report
-			);
 		}
 		if { !useSharedLoader } then { loader:cleanup(); }
 		builtCachedLibObjPaths: irb:cachedLibObjPaths;
@@ -730,15 +708,6 @@ Class is Driver{
 	}
 
 	local Function is writeSliceCacheMarkers(LibCacheSlice is sl, String is tmpTag){
-		if { builtPendingTcOkPaths:has(key: sl:name) } then {
-			local String is tcOkPath: builtPendingTcOkPaths:get(key: sl:name, default: '');
-			local String is tmpOk: "{{tcOkPath}}.tmp.{{tmpTag}}";
-			if { fileWrite(path: tmpOk, content: sl:saveMetaPath) } then {
-				replaceFileAtomically(src: tmpOk, dst: tcOkPath);
-			} else {
-				fileRemove(path: tmpOk);
-			}
-		}
 		each sl:sourcePaths { (String is sp)
 			if { builtPendingSpeciPaths:has(key: sp) } then {
 				local String is spDst: builtPendingSpeciPaths:get(key: sp, default: '');
@@ -876,8 +845,7 @@ Class is Driver{
 		String is libCacheFlags,
 		ThreadScope is scope,
 		Int is threads,
-		Map of Boolean is verifiedLibPaths: Map(),
-		Map of Boolean is forceSourcePaths: Map()
+		Map of Boolean is verifiedLibPaths: Map()
 	){
 		local [String] is tierPrefixes: [''];
 		each libDirs { (String is rawDir)
@@ -893,11 +861,14 @@ Class is Driver{
 		local Int is skipped: 0;
 		local [String] is reparsePaths: [];
 		local Map of Boolean is seenReparse: Map();
-		local Map of [ClassInfo] is classesByPkg: Map();
+		local Map of [ClassInfo] is abiClassesByPkg: Map();
+		local Map of [ClassInfo] is skipTcByPkg: Map();
 		local Map of [String] is pathsByPkg: Map();
 		local Map of [String] is omittedByPkg: Map();
 		local Map of Map of Boolean is seenByPkg: Map();
 		local Array of String is pkgNames: Array();
+		local ClassAbiHash is abiHasher: ();
+		abiHasher:prepare(classes: program:classes);
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
 				if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
@@ -905,65 +876,67 @@ Class is Driver{
 					reparsePaths:push(item: cls:sourceFile);
 				}
 				local String is sf: normMatchPath(rawPath: cls:sourceFile);
-				if { !verifiedLibPaths:has(key: sf) } then {
-					local Boolean is isLib: sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
-					if { !isLib && tierPrefixes:length() > 1 } then {
-						range 1 tierPrefixes:length() { (Int is lti)
-							if { !isLib && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { isLib: true; }
+				local Boolean is isLib: sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
+				if { !isLib && tierPrefixes:length() > 1 } then {
+					range 1 tierPrefixes:length() { (Int is lti)
+						if { !isLib && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { isLib: true; }
+					}
+				}
+				if { isLib } then {
+					local String is cName: "cls_{{sanitizeClsKey(cls: cls)}}";
+					if { !abiClassesByPkg:has(key: cName) } then {
+						abiClassesByPkg:set(key: cName, value: []);
+						skipTcByPkg:set(key: cName, value: []);
+						pathsByPkg:set(key: cName, value: []);
+						omittedByPkg:set(key: cName, value: []);
+						seenByPkg:set(key: cName, value: Map());
+						pkgNames:add(item: cName);
+					}
+					if { cls:typeParams:length() == 0 } then {
+						abiClassesByPkg:get(key: cName, default: []):push(item: cls);
+						if { !hasGenericMethodCls(cls: cls) && !verifiedLibPaths:has(key: sf) } then {
+							skipTcByPkg:get(key: cName, default: []):push(item: cls);
 						}
 					}
-					if { isLib } then {
-						local String is cName: "cls_{{sanitizeClsKey(cls: cls)}}";
-						if { !classesByPkg:has(key: cName) } then {
-							classesByPkg:set(key: cName, value: []);
-							pathsByPkg:set(key: cName, value: []);
-							omittedByPkg:set(key: cName, value: []);
-							seenByPkg:set(key: cName, value: Map());
-							pkgNames:add(item: cName);
-						}
-						if { cls:typeParams:length() == 0 && !hasGenericMethodCls(cls: cls) && !forceSourcePaths:has(key: cls:sourceFile) } then {
-							classesByPkg:get(key: cName, default: []):push(item: cls);
-						}
-						if { (cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile)) && !hasGenericMethodCls(cls: cls) } then {
-							omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
-						}
-						if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
-							seenReparse:set(key: cls:sourceFile, value: true);
-							reparsePaths:push(item: cls:sourceFile);
-						}
-						local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
-						if { !seenP:has(key: cls:sourceFile) } then {
-							seenP:set(key: cls:sourceFile, value: true);
-							pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
-						}
-					} else {
-						if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
-							seenReparse:set(key: cls:sourceFile, value: true);
-							reparsePaths:push(item: cls:sourceFile);
-						}
+					if { (cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile)) && !hasGenericMethodCls(cls: cls) } then {
+						omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+					}
+					if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
+						seenReparse:set(key: cls:sourceFile, value: true);
+						reparsePaths:push(item: cls:sourceFile);
+					}
+					local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
+					if { !seenP:has(key: cls:sourceFile) } then {
+						seenP:set(key: cls:sourceFile, value: true);
+						pathsByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
+					}
+				} else {
+					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) } then {
+						seenReparse:set(key: cls:sourceFile, value: true);
+						reparsePaths:push(item: cls:sourceFile);
 					}
 				}
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
 		each pkgNames { (String is cName)
-			local [ClassInfo] is tClasses: classesByPkg:get(key: cName, default: []);
+			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
+			local [ClassInfo] is tClasses: skipTcByPkg:get(key: cName, default: []);
 			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
 			local [String] is tOmittedPaths: omittedByPkg:get(key: cName, default: []);
-			if { tPaths:length() > 0 } then {
-				local String is tcKey: PackageCacheKey:computePackageKey(
+			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
+				local String is cKey: PackageCacheKey:computePackageKey(
 					compilerId: compFp, flagsKey: libCacheFlags,
-					pkgName: "tc_{{cName}}", sourcePaths: tPaths, layoutHash: 'per-cls-v1'
+					pkgName: cName, sourcePaths: tPaths,
+					layoutHash: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses)
 				);
-				local String is okPath: "{{irDir}}/tc_ok_{{cName}}_{{tcKey}}.ok";
-				local String is savedMeta: if({ fileExists(path: okPath) }, { fileRead(path: okPath, default: '') }, { '' });
-				if { verifySavedMetaAndObjs(metaPath: savedMeta) } then {
+				local String is metaPath: "{{irDir}}/{{cName}}_{{cKey}}.meta";
+				if { verifySavedMetaAndObjs(metaPath: metaPath) } then {
 					each tClasses { (ClassInfo is tcCls)
 						tcCls:skipBodyCheck: true;
 						skipped: skipped + 1;
 					}
 				} else {
-					builtPendingTcOkPaths:set(key: cName, value: okPath);
 					each tOmittedPaths { (String is op)
 						if { !seenReparse:has(key: op) } then {
 							seenReparse:set(key: op, value: true);
@@ -1701,8 +1674,7 @@ Class is Driver{
 		Boolean is useSharedLoader: false,
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
-		String is sharedCompFp: '',
-		Map of Boolean is forceSourcePaths: Map()
+		String is sharedCompFp: ''
 	){
 		local String is optFlag: resolveOptFlag(cli: cli, debugMode: debugMode);
 		if { optFlag == '' } then { return 2; }
