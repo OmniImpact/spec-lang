@@ -162,6 +162,16 @@ Class of TextView is CodeEditorView{
 		return activeHighlighter:clone();
 	}
 
+	## Returns `true` when parallel wrap measurement should use the highlighter context.
+	replace Function of Boolean is usesHighlighterWrap(){
+		return true;
+	}
+
+	## Returns the [SyntaxTheme] used for highlighter-based wrap measurement.
+	replace Function of SyntaxTheme is wrapSyntaxTheme(){
+		return syntaxThemeCache;
+	}
+
 	## Executes measure line advances in ctx with [hl], [lineStr], [fpx], [mono], ....
 	replace Function is measureLineAdvancesInCtx(Highlighter is hl, String is lineStr, Int is fpx, Boolean is mono, Int is outAdvI32Ptr, Int is scratchPtr){
 		hl:monoMode: mono;
