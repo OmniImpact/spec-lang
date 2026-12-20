@@ -6,81 +6,93 @@ Class is Time{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sysinternal', Time],
+		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
-		['base', 'sys', as Parallel()]
+		['base', 'sys', as Parallel()],
+		['base', 'sysabi', 'interfaces', TimeAbi],
+		['base', 'sysabi', 'linux', LinuxTimeAbi],
+		['base', 'sysabi', 'macos', MacOsTimeAbi],
+		['base', 'sysabi', 'windows', WindowsTimeAbi]
 	];
 
 	held Array of Int is activeTimers: Array();
+	held TimeAbi is abi: Time:selectAbi();
+
+	local held Function of TimeAbi is selectAbi(){
+		local String is os: Process:osName();
+		if { os == 'windows' } then { return WindowsTimeAbi(); }
+		if { os == 'macos' } then { return MacOsTimeAbi(); }
+		return LinuxTimeAbi();
+	}
 
 	## Returns a monotonic high-resolution timestamp in nanoseconds.
 	Function of Int is monotonicNs(){
-		return base:sysinternal:Time:time_monotonic_ns();
+		return Time:abi:monotonicNs();
 	}
 
 	## Returns a monotonic high-resolution timestamp in microseconds.
 	Function of Int is monotonicUs(){
-		return base:sysinternal:Time:time_monotonic_ns() / 1000;
+		return Time:abi:monotonicNs() / 1000;
 	}
 
 	## Returns a monotonic timestamp in milliseconds.
 	Function of Int is monotonicMs(){
-		return base:sysinternal:Time:time_monotonic_ns() / 1000000;
+		return Time:abi:monotonicNs() / 1000000;
 	}
 
 	## Returns the current Unix epoch wall-clock timestamp in milliseconds.
 	Function of Int is nowMs(){
-		return base:sysinternal:Time:time_epoch_ns() / 1000000;
+		return Time:abi:epochNs() / 1000000;
 	}
 
 	## Returns the current Unix epoch wall-clock timestamp in nanoseconds.
 	Function of Int is nowNs(){
-		return base:sysinternal:Time:time_epoch_ns();
+		return Time:abi:epochNs();
 	}
 
 	## Returns the current Unix epoch wall-clock timestamp in whole seconds.
 	Function of Int is nowSec(){
-		return base:sysinternal:Time:time_epoch_ns() / 1000000000;
+		return Time:abi:epochNs() / 1000000000;
 	}
 
 	## Suspends the current thread for [ms] milliseconds.
 	Function is sleepMs(Int is ms){
 		if { ms > 0 } then {
-			base:sysinternal:Time:time_sleep_ns(ns: ms * 1000000);
+			Time:abi:sleepNs(ns: ms * 1000000);
 		}
 	}
 
 	## Suspends the current thread for [us] microseconds.
 	Function is sleepUs(Int is us){
 		if { us > 0 } then {
-			base:sysinternal:Time:time_sleep_ns(ns: us * 1000);
+			Time:abi:sleepNs(ns: us * 1000);
 		}
 	}
 
 	## Suspends the current thread for [ns] nanoseconds.
 	Function is sleepNs(Int is ns){
-		base:sysinternal:Time:time_sleep_ns(ns: ns);
+		Time:abi:sleepNs(ns: ns);
 	}
 
 	## Suspends the current thread until the monotonic clock reaches [targetNs].
 	Function is sleepUntilNs(Int is targetNs){
-		local Int is remaining: targetNs - base:sysinternal:Time:time_monotonic_ns();
+		local Int is remaining: targetNs - Time:abi:monotonicNs();
 		if { remaining > 0 } then {
-			base:sysinternal:Time:time_sleep_ns(ns: remaining);
+			Time:abi:sleepNs(ns: remaining);
 		}
 	}
 
 	## Returns the local timezone offset from UTC in seconds at [epochSec].
 	Function of Int is localOffsetSec(Int is epochSec){
-		return base:sysinternal:Time:time_local_offset_sec(epoch_sec: epochSec);
+		return Time:abi:localOffsetSec(epochSec: epochSec);
 	}
 
 	## Executes [action] and returns the elapsed monotonic time in nanoseconds.
 	Function of Int is measureNs(Function is action){
-		local Int is start: base:sysinternal:Time:time_monotonic_ns();
+		local Int is start: Time:abi:monotonicNs();
 		action();
-		return base:sysinternal:Time:time_monotonic_ns() - start;
+		return Time:abi:monotonicNs() - start;
 	}
 
 	## Executes [action] and returns the elapsed monotonic time in microseconds.
@@ -118,12 +130,12 @@ Class is Time{
 			return;
 		}
 		local Int is stepNs: intervalUs * 1000;
-		local Int is nextDeadline: base:sysinternal:Time:time_monotonic_ns() + stepNs;
+		local Int is nextDeadline: Time:abi:monotonicNs() + stepNs;
 		local Int is i: 0;
 		while { i < count } {
-			local Int is rem: nextDeadline - base:sysinternal:Time:time_monotonic_ns();
+			local Int is rem: nextDeadline - Time:abi:monotonicNs();
 			if { rem > 0 } then {
-				base:sysinternal:Time:time_sleep_ns(ns: rem);
+				Time:abi:sleepNs(ns: rem);
 			}
 			callback();
 			nextDeadline: nextDeadline + stepNs;
@@ -135,12 +147,12 @@ Class is Time{
 	## drift-compensated deadlines until [callback] returns `false`.
 	Function is every(Int is intervalMs, Function of Boolean is callback){
 		local Int is stepNs: intervalMs * 1000000;
-		local Int is nextDeadline: base:sysinternal:Time:time_monotonic_ns() + stepNs;
+		local Int is nextDeadline: Time:abi:monotonicNs() + stepNs;
 		local Boolean is keepGoing: true;
 		while { keepGoing } {
-			local Int is rem: nextDeadline - base:sysinternal:Time:time_monotonic_ns();
+			local Int is rem: nextDeadline - Time:abi:monotonicNs();
 			if { rem > 0 } then {
-				base:sysinternal:Time:time_sleep_ns(ns: rem);
+				Time:abi:sleepNs(ns: rem);
 			}
 			keepGoing: callback();
 			nextDeadline: nextDeadline + stepNs;
@@ -163,7 +175,7 @@ Class is Time{
 		});
 		scope:spawn(task: local Function(){
 			local Int is intervalNs: if({ ms > 0 }, { ms * 1000000 }, { 0 });
-			local Int is targetNs: base:sysinternal:Time:time_monotonic_ns() + intervalNs;
+			local Int is targetNs: Time:abi:monotonicNs() + intervalNs;
 			local Int is executed: 0;
 			local Boolean is keepGoing: true;
 			while { keepGoing && (count <= 0 || executed < count) } {
@@ -181,12 +193,12 @@ Class is Time{
 						waiting: false;
 						keepGoing: false;
 					} else {
-						local Int is remNs: targetNs - base:sysinternal:Time:time_monotonic_ns();
+						local Int is remNs: targetNs - Time:abi:monotonicNs();
 						if { remNs <= 0 } then {
 							waiting: false;
 						} else {
 							local Int is chunkNs: if({ remNs > 5000000 }, { 5000000 }, { remNs });
-							base:sysinternal:Time:time_sleep_ns(ns: chunkNs);
+							Time:abi:sleepNs(ns: chunkNs);
 						}
 					}
 				}
