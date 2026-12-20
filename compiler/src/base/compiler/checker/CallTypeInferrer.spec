@@ -166,12 +166,13 @@ Class is CallTypeInferrer{
 		local Member is m: tc:lookupAnyMember(className: provider, methodName: call:name);
 		if { m:kind != MemberKind:METHOD } then { return SemTypes:EMPTY; }
 		if { arg:name != '' } then {
-			times m:params:length() { (Int is pi)
+			local Int is pi: 0;
+			while { pi < m:params:length() } {
 				if { m:params:get(index: pi):name == arg:name } then {
 					return tc:semTypeFromAst(t: m:params:get(index: pi):paramType);
 				}
+				pi++;
 			}
-			return SemTypes:EMPTY;
 		}
 		local Int is effIdx: if({ hasLoopVars }, { argIdx - 1 }, { argIdx });
 		if { effIdx >= 0 && effIdx < m:params:length() } then {

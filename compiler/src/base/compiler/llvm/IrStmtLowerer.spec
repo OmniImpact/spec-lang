@@ -24,6 +24,7 @@ Class is IrStmtLowerer{
 		local Boolean is isHeldMethod: m:hasModifier(kw: Keyword:HELD);
 		local IrFunction is fn: (name: fnName, retType: retTy);
 		fn:isCAbi: cls:isSysAbi() && isHeldMethod && !m:isAbstract;
+		fn:sysAbiOs: cls:sysAbiTargetOs();
 		fn:sourceFile: cls:sourceFile;
 		fn:line: m:line;
 		b:currentLine: m:line;

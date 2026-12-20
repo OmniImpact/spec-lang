@@ -256,7 +256,7 @@ jobs:
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
               -fno-omit-frame-pointer -c bootstrap/spec_runtime.c -o /tmp/spec_rt_asan.o -pthread
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-              -fno-omit-frame-pointer -Wno-override-module bootstrap/spec.ll /tmp/spec_rt_asan.o \
+              -fno-omit-frame-pointer -Wno-override-module bootstrap/spec.ll bootstrap/sysabi-linux.ll /tmp/spec_rt_asan.o \
               -o bin/spec-asan -pthread -lm -ldl -no-pie
           cp bin/spec-asan bin/spec
           export ASAN_OPTIONS=detect_leaks=0

@@ -227,6 +227,9 @@ Class is LlvmEmitter{
 	}
 
 	local Function of String is emitModuleHeader(IrModule is mod){
+		if { mod:splitOsShards } then {
+			return emitShardHeader(mod: mod, isPrimary: true);
+		}
 		local LlvmRuntimePrelude is prelude: ();
 		local Str is preText: prelude:emitAll(enablePrune: true);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
@@ -656,7 +659,14 @@ Class is LlvmEmitter{
 			out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n");
 		}
 		range 0 mod:functions:length() { (Int is fi)
-			out:add(item: "{{instEm:emitFunction(fn: mod:functions:get(index: fi))}}\n");
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { mod:splitOsShards && fn:sysAbiOs != '' } then {
+				if { !fn:isExternal } then {
+					out:add(item: emitFunctionDecl(fn: fn));
+				}
+			} else {
+				out:add(item: "{{instEm:emitFunction(fn: fn)}}\n");
+			}
 		}
 		if { debugMode } then { out:add(item: instEm:emitDebugMetadata()); }
 		return out:join(separator: '');
@@ -676,7 +686,24 @@ Class is LlvmEmitter{
 			wInst:initAcyclicStructs(structs: modLocal:structs);
 			local Array of String is chunk: Array();
 			range sIdx eIdx { (Int is k)
-				chunk:add(item: "{{wInst:emitFunction(fn: modLocal:functions:get(index: k))}}\n");
+				local IrFunction is fn: modLocal:functions:get(index: k);
+				if { modLocal:splitOsShards && fn:sysAbiOs != '' } then {
+					if { !fn:isExternal } then {
+						local String is retStr: wInst:llvmType(ty: fn:retType);
+						local Array of String is pParts: Array();
+						times fn:params:length() { (Int is pi)
+							local IrParam is p: fn:params:get(index: pi);
+							pParts:add(item: "{{wInst:llvmType(ty: p:ty)}} {{p:name}}");
+						}
+						local String is pSig: pParts:join(separator: ', ');
+						if { fn:isVariadic } then {
+							pSig: if({ pSig == '' }, { '...' }, { "{{pSig}}, ..." });
+						}
+						chunk:add(item: "declare {{retStr}} @{{fn:name}}({{pSig}})\n");
+					}
+				} else {
+					chunk:add(item: "{{wInst:emitFunction(fn: fn)}}\n");
+				}
 			}
 			return chunk:join(separator: '');
 		});
@@ -706,6 +733,64 @@ Class is LlvmEmitter{
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
 		times workerTasks:length() { (Int is wi)
 			out:add(item: workerTasks:get(index: wi):await());
+		}
+		return out:join(separator: '');
+	}
+
+	## Emits a standalone LLVM IR shard containing only OS-specific `*:sysabi:{linux,macos,windows}`
+	## functions and extern declarations, plus external declarations for any core helpers they call.
+	Function of String is emitOsShard(IrModule is mod){
+		instEm:debugMode: false;
+		instEm:initAcyclicStructs(structs: mod:structs);
+		local LlvmRuntimePrelude is prelude: ();
+		local Str is preText: prelude:emitAllForShard(isPrimary: false, enablePrune: true);
+		local String is extDecls: emitExternalSpecDecls(mod: mod);
+		local Array of String is out: Array(["; Spec LLVM IR (sysabi OS shard)\n{{preText}}\n{{extDecls}}\n"]);
+		times mod:structs:length() { (Int is esi)
+			local IrStruct is est: mod:structs:get(index: esi);
+			local Array of String is eParts: Array();
+			range 0 est:fieldTypes:length() { (Int is efi)
+				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
+			}
+			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
+		}
+		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n\n");
+		local Map of Boolean is calledSyms: Map();
+		range 0 mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { fn:sysAbiOs != '' && !fn:isExternal } then {
+				times fn:blocks:length() { (Int is bi)
+					local IrBlock is blk: fn:blocks:get(index: bi);
+					times blk:insts:length() { (Int is ii)
+						match blk:insts:get(index: ii) when [
+							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _av){
+								calledSyms:set(key: callee, value: true);
+							},
+							IrInst:IrCallVariadic: local Function(
+								String is _d, Boolean is _hd, IrType is _rt, String is callee,
+								[IrType] is _ft, [IrType] is _at, [String] is _av
+							){
+								calledSyms:set(key: callee, value: true);
+							},
+							IrInst:GlobalAddr: local Function(String is _d, String is gname){
+								calledSyms:set(key: gname, value: true);
+							}
+						] default {}
+					}
+				}
+			}
+		}
+		range 0 mod:functions:length() { (Int is fi)
+			local IrFunction is f0: mod:functions:get(index: fi);
+			if { f0:sysAbiOs == '' && (calledSyms:has(key: f0:name) || preText:contains(needle: "@{{f0:name}}(")) } then {
+				out:add(item: emitFunctionDecl(fn: f0));
+			}
+		}
+		range 0 mod:functions:length() { (Int is fi)
+			local IrFunction is fn: mod:functions:get(index: fi);
+			if { fn:sysAbiOs != '' } then {
+				out:add(item: "{{instEm:emitFunction(fn: fn)}}\n");
+			}
 		}
 		return out:join(separator: '');
 	}

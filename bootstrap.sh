@@ -62,9 +62,11 @@ CLANG_BIN="${CLANG:-clang}"
 DRIVER="compiler/src/base/compiler/driver/Driver.spec"
 
 EXTRA_LIBS=""
+HOST_OS="linux"
 OS_NAME="$(uname -s)"
 case "$OS_NAME" in
 	MINGW*|MSYS*|CYGWIN*)
+		HOST_OS="windows"
 		CUR_DRIVE="$(pwd | cut -d/ -f2)"
 		mkdir -p "/${CUR_DRIVE}/tmp" /tmp /c/tmp /d/tmp 2>/dev/null || true
 		if command -v mount >/dev/null 2>&1; then
@@ -73,9 +75,11 @@ case "$OS_NAME" in
 		EXTRA_LIBS="-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -lshell32 -Wl,-Bstatic,-lpthread,-Bdynamic"
 		;;
 	Darwin*)
+		HOST_OS="macos"
 		EXTRA_LIBS="-framework AudioToolbox"
 		;;
 	Linux*)
+		HOST_OS="linux"
 		EXTRA_LIBS="-ldl -no-pie"
 		;;
 esac
@@ -222,6 +226,7 @@ fi
 
 compile_seed() {
 	local opt="$1"
+	local os_shard="bootstrap/sysabi-${HOST_OS}.ll"
 	if [ -n "$LLVM_SPLIT_BIN" ] && [ "$BS_JOBS" -gt 1 ]; then
 		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt} (${BS_JOBS} parallel shards${LD_FLAGS:+, lld})..."
 		local shard_dir="/tmp/spec_bs_shards_$$"
@@ -236,6 +241,12 @@ compile_seed() {
 			"${CLANG_BIN}" "$opt" -Wno-override-module -x ir -c "$sf" -o "$obj" &
 			pids+=($!)
 		done
+		if [ -f "$os_shard" ]; then
+			local os_obj="$shard_dir/sysabi_${HOST_OS}.o"
+			objs+=("$os_obj")
+			"${CLANG_BIN}" "$opt" -Wno-override-module -x ir -c "$os_shard" -o "$os_obj" &
+			pids+=($!)
+		fi
 		local rc=0
 		for pid in "${pids[@]}"; do
 			wait "$pid" || rc=1
@@ -250,7 +261,11 @@ compile_seed() {
 		return "$lrc"
 	else
 		echo "Compiling bootstrap/spec.ll -> bin/spec via ${CLANG_BIN} ${opt}${LD_FLAGS:+ (lld)}..."
-		"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+		if [ -f "$os_shard" ]; then
+			"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll "$os_shard" /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+		else
+			"${CLANG_BIN}" "$opt" -Wno-override-module bootstrap/spec.ll /tmp/spec_bootstrap_runtime.o -o bin/spec -pthread -lm ${EXTRA_LIBS} ${LD_FLAGS}
+		fi
 	fi
 }
 
@@ -283,15 +298,25 @@ check_core_utilities() {
 echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
 "${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
 
+OS_SHARDS_VERIFY_DIR="/tmp/spec_os_shards_verify_$$"
 for cycle in 1 2 3; do
 	compile_seed -O1
 
 	echo "Verifying the self-hosting fixed point (cycle ${cycle})..."
-	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-runtime /tmp/spec_runtime_verify.c --quiet
-	if file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
+	rm -rf "$OS_SHARDS_VERIFY_DIR"
+	mkdir -p "$OS_SHARDS_VERIFY_DIR"
+	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --emit-runtime /tmp/spec_runtime_verify.c --quiet
+	shards_match=1
+	for os_nm in linux macos windows; do
+		if [ ! -f "bootstrap/sysabi-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"; then
+			shards_match=0
+		fi
+	done
+	if [ "$shards_match" -eq 1 ] && file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
 		echo "Building final optimized bin/spec (-O2)..."
 		compile_seed -O2
+		rm -rf "$OS_SHARDS_VERIFY_DIR"
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
 		if [ "$cycle" -gt 1 ]; then
 			echo "Note: bootstrap/spec.ll updated. Run './bootstrap.sh package' to refresh bootstrap/spec.ll.gz."
@@ -311,11 +336,15 @@ for cycle in 1 2 3; do
 	if [ "$cycle" -lt 3 ]; then
 		echo "Seed drifted (compiler sources changed) — converging..."
 		cp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll
+		for os_nm in linux macos windows; do
+			cp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"
+		done
 		if ! file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 			cp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c
 			"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
 		fi
 	else
+		rm -rf "$OS_SHARDS_VERIFY_DIR"
 		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
 		echo "Error: the fixed point did not converge in 3 cycles (nondeterministic emission?)" >&2
 		exit 1

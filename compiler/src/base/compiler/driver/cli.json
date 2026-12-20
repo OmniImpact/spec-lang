@@ -51,6 +51,18 @@
       "description": "Emit LLVM IR to file"
     },
     {
+      "long": "emit-os-shards",
+      "type": "string",
+      "arg": "dir",
+      "description": "Split OS-specific sysabi IR into sysabi-{linux,macos,windows}.ll in dir"
+    },
+    {
+      "long": "target-os",
+      "type": "string",
+      "arg": "os",
+      "description": "Target OS for sysabi lowering (linux, macos, windows)"
+    },
+    {
       "long": "emit-runtime",
       "type": "string",
       "arg": "file.c",

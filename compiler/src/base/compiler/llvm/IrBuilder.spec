@@ -138,6 +138,7 @@ Class is IrBuilder{
 	Map of Boolean is nonEscapingFnParams: Map:init();
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
+	String is targetOs: '';
 	[Error] is errors: [];
 	[String] is warnings: [];
 	Map of Boolean is seenWarnings: Map:init();
@@ -154,6 +155,10 @@ Class is IrBuilder{
 		hStmtLowerer: IrStmtLowerer(b: :);
 		hExprLowerer: IrExprLowerer(b: :);
 		hCallLowerer: IrClosureAndCallLowerer(b: :);
+	}
+
+	Function of String is effectiveTargetOs(){
+		return if({ targetOs != '' }, { targetOs }, { Process:osName() });
 	}
 
 	Function is addError(String is msg){
@@ -1411,7 +1416,7 @@ Class is IrBuilder{
 				if { m:name == ContractMethod:ERROR_HANDLER:value() && ehDispatch } then { fnName: "{{sname}}_{{m:name}}_{{ovIdx + 1}}"; }
 				local Boolean is isKeepMethod: entryClass == '' || isSysCls || reachableClassMethods:has(key: "{{sname}}:{{m:name}}");
 				local Boolean is skipSysAbiDecl: cls:isSysAbi() && m:hasModifier(kw: Keyword:HELD)
-					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != Process:osName()));
+					&& (m:isAbstract || (cls:sysAbiTargetOs() != '' && cls:sysAbiTargetOs() != effectiveTargetOs()));
 				if { !skipSysAbiDecl && isKeepMethod && (!isSysCls || m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) && !seenFns:has(key: fnName) } then {
 					seenFns:set(key: fnName, value: true);
 					buildMethod(cls: cls, m: m, fnName: fnName);

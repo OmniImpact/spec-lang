@@ -44,7 +44,7 @@ Class of SpecOptimizer is IrInlinePass{
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
 				fnMap:set(key: fn:name, value: fn);
-				if { isEligibleCallee(fn: fn) } then {
+				if { !(mod:splitOsShards && fn:sysAbiOs != '') && isEligibleCallee(fn: fn) } then {
 					inlineable:set(key: fn:name, value: true);
 				}
 			}

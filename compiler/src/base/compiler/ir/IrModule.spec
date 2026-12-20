@@ -30,6 +30,7 @@ Class is IrModule{
 	[String] is knownConcatFns: [];
 	[String] is knownIntToStrFns: [];
 	String is entryFunction: '';
+	Boolean is splitOsShards: false;
 
 	replace Function is init(){
 	}

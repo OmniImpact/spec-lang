@@ -324,6 +324,7 @@ Class is IrClosureAndCallLowerer{
 		local IrFunction is extFn: (name: m:name, retType: retTy);
 		extFn:isExternal: true;
 		extFn:isCAbi: true;
+		extFn:sysAbiOs: cls:sysAbiTargetOs();
 		times m:params:length() { (Int is pi)
 			local Parameter is p: m:params:get(index: pi);
 			if { p:isVariadic } then {
@@ -376,7 +377,7 @@ Class is IrClosureAndCallLowerer{
 		local ClassInfo is cls: lookupSysAbiClass(nm: expr:methodRefOwner);
 		if { cls:name == '' } then { return 'null'; }
 		local String is tgtOs: cls:sysAbiTargetOs();
-		if { tgtOs != '' && tgtOs != Process:osName() } then {
+		if { tgtOs != '' && tgtOs != b:effectiveTargetOs() } then {
 			return 'null';
 		}
 		local Member is m: findHeldMemberOnClass(cls: cls, mname: expr:methodRefName);
@@ -402,7 +403,7 @@ Class is IrClosureAndCallLowerer{
 	local Function of String is lowerSysAbiCall(Expression is expr, CallData is call, ClassInfo is cls, Member is m){
 		local IrType is retTy: b:methodReturnType(mt: m:memberType);
 		local String is tgtOs: cls:sysAbiTargetOs();
-		if { tgtOs != '' && tgtOs != Process:osName() } then {
+		if { tgtOs != '' && tgtOs != b:effectiveTargetOs() } then {
 			return if({ retTy == IrType:Void }, { '' }, { b:emitDefaultVal(ty: retTy) });
 		}
 		local Boolean is isExtern: m:isAbstract;
