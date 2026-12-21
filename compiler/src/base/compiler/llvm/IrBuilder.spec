@@ -1577,7 +1577,7 @@ Class is IrBuilder{
 		inProgressSpecSliceIds:remove(key: depId);
 		if { savedAnon < 0 } then { return false; }
 		loadedSpecSliceIds:set(key: depId, value: true);
-		anonCounter: savedAnon;
+		if { savedAnon > anonCounter } then { anonCounter: savedAnon; }
 		activeSpecSliceKey:set(key: depName, value: depKey);
 		each decodedFns { (String is dfn)
 			fnToSpecSliceDep:set(key: dfn, value: depRec);
@@ -1628,7 +1628,7 @@ Class is IrBuilder{
 			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
 		);
 		if { savedAnon < 0 } then { return false; }
-		anonCounter: savedAnon;
+		if { savedAnon > anonCounter } then { anonCounter: savedAnon; }
 		each objPaths { (String is op2)
 			cachedLibObjPaths:push(item: op2);
 		}

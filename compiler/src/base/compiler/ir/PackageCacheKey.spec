@@ -44,7 +44,6 @@ Class is PackageCacheKey{
 		if { n <= 0 } then { return ''; }
 		local BinaryWriter is w: (initialCapacity: 1024);
 		w:writeString(s: formatVersion);
-		w:writeString(s: exePath);
 		w:writeI64(v: sz);
 		local Int is h1: -3750763034362895579;
 		local Int is h2: 7809847782465536322;
@@ -199,10 +198,5 @@ Class is PackageCacheKey{
 				}
 			}
 		}
-	}
-
-	## Returns the cache file path for a computed [pkgKey].
-	Function of String is cachePath(String is pkgKey){
-		return "{{irCacheDir()}}/{{pkgKey}}.irbin";
 	}
 }

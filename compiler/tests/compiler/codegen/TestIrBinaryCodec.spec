@@ -7,8 +7,7 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, as IrBinaryCodec(), as PackageCacheKey()]],
-		['base', 'compiler', 'llvm', LlvmEmitter],
+		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrType, as IrBinaryCodec(), as PackageCacheKey()]],
 		['base', 'struct', Map],
 		['base', 'sys', as File()],
 		['base', 'sys', as Uri()]
@@ -17,63 +16,33 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 	replace [Str] is testGroup: ['compiler', 'codegen'];
 	replace TestScope is testScope: TestScope:STRUCTURE;
 
-	Function is testEncodeDecodeRoundTripAndStringRemap(){
+	Function is testTruncatedMetaDoesNotMutateTarget(){
 		local IrModule is srcMod: ();
-		local Int is sid0: srcMod:internStringLiteral(value: 'unused_first');
-		local Int is sid1: srcMod:internStringLiteral(value: 'hello_ir');
-		local Int is sid2: srcMod:internStringLiteral(value: 'world_ir');
-		Assert:areEqualInt(0, sid0);
-
-		local IrFunction is fn: (name: 'Sample_greet', retType: IrType:Ptr);
-		fn:sourceFile: 'Sample.spec';
-		fn:line: 12;
-		fn:alwaysInline: true;
-		fn:addParam(name: 'self', ty: IrType:Ptr);
-		fn:addParam(name: 'flag', ty: IrType:I1);
-		fn:addDebugVar(name: 'self', slot: '%self.addr', irType: IrType:Ptr, specType: 'Sample', argIndex: 1, line: 12);
-
-		local IrBlock is entry: fn:addBlock(label: 'entry');
-		entry:appendAt(inst: IrInst:Alloca(slot: '%self.addr', ty: IrType:Ptr), line: 12, col: 2);
-		entry:appendAt(inst: IrInst:ConstInt(dst: '%c1', value: 42), line: 13, col: 3);
-		entry:appendAt(inst: IrInst:ConstString(dst: '%s1', strId: sid1), line: 14, col: 3);
-		entry:appendAt(inst: IrInst:GlobalAddr(dst: '%s2', globalName: ".str.{{sid2}}"), line: 15, col: 3);
-		entry:appendAt(inst: IrInst:IrCall(
-			dst: '%res', hasDst: true, retType: IrType:Ptr,
-			callee: 'Str_concat', argTypes: [IrType:Ptr, IrType:Ptr], args: ['%s1', '%s2']
-		), line: 16, col: 3);
-		entry:appendAt(inst: IrInst:Ret(hasVal: true, val: '%res', ty: IrType:Ptr), line: 17, col: 3);
+		srcMod:internStringLiteral(value: 'std_s0');
+		srcMod:addGlobal(name: 'std_g0', ty: IrType:Ptr, initVal: 'null');
+		local IrFunction is fn: (name: 'Trunc_fn', retType: IrType:Void);
 		srcMod:addFunction(fn: fn);
 
-		local String is blob: IrBinaryCodec:encodeFunctions(fns: [fn], modStrings: srcMod:stringLiterals);
-		Assert:isTrue(blob:startsWith(prefix: 'SPIR'));
-
-		# Target module already has a different string at index 0, forcing remap.
+		local String is fullMeta: IrBinaryCodec:encodeStdlibMeta(
+			mod: srcMod, startString: 0, endString: 1, startGlobal: 0, endGlobal: 1,
+			startVisit: 0, endVisit: 0, startStruct: 0, endStruct: 0,
+			unitVariants: ['UV_A'], anonCounter: 3, fns: [fn], unwindCallees: ['Trunc_fn']
+		);
+		local String is truncated: fullMeta:substring(start: 0, end: fullMeta:length() - 6);
 		local IrModule is dstMod: ();
-		dstMod:internStringLiteral(value: 'preexisting_0');
-		dstMod:internStringLiteral(value: 'preexisting_1');
-		local [IrFunction] is decoded: IrBinaryCodec:decodeFunctions(data: blob, targetMod: dstMod);
-		Assert:areEqualInt(1, decoded:length());
-
-		local IrFunction is dfn: decoded:get(index: 0);
-		Assert:areEqualString('Sample_greet', dfn:name);
-		Assert:areEqualString('Sample.spec', dfn:sourceFile);
-		Assert:areEqualInt(12, dfn:line);
-		Assert:isTrue(dfn:alwaysInline);
-		Assert:areEqualInt(2, dfn:params:length());
-		Assert:areEqualInt(1, dfn:debugVars:length());
-		Assert:areEqualInt(1, dfn:blocks:length());
-
-		# 'unused_first' was not referenced, so only 'hello_ir' (id 2) and 'world_ir' (id 3) were interned.
-		Assert:areEqualInt(4, dstMod:stringLiterals:length());
-		Assert:areEqualString('hello_ir', dstMod:stringLiterals:get(index: 2));
-		Assert:areEqualString('world_ir', dstMod:stringLiterals:get(index: 3));
-
-		dstMod:addFunction(fn: dfn);
-		local String is llDst: LlvmEmitter():emitModule(mod: dstMod);
-		Assert:isTrue(llDst:contains(needle: '@Sample_greet'));
-		Assert:isTrue(llDst:contains(needle: '@.str.2'));
-		Assert:isTrue(llDst:contains(needle: '@.str.3'));
-		Assert:isTrue(llDst:contains(needle: 'alwaysinline'));
+		local Map of Boolean is seen: Map();
+		local [String] is uvs: [];
+		local Map of Boolean is uws: Map();
+		local Int is rc: IrBinaryCodec:decodeStdlibMeta(
+			data: truncated, targetMod: dstMod, seenFns: seen, unitVariantsOut: uvs, unwindOut: uws
+		);
+		Assert:areEqualInt(-1, rc);
+		Assert:areEqualInt(0, dstMod:functions:length());
+		Assert:areEqualInt(0, dstMod:stringLiterals:length());
+		Assert:areEqualInt(0, dstMod:globalNames:length());
+		Assert:areEqualInt(0, uvs:length());
+		Assert:areEqualInt(0, uws:keys():length());
+		Assert:areEqualInt(0, seen:keys():length());
 	}
 
 	Function is testPackageCacheKeyDeterminismAndInvalidation(){

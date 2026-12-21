@@ -1702,10 +1702,51 @@ Class is IrStaticAnalysis{
 		]);
 	}
 
+	local Function of String is stripNumericOverloadSuffix(String is name){
+		local Int is lastUs: -1;
+		local Int is i: name:length() - 1;
+		while { i > 0 && lastUs < 0 } {
+			if { name:byteAt(index: i) == 95 } then { lastUs: i; }
+			i--;
+		}
+		if { lastUs <= 0 || lastUs + 1 >= name:length() } then { return name; }
+		local Boolean is allDigits: true;
+		range lastUs + 1 name:length() { (Int is di)
+			local Int is db: name:byteAt(index: di);
+			if { db < 48 || db > 57 } then { allDigits: false; }
+		}
+		if { allDigits } then { return name:substring(start: 0, end: lastUs); }
+		return name;
+	}
+
+	local Function of String is extractUnwindMethodName(String is uwSym, [String] is structPrefixes){
+		local String is matched: '';
+		local Int is bestLen: 0;
+		each structPrefixes { (String is pfx)
+			if { pfx:length() > bestLen && uwSym:startsWith(prefix: "{{pfx}}_") } then {
+				bestLen: pfx:length();
+				matched: uwSym:substring(start: bestLen + 1, end: uwSym:length());
+			}
+		}
+		if { matched != '' } then {
+			return stripNumericOverloadSuffix(name: matched);
+		}
+		local Int is us: uwSym:indexOf(search: '_', default: -1);
+		if { us > 0 && us + 1 < uwSym:length() } then {
+			return stripNumericOverloadSuffix(name: uwSym:substring(start: us + 1, end: uwSym:length()));
+		}
+		return '';
+	}
+
 	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
 		if { !b:useLibCache } then { return; }
 		local String is irDir: PackageCacheKey:irCacheDir();
 		local Map of Boolean is seenSlices: Map();
+		local [String] is structPrefixes: [];
+		each allClasses { (ClassInfo is ac)
+			local String is sn: b:irStructNameForClass(cls: ac);
+			if { sn != '' } then { structPrefixes:push(item: sn); }
+		}
 		each allClasses { (ClassInfo is oc)
 			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
 				local String is sName: "cls_{{b:classKeyName(cls: oc)}}";
@@ -1720,9 +1761,9 @@ Class is IrStaticAnalysis{
 						if { raw != '' && IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: igDeps, extCalleesOut: igExt, unwindOut: uws) >= 1 } then {
 							each uws { (String is uwSym)
 								b:canUnwindCallees:set(key: uwSym, value: true);
-								local Int is us: uwSym:indexOf(search: '_', default: -1);
-								if { us > 0 && us + 1 < uwSym:length() } then {
-									b:canUnwindMethodNames:set(key: uwSym:substring(start: us + 1, end: uwSym:length()), value: true);
+								local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
+								if { mname != '' } then {
+									b:canUnwindMethodNames:set(key: mname, value: true);
 								}
 							}
 						}

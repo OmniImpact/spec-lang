@@ -292,7 +292,7 @@ Class is Driver{
 				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir
 			);
 		}
-		if { useSharedLoader && errCount == 0 } then {
+		if { useSharedLoader && useLibCache && errCount == 0 } then {
 			cacheVerifiedBatchLibraries(
 				program: program, loader: loader, tc: tc, typeErrors: typeErrors,
 				verifiedLibPaths: sharedVerifiedLibPaths
@@ -909,10 +909,6 @@ Class is Driver{
 					}
 					if { (cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile)) && !hasGenericMethodCls(cls: cls) } then {
 						omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
-					}
-					if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
-						seenReparse:set(key: cls:sourceFile, value: true);
-						reparsePaths:push(item: cls:sourceFile);
 					}
 					local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
 					if { !seenP:has(key: cls:sourceFile) } then {
