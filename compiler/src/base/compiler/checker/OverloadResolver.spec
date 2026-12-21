@@ -7,7 +7,7 @@ Class is OverloadResolver{
 	merge [[String]] is using: [
 		['base', 'compiler', 'ast', [Type, SemType, Expression, CallData, Parameter, Member, MemberKind, ClassInfo, NamedArg, Primitive]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'checker', [TypeChecker]],
+		['base', 'compiler', 'checker', [TypeChecker, SysAbiChecker]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'struct', [Array, Map]],
 		['base', 'iterator'],
@@ -216,19 +216,31 @@ Class is OverloadResolver{
 					elemSem: tc:substituteSemType(rawSem: elemSem, cls: recvCls, typeArgs: recvTypeArgs);
 				}
 			}
+			local String is recvQName: recvCls:fullQualifiedName();
+			local Boolean is isDynLibTypedCall: (recvQName == 'base:sys:DynLib' || recvQName == 'base:sysinternal:DynLib')
+				&& cd:name:startsWith(prefix: 'call');
 			times cd:args:length() { (Int is ai)
 				local NamedArg is a: cd:args:get(index: ai);
 				if { ai >= pIdx && a:name == '' } then {
 					local SemType is argSem: a:value:getSemType();
-					if { !elemSem:isAny() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: elemSem, sourceSem: argSem) } then {
-						local String is msg: tc:errText:errCannotAssignArg(
-							label: 'position ' . (ai + 1),
-							target: displayTarget,
-							method: cd:name,
-							fromType: argSem:toDisplayString(),
-							toType: elemSem:toDisplayString()
-						);
-						tc:addError(line: tc:currentLine, msg: msg);
+					if { isDynLibTypedCall } then {
+						if { !argSem:isEmpty() && !SysAbiChecker(tc: tc):isFlatCAbiSem(st: argSem, allowVoid: false) } then {
+							tc:addError(
+								line: tc:currentLine,
+								msg: "DynLib:{{cd:name}} argument {{ai + 1}} must be a flat C-ABI scalar or RawPtr, found '{{argSem:toDisplayString()}}'."
+							);
+						}
+					} else {
+						if { !elemSem:isAny() && !argSem:isEmpty() && !argSem:isAny() && !tc:isAssignableSem(targetSem: elemSem, sourceSem: argSem) } then {
+							local String is msg: tc:errText:errCannotAssignArg(
+								label: 'position ' . (ai + 1),
+								target: displayTarget,
+								method: cd:name,
+								fromType: argSem:toDisplayString(),
+								toType: elemSem:toDisplayString()
+							);
+							tc:addError(line: tc:currentLine, msg: msg);
+						}
 					}
 				}
 			}

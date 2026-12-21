@@ -470,6 +470,9 @@ Class is ThreadingChecker{
 			}
 		}
 		if { base == 'Int' || base == 'Float' || base == 'Boolean' || base == 'Byte' || base == 'UInt'
+			|| base == 'Int8' || base == 'Int16' || base == 'Int32' || base == 'Int64'
+			|| base == 'UInt8' || base == 'UInt16' || base == 'UInt32' || base == 'UInt64'
+			|| base == 'Float32' || base == 'Float64' || base == 'RawPtr'
 			|| base == 'I8' || base == 'I16' || base == 'I32' || base == 'I64'
 			|| base == 'U8' || base == 'U16' || base == 'U32' || base == 'U64'
 			|| base == 'F32' || base == 'F64' || base == 'Void' || base == 'String' || base == 'Str' } then {
@@ -508,7 +511,7 @@ Class is ThreadingChecker{
 	## Rejects passing a lock-borrowed value into a call on a receiver outside that same lock depth.
 	Function is checkLockEscapeInCall(CallData is call){
 		if { tc:lockWithDepth <= 0 } then { return; }
-		local Int is tgtDepth: lockBorrowDepth(expr: call:target);
+		local Int is tgtDepth: if({ call:isBareCall }, { 0 }, { lockBorrowDepth(expr: call:target) });
 		times call:args:length() { (Int is ai)
 			local Expression is argVal: call:args:get(index: ai):value;
 			local Int is argDepth: lockBorrowDepth(expr: argVal);
@@ -697,8 +700,8 @@ Class is ThreadingChecker{
 			Expression:Index: local Function of Int(Expression is target, Expression is _idx){
 				return lockBorrowDepthInMap(expr: target, borrowed: borrowed);
 			},
-			Expression:Cast: local Function of Int(Expression is target, String is _t){
-				return lockBorrowDepthInMap(expr: target, borrowed: borrowed);
+			Expression:Cast: local Function of Int(Expression is inner, String is _t, [Expression] is _args){
+				return lockBorrowDepthInMap(expr: inner, borrowed: borrowed);
 			},
 			Expression:Path: local Function of Int([String] is segs){
 				if { segs:length() == 0 } then { return 0; }
@@ -734,7 +737,7 @@ Class is ThreadingChecker{
 					}
 					return best;
 				}
-				if { calleeReturnsFreshUnaliased(cd: cd) } then {
+				if { cd:isBareCall || calleeReturnsFreshUnaliased(cd: cd) } then {
 					return 0;
 				}
 				return lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
@@ -791,7 +794,7 @@ Class is ThreadingChecker{
 	local Function of Boolean is exprEscapesBorrowed(Expression is expr, Map of Int is borrowed, Map of Boolean is selfFields, Boolean is retIsSafe){
 		return match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is cd){
-				local Int is tgtDepth: lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed);
+				local Int is tgtDepth: if({ cd:isBareCall }, { 0 }, { lockBorrowDepthInMap(expr: cd:target, borrowed: borrowed) });
 				local Boolean is hit: false;
 				local Boolean is isBranch: isControlFlowCall(cd: cd);
 				times cd:args:length() { (Int is ai)
@@ -806,7 +809,7 @@ Class is ThreadingChecker{
 						hit: true;
 					}
 				}
-				return hit || exprEscapesBorrowed(expr: cd:target, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe);
+				return hit || (!cd:isBareCall && exprEscapesBorrowed(expr: cd:target, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe));
 			},
 			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _ps, [Statement] is body){
 				return stmtsEscapeBorrowed(stmts: body, borrowed: borrowed, selfFields: selfFields, retIsSafe: retIsSafe);

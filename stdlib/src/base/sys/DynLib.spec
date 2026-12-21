@@ -61,6 +61,21 @@ Class is DynLib{
 		return base:sysinternal:Mem:strFromBytes(srcAddr: cstr, len: len);
 	}
 
+	## Direct compile-time-typed indirect C-ABI calls (zero trampoline, zero boxing).
+	## Arguments after [fnPtr] must be flat C-ABI scalars or `RawPtr`; exact widths and
+	## integer/float register ABIs are preserved at the call site.
+	Function of Int is callI64(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI32(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU32(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI16(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU16(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI8(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU8(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Float is callF64(Int is fnPtr, Array of Any is *args){ return 0.0; }
+	Function of Float32 is callF32(Int is fnPtr, Array of Any is *args){ return 0.0 as Float32; }
+	Function of RawPtr is callPtr(Int is fnPtr, Array of Any is *args){ return 0 as RawPtr; }
+	Function is callVoid(Int is fnPtr, Array of Any is *args){}
+
 	## Indirect C-ABI calls returning a 64-bit integer or pointer (arities 0..10).
 	Function of Int is callI64_0(Int is fnPtr){
 		return base:sysinternal:DynLib:callI64_0(fnPtr: fnPtr);

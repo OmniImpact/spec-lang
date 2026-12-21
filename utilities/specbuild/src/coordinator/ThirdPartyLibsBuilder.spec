@@ -91,6 +91,10 @@ Class is ThirdPartyLibsBuilder{
 		String is cacheDir
 	){
 		local String is bridgeRel: Json:getString(obj: recipe, key: 'bridgeSource');
+		local Map of Any is osBridgeObj: Json:getObject(obj: recipe, key: 'osBridgeSource');
+		if { osBridgeObj:has(key: osName) } then {
+			bridgeRel: Json:getString(obj: osBridgeObj, key: osName);
+		}
 		if { bridgeRel == '' } then { return true; }
 		local String is bridgePath: "{{tpDir}}/{{bridgeRel}}";
 		if { !File:fileExists(path: bridgePath) } then {
