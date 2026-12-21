@@ -9,6 +9,11 @@
   ],
   "defines": [],
   "enums": [
+    "LIBAVFORMAT_VERSION_MAJOR",
+    "LIBAVCODEC_VERSION_MAJOR",
+    "LIBAVUTIL_VERSION_MAJOR",
+    "LIBSWSCALE_VERSION_MAJOR",
+    "LIBSWRESAMPLE_VERSION_MAJOR",
     "AVMEDIA_TYPE_VIDEO",
     "AVMEDIA_TYPE_AUDIO",
     "AV_PIX_FMT_NONE",
@@ -127,6 +132,11 @@
     "swr_free",
     "sws_getContext",
     "sws_scale",
-    "sws_freeContext"
+    "sws_freeContext",
+    "avformat_version",
+    "avcodec_version",
+    "avutil_version",
+    "swscale_version",
+    "swresample_version"
   ]
 }

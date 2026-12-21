@@ -7,7 +7,7 @@ Class is FfmpegState{
 	merge [[String]] is using: [
 		['base', 'media', MediaCodecKind],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [CStructBuf, as Dir(), as DynLib(), as Mem(), as Process()]],
+		['base', 'sys', [CStructBuf, as Dir(), as DynLib(), as Mem(), as Process(), as Stderr()]],
 		['pluginlib', 'ffmpeg', [FfmpegAbi, FfmpegFuncs, FfmpegStreamSlot]]
 	];
 
@@ -126,6 +126,41 @@ Class is FfmpegState{
 		funcs:fnSwsFreeContext: DynLib:sym(handle: hSwScale, name: FfmpegAbi:SYM_SWS_FREECONTEXT);
 	}
 
+	local Function of Boolean is checkOneAbiMajor(Int is libHandle, String is symName, String is libLabel, Int is expectedMajor){
+		local Int is fnVer: DynLib:sym(handle: libHandle, name: symName);
+		if { fnVer == 0 } then { return true; }
+		local Int is runtimeMajor: (DynLib:callU32(fnPtr: fnVer) >> 16) & 65535;
+		if { runtimeMajor != expectedMajor } then {
+			Stderr:line("[FfmpegBackend] ABI version mismatch for {{libLabel}}: expected major {{expectedMajor}}, loaded {{runtimeMajor}}.");
+			return false;
+		}
+		return true;
+	}
+
+	local Function of Boolean is verifyAbiVersions(){
+		local Boolean is okFmt: checkOneAbiMajor(
+			libHandle: hAvFormat, symName: FfmpegAbi:SYM_AVFORMAT_VERSION,
+			libLabel: 'libavformat', expectedMajor: FfmpegAbi:LIBAVFORMAT_VERSION_MAJOR
+		);
+		local Boolean is okCod: checkOneAbiMajor(
+			libHandle: hAvCodec, symName: FfmpegAbi:SYM_AVCODEC_VERSION,
+			libLabel: 'libavcodec', expectedMajor: FfmpegAbi:LIBAVCODEC_VERSION_MAJOR
+		);
+		local Boolean is okUtl: checkOneAbiMajor(
+			libHandle: hAvUtil, symName: FfmpegAbi:SYM_AVUTIL_VERSION,
+			libLabel: 'libavutil', expectedMajor: FfmpegAbi:LIBAVUTIL_VERSION_MAJOR
+		);
+		local Boolean is okSws: checkOneAbiMajor(
+			libHandle: hSwScale, symName: FfmpegAbi:SYM_SWSCALE_VERSION,
+			libLabel: 'libswscale', expectedMajor: FfmpegAbi:LIBSWSCALE_VERSION_MAJOR
+		);
+		local Boolean is okSwr: checkOneAbiMajor(
+			libHandle: hSwResample, symName: FfmpegAbi:SYM_SWRESAMPLE_VERSION,
+			libLabel: 'libswresample', expectedMajor: FfmpegAbi:LIBSWRESAMPLE_VERSION_MAJOR
+		);
+		return okFmt && okCod && okUtl && okSws && okSwr;
+	}
+
 	## Lazily loads FFmpeg shared libraries from [libsDir] or `<exeDir>/libs` in dependency order.
 	Function of Boolean is ensureLoaded(String is libsDir){
 		if { loaded } then { return true; }
@@ -152,7 +187,7 @@ Class is FfmpegState{
 		if { hAvFormat == 0 } then { closeHandles(); return false; }
 
 		resolveSymbols();
-		if { !funcs:isReady() } then {
+		if { !funcs:isReady() || !verifyAbiVersions() } then {
 			closeHandles();
 			return false;
 		}

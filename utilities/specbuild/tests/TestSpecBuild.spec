@@ -222,4 +222,45 @@ Class is BadDemoApp{ replace Function is init(){} }
 		local Int is badCode: Process:execute(command: sbBin, args: Array([badManifest]));
 		Assert:isTrue(badCode != 0);
 	}
+
+	Function is testDeclarativeSpecBindStep(){
+		local String is root: :resolveRoot();
+		local String is tmpDir: Uri:systemTempDir() . '/sb_bind_test';
+		Dir:makeDirAll(path: "{{tmpDir}}/inc");
+		Dir:makeDirAll(path: "{{tmpDir}}/src");
+
+		fileWrite(path: "{{tmpDir}}/inc/demo_bind.h", content: "typedef struct { int a; long long b; } DemoBindStruct;\n#define DEMO_MAGIC 777\n");
+		fileWrite(path: "{{tmpDir}}/bindings.json", content: '{"headers":["demo_bind.h"],"defines":[],"enums":["DEMO_MAGIC"],"sizes":["DemoBindStruct"],"structs":{"DemoBindStruct":["a","b"]},"functions":[]}');
+		fileWrite(path: "{{tmpDir}}/DemoAbi.spec.tpl", content: '''
+Class is DemoAbi{
+	replace [String] is namespace: ['demo', 'bind'];
+	{{ENUM_CONSTANTS}}
+	{{STRUCT_LAYOUTS}}
+}
+''');
+		fileWrite(path: "{{tmpDir}}/src/DemoBindApp.spec", content: '''
+Class is DemoBindApp{
+	merge [[String]] is using: [
+		['demo', 'bind', DemoAbi],
+		['base', 'sys', as Process()]
+	];
+	replace Function is init(){
+		if { DemoAbi:DEMO_MAGIC != 777 || DemoAbi:SIZE_DEMOBINDSTRUCT < 16 || DemoAbi:OFF_DEMOBINDSTRUCT_B != 8 } then {
+			Process:exit(status: 2);
+		}
+	}
+}
+''');
+		local String is stdlibPath: "{{root}}/stdlib/src";
+		local String is manifestPath: "{{tmpDir}}/demobind.json";
+		local String is outBin: "{{tmpDir}}/demobind{{Uri:exeSuffix()}}";
+		fileWrite(path: manifestPath, content: '{"name":"demobind","source":"src/DemoBindApp.spec","sourceDirs":["src","' . stdlibPath . '"],"output":"demobind","bindings":[{"spec":"bindings.json","template":"DemoAbi.spec.tpl","output":"demo/bind/DemoAbi.spec","includeDirs":["inc"]}]}');
+
+		local String is sbBin: :resolveSpecBuild(root: root);
+		# First build generates via specbind into build-cache -s dir; second build hits cache.
+		Assert:areEqualInt(0, Process:execute(command: sbBin, args: Array([manifestPath])));
+		Assert:isTrue(fileExists(path: outBin));
+		Assert:areEqualInt(0, Process:execute(command: outBin, args: Array()));
+		Assert:areEqualInt(0, Process:execute(command: sbBin, args: Array([manifestPath])));
+	}
 }

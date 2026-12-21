@@ -54,6 +54,11 @@ Class is BuildPaths{
 		return resolveToolBin(custom: custom, envKey: 'SPEC_BIN', toolName: 'spec');
 	}
 
+	## Resolves the `specbind` C-header layout probe binary path.
+	Function of String is resolveSpecBind(){
+		return resolveToolBin(custom: '', envKey: 'SPECBIND_BIN', toolName: 'specbind');
+	}
+
 	## Resolves the project manifest inside [dir]: `<dirname>.json`, single `*.json`, or `specbuild.json`.
 	Function of String is resolveDirManifest(String is dir){
 		if { dir != '.' } then {

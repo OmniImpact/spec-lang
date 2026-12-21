@@ -18,6 +18,8 @@ Class is ThirdPartyLibsBuilder{
 	Array of String is linkArgs: Array();
 	Array of BundledAsset is bundledAssets: Array();
 	Array of String is externalLibDirs: Array();
+	Map of Array of String is libIncludeDirs: Map();
+	Map of String is libMarkerPaths: Map();
 
 	local Function of String is findThirdPartyDir(String is startDir){
 		local String is cur: Uri:cleanPath(rawPath: startDir);
@@ -186,6 +188,8 @@ Class is ThirdPartyLibsBuilder{
 		linkArgs: Array();
 		bundledAssets: Array();
 		externalLibDirs: Array();
+		libIncludeDirs: Map();
+		libMarkerPaths: Map();
 		if { libs:length() == 0 } then { return true; }
 
 		local String is tpDir: findThirdPartyDir(startDir: configDir);
@@ -236,6 +240,21 @@ Class is ThirdPartyLibsBuilder{
 
 				if { !runBuildSteps(recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
 					return false;
+				}
+				local String is markerRel2: Json:getString(obj: recipe, key: 'markerFile');
+				if { markerRel2 != '' } then {
+					libMarkerPaths:set(key: libName, value: "{{cacheDir}}/{{markerRel2}}");
+				}
+				local Array is incArr: Json:getArray(obj: recipe, key: 'includeDirs');
+				if { incArr:length() > 0 } then {
+					local Array of String is resolvedIncs: Array();
+					times incArr:length() { (Int is ii)
+						local String is rawInc: Json:getStringAt(arr: incArr, index: ii);
+						if { rawInc != '' } then {
+							resolvedIncs:add(item: expandVars(text: rawInc, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir));
+						}
+					}
+					libIncludeDirs:set(key: libName, value: resolvedIncs);
 				}
 				if { !compileBridge(libName: libName, recipe: recipe, osName: osName, tpDir: tpDir, subDir: subDir, cacheDir: cacheDir) } then {
 					return false;

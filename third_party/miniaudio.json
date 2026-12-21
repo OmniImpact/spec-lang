@@ -8,6 +8,9 @@
     "linux": ""
   },
   "bundleDir": "{CACHE}/bundle_libs",
+  "includeDirs": [
+    "{SUBMODULE}"
+  ],
   "compileFlags": [
     "-I{SUBMODULE}",
     "-I{THIRD_PARTY}/stb"

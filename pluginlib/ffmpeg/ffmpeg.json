@@ -8,5 +8,13 @@
   ],
   "libs": [
     "ffmpeg"
+  ],
+  "bindings": [
+    {
+      "spec": "bindings.json",
+      "template": "FfmpegAbi.spec.tpl",
+      "output": "pluginlib/ffmpeg/FfmpegAbi.spec",
+      "lib": "ffmpeg"
+    }
   ]
 }

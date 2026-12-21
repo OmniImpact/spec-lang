@@ -16,7 +16,7 @@ Class is SpecBuild{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Stderr()],
 		['base', 'tooling', 'build', PluginDriverBuilder],
-		['specbuild', 'coordinator', [AppInstaller, AssetBundler, ThirdPartyLibsBuilder]],
+		['specbuild', 'coordinator', [AppInstaller, AssetBundler, BindingsBuilder, ThirdPartyLibsBuilder]],
 		['specbuild', 'model', BuildManifest],
 		['specbuild', 'util', [BuildPaths, CleoBuildReporter, IBuildReporter, JsonBuildReporter]]
 	];
@@ -427,12 +427,32 @@ Class is SpecBuild{
 			manifest:bundled:add(item: libsBuilder:bundledAssets:get(index: bi));
 		}
 
+		local BindingsBuilder is bindingsBuilder: ();
+		if { !bindingsBuilder:prepare(
+			configDir: configDir, manifest: manifest, libsBuilder: libsBuilder,
+			paths: paths, noCache: cli:getBool(name: 'no-cache')
+		) } then {
+			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{bindingsBuilder:errorMessage}}");
+			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: bindingsBuilder:errorMessage, totalMs: Process:clockMs() - t0);
+			Process:exit(status: 1);
+		}
+		if { bindingsBuilder:generatedCount > 0 || bindingsBuilder:cachedCount > 0 } then {
+			reporter:substep(
+				label: "C-ABI bindings ({{bindingsBuilder:generatedCount}} generated, {{bindingsBuilder:cachedCount}} cached)",
+				detail: 'specbind'
+			);
+		}
+
 		local String is resolvedIcon: if({ manifest:icon != '' }, { paths:resolvePath(baseDir: configDir, relPath: manifest:icon) }, { '' });
 		local String is winResObj: installer:buildWindowsIconResource(iconPath: resolvedIcon);
 		local Array of String is specArgs: :buildCompilerArgs(
 			cli: cli, resolvedSource: resolvedSource, output: targetOut,
 			configDir: configDir, sourceDirs: manifest:sourceDirs, libDirs: manifest:libDirs, flags: manifest:flags, winResObj: winResObj
 		);
+		times bindingsBuilder:generatedSourceDirs:length() { (Int is gdi)
+			specArgs:add(item: '-s');
+			specArgs:add(item: bindingsBuilder:generatedSourceDirs:get(index: gdi));
+		}
 		times libsBuilder:linkObjs:length() { (Int is oi)
 			specArgs:add(item: '--link-obj');
 			specArgs:add(item: libsBuilder:linkObjs:get(index: oi));

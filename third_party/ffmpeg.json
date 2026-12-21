@@ -8,6 +8,9 @@
     "linux": ""
   },
   "bundleDir": "{CACHE}/bundle_libs",
+  "includeDirs": [
+    "{CACHE}/install/include"
+  ],
   "linkFlags": {
     "linux": ["-ldl"]
   },

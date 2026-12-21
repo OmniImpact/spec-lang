@@ -8,5 +8,13 @@
   ],
   "libs": [
     "miniaudio"
+  ],
+  "bindings": [
+    {
+      "spec": "bindings.json",
+      "template": "MiniaudioAbi.spec.tpl",
+      "output": "pluginlib/miniaudio/MiniaudioAbi.spec",
+      "lib": "miniaudio"
+    }
   ]
 }
