@@ -93,6 +93,7 @@ Class is IrBuilder{
 	InlineScopeSnapshot is inlineCallerSnap: ();
 	String is expectedMapKeyType: '';
 	Boolean is useLibCache: false;
+	Boolean is debugMode: false;
 	[String] is libDirs: [];
 	[String] is libTierNames: [];
 	[String] is libTierPrefixes: [];

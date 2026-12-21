@@ -6,7 +6,8 @@
 Class of SpecUnitTest is TestDynLibTypes{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'sys', [as DynLib(), as Mem()]]
+		['base', 'struct', Array],
+		['base', 'sys', [as DynLib(), as File(), as Mem(), as Process(), as Uri()]]
 	];
 
 	replace [Str] is testGroup: ['compiler', 'codegen', 'dynlib'];
@@ -61,6 +62,28 @@ Class is BadDynLibCall{
 ''',
 			expect: 'must be a flat C-ABI scalar or RawPtr'
 		);
+	}
+
+	Function is testDebugModeNullFnPtrGuard(){
+		local String is tmp: Uri:systemTempDir();
+		local String is srcPath: "{{tmp}}/spec_dynlib_null_dbg_test.spec";
+		local String is llPath: "{{tmp}}/spec_dynlib_null_dbg_test.ll";
+		File:fileWrite(path: srcPath, content: '''
+Class is NullDynLibDbg{
+	merge [[String]] is using: [
+		['base', 'sys', as DynLib()]
+	];
+	replace Function is init(){
+		DynLib:callVoid(0);
+	}
+}
+''');
+		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--quiet', '--debug', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
+		Assert:areEqualInt(0, rc);
+		local String is irText: File:fileRead(path: llPath, default: '');
+		Assert:isTrue(irText:contains(needle: '@__spec_dynlib_check_fn'));
+		File:fileRemove(path: srcPath);
+		File:fileRemove(path: llPath);
 	}
 }
 

@@ -1876,6 +1876,9 @@ done:
 
 	Function of Str is emitDynLibHelpers(){
 		local Array of String is out: Array();
+		out:add(item: "@.str.dynlib_null = private unnamed_addr constant [38 x i8] c\"[DynLib] null function pointer called\\00\"");
+		out:add(item: "define internal void @__spec_dynlib_check_fn(ptr %fn) alwaysinline {\n  %isNull = icmp eq ptr %fn, null\n  br i1 %isNull, label %fail, label %ok\nfail:\n  call void @spec_panic(ptr @.str.dynlib_null)\n  unreachable\nok:\n  ret void\n}");
+		out:add(item: "define internal void @__spec_dynlib_check_fn_i64(i64 %fnAddr) alwaysinline {\n  %isNull = icmp eq i64 %fnAddr, 0\n  br i1 %isNull, label %fail, label %ok\nfail:\n  call void @spec_panic(ptr @.str.dynlib_null)\n  unreachable\nok:\n  ret void\n}");
 		local Int is arity: 0;
 		while { arity <= 10 } {
 			local Array of String is sigParams: Array();

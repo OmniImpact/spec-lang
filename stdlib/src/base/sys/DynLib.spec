@@ -7,6 +7,8 @@ Class is DynLib{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
+		['base', 'core', SpecError],
+		['base', 'sys', as Control()],
 		['base', 'sysinternal', [DynLib, Mem]]
 	];
 
@@ -37,6 +39,17 @@ Class is DynLib{
 		if { p == 0 } then { return 0; }
 		local Int is fnPtr: base:sysinternal:DynLib:sym(handle: handle, nameCstr: p);
 		base:sysinternal:Mem:free(ptr: p);
+		return fnPtr;
+	}
+
+	## Resolves required symbol [name] from library [handle], raising a `SpecError` if missing.
+	Function of Int is requireSym(Int is handle, String is name){
+		local Int is fnPtr: sym(handle: handle, name: name);
+		if { fnPtr == 0 } then {
+			local String is errDetail: osLastError();
+			local String is msg: if({ errDetail != '' }, { "Required symbol '{{name}}' not found: {{errDetail}}" }, { "Required symbol '{{name}}' not found." });
+			raiseError(error: SpecError(kind: 'DynLibError', description: msg));
+		}
 		return fnPtr;
 	}
 

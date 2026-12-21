@@ -90,6 +90,9 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 	local Function of String is lowerIndirectCall(IrBuilder is b, CallData is call, Str is kind, IrType is retTy, Int is arity){
 		local [IrType] is argTypes: [IrType:I64];
 		local String is fnVal: lowerNamedArg(b: b, call: call, argName: 'fnPtr', posIdx: 0, defVal: '0');
+		if { b:debugMode } then {
+			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: '__spec_dynlib_check_fn_i64', argTypes: [IrType:I64], args: [fnVal]));
+		}
 		local [String] is args: [fnVal];
 		local Int is k: 0;
 		while { k < arity } {
@@ -115,6 +118,9 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 		if { fnAddrTy != IrType:Ptr } then {
 			fnPtrVal: b:nextTmp();
 			b:emit(inst: IrInst:IrCast(dst: fnPtrVal, val: fnAddrVal, fromType: fnAddrTy, toType: IrType:Ptr));
+		}
+		if { b:debugMode } then {
+			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: '__spec_dynlib_check_fn', argTypes: [IrType:Ptr], args: [fnPtrVal]));
 		}
 
 		local [IrType] is argTypes: [];

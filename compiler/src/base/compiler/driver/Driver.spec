@@ -230,7 +230,8 @@ Class is Driver{
 		Boolean is useSharedLoader: false,
 		Loader is sharedLoader: (),
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
-		String is sharedCompFp: ''
+		String is sharedCompFp: '',
+		Boolean is debugMode: false
 	){
 		local BuildResult is br: ();
 		if { plugins:isEmpty() } then {
@@ -359,6 +360,7 @@ Class is Driver{
 		br:irGenT0: Process:clockMs();
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
+		irb:debugMode: debugMode;
 		irb:entryInitOwner: entryInitOwner;
 		irb:entryInitOverloadIndex: entryInitOverloadIndex;
 		irb:entryInitTakesMap: entryInitTakesMap;
@@ -1810,7 +1812,8 @@ Class is Driver{
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
 			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
-			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp
+			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp,
+			debugMode: debugMode
 		);
 		if { br:failed } then {
 			report:stopControlLoop();
