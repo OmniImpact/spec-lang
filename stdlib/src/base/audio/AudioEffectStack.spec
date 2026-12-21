@@ -42,6 +42,37 @@ Class is AudioEffectStack{
 		return true;
 	}
 
+	## Returns the maximum lookahead/reverse cache window in milliseconds declared by effects in this stack.
+	Function of Int is maxRequiredCacheMs(){
+		local Int is best: 0;
+		local Int is i: 0;
+		while { i < chain:length() } {
+			local Int is req: chain:get(index: i):requiredCacheMs();
+			if { req > best } then { best: req; }
+			i++;
+		}
+		return best;
+	}
+
+	## Returns the summed algorithmic latency in milliseconds of all active effects in this stack.
+	Function of Int is totalLatencyMs(){
+		local Int is sum: 0;
+		local Int is i: 0;
+		while { i < chain:length() } {
+			local AudioEffect is fx: chain:get(index: i);
+			if { !fx:isBypassed() } then {
+				sum: sum + fx:latencyMs();
+			}
+			i++;
+		}
+		return sum;
+	}
+
+	## Returns the ordered list of effects in this stack.
+	Function of [AudioEffect] is effects(){
+		return chain;
+	}
+
 	## Runs all non-bypassed effects in order on normalized float samples.
 	Function is process(List of Float is inSamples, List of Float is outSamples, Int is sampleRate, Int is channels){
 		outSamples:clear();

@@ -34,6 +34,7 @@ Class of SuitView is SpecMediaView{
 	}
 
 	replace Function is onDestroy(){
+		coord:closeFile();
 		bag:clear();
 		rootNode:dispose();
 	}
@@ -56,11 +57,14 @@ Class of SuitView is SpecMediaView{
 		Function(Float) is onBright,
 		FloatEmitter is contrastVal,
 		TextEmitter is contrastLabel,
-		Function(Float) is onContrast
+		Function(Float) is onContrast,
+		FloatEmitter is blurVal,
+		TextEmitter is blurLabel,
+		Function(Float) is onBlur
 	){
 		return Row(
 			gapPt: 8.0,
-			flexFlags: Array([false, true, false, true]),
+			flexFlags: Array([false, true, false, true, false, true]),
 			children: Array([
 				Label(text: brightLabel) as Node,
 				Slider(
@@ -75,6 +79,13 @@ Class of SuitView is SpecMediaView{
 					maxVal: 100.0,
 					value: contrastVal,
 					onChange: onContrast
+				) as Node,
+				Label(text: blurLabel) as Node,
+				Slider(
+					minVal: 0.0,
+					maxVal: 100.0,
+					value: blurVal,
+					onChange: onBlur
 				) as Node
 			])
 		);
@@ -128,7 +139,10 @@ Class of SuitView is SpecMediaView{
 				onBright: player:setBrightnessPercent,
 				contrastVal: player:contrastPctEm(),
 				contrastLabel: player:contrastTextEm(),
-				onContrast: player:setContrastPercent
+				onContrast: player:setContrastPercent,
+				blurVal: player:blurPctEm(),
+				blurLabel: player:blurTextEm(),
+				onBlur: player:setBlurPercent
 			));
 		}
 		return Padding(
@@ -196,7 +210,10 @@ Class of SuitView is SpecMediaView{
 						onBright: coord:setImageBrightnessPercent,
 						contrastVal: coord:imageContrastPctEm(),
 						contrastLabel: coord:imageContrastTextEm(),
-						onContrast: coord:setImageContrastPercent
+						onContrast: coord:setImageContrastPercent,
+						blurVal: coord:imageBlurPctEm(),
+						blurLabel: coord:imageBlurTextEm(),
+						onBlur: coord:setImageBlurPercent
 					)
 				) as Node
 			])

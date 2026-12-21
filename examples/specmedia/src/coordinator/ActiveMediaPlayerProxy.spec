@@ -29,6 +29,8 @@ Class of IMediaPlayer is ActiveMediaPlayerProxy{
 	local TextEmitter is brightTextEmVal: (initial: 'Brightness: 50%');
 	local FloatEmitter is contrastEm: (initial: 50.0);
 	local TextEmitter is contrastTextEmVal: (initial: 'Contrast: 50%');
+	local FloatEmitter is blurEm: (initial: 0.0);
+	local TextEmitter is blurTextEmVal: (initial: 'Blur: 0%');
 
 	## Switches the active delegate to [next] and re-binds all forwarded emitters.
 	Function is setDelegate(IMediaPlayer is next){
@@ -80,6 +82,12 @@ Class of IMediaPlayer is ActiveMediaPlayerProxy{
 		bag:track(slot: 'contrastTxt', emitter: delegate:contrastTextEm(), collector: delegate:contrastTextEm():collect(onEmit: {
 			contrastTextEmVal:emit(value: delegate:contrastTextEm():current());
 		}));
+		bag:track(slot: 'blur', emitter: delegate:blurPctEm(), collector: delegate:blurPctEm():collect(onEmit: {
+			blurEm:emit(value: delegate:blurPctEm():current());
+		}));
+		bag:track(slot: 'blurTxt', emitter: delegate:blurTextEm(), collector: delegate:blurTextEm():collect(onEmit: {
+			blurTextEmVal:emit(value: delegate:blurTextEm():current());
+		}));
 	}
 
 	local Function is syncAll(){
@@ -98,6 +106,8 @@ Class of IMediaPlayer is ActiveMediaPlayerProxy{
 		brightTextEmVal:emit(value: delegate:brightnessTextEm():current());
 		contrastEm:emit(value: delegate:contrastPctEm():current());
 		contrastTextEmVal:emit(value: delegate:contrastTextEm():current());
+		blurEm:emit(value: delegate:blurPctEm():current());
+		blurTextEmVal:emit(value: delegate:blurTextEm():current());
 	}
 
 	replace Function is withVideoFrame(Function(PixelCanvas) is fn){ delegate:withVideoFrame(fn: fn); }
@@ -117,12 +127,15 @@ Class of IMediaPlayer is ActiveMediaPlayerProxy{
 	replace Function of TextEmitter is brightnessTextEm(){ brightTextEmVal }
 	replace Function of FloatEmitter is contrastPctEm(){ contrastEm }
 	replace Function of TextEmitter is contrastTextEm(){ contrastTextEmVal }
+	replace Function of FloatEmitter is blurPctEm(){ blurEm }
+	replace Function of TextEmitter is blurTextEm(){ blurTextEmVal }
 	replace Function is togglePlay(){ delegate:togglePlay(); }
 	replace Function is seekSeconds(Float is sec){ delegate:seekSeconds(sec: sec); }
 	replace Function is setPitchPercent(Float is pct){ delegate:setPitchPercent(pct: pct); }
 	replace Function is setSpeedPercent(Float is pct){ delegate:setSpeedPercent(pct: pct); }
 	replace Function is setBrightnessPercent(Float is pct){ delegate:setBrightnessPercent(pct: pct); }
 	replace Function is setContrastPercent(Float is pct){ delegate:setContrastPercent(pct: pct); }
+	replace Function is setBlurPercent(Float is pct){ delegate:setBlurPercent(pct: pct); }
 	replace Function is tick(){ delegate:tick(); }
 	replace Function of Boolean is stepFrame(){ delegate:stepFrame() }
 	replace Function is close(){

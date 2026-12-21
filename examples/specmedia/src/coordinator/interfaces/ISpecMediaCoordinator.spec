@@ -58,11 +58,20 @@ Interface is ISpecMediaCoordinator{
 	## Emits formatted image contrast label text.
 	Function of TextEmitter is imageContrastTextEm();
 
+	## Emits current image Gaussian blur percentage (`0..100`, default `0`).
+	Function of FloatEmitter is imageBlurPctEm();
+
+	## Emits formatted image Gaussian blur label text.
+	Function of TextEmitter is imageBlurTextEm();
+
 	## Sets image brightness percentage (`0..100`, `50` = neutral).
 	Function is setImageBrightnessPercent(Float is pct);
 
 	## Sets image contrast percentage (`0..100`, `50` = neutral).
 	Function is setImageContrastPercent(Float is pct);
+
+	## Sets image Gaussian blur percentage (`0..100`, `0` = off).
+	Function is setImageBlurPercent(Float is pct);
 
 	## Returns the active [IMediaPlayer] proxy for Video and Audio tabs.
 	Function of IMediaPlayer is activePlayer();

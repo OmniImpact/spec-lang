@@ -62,6 +62,12 @@ Interface is IMediaPlayer{
 	## Emits formatted video contrast label text.
 	Function of TextEmitter is contrastTextEm();
 
+	## Emits current video Gaussian blur percentage (`0..100`, default `0`).
+	Function of FloatEmitter is blurPctEm();
+
+	## Emits formatted video Gaussian blur label text.
+	Function of TextEmitter is blurTextEm();
+
 	## Toggles play/pause state.
 	Function is togglePlay();
 
@@ -79,6 +85,9 @@ Interface is IMediaPlayer{
 
 	## Sets video frame contrast percentage (`0..100`, `50` = neutral).
 	Function is setContrastPercent(Float is pct);
+
+	## Sets video frame Gaussian blur percentage (`0..100`, `0` = off).
+	Function is setBlurPercent(Float is pct);
 
 	## Advances playback by one tick while playing.
 	Function is tick();
@@ -121,12 +130,15 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	replace Function of TextEmitter is brightnessTextEm(){ return emptyText; }
 	replace Function of FloatEmitter is contrastPctEm(){ return defaultPitch; }
 	replace Function of TextEmitter is contrastTextEm(){ return emptyText; }
+	replace Function of FloatEmitter is blurPctEm(){ return zeroFloat; }
+	replace Function of TextEmitter is blurTextEm(){ return emptyText; }
 	replace Function is togglePlay(){}
 	replace Function is seekSeconds(Float is sec){}
 	replace Function is setPitchPercent(Float is pct){}
 	replace Function is setSpeedPercent(Float is pct){}
 	replace Function is setBrightnessPercent(Float is pct){}
 	replace Function is setContrastPercent(Float is pct){}
+	replace Function is setBlurPercent(Float is pct){}
 	replace Function is tick(){}
 	replace Function of Boolean is stepFrame(){ return false; }
 	replace Function is close(){}

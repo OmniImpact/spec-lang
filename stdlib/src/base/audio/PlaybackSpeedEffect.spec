@@ -53,6 +53,18 @@ Class of AudioEffect is PlaybackSpeedEffect{
 		return diff < 0.01;
 	}
 
+	replace Function of Int is requiredCacheMs(){
+		return if({ isReverse() }, { 800 }, { 0 });
+	}
+
+	replace Function of Int is latencyMs(){
+		return if({ isBypassed() }, { 0 }, { 23 });
+	}
+
+	replace Function of Boolean is preferDedicatedThread(){
+		return false;
+	}
+
 	replace Function is reset(){
 		wsola:reset();
 	}

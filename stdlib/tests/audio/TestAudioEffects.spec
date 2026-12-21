@@ -5,7 +5,7 @@
 Class of SpecUnitTest is TestAudioEffects{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'audio', [AudioEffect, AudioEffectStack, PitchShiftEffect, PlaybackSpeedEffect]],
+		['base', 'audio', [AudioEffect, AudioEffectStack, AudioInterpolationEffect, PitchShiftEffect, PlaybackSpeedEffect]],
 		['base', 'math', as Math()],
 		['base', 'struct', List]
 	];
@@ -78,9 +78,23 @@ Class of SpecUnitTest is TestAudioEffects{
 		speed:setSpeedPercent(pct: -100.0);
 		Assert:isTrue(speed:isReverse());
 		Assert:isTrue(speed:isBypassed());
+		Assert:areEqualInt(800, speed:requiredCacheMs());
 
 		speed:setSpeedPercent(pct: 0.0);
 		Assert:isTrue(speed:isPausedSpeed());
 		Assert:isFalse(speed:isReverse());
+	}
+
+	Function is testAudioInterpolationRetargetsSampleRate(){
+		local AudioInterpolationEffect is interp: ();
+		Assert:isTrue(interp:isBypassed());
+		interp:setTargetSampleRate(rateHz: 48000);
+		Assert:isFalse(interp:isBypassed());
+
+		local List of Float is sine: makeSineStereo(frames: 4410, sampleRate: 44100, hz: 440.0);
+		local List of Float is out: [];
+		interp:process(inSamples: sine, outSamples: out, sampleRate: 44100, channels: 2);
+		local Int is outFrames: out:length() / 2;
+		Assert:isTrue(outFrames > 4750 && outFrames < 4850);
 	}
 }

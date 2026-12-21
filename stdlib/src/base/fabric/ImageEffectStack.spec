@@ -21,6 +21,11 @@ Class is ImageEffectStack{
 		chain: [];
 	}
 
+	## Returns the ordered list of effects in this stack.
+	Function of [ImageEffect] is effects(){
+		return chain;
+	}
+
 	## Returns `true` when the stack is empty or every effect is currently bypassed.
 	Function of Boolean is isAllBypassed(){
 		local Int is i: 0;

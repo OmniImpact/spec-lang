@@ -14,6 +14,9 @@ Interface is ImageEffect{
 	## Returns `true` when this effect is currently neutral and can be skipped by [ImageEffectStack].
 	Function of Boolean is isBypassed();
 
+	## Returns `true` when this effect requests execution on its own dedicated worker thread stage.
+	Function of Boolean is preferDedicatedThread();
+
 	## Applies this effect in place to the ARGB32 pixels of [canvas].
 	Function is apply(PixelCanvas is canvas);
 }

@@ -5,7 +5,7 @@
 Class of SpecUnitTest is TestImageEffects{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
-		['base', 'fabric', [BrightnessEffect, Color, ContrastEffect, ImageEffect, ImageEffectStack, PixelCanvas]]
+		['base', 'fabric', [BrightnessEffect, Color, ContrastEffect, GaussianBlurEffect, ImageEffect, ImageEffectStack, PixelCanvas]]
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'fabric', 'effects'];
@@ -46,5 +46,28 @@ Class of SpecUnitTest is TestImageEffects{
 
 		src:dispose();
 		dst:dispose();
+	}
+
+	Function is testGaussianBlurOptInAndSmoothing(){
+		local GaussianBlurEffect is blur: ();
+		Assert:isTrue(blur:isBypassed());
+		Assert:isTrue(blur:preferDedicatedThread());
+
+		blur:setBlurPercent(pct: 50.0);
+		Assert:isFalse(blur:isBypassed());
+		Assert:isTrue(blur:radius() > 0);
+
+		local PixelCanvas is c: (width: 16, height: 16);
+		c:clear(color: Color(r: 0, g: 0, b: 0, a: 255):toArgb());
+		c:setPixel(x: 8, y: 8, color: Color(r: 255, g: 255, b: 255, a: 255):toArgb());
+		blur:apply(canvas: c);
+
+		# Center pixel diffuses into neighbors while preserving full alpha.
+		local Int is center: c:getPixel(x: 8, y: 8);
+		local Int is neighbor: c:getPixel(x: 9, y: 8);
+		Assert:areEqualInt(255, (center >> 24) & 255);
+		Assert:isTrue((center & 255) < 255);
+		Assert:isTrue((neighbor & 255) > 0);
+		c:dispose();
 	}
 }

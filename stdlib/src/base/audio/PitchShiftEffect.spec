@@ -44,6 +44,18 @@ Class of AudioEffect is PitchShiftEffect{
 		return diff < 0.25;
 	}
 
+	replace Function of Int is requiredCacheMs(){
+		return 0;
+	}
+
+	replace Function of Int is latencyMs(){
+		return if({ isBypassed() }, { 0 }, { 23 });
+	}
+
+	replace Function of Boolean is preferDedicatedThread(){
+		return false;
+	}
+
 	replace Function is reset(){
 		wsola:reset();
 		stretchBuf:clear();

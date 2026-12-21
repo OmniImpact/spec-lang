@@ -7,7 +7,8 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'fabric', [BrightnessEffect, ContrastEffect, ImageEffect, ImageEffectStack, PixelCanvas]],
+		['base', 'fabric', [BrightnessEffect, ContrastEffect, GaussianBlurEffect, ImageEffect, ImageEffectStack, PixelCanvas]],
+		['base', 'math', as Math()],
 		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['base', 'media', [MediaCapabilities, MediaCodecKind, MediaImage, MediaRegistry, MediaStream]],
 		['specmedia', 'model', [CodecTreeItem, MediaKind]],
@@ -29,9 +30,12 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	local TextEmitter is imgBrightTextEm: (initial: 'Brightness: 50%');
 	local FloatEmitter is imgContrastPctEm: (initial: 50.0);
 	local TextEmitter is imgContrastTextEm: (initial: 'Contrast: 50%');
+	local FloatEmitter is imgBlurPctEm: (initial: 0.0);
+	local TextEmitter is imgBlurTextEm: (initial: 'Blur: 0%');
 	local ImageEffectStack is imageEffectStack: ();
 	local BrightnessEffect is imgBrightFx: ();
 	local ContrastEffect is imgContrastFx: ();
+	local GaussianBlurEffect is imgBlurFx: ();
 	local MediaImage is sourceImage: ();
 	local PixelCanvas is filteredImageCanvas: PixelCanvas:EMPTY;
 	local Boolean is hasFilteredCanvas: false;
@@ -43,6 +47,7 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 		:onRequestExit: onRequestExit;
 		imageEffectStack:add(effect: imgBrightFx as ImageEffect);
 		imageEffectStack:add(effect: imgContrastFx as ImageEffect);
+		imageEffectStack:add(effect: imgBlurFx as ImageEffect);
 	}
 
 	replace Function of String is windowTitle(){
@@ -69,6 +74,8 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	replace Function of TextEmitter is imageBrightnessTextEm(){ return imgBrightTextEm; }
 	replace Function of FloatEmitter is imageContrastPctEm(){ return imgContrastPctEm; }
 	replace Function of TextEmitter is imageContrastTextEm(){ return imgContrastTextEm; }
+	replace Function of FloatEmitter is imageBlurPctEm(){ return imgBlurPctEm; }
+	replace Function of TextEmitter is imageBlurTextEm(){ return imgBlurTextEm; }
 	replace Function of IMediaPlayer is activePlayer(){ return playerProxy; }
 
 	local Function is disposeFilteredImage(){
@@ -114,9 +121,18 @@ Class of ISpecMediaCoordinator is SpecMediaCoordinator{
 	replace Function is setImageContrastPercent(Float is pct){
 		imgContrastFx:setContrastPercent(pct: pct);
 		local Float is cp: imgContrastFx:contrastPercent();
-		local Int is rounded: (cp + 0.5) as Int;
+		local Int is rounded: Math:toInt(value: cp + 0.5);
 		imgContrastPctEm:emit(value: cp);
 		imgContrastTextEm:emit(value: "Contrast: {{rounded}}%");
+		refreshActiveImage();
+	}
+
+	replace Function is setImageBlurPercent(Float is pct){
+		imgBlurFx:setBlurPercent(pct: pct);
+		local Float is bl: imgBlurFx:blurPercent();
+		local Int is rounded: Math:toInt(value: bl + 0.5);
+		imgBlurPctEm:emit(value: bl);
+		imgBlurTextEm:emit(value: "Blur: {{rounded}}%");
 		refreshActiveImage();
 	}
 
