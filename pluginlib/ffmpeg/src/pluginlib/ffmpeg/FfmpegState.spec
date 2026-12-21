@@ -104,6 +104,7 @@ Class is FfmpegState{
 		funcs:fnCodecSendPacket: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AVCODEC_SEND_PACKET);
 		funcs:fnCodecReceiveFrame: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AVCODEC_RECEIVE_FRAME);
 		funcs:fnCodecFlushBuffers: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AVCODEC_FLUSH_BUFFERS);
+		funcs:fnCodecGetHwConfig: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AVCODEC_GET_HW_CONFIG);
 		funcs:fnPacketAlloc: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AV_PACKET_ALLOC);
 		funcs:fnPacketFree: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AV_PACKET_FREE);
 		funcs:fnPacketUnref: DynLib:sym(handle: hAvCodec, name: FfmpegAbi:SYM_AV_PACKET_UNREF);
@@ -112,6 +113,10 @@ Class is FfmpegState{
 		funcs:fnFrameFree: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_FRAME_FREE);
 		funcs:fnFrameUnref: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_FRAME_UNREF);
 		funcs:fnChannelLayoutDefault: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_CHANNEL_LAYOUT_DEFAULT);
+		funcs:fnHwDeviceCtxCreate: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_HWDEVICE_CTX_CREATE);
+		funcs:fnHwFrameTransferData: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_HWFRAME_TRANSFER_DATA);
+		funcs:fnBufferRef: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_BUFFER_REF);
+		funcs:fnBufferUnref: DynLib:sym(handle: hAvUtil, name: FfmpegAbi:SYM_AV_BUFFER_UNREF);
 		funcs:fnSwrAllocSetOpts2: DynLib:sym(handle: hSwResample, name: FfmpegAbi:SYM_SWR_ALLOC_SET_OPTS2);
 		funcs:fnSwrInit: DynLib:sym(handle: hSwResample, name: FfmpegAbi:SYM_SWR_INIT);
 		funcs:fnSwrConvert: DynLib:sym(handle: hSwResample, name: FfmpegAbi:SYM_SWR_CONVERT);

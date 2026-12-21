@@ -12,7 +12,7 @@ Class of MediaBackend is FfmpegBackend{
 			MediaDecodedImage, MediaFrameStatus, MediaRegistry, MediaStreamInfo, MediaVideoResult
 		]],
 		['base', 'struct', List],
-		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
+		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Process()]],
 		['pluginlib', 'ffmpeg', [FfmpegAbi, FfmpegFuncs, FfmpegState, FfmpegStreamSlot]]
 	];
 
@@ -238,6 +238,95 @@ Class of MediaBackend is FfmpegBackend{
 		return out;
 	}
 
+	local Function of [Int] is hwDeviceCandidates(){
+		local String is os: Process:osName();
+		if { os == 'macos' } then {
+			return [FfmpegAbi:AV_HWDEVICE_TYPE_VIDEOTOOLBOX, FfmpegAbi:AV_HWDEVICE_TYPE_VULKAN];
+		}
+		if { os == 'windows' } then {
+			return [
+				FfmpegAbi:AV_HWDEVICE_TYPE_D3D11VA,
+				FfmpegAbi:AV_HWDEVICE_TYPE_DXVA2,
+				FfmpegAbi:AV_HWDEVICE_TYPE_VULKAN
+			];
+		}
+		return [
+			FfmpegAbi:AV_HWDEVICE_TYPE_VULKAN,
+			FfmpegAbi:AV_HWDEVICE_TYPE_VAAPI,
+			FfmpegAbi:AV_HWDEVICE_TYPE_VDPAU
+		];
+	}
+
+	## Attempts to attach a hardware device context to [vCtx]; returns `[hwPixFmt, hwDeviceCtx]`.
+	local Function of [Int] is attachHwAccel(FfmpegFuncs is f, Int is vCtx, Int is vDec){
+		if { vCtx == 0 || vDec == 0 || !f:hasHwAccel() } then {
+			return [FfmpegAbi:AV_PIX_FMT_NONE, 0];
+		}
+		local [Int] is candidates: hwDeviceCandidates();
+		local CStructBuf is devBox: (bytes: 8);
+		if { devBox:addr() == 0 } then { return [FfmpegAbi:AV_PIX_FMT_NONE, 0]; }
+		local Int is ci: 0;
+		while { ci < candidates:length() } {
+			local Int is hwType: candidates:get(index: ci);
+			local Int is cfgIdx: 0;
+			local Int is cfg: DynLib:callPtr(f:fnCodecGetHwConfig, vDec as RawPtr, cfgIdx) as Int;
+			while { cfg != 0 } {
+				local Int is methods: Mem:loadS32(ptr: cfg, byteOffset: FfmpegAbi:OFF_AVCODECHWCONFIG_METHODS);
+				local Int is devType: Mem:loadS32(ptr: cfg, byteOffset: FfmpegAbi:OFF_AVCODECHWCONFIG_DEVICE_TYPE);
+				if { (methods & FfmpegAbi:AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX) != 0 && devType == hwType } then {
+					devBox:setI64(offset: 0, val: 0);
+					local Int is rc: DynLib:callI32(
+						f:fnHwDeviceCtxCreate, devBox:addr() as RawPtr, hwType, 0 as RawPtr, 0 as RawPtr, 0
+					);
+					local Int is dev: devBox:getI64(offset: 0);
+					if { rc >= 0 && dev != 0 } then {
+						local Int is pixFmt: Mem:loadS32(ptr: cfg, byteOffset: FfmpegAbi:OFF_AVCODECHWCONFIG_PIX_FMT);
+						local Int is devRef: DynLib:callPtr(f:fnBufferRef, dev as RawPtr) as Int;
+						Mem:storeI64(ptr: vCtx, byteOffset: FfmpegAbi:OFF_AVCODECCONTEXT_HW_DEVICE_CTX, val: devRef);
+						devBox:free();
+						return [pixFmt, dev];
+					}
+				}
+				cfgIdx++;
+				cfg: DynLib:callPtr(f:fnCodecGetHwConfig, vDec as RawPtr, cfgIdx) as Int;
+			}
+			ci++;
+		}
+		devBox:free();
+		return [FfmpegAbi:AV_PIX_FMT_NONE, 0];
+	}
+
+	## Opens a video codec context with hardware acceleration when supported, falling back to software decode.
+	## Returns `[vCtx, hwPixFmt, hwDeviceCtx]`.
+	local Function of [Int] is openVideoCodecWithHwAccel(FfmpegFuncs is f, Int is fmt, Int is vIdx, Int is vDec){
+		local Int is st: streamPtrAt(fmt: fmt, idx: vIdx);
+		if { st == 0 || vDec == 0 } then { return [0, FfmpegAbi:AV_PIX_FMT_NONE, 0]; }
+		local Int is codecpar: Mem:loadI64(ptr: st, byteOffset: FfmpegAbi:OFF_AVSTREAM_CODECPAR);
+		if { codecpar == 0 } then { return [0, FfmpegAbi:AV_PIX_FMT_NONE, 0]; }
+
+		local Int is ctx: DynLib:callPtr(f:fnCodecAllocContext3, vDec as RawPtr) as Int;
+		if { ctx == 0 } then { return [0, FfmpegAbi:AV_PIX_FMT_NONE, 0]; }
+		if { DynLib:callI32(f:fnCodecParametersToContext, ctx as RawPtr, codecpar as RawPtr) < 0 } then {
+			FfmpegFuncs:freeViaIndirect(fnPtr: f:fnCodecFreeContext, ptr: ctx);
+			return [0, FfmpegAbi:AV_PIX_FMT_NONE, 0];
+		}
+
+		local [Int] is hw: attachHwAccel(f: f, vCtx: ctx, vDec: vDec);
+		local Int is hwPixFmt: hw:get(index: 0);
+		local Int is hwDev: hw:get(index: 1);
+		if { DynLib:callI32(f:fnCodecOpen2, ctx as RawPtr, vDec as RawPtr, 0 as RawPtr) >= 0 } then {
+			return [ctx, hwPixFmt, hwDev];
+		}
+
+		# Hardware open failed: clean up and fall back to software decode.
+		FfmpegFuncs:freeViaIndirect(fnPtr: f:fnCodecFreeContext, ptr: ctx);
+		if { hwDev != 0 } then {
+			FfmpegFuncs:freeViaIndirect(fnPtr: f:fnBufferUnref, ptr: hwDev);
+		}
+		local Int is swCtx: openCodecContext(f: f, fmt: fmt, streamIdx: vIdx, dec: vDec);
+		return [swCtx, FfmpegAbi:AV_PIX_FMT_NONE, 0];
+	}
+
 	local Function of Int is initResampler(FfmpegFuncs is f, Int is aCtx, Int is sr, Int is ch){
 		local Int is inSr: Mem:loadS32(ptr: aCtx, byteOffset: FfmpegAbi:OFF_AVCODECCONTEXT_SAMPLE_RATE);
 		local Int is inFmt: Mem:loadS32(ptr: aCtx, byteOffset: FfmpegAbi:OFF_AVCODECCONTEXT_SAMPLE_FMT);
@@ -321,10 +410,15 @@ Class of MediaBackend is FfmpegBackend{
 		}
 
 		local Int is vCtx: 0;
+		local Int is hwPixFmt: FfmpegAbi:AV_PIX_FMT_NONE;
+		local Int is hwDeviceCtx: 0;
 		local Int is vw: 0;
 		local Int is vh: 0;
 		if { vIdx >= 0 && vDec != 0 } then {
-			vCtx: openCodecContext(f: f, fmt: fmt, streamIdx: vIdx, dec: vDec);
+			local [Int] is vOpened: openVideoCodecWithHwAccel(f: f, fmt: fmt, vIdx: vIdx, vDec: vDec);
+			vCtx: vOpened:get(index: 0);
+			hwPixFmt: vOpened:get(index: 1);
+			hwDeviceCtx: vOpened:get(index: 2);
 			if { vCtx != 0 } then {
 				vw: Mem:loadS32(ptr: vCtx, byteOffset: FfmpegAbi:OFF_AVCODECCONTEXT_WIDTH);
 				vh: Mem:loadS32(ptr: vCtx, byteOffset: FfmpegAbi:OFF_AVCODECCONTEXT_HEIGHT);
@@ -342,6 +436,7 @@ Class of MediaBackend is FfmpegBackend{
 
 		local Int is durUs: Mem:loadI64(ptr: fmt, byteOffset: FfmpegAbi:OFF_AVFORMATCONTEXT_DURATION);
 		local Int is durMs: if({ durUs > 0 }, { durUs / 1000 }, { 0 });
+		local Boolean is hasHw: hwDeviceCtx != 0 && hwPixFmt != FfmpegAbi:AV_PIX_FMT_NONE;
 
 		local FfmpegStreamSlot is slot: (
 			f: f,
@@ -352,10 +447,13 @@ Class of MediaBackend is FfmpegBackend{
 			vCtx: vCtx,
 			swr: swr,
 			swsSrcFmt: FfmpegAbi:AV_PIX_FMT_NONE,
+			hwPixFmt: hwPixFmt,
+			hwDeviceCtx: hwDeviceCtx,
 			sampleRate: sr,
 			channels: ch,
 			aFrm: DynLib:callPtr(f:fnFrameAlloc) as Int,
 			vFrm: DynLib:callPtr(f:fnFrameAlloc) as Int,
+			swFrm: DynLib:callPtr(f:fnFrameAlloc) as Int,
 			tmpPkt: DynLib:callPtr(f:fnPacketAlloc) as Int
 		);
 		local Int is h: 0;
@@ -365,7 +463,7 @@ Class of MediaBackend is FfmpegBackend{
 		info:handle: h;
 		info:hasAudio: aIdx >= 0;
 		info:hasVideo: vIdx >= 0;
-		info:hwAccel: false;
+		info:hwAccel: hasHw;
 		info:sampleRate: sr;
 		info:channels: ch;
 		info:width: vw;

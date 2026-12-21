@@ -16,6 +16,13 @@ Class is FfmpegAbi{
 	held Int is SWS_BILINEAR: 2;
 	held Int is AVSEEK_FLAG_BACKWARD: 1;
 	held Int is AV_DISPOSITION_ATTACHED_PIC: 1024;
+	held Int is AV_CODEC_HW_CONFIG_METHOD_HW_DEVICE_CTX: 1;
+	held Int is AV_HWDEVICE_TYPE_VULKAN: 11;
+	held Int is AV_HWDEVICE_TYPE_VAAPI: 3;
+	held Int is AV_HWDEVICE_TYPE_VDPAU: 1;
+	held Int is AV_HWDEVICE_TYPE_VIDEOTOOLBOX: 6;
+	held Int is AV_HWDEVICE_TYPE_D3D11VA: 7;
+	held Int is AV_HWDEVICE_TYPE_DXVA2: 4;
 	held Int is AV_CODEC_ID_PNG: 61;
 	held Int is AV_CODEC_ID_MJPEG: 7;
 	held Int is AV_CODEC_ID_MJPEGB: 8;
@@ -43,6 +50,10 @@ Class is FfmpegAbi{
 	held Int is OFF_AVCODECCONTEXT_SAMPLE_FMT: 348;
 	held Int is OFF_AVCODECCONTEXT_WIDTH: 112;
 	held Int is OFF_AVCODECCONTEXT_HEIGHT: 116;
+	held Int is OFF_AVCODECCONTEXT_HW_DEVICE_CTX: 560;
+	held Int is OFF_AVCODECHWCONFIG_PIX_FMT: 0;
+	held Int is OFF_AVCODECHWCONFIG_METHODS: 4;
+	held Int is OFF_AVCODECHWCONFIG_DEVICE_TYPE: 8;
 	held Int is OFF_AVFORMATCONTEXT_IFORMAT: 8;
 	held Int is OFF_AVFORMATCONTEXT_STREAMS: 48;
 	held Int is OFF_AVFORMATCONTEXT_DURATION: 104;
@@ -78,6 +89,7 @@ Class is FfmpegAbi{
 	held String is SYM_AVCODEC_SEND_PACKET: 'avcodec_send_packet';
 	held String is SYM_AVCODEC_RECEIVE_FRAME: 'avcodec_receive_frame';
 	held String is SYM_AVCODEC_FLUSH_BUFFERS: 'avcodec_flush_buffers';
+	held String is SYM_AVCODEC_GET_HW_CONFIG: 'avcodec_get_hw_config';
 	held String is SYM_AV_PACKET_ALLOC: 'av_packet_alloc';
 	held String is SYM_AV_PACKET_FREE: 'av_packet_free';
 	held String is SYM_AV_PACKET_UNREF: 'av_packet_unref';
@@ -86,6 +98,10 @@ Class is FfmpegAbi{
 	held String is SYM_AV_FRAME_FREE: 'av_frame_free';
 	held String is SYM_AV_FRAME_UNREF: 'av_frame_unref';
 	held String is SYM_AV_CHANNEL_LAYOUT_DEFAULT: 'av_channel_layout_default';
+	held String is SYM_AV_HWDEVICE_CTX_CREATE: 'av_hwdevice_ctx_create';
+	held String is SYM_AV_HWFRAME_TRANSFER_DATA: 'av_hwframe_transfer_data';
+	held String is SYM_AV_BUFFER_REF: 'av_buffer_ref';
+	held String is SYM_AV_BUFFER_UNREF: 'av_buffer_unref';
 	held String is SYM_SWR_ALLOC_SET_OPTS2: 'swr_alloc_set_opts2';
 	held String is SYM_SWR_INIT: 'swr_init';
 	held String is SYM_SWR_CONVERT: 'swr_convert';

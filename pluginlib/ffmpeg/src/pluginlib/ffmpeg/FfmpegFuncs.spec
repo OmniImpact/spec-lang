@@ -23,6 +23,7 @@ Class is FfmpegFuncs{
 	Int is fnCodecSendPacket: 0;
 	Int is fnCodecReceiveFrame: 0;
 	Int is fnCodecFlushBuffers: 0;
+	Int is fnCodecGetHwConfig: 0;
 	Int is fnPacketAlloc: 0;
 	Int is fnPacketFree: 0;
 	Int is fnPacketUnref: 0;
@@ -31,6 +32,10 @@ Class is FfmpegFuncs{
 	Int is fnFrameFree: 0;
 	Int is fnFrameUnref: 0;
 	Int is fnChannelLayoutDefault: 0;
+	Int is fnHwDeviceCtxCreate: 0;
+	Int is fnHwFrameTransferData: 0;
+	Int is fnBufferRef: 0;
+	Int is fnBufferUnref: 0;
 	Int is fnSwrAllocSetOpts2: 0;
 	Int is fnSwrInit: 0;
 	Int is fnSwrConvert: 0;
@@ -53,6 +58,12 @@ Class is FfmpegFuncs{
 			fnSwsGetContext != 0 && fnSwsScale != 0 && fnSwsFreeContext != 0;
 	}
 
+	## Returns `true` when optional FFmpeg hardware-acceleration symbols are resolved.
+	Function of Boolean is hasHwAccel(){
+		return fnCodecGetHwConfig != 0 && fnHwDeviceCtxCreate != 0 &&
+			fnHwFrameTransferData != 0 && fnBufferRef != 0 && fnBufferUnref != 0;
+	}
+
 	## Copies all resolved function pointers into [dst].
 	Function is copyInto(FfmpegFuncs is dst){
 		dst:fnCodecIterate: fnCodecIterate;
@@ -70,6 +81,7 @@ Class is FfmpegFuncs{
 		dst:fnCodecSendPacket: fnCodecSendPacket;
 		dst:fnCodecReceiveFrame: fnCodecReceiveFrame;
 		dst:fnCodecFlushBuffers: fnCodecFlushBuffers;
+		dst:fnCodecGetHwConfig: fnCodecGetHwConfig;
 		dst:fnPacketAlloc: fnPacketAlloc;
 		dst:fnPacketFree: fnPacketFree;
 		dst:fnPacketUnref: fnPacketUnref;
@@ -78,6 +90,10 @@ Class is FfmpegFuncs{
 		dst:fnFrameFree: fnFrameFree;
 		dst:fnFrameUnref: fnFrameUnref;
 		dst:fnChannelLayoutDefault: fnChannelLayoutDefault;
+		dst:fnHwDeviceCtxCreate: fnHwDeviceCtxCreate;
+		dst:fnHwFrameTransferData: fnHwFrameTransferData;
+		dst:fnBufferRef: fnBufferRef;
+		dst:fnBufferUnref: fnBufferUnref;
 		dst:fnSwrAllocSetOpts2: fnSwrAllocSetOpts2;
 		dst:fnSwrInit: fnSwrInit;
 		dst:fnSwrConvert: fnSwrConvert;

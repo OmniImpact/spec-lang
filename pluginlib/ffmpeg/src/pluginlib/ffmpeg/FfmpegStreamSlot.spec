@@ -26,11 +26,14 @@ Class is FfmpegStreamSlot{
 	Int is swsSrcW: 0;
 	Int is swsSrcH: 0;
 	Int is swsSrcFmt: -1;
+	Int is hwPixFmt: -1;
+	Int is hwDeviceCtx: 0;
 	Int is sampleRate: 44100;
 	Int is channels: 2;
 	Int is lastAudioPtsMs: 0;
 	Int is aFrm: 0;
 	Int is vFrm: 0;
+	Int is swFrm: 0;
 	Int is tmpPkt: 0;
 	[Int] is aPkts: [];
 	Int is aHead: 0;
@@ -301,9 +304,17 @@ Class is FfmpegStreamSlot{
 
 		while { true } {
 			if { DynLib:callI32(f:fnCodecReceiveFrame, vCtx as RawPtr, vFrm as RawPtr) >= 0 } then {
-				local Int is srcW: Mem:loadS32(ptr: vFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_WIDTH);
-				local Int is srcH: Mem:loadS32(ptr: vFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_HEIGHT);
-				local Int is srcFmt: Mem:loadS32(ptr: vFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_FORMAT);
+				local Int is srcFrm: vFrm;
+				local Int is vFmt: Mem:loadS32(ptr: vFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_FORMAT);
+				if { hwPixFmt != FfmpegAbi:AV_PIX_FMT_NONE && vFmt == hwPixFmt && swFrm != 0 && f:fnHwFrameTransferData != 0 } then {
+					DynLib:callVoid(f:fnFrameUnref, swFrm as RawPtr);
+					if { DynLib:callI32(f:fnHwFrameTransferData, swFrm as RawPtr, vFrm as RawPtr, 0) >= 0 } then {
+						srcFrm: swFrm;
+					}
+				}
+				local Int is srcW: Mem:loadS32(ptr: srcFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_WIDTH);
+				local Int is srcH: Mem:loadS32(ptr: srcFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_HEIGHT);
+				local Int is srcFmt: Mem:loadS32(ptr: srcFrm, byteOffset: FfmpegAbi:OFF_AVFRAME_FORMAT);
 				if { srcW > 0 && srcH > 0 && srcFmt >= 0 } then {
 					if { sws == 0 || swsDstW != dstW || swsDstH != dstH ||
 						swsSrcW != srcW || swsSrcH != srcH || swsSrcFmt != srcFmt } then {
@@ -327,8 +338,8 @@ Class is FfmpegStreamSlot{
 						DynLib:callI32(
 							f:fnSwsScale,
 							sws as RawPtr,
-							(vFrm + FfmpegAbi:OFF_AVFRAME_DATA) as RawPtr,
-							(vFrm + FfmpegAbi:OFF_AVFRAME_LINESIZE) as RawPtr,
+							(srcFrm + FfmpegAbi:OFF_AVFRAME_DATA) as RawPtr,
+							(srcFrm + FfmpegAbi:OFF_AVFRAME_LINESIZE) as RawPtr,
 							0,
 							srcH,
 							dstPtrsBuf as RawPtr,
@@ -338,6 +349,7 @@ Class is FfmpegStreamSlot{
 				}
 				res:status: MediaFrameStatus:FRAME;
 				res:ptsMs: framePtsMs(stIdx: vIdx, frm: vFrm);
+				if { srcFrm == swFrm } then { DynLib:callVoid(f:fnFrameUnref, swFrm as RawPtr); }
 				DynLib:callVoid(f:fnFrameUnref, vFrm as RawPtr);
 				return res;
 			} else {
@@ -375,9 +387,12 @@ Class is FfmpegStreamSlot{
 		if { swr != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnSwrFree, ptr: swr); swr: 0; }
 		if { aFrm != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnFrameFree, ptr: aFrm); aFrm: 0; }
 		if { vFrm != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnFrameFree, ptr: vFrm); vFrm: 0; }
+		if { swFrm != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnFrameFree, ptr: swFrm); swFrm: 0; }
 		if { tmpPkt != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnPacketFree, ptr: tmpPkt); tmpPkt: 0; }
 		if { aCtx != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnCodecFreeContext, ptr: aCtx); aCtx: 0; }
 		if { vCtx != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnCodecFreeContext, ptr: vCtx); vCtx: 0; }
+		if { hwDeviceCtx != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnBufferUnref, ptr: hwDeviceCtx); hwDeviceCtx: 0; }
+		hwPixFmt: FfmpegAbi:AV_PIX_FMT_NONE;
 		if { fmt != 0 } then { FfmpegFuncs:freeViaIndirect(fnPtr: f:fnFormatCloseInput, ptr: fmt); fmt: 0; }
 		if { pcmScratch != 0 } then { Mem:free(ptr: pcmScratch); pcmScratch: 0; pcmScratchCap: 0; }
 		if { ptrBuf != 0 } then { Mem:free(ptr: ptrBuf); ptrBuf: 0; }
