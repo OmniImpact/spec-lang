@@ -43,6 +43,7 @@ Class is IrFnState{
 	Boolean is curFnRetIsArc: false;
 	SemType is curFnRetSem: SemTypes:EMPTY;
 	String is curFnErrHandlerCallee: '';
+	String is curFnErrHandlerClass: '';
 	String is curFnErrPushedSlot: '';
 	Boolean is curFnUsesDefer: false;
 	Boolean is curFnDeferExitRan: false;

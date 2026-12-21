@@ -298,6 +298,7 @@ Class is IrClassHelperBuilder{
 		b:lblCounter: 0;
 		b:curPoolMark: '';
 		b:curFnErrHandlerCallee: '';
+		b:curFnErrHandlerClass: '';
 		b:curFnErrPushedSlot: '';
 		b:curFnUsesDefer: false;
 		b:curFnDeferExitRan: false;

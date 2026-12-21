@@ -1945,13 +1945,14 @@ Class is IrStaticAnalysis{
 			b:emit(inst: IrInst:IrCall(dst: errAddr, hasDst: true, retType: IrType:I64, callee: 'Pool_takePendingError', argTypes: [IrType:Ptr], args: ['null']));
 			local String is errPtr: b:nextTmp();
 			b:emit(inst: IrInst:IrCast(dst: errPtr, val: errAddr, fromType: IrType:I64, toType: IrType:Ptr));
-			local String is selfVal: b:emitLoadLocal(name: ':', ty: IrType:Ptr);
+			local String is selfVal: b:emitLoadSlot(slot: '%self_slot', ty: IrType:Ptr);
 			local String is handledVal: b:nextTmp();
-			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
+			local String is ehCls: if({ b:curFnErrHandlerClass != '' }, { b:curFnErrHandlerClass }, { b:currentClass });
+			local IrStruct is curSt: b:mod:findStruct(name: ehCls);
 			local Int is ehSlot: curSt:vtableSlot(mname: 'SpecErrorHandler');
 			if { ehSlot >= 0 } then {
 				local String is vtPtrAddr: b:nextTmp();
-				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: selfVal, structName: b:currentClass, fieldIndex: 1));
+				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: selfVal, structName: ehCls, fieldIndex: 1));
 				local String is vtBase: b:nextTmp();
 				b:emit(inst: IrInst:Load(dst: vtBase, slot: vtPtrAddr, ty: IrType:Ptr));
 				local String is slotPtr: b:nextTmp();

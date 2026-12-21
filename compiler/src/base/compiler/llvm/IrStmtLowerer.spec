@@ -66,6 +66,7 @@ Class is IrStmtLowerer{
 		b:curFnRetSem: SemTypes:fromAstType(t: retTypeNodeM);
 		b:localSemTypes: Map();
 		b:curFnErrHandlerCallee: '';
+		b:curFnErrHandlerClass: '';
 		b:curFnErrPushedSlot: '';
 		b:emitPoolEnter();
 		b:emitDeferFrameEnter(bodyStmts: m:body);
@@ -83,6 +84,7 @@ Class is IrStmtLowerer{
 				local String is errCallee: b:findCustomErrorHandlerCallee(clsName: cls:qualifiedName());
 				if { errCallee != '' } then {
 					b:curFnErrHandlerCallee: errCallee;
+					b:curFnErrHandlerClass: b:currentClass;
 					b:curFnErrPushedSlot: '%err_pushed_slot';
 					b:emit(inst: IrInst:Alloca(slot: '%err_pushed_slot', ty: IrType:I1));
 					local String is selfAddr: b:nextTmp();
@@ -117,6 +119,7 @@ Class is IrStmtLowerer{
 		}
 		b:curPoolMark: '';
 		b:curFnErrHandlerCallee: '';
+		b:curFnErrHandlerClass: '';
 		b:curFnErrPushedSlot: '';
 		b:curFnUsesDefer: false;
 		b:curFnDeferExitRan: false;

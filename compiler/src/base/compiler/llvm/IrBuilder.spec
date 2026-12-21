@@ -62,6 +62,7 @@ Class is IrBuilder{
 	Boolean is curFnRetIsArc: false;
 	SemType is curFnRetSem: SemTypes:EMPTY;
 	String is curFnErrHandlerCallee: '';
+	String is curFnErrHandlerClass: '';
 	String is curFnErrPushedSlot: '';
 	Boolean is curFnUsesDefer: false;
 	Boolean is curFnDeferExitRan: false;
@@ -502,6 +503,7 @@ Class is IrBuilder{
 		st:curFnRetIsArc: curFnRetIsArc;
 		st:curFnRetSem: curFnRetSem;
 		st:curFnErrHandlerCallee: curFnErrHandlerCallee;
+		st:curFnErrHandlerClass: curFnErrHandlerClass;
 		st:curFnErrPushedSlot: curFnErrPushedSlot;
 		st:curFnUsesDefer: curFnUsesDefer;
 		st:curFnDeferExitRan: curFnDeferExitRan;
@@ -551,6 +553,7 @@ Class is IrBuilder{
 		curFnRetIsArc: st:curFnRetIsArc;
 		curFnRetSem: st:curFnRetSem;
 		curFnErrHandlerCallee: st:curFnErrHandlerCallee;
+		curFnErrHandlerClass: st:curFnErrHandlerClass;
 		curFnErrPushedSlot: st:curFnErrPushedSlot;
 		curFnUsesDefer: st:curFnUsesDefer;
 		curFnDeferExitRan: st:curFnDeferExitRan;

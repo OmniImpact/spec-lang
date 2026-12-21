@@ -643,6 +643,7 @@ Class is IrClosureAndCallLowerer{
 		Map of Boolean is savedBoxed
 	){
 		b:curFnErrHandlerCallee: '';
+		b:curFnErrHandlerClass: '';
 		b:curFnErrPushedSlot: '';
 		b:curInlineCatchLbl: '';
 		b:resetFnState();
