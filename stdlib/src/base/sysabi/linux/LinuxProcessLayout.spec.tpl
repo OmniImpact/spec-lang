@@ -12,10 +12,5 @@ Class is LinuxProcessLayout{
 
 	# --- Dynamic symbol names ---
 	held String is SYM_ENVIRON: 'environ';
-	held String is SYM_POSIX_OPENPT: 'posix_openpt';
-	held String is SYM_GRANTPT: 'grantpt';
-	held String is SYM_UNLOCKPT: 'unlockpt';
-	held String is SYM_PTSNAME: 'ptsname';
-	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP: 'posix_spawn_file_actions_addchdir_np';
 	{{FUNCTION_SYMBOLS}}
 }

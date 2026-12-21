@@ -39,11 +39,6 @@ Class is LinuxProcessLayout{
 
 	# --- Dynamic symbol names ---
 	held String is SYM_ENVIRON: 'environ';
-	held String is SYM_POSIX_OPENPT: 'posix_openpt';
-	held String is SYM_GRANTPT: 'grantpt';
-	held String is SYM_UNLOCKPT: 'unlockpt';
-	held String is SYM_PTSNAME: 'ptsname';
-	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP: 'posix_spawn_file_actions_addchdir_np';
 	held String is SYM_SYSTEM: 'system';
 	held String is SYM_GETENV: 'getenv';
 	held String is SYM_SETENV: 'setenv';
@@ -65,10 +60,15 @@ Class is LinuxProcessLayout{
 	held String is SYM_SETSID: 'setsid';
 	held String is SYM_EXECVP: 'execvp';
 	held String is SYM__EXIT: '_exit';
+	held String is SYM_POSIX_OPENPT: 'posix_openpt';
+	held String is SYM_GRANTPT: 'grantpt';
+	held String is SYM_UNLOCKPT: 'unlockpt';
+	held String is SYM_PTSNAME: 'ptsname';
 	held String is SYM_POSIX_SPAWNP: 'posix_spawnp';
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_INIT: 'posix_spawn_file_actions_init';
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_DESTROY: 'posix_spawn_file_actions_destroy';
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCLOSE: 'posix_spawn_file_actions_addclose';
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDDUP2: 'posix_spawn_file_actions_adddup2';
+	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP: 'posix_spawn_file_actions_addchdir_np';
 	held String is SYM___ERRNO_LOCATION: '__errno_location';
 }

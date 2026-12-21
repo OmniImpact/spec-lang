@@ -29,11 +29,7 @@ Class is SpecBindEngine{
 	}
 
 	local Function of String is buildProbeSource(Map of Any is cfg, [String] is extraDefines){
-		local Array of String is lines: Array([
-			'#include <stddef.h>',
-			'#include <stdint.h>',
-			'#include <stdio.h>'
-		]);
+		local Array of String is lines: Array();
 		local Array is cfgDefs: Json:getArray(obj: cfg, key: 'defines');
 		times cfgDefs:length() { (Int is di)
 			local String is d: Json:getStringAt(arr: cfgDefs, index: di):trim();
@@ -43,6 +39,9 @@ Class is SpecBindEngine{
 			local String is d: ed:trim();
 			if { d != '' } then { lines:add(item: "#define {{d}}"); }
 		}
+		lines:add(item: '#include <stddef.h>');
+		lines:add(item: '#include <stdint.h>');
+		lines:add(item: '#include <stdio.h>');
 		local Array is headers: Json:getArray(obj: cfg, key: 'headers');
 		times headers:length() { (Int is hi)
 			local String is h: Json:getStringAt(arr: headers, index: hi):trim();
