@@ -56,6 +56,13 @@ Class is PackageCacheKey{
 		return sha256Hex(data: w:toString());
 	}
 
+	## Returns the SHA-256 hex digest of the file at [path] (or empty string if unreadable).
+	Function of String is fileSha256(String is path){
+		if { path == '' } then { return ''; }
+		local String is content: File:fileReadResult(path: path):unwrapOr(default: '');
+		return sha256Hex(data: content);
+	}
+
 	## Computes a deterministic SHA-256 cache key for package [pkgName] from
 	## [compilerId], [flagsKey], [sourcePaths], and [layoutHash].
 	Function of String is computePackageKey(

@@ -1005,6 +1005,7 @@ Class is Driver{
 			local Task is tk: scope:spawn(task: local Function(){
 				local PackageCacheKey is pk: ();
 				local IrBinaryCodec is bc: ();
+				local Map of String is shaCache: Map();
 				local Boolean is running: true;
 				while { running } {
 					local String is item: '';
@@ -1012,7 +1013,10 @@ Class is Driver{
 					if { !got || item == '' } then {
 						running: false;
 					} else {
-						resQ:push(item: Driver:probeOneLibCacheJob(item: item, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir, pk: pk, bc: bc));
+						resQ:push(item: Driver:probeOneLibCacheJob(
+							item: item, compFp: compFp, libCacheFlags: libCacheFlags,
+							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+						));
 					}
 				}
 			});
@@ -1034,13 +1038,51 @@ Class is Driver{
 		}
 	}
 
+	held local Function of Boolean is verifySpecDeps(
+		[String] is specDeps,
+		String is irDir,
+		PackageCacheKey is pk,
+		Map of String is shaCache
+	){
+		local Boolean is ok: true;
+		each specDeps { (String is depRec)
+			if { ok } then {
+				local Int is t1: depRec:indexOf(search: "\t", default: -1);
+				local Int is t2: if({ t1 > 0 }, { depRec:indexOfFrom(search: "\t", from: t1 + 1, default: -1) }, { -1 });
+				local Int is t3: if({ t2 > t1 }, { depRec:indexOfFrom(search: "\t", from: t2 + 1, default: -1) }, { -1 });
+				if { t1 <= 0 || t2 <= t1 + 1 } then {
+					ok: false;
+				} else {
+					local String is depName: depRec:substring(start: 0, end: t1);
+					local String is depKey: depRec:substring(start: t1 + 1, end: t2);
+					local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
+					local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
+					if { !File:fileExists(path: "{{irDir}}/{{depName}}_{{depKey}}_0.o") } then {
+						ok: false;
+					} else if { tplPath != '' } then {
+						local String is curSha: '';
+						if { shaCache:has(key: tplPath) } then {
+							curSha: shaCache:get(key: tplPath, default: '');
+						} else {
+							curSha: pk:fileSha256(path: tplPath);
+							shaCache:set(key: tplPath, value: curSha);
+						}
+						if { curSha != tplSha } then { ok: false; }
+					}
+				}
+			}
+		}
+		return ok;
+	}
+
 	held local Function of String is probeOneLibCacheJob(
 		String is item,
 		String is compFp,
 		String is libCacheFlags,
 		String is irDir,
 		PackageCacheKey is pk,
-		IrBinaryCodec is bc
+		IrBinaryCodec is bc,
+		Map of String is shaCache
 	){
 		local Int is t1: item:indexOf(search: "\t", default: -1);
 		local Int is t2: item:indexOfFrom(search: "\t", from: t1 + 1, default: -1);
@@ -1059,12 +1101,16 @@ Class is Driver{
 		local Boolean is ok: false;
 		if { File:fileExists(path: mPath) } then {
 			local String is raw: File:fileRead(path: mPath, default: '');
-			local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaShardCount(data: raw) }, { 0 });
+			local [String] is sDeps: [];
+			local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps) }, { 0 });
 			if { nSh >= 1 } then {
 				local String is stem: mPath:substring(start: 0, end: mPath:length() - 5);
 				ok: true;
 				range 0 nSh { (Int is si)
 					if { !File:fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
+				}
+				if { ok && sDeps:length() > 0 } then {
+					ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: irDir, pk: pk, shaCache: shaCache);
 				}
 			}
 		}
@@ -1077,12 +1123,18 @@ Class is Driver{
 			return false;
 		}
 		local String is raw: fileRead(path: metaPath, default: '');
-		local Int is nShards: if({ raw != '' }, { IrBinaryCodec:peekStdlibMetaShardCount(data: raw) }, { 0 });
+		local [String] is sDeps: [];
+		local Int is nShards: if({ raw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps) }, { 0 });
 		if { nShards < 1 } then { return false; }
 		local String is stem: metaPath:substring(start: 0, end: metaPath:length() - 5);
 		local Boolean is ok: true;
 		range 0 nShards { (Int is si)
 			if { !fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
+		}
+		if { ok && sDeps:length() > 0 } then {
+			local PackageCacheKey is pk: ();
+			local Map of String is shaCache: Map();
+			ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: PackageCacheKey:irCacheDir(), pk: pk, shaCache: shaCache);
 		}
 		return ok;
 	}
@@ -1888,7 +1940,7 @@ Class is Driver{
 					sliceFnSets:push(item: sl0:fnNames);
 				}
 				local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
-					mod: irMod, sliceFnSets: sliceFnSets, scope: scope
+					mod: irMod, sliceFnSets: sliceFnSets, scope: scope, ownedBySlices: builtPendingLibFnNames
 				);
 				range 0 builtPendingLibSlices:length() { (Int is sli)
 					local LibCacheSlice is sl: builtPendingLibSlices:get(index: sli);
@@ -1921,7 +1973,8 @@ Class is Driver{
 						shardCount: sCount,
 						unwindCallees: sl:unwindCallees,
 						nonEscParams: sl:nonEscParams,
-						extraStructs: sl:extraStructs
+						extraStructs: sl:extraStructs,
+						specDeps: sl:specDeps
 					);
 				}
 			}

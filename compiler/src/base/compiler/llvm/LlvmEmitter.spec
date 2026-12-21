@@ -786,7 +786,8 @@ Class is LlvmEmitter{
 	Function of [String] is emitSlicesBatchScoped(
 		IrModule is mod,
 		[Map of Boolean] is sliceFnSets,
-		ThreadScope is scope
+		ThreadScope is scope,
+		Map of Boolean is ownedBySlices: Map()
 	){
 		if { sliceFnSets:length() == 0 } then { return []; }
 		local Int is nFn: mod:functions:length();
@@ -797,7 +798,7 @@ Class is LlvmEmitter{
 			local IrFunction is f0: mod:functions:get(index: i);
 			fnDecls:push(item: emitFunctionDecl(fn: f0));
 			fnAvailExt:push(item: '');
-			if { f0:isSpecializedGeneric && !f0:isExternal } then {
+			if { f0:isSpecializedGeneric && !f0:isExternal && !ownedBySlices:has(key: f0:name) } then {
 				specGenFns:set(key: f0:name, value: true);
 			}
 		}

@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 3;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 10;
+	Int is metaVersion: 11;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -661,12 +661,14 @@ Class is IrBinaryCodec{
 		Int is shardCount: 1,
 		[String] is unwindCallees: [],
 		[String] is nonEscParams: [],
-		[IrStruct] is extraStructs: []
+		[IrStruct] is extraStructs: [],
+		[String] is specDeps: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
 		w:writeUVarint(v: anonCounter);
 		w:writeUVarint(v: shardCount);
+		writeStringList(w: w, items: specDeps);
 		w:writeUVarint(v: startString);
 		w:writeUVarint(v: startGlobal);
 		w:writeUVarint(v: startVisit);
@@ -773,19 +775,33 @@ Class is IrBinaryCodec{
 		writeIntList(w: w, items: st:metaFieldFlags);
 		writeStringList(w: w, items: st:heldNames);
 		writeStringList(w: w, items: st:heldGetters);
+		writeStringList(w: w, items: st:itableKeys);
+		w:writeUVarint(v: st:itableFns:length());
+		each st:itableFns { ([String] is row)
+			writeStringList(w: w, items: row);
+		}
 	}
 
-	## Peeks the shard count from a stdlib metadata manifest without mutating any [IrModule].
+	## Peeks the shard count and [specDepsOut] from a stdlib metadata manifest without mutating any [IrModule].
 	## Returns 0 if the header is invalid.
-	Function of Int is peekStdlibMetaShardCount(String is data){
+	Function of Int is peekStdlibMetaHeader(String is data, [String] is specDepsOut){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
 			return 0;
 		}
 		r:readUVarintOr(default: 0);
 		local Int is sc: r:readUVarintOr(default: 0);
+		local [String] is deps: readStringList(r: r);
+		each deps { (String is d) specDepsOut:push(item: d); }
 		if { r:hasError() } then { return 0; }
 		return sc;
+	}
+
+	## Peeks the shard count from a stdlib metadata manifest without mutating any [IrModule].
+	## Returns 0 if the header is invalid.
+	Function of Int is peekStdlibMetaShardCount(String is data){
+		local [String] is ignored: [];
+		return peekStdlibMetaHeader(data: data, specDepsOut: ignored);
 	}
 
 	## Decodes a stdlib metadata manifest into [targetMod], [seenFns], and [unitVariantsOut], returning the saved anonCounter (>= 0) or -1 on error.
@@ -795,7 +811,8 @@ Class is IrBinaryCodec{
 		Map of Boolean is seenFns,
 		[String] is unitVariantsOut,
 		Map of Boolean is unwindOut: Map(),
-		Map of Boolean is nonEscOut: Map()
+		Map of Boolean is nonEscOut: Map(),
+		[String] is specDepsOut: []
 	){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
@@ -803,6 +820,8 @@ Class is IrBinaryCodec{
 		}
 		local Int is savedAnon: r:readUVarintOr(default: 0);
 		lastDecodedShardCount: r:readUVarintOr(default: 1);
+		local [String] is sdeps: readStringList(r: r);
+		each sdeps { (String is sd) specDepsOut:push(item: sd); }
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
@@ -843,6 +862,11 @@ Class is IrBinaryCodec{
 			st:metaFieldFlags: readIntList(r: r);
 			st:heldNames: readStringList(r: r);
 			st:heldGetters: readStringList(r: r);
+			st:itableKeys: readStringList(r: r);
+			local Int is nIt: r:readUVarintOr(default: 0);
+			times nIt { (Int is _iti)
+				st:itableFns:push(item: readStringList(r: r));
+			}
 			targetMod:addStruct(s: st);
 		}
 		local Int is nStrings: r:readUVarintOr(default: 0);

@@ -88,6 +88,81 @@ Class is ClassAbiHash{
 		return "{{h}}";
 	}
 
+	## Computes the dependency-closed ABI hash string for a monomorphized generic class [specCls]
+	## instantiated from [baseTemplateName] with concrete [typeArgs].
+	Function of String is hashSpecializedClass(
+		String is clsName,
+		ClassInfo is specCls,
+		String is baseTemplateName,
+		[Type] is typeArgs
+	){
+		local Map of Boolean is visited: Map();
+		local Array of String is queue: Array();
+		local Map of String is importedByName: Map();
+		local String is curNs: specCls:namespaceJoined();
+		each specCls:members { (Member is m0)
+			if { m0:kind == MemberKind:FIELD && m0:name == 'using' && m0:hasInit } then {
+				addUsingDeps(usingExpr: m0:initExpr, importedByName: importedByName, seen: visited, out: queue);
+			}
+		}
+		if { baseTemplateName != '' } then {
+			resolveTypeName(rawName: baseTemplateName, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+		}
+		each typeArgs { (Type is ta)
+			addTypeDeps(ty: ta, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+		}
+		each specCls:baseClasses { (String is bc)
+			resolveTypeName(rawName: bc, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+		}
+		each specCls:baseTypeNodes { (Type is bt)
+			addTypeDeps(ty: bt, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+		}
+		each specCls:members { (Member is m)
+			if { m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
+				addTypeDeps(ty: m:memberType, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+			}
+			if { m:kind == MemberKind:METHOD } then {
+				addTypeDeps(ty: m:memberType, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+				each m:params { (Parameter is p)
+					addTypeDeps(ty: p:paramType, curNs: curNs, importedByName: importedByName, seen: visited, out: queue);
+				}
+			}
+		}
+		local Array of String is reachable: Array();
+		local Int is qi: 0;
+		while { qi < queue:length() } {
+			local String is fqn: queue:get(index: qi, default: '');
+			qi++;
+			reachable:add(item: fqn);
+			local Array of String is deps: depsOf(fqn: fqn);
+			range 0 deps:length() { (Int is di)
+				local String is depFqn: deps:get(index: di, default: '');
+				if { depFqn != '' && !visited:has(key: depFqn) } then {
+					visited:set(key: depFqn, value: true);
+					queue:add(item: depFqn);
+				}
+			}
+		}
+		Sort:sortStrings(values: reachable);
+		local Int is h: -3750763034362895579;
+		h: mixStr(h: h, s: 'spec-cls-abi-v1');
+		h: mixStr(h: h, s: clsName);
+		h: mixStr(h: h, s: specCls:declKind);
+		h: mixInt(h: h, v: specCls:baseClasses:length());
+		each specCls:baseClasses { (String is bc2)
+			h: mixStr(h: h, s: bc2);
+		}
+		each specCls:members { (Member is sm)
+			h: mixMember(h: h, m: sm);
+		}
+		range 0 reachable:length() { (Int is ri)
+			local String is rfqn: reachable:get(index: ri, default: '');
+			h: mixStr(h: h, s: rfqn);
+			h: mixInt(h: h, v: selfHashOf(fqn: rfqn));
+		}
+		return "{{h}}";
+	}
+
 	local Function is enqueueWithNested(ClassInfo is cls, Map of Boolean is visited, Array of String is queue){
 		local String is fqn: cls:fullQualifiedName();
 		if { fqn != '' && clsByFqn:has(key: fqn) && !visited:has(key: fqn) } then {

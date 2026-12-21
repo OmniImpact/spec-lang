@@ -31,4 +31,5 @@ Class is LibCacheSlice{
 	[String] is nonEscParams: [];
 	[String] is sourcePaths: [];
 	[IrStruct] is extraStructs: [];
+	[String] is specDeps: [];
 }
