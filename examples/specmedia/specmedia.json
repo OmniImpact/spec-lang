@@ -7,13 +7,14 @@
   "sourceDirs": [
     "src",
     "../../stdlib/src",
-    "../../compiler/src"
+    "../../compiler/src",
+    "../../pluginlib/stb_image/src",
+    "../../pluginlib/miniaudio/src"
   ],
   "output": "../../bin/specmedia",
   "libs": [
     "stb_image",
-    "miniaudio",
-    { "name": "ffmpeg", "external": true }
+    "miniaudio"
   ],
   "tests": {
     "dirs": [

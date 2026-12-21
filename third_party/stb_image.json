@@ -2,8 +2,20 @@
   "name": "stb_image",
   "submodule": "stb",
   "checkFile": "stb_image.h",
+  "markerFile": "bundle_libs/.done",
   "bridgeSource": "bridges/spec_lib_stb_image.c",
+  "osBridgeSource": {
+    "linux": ""
+  },
+  "bundleDir": "{CACHE}/bundle_libs",
   "compileFlags": [
     "-I{SUBMODULE}"
-  ]
+  ],
+  "buildSteps": {
+    "linux": [
+      "mkdir -p {CACHE}/bundle_libs",
+      "printf '#define STB_IMAGE_IMPLEMENTATION\\n#define STBI_NO_SIMD\\n#include \"stb_image.h\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -x c - -lm -o {CACHE}/bundle_libs/libstb_image.so",
+      "touch {CACHE}/bundle_libs/.done"
+    ]
+  }
 }

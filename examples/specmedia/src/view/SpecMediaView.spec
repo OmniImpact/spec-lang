@@ -7,7 +7,7 @@ Class of SuitView is SpecMediaView{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', SignalBag],
+		['base', 'signal', [FloatEmitter, SignalBag, TextEmitter]],
 		['base', 'suit', [ISuitDialog, SuitApp]],
 		['base', 'suit', 'layout', [Align, Center, Column, Node, Padding, Row, ZStack]],
 		['base', 'stitch', [Button, Label, MenuBar, Panel, Slider, SuitView]],
@@ -16,7 +16,7 @@ Class of SuitView is SpecMediaView{
 		['base', 'wardrobe', 'file', FileDialog],
 		['specmedia', 'coordinator', 'interfaces', [IMediaPlayer, ISpecMediaCoordinator]],
 		['specmedia', 'util', MediaTreeMapper],
-		['specmedia', 'view', [MediaImageScrap, MediaVideoScrap]]
+		['specmedia', 'view', [MediaImageScrap, MediaTickerScrap, MediaVideoScrap]]
 	];
 
 	ISpecMediaCoordinator is coord;
@@ -50,10 +50,39 @@ Class of SuitView is SpecMediaView{
 		]);
 	}
 
-	local Function of Node is buildMediaControls(IMediaPlayer is player){
-		return Padding(
-			all: 8.0,
-			child: Row(
+	local Function of Node is buildImageEffectControls(
+		FloatEmitter is brightVal,
+		TextEmitter is brightLabel,
+		Function(Float) is onBright,
+		FloatEmitter is contrastVal,
+		TextEmitter is contrastLabel,
+		Function(Float) is onContrast
+	){
+		return Row(
+			gapPt: 8.0,
+			flexFlags: Array([false, true, false, true]),
+			children: Array([
+				Label(text: brightLabel) as Node,
+				Slider(
+					minVal: 0.0,
+					maxVal: 100.0,
+					value: brightVal,
+					onChange: onBright
+				) as Node,
+				Label(text: contrastLabel) as Node,
+				Slider(
+					minVal: 0.0,
+					maxVal: 100.0,
+					value: contrastVal,
+					onChange: onContrast
+				) as Node
+			])
+		);
+	}
+
+	local Function of Node is buildMediaControls(IMediaPlayer is player, Boolean is includeVideoEffects: false){
+		local Array of Node is rows: Array([
+			Row(
 				gapPt: 8.0,
 				flexFlags: Array([false, true, false]),
 				children: Array([
@@ -70,6 +99,43 @@ Class of SuitView is SpecMediaView{
 					) as Node,
 					Label(text: player:timeTextEm()) as Node
 				])
+			) as Node,
+			Row(
+				gapPt: 8.0,
+				flexFlags: Array([false, true, false, true]),
+				children: Array([
+					Label(text: player:pitchTextEm()) as Node,
+					Slider(
+						minVal: 0.0,
+						maxVal: 100.0,
+						value: player:pitchPctEm(),
+						onChange: player:setPitchPercent
+					) as Node,
+					Label(text: player:speedTextEm()) as Node,
+					Slider(
+						minVal: -100.0,
+						maxVal: 200.0,
+						value: player:speedPctEm(),
+						onChange: player:setSpeedPercent
+					) as Node
+				])
+			) as Node
+		]);
+		if { includeVideoEffects } then {
+			rows:add(item: buildImageEffectControls(
+				brightVal: player:brightnessPctEm(),
+				brightLabel: player:brightnessTextEm(),
+				onBright: player:setBrightnessPercent,
+				contrastVal: player:contrastPctEm(),
+				contrastLabel: player:contrastTextEm(),
+				onContrast: player:setContrastPercent
+			));
+		}
+		return Padding(
+			all: 8.0,
+			child: Column(
+				gapPt: 6.0,
+				children: rows
 			)
 		);
 	}
@@ -116,10 +182,24 @@ Class of SuitView is SpecMediaView{
 			visible: coord:codecsVisible(),
 			child: TreeView(roots: MediaTreeMapper:toTreeNodes(items: coord:codecTreeItems()))
 		);
-		local Node is imagePage: Padding(
-			all: 0.0,
+		local Node is imagePage: Column(
+			gapPt: 6.0,
 			visible: coord:imageVisible(),
-			child: MediaImageScrap(image: coord:activeImage())
+			flexFlags: Array([true, false]),
+			children: Array([
+				MediaImageScrap(image: coord:activeImage()) as Node,
+				Padding(
+					all: 8.0,
+					child: buildImageEffectControls(
+						brightVal: coord:imageBrightnessPctEm(),
+						brightLabel: coord:imageBrightnessTextEm(),
+						onBright: coord:setImageBrightnessPercent,
+						contrastVal: coord:imageContrastPctEm(),
+						contrastLabel: coord:imageContrastTextEm(),
+						onContrast: coord:setImageContrastPercent
+					)
+				) as Node
+			])
 		);
 		local Node is videoPage: Column(
 			gapPt: 6.0,
@@ -130,7 +210,7 @@ Class of SuitView is SpecMediaView{
 					MediaVideoScrap(player: player) as Node,
 					buildStatsOverlay(player: player)
 				])) as Node,
-				buildMediaControls(player: player)
+				buildMediaControls(player: player, includeVideoEffects: true)
 			])
 		);
 		local Node is audioPage: Column(
@@ -138,7 +218,10 @@ Class of SuitView is SpecMediaView{
 			visible: coord:audioVisible(),
 			flexFlags: Array([true, false]),
 			children: Array([
-				Center(child: Label(text: 'Audio Stream')) as Node,
+				ZStack(children: Array([
+					Center(child: Label(text: 'Audio Stream')) as Node,
+					MediaTickerScrap(player: player) as Node
+				])) as Node,
 				buildMediaControls(player: player)
 			])
 		);

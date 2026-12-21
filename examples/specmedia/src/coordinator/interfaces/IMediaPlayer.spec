@@ -38,11 +38,47 @@ Interface is IMediaPlayer{
 	## Emits the current measured video FPS text.
 	Function of TextEmitter is fpsTextEm();
 
+	## Emits current pitch-shift percentage (`0..100`, default `50`).
+	Function of FloatEmitter is pitchPctEm();
+
+	## Emits formatted pitch label text.
+	Function of TextEmitter is pitchTextEm();
+
+	## Emits current playback speed percentage (`-100..200`, default `100`).
+	Function of FloatEmitter is speedPctEm();
+
+	## Emits formatted speed label text.
+	Function of TextEmitter is speedTextEm();
+
+	## Emits current video brightness percentage (`0..100`, default `50`).
+	Function of FloatEmitter is brightnessPctEm();
+
+	## Emits formatted video brightness label text.
+	Function of TextEmitter is brightnessTextEm();
+
+	## Emits current video contrast percentage (`0..100`, default `50`).
+	Function of FloatEmitter is contrastPctEm();
+
+	## Emits formatted video contrast label text.
+	Function of TextEmitter is contrastTextEm();
+
 	## Toggles play/pause state.
 	Function is togglePlay();
 
 	## Seeks playback to [sec] seconds.
 	Function is seekSeconds(Float is sec);
+
+	## Sets non-speed-changing pitch percentage (`0..100`, `50` = neutral).
+	Function is setPitchPercent(Float is pct);
+
+	## Sets playback speed percentage (`-100..200`, `100` = normal, `<0` = reverse).
+	Function is setSpeedPercent(Float is pct);
+
+	## Sets video frame brightness percentage (`0..100`, `50` = neutral).
+	Function is setBrightnessPercent(Float is pct);
+
+	## Sets video frame contrast percentage (`0..100`, `50` = neutral).
+	Function is setContrastPercent(Float is pct);
 
 	## Advances playback by one tick while playing.
 	Function is tick();
@@ -63,6 +99,8 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	];
 
 	local FloatEmitter is zeroFloat: (initial: 0.0);
+	local FloatEmitter is defaultPitch: (initial: 50.0);
+	local FloatEmitter is defaultSpeed: (initial: 100.0);
 	local IntEmitter is zeroInt: (initial: 0);
 	local TextEmitter is emptyText: (initial: '');
 
@@ -75,8 +113,20 @@ Class of IMediaPlayer is NoOpMediaPlayer{
 	replace Function of TextEmitter is playLabelEm(){ return emptyText; }
 	replace Function of TextEmitter is hwAccelTextEm(){ return emptyText; }
 	replace Function of TextEmitter is fpsTextEm(){ return emptyText; }
+	replace Function of FloatEmitter is pitchPctEm(){ return defaultPitch; }
+	replace Function of TextEmitter is pitchTextEm(){ return emptyText; }
+	replace Function of FloatEmitter is speedPctEm(){ return defaultSpeed; }
+	replace Function of TextEmitter is speedTextEm(){ return emptyText; }
+	replace Function of FloatEmitter is brightnessPctEm(){ return defaultPitch; }
+	replace Function of TextEmitter is brightnessTextEm(){ return emptyText; }
+	replace Function of FloatEmitter is contrastPctEm(){ return defaultPitch; }
+	replace Function of TextEmitter is contrastTextEm(){ return emptyText; }
 	replace Function is togglePlay(){}
 	replace Function is seekSeconds(Float is sec){}
+	replace Function is setPitchPercent(Float is pct){}
+	replace Function is setSpeedPercent(Float is pct){}
+	replace Function is setBrightnessPercent(Float is pct){}
+	replace Function is setContrastPercent(Float is pct){}
 	replace Function is tick(){}
 	replace Function of Boolean is stepFrame(){ return false; }
 	replace Function is close(){}

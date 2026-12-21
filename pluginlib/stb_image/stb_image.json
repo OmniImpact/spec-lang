@@ -1,0 +1,12 @@
+{
+  "name": "stb_image",
+  "version": "0.1.0",
+  "description": "Pure-Spec stb_image MediaBackend plugin calling upstream libstb_image via DynLib",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src"
+  ],
+  "libs": [
+    "stb_image"
+  ]
+}
