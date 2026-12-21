@@ -1,14 +1,13 @@
 #! Package base:media
-#! Audio/video decoding stream backed by an opt-in third-party library (`miniaudio` or `ffmpeg`).
+#! Audio/video decoding stream backed by a registered [MediaBackend] (`miniaudio` or `ffmpeg`).
 
 Class is MediaStream{
 	replace [String] is namespace: ['base', 'media'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, List]],
-		['base', 'sys', [MediaPal, as Mem()]],
+		['base', 'struct', List],
 		['base', 'fabric', PixelCanvas],
-		['base', 'media', MediaRegistry]
+		['base', 'media', [MediaAudioChunk, MediaFrameStatus, MediaRegistry, MediaStreamInfo, MediaVideoResult]]
 	];
 
 	String is lib: '';
@@ -24,27 +23,21 @@ Class is MediaStream{
 	Int is lastAudioPtsMs: 0;
 	Int is lastVideoPtsMs: 0;
 
-	local Int is pcmScratch: 0;
-	local Int is pcmScratchCap: 0;
-	local Int is ptsScratch: 0;
-
 	## Opens [path] using backend [lib] (`'miniaudio'` or `'ffmpeg'`).
 	held Function of MediaStream is open(String is lib, String is path, String is appName: 'specmedia'){
-		MediaRegistry:shared:ensureBundledLibsExtracted(appName: appName);
 		local MediaStream is s: ();
-		local Array of Int is info: MediaPal():streamOpen(lib: lib, path: path);
-		if { info:length() < 8 } then { return s; }
+		local MediaStreamInfo is info: MediaRegistry:shared:streamOpen(lib: lib, path: path, appName: appName);
+		if { !info:isValid() } then { return s; }
 		s:lib: lib;
-		s:handle: info:get(index: 0);
-		s:hasAudio: info:get(index: 1) != 0;
-		s:hasVideo: info:get(index: 2) != 0;
-		s:hwAccel: (info:get(index: 2) & 2) != 0;
-		s:sampleRate: info:get(index: 3);
-		s:channels: info:get(index: 4);
-		s:width: info:get(index: 5);
-		s:height: info:get(index: 6);
-		s:durationMs: info:get(index: 7);
-		s:ptsScratch: Mem:alloc(bytes: 8);
+		s:handle: info:handle;
+		s:hasAudio: info:hasAudio;
+		s:hasVideo: info:hasVideo;
+		s:hwAccel: info:hwAccel;
+		s:sampleRate: info:sampleRate;
+		s:channels: info:channels;
+		s:width: info:width;
+		s:height: info:height;
+		s:durationMs: info:durationMs;
 		return s;
 	}
 
@@ -56,7 +49,7 @@ Class is MediaStream{
 	## Seeks to [posMs] milliseconds.
 	Function of Boolean is seek(Int is posMs){
 		if { handle == 0 } then { return false; }
-		local Boolean is ok: MediaPal():streamSeek(lib: lib, handle: handle, posMs: posMs);
+		local Boolean is ok: MediaRegistry:shared:streamSeek(lib: lib, handle: handle, posMs: posMs);
 		if { ok } then {
 			lastAudioPtsMs: posMs;
 			lastVideoPtsMs: posMs;
@@ -68,58 +61,36 @@ Class is MediaStream{
 	Function of Int is readAudioPcm(List of Byte is outPcm, Int is maxBytes: 8192){
 		outPcm:clear();
 		if { handle == 0 || !hasAudio || maxBytes <= 0 } then { return -1; }
-		if { pcmScratch == 0 || pcmScratchCap < maxBytes } then {
-			if { pcmScratch != 0 } then { Mem:free(ptr: pcmScratch); }
-			pcmScratch: Mem:alloc(bytes: maxBytes);
-			pcmScratchCap: maxBytes;
-		}
-		if { pcmScratch == 0 } then { return -1; }
-		if { ptsScratch != 0 } then { Mem:storeI64(ptr: ptsScratch, byteOffset: 0, val: 0); }
-		local Int is n: MediaPal():streamReadAudio(
-			lib: lib, handle: handle, pcmPtr: pcmScratch, maxBytes: maxBytes, ptsOutPtr: ptsScratch
+		local MediaAudioChunk is chunk: MediaRegistry:shared:streamReadAudio(
+			lib: lib, handle: handle, outPcm: outPcm, maxBytes: maxBytes
 		);
-		if { ptsScratch != 0 && n > 0 } then {
-			lastAudioPtsMs: Mem:loadI64(ptr: ptsScratch, byteOffset: 0);
+		if { chunk:bytesRead > 0 } then {
+			lastAudioPtsMs: chunk:ptsMs;
 		}
-		if { n > 0 } then {
-			local Int is i: 0;
-			while { i < n } {
-				outPcm:push(item: Mem:loadByte(ptr: pcmScratch, byteOffset: i) as Byte);
-				i: i + 1;
-			}
-		}
-		return n;
+		return chunk:bytesRead;
 	}
 
 	## Reads the next video frame into [dstCanvas] (ARGB32); returns `1` on frame, `0` on EOF, `-1` on error.
 	Function of Int is readVideoFrame(PixelCanvas is dstCanvas){
 		if { handle == 0 || !hasVideo || dstCanvas:pixelsAddr() == 0 } then { return -1; }
-		if { ptsScratch != 0 } then { Mem:storeI64(ptr: ptsScratch, byteOffset: 0, val: 0); }
-		local Int is res: MediaPal():streamReadVideo(
-			lib: lib, handle: handle,
-			argbPtr: dstCanvas:pixelsAddr(), w: dstCanvas:width, h: dstCanvas:height,
-			ptsOutPtr: ptsScratch
+		local MediaVideoResult is res: MediaRegistry:shared:streamReadVideo(
+			lib: lib, handle: handle, dstCanvas: dstCanvas
 		);
-		if { ptsScratch != 0 && res > 0 } then {
-			lastVideoPtsMs: Mem:loadI64(ptr: ptsScratch, byteOffset: 0);
+		if { res:status == MediaFrameStatus:FRAME } then {
+			lastVideoPtsMs: res:ptsMs;
+			return 1;
 		}
-		return res;
+		if { res:status == MediaFrameStatus:EOF } then {
+			return 0;
+		}
+		return -1;
 	}
 
-	## Closes the native stream and releases scratch buffers.
+	## Closes the stream and releases backend resources.
 	Function is close(){
 		if { handle != 0 } then {
-			MediaPal():streamClose(lib: lib, handle: handle);
+			MediaRegistry:shared:streamClose(lib: lib, handle: handle);
 			handle: 0;
-		}
-		if { pcmScratch != 0 } then {
-			Mem:free(ptr: pcmScratch);
-			pcmScratch: 0;
-			pcmScratchCap: 0;
-		}
-		if { ptsScratch != 0 } then {
-			Mem:free(ptr: ptsScratch);
-			ptsScratch: 0;
 		}
 	}
 }

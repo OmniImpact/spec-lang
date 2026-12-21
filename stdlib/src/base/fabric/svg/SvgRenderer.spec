@@ -5,7 +5,8 @@ Class is SvgRenderer{
 	replace [String] is namespace: ['base', 'fabric', 'svg'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [Bundle, as File(), MediaPal, as Mem(), SpinLock, as Uri()]],
+		['base', 'sys', [Bundle, as File(), as Mem(), SpinLock, as Uri()]],
+		['base', 'media', [MediaDecodedImage, MediaRegistry]],
 		['base', 'math', as Math()],
 		['base', 'math', 'crypto', as Pem()],
 		['base', 'struct', Array],
@@ -721,28 +722,12 @@ Class is SvgRenderer{
 
 	local Function of PixelCanvas is decodeImagePath(String is path){
 		if { path == '' || !File:fileExists(path: path) } then { return PixelCanvas(width: 1, height: 1); }
-		local MediaPal is mp: ();
-		local Array of Int is info: mp:decodeImage(lib: 'stb_image', path: path);
-		local String is usedLib: 'stb_image';
-		if { info:length() < 3 } then {
-			info: mp:decodeImage(lib: 'ffmpeg', path: path);
-			usedLib: 'ffmpeg';
+		local MediaDecodedImage is info: MediaRegistry:shared:decodeImage(lib: 'stb_image', path: path);
+		if { !info:isValid() } then {
+			info: MediaRegistry:shared:decodeImage(lib: 'ffmpeg', path: path);
 		}
-		if { info:length() < 3 } then { return PixelCanvas(width: 1, height: 1); }
-		local Int is argbPtr: info:get(index: 0);
-		local Int is w: info:get(index: 1);
-		local Int is h: info:get(index: 2);
-		local PixelCanvas is out: (width: 1, height: 1);
-		if { argbPtr != 0 && w > 0 && h > 0 } then {
-			local PixelCanvas is c: (width: w, height: h);
-			if { c:pixelsAddr() != 0 } then {
-				Mem:copy(dst: c:pixelsAddr(), src: argbPtr, bytes: w * h * 4);
-				out: c;
-			} else {
-				c:dispose();
-			}
-			mp:freeNative(lib: usedLib, ptr: argbPtr);
-		}
+		if { !info:isValid() } then { return PixelCanvas(width: 1, height: 1); }
+		local PixelCanvas is out: info:canvas;
 		return out;
 	}
 
