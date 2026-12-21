@@ -5,14 +5,14 @@ Class is IrBuilder{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
+		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [
-			ClassAbiHash, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
-			LibCachePolicy, LibCacheSlice, LibMetaSummary, SpecDepRecord, as IrBinaryCodec(), as PackageCacheKey()
+			IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
+			LibCachePolicy, LibCacheSlice, LibMetaSummary
 		]],
-		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
+		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrLibCacheEmitter, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'sys', [SourceLocation, as File(), as Uri(), as Path(), as Process()]],
@@ -103,11 +103,6 @@ Class is IrBuilder{
 	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
-	local Map of String is activeSpecSliceKey: Map();
-	local Map of String is fnToSpecSliceDep: Map();
-	local Map of String is cachedFileSha: Map();
-	local Map of Boolean is loadedSpecSliceIds: Map();
-	local Map of Boolean is inProgressSpecSliceIds: Map();
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -153,6 +148,7 @@ Class is IrBuilder{
 
 	local IrClassHelperBuilder is hClassHelper;
 	local IrHeldAndLazyBuilder is hHeldLazy;
+	local IrLibCacheEmitter is hLibCache;
 	local IrStmtLowerer is hStmtLowerer;
 	local IrExprLowerer is hExprLowerer;
 	local IrClosureAndCallLowerer is hCallLowerer;
@@ -160,6 +156,7 @@ Class is IrBuilder{
 	replace Function is init(){
 		hClassHelper: IrClassHelperBuilder(b: :);
 		hHeldLazy: IrHeldAndLazyBuilder(b: :);
+		hLibCache: IrLibCacheEmitter(b: :);
 		hStmtLowerer: IrStmtLowerer(b: :);
 		hExprLowerer: IrExprLowerer(b: :);
 		hCallLowerer: IrClosureAndCallLowerer(b: :);
@@ -1206,7 +1203,7 @@ Class is IrBuilder{
 		mod:addStruct(s: st);
 	}
 
-	local Function is emitClassMembersAndHelpers(
+	Function is emitClassMembersAndHelpers(
 		ClassInfo is cls,
 		String is entryClass,
 		Map of Boolean is reachableClassMethods,
@@ -1323,612 +1320,12 @@ Class is IrBuilder{
 		}
 	}
 
-	local Function is initLibTiers(){
-		libTierPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
-		libTierNames: ['stdlib'];
-		range 0 libTierPrefixes:length() { (Int is idx)
-			libTierNames:push(item: "lib{{idx + 1}}");
-		}
-	}
-
-	local Function of Boolean is isStdlibSourcePath(String is rawPath){
-		return LibCachePolicy:isStdlibPath(rawPath: rawPath, explicitLibPrefixes: libTierPrefixes);
-	}
-
-	local Function of Boolean is isStdlibTypeArg(Type is ty){
-		if { ty:isEmpty() || ty:isPrimitive() || ty:name == 'Str' || ty:name == 'StrView' } then { return true; }
-		if { ty:kind != TypeKind:NORMAL } then {
-			if { ty:params:length() > 0 } then { return isStdlibTypeArg(ty: ty:params:get(index: 0)); }
-			return true;
-		}
-		local Boolean is ok: true;
-		each ty:params { (Type is pt)
-			if { !isStdlibTypeArg(ty: pt) } then { ok: false; }
-		}
-		if { !ok } then { return false; }
-		if { clsMap:has(key: ty:name) } then {
-			local ClassInfo is tc: clsMap:get(key: ty:name, default: ClassInfo:EMPTY);
-			return isStdlibSourcePath(rawPath: tc:sourceFile);
-		}
-		return false;
-	}
-
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:typeParams:length() > 0 || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
-		if { cls:isSpecializedGeneric } then {
-			if { !isStdlibSourcePath(rawPath: cls:sourceFile) } then { return -1; }
-			local String is lookupName: if({ specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
-			if { !specClassArgsMap:has(key: lookupName) } then { return -1; }
-			local [Type] is emptyTys: [];
-			local [Type] is targs: specClassArgsMap:get(key: lookupName, default: emptyTys);
-			each targs { (Type is ta)
-				if { !isStdlibTypeArg(ty: ta) } then { return -1; }
-			}
-			return 0;
-		}
-		return LibCachePolicy:pathTierIndex(rawPath: cls:sourceFile, libDirPrefixes: libTierPrefixes);
-	}
-
-	local Function of [ClassInfo] is sortClassesByLibTier([ClassInfo] is allClasses){
-		local [ClassInfo] is sorted: [];
-		each allClasses { (ClassInfo is cls)
-			sorted:push(item: cls);
-		}
-		local Int is n: sorted:length();
-		local Int is i: 1;
-		while { i < n } {
-			local ClassInfo is cur: sorted:get(index: i);
-			local Int is curT: libTierForClass(cls: cur);
-			local Int is curRank: if({ curT >= 0 }, { curT }, { 999999 });
-			local String is curKey: cur:qualifiedName();
-			local Int is j: i - 1;
-			local Boolean is moving: true;
-			while { j >= 0 && moving } {
-				local ClassInfo is prev: sorted:get(index: j);
-				local Int is prevT: libTierForClass(cls: prev);
-				local Int is prevRank: if({ prevT >= 0 }, { prevT }, { 999999 });
-				if { prevRank > curRank || (prevRank == curRank && prev:qualifiedName() > curKey) } then {
-					sorted:set(index: j + 1, item: prev);
-					j--;
-				} else {
-					moving: false;
-				}
-			}
-			sorted:set(index: j + 1, item: cur);
-			i++;
-		}
-		return sorted;
-	}
-
-	local Function of String is fileShaCached(String is path){
-		if { path == '' } then { return ''; }
-		if { cachedFileSha:has(key: path) } then {
-			return cachedFileSha:get(key: path, default: '');
-		}
-		local String is sha: PackageCacheKey:fileSha256(path: path);
-		cachedFileSha:set(key: path, value: sha);
-		return sha;
-	}
-
-	local Function of Boolean is typeContainsAnon(Type is ty){
-		if { ty:name:contains(needle: 'AnonClass') || ty:name:contains(needle: '__anon') } then {
-			return true;
-		}
-		if { ty:name != '' && clsMap:has(key: ty:name) } then {
-			if { clsMap:get(key: ty:name, default: ClassInfo(name: '', baseClass: '', members: [])):isAnonymous } then {
-				return true;
-			}
-		}
-		local Boolean is found: false;
-		each ty:params { (Type is pt)
-			if { !found && typeContainsAnon(ty: pt) } then { found: true; }
-		}
-		each ty:fnParams { (Type is fp)
-			if { !found && typeContainsAnon(ty: fp) } then { found: true; }
-		}
-		return found;
-	}
-
-	local Function of Boolean is isCacheableSpecClass(ClassInfo is cls){
-		if { !cls:isSpecializedGeneric || cls:isAnonymous || cls:sourceFile == '' } then { return false; }
-		if { cls:name:contains(needle: 'AnonClass') || cls:name:contains(needle: '__anon') } then { return false; }
-		local [Type] is tArgs: specClassArgsMap:get(key: cls:name, default: []);
-		local Boolean is hasAnon: false;
-		each tArgs { (Type is ta)
-			if { !hasAnon && typeContainsAnon(ty: ta) } then { hasAnon: true; }
-		}
-		return !hasAnon;
-	}
-
-	local Function of Boolean is tryLoadSpecDep(String is dir, String is depRec, Map of Boolean is seenFns){
-		local SpecDepRecord is rec: SpecDepRecord:decode(raw: depRec);
-		if { !rec:valid } then { return false; }
-		if { activeSpecSliceKey:has(key: rec:depName) } then {
-			return activeSpecSliceKey:get(key: rec:depName, default: '') == rec:depKey;
-		}
-		local String is depId: rec:depId();
-		if { loadedSpecSliceIds:has(key: depId) || inProgressSpecSliceIds:has(key: depId) } then { return true; }
-		if { rec:tplPath != '' && fileShaCached(path: rec:tplPath) != rec:tplSha } then { return false; }
-		local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
-		if { !File:fileExists(path: metaPath) } then { return false; }
-		local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
-		local [String] is subDeps: [];
-		local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: subDeps) }, { 0 });
-		if { nShards < 1 } then { return false; }
-		local [String] is objPaths: [];
-		local Boolean is allObjsOk: true;
-		range 0 nShards { (Int is si)
-			local String is op: LibCachePolicy:objPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey, shardIndex: si);
-			if { File:fileExists(path: op) } then {
-				objPaths:push(item: op);
-			} else {
-				allObjsOk: false;
-			}
-		}
-		if { !allObjsOk } then { return false; }
-		inProgressSpecSliceIds:set(key: depId, value: true);
-		local Boolean is depsOk: true;
-		each subDeps { (String is sd)
-			if { depsOk && !tryLoadSpecDep(dir: dir, depRec: sd, seenFns: seenFns) } then {
-				depsOk: false;
-			}
-		}
-		if { !depsOk } then {
-			inProgressSpecSliceIds:remove(key: depId);
-			return false;
-		}
-		local [String] is decodedFns: [];
-		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
-			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams,
-			overriddenMethods: overriddenMethods, fnNamesOut: decodedFns
-		);
-		inProgressSpecSliceIds:remove(key: depId);
-		if { savedAnon < 0 } then { return false; }
-		loadedSpecSliceIds:set(key: depId, value: true);
-		if { savedAnon > anonCounter } then { anonCounter: savedAnon; }
-		activeSpecSliceKey:set(key: rec:depName, value: rec:depKey);
-		each decodedFns { (String is dfn)
-			fnToSpecSliceDep:set(key: dfn, value: depRec);
-		}
-		each objPaths { (String is op2)
-			cachedLibObjPaths:push(item: op2);
-		}
-		return true;
-	}
-
-	local Function of Boolean is tryLoadLibTierCache(
-		String is dir,
-		String is tierName,
-		String is tierKey,
-		[ClassInfo] is tierClasses,
-		String is entryClass,
-		Map of Boolean is reachableClassMethods,
-		Map of Boolean is seenFns,
-		[String] is fnNamesOut: []
-	){
-		local String is metaRaw: '';
-		local [String] is specDeps: [];
-		local Int is nShards: 0;
-		if { preloadedMetaBySlice:has(key: tierName) && precomputedLibKeys:get(key: tierName, default: '') == tierKey } then {
-			local LibMetaSummary is sum: preloadedMetaBySlice:get(key: tierName, default: LibMetaSummary());
-			metaRaw: sum:metaRaw;
-			specDeps: sum:specDeps;
-			nShards: sum:shardCount;
-		} else {
-			local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: tierName, cacheKey: tierKey);
-			if { !File:fileExists(path: metaPath) } then { return false; }
-			metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
-			nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: specDeps) }, { 0 });
-		}
-		if { nShards < 1 || metaRaw == '' } then { return false; }
-		local [String] is objPaths: [];
-		local Boolean is allObjsOk: true;
-		range 0 nShards { (Int is si)
-			local String is op: LibCachePolicy:objPath(irDir: dir, sliceName: tierName, cacheKey: tierKey, shardIndex: si);
-			if { File:fileExists(path: op) } then {
-				objPaths:push(item: op);
-			} else {
-				allObjsOk: false;
-			}
-		}
-		if { !allObjsOk } then { return false; }
-		local Boolean is depsOk: true;
-		each specDeps { (String is sd)
-			if { depsOk && !tryLoadSpecDep(dir: dir, depRec: sd, seenFns: seenFns) } then {
-				depsOk: false;
-			}
-		}
-		if { !depsOk } then { return false; }
-		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
-			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams,
-			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
-		);
-		if { savedAnon < 0 } then { return false; }
-		if { savedAnon > anonCounter } then { anonCounter: savedAnon; }
-		each objPaths { (String is op2)
-			cachedLibObjPaths:push(item: op2);
-		}
-		return true;
-	}
-
-	local Function is emitLibTierSlice(
-		String is tierName,
-		String is tierKey,
-		[String] is tierPaths,
-		[ClassInfo] is tierClasses,
-		String is entryClass,
-		Map of Boolean is reachableClassMethods,
-		Map of Boolean is seenFns
-	){
-		local LibCacheSlice is slice: (
-			name: tierName,
-			cacheKey: tierKey,
-			startStr: mod:stringLiterals:length(),
-			startGlob: mod:globalNames:length(),
-			startVis: mod:visitDestroyFns:length(),
-			startSt: mod:structs:length(),
-			sourcePaths: tierPaths
-		);
-		local Int is startFn: mod:functions:length();
-		local Int is startUv: pendingUnitVariants:length();
-		local Int is startLinkLib: mod:linkLibs:length();
-		local Int is startLinkFw: mod:linkFrameworks:length();
-		local Map of Boolean is specStructNames: Map();
-		each tierClasses { (ClassInfo is cls)
-			if { cls:isSpecializedGeneric } then {
-				specStructNames:set(key: irStructNameForClass(cls: cls), value: true);
-			}
-			emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
-		}
-		if { specStructNames:keys():length() > 0 } then {
-			each mod:structs { (IrStruct is ms)
-				if { specStructNames:has(key: ms:name) } then {
-					slice:extraStructs:push(item: ms);
-				}
-			}
-		}
-		range startFn mod:functions:length() { (Int is fi)
-			local IrFunction is fn: mod:functions:get(index: fi);
-			local Boolean is isSharedThunk: fn:name:startsWith(prefix: '__ctor_ref_')
-				|| fn:name:startsWith(prefix: '__held_ref_')
-				|| fn:name:startsWith(prefix: '__bound_def_');
-			if { !isSharedThunk } then {
-				slice:fnsList:push(item: fn);
-				slice:fnNames:set(key: fn:name, value: true);
-				pendingLibFnNames:set(key: fn:name, value: true);
-				if { canUnwindCallees:has(key: fn:name) } then {
-					slice:unwindCallees:push(item: fn:name);
-				}
-			}
-		}
-		local Array of String is neKeys: nonEscapingFnParams:keys();
-		Sort:sortStrings(values: neKeys);
-		each neKeys { (String is nek)
-			local Int is sep: nek:indexOf(search: '#', default: -1);
-			if { sep < 0 } then { sep: nek:indexOf(search: '@', default: -1); }
-			if { sep > 0 && slice:fnNames:has(key: nek:substring(start: 0, end: sep)) } then {
-				slice:nonEscParams:push(item: nek);
-			}
-		}
-		range startUv pendingUnitVariants:length() { (Int is uvi)
-			slice:unitVariants:push(item: pendingUnitVariants:get(index: uvi));
-		}
-		range startLinkLib mod:linkLibs:length() { (Int is lli)
-			slice:linkLibs:push(item: mod:linkLibs:get(index: lli));
-		}
-		range startLinkFw mod:linkFrameworks:length() { (Int is lfi)
-			slice:linkFrameworks:push(item: mod:linkFrameworks:get(index: lfi));
-		}
-		slice:endStr: mod:stringLiterals:length();
-		slice:endGlob: mod:globalNames:length();
-		slice:endVis: mod:visitDestroyFns:length();
-		slice:endSt: mod:structs:length();
-		slice:savedAnon: anonCounter;
-		if { slice:fnsList:length() > 0 } then {
-			pendingLibSlices:push(item: slice);
-		}
-	}
-
-	local Function is finalizePendingLibSlices(){
-		if { pendingLibSlices:length() == 0 } then { return; }
-		local Map of IrFunction is specFnByName: Map();
-		each mod:functions { (IrFunction is mf0)
-			if { mf0:isSpecializedGeneric && !mf0:isExternal } then {
-				specFnByName:set(key: mf0:name, value: mf0);
-			}
-		}
-		each pendingLibSlices { (LibCacheSlice is slice)
-			local Map of Boolean is seenUvRef: Map();
-			each slice:unitVariants { (String is exUv) seenUvRef:set(key: exUv, value: true); }
-			local Map of Boolean is seenSpecDep: Map();
-			local Map of Boolean is seenExtCallee: Map();
-			local String is selfDepPrefix: "{{slice:name}}\t";
-			local Map of Boolean is seenExtraSt: Map();
-			each slice:extraStructs { (IrStruct is es0) seenExtraSt:set(key: es0:name, value: true); }
-			local Function is addSpecStructIfNeeded: local Function(String is sn){
-				if { sn == '' || seenExtraSt:has(key: sn) || !(specBaseMap:has(key: sn) || sn:startsWith(prefix: '__env_')) } then { return; }
-				local IrStruct is sst: mod:findStruct(name: sn);
-				if { sst:name != '' } then {
-					seenExtraSt:set(key: sn, value: true);
-					slice:extraStructs:push(item: sst);
-				}
-			};
-			local [IrFunction] is scanQueue: [];
-			local Map of Boolean is scannedFns: Map();
-			each slice:fnsList { (IrFunction is sf0)
-				scanQueue:push(item: sf0);
-				scannedFns:set(key: sf0:name, value: true);
-			}
-			local Function is enqueueSpecFn: local Function(String is rawSym){
-				if { rawSym == '' } then { return; }
-				local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
-				if { sym == '' } then { return; }
-				local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_rt_') || sym:startsWith(prefix: 'spec_pool_')
-					|| sym == 'spec_claim_pool' || sym:startsWith(prefix: 'spec_str_') || sym:startsWith(prefix: 'spec_mem_')
-					|| sym:startsWith(prefix: 'spec_arr_') || sym:startsWith(prefix: 'spec_map_') || sym:startsWith(prefix: 'spec_arc_')
-					|| sym:startsWith(prefix: 'llvm.') || sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.');
-				if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
-					seenExtCallee:set(key: sym, value: true);
-					slice:extCallees:push(item: sym);
-				}
-				if { fnToSpecSliceDep:has(key: sym) } then {
-					local String is depRec: fnToSpecSliceDep:get(key: sym, default: '');
-					if { depRec != '' && !depRec:startsWith(prefix: selfDepPrefix) && !seenSpecDep:has(key: depRec) } then {
-						seenSpecDep:set(key: depRec, value: true);
-						slice:specDeps:push(item: depRec);
-					}
-					return;
-				}
-				if { !scannedFns:has(key: sym) && specFnByName:has(key: sym) } then {
-					scannedFns:set(key: sym, value: true);
-					scanQueue:push(item: specFnByName:get(key: sym, default: IrFunction()));
-				}
-			};
-			local Int is sqi: 0;
-			while { sqi < scanQueue:length() } {
-				local IrFunction is sfn: scanQueue:get(index: sqi);
-				sqi++;
-				each sfn:blocks { (IrBlock is sblk)
-					each sblk:insts { (IrInst is sinst)
-						match sinst when [
-							IrInst:AllocObj: local Function(String is _d, String is sn, String is df){
-								addSpecStructIfNeeded(sn: sn);
-								enqueueSpecFn(rawSym: df);
-								return;
-							},
-							IrInst:FieldPtr: local Function(String is _d, String is _op, String is sn, Int is _fi){
-								addSpecStructIfNeeded(sn: sn);
-								return;
-							},
-							IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
-								if { callee:endsWith(suffix: '__singleton') && callee:length() > 11 } then {
-									local String is uvs: callee:substring(start: 0, end: callee:length() - 11);
-									if { !seenUvRef:has(key: uvs) } then {
-										seenUvRef:set(key: uvs, value: true);
-										slice:unitVariants:push(item: uvs);
-									}
-								}
-								enqueueSpecFn(rawSym: callee);
-								return;
-							},
-							IrInst:IrCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _ft, [IrType] is _at, [String] is _a){
-								enqueueSpecFn(rawSym: callee);
-								return;
-							},
-							IrInst:GlobalAddr: local Function(String is _d, String is gn){
-								enqueueSpecFn(rawSym: gn);
-								return;
-							},
-							else: {}
-						]
-					}
-				}
-			}
-			local [IrStruct] is sliceStructs: [];
-			range slice:startSt slice:endSt { (Int is ssti)
-				sliceStructs:push(item: mod:structs:get(index: ssti));
-			}
-			each slice:extraStructs { (IrStruct is exst)
-				sliceStructs:push(item: exst);
-			}
-			each sliceStructs { (IrStruct is sst0)
-				if { sst0:constructFn != '' && sst0:constructFn != 'null' } then { enqueueSpecFn(rawSym: sst0:constructFn); }
-				if { sst0:destroyFn != '' && sst0:destroyFn != 'null' } then { enqueueSpecFn(rawSym: sst0:destroyFn); }
-				if { sst0:visitFn != '' && sst0:visitFn != 'null' } then { enqueueSpecFn(rawSym: sst0:visitFn); }
-				each sst0:vtableFns { (String is vf)
-					if { vf != '' && vf != 'null' } then { enqueueSpecFn(rawSym: vf); }
-				}
-				each sst0:itableFns { ([String] is irow)
-					each irow { (String is ifn)
-						if { ifn != '' && ifn != 'null' } then { enqueueSpecFn(rawSym: ifn); }
-					}
-				}
-				each sst0:metaMethodFns { (String is mf)
-					if { mf != '' && mf != 'null' } then { enqueueSpecFn(rawSym: mf); }
-				}
-				each sst0:heldGetters { (String is hg)
-					if { hg != '' && hg != 'null' } then { enqueueSpecFn(rawSym: hg); }
-				}
-			}
-		}
+		return hLibCache:libTierForClass(cls: cls);
 	}
 
 	Function of String is classKeyName(ClassInfo is cls){
 		return LibCachePolicy:classKeyName(cls: cls);
-	}
-
-	local Function is emitClassesWithLibCache(
-		[ClassInfo] is allClasses,
-		[ClassInfo] is rawClasses,
-		String is entryClass,
-		Map of Boolean is reachableClassMethods,
-		Map of Boolean is seenFns
-	){
-		if { libCacheCompilerId == '' } then {
-			each allClasses { (ClassInfo is cls)
-				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
-			}
-			return;
-		}
-		local String is dir: PackageCacheKey:irCacheDir();
-		local [ClassInfo] is deferredSpecClasses: [];
-		local [ClassInfo] is deferredAnonClasses: [];
-		local Map of [ClassInfo] is classesByKey: Map();
-		local Map of [String] is pathsByKey: Map();
-		local Map of Map of Boolean is seenPathsByKey: Map();
-		local Map of String is fileToClsKey: Map();
-		local Array of String is clsKeys: Array();
-		each allClasses { (ClassInfo is cls)
-			if { libTierForClass(cls: cls) >= 0 } then {
-				if { cls:isSpecializedGeneric } then {
-					deferredSpecClasses:push(item: cls);
-				} else {
-					if { cls:isAnonymous } then {
-						deferredAnonClasses:push(item: cls);
-					} else {
-						local String is cName: classKeyName(cls: cls);
-						if { !classesByKey:has(key: cName) } then {
-							classesByKey:set(key: cName, value: []);
-							pathsByKey:set(key: cName, value: []);
-							seenPathsByKey:set(key: cName, value: Map());
-							clsKeys:add(item: cName);
-						}
-						classesByKey:get(key: cName, default: []):push(item: cls);
-						if { cls:sourceFile != '' } then {
-							if { !fileToClsKey:has(key: cls:sourceFile) } then {
-								fileToClsKey:set(key: cls:sourceFile, value: cName);
-							}
-							local Map of Boolean is spm: seenPathsByKey:get(key: cName, default: Map());
-							if { !spm:has(key: cls:sourceFile) } then {
-								spm:set(key: cls:sourceFile, value: true);
-								pathsByKey:get(key: cName, default: []):push(item: cls:sourceFile);
-							}
-						}
-					}
-				}
-			}
-		}
-		each deferredAnonClasses { (ClassInfo is aCls)
-			local String is ownerKey: if({ aCls:outerName != '' }, { classKeyName(cls: aCls) }, { fileToClsKey:get(key: aCls:sourceFile, default: '') });
-			if { ownerKey != '' && classesByKey:has(key: ownerKey) } then {
-				classesByKey:get(key: ownerKey, default: []):push(item: aCls);
-			} else {
-				deferredSpecClasses:push(item: aCls);
-			}
-		}
-		local ClassAbiHash is abiHasher: ();
-		local Boolean is abiPrepared: false;
-		activeSpecSliceKey: Map();
-		fnToSpecSliceDep: Map();
-		cachedFileSha: Map();
-		loadedSpecSliceIds: Map();
-		inProgressSpecSliceIds: Map();
-		local [ClassInfo] is uncachedDeferred: [];
-		local Map of [ClassInfo] is specGroupsByName: Map();
-		local Array of String is specSliceNames: Array();
-		each deferredSpecClasses { (ClassInfo is dsCls)
-			if { isCacheableSpecClass(cls: dsCls) } then {
-				local String is sName: LibCachePolicy:specSliceNameForClass(cls: dsCls);
-				if { !specGroupsByName:has(key: sName) } then {
-					specGroupsByName:set(key: sName, value: []);
-					specSliceNames:add(item: sName);
-				}
-				specGroupsByName:get(key: sName, default: []):push(item: dsCls);
-			} else {
-				uncachedDeferred:push(item: dsCls);
-			}
-		}
-		Sort:sortStrings(values: specSliceNames);
-		each specSliceNames { (String is sName)
-			local [ClassInfo] is sGroup: specGroupsByName:get(key: sName, default: []);
-			if { sGroup:length() > 0 } then {
-				local ClassInfo is headCls: sGroup:get(index: 0);
-				if { !abiPrepared } then {
-					abiHasher:prepare(classes: rawClasses);
-					abiPrepared: true;
-				}
-				local String is baseTpl: specBaseMap:get(key: headCls:name, default: '');
-				local [Type] is tArgs: specClassArgsMap:get(key: headCls:name, default: []);
-				local String is sLayout: abiHasher:hashSpecializedClass(
-					clsName: sName, specCls: headCls, baseTemplateName: baseTpl, typeArgs: tArgs
-				);
-				local String is cleanTplPath: LibCachePolicy:normPath(rawPath: headCls:sourceFile);
-				local [String] is sPaths: [cleanTplPath];
-				local String is sKey: PackageCacheKey:computePackageKey(
-					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
-					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
-				);
-				local String is depRec: SpecDepRecord(
-					depName: sName, depKey: sKey, tplPath: cleanTplPath, tplSha: fileShaCached(path: cleanTplPath)
-				):encode();
-				if { activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey } then {
-					return;
-				}
-				activeSpecSliceKey:set(key: sName, value: sKey);
-				local Int is fnStart: mod:functions:length();
-				local [String] is decodedSpecFns: [];
-				local Boolean is sHit: tryLoadLibTierCache(
-					dir: dir, tierName: sName, tierKey: sKey, tierClasses: sGroup,
-					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns,
-					fnNamesOut: decodedSpecFns
-				);
-				if { sHit } then {
-					loadedSpecSliceIds:set(key: "{{sName}}_{{sKey}}", value: true);
-					each decodedSpecFns { (String is dfn)
-						fnToSpecSliceDep:set(key: dfn, value: depRec);
-					}
-				} else {
-					emitLibTierSlice(
-						tierName: sName, tierKey: sKey, tierPaths: sPaths, tierClasses: sGroup,
-						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
-					);
-					range fnStart mod:functions:length() { (Int is sfi)
-						fnToSpecSliceDep:set(key: mod:functions:get(index: sfi):name, value: depRec);
-					}
-				}
-			}
-		}
-		Sort:sortStrings(values: clsKeys);
-		each clsKeys { (String is cName)
-			local [ClassInfo] is cGroup: classesByKey:get(key: cName, default: []);
-			local [String] is cPaths: pathsByKey:get(key: cName, default: []);
-			if { cPaths:length() > 0 } then {
-				local String is sliceName: "cls_{{cName}}";
-				local String is cKey: precomputedLibKeys:get(key: sliceName, default: '');
-				if { cKey == '' } then {
-					if { !abiPrepared } then {
-						abiHasher:prepare(classes: rawClasses);
-						abiPrepared: true;
-					}
-					cKey: PackageCacheKey:computePackageKey(
-						compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
-						pkgName: sliceName, sourcePaths: cPaths,
-						layoutHash: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup)
-					);
-				}
-				local Boolean is hit: tryLoadLibTierCache(
-					dir: dir, tierName: sliceName, tierKey: cKey, tierClasses: cGroup,
-					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
-				);
-				if { !hit } then {
-					emitLibTierSlice(
-						tierName: sliceName, tierKey: cKey, tierPaths: cPaths, tierClasses: cGroup,
-						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
-					);
-				}
-			}
-		}
-		each uncachedDeferred { (ClassInfo is dsCls)
-			emitClassMembersAndHelpers(cls: dsCls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
-		}
-		each allClasses { (ClassInfo is cls)
-			if { libTierForClass(cls: cls) < 0 } then {
-				emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
-			}
-		}
-		finalizePendingLibSlices();
 	}
 
 	Function of IrModule is buildProgram(ProgramNode is program, String is entryClass){
@@ -1956,10 +1353,10 @@ Class is IrBuilder{
 		specClassArgsMap: specializer:specClassArgsMap;
 		bareTemplateUsed: specializer:bareTemplateUsed;
 
-		initLibTiers();
+		hLibCache:initLibTiers();
 		allClasses: filterEmittableClasses(allClasses: allClasses);
 		if { useLibCache } then {
-			allClasses: sortClassesByLibTier(allClasses: allClasses);
+			allClasses: hLibCache:sortClassesByLibTier(allClasses: allClasses);
 		}
 		registerClassTablesAndVtables(allClasses: allClasses, rawClasses: program:classes);
 
@@ -2001,7 +1398,7 @@ Class is IrBuilder{
 				ensureSpecUnionStruct();
 				hCallLowerer:ensureBoundSelfHelpers();
 			}
-			emitClassesWithLibCache(
+			hLibCache:emitClassesWithLibCache(
 				allClasses: allClasses,
 				rawClasses: program:classes,
 				entryClass: entryClass,

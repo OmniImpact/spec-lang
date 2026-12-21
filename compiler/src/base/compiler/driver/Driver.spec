@@ -23,11 +23,11 @@ Class is Driver{
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
-		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
+		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
-			LibCacheSlice, LibCacheVerifier, LibMetaSummary, as IrBinaryCodec(), as PackageCacheKey()
+			LibCacheSlice, LibCacheVerifier, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
@@ -64,23 +64,6 @@ Class is Driver{
 	local Int is entryInitOverloadIndex: 0;
 	local Boolean is entryInitTakesMap: false;
 	local Boolean is entryInitSawAny: false;
-
-	local Int is builtClassCount: 0;
-	local Int is builtMethodCount: 0;
-	local Int is builtLoadMs: 0;
-	local [String] is builtCachedLibObjPaths: [];
-	local [LibCacheSlice] is builtPendingLibSlices: [];
-	local Map of Boolean is builtPendingLibFnNames: Map();
-	local Map of String is builtPendingSpeciPaths: Map();
-	local Map of String is builtPendingSpeciBlobs: Map();
-	local Map of String is builtPrecomputedLibKeys: Map();
-	local Map of LibMetaSummary is builtPreloadedMeta: Map();
-	local Map of IrModule is builtOsShardMods: Map();
-	local Int is builtCheckMs: 0;
-	local Int is builtIrGenT0: 0;
-	local Boolean is builtUsesAudio: false;
-	local Boolean is builtUsesWindow: false;
-	local Boolean is builtFailed: false;
 	PluginRegistry is plugins: ();
 
 	## Sets the [PluginRegistry] forwarded to [Loader] and [TypeChecker].
@@ -89,7 +72,7 @@ Class is Driver{
 	}
 
 	local Function of String is resolveEntryClass(ProgramNode is program, String is inputPath){
-		if { builtClassCount == 0 } then {
+		if { program:classes:length() == 0 } then {
 			Stderr:line('Error: No class definitions found in source file.');
 			return '';
 		}
@@ -154,10 +137,86 @@ Class is Driver{
 		return entryName;
 	}
 
+	local Function is reparseOmittedWithoutCache(
+		ProgramNode is program,
+		Loader is loader,
+		ThreadScope is scope,
+		Int is threads
+	){
+		local [String] is omitted: [];
+		local Map of Boolean is seen: Map();
+		each program:classes { (ClassInfo is ncCls)
+			if { ncCls:bodiesOmitted && ncCls:sourceFile != '' && !seen:has(key: ncCls:sourceFile) } then {
+				seen:set(key: ncCls:sourceFile, value: true);
+				omitted:push(item: ncCls:sourceFile);
+			}
+		}
+		if { omitted:length() > 0 } then {
+			loader:reparseOmittedFiles(program: program, paths: omitted, scope: scope, threads: threads);
+		}
+	}
+
+	local Function is buildOsShardModules(
+		ProgramNode is program,
+		String is entryName,
+		IrModule is mainMod,
+		String is mainOs,
+		BuildResult is br
+	){
+		mainMod:splitOsShards: true;
+		local [String] is shardOses: ['linux', 'macos', 'windows'];
+		each shardOses { (String is osNm)
+			if { osNm == mainOs } then {
+				br:osShardMods:set(key: osNm, value: mainMod);
+			} else {
+				local IrBuilder is osIrb: ();
+				osIrb:targetOs: osNm;
+				osIrb:entryInitOwner: entryInitOwner;
+				osIrb:entryInitOverloadIndex: entryInitOverloadIndex;
+				osIrb:entryInitTakesMap: entryInitTakesMap;
+				local IrModule is osMod: osIrb:buildProgram(program: program, entryClass: entryName);
+				osMod:splitOsShards: true;
+				br:osShardMods:set(key: osNm, value: osMod);
+			}
+		}
+	}
+
+	local Function of Boolean is reportIrBuilderDiagnostics(
+		IrBuilder is irb,
+		String is inputPath,
+		CompilationReport is report
+	){
+		if { irb:warnings:length() > 0 } then {
+			times irb:warnings:length() { (Int is iwi)
+				local String is wMsg: irb:warnings:get(index: iwi);
+				report:diagnostic(severity: 'warning', source: 'ir', code: '', file: inputPath, lineNum: 0, col: 0, message: wMsg, formatted: wMsg);
+			}
+		}
+		if { irb:errors:length() == 0 } then { return false; }
+		local Boolean is useColor: Ansi:isTty() && !report:jsonMode;
+		times irb:errors:length() { (Int is iei)
+			local Error is ie: irb:errors:get(index: iei);
+			report:diagnostic(
+				severity: 'error',
+				source: 'ir',
+				code: ie:getCode():value(),
+				file: ie:getLocation():getFile(),
+				lineNum: ie:getLocation():getLine(),
+				col: ie:getLocation():getCol(),
+				message: ie:getMessage(),
+				formatted: ie:format(color: useColor)
+			);
+		}
+		if { !report:jsonMode } then {
+			Stderr:line("Compilation aborted: {{irb:errors:length()}} code generation error(s).");
+		}
+		return true;
+	}
+
 	## Runs Stages 1–3 (load, typecheck, entry resolution, IR construction) in
 	## its own frame so the AST (`program`) and `IrBuilder` are reclaimed before
 	## optimization and LLVM IR emission begin.
-	local Function of IrModule is loadCheckAndBuildIr(
+	local Function of BuildResult is loadCheckAndBuildIr(
 		String is inputPath,
 		Array of String is sourceDirs,
 		[String] is libDirs,
@@ -173,23 +232,7 @@ Class is Driver{
 		Map of Boolean is sharedVerifiedLibPaths: Map(),
 		String is sharedCompFp: ''
 	){
-		builtClassCount: 0;
-		builtMethodCount: 0;
-		builtCachedLibObjPaths: [];
-		builtPendingLibSlices: [];
-		builtPendingLibFnNames: Map();
-		builtPendingSpeciPaths: Map();
-		builtPendingSpeciBlobs: Map();
-		builtPrecomputedLibKeys: Map();
-		builtPreloadedMeta: Map();
-		builtOsShardMods: Map();
-		builtLoadMs: 0;
-		builtCheckMs: 0;
-		builtIrGenT0: 0;
-		builtUsesAudio: false;
-		builtUsesWindow: false;
-		builtFailed: false;
-
+		local BuildResult is br: ();
 		if { plugins:isEmpty() } then {
 			plugins:register(plugin: SpecObjPlugin());
 		}
@@ -215,16 +258,15 @@ Class is Driver{
 			});
 		}
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
-		builtLoadMs: Process:clockMs() - loadT0;
+		br:loadMs: Process:clockMs() - loadT0;
 
 		local Int is classCount: program:classes:length();
-		builtClassCount: classCount;
 		local Int is methodCount: 0;
 		times classCount { (Int is ci)
 			local ClassInfo is c: program:classes:get(index: ci);
 			local String is qn: c:fullQualifiedName();
-			if { qn == 'base:audio:Audio' } then { builtUsesAudio: true; }
-			if { qn == 'base:sys:Window' } then { builtUsesWindow: true; }
+			if { qn == 'base:audio:Audio' } then { br:usesAudio: true; }
+			if { qn == 'base:sys:Window' } then { br:usesWindow: true; }
 			if { report:jsonMode } then {
 				local String is loadSt: if({ c:bodiesOmitted }, { 'cached' }, { 'done' });
 				report:item(phase: 'load', kind: 'class', name: c:name, path: c:sourceFile, status: loadSt, index: ci + 1, total: classCount);
@@ -235,8 +277,8 @@ Class is Driver{
 				}
 			}
 		}
-		builtClassCount: classCount;
-		builtMethodCount: methodCount;
+		br:classCount: classCount;
+		br:methodCount: methodCount;
 		local Int is loadedFiles: loader:loadedFileCount();
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
@@ -244,16 +286,11 @@ Class is Driver{
 		if { loader:astCacheHits > 0 } then {
 			report:substep(label: "AST cache hit ({{loader:astCacheHits}}/{{loadedFiles}} files)", detail: 'cached');
 		}
-		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{builtLoadMs}}ms");
-		if { reportLoaderErrors(loader: loader, report: report) } then {
+		report:substep(label: "Parsed {{methodCount}} methods & synthesized instance imports", detail: "{{br:loadMs}}ms");
+		if { reportLoaderErrors(loader: loader, report: report) || report:isCancelled() } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
-			builtFailed: true;
-			return IrModule();
-		}
-		if { report:isCancelled() } then {
-			if { !useSharedLoader } then { loader:cleanup(); }
-			builtFailed: true;
-			return IrModule();
+			br:failed: true;
+			return br;
 		}
 		local Map of String is pendingSpeciKeys: loader:getPendingAstCacheKeys();
 		local String is speciCacheDir: loader:astCacheDir;
@@ -271,30 +308,20 @@ Class is Driver{
 			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
-				verifiedLibPaths: sharedVerifiedLibPaths
+				br: br, verifiedLibPaths: sharedVerifiedLibPaths
 			);
 		} else {
-			local [String] is omittedNoCache: [];
-			local Map of Boolean is seenNoCache: Map();
-			each program:classes { (ClassInfo is ncCls)
-				if { ncCls:bodiesOmitted && ncCls:sourceFile != '' && !seenNoCache:has(key: ncCls:sourceFile) } then {
-					seenNoCache:set(key: ncCls:sourceFile, value: true);
-					omittedNoCache:push(item: ncCls:sourceFile);
-				}
-			}
-			if { omittedNoCache:length() > 0 } then {
-				loader:reparseOmittedFiles(program: program, paths: omittedNoCache, scope: scope, threads: threadCount);
-			}
+			reparseOmittedWithoutCache(program: program, loader: loader, scope: scope, threads: threadCount);
 		}
 		local TypeChecker is tc: ();
 		tc:setPlugins(plugins: plugins);
 		local [TypeError] is typeErrors: tc:checkProgramScoped(program: program, scope: scope, threads: threadCount);
-		builtCheckMs: Process:clockMs() - checkT0;
+		br:checkMs: Process:clockMs() - checkT0;
 		local Int is errCount: typeErrors:length();
 		if { errCount == 0 && useLibCache && compFp != '' && speciCacheDir != '' && pendingSpeciKeys:keys():length() > 0 } then {
 			captureLibrarySpeciBlobs(
 				program: program, tc: tc, libDirs: libDirs,
-				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir
+				pendingKeys: pendingSpeciKeys, astDir: speciCacheDir, br: br
 			);
 		}
 		if { useSharedLoader && useLibCache && errCount == 0 } then {
@@ -307,17 +334,17 @@ Class is Driver{
 		local Int is checkPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 2, total: 6, label: "type checking · {{errCount}} errors · {{checkPeakMb}} MB");
 		local Int is checkedNow: classCount - skippedTcClasses;
-		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{builtCheckMs}}ms");
+		report:substep(label: "checked {{checkedNow}} classes across {{threadCount}} thread(s)", detail: "{{br:checkMs}}ms");
 		if { errCount > 0 } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
 			reportTypeErrors(typeErrors: typeErrors, report: report);
-			builtFailed: true;
-			return IrModule();
+			br:failed: true;
+			return br;
 		}
 		if { report:isCancelled() } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
-			builtFailed: true;
-			return IrModule();
+			br:failed: true;
+			return br;
 		}
 
 		# 3. Entry resolution + IR construction.
@@ -325,11 +352,11 @@ Class is Driver{
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
 		if { entryName == '' } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
-			builtFailed: true;
-			return IrModule();
+			br:failed: true;
+			return br;
 		}
 
-		builtIrGenT0: Process:clockMs();
+		br:irGenT0: Process:clockMs();
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
 		irb:entryInitOwner: entryInitOwner;
@@ -340,65 +367,29 @@ Class is Driver{
 			irb:libDirs: libDirs;
 			irb:libCacheFlags: libCacheFlags;
 			irb:libCacheCompilerId: compFp;
-			irb:precomputedLibKeys: builtPrecomputedLibKeys;
-			irb:preloadedMetaBySlice: builtPreloadedMeta;
+			irb:precomputedLibKeys: br:precomputedLibKeys;
+			irb:preloadedMetaBySlice: br:preloadedMeta;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
-			irMod:splitOsShards: true;
-			local String is mainOs: irb:effectiveTargetOs();
-			local [String] is shardOses: ['linux', 'macos', 'windows'];
-			each shardOses { (String is osNm)
-				if { osNm == mainOs } then {
-					builtOsShardMods:set(key: osNm, value: irMod);
-				} else {
-					local IrBuilder is osIrb: ();
-					osIrb:targetOs: osNm;
-					osIrb:entryInitOwner: entryInitOwner;
-					osIrb:entryInitOverloadIndex: entryInitOverloadIndex;
-					osIrb:entryInitTakesMap: entryInitTakesMap;
-					local IrModule is osMod: osIrb:buildProgram(program: program, entryClass: entryName);
-					osMod:splitOsShards: true;
-					builtOsShardMods:set(key: osNm, value: osMod);
-				}
-			}
+			buildOsShardModules(
+				program: program, entryName: entryName, mainMod: irMod,
+				mainOs: irb:effectiveTargetOs(), br: br
+			);
 		}
 		if { !useSharedLoader } then { loader:cleanup(); }
-		builtCachedLibObjPaths: irb:cachedLibObjPaths;
-		builtPendingLibSlices: irb:pendingLibSlices;
-		builtPendingLibFnNames: irb:pendingLibFnNames;
-		local Int is irBuildMs: Process:clockMs() - builtIrGenT0;
+		br:irMod: irMod;
+		br:cachedLibObjPaths: irb:cachedLibObjPaths;
+		br:pendingLibSlices: irb:pendingLibSlices;
+		br:pendingLibFnNames: irb:pendingLibFnNames;
+		local Int is irBuildMs: Process:clockMs() - br:irGenT0;
 		local Int is irPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 3, total: 6, label: "building IR · {{irMod:functions:length()}} functions, {{irMod:structs:length()}} structs · {{irPeakMb}} MB");
 		report:substep(label: "entry '{{entryName}}' lowered to Spec IR", detail: "{{irBuildMs}}ms");
-		if { irb:warnings:length() > 0 } then {
-			times irb:warnings:length() { (Int is iwi)
-				local String is wMsg: irb:warnings:get(index: iwi);
-				report:diagnostic(severity: 'warning', source: 'ir', code: '', file: inputPath, lineNum: 0, col: 0, message: wMsg, formatted: wMsg);
-			}
+		if { reportIrBuilderDiagnostics(irb: irb, inputPath: inputPath, report: report) } then {
+			br:failed: true;
 		}
-		if { irb:errors:length() > 0 } then {
-			local Boolean is useColor: Ansi:isTty() && !report:jsonMode;
-			times irb:errors:length() { (Int is iei)
-				local Error is ie: irb:errors:get(index: iei);
-				report:diagnostic(
-					severity: 'error',
-					source: 'ir',
-					code: ie:getCode():value(),
-					file: ie:getLocation():getFile(),
-					lineNum: ie:getLocation():getLine(),
-					col: ie:getLocation():getCol(),
-					message: ie:getMessage(),
-					formatted: ie:format(color: useColor)
-				);
-			}
-			if { !report:jsonMode } then {
-				Stderr:line("Compilation aborted: {{irb:errors:length()}} code generation error(s).");
-			}
-			builtFailed: true;
-			return IrModule();
-		}
-		return irMod;
+		return br;
 	}
 
 	local Function of String is ensureRuntimeObject(Map of String is args, CompilationReport is report){
@@ -560,7 +551,7 @@ Class is Driver{
 		Array of String is llOsFlags,
 		ThreadScope is scope,
 		CompilationReport is report,
-		[LibCacheSlice] is saveLibSlices: []
+		BuildResult is br
 	){
 		local Int is ccT0: Process:clockMs();
 		local Array of String is shardObjPaths: Array();
@@ -641,11 +632,11 @@ Class is Driver{
 		if { llStat == 0 && debugMode && Process:osName() == 'macos' } then {
 			Process:execute(command: 'dsymutil', args: Array([outputPath]));
 		}
-		if { llStat == 0 && saveLibSlices:length() > 0 } then {
+		if { llStat == 0 && br:pendingLibSlices:length() > 0 } then {
 			Dir:makeDirAll(path: PackageCacheKey:irCacheDir());
 			local String is tmpTag: "{{Process:getPid()}}_{{Process:clockMs()}}";
-			each saveLibSlices { (LibCacheSlice is sl)
-				saveLibCacheSlice(sl: sl, tmpTag: tmpTag);
+			each br:pendingLibSlices { (LibCacheSlice is sl)
+				saveLibCacheSlice(sl: sl, tmpTag: tmpTag, br: br);
 			}
 		}
 		shardObjPaths:each(action: local Function(String is op){
@@ -654,7 +645,7 @@ Class is Driver{
 		return llStat;
 	}
 
-	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag){
+	local Function is saveLibCacheSlice(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
 		if { sl:saveObjs:length() == 0 || sl:saveObjs:length() != sl:saveLls:length() } then { return; }
 		if { sl:saveMetaPath != '' && fileExists(path: sl:saveMetaPath) } then { return; }
 		local Boolean is allSaved: true;
@@ -705,7 +696,7 @@ Class is Driver{
 			local String is tmpMeta: "{{sl:saveMetaPath}}.tmp.{{tmpTag}}";
 			if { fileWrite(path: tmpMeta, content: sl:saveMetaData) } then {
 				if { replaceFileAtomically(src: tmpMeta, dst: sl:saveMetaPath) } then {
-					writeSliceCacheMarkers(sl: sl, tmpTag: tmpTag);
+					writeSliceCacheMarkers(sl: sl, tmpTag: tmpTag, br: br);
 				}
 			} else {
 				fileRemove(path: tmpMeta);
@@ -713,11 +704,11 @@ Class is Driver{
 		}
 	}
 
-	local Function is writeSliceCacheMarkers(LibCacheSlice is sl, String is tmpTag){
+	local Function is writeSliceCacheMarkers(LibCacheSlice is sl, String is tmpTag, BuildResult is br){
 		each sl:sourcePaths { (String is sp)
-			if { builtPendingSpeciPaths:has(key: sp) } then {
-				local String is spDst: builtPendingSpeciPaths:get(key: sp, default: '');
-				local String is spBlob: builtPendingSpeciBlobs:get(key: sp, default: '');
+			if { br:pendingSpeciPaths:has(key: sp) } then {
+				local String is spDst: br:pendingSpeciPaths:get(key: sp, default: '');
+				local String is spBlob: br:pendingSpeciBlobs:get(key: sp, default: '');
 				if { spDst != '' && spBlob != '' && !fileExists(path: spDst) } then {
 					local String is tmpSp: "{{spDst}}.tmp.{{tmpTag}}";
 					if { fileWrite(path: tmpSp, content: spBlob) } then {
@@ -735,7 +726,8 @@ Class is Driver{
 		TypeChecker is tc,
 		[String] is libDirs,
 		Map of String is pendingKeys,
-		String is astDir
+		String is astDir,
+		BuildResult is br
 	){
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local Map of Boolean is blockedFiles: Map();
@@ -767,8 +759,8 @@ Class is Driver{
 			if { !fileExists(path: dst) } then {
 				local [ClassInfo] is fClasses: byFile:get(key: fp, default: []);
 				if { fClasses:length() > 0 } then {
-					builtPendingSpeciPaths:set(key: fp, value: dst);
-					builtPendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
+					br:pendingSpeciPaths:set(key: fp, value: dst);
+					br:pendingSpeciBlobs:set(key: fp, value: codec:encodeClasses(classes: fClasses, includeMethodBodies: false));
 				}
 			}
 		}
@@ -782,6 +774,7 @@ Class is Driver{
 		String is libCacheFlags,
 		ThreadScope is scope,
 		Int is threads,
+		BuildResult is br,
 		Map of Boolean is verifiedLibPaths: Map()
 	){
 		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
@@ -855,7 +848,7 @@ Class is Driver{
 		if { threads > 1 && nJobs >= 8 } then {
 			probeLibCacheKeysParallel(
 				jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
-				scope: scope, threads: threads, hitByPkg: hitByPkg
+				scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
 			);
 		} else {
 			local PackageCacheKey is pk: ();
@@ -866,10 +859,10 @@ Class is Driver{
 					job: job, compFp: compFp, libCacheFlags: libCacheFlags,
 					irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
 				);
-				builtPrecomputedLibKeys:set(key: res:name, value: res:key);
+				br:precomputedLibKeys:set(key: res:name, value: res:key);
 				hitByPkg:set(key: res:name, value: res:hit);
 				if { res:hit } then {
-					builtPreloadedMeta:set(key: res:name, value: res:summary);
+					br:preloadedMeta:set(key: res:name, value: res:summary);
 				}
 			}
 		}
@@ -904,6 +897,7 @@ Class is Driver{
 		String is irDir,
 		ThreadScope is scope,
 		Int is threads,
+		BuildResult is br,
 		Map of Boolean is hitByPkg
 	){
 		local Int is nJobs: jobs:length();
@@ -940,10 +934,10 @@ Class is Driver{
 			local LibCacheProbeResult is res: ();
 			resQ:tryPop(local Function(LibCacheProbeResult is v){ res: v; });
 			if { res:name != '' } then {
-				builtPrecomputedLibKeys:set(key: res:name, value: res:key);
+				br:precomputedLibKeys:set(key: res:name, value: res:key);
 				hitByPkg:set(key: res:name, value: res:hit);
 				if { res:hit } then {
-					builtPreloadedMeta:set(key: res:name, value: res:summary);
+					br:preloadedMeta:set(key: res:name, value: res:summary);
 				}
 			}
 		}
@@ -1274,7 +1268,6 @@ Class is Driver{
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
 		local Int is loadMs: Process:clockMs() - loadT0;
 		local Int is classCount: program:classes:length();
-		builtClassCount: classCount;
 		local Int is loadedFiles: loader:loadedFileCount();
 		report:stage(n: 1, total: 2, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes");
 		if { loader:astCacheHits > 0 } then {
@@ -1290,10 +1283,11 @@ Class is Driver{
 			program: program, loader: loader, verifiedLibPaths: verifiedLibPaths
 		);
 		if { useDiskCache && compFp != '' } then {
+			local BuildResult is checkBr: ();
 			skippedTcClasses: skippedTcClasses + prepareLibTypecheckCache(
 				program: program, loader: loader, libDirs: libDirs, compFp: compFp,
 				libCacheFlags: libCacheFlags, scope: scope, threads: threadCount,
-				verifiedLibPaths: verifiedLibPaths
+				br: checkBr, verifiedLibPaths: verifiedLibPaths
 			);
 		}
 		local TypeChecker is tc: ();
@@ -1518,14 +1512,6 @@ Class is Driver{
 				);
 			}
 			Output:consOut(text: "=== BATCH_RESULT {{itemInput}} {{itemCode}} ===\n");
-			builtCachedLibObjPaths: [];
-			builtPendingLibSlices: [];
-			builtPendingLibFnNames: Map();
-			builtPendingSpeciPaths: Map();
-			builtPendingSpeciBlobs: Map();
-			builtPrecomputedLibKeys: Map();
-			builtPreloadedMeta: Map();
-			builtOsShardMods: Map();
 			Mem:prune();
 			if { itemCode != 0 } then {
 				overallExit: 1;
@@ -1662,6 +1648,119 @@ Class is Driver{
 		}
 	}
 
+	local Function of Int is emitShardsAndPendingSlices(
+		LlvmEmitter is emitter,
+		BuildResult is br,
+		String is tmpTok,
+		Int is threadCount,
+		ThreadScope is scope,
+		CompilationReport is report,
+		Array of String is shardLlPaths
+	){
+		local Int is llLines: 0;
+		local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
+		if { br:pendingLibSlices:length() > 0 } then {
+			emitter:skipEmitFnNames: br:pendingLibFnNames;
+		}
+		local Boolean is allowSingle: br:cachedLibObjPaths:length() == 0 && br:pendingLibSlices:length() == 0;
+		local [String] is shardTexts: emitter:emitShardsScoped(mod: br:irMod, scope: scope, shards: nShards, allowSingleModule: allowSingle);
+		local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
+		range 0 shardTexts:length() { (Int is si)
+			local String is sText: shardTexts:get(index: si);
+			local Int is sLines: sText:countByte(byteVal: 10);
+			llLines: llLines + sLines;
+			local String is sPath: "{{shardPrefix}}{{si}}.ll";
+			fileWrite(path: sPath, content: sText);
+			shardLlPaths:add(item: sPath);
+			report:shard(phase: 'emit', index: si + 1, total: shardTexts:length(), path: sPath, status: 'done', irLines: sLines);
+		}
+		if { br:pendingLibSlices:length() == 0 } then { return llLines; }
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local [Map of Boolean] is sliceFnSets: [];
+		each br:pendingLibSlices { (LibCacheSlice is sl0)
+			sliceFnSets:push(item: sl0:fnNames);
+		}
+		local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
+			mod: br:irMod, sliceFnSets: sliceFnSets, scope: scope, ownedBySlices: br:pendingLibFnNames
+		);
+		range 0 br:pendingLibSlices:length() { (Int is sli)
+			local LibCacheSlice is sl: br:pendingLibSlices:get(index: sli);
+			local String is stText: sliceTexts:get(index: sli);
+			local Int is sCount: 0;
+			if { stText != '' } then {
+				sCount: 1;
+				llLines: llLines + stText:countByte(byteVal: 10);
+				local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
+				local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
+				fileWrite(path: sLlPath, content: stText);
+				shardLlPaths:add(item: sLlPath);
+				sl:saveLls:push(item: sLlPath);
+				sl:saveObjs:push(item: sObjPath);
+			}
+			sl:saveMetaPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}.meta";
+			sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
+				mod: br:irMod,
+				startString: sl:startStr,
+				endString: sl:endStr,
+				startGlobal: sl:startGlob,
+				endGlobal: sl:endGlob,
+				startVisit: sl:startVis,
+				endVisit: sl:endVis,
+				startStruct: sl:startSt,
+				endStruct: sl:endSt,
+				unitVariants: sl:unitVariants,
+				anonCounter: sl:savedAnon,
+				fns: sl:fnsList,
+				shardCount: sCount,
+				unwindCallees: sl:unwindCallees,
+				nonEscParams: sl:nonEscParams,
+				extraStructs: sl:extraStructs,
+				specDeps: sl:specDeps,
+				extCallees: sl:extCallees,
+				linkLibs: sl:linkLibs,
+				linkFrameworks: sl:linkFrameworks
+			);
+		}
+		return llLines;
+	}
+
+	local Function is emitOsShardFiles(
+		LlvmEmitter is emitter,
+		BuildResult is br,
+		String is emitOsShardsDir,
+		String is effOs,
+		Map of String is args,
+		Boolean is debugMode,
+		Boolean is nativeCpu,
+		Int is threadCount,
+		ThreadScope is scope,
+		CompilationReport is report
+	){
+		local [String] is shardOses: ['linux', 'macos', 'windows'];
+		each shardOses { (String is osNm)
+			local IrModule is osMod: br:osShardMods:get(key: osNm, default: IrModule());
+			if { osNm != effOs } then {
+				runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
+			}
+			local String is osLl: emitter:emitOsShard(mod: osMod);
+			fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
+		}
+	}
+
+	local Function of Array of String is buildLinkFlags(IrModule is irMod){
+		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
+		each irMod:linkLibs { (String is ll)
+			llOsFlags:add(item: "-l{{ll}}");
+		}
+		if { Process:osName() == 'macos' } then {
+			each irMod:linkFrameworks { (String is fw)
+				llOsFlags:add(item: '-framework');
+				llOsFlags:add(item: fw);
+			}
+		}
+		return llOsFlags;
+	}
+
 	local Function of Int is runPipeline(
 		Cli is cli,
 		Map of String is args,
@@ -1706,14 +1805,14 @@ Class is Driver{
 			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
 			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs
 		);
-		local IrModule is irMod: loadCheckAndBuildIr(
+		local BuildResult is br: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,
 			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir,
 			useSharedLoader: useSharedLoader, sharedLoader: sharedLoader,
 			sharedVerifiedLibPaths: sharedVerifiedLibPaths, sharedCompFp: sharedCompFp
 		);
-		if { builtFailed } then {
+		if { br:failed } then {
 			report:stopControlLoop();
 			Process:monitorStop();
 			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0, isCancelled: report:isCancelled());
@@ -1721,7 +1820,7 @@ Class is Driver{
 		}
 
 		# 4. IR optimization passes.
-		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: irMod, scope: scope, threadCount: threadCount, report: report);
+		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod, scope: scope, threadCount: threadCount, report: report);
 		if { report:isCancelled() } then {
 			report:stopControlLoop();
 			Process:monitorStop();
@@ -1734,9 +1833,8 @@ Class is Driver{
 		local Int is emitT0: Process:clockMs();
 		local LlvmEmitter is emitter: ();
 		emitter:debugMode: debugMode;
-		local Boolean is useShards: emitLlvmPath == '' && outputPath != ''
-			&& outputPath != '/dev/null' && outputPath != 'nul' && outputPath != 'NUL'
-			&& (irMod:functions:length() >= 32 || builtCachedLibObjPaths:length() > 0 || builtPendingLibSlices:length() > 0);
+		local Boolean is useShards: useShardsCfg
+			&& (br:irMod:functions:length() >= 32 || br:cachedLibObjPaths:length() > 0 || br:pendingLibSlices:length() > 0);
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
@@ -1746,88 +1844,24 @@ Class is Driver{
 		}
 		local String is tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
 		if { useShards } then {
-			local Int is nShards: if({ threadCount > 8 }, { 8 }, { threadCount });
-			if { builtPendingLibSlices:length() > 0 } then {
-				emitter:skipEmitFnNames: builtPendingLibFnNames;
-			}
-			local Boolean is allowSingle: builtCachedLibObjPaths:length() == 0 && builtPendingLibSlices:length() == 0;
-			local [String] is shardTexts: emitter:emitShardsScoped(mod: irMod, scope: scope, shards: nShards, allowSingleModule: allowSingle);
-			local String is shardPrefix: "{{Uri:systemTempDir()}}/_spec_shard_{{tmpTok}}_";
-			range 0 shardTexts:length() { (Int is si)
-				local String is sText: shardTexts:get(index: si);
-				local Int is sLines: sText:countByte(byteVal: 10);
-				llLines: llLines + sLines;
-				local String is sPath: "{{shardPrefix}}{{si}}.ll";
-				fileWrite(path: sPath, content: sText);
-				shardLlPaths:add(item: sPath);
-				report:shard(phase: 'emit', index: si + 1, total: shardTexts:length(), path: sPath, status: 'done', irLines: sLines);
-			}
-			if { builtPendingLibSlices:length() > 0 } then {
-				local String is irDir: PackageCacheKey:irCacheDir();
-				local [Map of Boolean] is sliceFnSets: [];
-				each builtPendingLibSlices { (LibCacheSlice is sl0)
-					sliceFnSets:push(item: sl0:fnNames);
-				}
-				local [String] is sliceTexts: emitter:emitSlicesBatchScoped(
-					mod: irMod, sliceFnSets: sliceFnSets, scope: scope, ownedBySlices: builtPendingLibFnNames
-				);
-				range 0 builtPendingLibSlices:length() { (Int is sli)
-					local LibCacheSlice is sl: builtPendingLibSlices:get(index: sli);
-					local String is stText: sliceTexts:get(index: sli);
-					local Int is sCount: 0;
-					if { stText != '' } then {
-						sCount: 1;
-						llLines: llLines + stText:countByte(byteVal: 10);
-						local String is sLlPath: "{{Uri:systemTempDir()}}/_spec_lib_{{sl:name}}_{{tmpTok}}_0.ll";
-						local String is sObjPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}_0.o";
-						fileWrite(path: sLlPath, content: stText);
-						shardLlPaths:add(item: sLlPath);
-						sl:saveLls:push(item: sLlPath);
-						sl:saveObjs:push(item: sObjPath);
-					}
-					sl:saveMetaPath: "{{irDir}}/{{sl:name}}_{{sl:cacheKey}}.meta";
-					sl:saveMetaData: IrBinaryCodec:encodeStdlibMeta(
-						mod: irMod,
-						startString: sl:startStr,
-						endString: sl:endStr,
-						startGlobal: sl:startGlob,
-						endGlobal: sl:endGlob,
-						startVisit: sl:startVis,
-						endVisit: sl:endVis,
-						startStruct: sl:startSt,
-						endStruct: sl:endSt,
-						unitVariants: sl:unitVariants,
-						anonCounter: sl:savedAnon,
-						fns: sl:fnsList,
-						shardCount: sCount,
-						unwindCallees: sl:unwindCallees,
-						nonEscParams: sl:nonEscParams,
-						extraStructs: sl:extraStructs,
-						specDeps: sl:specDeps,
-						extCallees: sl:extCallees,
-						linkLibs: sl:linkLibs,
-						linkFrameworks: sl:linkFrameworks
-					);
-				}
-			}
+			llLines: emitShardsAndPendingSlices(
+				emitter: emitter, br: br, tmpTok: tmpTok, threadCount: threadCount,
+				scope: scope, report: report, shardLlPaths: shardLlPaths
+			);
 		} else {
-			local String is llText: emitter:emitModuleScoped(mod: irMod, scope: scope, threads: threadCount);
+			local String is llText: emitter:emitModuleScoped(mod: br:irMod, scope: scope, threads: threadCount);
 			llLines: llText:countByte(byteVal: 10);
 			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
 		}
 		if { emitOsShardsDir != '' } then {
-			local [String] is shardOses: ['linux', 'macos', 'windows'];
-			each shardOses { (String is osNm)
-				local IrModule is osMod: builtOsShardMods:get(key: osNm, default: IrModule());
-				if { osNm != effOs } then {
-					runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
-				}
-				local String is osLl: emitter:emitOsShard(mod: osMod);
-				fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
-			}
+			emitOsShardFiles(
+				emitter: emitter, br: br, emitOsShardsDir: emitOsShardsDir, effOs: effOs,
+				args: args, debugMode: debugMode, nativeCpu: nativeCpu, threadCount: threadCount,
+				scope: scope, report: report
+			);
 		}
-		local Int is genMs: Process:clockMs() - builtIrGenT0;
+		local Int is genMs: Process:clockMs() - br:irGenT0;
 		local Int is emitMs: Process:clockMs() - emitT0;
 		local Int is emitPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 5, total: 6, label: "emitting LLVM IR · {{llLines}} lines · {{emitPeakMb}} MB");
@@ -1839,8 +1873,8 @@ Class is Driver{
 			report:stopControlLoop();
 			Process:monitorStop();
 			report:summary(
-				inputPath: inputPath, outputPath: emitLlvmPath, classCount: builtClassCount, methodCount: builtMethodCount,
-				specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: builtLoadMs, checkMs: builtCheckMs,
+				inputPath: inputPath, outputPath: emitLlvmPath, classCount: br:classCount, methodCount: br:methodCount,
+				specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: br:loadMs, checkMs: br:checkMs,
 				genMs: genMs, ccMs: -1, peakKb: Process:monitorPeakMemKb(), avgMemKb: Process:monitorAvgMemKb(),
 				avgCpuPct: Process:monitorAvgCpuPct(), peakCpuPct: Process:monitorPeakCpuPct(), binKb: -1
 			);
@@ -1858,41 +1892,31 @@ Class is Driver{
 			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0);
 			return 1;
 		}
-		if { Process:osName() == 'linux' && builtUsesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
+		if { Process:osName() == 'linux' && br:usesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
 		}
 		local String is extraLinkArg: args:getString(key: 'link-arg');
 		local String is linkObjRaw: args:getString(key: 'link-obj');
 		local Array of String is extraLinkObjs: if({ linkObjRaw != '' }, { linkObjRaw:split(delimiter: "\n") }, { Array() });
-		local Array of String is llOsFlags: OsLinkFlags(noPie: true):flags();
-		each irMod:linkLibs { (String is ll)
-			llOsFlags:add(item: "-l{{ll}}");
-		}
-		if { Process:osName() == 'macos' } then {
-			each irMod:linkFrameworks { (String is fw)
-				llOsFlags:add(item: '-framework');
-				llOsFlags:add(item: fw);
-			}
-		}
+		local Array of String is llOsFlags: buildLinkFlags(irMod: br:irMod);
 		local Int is llCcT0: Process:clockMs();
-		if { builtCachedLibObjPaths:length() > 0 } then {
-			each builtCachedLibObjPaths { (String is op)
+		if { br:cachedLibObjPaths:length() > 0 } then {
+			each br:cachedLibObjPaths { (String is op)
 				extraLinkObjs:add(item: op);
 			}
-			report:substep(label: "library cache hit ({{builtCachedLibObjPaths:length()}} shards)", detail: 'cached');
+			report:substep(label: "library cache hit ({{br:cachedLibObjPaths:length()}} shards)", detail: 'cached');
 		}
 		local Int is llStat: if({ useShards }, {
 			compileShardsWithClang(
 				shardLlPaths: shardLlPaths, runtimeO: runtimeO, outputPath: outputPath, optFlag: optFlag,
-				useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
+				useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: br:usesWindow,
 				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags,
-				scope: scope, report: report,
-				saveLibSlices: builtPendingLibSlices
+				scope: scope, report: report, br: br
 			)
 		}, {
 			compileSingleWithClang(
 				tempLlPath: tempLlPath, emitLlvmPath: emitLlvmPath, runtimeO: runtimeO, outputPath: outputPath,
-				optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: builtUsesWindow,
+				optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, usesWindow: br:usesWindow,
 				extraLinkArg: extraLinkArg, extraLinkObjs: extraLinkObjs, llOsFlags: llOsFlags
 			)
 		});
@@ -1909,8 +1933,8 @@ Class is Driver{
 		report:stopControlLoop();
 		Process:monitorStop();
 		report:summary(
-			inputPath: inputPath, outputPath: outputPath, classCount: builtClassCount, methodCount: builtMethodCount,
-			specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: builtLoadMs, checkMs: builtCheckMs,
+			inputPath: inputPath, outputPath: outputPath, classCount: br:classCount, methodCount: br:methodCount,
+			specLines: specLines, cLines: llLines, totalMs: Process:clockMs() - t0, loadMs: br:loadMs, checkMs: br:checkMs,
 			genMs: genMs, ccMs: ccMs, peakKb: Process:monitorPeakMemKb(), avgMemKb: Process:monitorAvgMemKb(),
 			avgCpuPct: Process:monitorAvgCpuPct(), peakCpuPct: Process:monitorPeakCpuPct(), binKb: binBytes
 		);
