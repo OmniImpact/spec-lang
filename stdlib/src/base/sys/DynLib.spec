@@ -89,6 +89,12 @@ Class is DynLib{
 	Function of RawPtr is callPtr(Int is fnPtr, Array of Any is *args){ return 0 as RawPtr; }
 	Function is callVoid(Int is fnPtr, Array of Any is *args){}
 
+	## Direct compile-time-typed variadic indirect C-ABI calls (safe on macOS ARM64
+	## where variadic tail arguments after [fixedCount] are passed on the stack).
+	Function of Int is callVarI32(Int is fnPtr, Int is fixedCount, Array of Any is *args){ return 0; }
+	Function of Int is callVarI64(Int is fnPtr, Int is fixedCount, Array of Any is *args){ return 0; }
+	Function is callVarVoid(Int is fnPtr, Int is fixedCount, Array of Any is *args){}
+
 	## Indirect C-ABI calls returning a 64-bit integer or pointer (arities 0..10).
 	Function of Int is callI64_0(Int is fnPtr){
 		return base:sysinternal:DynLib:callI64_0(fnPtr: fnPtr);

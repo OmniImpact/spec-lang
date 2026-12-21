@@ -88,6 +88,12 @@ Class of SpecOptimizer is InlineHintPass{
 					){
 						return false;
 					},
+					IrInst:IndirectCallVariadic: local Function of Boolean(
+						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+						[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+					){
+						return false;
+					},
 					IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 						return callee:startsWith(prefix: '__spec_') || callee:startsWith(prefix: 'spec_');
 					},
@@ -113,6 +119,12 @@ Class of SpecOptimizer is InlineHintPass{
 					},
 					IrInst:IndirectCall: local Function of Boolean(
 						String is _d, Boolean is _hd, IrType is _rt, String is _fp, [IrType] is _at, [String] is _a
+					){
+						return false;
+					},
+					IrInst:IndirectCallVariadic: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is _fp,
+						[IrType] is _ft, [IrType] is _at, [String] is _a
 					){
 						return false;
 					},

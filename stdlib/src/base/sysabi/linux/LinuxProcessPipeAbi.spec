@@ -16,9 +16,9 @@ Class of ProcessPipeAbi is LinuxProcessPipeAbi{
 
 	local Function is setNonBlock(LinuxLibcProcess is lc, Int is fd){
 		if { fd < 0 || lc:fnFcntl == 0 } then { return; }
-		local Int is fl: DynLib:callI32(lc:fnFcntl, fd, LinuxProcessLayout:F_GETFL, 0);
+		local Int is fl: DynLib:callVarI32(lc:fnFcntl, 2, fd, LinuxProcessLayout:F_GETFL, 0);
 		if { fl >= 0 } then {
-			DynLib:callI32(lc:fnFcntl, fd, LinuxProcessLayout:F_SETFL, fl | LinuxProcessLayout:O_NONBLOCK);
+			DynLib:callVarI32(lc:fnFcntl, 2, fd, LinuxProcessLayout:F_SETFL, fl | LinuxProcessLayout:O_NONBLOCK);
 		}
 	}
 

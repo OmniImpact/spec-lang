@@ -476,6 +476,15 @@ Class of SpecOptimizer is ArcBorrowPass{
 							markEscapedSlot(reg: args:get(index: ai), localAllocas: localAllocas, escapedAllocas: escapedAllocas);
 						}
 					},
+					IrInst:IndirectCallVariadic: local Function(
+						String is _dst, Boolean is _hd, IrType is _rt, String is fnPtr,
+						[IrType] is _ft, [IrType] is _at, [String] is args
+					){
+						markEscapedSlot(reg: fnPtr, localAllocas: localAllocas, escapedAllocas: escapedAllocas);
+						times args:length() { (Int is ai)
+							markEscapedSlot(reg: args:get(index: ai), localAllocas: localAllocas, escapedAllocas: escapedAllocas);
+						}
+					},
 					IrInst:FieldPtr: local Function(String is _dst, String is objPtr, String is _sn, Int is _fi){
 						markEscapedSlot(reg: objPtr, localAllocas: localAllocas, escapedAllocas: escapedAllocas);
 					},
@@ -626,6 +635,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 						if { !vtableCalls:has(key: fnPtr) } then { return true; }
 						return vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: '')):length() == 0;
 					},
+					IrInst:IndirectCallVariadic: local Function of Boolean(
+						String is _d, Boolean is _hd, IrType is _rt, String is _fnPtr,
+						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
+						return true;
+					},
 					else: { return false; }
 				]);
 				if { bad } then { return false; }
@@ -668,6 +683,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 							fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam,
 							definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
 						);
+					},
+					IrInst:IndirectCallVariadic: local Function of Boolean(
+						String is _dst, Boolean is _hd, IrType is _rt, String is _fnPtr,
+						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
+						return false;
 					},
 					else: { return true; }
 				]);
@@ -864,6 +885,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 								definedFns: definedFns, readOnly: readOnly, alwaysPanic: alwaysPanic
 							)
 						} then { return 0; }
+						return 3;
+					},
+					IrInst:IndirectCallVariadic: local Function of Int(
+						String is _d, Boolean is _hd, IrType is _rt, String is _fnPtr,
+						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
 						return 3;
 					},
 					else: { return 0; }

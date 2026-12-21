@@ -167,6 +167,18 @@ Class of SpecOptimizer is DevirtPass{
 						}
 						return false;
 					},
+					IrInst:IndirectCallVariadic: local Function of Boolean(
+						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+						[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+					){
+						if { fnPtr == selfName } then { return true; }
+						local Int is ai: 0;
+						while { ai < args:length() } {
+							if { args:get(index: ai, default: '') == selfName } then { return true; }
+							ai++;
+						}
+						return false;
+					},
 					IrInst:Retain: local Function of Boolean(String is val){ return val == selfName; },
 					IrInst:Release: local Function of Boolean(String is val){ return val == selfName; },
 					IrInst:Ret: local Function of Boolean(Boolean is hasVal, String is val, IrType is ty){ return hasVal && val == selfName; },
@@ -481,6 +493,14 @@ Class of SpecOptimizer is DevirtPass{
 				local Int is i: 0;
 				while { i < args:length() } { usedRegs:set(key: args:get(index: i, default: ''), value: true); i++; }
 			},
+			IrInst:IndirectCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				usedRegs:set(key: fnPtr, value: true);
+				local Int is i: 0;
+				while { i < args:length() } { usedRegs:set(key: args:get(index: i, default: ''), value: true); i++; }
+			},
 			IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){ usedRegs:set(key: objPtr, value: true); },
 			IrInst:PtrElem: local Function(String is dst, String is basePtr, Int is index){ usedRegs:set(key: basePtr, value: true); },
 			IrInst:IrCast: local Function(String is dst, String is val, IrType is fromType, IrType is toType){ usedRegs:set(key: val, value: true); },
@@ -521,6 +541,16 @@ Class of SpecOptimizer is DevirtPass{
 				}
 			},
 			IrInst:IndirectCall: local Function(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
+				if { knownType:has(key: fnPtr) } then { badAllocs:set(key: fnPtr, value: true); }
+				times args:length() { (Int is i)
+					local String is a: args:get(index: i, default: '');
+					if { knownType:has(key: a) } then { badAllocs:set(key: a, value: true); }
+				}
+			},
+			IrInst:IndirectCallVariadic: local Function(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
 				if { knownType:has(key: fnPtr) } then { badAllocs:set(key: fnPtr, value: true); }
 				times args:length() { (Int is i)
 					local String is a: args:get(index: i, default: '');

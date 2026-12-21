@@ -254,6 +254,12 @@ Class of SpecOptimizer is PoolElisionPass{
 			){
 				return vtableCallMayClaim(fnPtr: fnPtr, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
 			},
+			IrInst:IndirectCallVariadic: local Function of Boolean(
+				String is _dst, Boolean is _hd, IrType is _rt, String is _fnPtr,
+				[IrType] is _ft, [IrType] is _at, [String] is _args
+			){
+				return true;
+			},
 			IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 				if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
 				if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return false; }
@@ -282,6 +288,18 @@ Class of SpecOptimizer is PoolElisionPass{
 				return false;
 			},
 			IrInst:IndirectCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args){
+				if { fnPtr == reg } then { return true; }
+				local Int is i: 0;
+				while { i < args:length() } {
+					if { args:get(index: i, default: '') == reg } then { return true; }
+					i++;
+				}
+				return false;
+			},
+			IrInst:IndirectCallVariadic: local Function of Boolean(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
 				if { fnPtr == reg } then { return true; }
 				local Int is i: 0;
 				while { i < args:length() } {

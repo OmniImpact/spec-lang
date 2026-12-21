@@ -47,7 +47,7 @@ Class of PtyAbi is LinuxPtyAbi{
 		local CStructBuf is ws: (bytes: LinuxProcessLayout:SIZE_WINSIZE);
 		if { ws:addr() != 0 } then {
 			lc:storeWinsize(bufAddr: ws:addr(), rows: safeRows, cols: safeCols);
-			DynLib:callI32(lc:fnIoctl, masterFd, LinuxProcessLayout:TIOCSWINSZ, ws:addr() as RawPtr);
+			DynLib:callVarI32(lc:fnIoctl, 2, masterFd, LinuxProcessLayout:TIOCSWINSZ, ws:addr() as RawPtr);
 		}
 
 		local Int is argvExec: lc:buildExecArgv(cmdCstr: cmdCstr, argvAddr: argvAddr, nargs: nargs);
@@ -75,9 +75,9 @@ Class of PtyAbi is LinuxPtyAbi{
 			DynLib:callI32(lc:fnSetsid);
 			local Int is slaveFd: DynLib:callI32(lc:fnOpen, slaveCopy as RawPtr, LinuxProcessLayout:O_RDWR);
 			if { slaveFd < 0 } then { DynLib:callVoid(lc:fnExit, 126); }
-			DynLib:callI32(lc:fnIoctl, slaveFd, LinuxProcessLayout:TIOCSCTTY, 0);
+			DynLib:callVarI32(lc:fnIoctl, 2, slaveFd, LinuxProcessLayout:TIOCSCTTY, 0);
 			if { wsAddr != 0 } then {
-				DynLib:callI32(lc:fnIoctl, slaveFd, LinuxProcessLayout:TIOCSWINSZ, wsAddr as RawPtr);
+				DynLib:callVarI32(lc:fnIoctl, 2, slaveFd, LinuxProcessLayout:TIOCSWINSZ, wsAddr as RawPtr);
 			}
 			DynLib:callI32(lc:fnDup2, slaveFd, 0);
 			DynLib:callI32(lc:fnDup2, slaveFd, 1);
@@ -104,9 +104,9 @@ Class of PtyAbi is LinuxPtyAbi{
 			DynLib:callI32(lc:fnClose, masterFd);
 			return 0;
 		}
-		local Int is fl: DynLib:callI32(lc:fnFcntl, masterFd, LinuxProcessLayout:F_GETFL, 0);
+		local Int is fl: DynLib:callVarI32(lc:fnFcntl, 2, masterFd, LinuxProcessLayout:F_GETFL, 0);
 		if { fl >= 0 } then {
-			DynLib:callI32(lc:fnFcntl, masterFd, LinuxProcessLayout:F_SETFL, fl | LinuxProcessLayout:O_NONBLOCK);
+			DynLib:callVarI32(lc:fnFcntl, 2, masterFd, LinuxProcessLayout:F_SETFL, fl | LinuxProcessLayout:O_NONBLOCK);
 		}
 
 		local Int is h: Mem:alloc(bytes: 16);
@@ -166,7 +166,7 @@ Class of PtyAbi is LinuxPtyAbi{
 		local CStructBuf is ws: (bytes: LinuxProcessLayout:SIZE_WINSIZE);
 		if { ws:addr() == 0 } then { return -1; }
 		lc:storeWinsize(bufAddr: ws:addr(), rows: rows, cols: cols);
-		local Int is rc: DynLib:callI32(lc:fnIoctl, fd, LinuxProcessLayout:TIOCSWINSZ, ws:addr() as RawPtr);
+		local Int is rc: DynLib:callVarI32(lc:fnIoctl, 2, fd, LinuxProcessLayout:TIOCSWINSZ, ws:addr() as RawPtr);
 		ws:free();
 		if { rc != 0 } then { return -1; }
 		local Int is childPid: Mem:loadS32(ptr: handle, byteOffset: 4);

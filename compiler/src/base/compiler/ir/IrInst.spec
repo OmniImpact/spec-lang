@@ -23,6 +23,7 @@ Enum is IrInst {
 	IrCall(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args),
 	IrCallVariadic(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is fixedTypes, [IrType] is argTypes, [String] is args),
 	IndirectCall(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args),
+	IndirectCallVariadic(String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is fixedTypes, [IrType] is argTypes, [String] is args),
 	GlobalAddr(String is dst, String is globalName),
 	AllocObj(String is dst, String is structName, String is destroyFn),
 	FieldPtr(String is dst, String is objPtr, String is structName, Int is fieldIndex),

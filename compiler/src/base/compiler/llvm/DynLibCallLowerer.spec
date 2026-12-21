@@ -50,6 +50,10 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 			|| nm == 'callPtr' || nm == 'callVoid';
 	}
 
+	local Function of Boolean is isVarCallName(Str is nm){
+		return nm == 'callVarI32' || nm == 'callVarI64' || nm == 'callVarVoid';
+	}
+
 	local Function of Boolean is isPublicDynLibTarget(CallData is call){
 		if { call:bareProvider == 'DynLib' || call:bareProvider == 'base:sys:DynLib' } then { return true; }
 		local SemType is tSem: call:target:getSemType();
@@ -73,6 +77,9 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 	replace Function of Boolean is matches(IrBuilder is b, Expression is expr, CallData is call){
 		if { isTypedCallName(nm: call:name) && (isPublicDynLibTarget(call: call) || isFloorTarget(call: call, domain: 'DynLib')) } then {
 			return call:args:length() >= 1;
+		}
+		if { isVarCallName(nm: call:name) && (isPublicDynLibTarget(call: call) || isFloorTarget(call: call, domain: 'DynLib')) } then {
+			return call:args:length() >= 2;
 		}
 		if { !isFloorTarget(call: call, domain: 'DynLib') } then { return false; }
 		if { call:name == 'init' || call:name == 'osLastErrno' || call:name == 'osLastErrorCstr' } then { return true; }
@@ -176,9 +183,115 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 		return rawDst;
 	}
 
+	local Function of String is lowerVarTypedCall(IrBuilder is b, CallData is call){
+		local Int is fnIdx: -1;
+		local Int is fcIdx: -1;
+		times call:args:length() { (Int is ai)
+			local String is an: call:args:get(index: ai):name;
+			if { an == 'fnPtr' && fnIdx < 0 } then { fnIdx: ai; }
+			if { an == 'fixedCount' && fcIdx < 0 } then { fcIdx: ai; }
+		}
+		if { fnIdx < 0 } then { fnIdx: 0; }
+		if { fcIdx < 0 } then { fcIdx: if({ fnIdx == 0 }, { 1 }, { 0 }); }
+
+		local Expression is fnExpr: call:args:get(index: fnIdx):value;
+		local String is fnAddrVal: b:lowerExpr(expr: fnExpr);
+		local IrType is fnAddrTy: b:irTypeForSem(st: fnExpr:getSemType());
+		local String is fnPtrVal: fnAddrVal;
+		if { fnAddrTy != IrType:Ptr } then {
+			fnPtrVal: b:nextTmp();
+			b:emit(inst: IrInst:IrCast(dst: fnPtrVal, val: fnAddrVal, fromType: fnAddrTy, toType: IrType:Ptr));
+		}
+		if { b:debugMode } then {
+			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: '__spec_dynlib_check_fn', argTypes: [IrType:Ptr], args: [fnPtrVal]));
+		}
+
+		local Int is fixedCount: 0;
+		local Expression is fcExpr: call:args:get(index: fcIdx):value;
+		match fcExpr when [
+			Expression:NumberLit: local Function(Int is v, String is t){
+				fixedCount: if({ t != '' }, { t as Int }, { v });
+			}
+		] default {}
+
+		local [IrType] is fixedTypes: [];
+		local [IrType] is argTypes: [];
+		local [String] is argVals: [];
+		local Int is cArgPos: 0;
+		times call:args:length() { (Int is ai)
+			if { ai != fnIdx && ai != fcIdx } then {
+				local NamedArg is na: call:args:get(index: ai);
+				local String is av: b:lowerExpr(expr: na:value);
+				local IrType is aty: b:irTypeForSem(st: na:value:getSemType());
+				local Boolean is isVarTail: cArgPos >= fixedCount;
+				if { isVarTail } then {
+					if { aty == IrType:F32 } then {
+						local String is dVal: b:nextTmp();
+						b:emit(inst: IrInst:IrCast(dst: dVal, val: av, fromType: IrType:F32, toType: IrType:F64));
+						argTypes:push(item: IrType:F64);
+						argVals:push(item: dVal);
+					} else if { aty == IrType:I1 || aty == IrType:I8 || aty == IrType:I16 } then {
+						local String is iVal: b:nextTmp();
+						if { aty == IrType:I1 } then {
+							b:emit(inst: IrInst:IrCastU(dst: iVal, val: av, fromType: IrType:I1, toType: IrType:I32));
+						} else {
+							b:emit(inst: IrInst:IrCast(dst: iVal, val: av, fromType: aty, toType: IrType:I32));
+						}
+						argTypes:push(item: IrType:I32);
+						argVals:push(item: iVal);
+					} else {
+						argTypes:push(item: aty);
+						argVals:push(item: av);
+					}
+				} else {
+					if { aty == IrType:I1 } then {
+						local String is bVal: b:nextTmp();
+						b:emit(inst: IrInst:IrCastU(dst: bVal, val: av, fromType: IrType:I1, toType: IrType:I8));
+						fixedTypes:push(item: IrType:I8);
+						argTypes:push(item: IrType:I8);
+						argVals:push(item: bVal);
+					} else {
+						fixedTypes:push(item: aty);
+						argTypes:push(item: aty);
+						argVals:push(item: av);
+					}
+				}
+				cArgPos++;
+			}
+		}
+
+		local Str is nm: call:name;
+		if { nm == 'callVarVoid' } then {
+			b:emit(inst: IrInst:IndirectCallVariadic(
+				dst: '', hasDst: false, retType: IrType:Void, fnPtr: fnPtrVal,
+				fixedTypes: fixedTypes, argTypes: argTypes, args: argVals
+			));
+			return '0';
+		}
+		if { nm == 'callVarI32' } then {
+			local String is rawDst: b:nextTmp();
+			b:emit(inst: IrInst:IndirectCallVariadic(
+				dst: rawDst, hasDst: true, retType: IrType:I32, fnPtr: fnPtrVal,
+				fixedTypes: fixedTypes, argTypes: argTypes, args: argVals
+			));
+			local String is extS: b:nextTmp();
+			b:emit(inst: IrInst:IrCast(dst: extS, val: rawDst, fromType: IrType:I32, toType: IrType:I64));
+			return extS;
+		}
+		local String is dst64: b:nextTmp();
+		b:emit(inst: IrInst:IndirectCallVariadic(
+			dst: dst64, hasDst: true, retType: IrType:I64, fnPtr: fnPtrVal,
+			fixedTypes: fixedTypes, argTypes: argTypes, args: argVals
+		));
+		return dst64;
+	}
+
 	replace Function of String is lower(IrBuilder is b, Expression is expr, CallData is call){
 		if { isTypedCallName(nm: call:name) && (isPublicDynLibTarget(call: call) || isFloorTarget(call: call, domain: 'DynLib')) } then {
 			return lowerTypedCall(b: b, call: call);
+		}
+		if { isVarCallName(nm: call:name) && (isPublicDynLibTarget(call: call) || isFloorTarget(call: call, domain: 'DynLib')) } then {
+			return lowerVarTypedCall(b: b, call: call);
 		}
 		if { call:name == 'init' } then { return 'null'; }
 		if { call:name == 'open' } then {

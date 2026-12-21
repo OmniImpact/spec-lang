@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestDynLibTypes{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
 		['base', 'struct', Array],
-		['base', 'sys', [as DynLib(), as File(), as Mem(), as Process(), as Uri()]]
+		['base', 'sys', [CStructBuf, as DynLib(), as File(), as Mem(), as Process(), as Uri()]]
 	];
 
 	replace [Str] is testGroup: ['compiler', 'codegen', 'dynlib'];
@@ -84,6 +84,45 @@ Class is NullDynLibDbg{
 		Assert:isTrue(irText:contains(needle: '@__spec_dynlib_check_fn'));
 		File:fileRemove(path: srcPath);
 		File:fileRemove(path: llPath);
+	}
+
+	Function is testVariadicCallIrAndRuntime(){
+		if { Process:osName() != 'linux' } then { return; }
+		local String is tmp: Uri:systemTempDir();
+		local String is srcPath: "{{tmp}}/spec_dynlib_var_test.spec";
+		local String is llPath: "{{tmp}}/spec_dynlib_var_test.ll";
+		File:fileWrite(path: srcPath, content: '''
+Class is VarDynLibTest{
+	merge [[String]] is using: [
+		['base', 'sys', as DynLib()]
+	];
+	replace Function is init(){
+		DynLib:callVarI32(0, 2, 1 as Int32, 2, 3 as Int32);
+	}
+}
+''');
+		local Int is rc: Process:execute(command: 'bin/spec', args: Array(['--quiet', '--emit-llvm', llPath, '-i', srcPath, '-s', 'stdlib/src']));
+		Assert:areEqualInt(0, rc);
+		local String is irText: File:fileRead(path: llPath, default: '');
+		Assert:isTrue(irText:contains(needle: 'call i32 (i32, i64, ...)'));
+		File:fileRemove(path: srcPath);
+		File:fileRemove(path: llPath);
+
+		local Int is lib: DynLib:open(path: 'libc.so.6');
+		Assert:isTrue(lib != 0);
+		local Int is fnSnprintf: DynLib:requireSym(handle: lib, name: 'snprintf');
+		local CStructBuf is out: (bytes: 64);
+		local CStructBuf is fmt: CStructBuf:fromCStr(s: 'n=%d f=%.1f s=%s');
+		local CStructBuf is word: CStructBuf:fromCStr(s: 'ok');
+		local Int is n: DynLib:callVarI32(
+			fnSnprintf, 3,
+			out:addr() as RawPtr, 64, fmt:addr() as RawPtr,
+			42 as Int32, 3.5 as Float32, word:addr() as RawPtr
+		);
+		DynLib:close(handle: lib);
+		Assert:areEqualInt(15, n);
+		local String is formatted: Mem:strFromBytes(srcAddr: out:addr(), len: n);
+		Assert:areEqualString('n=42 f=3.5 s=ok', formatted);
 	}
 }
 

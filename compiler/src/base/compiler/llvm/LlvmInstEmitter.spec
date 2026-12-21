@@ -816,6 +816,19 @@ Class is LlvmInstEmitter{
 				local String is rt: llvmType(ty: retType);
 				return if({ hasDst }, { "{{dst}} = call {{rt}} {{fnPtr}}({{argsStr}})" }, { "call {{rt}} {{fnPtr}}({{argsStr}})" });
 			},
+			IrInst:IndirectCallVariadic: local Function of String(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				local Array of String is fParts: Array();
+				times fixedTypes:length() { (Int is fi)
+					fParts:add(item: llvmType(ty: fixedTypes:get(index: fi)));
+				}
+				local String is fSig: if({ fParts:length() == 0 }, { '...' }, { "{{fParts:join(separator: ', ')}}, ..." });
+				local String is argsStr: formatCallArgs(argTypes: argTypes, args: args);
+				local String is rt: llvmType(ty: retType);
+				return if({ hasDst }, { "{{dst}} = call {{rt}} ({{fSig}}) {{fnPtr}}({{argsStr}})" }, { "call {{rt}} ({{fSig}}) {{fnPtr}}({{argsStr}})" });
+			},
 			IrInst:GlobalAddr: local Function of String(String is dst, String is globalName){
 				return "{{dst}} = getelementptr i8, ptr @{{globalName}}, i64 0";
 			},
