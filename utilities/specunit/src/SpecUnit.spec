@@ -82,6 +82,8 @@ Class is SpecUnit{
 			return availKb / 1024;
 		}
 		if { os == 'macos' } then {
+			local Int is vmMb: :detectMacOsAvailableMemoryMb();
+			if { vmMb > 0 } then { return vmMb; }
 			local String is out: :captureCmd(command: 'sysctl', args: Array(['-n', 'hw.memsize'])):trim();
 			local Int is bytes: out:parseInt(default: 0);
 			if { bytes > 0 } then { return bytes / 1048576; }
@@ -93,6 +95,33 @@ Class is SpecUnit{
 			if { availKb > 0 } then { return availKb / 1024; }
 		}
 		return 0;
+	}
+
+	local Function of Int is detectMacOsAvailableMemoryMb(){
+		local String is vmOut: :captureCmd(command: 'vm_stat', args: Array());
+		if { vmOut == '' } then { return 0; }
+		local Int is pageSize: 4096;
+		local Int is freePages: 0;
+		each vmOut:lines() { (String is rawLn)
+			local String is ln: rawLn:trim();
+			if { ln:contains(needle: 'page size of ') } then {
+				local Int is psIdx: ln:indexOf(search: 'page size of ', default: -1);
+				if { psIdx >= 0 } then {
+					local String is rest: ln:substring(start: psIdx + 13, end: ln:length());
+					local Int is sp: rest:indexOf(search: ' ', default: rest:length());
+					local Int is parsedPs: rest:substring(start: 0, end: sp):trim():parseInt(default: 0);
+					if { parsedPs > 0 } then { pageSize: parsedPs; }
+				}
+			} else if { ln:startsWith(prefix: 'Pages free:') || ln:startsWith(prefix: 'Pages inactive:') || ln:startsWith(prefix: 'Pages speculative:') } then {
+				local Int is colonIdx: ln:indexOf(search: ':', default: -1);
+				if { colonIdx >= 0 } then {
+					local String is numStr: ln:substring(start: colonIdx + 1, end: ln:length()):trim():sReplaceAll(search: '.', replacement: '');
+					freePages: freePages + numStr:parseInt(default: 0);
+				}
+			}
+		}
+		if { freePages <= 0 } then { return 0; }
+		return (freePages * pageSize) / 1048576;
 	}
 
 	local Function of String is captureCmd(String is command, Array of String is args){
@@ -229,6 +258,7 @@ Class is SpecUnit{
 							srcDirsJoined: srcDirsJoined,
 							useLlvm: useLlvm,
 							timeoutSec: timeoutSec,
+							compileTimeoutSec: compileTimeoutSec,
 							compilerThreads: compilerThreads
 						);
 					}
@@ -356,6 +386,7 @@ Class is SpecUnit{
 		String is srcDirsJoined,
 		Boolean is useLlvm,
 		Int is timeoutSec,
+		Int is compileTimeoutSec: 300,
 		Int is compilerThreads: 1
 	){
 		local Array of Int is bucket: Array();
@@ -379,10 +410,32 @@ Class is SpecUnit{
 			:runCompileBatchChunk(
 				threadIndex: threadIndex, chunkId: chunkId, sched: sched, scope: scope,
 				bucket: chunk, specBin: specBin, root: root, srcDirsJoined: srcDirsJoined,
-				useLlvm: useLlvm, timeoutSec: timeoutSec, compilerThreads: compilerThreads
+				useLlvm: useLlvm, timeoutSec: timeoutSec, compileTimeoutSec: compileTimeoutSec, compilerThreads: compilerThreads
 			);
 			offset: endIdx;
 			chunkId: chunkId + 1;
+		}
+	}
+
+	local Function is failRemainingBatchItems(
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		Array of Int is bucket,
+		String is root,
+		Map of String is binBySrc,
+		Map of Boolean is seenDone,
+		String is failDiag
+	){
+		range 0 bucket:length() { (Int is bi)
+			local Int is idx: bucket:get(index: bi);
+			local WorkItem is item: sched:compileQueue:get(index: idx);
+			local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
+			if { !seenDone:has(key: src) } then {
+				:finishBatchItem(
+					sched: sched, scope: scope, item: item, idx: idx,
+					binPath: binBySrc:get(key: src, default: ''), exitCode: 1, diag: failDiag
+				);
+			}
 		}
 	}
 
@@ -397,6 +450,7 @@ Class is SpecUnit{
 		String is srcDirsJoined,
 		Boolean is useLlvm,
 		Int is timeoutSec,
+		Int is compileTimeoutSec: 300,
 		Int is compilerThreads: 1
 	){
 		local Array of String is srcDirsList: if({ srcDirsJoined != '' }, { srcDirsJoined:split(delimiter: "\n") }, { Array() });
@@ -435,10 +489,18 @@ Class is SpecUnit{
 		local ProcessPipe is pipe: ();
 		if { !pipe:spawn(command: specBin, args: args, cwd: root) } then {
 			:safeRemove(path: batchFile);
+			:failRemainingBatchItems(
+				sched: sched, scope: scope, bucket: bucket, root: root,
+				binBySrc: binBySrc, seenDone: seenDone, failDiag: "failed to spawn batch compiler: {{specBin}}"
+			);
+			sched:markWorkerIdle(threadIndex: threadIndex);
 			return;
 		}
 		local String is outBuf: '';
 		local Array of String is diagHolder: Array(['']);
+		local Int is itemTimeoutMs: compileTimeoutSec * 1000;
+		local Int is lastProgressMs: Process:clockMs();
+		local Boolean is timedOut: false;
 		local Boolean is alive: true;
 		while { alive } {
 			local String is outChunk: pipe:readChunk(maxBytes: 4096);
@@ -451,21 +513,29 @@ Class is SpecUnit{
 				while { nl >= 0 } {
 					local String is ln: outBuf:substring(start: 0, end: nl):trim();
 					outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
-					:handleBatchLine(
+					if { :handleBatchLine(
 						ln: ln, threadIndex: threadIndex, sched: sched, scope: scope,
 						idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone, diagHolder: diagHolder
-					);
+					) } then {
+						lastProgressMs: Process:clockMs();
+					}
 					nl: outBuf:indexOf(search: "\n");
 				}
 			}
-			local ReadyRunItem is rItem: sched:nextReadyRun();
-			if { rItem:idx >= 0 } then {
-				didWork: true;
-				sched:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
-				:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
-				sched:markWorkerIdle(threadIndex: threadIndex);
+			if { !didWork } then {
+				local ReadyRunItem is rItem: sched:nextReadyRun();
+				if { rItem:idx >= 0 } then {
+					didWork: true;
+					sched:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
+					:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
+					sched:markWorkerIdle(threadIndex: threadIndex);
+					lastProgressMs: Process:clockMs();
+				}
 			}
 			if { !didWork && !pipe:isAlive() } then {
+				alive: false;
+			} else if { Process:clockMs() - lastProgressMs > itemTimeoutMs } then {
+				timedOut: true;
 				alive: false;
 			} else if { !didWork } then {
 				Process:sleep(milliseconds: 5);
@@ -473,17 +543,15 @@ Class is SpecUnit{
 		}
 		pipe:close();
 		:safeRemove(path: batchFile);
-		range 0 bucket:length() { (Int is bi)
-			local Int is idx: bucket:get(index: bi);
-			local WorkItem is item: sched:compileQueue:get(index: idx);
-			local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
-			if { !seenDone:has(key: src) } then {
-				:finishBatchItem(
-					sched: sched, scope: scope, item: item, idx: idx,
-					binPath: binBySrc:get(key: src, default: ''), exitCode: 1, diag: diagHolder:get(index: 0)
-				);
-			}
-		}
+		local String is failDiag: if(
+			{ timedOut },
+			{ "batch compilation timed out after {{compileTimeoutSec}}s (killed)\n{{diagHolder:get(index: 0)}}" },
+			{ diagHolder:get(index: 0) }
+		);
+		:failRemainingBatchItems(
+			sched: sched, scope: scope, bucket: bucket, root: root,
+			binBySrc: binBySrc, seenDone: seenDone, failDiag: failDiag
+		);
 		sched:markWorkerIdle(threadIndex: threadIndex);
 	}
 
@@ -597,6 +665,36 @@ Class is SpecUnit{
 		return "{{timeoutTool}} --kill-after=5 {{timeoutSec}}s {{cmd}}";
 	}
 
+	## Runs [shellCmd] via `sh -c`, using `Process:measure` when external `timeout`/`gtimeout`
+	## is available, or a Spec-native `ProcessPipe` wall-clock deadline fallback on macOS/Windows
+	## so no subprocess can hang indefinitely.
+	local Function of Map of String is runShellWithTimeout(String is shellCmd, Int is timeoutSec){
+		if { timeoutTool != '' || timeoutSec <= 0 } then {
+			return Process:measure(command: 'sh', args: Array(['-c', shellCmd]));
+		}
+		local Map of String is res: Map();
+		local ProcessPipe is pipe: ();
+		if { !pipe:spawn(command: 'sh', args: Array(['-c', shellCmd]), cwd: '.') } then {
+			res:set(key: 'exit', value: '-1');
+			return res;
+		}
+		local Int is deadlineMs: Process:clockMs() + (timeoutSec * 1000);
+		while { pipe:isAlive() } {
+			pipe:readChunk(maxBytes: 4096);
+			pipe:readErrChunk(maxBytes: 4096);
+			if { Process:clockMs() > deadlineMs } then {
+				pipe:close();
+				res:set(key: 'exit', value: '124');
+				return res;
+			}
+			Process:sleep(milliseconds: 25);
+		}
+		local Int is rc: pipe:exitCode();
+		pipe:close();
+		res:set(key: 'exit', value: "{{rc}}");
+		return res;
+	}
+
 	## Counts the `[PASS]`/`[FAIL]` rows of a suite binary's report table in [out],
 	## bare or inside the Cleo box border (`│ [PASS] ...`). Returns `[passed, failed]`.
 	Function of [Int] is countReportTests(String is out){
@@ -638,8 +736,8 @@ Class is SpecUnit{
 			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"{{bin}}\"",
 			timeoutSec: timeoutSec
 		);
-		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
-		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
+		local String is cShellCmd: 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1';
+		local Map of String is cRes: :runShellWithTimeout(shellCmd: cShellCmd, timeoutSec: timeoutSec);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		local Int is cCpu: cRes:getInt(key: 'cpu_us', default: 0);
 		local Int is cRss: cRes:getInt(key: 'rss_kb', default: 0);
@@ -688,8 +786,8 @@ Class is SpecUnit{
 		if { groupFilter != '' } then {
 			envPrefix: "{{envPrefix}} && export SPECUNIT_GROUP=\"{{groupFilter}}\"";
 		}
-		local Array of String is rArgs: Array(['-c', "cd \"{{root}}\" && {{envPrefix}} && {{runCmd}} < /dev/null > \"{{runOut}}\" 2>&1"]);
-		local Map of String is rRes: Process:measure(command: 'sh', args: rArgs);
+		local String is rShellCmd: "cd \"{{root}}\" && {{envPrefix}} && {{runCmd}} < /dev/null > \"{{runOut}}\" 2>&1";
+		local Map of String is rRes: :runShellWithTimeout(shellCmd: rShellCmd, timeoutSec: timeoutSec);
 		local Int is rStatus: rRes:getInt(key: 'exit', default: -1);
 		local Int is totalCpu: rItem:compileCpuUs + rRes:getInt(key: 'cpu_us', default: 0);
 		local Int is rRss: rRes:getInt(key: 'rss_kb', default: 0);
@@ -784,8 +882,8 @@ Class is SpecUnit{
 			cmd: "\"{{specBin}}\" --quiet --threads {{compilerThreads}}{{srcDirFlags}} -i \"{{src}}\" -o \"/dev/null\"",
 			timeoutSec: timeoutSec
 		);
-		local Array of String is cArgs: Array(['-c', 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1']);
-		local Map of String is cRes: Process:measure(command: 'sh', args: cArgs);
+		local String is cShellCmd: 'cd "' . root . '" && ' . compileCmd . ' > "' . compileOut . '" 2>&1';
+		local Map of String is cRes: :runShellWithTimeout(shellCmd: cShellCmd, timeoutSec: timeoutSec);
 		local Int is cStatus: cRes:getInt(key: 'exit', default: -1);
 		sched:recordMetrics(scopeLevel: item:scopeLevel, cpuUs: cRes:getInt(key: 'cpu_us', default: 0), rssKb: cRes:getInt(key: 'rss_kb', default: 0));
 		local String is cText: fileRead(path: compileOut, default: '');
