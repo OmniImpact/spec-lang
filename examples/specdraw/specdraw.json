@@ -8,7 +8,9 @@
   "sourceDirs": [
     "src",
     "../../stdlib/src",
-    "../../compiler/src"
+    "../../compiler/src",
+    "../../pluginlib/stb_image/src",
+    "../../pluginlib/ffmpeg/src"
   ],
   "output": "../../bin/specdraw",
   "libs": [

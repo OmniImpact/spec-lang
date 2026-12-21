@@ -1,4 +1,6 @@
-/* Opt-in C media bridge registration floor (dispatch lives in pure Spec `base:sys:MediaPal`). */
+/* Opt-in C media bridge registration floor (non-Linux legacy path;
+ * Linux uses pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
+#if !defined(__linux__)
 typedef struct {
     const char* name;
     void* codecs_fn;
@@ -67,3 +69,17 @@ long long spec_pal_media_backends_ptr(void) {
 long long spec_pal_media_backend_count(void) {
     return (long long)_spec_media_backend_count;
 }
+#else
+long long spec_pal_media_set_libs_dir(long long dir_ptr) {
+    (void)dir_ptr;
+    return 0;
+}
+
+long long spec_pal_media_backends_ptr(void) {
+    return 0;
+}
+
+long long spec_pal_media_backend_count(void) {
+    return 0;
+}
+#endif

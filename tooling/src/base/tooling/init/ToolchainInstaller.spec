@@ -141,6 +141,10 @@ Class is ToolchainInstaller{
 			res:errorMessage: 'Failed to build spechook.';
 			return res;
 		}
+		if { !ensureUtilityBuilt(repoRoot: repoRoot, specbuildBin: specbuildBin, manifestRel: 'utilities/specbind/specbind.json', outRel: "bin/specbind{{exeSuf}}") } then {
+			res:errorMessage: 'Failed to build specbind.';
+			return res;
+		}
 
 		local String is binDir: if({ prefix != '' }, { Path:join(a: prefix, b: 'bin') }, { defaultBinDir() });
 		local String is shareDir: if({ prefix != '' }, { Path:join(a: prefix, b: 'share/spec') }, { defaultShareDir() });
@@ -153,7 +157,7 @@ Class is ToolchainInstaller{
 			return res;
 		}
 
-		local Array of String is bins: Array(['spec', 'specbuild', 'specinit', 'specunit', 'speclint', 'specdbg', 'spechook']);
+		local Array of String is bins: Array(['spec', 'specbuild', 'specinit', 'specunit', 'speclint', 'specdbg', 'spechook', 'specbind']);
 		local Int is count: 0;
 		each bins { (String is bName)
 			local String is srcBin: Path:join(a: repoRoot, b: "bin/{{bName}}{{exeSuf}}");
@@ -173,6 +177,7 @@ Class is ToolchainInstaller{
 		local String is compDst: Path:join(a: shareDir, b: 'compiler/src');
 		local String is rtDst: Path:join(a: shareDir, b: 'compiler/runtime');
 		local String is toolDst: Path:join(a: shareDir, b: 'tooling/src');
+		local String is pluginDst: Path:join(a: shareDir, b: 'pluginlib');
 		local String is agenticDst: Path:join(a: shareDir, b: 'agentic');
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'stdlib/src'), dstDir: stdDst) } then {
 			res:errorMessage: "Failed to copy stdlib/src to '{{stdDst}}'.";
@@ -194,13 +199,18 @@ Class is ToolchainInstaller{
 			res:errorMessage: "Failed to copy tooling/src to '{{toolDst}}'.";
 			return res;
 		}
+		local String is pluginSrc: Path:join(a: repoRoot, b: 'pluginlib');
+		if { Dir:isDir(path: pluginSrc) && !copyDirRecursive(srcDir: pluginSrc, dstDir: pluginDst) } then {
+			res:errorMessage: "Failed to copy pluginlib to '{{pluginDst}}'.";
+			return res;
+		}
 
 		installAgenticShare(repoRoot: repoRoot, agenticDst: agenticDst);
 
 		if { writeConfig } then {
 			ToolchainConfig(
 				binDir: binDir, stdlibDir: stdDst, specunitDir: unitDst,
-				compilerDir: compDst, toolingDir: toolDst, agenticDir: agenticDst
+				compilerDir: compDst, toolingDir: toolDst, pluginlibDir: pluginDst, agenticDir: agenticDst
 			):save();
 		}
 

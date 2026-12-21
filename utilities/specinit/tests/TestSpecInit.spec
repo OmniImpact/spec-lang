@@ -170,9 +170,13 @@ Class of SpecUnitTest is TestSpecInit{
 		local Int is instCode: Process:execute(command: si, args: Array(['install', '--prefix', prefixDir]));
 		Assert:areEqualInt(0, instCode);
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/bin/spec{{Uri:exeSuffix()}}"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/bin/specbind{{Uri:exeSuffix()}}"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/stdlib/src/base/core/Any.spec"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/specunit/src/SpecUnitTest.spec"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/compiler/src/base/compiler/driver/Driver.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/pluginlib/stb_image/src/pluginlib/stb/StbImageBackend.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/pluginlib/miniaudio/src/pluginlib/miniaudio/MiniaudioBackend.spec"));
+		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/pluginlib/ffmpeg/src/pluginlib/ffmpeg/FfmpegBackend.spec"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/agentic/AGENTS.md"));
 		Assert:isTrue(fileExists(path: "{{prefixDir}}/share/spec/agentic/KNOWLEDGE-SPEC.md"));
 
