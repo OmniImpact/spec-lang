@@ -1301,7 +1301,7 @@ Class is IrClosureAndCallLowerer{
 				if { hasDst } then {
 					b:emit(inst: IrInst:Load(dst: dst, slot: resSlot, ty: callRetTy));
 				}
-				b:emitCheckUnwindAfterCall(callee: dirCallee);
+				b:emitCheckUnwindAfterCall(callee: dirCallee, isVirtual: true);
 			}
 		} else {
 			b:emit(inst: IrInst:IrCall(dst: dst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));

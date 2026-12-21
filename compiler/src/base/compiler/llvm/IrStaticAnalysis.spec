@@ -8,8 +8,9 @@ Class is IrStaticAnalysis{
 		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, RuntimeSymbols]],
-		['base', 'struct', [Array, Map]]
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, RuntimeSymbols, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'struct', [Array, Map]],
+		['base', 'sys', as File()]
 	];
 
 	IrBuilder is b;
@@ -1334,8 +1335,29 @@ Class is IrStaticAnalysis{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:FIELD && m:hasInit } then {
-				local [UnwindCallEdge] is fieldCalls: [];
-				collectCallsInExpr(expr: m:initExpr, fnVars: Map(), outCalls: fieldCalls, curClsName: sname);
+				local Int is fStart: flatCalls:length();
+				collectCallsInExpr(expr: m:initExpr, fnVars: Map(), outCalls: flatCalls, curClsName: sname);
+				local Int is fEnd: flatCalls:length();
+				if { fEnd > fStart } then {
+					local Boolean is fHasSeed: false;
+					range fStart fEnd { (Int is fki)
+						match flatCalls:get(index: fki) when [
+							UnwindCallEdge:Seed: { fHasSeed: true; },
+							else: {}
+						]
+					}
+					local String is initSym: "{{sname}}_init";
+					if { fHasSeed } then {
+						markMethodCanUnwind(cls: cls, sname: sname, bareName: 'init', fnSym: initSym);
+					} else {
+						methodSyms:add(item: initSym);
+						methodBareNames:add(item: 'init');
+						methodSnames:add(item: sname);
+						methodClasses:push(item: cls);
+						methodCallStarts:push(item: fStart);
+						methodCallEnds:push(item: fEnd);
+					}
+				}
 				return;
 			}
 			if { m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' } then { return; }
@@ -1376,6 +1398,7 @@ Class is IrStaticAnalysis{
 		times allClasses:length() { (Int is ci)
 			markOverriddenForClass(cls: allClasses:get(index: ci), overridden: overridden);
 		}
+		b:overriddenMethods: overridden;
 		times allClasses:length() { (Int is ci)
 			scanClassNonEscaping(cls: allClasses:get(index: ci), overridden: overridden);
 		}
@@ -1679,11 +1702,42 @@ Class is IrStaticAnalysis{
 		]);
 	}
 
+	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
+		if { !b:useLibCache } then { return; }
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local Map of Boolean is seenSlices: Map();
+		each allClasses { (ClassInfo is oc)
+			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
+				local String is sName: "cls_{{b:classKeyName(cls: oc)}}";
+				if { !seenSlices:has(key: sName) } then {
+					seenSlices:set(key: sName, value: true);
+					local String is cKey: b:precomputedLibKeys:get(key: sName, default: '');
+					if { cKey != '' } then {
+						local String is raw: File:fileReadResult(path: "{{irDir}}/{{sName}}_{{cKey}}.meta"):unwrapOr(default: '');
+						local [String] is igDeps: [];
+						local [String] is igExt: [];
+						local [String] is uws: [];
+						if { raw != '' && IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: igDeps, extCalleesOut: igExt, unwindOut: uws) >= 1 } then {
+							each uws { (String is uwSym)
+								b:canUnwindCallees:set(key: uwSym, value: true);
+								local Int is us: uwSym:indexOf(search: '_', default: -1);
+								if { us > 0 && us + 1 < uwSym:length() } then {
+									b:canUnwindMethodNames:set(key: uwSym:substring(start: us + 1, end: uwSym:length()), value: true);
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+
 	Function is computeCanUnwind([ClassInfo] is allClasses){
 		b:canUnwindCallees: Map();
 		b:canUnwindMethodNames: Map();
 		b:canUnwindClosureSigs: Map();
 		b:maxClosureReqArity: Map();
+		seedOmittedMetaUnwind(allClasses: allClasses);
 		closureSigs: Array();
 		closureCallStarts: [];
 		closureCallEnds: [];
@@ -1761,7 +1815,7 @@ Class is IrStaticAnalysis{
 		return false;
 	}
 
-	local Function of Boolean is shouldEmitUnwindCheck(String is callee){
+	local Function of Boolean is shouldEmitUnwindCheck(String is callee, Boolean is isVirtual: false){
 		if { b:isUnmanagedClass } then { return false; }
 		if { !b:clsQNameMap:has(key: 'Pool') } then { return false; }
 		local Boolean is isInternalMethod: b:currentMethod == 'destroy' || b:currentMethod == 'visitArc'
@@ -1770,6 +1824,9 @@ Class is IrStaticAnalysis{
 			return false;
 		}
 		if { callee == '__indirect__' } then {
+			return true;
+		}
+		if { isVirtual && b:useLibCache && b:libTierForClass(cls: b:currentClassInfo) >= 0 } then {
 			return true;
 		}
 		if { callee:startsWith(prefix: '__closure__') } then {
@@ -1901,8 +1958,8 @@ Class is IrStaticAnalysis{
 		}
 	}
 
-	Function is emitCheckUnwindAfterCall(String is callee){
-		if { !shouldEmitUnwindCheck(callee: callee) } then { return; }
+	Function is emitCheckUnwindAfterCall(String is callee, Boolean is isVirtual: false){
+		if { !shouldEmitUnwindCheck(callee: callee, isVirtual: isVirtual) } then { return; }
 		local String is pendSlot: b:nextTmp();
 		b:emit(inst: IrInst:ConstInt(dst: pendSlot, value: RuntimeSymbols:TLS_PENDING_ERROR));
 		local String is pendAddr: b:nextTmp();

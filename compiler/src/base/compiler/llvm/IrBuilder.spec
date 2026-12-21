@@ -136,6 +136,7 @@ Class is IrBuilder{
 	Map of Boolean is canUnwindCallees: Map:init();
 	Map of Boolean is canUnwindMethodNames: Map:init();
 	Map of Boolean is canUnwindClosureSigs: Map:init();
+	Map of Boolean is overriddenMethods: Map();
 	Map of Int is maxClosureReqArity: Map:init();
 	Map of Boolean is nonEscapingFnParams: Map:init();
 	Boolean is emittedBoundSelfHelpers: false;
@@ -1563,7 +1564,7 @@ Class is IrBuilder{
 		if { !depsOk } then { return false; }
 		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
 			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams
+			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams, overriddenMethods: overriddenMethods
 		);
 		if { savedAnon < 0 } then { return false; }
 		anonCounter: savedAnon;
@@ -1609,7 +1610,7 @@ Class is IrBuilder{
 		if { !depsOk } then { return false; }
 		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
 			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams
+			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams, overriddenMethods: overriddenMethods
 		);
 		if { savedAnon < 0 } then { return false; }
 		anonCounter: savedAnon;
@@ -2600,8 +2601,8 @@ Class is IrBuilder{
 		IrStaticAnalysis(b: :):emitUnwindCurrentFrame(recordFrame: recordFrame);
 	}
 
-	Function is emitCheckUnwindAfterCall(String is callee){
-		IrStaticAnalysis(b: :):emitCheckUnwindAfterCall(callee: callee);
+	Function is emitCheckUnwindAfterCall(String is callee, Boolean is isVirtual: false){
+		IrStaticAnalysis(b: :):emitCheckUnwindAfterCall(callee: callee, isVirtual: isVirtual);
 	}
 
 	Function is emitReleaseOwnedLocals(){

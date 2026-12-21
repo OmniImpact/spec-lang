@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 3;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 12;
+	Int is metaVersion: 13;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -671,6 +671,7 @@ Class is IrBinaryCodec{
 		w:writeUVarint(v: shardCount);
 		writeStringList(w: w, items: specDeps);
 		writeStringList(w: w, items: extCallees);
+		writeStringList(w: w, items: unwindCallees);
 		w:writeUVarint(v: startString);
 		w:writeUVarint(v: startGlobal);
 		w:writeUVarint(v: startVisit);
@@ -725,7 +726,6 @@ Class is IrBinaryCodec{
 				w:writeByte(v: typeToByte(ty: p:ty));
 			}
 		}
-		writeStringList(w: w, items: unwindCallees);
 		writeStringList(w: w, items: nonEscParams);
 		writeStringList(w: w, items: mod:linkLibs);
 		writeStringList(w: w, items: mod:linkFrameworks);
@@ -784,9 +784,14 @@ Class is IrBinaryCodec{
 		}
 	}
 
-	## Peeks the shard count, [specDepsOut], and [extCalleesOut] from a stdlib metadata manifest
-	## without mutating any [IrModule]. Returns 0 if the header is invalid.
-	Function of Int is peekStdlibMetaHeader(String is data, [String] is specDepsOut, [String] is extCalleesOut: []){
+	## Peeks the shard count, [specDepsOut], [extCalleesOut], and [unwindOut] from a stdlib metadata
+	## manifest without mutating any [IrModule]. Returns 0 if the header is invalid.
+	Function of Int is peekStdlibMetaHeader(
+		String is data,
+		[String] is specDepsOut,
+		[String] is extCalleesOut: [],
+		[String] is unwindOut: []
+	){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
 			return 0;
@@ -797,6 +802,8 @@ Class is IrBinaryCodec{
 		each deps { (String is d) specDepsOut:push(item: d); }
 		local [String] is exts: readStringList(r: r);
 		each exts { (String is ex) extCalleesOut:push(item: ex); }
+		local [String] is uws: readStringList(r: r);
+		each uws { (String is uw) unwindOut:push(item: uw); }
 		if { r:hasError() } then { return 0; }
 		return sc;
 	}
@@ -808,6 +815,32 @@ Class is IrBinaryCodec{
 		return peekStdlibMetaHeader(data: data, specDepsOut: ignored);
 	}
 
+	local Function of Boolean is isNonEscOverridden(String is neKey, Map of Boolean is overriddenMethods){
+		if { overriddenMethods:keys():length() == 0 } then { return false; }
+		local Int is sep: neKey:indexOf(search: '#', default: -1);
+		if { sep < 0 } then { sep: neKey:indexOf(search: '@', default: -1); }
+		if { sep <= 0 } then { return false; }
+		local String is fnSym: neKey:substring(start: 0, end: sep);
+		if { overriddenMethods:has(key: fnSym) } then { return true; }
+		local Int is lastUs: -1;
+		local Int is ui: fnSym:length() - 1;
+		while { ui >= 0 && lastUs < 0 } {
+			if { fnSym:byteAt(index: ui) == 95 } then { lastUs: ui; }
+			ui--;
+		}
+		if { lastUs > 0 && lastUs + 1 < fnSym:length() } then {
+			local Boolean is allDigits: true;
+			range lastUs + 1 fnSym:length() { (Int is di)
+				local Int is db: fnSym:byteAt(index: di);
+				if { db < 48 || db > 57 } then { allDigits: false; }
+			}
+			if { allDigits && overriddenMethods:has(key: fnSym:substring(start: 0, end: lastUs)) } then {
+				return true;
+			}
+		}
+		return false;
+	}
+
 	## Decodes a stdlib metadata manifest into [targetMod], [seenFns], and [unitVariantsOut], returning the saved anonCounter (>= 0) or -1 on error.
 	Function of Int is decodeStdlibMeta(
 		String is data,
@@ -816,7 +849,8 @@ Class is IrBinaryCodec{
 		[String] is unitVariantsOut,
 		Map of Boolean is unwindOut: Map(),
 		Map of Boolean is nonEscOut: Map(),
-		[String] is specDepsOut: []
+		[String] is specDepsOut: [],
+		Map of Boolean is overriddenMethods: Map()
 	){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
@@ -827,6 +861,8 @@ Class is IrBinaryCodec{
 		local [String] is sdeps: readStringList(r: r);
 		each sdeps { (String is sd) specDepsOut:push(item: sd); }
 		readStringList(r: r);
+		local [String] is ucs: readStringList(r: r);
+		each ucs { (String is uc) unwindOut:set(key: uc, value: true); }
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
@@ -920,10 +956,12 @@ Class is IrBinaryCodec{
 				targetMod:addFunction(fn: fn);
 			}
 		}
-		local [String] is ucs: readStringList(r: r);
-		each ucs { (String is uc) unwindOut:set(key: uc, value: true); }
 		local [String] is nes: readStringList(r: r);
-		each nes { (String is ne) nonEscOut:set(key: ne, value: true); }
+		each nes { (String is ne)
+			if { !isNonEscOverridden(neKey: ne, overriddenMethods: overriddenMethods) } then {
+				nonEscOut:set(key: ne, value: true);
+			}
+		}
 		local [String] is llibs: readStringList(r: r);
 		each llibs { (String is ll) targetMod:addLinkLib(lib: ll); }
 		local [String] is lfws: readStringList(r: r);
