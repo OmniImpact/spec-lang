@@ -18,14 +18,17 @@ Class is Driver{
 		['base', 'sys', ProcessPipe],
 		['base', 'sys', as Dir()],
 		['base', 'compiler', Error],
-		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter, Type]],
+		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, Parameter]],
 		['base', 'compiler', 'checker', [TypeChecker, TypeError]],
 		['base', 'compiler', 'loader', Loader],
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [CompilationReport, OsLinkFlags]],
 		['base', 'compiler', 'pal', RuntimePrelude],
-		['base', 'compiler', 'ir', [ClassAbiHash, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [
+			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
+			LibCacheSlice, LibCacheVerifier, LibMetaSummary, as IrBinaryCodec(), as PackageCacheKey()
+		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
 		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter]],
 		['base', 'struct', [Array, Map, as Sort()]],
@@ -71,6 +74,7 @@ Class is Driver{
 	local Map of String is builtPendingSpeciPaths: Map();
 	local Map of String is builtPendingSpeciBlobs: Map();
 	local Map of String is builtPrecomputedLibKeys: Map();
+	local Map of LibMetaSummary is builtPreloadedMeta: Map();
 	local Map of IrModule is builtOsShardMods: Map();
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
@@ -177,6 +181,7 @@ Class is Driver{
 		builtPendingSpeciPaths: Map();
 		builtPendingSpeciBlobs: Map();
 		builtPrecomputedLibKeys: Map();
+		builtPreloadedMeta: Map();
 		builtOsShardMods: Map();
 		builtLoadMs: 0;
 		builtCheckMs: 0;
@@ -336,6 +341,7 @@ Class is Driver{
 			irb:libCacheFlags: libCacheFlags;
 			irb:libCacheCompilerId: compFp;
 			irb:precomputedLibKeys: builtPrecomputedLibKeys;
+			irb:preloadedMetaBySlice: builtPreloadedMeta;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -494,15 +500,6 @@ Class is Driver{
 		}
 		fileRemove(path: src);
 		return false;
-	}
-
-	local Function of String is normMatchPath(String is rawPath){
-		if { rawPath == '' } then { return ''; }
-		local String is clean: Uri:cleanPath(rawPath: rawPath);
-		if { Process:osName() == 'windows' } then {
-			return clean:toLower();
-		}
-		return clean;
 	}
 
 	local Function of Boolean is hasThinLtoLinker(){
@@ -740,17 +737,10 @@ Class is Driver{
 		Map of String is pendingKeys,
 		String is astDir
 	){
-		local [String] is libPrefixes: [];
-		each libDirs { (String is rawDir)
-			local String is clean: normMatchPath(rawPath: rawDir);
-			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
-				clean: clean:substring(start: 0, end: clean:length() - 1);
-			}
-			if { clean != '' } then { libPrefixes:push(item: "{{clean}}/"); }
-		}
+		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || hasGenericMethodCls(cls: cls0)) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || LibCachePolicy:hasGenericMethod(cls: cls0)) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}
@@ -760,19 +750,10 @@ Class is Driver{
 			local String is sf: cls:sourceFile;
 			local Boolean is eligibleCls: sf != '' && !cls:bodiesOmitted && !cls:isAnonymous
 				&& !cls:isSpecializedGeneric && !blockedFiles:has(key: sf) && pendingKeys:has(key: sf);
-			if { eligibleCls } then {
-				local String is normSf: normMatchPath(rawPath: sf);
-				local Boolean is isLib: normSf:startsWith(prefix: 'stdlib/src/base/') || normSf:contains(needle: '/stdlib/src/base/');
-				if { !isLib } then {
-					each libPrefixes { (String is lp)
-						if { normSf:startsWith(prefix: lp) } then { isLib: true; }
-					}
-				}
-				if { isLib } then {
-					eligibleKeys:set(key: sf, value: pendingKeys:get(key: sf, default: ''));
-					if { !byFile:has(key: sf) } then { byFile:set(key: sf, value: []); }
-					byFile:get(key: sf, default: []):push(item: cls);
-				}
+			if { eligibleCls && LibCachePolicy:isLibraryPath(rawPath: sf, libDirPrefixes: libPrefixes) } then {
+				eligibleKeys:set(key: sf, value: pendingKeys:get(key: sf, default: ''));
+				if { !byFile:has(key: sf) } then { byFile:set(key: sf, value: []); }
+				byFile:get(key: sf, default: []):push(item: cls);
 			}
 		}
 		local Array of String is files: eligibleKeys:keys();
@@ -793,59 +774,6 @@ Class is Driver{
 		}
 	}
 
-	local Function of String is sanitizeClsKey(ClassInfo is cls){
-		local String is ns: cls:namespaceJoined();
-		local String is topName: cls:name;
-		if { cls:outerName != '' } then {
-			local Int is colIdx: cls:outerName:indexOf(search: ':', default: -1);
-			topName: if({ colIdx > 0 }, { cls:outerName:substring(start: 0, end: colIdx) }, { cls:outerName });
-		}
-		local String is raw: if({ ns != '' }, { "{{ns}}:{{topName}}" }, { topName });
-		local Array of String is parts: Array();
-		times raw:length() { (Int is i)
-			local Int is b: raw:byteAt(index: i);
-			local Boolean is isAlnum: (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
-			if { isAlnum } then {
-				parts:add(item: raw:substring(start: i, end: i + 1));
-			} else {
-				parts:add(item: '_');
-			}
-		}
-		return parts:join(separator: '');
-	}
-
-	local Function of Boolean is typeHasSingleUpperVar(Type is root){
-		local Array of Type is stack: Array([root]);
-		while { stack:length() > 0 } {
-			local Type is t: stack:pop();
-			if { t:name:length() == 1 } then {
-				local Int is b: t:name:byteAt(index: 0);
-				if { b >= 65 && b <= 90 } then { return true; }
-			}
-			times t:params:length() { (Int is pi) stack:add(item: t:params:get(index: pi)); }
-			if { t:hasFnParams } then {
-				times t:fnParams:length() { (Int is fi) stack:add(item: t:fnParams:get(index: fi)); }
-			}
-		}
-		return false;
-	}
-
-	local Function of Boolean is hasGenericMethodCls(ClassInfo is cls){
-		local Boolean is found: false;
-		each cls:members { (Member is m)
-			if { !found && m:kind == MemberKind:METHOD } then {
-				if { m:explicitTypeParams:length() > 0 || typeHasSingleUpperVar(root: m:memberType) } then {
-					found: true;
-				} else {
-					each m:params { (Parameter is p)
-						if { !found && typeHasSingleUpperVar(root: p:paramType) } then { found: true; }
-					}
-				}
-			}
-		}
-		return found;
-	}
-
 	local Function of Int is prepareLibTypecheckCache(
 		ProgramNode is program,
 		Loader is loader,
@@ -856,16 +784,7 @@ Class is Driver{
 		Int is threads,
 		Map of Boolean is verifiedLibPaths: Map()
 	){
-		local [String] is tierPrefixes: [''];
-		each libDirs { (String is rawDir)
-			local String is clean: normMatchPath(rawPath: rawDir);
-			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
-				clean: clean:substring(start: 0, end: clean:length() - 1);
-			}
-			if { clean != '' } then {
-				tierPrefixes:push(item: "{{clean}}/");
-			}
-		}
+		local [String] is libPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		local String is irDir: PackageCacheKey:irCacheDir();
 		local Int is skipped: 0;
 		local [String] is reparsePaths: [];
@@ -880,19 +799,14 @@ Class is Driver{
 		abiHasher:prepare(classes: program:classes);
 		each program:classes { (ClassInfo is cls)
 			if { cls:sourceFile != '' && !cls:isSpecializedGeneric && !cls:isAnonymous } then {
-				if { cls:bodiesOmitted && hasGenericMethodCls(cls: cls) && !seenReparse:has(key: cls:sourceFile) } then {
+				local Boolean is hasGenM: LibCachePolicy:hasGenericMethod(cls: cls);
+				if { cls:bodiesOmitted && hasGenM && !seenReparse:has(key: cls:sourceFile) } then {
 					seenReparse:set(key: cls:sourceFile, value: true);
 					reparsePaths:push(item: cls:sourceFile);
 				}
-				local String is sf: normMatchPath(rawPath: cls:sourceFile);
-				local Boolean is isLib: sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
-				if { !isLib && tierPrefixes:length() > 1 } then {
-					range 1 tierPrefixes:length() { (Int is lti)
-						if { !isLib && sf:startsWith(prefix: tierPrefixes:get(index: lti)) } then { isLib: true; }
-					}
-				}
-				if { isLib } then {
-					local String is cName: "cls_{{sanitizeClsKey(cls: cls)}}";
+				local String is sf: LibCachePolicy:normPath(rawPath: cls:sourceFile);
+				if { LibCachePolicy:isLibraryPath(rawPath: cls:sourceFile, libDirPrefixes: libPrefixes) } then {
+					local String is cName: LibCachePolicy:sliceNameForClass(cls: cls);
 					if { !abiClassesByPkg:has(key: cName) } then {
 						abiClassesByPkg:set(key: cName, value: []);
 						skipTcByPkg:set(key: cName, value: []);
@@ -903,11 +817,11 @@ Class is Driver{
 					}
 					if { cls:typeParams:length() == 0 } then {
 						abiClassesByPkg:get(key: cName, default: []):push(item: cls);
-						if { !hasGenericMethodCls(cls: cls) && !verifiedLibPaths:has(key: sf) } then {
+						if { !hasGenM && !verifiedLibPaths:has(key: sf) } then {
 							skipTcByPkg:get(key: cName, default: []):push(item: cls);
 						}
 					}
-					if { (cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile)) && !hasGenericMethodCls(cls: cls) } then {
+					if { cls:bodiesOmitted && !seenReparse:has(key: cls:sourceFile) && !hasGenM } then {
 						omittedByPkg:get(key: cName, default: []):push(item: cls:sourceFile);
 					}
 					local Map of Boolean is seenP: seenByPkg:get(key: cName, default: Map());
@@ -924,40 +838,43 @@ Class is Driver{
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
-		local [String] is jobNames: [];
-		local [String] is jobPathsJoined: [];
-		local [String] is jobLayouts: [];
+		local [LibCacheProbeJob] is jobs: [];
 		each pkgNames { (String is cName)
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
 			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
 			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
-				jobNames:push(item: cName);
-				jobPathsJoined:push(item: Array(tPaths):join(separator: "\n"));
-				jobLayouts:push(item: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses));
+				jobs:push(item: LibCacheProbeJob(
+					name: cName,
+					layout: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses),
+					paths: tPaths
+				));
 			}
 		}
 		local Map of Boolean is hitByPkg: Map();
-		local Int is nJobs: jobNames:length();
+		local Int is nJobs: jobs:length();
 		if { threads > 1 && nJobs >= 8 } then {
 			probeLibCacheKeysParallel(
-				jobNames: jobNames, jobLayouts: jobLayouts, jobPathsJoined: jobPathsJoined,
-				compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
+				jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
 				scope: scope, threads: threads, hitByPkg: hitByPkg
 			);
 		} else {
-			range 0 nJobs { (Int is ji)
-				local String is jName: jobNames:get(index: ji);
-				local [String] is tPaths: pathsByPkg:get(key: jName, default: []);
-				local String is cKey: PackageCacheKey:computePackageKey(
-					compilerId: compFp, flagsKey: libCacheFlags,
-					pkgName: jName, sourcePaths: tPaths,
-					layoutHash: jobLayouts:get(index: ji)
+			local PackageCacheKey is pk: ();
+			local IrBinaryCodec is bc: ();
+			local Map of String is shaCache: Map();
+			each jobs { (LibCacheProbeJob is job)
+				local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
+					job: job, compFp: compFp, libCacheFlags: libCacheFlags,
+					irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
 				);
-				builtPrecomputedLibKeys:set(key: jName, value: cKey);
-				hitByPkg:set(key: jName, value: verifySavedMetaAndObjs(metaPath: "{{irDir}}/{{jName}}_{{cKey}}.meta"));
+				builtPrecomputedLibKeys:set(key: res:name, value: res:key);
+				hitByPkg:set(key: res:name, value: res:hit);
+				if { res:hit } then {
+					builtPreloadedMeta:set(key: res:name, value: res:summary);
+				}
 			}
 		}
-		each jobNames { (String is cName)
+		each jobs { (LibCacheProbeJob is job2)
+			local String is cName: job2:name;
 			local [ClassInfo] is tClasses: skipTcByPkg:get(key: cName, default: []);
 			local [String] is tOmittedPaths: omittedByPkg:get(key: cName, default: []);
 			if { hitByPkg:get(key: cName, default: false) } then {
@@ -981,9 +898,7 @@ Class is Driver{
 	}
 
 	local Function is probeLibCacheKeysParallel(
-		[String] is jobNames,
-		[String] is jobLayouts,
-		[String] is jobPathsJoined,
+		[LibCacheProbeJob] is jobs,
 		String is compFp,
 		String is libCacheFlags,
 		String is irDir,
@@ -991,11 +906,11 @@ Class is Driver{
 		Int is threads,
 		Map of Boolean is hitByPkg
 	){
-		local Int is nJobs: jobNames:length();
-		local >>String<< is jobQ: ();
-		local >>String<< is resQ: ();
-		range 0 nJobs { (Int is ji)
-			jobQ:push(item: "{{jobNames:get(index: ji)}}\t{{jobLayouts:get(index: ji)}}\t{{jobPathsJoined:get(index: ji)}}");
+		local Int is nJobs: jobs:length();
+		local >>LibCacheProbeJob<< is jobQ: ();
+		local >>LibCacheProbeResult<< is resQ: ();
+		each jobs { (LibCacheProbeJob is job)
+			jobQ:push(item: job);
 		}
 		local Int is nWorkers: if({ threads < nJobs }, { threads }, { nJobs });
 		local Array of Task is tasks: Array();
@@ -1006,13 +921,13 @@ Class is Driver{
 				local Map of String is shaCache: Map();
 				local Boolean is running: true;
 				while { running } {
-					local String is item: '';
-					local Boolean is got: jobQ:tryPop(local Function(String is v){ item: v; });
-					if { !got || item == '' } then {
+					local LibCacheProbeJob is job: ();
+					local Boolean is got: jobQ:tryPop(local Function(LibCacheProbeJob is v){ job: v; });
+					if { !got || job:name == '' } then {
 						running: false;
 					} else {
-						resQ:push(item: Driver:probeOneLibCacheJob(
-							item: item, compFp: compFp, libCacheFlags: libCacheFlags,
+						resQ:push(item: LibCacheVerifier:probeJob(
+							job: job, compFp: compFp, libCacheFlags: libCacheFlags,
 							irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
 						));
 					}
@@ -1022,148 +937,16 @@ Class is Driver{
 		}
 		scope:awaitAll(group: tasks);
 		times nJobs { (Int is _ri)
-			local String is rItem: '';
-			resQ:tryPop(local Function(String is v){ rItem: v; });
-			if { rItem != '' } then {
-				local Int is r1: rItem:indexOf(search: "\t", default: -1);
-				local Int is r2: rItem:indexOfFrom(search: "\t", from: r1 + 1, default: -1);
-				local String is rName: rItem:substring(start: 0, end: r1);
-				local String is rKey: rItem:substring(start: r1 + 1, end: r2);
-				local Boolean is rOk: rItem:substring(start: r2 + 1, end: rItem:length()) == '1';
-				builtPrecomputedLibKeys:set(key: rName, value: rKey);
-				hitByPkg:set(key: rName, value: rOk);
-			}
-		}
-	}
-
-	held local Function of Boolean is verifySpecDeps(
-		[String] is specDeps,
-		String is irDir,
-		PackageCacheKey is pk,
-		IrBinaryCodec is bc,
-		Map of String is shaCache,
-		Map of Boolean is visited: Map()
-	){
-		local Boolean is ok: true;
-		each specDeps { (String is depRec)
-			if { ok } then {
-				ok: Driver:verifyOneSpecDep(
-					depRec: depRec, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited
-				);
-			}
-		}
-		return ok;
-	}
-
-	held local Function of Boolean is verifyOneSpecDep(
-		String is depRec,
-		String is irDir,
-		PackageCacheKey is pk,
-		IrBinaryCodec is bc,
-		Map of String is shaCache,
-		Map of Boolean is visited
-	){
-		local Int is t1: depRec:indexOf(search: "\t", default: -1);
-		local Int is t2: if({ t1 > 0 }, { depRec:indexOfFrom(search: "\t", from: t1 + 1, default: -1) }, { -1 });
-		local Int is t3: if({ t2 > t1 }, { depRec:indexOfFrom(search: "\t", from: t2 + 1, default: -1) }, { -1 });
-		if { t1 <= 0 || t2 <= t1 + 1 } then { return false; }
-		local String is depName: depRec:substring(start: 0, end: t1);
-		local String is depKey: depRec:substring(start: t1 + 1, end: t2);
-		local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
-		local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
-		local String is depId: "{{depName}}_{{depKey}}";
-		if { visited:has(key: depId) } then { return true; }
-		visited:set(key: depId, value: true);
-		if { tplPath != '' } then {
-			local String is curSha: '';
-			if { shaCache:has(key: tplPath) } then {
-				curSha: shaCache:get(key: tplPath, default: '');
-			} else {
-				curSha: pk:fileSha256(path: tplPath);
-				shaCache:set(key: tplPath, value: curSha);
-			}
-			if { curSha == '' || curSha != tplSha } then { return false; }
-		}
-		local String is mPath: "{{irDir}}/{{depId}}.meta";
-		if { !File:fileExists(path: mPath) } then { return false; }
-		local String is raw: File:fileRead(path: mPath, default: '');
-		local [String] is subDeps: [];
-		local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps) }, { 0 });
-		if { nSh < 1 } then { return false; }
-		local Boolean is objsOk: true;
-		range 0 nSh { (Int is si)
-			if { !File:fileExists(path: "{{irDir}}/{{depId}}_{{si}}.o") } then { objsOk: false; }
-		}
-		if { !objsOk } then { return false; }
-		if { subDeps:length() > 0 } then {
-			return Driver:verifySpecDeps(specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited);
-		}
-		return true;
-	}
-
-	held local Function of String is probeOneLibCacheJob(
-		String is item,
-		String is compFp,
-		String is libCacheFlags,
-		String is irDir,
-		PackageCacheKey is pk,
-		IrBinaryCodec is bc,
-		Map of String is shaCache
-	){
-		local Int is t1: item:indexOf(search: "\t", default: -1);
-		local Int is t2: item:indexOfFrom(search: "\t", from: t1 + 1, default: -1);
-		local String is jName: item:substring(start: 0, end: t1);
-		local String is jLayout: item:substring(start: t1 + 1, end: t2);
-		local String is jPathsRaw: item:substring(start: t2 + 1, end: item:length());
-		local [String] is jPaths: [];
-		each jPathsRaw:lines() { (String is jp)
-			if { jp != '' } then { jPaths:push(item: jp); }
-		}
-		local String is jKey: pk:computePackageKey(
-			compilerId: compFp, flagsKey: libCacheFlags,
-			pkgName: jName, sourcePaths: jPaths, layoutHash: jLayout
-		);
-		local String is mPath: "{{irDir}}/{{jName}}_{{jKey}}.meta";
-		local Boolean is ok: false;
-		if { File:fileExists(path: mPath) } then {
-			local String is raw: File:fileRead(path: mPath, default: '');
-			local [String] is sDeps: [];
-			local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps) }, { 0 });
-			if { nSh >= 1 } then {
-				local String is stem: mPath:substring(start: 0, end: mPath:length() - 5);
-				ok: true;
-				range 0 nSh { (Int is si)
-					if { !File:fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
-				}
-				if { ok && sDeps:length() > 0 } then {
-					ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache);
+			local LibCacheProbeResult is res: ();
+			resQ:tryPop(local Function(LibCacheProbeResult is v){ res: v; });
+			if { res:name != '' } then {
+				builtPrecomputedLibKeys:set(key: res:name, value: res:key);
+				hitByPkg:set(key: res:name, value: res:hit);
+				if { res:hit } then {
+					builtPreloadedMeta:set(key: res:name, value: res:summary);
 				}
 			}
 		}
-		local String is okStr: if({ ok }, { '1' }, { '0' });
-		return "{{jName}}\t{{jKey}}\t{{okStr}}";
-	}
-
-	local Function of Boolean is verifySavedMetaAndObjs(String is metaPath){
-		if { metaPath == '' || !metaPath:endsWith(suffix: '.meta') || !fileExists(path: metaPath) } then {
-			return false;
-		}
-		local String is raw: fileRead(path: metaPath, default: '');
-		local [String] is sDeps: [];
-		local Int is nShards: if({ raw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: sDeps) }, { 0 });
-		if { nShards < 1 } then { return false; }
-		local String is stem: metaPath:substring(start: 0, end: metaPath:length() - 5);
-		local Boolean is ok: true;
-		range 0 nShards { (Int is si)
-			if { !fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
-		}
-		if { ok && sDeps:length() > 0 } then {
-			local PackageCacheKey is pk: ();
-			local IrBinaryCodec is bc: ();
-			local Map of String is shaCache: Map();
-			ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: PackageCacheKey:irCacheDir(), pk: pk, bc: bc, shaCache: shaCache);
-		}
-		return ok;
 	}
 
 	local Function of Int is compileSingleWithClang(
@@ -1395,7 +1178,7 @@ Class is Driver{
 
 		local Map of Boolean is blockedFiles: Map();
 		each program:classes { (ClassInfo is cls0)
-			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || hasGenericMethodCls(cls: cls0)) } then {
+			if { cls0:sourceFile != '' && !cls0:isSpecializedGeneric && (cls0:typeParams:length() > 0 || LibCachePolicy:hasGenericMethod(cls: cls0)) } then {
 				blockedFiles:set(key: cls0:sourceFile, value: true);
 			}
 		}
@@ -1553,8 +1336,13 @@ Class is Driver{
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
-		local String is optFlag: resolveOptFlag(cli: cli, debugMode: cli:getBool(name: 'debug'));
-		local String is libFlagsKey: "opt={{optFlag}}|lto=false|dbg={{cli:getBool(name: 'debug')}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{cli:getString(name: 'cpu') == 'native'}}|os={{Process:osName()}}";
+		local Boolean is dbgCheck: cli:getBool(name: 'debug');
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: dbgCheck);
+		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
+			optFlag: optFlag, useThinLto: cli:getBool(name: 'lto') && !dbgCheck, debugMode: dbgCheck,
+			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: cli:getString(name: 'cpu') == 'native',
+			targetOs: cli:getString(name: 'target-os')
+		);
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
@@ -1594,8 +1382,13 @@ Class is Driver{
 		}
 		local Boolean is useDiskCache: !cli:getBool(name: 'no-cache');
 		local String is compFp: if({ useDiskCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
-		local String is optFlag: resolveOptFlag(cli: cli, debugMode: cli:getBool(name: 'debug'));
-		local String is libFlagsKey: "opt={{optFlag}}|lto=false|dbg={{cli:getBool(name: 'debug')}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{cli:getString(name: 'cpu') == 'native'}}|os={{Process:osName()}}";
+		local Boolean is dbgCheck: cli:getBool(name: 'debug');
+		local String is optFlag: resolveOptFlag(cli: cli, debugMode: dbgCheck);
+		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
+			optFlag: optFlag, useThinLto: cli:getBool(name: 'lto') && !dbgCheck, debugMode: dbgCheck,
+			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: cli:getString(name: 'cpu') == 'native',
+			targetOs: cli:getString(name: 'target-os')
+		);
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
@@ -1672,9 +1465,11 @@ Class is Driver{
 		local Boolean is isReleaseOpt: useThinLto || optFlag == '-O2' || optFlag == '-O3' || optFlag == '-Os' || optFlag == '-Oz';
 		local Boolean is useLibCache: !debugMode && !cli:getBool(name: 'no-cache') && !isReleaseOpt;
 		local String is targetOs: args:getString(key: 'target-os');
-		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
 		local String is compFp: if({ useLibCache }, { PackageCacheKey:compilerFingerprint(exePath: Dir:exePath()) }, { '' });
-		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{effOs}}";
+		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
+			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
+			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: targetOs
+		);
 		local Loader is loader: ();
 		loader:setPlugins(plugins: plugins);
 		loader:setLibDirs(dirs: libDirs);
@@ -1729,6 +1524,7 @@ Class is Driver{
 			builtPendingSpeciPaths: Map();
 			builtPendingSpeciBlobs: Map();
 			builtPrecomputedLibKeys: Map();
+			builtPreloadedMeta: Map();
 			builtOsShardMods: Map();
 			Mem:prune();
 			if { itemCode != 0 } then {
@@ -1906,7 +1702,10 @@ Class is Driver{
 		local String is targetOs: args:getString(key: 'target-os');
 		local String is emitOsShardsDir: args:getString(key: 'emit-os-shards');
 		local String is effOs: if({ targetOs != '' }, { targetOs }, { Process:osName() });
-		local String is libFlagsKey: "opt={{optFlag}}|lto={{useThinLto}}|dbg={{debugMode}}|noopt={{cli:getBool(name: 'no-opt')}}|cpu={{nativeCpu}}|os={{effOs}}";
+		local String is libFlagsKey: LibCachePolicy:formatLibFlagsKey(
+			optFlag: optFlag, useThinLto: useThinLto, debugMode: debugMode,
+			noOpt: cli:getBool(name: 'no-opt'), nativeCpu: nativeCpu, targetOs: effOs
+		);
 		local IrModule is irMod: loadCheckAndBuildIr(
 			inputPath: inputPath, sourceDirs: sourceDirs, libDirs: libDirs, useLibCache: useLibCache,
 			libCacheFlags: libFlagsKey, scope: scope, threadCount: threadCount, report: report,

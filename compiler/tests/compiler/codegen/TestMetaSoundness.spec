@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestMetaSoundness{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, as IrBinaryCodec()]],
+		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, LibCachePolicy, SpecDepRecord, as IrBinaryCodec()]],
 		['base', 'compiler', 'llvm', LlvmEmitter],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
@@ -196,5 +196,31 @@ Class of SpecUnitTest is TestMetaSoundness{
 		mod:splitOsShards: true;
 		local String is bootLl: winEm:emitModule(mod: mod);
 		Assert:isFalse(bootLl:contains(needle: 'comdat'));
+	}
+
+	Function is testLibCachePolicyAndSpecDepRecord(){
+		local [String] is pfxs: LibCachePolicy:normalizeDirPrefixes(libDirs: ['utilities/specunit/src/', './compiler/src']);
+		Assert:areEqualInt(2, pfxs:length());
+		Assert:areEqualString('utilities/specunit/src/', pfxs:get(index: 0));
+		Assert:areEqualString('compiler/src/', pfxs:get(index: 1));
+		Assert:areEqualInt(0, LibCachePolicy:pathTierIndex(rawPath: './stdlib/src/base/String.spec', libDirPrefixes: pfxs));
+		Assert:areEqualInt(1, LibCachePolicy:pathTierIndex(rawPath: 'utilities/specunit/src/Assert.spec', libDirPrefixes: pfxs));
+		Assert:areEqualInt(2, LibCachePolicy:pathTierIndex(rawPath: './compiler/src/base/compiler/ir/IrModule.spec', libDirPrefixes: pfxs));
+		Assert:areEqualInt(-1, LibCachePolicy:pathTierIndex(rawPath: 'examples/helloworld/src/Main.spec', libDirPrefixes: pfxs));
+		Assert:areEqualString('base_compiler_ir_IrModule', LibCachePolicy:sanitizeKey(raw: 'base:compiler:ir:IrModule'));
+		Assert:areEqualString(
+			'opt=-Og|lto=false|dbg=false|noopt=false|cpu=false|os=linux',
+			LibCachePolicy:formatLibFlagsKey(optFlag: '-Og', useThinLto: false, debugMode: false, noOpt: false, nativeCpu: false, targetOs: 'linux')
+		);
+
+		local SpecDepRecord is rec: (depName: 'cls_spec_List__Int', depKey: 'abcd', tplPath: 'stdlib/src/base/struct/List.spec', tplSha: '1234');
+		local SpecDepRecord is dec: SpecDepRecord:decode(raw: rec:encode());
+		Assert:isTrue(dec:valid);
+		Assert:areEqualString('cls_spec_List__Int', dec:depName);
+		Assert:areEqualString('abcd', dec:depKey);
+		Assert:areEqualString('stdlib/src/base/struct/List.spec', dec:tplPath);
+		Assert:areEqualString('1234', dec:tplSha);
+		Assert:areEqualString('cls_spec_List__Int_abcd', dec:depId());
+		Assert:isFalse(SpecDepRecord:decode(raw: 'malformed'):valid);
 	}
 }

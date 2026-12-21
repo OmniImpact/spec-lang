@@ -8,9 +8,8 @@ Class is IrStaticAnalysis{
 		['base', 'compiler', 'llvm', [IrBuilder, UnwindCallEdge]],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, SemType, Statement, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, RuntimeSymbols, as IrBinaryCodec(), as PackageCacheKey()]],
-		['base', 'struct', [Array, Map]],
-		['base', 'sys', as File()]
+		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrStruct, LibCachePolicy, LibMetaSummary, RuntimeSymbols]],
+		['base', 'struct', [Array, Map]]
 	];
 
 	IrBuilder is b;
@@ -1740,7 +1739,6 @@ Class is IrStaticAnalysis{
 
 	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
 		if { !b:useLibCache } then { return; }
-		local String is irDir: PackageCacheKey:irCacheDir();
 		local Map of Boolean is seenSlices: Map();
 		local [String] is structPrefixes: [];
 		each allClasses { (ClassInfo is ac)
@@ -1749,22 +1747,16 @@ Class is IrStaticAnalysis{
 		}
 		each allClasses { (ClassInfo is oc)
 			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
-				local String is sName: "cls_{{b:classKeyName(cls: oc)}}";
+				local String is sName: LibCachePolicy:sliceNameForClass(cls: oc);
 				if { !seenSlices:has(key: sName) } then {
 					seenSlices:set(key: sName, value: true);
-					local String is cKey: b:precomputedLibKeys:get(key: sName, default: '');
-					if { cKey != '' } then {
-						local String is raw: File:fileReadResult(path: "{{irDir}}/{{sName}}_{{cKey}}.meta"):unwrapOr(default: '');
-						local [String] is igDeps: [];
-						local [String] is igExt: [];
-						local [String] is uws: [];
-						if { raw != '' && IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: igDeps, extCalleesOut: igExt, unwindOut: uws) >= 1 } then {
-							each uws { (String is uwSym)
-								b:canUnwindCallees:set(key: uwSym, value: true);
-								local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
-								if { mname != '' } then {
-									b:canUnwindMethodNames:set(key: mname, value: true);
-								}
+					if { b:preloadedMetaBySlice:has(key: sName) } then {
+						local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
+						each sum:unwindCallees { (String is uwSym)
+							b:canUnwindCallees:set(key: uwSym, value: true);
+							local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
+							if { mname != '' } then {
+								b:canUnwindMethodNames:set(key: mname, value: true);
 							}
 						}
 					}

@@ -17,7 +17,7 @@ Class is Loader{
 		['base', 'sys', as Process()],
 		['base', 'sys', as Uri()],
 		['base', 'compiler', 'ast', [AstBinaryCodec, ProgramNode, ClassInfo, Member, MemberKind, NamedArg, Expression, Parameter, Statement, CallData, Type]],
-		['base', 'compiler', 'ir', as PackageCacheKey()],
+		['base', 'compiler', 'ir', [LibCachePolicy, as PackageCacheKey()]],
 		['base', 'compiler', 'lexer', Lexer],
 		['base', 'compiler', 'parser', [Parser, InfixRegistry]],
 		['base', 'compiler', 'plugin', PluginRegistry],
@@ -156,43 +156,18 @@ Class is Loader{
 
 	## Normalizes [rawPath] for consistent cache and library-prefix lookups.
 	Function of String is normPathKey(String is rawPath){
-		if { rawPath == '' } then { return ''; }
-		local String is clean: Uri:cleanPath(rawPath: rawPath);
-		if { Process:osName() == 'windows' } then {
-			return clean:toLower();
-		}
-		return clean;
+		return LibCachePolicy:normPath(rawPath: rawPath);
 	}
 
 	## Configures library source directories eligible for in-memory AST caching.
 	Function is setLibDirs([String] is dirs){
 		libDirs: dirs;
-		libDirPrefixes: [];
-		each dirs { (String is rawDir)
-			local String is clean: normPathKey(rawPath: rawDir);
-			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
-				clean: clean:substring(start: 0, end: clean:length() - 1);
-			}
-			if { clean != '' } then {
-				libDirPrefixes:push(item: "{{clean}}/");
-			}
-		}
+		libDirPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: dirs);
 	}
 
 	## Returns true when [filePath] belongs to stdlib or any configured library directory.
 	Function of Boolean is isLibraryPath(String is filePath){
-		local String is norm: normPathKey(rawPath: filePath);
-		if { norm == '' } then { return false; }
-		if { norm:startsWith(prefix: 'stdlib/src/base/') || norm:contains(needle: '/stdlib/src/base/') } then {
-			return true;
-		}
-		local Boolean is matched: false;
-		each libDirPrefixes { (String is lp)
-			if { !matched && norm:startsWith(prefix: lp) } then {
-				matched: true;
-			}
-		}
-		return matched;
+		return LibCachePolicy:isLibraryPath(rawPath: filePath, libDirPrefixes: libDirPrefixes);
 	}
 
 	## Adds an explicit source directory to scan for packages and modules.

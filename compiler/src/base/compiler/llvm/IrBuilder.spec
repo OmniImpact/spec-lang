@@ -8,7 +8,10 @@ Class is IrBuilder{
 		['base', 'compiler', 'ast', [ProgramNode, ClassInfo, Member, MemberKind, Parameter, Primitive, TypeKind, Type, SemType, Statement, Expression, CallData, NamedArg, ClassBindings, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [ClassAbiHash, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule, LibCacheSlice, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'compiler', 'ir', [
+			ClassAbiHash, IrType, IrInst, IrBlock, IrFunction, IrStruct, IrModule,
+			LibCachePolicy, LibCacheSlice, LibMetaSummary, SpecDepRecord, as IrBinaryCodec(), as PackageCacheKey()
+		]],
 		['base', 'compiler', 'llvm', [CallLowerer, CallLowererRegistry, GenericSpecializer, InlineScopeSnapshot, IrFnState, PathFieldTarget, IrReachabilityAnalyzer, IrClassHelperBuilder, IrHeldAndLazyBuilder, IrStaticAnalysis, IrStmtLowerer, IrExprLowerer, IrClosureAndCallLowerer]],
 		['base', 'compiler', [Error, ErrorCode]],
 		['base', 'struct', [Array, Map, as Sort()]],
@@ -97,6 +100,7 @@ Class is IrBuilder{
 	String is libCacheCompilerId: '';
 	[String] is cachedLibObjPaths: [];
 	Map of String is precomputedLibKeys: Map();
+	Map of LibMetaSummary is preloadedMetaBySlice: Map();
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
 	local Map of String is activeSpecSliceKey: Map();
@@ -1319,45 +1323,16 @@ Class is IrBuilder{
 		}
 	}
 
-	local Function of String is canonicalizePath(String is rawPath){
-		if { rawPath == '' } then { return ''; }
-		local String is clean: Uri:cleanPath(rawPath: rawPath);
-		if { Process:osName() == 'windows' } then {
-			return clean:toLower();
-		}
-		return clean;
-	}
-
 	local Function is initLibTiers(){
+		libTierPrefixes: LibCachePolicy:normalizeDirPrefixes(libDirs: libDirs);
 		libTierNames: ['stdlib'];
-		libTierPrefixes: [''];
-		local Int is idx: 1;
-		each libDirs { (String is rawDir)
-			local String is clean: canonicalizePath(rawPath: rawDir);
-			while { clean:length() > 1 && clean:endsWith(suffix: '/') } {
-				clean: clean:substring(start: 0, end: clean:length() - 1);
-			}
-			if { clean != '' } then {
-				libTierNames:push(item: "lib{{idx}}");
-				libTierPrefixes:push(item: "{{clean}}/");
-				idx++;
-			}
+		range 0 libTierPrefixes:length() { (Int is idx)
+			libTierNames:push(item: "lib{{idx + 1}}");
 		}
 	}
 
 	local Function of Boolean is isStdlibSourcePath(String is rawPath){
-		if { rawPath == '' } then { return false; }
-		local String is sf: canonicalizePath(rawPath: rawPath);
-		local Boolean is inExplicitLib: false;
-		if { libTierPrefixes:length() > 1 } then {
-			range 1 libTierPrefixes:length() { (Int is ti)
-				if { !inExplicitLib && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
-					inExplicitLib: true;
-				}
-			}
-		}
-		if { inExplicitLib } then { return false; }
-		return sf:startsWith(prefix: 'stdlib/src/base/') || sf:contains(needle: '/stdlib/src/base/');
+		return LibCachePolicy:isStdlibPath(rawPath: rawPath, explicitLibPrefixes: libTierPrefixes);
 	}
 
 	local Function of Boolean is isStdlibTypeArg(Type is ty){
@@ -1378,40 +1353,8 @@ Class is IrBuilder{
 		return false;
 	}
 
-	local Function of Boolean is typeHasSingleUpperVar(Type is root){
-		local Array of Type is stack: Array([root]);
-		while { stack:length() > 0 } {
-			local Type is t: stack:pop();
-			if { t:name:length() == 1 } then {
-				local Int is b: t:name:byteAt(index: 0);
-				if { b >= 65 && b <= 90 } then { return true; }
-			}
-			times t:params:length() { (Int is pi) stack:add(item: t:params:get(index: pi)); }
-			if { t:hasFnParams } then {
-				times t:fnParams:length() { (Int is fi) stack:add(item: t:fnParams:get(index: fi)); }
-			}
-		}
-		return false;
-	}
-
-	local Function of Boolean is hasGenericMethod(ClassInfo is cls){
-		local Boolean is found: false;
-		each cls:members { (Member is m)
-			if { !found && m:kind == MemberKind:METHOD } then {
-				if { m:explicitTypeParams:length() > 0 || typeHasSingleUpperVar(root: m:memberType) } then {
-					found: true;
-				} else {
-					each m:params { (Parameter is p)
-						if { !found && typeHasSingleUpperVar(root: p:paramType) } then { found: true; }
-					}
-				}
-			}
-		}
-		return found;
-	}
-
 	Function of Int is libTierForClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:typeParams:length() > 0 || cls:hasGenericMethods || hasGenericMethod(cls: cls) } then { return -1; }
+		if { cls:sourceFile == '' || cls:typeParams:length() > 0 || cls:hasGenericMethods || LibCachePolicy:hasGenericMethod(cls: cls) } then { return -1; }
 		if { cls:isSpecializedGeneric } then {
 			if { !isStdlibSourcePath(rawPath: cls:sourceFile) } then { return -1; }
 			local String is lookupName: if({ specClassArgsMap:has(key: cls:name) }, { cls:name }, { cls:outerName });
@@ -1423,20 +1366,7 @@ Class is IrBuilder{
 			}
 			return 0;
 		}
-		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
-		local Int is foundTier: -1;
-		if { libTierPrefixes:length() > 1 } then {
-			range 1 libTierPrefixes:length() { (Int is ti)
-				if { foundTier < 0 && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
-					foundTier: ti;
-				}
-			}
-		}
-		if { foundTier >= 0 } then { return foundTier; }
-		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then {
-			return 0;
-		}
-		return -1;
+		return LibCachePolicy:pathTierIndex(rawPath: cls:sourceFile, libDirPrefixes: libTierPrefixes);
 	}
 
 	local Function of [ClassInfo] is sortClassesByLibTier([ClassInfo] is allClasses){
@@ -1510,37 +1440,16 @@ Class is IrBuilder{
 		return !hasAnon;
 	}
 
-	local Function of String is sanitizeNameKey(String is raw){
-		local Array of String is parts: Array();
-		times raw:length() { (Int is i)
-			local Int is b: raw:byteAt(index: i);
-			local Boolean is isAlnum: (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
-			if { isAlnum } then {
-				parts:add(item: raw:substring(start: i, end: i + 1));
-			} else {
-				parts:add(item: '_');
-			}
-		}
-		return parts:join(separator: '');
-	}
-
 	local Function of Boolean is tryLoadSpecDep(String is dir, String is depRec, Map of Boolean is seenFns){
-		local Int is t1: depRec:indexOf(search: "\t", default: -1);
-		if { t1 <= 0 } then { return false; }
-		local Int is t2: depRec:indexOfFrom(search: "\t", from: t1 + 1, default: -1);
-		if { t2 <= t1 + 1 } then { return false; }
-		local Int is t3: depRec:indexOfFrom(search: "\t", from: t2 + 1, default: -1);
-		local String is depName: depRec:substring(start: 0, end: t1);
-		local String is depKey: depRec:substring(start: t1 + 1, end: t2);
-		local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
-		local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
-		if { activeSpecSliceKey:has(key: depName) } then {
-			return activeSpecSliceKey:get(key: depName, default: '') == depKey;
+		local SpecDepRecord is rec: SpecDepRecord:decode(raw: depRec);
+		if { !rec:valid } then { return false; }
+		if { activeSpecSliceKey:has(key: rec:depName) } then {
+			return activeSpecSliceKey:get(key: rec:depName, default: '') == rec:depKey;
 		}
-		local String is depId: "{{depName}}_{{depKey}}";
+		local String is depId: rec:depId();
 		if { loadedSpecSliceIds:has(key: depId) || inProgressSpecSliceIds:has(key: depId) } then { return true; }
-		if { tplPath != '' && fileShaCached(path: tplPath) != tplSha } then { return false; }
-		local String is metaPath: "{{dir}}/{{depId}}.meta";
+		if { rec:tplPath != '' && fileShaCached(path: rec:tplPath) != rec:tplSha } then { return false; }
+		local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey);
 		if { !File:fileExists(path: metaPath) } then { return false; }
 		local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
 		local [String] is subDeps: [];
@@ -1549,7 +1458,7 @@ Class is IrBuilder{
 		local [String] is objPaths: [];
 		local Boolean is allObjsOk: true;
 		range 0 nShards { (Int is si)
-			local String is op: "{{dir}}/{{depId}}_{{si}}.o";
+			local String is op: LibCachePolicy:objPath(irDir: dir, sliceName: rec:depName, cacheKey: rec:depKey, shardIndex: si);
 			if { File:fileExists(path: op) } then {
 				objPaths:push(item: op);
 			} else {
@@ -1578,7 +1487,7 @@ Class is IrBuilder{
 		if { savedAnon < 0 } then { return false; }
 		loadedSpecSliceIds:set(key: depId, value: true);
 		if { savedAnon > anonCounter } then { anonCounter: savedAnon; }
-		activeSpecSliceKey:set(key: depName, value: depKey);
+		activeSpecSliceKey:set(key: rec:depName, value: rec:depKey);
 		each decodedFns { (String is dfn)
 			fnToSpecSliceDep:set(key: dfn, value: depRec);
 		}
@@ -1598,16 +1507,25 @@ Class is IrBuilder{
 		Map of Boolean is seenFns,
 		[String] is fnNamesOut: []
 	){
-		local String is metaPath: "{{dir}}/{{tierName}}_{{tierKey}}.meta";
-		if { !File:fileExists(path: metaPath) } then { return false; }
-		local String is metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+		local String is metaRaw: '';
 		local [String] is specDeps: [];
-		local Int is nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: specDeps) }, { 0 });
-		if { nShards < 1 } then { return false; }
+		local Int is nShards: 0;
+		if { preloadedMetaBySlice:has(key: tierName) && precomputedLibKeys:get(key: tierName, default: '') == tierKey } then {
+			local LibMetaSummary is sum: preloadedMetaBySlice:get(key: tierName, default: LibMetaSummary());
+			metaRaw: sum:metaRaw;
+			specDeps: sum:specDeps;
+			nShards: sum:shardCount;
+		} else {
+			local String is metaPath: LibCachePolicy:metaPath(irDir: dir, sliceName: tierName, cacheKey: tierKey);
+			if { !File:fileExists(path: metaPath) } then { return false; }
+			metaRaw: File:fileReadResult(path: metaPath):unwrapOr(default: '');
+			nShards: if({ metaRaw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: metaRaw, specDepsOut: specDeps) }, { 0 });
+		}
+		if { nShards < 1 || metaRaw == '' } then { return false; }
 		local [String] is objPaths: [];
 		local Boolean is allObjsOk: true;
 		range 0 nShards { (Int is si)
-			local String is op: "{{dir}}/{{tierName}}_{{tierKey}}_{{si}}.o";
+			local String is op: LibCachePolicy:objPath(irDir: dir, sliceName: tierName, cacheKey: tierKey, shardIndex: si);
 			if { File:fileExists(path: op) } then {
 				objPaths:push(item: op);
 			} else {
@@ -1838,24 +1756,7 @@ Class is IrBuilder{
 	}
 
 	Function of String is classKeyName(ClassInfo is cls){
-		local String is ns: cls:namespaceJoined();
-		local String is topName: cls:name;
-		if { cls:outerName != '' } then {
-			local Int is colIdx: cls:outerName:indexOf(search: ':', default: -1);
-			topName: if({ colIdx > 0 }, { cls:outerName:substring(start: 0, end: colIdx) }, { cls:outerName });
-		}
-		local String is raw: if({ ns != '' }, { "{{ns}}:{{topName}}" }, { topName });
-		local Array of String is parts: Array();
-		times raw:length() { (Int is i)
-			local Int is b: raw:byteAt(index: i);
-			local Boolean is isAlnum: (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
-			if { isAlnum } then {
-				parts:add(item: raw:substring(start: i, end: i + 1));
-			} else {
-				parts:add(item: '_');
-			}
-		}
-		return parts:join(separator: '');
+		return LibCachePolicy:classKeyName(cls: cls);
 	}
 
 	local Function is emitClassesWithLibCache(
@@ -1929,7 +1830,7 @@ Class is IrBuilder{
 		local Array of String is specSliceNames: Array();
 		each deferredSpecClasses { (ClassInfo is dsCls)
 			if { isCacheableSpecClass(cls: dsCls) } then {
-				local String is sName: "cls_spec_{{sanitizeNameKey(raw: dsCls:fullQualifiedName())}}";
+				local String is sName: LibCachePolicy:specSliceNameForClass(cls: dsCls);
 				if { !specGroupsByName:has(key: sName) } then {
 					specGroupsByName:set(key: sName, value: []);
 					specSliceNames:add(item: sName);
@@ -1953,13 +1854,15 @@ Class is IrBuilder{
 				local String is sLayout: abiHasher:hashSpecializedClass(
 					clsName: sName, specCls: headCls, baseTemplateName: baseTpl, typeArgs: tArgs
 				);
-				local String is cleanTplPath: canonicalizePath(rawPath: headCls:sourceFile);
+				local String is cleanTplPath: LibCachePolicy:normPath(rawPath: headCls:sourceFile);
 				local [String] is sPaths: [cleanTplPath];
 				local String is sKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
 				);
-				local String is depRec: "{{sName}}\t{{sKey}}\t{{cleanTplPath}}\t{{fileShaCached(path: cleanTplPath)}}";
+				local String is depRec: SpecDepRecord(
+					depName: sName, depKey: sKey, tplPath: cleanTplPath, tplSha: fileShaCached(path: cleanTplPath)
+				):encode();
 				if { activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey } then {
 					return;
 				}
