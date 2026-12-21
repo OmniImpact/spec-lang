@@ -2020,16 +2020,16 @@ Class is Driver{
 			llLines: llText:countByte(byteVal: 10);
 			if { tempLlPath == '' } then { tempLlPath: "{{Uri:systemTempDir()}}/_spec_stage_{{tmpTok}}.ll"; }
 			fileWrite(path: tempLlPath, content: llText);
-			if { emitOsShardsDir != '' } then {
-				local [String] is shardOses: ['linux', 'macos', 'windows'];
-				each shardOses { (String is osNm)
-					local IrModule is osMod: builtOsShardMods:get(key: osNm, default: IrModule());
-					if { osNm != effOs } then {
-						runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
-					}
-					local String is osLl: emitter:emitOsShard(mod: osMod);
-					fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
+		}
+		if { emitOsShardsDir != '' } then {
+			local [String] is shardOses: ['linux', 'macos', 'windows'];
+			each shardOses { (String is osNm)
+				local IrModule is osMod: builtOsShardMods:get(key: osNm, default: IrModule());
+				if { osNm != effOs } then {
+					runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: osMod, scope: scope, threadCount: threadCount, report: report);
 				}
+				local String is osLl: emitter:emitOsShard(mod: osMod);
+				fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
 			}
 		}
 		local Int is genMs: Process:clockMs() - builtIrGenT0;

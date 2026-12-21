@@ -4,7 +4,7 @@
 Class of SpecUnitTest is TestMetaSoundness{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, as IrBinaryCodec()]],
+		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, as IrBinaryCodec()]],
 		['base', 'compiler', 'llvm', LlvmEmitter],
 		['base', 'struct', Map],
 		['base', 'sys', 'thread', ThreadScope]
@@ -149,5 +149,34 @@ Class of SpecUnitTest is TestMetaSoundness{
 		Assert:areEqualInt(0, dstMod:functions:length());
 		Assert:areEqualInt(1, fnNames:length());
 		Assert:areEqualString('SpecSlice_run', fnNames:get(index: 0));
+	}
+
+	Function is testEmitOsShardDeclaresVtableGlobalsStringsAndDestroy(){
+		local IrModule is mod: ();
+		local IrStruct is st: (name: 'OsObj');
+		st:addField(name: '_type', ty: IrType:Ptr);
+		st:addField(name: '_vtable', ty: IrType:Ptr);
+		mod:addStruct(s: st);
+		mod:addGlobal(name: 'os_global_flag', ty: IrType:I64, initVal: '0');
+		local Int is sid: mod:internStringLiteral(value: 'hello-os');
+
+		local IrFunction is dtor: (name: 'OsObj__destroy', retType: IrType:Void);
+		dtor:addParam(name: '%self', ty: IrType:Ptr);
+		mod:addFunction(fn: dtor);
+
+		local IrFunction is osFn: (name: 'LinuxAbi_make', retType: IrType:Ptr);
+		osFn:sysAbiOs: 'linux';
+		local IrBlock is blk: osFn:addBlock(label: 'entry');
+		blk:insts:push(item: IrInst:ConstString(dst: '%s', strId: sid));
+		blk:insts:push(item: IrInst:AllocObj(dst: '%o', structName: 'OsObj', destroyFn: 'OsObj__destroy'));
+		blk:insts:push(item: IrInst:Ret(hasVal: true, val: '%o', ty: IrType:Ptr));
+		mod:addFunction(fn: osFn);
+
+		local String is ll: LlvmEmitter():emitOsShard(mod: mod);
+		Assert:isTrue(ll:contains(needle: '@.vtable.OsObj = external hidden constant i8'));
+		Assert:isTrue(ll:contains(needle: '@.typename.OsObj = external hidden constant i8'));
+		Assert:isTrue(ll:contains(needle: '@os_global_flag = external hidden global i64'));
+		Assert:isTrue(ll:contains(needle: '@.str.0 = private'));
+		Assert:isTrue(ll:contains(needle: 'declare void @OsObj__destroy(ptr %self)'));
 	}
 }

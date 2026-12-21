@@ -946,6 +946,15 @@ Class is LlvmEmitter{
 		local Str is preText: prelude:emitAllForShard(isPrimary: false, enablePrune: true);
 		local String is extDecls: emitExternalSpecDecls(mod: mod);
 		local Array of String is out: Array(["; Spec LLVM IR (sysabi OS shard)\n{{preText}}\n{{extDecls}}\n"]);
+		range 0 mod:globalNames:length() { (Int is egi)
+			local String is egn: mod:globalNames:get(index: egi);
+			local IrType is egt: mod:globalTypes:get(index: egi);
+			local Boolean is eTls: mod:globalThreadLocal:get(index: egi, default: false);
+			local Int is eArr: mod:globalArrayLen:get(index: egi, default: 0);
+			local String is eTlsKw: if({ eTls }, { 'thread_local ' }, { '' });
+			local String is eTyStr: if({ eArr > 0 }, { "[{{eArr}} x {{instEm:llvmType(ty: egt)}}]" }, { instEm:llvmType(ty: egt) });
+			out:add(item: "@{{egn}} = external hidden {{eTlsKw}}global {{eTyStr}}\n");
+		}
 		times mod:structs:length() { (Int is esi)
 			local IrStruct is est: mod:structs:get(index: esi);
 			local Array of String is eParts: Array();
@@ -954,10 +963,13 @@ Class is LlvmEmitter{
 			}
 			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
 			out:add(item: "@.typename.{{est:name}} = external hidden constant i8\n");
+			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
 		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n\n");
 		out:add(item: emitVtableForHelper());
 		local Map of Boolean is calledSyms: Map();
+		local Map of Boolean is usedStrIds: Map();
+		local [Int] is usedStrList: [];
 		range 0 mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { fn:sysAbiOs != '' && !fn:isExternal } then {
@@ -976,10 +988,28 @@ Class is LlvmEmitter{
 							},
 							IrInst:GlobalAddr: local Function(String is _d, String is gname){
 								calledSyms:set(key: gname, value: true);
+							},
+							IrInst:AllocObj: local Function(String is _d, String is _sn, String is destroyFn){
+								if { destroyFn != '' && destroyFn != 'null' } then {
+									calledSyms:set(key: destroyFn, value: true);
+								}
+							},
+							IrInst:ConstString: local Function(String is _d, Int is strId){
+								local String is sk: "{{strId}}";
+								if { !usedStrIds:has(key: sk) } then {
+									usedStrIds:set(key: sk, value: true);
+									usedStrList:push(item: strId);
+								}
 							}
 						] default {}
 					}
 				}
+			}
+		}
+		each usedStrList { (Int is sid)
+			if { sid >= 0 && sid < mod:stringLiterals:length() } then {
+				out:add(item: instEm:emitCStrGlobal(sym: "@.str.{{sid}}", val: mod:stringLiterals:get(index: sid), linkage: 'private'));
+				out:add(item: "@.str.cache.{{sid}} = internal global ptr null, align 8\n");
 			}
 		}
 		range 0 mod:functions:length() { (Int is fi)
