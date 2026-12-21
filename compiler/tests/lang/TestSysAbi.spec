@@ -7,7 +7,7 @@ Class of SpecUnitTest is TestSysAbi{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope, Assert]],
 		['base', 'struct', Array],
-		['base', 'sys', [as Mem(), as Process()]]
+		['base', 'sys', [CallbackRegistry, CStructBuf, as DynLib(), as Mem(), as Process()]]
 	];
 
 	replace [Str] is testGroup: ['lang', 'sysabi'];
@@ -62,6 +62,51 @@ Class of SpecUnitTest is TestSysAbi{
 		Assert:areEqualInt(20, Mem:loadI64(ptr: buf, byteOffset: 8));
 		Assert:areEqualInt(30, Mem:loadI64(ptr: buf, byteOffset: 16));
 		Mem:free(ptr: buf);
+	}
+
+	Function is testCallbackRegistryGenerationalHandles(){
+		local Int is h1: CallbackRegistry:register(target: 'first');
+		Assert:isTrue(h1 > 0);
+		Assert:isTrue(CallbackRegistry:isValid(handle: h1));
+		Assert:areEqualString('first', CallbackRegistry:get(handle: h1, default: '') as String);
+
+		Assert:isTrue(CallbackRegistry:unregister(handle: h1));
+		Assert:isFalse(CallbackRegistry:isValid(handle: h1));
+		Assert:areEqualString('gone', CallbackRegistry:get(handle: h1, default: 'gone') as String);
+
+		# Reusing the freed slot must produce a different generation, so h1 stays stale.
+		local Int is h2: CallbackRegistry:register(target: 'second');
+		Assert:isTrue(h2 > 0 && h2 != h1);
+		Assert:isFalse(CallbackRegistry:isValid(handle: h1));
+		Assert:areEqualString('stale', CallbackRegistry:get(handle: h1, default: 'stale') as String);
+		Assert:areEqualString('second', CallbackRegistry:get(handle: h2, default: '') as String);
+		Assert:isTrue(CallbackRegistry:unregister(handle: h2));
+	}
+
+	Function is testManagedCallbackForeignThreadAndErrorContainment(){
+		if { Process:osName() != 'linux' } then { return; }
+		# 1. Invoke managed callback from a foreign OS thread via pthread_create.
+		local Int is h: CallbackRegistry:register(target: 'hello-from-foreign-thread');
+		local Int is libc: DynLib:open(path: 'libc.so.6');
+		Assert:isTrue(libc != 0);
+		local Int is fnPthreadCreate: DynLib:requireSym(handle: libc, name: 'pthread_create');
+		local Int is fnPthreadJoin: DynLib:requireSym(handle: libc, name: 'pthread_join');
+
+		local CStructBuf is tidBuf: (bytes: 8);
+		local CStructBuf is retBuf: (bytes: 8);
+		local RawPtr is entryPtr: ManagedCallbacks:foreignEntry;
+		local Int is rc: DynLib:callI32(fnPthreadCreate, tidBuf:addr() as RawPtr, 0 as RawPtr, entryPtr, h as RawPtr);
+		Assert:areEqualInt(0, rc);
+		local Int is tid: tidBuf:getI64(offset: 0);
+		Assert:areEqualInt(0, DynLib:callI32(fnPthreadJoin, tid, retBuf:addr() as RawPtr));
+		Assert:areEqualInt(25, retBuf:getI64(offset: 0));
+		CallbackRegistry:unregister(handle: h);
+		DynLib:close(handle: libc);
+
+		# 2. Uncaught SpecError inside a managed callback must be contained (returns 0, no leaked error).
+		local Int is boomFn: (ManagedCallbacks:alwaysThrows) as Int;
+		local Int is boomRet: DynLib:callI32(boomFn, 7 as Int32);
+		Assert:areEqualInt(0, boomRet);
 	}
 
 	Function is testOsGatedSysAbiElision(){
@@ -148,5 +193,29 @@ Class is SysAbiCallbacks{
 		if { va < vb } then { return -1 as Int32; }
 		if { va > vb } then { return 1 as Int32; }
 		return 0 as Int32;
+	}
+}
+
+Class is ManagedCallbacks{
+	replace [String] is namespace: ['test', 'sysabi', 'c'];
+
+	merge [[String]] is using: [
+		['base', 'core', SpecError],
+		['base', 'sys', [CallbackRegistry, Control]]
+	];
+
+	held Boolean is managedCallbacks: true;
+
+	held Function of RawPtr is foreignEntry(RawPtr is userData){
+		local String is msg: CallbackRegistry:get(handle: userData as Int, default: '') as String;
+		local String is copy: "{{msg}}";
+		return copy:length() as RawPtr;
+	}
+
+	held Function of Int32 is alwaysThrows(Int32 is x){
+		if { (x as Int) > 0 } then {
+			Control():raiseError(error: SpecError(kind: 'ManagedCbErr', description: 'contained inside C boundary'));
+		}
+		return x;
 	}
 }

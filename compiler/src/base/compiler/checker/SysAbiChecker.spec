@@ -179,9 +179,10 @@ Class is SysAbiChecker{
 		}
 	}
 
-	## Validates all `held` extern declarations and flat C callbacks on a `sysabi` class.
+	## Validates all `held` extern declarations and flat/managed C callbacks on a `sysabi` class.
 	Function is checkSysAbiClass(ClassInfo is cls){
 		if { !cls:isSysAbi() || cls:declKind == 'Interface' } then { return; }
+		local Boolean is managed: cls:hasManagedCallbacks();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:HELD) } then {
@@ -203,7 +204,7 @@ Class is SysAbiChecker{
 						}
 					}
 				}
-				if { hasBody } then {
+				if { hasBody && !managed } then {
 					checkFlatCallbackStmts(stmts: m:body, methodName: "{{cls:name}}:{{m:name}}");
 				}
 			}
