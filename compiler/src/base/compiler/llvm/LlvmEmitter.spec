@@ -9,12 +9,19 @@ Class is LlvmEmitter{
 		['base', 'compiler', 'ir', [IrType, IrInst, IrBlock, IrParam, IrStruct, IrFunction, IrModule]],
 		['base', 'compiler', 'llvm', [LlvmRuntimePrelude, LlvmStructLayout, LlvmInstEmitter]],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', [ThreadScope, Task]]
 	];
 
 	Boolean is debugMode: false;
+	Boolean is useComdatWeakOdr: false;
 	LlvmInstEmitter is instEm: ();
 	Map of Boolean is skipEmitFnNames: Map();
+
+	local Function of Boolean is effectiveComdatWeakOdr(IrModule is mod){
+		if { mod:splitOsShards } then { return false; }
+		return useComdatWeakOdr || Process:osName() == 'windows';
+	}
 
 	Function of String is llvmType(IrType is ty){
 		return instEm:llvmType(ty: ty);
@@ -462,6 +469,7 @@ Class is LlvmEmitter{
 		Int is myShard,
 		String is myHdr,
 		Boolean is dbgFlag,
+		Boolean is comdatFlag,
 		Boolean is includeBuiltins,
 		[Int] is myBucket,
 		IrModule is mod,
@@ -483,6 +491,7 @@ Class is LlvmEmitter{
 			local LlvmEmitter is wEm: ();
 			wEm:debugMode: dbgFlag;
 			wEm:instEm:debugMode: dbgFlag;
+			wEm:instEm:useComdatWeakOdr: comdatFlag;
 			local IrModule is modLocal: modQ:pop(default: IrModule());
 			wEm:instEm:initAcyclicStructs(structs: modLocal:structs);
 			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
@@ -654,12 +663,13 @@ Class is LlvmEmitter{
 		local String is primaryHdr: emitShardHeader(mod: mod, isPrimary: true, emitStrings: false);
 		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
 
+		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
 		while { s < nShards } {
 			local String is myHdr: if({ s == 0 }, { primaryHdr }, { secondaryHdr });
 			shardTasks:push(item: spawnShardWorker(
-				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, includeBuiltins: s == 0, myBucket: buckets:get(index: s),
+				scope: scope, myShard: s, myHdr: myHdr, dbgFlag: dbgFlag, comdatFlag: comdatFlag, includeBuiltins: s == 0, myBucket: buckets:get(index: s),
 				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 			));
 			s++;
@@ -765,11 +775,12 @@ Class is LlvmEmitter{
 		partitionFunctionsLpt(weights: weights, nShards: nShards, buckets: buckets, ownerShard: ownerShard);
 
 		local String is secondaryHdr: emitShardHeader(mod: mod, isPrimary: false, emitStrings: false);
+		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local [Task of String] is shardTasks: [];
 		local Int is s: 0;
 		while { s < nShards } {
 			shardTasks:push(item: spawnShardWorker(
-				scope: scope, myShard: s, myHdr: secondaryHdr, dbgFlag: false, includeBuiltins: false, myBucket: buckets:get(index: s),
+				scope: scope, myShard: s, myHdr: secondaryHdr, dbgFlag: false, comdatFlag: comdatFlag, includeBuiltins: false, myBucket: buckets:get(index: s),
 				mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 			));
 			s++;
@@ -830,7 +841,7 @@ Class is LlvmEmitter{
 			if { bucket:length() > 0 } then {
 				hasTask:push(item: true);
 				tasks:push(item: spawnShardWorker(
-					scope: scope, myShard: 0, myHdr: secondaryHdr, dbgFlag: false, includeBuiltins: false, myBucket: bucket,
+					scope: scope, myShard: 0, myHdr: secondaryHdr, dbgFlag: false, comdatFlag: effectiveComdatWeakOdr(mod: mod), includeBuiltins: false, myBucket: bucket,
 					mod: mod, ownerShard: ownerShard, fnDecls: fnDecls, fnAvailExt: fnAvailExt
 				));
 			} else {
@@ -852,6 +863,7 @@ Class is LlvmEmitter{
 
 	Function of String is emitModule(IrModule is mod){
 		instEm:debugMode: debugMode;
+		instEm:useComdatWeakOdr: effectiveComdatWeakOdr(mod: mod);
 		instEm:initAcyclicStructs(structs: mod:structs);
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
 		if { debugMode } then {
@@ -875,6 +887,7 @@ Class is LlvmEmitter{
 	local Function of Task of String is spawnModuleChunkWorker(
 		ThreadScope is scope,
 		IrModule is mod,
+		Boolean is comdatFlag,
 		Int is sIdx,
 		Int is eIdx
 	){
@@ -882,6 +895,7 @@ Class is LlvmEmitter{
 		modQ:push(item: mod);
 		return scope:spawnTyped(task: local Function of String(){
 			local LlvmInstEmitter is wInst: ();
+			wInst:useComdatWeakOdr: comdatFlag;
 			local IrModule is modLocal: modQ:pop(default: IrModule());
 			wInst:initAcyclicStructs(structs: modLocal:structs);
 			local Array of String is chunk: Array();
@@ -919,6 +933,7 @@ Class is LlvmEmitter{
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;
+		local Boolean is comdatFlag: effectiveComdatWeakOdr(mod: mod);
 		local [Task of String] is workerTasks: [];
 		local Int is curStart: 0;
 		local Int is w: 0;
@@ -927,7 +942,7 @@ Class is LlvmEmitter{
 			local Int is sIdx: curStart;
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
-			workerTasks:push(item: spawnModuleChunkWorker(scope: scope, mod: mod, sIdx: sIdx, eIdx: eIdx));
+			workerTasks:push(item: spawnModuleChunkWorker(scope: scope, mod: mod, comdatFlag: comdatFlag, sIdx: sIdx, eIdx: eIdx));
 			w++;
 		}
 		local Array of String is out: Array([emitModuleHeader(mod: mod)]);
@@ -941,6 +956,7 @@ Class is LlvmEmitter{
 	## functions and extern declarations, plus external declarations for any core helpers they call.
 	Function of String is emitOsShard(IrModule is mod){
 		instEm:debugMode: false;
+		instEm:useComdatWeakOdr: false;
 		instEm:initAcyclicStructs(structs: mod:structs);
 		local LlvmRuntimePrelude is prelude: ();
 		local Str is preText: prelude:emitAllForShard(isPrimary: false, enablePrune: true);

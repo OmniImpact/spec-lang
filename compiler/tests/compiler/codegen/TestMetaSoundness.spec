@@ -179,4 +179,22 @@ Class of SpecUnitTest is TestMetaSoundness{
 		Assert:isTrue(ll:contains(needle: '@.str.0 = private'));
 		Assert:isTrue(ll:contains(needle: 'declare void @OsObj__destroy(ptr %self)'));
 	}
+
+	Function is testWindowsComdatForWeakOdrHelpers(){
+		local IrModule is mod: ();
+		local IrFunction is concatFn: (name: '__spec_concat_ppp', retType: IrType:Ptr);
+		local IrBlock is blk: concatFn:addBlock(label: 'entry');
+		blk:append(inst: IrInst:Ret(hasVal: true, val: 'null', ty: IrType:Ptr));
+		mod:addFunction(fn: concatFn);
+
+		local LlvmEmitter is winEm: ();
+		winEm:useComdatWeakOdr: true;
+		local String is winLl: winEm:emitModule(mod: mod);
+		Assert:isTrue(winLl:contains(needle: '$__spec_concat_ppp = comdat any'));
+		Assert:isTrue(winLl:contains(needle: 'define weak_odr ptr @__spec_concat_ppp() comdat {'));
+
+		mod:splitOsShards: true;
+		local String is bootLl: winEm:emitModule(mod: mod);
+		Assert:isFalse(bootLl:contains(needle: 'comdat'));
+	}
 }

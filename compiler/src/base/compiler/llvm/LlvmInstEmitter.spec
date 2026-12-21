@@ -12,6 +12,7 @@ Class is LlvmInstEmitter{
 	];
 
 	Boolean is debugMode: false;
+	Boolean is useComdatWeakOdr: false;
 	Map of Boolean is acyclicStructs: Map();
 	[String] is dbgNodes: [];
 	Map of Int is dbgFileIds: Map();
@@ -451,9 +452,14 @@ Class is LlvmInstEmitter{
 			}
 		}
 
-		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { '' });
-		if { !availableExternally && (fn:isSpecializedGeneric || fn:name:startsWith(prefix: '__spec_concat_') || fn:name:contains(needle: '__cspec_')) } then { linkage: 'weak_odr '; }
-		local Array of String is out: Array(["define {{linkage}}{{retStr}} @{{fn:name}}({{paramsStr}}){{inlineAttr}}{{spAttr}} {\n"]);
+		local Boolean is isWeakOdr: !availableExternally && (
+			fn:isSpecializedGeneric || fn:name:startsWith(prefix: '__spec_concat_') || fn:name:contains(needle: '__cspec_')
+		);
+		local String is linkage: if({ availableExternally }, { 'available_externally ' }, { if({ isWeakOdr }, { 'weak_odr ' }, { '' }) });
+		local Boolean is emitComdat: isWeakOdr && useComdatWeakOdr;
+		local String is comdatDecl: if({ emitComdat }, { "${{fn:name}} = comdat any\n" }, { '' });
+		local String is comdatAttr: if({ emitComdat }, { ' comdat' }, { '' });
+		local Array of String is out: Array(["{{comdatDecl}}define {{linkage}}{{retStr}} @{{fn:name}}({{paramsStr}}){{inlineAttr}}{{comdatAttr}}{{spAttr}} {\n"]);
 		times fn:blocks:length() { (Int is bi)
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			out:add(item: "{{blk:label}}:\n");

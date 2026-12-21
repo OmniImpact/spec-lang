@@ -723,7 +723,7 @@ int32_t spec_visit_registry_len(void) {
 }
 
 /* Unified thread-local OS error capture */
-#if defined(_WIN32)
+#if defined(_MSC_VER)
 static __declspec(thread) long long _spec_os_last_errno = 0;
 static __declspec(thread) char _spec_os_last_err[512] = {0};
 #else
