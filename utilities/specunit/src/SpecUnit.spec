@@ -256,6 +256,7 @@ Class is SpecUnit{
 							specBin: specBin,
 							root: root,
 							srcDirsJoined: srcDirsJoined,
+							srcDirFlags: srcDirFlags,
 							useLlvm: useLlvm,
 							timeoutSec: timeoutSec,
 							compileTimeoutSec: compileTimeoutSec,
@@ -376,6 +377,48 @@ Class is SpecUnit{
 		}
 	}
 
+	local Function is drainBatchOutBuf(
+		String is outBuf,
+		Int is threadIndex,
+		SpecTestScheduler is sched,
+		ThreadScope is scope,
+		Map of Int is idxBySrc,
+		Map of String is binBySrc,
+		Map of Boolean is seenDone,
+		Array of String is diagHolder,
+		Array of String is currentSrcHolder,
+		Array of Int is lastProgressHolder,
+		Boolean is flushRemainder
+	){
+		local String is cur: outBuf;
+		local Int is nl: cur:indexOf(search: "\n");
+		while { nl >= 0 } {
+			local String is ln: cur:substring(start: 0, end: nl):trim();
+			cur: cur:substring(start: nl + 1, end: cur:length());
+			if { ln:startsWith(prefix: '=== BATCH_ITEM ') && ln:endsWith(suffix: ' ===') } then {
+				currentSrcHolder:set(index: 0, item: ln:substring(start: 15, end: ln:length() - 4):trim());
+			}
+			if { :handleBatchLine(
+				ln: ln, threadIndex: threadIndex, sched: sched, scope: scope,
+				idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone, diagHolder: diagHolder
+			) } then {
+				lastProgressHolder:set(index: 0, item: Process:clockMs());
+				if { ln:startsWith(prefix: '=== BATCH_RESULT ') } then {
+					currentSrcHolder:set(index: 0, item: '');
+				}
+			}
+			nl: cur:indexOf(search: "\n");
+		}
+		if { flushRemainder && cur:trim() != '' } then {
+			:handleBatchLine(
+				ln: cur:trim(), threadIndex: threadIndex, sched: sched, scope: scope,
+				idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone, diagHolder: diagHolder
+			);
+			cur: '';
+		}
+		diagHolder:set(index: 1, item: cur);
+	}
+
 	local Function is runCompileBatchForWorker(
 		Int is threadIndex,
 		SpecTestScheduler is sched,
@@ -384,6 +427,7 @@ Class is SpecUnit{
 		String is specBin,
 		String is root,
 		String is srcDirsJoined,
+		String is srcDirFlags,
 		Boolean is useLlvm,
 		Int is timeoutSec,
 		Int is compileTimeoutSec: 300,
@@ -409,32 +453,60 @@ Class is SpecUnit{
 			:waitForMemoryBudget(threadIndex: threadIndex, minAvailMb: minAvailMb);
 			:runCompileBatchChunk(
 				threadIndex: threadIndex, chunkId: chunkId, sched: sched, scope: scope,
-				bucket: chunk, specBin: specBin, root: root, srcDirsJoined: srcDirsJoined,
+				bucket: chunk, specBin: specBin, root: root, srcDirsJoined: srcDirsJoined, srcDirFlags: srcDirFlags,
 				useLlvm: useLlvm, timeoutSec: timeoutSec, compileTimeoutSec: compileTimeoutSec, compilerThreads: compilerThreads
 			);
+			# Drain ready compiled binaries between chunks (never while a batch pipe is open).
+			local ReadyRunItem is rItem: sched:nextReadyRun();
+			while { rItem:idx >= 0 } {
+				sched:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
+				:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
+				sched:markWorkerIdle(threadIndex: threadIndex);
+				rItem: sched:nextReadyRun();
+			}
 			offset: endIdx;
 			chunkId: chunkId + 1;
 		}
 	}
 
-	local Function is failRemainingBatchItems(
+	local Function is recoverUnfinishedBatchItems(
+		Int is threadIndex,
 		SpecTestScheduler is sched,
 		ThreadScope is scope,
 		Array of Int is bucket,
+		String is specBin,
 		String is root,
+		String is srcDirFlags,
+		Int is compileTimeoutSec,
+		Int is compilerThreads,
 		Map of String is binBySrc,
 		Map of Boolean is seenDone,
+		String is currentSrc,
 		String is failDiag
 	){
+		local Boolean is failedBlamed: false;
 		range 0 bucket:length() { (Int is bi)
 			local Int is idx: bucket:get(index: bi);
 			local WorkItem is item: sched:compileQueue:get(index: idx);
 			local String is src: :resolveItemPath(root: root, relOrAbs: item:path);
 			if { !seenDone:has(key: src) } then {
-				:finishBatchItem(
-					sched: sched, scope: scope, item: item, idx: idx,
-					binPath: binBySrc:get(key: src, default: ''), exitCode: 1, diag: failDiag
-				);
+				local Boolean is isCulprit: (currentSrc != '' && src == currentSrc) || (currentSrc == '' && !failedBlamed);
+				if { isCulprit } then {
+					failedBlamed: true;
+					:finishBatchItem(
+						sched: sched, scope: scope, item: item, idx: idx,
+						binPath: binBySrc:get(key: src, default: ''), exitCode: 1, diag: failDiag
+					);
+				} else {
+					# Re-run unstarted items in isolated compiler processes so one failure never cascades.
+					sched:markStarted(threadIndex: threadIndex, item: item);
+					:compileItem(
+						sched: sched, scope: scope, item: item, idx: idx,
+						specBin: specBin, root: root, srcDirFlags: srcDirFlags,
+						timeoutSec: compileTimeoutSec, compilerThreads: compilerThreads
+					);
+					sched:markWorkerIdle(threadIndex: threadIndex);
+				}
 			}
 		}
 	}
@@ -448,6 +520,7 @@ Class is SpecUnit{
 		String is specBin,
 		String is root,
 		String is srcDirsJoined,
+		String is srcDirFlags,
 		Boolean is useLlvm,
 		Int is timeoutSec,
 		Int is compileTimeoutSec: 300,
@@ -489,17 +562,20 @@ Class is SpecUnit{
 		local ProcessPipe is pipe: ();
 		if { !pipe:spawn(command: specBin, args: args, cwd: root) } then {
 			:safeRemove(path: batchFile);
-			:failRemainingBatchItems(
-				sched: sched, scope: scope, bucket: bucket, root: root,
-				binBySrc: binBySrc, seenDone: seenDone, failDiag: "failed to spawn batch compiler: {{specBin}}"
+			:recoverUnfinishedBatchItems(
+				threadIndex: threadIndex, sched: sched, scope: scope, bucket: bucket,
+				specBin: specBin, root: root, srcDirFlags: srcDirFlags,
+				compileTimeoutSec: compileTimeoutSec, compilerThreads: compilerThreads,
+				binBySrc: binBySrc, seenDone: seenDone, currentSrc: '',
+				failDiag: "failed to spawn batch compiler: {{specBin}}"
 			);
 			sched:markWorkerIdle(threadIndex: threadIndex);
 			return;
 		}
-		local String is outBuf: '';
-		local Array of String is diagHolder: Array(['']);
+		local Array of String is diagHolder: Array(['', '']);
+		local Array of String is currentSrcHolder: Array(['']);
+		local Array of Int is lastProgressHolder: Array([Process:clockMs()]);
 		local Int is itemTimeoutMs: compileTimeoutSec * 1000;
-		local Int is lastProgressMs: Process:clockMs();
 		local Boolean is timedOut: false;
 		local Boolean is alive: true;
 		while { alive } {
@@ -508,38 +584,32 @@ Class is SpecUnit{
 			if { errChunk != '' } then { diagHolder:set(index: 0, item: diagHolder:get(index: 0) . errChunk); }
 			local Boolean is didWork: outChunk != '' || errChunk != '';
 			if { outChunk != '' } then {
-				outBuf: outBuf . outChunk;
-				local Int is nl: outBuf:indexOf(search: "\n");
-				while { nl >= 0 } {
-					local String is ln: outBuf:substring(start: 0, end: nl):trim();
-					outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
-					if { :handleBatchLine(
-						ln: ln, threadIndex: threadIndex, sched: sched, scope: scope,
-						idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone, diagHolder: diagHolder
-					) } then {
-						lastProgressMs: Process:clockMs();
-					}
-					nl: outBuf:indexOf(search: "\n");
-				}
-			}
-			if { !didWork } then {
-				local ReadyRunItem is rItem: sched:nextReadyRun();
-				if { rItem:idx >= 0 } then {
-					didWork: true;
-					sched:markRunning(threadIndex: threadIndex, itemPath: rItem:item:path);
-					:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
-					sched:markWorkerIdle(threadIndex: threadIndex);
-					lastProgressMs: Process:clockMs();
-				}
+				:drainBatchOutBuf(
+					outBuf: diagHolder:get(index: 1) . outChunk, threadIndex: threadIndex, sched: sched, scope: scope,
+					idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone,
+					diagHolder: diagHolder, currentSrcHolder: currentSrcHolder, lastProgressHolder: lastProgressHolder,
+					flushRemainder: false
+				);
 			}
 			if { !didWork && !pipe:isAlive() } then {
 				alive: false;
-			} else if { Process:clockMs() - lastProgressMs > itemTimeoutMs } then {
+			} else if { Process:clockMs() - lastProgressHolder:get(index: 0) > itemTimeoutMs } then {
 				timedOut: true;
 				alive: false;
 			} else if { !didWork } then {
 				Process:sleep(milliseconds: 5);
 			}
+		}
+		if { !timedOut } then {
+			local String is tailOut: pipe:readChunk(maxBytes: 16384);
+			local String is tailErr: pipe:readErrChunk(maxBytes: 16384);
+			if { tailErr != '' } then { diagHolder:set(index: 0, item: diagHolder:get(index: 0) . tailErr); }
+			:drainBatchOutBuf(
+				outBuf: diagHolder:get(index: 1) . tailOut, threadIndex: threadIndex, sched: sched, scope: scope,
+				idxBySrc: idxBySrc, binBySrc: binBySrc, seenDone: seenDone,
+				diagHolder: diagHolder, currentSrcHolder: currentSrcHolder, lastProgressHolder: lastProgressHolder,
+				flushRemainder: true
+			);
 		}
 		pipe:close();
 		:safeRemove(path: batchFile);
@@ -548,9 +618,12 @@ Class is SpecUnit{
 			{ "batch compilation timed out after {{compileTimeoutSec}}s (killed)\n{{diagHolder:get(index: 0)}}" },
 			{ diagHolder:get(index: 0) }
 		);
-		:failRemainingBatchItems(
-			sched: sched, scope: scope, bucket: bucket, root: root,
-			binBySrc: binBySrc, seenDone: seenDone, failDiag: failDiag
+		:recoverUnfinishedBatchItems(
+			threadIndex: threadIndex, sched: sched, scope: scope, bucket: bucket,
+			specBin: specBin, root: root, srcDirFlags: srcDirFlags,
+			compileTimeoutSec: compileTimeoutSec, compilerThreads: compilerThreads,
+			binBySrc: binBySrc, seenDone: seenDone, currentSrc: currentSrcHolder:get(index: 0),
+			failDiag: failDiag
 		);
 		sched:markWorkerIdle(threadIndex: threadIndex);
 	}
