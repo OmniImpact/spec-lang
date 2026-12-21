@@ -361,7 +361,7 @@ Class is IrReachabilityAnalyzer{
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
-			if { m:kind == MemberKind:METHOD } then {
+			if { m:kind == MemberKind:METHOD && !m:isSpecializedGeneric } then {
 				local Int is ovIdx: mCounts:get(key: m:name, default: 0);
 				mCounts:set(key: m:name, value: ovIdx + 1);
 				if { m:name != 'init' && m:name != 'destroy' && !m:hasModifier(kw: Keyword:HELD) } then {
@@ -1163,18 +1163,25 @@ Class is IrReachabilityAnalyzer{
 	}
 
 	local Function is seedReachableRoots([ClassInfo] is allClasses, String is entryClass){
+		local Boolean is hasOmittedLib: false;
+		each allClasses { (ClassInfo is oc)
+			if { oc:bodiesOmitted } then { hasOmittedLib: true; }
+		}
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			local ClassInfo is cls: allClasses:get(index: ci);
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
 			local Boolean is isLibCls: b:useLibCache && !cls:name:contains(needle: '__') && b:libTierForClass(cls: cls) >= 0;
-			if { isSysCls || entryClass == '' || isLibCls } then {
+			local Boolean is keepForOmitted: hasOmittedLib && !cls:bodiesOmitted && !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0;
+			if { isSysCls || entryClass == '' || isLibCls || keepForOmitted } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
 					if { m:kind == MemberKind:METHOD } then {
-						enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
-						if { isLibCls && !m:hasModifier(kw: Keyword:LOCAL) } then {
+						if { isSysCls || entryClass == '' || isLibCls || !m:hasModifier(kw: Keyword:LOCAL) } then {
+							enqueueReachKey(cmKey: "{{sname}}:{{m:name}}");
+						}
+						if { (isLibCls || keepForOmitted) && !m:hasModifier(kw: Keyword:LOCAL) } then {
 							markClassMethodHierarchy(sname: sname, mname: m:name);
 						}
 					}
@@ -1262,6 +1269,60 @@ Class is IrReachabilityAnalyzer{
 					}
 				}
 			}
+		}
+		# Transitive propagation: if a generic template is kept (bareTemplateUsed),
+		# any generic template referenced in its own members/body (even with type
+		# args like `EnumCollector of T`) lowers to the bare struct name when the
+		# outer template is lowered unspecialized.
+		local Boolean is propChanged: true;
+		while { propChanged } {
+			propChanged: false;
+			times classes:length() { (Int is pci)
+				local ClassInfo is pcls: classes:get(index: pci);
+				if { pcls:typeParams:length() > 0 && b:bareTemplateUsed:has(key: pcls:name) } then {
+					local Int is beforeCount: b:bareTemplateUsed:keys():length();
+					markAllReferencedTemplates(cls: pcls);
+					if { b:bareTemplateUsed:keys():length() > beforeCount } then { propChanged: true; }
+				}
+			}
+		}
+	}
+
+	local Function is markAllReferencedTemplates(ClassInfo is cls){
+		times cls:members:length() { (Int is mi)
+			local Member is m: cls:members:get(index: mi);
+			if { m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
+				if { m:kind == MemberKind:FIELD || m:kind == MemberKind:METHOD } then {
+					markAnyTemplateTypeUse(t: m:memberType);
+					times m:params:length() { (Int is pi)
+						markAnyTemplateTypeUse(t: m:params:get(index: pi):paramType);
+					}
+				}
+				if { m:kind == MemberKind:METHOD && m:body:length() > 0 } then {
+					markAnyTemplateStmtUse(stmts: m:body);
+				}
+			}
+		}
+	}
+
+	local Function is markAnyTemplateTypeUse(Type is t){
+		if { t:name == '' } then { return; }
+		if { b:templateNames:has(key: t:name) } then {
+			b:bareTemplateUsed:set(key: t:name, value: true);
+		}
+		times t:params:length() { (Int is i)
+			markAnyTemplateTypeUse(t: t:params:get(index: i));
+		}
+	}
+
+	local Function is markAnyTemplateStmtUse([Statement] is stmts){
+		times stmts:length() { (Int is si)
+			match stmts:get(index: si) when [
+				Statement:VarDecl: local Function([String] is _mods, Type is t, String is _name, Expression is _initExpr, Boolean is _hasInit){
+					markAnyTemplateTypeUse(t: t);
+				},
+				else: {}
+			]
 		}
 	}
 

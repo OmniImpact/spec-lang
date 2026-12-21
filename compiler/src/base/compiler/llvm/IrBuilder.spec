@@ -1041,18 +1041,14 @@ Class is IrBuilder{
 			if { tnCls:typeParams:length() > 0 } then { templateNames:set(key: tnCls:name, value: true); }
 		}
 		scanBareTemplateUse(classes: allClasses);
-		local Map of Boolean is instantiatedBases: Map();
-		local Array of String is sbKeys: specBaseMap:keys();
-		times sbKeys:length() { (Int is sbi)
-			instantiatedBases:set(key: specBaseMap:get(key: sbKeys:get(index: sbi, default: ''), default: ''), value: true);
-		}
 		local [ClassInfo] is emittableClasses: [];
 		local Int is eci: 0;
 		while { eci < allClasses:length() } {
 			local ClassInfo is ec: allClasses:get(index: eci);
-			local Boolean is isDeadTemplate: ec:typeParams:length() > 0 && ec:name != 'Array'
-				&& ec:name != 'Map' && ec:name != 'List'
-				&& instantiatedBases:has(key: ec:name) && !bareTemplateUsed:has(key: ec:name);
+			local Boolean is isDeadTemplate: ec:typeParams:length() > 0 && ec:outerName == ''
+				&& ec:typeParamDefaults:length() == 0
+				&& ec:name != 'Array' && ec:name != 'Map' && ec:name != 'List'
+				&& !bareTemplateUsed:has(key: ec:name);
 			if { !isDeadTemplate } then { emittableClasses:push(item: ec); }
 			eci++;
 		}

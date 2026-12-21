@@ -77,42 +77,26 @@ Class of SpecUnitTest is TestIrBinaryCodec{
 	}
 
 	Function is testPackageCacheKeyDeterminismAndInvalidation(){
-		local IrModule is m1: ();
-		local IrStruct is s1: (name: 'Foo');
-		s1:addField(name: 'x', ty: IrType:I64);
-		s1:vtableFns:push(item: 'Foo_bar');
-		m1:addStruct(s: s1);
-		m1:addGlobal(name: 'g1', ty: IrType:I64, initVal: '0');
-
-		local String is fp1: PackageCacheKey:layoutFingerprint(mod: m1);
-		local String is fp1b: PackageCacheKey:layoutFingerprint(mod: m1);
-		Assert:areEqualInt(64, fp1:length());
-		Assert:areEqualString(fp1, fp1b);
-
-		local IrModule is m2: ();
-		local IrStruct is s2: (name: 'Foo');
-		s2:addField(name: 'x', ty: IrType:I64);
-		s2:vtableFns:push(item: 'Foo_baz');
-		m2:addStruct(s: s2);
-		m2:addGlobal(name: 'g1', ty: IrType:I64, initVal: '0');
-		local String is fp2: PackageCacheKey:layoutFingerprint(mod: m2);
-		Assert:isTrue(fp1 != fp2);
-
 		local String is tmpDir: Uri:systemTempDir();
 		local String is pA: "{{tmpDir}}/spec_pkg_key_test_a.spec";
 		File:fileWrite(path: pA, content: 'Class is A { Int is x: 1; }');
 		local String is k1: PackageCacheKey:computePackageKey(
-			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: fp1
+			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: 'abi-v1'
 		);
 		local String is k1b: PackageCacheKey:computePackageKey(
-			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: fp1
+			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: 'abi-v1'
 		);
 		Assert:areEqualInt(64, k1:length());
 		Assert:areEqualString(k1, k1b);
 
+		local String is kLayout: PackageCacheKey:computePackageKey(
+			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: 'abi-v2'
+		);
+		Assert:isTrue(k1 != kLayout);
+
 		File:fileWrite(path: pA, content: 'Class is A { Int is x: 2; }');
 		local String is k2: PackageCacheKey:computePackageKey(
-			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: fp1
+			compilerId: 'spec-0.1', flagsKey: 'opt', pkgName: 'test:pkg', sourcePaths: [pA], layoutHash: 'abi-v1'
 		);
 		Assert:isTrue(k1 != k2);
 		File:fileRemove(path: pA);

@@ -465,7 +465,7 @@ Class is SpecUnit{
 				:executeReadyItem(sched: sched, scope: scope, rItem: rItem, specBin: specBin, root: root, timeoutSec: timeoutSec);
 				sched:markWorkerIdle(threadIndex: threadIndex);
 			}
-			if { !pipe:isAlive() && outChunk == '' && errChunk == '' } then {
+			if { !didWork && !pipe:isAlive() } then {
 				alive: false;
 			} else if { !didWork } then {
 				Process:sleep(milliseconds: 5);

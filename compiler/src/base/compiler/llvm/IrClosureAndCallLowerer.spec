@@ -1206,6 +1206,16 @@ Class is IrClosureAndCallLowerer{
 		return res;
 	}
 
+	local Function of String is zeroValForIrType(IrType is ty){
+		return match(on: ty, when: [
+			IrType:I1: { 'false' },
+			IrType:F32: { '0.0' },
+			IrType:F64: { '0.0' },
+			IrType:Ptr: { 'null' },
+			else: { '0' }
+		]);
+	}
+
 	local Function of String is emitVtableOrDirectCall(
 		Int is vslot,
 		String is recvStruct,
@@ -1219,10 +1229,16 @@ Class is IrClosureAndCallLowerer{
 		local String is dst: '';
 		if { hasDst } then { dst: b:nextTmp(); }
 		if { vslot >= 0 } then {
+			local IrStruct is vtSt: b:mod:findStruct(name: recvStruct);
+			local Boolean is isAbstractSlot: vslot < vtSt:vtableFns:length() && vtSt:vtableFns:get(index: vslot) == 'null';
 			local String is recvPtr: if({ argVals:length() > 0 }, { argVals:get(index: 0) }, { 'null' });
 			if { recvPtr == 'null' } then {
-				b:emit(inst: IrInst:IrCall(dst: dst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
-				b:emitCheckUnwindAfterCall(callee: dirCallee);
+				if { isAbstractSlot } then {
+					if { hasDst } then { dst: zeroValForIrType(ty: callRetTy); }
+				} else {
+					b:emit(inst: IrInst:IrCall(dst: dst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
+					b:emitCheckUnwindAfterCall(callee: dirCallee);
+				}
 			} else {
 				local String is resSlot: '';
 				if { hasDst } then {
@@ -1266,11 +1282,17 @@ Class is IrClosureAndCallLowerer{
 
 				local IrBlock is dirBlk: b:curFn:addBlock(label: dirLbl);
 				b:switchBlock(blk: dirBlk);
-				local String is dirDst: '';
-				if { hasDst } then { dirDst: b:nextTmp(); }
-				b:emit(inst: IrInst:IrCall(dst: dirDst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
-				if { hasDst } then {
-					b:emit(inst: IrInst:Store(slot: resSlot, val: dirDst, ty: callRetTy));
+				if { isAbstractSlot } then {
+					if { hasDst } then {
+						b:emit(inst: IrInst:Store(slot: resSlot, val: zeroValForIrType(ty: callRetTy), ty: callRetTy));
+					}
+				} else {
+					local String is dirDst: '';
+					if { hasDst } then { dirDst: b:nextTmp(); }
+					b:emit(inst: IrInst:IrCall(dst: dirDst, hasDst: hasDst, retType: callRetTy, callee: dirCallee, argTypes: argTypes, args: argVals));
+					if { hasDst } then {
+						b:emit(inst: IrInst:Store(slot: resSlot, val: dirDst, ty: callRetTy));
+					}
 				}
 				b:terminate(inst: IrInst:Br(target: endLbl));
 
