@@ -49,6 +49,14 @@ Class is SysAbiChecker{
 			}
 			return true;
 		}
+		if { tBase == 'DynLib' || tBase == 'base:sys:DynLib' || cd:bareProvider == 'DynLib' || cd:bareProvider == 'base:sys:DynLib' } then {
+			return nm == 'callI64' || nm == 'callI32' || nm == 'callU32'
+				|| nm == 'callI16' || nm == 'callU16'
+				|| nm == 'callI8' || nm == 'callU8'
+				|| nm == 'callF64' || nm == 'callF32'
+				|| nm == 'callPtr' || nm == 'callVoid'
+				|| nm == 'callVarI32' || nm == 'callVarI64' || nm == 'callVarVoid';
+		}
 		if { tBase != '' && tc:isRegisteredClassName(name: tBase) } then {
 			local ClassInfo is tCls: tc:findClass(name: tBase);
 			if { tCls:isSysAbi() } then { return true; }

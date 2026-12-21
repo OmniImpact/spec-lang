@@ -95,4 +95,25 @@ Class is App{
 			expect: "cannot call non-flat method 'raiseError'"
 		);
 	}
+
+	Function is testRejectsDynLibOpenInCallback(){
+		Assert:compilerRejects(
+			source: '''
+Class is BadCb{
+	replace [String] is namespace: ['test', 'sysabi', 'c'];
+	merge [[String]] is using: [
+		['base', 'sys', as DynLib()]
+	];
+	held Function of Int32 is cb(Int32 is x){
+		DynLib:open(path: 'libc.so.6');
+		return x;
+	}
+}
+Class is App{
+	replace Function is init(Map of String is args){}
+}
+''',
+			expect: "cannot call non-flat method 'open'"
+		);
+	}
 }

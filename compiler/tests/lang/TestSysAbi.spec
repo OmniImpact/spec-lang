@@ -48,6 +48,22 @@ Class of SpecUnitTest is TestSysAbi{
 		Mem:free(ptr: buf);
 	}
 
+	Function is testFlatCallbackCallingDynLib(){
+		SysAbiCallbacks:helperFn:set(value: (SysAbiCallbacks:cmpHelper) as Int);
+		local Int is buf: Mem:alloc(bytes: 24);
+		Mem:storeI64(ptr: buf, byteOffset: 0, val: 30);
+		Mem:storeI64(ptr: buf, byteOffset: 8, val: 10);
+		Mem:storeI64(ptr: buf, byteOffset: 16, val: 20);
+
+		local RawPtr is cmpPtr: SysAbiCallbacks:cmpViaDynLib;
+		SysAbiLibC:qsort(base: buf as RawPtr, nmemb: 3, size: 8, compar: cmpPtr);
+
+		Assert:areEqualInt(10, Mem:loadI64(ptr: buf, byteOffset: 0));
+		Assert:areEqualInt(20, Mem:loadI64(ptr: buf, byteOffset: 8));
+		Assert:areEqualInt(30, Mem:loadI64(ptr: buf, byteOffset: 16));
+		Mem:free(ptr: buf);
+	}
+
 	Function is testOsGatedSysAbiElision(){
 		local String is os: Process:osName();
 		local Array of String is lines: Array([
@@ -103,10 +119,27 @@ Class is SysAbiCallbacks{
 	replace [String] is namespace: ['test', 'sysabi', 'c'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()]
+		['base', 'sys', [as DynLib(), as Mem()]]
 	];
 
 	held |Int| is callCount: 0;
+	held |Int| is helperFn: 0;
+
+	held Function of Int32 is cmpHelper(Int is va, Int is vb){
+		if { va < vb } then { return -1 as Int32; }
+		if { va > vb } then { return 1 as Int32; }
+		return 0 as Int32;
+	}
+
+	held Function of Int32 is cmpViaDynLib(RawPtr is a, RawPtr is b){
+		local Int is va: Mem:loadI64(ptr: a as Int, byteOffset: 0);
+		local Int is vb: Mem:loadI64(ptr: b as Int, byteOffset: 0);
+		local Int is fn: SysAbiCallbacks:helperFn:get();
+		local Int is r: DynLib:callI32(fn, va, vb);
+		if { r < 0 } then { return -1 as Int32; }
+		if { r > 0 } then { return 1 as Int32; }
+		return 0 as Int32;
+	}
 
 	held Function of Int32 is cmpI64(RawPtr is a, RawPtr is b){
 		SysAbiCallbacks:callCount:add(delta: 1);
