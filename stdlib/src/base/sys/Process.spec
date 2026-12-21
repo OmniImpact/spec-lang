@@ -15,8 +15,19 @@ Class is Process{
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Time()],
+		['base', 'sysabi', 'interfaces', ProcessAbi],
+		['base', 'sysabi', 'linux', LinuxProcessAbi],
 		['base', 'sysinternal', Process]
 	];
+
+	held Boolean is isLinux: Process:detectLinux();
+	held ProcessAbi is linuxAbi: LinuxProcessAbi();
+
+	local held Function of Boolean is detectLinux(){
+		local Int is cstr: base:sysinternal:Process:pal_os_name();
+		if { cstr == 0 } then { return false; }
+		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr)) == 'linux';
+	}
 
 	## Atomic monitor state block (9 x i64 slots: state, samples, memSum, peakMem, peakCpu, startWall, startCpu, totalWall, totalCpu).
 	held Int is monBuf: Process:allocMonBuf();
@@ -73,7 +84,11 @@ Class is Process{
 	Function of Int is execute(String is command, Array of String is args){
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
-		local Int is code: base:sysinternal:Process:pal_process_execute_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n);
+		local Int is code: if({ Process:isLinux }, {
+			Process:linuxAbi:execute(cmdCstr: cstrAddr(s: command), argvAddr: argvBuf, nargs: n)
+		}, {
+			base:sysinternal:Process:pal_process_execute_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n)
+		});
 		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		return code;
 	}
@@ -95,7 +110,11 @@ Class is Process{
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
 		local Int is outBuf: Mem:alloc(bytes: 32);
-		base:sysinternal:Process:pal_process_measure_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n, out_addr: outBuf);
+		if { Process:isLinux } then {
+			Process:linuxAbi:measure(cmdCstr: cstrAddr(s: command), argvAddr: argvBuf, nargs: n, outAddr: outBuf);
+		} else {
+			base:sysinternal:Process:pal_process_measure_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n, out_addr: outBuf);
+		}
 		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		local Map of String is m: Map();
 		m:set(key: 'exit', value: Mem:loadI64(ptr: outBuf, byteOffset: 0) as String);
@@ -126,7 +145,11 @@ Class is Process{
 	## @param default: Fallback value if the variable is not set.
 	## @return: The environment variable value.
 	Function of String is getEnv(String is key, String is default){
-		local Int is valCstr: base:sysinternal:Process:pal_getenv(key_cstr: cstrAddr(s: key));
+		local Int is valCstr: if({ Process:isLinux }, {
+			Process:linuxAbi:getEnv(keyCstr: cstrAddr(s: key))
+		}, {
+			base:sysinternal:Process:pal_getenv(key_cstr: cstrAddr(s: key))
+		});
 		if { valCstr == 0 } then { return default; }
 		return Mem:strFromBytes(srcAddr: valCstr, len: Mem:cstrLen(cstrAddr: valCstr));
 	}
@@ -184,17 +207,17 @@ Class is Process{
 
 	## Returns the current resident memory (KB) of process [pid], or `0` if unavailable.
 	Function of Int is pidMemoryKb(Int is pid){
-		return base:sysinternal:Process:pal_pid_rss_kb(pid: pid);
+		return if({ Process:isLinux }, { Process:linuxAbi:pidRssKb(pid: pid) }, { base:sysinternal:Process:pal_pid_rss_kb(pid: pid) });
 	}
 
 	## Returns cumulative CPU time (microseconds) of process [pid], or `0` if unavailable.
 	Function of Int is pidCpuTimeUs(Int is pid){
-		return base:sysinternal:Process:pal_pid_cpu_us(pid: pid);
+		return if({ Process:isLinux }, { Process:linuxAbi:pidCpuUs(pid: pid) }, { base:sysinternal:Process:pal_pid_cpu_us(pid: pid) });
 	}
 
 	## Returns the active OS thread count of process [pid], or `0` if unavailable.
 	Function of Int is pidThreadCount(Int is pid){
-		return base:sysinternal:Process:pal_pid_threads(pid: pid);
+		return if({ Process:isLinux }, { Process:linuxAbi:pidThreads(pid: pid) }, { base:sysinternal:Process:pal_pid_threads(pid: pid) });
 	}
 
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.

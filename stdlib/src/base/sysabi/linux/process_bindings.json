@@ -1,0 +1,82 @@
+{
+  "headers": [
+    "errno.h",
+    "fcntl.h",
+    "signal.h",
+    "spawn.h",
+    "stdlib.h",
+    "sys/ioctl.h",
+    "sys/resource.h",
+    "sys/wait.h",
+    "unistd.h"
+  ],
+  "defines": ["_GNU_SOURCE"],
+  "enums": [
+    "O_RDONLY",
+    "O_RDWR",
+    "O_NOCTTY",
+    "O_NONBLOCK",
+    "F_GETFL",
+    "F_SETFL",
+    "WNOHANG",
+    "EINTR",
+    "EAGAIN",
+    "EWOULDBLOCK",
+    "SIGHUP",
+    "SIGKILL",
+    "SIGPIPE",
+    "SIGTERM",
+    "SIGWINCH",
+    "TIOCSWINSZ",
+    "TIOCSCTTY",
+    "_SC_PAGESIZE",
+    "_SC_CLK_TCK"
+  ],
+  "sizes": [
+    "struct rusage",
+    "struct winsize",
+    "posix_spawn_file_actions_t"
+  ],
+  "structs": {
+    "struct rusage": [
+      "ru_utime.tv_sec",
+      "ru_utime.tv_usec",
+      "ru_stime.tv_sec",
+      "ru_stime.tv_usec",
+      "ru_maxrss"
+    ],
+    "struct winsize": [
+      "ws_row",
+      "ws_col"
+    ]
+  },
+  "functions": [
+    "system",
+    "getenv",
+    "setenv",
+    "sysconf",
+    "open",
+    "read",
+    "write",
+    "close",
+    "pipe",
+    "dup2",
+    "chdir",
+    "fcntl",
+    "ioctl",
+    "kill",
+    "signal",
+    "wait4",
+    "waitpid",
+    "fork",
+    "setsid",
+    "execvp",
+    "_exit",
+    "posix_spawnp",
+    "posix_spawn_file_actions_init",
+    "posix_spawn_file_actions_destroy",
+    "posix_spawn_file_actions_addclose",
+    "posix_spawn_file_actions_adddup2",
+    "__errno_location"
+  ]
+}

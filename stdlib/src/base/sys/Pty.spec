@@ -5,10 +5,14 @@ Class is Pty{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
+		['base', 'sys', [as Mem(), Process]],
+		['base', 'sysabi', 'interfaces', PtyAbi],
+		['base', 'sysabi', 'linux', LinuxPtyAbi],
 		['base', 'sysinternal', Pty],
-		['base', 'sys', as Mem()],
 		['base', 'struct', Array]
 	];
+
+	held PtyAbi is linuxAbi: LinuxPtyAbi();
 
 	Int is handle: 0;
 	local Int is readBufAddr: 0;
@@ -45,14 +49,15 @@ Class is Pty{
 		local Int is cmdAddr: cstrAddr(s: command);
 		local Int is cwdAddr: if({ cwd != '' }, { cstrAddr(s: cwd) }, { 0 });
 		local Int is argvAddr: buildCArgv(args: args);
-		local Int is h: base:sysinternal:Pty:pal_pty_spawn(
-			cmd_cstr: cmdAddr,
-			argv_addr: argvAddr,
-			nargs: args:length(),
-			cwd_cstr: cwdAddr,
-			cols: cols,
-			rows: rows
-		);
+		local Int is h: if({ Process:isLinux }, {
+			Pty:linuxAbi:spawn(
+				cmdCstr: cmdAddr, argvAddr: argvAddr, nargs: args:length(), cwdCstr: cwdAddr, cols: cols, rows: rows
+			)
+		}, {
+			base:sysinternal:Pty:pal_pty_spawn(
+				cmd_cstr: cmdAddr, argv_addr: argvAddr, nargs: args:length(), cwd_cstr: cwdAddr, cols: cols, rows: rows
+			)
+		});
 		if { argvAddr != 0 } then { Mem:free(ptr: argvAddr); }
 		handle: h;
 		return h != 0;
@@ -67,7 +72,11 @@ Class is Pty{
 			readBufAddr: Mem:alloc(bytes: maxBytes);
 			readBufCap: maxBytes;
 		}
-		local Int is n: base:sysinternal:Pty:pal_pty_read(handle: handle, buf_addr: readBufAddr, max_len: maxBytes);
+		local Int is n: if({ Process:isLinux }, {
+			Pty:linuxAbi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
+		}, {
+			base:sysinternal:Pty:pal_pty_read(handle: handle, buf_addr: readBufAddr, max_len: maxBytes)
+		});
 		if { n <= 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: readBufAddr, len: n);
 	}
@@ -77,37 +86,61 @@ Class is Pty{
 		if { handle == 0 || text:length() == 0 } then { return 0; }
 		local Int is dataAddr: cstrAddr(s: text);
 		if { dataAddr == 0 } then { return 0; }
-		return base:sysinternal:Pty:pal_pty_write(handle: handle, buf_addr: dataAddr, len: text:length());
+		return if({ Process:isLinux }, {
+			Pty:linuxAbi:write(handle: handle, bufAddr: dataAddr, len: text:length())
+		}, {
+			base:sysinternal:Pty:pal_pty_write(handle: handle, buf_addr: dataAddr, len: text:length())
+		});
 	}
 
 	## Resizes the PTY window to [cols]x[rows].
 	Function is resize(Int is cols, Int is rows){
 		if { handle == 0 || cols <= 0 || rows <= 0 } then { return; }
-		base:sysinternal:Pty:pal_pty_resize(handle: handle, cols: cols, rows: rows);
+		if { Process:isLinux } then {
+			Pty:linuxAbi:resize(handle: handle, cols: cols, rows: rows);
+		} else {
+			base:sysinternal:Pty:pal_pty_resize(handle: handle, cols: cols, rows: rows);
+		}
 	}
 
 	## Returns `true` while the spawned PTY process is still running.
 	Function of Boolean is isAlive(){
 		if { handle == 0 } then { return false; }
-		return base:sysinternal:Pty:pal_pty_is_alive(handle: handle) != 0;
+		return if({ Process:isLinux }, {
+			Pty:linuxAbi:isAlive(handle: handle) != 0
+		}, {
+			base:sysinternal:Pty:pal_pty_is_alive(handle: handle) != 0
+		});
 	}
 
 	## Returns the OS process ID of the spawned PTY child, or `0` if closed/unavailable.
 	Function of Int is childPid(){
 		if { handle == 0 } then { return 0; }
-		return base:sysinternal:Pty:pal_pty_pid(handle: handle);
+		return if({ Process:isLinux }, {
+			Pty:linuxAbi:pid(handle: handle)
+		}, {
+			base:sysinternal:Pty:pal_pty_pid(handle: handle)
+		});
 	}
 
 	## Returns the PTY child's exit code once exited, or `-1` while still running.
 	Function of Int is exitCode(){
 		if { handle == 0 } then { return -1; }
-		return base:sysinternal:Pty:pal_pty_exit_code(handle: handle);
+		return if({ Process:isLinux }, {
+			Pty:linuxAbi:exitCode(handle: handle)
+		}, {
+			base:sysinternal:Pty:pal_pty_exit_code(handle: handle)
+		});
 	}
 
 	## Closes the PTY master handle and frees internal read buffer memory.
 	Function is close(){
 		if { handle != 0 } then {
-			base:sysinternal:Pty:pal_pty_close(handle: handle);
+			if { Process:isLinux } then {
+				Pty:linuxAbi:close(handle: handle);
+			} else {
+				base:sysinternal:Pty:pal_pty_close(handle: handle);
+			}
 			handle: 0;
 		}
 		if { readBufAddr != 0 } then {

@@ -143,7 +143,21 @@ long long spec_process_get_pid(void) {
 long long spec_pal_os_name(void) {
     return (long long)(intptr_t)"windows";
 }
-#elif defined(__linux__) || (defined(__APPLE__) && defined(__MACH__))
+#elif defined(__linux__)
+long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll;
+    return -1;
+}
+void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)out_addr;
+}
+long long spec_process_get_pid(void) {
+    return (long long)getpid();
+}
+long long spec_pal_os_name(void) {
+    return (long long)(intptr_t)"linux";
+}
+#elif defined(__APPLE__) && defined(__MACH__)
 long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
     const char* cc = (const char*)(intptr_t)cmd_cstr;
     if (!cc || !*cc) return -1;
@@ -248,10 +262,15 @@ long long spec_pal_os_name(void) {
 #endif
 
 long long spec_pal_getenv(long long key_cstr) {
+#if defined(__linux__)
+    (void)key_cstr;
+    return 0;
+#else
     const char* k = (const char*)(intptr_t)key_cstr;
     if (!k || !*k) return 0;
     const char* val = getenv(k);
     return (long long)(intptr_t)val;
+#endif
 }
 
 long long spec_cpu_time_us(void) {
@@ -289,16 +308,9 @@ long long spec_pal_pid_rss_kb(long long pid_ll) {
     if (r <= 0) return 0;
     return (long long)(ti.pti_resident_size / 1024ULL);
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/statm", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    long long size_pg = 0, rss_pg = 0;
-    int got = fscanf(f, "%lld %lld", &size_pg, &rss_pg);
-    fclose(f);
-    if (got < 2 || rss_pg <= 0) return 0;
-    long long pg = spec_pal_get_page_size();
-    return (rss_pg * pg) / 1024LL;
+    /* Linux uses pure-Spec `LinuxProcessAbi:pidRssKb`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
@@ -327,31 +339,9 @@ long long spec_pal_pid_cpu_us(long long pid_ll) {
     if (tb.denom == 0) return (long long)(ticks / 1000ULL);
     return (long long)((ticks * tb.numer) / (tb.denom * 1000ULL));
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    char buf[1024];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    if (n == 0) return 0;
-    buf[n] = '\0';
-    char* rp = strrchr(buf, ')');
-    if (!rp || !rp[1]) return 0;
-    const char* p = rp + 2;
-    unsigned long long utime = 0, stime = 0;
-    char state = 0;
-    long long dummy = 0;
-    int got = sscanf(
-        p,
-        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %llu %llu",
-        &state, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy,
-        &utime, &stime
-    );
-    if (got < 13) return 0;
-    long hz = sysconf(_SC_CLK_TCK);
-    if (hz <= 0) hz = 100;
-    return (long long)(((utime + stime) * 1000000ULL) / (unsigned long long)hz);
+    /* Linux uses pure-Spec `LinuxProcessAbi:pidCpuUs`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
@@ -365,27 +355,9 @@ long long spec_pal_pid_threads(long long pid_ll) {
     if (r <= 0) return 0;
     return (long long)ti.pti_threadnum;
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    char buf[1024];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    if (n == 0) return 0;
-    buf[n] = '\0';
-    char* rp = strrchr(buf, ')');
-    if (!rp || !rp[1]) return 0;
-    const char* p = rp + 2;
-    char state = 0;
-    long long d = 0, threads = 0;
-    int got = sscanf(
-        p,
-        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld",
-        &state, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &threads
-    );
-    if (got < 18 || threads < 0) return 0;
-    return threads;
+    /* Linux uses pure-Spec `LinuxProcessAbi:pidThreads`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
@@ -659,7 +631,17 @@ long long spec_pal_cpu_has_avx2(void) {
 /* ============================================================================
  * Interactive PTY (Pseudo-Terminal) PAL
  * ============================================================================ */
-#if !defined(_WIN32)
+#if defined(__linux__)
+/* Linux uses pure-Spec `LinuxPtyAbi` (`base:sysabi:linux`). */
+long long spec_pal_pty_spawn(long long a, long long b, long long c, long long d, long long e, long long f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; return 0; }
+long long spec_pal_pty_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_resize(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_is_alive(long long a) { (void)a; return 0; }
+long long spec_pal_pty_pid(long long a) { (void)a; return 0; }
+long long spec_pal_pty_exit_code(long long a) { (void)a; return -1; }
+void spec_pal_pty_close(long long a) { (void)a; }
+#elif !defined(_WIN32)
 #include <fcntl.h>
 #include <signal.h>
 #include <termios.h>
@@ -1098,7 +1080,17 @@ void spec_pal_pty_close(long long handle_ll) {
 /* ============================================================================
  * Bidirectional Async Process Pipe PAL (stdin / stdout / stderr)
  * ============================================================================ */
-#if !defined(_WIN32)
+#if defined(__linux__)
+/* Linux uses pure-Spec `LinuxProcessPipeAbi` (`base:sysabi:linux`). */
+long long spec_pal_pipe_spawn(long long a, long long b, long long c, long long d) { (void)a; (void)b; (void)c; (void)d; return 0; }
+long long spec_pal_pipe_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_read_err(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_is_alive(long long a) { (void)a; return 0; }
+long long spec_pal_pipe_pid(long long a) { (void)a; return 0; }
+long long spec_pal_pipe_exit_code(long long a) { (void)a; return -1; }
+void spec_pal_pipe_close(long long a) { (void)a; }
+#elif !defined(_WIN32)
 typedef struct {
     int in_fd;
     int out_fd;
