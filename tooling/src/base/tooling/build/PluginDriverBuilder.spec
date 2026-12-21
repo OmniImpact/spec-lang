@@ -14,6 +14,7 @@ Class is PluginDriverBuilder{
 		['base', 'sys', as File()],
 		['base', 'sys', as Path()],
 		['base', 'sys', as Process()],
+		['base', 'sys', as Uri()],
 		['base', 'tooling', 'build', BuildManifest]
 	];
 
@@ -79,15 +80,15 @@ Class is PluginDriverBuilder{
 			}
 		}
 		if { File:fileExists(path: "{{repoRoot}}/compiler/src/base/compiler/driver/Driver.spec") } then {
-			args:add(item: '-s');
+			args:add(item: '--lib-dir');
 			args:add(item: "{{repoRoot}}/compiler/src");
 		}
 		if { File:fileExists(path: "{{repoRoot}}/stdlib/src/base/core/Any.spec") } then {
-			args:add(item: '-s');
+			args:add(item: '--lib-dir');
 			args:add(item: "{{repoRoot}}/stdlib/src");
 		}
 		if { File:fileExists(path: "{{repoRoot}}/plugins/specobj/src/base/plugin/specobj/SpecObjPlugin.spec") } then {
-			args:add(item: '-s');
+			args:add(item: '--lib-dir');
 			args:add(item: "{{repoRoot}}/plugins/specobj/src");
 		}
 	}
@@ -157,7 +158,7 @@ Class is PluginDriverBuilder{
 		local String is digest: Sha256:toHex(bytes: Sha256:digest(data: hashBytes)):substring(start: 0, end: 16);
 		local String is cacheDir: Path:normalize(path: "{{configDir}}/.specbuild/cache/{{digest}}");
 		local String is driverSrc: "{{cacheDir}}/PluginDriver.spec";
-		local String is driverBin: "{{cacheDir}}/spec-custom";
+		local String is driverBin: "{{cacheDir}}/spec-custom{{Uri:exeSuffix()}}";
 		if { File:fileExists(path: driverBin) } then {
 			return driverBin;
 		}
