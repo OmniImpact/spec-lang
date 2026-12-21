@@ -55,7 +55,8 @@ Class is SysAbiChecker{
 				|| nm == 'callI8' || nm == 'callU8'
 				|| nm == 'callF64' || nm == 'callF32'
 				|| nm == 'callPtr' || nm == 'callVoid'
-				|| nm == 'callVarI32' || nm == 'callVarI64' || nm == 'callVarVoid';
+				|| nm == 'callVarI32' || nm == 'callVarI64' || nm == 'callVarVoid'
+				|| nm == 'callSret' || nm == 'callStruct' || nm == 'byVal' || nm == 'structVal';
 		}
 		if { tBase != '' && tc:isRegisteredClassName(name: tBase) } then {
 			local ClassInfo is tCls: tc:findClass(name: tBase);

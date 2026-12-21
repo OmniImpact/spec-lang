@@ -95,6 +95,13 @@ Class is DynLib{
 	Function of Int is callVarI64(Int is fnPtr, Int is fixedCount, Array of Any is *args){ return 0; }
 	Function is callVarVoid(Int is fnPtr, Int is fixedCount, Array of Any is *args){}
 
+	## Compile-time C struct-by-value argument wrappers and struct-returning calls.
+	## [size] and [layout] must be compile-time constants (e.g. from `specbind`).
+	Function of RawPtr is byVal(Int is ptr, Int is size){ return ptr as RawPtr; }
+	Function of RawPtr is structVal(Int is ptr, String is layout){ return ptr as RawPtr; }
+	Function is callSret(Int is fnPtr, Int is outPtr, Int is size, Array of Any is *args){}
+	Function is callStruct(Int is fnPtr, Int is outPtr, String is layout, Array of Any is *args){}
+
 	## Indirect C-ABI calls returning a 64-bit integer or pointer (arities 0..10).
 	Function of Int is callI64_0(Int is fnPtr){
 		return base:sysinternal:DynLib:callI64_0(fnPtr: fnPtr);

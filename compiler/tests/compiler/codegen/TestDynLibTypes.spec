@@ -124,6 +124,111 @@ Class is VarDynLibTest{
 		local String is formatted: Mem:strFromBytes(srcAddr: out:addr(), len: n);
 		Assert:areEqualString('n=42 f=3.5 s=ok', formatted);
 	}
+
+	Function is testStructByValueAllCategories(){
+		if { Process:osName() != 'linux' } then { return; }
+		local String is tmp: Uri:systemTempDir();
+		local String is cPath: "{{tmp}}/spec_abi_struct_probe.c";
+		local String is soPath: "{{tmp}}/libspec_abi_struct_probe.so";
+		File:fileWrite(path: cPath, content: '''
+typedef struct { double x; double y; } Pt;
+typedef struct { double x; double y; double w; double h; } Rect;
+typedef struct { int a; float b; int c; } Mixed12;
+typedef struct { long long a; double b; } Mixed16;
+typedef struct { long long v[6]; } Big48;
+
+Rect rect_offset(Rect r, Pt d) {
+	Rect out = { r.x + d.x, r.y + d.y, r.w, r.h };
+	return out;
+}
+Mixed12 mixed12_scale(Mixed12 m, int k) {
+	Mixed12 out = { m.a * k, m.b * (float)k, m.c + k };
+	return out;
+}
+double mixed16_sum(Mixed16 m) {
+	return (double)m.a + m.b;
+}
+Mixed16 mixed16_make(long long a, double b) {
+	Mixed16 out = { a * 2, b + 0.5 };
+	return out;
+}
+Big48 big48_add(Big48 a, long long delta) {
+	Big48 out;
+	for (int i = 0; i < 6; i++) out.v[i] = a.v[i] + delta;
+	return out;
+}
+''');
+		local Int is ccRc: Process:execute(command: 'clang', args: Array(['-O2', '-shared', '-fPIC', cPath, '-o', soPath]));
+		Assert:areEqualInt(0, ccRc);
+
+		local Int is lib: DynLib:open(path: soPath);
+		Assert:isTrue(lib != 0);
+
+		# 1. HFA / NSRect + NSPoint
+		local Int is fnRectOff: DynLib:requireSym(handle: lib, name: 'rect_offset');
+		local CStructBuf is rIn: (bytes: 32);
+		rIn:setF64(offset: 0, val: 10.0);
+		rIn:setF64(offset: 8, val: 20.0);
+		rIn:setF64(offset: 16, val: 100.0);
+		rIn:setF64(offset: 24, val: 50.0);
+		local CStructBuf is ptIn: (bytes: 16);
+		ptIn:setF64(offset: 0, val: 5.5);
+		ptIn:setF64(offset: 8, val: -3.25);
+		local CStructBuf is rOut: (bytes: 32);
+		DynLib:callStruct(
+			fnRectOff, rOut:addr(), 'f64,f64,f64,f64',
+			DynLib:structVal(rIn:addr(), 'f64,f64,f64,f64'),
+			DynLib:structVal(ptIn:addr(), 'f64,f64')
+		);
+		Assert:isTrue(rOut:getF64(offset: 0) > 15.49 && rOut:getF64(offset: 0) < 15.51);
+		Assert:isTrue(rOut:getF64(offset: 8) > 16.74 && rOut:getF64(offset: 8) < 16.76);
+		Assert:isTrue(rOut:getF64(offset: 16) > 99.99 && rOut:getF64(offset: 16) < 100.01);
+		Assert:isTrue(rOut:getF64(offset: 24) > 49.99 && rOut:getF64(offset: 24) < 50.01);
+
+		# 2. Mixed <=16B: {i32, f32, i32}
+		local Int is fnM12: DynLib:requireSym(handle: lib, name: 'mixed12_scale');
+		local CStructBuf is m12In: (bytes: 12);
+		m12In:setI32(offset: 0, val: 7);
+		m12In:setF32(offset: 4, val: 1.5);
+		m12In:setI32(offset: 8, val: 10);
+		local CStructBuf is m12Out: (bytes: 12);
+		DynLib:callStruct(
+			fnM12, m12Out:addr(), 'i32,f32,i32',
+			DynLib:structVal(m12In:addr(), 'i32,f32,i32'),
+			3 as Int32
+		);
+		Assert:areEqualInt(21, m12Out:getS32(offset: 0));
+		# 4.5f in IEEE-754 f32 = 0x40900000 = 1083179008
+		Assert:areEqualInt(1083179008, m12Out:getU32(offset: 4));
+		Assert:areEqualInt(13, m12Out:getS32(offset: 8));
+
+		# 3. Mixed <=16B: {i64, f64} passed to scalar-returning fn & returned from fn
+		local Int is fnM16Sum: DynLib:requireSym(handle: lib, name: 'mixed16_sum');
+		local Int is fnM16Make: DynLib:requireSym(handle: lib, name: 'mixed16_make');
+		local CStructBuf is m16In: (bytes: 16);
+		m16In:setI64(offset: 0, val: 40);
+		m16In:setF64(offset: 8, val: 2.25);
+		local Float is sum16: DynLib:callF64(fnM16Sum, DynLib:structVal(m16In:addr(), 'i64,f64'));
+		Assert:isTrue(sum16 > 42.24 && sum16 < 42.26);
+		local CStructBuf is m16Out: (bytes: 16);
+		DynLib:callStruct(fnM16Make, m16Out:addr(), 'i64,f64', 11, 3.25);
+		Assert:areEqualInt(22, m16Out:getI64(offset: 0));
+		Assert:isTrue(m16Out:getF64(offset: 8) > 3.74 && m16Out:getF64(offset: 8) < 3.76);
+
+		# 4. Large 48-byte struct via byVal + callSret
+		local Int is fnBig48: DynLib:requireSym(handle: lib, name: 'big48_add');
+		local CStructBuf is bIn: (bytes: 48);
+		times 6 { (Int is i) bIn:setI64(offset: i * 8, val: (i + 1) * 10); }
+		local CStructBuf is bOut: (bytes: 48);
+		DynLib:callSret(fnBig48, bOut:addr(), 48, DynLib:byVal(bIn:addr(), 48), 5);
+		times 6 { (Int is i)
+			Assert:areEqualInt((i + 1) * 10 + 5, bOut:getI64(offset: i * 8));
+		}
+
+		DynLib:close(handle: lib);
+		File:fileRemove(path: cPath);
+		File:fileRemove(path: soPath);
+	}
 }
 
 Class is DynLibTestTargets{

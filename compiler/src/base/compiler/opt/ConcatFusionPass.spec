@@ -158,6 +158,16 @@ Class of SpecOptimizer is ConcatFusionPass{
 							bumpUse(uses: uses, v: args:get(index: ai, default: ''));
 						}
 					},
+					IrInst:IndirectCallAbi: local Function(
+						String is _d, Boolean is _hd, String is _ra, String is retOutPtr,
+						String is fnPtr, [String] is _aa, [String] is args
+					){
+						if { retOutPtr != '' } then { bumpUse(uses: uses, v: retOutPtr); }
+						bumpUse(uses: uses, v: fnPtr);
+						times args:length() { (Int is ai)
+							bumpUse(uses: uses, v: args:get(index: ai, default: ''));
+						}
+					},
 					IrInst:FieldPtr: local Function(String is dst, String is objPtr, String is structName, Int is fieldIndex){
 						bumpUse(uses: uses, v: objPtr);
 					},

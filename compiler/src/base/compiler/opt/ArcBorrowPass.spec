@@ -485,6 +485,16 @@ Class of SpecOptimizer is ArcBorrowPass{
 							markEscapedSlot(reg: args:get(index: ai), localAllocas: localAllocas, escapedAllocas: escapedAllocas);
 						}
 					},
+					IrInst:IndirectCallAbi: local Function(
+						String is _dst, Boolean is _hd, String is _ra, String is retOutPtr,
+						String is fnPtr, [String] is _aa, [String] is args
+					){
+						if { retOutPtr != '' } then { markEscapedSlot(reg: retOutPtr, localAllocas: localAllocas, escapedAllocas: escapedAllocas); }
+						markEscapedSlot(reg: fnPtr, localAllocas: localAllocas, escapedAllocas: escapedAllocas);
+						times args:length() { (Int is ai)
+							markEscapedSlot(reg: args:get(index: ai), localAllocas: localAllocas, escapedAllocas: escapedAllocas);
+						}
+					},
 					IrInst:FieldPtr: local Function(String is _dst, String is objPtr, String is _sn, Int is _fi){
 						markEscapedSlot(reg: objPtr, localAllocas: localAllocas, escapedAllocas: escapedAllocas);
 					},
@@ -641,6 +651,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 					){
 						return true;
 					},
+					IrInst:IndirectCallAbi: local Function of Boolean(
+						String is _d, Boolean is _hd, String is _ra, String is _ro,
+						String is _fnPtr, [String] is _aa, [String] is _args
+					){
+						return true;
+					},
 					else: { return false; }
 				]);
 				if { bad } then { return false; }
@@ -687,6 +703,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 					IrInst:IndirectCallVariadic: local Function of Boolean(
 						String is _dst, Boolean is _hd, IrType is _rt, String is _fnPtr,
 						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
+						return false;
+					},
+					IrInst:IndirectCallAbi: local Function of Boolean(
+						String is _dst, Boolean is _hd, String is _ra, String is _ro,
+						String is _fnPtr, [String] is _aa, [String] is _args
 					){
 						return false;
 					},
@@ -890,6 +912,12 @@ Class of SpecOptimizer is ArcBorrowPass{
 					IrInst:IndirectCallVariadic: local Function of Int(
 						String is _d, Boolean is _hd, IrType is _rt, String is _fnPtr,
 						[IrType] is _ft, [IrType] is _at, [String] is _args
+					){
+						return 3;
+					},
+					IrInst:IndirectCallAbi: local Function of Int(
+						String is _d, Boolean is _hd, String is _ra, String is _ro,
+						String is _fnPtr, [String] is _aa, [String] is _args
 					){
 						return 3;
 					},

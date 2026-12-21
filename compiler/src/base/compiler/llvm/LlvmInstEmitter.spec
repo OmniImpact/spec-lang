@@ -23,6 +23,7 @@ Class is LlvmInstEmitter{
 	Int is dbgEmptyId: 1;
 	Int is dbgSubTypeId: 2;
 	Int is dbgDefaultFileId: 3;
+	Int is abiTmpSeq: 0;
 
 	local Function of Int is addDbgNode(String is body){
 		local Int is id: dbgNodes:length();
@@ -748,6 +749,58 @@ Class is LlvmInstEmitter{
 		return "{{dst}} = icmp {{ipred}} {{t}} {{lhs}}, {{rhs}}";
 	}
 
+	local Function of String is emitIndirectCallAbi(
+		String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr,
+		String is fnPtr, [String] is argAbis, [String] is args
+	){
+		local Array of String is lines: Array();
+		local Array of String is callArgs: Array();
+		local Boolean is isSret: retAbi:startsWith(prefix: 'sret:');
+		local Boolean is isRegRet: retAbi:startsWith(prefix: 'reg:');
+		if { isSret } then {
+			local String is szStr: retAbi:substring(start: 5, end: retAbi:length());
+			callArgs:add(item: "ptr sret([{{szStr}} x i8]) align 8 {{retOutPtr}}");
+		}
+		times argAbis:length() { (Int is ai)
+			local String is ab: argAbis:get(index: ai, default: 'i64');
+			local String is av: args:get(index: ai, default: '0');
+			if { ab:startsWith(prefix: 'byval:') } then {
+				local String is szStr: ab:substring(start: 6, end: ab:length());
+				callArgs:add(item: "ptr byval([{{szStr}} x i8]) align 8 {{av}}");
+			} else if { ab:startsWith(prefix: 'copyptr:') } then {
+				local String is szStr: ab:substring(start: 8, end: ab:length());
+				abiTmpSeq++;
+				local String is tmpAlloca: "%__abi_cp_{{abiTmpSeq}}";
+				lines:add(item: "{{tmpAlloca}} = alloca [{{szStr}} x i8], align 8");
+				lines:add(item: "call ptr @memcpy(ptr {{tmpAlloca}}, ptr {{av}}, i64 {{szStr}})");
+				callArgs:add(item: "ptr {{tmpAlloca}}");
+			} else if { ab:startsWith(prefix: 'reg:') } then {
+				local String is regTy: ab:substring(start: 4, end: ab:length());
+				abiTmpSeq++;
+				local String is tmpLd: "%__abi_ld_{{abiTmpSeq}}";
+				lines:add(item: "{{tmpLd}} = load {{regTy}}, ptr {{av}}, align 1");
+				callArgs:add(item: "{{regTy}} {{tmpLd}}");
+			} else {
+				callArgs:add(item: "{{ab}} {{av}}");
+			}
+		}
+		local String is argsStr: callArgs:join(separator: ', ');
+		if { isSret } then {
+			lines:add(item: "call void {{fnPtr}}({{argsStr}})");
+		} else if { isRegRet } then {
+			local String is regRetTy: retAbi:substring(start: 4, end: retAbi:length());
+			abiTmpSeq++;
+			local String is tmpRet: "%__abi_ret_{{abiTmpSeq}}";
+			lines:add(item: "{{tmpRet}} = call {{regRetTy}} {{fnPtr}}({{argsStr}})");
+			lines:add(item: "store {{regRetTy}} {{tmpRet}}, ptr {{retOutPtr}}, align 1");
+		} else if { hasDst && retAbi != 'void' } then {
+			lines:add(item: "{{dst}} = call {{retAbi}} {{fnPtr}}({{argsStr}})");
+		} else {
+			lines:add(item: "call {{retAbi}} {{fnPtr}}({{argsStr}})");
+		}
+		return lines:join(separator: "\n  ");
+	}
+
 	Function of String is emitInst(IrInst is inst){
 		return match(on: inst, when: [
 			IrInst:ConstInt: local Function of String(String is dst, Int is value){
@@ -828,6 +881,15 @@ Class is LlvmInstEmitter{
 				local String is argsStr: formatCallArgs(argTypes: argTypes, args: args);
 				local String is rt: llvmType(ty: retType);
 				return if({ hasDst }, { "{{dst}} = call {{rt}} ({{fSig}}) {{fnPtr}}({{argsStr}})" }, { "call {{rt}} ({{fSig}}) {{fnPtr}}({{argsStr}})" });
+			},
+			IrInst:IndirectCallAbi: local Function of String(
+				String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr,
+				String is fnPtr, [String] is argAbis, [String] is args
+			){
+				return emitIndirectCallAbi(
+					dst: dst, hasDst: hasDst, retAbi: retAbi, retOutPtr: retOutPtr,
+					fnPtr: fnPtr, argAbis: argAbis, args: args
+				);
 			},
 			IrInst:GlobalAddr: local Function of String(String is dst, String is globalName){
 				return "{{dst}} = getelementptr i8, ptr @{{globalName}}, i64 0";

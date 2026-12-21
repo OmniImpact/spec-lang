@@ -260,6 +260,12 @@ Class of SpecOptimizer is PoolElisionPass{
 			){
 				return true;
 			},
+			IrInst:IndirectCallAbi: local Function of Boolean(
+				String is _dst, Boolean is _hd, String is _ra, String is _ro,
+				String is _fnPtr, [String] is _aa, [String] is _args
+			){
+				return true;
+			},
 			IrInst:IrCall: local Function of Boolean(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
 				if { RuntimeSymbols:isPoolClaim(callee: callee) } then { return true; }
 				if { RuntimeSymbols:isPoolFrameOrRelease(callee: callee) } then { return false; }
@@ -301,6 +307,18 @@ Class of SpecOptimizer is PoolElisionPass{
 				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
 			){
 				if { fnPtr == reg } then { return true; }
+				local Int is i: 0;
+				while { i < args:length() } {
+					if { args:get(index: i, default: '') == reg } then { return true; }
+					i++;
+				}
+				return false;
+			},
+			IrInst:IndirectCallAbi: local Function of Boolean(
+				String is _d, Boolean is _hd, String is _ra, String is retOutPtr,
+				String is fnPtr, [String] is _aa, [String] is args
+			){
+				if { fnPtr == reg || retOutPtr == reg } then { return true; }
 				local Int is i: 0;
 				while { i < args:length() } {
 					if { args:get(index: i, default: '') == reg } then { return true; }
