@@ -32,6 +32,8 @@ Class is PackageCacheKey{
 	}
 
 	## Computes a fast, collision-resistant content fingerprint of the compiler binary at [exePath].
+	## Hashes the full binary with 128-bit FNV-1a plus start/mid/end SHA-256 windows so any byte
+	## change anywhere in the binary invalidates cached artifacts.
 	## Returns '' if the binary cannot be read.
 	Function of String is compilerFingerprint(String is exePath){
 		if { exePath == '' } then { return ''; }
@@ -44,6 +46,17 @@ Class is PackageCacheKey{
 		w:writeString(s: formatVersion);
 		w:writeString(s: exePath);
 		w:writeI64(v: sz);
+		local Int is h1: -3750763034362895579;
+		local Int is h2: 7809847782465536322;
+		local Int is p1: 1099511628211;
+		local Int is p2: 1099511628221;
+		times n { (Int is bi)
+			local Int is b: raw:byteAt(index: bi);
+			h1: (h1 ^ b) * p1;
+			h2: (h2 ^ (b + 17)) * p2;
+		}
+		w:writeI64(v: h1);
+		w:writeI64(v: h2);
 		local Int is chunk: 32768;
 		if { n <= chunk * 3 } then {
 			w:writeString(s: sha256Hex(data: raw));
@@ -56,9 +69,9 @@ Class is PackageCacheKey{
 		return sha256Hex(data: w:toString());
 	}
 
-	## Returns the SHA-256 hex digest of the file at [path] (or empty string if unreadable).
+	## Returns the SHA-256 hex digest of the file at [path], or '' if [path] does not exist or cannot be read.
 	Function of String is fileSha256(String is path){
-		if { path == '' } then { return ''; }
+		if { path == '' || !File:fileExists(path: path) } then { return ''; }
 		local String is content: File:fileReadResult(path: path):unwrapOr(default: '');
 		return sha256Hex(data: content);
 	}

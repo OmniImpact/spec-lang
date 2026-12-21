@@ -8,7 +8,7 @@ Class is ClassAbiHash{
 
 	merge [[String]] is using: [
 		['base', 'compiler', as WellKnown()],
-		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
+		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, Expression, Statement, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator']
@@ -145,12 +145,24 @@ Class is ClassAbiHash{
 		}
 		Sort:sortStrings(values: reachable);
 		local Int is h: -3750763034362895579;
-		h: mixStr(h: h, s: 'spec-cls-abi-v1');
+		h: mixStr(h: h, s: 'spec-cls-abi-v2');
 		h: mixStr(h: h, s: clsName);
+		h: mixStr(h: h, s: specCls:fullQualifiedName());
+		h: mixInt(h: h, v: if({ qnameCounts:get(key: specCls:qualifiedName(), default: 0) > 1 }, { 1 }, { 0 }));
+		h: mixInt(h: h, v: if({ specCls:isContained }, { 1 }, { 0 }));
+		h: mixStr(h: h, s: baseTemplateName);
+		h: mixInt(h: h, v: typeArgs:length());
+		each typeArgs { (Type is ta2)
+			h: mixStr(h: h, s: ta2:toString());
+		}
 		h: mixStr(h: h, s: specCls:declKind);
 		h: mixInt(h: h, v: specCls:baseClasses:length());
 		each specCls:baseClasses { (String is bc2)
 			h: mixStr(h: h, s: bc2);
+		}
+		h: mixInt(h: h, v: specCls:baseTypeNodes:length());
+		each specCls:baseTypeNodes { (Type is bt2)
+			h: mixStr(h: h, s: bt2:toString());
 		}
 		each specCls:members { (Member is sm)
 			h: mixMember(h: h, m: sm);
@@ -207,7 +219,7 @@ Class is ClassAbiHash{
 		}
 		local ClassInfo is cls: clsByFqn:get(key: fqn, default: ClassInfo(name: '', baseClass: '', members: []));
 		local Int is h: -3750763034362895579;
-		h: mixStr(h: h, s: 'self-abi-v3');
+		h: mixStr(h: h, s: 'self-abi-v4');
 		h: mixStr(h: h, s: fqn);
 		h: mixInt(h: h, v: if({ qnameCounts:get(key: cls:qualifiedName(), default: 0) > 1 }, { 1 }, { 0 }));
 		h: mixStr(h: h, s: cls:declKind);
@@ -216,9 +228,17 @@ Class is ClassAbiHash{
 		each cls:typeParams { (String is tp)
 			h: mixStr(h: h, s: tp);
 		}
+		h: mixInt(h: h, v: cls:typeParamDefaults:length());
+		each cls:typeParamDefaults { (Type is td)
+			h: mixStr(h: h, s: td:toString());
+		}
 		h: mixInt(h: h, v: cls:baseClasses:length());
 		each cls:baseClasses { (String is bc)
 			h: mixStr(h: h, s: bc);
+		}
+		h: mixInt(h: h, v: cls:baseTypeNodes:length());
+		each cls:baseTypeNodes { (Type is bt)
+			h: mixStr(h: h, s: bt:toString());
 		}
 		each cls:members { (Member is m)
 			if { !m:isSpecializedGeneric } then {
@@ -231,17 +251,29 @@ Class is ClassAbiHash{
 
 	local Function of Int is mixMember(Int is h, Member is m){
 		if { m:kind == MemberKind:FIELD } then {
-			if { m:name == 'using' || m:name == 'namespace' || m:name == 'castable' } then {
+			if { m:name == 'using' || m:name == 'namespace' } then {
 				return h;
+			}
+			if { m:name == 'castable' } then {
+				local Int is cr: mixStr(h: h, s: 'CAST');
+				if { m:hasInit } then { cr: mixExpr(h: cr, expr: m:initExpr, depth: 0); }
+				return cr;
 			}
 			local Int is r: mixStr(h: h, s: 'F');
 			r: mixStr(h: r, s: m:name);
 			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:HELD) }, { 1 }, { 0 }));
 			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:LOCAL) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:CONTAINED) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:MERGE) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:REPLACE) }, { 1 }, { 0 }));
 			r: mixStr(h: r, s: m:memberType:toString());
 			r: mixInt(h: r, v: if({ m:hasInit }, { 1 }, { 0 }));
-			if { m:hasInit && isLazyInit(expr: m:initExpr) } then {
-				r: mixStr(h: r, s: 'LAZY');
+			if { m:hasInit } then {
+				if { isLazyInit(expr: m:initExpr) } then {
+					r: mixStr(h: r, s: 'LAZY');
+				} else {
+					r: mixExpr(h: r, expr: m:initExpr, depth: 0);
+				}
 			}
 			return r;
 		}
@@ -249,6 +281,11 @@ Class is ClassAbiHash{
 			local Int is r: mixStr(h: h, s: 'M');
 			r: mixStr(h: r, s: m:name);
 			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:HELD) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:LOCAL) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:REPLACE) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:MERGE) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:AS) }, { 1 }, { 0 }));
+			r: mixInt(h: r, v: if({ m:hasModifier(kw: Keyword:CONTAINED) }, { 1 }, { 0 }));
 			r: mixInt(h: r, v: if({ m:isAbstract }, { 1 }, { 0 }));
 			r: mixStr(h: r, s: m:memberType:toString());
 			r: mixInt(h: r, v: m:explicitTypeParams:length());
@@ -318,7 +355,7 @@ Class is ClassAbiHash{
 	}
 
 	local Function of Int is mixExpr(Int is h, Expression is expr, Int is depth){
-		if { depth > 6 } then { return mixStr(h: h, s: '...'); }
+		if { depth > 12 } then { return mixStr(h: h, s: '...'); }
 		return match(on: expr, when: [
 			Expression:NumberLit: local Function of Int(Int is value, String is text){ return mixStr(h: mixInt(h: mixStr(h: h, s: 'I'), v: value), s: text); },
 			Expression:FloatLit: local Function of Int(String is text){ return mixStr(h: mixStr(h: h, s: 'D'), s: text); },
@@ -340,6 +377,15 @@ Class is ClassAbiHash{
 			Expression:FieldAccess: local Function of Int(Expression is target, String is fieldName){
 				return mixStr(h: mixExpr(h: mixStr(h: h, s: 'A'), expr: target, depth: depth + 1), s: fieldName);
 			},
+			Expression:Index: local Function of Int(Expression is target, Expression is index){
+				local Int is r: mixExpr(h: mixStr(h: h, s: 'X'), expr: target, depth: depth + 1);
+				return mixExpr(h: r, expr: index, depth: depth + 1);
+			},
+			Expression:Cast: local Function of Int(Expression is inner, String is target, [Expression] is args){
+				local Int is r: mixStr(h: mixExpr(h: mixStr(h: h, s: 'K'), expr: inner, depth: depth + 1), s: target);
+				each args { (Expression is a) r: mixExpr(h: r, expr: a, depth: depth + 1); }
+				return r;
+			},
 			Expression:Call: local Function of Int(CallData is call){
 				local Int is r: mixCallHead(h: h, call: call, depth: depth);
 				each call:args { (NamedArg is na)
@@ -352,6 +398,26 @@ Class is ClassAbiHash{
 				each items { (Expression is it)
 					r: mixExpr(h: r, expr: it, depth: depth + 1);
 				}
+				return r;
+			},
+			Expression:MapLit: local Function of Int([Expression] is keys, [Expression] is values){
+				local Int is r: mixInt(h: mixStr(h: h, s: 'ML'), v: keys:length());
+				range 0 keys:length() { (Int is mi)
+					r: mixExpr(h: r, expr: keys:get(index: mi), depth: depth + 1);
+					r: mixExpr(h: r, expr: values:get(index: mi), depth: depth + 1);
+				}
+				return r;
+			},
+			Expression:UsingAs: local Function of Int(String is className, [NamedArg] is args){
+				local Int is r: mixStr(h: mixStr(h: h, s: 'UA'), s: className);
+				each args { (NamedArg is na)
+					r: mixExpr(h: mixStr(h: r, s: na:name), expr: na:value, depth: depth + 1);
+				}
+				return r;
+			},
+			Expression:AnonFn: local Function of Int(Type is returnType, [Parameter] is params, [Statement] is _body){
+				local Int is r: mixStr(h: mixStr(h: h, s: 'AF'), s: returnType:toString());
+				each params { (Parameter is p) r: mixStr(h: r, s: p:paramType:toString()); }
 				return r;
 			},
 			else: { mixStr(h: h, s: 'E') }
@@ -378,6 +444,9 @@ Class is ClassAbiHash{
 		if { cls:baseClasses:length() == 0 && fqn != 'base:core:Class' && fqn != 'base:core:Object' } then {
 			addFqn(fqn: 'base:core:Class', seen: seen, out: out);
 		}
+		each cls:typeParamDefaults { (Type is td)
+			addTypeDeps(ty: td, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
+		}
 		each cls:baseClasses { (String is bc)
 			resolveTypeName(rawName: bc, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
 		}
@@ -386,6 +455,9 @@ Class is ClassAbiHash{
 		}
 		each cls:members { (Member is m)
 			if { !m:isSpecializedGeneric } then {
+				if { m:kind == MemberKind:FIELD && m:name == 'castable' && m:hasInit } then {
+					addCastableDeps(expr: m:initExpr, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
+				}
 				if { m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable' } then {
 					addTypeDeps(ty: m:memberType, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
 				}
@@ -507,6 +579,51 @@ Class is ClassAbiHash{
 		}
 	}
 
+	local Function is addCastableDeps(
+		Expression is expr,
+		String is curNs,
+		Map of String is importedByName,
+		Map of Boolean is seen,
+		Array of String is out
+	){
+		match expr when [
+			Expression:ArrayLit: local Function([Expression] is items){
+				each items { (Expression is it)
+					match it when [
+						Expression:Ident: local Function(String is nm){
+							resolveTypeName(rawName: nm, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
+						},
+						Expression:StringLit: local Function(String is s){
+							resolveTypeName(rawName: s, curNs: curNs, importedByName: importedByName, seen: seen, out: out);
+						},
+						else: {}
+					]
+				}
+			},
+			else: {}
+		]
+	}
+
+	local Function is recordUsingAlias(
+		String is pkgPrefix,
+		Expression is inner,
+		String is aliasName,
+		Map of String is importedByName,
+		Map of Boolean is seen,
+		Array of String is out
+	){
+		match inner when [
+			Expression:Ident: local Function(String is origName){
+				recordUsingTarget(pkgPrefix: pkgPrefix, shortName: origName, importedByName: importedByName, seen: seen, out: out);
+				local String is targetFqn: if({ pkgPrefix != '' }, { "{{pkgPrefix}}:{{origName}}" }, { origName });
+				if { aliasName != '' && clsByFqn:has(key: targetFqn) } then {
+					importedByName:set(key: aliasName, value: targetFqn);
+				}
+			},
+			else: {}
+		]
+	}
+
 	local Function is addUsingEntry(
 		[Expression] is segs,
 		Map of String is importedByName,
@@ -529,6 +646,10 @@ Class is ClassAbiHash{
 					hasSpecific: true;
 					recordUsingTarget(pkgPrefix: pkgPrefix, shortName: name, importedByName: importedByName, seen: seen, out: out);
 				},
+				Expression:Cast: local Function(Expression is inner, String is target, [Expression] is _args){
+					hasSpecific: true;
+					recordUsingAlias(pkgPrefix: pkgPrefix, inner: inner, aliasName: target, importedByName: importedByName, seen: seen, out: out);
+				},
 				Expression:UsingAs: local Function(String is className, [NamedArg] is _args){
 					hasSpecific: true;
 					recordUsingTarget(pkgPrefix: pkgPrefix, shortName: className, importedByName: importedByName, seen: seen, out: out);
@@ -539,6 +660,9 @@ Class is ClassAbiHash{
 						match g when [
 							Expression:Ident: local Function(String is gname){
 								recordUsingTarget(pkgPrefix: pkgPrefix, shortName: gname, importedByName: importedByName, seen: seen, out: out);
+							},
+							Expression:Cast: local Function(Expression is gInner, String is gTarget, [Expression] is _gArgs){
+								recordUsingAlias(pkgPrefix: pkgPrefix, inner: gInner, aliasName: gTarget, importedByName: importedByName, seen: seen, out: out);
 							},
 							Expression:UsingAs: local Function(String is gcls, [NamedArg] is _ga){
 								recordUsingTarget(pkgPrefix: pkgPrefix, shortName: gcls, importedByName: importedByName, seen: seen, out: out);
