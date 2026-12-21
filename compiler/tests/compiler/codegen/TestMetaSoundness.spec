@@ -4,8 +4,10 @@
 Class of SpecUnitTest is TestMetaSoundness{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, as Assert()]],
-		['base', 'compiler', 'ir', [IrModule, IrFunction, IrType, as IrBinaryCodec()]],
-		['base', 'struct', Map]
+		['base', 'compiler', 'ir', [IrModule, IrFunction, IrBlock, IrInst, IrType, as IrBinaryCodec()]],
+		['base', 'compiler', 'llvm', LlvmEmitter],
+		['base', 'struct', Map],
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace String is testScope: 'STRUCTURE';
@@ -60,5 +62,70 @@ Class of SpecUnitTest is TestMetaSoundness{
 		Assert:isFalse(neOut:has(key: 'BaseLib_foo_2#cb'));
 		Assert:isTrue(neOut:has(key: 'BaseLib_bar#cb'));
 		Assert:isTrue(neOut:has(key: 'BaseLib_bar@0'));
+	}
+
+	Function is testEncodeMetaIsolatesPerSliceLinkLibs(){
+		local IrModule is srcMod: ();
+		srcMod:addLinkLib(lib: 'app_only_lib');
+		srcMod:addLinkFramework(fw: 'AppOnlyFramework');
+		local IrFunction is f0: (name: 'LibA_f', retType: IrType:Void);
+		srcMod:addFunction(fn: f0);
+
+		local String is blob: IrBinaryCodec:encodeStdlibMeta(
+			mod: srcMod, startString: 0, endString: 0, startGlobal: 0, endGlobal: 0,
+			startVisit: 0, endVisit: 0, startStruct: 0, endStruct: 0,
+			unitVariants: [], anonCounter: 0, fns: [f0], shardCount: 1,
+			linkLibs: ['slice_only_lib'], linkFrameworks: []
+		);
+		local IrModule is dstMod: ();
+		local Map of Boolean is seen: Map();
+		local [String] is uvs: [];
+		Assert:areEqualInt(0, IrBinaryCodec:decodeStdlibMeta(data: blob, targetMod: dstMod, seenFns: seen, unitVariantsOut: uvs));
+		Assert:areEqualInt(1, dstMod:linkLibs:length());
+		Assert:areEqualString('slice_only_lib', dstMod:linkLibs:get(index: 0));
+		Assert:areEqualInt(0, dstMod:linkFrameworks:length());
+	}
+
+	Function is testSharedMethodRefThunkEmittedOncePerSlice(){
+		local IrModule is mod: ();
+		local IrFunction is thunk: (name: '__bound_def_Foo_bar_0', retType: IrType:Void);
+		thunk:isSpecializedGeneric: true;
+		local IrBlock is tb: thunk:addBlock(label: 'entry');
+		tb:insts:push(item: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		mod:addFunction(fn: thunk);
+
+		local IrFunction is s1: (name: 'Slice1_run', retType: IrType:Void);
+		local IrBlock is b1: s1:addBlock(label: 'entry');
+		b1:insts:push(item: IrInst:GlobalAddr(dst: '%p1', globalName: '__bound_def_Foo_bar_0'));
+		b1:insts:push(item: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		mod:addFunction(fn: s1);
+
+		local IrFunction is s2: (name: 'Slice2_run', retType: IrType:Void);
+		local IrBlock is b2: s2:addBlock(label: 'entry');
+		b2:insts:push(item: IrInst:GlobalAddr(dst: '%p2', globalName: '__bound_def_Foo_bar_0'));
+		b2:insts:push(item: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		mod:addFunction(fn: s2);
+
+		local Map of Boolean is set1: Map();
+		set1:set(key: 'Slice1_run', value: true);
+		local Map of Boolean is set2: Map();
+		set2:set(key: 'Slice2_run', value: true);
+		local Map of Boolean is owned: Map();
+		owned:set(key: 'Slice1_run', value: true);
+		owned:set(key: 'Slice2_run', value: true);
+
+		local [String] is outLls: [];
+		ThreadScope:open(block: local Function(ThreadScope is sc){
+			local LlvmEmitter is em: ();
+			outLls: em:emitSlicesBatchScoped(mod: mod, sliceFnSets: [set1, set2], scope: sc, ownedBySlices: owned);
+		});
+		Assert:areEqualInt(2, outLls:length());
+		local String is ll1: outLls:get(index: 0);
+		local String is ll2: outLls:get(index: 1);
+		Assert:isTrue(ll1:contains(needle: 'define weak_odr void @__bound_def_Foo_bar_0('));
+		Assert:isTrue(ll2:contains(needle: 'define weak_odr void @__bound_def_Foo_bar_0('));
+		local Int is firstIdx: ll1:indexOf(search: 'define weak_odr void @__bound_def_Foo_bar_0(', default: -1);
+		local Int is secondIdx: ll1:indexOfFrom(search: 'define weak_odr void @__bound_def_Foo_bar_0(', from: firstIdx + 1, default: -1);
+		Assert:areEqualInt(-1, secondIdx);
 	}
 }

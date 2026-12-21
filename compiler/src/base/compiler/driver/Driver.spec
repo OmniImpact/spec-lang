@@ -1975,7 +1975,9 @@ Class is Driver{
 						nonEscParams: sl:nonEscParams,
 						extraStructs: sl:extraStructs,
 						specDeps: sl:specDeps,
-						extCallees: sl:extCallees
+						extCallees: sl:extCallees,
+						linkLibs: sl:linkLibs,
+						linkFrameworks: sl:linkFrameworks
 					);
 				}
 			}

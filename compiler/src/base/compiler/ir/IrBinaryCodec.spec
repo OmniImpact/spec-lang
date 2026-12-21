@@ -663,7 +663,9 @@ Class is IrBinaryCodec{
 		[String] is nonEscParams: [],
 		[IrStruct] is extraStructs: [],
 		[String] is specDeps: [],
-		[String] is extCallees: []
+		[String] is extCallees: [],
+		[String] is linkLibs: [],
+		[String] is linkFrameworks: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
@@ -727,8 +729,8 @@ Class is IrBinaryCodec{
 			}
 		}
 		writeStringList(w: w, items: nonEscParams);
-		writeStringList(w: w, items: mod:linkLibs);
-		writeStringList(w: w, items: mod:linkFrameworks);
+		writeStringList(w: w, items: linkLibs);
+		writeStringList(w: w, items: linkFrameworks);
 		return w:toString();
 	}
 

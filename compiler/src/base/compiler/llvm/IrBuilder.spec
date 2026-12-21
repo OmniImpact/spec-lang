@@ -1640,8 +1640,8 @@ Class is IrBuilder{
 		);
 		local Int is startFn: mod:functions:length();
 		local Int is startUv: pendingUnitVariants:length();
-		local Map of String is prevMrefThunks: emittedMethodRefThunks;
-		emittedMethodRefThunks: Map();
+		local Int is startLinkLib: mod:linkLibs:length();
+		local Int is startLinkFw: mod:linkFrameworks:length();
 		local Map of Boolean is specStructNames: Map();
 		each tierClasses { (ClassInfo is cls)
 			if { cls:isSpecializedGeneric } then {
@@ -1649,7 +1649,6 @@ Class is IrBuilder{
 			}
 			emitClassMembersAndHelpers(cls: cls, entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns);
 		}
-		emittedMethodRefThunks: prevMrefThunks;
 		if { specStructNames:keys():length() > 0 } then {
 			each mod:structs { (IrStruct is ms)
 				if { specStructNames:has(key: ms:name) } then {
@@ -1659,11 +1658,16 @@ Class is IrBuilder{
 		}
 		range startFn mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
-			slice:fnsList:push(item: fn);
-			slice:fnNames:set(key: fn:name, value: true);
-			pendingLibFnNames:set(key: fn:name, value: true);
-			if { canUnwindCallees:has(key: fn:name) } then {
-				slice:unwindCallees:push(item: fn:name);
+			local Boolean is isSharedThunk: fn:name:startsWith(prefix: '__ctor_ref_')
+				|| fn:name:startsWith(prefix: '__held_ref_')
+				|| fn:name:startsWith(prefix: '__bound_def_');
+			if { !isSharedThunk } then {
+				slice:fnsList:push(item: fn);
+				slice:fnNames:set(key: fn:name, value: true);
+				pendingLibFnNames:set(key: fn:name, value: true);
+				if { canUnwindCallees:has(key: fn:name) } then {
+					slice:unwindCallees:push(item: fn:name);
+				}
 			}
 		}
 		local Array of String is neKeys: nonEscapingFnParams:keys();
@@ -1677,6 +1681,12 @@ Class is IrBuilder{
 		}
 		range startUv pendingUnitVariants:length() { (Int is uvi)
 			slice:unitVariants:push(item: pendingUnitVariants:get(index: uvi));
+		}
+		range startLinkLib mod:linkLibs:length() { (Int is lli)
+			slice:linkLibs:push(item: mod:linkLibs:get(index: lli));
+		}
+		range startLinkFw mod:linkFrameworks:length() { (Int is lfi)
+			slice:linkFrameworks:push(item: mod:linkFrameworks:get(index: lfi));
 		}
 		slice:endStr: mod:stringLiterals:length();
 		slice:endGlob: mod:globalNames:length();
