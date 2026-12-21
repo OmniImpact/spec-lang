@@ -1,0 +1,113 @@
+{
+  "headers": [
+    "libavcodec/avcodec.h",
+    "libavformat/avformat.h",
+    "libavutil/imgutils.h",
+    "libswresample/swresample.h",
+    "libswscale/swscale.h"
+  ],
+  "defines": [],
+  "enums": [
+    "AVMEDIA_TYPE_VIDEO",
+    "AVMEDIA_TYPE_AUDIO",
+    "AV_PIX_FMT_NONE",
+    "AV_PIX_FMT_BGRA",
+    "AV_SAMPLE_FMT_S16",
+    "SWS_BILINEAR",
+    "AVSEEK_FLAG_BACKWARD",
+    "AV_DISPOSITION_ATTACHED_PIC",
+    "AV_CODEC_ID_PNG",
+    "AV_CODEC_ID_MJPEG",
+    "AV_CODEC_ID_MJPEGB",
+    "AV_CODEC_ID_GIF",
+    "AV_CODEC_ID_BMP",
+    "AV_CODEC_ID_TIFF",
+    "AV_CODEC_ID_WEBP",
+    "AV_CODEC_ID_PPM",
+    "AV_CODEC_ID_PGM",
+    "AV_CODEC_ID_PBM",
+    "AV_CODEC_ID_PAM",
+    "AV_CODEC_ID_TARGA",
+    "AV_CODEC_ID_PSD",
+    "AV_CODEC_ID_EXR",
+    "AV_CODEC_ID_QOI"
+  ],
+  "sizes": [
+    "AVChannelLayout"
+  ],
+  "structs": {
+    "AVCodec": [
+      "name",
+      "type",
+      "id"
+    ],
+    "AVInputFormat": [
+      "name"
+    ],
+    "AVFormatContext": [
+      "iformat",
+      "streams",
+      "duration"
+    ],
+    "AVStream": [
+      "time_base.num",
+      "time_base.den",
+      "nb_frames",
+      "disposition",
+      "codecpar"
+    ],
+    "AVCodecContext": [
+      "sample_rate",
+      "ch_layout",
+      "ch_layout.nb_channels",
+      "sample_fmt",
+      "width",
+      "height"
+    ],
+    "AVPacket": [
+      "stream_index"
+    ],
+    "AVFrame": [
+      "data",
+      "linesize",
+      "extended_data",
+      "width",
+      "height",
+      "nb_samples",
+      "format",
+      "best_effort_timestamp"
+    ]
+  },
+  "functions": [
+    "av_codec_iterate",
+    "av_codec_is_decoder",
+    "avformat_open_input",
+    "avformat_find_stream_info",
+    "avformat_close_input",
+    "av_find_best_stream",
+    "av_read_frame",
+    "av_seek_frame",
+    "avcodec_alloc_context3",
+    "avcodec_parameters_to_context",
+    "avcodec_open2",
+    "avcodec_free_context",
+    "avcodec_send_packet",
+    "avcodec_receive_frame",
+    "avcodec_flush_buffers",
+    "av_packet_alloc",
+    "av_packet_free",
+    "av_packet_unref",
+    "av_packet_move_ref",
+    "av_frame_alloc",
+    "av_frame_free",
+    "av_frame_unref",
+    "av_channel_layout_default",
+    "swr_alloc_set_opts2",
+    "swr_init",
+    "swr_convert",
+    "swr_free",
+    "sws_getContext",
+    "sws_scale",
+    "sws_freeContext"
+  ]
+}

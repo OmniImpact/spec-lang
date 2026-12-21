@@ -42,11 +42,11 @@ Class of AudioAbi is LinuxAudioAbi{
 					if { rcOpen != 0 || pcm == 0 } then {
 						errMsg: 'Failed to open ALSA PCM device';
 					} else {
-						# SND_PCM_FORMAT_S16_LE=2, SND_PCM_FORMAT_FLOAT_LE=14, SND_PCM_ACCESS_RW_INTERLEAVED=3, soft_resample=1, latency=30000us
+						# SND_PCM_FORMAT_S16_LE=2, SND_PCM_FORMAT_FLOAT_LE=14, SND_PCM_ACCESS_RW_INTERLEAVED=3, soft_resample=1, latency=150000us
 						local Int is alsaFmt: if({ format == 2 }, { 14 }, { 2 });
 						local Int is bps: if({ format == 2 }, { 4 }, { 2 });
 						local Int is fnCfg: st:alsaFns:get(index: 2, default: 0);
-						local Int is rcCfg: DynLib:callI32_7(fnPtr: fnCfg, a0: pcm, a1: alsaFmt, a2: 3, a3: ch, a4: sr, a5: 1, a6: 30000);
+						local Int is rcCfg: DynLib:callI32_7(fnPtr: fnCfg, a0: pcm, a1: alsaFmt, a2: 3, a3: ch, a4: sr, a5: 1, a6: 150000);
 						if { rcCfg != 0 } then {
 							local Int is fnCls: st:alsaFns:get(index: 5, default: 0);
 							if { fnCls != 0 } then { DynLib:callI32_1(fnPtr: fnCls, a0: pcm); }

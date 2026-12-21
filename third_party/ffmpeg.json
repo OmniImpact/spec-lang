@@ -4,6 +4,9 @@
   "checkFile": "configure",
   "markerFile": "bundle_libs/.done",
   "bridgeSource": "bridges/spec_lib_ffmpeg.c",
+  "osBridgeSource": {
+    "linux": ""
+  },
   "bundleDir": "{CACHE}/bundle_libs",
   "linkFlags": {
     "linux": ["-ldl"]
@@ -15,7 +18,6 @@
       "make -C {CACHE}/build -j$(nproc)",
       "make -C {CACHE}/build install",
       "rm -rf {CACHE}/bundle_libs/* && for f in {CACHE}/install/lib/libavutil.so.[0-9]* {CACHE}/install/lib/libswresample.so.[0-9]* {CACHE}/install/lib/libswscale.so.[0-9]* {CACHE}/install/lib/libavcodec.so.[0-9]* {CACHE}/install/lib/libavformat.so.[0-9]*; do case \"$(basename \"$f\")\" in *.so.*.*) ;; *) cp -L \"$f\" {CACHE}/bundle_libs/ ;; esac; done",
-      "clang -O2 -shared -fPIC {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -Wl,--disable-new-dtags,-rpath,'$ORIGIN' -o {CACHE}/bundle_libs/libspec_ffmpeg_shim.so",
       "touch {CACHE}/bundle_libs/.done"
     ],
     "macos": [

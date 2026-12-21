@@ -51,7 +51,7 @@ Class is MediaAudioTransport{
 		local Int is sr: if({ stream:sampleRate > 0 }, { stream:sampleRate }, { 44100 });
 		local Int is ch: if({ stream:channels > 0 }, { stream:channels }, { 2 });
 		local Int is bpf: ch * 2;
-		local Int is chunkMs: 220;
+		local Int is chunkMs: 800;
 		local Int is startMs: revCursorMs - chunkMs;
 		if { startMs < 0 } then { startMs: 0; }
 		local Int is durMs: revCursorMs - startMs;
@@ -61,24 +61,51 @@ Class is MediaAudioTransport{
 			revCursorMs: 0;
 			return;
 		}
+		# Keyframe-based containers (e.g. AVI/MP4 via FFmpeg) land at or before startMs;
+		# discard audio frames prior to startMs so we reverse the true [startMs..revCursorMs] window.
+		local Int is skipGuard: 0;
+		local Boolean is primed: false;
+		while { skipGuard < 250 && !primed } {
+			local Int is sn: stream:readAudioPcm(outPcm: tmpRead, maxBytes: 16384);
+			if { sn <= 0 } then {
+				revCursorMs: 0;
+				return;
+			}
+			skipGuard++;
+			if { stream:lastAudioPtsMs >= startMs - 20 } then {
+				primed: true;
+			}
+		}
+
 		local Int is targetBytes: ((durMs * sr) / 1000) * bpf;
 		if { targetBytes < bpf } then { targetBytes: bpf; }
 
 		local Int is gathered: 0;
+		if { primed && tmpRead:length() > 0 } then {
+			local Int is pLen: tmpRead:length();
+			local Int is takeFirst: if({ pLen > targetBytes }, { targetBytes }, { pLen });
+			local Int is pi: 0;
+			while { pi < takeFirst } {
+				revBuf:push(item: tmpRead:get(index: pi, default: 0 as Byte));
+				pi++;
+			}
+			gathered: takeFirst;
+		}
 		local Boolean is eof: false;
 		while { gathered < targetBytes && !eof } {
 			local Int is want: targetBytes - gathered;
-			if { want > 8192 } then { want: 8192; }
+			if { want > 16384 } then { want: 16384; }
 			local Int is n: stream:readAudioPcm(outPcm: tmpRead, maxBytes: want);
 			if { n <= 0 } then {
 				eof: true;
 			} else {
+				local Int is takeN: if({ n > targetBytes - gathered }, { targetBytes - gathered }, { n });
 				local Int is bi: 0;
-				while { bi < n } {
+				while { bi < takeN } {
 					revBuf:push(item: tmpRead:get(index: bi, default: 0 as Byte));
 					bi++;
 				}
-				gathered: gathered + n;
+				gathered: gathered + takeN;
 			}
 		}
 		local Int is aligned: (revBuf:length() / bpf) * bpf;
