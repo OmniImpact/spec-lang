@@ -12,22 +12,6 @@ Class is LlvmInstEmitter{
 	];
 
 	Boolean is debugMode: false;
-	[String] is vtableSlotNames: [];
-	Boolean is indirectVslots: false;
-
-	held Function of String is vslotSymName(String is mname){
-		local Array of String is parts: Array(['__spec_vslot_']);
-		times mname:length() { (Int is i)
-			local Int is b: mname:byteAt(index: i);
-			local Boolean is isAlnum: (b >= 48 && b <= 57) || (b >= 65 && b <= 90) || (b >= 97 && b <= 122) || b == 95;
-			if { isAlnum } then {
-				parts:add(item: mname:substring(start: i, end: i + 1));
-			} else {
-				parts:add(item: "_x{{b}}_");
-			}
-		}
-		return parts:join(separator: '');
-	}
 	Map of Boolean is acyclicStructs: Map();
 	[String] is dbgNodes: [];
 	Map of Int is dbgFileIds: Map();
@@ -836,10 +820,6 @@ Class is LlvmInstEmitter{
 				return "{{dst}} = getelementptr inbounds %struct.{{structName}}, ptr {{objPtr}}, i32 0, i32 {{fieldIndex}}";
 			},
 			IrInst:PtrElem: local Function of String(String is dst, String is basePtr, Int is index){
-				if { indirectVslots && index >= 2 && index < vtableSlotNames:length() } then {
-					local String is vsSym: LlvmInstEmitter:vslotSymName(mname: vtableSlotNames:get(index: index));
-					return "{{dst}}__vs = load i64, ptr @{{vsSym}}\n  {{dst}} = getelementptr ptr, ptr {{basePtr}}, i64 {{dst}}__vs";
-				}
 				return "{{dst}} = getelementptr ptr, ptr {{basePtr}}, i64 {{index}}";
 			},
 			IrInst:IrCast: local Function of String(String is dst, String is val, IrType is fromType, IrType is toType){

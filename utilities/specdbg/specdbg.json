@@ -5,9 +5,6 @@
   "source": "src/SpecDbg.spec",
   "output": "../../bin/specdbg",
   "physicalPixelDimensions": false,
-  "assets": [
-    "cli.json"
-  ],
   "sourceDirs": [
     "src",
     "../../stdlib/src",

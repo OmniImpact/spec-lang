@@ -138,9 +138,7 @@ Class is VtableFamily{
 		}, { '' });
 		times subtypes:length() { (Int is ti)
 			local IrStruct is subSt: subtypes:get(index: ti);
-			if { slotIdx < subSt:vtableFns:length() } then {
-				addTarget(fnName: subSt:vtableFns:get(index: slotIdx), seen: seen, out: targets);
-			}
+			addTarget(fnName: subSt:resolveVtableFn(recvStruct: baseSt:name, slot: slotIdx), seen: seen, out: targets);
 			if { mname != '' } then {
 				local Int is ms: subSt:vtableSlot(mname: mname);
 				if { ms >= 0 && ms < subSt:vtableFns:length() } then {
@@ -197,6 +195,11 @@ Class is VtableFamily{
 							if { fnSlotKey:has(key: slot) } then {
 								fnPtrKey:set(key: dst, value: fnSlotKey:get(key: slot, default: ''));
 							}
+						}
+					},
+					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is _rt, String is callee, [IrType] is _at, [String] is args){
+						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 1 && vtBaseStruct:has(key: args:get(index: 0)) } then {
+							vtBaseStruct:set(key: dst, value: vtBaseStruct:get(key: args:get(index: 0), default: ''));
 						}
 					},
 					IrInst:PtrElem: local Function(String is dst, String is basePtr, Int is index){

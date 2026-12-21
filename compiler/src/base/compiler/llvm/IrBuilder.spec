@@ -96,10 +96,9 @@ Class is IrBuilder{
 	String is libCacheFlags: '';
 	String is libCacheCompilerId: '';
 	[String] is cachedLibObjPaths: [];
+	Map of String is precomputedLibKeys: Map();
 	[LibCacheSlice] is pendingLibSlices: [];
 	Map of Boolean is pendingLibFnNames: Map();
-	[Int] is tierVtableLimits: [];
-	local String is libOverrideVtableSig: '';
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -128,8 +127,6 @@ Class is IrBuilder{
 	String is entryInitOwner: '';
 	Int is entryInitOverloadIndex: 0;
 	Boolean is entryInitTakesMap: false;
-	Array of String is globalVtableNames: Array();
-	Map of Int is globalVtableMap: Map:init();
 	Map of String is structToQName: Map:init();
 	Map of Boolean is variadicFieldInitFns: Map:init();
 	Map of Boolean is canUnwindCallees: Map:init();
@@ -1058,111 +1055,6 @@ Class is IrBuilder{
 		return emittableClasses;
 	}
 
-	local Function is registerVtableCandidatesForClass(ClassInfo is vc){
-		local Map of Int is vmCounts: Map();
-		times vc:members:length() { (Int is vmi)
-			local Member is vm: vc:members:get(index: vmi);
-			if { vm:kind == MemberKind:METHOD } then {
-				local Int is vOv: vmCounts:get(key: vm:name, default: 0);
-				vmCounts:set(key: vm:name, value: vOv + 1);
-				local Boolean is isVtableCandidate: vm:name != 'init' && vm:name != 'destroy'
-					&& !vm:hasModifier(kw: Keyword:HELD)
-					&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
-				if { isVtableCandidate } then {
-					local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
-					if { !globalVtableMap:has(key: vk) } then {
-						globalVtableMap:set(key: vk, value: globalVtableNames:length());
-						globalVtableNames:add(item: vk);
-					}
-				}
-			}
-		}
-	}
-
-	local Function is collectDeclaredOverridableVkeys(ClassInfo is vc, Map of Boolean is out){
-		local Map of Int is vmCounts: Map();
-		times vc:members:length() { (Int is vmi)
-			local Member is vm: vc:members:get(index: vmi);
-			if { vm:kind == MemberKind:CLASS || vm:kind == MemberKind:ENUM } then {
-				collectDeclaredOverridableVkeys(vc: vm:nestedClass, out: out);
-			}
-			if { vm:kind == MemberKind:METHOD } then {
-				local Int is vOv: vmCounts:get(key: vm:name, default: 0);
-				vmCounts:set(key: vm:name, value: vOv + 1);
-				if { vm:name != 'init' && vm:name != 'destroy' && !vm:hasModifier(kw: Keyword:HELD) && !vm:hasModifier(kw: Keyword:LOCAL) } then {
-					local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
-					out:set(key: vk, value: true);
-				}
-			}
-		}
-	}
-
-	local Function is registerAppLibOverrideVkeys([ClassInfo] is allClasses, Map of Boolean is libDeclared){
-		local Map of Boolean is seenExtra: Map();
-		local [String] is extras: [];
-		each allClasses { (ClassInfo is vc)
-			local Map of Int is vmCounts: Map();
-			times vc:members:length() { (Int is vmi)
-				local Member is vm: vc:members:get(index: vmi);
-				if { vm:kind == MemberKind:METHOD } then {
-					local Int is vOv: vmCounts:get(key: vm:name, default: 0);
-					vmCounts:set(key: vm:name, value: vOv + 1);
-					local Boolean is isOv: vm:name != 'init' && vm:name != 'destroy'
-						&& !vm:hasModifier(kw: Keyword:HELD)
-						&& (vm:hasModifier(kw: Keyword:REPLACE) || vm:hasModifier(kw: Keyword:MERGE));
-					if { isOv } then {
-						local String is vk: if({ vOv > 0 }, { "{{vm:name}}_{{vOv + 1}}" }, { vm:name });
-						if { libDeclared:has(key: vk) && !globalVtableMap:has(key: vk) && !seenExtra:has(key: vk) } then {
-							seenExtra:set(key: vk, value: true);
-							extras:push(item: vk);
-						}
-					}
-				}
-			}
-		}
-		local Int is en: extras:length();
-		local Int is ei: 1;
-		while { ei < en } {
-			local String is keyStr: extras:get(index: ei);
-			local Int is ej: ei - 1;
-			local Boolean is moving: true;
-			while { ej >= 0 && moving } {
-				local String is prevStr: extras:get(index: ej);
-				if { prevStr > keyStr } then {
-					extras:set(index: ej + 1, item: prevStr);
-					ej--;
-				} else {
-					moving: false;
-				}
-			}
-			extras:set(index: ej + 1, item: keyStr);
-			ei++;
-		}
-		local String is sig: '';
-		each extras { (String is xk)
-			globalVtableMap:set(key: xk, value: globalVtableNames:length());
-			globalVtableNames:add(item: xk);
-			sig: if({ sig == '' }, { xk }, { "{{sig}},{{xk}}" });
-		}
-		libOverrideVtableSig: sig;
-	}
-
-	local Function of Int is vtableTierForRawClass(ClassInfo is cls){
-		if { cls:sourceFile == '' || cls:isSpecializedGeneric || cls:isAnonymous } then { return -1; }
-		local String is sf: canonicalizePath(rawPath: cls:sourceFile);
-		local Int is foundTier: -1;
-		if { libTierPrefixes:length() > 1 } then {
-			range 1 libTierPrefixes:length() { (Int is ti)
-				if { foundTier < 0 && sf:startsWith(prefix: libTierPrefixes:get(index: ti)) } then {
-					foundTier: ti;
-				}
-			}
-		}
-		if { foundTier >= 0 } then { return foundTier; }
-		if { isStdlibSourcePath(rawPath: cls:sourceFile) } then { return 0; }
-		return -1;
-	}
-
 	local Function is registerClassTablesAndVtables([ClassInfo] is allClasses, [ClassInfo] is rawClasses){
 		collidingNames: Map();
 		fullToIrName: Map();
@@ -1222,79 +1114,6 @@ Class is IrBuilder{
 		heldFieldTypes: Map();
 		lazyFields: Map();
 		heldMethods: Map();
-		globalVtableNames: Array(['toString', 'SpecErrorHandler']);
-		globalVtableMap: Map();
-		globalVtableMap:set(key: 'toString', value: 0);
-		globalVtableMap:set(key: 'SpecErrorHandler', value: 1);
-
-		tierVtableLimits: [];
-		libOverrideVtableSig: '';
-		times libTierNames:length() { (Int is _ti)
-			tierVtableLimits:push(item: 2);
-		}
-		if { useLibCache } then {
-			local [ClassInfo] is rawSorted: [];
-			each rawClasses { (ClassInfo is rc)
-				if { vtableTierForRawClass(cls: rc) >= 0 } then { rawSorted:push(item: rc); }
-			}
-			local Int is rn: rawSorted:length();
-			local Int is ri: 1;
-			while { ri < rn } {
-				local ClassInfo is curR: rawSorted:get(index: ri);
-				local Int is curRt: vtableTierForRawClass(cls: curR);
-				local String is curRk: curR:qualifiedName();
-				local Int is rj: ri - 1;
-				local Boolean is rMoving: true;
-				while { rj >= 0 && rMoving } {
-					local ClassInfo is prevR: rawSorted:get(index: rj);
-					local Int is prevRt: vtableTierForRawClass(cls: prevR);
-					if { prevRt > curRt || (prevRt == curRt && prevR:qualifiedName() > curRk) } then {
-						rawSorted:set(index: rj + 1, item: prevR);
-						rj--;
-					} else {
-						rMoving: false;
-					}
-				}
-				rawSorted:set(index: rj + 1, item: curR);
-				ri++;
-			}
-			local Map of Boolean is libDeclaredVkeys: Map();
-			each rawSorted { (ClassInfo is rvc)
-				registerVtableCandidatesForClass(vc: rvc);
-				collectDeclaredOverridableVkeys(vc: rvc, out: libDeclaredVkeys);
-				local Int is rvcTier: vtableTierForRawClass(cls: rvc);
-				range rvcTier tierVtableLimits:length() { (Int is uti)
-					tierVtableLimits:set(index: uti, item: globalVtableNames:length());
-				}
-			}
-			local Array of String is libVkeys: libDeclaredVkeys:keys();
-			Sort:sortStrings(values: libVkeys);
-			range 0 libVkeys:length() { (Int is lvi)
-				local String is lvk: libVkeys:get(index: lvi, default: '');
-				if { lvk != '' && !globalVtableMap:has(key: lvk) } then {
-					globalVtableMap:set(key: lvk, value: globalVtableNames:length());
-					globalVtableNames:add(item: lvk);
-				}
-			}
-			registerAppLibOverrideVkeys(allClasses: allClasses, libDeclared: libDeclaredVkeys);
-			range 0 tierVtableLimits:length() { (Int is uti2)
-				tierVtableLimits:set(index: uti2, item: globalVtableNames:length());
-			}
-		}
-		ci: 0;
-		while { ci < allClasses:length() } {
-			local ClassInfo is vc: allClasses:get(index: ci);
-			registerVtableCandidatesForClass(vc: vc);
-			if { !useLibCache } then {
-				local Int is vcTier: libTierForClass(cls: vc);
-				if { vcTier >= 0 } then {
-					range vcTier tierVtableLimits:length() { (Int is uti)
-						tierVtableLimits:set(index: uti, item: globalVtableNames:length());
-					}
-				}
-			}
-			ci++;
-		}
 	}
 
 	local Function is registerClassMethodMetadata(ClassInfo is cls, String is sname){
@@ -1763,7 +1582,6 @@ Class is IrBuilder{
 			}
 		}
 		each pendingLibSlices { (LibCacheSlice is slice)
-			local Map of Boolean is seenVsRef: Map();
 			local Map of Boolean is seenUvRef: Map();
 			each slice:unitVariants { (String is exUv) seenUvRef:set(key: exUv, value: true); }
 			local Map of Boolean is seenExtraSt: Map();
@@ -1797,15 +1615,6 @@ Class is IrBuilder{
 				each sfn:blocks { (IrBlock is sblk)
 					each sblk:insts { (IrInst is sinst)
 						match sinst when [
-							IrInst:PtrElem: local Function(String is _d, String is _bp, Int is idx){
-								if { idx >= 2 && idx < mod:vtableSlotNames:length() } then {
-									local String is vnm: mod:vtableSlotNames:get(index: idx);
-									if { !seenVsRef:has(key: vnm) } then {
-										seenVsRef:set(key: vnm, value: true);
-										slice:vslotRefs:push(item: vnm);
-									}
-								}
-							},
 							IrInst:AllocObj: local Function(String is _d, String is sn, String is df){
 								addSpecStructIfNeeded(sn: sn);
 								enqueueSpecFn(rawSym: df);
@@ -1836,69 +1645,6 @@ Class is IrBuilder{
 				}
 			}
 		}
-	}
-
-	local Function of Int is fnvMixInt(Int is h, Int is v){
-		return (h ^ v) * 1099511628211;
-	}
-
-	local Function of Int is fnvMixStr(Int is h, String is s){
-		local Int is out: h;
-		times s:length() { (Int is i)
-			out: (out ^ (s:byteAt(index: i) & 255)) * 1099511628211;
-		}
-		return (out ^ 124) * 1099511628211;
-	}
-
-	local Function of String is buildTierLayoutHash(
-		String is prevTierKey,
-		Int is curTier,
-		Int is vLim,
-		[ClassInfo] is tierClasses,
-		Map of Boolean is reachableClassMethods
-	){
-		local Int is h: -3750763034362895579;
-		h: fnvMixStr(h: h, s: prevTierKey);
-		h: fnvMixInt(h: h, v: mod:stringLiterals:length());
-		h: fnvMixInt(h: h, v: anonCounter);
-		h: fnvMixInt(h: h, v: vLim);
-		h: fnvMixStr(h: h, s: libOverrideVtableSig);
-		each tierClasses { (ClassInfo is tc)
-			if { !tc:isAnonymous && !tc:isSpecializedGeneric } then {
-				local String is tsn: tc:fullQualifiedName();
-				h: fnvMixStr(h: h, s: tsn);
-				h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:__live__") }, { 1 }, { 0 }));
-				each tc:members { (MemberInfo is tm)
-					if { tm:kind == MemberKind:METHOD } then {
-						h: fnvMixStr(h: h, s: tm:name);
-						h: fnvMixInt(h: h, v: if({ reachableClassMethods:has(key: "{{tsn}}:{{tm:name}}") }, { 1 }, { 0 }));
-					}
-				}
-			}
-		}
-		each mod:stringLiterals { (String is lit)
-			h: fnvMixStr(h: h, s: lit);
-		}
-		each mod:structs { (IrStruct is st)
-			local Int is stTier: structTierMap:get(key: st:name, default: -1);
-			if { !st:isAnonymous && stTier >= 0 && stTier <= curTier } then {
-				h: fnvMixStr(h: h, s: st:name);
-				h: fnvMixInt(h: h, v: st:fieldNames:length());
-				range 0 st:fieldNames:length() { (Int is fi)
-					h: fnvMixStr(h: h, s: st:fieldNames:get(index: fi));
-					h: fnvMixStr(h: h, s: st:fieldTypes:get(index: fi):name());
-				}
-				h: fnvMixInt(h: h, v: st:vtableMethodNames:length());
-				range 0 st:vtableMethodNames:length() { (Int is vi)
-					h: fnvMixStr(h: h, s: st:vtableMethodNames:get(index: vi));
-					h: fnvMixStr(h: h, s: st:vtableFns:get(index: vi));
-				}
-			}
-		}
-		each mod:globalNames { (String is gn)
-			h: fnvMixStr(h: h, s: gn);
-		}
-		return "{{h}}";
 	}
 
 	local Function of String is classKeyName(ClassInfo is cls){
@@ -1981,18 +1727,25 @@ Class is IrBuilder{
 			}
 		}
 		local ClassAbiHash is abiHasher: ();
-		abiHasher:prepare(classes: allClasses);
+		local Boolean is abiPrepared: false;
 		Sort:sortStrings(values: clsKeys);
 		each clsKeys { (String is cName)
 			local [ClassInfo] is cGroup: classesByKey:get(key: cName, default: []);
 			local [String] is cPaths: pathsByKey:get(key: cName, default: []);
 			if { cPaths:length() > 0 } then {
 				local String is sliceName: "cls_{{cName}}";
-				local String is cKey: PackageCacheKey:computePackageKey(
-					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
-					pkgName: sliceName, sourcePaths: cPaths,
-					layoutHash: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup)
-				);
+				local String is cKey: precomputedLibKeys:get(key: sliceName, default: '');
+				if { cKey == '' } then {
+					if { !abiPrepared } then {
+						abiHasher:prepare(classes: allClasses);
+						abiPrepared: true;
+					}
+					cKey: PackageCacheKey:computePackageKey(
+						compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
+						pkgName: sliceName, sourcePaths: cPaths,
+						layoutHash: abiHasher:hashClassGroup(clsName: sliceName, clsGroup: cGroup)
+					);
+				}
 				local Boolean is hit: tryLoadLibTierCache(
 					dir: dir, tierName: sliceName, tierKey: cKey, tierClasses: cGroup,
 					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
@@ -2047,15 +1800,20 @@ Class is IrBuilder{
 			allClasses: sortClassesByLibTier(allClasses: allClasses);
 		}
 		registerClassTablesAndVtables(allClasses: allClasses, rawClasses: program:classes);
-		mod:vtableSlotNames: [];
-		range 0 globalVtableNames:length() { (Int is vni)
-			mod:vtableSlotNames:push(item: globalVtableNames:get(index: vni, default: ''));
-		}
 
 		local Map of Boolean is seenStructs: Map();
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
 			registerClassStruct(cls: allClasses:get(index: ci), seenStructs: seenStructs);
+			ci++;
+		}
+		ci: 0;
+		while { ci < allClasses:length() } {
+			local ClassInfo is itCls: allClasses:get(index: ci);
+			local IrStruct is itSt: mod:findStruct(name: irStructNameForClass(cls: itCls));
+			if { itSt:name != '' } then {
+				buildItables(st: itSt, cls: itCls, clsMap: clsMap);
+			}
 			ci++;
 		}
 
@@ -2134,6 +1892,19 @@ Class is IrBuilder{
 					rstM:vtableFns:set(index: rvi, item: 'null');
 				}
 				rvi++;
+			}
+			local Int is rii: 0;
+			while { rii < rstM:itableFns:length() } {
+				local [String] is itRow: rstM:itableFns:get(index: rii);
+				local Int is rji: 0;
+				while { rji < itRow:length() } {
+					local String is ifn: itRow:get(index: rji);
+					if { ifn != 'null' && !seenFns:has(key: ifn) } then {
+						itRow:set(index: rji, item: 'null');
+					}
+					rji++;
+				}
+				rii++;
 			}
 			local Int is rhi: 0;
 			while { rhi < rstM:heldGetters:length() } {
@@ -2483,6 +2254,10 @@ Class is IrBuilder{
 
 	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
 		IrReachabilityAnalyzer(b: :):buildVtable(st: st, cls: cls, clsMap: clsMap);
+	}
+
+	Function is buildItables(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
+		IrReachabilityAnalyzer(b: :):buildItables(st: st, cls: cls, clsMap: clsMap);
 	}
 
 	Function of Map of Boolean is computeReachableMethods([ClassInfo] is allClasses, Map of ClassInfo is clsMap, String is entryClass){

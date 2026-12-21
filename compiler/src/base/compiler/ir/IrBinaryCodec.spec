@@ -661,8 +661,7 @@ Class is IrBinaryCodec{
 		Int is shardCount: 1,
 		[String] is unwindCallees: [],
 		[String] is nonEscParams: [],
-		[IrStruct] is extraStructs: [],
-		[String] is vslotRefs: []
+		[IrStruct] is extraStructs: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
@@ -726,7 +725,6 @@ Class is IrBinaryCodec{
 		writeStringList(w: w, items: nonEscParams);
 		writeStringList(w: w, items: mod:linkLibs);
 		writeStringList(w: w, items: mod:linkFrameworks);
-		writeStringList(w: w, items: vslotRefs);
 		return w:toString();
 	}
 
@@ -901,8 +899,6 @@ Class is IrBinaryCodec{
 		each llibs { (String is ll) targetMod:addLinkLib(lib: ll); }
 		local [String] is lfws: readStringList(r: r);
 		each lfws { (String is lf) targetMod:addLinkFramework(fw: lf); }
-		local [String] is vsRefs: readStringList(r: r);
-		each vsRefs { (String is vs) targetMod:extraVslotSyms:push(item: vs); }
 		if { r:hasError() } then { return -1; }
 		return savedAnon;
 	}

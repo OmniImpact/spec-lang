@@ -70,6 +70,7 @@ Class is Driver{
 	local Map of Boolean is builtPendingLibFnNames: Map();
 	local Map of String is builtPendingSpeciPaths: Map();
 	local Map of String is builtPendingSpeciBlobs: Map();
+	local Map of String is builtPrecomputedLibKeys: Map();
 	local Map of IrModule is builtOsShardMods: Map();
 	local Int is builtCheckMs: 0;
 	local Int is builtIrGenT0: 0;
@@ -175,6 +176,7 @@ Class is Driver{
 		builtPendingLibFnNames: Map();
 		builtPendingSpeciPaths: Map();
 		builtPendingSpeciBlobs: Map();
+		builtPrecomputedLibKeys: Map();
 		builtOsShardMods: Map();
 		builtLoadMs: 0;
 		builtCheckMs: 0;
@@ -333,6 +335,7 @@ Class is Driver{
 			irb:libDirs: libDirs;
 			irb:libCacheFlags: libCacheFlags;
 			irb:libCacheCompilerId: compFp;
+			irb:precomputedLibKeys: builtPrecomputedLibKeys;
 		}
 		local IrModule is irMod: irb:buildProgram(program: program, entryClass: entryName);
 		if { emitOsShardsDir != '' } then {
@@ -449,7 +452,10 @@ Class is Driver{
 		Boolean is withSections
 	){
 		llOsFlags:each(action: local Function(String is fl){ args:add(item: fl); });
-		if { usesWindow && Process:osName() == 'windows' } then { args:add(item: '-mwindows'); }
+		if { Process:osName() == 'windows' } then {
+			args:add(item: '-Wl,--stack,16777216');
+			if { usesWindow } then { args:add(item: '-mwindows'); }
+		}
 		if { extraLinkArg != '' } then { args:add(item: extraLinkArg); }
 		if { debugMode } then {
 			args:add(item: '-g');
@@ -920,29 +926,52 @@ Class is Driver{
 			}
 		}
 		Sort:sortStrings(values: pkgNames);
+		local [String] is jobNames: [];
+		local [String] is jobPathsJoined: [];
+		local [String] is jobLayouts: [];
 		each pkgNames { (String is cName)
 			local [ClassInfo] is abiClasses: abiClassesByPkg:get(key: cName, default: []);
-			local [ClassInfo] is tClasses: skipTcByPkg:get(key: cName, default: []);
 			local [String] is tPaths: pathsByPkg:get(key: cName, default: []);
-			local [String] is tOmittedPaths: omittedByPkg:get(key: cName, default: []);
 			if { tPaths:length() > 0 && abiClasses:length() > 0 } then {
+				jobNames:push(item: cName);
+				jobPathsJoined:push(item: Array(tPaths):join(separator: "\n"));
+				jobLayouts:push(item: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses));
+			}
+		}
+		local Map of Boolean is hitByPkg: Map();
+		local Int is nJobs: jobNames:length();
+		if { threads > 1 && nJobs >= 8 } then {
+			probeLibCacheKeysParallel(
+				jobNames: jobNames, jobLayouts: jobLayouts, jobPathsJoined: jobPathsJoined,
+				compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
+				scope: scope, threads: threads, hitByPkg: hitByPkg
+			);
+		} else {
+			range 0 nJobs { (Int is ji)
+				local String is jName: jobNames:get(index: ji);
+				local [String] is tPaths: pathsByPkg:get(key: jName, default: []);
 				local String is cKey: PackageCacheKey:computePackageKey(
 					compilerId: compFp, flagsKey: libCacheFlags,
-					pkgName: cName, sourcePaths: tPaths,
-					layoutHash: abiHasher:hashClassGroup(clsName: cName, clsGroup: abiClasses)
+					pkgName: jName, sourcePaths: tPaths,
+					layoutHash: jobLayouts:get(index: ji)
 				);
-				local String is metaPath: "{{irDir}}/{{cName}}_{{cKey}}.meta";
-				if { verifySavedMetaAndObjs(metaPath: metaPath) } then {
-					each tClasses { (ClassInfo is tcCls)
-						tcCls:skipBodyCheck: true;
-						skipped: skipped + 1;
-					}
-				} else {
-					each tOmittedPaths { (String is op)
-						if { !seenReparse:has(key: op) } then {
-							seenReparse:set(key: op, value: true);
-							reparsePaths:push(item: op);
-						}
+				builtPrecomputedLibKeys:set(key: jName, value: cKey);
+				hitByPkg:set(key: jName, value: verifySavedMetaAndObjs(metaPath: "{{irDir}}/{{jName}}_{{cKey}}.meta"));
+			}
+		}
+		each jobNames { (String is cName)
+			local [ClassInfo] is tClasses: skipTcByPkg:get(key: cName, default: []);
+			local [String] is tOmittedPaths: omittedByPkg:get(key: cName, default: []);
+			if { hitByPkg:get(key: cName, default: false) } then {
+				each tClasses { (ClassInfo is tcCls)
+					tcCls:skipBodyCheck: true;
+					skipped: skipped + 1;
+				}
+			} else {
+				each tOmittedPaths { (String is op)
+					if { !seenReparse:has(key: op) } then {
+						seenReparse:set(key: op, value: true);
+						reparsePaths:push(item: op);
 					}
 				}
 			}
@@ -951,6 +980,96 @@ Class is Driver{
 			loader:reparseOmittedFiles(program: program, paths: reparsePaths, scope: scope, threads: threads);
 		}
 		return skipped;
+	}
+
+	local Function is probeLibCacheKeysParallel(
+		[String] is jobNames,
+		[String] is jobLayouts,
+		[String] is jobPathsJoined,
+		String is compFp,
+		String is libCacheFlags,
+		String is irDir,
+		ThreadScope is scope,
+		Int is threads,
+		Map of Boolean is hitByPkg
+	){
+		local Int is nJobs: jobNames:length();
+		local >>String<< is jobQ: ();
+		local >>String<< is resQ: ();
+		range 0 nJobs { (Int is ji)
+			jobQ:push(item: "{{jobNames:get(index: ji)}}\t{{jobLayouts:get(index: ji)}}\t{{jobPathsJoined:get(index: ji)}}");
+		}
+		local Int is nWorkers: if({ threads < nJobs }, { threads }, { nJobs });
+		local Array of Task is tasks: Array();
+		times nWorkers { (Int is _wi)
+			local Task is tk: scope:spawn(task: local Function(){
+				local PackageCacheKey is pk: ();
+				local IrBinaryCodec is bc: ();
+				local Boolean is running: true;
+				while { running } {
+					local String is item: '';
+					local Boolean is got: jobQ:tryPop(local Function(String is v){ item: v; });
+					if { !got || item == '' } then {
+						running: false;
+					} else {
+						resQ:push(item: Driver:probeOneLibCacheJob(item: item, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir, pk: pk, bc: bc));
+					}
+				}
+			});
+			tasks:add(item: tk);
+		}
+		scope:awaitAll(group: tasks);
+		times nJobs { (Int is _ri)
+			local String is rItem: '';
+			resQ:tryPop(local Function(String is v){ rItem: v; });
+			if { rItem != '' } then {
+				local Int is r1: rItem:indexOf(search: "\t", default: -1);
+				local Int is r2: rItem:indexOfFrom(search: "\t", from: r1 + 1, default: -1);
+				local String is rName: rItem:substring(start: 0, end: r1);
+				local String is rKey: rItem:substring(start: r1 + 1, end: r2);
+				local Boolean is rOk: rItem:substring(start: r2 + 1, end: rItem:length()) == '1';
+				builtPrecomputedLibKeys:set(key: rName, value: rKey);
+				hitByPkg:set(key: rName, value: rOk);
+			}
+		}
+	}
+
+	held local Function of String is probeOneLibCacheJob(
+		String is item,
+		String is compFp,
+		String is libCacheFlags,
+		String is irDir,
+		PackageCacheKey is pk,
+		IrBinaryCodec is bc
+	){
+		local Int is t1: item:indexOf(search: "\t", default: -1);
+		local Int is t2: item:indexOfFrom(search: "\t", from: t1 + 1, default: -1);
+		local String is jName: item:substring(start: 0, end: t1);
+		local String is jLayout: item:substring(start: t1 + 1, end: t2);
+		local String is jPathsRaw: item:substring(start: t2 + 1, end: item:length());
+		local [String] is jPaths: [];
+		each jPathsRaw:lines() { (String is jp)
+			if { jp != '' } then { jPaths:push(item: jp); }
+		}
+		local String is jKey: pk:computePackageKey(
+			compilerId: compFp, flagsKey: libCacheFlags,
+			pkgName: jName, sourcePaths: jPaths, layoutHash: jLayout
+		);
+		local String is mPath: "{{irDir}}/{{jName}}_{{jKey}}.meta";
+		local Boolean is ok: false;
+		if { File:fileExists(path: mPath) } then {
+			local String is raw: File:fileRead(path: mPath, default: '');
+			local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaShardCount(data: raw) }, { 0 });
+			if { nSh >= 1 } then {
+				local String is stem: mPath:substring(start: 0, end: mPath:length() - 5);
+				ok: true;
+				range 0 nSh { (Int is si)
+					if { !File:fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
+				}
+			}
+		}
+		local String is okStr: if({ ok }, { '1' }, { '0' });
+		return "{{jName}}\t{{jKey}}\t{{okStr}}";
 	}
 
 	local Function of Boolean is verifySavedMetaAndObjs(String is metaPath){
@@ -1527,6 +1646,7 @@ Class is Driver{
 			builtPendingLibFnNames: Map();
 			builtPendingSpeciPaths: Map();
 			builtPendingSpeciBlobs: Map();
+			builtPrecomputedLibKeys: Map();
 			builtOsShardMods: Map();
 			Mem:prune();
 			if { itemCode != 0 } then {
@@ -1801,8 +1921,7 @@ Class is Driver{
 						shardCount: sCount,
 						unwindCallees: sl:unwindCallees,
 						nonEscParams: sl:nonEscParams,
-						extraStructs: sl:extraStructs,
-						vslotRefs: sl:vslotRefs
+						extraStructs: sl:extraStructs
 					);
 				}
 			}

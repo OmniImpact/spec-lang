@@ -563,8 +563,18 @@ Class is IrClosureAndCallLowerer{
 			if { vslot >= 0 } then {
 				local String is vtPtrAddr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: recvObj, structName: useStruct, fieldIndex: 1));
-				local String is vtBase: b:nextTmp();
-				b:emit(inst: IrInst:Load(dst: vtBase, slot: vtPtrAddr, ty: IrType:Ptr));
+				local String is vtRaw: b:nextTmp();
+				b:emit(inst: IrInst:Load(dst: vtRaw, slot: vtPtrAddr, ty: IrType:Ptr));
+				local String is vtBase: vtRaw;
+				if { vslot >= 3 } then {
+					local String is tagPtr: b:nextTmp();
+					b:emit(inst: IrInst:GlobalAddr(dst: tagPtr, globalName: ".typename.{{useStruct}}"));
+					vtBase: b:nextTmp();
+					b:emit(inst: IrInst:IrCall(
+						dst: vtBase, hasDst: true, retType: IrType:Ptr,
+						callee: '__spec_vtable_for', argTypes: [IrType:Ptr, IrType:Ptr], args: [vtRaw, tagPtr]
+					));
+				}
 				local String is slotPtr: b:nextTmp();
 				b:emit(inst: IrInst:PtrElem(dst: slotPtr, basePtr: vtBase, index: vslot));
 				fnPtr: b:nextTmp();
@@ -1230,8 +1240,18 @@ Class is IrClosureAndCallLowerer{
 				b:switchBlock(blk: vtBlk);
 				local String is vtPtrAddr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vtPtrAddr, objPtr: recvPtr, structName: recvStruct, fieldIndex: 1));
-				local String is vtBase: b:nextTmp();
-				b:emit(inst: IrInst:Load(dst: vtBase, slot: vtPtrAddr, ty: IrType:Ptr));
+				local String is vtRaw: b:nextTmp();
+				b:emit(inst: IrInst:Load(dst: vtRaw, slot: vtPtrAddr, ty: IrType:Ptr));
+				local String is vtBase: vtRaw;
+				if { vslot >= 3 } then {
+					local String is tagPtr: b:nextTmp();
+					b:emit(inst: IrInst:GlobalAddr(dst: tagPtr, globalName: ".typename.{{recvStruct}}"));
+					vtBase: b:nextTmp();
+					b:emit(inst: IrInst:IrCall(
+						dst: vtBase, hasDst: true, retType: IrType:Ptr,
+						callee: '__spec_vtable_for', argTypes: [IrType:Ptr, IrType:Ptr], args: [vtRaw, tagPtr]
+					));
+				}
 				local String is slotPtr: b:nextTmp();
 				b:emit(inst: IrInst:PtrElem(dst: slotPtr, basePtr: vtBase, index: vslot));
 				local String is fnPtr: b:nextTmp();

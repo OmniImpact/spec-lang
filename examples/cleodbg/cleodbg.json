@@ -5,9 +5,6 @@
   "source": "src/CleoDbg.spec",
   "output": "../../bin/cleodbg",
   "physicalPixelDimensions": false,
-  "assets": [
-    "cli.json"
-  ],
   "sourceDirs": [
     "src",
     "../../stdlib/src",

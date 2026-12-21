@@ -11,7 +11,7 @@ Class is OptimizerPipeline{
 			SpecOptimizer, ConstantFoldPass, ConstFieldPass, ClosureSpecPass, ArcPeepholePass, ArcBorrowPass, PoolElisionPass,
 			IrInlinePass, WrapperUnwrapPass, ConcatFusionPass, AllocaPromoPass, InlineHintPass, DevirtPass
 		]],
-		['base', 'compiler', 'ir', IrModule],
+		['base', 'compiler', 'ir', [IrFunction, IrModule]],
 		['base', 'struct', Array],
 		['base', 'sys', as Process()],
 		['base', 'sys', 'thread', ThreadScope]
@@ -68,10 +68,33 @@ Class is OptimizerPipeline{
 		return names:join(separator: ', ');
 	}
 
+	local Function of [IrFunction] is detachExternFunctions(IrModule is mod){
+		local [IrFunction] is externs: [];
+		if { !mod:isLibCacheBuild } then { return externs; }
+		local [IrFunction] is defined: [];
+		each mod:functions { (IrFunction is fn)
+			if { fn:isExternal } then {
+				externs:push(item: fn);
+			} else {
+				defined:push(item: fn);
+			}
+		}
+		mod:functions: defined;
+		return externs;
+	}
+
+	local Function is reattachExternFunctions(IrModule is mod, [IrFunction] is externs){
+		each externs { (IrFunction is fn)
+			mod:functions:push(item: fn);
+		}
+	}
+
 	Function is run(IrModule is mod){
+		local [IrFunction] is externs: detachExternFunctions(mod: mod);
 		times passes:length() { (Int is i)
 			passes:get(index: i):runOnModule(mod: mod);
 		}
+		reattachExternFunctions(mod: mod, externs: externs);
 	}
 
 	## Runs all registered passes over [mod] using [scope] and [threads], invoking optional progress callbacks.
@@ -83,9 +106,13 @@ Class is OptimizerPipeline{
 		Function(Int, Int, String, Int, Int, Int) is onPassDone: local Function(Int is _idx, Int is _tot, String is _name, Int is _ord, Int is _ms, Int is _fns){},
 		Function of Boolean() is isCancelled: local Function of Boolean(){ false }
 	){
+		local [IrFunction] is externs: detachExternFunctions(mod: mod);
 		local Int is total: passes:length();
 		times total { (Int is i)
-			if { isCancelled() } then { return; }
+			if { isCancelled() } then {
+				reattachExternFunctions(mod: mod, externs: externs);
+				return;
+			}
 			local SpecOptimizer is p: passes:get(index: i);
 			local String is pName: p:name();
 			local Int is pOrd: p:order();
@@ -95,5 +122,6 @@ Class is OptimizerPipeline{
 			local Int is elapsed: Process:clockMs() - t0;
 			onPassDone(i + 1, total, pName, pOrd, elapsed, mod:functions:length());
 		}
+		reattachExternFunctions(mod: mod, externs: externs);
 	}
 }

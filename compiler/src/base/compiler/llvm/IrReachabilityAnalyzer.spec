@@ -10,7 +10,7 @@ Class is IrReachabilityAnalyzer{
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', 'ir', [IrType, IrStruct]],
-		['base', 'struct', [Array, Map]]
+		['base', 'struct', [Array, Map, as Sort()]]
 	];
 
 	IrBuilder is b;
@@ -327,21 +327,36 @@ Class is IrReachabilityAnalyzer{
 		}
 	}
 
-	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
-		if { b:bindings:isSysinternal(cls: cls) } then { return; }
-		if { st:vtableMethodNames:length() == 0 && b:globalVtableNames:length() > 0 } then {
-			range 0 b:globalVtableNames:length() { (Int is gi)
-				st:vtableMethodNames:push(item: b:globalVtableNames:get(index: gi, default: ''));
-				st:vtableFns:push(item: 'null');
-			}
-		}
+	local Function of ClassInfo is primaryBaseOf(ClassInfo is cls, Map of ClassInfo is clsMap){
+		local String is selfKey: b:fullClassKey(cls: cls);
+		local ClassInfo is ifaceFallback: (name: '', baseClass: '', members: []);
 		times cls:baseClasses:length() { (Int is bi)
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
-			if { b:fullClassKey(cls: bcls) != b:fullClassKey(cls: cls) } then {
-				buildVtable(st: st, cls: bcls, clsMap: clsMap);
+			if { bcls:name != '' && b:fullClassKey(cls: bcls) != selfKey } then {
+				if { bcls:declKind != 'Interface' } then {
+					return bcls;
+				}
+				if { ifaceFallback:name == '' } then {
+					ifaceFallback: bcls;
+				}
 			}
 		}
+		if { cls:declKind == 'Interface' } then { return ifaceFallback; }
+		return ClassInfo(name: '', baseClass: '', members: []);
+	}
+
+	local Function is applyOwnVtableEntry(IrStruct is st, String is vkey, String is fnSym, Int is existing, Boolean is onlyMissing){
+		if { !onlyMissing || existing < 0 } then {
+			st:setVtableMethod(mname: vkey, fnName: fnSym);
+			return;
+		}
+		if { fnSym != 'null' && st:vtableFns:get(index: existing) == 'null' } then {
+			st:vtableFns:set(index: existing, item: fnSym);
+		}
+	}
+
+	local Function is addOwnVtableMethods(IrStruct is st, ClassInfo is cls, Boolean is onlyMissing){
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
@@ -351,10 +366,127 @@ Class is IrReachabilityAnalyzer{
 				mCounts:set(key: m:name, value: ovIdx + 1);
 				if { m:name != 'init' && m:name != 'destroy' && !m:hasModifier(kw: Keyword:HELD) } then {
 					local String is vkey: if({ ovIdx > 0 }, { "{{m:name}}_{{(ovIdx + 1)}}" }, { m:name });
-					if { b:globalVtableMap:has(key: vkey) } then {
-						local String is fnSym: "{{sname}}_{{vkey}}";
-						st:setVtableMethod(mname: vkey, fnName: fnSym);
+					local Int is existing: st:vtableSlot(mname: vkey);
+					if { !m:hasModifier(kw: Keyword:LOCAL) || existing >= 0 } then {
+						local String is fnSym: if({ m:isAbstract }, { 'null' }, { "{{sname}}_{{vkey}}" });
+						applyOwnVtableEntry(st: st, vkey: vkey, fnSym: fnSym, existing: existing, onlyMissing: onlyMissing);
 					}
+				}
+			}
+		}
+	}
+
+	local Function is applySecondaryBaseVtableMethods(
+		IrStruct is st,
+		ClassInfo is cur,
+		ClassInfo is primaryBase,
+		Map of ClassInfo is clsMap,
+		Map of Boolean is vis
+	){
+		local String is pKey: if({ primaryBase:name != '' }, { b:fullClassKey(cls: primaryBase) }, { '' });
+		local String is curKey: b:fullClassKey(cls: cur);
+		times cur:baseClasses:length() { (Int is bi)
+			local String is bname: cur:baseClasses:get(index: bi);
+			local ClassInfo is bcls: resolveBaseClass(cls: cur, bname: bname, clsMap: clsMap);
+			local String is bKey: if({ bcls:name != '' }, { b:fullClassKey(cls: bcls) }, { '' });
+			if { bKey != '' && bKey != curKey && bKey != pKey && !vis:has(key: bKey) } then {
+				vis:set(key: bKey, value: true);
+				applySecondaryBaseRec(st: st, anc: bcls, clsMap: clsMap, vis: vis);
+			}
+		}
+	}
+
+	local Function is applySecondaryBaseRec(IrStruct is st, ClassInfo is anc, Map of ClassInfo is clsMap, Map of Boolean is vis){
+		local String is ancKey: b:fullClassKey(cls: anc);
+		addOwnVtableMethods(st: st, cls: anc, onlyMissing: true);
+		times anc:baseClasses:length() { (Int is bi)
+			local String is bname: anc:baseClasses:get(index: bi);
+			local ClassInfo is bcls: resolveBaseClass(cls: anc, bname: bname, clsMap: clsMap);
+			local String is bKey: if({ bcls:name != '' }, { b:fullClassKey(cls: bcls) }, { '' });
+			if { bKey != '' && bKey != ancKey && !vis:has(key: bKey) } then {
+				vis:set(key: bKey, value: true);
+				applySecondaryBaseRec(st: st, anc: bcls, clsMap: clsMap, vis: vis);
+			}
+		}
+	}
+
+	local Function is buildPrimaryVtableChain(IrStruct is st, ClassInfo is cur, Map of ClassInfo is clsMap, Map of Boolean is vis){
+		local String is curKey: b:fullClassKey(cls: cur);
+		if { curKey == '' || vis:has(key: curKey) } then { return; }
+		vis:set(key: curKey, value: true);
+		local ClassInfo is pBase: primaryBaseOf(cls: cur, clsMap: clsMap);
+		if { pBase:name != '' } then {
+			buildPrimaryVtableChain(st: st, cur: pBase, clsMap: clsMap, vis: vis);
+		}
+		addOwnVtableMethods(st: st, cls: cur, onlyMissing: false);
+		applySecondaryBaseVtableMethods(st: st, cur: cur, primaryBase: pBase, clsMap: clsMap, vis: Map());
+	}
+
+	Function is buildVtable(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
+		if { b:bindings:isSysinternal(cls: cls) } then { return; }
+		if { st:vtableMethodNames:length() == 0 } then {
+			st:setVtableMethod(mname: 'toString', fnName: 'null');
+			st:setVtableMethod(mname: 'SpecErrorHandler', fnName: 'null');
+			st:setVtableMethod(mname: '__itable__', fnName: 'null');
+		}
+		buildPrimaryVtableChain(st: st, cur: cls, clsMap: clsMap, vis: Map());
+	}
+
+	local Function is collectAllAncestors(ClassInfo is cur, Map of ClassInfo is clsMap, Map of Boolean is vis, Map of ClassInfo is out){
+		local String is curKey: b:fullClassKey(cls: cur);
+		times cur:baseClasses:length() { (Int is bi)
+			local String is bname: cur:baseClasses:get(index: bi);
+			local ClassInfo is bcls: resolveBaseClass(cls: cur, bname: bname, clsMap: clsMap);
+			local String is bKey: if({ bcls:name != '' }, { b:fullClassKey(cls: bcls) }, { '' });
+			if { bKey != '' && bKey != curKey && !vis:has(key: bKey) } then {
+				vis:set(key: bKey, value: true);
+				local String is ancName: b:irStructNameForClass(cls: bcls);
+				if { ancName != '' && !out:has(key: ancName) } then {
+					out:set(key: ancName, value: bcls);
+				}
+				collectAllAncestors(cur: bcls, clsMap: clsMap, vis: vis, out: out);
+			}
+		}
+	}
+
+	## Populates interface and secondary-base dispatch tables on [st] after all
+	## primary vtables have been constructed.
+	Function is buildItables(IrStruct is st, ClassInfo is cls, Map of ClassInfo is clsMap){
+		if { b:bindings:isSysinternal(cls: cls) || st:vtableFns:length() == 0 } then { return; }
+		local Map of Boolean is primarySet: Map();
+		local ClassInfo is walk: cls;
+		local Map of Boolean is pVis: Map();
+		while { walk:name != '' } {
+			local String is wk: b:fullClassKey(cls: walk);
+			if { pVis:has(key: wk) } then {
+				walk: ClassInfo(name: '', baseClass: '', members: []);
+			} else {
+				pVis:set(key: wk, value: true);
+				primarySet:set(key: b:irStructNameForClass(cls: walk), value: true);
+				walk: primaryBaseOf(cls: walk, clsMap: clsMap);
+			}
+		}
+		local Map of ClassInfo is allAncs: Map();
+		collectAllAncestors(cur: cls, clsMap: clsMap, vis: Map(), out: allAncs);
+		local Array of String is ancNames: allAncs:keys();
+		Sort:sortStrings(values: ancNames);
+		range 0 ancNames:length() { (Int is ai)
+			local String is ancName: ancNames:get(index: ai, default: '');
+			if { ancName != '' && !primarySet:has(key: ancName) } then {
+				local IrStruct is ancSt: b:mod:findStruct(name: ancName);
+				local Int is aLen: ancSt:vtableMethodNames:length();
+				if { ancSt:name != '' && aLen > 3 } then {
+					local [String] is fns: [];
+					fns:push(item: if({ st:vtableFns:length() > 0 }, { st:vtableFns:get(index: 0) }, { 'null' }));
+					fns:push(item: if({ st:vtableFns:length() > 1 }, { st:vtableFns:get(index: 1) }, { 'null' }));
+					fns:push(item: 'null');
+					range 3 aLen { (Int is si)
+						local String is mn: ancSt:vtableMethodNames:get(index: si);
+						local Int is cSlot: st:vtableSlot(mname: mn);
+						local String is fnSym: if({ cSlot >= 0 && cSlot < st:vtableFns:length() }, { st:vtableFns:get(index: cSlot) }, { 'null' });
+						fns:push(item: fnSym);
+					}
+					st:addItable(ifaceName: ancName, fns: fns);
 				}
 			}
 		}

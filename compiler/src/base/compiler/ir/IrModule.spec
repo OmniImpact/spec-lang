@@ -29,8 +29,6 @@ Class is IrModule{
 	[Int] is rttiPairStrIds: [];
 	[String] is knownConcatFns: [];
 	[String] is knownIntToStrFns: [];
-	[String] is vtableSlotNames: [];
-	[String] is extraVslotSyms: [];
 	String is entryFunction: '';
 	Boolean is splitOsShards: false;
 	Boolean is isLibCacheBuild: false;

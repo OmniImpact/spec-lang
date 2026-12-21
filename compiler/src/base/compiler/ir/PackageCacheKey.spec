@@ -5,10 +5,9 @@ Class is PackageCacheKey{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ir', [IrModule, IrStruct, IrType]],
 		['base', 'data', BinaryWriter],
 		['base', 'math', 'crypto', Sha256],
-		['base', 'struct', [Array, Map]],
+		['base', 'struct', Array],
 		['base', 'sys', [as File(), as Dir(), as Uri()]],
 		['base', 'iterator']
 	];
@@ -30,189 +29,6 @@ Class is PackageCacheKey{
 			out:add(item: hexChars:substring(start: lo, end: lo + 1));
 		}
 		return out:join(separator: '');
-	}
-
-	local Function is writeSortedBoolMapKeys(BinaryWriter is w, Map of Boolean is m){
-		local Array of String is rawKs: m:keys();
-		local Array of String is ks: Array();
-		each rawKs { (String is rk)
-			if { m:get(key: rk, default: false) } then {
-				ks:add(item: rk);
-			}
-		}
-		local Int is n: ks:length();
-		local Int is i: 1;
-		while { i < n } {
-			local String is key: ks:get(index: i, default: '');
-			local Int is j: i - 1;
-			while { j >= 0 && ks:get(index: j, default: '') > key } {
-				ks:set(index: j + 1, item: ks:get(index: j, default: ''));
-				j--;
-			}
-			ks:set(index: j + 1, item: key);
-			i++;
-		}
-		w:writeUVarint(v: n);
-		each ks { (String is k)
-			w:writeString(s: k);
-		}
-	}
-
-	local Function is writeSortedIntMap(BinaryWriter is w, Map of Int is m){
-		local Array of String is ks: m:keys();
-		local Int is n: ks:length();
-		local Int is i: 1;
-		while { i < n } {
-			local String is key: ks:get(index: i, default: '');
-			local Int is j: i - 1;
-			while { j >= 0 && ks:get(index: j, default: '') > key } {
-				ks:set(index: j + 1, item: ks:get(index: j, default: ''));
-				j--;
-			}
-			ks:set(index: j + 1, item: key);
-			i++;
-		}
-		w:writeUVarint(v: n);
-		each ks { (String is k)
-			w:writeString(s: k);
-			w:writeVarint(v: m:get(key: k, default: 0));
-		}
-	}
-
-	local Function of Int is irTypeOrd(IrType is ty){
-		return match(on: ty, when: [
-			IrType:Void: { 0 }, IrType:I1: { 1 }, IrType:I8: { 2 }, IrType:I16: { 3 }, IrType:I32: { 4 },
-			IrType:I64: { 5 }, IrType:I128: { 6 }, IrType:F32: { 7 }, IrType:F64: { 8 }, IrType:Ptr: { 9 }
-		]);
-	}
-
-	local Function of Boolean is keyBelongsToStructs(String is key, Map of Boolean is includedStructs){
-		if { includedStructs:has(key: key) } then { return true; }
-		local Int is pos: 0;
-		local Int is n: key:length();
-		while { pos < n } {
-			local Int is us: key:indexOfFrom(search: '_', from: pos, default: -1);
-			if { us < 0 } then { return false; }
-			if { us > 0 && includedStructs:has(key: key:substring(start: 0, end: us)) } then {
-				return true;
-			}
-			pos: us + 1;
-		}
-		return false;
-	}
-
-	local Function is writeFilteredBoolMapKeys(BinaryWriter is w, Map of Boolean is m, Map of Boolean is includedStructs, Boolean is filter){
-		if { !filter } then {
-			writeSortedBoolMapKeys(w: w, m: m);
-			return;
-		}
-		local Map of Boolean is sub: Map();
-		local Array of String is rawKs: m:keys();
-		each rawKs { (String is rk)
-			if { m:get(key: rk, default: false) && keyBelongsToStructs(key: rk, includedStructs: includedStructs) } then {
-				sub:set(key: rk, value: true);
-			}
-		}
-		writeSortedBoolMapKeys(w: w, m: sub);
-	}
-
-	local Function is writeFilteredIntMap(BinaryWriter is w, Map of Int is m, Int is maxVal){
-		if { maxVal < 0 } then {
-			writeSortedIntMap(w: w, m: m);
-			return;
-		}
-		local Map of Int is sub: Map();
-		local Array of String is ks: m:keys();
-		each ks { (String is k)
-			local Int is v: m:get(key: k, default: -1);
-			if { v >= 0 && v < maxVal } then {
-				sub:set(key: k, value: v);
-			}
-		}
-		writeSortedIntMap(w: w, m: sub);
-	}
-
-	## Computes a deterministic SHA-256 fingerprint of the post-Stage-2 struct,
-	## vtable, global, unwind, and escape-analysis layout in [mod].
-	## When [filterToStructs] is true, restricts hashing to [includedStructs] and
-	## vtable slots below [vtableLimit] so cached library tiers are independent of
-	## downstream libraries and the consuming application.
-	Function of String is layoutFingerprint(
-		IrModule is mod,
-		Map of Boolean is canUnwindCallees: Map(),
-		Map of Boolean is canUnwindMethodNames: Map(),
-		Map of Boolean is canUnwindClosureSigs: Map(),
-		Map of Boolean is nonEscapingFnParams: Map(),
-		Map of Boolean is reachableMethods: Map(),
-		Map of Int is globalVtableMap: Map(),
-		Map of Boolean is includedStructs: Map(),
-		Boolean is filterToStructs: false,
-		Int is vtableLimit: -1,
-		Int is startStr: 0,
-		Int is startAnon: 0
-	){
-		local BinaryWriter is w: (initialCapacity: 4096);
-		w:writeString(s: formatVersion);
-		w:writeUVarint(v: startStr);
-		w:writeUVarint(v: startAnon);
-		local [IrStruct] is structsToHash: [];
-		each mod:structs { (IrStruct is st)
-			if { !filterToStructs || includedStructs:has(key: st:name) } then {
-				structsToHash:push(item: st);
-			}
-		}
-		w:writeUVarint(v: structsToHash:length());
-		each structsToHash { (IrStruct is st)
-			w:writeString(s: st:name);
-			w:writeString(s: st:constructFn);
-			w:writeString(s: st:destroyFn);
-			w:writeString(s: st:visitFn);
-			w:writeUVarint(v: st:fieldNames:length());
-			range 0 st:fieldNames:length() { (Int is fi)
-				w:writeString(s: st:fieldNames:get(index: fi));
-				w:writeByte(v: irTypeOrd(ty: st:fieldTypes:get(index: fi)));
-			}
-			w:writeUVarint(v: st:vtableFns:length());
-			each st:vtableFns { (String is vfn)
-				w:writeString(s: vfn);
-			}
-			w:writeUVarint(v: st:metaMethodFns:length());
-			each st:metaMethodFns { (String is mfn)
-				w:writeString(s: mfn);
-			}
-			w:writeUVarint(v: st:heldNames:length());
-			each st:heldNames { (String is hn)
-				w:writeString(s: hn);
-			}
-			w:writeUVarint(v: st:heldGetters:length());
-			each st:heldGetters { (String is hg)
-				w:writeString(s: hg);
-			}
-		}
-		local [Int] is globIndices: [];
-		range 0 mod:globalNames:length() { (Int is gi)
-			local String is gn: mod:globalNames:get(index: gi);
-			if { !filterToStructs || keyBelongsToStructs(key: gn, includedStructs: includedStructs) } then {
-				globIndices:push(item: gi);
-			}
-		}
-		w:writeUVarint(v: globIndices:length());
-		each globIndices { (Int is gi)
-			w:writeString(s: mod:globalNames:get(index: gi));
-			w:writeByte(v: irTypeOrd(ty: mod:globalTypes:get(index: gi)));
-			w:writeString(s: mod:globalInits:get(index: gi));
-		}
-		writeFilteredBoolMapKeys(w: w, m: canUnwindCallees, includedStructs: includedStructs, filter: filterToStructs);
-		if { !filterToStructs } then {
-			writeSortedBoolMapKeys(w: w, m: canUnwindMethodNames);
-			writeSortedBoolMapKeys(w: w, m: canUnwindClosureSigs);
-		}
-		writeFilteredBoolMapKeys(w: w, m: nonEscapingFnParams, includedStructs: includedStructs, filter: filterToStructs);
-		if { !filterToStructs } then {
-			writeSortedBoolMapKeys(w: w, m: reachableMethods);
-		}
-		writeFilteredIntMap(w: w, m: globalVtableMap, maxVal: vtableLimit);
-		return sha256Hex(data: w:toString());
 	}
 
 	## Computes a fast, collision-resistant content fingerprint of the compiler binary at [exePath].
@@ -337,7 +153,8 @@ Class is PackageCacheKey{
 		if { !Dir:isDir(path: dir) } then { return; }
 		local Array of String is entries: Dir:dirList(path: dir);
 		each entries { (String is name)
-			local Boolean is isLibArtifact: name:startsWith(prefix: 'stdlib_') || name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_');
+			local Boolean is isLibArtifact: name:startsWith(prefix: 'cls_') || name:startsWith(prefix: 'stdlib_')
+				|| name:startsWith(prefix: 'lib') || name:startsWith(prefix: 'tc_ok_');
 			local Boolean is isCacheFile: name:endsWith(suffix: '.o') || name:endsWith(suffix: '.meta')
 				|| name:endsWith(suffix: '.ok') || name:contains(needle: '.tmp.');
 			if { isLibArtifact && isCacheFile } then {

@@ -195,6 +195,8 @@ Class of SpecOptimizer is DevirtPass{
 		local Map of String is knownType: Map();
 		local Map of String is vtPtrType: Map();
 		local Map of String is vtLoadedType: Map();
+		local Map of String is vtRecvStruct: Map();
+		local Map of String is tagStruct: Map();
 		local Map of String is fnSlotTarget: Map();
 		local Map of String is fnPtrTarget: Map();
 
@@ -225,16 +227,21 @@ Class of SpecOptimizer is DevirtPass{
 						}
 						return inst;
 					},
+					IrInst:GlobalAddr: local Function of IrInst(String is dst, String is globalName){
+						if { globalName:startsWith(prefix: '.typename.') } then {
+							tagStruct:set(key: dst, value: globalName:substring(start: 10, end: globalName:length()));
+						}
+						return inst;
+					},
 					IrInst:PtrElem: local Function of IrInst(String is dst, String is basePtr, Int is index){
 						if { vtLoadedType:has(key: basePtr) } then {
 							local String is sname: vtLoadedType:get(key: basePtr, default: '');
 							if { structMap:has(key: sname) } then {
 								local IrStruct is st: structMap:get(key: sname, default: IrStruct(name: ''));
-								if { index >= 0 && index < st:vtableFns:length() } then {
-									local String is target: st:vtableFns:get(index: index);
-									if { target != '' && target != 'null' } then {
-										fnSlotTarget:set(key: dst, value: target);
-									}
+								local String is recvS: vtRecvStruct:get(key: basePtr, default: '');
+								local String is target: st:resolveVtableFn(recvStruct: recvS, slot: index);
+								if { target != '' && target != 'null' } then {
+									fnSlotTarget:set(key: dst, value: target);
 								}
 							}
 						}
@@ -263,6 +270,11 @@ Class of SpecOptimizer is DevirtPass{
 					IrInst:IrCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
+						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2 && vtLoadedType:has(key: args:get(index: 0)) } then {
+							vtLoadedType:set(key: dst, value: vtLoadedType:get(key: args:get(index: 0), default: ''));
+							vtRecvStruct:set(key: dst, value: tagStruct:get(key: args:get(index: 1), default: ''));
+							return inst;
+						}
 						if { unusedSelf:has(key: callee) && args:length() > 0 && argTypes:length() > 0
 							&& argTypes:get(index: 0) == IrType:Ptr
 							&& args:get(index: 0, default: '') != 'null' } then {

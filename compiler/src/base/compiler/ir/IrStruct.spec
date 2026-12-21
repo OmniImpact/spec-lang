@@ -18,6 +18,8 @@ Class is IrStruct{
 	[Boolean] is fieldIsArc: [];
 	[String] is vtableMethodNames: [];
 	[String] is vtableFns: [];
+	[String] is itableKeys: [];
+	[[String]] is itableFns: [];
 	[String] is baseNames: [];
 	String is constructFn: 'null';
 	String is destroyFn: 'null';
@@ -37,6 +39,8 @@ Class is IrStruct{
 	local Int is fieldIndexCount: 0;
 	local Map of Int is vtableSlotMap: Map();
 	local Int is vtableSlotCount: 0;
+	local Map of Int is itableKeyMap: Map();
+	local Int is itableKeyCount: 0;
 
 	replace Function is init(){
 	}
@@ -113,5 +117,41 @@ Class is IrStruct{
 			vtableSlotMap:set(key: mname, value: newIdx);
 			vtableSlotCount: vtableMethodNames:length();
 		}
+	}
+
+	## Attaches an interface/secondary-base dispatch table [fns] keyed by [ifaceName].
+	Function is addItable(String is ifaceName, [String] is fns){
+		local Int is idx: itableKeys:length();
+		itableKeys:push(item: ifaceName);
+		itableFns:push(item: fns);
+		itableKeyMap:set(key: ifaceName, value: idx);
+		itableKeyCount: itableKeys:length();
+	}
+
+	## Resolves the concrete function symbol for static receiver [recvStruct] at [slot].
+	Function of String is resolveVtableFn(String is recvStruct, Int is slot){
+		if { slot < 0 } then { return 'null'; }
+		if { slot >= 3 && recvStruct != '' && recvStruct != name && itableKeys:length() > 0 } then {
+			local Int is nIt: itableKeys:length();
+			if { itableKeyCount != nIt } then {
+				itableKeyMap: Map();
+				times nIt { (Int is ii)
+					itableKeyMap:set(key: itableKeys:get(index: ii), value: ii);
+				}
+				itableKeyCount: nIt;
+			}
+			local Int is itIdx: itableKeyMap:get(key: recvStruct, default: -1);
+			if { itIdx >= 0 && itIdx < itableFns:length() } then {
+				local [String] is tbl: itableFns:get(index: itIdx);
+				if { slot < tbl:length() } then {
+					return tbl:get(index: slot);
+				}
+				return 'null';
+			}
+		}
+		if { slot < vtableFns:length() } then {
+			return vtableFns:get(index: slot);
+		}
+		return 'null';
 	}
 }

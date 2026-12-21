@@ -144,6 +144,58 @@ Class is LlvmEmitter{
 		}
 	}
 
+	local Function of String is emitVtableForHelper(){
+		return "define internal ptr @__spec_vtable_for(ptr %vt, ptr %tag) alwaysinline {\n"
+			. "entry:\n"
+			. "  %itp = getelementptr ptr, ptr %vt, i64 2\n"
+			. "  %it = load ptr, ptr %itp\n"
+			. "  %has = icmp ne ptr %it, null\n"
+			. "  br i1 %has, label %loop, label %ret_vt\n"
+			. "loop:\n"
+			. "  %i = phi i64 [ 0, %entry ], [ %ni, %next ]\n"
+			. "  %ep = getelementptr ptr, ptr %it, i64 %i\n"
+			. "  %et = load ptr, ptr %ep\n"
+			. "  %done = icmp eq ptr %et, null\n"
+			. "  br i1 %done, label %ret_vt, label %chk\n"
+			. "chk:\n"
+			. "  %hit = icmp eq ptr %et, %tag\n"
+			. "  br i1 %hit, label %found, label %next\n"
+			. "found:\n"
+			. "  %fi = add i64 %i, 1\n"
+			. "  %fp = getelementptr ptr, ptr %it, i64 %fi\n"
+			. "  %tbl = load ptr, ptr %fp\n"
+			. "  ret ptr %tbl\n"
+			. "next:\n"
+			. "  %ni = add i64 %i, 2\n"
+			. "  br label %loop\n"
+			. "ret_vt:\n"
+			. "  ret ptr %vt\n"
+			. "}\n\n";
+	}
+
+	local Function of String is emitStructItables(IrStruct is st){
+		local Int is nIt: st:itableKeys:length();
+		if { nIt == 0 } then { return ''; }
+		local Array of String is lines: Array();
+		local Array of String is entries: Array();
+		range 0 nIt { (Int is ii)
+			local String is ifName: st:itableKeys:get(index: ii);
+			local [String] is fns: st:itableFns:get(index: ii);
+			local Array of String is fnParts: Array();
+			range 0 fns:length() { (Int is fi)
+				local String is fnSym: fns:get(index: fi);
+				fnParts:add(item: if({ fnSym == 'null' }, { 'ptr null' }, { "ptr @{{fnSym}}" }));
+			}
+			lines:add(item: "@.itbl.{{st:name}}.{{ifName}} = internal constant [{{fns:length()}} x ptr] [{{fnParts:join(separator: ', ')}}]\n");
+			entries:add(item: "ptr @.typename.{{ifName}}");
+			entries:add(item: "ptr @.itbl.{{st:name}}.{{ifName}}");
+		}
+		entries:add(item: 'ptr null');
+		entries:add(item: 'ptr null');
+		lines:add(item: "@.itable.{{st:name}} = internal constant [{{(nIt * 2) + 2}} x ptr] [{{entries:join(separator: ', ')}}]\n");
+		return lines:join(separator: '');
+	}
+
 	local Function of String is emitPrimaryBody(IrModule is mod, Boolean is isShard, Boolean is emitStrings: true){
 		local Array of String is out: Array();
 		local String is gLink: if({ isShard }, { 'hidden' }, { 'internal' });
@@ -183,10 +235,18 @@ Class is LlvmEmitter{
 			out:add(item: instEm:emitCStrGlobal(sym: "@.fullname.{{st:name}}", val: fnStr, linkage: strLink));
 			local Int is vtLen: st:vtableFns:length();
 			if { vtLen > 0 } then {
+				local Boolean is hasItable: st:itableKeys:length() > 0;
+				if { hasItable } then {
+					out:add(item: emitStructItables(st: st));
+				}
 				local Array of String is vtParts: Array();
 				range 0 vtLen { (Int is vi)
-					local String is vfn: st:vtableFns:get(index: vi);
-					vtParts:add(item: if({ vfn == 'null' }, { 'ptr null' }, { "ptr @{{vfn}}" }));
+					if { vi == 2 && hasItable } then {
+						vtParts:add(item: "ptr @.itable.{{st:name}}");
+					} else {
+						local String is vfn: st:vtableFns:get(index: vi);
+						vtParts:add(item: if({ vfn == 'null' }, { 'ptr null' }, { "ptr @{{vfn}}" }));
+					}
 				}
 				out:add(item: "@.vtable.{{st:name}} = {{vtLink}}constant [{{vtLen}} x ptr] [{{vtParts:join(separator: ', ')}}]\n");
 			} else {
@@ -201,6 +261,7 @@ Class is LlvmEmitter{
 			}
 		}
 		if { mod:structs:length() > 0 } then { out:add(item: "\n"); }
+		out:add(item: emitVtableForHelper());
 
 		local Int is cmCount: classMetaRefs:length();
 		if { cmCount > 0 } then {
@@ -216,23 +277,6 @@ Class is LlvmEmitter{
 		heldEntryItems:add(item: "{{heldEntryType}} zeroinitializer");
 		out:add(item: "@spec_held_registry = constant [{{heldEntryItems:length()}} x {{heldEntryType}}] [{{heldEntryItems:join(separator: ', ')}}]\n");
 		out:add(item: emitRttiPairsRegistry(mod: mod));
-		if { isShard } then {
-			local Map of Boolean is seenVs: Map();
-			range 2 mod:vtableSlotNames:length() { (Int is vi)
-				local String is vsSym: LlvmInstEmitter:vslotSymName(mname: mod:vtableSlotNames:get(index: vi));
-				if { !seenVs:has(key: vsSym) } then {
-					seenVs:set(key: vsSym, value: true);
-					out:add(item: "@{{vsSym}} = hidden constant i64 {{vi}}\n");
-				}
-			}
-			each mod:extraVslotSyms { (String is exVs)
-				local String is exSym: LlvmInstEmitter:vslotSymName(mname: exVs);
-				if { !seenVs:has(key: exSym) } then {
-					seenVs:set(key: exSym, value: true);
-					out:add(item: "@{{exSym}} = hidden constant i64 0\n");
-				}
-			}
-		}
 		out:add(item: "\n");
 
 		if { emitStrings } then {
@@ -281,18 +325,11 @@ Class is LlvmEmitter{
 				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
 			}
 			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
-			out:add(item: "@.typename.{{est:name}} = external hidden unnamed_addr constant i8\n");
+			out:add(item: "@.typename.{{est:name}} = external hidden constant i8\n");
 			out:add(item: "@.vtable.{{est:name}} = external hidden constant i8\n");
 		}
 		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n");
-		local Map of Boolean is seenExtVs: Map();
-		range 2 mod:vtableSlotNames:length() { (Int is vi)
-			local String is vsSym: LlvmInstEmitter:vslotSymName(mname: mod:vtableSlotNames:get(index: vi));
-			if { !seenExtVs:has(key: vsSym) } then {
-				seenExtVs:set(key: vsSym, value: true);
-				out:add(item: "@{{vsSym}} = external hidden constant i64\n");
-			}
-		}
+		out:add(item: emitVtableForHelper());
 		out:add(item: "\n");
 		return out:join(separator: '');
 	}
@@ -448,8 +485,6 @@ Class is LlvmEmitter{
 			wEm:instEm:debugMode: dbgFlag;
 			local IrModule is modLocal: modQ:pop(default: IrModule());
 			wEm:instEm:initAcyclicStructs(structs: modLocal:structs);
-			wEm:instEm:vtableSlotNames: modLocal:vtableSlotNames;
-			wEm:instEm:indirectVslots: true;
 			if { dbgFlag } then { wEm:instEm:initDebugState(structs: modLocal:structs); }
 			local Array of String is out: Array([myHdr]);
 			if { dbgFlag } then { out:add(item: "declare void @llvm.dbg.declare(metadata, metadata, metadata)\n"); }
@@ -590,8 +625,6 @@ Class is LlvmEmitter{
 		local Boolean is dbgFlag: debugMode;
 		instEm:debugMode: dbgFlag;
 		instEm:initAcyclicStructs(structs: mod:structs);
-		instEm:vtableSlotNames: mod:vtableSlotNames;
-		instEm:indirectVslots: true;
 		local [Int] is weights: [];
 		local [String] is fnDecls: [];
 		local [String] is fnAvailExt: [];
@@ -702,8 +735,6 @@ Class is LlvmEmitter{
 		ThreadScope is scope,
 		Int is shards: 4
 	){
-		instEm:vtableSlotNames: mod:vtableSlotNames;
-		instEm:indirectVslots: true;
 		local Int is nFn: mod:functions:length();
 		local Map of Boolean is synthHelpers: Map();
 		collectReferencedSynthHelpers(mod: mod, fnNames: fnNames, out: synthHelpers);
@@ -758,8 +789,6 @@ Class is LlvmEmitter{
 		ThreadScope is scope
 	){
 		if { sliceFnSets:length() == 0 } then { return []; }
-		instEm:vtableSlotNames: mod:vtableSlotNames;
-		instEm:indirectVslots: true;
 		local Int is nFn: mod:functions:length();
 		local [String] is fnDecls: [];
 		local [String] is fnAvailExt: [];
@@ -923,8 +952,10 @@ Class is LlvmEmitter{
 				eParts:add(item: instEm:llvmType(ty: est:fieldTypes:get(index: efi)));
 			}
 			out:add(item: "%struct.{{est:name}} = type { {{eParts:join(separator: ', ')}} }\n");
+			out:add(item: "@.typename.{{est:name}} = external hidden constant i8\n");
 		}
 		out:add(item: "@spec_class_registry = external dso_local constant i8\n@spec_held_registry = external dso_local constant i8\n@__spec_rtti_pairs = external dso_local constant i8\ndeclare i32 @spec_class_registry_count()\n\n");
+		out:add(item: emitVtableForHelper());
 		local Map of Boolean is calledSyms: Map();
 		range 0 mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);

@@ -7,6 +7,7 @@ Class is ClassAbiHash{
 	replace [String] is namespace: ['base', 'compiler', 'ir'];
 
 	merge [[String]] is using: [
+		['base', 'compiler', as WellKnown()],
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Type, Expression, CallData, NamedArg]],
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'struct', [Array, Map, as Sort()]],
@@ -199,15 +200,46 @@ Class is ClassAbiHash{
 	}
 
 	local Function of Boolean is isLazyInit(Expression is expr){
+		local String is selfId: WellKnown:selfIdent();
 		return match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is call){
 				return match(on: call:target, when: [
-					Expression:Ident: local Function of Boolean(String is nm){ return nm == 'Lazy'; },
+					Expression:Ident: local Function of Boolean(String is nm){
+						return nm == 'Lazy' || (nm == selfId && call:name == 'Lazy');
+					},
 					else: { false }
 				]);
 			},
 			else: { false }
 		]);
+	}
+
+	local Function of Int is mixCallHead(Int is h, CallData is call, Int is depth){
+		if { call:isImplicitCtor } then {
+			return mixStr(h: h, s: 'IC');
+		}
+		local String is selfId: WellKnown:selfIdent();
+		local [String] is segs: [];
+		local Boolean is normalized: false;
+		match call:target when [
+			Expression:Ident: local Function(String is nm){
+				normalized: true;
+				if { nm != selfId } then { segs:push(item: nm); }
+				if { call:name != '' && call:name != 'init' } then { segs:push(item: call:name); }
+			},
+			Expression:Path: local Function([String] is ps){
+				normalized: true;
+				each ps { (String is seg) segs:push(item: seg); }
+				if { call:name != '' && call:name != 'init' } then { segs:push(item: call:name); }
+			},
+			else: {}
+		]
+		if { normalized } then {
+			local Int is r: mixInt(h: mixStr(h: h, s: 'CN'), v: segs:length());
+			each segs { (String is seg) r: mixStr(h: r, s: seg); }
+			return r;
+		}
+		return mixStr(h: mixExpr(h: mixStr(h: h, s: 'C'), expr: call:target, depth: depth + 1), s: call:name);
 	}
 
 	local Function of Int is mixExpr(Int is h, Expression is expr, Int is depth){
@@ -234,7 +266,7 @@ Class is ClassAbiHash{
 				return mixStr(h: mixExpr(h: mixStr(h: h, s: 'A'), expr: target, depth: depth + 1), s: fieldName);
 			},
 			Expression:Call: local Function of Int(CallData is call){
-				local Int is r: mixStr(h: mixExpr(h: mixStr(h: h, s: 'C'), expr: call:target, depth: depth + 1), s: call:name);
+				local Int is r: mixCallHead(h: h, call: call, depth: depth);
 				each call:args { (NamedArg is na)
 					r: mixExpr(h: mixStr(h: r, s: na:name), expr: na:value, depth: depth + 1);
 				}

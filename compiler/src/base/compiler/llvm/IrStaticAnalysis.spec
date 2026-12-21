@@ -1328,7 +1328,7 @@ Class is IrStaticAnalysis{
 		[Int] is methodCallEnds,
 		[UnwindCallEdge] is flatCalls
 	){
-		if { b:bindings:isSysinternal(cls: cls) } then { return; }
+		if { cls:bodiesOmitted || b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
@@ -1400,7 +1400,7 @@ Class is IrStaticAnalysis{
 	}
 
 	local Function is scanClassNonEscaping(ClassInfo is cls, Map of Boolean is overridden){
-		if { b:bindings:isSysinternal(cls: cls) } then { return; }
+		if { cls:bodiesOmitted || b:bindings:isSysinternal(cls: cls) } then { return; }
 		local String is sname: b:irStructNameForClass(cls: cls);
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mi)
