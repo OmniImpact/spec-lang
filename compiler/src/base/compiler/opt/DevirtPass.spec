@@ -270,7 +270,8 @@ Class of SpecOptimizer is DevirtPass{
 					IrInst:IrCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
-						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2 && vtLoadedType:has(key: args:get(index: 0)) } then {
+						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2
+							&& vtLoadedType:has(key: args:get(index: 0)) && tagStruct:has(key: args:get(index: 1)) } then {
 							vtLoadedType:set(key: dst, value: vtLoadedType:get(key: args:get(index: 0), default: ''));
 							vtRecvStruct:set(key: dst, value: tagStruct:get(key: args:get(index: 1), default: ''));
 							return inst;

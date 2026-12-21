@@ -93,7 +93,7 @@ Class is PackageCacheKey{
 		w:writeString(s: layoutHash);
 		local [String] is sortedPaths: [];
 		each sourcePaths { (String is rawSp)
-			sortedPaths:push(item: rawSp);
+			sortedPaths:push(item: Uri:cleanPath(rawPath: rawSp));
 		}
 		local Int is pn: sortedPaths:length();
 		local Int is pi: 1;

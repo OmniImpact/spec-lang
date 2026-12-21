@@ -83,4 +83,22 @@ Class of SpecUnitTest is TestClassAbiHash{
 		Assert:isTrue(fp1 != fp2);
 		Assert:areEqualString('', PackageCacheKey:fileSha256(path: "{{tmpDir}}/spec_nonexistent_file_xyz_999.spec"));
 	}
+
+	Function is testLazyInitNormalizedAndBodyInvariant(){
+		local String is l1: "Class is L {\n\tInt is v: lazy({ return 1; });\n}\n";
+		local String is l2: "Class is L {\n\tInt is v: lazy({ local Int is a: 2; return a; });\n}\n";
+		local String is l3: "Class is L {\n\tInt is v: 1;\n}\n";
+		Assert:areEqualString(hashSource(src: l1, targetName: 'L'), hashSource(src: l2, targetName: 'L'));
+		Assert:isTrue(hashSource(src: l1, targetName: 'L') != hashSource(src: l3, targetName: 'L'));
+
+		local String is k1: PackageCacheKey:computePackageKey(
+			compilerId: 'c1', flagsKey: 'f1', pkgName: 'cls_p',
+			sourcePaths: ['stdlib/src/base/struct/List.spec'], layoutHash: 'h1'
+		);
+		local String is k2: PackageCacheKey:computePackageKey(
+			compilerId: 'c1', flagsKey: 'f1', pkgName: 'cls_p',
+			sourcePaths: ['./stdlib/src/base/struct/List.spec'], layoutHash: 'h1'
+		);
+		Assert:areEqualString(k1, k2);
+	}
 }

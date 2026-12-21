@@ -1860,6 +1860,7 @@ Class is IrBuilder{
 
 	local Function is emitClassesWithLibCache(
 		[ClassInfo] is allClasses,
+		[ClassInfo] is rawClasses,
 		String is entryClass,
 		Map of Boolean is reachableClassMethods,
 		Map of Boolean is seenFns
@@ -1944,7 +1945,7 @@ Class is IrBuilder{
 			if { sGroup:length() > 0 } then {
 				local ClassInfo is headCls: sGroup:get(index: 0);
 				if { !abiPrepared } then {
-					abiHasher:prepare(classes: allClasses);
+					abiHasher:prepare(classes: rawClasses);
 					abiPrepared: true;
 				}
 				local String is baseTpl: specBaseMap:get(key: headCls:name, default: '');
@@ -1952,12 +1953,13 @@ Class is IrBuilder{
 				local String is sLayout: abiHasher:hashSpecializedClass(
 					clsName: sName, specCls: headCls, baseTemplateName: baseTpl, typeArgs: tArgs
 				);
-				local [String] is sPaths: [headCls:sourceFile];
+				local String is cleanTplPath: canonicalizePath(rawPath: headCls:sourceFile);
+				local [String] is sPaths: [cleanTplPath];
 				local String is sKey: PackageCacheKey:computePackageKey(
 					compilerId: libCacheCompilerId, flagsKey: libCacheFlags,
 					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
 				);
-				local String is depRec: "{{sName}}\t{{sKey}}\t{{headCls:sourceFile}}\t{{fileShaCached(path: headCls:sourceFile)}}";
+				local String is depRec: "{{sName}}\t{{sKey}}\t{{cleanTplPath}}\t{{fileShaCached(path: cleanTplPath)}}";
 				if { activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey } then {
 					return;
 				}
@@ -1994,7 +1996,7 @@ Class is IrBuilder{
 				local String is cKey: precomputedLibKeys:get(key: sliceName, default: '');
 				if { cKey == '' } then {
 					if { !abiPrepared } then {
-						abiHasher:prepare(classes: allClasses);
+						abiHasher:prepare(classes: rawClasses);
 						abiPrepared: true;
 					}
 					cKey: PackageCacheKey:computePackageKey(
@@ -2098,6 +2100,7 @@ Class is IrBuilder{
 			}
 			emitClassesWithLibCache(
 				allClasses: allClasses,
+				rawClasses: program:classes,
 				entryClass: entryClass,
 				reachableClassMethods: reachableClassMethods,
 				seenFns: seenFns

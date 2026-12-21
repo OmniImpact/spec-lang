@@ -165,7 +165,9 @@ Class is ClassAbiHash{
 			h: mixStr(h: h, s: bt2:toString());
 		}
 		each specCls:members { (Member is sm)
-			h: mixMember(h: h, m: sm);
+			if { !sm:isSpecializedGeneric } then {
+				h: mixMember(h: h, m: sm);
+			}
 		}
 		range 0 reachable:length() { (Int is ri)
 			local String is rfqn: reachable:get(index: ri, default: '');
@@ -271,6 +273,8 @@ Class is ClassAbiHash{
 			if { m:hasInit } then {
 				if { isLazyInit(expr: m:initExpr) } then {
 					r: mixStr(h: r, s: 'LAZY');
+				} else if { m:hasModifier(kw: Keyword:MERGE) } then {
+					r: mixStr(h: r, s: 'MERGE');
 				} else {
 					r: mixExpr(h: r, expr: m:initExpr, depth: 0);
 				}
@@ -315,9 +319,30 @@ Class is ClassAbiHash{
 		local String is selfId: WellKnown:selfIdent();
 		return match(on: expr, when: [
 			Expression:Call: local Function of Boolean(CallData is call){
+				if { call:name == 'lazy' || call:name == 'Lazy' } then {
+					return match(on: call:target, when: [
+						Expression:Ident: local Function of Boolean(String is nm){
+							return nm == selfId || nm == 'Lazy';
+						},
+						Expression:Path: local Function of Boolean([String] is segs){
+							return segs:length() > 0 && segs:get(index: segs:length() - 1) == 'Lazy';
+						},
+						else: { false }
+					]);
+				}
+				if { call:name == 'eval' } then {
+					return match(on: call:target, when: [
+						Expression:Path: local Function of Boolean([String] is segs){
+							return segs:length() >= 2
+								&& segs:get(index: segs:length() - 1) == 'Lazy'
+								&& segs:get(index: segs:length() - 2) == 'sysinternal';
+						},
+						else: { false }
+					]);
+				}
 				return match(on: call:target, when: [
 					Expression:Ident: local Function of Boolean(String is nm){
-						return nm == 'Lazy' || (nm == selfId && call:name == 'Lazy');
+						return nm == 'Lazy';
 					},
 					else: { false }
 				]);

@@ -40,7 +40,7 @@ Class is IrReachabilityAnalyzer{
 		return false;
 	}
 
-	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String is out, Map of Boolean is visited: Map:init()){
+	local Function is collectUsingBindingsFor(ClassInfo is cls, Map of String is out, Map of Boolean is visited: Map()){
 		local String is clsKey: b:fullClassKey(cls: cls);
 		if { visited:has(key: clsKey) } then { return; }
 		visited:set(key: clsKey, value: true);
@@ -368,7 +368,7 @@ Class is IrReachabilityAnalyzer{
 				if { m:name != 'init' && m:name != 'destroy' && !m:hasModifier(kw: Keyword:HELD) } then {
 					local String is vkey: if({ ovIdx > 0 }, { "{{m:name}}_{{(ovIdx + 1)}}" }, { m:name });
 					local Int is existing: st:vtableSlot(mname: vkey);
-					if { !m:hasModifier(kw: Keyword:LOCAL) || existing >= 0 } then {
+					if { !m:hasModifier(kw: Keyword:LOCAL) } then {
 						local String is fnSym: if({ m:isAbstract }, { 'null' }, { "{{sname}}_{{vkey}}" });
 						applyOwnVtableEntry(st: st, vkey: vkey, fnSym: fnSym, existing: existing, onlyMissing: onlyMissing);
 					}

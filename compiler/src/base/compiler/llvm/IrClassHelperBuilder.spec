@@ -278,7 +278,9 @@ Class is IrClassHelperBuilder{
 			# A lone catch-all needs no dispatcher; a lone KINDED handler
 			# does (it must not swallow non-matching kinds).
 			local [Parameter] is onlyParams: handlers:get(index: 0):params;
-			if { onlyParams:length() == 0 || onlyParams:get(index: 0):paramType:name == 'SpecError' } then { return; }
+			if { onlyParams:length() == 0 || (onlyParams:get(index: 0):paramType:name == 'SpecError' && !onlyParams:get(index: 0):paramType:isGeneric()) } then {
+				return;
+			}
 		}
 		local IrStruct is specErrSt: b:mod:findStruct(name: 'SpecError');
 		local Int is kindIdx: -1;
@@ -312,6 +314,7 @@ Class is IrClassHelperBuilder{
 
 		local [Member] is kinded: [];
 		local Array of String is kindedTypes: Array();
+		local [Int] is kindedDeclIndices: [];
 		local Int is catchAllIdx: -1;
 		times handlers:length() { (Int is hi)
 			local Member is m: handlers:get(index: hi);
@@ -343,6 +346,7 @@ Class is IrClassHelperBuilder{
 					if { k != '' } then {
 						kinded:push(item: m);
 						kindedTypes:add(item: k);
+						kindedDeclIndices:push(item: hi + 1);
 					}
 				}
 			}
@@ -352,7 +356,10 @@ Class is IrClassHelperBuilder{
 		if { kindIdx < 0 || kinded:length() == 0 } then {
 			b:terminate(inst: IrInst:Br(target: doneLbl));
 		} else {
-			emitKindedErrorHandlerChain(sname: sname, kindVal: kindVal, kindedTypes: kindedTypes, doneLbl: doneLbl);
+			emitKindedErrorHandlerChain(
+				sname: sname, kindVal: kindVal, kindedTypes: kindedTypes,
+				kindedDeclIndices: kindedDeclIndices, doneLbl: doneLbl
+			);
 		}
 		local IrBlock is tailBlk: b:curFn:addBlock(label: doneLbl);
 		b:switchBlock(blk: tailBlk);
@@ -371,7 +378,13 @@ Class is IrClassHelperBuilder{
 		b:mod:addFunction(fn: fn);
 	}
 
-	local Function is emitKindedErrorHandlerChain(String is sname, String is kindVal, Array of String is kindedTypes, String is doneLbl){
+	local Function is emitKindedErrorHandlerChain(
+		String is sname,
+		String is kindVal,
+		Array of String is kindedTypes,
+		[Int] is kindedDeclIndices,
+		String is doneLbl
+	){
 		local String is curLbl: b:nextLabel(prefix: 'eh_chk');
 		b:terminate(inst: IrInst:Br(target: curLbl));
 		local Int is ki: 0;
@@ -415,7 +428,7 @@ Class is IrClassHelperBuilder{
 				local String is hres: b:nextTmp();
 				b:emit(inst: IrInst:IrCall(
 					dst: hres, hasDst: true, retType: IrType:I1,
-					callee: "{{sname}}_SpecErrorHandler_{{(ki + 1)}}",
+					callee: "{{sname}}_SpecErrorHandler_{{kindedDeclIndices:get(index: ki)}}",
 					argTypes: [IrType:Ptr, IrType:Ptr], args: ['%self', '%err']
 				));
 				b:terminate(inst: IrInst:Ret(hasVal: true, val: hres, ty: IrType:I1));
