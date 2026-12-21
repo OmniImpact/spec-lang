@@ -1974,7 +1974,8 @@ Class is Driver{
 						unwindCallees: sl:unwindCallees,
 						nonEscParams: sl:nonEscParams,
 						extraStructs: sl:extraStructs,
-						specDeps: sl:specDeps
+						specDeps: sl:specDeps,
+						extCallees: sl:extCallees
 					);
 				}
 			}

@@ -14,7 +14,7 @@ Class is IrBinaryCodec{
 	String is magic: 'SPIR';
 	Int is version: 3;
 	String is metaMagic: 'SPIM';
-	Int is metaVersion: 11;
+	Int is metaVersion: 12;
 	Int is lastDecodedShardCount: 1;
 
 	local Function of Int is typeToByte(IrType is ty){
@@ -662,13 +662,15 @@ Class is IrBinaryCodec{
 		[String] is unwindCallees: [],
 		[String] is nonEscParams: [],
 		[IrStruct] is extraStructs: [],
-		[String] is specDeps: []
+		[String] is specDeps: [],
+		[String] is extCallees: []
 	){
 		local BinaryWriter is w: (initialCapacity: 8192);
 		w:writeHeader(magic: metaMagic, version: metaVersion);
 		w:writeUVarint(v: anonCounter);
 		w:writeUVarint(v: shardCount);
 		writeStringList(w: w, items: specDeps);
+		writeStringList(w: w, items: extCallees);
 		w:writeUVarint(v: startString);
 		w:writeUVarint(v: startGlobal);
 		w:writeUVarint(v: startVisit);
@@ -782,9 +784,9 @@ Class is IrBinaryCodec{
 		}
 	}
 
-	## Peeks the shard count and [specDepsOut] from a stdlib metadata manifest without mutating any [IrModule].
-	## Returns 0 if the header is invalid.
-	Function of Int is peekStdlibMetaHeader(String is data, [String] is specDepsOut){
+	## Peeks the shard count, [specDepsOut], and [extCalleesOut] from a stdlib metadata manifest
+	## without mutating any [IrModule]. Returns 0 if the header is invalid.
+	Function of Int is peekStdlibMetaHeader(String is data, [String] is specDepsOut, [String] is extCalleesOut: []){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
 			return 0;
@@ -793,6 +795,8 @@ Class is IrBinaryCodec{
 		local Int is sc: r:readUVarintOr(default: 0);
 		local [String] is deps: readStringList(r: r);
 		each deps { (String is d) specDepsOut:push(item: d); }
+		local [String] is exts: readStringList(r: r);
+		each exts { (String is ex) extCalleesOut:push(item: ex); }
 		if { r:hasError() } then { return 0; }
 		return sc;
 	}
@@ -822,6 +826,7 @@ Class is IrBinaryCodec{
 		lastDecodedShardCount: r:readUVarintOr(default: 1);
 		local [String] is sdeps: readStringList(r: r);
 		each sdeps { (String is sd) specDepsOut:push(item: sd); }
+		readStringList(r: r);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);
 		r:readUVarintOr(default: 0);

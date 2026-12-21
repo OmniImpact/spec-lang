@@ -1699,6 +1699,7 @@ Class is IrBuilder{
 			local Map of Boolean is seenUvRef: Map();
 			each slice:unitVariants { (String is exUv) seenUvRef:set(key: exUv, value: true); }
 			local Map of Boolean is seenSpecDep: Map();
+			local Map of Boolean is seenExtCallee: Map();
 			local String is selfDepPrefix: "{{slice:name}}\t";
 			local Map of Boolean is seenExtraSt: Map();
 			each slice:extraStructs { (IrStruct is es0) seenExtraSt:set(key: es0:name, value: true); }
@@ -1720,6 +1721,12 @@ Class is IrBuilder{
 				if { rawSym == '' } then { return; }
 				local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
 				if { sym == '' } then { return; }
+				local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_') || sym:startsWith(prefix: 'llvm.')
+					|| sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.') || sym:startsWith(prefix: 'c_');
+				if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
+					seenExtCallee:set(key: sym, value: true);
+					slice:extCallees:push(item: sym);
+				}
 				if { fnToSpecSliceDep:has(key: sym) } then {
 					local String is depRec: fnToSpecSliceDep:get(key: sym, default: '');
 					if { depRec != '' && !depRec:startsWith(prefix: selfDepPrefix) && !seenSpecDep:has(key: depRec) } then {
@@ -1772,7 +1779,7 @@ Class is IrBuilder{
 		}
 	}
 
-	local Function of String is classKeyName(ClassInfo is cls){
+	Function of String is classKeyName(ClassInfo is cls){
 		local String is ns: cls:namespaceJoined();
 		local String is topName: cls:name;
 		if { cls:outerName != '' } then {

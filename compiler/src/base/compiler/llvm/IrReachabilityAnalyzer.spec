@@ -9,8 +9,9 @@ Class is IrReachabilityAnalyzer{
 		['base', 'compiler', 'ast', [ClassInfo, Member, MemberKind, Parameter, Primitive, Type, SemType, Statement, Expression, CallData, NamedArg, ContractMethod]],
 		['base', 'compiler', 'checker', as SemTypes()],
 		['base', 'compiler', 'lexer', Keyword],
-		['base', 'compiler', 'ir', [IrType, IrStruct]],
-		['base', 'struct', [Array, Map, as Sort()]]
+		['base', 'compiler', 'ir', [IrType, IrStruct, as IrBinaryCodec(), as PackageCacheKey()]],
+		['base', 'struct', [Array, Map, as Sort()]],
+		['base', 'sys', as File()]
 	];
 
 	IrBuilder is b;
@@ -1162,10 +1163,83 @@ Class is IrReachabilityAnalyzer{
 		return seenKeys;
 	}
 
+	local Function is seedExternalCalleeSymbol(String is sym){
+		local Int is bestSplit: -1;
+		local Int is pos: 0;
+		local Int is n: sym:length();
+		while { pos < n } {
+			local Int is us: sym:indexOfFrom(search: '_', from: pos, default: -1);
+			if { us < 0 } then {
+				pos: n;
+			} else {
+				if { us > 0 && knownStructs:has(key: sym:substring(start: 0, end: us)) } then {
+					bestSplit: us;
+				}
+				pos: us + 1;
+			}
+		}
+		if { bestSplit <= 0 || bestSplit + 1 >= n } then { return; }
+		local String is ownerSn: sym:substring(start: 0, end: bestSplit);
+		local String is mname: sym:substring(start: bestSplit + 1, end: n);
+		if { mname:startsWith(prefix: '_') } then {
+			markClassLive(sname: ownerSn);
+			return;
+		}
+		local Int is lastUs: -1;
+		local Int is ui: mname:length() - 1;
+		while { ui >= 0 && lastUs < 0 } {
+			if { mname:byteAt(index: ui) == 95 } then { lastUs: ui; }
+			ui--;
+		}
+		if { lastUs > 0 && lastUs + 1 < mname:length() } then {
+			local Int is b0: mname:byteAt(index: lastUs + 1);
+			if { b0 >= 48 && b0 <= 57 } then {
+				mname: mname:substring(start: 0, end: lastUs);
+			}
+		}
+		markClassLive(sname: ownerSn);
+		markClassMethodHierarchy(sname: ownerSn, mname: mname);
+	}
+
+	local Function of Boolean is loadOmittedSliceCallees(String is irDir, String is sName){
+		local String is cKey: b:precomputedLibKeys:get(key: sName, default: '');
+		if { cKey == '' } then { return false; }
+		local String is mPath: "{{irDir}}/{{sName}}_{{cKey}}.meta";
+		local String is raw: File:fileReadResult(path: mPath):unwrapOr(default: '');
+		local [String] is ignoredDeps: [];
+		local [String] is extCallees: [];
+		local Int is nSh: if({ raw != '' }, { IrBinaryCodec:peekStdlibMetaHeader(data: raw, specDepsOut: ignoredDeps, extCalleesOut: extCallees) }, { 0 });
+		if { nSh < 1 } then { return false; }
+		each extCallees { (String is sym)
+			seedExternalCalleeSymbol(sym: sym);
+		}
+		return true;
+	}
+
+	local Function of Boolean is seedOmittedMetaCallees([ClassInfo] is allClasses){
+		local String is irDir: PackageCacheKey:irCacheDir();
+		local Map of Boolean is seenSlices: Map();
+		local Boolean is allLoaded: true;
+		each allClasses { (ClassInfo is oc)
+			if { oc:bodiesOmitted && !oc:isSpecializedGeneric && !oc:isAnonymous && oc:typeParams:length() == 0 } then {
+				local String is sName: "cls_{{b:classKeyName(cls: oc)}}";
+				if { !seenSlices:has(key: sName) } then {
+					seenSlices:set(key: sName, value: true);
+					if { !loadOmittedSliceCallees(irDir: irDir, sName: sName) } then { allLoaded: false; }
+				}
+			}
+		}
+		return allLoaded;
+	}
+
 	local Function is seedReachableRoots([ClassInfo] is allClasses, String is entryClass){
 		local Boolean is hasOmittedLib: false;
 		each allClasses { (ClassInfo is oc)
 			if { oc:bodiesOmitted } then { hasOmittedLib: true; }
+		}
+		local Boolean is fallbackOmitted: false;
+		if { hasOmittedLib } then {
+			fallbackOmitted: !seedOmittedMetaCallees(allClasses: allClasses);
 		}
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
@@ -1173,7 +1247,7 @@ Class is IrReachabilityAnalyzer{
 			local String is sname: b:irStructNameForClass(cls: cls);
 			local Boolean is isSysCls: b:bindings:isSysinternal(cls: cls);
 			local Boolean is isLibCls: b:useLibCache && !cls:name:contains(needle: '__') && b:libTierForClass(cls: cls) >= 0;
-			local Boolean is keepForOmitted: hasOmittedLib && !cls:bodiesOmitted && !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0;
+			local Boolean is keepForOmitted: fallbackOmitted && !cls:bodiesOmitted && !cls:isSpecializedGeneric && !cls:isAnonymous && cls:typeParams:length() == 0;
 			if { isSysCls || entryClass == '' || isLibCls || keepForOmitted } then {
 				markClassLive(sname: sname);
 				each cls:members { (Member is m)
