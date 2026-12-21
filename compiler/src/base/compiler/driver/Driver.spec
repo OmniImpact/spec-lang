@@ -699,7 +699,9 @@ Class is Driver{
 			}
 		}
 		if { !allSaved } then {
-			each savedObjs { (String is ob) fileRemove(path: ob); }
+			if { sl:saveMetaPath == '' || !fileExists(path: sl:saveMetaPath) } then {
+				each savedObjs { (String is ob) fileRemove(path: ob); }
+			}
 			return;
 		}
 		if { sl:saveMetaPath != '' && sl:saveMetaData != '' } then {
@@ -1042,37 +1044,65 @@ Class is Driver{
 		[String] is specDeps,
 		String is irDir,
 		PackageCacheKey is pk,
-		Map of String is shaCache
+		IrBinaryCodec is bc,
+		Map of String is shaCache,
+		Map of Boolean is visited: Map()
 	){
 		local Boolean is ok: true;
 		each specDeps { (String is depRec)
 			if { ok } then {
-				local Int is t1: depRec:indexOf(search: "\t", default: -1);
-				local Int is t2: if({ t1 > 0 }, { depRec:indexOfFrom(search: "\t", from: t1 + 1, default: -1) }, { -1 });
-				local Int is t3: if({ t2 > t1 }, { depRec:indexOfFrom(search: "\t", from: t2 + 1, default: -1) }, { -1 });
-				if { t1 <= 0 || t2 <= t1 + 1 } then {
-					ok: false;
-				} else {
-					local String is depName: depRec:substring(start: 0, end: t1);
-					local String is depKey: depRec:substring(start: t1 + 1, end: t2);
-					local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
-					local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
-					if { !File:fileExists(path: "{{irDir}}/{{depName}}_{{depKey}}_0.o") } then {
-						ok: false;
-					} else if { tplPath != '' } then {
-						local String is curSha: '';
-						if { shaCache:has(key: tplPath) } then {
-							curSha: shaCache:get(key: tplPath, default: '');
-						} else {
-							curSha: pk:fileSha256(path: tplPath);
-							shaCache:set(key: tplPath, value: curSha);
-						}
-						if { curSha != tplSha } then { ok: false; }
-					}
-				}
+				ok: Driver:verifyOneSpecDep(
+					depRec: depRec, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited
+				);
 			}
 		}
 		return ok;
+	}
+
+	held local Function of Boolean is verifyOneSpecDep(
+		String is depRec,
+		String is irDir,
+		PackageCacheKey is pk,
+		IrBinaryCodec is bc,
+		Map of String is shaCache,
+		Map of Boolean is visited
+	){
+		local Int is t1: depRec:indexOf(search: "\t", default: -1);
+		local Int is t2: if({ t1 > 0 }, { depRec:indexOfFrom(search: "\t", from: t1 + 1, default: -1) }, { -1 });
+		local Int is t3: if({ t2 > t1 }, { depRec:indexOfFrom(search: "\t", from: t2 + 1, default: -1) }, { -1 });
+		if { t1 <= 0 || t2 <= t1 + 1 } then { return false; }
+		local String is depName: depRec:substring(start: 0, end: t1);
+		local String is depKey: depRec:substring(start: t1 + 1, end: t2);
+		local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
+		local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
+		local String is depId: "{{depName}}_{{depKey}}";
+		if { visited:has(key: depId) } then { return true; }
+		visited:set(key: depId, value: true);
+		if { tplPath != '' } then {
+			local String is curSha: '';
+			if { shaCache:has(key: tplPath) } then {
+				curSha: shaCache:get(key: tplPath, default: '');
+			} else {
+				curSha: pk:fileSha256(path: tplPath);
+				shaCache:set(key: tplPath, value: curSha);
+			}
+			if { curSha == '' || curSha != tplSha } then { return false; }
+		}
+		local String is mPath: "{{irDir}}/{{depId}}.meta";
+		if { !File:fileExists(path: mPath) } then { return false; }
+		local String is raw: File:fileRead(path: mPath, default: '');
+		local [String] is subDeps: [];
+		local Int is nSh: if({ raw != '' }, { bc:peekStdlibMetaHeader(data: raw, specDepsOut: subDeps) }, { 0 });
+		if { nSh < 1 } then { return false; }
+		local Boolean is objsOk: true;
+		range 0 nSh { (Int is si)
+			if { !File:fileExists(path: "{{irDir}}/{{depId}}_{{si}}.o") } then { objsOk: false; }
+		}
+		if { !objsOk } then { return false; }
+		if { subDeps:length() > 0 } then {
+			return Driver:verifySpecDeps(specDeps: subDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache, visited: visited);
+		}
+		return true;
 	}
 
 	held local Function of String is probeOneLibCacheJob(
@@ -1110,7 +1140,7 @@ Class is Driver{
 					if { !File:fileExists(path: "{{stem}}_{{si}}.o") } then { ok: false; }
 				}
 				if { ok && sDeps:length() > 0 } then {
-					ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: irDir, pk: pk, shaCache: shaCache);
+					ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: irDir, pk: pk, bc: bc, shaCache: shaCache);
 				}
 			}
 		}
@@ -1133,8 +1163,9 @@ Class is Driver{
 		}
 		if { ok && sDeps:length() > 0 } then {
 			local PackageCacheKey is pk: ();
+			local IrBinaryCodec is bc: ();
 			local Map of String is shaCache: Map();
-			ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: PackageCacheKey:irCacheDir(), pk: pk, shaCache: shaCache);
+			ok: Driver:verifySpecDeps(specDeps: sDeps, irDir: PackageCacheKey:irCacheDir(), pk: pk, bc: bc, shaCache: shaCache);
 		}
 		return ok;
 	}
@@ -1662,6 +1693,9 @@ Class is Driver{
 		local Map of Boolean is verifiedLibPaths: Map();
 		local CompilationReport is report: (quiet: quiet);
 		local Int is overallExit: 0;
+		if { cli:getBool(name: 'clean-cache') } then {
+			PackageCacheKey:clearIrCache();
+		}
 		range 0 entries:length() { (Int is bi)
 			local String is entry: entries:get(index: bi);
 			local Int is tabIdx: entry:indexOf(search: "\t");
@@ -1866,7 +1900,7 @@ Class is Driver{
 		Process:monitorStart(scope: scope);
 		report:sessionStart(command: 'compile', input: inputPath, output: outputPath, threads: threadCount);
 		report:startControlLoop(scope: scope);
-		if { cli:getBool(name: 'clean-cache') } then {
+		if { cli:getBool(name: 'clean-cache') && !useSharedLoader } then {
 			PackageCacheKey:clearIrCache();
 		}
 		local Boolean is useShardsCfg: emitLlvmPath == '' && outputPath != ''

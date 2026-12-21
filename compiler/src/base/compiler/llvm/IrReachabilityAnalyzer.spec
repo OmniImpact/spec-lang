@@ -1181,20 +1181,26 @@ Class is IrReachabilityAnalyzer{
 		if { bestSplit <= 0 || bestSplit + 1 >= n } then { return; }
 		local String is ownerSn: sym:substring(start: 0, end: bestSplit);
 		local String is mname: sym:substring(start: bestSplit + 1, end: n);
-		if { mname:startsWith(prefix: '_') } then {
+		if { mname:startsWith(prefix: '__') } then {
 			markClassLive(sname: ownerSn);
 			return;
 		}
-		local Int is lastUs: -1;
-		local Int is ui: mname:length() - 1;
-		while { ui >= 0 && lastUs < 0 } {
-			if { mname:byteAt(index: ui) == 95 } then { lastUs: ui; }
-			ui--;
-		}
-		if { lastUs > 0 && lastUs + 1 < mname:length() } then {
-			local Int is b0: mname:byteAt(index: lastUs + 1);
-			if { b0 >= 48 && b0 <= 57 } then {
-				mname: mname:substring(start: 0, end: lastUs);
+		if { !headByKey:has(key: "{{ownerSn}}:{{mname}}") } then {
+			local Int is lastUs: -1;
+			local Int is ui: mname:length() - 1;
+			while { ui >= 0 && lastUs < 0 } {
+				if { mname:byteAt(index: ui) == 95 } then { lastUs: ui; }
+				ui--;
+			}
+			if { lastUs > 0 && lastUs + 1 < mname:length() } then {
+				local Boolean is allDigits: true;
+				range lastUs + 1 mname:length() { (Int is di)
+					local Int is db: mname:byteAt(index: di);
+					if { db < 48 || db > 57 } then { allDigits: false; }
+				}
+				if { allDigits } then {
+					mname: mname:substring(start: 0, end: lastUs);
+				}
 			}
 		}
 		markClassLive(sname: ownerSn);

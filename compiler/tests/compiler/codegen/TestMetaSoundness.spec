@@ -128,4 +128,26 @@ Class of SpecUnitTest is TestMetaSoundness{
 		local Int is secondIdx: ll1:indexOfFrom(search: 'define weak_odr void @__bound_def_Foo_bar_0(', from: firstIdx + 1, default: -1);
 		Assert:areEqualInt(-1, secondIdx);
 	}
+
+	Function is testDecodeMetaPopulatesFnNamesOutEvenWhenAlreadySeen(){
+		local IrModule is srcMod: ();
+		local IrFunction is f1: (name: 'SpecSlice_run', retType: IrType:Void);
+		srcMod:addFunction(fn: f1);
+		local String is blob: IrBinaryCodec:encodeStdlibMeta(
+			mod: srcMod, startString: 0, endString: 0, startGlobal: 0, endGlobal: 0,
+			startVisit: 0, endVisit: 0, startStruct: 0, endStruct: 0,
+			unitVariants: [], anonCounter: 0, fns: [f1], shardCount: 1
+		);
+		local IrModule is dstMod: ();
+		local Map of Boolean is seen: Map();
+		seen:set(key: 'SpecSlice_run', value: true);
+		local [String] is uvs: [];
+		local [String] is fnNames: [];
+		Assert:areEqualInt(0, IrBinaryCodec:decodeStdlibMeta(
+			data: blob, targetMod: dstMod, seenFns: seen, unitVariantsOut: uvs, fnNamesOut: fnNames
+		));
+		Assert:areEqualInt(0, dstMod:functions:length());
+		Assert:areEqualInt(1, fnNames:length());
+		Assert:areEqualString('SpecSlice_run', fnNames:get(index: 0));
+	}
 }

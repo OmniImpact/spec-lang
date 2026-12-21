@@ -852,7 +852,8 @@ Class is IrBinaryCodec{
 		Map of Boolean is unwindOut: Map(),
 		Map of Boolean is nonEscOut: Map(),
 		[String] is specDepsOut: [],
-		Map of Boolean is overriddenMethods: Map()
+		Map of Boolean is overriddenMethods: Map(),
+		[String] is fnNamesOut: []
 	){
 		local BinaryReader is r: BinaryReader:fromString(data: data);
 		if { r:readHeaderOr(expectedMagic: metaMagic, default: 0) != metaVersion } then {
@@ -953,6 +954,7 @@ Class is IrBinaryCodec{
 				local IrType is pty: byteToType(b: r:readByteOr(default: 5));
 				fn:addParam(name: pnm, ty: pty);
 			}
+			fnNamesOut:push(item: fnm);
 			if { !seenFns:has(key: fnm) } then {
 				seenFns:set(key: fnm, value: true);
 				targetMod:addFunction(fn: fn);

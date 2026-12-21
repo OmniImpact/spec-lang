@@ -103,6 +103,7 @@ Class is IrBuilder{
 	local Map of String is fnToSpecSliceDep: Map();
 	local Map of String is cachedFileSha: Map();
 	local Map of Boolean is loadedSpecSliceIds: Map();
+	local Map of Boolean is inProgressSpecSliceIds: Map();
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
@@ -1533,9 +1534,11 @@ Class is IrBuilder{
 		local String is depKey: depRec:substring(start: t1 + 1, end: t2);
 		local String is tplPath: if({ t3 > t2 }, { depRec:substring(start: t2 + 1, end: t3) }, { '' });
 		local String is tplSha: if({ t3 > t2 }, { depRec:substring(start: t3 + 1, end: depRec:length()) }, { '' });
-		if { activeSpecSliceKey:has(key: depName) } then { return true; }
+		if { activeSpecSliceKey:has(key: depName) } then {
+			return activeSpecSliceKey:get(key: depName, default: '') == depKey;
+		}
 		local String is depId: "{{depName}}_{{depKey}}";
-		if { loadedSpecSliceIds:has(key: depId) } then { return true; }
+		if { loadedSpecSliceIds:has(key: depId) || inProgressSpecSliceIds:has(key: depId) } then { return true; }
 		if { tplPath != '' && fileShaCached(path: tplPath) != tplSha } then { return false; }
 		local String is metaPath: "{{dir}}/{{depId}}.meta";
 		if { !File:fileExists(path: metaPath) } then { return false; }
@@ -1554,21 +1557,31 @@ Class is IrBuilder{
 			}
 		}
 		if { !allObjsOk } then { return false; }
-		loadedSpecSliceIds:set(key: depId, value: true);
+		inProgressSpecSliceIds:set(key: depId, value: true);
 		local Boolean is depsOk: true;
 		each subDeps { (String is sd)
 			if { depsOk && !tryLoadSpecDep(dir: dir, depRec: sd, seenFns: seenFns) } then {
 				depsOk: false;
 			}
 		}
-		if { !depsOk } then { return false; }
+		if { !depsOk } then {
+			inProgressSpecSliceIds:remove(key: depId);
+			return false;
+		}
+		local [String] is decodedFns: [];
 		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
 			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams, overriddenMethods: overriddenMethods
+			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams,
+			overriddenMethods: overriddenMethods, fnNamesOut: decodedFns
 		);
+		inProgressSpecSliceIds:remove(key: depId);
 		if { savedAnon < 0 } then { return false; }
+		loadedSpecSliceIds:set(key: depId, value: true);
 		anonCounter: savedAnon;
 		activeSpecSliceKey:set(key: depName, value: depKey);
+		each decodedFns { (String is dfn)
+			fnToSpecSliceDep:set(key: dfn, value: depRec);
+		}
 		each objPaths { (String is op2)
 			cachedLibObjPaths:push(item: op2);
 		}
@@ -1582,7 +1595,8 @@ Class is IrBuilder{
 		[ClassInfo] is tierClasses,
 		String is entryClass,
 		Map of Boolean is reachableClassMethods,
-		Map of Boolean is seenFns
+		Map of Boolean is seenFns,
+		[String] is fnNamesOut: []
 	){
 		local String is metaPath: "{{dir}}/{{tierName}}_{{tierKey}}.meta";
 		if { !File:fileExists(path: metaPath) } then { return false; }
@@ -1610,7 +1624,8 @@ Class is IrBuilder{
 		if { !depsOk } then { return false; }
 		local Int is savedAnon: IrBinaryCodec:decodeStdlibMeta(
 			data: metaRaw, targetMod: mod, seenFns: seenFns, unitVariantsOut: pendingUnitVariants,
-			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams, overriddenMethods: overriddenMethods
+			unwindOut: canUnwindCallees, nonEscOut: nonEscapingFnParams,
+			overriddenMethods: overriddenMethods, fnNamesOut: fnNamesOut
 		);
 		if { savedAnon < 0 } then { return false; }
 		anonCounter: savedAnon;
@@ -1732,8 +1747,10 @@ Class is IrBuilder{
 				if { rawSym == '' } then { return; }
 				local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
 				if { sym == '' } then { return; }
-				local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_') || sym:startsWith(prefix: 'llvm.')
-					|| sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.') || sym:startsWith(prefix: 'c_');
+				local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_rt_') || sym:startsWith(prefix: 'spec_pool_')
+					|| sym == 'spec_claim_pool' || sym:startsWith(prefix: 'spec_str_') || sym:startsWith(prefix: 'spec_mem_')
+					|| sym:startsWith(prefix: 'spec_arr_') || sym:startsWith(prefix: 'spec_map_') || sym:startsWith(prefix: 'spec_arc_')
+					|| sym:startsWith(prefix: 'llvm.') || sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.');
 				if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
 					seenExtCallee:set(key: sym, value: true);
 					slice:extCallees:push(item: sym);
@@ -1778,6 +1795,10 @@ Class is IrBuilder{
 								enqueueSpecFn(rawSym: callee);
 								return;
 							},
+							IrInst:IrCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _ft, [IrType] is _at, [String] is _a){
+								enqueueSpecFn(rawSym: callee);
+								return;
+							},
 							IrInst:GlobalAddr: local Function(String is _d, String is gn){
 								enqueueSpecFn(rawSym: gn);
 								return;
@@ -1785,6 +1806,32 @@ Class is IrBuilder{
 							else: {}
 						]
 					}
+				}
+			}
+			local [IrStruct] is sliceStructs: [];
+			range slice:startSt slice:endSt { (Int is ssti)
+				sliceStructs:push(item: mod:structs:get(index: ssti));
+			}
+			each slice:extraStructs { (IrStruct is exst)
+				sliceStructs:push(item: exst);
+			}
+			each sliceStructs { (IrStruct is sst0)
+				if { sst0:constructFn != '' && sst0:constructFn != 'null' } then { enqueueSpecFn(rawSym: sst0:constructFn); }
+				if { sst0:destroyFn != '' && sst0:destroyFn != 'null' } then { enqueueSpecFn(rawSym: sst0:destroyFn); }
+				if { sst0:visitFn != '' && sst0:visitFn != 'null' } then { enqueueSpecFn(rawSym: sst0:visitFn); }
+				each sst0:vtableFns { (String is vf)
+					if { vf != '' && vf != 'null' } then { enqueueSpecFn(rawSym: vf); }
+				}
+				each sst0:itableFns { ([String] is irow)
+					each irow { (String is ifn)
+						if { ifn != '' && ifn != 'null' } then { enqueueSpecFn(rawSym: ifn); }
+					}
+				}
+				each sst0:metaMethodFns { (String is mf)
+					if { mf != '' && mf != 'null' } then { enqueueSpecFn(rawSym: mf); }
+				}
+				each sst0:heldGetters { (String is hg)
+					if { hg != '' && hg != 'null' } then { enqueueSpecFn(rawSym: hg); }
 				}
 			}
 		}
@@ -1875,6 +1922,7 @@ Class is IrBuilder{
 		fnToSpecSliceDep: Map();
 		cachedFileSha: Map();
 		loadedSpecSliceIds: Map();
+		inProgressSpecSliceIds: Map();
 		local [ClassInfo] is uncachedDeferred: [];
 		local Map of [ClassInfo] is specGroupsByName: Map();
 		local Array of String is specSliceNames: Array();
@@ -1910,20 +1958,30 @@ Class is IrBuilder{
 					pkgName: sName, sourcePaths: sPaths, layoutHash: sLayout
 				);
 				local String is depRec: "{{sName}}\t{{sKey}}\t{{headCls:sourceFile}}\t{{fileShaCached(path: headCls:sourceFile)}}";
+				if { activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey } then {
+					return;
+				}
 				activeSpecSliceKey:set(key: sName, value: sKey);
 				local Int is fnStart: mod:functions:length();
+				local [String] is decodedSpecFns: [];
 				local Boolean is sHit: tryLoadLibTierCache(
 					dir: dir, tierName: sName, tierKey: sKey, tierClasses: sGroup,
-					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
+					entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns,
+					fnNamesOut: decodedSpecFns
 				);
-				if { !sHit } then {
+				if { sHit } then {
+					loadedSpecSliceIds:set(key: "{{sName}}_{{sKey}}", value: true);
+					each decodedSpecFns { (String is dfn)
+						fnToSpecSliceDep:set(key: dfn, value: depRec);
+					}
+				} else {
 					emitLibTierSlice(
 						tierName: sName, tierKey: sKey, tierPaths: sPaths, tierClasses: sGroup,
 						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
 					);
-				}
-				range fnStart mod:functions:length() { (Int is sfi)
-					fnToSpecSliceDep:set(key: mod:functions:get(index: sfi):name, value: depRec);
+					range fnStart mod:functions:length() { (Int is sfi)
+						fnToSpecSliceDep:set(key: mod:functions:get(index: sfi):name, value: depRec);
+					}
 				}
 			}
 		}
