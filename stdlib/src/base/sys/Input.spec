@@ -9,10 +9,12 @@ Class is Input{
 		['base', 'sys', as Mem()],
 		['base', 'sys', Process],
 		['base', 'sysabi', 'macos', MacOsConsoleAbi],
+		['base', 'sysabi', 'windows', WindowsConsoleAbi],
 		['base', 'sysinternal', Console]
 	];
 
 	held MacOsConsoleAbi is macAbi: ();
+	held WindowsConsoleAbi is winAbi: ();
 
 	## Reads one line of console input and dispatches it to
 	## [handler]'s onInput; at end of input nothing is dispatched.
@@ -30,13 +32,17 @@ Class is Input{
 		local Int is lineAddr: if({ Process:isMacOs }, {
 			Input:macAbi:readLine(outLenAddr: lenBuf)
 		}, {
-			base:sysinternal:Console:pal_read_line(out_len_addr: lenBuf)
+			if({ Process:isWindows }, {
+				Input:winAbi:readLine(outLenAddr: lenBuf)
+			}, {
+				base:sysinternal:Console:pal_read_line(out_len_addr: lenBuf)
+			})
 		});
 		local Int is len: Mem:loadI64(ptr: lenBuf, byteOffset: 0);
 		Mem:free(ptr: lenBuf);
 		if { lineAddr != 0 } then {
 			local String is text: Mem:strFromBytes(srcAddr: lineAddr, len: len);
-			if { Process:isMacOs } then {
+			if { Process:isMacOs || Process:isWindows } then {
 				Mem:free(ptr: lineAddr);
 			} else {
 				base:sysinternal:Console:pal_console_free(ptr: lineAddr);
@@ -54,7 +60,11 @@ Class is Input{
 		local Int is got: if({ Process:isMacOs }, {
 			Input:macAbi:readBytes(dstAddr: buf, count: count)
 		}, {
-			base:sysinternal:Console:pal_read_bytes(dst_addr: buf, count: count)
+			if({ Process:isWindows }, {
+				Input:winAbi:readBytes(dstAddr: buf, count: count)
+			}, {
+				base:sysinternal:Console:pal_read_bytes(dst_addr: buf, count: count)
+			})
 		});
 		local String is res: Mem:strFromBytes(srcAddr: buf, len: got);
 		Mem:free(ptr: buf);
@@ -65,6 +75,8 @@ Class is Input{
 	Function is setBinaryMode(){
 		if { Process:isMacOs } then {
 			Input:macAbi:setBinaryMode();
+		} else if { Process:isWindows } then {
+			Input:winAbi:setBinaryMode();
 		} else {
 			base:sysinternal:Console:console_binary_mode();
 		}
@@ -74,6 +86,8 @@ Class is Input{
 	Function is setRawMode(Boolean is enabled){
 		if { Process:isMacOs } then {
 			Input:macAbi:setRawMode(enabled: enabled);
+		} else if { Process:isWindows } then {
+			Input:winAbi:setRawMode(enabled: enabled);
 		} else {
 			local Int is flag: 0;
 			if { enabled } then { flag: 1; }
@@ -85,6 +99,9 @@ Class is Input{
 	Function of Int is pollByte(Int is timeoutMs: 0){
 		if { Process:isMacOs } then {
 			return Input:macAbi:pollByte(timeoutMs: timeoutMs);
+		}
+		if { Process:isWindows } then {
+			return Input:winAbi:pollByte(timeoutMs: timeoutMs);
 		}
 		return base:sysinternal:Console:pal_poll_byte(timeout_ms: timeoutMs);
 	}

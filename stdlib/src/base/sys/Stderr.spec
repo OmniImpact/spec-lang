@@ -9,10 +9,12 @@ Class is Stderr{
 		['base', 'sys', as Mem()],
 		['base', 'sys', Process],
 		['base', 'sysabi', 'macos', MacOsConsoleAbi],
+		['base', 'sysabi', 'windows', WindowsConsoleAbi],
 		['base', 'sysinternal', Console]
 	];
 
 	held MacOsConsoleAbi is macAbi: ();
+	held WindowsConsoleAbi is winAbi: ();
 
 	## Writes text to standard error followed by a newline.
 	##
@@ -23,6 +25,8 @@ Class is Stderr{
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
 		if { Process:isMacOs } then {
 			Stderr:macAbi:errorLine(dataAddr: dAddr, len: len);
+		} else if { Process:isWindows } then {
+			Stderr:winAbi:errorLine(dataAddr: dAddr, len: len);
 		} else {
 			base:sysinternal:Console:pal_error_line(data_addr: dAddr, len: len);
 		}

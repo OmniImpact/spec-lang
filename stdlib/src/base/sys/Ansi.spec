@@ -11,10 +11,12 @@ Class is Ansi{
 	replace [[String]] is using: [
 		['base', 'sys', Process],
 		['base', 'sysabi', 'macos', MacOsConsoleAbi],
+		['base', 'sysabi', 'windows', WindowsConsoleAbi],
 		['base', 'sysinternal', Terminal]
 	];
 
 	held MacOsConsoleAbi is macAbi: ();
+	held WindowsConsoleAbi is winAbi: ();
 
 	## Returns the raw ASCII ESC character.
 	##
@@ -28,6 +30,7 @@ Class is Ansi{
 	## @return: Width in columns.
 	Function of Int is terminalWidth(){
 		if { Process:isMacOs } then { return Ansi:macAbi:termWidth(); }
+		if { Process:isWindows } then { return Ansi:winAbi:termWidth(); }
 		return base:sysinternal:Terminal:term_width();
 	}
 
@@ -36,6 +39,7 @@ Class is Ansi{
 	## @return: Height in rows.
 	Function of Int is terminalHeight(){
 		if { Process:isMacOs } then { return Ansi:macAbi:termHeight(); }
+		if { Process:isWindows } then { return Ansi:winAbi:termHeight(); }
 		return base:sysinternal:Terminal:term_height();
 	}
 
@@ -44,6 +48,7 @@ Class is Ansi{
 	## @return: `true` if stdout is a terminal, `false` when piped/redirected.
 	Function of Boolean is isTty(){
 		if { Process:isMacOs } then { return Ansi:macAbi:isTty(); }
+		if { Process:isWindows } then { return Ansi:winAbi:isTty(); }
 		return base:sysinternal:Terminal:term_is_tty() != 0;
 	}
 
@@ -51,6 +56,7 @@ Class is Ansi{
 	## or checks TTY status (POSIX). Returns `true` if VT output is ready.
 	Function of Boolean is enableVirtualTerminal(){
 		if { Process:isMacOs } then { return Ansi:macAbi:enableVt(); }
+		if { Process:isWindows } then { return Ansi:winAbi:enableVt(); }
 		return base:sysinternal:Terminal:term_enable_vt() != 0;
 	}
 

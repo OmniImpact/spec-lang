@@ -12,10 +12,12 @@ Class is Dir{
 		['base', 'sys', as Loops()],
 		['base', 'sys', as Mem()],
 		['base', 'sysabi', 'macos', MacOsDirAbi],
+		['base', 'sysabi', 'windows', WindowsDirAbi],
 		['base', 'sysinternal', Dir]
 	];
 
 	held MacOsDirAbi is macAbi: ();
+	held WindowsDirAbi is winAbi: ();
 
 	local Function of Int is cstrOf(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -33,21 +35,39 @@ Class is Dir{
 		if { pc == 0 } then {
 			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
-		local Int is handle: if({ Process:isMacOs }, { Dir:macAbi:dirOpen(pathCstr: pc) }, { base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc) });
+		local Int is handle: if({ Process:isMacOs }, {
+			Dir:macAbi:dirOpen(pathCstr: pc)
+		}, {
+			if({ Process:isWindows }, { Dir:winAbi:dirOpen(pathCstr: pc) }, { base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc) })
+		});
 		if { handle == 0 } then {
-			local Int is ec: if({ Process:isMacOs }, { Dir:macAbi:lastErrorCstr() }, { base:sysinternal:Dir:pal_last_error_cstr() });
+			local Int is ec: if({ Process:isMacOs }, {
+				Dir:macAbi:lastErrorCstr()
+			}, {
+				if({ Process:isWindows }, { Dir:winAbi:lastErrorCstr() }, { base:sysinternal:Dir:pal_last_error_cstr() })
+			});
 			local Int is elen: if({ ec != 0 }, { Mem:cstrLen(cstrAddr: ec) }, { 0 });
 			local String is desc: if({ ec != 0 }, { Mem:strFromBytes(srcAddr: ec, len: elen) }, { 'open directory failed' });
 			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: desc));
 		}
-		local Int is nameAddr: if({ Process:isMacOs }, { Dir:macAbi:dirNext(handle: handle) }, { base:sysinternal:Dir:pal_dir_next(handle: handle) });
+		local Int is nameAddr: if({ Process:isMacOs }, {
+			Dir:macAbi:dirNext(handle: handle)
+		}, {
+			if({ Process:isWindows }, { Dir:winAbi:dirNext(handle: handle) }, { base:sysinternal:Dir:pal_dir_next(handle: handle) })
+		});
 		while { nameAddr != 0 } {
 			local Int is nlen: Mem:cstrLen(cstrAddr: nameAddr);
 			out:add(item: Mem:strFromBytes(srcAddr: nameAddr, len: nlen));
-			nameAddr: if({ Process:isMacOs }, { Dir:macAbi:dirNext(handle: handle) }, { base:sysinternal:Dir:pal_dir_next(handle: handle) });
+			nameAddr: if({ Process:isMacOs }, {
+				Dir:macAbi:dirNext(handle: handle)
+			}, {
+				if({ Process:isWindows }, { Dir:winAbi:dirNext(handle: handle) }, { base:sysinternal:Dir:pal_dir_next(handle: handle) })
+			});
 		}
 		if { Process:isMacOs } then {
 			Dir:macAbi:dirClose(handle: handle);
+		} else if { Process:isWindows } then {
+			Dir:winAbi:dirClose(handle: handle);
 		} else {
 			base:sysinternal:Dir:pal_dir_close(handle: handle);
 		}
@@ -71,7 +91,7 @@ Class is Dir{
 		local Int is n: if({ Process:isMacOs }, {
 			Dir:macAbi:exeDir(bufAddr: buf, bufSize: 4096)
 		}, {
-			base:sysinternal:Dir:pal_exe_dir(buf_addr: buf, buf_size: 4096)
+			if({ Process:isWindows }, { Dir:winAbi:exeDir(bufAddr: buf, bufSize: 4096) }, { base:sysinternal:Dir:pal_exe_dir(buf_addr: buf, buf_size: 4096) })
 		});
 		local String is res: if({ n > 0 }, { Mem:strFromBytes(srcAddr: buf, len: n) }, { '' });
 		Mem:free(ptr: buf);
@@ -86,7 +106,7 @@ Class is Dir{
 		local Int is n: if({ Process:isMacOs }, {
 			Dir:macAbi:exePath(bufAddr: buf, bufSize: 4096)
 		}, {
-			base:sysinternal:Dir:pal_exe_path(buf_addr: buf, buf_size: 4096)
+			if({ Process:isWindows }, { Dir:winAbi:exePath(bufAddr: buf, bufSize: 4096) }, { base:sysinternal:Dir:pal_exe_path(buf_addr: buf, buf_size: 4096) })
 		});
 		local String is res: if({ n > 0 }, { Mem:strFromBytes(srcAddr: buf, len: n) }, { '' });
 		Mem:free(ptr: buf);
@@ -101,6 +121,7 @@ Class is Dir{
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return -1; }
 		if { Process:isMacOs } then { return Dir:macAbi:fileSize(pathCstr: pc); }
+		if { Process:isWindows } then { return Dir:winAbi:fileSize(pathCstr: pc); }
 		return base:sysinternal:Dir:pal_file_size_cstr(path_cstr: pc);
 	}
 
@@ -108,10 +129,16 @@ Class is Dir{
 	Function of Boolean is isDir(String is path){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return false; }
-		local Int is handle: if({ Process:isMacOs }, { Dir:macAbi:dirOpen(pathCstr: pc) }, { base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc) });
+		local Int is handle: if({ Process:isMacOs }, {
+			Dir:macAbi:dirOpen(pathCstr: pc)
+		}, {
+			if({ Process:isWindows }, { Dir:winAbi:dirOpen(pathCstr: pc) }, { base:sysinternal:Dir:pal_dir_open_cstr(path_cstr: pc) })
+		});
 		if { handle == 0 } then { return false; }
 		if { Process:isMacOs } then {
 			Dir:macAbi:dirClose(handle: handle);
+		} else if { Process:isWindows } then {
+			Dir:winAbi:dirClose(handle: handle);
 		} else {
 			base:sysinternal:Dir:pal_dir_close(handle: handle);
 		}
@@ -123,6 +150,7 @@ Class is Dir{
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return false; }
 		if { Process:isMacOs } then { return Dir:macAbi:makeDir(pathCstr: pc); }
+		if { Process:isWindows } then { return Dir:winAbi:makeDir(pathCstr: pc); }
 		return base:sysinternal:Dir:pal_dir_mkdir(path_cstr: pc);
 	}
 
@@ -157,6 +185,7 @@ Class is Dir{
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return false; }
 		if { Process:isMacOs } then { return Dir:macAbi:removeDir(pathCstr: pc); }
+		if { Process:isWindows } then { return Dir:winAbi:removeDir(pathCstr: pc); }
 		return base:sysinternal:Dir:pal_dir_rmdir(path_cstr: pc);
 	}
 
@@ -169,7 +198,11 @@ Class is Dir{
 		local Boolean is ok: if({ Process:isMacOs }, {
 			Dir:macAbi:fileStat(pathCstr: pc, outBufAddr: buf)
 		}, {
-			base:sysinternal:Dir:pal_file_stat_cstr(path_cstr: pc, out_buf_addr: buf)
+			if({ Process:isWindows }, {
+				Dir:winAbi:fileStat(pathCstr: pc, outBufAddr: buf)
+			}, {
+				base:sysinternal:Dir:pal_file_stat_cstr(path_cstr: pc, out_buf_addr: buf)
+			})
 		});
 		if { ok } then {
 			info:exists: Mem:loadI64(ptr: buf, byteOffset: 0) != 0;
@@ -184,7 +217,11 @@ Class is Dir{
 			local Int is uLen: if({ Process:isMacOs }, {
 				Dir:macAbi:uidName(uid: info:ownerUid, outBufAddr: nameBuf, cap: 256)
 			}, {
-				base:sysinternal:Dir:pal_uid_name(uid: info:ownerUid, out_buf_addr: nameBuf, cap: 256)
+				if({ Process:isWindows }, {
+					Dir:winAbi:uidName(uid: info:ownerUid, outBufAddr: nameBuf, cap: 256)
+				}, {
+					base:sysinternal:Dir:pal_uid_name(uid: info:ownerUid, out_buf_addr: nameBuf, cap: 256)
+				})
 			});
 			if { uLen > 0 } then {
 				info:ownerName: Mem:strFromBytes(srcAddr: nameBuf, len: uLen);
@@ -192,7 +229,11 @@ Class is Dir{
 			local Int is gLen: if({ Process:isMacOs }, {
 				Dir:macAbi:gidName(gid: info:ownerGid, outBufAddr: nameBuf, cap: 256)
 			}, {
-				base:sysinternal:Dir:pal_gid_name(gid: info:ownerGid, out_buf_addr: nameBuf, cap: 256)
+				if({ Process:isWindows }, {
+					Dir:winAbi:gidName(gid: info:ownerGid, outBufAddr: nameBuf, cap: 256)
+				}, {
+					base:sysinternal:Dir:pal_gid_name(gid: info:ownerGid, out_buf_addr: nameBuf, cap: 256)
+				})
 			});
 			if { gLen > 0 } then {
 				info:groupName: Mem:strFromBytes(srcAddr: nameBuf, len: gLen);

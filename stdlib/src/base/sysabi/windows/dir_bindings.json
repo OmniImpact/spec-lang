@@ -1,0 +1,51 @@
+{
+	"headers": [
+		"windows.h"
+	],
+	"defines": ["_WIN32_WINNT 0x0A00"],
+	"enums": [
+		"INVALID_FILE_ATTRIBUTES",
+		"FILE_ATTRIBUTE_DIRECTORY",
+		"GetFileExInfoStandard",
+		"ERROR_FILE_NOT_FOUND",
+		"ERROR_NO_MORE_FILES"
+	],
+	"sizes": [
+		"WIN32_FIND_DATAW",
+		"WIN32_FILE_ATTRIBUTE_DATA",
+		"FILETIME"
+	],
+	"structs": {
+		"WIN32_FIND_DATAW": [
+			"dwFileAttributes",
+			"cFileName"
+		],
+		"WIN32_FILE_ATTRIBUTE_DATA": [
+			"dwFileAttributes",
+			"ftCreationTime",
+			"ftLastWriteTime",
+			"nFileSizeHigh",
+			"nFileSizeLow"
+		],
+		"FILETIME": [
+			"dwLowDateTime",
+			"dwHighDateTime"
+		]
+	},
+	"functions": [
+		"FindFirstFileW",
+		"FindNextFileW",
+		"FindClose",
+		"GetFileAttributesExW",
+		"GetFileAttributesW",
+		"CreateDirectoryW",
+		"RemoveDirectoryW",
+		"GetModuleFileNameW",
+		"GetLastError",
+		"FormatMessageA",
+		"DeleteFileW",
+		"MoveFileExW",
+		"GetTempPathW",
+		"GetTempFileNameW"
+	]
+}
