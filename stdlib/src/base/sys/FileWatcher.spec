@@ -16,10 +16,12 @@ Class is FileWatcher{
 		['base', 'struct', Array],
 		['base', 'struct', Map],
 		['base', 'sysabi', 'macos', MacOsFileWatcherAbi],
+		['base', 'sysabi', 'windows', WindowsFileWatcherAbi],
 		['base', 'sysinternal', FileWatcher]
 	];
 
 	held MacOsFileWatcherAbi is macAbi: ();
+	held WindowsFileWatcherAbi is winAbi: ();
 
 	String is rootPath: '.';
 	Int is debounceMs: 100;
@@ -88,6 +90,8 @@ Class is FileWatcher{
 		if { dc == 0 } then { return; }
 		if { Process:isMacOs } then {
 			FileWatcher:macAbi:addDir(watchHandle: watchHandle, dirCstr: dc);
+		} else if { Process:isWindows } then {
+			FileWatcher:winAbi:addDir(watchHandle: watchHandle, dirCstr: dc);
 		} else {
 			base:sysinternal:FileWatcher:pal_watch_add_dir(watch_handle: watchHandle, dir_cstr: dc);
 		}
@@ -194,7 +198,11 @@ Class is FileWatcher{
 			watchHandle: if({ Process:isMacOs }, {
 				FileWatcher:macAbi:open(outBackendAddr: bBuf)
 			}, {
-				base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf)
+				if({ Process:isWindows }, {
+					FileWatcher:winAbi:open(outBackendAddr: bBuf)
+				}, {
+					base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf)
+				})
 			});
 			local Int is bCode: Mem:loadI64(ptr: bBuf, byteOffset: 0);
 			Mem:free(ptr: bBuf);
@@ -235,13 +243,23 @@ Class is FileWatcher{
 						pathCap: 4096
 					)
 				}, {
-					base:sysinternal:FileWatcher:pal_watch_poll(
-						watch_handle: watchHandle,
-						timeout_ms: t,
-						out_kind_addr: kindBuf,
-						out_path_buf: pathBuf,
-						path_cap: 4096
-					)
+					if({ Process:isWindows }, {
+						FileWatcher:winAbi:poll(
+							watchHandle: watchHandle,
+							timeoutMs: t,
+							outKindAddr: kindBuf,
+							outPathBuf: pathBuf,
+							pathCap: 4096
+						)
+					}, {
+						base:sysinternal:FileWatcher:pal_watch_poll(
+							watch_handle: watchHandle,
+							timeout_ms: t,
+							out_kind_addr: kindBuf,
+							out_path_buf: pathBuf,
+							path_cap: 4096
+						)
+					})
 				});
 				if { got <= 0 } then {
 					Mem:free(ptr: kindBuf);
@@ -321,6 +339,8 @@ Class is FileWatcher{
 		if { watchHandle != 0 } then {
 			if { Process:isMacOs } then {
 				FileWatcher:macAbi:close(watchHandle: watchHandle);
+			} else if { Process:isWindows } then {
+				FileWatcher:winAbi:close(watchHandle: watchHandle);
 			} else {
 				base:sysinternal:FileWatcher:pal_watch_close(watch_handle: watchHandle);
 			}
