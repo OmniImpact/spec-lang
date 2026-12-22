@@ -60,7 +60,6 @@ Class is RuntimePrelude{
 			'pal_socket.c',
 			'pal_window.c',
 			'pal_window_linux.c',
-			'pal_window_windows.c',
 			'pal_window_macos.c'
 		];
 		local Array of String is chunks: Array();
