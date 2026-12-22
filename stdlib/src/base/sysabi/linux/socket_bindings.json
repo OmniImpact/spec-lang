@@ -1,0 +1,91 @@
+{
+  "defines": [
+    "_GNU_SOURCE"
+  ],
+  "headers": [
+    "sys/socket.h",
+    "netinet/in.h",
+    "arpa/inet.h",
+    "netdb.h",
+    "poll.h",
+    "sys/time.h",
+    "unistd.h",
+    "errno.h",
+    "string.h"
+  ],
+  "enums": [
+    "AF_UNSPEC",
+    "AF_INET",
+    "AF_INET6",
+    "SOCK_STREAM",
+    "SOCK_DGRAM",
+    "AI_PASSIVE",
+    "SOL_SOCKET",
+    "SO_REUSEADDR",
+    "SO_RCVTIMEO",
+    "SO_SNDTIMEO",
+    "MSG_NOSIGNAL",
+    "POLLIN",
+    "POLLOUT",
+    "EINTR"
+  ],
+  "sizes": [
+    "struct addrinfo",
+    "struct pollfd",
+    "struct timeval",
+    "struct sockaddr_storage",
+    "struct sockaddr_in",
+    "struct sockaddr_in6"
+  ],
+  "structs": {
+    "struct addrinfo": [
+      "ai_flags",
+      "ai_family",
+      "ai_socktype",
+      "ai_protocol",
+      "ai_addrlen",
+      "ai_addr",
+      "ai_next"
+    ],
+    "struct pollfd": [
+      "fd",
+      "events",
+      "revents"
+    ],
+    "struct timeval": [
+      "tv_sec",
+      "tv_usec"
+    ],
+    "struct sockaddr_storage": [
+      "ss_family"
+    ],
+    "struct sockaddr_in": [
+      "sin_port",
+      "sin_addr"
+    ],
+    "struct sockaddr_in6": [
+      "sin6_port",
+      "sin6_addr"
+    ]
+  },
+  "functions": [
+    "getaddrinfo",
+    "freeaddrinfo",
+    "gai_strerror",
+    "socket",
+    "setsockopt",
+    "connect",
+    "bind",
+    "listen",
+    "accept",
+    "send",
+    "recv",
+    "sendto",
+    "recvfrom",
+    "poll",
+    "getsockname",
+    "inet_ntop",
+    "close",
+    "strerror"
+  ]
+}
