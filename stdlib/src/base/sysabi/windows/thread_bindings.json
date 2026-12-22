@@ -1,0 +1,37 @@
+{
+	"headers": [
+		"windows.h"
+	],
+	"defines": ["_WIN32_WINNT 0x0A00"],
+	"enums": [
+		"INFINITE",
+		"WAIT_OBJECT_0",
+		"THREAD_PRIORITY_BELOW_NORMAL",
+		"THREAD_PRIORITY_NORMAL",
+		"THREAD_PRIORITY_ABOVE_NORMAL"
+	],
+	"sizes": [
+		"CRITICAL_SECTION",
+		"CONDITION_VARIABLE",
+		"HANDLE"
+	],
+	"structs": {},
+	"functions": [
+		"GetCurrentThreadId",
+		"GetCurrentThread",
+		"SetThreadPriority",
+		"SwitchToThread",
+		"InitializeCriticalSection",
+		"DeleteCriticalSection",
+		"EnterCriticalSection",
+		"LeaveCriticalSection",
+		"InitializeConditionVariable",
+		"SleepConditionVariableCS",
+		"WakeConditionVariable",
+		"WakeAllConditionVariable",
+		"CreateThread",
+		"WaitForSingleObject",
+		"CloseHandle",
+		"GetEnvironmentVariableA"
+	]
+}

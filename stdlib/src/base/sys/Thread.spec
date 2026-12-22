@@ -13,11 +13,13 @@ Class is Thread{
 	replace [[String]] is using: [
 		['base', 'sys', [as Mem(), Process]],
 		['base', 'sysabi', 'macos', MacOsThreadAbi],
+		['base', 'sysabi', 'windows', WindowsThreadAbi],
 		['base', 'sysinternal', Thread]
 	];
 
 	held Int is rtHooks: Thread:initRtHooks();
 	held MacOsThreadAbi is macAbi: ();
+	held WindowsThreadAbi is winAbi: ();
 
 	local held Function of Int is initRtHooks(){
 		local Int is buf: Mem:alloc(bytes: 56);
@@ -32,6 +34,9 @@ Class is Thread{
 		if { Process:isMacOs } then {
 			return Thread:macAbi:threadSpawn(closureAddr: Mem:objToAddr(obj: task), hooksAddr: Thread:rtHooks);
 		}
+		if { Process:isWindows } then {
+			return Thread:winAbi:threadSpawn(closureAddr: Mem:objToAddr(obj: task), hooksAddr: Thread:rtHooks);
+		}
 		return base:sysinternal:Thread:thread_spawn(task: task);
 	}
 
@@ -39,6 +44,8 @@ Class is Thread{
 	Function is join(Int is handle){
 		if { Process:isMacOs } then {
 			Thread:macAbi:threadJoin(handle: handle);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:threadJoin(handle: handle);
 		} else {
 			base:sysinternal:Thread:thread_join(handle: handle);
 		}
@@ -46,13 +53,17 @@ Class is Thread{
 
 	## Allocates and initializes an OS mutex.
 	Function of Int is mutexCreate(){
-		return if({ Process:isMacOs }, { Thread:macAbi:mutexCreate() }, { base:sysinternal:Thread:mutex_create() });
+		if { Process:isMacOs } then { return Thread:macAbi:mutexCreate(); }
+		if { Process:isWindows } then { return Thread:winAbi:mutexCreate(); }
+		return base:sysinternal:Thread:mutex_create();
 	}
 
 	## Destroys and frees an OS mutex [handle].
 	Function is mutexDestroy(Int is handle){
 		if { Process:isMacOs } then {
 			Thread:macAbi:mutexDestroy(handle: handle);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:mutexDestroy(handle: handle);
 		} else {
 			base:sysinternal:Thread:mutex_destroy(handle: handle);
 		}
@@ -62,6 +73,8 @@ Class is Thread{
 	Function is mutexLock(Int is handle){
 		if { Process:isMacOs } then {
 			Thread:macAbi:mutexLock(handle: handle);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:mutexLock(handle: handle);
 		} else {
 			base:sysinternal:Thread:mutex_lock(handle: handle);
 		}
@@ -71,6 +84,8 @@ Class is Thread{
 	Function is mutexUnlock(Int is handle){
 		if { Process:isMacOs } then {
 			Thread:macAbi:mutexUnlock(handle: handle);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:mutexUnlock(handle: handle);
 		} else {
 			base:sysinternal:Thread:mutex_unlock(handle: handle);
 		}
@@ -78,13 +93,17 @@ Class is Thread{
 
 	## Returns a unique identifier for the calling OS thread.
 	Function of Int is currentId(){
-		return if({ Process:isMacOs }, { Thread:macAbi:currentId() }, { base:sysinternal:Thread:thread_current_id() });
+		if { Process:isMacOs } then { return Thread:macAbi:currentId(); }
+		if { Process:isWindows } then { return Thread:winAbi:currentId(); }
+		return base:sysinternal:Thread:thread_current_id();
 	}
 
 	## Hints the calling OS thread's scheduling priority (`-1` = LOW, `0` = NORMAL, `1` = HIGH).
 	Function is setPriority(Int is level){
 		if { Process:isMacOs } then {
 			Thread:macAbi:setPriority(level: level);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:setPriority(level: level);
 		} else {
 			base:sysinternal:Thread:thread_set_priority(level: level);
 		}
@@ -94,6 +113,8 @@ Class is Thread{
 	Function is yield(){
 		if { Process:isMacOs } then {
 			Thread:macAbi:yield();
+		} else if { Process:isWindows } then {
+			Thread:winAbi:yield();
 		} else {
 			base:sysinternal:Thread:thread_yield();
 		}
@@ -101,13 +122,17 @@ Class is Thread{
 
 	## Allocates and initializes an OS condition variable.
 	Function of Int is condCreate(){
-		return if({ Process:isMacOs }, { Thread:macAbi:condCreate() }, { base:sysinternal:Thread:cond_create() });
+		if { Process:isMacOs } then { return Thread:macAbi:condCreate(); }
+		if { Process:isWindows } then { return Thread:winAbi:condCreate(); }
+		return base:sysinternal:Thread:cond_create();
 	}
 
 	## Destroys and frees an OS condition variable [handle].
 	Function is condDestroy(Int is handle){
 		if { Process:isMacOs } then {
 			Thread:macAbi:condDestroy(handle: handle);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:condDestroy(handle: handle);
 		} else {
 			base:sysinternal:Thread:cond_destroy(handle: handle);
 		}
@@ -117,6 +142,8 @@ Class is Thread{
 	Function is condWait(Int is cond, Int is mutex){
 		if { Process:isMacOs } then {
 			Thread:macAbi:condWait(cond: cond, mutex: mutex);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:condWait(cond: cond, mutex: mutex);
 		} else {
 			base:sysinternal:Thread:cond_wait(cond: cond, mutex: mutex);
 		}
@@ -126,6 +153,8 @@ Class is Thread{
 	Function is condSignal(Int is cond){
 		if { Process:isMacOs } then {
 			Thread:macAbi:condSignal(cond: cond);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:condSignal(cond: cond);
 		} else {
 			base:sysinternal:Thread:cond_signal(cond: cond);
 		}
@@ -135,6 +164,8 @@ Class is Thread{
 	Function is condBroadcast(Int is cond){
 		if { Process:isMacOs } then {
 			Thread:macAbi:condBroadcast(cond: cond);
+		} else if { Process:isWindows } then {
+			Thread:winAbi:condBroadcast(cond: cond);
 		} else {
 			base:sysinternal:Thread:cond_broadcast(cond: cond);
 		}
