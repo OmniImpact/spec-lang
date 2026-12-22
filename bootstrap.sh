@@ -45,7 +45,12 @@ if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 		gzip -n -c "bootstrap/runtime-macos.ll" > "bootstrap/runtime-macos.ll.gz.tmp"
 		mv "bootstrap/runtime-macos.ll.gz.tmp" "bootstrap/runtime-macos.ll.gz"
 	fi
-	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-macos.ll.gz 2>/dev/null || ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
+	if [ -f "bootstrap/runtime-windows.ll" ]; then
+		echo "Packaging bootstrap/runtime-windows.ll -> bootstrap/runtime-windows.ll.gz..."
+		gzip -n -c "bootstrap/runtime-windows.ll" > "bootstrap/runtime-windows.ll.gz.tmp"
+		mv "bootstrap/runtime-windows.ll.gz.tmp" "bootstrap/runtime-windows.ll.gz"
+	fi
+	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-*.ll.gz 2>/dev/null || ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
 	exit 0
 fi
 
@@ -86,6 +91,17 @@ if [ ! -f "bootstrap/runtime-macos.ll" ] || { [ -f "bootstrap/runtime-macos.ll.g
 		echo "Decompressing bootstrap/runtime-macos.ll.gz -> bootstrap/runtime-macos.ll..."
 		gzip -dc "bootstrap/runtime-macos.ll.gz" > "bootstrap/runtime-macos.ll.tmp"
 		mv "bootstrap/runtime-macos.ll.tmp" "bootstrap/runtime-macos.ll"
+	fi
+fi
+if [ ! -f "bootstrap/runtime-windows.ll" ] || { [ -f "bootstrap/runtime-windows.ll.gz" ] && [ "bootstrap/runtime-windows.ll.gz" -nt "bootstrap/runtime-windows.ll" ]; }; then
+	if [ -f "bootstrap/runtime-windows.ll.gz" ]; then
+		if ! command -v gzip >/dev/null 2>&1; then
+			echo "Error: 'gzip' is required to decompress bootstrap/runtime-windows.ll.gz." >&2
+			exit 1
+		fi
+		echo "Decompressing bootstrap/runtime-windows.ll.gz -> bootstrap/runtime-windows.ll..."
+		gzip -dc "bootstrap/runtime-windows.ll.gz" > "bootstrap/runtime-windows.ll.tmp"
+		mv "bootstrap/runtime-windows.ll.tmp" "bootstrap/runtime-windows.ll"
 	fi
 fi
 
@@ -343,6 +359,9 @@ compile_runtime_obj() {
 	if [ "$HOST_OS" = "macos" ] && [ -f "bootstrap/runtime-macos.ll" ]; then
 		echo "Compiling bootstrap/runtime-macos.ll -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN} (0-C)..."
 		"${CLANG_BIN}" -O2 -Wno-override-module -x ir -c bootstrap/runtime-macos.ll -o /tmp/spec_bootstrap_runtime.o
+	elif [ "$HOST_OS" = "windows" ] && [ -f "bootstrap/runtime-windows.ll" ]; then
+		echo "Compiling bootstrap/runtime-windows.ll -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN} (0-C)..."
+		"${CLANG_BIN}" -O2 -Wno-override-module -x ir -c bootstrap/runtime-windows.ll -o /tmp/spec_bootstrap_runtime.o
 	else
 		echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
 		"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
@@ -367,6 +386,11 @@ for cycle in 1 2 3; do
 	done
 	if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" ]; then
 		if [ ! -f "bootstrap/runtime-macos.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"; then
+			shards_match=0
+		fi
+	fi
+	if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-windows.ll" ]; then
+		if [ ! -f "bootstrap/runtime-windows.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-windows.ll" "bootstrap/runtime-windows.ll"; then
 			shards_match=0
 		fi
 	fi
@@ -401,6 +425,12 @@ for cycle in 1 2 3; do
 		if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" ]; then
 			if [ ! -f "bootstrap/runtime-macos.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"; then
 				cp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"
+				rt_changed=1
+			fi
+		fi
+		if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-windows.ll" ]; then
+			if [ ! -f "bootstrap/runtime-windows.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-windows.ll" "bootstrap/runtime-windows.ll"; then
+				cp "${OS_SHARDS_VERIFY_DIR}/runtime-windows.ll" "bootstrap/runtime-windows.ll"
 				rt_changed=1
 			fi
 		fi

@@ -6,7 +6,7 @@ Class of ProcessAbi is WindowsProcessAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'windows'];
 
 	merge [[String]] is using: [
-		['base', 'sys', [CStructBuf, as Mem()]],
+		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
 		['base', 'sysabi', 'windows', [Win32Process, WindowsProcessLayout]]
 	];
@@ -227,5 +227,112 @@ Class of ProcessAbi is WindowsProcessAbi{
 		}
 		Win32Process:CloseHandle(hObject: snap as RawPtr);
 		return count;
+	}
+
+	held Int is procFnTable: WindowsProcessAbi():buildProcFnTable();
+
+	Function of Int is buildProcFnTable(){
+		local Int is k32: DynLib:open(path: 'kernel32.dll');
+		if { k32 == 0 } then { return 0; }
+		local Int is t: Mem:alloc(bytes: 48);
+		if { t == 0 } then { return 0; }
+		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: k32, name: 'GetCurrentProcessId'));
+		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: k32, name: 'ExitProcess'));
+		Mem:storeI64(ptr: t, byteOffset: 16, val: DynLib:sym(handle: k32, name: 'GetSystemInfo'));
+		Mem:storeI64(ptr: t, byteOffset: 24, val: DynLib:sym(handle: k32, name: 'GetCurrentProcess'));
+		Mem:storeI64(ptr: t, byteOffset: 32, val: DynLib:sym(handle: k32, name: 'GetProcessTimes'));
+		Mem:storeI64(ptr: t, byteOffset: 40, val: DynLib:sym(handle: k32, name: 'K32GetProcessMemoryInfo'));
+		return t;
+	}
+
+	local Function of Int is pfnAt(Int is slot){
+		local Int is t: WindowsProcessAbi:procFnTable;
+		if { t == 0 } then { return 0; }
+		return Mem:loadI64(ptr: t, byteOffset: slot * 8);
+	}
+
+	## Returns the calling process ID.
+	Function of Int is getPid(){
+		local Int is f: pfnAt(slot: 0);
+		if { f == 0 } then { return 0; }
+		return DynLib:callU32(f) & 4294967295;
+	}
+
+	## Terminates the calling process with [status].
+	Function is exit(Int is status){
+		local Int is f: pfnAt(slot: 1);
+		if { f != 0 } then { DynLib:callVoid(f, status & 4294967295); }
+	}
+
+	## Returns cumulative CPU time (user + kernel) for the current process in microseconds.
+	Function of Int is cpuTimeUs(){
+		local Int is fCur: pfnAt(slot: 3);
+		local Int is fTimes: pfnAt(slot: 4);
+		if { fCur == 0 || fTimes == 0 } then { return 0; }
+		local CStructBuf is buf: (bytes: 32);
+		local Int is us: 0;
+		if { buf:addr() != 0 } then {
+			local RawPtr is h: DynLib:callPtr(fCur);
+			local Int is p: buf:addr();
+			if { DynLib:callI32(fTimes, h, p as RawPtr, (p + 8) as RawPtr, (p + 16) as RawPtr, (p + 24) as RawPtr) != 0 } then {
+				local Int is kt: Mem:loadI64(ptr: p, byteOffset: 16);
+				local Int is ut: Mem:loadI64(ptr: p, byteOffset: 24);
+				us: (kt + ut) / 10;
+			}
+		}
+		buf:free();
+		return us;
+	}
+
+	## Returns current working set memory (KB) for the calling process.
+	Function of Int is currentMemoryKb(){
+		local Int is fCur: pfnAt(slot: 3);
+		local Int is fMem: pfnAt(slot: 5);
+		if { fCur == 0 || fMem == 0 } then { return 0; }
+		local CStructBuf is pmc: (bytes: WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS);
+		local Int is kb: 0;
+		if { pmc:addr() != 0 } then {
+			pmc:setI32(offset: WindowsProcessLayout:OFF_PROCESS_MEMORY_COUNTERS_CB, val: WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS);
+			local RawPtr is h: DynLib:callPtr(fCur);
+			if { DynLib:callI32(fMem, h, pmc:addr() as RawPtr, WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS) != 0 } then {
+				kb: Mem:loadI64(ptr: pmc:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESS_MEMORY_COUNTERS_WORKINGSETSIZE) / 1024;
+			}
+		}
+		pmc:free();
+		return kb;
+	}
+
+	## Returns peak working set memory (KB) for the calling process.
+	Function of Int is peakMemoryKb(){
+		local Int is fCur: pfnAt(slot: 3);
+		local Int is fMem: pfnAt(slot: 5);
+		if { fCur == 0 || fMem == 0 } then { return 0; }
+		local CStructBuf is pmc: (bytes: WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS);
+		local Int is kb: 0;
+		if { pmc:addr() != 0 } then {
+			pmc:setI32(offset: WindowsProcessLayout:OFF_PROCESS_MEMORY_COUNTERS_CB, val: WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS);
+			local RawPtr is h: DynLib:callPtr(fCur);
+			if { DynLib:callI32(fMem, h, pmc:addr() as RawPtr, WindowsProcessLayout:SIZE_PROCESS_MEMORY_COUNTERS) != 0 } then {
+				kb: Mem:loadI64(ptr: pmc:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESS_MEMORY_COUNTERS_PEAKWORKINGSETSIZE) / 1024;
+			}
+		}
+		pmc:free();
+		return kb;
+	}
+
+	## Returns logical hardware thread count via `GetSystemInfo`.
+	Function of Int is threadCount(){
+		local Int is fSys: pfnAt(slot: 2);
+		if { fSys == 0 } then { return 1; }
+		local CStructBuf is si: (bytes: 64);
+		local Int is n: 1;
+		if { si:addr() != 0 } then {
+			DynLib:callVoid(fSys, si:addr() as RawPtr);
+			# SYSTEM_INFO.dwNumberOfProcessors is at offset 32 on x86_64.
+			local Int is procs: si:getU32(offset: 32);
+			if { procs > 0 } then { n: procs; }
+		}
+		si:free();
+		return n;
 	}
 }

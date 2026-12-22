@@ -30,7 +30,7 @@ Class is Driver{
 			LibCacheSlice, LibCacheVerifier, as IrBinaryCodec(), as PackageCacheKey()
 		]],
 		['base', 'compiler', 'opt', OptimizerPipeline],
-		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmMacOsRuntime]],
+		['base', 'compiler', 'llvm', [IrBuilder, LlvmEmitter, LlvmMacOsRuntime, LlvmWindowsRuntime]],
 		['base', 'struct', [Array, Map, as Sort()]],
 		['base', 'iterator'],
 		['base', 'sys', as Ansi()],
@@ -439,9 +439,57 @@ Class is Driver{
 		return runtimeO;
 	}
 
+	local Function of String is ensureWindowsLlvmRuntimeObject(Map of String is args, CompilationReport is report){
+		local String is cacheDir: Uri:runtimeCacheDir();
+		local String is runtimeLl: "{{cacheDir}}/spec_runtime_windows.ll";
+		local String is runtimeO: "{{cacheDir}}/spec_runtime_windows.o";
+		local Boolean is cleanCache: args:has(key: 'clean-cache');
+		if { cleanCache } then {
+			fileRemove(path: runtimeO);
+			fileRemove(path: runtimeLl);
+		}
+		local String is rtText: LlvmWindowsRuntime:emit();
+		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
+			local Int is rtT0: Process:clockMs();
+			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
+			local String is tmpLl: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.ll";
+			Dir:makeDirAll(path: cacheDir);
+			if { !fileWrite(path: tmpLl, content: rtText) } then {
+				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
+				runtimeLl: "{{cacheDir}}/spec_runtime_windows.ll";
+				runtimeO: "{{cacheDir}}/spec_runtime_windows.o";
+				tmpLl: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.ll";
+				Dir:makeDirAll(path: cacheDir);
+				fileWrite(path: tmpLl, content: rtText);
+			}
+			local String is tmpO: "{{cacheDir}}/spec_runtime_windows_tmp_{{rtTok}}.o";
+			local Array of String is rtCcArgs: Array([
+				'-O2', '-Wno-override-module', '-ffunction-sections', '-fdata-sections',
+				'-x', 'ir', '-c', tmpLl, '-o', tmpO
+			]);
+			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
+			if { rtCc != 0 } then {
+				fileRemove(path: tmpLl);
+				fileRemove(path: tmpO);
+				Stderr:line("Error: clang failed to compile Windows LLVM runtime with exit status {{rtCc}}");
+				return '';
+			}
+			fileRename(src: tmpLl, dst: runtimeLl);
+			fileRename(src: tmpO, dst: runtimeO);
+			local Int is rtMs: Process:clockMs() - rtT0;
+			report:substep(label: 'runtime cache rebuilt (spec_runtime_windows.o, 0-C)', detail: "{{rtMs}}ms");
+		} else {
+			report:substep(label: 'runtime cache hit (spec_runtime_windows.o, 0-C)', detail: 'cached');
+		}
+		return runtimeO;
+	}
+
 	local Function of String is ensureRuntimeObject(Map of String is args, CompilationReport is report){
 		if { Process:isMacOs } then {
 			return ensureMacOsLlvmRuntimeObject(args: args, report: report);
+		}
+		if { Process:isWindows } then {
+			return ensureWindowsLlvmRuntimeObject(args: args, report: report);
 		}
 		local String is cacheDir: Uri:runtimeCacheDir();
 		local String is runtimeC: "{{cacheDir}}/spec_runtime.c";
@@ -1796,6 +1844,7 @@ Class is Driver{
 			fileWrite(path: "{{emitOsShardsDir}}/sysabi-{{osNm}}.ll", content: osLl);
 			if { osNm == 'macos' } then {
 				fileWrite(path: "{{emitOsShardsDir}}/runtime-macos.ll", content: LlvmMacOsRuntime:emit());
+				fileWrite(path: "{{emitOsShardsDir}}/runtime-windows.ll", content: LlvmWindowsRuntime:emit());
 			}
 		}
 	}

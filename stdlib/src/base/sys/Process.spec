@@ -168,7 +168,9 @@ Class is Process{
 	##
 	## @return: Current process ID.
 	Function of Int is getPid(){
-		return if({ Process:isMacOs }, { MacOsProcessAbi():getPid() }, { base:sysinternal:Process:process_get_pid() });
+		if { Process:isMacOs } then { return MacOsProcessAbi():getPid(); }
+		if { Process:isWindows } then { return WindowsProcessAbi():getPid(); }
+		return base:sysinternal:Process:process_get_pid();
 	}
 
 	## Returns the environment variable value for [key], or [default] if unset.
@@ -200,6 +202,8 @@ Class is Process{
 	Function is exit(Int is status){
 		if { Process:isMacOs } then {
 			MacOsProcessAbi():exit(status: status);
+		} else if { Process:isWindows } then {
+			WindowsProcessAbi():exit(status: status);
 		} else {
 			base:sysinternal:Process:process_exit(status: status);
 		}
@@ -216,28 +220,36 @@ Class is Process{
 	##
 	## @return: Process CPU time in microseconds.
 	Function of Int is cpuTimeUs(){
-		return if({ Process:isMacOs }, { MacOsProcessAbi():cpuTimeUs() }, { base:sysinternal:Process:cpu_time_us() });
+		if { Process:isMacOs } then { return MacOsProcessAbi():cpuTimeUs(); }
+		if { Process:isWindows } then { return WindowsProcessAbi():cpuTimeUs(); }
+		return base:sysinternal:Process:cpu_time_us();
 	}
 
 	## Returns the current resident memory used by this process, in kilobytes.
 	##
 	## @return: Current resident memory in KB.
 	Function of Int is currentMemoryKb(){
-		return if({ Process:isMacOs }, { MacOsProcessAbi():currentMemoryKb() }, { base:sysinternal:Process:mem_current_kb() });
+		if { Process:isMacOs } then { return MacOsProcessAbi():currentMemoryKb(); }
+		if { Process:isWindows } then { return WindowsProcessAbi():currentMemoryKb(); }
+		return base:sysinternal:Process:mem_current_kb();
 	}
 
 	## Returns the peak resident memory used by this process, in kilobytes.
 	##
 	## @return: Peak memory in KB.
 	Function of Int is peakMemoryKb(){
-		return if({ Process:isMacOs }, { MacOsProcessAbi():peakMemoryKb() }, { base:sysinternal:Process:mem_peak_kb() });
+		if { Process:isMacOs } then { return MacOsProcessAbi():peakMemoryKb(); }
+		if { Process:isWindows } then { return WindowsProcessAbi():peakMemoryKb(); }
+		return base:sysinternal:Process:mem_peak_kb();
 	}
 
 	## Returns the number of hardware threads available to the runtime.
 	##
 	## @return: Hardware thread count.
 	Function of Int is threadCount(){
-		return if({ Process:isMacOs }, { MacOsProcessAbi():threadCount() }, { base:sysinternal:Process:thread_count() });
+		if { Process:isMacOs } then { return MacOsProcessAbi():threadCount(); }
+		if { Process:isWindows } then { return WindowsProcessAbi():threadCount(); }
+		return base:sysinternal:Process:thread_count();
 	}
 
 	## Returns the current resident memory (KB) of process [pid], or `0` if unavailable.

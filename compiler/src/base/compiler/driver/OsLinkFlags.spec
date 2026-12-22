@@ -32,7 +32,7 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	replace Function of String is windows(){
-		return '-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -lshell32 -Wl,-Bstatic,-lpthread,-Bdynamic';
+		return '-lkernel32';
 	}
 
 	Function of Array of String is flags(){
