@@ -28,6 +28,8 @@ sudo apt-get update && sudo apt-get install -y clang diffutils libasound2-dev
 
 ```bash
 pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils git
+# Recommended (DAP debugging and building third_party/ffmpeg from source):
+pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb make
 ```
 
 ---
@@ -157,4 +159,4 @@ Use `{ "name": "ffmpeg", "external": true }` to stage shared libraries into `<ou
 If you include `"ffmpeg"`, install FFmpeg's development headers:
 - **Debian / Ubuntu**: `sudo apt-get install -y libavcodec-dev libavformat-dev libavutil-dev libswscale-dev libswresample-dev`
 - **macOS (Homebrew)**: `brew install ffmpeg`
-- **Windows (MSYS2 UCRT64)**: `pacman -S --needed mingw-w64-ucrt-x86_64-ffmpeg`
+- **Windows (MSYS2 UCRT64)**: `pacman -S --needed mingw-w64-ucrt-x86_64-ffmpeg` (and `pacman -S --needed make` if building `third_party/ffmpeg` from source)

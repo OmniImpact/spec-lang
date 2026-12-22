@@ -132,12 +132,12 @@ suggest_install() {
 		MINGW*|MSYS*|CYGWIN*)
 			if command -v pacman >/dev/null 2>&1; then
 				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-gcc-libs diffutils" >&2
-				echo "  # Recommended for specdbg/cleodbg DAP debugging:" >&2
-				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+				echo "  # Recommended for specdbg/cleodbg DAP debugging and building third_party/ffmpeg from source:" >&2
+				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb make" >&2
 				echo "  # (Or mingw-w64-x86_64-clang / -lldb / -gdb if using the MINGW64 environment)" >&2
 			else
 				echo "  Install MSYS2 (https://www.msys2.org/) and run inside an MSYS2/MINGW64/UCRT64 shell:" >&2
-				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils make mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
 			fi
 			;;
 		*)
@@ -190,6 +190,14 @@ EOF
 					;;
 			esac
 		fi
+		case "$OS_NAME" in
+			MINGW*|MSYS*|CYGWIN*)
+				if ! command -v make >/dev/null 2>&1; then
+					echo "Note: 'make' was not found; recommended on Windows for building third_party/ffmpeg from source." >&2
+					echo "  Recommended: pacman -S --needed make" >&2
+				fi
+				;;
+		esac
 	fi
 
 	if ! command -v cmp >/dev/null 2>&1 && ! command -v diff >/dev/null 2>&1; then

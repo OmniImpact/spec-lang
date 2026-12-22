@@ -5,7 +5,8 @@
   "markerFile": "bundle_libs/.done",
   "bridgeSource": "bridges/spec_lib_ffmpeg.c",
   "osBridgeSource": {
-    "linux": ""
+    "linux": "",
+    "windows": ""
   },
   "bundleDir": "{CACHE}/bundle_libs",
   "includeDirs": [
@@ -34,11 +35,11 @@
     ],
     "windows": [
       "mkdir -p {CACHE}/build {CACHE}/install {CACHE}/bundle_libs",
-      "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug",
+      "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && EXTRA=\"\"; command -v nasm >/dev/null 2>&1 || EXTRA=\"--disable-x86asm\"; cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug $EXTRA",
       "make -C {CACHE}/build -j$(nproc)",
       "make -C {CACHE}/build install",
       "cp -L {CACHE}/install/bin/av*.dll {CACHE}/install/bin/sw*.dll {CACHE}/bundle_libs/",
-      "clang -O2 -shared {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -o {CACHE}/bundle_libs/spec_ffmpeg_shim.dll",
+      "ldd {CACHE}/bundle_libs/av*.dll {CACHE}/bundle_libs/sw*.dll | awk '/=> \\/(ucrt64|mingw64)\\/bin\\// {print $3}' | sort -u | xargs -r -I{} cp -L \"{}\" {CACHE}/bundle_libs/",
       "touch {CACHE}/bundle_libs/.done"
     ]
   }

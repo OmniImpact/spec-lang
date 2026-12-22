@@ -5,7 +5,8 @@
   "markerFile": "bundle_libs/.done",
   "bridgeSource": "bridges/spec_lib_stb_image.c",
   "osBridgeSource": {
-    "linux": ""
+    "linux": "",
+    "windows": ""
   },
   "bundleDir": "{CACHE}/bundle_libs",
   "compileFlags": [
@@ -15,6 +16,11 @@
     "linux": [
       "mkdir -p {CACHE}/bundle_libs",
       "printf '#define STB_IMAGE_IMPLEMENTATION\\n#define STBI_NO_SIMD\\n#include \"stb_image.h\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -x c - -lm -o {CACHE}/bundle_libs/libstb_image.so",
+      "touch {CACHE}/bundle_libs/.done"
+    ],
+    "windows": [
+      "mkdir -p {CACHE}/bundle_libs",
+      "printf '#define STB_IMAGE_IMPLEMENTATION\\n#define STBI_NO_SIMD\\n#include \"stb_image.h\"\\n' | clang -O2 -shared -Wl,--export-all-symbols -I{SUBMODULE} -x c - -lm -o {CACHE}/bundle_libs/stb_image.dll",
       "touch {CACHE}/bundle_libs/.done"
     ]
   }

@@ -641,19 +641,54 @@ Class of Mergeable is Array of T{
 	## @param separator: Delimiter string inserted between adjacent items.
 	## @return: Joined string.
 	Function of String is join(String is separator){
-		local Int is len: length();
-		if { len == 0 } then {
+		local Int is count: length();
+		if { count == 0 } then {
 			return '';
 		}
-		local String is out: '';
+		local Int is sepAddr: Mem:objToAddr(obj: separator);
+		local Int is sepLen: if({ sepAddr == 0 }, { 0 }, { Mem:loadI64(ptr: sepAddr, byteOffset: 8) });
+		local Int is sepData: if({ sepAddr == 0 }, { 0 }, { Mem:loadI64(ptr: sepAddr, byteOffset: 0) });
+		local Int is total: if({ count > 1 && sepLen > 0 }, { sepLen * (count - 1) }, { 0 });
 		local Int is i: 0;
-		repeat len {
-			if { i > 0 } then {
-				out: out . separator;
+		while { i < count } {
+			local String is part: :get(index: i) as String;
+			local Int is pAddr: Mem:objToAddr(obj: part);
+			if { pAddr != 0 } then {
+				local Int is pLen: Mem:loadI64(ptr: pAddr, byteOffset: 8);
+				if { pLen > 0 } then { total: total + pLen; }
 			}
-			out: out . (:get(index: i) as String);
 			i: i + 1;
 		}
+		if { total <= 0 } then {
+			return '';
+		}
+		local Int is buf: Mem:alloc(bytes: total);
+		if { buf == 0 } then {
+			return '';
+		}
+		local Int is off: 0;
+		i: 0;
+		while { i < count } {
+			if { i > 0 && sepLen > 0 && sepData != 0 } then {
+				Mem:copy(dst: buf + off, src: sepData, bytes: sepLen);
+				off: off + sepLen;
+			}
+			local String is part: :get(index: i) as String;
+			local Int is pAddr: Mem:objToAddr(obj: part);
+			if { pAddr != 0 } then {
+				local Int is pLen: Mem:loadI64(ptr: pAddr, byteOffset: 8);
+				if { pLen > 0 } then {
+					local Int is pData: Mem:loadI64(ptr: pAddr, byteOffset: 0);
+					if { pData != 0 } then {
+						Mem:copy(dst: buf + off, src: pData, bytes: pLen);
+						off: off + pLen;
+					}
+				}
+			}
+			i: i + 1;
+		}
+		local String is out: Mem:strFromBytes(srcAddr: buf, len: off);
+		Mem:free(ptr: buf);
 		return out;
 	}
 

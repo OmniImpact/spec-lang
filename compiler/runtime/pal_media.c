@@ -1,6 +1,6 @@
-/* Opt-in C media bridge registration floor (non-Linux legacy path;
- * Linux uses pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
-#if !defined(__linux__)
+/* Opt-in C media bridge registration floor (macOS legacy path;
+ * Linux/Windows use pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
+#if !defined(__linux__) && !defined(_WIN32)
 typedef struct {
     const char* name;
     void* codecs_fn;

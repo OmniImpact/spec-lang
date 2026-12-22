@@ -780,7 +780,21 @@ long long spec_pal_dynlib_open(long long path_cstr) {
     const char* p = (const char*)(intptr_t)path_cstr;
     if (!p || !*p) return 0;
 #if defined(_WIN32)
-    HMODULE h = LoadLibraryA(p);
+    int is_abs = ((p[0] >= 'A' && p[0] <= 'Z') || (p[0] >= 'a' && p[0] <= 'z')) && p[1] == ':' && (p[2] == '\\' || p[2] == '/');
+    if (!is_abs && (p[0] == '\\' || p[0] == '/')) is_abs = 1;
+    HMODULE h = NULL;
+    if (is_abs) {
+        char win_path[4096];
+        size_t i = 0;
+        while (p[i] && i + 1 < sizeof(win_path)) {
+            win_path[i] = (p[i] == '/') ? '\\' : p[i];
+            i++;
+        }
+        win_path[i] = '\0';
+        h = LoadLibraryExA(win_path, NULL, LOAD_WITH_ALTERED_SEARCH_PATH);
+    } else {
+        h = LoadLibraryA(p);
+    }
     if (!h) spec_os_set_errno();
     return (long long)(intptr_t)h;
 #else
@@ -11019,9 +11033,9 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
 long long spec_pal_font_has_glyph(long long handle, long long cp) { (void)handle; (void)cp; return 0; }
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) { (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap; return 0; }
 #endif
-/* Opt-in C media bridge registration floor (non-Linux legacy path;
- * Linux uses pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
-#if !defined(__linux__)
+/* Opt-in C media bridge registration floor (macOS legacy path;
+ * Linux/Windows use pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
+#if !defined(__linux__) && !defined(_WIN32)
 typedef struct {
     const char* name;
     void* codecs_fn;
