@@ -542,18 +542,26 @@ Class is LlvmEmitter{
 					usedStrIds:set(key: modLocal:rttiPairStrIds:get(index: rpi), value: true);
 				}
 			}
+			local Map of Boolean is ownedFns: Map();
 			range 0 myFnsLocal:length() { (Int is k0)
-				collectFnStrIds(sFn: modLocal:functions:get(index: myFnsLocal:get(index: k0)));
+				local IrFunction is ownFn: modLocal:functions:get(index: myFnsLocal:get(index: k0));
+				ownedFns:set(key: ownFn:name, value: true);
+				collectFnStrIds(sFn: ownFn);
 			}
 			local Array of String is declOut: Array();
+			local Map of Boolean is seenDecls: Map();
 			range 0 nFn { (Int is di)
 				if { ownerShardLocal:get(index: di) != myShard } then {
-					local String is aeBody: fnAvailExtLocal:get(index: di);
-					if { !dbgFlag && aeBody != '' && calledInShard:has(key: modLocal:functions:get(index: di):name) } then {
-						collectFnStrIds(sFn: modLocal:functions:get(index: di));
-						declOut:add(item: aeBody);
-					} else {
-						declOut:add(item: fnDeclsLocal:get(index: di));
+					local String is dName: modLocal:functions:get(index: di):name;
+					if { !ownedFns:has(key: dName) && !seenDecls:has(key: dName) } then {
+						seenDecls:set(key: dName, value: true);
+						local String is aeBody: fnAvailExtLocal:get(index: di);
+						if { !dbgFlag && aeBody != '' && calledInShard:has(key: dName) } then {
+							collectFnStrIds(sFn: modLocal:functions:get(index: di));
+							declOut:add(item: aeBody);
+						} else {
+							declOut:add(item: fnDeclsLocal:get(index: di));
+						}
 					}
 				}
 			}
@@ -568,11 +576,13 @@ Class is LlvmEmitter{
 			if { strIdKeys:length() > 0 } then { out:add(item: "\n"); }
 			out:add(item: declOut:join(separator: ''));
 			out:add(item: "\n");
-			local Map of Boolean is ownedFns: Map();
+			local Map of Boolean is emittedOwned: Map();
 			range 0 myFnsLocal:length() { (Int is k)
 				local IrFunction is myFn: modLocal:functions:get(index: myFnsLocal:get(index: k));
-				ownedFns:set(key: myFn:name, value: true);
-				out:add(item: "{{wEm:instEm:emitFunction(fn: myFn)}}\n");
+				if { !emittedOwned:has(key: myFn:name) } then {
+					emittedOwned:set(key: myFn:name, value: true);
+					out:add(item: "{{wEm:instEm:emitFunction(fn: myFn)}}\n");
+				}
 			}
 			out:add(item: wEm:emitVisitCtor(mod: modLocal, ownedFns: ownedFns, matchAll: false, includeBuiltins: includeBuiltins));
 			if { dbgFlag } then { out:add(item: wEm:instEm:emitDebugMetadata()); }
@@ -912,6 +922,7 @@ Class is LlvmEmitter{
 		local Map of Boolean is calledSyms: Map();
 		local Map of Boolean is usedStrIds: Map();
 		local [Int] is usedStrList: [];
+		local Map of Boolean is calledDestroySyms: Map();
 		range 0 mod:functions:length() { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { fn:sysAbiOs != '' && !fn:isExternal } then {
@@ -934,6 +945,7 @@ Class is LlvmEmitter{
 							IrInst:AllocObj: local Function(String is _d, String is _sn, String is destroyFn){
 								if { destroyFn != '' && destroyFn != 'null' } then {
 									calledSyms:set(key: destroyFn, value: true);
+									calledDestroySyms:set(key: destroyFn, value: true);
 								}
 							},
 							IrInst:ConstString: local Function(String is _d, Int is strId){
@@ -954,10 +966,23 @@ Class is LlvmEmitter{
 				out:add(item: "@.str.cache.{{sid}} = internal global ptr null, align 8\n");
 			}
 		}
+		local Map of Boolean is declaredOsSyms: Map();
 		range 0 mod:functions:length() { (Int is fi)
 			local IrFunction is f0: mod:functions:get(index: fi);
 			if { f0:sysAbiOs == '' && (calledSyms:has(key: f0:name) || preText:contains(needle: "@{{f0:name}}(")) } then {
-				out:add(item: emitFunctionDecl(fn: f0));
+				if { !declaredOsSyms:has(key: f0:name) } then {
+					declaredOsSyms:set(key: f0:name, value: true);
+					out:add(item: emitFunctionDecl(fn: f0));
+				}
+			} else if { f0:sysAbiOs != '' } then {
+				declaredOsSyms:set(key: f0:name, value: true);
+			}
+		}
+		each calledDestroySyms:keys() { (String is dfn)
+			local String is dfnClean: if({ dfn:startsWith(prefix: '@') }, { dfn:substring(start: 1, end: dfn:length()) }, { dfn });
+			if { !declaredOsSyms:has(key: dfnClean) } then {
+				declaredOsSyms:set(key: dfnClean, value: true);
+				out:add(item: "declare void @{{dfnClean}}(ptr)\n");
 			}
 		}
 		range 0 mod:functions:length() { (Int is fi)

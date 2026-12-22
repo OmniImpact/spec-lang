@@ -9,11 +9,17 @@ Class is ProcessPipe{
 		['base', 'sys', [as Mem(), Process]],
 		['base', 'sysabi', 'interfaces', ProcessPipeAbi],
 		['base', 'sysabi', 'linux', LinuxProcessPipeAbi],
+		['base', 'sysabi', 'windows', WindowsProcessPipeAbi],
 		['base', 'sysinternal', ProcessPipe],
 		['base', 'struct', Array]
 	];
 
-	held ProcessPipeAbi is linuxAbi: LinuxProcessPipeAbi();
+	held ProcessPipeAbi is abi: ProcessPipe:selectAbi();
+
+	local held Function of ProcessPipeAbi is selectAbi(){
+		if { Process:isWindows } then { return WindowsProcessPipeAbi(); }
+		return LinuxProcessPipeAbi();
+	}
 
 	Int is handle: 0;
 	local Int is readBufAddr: 0;
@@ -53,8 +59,8 @@ Class is ProcessPipe{
 		local Int is cmdAddr: cstrAddr(s: command);
 		local Int is cwdAddr: if({ cwd != '' }, { cstrAddr(s: cwd) }, { 0 });
 		local Int is argvAddr: buildCArgv(args: args);
-		local Int is h: if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:spawn(
+		local Int is h: if({ Process:hasAbi }, {
+			ProcessPipe:abi:spawn(
 				cmdCstr: cmdAddr, argvAddr: argvAddr, nargs: args:length(), cwdCstr: cwdAddr
 			)
 		}, {
@@ -71,8 +77,8 @@ Class is ProcessPipe{
 	Function of String is readChunk(Int is maxBytes: 4096){
 		if { handle == 0 || maxBytes <= 0 } then { return ''; }
 		ensureReadBuf(maxBytes: maxBytes);
-		local Int is n: if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
+		local Int is n: if({ Process:hasAbi }, {
+			ProcessPipe:abi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_read(handle: handle, buf_addr: readBufAddr, max_len: maxBytes)
 		});
@@ -84,8 +90,8 @@ Class is ProcessPipe{
 	Function of String is readErrChunk(Int is maxBytes: 4096){
 		if { handle == 0 || maxBytes <= 0 } then { return ''; }
 		ensureReadBuf(maxBytes: maxBytes);
-		local Int is n: if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:readErr(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
+		local Int is n: if({ Process:hasAbi }, {
+			ProcessPipe:abi:readErr(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_read_err(handle: handle, buf_addr: readBufAddr, max_len: maxBytes)
 		});
@@ -98,8 +104,8 @@ Class is ProcessPipe{
 		if { handle == 0 || text:length() == 0 } then { return 0; }
 		local Int is dataAddr: cstrAddr(s: text);
 		if { dataAddr == 0 } then { return 0; }
-		return if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:write(handle: handle, bufAddr: dataAddr, len: text:length())
+		return if({ Process:hasAbi }, {
+			ProcessPipe:abi:write(handle: handle, bufAddr: dataAddr, len: text:length())
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_write(handle: handle, buf_addr: dataAddr, len: text:length())
 		});
@@ -108,8 +114,8 @@ Class is ProcessPipe{
 	## Returns `true` while the spawned child process is still running.
 	Function of Boolean is isAlive(){
 		if { handle == 0 } then { return false; }
-		return if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:isAlive(handle: handle) != 0
+		return if({ Process:hasAbi }, {
+			ProcessPipe:abi:isAlive(handle: handle) != 0
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_is_alive(handle: handle) != 0
 		});
@@ -118,8 +124,8 @@ Class is ProcessPipe{
 	## Returns the OS process ID of the spawned child, or `0` if closed/unavailable.
 	Function of Int is childPid(){
 		if { handle == 0 } then { return 0; }
-		return if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:pid(handle: handle)
+		return if({ Process:hasAbi }, {
+			ProcessPipe:abi:pid(handle: handle)
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_pid(handle: handle)
 		});
@@ -128,8 +134,8 @@ Class is ProcessPipe{
 	## Returns the child's exit code once exited, or `-1` while still running.
 	Function of Int is exitCode(){
 		if { handle == 0 } then { return -1; }
-		return if({ Process:isLinux }, {
-			ProcessPipe:linuxAbi:exitCode(handle: handle)
+		return if({ Process:hasAbi }, {
+			ProcessPipe:abi:exitCode(handle: handle)
 		}, {
 			base:sysinternal:ProcessPipe:pal_pipe_exit_code(handle: handle)
 		});
@@ -138,8 +144,8 @@ Class is ProcessPipe{
 	## Closes pipe descriptors, terminates/reaps the child process, and frees internal read memory.
 	Function is close(){
 		if { handle != 0 } then {
-			if { Process:isLinux } then {
-				ProcessPipe:linuxAbi:close(handle: handle);
+			if { Process:hasAbi } then {
+				ProcessPipe:abi:close(handle: handle);
 			} else {
 				base:sysinternal:ProcessPipe:pal_pipe_close(handle: handle);
 			}

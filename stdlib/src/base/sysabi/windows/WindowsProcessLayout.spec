@@ -1,0 +1,62 @@
+#! Package base:sysabi:windows
+#! Template-filled from Windows SDK/MinGW headers by `bin/specbind` (do not hand-edit offsets).
+
+Class is WindowsProcessLayout{
+	replace [String] is namespace: ['base', 'sysabi', 'windows'];
+
+	# --- Enum & macro constants ---
+	held Int is CP_UTF8: 65001;
+	held Int is STARTF_USESTDHANDLES: 256;
+	held Int is EXTENDED_STARTUPINFO_PRESENT: 524288;
+	held Int is CREATE_NO_WINDOW: 134217728;
+	held Int is HANDLE_FLAG_INHERIT: 1;
+	held Int is WAIT_OBJECT_0: 0;
+	held Int is INFINITE: 4294967295;
+	held Int is STILL_ACTIVE: 259;
+	held Int is ERROR_BROKEN_PIPE: 109;
+	held Int is ERROR_INVALID_HANDLE: 6;
+	held Int is PROCESS_QUERY_LIMITED_INFORMATION: 4096;
+	held Int is PROCESS_VM_READ: 16;
+	held Int is TH32CS_SNAPPROCESS: 2;
+	held Int is PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE: 131094;
+
+	# --- Struct sizes & field byte offsets ---
+	held Int is SIZE_STARTUPINFOW: 104;
+	held Int is SIZE_STARTUPINFOEXW: 112;
+	held Int is SIZE_PROCESS_INFORMATION: 24;
+	held Int is SIZE_SECURITY_ATTRIBUTES: 24;
+	held Int is SIZE_PROCESS_MEMORY_COUNTERS: 72;
+	held Int is SIZE_PROCESSENTRY32W: 568;
+	held Int is SIZE_FILETIME: 8;
+	held Int is SIZE_COORD: 4;
+	held Int is OFF_FILETIME_DWLOWDATETIME: 0;
+	held Int is OFF_FILETIME_DWHIGHDATETIME: 4;
+	held Int is OFF_PROCESSENTRY32W_DWSIZE: 0;
+	held Int is OFF_PROCESSENTRY32W_CNTTHREADS: 28;
+	held Int is OFF_PROCESSENTRY32W_TH32PROCESSID: 8;
+	held Int is OFF_PROCESS_INFORMATION_HPROCESS: 0;
+	held Int is OFF_PROCESS_INFORMATION_HTHREAD: 8;
+	held Int is OFF_PROCESS_INFORMATION_DWPROCESSID: 16;
+	held Int is OFF_PROCESS_INFORMATION_DWTHREADID: 20;
+	held Int is OFF_PROCESS_MEMORY_COUNTERS_CB: 0;
+	held Int is OFF_PROCESS_MEMORY_COUNTERS_PEAKWORKINGSETSIZE: 8;
+	held Int is OFF_PROCESS_MEMORY_COUNTERS_WORKINGSETSIZE: 16;
+	held Int is OFF_SECURITY_ATTRIBUTES_NLENGTH: 0;
+	held Int is OFF_SECURITY_ATTRIBUTES_LPSECURITYDESCRIPTOR: 8;
+	held Int is OFF_SECURITY_ATTRIBUTES_BINHERITHANDLE: 16;
+	held Int is OFF_STARTUPINFOEXW_STARTUPINFO: 0;
+	held Int is OFF_STARTUPINFOEXW_LPATTRIBUTELIST: 104;
+	held Int is OFF_STARTUPINFOW_CB: 0;
+	held Int is OFF_STARTUPINFOW_DWFLAGS: 60;
+	held Int is OFF_STARTUPINFOW_HSTDINPUT: 80;
+	held Int is OFF_STARTUPINFOW_HSTDOUTPUT: 88;
+	held Int is OFF_STARTUPINFOW_HSTDERROR: 96;
+
+	# --- Dynamic ConPTY symbol names ---
+	held String is SYM_CREATEPSEUDOCONSOLE: 'CreatePseudoConsole';
+	held String is SYM_RESIZEPSEUDOCONSOLE: 'ResizePseudoConsole';
+	held String is SYM_CLOSEPSEUDOCONSOLE: 'ClosePseudoConsole';
+	held String is SYM_INITIALIZEPROCTHREADATTRIBUTELIST: 'InitializeProcThreadAttributeList';
+	held String is SYM_UPDATEPROCTHREADATTRIBUTE: 'UpdateProcThreadAttribute';
+	held String is SYM_DELETEPROCTHREADATTRIBUTELIST: 'DeleteProcThreadAttributeList';
+}

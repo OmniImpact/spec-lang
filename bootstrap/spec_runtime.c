@@ -1714,141 +1714,14 @@ long long spec_pal_file_close(long long handle) {
     return (fclose((FILE*)(intptr_t)handle) == 0) ? 0 : -1;
 }
 #if defined(_WIN32)
-static char* _spec_win_build_cmdline(const char* cmd, long long argv_addr, long long nargs_ll) {
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    size_t total_len = strlen(cmd) * 2 + 4;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        total_len += strlen(a) * 2 + 4;
-    }
-    char* cmd_line = (char*)spec_xmalloc(total_len + 1);
-    char* w = cmd_line;
-    bool cmd_quote = false;
-    for (size_t k = 0; cmd[k]; k++) {
-        if (cmd[k] == ' ' || cmd[k] == '\t' || cmd[k] == '\"') { cmd_quote = true; break; }
-    }
-    if (cmd_quote) *w++ = '\"';
-    size_t clen = strlen(cmd);
-    memcpy(w, cmd, clen);
-    w += clen;
-    if (cmd_quote) *w++ = '\"';
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        *w++ = ' ';
-        bool needs_quote = (*a == 0);
-        for (size_t k = 0; a[k]; k++) {
-            if (a[k] == ' ' || a[k] == '\t' || a[k] == '\n' || a[k] == '\v' || a[k] == '\"') {
-                needs_quote = true;
-                break;
-            }
-        }
-        if (!needs_quote) {
-            size_t alen = strlen(a);
-            memcpy(w, a, alen);
-            w += alen;
-        } else {
-            *w++ = '\"';
-            size_t slashes = 0;
-            for (size_t k = 0; a[k]; k++) {
-                if (a[k] == '\\') {
-                    slashes++;
-                } else if (a[k] == '\"') {
-                    for (size_t s = 0; s < slashes * 2 + 1; s++) *w++ = '\\';
-                    *w++ = '\"';
-                    slashes = 0;
-                } else {
-                    for (size_t s = 0; s < slashes; s++) *w++ = '\\';
-                    *w++ = a[k];
-                    slashes = 0;
-                }
-            }
-            for (size_t s = 0; s < slashes * 2; s++) *w++ = '\\';
-            *w++ = '\"';
-        }
-    }
-    *w = '\0';
-    return cmd_line;
-}
-
+/* Windows uses pure-Spec `WindowsProcessAbi` (`base:sysabi:windows`). */
 long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) return -1;
-    char* cmd_line = _spec_win_build_cmdline(cc, argv_addr, nargs_ll);
-    STARTUPINFOW si;
-    PROCESS_INFORMATION pi;
-    memset(&si, 0, sizeof(si));
-    si.cb = sizeof(si);
-    memset(&pi, 0, sizeof(pi));
-    DWORD exit_code = 1;
-    wchar_t* wcmd = spec_win_utf8_to_wide(cmd_line);
-    if (wcmd && CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
-        free(wcmd);
-        WaitForSingleObject(pi.hProcess, INFINITE);
-        GetExitCodeProcess(pi.hProcess, &exit_code);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        free(cmd_line);
-        return (long long)exit_code;
-    }
-    free(wcmd);
-    int status = system(cmd_line);
-    free(cmd_line);
-    return (long long)status;
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll;
+    return -1;
 }
 
 void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
-    long long* out = (long long*)(intptr_t)out_addr;
-    long long exit_code = -1;
-    long long wall_us = 0;
-    long long cpu_us = 0;
-    long long rss_kb = 0;
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) {
-        if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
-        return;
-    }
-    fflush(stdout);
-    fflush(stderr);
-    char* cmd_line = _spec_win_build_cmdline(cc, argv_addr, nargs_ll);
-    STARTUPINFOW si;
-    PROCESS_INFORMATION pi;
-    memset(&si, 0, sizeof(si));
-    si.cb = sizeof(si);
-    memset(&pi, 0, sizeof(pi));
-    LARGE_INTEGER freq, q0, q1;
-    QueryPerformanceFrequency(&freq);
-    QueryPerformanceCounter(&q0);
-    wchar_t* wcmd = spec_win_utf8_to_wide(cmd_line);
-    if (wcmd && CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, 0, NULL, NULL, &si, &pi)) {
-        WaitForSingleObject(pi.hProcess, INFINITE);
-        QueryPerformanceCounter(&q1);
-        DWORD dw_exit = 1;
-        if (GetExitCodeProcess(pi.hProcess, &dw_exit)) exit_code = (long long)dw_exit;
-        FILETIME ft_create, ft_exit, ft_kernel, ft_user;
-        if (GetProcessTimes(pi.hProcess, &ft_create, &ft_exit, &ft_kernel, &ft_user)) {
-            ULARGE_INTEGER uk, uu;
-            uk.LowPart = ft_kernel.dwLowDateTime;
-            uk.HighPart = ft_kernel.dwHighDateTime;
-            uu.LowPart = ft_user.dwLowDateTime;
-            uu.HighPart = ft_user.dwHighDateTime;
-            cpu_us = (long long)((uk.QuadPart + uu.QuadPart) / 10ULL);
-        }
-        PROCESS_MEMORY_COUNTERS pmc;
-        memset(&pmc, 0, sizeof(pmc));
-        pmc.cb = sizeof(pmc);
-        if (GetProcessMemoryInfo(pi.hProcess, &pmc, sizeof(pmc))) {
-            rss_kb = (long long)(pmc.PeakWorkingSetSize / 1024ULL);
-        }
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        if (freq.QuadPart > 0) {
-            wall_us = (long long)(((q1.QuadPart - q0.QuadPart) * 1000000LL) / freq.QuadPart);
-        }
-    }
-    free(wcmd);
-    free(cmd_line);
-    if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)out_addr;
 }
 
 long long spec_process_get_pid(void) {
@@ -1858,7 +1731,21 @@ long long spec_process_get_pid(void) {
 long long spec_pal_os_name(void) {
     return (long long)(intptr_t)"windows";
 }
-#elif defined(__linux__) || (defined(__APPLE__) && defined(__MACH__))
+#elif defined(__linux__)
+long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll;
+    return -1;
+}
+void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
+    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)out_addr;
+}
+long long spec_process_get_pid(void) {
+    return (long long)getpid();
+}
+long long spec_pal_os_name(void) {
+    return (long long)(intptr_t)"linux";
+}
+#elif defined(__APPLE__) && defined(__MACH__)
 long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
     const char* cc = (const char*)(intptr_t)cmd_cstr;
     if (!cc || !*cc) return -1;
@@ -1963,10 +1850,15 @@ long long spec_pal_os_name(void) {
 #endif
 
 long long spec_pal_getenv(long long key_cstr) {
+#if defined(__linux__) || defined(_WIN32)
+    (void)key_cstr;
+    return 0;
+#else
     const char* k = (const char*)(intptr_t)key_cstr;
     if (!k || !*k) return 0;
     const char* val = getenv(k);
     return (long long)(intptr_t)val;
+#endif
 }
 
 long long spec_cpu_time_us(void) {
@@ -1987,52 +1879,21 @@ long long spec_thread_count(void) {
 
 long long spec_pal_pid_rss_kb(long long pid_ll) {
     if (pid_ll <= 0) return 0;
-#if defined(_WIN32)
-    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION | PROCESS_VM_READ, FALSE, (DWORD)pid_ll);
-    if (!hp) return 0;
-    PROCESS_MEMORY_COUNTERS pmc;
-    memset(&pmc, 0, sizeof(pmc));
-    long long kb = 0;
-    if (GetProcessMemoryInfo(hp, &pmc, sizeof(pmc))) {
-        kb = (long long)(pmc.WorkingSetSize / 1024);
-    }
-    CloseHandle(hp);
-    return kb;
-#elif defined(__APPLE__)
+#if defined(__APPLE__)
     struct proc_taskinfo ti;
     int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
     if (r <= 0) return 0;
     return (long long)(ti.pti_resident_size / 1024ULL);
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/statm", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    long long size_pg = 0, rss_pg = 0;
-    int got = fscanf(f, "%lld %lld", &size_pg, &rss_pg);
-    fclose(f);
-    if (got < 2 || rss_pg <= 0) return 0;
-    long long pg = spec_pal_get_page_size();
-    return (rss_pg * pg) / 1024LL;
+    /* Linux/Windows use pure-Spec `ProcessAbi:pidRssKb`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
 long long spec_pal_pid_cpu_us(long long pid_ll) {
     if (pid_ll <= 0) return 0;
-#if defined(_WIN32)
-    HANDLE hp = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, FALSE, (DWORD)pid_ll);
-    if (!hp) return 0;
-    FILETIME ft_c, ft_e, ft_k, ft_u;
-    long long us = 0;
-    if (GetProcessTimes(hp, &ft_c, &ft_e, &ft_k, &ft_u)) {
-        ULARGE_INTEGER k, u;
-        k.LowPart = ft_k.dwLowDateTime; k.HighPart = ft_k.dwHighDateTime;
-        u.LowPart = ft_u.dwLowDateTime; u.HighPart = ft_u.dwHighDateTime;
-        us = (long long)((k.QuadPart + u.QuadPart) / 10ULL);
-    }
-    CloseHandle(hp);
-    return us;
-#elif defined(__APPLE__)
+#if defined(__APPLE__)
     struct proc_taskinfo ti;
     int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
     if (r <= 0) return 0;
@@ -2042,65 +1903,23 @@ long long spec_pal_pid_cpu_us(long long pid_ll) {
     if (tb.denom == 0) return (long long)(ticks / 1000ULL);
     return (long long)((ticks * tb.numer) / (tb.denom * 1000ULL));
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    char buf[1024];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    if (n == 0) return 0;
-    buf[n] = '\0';
-    char* rp = strrchr(buf, ')');
-    if (!rp || !rp[1]) return 0;
-    const char* p = rp + 2;
-    unsigned long long utime = 0, stime = 0;
-    char state = 0;
-    long long dummy = 0;
-    int got = sscanf(
-        p,
-        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %llu %llu",
-        &state, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy, &dummy,
-        &utime, &stime
-    );
-    if (got < 13) return 0;
-    long hz = sysconf(_SC_CLK_TCK);
-    if (hz <= 0) hz = 100;
-    return (long long)(((utime + stime) * 1000000ULL) / (unsigned long long)hz);
+    /* Linux/Windows use pure-Spec `ProcessAbi:pidCpuUs`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
 long long spec_pal_pid_threads(long long pid_ll) {
     if (pid_ll <= 0) return 0;
-#if defined(_WIN32)
-    return 0;
-#elif defined(__APPLE__)
+#if defined(__APPLE__)
     struct proc_taskinfo ti;
     int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
     if (r <= 0) return 0;
     return (long long)ti.pti_threadnum;
 #else
-    char path[64];
-    snprintf(path, sizeof(path), "/proc/%lld/stat", pid_ll);
-    FILE* f = fopen(path, "r");
-    if (!f) return 0;
-    char buf[1024];
-    size_t n = fread(buf, 1, sizeof(buf) - 1, f);
-    fclose(f);
-    if (n == 0) return 0;
-    buf[n] = '\0';
-    char* rp = strrchr(buf, ')');
-    if (!rp || !rp[1]) return 0;
-    const char* p = rp + 2;
-    char state = 0;
-    long long d = 0, threads = 0;
-    int got = sscanf(
-        p,
-        "%c %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld %lld",
-        &state, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &d, &threads
-    );
-    if (got < 18 || threads < 0) return 0;
-    return threads;
+    /* Linux/Windows use pure-Spec `ProcessAbi:pidThreads`. */
+    (void)pid_ll;
+    return 0;
 #endif
 }
 
@@ -2374,7 +2193,17 @@ long long spec_pal_cpu_has_avx2(void) {
 /* ============================================================================
  * Interactive PTY (Pseudo-Terminal) PAL
  * ============================================================================ */
-#if !defined(_WIN32)
+#if defined(__linux__) || defined(_WIN32)
+/* Linux/Windows use pure-Spec `PtyAbi` (`base:sysabi:{linux,windows}`). */
+long long spec_pal_pty_spawn(long long a, long long b, long long c, long long d, long long e, long long f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; return 0; }
+long long spec_pal_pty_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_resize(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pty_is_alive(long long a) { (void)a; return 0; }
+long long spec_pal_pty_pid(long long a) { (void)a; return 0; }
+long long spec_pal_pty_exit_code(long long a) { (void)a; return -1; }
+void spec_pal_pty_close(long long a) { (void)a; }
+#elif !defined(_WIN32)
 #include <fcntl.h>
 #include <signal.h>
 #include <termios.h>
@@ -2813,7 +2642,17 @@ void spec_pal_pty_close(long long handle_ll) {
 /* ============================================================================
  * Bidirectional Async Process Pipe PAL (stdin / stdout / stderr)
  * ============================================================================ */
-#if !defined(_WIN32)
+#if defined(__linux__) || defined(_WIN32)
+/* Linux/Windows use pure-Spec `ProcessPipeAbi` (`base:sysabi:{linux,windows}`). */
+long long spec_pal_pipe_spawn(long long a, long long b, long long c, long long d) { (void)a; (void)b; (void)c; (void)d; return 0; }
+long long spec_pal_pipe_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_read_err(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
+long long spec_pal_pipe_is_alive(long long a) { (void)a; return 0; }
+long long spec_pal_pipe_pid(long long a) { (void)a; return 0; }
+long long spec_pal_pipe_exit_code(long long a) { (void)a; return -1; }
+void spec_pal_pipe_close(long long a) { (void)a; }
+#elif !defined(_WIN32)
 typedef struct {
     int in_fd;
     int out_fd;
@@ -11180,7 +11019,9 @@ long long spec_pal_font_rasterize_glyph_subpixel(long long handle, long long cp,
 long long spec_pal_font_has_glyph(long long handle, long long cp) { (void)handle; (void)cp; return 0; }
 long long spec_pal_font_find_path(long long mono, long long bold, long long italic, long long out_buf, long long out_cap) { (void)mono; (void)bold; (void)italic; (void)out_buf; (void)out_cap; return 0; }
 #endif
-/* Opt-in C media bridge registration floor (dispatch lives in pure Spec `base:sys:MediaPal`). */
+/* Opt-in C media bridge registration floor (non-Linux legacy path;
+ * Linux uses pure-Spec `pluginlib/` backends registered in `base:media:MediaRegistry`). */
+#if !defined(__linux__)
 typedef struct {
     const char* name;
     void* codecs_fn;
@@ -11249,3 +11090,17 @@ long long spec_pal_media_backends_ptr(void) {
 long long spec_pal_media_backend_count(void) {
     return (long long)_spec_media_backend_count;
 }
+#else
+long long spec_pal_media_set_libs_dir(long long dir_ptr) {
+    (void)dir_ptr;
+    return 0;
+}
+
+long long spec_pal_media_backends_ptr(void) {
+    return 0;
+}
+
+long long spec_pal_media_backend_count(void) {
+    return 0;
+}
+#endif

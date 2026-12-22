@@ -8,11 +8,17 @@ Class is Pty{
 		['base', 'sys', [as Mem(), Process]],
 		['base', 'sysabi', 'interfaces', PtyAbi],
 		['base', 'sysabi', 'linux', LinuxPtyAbi],
+		['base', 'sysabi', 'windows', WindowsPtyAbi],
 		['base', 'sysinternal', Pty],
 		['base', 'struct', Array]
 	];
 
-	held PtyAbi is linuxAbi: LinuxPtyAbi();
+	held PtyAbi is abi: Pty:selectAbi();
+
+	local held Function of PtyAbi is selectAbi(){
+		if { Process:isWindows } then { return WindowsPtyAbi(); }
+		return LinuxPtyAbi();
+	}
 
 	Int is handle: 0;
 	local Int is readBufAddr: 0;
@@ -49,8 +55,8 @@ Class is Pty{
 		local Int is cmdAddr: cstrAddr(s: command);
 		local Int is cwdAddr: if({ cwd != '' }, { cstrAddr(s: cwd) }, { 0 });
 		local Int is argvAddr: buildCArgv(args: args);
-		local Int is h: if({ Process:isLinux }, {
-			Pty:linuxAbi:spawn(
+		local Int is h: if({ Process:hasAbi }, {
+			Pty:abi:spawn(
 				cmdCstr: cmdAddr, argvAddr: argvAddr, nargs: args:length(), cwdCstr: cwdAddr, cols: cols, rows: rows
 			)
 		}, {
@@ -72,8 +78,8 @@ Class is Pty{
 			readBufAddr: Mem:alloc(bytes: maxBytes);
 			readBufCap: maxBytes;
 		}
-		local Int is n: if({ Process:isLinux }, {
-			Pty:linuxAbi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
+		local Int is n: if({ Process:hasAbi }, {
+			Pty:abi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
 		}, {
 			base:sysinternal:Pty:pal_pty_read(handle: handle, buf_addr: readBufAddr, max_len: maxBytes)
 		});
@@ -86,8 +92,8 @@ Class is Pty{
 		if { handle == 0 || text:length() == 0 } then { return 0; }
 		local Int is dataAddr: cstrAddr(s: text);
 		if { dataAddr == 0 } then { return 0; }
-		return if({ Process:isLinux }, {
-			Pty:linuxAbi:write(handle: handle, bufAddr: dataAddr, len: text:length())
+		return if({ Process:hasAbi }, {
+			Pty:abi:write(handle: handle, bufAddr: dataAddr, len: text:length())
 		}, {
 			base:sysinternal:Pty:pal_pty_write(handle: handle, buf_addr: dataAddr, len: text:length())
 		});
@@ -96,8 +102,8 @@ Class is Pty{
 	## Resizes the PTY window to [cols]x[rows].
 	Function is resize(Int is cols, Int is rows){
 		if { handle == 0 || cols <= 0 || rows <= 0 } then { return; }
-		if { Process:isLinux } then {
-			Pty:linuxAbi:resize(handle: handle, cols: cols, rows: rows);
+		if { Process:hasAbi } then {
+			Pty:abi:resize(handle: handle, cols: cols, rows: rows);
 		} else {
 			base:sysinternal:Pty:pal_pty_resize(handle: handle, cols: cols, rows: rows);
 		}
@@ -106,8 +112,8 @@ Class is Pty{
 	## Returns `true` while the spawned PTY process is still running.
 	Function of Boolean is isAlive(){
 		if { handle == 0 } then { return false; }
-		return if({ Process:isLinux }, {
-			Pty:linuxAbi:isAlive(handle: handle) != 0
+		return if({ Process:hasAbi }, {
+			Pty:abi:isAlive(handle: handle) != 0
 		}, {
 			base:sysinternal:Pty:pal_pty_is_alive(handle: handle) != 0
 		});
@@ -116,8 +122,8 @@ Class is Pty{
 	## Returns the OS process ID of the spawned PTY child, or `0` if closed/unavailable.
 	Function of Int is childPid(){
 		if { handle == 0 } then { return 0; }
-		return if({ Process:isLinux }, {
-			Pty:linuxAbi:pid(handle: handle)
+		return if({ Process:hasAbi }, {
+			Pty:abi:pid(handle: handle)
 		}, {
 			base:sysinternal:Pty:pal_pty_pid(handle: handle)
 		});
@@ -126,8 +132,8 @@ Class is Pty{
 	## Returns the PTY child's exit code once exited, or `-1` while still running.
 	Function of Int is exitCode(){
 		if { handle == 0 } then { return -1; }
-		return if({ Process:isLinux }, {
-			Pty:linuxAbi:exitCode(handle: handle)
+		return if({ Process:hasAbi }, {
+			Pty:abi:exitCode(handle: handle)
 		}, {
 			base:sysinternal:Pty:pal_pty_exit_code(handle: handle)
 		});
@@ -136,8 +142,8 @@ Class is Pty{
 	## Closes the PTY master handle and frees internal read buffer memory.
 	Function is close(){
 		if { handle != 0 } then {
-			if { Process:isLinux } then {
-				Pty:linuxAbi:close(handle: handle);
+			if { Process:hasAbi } then {
+				Pty:abi:close(handle: handle);
 			} else {
 				base:sysinternal:Pty:pal_pty_close(handle: handle);
 			}

@@ -1,0 +1,81 @@
+{
+	"headers": [
+		"windows.h",
+		"psapi.h",
+		"tlhelp32.h",
+		"stdlib.h"
+	],
+	"defines": ["_WIN32_WINNT 0x0A00"],
+	"enums": [
+		"CP_UTF8",
+		"STARTF_USESTDHANDLES",
+		"EXTENDED_STARTUPINFO_PRESENT",
+		"CREATE_NO_WINDOW",
+		"HANDLE_FLAG_INHERIT",
+		"WAIT_OBJECT_0",
+		"INFINITE",
+		"STILL_ACTIVE",
+		"ERROR_BROKEN_PIPE",
+		"ERROR_INVALID_HANDLE",
+		"PROCESS_QUERY_LIMITED_INFORMATION",
+		"PROCESS_VM_READ",
+		"TH32CS_SNAPPROCESS",
+		"PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE"
+	],
+	"sizes": [
+		"STARTUPINFOW",
+		"STARTUPINFOEXW",
+		"PROCESS_INFORMATION",
+		"SECURITY_ATTRIBUTES",
+		"PROCESS_MEMORY_COUNTERS",
+		"PROCESSENTRY32W",
+		"FILETIME",
+		"COORD"
+	],
+	"structs": {
+		"STARTUPINFOW": [
+			"cb",
+			"dwFlags",
+			"hStdInput",
+			"hStdOutput",
+			"hStdError"
+		],
+		"STARTUPINFOEXW": [
+			"StartupInfo",
+			"lpAttributeList"
+		],
+		"PROCESS_INFORMATION": [
+			"hProcess",
+			"hThread",
+			"dwProcessId",
+			"dwThreadId"
+		],
+		"SECURITY_ATTRIBUTES": [
+			"nLength",
+			"lpSecurityDescriptor",
+			"bInheritHandle"
+		],
+		"PROCESS_MEMORY_COUNTERS": [
+			"cb",
+			"PeakWorkingSetSize",
+			"WorkingSetSize"
+		],
+		"PROCESSENTRY32W": [
+			"dwSize",
+			"cntThreads",
+			"th32ProcessID"
+		],
+		"FILETIME": [
+			"dwLowDateTime",
+			"dwHighDateTime"
+		]
+	},
+	"functions": [
+		"CreatePseudoConsole",
+		"ResizePseudoConsole",
+		"ClosePseudoConsole",
+		"InitializeProcThreadAttributeList",
+		"UpdateProcThreadAttribute",
+		"DeleteProcThreadAttributeList"
+	]
+}
