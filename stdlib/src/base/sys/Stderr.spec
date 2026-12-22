@@ -8,11 +8,12 @@ Class is Stderr{
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
 		['base', 'sys', Process],
+		['base', 'sysabi', 'linux', LinuxConsoleAbi],
 		['base', 'sysabi', 'macos', MacOsConsoleAbi],
-		['base', 'sysabi', 'windows', WindowsConsoleAbi],
-		['base', 'sysinternal', Console]
+		['base', 'sysabi', 'windows', WindowsConsoleAbi]
 	];
 
+	held LinuxConsoleAbi is linAbi: ();
 	held MacOsConsoleAbi is macAbi: ();
 	held WindowsConsoleAbi is winAbi: ();
 
@@ -23,12 +24,12 @@ Class is Stderr{
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is dAddr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
-		if { Process:isMacOs } then {
+		if { Process:isLinux } then {
+			Stderr:linAbi:errorLine(dataAddr: dAddr, len: len);
+		} else if { Process:isMacOs } then {
 			Stderr:macAbi:errorLine(dataAddr: dAddr, len: len);
-		} else if { Process:isWindows } then {
-			Stderr:winAbi:errorLine(dataAddr: dAddr, len: len);
 		} else {
-			base:sysinternal:Console:pal_error_line(data_addr: dAddr, len: len);
+			Stderr:winAbi:errorLine(dataAddr: dAddr, len: len);
 		}
 	}
 }

@@ -10,11 +10,12 @@ Class is Ansi{
 
 	replace [[String]] is using: [
 		['base', 'sys', Process],
+		['base', 'sysabi', 'linux', LinuxConsoleAbi],
 		['base', 'sysabi', 'macos', MacOsConsoleAbi],
-		['base', 'sysabi', 'windows', WindowsConsoleAbi],
-		['base', 'sysinternal', Terminal]
+		['base', 'sysabi', 'windows', WindowsConsoleAbi]
 	];
 
+	held LinuxConsoleAbi is linAbi: ();
 	held MacOsConsoleAbi is macAbi: ();
 	held WindowsConsoleAbi is winAbi: ();
 
@@ -29,35 +30,35 @@ Class is Ansi{
 	##
 	## @return: Width in columns.
 	Function of Int is terminalWidth(){
+		if { Process:isLinux } then { return Ansi:linAbi:termWidth(); }
 		if { Process:isMacOs } then { return Ansi:macAbi:termWidth(); }
-		if { Process:isWindows } then { return Ansi:winAbi:termWidth(); }
-		return base:sysinternal:Terminal:term_width();
+		return Ansi:winAbi:termWidth();
 	}
 
 	## Returns the console height in rows, or 0 when stdout is not a terminal.
 	##
 	## @return: Height in rows.
 	Function of Int is terminalHeight(){
+		if { Process:isLinux } then { return Ansi:linAbi:termHeight(); }
 		if { Process:isMacOs } then { return Ansi:macAbi:termHeight(); }
-		if { Process:isWindows } then { return Ansi:winAbi:termHeight(); }
-		return base:sysinternal:Terminal:term_height();
+		return Ansi:winAbi:termHeight();
 	}
 
 	## Returns `true` when stdout is an interactive terminal (TTY).
 	##
 	## @return: `true` if stdout is a terminal, `false` when piped/redirected.
 	Function of Boolean is isTty(){
+		if { Process:isLinux } then { return Ansi:linAbi:isTty(); }
 		if { Process:isMacOs } then { return Ansi:macAbi:isTty(); }
-		if { Process:isWindows } then { return Ansi:winAbi:isTty(); }
-		return base:sysinternal:Terminal:term_is_tty() != 0;
+		return Ansi:winAbi:isTty();
 	}
 
 	## Enables virtual terminal escape processing and UTF-8 output (Windows)
 	## or checks TTY status (POSIX). Returns `true` if VT output is ready.
 	Function of Boolean is enableVirtualTerminal(){
+		if { Process:isLinux } then { return Ansi:linAbi:enableVt(); }
 		if { Process:isMacOs } then { return Ansi:macAbi:enableVt(); }
-		if { Process:isWindows } then { return Ansi:winAbi:enableVt(); }
-		return base:sysinternal:Terminal:term_enable_vt() != 0;
+		return Ansi:winAbi:enableVt();
 	}
 
 	## Returns the ANSI sequence to reset all terminal colors and attributes.
