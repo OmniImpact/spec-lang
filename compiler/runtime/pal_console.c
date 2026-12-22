@@ -1,3 +1,26 @@
+/* macOS uses pure-Spec MacOsConsoleAbi; only Linux and Windows compile the C implementations.
+ * On macOS, abort() stubs satisfy dead else-branches in the shared bootstrap/spec.ll.
+ * (spec_pal_error_line remains a 2-line write(2) fallback solely for base:sysinternal:Arc cycle warnings.) */
+#if defined(__APPLE__)
+#include <stdlib.h>
+static void spec_pal_console_dead_macos(void) { abort(); }
+long long spec_term_width(void) { spec_pal_console_dead_macos(); return 0; }
+long long spec_term_height(void) { spec_pal_console_dead_macos(); return 0; }
+long long spec_term_is_tty(void) { spec_pal_console_dead_macos(); return 0; }
+long long spec_term_enable_vt(void) { spec_pal_console_dead_macos(); return 0; }
+void spec_pal_error_line(long long data_addr, long long len) {
+    if (data_addr && len > 0) { ssize_t _u = write(2, (const void*)(intptr_t)data_addr, (size_t)len); (void)_u; }
+    { ssize_t _u = write(2, "\n", 1); (void)_u; }
+}
+void spec_pal_print_line(long long data_addr, long long len) { (void)data_addr; (void)len; spec_pal_console_dead_macos(); }
+void spec_pal_print(long long data_addr, long long len) { (void)data_addr; (void)len; spec_pal_console_dead_macos(); }
+long long spec_pal_read_line(long long out_len_addr) { (void)out_len_addr; spec_pal_console_dead_macos(); return 0; }
+void spec_pal_console_free(long long ptr) { (void)ptr; spec_pal_console_dead_macos(); }
+long long spec_pal_read_bytes(long long dst_addr, long long count) { (void)dst_addr; (void)count; spec_pal_console_dead_macos(); return 0; }
+void spec_console_binary_mode(void) { spec_pal_console_dead_macos(); }
+void spec_pal_raw_mode(long long enable) { (void)enable; spec_pal_console_dead_macos(); }
+long long spec_pal_poll_byte(long long timeout_ms) { (void)timeout_ms; spec_pal_console_dead_macos(); return -1; }
+#else /* !defined(__APPLE__) */
 long long spec_term_width(void) {
     long long w = 0;
     if (spec_pal_get_terminal_size(&w, NULL) && w > 0) return w;
@@ -349,3 +372,4 @@ long long spec_pal_poll_byte(long long timeout_ms) {
     }
 #endif
 }
+#endif /* !defined(__APPLE__) */

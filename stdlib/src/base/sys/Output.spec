@@ -7,8 +7,12 @@ Class is Output{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
+		['base', 'sys', Process],
+		['base', 'sysabi', 'macos', MacOsConsoleAbi],
 		['base', 'sysinternal', Console]
 	];
+
+	held MacOsConsoleAbi is macAbi: ();
 
 	## Writes text to standard output followed by a newline.
 	##
@@ -17,7 +21,11 @@ Class is Output{
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is dAddr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
-		base:sysinternal:Console:pal_print_line(data_addr: dAddr, len: len);
+		if { Process:isMacOs } then {
+			Output:macAbi:printLine(dataAddr: dAddr, len: len);
+		} else {
+			base:sysinternal:Console:pal_print_line(data_addr: dAddr, len: len);
+		}
 	}
 
 	## Writes text to standard output without a trailing newline and
@@ -28,6 +36,10 @@ Class is Output{
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is dAddr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
-		base:sysinternal:Console:pal_print(data_addr: dAddr, len: len);
+		if { Process:isMacOs } then {
+			Output:macAbi:print(dataAddr: dAddr, len: len);
+		} else {
+			base:sysinternal:Console:pal_print(data_addr: dAddr, len: len);
+		}
 	}
 }

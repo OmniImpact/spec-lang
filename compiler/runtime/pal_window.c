@@ -5,7 +5,12 @@ static inline void _spec_set_win_error(const char* msg) {
 static int _spec_physical_dpi_mode = 0;
 
 void spec_pal_window_set_physical_dpi(long long enabled) {
+#if defined(__APPLE__)
+    (void)enabled;
+    abort();
+#else
     _spec_physical_dpi_mode = enabled ? 1 : 0;
+#endif
 }
 
 #define SPEC_DROP_QUEUE_CAP 64

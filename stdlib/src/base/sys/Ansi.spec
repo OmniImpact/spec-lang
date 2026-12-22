@@ -9,8 +9,12 @@ Class is Ansi{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
+		['base', 'sys', Process],
+		['base', 'sysabi', 'macos', MacOsConsoleAbi],
 		['base', 'sysinternal', Terminal]
 	];
+
+	held MacOsConsoleAbi is macAbi: ();
 
 	## Returns the raw ASCII ESC character.
 	##
@@ -23,6 +27,7 @@ Class is Ansi{
 	##
 	## @return: Width in columns.
 	Function of Int is terminalWidth(){
+		if { Process:isMacOs } then { return Ansi:macAbi:termWidth(); }
 		return base:sysinternal:Terminal:term_width();
 	}
 
@@ -30,6 +35,7 @@ Class is Ansi{
 	##
 	## @return: Height in rows.
 	Function of Int is terminalHeight(){
+		if { Process:isMacOs } then { return Ansi:macAbi:termHeight(); }
 		return base:sysinternal:Terminal:term_height();
 	}
 
@@ -37,12 +43,14 @@ Class is Ansi{
 	##
 	## @return: `true` if stdout is a terminal, `false` when piped/redirected.
 	Function of Boolean is isTty(){
+		if { Process:isMacOs } then { return Ansi:macAbi:isTty(); }
 		return base:sysinternal:Terminal:term_is_tty() != 0;
 	}
 
 	## Enables virtual terminal escape processing and UTF-8 output (Windows)
 	## or checks TTY status (POSIX). Returns `true` if VT output is ready.
 	Function of Boolean is enableVirtualTerminal(){
+		if { Process:isMacOs } then { return Ansi:macAbi:enableVt(); }
 		return base:sysinternal:Terminal:term_enable_vt() != 0;
 	}
 

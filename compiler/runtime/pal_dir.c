@@ -1,3 +1,21 @@
+/* macOS uses pure-Spec MacOsDirAbi for directory/stat/exe queries; only Linux and Windows compile the C implementations.
+ * On macOS, abort() stubs satisfy dead else-branches in the shared bootstrap/spec.ll. */
+#if defined(__APPLE__)
+#include <stdlib.h>
+static void spec_pal_dir_dead_macos(void) { abort(); }
+long long spec_pal_dir_open_cstr(long long path_cstr) { (void)path_cstr; spec_pal_dir_dead_macos(); return 0; }
+long long spec_pal_dir_next(long long handle) { (void)handle; spec_pal_dir_dead_macos(); return 0; }
+void spec_pal_dir_close(long long handle) { (void)handle; spec_pal_dir_dead_macos(); }
+long long spec_pal_last_error_cstr(void) { spec_pal_dir_dead_macos(); return 0; }
+long long spec_pal_exe_dir(long long buf_addr, long long buf_size) { (void)buf_addr; (void)buf_size; spec_pal_dir_dead_macos(); return 0; }
+long long spec_pal_exe_path(long long buf_addr, long long buf_size) { (void)buf_addr; (void)buf_size; spec_pal_dir_dead_macos(); return 0; }
+long long spec_pal_file_size_cstr(long long path_cstr) { (void)path_cstr; spec_pal_dir_dead_macos(); return -1; }
+bool spec_pal_dir_mkdir(long long path_cstr) { (void)path_cstr; spec_pal_dir_dead_macos(); return false; }
+bool spec_pal_dir_rmdir(long long path_cstr) { (void)path_cstr; spec_pal_dir_dead_macos(); return false; }
+bool spec_pal_file_stat_cstr(long long path_cstr, long long out_buf_addr) { (void)path_cstr; (void)out_buf_addr; spec_pal_dir_dead_macos(); return false; }
+long long spec_pal_uid_name(long long uid, long long out_buf_addr, long long cap) { (void)uid; (void)out_buf_addr; (void)cap; spec_pal_dir_dead_macos(); return 0; }
+long long spec_pal_gid_name(long long gid, long long out_buf_addr, long long cap) { (void)gid; (void)out_buf_addr; (void)cap; spec_pal_dir_dead_macos(); return 0; }
+#else /* !defined(__APPLE__) */
 long long spec_pal_dir_open_cstr(long long path_cstr) {
     const char* p = (const char*)(intptr_t)path_cstr;
     if (!p || !*p) return 0;
@@ -214,6 +232,7 @@ long long spec_pal_gid_name(long long gid, long long out_buf_addr, long long cap
     return 0;
 #endif
 }
+#endif /* !defined(__APPLE__) */
 
 /* ---------- OS File Watcher PAL ---------- */
 

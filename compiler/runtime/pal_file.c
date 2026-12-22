@@ -1,3 +1,23 @@
+/* macOS uses pure-Spec MacOsFileAbi; only Linux and Windows compile the C implementations.
+ * On macOS, abort() stubs satisfy dead else-branches in the shared bootstrap/spec.ll. */
+#if defined(__APPLE__)
+#include <stdlib.h>
+static void spec_pal_file_dead_macos(void) { abort(); }
+long long spec_pal_file_read(long long path_cstr, long long out_len_addr) { (void)path_cstr; (void)out_len_addr; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_write(long long path_cstr, long long data_addr, long long len_ll, long long append) { (void)path_cstr; (void)data_addr; (void)len_ll; (void)append; spec_pal_file_dead_macos(); return -1; }
+bool spec_pal_file_exists(long long path_cstr) { (void)path_cstr; spec_pal_file_dead_macos(); return false; }
+bool spec_pal_file_remove(long long path_cstr) { (void)path_cstr; spec_pal_file_dead_macos(); return false; }
+bool spec_pal_file_rename(long long src_cstr, long long dst_cstr) { (void)src_cstr; (void)dst_cstr; spec_pal_file_dead_macos(); return false; }
+long long spec_pal_file_temp(long long tpl_cstr) { (void)tpl_cstr; spec_pal_file_dead_macos(); return 0; }
+void spec_pal_file_free(long long ptr) { (void)ptr; spec_pal_file_dead_macos(); }
+long long spec_pal_file_open(long long path_cstr, long long mode_cstr) { (void)path_cstr; (void)mode_cstr; spec_pal_file_dead_macos(); return 0; }
+long long spec_pal_file_read_chunk(long long handle, long long dst_addr, long long max_bytes) { (void)handle; (void)dst_addr; (void)max_bytes; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_write_chunk(long long handle, long long src_addr, long long len) { (void)handle; (void)src_addr; (void)len; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_seek(long long handle, long long offset, long long whence) { (void)handle; (void)offset; (void)whence; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_tell(long long handle) { (void)handle; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_flush(long long handle) { (void)handle; spec_pal_file_dead_macos(); return -1; }
+long long spec_pal_file_close(long long handle) { (void)handle; spec_pal_file_dead_macos(); return -1; }
+#else /* !defined(__APPLE__) */
 #if defined(_WIN32)
 static void _spec_pal_ensure_tmp_dir(const char* pc) {
     if (!pc || strncmp(pc, "/tmp/", 5) == 0 || strncmp(pc, "\\tmp\\", 5) == 0 || strcmp(pc, "/tmp") == 0) {
@@ -252,3 +272,4 @@ long long spec_pal_file_close(long long handle) {
     if (!handle) return 0;
     return (fclose((FILE*)(intptr_t)handle) == 0) ? 0 : -1;
 }
+#endif /* !defined(__APPLE__) */

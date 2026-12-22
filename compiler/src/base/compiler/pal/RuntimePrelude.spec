@@ -61,8 +61,7 @@ Class is RuntimePrelude{
 			'pal_window.c',
 			'pal_window_linux.c',
 			'pal_window_windows.c',
-			'pal_window_macos.c',
-			'pal_font.c'
+			'pal_window_macos.c'
 		];
 		local Array of String is chunks: Array();
 		times parts:length() { (Int is i)
