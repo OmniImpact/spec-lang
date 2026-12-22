@@ -6,7 +6,7 @@ Class is AudioDevice{
 
 	merge [[String]] is using: [
 		['base', 'core', Result],
-		['base', 'sys', [AudioError, as Process()]],
+		['base', 'sys', [AudioError, Process, TargetOs]],
 		['base', 'struct', List],
 		['base', 'sysabi', 'interfaces', AudioAbi],
 		['base', 'sysabi', 'linux', LinuxAudioAbi],
@@ -17,9 +17,9 @@ Class is AudioDevice{
 	held AudioAbi is abi: AudioDevice:selectAbi();
 
 	local held Function of AudioAbi is selectAbi(){
-		local String is os: Process:osName();
-		if { os == 'windows' } then { return WindowsAudioAbi(); }
-		if { os == 'macos' } then { return MacOsAudioAbi(); }
+		local TargetOs is os: Process:currentOs;
+		if { os == TargetOs:WINDOWS } then { return WindowsAudioAbi(); }
+		if { os == TargetOs:MACOS } then { return MacOsAudioAbi(); }
 		return LinuxAudioAbi();
 	}
 

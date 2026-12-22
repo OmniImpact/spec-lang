@@ -1,0 +1,257 @@
+#! Package base:sysabi:macos
+#! Pure-Spec macOS [ProcessAbi] calling `libSystem.B.dylib` directly via `DynLib`
+#! (`system`, `posix_spawnp`, `wait4`, `getenv`, `proc_pidinfo`, `mach_timebase_info`).
+
+Class of ProcessAbi is MacOsProcessAbi{
+	replace [String] is namespace: ['base', 'sysabi', 'macos'];
+
+	merge [[String]] is using: [
+		['base', 'sys', [CStructBuf, as DynLib(), as Mem(), as Time()]],
+		['base', 'sysabi', 'interfaces', ProcessAbi],
+		['base', 'sysabi', 'macos', [MacOsLibcProcess, MacOsProcessLayout]]
+	];
+
+	replace Function of Int is execute(Int is cmdCstr, Int is argvAddr, Int is nargs){
+		if { cmdCstr == 0 || Mem:loadByte(ptr: cmdCstr, byteOffset: 0) == 0 } then { return -1; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnSystem == 0 } then { return -1; }
+
+		local Int is n: if({ nargs > 0 && argvAddr != 0 }, { nargs }, { 0 });
+		local Int is cmdLen: Mem:cstrLen(cstrAddr: cmdCstr);
+		local Int is totalLen: cmdLen + 1;
+		local Int is i: 0;
+		while { i < n } {
+			local Int is a: Mem:loadI64(ptr: argvAddr, byteOffset: i * 8);
+			local Int is aLen: if({ a != 0 }, { Mem:cstrLen(cstrAddr: a) }, { 0 });
+			local Int is quotes: 0;
+			local Int is k: 0;
+			while { k < aLen } {
+				if { Mem:loadByte(ptr: a, byteOffset: k) == 39 } then { quotes++; }
+				k++;
+			}
+			totalLen: totalLen + aLen + 3 * quotes + 3;
+			i++;
+		}
+
+		local Int is lineBuf: Mem:alloc(bytes: totalLen + 1);
+		if { lineBuf == 0 } then { return -1; }
+		Mem:copy(dst: lineBuf, src: cmdCstr, bytes: cmdLen);
+		local Int is w: cmdLen;
+		i: 0;
+		while { i < n } {
+			local Int is a: Mem:loadI64(ptr: argvAddr, byteOffset: i * 8);
+			local Int is aLen: if({ a != 0 }, { Mem:cstrLen(cstrAddr: a) }, { 0 });
+			Mem:storeByte(ptr: lineBuf, byteOffset: w, val: 32);
+			w++;
+			Mem:storeByte(ptr: lineBuf, byteOffset: w, val: 39);
+			w++;
+			local Int is k: 0;
+			while { k < aLen } {
+				local Int is ch: Mem:loadByte(ptr: a, byteOffset: k);
+				if { ch == 39 } then {
+					Mem:storeByte(ptr: lineBuf, byteOffset: w, val: 39);
+					Mem:storeByte(ptr: lineBuf, byteOffset: w + 1, val: 92);
+					Mem:storeByte(ptr: lineBuf, byteOffset: w + 2, val: 39);
+					Mem:storeByte(ptr: lineBuf, byteOffset: w + 3, val: 39);
+					w: w + 4;
+				} else {
+					Mem:storeByte(ptr: lineBuf, byteOffset: w, val: ch);
+					w++;
+				}
+				k++;
+			}
+			Mem:storeByte(ptr: lineBuf, byteOffset: w, val: 39);
+			w++;
+			i++;
+		}
+		Mem:storeByte(ptr: lineBuf, byteOffset: w, val: 0);
+
+		local Int is status: DynLib:callI32(lc:fnSystem, lineBuf as RawPtr);
+		Mem:free(ptr: lineBuf);
+		if { status == -1 } then { return -1; }
+		return lc:decodeWaitStatus(status: status);
+	}
+
+	replace Function is measure(Int is cmdCstr, Int is argvAddr, Int is nargs, Int is outAddr){
+		local Int is exitCode: -1;
+		local Int is wallUs: 0;
+		local Int is cpuUs: 0;
+		local Int is rssKb: 0;
+		local MacOsLibcProcess is lc: ();
+		if { cmdCstr != 0 && Mem:loadByte(ptr: cmdCstr, byteOffset: 0) != 0 &&
+			lc:load() && lc:fnPosixSpawnp != 0 && lc:fnWait4 != 0 } then {
+			local Int is argvExec: lc:buildExecArgv(cmdCstr: cmdCstr, argvAddr: argvAddr, nargs: nargs);
+			local CStructBuf is pidBox: (bytes: 8);
+			local CStructBuf is statusBox: (bytes: 8);
+			local CStructBuf is ruBox: (bytes: MacOsProcessLayout:SIZE_RUSAGE);
+			if { argvExec != 0 && pidBox:addr() != 0 && statusBox:addr() != 0 && ruBox:addr() != 0 } then {
+				local Int is t0: Time:monotonicUs();
+				local Int is rc: DynLib:callI32(
+					lc:fnPosixSpawnp,
+					pidBox:addr() as RawPtr,
+					cmdCstr as RawPtr,
+					0 as RawPtr,
+					0 as RawPtr,
+					argvExec as RawPtr,
+					lc:environPtr() as RawPtr
+				);
+				local Int is pid: pidBox:getS32(offset: 0);
+				if { rc == 0 && pid > 0 } then {
+					local Int is wres: -1;
+					local Boolean is waiting: true;
+					while { waiting } {
+						wres: DynLib:callI32(lc:fnWait4, pid, statusBox:addr() as RawPtr, 0, ruBox:addr() as RawPtr);
+						if { wres == -1 && lc:errno() == MacOsProcessLayout:EINTR } then {
+							waiting: true;
+						} else {
+							waiting: false;
+						}
+					}
+					local Int is t1: Time:monotonicUs();
+					wallUs: t1 - t0;
+					if { wallUs < 0 } then { wallUs: 0; }
+					if { wres > 0 } then {
+						local Int is uSec: ruBox:getI64(offset: MacOsProcessLayout:OFF_RUSAGE_RU_UTIME_TV_SEC);
+						local Int is uUsec: ruBox:getS32(offset: MacOsProcessLayout:OFF_RUSAGE_RU_UTIME_TV_USEC);
+						local Int is sSec: ruBox:getI64(offset: MacOsProcessLayout:OFF_RUSAGE_RU_STIME_TV_SEC);
+						local Int is sUsec: ruBox:getS32(offset: MacOsProcessLayout:OFF_RUSAGE_RU_STIME_TV_USEC);
+						cpuUs: (uSec + sSec) * 1000000 + (uUsec + sUsec);
+						# Darwin ru_maxrss is reported in bytes (unlike Linux KiB).
+						rssKb: ruBox:getI64(offset: MacOsProcessLayout:OFF_RUSAGE_RU_MAXRSS) / 1024;
+						exitCode: lc:decodeWaitStatus(status: statusBox:getS32(offset: 0));
+					}
+				}
+			}
+			if { argvExec != 0 } then { Mem:free(ptr: argvExec); }
+			pidBox:free();
+			statusBox:free();
+			ruBox:free();
+		}
+		if { outAddr != 0 } then {
+			Mem:storeI64(ptr: outAddr, byteOffset: 0, val: exitCode);
+			Mem:storeI64(ptr: outAddr, byteOffset: 8, val: wallUs);
+			Mem:storeI64(ptr: outAddr, byteOffset: 16, val: cpuUs);
+			Mem:storeI64(ptr: outAddr, byteOffset: 24, val: rssKb);
+		}
+	}
+
+	replace Function of Int is getEnv(Int is keyCstr){
+		if { keyCstr == 0 || Mem:loadByte(ptr: keyCstr, byteOffset: 0) == 0 } then { return 0; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetEnv == 0 } then { return 0; }
+		return DynLib:callPtr(lc:fnGetEnv, keyCstr as RawPtr) as Int;
+	}
+
+	local Function of Boolean is readTaskInfo(MacOsLibcProcess is lc, Int is pid, CStructBuf is tiBox){
+		if { lc:fnProcPidinfo == 0 || tiBox:addr() == 0 } then { return false; }
+		local Int is r: DynLib:callI32(
+			lc:fnProcPidinfo,
+			pid,
+			MacOsProcessLayout:PROC_PIDTASKINFO,
+			0,
+			tiBox:addr() as RawPtr,
+			MacOsProcessLayout:SIZE_PROC_TASKINFO
+		);
+		return r >= MacOsProcessLayout:SIZE_PROC_TASKINFO;
+	}
+
+	replace Function of Int is pidRssKb(Int is pid){
+		if { pid <= 0 } then { return 0; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local CStructBuf is tiBox: (bytes: MacOsProcessLayout:SIZE_PROC_TASKINFO);
+		local Int is kb: 0;
+		if { readTaskInfo(lc: lc, pid: pid, tiBox: tiBox) } then {
+			kb: tiBox:getI64(offset: MacOsProcessLayout:OFF_PROC_TASKINFO_PTI_RESIDENT_SIZE) / 1024;
+		}
+		tiBox:free();
+		return kb;
+	}
+
+	replace Function of Int is pidCpuUs(Int is pid){
+		if { pid <= 0 } then { return 0; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local CStructBuf is tiBox: (bytes: MacOsProcessLayout:SIZE_PROC_TASKINFO);
+		local Int is us: 0;
+		if { readTaskInfo(lc: lc, pid: pid, tiBox: tiBox) } then {
+			local Int is ticks: tiBox:getI64(offset: MacOsProcessLayout:OFF_PROC_TASKINFO_PTI_TOTAL_USER) +
+				tiBox:getI64(offset: MacOsProcessLayout:OFF_PROC_TASKINFO_PTI_TOTAL_SYSTEM);
+			if { lc:fnMachTimebaseInfo != 0 } then {
+				local CStructBuf is tbBox: (bytes: MacOsProcessLayout:SIZE_MACH_TIMEBASE_INFO_DATA_T);
+				if { tbBox:addr() != 0 } then {
+					local Int is trc: DynLib:callI32(lc:fnMachTimebaseInfo, tbBox:addr() as RawPtr);
+					local Int is numer: tbBox:getU32(offset: MacOsProcessLayout:OFF_MACH_TIMEBASE_INFO_DATA_T_NUMER);
+					local Int is denom: tbBox:getU32(offset: MacOsProcessLayout:OFF_MACH_TIMEBASE_INFO_DATA_T_DENOM);
+					if { trc == 0 && denom > 0 } then {
+						local Int is ns: (ticks / denom) * numer + ((ticks % denom) * numer) / denom;
+						us: ns / 1000;
+					} else {
+						us: ticks / 1000;
+					}
+					tbBox:free();
+				} else {
+					us: ticks / 1000;
+				}
+			} else {
+				us: ticks / 1000;
+			}
+		}
+		tiBox:free();
+		return us;
+	}
+
+	replace Function of Int is pidThreads(Int is pid){
+		if { pid <= 0 } then { return 0; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local CStructBuf is tiBox: (bytes: MacOsProcessLayout:SIZE_PROC_TASKINFO);
+		local Int is threads: 0;
+		if { readTaskInfo(lc: lc, pid: pid, tiBox: tiBox) } then {
+			threads: tiBox:getS32(offset: MacOsProcessLayout:OFF_PROC_TASKINFO_PTI_THREADNUM);
+		}
+		tiBox:free();
+		return threads;
+	}
+
+	Function of Int is getPid(){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetpid == 0 } then { return 0; }
+		return DynLib:callI32(lc:fnGetpid);
+	}
+
+	Function is exit(Int is status){
+		local MacOsLibcProcess is lc: ();
+		if { lc:load() && lc:fnStdExit != 0 } then {
+			DynLib:callVoid(lc:fnStdExit, status);
+		}
+	}
+
+	Function of Int is cpuTimeUs(){
+		return pidCpuUs(pid: getPid());
+	}
+
+	Function of Int is currentMemoryKb(){
+		return pidRssKb(pid: getPid());
+	}
+
+	Function of Int is peakMemoryKb(){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetrusage == 0 } then { return 0; }
+		local CStructBuf is ruBox: (bytes: MacOsProcessLayout:SIZE_RUSAGE);
+		local Int is kb: 0;
+		if { ruBox:addr() != 0 && DynLib:callI32(lc:fnGetrusage, MacOsProcessLayout:RUSAGE_SELF, ruBox:addr() as RawPtr) == 0 } then {
+			# Darwin ru_maxrss is reported in bytes (unlike Linux KiB).
+			kb: ruBox:getI64(offset: MacOsProcessLayout:OFF_RUSAGE_RU_MAXRSS) / 1024;
+		}
+		ruBox:free();
+		return kb;
+	}
+
+	Function of Int is threadCount(){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnSysconf == 0 } then { return 1; }
+		local Int is n: DynLib:callI64(lc:fnSysconf, MacOsProcessLayout:_SC_NPROCESSORS_ONLN);
+		return if({ n > 0 }, { n }, { 1 });
+	}
+}

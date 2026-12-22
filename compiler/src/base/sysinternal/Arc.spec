@@ -655,33 +655,16 @@ Class is Arc{
 	}
 
 	local Function of Boolean is isCycleWarningEnabled(Int is st){
-		local Int is mode: (Mem:loadI64(ptr: st, byteOffset: 40) >> 32) & 3;
-		if { mode == 2 } then { return true; }
-		if { mode == 1 } then { return false; }
-		local Int is kb: Heap:allocMem(bytes: 16);
-		Mem:storeByte(ptr: kb, byteOffset: 0, val: 83);
-		Mem:storeByte(ptr: kb, byteOffset: 1, val: 80);
-		Mem:storeByte(ptr: kb, byteOffset: 2, val: 69);
-		Mem:storeByte(ptr: kb, byteOffset: 3, val: 67);
-		Mem:storeByte(ptr: kb, byteOffset: 4, val: 95);
-		Mem:storeByte(ptr: kb, byteOffset: 5, val: 65);
-		Mem:storeByte(ptr: kb, byteOffset: 6, val: 82);
-		Mem:storeByte(ptr: kb, byteOffset: 7, val: 67);
-		Mem:storeByte(ptr: kb, byteOffset: 8, val: 95);
-		Mem:storeByte(ptr: kb, byteOffset: 9, val: 87);
-		Mem:storeByte(ptr: kb, byteOffset: 10, val: 65);
-		Mem:storeByte(ptr: kb, byteOffset: 11, val: 82);
-		Mem:storeByte(ptr: kb, byteOffset: 12, val: 78);
-		Mem:storeByte(ptr: kb, byteOffset: 13, val: 0);
-		local Int is envVal: base:sysinternal:Process:pal_getenv(key_cstr: kb);
-		Heap:freeMem(ptr: kb);
-		local Boolean is enabled: envVal != 0 && Mem:loadByte(ptr: envVal, byteOffset: 0) == 49 && Mem:loadByte(ptr: envVal, byteOffset: 1) == 0;
-		:setCycleWarning(enabled: enabled);
-		return enabled;
+		return ((Mem:loadI64(ptr: st, byteOffset: 40) >> 32) & 3) == 2;
 	}
 
 	Function is ensureVisitMap(Int is st){
-		if { Mem:loadI64(ptr: st, byteOffset: 32) != 0 } then { return; }
+		if { Mem:atomicLoadI64(addr: st + 32) != 0 } then { return; }
+		:lockRoots(st: st);
+		if { Mem:atomicLoadI64(addr: st + 32) != 0 } then {
+			:unlockRoots(st: st);
+			return;
+		}
 		local Int is regAddr: base:sysinternal:Mem:visitRegistryAddr();
 		local Int is regCount: base:sysinternal:Mem:visitRegistryCount();
 		local Int is cap: 16;
@@ -705,10 +688,9 @@ Class is Arc{
 			}
 			i: i + 1;
 		}
-		Mem:storeI64(ptr: st, byteOffset: 32, val: tbl);
-		:lockRoots(st: st);
 		local Int is prev40: Mem:loadI64(ptr: st, byteOffset: 40);
 		Mem:storeI64(ptr: st, byteOffset: 40, val: (prev40 & -4294967296) | cap);
+		Mem:atomicStoreI64(addr: st + 32, val: tbl);
 		:unlockRoots(st: st);
 	}
 

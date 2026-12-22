@@ -53,4 +53,9 @@ Class is Thread{
 	## Wakes all threads waiting on condition variable [cond].
 	## Bound to `spec_cond_broadcast`.
 	Function is cond_broadcast(Int is cond);
+
+	## Writes 7 runtime thread-lifecycle hook pointers into [out_addr]:
+	## `[fast_random_seed, Arc_retain, Arc_release, pool_thread_cleanup, thread_enter, thread_leave, next_seq]`.
+	## Bound to `spec_thread_rt_hooks`.
+	Function is thread_rt_hooks(Int is out_addr);
 }

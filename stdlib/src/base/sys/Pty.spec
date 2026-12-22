@@ -8,8 +8,8 @@ Class is Pty{
 		['base', 'sys', [as Mem(), Process]],
 		['base', 'sysabi', 'interfaces', PtyAbi],
 		['base', 'sysabi', 'linux', LinuxPtyAbi],
+		['base', 'sysabi', 'macos', MacOsPtyAbi],
 		['base', 'sysabi', 'windows', WindowsPtyAbi],
-		['base', 'sysinternal', Pty],
 		['base', 'struct', Array]
 	];
 
@@ -17,6 +17,7 @@ Class is Pty{
 
 	local held Function of PtyAbi is selectAbi(){
 		if { Process:isWindows } then { return WindowsPtyAbi(); }
+		if { Process:isMacOs } then { return MacOsPtyAbi(); }
 		return LinuxPtyAbi();
 	}
 
@@ -42,6 +43,11 @@ Class is Pty{
 		return buf;
 	}
 
+	## ARC failsafe: closes PTY master handle, reaps child process, and frees read buffer.
+	Function is destroy(){
+		close();
+	}
+
 	## Spawns [command] with [args] in [cwd] inside a new pseudo-terminal sized [cols]x[rows].
 	## Returns `true` on success.
 	Function of Boolean is spawn(
@@ -55,15 +61,9 @@ Class is Pty{
 		local Int is cmdAddr: cstrAddr(s: command);
 		local Int is cwdAddr: if({ cwd != '' }, { cstrAddr(s: cwd) }, { 0 });
 		local Int is argvAddr: buildCArgv(args: args);
-		local Int is h: if({ Process:hasAbi }, {
-			Pty:abi:spawn(
-				cmdCstr: cmdAddr, argvAddr: argvAddr, nargs: args:length(), cwdCstr: cwdAddr, cols: cols, rows: rows
-			)
-		}, {
-			base:sysinternal:Pty:pal_pty_spawn(
-				cmd_cstr: cmdAddr, argv_addr: argvAddr, nargs: args:length(), cwd_cstr: cwdAddr, cols: cols, rows: rows
-			)
-		});
+		local Int is h: Pty:abi:spawn(
+			cmdCstr: cmdAddr, argvAddr: argvAddr, nargs: args:length(), cwdCstr: cwdAddr, cols: cols, rows: rows
+		);
 		if { argvAddr != 0 } then { Mem:free(ptr: argvAddr); }
 		handle: h;
 		return h != 0;
@@ -76,13 +76,10 @@ Class is Pty{
 		if { readBufCap < maxBytes } then {
 			if { readBufAddr != 0 } then { Mem:free(ptr: readBufAddr); }
 			readBufAddr: Mem:alloc(bytes: maxBytes);
-			readBufCap: maxBytes;
+			readBufCap: if({ readBufAddr != 0 }, { maxBytes }, { 0 });
 		}
-		local Int is n: if({ Process:hasAbi }, {
-			Pty:abi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes)
-		}, {
-			base:sysinternal:Pty:pal_pty_read(handle: handle, buf_addr: readBufAddr, max_len: maxBytes)
-		});
+		if { readBufAddr == 0 } then { return ''; }
+		local Int is n: Pty:abi:read(handle: handle, bufAddr: readBufAddr, maxLen: maxBytes);
 		if { n <= 0 } then { return ''; }
 		return Mem:strFromBytes(srcAddr: readBufAddr, len: n);
 	}
@@ -92,61 +89,37 @@ Class is Pty{
 		if { handle == 0 || text:length() == 0 } then { return 0; }
 		local Int is dataAddr: cstrAddr(s: text);
 		if { dataAddr == 0 } then { return 0; }
-		return if({ Process:hasAbi }, {
-			Pty:abi:write(handle: handle, bufAddr: dataAddr, len: text:length())
-		}, {
-			base:sysinternal:Pty:pal_pty_write(handle: handle, buf_addr: dataAddr, len: text:length())
-		});
+		return Pty:abi:write(handle: handle, bufAddr: dataAddr, len: text:length());
 	}
 
 	## Resizes the PTY window to [cols]x[rows].
 	Function is resize(Int is cols, Int is rows){
 		if { handle == 0 || cols <= 0 || rows <= 0 } then { return; }
-		if { Process:hasAbi } then {
-			Pty:abi:resize(handle: handle, cols: cols, rows: rows);
-		} else {
-			base:sysinternal:Pty:pal_pty_resize(handle: handle, cols: cols, rows: rows);
-		}
+		Pty:abi:resize(handle: handle, cols: cols, rows: rows);
 	}
 
 	## Returns `true` while the spawned PTY process is still running.
 	Function of Boolean is isAlive(){
 		if { handle == 0 } then { return false; }
-		return if({ Process:hasAbi }, {
-			Pty:abi:isAlive(handle: handle) != 0
-		}, {
-			base:sysinternal:Pty:pal_pty_is_alive(handle: handle) != 0
-		});
+		return Pty:abi:isAlive(handle: handle) != 0;
 	}
 
 	## Returns the OS process ID of the spawned PTY child, or `0` if closed/unavailable.
 	Function of Int is childPid(){
 		if { handle == 0 } then { return 0; }
-		return if({ Process:hasAbi }, {
-			Pty:abi:pid(handle: handle)
-		}, {
-			base:sysinternal:Pty:pal_pty_pid(handle: handle)
-		});
+		return Pty:abi:pid(handle: handle);
 	}
 
 	## Returns the PTY child's exit code once exited, or `-1` while still running.
 	Function of Int is exitCode(){
 		if { handle == 0 } then { return -1; }
-		return if({ Process:hasAbi }, {
-			Pty:abi:exitCode(handle: handle)
-		}, {
-			base:sysinternal:Pty:pal_pty_exit_code(handle: handle)
-		});
+		return Pty:abi:exitCode(handle: handle);
 	}
 
 	## Closes the PTY master handle and frees internal read buffer memory.
 	Function is close(){
 		if { handle != 0 } then {
-			if { Process:hasAbi } then {
-				Pty:abi:close(handle: handle);
-			} else {
-				base:sysinternal:Pty:pal_pty_close(handle: handle);
-			}
+			Pty:abi:close(handle: handle);
 			handle: 0;
 		}
 		if { readBufAddr != 0 } then {

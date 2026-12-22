@@ -1022,7 +1022,7 @@ Class is IrBuilder{
 
 	Function of String is irStructNameForClass(ClassInfo is cls){
 		local String is q: cls:qualifiedName();
-		if { collidingNames:has(key: q) } then {
+		if { collidingNames:has(key: q) && !bindings:isSysinternal(cls: cls) } then {
 			local String is ns: cls:namespaceJoined();
 			if { ns != '' } then {
 				return ("{{ns}}:{{q}}"):replaceAll(search: ':', replacement: '_');
@@ -1071,7 +1071,7 @@ Class is IrBuilder{
 		local Int is ci0: 0;
 		while { ci0 < allClasses:length() } {
 			local ClassInfo is cc0: allClasses:get(index: ci0);
-			if { !bindings:isSysinternal(cls: cc0) } then {
+			if { !bindings:isSysinternal(cls: cc0) || hasMethodBodies(cls: cc0) } then {
 				local String is cq: cc0:qualifiedName();
 				local Int is prevCnt: qnameCounts:get(key: cq, default: 0);
 				qnameCounts:set(key: cq, value: prevCnt + 1);

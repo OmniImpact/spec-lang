@@ -185,6 +185,51 @@ static inline bool spec_is_multithreaded(void) {
     return atomic_load_explicit(&g_spec_active_threads, memory_order_acquire) > 0;
 }
 
+static _Atomic long long g_spec_rt_thread_seq = 0;
+
+static void spec_thread_enter_hook(void) {
+    spec_thread_enter();
+}
+
+static void spec_thread_leave_hook(void) {
+    spec_thread_leave();
+}
+
+static long long spec_thread_next_seq_hook(void) {
+    return atomic_fetch_add_explicit(&g_spec_rt_thread_seq, 1, memory_order_relaxed) + 1;
+}
+
+void spec_thread_rt_hooks(long long out_addr) {
+    if (!out_addr) return;
+    long long* out = (long long*)(intptr_t)out_addr;
+    out[0] = (long long)(intptr_t)&spec_fast_random_seed;
+    out[1] = (long long)(intptr_t)&Arc_retain;
+    out[2] = (long long)(intptr_t)&Arc_release;
+    out[3] = (long long)(intptr_t)&spec_pool_thread_cleanup;
+    out[4] = (long long)(intptr_t)&spec_thread_enter_hook;
+    out[5] = (long long)(intptr_t)&spec_thread_leave_hook;
+    out[6] = (long long)(intptr_t)&spec_thread_next_seq_hook;
+}
+
+#if defined(__APPLE__) && defined(__MACH__)
+/* macOS no longer compiles pal_process.c; only OS identity & CPU feature probes remain in the runtime floor. */
+long long spec_pal_os_name(void) {
+    return (long long)(intptr_t)"macos";
+}
+
+long long spec_pal_cpu_has_simd(void) {
+    return 1;
+}
+
+long long spec_pal_cpu_has_avx2(void) {
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    return __builtin_cpu_supports("avx2") ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+#endif
+
 void spec_async_task_started(void) {
     spec_thread_enter();
     pthread_mutex_lock(&spec_task_mutex);

@@ -665,6 +665,51 @@ static inline bool spec_is_multithreaded(void) {
     return atomic_load_explicit(&g_spec_active_threads, memory_order_acquire) > 0;
 }
 
+static _Atomic long long g_spec_rt_thread_seq = 0;
+
+static void spec_thread_enter_hook(void) {
+    spec_thread_enter();
+}
+
+static void spec_thread_leave_hook(void) {
+    spec_thread_leave();
+}
+
+static long long spec_thread_next_seq_hook(void) {
+    return atomic_fetch_add_explicit(&g_spec_rt_thread_seq, 1, memory_order_relaxed) + 1;
+}
+
+void spec_thread_rt_hooks(long long out_addr) {
+    if (!out_addr) return;
+    long long* out = (long long*)(intptr_t)out_addr;
+    out[0] = (long long)(intptr_t)&spec_fast_random_seed;
+    out[1] = (long long)(intptr_t)&Arc_retain;
+    out[2] = (long long)(intptr_t)&Arc_release;
+    out[3] = (long long)(intptr_t)&spec_pool_thread_cleanup;
+    out[4] = (long long)(intptr_t)&spec_thread_enter_hook;
+    out[5] = (long long)(intptr_t)&spec_thread_leave_hook;
+    out[6] = (long long)(intptr_t)&spec_thread_next_seq_hook;
+}
+
+#if defined(__APPLE__) && defined(__MACH__)
+/* macOS no longer compiles pal_process.c; only OS identity & CPU feature probes remain in the runtime floor. */
+long long spec_pal_os_name(void) {
+    return (long long)(intptr_t)"macos";
+}
+
+long long spec_pal_cpu_has_simd(void) {
+    return 1;
+}
+
+long long spec_pal_cpu_has_avx2(void) {
+#if defined(__x86_64__) && (defined(__GNUC__) || defined(__clang__))
+    return __builtin_cpu_supports("avx2") ? 1 : 0;
+#else
+    return 0;
+#endif
+}
+#endif
+
 void spec_async_task_started(void) {
     spec_thread_enter();
     pthread_mutex_lock(&spec_task_mutex);
@@ -1727,141 +1772,52 @@ long long spec_pal_file_close(long long handle) {
     if (!handle) return 0;
     return (fclose((FILE*)(intptr_t)handle) == 0) ? 0 : -1;
 }
+/* macOS is fully off pal_process.c; only Linux and Windows compile the real implementations.
+ * On macOS, the shared bootstrap/spec.ll still contains dead else-branch references to these
+ * symbols until Linux and Windows port ProcessAbi/ThreadAbi; abort() stubs satisfy the linker
+ * and guarantee macOS never executes any C code from this file. */
+#if defined(__APPLE__)
+#include <stdlib.h>
+static void spec_pal_dead_macos(void) { abort(); }
+long long spec_process_get_pid(void) { spec_pal_dead_macos(); return 0; }
+long long spec_cpu_time_us(void) { spec_pal_dead_macos(); return 0; }
+long long spec_mem_current_kb(void) { spec_pal_dead_macos(); return 0; }
+long long spec_mem_peak_kb(void) { spec_pal_dead_macos(); return 0; }
+long long spec_thread_count(void) { spec_pal_dead_macos(); return 0; }
+void spec_process_exit(long long status) { (void)status; spec_pal_dead_macos(); }
+long long spec_thread_spawn(void* task_closure) { (void)task_closure; spec_pal_dead_macos(); return 0; }
+void spec_thread_join(long long handle) { (void)handle; spec_pal_dead_macos(); }
+long long spec_thread_current_id(void) { spec_pal_dead_macos(); return 0; }
+void spec_thread_set_priority(long long level) { (void)level; spec_pal_dead_macos(); }
+void spec_thread_yield(void) { spec_pal_dead_macos(); }
+long long spec_mutex_create(void) { spec_pal_dead_macos(); return 0; }
+void spec_mutex_destroy(long long handle) { (void)handle; spec_pal_dead_macos(); }
+void spec_mutex_lock(long long handle) { (void)handle; spec_pal_dead_macos(); }
+void spec_mutex_unlock(long long handle) { (void)handle; spec_pal_dead_macos(); }
+long long spec_cond_create(void) { spec_pal_dead_macos(); return 0; }
+void spec_cond_destroy(long long handle) { (void)handle; spec_pal_dead_macos(); }
+void spec_cond_wait(long long cond, long long mutex) { (void)cond; (void)mutex; spec_pal_dead_macos(); }
+void spec_cond_signal(long long cond) { (void)cond; spec_pal_dead_macos(); }
+void spec_cond_broadcast(long long cond) { (void)cond; spec_pal_dead_macos(); }
+#else /* !defined(__APPLE__) */
+/* Linux/macOS/Windows use pure-Spec `ProcessAbi` (`base:sysabi:{linux,macos,windows}`). */
+long long spec_process_get_pid(void) {
 #if defined(_WIN32)
-/* Windows uses pure-Spec `WindowsProcessAbi` (`base:sysabi:windows`). */
-long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll;
-    return -1;
-}
-
-void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
-    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)out_addr;
-}
-
-long long spec_process_get_pid(void) {
     return (long long)GetCurrentProcessId();
-}
-
-long long spec_pal_os_name(void) {
-    return (long long)(intptr_t)"windows";
-}
-#elif defined(__linux__)
-long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll;
-    return -1;
-}
-void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
-    (void)cmd_cstr; (void)argv_addr; (void)nargs_ll; (void)out_addr;
-}
-long long spec_process_get_pid(void) {
-    return (long long)getpid();
-}
-long long spec_pal_os_name(void) {
-    return (long long)(intptr_t)"linux";
-}
-#elif defined(__APPLE__) && defined(__MACH__)
-long long spec_pal_process_execute_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll) {
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) return -1;
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    size_t total_len = strlen(cc) + 1;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        size_t quotes = 0;
-        for (size_t k = 0; a[k]; k++) if (a[k] == 39) quotes++;
-        total_len += strlen(a) + 3 * quotes + 3;
-    }
-    char* cmd_line = (char*)spec_xmalloc(total_len + 1);
-    char* w = cmd_line;
-    size_t cmd_len = strlen(cc);
-    memcpy(w, cc, cmd_len);
-    w += cmd_len;
-    for (size_t i = 0; i < nargs; i++) {
-        const char* a = raw_args[i] ? raw_args[i] : "";
-        *w++ = ' ';
-        *w++ = 39;
-        for (size_t k = 0; a[k]; k++) {
-            if (a[k] == 39) { *w++ = 39; *w++ = 92; *w++ = 39; *w++ = 39; }
-            else *w++ = a[k];
-        }
-        *w++ = 39;
-    }
-    *w = 0;
-    int status = system(cmd_line);
-    free(cmd_line);
-    if (status == -1) return -1;
-    if (WIFSIGNALED(status)) return 128 + (long long)WTERMSIG(status);
-    return (long long)WEXITSTATUS(status);
-}
-
-void spec_pal_process_measure_cstr(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long out_addr) {
-    long long* out = (long long*)(intptr_t)out_addr;
-    long long exit_code = -1;
-    long long wall_us = 0;
-    long long cpu_us = 0;
-    long long rss_kb = 0;
-    const char* cc = (const char*)(intptr_t)cmd_cstr;
-    if (!cc || !*cc) {
-        if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
-        return;
-    }
-    const char** raw_args = (const char**)(intptr_t)argv_addr;
-    size_t nargs = (nargs_ll > 0 && raw_args) ? (size_t)nargs_ll : 0;
-    fflush(stdout);
-    fflush(stderr);
-    char** argv_exec = (char**)spec_xmalloc((nargs + 2) * sizeof(char*));
-    argv_exec[0] = (char*)cc;
-    for (size_t i = 0; i < nargs; i++) {
-        argv_exec[i + 1] = (char*)(raw_args[i] ? raw_args[i] : "");
-    }
-    argv_exec[nargs + 1] = NULL;
-    struct timespec t0, t1;
-    clock_gettime(CLOCK_MONOTONIC, &t0);
-    pid_t pid = fork();
-    if (pid == 0) {
-        execvp(cc, argv_exec);
-        _exit(127);
-    } else if (pid > 0) {
-        int status = 0;
-        struct rusage ru;
-        memset(&ru, 0, sizeof(ru));
-        pid_t wres;
-        do {
-            wres = wait4(pid, &status, 0, &ru);
-        } while (wres == -1 && errno == EINTR);
-        clock_gettime(CLOCK_MONOTONIC, &t1);
-        fflush(stdout);
-        fflush(stderr);
-        wall_us = (long long)(t1.tv_sec - t0.tv_sec) * 1000000LL + (long long)(t1.tv_nsec - t0.tv_nsec) / 1000LL;
-        if (wall_us < 0) wall_us = 0;
-        if (wres > 0) {
-            cpu_us = (long long)(ru.ru_utime.tv_sec + ru.ru_stime.tv_sec) * 1000000LL + (long long)(ru.ru_utime.tv_usec + ru.ru_stime.tv_usec);
-#if defined(__APPLE__) && defined(__MACH__)
-            rss_kb = (long long)ru.ru_maxrss / 1024;
 #else
-            rss_kb = (long long)ru.ru_maxrss;
-#endif
-            if (WIFEXITED(status)) exit_code = (long long)WEXITSTATUS(status);
-            else if (WIFSIGNALED(status)) exit_code = 128 + (long long)WTERMSIG(status);
-        }
-    }
-    free(argv_exec);
-    if (out) { out[0] = exit_code; out[1] = wall_us; out[2] = cpu_us; out[3] = rss_kb; }
-}
-
-long long spec_process_get_pid(void) {
     return (long long)getpid();
+#endif
 }
 
 long long spec_pal_os_name(void) {
-#if defined(__APPLE__) && defined(__MACH__)
+#if defined(_WIN32)
+    return (long long)(intptr_t)"windows";
+#elif defined(__APPLE__) && defined(__MACH__)
     return (long long)(intptr_t)"macos";
 #else
     return (long long)(intptr_t)"linux";
 #endif
 }
-#endif
 
 long long spec_pal_getenv(long long key_cstr) {
 #if defined(__linux__) || defined(_WIN32)
@@ -1889,52 +1845,6 @@ long long spec_mem_peak_kb(void) {
 
 long long spec_thread_count(void) {
     return spec_pal_get_cpu_count();
-}
-
-long long spec_pal_pid_rss_kb(long long pid_ll) {
-    if (pid_ll <= 0) return 0;
-#if defined(__APPLE__)
-    struct proc_taskinfo ti;
-    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
-    if (r <= 0) return 0;
-    return (long long)(ti.pti_resident_size / 1024ULL);
-#else
-    /* Linux/Windows use pure-Spec `ProcessAbi:pidRssKb`. */
-    (void)pid_ll;
-    return 0;
-#endif
-}
-
-long long spec_pal_pid_cpu_us(long long pid_ll) {
-    if (pid_ll <= 0) return 0;
-#if defined(__APPLE__)
-    struct proc_taskinfo ti;
-    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
-    if (r <= 0) return 0;
-    mach_timebase_info_data_t tb;
-    mach_timebase_info(&tb);
-    uint64_t ticks = ti.pti_total_user + ti.pti_total_system;
-    if (tb.denom == 0) return (long long)(ticks / 1000ULL);
-    return (long long)((ticks * tb.numer) / (tb.denom * 1000ULL));
-#else
-    /* Linux/Windows use pure-Spec `ProcessAbi:pidCpuUs`. */
-    (void)pid_ll;
-    return 0;
-#endif
-}
-
-long long spec_pal_pid_threads(long long pid_ll) {
-    if (pid_ll <= 0) return 0;
-#if defined(__APPLE__)
-    struct proc_taskinfo ti;
-    int r = proc_pidinfo((int)pid_ll, PROC_PIDTASKINFO, 0, &ti, (int)sizeof(ti));
-    if (r <= 0) return 0;
-    return (long long)ti.pti_threadnum;
-#else
-    /* Linux/Windows use pure-Spec `ProcessAbi:pidThreads`. */
-    (void)pid_ll;
-    return 0;
-#endif
 }
 
 void spec_process_exit(long long status) {
@@ -2204,830 +2114,7 @@ long long spec_pal_cpu_has_avx2(void) {
 #endif
 }
 
-/* ============================================================================
- * Interactive PTY (Pseudo-Terminal) PAL
- * ============================================================================ */
-#if defined(__linux__) || defined(_WIN32)
-/* Linux/Windows use pure-Spec `PtyAbi` (`base:sysabi:{linux,windows}`). */
-long long spec_pal_pty_spawn(long long a, long long b, long long c, long long d, long long e, long long f) { (void)a; (void)b; (void)c; (void)d; (void)e; (void)f; return 0; }
-long long spec_pal_pty_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pty_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pty_resize(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pty_is_alive(long long a) { (void)a; return 0; }
-long long spec_pal_pty_pid(long long a) { (void)a; return 0; }
-long long spec_pal_pty_exit_code(long long a) { (void)a; return -1; }
-void spec_pal_pty_close(long long a) { (void)a; }
-#elif !defined(_WIN32)
-#include <fcntl.h>
-#include <signal.h>
-#include <termios.h>
-#include <sys/ioctl.h>
-
-typedef struct {
-    int master_fd;
-    pid_t child_pid;
-    int alive;
-    int exit_code;
-} SpecPtyHandle;
-
-long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
-    const char* cmd = (const char*)(intptr_t)cmd_cstr;
-    if (!cmd || !*cmd) return 0;
-    const char* cwd = (const char*)(intptr_t)cwd_cstr;
-    int cols = (int)(cols_ll > 0 ? cols_ll : 80);
-    int rows = (int)(rows_ll > 0 ? rows_ll : 24);
-
-    int master_fd = posix_openpt(O_RDWR | O_NOCTTY);
-    if (master_fd < 0) return 0;
-    if (grantpt(master_fd) != 0 || unlockpt(master_fd) != 0) {
-        close(master_fd);
-        return 0;
-    }
-    const char* slave_name = ptsname(master_fd);
-    if (!slave_name) {
-        close(master_fd);
-        return 0;
-    }
-    char slave_copy[256];
-    strncpy(slave_copy, slave_name, sizeof(slave_copy) - 1);
-    slave_copy[sizeof(slave_copy) - 1] = '\0';
-
-    struct winsize ws;
-    memset(&ws, 0, sizeof(ws));
-    ws.ws_col = (unsigned short)cols;
-    ws.ws_row = (unsigned short)rows;
-    ioctl(master_fd, TIOCSWINSZ, &ws);
-
-    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
-    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
-    if (!argv_exec) {
-        close(master_fd);
-        return 0;
-    }
-    argv_exec[0] = (char*)cmd;
-    if (argv_addr && nargs > 0) {
-        long long* raw = (long long*)(intptr_t)argv_addr;
-        for (long long i = 0; i < nargs; i++) {
-            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
-        }
-    }
-    argv_exec[nargs + 1] = NULL;
-
-    pid_t pid = fork();
-    if (pid < 0) {
-        free(argv_exec);
-        close(master_fd);
-        return 0;
-    }
-    if (pid == 0) {
-        close(master_fd);
-        setsid();
-        int slave_fd = open(slave_copy, O_RDWR);
-        if (slave_fd < 0) _exit(126);
-        ioctl(slave_fd, TIOCSCTTY, 0);
-        ioctl(slave_fd, TIOCSWINSZ, &ws);
-        dup2(slave_fd, STDIN_FILENO);
-        dup2(slave_fd, STDOUT_FILENO);
-        dup2(slave_fd, STDERR_FILENO);
-        if (slave_fd > STDERR_FILENO) close(slave_fd);
-        if (cwd && *cwd) {
-            if (chdir(cwd) != 0) { /* ignore */ }
-        }
-        setenv("TERM", "xterm-256color", 1);
-        setenv("COLORTERM", "truecolor", 1);
-        execvp(cmd, argv_exec);
-        _exit(127);
-    }
-
-    free(argv_exec);
-    int flags = fcntl(master_fd, F_GETFL, 0);
-    if (flags >= 0) fcntl(master_fd, F_SETFL, flags | O_NONBLOCK);
-
-    SpecPtyHandle* h = (SpecPtyHandle*)malloc(sizeof(SpecPtyHandle));
-    if (!h) {
-        close(master_fd);
-        kill(pid, SIGHUP);
-        return 0;
-    }
-    h->master_fd = master_fd;
-    h->child_pid = pid;
-    h->alive = 1;
-    h->exit_code = -1;
-    return (long long)(intptr_t)h;
-}
-
-long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->master_fd < 0 || !buf_addr || max_len <= 0) return -1;
-    ssize_t n = read(h->master_fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
-    if (n > 0) return (long long)n;
-    if (n == 0) {
-        h->alive = 0;
-        return -1;
-    }
-    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
-    h->alive = 0;
-    return -1;
-}
-
-long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->master_fd < 0 || !buf_addr || len <= 0) return -1;
-    ssize_t n = write(h->master_fd, (const void*)(intptr_t)buf_addr, (size_t)len);
-    if (n >= 0) return (long long)n;
-    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
-    return -1;
-}
-
-long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->master_fd < 0 || cols_ll <= 0 || rows_ll <= 0) return -1;
-    struct winsize ws;
-    memset(&ws, 0, sizeof(ws));
-    ws.ws_col = (unsigned short)cols_ll;
-    ws.ws_row = (unsigned short)rows_ll;
-    if (ioctl(h->master_fd, TIOCSWINSZ, &ws) != 0) return -1;
-    if (h->child_pid > 0 && h->alive) {
-        kill(-h->child_pid, SIGWINCH);
-    }
-    return 0;
-}
-
-long long spec_pal_pty_is_alive(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || !h->alive || h->child_pid <= 0) return 0;
-    int status = 0;
-    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
-    if (res == 0) return 1;
-    if (res > 0) {
-        if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
-        else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
-    }
-    h->alive = 0;
-    return 0;
-}
-
-long long spec_pal_pty_pid(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->child_pid <= 0) return 0;
-    return (long long)h->child_pid;
-}
-
-long long spec_pal_pty_exit_code(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    if (h->exit_code < 0 && h->child_pid > 0) {
-        int status = 0;
-        pid_t res = waitpid(h->child_pid, &status, WNOHANG);
-        if (res > 0) {
-            if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
-            else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
-            h->alive = 0;
-        }
-    }
-    return (long long)h->exit_code;
-}
-
-void spec_pal_pty_close(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h) return;
-    if (h->master_fd >= 0) {
-        close(h->master_fd);
-        h->master_fd = -1;
-    }
-    if (h->child_pid > 0 && h->alive) {
-        kill(h->child_pid, SIGHUP);
-        int status = 0;
-        waitpid(h->child_pid, &status, WNOHANG);
-        h->alive = 0;
-    }
-    free(h);
-}
-#else
-#ifndef PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE
-#define PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE 0x00020016
-#endif
-#ifndef EXTENDED_STARTUPINFO_PRESENT
-#define EXTENDED_STARTUPINFO_PRESENT 0x00080000
-#endif
-
-typedef HRESULT (WINAPI *PFN_CreatePseudoConsole)(COORD, HANDLE, HANDLE, DWORD, HPCON*);
-typedef HRESULT (WINAPI *PFN_ResizePseudoConsole)(HPCON, COORD);
-typedef void (WINAPI *PFN_ClosePseudoConsole)(HPCON);
-typedef BOOL (WINAPI *PFN_InitializeProcThreadAttributeList)(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD, DWORD, PSIZE_T);
-typedef BOOL (WINAPI *PFN_UpdateProcThreadAttribute)(LPPROC_THREAD_ATTRIBUTE_LIST, DWORD, DWORD_PTR, PVOID, SIZE_T, PVOID, PSIZE_T);
-typedef void (WINAPI *PFN_DeleteProcThreadAttributeList)(LPPROC_THREAD_ATTRIBUTE_LIST);
-
-typedef struct {
-    HPCON hpc;
-    HANDLE in_write;
-    HANDLE out_read;
-    HANDLE h_process;
-    HANDLE h_thread;
-    int alive;
-    int exit_code;
-} SpecPtyHandle;
-
-static long long _spec_win_pipe_read_nb(HANDLE pipe_h, HANDLE proc_h, long long buf_addr, long long max_len, int* alive_out) {
-    if (pipe_h == INVALID_HANDLE_VALUE || !buf_addr || max_len <= 0) return -1;
-    DWORD avail = 0;
-    if (!PeekNamedPipe(pipe_h, NULL, 0, NULL, &avail, NULL)) {
-        DWORD err = GetLastError();
-        if (err == ERROR_BROKEN_PIPE || err == ERROR_INVALID_HANDLE) {
-            if (alive_out) *alive_out = 0;
-            return -1;
-        }
-        return 0;
-    }
-    if (avail == 0) {
-        if (proc_h != INVALID_HANDLE_VALUE && WaitForSingleObject(proc_h, 0) == WAIT_OBJECT_0) {
-            if (alive_out) *alive_out = 0;
-        }
-        return 0;
-    }
-    DWORD to_read = (DWORD)max_len;
-    if (avail < to_read) to_read = avail;
-    DWORD nread = 0;
-    if (!ReadFile(pipe_h, (void*)(intptr_t)buf_addr, to_read, &nread, NULL)) {
-        DWORD err = GetLastError();
-        if (err == ERROR_BROKEN_PIPE) {
-            if (alive_out) *alive_out = 0;
-            return -1;
-        }
-        return -1;
-    }
-    if (nread == 0) {
-        if (alive_out) *alive_out = 0;
-        return -1;
-    }
-    return (long long)nread;
-}
-
-long long spec_pal_pty_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr, long long cols_ll, long long rows_ll) {
-    const char* cmd = (const char*)(intptr_t)cmd_cstr;
-    if (!cmd || !*cmd) return 0;
-    const char* cwd = (const char*)(intptr_t)cwd_cstr;
-    SHORT cols = (SHORT)(cols_ll > 0 ? cols_ll : 80);
-    SHORT rows = (SHORT)(rows_ll > 0 ? rows_ll : 24);
-
-    HMODULE k32 = GetModuleHandleA("kernel32.dll");
-    if (!k32) return 0;
-    PFN_CreatePseudoConsole pCreatePC = (PFN_CreatePseudoConsole)(void*)GetProcAddress(k32, "CreatePseudoConsole");
-    PFN_InitializeProcThreadAttributeList pInitAttr = (PFN_InitializeProcThreadAttributeList)(void*)GetProcAddress(k32, "InitializeProcThreadAttributeList");
-    PFN_UpdateProcThreadAttribute pUpdAttr = (PFN_UpdateProcThreadAttribute)(void*)GetProcAddress(k32, "UpdateProcThreadAttribute");
-    PFN_DeleteProcThreadAttributeList pDelAttr = (PFN_DeleteProcThreadAttributeList)(void*)GetProcAddress(k32, "DeleteProcThreadAttributeList");
-    PFN_ClosePseudoConsole pClosePC = (PFN_ClosePseudoConsole)(void*)GetProcAddress(k32, "ClosePseudoConsole");
-    if (!pCreatePC || !pInitAttr || !pUpdAttr || !pDelAttr || !pClosePC) return 0;
-
-    HANDLE in_read = INVALID_HANDLE_VALUE, in_write = INVALID_HANDLE_VALUE;
-    HANDLE out_read = INVALID_HANDLE_VALUE, out_write = INVALID_HANDLE_VALUE;
-    if (!CreatePipe(&in_read, &in_write, NULL, 0)) return 0;
-    if (!CreatePipe(&out_read, &out_write, NULL, 0)) {
-        CloseHandle(in_read); CloseHandle(in_write);
-        return 0;
-    }
-
-    COORD size = { cols, rows };
-    HPCON hpc = NULL;
-    if (FAILED(pCreatePC(size, in_read, out_write, 0, &hpc))) {
-        CloseHandle(in_read); CloseHandle(in_write);
-        CloseHandle(out_read); CloseHandle(out_write);
-        return 0;
-    }
-    CloseHandle(in_read);
-    CloseHandle(out_write);
-
-    SIZE_T attr_size = 0;
-    pInitAttr(NULL, 1, 0, &attr_size);
-    LPPROC_THREAD_ATTRIBUTE_LIST attr_list = (LPPROC_THREAD_ATTRIBUTE_LIST)malloc(attr_size);
-    if (!attr_list || !pInitAttr(attr_list, 1, 0, &attr_size)) {
-        free(attr_list);
-        pClosePC(hpc);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        return 0;
-    }
-    if (!pUpdAttr(attr_list, 0, PROC_THREAD_ATTRIBUTE_PSEUDOCONSOLE, hpc, sizeof(hpc), NULL, NULL)) {
-        pDelAttr(attr_list);
-        free(attr_list);
-        pClosePC(hpc);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        return 0;
-    }
-
-    char* cmd_line = _spec_win_build_cmdline(cmd, argv_addr, nargs_ll);
-    wchar_t* wcmd = cmd_line ? spec_win_utf8_to_wide(cmd_line) : NULL;
-    wchar_t* wcwd = (cwd && *cwd) ? spec_win_utf8_to_wide(cwd) : NULL;
-    free(cmd_line);
-    if (!wcmd) {
-        free(wcwd);
-        pDelAttr(attr_list);
-        free(attr_list);
-        pClosePC(hpc);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        return 0;
-    }
-
-    STARTUPINFOEXW siex;
-    memset(&siex, 0, sizeof(siex));
-    siex.StartupInfo.cb = sizeof(siex);
-    siex.StartupInfo.dwFlags = STARTF_USESTDHANDLES;
-    siex.lpAttributeList = attr_list;
-    PROCESS_INFORMATION pi;
-    memset(&pi, 0, sizeof(pi));
-
-    BOOL ok = CreateProcessW(NULL, wcmd, NULL, NULL, FALSE, EXTENDED_STARTUPINFO_PRESENT, NULL, wcwd, &siex.StartupInfo, &pi);
-    free(wcmd);
-    free(wcwd);
-    pDelAttr(attr_list);
-    free(attr_list);
-
-    if (!ok) {
-        pClosePC(hpc);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        return 0;
-    }
-
-    SpecPtyHandle* h = (SpecPtyHandle*)malloc(sizeof(SpecPtyHandle));
-    if (!h) {
-        TerminateProcess(pi.hProcess, 1);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        pClosePC(hpc);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        return 0;
-    }
-    h->hpc = hpc;
-    h->in_write = in_write;
-    h->out_read = out_read;
-    h->h_process = pi.hProcess;
-    h->h_thread = pi.hThread;
-    h->alive = 1;
-    h->exit_code = -1;
-    return (long long)(intptr_t)h;
-}
-
-long long spec_pal_pty_read(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    return _spec_win_pipe_read_nb(h->out_read, h->h_process, buf_addr, max_len, &h->alive);
-}
-
-long long spec_pal_pty_write(long long handle_ll, long long buf_addr, long long len) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->in_write == INVALID_HANDLE_VALUE || !buf_addr || len <= 0) return -1;
-    DWORD written = 0;
-    if (!WriteFile(h->in_write, (const void*)(intptr_t)buf_addr, (DWORD)len, &written, NULL)) return -1;
-    return (long long)written;
-}
-
-long long spec_pal_pty_resize(long long handle_ll, long long cols_ll, long long rows_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || !h->hpc || cols_ll <= 0 || rows_ll <= 0) return -1;
-    HMODULE k32 = GetModuleHandleA("kernel32.dll");
-    PFN_ResizePseudoConsole pResizePC = k32 ? (PFN_ResizePseudoConsole)(void*)GetProcAddress(k32, "ResizePseudoConsole") : NULL;
-    if (!pResizePC) return -1;
-    COORD size = { (SHORT)cols_ll, (SHORT)rows_ll };
-    return SUCCEEDED(pResizePC(h->hpc, size)) ? 0 : -1;
-}
-
-long long spec_pal_pty_is_alive(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || !h->alive || h->h_process == INVALID_HANDLE_VALUE) return 0;
-    if (WaitForSingleObject(h->h_process, 0) == WAIT_OBJECT_0) {
-        DWORD ec = 0;
-        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
-            h->exit_code = (int)ec;
-        }
-        h->alive = 0;
-        return 0;
-    }
-    return 1;
-}
-
-long long spec_pal_pty_pid(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h || h->h_process == INVALID_HANDLE_VALUE) return 0;
-    return (long long)GetProcessId(h->h_process);
-}
-
-long long spec_pal_pty_exit_code(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    if (h->exit_code < 0 && h->h_process != INVALID_HANDLE_VALUE) {
-        DWORD ec = 0;
-        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
-            h->exit_code = (int)ec;
-            h->alive = 0;
-        }
-    }
-    return (long long)h->exit_code;
-}
-
-void spec_pal_pty_close(long long handle_ll) {
-    SpecPtyHandle* h = (SpecPtyHandle*)(intptr_t)handle_ll;
-    if (!h) return;
-    HMODULE k32 = GetModuleHandleA("kernel32.dll");
-    PFN_ClosePseudoConsole pClosePC = k32 ? (PFN_ClosePseudoConsole)(void*)GetProcAddress(k32, "ClosePseudoConsole") : NULL;
-    if (h->hpc && pClosePC) {
-        pClosePC(h->hpc);
-        h->hpc = NULL;
-    }
-    if (h->in_write != INVALID_HANDLE_VALUE) { CloseHandle(h->in_write); h->in_write = INVALID_HANDLE_VALUE; }
-    if (h->out_read != INVALID_HANDLE_VALUE) { CloseHandle(h->out_read); h->out_read = INVALID_HANDLE_VALUE; }
-    if (h->h_process != INVALID_HANDLE_VALUE) {
-        if (WaitForSingleObject(h->h_process, 50) != WAIT_OBJECT_0) {
-            TerminateProcess(h->h_process, 1);
-            WaitForSingleObject(h->h_process, 50);
-        }
-        CloseHandle(h->h_process);
-        h->h_process = INVALID_HANDLE_VALUE;
-    }
-    if (h->h_thread != INVALID_HANDLE_VALUE) { CloseHandle(h->h_thread); h->h_thread = INVALID_HANDLE_VALUE; }
-    h->alive = 0;
-    free(h);
-}
-#endif
-
-/* ============================================================================
- * Bidirectional Async Process Pipe PAL (stdin / stdout / stderr)
- * ============================================================================ */
-#if defined(__linux__) || defined(_WIN32)
-/* Linux/Windows use pure-Spec `ProcessPipeAbi` (`base:sysabi:{linux,windows}`). */
-long long spec_pal_pipe_spawn(long long a, long long b, long long c, long long d) { (void)a; (void)b; (void)c; (void)d; return 0; }
-long long spec_pal_pipe_read(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pipe_read_err(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pipe_write(long long a, long long b, long long c) { (void)a; (void)b; (void)c; return -1; }
-long long spec_pal_pipe_is_alive(long long a) { (void)a; return 0; }
-long long spec_pal_pipe_pid(long long a) { (void)a; return 0; }
-long long spec_pal_pipe_exit_code(long long a) { (void)a; return -1; }
-void spec_pal_pipe_close(long long a) { (void)a; }
-#elif !defined(_WIN32)
-typedef struct {
-    int in_fd;
-    int out_fd;
-    int err_fd;
-    pid_t child_pid;
-    int alive;
-    int exit_code;
-} SpecPipeHandle;
-
-long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
-    const char* cmd = (const char*)(intptr_t)cmd_cstr;
-    if (!cmd || !*cmd) return 0;
-    const char* cwd = (const char*)(intptr_t)cwd_cstr;
-
-    int in_pipe[2] = {-1, -1};
-    int out_pipe[2] = {-1, -1};
-    int err_pipe[2] = {-1, -1};
-    if (pipe(in_pipe) != 0) return 0;
-    if (pipe(out_pipe) != 0) {
-        close(in_pipe[0]); close(in_pipe[1]);
-        return 0;
-    }
-    if (pipe(err_pipe) != 0) {
-        close(in_pipe[0]); close(in_pipe[1]);
-        close(out_pipe[0]); close(out_pipe[1]);
-        return 0;
-    }
-
-    long long nargs = nargs_ll > 0 ? nargs_ll : 0;
-    char** argv_exec = (char**)malloc((size_t)(nargs + 2) * sizeof(char*));
-    if (!argv_exec) {
-        close(in_pipe[0]); close(in_pipe[1]);
-        close(out_pipe[0]); close(out_pipe[1]);
-        close(err_pipe[0]); close(err_pipe[1]);
-        return 0;
-    }
-    argv_exec[0] = (char*)cmd;
-    if (argv_addr && nargs > 0) {
-        long long* raw = (long long*)(intptr_t)argv_addr;
-        for (long long i = 0; i < nargs; i++) {
-            argv_exec[i + 1] = (char*)(intptr_t)raw[i];
-        }
-    }
-    argv_exec[nargs + 1] = NULL;
-
-    pid_t pid = fork();
-    if (pid < 0) {
-        free(argv_exec);
-        close(in_pipe[0]); close(in_pipe[1]);
-        close(out_pipe[0]); close(out_pipe[1]);
-        close(err_pipe[0]); close(err_pipe[1]);
-        return 0;
-    }
-    if (pid == 0) {
-        close(in_pipe[1]);
-        close(out_pipe[0]);
-        close(err_pipe[0]);
-        dup2(in_pipe[0], STDIN_FILENO);
-        dup2(out_pipe[1], STDOUT_FILENO);
-        dup2(err_pipe[1], STDERR_FILENO);
-        close(in_pipe[0]);
-        close(out_pipe[1]);
-        close(err_pipe[1]);
-        if (cwd && *cwd) {
-            if (chdir(cwd) != 0) { /* ignore */ }
-        }
-        execvp(cmd, argv_exec);
-        _exit(127);
-    }
-
-    free(argv_exec);
-    close(in_pipe[0]);
-    close(out_pipe[1]);
-    close(err_pipe[1]);
-
-    int out_fl = fcntl(out_pipe[0], F_GETFL, 0);
-    if (out_fl >= 0) fcntl(out_pipe[0], F_SETFL, out_fl | O_NONBLOCK);
-    int err_fl = fcntl(err_pipe[0], F_GETFL, 0);
-    if (err_fl >= 0) fcntl(err_pipe[0], F_SETFL, err_fl | O_NONBLOCK);
-
-    SpecPipeHandle* h = (SpecPipeHandle*)malloc(sizeof(SpecPipeHandle));
-    if (!h) {
-        close(in_pipe[1]);
-        close(out_pipe[0]);
-        close(err_pipe[0]);
-        kill(pid, SIGTERM);
-        return 0;
-    }
-    h->in_fd = in_pipe[1];
-    h->out_fd = out_pipe[0];
-    h->err_fd = err_pipe[0];
-    h->child_pid = pid;
-    h->alive = 1;
-    h->exit_code = -1;
-    return (long long)(intptr_t)h;
-}
-
-static long long _spec_pipe_read_fd(int fd, long long buf_addr, long long max_len) {
-    if (fd < 0 || !buf_addr || max_len <= 0) return -1;
-    ssize_t n = read(fd, (void*)(intptr_t)buf_addr, (size_t)max_len);
-    if (n > 0) return (long long)n;
-    if (n == 0) return -1;
-    if (errno == EAGAIN || errno == EWOULDBLOCK || errno == EINTR) return 0;
-    return -1;
-}
-
-long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    return _spec_pipe_read_fd(h->out_fd, buf_addr, max_len);
-}
-
-long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    return _spec_pipe_read_fd(h->err_fd, buf_addr, max_len);
-}
-
-long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || h->in_fd < 0 || !buf_addr || len <= 0) return -1;
-    signal(SIGPIPE, SIG_IGN);
-    const char* p = (const char*)(intptr_t)buf_addr;
-    size_t left = (size_t)len;
-    size_t total = 0;
-    while (left > 0) {
-        ssize_t n = write(h->in_fd, p + total, left);
-        if (n > 0) {
-            total += (size_t)n;
-            left -= (size_t)n;
-        } else if (n < 0 && errno == EINTR) {
-            continue;
-        } else {
-            return total > 0 ? (long long)total : -1;
-        }
-    }
-    return (long long)total;
-}
-
-long long spec_pal_pipe_is_alive(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || !h->alive || h->child_pid <= 0) return 0;
-    int status = 0;
-    pid_t res = waitpid(h->child_pid, &status, WNOHANG);
-    if (res == 0) return 1;
-    if (res > 0) {
-        if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
-        else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
-    }
-    h->alive = 0;
-    return 0;
-}
-
-long long spec_pal_pipe_pid(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || h->child_pid <= 0) return 0;
-    return (long long)h->child_pid;
-}
-
-long long spec_pal_pipe_exit_code(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    if (h->exit_code < 0 && h->child_pid > 0) {
-        int status = 0;
-        pid_t res = waitpid(h->child_pid, &status, WNOHANG);
-        if (res > 0) {
-            if (WIFEXITED(status)) h->exit_code = WEXITSTATUS(status);
-            else if (WIFSIGNALED(status)) h->exit_code = 128 + WTERMSIG(status);
-            h->alive = 0;
-        }
-    }
-    return (long long)h->exit_code;
-}
-
-void spec_pal_pipe_close(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return;
-    if (h->in_fd >= 0) { close(h->in_fd); h->in_fd = -1; }
-    if (h->out_fd >= 0) { close(h->out_fd); h->out_fd = -1; }
-    if (h->err_fd >= 0) { close(h->err_fd); h->err_fd = -1; }
-    if (h->child_pid > 0 && h->alive) {
-        kill(h->child_pid, SIGTERM);
-        int status = 0;
-        if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
-            usleep(20000);
-            if (waitpid(h->child_pid, &status, WNOHANG) == 0) {
-                kill(h->child_pid, SIGKILL);
-                waitpid(h->child_pid, &status, 0);
-            }
-        }
-        h->alive = 0;
-    }
-    free(h);
-}
-#else
-typedef struct {
-    HANDLE in_write;
-    HANDLE out_read;
-    HANDLE err_read;
-    HANDLE h_process;
-    HANDLE h_thread;
-    int alive;
-    int exit_code;
-} SpecPipeHandle;
-
-long long spec_pal_pipe_spawn(long long cmd_cstr, long long argv_addr, long long nargs_ll, long long cwd_cstr) {
-    const char* cmd = (const char*)(intptr_t)cmd_cstr;
-    if (!cmd || !*cmd) return 0;
-    const char* cwd = (const char*)(intptr_t)cwd_cstr;
-
-    SECURITY_ATTRIBUTES sa;
-    memset(&sa, 0, sizeof(sa));
-    sa.nLength = sizeof(sa);
-    sa.bInheritHandle = TRUE;
-
-    HANDLE in_read = INVALID_HANDLE_VALUE, in_write = INVALID_HANDLE_VALUE;
-    HANDLE out_read = INVALID_HANDLE_VALUE, out_write = INVALID_HANDLE_VALUE;
-    HANDLE err_read = INVALID_HANDLE_VALUE, err_write = INVALID_HANDLE_VALUE;
-
-    if (!CreatePipe(&in_read, &in_write, &sa, 0)) return 0;
-    if (!CreatePipe(&out_read, &out_write, &sa, 0)) {
-        CloseHandle(in_read); CloseHandle(in_write);
-        return 0;
-    }
-    if (!CreatePipe(&err_read, &err_write, &sa, 0)) {
-        CloseHandle(in_read); CloseHandle(in_write);
-        CloseHandle(out_read); CloseHandle(out_write);
-        return 0;
-    }
-    SetHandleInformation(in_write, HANDLE_FLAG_INHERIT, 0);
-    SetHandleInformation(out_read, HANDLE_FLAG_INHERIT, 0);
-    SetHandleInformation(err_read, HANDLE_FLAG_INHERIT, 0);
-
-    char* cmd_line = _spec_win_build_cmdline(cmd, argv_addr, nargs_ll);
-    wchar_t* wcmd = cmd_line ? spec_win_utf8_to_wide(cmd_line) : NULL;
-    wchar_t* wcwd = (cwd && *cwd) ? spec_win_utf8_to_wide(cwd) : NULL;
-    free(cmd_line);
-    if (!wcmd) {
-        free(wcwd);
-        CloseHandle(in_read); CloseHandle(in_write);
-        CloseHandle(out_read); CloseHandle(out_write);
-        CloseHandle(err_read); CloseHandle(err_write);
-        return 0;
-    }
-
-    STARTUPINFOW si;
-    memset(&si, 0, sizeof(si));
-    si.cb = sizeof(si);
-    si.dwFlags = STARTF_USESTDHANDLES;
-    si.hStdInput = in_read;
-    si.hStdOutput = out_write;
-    si.hStdError = err_write;
-    PROCESS_INFORMATION pi;
-    memset(&pi, 0, sizeof(pi));
-
-    BOOL ok = CreateProcessW(NULL, wcmd, NULL, NULL, TRUE, CREATE_NO_WINDOW, NULL, wcwd, &si, &pi);
-    free(wcmd);
-    free(wcwd);
-    CloseHandle(in_read);
-    CloseHandle(out_write);
-    CloseHandle(err_write);
-
-    if (!ok) {
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        CloseHandle(err_read);
-        return 0;
-    }
-
-    SpecPipeHandle* h = (SpecPipeHandle*)malloc(sizeof(SpecPipeHandle));
-    if (!h) {
-        TerminateProcess(pi.hProcess, 1);
-        CloseHandle(pi.hProcess);
-        CloseHandle(pi.hThread);
-        CloseHandle(in_write);
-        CloseHandle(out_read);
-        CloseHandle(err_read);
-        return 0;
-    }
-    h->in_write = in_write;
-    h->out_read = out_read;
-    h->err_read = err_read;
-    h->h_process = pi.hProcess;
-    h->h_thread = pi.hThread;
-    h->alive = 1;
-    h->exit_code = -1;
-    return (long long)(intptr_t)h;
-}
-
-long long spec_pal_pipe_read(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    return _spec_win_pipe_read_nb(h->out_read, h->h_process, buf_addr, max_len, &h->alive);
-}
-
-long long spec_pal_pipe_read_err(long long handle_ll, long long buf_addr, long long max_len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    return _spec_win_pipe_read_nb(h->err_read, h->h_process, buf_addr, max_len, &h->alive);
-}
-
-long long spec_pal_pipe_write(long long handle_ll, long long buf_addr, long long len) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || h->in_write == INVALID_HANDLE_VALUE || !buf_addr || len <= 0) return -1;
-    DWORD written = 0;
-    if (!WriteFile(h->in_write, (const void*)(intptr_t)buf_addr, (DWORD)len, &written, NULL)) return -1;
-    return (long long)written;
-}
-
-long long spec_pal_pipe_is_alive(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || !h->alive || h->h_process == INVALID_HANDLE_VALUE) return 0;
-    if (WaitForSingleObject(h->h_process, 0) == WAIT_OBJECT_0) {
-        DWORD ec = 0;
-        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
-            h->exit_code = (int)ec;
-        }
-        h->alive = 0;
-        return 0;
-    }
-    return 1;
-}
-
-long long spec_pal_pipe_pid(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h || h->h_process == INVALID_HANDLE_VALUE) return 0;
-    return (long long)GetProcessId(h->h_process);
-}
-
-long long spec_pal_pipe_exit_code(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return -1;
-    if (h->exit_code < 0 && h->h_process != INVALID_HANDLE_VALUE) {
-        DWORD ec = 0;
-        if (GetExitCodeProcess(h->h_process, &ec) && ec != STILL_ACTIVE) {
-            h->exit_code = (int)ec;
-            h->alive = 0;
-        }
-    }
-    return (long long)h->exit_code;
-}
-
-void spec_pal_pipe_close(long long handle_ll) {
-    SpecPipeHandle* h = (SpecPipeHandle*)(intptr_t)handle_ll;
-    if (!h) return;
-    if (h->in_write != INVALID_HANDLE_VALUE) { CloseHandle(h->in_write); h->in_write = INVALID_HANDLE_VALUE; }
-    if (h->out_read != INVALID_HANDLE_VALUE) { CloseHandle(h->out_read); h->out_read = INVALID_HANDLE_VALUE; }
-    if (h->err_read != INVALID_HANDLE_VALUE) { CloseHandle(h->err_read); h->err_read = INVALID_HANDLE_VALUE; }
-    if (h->h_process != INVALID_HANDLE_VALUE) {
-        if (WaitForSingleObject(h->h_process, 50) != WAIT_OBJECT_0) {
-            TerminateProcess(h->h_process, 1);
-            WaitForSingleObject(h->h_process, 50);
-        }
-        CloseHandle(h->h_process);
-        h->h_process = INVALID_HANDLE_VALUE;
-    }
-    if (h->h_thread != INVALID_HANDLE_VALUE) { CloseHandle(h->h_thread); h->h_thread = INVALID_HANDLE_VALUE; }
-    h->alive = 0;
-    free(h);
-}
-#endif
+#endif /* !defined(__APPLE__) */
 long long spec_term_width(void) {
     long long w = 0;
     if (spec_pal_get_terminal_size(&w, NULL) && w > 0) return w;

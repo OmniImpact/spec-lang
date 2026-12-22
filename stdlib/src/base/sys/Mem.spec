@@ -9,8 +9,8 @@ Class is Mem{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'sysinternal', [Mem, Pool, Arc]],
-		['base', 'sys', as Conditional()]
+		['base', 'sysinternal', [Mem, Pool]],
+		['base', 'sys', [as Arc(), as Conditional()]]
 	];
 
 	## Minimum valid heap object address (values below this are null or unboxed scalars).
@@ -42,7 +42,7 @@ Class is Mem{
 	## Frees [ptr] immediately when cycle pruning is idle, or defers freeing until
 	## the active [Arc:prune] pass completes so concurrent graph visitors never read unmapped memory.
 	Function is freeDeferred(Int is ptr){
-		base:sysinternal:Arc:freeOrQuarantine(ptr: ptr, kind: 1);
+		Arc:freeOrQuarantine(ptr: ptr, kind: 1);
 	}
 
 	## Executes copy with [dst], [src], [bytes].
@@ -265,25 +265,25 @@ Class is Mem{
 	## Reclaims unreachable ARC reference cycles on demand using trial deletion.
 	## Returns the number of cyclic objects reclaimed. Safe to call in multithreaded programs.
 	Function of Int is prune(){
-		return base:sysinternal:Arc:prune();
+		return Arc:prune();
 	}
 
 	## Enables or disables stderr warnings when `Mem:prune()` reclaims reference cycles.
 	## Overrides the `SPEC_ARC_WARN` environment variable for the current process.
 	Function is setCycleWarning(Boolean is enabled){
-		base:sysinternal:Arc:setCycleWarning(enabled: enabled);
+		Arc:setCycleWarning(enabled: enabled);
 	}
 
 	## Configures automatic threshold-driven ARC cycle pruning.
 	## When [enabled] is `true`, pruning triggers automatically once pending possible
 	## roots reach [threshold] (with automatic backoff on live shared graphs).
 	Function is setAutoPrune(Boolean is enabled, Int is threshold: 4096){
-		base:sysinternal:Arc:setAutoPrune(enabled: enabled, threshold: threshold);
+		Arc:setAutoPrune(enabled: enabled, threshold: threshold);
 	}
 
 	## Returns the approximate number of pending possible ARC cycle roots.
 	Function of Int is pendingPossibleRoots(){
-		return base:sysinternal:Arc:pendingPossibleRoots();
+		return Arc:pendingPossibleRoots();
 	}
 
 	## Computes/returns call construct (`Any`) from [fnAddr].

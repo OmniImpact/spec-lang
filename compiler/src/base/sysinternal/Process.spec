@@ -6,26 +6,12 @@
 Class is Process{
 	replace [String] is namespace: ['base', 'sysinternal'];
 
-	## Executes an external system command [cmd_cstr] with C-string argument vector
-	## at [argv_addr] of length [nargs] and returns the process exit status code.
-	## Bound to `spec_pal_process_execute_cstr`.
-	Function of Int is pal_process_execute_cstr(Int is cmd_cstr, Int is argv_addr, Int is nargs);
-
-	## Spawns [cmd_cstr] directly with C-string argument vector at [argv_addr] of length
-	## [nargs] (without a shell) and writes 4 `i64` metrics (exit, wall_us, cpu_us, rss_kb)
-	## into [out_addr]. Bound to `spec_pal_process_measure_cstr`.
-	Function is pal_process_measure_cstr(Int is cmd_cstr, Int is argv_addr, Int is nargs, Int is out_addr);
-
 	## Terminates the current process with the given exit status.
 	## Bound to `spec_process_exit`.
 	Function is process_exit(Int is status);
 
 	## Returns the current process ID. Bound to `spec_process_get_pid`.
 	Function of Int is process_get_pid();
-
-	## Returns the C-string address of environment variable [key_cstr], or 0 if unset.
-	## Bound to `spec_pal_getenv`.
-	Function of Int is pal_getenv(Int is key_cstr);
 
 	## Returns the C-string address of the operating system name ('linux', 'macos', 'windows', or 'unknown').
 	## Bound to `spec_pal_os_name`.
@@ -43,18 +29,6 @@ Class is Process{
 
 	## Returns the number of hardware threads available. Bound to `spec_thread_count`.
 	Function of Int is thread_count();
-
-	## Returns current resident memory (KB) for process [pid], or `0` if unavailable.
-	## Bound to `spec_pal_pid_rss_kb`.
-	Function of Int is pal_pid_rss_kb(Int is pid);
-
-	## Returns cumulative CPU time (microseconds) for process [pid], or `0` if unavailable.
-	## Bound to `spec_pal_pid_cpu_us`.
-	Function of Int is pal_pid_cpu_us(Int is pid);
-
-	## Returns active OS thread count for process [pid], or `0` if unavailable.
-	## Bound to `spec_pal_pid_threads`.
-	Function of Int is pal_pid_threads(Int is pid);
 
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
 	## Bound to `spec_atomic_add`.
