@@ -116,38 +116,10 @@ void spec_panic_cast(const char* actual, const char* target) {
     exit(1);
 }
 
-bool spec_rt_is_subclass_of(const char* actual, const char* target, const char* const* pairs, long long pair_count) {
-    if (!actual || !target) return false;
-    if (actual == target || strcmp(actual, target) == 0) return true;
-    if (strcmp(target, "Any") == 0 || strcmp(target, "Stringable") == 0) return true;
-    const char* gen_sep = strstr(actual, "__");
-    size_t gen_base_len = gen_sep ? (size_t)(gen_sep - actual) : 0;
-    if (gen_base_len > 0 && strlen(target) == gen_base_len && memcmp(actual, target, gen_base_len) == 0) {
-        return true;
-    }
-    for (long long i = 0; i < pair_count; i++) {
-        const char* a = pairs[i * 2];
-        bool match_actual = (a == actual || strcmp(a, actual) == 0);
-        if (!match_actual && gen_base_len > 0 && strlen(a) == gen_base_len && memcmp(a, actual, gen_base_len) == 0) {
-            match_actual = true;
-        }
-        if (match_actual) {
-            const char* t = pairs[i * 2 + 1];
-            if (t == target || strcmp(t, target) == 0) return true;
-        }
-    }
-    return false;
-}
-
 void spec_panic_byte_range(long long v) {
     fprintf(stderr, "[Panic P004] Byte cast out of range: %lld (must be 0..255)\n", v);
     spec_print_backtrace();
     exit(1);
-}
-
-void spec_pal_format_float(double v, long long buf_addr) {
-    char* buf = (char*)(intptr_t)buf_addr;
-    if (buf) snprintf(buf, 64, "%.17g", v);
 }
 
 #ifdef _WIN32
@@ -171,7 +143,7 @@ long long spec_pal_random_bytes(long long dst_addr, long long len) {
 #endif
 }
 
-_Atomic int g_spec_active_threads = 0;
+extern _Atomic int g_spec_active_threads;
 
 static inline void spec_thread_enter(void) {
     atomic_fetch_add_explicit(&g_spec_active_threads, 1, memory_order_release);
@@ -183,32 +155,6 @@ static inline void spec_thread_leave(void) {
 
 static inline bool spec_is_multithreaded(void) {
     return atomic_load_explicit(&g_spec_active_threads, memory_order_acquire) > 0;
-}
-
-static _Atomic long long g_spec_rt_thread_seq = 0;
-
-static void spec_thread_enter_hook(void) {
-    spec_thread_enter();
-}
-
-static void spec_thread_leave_hook(void) {
-    spec_thread_leave();
-}
-
-static long long spec_thread_next_seq_hook(void) {
-    return atomic_fetch_add_explicit(&g_spec_rt_thread_seq, 1, memory_order_relaxed) + 1;
-}
-
-void spec_thread_rt_hooks(long long out_addr) {
-    if (!out_addr) return;
-    long long* out = (long long*)(intptr_t)out_addr;
-    out[0] = (long long)(intptr_t)&spec_fast_random_seed;
-    out[1] = (long long)(intptr_t)&Arc_retain;
-    out[2] = (long long)(intptr_t)&Arc_release;
-    out[3] = (long long)(intptr_t)&spec_pool_thread_cleanup;
-    out[4] = (long long)(intptr_t)&spec_thread_enter_hook;
-    out[5] = (long long)(intptr_t)&spec_thread_leave_hook;
-    out[6] = (long long)(intptr_t)&spec_thread_next_seq_hook;
 }
 
 #if defined(__APPLE__) && defined(__MACH__)
@@ -256,84 +202,29 @@ void spec_drain_async_tasks(void) {
     pthread_mutex_unlock(&spec_task_mutex);
 }
 
-typedef struct {
-    void* destroy_fn;
-    void* visit_fn;
-} SpecVisitEntry;
-
-static SpecVisitEntry* g_spec_visit_entries = NULL;
-static int32_t g_spec_visit_count = 0;
-static int32_t g_spec_visit_cap = 0;
-
-void spec_register_visit_entries(const SpecVisitEntry* entries, int32_t count) {
-    if (!entries || count <= 0) return;
-    if (g_spec_visit_count + count > g_spec_visit_cap) {
-        int32_t new_cap = g_spec_visit_cap ? g_spec_visit_cap * 2 : 64;
-        while (new_cap < g_spec_visit_count + count) new_cap *= 2;
-        SpecVisitEntry* nb = (SpecVisitEntry*)realloc(g_spec_visit_entries, (size_t)new_cap * sizeof(SpecVisitEntry));
-        if (!nb) return;
-        g_spec_visit_entries = nb;
-        g_spec_visit_cap = new_cap;
-    }
-    memcpy(g_spec_visit_entries + g_spec_visit_count, entries, (size_t)count * sizeof(SpecVisitEntry));
-    g_spec_visit_count += count;
-}
-
-void* spec_visit_registry_data(void) {
-    return (void*)g_spec_visit_entries;
-}
-
-int32_t spec_visit_registry_len(void) {
-    return g_spec_visit_count;
-}
-
-/* Unified thread-local OS error capture */
-#if defined(_MSC_VER)
-static __declspec(thread) long long _spec_os_last_errno = 0;
-static __declspec(thread) char _spec_os_last_err[512] = {0};
-#else
-static _Thread_local long long _spec_os_last_errno = 0;
-static _Thread_local char _spec_os_last_err[512] = {0};
-#endif
-
-void spec_os_set_error(long long code, const char* msg) {
-    _spec_os_last_errno = code;
-    if (msg) {
-        snprintf(_spec_os_last_err, sizeof(_spec_os_last_err), "%s", msg);
-    } else {
-        _spec_os_last_err[0] = '\0';
-    }
-}
-
+/* OS-specific errno capture (storage lives in LlvmRuntimePrelude: spec_os_set_error) */
 void spec_os_set_errno(void) {
 #if defined(_WIN32)
     DWORD err = GetLastError();
-    _spec_os_last_errno = (long long)err;
     if (err == 0) {
-        _spec_os_last_err[0] = '\0';
+        spec_os_set_error(0, NULL);
         return;
     }
+    char buf[512];
+    buf[0] = '\0';
     FormatMessageA(
         FORMAT_MESSAGE_FROM_SYSTEM | FORMAT_MESSAGE_IGNORE_INSERTS,
-        NULL, err, 0, _spec_os_last_err, (DWORD)sizeof(_spec_os_last_err), NULL
+        NULL, err, 0, buf, (DWORD)sizeof(buf), NULL
     );
+    spec_os_set_error((long long)err, buf);
 #else
     int err = errno;
-    _spec_os_last_errno = (long long)err;
     if (err == 0) {
-        _spec_os_last_err[0] = '\0';
+        spec_os_set_error(0, NULL);
         return;
     }
-    snprintf(_spec_os_last_err, sizeof(_spec_os_last_err), "%s", strerror(err));
+    spec_os_set_error((long long)err, strerror(err));
 #endif
-}
-
-long long spec_pal_os_last_errno(void) {
-    return _spec_os_last_errno;
-}
-
-long long spec_pal_os_last_error_cstr(void) {
-    return (long long)(intptr_t)_spec_os_last_err;
 }
 
 /* Dynamic library loader floor (base:sysinternal:DynLib) */

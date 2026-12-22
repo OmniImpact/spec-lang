@@ -6,7 +6,8 @@ Class of FileAbi is MacOsFileAbi{
 
 	merge [[String]] is using: [
 		['base', 'sys', [as DynLib(), as Mem(), SpinLock]],
-		['base', 'sysabi', 'interfaces', FileAbi]
+		['base', 'sysabi', 'interfaces', FileAbi],
+		['base', 'sysabi', 'macos', MacOsLibSystem]
 	];
 
 	SpinLock is initLock: ();
@@ -23,50 +24,31 @@ Class of FileAbi is MacOsFileAbi{
 	Int is fnRename: 0;
 	Int is fnMkstemp: 0;
 	Int is fnClose: 0;
-	Int is fnErrorPtr: 0;
-	Int is fnStrerror: 0;
 	Boolean is loaded: false;
 
 	local Function is ensureLoaded(){
-		if { loaded } then { return; }
 		initLock:lock();
 		if { !loaded } then {
-			local Int is lib: DynLib:open(path: '/usr/lib/libSystem.B.dylib');
-			if { lib != 0 } then {
-				fnFopen: DynLib:sym(handle: lib, name: 'fopen');
-				fnFread: DynLib:sym(handle: lib, name: 'fread');
-				fnFwrite: DynLib:sym(handle: lib, name: 'fwrite');
-				fnFseeko: DynLib:sym(handle: lib, name: 'fseeko');
-				fnFtello: DynLib:sym(handle: lib, name: 'ftello');
-				fnFflush: DynLib:sym(handle: lib, name: 'fflush');
-				fnFclose: DynLib:sym(handle: lib, name: 'fclose');
-				fnFerror: DynLib:sym(handle: lib, name: 'ferror');
-				fnAccess: DynLib:sym(handle: lib, name: 'access');
-				fnRemove: DynLib:sym(handle: lib, name: 'remove');
-				fnRename: DynLib:sym(handle: lib, name: 'rename');
-				fnMkstemp: DynLib:sym(handle: lib, name: 'mkstemp');
-				fnClose: DynLib:sym(handle: lib, name: 'close');
-				fnErrorPtr: DynLib:sym(handle: lib, name: '__error');
-				fnStrerror: DynLib:sym(handle: lib, name: 'strerror');
-			}
+			fnFopen: MacOsLibSystem:shared:sym(name: 'fopen');
+			fnFread: MacOsLibSystem:shared:sym(name: 'fread');
+			fnFwrite: MacOsLibSystem:shared:sym(name: 'fwrite');
+			fnFseeko: MacOsLibSystem:shared:sym(name: 'fseeko');
+			fnFtello: MacOsLibSystem:shared:sym(name: 'ftello');
+			fnFflush: MacOsLibSystem:shared:sym(name: 'fflush');
+			fnFclose: MacOsLibSystem:shared:sym(name: 'fclose');
+			fnFerror: MacOsLibSystem:shared:sym(name: 'ferror');
+			fnAccess: MacOsLibSystem:shared:sym(name: 'access');
+			fnRemove: MacOsLibSystem:shared:sym(name: 'remove');
+			fnRename: MacOsLibSystem:shared:sym(name: 'rename');
+			fnMkstemp: MacOsLibSystem:shared:sym(name: 'mkstemp');
+			fnClose: MacOsLibSystem:shared:sym(name: 'close');
 			loaded: true;
 		}
 		initLock:unlock();
 	}
 
-	local Function of Int is cstrOf(String is s){
-		local Int is a: Mem:objToAddr(obj: s);
-		return if({ a != 0 }, { Mem:loadI64(ptr: a, byteOffset: 0) }, { 0 });
-	}
-
 	replace Function of Int is lastErrorCstr(){
-		ensureLoaded();
-		if { fnErrorPtr == 0 || fnStrerror == 0 } then { return 0; }
-		local Int is ep: DynLib:callPtr(fnErrorPtr) as Int;
-		if { ep == 0 } then { return 0; }
-		local Int is err: Mem:loadS32(ptr: ep, byteOffset: 0);
-		if { err == 0 } then { return 0; }
-		return DynLib:callPtr(fnStrerror, err) as Int;
+		return MacOsLibSystem:shared:lastErrnoCstr();
 	}
 
 	replace Function of Int is fileRead(Int is pathCstr, Int is outLenAddr){
@@ -75,7 +57,7 @@ Class of FileAbi is MacOsFileAbi{
 		if { pathCstr == 0 || Mem:loadByte(ptr: pathCstr, byteOffset: 0) == 0 } then { return -1; }
 		if { fnFopen == 0 || fnFseeko == 0 || fnFtello == 0 || fnFread == 0 || fnFclose == 0 } then { return -1; }
 		local String is mode: 'rb';
-		local Int is f: DynLib:callPtr(fnFopen, pathCstr as RawPtr, cstrOf(s: mode) as RawPtr) as Int;
+		local Int is f: DynLib:callPtr(fnFopen, pathCstr as RawPtr, MacOsLibSystem:shared:cstrOf(s: mode) as RawPtr) as Int;
 		if { f == 0 } then { return -1; }
 		if { DynLib:callI32(fnFseeko, f as RawPtr, 0, 2) != 0 } then {
 			DynLib:callI32(fnFclose, f as RawPtr);
@@ -109,7 +91,7 @@ Class of FileAbi is MacOsFileAbi{
 		local Int is n: if({ len > 0 && dataAddr != 0 }, { len }, { 0 });
 		if { append != 0 && n == 0 } then { return 0; }
 		local String is mode: if({ append != 0 }, { 'ab' }, { 'wb' });
-		local Int is f: DynLib:callPtr(fnFopen, pathCstr as RawPtr, cstrOf(s: mode) as RawPtr) as Int;
+		local Int is f: DynLib:callPtr(fnFopen, pathCstr as RawPtr, MacOsLibSystem:shared:cstrOf(s: mode) as RawPtr) as Int;
 		if { f == 0 } then { return -1; }
 		local Int is written: 0;
 		if { n > 0 } then {
@@ -159,7 +141,7 @@ Class of FileAbi is MacOsFileAbi{
 		local Int is bLen: baseTpl:byteLength();
 		local Int is buf: Mem:alloc(bytes: bLen + 1);
 		if { buf == 0 } then { return 0; }
-		Mem:copy(dst: buf, src: cstrOf(s: baseTpl), bytes: bLen);
+		Mem:copy(dst: buf, src: MacOsLibSystem:shared:cstrOf(s: baseTpl), bytes: bLen);
 		Mem:storeByte(ptr: buf, byteOffset: bLen, val: 0);
 		local Int is fd: DynLib:callI32(fnMkstemp, buf as RawPtr);
 		if { fd < 0 } then {
@@ -175,7 +157,7 @@ Class of FileAbi is MacOsFileAbi{
 				return 0;
 			}
 			Mem:copy(dst: finalBuf, src: buf, bytes: bLen);
-			Mem:copy(dst: finalBuf + bLen, src: cstrOf(s: suffix), bytes: sLen);
+			Mem:copy(dst: finalBuf + bLen, src: MacOsLibSystem:shared:cstrOf(s: suffix), bytes: sLen);
 			Mem:storeByte(ptr: finalBuf, byteOffset: bLen + sLen, val: 0);
 			if { DynLib:callI32(fnRename, buf as RawPtr, finalBuf as RawPtr) != 0 } then {
 				Mem:free(ptr: finalBuf);

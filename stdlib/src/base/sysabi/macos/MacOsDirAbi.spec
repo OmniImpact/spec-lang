@@ -7,7 +7,7 @@ Class of DirAbi is MacOsDirAbi{
 	merge [[String]] is using: [
 		['base', 'sys', [as DynLib(), as Mem(), SpinLock]],
 		['base', 'sysabi', 'interfaces', DirAbi],
-		['base', 'sysabi', 'macos', MacOsDirLayout]
+		['base', 'sysabi', 'macos', [MacOsDirLayout, MacOsLibSystem]]
 	];
 
 	SpinLock is initLock: ();
@@ -21,35 +21,21 @@ Class of DirAbi is MacOsDirAbi{
 	Int is fnGetgrgidR: 0;
 	Int is fnNsGetExePath: 0;
 	Int is fnRealpath: 0;
-	Int is fnErrorPtr: 0;
-	Int is fnStrerror: 0;
 	Boolean is loaded: false;
 
-	local Function of Int is resolveInode64Sym(Int is lib, String is name){
-		local Int is p: DynLib:sym(handle: lib, name: "{{name}}\$INODE64");
-		if { p != 0 } then { return p; }
-		return DynLib:sym(handle: lib, name: name);
-	}
-
 	local Function is ensureLoaded(){
-		if { loaded } then { return; }
 		initLock:lock();
 		if { !loaded } then {
-			local Int is lib: DynLib:open(path: '/usr/lib/libSystem.B.dylib');
-			if { lib != 0 } then {
-				fnOpendir: resolveInode64Sym(lib: lib, name: MacOsDirLayout:SYM_OPENDIR);
-				fnReaddir: resolveInode64Sym(lib: lib, name: MacOsDirLayout:SYM_READDIR);
-				fnClosedir: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_CLOSEDIR);
-				fnStat: resolveInode64Sym(lib: lib, name: MacOsDirLayout:SYM_STAT);
-				fnMkdir: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_MKDIR);
-				fnRmdir: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_RMDIR);
-				fnGetpwuidR: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_GETPWUID_R);
-				fnGetgrgidR: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_GETGRGID_R);
-				fnNsGetExePath: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM__NSGETEXECUTABLEPATH);
-				fnRealpath: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_REALPATH);
-				fnErrorPtr: DynLib:sym(handle: lib, name: '__error');
-				fnStrerror: DynLib:sym(handle: lib, name: MacOsDirLayout:SYM_STRERROR);
-			}
+			fnOpendir: MacOsLibSystem:shared:symInode64(name: MacOsDirLayout:SYM_OPENDIR);
+			fnReaddir: MacOsLibSystem:shared:symInode64(name: MacOsDirLayout:SYM_READDIR);
+			fnClosedir: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_CLOSEDIR);
+			fnStat: MacOsLibSystem:shared:symInode64(name: MacOsDirLayout:SYM_STAT);
+			fnMkdir: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_MKDIR);
+			fnRmdir: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_RMDIR);
+			fnGetpwuidR: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_GETPWUID_R);
+			fnGetgrgidR: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_GETGRGID_R);
+			fnNsGetExePath: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM__NSGETEXECUTABLEPATH);
+			fnRealpath: MacOsLibSystem:shared:sym(name: MacOsDirLayout:SYM_REALPATH);
 			loaded: true;
 		}
 		initLock:unlock();
@@ -96,12 +82,7 @@ Class of DirAbi is MacOsDirAbi{
 	}
 
 	replace Function of Int is lastErrorCstr(){
-		ensureLoaded();
-		if { fnErrorPtr == 0 || fnStrerror == 0 } then { return 0; }
-		local Int is ep: DynLib:callPtr(fnErrorPtr) as Int;
-		if { ep == 0 } then { return 0; }
-		local Int is err: Mem:loadS32(ptr: ep, byteOffset: 0);
-		return DynLib:callPtr(fnStrerror, err) as Int;
+		return MacOsLibSystem:shared:lastErrnoCstr();
 	}
 
 	local Function of Int is resolveExePathInto(Int is bufAddr, Int is bufSize){

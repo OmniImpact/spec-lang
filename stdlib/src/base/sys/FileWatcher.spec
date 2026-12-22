@@ -9,14 +9,17 @@ Class is FileWatcher{
 		['base', 'sys', as Mem()],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as Time()],
-		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatchCollector]],
+		['base', 'sys', [FileInfo, FileWatchBackend, FileChangeKind, FileWatchEvent, FileWatchCollector, Process]],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'signal', Emitter],
 		['base', 'signal', Collector],
 		['base', 'struct', Array],
 		['base', 'struct', Map],
+		['base', 'sysabi', 'macos', MacOsFileWatcherAbi],
 		['base', 'sysinternal', FileWatcher]
 	];
+
+	held MacOsFileWatcherAbi is macAbi: ();
 
 	String is rootPath: '.';
 	Int is debounceMs: 100;
@@ -83,7 +86,11 @@ Class is FileWatcher{
 	local Function is registerDirsRecursive(String is dirPath){
 		local Int is dc: :cstrOf(s: dirPath);
 		if { dc == 0 } then { return; }
-		base:sysinternal:FileWatcher:pal_watch_add_dir(watch_handle: watchHandle, dir_cstr: dc);
+		if { Process:isMacOs } then {
+			FileWatcher:macAbi:addDir(watchHandle: watchHandle, dirCstr: dc);
+		} else {
+			base:sysinternal:FileWatcher:pal_watch_add_dir(watch_handle: watchHandle, dir_cstr: dc);
+		}
 		local Array of String is entries: Dir:dirList(path: dirPath);
 		local Int is i: 0;
 		while { i < entries:length() } {
@@ -184,7 +191,11 @@ Class is FileWatcher{
 		if { !forceFallback } then {
 			local Int is bBuf: Mem:alloc(bytes: 8);
 			Mem:storeI64(ptr: bBuf, byteOffset: 0, val: 3);
-			watchHandle: base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf);
+			watchHandle: if({ Process:isMacOs }, {
+				FileWatcher:macAbi:open(outBackendAddr: bBuf)
+			}, {
+				base:sysinternal:FileWatcher:pal_watch_open(out_backend_addr: bBuf)
+			});
 			local Int is bCode: Mem:loadI64(ptr: bBuf, byteOffset: 0);
 			Mem:free(ptr: bBuf);
 			activeBackend: :backendFromCode(code: bCode);
@@ -215,13 +226,23 @@ Class is FileWatcher{
 			local Int is pathBuf: Mem:alloc(bytes: 4096);
 			local Int is t: timeoutMs;
 			while { true } {
-				local Int is got: base:sysinternal:FileWatcher:pal_watch_poll(
-					watch_handle: watchHandle,
-					timeout_ms: t,
-					out_kind_addr: kindBuf,
-					out_path_buf: pathBuf,
-					path_cap: 4096
-				);
+				local Int is got: if({ Process:isMacOs }, {
+					FileWatcher:macAbi:poll(
+						watchHandle: watchHandle,
+						timeoutMs: t,
+						outKindAddr: kindBuf,
+						outPathBuf: pathBuf,
+						pathCap: 4096
+					)
+				}, {
+					base:sysinternal:FileWatcher:pal_watch_poll(
+						watch_handle: watchHandle,
+						timeout_ms: t,
+						out_kind_addr: kindBuf,
+						out_path_buf: pathBuf,
+						path_cap: 4096
+					)
+				});
 				if { got <= 0 } then {
 					Mem:free(ptr: kindBuf);
 					Mem:free(ptr: pathBuf);
@@ -298,7 +319,11 @@ Class is FileWatcher{
 		stopRequested: true;
 		running: false;
 		if { watchHandle != 0 } then {
-			base:sysinternal:FileWatcher:pal_watch_close(watch_handle: watchHandle);
+			if { Process:isMacOs } then {
+				FileWatcher:macAbi:close(watchHandle: watchHandle);
+			} else {
+				base:sysinternal:FileWatcher:pal_watch_close(watch_handle: watchHandle);
+			}
 			watchHandle: 0;
 		}
 	}

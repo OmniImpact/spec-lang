@@ -7,19 +7,81 @@ Class of WindowAbi is MacOsWindowAbi{
 	merge [[String]] is using: [
 		['base', 'math', as Math()],
 		['base', 'struct', Array],
-		['base', 'sys', [as DynLib(), as Mem()]],
+		['base', 'sys', [as DynLib(), as Mem(), SpinLock]],
 		['base', 'sysabi', 'interfaces', WindowAbi],
-		['base', 'sysabi', 'macos', [MacOsObjc, MacOsWindowCallbacks, MacOsWindowMenu, MacOsWindowState]]
+		['base', 'sysabi', 'macos', [MacOsLibSystem, MacOsObjc, MacOsWindowCallbacks, MacOsWindowMenu, MacOsWindowState]]
 	];
 
 	MacOsObjc is objc: ();
 	MacOsWindowMenu is menu: ();
 	Array of MacOsWindowState is windows: Array();
+	SpinLock is pendingLock: ();
+	Int is fnPthreadMainNp: 0;
 	Boolean is cursorHidden: false;
+	Boolean is hasPendingCursor: false;
+	Int is pendingCursorKind: 0;
+	Int is activeFiberEv: 0;
+
+	local Function of Boolean is isMainThread(){
+		if { fnPthreadMainNp == 0 } then {
+			fnPthreadMainNp: MacOsLibSystem:shared:sym(name: 'pthread_main_np');
+		}
+		if { fnPthreadMainNp == 0 } then { return true; }
+		return DynLib:callI32(fnPthreadMainNp) != 0;
+	}
+
+	local Function is flushPendingMainThreadOps(){
+		local Boolean is doCursor: false;
+		local Int is curKind: 0;
+		pendingLock:lock();
+		if { hasPendingCursor } then {
+			doCursor: true;
+			curKind: pendingCursorKind;
+			hasPendingCursor: false;
+		}
+		pendingLock:unlock();
+		if { doCursor } then { setCursor(handle: 0, kind: curKind); }
+		local Int is i: 0;
+		while { i < windows:length() } {
+			local MacOsWindowState is w: windows:get(index: i);
+			local Boolean is doTitle: false;
+			local String is nextTitle: '';
+			local Boolean is doMin: false;
+			local Int is nextMinW: 0;
+			local Int is nextMinH: 0;
+			local Boolean is doClose: false;
+			pendingLock:lock();
+			if { w:hasPendingTitle } then {
+				doTitle: true;
+				nextTitle: w:pendingTitle;
+				w:hasPendingTitle: false;
+			}
+			if { w:hasPendingMinSize } then {
+				doMin: true;
+				nextMinW: w:pendingMinW;
+				nextMinH: w:pendingMinH;
+				w:hasPendingMinSize: false;
+			}
+			if { w:hasPendingClose } then {
+				doClose: true;
+				w:hasPendingClose: false;
+			}
+			pendingLock:unlock();
+			if { doTitle && w:nswindow != 0 && !w:closed } then {
+				objc:m1Ptr(obj: w:nswindow, name: 'setTitle:', arg: objc:nsStr(s: nextTitle));
+			}
+			if { doMin && w:nswindow != 0 && !w:closed } then {
+				setMinSize(handle: i + 1, minW: nextMinW, minH: nextMinH);
+			}
+			if { doClose } then {
+				:close(handle: i + 1);
+			}
+			i: i + 1;
+		}
+	}
 
 	local Function of Int is cstrOf(String is s){
-		local Int is a: Mem:objToAddr(obj: s);
-		return if({ a != 0 }, { Mem:loadI64(ptr: a, byteOffset: 0) }, { 0 });
+		return MacOsLibSystem:shared:cstrOf(s: s);
 	}
 
 	local Function of Int is roundPx(Float is v){
@@ -551,12 +613,48 @@ Class of WindowAbi is MacOsWindowAbi{
 		}
 	}
 
+	local Function of Boolean is resumeLiveResizeFiber(){
+		local Int is cbSt: MacOsWindowCallbacks:stateBuf;
+		if { !objc:fiberReady || cbSt == 0 || Mem:loadI64(ptr: cbSt, byteOffset: 192) == 0 } then {
+			return false;
+		}
+		# Resume live-resize fiber WITHOUT an active outer autorelease pool,
+		# so CoreFoundation's per-callout pool on the fiber stack stays LIFO-nested.
+		Mem:storeI64(ptr: cbSt, byteOffset: 192, val: 0);
+		local Int is fnSwap: Mem:loadI64(ptr: cbSt, byteOffset: 144);
+		local Int is mainCtx: Mem:loadI64(ptr: cbSt, byteOffset: 152);
+		local Int is evCtx: Mem:loadI64(ptr: cbSt, byteOffset: 160);
+		DynLib:callI32(fnSwap, mainCtx as RawPtr, evCtx as RawPtr);
+		if { Mem:loadI64(ptr: cbSt, byteOffset: 192) != 0 } then {
+			local Int is rPool: objc:pushAutoreleasePool();
+			flushPendingMainThreadOps();
+			times windows:length() { (Int is rwi)
+				local MacOsWindowState is rw: windows:get(index: rwi);
+				if { !rw:closed } then { syncMetrics(w: rw); }
+			}
+			objc:popAutoreleasePool(pool: rPool);
+			return true;
+		}
+		if { activeFiberEv != 0 } then {
+			objc:m0(obj: activeFiberEv, name: 'release');
+			activeFiberEv: 0;
+		}
+		return false;
+	}
+
 	replace Function of Int is pollTimeout(Int is handle, Int is timeoutMs){
 		local Int is wIdx: findIdx(handle: handle);
 		if { wIdx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: wIdx);
 		if { w:closed } then { return 0; }
+		if { resumeLiveResizeFiber() } then { return 1; }
+		local Int is cbSt: MacOsWindowCallbacks:stateBuf;
 		local Int is pool: objc:pushAutoreleasePool();
+		flushPendingMainThreadOps();
+		if { w:closed || w:nswindow == 0 } then {
+			objc:popAutoreleasePool(pool: pool);
+			return 0;
+		}
 		if { !objc:m0Bool(obj: w:nswindow, name: 'isVisible') } then {
 			w:closed: true;
 			objc:popAutoreleasePool(pool: pool);
@@ -613,7 +711,27 @@ Class of WindowAbi is MacOsWindowAbi{
 						DynLib:callI8(objc:fnMsgSend, mm as RawPtr, objc:sel(name: 'performKeyEquivalent:') as RawPtr, ev as RawPtr);
 					}
 				} else if { etype != 10 && etype != 11 && etype != 22 } then {
-					objc:m1Ptr(obj: objc:nsApp, name: 'sendEvent:', arg: ev);
+					if { objc:fiberReady && cbSt != 0 } then {
+						# Retain ev and pop outer autorelease pool before swapcontext so
+						# CoreFoundation's per-callout pool on the fiber stack is never corrupted.
+						objc:m0(obj: ev, name: 'retain');
+						objc:popAutoreleasePool(pool: pool);
+						Mem:storeI64(ptr: cbSt, byteOffset: 168, val: ev);
+						Mem:storeI64(ptr: cbSt, byteOffset: 184, val: target:nswindow);
+						local Int is fnSwap2: Mem:loadI64(ptr: cbSt, byteOffset: 144);
+						local Int is mainCtx2: Mem:loadI64(ptr: cbSt, byteOffset: 152);
+						local Int is evCtx2: Mem:loadI64(ptr: cbSt, byteOffset: 160);
+						DynLib:callI32(fnSwap2, mainCtx2 as RawPtr, evCtx2 as RawPtr);
+						pool: objc:pushAutoreleasePool();
+						if { Mem:loadI64(ptr: cbSt, byteOffset: 192) != 0 } then {
+							activeFiberEv: ev;
+							draining: false;
+						} else {
+							objc:m0(obj: ev, name: 'release');
+						}
+					} else {
+						objc:m1Ptr(obj: objc:nsApp, name: 'sendEvent:', arg: ev);
+					}
 				}
 			}
 		}
@@ -647,6 +765,12 @@ Class of WindowAbi is MacOsWindowAbi{
 		local Int is idx: findIdx(handle: handle);
 		if { idx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
+		if { !isMainThread() } then {
+			pendingLock:lock();
+			w:hasPendingClose: true;
+			pendingLock:unlock();
+			return 0;
+		}
 		if { w:nswindow != 0 } then {
 			if { !w:closed } then {
 				objc:m1Ptr(obj: w:nswindow, name: 'close', arg: 0);
@@ -786,6 +910,14 @@ Class of WindowAbi is MacOsWindowAbi{
 		if { idx < 0 || titleCstr == 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
 		if { w:nswindow == 0 } then { return 0; }
+		if { !isMainThread() } then {
+			local String is owned: MacOsLibSystem:shared:cstrToOwnedStr(addr: titleCstr);
+			pendingLock:lock();
+			w:pendingTitle: owned;
+			w:hasPendingTitle: true;
+			pendingLock:unlock();
+			return 1;
+		}
 		objc:m1Ptr(obj: w:nswindow, name: 'setTitle:', arg: objc:nsStrFromCstr(cstr: titleCstr));
 		return 1;
 	}
@@ -797,6 +929,13 @@ Class of WindowAbi is MacOsWindowAbi{
 	}
 
 	replace Function of Int is setCursor(Int is handle, Int is kind){
+		if { !isMainThread() } then {
+			pendingLock:lock();
+			pendingCursorKind: kind;
+			hasPendingCursor: true;
+			pendingLock:unlock();
+			return 1;
+		}
 		local Int is cls: objc:cls(name: 'NSCursor');
 		if { cls == 0 } then { return 0; }
 		if { kind == 11 } then {
@@ -864,6 +1003,14 @@ Class of WindowAbi is MacOsWindowAbi{
 		if { idx < 0 } then { return 0; }
 		local MacOsWindowState is w: windows:get(index: idx);
 		if { w:nswindow == 0 } then { return 0; }
+		if { !isMainThread() } then {
+			pendingLock:lock();
+			w:pendingMinW: minW;
+			w:pendingMinH: minH;
+			w:hasPendingMinSize: true;
+			pendingLock:unlock();
+			return 1;
+		}
 		w:minW: minW;
 		w:minH: minH;
 		local Float is sf: w:scale();
@@ -1092,6 +1239,11 @@ Class of WindowAbi is MacOsWindowAbi{
 		if { img == 0 } then { return 0; }
 		objc:m1Ptr(obj: layer, name: 'setContents:', arg: img);
 		objc:releaseCgImage(img: img);
+		local Int is cbSt: MacOsWindowCallbacks:stateBuf;
+		if { cbSt != 0 && Mem:loadI64(ptr: cbSt, byteOffset: 192) != 0 } then {
+			local Int is clsTx: objc:cls(name: 'CATransaction');
+			if { clsTx != 0 } then { objc:m0(obj: clsTx, name: 'flush'); }
+		}
 		return 1;
 	}
 }

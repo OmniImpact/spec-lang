@@ -69,6 +69,14 @@ Class is MacOsWindowState{
 	Int is lastDroppedPtr: 0;
 	Int is clipUtf8Ptr: 0;
 
+	## Deferred main-thread AppKit mutations queued from worker threads.
+	Boolean is hasPendingTitle: false;
+	String is pendingTitle: '';
+	Boolean is hasPendingMinSize: false;
+	Int is pendingMinW: 0;
+	Int is pendingMinH: 0;
+	Boolean is hasPendingClose: false;
+
 	Function is initQueues(){
 		keyBuf: Mem:alloc(bytes: 256);
 		charBuf: Mem:alloc(bytes: 256);

@@ -40,7 +40,12 @@ if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 			mv "bootstrap/sysabi-${os_nm}.ll.gz.tmp" "bootstrap/sysabi-${os_nm}.ll.gz"
 		fi
 	done
-	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
+	if [ -f "bootstrap/runtime-macos.ll" ]; then
+		echo "Packaging bootstrap/runtime-macos.ll -> bootstrap/runtime-macos.ll.gz..."
+		gzip -n -c "bootstrap/runtime-macos.ll" > "bootstrap/runtime-macos.ll.gz.tmp"
+		mv "bootstrap/runtime-macos.ll.gz.tmp" "bootstrap/runtime-macos.ll.gz"
+	fi
+	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-macos.ll.gz 2>/dev/null || ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
 	exit 0
 fi
 
@@ -72,6 +77,17 @@ for os_nm in linux macos windows; do
 		fi
 	fi
 done
+if [ ! -f "bootstrap/runtime-macos.ll" ] || { [ -f "bootstrap/runtime-macos.ll.gz" ] && [ "bootstrap/runtime-macos.ll.gz" -nt "bootstrap/runtime-macos.ll" ]; }; then
+	if [ -f "bootstrap/runtime-macos.ll.gz" ]; then
+		if ! command -v gzip >/dev/null 2>&1; then
+			echo "Error: 'gzip' is required to decompress bootstrap/runtime-macos.ll.gz." >&2
+			exit 1
+		fi
+		echo "Decompressing bootstrap/runtime-macos.ll.gz -> bootstrap/runtime-macos.ll..."
+		gzip -dc "bootstrap/runtime-macos.ll.gz" > "bootstrap/runtime-macos.ll.tmp"
+		mv "bootstrap/runtime-macos.ll.tmp" "bootstrap/runtime-macos.ll"
+	fi
+fi
 
 if [ ! -f "bootstrap/spec.ll" ] || [ ! -f "bootstrap/spec_runtime.c" ]; then
 	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' or 'bootstrap/spec_runtime.c' not found." >&2
@@ -96,7 +112,7 @@ case "$OS_NAME" in
 		;;
 	Darwin*)
 		HOST_OS="macos"
-		EXTRA_LIBS="-framework AudioToolbox"
+		EXTRA_LIBS=""
 		;;
 	Linux*)
 		HOST_OS="linux"
@@ -323,8 +339,17 @@ check_core_utilities() {
 	fi
 }
 
-echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
-"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
+compile_runtime_obj() {
+	if [ "$HOST_OS" = "macos" ] && [ -f "bootstrap/runtime-macos.ll" ]; then
+		echo "Compiling bootstrap/runtime-macos.ll -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN} (0-C)..."
+		"${CLANG_BIN}" -O2 -Wno-override-module -x ir -c bootstrap/runtime-macos.ll -o /tmp/spec_bootstrap_runtime.o
+	else
+		echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
+		"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
+	fi
+}
+
+compile_runtime_obj
 
 OS_SHARDS_VERIFY_DIR="/tmp/spec_os_shards_verify_$$"
 for cycle in 1 2 3; do
@@ -340,6 +365,11 @@ for cycle in 1 2 3; do
 			shards_match=0
 		fi
 	done
+	if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" ]; then
+		if [ ! -f "bootstrap/runtime-macos.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"; then
+			shards_match=0
+		fi
+	fi
 	if [ "$shards_match" -eq 1 ] && file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
 		echo "Building final optimized bin/spec (-O2)..."
@@ -367,9 +397,19 @@ for cycle in 1 2 3; do
 		for os_nm in linux macos windows; do
 			cp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"
 		done
+		rt_changed=0
+		if [ -f "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" ]; then
+			if [ ! -f "bootstrap/runtime-macos.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"; then
+				cp "${OS_SHARDS_VERIFY_DIR}/runtime-macos.ll" "bootstrap/runtime-macos.ll"
+				rt_changed=1
+			fi
+		fi
 		if ! file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
 			cp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c
-			"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
+			rt_changed=1
+		fi
+		if [ "$rt_changed" -eq 1 ]; then
+			compile_runtime_obj
 		fi
 	else
 		rm -rf "$OS_SHARDS_VERIFY_DIR"

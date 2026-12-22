@@ -8,28 +8,38 @@ Class is MacOsWindowCallbacks{
 		['base', 'sys', [as DynLib(), as Mem()]]
 	];
 
-	## Shared flat callback state block (128 bytes):
-	##   [0]  fnMsgSend
-	##   [8]  selTag
-	##   [16] selWindow
-	##   [24] selDraggingPasteboard
-	##   [32] selPropertyListForType
-	##   [40] selCount
-	##   [48] selObjectAtIndex
-	##   [56] selUtf8String
-	##   [64] nsFilenamesPboardType
-	##   [72] menuQueuePtr (64 * 8 bytes)
-	##   [80] menuQHead
-	##   [88] menuQTail
-	##   [96] dropQueuePtr (64 * 16 bytes: [i*16]=nsWindow, [i*16+8]=cstrPtr)
+	## Shared flat callback state block (256 bytes):
+	##   [0]   fnMsgSend
+	##   [8]   selTag
+	##   [16]  selWindow
+	##   [24]  selDraggingPasteboard
+	##   [32]  selPropertyListForType
+	##   [40]  selCount
+	##   [48]  selObjectAtIndex
+	##   [56]  selUtf8String
+	##   [64]  nsFilenamesPboardType
+	##   [72]  menuQueuePtr (64 * 8 bytes)
+	##   [80]  menuQHead
+	##   [88]  menuQTail
+	##   [96]  dropQueuePtr (64 * 16 bytes: [i*16]=nsWindow, [i*16+8]=cstrPtr)
 	##   [104] dropQHead
 	##   [112] dropQTail
+	##   [120] selSendEvent
+	##   [128] selInLiveResize
+	##   [136] nsApp
+	##   [144] fnSwapcontext
+	##   [152] mainCtxPtr
+	##   [160] evCtxPtr
+	##   [168] pendingEv
+	##   [176] inSendEvent
+	##   [184] liveResizeWin
+	##   [192] yieldedDuringResize
 	held Int is stateBuf: MacOsWindowCallbacks:allocState();
 
 	local held Function of Int is allocState(){
-		local Int is p: Mem:alloc(bytes: 128);
+		local Int is p: Mem:alloc(bytes: 256);
 		if { p == 0 } then { return 0; }
-		Mem:set(dst: p, byteVal: 0, bytes: 128);
+		Mem:set(dst: p, byteVal: 0, bytes: 256);
 		local Int is mq: Mem:alloc(bytes: 512);
 		if { mq != 0 } then { Mem:set(dst: mq, byteVal: 0, bytes: 512); }
 		local Int is dq: Mem:alloc(bytes: 1024);
@@ -117,6 +127,55 @@ Class is MacOsWindowCallbacks{
 		if { next != head } then {
 			Mem:storeI64(ptr: mq, byteOffset: tail * 8, val: tag);
 			Mem:storeI64(ptr: st, byteOffset: 88, val: next);
+		}
+	}
+
+	## Dedicated fiber entry point for `[NSApp sendEvent:]` so AppKit's modal live-resize
+	## runloop can yield back to Spec's render loop on every frame.
+	held Function is sendEventFiberProc(){
+		while { true } {
+			local Int is st: MacOsWindowCallbacks:stateBuf;
+			if { st == 0 } then { return; }
+			local Int is ev: Mem:loadI64(ptr: st, byteOffset: 168);
+			if { ev != 0 } then {
+				Mem:storeI64(ptr: st, byteOffset: 168, val: 0);
+				Mem:storeI64(ptr: st, byteOffset: 176, val: 1);
+				Mem:storeI64(ptr: st, byteOffset: 192, val: 0);
+				local Int is ms: Mem:loadI64(ptr: st, byteOffset: 0);
+				local Int is app: Mem:loadI64(ptr: st, byteOffset: 136);
+				local Int is selSe: Mem:loadI64(ptr: st, byteOffset: 120);
+				if { ms != 0 && app != 0 && selSe != 0 } then {
+					DynLib:callVoid(ms, app as RawPtr, selSe as RawPtr, ev as RawPtr);
+				}
+				Mem:storeI64(ptr: st, byteOffset: 176, val: 0);
+				Mem:storeI64(ptr: st, byteOffset: 192, val: 0);
+			}
+			local Int is fnSwap: Mem:loadI64(ptr: st, byteOffset: 144);
+			local Int is evCtx: Mem:loadI64(ptr: st, byteOffset: 160);
+			local Int is mainCtx: Mem:loadI64(ptr: st, byteOffset: 152);
+			if { fnSwap == 0 || evCtx == 0 || mainCtx == 0 } then { return; }
+			DynLib:callI32(fnSwap, evCtx as RawPtr, mainCtx as RawPtr);
+		}
+	}
+
+	## CFRunLoopObserver callback (`kCFRunLoopBeforeWaiting`): yields to Spec during live window resize.
+	held Function is runloopObserverCb(Int is observer, Int is activity, Int is info){
+		local Int is st: MacOsWindowCallbacks:stateBuf;
+		if { st == 0 || Mem:loadI64(ptr: st, byteOffset: 176) == 0 } then { return; }
+		local Int is win: Mem:loadI64(ptr: st, byteOffset: 184);
+		if { win == 0 } then { return; }
+		local Int is ms: Mem:loadI64(ptr: st, byteOffset: 0);
+		local Int is selLr: Mem:loadI64(ptr: st, byteOffset: 128);
+		if { ms == 0 || selLr == 0 } then { return; }
+		local Int is lr: DynLib:callI8(ms, win as RawPtr, selLr as RawPtr);
+		if { lr != 0 } then {
+			Mem:storeI64(ptr: st, byteOffset: 192, val: 1);
+			local Int is fnSwap: Mem:loadI64(ptr: st, byteOffset: 144);
+			local Int is evCtx: Mem:loadI64(ptr: st, byteOffset: 160);
+			local Int is mainCtx: Mem:loadI64(ptr: st, byteOffset: 152);
+			if { fnSwap != 0 && evCtx != 0 && mainCtx != 0 } then {
+				DynLib:callI32(fnSwap, evCtx as RawPtr, mainCtx as RawPtr);
+			}
 		}
 	}
 }

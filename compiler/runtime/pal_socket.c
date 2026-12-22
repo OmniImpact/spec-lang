@@ -1,3 +1,20 @@
+#if defined(__APPLE__)
+// macOS uses pure-Spec MacOsSocketAbi (base:sysabi:macos) via libSystem.B.dylib.
+// These stubs satisfy linker references from non-macOS branches in base:net:Socket
+// until Linux and Windows port off the C PAL.
+long long spec_pal_tcp_connect(long long h, long long p, long long t) { (void)h; (void)p; (void)t; abort(); }
+long long spec_pal_tcp_listen(long long h, long long p, long long b) { (void)h; (void)p; (void)b; abort(); }
+long long spec_pal_socket_accept(long long fd) { (void)fd; abort(); }
+long long spec_pal_socket_send(long long fd, long long d, long long l) { (void)fd; (void)d; (void)l; abort(); }
+long long spec_pal_socket_recv(long long fd, long long d, long long m) { (void)fd; (void)d; (void)m; abort(); }
+long long spec_socket_close(long long fd) { (void)fd; abort(); }
+long long spec_socket_poll(long long fd, long long m, long long t) { (void)fd; (void)m; (void)t; abort(); }
+long long spec_socket_set_timeout(long long fd, long long t) { (void)fd; (void)t; abort(); }
+long long spec_pal_socket_local_port(long long fd) { (void)fd; abort(); }
+long long spec_pal_udp_bind(long long h, long long p) { (void)h; (void)p; abort(); }
+long long spec_pal_udp_sendto(long long fd, long long h, long long p, long long d, long long l) { (void)fd; (void)h; (void)p; (void)d; (void)l; abort(); }
+long long spec_pal_udp_recvfrom(long long fd, long long d, long long m, long long hb, long long hbl, long long po) { (void)fd; (void)d; (void)m; (void)hb; (void)hbl; (void)po; abort(); }
+#else
 static inline void _spec_set_sock_error(const char* msg) {
     spec_os_set_error(-1, msg ? msg : "Socket error");
 }
@@ -565,4 +582,5 @@ long long spec_pal_udp_recvfrom(long long fd, long long dst_addr, long long max_
     if (port_out_addr) *(long long*)(intptr_t)port_out_addr = peer_port;
     return (long long)n;
 }
+#endif
 #endif

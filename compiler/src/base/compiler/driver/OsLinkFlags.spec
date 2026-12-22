@@ -28,7 +28,7 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	replace Function of String is macos(){
-		return '-framework AudioToolbox';
+		return '';
 	}
 
 	replace Function of String is windows(){
@@ -36,6 +36,8 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	Function of Array of String is flags(){
-		return value():split(delimiter: ' ');
+		local String is v: value();
+		if { v == '' } then { return Array(); }
+		return v:split(delimiter: ' ');
 	}
 }

@@ -6,13 +6,15 @@ Class is MacOsObjc{
 
 	merge [[String]] is using: [
 		['base', 'sys', [as DynLib(), as Mem()]],
-		['base', 'sysabi', 'macos', MacOsWindowCallbacks]
+		['base', 'sysabi', 'macos', [MacOsLibSystem, MacOsWindowCallbacks, MacOsWindowLayout]]
 	];
 
 	Int is libObjc: 0;
 	Int is libAppKit: 0;
 	Int is libQuartz: 0;
 	Int is libCg: 0;
+	Int is libCf: 0;
+	Boolean is fiberReady: false;
 
 	Int is fnGetClass: 0;
 	Int is fnSelReg: 0;
@@ -95,9 +97,57 @@ Class is MacOsObjc{
 			Mem:storeI64(ptr: cbSt, byteOffset: 48, val: sel(name: 'objectAtIndex:'));
 			Mem:storeI64(ptr: cbSt, byteOffset: 56, val: sel(name: 'UTF8String'));
 			Mem:storeI64(ptr: cbSt, byteOffset: 64, val: filenamesPboardType);
+			Mem:storeI64(ptr: cbSt, byteOffset: 120, val: sel(name: 'sendEvent:'));
+			Mem:storeI64(ptr: cbSt, byteOffset: 128, val: sel(name: 'inLiveResize'));
+			Mem:storeI64(ptr: cbSt, byteOffset: 136, val: nsApp);
+			initLiveResizeFiber(cbSt: cbSt);
 		}
 		ready: true;
 		return true;
+	}
+
+	local Function is initLiveResizeFiber(Int is cbSt){
+		libCf: DynLib:open(path: '/System/Library/Frameworks/CoreFoundation.framework/CoreFoundation');
+		if { libCf == 0 } then { return; }
+		local Int is fnRlMain: DynLib:sym(handle: libCf, name: 'CFRunLoopGetMain');
+		local Int is fnObsCreate: DynLib:sym(handle: libCf, name: 'CFRunLoopObserverCreate');
+		local Int is fnRlAddObs: DynLib:sym(handle: libCf, name: 'CFRunLoopAddObserver');
+		local Int is pCommon: DynLib:sym(handle: libCf, name: 'kCFRunLoopCommonModes');
+		local Int is fnGetCtx: MacOsLibSystem:shared:sym(name: MacOsWindowLayout:SYM_GETCONTEXT);
+		local Int is fnMakeCtx: MacOsLibSystem:shared:sym(name: MacOsWindowLayout:SYM_MAKECONTEXT);
+		local Int is fnSwapCtx: MacOsLibSystem:shared:sym(name: MacOsWindowLayout:SYM_SWAPCONTEXT);
+		if { fnRlMain == 0 || fnObsCreate == 0 || fnRlAddObs == 0 || pCommon == 0 } then { return; }
+		if { fnGetCtx == 0 || fnMakeCtx == 0 || fnSwapCtx == 0 } then { return; }
+		local Int is commonModes: Mem:loadI64(ptr: pCommon, byteOffset: 0);
+		if { commonModes == 0 } then { return; }
+		local Int is mainCtx: Mem:alloc(bytes: MacOsWindowLayout:SIZE_UCONTEXT_T);
+		local Int is evCtx: Mem:alloc(bytes: MacOsWindowLayout:SIZE_UCONTEXT_T);
+		local Int is stackSz: 2097152;
+		local Int is evStack: Mem:alloc(bytes: stackSz);
+		if { mainCtx == 0 || evCtx == 0 || evStack == 0 } then {
+			if { mainCtx != 0 } then { Mem:free(ptr: mainCtx); }
+			if { evCtx != 0 } then { Mem:free(ptr: evCtx); }
+			if { evStack != 0 } then { Mem:free(ptr: evStack); }
+			return;
+		}
+		Mem:set(dst: mainCtx, byteVal: 0, bytes: MacOsWindowLayout:SIZE_UCONTEXT_T);
+		Mem:set(dst: evCtx, byteVal: 0, bytes: MacOsWindowLayout:SIZE_UCONTEXT_T);
+		DynLib:callI32(fnGetCtx, evCtx as RawPtr);
+		Mem:storeI64(ptr: evCtx, byteOffset: MacOsWindowLayout:OFF_UCONTEXT_T_UC_STACK_SS_SP, val: evStack);
+		Mem:storeI64(ptr: evCtx, byteOffset: MacOsWindowLayout:OFF_UCONTEXT_T_UC_STACK_SS_SIZE, val: stackSz);
+		Mem:storeI64(ptr: evCtx, byteOffset: MacOsWindowLayout:OFF_UCONTEXT_T_UC_LINK, val: mainCtx);
+		local RawPtr is fiberCb: MacOsWindowCallbacks:sendEventFiberProc;
+		DynLib:callVoid(fnMakeCtx, evCtx as RawPtr, fiberCb, 0);
+		Mem:storeI64(ptr: cbSt, byteOffset: 144, val: fnSwapCtx);
+		Mem:storeI64(ptr: cbSt, byteOffset: 152, val: mainCtx);
+		Mem:storeI64(ptr: cbSt, byteOffset: 160, val: evCtx);
+		local Int is rl: DynLib:callPtr(fnRlMain) as Int;
+		local RawPtr is obsCb: MacOsWindowCallbacks:runloopObserverCb;
+		local Int is obs: DynLib:callPtr(fnObsCreate, 0 as RawPtr, 32, 1, 0, obsCb, 0 as RawPtr) as Int;
+		if { rl != 0 && obs != 0 } then {
+			DynLib:callVoid(fnRlAddObs, rl as RawPtr, obs as RawPtr, commonModes as RawPtr);
+			fiberReady: true;
+		}
 	}
 
 	Function of Int is cls(String is name){

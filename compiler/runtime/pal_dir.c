@@ -236,6 +236,17 @@ long long spec_pal_gid_name(long long gid, long long out_buf_addr, long long cap
 
 /* ---------- OS File Watcher PAL ---------- */
 
+#if defined(__APPLE__)
+// macOS uses pure-Spec MacOsFileWatcherAbi (base:sysabi:macos) via libSystem.B.dylib kqueue.
+// These stubs satisfy linker references from non-macOS branches in base:sys:FileWatcher
+// until Linux and Windows port off the C PAL.
+long long spec_pal_watch_open(long long out_backend_addr) { (void)out_backend_addr; abort(); }
+bool spec_pal_watch_add_dir(long long watch_handle, long long dir_cstr) { (void)watch_handle; (void)dir_cstr; abort(); }
+long long spec_pal_watch_poll(long long watch_handle, long long timeout_ms, long long out_kind_addr, long long out_path_buf, long long path_cap) {
+    (void)watch_handle; (void)timeout_ms; (void)out_kind_addr; (void)out_path_buf; (void)path_cap; abort();
+}
+void spec_pal_watch_close(long long watch_handle) { (void)watch_handle; abort(); }
+#else
 typedef struct {
     int kind; /* 0=CREATED, 1=MODIFIED, 2=DELETED, 3=RENAMED */
     char* path;
@@ -657,3 +668,4 @@ void spec_pal_watch_close(long long watch_handle) {
     free(ctx->q);
     free(ctx);
 }
+#endif /* !defined(__APPLE__) */

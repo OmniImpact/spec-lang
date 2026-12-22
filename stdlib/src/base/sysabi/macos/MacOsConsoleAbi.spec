@@ -7,7 +7,7 @@ Class of ConsoleAbi is MacOsConsoleAbi{
 	merge [[String]] is using: [
 		['base', 'sys', [as DynLib(), as Mem(), SpinLock]],
 		['base', 'sysabi', 'interfaces', ConsoleAbi],
-		['base', 'sysabi', 'macos', MacOsConsoleLayout]
+		['base', 'sysabi', 'macos', [MacOsConsoleLayout, MacOsLibSystem]]
 	];
 
 	## Symbol table (8 x i64): [0]=read, [1]=write, [2]=isatty, [3]=ioctl, [4]=tcgetattr, [5]=tcsetattr, [6]=poll, [7]=getenv.
@@ -24,20 +24,16 @@ Class of ConsoleAbi is MacOsConsoleAbi{
 	Int is rawStateBuf: 0;
 
 	local Function is ensureLoaded(){
-		if { loaded } then { return; }
 		initLock:lock();
 		if { !loaded } then {
-			local Int is lib: DynLib:open(path: '/usr/lib/libSystem.B.dylib');
-			if { lib != 0 } then {
-				fnRead: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_READ);
-				fnWrite: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_WRITE);
-				fnIsatty: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_ISATTY);
-				fnIoctl: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_IOCTL);
-				fnTcgetattr: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_TCGETATTR);
-				fnTcsetattr: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_TCSETATTR);
-				fnPoll: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_POLL);
-				fnGetenv: DynLib:sym(handle: lib, name: MacOsConsoleLayout:SYM_GETENV);
-			}
+			fnRead: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_READ);
+			fnWrite: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_WRITE);
+			fnIsatty: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_ISATTY);
+			fnIoctl: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_IOCTL);
+			fnTcgetattr: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_TCGETATTR);
+			fnTcsetattr: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_TCSETATTR);
+			fnPoll: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_POLL);
+			fnGetenv: MacOsLibSystem:shared:sym(name: MacOsConsoleLayout:SYM_GETENV);
 			loaded: true;
 		}
 		initLock:unlock();
@@ -252,8 +248,7 @@ Class of ConsoleAbi is MacOsConsoleAbi{
 		ensureLoaded();
 		local Int is fEnv: fnGetenv;
 		if { fEnv == 0 } then { return fallback; }
-		local Int is kAddr: Mem:objToAddr(obj: key);
-		local Int is kCstr: if({ kAddr != 0 }, { Mem:loadI64(ptr: kAddr, byteOffset: 0) }, { 0 });
+		local Int is kCstr: MacOsLibSystem:shared:cstrOf(s: key);
 		if { kCstr == 0 } then { return fallback; }
 		local Int is vPtr: DynLib:callI64(fEnv, kCstr as RawPtr);
 		if { vPtr == 0 } then { return fallback; }
