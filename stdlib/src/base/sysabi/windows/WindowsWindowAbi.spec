@@ -19,10 +19,11 @@ Class of WindowAbi is WindowsWindowAbi{
 	# 25: GetMonitorInfoW, 26: OpenClipboard, 27: CloseClipboard, 28: EmptyClipboard, 29: GetClipboardData
 	# 30: SetClipboardData, 31: SetProcessDPIAware, 32: GetModuleHandleW, 33: DragAcceptFiles
 	held Int is fnTable: WindowsWindowAbi():buildTable();
-	# Aux table slots (8 bytes each, 12 slots = 96 bytes):
+	# Aux table slots (8 bytes each, 15 slots = 120 bytes):
 	#  0: CreateCompatibleDC, 1: DeleteDC, 2: SelectObject, 3: DeleteObject, 4: CreateDIBSection
 	#  5: CreateBitmap, 6: UpdateLayeredWindow, 7: GlobalAlloc, 8: GlobalLock, 9: GlobalUnlock
 	# 10: GetDpiForWindow, 11: SetProcessDpiAwarenessContext
+	# 12: ConvertThreadToFiber, 13: CreateFiber, 14: SwitchToFiber
 	held Int is auxTable: WindowsWindowAbi():buildAuxTable();
 
 	Function of Int is buildTable(){
@@ -74,7 +75,7 @@ Class of WindowAbi is WindowsWindowAbi{
 		local Int is g32: DynLib:open(path: 'gdi32.dll');
 		local Int is k32: DynLib:open(path: 'kernel32.dll');
 		if { u32 == 0 || g32 == 0 || k32 == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 96);
+		local Int is t: Mem:alloc(bytes: 120);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: g32, name: 'CreateCompatibleDC'));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: g32, name: 'DeleteDC'));
@@ -88,6 +89,9 @@ Class of WindowAbi is WindowsWindowAbi{
 		Mem:storeI64(ptr: t, byteOffset: 72, val: DynLib:sym(handle: k32, name: 'GlobalUnlock'));
 		Mem:storeI64(ptr: t, byteOffset: 80, val: DynLib:sym(handle: u32, name: 'GetDpiForWindow'));
 		Mem:storeI64(ptr: t, byteOffset: 88, val: DynLib:sym(handle: u32, name: 'SetProcessDpiAwarenessContext'));
+		Mem:storeI64(ptr: t, byteOffset: 96, val: DynLib:sym(handle: k32, name: 'ConvertThreadToFiber'));
+		Mem:storeI64(ptr: t, byteOffset: 104, val: DynLib:sym(handle: k32, name: 'CreateFiber'));
+		Mem:storeI64(ptr: t, byteOffset: 112, val: DynLib:sym(handle: k32, name: 'SwitchToFiber'));
 		return t;
 	}
 
@@ -252,22 +256,53 @@ Class of WindowAbi is WindowsWindowAbi{
 		msg:free();
 	}
 
+	local Function of Int is ensureFibers(){
+		local Int is fs: WindowsWindowState:fiberState;
+		if { fs == 0 } then { return 0; }
+		local Int is mainF: Mem:loadI64(ptr: fs, byteOffset: 0);
+		if { mainF == 0 } then {
+			local Int is fConv: auxAt(slot: 12);
+			if { fConv != 0 } then {
+				mainF: DynLib:callPtr(fConv, 0 as RawPtr) as Int;
+				if { mainF != 0 } then { Mem:storeI64(ptr: fs, byteOffset: 0, val: mainF); }
+			}
+		}
+		local Int is msgF: Mem:loadI64(ptr: fs, byteOffset: 8);
+		if { msgF == 0 && mainF != 0 } then {
+			local Int is fCreate: auxAt(slot: 13);
+			if { fCreate != 0 } then {
+				local RawPtr is procPtr: WindowsWindowCallbacks:msgFiberProc;
+				msgF: DynLib:callPtr(fCreate, 0, procPtr, 0 as RawPtr) as Int;
+				if { msgF != 0 } then { Mem:storeI64(ptr: fs, byteOffset: 8, val: msgF); }
+			}
+		}
+		return msgF;
+	}
+
 	replace Function of Int is poll(Int is handle){
-		local Int is slot: WindowsWindowState:slotFor(handle: handle);
-		if { slot == 0 } then { return 0; }
-		pumpMessages();
-		return if({ Mem:loadS32(ptr: slot, byteOffset: 4) != 0 }, { 0 }, { 1 });
+		return pollTimeout(handle: handle, timeoutMs: 0);
 	}
 
 	replace Function of Int is pollTimeout(Int is handle, Int is timeoutMs){
 		local Int is slot: WindowsWindowState:slotFor(handle: handle);
 		if { slot == 0 } then { return 0; }
-		local Int is fWait: fnAt(slot: 12);
-		if { fWait != 0 && timeoutMs > 0 } then {
-			# QS_ALLINPUT = 0x04FF
-			DynLib:callU32(fWait, 0, 0 as RawPtr, 0, timeoutMs & 4294967295, 1279);
+		local Int is msgF: ensureFibers();
+		local Int is fSwitch: auxAt(slot: 14);
+		local Int is fs: WindowsWindowState:fiberState;
+		if { msgF != 0 && fSwitch != 0 && fs != 0 } then {
+			local Int is tMs: if({ timeoutMs > 0 }, { timeoutMs }, { 0 });
+			Mem:storeI32(ptr: fs, byteOffset: 20, val: tMs);
+			Mem:storeI32(ptr: fs, byteOffset: 24, val: 1);
+			DynLib:callVoid(fSwitch, msgF as RawPtr);
+			Mem:storeI32(ptr: fs, byteOffset: 24, val: 0);
+		} else {
+			local Int is fWait: fnAt(slot: 12);
+			if { fWait != 0 && timeoutMs > 0 } then {
+				# QS_ALLINPUT = 0x04FF
+				DynLib:callU32(fWait, 0, 0 as RawPtr, 0, timeoutMs & 4294967295, 1279);
+			}
+			pumpMessages();
 		}
-		pumpMessages();
 		return if({ Mem:loadS32(ptr: slot, byteOffset: 4) != 0 }, { 0 }, { 1 });
 	}
 
@@ -782,11 +817,10 @@ Class of WindowAbi is WindowsWindowAbi{
 			bf:setByte(offset: 0, val: WindowsWindowLayout:AC_SRC_OVER);
 			bf:setByte(offset: 2, val: 255);
 			bf:setByte(offset: 3, val: WindowsWindowLayout:AC_SRC_ALPHA);
-			local Int is bfVal: bf:getU32(offset: 0);
 			local Int is updOk: DynLib:callI32(
 				fUpd, hwnd as RawPtr, screenDc as RawPtr, ptDst:addr() as RawPtr,
 				sz:addr() as RawPtr, memDc as RawPtr, ptSrc:addr() as RawPtr,
-				0, bfVal, WindowsWindowLayout:ULW_ALPHA
+				0, bf:addr() as RawPtr, WindowsWindowLayout:ULW_ALPHA
 			);
 			ok: if({ updOk != 0 }, { 1 }, { 0 });
 			wr:free();
@@ -828,10 +862,8 @@ Class of WindowAbi is WindowsWindowAbi{
 		bmi:setI32(offset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIHEIGHT, val: -height);
 		bmi:setByte(offset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIPLANES, val: 1);
 		bmi:setByte(offset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIBITCOUNT, val: 32);
-		local Int is dw: Mem:loadS32(ptr: slot, byteOffset: 80);
-		local Int is dh: Mem:loadS32(ptr: slot, byteOffset: 84);
 		local Int is drawn: DynLib:callI32(
-			stretchFn, hdc as RawPtr, 0, 0, if({ dw > 0 }, { dw }, { width }), if({ dh > 0 }, { dh }, { height }),
+			stretchFn, hdc as RawPtr, 0, 0, width, height,
 			0, 0, width, height, pixelsAddr as RawPtr, bmi:addr() as RawPtr,
 			WindowsWindowLayout:DIB_RGB_COLORS, WindowsWindowLayout:SRCCOPY
 		);

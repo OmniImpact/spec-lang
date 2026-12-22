@@ -36,6 +36,8 @@ Class is WindowsWindowState{
 	held Int is classRegistered: WindowsWindowState():allocFlag();
 	held Int is dpiInitialized: WindowsWindowState():allocFlag();
 	held Int is physicalDpiFlag: WindowsWindowState():allocFlag();
+	# Fiber modal-loop state: 0: mainFiber (i64), 8: msgFiber (i64), 16: inModalLoop (i32), 20: modalTimeoutMs (i32), 24: inMsgFiber (i32)
+	held Int is fiberState: WindowsWindowState():allocFiberState();
 
 	Function of Int is allocTable(){
 		local Int is bytes: 32 * 256;
@@ -47,6 +49,12 @@ Class is WindowsWindowState{
 	Function of Int is allocFlag(){
 		local Int is p: Mem:alloc(bytes: 8);
 		if { p != 0 } then { Mem:set(dst: p, byteVal: 0, bytes: 8); }
+		return p;
+	}
+
+	Function of Int is allocFiberState(){
+		local Int is p: Mem:alloc(bytes: 32);
+		if { p != 0 } then { Mem:set(dst: p, byteVal: 0, bytes: 32); }
 		return p;
 	}
 

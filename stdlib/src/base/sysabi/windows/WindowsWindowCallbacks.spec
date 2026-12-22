@@ -9,11 +9,12 @@ Class is WindowsWindowCallbacks{
 		['base', 'sysabi', 'windows', [WindowsWindowLayout, WindowsWindowState]]
 	];
 
-	# Native table slots (8 bytes each, 16 slots = 128 bytes):
-	# 0: DefWindowProcW, 1: GetWindowLongPtrW, 2: DestroyWindow, 3: SetCapture, 4: ReleaseCapture
-	# 5: TrackMouseEvent, 6: GetKeyState, 7: MapVirtualKeyW, 8: SetCursor, 9: BeginPaint
+	# Native table slots (8 bytes each, 23 slots = 184 bytes):
+	#  0: DefWindowProcW, 1: GetWindowLongPtrW, 2: DestroyWindow, 3: SetCapture, 4: ReleaseCapture
+	#  5: TrackMouseEvent, 6: GetKeyState, 7: MapVirtualKeyW, 8: SetCursor, 9: BeginPaint
 	# 10: EndPaint, 11: StretchDIBits, 12: SetWindowPos, 13: DragQueryFileW, 14: DragFinish
-	# 15: WideCharToMultiByte
+	# 15: WideCharToMultiByte, 16: SetTimer, 17: KillTimer, 18: SwitchToFiber
+	# 19: PeekMessageW, 20: MsgWaitForMultipleObjects, 21: TranslateMessage, 22: DispatchMessageW
 	held Int is fnTable: WindowsWindowCallbacks():buildTable();
 
 	Function of Int is buildTable(){
@@ -22,7 +23,7 @@ Class is WindowsWindowCallbacks{
 		local Int is s32: DynLib:open(path: 'shell32.dll');
 		local Int is k32: DynLib:open(path: 'kernel32.dll');
 		if { u32 == 0 || g32 == 0 || s32 == 0 || k32 == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 128);
+		local Int is t: Mem:alloc(bytes: 184);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_DEFWINDOWPROCW));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_GETWINDOWLONGPTRW));
@@ -40,6 +41,13 @@ Class is WindowsWindowCallbacks{
 		Mem:storeI64(ptr: t, byteOffset: 104, val: DynLib:sym(handle: s32, name: 'DragQueryFileW'));
 		Mem:storeI64(ptr: t, byteOffset: 112, val: DynLib:sym(handle: s32, name: 'DragFinish'));
 		Mem:storeI64(ptr: t, byteOffset: 120, val: DynLib:sym(handle: k32, name: 'WideCharToMultiByte'));
+		Mem:storeI64(ptr: t, byteOffset: 128, val: DynLib:sym(handle: u32, name: 'SetTimer'));
+		Mem:storeI64(ptr: t, byteOffset: 136, val: DynLib:sym(handle: u32, name: 'KillTimer'));
+		Mem:storeI64(ptr: t, byteOffset: 144, val: DynLib:sym(handle: k32, name: 'SwitchToFiber'));
+		Mem:storeI64(ptr: t, byteOffset: 152, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_PEEKMESSAGEW));
+		Mem:storeI64(ptr: t, byteOffset: 160, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_MSGWAITFORMULTIPLEOBJECTS));
+		Mem:storeI64(ptr: t, byteOffset: 168, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_TRANSLATEMESSAGE));
+		Mem:storeI64(ptr: t, byteOffset: 176, val: DynLib:sym(handle: u32, name: WindowsWindowLayout:SYM_DISPATCHMESSAGEW));
 		return t;
 	}
 
@@ -238,10 +246,8 @@ Class is WindowsWindowCallbacks{
 				Mem:storeI32(ptr: bmi, byteOffset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIHEIGHT, val: -ph);
 				Mem:storeByte(ptr: bmi, byteOffset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIPLANES, val: 1);
 				Mem:storeByte(ptr: bmi, byteOffset: WindowsWindowLayout:OFF_BITMAPINFOHEADER_BIBITCOUNT, val: 32);
-				local Int is dw: Mem:loadS32(ptr: slot, byteOffset: 80);
-				local Int is dh: Mem:loadS32(ptr: slot, byteOffset: 84);
 				DynLib:callI32(
-					fStretch, hdc, 0, 0, if({ dw > 0 }, { dw }, { pw }), if({ dh > 0 }, { dh }, { ph }),
+					fStretch, hdc, 0, 0, pw, ph,
 					0, 0, pw, ph, pix as RawPtr, bmi as RawPtr,
 					WindowsWindowLayout:DIB_RGB_COLORS, WindowsWindowLayout:SRCCOPY
 				);
@@ -250,6 +256,80 @@ Class is WindowsWindowCallbacks{
 		}
 		DynLib:callI32(fEnd, hwnd, ps as RawPtr);
 		Mem:free(ptr: ps);
+	}
+
+	local held Function is yieldModal(){
+		local Int is fs: WindowsWindowState:fiberState;
+		if { fs == 0 || Mem:loadS32(ptr: fs, byteOffset: 16) == 0 || Mem:loadS32(ptr: fs, byteOffset: 24) == 0 } then { return; }
+		local Int is mainF: Mem:loadI64(ptr: fs, byteOffset: 0);
+		local Int is fSwitch: WindowsWindowCallbacks:fnAt(slot: 18);
+		if { mainF != 0 && fSwitch != 0 } then { DynLib:callVoid(fSwitch, mainF as RawPtr); }
+	}
+
+	local held Function of Int is handleSizeMove(Int is slot, RawPtr is hwnd, Int is msg, Int is wp){
+		local Int is fs: WindowsWindowState:fiberState;
+		if { msg == 561 } then {
+			# WM_ENTERSIZEMOVE: only enter fiber-yielding modal loop when pumping inside msgFiber.
+			if { fs != 0 && Mem:loadS32(ptr: fs, byteOffset: 24) != 0 } then {
+				Mem:storeI32(ptr: fs, byteOffset: 16, val: 1);
+				local Int is fSetTmr: WindowsWindowCallbacks:fnAt(slot: 16);
+				if { fSetTmr != 0 } then { DynLib:callPtr(fSetTmr, hwnd, 1, 16, 0 as RawPtr); }
+			}
+			return 1;
+		}
+		if { msg == 562 } then {
+			# WM_EXITSIZEMOVE
+			local Int is fKillTmr: WindowsWindowCallbacks:fnAt(slot: 17);
+			if { fKillTmr != 0 } then { DynLib:callI32(fKillTmr, hwnd, 1); }
+			if { fs != 0 } then { Mem:storeI32(ptr: fs, byteOffset: 16, val: 0); }
+			return 1;
+		}
+		if { msg == 275 && wp == 1 && fs != 0 && Mem:loadS32(ptr: fs, byteOffset: 16) != 0 } then {
+			# WM_TIMER
+			WindowsWindowCallbacks:yieldModal();
+			return 1;
+		}
+		return 0;
+	}
+
+	local held Function is handleDpiChanged(Int is slot, RawPtr is hwnd, Int is wp, Int is lp){
+		local Int is newDpi: wp & 65535;
+		if { newDpi > 0 } then { Mem:storeI32(ptr: slot, byteOffset: 96, val: newDpi); }
+		local Int is fPos: WindowsWindowCallbacks:fnAt(slot: 12);
+		if { fPos != 0 && lp != 0 } then {
+			local Int is rx: Mem:loadS32(ptr: lp, byteOffset: 0);
+			local Int is ry: Mem:loadS32(ptr: lp, byteOffset: 4);
+			local Int is rw: Mem:loadS32(ptr: lp, byteOffset: 8) - rx;
+			local Int is rh: Mem:loadS32(ptr: lp, byteOffset: 12) - ry;
+			DynLib:callI32(fPos, hwnd, 0 as RawPtr, rx, ry, rw, rh, WindowsWindowLayout:SWP_NOZORDER | WindowsWindowLayout:SWP_NOACTIVATE);
+		}
+	}
+
+	## Flat C-ABI Win32 fiber entry point (`LPFIBER_START_ROUTINE`) pumping messages and yielding on modal resize.
+	held Function is msgFiberProc(RawPtr is param){
+		local Int is fs: WindowsWindowState:fiberState;
+		local Int is fPeek: WindowsWindowCallbacks:fnAt(slot: 19);
+		local Int is fWait: WindowsWindowCallbacks:fnAt(slot: 20);
+		local Int is fTrans: WindowsWindowCallbacks:fnAt(slot: 21);
+		local Int is fDisp: WindowsWindowCallbacks:fnAt(slot: 22);
+		local Int is fSwitch: WindowsWindowCallbacks:fnAt(slot: 18);
+		if { fs == 0 || fPeek == 0 || fTrans == 0 || fDisp == 0 || fSwitch == 0 } then { return; }
+		local Int is msg: Mem:alloc(bytes: WindowsWindowLayout:SIZE_MSG);
+		if { msg == 0 } then { return; }
+		while { true } {
+			local Int is tMs: Mem:loadS32(ptr: fs, byteOffset: 20);
+			if { tMs > 0 && fWait != 0 && DynLib:callI32(fPeek, msg as RawPtr, 0 as RawPtr, 0, 0, 0) == 0 } then {
+				# QS_ALLINPUT = 0x04FF
+				DynLib:callU32(fWait, 0, 0 as RawPtr, 0, tMs & 4294967295, 1279);
+			}
+			while { DynLib:callI32(fPeek, msg as RawPtr, 0 as RawPtr, 0, 0, WindowsWindowLayout:PM_REMOVE) != 0 } {
+				DynLib:callI32(fTrans, msg as RawPtr);
+				DynLib:callI64(fDisp, msg as RawPtr);
+			}
+			Mem:storeI32(ptr: fs, byteOffset: 16, val: 0);
+			local Int is mainF: Mem:loadI64(ptr: fs, byteOffset: 0);
+			if { mainF != 0 } then { DynLib:callVoid(fSwitch, mainF as RawPtr); }
+		}
 	}
 
 	## Flat C-ABI Win32 window procedure (`WNDPROC`).
@@ -271,7 +351,16 @@ Class is WindowsWindowCallbacks{
 			return 0;
 		}
 		if { msg == WindowsWindowLayout:WM_DESTROY } then {
+			local Int is fs: WindowsWindowState:fiberState;
+			if { fs != 0 && Mem:loadS32(ptr: fs, byteOffset: 16) != 0 } then {
+				local Int is fKillTmr: WindowsWindowCallbacks:fnAt(slot: 17);
+				if { fKillTmr != 0 } then { DynLib:callI32(fKillTmr, hwnd, 1); }
+				Mem:storeI32(ptr: fs, byteOffset: 16, val: 0);
+			}
 			Mem:storeI32(ptr: slot, byteOffset: 4, val: 1);
+			return 0;
+		}
+		if { WindowsWindowCallbacks:handleSizeMove(slot: slot, hwnd: hwnd, msg: msg, wp: wp) != 0 } then {
 			return 0;
 		}
 		if { msg == WindowsWindowLayout:WM_SIZE } then {
@@ -281,19 +370,11 @@ Class is WindowsWindowCallbacks{
 				Mem:storeI32(ptr: slot, byteOffset: 80, val: nw);
 				Mem:storeI32(ptr: slot, byteOffset: 84, val: nh);
 			}
+			WindowsWindowCallbacks:yieldModal();
 			return 0;
 		}
 		if { msg == WindowsWindowLayout:WM_DPICHANGED } then {
-			local Int is newDpi: wp & 65535;
-			if { newDpi > 0 } then { Mem:storeI32(ptr: slot, byteOffset: 96, val: newDpi); }
-			local Int is fPos: WindowsWindowCallbacks:fnAt(slot: 12);
-			if { fPos != 0 && lp != 0 } then {
-				local Int is rx: Mem:loadS32(ptr: lp, byteOffset: 0);
-				local Int is ry: Mem:loadS32(ptr: lp, byteOffset: 4);
-				local Int is rw: Mem:loadS32(ptr: lp, byteOffset: 8) - rx;
-				local Int is rh: Mem:loadS32(ptr: lp, byteOffset: 12) - ry;
-				DynLib:callI32(fPos, hwnd, 0 as RawPtr, rx, ry, rw, rh, WindowsWindowLayout:SWP_NOZORDER | WindowsWindowLayout:SWP_NOACTIVATE);
-			}
+			WindowsWindowCallbacks:handleDpiChanged(slot: slot, hwnd: hwnd, wp: wp, lp: lp);
 			return 0;
 		}
 		if { msg == WindowsWindowLayout:WM_GETMINMAXINFO && lp != 0 } then {
