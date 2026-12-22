@@ -1,0 +1,46 @@
+{
+  "defines": [
+    "_GNU_SOURCE"
+  ],
+  "headers": [
+    "sys/mman.h",
+    "poll.h",
+    "unistd.h",
+    "errno.h",
+    "fcntl.h",
+    "stdlib.h",
+    "string.h"
+  ],
+  "enums": [
+    "PROT_READ",
+    "PROT_WRITE",
+    "MAP_PRIVATE",
+    "MAP_SHARED",
+    "POLLIN",
+    "EINTR"
+  ],
+  "sizes": [
+    "struct pollfd"
+  ],
+  "structs": {
+    "struct pollfd": [
+      "fd",
+      "events",
+      "revents"
+    ]
+  },
+  "functions": [
+    "mmap",
+    "munmap",
+    "mkstemp",
+    "unlink",
+    "ftruncate",
+    "posix_fallocate",
+    "close",
+    "pipe",
+    "read",
+    "write",
+    "poll",
+    "getenv"
+  ]
+}
