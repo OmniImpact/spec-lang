@@ -48,6 +48,9 @@ Class is LinuxLibcProcess{
 	Int is fnFaAddDup2: 0;
 	Int is fnFaAddChdirNp: 0;
 	Int is fnErrnoLoc: 0;
+	Int is fnGetpid: 0;
+	Int is fnLibcExit: 0;
+	Int is fnGetrusage: 0;
 
 	held ||LinuxLibcProcess|| is shared: LinuxLibcProcess();
 
@@ -90,6 +93,9 @@ Class is LinuxLibcProcess{
 		fnFaAddDup2: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM_POSIX_SPAWN_FILE_ACTIONS_ADDDUP2);
 		fnFaAddChdirNp: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP);
 		fnErrnoLoc: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM___ERRNO_LOCATION);
+		fnGetpid: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM_GETPID);
+		fnLibcExit: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM_EXIT);
+		fnGetrusage: DynLib:sym(handle: h, name: LinuxProcessLayout:SYM_GETRUSAGE);
 
 		if { fnSysconf != 0 } then {
 			local Int is pg: DynLib:callI64(fnSysconf, LinuxProcessLayout:_SC_PAGESIZE);
@@ -140,6 +146,9 @@ Class is LinuxLibcProcess{
 		dst:fnFaAddDup2: fnFaAddDup2;
 		dst:fnFaAddChdirNp: fnFaAddChdirNp;
 		dst:fnErrnoLoc: fnErrnoLoc;
+		dst:fnGetpid: fnGetpid;
+		dst:fnLibcExit: fnLibcExit;
+		dst:fnGetrusage: fnGetrusage;
 	}
 
 	## Loads a snapshot of resolved libc function pointers into this instance.

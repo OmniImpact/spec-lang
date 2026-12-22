@@ -256,4 +256,74 @@ Class of ProcessAbi is LinuxProcessAbi{
 		Mem:free(ptr: buf);
 		return threads;
 	}
+
+	## Returns the current process ID via `getpid()`.
+	Function of Int is getPid(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetpid == 0 } then { return 0; }
+		return DynLib:callI32(lc:fnGetpid);
+	}
+
+	## Terminates the process via `exit(status)`.
+	Function is exit(Int is status){
+		local LinuxLibcProcess is lc: ();
+		if { lc:load() && lc:fnLibcExit != 0 } then {
+			DynLib:callVoid(lc:fnLibcExit, status);
+		}
+	}
+
+	## Returns cumulative process CPU time (user + system) in microseconds via `getrusage(RUSAGE_SELF)`.
+	Function of Int is cpuTimeUs(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetrusage == 0 } then { return 0; }
+		local CStructBuf is ru: (bytes: LinuxProcessLayout:SIZE_RUSAGE);
+		if { ru:addr() == 0 } then { return 0; }
+		local Int is rc: DynLib:callI32(lc:fnGetrusage, LinuxProcessLayout:RUSAGE_SELF, ru:addr() as RawPtr);
+		local Int is us: 0;
+		if { rc == 0 } then {
+			local Int is uSec: ru:getI64(offset: LinuxProcessLayout:OFF_RUSAGE_RU_UTIME_TV_SEC);
+			local Int is uUsec: ru:getI64(offset: LinuxProcessLayout:OFF_RUSAGE_RU_UTIME_TV_USEC);
+			local Int is sSec: ru:getI64(offset: LinuxProcessLayout:OFF_RUSAGE_RU_STIME_TV_SEC);
+			local Int is sUsec: ru:getI64(offset: LinuxProcessLayout:OFF_RUSAGE_RU_STIME_TV_USEC);
+			us: (uSec + sSec) * 1000000 + (uUsec + sUsec);
+		}
+		ru:free();
+		return us;
+	}
+
+	## Returns current resident memory (KB) for this process from `/proc/self/statm`.
+	Function of Int is currentMemoryKb(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local Int is buf: Mem:alloc(bytes: 256);
+		if { buf == 0 } then { return 0; }
+		local Int is n: readProcFile(lc: lc, path: '/proc/self/statm', buf: buf, cap: 256);
+		local Int is kb: 0;
+		if { n > 0 } then {
+			local Int is rssPg: parseNthUnsigned(buf: buf, startOff: 0, len: n, fieldIdx: 1);
+			if { rssPg > 0 } then { kb: (rssPg * lc:pageSize) / 1024; }
+		}
+		Mem:free(ptr: buf);
+		return kb;
+	}
+
+	## Returns peak resident memory (KB) via `getrusage(RUSAGE_SELF)`.
+	Function of Int is peakMemoryKb(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnGetrusage == 0 } then { return 0; }
+		local CStructBuf is ru: (bytes: LinuxProcessLayout:SIZE_RUSAGE);
+		if { ru:addr() == 0 } then { return 0; }
+		local Int is rc: DynLib:callI32(lc:fnGetrusage, LinuxProcessLayout:RUSAGE_SELF, ru:addr() as RawPtr);
+		local Int is kb: if({ rc == 0 }, { ru:getI64(offset: LinuxProcessLayout:OFF_RUSAGE_RU_MAXRSS) }, { 0 });
+		ru:free();
+		return kb;
+	}
+
+	## Returns online hardware thread count via `sysconf(_SC_NPROCESSORS_ONLN)`.
+	Function of Int is threadCount(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnSysconf == 0 } then { return 1; }
+		local Int is n: DynLib:callI64(lc:fnSysconf, LinuxProcessLayout:_SC_NPROCESSORS_ONLN);
+		return if({ n > 0 }, { n }, { 1 });
+	}
 }

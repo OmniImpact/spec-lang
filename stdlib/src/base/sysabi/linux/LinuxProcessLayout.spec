@@ -24,6 +24,8 @@ Class is LinuxProcessLayout{
 	held Int is TIOCSCTTY: 21518;
 	held Int is _SC_PAGESIZE: 30;
 	held Int is _SC_CLK_TCK: 2;
+	held Int is _SC_NPROCESSORS_ONLN: 84;
+	held Int is RUSAGE_SELF: 0;
 
 	# --- Struct sizes & field byte offsets ---
 	held Int is SIZE_RUSAGE: 144;
@@ -71,4 +73,7 @@ Class is LinuxProcessLayout{
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDDUP2: 'posix_spawn_file_actions_adddup2';
 	held String is SYM_POSIX_SPAWN_FILE_ACTIONS_ADDCHDIR_NP: 'posix_spawn_file_actions_addchdir_np';
 	held String is SYM___ERRNO_LOCATION: '__errno_location';
+	held String is SYM_GETPID: 'getpid';
+	held String is SYM_EXIT: 'exit';
+	held String is SYM_GETRUSAGE: 'getrusage';
 }

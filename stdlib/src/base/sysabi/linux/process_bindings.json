@@ -30,7 +30,9 @@
     "TIOCSWINSZ",
     "TIOCSCTTY",
     "_SC_PAGESIZE",
-    "_SC_CLK_TCK"
+    "_SC_CLK_TCK",
+    "_SC_NPROCESSORS_ONLN",
+    "RUSAGE_SELF"
   ],
   "sizes": [
     "struct rusage",
@@ -82,6 +84,9 @@
     "posix_spawn_file_actions_addclose",
     "posix_spawn_file_actions_adddup2",
     "posix_spawn_file_actions_addchdir_np",
-    "__errno_location"
+    "__errno_location",
+    "getpid",
+    "exit",
+    "getrusage"
   ]
 }
