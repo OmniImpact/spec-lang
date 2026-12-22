@@ -190,7 +190,7 @@ Class is MediaEffectCoordinator{
 
 	local Function is recycleCanvas(PixelCanvas is c){
 		if { c:pixelsAddr() == 0 } then { return; }
-		if { framePool:length() < 48 } then {
+		if { framePool:length() < 96 } then {
 			framePool:push(item: c);
 		} else {
 			c:dispose();
@@ -695,11 +695,12 @@ Class is MediaEffectCoordinator{
 			return;
 		}
 
+		local Boolean is atEndBoundary: stream:durationMs > 0 && endMs >= stream:durationMs - 20;
 		local [MediaCachedFrame] is vBatch: [];
 		if { hasVideoSurface } then {
 			local Int is guard: 0;
 			local Boolean is vDone: false;
-			while { guard < 240 && vBatch:length() < 36 && !vDone } {
+			while { guard < 900 && vBatch:length() < 160 && !vDone } {
 				local PixelCanvas is c: PixelCanvas:EMPTY;
 				mtx:withLock(body: local Function(){ c: borrowCanvas(); });
 				local Int is vr: stream:readVideoFrame(dstCanvas: c);
@@ -709,11 +710,12 @@ Class is MediaEffectCoordinator{
 				} else {
 					guard++;
 					local Int is pts: stream:lastVideoPtsMs;
-					if { pts >= startMs - 20 && pts <= endMs + 40 } then {
+					local Boolean is inUpper: if({ atEndBoundary }, { pts <= endMs + 40 }, { pts < endMs });
+					if { pts >= startMs && inUpper } then {
 						vBatch:push(item: MediaCachedFrame(canvas: c, ptsMs: pts, gen: gen));
 					} else {
 						mtx:withLock(body: local Function(){ recycleCanvas(c: c); });
-						if { pts > endMs + 40 } then { vDone: true; }
+						if { !inUpper } then { vDone: true; }
 					}
 				}
 			}
@@ -735,9 +737,20 @@ Class is MediaEffectCoordinator{
 					ri++;
 				}
 			} else {
+				local Int is tailPts: if({ videoQueueLenLocked() > 0 }, {
+					videoQueue:get(index: videoQueue:length() - 1):ptsMs
+				}, {
+					2147483647
+				});
 				local Int is vi: vBatch:length() - 1;
 				while { vi >= 0 } {
-					videoQueue:push(item: vBatch:get(index: vi));
+					local MediaCachedFrame is mf: vBatch:get(index: vi);
+					if { mf:ptsMs < tailPts } then {
+						videoQueue:push(item: mf);
+						tailPts: mf:ptsMs;
+					} else {
+						recycleCanvas(c: mf:canvas);
+					}
 					vi--;
 				}
 				local Int is off: 0;
@@ -818,7 +831,7 @@ Class is MediaEffectCoordinator{
 				needA: stream:hasAudio && !audioEof && audioQueueLenLocked() < 12;
 				needV: hasVideoSurface && !videoEof && videoQueueLenLocked() < maxV;
 				local Boolean is needRevWin: rev && (!audioEof || !videoEof) &&
-					((stream:hasAudio && audioQueueLenLocked() < 6) || (hasVideoSurface && videoQueueLenLocked() < 10));
+					((stream:hasAudio && audioQueueLenLocked() < 8) || (hasVideoSurface && videoQueueLenLocked() < 18));
 				while { !closing && !seekPending && (!playing || (!rev && !needA && !needV) || (rev && !needRevWin)) } {
 					Thread:condWait(cond: cvDemux, mutex: mtx:rawHandle());
 					rev: speedEffect:isReverse();
@@ -826,7 +839,7 @@ Class is MediaEffectCoordinator{
 					needA: stream:hasAudio && !audioEof && audioQueueLenLocked() < 12;
 					needV: hasVideoSurface && !videoEof && videoQueueLenLocked() < maxV;
 					needRevWin: rev && (!audioEof || !videoEof) &&
-						((stream:hasAudio && audioQueueLenLocked() < 6) || (hasVideoSurface && videoQueueLenLocked() < 10));
+						((stream:hasAudio && audioQueueLenLocked() < 8) || (hasVideoSurface && videoQueueLenLocked() < 18));
 				}
 				if { closing } then {
 					alive: false;
@@ -879,8 +892,10 @@ Class is MediaEffectCoordinator{
 			local Int is sr: 44100;
 			local Int is ch: 2;
 			mtx:withLock(body: local Function(){
+				local Boolean is waitedForBuf: false;
 				while { !closing && (!playing || !stream:hasAudio || speedEffect:isPausedSpeed() ||
 					(audioQueueLenLocked() == 0 && !audioEof)) } {
+					if { playing && audioQueueLenLocked() == 0 && !audioEof } then { waitedForBuf: true; }
 					Thread:condWait(cond: cvAudio, mutex: mtx:rawHandle());
 				}
 				if { closing } then {
@@ -891,6 +906,9 @@ Class is MediaEffectCoordinator{
 					Thread:condBroadcast(cond: cvVideo);
 				} else {
 					chunk: popAudioLocked();
+					if { waitedForBuf } then {
+						anchorClockLocked(posMs: chunk:ptsMs as Float);
+					}
 					g: generation;
 					sr: if({ stream:sampleRate > 0 }, { stream:sampleRate }, { 44100 });
 					ch: if({ stream:channels > 0 }, { stream:channels }, { 2 });
@@ -985,6 +1003,10 @@ Class is MediaEffectCoordinator{
 						Thread:condSignal(cond: cvDemux);
 						mode: 2;
 					} else {
+						# Freeze clock progression while waiting for demux refill so video never skips past underrun.
+						if { !stream:hasAudio && !videoEof } then {
+							clockAnchorWallMs: Process:clockMs();
+						}
 						Thread:condSignal(cond: cvDemux);
 						mode: 3;
 					}
