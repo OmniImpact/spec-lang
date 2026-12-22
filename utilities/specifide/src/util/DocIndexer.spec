@@ -7,10 +7,10 @@ Class is DocIndexer{
 
 	merge [[String]] is using: [
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', [FileInfo, as Dir(), as File(), as Path()]],
+		['base', 'sys', [FileInfo, as Dir(), as File(), as Path(), as Uri()]],
 		['base', 'wardrobe', TreeNode],
 		['specifide', 'model', [DocFileRecord, DocItemKind, DocSearchHit, DocSymbolEntry]],
-		['specifide', 'util', [DocIndexCache, DocSearchRanker]]
+		['specifide', 'util', [DocIndexCache, DocSearchRanker, IdeConstants]]
 	];
 
 	String is rootDir: '';
@@ -181,7 +181,18 @@ Class is DocIndexer{
 		return true;
 	}
 
-	## Scans [dirPath] iteratively, reusing unchanged entries from `.specifide-docs.idx` when valid.
+	local Function of String is resolveCachePath(String is dirPath){
+		local String is norm: Uri:cleanPath(rawPath: dirPath);
+		local Int is h: 2166136261;
+		times norm:length() { (Int is i)
+			h: ((h ^ norm:byteAt(index: i)) * 16777619) & 4294967295;
+		}
+		local String is dir: "{{Uri:appConfigDir(appName: IdeConstants:CONFIG_APP_NAME)}}/docs";
+		Dir:makeDirAll(path: dir);
+		return "{{dir}}/{{h}}{{DocIndexCache:INDEX_FILENAME}}";
+	}
+
+	## Scans [dirPath] iteratively, reusing unchanged entries from the app config dir index cache when valid.
 	Function is indexDirectory(String is dirPath){
 		rootDir: dirPath;
 		records: Array();
@@ -190,7 +201,7 @@ Class is DocIndexer{
 		packageNames: Array();
 		if { dirPath == '' || !Dir:isDir(path: dirPath) } then { return; }
 
-		local String is cachePath: "{{dirPath}}/{{DocIndexCache:INDEX_FILENAME}}";
+		local String is cachePath: resolveCachePath(dirPath: dirPath);
 		local Map of DocFileRecord is cachedMap: Map();
 		cacheCodec:load(path: cachePath, outByPath: cachedMap);
 		local Boolean is cacheDirty: false;
