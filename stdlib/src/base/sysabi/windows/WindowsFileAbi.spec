@@ -145,29 +145,76 @@ Class of FileAbi is WindowsFileAbi{
 		return ok;
 	}
 
+	local Function of Int is copyExtIntoWide(Int is tplCstr, Int is wOut){
+		if { tplCstr == 0 || wOut == 0 } then { return 0; }
+		local Int is tLen: Mem:cstrLen(cstrAddr: tplCstr);
+		local Int is dot: -1;
+		local Int is i: tLen - 1;
+		while { i >= 0 && dot < 0 } {
+			local Int is b: Mem:loadByte(ptr: tplCstr, byteOffset: i) & 255;
+			if { b == 47 || b == 92 } then { i: -1; }
+			else if { b == 46 } then { dot: i; }
+			else { i--; }
+		}
+		if { dot < 0 } then { return 0; }
+		local Int is extLen: tLen - dot;
+		if { extLen <= 1 || extLen >= 32 } then { return 0; }
+		local Int is wLen: 0;
+		while { (Mem:loadByte(ptr: wOut, byteOffset: wLen) & 255) != 0 ||
+			(Mem:loadByte(ptr: wOut, byteOffset: wLen + 1) & 255) != 0 } {
+			wLen: wLen + 2;
+		}
+		local Int is wDot: wLen;
+		local Int is j: wLen - 2;
+		while { j >= 0 } {
+			local Int is c: (Mem:loadByte(ptr: wOut, byteOffset: j) & 255) |
+				((Mem:loadByte(ptr: wOut, byteOffset: j + 1) & 255) << 8);
+			if { c == 47 || c == 92 } then { j: -1; }
+			else if { c == 46 } then { wDot: j; j: -1; }
+			else { j: j - 2; }
+		}
+		local Int is k: 0;
+		while { k < extLen && (wDot + k * 2 + 2) < 520 } {
+			Mem:storeByte(ptr: wOut, byteOffset: wDot + k * 2, val: Mem:loadByte(ptr: tplCstr, byteOffset: dot + k));
+			Mem:storeByte(ptr: wOut, byteOffset: wDot + k * 2 + 1, val: 0);
+			k++;
+		}
+		Mem:storeByte(ptr: wOut, byteOffset: wDot + k * 2, val: 0);
+		Mem:storeByte(ptr: wOut, byteOffset: wDot + k * 2 + 1, val: 0);
+		return 1;
+	}
+
 	replace Function of Int is fileTemp(Int is tplCstr){
 		local Int is fTempDir: fnAt(slot: 10);
 		local Int is fTempName: fnAt(slot: 11);
+		local Int is fMove: fnAt(slot: 9);
 		if { fTempDir == 0 || fTempName == 0 } then { return 0; }
 		local Int is wDir: Mem:alloc(bytes: 520);
-		local Int is wOut: Mem:alloc(bytes: 520);
+		local Int is wOrig: Mem:alloc(bytes: 520);
+		local Int is wFinal: Mem:alloc(bytes: 520);
 		local Int is pfx: Mem:alloc(bytes: 16);
 		local Int is result: 0;
-		if { wDir != 0 && wOut != 0 && pfx != 0 } then {
+		if { wDir != 0 && wOrig != 0 && wFinal != 0 && pfx != 0 } then {
 			# UTF-16 "spc\0"
 			Mem:set(dst: pfx, byteVal: 0, bytes: 16);
 			Mem:storeByte(ptr: pfx, byteOffset: 0, val: 115);
 			Mem:storeByte(ptr: pfx, byteOffset: 2, val: 112);
 			Mem:storeByte(ptr: pfx, byteOffset: 4, val: 99);
 			local Int is dn: DynLib:callU32(fTempDir, 260, wDir as RawPtr) & 4294967295;
-			if { dn > 0 && dn < 260 } then {
-				if { (DynLib:callU32(fTempName, wDir as RawPtr, pfx as RawPtr, 0, wOut as RawPtr) & 4294967295) != 0 } then {
-					result: Win32Utf16:toUtf8Alloc(utf16Ptr: wOut);
+			if { dn > 0 && dn < 260 &&
+				(DynLib:callU32(fTempName, wDir as RawPtr, pfx as RawPtr, 0, wOrig as RawPtr) & 4294967295) != 0 } then {
+				Mem:copy(dst: wFinal, src: wOrig, bytes: 520);
+				if { copyExtIntoWide(tplCstr: tplCstr, wOut: wFinal) != 0 && fMove != 0 &&
+					DynLib:callI32(fMove, wOrig as RawPtr, wFinal as RawPtr, 3) != 0 } then {
+					result: Win32Utf16:toUtf8Alloc(utf16Ptr: wFinal);
+				} else {
+					result: Win32Utf16:toUtf8Alloc(utf16Ptr: wOrig);
 				}
 			}
 		}
 		if { wDir != 0 } then { Mem:free(ptr: wDir); }
-		if { wOut != 0 } then { Mem:free(ptr: wOut); }
+		if { wOrig != 0 } then { Mem:free(ptr: wOrig); }
+		if { wFinal != 0 } then { Mem:free(ptr: wFinal); }
 		if { pfx != 0 } then { Mem:free(ptr: pfx); }
 		return result;
 	}
