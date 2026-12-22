@@ -3,11 +3,6 @@
   "submodule": "stb",
   "checkFile": "stb_image.h",
   "markerFile": "bundle_libs/.done",
-  "bridgeSource": "bridges/spec_lib_stb_image.c",
-  "osBridgeSource": {
-    "linux": "",
-    "windows": ""
-  },
   "bundleDir": "{CACHE}/bundle_libs",
   "compileFlags": [
     "-I{SUBMODULE}"
@@ -16,6 +11,11 @@
     "linux": [
       "mkdir -p {CACHE}/bundle_libs",
       "printf '#define STB_IMAGE_IMPLEMENTATION\\n#define STBI_NO_SIMD\\n#include \"stb_image.h\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -x c - -lm -o {CACHE}/bundle_libs/libstb_image.so",
+      "touch {CACHE}/bundle_libs/.done"
+    ],
+    "macos": [
+      "mkdir -p {CACHE}/bundle_libs",
+      "printf '#define STB_IMAGE_IMPLEMENTATION\\n#define STBI_NO_SIMD\\n#include \"stb_image.h\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -x c - -lm -Wl,-install_name,@loader_path/libstb_image.dylib -o {CACHE}/bundle_libs/libstb_image.dylib",
       "touch {CACHE}/bundle_libs/.done"
     ],
     "windows": [

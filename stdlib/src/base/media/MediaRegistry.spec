@@ -8,34 +8,15 @@ Class is MediaRegistry{
 		['base', 'fabric', PixelCanvas],
 		['base', 'media', [
 			MediaAudioChunk, MediaBackend, MediaCapabilities, MediaCodecKind,
-			MediaDecodedImage, MediaFrameStatus, MediaRegistryState, MediaStreamInfo, MediaVideoResult
+			MediaDecodedImage, MediaRegistryState, MediaStreamInfo, MediaVideoResult
 		]],
 		['base', 'struct', [Array, List]],
-		['base', 'sys', [Bundle, MediaPal, as Dir(), as File(), as Mem(), as Uri()]]
+		['base', 'sys', [Bundle, as Dir(), as File(), as Uri()]]
 	];
 
 	held MediaRegistry is shared: ();
 
 	local ||MediaRegistryState|| is state: MediaRegistryState();
-
-	local Function of Array of String is splitNonEmptyLines(String is raw){
-		local Array of String is out: Array();
-		if { raw == '' } then { return out; }
-		local Array of String is lines: raw:split(delimiter: "\n");
-		local Int is i: 0;
-		while { i < lines:length() } {
-			local String is line: lines:get(index: i):trim();
-			if { line != '' } then { out:add(item: line); }
-			i: i + 1;
-		}
-		return out;
-	}
-
-	local Function of String is kindToLegacyString(MediaCodecKind is kind){
-		if { kind == MediaCodecKind:IMAGE } then { return 'image'; }
-		if { kind == MediaCodecKind:AUDIO } then { return 'audio'; }
-		return 'video';
-	}
 
 	local Function of MediaCodecKind is legacyStringToKind(String is kind){
 		if { kind == 'image' } then { return MediaCodecKind:IMAGE; }
@@ -135,9 +116,6 @@ Class is MediaRegistry{
 		state:with(action: { (MediaRegistryState is st)
 			st:libsDir: dir;
 		});
-		if { dir != '' } then {
-			MediaPal():setLibsDir(dir: dir);
-		}
 	}
 
 	## Returns the configured or extracted native shared-library directory path.
@@ -172,19 +150,13 @@ Class is MediaRegistry{
 		}
 	}
 
-	## Returns the names of registered (and any legacy C-registered) media libraries.
+	## Returns the names of registered media libraries.
 	Function of Array of String is loadedLibraries(String is appName: 'specmedia'){
 		ensureBundledLibsExtracted(appName: appName);
 		local Array of String is out: Array();
 		local [MediaBackend] is reg: registeredBackends();
 		each reg { (MediaBackend is b)
 			out:add(item: b:backendName());
-		}
-		local Array of String is legacy: splitNonEmptyLines(raw: MediaPal():loadedLibsRaw());
-		each legacy { (String is nm)
-			if { !hasBackend(name: nm) } then {
-				out:add(item: nm);
-			}
 		}
 		return out;
 	}
@@ -208,7 +180,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		return splitNonEmptyLines(raw: MediaPal():codecsRaw(lib: lib, kind: kindToLegacyString(kind: kind)));
+		return Array();
 	}
 
 	## Legacy overload accepting string [kind] (`'audio'`, `'video'`, or `'image'`).
@@ -228,12 +200,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		local Int is mask: MediaPal():supportsFile(lib: lib, path: path);
-		return MediaCapabilities(
-			image: (mask & 1) != 0,
-			audio: (mask & 2) != 0,
-			video: (mask & 4) != 0
-		);
+		return MediaCapabilities();
 	}
 
 	## Legacy bitmask helper (`1`=image, `2`=audio, `4`=video); prefer [probeFile].
@@ -258,26 +225,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		local Array of Int is info: MediaPal():decodeImage(lib: lib, path: path);
-		if { info:length() < 3 } then { return MediaDecodedImage(); }
-		local Int is argbPtr: info:get(index: 0);
-		local Int is w: info:get(index: 1);
-		local Int is h: info:get(index: 2);
-		local MediaDecodedImage is out: ();
-		if { argbPtr != 0 && w > 0 && h > 0 } then {
-			local PixelCanvas is c: (width: w, height: h);
-			if { c:pixelsAddr() != 0 } then {
-				Mem:copy(dst: c:pixelsAddr(), src: argbPtr, bytes: w * h * 4);
-				out:canvas: c;
-				out:width: w;
-				out:height: h;
-				out:valid: true;
-			} else {
-				c:dispose();
-			}
-			MediaPal():freeNative(lib: lib, ptr: argbPtr);
-		}
-		return out;
+		return MediaDecodedImage();
 	}
 
 	## Opens an audio/video stream at [path] via [lib].
@@ -292,19 +240,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		local Array of Int is info: MediaPal():streamOpen(lib: lib, path: path);
-		if { info:length() < 8 } then { return MediaStreamInfo(); }
-		return MediaStreamInfo(
-			handle: info:get(index: 0),
-			hasAudio: info:get(index: 1) != 0,
-			hasVideo: info:get(index: 2) != 0,
-			hwAccel: (info:get(index: 2) & 2) != 0,
-			sampleRate: info:get(index: 3),
-			channels: info:get(index: 4),
-			width: info:get(index: 5),
-			height: info:get(index: 6),
-			durationMs: info:get(index: 7)
-		);
+		return MediaStreamInfo();
 	}
 
 	## Seeks stream [handle] in [lib] to [posMs] milliseconds.
@@ -319,7 +255,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		return MediaPal():streamSeek(lib: lib, handle: handle, posMs: posMs);
+		return false;
 	}
 
 	## Reads up to [maxBytes] of S16LE PCM into [outPcm] from [handle] in [lib].
@@ -334,25 +270,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		local Int is pcmBuf: Mem:alloc(bytes: maxBytes);
-		local Int is ptsBuf: Mem:alloc(bytes: 8);
-		local MediaAudioChunk is chunk: ();
-		if { pcmBuf != 0 && ptsBuf != 0 } then {
-			Mem:storeI64(ptr: ptsBuf, byteOffset: 0, val: 0);
-			local Int is n: MediaPal():streamReadAudio(lib: lib, handle: handle, pcmPtr: pcmBuf, maxBytes: maxBytes, ptsOutPtr: ptsBuf);
-			chunk:bytesRead: n;
-			if { n > 0 } then {
-				chunk:ptsMs: Mem:loadI64(ptr: ptsBuf, byteOffset: 0);
-				local Int is bi: 0;
-				while { bi < n } {
-					outPcm:push(item: Mem:loadByte(ptr: pcmBuf, byteOffset: bi) as Byte);
-					bi++;
-				}
-			}
-		}
-		if { pcmBuf != 0 } then { Mem:free(ptr: pcmBuf); }
-		if { ptsBuf != 0 } then { Mem:free(ptr: ptsBuf); }
-		return chunk;
+		return MediaAudioChunk();
 	}
 
 	## Reads the next ARGB32 video frame into [dstCanvas] from [handle] in [lib].
@@ -367,23 +285,7 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		local Int is ptsBuf: Mem:alloc(bytes: 8);
-		local MediaVideoResult is res: ();
-		if { ptsBuf != 0 } then {
-			Mem:storeI64(ptr: ptsBuf, byteOffset: 0, val: 0);
-			local Int is r: MediaPal():streamReadVideo(
-				lib: lib, handle: handle, argbPtr: dstCanvas:pixelsAddr(),
-				w: dstCanvas:width, h: dstCanvas:height, ptsOutPtr: ptsBuf
-			);
-			if { r > 0 } then {
-				res:status: MediaFrameStatus:FRAME;
-				res:ptsMs: Mem:loadI64(ptr: ptsBuf, byteOffset: 0);
-			} else if { r == 0 } then {
-				res:status: MediaFrameStatus:EOF;
-			}
-			Mem:free(ptr: ptsBuf);
-		}
-		return res;
+		return MediaVideoResult();
 	}
 
 	## Closes stream [handle] in [lib].
@@ -399,6 +301,5 @@ Class is MediaRegistry{
 			}
 			i++;
 		}
-		MediaPal():streamClose(lib: lib, handle: handle);
 	}
 }

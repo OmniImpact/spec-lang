@@ -3,11 +3,6 @@
   "submodule": "miniaudio",
   "checkFile": "miniaudio.h",
   "markerFile": "bundle_libs/.done",
-  "bridgeSource": "bridges/spec_lib_miniaudio.c",
-  "osBridgeSource": {
-    "linux": "",
-    "windows": ""
-  },
   "bundleDir": "{CACHE}/bundle_libs",
   "includeDirs": [
     "{SUBMODULE}"
@@ -20,6 +15,11 @@
     "linux": [
       "mkdir -p {CACHE}/bundle_libs",
       "printf '#define STB_VORBIS_HEADER_ONLY\\n#include \"stb_vorbis.c\"\\n#define MA_NO_DEVICE_IO\\n#define MINIAUDIO_IMPLEMENTATION\\n#include \"miniaudio.h\"\\n#undef STB_VORBIS_HEADER_ONLY\\n#include \"stb_vorbis.c\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -I{THIRD_PARTY}/stb -x c - -lm -lpthread -ldl -o {CACHE}/bundle_libs/libminiaudio.so",
+      "touch {CACHE}/bundle_libs/.done"
+    ],
+    "macos": [
+      "mkdir -p {CACHE}/bundle_libs",
+      "printf '#define STB_VORBIS_HEADER_ONLY\\n#include \"stb_vorbis.c\"\\n#define MA_NO_DEVICE_IO\\n#define MINIAUDIO_IMPLEMENTATION\\n#include \"miniaudio.h\"\\n#undef STB_VORBIS_HEADER_ONLY\\n#include \"stb_vorbis.c\"\\n' | clang -O2 -shared -fPIC -I{SUBMODULE} -I{THIRD_PARTY}/stb -x c - -lm -lpthread -Wl,-install_name,@loader_path/libminiaudio.dylib -o {CACHE}/bundle_libs/libminiaudio.dylib",
       "touch {CACHE}/bundle_libs/.done"
     ],
     "windows": [

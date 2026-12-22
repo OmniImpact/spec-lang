@@ -3,11 +3,6 @@
   "submodule": "ffmpeg",
   "checkFile": "configure",
   "markerFile": "bundle_libs/.done",
-  "bridgeSource": "bridges/spec_lib_ffmpeg.c",
-  "osBridgeSource": {
-    "linux": "",
-    "windows": ""
-  },
   "bundleDir": "{CACHE}/bundle_libs",
   "includeDirs": [
     "{CACHE}/install/include"
@@ -29,8 +24,8 @@
       "SUB_ABS=$(cd {SUBMODULE} && pwd) && INST_ABS=$(cd {CACHE}/install && pwd) && cd {CACHE}/build && \"$SUB_ABS/configure\" --prefix=\"$INST_ABS\" --disable-gpl --disable-nonfree --enable-shared --disable-static --disable-programs --disable-doc --disable-debug",
       "make -C {CACHE}/build -j$(sysctl -n hw.ncpu)",
       "make -C {CACHE}/build install",
-      "cp -L {CACHE}/install/lib/libav*.dylib {CACHE}/install/lib/libsw*.dylib {CACHE}/bundle_libs/",
-      "clang -O2 -shared -fPIC {THIRD_PARTY}/bridges/spec_ffmpeg_shim.c -I{CACHE}/install/include -L{CACHE}/install/lib -lavformat -lavcodec -lswscale -lswresample -lavutil -Wl,-rpath,@loader_path -o {CACHE}/bundle_libs/libspec_ffmpeg_shim.dylib",
+      "rm -rf {CACHE}/bundle_libs/* && for f in {CACHE}/install/lib/libavutil.[0-9]*.dylib {CACHE}/install/lib/libswresample.[0-9]*.dylib {CACHE}/install/lib/libswscale.[0-9]*.dylib {CACHE}/install/lib/libavcodec.[0-9]*.dylib {CACHE}/install/lib/libavformat.[0-9]*.dylib; do case \"$(basename \"$f\")\" in *.*.*.dylib) ;; *) cp -L \"$f\" {CACHE}/bundle_libs/ ;; esac; done",
+      "INST_ABS=$(cd {CACHE}/install && pwd) && for d in {CACHE}/bundle_libs/*.dylib; do chmod u+w \"$d\" && bn=$(basename \"$d\") && install_name_tool -id \"@loader_path/$bn\" \"$d\" && for dep in $(otool -L \"$d\" | awk -v p=\"$INST_ABS/lib/\" 'index($1, p) == 1 {print $1}'); do install_name_tool -change \"$dep\" \"@loader_path/$(basename \"$dep\")\" \"$d\"; done; done",
       "touch {CACHE}/bundle_libs/.done"
     ],
     "windows": [
