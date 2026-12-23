@@ -66,7 +66,9 @@ Class of LintRule is PreferResultOverCallbackRule{
 					", onError: local Function(SpecError of FileError is _e){}, default: ",
 					", onError: local Function(SpecError is _e){}, default: "
 				];
-				times readEmptyPats:length() { (Int is pi)
+				local Boolean is matchedRead: false;
+				local Int is pi: 0;
+				while { !matchedRead && pi < readEmptyPats:length() } {
 					local String is pat: readEmptyPats:get(index: pi);
 					local Int is pPos: line:indexOfFrom(search: pat, from: frPos, default: -1);
 					if { pPos > frPos } then {
@@ -81,9 +83,10 @@ Class of LintRule is PreferResultOverCallbackRule{
 								safe: true,
 								edits: [TextEdit(startLine: lineNum, startCol: frPos, endLine: lineNum, endCol: closePos + 1, newText: repl)]
 							));
-							return;
+							matchedRead: true;
 						}
 					}
+					pi++;
 				}
 				return;
 			}
@@ -101,7 +104,9 @@ Class of LintRule is PreferResultOverCallbackRule{
 					", onError: local Function(SpecError is _e){})",
 					", onError: {})"
 				];
-				times writeEmptyPats:length() { (Int is wi)
+				local Boolean is matchedWrite: false;
+				local Int is wi: 0;
+				while { !matchedWrite && wi < writeEmptyPats:length() } {
 					local String is wpat: writeEmptyPats:get(index: wi);
 					local Int is wpPos: line:indexOfFrom(search: wpat, from: fwPos, default: -1);
 					if { wpPos > fwPos } then {
@@ -113,8 +118,9 @@ Class of LintRule is PreferResultOverCallbackRule{
 							safe: true,
 							edits: [TextEdit(startLine: lineNum, startCol: fwPos, endLine: lineNum, endCol: wpPos + wpat:length(), newText: repl)]
 						));
-						return;
+						matchedWrite: true;
 					}
+					wi++;
 				}
 			}
 		});

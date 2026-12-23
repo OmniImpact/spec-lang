@@ -555,21 +555,24 @@ Class is IrClassHelperBuilder{
 		local Int is pairCount: 0;
 		times allClasses:length() { (Int is ci)
 			local ClassInfo is cls: allClasses:get(index: ci);
-			if { b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 && !b:specBaseMap:has(key: cls:qualifiedName()) } then { return; }
-			local Array of String is ancs: Array();
-			collectAncestors(cls: cls, seen: Map(), out: ancs);
-			if { b:specBaseMap:has(key: cls:qualifiedName()) } then {
-				local String is genBase: b:specBaseMap:get(key: cls:qualifiedName(), default: '');
-				if { genBase != '' } then {
-					ancs:add(item: genBase);
+			local Boolean is skipClass: b:isStdlibClass(cls: cls) && cls:baseClasses:length() == 0 && !b:specBaseMap:has(key: cls:qualifiedName());
+			if { !skipClass } then {
+				local Array of String is ancs: Array();
+				collectAncestors(cls: cls, seen: Map(), out: ancs);
+				if { b:specBaseMap:has(key: cls:qualifiedName()) } then {
+					local String is genBase: b:specBaseMap:get(key: cls:qualifiedName(), default: '');
+					if { genBase != '' } then {
+						ancs:add(item: genBase);
+					}
 				}
-			}
-			if { ancs:length() == 0 } then { return; }
-			local Int is qnId: b:mod:internStringLiteral(value: cls:qualifiedName());
-			times ancs:length() { (Int is ai)
-				local Int is aId: b:mod:internStringLiteral(value: ancs:get(index: ai, default: ''));
-				b:mod:addRttiPair(actualStrId: qnId, targetStrId: aId);
-				pairCount++;
+				if { ancs:length() > 0 } then {
+					local Int is qnId: b:mod:internStringLiteral(value: cls:qualifiedName());
+					times ancs:length() { (Int is ai)
+						local Int is aId: b:mod:internStringLiteral(value: ancs:get(index: ai, default: ''));
+						b:mod:addRttiPair(actualStrId: qnId, targetStrId: aId);
+						pairCount++;
+					}
+				}
 			}
 		}
 
@@ -759,14 +762,14 @@ Class is IrClassHelperBuilder{
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			local Boolean is isNormalField: m:kind == MemberKind:FIELD && m:name != 'using' && m:name != 'namespace' && m:name != 'castable';
-			if { !isNormalField || m:hasModifier(kw: Keyword:HELD) } then { return; }
 			local Boolean is isImportField: m:name:startsWith(prefix: '_import_');
-			if { isImportField != importsOnly } then { return; }
-			if { m:hasInit && !b:isLazyCallExpr(expr: m:initExpr) } then {
-				emitInitFieldDefault(st: st, m: m, seen: seen);
-			} else {
-				if { !m:hasInit && !seen:has(key: m:name) } then {
-					emitZeroFieldDefault(st: st, m: m, seen: seen);
+			if { isNormalField && !m:hasModifier(kw: Keyword:HELD) && isImportField == importsOnly } then {
+				if { m:hasInit && !b:isLazyCallExpr(expr: m:initExpr) } then {
+					emitInitFieldDefault(st: st, m: m, seen: seen);
+				} else {
+					if { !m:hasInit && !seen:has(key: m:name) } then {
+						emitZeroFieldDefault(st: st, m: m, seen: seen);
+					}
 				}
 			}
 		}

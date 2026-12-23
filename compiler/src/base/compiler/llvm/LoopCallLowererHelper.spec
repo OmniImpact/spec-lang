@@ -438,6 +438,7 @@ Class is LoopCallLowererHelper{
 		Boolean is isAnyRet
 	){
 		local Expression is fnExpr: b:inlineFnParams:get(key: fnName, default: Expression:Unknown);
+		local Boolean is isControlFlowLoop: b:inlineCalleeClass == 'Loops';
 		local String is resVal: '0';
 
 		InlineScopeSnapshot:inCallerScope(b: b, body: {
@@ -513,12 +514,19 @@ Class is LoopCallLowererHelper{
 								b:enterBlock(label: fnEndLbl);
 								resVal: b:emitLoadSlot(slot: fnResSlot, ty: effRetTy);
 							} else {
-								b:withInlineReturn(slot: '', endLbl: fnEndLbl, retTy: IrType:Void, body: {
+								if { isControlFlowLoop } then {
 									b:lowerStmts(stmts: bd);
 									if { !b:blkTerminated } then {
 										b:terminate(inst: IrInst:Br(target: fnEndLbl));
 									}
-								});
+								} else {
+									b:withInlineReturn(slot: '', endLbl: fnEndLbl, retTy: IrType:Void, body: {
+										b:lowerStmts(stmts: bd);
+										if { !b:blkTerminated } then {
+											b:terminate(inst: IrInst:Br(target: fnEndLbl));
+										}
+									});
+								}
 								b:enterBlock(label: fnEndLbl);
 								if { retTy == IrType:Ptr } then { resVal: 'null'; }
 							}

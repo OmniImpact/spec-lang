@@ -691,35 +691,34 @@ Class is LlvmEmitter{
 		return results;
 	}
 
+	local Function of Boolean is tryAddSynthHelper(String is rawSym, Map of Boolean is specGenFns, Map of Boolean is out){
+		if { rawSym == '' } then { return false; }
+		local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
+		if { sym == '' || out:has(key: sym) } then { return false; }
+		if {
+			specGenFns:has(key: sym)
+			|| sym:startsWith(prefix: '__spec_concat_')
+			|| sym:contains(needle: '__cspec_')
+		} then {
+			out:set(key: sym, value: true);
+			return true;
+		}
+		return false;
+	}
+
 	local Function of Boolean is scanFnSynthHelpers(IrFunction is fn, Map of Boolean is specGenFns, Map of Boolean is out){
 		local Boolean is added: false;
-		local Function is tryAdd: local Function(String is rawSym){
-			if { rawSym == '' } then { return; }
-			local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
-			if { sym == '' || out:has(key: sym) } then { return; }
-			if {
-				specGenFns:has(key: sym)
-				|| sym:startsWith(prefix: '__spec_concat_')
-				|| sym:contains(needle: '__cspec_')
-			} then {
-				out:set(key: sym, value: true);
-				added: true;
-			}
-		};
 		each fn:blocks { (IrBlock is blk)
 			each blk:insts { (IrInst is inst)
 				match inst when [
 					IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
-						tryAdd(sym: callee);
-						return;
+						if { tryAddSynthHelper(rawSym: callee, specGenFns: specGenFns, out: out) } then { added: true; }
 					},
 					IrInst:GlobalAddr: local Function(String is _d, String is globalName){
-						tryAdd(sym: globalName);
-						return;
+						if { tryAddSynthHelper(rawSym: globalName, specGenFns: specGenFns, out: out) } then { added: true; }
 					},
 					IrInst:AllocObj: local Function(String is _d, String is _sn, String is destroyFn){
-						tryAdd(sym: destroyFn);
-						return;
+						if { tryAddSynthHelper(rawSym: destroyFn, specGenFns: specGenFns, out: out) } then { added: true; }
 					},
 					else: {}
 				];

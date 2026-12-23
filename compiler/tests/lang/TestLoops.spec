@@ -119,14 +119,15 @@ Class of SpecUnitTest is TestLoops{
 		Assert:isTrue(ctrl:isStopped());
 	}
 
-	## Structurally inlined Loops:times with index parameter, early return
-	## (acts as continue), and lexical hygiene against callee's `idx`.
+	## Structurally inlined Loops:times with index parameter and lexical
+	## hygiene against callee's `idx`.
 	Function is testTimesInlinedAndHygiene(){
 		local Int is idx: 100;
 		local Int is sum: 0;
 		times 6 { (Int is i)
-			if { i == 3 } then { return; }
-			sum: sum + i;
+			if { i != 3 } then {
+				sum: sum + i;
+			}
 		}
 		# 0 + 1 + 2 + 4 + 5 = 12, and caller's `idx` is untouched.
 		Assert:areEqualInt(12, sum);
@@ -135,6 +136,110 @@ Class of SpecUnitTest is TestLoops{
 		local Int is ticks: 0;
 		times 4 { ticks++; }
 		Assert:areEqualInt(4, ticks);
+	}
+
+	local Function of Int is findInTimes(Int is limit, Int is target){
+		times limit { (Int is i)
+			if { i == target } then { return i * 10; }
+		}
+		return -1;
+	}
+
+	local Function of Int is findInRange(Int is lo, Int is hi, Int is target){
+		range lo hi { (Int is i)
+			if { i == target } then { return i + 100; }
+		}
+		return -1;
+	}
+
+	local Function of Int is findInDownto(Int is hi, Int is lo, Int is target){
+		downto hi lo { (Int is i)
+			if { i == target } then { return i * 3; }
+		}
+		return -1;
+	}
+
+	local Function of Int is findInRangeStep(Int is lo, Int is hi, Int is stepVal, Int is target){
+		rangeStep lo hi stepVal { (Int is i)
+			if { i == target } then { return i + 1; }
+		}
+		return -1;
+	}
+
+	local Function of String is findInEach([String] is items, String is prefix){
+		each items { (String is s)
+			if { s:startsWith(prefix: prefix) } then { return s; }
+		}
+		return '';
+	}
+
+	local Function of Int is findInNestedLoops(Int is rows, Int is cols, Int is target){
+		times rows { (Int is r)
+			range 0 cols { (Int is c)
+				if { r * 10 + c == target } then { return r * 100 + c; }
+			}
+		}
+		return -1;
+	}
+
+	local Function is stopVoidInTimes(Array of Int is log, Int is stopAt){
+		times 6 { (Int is i)
+			if { i == stopAt } then { return; }
+			log:add(item: i);
+		}
+		log:add(item: 999);
+	}
+
+	## `return` inside Void inline Loops bodies returns from the enclosing
+	## function (matching `if` and `while`).
+	Function is testEnclosingReturnInLoops(){
+		Assert:areEqualInt(30, findInTimes(limit: 6, target: 3));
+		Assert:areEqualInt(-1, findInTimes(limit: 6, target: 9));
+
+		Assert:areEqualInt(104, findInRange(lo: 2, hi: 7, target: 4));
+		Assert:areEqualInt(-1, findInRange(lo: 2, hi: 7, target: 9));
+
+		Assert:areEqualInt(9, findInDownto(hi: 5, lo: 1, target: 3));
+		Assert:areEqualInt(-1, findInDownto(hi: 5, lo: 1, target: 9));
+
+		Assert:areEqualInt(7, findInRangeStep(lo: 0, hi: 10, stepVal: 3, target: 6));
+		Assert:areEqualInt(-1, findInRangeStep(lo: 0, hi: 10, stepVal: 3, target: 5));
+
+		local [String] is words: ['alpha', 'beta', 'gamma'];
+		Assert:areEqualString('beta', findInEach(items: words, prefix: 'be'));
+		Assert:areEqualString('', findInEach(items: words, prefix: 'zz'));
+
+		Assert:areEqualInt(203, findInNestedLoops(rows: 4, cols: 5, target: 23));
+		Assert:areEqualInt(-1, findInNestedLoops(rows: 4, cols: 5, target: 99));
+
+		# Bare `return;` in a Void function exits the enclosing function,
+		# skipping both remaining iterations and code after the loop.
+		local Array of Int is log: Array();
+		stopVoidInTimes(log: log, stopAt: 3);
+		Assert:areEqualInt(3, log:length());
+		Assert:areEqualInt(0, log:get(index: 0, default: -1));
+		Assert:areEqualInt(2, log:get(index: 2, default: -1));
+
+		local Array of Int is fullLog: Array();
+		stopVoidInTimes(log: fullLog, stopAt: 99);
+		Assert:areEqualInt(7, fullLog:length());
+		Assert:areEqualInt(999, fullLog:get(index: 6, default: -1));
+
+		# `times` nested inside an `Array:each` callback returns from the
+		# callback (preserving outer inline-return target), not from the
+		# enclosing function.
+		local Array of Int is outerArr: Array([1, 2, 3]);
+		local Array of Int is nestedLog: Array();
+		outerArr:each(action: local Function(Int is v){
+			times 5 { (Int is j)
+				if { j == v } then { return; }
+				nestedLog:add(item: v * 10 + j);
+			}
+		});
+		# v=1 -> 10; v=2 -> 20,21; v=3 -> 30,31,32  (6 items total)
+		Assert:areEqualInt(6, nestedLog:length());
+		Assert:areEqualInt(10, nestedLog:get(index: 0, default: -1));
+		Assert:areEqualInt(32, nestedLog:get(index: 5, default: -1));
 	}
 
 	## Structurally inlined Loops:range, including nested ranges and empty range.

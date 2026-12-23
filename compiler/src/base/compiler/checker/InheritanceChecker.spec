@@ -546,23 +546,24 @@ Class is InheritanceChecker{
 			local Member is parentM: parent:members:get(index: pmi);
 			local Boolean is isAbstract: (parentM:kind == MemberKind:FIELD && !parentM:hasInit)
 				|| (parentM:kind == MemberKind:METHOD && (parentM:isAbstract || (!parent:bodiesOmitted && parentM:body:length() == 0)));
-			if { !isAbstract } then { return; }
-			local Boolean is isImplemented: false;
-			local Int is mIdx: 0;
-			while { !isImplemented && mIdx < classDef:members:length() } {
-				local Member is subM: classDef:members:get(index: mIdx);
-				if { subM:name == parentM:name } then {
-					local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
-						&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
-					if { hasImplMethod || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
-						isImplemented: true;
+			if { isAbstract } then {
+				local Boolean is isImplemented: false;
+				local Int is mIdx: 0;
+				while { !isImplemented && mIdx < classDef:members:length() } {
+					local Member is subM: classDef:members:get(index: mIdx);
+					if { subM:name == parentM:name } then {
+						local Boolean is hasImplMethod: subM:kind == MemberKind:METHOD
+							&& (subM:body:length() > 0 || (classDef:bodiesOmitted && !subM:isAbstract));
+						if { hasImplMethod || (subM:kind == MemberKind:FIELD && subM:hasInit) } then {
+							isImplemented: true;
+						}
 					}
+					mIdx++;
 				}
-				mIdx++;
-			}
-			if { !isImplemented } then {
-				local String is msg: tc:errText:errUnimplementedAbstract(className: classDef:name, member: parentM:name, parentClass: baseName);
-				tc:addError(line: classDef:line, msg: msg);
+				if { !isImplemented } then {
+					local String is msg: tc:errText:errUnimplementedAbstract(className: classDef:name, member: parentM:name, parentClass: baseName);
+					tc:addError(line: classDef:line, msg: msg);
+				}
 			}
 		}
 	}

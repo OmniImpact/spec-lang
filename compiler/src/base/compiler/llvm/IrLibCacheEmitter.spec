@@ -321,50 +321,12 @@ Class is IrLibCacheEmitter{
 		local Map of Boolean is seenExtraSt: Map();
 		each slice:extraStructs { (IrStruct is es0) seenExtraSt:set(key: es0:name, value: true); }
 		local [Boolean] is hasUncachedSpecRef: [false];
-		local Function is addSpecStructIfNeeded: local Function(String is sn){
-			if { sn == '' || seenExtraSt:has(key: sn) || !(b:specBaseMap:has(key: sn) || sn:startsWith(prefix: '__env_')) } then { return; }
-			local IrStruct is sst: b:mod:findStruct(name: sn);
-			if { sst:name != '' } then {
-				seenExtraSt:set(key: sn, value: true);
-				slice:extraStructs:push(item: sst);
-			}
-		};
 		local [IrFunction] is scanQueue: [];
 		local Map of Boolean is scannedFns: Map();
 		each slice:fnsList { (IrFunction is sf0)
 			scanQueue:push(item: sf0);
 			scannedFns:set(key: sf0:name, value: true);
 		}
-		local Function is enqueueSpecFn: local Function(String is rawSym, Boolean is fromStruct){
-			if { rawSym == '' } then { return; }
-			local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
-			if { sym == '' } then { return; }
-			local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_rt_') || sym:startsWith(prefix: 'spec_pool_')
-				|| sym == 'spec_claim_pool' || sym:startsWith(prefix: 'spec_str_') || sym:startsWith(prefix: 'spec_mem_')
-				|| sym:startsWith(prefix: 'spec_arr_') || sym:startsWith(prefix: 'spec_map_') || sym:startsWith(prefix: 'spec_arc_')
-				|| sym:startsWith(prefix: 'llvm.') || sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.');
-			if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
-				seenExtCallee:set(key: sym, value: true);
-				slice:extCallees:push(item: sym);
-			}
-			if { fnToSpecSliceDep:has(key: sym) } then {
-				local String is depRec: fnToSpecSliceDep:get(key: sym, default: '');
-				if { depRec != '' && !depRec:startsWith(prefix: selfDepPrefix) && !seenSpecDep:has(key: depRec) } then {
-					seenSpecDep:set(key: depRec, value: true);
-					slice:specDeps:push(item: depRec);
-				}
-				return;
-			}
-			if { !slice:fnNames:has(key: sym) && specFnByName:has(key: sym) } then {
-				if { fromStruct } then {
-					hasUncachedSpecRef:set(index: 0, item: true);
-				}
-				if { !scannedFns:has(key: sym) } then {
-					scannedFns:set(key: sym, value: true);
-					scanQueue:push(item: specFnByName:get(key: sym, default: IrFunction()));
-				}
-			}
-		};
 		local Int is sqi: 0;
 		while { sqi < scanQueue:length() } {
 			local IrFunction is sfn: scanQueue:get(index: sqi);
@@ -373,13 +335,16 @@ Class is IrLibCacheEmitter{
 				each sblk:insts { (IrInst is sinst)
 					match sinst when [
 						IrInst:AllocObj: local Function(String is _d, String is sn, String is df){
-							addSpecStructIfNeeded(sn: sn);
-							enqueueSpecFn(rawSym: df, fromStruct: false);
-							return;
+							addSpecStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sn);
+							enqueueSpecFnRef(
+								rawSym: df, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
+								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
+							);
 						},
 						IrInst:FieldPtr: local Function(String is _d, String is _op, String is sn, Int is _fi){
-							addSpecStructIfNeeded(sn: sn);
-							return;
+							addSpecStructIfNeeded(slice: slice, seenExtraSt: seenExtraSt, sn: sn);
 						},
 						IrInst:IrCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _a){
 							if { callee:endsWith(suffix: '__singleton') && callee:length() > 11 } then {
@@ -389,24 +354,88 @@ Class is IrLibCacheEmitter{
 									slice:unitVariants:push(item: uvs);
 								}
 							}
-							enqueueSpecFn(rawSym: callee, fromStruct: false);
-							return;
+							enqueueSpecFnRef(
+								rawSym: callee, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
+								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
+							);
 						},
 						IrInst:IrCallVariadic: local Function(String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _ft, [IrType] is _at, [String] is _a){
-							enqueueSpecFn(rawSym: callee, fromStruct: false);
-							return;
+							enqueueSpecFnRef(
+								rawSym: callee, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
+								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
+							);
 						},
 						IrInst:GlobalAddr: local Function(String is _d, String is gn){
-							enqueueSpecFn(rawSym: gn, fromStruct: false);
-							return;
+							enqueueSpecFnRef(
+								rawSym: gn, fromStruct: false, slice: slice, selfDepPrefix: selfDepPrefix,
+								seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
+								specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+								scannedFns: scannedFns, scanQueue: scanQueue
+							);
 						},
 						else: {}
 					]
 				}
 			}
 		}
-		scanSliceStructRefs(slice: slice, enqueueFn: local Function(String is s){ enqueueSpecFn(rawSym: s, fromStruct: true); });
+		scanSliceStructRefs(slice: slice, enqueueFn: local Function(String is s){
+			enqueueSpecFnRef(
+				rawSym: s, fromStruct: true, slice: slice, selfDepPrefix: selfDepPrefix,
+				seenExtCallee: seenExtCallee, fnToSpecSliceDep: fnToSpecSliceDep, seenSpecDep: seenSpecDep,
+				specFnByName: specFnByName, hasUncachedSpecRef: hasUncachedSpecRef,
+				scannedFns: scannedFns, scanQueue: scanQueue
+			);
+		});
 		return !hasUncachedSpecRef:get(index: 0);
+	}
+
+	local Function is addSpecStructIfNeeded(LibCacheSlice is slice, Map of Boolean is seenExtraSt, String is sn){
+		if { sn == '' || seenExtraSt:has(key: sn) || !(b:specBaseMap:has(key: sn) || sn:startsWith(prefix: '__env_')) } then { return; }
+		local IrStruct is sst: b:mod:findStruct(name: sn);
+		if { sst:name != '' } then {
+			seenExtraSt:set(key: sn, value: true);
+			slice:extraStructs:push(item: sst);
+		}
+	}
+
+	local Function is enqueueSpecFnRef(
+		String is rawSym, Boolean is fromStruct, LibCacheSlice is slice, String is selfDepPrefix,
+		Map of Boolean is seenExtCallee, Map of String is fnToSpecSliceDep, Map of Boolean is seenSpecDep,
+		Map of IrFunction is specFnByName, [Boolean] is hasUncachedSpecRef,
+		Map of Boolean is scannedFns, [IrFunction] is scanQueue
+	){
+		if { rawSym == '' } then { return; }
+		local String is sym: if({ rawSym:startsWith(prefix: '@') }, { rawSym:substring(start: 1, end: rawSym:length()) }, { rawSym });
+		if { sym == '' } then { return; }
+		local Boolean is isRuntimeSym: sym:startsWith(prefix: 'spec_rt_') || sym:startsWith(prefix: 'spec_pool_')
+			|| sym == 'spec_claim_pool' || sym:startsWith(prefix: 'spec_str_') || sym:startsWith(prefix: 'spec_mem_')
+			|| sym:startsWith(prefix: 'spec_arr_') || sym:startsWith(prefix: 'spec_map_') || sym:startsWith(prefix: 'spec_arc_')
+			|| sym:startsWith(prefix: 'llvm.') || sym:startsWith(prefix: '__spec_') || sym:startsWith(prefix: '.');
+		if { !isRuntimeSym && !slice:fnNames:has(key: sym) && !seenExtCallee:has(key: sym) } then {
+			seenExtCallee:set(key: sym, value: true);
+			slice:extCallees:push(item: sym);
+		}
+		if { fnToSpecSliceDep:has(key: sym) } then {
+			local String is depRec: fnToSpecSliceDep:get(key: sym, default: '');
+			if { depRec != '' && !depRec:startsWith(prefix: selfDepPrefix) && !seenSpecDep:has(key: depRec) } then {
+				seenSpecDep:set(key: depRec, value: true);
+				slice:specDeps:push(item: depRec);
+			}
+			return;
+		}
+		if { !slice:fnNames:has(key: sym) && specFnByName:has(key: sym) } then {
+			if { fromStruct } then {
+				hasUncachedSpecRef:set(index: 0, item: true);
+			}
+			if { !scannedFns:has(key: sym) } then {
+				scannedFns:set(key: sym, value: true);
+				scanQueue:push(item: specFnByName:get(key: sym, default: IrFunction()));
+			}
+		}
 	}
 
 	local Function is scanSliceStructRefs(LibCacheSlice is slice, Function(String) is enqueueFn){
@@ -519,29 +548,41 @@ Class is IrLibCacheEmitter{
 				local String is depRec: SpecDepRecord(
 					depName: sName, depKey: sKey, tplPath: cleanTplPath, tplSha: fileShaCached(path: cleanTplPath)
 				):encode();
-				if { activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey } then {
-					return;
-				}
-				activeSpecSliceKey:set(key: sName, value: sKey);
-				local [String] is decodedSpecFns: [];
-				local Boolean is sHit: tryLoadLibTierCache(
-					dir: dir, tierName: sName, tierKey: sKey, seenFns: seenFns, fnNamesOut: decodedSpecFns
-				);
-				if { sHit } then {
-					loadedSpecSliceIds:set(key: "{{sName}}_{{sKey}}", value: true);
-					each decodedSpecFns { (String is dfn) fnToSpecSliceDep:set(key: dfn, value: depRec); }
-				} else {
-					local Int is sliceStart: b:pendingLibSlices:length();
-					emitLibTierSlice(
-						tierName: sName, tierKey: sKey, tierPaths: sPaths, tierClasses: sGroup,
-						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
+				local Boolean is alreadyActive: activeSpecSliceKey:has(key: sName) && activeSpecSliceKey:get(key: sName, default: '') == sKey;
+				if { !alreadyActive } then {
+					activeSpecSliceKey:set(key: sName, value: sKey);
+					loadOrEmitSpecSlice(
+						dir: dir, sName: sName, sKey: sKey, sPaths: sPaths, sGroup: sGroup, depRec: depRec,
+						entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns,
+						loadedSpecSliceIds: loadedSpecSliceIds, fnToSpecSliceDep: fnToSpecSliceDep
 					);
-					if { b:pendingLibSlices:length() > sliceStart } then {
-						local LibCacheSlice is emittedSlice: b:pendingLibSlices:get(index: b:pendingLibSlices:length() - 1);
-						each emittedSlice:fnsList { (IrFunction is efn)
-							fnToSpecSliceDep:set(key: efn:name, value: depRec);
-						}
-					}
+				}
+			}
+		}
+	}
+
+	local Function is loadOrEmitSpecSlice(
+		String is dir, String is sName, String is sKey, [String] is sPaths, [ClassInfo] is sGroup, String is depRec,
+		String is entryClass, Map of Boolean is reachableClassMethods, Map of Boolean is seenFns,
+		Map of Boolean is loadedSpecSliceIds, Map of String is fnToSpecSliceDep
+	){
+		local [String] is decodedSpecFns: [];
+		local Boolean is sHit: tryLoadLibTierCache(
+			dir: dir, tierName: sName, tierKey: sKey, seenFns: seenFns, fnNamesOut: decodedSpecFns
+		);
+		if { sHit } then {
+			loadedSpecSliceIds:set(key: "{{sName}}_{{sKey}}", value: true);
+			each decodedSpecFns { (String is dfn) fnToSpecSliceDep:set(key: dfn, value: depRec); }
+		} else {
+			local Int is sliceStart: b:pendingLibSlices:length();
+			emitLibTierSlice(
+				tierName: sName, tierKey: sKey, tierPaths: sPaths, tierClasses: sGroup,
+				entryClass: entryClass, reachableClassMethods: reachableClassMethods, seenFns: seenFns
+			);
+			if { b:pendingLibSlices:length() > sliceStart } then {
+				local LibCacheSlice is emittedSlice: b:pendingLibSlices:get(index: b:pendingLibSlices:length() - 1);
+				each emittedSlice:fnsList { (IrFunction is efn)
+					fnToSpecSliceDep:set(key: efn:name, value: depRec);
 				}
 			}
 		}

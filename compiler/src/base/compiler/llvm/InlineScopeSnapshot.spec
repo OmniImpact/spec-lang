@@ -14,6 +14,10 @@ Class is InlineScopeSnapshot{
 	];
 
 	Boolean is inInline: false;
+	String is calleeClass: '';
+	String is retSlot: '';
+	String is retEndLbl: '';
+	IrType is retTy: IrType:Void;
 	String is cls: '';
 	ClassInfo is clsInfo: ClassInfo:EMPTY;
 	Map of Expression is fnParams: Map();
@@ -41,6 +45,10 @@ Class is InlineScopeSnapshot{
 	held Function of InlineScopeSnapshot is captureActive(IrBuilder is b){
 		local InlineScopeSnapshot is s: ();
 		s:inInline: b:inInlineLoopCallee;
+		s:calleeClass: b:inlineCalleeClass;
+		s:retSlot: b:inlineReturnSlot;
+		s:retEndLbl: b:inlineReturnEndLbl;
+		s:retTy: b:inlineReturnTy;
 		s:cls: b:currentClass;
 		s:clsInfo: b:currentClassInfo;
 		s:fnParams: b:inlineFnParams;
@@ -74,6 +82,10 @@ Class is InlineScopeSnapshot{
 	## Restores this snapshot onto [b]'s active lexical scope.
 	Function is restoreActive(IrBuilder is b){
 		b:inInlineLoopCallee: inInline;
+		b:inlineCalleeClass: calleeClass;
+		b:inlineReturnSlot: retSlot;
+		b:inlineReturnEndLbl: retEndLbl;
+		b:inlineReturnTy: retTy;
 		b:currentClass: cls;
 		b:currentClassInfo: clsInfo;
 		b:inlineFnParams: fnParams;
@@ -142,6 +154,7 @@ Class is InlineScopeSnapshot{
 		InlineScopeSnapshot:clearActiveScope(b: b);
 		b:inlineFnParams: fnParams;
 		b:inInlineLoopCallee: true;
+		b:inlineCalleeClass: clsName;
 		local Map of Boolean is calleeActive: Map();
 		local Array of String is caKeys: callerSnap:activeMethods:keys();
 		Loops:times(count: caKeys:length(), worker: { (Int is ki)

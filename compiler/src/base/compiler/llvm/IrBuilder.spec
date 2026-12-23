@@ -88,6 +88,7 @@ Class is IrBuilder{
 	String is loopBreakLbl: '';
 	String is loopIterMark: '';
 	Boolean is inInlineLoopCallee: false;
+	String is inlineCalleeClass: '';
 	Map of Expression is inlineFnParams: Map();
 	Map of Boolean is inlineActiveMethods: Map();
 	InlineScopeSnapshot is inlineCallerSnap: ();
@@ -1127,25 +1128,26 @@ Class is IrBuilder{
 		local Map of Int is mCounts: Map();
 		times cls:members:length() { (Int is mmi)
 			local Member is mm: cls:members:get(index: mmi);
-			if { mm:kind != MemberKind:METHOD } then { return; }
-			local Int is ovIdx: mCounts:get(key: mm:name, default: 0);
-			mCounts:set(key: mm:name, value: ovIdx + 1);
-			local String is mSym: if({ ovIdx > 0 }, { "{{sname}}_{{mm:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{mm:name}}" });
-			local Array of String is maskParts: Array();
-			times mm:params:length() { (Int is mpi)
-				local Parameter is mp: mm:params:get(index: mpi);
-				maskParts:add(item: if({ irTypeForNode(t: mp:paramType) == IrType:Ptr }, { '1' }, { '0' }));
+			if { mm:kind == MemberKind:METHOD } then {
+				local Int is ovIdx: mCounts:get(key: mm:name, default: 0);
+				mCounts:set(key: mm:name, value: ovIdx + 1);
+				local String is mSym: if({ ovIdx > 0 }, { "{{sname}}_{{mm:name}}_{{ovIdx + 1}}" }, { "{{sname}}_{{mm:name}}" });
+				local Array of String is maskParts: Array();
+				times mm:params:length() { (Int is mpi)
+					local Parameter is mp: mm:params:get(index: mpi);
+					maskParts:add(item: if({ irTypeForNode(t: mp:paramType) == IrType:Ptr }, { '1' }, { '0' }));
+				}
+				methodParamPtrMask:set(key: mSym, value: maskParts:join(separator: ''));
+				methodParams:set(key: mSym, value: mm:params);
+				methodOwnerCls:set(key: mSym, value: cls);
+				local Boolean is isVarMapInit: mm:params:length() == 1 && mm:params:get(index: 0):isVariadic
+					&& (mm:params:get(index: 0):paramType:name == 'Map' || mm:params:get(index: 0):paramType:name:startsWith(prefix: 'Map__'))
+					&& stmtsCallMethod(stmts: mm:body, methodName: 'setField');
+				if { isVarMapInit } then { variadicFieldInitFns:set(key: mSym, value: true); }
+				local IrType is mRetTy: methodReturnType(mt: mm:memberType);
+				methodRetTypes:set(key: mSym, value: mRetTy);
+				if { mRetTy == IrType:Ptr } then { methodRetIsPtr:set(key: mSym, value: true); }
 			}
-			methodParamPtrMask:set(key: mSym, value: maskParts:join(separator: ''));
-			methodParams:set(key: mSym, value: mm:params);
-			methodOwnerCls:set(key: mSym, value: cls);
-			local Boolean is isVarMapInit: mm:params:length() == 1 && mm:params:get(index: 0):isVariadic
-				&& (mm:params:get(index: 0):paramType:name == 'Map' || mm:params:get(index: 0):paramType:name:startsWith(prefix: 'Map__'))
-				&& stmtsCallMethod(stmts: mm:body, methodName: 'setField');
-			if { isVarMapInit } then { variadicFieldInitFns:set(key: mSym, value: true); }
-			local IrType is mRetTy: methodReturnType(mt: mm:memberType);
-			methodRetTypes:set(key: mSym, value: mRetTy);
-			if { mRetTy == IrType:Ptr } then { methodRetIsPtr:set(key: mSym, value: true); }
 		}
 	}
 

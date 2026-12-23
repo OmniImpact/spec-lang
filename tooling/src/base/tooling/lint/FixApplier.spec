@@ -21,14 +21,15 @@ Class is FixApplier{
 
 		times fixes:length() { (Int is fi)
 			local LintFix is fix: fixes:get(index: fi);
-			if { fix:edits:length() == 0 } then { return; }
-			if { canAccept(existing: acceptedEdits, candidate: fix:edits) } then {
-				times fix:edits:length() { (Int is ei)
-					acceptedEdits:push(item: fix:edits:get(index: ei));
+			if { fix:edits:length() > 0 } then {
+				if { canAccept(existing: acceptedEdits, candidate: fix:edits) } then {
+					times fix:edits:length() { (Int is ei)
+						acceptedEdits:push(item: fix:edits:get(index: ei));
+					}
+					applied:push(item: fix);
+				} else {
+					skipped:push(item: fix);
 				}
-				applied:push(item: fix);
-			} else {
-				skipped:push(item: fix);
 			}
 		}
 

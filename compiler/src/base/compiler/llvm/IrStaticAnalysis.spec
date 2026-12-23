@@ -1357,36 +1357,37 @@ Class is IrStaticAnalysis{
 						methodCallEnds:push(item: fEnd);
 					}
 				}
-				return;
-			}
-			if { m:kind != MemberKind:METHOD || m:body:length() == 0 || m:name == 'destroy' } then { return; }
-			local Int is ovIdx: mCounts:get(key: m:name, default: 0);
-			mCounts:set(key: m:name, value: ovIdx + 1);
-			local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
-			local Map of Boolean is fnVars: Map();
-			times m:params:length() { (Int is pi)
-				local Parameter is p: m:params:get(index: pi);
-				if { p:paramType:isFunction() } then { fnVars:set(key: p:name, value: true); }
-			}
-			local Int is startIdx: flatCalls:length();
-			collectCallsInStmts(stmts: m:body, fnVars: fnVars, outCalls: flatCalls, curClsName: sname);
-			local Int is endIdx: flatCalls:length();
-			local Boolean is hasSeed: false;
-			range startIdx endIdx { (Int is ki)
-				match flatCalls:get(index: ki) when [
-					UnwindCallEdge:Seed: { hasSeed: true; },
-					else: {}
-				]
-			}
-			if { hasSeed } then {
-				markMethodCanUnwind(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym);
 			} else {
-				methodSyms:add(item: fnSym);
-				methodBareNames:add(item: m:name);
-				methodSnames:add(item: sname);
-				methodClasses:push(item: cls);
-				methodCallStarts:push(item: startIdx);
-				methodCallEnds:push(item: endIdx);
+				if { m:kind == MemberKind:METHOD && m:body:length() > 0 && m:name != 'destroy' } then {
+					local Int is ovIdx: mCounts:get(key: m:name, default: 0);
+					mCounts:set(key: m:name, value: ovIdx + 1);
+					local String is fnSym: if({ ovIdx > 0 }, { "{{sname}}_{{m:name}}_{{(ovIdx + 1)}}" }, { "{{sname}}_{{m:name}}" });
+					local Map of Boolean is fnVars: Map();
+					times m:params:length() { (Int is pi)
+						local Parameter is p: m:params:get(index: pi);
+						if { p:paramType:isFunction() } then { fnVars:set(key: p:name, value: true); }
+					}
+					local Int is startIdx: flatCalls:length();
+					collectCallsInStmts(stmts: m:body, fnVars: fnVars, outCalls: flatCalls, curClsName: sname);
+					local Int is endIdx: flatCalls:length();
+					local Boolean is hasSeed: false;
+					range startIdx endIdx { (Int is ki)
+						match flatCalls:get(index: ki) when [
+							UnwindCallEdge:Seed: { hasSeed: true; },
+							else: {}
+						]
+					}
+					if { hasSeed } then {
+						markMethodCanUnwind(cls: cls, sname: sname, bareName: m:name, fnSym: fnSym);
+					} else {
+						methodSyms:add(item: fnSym);
+						methodBareNames:add(item: m:name);
+						methodSnames:add(item: sname);
+						methodClasses:push(item: cls);
+						methodCallStarts:push(item: startIdx);
+						methodCallEnds:push(item: endIdx);
+					}
+				}
 			}
 		}
 	}

@@ -191,29 +191,29 @@ Class is Linter{
 		local LintOverrideFilter is overrideFilter: ();
 		times rules:length() { (Int is ri)
 			local LintRule is rule: rules:get(index: ri);
-			if { !rule:canFix() } then { return; }
-			if { ruleFilter != '' && rule:id() != ruleFilter } then { return; }
-			local [LintIssue] is ruleIssues: [];
-			rule:checkSource(source: source, issues: ruleIssues);
-			rule:checkProgram(program: program, issues: ruleIssues);
-			if { !index:isEmpty() } then {
-				rule:checkProgramWithIndex(program: program, index: index, issues: ruleIssues);
-			}
-			local String is rid: rule:id();
-			times ruleIssues:length() { (Int is ki)
-				if { ruleIssues:get(index: ki):ruleId == '' } then { ruleIssues:get(index: ki):ruleId: rid; }
-			}
-			ruleIssues: overrideFilter:filter(source: source, program: program, issues: ruleIssues);
-			if { ruleIssues:length() > 0 } then {
-				local [LintFix] is produced: if({ index:isEmpty() }, {
-					rule:collectFixes(source: source, program: program, issues: ruleIssues)
-				}, {
-					rule:collectFixesWithIndex(source: source, program: program, index: index, issues: ruleIssues)
-				});
-				times produced:length() { (Int is fi)
-					local LintFix is f: produced:get(index: fi);
-					if { f:ruleId == '' } then { f:ruleId: rid; }
-					fixes:push(item: f);
+			if { rule:canFix() && (ruleFilter == '' || rule:id() == ruleFilter) } then {
+				local [LintIssue] is ruleIssues: [];
+				rule:checkSource(source: source, issues: ruleIssues);
+				rule:checkProgram(program: program, issues: ruleIssues);
+				if { !index:isEmpty() } then {
+					rule:checkProgramWithIndex(program: program, index: index, issues: ruleIssues);
+				}
+				local String is rid: rule:id();
+				times ruleIssues:length() { (Int is ki)
+					if { ruleIssues:get(index: ki):ruleId == '' } then { ruleIssues:get(index: ki):ruleId: rid; }
+				}
+				ruleIssues: overrideFilter:filter(source: source, program: program, issues: ruleIssues);
+				if { ruleIssues:length() > 0 } then {
+					local [LintFix] is produced: if({ index:isEmpty() }, {
+						rule:collectFixes(source: source, program: program, issues: ruleIssues)
+					}, {
+						rule:collectFixesWithIndex(source: source, program: program, index: index, issues: ruleIssues)
+					});
+					times produced:length() { (Int is fi)
+						local LintFix is f: produced:get(index: fi);
+						if { f:ruleId == '' } then { f:ruleId: rid; }
+						fixes:push(item: f);
+					}
 				}
 			}
 		}
