@@ -29,7 +29,7 @@ Class is Loader{
 		['base', 'sys', 'thread', ThreadScope]
 	];
 
-	local Map of String is loadedFiles: Map:init();
+	local Map of String is loadedFiles: Map();
 	local String is rootInputPath: '';
 	local [ClassInfo] is loadedClasses: [];
 	local Map of String is seenClassNames: Map();

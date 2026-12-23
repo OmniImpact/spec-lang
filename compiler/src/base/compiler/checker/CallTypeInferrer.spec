@@ -1585,6 +1585,53 @@ Class is CallTypeInferrer{
 		];
 	}
 
+	local Function of Boolean is isHeldBareAllowed(String is name){
+		if { tc:localVars:get(key: name, default: SemTypes:EMPTY):isFunction()
+			|| name == 'match'
+			|| tc:findHeldMethod(className: tc:currentClassName, methodName: name):name != '' } then {
+			return true;
+		}
+		if { tc:inHeldInit || tc:inHeldFunction } then {
+			local Array of String is heldProvs: tc:bareScopeProviders(methodName: name);
+			if { heldProvs:length() == 1 } then {
+				local String is hp: heldProvs:get(index: 0, default: '');
+				if { hp == 'Conditional' || hp == 'Loops' } then { return true; }
+			}
+		}
+		return false;
+	}
+
+	local Function of SemType is inferReadOnlyCall(
+		Expression is expr,
+		CallData is call,
+		SemType is targetSem,
+		String is targetName,
+		String is targetStr,
+		String is method,
+		SemType is expected,
+		Boolean is targetIsIdent,
+		Boolean is targetIsPath,
+		[String] is targetPathSegs
+	){
+		local SemType is innerRecvSem: targetSem:unwrapReadOnly();
+		local SemType is roResSem: inferCallArgsAndHeld(
+			expr: expr, call: call, targetSemIn: innerRecvSem, recvName: '', targetName: targetName, targetStr: targetStr,
+			method: method, expected: expected, targetIsSelf: false, targetIsIdent: targetIsIdent, targetIsPath: targetIsPath,
+			targetPathSegs: targetPathSegs, isBranchCall: false, isValueBranch: false, isLazyCall: false
+		);
+		local String is roBase: innerRecvSem:baseName();
+		if { roBase != '' && tc:isRegisteredClassName(name: roBase) } then {
+			local Member is roM: tc:lookupAnyMember(className: roBase, methodName: method);
+			if { roM:kind == MemberKind:METHOD && !tc:isMethodReadOnly(className: roBase, method: roM) } then {
+				tc:addError(line: tc:currentLine, msg: "Cannot call mutating method '{{method}}' on read-only type '{{targetSem:toDisplayString()}}'.");
+			}
+		}
+		if { !roResSem:isEmpty() && !roResSem:isVoid() } then {
+			return tc:deepReadOnlySem(st: roResSem);
+		}
+		return roResSem;
+	}
+
 	Function of SemType is inferCall(Expression is expr, CallData is call, SemType is expected: SemTypes:EMPTY){
 		local Boolean is savedFnVarTarget: tc:inHeldFnVarTarget;
 		local Boolean is targetIsSelf: false;
@@ -1622,22 +1669,8 @@ Class is CallTypeInferrer{
 			targetIsSelf: false;
 			targetStr: ctorCls;
 		}
-		if { targetIsSelf && call:isBareCall } then {
-			local Boolean is allowHeldBare: tc:localVars:get(key: call:name, default: SemTypes:EMPTY):isFunction()
-				|| call:name == 'match'
-				|| tc:findHeldMethod(className: tc:currentClassName, methodName: call:name):name != '';
-			if { !allowHeldBare && (tc:inHeldInit || tc:inHeldFunction) } then {
-				local Array of String is heldProvs: tc:bareScopeProviders(methodName: call:name);
-				if { heldProvs:length() == 1 } then {
-					local String is hp: heldProvs:get(index: 0, default: '');
-					if { hp == 'Conditional' || hp == 'Loops' } then {
-						allowHeldBare: true;
-					}
-				}
-			}
-			if { allowHeldBare } then {
-				tc:inHeldFnVarTarget: true;
-			}
+		if { targetIsSelf && call:isBareCall && isHeldBareAllowed(name: call:name) } then {
+			tc:inHeldFnVarTarget: true;
 		}
 		local SemType is targetSem: tc:inferExpressionType(expr: call:target);
 		tc:inHeldFnVarTarget: savedFnVarTarget;
@@ -1655,23 +1688,11 @@ Class is CallTypeInferrer{
 			return inferQueueCall(call: call, elemSem: targetSem:queueElem(), method: method);
 		}
 		if { targetSem:isReadOnly() } then {
-			local SemType is innerRecvSem: targetSem:unwrapReadOnly();
-			local SemType is roResSem: inferCallArgsAndHeld(
-				expr: expr, call: call, targetSemIn: innerRecvSem, recvName: '', targetName: targetName, targetStr: targetStr,
-				method: method, expected: expected, targetIsSelf: false, targetIsIdent: targetIsIdent, targetIsPath: targetIsPath,
-				targetPathSegs: targetPathSegs, isBranchCall: false, isValueBranch: false, isLazyCall: false
+			return inferReadOnlyCall(
+				expr: expr, call: call, targetSem: targetSem, targetName: targetName, targetStr: targetStr,
+				method: method, expected: expected, targetIsIdent: targetIsIdent, targetIsPath: targetIsPath,
+				targetPathSegs: targetPathSegs
 			);
-			local String is roBase: innerRecvSem:baseName();
-			if { roBase != '' && tc:isRegisteredClassName(name: roBase) } then {
-				local Member is roM: tc:lookupAnyMember(className: roBase, methodName: method);
-				if { roM:kind == MemberKind:METHOD && !tc:isMethodReadOnly(className: roBase, method: roM) } then {
-					tc:addError(line: tc:currentLine, msg: "Cannot call mutating method '{{method}}' on read-only type '{{targetSem:toDisplayString()}}'.");
-				}
-			}
-			if { !roResSem:isEmpty() && !roResSem:isVoid() } then {
-				return tc:deepReadOnlySem(st: roResSem);
-			}
-			return roResSem;
 		}
 
 		local Boolean is isNestedCtorTarget: (targetIsIdent || targetIsPath) && method != 'init'

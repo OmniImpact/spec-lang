@@ -332,6 +332,35 @@ Class of SpecOptimizer is DevirtPass{
 		return target;
 	}
 
+	local Function of IrInst is rewritePtrElem(
+		IrInst is inst,
+		String is dst,
+		String is basePtr,
+		Int is index,
+		Map of IrStruct is structMap,
+		Map of String is vtAlias,
+		Map of String is vtLoadedType,
+		Map of String is vtRecvStruct,
+		Map of String is fnSlotTarget
+	){
+		local String is effBase: if({ vtAlias:has(key: basePtr) }, { vtAlias:get(key: basePtr, default: basePtr) }, { basePtr });
+		if { vtLoadedType:has(key: effBase) } then {
+			local String is sname: vtLoadedType:get(key: effBase, default: '');
+			if { structMap:has(key: sname) } then {
+				local IrStruct is st: structMap:get(key: sname, default: IrStruct(name: ''));
+				local String is recvS: vtRecvStruct:get(key: effBase, default: '');
+				local String is target: st:resolveVtableFn(recvStruct: recvS, slot: index);
+				if { target != '' && target != 'null' } then {
+					fnSlotTarget:set(key: dst, value: target);
+				}
+			}
+		}
+		if { effBase != basePtr } then {
+			return IrInst:PtrElem(dst: dst, basePtr: effBase, index: index);
+		}
+		return inst;
+	}
+
 	local Function is processFunction(
 		IrFunction is fn,
 		Map of IrStruct is structMap,
@@ -387,22 +416,11 @@ Class of SpecOptimizer is DevirtPass{
 						return inst;
 					},
 					IrInst:PtrElem: local Function of IrInst(String is dst, String is basePtr, Int is index){
-						local String is effBase: if({ vtAlias:has(key: basePtr) }, { vtAlias:get(key: basePtr, default: basePtr) }, { basePtr });
-						if { vtLoadedType:has(key: effBase) } then {
-							local String is sname: vtLoadedType:get(key: effBase, default: '');
-							if { structMap:has(key: sname) } then {
-								local IrStruct is st: structMap:get(key: sname, default: IrStruct(name: ''));
-								local String is recvS: vtRecvStruct:get(key: effBase, default: '');
-								local String is target: st:resolveVtableFn(recvStruct: recvS, slot: index);
-								if { target != '' && target != 'null' } then {
-									fnSlotTarget:set(key: dst, value: target);
-								}
-							}
-						}
-						if { effBase != basePtr } then {
-							return IrInst:PtrElem(dst: dst, basePtr: effBase, index: index);
-						}
-						return inst;
+						return rewritePtrElem(
+							inst: inst, dst: dst, basePtr: basePtr, index: index,
+							structMap: structMap, vtAlias: vtAlias, vtLoadedType: vtLoadedType,
+							vtRecvStruct: vtRecvStruct, fnSlotTarget: fnSlotTarget
+						);
 					},
 					IrInst:IndirectCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args

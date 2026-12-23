@@ -488,45 +488,7 @@ Class is IrExprLowerer{
 				return b:lowerCall(expr: expr, call: call);
 			},
 			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
-				local String is clsName: anonCls:name;
-				local String is obj: b:nextTmp();
-				b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsName, destroyFn: b:destroyFnFor(structName: clsName)));
-				local [IrType] is aTypes: [IrType:Ptr];
-				local [String] is aVals: [obj];
-				times inputArgs:length() { (Int is ai)
-					local NamedArg is ia: inputArgs:get(index: ai);
-					local Expression is valExpr: ia:value;
-					local String is v: b:lowerExpr(expr: valExpr);
-					local IrType is vTy: b:irTypeForSem(st: valExpr:getSemType());
-					local Type is fAstType: Type:EMPTY;
-					times anonCls:members:length() { (Int is mi)
-						local Member is am: anonCls:members:get(index: mi);
-						if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
-							fAstType: am:memberType;
-						}
-					}
-					local IrType is fTy: if({ !fAstType:isEmpty() }, { b:irTypeForNode(t: fAstType) }, { vTy });
-					local SemType is veSem: valExpr:getSemType();
-					if { fAstType:isAtomic() && !veSem:isAtomic() && !veSem:isAny() && !veSem:isEmpty() && fAstType:params:length() >= 1 } then {
-						local SemType is atSc: SemTypes:fromAstType(t: fAstType:params:get(index: 0));
-						v: b:emitAtomicCellNew(scalarVal: v, fromTy: vTy, scalarSem: atSc);
-						vTy: IrType:Ptr;
-					}
-					if { fAstType:isLocked() && !veSem:isLocked() && !veSem:isAny() && !veSem:isEmpty() } then {
-						v: b:emitLockedNew(val: v, fromTy: vTy);
-						vTy: IrType:Ptr;
-					}
-					v: b:castIfNeeded(val: v, fromTy: vTy, toTy: fTy);
-					aTypes:push(item: fTy);
-					aVals:push(item: v);
-				}
-				b:emit(inst: IrInst:IrCall(
-					dst: '', hasDst: false, retType: IrType:Void,
-					callee: clsName . '_init', argTypes: aTypes, args: aVals
-				));
-				b:emitCheckUnwindAfterCall(callee: clsName . '_init');
-				b:emitClaimPool(val: obj);
-				return obj;
+				return lowerAnonClassExpr(anonCls: anonCls, inputArgs: inputArgs);
 			}
 		], default: {
 			b:addError(msg: 'Unhandled expression node.');
@@ -535,6 +497,48 @@ Class is IrExprLowerer{
 			}
 			return '0';
 		});
+	}
+
+	local Function of String is lowerAnonClassExpr(ClassInfo is anonCls, [NamedArg] is inputArgs){
+		local String is clsName: anonCls:name;
+		local String is obj: b:nextTmp();
+		b:emit(inst: IrInst:AllocObj(dst: obj, structName: clsName, destroyFn: b:destroyFnFor(structName: clsName)));
+		local [IrType] is aTypes: [IrType:Ptr];
+		local [String] is aVals: [obj];
+		times inputArgs:length() { (Int is ai)
+			local NamedArg is ia: inputArgs:get(index: ai);
+			local Expression is valExpr: ia:value;
+			local String is v: b:lowerExpr(expr: valExpr);
+			local IrType is vTy: b:irTypeForSem(st: valExpr:getSemType());
+			local Type is fAstType: Type:EMPTY;
+			times anonCls:members:length() { (Int is mi)
+				local Member is am: anonCls:members:get(index: mi);
+				if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
+					fAstType: am:memberType;
+				}
+			}
+			local IrType is fTy: if({ !fAstType:isEmpty() }, { b:irTypeForNode(t: fAstType) }, { vTy });
+			local SemType is veSem: valExpr:getSemType();
+			if { fAstType:isAtomic() && !veSem:isAtomic() && !veSem:isAny() && !veSem:isEmpty() && fAstType:params:length() >= 1 } then {
+				local SemType is atSc: SemTypes:fromAstType(t: fAstType:params:get(index: 0));
+				v: b:emitAtomicCellNew(scalarVal: v, fromTy: vTy, scalarSem: atSc);
+				vTy: IrType:Ptr;
+			}
+			if { fAstType:isLocked() && !veSem:isLocked() && !veSem:isAny() && !veSem:isEmpty() } then {
+				v: b:emitLockedNew(val: v, fromTy: vTy);
+				vTy: IrType:Ptr;
+			}
+			v: b:castIfNeeded(val: v, fromTy: vTy, toTy: fTy);
+			aTypes:push(item: fTy);
+			aVals:push(item: v);
+		}
+		b:emit(inst: IrInst:IrCall(
+			dst: '', hasDst: false, retType: IrType:Void,
+			callee: clsName . '_init', argTypes: aTypes, args: aVals
+		));
+		b:emitCheckUnwindAfterCall(callee: clsName . '_init');
+		b:emitClaimPool(val: obj);
+		return obj;
 	}
 
 	local Function of String is lowerBinaryExpr(Expression is expr, String is op, Expression is left, Expression is right){

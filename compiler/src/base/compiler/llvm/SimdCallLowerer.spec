@@ -139,7 +139,10 @@ Class of SysinternalCallLowerer is SimdCallLowerer{
 				local String is cp: lowerNamedArg(b: b, call: call, argName: 'covPtr', posIdx: 1, defVal: '0');
 				local String is c: lowerNamedArg(b: b, call: call, argName: 'count', posIdx: 2, defVal: '0');
 				local String is v: lowerNamedArg(b: b, call: call, argName: 'argb', posIdx: 3, defVal: '0');
-				res: emitSysCall(b: b, retType: IrType:Void, callee: 'spec_simd_blend_span_alpha_cov', argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, cp, c, v]);
+				res: emitSysCall(
+					b: b, retType: IrType:Void, callee: 'spec_simd_blend_span_alpha_cov',
+					argTypes: [IrType:I64, IrType:I64, IrType:I64, IrType:I64], args: [d, cp, c, v]
+				);
 			},
 			'blitSpanSrcOver': {
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');

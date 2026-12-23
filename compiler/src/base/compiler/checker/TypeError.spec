@@ -52,7 +52,7 @@ Class is TypeError{
 	Function of Error is toError(){
 		local Error is e: (
 			message: message,
-			location: :getLocation(),
+			location: getLocation(),
 			code: code,
 			note: note,
 			className: className,
@@ -74,7 +74,7 @@ Class is TypeError{
 
 	## Renders the error with optional ANSI color.
 	Function of String is format(Boolean is color: false){
-		return :toError():format(color: color);
+		return toError():format(color: color);
 	}
 
 	## Renders the error with its provenance.

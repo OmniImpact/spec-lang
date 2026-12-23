@@ -246,39 +246,17 @@ Class is Driver{
 		}
 		local Loader is loader: if({ useSharedLoader }, { sharedLoader }, { Loader() });
 		if { !useSharedLoader } then {
-			loader:setPlugins(plugins: plugins);
-			loader:setLibDirs(dirs: libDirs);
-			if { useLibCache && compFp != '' } then {
-				loader:astCacheDir: PackageCacheKey:astCacheDir();
-				loader:astCacheCompilerId: compFp;
-				loader:astCacheFlags: libCacheFlags;
-			}
-			sourceDirs:each(action: local Function(String is d){
-				loader:addSourceDir(dir: d);
-			});
+			configureLoader(
+				loader: loader, libDirs: libDirs, sourceDirs: sourceDirs,
+				useLibCache: useLibCache, compFp: compFp, libCacheFlags: libCacheFlags
+			);
 		}
 		local ProgramNode is program: loader:loadProgramScoped(rootPath: inputPath, scope: scope, threads: threadCount);
 		br:loadMs: Process:clockMs() - loadT0;
 
-		local Int is classCount: program:classes:length();
-		local Int is methodCount: 0;
-		times classCount { (Int is ci)
-			local ClassInfo is c: program:classes:get(index: ci);
-			local String is qn: c:fullQualifiedName();
-			if { qn == 'base:audio:Audio' } then { br:usesAudio: true; }
-			if { qn == 'base:sys:Window' } then { br:usesWindow: true; }
-			if { report:jsonMode } then {
-				local String is loadSt: if({ c:bodiesOmitted }, { 'cached' }, { 'done' });
-				report:item(phase: 'load', kind: 'class', name: c:name, path: c:sourceFile, status: loadSt, index: ci + 1, total: classCount);
-			}
-			times c:members:length() { (Int is mi)
-				if { c:members:get(index: mi):kind == MemberKind:METHOD } then {
-					methodCount: methodCount + 1;
-				}
-			}
-		}
-		br:classCount: classCount;
-		br:methodCount: methodCount;
+		scanLoadedProgram(program: program, br: br, report: report);
+		local Int is classCount: br:classCount;
+		local Int is methodCount: br:methodCount;
 		local Int is loadedFiles: loader:loadedFileCount();
 		local Int is loadPeakMb: Process:peakMemoryKb() / 1024;
 		report:stage(n: 1, total: 6, label: "loading packages · {{loadedFiles}} files, {{classCount}} classes · {{loadPeakMb}} MB");
@@ -348,14 +326,79 @@ Class is Driver{
 		}
 
 		# 3. Entry resolution + IR construction.
+		runIrBuildStage(
+			program: program, inputPath: inputPath, loader: loader, useSharedLoader: useSharedLoader,
+			useLibCache: useLibCache, libDirs: libDirs, libCacheFlags: libCacheFlags, compFp: compFp,
+			targetOs: targetOs, emitOsShardsDir: emitOsShardsDir, debugMode: debugMode,
+			br: br, report: report
+		);
+		return br;
+	}
+
+	local Function is configureLoader(
+		Loader is loader,
+		[String] is libDirs,
+		Array of String is sourceDirs,
+		Boolean is useLibCache,
+		String is compFp,
+		String is libCacheFlags
+	){
+		loader:setPlugins(plugins: plugins);
+		loader:setLibDirs(dirs: libDirs);
+		if { useLibCache && compFp != '' } then {
+			loader:astCacheDir: PackageCacheKey:astCacheDir();
+			loader:astCacheCompilerId: compFp;
+			loader:astCacheFlags: libCacheFlags;
+		}
+		sourceDirs:each(action: local Function(String is d){
+			loader:addSourceDir(dir: d);
+		});
+	}
+
+	local Function is scanLoadedProgram(ProgramNode is program, BuildResult is br, CompilationReport is report){
+		local Int is classCount: program:classes:length();
+		local Int is methodCount: 0;
+		times classCount { (Int is ci)
+			local ClassInfo is c: program:classes:get(index: ci);
+			local String is qn: c:fullQualifiedName();
+			if { qn == 'base:audio:Audio' } then { br:usesAudio: true; }
+			if { qn == 'base:sys:Window' } then { br:usesWindow: true; }
+			if { report:jsonMode } then {
+				local String is loadSt: if({ c:bodiesOmitted }, { 'cached' }, { 'done' });
+				report:item(phase: 'load', kind: 'class', name: c:name, path: c:sourceFile, status: loadSt, index: ci + 1, total: classCount);
+			}
+			times c:members:length() { (Int is mi)
+				if { c:members:get(index: mi):kind == MemberKind:METHOD } then {
+					methodCount: methodCount + 1;
+				}
+			}
+		}
+		br:classCount: classCount;
+		br:methodCount: methodCount;
+	}
+
+	local Function is runIrBuildStage(
+		ProgramNode is program,
+		String is inputPath,
+		Loader is loader,
+		Boolean is useSharedLoader,
+		Boolean is useLibCache,
+		[String] is libDirs,
+		String is libCacheFlags,
+		String is compFp,
+		String is targetOs,
+		String is emitOsShardsDir,
+		Boolean is debugMode,
+		BuildResult is br,
+		CompilationReport is report
+	){
 		report:stageStart(n: 3, total: 6, phase: 'ir', label: 'building IR');
 		local String is entryName: resolveEntryClass(program: program, inputPath: inputPath);
 		if { entryName == '' } then {
 			if { !useSharedLoader } then { loader:cleanup(); }
 			br:failed: true;
-			return br;
+			return;
 		}
-
 		br:irGenT0: Process:clockMs();
 		local IrBuilder is irb: ();
 		irb:targetOs: targetOs;
@@ -390,7 +433,6 @@ Class is Driver{
 		if { reportIrBuilderDiagnostics(irb: irb, inputPath: inputPath, report: report) } then {
 			br:failed: true;
 		}
-		return br;
 	}
 
 	local Function of String is ensureLinuxLlvmRuntimeObject(Map of String is args, CompilationReport is report){
@@ -942,28 +984,10 @@ Class is Driver{
 			}
 		}
 		local Map of Boolean is hitByPkg: Map();
-		local Int is nJobs: jobs:length();
-		if { threads > 1 && nJobs >= 8 } then {
-			probeLibCacheKeysParallel(
-				jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
-				scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
-			);
-		} else {
-			local PackageCacheKey is pk: ();
-			local IrBinaryCodec is bc: ();
-			local Map of String is shaCache: Map();
-			each jobs { (LibCacheProbeJob is job)
-				local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
-					job: job, compFp: compFp, libCacheFlags: libCacheFlags,
-					irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
-				);
-				br:precomputedLibKeys:set(key: res:name, value: res:key);
-				hitByPkg:set(key: res:name, value: res:hit);
-				if { res:hit } then {
-					br:preloadedMeta:set(key: res:name, value: res:summary);
-				}
-			}
-		}
+		probeLibCacheKeys(
+			jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
+			scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
+		);
 		each jobs { (LibCacheProbeJob is job2)
 			local String is cName: job2:name;
 			local [ClassInfo] is tClasses: skipTcByPkg:get(key: cName, default: []);
@@ -986,6 +1010,39 @@ Class is Driver{
 			loader:reparseOmittedFiles(program: program, paths: reparsePaths, scope: scope, threads: threads);
 		}
 		return skipped;
+	}
+
+	local Function is probeLibCacheKeys(
+		[LibCacheProbeJob] is jobs,
+		String is compFp,
+		String is libCacheFlags,
+		String is irDir,
+		ThreadScope is scope,
+		Int is threads,
+		BuildResult is br,
+		Map of Boolean is hitByPkg
+	){
+		if { threads > 1 && jobs:length() >= 8 } then {
+			probeLibCacheKeysParallel(
+				jobs: jobs, compFp: compFp, libCacheFlags: libCacheFlags, irDir: irDir,
+				scope: scope, threads: threads, br: br, hitByPkg: hitByPkg
+			);
+			return;
+		}
+		local PackageCacheKey is pk: ();
+		local IrBinaryCodec is bc: ();
+		local Map of String is shaCache: Map();
+		each jobs { (LibCacheProbeJob is job)
+			local LibCacheProbeResult is res: LibCacheVerifier:probeJob(
+				job: job, compFp: compFp, libCacheFlags: libCacheFlags,
+				irDir: irDir, pk: pk, bc: bc, shaCache: shaCache
+			);
+			br:precomputedLibKeys:set(key: res:name, value: res:key);
+			hitByPkg:set(key: res:name, value: res:hit);
+			if { res:hit } then {
+				br:preloadedMeta:set(key: res:name, value: res:summary);
+			}
+		}
 	}
 
 	local Function is probeLibCacheKeysParallel(
@@ -1923,19 +1980,13 @@ Class is Driver{
 			debugMode: debugMode
 		);
 		if { br:failed } then {
-			report:stopControlLoop();
-			Process:monitorStop();
-			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0, isCancelled: report:isCancelled());
-			return 1;
+			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 1, t0: t0, isCancelled: report:isCancelled());
 		}
 
 		# 4. IR optimization passes.
 		runIrOptimization(args: args, debugMode: debugMode, nativeCpu: nativeCpu, irMod: br:irMod, scope: scope, threadCount: threadCount, report: report);
 		if { report:isCancelled() } then {
-			report:stopControlLoop();
-			Process:monitorStop();
-			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 130, totalMs: Process:clockMs() - t0, isCancelled: true);
-			return 130;
+			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 130, t0: t0, isCancelled: true);
 		}
 
 		# 5. LLVM IR emission.
@@ -1948,11 +1999,7 @@ Class is Driver{
 		local Int is llLines: 0;
 		local String is tempLlPath: emitLlvmPath;
 		local Array of String is shardLlPaths: Array();
-		local Int is pathHash: 5381;
-		times outputPath:length() { (Int is hi)
-			pathHash: ((pathHash * 33) + outputPath:byteAt(index: hi)) & 2147483647;
-		}
-		local String is tmpTok: "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
+		local String is tmpTok: makePipelineTmpToken(outputPath: outputPath);
 		if { useShards } then {
 			llLines: emitShardsAndPendingSlices(
 				emitter: emitter, br: br, tmpTok: tmpTok, threadCount: threadCount,
@@ -1992,15 +2039,62 @@ Class is Driver{
 		}
 
 		# 6. Native compilation & linking via clang.
+		return runClangStage(
+			args: args, br: br, useShards: useShards, shardLlPaths: shardLlPaths, tempLlPath: tempLlPath,
+			emitLlvmPath: emitLlvmPath, inputPath: inputPath, outputPath: outputPath, optFlag: optFlag,
+			useThinLto: useThinLto, debugMode: debugMode, nativeCpu: nativeCpu, specLines: specLines,
+			llLines: llLines, genMs: genMs, t0: t0, scope: scope, report: report
+		);
+	}
+
+	local Function of String is makePipelineTmpToken(String is outputPath){
+		local Int is pathHash: 5381;
+		times outputPath:length() { (Int is hi)
+			pathHash: ((pathHash * 33) + outputPath:byteAt(index: hi)) & 2147483647;
+		}
+		return "{{Process:getPid()}}_{{Process:clockMs()}}_{{pathHash}}";
+	}
+
+	local Function of Int is failPipeline(
+		CompilationReport is report,
+		String is inputPath,
+		String is outputPath,
+		Int is exitCode,
+		Int is t0,
+		Boolean is isCancelled: false
+	){
+		report:stopControlLoop();
+		Process:monitorStop();
+		report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: exitCode, totalMs: Process:clockMs() - t0, isCancelled: isCancelled);
+		return exitCode;
+	}
+
+	local Function of Int is runClangStage(
+		Map of String is args,
+		BuildResult is br,
+		Boolean is useShards,
+		Array of String is shardLlPaths,
+		String is tempLlPath,
+		String is emitLlvmPath,
+		String is inputPath,
+		String is outputPath,
+		String is optFlag,
+		Boolean is useThinLto,
+		Boolean is debugMode,
+		Boolean is nativeCpu,
+		Int is specLines,
+		Int is llLines,
+		Int is genMs,
+		Int is t0,
+		ThreadScope is scope,
+		CompilationReport is report
+	){
 		report:stageStart(n: 6, total: 6, phase: 'clang', label: "compiling (clang {{optFlag}})");
 		local String is runtimeO: ensureRuntimeObject(args: args, report: report);
 		if { runtimeO == '' } then {
 			shardLlPaths:each(action: local Function(String is sp){ fileRemove(path: sp); });
 			if { emitLlvmPath == '' && tempLlPath != '' } then { fileRemove(path: tempLlPath); }
-			report:stopControlLoop();
-			Process:monitorStop();
-			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: 1, totalMs: Process:clockMs() - t0);
-			return 1;
+			return failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: 1, t0: t0);
 		}
 		if { Process:osName() == 'linux' && br:usesAudio && !fileExists(path: '/usr/include/alsa/asoundlib.h') } then {
 			Stderr:line("Notice: Program uses base:audio. Install libasound2-dev (Debian/Ubuntu) or alsa-lib-devel (Fedora/RHEL) if headers are missing.");
@@ -2032,10 +2126,8 @@ Class is Driver{
 		});
 		local Int is ccMs: Process:clockMs() - llCcT0;
 		if { llStat != 0 } then {
-			report:stopControlLoop();
-			Process:monitorStop();
 			report:diagnostic(severity: 'error', source: 'clang', code: '', file: outputPath, lineNum: 0, col: 0, message: "clang failed on LLVM IR with exit status {{llStat}}", formatted: "Error: clang failed on LLVM IR with exit status {{llStat}}");
-			report:summaryFailed(inputPath: inputPath, outputPath: outputPath, exitCode: llStat, totalMs: Process:clockMs() - t0, isCancelled: report:isCancelled());
+			failPipeline(report: report, inputPath: inputPath, outputPath: outputPath, exitCode: llStat, t0: t0, isCancelled: report:isCancelled());
 			return 1;
 		}
 		local Int is binBytes: Dir:fileSize(path: outputPath);

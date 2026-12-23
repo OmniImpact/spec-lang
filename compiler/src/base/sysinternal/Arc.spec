@@ -1353,6 +1353,27 @@ Class is Arc{
 		return true;
 	}
 
+	local Function is runPruneRescuePhase(Int is st, Int is ext, Int is ctx){
+		Mem:storeI64(ptr: ctx, byteOffset: 0, val: 2);
+		local Int is mBuf: Mem:loadI64(ptr: ctx, byteOffset: 8);
+		local Int is mCap: Mem:loadI64(ptr: ctx, byteOffset: 24);
+		local Int is mi: 0;
+		while { mi < mCap } {
+			local Int is k: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32);
+			if { k != 0 } then {
+				local Int is trc: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 8);
+				local Int is sta: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 16);
+				if { sta == 1 && trc > 0 } then {
+					Mem:storeI64(ptr: mBuf, byteOffset: mi * 32 + 16, val: 2);
+					:ctxPushWork(ctx: ctx, objAddr: k);
+				}
+			}
+			mi: mi + 1;
+		}
+		drainPruneWorklist(st: st, ctx: ctx);
+		:applyPruneRescues(st: st, ext: ext, ctx: ctx);
+	}
+
 	Function of Int is prune(){
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
 		local Int is sp: :ensureStripes(st: st);
@@ -1384,24 +1405,10 @@ Class is Arc{
 			# Phase 1: Trial deletion (mark gray, subtract internal edges)
 			drainPruneWorklist(st: st, ctx: ctx);
 			# Phase 2: Rescue live objects (trialRc > 0) and everything reachable from them
-			Mem:storeI64(ptr: ctx, byteOffset: 0, val: 2);
+			:runPruneRescuePhase(st: st, ext: ext, ctx: ctx);
 			local Int is mBuf: Mem:loadI64(ptr: ctx, byteOffset: 8);
 			local Int is mCap: Mem:loadI64(ptr: ctx, byteOffset: 24);
 			local Int is mi: 0;
-			while { mi < mCap } {
-				local Int is k: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32);
-				if { k != 0 } then {
-					local Int is trc: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 8);
-					local Int is sta: Mem:loadI64(ptr: mBuf, byteOffset: mi * 32 + 16);
-					if { sta == 1 && trc > 0 } then {
-						Mem:storeI64(ptr: mBuf, byteOffset: mi * 32 + 16, val: 2);
-						:ctxPushWork(ctx: ctx, objAddr: k);
-					}
-				}
-				mi: mi + 1;
-			}
-			drainPruneWorklist(st: st, ctx: ctx);
-			:applyPruneRescues(st: st, ext: ext, ctx: ctx);
 
 			# Phase 3: Lock rescue queue so no concurrent retain can complete undetected,
 			# drain any last-instant rescues, and atomically CAS-claim dead headers.
@@ -1471,14 +1478,7 @@ Class is Arc{
 		:unlockExt(lockAddr: ext + 8);
 		:unlockWord(lockAddr: st + 56);
 
-		if { rbDeadCount > 0 } then {
-			local Int is rbi: 0;
-			while { rbi < rbDeadCount } {
-				:destroyObj(objAddr: Mem:loadI64(ptr: rbDeadObjs, byteOffset: rbi * 8));
-				rbi: rbi + 1;
-			}
-			Heap:freeMem(ptr: rbDeadObjs);
-		}
+		:freeRollbackDead(rbDeadObjs: rbDeadObjs, rbDeadCount: rbDeadCount);
 		if { deadCount > 0 } then {
 			:reportReclaimedCycle(st: st, deadObjs: deadObjs, deadFns: deadFns, deadCount: deadCount);
 			:destroyAndFreeDead(deadObjs: deadObjs, deadFns: deadFns, savedRcs: savedRcs, deadCount: deadCount);
@@ -1489,5 +1489,15 @@ Class is Arc{
 		:freeQuarantinedList(qBuf: qBuf, qLen: qLen);
 		Slab:trimSpares();
 		return deadCount;
+	}
+
+	local Function is freeRollbackDead(Int is rbDeadObjs, Int is rbDeadCount){
+		if { rbDeadCount <= 0 } then { return; }
+		local Int is rbi: 0;
+		while { rbi < rbDeadCount } {
+			:destroyObj(objAddr: Mem:loadI64(ptr: rbDeadObjs, byteOffset: rbi * 8));
+			rbi: rbi + 1;
+		}
+		Heap:freeMem(ptr: rbDeadObjs);
 	}
 }

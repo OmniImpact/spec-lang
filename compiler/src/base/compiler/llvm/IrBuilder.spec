@@ -26,10 +26,10 @@ Class is IrBuilder{
 	local Map of Int is fnAnonCounters: Map();
 	String is currentClass: '';
 	ClassInfo is currentClassInfo: (name: '', baseClass: '', members: []);
-	Map of Boolean is collidingNames: Map:init();
-	Map of String is fullToIrName: Map:init();
-	Map of Array of String is nsToClasses: Map:init();
-	Map of String is currentImportMap: Map:init();
+	Map of Boolean is collidingNames: Map();
+	Map of String is fullToIrName: Map();
+	Map of Array of String is nsToClasses: Map();
+	Map of String is currentImportMap: Map();
 	String is currentImportMapFor: '';
 	String is currentMethod: '';
 	String is currentSourceFile: '';
@@ -38,17 +38,17 @@ Class is IrBuilder{
 	IrFunction is curFn: ();
 	IrBlock is curBlk: ();
 	Boolean is blkTerminated: false;
-	Map of String is localSlots: Map:init();
-	Map of IrType is localTypes: Map:init();
-	Map of Boolean is localIsArc: Map:init();
-	Map of SemType is localSemTypes: Map:init();
-	Map of SemType is fieldSemTypes: Map:init();
-	Map of Boolean is boxedLocals: Map:init();
-	Map of Boolean is capturedNames: Map:init();
+	Map of String is localSlots: Map();
+	Map of IrType is localTypes: Map();
+	Map of Boolean is localIsArc: Map();
+	Map of SemType is localSemTypes: Map();
+	Map of SemType is fieldSemTypes: Map();
+	Map of Boolean is boxedLocals: Map();
+	Map of Boolean is capturedNames: Map();
 	Map of Boolean is byValCapturedNames: Map();
-	Map of Boolean is nonEscapingMutatedNames: Map:init();
-	Map of String is lazyLocalStateSlots: Map:init();
-	Map of Expression is lazyLocalExprs: Map:init();
+	Map of Boolean is nonEscapingMutatedNames: Map();
+	Map of String is lazyLocalStateSlots: Map();
+	Map of Expression is lazyLocalExprs: Map();
 	[String] is ownedSlots: [];
 	[String] is scopeVarStack: [];
 	[String] is scopeOldSlotStack: [];
@@ -110,45 +110,45 @@ Class is IrBuilder{
 	String is expectedMapValType: '';
 	Expression is currentCallExpr: Expression:Unknown;
 	[CallLowerer] is callLowerers: [];
-	Map of ClassInfo is clsMap: Map:init();
-	Map of ClassInfo is sysinternalClasses: Map:init();
-	Map of String is specBaseMap: Map:init();
+	Map of ClassInfo is clsMap: Map();
+	Map of ClassInfo is sysinternalClasses: Map();
+	Map of String is specBaseMap: Map();
 	Map of [Type] is specClassArgsMap: Map();
-	Map of Boolean is bareTemplateUsed: Map:init();
-	Map of Boolean is templateNames: Map:init();
-	Map of String is clsQNameMap: Map:init();
-	Map of String is methodParamPtrMask: Map:init();
-	Map of Boolean is methodRetIsPtr: Map:init();
-	Map of IrType is methodRetTypes: Map:init();
-	Map of [Parameter] is methodParams: Map:init();
-	Map of ClassInfo is methodOwnerCls: Map:init();
-	Map of Boolean is curClassTypeParams: Map:init();
-	Map of Boolean is unitVariantSeen: Map:init();
+	Map of Boolean is bareTemplateUsed: Map();
+	Map of Boolean is templateNames: Map();
+	Map of String is clsQNameMap: Map();
+	Map of String is methodParamPtrMask: Map();
+	Map of Boolean is methodRetIsPtr: Map();
+	Map of IrType is methodRetTypes: Map();
+	Map of [Parameter] is methodParams: Map();
+	Map of ClassInfo is methodOwnerCls: Map();
+	Map of Boolean is curClassTypeParams: Map();
+	Map of Boolean is unitVariantSeen: Map();
 	[String] is pendingUnitVariants: [];
-	Map of String is heldFields: Map:init();
-	Map of Type is heldFieldTypes: Map:init();
-	Map of String is lazyFields: Map:init();
-	Map of Boolean is heldMethods: Map:init();
-	Map of String is heldResolvers: Map:init();
-	Map of Type is heldResolverRetTypes: Map:init();
+	Map of String is heldFields: Map();
+	Map of Type is heldFieldTypes: Map();
+	Map of String is lazyFields: Map();
+	Map of Boolean is heldMethods: Map();
+	Map of String is heldResolvers: Map();
+	Map of Type is heldResolverRetTypes: Map();
 	ClassBindings is bindings: ();
 	String is entryInitOwner: '';
 	Int is entryInitOverloadIndex: 0;
 	Boolean is entryInitTakesMap: false;
-	Map of String is structToQName: Map:init();
-	Map of Boolean is variadicFieldInitFns: Map:init();
-	Map of Boolean is canUnwindCallees: Map:init();
-	Map of Boolean is canUnwindMethodNames: Map:init();
-	Map of Boolean is canUnwindClosureSigs: Map:init();
+	Map of String is structToQName: Map();
+	Map of Boolean is variadicFieldInitFns: Map();
+	Map of Boolean is canUnwindCallees: Map();
+	Map of Boolean is canUnwindMethodNames: Map();
+	Map of Boolean is canUnwindClosureSigs: Map();
 	Map of Boolean is overriddenMethods: Map();
-	Map of Int is maxClosureReqArity: Map:init();
-	Map of Boolean is nonEscapingFnParams: Map:init();
+	Map of Int is maxClosureReqArity: Map();
+	Map of Boolean is nonEscapingFnParams: Map();
 	Boolean is emittedBoundSelfHelpers: false;
 	Map of String is emittedMethodRefThunks: Map();
 	String is targetOs: '';
 	[Error] is errors: [];
 	[String] is warnings: [];
-	Map of Boolean is seenWarnings: Map:init();
+	Map of Boolean is seenWarnings: Map();
 
 	local IrClassHelperBuilder is hClassHelper;
 	local IrHeldAndLazyBuilder is hHeldLazy;
@@ -1443,6 +1443,15 @@ Class is IrBuilder{
 			}
 		}
 
+		nullUnemittedStructFns(seenFns: seenFns);
+
+		buildHeldResolvers(seenFns: seenFns);
+		buildRttiHelpers(allClasses: allClasses);
+		if { entryClass != '' } then { buildMainEntry(entryClass: entryClass); }
+		return mod;
+	}
+
+	local Function is nullUnemittedStructFns(Map of Boolean is seenFns){
 		local Int is rsti: 0;
 		while { rsti < mod:structs:length() } {
 			local IrStruct is rstM: mod:structs:get(index: rsti);
@@ -1488,11 +1497,6 @@ Class is IrBuilder{
 			if { rstM:visitFn != 'null' && !seenFns:has(key: rstM:visitFn) } then { rstM:visitFn: 'null'; }
 			rsti++;
 		}
-
-		buildHeldResolvers(seenFns: seenFns);
-		buildRttiHelpers(allClasses: allClasses);
-		if { entryClass != '' } then { buildMainEntry(entryClass: entryClass); }
-		return mod;
 	}
 
 	Function is emitPoolEnter(){

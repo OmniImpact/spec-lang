@@ -13,34 +13,34 @@ Class is GenericSpecializer{
 	];
 
 	ClassBindings is bindings: ();
-	Map of ClassInfo is templates: Map:init();
-	Map of ClassInfo is templatesByFull: Map:init();
-	Map of ClassInfo is allClassesByFull: Map:init();
-	Map of Boolean is collidingTemplateNames: Map:init();
+	Map of ClassInfo is templates: Map();
+	Map of ClassInfo is templatesByFull: Map();
+	Map of ClassInfo is allClassesByFull: Map();
+	Map of Boolean is collidingTemplateNames: Map();
 	ClassInfo is curOwnerClass: ClassInfo:EMPTY;
-	Map of Boolean is seenClassNames: Map:init();
-	Map of String is specKeyToMangled: Map:init();
-	Map of String is specBaseMap: Map:init();
+	Map of Boolean is seenClassNames: Map();
+	Map of String is specKeyToMangled: Map();
+	Map of String is specBaseMap: Map();
 	## Templates whose BARE name appears in any emitted type spelling —
 	## a receiver, a parameter, a field, a local. Their template copy is
 	## still live code (no instantiation exists to serve those sites).
-	Map of Boolean is bareTemplateUsed: Map:init();
-	Map of ClassInfo is specClassMap: Map:init();
+	Map of Boolean is bareTemplateUsed: Map();
+	Map of ClassInfo is specClassMap: Map();
 	Map of [Type] is specClassArgsMap: Map();
 	Array of String is pendingBaseNames: Array();
 	[[Type]] is pendingTypeArgs: [];
 	Array of String is pendingMangledNames: Array();
 
-	Map of Member is genericMethods: Map:init();
-	Map of [String] is genericMethodTypeParams: Map:init();
-	Map of ClassInfo is genericMethodOwners: Map:init();
-	Map of String is specMethodKeyToName: Map:init();
+	Map of Member is genericMethods: Map();
+	Map of [String] is genericMethodTypeParams: Map();
+	Map of ClassInfo is genericMethodOwners: Map();
+	Map of String is specMethodKeyToName: Map();
 	Array of String is pendingMethodOwners: Array();
 	Array of String is pendingMethodNames: Array();
 	[[Type]] is pendingMethodArgTypes: [];
 	Array of String is pendingMethodMangled: Array();
 	String is curOwnerClassName: '';
-	local Map of SemType is semTypeCache: Map:init();
+	local Map of SemType is semTypeCache: Map();
 
 	Function of SemType is cachedNamedSemType(String is name){
 		if { name == '' } then { return SemTypes:EMPTY; }
@@ -340,6 +340,28 @@ Class is GenericSpecializer{
 		}
 	}
 
+	local Function is registerGenericMethod(ClassInfo is cls, Member is m, [String] is mtps){
+		cls:hasGenericMethods: true;
+		local String is gmKey: "{{cls:name}}:{{m:name}}";
+		genericMethods:set(key: gmKey, value: m);
+		genericMethodTypeParams:set(key: gmKey, value: mtps);
+		genericMethodOwners:set(key: gmKey, value: cls);
+		local String is qCls: cls:qualifiedName();
+		if { qCls != cls:name } then {
+			local String is qKey: "{{qCls}}:{{m:name}}";
+			genericMethods:set(key: qKey, value: m);
+			genericMethodTypeParams:set(key: qKey, value: mtps);
+			genericMethodOwners:set(key: qKey, value: cls);
+		}
+		local String is fullCls: cls:fullQualifiedName();
+		if { fullCls != cls:name && fullCls != qCls } then {
+			local String is fullKey: "{{fullCls}}:{{m:name}}";
+			genericMethods:set(key: fullKey, value: m);
+			genericMethodTypeParams:set(key: fullKey, value: mtps);
+			genericMethodOwners:set(key: fullKey, value: cls);
+		}
+	}
+
 	local Function is discoverGenericMethodTemplates([ClassInfo] is allClasses){
 		local Int is ci: 0;
 		while { ci < allClasses:length() } {
@@ -351,25 +373,7 @@ Class is GenericSpecializer{
 					if { m:kind == MemberKind:METHOD } then {
 						local [String] is mtps: detectMethodTypeParams(m: m, cls: cls);
 						if { mtps:length() > 0 } then {
-							cls:hasGenericMethods: true;
-							local String is gmKey: "{{cls:name}}:{{m:name}}";
-							genericMethods:set(key: gmKey, value: m);
-							genericMethodTypeParams:set(key: gmKey, value: mtps);
-							genericMethodOwners:set(key: gmKey, value: cls);
-							local String is qCls: cls:qualifiedName();
-							if { qCls != cls:name } then {
-								local String is qKey: "{{qCls}}:{{m:name}}";
-								genericMethods:set(key: qKey, value: m);
-								genericMethodTypeParams:set(key: qKey, value: mtps);
-								genericMethodOwners:set(key: qKey, value: cls);
-							}
-							local String is fullCls: cls:fullQualifiedName();
-							if { fullCls != cls:name && fullCls != qCls } then {
-								local String is fullKey: "{{fullCls}}:{{m:name}}";
-								genericMethods:set(key: fullKey, value: m);
-								genericMethodTypeParams:set(key: fullKey, value: mtps);
-								genericMethodOwners:set(key: fullKey, value: cls);
-							}
+							registerGenericMethod(cls: cls, m: m, mtps: mtps);
 						} else {
 							kept:push(item: m);
 						}

@@ -201,6 +201,30 @@ Class is ExprTypeInferrer{
 		return SemTypes:ANY;
 	}
 
+	local Function of SemType is checkSelfPathRoot([String] is segs){
+		if { tc:inHeldInit || tc:inHeldFunction } then {
+			tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
+		}
+		local SemType is rootSem: SemTypes:named(name: tc:currentClassName);
+		if { segs:length() >= 2 && tc:unassignedFields:has(key: segs:get(index: 1)) } then {
+			tc:addError(line: tc:currentLine, msg: "Field '{{segs:get(index: 1)}}' in class '{{tc:currentClassName}}' is read before being initialized.");
+		}
+		if { segs:length() >= 2 } then {
+			local String is fName: segs:get(index: 1);
+			if { !tc:lookupFieldSemType(recvSem: rootSem, fieldName: fName):isEmpty() } then {
+				local String is fOwner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: fName);
+				if { fOwner != '' } then {
+					tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: tc:currentClassName, memberName: fName), memberName: fName);
+				}
+			} else {
+				if { tc:findHeldMember(className: tc:currentClassName, memberName: fName):name != '' } then {
+					tc:addError(line: tc:currentLine, msg: "Held member '{{tc:currentClassName}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
+				}
+			}
+		}
+		return rootSem;
+	}
+
 	Function of SemType is inferPathExpr([String] is segs, Expression is expr: Expression:Unknown, SemType is expected: SemTypes:EMPTY){
 		local SemType is resSem: SemTypes:ANY;
 		if { segs:length() == 0 } then {
@@ -214,26 +238,7 @@ Class is ExprTypeInferrer{
 		local Boolean is chainResolved: false;
 		match [
 			{ root == tc:names:selfIdent() }: {
-				if { tc:inHeldInit || tc:inHeldFunction } then {
-					tc:addError(line: tc:currentLine, msg: 'A held member body has no instance: \':\' is not available.');
-				}
-				rootSem: SemTypes:named(name: tc:currentClassName);
-				if { segs:length() >= 2 && tc:unassignedFields:has(key: segs:get(index: 1)) } then {
-					tc:addError(line: tc:currentLine, msg: "Field '{{segs:get(index: 1)}}' in class '{{tc:currentClassName}}' is read before being initialized.");
-				}
-				if { segs:length() >= 2 } then {
-					local String is fName: segs:get(index: 1);
-					if { !tc:lookupFieldSemType(recvSem: rootSem, fieldName: fName):isEmpty() } then {
-						local String is fOwner: tc:findMemberOwnerClass(className: tc:currentClassName, memberName: fName);
-						if { fOwner != '' } then {
-							tc:checkMemberVisibility(ownerClass: fOwner, member: tc:findAncestorMember(className: tc:currentClassName, memberName: fName), memberName: fName);
-						}
-					} else {
-						if { tc:findHeldMember(className: tc:currentClassName, memberName: fName):name != '' } then {
-							tc:addError(line: tc:currentLine, msg: "Held member '{{tc:currentClassName}}:{{fName}}' is class-scoped: reach it through the class name, not an instance.");
-						}
-					}
-				}
+				rootSem: checkSelfPathRoot(segs: segs);
 			},
 			{ tc:narrowedVars:has(key: root) }: {
 				if { tc:movedVars:has(key: root) } then {
@@ -1294,85 +1299,13 @@ Class is ExprTypeInferrer{
 				resSem: inferAnonFnExpr(expr: expr, returnType: returnType, params: params, body: body, expSem: expected);
 			},
 			Expression:AnonClass: local Function(ClassInfo is anonCls, [NamedArg] is inputArgs){
-				local ThreadingChecker is thc: (tc: tc);
-				times inputArgs:length() { (Int is ai)
-					local NamedArg is ia: inputArgs:get(index: ai);
-					local SemType is fieldSem: SemTypes:EMPTY;
-					times anonCls:members:length() { (Int is mi)
-						local Member is am: anonCls:members:get(index: mi);
-						if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
-							fieldSem: tc:semTypeFromAst(t: am:memberType);
-						}
-					}
-					if { !fieldSem:isEmpty() && !thc:isThreadSafeCaptureSem(st: fieldSem) } then {
-						tc:addError(
-							line: expr:line,
-							msg: "Anonymous class input '{{ia:name}}' of type '{{fieldSem:toDisplayString()}}' must be thread-safe (use '<<T>>', '>>T<<', '|Scalar|', or an immutable value)."
-						);
-					}
-					local SemType is argSem: inferExpressionType(expr: ia:value, expected: fieldSem);
-					if { !fieldSem:isEmpty() && !tc:isAssignableSem(targetSem: fieldSem, sourceSem: argSem) } then {
-						tc:addError(
-							line: expr:line,
-							msg: "Anonymous class input '{{ia:name}}': cannot assign '{{argSem:toDisplayString()}}' to '{{fieldSem:toDisplayString()}}'."
-						);
-					}
-				}
-				resSem: SemTypes:named(name: anonCls:name);
+				resSem: inferAnonClassExpr(expr: expr, anonCls: anonCls, inputArgs: inputArgs);
 			},
 			Expression:Call: local Function(CallData is call){
 				if { call:isImplicitCtor } then {
 					wasImplicitCtor: true;
-					if { expected:isLocked() } then {
-						local SemType is lkInner: expected:lockedInner();
-						if { call:args:length() == 1 } then {
-							local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: lkInner);
-							if { !tc:isAssignableSem(targetSem: lkInner, sourceSem: argSem) } then {
-								tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer expects '{{lkInner:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
-							}
-						} else {
-							tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer requires 1 value argument.");
-						}
-						call:target: Expression:Ident(name: 'Locked');
-						call:name: 'init';
-						call:isBareCall: false;
-						resSem: expected;
-						expr:setSemType(st: resSem);
-						stampedDirect: true;
-					} else if { expected:isQueue() } then {
-						local SemType is qElemSem: expected:queueElem();
-						times call:args:length() { (Int is qai)
-							local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: qai):value, expected: qElemSem);
-							if { !tc:isAssignableSem(targetSem: qElemSem, sourceSem: argSem) } then {
-								tc:addError(line: tc:currentLine, msg: "Queue '>>{{qElemSem:toDisplayString()}}<<' initializer expects '{{qElemSem:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
-							}
-						}
-						call:target: Expression:Ident(name: 'SyncQueue');
-						call:name: 'init';
-						call:isBareCall: false;
-						resSem: expected;
-						expr:setSemType(st: resSem);
-						stampedDirect: true;
-					} else {
-						if { expected:isEmpty() || expected:isAny() || expected:isVoid() || expected:isUnion() || expected:isFunction() || expected:isAtomic() } then {
-							tc:addError(line: tc:currentLine, msg: "Shorthand initializer '(...)' requires a concrete target type.");
-							resSem: SemTypes:ANY;
-							expr:setSemType(st: resSem);
-							stampedDirect: true;
-						} else {
-							local SemType is ctorExp: expected:unwrapReadOnly();
-							call:target: buildTargetCtorExpr(expected: ctorExp);
-							call:name: 'init';
-							call:isBareCall: false;
-							resSem: tc:inferCall(expr: expr, call: call, expected: ctorExp);
-							if { expected:isReadOnly() } then {
-								resSem: SemTypes:readOnlyOf(inner: resSem);
-							}
-							expr:setSemType(st: resSem);
-							tc:checkCallArguments(callExpr: expr);
-							stampedDirect: true;
-						}
-					}
+					resSem: inferImplicitCtorCall(expr: expr, call: call, expected: expected);
+					stampedDirect: true;
 				} else {
 					local SemType is callExp: if({ expected:isLocked() }, { expected:lockedInner() }, { expected:unwrapReadOnly() });
 					resSem: tc:inferCall(expr: expr, call: call, expected: callExp);
@@ -1392,32 +1325,109 @@ Class is ExprTypeInferrer{
 
 		if { !wasImplicitCtor && expr:parenthesized && !expected:isEmpty() && !expected:isAny() && !expected:isVoid() && !expected:isUnion()
 			&& !expected:isFunction() && !tc:isPrimitive(t: expected:baseName()) && !tc:isAssignableSem(targetSem: expected, sourceSem: resSem) } then {
-			local SemType is innerSem: resSem;
-			expr:parenthesized: false;
-			local CallData is synthCall: (
-				target: buildTargetCtorExpr(expected: expected),
-				name: 'init',
-				args: [NamedArg(name: '', value: expr)]
-			);
-			synthCall:isImplicitCtor: true;
-			local Expression is synthExpr: Expression:Call(call: synthCall);
-			synthExpr:setLine(line: expr:line);
-			local SemType is sSem: tc:inferCall(expr: synthExpr, call: synthCall, expected: expected);
-			synthExpr:setSemType(st: sSem);
-			tc:checkCallArguments(callExpr: synthExpr);
-			expr:parenthesized: true;
-			expr:implicitCtorType: targetCtorTypeKey(expected: expected);
-			expr:implicitCtorOverload: synthCall:overloadIndex;
-			expr:implicitCtorInnerSem: innerSem;
-			expr:setSemType(st: sSem);
-			tc:currentLine: prevLine;
-			tc:currentCol: prevCol;
-			tc:currentLength: prevLen;
-			return sSem;
+			resSem: wrapParenthesizedImplicitCtor(expr: expr, innerSem: resSem, expected: expected);
 		}
 		tc:currentLine: prevLine;
 		tc:currentCol: prevCol;
 		tc:currentLength: prevLen;
+		return resSem;
+	}
+
+	local Function of SemType is wrapParenthesizedImplicitCtor(Expression is expr, SemType is innerSem, SemType is expected){
+		expr:parenthesized: false;
+		local CallData is synthCall: (
+			target: buildTargetCtorExpr(expected: expected),
+			name: 'init',
+			args: [NamedArg(name: '', value: expr)]
+		);
+		synthCall:isImplicitCtor: true;
+		local Expression is synthExpr: Expression:Call(call: synthCall);
+		synthExpr:setLine(line: expr:line);
+		local SemType is sSem: tc:inferCall(expr: synthExpr, call: synthCall, expected: expected);
+		synthExpr:setSemType(st: sSem);
+		tc:checkCallArguments(callExpr: synthExpr);
+		expr:parenthesized: true;
+		expr:implicitCtorType: targetCtorTypeKey(expected: expected);
+		expr:implicitCtorOverload: synthCall:overloadIndex;
+		expr:implicitCtorInnerSem: innerSem;
+		expr:setSemType(st: sSem);
+		return sSem;
+	}
+
+	local Function of SemType is inferAnonClassExpr(Expression is expr, ClassInfo is anonCls, [NamedArg] is inputArgs){
+		local ThreadingChecker is thc: (tc: tc);
+		times inputArgs:length() { (Int is ai)
+			local NamedArg is ia: inputArgs:get(index: ai);
+			local SemType is fieldSem: SemTypes:EMPTY;
+			times anonCls:members:length() { (Int is mi)
+				local Member is am: anonCls:members:get(index: mi);
+				if { am:kind == MemberKind:FIELD && am:name == ia:name } then {
+					fieldSem: tc:semTypeFromAst(t: am:memberType);
+				}
+			}
+			if { !fieldSem:isEmpty() && !thc:isThreadSafeCaptureSem(st: fieldSem) } then {
+				tc:addError(
+					line: expr:line,
+					msg: "Anonymous class input '{{ia:name}}' of type '{{fieldSem:toDisplayString()}}' must be thread-safe (use '<<T>>', '>>T<<', '|Scalar|', or an immutable value)."
+				);
+			}
+			local SemType is argSem: inferExpressionType(expr: ia:value, expected: fieldSem);
+			if { !fieldSem:isEmpty() && !tc:isAssignableSem(targetSem: fieldSem, sourceSem: argSem) } then {
+				tc:addError(
+					line: expr:line,
+					msg: "Anonymous class input '{{ia:name}}': cannot assign '{{argSem:toDisplayString()}}' to '{{fieldSem:toDisplayString()}}'."
+				);
+			}
+		}
+		return SemTypes:named(name: anonCls:name);
+	}
+
+	local Function of SemType is inferImplicitCtorCall(Expression is expr, CallData is call, SemType is expected){
+		if { expected:isLocked() } then {
+			local SemType is lkInner: expected:lockedInner();
+			if { call:args:length() == 1 } then {
+				local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: lkInner);
+				if { !tc:isAssignableSem(targetSem: lkInner, sourceSem: argSem) } then {
+					tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer expects '{{lkInner:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
+				}
+			} else {
+				tc:addError(line: tc:currentLine, msg: "Locked '||{{lkInner:toDisplayString()}}||' initializer requires 1 value argument.");
+			}
+			call:target: Expression:Ident(name: 'Locked');
+			call:name: 'init';
+			call:isBareCall: false;
+			expr:setSemType(st: expected);
+			return expected;
+		}
+		if { expected:isQueue() } then {
+			local SemType is qElemSem: expected:queueElem();
+			times call:args:length() { (Int is qai)
+				local SemType is argSem: tc:inferExpressionType(expr: call:args:get(index: qai):value, expected: qElemSem);
+				if { !tc:isAssignableSem(targetSem: qElemSem, sourceSem: argSem) } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{qElemSem:toDisplayString()}}<<' initializer expects '{{qElemSem:toDisplayString()}}', found '{{argSem:toDisplayString()}}'.");
+				}
+			}
+			call:target: Expression:Ident(name: 'SyncQueue');
+			call:name: 'init';
+			call:isBareCall: false;
+			expr:setSemType(st: expected);
+			return expected;
+		}
+		if { expected:isEmpty() || expected:isAny() || expected:isVoid() || expected:isUnion() || expected:isFunction() || expected:isAtomic() } then {
+			tc:addError(line: tc:currentLine, msg: "Shorthand initializer '(...)' requires a concrete target type.");
+			expr:setSemType(st: SemTypes:ANY);
+			return SemTypes:ANY;
+		}
+		local SemType is ctorExp: expected:unwrapReadOnly();
+		call:target: buildTargetCtorExpr(expected: ctorExp);
+		call:name: 'init';
+		call:isBareCall: false;
+		local SemType is resSem: tc:inferCall(expr: expr, call: call, expected: ctorExp);
+		if { expected:isReadOnly() } then {
+			resSem: SemTypes:readOnlyOf(inner: resSem);
+		}
+		expr:setSemType(st: resSem);
+		tc:checkCallArguments(callExpr: expr);
 		return resSem;
 	}
 }

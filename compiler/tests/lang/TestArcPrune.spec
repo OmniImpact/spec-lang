@@ -1,11 +1,16 @@
 #! SpecUnit test suite for on-demand ARC cycle collection via Mem:prune().
 
-Class of SpecUnitTest is TestArcPrune{
+Class of SpecUnitTest, SpecLintOverrides is TestArcPrune{
 	merge [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Mem()],
 		['base', 'sys', 'thread', [ThreadScope, Task]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:SELF_CAPTURE_CYCLE, targets: [LintTarget:Member(name: 'makeClosureCycle')])
 	];
 
 	replace [Str] is testGroup: ['lang', 'arc'];

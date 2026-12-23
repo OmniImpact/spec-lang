@@ -1080,7 +1080,8 @@ Class is IrClosureAndCallLowerer{
 			Expression:Ident: local Function of Boolean(String is tname){ return tname == ':'; },
 			else: { false }
 		]);
-		if { targetIsSelfCall && b:localSlots:has(key: ':') && b:fieldSemTypes:get(key: "{{b:currentClass}}:{{nm}}", default: SemTypes:EMPTY):unwrapReadOnly():isFunction() } then {
+		local SemType is fldSem: b:fieldSemTypes:get(key: "{{b:currentClass}}:{{nm}}", default: SemTypes:EMPTY):unwrapReadOnly();
+		if { targetIsSelfCall && b:localSlots:has(key: ':') && fldSem:isFunction() } then {
 			local IrStruct is curSt: b:mod:findStruct(name: b:currentClass);
 			local Int is cfIdx: curSt:fieldIndex(name: nm);
 			if { cfIdx >= 0 } then {
@@ -1557,133 +1558,10 @@ Class is IrClosureAndCallLowerer{
 			return b:emitI64ToScalar(i64Val: outBits, scalarSem: elemSem);
 		}
 		if { nm == 'drain' } then {
-			local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
-			local String is fnPtrAddr: b:nextTmp();
-			b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 0));
-			local String is fnPtrVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: fnPtrVal, slot: fnPtrAddr, ty: IrType:Ptr));
-			local String is envPtrAddr: b:nextTmp();
-			b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 1));
-			local String is envVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
-			local String is batch: b:nextTmp();
-			local String is batchCallee: if({ elemIsArc }, { 'SyncQueue_drainBatch' }, { 'SyncQueue_drainBitsBatch' });
-			b:emit(inst: IrInst:IrCall(
-				dst: batch, hasDst: true, retType: IrType:Ptr,
-				callee: batchCallee, argTypes: [IrType:Ptr], args: [q]
-			));
-			local String is lenVal: b:nextTmp();
-			local String is lenCallee: if({ elemIsArc }, { 'SyncQueue_batchLength' }, { 'SyncQueue_bitsBatchLength' });
-			b:emit(inst: IrInst:IrCall(
-				dst: lenVal, hasDst: true, retType: IrType:I64,
-				callee: lenCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [q, batch]
-			));
-			local String is idxSlot: b:nextTmp();
-			b:emit(inst: IrInst:Alloca(slot: idxSlot, ty: IrType:I64));
-			local String is zeroV: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
-			b:emit(inst: IrInst:Store(slot: idxSlot, val: zeroV, ty: IrType:I64));
-			local String is condLbl: b:nextLabel(prefix: 'qdrain_cond');
-			local String is bodyLbl: b:nextLabel(prefix: 'qdrain_body');
-			local String is endLbl: b:nextLabel(prefix: 'qdrain_end');
-			local IrBlock is condBlk: b:curFn:addBlock(label: condLbl);
-			local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
-			local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-			b:emit(inst: IrInst:Br(target: condLbl));
-			b:switchBlock(blk: condBlk);
-			local String is curI: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: curI, slot: idxSlot, ty: IrType:I64));
-			local String is cmp: b:nextTmp();
-			b:emit(inst: IrInst:Cmp(dst: cmp, op: '<', lhs: curI, rhs: lenVal, ty: IrType:I64));
-			b:emit(inst: IrInst:CondBr(cond: cmp, thenLabel: bodyLbl, elseLabel: endLbl));
-			b:switchBlock(blk: bodyBlk);
-			local String is itemVal: '';
-			if { elemIsArc } then {
-				itemVal: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(
-					dst: itemVal, hasDst: true, retType: IrType:Ptr,
-					callee: 'SyncQueue_batchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, curI]
-				));
-			} else {
-				local String is rawB: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(
-					dst: rawB, hasDst: true, retType: IrType:I64,
-					callee: 'SyncQueue_bitsBatchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, curI]
-				));
-				itemVal: b:emitI64ToScalar(i64Val: rawB, scalarSem: elemSem);
-			}
-			b:emit(inst: IrInst:IndirectCall(
-				dst: '', hasDst: false, retType: IrType:Void,
-				fnPtr: fnPtrVal, argTypes: [IrType:Ptr, elemIrTy], args: [envVal, itemVal]
-			));
-			b:emitCheckUnwindAfterCall(callee: '__indirect__');
-			local String is oneV: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: oneV, value: 1));
-			local String is nextI: b:nextTmp();
-			b:emit(inst: IrInst:BinOp(dst: nextI, op: '+', ty: IrType:I64, lhs: curI, rhs: oneV));
-			b:emit(inst: IrInst:Store(slot: idxSlot, val: nextI, ty: IrType:I64));
-			b:emit(inst: IrInst:Br(target: condLbl));
-			b:switchBlock(blk: endBlk);
-			return '';
+			return lowerQueueDrain(q: q, call: call, elemSem: elemSem, elemIsArc: elemIsArc, elemIrTy: elemIrTy);
 		}
 		if { nm == 'tryPop' || nm == 'tryTake' } then {
-			local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
-			local String is fnPtrAddr: b:nextTmp();
-			b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 0));
-			local String is fnPtrVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: fnPtrVal, slot: fnPtrAddr, ty: IrType:Ptr));
-			local String is envPtrAddr: b:nextTmp();
-			b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 1));
-			local String is envVal: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
-			local String is batch: b:nextTmp();
-			local String is batchCallee: if({ nm == 'tryPop' }, {
-				if({ elemIsArc }, { 'SyncQueue_popOneBatch' }, { 'SyncQueue_popOneBitsBatch' })
-			}, {
-				if({ elemIsArc }, { 'SyncQueue_takeOneBatch' }, { 'SyncQueue_takeOneBitsBatch' })
-			});
-			b:emit(inst: IrInst:IrCall(
-				dst: batch, hasDst: true, retType: IrType:Ptr,
-				callee: batchCallee, argTypes: [IrType:Ptr], args: [q]
-			));
-			local String is lenVal: b:nextTmp();
-			local String is lenCallee: if({ elemIsArc }, { 'SyncQueue_batchLength' }, { 'SyncQueue_bitsBatchLength' });
-			b:emit(inst: IrInst:IrCall(
-				dst: lenVal, hasDst: true, retType: IrType:I64,
-				callee: lenCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [q, batch]
-			));
-			local String is zeroV: b:nextTmp();
-			b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
-			local String is hasItem: b:nextTmp();
-			b:emit(inst: IrInst:Cmp(dst: hasItem, op: '>', lhs: lenVal, rhs: zeroV, ty: IrType:I64));
-			local String is hitLbl: b:nextLabel(prefix: 'qtry_hit');
-			local String is endLbl: b:nextLabel(prefix: 'qtry_end');
-			local IrBlock is hitBlk: b:curFn:addBlock(label: hitLbl);
-			local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
-			b:emit(inst: IrInst:CondBr(cond: hasItem, thenLabel: hitLbl, elseLabel: endLbl));
-			b:switchBlock(blk: hitBlk);
-			local String is itemVal: '';
-			if { elemIsArc } then {
-				itemVal: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(
-					dst: itemVal, hasDst: true, retType: IrType:Ptr,
-					callee: 'SyncQueue_batchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, zeroV]
-				));
-			} else {
-				local String is rawBits: b:nextTmp();
-				b:emit(inst: IrInst:IrCall(
-					dst: rawBits, hasDst: true, retType: IrType:I64,
-					callee: 'SyncQueue_bitsBatchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, zeroV]
-				));
-				itemVal: b:emitI64ToScalar(i64Val: rawBits, scalarSem: elemSem);
-			}
-			b:emit(inst: IrInst:IndirectCall(
-				dst: '', hasDst: false, retType: IrType:Void,
-				fnPtr: fnPtrVal, argTypes: [IrType:Ptr, elemIrTy], args: [envVal, itemVal]
-			));
-			b:emit(inst: IrInst:Br(target: endLbl));
-			b:switchBlock(blk: endBlk);
-			return hasItem;
+			return lowerQueueTryPop(q: q, call: call, elemSem: elemSem, elemIsArc: elemIsArc, elemIrTy: elemIrTy);
 		}
 		if { nm == 'close' } then {
 			b:emit(inst: IrInst:IrCall(dst: '', hasDst: false, retType: IrType:Void, callee: 'SyncQueue_close', argTypes: [IrType:Ptr], args: [q]));
@@ -1712,6 +1590,166 @@ Class is IrClosureAndCallLowerer{
 			return '';
 		}
 		return '';
+	}
+
+	local Function of String is lowerQueueDrain(String is q, CallData is call, SemType is elemSem, Boolean is elemIsArc, IrType is elemIrTy){
+		local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
+		local String is fnPtrAddr: b:nextTmp();
+		b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 0));
+		local String is fnPtrVal: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: fnPtrVal, slot: fnPtrAddr, ty: IrType:Ptr));
+		local String is envPtrAddr: b:nextTmp();
+		b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 1));
+		local String is envVal: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
+		local String is batch: b:nextTmp();
+		local String is batchCallee: if({ elemIsArc }, { 'SyncQueue_drainBatch' }, { 'SyncQueue_drainBitsBatch' });
+		b:emit(inst: IrInst:IrCall(
+			dst: batch, hasDst: true, retType: IrType:Ptr,
+			callee: batchCallee, argTypes: [IrType:Ptr], args: [q]
+		));
+		local String is lenVal: b:nextTmp();
+		local String is lenCallee: if({ elemIsArc }, { 'SyncQueue_batchLength' }, { 'SyncQueue_bitsBatchLength' });
+		b:emit(inst: IrInst:IrCall(
+			dst: lenVal, hasDst: true, retType: IrType:I64,
+			callee: lenCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [q, batch]
+		));
+		local String is idxSlot: b:nextTmp();
+		b:emit(inst: IrInst:Alloca(slot: idxSlot, ty: IrType:I64));
+		local String is zeroV: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
+		b:emit(inst: IrInst:Store(slot: idxSlot, val: zeroV, ty: IrType:I64));
+		local String is condLbl: b:nextLabel(prefix: 'qdrain_cond');
+		local String is bodyLbl: b:nextLabel(prefix: 'qdrain_body');
+		local String is endLbl: b:nextLabel(prefix: 'qdrain_end');
+		local IrBlock is condBlk: b:curFn:addBlock(label: condLbl);
+		local IrBlock is bodyBlk: b:curFn:addBlock(label: bodyLbl);
+		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
+		b:emit(inst: IrInst:Br(target: condLbl));
+		b:switchBlock(blk: condBlk);
+		local String is curI: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: curI, slot: idxSlot, ty: IrType:I64));
+		local String is cmp: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: cmp, op: '<', lhs: curI, rhs: lenVal, ty: IrType:I64));
+		b:emit(inst: IrInst:CondBr(cond: cmp, thenLabel: bodyLbl, elseLabel: endLbl));
+		b:switchBlock(blk: bodyBlk);
+		local String is itemVal: '';
+		if { elemIsArc } then {
+			itemVal: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: itemVal, hasDst: true, retType: IrType:Ptr,
+				callee: 'SyncQueue_batchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, curI]
+			));
+		} else {
+			local String is rawB: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: rawB, hasDst: true, retType: IrType:I64,
+				callee: 'SyncQueue_bitsBatchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, curI]
+			));
+			itemVal: b:emitI64ToScalar(i64Val: rawB, scalarSem: elemSem);
+		}
+		b:emit(inst: IrInst:IndirectCall(
+			dst: '', hasDst: false, retType: IrType:Void,
+			fnPtr: fnPtrVal, argTypes: [IrType:Ptr, elemIrTy], args: [envVal, itemVal]
+		));
+		b:emitCheckUnwindAfterCall(callee: '__indirect__');
+		local String is oneV: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: oneV, value: 1));
+		local String is nextI: b:nextTmp();
+		b:emit(inst: IrInst:BinOp(dst: nextI, op: '+', ty: IrType:I64, lhs: curI, rhs: oneV));
+		b:emit(inst: IrInst:Store(slot: idxSlot, val: nextI, ty: IrType:I64));
+		b:emit(inst: IrInst:Br(target: condLbl));
+		b:switchBlock(blk: endBlk);
+		return '';
+	}
+
+	local Function of String is lowerQueueTryPop(String is q, CallData is call, SemType is elemSem, Boolean is elemIsArc, IrType is elemIrTy){
+		local String is nm: call:name;
+		local String is cbObj: b:lowerExpr(expr: call:args:get(index: 0):value);
+		local String is fnPtrAddr: b:nextTmp();
+		b:emit(inst: IrInst:FieldPtr(dst: fnPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 0));
+		local String is fnPtrVal: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: fnPtrVal, slot: fnPtrAddr, ty: IrType:Ptr));
+		local String is envPtrAddr: b:nextTmp();
+		b:emit(inst: IrInst:FieldPtr(dst: envPtrAddr, objPtr: cbObj, structName: 'SpecClosure', fieldIndex: 1));
+		local String is envVal: b:nextTmp();
+		b:emit(inst: IrInst:Load(dst: envVal, slot: envPtrAddr, ty: IrType:Ptr));
+		local String is batch: b:nextTmp();
+		local String is batchCallee: if({ nm == 'tryPop' }, {
+			if({ elemIsArc }, { 'SyncQueue_popOneBatch' }, { 'SyncQueue_popOneBitsBatch' })
+		}, {
+			if({ elemIsArc }, { 'SyncQueue_takeOneBatch' }, { 'SyncQueue_takeOneBitsBatch' })
+		});
+		b:emit(inst: IrInst:IrCall(
+			dst: batch, hasDst: true, retType: IrType:Ptr,
+			callee: batchCallee, argTypes: [IrType:Ptr], args: [q]
+		));
+		local String is lenVal: b:nextTmp();
+		local String is lenCallee: if({ elemIsArc }, { 'SyncQueue_batchLength' }, { 'SyncQueue_bitsBatchLength' });
+		b:emit(inst: IrInst:IrCall(
+			dst: lenVal, hasDst: true, retType: IrType:I64,
+			callee: lenCallee, argTypes: [IrType:Ptr, IrType:Ptr], args: [q, batch]
+		));
+		local String is zeroV: b:nextTmp();
+		b:emit(inst: IrInst:ConstInt(dst: zeroV, value: 0));
+		local String is hasItem: b:nextTmp();
+		b:emit(inst: IrInst:Cmp(dst: hasItem, op: '>', lhs: lenVal, rhs: zeroV, ty: IrType:I64));
+		local String is hitLbl: b:nextLabel(prefix: 'qtry_hit');
+		local String is endLbl: b:nextLabel(prefix: 'qtry_end');
+		local IrBlock is hitBlk: b:curFn:addBlock(label: hitLbl);
+		local IrBlock is endBlk: b:curFn:addBlock(label: endLbl);
+		b:emit(inst: IrInst:CondBr(cond: hasItem, thenLabel: hitLbl, elseLabel: endLbl));
+		b:switchBlock(blk: hitBlk);
+		local String is itemVal: '';
+		if { elemIsArc } then {
+			itemVal: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: itemVal, hasDst: true, retType: IrType:Ptr,
+				callee: 'SyncQueue_batchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, zeroV]
+			));
+		} else {
+			local String is rawBits: b:nextTmp();
+			b:emit(inst: IrInst:IrCall(
+				dst: rawBits, hasDst: true, retType: IrType:I64,
+				callee: 'SyncQueue_bitsBatchGet', argTypes: [IrType:Ptr, IrType:Ptr, IrType:I64], args: [q, batch, zeroV]
+			));
+			itemVal: b:emitI64ToScalar(i64Val: rawBits, scalarSem: elemSem);
+		}
+		b:emit(inst: IrInst:IndirectCall(
+			dst: '', hasDst: false, retType: IrType:Void,
+			fnPtr: fnPtrVal, argTypes: [IrType:Ptr, elemIrTy], args: [envVal, itemVal]
+		));
+		b:emit(inst: IrInst:Br(target: endLbl));
+		b:switchBlock(blk: endBlk);
+		return hasItem;
+	}
+
+	local Function of String is lowerQueueInitWithArgs(Expression is expr, CallData is call){
+		local SemType is qElemSem: expr:getSemType():queueElem();
+		local Boolean is qElemArc: b:isArcTypeSem(st: qElemSem);
+		local [NamedArg] is noArgs: [];
+		local CallData is emptyInit: (target: call:target, name: 'init', args: noArgs);
+		local String is qObj: lowerConstructorCall(
+			expr: expr, call: emptyInit, pathCName: 'SyncQueue', pathWithNm: 'SyncQueue_init',
+			isVariantCtor: false, argTypes: [], argVals: []
+		);
+		times call:args:length() { (Int is qai)
+			local Expression is qa: call:args:get(index: qai):value;
+			local String is qv: b:lowerExpr(expr: qa);
+			if { qElemArc } then {
+				b:emit(inst: IrInst:IrCall(
+					dst: '', hasDst: false, retType: IrType:Void,
+					callee: 'SyncQueue_push', argTypes: [IrType:Ptr, IrType:Ptr], args: [qObj, qv]
+				));
+			} else {
+				local String is qBits: b:emitScalarToI64(val: qv, fromTy: b:irTypeForSem(st: qa:getSemType()), scalarSem: qElemSem);
+				b:emit(inst: IrInst:IrCall(
+					dst: '', hasDst: false, retType: IrType:Void,
+					callee: 'SyncQueue_pushBits', argTypes: [IrType:Ptr, IrType:I64], args: [qObj, qBits]
+				));
+			}
+		}
+		return qObj;
 	}
 
 	Function of String is lowerCall(Expression is expr, CallData is call){
@@ -1745,31 +1783,7 @@ Class is IrClosureAndCallLowerer{
 			return b:emitLockedNew(val: lv, fromTy: b:irTypeForSem(st: la0:getSemType()));
 		}
 		if { call:name == 'init' && expr:getSemType():isQueue() && call:args:length() > 0 } then {
-			local SemType is qElemSem: expr:getSemType():queueElem();
-			local Boolean is qElemArc: b:isArcTypeSem(st: qElemSem);
-			local [NamedArg] is noArgs: [];
-			local CallData is emptyInit: (target: call:target, name: 'init', args: noArgs);
-			local String is qObj: lowerConstructorCall(
-				expr: expr, call: emptyInit, pathCName: 'SyncQueue', pathWithNm: 'SyncQueue_init',
-				isVariantCtor: false, argTypes: [], argVals: []
-			);
-			times call:args:length() { (Int is qai)
-				local Expression is qa: call:args:get(index: qai):value;
-				local String is qv: b:lowerExpr(expr: qa);
-				if { qElemArc } then {
-					b:emit(inst: IrInst:IrCall(
-						dst: '', hasDst: false, retType: IrType:Void,
-						callee: 'SyncQueue_push', argTypes: [IrType:Ptr, IrType:Ptr], args: [qObj, qv]
-					));
-				} else {
-					local String is qBits: b:emitScalarToI64(val: qv, fromTy: b:irTypeForSem(st: qa:getSemType()), scalarSem: qElemSem);
-					b:emit(inst: IrInst:IrCall(
-						dst: '', hasDst: false, retType: IrType:Void,
-						callee: 'SyncQueue_pushBits', argTypes: [IrType:Ptr, IrType:I64], args: [qObj, qBits]
-					));
-				}
-			}
-			return qObj;
+			return lowerQueueInitWithArgs(expr: expr, call: call);
 		}
 		if { call:name == 'init' } then {
 			local String is primTarget: match(on: call:target, when: [

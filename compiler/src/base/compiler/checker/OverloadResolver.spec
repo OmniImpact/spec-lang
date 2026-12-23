@@ -692,7 +692,7 @@ Class is OverloadResolver{
 	Function is collectOverloadGroup(
 		String is className,
 		String is methodName,
-		Map of String is visited: Map:init(),
+		Map of String is visited: Map(),
 		[Member] is acc,
 		Array of String is ownerAcc
 	){
@@ -938,7 +938,8 @@ Class is OverloadResolver{
 		if { pSem:isFunction() && boundSem:isFunction() && tc:isAssignableSem(targetSem: pSem, sourceSem: boundSem) } then {
 			return true;
 		}
-		if { pSem:isFunction() && !pSem:hasFunctionReturn() && !pSem:hasFunctionParams() && boundSem:isFunction() && boundSem:functionReturn():isAny() } then { return true; }
+		local Boolean is bareFnTarget: pSem:isFunction() && !pSem:hasFunctionReturn() && !pSem:hasFunctionParams();
+		if { bareFnTarget && boundSem:isFunction() && boundSem:functionReturn():isAny() } then { return true; }
 		if { isMethodTypeParam(tp: p:paramType:name, m: m) && !boundSem:isVoid() } then { return true; }
 		return false;
 	}

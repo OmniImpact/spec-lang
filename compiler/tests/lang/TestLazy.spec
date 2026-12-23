@@ -10,8 +10,7 @@ Class of SpecUnitTest, SpecLintOverrides is TestLazy{
 		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', as Lazy()],
 		['base', 'sys', as Parallel()],
-		['base', 'sys', 'thread', ThreadScope],
-		['base', 'struct', Array]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace [Str] is testGroup: ['lang', 'closures'];
@@ -241,7 +240,7 @@ Class is LazySample{
 
 	replace Function is init(Int is seed){
 		:seed: seed;
-		counter: LazyCounter:init();
+		counter: LazyCounter();
 	}
 
 	Function of Int is readIntViaColon(){
@@ -280,7 +279,7 @@ Enum is LazyProbeKind{
 
 Class is FailingLazy{
 	Int is prized: lazy({
-		:raiseError(error: SpecError:init(kind: LazyProbeKind:INIT_FAILED, description: 'init boom'));
+		:raiseError(error: SpecError(kind: LazyProbeKind:INIT_FAILED, description: 'init boom'));
 		return 0;
 	});
 

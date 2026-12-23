@@ -288,7 +288,7 @@ Class is CompilationReport{
 		local Int is rem: (innerW + 2) - 1 - tw;
 		if { rem < 0 } then { rem: 0; }
 		local String is styled: Ansi:bg256(code: bgCode) . Ansi:fg256(code: fgCode) . Ansi:bold() . title . rst;
-		return bc . leftCap . '─' . rst . styled . bc . repeatCh(ch: '─', count: rem) . rightCap . rst;
+		return "{{bc}}{{leftCap}}─{{rst}}{{styled}}{{bc}}{{repeatCh(ch: '─', count: rem)}}{{rightCap}}{{rst}}";
 	}
 
 	local Function is emitBoxLine(String is text, Int is fgCode, String is rightText: ''){
@@ -308,7 +308,7 @@ Class is CompilationReport{
 		if { pad > 0 } then {
 			content: content . repeatCh(ch: ' ', count: pad);
 		}
-		Output:line(text: bc . '│' . rst . ' ' . Ansi:fg256(code: fgCode) . content . rst . ' ' . bc . '│' . rst);
+		Output:line(text: "{{bc}}│{{rst}} {{Ansi:fg256(code: fgCode)}}{{content}}{{rst}} {{bc}}│{{rst}}");
 	}
 
 	local Function is emitSectionHeader(String is title){

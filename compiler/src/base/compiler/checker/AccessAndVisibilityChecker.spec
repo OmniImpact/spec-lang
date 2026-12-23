@@ -58,7 +58,7 @@ Class is AccessAndVisibilityChecker{
 ## and terminates on revisit (any depth, cycles included).
 
 	## @return: true when found on this class or an ancestor.
-	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
+	Function of Boolean is importsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map()){
 		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return false;
 		}
@@ -103,7 +103,7 @@ Class is AccessAndVisibilityChecker{
 ## and terminates on revisit (any depth, cycles included).
 
 	## @param acc: The provider accumulator.
-	Function is collectBareProviders(String is clsName, String is methodName, Map of String is visited: Map:init(), Array of String is acc){
+	Function is collectBareProviders(String is clsName, String is methodName, Map of String is visited: Map(), Array of String is acc){
 		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return;
 		}
@@ -211,7 +211,7 @@ Class is AccessAndVisibilityChecker{
 	## @param visited: The visited-class set — the walk marks on entry
 ## and terminates on revisit (any depth, cycles included).
 
-	Function is collectNestedScopeEntries(String is clsName, Map of String is visited: Map:init()){
+	Function is collectNestedScopeEntries(String is clsName, Map of String is visited: Map()){
 		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return;
 		}
@@ -331,7 +331,7 @@ Class is AccessAndVisibilityChecker{
 	}
 
 	## @return: true when an ancestor declares the name.
-	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String is visited: Map:init()){
+	Function of Boolean is ancestorDeclares(String is className, String is methodName, Map of String is visited: Map()){
 		if { className == '' || className == 'Any' || visited:has(key: className) } then {
 			return false;
 		}
@@ -361,7 +361,7 @@ Class is AccessAndVisibilityChecker{
 ## and terminates on revisit (any depth, cycles included).
 
 	## @return: true when declared here or inherited.
-	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String is visited: Map:init()){
+	Function of Boolean is declaresOrInherits(String is className, String is methodName, Map of String is visited: Map()){
 		if { className == '' || className == 'Any' || visited:has(key: className) } then {
 			return false;
 		}
@@ -405,7 +405,7 @@ Class is AccessAndVisibilityChecker{
 ## and terminates on revisit (any depth, cycles included).
 
 	## @return: true when the inherited name is overloaded.
-	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
+	Function of Boolean is ancestorOverloaded(String is className, String is methodName, Map of String is visited: Map()){
 		if { className == '' || className == 'Any' || visited:has(key: className) } then {
 			return false;
 		}
@@ -435,7 +435,7 @@ Class is AccessAndVisibilityChecker{
 ## and terminates on revisit (any depth, cycles included).
 
 	## @return: true when the nearest declaration is overloaded.
-	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String is visited: Map:init()){
+	Function of Boolean is nearestGroupOverloaded(String is className, String is methodName, Map of String is visited: Map()){
 		if { className == '' || className == 'Any' || visited:has(key: className) } then {
 			return false;
 		}
@@ -739,7 +739,7 @@ Class is AccessAndVisibilityChecker{
 	## @param visited: The visited-class set — the walk marks on entry
 	## and terminates on revisit (any depth, cycles included).
 	## @return: true when access is granted at this level or above.
-	Function of Boolean is accessInClass(String is className, String is targetName, Map of String is visited: Map:init()){
+	Function of Boolean is accessInClass(String is className, String is targetName, Map of String is visited: Map()){
 		if { visited:has(key: className) || className == '' } then {
 			return false;
 		}

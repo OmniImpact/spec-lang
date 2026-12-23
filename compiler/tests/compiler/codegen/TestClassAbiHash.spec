@@ -73,10 +73,12 @@ Class of SpecUnitTest is TestClassAbiHash{
 		local String is tmpDir: Uri:systemTempDir();
 		local String is pBin: "{{tmpDir}}/spec_fp_test_bin.dat";
 		local String is pad: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa';
-		times 11 { (Int is _i) pad: "{{pad}}{{pad}}"; }
-		File:fileWrite(path: pBin, content: "{{pad}}X{{pad}}Y{{pad}}");
+		local Array of String is padParts: Array();
+		times 2048 { (Int is _i) padParts:add(item: pad); }
+		local String is bigPad: padParts:join(separator: '');
+		File:fileWrite(path: pBin, content: "{{bigPad}}X{{bigPad}}Y{{bigPad}}");
 		local String is fp1: PackageCacheKey:compilerFingerprint(exePath: pBin);
-		File:fileWrite(path: pBin, content: "{{pad}}Z{{pad}}Y{{pad}}");
+		File:fileWrite(path: pBin, content: "{{bigPad}}Z{{bigPad}}Y{{bigPad}}");
 		local String is fp2: PackageCacheKey:compilerFingerprint(exePath: pBin);
 		File:fileRemove(path: pBin);
 		Assert:areEqualInt(64, fp1:length());

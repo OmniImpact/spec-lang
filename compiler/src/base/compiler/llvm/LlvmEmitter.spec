@@ -464,6 +464,34 @@ Class is LlvmEmitter{
 		}
 	}
 
+	local Function is collectFnStrIds(IrFunction is sFn, Map[Int, Boolean] is usedStrIds){
+		times sFn:blocks:length() { (Int is bi)
+			local IrBlock is blk: sFn:blocks:get(index: bi);
+			times blk:insts:length() { (Int is ii)
+				match blk:insts:get(index: ii) when [
+					IrInst:ConstString: local Function(String is _d, Int is strId){
+						usedStrIds:set(key: strId, value: true);
+					},
+					IrInst:GlobalAddr: local Function(String is _d, String is gname){
+						if { gname:startsWith(prefix: '.str.') && gname:length() > 5 } then {
+							local Int is sid: 0;
+							local Boolean is okDigits: true;
+							range 5 gname:length() { (Int is gi)
+								local Int is b: gname:byteAt(index: gi);
+								if { b >= 48 && b <= 57 } then {
+									sid: sid * 10 + (b - 48);
+								} else {
+									okDigits: false;
+								}
+							}
+							if { okDigits } then { usedStrIds:set(key: sid, value: true); }
+						}
+					}
+				] default {}
+			}
+		}
+	}
+
 	local Function of Task of String is spawnShardWorker(
 		ThreadScope is scope,
 		Int is myShard,
@@ -510,33 +538,6 @@ Class is LlvmEmitter{
 				);
 			}
 			local Map[Int, Boolean] is usedStrIds: Map();
-			local Function is collectFnStrIds: local Function(IrFunction is sFn){
-				times sFn:blocks:length() { (Int is bi)
-					local IrBlock is blk: sFn:blocks:get(index: bi);
-					times blk:insts:length() { (Int is ii)
-						match blk:insts:get(index: ii) when [
-							IrInst:ConstString: local Function(String is _d, Int is strId){
-								usedStrIds:set(key: strId, value: true);
-							},
-							IrInst:GlobalAddr: local Function(String is _d, String is gname){
-								if { gname:startsWith(prefix: '.str.') && gname:length() > 5 } then {
-									local Int is sid: 0;
-									local Boolean is okDigits: true;
-									range 5 gname:length() { (Int is gi)
-										local Int is b: gname:byteAt(index: gi);
-										if { b >= 48 && b <= 57 } then {
-											sid: sid * 10 + (b - 48);
-										} else {
-											okDigits: false;
-										}
-									}
-									if { okDigits } then { usedStrIds:set(key: sid, value: true); }
-								}
-							}
-						] default {}
-					}
-				}
-			};
 			if { includeBuiltins } then {
 				range 0 modLocal:rttiPairStrIds:length() { (Int is rpi)
 					usedStrIds:set(key: modLocal:rttiPairStrIds:get(index: rpi), value: true);
@@ -546,7 +547,7 @@ Class is LlvmEmitter{
 			range 0 myFnsLocal:length() { (Int is k0)
 				local IrFunction is ownFn: modLocal:functions:get(index: myFnsLocal:get(index: k0));
 				ownedFns:set(key: ownFn:name, value: true);
-				collectFnStrIds(sFn: ownFn);
+				wEm:collectFnStrIds(sFn: ownFn, usedStrIds: usedStrIds);
 			}
 			local Array of String is declOut: Array();
 			local Map of Boolean is seenDecls: Map();
@@ -557,7 +558,7 @@ Class is LlvmEmitter{
 						seenDecls:set(key: dName, value: true);
 						local String is aeBody: fnAvailExtLocal:get(index: di);
 						if { !dbgFlag && aeBody != '' && calledInShard:has(key: dName) } then {
-							collectFnStrIds(sFn: modLocal:functions:get(index: di));
+							wEm:collectFnStrIds(sFn: modLocal:functions:get(index: di), usedStrIds: usedStrIds);
 							declOut:add(item: aeBody);
 						} else {
 							declOut:add(item: fnDeclsLocal:get(index: di));

@@ -82,6 +82,22 @@ Class is TypeAssignability{
 
 	## Finds a class descriptor by name.
 	##
+	local Function of ClassInfo is findImportedNestedClass(String is name, ClassInfo is emptyRes){
+		local Int is cIdx: name:indexOf(search: ':', default: -1);
+		if { cIdx <= 0 } then { return emptyRes; }
+		local String is head: name:substring(start: 0, end: cIdx);
+		local String is tail: name:substring(start: cIdx + 1, end: name:length());
+		local String is impOuter: tc:currentImportQualified(bareName: head);
+		if { impOuter == '' } then { return emptyRes; }
+		local String is impNested: "{{impOuter}}:{{tail}}";
+		if { !tc:classByQual:has(key: impNested) } then { return emptyRes; }
+		local ClassInfo is impCls: tc:classByQual:get(key: impNested, default: emptyRes);
+		if { !impCls:isSysinternal() || (tc:currentClassDef:isSysinternal() && hasMethodBodies(cls: impCls)) } then {
+			return impCls;
+		}
+		return emptyRes;
+	}
+
 	## @param name: Target class name.
 	## @return: The descriptor, or an unnamed one when absent.
 	Function of ClassInfo is findClass(String is name){
@@ -92,21 +108,8 @@ Class is TypeAssignability{
 				return tc:classByQual:get(key: name, default: emptyRes);
 			}
 			if { tc:currentClassDef:name != '' } then {
-				local Int is cIdx: name:indexOf(search: ':', default: -1);
-				if { cIdx > 0 } then {
-					local String is head: name:substring(start: 0, end: cIdx);
-					local String is tail: name:substring(start: cIdx + 1, end: name:length());
-					local String is impOuter: tc:currentImportQualified(bareName: head);
-					if { impOuter != '' } then {
-						local String is impNested: "{{impOuter}}:{{tail}}";
-						if { tc:classByQual:has(key: impNested) } then {
-							local ClassInfo is impCls: tc:classByQual:get(key: impNested, default: emptyRes);
-							if { !impCls:isSysinternal() || (tc:currentClassDef:isSysinternal() && hasMethodBodies(cls: impCls)) } then {
-								return impCls;
-							}
-						}
-					}
-				}
+				local ClassInfo is impHit: findImportedNestedClass(name: name, emptyRes: emptyRes);
+				if { impHit:name != '' } then { return impHit; }
 				if { !tc:currentClassDef:isSysinternal() } then {
 					local String is curNs: tc:currentClassDef:namespaceJoined();
 					local String is sameNested: "{{curNs}}:{{name}}";
@@ -215,7 +218,7 @@ Class is TypeAssignability{
 	## @param subName: Candidate subtype.
 	## @param baseName: Candidate base type.
 	## @return: Subclass relationship.
-	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map:init()){
+	Function of Boolean is isSubclassOf(String is subName, String is baseName, Map of String is visited: Map()){
 		if { subName == '' || baseName == '' } then {
 			return false;
 		}
@@ -274,7 +277,7 @@ Class is TypeAssignability{
 	## @param className: Starting class name.
 	## @param visited: Cycle/revisit guard map.
 	## @param acc: Output array of ancestor class names.
-	Function is collectUserAncestors(String is className, Map of String is visited: Map:init(), Array of String is acc){
+	Function is collectUserAncestors(String is className, Map of String is visited: Map(), Array of String is acc){
 		if { className == '' || isImplicitRootClass(name: className) } then {
 			return;
 		}
@@ -469,6 +472,39 @@ Class is TypeAssignability{
 		return false;
 	}
 
+	local Function of Boolean is isAssignableToUnion(SemType is targetUnion, SemType is sourceSem){
+		local [SemType] is tmems: targetUnion:unionMembers();
+		local Int is ti: 0;
+		while { ti < tmems:length() } {
+			if { isAssignableSem(targetSem: tmems:get(index: ti), sourceSem: sourceSem) } then { return true; }
+			ti++;
+		}
+		return false;
+	}
+
+	local Function of Boolean is isAssignableFunctionSem(SemType is targetSem, SemType is sourceSem){
+		if { targetSem:hasFunctionReturn() } then {
+			if { !sourceSem:hasFunctionReturn() } then { return false; }
+			if { !isAssignableSem(targetSem: targetSem:functionReturn(), sourceSem: sourceSem:functionReturn()) } then {
+				return false;
+			}
+		}
+		if { targetSem:hasFunctionParams() && sourceSem:hasFunctionParams() } then {
+			local [SemType] is tParams: targetSem:functionParams();
+			local [SemType] is sParams: sourceSem:functionParams();
+			if { tParams:length() != sParams:length() } then { return false; }
+			local Int is fpi: 0;
+			while { fpi < tParams:length() } {
+				# Contravariant parameter check: source accepting a wider type satisfies target.
+				if { !isAssignableSem(targetSem: sParams:get(index: fpi), sourceSem: tParams:get(index: fpi)) } then {
+					return false;
+				}
+				fpi++;
+			}
+		}
+		return true;
+	}
+
 	## Determines whether a structured source [SemType] is assignable to a target [SemType].
 	Function of Boolean is isAssignableSem(SemType is targetSem, SemType is sourceSem){
 		if { targetSem:isEmpty() || sourceSem:isEmpty() || targetSem:isAny() || sourceSem:isAny() } then {
@@ -489,27 +525,8 @@ Class is TypeAssignability{
 			}
 			return isAssignableSem(targetSem: targetSem:lockedInner(), sourceSem: sourceSem);
 		}
-		if { sourceSem:isLocked() } then {
-			if { targetSem:isUnion() } then {
-				local [SemType] is tmemsL: targetSem:unionMembers();
-				local Int is til: 0;
-				while { til < tmemsL:length() } {
-					if { isAssignableSem(targetSem: tmemsL:get(index: til), sourceSem: sourceSem) } then { return true; }
-					til++;
-				}
-			}
-			return false;
-		}
-		if { sourceSem:isAtomic() } then {
-			if { targetSem:isUnion() } then {
-				local [SemType] is tmemsA: targetSem:unionMembers();
-				local Int is tia: 0;
-				while { tia < tmemsA:length() } {
-					if { isAssignableSem(targetSem: tmemsA:get(index: tia), sourceSem: sourceSem) } then { return true; }
-					tia++;
-				}
-			}
-			return false;
+		if { sourceSem:isLocked() || sourceSem:isAtomic() } then {
+			return if({ targetSem:isUnion() }, { isAssignableToUnion(targetUnion: targetSem, sourceSem: sourceSem) }, { false });
 		}
 		if { targetSem:isQueue() } then {
 			if { sourceSem:isQueue() } then {
@@ -518,15 +535,7 @@ Class is TypeAssignability{
 			return false;
 		}
 		if { sourceSem:isQueue() } then {
-			if { targetSem:isUnion() } then {
-				local [SemType] is tmemsQ: targetSem:unionMembers();
-				local Int is tiq: 0;
-				while { tiq < tmemsQ:length() } {
-					if { isAssignableSem(targetSem: tmemsQ:get(index: tiq), sourceSem: sourceSem) } then { return true; }
-					tiq++;
-				}
-			}
-			return false;
+			return if({ targetSem:isUnion() }, { isAssignableToUnion(targetUnion: targetSem, sourceSem: sourceSem) }, { false });
 		}
 		if { targetSem:isReadOnly() } then {
 			return isAssignableSem(targetSem: targetSem:unwrapReadOnly(), sourceSem: sourceSem:unwrapReadOnly());
@@ -534,13 +543,7 @@ Class is TypeAssignability{
 		if { sourceSem:isReadOnly() } then {
 			local SemType is sInner: sourceSem:unwrapReadOnly();
 			if { targetSem:isUnion() } then {
-				local [SemType] is tmemsR: targetSem:unionMembers();
-				local Int is tir: 0;
-				while { tir < tmemsR:length() } {
-					if { isAssignableSem(targetSem: tmemsR:get(index: tir), sourceSem: sourceSem) } then { return true; }
-					tir++;
-				}
-				return false;
+				return isAssignableToUnion(targetUnion: targetSem, sourceSem: sourceSem);
 			}
 			if { isInherentlyImmutableSem(st: sInner) } then {
 				return isAssignableSem(targetSem: targetSem, sourceSem: sInner);
@@ -560,15 +563,7 @@ Class is TypeAssignability{
 			return allOk;
 		}
 		if { targetSem:isUnion() } then {
-			local [SemType] is tmems: targetSem:unionMembers();
-			local Int is ti: 0;
-			while { ti < tmems:length() } {
-				if { isAssignableSem(targetSem: tmems:get(index: ti), sourceSem: sourceSem) } then {
-					return true;
-				}
-				ti++;
-			}
-			return false;
+			return isAssignableToUnion(targetUnion: targetSem, sourceSem: sourceSem);
 		}
 		local String is tBase: targetSem:baseName();
 		local String is sBase: sourceSem:baseName();
@@ -576,32 +571,7 @@ Class is TypeAssignability{
 			return true;
 		}
 		if { targetSem:isFunction() && sourceSem:isFunction() } then {
-			if { targetSem:hasFunctionReturn() } then {
-				if { !sourceSem:hasFunctionReturn() } then {
-					return false;
-				}
-				local SemType is tRet: targetSem:functionReturn();
-				local SemType is sRet: sourceSem:functionReturn();
-				if { !isAssignableSem(targetSem: tRet, sourceSem: sRet) } then {
-					return false;
-				}
-			}
-			if { targetSem:hasFunctionParams() && sourceSem:hasFunctionParams() } then {
-				local [SemType] is tParams: targetSem:functionParams();
-				local [SemType] is sParams: sourceSem:functionParams();
-				if { tParams:length() != sParams:length() } then {
-					return false;
-				}
-				local Int is fpi: 0;
-				while { fpi < tParams:length() } {
-					# Contravariant parameter check: source accepting a wider type satisfies target.
-					if { !isAssignableSem(targetSem: sParams:get(index: fpi), sourceSem: tParams:get(index: fpi)) } then {
-						return false;
-					}
-					fpi++;
-				}
-			}
-			return true;
+			return isAssignableFunctionSem(targetSem: targetSem, sourceSem: sourceSem);
 		}
 		if { tBase == sBase || isSubclassOf(subName: sBase, baseName: tBase) } then {
 			local [SemType] is tArgs: targetSem:allArgs();

@@ -14,41 +14,14 @@ Class is LlvmRuntimePrelude{
 	}
 
 	Function of Str is emitArcAndPool(Boolean is enablePrune: true){
-		local Str is fastPruneIr: if({ enablePrune }, {
-			'''  %skip_pr = and i32 %sf, 28
-  %is_skip_pr = icmp ne i32 %skip_pr, 0
-  br i1 %is_skip_pr, label %done, label %fast_chk_pr
-fast_chk_pr:
-  %has_df = icmp ne i64 %df, 0
-  %buf_df = ptrtoint ptr @spec_buf_destroy to i64
-  %not_buf = icmp ne i64 %df, %buf_df
-  %do_pr = and i1 %has_df, %not_buf
-  br i1 %do_pr, label %fast_add_pr, label %done
-fast_add_pr:
-  %oa_pr = ptrtoint ptr %obj to i64
-  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)
-  br label %done'''
-		}, {
-			'  br label %done'
-		});
-		local Str is atomicPruneIr: if({ enablePrune }, {
-			'''atomic_chk_pr:
-  %skip_pr2 = and i32 %sf2, 28
-  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
-  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
-atomic_chk_pr2:
-  %has_df2 = icmp ne i64 %df, 0
-  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64
-  %not_buf2 = icmp ne i64 %df, %buf_df2
-  %do_pr2 = and i1 %has_df2, %not_buf2
-  br i1 %do_pr2, label %atomic_add_pr, label %done
-atomic_add_pr:
-  %oa_pr2 = ptrtoint ptr %obj to i64
-  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)
-  br label %done'''
-		}, {
-			"atomic_chk_pr:\n  br label %done"
-		});
+		return Array([
+			emitArcAllocAndRetain(),
+			emitArcReleaseSlow(enablePrune: enablePrune),
+			emitArcReleaseFastAndPool()
+		]):join(separator: '');
+	}
+
+	local Function of String is emitArcAllocAndRetain(){
 		return '''
 @_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
@@ -148,7 +121,47 @@ mark:
 done:
   ret void
 }
-define internal void @__spec_rt_release_slow(ptr %obj) noinline {
+''';
+	}
+
+	local Function of String is emitArcReleaseSlow(Boolean is enablePrune: true){
+		local String is fastPruneIr: if({ enablePrune }, {
+			'''  %skip_pr = and i32 %sf, 28
+  %is_skip_pr = icmp ne i32 %skip_pr, 0
+  br i1 %is_skip_pr, label %done, label %fast_chk_pr
+fast_chk_pr:
+  %has_df = icmp ne i64 %df, 0
+  %buf_df = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf = icmp ne i64 %df, %buf_df
+  %do_pr = and i1 %has_df, %not_buf
+  br i1 %do_pr, label %fast_add_pr, label %done
+fast_add_pr:
+  %oa_pr = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr)
+  br label %done'''
+		}, {
+			'  br label %done'
+		});
+		local String is atomicPruneIr: if({ enablePrune }, {
+			'''atomic_chk_pr:
+  %skip_pr2 = and i32 %sf2, 28
+  %is_skip_pr2 = icmp ne i32 %skip_pr2, 0
+  br i1 %is_skip_pr2, label %done, label %atomic_chk_pr2
+atomic_chk_pr2:
+  %has_df2 = icmp ne i64 %df, 0
+  %buf_df2 = ptrtoint ptr @spec_buf_destroy to i64
+  %not_buf2 = icmp ne i64 %df, %buf_df2
+  %do_pr2 = and i1 %has_df2, %not_buf2
+  br i1 %do_pr2, label %atomic_add_pr, label %done
+atomic_add_pr:
+  %oa_pr2 = ptrtoint ptr %obj to i64
+  call void @Arc_addPossibleRoot(ptr null, i64 %oa_pr2)
+  br label %done'''
+		}, {
+			"atomic_chk_pr:\n  br label %done"
+		});
+		return Array([
+			'''define internal void @__spec_rt_release_slow(ptr %obj) noinline {
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
@@ -182,7 +195,9 @@ fast_chk0:
   br i1 %is_zero, label %reentrant_slow, label %fast_store
 fast_store:
   %rc1 = sub i32 %rc, 1
-  store i32 %rc1, ptr %h, align 4''' . "\n" . fastPruneIr . "\n" . '''atomic_path:
+  store i32 %rc1, ptr %h, align 4''',
+			fastPruneIr,
+			'''atomic_path:
   %hdr2 = load atomic i64, ptr %h monotonic, align 8
   %sf64_2 = lshr i64 %hdr2, 32
   %sf2 = trunc i64 %sf64_2 to i32
@@ -214,7 +229,9 @@ atomic_rescue:
   %st_i = ptrtoint ptr @_spec_arc_prune_state to i64
   %obj_i = ptrtoint ptr %obj to i64
   call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
-  br label %atomic_chk_pr''' . "\n" . atomicPruneIr . "\n" . '''atomic_destroy:
+  br label %atomic_chk_pr''',
+			atomicPruneIr,
+			'''atomic_destroy:
   %oa2 = ptrtoint ptr %obj to i64
   call void @Arc_destroyObj(ptr null, i64 %oa2)
   br label %done
@@ -225,7 +242,12 @@ reentrant_slow:
 done:
   ret void
 }
-define internal void @spec_rt_release(ptr %obj) alwaysinline {
+'''
+		]):join(separator: "\n");
+	}
+
+	local Function of String is emitArcReleaseFastAndPool(){
+		return '''define internal void @spec_rt_release(ptr %obj) alwaysinline {
   %isnull = icmp eq ptr %obj, null
   br i1 %isnull, label %done, label %chk_mt
 chk_mt:
@@ -1053,7 +1075,10 @@ declare i32 @memcmp(ptr nocapture readonly, ptr nocapture readonly, i64) nounwin
 %struct.SpecBuf = type { ptr, i64, i64, i64, i32 }
 %struct.SpecEmptyStrObj = type { %struct.SpecHeader, %struct.SpecBuf }
 @.str.tn_empty = private unnamed_addr constant [1 x i8] zeroinitializer
-@.spec_empty_str_obj = private global %struct.SpecEmptyStrObj { %struct.SpecHeader { i32 1, i32 1, ptr null }, %struct.SpecBuf { ptr @.str.tn_empty, i64 0, i64 0, i64 1, i32 0 } }, align 8
+@.spec_empty_str_obj = private global %struct.SpecEmptyStrObj {
+  %struct.SpecHeader { i32 1, i32 1, ptr null },
+  %struct.SpecBuf { ptr @.str.tn_empty, i64 0, i64 0, i64 1, i32 0 }
+}, align 8
 define void @spec_buf_destroy(ptr %self) nounwind {
   %isnull = icmp eq ptr %self, null
   br i1 %isnull, label %done, label %chk

@@ -171,7 +171,10 @@ Class of CallLowerer is ControlFlowCallLowerer{
 			return true;
 		}
 		if { nm == 'while' && call:args:length() == 2 } then {
-			if { isSysLoopsTarget(call: call) || (isBareOrLoopsTarget(b: b, call: call) && isAnonArg(b: b, call: call, idx: 0) && isAnonArg(b: b, call: call, idx: 1)) } then {
+			local Boolean is bareWhile: isBareOrLoopsTarget(b: b, call: call)
+				&& isAnonArg(b: b, call: call, idx: 0)
+				&& isAnonArg(b: b, call: call, idx: 1);
+			if { isSysLoopsTarget(call: call) || bareWhile } then {
 				return true;
 			}
 		}

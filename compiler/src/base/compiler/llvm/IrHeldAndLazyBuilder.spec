@@ -19,6 +19,39 @@ Class is IrHeldAndLazyBuilder{
 		:b: b;
 	}
 
+	local Function is emitHeldInitBody(String is sname, Member is m, IrType is hty, String is valGlob){
+		if { !m:hasInit } then { return; }
+		local [String] is savedMap: b:pushMapHintsFromType(t: m:memberType);
+		local String is iv: b:lowerExpr(expr: m:initExpr);
+		b:restoreMapHints(saved: savedMap);
+		if { iv == '' } then {
+			if { hty == IrType:Ptr } then {
+				b:addError(msg: "Held field initializer for {{sname}}:{{m:name}} lowered to empty value.");
+			}
+			iv: b:emitDefaultVal(ty: hty);
+		}
+		local SemType is hInitSem: m:initExpr:getSemType();
+		if { m:memberType:isAtomic() && !hInitSem:isAtomic() && !hInitSem:isAny() && !hInitSem:isEmpty() && m:memberType:params:length() >= 1 } then {
+			local IrType is vty: b:irTypeForSem(st: hInitSem);
+			iv: b:emitAtomicCellNew(
+				scalarVal: iv,
+				fromTy: vty,
+				scalarSem: SemTypes:fromAstType(t: m:memberType:params:get(index: 0))
+			);
+		}
+		if { m:memberType:isLocked() && !hInitSem:isLocked() && !hInitSem:isAny() && !hInitSem:isEmpty() } then {
+			iv: b:emitLockedNew(val: iv, fromTy: b:irTypeForSem(st: hInitSem));
+		}
+		if { hty == IrType:Ptr && iv != 'null' } then {
+			b:emit(inst: IrInst:Retain(val: iv));
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'spec_rt_mark_immortal', argTypes: [IrType:Ptr], args: [iv]
+			));
+		}
+		b:emit(inst: IrInst:Store(slot: valGlob, val: iv, ty: hty));
+	}
+
 	Function is buildHeldEnsure(String is sname, Member is m){
 		local IrType is hty: b:irTypeForNode(t: m:memberType);
 		if { hty == IrType:Void } then { hty: IrType:Ptr; }
@@ -84,37 +117,7 @@ Class is IrHeldAndLazyBuilder{
 
 		local IrBlock is initBlk: fn:addBlock(label: initLbl);
 		b:switchBlock(blk: initBlk);
-		if { m:hasInit } then {
-			local [String] is savedMap: b:pushMapHintsFromType(t: m:memberType);
-			local String is iv: b:lowerExpr(expr: m:initExpr);
-			b:restoreMapHints(saved: savedMap);
-			if { iv == '' } then {
-				if { hty == IrType:Ptr } then {
-					b:addError(msg: "Held field initializer for {{sname}}:{{m:name}} lowered to empty value.");
-				}
-				iv: b:emitDefaultVal(ty: hty);
-			}
-			local SemType is hInitSem: m:initExpr:getSemType();
-			if { m:memberType:isAtomic() && !hInitSem:isAtomic() && !hInitSem:isAny() && !hInitSem:isEmpty() && m:memberType:params:length() >= 1 } then {
-				local IrType is vty: b:irTypeForSem(st: hInitSem);
-				iv: b:emitAtomicCellNew(
-					scalarVal: iv,
-					fromTy: vty,
-					scalarSem: SemTypes:fromAstType(t: m:memberType:params:get(index: 0))
-				);
-			}
-			if { m:memberType:isLocked() && !hInitSem:isLocked() && !hInitSem:isAny() && !hInitSem:isEmpty() } then {
-				iv: b:emitLockedNew(val: iv, fromTy: b:irTypeForSem(st: hInitSem));
-			}
-			if { hty == IrType:Ptr && iv != 'null' } then {
-				b:emit(inst: IrInst:Retain(val: iv));
-				b:emit(inst: IrInst:IrCall(
-					dst: '', hasDst: false, retType: IrType:Void,
-					callee: 'spec_rt_mark_immortal', argTypes: [IrType:Ptr], args: [iv]
-				));
-			}
-			b:emit(inst: IrInst:Store(slot: valGlob, val: iv, ty: hty));
-		}
+		emitHeldInitBody(sname: sname, m: m, hty: hty, valGlob: valGlob);
 		b:emit(inst: IrInst:IrCall(
 			dst: '', hasDst: false, retType: IrType:Void,
 			callee: '__spec_mem_atomic_store_i64', argTypes: [IrType:I64, IrType:I64], args: [stateAddr, twoVal]

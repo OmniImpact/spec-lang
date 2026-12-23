@@ -199,7 +199,7 @@ Class is InheritanceChecker{
 	## @param className: Starting class whose bases are searched.
 	## @param memberName: Member name to locate.
 	## @return: The member, or an empty-named one when absent.
-	Function of Member is findHeldMember(String is className, String is memberName, Map of String is visited: Map:init()){
+	Function of Member is findHeldMember(String is className, String is memberName, Map of String is visited: Map()){
 		if { visited:has(key: className) || className == '' } then {
 			return Member(kind: MemberKind:FIELD);
 		}
@@ -926,7 +926,6 @@ Class is InheritanceChecker{
 			&& !m:name:startsWith(prefix: '_import_');
 		if { !isDataField } then { return; }
 		local SemType is declaredSem: tc:semTypeFromAst(t: m:memberType);
-		local String is declaredType: declaredSem:toKey();
 		local Boolean is inThreadPkg: tc:isInThreadPackage();
 		if { !inThreadPkg && tc:containsThreadScopeSem(st: declaredSem) } then {
 			tc:addError(line: m:line, msg: "Cannot store 'ThreadScope' in field '{{classDef:name}}:{{m:name}}'; 'ThreadScope' is lexically scoped to 'ThreadScope:open' and cannot escape.");

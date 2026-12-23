@@ -1931,6 +1931,18 @@ Class is IrStaticAnalysis{
 		return '';
 	}
 
+	local Function is seedSliceUnwind(String is sName, [String] is structPrefixes){
+		if { !b:preloadedMetaBySlice:has(key: sName) } then { return; }
+		local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
+		each sum:unwindCallees { (String is uwSym)
+			b:canUnwindCallees:set(key: uwSym, value: true);
+			local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
+			if { mname != '' } then {
+				b:canUnwindMethodNames:set(key: mname, value: true);
+			}
+		}
+	}
+
 	local Function is seedOmittedMetaUnwind([ClassInfo] is allClasses){
 		if { !b:useLibCache } then { return; }
 		local Map of Boolean is seenSlices: Map();
@@ -1944,16 +1956,7 @@ Class is IrStaticAnalysis{
 				local String is sName: LibCachePolicy:sliceNameForClass(cls: oc);
 				if { !seenSlices:has(key: sName) } then {
 					seenSlices:set(key: sName, value: true);
-					if { b:preloadedMetaBySlice:has(key: sName) } then {
-						local LibMetaSummary is sum: b:preloadedMetaBySlice:get(key: sName, default: LibMetaSummary());
-						each sum:unwindCallees { (String is uwSym)
-							b:canUnwindCallees:set(key: uwSym, value: true);
-							local String is mname: extractUnwindMethodName(uwSym: uwSym, structPrefixes: structPrefixes);
-							if { mname != '' } then {
-								b:canUnwindMethodNames:set(key: mname, value: true);
-							}
-						}
-					}
+					seedSliceUnwind(sName: sName, structPrefixes: structPrefixes);
 				}
 			}
 		}
