@@ -11,7 +11,7 @@ Class is Thread{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'sys', [as Mem(), Process]],
+		['base', 'sys', [as Mem(), as DynLib(), Process]],
 		['base', 'sysabi', 'linux', LinuxThreadAbi],
 		['base', 'sysabi', 'macos', MacOsThreadAbi],
 		['base', 'sysabi', 'windows', WindowsThreadAbi],
@@ -22,6 +22,17 @@ Class is Thread{
 	held LinuxThreadAbi is linAbi: ();
 	held MacOsThreadAbi is macAbi: ();
 	held WindowsThreadAbi is winAbi: ();
+	held Int is fnMutexLock: Thread:resolveFastFn(which: 0);
+	held Int is fnMutexUnlock: Thread:resolveFastFn(which: 1);
+	held Int is fnCondWait: Thread:resolveFastFn(which: 2);
+	held Int is fnCondSignal: Thread:resolveFastFn(which: 3);
+	held Int is fnCondBroadcast: Thread:resolveFastFn(which: 4);
+
+	local held Function of Int is resolveFastFn(Int is which){
+		if { Process:isLinux } then { return Thread:linAbi:fastFn(which: which); }
+		if { Process:isMacOs } then { return Thread:macAbi:fastFn(which: which); }
+		return Thread:winAbi:fastFn(which: which);
+	}
 
 	local held Function of Int is initRtHooks(){
 		local Int is buf: Mem:alloc(bytes: 56);
@@ -73,23 +84,25 @@ Class is Thread{
 
 	## Acquires an OS mutex [handle].
 	Function is mutexLock(Int is handle){
-		if { Process:isLinux } then {
-			LinuxThreadAbi:lockFast(handle: handle);
-		} else if { Process:isMacOs } then {
-			MacOsThreadAbi:lockFast(handle: handle);
+		if { handle == 0 } then { return; }
+		local Int is f: Thread:fnMutexLock;
+		if { f == 0 } then { return; }
+		if { Process:isWindows } then {
+			DynLib:callVoid(f, handle as RawPtr);
 		} else {
-			WindowsThreadAbi:lockFast(handle: handle);
+			DynLib:callI32(f, handle as RawPtr);
 		}
 	}
 
 	## Releases an OS mutex [handle].
 	Function is mutexUnlock(Int is handle){
-		if { Process:isLinux } then {
-			LinuxThreadAbi:unlockFast(handle: handle);
-		} else if { Process:isMacOs } then {
-			MacOsThreadAbi:unlockFast(handle: handle);
+		if { handle == 0 } then { return; }
+		local Int is f: Thread:fnMutexUnlock;
+		if { f == 0 } then { return; }
+		if { Process:isWindows } then {
+			DynLib:callVoid(f, handle as RawPtr);
 		} else {
-			WindowsThreadAbi:unlockFast(handle: handle);
+			DynLib:callI32(f, handle as RawPtr);
 		}
 	}
 
@@ -142,34 +155,37 @@ Class is Thread{
 
 	## Atomically releases [mutex] and waits on condition variable [cond], re-acquiring [mutex] before returning.
 	Function is condWait(Int is cond, Int is mutex){
-		if { Process:isLinux } then {
-			LinuxThreadAbi:waitFast(cond: cond, mutex: mutex);
-		} else if { Process:isMacOs } then {
-			MacOsThreadAbi:waitFast(cond: cond, mutex: mutex);
+		if { cond == 0 || mutex == 0 } then { return; }
+		local Int is f: Thread:fnCondWait;
+		if { f == 0 } then { return; }
+		if { Process:isWindows } then {
+			DynLib:callI32(f, cond as RawPtr, mutex as RawPtr, (-1) as Int32);
 		} else {
-			WindowsThreadAbi:waitFast(cond: cond, mutex: mutex);
+			DynLib:callI32(f, cond as RawPtr, mutex as RawPtr);
 		}
 	}
 
 	## Wakes one thread waiting on condition variable [cond].
 	Function is condSignal(Int is cond){
-		if { Process:isLinux } then {
-			LinuxThreadAbi:signalFast(cond: cond);
-		} else if { Process:isMacOs } then {
-			MacOsThreadAbi:signalFast(cond: cond);
+		if { cond == 0 } then { return; }
+		local Int is f: Thread:fnCondSignal;
+		if { f == 0 } then { return; }
+		if { Process:isWindows } then {
+			DynLib:callVoid(f, cond as RawPtr);
 		} else {
-			WindowsThreadAbi:signalFast(cond: cond);
+			DynLib:callI32(f, cond as RawPtr);
 		}
 	}
 
 	## Wakes all threads waiting on condition variable [cond].
 	Function is condBroadcast(Int is cond){
-		if { Process:isLinux } then {
-			LinuxThreadAbi:broadcastFast(cond: cond);
-		} else if { Process:isMacOs } then {
-			MacOsThreadAbi:broadcastFast(cond: cond);
+		if { cond == 0 } then { return; }
+		local Int is f: Thread:fnCondBroadcast;
+		if { f == 0 } then { return; }
+		if { Process:isWindows } then {
+			DynLib:callVoid(f, cond as RawPtr);
 		} else {
-			WindowsThreadAbi:broadcastFast(cond: cond);
+			DynLib:callI32(f, cond as RawPtr);
 		}
 	}
 }

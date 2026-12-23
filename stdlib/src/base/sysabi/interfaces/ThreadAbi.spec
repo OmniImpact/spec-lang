@@ -40,4 +40,8 @@ Interface is ThreadAbi{
 
 	## Wakes all threads waiting on [cond].
 	Function is condBroadcast(Int is cond);
+
+	## Returns the raw OS function pointer for hot-path sync operations:
+	## 0=mutexLock, 1=mutexUnlock, 2=condWait, 3=condSignal, 4=condBroadcast.
+	Function of Int is fastFn(Int is which);
 }

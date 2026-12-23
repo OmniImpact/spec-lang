@@ -241,52 +241,25 @@ Class of ThreadAbi is WindowsThreadAbi{
 		Mem:free(ptr: handle);
 	}
 
-	held Function is lockFast(Int is handle){
-		if { handle == 0 } then { return; }
-		local Int is t: WindowsThreadAbi:fnTable;
-		if { t == 0 } then { return; }
-		local Int is f: Mem:loadI64(ptr: t, byteOffset: 48);
-		if { f != 0 } then { DynLib:callVoid(f, handle as RawPtr); }
-	}
-
-	held Function is unlockFast(Int is handle){
-		if { handle == 0 } then { return; }
-		local Int is t: WindowsThreadAbi:fnTable;
-		if { t == 0 } then { return; }
-		local Int is f: Mem:loadI64(ptr: t, byteOffset: 56);
-		if { f != 0 } then { DynLib:callVoid(f, handle as RawPtr); }
-	}
-
-	held Function is waitFast(Int is cond, Int is mutex){
-		if { cond == 0 || mutex == 0 } then { return; }
-		local Int is t: WindowsThreadAbi:fnTable;
-		if { t == 0 } then { return; }
-		local Int is f: Mem:loadI64(ptr: t, byteOffset: 72);
-		if { f != 0 } then { DynLib:callI32(f, cond as RawPtr, mutex as RawPtr, WindowsThreadLayout:INFINITE as Int32); }
-	}
-
-	held Function is signalFast(Int is cond){
-		if { cond == 0 } then { return; }
-		local Int is t: WindowsThreadAbi:fnTable;
-		if { t == 0 } then { return; }
-		local Int is f: Mem:loadI64(ptr: t, byteOffset: 80);
-		if { f != 0 } then { DynLib:callVoid(f, cond as RawPtr); }
-	}
-
-	held Function is broadcastFast(Int is cond){
-		if { cond == 0 } then { return; }
-		local Int is t: WindowsThreadAbi:fnTable;
-		if { t == 0 } then { return; }
-		local Int is f: Mem:loadI64(ptr: t, byteOffset: 88);
-		if { f != 0 } then { DynLib:callVoid(f, cond as RawPtr); }
+	replace Function of Int is fastFn(Int is which){
+		if { which == 0 } then { return fnAt(slot: 6); }
+		if { which == 1 } then { return fnAt(slot: 7); }
+		if { which == 2 } then { return fnAt(slot: 9); }
+		if { which == 3 } then { return fnAt(slot: 10); }
+		if { which == 4 } then { return fnAt(slot: 11); }
+		return 0;
 	}
 
 	replace Function is mutexLock(Int is handle){
-		WindowsThreadAbi:lockFast(handle: handle);
+		if { handle == 0 } then { return; }
+		local Int is f: fnAt(slot: 6);
+		if { f != 0 } then { DynLib:callVoid(f, handle as RawPtr); }
 	}
 
 	replace Function is mutexUnlock(Int is handle){
-		WindowsThreadAbi:unlockFast(handle: handle);
+		if { handle == 0 } then { return; }
+		local Int is f: fnAt(slot: 7);
+		if { f != 0 } then { DynLib:callVoid(f, handle as RawPtr); }
 	}
 
 	replace Function of Int is condCreate(){
@@ -305,14 +278,20 @@ Class of ThreadAbi is WindowsThreadAbi{
 	}
 
 	replace Function is condWait(Int is cond, Int is mutex){
-		WindowsThreadAbi:waitFast(cond: cond, mutex: mutex);
+		if { cond == 0 || mutex == 0 } then { return; }
+		local Int is f: fnAt(slot: 9);
+		if { f != 0 } then { DynLib:callI32(f, cond as RawPtr, mutex as RawPtr, WindowsThreadLayout:INFINITE as Int32); }
 	}
 
 	replace Function is condSignal(Int is cond){
-		WindowsThreadAbi:signalFast(cond: cond);
+		if { cond == 0 } then { return; }
+		local Int is f: fnAt(slot: 10);
+		if { f != 0 } then { DynLib:callVoid(f, cond as RawPtr); }
 	}
 
 	replace Function is condBroadcast(Int is cond){
-		WindowsThreadAbi:broadcastFast(cond: cond);
+		if { cond == 0 } then { return; }
+		local Int is f: fnAt(slot: 11);
+		if { f != 0 } then { DynLib:callVoid(f, cond as RawPtr); }
 	}
 }
