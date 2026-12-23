@@ -39,6 +39,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		local Type is retTypeNodeM: b:methodReturnTypeNode(mt: m:memberType);
@@ -170,6 +171,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:resetScopes();
@@ -419,6 +421,7 @@ Class is IrHeldAndLazyBuilder{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:curFnRetIsArc: resArc;

@@ -989,6 +989,7 @@ Class is IrClassHelperBuilder{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:curPoolMark: '';

@@ -208,4 +208,55 @@ Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 		total: total + 3;
 		Assert:areEqualInt(8, getTotal());
 	}
+
+	## Case 14: Non-mutated scalars and ARC objects captured by value across
+	## nested escaping closures, while `++`-mutated captures remain boxed.
+	Function is testByValueAndMutatedCaptureSemantics(){
+		local Int is k: 7;
+		local Float is scale: 2.5;
+		local Boolean is flag: true;
+		local String is label: 'ok';
+		local Int is ticks: 0;
+
+		local Function of String is outer: local Function of String(){
+			local Function of String is inner: local Function of String(){
+				ticks++;
+				local Int is scaled: ((k as Float) * scale) as Int;
+				return if({ flag }, { "{{label}}:{{scaled}}:{{ticks}}" }, { 'off' });
+			};
+			return inner();
+		};
+		Assert:areEqualString('ok:17:1', outer());
+		Assert:areEqualString('ok:17:2', outer());
+		Assert:areEqualInt(2, ticks);
+
+		# Per-iteration immutable local inside a while loop captured by escaping closures.
+		local [Function of Int] is getters: [];
+		local Int is idx: 0;
+		while { idx < 4 } {
+			local Int is snap: idx * 10;
+			getters:push(item: local Function of Int(){ return snap; });
+			idx++;
+		}
+		local Function of Int is g0: getters:get(index: 0);
+		local Function of Int is g1: getters:get(index: 1);
+		local Function of Int is g2: getters:get(index: 2);
+		local Function of Int is g3: getters:get(index: 3);
+		Assert:areEqualInt(0, g0());
+		Assert:areEqualInt(10, g1());
+		Assert:areEqualInt(20, g2());
+		Assert:areEqualInt(30, g3());
+
+		# Escaping closure returned from helper capturing a freshly allocated ARC String by value.
+		local Function of String is escFn: :makeEscapingByValClosure(tag: 'dyn');
+		Assert:areEqualString('dyn:42', escFn());
+		Assert:areEqualString('dyn:42', escFn());
+	}
+
+	local Function of Function of String is makeEscapingByValClosure(String is tag){
+		local String is built: "{{tag}}:42";
+		return local Function of String(){
+			return built;
+		};
+	}
 }

@@ -50,6 +50,7 @@ Class is IrStmtLowerer{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:ownedSlots: [];
 		b:resetScopes();
@@ -61,6 +62,7 @@ Class is IrStmtLowerer{
 		}
 		b:collectDeclNamesInStmts(stmts: m:body, decls: decls);
 		b:collectAllAnonCapturesInStmts(stmts: m:body, decls: decls, out: b:capturedNames);
+		b:splitByValCaptures(stmts: m:body);
 		local Type is retTypeNodeM: b:methodReturnTypeNode(mt: m:memberType);
 		b:curFnRetIsArc: b:isArcTypeNode(t: retTypeNodeM);
 		b:curFnRetSem: SemTypes:fromAstType(t: retTypeNodeM);

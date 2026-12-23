@@ -28,6 +28,7 @@ Class is InlineScopeSnapshot{
 	Map of SemType is localSemTypes: Map();
 	Map of Boolean is boxed: Map();
 	Map of Boolean is captured: Map();
+	Map of Boolean is byValCaptured: Map();
 	Map of Boolean is nonEscapingMutated: Map();
 	Map of String is lazyState: Map();
 	Map of Expression is lazyExprs: Map();
@@ -59,6 +60,7 @@ Class is InlineScopeSnapshot{
 		s:localSemTypes: b:localSemTypes;
 		s:boxed: b:boxedLocals;
 		s:captured: b:capturedNames;
+		s:byValCaptured: b:byValCapturedNames;
 		s:nonEscapingMutated: b:nonEscapingMutatedNames;
 		s:lazyState: b:lazyLocalStateSlots;
 		s:lazyExprs: b:lazyLocalExprs;
@@ -96,6 +98,7 @@ Class is InlineScopeSnapshot{
 		b:localSemTypes: localSemTypes;
 		b:boxedLocals: boxed;
 		b:capturedNames: captured;
+		b:byValCapturedNames: byValCaptured;
 		b:nonEscapingMutatedNames: nonEscapingMutated;
 		b:lazyLocalStateSlots: lazyState;
 		b:lazyLocalExprs: lazyExprs;
@@ -123,6 +126,7 @@ Class is InlineScopeSnapshot{
 		b:localSemTypes: Map();
 		b:boxedLocals: Map();
 		b:capturedNames: Map();
+		b:byValCapturedNames: Map();
 		b:nonEscapingMutatedNames: Map();
 		b:lazyLocalStateSlots: Map();
 		b:lazyLocalExprs: Map();

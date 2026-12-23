@@ -45,6 +45,7 @@ Class is IrBuilder{
 	Map of SemType is fieldSemTypes: Map:init();
 	Map of Boolean is boxedLocals: Map:init();
 	Map of Boolean is capturedNames: Map:init();
+	Map of Boolean is byValCapturedNames: Map();
 	Map of Boolean is nonEscapingMutatedNames: Map:init();
 	Map of String is lazyLocalStateSlots: Map:init();
 	Map of Expression is lazyLocalExprs: Map:init();
@@ -488,6 +489,7 @@ Class is IrBuilder{
 		st:localSemTypes: localSemTypes;
 		st:boxedLocals: boxedLocals;
 		st:capturedNames: capturedNames;
+		st:byValCapturedNames: byValCapturedNames;
 		st:nonEscapingMutatedNames: nonEscapingMutatedNames;
 		st:lazyLocalStateSlots: lazyLocalStateSlots;
 		st:lazyLocalExprs: lazyLocalExprs;
@@ -538,6 +540,7 @@ Class is IrBuilder{
 		localSemTypes: st:localSemTypes;
 		boxedLocals: st:boxedLocals;
 		capturedNames: st:capturedNames;
+		byValCapturedNames: st:byValCapturedNames;
 		nonEscapingMutatedNames: st:nonEscapingMutatedNames;
 		lazyLocalStateSlots: st:lazyLocalStateSlots;
 		lazyLocalExprs: st:lazyLocalExprs;
@@ -1972,6 +1975,10 @@ Class is IrBuilder{
 		if { capturedNames:has(key: name) } then { return true; }
 		if { isArc && nonEscapingMutatedNames:has(key: name) } then { return true; }
 		return false;
+	}
+
+	Function is splitByValCaptures([Statement] is stmts){
+		IrStaticAnalysis(b: :):splitByValCaptures(stmts: stmts);
 	}
 
 	Function is emitUnwindCurrentFrame(Boolean is recordFrame){

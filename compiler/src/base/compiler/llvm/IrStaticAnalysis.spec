@@ -1627,13 +1627,21 @@ Class is IrStaticAnalysis{
 						Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
 						else: { return false; }
 					]);
-					return lhsHit || varAssignedInExpr(expr: av, targetName: targetName);
+					return lhsHit || varAssignedInExpr(expr: at, targetName: targetName) || varAssignedInExpr(expr: av, targetName: targetName);
 				},
 				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
 					return hi && varAssignedInExpr(expr: ie, targetName: targetName);
 				},
 				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
 					return hr && varAssignedInExpr(expr: re, targetName: targetName);
+				},
+				Statement:Forward: local Function of Boolean([NamedArg] is fargs){
+					local Int is fi: 0;
+					while { fi < fargs:length() } {
+						if { varAssignedInExpr(expr: fargs:get(index: fi):value, targetName: targetName) } then { return true; }
+						fi++;
+					}
+					return false;
 				},
 				Statement:Expr: local Function of Boolean(Expression is es){
 					return varAssignedInExpr(expr: es, targetName: targetName);
@@ -1695,11 +1703,41 @@ Class is IrStaticAnalysis{
 			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
 				return varAssignedInExpr(expr: l, targetName: targetName) || varAssignedInExpr(expr: r, targetName: targetName);
 			},
-			Expression:Unary: local Function of Boolean(String is _op, Expression is opnd){
+			Expression:Unary: local Function of Boolean(String is op, Expression is opnd){
+				if { op == '++' || op == '--' || op == 'post++' || op == 'post--' } then {
+					local Boolean is mutHit: match(on: opnd, when: [
+						Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
+						else: { return false; }
+					]);
+					if { mutHit } then { return true; }
+				}
 				return varAssignedInExpr(expr: opnd, targetName: targetName);
+			},
+			Expression:AnonClass: local Function of Boolean(ClassInfo is _cls, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { ai < inputArgs:length() } {
+					if { varAssignedInExpr(expr: inputArgs:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
 			},
 			else: { return false; }
 		]);
+	}
+
+	## Moves any captured local in [b:capturedNames] that is never reassigned in [stmts]
+	## into [b:byValCapturedNames] so closures capture it directly by value without a SpecBox.
+	Function is splitByValCaptures([Statement] is stmts){
+		local Array of String is keys: b:capturedNames:keys();
+		times keys:length() { (Int is ki)
+			local String is cname: keys:get(index: ki, default: '');
+			if { cname != '' && cname != ':' && !b:nonEscapingMutatedNames:has(key: cname) } then {
+				if { !varAssignedInStmts(stmts: stmts, targetName: cname) } then {
+					b:capturedNames:remove(key: cname);
+					b:byValCapturedNames:set(key: cname, value: true);
+				}
+			}
+		}
 	}
 
 	local Function of String is stripNumericOverloadSuffix(String is name){

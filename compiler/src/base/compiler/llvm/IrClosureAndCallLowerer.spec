@@ -39,7 +39,10 @@ Class is IrClosureAndCallLowerer{
 			envSt:addField(name: '_type_name', ty: IrType:Ptr);
 			envSt:addField(name: '_vtable', ty: IrType:Ptr);
 			times captures:length() { (Int is ci)
-				envSt:addField(name: captures:get(index: ci, default: ''), ty: IrType:Ptr);
+				local String is cname: captures:get(index: ci, default: '');
+				local Boolean is isByVal: cname != ':' && b:byValCapturedNames:has(key: cname) && !b:boxedLocals:has(key: cname);
+				local IrType is fTy: if({ isByVal }, { b:localTypes:get(key: cname, default: IrType:I64) }, { IrType:Ptr });
+				envSt:addField(name: cname, ty: fTy);
 			}
 			b:mod:addStruct(s: envSt);
 		}
@@ -50,13 +53,15 @@ Class is IrClosureAndCallLowerer{
 		emitAnonFnBody(
 			fnName: fnName, envStructName: envStructName, srcFile: saved:curFn:sourceFile,
 			retTypeNode: retTypeNode, retTy: retTy, params: params, body: body, captures: captures,
-			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes, savedBoxed: saved:boxedLocals
+			savedTypes: saved:localTypes, savedIsArc: saved:localIsArc, savedSemTypes: saved:localSemTypes,
+			savedBoxed: saved:boxedLocals, savedByVal: saved:byValCapturedNames
 		);
 		local String is destroyName: envStructName . '_destroy';
 		if { captures:length() > 0 } then {
 			emitAnonEnvHelpers(
 				envStructName: envStructName, destroyName: destroyName, srcFile: saved:curFn:sourceFile,
-				captures: captures, savedIsArc: saved:localIsArc, savedBoxed: saved:boxedLocals
+				captures: captures, savedIsArc: saved:localIsArc, savedBoxed: saved:boxedLocals,
+				savedByVal: saved:byValCapturedNames
 			);
 		}
 
@@ -640,7 +645,8 @@ Class is IrClosureAndCallLowerer{
 		Map of IrType is savedTypes,
 		Map of Boolean is savedIsArc,
 		Map of SemType is savedSemTypes,
-		Map of Boolean is savedBoxed
+		Map of Boolean is savedBoxed,
+		Map of Boolean is savedByVal
 	){
 		b:curFnErrHandlerCallee: '';
 		b:curFnErrHandlerClass: '';
@@ -671,6 +677,7 @@ Class is IrClosureAndCallLowerer{
 		}
 		b:collectDeclNamesInStmts(stmts: body, decls: decls);
 		b:collectAllAnonCapturesInStmts(stmts: body, decls: decls, out: b:capturedNames);
+		b:splitByValCaptures(stmts: body);
 		b:curFnRetIsArc: b:isArcTypeNode(t: retTypeNode);
 		b:emitPoolEnter();
 		b:emitDeferFrameEnter(bodyStmts: body);
@@ -680,10 +687,12 @@ Class is IrClosureAndCallLowerer{
 			local String is cname: captures:get(index: uci, default: '');
 			local IrType is cty: savedTypes:get(key: cname, default: IrType:I64);
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
+			local Boolean is isByVal: cname != ':' && savedByVal:has(key: cname) && !savedBoxed:has(key: cname);
+			local IrType is envFieldTy: if({ isByVal }, { cty }, { IrType:Ptr });
 			local String is fPtr: b:nextTmp();
 			b:emit(inst: IrInst:FieldPtr(dst: fPtr, objPtr: '%env', structName: envStructName, fieldIndex: uci + 2));
 			local String is loaded: b:nextTmp();
-			b:emit(inst: IrInst:Load(dst: loaded, slot: fPtr, ty: IrType:Ptr));
+			b:emit(inst: IrInst:Load(dst: loaded, slot: fPtr, ty: envFieldTy));
 			b:localTypes:set(key: cname, value: cty);
 			b:localIsArc:set(key: cname, value: cArc);
 			b:localSemTypes:set(key: cname, value: savedSemTypes:get(key: cname, default: SemTypes:EMPTY));
@@ -692,16 +701,20 @@ Class is IrClosureAndCallLowerer{
 				b:localSlots:set(key: cname, value: capSlot);
 				b:emit(inst: IrInst:Alloca(slot: capSlot, ty: cty));
 				b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: cty));
+			} else if { isByVal } then {
+				local String is capSlot: '%cap_' . cname;
+				b:localSlots:set(key: cname, value: capSlot);
+				b:byValCapturedNames:set(key: cname, value: true);
+				b:emit(inst: IrInst:Alloca(slot: capSlot, ty: cty));
+				b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: cty));
+			} else if { savedBoxed:has(key: cname) } then {
+				local String is capSlot: '%cap_' . cname;
+				b:localSlots:set(key: cname, value: capSlot);
+				b:boxedLocals:set(key: cname, value: true);
+				b:emit(inst: IrInst:Alloca(slot: capSlot, ty: IrType:Ptr));
+				b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: IrType:Ptr));
 			} else {
-				if { savedBoxed:has(key: cname) } then {
-					local String is capSlot: '%cap_' . cname;
-					b:localSlots:set(key: cname, value: capSlot);
-					b:boxedLocals:set(key: cname, value: true);
-					b:emit(inst: IrInst:Alloca(slot: capSlot, ty: IrType:Ptr));
-					b:emit(inst: IrInst:Store(slot: capSlot, val: loaded, ty: IrType:Ptr));
-				} else {
-					b:localSlots:set(key: cname, value: loaded);
-				}
+				b:localSlots:set(key: cname, value: loaded);
 			}
 		}
 
@@ -728,7 +741,8 @@ Class is IrClosureAndCallLowerer{
 		String is srcFile,
 		Array of String is captures,
 		Map of Boolean is savedIsArc,
-		Map of Boolean is savedBoxed
+		Map of Boolean is savedBoxed,
+		Map of Boolean is savedByVal
 	){
 		local IrFunction is dFn: (name: destroyName, retType: IrType:Void);
 		dFn:sourceFile: srcFile;
@@ -741,7 +755,8 @@ Class is IrClosureAndCallLowerer{
 		times captures:length() { (Int is dci)
 			local String is cname: captures:get(index: dci, default: '');
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
-			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) } then {
+			local Boolean is isByValArc: cname != ':' && savedByVal:has(key: cname) && !savedBoxed:has(key: cname) && cArc;
+			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) || isByValArc } then {
 				local String is dfPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dfPtr, objPtr: '%env', structName: envStructName, fieldIndex: dci + 2));
 				local String is dVal: b:nextTmp();
@@ -767,7 +782,8 @@ Class is IrClosureAndCallLowerer{
 		times captures:length() { (Int is vci)
 			local String is cname: captures:get(index: vci, default: '');
 			local Boolean is cArc: savedIsArc:get(key: cname, default: false);
-			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) } then {
+			local Boolean is isByValArc: cname != ':' && savedByVal:has(key: cname) && !savedBoxed:has(key: cname) && cArc;
+			if { (cname == ':' && cArc) || savedBoxed:has(key: cname) || isByValArc } then {
 				local String is vfPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: vfPtr, objPtr: '%env', structName: envStructName, fieldIndex: vci + 2));
 				local String is vVal: b:nextTmp();
@@ -815,7 +831,15 @@ Class is IrClosureAndCallLowerer{
 				}
 				local String is dstPtr: b:nextTmp();
 				b:emit(inst: IrInst:FieldPtr(dst: dstPtr, objPtr: envVal, structName: envStructName, fieldIndex: oci + 2));
-				if { isConcurrentTask && cname != ':' && b:boxedLocals:has(key: cname) } then {
+				local Boolean is isByVal: cname != ':' && b:byValCapturedNames:has(key: cname) && !b:boxedLocals:has(key: cname);
+				if { isByVal } then {
+					local String is oVal: b:nextTmp();
+					b:emit(inst: IrInst:Load(dst: oVal, slot: oSlot, ty: oTy));
+					if { oArc } then {
+						b:emit(inst: IrInst:Retain(val: oVal));
+					}
+					b:emit(inst: IrInst:Store(slot: dstPtr, val: oVal, ty: oTy));
+				} else if { isConcurrentTask && cname != ':' && b:boxedLocals:has(key: cname) } then {
 					local String is snapVal: b:emitLoadLocal(name: cname, ty: oTy);
 					local String is freshBox: b:emitNewBox(initVal: snapVal, ty: oTy, isArc: oArc);
 					b:emit(inst: IrInst:Retain(val: freshBox));
