@@ -920,6 +920,8 @@ define internal ptr @spec_string_intern(ptr %c) nounwind {
   ret ptr %s
 }
 declare i64 @spec_pal_random_bytes(i64, i64) nounwind
+declare void @spec_pal_wait_word(i64, i64, i64) nounwind
+declare void @spec_pal_wake_word(i64) nounwind
 declare i64 @spec_pal_slab_alloc() nounwind
 declare void @spec_pal_slab_free(i64) nounwind
 declare i64 @spec_pal_vm_alloc(i64) nounwind
@@ -2285,7 +2287,7 @@ done:
 			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
 			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
 			'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
-			'spec_pal_random_bytes', 'spec_simd_fill4',
+			'spec_pal_random_bytes', 'spec_pal_wait_word', 'spec_pal_wake_word', 'spec_simd_fill4',
 			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
 			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
 			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',

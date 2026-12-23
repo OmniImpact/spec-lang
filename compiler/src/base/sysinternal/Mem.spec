@@ -72,4 +72,6 @@ Class is Mem{
 	Function is tlsSetI64(Int is slot, Int is val);
 	Function of Boolean is isMultithreaded();
 	Function of Int is randomBytes(Int is dstAddr, Int is len);
+	Function is waitWord(Int is addr, Int is expected, Int is timeoutMs);
+	Function is wakeWord(Int is addr);
 }

@@ -29,6 +29,8 @@ Class is LlvmMacOsRuntime{
 @_spec_in_flight_tasks = internal global i32 0, align 4
 @_spec_task_mutex = internal global { i64, [56 x i8] } { i64 850045863, [56 x i8] zeroinitializer }, align 8
 @_spec_task_cond = internal global { i64, [40 x i8] } { i64 1018212795, [40 x i8] zeroinitializer }, align 8
+@_spec_park_mutex = internal global { i64, [56 x i8] } { i64 850045863, [56 x i8] zeroinitializer }, align 8
+@_spec_park_cond = internal global { i64, [40 x i8] } { i64 1018212795, [40 x i8] zeroinitializer }, align 8
 
 @.str.macos = private unnamed_addr constant [6 x i8] c"macos\00"
 @.str.avx2_key = private unnamed_addr constant [19 x i8] c"hw.optional.avx2_0\00"
@@ -69,7 +71,9 @@ declare ptr @backtrace_symbols(ptr, i32) nounwind
 declare i32 @pthread_mutex_lock(ptr) nounwind
 declare i32 @pthread_mutex_unlock(ptr) nounwind
 declare i32 @pthread_cond_wait(ptr, ptr) nounwind
+declare i32 @pthread_cond_timedwait(ptr, ptr, ptr) nounwind
 declare i32 @pthread_cond_broadcast(ptr) nounwind
+declare i32 @clock_gettime(i32, ptr) nounwind
 declare void @free(ptr) nounwind
 declare ptr @memcpy(ptr, ptr, i64) nounwind
 declare i64 @strlen(ptr) nounwind
@@ -387,6 +391,51 @@ wait:
   br label %loop
 done:
   call i32 @pthread_mutex_unlock(ptr @_spec_task_mutex)
+  ret void
+}
+
+define void @spec_pal_wait_word(i64 %addr, i64 %expected, i64 %timeout_ms) nounwind {
+entry:
+  %nz = icmp ne i64 %addr, 0
+  br i1 %nz, label %do_lock, label %ret_now
+ret_now:
+  ret void
+do_lock:
+  %p = inttoptr i64 %addr to ptr
+  call i32 @pthread_mutex_lock(ptr @_spec_park_mutex)
+  %cur = load atomic i64, ptr %p seq_cst, align 8
+  %eq = icmp eq i64 %cur, %expected
+  br i1 %eq, label %do_wait, label %unlock
+do_wait:
+  %ms_pos = icmp sgt i64 %timeout_ms, 0
+  %ms = select i1 %ms_pos, i64 %timeout_ms, i64 1
+  %ts = alloca [2 x i64], align 8
+  call i32 @clock_gettime(i32 0, ptr %ts)
+  %sec = load i64, ptr %ts, align 8
+  %nsec_ptr = getelementptr i64, ptr %ts, i64 1
+  %nsec = load i64, ptr %nsec_ptr, align 8
+  %add_sec = sdiv i64 %ms, 1000
+  %rem_ms = srem i64 %ms, 1000
+  %add_ns = mul i64 %rem_ms, 1000000
+  %raw_ns = add i64 %nsec, %add_ns
+  %carry_s = sdiv i64 %raw_ns, 1000000000
+  %final_ns = srem i64 %raw_ns, 1000000000
+  %sec1 = add i64 %sec, %add_sec
+  %final_sec = add i64 %sec1, %carry_s
+  store i64 %final_sec, ptr %ts, align 8
+  store i64 %final_ns, ptr %nsec_ptr, align 8
+  call i32 @pthread_cond_timedwait(ptr @_spec_park_cond, ptr @_spec_park_mutex, ptr %ts)
+  br label %unlock
+unlock:
+  call i32 @pthread_mutex_unlock(ptr @_spec_park_mutex)
+  ret void
+}
+
+define void @spec_pal_wake_word(i64 %addr) nounwind {
+entry:
+  call i32 @pthread_mutex_lock(ptr @_spec_park_mutex)
+  call i32 @pthread_cond_broadcast(ptr @_spec_park_cond)
+  call i32 @pthread_mutex_unlock(ptr @_spec_park_mutex)
   ret void
 }
 ''';

@@ -147,15 +147,47 @@ Class is Arc{
 		return h ^ (h >> 32);
 	}
 
+	Function is lockWord(Int is lockAddr, String is timeoutMsg){
+		if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then { return; }
+		local Int is spins: 0;
+		while { spins < 32 } {
+			if { Mem:atomicLoadI64(addr: lockAddr) == 0 && Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then {
+				return;
+			}
+			spins: spins + 1;
+		}
+		local Int is waits: 0;
+		while { waits < 1000 } {
+			local Int is cur: Mem:atomicLoadI64(addr: lockAddr);
+			if { cur == 0 } then {
+				if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 2) } then { return; }
+			} else {
+				if { cur == 1 } then {
+					Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 2);
+				}
+				base:sysinternal:Mem:waitWord(addr: lockAddr, expected: 2, timeoutMs: 10);
+				waits: waits + 1;
+			}
+		}
+		Mem:panic(msg: timeoutMsg);
+	}
+
+	Function is unlockWord(Int is lockAddr){
+		if { Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 0) } then { return; }
+		if { Mem:atomicLoadI64(addr: lockAddr) != 0 } then {
+			Mem:atomicStoreI64(addr: lockAddr, val: 0);
+			base:sysinternal:Mem:wakeWord(addr: lockAddr);
+		}
+	}
+
 	Function is lockRoots(Int is st){
 		if { !base:sysinternal:Mem:isMultithreaded() } then { return; }
-		while { !Mem:atomicCasI64(addr: st + 24, expected: 0, desired: 1) } {
-		}
+		:lockWord(lockAddr: st + 24, timeoutMsg: 'lock timeout (>10s): Arc.roots');
 	}
 
 	Function is unlockRoots(Int is st){
 		if { Mem:loadI64(ptr: st, byteOffset: 24) != 0 } then {
-			Mem:atomicStoreI64(addr: st + 24, val: 0);
+			:unlockWord(lockAddr: st + 24);
 		}
 	}
 
@@ -215,12 +247,11 @@ Class is Arc{
 	}
 
 	local Function is lockExt(Int is lockAddr){
-		while { !Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } {
-		}
+		:lockWord(lockAddr: lockAddr, timeoutMsg: 'lock timeout (>10s): Arc.quarantine');
 	}
 
 	local Function is unlockExt(Int is lockAddr){
-		Mem:atomicStoreI64(addr: lockAddr, val: 0);
+		:unlockWord(lockAddr: lockAddr);
 	}
 
 	local Function is quarantinePush(Int is ext, Int is ptr, Int is kind){
@@ -1123,7 +1154,7 @@ Class is Arc{
 		:reportResurrectedCycle(count: resCount);
 
 		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
-		while { !Mem:atomicCasI64(addr: st + 56, expected: 0, desired: 1) } {}
+		:lockWord(lockAddr: st + 56, timeoutMsg: 'lock timeout (>10s): Arc.prune');
 		local Int is ctx: Heap:allocMem(bytes: 64);
 		Mem:set(dst: ctx, byteVal: 0, bytes: 64);
 		Mem:storeI64(ptr: ctx, byteOffset: 0, val: 3);
@@ -1166,7 +1197,7 @@ Class is Arc{
 		if { finWork != 0 } then { Heap:freeMem(ptr: finWork); }
 		Heap:freeMem(ptr: ctx);
 		Mem:storeI64(ptr: st, byteOffset: 48, val: 0);
-		Mem:atomicStoreI64(addr: st + 56, val: 0);
+		:unlockWord(lockAddr: st + 56);
 		return sparedArr;
 	}
 
@@ -1424,7 +1455,7 @@ Class is Arc{
 		Mem:storeI64(ptr: ext, byteOffset: 16, val: 0);
 		Mem:storeI64(ptr: ext, byteOffset: 24, val: 0);
 		:unlockExt(lockAddr: ext + 8);
-		Mem:atomicStoreI64(addr: st + 56, val: 0);
+		:unlockWord(lockAddr: st + 56);
 
 		if { rbDeadCount > 0 } then {
 			local Int is rbi: 0;

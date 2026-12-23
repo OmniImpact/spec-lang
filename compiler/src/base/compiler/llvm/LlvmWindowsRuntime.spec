@@ -29,6 +29,8 @@ Class is LlvmWindowsRuntime{
 @_spec_in_flight_tasks = internal global i32 0, align 4
 @_spec_task_lock = internal global ptr null, align 8
 @_spec_task_cond = internal global ptr null, align 8
+@_spec_park_lock = internal global ptr null, align 8
+@_spec_park_cond = internal global ptr null, align 8
 @_spec_bcrypt_fn = internal global ptr null, align 8
 @_spec_bcrypt_init = internal global i32 0, align 4
 
@@ -420,6 +422,37 @@ wait:
   br label %loop
 done:
   call void @ReleaseSRWLockExclusive(ptr @_spec_task_lock)
+  ret void
+}
+
+define void @spec_pal_wait_word(i64 %addr, i64 %expected, i64 %timeout_ms) nounwind {
+entry:
+  %nz = icmp ne i64 %addr, 0
+  br i1 %nz, label %do_lock, label %ret_now
+ret_now:
+  ret void
+do_lock:
+  %p = inttoptr i64 %addr to ptr
+  call void @AcquireSRWLockExclusive(ptr @_spec_park_lock)
+  %cur = load atomic i64, ptr %p seq_cst, align 8
+  %eq = icmp eq i64 %cur, %expected
+  br i1 %eq, label %do_wait, label %unlock
+do_wait:
+  %ms_pos = icmp sgt i64 %timeout_ms, 0
+  %ms = select i1 %ms_pos, i64 %timeout_ms, i64 1
+  %ms32 = trunc i64 %ms to i32
+  call i32 @SleepConditionVariableSRW(ptr @_spec_park_cond, ptr @_spec_park_lock, i32 %ms32, i32 0)
+  br label %unlock
+unlock:
+  call void @ReleaseSRWLockExclusive(ptr @_spec_park_lock)
+  ret void
+}
+
+define void @spec_pal_wake_word(i64 %addr) nounwind {
+entry:
+  call void @AcquireSRWLockExclusive(ptr @_spec_park_lock)
+  call void @WakeAllConditionVariable(ptr @_spec_park_cond)
+  call void @ReleaseSRWLockExclusive(ptr @_spec_park_lock)
   ret void
 }
 ''';

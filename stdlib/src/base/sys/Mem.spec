@@ -371,4 +371,15 @@ Class is Mem{
 	Function of Boolean is isMultithreaded(){
 		return base:sysinternal:Mem:isMultithreaded();
 	}
+
+	## Parks the calling thread in the OS kernel for up to [timeoutMs] milliseconds
+	## while the 64-bit word at [addr] still equals [expected].
+	Function is waitWord(Int is addr, Int is expected, Int is timeoutMs: 10){
+		base:sysinternal:Mem:waitWord(addr: addr, expected: expected, timeoutMs: timeoutMs);
+	}
+
+	## Wakes threads parked in [waitWord] on [addr].
+	Function is wakeWord(Int is addr){
+		base:sysinternal:Mem:wakeWord(addr: addr);
+	}
 }
