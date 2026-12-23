@@ -22,6 +22,7 @@ Read the relevant document before starting work:
 - Do not make assumptions; ask when requirements are ambiguous.
 - Implement only what was requested.
 - Never hack around bugs or paper over symptoms: always find and fix the root cause, even when it lives in `stdlib/` or `compiler/`.
+- Never perpetuate historic workarounds or add to hardcoded exemption lists when an accurate, general root-cause fix exists.
 - If your current task is outside `stdlib/` or `compiler/` and a root-cause fix requires modifying either one, ask the user before making those changes.
 - Prefer simple, minimalist, reliable code with fewer edge cases over premature optimization.
 - Use hard tabs exclusively; keep variable names short and clear.

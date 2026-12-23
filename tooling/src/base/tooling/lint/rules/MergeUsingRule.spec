@@ -236,38 +236,55 @@ Class of LintRule is MergeUsingRule{
 		}
 	}
 
+	local Function is visitAncestorParent(
+		ClassInfo is curClass,
+		String is curName,
+		Map of ClassInfo is classMap,
+		Map of Boolean is visited,
+		Array of ClassInfo is work,
+		Map of String is out
+	){
+		if { curName == '' || curName == 'Class' || curName == 'Enum' } then { return; }
+		local String is lookupKey: resolveParentKey(child: curClass, baseName: curName);
+		if { visited:has(key: lookupKey) } then { return; }
+		visited:set(key: lookupKey, value: true);
+		local ClassInfo is parent: classMap:get(key: lookupKey, default: ClassInfo(name: '', baseClass: '', members: []));
+		if { parent:name == '' } then {
+			parent: classMap:get(key: curName, default: ClassInfo(name: '', baseClass: '', members: []));
+		}
+		if { parent:name == '' || qualifiedName(c: parent) == qualifiedName(c: curClass) } then { return; }
+		times parent:members:length() { (Int is mi)
+			local Member is pm: parent:members:get(index: mi);
+			if { pm:name == 'using' && pm:hasInit } then {
+				addMissingKeys(keys: extractUsingKeys(initExpr: pm:initExpr), provider: parent:name, out: out);
+			}
+		}
+		work:add(item: parent);
+	}
+
 	local Function is collectAncestorUsing(ClassInfo is classDef, Map of ClassInfo is classMap, Map of String is out){
 		# Every non-Enum class implicitly inherits `as Conditional()` and `as Loops()` from Class.
 		out:set(key: 'base:sys:as Conditional()', value: 'Class');
 		out:set(key: 'base:sys:as Loops()', value: 'Class');
 
 		local Map of Boolean is visited: Map();
-		local ClassInfo is curClass: classDef;
-		local String is curName: classDef:baseClass;
-		while { curName != '' && curName != 'Class' && curName != 'Enum' } {
-			local String is lookupKey: resolveParentKey(child: curClass, baseName: curName);
-			if { visited:has(key: lookupKey) } then {
-				curName: '';
+		local Array of ClassInfo is work: Array([classDef]);
+		local Int is wi: 0;
+		while { wi < work:length() } {
+			local ClassInfo is curClass: work:get(index: wi);
+			wi++;
+			if { curClass:baseClasses:length() > 0 } then {
+				times curClass:baseClasses:length() { (Int is bi)
+					visitAncestorParent(
+						curClass: curClass, curName: curClass:baseClasses:get(index: bi),
+						classMap: classMap, visited: visited, work: work, out: out
+					);
+				}
 			} else {
-				visited:set(key: lookupKey, value: true);
-				local ClassInfo is parent: classMap:get(key: lookupKey, default: ClassInfo(name: '', baseClass: '', members: []));
-				if { parent:name == '' } then {
-					parent: classMap:get(key: curName, default: ClassInfo(name: '', baseClass: '', members: []));
-				}
-				if { parent:name == '' || qualifiedName(c: parent) == qualifiedName(c: curClass) } then {
-					curName: '';
-				} else {
-					local Int is mi: 0;
-					while { mi < parent:members:length() } {
-						local Member is pm: parent:members:get(index: mi);
-						if { pm:name == 'using' && pm:hasInit } then {
-							addMissingKeys(keys: extractUsingKeys(initExpr: pm:initExpr), provider: parent:name, out: out);
-						}
-						mi++;
-					}
-					curClass: parent;
-					curName: parent:baseClass;
-				}
+				visitAncestorParent(
+					curClass: curClass, curName: curClass:baseClass,
+					classMap: classMap, visited: visited, work: work, out: out
+				);
 			}
 		}
 	}

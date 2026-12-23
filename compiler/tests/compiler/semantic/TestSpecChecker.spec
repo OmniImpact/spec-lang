@@ -29,6 +29,12 @@ Class of SpecUnitTest is TestSpecChecker{
 	Function of Array of String is checkOf(String is src){
 		local [ClassInfo] is all: [];
 		all:push(item: ClassInfo(name: 'Enum', baseClass: '', members: []));
+		local Lexer is clsLex: (source: "Class is Class{ replace [[String]] is using: [['base', 'sys', as Conditional()], ['base', 'sys', as Loops()]]; }");
+		local Parser is clsPar: (tokens: clsLex:tokenize());
+		local ProgramNode is clsProg: clsPar:parseProgram();
+		times clsProg:classes:length() { (Int is i)
+			all:push(item: clsProg:classes:get(index: i));
+		}
 		local Array of String is preloads: Array([
 			'compiler/src/base/sysinternal/Conditional.spec',
 			'compiler/src/base/sysinternal/Loops.spec',
@@ -80,8 +86,8 @@ Class of SpecUnitTest is TestSpecChecker{
 		ci: 0;
 		while { ci < all:length() } {
 			local ClassInfo is c: all:get(index: ci);
-			if { c:baseClasses:length() == 0 && c:baseClass == '' && c:name != 'Any' && c:name != 'Stringable' && c:baseClass != 'Enum' } then {
-				c:withBaseClasses(name: c:name, baseClasses: ['Any'], members: c:members);
+			if { c:baseClasses:length() == 0 && c:baseClass == '' && c:name != 'Any' && c:name != 'Class' && c:name != 'Stringable' && c:baseClass != 'Enum' } then {
+				c:withBaseClasses(name: c:name, baseClasses: ['Class'], members: c:members);
 			}
 			ci++;
 		}
