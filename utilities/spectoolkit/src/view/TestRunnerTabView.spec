@@ -19,6 +19,8 @@ Class of SuitView is TestRunnerTabView{
 		['spectoolkit', 'view', BrowserWorkers]
 	];
 
+	local Button is activeRunStopBtn: ();
+
 	local Function of Column is buildOutputPanel(
 		Label is outputTitleLbl,
 		Label is classDocLbl,
@@ -242,10 +244,8 @@ Class of SuitView is TestRunnerTabView{
 		local TestRunnerCoordinator is runnerVm: (rootDir: rootDir, suites: suites);
 		local Array of Array of String is tableRows: runnerVm:initialTableRows();
 		local Array of ProgressBar is suiteBars: Array();
-		local Int is i: 0;
-		while { i < suites:length() } {
+		times suites:length() { (Int is _si)
 			suiteBars:add(item: ProgressBar(value: 0.0, indeterminate: false, minWidthPt: 80.0, heightPt: 10.0));
-			i: i + 1;
 		}
 
 		local Label is outputTitleLbl: (text: BrowserStrings:UNIT_OUTPUT_PLACEHOLDER, bold: true, wrap: true);
@@ -290,11 +290,9 @@ Class of SuitView is TestRunnerTabView{
 			}
 		);
 
-		i: 0;
-		while { i < suiteBars:length() } {
+		times suiteBars:length() { (Int is i)
 			grid:setCellWidget(row: i, col: 1, widget: Padding(left: 4.0, right: 4.0, top: 3.0, bottom: 3.0, child: suiteBars:get(index: i)));
 			grid:setRowMuted(row: i, muted: true);
-			i: i + 1;
 		}
 		splitPane:setPanels(newPanels: Array([
 			GridFlexPanel(child: grid, minSizePt: 260.0, flex: true),
@@ -303,6 +301,7 @@ Class of SuitView is TestRunnerTabView{
 
 		local ProgressBar is overallBar: (value: 0.0, showPercent: true, minWidthPt: 160.0, heightPt: 16.0);
 		local Button is runStopBtn: (label: BrowserStrings:UNIT_BTN_RUN, compact: false, padXPt: 14.0);
+		activeRunStopBtn: runStopBtn;
 		runStopBtn:onClick: {
 			handleRunStopClick(
 				rootDir: rootDir,
@@ -316,7 +315,7 @@ Class of SuitView is TestRunnerTabView{
 				grid: grid,
 				overallBar: overallBar,
 				splitPane: splitPane,
-				runStopBtn: runStopBtn
+				runStopBtn: activeRunStopBtn
 			);
 		};
 		workers:onUnitProgress: local Function(UnitProgressEvent is ev){

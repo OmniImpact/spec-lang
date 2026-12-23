@@ -10,7 +10,7 @@ Class of LintRule is UnnecessarySelfColonRule{
 		['base', 'compiler', 'ast', Parameter]
 	];
 
-	local Map of String is localNames: Map:init();
+	local Map of String is localNames: Map();
 	local Int is currentLine: 0;
 	local Boolean is classHasAsScope: false;
 

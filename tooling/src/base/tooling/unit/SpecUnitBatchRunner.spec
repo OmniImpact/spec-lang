@@ -395,46 +395,15 @@ Class is SpecUnitBatchRunner{
 					local String is ln: outBuf:substring(start: 0, end: nl):trim();
 					outBuf: outBuf:substring(start: nl + 1, end: outBuf:length());
 					if { ln:startsWith(prefix: '{') } then {
-						local Map of Any is obj: j:parseObjectText(text: ln);
-						local String is evType: j:getString(obj: obj, key: 'type');
-						local Float is nextFrac: maxFrac;
-						local String is nextLbl: '';
-						if { evType == 'stage_start' } then {
-							local Int is n: j:getInt(obj: obj, key: 'n', default: 0);
-							local Int is tot: j:getInt(obj: obj, key: 'total', default: 6);
-							if { tot > 0 && n > 0 } then {
-								stageN: n;
-								stageTotal: tot;
-								nextFrac: ((n - 1) as Float) / (tot as Float);
-							}
-							nextLbl: j:getString(obj: obj, key: 'label');
-						} else if { evType == 'stage_done' } then {
-							local Int is n2: j:getInt(obj: obj, key: 'n', default: 0);
-							local Int is tot2: j:getInt(obj: obj, key: 'total', default: 6);
-							if { tot2 > 0 && n2 > 0 } then {
-								stageN: n2;
-								stageTotal: tot2;
-								nextFrac: (n2 as Float) / (tot2 as Float);
-							}
-							nextLbl: j:getString(obj: obj, key: 'label');
-						} else if { evType == 'item' || evType == 'pass_done' || evType == 'shard' } then {
-							local Int is ix: j:getInt(obj: obj, key: 'index', default: 0);
-							local Int is tot3: j:getInt(obj: obj, key: 'total', default: 0);
-							if { tot3 > 0 && stageTotal > 0 && stageN > 0 } then {
-								local Float is base: ((stageN - 1) as Float) / (stageTotal as Float);
-								local Float is span: 1.0 / (stageTotal as Float);
-								nextFrac: base + ((ix as Float) / (tot3 as Float)) * span;
-							}
-							nextLbl: j:getString(obj: obj, key: 'name');
-						} else if { evType == 'diagnostic' } then {
-							local String is fmt: j:getString(obj: obj, key: 'formatted');
-							if { fmt != '' } then { errBuf: "{{errBuf}}{{fmt}}\n"; }
-						}
-						if { nextFrac > 1.0 } then { nextFrac: 1.0; }
-						if { nextFrac > maxFrac || nextLbl != '' } then {
-							if { nextFrac > maxFrac } then { maxFrac: nextFrac; }
-							listener:onCompileProgress(idx: idx, fraction: maxFrac, label: nextLbl);
-						}
+						local Array of Int is stRef: Array([stageN, stageTotal]);
+						local Array of Float is fracRef: Array([maxFrac]);
+						local String is diagOut: handleCompileJsonLine(
+							j: j, ln: ln, idx: idx, stRef: stRef, fracRef: fracRef, listener: listener
+						);
+						stageN: stRef:get(index: 0, default: stageN);
+						stageTotal: stRef:get(index: 1, default: stageTotal);
+						maxFrac: fracRef:get(index: 0, default: maxFrac);
+						if { diagOut != '' } then { errBuf: "{{errBuf}}{{diagOut}}\n"; }
 					}
 					nl: outBuf:indexOf(search: "\n");
 				}
@@ -449,6 +418,63 @@ Class is SpecUnitBatchRunner{
 			local Boolean is _wrote: fileWriteResult(path: compileOut, content: errBuf):isOk();
 		}
 		return if({ rc >= 0 }, { rc }, { 1 });
+	}
+
+	local Function of String is handleCompileJsonLine(
+		Json is j,
+		String is ln,
+		Int is idx,
+		Array of Int is stRef,
+		Array of Float is fracRef,
+		SpecUnitBatchListener is listener
+	){
+		local Map of Any is obj: j:parseObjectText(text: ln);
+		local String is evType: j:getString(obj: obj, key: 'type');
+		local Int is stageN: stRef:get(index: 0, default: 0);
+		local Int is stageTotal: stRef:get(index: 1, default: 6);
+		local Float is maxFrac: fracRef:get(index: 0, default: 0.0);
+		local Float is nextFrac: maxFrac;
+		local String is nextLbl: '';
+		local String is diagOut: '';
+		if { evType == 'stage_start' } then {
+			local Int is n: j:getInt(obj: obj, key: 'n', default: 0);
+			local Int is tot: j:getInt(obj: obj, key: 'total', default: 6);
+			if { tot > 0 && n > 0 } then {
+				stageN: n;
+				stageTotal: tot;
+				nextFrac: ((n - 1) as Float) / (tot as Float);
+			}
+			nextLbl: j:getString(obj: obj, key: 'label');
+		} else if { evType == 'stage_done' } then {
+			local Int is n2: j:getInt(obj: obj, key: 'n', default: 0);
+			local Int is tot2: j:getInt(obj: obj, key: 'total', default: 6);
+			if { tot2 > 0 && n2 > 0 } then {
+				stageN: n2;
+				stageTotal: tot2;
+				nextFrac: (n2 as Float) / (tot2 as Float);
+			}
+			nextLbl: j:getString(obj: obj, key: 'label');
+		} else if { evType == 'item' || evType == 'pass_done' || evType == 'shard' } then {
+			local Int is ix: j:getInt(obj: obj, key: 'index', default: 0);
+			local Int is tot3: j:getInt(obj: obj, key: 'total', default: 0);
+			if { tot3 > 0 && stageTotal > 0 && stageN > 0 } then {
+				local Float is base: ((stageN - 1) as Float) / (stageTotal as Float);
+				local Float is span: 1.0 / (stageTotal as Float);
+				nextFrac: base + ((ix as Float) / (tot3 as Float)) * span;
+			}
+			nextLbl: j:getString(obj: obj, key: 'name');
+		} else if { evType == 'diagnostic' } then {
+			diagOut: j:getString(obj: obj, key: 'formatted');
+		}
+		if { nextFrac > 1.0 } then { nextFrac: 1.0; }
+		if { nextFrac > maxFrac || nextLbl != '' } then {
+			if { nextFrac > maxFrac } then { maxFrac: nextFrac; }
+			listener:onCompileProgress(idx: idx, fraction: maxFrac, label: nextLbl);
+		}
+		stRef:set(index: 0, item: stageN);
+		stRef:set(index: 1, item: stageTotal);
+		fracRef:set(index: 0, item: maxFrac);
+		return diagOut;
 	}
 
 	Function of SpecUnitReadyRun is compileStep(

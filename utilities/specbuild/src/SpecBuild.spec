@@ -282,26 +282,7 @@ Class is SpecBuild{
 			local String is errBuf: '';
 			local String is inBuf: '';
 			while { pipe:isAlive() } {
-				local Int is b: Input:pollByte(timeoutMs: 0);
-				while { b >= 0 } {
-					if { b == 10 } then {
-						local String is req: inBuf:trim();
-						inBuf: '';
-						if { req:startsWith(prefix: '{') } then {
-							local Map of Any is obj: Json:parseObjectText(text: req);
-							local String is cmd: Json:getString(obj: obj, key: 'cmd');
-							pipe:write(text: "{{req}}\n");
-							if { cmd == 'cancel' } then {
-								buildCancelled: true;
-								Process:sleep(milliseconds: 50);
-								pipe:close();
-							}
-						}
-					} else if { b != 13 && inBuf:length() < 4096 } then {
-						inBuf: "{{inBuf}}{{String:fromCodePoint(code: b)}}";
-					}
-					b: Input:pollByte(timeoutMs: 0);
-				}
+				inBuf: :pollPipeStdin(pipe: pipe, inBuf: inBuf);
 				local String is oc: pipe:readChunk(maxBytes: 8192);
 				local String is ec: pipe:readErrChunk(maxBytes: 4096);
 				if { oc != '' } then {
@@ -340,6 +321,122 @@ Class is SpecBuild{
 		return exitCode;
 	}
 
+	local Function of String is pollPipeStdin(ProcessPipe is pipe, String is inBuf){
+		local String is buf: inBuf;
+		local Int is b: Input:pollByte(timeoutMs: 0);
+		while { b >= 0 } {
+			if { b == 10 } then {
+				local String is req: buf:trim();
+				buf: '';
+				if { req:startsWith(prefix: '{') } then {
+					local Map of Any is obj: Json:parseObjectText(text: req);
+					local String is cmd: Json:getString(obj: obj, key: 'cmd');
+					pipe:write(text: "{{req}}\n");
+					if { cmd == 'cancel' } then {
+						buildCancelled: true;
+						Process:sleep(milliseconds: 50);
+						pipe:close();
+					}
+				}
+			} else if { b != 13 && buf:length() < 4096 } then {
+				buf: "{{buf}}{{String:fromCodePoint(code: b)}}";
+			}
+			b: Input:pollByte(timeoutMs: 0);
+		}
+		return buf;
+	}
+
+	local Function is failBuild(
+		IBuildReporter is reporter,
+		String is command,
+		String is output,
+		String is bundlePath,
+		String is message,
+		String is diagMsg,
+		Int is t0
+	){
+		reporter:diagnostic(severity: 'error', source: 'specbuild', message: diagMsg);
+		reporter:finished(
+			ok: false, cancelled: false, exitCode: 1, command: command,
+			output: output, bundlePath: bundlePath, error: message, totalMs: Process:clockMs() - t0
+		);
+		Process:exit(status: 1);
+	}
+
+	local Function is packageAndFinalize(
+		Cli is cli,
+		String is command,
+		Boolean is noLaunch,
+		String is configDir,
+		BuildManifest is manifest,
+		String is targetOut,
+		String is resolvedIcon,
+		IBuildReporter is reporter,
+		Int is t0
+	){
+		reporter:stageStart(phase: 'bundle', label: 'Packing assets');
+		local String is bundleBlob: bundler:buildBundleBlob(
+			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appDisplayName: manifest:displayName,
+			appVersion: manifest:version, appDescription: manifest:description, appCategory: manifest:category,
+			appIcon: manifest:icon, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
+		);
+		if { bundler:errorMessage != '' } then {
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: '',
+				message: bundler:errorMessage, diagMsg: bundler:errorMessage, t0: t0
+			);
+		}
+		local String is bundleFmt: :resolveBundleFormat(cli: cli, command: command);
+		local Boolean is wantBundle: bundleFmt != '';
+
+		local String is builtAppBundle: '';
+		if { Process:osName() == 'macos' && (resolvedIcon != '' || manifest:category != '' || manifest:fileExtensions:length() > 0 || wantBundle) } then {
+			local String is appBundlePath: targetOut . '.app';
+			local Boolean is bundledApp: installer:packageMacosAppBundle(
+				bundlePath: appBundlePath, name: manifest:name, version: manifest:version, description: manifest:description,
+				cleanExe: targetOut, bundleBlob: bundleBlob, iconPath: resolvedIcon, fileExtsCfg: manifest:fileExtensions
+			);
+			if { bundledApp } then {
+				builtAppBundle: appBundlePath;
+				reporter:substep(label: 'App bundle -> ' . appBundlePath, detail: 'APP');
+			}
+		}
+		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . manifest:name }, { targetOut });
+		if { !bundler:appendBundleBlob(output: targetOut, blob: bundleBlob, reporter: reporter) } then {
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: builtAppBundle,
+				message: bundler:errorMessage, diagMsg: bundler:errorMessage, t0: t0
+			);
+		}
+		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
+			local Boolean is archived: installer:packageMacosArchive(
+				bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: manifest:name, reporter: reporter
+			);
+			if { !archived } then {
+				:failBuild(
+					reporter: reporter, command: command, output: targetOut, bundlePath: builtAppBundle,
+					message: installer:errorMessage, diagMsg: installer:errorMessage, t0: t0
+				);
+			}
+		}
+		reporter:stageDone(phase: 'bundle', label: 'Assets ready');
+		reporter:finished(
+			ok: true, cancelled: false, exitCode: 0, command: command,
+			output: targetOut, bundlePath: builtAppBundle, error: '', totalMs: Process:clockMs() - t0
+		);
+
+		if { command == 'run' && !noLaunch } then {
+			Process:exit(status: Process:execute(command: targetOut, args: Array()));
+		}
+		if { command == 'install' } then {
+			installer:installApp(
+				name: manifest:name, version: manifest:version, description: manifest:description, output: targetOut,
+				cleanMacExe: cleanMacExe, bundleBlob: bundleBlob, iconPath: resolvedIcon,
+				category: manifest:category, fileExtsCfg: manifest:fileExtensions, defaultExtsCfg: manifest:defaultExtensions
+			);
+		}
+	}
+
 	local Function of String is resolveBundleFormat(Cli is cli, String is command){
 		local String is bundleFmt: cli:getString(name: 'bundle'):toLower();
 		if { cli:getBool(name: 'zip') } then { return 'zip'; }
@@ -347,6 +444,33 @@ Class is SpecBuild{
 			return 'dmg';
 		}
 		return bundleFmt;
+	}
+
+	local Function of String is resolveCompilerWithPlugins(
+		String is customCompiler,
+		String is configDir,
+		BuildManifest is manifest,
+		String is command,
+		String is targetOut,
+		IBuildReporter is reporter,
+		Int is t0
+	){
+		local String is compiler: paths:resolveCompiler(custom: customCompiler);
+		if { manifest:plugins:length() == 0 } then { return compiler; }
+		reporter:stageStart(phase: 'plugins', label: 'Building compiler plugins');
+		local PluginDriverBuilder is pdb: ();
+		local String is customBin: pdb:buildForPlugins(
+			configDir: configDir, plugins: manifest:plugins,
+			includeDefaultPlugins: manifest:includeDefaultPlugins, baseCompiler: compiler
+		);
+		if { customBin == '' } then {
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: '',
+				message: pdb:errorMessage, diagMsg: "[specbuild] Error: {{pdb:errorMessage}}", t0: t0
+			);
+		}
+		reporter:stageDone(phase: 'plugins', label: 'Compiler plugins ready');
+		return customBin;
 	}
 
 	local Function is runBuildFlow(
@@ -366,15 +490,11 @@ Class is SpecBuild{
 		local String is resolvedSource: paths:resolvePath(baseDir: configDir, relPath: manifest:source);
 		if { resolvedSource == '' } then {
 			local String is err1: 'Missing required property "source" in ' . configPath;
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{err1}}");
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: '', bundlePath: '', error: err1, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
+			:failBuild(reporter: reporter, command: command, output: '', bundlePath: '', message: err1, diagMsg: "[specbuild] Error: {{err1}}", t0: t0);
 		}
 		if { !fileExists(path: resolvedSource) } then {
 			local String is err2: 'Source file not found: ' . resolvedSource;
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{err2}}");
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: '', bundlePath: '', error: err2, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
+			:failBuild(reporter: reporter, command: command, output: '', bundlePath: '', message: err2, diagMsg: "[specbuild] Error: {{err2}}", t0: t0);
 		}
 
 		local String is targetOut: if({ output != '' }, { output }, { paths:resolvePath(baseDir: configDir, relPath: 'bin/' . manifest:name) });
@@ -387,24 +507,10 @@ Class is SpecBuild{
 			Process:execute(command: 'mkdir', args: Array(['-p', outParent]));
 		}
 
-		local String is compiler: paths:resolveCompiler(custom: customCompiler);
-		if { manifest:plugins:length() > 0 } then {
-			reporter:stageStart(phase: 'plugins', label: 'Building compiler plugins');
-			local PluginDriverBuilder is pdb: ();
-			local String is customBin: pdb:buildForPlugins(
-				configDir: configDir,
-				plugins: manifest:plugins,
-				includeDefaultPlugins: manifest:includeDefaultPlugins,
-				baseCompiler: compiler
-			);
-			if { customBin == '' } then {
-				reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{pdb:errorMessage}}");
-				reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: pdb:errorMessage, totalMs: Process:clockMs() - t0);
-				Process:exit(status: 1);
-			}
-			compiler: customBin;
-			reporter:stageDone(phase: 'plugins', label: 'Compiler plugins ready');
-		}
+		local String is compiler: :resolveCompilerWithPlugins(
+			customCompiler: customCompiler, configDir: configDir, manifest: manifest,
+			command: command, targetOut: targetOut, reporter: reporter, t0: t0
+		);
 		local ThirdPartyLibsBuilder is libsBuilder: ();
 		if { manifest:libs:length() > 0 } then {
 			reporter:stageStart(phase: 'third_party', label: 'Preparing third-party libraries');
@@ -413,9 +519,10 @@ Class is SpecBuild{
 			}
 		}
 		if { !libsBuilder:prepare(configDir: configDir, libs: manifest:libs) } then {
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{libsBuilder:errorMessage}}");
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: libsBuilder:errorMessage, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: '',
+				message: libsBuilder:errorMessage, diagMsg: "[specbuild] Error: {{libsBuilder:errorMessage}}", t0: t0
+			);
 		}
 		if { manifest:libs:length() > 0 } then {
 			times manifest:libs:length() { (Int is li)
@@ -432,9 +539,10 @@ Class is SpecBuild{
 			configDir: configDir, manifest: manifest, libsBuilder: libsBuilder,
 			paths: paths, noCache: cli:getBool(name: 'no-cache')
 		) } then {
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: "[specbuild] Error: {{bindingsBuilder:errorMessage}}");
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: bindingsBuilder:errorMessage, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
+			:failBuild(
+				reporter: reporter, command: command, output: targetOut, bundlePath: '',
+				message: bindingsBuilder:errorMessage, diagMsg: "[specbuild] Error: {{bindingsBuilder:errorMessage}}", t0: t0
+			);
 		}
 		if { bindingsBuilder:generatedCount > 0 || bindingsBuilder:cachedCount > 0 } then {
 			reporter:substep(
@@ -476,57 +584,9 @@ Class is SpecBuild{
 			local Int is stagedCount: libsBuilder:stageExternalLibs(targetOut: targetOut);
 			reporter:substep(label: "Staged external libs next to {{targetOut}}", detail: "{{stagedCount}} updated");
 		}
-		reporter:stageStart(phase: 'bundle', label: 'Packing assets');
-		local String is bundleBlob: bundler:buildBundleBlob(
-			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appDisplayName: manifest:displayName,
-			appVersion: manifest:version, appDescription: manifest:description, appCategory: manifest:category,
-			appIcon: manifest:icon, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
+		:packageAndFinalize(
+			cli: cli, command: command, noLaunch: noLaunch, configDir: configDir,
+			manifest: manifest, targetOut: targetOut, resolvedIcon: resolvedIcon, reporter: reporter, t0: t0
 		);
-		if { bundler:errorMessage != '' } then {
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: bundler:errorMessage);
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: '', error: bundler:errorMessage, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
-		}
-		local String is bundleFmt: :resolveBundleFormat(cli: cli, command: command);
-		local Boolean is wantBundle: bundleFmt != '';
-
-		local String is builtAppBundle: '';
-		if { Process:osName() == 'macos' && (resolvedIcon != '' || manifest:category != '' || manifest:fileExtensions:length() > 0 || wantBundle) } then {
-			local String is appBundlePath: targetOut . '.app';
-			local Boolean is bundledApp: installer:packageMacosAppBundle(
-				bundlePath: appBundlePath, name: manifest:name, version: manifest:version, description: manifest:description,
-				cleanExe: targetOut, bundleBlob: bundleBlob, iconPath: resolvedIcon, fileExtsCfg: manifest:fileExtensions
-			);
-			if { bundledApp } then {
-				builtAppBundle: appBundlePath;
-				reporter:substep(label: 'App bundle -> ' . appBundlePath, detail: 'APP');
-			}
-		}
-		local String is cleanMacExe: if({ builtAppBundle != '' }, { builtAppBundle . '/Contents/MacOS/' . manifest:name }, { targetOut });
-		if { !bundler:appendBundleBlob(output: targetOut, blob: bundleBlob, reporter: reporter) } then {
-			reporter:diagnostic(severity: 'error', source: 'specbuild', message: bundler:errorMessage);
-			reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: builtAppBundle, error: bundler:errorMessage, totalMs: Process:clockMs() - t0);
-			Process:exit(status: 1);
-		}
-		if { wantBundle && Process:osName() == 'macos' && builtAppBundle != '' } then {
-			if { !installer:packageMacosArchive(bundleFmt: bundleFmt, builtAppBundle: builtAppBundle, output: targetOut, name: manifest:name, reporter: reporter) } then {
-				reporter:diagnostic(severity: 'error', source: 'specbuild', message: installer:errorMessage);
-				reporter:finished(ok: false, cancelled: false, exitCode: 1, command: command, output: targetOut, bundlePath: builtAppBundle, error: installer:errorMessage, totalMs: Process:clockMs() - t0);
-				Process:exit(status: 1);
-			}
-		}
-		reporter:stageDone(phase: 'bundle', label: 'Assets ready');
-		reporter:finished(ok: true, cancelled: false, exitCode: 0, command: command, output: targetOut, bundlePath: builtAppBundle, error: '', totalMs: Process:clockMs() - t0);
-
-		if { command == 'run' && !noLaunch } then {
-			Process:exit(status: Process:execute(command: targetOut, args: Array()));
-		}
-		if { command == 'install' } then {
-			installer:installApp(
-				name: manifest:name, version: manifest:version, description: manifest:description, output: targetOut,
-				cleanMacExe: cleanMacExe, bundleBlob: bundleBlob, iconPath: resolvedIcon,
-				category: manifest:category, fileExtsCfg: manifest:fileExtensions, defaultExtsCfg: manifest:defaultExtensions
-			);
-		}
 	}
 }

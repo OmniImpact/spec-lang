@@ -892,7 +892,7 @@ Class is BrowserCoordinator{
 		}
 		if { !fileExists(path: resolved) } then { return ''; }
 		local String is prefix: if({ resolved:sEndsWith(suffix: '.spec') }, { 'spec:' }, { 'md:' });
-		return if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { prefix . resolved });
+		return if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { "{{prefix}}{{resolved}}" });
 	}
 
 	## Returns `true` when [target] resolves relative to [baseDir] (including `#anchor` jumps).
@@ -973,7 +973,7 @@ Class is BrowserCoordinator{
 
 		if { fileExists(path: resolved) } then {
 			local String is prefix: if({ resolved:sEndsWith(suffix: '.spec') }, { 'spec:' }, { 'md:' });
-			local String is fullId: if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { prefix . resolved });
+			local String is fullId: if({ frag != '' }, { "{{prefix}}{{resolved}}#{{frag}}" }, { "{{prefix}}{{resolved}}" });
 			navigateToId(targetId: fullId, recordHistory: true);
 		} else {
 			statusText:emit(value: "Target not found: {{resolved}}");

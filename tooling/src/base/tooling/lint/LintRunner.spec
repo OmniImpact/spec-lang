@@ -12,7 +12,6 @@ Class is LintRunner{
 		['base', 'compiler', 'lexer', Keyword],
 		['base', 'compiler', Error],
 		['base', 'struct', Array],
-		['base', 'sys', SpinLock],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],

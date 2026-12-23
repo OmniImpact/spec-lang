@@ -391,7 +391,9 @@ Class is CanvasInteractionCoordinator{
 		if { tryStartGradientOrManipulateDrag(sel: sel, docX: docX, docY: docY) } then { return; }
 
 		local Int is selCount: host:selectedShapeIds():length();
-		local Boolean is skipBoxHandles: activeToolVal == DrawTool:MANIPULATE && selCount == 1 && sel:id > 0 && (sel:kind == ShapeKind:POLYGON || sel:kind == ShapeKind:CURVE);
+		local Boolean is skipBoxHandles: activeToolVal == DrawTool:MANIPULATE
+			&& selCount == 1 && sel:id > 0
+			&& (sel:kind == ShapeKind:POLYGON || sel:kind == ShapeKind:CURVE);
 		local Function of Array of Int() is sbFn: getSelectedBounds;
 		local Array of Int is sb: sbFn();
 		if { sb:length() == 4 && !skipBoxHandles } then {

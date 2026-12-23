@@ -346,17 +346,39 @@ Class of SuitView, IBrowserHost is BrowserView{
 		return adj:toArgb();
 	}
 
+	local Function is handleLintBreakdownChange(TableView is lintBreakdownTable, TabContainer is leftTabs){
+		lintBreakdownTable:setRows(next: vm:lintBreakdownRows);
+		if { vm:lintBreakdownRows:length() >= 4 } then {
+			lintBreakdownTable:setCellTextTintKind(row: 0, col: 1, tintKind: if({ vm:lintReport:warnings > 0 }, { -1 }, { 1 }));
+			lintBreakdownTable:setCellTextTintKind(row: 1, col: 1, tintKind: if({ vm:lintReport:notices > 0 }, { 2 }, { 1 }));
+			lintBreakdownTable:setCellTextTintKind(row: 2, col: 1, tintKind: 3);
+			lintBreakdownTable:setCellTextTintKind(row: 3, col: 1, tintKind: 0);
+		}
+		lintBreakdownTable:markLayoutDirty();
+		leftTabs:setTabDot(idx: 1, argbColor: computeLintDotArgb(leftTabs: leftTabs));
+	}
+
+	local Function is handleProjectFilesChanged(String is changedPath){
+		if { changedPath:sEndsWith(suffix: '.spec') && vm:docIndex:rootDir != '' } then {
+			local String is projRoot: vm:docIndex:rootDir;
+			if { vm:lintingActive:current() } then {
+				vm:pendingLintRefresh: true;
+			} else {
+				vm:prepareLint(dirPath: projRoot);
+				workers:requestLint(dir: projRoot);
+			}
+			if { vm:unitDiscoveringActive || vm:unitRunning:current() } then {
+				vm:pendingUnitRefresh: true;
+			} else {
+				vm:refreshUnitDiscovery(dirPath: projRoot);
+				workers:requestUnitDiscovery(dir: projRoot);
+			}
+		}
+	}
+
 	local Function is wireProjectCallbacks(TableView is lintBreakdownTable, TabContainer is leftTabs){
 		vm:onLintBreakdownChange: local Function(){
-			lintBreakdownTable:setRows(next: vm:lintBreakdownRows);
-			if { vm:lintBreakdownRows:length() >= 4 } then {
-				lintBreakdownTable:setCellTextTintKind(row: 0, col: 1, tintKind: if({ vm:lintReport:warnings > 0 }, { -1 }, { 1 }));
-				lintBreakdownTable:setCellTextTintKind(row: 1, col: 1, tintKind: if({ vm:lintReport:notices > 0 }, { 2 }, { 1 }));
-				lintBreakdownTable:setCellTextTintKind(row: 2, col: 1, tintKind: 3);
-				lintBreakdownTable:setCellTextTintKind(row: 3, col: 1, tintKind: 0);
-			}
-			lintBreakdownTable:markLayoutDirty();
-			leftTabs:setTabDot(idx: 1, argbColor: computeLintDotArgb(leftTabs: leftTabs));
+			handleLintBreakdownChange(lintBreakdownTable: lintBreakdownTable, leftTabs: leftTabs);
 		};
 
 		vm:onRequestLint: local Function(String is dir){
@@ -366,23 +388,7 @@ Class of SuitView, IBrowserHost is BrowserView{
 			workers:requestUnitDiscovery(dir: dir);
 		};
 
-		vm:onProjectFilesChanged: local Function(String is changedPath){
-			if { changedPath:sEndsWith(suffix: '.spec') && vm:docIndex:rootDir != '' } then {
-				local String is projRoot: vm:docIndex:rootDir;
-				if { vm:lintingActive:current() } then {
-					vm:pendingLintRefresh: true;
-				} else {
-					vm:prepareLint(dirPath: projRoot);
-					workers:requestLint(dir: projRoot);
-				}
-				if { vm:unitDiscoveringActive || vm:unitRunning:current() } then {
-					vm:pendingUnitRefresh: true;
-				} else {
-					vm:refreshUnitDiscovery(dirPath: projRoot);
-					workers:requestUnitDiscovery(dir: projRoot);
-				}
-			}
-		};
+		vm:onProjectFilesChanged: handleProjectFilesChanged;
 	}
 
 	local Function of TabContainer is buildLeftTabs(ProgressBar is indexProgress){
@@ -486,23 +492,27 @@ Class of SuitView, IBrowserHost is BrowserView{
 		});
 	}
 
+	local Function is handleBeforeRenderUi(MenuContext is ctxMenu, ProgressBar is indexProgress, Int is w, Int is h){
+		ctxMenu:viewportW: w;
+		ctxMenu:viewportH: h;
+
+		local Float is maxProgPt: ((w as Float) / 4.0) / theme:sizes:uiScaleFactor;
+		if { maxProgPt < 40.0 } then { maxProgPt: 40.0; }
+		if { indexProgress:maxWidthPt != maxProgPt } then {
+			indexProgress:maxWidthPt: maxProgPt;
+			indexProgress:markLayoutDirty();
+		}
+
+		workers:poll(vm: vm);
+		if { indexProgress:visible } then {
+			app:requestUiRedraw();
+		}
+		vm:pollWatcher();
+	}
+
 	local Function is wireBeforeRenderUi(MenuContext is ctxMenu, ProgressBar is indexProgress){
 		app:onBeforeRenderUi: local Function(Int is w, Int is h, Float is _scale){
-			ctxMenu:viewportW: w;
-			ctxMenu:viewportH: h;
-
-			local Float is maxProgPt: ((w as Float) / 4.0) / theme:sizes:uiScaleFactor;
-			if { maxProgPt < 40.0 } then { maxProgPt: 40.0; }
-			if { indexProgress:maxWidthPt != maxProgPt } then {
-				indexProgress:maxWidthPt: maxProgPt;
-				indexProgress:markLayoutDirty();
-			}
-
-			workers:poll(vm: vm);
-			if { indexProgress:visible } then {
-				app:requestUiRedraw();
-			}
-			vm:pollWatcher();
+			handleBeforeRenderUi(ctxMenu: ctxMenu, indexProgress: indexProgress, w: w, h: h);
 		};
 	}
 

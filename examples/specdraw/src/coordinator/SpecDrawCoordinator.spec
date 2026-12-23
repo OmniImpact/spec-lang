@@ -4,11 +4,12 @@
 ## Coordinates open documents, tabs, tools, recent files, menus, and dialogs,
 ## delegating canvas interaction, layers, properties, and palettes to sub-coordinators.
 Class of
-	ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator, IDocHost
+	ISpecDrawCoordinator, IWelcomeCoordinator, IToolboxCoordinator, ICanvasCoordinator, IDocHost, SpecLintOverrides
 is SpecDrawCoordinator{
 	replace [String] is namespace: ['specdraw', 'coordinator'];
 
 	merge [[String]] is using: [
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'sys', [as Defer(), as Thread()]],
 		['base', 'sys', 'thread', Mutex],
 		['base', 'struct', [Array, List]],
@@ -27,6 +28,10 @@ is SpecDrawCoordinator{
 			IPaletteCoordinator, IPropertiesCoordinator, IRecentStore, ISettingsStore, ISpecDrawCoordinator,
 			ISpecDrawHost, IToolboxCoordinator, IWelcomeCoordinator, NoOpSpecDrawHost
 		]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(rule: LintRuleId:LOCK_WITHOUT_DEFER_UNLOCK, targets: [LintTarget:Member(name: 'lockDoc')])
 	];
 
 	local IDrawFileStore is fileStore;

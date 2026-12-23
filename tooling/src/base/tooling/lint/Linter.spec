@@ -21,8 +21,8 @@ Class is Linter{
 
 	## Audit name sets (Phase 0.5): every enum and class name in
 	## the loaded program, nested classes included.
-	local Map of String is auditEnums: Map:init();
-	local Map of String is auditClasses: Map:init();
+	local Map of String is auditEnums: Map();
+	local Map of String is auditClasses: Map();
 
 	## Worklist notices gathered by the audit pass.
 	local [LintIssue] is auditIssues: [];
@@ -514,7 +514,7 @@ Class is Linter{
 	}
 
 	## Recursive import search over the audit's ancestor lattice.
-	Function of Boolean is auditImportsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map:init()){
+	Function of Boolean is auditImportsAsAnywhere(String is clsName, String is targetName, Map of String is visited: Map()){
 		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return false;
 		}
@@ -536,7 +536,7 @@ Class is Linter{
 	}
 
 	## True when [memberName] is a held member on [clsName] or any of its ancestors.
-	Function of Boolean is isHeldMember(String is clsName, String is memberName, Map of String is visited: Map:init()){
+	Function of Boolean is isHeldMember(String is clsName, String is memberName, Map of String is visited: Map()){
 		if { clsName == '' || clsName == 'Any' || visited:has(key: clsName) } then {
 			return false;
 		}

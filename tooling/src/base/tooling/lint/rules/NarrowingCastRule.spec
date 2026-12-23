@@ -12,8 +12,8 @@ Class of LintRule is NarrowingCastRule{
 		['base', 'compiler', 'ast', [Parameter, Primitive, Type]]
 	];
 
-	local Map of String is fieldTypes: Map:init();
-	local Map of String is localTypes: Map:init();
+	local Map of String is fieldTypes: Map();
+	local Map of String is localTypes: Map();
 
 	replace Function of String is id(){
 		return 'narrowing-cast';

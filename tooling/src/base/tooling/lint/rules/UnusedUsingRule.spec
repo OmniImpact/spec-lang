@@ -10,7 +10,7 @@ Class of LintRule is UnusedUsingRule{
 		['base', 'compiler', 'ast', [Type, Parameter]]
 	];
 
-	local Map of String is refs: Map:init();
+	local Map of String is refs: Map();
 
 	replace Function of String is id(){
 		return 'unused-using';
