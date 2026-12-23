@@ -35,7 +35,8 @@ Class is SpecBind{
 		{ "short": "t", "long": "template", "valueName": "<file>", "description": "Path to .spec.tpl template file", "required": true },
 		{ "short": "o", "long": "output", "valueName": "<file>", "description": "Path to output .spec file", "required": true },
 		{ "short": "I", "long": "include", "valueName": "<dir>", "description": "C header include directory (repeatable)", "repeatable": true },
-		{ "short": "D", "long": "define", "valueName": "<macro>", "description": "Extra C preprocessor define (repeatable)", "repeatable": true }
+		{ "short": "D", "long": "define", "valueName": "<macro>", "description": "Extra C preprocessor define (repeatable)", "repeatable": true },
+		{ "long": "stub", "type": "flag", "description": "Emit zeroed stub constants without probing C headers (for skipped optional libs)" }
 	]
 }
 ''';
@@ -45,13 +46,14 @@ Class is SpecBind{
 		local String is bPath: cli:getString(name: 'bindings');
 		local String is tPath: cli:getString(name: 'template');
 		local String is oPath: cli:getString(name: 'output');
+		local Boolean is stubMode: cli:getBool(name: 'stub');
 		local [String] is incs: [];
 		appendSplitValues(raw: cli:getString(name: 'include'), out: incs);
 		local [String] is defs: [];
 		appendSplitValues(raw: cli:getString(name: 'define'), out: defs);
 
 		local SpecBindEngine is eng: ();
-		if { !eng:generate(bindingsPath: bPath, templatePath: tPath, outputPath: oPath, includeDirs: incs, extraDefines: defs) } then {
+		if { !eng:generate(bindingsPath: bPath, templatePath: tPath, outputPath: oPath, includeDirs: incs, extraDefines: defs, stub: stubMode) } then {
 			Stderr:line("specbind: {{eng:errorMessage}}");
 			Process:exit(status: 1);
 		}

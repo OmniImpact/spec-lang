@@ -112,14 +112,99 @@ Class is SpecBindEngine{
 		return lines:join(separator: "\n");
 	}
 
-	## Runs the C header probe for [bindingsPath] with [includeDirs] and [extraDefines],
-	## fills [templatePath], and writes the result to [outputPath].
+	local Function of String is buildStubProbeOutput(Map of Any is cfg){
+		local Array of String is lines: Array();
+		local Array is enums: Json:getArray(obj: cfg, key: 'enums');
+		times enums:length() { (Int is ei)
+			local String is en: Json:getStringAt(arr: enums, index: ei):trim();
+			if { en != '' } then { lines:add(item: "ENUM:{{en}}=0"); }
+		}
+		local Array is sizes: Json:getArray(obj: cfg, key: 'sizes');
+		times sizes:length() { (Int is si)
+			local String is st: Json:getStringAt(arr: sizes, index: si):trim();
+			if { st != '' } then {
+				local String is id: sanitizeIdent(raw: st);
+				lines:add(item: "SIZE:SIZE_{{id}}=0");
+			}
+		}
+		local Map of Any is structs: Json:getObject(obj: cfg, key: 'structs');
+		local Array of String is stKeys: structs:keys();
+		Sort:sortStrings(values: stKeys);
+		times stKeys:length() { (Int is ski)
+			local String is stName: stKeys:get(index: ski);
+			local String is stId: sanitizeIdent(raw: stName);
+			local Array is fields: Json:getArray(obj: structs, key: stName);
+			times fields:length() { (Int is ffi)
+				local String is fName: Json:getStringAt(arr: fields, index: ffi):trim();
+				if { fName != '' } then {
+					local String is fId: sanitizeIdent(raw: fName);
+					lines:add(item: "OFF:OFF_{{stId}}_{{fId}}=0");
+				}
+			}
+		}
+		local String is joined: lines:join(separator: "\n");
+		return "{{joined}}\n";
+	}
+
+	local Function of String is runHeaderProbe(Map of Any is cfg, [String] is includeDirs, [String] is extraDefines){
+		local String is probeSrc: buildProbeSource(cfg: cfg, extraDefines: extraDefines);
+		local String is tok: "{{Process:getPid()}}_{{Process:clockMs()}}";
+		local String is tmpC: "{{Uri:systemTempDir()}}/_specbind_probe_{{tok}}.c";
+		local String is tmpBin: "{{Uri:systemTempDir()}}/_specbind_probe_{{tok}}{{Uri:exeSuffix()}}";
+		if { !File:fileWrite(path: tmpC, content: probeSrc) } then {
+			errorMessage: "Failed to write temporary probe file: {{tmpC}}";
+			return '';
+		}
+
+		local Array of String is ccArgs: Array(['-O0', '-w']);
+		each includeDirs { (String is inc)
+			if { inc != '' } then {
+				ccArgs:add(item: "-I{{inc}}");
+			}
+		}
+		ccArgs:add(item: tmpC);
+		ccArgs:add(item: '-o');
+		ccArgs:add(item: tmpBin);
+
+		local Int is ccCode: Process:execute(command: 'clang', args: ccArgs);
+		File:fileRemove(path: tmpC);
+		if { ccCode != 0 } then {
+			File:fileRemove(path: tmpBin);
+			errorMessage: "clang failed compiling header probe (exit {{ccCode}}).";
+			return '';
+		}
+
+		local String is tmpOut: "{{Uri:systemTempDir()}}/_specbind_out_{{tok}}.txt";
+		local Int is runCode: Process:execute(command: tmpBin, args: Array([tmpOut]));
+		File:fileRemove(path: tmpBin);
+		if { runCode != 0 } then {
+			File:fileRemove(path: tmpOut);
+			errorMessage: "Header probe exited with status {{runCode}}.";
+			return '';
+		}
+		local String is probeOut: File:fileRead(path: tmpOut, default: '');
+		File:fileRemove(path: tmpOut);
+		if { probeOut == '' } then {
+			local Array is enums0: Json:getArray(obj: cfg, key: 'enums');
+			local Array is sizes0: Json:getArray(obj: cfg, key: 'sizes');
+			local Map of Any is structs0: Json:getObject(obj: cfg, key: 'structs');
+			if { enums0:length() > 0 || sizes0:length() > 0 || structs0:keys():length() > 0 } then {
+				errorMessage: 'Header probe produced no output.';
+			}
+		}
+		return probeOut;
+	}
+
+	## Runs the C header probe for [bindingsPath] with [includeDirs] and [extraDefines]
+	## (or emits zeroed stub constants when [stub] is `true`), fills [templatePath],
+	## and writes the result to [outputPath].
 	Function of Boolean is generate(
 		String is bindingsPath,
 		String is templatePath,
 		String is outputPath,
 		[String] is includeDirs,
-		[String] is extraDefines: []
+		[String] is extraDefines: [],
+		Boolean is stub: false
 	){
 		errorMessage: '';
 		if { !File:fileExists(path: bindingsPath) } then {
@@ -143,52 +228,12 @@ Class is SpecBindEngine{
 			return false;
 		}
 
-		local String is probeSrc: buildProbeSource(cfg: cfg, extraDefines: extraDefines);
-		local String is tok: "{{Process:getPid()}}_{{Process:clockMs()}}";
-		local String is tmpC: "{{Uri:systemTempDir()}}/_specbind_probe_{{tok}}.c";
-		local String is tmpBin: "{{Uri:systemTempDir()}}/_specbind_probe_{{tok}}{{Uri:exeSuffix()}}";
-		if { !File:fileWrite(path: tmpC, content: probeSrc) } then {
-			errorMessage: "Failed to write temporary probe file: {{tmpC}}";
-			return false;
-		}
-
-		local Array of String is ccArgs: Array(['-O0', '-w']);
-		each includeDirs { (String is inc)
-			if { inc != '' } then {
-				ccArgs:add(item: "-I{{inc}}");
-			}
-		}
-		ccArgs:add(item: tmpC);
-		ccArgs:add(item: '-o');
-		ccArgs:add(item: tmpBin);
-
-		local Int is ccCode: Process:execute(command: 'clang', args: ccArgs);
-		File:fileRemove(path: tmpC);
-		if { ccCode != 0 } then {
-			File:fileRemove(path: tmpBin);
-			errorMessage: "clang failed compiling header probe (exit {{ccCode}}).";
-			return false;
-		}
-
-		local String is tmpOut: "{{Uri:systemTempDir()}}/_specbind_out_{{tok}}.txt";
-		local Int is runCode: Process:execute(command: tmpBin, args: Array([tmpOut]));
-		File:fileRemove(path: tmpBin);
-		if { runCode != 0 } then {
-			File:fileRemove(path: tmpOut);
-			errorMessage: "Header probe exited with status {{runCode}}.";
-			return false;
-		}
-		local String is probeOut: File:fileRead(path: tmpOut, default: '');
-		File:fileRemove(path: tmpOut);
-		if { probeOut == '' } then {
-			local Array is enums0: Json:getArray(obj: cfg, key: 'enums');
-			local Array is sizes0: Json:getArray(obj: cfg, key: 'sizes');
-			local Map of Any is structs0: Json:getObject(obj: cfg, key: 'structs');
-			if { enums0:length() > 0 || sizes0:length() > 0 || structs0:keys():length() > 0 } then {
-				errorMessage: 'Header probe produced no output.';
-				return false;
-			}
-		}
+		local String is probeOut: if({ stub }, {
+			buildStubProbeOutput(cfg: cfg)
+		}, {
+			runHeaderProbe(cfg: cfg, includeDirs: includeDirs, extraDefines: extraDefines)
+		});
+		if { errorMessage != '' } then { return false; }
 
 		local Array of String is enumLines: Array();
 		local Array of String is layoutLines: Array();

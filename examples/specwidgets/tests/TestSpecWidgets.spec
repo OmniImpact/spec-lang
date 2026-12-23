@@ -5,13 +5,16 @@ Class of SpecUnitTest is TestSpecWidgets{
 	replace [String] is namespace: ['specwidgets', 'tests'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Map],
+		['base', 'struct', [Array, Map]],
 		['base', 'fabric', [DrawContext, PixelCanvas, StrokeStyle]],
+		['base', 'suit', [FocusNav, InputEvent, MouseButton]],
+		['base', 'suit', 'layout', [Constraints, Node, Rect]],
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
 		['specwidgets', 'model', [ItemPlacement, SurfaceFillKind, WidgetDoc, WidgetItem, WidgetJsonCodec]],
 		['specwidgets', 'util', WidgetRenderer],
-		['specwidgets', 'coordinator', [RunnerControllerCoordinator, SpecWidgetsCoordinator]]
+		['specwidgets', 'coordinator', [RunnerControllerCoordinator, SpecWidgetsCoordinator]],
+		['specwidgets', 'view', RunnerControllerScrap]
 	];
 
 	replace [Str] is testGroup: ['examples', 'specwidgets'];
@@ -424,6 +427,66 @@ Class of SpecUnitTest is TestSpecWidgets{
 		coord:canvas():dragCanvasTo(wx: rHandleX, wy: sp0:y + 22.0);
 		coord:canvas():endCanvasDrag();
 		Assert:areClose(22.0, surf:cornerRadius, 0.5);
+	}
+
+	Function is testRunnerControllerEditableTextFields(){
+		local WidgetDoc is doc: ();
+		local Int is t0: doc:addText();
+		doc:items:get(index: t0):controllable: true;
+		doc:items:get(index: t0):controlKey: 'title';
+		doc:items:get(index: t0):text: 'Hi';
+		local Int is t1: doc:addText();
+		doc:items:get(index: t1):controllable: true;
+		doc:items:get(index: t1):controlKey: 'subtitle';
+		doc:items:get(index: t1):text: 'Sub';
+		doc:variables:add(item: 'unit');
+
+		local Map of String is seen: Map();
+		local RunnerControllerCoordinator is ctrl: (
+			doc: doc,
+			onTextChanged: local Function(String is k, String is v){
+				seen:set(key: k, value: v);
+			}
+		);
+		local RunnerControllerScrap is scrap: (coord: ctrl);
+		scrap:measure(c: Constraints(minW: 340, maxW: 340, minH: 0, maxH: 400));
+		scrap:arrange(bounds: Rect(x: 0, y: 0, width: 340, height: 320));
+
+		local Array of Node is fields: FocusNav:shared:collectSorted(root: scrap);
+		Assert:areEqualInt(3, fields:length());
+
+		local Node is f0: fields:get(index: 0);
+		local Rect is b0: f0:getBounds();
+		Assert:isTrue(b0:width > 40 && b0:height > 10);
+		local Int is cx0: b0:x + b0:width - 2;
+		local Int is cy0: b0:y + b0:height / 2;
+		FocusNav:shared:syncClick(root: scrap, x: cx0, y: cy0);
+		scrap:onEvent(ev: InputEvent:PointerButton(button: MouseButton:LEFT:value(), pressed: true, x: cx0, y: cy0));
+		scrap:onEvent(ev: InputEvent:PointerButton(button: MouseButton:LEFT:value(), pressed: false, x: cx0, y: cy0));
+		Assert:isTrue(f0:isFocused());
+
+		scrap:onEvent(ev: InputEvent:TextChar(codepoint: 33, mods: 0));
+		scrap:onEvent(ev: InputEvent:TextChar(codepoint: 63, mods: 0));
+		Assert:isTrue(f0:isFocused());
+		Assert:areEqualString('Hi!?', ctrl:valueForKey(key: 'title'));
+		Assert:areEqualString('Hi!?', seen:get(key: 'title', default: ''));
+
+		local Node is f2: fields:get(index: 2);
+		local Rect is b2: f2:getBounds();
+		local Int is cx2: b2:x + b2:width / 2;
+		local Int is cy2: b2:y + b2:height / 2;
+		FocusNav:shared:syncClick(root: scrap, x: cx2, y: cy2);
+		scrap:onEvent(ev: InputEvent:PointerButton(button: MouseButton:LEFT:value(), pressed: true, x: cx2, y: cy2));
+		scrap:onEvent(ev: InputEvent:PointerButton(button: MouseButton:LEFT:value(), pressed: false, x: cx2, y: cy2));
+		scrap:onEvent(ev: InputEvent:TextChar(codepoint: 109, mods: 0));
+		Assert:areEqualString('m', ctrl:valueForKey(key: 'unit'));
+		Assert:areEqualString('m', seen:get(key: 'unit', default: ''));
+
+		# Syncing doc with unchanged keys preserves existing TextInput focus and values.
+		ctrl:syncDoc(nextDoc: doc);
+		Assert:isTrue(f2:isFocused());
+		Assert:areEqualString('Hi!?', ctrl:valueForKey(key: 'title'));
+		scrap:dispose();
 	}
 }
 
