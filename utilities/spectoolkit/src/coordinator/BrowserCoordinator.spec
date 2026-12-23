@@ -87,6 +87,13 @@ Class is BrowserCoordinator{
 		:host: host;
 	}
 
+	## Removes the recent project entry at [idx] and notifies the host.
+	Function is removeRecentAt(Int is idx){
+		if { recentStore:removeAt(idx: idx) } then {
+			host:onRecentUpdated(dirs: recentStore:entries);
+		}
+	}
+
 	## Returns `true` when the active persisted theme preset is Dark.
 	Function of Boolean is isDarkTheme(){
 		return settingsStore:themeName == 'dark';

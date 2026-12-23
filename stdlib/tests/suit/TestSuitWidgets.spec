@@ -1949,6 +1949,47 @@ Class of SpecUnitTest is TestSuitWidgetsBehavior{
 		Assert:isTrue(lv:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 20, y: 24)));
 		Assert:isTrue(listSel >= 0);
 
+		# Popover minWidthPt / minHeightPt clamping during resize
+		local Popover is minPop: (
+			anchor: Button(label: 'Min'),
+			content: Label(text: 'Body'),
+			scrollable: false,
+			resizable: true,
+			minWidthPt: 260.0,
+			minHeightPt: 200.0
+		);
+		local Size is mpSz: minPop:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 60));
+		minPop:arrange(bounds: Rect(x: 10, y: 10, width: mpSz:width, height: mpSz:height));
+		minPop:paint(ctx: ctx);
+		minPop:viewportW: 600;
+		minPop:viewportH: 600;
+		minPop:setOpen(next: true);
+		minPop:customWidthPx: 80;
+		minPop:customHeightPx: 60;
+		minPop:paintOverlay(ctx: ctx);
+		Assert:isTrue(minPop:popupBounds:width >= 260);
+		Assert:isTrue(minPop:popupBounds:height >= 200);
+		minPop:setOpen(next: false);
+
+		# Toast with custom action buttons and no close 'X'
+		local Int is actClicks: 0;
+		local Toast is actTst: (
+			title: 'Confirm',
+			message: 'Save?',
+			showCloseButton: false,
+			actions: Array([Button(label: 'Save', onClick: local Function(){ actClicks: actClicks + 1; })])
+		);
+		local Size is actSz: actTst:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 100));
+		actTst:arrange(bounds: Rect(x: 0, y: 0, width: actSz:width, height: actSz:height));
+		actTst:paint(ctx: ctx);
+		Assert:isFalse(actTst:closeBtn:visible);
+		canvas:dispose();
+	}
+
+	Function is testWardrobeCollectionWidgets(){
+		local SuitCanvas is canvas: (width: 480, height: 480);
+		local DrawContext is ctx: (canvas: canvas);
+
 		local Int is _tblSel: -1;
 		local TableView is tbl: (
 			columns: Array(['Name', 'Role']),
@@ -1999,41 +2040,6 @@ Class of SpecUnitTest is TestSuitWidgetsBehavior{
 		Assert:isTrue(rTbl:onEvent(ev: InputEvent:PointerButton(button: 1, pressed: false, x: 10, y: bodyTop + 34)));
 		Assert:areEqualInt(0, reFrom);
 		Assert:areEqualInt(1, reTo);
-
-		# Popover minWidthPt / minHeightPt clamping during resize
-		local Popover is minPop: (
-			anchor: Button(label: 'Min'),
-			content: Label(text: 'Body'),
-			scrollable: false,
-			resizable: true,
-			minWidthPt: 260.0,
-			minHeightPt: 200.0
-		);
-		local Size is mpSz: minPop:measure(c: Constraints(minW: 0, maxW: 200, minH: 0, maxH: 60));
-		minPop:arrange(bounds: Rect(x: 10, y: 10, width: mpSz:width, height: mpSz:height));
-		minPop:paint(ctx: ctx);
-		minPop:viewportW: 600;
-		minPop:viewportH: 600;
-		minPop:setOpen(next: true);
-		minPop:customWidthPx: 80;
-		minPop:customHeightPx: 60;
-		minPop:paintOverlay(ctx: ctx);
-		Assert:isTrue(minPop:popupBounds:width >= 260);
-		Assert:isTrue(minPop:popupBounds:height >= 200);
-		minPop:setOpen(next: false);
-
-		# Toast with custom action buttons and no close 'X'
-		local Int is actClicks: 0;
-		local Toast is actTst: (
-			title: 'Confirm',
-			message: 'Save?',
-			showCloseButton: false,
-			actions: Array([Button(label: 'Save', onClick: local Function(){ actClicks: actClicks + 1; })])
-		);
-		local Size is actSz: actTst:measure(c: Constraints(minW: 0, maxW: 400, minH: 0, maxH: 100));
-		actTst:arrange(bounds: Rect(x: 0, y: 0, width: actSz:width, height: actSz:height));
-		actTst:paint(ctx: ctx);
-		Assert:isFalse(actTst:closeBtn:visible);
 
 		# Wardrobe TreeView & FileTreeView
 		local TreeNode is rootN: (

@@ -943,7 +943,7 @@ Class is SuitApp{
 		local Int is composites: 0;
 		local Int is startMs: Time:monotonicMs();
 
-		local Int is maxWaitMs: if({ durationMs > 0 }, { if({ durationMs < 1000 }, { 1000 }, { durationMs }) }, { 0 });
+		local Int is maxWaitMs: if({ durationMs > 0 }, { if({ durationMs < 5000 }, { 5000 }, { durationMs }) }, { 0 });
 		runWithWorkers(mainLoop: local Function(){
 			while { isRunning() } {
 				local Int is nowMs: Time:monotonicMs();

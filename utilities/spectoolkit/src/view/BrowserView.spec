@@ -14,13 +14,13 @@ Class of SuitView, IBrowserHost is BrowserView{
 		['base', 'suit', [SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, TabEdge]],
-		['base', 'wardrobe', [TableView, TreeView, TreeNode]],
+		['base', 'wardrobe', [AboutDialog, TableView, TreeView, TreeNode]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['spectoolkit', 'util', [BrowserIcons, BrowserStrings]],
 		['spectoolkit', 'model', [DocTabState, SearchHit]],
 		['spectoolkit', 'coordinator', BrowserCoordinator],
 		['spectoolkit', 'coordinator', 'interfaces', IBrowserHost],
-		['spectoolkit', 'view', [AboutDialogView, BrowserMenuBar, BrowserWorkers, DocTabsHost, SearchCardView, WelcomeView]]
+		['spectoolkit', 'view', [BrowserMenuBar, BrowserWorkers, DocTabsHost, SearchCardView, WelcomeView]]
 	];
 
 	BrowserCoordinator is vm: ();
@@ -524,10 +524,9 @@ Class of SuitView, IBrowserHost is BrowserView{
 	}
 
 	local Function of Dialog is createAboutDialog(){
-		local Dialog is aboutDlg: AboutDialogView:build(
+		local Dialog is aboutDlg: AboutDialog(
 			open: vm:aboutDialogOpen,
-			theme: theme,
-			onClose: { app:requestUiRedraw(); }
+			theme: theme
 		);
 		aboutDlg:applyTheme(theme: theme);
 		app:addDialog(dlg: aboutDlg);
@@ -599,7 +598,10 @@ Class of SuitView, IBrowserHost is BrowserView{
 				:vm:dirDialogOpen:emit(value: true);
 				app:requestUiRedraw();
 			},
-			onPickRecent: pickRecent
+			onPickRecent: pickRecent,
+			onRemoveRecent: local Function(Int is idx){
+				:vm:removeRecentAt(idx: idx);
+			}
 		);
 		welcome:rootNode:setVisible(next: true);
 		welcome:syncRecent(recentDirs: :vm:recentStore:entries, onPickRecent: pickRecent);

@@ -6,7 +6,7 @@ Class is TtfFont{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
-		['base', 'sys', 'font', GlyphRasterizer],
+		['base', 'sys', 'font', [GlyphRasterizer, SbixPng]],
 		['base', 'math', as Math()]
 	];
 
@@ -25,6 +25,8 @@ Class is TtfFont{
 	Int is kernOff: -1;
 	Int is colrOff: -1;
 	Int is cpalOff: -1;
+	Int is sbixOff: -1;
+	Int is sbixLen: 0;
 
 	# Parsed header metrics
 	Int is unitsPerEm: 1000;
@@ -81,6 +83,8 @@ Class is TtfFont{
 		kernOff: -1;
 		colrOff: -1;
 		cpalOff: -1;
+		sbixOff: -1;
+		sbixLen: 0;
 		cmapFmt4Off: -1;
 		cmapFmt12Off: -1;
 		unitsPerEm: 1000;
@@ -115,6 +119,7 @@ Class is TtfFont{
 		times numTables { (Int is i)
 			local Int is rec: fontStart + 12 + i * 16;
 			local Int is tOff: u32(off: rec + 8);
+			local Int is tLen: u32(off: rec + 12);
 			match [
 				{ matchTag(off: rec, a: 104, b: 101, c: 97, d: 100) }:  { headOff: tOff; },
 				{ matchTag(off: rec, a: 104, b: 104, c: 101, d: 97) }:  { hheaOff: tOff; },
@@ -126,10 +131,12 @@ Class is TtfFont{
 				{ matchTag(off: rec, a: 107, b: 101, c: 114, d: 110) }: { kernOff: tOff; },
 				{ matchTag(off: rec, a: 67, b: 79, c: 76, d: 82) }:     { colrOff: tOff; },
 				{ matchTag(off: rec, a: 67, b: 80, c: 65, d: 76) }:     { cpalOff: tOff; },
+				{ matchTag(off: rec, a: 115, b: 98, c: 105, d: 120) }:  { sbixOff: tOff; sbixLen: tLen; },
 				else: {}
 			]
 		}
-		if { headOff < 0 || hheaOff < 0 || maxpOff < 0 || hmtxOff < 0 || cmapOff < 0 || locaOff < 0 || glyfOff < 0 } then {
+		local Boolean is hasGlyf: locaOff >= 0 && glyfOff >= 0;
+		if { headOff < 0 || hheaOff < 0 || maxpOff < 0 || hmtxOff < 0 || cmapOff < 0 || (!hasGlyf && sbixOff < 0) } then {
 			destroy();
 			return false;
 		}
@@ -304,6 +311,14 @@ Class is TtfFont{
 				return colrUnionBox(firstLayer: colrInfo:get(index: 0, default: 0), numLayers: colrInfo:get(index: 1, default: 0), s: s, shiftX: shiftX);
 			}
 		}
+		if { sbixOff >= 0 && gid > 0 } then {
+			local [Int] is sbixBox: SbixPng:glyphBox(
+				dataPtr: dataPtr, dataLen: dataLen, sbixOff: sbixOff, sbixLen: sbixLen,
+				numGlyphs: numGlyphs, gid: gid, pixelHeight: pixelHeight, ascent: ascent, scale: s
+			);
+			if { sbixBox:length() == 5 } then { return sbixBox; }
+		}
+		if { locaOff < 0 || glyfOff < 0 } then { return [0, 0, 0, 0, 1]; }
 		local Int is gOff: glyphOffset(gid: gid);
 		if { gOff < 0 } then { return [0, 0, 0, 0, 1]; }
 		local Int is xMin: i16(off: gOff + 2);
@@ -333,6 +348,15 @@ Class is TtfFont{
 				);
 			}
 		}
+		if { sbixOff >= 0 && gid > 0 } then {
+			local Int is sbixKind: SbixPng:rasterizeGlyph(
+				dataPtr: dataPtr, dataLen: dataLen, sbixOff: sbixOff, sbixLen: sbixLen,
+				numGlyphs: numGlyphs, gid: gid, pixelHeight: pixelHeight,
+				dstPtr: dstPtr, gw: gw, gh: gh
+			);
+			if { sbixKind == 2 } then { return 2; }
+		}
+		if { locaOff < 0 || glyfOff < 0 } then { return 0; }
 		local [Int] is box: glyphBoxSubpixel(cp: cp, pixelHeight: pixelHeight, shiftX: shiftX);
 		local Float is offX: shiftX - (box:get(index: 0, default: 0) as Float);
 		local Float is offY: 0.0 - (box:get(index: 1, default: 0) as Float);

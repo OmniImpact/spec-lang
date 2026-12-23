@@ -1,5 +1,6 @@
 {
   "name": "specwidgets",
+  "displayName": "Spectacular Widgets",
   "version": "0.1.0",
   "description": "Spectacular Widgets - CIMV desktop widget designer and borderless transparent widget runner",
   "icon": "resources/icons/app-icon.svg",

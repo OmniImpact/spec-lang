@@ -1,13 +1,21 @@
 #! specunit: suite
 #! Unit tests for base:wardrobe:terminal (TerminalBuffer, AnsiParser, TerminalPalette, TerminalView).
 
-Class of SpecUnitTest is TestWardrobeTerminal{
+Class of SpecUnitTest, SpecLintOverrides is TestWardrobeTerminal{
 	replace [[String]] is using: [
 		['specunit', [SpecUnitTest, TestScope]],
 		['specunit', as Assert()],
+		['base', 'lint', [LintOverride, LintRuleId, LintTarget, SpecLintOverrides]],
 		['base', 'suit', [AccessibleRole, InputEvent, KeyCode]],
 		['base', 'suit', 'layout', [Constraints, Node, Rect, Size]],
 		['base', 'wardrobe', 'terminal', [AnsiParser, TerminalBuffer, TerminalCell, TerminalPalette, TerminalView]]
+	];
+
+	replace [LintOverride] is lintOverrides: [
+		LintOverride(
+			rule: LintRuleId:PREFER_COMPOSITION,
+			targets: [LintTarget:Member(name: 'testTerminalViewTracksParentBoundsOverStaleViewport')]
+		)
 	];
 
 	replace [Str] is testGroup: ['stdlib', 'wardrobe'];

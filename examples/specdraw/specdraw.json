@@ -1,5 +1,6 @@
 {
   "name": "specdraw",
+  "displayName": "SpecDraw",
   "version": "0.1.0",
   "description": "SpecDraw - CIMV 2D vector drawing application",
   "category": "Graphics",

@@ -11,6 +11,7 @@ Class of JsonModel is BuildManifest{
 	];
 
 	String is name: 'app';
+	String is displayName: '';
 	String is version: '0.1.0';
 	String is description: '';
 	String is source: '';

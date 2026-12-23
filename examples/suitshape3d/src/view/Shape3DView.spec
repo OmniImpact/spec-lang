@@ -12,9 +12,9 @@ Class of SuitView is Shape3DView{
 		['base', 'suit', [SuitApp, Theme, ISuitDialog]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [MenuEntry, MenuEntryKind]],
+		['base', 'wardrobe', AboutDialog],
 		['suitshape3d', 'coordinator', 'interfaces', IShape3DCoordinator],
-		['suitshape3d', 'util', Shape3DConstants],
-		['suitshape3d', 'view', AboutDialog]
+		['suitshape3d', 'util', Shape3DConstants]
 	];
 
 	IShape3DCoordinator is coord;
@@ -35,7 +35,7 @@ Class of SuitView is Shape3DView{
 	## @return: Array containing the About [ISuitDialog].
 	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
-			AboutDialog:build(coord: coord, theme: theme) as ISuitDialog
+			AboutDialog(open: coord:aboutOpen(), theme: theme) as ISuitDialog
 		])
 	}
 

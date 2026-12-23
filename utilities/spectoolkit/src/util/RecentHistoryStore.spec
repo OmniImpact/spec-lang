@@ -70,4 +70,12 @@ Class is RecentHistoryStore{
 		save();
 		return true;
 	}
+
+	## Removes the recent directory at [idx] and persists the updated list.
+	Function of Boolean is removeAt(Int is idx){
+		if { idx < 0 || idx >= entries:length() } then { return false; }
+		entries:removeAt(index: idx);
+		save();
+		return true;
+	}
 }

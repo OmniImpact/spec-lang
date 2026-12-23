@@ -478,8 +478,9 @@ Class is SpecBuild{
 		}
 		reporter:stageStart(phase: 'bundle', label: 'Packing assets');
 		local String is bundleBlob: bundler:buildBundleBlob(
-			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appVersion: manifest:version,
-			appDescription: manifest:description, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
+			configDir: configDir, bundledCfg: manifest:bundled, appName: manifest:name, appDisplayName: manifest:displayName,
+			appVersion: manifest:version, appDescription: manifest:description, appCategory: manifest:category,
+			appIcon: manifest:icon, physicalPixelDimensions: manifest:physicalPixelDimensions, reporter: reporter
 		);
 		if { bundler:errorMessage != '' } then {
 			reporter:diagnostic(severity: 'error', source: 'specbuild', message: bundler:errorMessage);

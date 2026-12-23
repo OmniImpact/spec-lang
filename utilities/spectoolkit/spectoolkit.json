@@ -1,5 +1,6 @@
 {
   "name": "spectoolkit",
+  "displayName": "Spec Toolkit",
   "version": "0.1.0",
   "description": "Spec Toolkit: Suit documentation browser, live speclint analyzer, and specunit test runner",
   "icon": "resources/icons/app-icon.svg",

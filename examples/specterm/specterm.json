@@ -1,5 +1,6 @@
 {
   "name": "specterm",
+  "displayName": "SpecTerm",
   "version": "0.1.0",
   "description": "Interactive VT100/ANSI terminal emulator built with Suit, Scrap, and POSIX Pty",
   "icon": "resources/icons/app-icon.svg",

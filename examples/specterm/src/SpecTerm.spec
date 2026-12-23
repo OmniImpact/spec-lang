@@ -14,10 +14,11 @@ Class is SpecTerm{
 		['base', 'suit', [SuitApp, Theme]],
 		['base', 'suit', 'layout', [Align, Column, Node, ZStack]],
 		['base', 'scrap', [Dialog, MenuContext, MenuEntry, TabBar]],
+		['base', 'wardrobe', AboutDialog],
 		['specterm', 'util', [PtyPortAdapter, TermHostAdapter, TermIcons, TermStrings]],
 		['specterm', 'coordinator', SpecTermCoordinator],
 		['specterm', 'coordinator', 'interfaces', [IPtyPort, ISpecTermCoordinator, ITermHost]],
-		['specterm', 'view', [TermAboutDialogView, TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
+		['specterm', 'view', [TermMenuBar, TermRenamePopover, TermStatusBar, TermTab]]
 	];
 
 	held Int is DEFAULT_WIDTH: 920;
@@ -260,7 +261,7 @@ Class is SpecTerm{
 				coord:spawnShellTab(startNow: false);
 
 				local Theme is initialTheme: SpecTerm:makeTheme(isDark: coord:isDarkTheme(), uiScale: coord:activeUiScale());
-				local Dialog is aboutDlg: TermAboutDialogView:build(coord: coord, theme: initialTheme);
+				local Dialog is aboutDlg: AboutDialog(open: coord:aboutOpen(), theme: initialTheme);
 				local TermMenuBar is menuHolder: TermMenuBar:build(coord: coord);
 
 				rootCol: Column(

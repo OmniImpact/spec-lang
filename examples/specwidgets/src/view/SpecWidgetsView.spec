@@ -10,9 +10,10 @@ Class of SuitView is SpecWidgetsView{
 		['base', 'suit', ISuitDialog],
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, Node, ZStack]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, MenuContext, ScrollView, SuitView]],
+		['base', 'wardrobe', AboutDialog],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specwidgets', 'util', [SpecWidgetsConsts, SpecWidgetsStrings, WidgetMenuUtil]],
-		['specwidgets', 'view', [AboutDialogView, InspectorView, LeftPanelView, WelcomeView, WidgetCanvasScrap]],
+		['specwidgets', 'view', [InspectorView, LeftPanelView, WelcomeView, WidgetCanvasScrap]],
 		['specwidgets', 'coordinator', 'interfaces', ISpecWidgetsCoordinator]
 	];
 
@@ -28,7 +29,7 @@ Class of SuitView is SpecWidgetsView{
 
 	replace Function of Array of ISuitDialog is dialogs(){
 		return Array([
-			AboutDialogView(coord: coord:about()) as ISuitDialog,
+			AboutDialog(open: coord:about():isOpen()) as ISuitDialog,
 			FileDialog(
 				open: coord:fileDialog():getOpen(),
 				saveMode: coord:fileDialog():getSaveMode(),

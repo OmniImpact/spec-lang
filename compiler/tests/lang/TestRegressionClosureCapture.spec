@@ -258,6 +258,10 @@ Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 			cb: local Function of String(){ return box:label; }
 		);
 		Assert:areEqualString('self-ok', box:invoke());
+
+		# Closure passed inside Statement:Forward (`merge Function is init`) must capture locals safely.
+		local ForwardSub is fwd: (tag: 'fwd-ok');
+		Assert:areEqualString('fwd-ok', fwd:fire());
 	}
 
 	local Function of Function of String is makeEscapingByValClosure(String is tag){
@@ -274,5 +278,29 @@ Class is SelfRefBox{
 
 	Function of String is invoke(){
 		return cb();
+	}
+}
+
+Class is ForwardBase{
+	Function of String is hook: local Function of String(){ return ''; };
+	Boolean is ready: false;
+
+	replace Function is init(Function of String is hook: local Function of String(){ return ''; }){
+		:hook: hook;
+		ready: true;
+	}
+
+	Function of String is fire(){
+		return hook();
+	}
+}
+
+Class of ForwardBase is ForwardSub{
+	String is tag: '';
+
+	merge Function is init(String is tag: ''){
+		:tag: tag;
+		local ForwardSub is selfRef: :;
+		(hook: local Function of String(){ return selfRef:tag; });
 	}
 }

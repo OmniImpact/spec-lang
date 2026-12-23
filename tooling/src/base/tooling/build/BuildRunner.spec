@@ -5,9 +5,9 @@ Class is BuildRunner{
 	replace [String] is namespace: ['base', 'tooling', 'build'];
 
 	merge [[String]] is using: [
-		['base', 'data', as Json()],
+		['base', 'data', [JsonMapper, as Json()]],
 		['base', 'struct', [Array, Map]],
-		['base', 'sys', Bundle],
+		['base', 'sys', [Bundle, DateTime]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
@@ -101,10 +101,25 @@ Class is BuildRunner{
 				collectBundleEntry(srcPath: m:resolvePath(relPath: src), destPath: dest, dests: dests, payloads: payloads);
 			}
 		}
-		if { m:physicalPixelDimensions } then {
-			dests:add(item: '.specbuild/config.json');
-			payloads:add(item: '{"physicalPixelDimensions":true}');
+		if { m:icon != '' && m:icon:toLower():endsWith(suffix: '.svg') } then {
+			local String is iconPath: m:resolvePath(relPath: m:icon);
+			if { File:fileExists(path: iconPath) } then {
+				dests:add(item: '.specbuild/app-icon.svg');
+				payloads:add(item: File:fileReadResult(path: iconPath):unwrapOr(default: ''));
+			}
 		}
+		local RunnerBuildConfigDoc is cfgDoc: (
+			name: m:name,
+			displayName: m:displayName,
+			version: m:version,
+			description: m:description,
+			category: m:category,
+			icon: m:icon,
+			physicalPixelDimensions: m:physicalPixelDimensions,
+			buildTimestamp: DateTime():utcNow():getEpochSec()
+		);
+		dests:add(item: '.specbuild/config.json');
+		payloads:add(item: JsonMapper():serialize(source: cfgDoc));
 		if { dests:length() > 0 } then {
 			local String is blob: Bundle(autoLoad: false):pack(destPaths: dests, payloads: payloads);
 			if { !File:fileAppendResult(path: outPath, content: blob):isOk() } then {
@@ -129,4 +144,21 @@ Class is BuildRunner{
 		}
 		return false;
 	}
+}
+
+Class of JsonModel is RunnerBuildConfigDoc{
+	replace [String] is namespace: ['base', 'tooling', 'build'];
+
+	merge [[String]] is using: [
+		['base', 'data', JsonModel]
+	];
+
+	String is name: '';
+	String is displayName: '';
+	String is version: '';
+	String is description: '';
+	String is category: '';
+	String is icon: '';
+	Boolean is physicalPixelDimensions: false;
+	Int is buildTimestamp: 0;
 }

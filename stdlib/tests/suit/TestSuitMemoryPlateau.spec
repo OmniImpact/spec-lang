@@ -14,7 +14,7 @@ Class of SpecUnitTest is TestSuitMemoryPlateau{
 		['base', 'signal', TextEmitter],
 		['base', 'suit', [SuitCanvas, InputEvent]],
 		['base', 'fabric', [DrawContext, Color, FillMode]],
-		['base', 'suit', [Theme, Material, MaterialBackground, PatternFill, LayerBuffer, InputQueue]],
+		['base', 'suit', [Theme, Material, MaterialBackground, PatternFill, LayerBuffer]],
 		['base', 'suit', 'layout', [Node, Rect, Constraints, Column, Grid, FlowH, Center, Padding, NavRoute, NavStack]],
 		['base', 'scrap', [Label, Button, Panel, ScrollView, Slider, Checkbox, DecoratedTextInput, ColorDropdown, TabContainer, TabEdge, Icon, Badge]],
 		['base', 'wardrobe', [MaterialEditor, MaterialSwatch, TextStylesEditor]]

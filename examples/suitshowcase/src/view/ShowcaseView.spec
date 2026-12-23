@@ -10,6 +10,7 @@ Class of SuitView is ShowcaseView{
 		['base', 'suit', [ISuitDialog, Material, MaterialBackground, MaterialEdge, MaterialLayer, SuitApp, Theme]],
 		['base', 'stitch', SuitView],
 		['base', 'scrap', [Dialog, MenuEntry, MenuEntryKind]],
+		['base', 'wardrobe', AboutDialog],
 		['base', 'fabric', [Color, DrawContext, LinearFill, ThemePreset]],
 		['suitshowcase', 'util', [ShowcaseNumerics, ShowcaseRoute, ShowcaseStrings, ShowcaseIcons]],
 		['suitshowcase', 'coordinator', 'interfaces', IShowcaseCoordinator],
@@ -18,7 +19,7 @@ Class of SuitView is ShowcaseView{
 			ColorsView, DateTimeView, SurfaceView, InputsView, ProgressView,
 			BarsView, OverlaysView, CollectionsView, TreeViewPage,
 			FileTreeViewPage, CodeEditorPage, InteractionView, IconsView,
-			VulkanView, AboutDialogView
+			VulkanView
 		]]
 	];
 
@@ -38,7 +39,7 @@ Class of SuitView is ShowcaseView{
 	replace Function is init(IShowcaseCoordinator is coord, Theme is theme: Theme:forPreset(preset: ThemePreset:LIGHT)){
 		:coord: coord;
 		:theme: theme;
-		aboutDlg: AboutDialogView:build(coord: coord:about(), theme: theme);
+		aboutDlg: AboutDialog(open: coord:about():isOpen(), theme: theme);
 	}
 
 	replace Function of Array of ISuitDialog is dialogs(){

@@ -12,9 +12,9 @@ Class of SuitView is IdeRootView{
 		['base', 'scrap', Tooltip],
 		['base', 'suit', 'layout', [Align, Column, NavRoute, NavStack, Node]],
 		['base', 'stitch', SuitView],
+		['base', 'wardrobe', AboutDialog],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specifide', 'coordinator', 'interfaces', IIdeCoordinator],
-		['specifide', 'view', AboutDialogView],
 		['specifide', 'view', 'editor', UnsavedChangesDialogView],
 		['specifide', 'view', 'welcome', WelcomeView],
 		['specifide', 'view', 'wizard', WizardView],
@@ -28,7 +28,7 @@ Class of SuitView is IdeRootView{
 	local WizardView is wizardView;
 	local WorkspaceView is workspaceView;
 	local FileDialog is openDirDlg: ();
-	local AboutDialogView is aboutDlg;
+	local AboutDialog is aboutDlg;
 	local UnsavedChangesDialogView is unsavedDlg;
 	local Node is navNode: ();
 	local Tooltip is tipOverlay: ();
@@ -39,7 +39,7 @@ Class of SuitView is IdeRootView{
 		welcomeView: WelcomeView(coord: coord);
 		wizardView: WizardView(wiz: coord:wizard());
 		workspaceView: WorkspaceView(coord: coord);
-		aboutDlg: AboutDialogView(coord: coord);
+		aboutDlg: AboutDialog(open: coord:aboutOpen());
 		unsavedDlg: UnsavedChangesDialogView(editorCoord: coord:editor());
 	}
 

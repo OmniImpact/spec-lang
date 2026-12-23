@@ -1,5 +1,6 @@
 {
   "name": "suitshowcase",
+  "displayName": "Suit Showcase",
   "version": "0.1.0",
   "description": "18-route Suit + Scrap + Wardrobe desktop widget gallery with MenuBar, NavStack, and theme switching",
   "icon": "resources/icons/app-icon.svg",

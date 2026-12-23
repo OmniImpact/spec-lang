@@ -7,7 +7,7 @@ Class is AssetBundler{
 	merge [[String]] is using: [
 		['base', 'data', [JsonMapOptions, JsonMapper]],
 		['base', 'struct', Array],
-		['base', 'sys', Bundle],
+		['base', 'sys', [Bundle, DateTime]],
 		['base', 'sys', as Dir()],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
@@ -46,14 +46,18 @@ Class is AssetBundler{
 		return mapper:serialize(source: doc);
 	}
 
-	## Packs configured assets, auto-discovered `cli.json`, and build flags into a SPECBNDL blob.
+	## Packs configured assets, auto-discovered `cli.json`, build metadata (`.specbuild/config.json`),
+	## and app icon (`.specbuild/app-icon.svg`) into a SPECBNDL blob.
 	Function of String is buildBundleBlob(
 		String is configDir,
 		Array of BundledAsset is bundledCfg,
 		String is appName,
-		String is appVersion,
-		String is appDescription,
-		Boolean is physicalPixelDimensions,
+		String is appDisplayName: '',
+		String is appVersion: '',
+		String is appDescription: '',
+		String is appCategory: '',
+		String is appIcon: '',
+		Boolean is physicalPixelDimensions: false,
 		IBuildReporter is reporter
 	){
 		errorMessage: '';
@@ -84,10 +88,28 @@ Class is AssetBundler{
 				collectBundleEntry(srcPath: autoCli, destPath: 'cli.json', dests: dests, payloads: payloads);
 			}
 		}
-		if { physicalPixelDimensions } then {
-			dests:add(item: '.specbuild/config.json');
-			payloads:add(item: '{"physicalPixelDimensions":true}');
+		if { appIcon != '' && appIcon:toLower():endsWith(suffix: '.svg') } then {
+			local String is resolvedIcon: paths:resolvePath(baseDir: configDir, relPath: appIcon);
+			if { !File:fileExists(path: resolvedIcon) && File:fileExists(path: appIcon) } then {
+				resolvedIcon: appIcon;
+			}
+			if { File:fileExists(path: resolvedIcon) } then {
+				dests:add(item: '.specbuild/app-icon.svg');
+				payloads:add(item: File:fileReadResult(path: resolvedIcon):unwrapOr(default: ''));
+			}
 		}
+		local BuildConfigDoc is cfgDoc: (
+			name: appName,
+			displayName: appDisplayName,
+			version: appVersion,
+			description: appDescription,
+			category: appCategory,
+			icon: appIcon,
+			physicalPixelDimensions: physicalPixelDimensions,
+			buildTimestamp: DateTime():utcNow():getEpochSec()
+		);
+		dests:add(item: '.specbuild/config.json');
+		payloads:add(item: JsonMapper():serialize(source: cfgDoc));
 		if { dests:length() == 0 } then { return ''; }
 		times dests:length() { (Int is pi)
 			local String is dPath: dests:get(index: pi, default: '');
@@ -161,4 +183,21 @@ Class is CliMetaDoc{
 	String is description: '';
 	String is usage: '';
 	Array of CliMetaOption is options: Array();
+}
+
+Class of JsonModel is BuildConfigDoc{
+	replace [String] is namespace: ['specbuild', 'coordinator'];
+
+	merge [[String]] is using: [
+		['base', 'data', JsonModel]
+	];
+
+	String is name: '';
+	String is displayName: '';
+	String is version: '';
+	String is description: '';
+	String is category: '';
+	String is icon: '';
+	Boolean is physicalPixelDimensions: false;
+	Int is buildTimestamp: 0;
 }

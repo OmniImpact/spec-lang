@@ -10,6 +10,7 @@ Class of SpecUnitTest is TestSpecBuild{
 		['base', 'core', SpecError],
 		['base', 'data', JsonError],
 		['base', 'data', as Json()],
+		['base', 'sys', Bundle],
 		['base', 'sys', as File()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Dir()],
@@ -147,8 +148,9 @@ Class of SpecUnitTest is TestSpecBuild{
 
 		local String is appSrc: "Class is SbApp{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\treplace Function is init(){\n\t\tline('SB_APP_OK');\n\t}\n}\n";
 		fileWrite(path: appSrcFile, content: appSrc);
+		fileWrite(path: "{{tmpDir}}/icon.svg", content: '<svg viewBox="0 0 16 16"></svg>');
 
-		local String is manifest: '{"name": "sb_app", "version": "0.1.0", "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
+		local String is manifest: '{"name": "sb_app", "displayName": "SB App", "version": "0.1.0", "description": "Test App", "icon": "icon.svg", "source": "sb_app.spec", "sourceDirs": [".", "' . stdlibDir . '", "' . compilerDir . '"], "output": "sb_app_bin"}';
 		fileWrite(path: manifestFile, content: manifest);
 
 		if { fileExists(path: outBin) } then {
@@ -162,6 +164,15 @@ Class of SpecUnitTest is TestSpecBuild{
 		local Int is buildCode: Process:execute(command: sbBin, args: Array([manifestFile]));
 		Assert:areEqualInt(0, buildCode);
 		Assert:isTrue(fileExists(path: outBin));
+
+		local Bundle is outBundle: (autoLoad: false);
+		Assert:isTrue(outBundle:loadFromFile(path: outBin));
+		local String is cfgText: outBundle:readText(path: '.specbuild/config.json', default: '');
+		Assert:isTrue(cfgText:contains(needle: '"displayName":"SB App"') || cfgText:contains(needle: '"displayName": "SB App"'));
+		Assert:isTrue(cfgText:contains(needle: '"buildTimestamp"'));
+		local Map of Any is cfgObj: Json:parse(text: cfgText) as Map of Any;
+		Assert:isTrue(Json:getInt(obj: cfgObj, key: 'buildTimestamp', default: 0) > 1700000000);
+		Assert:areEqualString('<svg viewBox="0 0 16 16"></svg>', outBundle:readText(path: '.specbuild/app-icon.svg', default: ''));
 
 		local Int is runCode: Process:execute(command: outBin, args: Array());
 		Assert:areEqualInt(0, runCode);

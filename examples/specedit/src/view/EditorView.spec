@@ -8,10 +8,10 @@ Class of SuitView is EditorView{
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', ISuitDialog],
 		['base', 'stitch', [Bar, MenuBar, MenuContext, ScrollView, SelectDropdown, SuitView, TabContainer, Tooltip]],
-		['base', 'wardrobe', [CodeEditorView, FileTreeView]],
+		['base', 'wardrobe', [AboutDialog, CodeEditorView, FileTreeView]],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specedit', 'util', [EditorMenuController, SpecEditNumerics, SpecEditStrings]],
-		['specedit', 'view', [AboutDialogView, ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
+		['specedit', 'view', [ConflictAlertDialogView, ConflictBannerView, FileSearchPopoverView, FindReplaceBarView, UndoHistoryPopoverView, WelcomeView]],
 		['specedit', 'view', 'settings', SettingsDialogView],
 		['specedit', 'coordinator', 'interfaces', IEditorCoordinator]
 	];
@@ -48,7 +48,7 @@ Class of SuitView is EditorView{
 
 	replace Function of Array of ISuitDialog is dialogs(){
 		Array([
-			AboutDialogView(coord: coord:about()) as ISuitDialog,
+			AboutDialog(open: coord:about():getOpen()) as ISuitDialog,
 			SettingsDialogView(coord: coord:settings()) as ISuitDialog,
 			ConflictAlertDialogView(coord: coord:conflict()) as ISuitDialog,
 			FileDialog(

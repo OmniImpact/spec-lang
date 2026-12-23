@@ -12,10 +12,11 @@ Class of SuitView is SpecDrawView{
 		['base', 'suit', 'layout', [Column, GridFlexH, GridFlexPanel, GridFlexV, Node]],
 		['base', 'scrap', [TabToolbar, TabToolbarContainer, TabToolbarGroup]],
 		['base', 'stitch', [Bar, Button, Label, MenuBar, NumberInput, ScrollView, Slider, SuitView, TabContainer]],
+		['base', 'wardrobe', AboutDialog],
 		['base', 'wardrobe', 'file', FileDialog],
 		['specdraw', 'util', [DrawMenuUtil, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'view', [
-			AboutDialogView, DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
+			DrawCanvasScrap, LayersView, PaletteView, PropertiesView, ToolboxView, WelcomeDialogView
 		]],
 		['specdraw', 'coordinator', 'interfaces', ISpecDrawCoordinator]
 	];
@@ -38,7 +39,7 @@ Class of SuitView is SpecDrawView{
 	replace Function of Array of ISuitDialog is dialogs(){
 		return Array([
 			WelcomeDialogView(coord: coord:welcome()) as ISuitDialog,
-			AboutDialogView(coord: coord:about()) as ISuitDialog,
+			AboutDialog(open: coord:about():isOpen()) as ISuitDialog,
 			FileDialog(
 				open: coord:fileDialog():getOpen(),
 				saveMode: coord:fileDialog():getSaveMode(),

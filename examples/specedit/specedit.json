@@ -1,5 +1,6 @@
 {
   "name": "specedit",
+  "displayName": "SpecEdit",
   "version": "0.1.0",
   "description": "Text Editor Built in Spec",
   "icon": "resources/icons/app-icon.svg",

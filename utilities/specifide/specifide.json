@@ -1,5 +1,6 @@
 {
   "name": "specifide",
+  "displayName": "Specifide",
   "version": "0.1.0",
   "description": "Specifide - the Spec IDE",
   "icon": "resources/icons/app-icon.svg",

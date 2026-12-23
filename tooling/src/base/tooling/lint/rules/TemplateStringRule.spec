@@ -257,13 +257,41 @@ Class of LintRule is TemplateStringRule{
 		traverseExpression(expr: expr, issues: issues);
 	}
 
+	local Function of Boolean is isAsciiDigit(String is ch){
+		if { ch:length() == 0 } then { return false; }
+		local Int is code: ch:byteAt(index: 0);
+		return code >= 48 && code <= 57;
+	}
+
+	local Function of Boolean is lineHasConcatDot(String is ln){
+		local Int is n: ln:length();
+		local Int is i: 0;
+		while { i < n } {
+			if { ln:charAt(index: i, default: '') == '.' } then {
+				local Boolean is prevDigit: i > 0 && isAsciiDigit(ch: ln:charAt(index: i - 1, default: ''));
+				local Boolean is nextDigit: i + 1 < n && isAsciiDigit(ch: ln:charAt(index: i + 1, default: ''));
+				if { !prevDigit && !nextDigit } then {
+					return true;
+				}
+			}
+			i++;
+		}
+		return false;
+	}
+
 	local Function of Boolean is hasDotNearLine(Int is startLn){
 		local Int is ln: startLn;
 		local Int is maxLn: startLn + 6;
 		if { maxLn > maskedLines:length() } then { maxLn: maskedLines:length(); }
 		while { ln <= maxLn } {
-			if { ln >= 1 && maskedLines:get(index: ln - 1):contains(needle: '.') } then {
-				return true;
+			if { ln >= 1 } then {
+				local String is mline: maskedLines:get(index: ln - 1);
+				if { lineHasConcatDot(ln: mline) } then {
+					return true;
+				}
+				if { mline:contains(needle: ';') } then {
+					return false;
+				}
 			}
 			ln++;
 		}

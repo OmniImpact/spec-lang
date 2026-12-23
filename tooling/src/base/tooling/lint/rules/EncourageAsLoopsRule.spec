@@ -58,8 +58,8 @@ Class of LintRule is EncourageAsLoopsRule{
 
 	replace Function is checkClass(ClassInfo is classDef, [LintIssue] is issues){
 		currentClass: classDef:name;
-		# Exclude Loops definition itself, compiler-synthesized Enums, and held methods (no instance ':')
-		if { currentClass != 'Loops' && classDef:baseClass != 'Enum' } then {
+		# Exclude Loops/Conditional floor wrappers, compiler-synthesized Enums, and held methods (no instance ':')
+		if { currentClass != 'Loops' && currentClass != 'Conditional' && classDef:baseClass != 'Enum' } then {
 			times classDef:members:length() { (Int is mi)
 				local Member is m: classDef:members:get(index: mi);
 				if { m:kind == MemberKind:METHOD && !m:hasModifier(kw: Keyword:HELD) } then {

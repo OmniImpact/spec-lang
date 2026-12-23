@@ -5,10 +5,8 @@
 Class is Unicode{
 	replace [String] is namespace: ['base', 'unicode'];
 
-	replace [[String]] is using: [
+	merge [[String]] is using: [
 		['base', 'sys', as Lazy()],
-		['base', 'sys', as Conditional()],
-		['base', 'sys', as Loops()],
 		['base', 'struct', [Array, Map]]
 	];
 

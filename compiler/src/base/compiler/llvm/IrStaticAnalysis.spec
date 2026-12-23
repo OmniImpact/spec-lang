@@ -167,6 +167,11 @@ Class is IrStaticAnalysis{
 				Statement:Return: local Function(Expression is e, Boolean is hr){
 					if { hr && bodyUsesDeferInExpr(expr: e) } then { hit: true; }
 				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					times fargs:length() { (Int is fi)
+						if { bodyUsesDeferInExpr(expr: fargs:get(index: fi):value) } then { hit: true; }
+					}
+				},
 				Statement:Expr: local Function(Expression is e){
 					if { bodyUsesDeferInExpr(expr: e) } then { hit: true; }
 				}
@@ -194,6 +199,11 @@ Class is IrStaticAnalysis{
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
 					if { hr } then { collectDeclNamesInExpr(expr: e, decls: decls); }
+				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					times fargs:length() { (Int is fi)
+						collectDeclNamesInExpr(expr: fargs:get(index: fi):value, decls: decls);
+					}
 				}
 			] default {}
 		}
@@ -301,6 +311,13 @@ Class is IrStaticAnalysis{
 				Statement:Return: local Function(Expression is e, Boolean is hr){
 					if { hr } then {
 						safe: inlineReceiverExprSafe(expr: e, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+					}
+				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					local Int is fi: 0;
+					while { safe && fi < fargs:length() } {
+						safe: inlineReceiverExprSafe(expr: fargs:get(index: fi):value, fnParams: fnParams, untypedFnParams: untypedFnParams, asStmt: false);
+						fi++;
 					}
 				}
 			] default {}
@@ -824,6 +841,11 @@ Class is IrStaticAnalysis{
 				},
 				Statement:Return: local Function(Expression is e, Boolean is hr){
 					if { hr } then { collectAllAnonCapturesInExpr(expr: e, decls: decls, out: out); }
+				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					times fargs:length() { (Int is fi)
+						collectAllAnonCapturesInExpr(expr: fargs:get(index: fi):value, decls: decls, out: out);
+					}
 				}
 			] default {}
 		}
@@ -1128,6 +1150,11 @@ Class is IrStaticAnalysis{
 				Statement:Return: local Function(Expression is re, Boolean is hr){
 					if { hr } then {
 						collectCallsInExpr(expr: re, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
+					}
+				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					times fargs:length() { (Int is fi)
+						collectCallsInExpr(expr: fargs:get(index: fi):value, fnVars: fnVars, outCalls: outCalls, curClsName: curClsName);
 					}
 				},
 				Statement:Expr: local Function(Expression is es){
@@ -1496,6 +1523,14 @@ Class is IrStaticAnalysis{
 				},
 				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
 					return hr && paramEscapesInExpr(expr: re);
+				},
+				Statement:Forward: local Function of Boolean([NamedArg] is fargs){
+					local Int is fi: 0;
+					while { fi < fargs:length() } {
+						if { paramEscapesInExpr(expr: fargs:get(index: fi):value) } then { return true; }
+						fi++;
+					}
+					return false;
 				},
 				Statement:Expr: local Function of Boolean(Expression is es){
 					return paramEscapesInExpr(expr: es);
@@ -2250,6 +2285,11 @@ Class is IrStaticAnalysis{
 				Statement:Return: local Function(Expression is returnExpr, Boolean is hasReturnExpr){
 					if { hasReturnExpr } then {
 						collectFreeInExpr(expr: returnExpr, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
+					}
+				},
+				Statement:Forward: local Function([NamedArg] is fargs){
+					times fargs:length() { (Int is fi)
+						collectFreeInExpr(expr: fargs:get(index: fi):value, bound: bound, outerSlots: outerSlots, seen: seen, out: out);
 					}
 				},
 				Statement:Expr: local Function(Expression is exprStmt){
