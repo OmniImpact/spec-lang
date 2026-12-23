@@ -3,6 +3,7 @@
   "version": "0.2.0",
   "description": "Pure-Spec CLI DAP debugger driving gdb -i dap / lldb-dap without Python",
   "usage": "specdbg [options] <binary> [target-args...]",
+  "stopAtFirstPositional": true,
   "options": [
     {
       "short": "b",

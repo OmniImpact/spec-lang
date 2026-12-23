@@ -163,6 +163,13 @@ Class of SpecUnitTest is TestSpecDbg{
 		Assert:isTrue(jsonOut:contains(needle: '"stopped":true'));
 		Assert:isTrue(jsonOut:contains(needle: '"frames":['));
 		Assert:isTrue(jsonOut:contains(needle: '"42"'));
+
+		# 3. Zero-flag invocation auto-enables batch mode off-TTY and forwards target flags without `--`
+		local String is zeroFlagOut: runSpecDbg(args: Array([
+			targetBin, '-i', 'demo.spec', '--unknown-target-flag'
+		]));
+		Assert:isTrue(zeroFlagOut:contains(needle: 'SPECDBG:'));
+		Assert:isTrue(zeroFlagOut:contains(needle: 'exited'));
 	}
 
 	## Verifies DWARF column decoding, threads(), readMemory(), and disassemble() on DapClient.

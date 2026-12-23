@@ -154,8 +154,9 @@ Class is Arc{
 	}
 
 	Function is unlockRoots(Int is st){
-		if { !base:sysinternal:Mem:isMultithreaded() } then { return; }
-		Mem:atomicStoreI64(addr: st + 24, val: 0);
+		if { Mem:loadI64(ptr: st, byteOffset: 24) != 0 } then {
+			Mem:atomicStoreI64(addr: st + 24, val: 0);
+		}
 	}
 
 	Function is rootsGrow(Int is st){

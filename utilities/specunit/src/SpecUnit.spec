@@ -707,6 +707,13 @@ Class is SpecUnit{
 			if { toolDir == '' && ToolchainConfig:isToolingDir(dir: 'tooling/src') } then { toolDir: 'tooling/src'; }
 			if { toolDir != '' } then { dirs:add(item: toolDir); }
 		}
+		local Boolean is hasCompiler: false;
+		each dirs { (String is d)
+			if { ToolchainConfig:isCompilerDir(dir: d) } then { hasCompiler: true; }
+		}
+		if { !hasCompiler && ToolchainConfig:isCompilerDir(dir: 'compiler/src') } then {
+			dirs:add(item: 'compiler/src');
+		}
 		return dirs;
 	}
 
