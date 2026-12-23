@@ -6,19 +6,16 @@ Class of IRunnerControllerCoordinator is RunnerControllerCoordinator{
 	replace [String] is namespace: ['specwidgets', 'coordinator'];
 
 	merge [[String]] is using: [
-		['base', 'struct', [Array, List, Map]],
-		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, TextEmitter]],
+		['base', 'struct', [Array, Map]],
+		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter]],
 		['specwidgets', 'model', [WidgetDoc, WidgetItem]],
 		['specwidgets', 'coordinator', 'interfaces', IRunnerControllerCoordinator]
 	];
 
 	local IntEmitter is revEm: (initial: 1);
-	local ListEmitter of Array of String is controlRowsEm: ();
+	local StringListEmitter is keysEm: ();
 	local BoolEmitter is hasKeysEm: (initial: false);
 	local BoolEmitter is noKeysEm: (initial: true);
-	local TextEmitter is selectedKeyEm: (initial: '');
-	local TextEmitter is selectedValEm: (initial: '');
-	local Int is selectedKeyIdx: 0;
 	local Array of String is keys: Array();
 	local Map of String is values: Map();
 	local WidgetDoc is doc: ();
@@ -33,35 +30,21 @@ Class of IRunnerControllerCoordinator is RunnerControllerCoordinator{
 		:doc: doc;
 		:onTextChanged: onTextChanged;
 		:onCloseRequested: onCloseRequested;
-		rebuildKeys();
+		rebuildKeys(forceEmit: true);
 	}
 
 	## Updates the live [WidgetDoc] when edited in the main designer while running.
 	Function is syncDoc(WidgetDoc is nextDoc){
 		doc: nextDoc;
-		rebuildKeys();
+		rebuildKeys(forceEmit: false);
 		revEm:emit(value: revEm:current() + 1);
 	}
 
 	replace Function of IntEmitter is revision(){ return revEm; }
-	replace Function of ListEmitter of Array of String is controlRows(){ return controlRowsEm; }
+	replace Function of StringListEmitter is keysEmitter(){ return keysEm; }
 	replace Function of BoolEmitter is hasControlKeys(){ return hasKeysEm; }
 	replace Function of BoolEmitter is hasNoControlKeys(){ return noKeysEm; }
-	replace Function of TextEmitter is selectedKeyLabel(){ return selectedKeyEm; }
-	replace Function of TextEmitter is selectedValue(){ return selectedValEm; }
 	replace Function of Array of String is controlKeys(){ return keys; }
-
-	replace Function is selectKeyIndex(Int is index){
-		if { index < 0 || index >= keys:length() } then { return; }
-		selectedKeyIdx: index;
-		syncKeyEmitters();
-	}
-
-	replace Function is setSelectedValue(String is value){
-		if { selectedKeyIdx < 0 || selectedKeyIdx >= keys:length() } then { return; }
-		local String is k: keys:get(index: selectedKeyIdx);
-		setValue(key: k, value: value);
-	}
 
 	replace Function of String is valueForKey(String is key){
 		return values:get(key: key, default: '');
@@ -71,7 +54,6 @@ Class of IRunnerControllerCoordinator is RunnerControllerCoordinator{
 		values:set(key: key, value: value);
 		local Function(String, String) is cb: onTextChanged;
 		cb(key, value);
-		syncKeyEmitters();
 	}
 
 	replace Function is closeRun(){
@@ -83,44 +65,45 @@ Class of IRunnerControllerCoordinator is RunnerControllerCoordinator{
 		return true;
 	}
 
-	local Function is rebuildKeys(){
-		keys: Array();
+	local Function of Boolean is sameKeyList(Array of String is a, Array of String is b){
+		if { a:length() != b:length() } then { return false; }
+		local Int is i: 0;
+		while { i < a:length() } {
+			if { a:get(index: i) != b:get(index: i) } then { return false; }
+			i: i + 1;
+		}
+		return true;
+	}
+
+	local Function is rebuildKeys(Boolean is forceEmit){
+		local Array of String is nextKeys: Array();
 		doc:controllableTextItems():each(action: local Function(WidgetItem is item){
-			if { !keys:contains(search: item:controlKey) } then {
-				keys:add(item: item:controlKey);
+			if { !nextKeys:contains(search: item:controlKey) } then {
+				nextKeys:add(item: item:controlKey);
 				if { !values:has(key: item:controlKey) } then {
 					values:set(key: item:controlKey, value: item:text);
 				}
 			}
 		});
 		doc:variables:each(action: local Function(String is vk){
-			if { !keys:contains(search: vk) } then {
-				keys:add(item: vk);
+			if { !nextKeys:contains(search: vk) } then {
+				nextKeys:add(item: vk);
 				if { !values:has(key: vk) } then {
 					values:set(key: vk, value: '');
 				}
 			}
 		});
-		if { selectedKeyIdx >= keys:length() } then { selectedKeyIdx: 0; }
-		syncKeyEmitters();
-	}
-
-	local Function is syncKeyEmitters(){
+		local Boolean is changed: forceEmit || !sameKeyList(a: keys, b: nextKeys);
+		keys: nextKeys;
 		local Boolean is hasAny: keys:length() > 0;
 		hasKeysEm:emit(value: hasAny);
 		noKeysEm:emit(value: !hasAny);
-		local [Array of String] is rows: [];
-		keys:each(action: local Function(String is k){
-			rows:push(item: Array([k, values:get(key: k, default: '')]));
-		});
-		controlRowsEm:emit(value: rows);
-		if { hasAny && selectedKeyIdx >= 0 && selectedKeyIdx < keys:length() } then {
-			local String is sk: keys:get(index: selectedKeyIdx);
-			selectedKeyEm:emit(value: sk);
-			selectedValEm:emit(value: values:get(key: sk, default: ''));
-		} else {
-			selectedKeyEm:emit(value: '');
-			selectedValEm:emit(value: '');
+		if { changed } then {
+			local [String] is keyList: [];
+			keys:each(action: local Function(String is k){
+				keyList:push(item: k);
+			});
+			keysEm:emit(value: keyList);
 		}
 	}
 }

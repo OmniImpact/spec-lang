@@ -164,6 +164,10 @@ Class is FfmpegState{
 	## Lazily loads FFmpeg shared libraries from [libsDir] or `<exeDir>/libs` in dependency order.
 	Function of Boolean is ensureLoaded(String is libsDir){
 		if { loaded } then { return true; }
+		if { FfmpegAbi:LIBAVFORMAT_VERSION_MAJOR == 0 } then {
+			tried: true;
+			return false;
+		}
 		if { tried && libsDir == '' } then { return false; }
 		tried: true;
 		local String is os: Process:osName();

@@ -61,6 +61,17 @@ Class is BindingsBuilder{
 		return s;
 	}
 
+	local Function of Boolean is isLibSkipped(String is libName){
+		if { libName == '' } then { return false; }
+		local String is target: libName:trim():toLower();
+		local Array of String is skipList: Process:getEnv(key: 'SPEC_SKIP_LIBS', default: ''):split(delimiter: ',');
+		local Boolean is hit: false;
+		each skipList { (String is entry)
+			if { entry:trim():toLower() == target } then { hit: true; }
+		}
+		return hit;
+	}
+
 	local Function of Boolean is matchesOs(Array of String is osList, String is curOs){
 		if { osList:length() == 0 } then { return true; }
 		local Boolean is hit: false;
@@ -159,9 +170,11 @@ Class is BindingsBuilder{
 				markerSig: "{{mp}}:{{Dir:fileSize(path: mp)}}";
 			}
 		}
+		local Boolean is stubMode: isLibSkipped(libName: bs:lib);
+		local String is stubFlag: if({ stubMode }, { '1' }, { '0' });
 		local String is specContent: File:fileReadResult(path: specPath):unwrapOr(default: '');
 		local String is tplContent: File:fileReadResult(path: tplPath):unwrapOr(default: '');
-		local String is stamp: "os={{os}}\narch={{arch}}\nincs={{incDirs:join(separator: ';')}}\nmarker={{markerSig}}\n---SPEC---\n{{specContent}}\n---TPL---\n{{tplContent}}";
+		local String is stamp: "os={{os}}\narch={{arch}}\nstub={{stubFlag}}\nincs={{incDirs:join(separator: ';')}}\nmarker={{markerSig}}\n---SPEC---\n{{specContent}}\n---TPL---\n{{tplContent}}";
 		local String is stampPath: "{{genRoot}}/.{{sanitizeKey(raw: bs:output)}}.stamp";
 		if { !noCache && File:fileExists(path: outPath) && File:fileExists(path: stampPath) } then {
 			local String is prevStamp: File:fileReadResult(path: stampPath):unwrapOr(default: '');
@@ -172,9 +185,13 @@ Class is BindingsBuilder{
 		}
 
 		local Array of String is args: Array(['-b', specPath, '-t', tplPath, '-o', outPath]);
-		times incDirs:length() { (Int is ai)
-			args:add(item: '-I');
-			args:add(item: incDirs:get(index: ai));
+		if { stubMode } then {
+			args:add(item: '--stub');
+		} else {
+			times incDirs:length() { (Int is ai)
+				args:add(item: '-I');
+				args:add(item: incDirs:get(index: ai));
+			}
 		}
 		local Int is rc: Process:execute(command: specBindBin, args: args);
 		if { rc != 0 } then {

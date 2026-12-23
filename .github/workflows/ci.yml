@@ -29,6 +29,7 @@ jobs:
         run: |
           for m in \
             utilities/specbuild/specbuild.json \
+            utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
@@ -76,7 +77,7 @@ jobs:
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-linux.tar.gz -C dist/stage-spec .
-          cp bin/specbuild bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
+          cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-linux.tar.gz -C dist/stage-utilities .
           cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
           tar -czf dist/examples-linux.tar.gz -C dist/stage-examples .
@@ -104,6 +105,7 @@ jobs:
         run: |
           for m in \
             utilities/specbuild/specbuild.json \
+            utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
@@ -151,7 +153,7 @@ jobs:
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-linux-arm64.tar.gz -C dist/stage-spec .
-          cp bin/specbuild bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
+          cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-linux-arm64.tar.gz -C dist/stage-utilities .
           cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
           tar -czf dist/examples-linux-arm64.tar.gz -C dist/stage-examples .
@@ -181,6 +183,7 @@ jobs:
         run: |
           for m in \
             utilities/specbuild/specbuild.json \
+            utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
@@ -228,7 +231,7 @@ jobs:
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
           cp bin/spec dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-osx.tar.gz -C dist/stage-spec .
-          cp bin/specbuild bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
+          cp bin/specbuild bin/specbind bin/specdbg bin/specinit bin/speclint bin/speclsp bin/spectoolkit bin/specunit dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-osx.tar.gz -C dist/stage-utilities .
           cp bin/cleodbg bin/cleopi bin/cleoweather bin/helloworld bin/specdraw bin/specedit bin/specmedia bin/specserv bin/specservui bin/specterm bin/specwidgets bin/suithelloworld bin/suitshape3d bin/suitshowcase bin/theoedit bin/theofractal bin/theojack bin/theosynth dist/reports/specunit-examples.txt dist/stage-examples/
           tar -czf dist/examples-osx.tar.gz -C dist/stage-examples .
@@ -274,6 +277,7 @@ jobs:
           export SPEC_BIN="bin/spec-asan"
           bin/spec-asan --quiet -i utilities/specbuild/src/SpecBuild.spec -s utilities/specbuild/src -s stdlib/src -s compiler/src -s tooling/src -o bin/specbuild
           for m in \
+            utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
@@ -320,6 +324,7 @@ jobs:
           /tmp/specbuild-boot.exe utilities/specbuild/specbuild.json
           rm -f /tmp/specbuild-boot.exe
           for m in \
+            utilities/specbind/specbind.json \
             utilities/specdbg/specdbg.json \
             utilities/specinit/specinit.json \
             utilities/speclint/speclint.json \
@@ -363,7 +368,7 @@ jobs:
           mkdir -p dist/stage-spec dist/stage-utilities dist/stage-examples
           cp bin/spec.exe dist/reports/specunit-compiler-stdlib.txt dist/stage-spec/
           tar -czf dist/spec-win.tar.gz -C dist/stage-spec .
-          cp bin/specbuild.exe bin/specdbg.exe bin/specinit.exe bin/speclint.exe bin/speclsp.exe bin/spectoolkit.exe bin/specunit.exe dist/reports/specunit-utilities.txt dist/stage-utilities/
+          cp bin/specbuild.exe bin/specbind.exe bin/specdbg.exe bin/specinit.exe bin/speclint.exe bin/speclsp.exe bin/spectoolkit.exe bin/specunit.exe dist/reports/specunit-utilities.txt dist/stage-utilities/
           tar -czf dist/utilities-win.tar.gz -C dist/stage-utilities .
           cp bin/cleodbg.exe bin/cleopi.exe bin/cleoweather.exe bin/helloworld.exe bin/specdraw.exe bin/specedit.exe bin/specmedia.exe bin/specserv.exe bin/specservui.exe bin/specterm.exe bin/specwidgets.exe bin/suithelloworld.exe bin/suitshape3d.exe bin/suitshowcase.exe bin/theoedit.exe bin/theofractal.exe bin/theojack.exe bin/theosynth.exe dist/reports/specunit-examples.txt dist/stage-examples/
           tar -czf dist/examples-win.tar.gz -C dist/stage-examples .
