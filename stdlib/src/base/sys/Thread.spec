@@ -74,22 +74,22 @@ Class is Thread{
 	## Acquires an OS mutex [handle].
 	Function is mutexLock(Int is handle){
 		if { Process:isLinux } then {
-			Thread:linAbi:mutexLock(handle: handle);
+			LinuxThreadAbi:lockFast(handle: handle);
 		} else if { Process:isMacOs } then {
-			Thread:macAbi:mutexLock(handle: handle);
+			MacOsThreadAbi:lockFast(handle: handle);
 		} else {
-			Thread:winAbi:mutexLock(handle: handle);
+			WindowsThreadAbi:lockFast(handle: handle);
 		}
 	}
 
 	## Releases an OS mutex [handle].
 	Function is mutexUnlock(Int is handle){
 		if { Process:isLinux } then {
-			Thread:linAbi:mutexUnlock(handle: handle);
+			LinuxThreadAbi:unlockFast(handle: handle);
 		} else if { Process:isMacOs } then {
-			Thread:macAbi:mutexUnlock(handle: handle);
+			MacOsThreadAbi:unlockFast(handle: handle);
 		} else {
-			Thread:winAbi:mutexUnlock(handle: handle);
+			WindowsThreadAbi:unlockFast(handle: handle);
 		}
 	}
 
@@ -143,33 +143,33 @@ Class is Thread{
 	## Atomically releases [mutex] and waits on condition variable [cond], re-acquiring [mutex] before returning.
 	Function is condWait(Int is cond, Int is mutex){
 		if { Process:isLinux } then {
-			Thread:linAbi:condWait(cond: cond, mutex: mutex);
+			LinuxThreadAbi:waitFast(cond: cond, mutex: mutex);
 		} else if { Process:isMacOs } then {
-			Thread:macAbi:condWait(cond: cond, mutex: mutex);
+			MacOsThreadAbi:waitFast(cond: cond, mutex: mutex);
 		} else {
-			Thread:winAbi:condWait(cond: cond, mutex: mutex);
+			WindowsThreadAbi:waitFast(cond: cond, mutex: mutex);
 		}
 	}
 
 	## Wakes one thread waiting on condition variable [cond].
 	Function is condSignal(Int is cond){
 		if { Process:isLinux } then {
-			Thread:linAbi:condSignal(cond: cond);
+			LinuxThreadAbi:signalFast(cond: cond);
 		} else if { Process:isMacOs } then {
-			Thread:macAbi:condSignal(cond: cond);
+			MacOsThreadAbi:signalFast(cond: cond);
 		} else {
-			Thread:winAbi:condSignal(cond: cond);
+			WindowsThreadAbi:signalFast(cond: cond);
 		}
 	}
 
 	## Wakes all threads waiting on condition variable [cond].
 	Function is condBroadcast(Int is cond){
 		if { Process:isLinux } then {
-			Thread:linAbi:condBroadcast(cond: cond);
+			LinuxThreadAbi:broadcastFast(cond: cond);
 		} else if { Process:isMacOs } then {
-			Thread:macAbi:condBroadcast(cond: cond);
+			MacOsThreadAbi:broadcastFast(cond: cond);
 		} else {
-			Thread:winAbi:condBroadcast(cond: cond);
+			WindowsThreadAbi:broadcastFast(cond: cond);
 		}
 	}
 }

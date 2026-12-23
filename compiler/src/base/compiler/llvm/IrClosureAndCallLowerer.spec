@@ -1671,10 +1671,21 @@ Class is IrClosureAndCallLowerer{
 			b:emit(inst: IrInst:IrCall(dst: res, hasDst: true, retType: IrType:I1, callee: callee, argTypes: [IrType:Ptr], args: [q]));
 			return res;
 		}
-		if { nm == 'length' } then {
+		if { nm == 'length' || nm == 'capacity' } then {
+			local String is callee: if({ nm == 'length' }, { 'SyncQueue_length' }, { 'SyncQueue_capacity' });
 			local String is res: b:nextTmp();
-			b:emit(inst: IrInst:IrCall(dst: res, hasDst: true, retType: IrType:I64, callee: 'SyncQueue_length', argTypes: [IrType:Ptr], args: [q]));
+			b:emit(inst: IrInst:IrCall(dst: res, hasDst: true, retType: IrType:I64, callee: callee, argTypes: [IrType:Ptr], args: [q]));
 			return res;
+		}
+		if { nm == 'setCapacity' } then {
+			local Expression is limExpr: call:args:get(index: 0):value;
+			local String is limRaw: b:lowerExpr(expr: limExpr);
+			local String is limV: b:castIfNeeded(val: limRaw, fromTy: b:irTypeForSem(st: limExpr:getSemType()), toTy: IrType:I64);
+			b:emit(inst: IrInst:IrCall(
+				dst: '', hasDst: false, retType: IrType:Void,
+				callee: 'SyncQueue_setCapacity', argTypes: [IrType:Ptr, IrType:I64], args: [q, limV]
+			));
+			return '';
 		}
 		return '';
 	}

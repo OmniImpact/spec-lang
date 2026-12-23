@@ -293,20 +293,52 @@ Class of ThreadAbi is LinuxThreadAbi{
 		Mem:free(ptr: handle);
 	}
 
-	replace Function is mutexLock(Int is handle){
+	held Function is lockFast(Int is handle){
 		if { handle == 0 } then { return; }
-		local Int is f: fnAt(slot: 8);
-		if { f != 0 } then {
-			DynLib:callI32(f, handle as RawPtr);
-		}
+		local Int is t: LinuxThreadAbi:fnTable;
+		if { t == 0 } then { return; }
+		local Int is f: Mem:loadI64(ptr: t, byteOffset: 64);
+		if { f != 0 } then { DynLib:callI32(f, handle as RawPtr); }
+	}
+
+	held Function is unlockFast(Int is handle){
+		if { handle == 0 } then { return; }
+		local Int is t: LinuxThreadAbi:fnTable;
+		if { t == 0 } then { return; }
+		local Int is f: Mem:loadI64(ptr: t, byteOffset: 72);
+		if { f != 0 } then { DynLib:callI32(f, handle as RawPtr); }
+	}
+
+	held Function is waitFast(Int is cond, Int is mutex){
+		if { cond == 0 || mutex == 0 } then { return; }
+		local Int is t: LinuxThreadAbi:fnTable;
+		if { t == 0 } then { return; }
+		local Int is f: Mem:loadI64(ptr: t, byteOffset: 96);
+		if { f != 0 } then { DynLib:callI32(f, cond as RawPtr, mutex as RawPtr); }
+	}
+
+	held Function is signalFast(Int is cond){
+		if { cond == 0 } then { return; }
+		local Int is t: LinuxThreadAbi:fnTable;
+		if { t == 0 } then { return; }
+		local Int is f: Mem:loadI64(ptr: t, byteOffset: 104);
+		if { f != 0 } then { DynLib:callI32(f, cond as RawPtr); }
+	}
+
+	held Function is broadcastFast(Int is cond){
+		if { cond == 0 } then { return; }
+		local Int is t: LinuxThreadAbi:fnTable;
+		if { t == 0 } then { return; }
+		local Int is f: Mem:loadI64(ptr: t, byteOffset: 112);
+		if { f != 0 } then { DynLib:callI32(f, cond as RawPtr); }
+	}
+
+	replace Function is mutexLock(Int is handle){
+		LinuxThreadAbi:lockFast(handle: handle);
 	}
 
 	replace Function is mutexUnlock(Int is handle){
-		if { handle == 0 } then { return; }
-		local Int is f: fnAt(slot: 9);
-		if { f != 0 } then {
-			DynLib:callI32(f, handle as RawPtr);
-		}
+		LinuxThreadAbi:unlockFast(handle: handle);
 	}
 
 	replace Function of Int is condCreate(){
@@ -332,26 +364,14 @@ Class of ThreadAbi is LinuxThreadAbi{
 	}
 
 	replace Function is condWait(Int is cond, Int is mutex){
-		if { cond == 0 || mutex == 0 } then { return; }
-		local Int is f: fnAt(slot: 12);
-		if { f != 0 } then {
-			DynLib:callI32(f, cond as RawPtr, mutex as RawPtr);
-		}
+		LinuxThreadAbi:waitFast(cond: cond, mutex: mutex);
 	}
 
 	replace Function is condSignal(Int is cond){
-		if { cond == 0 } then { return; }
-		local Int is f: fnAt(slot: 13);
-		if { f != 0 } then {
-			DynLib:callI32(f, cond as RawPtr);
-		}
+		LinuxThreadAbi:signalFast(cond: cond);
 	}
 
 	replace Function is condBroadcast(Int is cond){
-		if { cond == 0 } then { return; }
-		local Int is f: fnAt(slot: 14);
-		if { f != 0 } then {
-			DynLib:callI32(f, cond as RawPtr);
-		}
+		LinuxThreadAbi:broadcastFast(cond: cond);
 	}
 }

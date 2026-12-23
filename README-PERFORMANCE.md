@@ -11,7 +11,7 @@ All benchmark sources and the measurement harness live in [`support/benchmarks/`
 | Workload | What It Tests | Spec Result | Peak Memory | vs. C | Highlights |
 |---|---|---|---|---|---|
 | **`sort_array`** | Quicksort + comparator (4M ints) | **17.70M items/s** (`0.245s`) | **34.1 MB** | **1.35× C** | **#3 overall** (behind C++ `18.62M`, Rust `18.30M`); ahead of Java, Kotlin, C, Go, Node |
-| **`channel_pipe`** | MPSC `>>Int<<` channels (3M msgs) | **4.93M msgs/s** (`0.611s`) | **72.6 MB** | **1.11× C** | **Faster than C (`4.44M`) and C++ (`4.42M`)**; **4.0× Node** |
+| **`channel_pipe`** | MPSC `>>Int<<` channels (3M msgs) | **2.61M msgs/s** (`1.152s`) | **3.0 MB** | **0.56× C** | Bounded 4,096-slot ring buffer (`3.0 MB` RSS, ~32× less RAM than JVM); **2.17× Node** |
 | **`mc_pi`** (1T) | Tight numeric loop (1B pts) | **418.1M pts/s** (`2.393s`) | **2.6 MB** | **1.00× C** | Parity with C (`418.2M`), C++, Rust, Go, Java, Kotlin; **1.76× Node** |
 | **`mc_pi`** (8T) | Parallel compute (1B pts) | **3.15B pts/s** (`0.317s`) | **3.0 MB** | **0.97× C** | Parity with Go (`3.21B`), Rust (`3.21B`), C++ (`3.22B`), C (`3.24B`); **1.86× Node**; ~15× less RAM than JVM |
 | **`nbody`** | Mutable fields + FP math (10M steps) | **26.25M steps/s** (`0.381s`) | **2.5 MB** | **0.97× C** | Parity with C (`26.95M`), C++ (`27.14M`), Java (`26.33M`), Kotlin (`26.30M`); ahead of Node, Go |
@@ -136,16 +136,16 @@ Iterates 20,000 rounds (500 for Python/Ruby) over 4,096 heterogeneous `Shape` su
 
 | Language | Rate (msgs/s) | vs. C | Wall (s) | CPU Util | Peak RSS |
 |---|---|---|---|---|---|
-| Go | 22,432,000 | 5.06× | 0.138 | 212% | 2.5 MB |
-| Java (C2 JIT) | 13,810,000 | 3.11× | 0.265 | 182% | 96.2 MB |
-| Kotlin (JVM) | 13,620,000 | 3.07× | 0.275 | 185% | 97.9 MB |
-| Rust | 12,155,000 | 2.74× | 0.248 | 477% | 2.8 MB |
-| Ruby 3.3 (GVL) | 9,894,100 | 2.23× | 0.042 | 95% | 19.9 MB |
-| **Spec (`>>Int<<`)** | **4,926,100** | **1.11×** | **0.611** | **373%** | **72.6 MB** |
-| C (anchor) | 4,436,300 | 1.00× | 0.677 | 327% | 2.5 MB |
-| C++ | 4,421,200 | 1.00× | 0.680 | 332% | 4.3 MB |
-| Python 3.14 | 1,760,600 | 0.40× | 0.067 | 99% | 11.2 MB |
-| Node.js (v24) | 1,225,400 | 0.28× | 0.112 | 185% | 127.7 MB |
+| Go | 22,349,000 | 4.84× | 0.136 | 217% | 2.5 MB |
+| Java (C2 JIT) | 13,265,000 | 2.87× | 0.274 | 175% | 96.9 MB |
+| Rust | 12,402,000 | 2.69× | 0.243 | 479% | 2.6 MB |
+| Kotlin (JVM) | 12,447,000 | 2.69× | 0.293 | 183% | 96.9 MB |
+| Ruby 3.3 (GVL) | 9,440,000 | 2.04× | 0.043 | 91% | 20.0 MB |
+| C++ | 4,665,300 | 1.01× | 0.645 | 334% | 4.3 MB |
+| C (anchor) | 4,618,600 | 1.00× | 0.650 | 335% | 2.5 MB |
+| **Spec (`>>Int<<`)** | **2,606,400** | **0.56×** | **1.152** | **321%** | **3.0 MB** |
+| Python 3.14 | 1,749,000 | 0.38× | 0.068 | 99% | 11.2 MB |
+| Node.js (v24) | 1,201,800 | 0.26× | 0.113 | 181% | 126.2 MB |
 
 ---
 

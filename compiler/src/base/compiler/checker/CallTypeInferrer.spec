@@ -1561,6 +1561,23 @@ Class is CallTypeInferrer{
 				}
 				SemTypes:INT
 			},
+			'capacity': {
+				if { call:args:length() != 0 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:capacity()' takes no arguments.");
+				}
+				SemTypes:INT
+			},
+			'setCapacity': {
+				if { call:args:length() != 1 } then {
+					tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:setCapacity(limit:)' requires 1 argument.");
+				} else {
+					local SemType is limSem: tc:inferExpressionType(expr: call:args:get(index: 0):value, expected: SemTypes:INT);
+					if { !tc:isAssignableSem(targetSem: SemTypes:INT, sourceSem: limSem) } then {
+						tc:addError(line: tc:currentLine, msg: "Queue '>>{{eDisp}}<<:setCapacity' expects 'Int', found '{{limSem:toDisplayString()}}'.");
+					}
+				}
+				SemTypes:VOID
+			},
 			else: {
 				tc:addError(line: tc:currentLine, msg: "Queue type '>>{{eDisp}}<<' has no method '{{method}}'.");
 				SemTypes:ANY

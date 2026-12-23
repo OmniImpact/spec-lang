@@ -10,6 +10,9 @@ Class is RuntimeSymbols{
 	held String is POOL_RELEASE_TRANSFER: 'spec_pool_release_to_transfer';
 	held String is CLAIM_POOL: 'spec_claim_pool';
 	held String is MEM_CLAIM_POOL_ADDR: '__spec_mem_claim_pool_addr';
+	held String is RT_BOX_GET: 'spec_rt_box_get';
+	held String is RT_BOX_SET: 'spec_rt_box_set';
+	held String is STRING_CONCAT: 'spec_string_concat';
 	held String is RT_CPU_HAS_SIMD: 'spec_rt_cpu_has_simd';
 	held String is RT_DYNLIB_OPEN: 'spec_rt_dynlib_open';
 	held String is RT_DYNLIB_SYM: 'spec_rt_dynlib_sym';
@@ -61,7 +64,11 @@ Class is RuntimeSymbols{
 
 	## True when [callee] claims an object onto the thread-local claim pool.
 	held Function of Boolean is isPoolClaim(String is callee){
-		return callee == RuntimeSymbols:CLAIM_POOL || callee == RuntimeSymbols:MEM_CLAIM_POOL_ADDR;
+		return callee == RuntimeSymbols:CLAIM_POOL
+			|| callee == RuntimeSymbols:MEM_CLAIM_POOL_ADDR
+			|| callee == RuntimeSymbols:RT_BOX_GET
+			|| callee == RuntimeSymbols:RT_BOX_SET
+			|| callee == RuntimeSymbols:STRING_CONCAT;
 	}
 
 	## True when [callee] is a pure read-only runtime memory/math/query intrinsic that

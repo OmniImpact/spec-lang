@@ -182,6 +182,64 @@ Class of SpecUnitTest is TestThreadSafeTypes{
 		Assert:areEqualInt(60, sum);
 	}
 
+	Function is testQueueRingWraparoundAndBoundedCapacity(){
+		# 1. Unbounded scalar ring wraparound + growth across wrapped boundary
+		local >>Int<< is iq: ();
+		Assert:areEqualInt(0, iq:capacity());
+		times 40 { (Int is i) iq:push(item: i); }
+		times 30 { (Int is i) Assert:areEqualInt(i, iq:pop(default: -1)); }
+		# head=30, tail=40, count=10 -> push 100 more to force wraparound + growth
+		times 100 { (Int is i) iq:push(item: 40 + i); }
+		Assert:areEqualInt(110, iq:length());
+		times 110 { (Int is i) Assert:areEqualInt(30 + i, iq:pop(default: -1)); }
+		Assert:isTrue(iq:isEmpty());
+
+		# 2. Unbounded ARC object ring wraparound + growth + drain
+		local >>String<< is sq: ();
+		times 50 { (Int is i) sq:push(item: "s{{i}}"); }
+		times 35 { (Int is i) Assert:areEqualString("s{{i}}", sq:pop(default: '')); }
+		times 80 { (Int is i) sq:push(item: "s{{50 + i}}"); }
+		Assert:areEqualInt(95, sq:length());
+		local Array of String is drained: Array();
+		sq:drain(onItem: local Function(String is s){ drained:add(item: s); });
+		Assert:areEqualInt(95, drained:length());
+		Assert:areEqualString('s35', drained:get(index: 0));
+		Assert:areEqualString('s129', drained:get(index: 94));
+		Assert:isTrue(sq:isEmpty());
+
+		# 3. Bounded scalar queue with concurrent backpressure across threads
+		local >>Int<< is bq: ();
+		bq:setCapacity(limit: 8);
+		Assert:areEqualInt(8, bq:capacity());
+		local Int is bSum: 0;
+		local Int is expectedSum: 0;
+		times 200 { (Int is i) expectedSum: expectedSum + i; }
+		ThreadScope:open(body: local Function(ThreadScope is scope){
+			scope:spawn(task: local Function(){
+				times 200 { (Int is i) bq:push(item: i); }
+				bq:close();
+			});
+			while { bq:tryTake(action: local Function(Int is n){ bSum: bSum + n; }) } {}
+		});
+		Assert:areEqualInt(expectedSum, bSum);
+
+		# 4. Bounded ARC queue: close() unblocks a producer waiting on a full ring
+		local >>String<< is bsq: ();
+		bsq:setCapacity(limit: 2);
+		bsq:push(item: 'a');
+		bsq:push(item: 'b');
+		local |Int| is prodDone: (0);
+		ThreadScope:open(body: local Function(ThreadScope is scope){
+			scope:spawn(task: local Function(){
+				bsq:push(item: 'c');
+				prodDone:set(value: 1);
+			});
+			Assert:areEqualString('a', bsq:take(default: ''));
+			bsq:close();
+		});
+		Assert:areEqualInt(1, prodDone:get());
+	}
+
 	Function is testMultiParamGenericMethods(){
 		local PairMapper is pm: ();
 		local <<Array of String>> is words: Array(['a', 'bb', 'ccc']);

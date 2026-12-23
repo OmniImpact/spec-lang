@@ -13,7 +13,7 @@ Class is ChannelPipe{
 		['base', 'struct', Array],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
-		['base', 'sys', 'thread', [ThreadScope, Task]]
+		['base', 'sys', 'thread', ThreadScope]
 	];
 
 	replace Function of Boolean is SpecErrorHandler(SpecError is error){
@@ -31,6 +31,7 @@ Class is ChannelPipe{
 		local Int is total: perProd * 4;
 
 		local >>Int<< is q: ();
+		q:setCapacity(limit: 4096);
 		local Int is sum: 0;
 		local Int is t0: clockMs();
 
