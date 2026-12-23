@@ -1629,7 +1629,8 @@ Class is IrStaticAnalysis{
 					]);
 					return lhsHit || varAssignedInExpr(expr: at, targetName: targetName) || varAssignedInExpr(expr: av, targetName: targetName);
 				},
-				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
+				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is vn, Expression is ie, Boolean is hi){
+					if { hi && vn == targetName && exprRefsIdent(expr: ie, targetName: targetName) } then { return true; }
 					return hi && varAssignedInExpr(expr: ie, targetName: targetName);
 				},
 				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
@@ -1717,6 +1718,125 @@ Class is IrStaticAnalysis{
 				local Int is ai: 0;
 				while { ai < inputArgs:length() } {
 					if { varAssignedInExpr(expr: inputArgs:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:UsingAs: local Function of Boolean(String is _cn, [NamedArg] is uargs){
+				local Int is ai: 0;
+				while { ai < uargs:length() } {
+					if { varAssignedInExpr(expr: uargs:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			else: { return false; }
+		]);
+	}
+
+	## True when [stmts] references identifier [targetName] anywhere (including nested closures).
+	local Function of Boolean is stmtsRefIdent([Statement] is stmts, String is targetName){
+		local Int is i: 0;
+		while { i < stmts:length() } {
+			local Boolean is hit: match(on: stmts:get(index: i), when: [
+				Statement:Assign: local Function of Boolean(Expression is at, Expression is av){
+					return exprRefsIdent(expr: at, targetName: targetName) || exprRefsIdent(expr: av, targetName: targetName);
+				},
+				Statement:VarDecl: local Function of Boolean([String] is _m, Type is _t, String is _vn, Expression is ie, Boolean is hi){
+					return hi && exprRefsIdent(expr: ie, targetName: targetName);
+				},
+				Statement:Return: local Function of Boolean(Expression is re, Boolean is hr){
+					return hr && exprRefsIdent(expr: re, targetName: targetName);
+				},
+				Statement:Forward: local Function of Boolean([NamedArg] is fargs){
+					local Int is fi: 0;
+					while { fi < fargs:length() } {
+						if { exprRefsIdent(expr: fargs:get(index: fi):value, targetName: targetName) } then { return true; }
+						fi++;
+					}
+					return false;
+				},
+				Statement:Expr: local Function of Boolean(Expression is es){
+					return exprRefsIdent(expr: es, targetName: targetName);
+				},
+				else: { return false; }
+			]);
+			if { hit } then { return true; }
+			i++;
+		}
+		return false;
+	}
+
+	## True when [expr] references identifier [targetName] anywhere (including nested closures).
+	local Function of Boolean is exprRefsIdent(Expression is expr, String is targetName){
+		return match(on: expr, when: [
+			Expression:Ident: local Function of Boolean(String is nm){ return nm == targetName; },
+			Expression:Path: local Function of Boolean([String] is segs){
+				return segs:length() > 0 && segs:get(index: 0, default: '') == targetName;
+			},
+			Expression:AnonFn: local Function of Boolean(Type is _rt, [Parameter] is _sp, [Statement] is subBody){
+				return stmtsRefIdent(stmts: subBody, targetName: targetName);
+			},
+			Expression:Call: local Function of Boolean(CallData is call){
+				if { call:isBareCall && call:name == targetName } then { return true; }
+				if { exprRefsIdent(expr: call:target, targetName: targetName) } then { return true; }
+				local Int is ai: 0;
+				while { ai < call:args:length() } {
+					if { exprRefsIdent(expr: call:args:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:MapLit: local Function of Boolean([Expression] is keys, [Expression] is vals){
+				local Int is mi: 0;
+				while { mi < keys:length() } {
+					if { exprRefsIdent(expr: keys:get(index: mi), targetName: targetName) } then { return true; }
+					if { exprRefsIdent(expr: vals:get(index: mi), targetName: targetName) } then { return true; }
+					mi++;
+				}
+				return false;
+			},
+			Expression:ArrayLit: local Function of Boolean([Expression] is items){
+				local Int is ii: 0;
+				while { ii < items:length() } {
+					if { exprRefsIdent(expr: items:get(index: ii), targetName: targetName) } then { return true; }
+					ii++;
+				}
+				return false;
+			},
+			Expression:Cast: local Function of Boolean(Expression is inner, String is _t, [Expression] is args){
+				if { exprRefsIdent(expr: inner, targetName: targetName) } then { return true; }
+				local Int is ai: 0;
+				while { ai < args:length() } {
+					if { exprRefsIdent(expr: args:get(index: ai), targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:FieldAccess: local Function of Boolean(Expression is t, String is _f){
+				return exprRefsIdent(expr: t, targetName: targetName);
+			},
+			Expression:Index: local Function of Boolean(Expression is t, Expression is idx){
+				return exprRefsIdent(expr: t, targetName: targetName) || exprRefsIdent(expr: idx, targetName: targetName);
+			},
+			Expression:Binary: local Function of Boolean(String is _op, Expression is l, Expression is r){
+				return exprRefsIdent(expr: l, targetName: targetName) || exprRefsIdent(expr: r, targetName: targetName);
+			},
+			Expression:Unary: local Function of Boolean(String is _op, Expression is opnd){
+				return exprRefsIdent(expr: opnd, targetName: targetName);
+			},
+			Expression:AnonClass: local Function of Boolean(ClassInfo is _cls, [NamedArg] is inputArgs){
+				local Int is ai: 0;
+				while { ai < inputArgs:length() } {
+					if { exprRefsIdent(expr: inputArgs:get(index: ai):value, targetName: targetName) } then { return true; }
+					ai++;
+				}
+				return false;
+			},
+			Expression:UsingAs: local Function of Boolean(String is _cn, [NamedArg] is uargs){
+				local Int is ai: 0;
+				while { ai < uargs:length() } {
+					if { exprRefsIdent(expr: uargs:get(index: ai):value, targetName: targetName) } then { return true; }
 					ai++;
 				}
 				return false;

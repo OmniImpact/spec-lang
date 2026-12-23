@@ -251,6 +251,13 @@ Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 		local Function of String is escFn: :makeEscapingByValClosure(tag: 'dyn');
 		Assert:areEqualString('dyn:42', escFn());
 		Assert:areEqualString('dyn:42', escFn());
+
+		# Self-referential VarDecl initializer capturing the variable being constructed must stay boxed.
+		local SelfRefBox is box: (
+			label: 'self-ok',
+			cb: local Function of String(){ return box:label; }
+		);
+		Assert:areEqualString('self-ok', box:invoke());
 	}
 
 	local Function of Function of String is makeEscapingByValClosure(String is tag){
@@ -258,5 +265,14 @@ Class of SpecUnitTest, SpecLintOverrides is TestRegressionClosureCapture{
 		return local Function of String(){
 			return built;
 		};
+	}
+}
+
+Class is SelfRefBox{
+	String is label: '';
+	Function of String is cb: local Function of String(){ return ''; };
+
+	Function of String is invoke(){
+		return cb();
 	}
 }

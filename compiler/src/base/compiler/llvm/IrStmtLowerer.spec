@@ -301,7 +301,9 @@ Class is IrStmtLowerer{
 			return;
 		}
 		if { isBoxed } then {
-			b:emit(inst: IrInst:Store(slot: slot, val: 'null', ty: IrType:Ptr));
+			local String is preDefVal: b:emitDefaultVal(ty: vty);
+			local String is preBoxPtr: b:emitNewBox(initVal: preDefVal, ty: vty, isArc: vIsArc);
+			b:emit(inst: IrInst:Store(slot: slot, val: preBoxPtr, ty: IrType:Ptr));
 		}
 		local [String] is savedMap: b:pushMapHintsFromType(t: varType);
 		local String is val: b:lowerExpr(expr: initExpr);
@@ -344,8 +346,7 @@ Class is IrStmtLowerer{
 			val: strCopy;
 		}
 		if { isBoxed } then {
-			local String is boxPtr: b:emitNewBox(initVal: val, ty: vty, isArc: vIsArc);
-			b:emit(inst: IrInst:Store(slot: slot, val: boxPtr, ty: IrType:Ptr));
+			b:emitStoreLocal(name: varName, val: val, ty: vty, isArc: vIsArc);
 		} else {
 			if { vIsArc && vty == IrType:Ptr && b:curPoolMark != '' && val != '' && val != 'null' } then {
 				b:emit(inst: IrInst:Retain(val: val));
