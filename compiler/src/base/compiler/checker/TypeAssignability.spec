@@ -69,6 +69,17 @@ Class is TypeAssignability{
 		}
 	}
 
+	## Returns true when [cls] defines at least one Spec method body.
+	local Function of Boolean is hasMethodBodies(ClassInfo is cls){
+		local Boolean is found: false;
+		each cls:members { (Member is m)
+			if { m:kind == MemberKind:METHOD && (m:body:length() > 0 || (cls:bodiesOmitted && !m:isAbstract)) } then {
+				found: true;
+			}
+		}
+		return found;
+	}
+
 	## Finds a class descriptor by name.
 	##
 	## @param name: Target class name.
@@ -90,7 +101,7 @@ Class is TypeAssignability{
 						local String is impNested: "{{impOuter}}:{{tail}}";
 						if { tc:classByQual:has(key: impNested) } then {
 							local ClassInfo is impCls: tc:classByQual:get(key: impNested, default: emptyRes);
-							if { !impCls:isSysinternal() } then {
+							if { !impCls:isSysinternal() || (tc:currentClassDef:isSysinternal() && hasMethodBodies(cls: impCls)) } then {
 								return impCls;
 							}
 						}
@@ -116,7 +127,7 @@ Class is TypeAssignability{
 			local String is impQ: tc:currentImportQualified(bareName: name);
 			if { impQ != '' && tc:classByQual:has(key: impQ) } then {
 				local ClassInfo is impCls: tc:classByQual:get(key: impQ, default: emptyRes);
-				if { !impCls:isSysinternal() } then {
+				if { !impCls:isSysinternal() || (tc:currentClassDef:isSysinternal() && hasMethodBodies(cls: impCls)) } then {
 					return impCls;
 				}
 			}

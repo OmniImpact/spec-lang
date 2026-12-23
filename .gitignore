@@ -8,6 +8,9 @@
 /bootstrap/sysabi-*.ll
 /bootstrap/sysabi-*.ll.tmp
 /bootstrap/sysabi-*.ll.gz.tmp
+/bootstrap/runtime-*.ll
+/bootstrap/runtime-*.ll.tmp
+/bootstrap/runtime-*.ll.gz.tmp
 /spec-asan
 /spec-stage*
 # Demo binaries (built from examples/ on demand)

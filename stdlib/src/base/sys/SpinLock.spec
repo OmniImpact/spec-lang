@@ -20,22 +20,43 @@ Class is SpinLock{
 	replace Function is init(){
 	}
 
-	## Acquires the spinlock, spinning briefly then yielding under contention.
-	Function is lock(){
+	## Acquires the lock with bounded spinning followed by OS-kernel parking
+	## up to [maxWaitMs] milliseconds (panicking on timeout to prevent silent hangs).
+	Function is lock(Int is maxWaitMs: 10000){
 		local Int is slotAddr: Mem:objToAddr(obj: :) + Mem:LOCK_FIELD_OFFSET;
+		if { Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } then { return; }
 		local Int is spins: 0;
-		while { !Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } {
+		while { spins < 32 } {
+			if { Mem:atomicLoadI64(addr: slotAddr) == 0 && Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 1) } then {
+				return;
+			}
 			spins++;
-			if { spins >= 64 } then {
-				Thread:yield();
-				spins: 0;
+		}
+		local Int is maxWaits: if({ maxWaitMs > 0 }, { (maxWaitMs + 9) / 10 }, { 1000 });
+		local Int is waits: 0;
+		while { waits < maxWaits } {
+			local Int is cur: Mem:atomicLoadI64(addr: slotAddr);
+			if { cur == 0 } then {
+				if { Mem:atomicCasI64(addr: slotAddr, expected: 0, desired: 2) } then { return; }
+			} else {
+				if { cur == 1 } then {
+					Mem:atomicCasI64(addr: slotAddr, expected: 1, desired: 2);
+				}
+				Mem:waitWord(addr: slotAddr, expected: 2, timeoutMs: 10);
+				waits++;
 			}
 		}
+		Mem:panic(msg: "lock timeout (>{{maxWaitMs}}ms): SpinLock");
 	}
 
-	## Releases the spinlock.
+	## Releases the lock and wakes any parked waiters.
 	Function is unlock(){
-		Mem:atomicStoreI64(addr: Mem:objToAddr(obj: :) + Mem:LOCK_FIELD_OFFSET, val: 0);
+		local Int is slotAddr: Mem:objToAddr(obj: :) + Mem:LOCK_FIELD_OFFSET;
+		if { Mem:atomicCasI64(addr: slotAddr, expected: 1, desired: 0) } then { return; }
+		if { Mem:atomicLoadI64(addr: slotAddr) != 0 } then {
+			Mem:atomicStoreI64(addr: slotAddr, val: 0);
+			Mem:wakeWord(addr: slotAddr);
+		}
 	}
 
 	## Acquires the spinlock, invokes [body], and guarantees release on exit or unwind.

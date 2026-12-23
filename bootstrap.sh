@@ -1,16 +1,16 @@
 #!/usr/bin/env bash
 # Spec Programming Language - Bootstrap Script
 #
-# Builds the compiler from the canonical LLVM IR seed (bootstrap/spec.ll.gz,
-# decompressed to bootstrap/spec.ll on demand) and runtime shim
-# (bootstrap/spec_runtime.c), and verifies the self-hosting fixed point: the
+# Builds the compiler from the canonical pure-LLVM IR seed (bootstrap/spec.ll.gz,
+# bootstrap/sysabi-<os>.ll.gz, and bootstrap/runtime-<os>.ll.gz, decompressed on
+# demand with zero C code), and verifies the self-hosting fixed point: the
 # freshly built compiler must recompile its own sources to byte-identical LLVM
 # IR. Converges over up to three cycles.
 #
 # Usage:
-#   ./bootstrap.sh            Bootstrap compiler (auto-decompressing spec.ll.gz)
+#   ./bootstrap.sh            Bootstrap compiler (auto-decompressing *.ll.gz)
 #   ./bootstrap.sh install    Bootstrap compiler, build specbuild/specinit, and run specinit install
-#   ./bootstrap.sh package    Compress bootstrap/spec.ll and sysabi-*.ll -> *.ll.gz
+#   ./bootstrap.sh package    Compress bootstrap/{spec,sysabi-*,runtime-*}.ll -> *.ll.gz
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,8 +39,13 @@ if [ "${1:-}" = "package" ] || [ "${1:-}" = "--package" ]; then
 			gzip -n -c "bootstrap/sysabi-${os_nm}.ll" > "bootstrap/sysabi-${os_nm}.ll.gz.tmp"
 			mv "bootstrap/sysabi-${os_nm}.ll.gz.tmp" "bootstrap/sysabi-${os_nm}.ll.gz"
 		fi
+		if [ -f "bootstrap/runtime-${os_nm}.ll" ]; then
+			echo "Packaging bootstrap/runtime-${os_nm}.ll -> bootstrap/runtime-${os_nm}.ll.gz..."
+			gzip -n -c "bootstrap/runtime-${os_nm}.ll" > "bootstrap/runtime-${os_nm}.ll.gz.tmp"
+			mv "bootstrap/runtime-${os_nm}.ll.gz.tmp" "bootstrap/runtime-${os_nm}.ll.gz"
+		fi
 	done
-	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
+	ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz bootstrap/runtime-*.ll.gz 2>/dev/null || ls -lh bootstrap/spec.ll.gz bootstrap/sysabi-*.ll.gz
 	exit 0
 fi
 
@@ -71,10 +76,21 @@ for os_nm in linux macos windows; do
 			mv "bootstrap/sysabi-${os_nm}.ll.tmp" "bootstrap/sysabi-${os_nm}.ll"
 		fi
 	fi
+	if [ ! -f "bootstrap/runtime-${os_nm}.ll" ] || { [ -f "bootstrap/runtime-${os_nm}.ll.gz" ] && [ "bootstrap/runtime-${os_nm}.ll.gz" -nt "bootstrap/runtime-${os_nm}.ll" ]; }; then
+		if [ -f "bootstrap/runtime-${os_nm}.ll.gz" ]; then
+			if ! command -v gzip >/dev/null 2>&1; then
+				echo "Error: 'gzip' is required to decompress bootstrap/runtime-${os_nm}.ll.gz." >&2
+				exit 1
+			fi
+			echo "Decompressing bootstrap/runtime-${os_nm}.ll.gz -> bootstrap/runtime-${os_nm}.ll..."
+			gzip -dc "bootstrap/runtime-${os_nm}.ll.gz" > "bootstrap/runtime-${os_nm}.ll.tmp"
+			mv "bootstrap/runtime-${os_nm}.ll.tmp" "bootstrap/runtime-${os_nm}.ll"
+		fi
+	fi
 done
 
-if [ ! -f "bootstrap/spec.ll" ] || [ ! -f "bootstrap/spec_runtime.c" ]; then
-	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' or 'bootstrap/spec_runtime.c' not found." >&2
+if [ ! -f "bootstrap/spec.ll" ]; then
+	echo "Error: Canonical bootstrap seed 'bootstrap/spec.ll(.gz)' not found." >&2
 	exit 1
 fi
 
@@ -96,7 +112,7 @@ case "$OS_NAME" in
 		;;
 	Darwin*)
 		HOST_OS="macos"
-		EXTRA_LIBS="-framework AudioToolbox"
+		EXTRA_LIBS=""
 		;;
 	Linux*)
 		HOST_OS="linux"
@@ -132,12 +148,12 @@ suggest_install() {
 		MINGW*|MSYS*|CYGWIN*)
 			if command -v pacman >/dev/null 2>&1; then
 				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-clang mingw-w64-ucrt-x86_64-gcc-libs diffutils" >&2
-				echo "  # Recommended for specdbg/cleodbg DAP debugging:" >&2
-				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+				echo "  # Recommended for specdbg/cleodbg DAP debugging and building third_party/ffmpeg from source:" >&2
+				echo "  pacman -S --needed mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb make" >&2
 				echo "  # (Or mingw-w64-x86_64-clang / -lldb / -gdb if using the MINGW64 environment)" >&2
 			else
 				echo "  Install MSYS2 (https://www.msys2.org/) and run inside an MSYS2/MINGW64/UCRT64 shell:" >&2
-				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
+				echo "    pacman -S --needed mingw-w64-ucrt-x86_64-clang diffutils make mingw-w64-ucrt-x86_64-lldb mingw-w64-ucrt-x86_64-gdb" >&2
 			fi
 			;;
 		*)
@@ -190,6 +206,14 @@ EOF
 					;;
 			esac
 		fi
+		case "$OS_NAME" in
+			MINGW*|MSYS*|CYGWIN*)
+				if ! command -v make >/dev/null 2>&1; then
+					echo "Note: 'make' was not found; recommended on Windows for building third_party/ffmpeg from source." >&2
+					echo "  Recommended: pacman -S --needed make" >&2
+				fi
+				;;
+		esac
 	fi
 
 	if ! command -v cmp >/dev/null 2>&1 && ! command -v diff >/dev/null 2>&1; then
@@ -315,8 +339,17 @@ check_core_utilities() {
 	fi
 }
 
-echo "Compiling bootstrap/spec_runtime.c -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN}..."
-"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
+compile_runtime_obj() {
+	local rt_ll="bootstrap/runtime-${HOST_OS}.ll"
+	if [ ! -f "$rt_ll" ]; then
+		echo "Error: Pure-LLVM bootstrap runtime '${rt_ll}(.gz)' not found." >&2
+		exit 1
+	fi
+	echo "Compiling ${rt_ll} -> /tmp/spec_bootstrap_runtime.o via ${CLANG_BIN} (0-C)..."
+	"${CLANG_BIN}" -O2 -Wno-override-module -x ir -c "$rt_ll" -o /tmp/spec_bootstrap_runtime.o
+}
+
+compile_runtime_obj
 
 OS_SHARDS_VERIFY_DIR="/tmp/spec_os_shards_verify_$$"
 for cycle in 1 2 3; do
@@ -325,19 +358,22 @@ for cycle in 1 2 3; do
 	echo "Verifying the self-hosting fixed point (cycle ${cycle})..."
 	rm -rf "$OS_SHARDS_VERIFY_DIR"
 	mkdir -p "$OS_SHARDS_VERIFY_DIR"
-	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --emit-runtime /tmp/spec_runtime_verify.c --quiet
+	bin/spec -i "$DRIVER" -s compiler/src -s stdlib/src -s plugins/specobj/src --emit-llvm /tmp/spec_fixedpoint_verify.ll --emit-os-shards "$OS_SHARDS_VERIFY_DIR" --quiet
 	shards_match=1
 	for os_nm in linux macos windows; do
 		if [ ! -f "bootstrap/sysabi-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"; then
 			shards_match=0
 		fi
+		if [ ! -f "bootstrap/runtime-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-${os_nm}.ll" "bootstrap/runtime-${os_nm}.ll"; then
+			shards_match=0
+		fi
 	done
-	if [ "$shards_match" -eq 1 ] && file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll && file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
+	if [ "$shards_match" -eq 1 ] && file_cmp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll; then
 		echo "Fixed point verified: the compiler reproduces its own seed byte-for-byte."
 		echo "Building final optimized bin/spec (-O2)..."
 		compile_seed -O2
 		rm -rf "$OS_SHARDS_VERIFY_DIR"
-		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
+		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_bootstrap_runtime.o
 		if [ "$cycle" -gt 1 ]; then
 			echo "Note: bootstrap seed updated. Run './bootstrap.sh package' to refresh bootstrap/*.ll.gz."
 		fi
@@ -356,16 +392,20 @@ for cycle in 1 2 3; do
 	if [ "$cycle" -lt 3 ]; then
 		echo "Seed drifted (compiler sources changed) — converging..."
 		cp /tmp/spec_fixedpoint_verify.ll bootstrap/spec.ll
+		rt_changed=0
 		for os_nm in linux macos windows; do
 			cp "${OS_SHARDS_VERIFY_DIR}/sysabi-${os_nm}.ll" "bootstrap/sysabi-${os_nm}.ll"
+			if [ ! -f "bootstrap/runtime-${os_nm}.ll" ] || ! file_cmp "${OS_SHARDS_VERIFY_DIR}/runtime-${os_nm}.ll" "bootstrap/runtime-${os_nm}.ll"; then
+				cp "${OS_SHARDS_VERIFY_DIR}/runtime-${os_nm}.ll" "bootstrap/runtime-${os_nm}.ll"
+				rt_changed=1
+			fi
 		done
-		if ! file_cmp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c; then
-			cp /tmp/spec_runtime_verify.c bootstrap/spec_runtime.c
-			"${CLANG_BIN}" -O2 -c bootstrap/spec_runtime.c -o /tmp/spec_bootstrap_runtime.o -pthread
+		if [ "$rt_changed" -eq 1 ]; then
+			compile_runtime_obj
 		fi
 	else
 		rm -rf "$OS_SHARDS_VERIFY_DIR"
-		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_runtime_verify.c /tmp/spec_bootstrap_runtime.o
+		rm -f /tmp/spec_fixedpoint_verify.ll /tmp/spec_bootstrap_runtime.o
 		echo "Error: the fixed point did not converge in 3 cycles (nondeterministic emission?)" >&2
 		exit 1
 	fi

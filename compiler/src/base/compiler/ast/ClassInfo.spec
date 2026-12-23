@@ -5,7 +5,8 @@ Class is ClassInfo{
 	replace [String] is namespace: ['base', 'compiler', 'ast'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'ast', [Member, Expression, Type]]
+		['base', 'compiler', 'lexer', Keyword],
+		['base', 'compiler', 'ast', [Member, MemberKind, Expression, Type]]
 	];
 
 	## Shared empty sentinel for read-only default/fallback returns.
@@ -453,6 +454,22 @@ Class is ClassInfo{
 	Function of Boolean is isSysAbi(){
 		local String is ns: namespaceJoined();
 		return ns == 'sysabi' || ns:endsWith(suffix: ':sysabi') || ns:contains(needle: ':sysabi:');
+	}
+
+	## True when this `sysabi` class opts into managed-entry C callbacks
+	## (`held Boolean is managedCallbacks: true;`) with automatic error containment.
+	Function of Boolean is hasManagedCallbacks(){
+		if { !isSysAbi() } then { return false; }
+		local Boolean is enabled: false;
+		times members:length() { (Int is mi)
+			local Member is m: members:get(index: mi);
+			if { m:kind == MemberKind:FIELD && m:name == 'managedCallbacks' && m:hasModifier(kw: Keyword:HELD) && m:hasInit } then {
+				match m:initExpr when [
+					Expression:BoolLit: local Function(Boolean is v){ enabled: v; }
+				] default {}
+			}
+		}
+		return enabled;
 	}
 
 	## Returns `'linux'`, `'windows'`, or `'macos'` if this `sysabi` class is scoped to an OS sub-package,

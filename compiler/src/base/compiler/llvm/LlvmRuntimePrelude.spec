@@ -52,7 +52,7 @@ atomic_add_pr:
 		return '''
 @_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer
 @_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8
-@g_spec_active_threads = external dso_local global i32
+@g_spec_active_threads = dso_local global i32 0, align 4
 @.str.oom = private unnamed_addr constant [14 x i8] c"Out of memory\00"
 %struct.SpecHeader = type { i32, i32, ptr }
 define internal noalias ptr @spec_rt_alloc(i64 %size, ptr %destroy) alwaysinline {
@@ -888,9 +888,6 @@ define internal i64 @__spec_mem_held_reg_addr() alwaysinline {
   %a = ptrtoint ptr @spec_held_registry to i64
   ret i64 %a
 }
-declare void @spec_register_visit_entries(ptr, i32)
-declare ptr @spec_visit_registry_data()
-declare i32 @spec_visit_registry_len()
 define internal i64 @__spec_mem_visit_reg_addr() alwaysinline {
   %p = call ptr @spec_visit_registry_data()
   %a = ptrtoint ptr %p to i64
@@ -922,8 +919,9 @@ define internal ptr @spec_string_intern(ptr %c) nounwind {
   %s = inttoptr i64 %ra to ptr
   ret ptr %s
 }
-declare void @spec_pal_format_float(double, i64) nounwind
 declare i64 @spec_pal_random_bytes(i64, i64) nounwind
+declare void @spec_pal_wait_word(i64, i64, i64) nounwind
+declare void @spec_pal_wake_word(i64) nounwind
 declare i64 @spec_pal_slab_alloc() nounwind
 declare void @spec_pal_slab_free(i64) nounwind
 declare i64 @spec_pal_vm_alloc(i64) nounwind
@@ -982,9 +980,10 @@ define internal ptr @spec_to_string_float(double %v) nounwind {
 declare void @spec_panic(ptr) noreturn nounwind
 declare void @spec_panic_byte_range(i64) noreturn nounwind
 declare void @spec_panic_cast(ptr, ptr) noreturn nounwind
-declare i1 @spec_rt_is_subclass_of(ptr, ptr, ptr, i64) nounwind readonly
 declare i32 @strcmp(ptr nocapture readonly, ptr nocapture readonly) nounwind willreturn memory(read)
 declare i64 @strlen(ptr nocapture readonly) nounwind willreturn memory(read)
+declare ptr @strstr(ptr nocapture readonly, ptr nocapture readonly) nounwind willreturn memory(read)
+declare i32 @snprintf(ptr, i64, ptr, ...) nounwind
 declare noalias ptr @malloc(i64) nounwind willreturn allockind("alloc,uninitialized") allocsize(0)
 declare noalias ptr @calloc(i64, i64) nounwind willreturn allockind("alloc,zeroed") allocsize(0, 1)
 declare ptr @realloc(ptr, i64) nounwind willreturn allockind("realloc") allocsize(1)
@@ -1876,6 +1875,9 @@ done:
 
 	Function of Str is emitDynLibHelpers(){
 		local Array of String is out: Array();
+		out:add(item: "@.str.dynlib_null = private unnamed_addr constant [38 x i8] c\"[DynLib] null function pointer called\\00\"");
+		out:add(item: "define internal void @__spec_dynlib_check_fn(ptr %fn) alwaysinline {\n  %isNull = icmp eq ptr %fn, null\n  br i1 %isNull, label %fail, label %ok\nfail:\n  call void @spec_panic(ptr @.str.dynlib_null)\n  unreachable\nok:\n  ret void\n}");
+		out:add(item: "define internal void @__spec_dynlib_check_fn_i64(i64 %fnAddr) alwaysinline {\n  %isNull = icmp eq i64 %fnAddr, 0\n  br i1 %isNull, label %fail, label %ok\nfail:\n  call void @spec_panic(ptr @.str.dynlib_null)\n  unreachable\nok:\n  ret void\n}");
 		local Int is arity: 0;
 		while { arity <= 10 } {
 			local Array of String is sigParams: Array();
@@ -1897,12 +1899,253 @@ done:
 		return out:join(separator: "\n");
 	}
 
+	Function of Str is emitPortableCoreRuntime(){
+		return '''
+@_spec_rt_thread_seq = internal global i64 0, align 8
+@_spec_visit_entries = internal global ptr null, align 8
+@_spec_visit_count = internal global i32 0, align 4
+@_spec_visit_cap = internal global i32 0, align 4
+@_spec_os_last_errno = internal thread_local global i64 0, align 8
+@_spec_os_last_err = internal thread_local global [512 x i8] zeroinitializer, align 1
+@.str.rt_fmt_s = private unnamed_addr constant [3 x i8] c"%s\00"
+@.str.rt_fmt_g = private unnamed_addr constant [6 x i8] c"%.17g\00"
+@.str.rt_any = private unnamed_addr constant [4 x i8] c"Any\00"
+@.str.rt_stringable = private unnamed_addr constant [11 x i8] c"Stringable\00"
+@.str.rt_dunder = private unnamed_addr constant [3 x i8] c"__\00"
+
+define void @spec_pal_format_float(double %v, i64 %buf_addr) nounwind {
+entry:
+  %nz = icmp ne i64 %buf_addr, 0
+  br i1 %nz, label %fmt, label %done
+fmt:
+  %buf = inttoptr i64 %buf_addr to ptr
+  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 64, ptr @.str.rt_fmt_g, double %v)
+  br label %done
+done:
+  ret void
+}
+
+define void @spec_os_set_error(i64 %code, ptr %msg) nounwind {
+entry:
+  store i64 %code, ptr @_spec_os_last_errno, align 8
+  %nn = icmp ne ptr %msg, null
+  br i1 %nn, label %copy, label %clear
+copy:
+  call i32 (ptr, i64, ptr, ...) @snprintf(ptr @_spec_os_last_err, i64 512, ptr @.str.rt_fmt_s, ptr %msg)
+  ret void
+clear:
+  store i8 0, ptr @_spec_os_last_err, align 1
+  ret void
+}
+
+define i64 @spec_pal_os_last_errno() nounwind {
+  %v = load i64, ptr @_spec_os_last_errno, align 8
+  ret i64 %v
+}
+
+define i64 @spec_pal_os_last_error_cstr() nounwind {
+  %p = ptrtoint ptr @_spec_os_last_err to i64
+  ret i64 %p
+}
+
+define zeroext i1 @spec_rt_is_subclass_of(ptr %actual, ptr %target, ptr %pairs, i64 %pair_count) nounwind readonly {
+entry:
+  %za = icmp eq ptr %actual, null
+  %zt = icmp eq ptr %target, null
+  %bad = or i1 %za, %zt
+  br i1 %bad, label %ret_false, label %chk_eq
+chk_eq:
+  %peq = icmp eq ptr %actual, %target
+  br i1 %peq, label %ret_true, label %chk_strcmp
+chk_strcmp:
+  %sc0 = call i32 @strcmp(ptr %actual, ptr %target)
+  %eq0 = icmp eq i32 %sc0, 0
+  br i1 %eq0, label %ret_true, label %chk_any
+chk_any:
+  %sca = call i32 @strcmp(ptr %target, ptr @.str.rt_any)
+  %eqa = icmp eq i32 %sca, 0
+  br i1 %eqa, label %ret_true, label %chk_str
+chk_str:
+  %scs = call i32 @strcmp(ptr %target, ptr @.str.rt_stringable)
+  %eqs = icmp eq i32 %scs, 0
+  br i1 %eqs, label %ret_true, label %chk_gen
+chk_gen:
+  %sep = call ptr @strstr(ptr %actual, ptr @.str.rt_dunder)
+  %has_sep = icmp ne ptr %sep, null
+  %ai = ptrtoint ptr %actual to i64
+  %si = ptrtoint ptr %sep to i64
+  %diff = sub i64 %si, %ai
+  %gbl = select i1 %has_sep, i64 %diff, i64 0
+  %pos_gbl = icmp ugt i64 %gbl, 0
+  br i1 %pos_gbl, label %chk_gen_t, label %loop_init
+chk_gen_t:
+  %tlen = call i64 @strlen(ptr %target)
+  %teq = icmp eq i64 %tlen, %gbl
+  br i1 %teq, label %chk_gen_mc, label %loop_init
+chk_gen_mc:
+  %mc = call i32 @memcmp(ptr %actual, ptr %target, i64 %gbl)
+  %mce = icmp eq i32 %mc, 0
+  br i1 %mce, label %ret_true, label %loop_init
+loop_init:
+  br label %loop_hdr
+loop_hdr:
+  %i = phi i64 [ 0, %loop_init ], [ %inext, %loop_next ]
+  %ok = icmp slt i64 %i, %pair_count
+  br i1 %ok, label %loop_body, label %ret_false
+loop_body:
+  %idx2 = shl i64 %i, 1
+  %ap = getelementptr inbounds ptr, ptr %pairs, i64 %idx2
+  %a = load ptr, ptr %ap, align 8
+  %aeq_p = icmp eq ptr %a, %actual
+  br i1 %aeq_p, label %chk_target, label %chk_a_str
+chk_a_str:
+  %asc = call i32 @strcmp(ptr %a, ptr %actual)
+  %aeq_s = icmp eq i32 %asc, 0
+  br i1 %aeq_s, label %chk_target, label %chk_a_gen
+chk_a_gen:
+  br i1 %pos_gbl, label %chk_a_glen, label %loop_next
+chk_a_glen:
+  %alen = call i64 @strlen(ptr %a)
+  %aleq = icmp eq i64 %alen, %gbl
+  br i1 %aleq, label %chk_a_gmc, label %loop_next
+chk_a_gmc:
+  %amc = call i32 @memcmp(ptr %a, ptr %actual, i64 %gbl)
+  %amce = icmp eq i32 %amc, 0
+  br i1 %amce, label %chk_target, label %loop_next
+chk_target:
+  %idx2p1 = or i64 %idx2, 1
+  %tp = getelementptr inbounds ptr, ptr %pairs, i64 %idx2p1
+  %t = load ptr, ptr %tp, align 8
+  %teq_p = icmp eq ptr %t, %target
+  br i1 %teq_p, label %ret_true, label %chk_t_str
+chk_t_str:
+  %tsc = call i32 @strcmp(ptr %t, ptr %target)
+  %teq_s = icmp eq i32 %tsc, 0
+  br i1 %teq_s, label %ret_true, label %loop_next
+loop_next:
+  %inext = add i64 %i, 1
+  br label %loop_hdr
+ret_true:
+  ret i1 true
+ret_false:
+  ret i1 false
+}
+
+define void @spec_register_visit_entries(ptr %entries, i32 %count) nounwind {
+entry:
+  %ze = icmp eq ptr %entries, null
+  %zc = icmp sle i32 %count, 0
+  %bad = or i1 %ze, %zc
+  br i1 %bad, label %done, label %chk_cap
+chk_cap:
+  %cur = load i32, ptr @_spec_visit_count, align 4
+  %cap = load i32, ptr @_spec_visit_cap, align 4
+  %need = add i32 %cur, %count
+  %grow = icmp sgt i32 %need, %cap
+  br i1 %grow, label %grow_init, label %do_copy
+grow_init:
+  %zcap = icmp eq i32 %cap, 0
+  %cap0 = select i1 %zcap, i32 64, i32 %cap
+  br label %grow_loop
+grow_loop:
+  %nc = phi i32 [ %cap0, %grow_init ], [ %nc2, %grow_step ]
+  %small = icmp slt i32 %nc, %need
+  br i1 %small, label %grow_step, label %do_realloc
+grow_step:
+  %nc2 = shl i32 %nc, 1
+  br label %grow_loop
+do_realloc:
+  %old = load ptr, ptr @_spec_visit_entries, align 8
+  %nc64 = sext i32 %nc to i64
+  %bytes = shl i64 %nc64, 4
+  %nb = call ptr @realloc(ptr %old, i64 %bytes)
+  %fail = icmp eq ptr %nb, null
+  br i1 %fail, label %done, label %store_grow
+store_grow:
+  store ptr %nb, ptr @_spec_visit_entries, align 8
+  store i32 %nc, ptr @_spec_visit_cap, align 4
+  br label %do_copy
+do_copy:
+  %base = load ptr, ptr @_spec_visit_entries, align 8
+  %cur64 = sext i32 %cur to i64
+  %off = shl i64 %cur64, 4
+  %dst = getelementptr inbounds i8, ptr %base, i64 %off
+  %cnt64 = sext i32 %count to i64
+  %cbytes = shl i64 %cnt64, 4
+  call ptr @memcpy(ptr %dst, ptr %entries, i64 %cbytes)
+  store i32 %need, ptr @_spec_visit_count, align 4
+  br label %done
+done:
+  ret void
+}
+
+define ptr @spec_visit_registry_data() nounwind {
+  %p = load ptr, ptr @_spec_visit_entries, align 8
+  ret ptr %p
+}
+
+define i32 @spec_visit_registry_len() nounwind {
+  %n = load i32, ptr @_spec_visit_count, align 4
+  ret i32 %n
+}
+
+define internal void @_spec_thread_enter_hook() nounwind {
+  %old = atomicrmw add ptr @g_spec_active_threads, i32 1 release, align 4
+  ret void
+}
+
+define internal void @_spec_thread_leave_hook() nounwind {
+  %old = atomicrmw sub ptr @g_spec_active_threads, i32 1 release, align 4
+  ret void
+}
+
+define internal i64 @_spec_thread_next_seq_hook() nounwind {
+  %old = atomicrmw add ptr @_spec_rt_thread_seq, i64 1 monotonic, align 8
+  %next = add i64 %old, 1
+  ret i64 %next
+}
+
+define void @spec_thread_rt_hooks(i64 %out_addr) nounwind {
+entry:
+  %z = icmp eq i64 %out_addr, 0
+  br i1 %z, label %done, label %fill
+fill:
+  %out = inttoptr i64 %out_addr to ptr
+  %f0 = ptrtoint ptr @spec_fast_random_seed to i64
+  %f1 = ptrtoint ptr @Arc_retain to i64
+  %f2 = ptrtoint ptr @Arc_release to i64
+  %f3 = ptrtoint ptr @spec_pool_thread_cleanup to i64
+  %f4 = ptrtoint ptr @_spec_thread_enter_hook to i64
+  %f5 = ptrtoint ptr @_spec_thread_leave_hook to i64
+  %f6 = ptrtoint ptr @_spec_thread_next_seq_hook to i64
+  %p0 = getelementptr inbounds i64, ptr %out, i64 0
+  store i64 %f0, ptr %p0, align 8
+  %p1 = getelementptr inbounds i64, ptr %out, i64 1
+  store i64 %f1, ptr %p1, align 8
+  %p2 = getelementptr inbounds i64, ptr %out, i64 2
+  store i64 %f2, ptr %p2, align 8
+  %p3 = getelementptr inbounds i64, ptr %out, i64 3
+  store i64 %f3, ptr %p3, align 8
+  %p4 = getelementptr inbounds i64, ptr %out, i64 4
+  store i64 %f4, ptr %p4, align 8
+  %p5 = getelementptr inbounds i64, ptr %out, i64 5
+  store i64 %f5, ptr %p5, align 8
+  %p6 = getelementptr inbounds i64, ptr %out, i64 6
+  store i64 %f6, ptr %p6, align 8
+  br label %done
+done:
+  ret void
+}
+''';
+	}
+
 	Function of Str is emitAll(Boolean is enablePrune: true){
 		return ```
 {{emitArcAndPool(enablePrune: enablePrune)}}
 {{emitClosuresAndBoxes()}}
 {{emitMemIntrinsics()}}
 {{emitTypeAndStringHelpers()}}
+{{emitPortableCoreRuntime()}}
 {{emitMathHelpers()}}
 {{emitSimdHelpers()}}
 {{emitSimdSpanFillAndConst()}}
@@ -1922,7 +2165,13 @@ done:
 		local Str is text: emitAll(enablePrune: enablePrune);
 		if { isPrimary } then {
 			text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = hidden thread_local global [32 x i64] zeroinitializer');
+			text: text:replaceAll(search: '@_spec_os_last_errno = internal thread_local global i64 0, align 8', replacement: '@_spec_os_last_errno = hidden thread_local global i64 0, align 8');
+			text: text:replaceAll(search: '@_spec_os_last_err = internal thread_local global [512 x i8] zeroinitializer, align 1', replacement: '@_spec_os_last_err = hidden thread_local global [512 x i8] zeroinitializer, align 1');
 			text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = hidden global [8 x i64] zeroinitializer, align 8');
+			text: text:replaceAll(search: '@_spec_rt_thread_seq = internal global i64 0, align 8', replacement: '@_spec_rt_thread_seq = hidden global i64 0, align 8');
+			text: text:replaceAll(search: '@_spec_visit_entries = internal global ptr null, align 8', replacement: '@_spec_visit_entries = hidden global ptr null, align 8');
+			text: text:replaceAll(search: '@_spec_visit_count = internal global i32 0, align 4', replacement: '@_spec_visit_count = hidden global i32 0, align 4');
+			text: text:replaceAll(search: '@_spec_visit_cap = internal global i32 0, align 4', replacement: '@_spec_visit_cap = hidden global i32 0, align 4');
 			text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = hidden global [2 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = hidden global [54 x ptr] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
@@ -1930,8 +2179,15 @@ done:
 			text: text:replaceAll(search: 'define internal void @spec_rt_release(ptr %obj) {', replacement: 'define hidden void @spec_rt_release(ptr %obj) {');
 			return text;
 		}
+		text: text:replaceAll(search: '@g_spec_active_threads = dso_local global i32 0, align 4', replacement: '@g_spec_active_threads = external dso_local global i32');
 		text: text:replaceAll(search: '@_spec_tls_i64 = internal thread_local global [32 x i64] zeroinitializer', replacement: '@_spec_tls_i64 = external thread_local global [32 x i64]');
+		text: text:replaceAll(search: '@_spec_os_last_errno = internal thread_local global i64 0, align 8', replacement: '@_spec_os_last_errno = external thread_local global i64');
+		text: text:replaceAll(search: '@_spec_os_last_err = internal thread_local global [512 x i8] zeroinitializer, align 1', replacement: '@_spec_os_last_err = external thread_local global [512 x i8]');
 		text: text:replaceAll(search: '@_spec_arc_prune_state = internal global [8 x i64] zeroinitializer, align 8', replacement: '@_spec_arc_prune_state = external hidden global [8 x i64]');
+		text: text:replaceAll(search: '@_spec_rt_thread_seq = internal global i64 0, align 8', replacement: '@_spec_rt_thread_seq = external hidden global i64');
+		text: text:replaceAll(search: '@_spec_visit_entries = internal global ptr null, align 8', replacement: '@_spec_visit_entries = external hidden global ptr');
+		text: text:replaceAll(search: '@_spec_visit_count = internal global i32 0, align 4', replacement: '@_spec_visit_count = external hidden global i32');
+		text: text:replaceAll(search: '@_spec_visit_cap = internal global i32 0, align 4', replacement: '@_spec_visit_cap = external hidden global i32');
 		text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = external hidden global [2 x i64]');
 		text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = external hidden global [54 x ptr]');
 		text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = external hidden global i32');
@@ -1941,6 +2197,51 @@ done:
 			text: text,
 			signature: 'define void @spec_fast_random_seed(i64 %idx) nounwind {',
 			decl: 'declare void @spec_fast_random_seed(i64) nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define void @spec_pal_format_float(double %v, i64 %buf_addr) nounwind {',
+			decl: 'declare void @spec_pal_format_float(double, i64) nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define void @spec_os_set_error(i64 %code, ptr %msg) nounwind {',
+			decl: 'declare void @spec_os_set_error(i64, ptr) nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define i64 @spec_pal_os_last_errno() nounwind {',
+			decl: 'declare i64 @spec_pal_os_last_errno() nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define i64 @spec_pal_os_last_error_cstr() nounwind {',
+			decl: 'declare i64 @spec_pal_os_last_error_cstr() nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define zeroext i1 @spec_rt_is_subclass_of(ptr %actual, ptr %target, ptr %pairs, i64 %pair_count) nounwind readonly {',
+			decl: 'declare zeroext i1 @spec_rt_is_subclass_of(ptr, ptr, ptr, i64) nounwind readonly'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define void @spec_register_visit_entries(ptr %entries, i32 %count) nounwind {',
+			decl: 'declare void @spec_register_visit_entries(ptr, i32) nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define ptr @spec_visit_registry_data() nounwind {',
+			decl: 'declare ptr @spec_visit_registry_data() nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define i32 @spec_visit_registry_len() nounwind {',
+			decl: 'declare i32 @spec_visit_registry_len() nounwind'
+		);
+		text: replaceFunctionWithDecl(
+			text: text,
+			signature: 'define void @spec_thread_rt_hooks(i64 %out_addr) nounwind {',
+			decl: 'declare void @spec_thread_rt_hooks(i64) nounwind'
 		);
 		text: text:replaceAll(search: 'define void @__spec_closure_destroy(ptr %self) {', replacement: 'define available_externally void @__spec_closure_destroy(ptr %self) {');
 		text: text:replaceAll(search: 'define void @__spec_closure_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_closure_visit(ptr %self, ptr %cb) {');
@@ -1980,10 +2281,13 @@ done:
 			'spec_rt_box_new', 'spec_rt_box_get', 'spec_rt_box_set',
 			'spec_string_intern', 'spec_to_string_float', 'spec_to_string_bool',
 			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast', 'spec_rt_is_subclass_of',
+			'spec_register_visit_entries', 'spec_visit_registry_data', 'spec_visit_registry_len',
+			'spec_pal_format_float', 'spec_os_set_error', 'spec_pal_os_last_errno',
+			'spec_pal_os_last_error_cstr', 'spec_thread_rt_hooks',
 			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
 			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
 			'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
-			'spec_pal_random_bytes', 'spec_simd_fill4',
+			'spec_pal_random_bytes', 'spec_pal_wait_word', 'spec_pal_wake_word', 'spec_simd_fill4',
 			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
 			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
 			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',
@@ -1995,7 +2299,7 @@ done:
 
 	held Function of Array of String is declaredCSymbols(){
 		return Array([
-			'strcmp', 'strlen', 'malloc', 'calloc', 'realloc', 'free',
+			'strcmp', 'strlen', 'strstr', 'snprintf', 'malloc', 'calloc', 'realloc', 'free',
 			'memcpy', 'memmove', 'memset', 'memcmp',
 			'sqrt', 'round', 'ceil', 'floor', 'fabs', 'fmin', 'fmax', 'fma',
 			'sin', 'cos', 'tan', 'atan2', 'log', 'log2', 'pow', 'exp',

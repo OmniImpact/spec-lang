@@ -1,0 +1,32 @@
+{
+  "headers": ["miniaudio.h"],
+  "defines": ["MA_NO_DEVICE_IO"],
+  "enums": [
+    "MA_SUCCESS",
+    "MA_AT_END",
+    "ma_format_s16"
+  ],
+  "sizes": [
+    "ma_decoder",
+    "ma_decoder_config"
+  ],
+  "structs": {
+    "ma_decoder": [
+      "outputSampleRate",
+      "outputChannels"
+    ],
+    "ma_decoder_config": [
+      "format",
+      "channels",
+      "sampleRate",
+      "resampling.linear.lpfOrder"
+    ]
+  },
+  "functions": [
+    "ma_decoder_init_file",
+    "ma_decoder_uninit",
+    "ma_decoder_get_length_in_pcm_frames",
+    "ma_decoder_seek_to_pcm_frame",
+    "ma_decoder_read_pcm_frames"
+  ]
+}

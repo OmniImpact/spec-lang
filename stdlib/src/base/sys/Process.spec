@@ -1,6 +1,5 @@
 #! Package base:sys
-#! The process wrapper: the Spec-side names over the process floor's
-#! C names (spec_pal_process_execute_cstr and friends).
+#! The process wrapper backed by `base:sysabi:{linux,macos,windows}` ([ProcessAbi]).
 
 ## Dispatches external system commands, timing, memory and thread
 ## introspection, and lock-free atomic slots. Every method delegates
@@ -13,10 +12,53 @@ Class is Process{
 		['base', 'struct', Array],
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', as Mem()],
-		['base', 'sys', as Time()],
+		['base', 'sys', [as Arc(), as Mem(), TargetOs, as Time()]],
+		['base', 'sysabi', 'interfaces', ProcessAbi],
+		['base', 'sysabi', 'linux', LinuxProcessAbi],
+		['base', 'sysabi', 'macos', MacOsProcessAbi],
+		['base', 'sysabi', 'windows', WindowsProcessAbi],
 		['base', 'sysinternal', Process]
 	];
+
+	held TargetOs is currentOs: Process:detectTargetOs();
+	held Boolean is isLinux: Process:detectTargetOs() == TargetOs:LINUX;
+	held Boolean is isMacOs: Process:detectTargetOs() == TargetOs:MACOS;
+	held Boolean is isWindows: Process:detectTargetOs() == TargetOs:WINDOWS;
+	held ProcessAbi is abi: Process:selectAbi();
+	held Boolean is arcWarnSynced: Process:syncArcWarnEnv();
+
+	local held Function of TargetOs is detectTargetOs(){
+		local Int is cstr: base:sysinternal:Process:pal_os_name();
+		if { cstr == 0 } then { return TargetOs:UNKNOWN; }
+		local String is name: Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
+		if { name == 'linux' } then { return TargetOs:LINUX; }
+		if { name == 'macos' } then { return TargetOs:MACOS; }
+		if { name == 'windows' } then { return TargetOs:WINDOWS; }
+		return TargetOs:UNKNOWN;
+	}
+
+	local held Function of Boolean is syncArcWarnEnv(){
+		local String is key: 'SPEC_ARC_WARN';
+		local Int is kAddr: Mem:objToAddr(obj: key);
+		local Int is kCstr: if({ kAddr != 0 }, { Mem:loadI64(ptr: kAddr, byteOffset: 0) }, { 0 });
+		local ProcessAbi is pAbi: Process:selectAbi();
+		local Int is valCstr: pAbi:getEnv(keyCstr: kCstr);
+		local Boolean is enabled: valCstr != 0 && Mem:loadByte(ptr: valCstr, byteOffset: 0) == 49 && Mem:loadByte(ptr: valCstr, byteOffset: 1) == 0;
+		Arc:syncCycleWarning(enabled: enabled);
+		return true;
+	}
+
+	local held Function of ProcessAbi is selectAbi(){
+		local TargetOs is os: Process:detectTargetOs();
+		if { os == TargetOs:WINDOWS } then { return WindowsProcessAbi(); }
+		if { os == TargetOs:MACOS } then { return MacOsProcessAbi(); }
+		return LinuxProcessAbi();
+	}
+
+	## Returns the host operating system as a [TargetOs] enum.
+	Function of TargetOs is os(){
+		return Process:currentOs;
+	}
 
 	## Atomic monitor state block (9 x i64 slots: state, samples, memSum, peakMem, peakCpu, startWall, startCpu, totalWall, totalCpu).
 	held Int is monBuf: Process:allocMonBuf();
@@ -56,11 +98,10 @@ Class is Process{
 		local Int is n: args:length();
 		if { n <= 0 } then { return 0; }
 		local Int is buf: Mem:alloc(bytes: n * 8);
-		local Int is i: 0;
-		while { i < n } {
+		if { buf == 0 } then { return 0; }
+		times n { (Int is i)
 			local String is s: args:get(index: i, default: '');
 			Mem:storeI64(ptr: buf, byteOffset: i * 8, val: cstrAddr(s: s));
-			i: i + 1;
 		}
 		return buf;
 	}
@@ -73,7 +114,8 @@ Class is Process{
 	Function of Int is execute(String is command, Array of String is args){
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
-		local Int is code: base:sysinternal:Process:pal_process_execute_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n);
+		if { n > 0 && argvBuf == 0 } then { return -1; }
+		local Int is code: Process:abi:execute(cmdCstr: cstrAddr(s: command), argvAddr: argvBuf, nargs: n);
 		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		return code;
 	}
@@ -95,9 +137,18 @@ Class is Process{
 		local Int is n: args:length();
 		local Int is argvBuf: buildCArgv(args: args);
 		local Int is outBuf: Mem:alloc(bytes: 32);
-		base:sysinternal:Process:pal_process_measure_cstr(cmd_cstr: cstrAddr(s: command), argv_addr: argvBuf, nargs: n, out_addr: outBuf);
-		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		local Map of String is m: Map();
+		if { (n > 0 && argvBuf == 0) || outBuf == 0 } then {
+			if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
+			if { outBuf != 0 } then { Mem:free(ptr: outBuf); }
+			m:set(key: 'exit', value: '-1');
+			m:set(key: 'wall_us', value: '0');
+			m:set(key: 'cpu_us', value: '0');
+			m:set(key: 'rss_kb', value: '0');
+			return m;
+		}
+		Process:abi:measure(cmdCstr: cstrAddr(s: command), argvAddr: argvBuf, nargs: n, outAddr: outBuf);
+		if { argvBuf != 0 } then { Mem:free(ptr: argvBuf); }
 		m:set(key: 'exit', value: Mem:loadI64(ptr: outBuf, byteOffset: 0) as String);
 		m:set(key: 'wall_us', value: Mem:loadI64(ptr: outBuf, byteOffset: 8) as String);
 		m:set(key: 'cpu_us', value: Mem:loadI64(ptr: outBuf, byteOffset: 16) as String);
@@ -117,7 +168,9 @@ Class is Process{
 	##
 	## @return: Current process ID.
 	Function of Int is getPid(){
-		return base:sysinternal:Process:process_get_pid();
+		if { Process:isLinux } then { return LinuxProcessAbi():getPid(); }
+		if { Process:isMacOs } then { return MacOsProcessAbi():getPid(); }
+		return WindowsProcessAbi():getPid();
 	}
 
 	## Returns the environment variable value for [key], or [default] if unset.
@@ -126,7 +179,7 @@ Class is Process{
 	## @param default: Fallback value if the variable is not set.
 	## @return: The environment variable value.
 	Function of String is getEnv(String is key, String is default){
-		local Int is valCstr: base:sysinternal:Process:pal_getenv(key_cstr: cstrAddr(s: key));
+		local Int is valCstr: Process:abi:getEnv(keyCstr: cstrAddr(s: key));
 		if { valCstr == 0 } then { return default; }
 		return Mem:strFromBytes(srcAddr: valCstr, len: Mem:cstrLen(cstrAddr: valCstr));
 	}
@@ -135,16 +188,25 @@ Class is Process{
 	##
 	## @return: Operating system name string.
 	Function of String is osName(){
-		local Int is cstr: base:sysinternal:Process:pal_os_name();
-		if { cstr == 0 } then { return 'unknown'; }
-		return Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
+		return match(on: Process:currentOs, when: [
+			TargetOs:LINUX: { 'linux' },
+			TargetOs:MACOS: { 'macos' },
+			TargetOs:WINDOWS: { 'windows' },
+			else: { 'unknown' }
+		]);
 	}
 
 	## Terminates the current process with the given exit status.
 	##
 	## @param status: Process exit code (0 = success).
 	Function is exit(Int is status){
-		base:sysinternal:Process:process_exit(status: status);
+		if { Process:isLinux } then {
+			LinuxProcessAbi():exit(status: status);
+		} else if { Process:isMacOs } then {
+			MacOsProcessAbi():exit(status: status);
+		} else {
+			WindowsProcessAbi():exit(status: status);
+		}
 	}
 
 	## Returns monotonic wall-clock milliseconds since an arbitrary epoch.
@@ -158,43 +220,51 @@ Class is Process{
 	##
 	## @return: Process CPU time in microseconds.
 	Function of Int is cpuTimeUs(){
-		return base:sysinternal:Process:cpu_time_us();
+		if { Process:isLinux } then { return LinuxProcessAbi():cpuTimeUs(); }
+		if { Process:isMacOs } then { return MacOsProcessAbi():cpuTimeUs(); }
+		return WindowsProcessAbi():cpuTimeUs();
 	}
 
 	## Returns the current resident memory used by this process, in kilobytes.
 	##
 	## @return: Current resident memory in KB.
 	Function of Int is currentMemoryKb(){
-		return base:sysinternal:Process:mem_current_kb();
+		if { Process:isLinux } then { return LinuxProcessAbi():currentMemoryKb(); }
+		if { Process:isMacOs } then { return MacOsProcessAbi():currentMemoryKb(); }
+		return WindowsProcessAbi():currentMemoryKb();
 	}
 
 	## Returns the peak resident memory used by this process, in kilobytes.
 	##
 	## @return: Peak memory in KB.
 	Function of Int is peakMemoryKb(){
-		return base:sysinternal:Process:mem_peak_kb();
+		if { Process:isLinux } then { return LinuxProcessAbi():peakMemoryKb(); }
+		if { Process:isMacOs } then { return MacOsProcessAbi():peakMemoryKb(); }
+		return WindowsProcessAbi():peakMemoryKb();
 	}
 
 	## Returns the number of hardware threads available to the runtime.
 	##
 	## @return: Hardware thread count.
 	Function of Int is threadCount(){
-		return base:sysinternal:Process:thread_count();
+		if { Process:isLinux } then { return LinuxProcessAbi():threadCount(); }
+		if { Process:isMacOs } then { return MacOsProcessAbi():threadCount(); }
+		return WindowsProcessAbi():threadCount();
 	}
 
 	## Returns the current resident memory (KB) of process [pid], or `0` if unavailable.
 	Function of Int is pidMemoryKb(Int is pid){
-		return base:sysinternal:Process:pal_pid_rss_kb(pid: pid);
+		return Process:abi:pidRssKb(pid: pid);
 	}
 
 	## Returns cumulative CPU time (microseconds) of process [pid], or `0` if unavailable.
 	Function of Int is pidCpuTimeUs(Int is pid){
-		return base:sysinternal:Process:pal_pid_cpu_us(pid: pid);
+		return Process:abi:pidCpuUs(pid: pid);
 	}
 
 	## Returns the active OS thread count of process [pid], or `0` if unavailable.
 	Function of Int is pidThreadCount(Int is pid){
-		return base:sysinternal:Process:pal_pid_threads(pid: pid);
+		return Process:abi:pidThreads(pid: pid);
 	}
 
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
@@ -218,7 +288,7 @@ Class is Process{
 			monStore(slot: i, val: 0);
 		}
 		local Int is startWall: Time:monotonicNs() / 1000;
-		local Int is startCpu: base:sysinternal:Process:cpu_time_us();
+		local Int is startCpu: cpuTimeUs();
 		monStore(slot: 5, val: startWall);
 		monStore(slot: 6, val: startCpu);
 		monStore(slot: 0, val: 1);
@@ -241,7 +311,7 @@ Class is Process{
 				s++;
 			}
 			if { monLoad(slot: 0) == 1 } then {
-				local Int is curRss: base:sysinternal:Process:mem_current_kb();
+				local Int is curRss: currentMemoryKb();
 				if { curRss > 0 } then {
 					monAdd(slot: 2, delta: curRss);
 					monAdd(slot: 1, delta: 1);
@@ -250,7 +320,7 @@ Class is Process{
 					}
 				}
 				local Int is nowWall: Time:monotonicNs() / 1000;
-				local Int is nowCpu: base:sysinternal:Process:cpu_time_us();
+				local Int is nowCpu: cpuTimeUs();
 				local Int is dWall: nowWall - lastWall;
 				local Int is dCpu: nowCpu - lastCpu;
 				if { dWall >= 15000 } then {
@@ -278,10 +348,10 @@ Class is Process{
 			waitIters++;
 		}
 		local Int is endWall: Time:monotonicNs() / 1000;
-		local Int is endCpu: base:sysinternal:Process:cpu_time_us();
+		local Int is endCpu: cpuTimeUs();
 		monStore(slot: 7, val: endWall - monLoad(slot: 5));
 		monStore(slot: 8, val: endCpu - monLoad(slot: 6));
-		local Int is peakRu: base:sysinternal:Process:mem_peak_kb();
+		local Int is peakRu: peakMemoryKb();
 		if { peakRu > monLoad(slot: 3) } then {
 			monStore(slot: 3, val: peakRu);
 		}

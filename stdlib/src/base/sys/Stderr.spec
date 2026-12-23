@@ -7,8 +7,15 @@ Class is Stderr{
 	replace [[String]] is using: [
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
-		['base', 'sysinternal', Console]
+		['base', 'sys', Process],
+		['base', 'sysabi', 'linux', LinuxConsoleAbi],
+		['base', 'sysabi', 'macos', MacOsConsoleAbi],
+		['base', 'sysabi', 'windows', WindowsConsoleAbi]
 	];
+
+	held LinuxConsoleAbi is linAbi: ();
+	held MacOsConsoleAbi is macAbi: ();
+	held WindowsConsoleAbi is winAbi: ();
 
 	## Writes text to standard error followed by a newline.
 	##
@@ -17,6 +24,12 @@ Class is Stderr{
 		local Int is sAddr: Mem:objToAddr(obj: text);
 		local Int is dAddr: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 0) }, { 0 });
 		local Int is len: if({ sAddr != 0 }, { Mem:loadI64(ptr: sAddr, byteOffset: 8) }, { 0 });
-		base:sysinternal:Console:pal_error_line(data_addr: dAddr, len: len);
+		if { Process:isLinux } then {
+			Stderr:linAbi:errorLine(dataAddr: dAddr, len: len);
+		} else if { Process:isMacOs } then {
+			Stderr:macAbi:errorLine(dataAddr: dAddr, len: len);
+		} else {
+			Stderr:winAbi:errorLine(dataAddr: dAddr, len: len);
+		}
 	}
 }

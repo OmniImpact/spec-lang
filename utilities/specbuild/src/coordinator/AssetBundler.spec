@@ -66,6 +66,9 @@ Class is AssetBundler{
 			local String is dest: if({ entry:dest != '' }, { entry:dest }, { src });
 			if { src != '' } then {
 				local String is resolvedSrc: paths:resolvePath(baseDir: configDir, relPath: src);
+				if { !File:fileExists(path: resolvedSrc) && !Dir:isDir(path: resolvedSrc) && (File:fileExists(path: src) || Dir:isDir(path: src)) } then {
+					resolvedSrc: src;
+				}
 				local Int is before: dests:length();
 				collectBundleEntry(srcPath: resolvedSrc, destPath: dest, dests: dests, payloads: payloads);
 				if { dests:length() == before } then {

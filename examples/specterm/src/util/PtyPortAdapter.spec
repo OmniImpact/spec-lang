@@ -21,8 +21,21 @@ Class of IPtyPort is PtyPortAdapter{
 		:spawnTask: spawnTask;
 	}
 
+	local Function of Boolean is isPosixShell(String is command){
+		return command:endsWith(suffix: '/zsh') || command == 'zsh'
+			|| command:endsWith(suffix: '/bash') || command == 'bash'
+			|| command:endsWith(suffix: '/sh') || command == 'sh'
+			|| command:endsWith(suffix: '/fish') || command == 'fish'
+			|| command:endsWith(suffix: '/ksh') || command == 'ksh';
+	}
+
 	replace Function of Boolean is spawn(String is command, String is cwd, Int is cols, Int is rows){
-		local Boolean is ok: pty:spawn(command: command, args: Array(), cwd: cwd, cols: cols, rows: rows);
+		local Array of String is spawnArgs: if({ Process:isMacOs && isPosixShell(command: command) }, {
+			Array(['-l'])
+		}, {
+			Array()
+		});
+		local Boolean is ok: pty:spawn(command: command, args: spawnArgs, cwd: cwd, cols: cols, rows: rows);
 		if { ok } then {
 			stopping:set(value: false);
 			exited:set(value: false);

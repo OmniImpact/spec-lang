@@ -1,0 +1,111 @@
+{
+  "headers": [
+    "crt_externs.h",
+    "errno.h",
+    "fcntl.h",
+    "libproc.h",
+    "mach/mach_time.h",
+    "signal.h",
+    "spawn.h",
+    "stdlib.h",
+    "sys/ioctl.h",
+    "sys/resource.h",
+    "sys/wait.h",
+    "unistd.h"
+  ],
+  "defines": [],
+  "enums": [
+    "O_RDONLY",
+    "O_RDWR",
+    "O_NOCTTY",
+    "O_NONBLOCK",
+    "F_GETFL",
+    "F_SETFL",
+    "WNOHANG",
+    "EINTR",
+    "EAGAIN",
+    "EWOULDBLOCK",
+    "SIGHUP",
+    "SIGKILL",
+    "SIGPIPE",
+    "SIGTERM",
+    "SIGWINCH",
+    "TIOCSWINSZ",
+    "TIOCSCTTY",
+    "_SC_PAGESIZE",
+    "_SC_CLK_TCK",
+    "_SC_NPROCESSORS_ONLN",
+    "RUSAGE_SELF",
+    "PROC_PIDTASKINFO"
+  ],
+  "sizes": [
+    "struct rusage",
+    "struct winsize",
+    "struct proc_taskinfo",
+    "mach_timebase_info_data_t",
+    "posix_spawn_file_actions_t"
+  ],
+  "structs": {
+    "struct rusage": [
+      "ru_utime.tv_sec",
+      "ru_utime.tv_usec",
+      "ru_stime.tv_sec",
+      "ru_stime.tv_usec",
+      "ru_maxrss"
+    ],
+    "struct winsize": [
+      "ws_row",
+      "ws_col"
+    ],
+    "struct proc_taskinfo": [
+      "pti_resident_size",
+      "pti_total_user",
+      "pti_total_system",
+      "pti_threadnum"
+    ],
+    "mach_timebase_info_data_t": [
+      "numer",
+      "denom"
+    ]
+  },
+  "functions": [
+    "system",
+    "getenv",
+    "setenv",
+    "sysconf",
+    "open",
+    "read",
+    "write",
+    "close",
+    "pipe",
+    "dup2",
+    "chdir",
+    "fcntl",
+    "ioctl",
+    "kill",
+    "signal",
+    "getpid",
+    "getrusage",
+    "wait4",
+    "waitpid",
+    "fork",
+    "setsid",
+    "execvp",
+    "exit",
+    "_exit",
+    "posix_openpt",
+    "grantpt",
+    "unlockpt",
+    "ptsname",
+    "posix_spawnp",
+    "posix_spawn_file_actions_init",
+    "posix_spawn_file_actions_destroy",
+    "posix_spawn_file_actions_addclose",
+    "posix_spawn_file_actions_adddup2",
+    "posix_spawn_file_actions_addchdir_np",
+    "proc_pidinfo",
+    "mach_timebase_info",
+    "_NSGetEnviron",
+    "__error"
+  ]
+}

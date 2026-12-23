@@ -319,7 +319,7 @@ Class of SpecUnitTest is TestLlvmIrAndOptDeep{
 
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_os_name()'));
-		Assert:isTrue(ll:contains(needle: 'call i1 @spec_pal_file_exists('));
+		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_dynlib_open('));
 
 		local Int is runRc: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runRc);
@@ -446,7 +446,7 @@ Class is LlvmP7{
 		local String is ll: File:fileReadResult(path: llPath):unwrapOr(default: '');
 		Assert:isTrue(ll:contains(needle: 'call double @sqrt('));
 		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_random_bytes('));
-		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_exe_dir('));
+		Assert:isTrue(ll:contains(needle: 'call i64 @spec_pal_dynlib_open('));
 
 		local Int is runRc: Process:execute(command: binPath, args: Array());
 		Assert:areEqualInt(0, runRc);

@@ -1,0 +1,48 @@
+{
+	"headers": [
+		"windows.h"
+	],
+	"defines": ["_WIN32_WINNT 0x0A00"],
+	"enums": [
+		"STD_INPUT_HANDLE",
+		"STD_OUTPUT_HANDLE",
+		"STD_ERROR_HANDLE",
+		"ENABLE_ECHO_INPUT",
+		"ENABLE_LINE_INPUT",
+		"ENABLE_PROCESSED_INPUT",
+		"ENABLE_VIRTUAL_TERMINAL_PROCESSING",
+		"FILE_TYPE_CHAR",
+		"WAIT_OBJECT_0",
+		"INFINITE"
+	],
+	"sizes": [
+		"CONSOLE_SCREEN_BUFFER_INFO",
+		"SMALL_RECT",
+		"COORD"
+	],
+	"structs": {
+		"CONSOLE_SCREEN_BUFFER_INFO": [
+			"srWindow"
+		],
+		"SMALL_RECT": [
+			"Left",
+			"Top",
+			"Right",
+			"Bottom"
+		]
+	},
+	"functions": [
+		"GetStdHandle",
+		"GetConsoleMode",
+		"SetConsoleMode",
+		"GetConsoleScreenBufferInfo",
+		"GetFileType",
+		"AttachConsole",
+		"ReadFile",
+		"WriteFile",
+		"WaitForSingleObject",
+		"GetNumberOfConsoleInputEvents",
+		"PeekConsoleInputW",
+		"ReadConsoleInputW"
+	]
+}

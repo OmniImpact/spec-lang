@@ -430,6 +430,13 @@ Class is AppInstaller{
 		}
 		Process:execute(command: 'chmod', args: Array(['755', destBin]));
 
+		local String is sidecarLibs: paths:dirOf(path: cleanExe) . '/libs';
+		if { Dir:isDir(path: sidecarLibs) } then {
+			if { Process:execute(command: 'cp', args: Array(['-R', sidecarLibs, macosDir . '/libs'])) != 0 } then {
+				return false;
+			}
+		}
+
 		if { bundleBlob != '' } then {
 			if { !fileWrite(path: resDir . '/spec.bundle', content: bundleBlob) } then {
 				return false;

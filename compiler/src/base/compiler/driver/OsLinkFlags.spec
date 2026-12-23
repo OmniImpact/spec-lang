@@ -28,14 +28,16 @@ Class of OsDispatch is OsLinkFlags{
 	}
 
 	replace Function of String is macos(){
-		return '-framework AudioToolbox';
+		return '';
 	}
 
 	replace Function of String is windows(){
-		return '-lws2_32 -lwinmm -lpsapi -luser32 -lgdi32 -lshell32 -Wl,-Bstatic,-lpthread,-Bdynamic';
+		return '-lkernel32';
 	}
 
 	Function of Array of String is flags(){
-		return value():split(delimiter: ' ');
+		local String is v: value();
+		if { v == '' } then { return Array(); }
+		return v:split(delimiter: ' ');
 	}
 }

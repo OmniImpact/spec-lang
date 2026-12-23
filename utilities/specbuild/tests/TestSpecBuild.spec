@@ -108,15 +108,42 @@ Class of SpecUnitTest is TestSpecBuild{
 		Assert:areEqualString('lib', Json:getStringAt(arr: sdirs, index: 1));
 	}
 
+	local Function is removeTree(String is root){
+		if { root == '' || !Dir:isDir(path: root) } then { return; }
+		local Array of String is stack: Array([root]);
+		local Array of String is dirs: Array();
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			dirs:add(item: cur);
+			local Array of String is entries: Dir:dirList(path: cur);
+			each entries { (String is name)
+				if { name != '.' && name != '..' } then {
+					local String is full: "{{cur}}/{{name}}";
+					if { Dir:isDir(path: full) } then {
+						stack:add(item: full);
+					} else {
+						fileRemove(path: full);
+					}
+				}
+			}
+		}
+		local Int is i: dirs:length() - 1;
+		while { i >= 0 } {
+			Dir:removeDir(path: dirs:get(index: i));
+			i: i - 1;
+		}
+	}
+
 	Function is testBuildAndCleanLifecycle(){
 		local String is root: :resolveRoot();
-		local String is stdlibDir: root . '/stdlib/src';
-		local String is compilerDir: root . '/compiler/src';
-		local String is tmpDir: Uri:systemTempDir();
-		local String is appSrcFile: tmpDir . '/sb_app.spec';
-		local String is manifestFile: tmpDir . '/sb_manifest.json';
-		local String is outBin: tmpDir . '/sb_app_bin' . Uri:exeSuffix();
-		local String is outBinNoExt: tmpDir . '/sb_app_bin';
+		local String is stdlibDir: "{{root}}/stdlib/src";
+		local String is compilerDir: "{{root}}/compiler/src";
+		local String is tmpDir: "{{Uri:systemTempDir()}}/sb_lifecycle_{{Process:getPid()}}";
+		makeDirAll(path: tmpDir);
+		local String is appSrcFile: "{{tmpDir}}/sb_app.spec";
+		local String is manifestFile: "{{tmpDir}}/sb_manifest.json";
+		local String is outBin: "{{tmpDir}}/sb_app_bin{{Uri:exeSuffix()}}";
+		local String is outBinNoExt: "{{tmpDir}}/sb_app_bin";
 
 		local String is appSrc: "Class is SbApp{\n\treplace [[String]] is using: [\n\t\t['base', 'sys', as Output()]\n\t];\n\treplace Function is init(){\n\t\tline('SB_APP_OK');\n\t}\n}\n";
 		fileWrite(path: appSrcFile, content: appSrc);
@@ -143,13 +170,12 @@ Class of SpecUnitTest is TestSpecBuild{
 		Assert:areEqualInt(0, cleanCode);
 		Assert:isFalse(fileExists(path: outBin));
 
-		fileRemove(path: appSrcFile);
-		fileRemove(path: manifestFile);
+		removeTree(root: tmpDir);
 	}
 
 	Function is testCustomCompilerPluginBuild(){
 		local String is root: :resolveRoot();
-		local String is tmpDir: "{{Uri:systemTempDir()}}/sb_plugin_test";
+		local String is tmpDir: "{{Uri:systemTempDir()}}/sb_plugin_test_{{Process:getPid()}}";
 		local String is plDir: "{{tmpDir}}/recplugin";
 		local String is plSrcDir: "{{plDir}}/src/demo/plugin";
 		makeDirAll(path: plSrcDir);
@@ -221,5 +247,48 @@ Class is BadDemoApp{ replace Function is init(){} }
 
 		local Int is badCode: Process:execute(command: sbBin, args: Array([badManifest]));
 		Assert:isTrue(badCode != 0);
+		removeTree(root: tmpDir);
+	}
+
+	Function is testDeclarativeSpecBindStep(){
+		local String is root: :resolveRoot();
+		local String is tmpDir: "{{Uri:systemTempDir()}}/sb_bind_test_{{Process:getPid()}}";
+		Dir:makeDirAll(path: "{{tmpDir}}/inc");
+		Dir:makeDirAll(path: "{{tmpDir}}/src");
+
+		fileWrite(path: "{{tmpDir}}/inc/demo_bind.h", content: "typedef struct { int a; long long b; } DemoBindStruct;\n#define DEMO_MAGIC 777\n");
+		fileWrite(path: "{{tmpDir}}/bindings.json", content: '{"headers":["demo_bind.h"],"defines":[],"enums":["DEMO_MAGIC"],"sizes":["DemoBindStruct"],"structs":{"DemoBindStruct":["a","b"]},"functions":[]}');
+		fileWrite(path: "{{tmpDir}}/DemoAbi.spec.tpl", content: '''
+Class is DemoAbi{
+	replace [String] is namespace: ['demo', 'bind'];
+	{{ENUM_CONSTANTS}}
+	{{STRUCT_LAYOUTS}}
+}
+''');
+		fileWrite(path: "{{tmpDir}}/src/DemoBindApp.spec", content: '''
+Class is DemoBindApp{
+	merge [[String]] is using: [
+		['demo', 'bind', DemoAbi],
+		['base', 'sys', as Process()]
+	];
+	replace Function is init(){
+		if { DemoAbi:DEMO_MAGIC != 777 || DemoAbi:SIZE_DEMOBINDSTRUCT < 16 || DemoAbi:OFF_DEMOBINDSTRUCT_B != 8 } then {
+			Process:exit(status: 2);
+		}
+	}
+}
+''');
+		local String is stdlibPath: "{{root}}/stdlib/src";
+		local String is manifestPath: "{{tmpDir}}/demobind.json";
+		local String is outBin: "{{tmpDir}}/demobind{{Uri:exeSuffix()}}";
+		fileWrite(path: manifestPath, content: '{"name":"demobind","source":"src/DemoBindApp.spec","sourceDirs":["src","' . stdlibPath . '"],"output":"demobind","bindings":[{"spec":"bindings.json","template":"DemoAbi.spec.tpl","output":"demo/bind/DemoAbi.spec","includeDirs":["inc"]}]}');
+
+		local String is sbBin: :resolveSpecBuild(root: root);
+		# First build generates via specbind into build-cache -s dir; second build hits cache.
+		Assert:areEqualInt(0, Process:execute(command: sbBin, args: Array([manifestPath])));
+		Assert:isTrue(fileExists(path: outBin));
+		Assert:areEqualInt(0, Process:execute(command: outBin, args: Array()));
+		Assert:areEqualInt(0, Process:execute(command: sbBin, args: Array([manifestPath])));
+		removeTree(root: tmpDir);
 	}
 }

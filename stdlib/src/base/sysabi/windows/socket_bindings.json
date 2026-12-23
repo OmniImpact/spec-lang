@@ -1,0 +1,91 @@
+{
+	"headers": [
+		"winsock2.h",
+		"ws2tcpip.h",
+		"windows.h"
+	],
+	"defines": ["_WIN32_WINNT 0x0A00"],
+	"enums": [
+		"AF_INET",
+		"AF_INET6",
+		"AF_UNSPEC",
+		"SOCK_STREAM",
+		"SOCK_DGRAM",
+		"IPPROTO_TCP",
+		"IPPROTO_UDP",
+		"SOL_SOCKET",
+		"SO_REUSEADDR",
+		"SO_RCVTIMEO",
+		"SO_SNDTIMEO",
+		"SO_ERROR",
+		"FIONBIO",
+		"POLLIN",
+		"POLLOUT",
+		"POLLERR",
+		"POLLHUP",
+		"WSAEWOULDBLOCK",
+		"WSAEINPROGRESS",
+		"WSAETIMEDOUT",
+		"AI_PASSIVE",
+		"INVALID_SOCKET",
+		"SOCKET_ERROR"
+	],
+	"sizes": [
+		"WSADATA",
+		"struct sockaddr_in",
+		"struct sockaddr_in6",
+		"struct sockaddr_storage",
+		"struct addrinfo",
+		"WSAPOLLFD"
+	],
+	"structs": {
+		"struct sockaddr_in": [
+			"sin_family",
+			"sin_port",
+			"sin_addr"
+		],
+		"struct sockaddr_in6": [
+			"sin6_family",
+			"sin6_port",
+			"sin6_addr"
+		],
+		"struct addrinfo": [
+			"ai_flags",
+			"ai_family",
+			"ai_socktype",
+			"ai_protocol",
+			"ai_addrlen",
+			"ai_addr",
+			"ai_next"
+		],
+		"WSAPOLLFD": [
+			"fd",
+			"events",
+			"revents"
+		]
+	},
+	"functions": [
+		"WSAStartup",
+		"WSAGetLastError",
+		"socket",
+		"bind",
+		"listen",
+		"accept",
+		"connect",
+		"send",
+		"recv",
+		"sendto",
+		"recvfrom",
+		"setsockopt",
+		"getsockopt",
+		"getsockname",
+		"getaddrinfo",
+		"freeaddrinfo",
+		"getnameinfo",
+		"WSAPoll",
+		"closesocket",
+		"ioctlsocket",
+		"htons",
+		"ntohs"
+	]
+}

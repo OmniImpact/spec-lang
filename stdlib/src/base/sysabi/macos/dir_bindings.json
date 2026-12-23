@@ -1,0 +1,56 @@
+{
+  "headers": [
+    "sys/stat.h",
+    "dirent.h",
+    "pwd.h",
+    "grp.h",
+    "mach-o/dyld.h",
+    "stdlib.h",
+    "unistd.h",
+    "string.h"
+  ],
+  "defines": [],
+  "enums": [
+    "S_IFMT",
+    "S_IFDIR"
+  ],
+  "sizes": [
+    "struct stat",
+    "struct passwd",
+    "struct group"
+  ],
+  "structs": {
+    "struct stat": [
+      "st_mode",
+      "st_uid",
+      "st_gid",
+      "st_size",
+      "st_mtimespec.tv_sec",
+      "st_mtimespec.tv_nsec",
+      "st_birthtimespec.tv_sec",
+      "st_birthtimespec.tv_nsec"
+    ],
+    "struct dirent": [
+      "d_name"
+    ],
+    "struct passwd": [
+      "pw_name"
+    ],
+    "struct group": [
+      "gr_name"
+    ]
+  },
+  "functions": [
+    "opendir",
+    "readdir",
+    "closedir",
+    "stat",
+    "mkdir",
+    "rmdir",
+    "getpwuid_r",
+    "getgrgid_r",
+    "_NSGetExecutablePath",
+    "realpath",
+    "strerror"
+  ]
+}

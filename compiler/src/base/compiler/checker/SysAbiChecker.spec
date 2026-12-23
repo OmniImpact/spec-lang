@@ -49,6 +49,15 @@ Class is SysAbiChecker{
 			}
 			return true;
 		}
+		if { tBase == 'DynLib' || tBase == 'base:sys:DynLib' || cd:bareProvider == 'DynLib' || cd:bareProvider == 'base:sys:DynLib' } then {
+			return nm == 'callI64' || nm == 'callI32' || nm == 'callU32'
+				|| nm == 'callI16' || nm == 'callU16'
+				|| nm == 'callI8' || nm == 'callU8'
+				|| nm == 'callF64' || nm == 'callF32'
+				|| nm == 'callPtr' || nm == 'callVoid'
+				|| nm == 'callVarI32' || nm == 'callVarI64' || nm == 'callVarVoid'
+				|| nm == 'callSret' || nm == 'callStruct' || nm == 'byVal' || nm == 'structVal';
+		}
 		if { tBase != '' && tc:isRegisteredClassName(name: tBase) } then {
 			local ClassInfo is tCls: tc:findClass(name: tBase);
 			if { tCls:isSysAbi() } then { return true; }
@@ -170,9 +179,10 @@ Class is SysAbiChecker{
 		}
 	}
 
-	## Validates all `held` extern declarations and flat C callbacks on a `sysabi` class.
+	## Validates all `held` extern declarations and flat/managed C callbacks on a `sysabi` class.
 	Function is checkSysAbiClass(ClassInfo is cls){
 		if { !cls:isSysAbi() || cls:declKind == 'Interface' } then { return; }
+		local Boolean is managed: cls:hasManagedCallbacks();
 		times cls:members:length() { (Int is mi)
 			local Member is m: cls:members:get(index: mi);
 			if { m:kind == MemberKind:METHOD && m:hasModifier(kw: Keyword:HELD) } then {
@@ -194,7 +204,7 @@ Class is SysAbiChecker{
 						}
 					}
 				}
-				if { hasBody } then {
+				if { hasBody && !managed } then {
 					checkFlatCallbackStmts(stmts: m:body, methodName: "{{cls:name}}:{{m:name}}");
 				}
 			}

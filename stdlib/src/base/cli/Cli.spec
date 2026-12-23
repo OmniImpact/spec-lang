@@ -22,6 +22,7 @@ Class is Cli{
 	Boolean is versionRequested: false;
 	String is errorMessage: '';
 	Boolean is quiet: false;
+	Boolean is stopAtFirstPositional: false;
 
 	## Initializes a new [Cli] instance with [quiet], [jsonText], [bundlePath].
 	replace Function is init(Boolean is quiet: false, String is jsonText: '', String is bundlePath: 'cli.json'){
@@ -76,6 +77,7 @@ Class is Cli{
 		appVersion: j:getString(obj: root, key: 'version');
 		appDescription: j:getString(obj: root, key: 'description');
 		usageLine: j:getString(obj: root, key: 'usage');
+		stopAtFirstPositional: j:getBool(obj: root, key: 'stopAtFirstPositional', default: false);
 
 		local Array of Any is optsArr: j:getArray(obj: root, key: 'options');
 		local Int is i: 0;
@@ -210,6 +212,9 @@ Class is Cli{
 							i: parseShortOption(rawArgs: rawArgs, idx: i, n: n, tok: tok);
 						} else {
 							posArgs:add(item: tok);
+							if { stopAtFirstPositional } then {
+								onlyPositional: true;
+							}
 							i: i + 1;
 						}
 					}
@@ -361,14 +366,14 @@ Class is Cli{
 			local CliOption is opt: options:get(index: ri);
 			local String is k: opt:canonicalKey();
 			if { opt:required && (!values:has(key: k) || values:getString(key: k) == '') } then {
-				local String is flagLabel: if({ opt:shortName != '' }, { '-' . opt:shortName }, { '--' . opt:longName });
+				local String is flagLabel: if({ opt:shortName != '' }, { "-{{opt:shortName}}" }, { "--{{opt:longName}}" });
 				if { opt:shortName != '' && opt:longName != '' } then {
 					flagLabel: "-{{opt:shortName}} (or --{{opt:longName}})";
 				}
-				errorMessage: 'missing required option ' . flagLabel;
+				errorMessage: "missing required option {{flagLabel}}";
 				if { !quiet } then {
-					local String is prefix: if({ appName != '' }, { appName . ': ' }, { '' });
-					line(text: prefix . errorMessage);
+					local String is prefix: if({ appName != '' }, { "{{appName}}: " }, { '' });
+					line(text: "{{prefix}}{{errorMessage}}");
 				}
 				return false;
 			}
@@ -383,12 +388,12 @@ Class is Cli{
 		local String is out: '';
 		if { appName != '' } then {
 			out: appName;
-			if { appVersion != '' } then { out: out . ' ' . appVersion; }
-			if { appDescription != '' } then { out: out . ' - ' . appDescription; }
-			out: out . "\n";
+			if { appVersion != '' } then { out: "{{out}} {{appVersion}}"; }
+			if { appDescription != '' } then { out: "{{out}} - {{appDescription}}"; }
+			out: "{{out}}\n";
 		} else {
 			if { appDescription != '' } then {
-				out: appDescription . "\n";
+				out: "{{appDescription}}\n";
 			}
 		}
 
@@ -401,7 +406,7 @@ Class is Cli{
 		}
 
 		if { options:length() > 0 } then {
-			out: out . "\nOptions:\n";
+			out: "{{out}}\nOptions:\n";
 			local Array of String is leftCols: Array();
 			local Int is maxLeft: 0;
 			local Int is i: 0;
@@ -412,9 +417,9 @@ Class is Cli{
 					left: "{{left}}-{{opt:shortName}}, --{{opt:longName}}";
 				} else {
 					if { opt:shortName != '' } then {
-						left: left . '-' . opt:shortName;
+						left: "{{left}}-{{opt:shortName}}";
 					} else {
-						left: left . '    --' . opt:longName;
+						left: "{{left}}    --{{opt:longName}}";
 					}
 				}
 				if { opt:optType != 'bool' } then {
@@ -445,11 +450,12 @@ Class is Cli{
 				if { opt:defaultVal != '' } then {
 					desc: "{{desc}} (default: {{opt:defaultVal}})";
 				}
-				optLines:add(item: left . padParts:join(separator: '') . desc);
+				optLines:add(item: "{{left}}{{padParts:join(separator: '')}}{{desc}}");
 				i: i + 1;
 			}
 			if { optLines:length() > 0 } then {
-				out: out . optLines:join(separator: "\n") . "\n";
+				local String is joinedOpts: optLines:join(separator: "\n");
+				out: "{{out}}{{joinedOpts}}\n";
 			}
 		}
 		return out;

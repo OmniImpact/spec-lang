@@ -285,6 +285,34 @@ Class of SpecOptimizer is IrInlinePass{
 					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
 				);
 			},
+			IrInst:IndirectCallVariadic: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IndirectCallVariadic(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					hasDst: hasDst,
+					retType: retType,
+					fnPtr: renameReg(reg: fnPtr, pfx: pfx, paramMap: paramMap),
+					fixedTypes: fixedTypes,
+					argTypes: argTypes,
+					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
+				);
+			},
+			IrInst:IndirectCallAbi: local Function of IrInst(
+				String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr,
+				String is fnPtr, [String] is argAbis, [String] is args
+			){
+				return IrInst:IndirectCallAbi(
+					dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap),
+					hasDst: hasDst,
+					retAbi: retAbi,
+					retOutPtr: if({ retOutPtr != '' }, { renameReg(reg: retOutPtr, pfx: pfx, paramMap: paramMap) }, { '' }),
+					fnPtr: renameReg(reg: fnPtr, pfx: pfx, paramMap: paramMap),
+					argAbis: argAbis,
+					args: renameArgs(args: args, pfx: pfx, paramMap: paramMap)
+				);
+			},
 			IrInst:GlobalAddr: local Function of IrInst(String is dst, String is globalName){
 				return IrInst:GlobalAddr(dst: renameReg(reg: dst, pfx: pfx, paramMap: paramMap), globalName: globalName);
 			},

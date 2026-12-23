@@ -8,7 +8,7 @@ Interface is ISpecMediaCoordinator{
 	merge [[String]] is using: [
 		['base', 'struct', Array],
 		['base', 'media', MediaImage],
-		['base', 'signal', [BoolEmitter, EnumEmitter, IntEmitter]],
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, TextEmitter]],
 		['specmedia', 'model', CodecTreeItem],
 		['specmedia', 'coordinator', 'interfaces', IMediaPlayer]
 	];
@@ -45,6 +45,33 @@ Interface is ISpecMediaCoordinator{
 
 	## Emits the currently active [MediaImage] for the Image tab.
 	Function of EnumEmitter of MediaImage is activeImage();
+
+	## Emits current image brightness percentage (`0..100`, default `50`).
+	Function of FloatEmitter is imageBrightnessPctEm();
+
+	## Emits formatted image brightness label text.
+	Function of TextEmitter is imageBrightnessTextEm();
+
+	## Emits current image contrast percentage (`0..100`, default `50`).
+	Function of FloatEmitter is imageContrastPctEm();
+
+	## Emits formatted image contrast label text.
+	Function of TextEmitter is imageContrastTextEm();
+
+	## Emits current image Gaussian blur percentage (`0..100`, default `0`).
+	Function of FloatEmitter is imageBlurPctEm();
+
+	## Emits formatted image Gaussian blur label text.
+	Function of TextEmitter is imageBlurTextEm();
+
+	## Sets image brightness percentage (`0..100`, `50` = neutral).
+	Function is setImageBrightnessPercent(Float is pct);
+
+	## Sets image contrast percentage (`0..100`, `50` = neutral).
+	Function is setImageContrastPercent(Float is pct);
+
+	## Sets image Gaussian blur percentage (`0..100`, `0` = off).
+	Function is setImageBlurPercent(Float is pct);
 
 	## Returns the active [IMediaPlayer] proxy for Video and Audio tabs.
 	Function of IMediaPlayer is activePlayer();

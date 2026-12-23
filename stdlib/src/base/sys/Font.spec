@@ -1,5 +1,5 @@
 #! Package base:sys
-#! Spec-side font layout, glyph spacing, weight boosting, measurement, and rasterization over thin `base:sysinternal:Font` primitives.
+#! Spec-side font layout, glyph spacing, weight boosting, measurement, and rasterization over `base:sys:font:FontEngine`.
 
 Class is Font{
 	replace [String] is namespace: ['base', 'sys'];
@@ -9,9 +9,9 @@ Class is Font{
 		['base', 'sys', as File()],
 		['base', 'sys', as Defer()],
 		['base', 'sys', [FontConfig, OpenTypeGpos, OsError, as Process(), SpinLock]],
-		['base', 'sys', 'font', [FontEngine, WinFontScan]],
+		['base', 'sys', 'font', [FontEngine, MacOsFontScan, WinFontScan]],
 		['base', 'struct', Array],
-		['base', 'sysinternal', [Font, Math]]
+		['base', 'sysinternal', Math]
 	];
 
 	held Array of Int is cachedState: Array([-1, 0, -1, -1, -1, -1, -1, -1, -1]);
@@ -50,61 +50,40 @@ Class is Font{
 	Boolean is hasGposTable: false;
 	local SpinLock is cacheLock: ();
 
-	local Function of Boolean is usePureSpecEngine(){
-		return Process:osName() != 'macos';
-	}
-
 	local Function of Int is engInitMemory(Int is dataPtr, Int is dataLen){
-		if { usePureSpecEngine() } then { return FontEngine:initMemory(dataPtr: dataPtr, dataLen: dataLen); }
-		return base:sysinternal:Font:pal_font_init_memory(data_ptr: dataPtr, data_len: dataLen);
+		return FontEngine:initMemory(dataPtr: dataPtr, dataLen: dataLen);
 	}
 
 	local Function is engClose(Int is fh){
-		if { usePureSpecEngine() } then { FontEngine:close(handle: fh); }
-		else { base:sysinternal:Font:pal_font_close(handle: fh); }
+		FontEngine:close(handle: fh);
 	}
 
 	local Function of Float is engScale(Int is fh, Int is pixelHeight){
-		if { usePureSpecEngine() } then { return FontEngine:scale(handle: fh, pixelHeight: pixelHeight); }
-		return base:sysinternal:Font:pal_font_scale(handle: fh, pixel_height: pixelHeight);
+		return FontEngine:scale(handle: fh, pixelHeight: pixelHeight);
 	}
 
 	local Function of Int is engVmetrics(Int is fh, Int is outPtr){
-		if { usePureSpecEngine() } then { return FontEngine:vmetrics(handle: fh, outPtr: outPtr); }
-		return base:sysinternal:Font:pal_font_vmetrics(handle: fh, out_3_i32_ptr: outPtr);
+		return FontEngine:vmetrics(handle: fh, outPtr: outPtr);
 	}
 
 	local Function of Int is engHmetrics(Int is fh, Int is cp, Int is outPtr){
-		if { usePureSpecEngine() } then { return FontEngine:hmetrics(handle: fh, cp: cp, outPtr: outPtr); }
-		return base:sysinternal:Font:pal_font_hmetrics(handle: fh, cp: cp, out_2_i32_ptr: outPtr);
+		return FontEngine:hmetrics(handle: fh, cp: cp, outPtr: outPtr);
 	}
 
 	local Function of Int is engKern(Int is fh, Int is cp1, Int is cp2){
-		if { usePureSpecEngine() } then { return FontEngine:kernAdvance(handle: fh, cp1: cp1, cp2: cp2); }
-		return base:sysinternal:Font:pal_font_kern_advance(handle: fh, cp1: cp1, cp2: cp2);
+		return FontEngine:kernAdvance(handle: fh, cp1: cp1, cp2: cp2);
 	}
 
 	local Function of Int is engGlyphBoxSubpixel(Int is fh, Int is cp, Int is pixelHeight, Float is shiftX, Int is outPtr){
-		if { usePureSpecEngine() } then {
-			return FontEngine:glyphBoxSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, outPtr: outPtr);
-		}
-		return base:sysinternal:Font:pal_font_glyph_box_subpixel(
-			handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, out_4_i32_ptr: outPtr
-		);
+		return FontEngine:glyphBoxSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, outPtr: outPtr);
 	}
 
 	local Function of Int is engRasterizeSubpixel(Int is fh, Int is cp, Int is pixelHeight, Float is shiftX, Int is dstPtr, Int is gw, Int is gh){
-		if { usePureSpecEngine() } then {
-			return FontEngine:rasterizeGlyphSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, dstPtr: dstPtr, gw: gw, gh: gh);
-		}
-		return base:sysinternal:Font:pal_font_rasterize_glyph_subpixel(
-			handle: fh, cp: cp, pixel_height: pixelHeight, shift_x: shiftX, dst_ptr: dstPtr, gw: gw, gh: gh
-		);
+		return FontEngine:rasterizeGlyphSubpixel(handle: fh, cp: cp, pixelHeight: pixelHeight, shiftX: shiftX, dstPtr: dstPtr, gw: gw, gh: gh);
 	}
 
 	local Function of Boolean is engHasGlyph(Int is fh, Int is cp){
-		if { usePureSpecEngine() } then { return FontEngine:hasGlyph(handle: fh, cp: cp); }
-		return base:sysinternal:Font:pal_font_has_glyph(handle: fh, cp: cp) != 0;
+		return FontEngine:hasGlyph(handle: fh, cp: cp);
 	}
 
 	local Function of Int is cstrAddr(String is s){
@@ -351,17 +330,6 @@ Class is Font{
 		return true;
 	}
 
-	local Function of String is palFindPath(Int is mono, Int is bold, Int is italic){
-		local Int is pathBuf: Mem:alloc(bytes: 512);
-		if { pathBuf == 0 } then { return ''; }
-		local Int is pathLen: base:sysinternal:Font:pal_font_find_path(
-			mono: mono, bold: bold, italic: italic, out_buf: pathBuf, out_cap: 512
-		);
-		local String is out: if({ pathLen > 0 }, { Mem:strFromBytes(srcAddr: pathBuf, len: pathLen) }, { '' });
-		Mem:free(ptr: pathBuf);
-		return out;
-	}
-
 	local Function of String is findSystemFontPath(Boolean is mono, Boolean is bold, Boolean is italic){
 		local String is os: Process:osName();
 		if { os == 'windows' } then {
@@ -371,7 +339,7 @@ Class is Font{
 			return FontConfig:defaultSansPath();
 		}
 		if { os == 'macos' } then {
-			return palFindPath(mono: if({ mono }, { 1 }, { 0 }), bold: if({ bold }, { 1 }, { 0 }), italic: if({ italic }, { 1 }, { 0 }));
+			return MacOsFontScan:findStyledPath(mono: mono, bold: bold, italic: italic);
 		}
 		return '';
 	}
@@ -381,7 +349,7 @@ Class is Font{
 		return match os when [
 			'linux': { FontConfig:findFallbackPath(cp: cp) },
 			'windows': { WinFontScan:findFallbackPath(cp: cp) },
-			'macos': { palFindPath(mono: -1, bold: cp, italic: 0) },
+			'macos': { MacOsFontScan:findFallbackPath(cp: cp) },
 			else: { '' }
 		];
 	}

@@ -1,0 +1,59 @@
+{
+  "headers": [
+    "sys/event.h",
+    "sys/time.h",
+    "sys/stat.h",
+    "fcntl.h",
+    "dirent.h",
+    "unistd.h"
+  ],
+  "defines": [],
+  "enums": [
+    "O_EVTONLY",
+    "EVFILT_VNODE",
+    "EV_ADD",
+    "EV_CLEAR",
+    "NOTE_WRITE",
+    "NOTE_DELETE",
+    "NOTE_RENAME",
+    "NOTE_ATTRIB",
+    "NOTE_EXTEND",
+    "S_IFMT",
+    "S_IFDIR"
+  ],
+  "sizes": [
+    "struct kevent",
+    "struct timespec",
+    "struct stat"
+  ],
+  "structs": {
+    "struct kevent": [
+      "ident",
+      "filter",
+      "flags",
+      "fflags",
+      "data",
+      "udata"
+    ],
+    "struct timespec": [
+      "tv_sec",
+      "tv_nsec"
+    ],
+    "struct stat": [
+      "st_mode"
+    ],
+    "struct dirent": [
+      "d_name"
+    ]
+  },
+  "functions": [
+    "kqueue",
+    "kevent",
+    "open",
+    "close",
+    "lstat",
+    "opendir",
+    "readdir",
+    "closedir"
+  ]
+}

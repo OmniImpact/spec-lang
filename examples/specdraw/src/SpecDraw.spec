@@ -8,16 +8,21 @@ Class is SpecDraw{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'fabric', ThemePreset],
+		['base', 'media', MediaRegistry],
 		['base', 'signal', SignalBag],
 		['base', 'struct', [Array, Map]],
 		['base', 'sys', [Bundle, as Dir(), as File()]],
 		['base', 'suit', [SuitApp, Theme]],
+		['pluginlib', 'ffmpeg', FfmpegBackend],
+		['pluginlib', 'stb', StbImageBackend],
 		['specdraw', 'util', [DrawHostAdapter, FileStoreAdapter, SpecDrawConsts, SpecDrawStrings]],
 		['specdraw', 'coordinator', SpecDrawCoordinator],
 		['specdraw', 'view', SpecDrawView]
 	];
 
 	replace Function is init(Map of String is args){
+		MediaRegistry:shared:register(backend: StbImageBackend());
+		MediaRegistry:shared:register(backend: FfmpegBackend());
 		local Cli is cli: ();
 		cli:parseOrExitMap(args: args);
 		local Array of String is pos: cli:positionals();

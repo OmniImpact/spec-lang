@@ -1,0 +1,20 @@
+{
+  "name": "ffmpeg",
+  "version": "0.1.0",
+  "description": "Pure-Spec FFmpeg MediaBackend plugin calling upstream libav*/libsw* via DynLib",
+  "sourceDirs": [
+    "src",
+    "../../stdlib/src"
+  ],
+  "libs": [
+    "ffmpeg"
+  ],
+  "bindings": [
+    {
+      "spec": "bindings.json",
+      "template": "FfmpegAbi.spec.tpl",
+      "output": "pluginlib/ffmpeg/FfmpegAbi.spec",
+      "lib": "ffmpeg"
+    }
+  ]
+}

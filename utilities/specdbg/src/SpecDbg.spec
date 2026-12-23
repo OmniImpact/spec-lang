@@ -7,6 +7,7 @@ Class is SpecDbg{
 	merge [[String]] is using: [
 		['base', 'cli', Cli],
 		['base', 'struct', [Array, Map]],
+		['base', 'sys', as Ansi()],
 		['base', 'sys', as Output()],
 		['base', 'sys', as Process()],
 		['base', 'sys', as Stderr()],
@@ -37,7 +38,8 @@ Class is SpecDbg{
 		local Boolean is traceMode: rawTraces:length() > 0 || traceFns:length() > 0;
 		local Int is maxHits: cli:getInt(name: 'hits', default: if({ traceMode }, { 10 }, { 1 }));
 		if { maxHits <= 0 } then { maxHits: 1; }
-		local Boolean is batchMode: jsonMode || traceMode || maxHits > 1 || cli:getBool(name: 'batch');
+		local Array of String is exCmds: cli:getList(name: 'ex');
+		local Boolean is batchMode: jsonMode || traceMode || maxHits > 1 || exCmds:length() > 0 || cli:getBool(name: 'batch') || !Ansi:isTty();
 		local Boolean is stopAtEntry: cli:getBool(name: 'stop-at-entry');
 		local String is breakCondition: cli:getString(name: 'when');
 		local Int is defaultMaxFrames: cli:getInt(name: 'max-frames', default: 30);
@@ -64,7 +66,6 @@ Class is SpecDbg{
 		times traceFns:length() { (Int is tfi)
 			fnBreaks:add(item: traceFns:get(index: tfi):trim());
 		}
-		local Array of String is exCmds: cli:getList(name: 'ex');
 
 		local DapClient is client: ();
 		if { !client:start(gdbPath: gdbPath) } then {

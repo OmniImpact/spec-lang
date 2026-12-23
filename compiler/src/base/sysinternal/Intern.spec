@@ -78,6 +78,39 @@ Class is Intern{
 		return newTbl;
 	}
 
+	local Function is lockTable(Int is lockAddr){
+		if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then { return; }
+		local Int is spins: 0;
+		while { spins < 32 } {
+			if { Mem:atomicLoadI64(addr: lockAddr) == 0 && Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then {
+				return;
+			}
+			spins: spins + 1;
+		}
+		local Int is waits: 0;
+		while { waits < 1000 } {
+			local Int is cur: Mem:atomicLoadI64(addr: lockAddr);
+			if { cur == 0 } then {
+				if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 2) } then { return; }
+			} else {
+				if { cur == 1 } then {
+					Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 2);
+				}
+				Mem:waitWord(addr: lockAddr, expected: 2, timeoutMs: 10);
+				waits: waits + 1;
+			}
+		}
+		Mem:panic(msg: 'lock timeout (>10s): Intern.table');
+	}
+
+	local Function is unlockTable(Int is lockAddr){
+		if { Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 0) } then { return; }
+		if { Mem:atomicLoadI64(addr: lockAddr) != 0 } then {
+			Mem:atomicStoreI64(addr: lockAddr, val: 0);
+			Mem:wakeWord(addr: lockAddr);
+		}
+	}
+
 	Function of Int is internCstr(Int is cstrAddr, Int is stateAddr){
 		local Int is n: if({ cstrAddr != 0 }, { Mem:cstrLen(cstrAddr: cstrAddr) }, { 0 });
 		local Int is h: :hashBytes(cstrAddr: cstrAddr, len: n);
@@ -97,8 +130,7 @@ Class is Intern{
 			}
 		}
 
-		while { !Mem:atomicCasI64(addr: stateAddr + 8, expected: 0, desired: 1) } {
-		}
+		:lockTable(lockAddr: stateAddr + 8);
 		tbl: Mem:atomicLoadI64(addr: stateAddr);
 		if { tbl == 0 } then {
 			tbl: :newTable(cap: 256);
@@ -111,7 +143,7 @@ Class is Intern{
 			if { Mem:loadI64(ptr: e2, byteOffset: 8) == h } then {
 				local Int is sAddr2: Mem:loadI64(ptr: e2, byteOffset: 0);
 				if { :bytesEqual(sAddr: sAddr2, cstrAddr: cstrAddr, len: n) } then {
-					Mem:atomicStoreI64(addr: stateAddr + 8, val: 0);
+					:unlockTable(lockAddr: stateAddr + 8);
 					return sAddr2;
 				}
 			}
@@ -142,7 +174,7 @@ Class is Intern{
 		Mem:storeI64(ptr: ne, byteOffset: 16, val: head);
 		Mem:atomicStoreI64(addr: tbl + 24 + (b2 * 8), val: ne);
 		Mem:storeI64(ptr: tbl, byteOffset: 16, val: count + 1);
-		Mem:atomicStoreI64(addr: stateAddr + 8, val: 0);
+		:unlockTable(lockAddr: stateAddr + 8);
 		return newSAddr;
 	}
 }

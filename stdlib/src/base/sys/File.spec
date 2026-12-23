@@ -6,12 +6,18 @@ Class is File{
 
 	replace [[String]] is using: [
 		['base', 'core', [Result, SpecError]],
-		['base', 'sys', FileError],
+		['base', 'sys', [FileError, Process]],
 		['base', 'sys', 'thread', [ThreadScope, Task]],
 		['base', 'sys', as Conditional()],
 		['base', 'sys', as Mem()],
-		['base', 'sysinternal', File]
+		['base', 'sysabi', 'linux', LinuxFileAbi],
+		['base', 'sysabi', 'macos', MacOsFileAbi],
+		['base', 'sysabi', 'windows', WindowsFileAbi]
 	];
+
+	held LinuxFileAbi is linAbi: ();
+	held MacOsFileAbi is macAbi: ();
+	held WindowsFileAbi is winAbi: ();
 
 	local Function of Int is cstrOf(String is s){
 		local Int is sAddr: Mem:objToAddr(obj: s);
@@ -22,7 +28,11 @@ Class is File{
 	}
 
 	local Function of String is lastErrorText(String is fallback){
-		local Int is ec: base:sysinternal:File:pal_last_error_cstr();
+		local Int is ec: if({ Process:isLinux }, {
+			File:linAbi:lastErrorCstr()
+		}, {
+			if({ Process:isMacOs }, { File:macAbi:lastErrorCstr() }, { File:winAbi:lastErrorCstr() })
+		});
 		if { ec != 0 } then {
 			local Int is elen: Mem:cstrLen(cstrAddr: ec);
 			return Mem:strFromBytes(srcAddr: ec, len: elen);
@@ -37,7 +47,15 @@ Class is File{
 			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
 		local Int is lenBuf: Mem:alloc(bytes: 8);
-		local Int is bufAddr: base:sysinternal:File:pal_file_read(path_cstr: pc, out_len_addr: lenBuf);
+		local Int is bufAddr: if({ Process:isLinux }, {
+			File:linAbi:fileRead(pathCstr: pc, outLenAddr: lenBuf)
+		}, {
+			if({ Process:isMacOs }, {
+				File:macAbi:fileRead(pathCstr: pc, outLenAddr: lenBuf)
+			}, {
+				File:winAbi:fileRead(pathCstr: pc, outLenAddr: lenBuf)
+			})
+		});
 		local Int is len: Mem:loadI64(ptr: lenBuf, byteOffset: 0);
 		Mem:free(ptr: lenBuf);
 		if { bufAddr < 0 } then {
@@ -47,7 +65,7 @@ Class is File{
 			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'read failed')));
 		}
 		local String is res: Mem:strFromBytes(srcAddr: bufAddr, len: len);
-		base:sysinternal:File:pal_file_free(ptr: bufAddr);
+		Mem:free(ptr: bufAddr);
 		return Result:Ok(value: res);
 	}
 
@@ -72,7 +90,15 @@ Class is File{
 		local Int is cAddr: Mem:objToAddr(obj: content);
 		local Int is dAddr: if({ cAddr != 0 }, { Mem:loadI64(ptr: cAddr, byteOffset: 0) }, { 0 });
 		local Int is cLen: if({ cAddr != 0 }, { Mem:loadI64(ptr: cAddr, byteOffset: 8) }, { 0 });
-		local Int is written: base:sysinternal:File:pal_file_write(path_cstr: pc, data_addr: dAddr, len: cLen, append: append);
+		local Int is written: if({ Process:isLinux }, {
+			File:linAbi:fileWrite(pathCstr: pc, dataAddr: dAddr, len: cLen, append: append)
+		}, {
+			if({ Process:isMacOs }, {
+				File:macAbi:fileWrite(pathCstr: pc, dataAddr: dAddr, len: cLen, append: append)
+			}, {
+				File:winAbi:fileWrite(pathCstr: pc, dataAddr: dAddr, len: cLen, append: append)
+			})
+		});
 		if { written < 0 } then {
 			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'write failed')));
 		}
@@ -110,7 +136,9 @@ Class is File{
 	Function of Boolean is fileExists(String is path){
 		local Int is pc: cstrOf(s: path);
 		if { pc == 0 } then { return false; }
-		return base:sysinternal:File:pal_file_exists(path_cstr: pc);
+		if { Process:isLinux } then { return File:linAbi:fileExists(pathCstr: pc); }
+		if { Process:isMacOs } then { return File:macAbi:fileExists(pathCstr: pc); }
+		return File:winAbi:fileExists(pathCstr: pc);
 	}
 
 	## Deletes a file at [path], returning `Result[Boolean, FileError]`.
@@ -119,7 +147,16 @@ Class is File{
 		if { pc == 0 } then {
 			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
-		if { base:sysinternal:File:pal_file_remove(path_cstr: pc) } then {
+		local Boolean is ok: if({ Process:isLinux }, {
+			File:linAbi:fileRemove(pathCstr: pc)
+		}, {
+			if({ Process:isMacOs }, {
+				File:macAbi:fileRemove(pathCstr: pc)
+			}, {
+				File:winAbi:fileRemove(pathCstr: pc)
+			})
+		});
+		if { ok } then {
 			return Result:Ok(value: true);
 		}
 		return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'remove failed')));
@@ -137,7 +174,16 @@ Class is File{
 		if { sc == 0 || dc == 0 } then {
 			return Result:Err(error: SpecError(kind: FileError:INVALID_PATH, description: 'invalid path'));
 		}
-		if { base:sysinternal:File:pal_file_rename(src_cstr: sc, dst_cstr: dc) } then {
+		local Boolean is ok: if({ Process:isLinux }, {
+			File:linAbi:fileRename(srcCstr: sc, dstCstr: dc)
+		}, {
+			if({ Process:isMacOs }, {
+				File:macAbi:fileRename(srcCstr: sc, dstCstr: dc)
+			}, {
+				File:winAbi:fileRename(srcCstr: sc, dstCstr: dc)
+			})
+		});
+		if { ok } then {
 			return Result:Ok(value: true);
 		}
 		return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'rename failed')));
@@ -151,13 +197,21 @@ Class is File{
 	## Creates a unique temporary file securely, returning `Result[String, FileError]` with its path.
 	Function of Result[String, FileError] is fileTempResult(String is template: '/tmp/spec_XXXXXX.c'){
 		local Int is tc: cstrOf(s: template);
-		local Int is outAddr: base:sysinternal:File:pal_file_temp(tpl_cstr: tc);
+		local Int is outAddr: if({ Process:isLinux }, {
+			File:linAbi:fileTemp(tplCstr: tc)
+		}, {
+			if({ Process:isMacOs }, {
+				File:macAbi:fileTemp(tplCstr: tc)
+			}, {
+				File:winAbi:fileTemp(tplCstr: tc)
+			})
+		});
 		if { outAddr == 0 } then {
 			return Result:Err(error: SpecError(kind: FileError:IO_ERROR, description: lastErrorText(fallback: 'mkstemp failed')));
 		}
 		local Int is olen: Mem:cstrLen(cstrAddr: outAddr);
 		local String is res: Mem:strFromBytes(srcAddr: outAddr, len: olen);
-		base:sysinternal:File:pal_file_free(ptr: outAddr);
+		Mem:free(ptr: outAddr);
 		return Result:Ok(value: res);
 	}
 
@@ -168,36 +222,50 @@ Class is File{
 
 	## Computes/returns raw open (`Int`) from [pathCstr], [modeCstr].
 	held Function of Int is rawOpen(Int is pathCstr, Int is modeCstr){
-		return base:sysinternal:File:pal_file_open(path_cstr: pathCstr, mode_cstr: modeCstr);
+		if { Process:isLinux } then { return File:linAbi:rawOpen(pathCstr: pathCstr, modeCstr: modeCstr); }
+		if { Process:isMacOs } then { return File:macAbi:rawOpen(pathCstr: pathCstr, modeCstr: modeCstr); }
+		return File:winAbi:rawOpen(pathCstr: pathCstr, modeCstr: modeCstr);
 	}
 
 	## Computes/returns raw read chunk (`Int`) from [handle], [dstAddr], [maxBytes].
 	held Function of Int is rawReadChunk(Int is handle, Int is dstAddr, Int is maxBytes){
-		return base:sysinternal:File:pal_file_read_chunk(handle: handle, dst_addr: dstAddr, max_bytes: maxBytes);
+		if { Process:isLinux } then { return File:linAbi:rawReadChunk(handle: handle, dstAddr: dstAddr, maxBytes: maxBytes); }
+		if { Process:isMacOs } then { return File:macAbi:rawReadChunk(handle: handle, dstAddr: dstAddr, maxBytes: maxBytes); }
+		return File:winAbi:rawReadChunk(handle: handle, dstAddr: dstAddr, maxBytes: maxBytes);
 	}
 
 	## Computes/returns raw write chunk (`Int`) from [handle], [srcAddr], [len].
 	held Function of Int is rawWriteChunk(Int is handle, Int is srcAddr, Int is len){
-		return base:sysinternal:File:pal_file_write_chunk(handle: handle, src_addr: srcAddr, len: len);
+		if { Process:isLinux } then { return File:linAbi:rawWriteChunk(handle: handle, srcAddr: srcAddr, len: len); }
+		if { Process:isMacOs } then { return File:macAbi:rawWriteChunk(handle: handle, srcAddr: srcAddr, len: len); }
+		return File:winAbi:rawWriteChunk(handle: handle, srcAddr: srcAddr, len: len);
 	}
 
 	## Computes/returns raw seek (`Int`) from [handle], [offset], [whence].
 	held Function of Int is rawSeek(Int is handle, Int is offset, Int is whence){
-		return base:sysinternal:File:pal_file_seek(handle: handle, offset: offset, whence: whence);
+		if { Process:isLinux } then { return File:linAbi:rawSeek(handle: handle, offset: offset, whence: whence); }
+		if { Process:isMacOs } then { return File:macAbi:rawSeek(handle: handle, offset: offset, whence: whence); }
+		return File:winAbi:rawSeek(handle: handle, offset: offset, whence: whence);
 	}
 
 	## Computes/returns raw tell (`Int`) from [handle].
 	held Function of Int is rawTell(Int is handle){
-		return base:sysinternal:File:pal_file_tell(handle: handle);
+		if { Process:isLinux } then { return File:linAbi:rawTell(handle: handle); }
+		if { Process:isMacOs } then { return File:macAbi:rawTell(handle: handle); }
+		return File:winAbi:rawTell(handle: handle);
 	}
 
 	## Computes/returns raw flush (`Int`) from [handle].
 	held Function of Int is rawFlush(Int is handle){
-		return base:sysinternal:File:pal_file_flush(handle: handle);
+		if { Process:isLinux } then { return File:linAbi:rawFlush(handle: handle); }
+		if { Process:isMacOs } then { return File:macAbi:rawFlush(handle: handle); }
+		return File:winAbi:rawFlush(handle: handle);
 	}
 
 	## Computes/returns raw close (`Int`) from [handle].
 	held Function of Int is rawClose(Int is handle){
-		return base:sysinternal:File:pal_file_close(handle: handle);
+		if { Process:isLinux } then { return File:linAbi:rawClose(handle: handle); }
+		if { Process:isMacOs } then { return File:macAbi:rawClose(handle: handle); }
+		return File:winAbi:rawClose(handle: handle);
 	}
 }

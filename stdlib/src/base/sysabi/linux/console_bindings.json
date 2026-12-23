@@ -1,0 +1,66 @@
+{
+  "headers": [
+    "stdlib.h",
+    "termios.h",
+    "sys/ioctl.h",
+    "poll.h",
+    "unistd.h"
+  ],
+  "defines": [
+    "_GNU_SOURCE"
+  ],
+  "enums": [
+    "STDIN_FILENO",
+    "STDOUT_FILENO",
+    "STDERR_FILENO",
+    "TIOCGWINSZ",
+    "TCSAFLUSH",
+    "BRKINT",
+    "ICRNL",
+    "INPCK",
+    "ISTRIP",
+    "IXON",
+    "OPOST",
+    "CS8",
+    "ECHO",
+    "ICANON",
+    "IEXTEN",
+    "ISIG",
+    "VMIN",
+    "VTIME",
+    "POLLIN"
+  ],
+  "sizes": [
+    "struct termios",
+    "struct winsize",
+    "struct pollfd"
+  ],
+  "structs": {
+    "struct termios": [
+      "c_iflag",
+      "c_oflag",
+      "c_cflag",
+      "c_lflag",
+      "c_cc"
+    ],
+    "struct winsize": [
+      "ws_row",
+      "ws_col"
+    ],
+    "struct pollfd": [
+      "fd",
+      "events",
+      "revents"
+    ]
+  },
+  "functions": [
+    "read",
+    "write",
+    "isatty",
+    "ioctl",
+    "tcgetattr",
+    "tcsetattr",
+    "poll",
+    "getenv"
+  ]
+}

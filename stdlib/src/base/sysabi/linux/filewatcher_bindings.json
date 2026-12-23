@@ -1,0 +1,50 @@
+{
+  "defines": [
+    "_GNU_SOURCE"
+  ],
+  "headers": [
+    "sys/inotify.h",
+    "poll.h",
+    "unistd.h",
+    "errno.h"
+  ],
+  "enums": [
+    "IN_NONBLOCK",
+    "IN_CLOEXEC",
+    "IN_CREATE",
+    "IN_DELETE",
+    "IN_MODIFY",
+    "IN_MOVED_FROM",
+    "IN_MOVED_TO",
+    "IN_CLOSE_WRITE",
+    "IN_ATTRIB",
+    "IN_DELETE_SELF",
+    "IN_ISDIR",
+    "POLLIN",
+    "EINTR"
+  ],
+  "sizes": [
+    "struct inotify_event",
+    "struct pollfd"
+  ],
+  "structs": {
+    "struct inotify_event": [
+      "wd",
+      "mask",
+      "len",
+      "name"
+    ],
+    "struct pollfd": [
+      "fd",
+      "events",
+      "revents"
+    ]
+  },
+  "functions": [
+    "inotify_init1",
+    "inotify_add_watch",
+    "poll",
+    "read",
+    "close"
+  ]
+}

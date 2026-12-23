@@ -28,9 +28,9 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 		local Boolean is ok: false;
 		match call:name when [
 			['init', 'classRegistryAddr', 'classRegistryCount', 'heldRegistryAddr', 'visitRegistryAddr', 'visitRegistryCount', 'arcPruneStateAddr', 'slabAlloc', 'isMultithreaded']: { ok: true; },
-			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'scalarToAny', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64']: { ok: true; },
+			['alloc', 'free', 'slabFree', 'vmAlloc', 'cstrLen', 'objToAddr', 'addrToObj', 'scalarToAny', 'retainAddr', 'releaseAddr', 'claimPoolAddr', 'internStr', 'panic', 'floatToBits', 'bitsToFloat', 'atomicLoadI32', 'atomicLoadI64', 'callConstruct', 'cstrToStr', 'typeNameOf', 'tlsGetI64', 'wakeWord']: { ok: true; },
 			['realloc', 'vmFree', 'strFromBytes', 'loadI64', 'loadI32', 'loadU32', 'loadS32', 'loadByte', 'loadPtr', 'loadF64', 'atomicStoreI32', 'atomicAddI32', 'atomicSubI32', 'atomicStoreI64', 'atomicAddI64', 'callDestroy', 'callVisitArc', 'callVisitCb', 'tlsSetI64', 'randomBytes']: { ok: argc >= 2; },
-			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64', 'callVisit']: { ok: argc >= 3; }
+			['copy', 'move', 'set', 'cmp', 'vmRealloc', 'storeI64', 'storeI32', 'storeByte', 'storePtr', 'storeF64', 'atomicCasI64', 'callVisit', 'waitWord']: { ok: argc >= 3; }
 		]
 		return ok;
 	}
@@ -132,6 +132,16 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dstAddr', posIdx: 0, defVal: '0');
 				local String is n: lowerNamedArg(b: b, call: call, argName: 'len', posIdx: 1, defVal: '0');
 				emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_random_bytes', argTypes: [IrType:I64, IrType:I64], args: [d, n])
+			},
+			'waitWord': {
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
+				local String is e: lowerNamedArg(b: b, call: call, argName: 'expected', posIdx: 1, defVal: '0');
+				local String is t: lowerNamedArg(b: b, call: call, argName: 'timeoutMs', posIdx: 2, defVal: '10');
+				emitSysCall(b: b, retType: IrType:Void, callee: 'spec_pal_wait_word', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, e, t])
+			},
+			'wakeWord': {
+				local String is a: lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
+				emitSysCall(b: b, retType: IrType:Void, callee: 'spec_pal_wake_word', argTypes: [IrType:I64], args: [a])
 			},
 			'copy': {
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');

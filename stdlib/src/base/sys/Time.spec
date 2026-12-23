@@ -6,15 +6,15 @@ Class is Time{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
-		['base', 'sys', as Mem()],
-		['base', 'sysinternal', Process],
+		['base', 'sys', [as Mem()]],
 		['base', 'sys', 'thread', ThreadScope],
 		['base', 'struct', Array],
 		['base', 'sys', as Parallel()],
 		['base', 'sysabi', 'interfaces', TimeAbi],
 		['base', 'sysabi', 'linux', LinuxTimeAbi],
 		['base', 'sysabi', 'macos', MacOsTimeAbi],
-		['base', 'sysabi', 'windows', WindowsTimeAbi]
+		['base', 'sysabi', 'windows', WindowsTimeAbi],
+		['base', 'sysinternal', Process]
 	];
 
 	held Array of Int is activeTimers: Array();
@@ -22,9 +22,9 @@ Class is Time{
 
 	local held Function of TimeAbi is selectAbi(){
 		local Int is cstr: base:sysinternal:Process:pal_os_name();
-		local String is os: if({ cstr == 0 }, { 'unknown' }, { Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr)) });
-		if { os == 'windows' } then { return WindowsTimeAbi(); }
-		if { os == 'macos' } then { return MacOsTimeAbi(); }
+		local String is name: if({ cstr != 0 }, { Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr)) }, { '' });
+		if { name == 'windows' } then { return WindowsTimeAbi(); }
+		if { name == 'macos' } then { return MacOsTimeAbi(); }
 		return LinuxTimeAbi();
 	}
 

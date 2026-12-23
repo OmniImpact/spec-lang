@@ -24,7 +24,7 @@ Class of SpecUnitTest is TestSpecObjPlugin{
 		Assert:areEqualInt(20, c:total);
 	}
 
-	Function is testNegativeSpecObjRules(){
+	Function is testInterfaceNegativeRules(){
 		# Interface method cannot have a body
 		Assert:compilerRejects(
 			source: '''
@@ -61,7 +61,9 @@ Class is MainApp{
 ''',
 			expect: 'Cannot instantiate interface'
 		);
+	}
 
+	Function is testPartialAndAbstractNegativeRules(){
 		# Cannot instantiate Partial class directly
 		Assert:compilerRejects(
 			source: '''

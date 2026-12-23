@@ -7,6 +7,8 @@ Class is DynLib{
 	replace [String] is namespace: ['base', 'sys'];
 
 	merge [[String]] is using: [
+		['base', 'core', SpecError],
+		['base', 'sys', as Control()],
 		['base', 'sysinternal', [DynLib, Mem]]
 	];
 
@@ -40,6 +42,17 @@ Class is DynLib{
 		return fnPtr;
 	}
 
+	## Resolves required symbol [name] from library [handle], raising a `SpecError` if missing.
+	Function of Int is requireSym(Int is handle, String is name){
+		local Int is fnPtr: sym(handle: handle, name: name);
+		if { fnPtr == 0 } then {
+			local String is errDetail: osLastError();
+			local String is msg: if({ errDetail != '' }, { "Required symbol '{{name}}' not found: {{errDetail}}" }, { "Required symbol '{{name}}' not found." });
+			raiseError(error: SpecError(kind: 'DynLibError', description: msg));
+		}
+		return fnPtr;
+	}
+
 	## Closes a previously opened native shared library [handle].
 	Function is close(Int is handle){
 		if { handle != 0 } then {
@@ -60,6 +73,34 @@ Class is DynLib{
 		if { len <= 0 } then { return ''; }
 		return base:sysinternal:Mem:strFromBytes(srcAddr: cstr, len: len);
 	}
+
+	## Direct compile-time-typed indirect C-ABI calls (zero trampoline, zero boxing).
+	## Arguments after [fnPtr] must be flat C-ABI scalars or `RawPtr`; exact widths and
+	## integer/float register ABIs are preserved at the call site.
+	Function of Int is callI64(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI32(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU32(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI16(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU16(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callI8(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Int is callU8(Int is fnPtr, Array of Any is *args){ return 0; }
+	Function of Float is callF64(Int is fnPtr, Array of Any is *args){ return 0.0; }
+	Function of Float32 is callF32(Int is fnPtr, Array of Any is *args){ return 0.0 as Float32; }
+	Function of RawPtr is callPtr(Int is fnPtr, Array of Any is *args){ return 0 as RawPtr; }
+	Function is callVoid(Int is fnPtr, Array of Any is *args){}
+
+	## Direct compile-time-typed variadic indirect C-ABI calls (safe on macOS ARM64
+	## where variadic tail arguments after [fixedCount] are passed on the stack).
+	Function of Int is callVarI32(Int is fnPtr, Int is fixedCount, Array of Any is *args){ return 0; }
+	Function of Int is callVarI64(Int is fnPtr, Int is fixedCount, Array of Any is *args){ return 0; }
+	Function is callVarVoid(Int is fnPtr, Int is fixedCount, Array of Any is *args){}
+
+	## Compile-time C struct-by-value argument wrappers and struct-returning calls.
+	## [size] and [layout] must be compile-time constants (e.g. from `specbind`).
+	Function of RawPtr is byVal(Int is ptr, Int is size){ return ptr as RawPtr; }
+	Function of RawPtr is structVal(Int is ptr, String is layout){ return ptr as RawPtr; }
+	Function is callSret(Int is fnPtr, Int is outPtr, Int is size, Array of Any is *args){}
+	Function is callStruct(Int is fnPtr, Int is outPtr, String is layout, Array of Any is *args){}
 
 	## Indirect C-ABI calls returning a 64-bit integer or pointer (arities 0..10).
 	Function of Int is callI64_0(Int is fnPtr){

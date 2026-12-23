@@ -9,8 +9,15 @@ Class is Ansi{
 	replace [String] is namespace: ['base', 'sys'];
 
 	replace [[String]] is using: [
-		['base', 'sysinternal', Terminal]
+		['base', 'sys', Process],
+		['base', 'sysabi', 'linux', LinuxConsoleAbi],
+		['base', 'sysabi', 'macos', MacOsConsoleAbi],
+		['base', 'sysabi', 'windows', WindowsConsoleAbi]
 	];
+
+	held LinuxConsoleAbi is linAbi: ();
+	held MacOsConsoleAbi is macAbi: ();
+	held WindowsConsoleAbi is winAbi: ();
 
 	## Returns the raw ASCII ESC character.
 	##
@@ -23,27 +30,35 @@ Class is Ansi{
 	##
 	## @return: Width in columns.
 	Function of Int is terminalWidth(){
-		return base:sysinternal:Terminal:term_width();
+		if { Process:isLinux } then { return Ansi:linAbi:termWidth(); }
+		if { Process:isMacOs } then { return Ansi:macAbi:termWidth(); }
+		return Ansi:winAbi:termWidth();
 	}
 
 	## Returns the console height in rows, or 0 when stdout is not a terminal.
 	##
 	## @return: Height in rows.
 	Function of Int is terminalHeight(){
-		return base:sysinternal:Terminal:term_height();
+		if { Process:isLinux } then { return Ansi:linAbi:termHeight(); }
+		if { Process:isMacOs } then { return Ansi:macAbi:termHeight(); }
+		return Ansi:winAbi:termHeight();
 	}
 
 	## Returns `true` when stdout is an interactive terminal (TTY).
 	##
 	## @return: `true` if stdout is a terminal, `false` when piped/redirected.
 	Function of Boolean is isTty(){
-		return base:sysinternal:Terminal:term_is_tty() != 0;
+		if { Process:isLinux } then { return Ansi:linAbi:isTty(); }
+		if { Process:isMacOs } then { return Ansi:macAbi:isTty(); }
+		return Ansi:winAbi:isTty();
 	}
 
 	## Enables virtual terminal escape processing and UTF-8 output (Windows)
 	## or checks TTY status (POSIX). Returns `true` if VT output is ready.
 	Function of Boolean is enableVirtualTerminal(){
-		return base:sysinternal:Terminal:term_enable_vt() != 0;
+		if { Process:isLinux } then { return Ansi:linAbi:enableVt(); }
+		if { Process:isMacOs } then { return Ansi:macAbi:enableVt(); }
+		return Ansi:winAbi:enableVt();
 	}
 
 	## Returns the ANSI sequence to reset all terminal colors and attributes.

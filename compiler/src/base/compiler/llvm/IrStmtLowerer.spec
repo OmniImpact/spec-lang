@@ -105,7 +105,15 @@ Class is IrStmtLowerer{
 			b:emitFieldDefaults(cls: cls, seen: Map());
 		}
 
+		local Boolean is isManagedCAbi: fn:isCAbi && cls:hasManagedCallbacks();
+		local String is savedCatchLbl: b:curInlineCatchLbl;
+		if { isManagedCAbi } then {
+			b:curInlineCatchLbl: 'cabi_err_catch';
+		}
 		lowerFnBody(stmts: m:body, retTy: retTy);
+		if { isManagedCAbi } then {
+			b:curInlineCatchLbl: savedCatchLbl;
+		}
 
 		if { !b:blkTerminated } then {
 			b:emitReleaseOwnedLocals();
@@ -117,6 +125,9 @@ Class is IrStmtLowerer{
 				b:terminate(inst: IrInst:Ret(hasVal: true, val: defVal, ty: retTy));
 			}
 		}
+		if { isManagedCAbi } then {
+			emitManagedCAbiCatchBlock(fn: fn, retTy: retTy);
+		}
 		b:curPoolMark: '';
 		b:curFnErrHandlerCallee: '';
 		b:curFnErrHandlerClass: '';
@@ -125,6 +136,24 @@ Class is IrStmtLowerer{
 		b:curFnDeferExitRan: false;
 
 		b:mod:addFunction(fn: fn);
+	}
+
+	local Function is emitManagedCAbiCatchBlock(IrFunction is fn, IrType is retTy){
+		local IrBlock is catchBlk: fn:addBlock(label: 'cabi_err_catch');
+		b:switchBlock(blk: catchBlk);
+		local String is errAddr: b:nextTmp();
+		b:emit(inst: IrInst:IrCall(
+			dst: errAddr, hasDst: true, retType: IrType:I64,
+			callee: 'Pool_takePendingError', argTypes: [IrType:Ptr], args: ['null']
+		));
+		b:emitReleaseOwnedLocals();
+		b:emitPoolExit();
+		if { retTy == IrType:Void } then {
+			b:terminate(inst: IrInst:Ret(hasVal: false, val: '', ty: IrType:Void));
+		} else {
+			local String is errDefVal: b:emitDefaultVal(ty: retTy);
+			b:terminate(inst: IrInst:Ret(hasVal: true, val: errDefVal, ty: retTy));
+		}
 	}
 
 	local Function is bindMethodParams(Member is m, Boolean is hasSelf: true){

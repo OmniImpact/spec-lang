@@ -100,6 +100,27 @@ Class of SpecOptimizer is AllocaPromoPass{
 					argTypes: argTypes, args: rewriteRegList(regs: args, subst: subst)
 				);
 			},
+			IrInst:IndirectCallVariadic: local Function of IrInst(
+				String is dst, Boolean is hasDst, IrType is retType, String is fnPtr,
+				[IrType] is fixedTypes, [IrType] is argTypes, [String] is args
+			){
+				return IrInst:IndirectCallVariadic(
+					dst: dst, hasDst: hasDst, retType: retType,
+					fnPtr: resolveSubst(reg: fnPtr, subst: subst),
+					fixedTypes: fixedTypes, argTypes: argTypes, args: rewriteRegList(regs: args, subst: subst)
+				);
+			},
+			IrInst:IndirectCallAbi: local Function of IrInst(
+				String is dst, Boolean is hasDst, String is retAbi, String is retOutPtr,
+				String is fnPtr, [String] is argAbis, [String] is args
+			){
+				return IrInst:IndirectCallAbi(
+					dst: dst, hasDst: hasDst, retAbi: retAbi,
+					retOutPtr: if({ retOutPtr != '' }, { resolveSubst(reg: retOutPtr, subst: subst) }, { '' }),
+					fnPtr: resolveSubst(reg: fnPtr, subst: subst),
+					argAbis: argAbis, args: rewriteRegList(regs: args, subst: subst)
+				);
+			},
 			IrInst:FieldPtr: local Function of IrInst(String is dst, String is objPtr, String is structName, Int is fieldIndex){
 				return IrInst:FieldPtr(dst: dst, objPtr: resolveSubst(reg: objPtr, subst: subst), structName: structName, fieldIndex: fieldIndex);
 			},
@@ -210,6 +231,21 @@ Class of SpecOptimizer is AllocaPromoPass{
 						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
 					},
 					IrInst:IndirectCall: local Function(String is _d, Boolean is _hd, IrType is _rt, String is fnPtr, [IrType] is _at, [String] is args){
+						markEscaped(reg: fnPtr, allocTy: allocTy, escaped: escaped);
+						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
+					},
+					IrInst:IndirectCallVariadic: local Function(
+						String is _d, Boolean is _hd, IrType is _rt, String is fnPtr,
+						[IrType] is _ft, [IrType] is _at, [String] is args
+					){
+						markEscaped(reg: fnPtr, allocTy: allocTy, escaped: escaped);
+						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
+					},
+					IrInst:IndirectCallAbi: local Function(
+						String is _d, Boolean is _hd, String is _ra, String is retOutPtr,
+						String is fnPtr, [String] is _aa, [String] is args
+					){
+						if { retOutPtr != '' } then { markEscaped(reg: retOutPtr, allocTy: allocTy, escaped: escaped); }
 						markEscaped(reg: fnPtr, allocTy: allocTy, escaped: escaped);
 						markEscapedList(regs: args, allocTy: allocTy, escaped: escaped);
 					},

@@ -19,29 +19,40 @@ contained Class is TaskCore{
 	local Boolean is hasError: false;
 	local Boolean is errorConsumed: false;
 
+	## Initializes synchronization primitives for this task.
 	replace Function is init(){
-		mutex: base:sysinternal:Thread:mutex_create();
+		mutex: Thread:mutexCreate();
 		cond: Thread:condCreate();
 	}
 
 	## Acquires this task's synchronization mutex.
 	Function is lock(){
-		base:sysinternal:Thread:mutex_lock(handle: mutex);
+		Thread:mutexLock(handle: mutex);
 	}
 
 	## Releases this task's synchronization mutex.
 	Function is unlock(){
-		base:sysinternal:Thread:mutex_unlock(handle: mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Spawns [worker] on an OS thread and records its handle under `:mutex`.
 	Function is start(Function is worker){
-		base:sysinternal:Thread:mutex_lock(handle: mutex);
-		handle: base:sysinternal:Thread:thread_spawn(task: worker);
+		# Do not hold non-recursive `:mutex` across spawn: inline fallback runs `worker`,
+		# which acquires `:mutex` to record completion or failure.
+		local Int is spawnedHandle: Thread:spawn(task: worker);
+		Thread:mutexLock(handle: mutex);
+		if { joined } then {
+			Thread:mutexUnlock(handle: mutex);
+			if { spawnedHandle != 0 } then {
+				Thread:join(handle: spawnedHandle);
+			}
+			return;
+		}
+		handle: spawnedHandle;
 		if { handle == 0 } then {
 			joined: true;
 		}
-		base:sysinternal:Thread:mutex_unlock(handle: mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Marks this task as running (`1`) if still pending (`0`).
@@ -57,15 +68,15 @@ contained Class is TaskCore{
 
 	## Completes a void task and wakes all waiting threads.
 	Function is completeVoid(){
-		base:sysinternal:Thread:mutex_lock(handle: mutex);
+		Thread:mutexLock(handle: mutex);
 		state:set(value: 2);
 		Thread:condBroadcast(cond: cond);
-		base:sysinternal:Thread:mutex_unlock(handle: mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Marks this task as failed with [errAddr] (retaining it) and wakes all waiting threads.
 	Function is failAddr(Int is errAddr){
-		base:sysinternal:Thread:mutex_lock(handle: mutex);
+		Thread:mutexLock(handle: mutex);
 		if { errAddr != 0 } then {
 			Mem:retainAddr(objAddr: errAddr);
 		}
@@ -76,7 +87,7 @@ contained Class is TaskCore{
 		hasError: true;
 		state:set(value: 3);
 		Thread:condBroadcast(cond: cond);
-		base:sysinternal:Thread:mutex_unlock(handle: mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## True when the task has completed (either normally or with an error).
@@ -117,24 +128,24 @@ contained Class is TaskCore{
 
 	## Waits for the task to finish and joins the underlying OS thread once.
 	Function is joinOnly(){
-		base:sysinternal:Thread:mutex_lock(handle: mutex);
+		Thread:mutexLock(handle: mutex);
 		while { state:get() < 2 } {
 			Thread:condWait(cond: cond, mutex: mutex);
 		}
 		if { !joined } then {
 			joined: true;
 			if { handle != 0 } then {
-				base:sysinternal:Thread:thread_join(handle: handle);
+				Thread:join(handle: handle);
 				handle: 0;
 			}
 		}
-		base:sysinternal:Thread:mutex_unlock(handle: mutex);
+		Thread:mutexUnlock(handle: mutex);
 	}
 
 	## Destroys native OS handles owned by this task.
 	replace Function is destroy(){
 		if { !joined && handle != 0 } then {
-			base:sysinternal:Thread:thread_join(handle: handle);
+			Thread:join(handle: handle);
 			handle: 0;
 			joined: true;
 		}
@@ -147,7 +158,7 @@ contained Class is TaskCore{
 			cond: 0;
 		}
 		if { mutex != 0 } then {
-			base:sysinternal:Thread:mutex_destroy(handle: mutex);
+			Thread:mutexDestroy(handle: mutex);
 			mutex: 0;
 		}
 	}
