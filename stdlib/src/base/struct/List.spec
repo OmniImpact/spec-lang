@@ -42,7 +42,7 @@ Class of Mergeable is List of T{
 			}
 			local Int is oldData: data;
 			data: 0;
-			if { byteMode } then {
+			if { byteMode || elemKind == 0 } then {
 				Mem:free(ptr: oldData);
 			} else {
 				Mem:freeDeferred(ptr: oldData - 8);
@@ -129,7 +129,12 @@ Class of Mergeable is List of T{
 		}
 		if { len >= cap } then {
 			local Int is ncap2: if({ cap == 0 }, { 8 }, { cap * 2 });
-			:growObjectBuf(newCap: ncap2);
+			if { elemKind == 1 } then {
+				:growObjectBuf(newCap: ncap2);
+			} else {
+				data: Mem:realloc(ptr: data, bytes: ncap2 * 8);
+				cap: ncap2;
+			}
 		}
 		if { elemKind == 1 && itemBits != 0 } then {
 			Mem:retainAddr(objAddr: itemBits);
@@ -259,7 +264,11 @@ Class of Mergeable is List of T{
 					i: i + 1;
 				}
 			}
-			Mem:freeDeferred(ptr: oldData - 8);
+			if { elemKind == 0 } then {
+				Mem:free(ptr: oldData);
+			} else {
+				Mem:freeDeferred(ptr: oldData - 8);
+			}
 		}
 	}
 

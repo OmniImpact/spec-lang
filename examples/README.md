@@ -20,7 +20,7 @@ Self-contained example applications demonstrating Spec across CLI tools, debugge
 | [`specdraw`](specdraw/) | Desktop Vector Editor | Multi-layer SVG vector editor with `CanvasView`, advanced multi-stop gradients, embedded images, palette editor, and custom cursors | `specdraw/specdraw.json` |
 | [`specmedia`](specmedia/) | Desktop Media Player | Third-party codec inspector & image/audio/video player using `base:media` (`stb_image`, `miniaudio`, `ffmpeg`) | `specmedia/specmedia.json` |
 | [`specterm`](specterm/) | Desktop Terminal | Tabbed VT100/ANSI terminal emulator built with `base:suit`, `base:scrap`, `ThreadScope`, and POSIX `Pty` | `specterm/specterm.json` |
-| [`specwidgets`](specwidgets/) | Desktop GUI Gallery | Focused widget demo showcasing `base:scrap`, `base:stitch`, and `base:wardrobe` components | `specwidgets/specwidgets.json` |
+| [`specwidgets`](specwidgets/) | Desktop Widget Designer | Visual desktop widget editor & live runner with canvas, property inspector, variables, and borderless transparent preview window | `specwidgets/specwidgets.json` |
 | [`svgrender`](svgrender/) | CLI / Graphics | Pure-Spec SVG to BMP rasterizer built on `base:fabric:svg` | `svgrender/svgrender.json` |
 
 ## Building, Linting & Testing

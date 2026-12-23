@@ -28,7 +28,7 @@ Class is Process{
 	held Boolean is arcWarnSynced: Process:syncArcWarnEnv();
 
 	local held Function of TargetOs is detectTargetOs(){
-		local Int is cstr: base:sysinternal:Process:pal_os_name();
+		local Int is cstr: base:sysinternal:Process:rt_os_name();
 		if { cstr == 0 } then { return TargetOs:UNKNOWN; }
 		local String is name: Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr));
 		if { name == 'linux' } then { return TargetOs:LINUX; }
@@ -399,12 +399,12 @@ Class is Process{
 
 	## Returns true when hardware SIMD vectors (SSE2/AVX2/NEON) are available.
 	Function of Boolean is cpuHasSimd(){
-		return base:sysinternal:Process:pal_cpu_has_simd() != 0;
+		return base:sysinternal:Process:rt_cpu_has_simd() != 0;
 	}
 
 	## Returns true when x86 AVX2 is supported at runtime.
 	Function of Boolean is cpuHasAvx2(){
-		return base:sysinternal:Process:pal_cpu_has_avx2() != 0;
+		return base:sysinternal:Process:rt_cpu_has_avx2() != 0;
 	}
 
 	## Captures a formatted native stack trace, skipping [skipFrames] inner frames.
@@ -412,7 +412,7 @@ Class is Process{
 		local Int is cap: 4096;
 		local Int is buf: Mem:alloc(bytes: cap);
 		if { buf == 0 } then { return ''; }
-		local Int is n: base:sysinternal:Process:pal_capture_backtrace(
+		local Int is n: base:sysinternal:Process:rt_capture_backtrace(
 			out_buf: buf, out_cap: cap, skip_frames: skipFrames
 		);
 		local String is out: if({ n > 0 }, { Mem:strFromBytes(srcAddr: buf, len: n) }, { '' });

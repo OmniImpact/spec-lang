@@ -41,13 +41,14 @@ Class of SpecOptimizer is PoolElisionPass{
 		VtableFamily is vtFam,
 		Map of IrFunction is fnMap,
 		Map of Boolean is mayClaimToCaller,
+		Map of Boolean is alwaysPanic,
 		Int is sIdx,
 		Int is eIdx
 	){
 		range sIdx eIdx { (Int is fi)
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
-				elideInFunction(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+				elideInFunction(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic);
 			}
 		}
 	}
@@ -58,6 +59,7 @@ Class of SpecOptimizer is PoolElisionPass{
 		VtableFamily is vtFam,
 		Map of IrFunction is fnMap,
 		Map of Boolean is mayClaimToCaller,
+		Map of Boolean is alwaysPanic,
 		Int is sIdx,
 		Int is eIdx
 	){
@@ -65,11 +67,13 @@ Class of SpecOptimizer is PoolElisionPass{
 		local >>VtableFamily<< is vtQ: ();
 		local >>Map of IrFunction<< is fnMapQ: ();
 		local >>Map of Boolean<< is claimQ: ();
+		local >>Map of Boolean<< is panicQ: ();
 		local >>PoolElisionPass<< is passQ: ();
 		modQ:push(item: mod);
 		vtQ:push(item: vtFam);
 		fnMapQ:push(item: fnMap);
 		claimQ:push(item: mayClaimToCaller);
+		panicQ:push(item: alwaysPanic);
 		passQ:push(item: :);
 		return scope:spawnTyped(task: local Function of Int(){
 			local PoolElisionPass is p: passQ:pop(default: PoolElisionPass());
@@ -78,6 +82,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				vtFam: vtQ:pop(default: VtableFamily(mod: IrModule())),
 				fnMap: fnMapQ:pop(default: Map()),
 				mayClaimToCaller: claimQ:pop(default: Map()),
+				alwaysPanic: panicQ:pop(default: Map()),
 				sIdx: sIdx,
 				eIdx: eIdx
 			);
@@ -85,8 +90,72 @@ Class of SpecOptimizer is PoolElisionPass{
 		});
 	}
 
+	local Function of Boolean is isPanicInst(IrInst is inst, Map of Boolean is alwaysPanic){
+		return match(on: inst, when: [
+			IrInst:IrCall: local Function of Boolean(
+				String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+			){
+				return RuntimeSymbols:isPanic(callee: callee) || alwaysPanic:has(key: callee);
+			},
+			else: { return false; }
+		]);
+	}
+
+	local Function of Boolean is fnAlwaysPanics(IrFunction is fn, Map of Boolean is alwaysPanic){
+		if { fn:blocks:length() == 0 } then { return false; }
+		local Map of Int is lblIdx: Map();
+		times fn:blocks:length() { (Int is bi)
+			lblIdx:set(key: fn:blocks:get(index: bi):label, value: bi);
+		}
+		local [Int] is work: [0];
+		local Map of Boolean is vis: Map();
+		vis:set(key: fn:blocks:get(index: 0):label, value: true);
+		local Int is wi: 0;
+		local Boolean is sawPanic: false;
+		while { wi < work:length() } {
+			local IrBlock is blk: fn:blocks:get(index: work:get(index: wi));
+			wi++;
+			local Boolean is blkPanicked: false;
+			local Int is ii: 0;
+			while { ii < blk:insts:length() && !blkPanicked } {
+				local IrInst is inst: blk:insts:get(index: ii);
+				if { isPanicInst(inst: inst, alwaysPanic: alwaysPanic) } then {
+					blkPanicked: true;
+					sawPanic: true;
+				} else {
+					local Int is st: match(on: inst, when: [
+						IrInst:Ret: { return 1; },
+						IrInst:Br: local Function of Int(String is target){
+							if { lblIdx:has(key: target) && !vis:has(key: target) } then {
+								vis:set(key: target, value: true);
+								work:push(item: lblIdx:get(key: target, default: 0));
+							}
+							return 0;
+						},
+						IrInst:CondBr: local Function of Int(String is _c, String is tLbl, String is eLbl){
+							if { lblIdx:has(key: tLbl) && !vis:has(key: tLbl) } then {
+								vis:set(key: tLbl, value: true);
+								work:push(item: lblIdx:get(key: tLbl, default: 0));
+							}
+							if { lblIdx:has(key: eLbl) && !vis:has(key: eLbl) } then {
+								vis:set(key: eLbl, value: true);
+								work:push(item: lblIdx:get(key: eLbl, default: 0));
+							}
+							return 0;
+						},
+						else: { return 0; }
+					]);
+					if { st == 1 } then { return false; }
+				}
+				ii++;
+			}
+		}
+		return sawPanic;
+	}
+
 	local Function is analyzeModule(
-		IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+		IrModule is mod, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
 	){
 		vtFam:precomputeFnCalls(mod: mod);
 		local Map of Boolean is balancedFrame: Map();
@@ -99,6 +168,20 @@ Class of SpecOptimizer is PoolElisionPass{
 			}
 		}
 
+		local Boolean is pChanged: true;
+		while { pChanged } {
+			pChanged: false;
+			times mod:functions:length() { (Int is fi)
+				local IrFunction is fn: mod:functions:get(index: fi);
+				if { !fn:isExternal && !alwaysPanic:has(key: fn:name) } then {
+					if { fnAlwaysPanics(fn: fn, alwaysPanic: alwaysPanic) } then {
+						alwaysPanic:set(key: fn:name, value: true);
+						pChanged: true;
+					}
+				}
+			}
+		}
+
 		# Fixed-point: a defined function may leave items on the caller's pool if
 		# it lacks a balanced entry/exit pool frame AND can execute a claim/alloc.
 		local Boolean is changed: true;
@@ -108,7 +191,7 @@ Class of SpecOptimizer is PoolElisionPass{
 				local IrFunction is fn: mod:functions:get(index: fi);
 				if { !fn:isExternal && !mayClaimToCaller:get(key: fn:name, default: false) } then {
 					if { !balancedFrame:get(key: fn:name, default: false) } then {
-						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+						if { fnBodyMayClaim(fn: fn, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic) } then {
 							mayClaimToCaller:set(key: fn:name, value: true);
 							changed: true;
 						}
@@ -122,15 +205,20 @@ Class of SpecOptimizer is PoolElisionPass{
 		local VtableFamily is vtFam: (mod: mod);
 		local Map of IrFunction is fnMap: Map();
 		local Map of Boolean is mayClaimToCaller: Map();
-		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
+		local Map of Boolean is alwaysPanic: Map();
+		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic);
 
 		local Int is nFn: mod:functions:length();
 		if { threads <= 1 || nFn <= 1 } then {
-			elideRange(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, sIdx: 0, eIdx: nFn);
+			elideRange(
+				mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller,
+				alwaysPanic: alwaysPanic, sIdx: 0, eIdx: nFn
+			);
 			return;
 		}
 		Process:mapFreeze(m: fnMap);
 		Process:mapFreeze(m: mayClaimToCaller);
+		Process:mapFreeze(m: alwaysPanic);
 		local Int is nWorkers: if({ threads < nFn }, { threads }, { nFn });
 		local Int is baseCount: nFn / nWorkers;
 		local Int is rem: nFn % nWorkers;
@@ -142,7 +230,8 @@ Class of SpecOptimizer is PoolElisionPass{
 			local Int is eIdx: curStart + cnt;
 			curStart: eIdx;
 			workerTasks:push(item: spawnElideWorker(
-				scope: scope, mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller,
+				scope: scope, mod: mod, vtFam: vtFam, fnMap: fnMap,
+				mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic,
 				sIdx: sIdx, eIdx: eIdx
 			));
 		}
@@ -155,8 +244,12 @@ Class of SpecOptimizer is PoolElisionPass{
 		local VtableFamily is vtFam: (mod: mod);
 		local Map of IrFunction is fnMap: Map();
 		local Map of Boolean is mayClaimToCaller: Map();
-		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller);
-		elideRange(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, sIdx: 0, eIdx: mod:functions:length());
+		local Map of Boolean is alwaysPanic: Map();
+		analyzeModule(mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic);
+		elideRange(
+			mod: mod, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller,
+			alwaysPanic: alwaysPanic, sIdx: 0, eIdx: mod:functions:length()
+		);
 	}
 
 	local Function of Boolean is hasBalancedEntryFrame(IrFunction is fn){
@@ -225,16 +318,23 @@ Class of SpecOptimizer is PoolElisionPass{
 	}
 
 	local Function of Boolean is fnBodyMayClaim(
-		IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+		IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
 	){
 		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
 			local IrBlock is blk: fn:blocks:get(index: bi);
 			local Int is ii: 0;
-			while { ii < blk:insts:length() } {
-				if { instMayClaim(inst: blk:insts:get(index: ii), vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
-					return true;
+			local Boolean is panicked: false;
+			while { ii < blk:insts:length() && !panicked } {
+				local IrInst is inst: blk:insts:get(index: ii);
+				if { isPanicInst(inst: inst, alwaysPanic: alwaysPanic) } then {
+					panicked: true;
+				} else {
+					if { instMayClaim(inst: inst, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
+						return true;
+					}
 				}
 				ii++;
 			}
@@ -361,7 +461,10 @@ Class of SpecOptimizer is PoolElisionPass{
 		return true;
 	}
 
-	local Function is elideInFunction(IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller){
+	local Function is elideInFunction(
+		IrFunction is fn, VtableFamily is vtFam, Map of IrFunction is fnMap,
+		Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
+	){
 		local Map of String is vtableCalls: vtFam:resolveVtableCalls(fn: fn);
 		local Map of Int is labelToIdx: Map();
 		local Int is bi: 0;
@@ -389,7 +492,8 @@ Class of SpecOptimizer is PoolElisionPass{
 						if {
 							regionIsPoolFree(
 								fn: fn, startBlk: bi, startInst: ii + 1, mark: mark,
-								labelToIdx: labelToIdx, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller
+								labelToIdx: labelToIdx, vtableCalls: vtableCalls, vtFam: vtFam,
+								fnMap: fnMap, mayClaimToCaller: mayClaimToCaller, alwaysPanic: alwaysPanic
 							)
 						} then {
 							elideMarks:set(key: mark, value: true);
@@ -434,10 +538,59 @@ Class of SpecOptimizer is PoolElisionPass{
 		}
 	}
 
+	## True when [targetLbl] starts a straight-line error-unwind exit chain that
+	## drains an enclosing outer pool frame ([otherMark != mark]) and returns,
+	## never branching back into the inner loop or relying on [mark].
+	local Function of Boolean is isOuterFrameUnwindExit(
+		IrFunction is fn, String is targetLbl, String is mark, Map of Int is labelToIdx
+	){
+		if { !targetLbl:startsWith(prefix: 'err_unwind') || !labelToIdx:has(key: targetLbl) } then { return false; }
+		local String is curLbl: targetLbl;
+		local Boolean is sawOuterRelease: false;
+		local Int is steps: 0;
+		while { steps < 8 } {
+			steps++;
+			if { !labelToIdx:has(key: curLbl) } then { return false; }
+			local IrBlock is blk: fn:blocks:get(index: labelToIdx:get(key: curLbl, default: 0));
+			local String is nextLbl: '';
+			local Boolean is returned: false;
+			local Int is ii: 0;
+			while { ii < blk:insts:length() } {
+				local Int is st: match(on: blk:insts:get(index: ii), when: [
+					IrInst:IrCall: local Function of Int(
+						String is _d, Boolean is _hd, IrType is _rt, String is callee, [IrType] is _at, [String] is args
+					){
+						if { callee == RuntimeSymbols:POOL_RELEASE && args:length() == 1 } then {
+							if { args:get(index: 0, default: '') == mark } then { return 2; }
+							sawOuterRelease: true;
+						}
+						return 0;
+					},
+					IrInst:Br: local Function of Int(String is target){
+						nextLbl: target;
+						return 1;
+					},
+					IrInst:Ret: {
+						returned: true;
+						return 1;
+					},
+					IrInst:CondBr: { return 2; },
+					else: { return 0; }
+				]);
+				if { st == 2 } then { return false; }
+				if { st == 1 } then { ii: blk:insts:length(); } else { ii++; }
+			}
+			if { returned } then { return sawOuterRelease; }
+			if { nextLbl == '' } then { return false; }
+			curLbl: nextLbl;
+		}
+		return false;
+	}
+
 	local Function of Boolean is regionIsPoolFree(
 		IrFunction is fn, Int is startBlk, Int is startInst, String is mark,
 		Map of Int is labelToIdx, Map of String is vtableCalls, VtableFamily is vtFam,
-		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller
+		Map of IrFunction is fnMap, Map of Boolean is mayClaimToCaller, Map of Boolean is alwaysPanic
 	){
 		local [Int] is workBlk: [startBlk];
 		local [Int] is workIdx: [startInst];
@@ -459,7 +612,7 @@ Class of SpecOptimizer is PoolElisionPass{
 					},
 					else: { return false; }
 				]);
-				if { isRel } then {
+				if { isRel || isPanicInst(inst: inst, alwaysPanic: alwaysPanic) } then {
 					closed: true;
 				} else {
 					if { instMayClaim(inst: inst, vtableCalls: vtableCalls, vtFam: vtFam, fnMap: fnMap, mayClaimToCaller: mayClaimToCaller) } then {
@@ -474,22 +627,30 @@ Class of SpecOptimizer is PoolElisionPass{
 				local Boolean is escapedRet: false;
 				match term when [
 					IrInst:Br: local Function(String is target){
-						if { labelToIdx:has(key: target) && !visited:has(key: target) } then {
-							visited:set(key: target, value: true);
-							workBlk:push(item: labelToIdx:get(key: target, default: 0));
-							workIdx:push(item: 0);
+						if { isOuterFrameUnwindExit(fn: fn, targetLbl: target, mark: mark, labelToIdx: labelToIdx) } then {
+							# Outer frame unwind drains and returns without relying on [mark].
+						} else {
+							if { labelToIdx:has(key: target) && !visited:has(key: target) } then {
+								visited:set(key: target, value: true);
+								workBlk:push(item: labelToIdx:get(key: target, default: 0));
+								workIdx:push(item: 0);
+							}
 						}
 					},
 					IrInst:CondBr: local Function(String is cond, String is thenLabel, String is elseLabel){
-						if { labelToIdx:has(key: thenLabel) && !visited:has(key: thenLabel) } then {
-							visited:set(key: thenLabel, value: true);
-							workBlk:push(item: labelToIdx:get(key: thenLabel, default: 0));
-							workIdx:push(item: 0);
+						if { !isOuterFrameUnwindExit(fn: fn, targetLbl: thenLabel, mark: mark, labelToIdx: labelToIdx) } then {
+							if { labelToIdx:has(key: thenLabel) && !visited:has(key: thenLabel) } then {
+								visited:set(key: thenLabel, value: true);
+								workBlk:push(item: labelToIdx:get(key: thenLabel, default: 0));
+								workIdx:push(item: 0);
+							}
 						}
-						if { labelToIdx:has(key: elseLabel) && !visited:has(key: elseLabel) } then {
-							visited:set(key: elseLabel, value: true);
-							workBlk:push(item: labelToIdx:get(key: elseLabel, default: 0));
-							workIdx:push(item: 0);
+						if { !isOuterFrameUnwindExit(fn: fn, targetLbl: elseLabel, mark: mark, labelToIdx: labelToIdx) } then {
+							if { labelToIdx:has(key: elseLabel) && !visited:has(key: elseLabel) } then {
+								visited:set(key: elseLabel, value: true);
+								workBlk:push(item: labelToIdx:get(key: elseLabel, default: 0));
+								workIdx:push(item: 0);
+							}
 						}
 					},
 					IrInst:Ret: local Function(Boolean is _hv, String is _v, IrType is _t){

@@ -8,7 +8,7 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [CAbiStructClassifier, SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [ClassInfo, Expression, CallData, Member, MemberKind, NamedArg, SemType]],
-		['base', 'compiler', 'ir', [IrInst, IrType]]
+		['base', 'compiler', 'ir', [IrInst, IrType, RuntimeSymbols]]
 	];
 
 	replace Function is init(){
@@ -537,22 +537,22 @@ Class of SysinternalCallLowerer is DynLibCallLowerer{
 		if { call:name == 'init' } then { return 'null'; }
 		if { call:name == 'open' } then {
 			local String is p: lowerNamedArg(b: b, call: call, argName: 'pathCstr', posIdx: 0, defVal: '0');
-			return emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_dynlib_open', argTypes: [IrType:I64], args: [p]);
+			return emitSysCall(b: b, retType: IrType:I64, callee: RuntimeSymbols:RT_DYNLIB_OPEN, argTypes: [IrType:I64], args: [p]);
 		}
 		if { call:name == 'sym' } then {
 			local String is h: lowerNamedArg(b: b, call: call, argName: 'handle', posIdx: 0, defVal: '0');
 			local String is n: lowerNamedArg(b: b, call: call, argName: 'nameCstr', posIdx: 1, defVal: '0');
-			return emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_dynlib_sym', argTypes: [IrType:I64, IrType:I64], args: [h, n]);
+			return emitSysCall(b: b, retType: IrType:I64, callee: RuntimeSymbols:RT_DYNLIB_SYM, argTypes: [IrType:I64, IrType:I64], args: [h, n]);
 		}
 		if { call:name == 'close' } then {
 			local String is h: lowerNamedArg(b: b, call: call, argName: 'handle', posIdx: 0, defVal: '0');
-			return emitSysCall(b: b, retType: IrType:Void, callee: 'spec_pal_dynlib_close', argTypes: [IrType:I64], args: [h]);
+			return emitSysCall(b: b, retType: IrType:Void, callee: RuntimeSymbols:RT_DYNLIB_CLOSE, argTypes: [IrType:I64], args: [h]);
 		}
 		if { call:name == 'osLastErrno' } then {
-			return emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_os_last_errno', argTypes: [], args: []);
+			return emitSysCall(b: b, retType: IrType:I64, callee: RuntimeSymbols:RT_OS_LAST_ERRNO, argTypes: [], args: []);
 		}
 		if { call:name == 'osLastErrorCstr' } then {
-			return emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_os_last_error_cstr', argTypes: [], args: []);
+			return emitSysCall(b: b, retType: IrType:I64, callee: RuntimeSymbols:RT_OS_LAST_ERROR_CSTR, argTypes: [], args: []);
 		}
 		local Int is a64: parseCallArity(methodName: call:name, prefix: 'callI64_');
 		if { a64 >= 0 } then {

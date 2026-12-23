@@ -1,5 +1,5 @@
 #! Package base:compiler:ir
-#! Centralized C runtime symbol names and structural predicates shared by
+#! Centralized LLVM runtime symbol names and structural predicates shared by
 #! LLVM lowering and IR optimizer passes.
 
 Class is RuntimeSymbols{
@@ -10,7 +10,15 @@ Class is RuntimeSymbols{
 	held String is POOL_RELEASE_TRANSFER: 'spec_pool_release_to_transfer';
 	held String is CLAIM_POOL: 'spec_claim_pool';
 	held String is MEM_CLAIM_POOL_ADDR: '__spec_mem_claim_pool_addr';
-	held String is PAL_CPU_HAS_SIMD: 'spec_pal_cpu_has_simd';
+	held String is RT_CPU_HAS_SIMD: 'spec_rt_cpu_has_simd';
+	held String is RT_DYNLIB_OPEN: 'spec_rt_dynlib_open';
+	held String is RT_DYNLIB_SYM: 'spec_rt_dynlib_sym';
+	held String is RT_DYNLIB_CLOSE: 'spec_rt_dynlib_close';
+	held String is RT_OS_LAST_ERRNO: 'spec_rt_os_last_errno';
+	held String is RT_OS_LAST_ERROR_CSTR: 'spec_rt_os_last_error_cstr';
+	held String is RT_RANDOM_BYTES: 'spec_rt_random_bytes';
+	held String is RT_WAIT_WORD: 'spec_rt_wait_word';
+	held String is RT_WAKE_WORD: 'spec_rt_wake_word';
 	held String is MEM_LOAD_I64: '__spec_mem_load_i64';
 	held String is MEM_COPY: '__spec_mem_copy';
 	held String is MEM_STR_FROM_BYTES: '__spec_mem_str_from_bytes';
@@ -71,6 +79,7 @@ Class is RuntimeSymbols{
 			|| callee == '__spec_mem_load_f64'
 			|| callee == '__spec_mem_cmp'
 			|| callee == '__spec_mem_cstr_len'
+			|| callee == '__spec_vtable_for'
 			|| callee == 'sqrt'
 			|| callee == 'sin'
 			|| callee == 'cos'
@@ -87,6 +96,6 @@ Class is RuntimeSymbols{
 			|| callee == 'spec_math_log'
 			|| callee == 'spec_math_log2'
 			|| callee == 'spec_math_log10'
-			|| callee == RuntimeSymbols:PAL_CPU_HAS_SIMD;
+			|| callee == RuntimeSymbols:RT_CPU_HAS_SIMD;
 	}
 }

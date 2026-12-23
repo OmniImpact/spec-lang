@@ -53,7 +53,7 @@ Class of SpecOptimizer is ConstantFoldPass{
 					return inst;
 				},
 				IrInst:IrCall: local Function of IrInst(String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args){
-					if { foldSimdTrue && hasDst && callee == RuntimeSymbols:PAL_CPU_HAS_SIMD } then {
+					if { foldSimdTrue && hasDst && callee == RuntimeSymbols:RT_CPU_HAS_SIMD } then {
 						intConsts:set(key: dst, value: 1);
 						hasIntConst:set(key: dst, value: true);
 						return IrInst:ConstInt(dst: dst, value: 1);

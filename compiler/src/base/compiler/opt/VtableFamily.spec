@@ -175,6 +175,7 @@ Class is VtableFamily{
 	local Function of Map of String is computeVtableCalls(IrFunction is fn){
 		local Map of String is vtPtrStruct: Map();
 		local Map of String is vtBaseStruct: Map();
+		local Map of String is tagStruct: Map();
 		local Map of String is fnSlotKey: Map();
 		local Map of String is fnPtrKey: Map();
 		local Int is bi: 0;
@@ -197,9 +198,15 @@ Class is VtableFamily{
 							}
 						}
 					},
+					IrInst:GlobalAddr: local Function(String is dst, String is globalName){
+						if { globalName:startsWith(prefix: '.typename.') } then {
+							tagStruct:set(key: dst, value: globalName:substring(start: 10, end: globalName:length()));
+						}
+					},
 					IrInst:IrCall: local Function(String is dst, Boolean is hasDst, IrType is _rt, String is callee, [IrType] is _at, [String] is args){
-						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 1 && vtBaseStruct:has(key: args:get(index: 0)) } then {
-							vtBaseStruct:set(key: dst, value: vtBaseStruct:get(key: args:get(index: 0), default: ''));
+						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2
+							&& vtBaseStruct:has(key: args:get(index: 0)) && tagStruct:has(key: args:get(index: 1)) } then {
+							vtBaseStruct:set(key: dst, value: tagStruct:get(key: args:get(index: 1), default: ''));
 						}
 					},
 					IrInst:PtrElem: local Function(String is dst, String is basePtr, Int is index){

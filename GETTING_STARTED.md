@@ -6,7 +6,7 @@ Everything you need to install dependencies, bootstrap and install the Spec tool
 
 ## 1. Prerequisites
 
-Spec bootstraps from `bootstrap/spec.ll.gz` and `bootstrap/spec_runtime.c` using `clang`. No external LLVM toolchain, CMake, or Python is needed.
+Spec bootstraps from the pure-LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`) using `clang` with zero C source files. No external LLVM toolchain, CMake, or Python is needed.
 
 ### Linux (`x86_64`, `arm64`)
 - **Required**: `clang`, `bash`, `diffutils` (`cmp`), `coreutils`
@@ -58,7 +58,7 @@ bin/spec --quiet -i utilities/specbuild/src/SpecBuild.spec \
 # 3. Build specinit
 bin/specbuild utilities/specinit/specinit.json
 
-# 4. Build remaining tools (specunit, speclint, specdbg, spechook),
+# 4. Build remaining tools (specbind, specunit, speclint, specdbg, spechook, speclsp, spectoolkit, specifide),
 #    install binaries along with stdlib, specunit, compiler, and tooling sources, and write toolchain.json
 bin/specinit install
 ```

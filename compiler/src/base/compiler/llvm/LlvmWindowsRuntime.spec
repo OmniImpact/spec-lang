@@ -6,7 +6,8 @@ Class is LlvmWindowsRuntime{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];
 
 	merge [[String]] is using: [
-		['base', 'struct', Array]
+		['base', 'struct', Array],
+		['base', 'compiler', 'llvm', LlvmRuntimeShared]
 	];
 
 	## Emits the complete standalone LLVM IR runtime module for Windows.
@@ -16,10 +17,11 @@ Class is LlvmWindowsRuntime{
 		parts:add(item: LlvmWindowsRuntime:emitDeclarations());
 		parts:add(item: LlvmWindowsRuntime:emitVmAndSlab());
 		parts:add(item: LlvmWindowsRuntime:emitDynLibAndOsError());
+		parts:add(item: LlvmRuntimeShared:emitOsName(osGlobal: '@.str.windows'));
 		parts:add(item: LlvmWindowsRuntime:emitPlatformAndRng());
 		parts:add(item: LlvmWindowsRuntime:emitAsyncTasks());
-		parts:add(item: LlvmWindowsRuntime:emitPanicAndBacktrace());
-		parts:add(item: LlvmWindowsRuntime:emitDeadPalStubs());
+		parts:add(item: LlvmWindowsRuntime:emitBacktrace());
+		parts:add(item: LlvmRuntimeShared:emitPanics(exitFn: 'ExitProcess'));
 		return parts:join(separator: "\n");
 	}
 
@@ -83,14 +85,14 @@ declare void @spec_os_set_error(i64, ptr) nounwind
 
 	local held Function of String is emitVmAndSlab(){
 		return '''
-define i64 @spec_pal_slab_alloc() nounwind {
+define i64 @spec_rt_slab_alloc() nounwind {
 entry:
   %p = call ptr @VirtualAlloc(ptr null, i64 65536, i32 12288, i32 4)
   %raw = ptrtoint ptr %p to i64
   ret i64 %raw
 }
 
-define void @spec_pal_slab_free(i64 %addr) nounwind {
+define void @spec_rt_slab_free(i64 %addr) nounwind {
 entry:
   %nz = icmp ne i64 %addr, 0
   br i1 %nz, label %do_free, label %done
@@ -102,7 +104,7 @@ done:
   ret void
 }
 
-define i64 @spec_pal_vm_alloc(i64 %bytes) nounwind {
+define i64 @spec_rt_vm_alloc(i64 %bytes) nounwind {
 entry:
   %le = icmp sle i64 %bytes, 0
   %add = add i64 %bytes, 4095
@@ -113,7 +115,7 @@ entry:
   ret i64 %pi
 }
 
-define void @spec_pal_vm_free(i64 %addr, i64 %bytes) nounwind {
+define void @spec_rt_vm_free(i64 %addr, i64 %bytes) nounwind {
 entry:
   %nz = icmp ne i64 %addr, 0
   br i1 %nz, label %do_free, label %done
@@ -125,12 +127,12 @@ done:
   ret void
 }
 
-define i64 @spec_pal_vm_realloc(i64 %addr, i64 %old_bytes, i64 %new_bytes) nounwind {
+define i64 @spec_rt_vm_realloc(i64 %addr, i64 %old_bytes, i64 %new_bytes) nounwind {
 entry:
   %z = icmp eq i64 %addr, 0
   br i1 %z, label %fresh, label %chk_same
 fresh:
-  %fp = call i64 @spec_pal_vm_alloc(i64 %new_bytes)
+  %fp = call i64 @spec_rt_vm_alloc(i64 %new_bytes)
   ret i64 %fp
 chk_same:
   %ole = icmp sle i64 %old_bytes, 0
@@ -146,7 +148,7 @@ chk_same:
 keep:
   ret i64 %addr
 move:
-  %np = call i64 @spec_pal_vm_alloc(i64 %new_bytes)
+  %np = call i64 @spec_rt_vm_alloc(i64 %new_bytes)
   %fail = icmp eq i64 %np, 0
   br i1 %fail, label %ret0, label %copy
 ret0:
@@ -162,7 +164,7 @@ do_cp:
   call ptr @memcpy(ptr %dp, ptr %sp, i64 %cp)
   br label %free_old
 free_old:
-  call void @spec_pal_vm_free(i64 %addr, i64 %old_bytes)
+  call void @spec_rt_vm_free(i64 %addr, i64 %old_bytes)
   ret i64 %np
 }
 ''';
@@ -188,7 +190,7 @@ fmt:
   ret void
 }
 
-define i64 @spec_pal_dynlib_open(i64 %path_cstr) nounwind {
+define i64 @spec_rt_dynlib_open(i64 %path_cstr) nounwind {
 entry:
   %z = icmp eq i64 %path_cstr, 0
   br i1 %z, label %ret0, label %chk_empty
@@ -249,7 +251,7 @@ fail:
   ret i64 0
 }
 
-define i64 @spec_pal_dynlib_sym(i64 %handle, i64 %name_cstr) nounwind {
+define i64 @spec_rt_dynlib_sym(i64 %handle, i64 %name_cstr) nounwind {
 entry:
   %zh = icmp eq i64 %handle, 0
   %zn = icmp eq i64 %name_cstr, 0
@@ -275,7 +277,7 @@ done:
   ret i64 %si
 }
 
-define void @spec_pal_dynlib_close(i64 %handle) nounwind {
+define void @spec_rt_dynlib_close(i64 %handle) nounwind {
 entry:
   %nz = icmp ne i64 %handle, 0
   br i1 %nz, label %do_close, label %done
@@ -291,16 +293,11 @@ done:
 
 	local held Function of String is emitPlatformAndRng(){
 		return '''
-define i64 @spec_pal_os_name() nounwind {
-  %p = ptrtoint ptr @.str.windows to i64
-  ret i64 %p
-}
-
-define i64 @spec_pal_cpu_has_simd() nounwind {
+define i64 @spec_rt_cpu_has_simd() nounwind {
   ret i64 1
 }
 
-define i64 @spec_pal_cpu_has_avx2() nounwind {
+define i64 @spec_rt_cpu_has_avx2() nounwind {
 entry:
   %r = call i32 @IsProcessorFeaturePresent(i32 40)
   %nz = icmp ne i32 %r, 0
@@ -308,7 +305,7 @@ entry:
   ret i64 %res
 }
 
-define i64 @spec_pal_random_bytes(i64 %dst_addr, i64 %len) nounwind {
+define i64 @spec_rt_random_bytes(i64 %dst_addr, i64 %len) nounwind {
 entry:
   %zd = icmp eq i64 %dst_addr, 0
   %zl = icmp sle i64 %len, 0
@@ -367,7 +364,7 @@ done:
   ret void
 }
 
-define void @spec_pal_error_line(i64 %data_addr, i64 %len) nounwind {
+define void @spec_rt_error_line(i64 %data_addr, i64 %len) nounwind {
 entry:
   %p = inttoptr i64 %data_addr to ptr
   call void @_spec_write_stderr_bytes(ptr %p, i64 %len)
@@ -425,7 +422,7 @@ done:
   ret void
 }
 
-define void @spec_pal_wait_word(i64 %addr, i64 %expected, i64 %timeout_ms) nounwind {
+define void @spec_rt_wait_word(i64 %addr, i64 %expected, i64 %timeout_ms) nounwind {
 entry:
   %nz = icmp ne i64 %addr, 0
   br i1 %nz, label %do_lock, label %ret_now
@@ -448,7 +445,7 @@ unlock:
   ret void
 }
 
-define void @spec_pal_wake_word(i64 %addr) nounwind {
+define void @spec_rt_wake_word(i64 %addr) nounwind {
 entry:
   call void @AcquireSRWLockExclusive(ptr @_spec_park_lock)
   call void @WakeAllConditionVariable(ptr @_spec_park_cond)
@@ -458,7 +455,7 @@ entry:
 ''';
 	}
 
-	local held Function of String is emitPanicAndBacktrace(){
+	local held Function of String is emitBacktrace(){
 		return '''
 define internal void @_spec_write_stderr_cstr(ptr %s) nounwind {
 entry:
@@ -516,7 +513,7 @@ done:
   ret void
 }
 
-define i64 @spec_pal_capture_backtrace(i64 %out_buf_addr, i64 %out_cap, i64 %skip_frames) nounwind {
+define i64 @spec_rt_capture_backtrace(i64 %out_buf_addr, i64 %out_cap, i64 %skip_frames) nounwind {
 entry:
   %z = icmp eq i64 %out_buf_addr, 0
   %small = icmp sle i64 %out_cap, 1
@@ -562,100 +559,6 @@ finish:
   %final_pos = phi i64 [ %pos, %loop ], [ %pos, %body ]
   ret i64 %final_pos
 }
-
-define void @spec_panic(ptr %msg) noreturn nounwind {
-  %buf = alloca [512 x i8], align 1
-  %nn = icmp ne ptr %msg, null
-  %m = select i1 %nn, ptr %msg, ptr @.str.p001_def
-  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 512, ptr @.str.p001, ptr %m)
-  call void @_spec_write_stderr_cstr(ptr %buf)
-  call void @_spec_print_backtrace()
-  call void @ExitProcess(i32 1)
-  unreachable
-}
-
-define void @spec_panic_bounds(ptr %coll, i64 %idx, i64 %len) noreturn nounwind {
-  %buf = alloca [512 x i8], align 1
-  %nn = icmp ne ptr %coll, null
-  %c = select i1 %nn, ptr %coll, ptr @.str.p002_def
-  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 512, ptr @.str.p002, ptr %c, i64 %idx, i64 %len)
-  call void @_spec_write_stderr_cstr(ptr %buf)
-  call void @_spec_print_backtrace()
-  call void @ExitProcess(i32 1)
-  unreachable
-}
-
-define void @spec_panic_cast(ptr %actual, ptr %target) noreturn nounwind {
-  %buf = alloca [512 x i8], align 1
-  %na = icmp ne ptr %actual, null
-  %a = select i1 %na, ptr %actual, ptr @.str.p003_def
-  %nt = icmp ne ptr %target, null
-  %t = select i1 %nt, ptr %target, ptr @.str.p003_def
-  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 512, ptr @.str.p003, ptr %a, ptr %t)
-  call void @_spec_write_stderr_cstr(ptr %buf)
-  call void @_spec_print_backtrace()
-  call void @ExitProcess(i32 1)
-  unreachable
-}
-
-define void @spec_panic_byte_range(i64 %v) noreturn nounwind {
-  %buf = alloca [256 x i8], align 1
-  call i32 (ptr, i64, ptr, ...) @snprintf(ptr %buf, i64 256, ptr @.str.p004, i64 %v)
-  call void @_spec_write_stderr_cstr(ptr %buf)
-  call void @_spec_print_backtrace()
-  call void @ExitProcess(i32 1)
-  unreachable
-}
 ''';
-	}
-
-	local held Function of String is emitDeadPalStubs(){
-		# Linker stubs for non-Windows else-branches in stdlib (stripped when unreferenced;
-		# trap immediately if ever reached on Windows).
-		local [String] is syms: [
-			'spec_cond_broadcast', 'spec_cond_create', 'spec_cond_destroy', 'spec_cond_signal', 'spec_cond_wait',
-			'spec_console_binary_mode', 'spec_cpu_time_us', 'spec_mem_current_kb', 'spec_mem_peak_kb',
-			'spec_mutex_create', 'spec_mutex_destroy', 'spec_mutex_lock', 'spec_mutex_unlock',
-			'spec_pal_console_free', 'spec_pal_dir_close', 'spec_pal_dir_mkdir', 'spec_pal_dir_next',
-			'spec_pal_dir_open_cstr', 'spec_pal_dir_rmdir', 'spec_pal_exe_dir', 'spec_pal_exe_path',
-			'spec_pal_file_close', 'spec_pal_file_exists', 'spec_pal_file_flush', 'spec_pal_file_free',
-			'spec_pal_file_open', 'spec_pal_file_read', 'spec_pal_file_read_chunk', 'spec_pal_file_remove',
-			'spec_pal_file_rename', 'spec_pal_file_seek', 'spec_pal_file_size_cstr', 'spec_pal_file_stat_cstr',
-			'spec_pal_file_tell', 'spec_pal_file_temp', 'spec_pal_file_write', 'spec_pal_file_write_chunk',
-			'spec_pal_gid_name', 'spec_pal_last_error_cstr', 'spec_pal_poll_byte', 'spec_pal_print',
-			'spec_pal_print_line', 'spec_pal_raw_mode', 'spec_pal_read_bytes', 'spec_pal_read_line',
-			'spec_pal_socket_accept', 'spec_pal_socket_local_port', 'spec_pal_socket_recv', 'spec_pal_socket_send',
-			'spec_pal_tcp_connect', 'spec_pal_tcp_listen', 'spec_pal_udp_bind', 'spec_pal_udp_recvfrom',
-			'spec_pal_udp_sendto', 'spec_pal_uid_name', 'spec_pal_watch_add_dir', 'spec_pal_watch_close',
-			'spec_pal_watch_open', 'spec_pal_watch_poll', 'spec_pal_window_center', 'spec_pal_window_click_x',
-			'spec_pal_window_click_y', 'spec_pal_window_close', 'spec_pal_window_consume_close_request',
-			'spec_pal_window_display_handle', 'spec_pal_window_dpi', 'spec_pal_window_get_clipboard',
-			'spec_pal_window_height', 'spec_pal_window_maximize', 'spec_pal_window_menu_add_item',
-			'spec_pal_window_menu_add_menu', 'spec_pal_window_menu_begin', 'spec_pal_window_menu_commit',
-			'spec_pal_window_menu_update_item', 'spec_pal_window_mods', 'spec_pal_window_next_char',
-			'spec_pal_window_next_key', 'spec_pal_window_open', 'spec_pal_window_open_ex',
-			'spec_pal_window_pointer_down', 'spec_pal_window_pointer_x', 'spec_pal_window_pointer_y',
-			'spec_pal_window_poll', 'spec_pal_window_poll_click', 'spec_pal_window_poll_event',
-			'spec_pal_window_poll_menu_action', 'spec_pal_window_poll_right_click', 'spec_pal_window_poll_scroll_x',
-			'spec_pal_window_poll_scroll_y', 'spec_pal_window_poll_timeout', 'spec_pal_window_pop_dropped_file',
-			'spec_pal_window_present', 'spec_pal_window_right_click_x', 'spec_pal_window_right_click_y',
-			'spec_pal_window_screen_height', 'spec_pal_window_screen_width', 'spec_pal_window_set_app_id',
-			'spec_pal_window_set_clipboard', 'spec_pal_window_set_cursor', 'spec_pal_window_set_custom_cursor',
-			'spec_pal_window_set_icon', 'spec_pal_window_set_intercept_close', 'spec_pal_window_set_min_size',
-			'spec_pal_window_set_physical_dpi', 'spec_pal_window_set_size', 'spec_pal_window_set_title',
-			'spec_pal_window_start_move', 'spec_pal_window_supports_os_menu_bar', 'spec_pal_window_surface_handle',
-			'spec_pal_window_width', 'spec_process_exit', 'spec_process_get_pid', 'spec_socket_close',
-			'spec_socket_poll', 'spec_socket_set_timeout', 'spec_term_enable_vt', 'spec_term_height',
-			'spec_term_is_tty', 'spec_term_width', 'spec_thread_count', 'spec_thread_current_id',
-			'spec_thread_join', 'spec_thread_set_priority', 'spec_thread_spawn', 'spec_thread_yield'
-		];
-		local Array of String is out: Array();
-		local Int is i: 0;
-		while { i < syms:length() } {
-			local String is s: syms:get(index: i, default: '');
-			out:add(item: "define void @{{s}}() noreturn nounwind { call void @llvm.trap() unreachable }");
-			i: i + 1;
-		}
-		return out:join(separator: "\n");
 	}
 }

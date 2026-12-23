@@ -2,7 +2,7 @@
 #! Base plugin class for lowering base:sys / sysinternal calls to Spec IR.
 ##
 ## Subclasses register automatically via CallLowerer introspection discovery.
-## Each subclass owns one sysinternal domain (Console, Process, File, etc.).
+## Each subclass owns one sysinternal domain (Mem, DynLib, Math, Simd, etc.).
 
 Class of CallLowerer is SysinternalCallLowerer{
 	replace [String] is namespace: ['base', 'compiler', 'llvm'];

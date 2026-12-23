@@ -12,7 +12,7 @@ Visual desktop widget designer built in Spec using **CIMV**, `base:suit`, `base:
   - `Edit -> Copy` / `Paste` creates an independent copy of an item.
   - `Edit -> Duplicate` adds a linked placement at an additional `(x, y)` location on the same item.
 - **Run Mode:** Clicking **Run** switches the button to **Close** and opens two windows:
-  1. The **Widget Controller** window with text inputs for every controllable text key.
+  1. The **Widget Controller** window with editable text inputs for every controllable text key and widget variable.
   2. A **borderless, backgroundless** (`decorated: false, transparent: true`) live widget window.
 
 ## Build & Test

@@ -198,7 +198,7 @@ build_st_suite() {
 		measure_step "${pfx}_kotlin" "$KOTLINC_BIN" "$BENCH/${pfx}.kt" -include-runtime -d "$OUT/${pfx}_kt.jar" | tee -a "$BUILDS"
 	fi
 	if [ -x "$ROOT/bin/spec" ]; then
-		measure_step "${pfx}_spec" "$ROOT/bin/spec" --release --quiet -i "$BENCH/${specfile}" -o "$OUT/${pfx}_spec" | tee -a "$BUILDS"
+		measure_step "${pfx}_spec" "$ROOT/bin/spec" -O 2 --lto --quiet -i "$BENCH/${specfile}" -o "$OUT/${pfx}_spec" | tee -a "$BUILDS"
 	fi
 }
 
@@ -244,7 +244,7 @@ build_mc_pi() {
 		measure_step kotlin "$KOTLINC_BIN" "$BENCH/mc_pi.kt" -include-runtime -d "$OUT/mc_pi_kt.jar" | tee -a "$BUILDS"
 	fi
 	if [ -x "$ROOT/bin/spec" ]; then
-		measure_step spec "$ROOT/bin/spec" --release --quiet -i "$BENCH/McPi.spec" -o "$OUT/spec_pi" | tee -a "$BUILDS"
+		measure_step spec "$ROOT/bin/spec" -O 2 --lto --quiet -i "$BENCH/McPi.spec" -o "$OUT/spec_pi" | tee -a "$BUILDS"
 	fi
 }
 
@@ -287,7 +287,7 @@ build_binary_trees() {
 		measure_step bt_kotlin "$KOTLINC_BIN" "$BENCH/bt.kt" -include-runtime -d "$OUT/bt_kt.jar" | tee -a "$BUILDS"
 	fi
 	if [ -x "$ROOT/bin/spec" ]; then
-		measure_step bt_spec "$ROOT/bin/spec" --release --quiet -i "$BENCH/BinaryTrees.spec" -o "$OUT/bt_spec" | tee -a "$BUILDS"
+		measure_step bt_spec "$ROOT/bin/spec" -O 2 --lto --quiet -i "$BENCH/BinaryTrees.spec" -o "$OUT/bt_spec" | tee -a "$BUILDS"
 	fi
 }
 

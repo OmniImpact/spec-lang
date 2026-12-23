@@ -32,14 +32,16 @@ Class is OptimizerPipeline{
 			ArcPeepholePass(),
 			ArcBorrowPass(passOrder: 19, passName: 'arc-borrow'),
 			PoolElisionPass(passOrder: 20, passName: 'pool-elision'),
-			IrInlinePass(),
 			WrapperUnwrapPass(),
 			ConcatFusionPass(),
 			ArcBorrowPass(passOrder: 33, passName: 'arc-borrow-cleanup'),
 			PoolElisionPass(passOrder: 34, passName: 'pool-elision-cleanup'),
-			AllocaPromoPass(preserveDebugVars: debugMode),
-			InlineHintPass()
+			AllocaPromoPass(preserveDebugVars: debugMode)
 		];
+		if { !debugMode } then {
+			defaults:push(item: IrInlinePass());
+			defaults:push(item: InlineHintPass());
+		}
 		times defaults:length() { (Int is i)
 			register(pass: defaults:get(index: i));
 		}

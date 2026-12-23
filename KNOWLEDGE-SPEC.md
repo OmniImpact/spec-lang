@@ -1,6 +1,6 @@
 # Spec — AI Agent Reference
 
-Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/src/base/compiler/` -> LLVM IR + C OS PAL `compiler/runtime/`, converged via `./bootstrap.sh`). Memory: pure-Spec ARC (`base:sysinternal:Arc`) + thread-local claim pools (`Pool`) + 64 KiB slab cartons (`Slab`) + VM heap (`Heap`), zero GC.
+Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/src/base/compiler/` -> LLVM IR, pure-Spec `base:sysabi` OS layer, and pure-LLVM runtime floor `spec_rt_*`, converged via `./bootstrap.sh` with zero C source). Memory: pure-Spec ARC (`base:sysinternal:Arc`) + thread-local claim pools (`Pool`) + 64 KiB slab cartons (`Slab`) + VM heap (`Heap`), zero GC.
 
 ## Repository Layout
 - `stdlib/` (`stdlib/stdlib.json`, `stdlib/src/base/`, `stdlib/tests/`) — dependency-free stdlib (declared `namespace` IS the package; directories are organization):
@@ -22,7 +22,7 @@ Strictly typed, class-based, never-null, tab-indented, self-hosted (`compiler/sr
   - `wardrobe` (+ `wardrobe:file`, `wardrobe:highlighter`, `wardrobe:canvas`): high-level views (`CodeEditorView`, `TextView`, `TreeView`, `FileTreeView`, `ListView`, `TableView`, `Popover`, `Toast`, `FileDialog`, `GradientStopBar`, `GradientStopTable`, `CanvasView`, `ICanvasLayer`, syntax highlighters).
   - `mold`: 3D helpers (`CubeMesh`, `SphereMesh`, `Mat4`, `SpirvBuilder`).
   - `theo`: full-screen terminal UI framework (`TheoApp`/`TheoScreen`/`Frame`/`Widget`). (For rich CLI progress/sections, see `base:cli:cleo`.)
-- `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/runtime/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `pal`, `loader`, `driver`, `plugin`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, scalar OS PAL bindings), C OS PAL, and compiler/language/negative test suites.
+- `compiler/` (`compiler/compiler.json`, `compiler/src/base/{compiler,sysinternal}/`, `compiler/tests/`) — self-hosted compiler (`lexer`, `parser`, `ast`, `checker`, `ir`, `opt`, `llvm`, `loader`, `driver`, `plugin`), runtime floor (`Arc`, `Slab`, `Heap`, `Pool`, `Arena`, `Intern`, `Mem`, `Introspection`, `Conditional`, `Loops`, `Console:rt_error_line`, `Process:rt_*`), and compiler/language/negative test suites.
 - `plugins/specobj/` (`specobj.json`, `src/base/plugin/specobj/`, `tests/`) — sibling statically linked compiler plugin (`SpecObjPlugin`, `EnumDesugar`) implementing `ICompilerPlugin` to provide Spec's default OOP model (`Class`, `Partial`, `Interface`, `Enum`). Custom compiler plugins can be statically linked per project via `"plugins"` (and optional `"includeDefaultPlugins"`) in `specbuild` manifests.
 - `tooling/` (`tooling/tooling.json`, `tooling/src/base/tooling/`) — pure-Spec developer tooling libraries (`analysis`, `build`, `init`, `lint`, `lsp`, `unit`, `debug`). `analysis` (`ProjectSourceResolver`, `WorkspaceIndex`) provides shared cross-file class/inheritance indexing for `speclint`, `speclsp`, and IDE tooling.
 - `utilities/` — `specbuild`, `specunit`, `speclint`, `specinit`, `speclsp`, `specdbg`, `spechook`, `spectoolkit` (each a `<tool>/{<tool>.json, cli.json, src/, tests/}` project).

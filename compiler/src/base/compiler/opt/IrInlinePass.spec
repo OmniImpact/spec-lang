@@ -71,6 +71,7 @@ Class of SpecOptimizer is IrInlinePass{
 
 	local Function of Boolean is isEligibleCallee(IrFunction is fn){
 		if { fn:blocks:length() == 0 } then { return false; }
+		if { fn:name == 'Pool_recordPendingFrame' } then { return false; }
 		local Int is total: countInsts(fn: fn);
 		if { total == 0 || total > 110 } then { return false; }
 

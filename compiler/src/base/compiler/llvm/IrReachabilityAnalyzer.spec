@@ -329,19 +329,27 @@ Class is IrReachabilityAnalyzer{
 
 	local Function of ClassInfo is primaryBaseOf(ClassInfo is cls, Map of ClassInfo is clsMap){
 		local String is selfKey: b:fullClassKey(cls: cls);
+		local ClassInfo is classFallback: (name: '', baseClass: '', members: []);
 		local ClassInfo is ifaceFallback: (name: '', baseClass: '', members: []);
 		times cls:baseClasses:length() { (Int is bi)
 			local String is bname: cls:baseClasses:get(index: bi);
 			local ClassInfo is bcls: resolveBaseClass(cls: cls, bname: bname, clsMap: clsMap);
 			if { bcls:name != '' && b:fullClassKey(cls: bcls) != selfKey } then {
 				if { bcls:declKind != 'Interface' } then {
-					return bcls;
-				}
-				if { ifaceFallback:name == '' } then {
-					ifaceFallback: bcls;
+					if { bcls:name != 'Class' } then {
+						return bcls;
+					}
+					if { classFallback:name == '' } then {
+						classFallback: bcls;
+					}
+				} else {
+					if { ifaceFallback:name == '' } then {
+						ifaceFallback: bcls;
+					}
 				}
 			}
 		}
+		if { classFallback:name != '' } then { return classFallback; }
 		if { cls:declKind == 'Interface' } then { return ifaceFallback; }
 		return ClassInfo(name: '', baseClass: '', members: []);
 	}
@@ -476,6 +484,7 @@ Class is IrReachabilityAnalyzer{
 				local IrStruct is ancSt: b:mod:findStruct(name: ancName);
 				local Int is aLen: ancSt:vtableMethodNames:length();
 				if { ancSt:name != '' && aLen > 3 } then {
+					local Boolean is matchesPrimary: st:vtableMethodNames:length() >= aLen;
 					local [String] is fns: [];
 					fns:push(item: if({ st:vtableFns:length() > 0 }, { st:vtableFns:get(index: 0) }, { 'null' }));
 					fns:push(item: if({ st:vtableFns:length() > 1 }, { st:vtableFns:get(index: 1) }, { 'null' }));
@@ -483,10 +492,13 @@ Class is IrReachabilityAnalyzer{
 					range 3 aLen { (Int is si)
 						local String is mn: ancSt:vtableMethodNames:get(index: si);
 						local Int is cSlot: st:vtableSlot(mname: mn);
+						if { cSlot != si } then { matchesPrimary: false; }
 						local String is fnSym: if({ cSlot >= 0 && cSlot < st:vtableFns:length() }, { st:vtableFns:get(index: cSlot) }, { 'null' });
 						fns:push(item: fnSym);
 					}
-					st:addItable(ifaceName: ancName, fns: fns);
+					if { !matchesPrimary } then {
+						st:addItable(ifaceName: ancName, fns: fns);
+					}
 				}
 			}
 		}

@@ -634,8 +634,112 @@ Class is LlvmInstEmitter{
 		}
 	}
 
+	local Function of Boolean is typeTreeInSet(
+		String is clsName, Map of Boolean is setA, Map of Boolean is setB, Map[String, [String]] is children
+	){
+		local [String] is stack: [clsName];
+		local Map of Boolean is visited: Map();
+		while { stack:length() > 0 } {
+			local String is cur: stack:pop();
+			if { !visited:has(key: cur) } then {
+				visited:set(key: cur, value: true);
+				if { !setA:get(key: cur, default: false) && !setB:get(key: cur, default: false) } then { return false; }
+				local [String] is subs: children:get(key: cur, default: []);
+				each subs { (String is sub)
+					if { !visited:has(key: sub) } then {
+						stack:push(item: sub);
+					}
+				}
+			}
+		}
+		return true;
+	}
+
+	local Function is markPureImmutableEnums(
+		[IrStruct] is pending,
+		Map[String, [String]] is depsMap,
+		Map[String, [String]] is children
+	){
+		local Map of Boolean is pureEnum: Map();
+		local [String] is enumStack: ['Enum'];
+		local Map of Boolean is enumVisited: Map();
+		while { enumStack:length() > 0 } {
+			local String is cur: enumStack:pop();
+			if { !enumVisited:has(key: cur) } then {
+				enumVisited:set(key: cur, value: true);
+				local [String] is subs: children:get(key: cur, default: []);
+				each subs { (String is sub)
+					if { !enumVisited:has(key: sub) } then {
+						enumStack:push(item: sub);
+					}
+				}
+			}
+		}
+		each pending { (IrStruct is st)
+			if { enumVisited:has(key: st:name) && !acyclicStructs:get(key: st:name, default: false) } then {
+				pureEnum:set(key: st:name, value: true);
+			}
+		}
+		if { pureEnum:length() == 0 } then { return; }
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each pending { (IrStruct is st)
+				if { pureEnum:get(key: st:name, default: false) } then {
+					local [String] is deps: depsMap:get(key: st:name, default: []);
+					local Boolean is allOk: true;
+					local Int is di: 0;
+					while { di < deps:length() && allOk } {
+						if { !typeTreeInSet(clsName: deps:get(index: di), setA: acyclicStructs, setB: pureEnum, children: children) } then {
+							allOk: false;
+						}
+						di++;
+					}
+					if { !allOk } then {
+						pureEnum:set(key: st:name, value: false);
+						changed: true;
+					}
+				}
+			}
+		}
+		each pending { (IrStruct is st)
+			if { pureEnum:get(key: st:name, default: false) } then {
+				acyclicStructs:set(key: st:name, value: true);
+			}
+		}
+	}
+
+	local Function is propagateAcyclicFixedPoint(
+		[IrStruct] is pending,
+		Map[String, [String]] is depsMap,
+		Map[String, [String]] is children
+	){
+		local Boolean is changed: true;
+		while { changed } {
+			changed: false;
+			each pending { (IrStruct is st)
+				if { !acyclicStructs:get(key: st:name, default: false) } then {
+					local [String] is deps: depsMap:get(key: st:name, default: []);
+					local Boolean is allOk: true;
+					local Int is di: 0;
+					while { di < deps:length() && allOk } {
+						if { !typeTreeAcyclic(clsName: deps:get(index: di), acyclic: acyclicStructs, children: children) } then {
+							allOk: false;
+						}
+						di++;
+					}
+					if { allOk } then {
+						acyclicStructs:set(key: st:name, value: true);
+						changed: true;
+					}
+				}
+			}
+		}
+	}
+
 	## Computes the set of provably acyclic structs in [structs] using a bottom-up
-	## fixed-point pass so self-referential, mutually recursive, container-bearing,
+	## fixed-point pass (plus greatest-fixed-point analysis for immutable Enum
+	## hierarchies) so self-referential mutable classes, container-bearing,
 	## closure-bearing, and polymorphic cyclic hierarchies stay conservatively cyclic.
 	Function is initAcyclicStructs([IrStruct] is structs){
 		acyclicStructs: Map();
@@ -677,27 +781,9 @@ Class is LlvmInstEmitter{
 				}
 			}
 		}
-		local Boolean is changed: true;
-		while { changed } {
-			changed: false;
-			each pending { (IrStruct is st)
-				if { !acyclicStructs:get(key: st:name, default: false) } then {
-					local [String] is deps: depsMap:get(key: st:name, default: []);
-					local Boolean is allOk: true;
-					local Int is di: 0;
-					while { di < deps:length() && allOk } {
-						if { !typeTreeAcyclic(clsName: deps:get(index: di), acyclic: acyclicStructs, children: children) } then {
-							allOk: false;
-						}
-						di++;
-					}
-					if { allOk } then {
-						acyclicStructs:set(key: st:name, value: true);
-						changed: true;
-					}
-				}
-			}
-		}
+		propagateAcyclicFixedPoint(pending: pending, depsMap: depsMap, children: children);
+		markPureImmutableEnums(pending: pending, depsMap: depsMap, children: children);
+		propagateAcyclicFixedPoint(pending: pending, depsMap: depsMap, children: children);
 	}
 
 	local Function of String is emitAllocObjInst(String is dst, String is structName, String is destroyFn){

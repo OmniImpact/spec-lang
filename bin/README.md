@@ -1,12 +1,12 @@
 # Spec Executables (`bin/`)
 
-This directory holds the native binaries built from the canonical bootstrap LLVM IR and C PAL seeds and Spec utility sources. Binaries are not tracked in git.
+This directory holds the native binaries built from the canonical pure-LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, `bootstrap/runtime-<os>.ll.gz`) and Spec utility sources. Binaries are not tracked in git.
 
 Building the full toolchain starts from zero (no pre-existing binaries):
 
 ## 1. Initial Step: Bootstrap the Spec Compiler
 
-Spec is a self-hosting programming language. The canonical compressed LLVM IR seed is tracked at `bootstrap/spec.ll.gz` (decompressed to `bootstrap/spec.ll` by `./bootstrap.sh`) alongside the C OS PAL shim at `bootstrap/spec_runtime.c`.
+Spec is a self-hosting programming language with zero C runtime/PAL source. The canonical compressed LLVM IR seeds are tracked at `bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz` (decompressed on demand by `./bootstrap.sh`).
 
 To build the native `spec` compiler binary from source and verify the self-hosting fixed point:
 
@@ -20,7 +20,7 @@ Or using an explicit Clang binary:
 CLANG=clang ./bootstrap.sh
 ```
 
-This compiles `bootstrap/spec_runtime.c` and `bootstrap/spec.ll` into `bin/spec` via Clang and verifies byte-for-byte convergence.
+This compiles `bootstrap/runtime-<os>.ll`, `bootstrap/sysabi-<os>.ll`, and `bootstrap/spec.ll` into `bin/spec` via Clang and verifies byte-for-byte convergence.
 
 ## 2. Build the SpecBuild Project Orchestrator
 

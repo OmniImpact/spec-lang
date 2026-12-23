@@ -53,17 +53,18 @@ check, and emit the NEXT generation's sources. Consequences:
 
 ### Seed hygiene
 
-- After ANY failed bootstrap, `git checkout -- bootstrap/spec.ll bootstrap/spec_runtime.c`
+- After ANY failed bootstrap, `git checkout -- bootstrap/spec.ll bootstrap/sysabi-*.ll bootstrap/runtime-*.ll`
   before diagnosing: a failed run's drift-cp can save a partial or
   broken emission, and a stale `bin/spec` makes tests lie.
 - **But never destroy a drifted seed you are debugging** — the drifted
   emission is frequently the artifact itself (rebuild the failing
   binary from it with `-g -no-pie` for symbolized traces). Checkpoint
   it: `cp bootstrap/spec.ll /tmp/seed_checkpoint.ll` before any checkout.
-- Never hand-edit `bootstrap/spec.ll` or `bootstrap/spec_runtime.c`; they
-  are generated. Hand patches to them evaporate or poison the next
+- Never hand-edit `bootstrap/spec.ll`, `bootstrap/sysabi-*.ll`, or `bootstrap/runtime-*.ll`; they
+  are generated (the only exception is a mechanical 1-to-1 symbol rename ratchet
+  immediately verified by `./bootstrap.sh`). Hand patches otherwise evaporate or poison the next
   convergence.
-- A clang failure ON `bootstrap/spec.ll` or `bootstrap/spec_runtime.c` = a
+- A clang failure ON `bootstrap/spec.ll` or `bootstrap/runtime-*.ll` = a
   poisoned seed. A panic during the VERIFY step = the just-built binary
   misbehaving on its own sources (a real bug in the new code).
 
@@ -72,8 +73,8 @@ check, and emit the NEXT generation's sources. Consequences:
 ## 2. Convergence and determinism
 
 - The fixed point is BYTE-exact: the freshly built compiler must
-  re-emit its own seeds (`bootstrap/spec.ll` and `bootstrap/spec_runtime.c`)
-  identically. Every emission-affecting change
+  re-emit its own seeds (`bootstrap/spec.ll`, `bootstrap/sysabi-<os>.ll`,
+  and `bootstrap/runtime-<os>.ll`) identically. Every emission-affecting change
   must be **deterministic and machine-independent**: no thread-count
   dependence, no map-iteration order, no timing in the output. Verify
   with N runs + one output hash.
@@ -81,9 +82,9 @@ check, and emit the NEXT generation's sources. Consequences:
   the two-part landing). Expect the first cycle's verify to still emit
   the old runtime before cycle 2 converges it.
 - Convergence failure modes, in sighting order:
-  - clang errors on `bootstrap/spec.ll` or `bootstrap/spec_runtime.c` → poisoned seed (restore).
+  - clang errors on `bootstrap/spec.ll` or `bootstrap/runtime-*.ll` → poisoned seed (restore).
   - clang linker errors on the DRIFTED seed at cycle 2 → the new sources
-    reference a PAL symbol the old runtime lacks (two-part landing).
+    reference a runtime symbol the old runtime seed lacks (two-part landing).
   - LoadErrors/type errors at cycle 1 → the change needs a bridge the
     old binary doesn't have.
   - Runtime panic during the verify → a real bug in the new code; gdb
@@ -115,7 +116,7 @@ check, and emit the NEXT generation's sources. Consequences:
   prefer `as Function` infix notation (`if { cond } then { ... }`, `while { cond } { step }`);
   regular domain method calls use named arguments (`get(index: i, default: '')`).
   Never mix positional and named arguments in the same parenthesized call (§I.3).
-- The emitted LLVM IR or C PAL lives inside string literals / heredocs:
+- The emitted LLVM IR lives inside string literals / heredocs:
   verify the generated IR/C compiles by emitting (`--emit-llvm` / `--emit-runtime`)
   and eyeballing the changed region before bootstrapping. Note that `'''...'''`
   is raw (preserves `\n` literally for C strings), whereas ```` ```...{{expr}}...``` ````
@@ -242,9 +243,9 @@ check, and emit the NEXT generation's sources. Consequences:
 
   ```
   clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-      -fno-omit-frame-pointer -c bootstrap/spec_runtime.c -o /tmp/spec_rt_asan.o -pthread
+      -fno-omit-frame-pointer -Wno-override-module -x ir -c bootstrap/runtime-linux.ll -o /tmp/spec_rt_asan.o
   clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-      -fno-omit-frame-pointer bootstrap/spec.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
+      -fno-omit-frame-pointer bootstrap/spec.ll bootstrap/sysabi-linux.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
   ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
       -i utilities/specunit/src/SpecUnit.spec \
       -s utilities/specunit/src -s tooling/src -s compiler/src -s plugins/specobj/src -s stdlib/src \
@@ -384,14 +385,16 @@ check, and emit the NEXT generation's sources. Consequences:
      so they never recurse into themselves.
   2. **Compiler-lowered memory and metadata intrinsics (`Mem`, `Introspection`, `Conditional`, `Loops`)**:
      lowered directly by the LLVM IR builder and `CallLowerer` plugins.
-  3. **Scalar / byte-slice OS PAL declarations (`Console`, `Dir`, `File`, `Process`, `Socket`, `Audio`, `Time`)**:
+  3. **Minimal pure-LLVM runtime floor declarations (`Console:rt_error_line`, `Process:rt_*`)**:
      body-less declarations bound structurally by `SysinternalCallLowerer` to
-     `spec_<method>` in the C OS PAL (`compiler/runtime/pal_*.c`, concatenated by
-     `compiler/src/base/compiler/pal/RuntimePrelude.spec`).
-- The C PAL accepts and returns only scalar `Int`/`Float`/`Boolean` handles and
-  raw byte pointers — it never allocates or inspects Spec objects (`SpecHeader`,
-  `String`, `Array`, `Map`, `SpecClosure`). All `String`/`Array` construction and
-  `onSuccess`/`onError` closure invocation happen in pure-Spec `base:sys` and
+     `spec_rt_*` / `spec_atomic_*` in the pure-LLVM runtime (`LlvmRuntimePrelude`,
+     `LlvmRuntimeShared`, and `Llvm{Linux,MacOs,Windows}Runtime`). `Console:rt_error_line`
+     is kept intentionally as a lock-free, allocation-free stderr sink for `Arc` diagnostics.
+- OS/platform APIs (files, dirs, processes, sockets, console, time, audio, fonts, windowing,
+  file watching) live in pure Spec under `stdlib/src/base/sysabi/{linux,macos,windows}/`
+  and call upstream OS libraries directly via `DynLib` and `Mem`/`CStructBuf` (zero C shims).
+  The runtime floor accepts and returns only scalar handles and raw byte pointers — all
+  `String`/`Array` construction and closure invocation happen in pure-Spec `base:sys` and
   `base:net` wrappers.
 - The gate is structural: only `base:sys` (and stdlib packages) may call
   `base:sysinternal`. User code calls the wrapper; the wrapper's methods
@@ -553,11 +556,14 @@ legible, and fast:
 
 ### Deferred and documentation debt
 
-- **Pure-Spec floor completed:** `Arc`, `Slab`, `Heap`, `Pool`, `Arena`,
+- **Pure-Spec / 0-C floor completed:** `Arc`, `Slab`, `Heap`, `Pool`, `Arena`,
   `Intern`, `Mem`, `Buf`, `CliArgs`, `OsDispatch`, `Math`, and the
   containers (`String`, `Array`, `Map`, `List`) are all implemented in pure
-  Spec over `base:sysinternal:Mem`, with OS-specific C PAL files in
-  `compiler/runtime/` concatenated by `compiler/src/base/compiler/pal/RuntimePrelude.spec`.
+  Spec over `base:sysinternal:Mem`. The OS layer lives in pure Spec under
+  `stdlib/src/base/sysabi/{linux,macos,windows}/` (sharded into
+  `bootstrap/sysabi-{linux,macos,windows}.ll.gz`), and the minimal runtime floor
+  is emitted directly as LLVM IR by `LlvmRuntimePrelude`, `LlvmRuntimeShared`,
+  and `Llvm{Linux,MacOs,Windows}Runtime` (`bootstrap/runtime-{linux,macos,windows}.ll.gz`).
 - **docs/ refresh:** the language guide's runtime-dispatch sections
   should stay in step with the wrapper bodies. Content work, do from
   the code and tests.

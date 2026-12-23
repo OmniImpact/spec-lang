@@ -150,24 +150,38 @@ Class is Arc{
 	Function is lockWord(Int is lockAddr, String is timeoutMsg){
 		if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then { return; }
 		local Int is spins: 0;
-		while { spins < 32 } {
+		while { spins < 256 } {
 			if { Mem:atomicLoadI64(addr: lockAddr) == 0 && Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then {
 				return;
 			}
 			spins: spins + 1;
 		}
 		local Int is waits: 0;
-		while { waits < 1000 } {
+		local Int is total: 0;
+		while { waits < 1000 && total < 100000 } {
 			local Int is cur: Mem:atomicLoadI64(addr: lockAddr);
 			if { cur == 0 } then {
 				if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 2) } then { return; }
+				waits: 0;
 			} else {
 				if { cur == 1 } then {
 					Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 2);
 				}
 				base:sysinternal:Mem:waitWord(addr: lockAddr, expected: 2, timeoutMs: 10);
-				waits: waits + 1;
+				local Int is rspins: 0;
+				while { rspins < 64 } {
+					if { Mem:atomicLoadI64(addr: lockAddr) == 0 && Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 2) } then {
+						return;
+					}
+					rspins: rspins + 1;
+				}
+				if { Mem:atomicLoadI64(addr: lockAddr) == 0 } then {
+					waits: 0;
+				} else {
+					waits: waits + 1;
+				}
 			}
+			total: total + 1;
 		}
 		Mem:panic(msg: timeoutMsg);
 	}
@@ -1110,7 +1124,7 @@ Class is Arc{
 			p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 44, b: 32, c: 46, d: 46);
 			p: :bufPutByte(buf: outBuf, pos: p, cap: cap, ch: 46);
 		}
-		base:sysinternal:Console:pal_error_line(data_addr: outBuf, len: p);
+		base:sysinternal:Console:rt_error_line(data_addr: outBuf, len: p);
 		Heap:freeMem(ptr: outBuf);
 		Heap:freeMem(ptr: grp);
 	}
@@ -1136,7 +1150,7 @@ Class is Arc{
 		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 103, b: 32, c: 100, d: 101);
 		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 115, b: 116, c: 114, d: 111);
 		p: :bufPutWord4(buf: outBuf, pos: p, cap: cap, a: 121, b: 40, c: 41, d: 0);
-		base:sysinternal:Console:pal_error_line(data_addr: outBuf, len: p);
+		base:sysinternal:Console:rt_error_line(data_addr: outBuf, len: p);
 		Heap:freeMem(ptr: outBuf);
 	}
 

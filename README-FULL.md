@@ -474,8 +474,8 @@ Optional third-party media libraries (`stb_image`, `miniaudio`, `ffmpeg`) are en
 
 Spec is a statically typed, class-based language that compiles directly to native
 code via LLVM IR and is fully self-hosted: the compiler is written in Spec and
-rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL
-(`bootstrap/spec_runtime.c`) seeds. Where it sits relative to the systems languages it draws on:
+rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll.gz`,
+`bootstrap/sysabi-<os>.ll.gz`, `bootstrap/runtime-<os>.ll.gz`) seeds with zero C source files. Where it sits relative to the systems languages it draws on:
 
 | Dimension | **Spec** | **C** | **Java** | **Rust** |
 |---|---|---|---|---|
@@ -491,16 +491,16 @@ rebuilds itself from its canonical LLVM IR (`bootstrap/spec.ll.gz`) and C OS PAL
 | **Iteration & scopes** | Loop keywords retired; `Loops` `as Function` methods (`while`, `repeat`, `until`, `times`, `range`, `downto`, `rangeStep`, `each`, `forever`) inline to native LLVM IR basic blocks with zero allocation and `Function of Boolean` early break/continue; scoped `as` eliminates callback pyramids | Primitive `while`/`for`/`break`; callbacks drift rightward | Primitive loops; `try-with-resources` | Primitive loops; `Drop` RAII |
 | **Conditionals** | `if { ... } then { ... } else if { ... } then { ... } else { ... }`, `unless`, `try { ... } guard { ... }`, `match val when [ ... ]`, and `match [ ... ]` calls through the `Conditional` as-import, inlined to native branches; match tables as arm literals | Primitive `if`/`else` | Primitive `if`/`else` | Primitive `if`/`else`, expression-form |
 | **Concurrency** | Language-level thread-safe types (`<<T>>` deep read-only with structural purity checks, `>>T<<` FIFO queues, `\|Scalar\|` lock-free atomics, `\|\|T\|\|` mutex-guarded shared objects) + isolated anonymous classes (`TaskWorker`, `ServiceWorker`, `ItemMapper`, `ItemVisitor`); structured lifetimes via `ThreadScope:open` + `Task` + `ThreadPool` (`forEach`, `map`, `mapFn`, `mapIndices`) + `ThreadPriority` + `Mutex`; compile-time scope-escape and mutable-capture rejection; async `File`/`Time`/`Http` | pthreads; no memory-model guarantees | Memory model + `java.util.concurrent` | Data races are compile errors |
-| **Build model** | Compiles directly to LLVM IR with a cached OS PAL object (`spec_runtime.o` built from `compiler/runtime/pal_*.c`); `specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
+| **Build model** | Compiles directly to LLVM IR with OS-sharded pure-Spec `sysabi` and pure-LLVM runtime objects (`spec_runtime_<os>.o`, zero C source); `specinit`, `specbuild`, `specbind`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, and `specifide`; self-hosted fixed point verified across Linux, macOS, and Windows | Native compilers, headers, make | Bytecode + JIT on the JVM | Native, Cargo ecosystem |
 | **Runtime footprint** | Single static binary, no VM | Single binary, no VM | JVM required | Single binary, no VM |
 
 Spec's distinguishing ground: the override discipline (`replace`/`merge`), never-null
 defaults, enforced exhaustiveness, a strict root contract (`Any`-typed values may
 only call root members — cast for the rest), and a compiler written in itself that
-reproduces its own LLVM IR and C PAL seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
+reproduces its own LLVM IR seeds byte-for-byte on every build. Its standard library (`base:data:Json`,
 `base:math:crypto`, `base:net` TCP/TLS 1.3/HTTP, `base:regex`, `base:compress`, `base:unicode`, `base:cli`,
 `base:signal`, `base:theo`/`base:cli:cleo` TUI & CLI, `base:fabric`/`base:suit`/`base:scrap`/`base:stitch`/`base:wardrobe`/`base:mold` desktop GUI + 3D,
 `base:sys:Time`/`DateTime`, `base:audio:Audio`, `base:sys:Uri`, `base:sys:font` (pure-Spec TrueType/emoji font engine on Linux and Windows; CoreText on macOS),
 `base:fiber`/`base:loom` (pure-Spec SIMD rasterizers), `base:fabric:svg`, `base:media` (`stb_image`, `miniaudio`, `ffmpeg`), `base:text` (`TextEdit`, `Patch`), and `base:lint` (`SpecLintOverrides`)) and
-CLI/GUI toolchain (`specinit`, `specbuild`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, `specifide`) cover end-to-end systems
+CLI/GUI toolchain (`specinit`, `specbuild`, `specbind`, `specunit`, `speclint`, `speclsp`, `specdbg`, `spechook`, `spectoolkit`, `specifide`) cover end-to-end systems
 development with stricter compile-time guarantees than C.

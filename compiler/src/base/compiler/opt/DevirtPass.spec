@@ -11,9 +11,9 @@ Class of SpecOptimizer is DevirtPass{
 	replace [String] is namespace: ['base', 'compiler', 'opt'];
 
 	merge [[String]] is using: [
-		['base', 'compiler', 'opt', SpecOptimizer],
+		['base', 'compiler', 'opt', [SpecOptimizer, VtableFamily]],
 		['base', 'compiler', 'ir', [IrModule, IrStruct, IrFunction, IrBlock, IrInst, IrType, RuntimeSymbols]],
-		['base', 'struct', Map]
+		['base', 'struct', [Array, Map]]
 	];
 
 	replace Function is init(){
@@ -55,11 +55,25 @@ Class of SpecOptimizer is DevirtPass{
 			fi++;
 		}
 
+		local Boolean is useClosedWorld: !mod:isLibCacheBuild && !mod:splitOsShards;
+		local VtableFamily is vtFam: if({ useClosedWorld }, { VtableFamily(mod: mod) }, { VtableFamily(mod: IrModule()) });
+		local Map of Boolean is itableKeys: Map();
+		if { useClosedWorld } then {
+			each mod:structs { (IrStruct is st)
+				each st:itableKeys { (String is ik)
+					itableKeys:set(key: ik, value: true);
+				}
+			}
+		}
+
 		fi: 0;
 		while { fi < mod:functions:length() } {
 			local IrFunction is fn: mod:functions:get(index: fi);
 			if { !fn:isExternal } then {
-				processFunction(fn: fn, structMap: structMap, noOpInit: noOpInit, unusedSelf: unusedSelf);
+				processFunction(
+					fn: fn, structMap: structMap, noOpInit: noOpInit, unusedSelf: unusedSelf,
+					vtFam: vtFam, itableKeys: itableKeys, useClosedWorld: useClosedWorld
+				);
 			}
 			fi++;
 		}
@@ -209,11 +223,123 @@ Class of SpecOptimizer is DevirtPass{
 		return true;
 	}
 
+	local Function is collapseDevirtBranches(IrFunction is fn, Map of String is devirtTargets){
+		if { devirtTargets:length() == 0 } then { return; }
+		local Map of IrBlock is blkByLabel: Map();
+		each fn:blocks { (IrBlock is b)
+			blkByLabel:set(key: b:label, value: b);
+		}
+		local Map of Boolean is dropped: Map();
+		each fn:blocks { (IrBlock is blk)
+			local Int is n: blk:insts:length();
+			if { n > 0 } then {
+				local IrInst is last: blk:insts:get(index: n - 1);
+				local String is newTarget: match(on: last, when: [
+					IrInst:CondBr: local Function of String(String is _c, String is tLbl, String is eLbl){
+						if { devirtTargets:has(key: tLbl) && eLbl:startsWith(prefix: 'dir_call_') && blkByLabel:has(key: eLbl) } then {
+							local String is expected: devirtTargets:get(key: tLbl, default: '');
+							local IrBlock is dBlk: blkByLabel:get(key: eLbl, default: IrBlock(label: ''));
+							local Boolean is matched: false;
+							each dBlk:insts { (IrInst is di)
+								match di when [
+									IrInst:IrCall: local Function(
+										String is _d, Boolean is _h, IrType is _r, String is callee, [IrType] is _at, [String] is _av
+									){
+										if { callee == expected } then { matched: true; }
+									},
+									else: {}
+								]
+							}
+							if { matched } then {
+								dropped:set(key: tLbl, value: true);
+								return eLbl;
+							}
+						}
+						return '';
+					},
+					else: { return ''; }
+				]);
+				if { newTarget != '' } then {
+					blk:insts:set(index: n - 1, item: IrInst:Br(target: newTarget));
+				}
+			}
+		}
+		if { dropped:length() == 0 } then { return; }
+		local [IrBlock] is kept: [];
+		each fn:blocks { (IrBlock is b)
+			if { !dropped:has(key: b:label) } then {
+				kept:push(item: b);
+			}
+		}
+		fn:blocks: kept;
+	}
+
+	local Function of [String] is nullUnusedSelfArg(String is target, Map of Boolean is unusedSelf, [IrType] is argTypes, [String] is args){
+		if { unusedSelf:has(key: target) && args:length() > 0 && argTypes:length() > 0
+			&& argTypes:get(index: 0) == IrType:Ptr
+			&& args:get(index: 0, default: '') != 'null' } then {
+			local [String] is nulled: ['null'];
+			range 1 args:length() { (Int is ai)
+				nulled:push(item: args:get(index: ai, default: ''));
+			}
+			return nulled;
+		}
+		return args;
+	}
+
+	local Function is dropBypassedVtableFor(IrFunction is fn, Map of String is vtAlias){
+		if { vtAlias:length() == 0 } then { return; }
+		each fn:blocks { (IrBlock is blk)
+			local [IrInst] is newInsts: [];
+			local [Int] is newLines: [];
+			local [Int] is newCols: [];
+			times blk:insts:length() { (Int is ii)
+				local IrInst is inst: blk:insts:get(index: ii);
+				local Boolean is drop: match(on: inst, when: [
+					IrInst:IrCall: local Function of Boolean(
+						String is dst, Boolean is hasDst, IrType is _rt, String is callee, [IrType] is _at, [String] is _args
+					){
+						return hasDst && callee == '__spec_vtable_for' && vtAlias:has(key: dst);
+					},
+					else: { return false; }
+				]);
+				if { !drop } then {
+					newInsts:push(item: inst);
+					newLines:push(item: blk:instLines:get(index: ii));
+					newCols:push(item: blk:instCols:get(index: ii));
+				}
+			}
+			blk:insts: newInsts;
+			blk:instLines: newLines;
+			blk:instCols: newCols;
+		}
+	}
+
+	local Function of String is resolveDevirtTarget(
+		String is fnPtr,
+		Map of String is fnPtrTarget,
+		Map of String is vtableCalls,
+		VtableFamily is vtFam,
+		Boolean is useClosedWorld
+	){
+		local String is target: fnPtrTarget:get(key: fnPtr, default: '');
+		if { target == '' && useClosedWorld && vtableCalls:has(key: fnPtr) } then {
+			local Array of String is targets: vtFam:targetsFor(slotKey: vtableCalls:get(key: fnPtr, default: ''));
+			if { targets:length() == 1 } then {
+				return targets:get(index: 0, default: '');
+			}
+		}
+		return target;
+	}
+
 	local Function is processFunction(
 		IrFunction is fn,
 		Map of IrStruct is structMap,
 		Map of Boolean is noOpInit,
-		Map of Boolean is unusedSelf
+		Map of Boolean is unusedSelf,
+		VtableFamily is vtFam,
+		Map of Boolean is itableKeys,
+		Boolean is useClosedWorld
 	){
 		# Pass 1: Track known struct types from AllocObj and devirtualize IndirectCalls.
 		local Map of String is knownType: Map();
@@ -223,6 +349,9 @@ Class of SpecOptimizer is DevirtPass{
 		local Map of String is tagStruct: Map();
 		local Map of String is fnSlotTarget: Map();
 		local Map of String is fnPtrTarget: Map();
+		local Map of String is devirtTargets: Map();
+		local Map of String is vtAlias: Map();
+		local Map of String is vtableCalls: if({ useClosedWorld }, { vtFam:resolveVtableCalls(fn: fn) }, { Map() });
 
 		local Int is bi: 0;
 		while { bi < fn:blocks:length() } {
@@ -258,33 +387,35 @@ Class of SpecOptimizer is DevirtPass{
 						return inst;
 					},
 					IrInst:PtrElem: local Function of IrInst(String is dst, String is basePtr, Int is index){
-						if { vtLoadedType:has(key: basePtr) } then {
-							local String is sname: vtLoadedType:get(key: basePtr, default: '');
+						local String is effBase: if({ vtAlias:has(key: basePtr) }, { vtAlias:get(key: basePtr, default: basePtr) }, { basePtr });
+						if { vtLoadedType:has(key: effBase) } then {
+							local String is sname: vtLoadedType:get(key: effBase, default: '');
 							if { structMap:has(key: sname) } then {
 								local IrStruct is st: structMap:get(key: sname, default: IrStruct(name: ''));
-								local String is recvS: vtRecvStruct:get(key: basePtr, default: '');
+								local String is recvS: vtRecvStruct:get(key: effBase, default: '');
 								local String is target: st:resolveVtableFn(recvStruct: recvS, slot: index);
 								if { target != '' && target != 'null' } then {
 									fnSlotTarget:set(key: dst, value: target);
 								}
 							}
 						}
+						if { effBase != basePtr } then {
+							return IrInst:PtrElem(dst: dst, basePtr: effBase, index: index);
+						}
 						return inst;
 					},
 					IrInst:IndirectCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is fnPtr, [IrType] is argTypes, [String] is args
 					){
-						if { fnPtrTarget:has(key: fnPtr) } then {
-							local String is target: fnPtrTarget:get(key: fnPtr, default: '');
-							local [String] is newArgs: args;
-							if { unusedSelf:has(key: target) && newArgs:length() > 0 && argTypes:length() > 0
-								&& argTypes:get(index: 0) == IrType:Ptr } then {
-								local [String] is nulled: ['null'];
-								range 1 newArgs:length() { (Int is ai)
-									nulled:push(item: newArgs:get(index: ai, default: ''));
-								}
-								newArgs: nulled;
+						local String is target: resolveDevirtTarget(
+							fnPtr: fnPtr, fnPtrTarget: fnPtrTarget, vtableCalls: vtableCalls,
+							vtFam: vtFam, useClosedWorld: useClosedWorld
+						);
+						if { target != '' } then {
+							if { blk:label:startsWith(prefix: 'vt_call_') } then {
+								devirtTargets:set(key: blk:label, value: target);
 							}
+							local [String] is newArgs: nullUnusedSelfArg(target: target, unusedSelf: unusedSelf, argTypes: argTypes, args: args);
 							return IrInst:IrCall(
 								dst: dst, hasDst: hasDst, retType: retType, callee: target, argTypes: argTypes, args: newArgs
 							);
@@ -294,21 +425,21 @@ Class of SpecOptimizer is DevirtPass{
 					IrInst:IrCall: local Function of IrInst(
 						String is dst, Boolean is hasDst, IrType is retType, String is callee, [IrType] is argTypes, [String] is args
 					){
-						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2
-							&& vtLoadedType:has(key: args:get(index: 0)) && tagStruct:has(key: args:get(index: 1)) } then {
-							vtLoadedType:set(key: dst, value: vtLoadedType:get(key: args:get(index: 0), default: ''));
-							vtRecvStruct:set(key: dst, value: tagStruct:get(key: args:get(index: 1), default: ''));
+						if { hasDst && callee == '__spec_vtable_for' && args:length() >= 2 && tagStruct:has(key: args:get(index: 1)) } then {
+							local String is tagS: tagStruct:get(key: args:get(index: 1), default: '');
+							if { vtLoadedType:has(key: args:get(index: 0)) } then {
+								vtLoadedType:set(key: dst, value: vtLoadedType:get(key: args:get(index: 0), default: ''));
+								vtRecvStruct:set(key: dst, value: tagS);
+							}
+							if { useClosedWorld && !itableKeys:has(key: tagS) } then {
+								vtAlias:set(key: dst, value: args:get(index: 0, default: ''));
+							}
 							return inst;
 						}
-						if { unusedSelf:has(key: callee) && args:length() > 0 && argTypes:length() > 0
-							&& argTypes:get(index: 0) == IrType:Ptr
-							&& args:get(index: 0, default: '') != 'null' } then {
-							local [String] is nulled: ['null'];
-							range 1 args:length() { (Int is ai)
-								nulled:push(item: args:get(index: ai, default: ''));
-							}
+						local [String] is newArgs: nullUnusedSelfArg(target: callee, unusedSelf: unusedSelf, argTypes: argTypes, args: args);
+						if { newArgs != args } then {
 							return IrInst:IrCall(
-								dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: nulled
+								dst: dst, hasDst: hasDst, retType: retType, callee: callee, argTypes: argTypes, args: newArgs
 							);
 						}
 						return inst;
@@ -321,6 +452,8 @@ Class of SpecOptimizer is DevirtPass{
 			bi++;
 		}
 
+		collapseDevirtBranches(fn: fn, devirtTargets: devirtTargets);
+		dropBypassedVtableFor(fn: fn, vtAlias: vtAlias);
 		if { knownType:length() == 0 } then { return; }
 
 		removeDeadVtableLoads(fn: fn, vtPtrType: vtPtrType, vtLoadedType: vtLoadedType, fnSlotTarget: fnSlotTarget, fnPtrTarget: fnPtrTarget);

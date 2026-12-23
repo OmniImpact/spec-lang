@@ -69,45 +69,31 @@ define internal noalias ptr @spec_rt_alloc_acyclic(i64 %size, ptr %destroy) alwa
 }
 @.str.uaf_retain = private unnamed_addr constant [36 x i8] c"arc: retain of already-freed object\00"
 @.str.uaf_release = private unnamed_addr constant [37 x i8] c"arc: release of already-freed object\00"
-define internal ptr @spec_rt_retain(ptr %obj) {
-  %isnull = icmp eq ptr %obj, null
-  br i1 %isnull, label %done, label %chk_mt
-chk_mt:
+define internal ptr @__spec_rt_retain_slow(ptr %obj) noinline {
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
   %is_freed = icmp eq i64 %df, 73083690742142
-  br i1 %is_freed, label %uaf, label %chk_mt_ok
+  br i1 %is_freed, label %uaf, label %atomic_path
 uaf:
   call void @spec_panic(ptr @.str.uaf_retain)
   unreachable
-chk_mt_ok:
-  %mt = load atomic i32, ptr @g_spec_active_threads acquire, align 4
-  %is_mt = icmp sgt i32 %mt, 0
-  br i1 %is_mt, label %atomic_path, label %fast_path
-fast_path:
-  %sfp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
-  %sf = load i32, ptr %sfp, align 4
-  %imm = and i32 %sf, 1
-  %is_imm = icmp ne i32 %imm, 0
-  br i1 %is_imm, label %done, label %fast_inc
-fast_inc:
-  %rc = load i32, ptr %h, align 4
-  %rc1 = add i32 %rc, 1
-  store i32 %rc1, ptr %h, align 4
-  br label %done
 atomic_path:
-  %sfp2 = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
-  %sf2 = load atomic i32, ptr %sfp2 monotonic, align 4
+  %hdr2 = load atomic i64, ptr %h monotonic, align 8
+  %sf64 = lshr i64 %hdr2, 32
+  %sf2 = trunc i64 %sf64 to i32
   %imm2 = and i32 %sf2, 1
   %is_imm2 = icmp ne i32 %imm2, 0
-  br i1 %is_imm2, label %done, label %atomic_inc
-atomic_inc:
-  %unused = atomicrmw add ptr %h, i32 1 seq_cst, align 4
+  br i1 %is_imm2, label %done, label %chk_acyc
+chk_acyc:
   %acyc2 = and i32 %sf2, 16
   %is_acyc2 = icmp ne i32 %acyc2, 0
-  br i1 %is_acyc2, label %done, label %chk_prune
-chk_prune:
+  br i1 %is_acyc2, label %acyc_inc, label %cyclic_inc
+acyc_inc:
+  %unused_a = atomicrmw add ptr %h, i32 1 monotonic, align 4
+  br label %done
+cyclic_inc:
+  %unused = atomicrmw add ptr %h, i32 1 seq_cst, align 4
   %pa_ptr = getelementptr inbounds [8 x i64], ptr @_spec_arc_prune_state, i64 0, i64 7
   %pa = load atomic i64, ptr %pa_ptr monotonic, align 8
   %is_pa = icmp ne i64 %pa, 0
@@ -117,6 +103,37 @@ do_rescue:
   %obj_i = ptrtoint ptr %obj to i64
   call void @Arc_recordPruneRescue(ptr null, i64 %st_i, i64 %obj_i)
   br label %done
+done:
+  ret ptr %obj
+}
+define internal ptr @spec_rt_retain(ptr %obj) alwaysinline {
+  %isnull = icmp eq ptr %obj, null
+  br i1 %isnull, label %done, label %chk_mt
+chk_mt:
+  %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
+  %dfp = getelementptr inbounds i8, ptr %h, i64 8
+  %df = load i64, ptr %dfp, align 8
+  %is_freed = icmp eq i64 %df, 73083690742142
+  br i1 %is_freed, label %slow, label %chk_mt_ok
+chk_mt_ok:
+  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
+  %is_mt = icmp sgt i32 %mt, 0
+  br i1 %is_mt, label %slow, label %fast_path
+fast_path:
+  %hdr = load i64, ptr %h, align 8
+  %sf64 = lshr i64 %hdr, 32
+  %sf = trunc i64 %sf64 to i32
+  %imm = and i32 %sf, 1
+  %is_imm = icmp ne i32 %imm, 0
+  br i1 %is_imm, label %done, label %fast_inc
+fast_inc:
+  %rc = trunc i64 %hdr to i32
+  %rc1 = add i32 %rc, 1
+  store i32 %rc1, ptr %h, align 4
+  br label %done
+slow:
+  %sr = tail call ptr @__spec_rt_retain_slow(ptr %obj)
+  ret ptr %sr
 done:
   ret ptr %obj
 }
@@ -131,10 +148,7 @@ mark:
 done:
   ret void
 }
-define internal void @spec_rt_release(ptr %obj) {
-  %isnull = icmp eq ptr %obj, null
-  br i1 %isnull, label %done, label %chk_mt
-chk_mt:
+define internal void @__spec_rt_release_slow(ptr %obj) noinline {
   %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
   %dfp = getelementptr inbounds i8, ptr %h, i64 8
   %df = load i64, ptr %dfp, align 8
@@ -148,13 +162,14 @@ chk_mt_ok:
   %is_mt = icmp sgt i32 %mt, 0
   br i1 %is_mt, label %atomic_path, label %fast_path
 fast_path:
-  %sfp = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
-  %sf = load i32, ptr %sfp, align 4
+  %hdr = load i64, ptr %h, align 8
+  %sf64 = lshr i64 %hdr, 32
+  %sf = trunc i64 %sf64 to i32
   %imm = and i32 %sf, 1
   %is_imm = icmp ne i32 %imm, 0
   br i1 %is_imm, label %done, label %fast_chk
 fast_chk:
-  %rc = load i32, ptr %h, align 4
+  %rc = trunc i64 %hdr to i32
   %is_one = icmp eq i32 %rc, 1
   br i1 %is_one, label %fast_destroy, label %fast_chk0
 fast_destroy:
@@ -168,23 +183,28 @@ fast_chk0:
 fast_store:
   %rc1 = sub i32 %rc, 1
   store i32 %rc1, ptr %h, align 4''' . "\n" . fastPruneIr . "\n" . '''atomic_path:
-  %sfp2 = getelementptr inbounds %struct.SpecHeader, ptr %h, i32 0, i32 1
-  %sf2 = load atomic i32, ptr %sfp2 monotonic, align 4
+  %hdr2 = load atomic i64, ptr %h monotonic, align 8
+  %sf64_2 = lshr i64 %hdr2, 32
+  %sf2 = trunc i64 %sf64_2 to i32
   %imm2 = and i32 %sf2, 1
   %is_imm2 = icmp ne i32 %imm2, 0
   br i1 %is_imm2, label %done, label %atomic_chk0
 atomic_chk0:
-  %rc0 = load atomic i32, ptr %h monotonic, align 4
+  %rc0 = trunc i64 %hdr2 to i32
   %is0 = icmp eq i32 %rc0, 0
-  br i1 %is0, label %reentrant_slow, label %atomic_dec
+  br i1 %is0, label %reentrant_slow, label %atomic_chk_acyc
+atomic_chk_acyc:
+  %acyc_a = and i32 %sf2, 16
+  %is_acyc_a = icmp ne i32 %acyc_a, 0
+  br i1 %is_acyc_a, label %atomic_dec_acyc, label %atomic_dec
+atomic_dec_acyc:
+  %old_a = atomicrmw sub ptr %h, i32 1 acq_rel, align 4
+  %is1_a = icmp eq i32 %old_a, 1
+  br i1 %is1_a, label %atomic_destroy, label %done
 atomic_dec:
   %old = atomicrmw sub ptr %h, i32 1 seq_cst, align 4
   %is1 = icmp eq i32 %old, 1
-  br i1 %is1, label %atomic_destroy, label %atomic_chk_prune
-atomic_chk_prune:
-  %acyc2 = and i32 %sf2, 16
-  %is_acyc2 = icmp ne i32 %acyc2, 0
-  br i1 %is_acyc2, label %done, label %atomic_chk_pa
+  br i1 %is1, label %atomic_destroy, label %atomic_chk_pa
 atomic_chk_pa:
   %pa_ptr = getelementptr inbounds [8 x i64], ptr @_spec_arc_prune_state, i64 0, i64 7
   %pa = load atomic i64, ptr %pa_ptr monotonic, align 8
@@ -202,6 +222,44 @@ reentrant_slow:
   %oa0 = ptrtoint ptr %obj to i64
   call void @Arc_release(ptr null, i64 %oa0)
   br label %done
+done:
+  ret void
+}
+define internal void @spec_rt_release(ptr %obj) alwaysinline {
+  %isnull = icmp eq ptr %obj, null
+  br i1 %isnull, label %done, label %chk_mt
+chk_mt:
+  %h = getelementptr inbounds %struct.SpecHeader, ptr %obj, i64 -1
+  %dfp = getelementptr inbounds i8, ptr %h, i64 8
+  %df = load i64, ptr %dfp, align 8
+  %is_freed = icmp eq i64 %df, 73083690742142
+  br i1 %is_freed, label %slow, label %chk_mt_ok
+chk_mt_ok:
+  %mt = load atomic i32, ptr @g_spec_active_threads monotonic, align 4
+  %is_mt = icmp sgt i32 %mt, 0
+  br i1 %is_mt, label %slow, label %fast_path
+fast_path:
+  %hdr = load i64, ptr %h, align 8
+  %sf64 = lshr i64 %hdr, 32
+  %sf = trunc i64 %sf64 to i32
+  %imm = and i32 %sf, 1
+  %is_imm = icmp ne i32 %imm, 0
+  br i1 %is_imm, label %done, label %fast_chk
+fast_chk:
+  %rc = trunc i64 %hdr to i32
+  %need_slow = icmp ule i32 %rc, 1
+  br i1 %need_slow, label %slow, label %fast_dec
+fast_dec:
+  %skip_pr = and i32 %sf, 28
+  %is_skip_pr = icmp ne i32 %skip_pr, 0
+  br i1 %is_skip_pr, label %fast_store, label %slow
+fast_store:
+  %rc1 = sub i32 %rc, 1
+  store i32 %rc1, ptr %h, align 4
+  br label %done
+slow:
+  tail call void @__spec_rt_release_slow(ptr %obj)
+  ret void
 done:
   ret void
 }
@@ -919,16 +977,16 @@ define internal ptr @spec_string_intern(ptr %c) nounwind {
   %s = inttoptr i64 %ra to ptr
   ret ptr %s
 }
-declare i64 @spec_pal_random_bytes(i64, i64) nounwind
-declare void @spec_pal_wait_word(i64, i64, i64) nounwind
-declare void @spec_pal_wake_word(i64) nounwind
-declare i64 @spec_pal_slab_alloc() nounwind
-declare void @spec_pal_slab_free(i64) nounwind
-declare i64 @spec_pal_vm_alloc(i64) nounwind
-declare void @spec_pal_vm_free(i64, i64) nounwind
-declare i64 @spec_pal_vm_realloc(i64, i64, i64) nounwind
+declare i64 @spec_rt_random_bytes(i64, i64) nounwind
+declare void @spec_rt_wait_word(i64, i64, i64) nounwind
+declare void @spec_rt_wake_word(i64) nounwind
+declare i64 @spec_rt_slab_alloc() nounwind
+declare void @spec_rt_slab_free(i64) nounwind
+declare i64 @spec_rt_vm_alloc(i64) nounwind
+declare void @spec_rt_vm_free(i64, i64) nounwind
+declare i64 @spec_rt_vm_realloc(i64, i64, i64) nounwind
 define internal i64 @__spec_mem_slab_alloc() alwaysinline {
-  %a = call i64 @spec_pal_slab_alloc()
+  %a = call i64 @spec_rt_slab_alloc()
   %isnull = icmp eq i64 %a, 0
   br i1 %isnull, label %oom, label %ok
 oom:
@@ -938,11 +996,11 @@ ok:
   ret i64 %a
 }
 define internal void @__spec_mem_slab_free(i64 %addr) alwaysinline {
-  call void @spec_pal_slab_free(i64 %addr)
+  call void @spec_rt_slab_free(i64 %addr)
   ret void
 }
 define internal i64 @__spec_mem_vm_alloc(i64 %bytes) alwaysinline {
-  %a = call i64 @spec_pal_vm_alloc(i64 %bytes)
+  %a = call i64 @spec_rt_vm_alloc(i64 %bytes)
   %isnull = icmp eq i64 %a, 0
   br i1 %isnull, label %oom, label %ok
 oom:
@@ -952,11 +1010,11 @@ ok:
   ret i64 %a
 }
 define internal void @__spec_mem_vm_free(i64 %addr, i64 %bytes) alwaysinline {
-  call void @spec_pal_vm_free(i64 %addr, i64 %bytes)
+  call void @spec_rt_vm_free(i64 %addr, i64 %bytes)
   ret void
 }
 define internal i64 @__spec_mem_vm_realloc(i64 %addr, i64 %oldBytes, i64 %newBytes) alwaysinline {
-  %a = call i64 @spec_pal_vm_realloc(i64 %addr, i64 %oldBytes, i64 %newBytes)
+  %a = call i64 @spec_rt_vm_realloc(i64 %addr, i64 %oldBytes, i64 %newBytes)
   %isnull = icmp eq i64 %a, 0
   br i1 %isnull, label %oom, label %ok
 oom:
@@ -973,7 +1031,7 @@ define internal i1 @__spec_mem_is_multithreaded() alwaysinline {
 define internal ptr @spec_to_string_float(double %v) nounwind {
   %buf = alloca [128 x i8], align 8
   %ba = ptrtoint ptr %buf to i64
-  call void @spec_pal_format_float(double %v, i64 %ba)
+  call void @spec_rt_format_float(double %v, i64 %ba)
   %s = call ptr @spec_string_intern(ptr %buf)
   ret ptr %s
 }
@@ -1245,7 +1303,7 @@ define internal double @spec_math_random(double %min, double %max) alwaysinline 
 seed:
   store i64 0, ptr %seed_buf, align 8
   %sb_addr = ptrtoint ptr %seed_buf to i64
-  %rb_rc = call i64 @spec_pal_random_bytes(i64 %sb_addr, i64 8)
+  %rb_rc = call i64 @spec_rt_random_bytes(i64 %sb_addr, i64 8)
   %rb_val = load i64, ptr %seed_buf, align 8
   %addr = ptrtoint ptr @_spec_tls_i64 to i64
   %sd = xor i64 %addr, %rb_val
@@ -1913,7 +1971,7 @@ done:
 @.str.rt_stringable = private unnamed_addr constant [11 x i8] c"Stringable\00"
 @.str.rt_dunder = private unnamed_addr constant [3 x i8] c"__\00"
 
-define void @spec_pal_format_float(double %v, i64 %buf_addr) nounwind {
+define void @spec_rt_format_float(double %v, i64 %buf_addr) nounwind {
 entry:
   %nz = icmp ne i64 %buf_addr, 0
   br i1 %nz, label %fmt, label %done
@@ -1938,12 +1996,12 @@ clear:
   ret void
 }
 
-define i64 @spec_pal_os_last_errno() nounwind {
+define i64 @spec_rt_os_last_errno() nounwind {
   %v = load i64, ptr @_spec_os_last_errno, align 8
   ret i64 %v
 }
 
-define i64 @spec_pal_os_last_error_cstr() nounwind {
+define i64 @spec_rt_os_last_error_cstr() nounwind {
   %p = ptrtoint ptr @_spec_os_last_err to i64
   ret i64 %p
 }
@@ -2175,8 +2233,8 @@ done:
 			text: text:replaceAll(search: '@_spec_intern_state = internal global [2 x i64] zeroinitializer, align 8', replacement: '@_spec_intern_state = hidden global [2 x i64] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_levels = internal global [54 x ptr] zeroinitializer, align 8', replacement: '@_spec_atomic_levels = hidden global [54 x ptr] zeroinitializer, align 8');
 			text: text:replaceAll(search: '@_spec_atomic_lock = internal global i32 0, align 4', replacement: '@_spec_atomic_lock = hidden global i32 0, align 4');
-			text: text:replaceAll(search: 'define internal ptr @spec_rt_retain(ptr %obj) {', replacement: 'define hidden ptr @spec_rt_retain(ptr %obj) {');
-			text: text:replaceAll(search: 'define internal void @spec_rt_release(ptr %obj) {', replacement: 'define hidden void @spec_rt_release(ptr %obj) {');
+			text: text:replaceAll(search: 'define internal ptr @__spec_rt_retain_slow(ptr %obj) noinline {', replacement: 'define hidden ptr @__spec_rt_retain_slow(ptr %obj) noinline {');
+			text: text:replaceAll(search: 'define internal void @__spec_rt_release_slow(ptr %obj) noinline {', replacement: 'define hidden void @__spec_rt_release_slow(ptr %obj) noinline {');
 			return text;
 		}
 		text: text:replaceAll(search: '@g_spec_active_threads = dso_local global i32 0, align 4', replacement: '@g_spec_active_threads = external dso_local global i32');
@@ -2200,8 +2258,8 @@ done:
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
-			signature: 'define void @spec_pal_format_float(double %v, i64 %buf_addr) nounwind {',
-			decl: 'declare void @spec_pal_format_float(double, i64) nounwind'
+			signature: 'define void @spec_rt_format_float(double %v, i64 %buf_addr) nounwind {',
+			decl: 'declare void @spec_rt_format_float(double, i64) nounwind'
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
@@ -2210,13 +2268,13 @@ done:
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
-			signature: 'define i64 @spec_pal_os_last_errno() nounwind {',
-			decl: 'declare i64 @spec_pal_os_last_errno() nounwind'
+			signature: 'define i64 @spec_rt_os_last_errno() nounwind {',
+			decl: 'declare i64 @spec_rt_os_last_errno() nounwind'
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
-			signature: 'define i64 @spec_pal_os_last_error_cstr() nounwind {',
-			decl: 'declare i64 @spec_pal_os_last_error_cstr() nounwind'
+			signature: 'define i64 @spec_rt_os_last_error_cstr() nounwind {',
+			decl: 'declare i64 @spec_rt_os_last_error_cstr() nounwind'
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
@@ -2249,13 +2307,13 @@ done:
 		text: text:replaceAll(search: 'define void @__spec_box_visit(ptr %self, ptr %cb) {', replacement: 'define available_externally void @__spec_box_visit(ptr %self, ptr %cb) {');
 		text: replaceFunctionWithDecl(
 			text: text,
-			signature: 'define internal ptr @spec_rt_retain(ptr %obj) {',
-			decl: 'declare hidden ptr @spec_rt_retain(ptr)'
+			signature: 'define internal ptr @__spec_rt_retain_slow(ptr %obj) noinline {',
+			decl: 'declare hidden ptr @__spec_rt_retain_slow(ptr)'
 		);
 		text: replaceFunctionWithDecl(
 			text: text,
-			signature: 'define internal void @spec_rt_release(ptr %obj) {',
-			decl: 'declare hidden void @spec_rt_release(ptr)'
+			signature: 'define internal void @__spec_rt_release_slow(ptr %obj) noinline {',
+			decl: 'declare hidden void @__spec_rt_release_slow(ptr)'
 		);
 		return text;
 	}
@@ -2282,12 +2340,12 @@ done:
 			'spec_string_intern', 'spec_to_string_float', 'spec_to_string_bool',
 			'spec_panic', 'spec_panic_byte_range', 'spec_panic_cast', 'spec_rt_is_subclass_of',
 			'spec_register_visit_entries', 'spec_visit_registry_data', 'spec_visit_registry_len',
-			'spec_pal_format_float', 'spec_os_set_error', 'spec_pal_os_last_errno',
-			'spec_pal_os_last_error_cstr', 'spec_thread_rt_hooks',
+			'spec_rt_format_float', 'spec_os_set_error', 'spec_rt_os_last_errno',
+			'spec_rt_os_last_error_cstr', 'spec_thread_rt_hooks',
 			'spec_buf_destroy', 'spec_buf_to_cstring', 'spec_string_copy', 'spec_string_concat', 'spec_type_name',
 			'spec_math_log', 'spec_math_log2', 'spec_math_log10', 'spec_fast_random_seed', 'spec_math_random',
 			'spec_atomic_add', 'spec_atomic_put', 'spec_atomic_get',
-			'spec_pal_random_bytes', 'spec_pal_wait_word', 'spec_pal_wake_word', 'spec_simd_fill4',
+			'spec_rt_random_bytes', 'spec_rt_wait_word', 'spec_rt_wake_word', 'spec_simd_fill4',
 			'spec_simd_add4', 'spec_simd_sub4', 'spec_simd_mul4', 'spec_simd_scale4',
 			'spec_simd_fma4', 'spec_simd_dot4', 'spec_simd_clamp4',
 			'spec_simd_axpy4', 'spec_simd_sum4', 'spec_simd_sqrt4',

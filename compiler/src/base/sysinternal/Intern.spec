@@ -81,24 +81,31 @@ Class is Intern{
 	local Function is lockTable(Int is lockAddr){
 		if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then { return; }
 		local Int is spins: 0;
-		while { spins < 32 } {
+		while { spins < 64 } {
 			if { Mem:atomicLoadI64(addr: lockAddr) == 0 && Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 1) } then {
 				return;
 			}
 			spins: spins + 1;
 		}
 		local Int is waits: 0;
-		while { waits < 1000 } {
+		local Int is total: 0;
+		while { waits < 1000 && total < 100000 } {
 			local Int is cur: Mem:atomicLoadI64(addr: lockAddr);
 			if { cur == 0 } then {
 				if { Mem:atomicCasI64(addr: lockAddr, expected: 0, desired: 2) } then { return; }
+				waits: 0;
 			} else {
 				if { cur == 1 } then {
 					Mem:atomicCasI64(addr: lockAddr, expected: 1, desired: 2);
 				}
 				Mem:waitWord(addr: lockAddr, expected: 2, timeoutMs: 10);
-				waits: waits + 1;
+				if { Mem:atomicLoadI64(addr: lockAddr) == 0 } then {
+					waits: 0;
+				} else {
+					waits: waits + 1;
+				}
 			}
+			total: total + 1;
 		}
 		Mem:panic(msg: 'lock timeout (>10s): Intern.table');
 	}

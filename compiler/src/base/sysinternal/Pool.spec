@@ -103,11 +103,13 @@ Class is Pool{
 		local Int is stk: Mem:tlsGetI64(slot: 3);
 		Mem:storeI64(ptr: stk, byteOffset: top * 8, val: objAddr);
 		Mem:tlsSetI64(slot: 4, val: top + 1);
-		local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
-		if { Mem:atomicLoadI64(addr: st + 56) != 0 } then {
-			local Int is sf: Mem:atomicLoadI32(addr: objAddr - 12);
-			if { (sf & 17) == 0 } then {
-				Arc:recordPruneRescue(st: st, objAddr: objAddr);
+		if { base:sysinternal:Mem:isMultithreaded() } then {
+			local Int is st: base:sysinternal:Mem:arcPruneStateAddr();
+			if { Mem:atomicLoadI64(addr: st + 56) != 0 } then {
+				local Int is sf: Mem:atomicLoadI32(addr: objAddr - 12);
+				if { (sf & 17) == 0 } then {
+					Arc:recordPruneRescue(st: st, objAddr: objAddr);
+				}
 			}
 		}
 		return objAddr;

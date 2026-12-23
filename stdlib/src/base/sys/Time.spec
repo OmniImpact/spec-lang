@@ -21,7 +21,7 @@ Class is Time{
 	held TimeAbi is abi: Time:selectAbi();
 
 	local held Function of TimeAbi is selectAbi(){
-		local Int is cstr: base:sysinternal:Process:pal_os_name();
+		local Int is cstr: base:sysinternal:Process:rt_os_name();
 		local String is name: if({ cstr != 0 }, { Mem:strFromBytes(srcAddr: cstr, len: Mem:cstrLen(cstrAddr: cstr)) }, { '' });
 		if { name == 'windows' } then { return WindowsTimeAbi(); }
 		if { name == 'macos' } then { return MacOsTimeAbi(); }

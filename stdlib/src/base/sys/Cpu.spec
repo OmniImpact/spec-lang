@@ -12,8 +12,8 @@ Class is Cpu{
 	## Single source of truth for host CPU capability queries.
 	Function of Boolean is has(CpuFeature is feature){
 		return match(on: feature, when: [
-			CpuFeature:SIMD: { base:sysinternal:Process:pal_cpu_has_simd() != 0 },
-			CpuFeature:AVX2: { base:sysinternal:Process:pal_cpu_has_avx2() != 0 }
+			CpuFeature:SIMD: { base:sysinternal:Process:rt_cpu_has_simd() != 0 },
+			CpuFeature:AVX2: { base:sysinternal:Process:rt_cpu_has_avx2() != 0 }
 		]);
 	}
 

@@ -24,7 +24,7 @@ This guide covers building, running, linting, and configuring editor support for
 
 ## Compiler CLI (`spec`)
 
-The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`compiler/src/base/compiler/`). It compiles Spec source files directly to LLVM IR and links them with the scalar OS PAL into native executable binaries using `clang`.
+The Spec compiler (`bin/spec`) is **100% self-hosted in pure Spec** (`compiler/src/base/compiler/`). It compiles Spec source files directly to LLVM IR and links them with the OS-sharded pure-Spec `base:sysabi` layer and pure-LLVM runtime (`spec_runtime_<os>.o`, zero C source) into native executable binaries using `clang`.
 
 ### Bootstrapping & Building the Compiler
 Building Spec requires `clang` with standard POSIX threads:
@@ -33,12 +33,10 @@ Building Spec requires `clang` with standard POSIX threads:
 ./bootstrap.sh
 ```
 
-To also build and install the full toolchain (`specbuild`, `specinit`, `specunit`, `speclint`, `specdbg`, `spechook`) along with `stdlib/src` and `toolchain.json` for standalone projects outside this repository, run `./bootstrap.sh install` (see [GETTING_STARTED.md](../../GETTING_STARTED.md)).
-
-This compiles the canonical compressed LLVM IR seed at `bootstrap/spec.ll.gz` (decompressed to `bootstrap/spec.ll`) and the C OS PAL at `bootstrap/spec_runtime.c` into the `bin/spec` executable.
+This compiles the canonical compressed LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`) into the `bin/spec` executable with zero C source files.
 
 The bootstrap verifies the self-hosting fixed point on every run: the freshly
-built compiler recompiles its own sources and the emitted LLVM IR and C PAL must match the
+built compiler recompiles its own sources and the emitted LLVM IR must match the
 canonical seeds byte-for-byte. After modifying compiler files under
 `compiler/src/base/compiler/`, `./bootstrap.sh` automatically converges and verifies the seeds across up to 3 cycles:
 
@@ -54,9 +52,9 @@ Every push to `main` and every pull request runs the regression suite on GitHub 
 To validate compiler crash-freedom (use-after-free, out-of-bounds, undefined behavior) locally, build an instrumented compiler and run the suite under it:
 ```bash
 clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -fno-omit-frame-pointer -c bootstrap/spec_runtime.c -o /tmp/spec_rt_asan.o -pthread
+    -fno-omit-frame-pointer -Wno-override-module -x ir -c bootstrap/runtime-linux.ll -o /tmp/spec_rt_asan.o
 clang -O1 -g -Wno-override-module -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-    -fno-omit-frame-pointer bootstrap/spec.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
+    -fno-omit-frame-pointer bootstrap/spec.ll bootstrap/sysabi-linux.ll /tmp/spec_rt_asan.o -o bin/spec-asan -pthread -lm -ldl -no-pie
 ASAN_OPTIONS=detect_leaks=0 bin/spec-asan --quiet \
     -i utilities/specunit/src/SpecUnit.spec -o bin/specunit-asan
 ASAN_OPTIONS=detect_leaks=0 UBSAN_OPTIONS=print_stacktrace=1:halt_on_error=1 \
@@ -81,12 +79,12 @@ To compile a Spec program into a native executable:
 ./spec -i <input.spec> -o <output_binary>
 ```
 
-To emit the generated LLVM IR or standalone C OS PAL source code (either standalone or alongside `-o`):
+To emit the generated LLVM IR or standalone pure-LLVM OS runtime IR (either standalone or alongside `-o`):
 
 ```bash
 ./spec -i <input.spec> --emit-llvm <output.ll>
 ./spec -i <input.spec> -o <output_binary> --emit-llvm <output.ll>
-./spec -i <input.spec> --emit-runtime <spec_runtime.c>
+./spec -i <input.spec> --emit-runtime <spec_runtime.ll>
 ```
 
 #### Example
@@ -116,7 +114,7 @@ All resolved classes are merged into an AST with per-file source provenance befo
 3. **Syntactic Parsing (`compiler/src/base/compiler/parser/`)**: Constructs the abstract syntax tree (`compiler/src/base/compiler/ast/`) across `Parser.spec`, `ExprParser.spec`, `TemplateStringExpander.spec`, and `InstanceImportSynthesizer.spec`, with statement-boundary error recovery and `[file:line:col]` diagnostics.
 4. **Static Type Checking (`compiler/src/base/compiler/checker/`)**: `TypeChecker.spec` coordinates specialized checkers (`AccessAndVisibilityChecker`, `CallTypeInferrer`, `ExprTypeInferrer`, `InheritanceChecker`, `MatchChecker`, `OverloadResolver`, `SemTypes`, `StmtAndFlowChecker`, `ThreadingChecker`, `TypeAssignability`) to validate types, generic substitutions, definite field assignment, interface contracts, and `replace` override rules.
 5. **Typed SSA IR & Structural Optimization (`compiler/src/base/compiler/ir/`, `compiler/src/base/compiler/opt/`)**: Lowers the AST into typed SSA IR (`IrModule`, `IrFunction`, `IrBlock`, `IrInst`, `IrStruct`) and runs 14 structural `OptimizerPipeline` passes (`ConstantFoldPass`, `ConstFieldPass`, `DevirtPass`, `ClosureSpecPass`, `ArcPeepholePass`, `ArcBorrowPass`, `PoolElisionPass`, `IrInlinePass`, `WrapperUnwrapPass`, `ConcatFusionPass`, `ArcBorrowPass` cleanup, `PoolElisionPass` cleanup, `AllocaPromoPass`, `InlineHintPass`).
-6. **LLVM IR Emission & Native Clang Compilation (`compiler/src/base/compiler/llvm/`, `compiler/src/base/compiler/pal/`, `compiler/runtime/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the cached scalar C OS PAL object (`spec_runtime.o`, concatenated from `compiler/runtime/pal_*.c` by `RuntimePrelude.spec`) via `clang`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
+6. **LLVM IR Emission & Native Clang Compilation (`compiler/src/base/compiler/llvm/`, `stdlib/src/base/sysabi/`)**: Lowers and emits LLVM IR (`IrBuilder` + `LlvmEmitter` + call-lowerer plugins) and links it with the OS-sharded pure-Spec `sysabi` layer and cached pure-LLVM runtime object (`spec_runtime_<os>.o`, emitted by `LlvmRuntimeShared` + `Llvm{Linux,MacOs,Windows}Runtime`) via `clang`, producing a standalone native executable. Intermediate `.ll` files are automatically removed upon success unless `--emit-llvm` is specified.
 
 ---
 

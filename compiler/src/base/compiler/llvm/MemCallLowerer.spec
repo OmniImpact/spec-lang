@@ -7,7 +7,7 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 	merge [[String]] is using: [
 		['base', 'compiler', 'llvm', [SysinternalCallLowerer, IrBuilder]],
 		['base', 'compiler', 'ast', [Expression, CallData, NamedArg]],
-		['base', 'compiler', 'ir', IrType]
+		['base', 'compiler', 'ir', [IrType, RuntimeSymbols]]
 	];
 
 	replace Function is init(){
@@ -131,17 +131,17 @@ Class of SysinternalCallLowerer is MemCallLowerer{
 			'randomBytes': {
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dstAddr', posIdx: 0, defVal: '0');
 				local String is n: lowerNamedArg(b: b, call: call, argName: 'len', posIdx: 1, defVal: '0');
-				emitSysCall(b: b, retType: IrType:I64, callee: 'spec_pal_random_bytes', argTypes: [IrType:I64, IrType:I64], args: [d, n])
+				emitSysCall(b: b, retType: IrType:I64, callee: RuntimeSymbols:RT_RANDOM_BYTES, argTypes: [IrType:I64, IrType:I64], args: [d, n])
 			},
 			'waitWord': {
 				local String is a: lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
 				local String is e: lowerNamedArg(b: b, call: call, argName: 'expected', posIdx: 1, defVal: '0');
 				local String is t: lowerNamedArg(b: b, call: call, argName: 'timeoutMs', posIdx: 2, defVal: '10');
-				emitSysCall(b: b, retType: IrType:Void, callee: 'spec_pal_wait_word', argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, e, t])
+				emitSysCall(b: b, retType: IrType:Void, callee: RuntimeSymbols:RT_WAIT_WORD, argTypes: [IrType:I64, IrType:I64, IrType:I64], args: [a, e, t])
 			},
 			'wakeWord': {
 				local String is a: lowerNamedArg(b: b, call: call, argName: 'addr', posIdx: 0, defVal: '0');
-				emitSysCall(b: b, retType: IrType:Void, callee: 'spec_pal_wake_word', argTypes: [IrType:I64], args: [a])
+				emitSysCall(b: b, retType: IrType:Void, callee: RuntimeSymbols:RT_WAKE_WORD, argTypes: [IrType:I64], args: [a])
 			},
 			'copy': {
 				local String is d: lowerNamedArg(b: b, call: call, argName: 'dst', posIdx: 0, defVal: '0');

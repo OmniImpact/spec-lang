@@ -39,15 +39,9 @@ Class of SpecOptimizer is ConstFieldPass{
 
 	replace Function is runOnModule(IrModule is mod){
 		if { mod:isLibCacheBuild } then { return; }
-		local Boolean is hasCachedExtern: false;
-		each mod:functions { (IrFunction is ef)
-			if { !hasCachedExtern && ef:isExternal && !ef:name:startsWith(prefix: 'spec_') && !ef:name:startsWith(prefix: '__spec_') } then {
-				hasCachedExtern: true;
-			}
-		}
-		if { hasCachedExtern } then { return; }
 		local Map of Boolean is addrTaken: collectAddrTakenFns(mod: mod);
-		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod);
+		local Map of Boolean is externStructs: collectExternStructs(mod: mod);
+		local Map of Boolean is polyStructs: collectPolymorphicStructs(mod: mod, externStructs: externStructs);
 		local Map of Boolean is fnCalled: Map();
 		local Map of ConstVal is paramConsts: Map();
 
@@ -241,23 +235,69 @@ Class of SpecOptimizer is ConstFieldPass{
 		return taken;
 	}
 
-	local Function of Map of Boolean is collectPolymorphicStructs(IrModule is mod){
-		local Map of Boolean is poly: Map();
-		local Map of String is fullToShort: Map();
-		times mod:structs:length() { (Int is si)
-			local IrStruct is st: mod:structs:get(index: si);
-			if { st:fullName != '' } then {
-				fullToShort:set(key: st:fullName, value: st:name);
+	local Function of Map of Boolean is collectExternStructs(IrModule is mod){
+		local Map of Boolean is extFns: Map();
+		each mod:functions { (IrFunction is ef)
+			if { ef:isExternal } then {
+				extFns:set(key: ef:name, value: true);
 			}
 		}
+		local Map of Boolean is extStructs: Map();
+		if { extFns:length() == 0 } then { return extStructs; }
 		times mod:structs:length() { (Int is si)
 			local IrStruct is st: mod:structs:get(index: si);
-			if { st:baseNames:length() > 0 } then {
+			local String is pfx: st:name . '_';
+			local Boolean is isExt: false;
+			if { st:constructFn != '' && st:constructFn != 'null' && extFns:has(key: st:constructFn) } then {
+				isExt: true;
+			}
+			local Int is vi: 0;
+			while { !isExt && vi < st:vtableFns:length() } {
+				local String is vf: st:vtableFns:get(index: vi);
+				if { vf:startsWith(prefix: pfx) && extFns:has(key: vf) } then {
+					isExt: true;
+				}
+				vi++;
+			}
+			if { !isExt } then {
+				each mod:functions { (IrFunction is ef)
+					if { !isExt && ef:isExternal && ef:name:startsWith(prefix: pfx) } then {
+						isExt: true;
+					}
+				}
+			}
+			if { isExt } then {
+				extStructs:set(key: st:name, value: true);
+				if { st:fullName != '' } then {
+					extStructs:set(key: st:fullName, value: true);
+				}
+			}
+		}
+		return extStructs;
+	}
+
+	local Function of Map of Boolean is collectPolymorphicStructs(IrModule is mod, Map of Boolean is externStructs){
+		local Map of Boolean is poly: Map();
+		local Map of String is fullToShort: Map();
+		local Map of Int is fieldCountByKey: Map();
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			local Int is fc: st:fieldNames:length();
+			fieldCountByKey:set(key: st:name, value: fc);
+			if { st:fullName != '' } then {
+				fullToShort:set(key: st:fullName, value: st:name);
+				fieldCountByKey:set(key: st:fullName, value: fc);
+			}
+			if { externStructs:has(key: st:name) } then {
 				poly:set(key: st:name, value: true);
 				if { st:fullName != '' } then {
 					poly:set(key: st:fullName, value: true);
 				}
 			}
+		}
+		times mod:structs:length() { (Int is si)
+			local IrStruct is st: mod:structs:get(index: si);
+			local Boolean is hasFieldBearingBase: false;
 			times st:baseNames:length() { (Int is bi)
 				local String is bn: st:baseNames:get(index: bi);
 				if { bn != '' } then {
@@ -265,6 +305,15 @@ Class of SpecOptimizer is ConstFieldPass{
 					if { fullToShort:has(key: bn) } then {
 						poly:set(key: fullToShort:get(key: bn, default: ''), value: true);
 					}
+					if { fieldCountByKey:get(key: bn, default: 3) > 2 } then {
+						hasFieldBearingBase: true;
+					}
+				}
+			}
+			if { hasFieldBearingBase } then {
+				poly:set(key: st:name, value: true);
+				if { st:fullName != '' } then {
+					poly:set(key: st:fullName, value: true);
 				}
 			}
 		}

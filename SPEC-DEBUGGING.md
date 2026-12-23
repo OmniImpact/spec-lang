@@ -105,9 +105,9 @@ bin/specdbg --break path/to/File.spec:42 /tmp/app_dbg [target-args...]
 ## 4. Runtime Panics & IR Inspection
 
 - **Bounds / runtime panics**: `--break-fn spec_panic_bounds` or `--break-fn spec_panic`.
-- **Inspect generated LLVM IR / C PAL when a bug looks like codegen**:
+- **Inspect generated LLVM IR / runtime IR when a bug looks like codegen**:
   ```bash
-  bin/spec -i path/to/Repro.spec -s stdlib/src --emit-llvm /tmp/repro.ll --emit-runtime /tmp/repro_rt.c -o /tmp/repro
+  bin/spec -i path/to/Repro.spec -s stdlib/src --emit-llvm /tmp/repro.ll --emit-runtime /tmp/repro_rt.ll -o /tmp/repro
   ```
 - **Minimal reproduction**: isolate suspected compiler/stdlib bugs into a small standalone `.spec` file before changing compiler or stdlib code.
 

@@ -1,6 +1,6 @@
 # Spec Programming Language
 
-**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted**: the compiler is written in Spec, bootstraps from `bootstrap/spec.ll.gz` and the C OS PAL (`compiler/runtime/pal_*.c` / `bootstrap/spec_runtime.c`), and verifies its emitted LLVM IR (`bootstrap/spec.ll`) byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
+**Spec** is a statically typed, class-based language that compiles to native machine code via LLVM IR. It is **100% self-hosted with zero C runtime/PAL source**: the compiler and OS layer (`base:sysabi`) are written in Spec, bootstrap from pure-LLVM IR seeds (`bootstrap/spec.ll.gz`, `bootstrap/sysabi-<os>.ll.gz`, and `bootstrap/runtime-<os>.ll.gz`), and verify their emitted LLVM IR byte-for-byte. Memory is managed with automatic reference counting (`Arc`) over thread-local claim pools (`Pool`) and 64 KiB slab cartons (`Slab`) instead of a garbage collector.
 
 > See **[README-FULL.md](README-FULL.md)** for the full language reference and **[ARCHITECTURE-SPEC.md](ARCHITECTURE-SPEC.md)** for **CIMV**, Spec's application architecture standard.
 
@@ -32,7 +32,7 @@ Check out **[GETTING_STARTED.md](GETTING_STARTED.md)** for platform prerequisite
 - **One Error Currency**: Sync expected failures return `Result[T, E]`, async/scoped operations invoke `onError(SpecError of E)`, and `try` catches unwinds inline.
 - **Thread-Safe Concurrency by Design**: Four language-level thread-safe type forms — deeply read-only `<<T>>` (compile-time purity checked), buffered FIFO queues `>>T<<`, lock-free atomic scalars `|Scalar|`, and mutex-guarded shared mutable objects `||T||` (value-returning, compile-time escape-checked `with(action:)`, and `set(value:)`) — paired with isolated anonymous classes (`Class of TaskWorker of R { (<<Config>> is cfg: cfg) ... }`) and structured `base:sys:thread` lifetimes (`ThreadScope`, `Task`, `ThreadPool`, `ServiceWorker`, `Mutex`).
 - **Full-Stack Standard Library**: Pure-Spec networking & TLS 1.3 (`base:net`), cryptography (`base:math:crypto`), JSON (`base:data`), regex & compression (`base:regex`, `base:compress`), text editing & diffs (`base:text`), structured concurrency (`base:sys:thread`), reactive signals (`base:signal`), audio & opt-in media decoding (`base:audio`, `base:media`), pure-Spec TrueType/emoji fonts (`base:sys:font`), TUI & CLI (`base:theo`, `base:cli:cleo`), and a retained GPU/software-composited desktop GUI stack (`base:fiber`, `base:loom`, `base:fabric`, `base:fabric:svg`, `base:suit`, `base:scrap`, `base:stitch`, `base:wardrobe`, `base:mold`).
-- **Batteries-Included Tooling & IDE**: Self-hosted `specbuild`, `specinit`, `specunit` (pipelined multi-scope test runner), `speclint` (auto-fixing linter), `specdbg` (DAP debugger), `speclsp` (LSP server), `spectoolkit` (docs/lint/test GUI), and **`specifide`** — Spec's native desktop IDE.
+- **Batteries-Included Tooling & IDE**: Self-hosted `specbuild`, `specbind`, `specinit`, `specunit` (pipelined multi-scope test runner), `speclint` (auto-fixing linter), `specdbg` (DAP debugger), `speclsp` (LSP server), `spectoolkit` (docs/lint/test GUI), and **`specifide`** — Spec's native desktop IDE.
 
 ---
 
@@ -197,7 +197,7 @@ See [SPEC-DEBUGGING.md](SPEC-DEBUGGING.md) for batch, JSON, and tracepoint modes
   - **[Standard Library Reference](docs/packages/README.md)**
   - **[Tooling & Compiler Guide](docs/tooling/README.md)**
   - **[Code Style & SpecDoc Guide](docs/STYLE-GUIDE.md)**
-- **[Utilities](utilities/README.md)**: `specbuild`, `specinit`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, and `specifide`.
+- **[Utilities](utilities/README.md)**: `specbuild`, `specbind`, `specinit`, `specunit`, `speclint`, `specdbg`, `speclsp`, `spechook`, `spectoolkit`, and `specifide`.
 - **[Examples](examples/README.md)**: 18 CLI, TUI, HTTP, audio, Vulkan 3D, vector/SVG, media, and desktop GUI apps.
 - **[README-PERFORMANCE.md](README-PERFORMANCE.md)**: Cross-language benchmarks (`support/run_benchmarks.sh`).
 

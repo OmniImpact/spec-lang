@@ -15,7 +15,7 @@ CLI project scaffolder and toolchain installer for Spec applications, CIMV Suit 
   - `--lib`: Library module (`src/<Name>.spec` + `tests/<Name>Test.spec`).
 - **Safe Directory Checks**: Allows non-empty directories with non-conflicting files (preserving existing `.gitignore`), rejects existing Spec project files unless `--force` is passed, and prompts before creating new directories or initializing in non-empty ones (`--yes` skips prompts).
 - **Opt-in Agentic Pack (`--agentic`)**: Copies `AGENTS.md` (with the resolved `stdlib/src` path), `KNOWLEDGE-SPEC.md`, `KNOWLEDGE-SPECDEV.md`, `ARCHITECTURE-SPEC.md`, `SPEC-DEBUGGING.md`, `docs/STYLE-GUIDE.md`, `.agents/skills/spec-arch-review/SKILL.md`, and `.agents/hooks.json` + `.agents/hooks/spec_review_nudge.sh`.
-- **Toolchain Installer (`specinit install`)**: Builds remaining utilities via `specbuild`, installs binaries to `~/.local/bin` (`%LOCALAPPDATA%\spec\bin` on Windows), copies `stdlib/src`, `utilities/specunit/src`, `compiler/src`, `compiler/runtime`, `tooling/src`, and `agentic` docs to `~/.local/share/spec/`, and writes `~/.config/spec/toolchain.json`.
+- **Toolchain Installer (`specinit install`)**: Builds remaining utilities via `specbuild`, installs binaries to `~/.local/bin` (`%LOCALAPPDATA%\spec\bin` on Windows), copies `stdlib/src`, `utilities/specunit/src`, `compiler/src`, `tooling/src`, and `agentic` docs to `~/.local/share/spec/`, and writes `~/.config/spec/toolchain.json`.
 
 ## Build & Run
 
