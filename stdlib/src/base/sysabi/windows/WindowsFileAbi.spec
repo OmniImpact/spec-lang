@@ -184,6 +184,47 @@ Class of FileAbi is WindowsFileAbi{
 		return 1;
 	}
 
+	local Function of Boolean is isTmpPrefix(Int is cstr, Int is len){
+		if { len < 4 } then { return false; }
+		local Int is b0: Mem:loadByte(ptr: cstr, byteOffset: 0) & 255;
+		local Int is b1: Mem:loadByte(ptr: cstr, byteOffset: 1) & 255;
+		local Int is b2: Mem:loadByte(ptr: cstr, byteOffset: 2) & 255;
+		local Int is b3: Mem:loadByte(ptr: cstr, byteOffset: 3) & 255;
+		if { (b0 != 47 && b0 != 92) || b1 != 116 || b2 != 109 || b3 != 112 } then { return false; }
+		if { len == 4 } then { return true; }
+		local Int is b4: Mem:loadByte(ptr: cstr, byteOffset: 4) & 255;
+		return b4 == 47 || b4 == 92;
+	}
+
+	local Function of Boolean is resolveTempDirWide(Int is tplCstr, Int is fTempDir, Int is wDir){
+		local Int is tLen: if({ tplCstr != 0 }, { Mem:cstrLen(cstrAddr: tplCstr) }, { 0 });
+		local Int is lastSep: -1;
+		local Int is i: tLen - 1;
+		while { i >= 0 && lastSep < 0 } {
+			local Int is b: Mem:loadByte(ptr: tplCstr, byteOffset: i) & 255;
+			if { b == 47 || b == 92 } then { lastSep: i; } else { i--; }
+		}
+		if { lastSep > 0 && !isTmpPrefix(cstr: tplCstr, len: tLen) } then {
+			local Int is dBuf: Mem:alloc(bytes: lastSep + 1);
+			if { dBuf == 0 } then { return false; }
+			Mem:copy(dst: dBuf, src: tplCstr, bytes: lastSep);
+			Mem:storeByte(ptr: dBuf, byteOffset: lastSep, val: 0);
+			local Int is wCustom: Win32Utf16:fromUtf8Cstr(utf8Cstr: dBuf);
+			Mem:free(ptr: dBuf);
+			if { wCustom == 0 } then { return false; }
+			local Int is wLen: 0;
+			while { wLen < 518 && ((Mem:loadByte(ptr: wCustom, byteOffset: wLen) & 255) != 0 ||
+				(Mem:loadByte(ptr: wCustom, byteOffset: wLen + 1) & 255) != 0) } {
+				wLen: wLen + 2;
+			}
+			Mem:copy(dst: wDir, src: wCustom, bytes: wLen + 2);
+			Mem:free(ptr: wCustom);
+			return true;
+		}
+		local Int is dn: DynLib:callU32(fTempDir, 260, wDir as RawPtr) & 4294967295;
+		return dn > 0 && dn < 260;
+	}
+
 	replace Function of Int is fileTemp(Int is tplCstr){
 		local Int is fTempDir: fnAt(slot: 10);
 		local Int is fTempName: fnAt(slot: 11);
@@ -200,8 +241,7 @@ Class of FileAbi is WindowsFileAbi{
 			Mem:storeByte(ptr: pfx, byteOffset: 0, val: 115);
 			Mem:storeByte(ptr: pfx, byteOffset: 2, val: 112);
 			Mem:storeByte(ptr: pfx, byteOffset: 4, val: 99);
-			local Int is dn: DynLib:callU32(fTempDir, 260, wDir as RawPtr) & 4294967295;
-			if { dn > 0 && dn < 260 &&
+			if { resolveTempDirWide(tplCstr: tplCstr, fTempDir: fTempDir, wDir: wDir) &&
 				(DynLib:callU32(fTempName, wDir as RawPtr, pfx as RawPtr, 0, wOrig as RawPtr) & 4294967295) != 0 } then {
 				Mem:copy(dst: wFinal, src: wOrig, bytes: 520);
 				if { copyExtIntoWide(tplCstr: tplCstr, wOut: wFinal) != 0 && fMove != 0 &&

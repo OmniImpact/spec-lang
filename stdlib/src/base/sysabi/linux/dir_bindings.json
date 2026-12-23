@@ -6,17 +6,22 @@
     "grp.h",
     "stdlib.h",
     "unistd.h",
-    "string.h"
+    "string.h",
+    "fcntl.h"
   ],
   "defines": [
     "_GNU_SOURCE"
   ],
   "enums": [
     "S_IFMT",
-    "S_IFDIR"
+    "S_IFDIR",
+    "AT_FDCWD",
+    "STATX_BASIC_STATS",
+    "STATX_BTIME"
   ],
   "sizes": [
     "struct stat",
+    "struct statx",
     "struct passwd",
     "struct group"
   ],
@@ -30,6 +35,19 @@
       "st_mtim.tv_nsec",
       "st_ctim.tv_sec",
       "st_ctim.tv_nsec"
+    ],
+    "struct statx": [
+      "stx_mask",
+      "stx_uid",
+      "stx_gid",
+      "stx_mode",
+      "stx_size",
+      "stx_btime.tv_sec",
+      "stx_btime.tv_nsec",
+      "stx_ctime.tv_sec",
+      "stx_ctime.tv_nsec",
+      "stx_mtime.tv_sec",
+      "stx_mtime.tv_nsec"
     ],
     "struct dirent": [
       "d_name"
@@ -46,6 +64,7 @@
     "readdir",
     "closedir",
     "stat",
+    "statx",
     "mkdir",
     "rmdir",
     "getpwuid_r",

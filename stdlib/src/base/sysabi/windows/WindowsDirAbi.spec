@@ -11,9 +11,9 @@ Class of DirAbi is WindowsDirAbi{
 		['base', 'sysabi', 'windows', [Win32Utf16, WindowsDirLayout]]
 	];
 
-	# Native table slots (8 bytes each, 8 slots = 64 bytes):
+	# Native table slots (8 bytes each, 9 slots = 72 bytes):
 	# 0: FindFirstFileW, 1: FindNextFileW, 2: FindClose, 3: GetFileAttributesExW
-	# 4: CreateDirectoryW, 5: RemoveDirectoryW, 6: GetModuleFileNameW, 7: GetLastError
+	# 4: CreateDirectoryW, 5: RemoveDirectoryW, 6: GetModuleFileNameW, 7: GetLastError, 8: GetUserNameA
 	held Int is fnTable: WindowsDirAbi():buildTable();
 	# 100ns ticks between 1601-01-01 and 1970-01-01.
 	held Int is FILETIME_UNIX_EPOCH_TICKS: 116444736000000000;
@@ -21,7 +21,7 @@ Class of DirAbi is WindowsDirAbi{
 	Function of Int is buildTable(){
 		local Int is h: DynLib:open(path: 'kernel32.dll');
 		if { h == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 64);
+		local Int is t: Mem:alloc(bytes: 72);
 		if { t == 0 } then {
 			DynLib:close(handle: h);
 			return 0;
@@ -34,6 +34,9 @@ Class of DirAbi is WindowsDirAbi{
 		Mem:storeI64(ptr: t, byteOffset: 40, val: DynLib:sym(handle: h, name: WindowsDirLayout:SYM_REMOVEDIRECTORYW));
 		Mem:storeI64(ptr: t, byteOffset: 48, val: DynLib:sym(handle: h, name: WindowsDirLayout:SYM_GETMODULEFILENAMEW));
 		Mem:storeI64(ptr: t, byteOffset: 56, val: DynLib:sym(handle: h, name: WindowsDirLayout:SYM_GETLASTERROR));
+		local Int is hAdv: DynLib:open(path: 'advapi32.dll');
+		local Int is fUser: if({ hAdv != 0 }, { DynLib:sym(handle: hAdv, name: 'GetUserNameA') }, { 0 });
+		Mem:storeI64(ptr: t, byteOffset: 64, val: fUser);
 		return t;
 	}
 
@@ -240,11 +243,40 @@ Class of DirAbi is WindowsDirAbi{
 		return ok;
 	}
 
+	local Function of Int is writeAsciiFallback(Int is outBufAddr, Int is cap, String is text){
+		if { outBufAddr == 0 || cap <= 0 } then { return 0; }
+		local Int is n: text:length();
+		if { n >= cap } then { n: cap - 1; }
+		local Int is sPtr: CStructBuf:allocCStr(s: text);
+		if { sPtr != 0 } then {
+			if { n > 0 } then { Mem:copy(dst: outBufAddr, src: sPtr, bytes: n); }
+			Mem:free(ptr: sPtr);
+		} else {
+			n: 0;
+		}
+		Mem:storeByte(ptr: outBufAddr, byteOffset: n, val: 0);
+		return n;
+	}
+
 	replace Function of Int is uidName(Int is uid, Int is outBufAddr, Int is cap){
-		return 0;
+		if { outBufAddr == 0 || cap <= 0 } then { return 0; }
+		Mem:storeByte(ptr: outBufAddr, byteOffset: 0, val: 0);
+		local Int is fUser: fnAt(slot: 8);
+		if { fUser != 0 } then {
+			local CStructBuf is szBox: (bytes: 4);
+			if { szBox:addr() != 0 } then {
+				szBox:setI32(offset: 0, val: cap);
+				local Int is ok: DynLib:callI32(fUser, outBufAddr as RawPtr, szBox:addr() as RawPtr);
+				local Int is sz: szBox:getU32(offset: 0);
+				szBox:free();
+				if { ok != 0 && sz > 1 } then { return sz - 1; }
+			}
+		}
+		return writeAsciiFallback(outBufAddr: outBufAddr, cap: cap, text: 'User');
 	}
 
 	replace Function of Int is gidName(Int is gid, Int is outBufAddr, Int is cap){
-		return 0;
+		if { outBufAddr == 0 || cap <= 0 } then { return 0; }
+		return writeAsciiFallback(outBufAddr: outBufAddr, cap: cap, text: 'Users');
 	}
 }

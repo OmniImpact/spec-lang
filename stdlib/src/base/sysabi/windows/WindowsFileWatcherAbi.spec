@@ -7,12 +7,13 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 	merge [[String]] is using: [
 		['base', 'sys', [CStructBuf, as DynLib(), as Mem()]],
 		['base', 'sysabi', 'interfaces', FileWatcherAbi],
-		['base', 'sysabi', 'windows', [Win32Utf16, WindowsFileWatcherLayout]]
+		['base', 'sysabi', 'windows', [Win32Utf16, WindowsDirLayout, WindowsFileWatcherLayout]]
 	];
 
-	# Native table slots (8 bytes each, 9 slots = 72 bytes):
+	# Native table slots (8 bytes each, 10 slots = 80 bytes):
 	# 0: CreateFileW, 1: ReadDirectoryChangesW, 2: CreateEventW, 3: ResetEvent
 	# 4: WaitForMultipleObjects, 5: GetOverlappedResult, 6: CancelIoEx, 7: CloseHandle, 8: GetLastError
+	# 9: GetFileAttributesW
 	held Int is fnTable: WindowsFileWatcherAbi():buildTable();
 	held Int is MAX_DIRS: 32;
 	held Int is BUF_BYTES: 4096;
@@ -20,7 +21,7 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 	Function of Int is buildTable(){
 		local Int is h: DynLib:open(path: 'kernel32.dll');
 		if { h == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 72);
+		local Int is t: Mem:alloc(bytes: 80);
 		if { t == 0 } then {
 			DynLib:close(handle: h);
 			return 0;
@@ -34,6 +35,7 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 		Mem:storeI64(ptr: t, byteOffset: 48, val: DynLib:sym(handle: h, name: WindowsFileWatcherLayout:SYM_CANCELIOEX));
 		Mem:storeI64(ptr: t, byteOffset: 56, val: DynLib:sym(handle: h, name: WindowsFileWatcherLayout:SYM_CLOSEHANDLE));
 		Mem:storeI64(ptr: t, byteOffset: 64, val: DynLib:sym(handle: h, name: WindowsFileWatcherLayout:SYM_GETLASTERROR));
+		Mem:storeI64(ptr: t, byteOffset: 72, val: DynLib:sym(handle: h, name: WindowsDirLayout:SYM_GETFILEATTRIBUTESW));
 		return t;
 	}
 
@@ -157,6 +159,17 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 		return 1;
 	}
 
+	local Function of Boolean is isDirPath(Int is fullUtf8Cstr){
+		local Int is fAttr: fnAt(slot: 9);
+		if { fAttr == 0 || fullUtf8Cstr == 0 } then { return false; }
+		local Int is wPath: Win32Utf16:fromUtf8Cstr(utf8Cstr: fullUtf8Cstr);
+		if { wPath == 0 } then { return false; }
+		local Int is attrs: DynLib:callU32(fAttr, wPath as RawPtr) & 4294967295;
+		Mem:free(ptr: wPath);
+		return attrs != WindowsDirLayout:INVALID_FILE_ATTRIBUTES &&
+			(attrs & WindowsDirLayout:FILE_ATTRIBUTE_DIRECTORY) != 0;
+	}
+
 	local Function of Int is emitNotify(Int is slot, Int is outKindAddr, Int is outPathBuf, Int is pathCap){
 		local Int is bufPtr: Mem:loadI64(ptr: slot, byteOffset: 16);
 		local Int is off: Mem:loadS32(ptr: slot, byteOffset: 24);
@@ -165,8 +178,10 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 		local Int is action: Mem:loadU32(ptr: info, byteOffset: WindowsFileWatcherLayout:OFF_FILE_NOTIFY_INFORMATION_ACTION);
 		local Int is fnBytes: Mem:loadU32(ptr: info, byteOffset: WindowsFileWatcherLayout:OFF_FILE_NOTIFY_INFORMATION_FILENAMELENGTH);
 		local Int is fnPtr: info + WindowsFileWatcherLayout:OFF_FILE_NOTIFY_INFORMATION_FILENAME;
+		local Int is kind: mapAction(action: action);
+		local Boolean is skipDirMod: false;
 		if { outKindAddr != 0 } then {
-			Mem:storeI64(ptr: outKindAddr, byteOffset: 0, val: mapAction(action: action));
+			Mem:storeI64(ptr: outKindAddr, byteOffset: 0, val: kind);
 		}
 		if { outPathBuf != 0 && pathCap > 1 } then {
 			local Int is wCopy: Mem:alloc(bytes: fnBytes + 2);
@@ -184,6 +199,9 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 				}
 				Win32Utf16:toUtf8PathBuf(utf16Ptr: wCopy, dstAddr: outPathBuf + pos, dstCap: pathCap - pos);
 				Mem:free(ptr: wCopy);
+				if { kind == 1 && isDirPath(fullUtf8Cstr: outPathBuf) } then {
+					skipDirMod: true;
+				}
 			}
 		}
 		if { nextOff == 0 } then {
@@ -193,7 +211,7 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 		} else {
 			Mem:storeI32(ptr: slot, byteOffset: 24, val: off + nextOff);
 		}
-		return 1;
+		return if({ skipDirMod }, { -2 }, { 1 });
 	}
 
 	replace Function of Int is poll(Int is watchHandle, Int is timeoutMs, Int is outKindAddr, Int is outPathBuf, Int is pathCap){
@@ -202,38 +220,47 @@ Class of FileWatcherAbi is WindowsFileWatcherAbi{
 		if { count <= 0 } then { return 0; }
 		local Int is evArr: watchHandle + 8;
 		local Int is slArr: evArr + (WindowsFileWatcherAbi:MAX_DIRS * 8);
-		# Drain any already-pending entries first.
-		local Int is i: 0;
-		while { i < count } {
-			local Int is slot: Mem:loadI64(ptr: slArr, byteOffset: i * 8);
-			if { slot != 0 && Mem:loadS32(ptr: slot, byteOffset: 28) > 0 } then {
-				return emitNotify(slot: slot, outKindAddr: outKindAddr, outPathBuf: outPathBuf, pathCap: pathCap);
-			}
-			i++;
-		}
 		local Int is fWait: fnAt(slot: 4);
 		local Int is fRes: fnAt(slot: 5);
-		if { fWait == 0 || fRes == 0 } then { return -1; }
-		local Int is ms: if({ timeoutMs < 0 }, { 0 }, { timeoutMs & 4294967295 });
-		local Int is idx: DynLib:callU32(fWait, count & 4294967295, evArr as RawPtr, 0, ms) & 4294967295;
-		if { idx == WindowsFileWatcherLayout:WAIT_TIMEOUT } then { return 0; }
-		if { idx >= count } then { return -1; }
-		local Int is hitSlot: Mem:loadI64(ptr: slArr, byteOffset: idx * 8);
-		if { hitSlot == 0 } then { return 0; }
-		local CStructBuf is gotBox: (bytes: 4);
-		local Int is bytes: 0;
-		local Int is hDir: Mem:loadI64(ptr: hitSlot, byteOffset: 0);
-		if { gotBox:addr() != 0 && DynLib:callI32(fRes, hDir as RawPtr, (hitSlot + 40) as RawPtr, gotBox:addr() as RawPtr, 0) != 0 } then {
-			bytes: gotBox:getU32(offset: 0);
+		local Int is attempt: 0;
+		while { attempt < 16 } {
+			# Drain any already-pending entries first.
+			local Int is i: 0;
+			while { i < count } {
+				local Int is slot: Mem:loadI64(ptr: slArr, byteOffset: i * 8);
+				if { slot != 0 && Mem:loadS32(ptr: slot, byteOffset: 28) > 0 } then {
+					local Int is er: emitNotify(slot: slot, outKindAddr: outKindAddr, outPathBuf: outPathBuf, pathCap: pathCap);
+					if { er != -2 } then { return er; }
+				} else {
+					i++;
+				}
+			}
+			if { fWait == 0 || fRes == 0 } then { return -1; }
+			local Int is waitMs: if({ attempt == 0 }, { if({ timeoutMs < 0 }, { 0 }, { timeoutMs & 4294967295 }) }, { 10 });
+			local Int is idx: DynLib:callU32(fWait, count & 4294967295, evArr as RawPtr, 0, waitMs) & 4294967295;
+			if { idx == WindowsFileWatcherLayout:WAIT_TIMEOUT } then { return 0; }
+			if { idx >= count } then { return -1; }
+			local Int is hitSlot: Mem:loadI64(ptr: slArr, byteOffset: idx * 8);
+			if { hitSlot == 0 } then { return 0; }
+			local CStructBuf is gotBox: (bytes: 4);
+			local Int is bytes: 0;
+			local Int is hDir: Mem:loadI64(ptr: hitSlot, byteOffset: 0);
+			if { gotBox:addr() != 0 && DynLib:callI32(fRes, hDir as RawPtr, (hitSlot + 40) as RawPtr, gotBox:addr() as RawPtr, 0) != 0 } then {
+				bytes: gotBox:getU32(offset: 0);
+			}
+			gotBox:free();
+			if { bytes <= 0 } then {
+				armSlot(slot: hitSlot);
+				return 0;
+			}
+			Mem:storeI32(ptr: hitSlot, byteOffset: 24, val: 0);
+			Mem:storeI32(ptr: hitSlot, byteOffset: 28, val: bytes);
+			local Int is hr: emitNotify(slot: hitSlot, outKindAddr: outKindAddr, outPathBuf: outPathBuf, pathCap: pathCap);
+			if { hr != -2 } then { return hr; }
+			if { timeoutMs <= 0 && Mem:loadS32(ptr: hitSlot, byteOffset: 28) <= 0 } then { return 0; }
+			attempt++;
 		}
-		gotBox:free();
-		if { bytes <= 0 } then {
-			armSlot(slot: hitSlot);
-			return 0;
-		}
-		Mem:storeI32(ptr: hitSlot, byteOffset: 24, val: 0);
-		Mem:storeI32(ptr: hitSlot, byteOffset: 28, val: bytes);
-		return emitNotify(slot: hitSlot, outKindAddr: outKindAddr, outPathBuf: outPathBuf, pathCap: pathCap);
+		return 0;
 	}
 
 	replace Function is close(Int is watchHandle){

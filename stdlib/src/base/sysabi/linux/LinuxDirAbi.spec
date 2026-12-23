@@ -15,6 +15,7 @@ Class of DirAbi is LinuxDirAbi{
 	Int is fnReaddir: 0;
 	Int is fnClosedir: 0;
 	Int is fnStat: 0;
+	Int is fnStatx: 0;
 	Int is fnMkdir: 0;
 	Int is fnRmdir: 0;
 	Int is fnGetpwuidR: 0;
@@ -30,6 +31,7 @@ Class of DirAbi is LinuxDirAbi{
 			fnReaddir: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_READDIR);
 			fnClosedir: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_CLOSEDIR);
 			fnStat: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_STAT);
+			fnStatx: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_STATX);
 			fnMkdir: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_MKDIR);
 			fnRmdir: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_RMDIR);
 			fnGetpwuidR: LinuxLibc:shared:sym(name: LinuxDirLayout:SYM_GETPWUID_R);
@@ -125,7 +127,21 @@ Class of DirAbi is LinuxDirAbi{
 
 	replace Function of Int is fileSize(Int is pathCstr){
 		ensureLoaded();
-		if { pathCstr == 0 || Mem:loadByte(ptr: pathCstr, byteOffset: 0) == 0 || fnStat == 0 } then { return -1; }
+		if { pathCstr == 0 || Mem:loadByte(ptr: pathCstr, byteOffset: 0) == 0 } then { return -1; }
+		if { fnStatx != 0 } then {
+			local Int is sxBuf: Mem:alloc(bytes: LinuxDirLayout:SIZE_STATX);
+			if { sxBuf != 0 } then {
+				local Int is mask: LinuxDirLayout:STATX_BASIC_STATS;
+				local Int is sxRc: DynLib:callI32(fnStatx, LinuxDirLayout:AT_FDCWD, pathCstr as RawPtr, 0, mask, sxBuf as RawPtr);
+				if { sxRc == 0 } then {
+					local Int is sxSz: Mem:loadI64(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_SIZE);
+					Mem:free(ptr: sxBuf);
+					return sxSz;
+				}
+				Mem:free(ptr: sxBuf);
+			}
+		}
+		if { fnStat == 0 } then { return -1; }
 		local Int is stBuf: Mem:alloc(bytes: LinuxDirLayout:SIZE_STAT);
 		if { stBuf == 0 } then { return -1; }
 		local Int is rc: DynLib:callI32(fnStat, pathCstr as RawPtr, stBuf as RawPtr);
@@ -153,7 +169,42 @@ Class of DirAbi is LinuxDirAbi{
 		ensureLoaded();
 		if { outBufAddr == 0 } then { return false; }
 		Mem:set(dst: outBufAddr, byteVal: 0, bytes: 64);
-		if { pathCstr == 0 || Mem:loadByte(ptr: pathCstr, byteOffset: 0) == 0 || fnStat == 0 } then { return false; }
+		if { pathCstr == 0 || Mem:loadByte(ptr: pathCstr, byteOffset: 0) == 0 } then { return false; }
+		if { fnStatx != 0 } then {
+			local Int is sxBuf: Mem:alloc(bytes: LinuxDirLayout:SIZE_STATX);
+			if { sxBuf != 0 } then {
+				local Int is reqMask: LinuxDirLayout:STATX_BASIC_STATS | LinuxDirLayout:STATX_BTIME;
+				local Int is sxRc: DynLib:callI32(fnStatx, LinuxDirLayout:AT_FDCWD, pathCstr as RawPtr, 0, reqMask, sxBuf as RawPtr);
+				if { sxRc == 0 } then {
+					local Int is stxMask: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_MASK);
+					local Int is sxMode: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_MODE) & 65535;
+					local Int is sxIsDir: if({ (sxMode & LinuxDirLayout:S_IFMT) == LinuxDirLayout:S_IFDIR }, { 1 }, { 0 });
+					local Int is sxSz: Mem:loadI64(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_SIZE);
+					local Int is sxMSec: Mem:loadI64(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_MTIME_TV_SEC);
+					local Int is sxMNsec: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_MTIME_TV_NSEC);
+					local Int is sxCSec: Mem:loadI64(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_CTIME_TV_SEC);
+					local Int is sxCNsec: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_CTIME_TV_NSEC);
+					if { (stxMask & LinuxDirLayout:STATX_BTIME) != 0 } then {
+						sxCSec: Mem:loadI64(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_BTIME_TV_SEC);
+						sxCNsec: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_BTIME_TV_NSEC);
+					}
+					local Int is sxUid: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_UID);
+					local Int is sxGid: Mem:loadU32(ptr: sxBuf, byteOffset: LinuxDirLayout:OFF_STATX_STX_GID);
+					Mem:free(ptr: sxBuf);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 0, val: 1);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 8, val: sxIsDir);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 16, val: sxSz);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 24, val: sxMSec * 1000000000 + sxMNsec);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 32, val: sxCSec * 1000000000 + sxCNsec);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 40, val: sxUid);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 48, val: sxGid);
+					Mem:storeI64(ptr: outBufAddr, byteOffset: 56, val: sxMode);
+					return true;
+				}
+				Mem:free(ptr: sxBuf);
+			}
+		}
+		if { fnStat == 0 } then { return false; }
 		local Int is stBuf: Mem:alloc(bytes: LinuxDirLayout:SIZE_STAT);
 		if { stBuf == 0 } then { return false; }
 		local Int is rc: DynLib:callI32(fnStat, pathCstr as RawPtr, stBuf as RawPtr);
