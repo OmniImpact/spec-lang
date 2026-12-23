@@ -24,7 +24,6 @@ Class is Driver{
 		['base', 'compiler', 'plugin', PluginRegistry],
 		['base', 'plugin', 'specobj', SpecObjPlugin],
 		['base', 'compiler', 'driver', [BuildResult, CompilationReport, OsLinkFlags]],
-		['base', 'compiler', 'pal', RuntimePrelude],
 		['base', 'compiler', 'ir', [
 			ClassAbiHash, IrModule, LibCachePolicy, LibCacheProbeJob, LibCacheProbeResult,
 			LibCacheSlice, LibCacheVerifier, as IrBinaryCodec(), as PackageCacheKey()
@@ -1678,7 +1677,12 @@ Class is Driver{
 			Process:exit(status: 2);
 		}
 		if { emitRuntimePath != '' } then {
-			fileWrite(path: emitRuntimePath, content: RuntimePrelude():emitRuntime());
+			local String is rtIr: if({ Process:isLinux }, {
+				LlvmLinuxRuntime:emit()
+			}, {
+				if({ Process:isMacOs }, { LlvmMacOsRuntime:emit() }, { LlvmWindowsRuntime:emit() })
+			});
+			fileWrite(path: emitRuntimePath, content: rtIr);
 		}
 		if { outputPath == '' && emitLlvmPath == '' && emitRuntimePath != '' && !checkOnly } then { return; }
 		if { !fileExists(path: inputPath) } then {

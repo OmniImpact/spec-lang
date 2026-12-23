@@ -175,7 +175,6 @@ Class is ToolchainInstaller{
 		local String is stdDst: Path:join(a: shareDir, b: 'stdlib/src');
 		local String is unitDst: Path:join(a: shareDir, b: 'specunit/src');
 		local String is compDst: Path:join(a: shareDir, b: 'compiler/src');
-		local String is rtDst: Path:join(a: shareDir, b: 'compiler/runtime');
 		local String is toolDst: Path:join(a: shareDir, b: 'tooling/src');
 		local String is pluginDst: Path:join(a: shareDir, b: 'pluginlib');
 		local String is agenticDst: Path:join(a: shareDir, b: 'agentic');
@@ -189,10 +188,6 @@ Class is ToolchainInstaller{
 		}
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'compiler/src'), dstDir: compDst) } then {
 			res:errorMessage: "Failed to copy compiler/src to '{{compDst}}'.";
-			return res;
-		}
-		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'compiler/runtime'), dstDir: rtDst) } then {
-			res:errorMessage: "Failed to copy compiler/runtime to '{{rtDst}}'.";
 			return res;
 		}
 		if { !copyDirRecursive(srcDir: Path:join(a: repoRoot, b: 'tooling/src'), dstDir: toolDst) } then {

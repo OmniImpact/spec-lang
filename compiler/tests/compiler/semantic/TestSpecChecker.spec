@@ -48,7 +48,6 @@ Class of SpecUnitTest is TestSpecChecker{
 			'stdlib/src/base/iterator/LoopControl.spec',
 			'stdlib/src/base/sys/Loops.spec',
 			'stdlib/src/base/sys/Mem.spec',
-			'stdlib/src/base/sys/Thread.spec',
 			'stdlib/src/base/sys/Defer.spec',
 			'stdlib/src/base/sys/Lazy.spec',
 			'stdlib/src/base/sys/SpinLock.spec',

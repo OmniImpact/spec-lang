@@ -260,8 +260,11 @@ jobs:
           if [ ! -f bootstrap/sysabi-linux.ll ] && [ -f bootstrap/sysabi-linux.ll.gz ]; then
             gzip -dc bootstrap/sysabi-linux.ll.gz > bootstrap/sysabi-linux.ll
           fi
+          if [ ! -f bootstrap/runtime-linux.ll ] && [ -f bootstrap/runtime-linux.ll.gz ]; then
+            gzip -dc bootstrap/runtime-linux.ll.gz > bootstrap/runtime-linux.ll
+          fi
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
-              -fno-omit-frame-pointer -c bootstrap/spec_runtime.c -o /tmp/spec_rt_asan.o -pthread
+              -fno-omit-frame-pointer -Wno-override-module -x ir -c bootstrap/runtime-linux.ll -o /tmp/spec_rt_asan.o
           clang -O1 -g -fsanitize=address,undefined -fno-sanitize-recover=undefined \
               -fno-omit-frame-pointer -Wno-override-module bootstrap/spec.ll bootstrap/sysabi-linux.ll /tmp/spec_rt_asan.o \
               -o bin/spec-asan -pthread -lm -ldl -no-pie

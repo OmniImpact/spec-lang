@@ -65,8 +65,8 @@
     {
       "long": "emit-runtime",
       "type": "string",
-      "arg": "file.c",
-      "description": "Emit concatenated C runtime prelude to file"
+      "arg": "file.ll",
+      "description": "Emit pure-LLVM OS runtime IR to file"
     },
     {
       "short": "O",
