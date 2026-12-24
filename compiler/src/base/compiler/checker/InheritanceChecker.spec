@@ -1010,7 +1010,7 @@ Class is InheritanceChecker{
 						tc:addError(line: fm:line, msg: "Held field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized (Spec does not have null).");
 					} else {
 						local Boolean is isPubDefaultStr: !fm:hasModifier(kw: Keyword:LOCAL) && fSem:isStringLike();
-						if { !classHasInit && !isPubDefaultStr } then {
+						if { !classHasInit && !isPubDefaultStr && classDef:declKind != 'Interface' } then {
 							tc:addError(line: fm:line, msg: "Field '{{fm:name}}' of type '{{fSem:toDisplayString()}}' in class '{{classDef:name}}' must be initialized or assigned in 'init' (Spec does not have null).");
 						}
 					}
