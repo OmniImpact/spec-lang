@@ -42,9 +42,17 @@ Class is MatchChecker{
 
 	Function of SemType is checkMatchArmYield(Expression is val, SemType is expected){
 		local CheckerScopeState is savedArm: tc:saveScopeState();
+		local Boolean is armIsVoidBlock: match(on: val, when: [
+			Expression:AnonFn: local Function of Boolean(Type is rt, [Parameter] is _ps, [Statement] is _bd){
+				return rt:name == '' || rt:name == tc:names:voidName();
+			},
+			else: { false }
+		]);
 		if { !expected:isEmpty() && !expected:isVoid() } then {
 			tc:inValueBranch: true;
 			tc:currentYieldExpectedSem: expected;
+		} else if { armIsVoidBlock } then {
+			tc:inBranchClosure: true;
 		}
 		tc:inferExpressionType(expr: val);
 		tc:restoreScopeState(state: savedArm);

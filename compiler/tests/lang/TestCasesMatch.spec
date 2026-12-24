@@ -89,6 +89,37 @@ Class of SpecUnitTest is TestCasesMatch{
 		]);
 		Assert:areEqualString('newline', esc);
 	}
+
+	local Function of Boolean is matchArmReturnHelper(JobKind is kind, Boolean is early){
+		match kind when [
+			JobKind:sync: {
+				if { early } then { return true; }
+			},
+			else: {}
+		]
+		return false;
+	}
+
+	Function is testStatementMatchArmReturnsFromEnclosingMethod(){
+		Assert:isTrue(matchArmReturnHelper(kind: JobKind:sync, early: true));
+		Assert:isFalse(matchArmReturnHelper(kind: JobKind:sync, early: false));
+		Assert:isFalse(matchArmReturnHelper(kind: JobKind:async, early: true));
+	}
+
+	Function is testStatementMatchArmRejectsEmptyReturnInNonVoidMethod(){
+		local String is src: '''
+Class is BadMatchReturn{
+	Function of Boolean is check(String is s){
+		match s when [
+			'a': { return; },
+			else: {}
+		]
+		return true;
+	}
+}
+''';
+		Assert:compilerRejects(source: src, expect: 'found empty return');
+	}
 }
 Class of Enum is MachineState{
 	replace [String] is namespace: ['test'];
