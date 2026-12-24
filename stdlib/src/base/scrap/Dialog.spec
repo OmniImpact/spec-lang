@@ -138,7 +138,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		local DrawContext is ctx: paintCtx;
 		theme:background:render(ctx: ctx, x: 0, y: 0, w: w, h: h, scaleFactor: scale:factor * theme:sizes:uiScaleFactor);
 		if { hasContent } then {
-			if { layoutDirty } then {
+			if { layoutDirty || content:layoutDirty } then {
 				content:applyTheme(theme: theme);
 				content:setScale(scale: scale);
 				content:measure(c: Constraints(minW: w, maxW: w, minH: h, maxH: h));
@@ -390,7 +390,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		Float is heightPt: 200.0,
 		Float is minWidthPt: 300.0,
 		Float is minHeightPt: 140.0,
-		Float is padPt: 20.0,
+		Float is padPt: 12.0,
 		Boolean is centerMessage: true,
 		Boolean is closeOnAction: true
 	){
@@ -428,7 +428,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 			child: Column(
 				children: Array([bodyMsg, buttonRow]),
 				flexFlags: Array([true, false]),
-				gapPt: 16.0
+				gapPt: 10.0
 			)
 		);
 		return Dialog(

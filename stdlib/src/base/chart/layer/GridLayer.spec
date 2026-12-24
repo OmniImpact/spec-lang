@@ -65,6 +65,17 @@ Class of IChartLayer is GridLayer{
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }
 
+	local held Function of String is formatTickValue(Float is val){
+		local Boolean is neg: val < 0.0;
+		local Float is absVal: if { val < 0.0 } then { 0.0 - val } else { val };
+		local Int is tenths: ((absVal * 10.0) + 0.5) as Int;
+		local Int is whole: tenths / 10;
+		local Int is frac: tenths % 10;
+		local String is prefix: if { neg && tenths > 0 } then { '-' } else { '' };
+		if { frac == 0 } then { return "{{prefix}}{{whole}}"; }
+		return "{{prefix}}{{whole}}.{{frac}}";
+	}
+
 	replace Function is draw(DrawContext is ctx, ChartViewport is vp, Theme is theme){
 		if { !visible || vp:plotW <= 0 || vp:plotH <= 0 } then { return; }
 		if { showBackground } then {
@@ -87,8 +98,7 @@ Class of IChartLayer is GridLayer{
 				}
 				if { showYLabels && vp:plotX > 6 } then {
 					local Float is val: vp:maxY - frac * (vp:maxY - vp:minY);
-					local Int is iv: (val + 0.5) as Int;
-					local String is txt: "{{iv}}{{unitSuffix}}";
+					local String is txt: "{{GridLayer:formatTickValue(val: val)}}{{unitSuffix}}";
 					local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: ph);
 					local Int is lx: vp:plotX - tw - 6;
 					if { lx < vp:originX + 2 } then { lx: vp:originX + 2; }

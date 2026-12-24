@@ -101,9 +101,9 @@ Class of Dialog is AboutDialog{
 
 		local Node is body: Center(
 			child: Padding(
-				all: 20.0,
+				all: 10.0,
 				child: Column(
-					gapPt: 10.0,
+					gapPt: 6.0,
 					children: kids
 				)
 			)
@@ -116,8 +116,8 @@ Class of Dialog is AboutDialog{
 			theme: theme,
 			widthPt: 0.0,
 			heightPt: 0.0,
-			minWidthPt: 380.0,
-			minHeightPt: 200.0,
+			minWidthPt: 360.0,
+			minHeightPt: 140.0,
 			content: body,
 			hasContent: true,
 			onTick: local Function(Int is nowMs){
@@ -129,9 +129,10 @@ Class of Dialog is AboutDialog{
 	local Function is emitProcessStats(Int is pid, Int is cpuMs, Int is cpuPct, Int is memKb){
 		local Int is memMb: memKb / 1024;
 		local Int is memTenths: ((memKb % 1024) * 10) / 1024;
-		local String is line: "PID {{pid}}  |  CPU {{cpuMs}} ms ({{cpuPct}}%)  |  Mem {{memMb}}.{{memTenths}} MB";
+		local String is line: "PID {{pid}} | CPU {{cpuMs}} ms ({{cpuPct}}%) | Mem {{memMb}}.{{memTenths}} MB";
 		lastStatsText: line;
 		statsLabel:setText(next: line);
+		statsLabel:invalidate();
 	}
 
 	## Immediately refreshes PID, CPU, and RSS memory counters.
