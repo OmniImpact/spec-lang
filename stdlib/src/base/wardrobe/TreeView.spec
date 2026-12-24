@@ -21,6 +21,7 @@ Class of Node is TreeView{
 	Boolean is showColumnLeaders: true;
 	Float is firstColWidthPt: 0.0;
 	Boolean is resizableFirstCol: true;
+	Boolean is autoFitOnResize: false;
 	String is selectedId: '';
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
@@ -52,6 +53,7 @@ Class of Node is TreeView{
 		Boolean is showColumnLeaders: true,
 		Float is firstColWidthPt: 0.0,
 		Boolean is resizableFirstCol: true,
+		Boolean is autoFitOnResize: false,
 		String is plusIconSvg: '',
 		String is minusIconSvg: '',
 		String is eyeOnIconSvg: '',
@@ -73,6 +75,7 @@ Class of Node is TreeView{
 		:showColumnLeaders: showColumnLeaders;
 		:firstColWidthPt: firstColWidthPt;
 		:resizableFirstCol: resizableFirstCol;
+		:autoFitOnResize: autoFitOnResize;
 		:plusIconSvg: plusIconSvg;
 		:minusIconSvg: minusIconSvg;
 		:eyeOnIconSvg: eyeOnIconSvg;
@@ -317,8 +320,46 @@ Class of Node is TreeView{
 		local Int is innerH: bounds:height - hdrH - ins * 2;
 		if { innerW < 0 } then { innerW: 0; }
 		if { innerH < 0 } then { innerH: 0; }
+		applyAutoFitFirstCol(innerW: innerW, innerH: innerH);
 		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
 		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
+	}
+
+	local Function is applyAutoFitFirstCol(Int is innerW, Int is innerH){
+		if { !autoFitOnResize || firstColWidthPt > 0.0 } then { return; }
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is effSc: activeScale:factor * uiSf;
+		if { effSc <= 0.0 } then { effSc: 1.0; }
+		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is ind: bodyNode:indentPx();
+		local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		if { padX < 2 } then { padX: 2; }
+		local Int is gapPx: bodyNode:colGapPx();
+		local Array of Int is widths: bodyNode:computeColWidthsPx(fpx: fpx);
+		local Int is trailW: bodyNode:totalTrailingColsWidthPx(widths: widths, gapPx: gapPx);
+		if { trailW <= 0 } then {
+			bodyNode:firstColWidthPt: 0.0;
+			return;
+		}
+		local Int is totalH: bodyNode:flatNodes:length() * bodyNode:rowHeightPx();
+		local Int is sbW: if({ totalH > innerH }, { bodyScroll:scrollbarSizePx() }, { 0 });
+		local Int is availW: innerW - sbW;
+		local Int is natFirstW: bodyNode:naturalFirstColWidthPx(fpx: fpx, ind: ind, padX: padX);
+		local Int is overhead: gapPx + trailW + padX * 2;
+		local Float is prevPt: bodyNode:firstColWidthPt;
+		local Float is nextPt: 0.0;
+		if { natFirstW + overhead > availW } then {
+			local Int is fitW: availW - overhead;
+			local Int is minFirstW: (natFirstW * 30) / 100;
+			local Int is chosenW: if({ fitW < minFirstW }, { minFirstW }, { fitW });
+			if { chosenW < 0 } then { chosenW: 0; }
+			nextPt: (chosenW as Float) / effSc;
+		}
+		if { nextPt != prevPt } then {
+			bodyNode:firstColWidthPt: nextPt;
+			bodyNode:markLayoutDirty();
+			bodyScroll:markLayoutDirty();
+		}
 	}
 
 	local Function of Int is firstColDividerX(){

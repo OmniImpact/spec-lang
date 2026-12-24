@@ -74,7 +74,8 @@ Class of Node is TreeBody{
 		return if({ h < 16 }, { 16 }, { h });
 	}
 
-	local Function of Int is indentPx(){
+	## Returns the per-depth horizontal indentation in pixels.
+	Function of Int is indentPx(){
 		local Int is ind: :px(pt: 12.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ ind < 10 }, { 10 }, { ind });
 	}
@@ -84,7 +85,8 @@ Class of Node is TreeBody{
 		return revealT:step(nowMs: nowMs);
 	}
 
-	local Function of Int is colGapPx(){
+	## Returns the horizontal gap between trailing columns in pixels.
+	Function of Int is colGapPx(){
 		local Int is g: :px(pt: 12.0 * activeTheme:sizes:uiScaleFactor);
 		return if({ g < 8 }, { 8 }, { g });
 	}
@@ -148,6 +150,22 @@ Class of Node is TreeBody{
 			c: c + 1;
 		}
 		return sum;
+	}
+
+	## Returns the natural content width (px) of the first (tree label) column.
+	Function of Int is naturalFirstColWidthPx(Int is fpx, Int is ind, Int is padX){
+		local Int is maxFirstW: 0;
+		local Int is i: 0;
+		while { i < flatNodes:length() } {
+			local TreeNode is n: flatNodes:get(index: i);
+			local Int is d: flatDepths:get(index: i);
+			local Int is iconSpace: if({ n:iconSvg:length() > 0 }, { fpx + 4 }, { 0 });
+			local Int is labelX: padX + (d + 1) * ind + 2 + iconSpace;
+			local Int is lw: labelX + DrawContext:measureWidth(text: n:label, pixelHeight: fpx, bold: n:expandable) + padX;
+			if { lw > maxFirstW } then { maxFirstW: lw; }
+			i: i + 1;
+		}
+		return maxFirstW;
 	}
 
 	## Measures the desired size of this node within [c].

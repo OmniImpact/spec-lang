@@ -122,8 +122,10 @@ Class of Node is Bar{
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is padX: px(pt: activeTheme:sizes:controlPaddingPt * uiSf);
 		local Size is lsz: leftRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Int is availRight: bounds:width - (padX * 2) - (if({ lsz:width > 0 }, { lsz:width + padX }, { 0 }));
+		if { availRight < 0 } then { availRight: 0; }
 		local Size is csz: centerRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
-		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: bounds:width, minH: 0, maxH: bounds:height));
+		local Size is rsz: rightRow:measure(c: Constraints(minW: 0, maxW: availRight, minH: 0, maxH: bounds:height));
 		local Int is ly: bounds:y + ((bounds:height - lsz:height) / 2);
 		local Int is cy: bounds:y + ((bounds:height - csz:height) / 2);
 		local Int is ry: bounds:y + ((bounds:height - rsz:height) / 2);
