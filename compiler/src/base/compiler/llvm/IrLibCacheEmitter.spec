@@ -451,7 +451,7 @@ Class is IrLibCacheEmitter{
 			}
 			each sst0:itableFns { ([String] is irow)
 				each irow { (String is ifn)
-					if { ifn != '' && ifn != 'null' } then { enqueueFn(ifn); }
+					if { ifn != '' && ifn != 'null' && !ifn:startsWith(prefix: '__field__:') } then { enqueueFn(ifn); }
 				}
 			}
 			each sst0:metaMethodFns { (String is mf)
