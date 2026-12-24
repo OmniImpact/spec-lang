@@ -27,17 +27,17 @@ Class of SectionH is SectionH{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
 			children,
 			flexFlags,
-			StitchBind:float(prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
-			StitchBind:bool(prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
-			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: segmented, onUpdate: local Function(Boolean is v){ :segmented: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
 			options,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(index: v); invalidate(); }),
+			StitchBind:int(bag: signals(), prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(index: v); invalidate(); }),
 			onSelect,
 			onReorder
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

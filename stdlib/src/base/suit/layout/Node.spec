@@ -260,6 +260,11 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		nodeSignals:track(slot: slot, emitter: emitter, collector: collector);
 	}
 
+	## Returns this node's [SignalBag] for automatic subscription cleanup on [dispose].
+	Function of SignalBag is signals(){
+		return nodeSignals;
+	}
+
 	## Binds static or reactive [prop] to [setVisible], tracking any subscription in this node's [SignalBag].
 	Function is bindVisible(Boolean | BoolEmitter is prop){
 		local Node is selfRef: :;

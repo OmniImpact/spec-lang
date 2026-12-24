@@ -29,19 +29,19 @@ Class of Bar is Bar{
 		Function is onRightClick: local Function(Int is _x, Int is _y){}
 	){
 		(
-			StitchBind:text(prop: leftText, onUpdate: local Function(String is v){ :leftText: v; invalidate(); }),
-			StitchBind:text(prop: centerText, onUpdate: local Function(String is v){ :centerText: v; invalidate(); }),
-			StitchBind:text(prop: rightText, onUpdate: local Function(String is v){ :rightText: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: leftText, onUpdate: local Function(String is v){ :leftText: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: centerText, onUpdate: local Function(String is v){ :centerText: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: rightText, onUpdate: local Function(String is v){ :rightText: v; invalidate(); }),
 			leftWidgets,
 			centerWidgets,
 			rightWidgets,
-			StitchBind:bool(prop: drawTopBorder, onUpdate: local Function(Boolean is v){ :drawTopBorder: v; invalidate(); }),
-			StitchBind:bool(prop: drawBottomBorder, onUpdate: local Function(Boolean is v){ :drawBottomBorder: v; invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			StitchBind:bool(prop: rightInteractive, onUpdate: local Function(Boolean is v){ :rightInteractive: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: drawTopBorder, onUpdate: local Function(Boolean is v){ :drawTopBorder: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: drawBottomBorder, onUpdate: local Function(Boolean is v){ :drawBottomBorder: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: rightInteractive, onUpdate: local Function(Boolean is v){ :rightInteractive: v; invalidate(); }),
 			onRightClick
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

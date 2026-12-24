@@ -18,10 +18,10 @@ Class of Triangle is Triangle{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:int(prop: direction, onUpdate: local Function(Int is v){ :direction: v; invalidate(); }),
-			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
-			StitchBind:int(prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); })
+			StitchBind:int(bag: signals(), prop: direction, onUpdate: local Function(Int is v){ :direction: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

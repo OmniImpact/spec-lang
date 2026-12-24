@@ -24,13 +24,13 @@ Class of Panel is Panel{
 	){
 		(
 			child,
-			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
-			StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ setPaddingPt(all: v); invalidate(); })
+			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: paddingPt, onUpdate: local Function(Float is v){ setPaddingPt(all: v); invalidate(); })
 		);
 		bindMarginPt(prop: marginPt);
 		bindVisible(prop: visible);
 		bindEnabled(prop: enabled);
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

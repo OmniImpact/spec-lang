@@ -7,7 +7,9 @@ Class of IChartLayer is StackedLineLayer{
 
 	merge [[String]] is using: [
 		['base', 'chart', [ChartColorRule, ChartSeries, ChartViewport, IChartLayer]],
+		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'fabric', [Color, DrawContext]],
+		['base', 'loom', LoomLineAccum],
 		['base', 'signal', [ListEmitter, SignalBag]],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
@@ -21,8 +23,10 @@ Class of IChartLayer is StackedLineLayer{
 	Int is fillAlpha: 77;
 	Int is maxSamples: 0;
 	String is unitSuffix: '%';
+	LineOverlapMode is overlapMode: LineOverlapMode:OVERWRITE;
 	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
+	local LoomLineAccum is lineAccum: ();
 
 	## Initializes a [StackedLineLayer] accepting static [series] or a reactive [seriesEmitter].
 	replace Function is init(
@@ -34,7 +38,8 @@ Class of IChartLayer is StackedLineLayer{
 		Boolean is useSeriesColor: false,
 		Int is fillAlpha: 77,
 		Int is maxSamples: 0,
-		String is unitSuffix: '%'
+		String is unitSuffix: '%',
+		LineOverlapMode is overlapMode: LineOverlapMode:OVERWRITE
 	){
 		:name: name;
 		:visible: visible;
@@ -44,6 +49,7 @@ Class of IChartLayer is StackedLineLayer{
 		:fillAlpha: fillAlpha;
 		:maxSamples: maxSamples;
 		:unitSuffix: unitSuffix;
+		:overlapMode: overlapMode;
 		if { series:length() == 0 } then {
 			local [ChartSeries] is initList: seriesEmitter:current();
 			if { initList:length() > 0 } then {
@@ -69,6 +75,7 @@ Class of IChartLayer is StackedLineLayer{
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
 	replace Function is dispose(){
 		bag:clear();
+		lineAccum:dispose();
 		dirtyCb: local Function(){};
 	}
 
@@ -177,6 +184,11 @@ Class of IChartLayer is StackedLineLayer{
 			baseVals: topVals;
 		}
 		# Pass 2: crisp top strokes with per-segment gradient tinted by each series' own raw value.
+		local Boolean is useAccum: overlapMode != LineOverlapMode:OVERWRITE;
+		local Boolean is tintWeighted: overlapMode == LineOverlapMode:TINT_BLEND;
+		if { useAccum } then {
+			ctx:beginLineAccum(accum: lineAccum, x: vp:plotX, y: vp:plotY, w: vp:plotW, h: vp:plotH);
+		}
 		times series:length() { (Int is s)
 			local ChartSeries is sr: series:get(index: s);
 			local Array of Float is topVals: allTops:get(index: s, default: Array());
@@ -186,30 +198,33 @@ Class of IChartLayer is StackedLineLayer{
 			local Int is fixedCol: ChartViewport:resolveColor(theme: theme, color: sr:color):withAlphaByte(a: 255):toArgb();
 			local Int is j: 0;
 			while { j < count - 1 } {
-				if { useSeriesColor } then {
-					ctx:drawLineF(
-						x0: vp:xForIndex(index: j, total: count),
-						y0: vp:yForValue(value: topVals:get(index: j, default: 0.0)),
-						x1: vp:xForIndex(index: j + 1, total: count),
-						y1: vp:yForValue(value: topVals:get(index: j + 1, default: 0.0)),
-						color: fixedCol,
-						thickness: thick
+				local Float is x0: vp:xForIndex(index: j, total: count);
+				local Float is y0: vp:yForValue(value: topVals:get(index: j, default: 0.0));
+				local Float is x1: vp:xForIndex(index: j + 1, total: count);
+				local Float is y1: vp:yForValue(value: topVals:get(index: j + 1, default: 0.0));
+				if { useAccum } then {
+					local Int is ac0: if({ useSeriesColor }, { fixedCol }, { colorRule:resolve(value: rawVals:get(index: j, default: 0.0), theme: theme):toArgb() });
+					local Int is ac1: if({ useSeriesColor }, { fixedCol }, { colorRule:resolve(value: rawVals:get(index: j + 1, default: 0.0), theme: theme):toArgb() });
+					ctx:accumLineGradientF(
+						accum: lineAccum,
+						x0: x0, y0: y0, x1: x1, y1: y1,
+						color0: ac0, color1: ac1,
+						thickness: thick, tintWeighted: tintWeighted
 					);
 				} else {
-					local Int is c0: colorRule:resolve(value: rawVals:get(index: j, default: 0.0), theme: theme):toArgb();
-					local Int is c1: colorRule:resolve(value: rawVals:get(index: j + 1, default: 0.0), theme: theme):toArgb();
-					ctx:drawLineGradientF(
-						x0: vp:xForIndex(index: j, total: count),
-						y0: vp:yForValue(value: topVals:get(index: j, default: 0.0)),
-						x1: vp:xForIndex(index: j + 1, total: count),
-						y1: vp:yForValue(value: topVals:get(index: j + 1, default: 0.0)),
-						color0: c0,
-						color1: c1,
-						thickness: thick
-					);
+					if { useSeriesColor } then {
+						ctx:drawLineF(x0: x0, y0: y0, x1: x1, y1: y1, color: fixedCol, thickness: thick);
+					} else {
+						local Int is c0: colorRule:resolve(value: rawVals:get(index: j, default: 0.0), theme: theme):toArgb();
+						local Int is c1: colorRule:resolve(value: rawVals:get(index: j + 1, default: 0.0), theme: theme):toArgb();
+						ctx:drawLineGradientF(x0: x0, y0: y0, x1: x1, y1: y1, color0: c0, color1: c1, thickness: thick);
+					}
 				}
 				j++;
 			}
+		}
+		if { useAccum } then {
+			ctx:compositeLineAccum(accum: lineAccum);
 		}
 		ctx:clearClip();
 	}

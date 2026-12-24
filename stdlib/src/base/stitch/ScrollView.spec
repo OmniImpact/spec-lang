@@ -26,15 +26,15 @@ Class of ScrollView is ScrollView{
 	){
 		(
 			child,
-			StitchBind:bool(prop: horizontal, onUpdate: local Function(Boolean is v){ :horizontal: v; invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			StitchBind:bool(prop: smoothScroll, onUpdate: local Function(Boolean is v){ :smoothScroll: v; invalidate(); }),
-			StitchBind:bool(prop: showEndCaps, onUpdate: local Function(Boolean is v){ :showEndCaps: v; invalidate(); }),
-			StitchBind:bool(prop: showJumpButtons, onUpdate: local Function(Boolean is v){ :showJumpButtons: v; invalidate(); }),
-			StitchBind:float(prop: stepPt, onUpdate: local Function(Float is v){ :stepPt: v; invalidate(); }),
-			StitchBind:int(prop: stepPx, onUpdate: local Function(Int is v){ :stepPx: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: horizontal, onUpdate: local Function(Boolean is v){ :horizontal: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: smoothScroll, onUpdate: local Function(Boolean is v){ :smoothScroll: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showEndCaps, onUpdate: local Function(Boolean is v){ :showEndCaps: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showJumpButtons, onUpdate: local Function(Boolean is v){ :showJumpButtons: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: stepPt, onUpdate: local Function(Float is v){ :stepPt: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: stepPx, onUpdate: local Function(Int is v){ :stepPx: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 		setOnScroll(action: onScroll);
 	}
 }

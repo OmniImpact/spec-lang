@@ -32,20 +32,21 @@ Class of TabContainer is TabContainer{
 		(
 			titles,
 			pages,
-			StitchBind:tabEdge(prop: edge, onUpdate: local Function(TabEdge is v){ setEdge(edge: v); invalidate(); }),
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
-			StitchBind:bool(prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
-			StitchBind:bool(prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
-			StitchBind:bool(prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
-			StitchBind:float(prop: contentPaddingPt, onUpdate: local Function(Float is v){ :contentPaddingPt: v; invalidate(); }),
+			StitchBind:tabEdge(bag: signals(), prop: edge, onUpdate: local Function(TabEdge is v){ setEdge(edge: v); invalidate(); }),
+			StitchBind:int(bag: signals(), prop: selectedIndex, onUpdate: local Function(Int is v){ setSelectedIndex(idx: v); invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: draggable, onUpdate: local Function(Boolean is v){ :draggable: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: closable, onUpdate: local Function(Boolean is v){ :closable: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: useBackgroundSurface, onUpdate: local Function(Boolean is v){ :useBackgroundSurface: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: contentPaddingPt, onUpdate: local Function(Float is v){ :contentPaddingPt: v; invalidate(); }),
 			onTabChange,
 			onReorder,
 			onCloseTab,
 			onRightClickTab
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 		if { titles:length() == 0 } then {
 			local Array of String is initTitles: StitchBind:stringList(
+				bag: signals(),
 				emitter: titlesEmitter,
 				onUpdate: local Function(Array of String is v){ setTabs(titles: v, selectedIndex: :selectedIndex); invalidate(); }
 			);

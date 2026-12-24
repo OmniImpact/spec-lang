@@ -23,14 +23,14 @@ Class of GroupBox is GroupBox{
 		Node is titleTrailing: ()
 	){
 		(
-			title: StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; markLayoutDirty(); invalidate(); }),
+			title: StitchBind:text(bag: signals(), prop: title, onUpdate: local Function(String is v){ :title: v; markLayoutDirty(); invalidate(); }),
 			child: child,
-			paddingPt: StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ :paddingPt: v; markLayoutDirty(); invalidate(); }),
+			paddingPt: StitchBind:float(bag: signals(), prop: paddingPt, onUpdate: local Function(Float is v){ :paddingPt: v; markLayoutDirty(); invalidate(); }),
 			titleTrailing: titleTrailing
 		);
 		bindMarginPt(prop: marginPt);
 		bindVisible(prop: visible);
 		bindEnabled(prop: enabled);
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

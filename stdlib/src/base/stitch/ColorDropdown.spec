@@ -18,8 +18,8 @@ Class of ColorDropdown is ColorDropdown{
 		Boolean | BoolEmitter is visible: true,
 		String | TextEmitter is tooltip: ''
 	){
-		(StitchBind:color(prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }), onChange);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		(StitchBind:color(bag: signals(), prop: color, onUpdate: local Function(Color is c){ setColor(next: c); invalidate(); }), onChange);
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

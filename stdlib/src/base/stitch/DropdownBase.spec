@@ -18,10 +18,10 @@ Class of DropdownBase is DropdownBase{
 		String | TextEmitter is tooltip: ''
 	){
 		(
-			StitchBind:float(prop: popupWidthPt, onUpdate: local Function(Float is v){ :popupWidthPt: v; invalidate(); }),
-			StitchBind:float(prop: popupHeightPt, onUpdate: local Function(Float is v){ :popupHeightPt: v; invalidate(); })
+			StitchBind:float(bag: signals(), prop: popupWidthPt, onUpdate: local Function(Float is v){ :popupWidthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: popupHeightPt, onUpdate: local Function(Float is v){ :popupHeightPt: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

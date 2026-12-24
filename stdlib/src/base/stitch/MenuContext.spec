@@ -15,6 +15,6 @@ Class of MenuContext is MenuContext{
 		Boolean | BoolEmitter is visible: true
 	){
 		();
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

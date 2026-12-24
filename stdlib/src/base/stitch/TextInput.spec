@@ -32,24 +32,24 @@ Class of TextInput is TextInput{
 		Boolean | BoolEmitter is focused: false
 	){
 		(
-			StitchBind:text(prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
-			StitchBind:text(prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
-			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
-			StitchBind:bool(prop: clearable, onUpdate: local Function(Boolean is v){ :clearable: v; invalidate(); }),
-			StitchBind:bool(prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
-			StitchBind:bool(prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
-			StitchBind:bool(prop: submitOnBlur, onUpdate: local Function(Boolean is v){ :submitOnBlur: v; invalidate(); }),
-			StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
-			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
-			StitchBind:float(prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: text, onUpdate: local Function(String is v){ setText(next: v); invalidate(); }),
+			StitchBind:text(bag: signals(), prop: placeholder, onUpdate: local Function(String is v){ :placeholder: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: clearable, onUpdate: local Function(Boolean is v){ :clearable: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: borderless, onUpdate: local Function(Boolean is v){ :borderless: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: borderEffect, onUpdate: local Function(Boolean is v){ :borderEffect: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: submitOnBlur, onUpdate: local Function(Boolean is v){ :submitOnBlur: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: enabled, onUpdate: local Function(Boolean is v){ :enabled: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onChange,
 			onSubmit,
 			onUp,
 			onDown
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		setFocused(next: StitchBind:bool(prop: focused, onUpdate: local Function(Boolean is v){ setFocused(next: v); invalidate(); }));
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		setFocused(next: StitchBind:bool(bag: signals(), prop: focused, onUpdate: local Function(Boolean is v){ setFocused(next: v); invalidate(); }));
 	}
 }

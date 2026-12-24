@@ -6,7 +6,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', BoolEmitter],
+		['base', 'signal', [BoolEmitter, SignalBag]],
 		['base', 'suit', [ISuitDialog, IThemeable, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
 		['base', 'fabric', [DrawContext, PatchWorkerPool, ThemePreset]],
 		['base', 'fabric', 'svg', SvgAsset],
@@ -40,6 +40,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 	local Int is lastAppliedCursor: -1;
 	local Int is lastPatchGen: 0;
 	local SvgAsset is iconAsset: ();
+	local SignalBag is dialogSignals: ();
 
 	## Initializes a new [Dialog] instance with [title], [open].
 	replace Function is init(
@@ -362,8 +363,18 @@ Class of ISuitDialog, IThemeable is Dialog{
 		return active;
 	}
 
-	## Releases native window and canvas resources.
+	## Returns this dialog's [SignalBag] for automatic subscription cleanup on [dispose].
+	Function of SignalBag is signals(){
+		return dialogSignals;
+	}
+
+	## Releases native window, content subtree, and canvas resources.
 	replace Function is dispose(){
+		dialogSignals:clear();
+		if { hasContent } then {
+			content:setOnInvalidate(fn: {});
+			content:dispose();
+		}
 		closeWindow();
 	}
 

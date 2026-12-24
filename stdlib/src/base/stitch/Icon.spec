@@ -24,13 +24,13 @@ Class of Icon is Icon{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:svg(prop: svg, onUpdate: local Function(String is v){ setSvg(next: v); invalidate(); }),
-			StitchBind:float(prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
+			StitchBind:svg(bag: signals(), prop: svg, onUpdate: local Function(String is v){ setSvg(next: v); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
 			tintMaterial,
-			StitchBind:bool(prop: muted, onUpdate: local Function(Boolean is v){ :muted: v; invalidate(); }),
-			StitchBind:int(prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:bool(bag: signals(), prop: muted, onUpdate: local Function(Boolean is v){ :muted: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

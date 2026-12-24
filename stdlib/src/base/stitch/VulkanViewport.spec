@@ -24,15 +24,15 @@ Class of VulkanViewport is VulkanViewport{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:float(prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
-			StitchBind:bool(prop: sphereInCube, onUpdate: local Function(Boolean is v){ :sphereInCube: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: sphereInCube, onUpdate: local Function(Boolean is v){ :sphereInCube: v; invalidate(); }),
 			sphereColor,
-			StitchBind:float(prop: specularity, onUpdate: local Function(Float is v){ :specularity: v; invalidate(); }),
-			StitchBind:float(prop: reflectivity, onUpdate: local Function(Float is v){ :reflectivity: v; invalidate(); }),
-			StitchBind:float(prop: speedMult, onUpdate: local Function(Float is v){ :speedMult: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:float(bag: signals(), prop: specularity, onUpdate: local Function(Float is v){ :specularity: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: reflectivity, onUpdate: local Function(Float is v){ :reflectivity: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: speedMult, onUpdate: local Function(Float is v){ :speedMult: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

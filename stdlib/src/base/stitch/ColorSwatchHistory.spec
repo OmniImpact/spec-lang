@@ -25,13 +25,13 @@ Class of ColorSwatchHistory is ColorSwatchHistory{
 	){
 		(
 			colors,
-			StitchBind:int(prop: maxColors, onUpdate: local Function(Int is v){ :maxColors: if({ v > 0 }, { v }, { 10 }); invalidate(); }),
-			StitchBind:float(prop: swatchSizePt, onUpdate: local Function(Float is v){ :swatchSizePt: v; invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			StitchBind:bool(prop: showEmptySlots, onUpdate: local Function(Boolean is v){ :showEmptySlots: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: maxColors, onUpdate: local Function(Int is v){ :maxColors: if({ v > 0 }, { v }, { 10 }); invalidate(); }),
+			StitchBind:float(bag: signals(), prop: swatchSizePt, onUpdate: local Function(Float is v){ :swatchSizePt: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: showEmptySlots, onUpdate: local Function(Boolean is v){ :showEmptySlots: v; invalidate(); }),
 			onSelect
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }

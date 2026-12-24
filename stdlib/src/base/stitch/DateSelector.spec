@@ -37,15 +37,15 @@ Class of DateSelector is DateSelector{
 			maxDate,
 			highlightedDates,
 			highlightFill,
-			StitchBind:bool(prop: allowMonthSelect, onUpdate: local Function(Boolean is v){ :allowMonthSelect: v; invalidate(); }),
-			StitchBind:bool(prop: allowYearSelect, onUpdate: local Function(Boolean is v){ :allowYearSelect: v; invalidate(); }),
-			StitchBind:int(prop: minYear, onUpdate: local Function(Int is v){ :minYear: v; invalidate(); }),
-			StitchBind:int(prop: maxYear, onUpdate: local Function(Int is v){ :maxYear: v; invalidate(); }),
-			StitchBind:text(prop: prevIconSvg, onUpdate: local Function(String is v){ :prevIconSvg: v; invalidate(); }),
-			StitchBind:text(prop: nextIconSvg, onUpdate: local Function(String is v){ :nextIconSvg: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: allowMonthSelect, onUpdate: local Function(Boolean is v){ :allowMonthSelect: v; invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: allowYearSelect, onUpdate: local Function(Boolean is v){ :allowYearSelect: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: minYear, onUpdate: local Function(Int is v){ :minYear: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: maxYear, onUpdate: local Function(Int is v){ :maxYear: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: prevIconSvg, onUpdate: local Function(String is v){ :prevIconSvg: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: nextIconSvg, onUpdate: local Function(String is v){ :nextIconSvg: v; invalidate(); }),
 			onChange,
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

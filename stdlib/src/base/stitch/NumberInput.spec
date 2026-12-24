@@ -25,17 +25,17 @@ Class of NumberInput is NumberInput{
 		Boolean | BoolEmitter is visible: true
 	){
 		(
-			StitchBind:float(prop: value, onUpdate: local Function(Float is v){ :value: v; invalidate(); }),
-			StitchBind:float(prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
-			StitchBind:float(prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
-			StitchBind:float(prop: step, onUpdate: local Function(Float is v){ :step: if({ v > 0.0 }, { v }, { 1.0 }); invalidate(); }),
-			StitchBind:int(prop: decimals, onUpdate: local Function(Int is v){ :decimals: if({ v < 0 }, { 0 }, { v }); invalidate(); }),
-			StitchBind:text(prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
-			StitchBind:float(prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
-			StitchBind:float(prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
-			StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: value, onUpdate: local Function(Float is v){ :value: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: minVal, onUpdate: local Function(Float is v){ :minVal: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: maxVal, onUpdate: local Function(Float is v){ :maxVal: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: step, onUpdate: local Function(Float is v){ :step: if({ v > 0.0 }, { v }, { 1.0 }); invalidate(); }),
+			StitchBind:int(bag: signals(), prop: decimals, onUpdate: local Function(Int is v){ :decimals: if({ v < 0 }, { 0 }, { v }); invalidate(); }),
+			StitchBind:text(bag: signals(), prop: suffix, onUpdate: local Function(String is v){ :suffix: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: minWidthPt, onUpdate: local Function(Float is v){ :minWidthPt: v; invalidate(); }),
+			StitchBind:float(bag: signals(), prop: heightPt, onUpdate: local Function(Float is v){ :heightPt: v; invalidate(); }),
+			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onChange
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
 	}
 }

@@ -7,8 +7,7 @@ Class of Chart is Chart{
 
 	merge [[String]] is using: [
 		['base', 'chart', Chart],
-		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
-		['base', 'sys', as Conditional()]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]]
 	];
 
 	## Initializes a reactive [Chart] with [layers] and tracked emitter-backed configuration.

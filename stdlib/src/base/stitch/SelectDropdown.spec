@@ -23,14 +23,15 @@ Class of SelectDropdown is SelectDropdown{
 	){
 		(
 			options,
-			StitchBind:int(prop: selectedIndex, onUpdate: local Function(Int is v){ :selectedIndex: v; markLayoutDirty(); invalidate(); }),
-			StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			StitchBind:int(bag: signals(), prop: selectedIndex, onUpdate: local Function(Int is v){ :selectedIndex: v; markLayoutDirty(); invalidate(); }),
+			StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
 			onSelect
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 		if { options:length() == 0 } then {
 			local Array of String is initOpts: StitchBind:stringList(
+				bag: signals(),
 				emitter: optionsEmitter,
 				onUpdate: local Function(Array of String is v){
 					:options: v;

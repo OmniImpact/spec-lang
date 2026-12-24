@@ -30,7 +30,7 @@ Class of Clickable is Clickable{
 	){
 		(
 			child: child,
-			enabled: StitchBind:bool(prop: enabled, onUpdate: local Function(Boolean is v){
+			enabled: StitchBind:bool(bag: signals(), prop: enabled, onUpdate: local Function(Boolean is v){
 				:enabled: v;
 				if { !v } then {
 					hovered: false;
@@ -39,17 +39,17 @@ Class of Clickable is Clickable{
 				}
 				invalidate();
 			}),
-			selected: StitchBind:bool(prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
-			compact: StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
-			expand: StitchBind:bool(prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
-			showChrome: StitchBind:bool(prop: showChrome, onUpdate: local Function(Boolean is v){ :showChrome: v; invalidate(); }),
-			circular: StitchBind:bool(prop: circular, onUpdate: local Function(Boolean is v){ :circular: v; markLayoutDirty(); invalidate(); }),
-			diameterPt: StitchBind:float(prop: diameterPt, onUpdate: local Function(Float is v){ :diameterPt: v; markLayoutDirty(); invalidate(); }),
-			padXPt: StitchBind:float(prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; markLayoutDirty(); invalidate(); }),
-			padYPt: StitchBind:float(prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; markLayoutDirty(); invalidate(); }),
+			selected: StitchBind:bool(bag: signals(), prop: selected, onUpdate: local Function(Boolean is v){ :selected: v; invalidate(); }),
+			compact: StitchBind:bool(bag: signals(), prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
+			expand: StitchBind:bool(bag: signals(), prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
+			showChrome: StitchBind:bool(bag: signals(), prop: showChrome, onUpdate: local Function(Boolean is v){ :showChrome: v; invalidate(); }),
+			circular: StitchBind:bool(bag: signals(), prop: circular, onUpdate: local Function(Boolean is v){ :circular: v; markLayoutDirty(); invalidate(); }),
+			diameterPt: StitchBind:float(bag: signals(), prop: diameterPt, onUpdate: local Function(Float is v){ :diameterPt: v; markLayoutDirty(); invalidate(); }),
+			padXPt: StitchBind:float(bag: signals(), prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; markLayoutDirty(); invalidate(); }),
+			padYPt: StitchBind:float(bag: signals(), prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; markLayoutDirty(); invalidate(); }),
 			onClick: onClick
 		);
-		:visible: StitchBind:bool(prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
 	}
 }
