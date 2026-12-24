@@ -1,5 +1,5 @@
 #! Package base:chart:layer:graph
-#! Reactive stacked-area + crisp top-line layer driven by [ChartColor] and [ListEmitter].
+#! Pure stacked-area + crisp top-line layer driven by [ChartColor] and [ChartColorRule].
 
 ## Renders one or more [ChartSeries] stacked cumulatively with two-pass fills and strokes.
 Class of IChartLayer is StackedLineLayer{
@@ -10,7 +10,6 @@ Class of IChartLayer is StackedLineLayer{
 		['base', 'chart', 'layer', 'graph', LineOverlapMode],
 		['base', 'fabric', [Color, DrawContext]],
 		['base', 'loom', LoomLineAccum],
-		['base', 'signal', [ListEmitter, SignalBag]],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -24,16 +23,14 @@ Class of IChartLayer is StackedLineLayer{
 	Int is maxSamples: 0;
 	String is unitSuffix: '%';
 	LineOverlapMode is overlapMode: LineOverlapMode:OVERWRITE;
-	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
 	local LoomLineAccum is lineAccum: ();
 
-	## Initializes a [StackedLineLayer] accepting static [series] or a reactive [seriesEmitter].
+	## Initializes a [StackedLineLayer] with static [series] and rendering options.
 	replace Function is init(
 		String is name: 'stacked-line',
 		Boolean is visible: true,
 		Array of ChartSeries is series: Array(),
-		ListEmitter of ChartSeries is seriesEmitter: (),
 		ChartColorRule is colorRule: (),
 		Boolean is useSeriesColor: false,
 		Int is fillAlpha: 77,
@@ -50,31 +47,27 @@ Class of IChartLayer is StackedLineLayer{
 		:maxSamples: maxSamples;
 		:unitSuffix: unitSuffix;
 		:overlapMode: overlapMode;
-		if { series:length() == 0 } then {
-			local [ChartSeries] is initList: seriesEmitter:current();
-			if { initList:length() > 0 } then {
-				:series: Array(initList);
-			}
-			bag:track(slot: 'series', emitter: seriesEmitter, collector: seriesEmitter:collect(
-				onEmit: local Function([ChartSeries] is next){
-					:series: Array(next);
-					local Function() is cb: dirtyCb;
-					cb();
-				}
-			));
-		}
 	}
 
 	replace Function of String is layerName(){ name }
 	replace Function of Boolean is isVisible(){ visible }
-	replace Function is setVisible(Boolean is next){
-		visible: next;
+
+	## Requests a chart redraw via the callback registered by [bindDirty].
+	Function is markDirty(){
 		local Function() is cb: dirtyCb;
 		cb();
 	}
+
+	replace Function is setVisible(Boolean is next){
+		visible: next;
+		markDirty();
+	}
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
+	## Subclass hook called during [dispose] before clearing the dirty callback.
+	Function is onLayerDispose(){}
+
 	replace Function is dispose(){
-		bag:clear();
+		onLayerDispose();
 		lineAccum:dispose();
 		dirtyCb: local Function(){};
 	}

@@ -1,5 +1,5 @@
 #! Package base:chart:layer:graph
-#! Reusable top-two-thirds filled-arc gauge layer driven by [FloatEmitter] and [ChartColorRule].
+#! Pure top-two-thirds filled-arc gauge layer driven by [ChartColorRule].
 
 ## Renders a 240-degree arc gauge filling left-to-right with threshold tinting and a centered label.
 Class of IChartLayer is ArcGaugeLayer{
@@ -9,7 +9,6 @@ Class of IChartLayer is ArcGaugeLayer{
 		['base', 'chart', [ChartColorRule, ChartViewport, IChartLayer]],
 		['base', 'fabric', [Color, DrawContext, FillStyle, SolidFill]],
 		['base', 'math', as Math()],
-		['base', 'signal', [FloatEmitter, SignalBag, TextEmitter]],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -23,17 +22,14 @@ Class of IChartLayer is ArcGaugeLayer{
 	ChartColorRule is colorRule: ();
 	Float is strokeWidthPt: 9.0;
 	Float is cornerRadiusPt: 2.0;
-	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
 
-	## Initializes an [ArcGaugeLayer] with optional reactive [valueEmitter] and [labelEmitter].
+	## Initializes an [ArcGaugeLayer] with static geometry, value, and labels.
 	replace Function is init(
 		String is name: 'arc-gauge',
 		Boolean is visible: true,
 		Float is value: 0.0,
-		FloatEmitter is valueEmitter: (initial: 0.0),
 		String is label: '',
-		TextEmitter is labelEmitter: (initial: ''),
 		Boolean is showLabel: true,
 		String is bottomLabel: '',
 		ChartColorRule is colorRule: (),
@@ -49,40 +45,27 @@ Class of IChartLayer is ArcGaugeLayer{
 		:colorRule: colorRule;
 		:strokeWidthPt: strokeWidthPt;
 		:cornerRadiusPt: cornerRadiusPt;
-		local Float is initVal: valueEmitter:current();
-		if { value == 0.0 && initVal != 0.0 } then {
-			:value: initVal;
-		}
-		bag:track(slot: 'value', emitter: valueEmitter, collector: valueEmitter:collect(
-			onEmit: local Function(Float is next){
-				:value: next;
-				local Function() is cb: dirtyCb;
-				cb();
-			}
-		));
-		local String is initLbl: labelEmitter:current();
-		if { label:length() == 0 && initLbl:length() > 0 } then {
-			:label: initLbl;
-		}
-		bag:track(slot: 'label', emitter: labelEmitter, collector: labelEmitter:collect(
-			onEmit: local Function(String is next){
-				:label: next;
-				local Function() is cb: dirtyCb;
-				cb();
-			}
-		));
 	}
 
 	replace Function of String is layerName(){ name }
 	replace Function of Boolean is isVisible(){ visible }
-	replace Function is setVisible(Boolean is next){
-		visible: next;
+
+	## Requests a chart redraw via the callback registered by [bindDirty].
+	Function is markDirty(){
 		local Function() is cb: dirtyCb;
 		cb();
 	}
+
+	replace Function is setVisible(Boolean is next){
+		visible: next;
+		markDirty();
+	}
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
+	## Subclass hook called during [dispose] before clearing the dirty callback.
+	Function is onLayerDispose(){}
+
 	replace Function is dispose(){
-		bag:clear();
+		onLayerDispose();
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }

@@ -8,7 +8,6 @@ Class of IChartLayer is GridLayer{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartViewport, IChartLayer]],
 		['base', 'fabric', DrawContext],
-		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -23,7 +22,6 @@ Class of IChartLayer is GridLayer{
 	Array of String is xLabels: Array();
 	String is unitSuffix: '%';
 	Int is lineAlpha: 44;
-	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
 
 	## Initializes a [GridLayer] with divisions, borders, and optional axis labels.
@@ -53,14 +51,22 @@ Class of IChartLayer is GridLayer{
 
 	replace Function of String is layerName(){ name }
 	replace Function of Boolean is isVisible(){ visible }
-	replace Function is setVisible(Boolean is next){
-		visible: next;
+	## Requests a chart redraw via the callback registered by [bindDirty].
+	Function is markDirty(){
 		local Function() is cb: dirtyCb;
 		cb();
 	}
+
+	replace Function is setVisible(Boolean is next){
+		visible: next;
+		markDirty();
+	}
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
+	## Subclass hook called during [dispose] before clearing the dirty callback.
+	Function is onLayerDispose(){}
+
 	replace Function is dispose(){
-		bag:clear();
+		onLayerDispose();
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }

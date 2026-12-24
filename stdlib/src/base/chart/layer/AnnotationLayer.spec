@@ -8,7 +8,6 @@ Class of IChartLayer is AnnotationLayer{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartAnnotation, ChartViewport, IChartLayer]],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'signal', SignalBag],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -16,7 +15,6 @@ Class of IChartLayer is AnnotationLayer{
 	String is name: 'annotations';
 	Boolean is visible: true;
 	Array of ChartAnnotation is annotations: Array();
-	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
 
 	## Initializes an [AnnotationLayer] with [annotations].
@@ -32,14 +30,22 @@ Class of IChartLayer is AnnotationLayer{
 
 	replace Function of String is layerName(){ name }
 	replace Function of Boolean is isVisible(){ visible }
-	replace Function is setVisible(Boolean is next){
-		visible: next;
+	## Requests a chart redraw via the callback registered by [bindDirty].
+	Function is markDirty(){
 		local Function() is cb: dirtyCb;
 		cb();
 	}
+
+	replace Function is setVisible(Boolean is next){
+		visible: next;
+		markDirty();
+	}
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
+	## Subclass hook called during [dispose] before clearing the dirty callback.
+	Function is onLayerDispose(){}
+
 	replace Function is dispose(){
-		bag:clear();
+		onLayerDispose();
 		dirtyCb: local Function(){};
 	}
 	replace Function of String is hoverText(Int is _relX, ChartViewport is _vp){ return ''; }

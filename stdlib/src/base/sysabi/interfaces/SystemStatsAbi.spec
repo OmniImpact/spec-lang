@@ -5,7 +5,7 @@
 Interface is SystemStatsAbi{
 	replace [String] is namespace: ['base', 'sysabi', 'interfaces'];
 
-	## Returns capability bitmask: `1`=MEMORY, `2`=GPU_USAGE, `4`=GPU_MEMORY, `8`=CPU_TEMP, `16`=CORE_CPU, `32`=NETWORK.
+	## Returns capability bitmask: `1`=MEMORY, `2`=GPU_USAGE, `4`=GPU_MEMORY, `8`=CPU_TEMP, `16`=CORE_CPU, `32`=NETWORK, `64`=CPU_FREQ.
 	Function of Int is supportedCapabilities();
 
 	## Writes memory and swap counters into [outBuf] (capacity [outCap]) as a tab-separated
@@ -25,6 +25,9 @@ Interface is SystemStatsAbi{
 
 	## Returns current CPU package temperature in millidegrees Celsius, or `-1` if unavailable.
 	Function of Int is readCpuTempMillic();
+
+	## Returns current CPU clock frequency in MHz, or `-1` if unavailable.
+	Function of Int is readCpuFreqMhz();
 
 	## Writes per-core cumulative CPU ticks into [outBuf] (capacity [outCap]) as
 	## `<total>\t<idle>` lines separated by `\n`, NUL-terminated.

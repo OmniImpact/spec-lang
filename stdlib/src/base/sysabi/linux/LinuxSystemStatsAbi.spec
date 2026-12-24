@@ -130,6 +130,9 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		if { findCpuTempMillic(lc: lc) > 0 } then {
 			caps: caps | 8;
 		}
+		if { readCpuFreqMhzWith(lc: lc) > 0 } then {
+			caps: caps | 64;
+		}
 		return caps;
 	}
 
@@ -307,6 +310,38 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		local LinuxLibcProcess is lc: ();
 		if { !lc:load() } then { return -1; }
 		return findCpuTempMillic(lc: lc);
+	}
+
+	local Function of Int is readCpuFreqMhzWith(LinuxLibcProcess is lc){
+		local String is khzRaw: readProcText(lc: lc, path: '/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq'):trim();
+		if { khzRaw:length() > 0 } then {
+			local Int is mhz: parseUInt(s: khzRaw) / 1000;
+			if { mhz > 0 } then { return mhz; }
+		}
+		local String is info: readProcText(lc: lc, path: '/proc/cpuinfo');
+		if { info:length() > 0 } then {
+			local Array of String is lines: info:split(delimiter: "\n");
+			times lines:length() { (Int is i)
+				local String is line: lines:get(index: i, default: '');
+				if { line:startsWith(prefix: 'cpu MHz') } then {
+					local Int is colon: line:indexOf(search: ':');
+					if { colon >= 0 } then {
+						local String is val: line:substring(start: colon + 1, end: line:length()):trim();
+						local Int is dot: val:indexOf(search: '.');
+						local String is whole: if({ dot > 0 }, { val:substring(start: 0, end: dot) }, { val });
+						local Int is mhz2: parseUInt(s: whole);
+						if { mhz2 > 0 } then { return mhz2; }
+					}
+				}
+			}
+		}
+		return -1;
+	}
+
+	replace Function of Int is readCpuFreqMhz(){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return -1; }
+		return readCpuFreqMhzWith(lc: lc);
 	}
 
 	replace Function of Int is readCoreCpuStats(Int is outBuf, Int is outCap){

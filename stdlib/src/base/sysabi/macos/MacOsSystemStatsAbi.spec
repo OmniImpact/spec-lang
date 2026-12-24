@@ -636,4 +636,10 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 		mib:free();
 		return writeLine(line: rows:join(separator: "\n"), outBuf: outBuf, outCap: outCap);
 	}
+
+	replace Function of Int is readCpuFreqMhz(){
+		local Int is hz: sysctlI64(name: 'hw.cpufrequency');
+		if { hz <= 0 } then { return -1; }
+		return hz / 1000000;
+	}
 }

@@ -282,14 +282,103 @@ Class of ProcessAbi is WindowsProcessAbi{
 		return p;
 	}
 
-	## Best-effort Windows process snapshot via `CreateToolhelp32Snapshot` + `Process32FirstW`/`Process32NextW`.
-	## Note: `PROCESSENTRY32W` offsets (`th32ParentProcessID` @ 32, `szExeFile` @ 44) should be verified natively on Windows.
+	local Function of Int is appendTokenAccount(
+		Int is hToken,
+		Int is infoClass,
+		Int is dst,
+		Int is pos,
+		Int is cap,
+		Int is tokBuf,
+		Int is nameBuf,
+		Int is domBuf,
+		Int is szBox
+	){
+		local Int is fnInfo: pfnAt(slot: 9);
+		local Int is fnLookup: pfnAt(slot: 10);
+		if { fnInfo == 0 || fnLookup == 0 } then { return pos; }
+		Mem:storeI32(ptr: szBox, byteOffset: 0, val: 0);
+		local Int is ok: DynLib:callI32(fnInfo, hToken as RawPtr, infoClass, tokBuf as RawPtr, 256, szBox as RawPtr);
+		if { ok == 0 } then { return pos; }
+		local Int is sid: Mem:loadI64(ptr: tokBuf, byteOffset: 0);
+		if { sid == 0 } then { return pos; }
+		Mem:storeI32(ptr: szBox, byteOffset: 0, val: 128);
+		Mem:storeI32(ptr: szBox, byteOffset: 4, val: 128);
+		Mem:storeI32(ptr: szBox, byteOffset: 8, val: 0);
+		local Int is lok: DynLib:callI32(
+			fnLookup,
+			0 as RawPtr,
+			sid as RawPtr,
+			nameBuf as RawPtr,
+			szBox as RawPtr,
+			domBuf as RawPtr,
+			(szBox + 4) as RawPtr,
+			(szBox + 8) as RawPtr
+		);
+		if { lok == 0 } then { return pos; }
+		return appendUtf16Name(dst: dst, pos: pos, cap: cap, wPtr: nameBuf, maxChars: 128);
+	}
+
+	local Function of Int is appendProcOwner(
+		Int is pid,
+		Int is dst,
+		Int is pos,
+		Int is cap,
+		Int is tokBuf,
+		Int is nameBuf,
+		Int is domBuf,
+		Int is hTokBox,
+		Int is szBox
+	){
+		local Int is p: pos;
+		local Int is fnOpenTok: pfnAt(slot: 8);
+		local Int is hTok: 0;
+		local Int is hp: 0;
+		if { pid > 0 && fnOpenTok != 0 && tokBuf != 0 && nameBuf != 0 && domBuf != 0 && hTokBox != 0 && szBox != 0 } then {
+			hp: Win32Process:OpenProcess(
+				dwDesiredAccess: WindowsProcessLayout:PROCESS_QUERY_LIMITED_INFORMATION as UInt32,
+				bInheritHandle: 0 as Int32,
+				dwProcessId: pid as UInt32
+			) as Int;
+			if { Win32Process:isValidHandle(h: hp) } then {
+				Mem:storeI64(ptr: hTokBox, byteOffset: 0, val: 0);
+				# TOKEN_QUERY = 0x0008
+				if { DynLib:callI32(fnOpenTok, hp as RawPtr, 8, hTokBox as RawPtr) != 0 } then {
+					hTok: Mem:loadI64(ptr: hTokBox, byteOffset: 0);
+				}
+			}
+		}
+		if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 9); }
+		p++;
+		if { hTok != 0 } then {
+			# TokenUser = 1
+			p: appendTokenAccount(hToken: hTok, infoClass: 1, dst: dst, pos: p, cap: cap, tokBuf: tokBuf, nameBuf: nameBuf, domBuf: domBuf, szBox: szBox);
+		}
+		if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 9); }
+		p++;
+		if { hTok != 0 } then {
+			# TokenPrimaryGroup = 5
+			p: appendTokenAccount(hToken: hTok, infoClass: 5, dst: dst, pos: p, cap: cap, tokBuf: tokBuf, nameBuf: nameBuf, domBuf: domBuf, szBox: szBox);
+			Win32Process:CloseHandle(hObject: hTok as RawPtr);
+		}
+		if { Win32Process:isValidHandle(h: hp) } then {
+			Win32Process:CloseHandle(hObject: hp as RawPtr);
+		}
+		return p;
+	}
+
+	## Windows process snapshot via `CreateToolhelp32Snapshot` + `Process32FirstW`/`Process32NextW`,
+	## with owner user and primary group resolved via `OpenProcessToken` + `LookupAccountSidW`.
 	replace Function of Int is listProcesses(Int is outBuf, Int is outCap){
 		local Int is snap: Win32Process:CreateToolhelp32Snapshot(
 			dwFlags: WindowsProcessLayout:TH32CS_SNAPPROCESS as UInt32,
 			th32ProcessID: 0 as UInt32
 		) as Int;
 		if { !Win32Process:isValidHandle(h: snap) } then { return 0; }
+		local Int is tokBuf: Mem:alloc(bytes: 256);
+		local Int is nameBuf: Mem:alloc(bytes: 256);
+		local Int is domBuf: Mem:alloc(bytes: 256);
+		local Int is hTokBox: Mem:alloc(bytes: 8);
+		local Int is szBox: Mem:alloc(bytes: 16);
 		local Int is pos: 0;
 		local CStructBuf is pe: (bytes: WindowsProcessLayout:SIZE_PROCESSENTRY32W);
 		if { pe:addr() != 0 } then {
@@ -305,17 +394,18 @@ Class of ProcessAbi is WindowsProcessAbi{
 				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
 				pos++;
 				pos: appendUtf16Name(dst: outBuf, pos: pos, cap: outCap, wPtr: pe:addr() + 44, maxChars: 260);
-				# Empty user/group columns (best-effort; owner SID lookup requires native verification).
-				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
-				pos++;
-				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
-				pos++;
+				pos: appendProcOwner(pid: pid, dst: outBuf, pos: pos, cap: outCap, tokBuf: tokBuf, nameBuf: nameBuf, domBuf: domBuf, hTokBox: hTokBox, szBox: szBox);
 				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 10); }
 				pos++;
 				ok: Win32Process:Process32NextW(hSnapshot: snap as RawPtr, lppe: pe:addr() as RawPtr) as Int;
 			}
 		}
 		pe:free();
+		if { szBox != 0 } then { Mem:free(ptr: szBox); }
+		if { hTokBox != 0 } then { Mem:free(ptr: hTokBox); }
+		if { domBuf != 0 } then { Mem:free(ptr: domBuf); }
+		if { nameBuf != 0 } then { Mem:free(ptr: nameBuf); }
+		if { tokBuf != 0 } then { Mem:free(ptr: tokBuf); }
 		Win32Process:CloseHandle(hObject: snap as RawPtr);
 		if { outBuf != 0 && outCap > 0 } then {
 			local Int is termIdx: if({ pos < outCap }, { pos }, { outCap - 1 });
@@ -330,7 +420,7 @@ Class of ProcessAbi is WindowsProcessAbi{
 	Function of Int is buildProcFnTable(){
 		local Int is k32: DynLib:open(path: 'kernel32.dll');
 		if { k32 == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 64);
+		local Int is t: Mem:alloc(bytes: 88);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: k32, name: 'GetCurrentProcessId'));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: k32, name: 'ExitProcess'));
@@ -343,6 +433,10 @@ Class of ProcessAbi is WindowsProcessAbi{
 		local Int is fnResume: if({ ntdll != 0 }, { DynLib:sym(handle: ntdll, name: 'NtResumeProcess') }, { 0 });
 		Mem:storeI64(ptr: t, byteOffset: 48, val: fnSuspend);
 		Mem:storeI64(ptr: t, byteOffset: 56, val: fnResume);
+		local Int is adv: DynLib:open(path: 'advapi32.dll');
+		Mem:storeI64(ptr: t, byteOffset: 64, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'OpenProcessToken') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 72, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'GetTokenInformation') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 80, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'LookupAccountSidW') }, { 0 }));
 		return t;
 	}
 

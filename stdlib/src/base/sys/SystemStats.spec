@@ -53,6 +53,11 @@ Class is SystemStats{
 		return (SystemStats:abi:supportedCapabilities() & 32) != 0;
 	}
 
+	## Returns `true` if live CPU clock frequency reporting is supported on this OS.
+	Function of Boolean is supportsCpuFreq(){
+		return (SystemStats:abi:supportedCapabilities() & 64) != 0;
+	}
+
 	local Function of Int is parseDecimalInt(String is s){
 		local Int is val: 0;
 		local Int is n: s:length();
@@ -144,6 +149,11 @@ Class is SystemStats{
 		local Int is mc: SystemStats:abi:readCpuTempMillic();
 		if { mc < 0 } then { return -1.0; }
 		return (mc as Float) / 1000.0;
+	}
+
+	## Returns current CPU clock frequency in MHz, or `-1` if unavailable.
+	Function of Int is cpuFreqMhz(){
+		return SystemStats:abi:readCpuFreqMhz();
 	}
 
 	## Reads cumulative per-core `(total, idle)` CPU tick counters.

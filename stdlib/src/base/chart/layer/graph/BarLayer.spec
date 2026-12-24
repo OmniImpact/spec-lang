@@ -1,5 +1,5 @@
 #! Package base:chart:layer:graph
-#! Reactive vertical bar-chart layer driven by [ChartColor] and [ListEmitter].
+#! Pure vertical bar-chart layer driven by [ChartColor] and [ChartColorRule].
 
 ## Draws evenly spaced vertical bars scaled to the [ChartViewport] value range.
 Class of IChartLayer is BarLayer{
@@ -8,7 +8,6 @@ Class of IChartLayer is BarLayer{
 	merge [[String]] is using: [
 		['base', 'chart', [ChartColor, ChartColorRule, ChartViewport, IChartLayer]],
 		['base', 'fabric', [Color, DrawContext]],
-		['base', 'signal', [ListEmitter, SignalBag]],
 		['base', 'struct', Array],
 		['base', 'suit', Theme]
 	];
@@ -24,15 +23,13 @@ Class of IChartLayer is BarLayer{
 	Boolean is showBorder: true;
 	Boolean is showBarLabels: false;
 	Array of String is barLabels: Array();
-	local SignalBag is bag: ();
 	local Function() is dirtyCb: local Function(){};
 
-	## Initializes a [BarLayer] accepting static [values] or a reactive [valuesEmitter].
+	## Initializes a [BarLayer] with static [values] and styling.
 	replace Function is init(
 		String is name: 'bars',
 		Boolean is visible: true,
 		Array of Float is values: Array(),
-		ListEmitter of Float is valuesEmitter: (),
 		Array of ChartColor is colors: Array(),
 		ChartColorRule is colorRule: (),
 		Int is fillAlpha: 215,
@@ -53,31 +50,27 @@ Class of IChartLayer is BarLayer{
 		:showBorder: showBorder;
 		:showBarLabels: showBarLabels;
 		:barLabels: barLabels;
-		if { values:length() == 0 } then {
-			local [Float] is initVals: valuesEmitter:current();
-			if { initVals:length() > 0 } then {
-				:values: Array(initVals);
-			}
-			bag:track(slot: 'values', emitter: valuesEmitter, collector: valuesEmitter:collect(
-				onEmit: local Function([Float] is next){
-					:values: Array(next);
-					local Function() is cb: dirtyCb;
-					cb();
-				}
-			));
-		}
 	}
 
 	replace Function of String is layerName(){ name }
 	replace Function of Boolean is isVisible(){ visible }
-	replace Function is setVisible(Boolean is next){
-		visible: next;
+
+	## Requests a chart redraw via the callback registered by [bindDirty].
+	Function is markDirty(){
 		local Function() is cb: dirtyCb;
 		cb();
 	}
+
+	replace Function is setVisible(Boolean is next){
+		visible: next;
+		markDirty();
+	}
 	replace Function is bindDirty(Function() is onDirty){ dirtyCb: onDirty; }
+	## Subclass hook called during [dispose] before clearing the dirty callback.
+	Function is onLayerDispose(){}
+
 	replace Function is dispose(){
-		bag:clear();
+		onLayerDispose();
 		dirtyCb: local Function(){};
 	}
 
