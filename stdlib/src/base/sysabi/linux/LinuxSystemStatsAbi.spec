@@ -117,7 +117,7 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 	replace Function of Int is supportedCapabilities(){
 		local LinuxLibcProcess is lc: ();
 		if { !lc:load() } then { return 0; }
-		local Int is caps: 1;
+		local Int is caps: 1 | 16 | 32;
 		local String is base: findGpuDeviceBase(lc: lc);
 		if { base:length() > 0 } then {
 			if { readProcText(lc: lc, path: "{{base}}/gpu_busy_percent"):trim():length() > 0 } then {
@@ -143,6 +143,8 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		local Int is availKb: 0;
 		local Int is buffersKb: 0;
 		local Int is cachedKb: 0;
+		local Int is swapTotalKb: 0;
+		local Int is swapFreeKb: 0;
 		local Array of String is lines: raw:split(delimiter: "\n");
 		times lines:length() { (Int is i)
 			local String is line: lines:get(index: i, default: '');
@@ -151,8 +153,10 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 			if { line:startsWith(prefix: 'MemAvailable:') } then { availKb: parseMeminfoValue(line: line); }
 			if { line:startsWith(prefix: 'Buffers:') } then { buffersKb: parseMeminfoValue(line: line); }
 			if { line:startsWith(prefix: 'Cached:') } then { cachedKb: parseMeminfoValue(line: line); }
+			if { line:startsWith(prefix: 'SwapTotal:') } then { swapTotalKb: parseMeminfoValue(line: line); }
+			if { line:startsWith(prefix: 'SwapFree:') } then { swapFreeKb: parseMeminfoValue(line: line); }
 		}
-		local String is out: "{{totalKb}}\t{{freeKb}}\t{{availKb}}\t{{buffersKb}}\t{{cachedKb}}";
+		local String is out: "{{totalKb}}\t{{freeKb}}\t{{availKb}}\t{{buffersKb}}\t{{cachedKb}}\t{{swapTotalKb}}\t{{swapFreeKb}}";
 		return writeLine(line: out, outBuf: outBuf, outCap: outCap);
 	}
 
@@ -270,18 +274,123 @@ Class of SystemStatsAbi is LinuxSystemStatsAbi{
 		return 'Linux';
 	}
 
+	local Function of Array of String is splitWhitespace(String is line){
+		local Array of String is raw: line:split(delimiter: ' ');
+		local Array of String is out: Array();
+		times raw:length() { (Int is i)
+			local String is tok: raw:get(index: i, default: ''):trim();
+			if { tok:length() > 0 } then { out:add(item: tok); }
+		}
+		return out;
+	}
+
+	local Function of String is detectArch(LinuxLibcProcess is lc){
+		local String is raw: readProcText(lc: lc, path: '/proc/cpuinfo');
+		if { raw:contains(needle: ' lm ') || raw:contains(needle: "\tlm") } then { return 'x86_64'; }
+		if { raw:contains(needle: 'CPU architecture: 8') || raw:contains(needle: 'aarch64') } then { return 'aarch64'; }
+		return '';
+	}
+
 	replace Function of Int is readHardwareInfo(Int is outBuf, Int is outCap){
 		local LinuxLibcProcess is lc: ();
 		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
 		local String is cpu: readCpuModel(lc: lc);
 		local String is gpu: readGpuModel(lc: lc);
 		local String is os: readOsName(lc: lc);
-		return writeLine(line: "{{cpu}}\t{{gpu}}\t{{os}}", outBuf: outBuf, outCap: outCap);
+		local String is host: readProcText(lc: lc, path: '/proc/sys/kernel/hostname'):trim();
+		local String is kernel: readProcText(lc: lc, path: '/proc/sys/kernel/osrelease'):trim();
+		local String is arch: detectArch(lc: lc);
+		return writeLine(line: "{{cpu}}\t{{gpu}}\t{{os}}\t{{host}}\t{{kernel}}\t{{arch}}", outBuf: outBuf, outCap: outCap);
 	}
 
 	replace Function of Int is readCpuTempMillic(){
 		local LinuxLibcProcess is lc: ();
 		if { !lc:load() } then { return -1; }
 		return findCpuTempMillic(lc: lc);
+	}
+
+	replace Function of Int is readCoreCpuStats(Int is outBuf, Int is outCap){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local String is raw: readProcText(lc: lc, path: '/proc/stat');
+		if { raw:length() == 0 } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local Array of String is rows: Array();
+		local Array of String is lines: raw:split(delimiter: "\n");
+		times lines:length() { (Int is i)
+			local String is line: lines:get(index: i, default: '');
+			if { line:startsWith(prefix: 'cpu') && line:length() > 3 } then {
+				local Int is b3: line:byteAt(index: 3, default: 0);
+				if { b3 >= 48 && b3 <= 57 } then {
+					local Array of String is f: splitWhitespace(line: line);
+					if { f:length() >= 5 } then {
+						local Int is colLimit: if { f:length() < 9 } then { f:length() } else { 9 };
+						local Int is total: 0;
+						local Int is k: 1;
+						while { k < colLimit } {
+							total: total + parseUInt(s: f:get(index: k, default: '0'));
+							k++;
+						}
+						local Int is idle: parseUInt(s: f:get(index: 4, default: '0'));
+						if { f:length() >= 6 } then {
+							idle: idle + parseUInt(s: f:get(index: 5, default: '0'));
+						}
+						rows:add(item: "{{total}}\t{{idle}}");
+					}
+				}
+			}
+		}
+		return writeLine(line: rows:join(separator: "\n"), outBuf: outBuf, outCap: outCap);
+	}
+
+	replace Function of Int is readHostStatus(Int is outBuf, Int is outCap){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local String is upRaw: readProcText(lc: lc, path: '/proc/uptime'):trim();
+		local Int is uptimeSec: 0;
+		if { upRaw:length() > 0 } then {
+			local Int is dot: upRaw:indexOf(search: '.');
+			local Int is sp: upRaw:indexOf(search: ' ');
+			local Int is cut: if { dot > 0 } then { dot } else { if { sp > 0 } then { sp } else { upRaw:length() } };
+			uptimeSec: parseUInt(s: upRaw:substring(start: 0, end: cut));
+		}
+		local String is loadRaw: readProcText(lc: lc, path: '/proc/loadavg'):trim();
+		local Array of String is lf: splitWhitespace(line: loadRaw);
+		local String is l1: lf:get(index: 0, default: '0.00');
+		local String is l5: lf:get(index: 1, default: '0.00');
+		local String is l15: lf:get(index: 2, default: '0.00');
+		return writeLine(line: "{{uptimeSec}}\t{{l1}}\t{{l5}}\t{{l15}}", outBuf: outBuf, outCap: outCap);
+	}
+
+	local Function of String is formatNetLine(LinuxLibcProcess is lc, String is rawLine){
+		local String is line: rawLine:trim();
+		local Int is colon: line:indexOf(search: ':');
+		if { colon <= 0 } then { return ''; }
+		local String is iface: line:substring(start: 0, end: colon):trim();
+		if { iface:length() == 0 || iface == 'lo' } then { return ''; }
+		local Array of String is f: splitWhitespace(line: line:substring(start: colon + 1, end: line:length()));
+		if { f:length() < 9 } then { return ''; }
+		local Int is rxBytes: parseUInt(s: f:get(index: 0, default: '0'));
+		local Int is txBytes: parseUInt(s: f:get(index: 8, default: '0'));
+		local String is state: readProcText(lc: lc, path: "/sys/class/net/{{iface}}/operstate"):trim();
+		local Int is isUp: if { state == 'up' } then { 1 } else { 0 };
+		local String is spRaw: readProcText(lc: lc, path: "/sys/class/net/{{iface}}/speed"):trim();
+		local Int is speed: if { spRaw:length() > 0 && !spRaw:startsWith(prefix: '-') } then { parseUInt(s: spRaw) } else { 0 };
+		return "{{iface}}\t{{rxBytes}}\t{{txBytes}}\t{{isUp}}\t{{speed}}";
+	}
+
+	replace Function of Int is readNetworkStats(Int is outBuf, Int is outCap){
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local String is raw: readProcText(lc: lc, path: '/proc/net/dev');
+		if { raw:length() == 0 } then { return writeLine(line: '', outBuf: outBuf, outCap: outCap); }
+		local Array of String is rows: Array();
+		local Array of String is lines: raw:split(delimiter: "\n");
+		times lines:length() { (Int is i)
+			if { i >= 2 } then {
+				local String is row: formatNetLine(lc: lc, rawLine: lines:get(index: i, default: ''));
+				if { row:length() > 0 } then { rows:add(item: row); }
+			}
+		}
+		return writeLine(line: rows:join(separator: "\n"), outBuf: outBuf, outCap: outCap);
 	}
 }

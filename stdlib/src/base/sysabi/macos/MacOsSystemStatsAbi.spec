@@ -27,4 +27,19 @@ Class of SystemStatsAbi is MacOsSystemStatsAbi{
 	}
 
 	replace Function of Int is readCpuTempMillic(){ return -1; }
+
+	replace Function of Int is readCoreCpuStats(Int is outBuf, Int is outCap){
+		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
+		return 0;
+	}
+
+	replace Function of Int is readHostStatus(Int is outBuf, Int is outCap){
+		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
+		return 0;
+	}
+
+	replace Function of Int is readNetworkStats(Int is outBuf, Int is outCap){
+		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
+		return 0;
+	}
 }
