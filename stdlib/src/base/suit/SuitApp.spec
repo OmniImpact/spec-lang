@@ -65,6 +65,9 @@ Class is SuitApp{
 	local [ISuitMenuBar] is activeMenuBarSlot: [];
 	local DrawContext is defaultDrawCtx: (canvas: SuitCanvas:EMPTY);
 	local Array of ISuitDialog is dialogs: Array();
+	local SpinLock is dialogLock: ();
+	local Boolean is hasPendingDialogTheme: false;
+	local Theme is pendingDialogTheme: ();
 	local SpinLock is secondaryLock: ();
 	local Array of SuitSecondaryWindow is secondaryWindows: Array();
 	local Array of SuitSecondaryWindow is pendingOpenSecondary: Array();
@@ -239,9 +242,18 @@ Class is SuitApp{
 			rootNode:applyTheme(theme: theme);
 			if { markLayoutDirty } then { rootNode:markLayoutDirty(); }
 		}
-		dialogs:each(action: local Function(ISuitDialog is dlg){
-			dlg:applyTheme(theme: theme);
-		});
+		if { !hasActiveWin || Thread:currentId() == windowThreadId } then {
+			dialogLock:lock();
+			Defer:push(action: { dialogLock:unlock(); });
+			dialogs:each(action: local Function(ISuitDialog is dlg){
+				dlg:applyTheme(theme: theme);
+			});
+		} else {
+			dialogLock:lock();
+			hasPendingDialogTheme: true;
+			pendingDialogTheme: theme;
+			dialogLock:unlock();
+		}
 		requestUiRedraw();
 	}
 
@@ -371,7 +383,9 @@ Class is SuitApp{
 	Function is addDialog(ISuitDialog is dlg){
 		if { hasTheme } then { dlg:applyTheme(theme: activeTheme); }
 		if { !iconAsset:isEmpty() } then { dlg:setIconAsset(asset: iconAsset); }
+		dialogLock:lock();
 		dialogs:add(item: dlg);
+		dialogLock:unlock();
 	}
 
 	## Updates the OS window title.
@@ -661,14 +675,25 @@ Class is SuitApp{
 			}
 			menuBar:syncOsMenuStates(win: win, appTitle: title);
 		}
+		local Boolean is applyDlgTheme: false;
+		local Theme is nextDlgTheme: ();
+		local [ISuitDialog] is dlgSnap: [];
+		dialogLock:lock();
+		if { hasPendingDialogTheme } then {
+			applyDlgTheme: true;
+			nextDlgTheme: pendingDialogTheme;
+			hasPendingDialogTheme: false;
+		}
+		times dialogs:length() { (Int is si)
+			dlgSnap:push(item: dialogs:get(index: si));
+		}
+		dialogLock:unlock();
 		local Float is curWinSc: win:scaleFactor();
-		local Int is di: 0;
-		while { di < dialogs:length() } {
-			local ISuitDialog is dlg: dialogs:get(index: di);
+		each dlgSnap { (ISuitDialog is dlg)
+			if { applyDlgTheme } then { dlg:applyTheme(theme: nextDlgTheme); }
 			dlg:syncScaleIfOpening(scaleFactor: curWinSc);
 			dlg:tick(nowMs: nowMs);
 			dlg:poll();
-			di: di + 1;
 		}
 		clipboard:pumpOnWindowThread(win: win);
 	}
