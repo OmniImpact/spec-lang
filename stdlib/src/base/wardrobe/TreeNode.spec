@@ -17,6 +17,7 @@ Class is TreeNode{
 	Boolean is hasToggle: false;
 	Boolean is toggled: true;
 	Boolean is canDropInto: false;
+	Boolean is canActivate: true;
 	Array of TreeNode is children: Array();
 	Array of String is columns: Array();
 
@@ -31,6 +32,7 @@ Class is TreeNode{
 		Boolean is hasToggle: false,
 		Boolean is toggled: true,
 		Boolean is canDropInto: false,
+		Boolean is canActivate: true,
 		Array of TreeNode is children: Array(),
 		Array of String is columns: Array()
 	){
@@ -43,6 +45,7 @@ Class is TreeNode{
 		:hasToggle: hasToggle;
 		:toggled: toggled;
 		:canDropInto: canDropInto;
+		:canActivate: canActivate;
 		:children: children;
 		:columns: columns;
 	}

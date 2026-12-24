@@ -509,6 +509,44 @@ Class is Window{
 		}
 	}
 
+	## Enables or removes native window border decorations.
+	Function is setDecorated(Boolean is enabled){
+		if { handle <= 0 } then { return; }
+		local Int is flag: if({ enabled }, { 1 }, { 0 });
+		if { Process:isLinux } then {
+			Window:linuxAbi:setDecorated(handle: handle, enabled: flag);
+		} else if { Process:isMacOs } then {
+			Window:macAbi:setDecorated(handle: handle, enabled: flag);
+		} else {
+			Window:winAbi:setDecorated(handle: handle, enabled: flag);
+		}
+	}
+
+	## Pins or unpins this window above normal desktop windows.
+	Function is setAlwaysOnTop(Boolean is enabled){
+		if { handle <= 0 } then { return; }
+		local Int is flag: if({ enabled }, { 1 }, { 0 });
+		if { Process:isLinux } then {
+			Window:linuxAbi:setAlwaysOnTop(handle: handle, enabled: flag);
+		} else if { Process:isMacOs } then {
+			Window:macAbi:setAlwaysOnTop(handle: handle, enabled: flag);
+		} else {
+			Window:winAbi:setAlwaysOnTop(handle: handle, enabled: flag);
+		}
+	}
+
+	## Sets window opacity [percent] (`10..100`).
+	Function is setOpacity(Int is percent){
+		if { handle <= 0 } then { return; }
+		if { Process:isLinux } then {
+			Window:linuxAbi:setOpacity(handle: handle, percent: percent);
+		} else if { Process:isMacOs } then {
+			Window:macAbi:setOpacity(handle: handle, percent: percent);
+		} else {
+			Window:winAbi:setOpacity(handle: handle, percent: percent);
+		}
+	}
+
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
 	held Function of Boolean is osMenuBarSupported(){
 		if { Process:isLinux } then { return Window:linuxAbi:supportsOsMenuBar() != 0; }

@@ -29,12 +29,14 @@ Class of Node is TreeView{
 	String is eyeOnIconSvg: '';
 	String is eyeOffIconSvg: '';
 	Boolean is reorderable: false;
+	Boolean is underlineLeaves: false;
 	Float is minWidthPt: 180.0;
 	Float is heightPt: 220.0;
 	Boolean is showBorder: true;
 	Boolean is showBackground: true;
 	Function is onSelect: local Function(TreeNode is _node){};
 	Function is onActivate: local Function(TreeNode is _node){};
+	Function is onLeafClick: local Function(TreeNode is _node){};
 	Function is onToggle: local Function(TreeNode is _node){};
 	Function is onAction: local Function(TreeNode is _node){};
 	Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
@@ -61,12 +63,14 @@ Class of Node is TreeView{
 		String is eyeOnIconSvg: '',
 		String is eyeOffIconSvg: '',
 		Boolean is reorderable: false,
+		Boolean is underlineLeaves: false,
 		Float is minWidthPt: 180.0,
 		Float is heightPt: 220.0,
 		Boolean is showBorder: true,
 		Boolean is showBackground: true,
 		Function is onSelect: local Function(TreeNode is _node){},
 		Function is onActivate: local Function(TreeNode is _node){},
+		Function is onLeafClick: local Function(TreeNode is _node){},
 		Function is onToggle: local Function(TreeNode is _node){},
 		Function is onAction: local Function(TreeNode is _node){},
 		Function is onReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){},
@@ -83,12 +87,14 @@ Class of Node is TreeView{
 		:eyeOnIconSvg: eyeOnIconSvg;
 		:eyeOffIconSvg: eyeOffIconSvg;
 		:reorderable: reorderable;
+		:underlineLeaves: underlineLeaves;
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:showBorder: showBorder;
 		:showBackground: showBackground;
 		:onSelect: onSelect;
 		:onActivate: onActivate;
+		:onLeafClick: onLeafClick;
 		:onToggle: onToggle;
 		:onAction: onAction;
 		:onReorder: onReorder;
@@ -103,6 +109,10 @@ Class of Node is TreeView{
 			onNodeActivate: local Function(TreeNode is n){
 				local Function is acb: :onActivate;
 				acb(n);
+			},
+			onLeafClick: local Function(TreeNode is n){
+				local Function is lcb: :onLeafClick;
+				lcb(n);
 			},
 			onNodeToggle: local Function(TreeNode is n, Int is rowIdx){
 				handleToggleNode(node: n, idx: rowIdx);
@@ -124,6 +134,7 @@ Class of Node is TreeView{
 		bodyNode:showColumnLeaders: showColumnLeaders;
 		bodyNode:firstColWidthPt: firstColWidthPt;
 		bodyNode:reorderable: reorderable;
+		bodyNode:underlineLeaves: underlineLeaves;
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
 		if { roots:length() == 0 } then {
@@ -206,13 +217,28 @@ Class of Node is TreeView{
 
 	## Replaces the root nodes and rebuilds the flattened visible list.
 	Function is setRoots(Array of TreeNode is roots){
+		local Int is prevHov: bodyNode:hoverIdx;
+		local String is prevHovId: '';
+		if { prevHov >= 0 && prevHov < bodyNode:flatNodes:length() } then {
+			prevHovId: bodyNode:flatNodes:get(index: prevHov):id;
+		}
 		:roots: roots;
-		bodyNode:hoverIdx: -1;
 		bodyNode:animStartIdx: -1;
 		bodyNode:animEndIdx: -1;
 		bodyNode:animCollapsing: false;
 		bodyNode:revealT:stop(snapVal: 1.0);
 		rebuildFlat();
+		local Int is nextHov: -1;
+		if { prevHovId != '' } then {
+			times bodyNode:flatNodes:length() { (Int is i)
+				if { nextHov < 0 && bodyNode:flatNodes:get(index: i):id == prevHovId } then {
+					nextHov: i;
+				}
+			}
+		} else if { prevHov >= 0 && prevHov < bodyNode:flatNodes:length() } then {
+			nextHov: prevHov;
+		}
+		bodyNode:hoverIdx: nextHov;
 	}
 
 	## Selects a node by [id].

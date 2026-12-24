@@ -30,6 +30,8 @@ Class of Node is TableBody{
 	Array of Int is rowTextTintKinds: Array();
 	Array of Array of Int is cellTextTintKinds: Array();
 	Array of Boolean is rowMuted: Array();
+	Array of Boolean is rowCanActivate: Array();
+	Int is linkCol: -1;
 	String is emptyText: '';
 	Boolean is reorderable: false;
 	Function is onReorder: local Function(Int is _from, Int is _to){};
@@ -525,7 +527,14 @@ Class of Node is TableBody{
 		ctx:setClip(x: cx + padX, y: ry, w: cw - padX * 2, h: rh);
 		local Int is li: 0;
 		while { li < lines:length() } {
-			ctx:drawText(x: cx + padX, y: startY + li * lineH, text: lines:get(index: li), color: tCol, pixelHeight: fpx);
+			local String is lineText: lines:get(index: li);
+			local Int is ly: startY + li * lineH;
+			ctx:drawText(x: cx + padX, y: ly, text: lineText, color: tCol, pixelHeight: fpx);
+			local Boolean is rowAct: if({ r < rowCanActivate:length() }, { rowCanActivate:get(index: r, default: true) }, { true });
+			if { li == 0 && c == linkCol && rowAct && lineText:length() > 0 } then {
+				local Int is lw: DrawContext:measureWidth(text: lineText, pixelHeight: fpx);
+				ctx:fillRect(x: cx + padX, y: ly + fpx, w: lw, h: 1, color: tCol);
+			}
 			li: li + 1;
 		}
 		ctx:clearClip();
@@ -564,6 +573,27 @@ Class of Node is TableBody{
 			r: r + 1;
 		}
 		return false;
+	}
+
+	local Function of Boolean is isLinkHit(Int is idx, Int is mx){
+		if { linkCol < 0 || linkCol >= colWidthsPx:length() || idx < 0 || idx >= rows:length() } then { return false; }
+		local Boolean is rowAct: if({ idx < rowCanActivate:length() }, { rowCanActivate:get(index: idx, default: true) }, { true });
+		if { !rowAct } then { return false; }
+		local Array of String is r: rows:get(index: idx);
+		if { linkCol >= r:length() } then { return false; }
+		local Int is cx: bounds:x;
+		times linkCol { (Int is ci)
+			cx: cx + colWidthsPx:get(index: ci, default: 0);
+		}
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+		local Int is maxW: colWidthsPx:get(index: linkCol, default: 0) - padX * 2;
+		if { maxW <= 0 } then { return false; }
+		local Array of String is lines: wrapAndEllipsizeLines(text: r:get(index: linkCol), maxPx: maxW, fpx: fpx, maxLines: 1);
+		if { lines:length() == 0 } then { return false; }
+		local Int is lw: DrawContext:measureWidth(text: lines:get(index: 0), pixelHeight: fpx);
+		return mx >= cx + padX && mx <= cx + padX + lw;
 	}
 
 	## Handles the handle event callback with [ev].
@@ -663,10 +693,11 @@ Class of Node is TableBody{
 			if { !pe:pressed } then {
 				local Int is idx: rowAtLocalY(relY: pe:y - bounds:y);
 				if { idx >= 0 } then {
+					local Boolean is linkHit: isLinkHit(idx: idx, mx: pe:x);
 					local Int is nowMs: Time:monotonicMs();
-					local Boolean is isDouble: (idx == lastClickRow) && (nowMs - lastClickMs <= 350);
-					lastClickRow: idx;
-					lastClickMs: nowMs;
+					local Boolean is isDouble: linkHit || ((idx == lastClickRow) && (nowMs - lastClickMs <= 350));
+					lastClickRow: if({ linkHit }, { -1 }, { idx });
+					lastClickMs: if({ linkHit }, { 0 }, { nowMs });
 					selectedIndex: idx;
 					local Function is cb: onRowClick;
 					cb(idx, pe:mods, isDouble);

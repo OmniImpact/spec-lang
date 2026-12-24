@@ -173,6 +173,86 @@ Class is Process{
 		return WindowsProcessAbi():getPid();
 	}
 
+	## Returns `true` if the current user has permission to inspect [pid].
+	Function of Boolean is canInspectPid(Int is pid){
+		return Process:abi:canInspectPid(pid: pid);
+	}
+
+	## Returns `true` if per-PID I/O byte counters are supported on this OS.
+	Function of Boolean is supportsPidIo(){
+		return (Process:abi:supportedPidMetrics() & 1) != 0;
+	}
+
+	## Returns `true` if per-PID GPU utilization is supported on this OS.
+	Function of Boolean is supportsPidGpu(){
+		return (Process:abi:supportedPidMetrics() & 2) != 0;
+	}
+
+	## Returns `true` if per-PID extended details are supported on this OS.
+	Function of Boolean is supportsPidDetails(){
+		return (Process:abi:supportedPidMetrics() & 8) != 0;
+	}
+
+	local Function of String is callPidGrowingBuffer(Int is pid, Function of Int(Int, Int, Int) is fetchFn){
+		local Int is cap: 1024;
+		local Int is tries: 0;
+		while { tries < 4 } {
+			local Int is buf: Mem:alloc(bytes: cap);
+			if { buf == 0 } then { return ''; }
+			local Int is res: fetchFn(pid, buf, cap);
+			if { res >= 0 } then {
+				local String is raw: if({ res > 0 }, { Mem:strFromBytes(srcAddr: buf, len: res) }, { '' });
+				Mem:free(ptr: buf);
+				return raw;
+			}
+			Mem:free(ptr: buf);
+			local Int is need: -res;
+			cap: if({ need > cap }, { need + 128 }, { cap * 2 });
+			tries++;
+		}
+		return '';
+	}
+
+	## Returns cumulative I/O transfer bytes `[readBytes, writeBytes]` for [pid] (empty array if unavailable).
+	Function of Array of Int is pidIoBytes(Int is pid){
+		local String is raw: callPidGrowingBuffer(pid: pid, fetchFn: local Function of Int(Int is p, Int is b, Int is c){
+			return Process:abi:pidIoBytes(pid: p, outBuf: b, outCap: c);
+		});
+		local Array of Int is out: Array();
+		if { raw:length() == 0 } then { return out; }
+		local Array of String is f: raw:split(delimiter: "\t");
+		if { f:length() < 2 } then { return out; }
+		local Int is rVal: 0;
+		local Int is wVal: 0;
+		local String is rs: f:get(index: 0, default: '0');
+		local String is ws: f:get(index: 1, default: '0');
+		times rs:length() { (Int is i)
+			local Int is b: rs:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then { rVal: rVal * 10 + (b - 48); }
+		}
+		times ws:length() { (Int is i)
+			local Int is b: ws:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then { wVal: wVal * 10 + (b - 48); }
+		}
+		out:add(item: rVal);
+		out:add(item: wVal);
+		return out;
+	}
+
+	## Returns live GPU utilization percentage (`0..100`) for [pid], or `-1` if unavailable.
+	Function of Int is pidGpuPct(Int is pid){
+		return Process:abi:pidGpuPct(pid: pid);
+	}
+
+	## Returns extended details `[exePath, startTimeMs, priority, handles]` for [pid] (empty array if unavailable).
+	Function of Array of String is pidDetails(Int is pid){
+		local String is raw: callPidGrowingBuffer(pid: pid, fetchFn: local Function of Int(Int is p, Int is b, Int is c){
+			return Process:abi:pidDetails(pid: p, outBuf: b, outCap: c);
+		});
+		if { raw:length() == 0 } then { return Array(); }
+		return raw:split(delimiter: "\t");
+	}
+
 	## Returns the environment variable value for [key], or [default] if unset.
 	##
 	## @param key: The environment variable name.

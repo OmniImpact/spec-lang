@@ -573,4 +573,87 @@ Class of ProcessAbi is LinuxProcessAbi{
 		if { sig == 0 } then { return false; }
 		return DynLib:callI32(lc:fnKill, pid, sig) == 0;
 	}
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		if { pid <= 0 } then { return false; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() || lc:fnOpen == 0 || lc:fnClose == 0 } then { return false; }
+		local Int is pCstr: CStructBuf:allocCStr(s: "/proc/{{pid}}/stat");
+		if { pCstr == 0 } then { return false; }
+		local Int is fd: DynLib:callI32(lc:fnOpen, pCstr as RawPtr, LinuxProcessLayout:O_RDONLY);
+		Mem:free(ptr: pCstr);
+		if { fd < 0 } then { return false; }
+		DynLib:callI32(lc:fnClose, fd);
+		return true;
+	}
+
+	replace Function of Int is supportedPidMetrics(){
+		return 1 | 8;
+	}
+
+	local Function of Int is writeOutStr(String is text, Int is outBuf, Int is outCap){
+		local Int is len: text:byteLength();
+		if { outCap < len + 1 || outBuf == 0 } then { return -(len + 1); }
+		times len { (Int is i)
+			Mem:storeByte(ptr: outBuf, byteOffset: i, val: text:byteAt(index: i, default: 0));
+		}
+		Mem:storeByte(ptr: outBuf, byteOffset: len, val: 0);
+		return len;
+	}
+
+	local Function of String is readSmallProc(LinuxLibcProcess is lc, String is path){
+		if { lc:fnOpen == 0 || lc:fnRead == 0 || lc:fnClose == 0 } then { return ''; }
+		local Int is pCstr: CStructBuf:allocCStr(s: path);
+		if { pCstr == 0 } then { return ''; }
+		local Int is fd: DynLib:callI32(lc:fnOpen, pCstr as RawPtr, LinuxProcessLayout:O_RDONLY);
+		Mem:free(ptr: pCstr);
+		if { fd < 0 } then { return ''; }
+		local Int is buf: Mem:alloc(bytes: 4096);
+		local String is out: '';
+		if { buf != 0 } then {
+			local Int is n: DynLib:callI64(lc:fnRead, fd, buf as RawPtr, 4095);
+			if { n > 0 } then { out: Mem:strFromBytes(srcAddr: buf, len: n); }
+			Mem:free(ptr: buf);
+		}
+		DynLib:callI32(lc:fnClose, fd);
+		return out;
+	}
+
+	local Function of Int is parseProcUint(String is s){
+		local Int is val: 0;
+		times s:length() { (Int is i)
+			local Int is b: s:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then { val: val * 10 + (b - 48); }
+		}
+		return val;
+	}
+
+	replace Function of Int is pidIoBytes(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return 0; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local String is raw: readSmallProc(lc: lc, path: "/proc/{{pid}}/io");
+		if { raw:length() == 0 } then { return 0; }
+		local Int is rBytes: 0;
+		local Int is wBytes: 0;
+		local Array of String is lines: raw:split(delimiter: "\n");
+		times lines:length() { (Int is i)
+			local String is ln: lines:get(index: i, default: '');
+			if { ln:startsWith(prefix: 'read_bytes:') } then { rBytes: parseProcUint(s: ln:substring(start: 11, end: ln:length())); }
+			if { ln:startsWith(prefix: 'write_bytes:') } then { wBytes: parseProcUint(s: ln:substring(start: 12, end: ln:length())); }
+		}
+		return writeOutStr(text: "{{rBytes}}\t{{wBytes}}", outBuf: outBuf, outCap: outCap);
+	}
+
+	replace Function of Int is pidGpuPct(Int is _pid){
+		return -1;
+	}
+
+	replace Function of Int is pidDetails(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return 0; }
+		local LinuxLibcProcess is lc: ();
+		if { !lc:load() } then { return 0; }
+		local String is cmdRaw: readSmallProc(lc: lc, path: "/proc/{{pid}}/cmdline"):trim();
+		return writeOutStr(text: "{{cmdRaw}}\t0\t0\t0", outBuf: outBuf, outCap: outCap);
+	}
 }

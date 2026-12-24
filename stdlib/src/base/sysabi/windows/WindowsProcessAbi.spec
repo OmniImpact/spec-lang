@@ -420,7 +420,7 @@ Class of ProcessAbi is WindowsProcessAbi{
 	Function of Int is buildProcFnTable(){
 		local Int is k32: DynLib:open(path: 'kernel32.dll');
 		if { k32 == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 88);
+		local Int is t: Mem:alloc(bytes: 176);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: k32, name: 'GetCurrentProcessId'));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: k32, name: 'ExitProcess'));
@@ -437,6 +437,18 @@ Class of ProcessAbi is WindowsProcessAbi{
 		Mem:storeI64(ptr: t, byteOffset: 64, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'OpenProcessToken') }, { 0 }));
 		Mem:storeI64(ptr: t, byteOffset: 72, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'GetTokenInformation') }, { 0 }));
 		Mem:storeI64(ptr: t, byteOffset: 80, val: if({ adv != 0 }, { DynLib:sym(handle: adv, name: 'LookupAccountSidW') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 88, val: DynLib:sym(handle: k32, name: 'GetProcessIoCounters'));
+		Mem:storeI64(ptr: t, byteOffset: 96, val: DynLib:sym(handle: k32, name: 'QueryFullProcessImageNameW'));
+		Mem:storeI64(ptr: t, byteOffset: 104, val: DynLib:sym(handle: k32, name: 'GetProcessHandleCount'));
+		Mem:storeI64(ptr: t, byteOffset: 112, val: DynLib:sym(handle: k32, name: 'GetPriorityClass'));
+		local Int is pdh: DynLib:open(path: 'pdh.dll');
+		Mem:storeI64(ptr: t, byteOffset: 120, val: if({ pdh != 0 }, { DynLib:sym(handle: pdh, name: 'PdhOpenQueryW') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 128, val: if({ pdh != 0 }, { DynLib:sym(handle: pdh, name: 'PdhAddEnglishCounterW') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 136, val: if({ pdh != 0 }, { DynLib:sym(handle: pdh, name: 'PdhCollectQueryData') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 144, val: if({ pdh != 0 }, { DynLib:sym(handle: pdh, name: 'PdhGetFormattedCounterArrayW') }, { 0 }));
+		Mem:storeI64(ptr: t, byteOffset: 152, val: 0);
+		Mem:storeI64(ptr: t, byteOffset: 160, val: 0);
+		Mem:storeI64(ptr: t, byteOffset: 168, val: 0);
 		return t;
 	}
 
@@ -568,5 +580,237 @@ Class of ProcessAbi is WindowsProcessAbi{
 			return status >= 0;
 		}
 		return false;
+	}
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		if { pid <= 0 } then { return false; }
+		local Int is hp: Win32Process:OpenProcess(
+			dwDesiredAccess: WindowsProcessLayout:PROCESS_QUERY_LIMITED_INFORMATION as UInt32,
+			bInheritHandle: 0 as Int32,
+			dwProcessId: pid as UInt32
+		) as Int;
+		if { !Win32Process:isValidHandle(h: hp) } then { return false; }
+		Win32Process:CloseHandle(hObject: hp as RawPtr);
+		return true;
+	}
+
+	replace Function of Int is supportedPidMetrics(){
+		local Int is mask: 0;
+		if { pfnAt(slot: 11) != 0 } then { mask: mask | 1; }
+		if { pfnAt(slot: 15) != 0 && pfnAt(slot: 18) != 0 } then { mask: mask | 2; }
+		if { pfnAt(slot: 12) != 0 } then { mask: mask | 8; }
+		return mask;
+	}
+
+	local Function of Int is writeOutBytes(Int is outBuf, Int is outCap, String is text){
+		local Int is len: text:byteLength();
+		if { outCap < len + 1 || outBuf == 0 } then { return -(len + 1); }
+		times len { (Int is i)
+			Mem:storeByte(ptr: outBuf, byteOffset: i, val: text:byteAt(index: i, default: 0));
+		}
+		Mem:storeByte(ptr: outBuf, byteOffset: len, val: 0);
+		return len;
+	}
+
+	replace Function of Int is pidIoBytes(Int is pid, Int is outBuf, Int is outCap){
+		local Int is fnIo: pfnAt(slot: 11);
+		if { pid <= 0 || fnIo == 0 } then { return 0; }
+		local Int is hp: Win32Process:OpenProcess(
+			dwDesiredAccess: WindowsProcessLayout:PROCESS_QUERY_LIMITED_INFORMATION as UInt32,
+			bInheritHandle: 0 as Int32,
+			dwProcessId: pid as UInt32
+		) as Int;
+		if { !Win32Process:isValidHandle(h: hp) } then { return 0; }
+		local CStructBuf is io: (bytes: 48);
+		local Int is rBytes: 0;
+		local Int is wBytes: 0;
+		local Boolean is ok: false;
+		if { io:addr() != 0 } then {
+			if { DynLib:callI32(fnIo, hp as RawPtr, io:addr() as RawPtr) != 0 } then {
+				rBytes: io:getI64(offset: 24);
+				wBytes: io:getI64(offset: 32);
+				ok: true;
+			}
+		}
+		io:free();
+		Win32Process:CloseHandle(hObject: hp as RawPtr);
+		if { !ok } then { return 0; }
+		return writeOutBytes(outBuf: outBuf, outCap: outCap, text: "{{rBytes}}\t{{wBytes}}");
+	}
+
+	local Function is setPfnAt(Int is slot, Int is val){
+		local Int is t: WindowsProcessAbi:procFnTable;
+		if { t != 0 } then { Mem:storeI64(ptr: t, byteOffset: slot * 8, val: val); }
+	}
+
+	local Function of Int is allocWideAscii(String is s){
+		local Int is n: s:byteLength();
+		local Int is buf: Mem:alloc(bytes: (n + 1) * 2);
+		if { buf == 0 } then { return 0; }
+		times n { (Int is i)
+			Mem:storeByte(ptr: buf, byteOffset: i * 2, val: s:byteAt(index: i, default: 0));
+			Mem:storeByte(ptr: buf, byteOffset: i * 2 + 1, val: 0);
+		}
+		Mem:storeByte(ptr: buf, byteOffset: n * 2, val: 0);
+		Mem:storeByte(ptr: buf, byteOffset: n * 2 + 1, val: 0);
+		return buf;
+	}
+
+	local Function of Boolean is ensurePidGpuQuery(){
+		if { pfnAt(slot: 19) != 0 } then { return true; }
+		local Int is fnOpen: pfnAt(slot: 15);
+		local Int is fnAdd: pfnAt(slot: 16);
+		local Int is fnCollect: pfnAt(slot: 17);
+		if { fnOpen == 0 || fnAdd == 0 || fnCollect == 0 } then { return false; }
+		local CStructBuf is qBox: (bytes: 8);
+		local CStructBuf is cBox: (bytes: 8);
+		local Int is wPath: allocWideAscii(s: "\\GPU Engine(*)\\Utilization Percentage");
+		local Int is qHandle: 0;
+		local Int is cHandle: 0;
+		if { qBox:addr() != 0 && cBox:addr() != 0 && wPath != 0 } then {
+			if { DynLib:callI32(fnOpen, 0 as RawPtr, 0, qBox:addr() as RawPtr) == 0 } then {
+				qHandle: qBox:getI64(offset: 0);
+				if { qHandle != 0 && DynLib:callI32(fnAdd, qHandle as RawPtr, wPath as RawPtr, 0, cBox:addr() as RawPtr) == 0 } then {
+					cHandle: cBox:getI64(offset: 0);
+				}
+			}
+		}
+		if { wPath != 0 } then { Mem:free(ptr: wPath); }
+		cBox:free();
+		qBox:free();
+		if { qHandle == 0 || cHandle == 0 } then { return false; }
+		setPfnAt(slot: 19, val: qHandle);
+		setPfnAt(slot: 20, val: cHandle);
+		setPfnAt(slot: 21, val: 0);
+		return true;
+	}
+
+	local Function of Boolean is utf16StartsWithAscii(Int is wPtr, String is prefix){
+		if { wPtr == 0 } then { return false; }
+		local Int is n: prefix:byteLength();
+		times n { (Int is i)
+			local Int is lo: Mem:loadByte(ptr: wPtr, byteOffset: i * 2);
+			local Int is hi: Mem:loadByte(ptr: wPtr, byteOffset: i * 2 + 1);
+			if { hi != 0 || lo != prefix:byteAt(index: i, default: 0) } then { return false; }
+		}
+		return true;
+	}
+
+	local Function of Int is sumGpuPctForPid(Int is buf, Int is count, String is prefix){
+		local Float is sum: 0.0;
+		times count { (Int is i)
+			local Int is item: buf + i * 24;
+			if { Mem:loadU32(ptr: item, byteOffset: 8) == 0 } then {
+				local Int is namePtr: Mem:loadI64(ptr: item, byteOffset: 0);
+				if { utf16StartsWithAscii(wPtr: namePtr, prefix: prefix) } then {
+					local Float is v: Mem:loadF64(ptr: item, byteOffset: 16);
+					if { v > 0.0 } then { sum: sum + v; }
+				}
+			}
+		}
+		local Int is pct: (sum + 0.5) as Int;
+		if { pct < 0 } then { return 0; }
+		if { pct > 100 } then { return 100; }
+		return pct;
+	}
+
+	replace Function of Int is pidGpuPct(Int is pid){
+		if { pid <= 0 || !ensurePidGpuQuery() } then { return -1; }
+		local Int is fnCollect: pfnAt(slot: 17);
+		local Int is fnGet: pfnAt(slot: 18);
+		local Int is qHandle: pfnAt(slot: 19);
+		local Int is cHandle: pfnAt(slot: 20);
+		if { fnCollect == 0 || fnGet == 0 || qHandle == 0 || cHandle == 0 } then { return -1; }
+		if { DynLib:callI32(fnCollect, qHandle as RawPtr) != 0 } then { return -1; }
+		if { pfnAt(slot: 21) == 0 } then {
+			setPfnAt(slot: 21, val: 1);
+			return 0;
+		}
+		local CStructBuf is szBox: (bytes: 8);
+		local CStructBuf is cntBox: (bytes: 8);
+		local Int is pct: 0;
+		if { szBox:addr() != 0 && cntBox:addr() != 0 } then {
+			DynLib:callI32(fnGet, cHandle as RawPtr, 512, szBox:addr() as RawPtr, cntBox:addr() as RawPtr, 0 as RawPtr);
+			local Int is sz: szBox:getU32(offset: 0);
+			if { sz >= 24 && sz <= 262144 } then {
+				local Int is buf: Mem:alloc(bytes: sz);
+				if { buf != 0 } then {
+					if { DynLib:callI32(fnGet, cHandle as RawPtr, 512, szBox:addr() as RawPtr, cntBox:addr() as RawPtr, buf as RawPtr) == 0 } then {
+						pct: sumGpuPctForPid(buf: buf, count: cntBox:getU32(offset: 0), prefix: "pid_{{pid}}_");
+					}
+					Mem:free(ptr: buf);
+				}
+			}
+		}
+		cntBox:free();
+		szBox:free();
+		return pct;
+	}
+
+	replace Function of Int is pidDetails(Int is pid, Int is outBuf, Int is outCap){
+		if { pid <= 0 } then { return 0; }
+		local Int is hp: Win32Process:OpenProcess(
+			dwDesiredAccess: WindowsProcessLayout:PROCESS_QUERY_LIMITED_INFORMATION as UInt32,
+			bInheritHandle: 0 as Int32,
+			dwProcessId: pid as UInt32
+		) as Int;
+		if { !Win32Process:isValidHandle(h: hp) } then { return 0; }
+		local Int is exeBufChars: 512;
+		local Int is exeBuf: Mem:alloc(bytes: exeBufChars * 2);
+		local CStructBuf is szBox: (bytes: 8);
+		local Int is fnPath: pfnAt(slot: 12);
+		local Int is fnHandles: pfnAt(slot: 13);
+		local Int is fnPrio: pfnAt(slot: 14);
+		local Int is pathLen: 0;
+		if { fnPath != 0 && exeBuf != 0 && szBox:addr() != 0 } then {
+			szBox:setI32(offset: 0, val: exeBufChars);
+			if { DynLib:callI32(fnPath, hp as RawPtr, 0, exeBuf as RawPtr, szBox:addr() as RawPtr) != 0 } then {
+				pathLen: szBox:getU32(offset: 0);
+			}
+		}
+		local Int is handles: 0;
+		if { fnHandles != 0 && szBox:addr() != 0 } then {
+			szBox:setI32(offset: 0, val: 0);
+			if { DynLib:callI32(fnHandles, hp as RawPtr, szBox:addr() as RawPtr) != 0 } then {
+				handles: szBox:getU32(offset: 0);
+			}
+		}
+		local Int is prio: 0;
+		if { fnPrio != 0 } then { prio: DynLib:callU32(fnPrio, hp as RawPtr); }
+		local Int is startEpochMs: 0;
+		local CStructBuf is fts: (bytes: 32);
+		if { fts:addr() != 0 } then {
+			local Int32 is tOk: Win32Process:GetProcessTimes(
+				hProcess: hp as RawPtr,
+				lpCreationTime: fts:addr() as RawPtr,
+				lpExitTime: (fts:addr() + 8) as RawPtr,
+				lpKernelTime: (fts:addr() + 16) as RawPtr,
+				lpUserTime: (fts:addr() + 24) as RawPtr
+			);
+			if { (tOk as Int) != 0 } then {
+				local Int is ticks: Win32Process:filetimeTicks(ftAddr: fts:addr());
+				# FILETIME epoch (1601-01-01) -> Unix epoch (1970-01-01) delta = 11644473600s
+				local Int is unixMs: (ticks / 10000) - 11644473600000;
+				if { unixMs > 0 } then { startEpochMs: unixMs; }
+			}
+		}
+		fts:free();
+		szBox:free();
+		Win32Process:CloseHandle(hObject: hp as RawPtr);
+		local Int is pos: 0;
+		if { exeBuf != 0 && pathLen > 0 } then {
+			pos: appendUtf16Name(dst: outBuf, pos: pos, cap: outCap, wPtr: exeBuf, maxChars: pathLen);
+		}
+		if { exeBuf != 0 } then { Mem:free(ptr: exeBuf); }
+		local String is tail: "\t{{startEpochMs}}\t{{prio}}\t{{handles}}";
+		local Int is tLen: tail:byteLength();
+		if { pos + tLen >= outCap } then { return -(pos + tLen + 1); }
+		if { outBuf != 0 } then {
+			times tLen { (Int is i)
+				Mem:storeByte(ptr: outBuf, byteOffset: pos + i, val: tail:byteAt(index: i, default: 0));
+			}
+			Mem:storeByte(ptr: outBuf, byteOffset: pos + tLen, val: 0);
+		}
+		return pos + tLen;
 	}
 }

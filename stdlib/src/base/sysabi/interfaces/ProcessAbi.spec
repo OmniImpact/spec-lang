@@ -35,4 +35,21 @@ Interface is ProcessAbi{
 	## Sends process-control [action] (single bit flag) to [pid].
 	## Returns `true` on success, `false` if unsupported, invalid [pid], or denied.
 	Function of Boolean is sendAction(Int is pid, Int is action);
+
+	## Returns `true` if the current user has permission to inspect metrics for [pid].
+	Function of Boolean is canInspectPid(Int is pid);
+
+	## Returns a bitmask of supported per-PID metrics: `1`=IO, `2`=GPU, `4`=NETWORK, `8`=DETAILS.
+	Function of Int is supportedPidMetrics();
+
+	## Writes cumulative I/O transfer bytes for [pid] into [outBuf] as `<readBytes>\t<writeBytes>`, NUL-terminated.
+	## Returns bytes written (excl. NUL), or `-neededBytes` when too small, or `0` if unavailable.
+	Function of Int is pidIoBytes(Int is pid, Int is outBuf, Int is outCap);
+
+	## Returns live GPU utilization percentage (`0..100`) for [pid], or `-1` if unavailable.
+	Function of Int is pidGpuPct(Int is pid);
+
+	## Writes extended details for [pid] into [outBuf] as `<exePath>\t<startTimeMs>\t<priority>\t<handles>`, NUL-terminated.
+	## Returns bytes written (excl. NUL), or `-neededBytes` when too small, or `0` if unavailable.
+	Function of Int is pidDetails(Int is pid, Int is outBuf, Int is outCap);
 }

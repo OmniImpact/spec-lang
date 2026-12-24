@@ -896,6 +896,18 @@ Class of WindowAbi is LinuxWindowAbi{
 		return 0;
 	}
 
+	replace Function of Int is setDecorated(Int is handle, Int is enabled){
+		return 0;
+	}
+
+	replace Function of Int is setAlwaysOnTop(Int is handle, Int is enabled){
+		return 0;
+	}
+
+	replace Function of Int is setOpacity(Int is handle, Int is percent){
+		return 0;
+	}
+
 	replace Function of Int is supportsOsMenuBar(){ return 0; }
 	replace Function of Int is menuBegin(Int is appTitleCstr){ return 0; }
 	replace Function of Int is menuAddMenu(Int is titleCstr){ return 0; }

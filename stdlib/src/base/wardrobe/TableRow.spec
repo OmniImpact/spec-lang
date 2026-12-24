@@ -14,4 +14,5 @@ Class is TableRow{
 	Array of Boolean is hasSortNum: Array();
 	Int is rowTintKind: 0;
 	String is rowKey: '';
+	Boolean is canActivate: true;
 }

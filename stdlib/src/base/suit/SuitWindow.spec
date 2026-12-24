@@ -220,6 +220,15 @@ Class is SuitWindow{
 	## Begins an interactive window move on the current pointer press.
 	Function is startMove(){ native:startMove(); }
 
+	## Enables or removes native window border decorations.
+	Function is setDecorated(Boolean is enabled){ native:setDecorated(enabled: enabled); }
+
+	## Pins or unpins this window above normal desktop windows.
+	Function is setAlwaysOnTop(Boolean is enabled){ native:setAlwaysOnTop(enabled: enabled); }
+
+	## Sets window opacity [percent] (`10..100`).
+	Function is setOpacity(Int is percent){ native:setOpacity(percent: percent); }
+
 	## Returns `true` when the host OS provides an OS-level menu bar (e.g. macOS).
 	held Function of Boolean is osMenuBarSupported(){ return Window:osMenuBarSupported(); }
 

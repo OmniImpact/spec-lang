@@ -130,6 +130,15 @@ Interface is WindowAbi{
 	## Starts an interactive window drag move on [handle].
 	Function of Int is startMove(Int is handle);
 
+	## Enables (`1`) or removes (`0`) native window border decorations on [handle].
+	Function of Int is setDecorated(Int is handle, Int is enabled);
+
+	## Pins (`1`) or unpins (`0`) [handle] above normal desktop windows.
+	Function of Int is setAlwaysOnTop(Int is handle, Int is enabled);
+
+	## Sets window opacity [percent] (`0..100`) on [handle].
+	Function of Int is setOpacity(Int is handle, Int is percent);
+
 	## Returns `1` when the host OS provides a native top-level menu bar, else `0`.
 	Function of Int is supportsOsMenuBar();
 

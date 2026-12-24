@@ -29,6 +29,7 @@ Class of Node is TableView{
 	TextAlign is headerAlign: TextAlign:LEFT;
 	Array of TextAlign is headerAligns: Array();
 	Int is flexCol: -1;
+	Int is linkCol: -1;
 	Int is maxCellLines: 1;
 	String is emptyText: '';
 	Float is rowHeightPt: 0.0;
@@ -38,6 +39,7 @@ Class of Node is TableView{
 	Function is onSelectKey: local Function(String is _key){};
 	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
 	Function is onDoubleClick: local Function(Int is _idx){};
+	Function is onActivateKey: local Function(String is _key){};
 	Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){};
 	Function is onSort: local Function(Int is _col, Boolean is _asc){};
 	Function is onReorder: local Function(Int is _from, Int is _to){};
@@ -80,6 +82,7 @@ Class of Node is TableView{
 		TextAlign is headerAlign: TextAlign:LEFT,
 		Array of TextAlign is headerAligns: Array(),
 		Int is flexCol: -1,
+		Int is linkCol: -1,
 		Int is maxCellLines: 1,
 		String is emptyText: '',
 		Float is rowHeightPt: 0.0,
@@ -89,6 +92,7 @@ Class of Node is TableView{
 		Function is onSelectKey: local Function(String is _key){},
 		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
 		Function is onDoubleClick: local Function(Int is _idx){},
+		Function is onActivateKey: local Function(String is _key){},
 		Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){},
 		Function is onSort: local Function(Int is _col, Boolean is _asc){},
 		Function is onReorder: local Function(Int is _from, Int is _to){},
@@ -107,6 +111,7 @@ Class of Node is TableView{
 		:headerAlign: headerAlign;
 		:headerAligns: headerAligns;
 		:flexCol: flexCol;
+		:linkCol: linkCol;
 		:maxCellLines: maxCellLines;
 		:emptyText: emptyText;
 		:rowHeightPt: rowHeightPt;
@@ -116,6 +121,7 @@ Class of Node is TableView{
 		:onSelectKey: onSelectKey;
 		:onSelectMod: onSelectMod;
 		:onDoubleClick: onDoubleClick;
+		:onActivateKey: onActivateKey;
 		:onRightClickRow: onRightClickRow;
 		:onSort: onSort;
 		:onReorder: onReorder;
@@ -134,8 +140,17 @@ Class of Node is TableView{
 				local Function is mcb: :onSelectMod;
 				mcb(rIdx, mods);
 				if { isDouble } then {
-					local Function is dcb: :onDoubleClick;
-					dcb(rIdx);
+					local Boolean is canAct: if({ rIdx >= 0 && rIdx < bodyNode:rowCanActivate:length() }, {
+						bodyNode:rowCanActivate:get(index: rIdx, default: true)
+					}, { true });
+					if { canAct } then {
+						local Function is dcb: :onDoubleClick;
+						dcb(rIdx);
+						if { rIdx >= 0 && rIdx < rowKeys:length() } then {
+							local Function is akcb: :onActivateKey;
+							akcb(rowKeys:get(index: rIdx, default: ''));
+						}
+					}
 				}
 			},
 			onRowRightClick: local Function(Int is rIdx, Int is x, Int is y){
@@ -155,6 +170,8 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		bodyNode:rowCanActivate: Array();
+		bodyNode:linkCol: linkCol;
 		if { rows:length() == 0 } then {
 			local [TableRow] is initTRows: tableRowsEmitter:current();
 			if { initTRows:length() > 0 } then {
@@ -239,6 +256,7 @@ Class of Node is TableView{
 		local Array of Array of Boolean is nextHasSort: Array();
 		local Array of Int is nextTints: Array();
 		local Array of String is nextKeys: Array();
+		local Array of Boolean is nextCanAct: Array();
 		local Int is restoredIdx: -1;
 		times next:length() { (Int is i)
 			local TableRow is tr: next:get(index: i, default: TableRow());
@@ -247,6 +265,7 @@ Class of Node is TableView{
 			nextHasSort:add(item: tr:hasSortNum);
 			nextTints:add(item: tr:rowTintKind);
 			nextKeys:add(item: tr:rowKey);
+			nextCanAct:add(item: tr:canActivate);
 			if { selectedKey != '' && tr:rowKey == selectedKey } then {
 				restoredIdx: i;
 			}
@@ -259,6 +278,8 @@ Class of Node is TableView{
 		hasSortNum: nextHasSort;
 		rowKeys: nextKeys;
 		bodyNode:rowTintKinds: nextTints;
+		bodyNode:rowCanActivate: nextCanAct;
+		bodyNode:linkCol: linkCol;
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
@@ -497,6 +518,11 @@ Class of Node is TableView{
 			local String is ki: rowKeys:get(index: i);
 			rowKeys:set(index: i, item: rowKeys:get(index: j));
 			rowKeys:set(index: j, item: ki);
+		}
+		if { i < bodyNode:rowCanActivate:length() && j < bodyNode:rowCanActivate:length() } then {
+			local Boolean is ai: bodyNode:rowCanActivate:get(index: i);
+			bodyNode:rowCanActivate:set(index: i, item: bodyNode:rowCanActivate:get(index: j));
+			bodyNode:rowCanActivate:set(index: j, item: ai);
 		}
 		if { selectedIndex == i } then { selectedIndex: j; } else {
 			if { selectedIndex == j } then { selectedIndex: i; }

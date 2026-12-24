@@ -33,6 +33,7 @@ Class is SuitSecondaryWindow{
 	local Boolean is pinchGestureActive: false;
 	local Float is appliedScale: 0.0;
 	local Int is lastAnimMs: 0;
+	local Boolean is moveLocked: false;
 
 	## Opens the native OS window and binds invalidation to trigger redraws.
 	Function of Boolean is open(){
@@ -62,7 +63,28 @@ Class is SuitSecondaryWindow{
 
 	## Begins an interactive OS window move on the current pointer press.
 	Function is startMove(){
-		if { openFlag } then { win:startMove(); }
+		if { openFlag && !moveLocked } then { win:startMove(); }
+	}
+
+	## Enables or removes native border decorations on this secondary window.
+	Function is setDecorated(Boolean is enabled){
+		decorated: enabled;
+		if { openFlag } then { win:setDecorated(enabled: enabled); }
+	}
+
+	## Pins or unpins this secondary window above normal desktop windows.
+	Function is setAlwaysOnTop(Boolean is enabled){
+		if { openFlag } then { win:setAlwaysOnTop(enabled: enabled); }
+	}
+
+	## Locks or unlocks interactive dragging via [startMove].
+	Function is setMoveLocked(Boolean is locked){
+		moveLocked: locked;
+	}
+
+	## Sets window opacity [percent] (`10..100`).
+	Function is setOpacity(Int is percent){
+		if { openFlag } then { win:setOpacity(percent: percent); }
 	}
 
 	## Returns `true` while this secondary window remains open.

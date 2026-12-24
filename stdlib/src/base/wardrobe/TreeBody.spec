@@ -32,6 +32,7 @@ Class of Node is TreeBody{
 	String is eyeOnIconSvg: '';
 	String is eyeOffIconSvg: '';
 	Boolean is reorderable: false;
+	Boolean is underlineLeaves: false;
 	Int is animStartIdx: -1;
 	Int is animEndIdx: -1;
 	Boolean is animCollapsing: false;
@@ -46,6 +47,7 @@ Class of Node is TreeBody{
 
 	Function is onNodeSelect: local Function(TreeNode is _node){};
 	Function is onNodeActivate: local Function(TreeNode is _node){};
+	Function is onLeafClick: local Function(TreeNode is _node){};
 	Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){};
 	Function is onNodeAction: local Function(TreeNode is _node){};
 	Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){};
@@ -54,12 +56,14 @@ Class of Node is TreeBody{
 	replace Function is init(
 		Function is onNodeSelect: local Function(TreeNode is _node){},
 		Function is onNodeActivate: local Function(TreeNode is _node){},
+		Function is onLeafClick: local Function(TreeNode is _node){},
 		Function is onNodeToggle: local Function(TreeNode is _node, Int is _rowIdx){},
 		Function is onNodeAction: local Function(TreeNode is _node){},
 		Function is onNodeReorder: local Function(TreeNode is _src, TreeNode is _dst, Int is _zone){}
 	){
 		:onNodeSelect: onNodeSelect;
 		:onNodeActivate: onNodeActivate;
+		:onLeafClick: onLeafClick;
 		:onNodeToggle: onNodeToggle;
 		:onNodeAction: onNodeAction;
 		:onNodeReorder: onNodeReorder;
@@ -369,12 +373,19 @@ Class of Node is TreeBody{
 			local Int is curLabelX: paintRowIcon(ctx: ctx, n: n, x: labelX, ry: ry, rowH: rowH, fpx: fpx, curFg: curFg);
 			local Int is lblW: DrawContext:measureWidth(text: n:label, pixelHeight: fpx, bold: n:expandable);
 			local Int is firstColLeft: firstColRightEdgePx(padX: padX, hasToggle: n:hasToggle, fpx: fpx);
+			local Int is textY: ry + (rowH - th) / 2;
 			if { colWidthsPx:length() > 0 && !subClipped && firstColLeft > curLabelX } then {
 				ctx:setClip(x: curLabelX, y: ry, w: firstColLeft - curLabelX, h: rowH);
-				ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+				ctx:drawText(x: curLabelX, y: textY, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+				if { underlineLeaves && !n:expandable && n:canActivate } then {
+					ctx:fillRect(x: curLabelX, y: textY + th - 1, w: lblW, h: 1, color: curFg);
+				}
 				ctx:clearClip();
 			} else if { colWidthsPx:length() == 0 || firstColLeft > curLabelX } then {
-				ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+				ctx:drawText(x: curLabelX, y: textY, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+				if { underlineLeaves && !n:expandable && n:canActivate } then {
+					ctx:fillRect(x: curLabelX, y: textY + th - 1, w: lblW, h: 1, color: curFg);
+				}
 			}
 			paintTrailingColumns(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, th: th, padX: padX, linePx: linePx, labelEndX: curLabelX + lblW);
 			paintRowToggle(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, padX: padX, curFg: curFg);
@@ -580,6 +591,22 @@ Class of Node is TreeBody{
 		selectedId: n:id;
 		local Function is scb: onNodeSelect;
 		scb(n);
+		if { underlineLeaves && !n:expandable && n:canActivate } then {
+			local Int is padX2: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+			if { padX2 < 2 } then { padX2: 2; }
+			local Int is ind2: :indentPx();
+			local Int is fpx2: :px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local Int is iconSp: if({ n:iconSvg:length() > 0 }, { fpx2 + 4 }, { 0 });
+			local Int is lblStart: bounds:x + padX2 + (d + 1) * ind2 + 2 + iconSp;
+			local Int is lblEnd: lblStart + DrawContext:measureWidth(text: n:label, pixelHeight: fpx2, bold: false);
+			if { x >= lblStart && x <= lblEnd } then {
+				lastClickId: '';
+				lastClickMs: 0;
+				local Function is lcb: onLeafClick;
+				lcb(n);
+				return true;
+			}
+		}
 		local Int is nowMs: Time:monotonicMs();
 		local Boolean is isDouble: (lastClickId == n:id) && (nowMs - lastClickMs <= 450);
 		if { isDouble } then {
@@ -588,7 +615,7 @@ Class of Node is TreeBody{
 			if { n:expandable } then {
 				local Function is tcb: onNodeToggle;
 				tcb(n, idx);
-			} else {
+			} else if { n:canActivate } then {
 				local Function is acb: onNodeActivate;
 				acb(n);
 			}

@@ -1173,6 +1173,32 @@ Class of WindowAbi is MacOsWindowAbi{
 		return 1;
 	}
 
+	replace Function of Int is setDecorated(Int is handle, Int is enabled){
+		local Int is idx: findIdx(handle: handle);
+		if { idx < 0 } then { return 0; }
+		local MacOsWindowState is w: windows:get(index: idx);
+		if { w:nswindow == 0 } then { return 0; }
+		# NSWindowStyleMaskTitled=1, NSWindowStyleMaskClosable=2, NSWindowStyleMaskMiniaturizable=4, NSWindowStyleMaskResizable=8
+		local Int is mask: if({ enabled != 0 }, { 15 }, { 0 });
+		objc:m1I64(obj: w:nswindow, name: 'setStyleMask:', arg: mask);
+		return 1;
+	}
+
+	replace Function of Int is setAlwaysOnTop(Int is handle, Int is enabled){
+		local Int is idx: findIdx(handle: handle);
+		if { idx < 0 } then { return 0; }
+		local MacOsWindowState is w: windows:get(index: idx);
+		if { w:nswindow == 0 } then { return 0; }
+		# NSFloatingWindowLevel=3, NSNormalWindowLevel=0
+		local Int is level: if({ enabled != 0 }, { 3 }, { 0 });
+		objc:m1I64(obj: w:nswindow, name: 'setLevel:', arg: level);
+		return 1;
+	}
+
+	replace Function of Int is setOpacity(Int is handle, Int is percent){
+		return 0;
+	}
+
 	replace Function of Int is supportsOsMenuBar(){
 		return 1;
 	}

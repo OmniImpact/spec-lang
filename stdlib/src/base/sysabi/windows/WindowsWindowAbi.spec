@@ -739,6 +739,60 @@ Class of WindowAbi is WindowsWindowAbi{
 		return 1;
 	}
 
+	replace Function of Int is setDecorated(Int is handle, Int is enabled){
+		local Int is slot: WindowsWindowState:slotFor(handle: handle);
+		local Int is fSetLong: fnAt(slot: 10);
+		local Int is fPos: fnAt(slot: 5);
+		if { slot == 0 || fSetLong == 0 || fPos == 0 } then { return 0; }
+		local Int is u32: DynLib:open(path: 'user32.dll');
+		local Int is fGetLong: if({ u32 != 0 }, { DynLib:sym(handle: u32, name: 'GetWindowLongPtrW') }, { 0 });
+		if { fGetLong == 0 } then { return 0; }
+		local Int is hwnd: Mem:loadI64(ptr: slot, byteOffset: 32);
+		# GWL_STYLE = -16, WS_CAPTION = 0x00C00000, WS_THICKFRAME = 0x00040000, WS_SYSMENU = 0x00080000
+		local Int is style: DynLib:callI64(fGetLong, hwnd as RawPtr, -16);
+		local Int is mask: 12582912 | 262144 | 524288;
+		local Int is nextStyle: if({ enabled != 0 }, { style | mask }, { style & (~mask) });
+		DynLib:callI64(fSetLong, hwnd as RawPtr, -16, nextStyle);
+		# SWP_NOMOVE | SWP_NOSIZE | SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED = 0x37
+		DynLib:callI32(fPos, hwnd as RawPtr, 0 as RawPtr, 0, 0, 0, 0, 55);
+		return 1;
+	}
+
+	replace Function of Int is setAlwaysOnTop(Int is handle, Int is enabled){
+		local Int is slot: WindowsWindowState:slotFor(handle: handle);
+		local Int is fPos: fnAt(slot: 5);
+		if { slot == 0 || fPos == 0 } then { return 0; }
+		local Int is hwnd: Mem:loadI64(ptr: slot, byteOffset: 32);
+		# HWND_TOPMOST = -1, HWND_NOTOPMOST = -2, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE = 0x13
+		local Int is zAfter: if({ enabled != 0 }, { -1 }, { -2 });
+		DynLib:callI32(fPos, hwnd as RawPtr, zAfter as RawPtr, 0, 0, 0, 0, 19);
+		return 1;
+	}
+
+	replace Function of Int is setOpacity(Int is handle, Int is percent){
+		local Int is slot: WindowsWindowState:slotFor(handle: handle);
+		local Int is fSetLong: fnAt(slot: 10);
+		if { slot == 0 || fSetLong == 0 } then { return 0; }
+		local Int is u32: DynLib:open(path: 'user32.dll');
+		if { u32 == 0 } then { return 0; }
+		local Int is fGetLong: DynLib:sym(handle: u32, name: 'GetWindowLongPtrW');
+		local Int is fSetLayer: DynLib:sym(handle: u32, name: 'SetLayeredWindowAttributes');
+		if { fGetLong == 0 || fSetLayer == 0 } then { return 0; }
+		local Int is pct: percent;
+		if { pct < 10 } then { pct: 10; }
+		if { pct > 100 } then { pct: 100; }
+		local Int is hwnd: Mem:loadI64(ptr: slot, byteOffset: 32);
+		# GWL_EXSTYLE = -20, WS_EX_LAYERED = 0x00080000 (524288), LWA_ALPHA = 2
+		local Int is exStyle: DynLib:callI64(fGetLong, hwnd as RawPtr, -20);
+		if { (exStyle & 524288) == 0 } then {
+			DynLib:callI64(fSetLong, hwnd as RawPtr, -20, exStyle | 524288);
+		}
+		local Int is alpha: (pct * 255 + 50) / 100;
+		if { alpha > 255 } then { alpha: 255; }
+		DynLib:callI32(fSetLayer, hwnd as RawPtr, 0, alpha, 2);
+		return 1;
+	}
+
 	replace Function of Int is supportsOsMenuBar(){ return 0; }
 	replace Function of Int is menuBegin(Int is appTitleCstr){ return 0; }
 	replace Function of Int is menuAddMenu(Int is titleCstr){ return 0; }

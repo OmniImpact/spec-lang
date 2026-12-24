@@ -399,4 +399,35 @@ Class of ProcessAbi is MacOsProcessAbi{
 		if { sig == 0 } then { return false; }
 		return DynLib:callI32(lc:fnKill, pid, sig) == 0;
 	}
+
+	replace Function of Boolean is canInspectPid(Int is pid){
+		if { pid <= 0 } then { return false; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnProcPidinfo == 0 } then { return false; }
+		local CStructBuf is bsdBox: (bytes: 136);
+		local Boolean is ok: false;
+		if { bsdBox:addr() != 0 } then {
+			ok: DynLib:callI32(lc:fnProcPidinfo, pid, 3, 0, bsdBox:addr() as RawPtr, 136) >= 136;
+		}
+		bsdBox:free();
+		return ok;
+	}
+
+	replace Function of Int is supportedPidMetrics(){
+		return 0;
+	}
+
+	replace Function of Int is pidIoBytes(Int is _pid, Int is outBuf, Int is outCap){
+		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
+		return 0;
+	}
+
+	replace Function of Int is pidGpuPct(Int is _pid){
+		return -1;
+	}
+
+	replace Function of Int is pidDetails(Int is _pid, Int is outBuf, Int is outCap){
+		if { outCap > 0 && outBuf != 0 } then { Mem:storeByte(ptr: outBuf, byteOffset: 0, val: 0); }
+		return 0;
+	}
 }
