@@ -19,12 +19,14 @@ Class of GroupBox is GroupBox{
 		Float | FloatEmitter is marginPt: 0.0,
 		Boolean | BoolEmitter is visible: true,
 		Boolean | BoolEmitter is enabled: true,
-		String | TextEmitter is tooltip: ''
+		String | TextEmitter is tooltip: '',
+		Node is titleTrailing: ()
 	){
 		(
-			title: StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; invalidate(); }),
+			title: StitchBind:text(prop: title, onUpdate: local Function(String is v){ :title: v; markLayoutDirty(); invalidate(); }),
 			child: child,
-			paddingPt: StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ :paddingPt: v; invalidate(); })
+			paddingPt: StitchBind:float(prop: paddingPt, onUpdate: local Function(Float is v){ :paddingPt: v; markLayoutDirty(); invalidate(); }),
+			titleTrailing: titleTrailing
 		);
 		bindMarginPt(prop: marginPt);
 		bindVisible(prop: visible);

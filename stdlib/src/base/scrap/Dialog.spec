@@ -8,7 +8,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 		['base', 'struct', Array],
 		['base', 'signal', BoolEmitter],
 		['base', 'suit', [ISuitDialog, IThemeable, SuitWindow, SuitCanvas, InputEvent, KeyCode, KeyMod]],
-		['base', 'fabric', [ThemePreset, DrawContext]],
+		['base', 'fabric', [DrawContext, PatchWorkerPool, ThemePreset]],
 		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', [FocusNav, Theme]],
 		['base', 'suit', 'layout', [Node, Size, Constraints, Rect, Scale, Column, Row, Padding]],
@@ -38,6 +38,7 @@ Class of ISuitDialog, IThemeable is Dialog{
 	local Int is lastW: 0;
 	local Int is lastH: 0;
 	local Int is lastAppliedCursor: -1;
+	local Int is lastPatchGen: 0;
 	local SvgAsset is iconAsset: ();
 
 	## Initializes a new [Dialog] instance with [title], [open].
@@ -252,6 +253,12 @@ Class of ISuitDialog, IThemeable is Dialog{
 	replace Function of Boolean is tick(Int is nowMs){
 		if { !isShown } then { return false; }
 		local Boolean is wasDirty: isDirty;
+		PatchWorkerPool:shared:drainCompleted();
+		local Int is curPatchGen: PatchWorkerPool:shared:completedGeneration();
+		if { curPatchGen != lastPatchGen } then {
+			lastPatchGen: curPatchGen;
+			isDirty: true;
+		}
 		local Function is cb: onTick;
 		cb(nowMs);
 		if { hasContent && content:stepAnimations(nowMs: nowMs) } then {

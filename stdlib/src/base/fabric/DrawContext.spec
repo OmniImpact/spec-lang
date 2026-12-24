@@ -1609,6 +1609,22 @@ Class is DrawContext{
 		);
 	}
 
+	## Draws a sub-pixel line segment from ([x0], [y0]) to ([x1], [y1]) with a per-pixel color gradient.
+	Function is drawLineGradientF(
+		Float is x0, Float is y0,
+		Float is x1, Float is y1,
+		Int is color0, Int is color1,
+		Float is thickness: 1.0
+	){
+		LoomLine:drawLineGradientF(
+			target: fiberTarget(),
+			x0: txXF(x: x0), y0: txYF(y: y0),
+			x1: txXF(x: x1), y1: txYF(y: y1),
+			color0: txColor(color: color0), color1: txColor(color: color1),
+			thickness: thickness, quality: quality
+		);
+	}
+
 	## Fills a sub-pixel closed polygon defined by ([xs], [ys]) using a [FillStyle].
 	Function is fillPolygonStyledF(
 		Array of Float is xs, Array of Float is ys, FillStyle is fill,

@@ -69,14 +69,45 @@ Class of FileAbi is LinuxFileAbi{
 			return -1;
 		}
 		DynLib:callI32(fnFseeko, f as RawPtr, 0, 0);
-		local Int is buf: Mem:alloc(bytes: size + 1);
-		if { buf == 0 } then {
-			DynLib:callI32(fnFclose, f as RawPtr);
-			return -2;
-		}
 		local Int is readBytes: 0;
+		local Int is buf: 0;
 		if { size > 0 } then {
+			buf: Mem:alloc(bytes: size + 1);
+			if { buf == 0 } then {
+				DynLib:callI32(fnFclose, f as RawPtr);
+				return -2;
+			}
 			readBytes: DynLib:callI64(fnFread, buf as RawPtr, 1, size, f as RawPtr);
+		} else {
+			# Virtual files (e.g. /proc/*, /sys/*) report size 0 from fseeko/ftello; stream until EOF.
+			local Int is cap: 4096;
+			buf: Mem:alloc(bytes: cap + 1);
+			if { buf == 0 } then {
+				DynLib:callI32(fnFclose, f as RawPtr);
+				return -2;
+			}
+			local Boolean is done: false;
+			while { !done } {
+				local Int is avail: cap - readBytes;
+				if { avail <= 0 } then {
+					local Int is nextCap: cap * 2;
+					local Int is grown: Mem:realloc(ptr: buf, bytes: nextCap + 1);
+					if { grown == 0 } then {
+						Mem:free(ptr: buf);
+						DynLib:callI32(fnFclose, f as RawPtr);
+						return -2;
+					}
+					buf: grown;
+					cap: nextCap;
+					avail: cap - readBytes;
+				}
+				local Int is n: DynLib:callI64(fnFread, (buf + readBytes) as RawPtr, 1, avail, f as RawPtr);
+				if { n <= 0 } then {
+					done: true;
+				} else {
+					readBytes: readBytes + n;
+				}
+			}
 		}
 		DynLib:callI32(fnFclose, f as RawPtr);
 		Mem:storeByte(ptr: buf, byteOffset: readBytes, val: 0);

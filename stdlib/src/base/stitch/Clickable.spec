@@ -20,6 +20,8 @@ Class of Clickable is Clickable{
 		Boolean | BoolEmitter is compact: false,
 		Boolean | BoolEmitter is expand: false,
 		Boolean | BoolEmitter is showChrome: true,
+		Boolean | BoolEmitter is circular: false,
+		Float | FloatEmitter is diameterPt: -1.0,
 		Float | FloatEmitter is padXPt: -1.0,
 		Float | FloatEmitter is padYPt: -1.0,
 		Boolean | BoolEmitter is visible: true,
@@ -41,6 +43,8 @@ Class of Clickable is Clickable{
 			compact: StitchBind:bool(prop: compact, onUpdate: local Function(Boolean is v){ :compact: v; invalidate(); }),
 			expand: StitchBind:bool(prop: expand, onUpdate: local Function(Boolean is v){ :expand: v; invalidate(); }),
 			showChrome: StitchBind:bool(prop: showChrome, onUpdate: local Function(Boolean is v){ :showChrome: v; invalidate(); }),
+			circular: StitchBind:bool(prop: circular, onUpdate: local Function(Boolean is v){ :circular: v; markLayoutDirty(); invalidate(); }),
+			diameterPt: StitchBind:float(prop: diameterPt, onUpdate: local Function(Float is v){ :diameterPt: v; markLayoutDirty(); invalidate(); }),
 			padXPt: StitchBind:float(prop: padXPt, onUpdate: local Function(Float is v){ :padXPt: v; markLayoutDirty(); invalidate(); }),
 			padYPt: StitchBind:float(prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; markLayoutDirty(); invalidate(); }),
 			onClick: onClick

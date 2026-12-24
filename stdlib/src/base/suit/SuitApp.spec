@@ -814,6 +814,10 @@ Class is SuitApp{
 		local >>SvgRenderer<< is svgQ: ();
 		svgQ:push(item: svgShared);
 		local PatchWorkerPool is patchShared: PatchWorkerPool:shared;
+		local SuitApp is selfRef: :;
+		patchShared:setOnResultReady(cb: local Function(){
+			selfRef:requestUiRedraw();
+		});
 		local >>PatchWorkerPool<< is patchQ: ();
 		local Int is pWorkers: if({ patchWorkers < 1 }, { 1 }, { patchWorkers });
 		times pWorkers { (Int is _i) patchQ:push(item: patchShared); }
@@ -849,6 +853,7 @@ Class is SuitApp{
 			times patchTasks:length() { (Int is pi)
 				patchTasks:get(index: pi):await();
 			}
+			patchShared:setOnResultReady(cb: local Function(){});
 			patchShared:enableAsync(enabled: false);
 		});
 	}
