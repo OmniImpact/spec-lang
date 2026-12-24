@@ -22,4 +22,17 @@ Interface is ProcessAbi{
 
 	## Returns the active OS thread count of process [pid], or `0` if unavailable.
 	Function of Int is pidThreads(Int is pid);
+
+	## Writes running processes into [outBuf] (capacity [outCap]) as newline-separated
+	## `<pid>\t<ppid>\t<name>\t<user>\t<group>` UTF-8 lines, NUL-terminated. Returns bytes
+	## written (excluding NUL), or `-neededBytes` when [outCap] is too small.
+	Function of Int is listProcesses(Int is outBuf, Int is outCap);
+
+	## Returns a bitmask of supported process-control actions on this OS:
+	## `1`=TERMINATE, `2`=KILL, `4`=PAUSE, `8`=RESUME, `16`=INTERRUPT, `32`=HANGUP.
+	Function of Int is supportedActions();
+
+	## Sends process-control [action] (single bit flag) to [pid].
+	## Returns `true` on success, `false` if unsupported, invalid [pid], or denied.
+	Function of Boolean is sendAction(Int is pid, Int is action);
 }

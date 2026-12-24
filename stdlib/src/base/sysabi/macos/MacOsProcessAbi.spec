@@ -214,6 +214,130 @@ Class of ProcessAbi is MacOsProcessAbi{
 		return threads;
 	}
 
+	local Function of Int is writeIntAscii(Int is dst, Int is pos, Int is cap, Int is val){
+		local Int is v: if({ val < 0 }, { 0 }, { val });
+		local [Int] is digits: [];
+		if { v == 0 } then {
+			digits:push(item: 48);
+		} else {
+			while { v > 0 } {
+				digits:push(item: 48 + (v % 10));
+				v: v / 10;
+			}
+		}
+		local Int is p: pos;
+		local Int is i: digits:length() - 1;
+		while { i >= 0 } {
+			if { dst != 0 && p < cap - 1 } then {
+				Mem:storeByte(ptr: dst, byteOffset: p, val: digits:get(index: i, default: 48));
+			}
+			p++;
+			i--;
+		}
+		return p;
+	}
+
+	local Function of Int is appendMacProcLine(
+		Int is outBuf,
+		Int is outCap,
+		Int is pos,
+		Int is pid,
+		Int is ppid,
+		Int is namePtr,
+		Int is maxNameLen,
+		Int is uid,
+		Int is gid
+	){
+		local Int is p: writeIntAscii(dst: outBuf, pos: pos, cap: outCap, val: pid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: ppid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		local Int is i: 0;
+		while { i < maxNameLen } {
+			local Int is b: Mem:loadByte(ptr: namePtr, byteOffset: i);
+			if { b == 0 } then { breakLoop(); }
+			if { b == 9 || b == 10 || b == 13 } then { b: 32; }
+			if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: b); }
+			p++;
+			i++;
+		}
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: uid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 9); }
+		p++;
+		p: writeIntAscii(dst: outBuf, pos: p, cap: outCap, val: gid);
+		if { outBuf != 0 && p < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: p, val: 10); }
+		p++;
+		return p;
+	}
+
+	## Best-effort macOS process snapshot via `proc_listallpids` + `proc_pidinfo(PROC_PIDTBSDINFO)`.
+	## Note: struct offsets for `struct proc_bsdinfo` should be verified natively on macOS.
+	replace Function of Int is listProcesses(Int is outBuf, Int is outCap){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnProcPidinfo == 0 || lc:hLibc == 0 } then { return 0; }
+		local Int is fnListAll: DynLib:sym(handle: lc:hLibc, name: 'proc_listallpids');
+		if { fnListAll == 0 } then { return 0; }
+
+		# Query process count first, then allocate with headroom for newly spawned PIDs.
+		local Int is estBytes: DynLib:callI32(fnListAll, 0 as RawPtr, 0);
+		if { estBytes <= 0 } then { return 0; }
+		local Int is pidCapBytes: estBytes + 1024;
+		local Int is pidsBuf: Mem:alloc(bytes: pidCapBytes);
+		if { pidsBuf == 0 } then { return 0; }
+		local Int is filledBytes: DynLib:callI32(fnListAll, pidsBuf as RawPtr, pidCapBytes);
+		local Int is count: if({ filledBytes > 0 }, { filledBytes / 4 }, { 0 });
+
+		# Darwin PROC_PIDTBSDINFO = 3, sizeof(struct proc_bsdinfo) = 136:
+		# pbi_ppid @ 16, pbi_uid @ 20, pbi_gid @ 24, pbi_comm @ 48 (char[16]), pbi_name @ 64 (char[32]).
+		local Int is bsdInfoSize: 136;
+		local CStructBuf is bsdBox: (bytes: bsdInfoSize);
+		local Int is pos: 0;
+		if { bsdBox:addr() != 0 } then {
+			local Int is i: 0;
+			while { i < count } {
+				local Int is pid: Mem:loadU32(ptr: pidsBuf, byteOffset: i * 4);
+				if { pid > 0 } then {
+					local Int is got: DynLib:callI32(lc:fnProcPidinfo, pid, 3, 0, bsdBox:addr() as RawPtr, bsdInfoSize);
+					if { got >= bsdInfoSize } then {
+						local Int is ppid: bsdBox:getU32(offset: 16);
+						local Int is uid: bsdBox:getU32(offset: 20);
+						local Int is gid: bsdBox:getU32(offset: 24);
+						local Int is nameOff: 64;
+						local Int is maxLen: 32;
+						if { Mem:loadByte(ptr: bsdBox:addr() + 64, byteOffset: 0) == 0 } then {
+							nameOff: 48;
+							maxLen: 16;
+						}
+						pos: appendMacProcLine(
+							outBuf: outBuf,
+							outCap: outCap,
+							pos: pos,
+							pid: pid,
+							ppid: ppid,
+							namePtr: bsdBox:addr() + nameOff,
+							maxNameLen: maxLen,
+							uid: uid,
+							gid: gid
+						);
+					}
+				}
+				i++;
+			}
+		}
+		bsdBox:free();
+		Mem:free(ptr: pidsBuf);
+		if { outBuf != 0 && outCap > 0 } then {
+			local Int is termIdx: if({ pos < outCap }, { pos }, { outCap - 1 });
+			Mem:storeByte(ptr: outBuf, byteOffset: termIdx, val: 0);
+		}
+		if { pos >= outCap } then { return -(pos + 1); }
+		return pos;
+	}
+
 	Function of Int is getPid(){
 		local MacOsLibcProcess is lc: ();
 		if { !lc:load() || lc:fnGetpid == 0 } then { return 0; }
@@ -253,5 +377,26 @@ Class of ProcessAbi is MacOsProcessAbi{
 		if { !lc:load() || lc:fnSysconf == 0 } then { return 1; }
 		local Int is n: DynLib:callI64(lc:fnSysconf, MacOsProcessLayout:_SC_NPROCESSORS_ONLN);
 		return if({ n > 0 }, { n }, { 1 });
+	}
+
+	replace Function of Int is supportedActions(){
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnKill == 0 } then { return 0; }
+		return 63;
+	}
+
+	replace Function of Boolean is sendAction(Int is pid, Int is action){
+		if { pid <= 0 } then { return false; }
+		local MacOsLibcProcess is lc: ();
+		if { !lc:load() || lc:fnKill == 0 } then { return false; }
+		local Int is sig: 0;
+		if { action == 1 } then { sig: MacOsProcessLayout:SIGTERM; }
+		else if { action == 2 } then { sig: MacOsProcessLayout:SIGKILL; }
+		else if { action == 4 } then { sig: MacOsProcessLayout:SIGSTOP; }
+		else if { action == 8 } then { sig: MacOsProcessLayout:SIGCONT; }
+		else if { action == 16 } then { sig: MacOsProcessLayout:SIGINT; }
+		else if { action == 32 } then { sig: MacOsProcessLayout:SIGHUP; }
+		if { sig == 0 } then { return false; }
+		return DynLib:callI32(lc:fnKill, pid, sig) == 0;
 	}
 }

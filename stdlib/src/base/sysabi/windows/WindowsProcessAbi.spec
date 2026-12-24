@@ -229,12 +229,108 @@ Class of ProcessAbi is WindowsProcessAbi{
 		return count;
 	}
 
+	local Function of Int is writeIntAscii(Int is dst, Int is pos, Int is cap, Int is val){
+		local Int is v: if({ val < 0 }, { 0 }, { val });
+		local [Int] is digits: [];
+		if { v == 0 } then {
+			digits:push(item: 48);
+		} else {
+			while { v > 0 } {
+				digits:push(item: 48 + (v % 10));
+				v: v / 10;
+			}
+		}
+		local Int is p: pos;
+		local Int is i: digits:length() - 1;
+		while { i >= 0 } {
+			if { dst != 0 && p < cap - 1 } then {
+				Mem:storeByte(ptr: dst, byteOffset: p, val: digits:get(index: i, default: 48));
+			}
+			p++;
+			i--;
+		}
+		return p;
+	}
+
+	local Function of Int is appendUtf16Name(Int is dst, Int is pos, Int is cap, Int is wPtr, Int is maxChars){
+		local Int is p: pos;
+		local Int is i: 0;
+		while { i < maxChars } {
+			local Int is lo: Mem:loadByte(ptr: wPtr, byteOffset: i * 2);
+			local Int is hi: Mem:loadByte(ptr: wPtr, byteOffset: i * 2 + 1);
+			local Int is ch: lo | (hi << 8);
+			if { ch == 0 } then { breakLoop(); }
+			if { ch == 9 || ch == 10 || ch == 13 } then { ch: 32; }
+			if { ch < 128 } then {
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: ch); }
+				p++;
+			} else if { ch < 2048 } then {
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 192 | (ch >> 6)); }
+				p++;
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 128 | (ch & 63)); }
+				p++;
+			} else {
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 224 | (ch >> 12)); }
+				p++;
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 128 | ((ch >> 6) & 63)); }
+				p++;
+				if { dst != 0 && p < cap - 1 } then { Mem:storeByte(ptr: dst, byteOffset: p, val: 128 | (ch & 63)); }
+				p++;
+			}
+			i++;
+		}
+		return p;
+	}
+
+	## Best-effort Windows process snapshot via `CreateToolhelp32Snapshot` + `Process32FirstW`/`Process32NextW`.
+	## Note: `PROCESSENTRY32W` offsets (`th32ParentProcessID` @ 32, `szExeFile` @ 44) should be verified natively on Windows.
+	replace Function of Int is listProcesses(Int is outBuf, Int is outCap){
+		local Int is snap: Win32Process:CreateToolhelp32Snapshot(
+			dwFlags: WindowsProcessLayout:TH32CS_SNAPPROCESS as UInt32,
+			th32ProcessID: 0 as UInt32
+		) as Int;
+		if { !Win32Process:isValidHandle(h: snap) } then { return 0; }
+		local Int is pos: 0;
+		local CStructBuf is pe: (bytes: WindowsProcessLayout:SIZE_PROCESSENTRY32W);
+		if { pe:addr() != 0 } then {
+			Mem:storeI32(ptr: pe:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESSENTRY32W_DWSIZE, val: WindowsProcessLayout:SIZE_PROCESSENTRY32W);
+			local Int is ok: Win32Process:Process32FirstW(hSnapshot: snap as RawPtr, lppe: pe:addr() as RawPtr) as Int;
+			while { ok != 0 } {
+				local Int is pid: Mem:loadU32(ptr: pe:addr(), byteOffset: WindowsProcessLayout:OFF_PROCESSENTRY32W_TH32PROCESSID);
+				local Int is ppid: Mem:loadU32(ptr: pe:addr(), byteOffset: 32);
+				pos: writeIntAscii(dst: outBuf, pos: pos, cap: outCap, val: pid);
+				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
+				pos++;
+				pos: writeIntAscii(dst: outBuf, pos: pos, cap: outCap, val: ppid);
+				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
+				pos++;
+				pos: appendUtf16Name(dst: outBuf, pos: pos, cap: outCap, wPtr: pe:addr() + 44, maxChars: 260);
+				# Empty user/group columns (best-effort; owner SID lookup requires native verification).
+				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
+				pos++;
+				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 9); }
+				pos++;
+				if { outBuf != 0 && pos < outCap - 1 } then { Mem:storeByte(ptr: outBuf, byteOffset: pos, val: 10); }
+				pos++;
+				ok: Win32Process:Process32NextW(hSnapshot: snap as RawPtr, lppe: pe:addr() as RawPtr) as Int;
+			}
+		}
+		pe:free();
+		Win32Process:CloseHandle(hObject: snap as RawPtr);
+		if { outBuf != 0 && outCap > 0 } then {
+			local Int is termIdx: if({ pos < outCap }, { pos }, { outCap - 1 });
+			Mem:storeByte(ptr: outBuf, byteOffset: termIdx, val: 0);
+		}
+		if { pos >= outCap } then { return -(pos + 1); }
+		return pos;
+	}
+
 	held Int is procFnTable: WindowsProcessAbi():buildProcFnTable();
 
 	Function of Int is buildProcFnTable(){
 		local Int is k32: DynLib:open(path: 'kernel32.dll');
 		if { k32 == 0 } then { return 0; }
-		local Int is t: Mem:alloc(bytes: 48);
+		local Int is t: Mem:alloc(bytes: 64);
 		if { t == 0 } then { return 0; }
 		Mem:storeI64(ptr: t, byteOffset: 0, val: DynLib:sym(handle: k32, name: 'GetCurrentProcessId'));
 		Mem:storeI64(ptr: t, byteOffset: 8, val: DynLib:sym(handle: k32, name: 'ExitProcess'));
@@ -242,6 +338,11 @@ Class of ProcessAbi is WindowsProcessAbi{
 		Mem:storeI64(ptr: t, byteOffset: 24, val: DynLib:sym(handle: k32, name: 'GetCurrentProcess'));
 		Mem:storeI64(ptr: t, byteOffset: 32, val: DynLib:sym(handle: k32, name: 'GetProcessTimes'));
 		Mem:storeI64(ptr: t, byteOffset: 40, val: DynLib:sym(handle: k32, name: 'K32GetProcessMemoryInfo'));
+		local Int is ntdll: DynLib:open(path: 'ntdll.dll');
+		local Int is fnSuspend: if({ ntdll != 0 }, { DynLib:sym(handle: ntdll, name: 'NtSuspendProcess') }, { 0 });
+		local Int is fnResume: if({ ntdll != 0 }, { DynLib:sym(handle: ntdll, name: 'NtResumeProcess') }, { 0 });
+		Mem:storeI64(ptr: t, byteOffset: 48, val: fnSuspend);
+		Mem:storeI64(ptr: t, byteOffset: 56, val: fnResume);
 		return t;
 	}
 
@@ -334,5 +435,44 @@ Class of ProcessAbi is WindowsProcessAbi{
 		}
 		si:free();
 		return n;
+	}
+
+	replace Function of Int is supportedActions(){
+		local Int is mask: 2;
+		if { pfnAt(slot: 6) != 0 } then { mask: mask | 4; }
+		if { pfnAt(slot: 7) != 0 } then { mask: mask | 8; }
+		return mask;
+	}
+
+	## Best-effort Windows process control: `KILL` via `TerminateProcess`,
+	## `PAUSE`/`RESUME` via `ntdll!NtSuspendProcess`/`NtResumeProcess`.
+	replace Function of Boolean is sendAction(Int is pid, Int is action){
+		if { pid <= 0 } then { return false; }
+		if { action == 2 } then {
+			local Int is hp: Win32Process:OpenProcess(
+				dwDesiredAccess: 1 as UInt32,
+				bInheritHandle: 0 as Int32,
+				dwProcessId: pid as UInt32
+			) as Int;
+			if { !Win32Process:isValidHandle(h: hp) } then { return false; }
+			local Int is ok: Win32Process:TerminateProcess(hProcess: hp as RawPtr, uExitCode: 1 as UInt32) as Int;
+			Win32Process:CloseHandle(hObject: hp as RawPtr);
+			return ok != 0;
+		}
+		if { action == 4 || action == 8 } then {
+			local Int is fn: if({ action == 4 }, { pfnAt(slot: 6) }, { pfnAt(slot: 7) });
+			if { fn == 0 } then { return false; }
+			# PROCESS_SUSPEND_RESUME = 0x0800
+			local Int is hp: Win32Process:OpenProcess(
+				dwDesiredAccess: 2048 as UInt32,
+				bInheritHandle: 0 as Int32,
+				dwProcessId: pid as UInt32
+			) as Int;
+			if { !Win32Process:isValidHandle(h: hp) } then { return false; }
+			local Int is status: DynLib:callI32(fn, hp as RawPtr);
+			Win32Process:CloseHandle(hObject: hp as RawPtr);
+			return status >= 0;
+		}
+		return false;
 	}
 }

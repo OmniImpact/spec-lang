@@ -154,6 +154,9 @@ Class of Node is TableView{
 				:invalidate();
 			});
 		}
+		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
+			:sortByColumn(col: sortColumn, ascending: sortAscending);
+		}
 		:syncBody();
 	}
 
@@ -197,6 +200,9 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
+			:sortByColumn(col: sortColumn, ascending: sortAscending);
+		}
 		:syncBody();
 		bodyNode:invalidateMeasureCache();
 		bodyScroll:markLayoutDirty();
@@ -290,6 +296,9 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
+			:sortByColumn(col: sortColumn, ascending: sortAscending);
+		}
 		:syncBody();
 		bodyNode:invalidateMeasureCache();
 		bodyScroll:markLayoutDirty();
@@ -297,7 +306,7 @@ Class of Node is TableView{
 		:markLayoutDirty();
 	}
 
-	## Sets faint semantic row tinting (`0` = none, `1` = positive, `2` = neutral, `-1` = negative) for [row].
+	## Sets faint semantic row tinting (`0` = none, `1` = positive, `2` = neutral, `3` = alert, `-1` = negative) for [row].
 	Function is setRowTintKind(Int is row, Int is tintKind){
 		if { row < 0 } then { return; }
 		while { bodyNode:rowTintKinds:length() <= row } { bodyNode:rowTintKinds:add(item: 0); }
@@ -411,6 +420,11 @@ Class of Node is TableView{
 			hasSortNum:set(index: i, item: hasSortNum:get(index: j));
 			hasSortNum:set(index: j, item: nhi);
 		}
+		if { i < bodyNode:rowTintKinds:length() && j < bodyNode:rowTintKinds:length() } then {
+			local Int is ti: bodyNode:rowTintKinds:get(index: i);
+			bodyNode:rowTintKinds:set(index: i, item: bodyNode:rowTintKinds:get(index: j));
+			bodyNode:rowTintKinds:set(index: j, item: ti);
+		}
 		if { selectedIndex == i } then { selectedIndex: j; } else {
 			if { selectedIndex == j } then { selectedIndex: i; }
 		}
@@ -432,6 +446,9 @@ Class of Node is TableView{
 				sortNums:add(item: Array());
 				hasSortNum:add(item: Array());
 			}
+			while { bodyNode:rowTintKinds:length() > 0 && bodyNode:rowTintKinds:length() < n } {
+				bodyNode:rowTintKinds:add(item: 0);
+			}
 			local Int is i: 0;
 			while { i < n - 1 } {
 				local Int is j: i + 1;
@@ -445,7 +462,6 @@ Class of Node is TableView{
 				}
 				i: i + 1;
 			}
-			bodyNode:rowTintKinds: Array();
 			bodyNode:rowTextTintKinds: Array();
 			bodyNode:cellTextTintKinds: Array();
 			bodyNode:rowMuted: Array();

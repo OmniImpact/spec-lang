@@ -21,6 +21,10 @@ Class of Node is TreeBody{
 	Array of Int is flatDepths: Array();
 	Array of Boolean is flatIsLast: Array();
 	Array of Array of Boolean is flatAncestors: Array();
+	Array of String is columnHeaders: Array();
+	Boolean is showColumnLeaders: true;
+	Float is firstColWidthPt: 0.0;
+	Array of Int is colWidthsPx: Array();
 	String is selectedId: '';
 	Int is hoverIdx: -1;
 	String is plusIconSvg: '';
@@ -80,6 +84,72 @@ Class of Node is TreeBody{
 		return revealT:step(nowMs: nowMs);
 	}
 
+	local Function of Int is colGapPx(){
+		local Int is g: :px(pt: 12.0 * activeTheme:sizes:uiScaleFactor);
+		return if({ g < 8 }, { 8 }, { g });
+	}
+
+	local Function of Int is leaderMinGapPx(){
+		local Int is g: :px(pt: 18.0 * activeTheme:sizes:uiScaleFactor);
+		return if({ g < 12 }, { 12 }, { g });
+	}
+
+	## Computes max pixel width per trailing column across [flatNodes] and [columnHeaders].
+	Function of Array of Int is computeColWidthsPx(Int is fpx){
+		local Array of Int is widths: Array();
+		local Int is hdrTrail: if({ columnHeaders:length() > 1 }, { columnHeaders:length() - 1 }, { 0 });
+		local Int is colCount: hdrTrail;
+		local Int is i: 0;
+		while { i < flatNodes:length() } {
+			local Int is cl: flatNodes:get(index: i):columns:length();
+			if { cl > colCount } then { colCount: cl; }
+			i: i + 1;
+		}
+		times colCount { (Int is c)
+			local Int is maxCw: 0;
+			if { c + 1 < columnHeaders:length() } then {
+				local String is hTxt: columnHeaders:get(index: c + 1, default: '');
+				if { hTxt != '' } then {
+					local Int is hw: DrawContext:measureWidth(text: hTxt, pixelHeight: fpx, bold: true);
+					if { hw > maxCw } then { maxCw: hw; }
+				}
+			}
+			widths:add(item: maxCw);
+		}
+		i: 0;
+		while { i < flatNodes:length() } {
+			local Array of String is cols: flatNodes:get(index: i):columns;
+			local Int is c: 0;
+			while { c < cols:length() } {
+				local String is txt: cols:get(index: c, default: '');
+				if { txt != '' } then {
+					local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: fpx);
+					if { tw > widths:get(index: c, default: 0) } then {
+						widths:set(index: c, item: tw);
+					}
+				}
+				c: c + 1;
+			}
+			i: i + 1;
+		}
+		colWidthsPx: widths;
+		return widths;
+	}
+
+	## Returns total pixel width reserved by trailing columns and inter-column gaps.
+	Function of Int is totalTrailingColsWidthPx(Array of Int is widths, Int is gapPx){
+		local Int is n: widths:length();
+		if { n == 0 } then { return 0; }
+		local Int is sum: 0;
+		local Int is c: 0;
+		while { c < n } {
+			sum: sum + widths:get(index: c, default: 0);
+			if { c > 0 } then { sum: sum + gapPx; }
+			c: c + 1;
+		}
+		return sum;
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -88,16 +158,25 @@ Class of Node is TreeBody{
 		local Int is ind: :indentPx();
 		local Int is padX: :px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
 		if { padX < 2 } then { padX: 2; }
+		local Array of Int is widths: computeColWidthsPx(fpx: fpx);
+		local Int is trailW: totalTrailingColsWidthPx(widths: widths, gapPx: colGapPx());
+		local Int is extraTrail: if({ trailW > 0 }, { leaderMinGapPx() + trailW }, { 0 });
 		local Int is maxW: c:minW;
-		local Int is i: 0;
-		while { i < flatNodes:length() } {
-			local TreeNode is n: flatNodes:get(index: i);
-			local Int is d: flatDepths:get(index: i);
-			local Int is iconSpace: if({ n:iconSvg:length() > 0 }, { fpx + 4 }, { 0 });
-			local Int is labelX: padX + (d + 1) * ind + 2 + iconSpace;
-			local Int is rw: labelX + DrawContext:measureWidth(text: n:label, pixelHeight: fpx) + padX * 2;
-			if { rw > maxW } then { maxW: rw; }
-			i: i + 1;
+		if { firstColWidthPt > 0.0 && trailW > 0 } then {
+			local Int is fixedFirstW: :px(pt: firstColWidthPt * uiSf);
+			local Int is fixedTotal: fixedFirstW + colGapPx() + trailW + padX * 2;
+			maxW: if({ fixedTotal > maxW }, { fixedTotal }, { maxW });
+		} else {
+			local Int is i: 0;
+			while { i < flatNodes:length() } {
+				local TreeNode is n: flatNodes:get(index: i);
+				local Int is d: flatDepths:get(index: i);
+				local Int is iconSpace: if({ n:iconSvg:length() > 0 }, { fpx + 4 }, { 0 });
+				local Int is labelX: padX + (d + 1) * ind + 2 + iconSpace;
+				local Int is rw: labelX + DrawContext:measureWidth(text: n:label, pixelHeight: fpx, bold: n:expandable) + extraTrail + padX * 2;
+				if { rw > maxW } then { maxW: rw; }
+				i: i + 1;
+			}
 		}
 		local Int is totalH: flatNodes:length() * rowH;
 		return Size(width: c:clampW(w: maxW), height: c:clampH(h: totalH));
@@ -269,22 +348,17 @@ Class of Node is TreeBody{
 				}
 			}
 
-			local Int is curLabelX: labelX;
-			if { n:iconSvg:length() > 0 } then {
-				SvgRenderer:shared:draw(
-					ctx: ctx,
-					svgSrc: n:iconSvg,
-					x: curLabelX,
-					y: ry + (rowH - fpx) / 2,
-					widthPx: fpx,
-					heightPx: fpx,
-					tintColor: curFg,
-					useTint: true
-				);
-				curLabelX: curLabelX + fpx + 4;
+			local Int is curLabelX: paintRowIcon(ctx: ctx, n: n, x: labelX, ry: ry, rowH: rowH, fpx: fpx, curFg: curFg);
+			local Int is lblW: DrawContext:measureWidth(text: n:label, pixelHeight: fpx, bold: n:expandable);
+			local Int is firstColLeft: firstColRightEdgePx(padX: padX, hasToggle: n:hasToggle, fpx: fpx);
+			if { colWidthsPx:length() > 0 && !subClipped && firstColLeft > curLabelX } then {
+				ctx:setClip(x: curLabelX, y: ry, w: firstColLeft - curLabelX, h: rowH);
+				ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+				ctx:clearClip();
+			} else if { colWidthsPx:length() == 0 || firstColLeft > curLabelX } then {
+				ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
 			}
-
-			ctx:drawText(x: curLabelX, y: ry + (rowH - th) / 2, text: n:label, color: curFg, pixelHeight: fpx, bold: n:expandable);
+			paintTrailingColumns(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, th: th, padX: padX, linePx: linePx, labelEndX: curLabelX + lblW);
 			paintRowToggle(ctx: ctx, n: n, ry: ry, rowH: rowH, fpx: fpx, padX: padX, curFg: curFg);
 			i: i + 1;
 		}
@@ -294,6 +368,86 @@ Class of Node is TreeBody{
 			ctx:clearClip();
 		}
 		paintDropIndicator(ctx: ctx, rowH: rowH);
+	}
+
+	## Returns the X coordinate immediately left of the trailing columns (with padding), or `bounds:x + bounds:width`.
+	Function of Int is firstColRightEdgePx(Int is padX, Boolean is hasToggle: false, Int is fpx: 0){
+		local Int is colCount: colWidthsPx:length();
+		if { colCount == 0 } then { return bounds:x + bounds:width; }
+		local Int is gapPx: colGapPx();
+		local Int is trailW: totalTrailingColsWidthPx(widths: colWidthsPx, gapPx: gapPx);
+		local Int is rightEdge: bounds:x + bounds:width - padX;
+		if { hasToggle } then { rightEdge: rightEdge - fpx - padX; }
+		return rightEdge - trailW - 4;
+	}
+
+	local Function of Int is paintRowIcon(DrawContext is ctx, TreeNode is n, Int is x, Int is ry, Int is rowH, Int is fpx, Int is curFg){
+		if { n:iconSvg:length() == 0 } then { return x; }
+		SvgRenderer:shared:draw(
+			ctx: ctx,
+			svgSrc: n:iconSvg,
+			x: x,
+			y: ry + (rowH - fpx) / 2,
+			widthPx: fpx,
+			heightPx: fpx,
+			tintColor: curFg,
+			useTint: true
+		);
+		return x + fpx + 4;
+	}
+
+	local Function is paintTrailingColumns(
+		DrawContext is ctx,
+		TreeNode is n,
+		Int is ry,
+		Int is rowH,
+		Int is fpx,
+		Int is th,
+		Int is padX,
+		Int is linePx,
+		Int is labelEndX
+	){
+		local Int is colCount: colWidthsPx:length();
+		if { colCount == 0 } then { return; }
+		local Int is gapPx: colGapPx();
+		local Int is rightEdge: bounds:x + bounds:width - padX;
+		if { n:hasToggle } then { rightEdge: rightEdge - fpx - padX; }
+		local Int is mutedFg: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 205):toArgb();
+		local Int is ty: ry + (rowH - th) / 2;
+		local Int is cursorRight: rightEdge;
+		local Int is firstColLeft: rightEdge;
+		local Int is c: colCount - 1;
+		while { c >= 0 } {
+			local Int is cw: colWidthsPx:get(index: c, default: 0);
+			local Int is colLeft: cursorRight - cw;
+			if { c < n:columns:length() } then {
+				local String is txt: n:columns:get(index: c, default: '');
+				if { txt != '' } then {
+					local Int is tw: DrawContext:measureWidth(text: txt, pixelHeight: fpx);
+					ctx:drawText(x: cursorRight - tw, y: ty, text: txt, color: mutedFg, pixelHeight: fpx);
+				}
+			}
+			firstColLeft: colLeft;
+			cursorRight: colLeft - gapPx;
+			c: c - 1;
+		}
+		if { showColumnLeaders } then {
+			local Int is dotStart: labelEndX + 8;
+			local Int is dotEnd: firstColLeft - 8;
+			if { dotEnd > dotStart } then {
+				local Int is leaderCol: activeTheme:foreground:background:fill:baseColorA():withAlphaByte(a: 70):toArgb();
+				Line:draw(
+					ctx: ctx,
+					x: dotStart,
+					y: ry + rowH / 2,
+					length: dotEnd - dotStart,
+					thickness: linePx,
+					color: leaderCol,
+					orientation: Line:HORIZONTAL,
+					style: StrokeStyle:DOTTED
+				);
+			}
+		}
 	}
 
 	local Function is paintRowToggle(DrawContext is ctx, TreeNode is n, Int is ry, Int is rowH, Int is fpx, Int is padX, Int is curFg){

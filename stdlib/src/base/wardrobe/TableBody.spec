@@ -427,11 +427,13 @@ Class of Node is TableBody{
 			if { tintKind != 0 } then {
 				local Color is tc: if({ tintKind == 2 }, {
 					activeTheme:tints:neutral:baseColorA()
+				}, { if({ tintKind == 3 }, {
+					activeTheme:tints:alert:baseColorA()
 				}, { if({ tintKind > 0 }, {
 					activeTheme:tints:positive:baseColorA()
 				}, {
 					activeTheme:tints:negative:baseColorA()
-				}) });
+				}) }) });
 				ctx:fillRect(x: bounds:x, y: ry, w: bounds:width, h: rh, color: tc:withAlphaByte(a: 80):toArgb());
 			}
 			if { isHov } then {

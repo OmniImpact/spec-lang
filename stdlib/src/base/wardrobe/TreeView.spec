@@ -8,7 +8,7 @@ Class of Node is TreeView{
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
 		['base', 'struct', [Array, TreeSet]],
-		['base', 'suit', [InputEvent, KeyCode]],
+		['base', 'suit', [CursorKind, InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],
 		['base', 'suit', [EffectConfig]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
@@ -17,6 +17,10 @@ Class of Node is TreeView{
 	];
 
 	Array of TreeNode is roots: Array();
+	Array of String is columnHeaders: Array();
+	Boolean is showColumnLeaders: true;
+	Float is firstColWidthPt: 0.0;
+	Boolean is resizableFirstCol: true;
 	String is selectedId: '';
 	String is plusIconSvg: '';
 	String is minusIconSvg: '';
@@ -36,10 +40,18 @@ Class of Node is TreeView{
 	TreeBody is bodyNode: ();
 	ScrollView is bodyScroll: ();
 	local Boolean is focused: false;
+	local Boolean is hoverFirstDivider: false;
+	local Boolean is resizingFirstCol: false;
+	local Int is resizeStartX: 0;
+	local Float is resizeStartWPt: 0.0;
 
 	## Initializes a new [TreeView] instance with [roots].
 	replace Function is init(
 		Array of TreeNode is roots: Array(),
+		Array of String is columnHeaders: Array(),
+		Boolean is showColumnLeaders: true,
+		Float is firstColWidthPt: 0.0,
+		Boolean is resizableFirstCol: true,
 		String is plusIconSvg: '',
 		String is minusIconSvg: '',
 		String is eyeOnIconSvg: '',
@@ -57,6 +69,10 @@ Class of Node is TreeView{
 		String is tooltip: ''
 	){
 		:roots: roots;
+		:columnHeaders: columnHeaders;
+		:showColumnLeaders: showColumnLeaders;
+		:firstColWidthPt: firstColWidthPt;
+		:resizableFirstCol: resizableFirstCol;
 		:plusIconSvg: plusIconSvg;
 		:minusIconSvg: minusIconSvg;
 		:eyeOnIconSvg: eyeOnIconSvg;
@@ -99,6 +115,9 @@ Class of Node is TreeView{
 		bodyNode:minusIconSvg: minusIconSvg;
 		bodyNode:eyeOnIconSvg: eyeOnIconSvg;
 		bodyNode:eyeOffIconSvg: eyeOffIconSvg;
+		bodyNode:columnHeaders: columnHeaders;
+		bodyNode:showColumnLeaders: showColumnLeaders;
+		bodyNode:firstColWidthPt: firstColWidthPt;
 		bodyNode:reorderable: reorderable;
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
@@ -273,35 +292,136 @@ Class of Node is TreeView{
 		return if({ showBorder }, { 1 }, { 0 });
 	}
 
+	local Function of Int is headerHeightPx(){
+		if { columnHeaders:length() == 0 } then { return 0; }
+		return bodyNode:rowHeightPx();
+	}
+
 	## Measures the desired size of this node within [c].
 	replace Function of Size is onMeasure(Constraints is c){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
 		local Int is ins: insetPx();
+		local Int is hdrH: headerHeightPx();
 		local Size is bsz: bodyNode:measure(c: Constraints(minW: 0, maxW: Constraints:UNBOUNDED, minH: 0, maxH: Constraints:UNBOUNDED));
 		local Int is minW: px(pt: minWidthPt * uiSf);
 		local Int is prefW: if({ bsz:width + ins * 2 > minW }, { bsz:width + ins * 2 }, { minW });
-		local Int is prefH: if({ heightPt > 0.0 }, { px(pt: heightPt * uiSf) }, { bsz:height + ins * 2 });
+		local Int is prefH: if({ heightPt > 0.0 }, { px(pt: heightPt * uiSf) }, { bsz:height + hdrH + ins * 2 });
 		return Size(width: c:clampW(w: prefW), height: c:clampH(h: prefH));
 	}
 
 	## Arranges this node and its children inside [bounds].
 	replace Function is onArrange(Rect is bounds){
 		local Int is ins: insetPx();
+		local Int is hdrH: headerHeightPx();
 		local Int is innerW: bounds:width - ins * 2;
-		local Int is innerH: bounds:height - ins * 2;
+		local Int is innerH: bounds:height - hdrH - ins * 2;
 		if { innerW < 0 } then { innerW: 0; }
 		if { innerH < 0 } then { innerH: 0; }
 		bodyScroll:measure(c: Constraints(minW: innerW, maxW: innerW, minH: innerH, maxH: innerH));
-		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins, width: innerW, height: innerH));
+		bodyScroll:arrange(bounds: Rect(x: bounds:x + ins, y: bounds:y + ins + hdrH, width: innerW, height: innerH));
+	}
+
+	local Function of Int is firstColDividerX(){
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+		if { padX < 2 } then { padX: 2; }
+		local Int is gapPx: px(pt: 12.0 * uiSf);
+		if { gapPx < 8 } then { gapPx: 8; }
+		local Array of Int is colWs: bodyNode:colWidthsPx;
+		if { colWs:length() == 0 } then { return -1; }
+		local Int is trailW: bodyNode:totalTrailingColsWidthPx(widths: colWs, gapPx: gapPx);
+		return bodyNode:bounds:x + bodyNode:bounds:width - padX - trailW - gapPx / 2;
+	}
+
+	local Function of Boolean is nearFirstDivider(Int is x, Int is y){
+		if { !resizableFirstCol || columnHeaders:length() <= 1 || bodyNode:colWidthsPx:length() == 0 } then { return false; }
+		local Int is ins: insetPx();
+		local Int is hdrH: headerHeightPx();
+		if { y < bounds:y + ins || y > bounds:y + ins + hdrH } then { return false; }
+		local Int is dx: firstColDividerX();
+		if { dx < 0 } then { return false; }
+		local Int is diff: x - dx;
+		if { diff < 0 } then { diff: -diff; }
+		return diff <= 5 && x >= bounds:x + ins && x <= bounds:x + bounds:width - ins;
+	}
+
+	## Returns the column-resize cursor when hovering or dragging the first-column divider.
+	replace Function of Int is cursorAt(Int is x, Int is y){
+		if { resizingFirstCol || nearFirstDivider(x: x, y: y) } then {
+			return CursorKind:EW_RESIZE:value();
+		}
+		return bodyScroll:cursorAt(x: x, y: y);
 	}
 
 	## Paints this node onto [ctx].
 	replace Function is onPaint(DrawContext is ctx){
 		if { bounds:width <= 0 || bounds:height <= 0 } then { return; }
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is sf: activeScale:factor * uiSf;
+		local Int is ins: insetPx();
 		if { showBackground && showBorder } then {
-			local Float is sf: activeScale:factor * activeTheme:sizes:uiScaleFactor;
 			local EffectConfig is fx: if({ focused }, { activeTheme:effects:focus }, { EffectConfig() });
 			activeTheme:surface:render(ctx: ctx, x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, scaleFactor: sf, effect: fx);
+		} else if { showBorder } then {
+			local Int is edgeCol: activeTheme:surface:resolvedEdge():color:toArgb();
+			ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: 1, color: edgeCol);
+			ctx:fillRect(x: bounds:x, y: bounds:y + bounds:height - 1, w: bounds:width, h: 1, color: edgeCol);
+			ctx:fillRect(x: bounds:x, y: bounds:y, w: 1, h: bounds:height, color: edgeCol);
+			ctx:fillRect(x: bounds:x + bounds:width - 1, y: bounds:y, w: 1, h: bounds:height, color: edgeCol);
+		} else if { showBackground } then {
+			local Int is bgCol: activeTheme:surface:background:fill:baseColorA():toArgb();
+			ctx:fillRect(x: bounds:x, y: bounds:y, w: bounds:width, h: bounds:height, color: bgCol);
+		}
+		if { columnHeaders:length() > 0 } then {
+			local Int is hdrH: headerHeightPx();
+			local Int is fpx: px(pt: activeTheme:sizes:baseTextPt * uiSf);
+			local Int is th: DrawContext:measureHeight(pixelHeight: fpx);
+			local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+			if { padX < 2 } then { padX: 2; }
+			local Int is fg: activeTheme:foreground:background:fill:baseColorA():toArgb();
+			local Int is sepCol: activeTheme:foreground:edge:color:withAlphaByte(a: 90):toArgb();
+			local Int is hdrW: bounds:width - ins * 2;
+			activeTheme:panel:render(ctx: ctx, x: bounds:x + ins, y: bounds:y + ins, w: hdrW, h: hdrH, scaleFactor: sf);
+			ctx:fillRect(x: bounds:x + ins, y: bounds:y + ins + hdrH - 1, w: hdrW, h: 1, color: sepCol);
+			ctx:setClip(x: bounds:x + ins, y: bounds:y + ins, w: hdrW, h: hdrH);
+			local Int is ty: bounds:y + ins + (hdrH - th) / 2;
+			local Array of Int is colWs: if({ bodyNode:colWidthsPx:length() > 0 }, { bodyNode:colWidthsPx }, { bodyNode:computeColWidthsPx(fpx: fpx) });
+			local Int is gapPx: px(pt: 12.0 * uiSf);
+			if { gapPx < 8 } then { gapPx: 8; }
+			local String is firstHdr: columnHeaders:get(index: 0, default: '');
+			if { firstHdr != '' } then {
+				local Int is firstX: bodyNode:bounds:x + padX;
+				local Int is dxClip: firstColDividerX();
+				if { colWs:length() > 0 && dxClip > firstX + 4 } then {
+					ctx:setClip(x: firstX, y: bounds:y + ins, w: dxClip - firstX - 4, h: hdrH);
+					ctx:drawText(x: firstX, y: ty, text: firstHdr, color: fg, pixelHeight: fpx, bold: true);
+					ctx:clearClip();
+				} else if { colWs:length() == 0 } then {
+					ctx:drawText(x: firstX, y: ty, text: firstHdr, color: fg, pixelHeight: fpx, bold: true);
+				}
+			}
+			local Int is cursorRight: bodyNode:bounds:x + bodyNode:bounds:width - padX;
+			local Int is c: colWs:length() - 1;
+			while { c >= 0 } {
+				local Int is cw: colWs:get(index: c, default: 0);
+				if { c + 1 < columnHeaders:length() } then {
+					local String is hTxt: columnHeaders:get(index: c + 1, default: '');
+					if { hTxt != '' } then {
+						local Int is hw: DrawContext:measureWidth(text: hTxt, pixelHeight: fpx, bold: true);
+						ctx:drawText(x: cursorRight - hw, y: ty, text: hTxt, color: fg, pixelHeight: fpx, bold: true);
+					}
+				}
+				cursorRight: cursorRight - cw - gapPx;
+				c: c - 1;
+			}
+			if { resizableFirstCol && colWs:length() > 0 } then {
+				local Int is dx: firstColDividerX();
+				if { dx >= bounds:x + ins && dx < bounds:x + bounds:width - ins } then {
+					local Int is divCol: if({ hoverFirstDivider || resizingFirstCol }, { fg }, { sepCol });
+					ctx:fillRect(x: dx, y: bounds:y + ins + 2, w: 1, h: hdrH - 4, color: divCol);
+				}
+			}
+			ctx:clearClip();
 		}
 	}
 
@@ -314,9 +434,94 @@ Class of Node is TreeView{
 		return -1;
 	}
 
+	local Function is applyFirstColResizeDrag(Int is pointerX){
+		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+		local Float is effSc: activeScale:factor * uiSf;
+		if { effSc <= 0.0 } then { effSc: 1.0; }
+		local Float is deltaPt: ((pointerX - resizeStartX) as Float) / effSc;
+		local Float is nextPt: resizeStartWPt + deltaPt;
+		if { nextPt < 80.0 } then { nextPt: 80.0; }
+		firstColWidthPt: nextPt;
+		bodyNode:firstColWidthPt: nextPt;
+		bodyNode:markLayoutDirty();
+		markLayoutDirty();
+		invalidate();
+	}
+
+	## Intercepts active first-column divider drags before dispatching events to [bodyScroll].
+	replace Function of Boolean is onEvent(InputEvent is ev){
+		if { resizingFirstCol } then {
+			local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+			if { pe:kind == 1 } then {
+				applyFirstColResizeDrag(pointerX: pe:x);
+				return true;
+			}
+			if { pe:kind == 2 && pe:isLeftButton() && !pe:pressed } then {
+				resizingFirstCol: false;
+				invalidate();
+				return true;
+			}
+		}
+		return onEventChildren(ev: ev);
+	}
+
+	local Function of Boolean is onEventChildren(InputEvent is ev){
+		if { !visible || !enabled } then { return false; }
+		local Int is ci: children:length() - 1;
+		while { ci >= 0 } {
+			if { children:get(index: ci):onEvent(ev: ev) } then {
+				if { hoverFirstDivider } then {
+					hoverFirstDivider: false;
+					invalidate();
+				}
+				return true;
+			}
+			ci: ci - 1;
+		}
+		return onHandleEvent(ev: ev);
+	}
+
 	## Handles the handle event callback with [ev].
 	replace Function of Boolean is onHandleEvent(InputEvent is ev){
 		local ParsedEvent is pe: ParsedEvent:from(ev: ev);
+		if { pe:kind == 1 } then {
+			if { resizingFirstCol } then {
+				applyFirstColResizeDrag(pointerX: pe:x);
+				return true;
+			}
+			local Boolean is nextHov: nearFirstDivider(x: pe:x, y: pe:y);
+			if { nextHov != hoverFirstDivider } then {
+				hoverFirstDivider: nextHov;
+				invalidate();
+			}
+		}
+		if { pe:kind == 2 && pe:isLeftButton() } then {
+			if { pe:pressed && nearFirstDivider(x: pe:x, y: pe:y) } then {
+				local Float is uiSf: activeTheme:sizes:uiScaleFactor;
+				local Float is effSc: activeScale:factor * uiSf;
+				if { effSc <= 0.0 } then { effSc: 1.0; }
+				local Int is padX: px(pt: activeTheme:sizes:compactControlPaddingPt * uiSf);
+				if { padX < 2 } then { padX: 2; }
+				local Int is gapPx: px(pt: 12.0 * uiSf);
+				if { gapPx < 8 } then { gapPx: 8; }
+				local Int is curFirstPx: if({ firstColWidthPt > 0.0 }, {
+					px(pt: firstColWidthPt * uiSf)
+				}, {
+					firstColDividerX() - bodyNode:bounds:x - padX - gapPx / 2
+				});
+				local Float is startPt: (curFirstPx as Float) / effSc;
+				if { startPt < 80.0 } then { startPt: 80.0; }
+				resizingFirstCol: true;
+				resizeStartX: pe:x;
+				resizeStartWPt: startPt;
+				return true;
+			}
+			if { !pe:pressed && resizingFirstCol } then {
+				resizingFirstCol: false;
+				invalidate();
+				return true;
+			}
+		}
 		if { pe:kind == 4 && pe:pressed && focused && bodyNode:flatNodes:length() > 0 } then {
 			local Int is nLen: bodyNode:flatNodes:length();
 			local Int is cur: selectedFlatIndex();

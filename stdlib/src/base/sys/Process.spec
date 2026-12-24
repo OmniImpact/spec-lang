@@ -12,7 +12,7 @@ Class is Process{
 		['base', 'struct', Array],
 		['base', 'sys', CliArgs],
 		['base', 'sys', 'thread', ThreadScope],
-		['base', 'sys', [as Arc(), as Mem(), TargetOs, as Time()]],
+		['base', 'sys', [as Arc(), as Mem(), ProcessAction, ProcessInfo, TargetOs, as Time()]],
 		['base', 'sysabi', 'interfaces', ProcessAbi],
 		['base', 'sysabi', 'linux', LinuxProcessAbi],
 		['base', 'sysabi', 'macos', MacOsProcessAbi],
@@ -265,6 +265,70 @@ Class is Process{
 	## Returns the active OS thread count of process [pid], or `0` if unavailable.
 	Function of Int is pidThreadCount(Int is pid){
 		return Process:abi:pidThreads(pid: pid);
+	}
+
+	## Returns `true` if [action] is supported on the current operating system.
+	Function of Boolean is supportsAction(ProcessAction is action){
+		return (Process:abi:supportedActions() & action:value()) != 0;
+	}
+
+	## Sends process-control [action] to [pid], returning `true` on success.
+	Function of Boolean is sendAction(Int is pid, ProcessAction is action){
+		return Process:abi:sendAction(pid: pid, action: action:value());
+	}
+
+	local Function of Int is parseDecimalInt(String is s){
+		local Int is val: 0;
+		local Int is n: s:length();
+		local Int is i: 0;
+		while { i < n } {
+			local Int is b: s:byteAt(index: i, default: 0);
+			if { b >= 48 && b <= 57 } then {
+				val: val * 10 + (b - 48);
+			}
+			i++;
+		}
+		return val;
+	}
+
+	local Function of Array of ProcessInfo is parseProcessSnapshot(String is raw){
+		local Array of ProcessInfo is out: Array();
+		local Array of String is lines: raw:split(delimiter: "\n");
+		lines:each(action: local Function(String is line){
+			if { line:length() == 0 } then { return; }
+			local Array of String is parts: line:split(delimiter: "\t");
+			if { parts:length() < 3 } then { return; }
+			local Int is pid: parseDecimalInt(s: parts:get(index: 0, default: '0'));
+			local Int is ppid: parseDecimalInt(s: parts:get(index: 1, default: '0'));
+			local String is name: parts:get(index: 2, default: '');
+			local String is user: parts:get(index: 3, default: '');
+			local String is group: parts:get(index: 4, default: '');
+			if { pid > 0 } then {
+				out:add(item: ProcessInfo(pid: pid, ppid: ppid, name: name, user: user, group: group));
+			}
+		});
+		return out;
+	}
+
+	## Returns a snapshot of currently running OS processes (`pid`, `ppid`, `name`, `user`, `group`).
+	Function of Array of ProcessInfo is listProcesses(){
+		local Int is cap: 16384;
+		local Int is tries: 0;
+		while { tries < 8 } {
+			local Int is buf: Mem:alloc(bytes: cap);
+			if { buf == 0 } then { return Array(); }
+			local Int is res: Process:abi:listProcesses(outBuf: buf, outCap: cap);
+			if { res >= 0 } then {
+				local String is raw: if({ res > 0 }, { Mem:strFromBytes(srcAddr: buf, len: res) }, { '' });
+				Mem:free(ptr: buf);
+				return parseProcessSnapshot(raw: raw);
+			}
+			Mem:free(ptr: buf);
+			local Int is needed: -res;
+			cap: if({ needed > cap * 2 }, { needed + 4096 }, { cap * 2 });
+			tries++;
+		}
+		return Array();
 	}
 
 	## Atomically adds [value] to the slot at [slot] and returns the previous value.
