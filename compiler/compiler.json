@@ -9,6 +9,12 @@
     "../plugins/specobj/src"
   ],
   "output": "../bin/spec",
+  "bundled": [
+    {
+      "src": "src/base/compiler/driver/cli.json",
+      "dest": "cli.json"
+    }
+  ],
   "flags": [
     "--quiet"
   ],

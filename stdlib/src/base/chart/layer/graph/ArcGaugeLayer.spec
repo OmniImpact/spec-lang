@@ -168,11 +168,36 @@ Class of IChartLayer is ArcGaugeLayer{
 		local Color is trackBgColor: theme:panel:background:fill:baseColorA();
 
 		# Sub-pixel anti-aliased curved band polygon with rounded progress-bar corners.
-		local Array of Float is trackXs: Array();
-		local Array of Float is trackYs: Array();
+		# Layer the translucent border as a solid band fill beneath the inset track fill
+		# to avoid double-blended round line caps at vertices.
+		local Array of Float is outerXs: Array();
+		local Array of Float is outerYs: Array();
 		buildBandPolygonF(
 			cx: cx, cy: cy, innerR: innerR, outerR: outerR,
 			startDeg: startDeg, sweepDeg: totalSweep, cornerR: crPx,
+			segments: 64, xs: outerXs, ys: outerYs
+		);
+		ctx:fillPolygonStyledF(xs: outerXs, ys: outerYs, fill: SolidFill(colorA: borderColor) as FillStyle);
+
+		local Float is inR: innerR + borderW;
+		local Float is outR: outerR - borderW;
+		local Float is inCr: if({ crPx > borderW }, { crPx - borderW }, { 0.0 });
+		local Float is midR: (inR + outR) * 0.5;
+		local Float is endInsetDeg: if({ midR > 0.0 }, { (borderW / midR) * 57.29577951308232 }, { 0.0 });
+		local Float is inStartDeg: startDeg + endInsetDeg;
+		local Float is inTotalSweep: totalSweep - endInsetDeg * 2.0;
+		if { outR <= inR || inTotalSweep <= 1.0 } then {
+			inR: innerR;
+			outR: outerR;
+			inCr: crPx;
+			inStartDeg: startDeg;
+			inTotalSweep: totalSweep;
+		}
+		local Array of Float is trackXs: Array();
+		local Array of Float is trackYs: Array();
+		buildBandPolygonF(
+			cx: cx, cy: cy, innerR: inR, outerR: outR,
+			startDeg: inStartDeg, sweepDeg: inTotalSweep, cornerR: inCr,
 			segments: 64, xs: trackXs, ys: trackYs
 		);
 		ctx:fillPolygonStyledF(xs: trackXs, ys: trackYs, fill: SolidFill(colorA: trackBgColor) as FillStyle);
@@ -188,14 +213,12 @@ Class of IChartLayer is ArcGaugeLayer{
 			local Array of Float is fillXs: Array();
 			local Array of Float is fillYs: Array();
 			buildBandPolygonF(
-				cx: cx, cy: cy, innerR: innerR, outerR: outerR,
-				startDeg: startDeg, sweepDeg: totalSweep * frac, cornerR: crPx,
+				cx: cx, cy: cy, innerR: inR, outerR: outR,
+				startDeg: inStartDeg, sweepDeg: inTotalSweep * frac, cornerR: inCr,
 				segments: segs, xs: fillXs, ys: fillYs
 			);
 			ctx:fillPolygonStyledF(xs: fillXs, ys: fillYs, fill: SolidFill(colorA: fillCol) as FillStyle);
 		}
-
-		ctx:strokePolygonF(xs: trackXs, ys: trackYs, color: borderColor:toArgb(), thickness: borderW);
 
 		if { showLabel && label:length() > 0 } then {
 			local Int is ph: (11.0 * vp:scaleFactor + 0.5) as Int;

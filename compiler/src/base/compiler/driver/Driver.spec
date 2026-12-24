@@ -482,15 +482,19 @@ Class is Driver{
 
 	local Function of String is ensureMacOsLlvmRuntimeObject(Map of String is args, CompilationReport is report){
 		local String is cacheDir: Uri:runtimeCacheDir();
+		local String is minVer: OsLinkFlags:macosMinVersion();
 		local String is runtimeLl: "{{cacheDir}}/spec_runtime_macos.ll";
 		local String is runtimeO: "{{cacheDir}}/spec_runtime_macos.o";
+		local String is runtimeVer: "{{cacheDir}}/spec_runtime_macos.minver";
 		local Boolean is cleanCache: args:has(key: 'clean-cache');
 		if { cleanCache } then {
 			fileRemove(path: runtimeO);
 			fileRemove(path: runtimeLl);
+			fileRemove(path: runtimeVer);
 		}
 		local String is rtText: LlvmMacOsRuntime:emit();
-		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || cleanCache } then {
+		local Boolean is verStale: fileRead(path: runtimeVer, default: '') != minVer;
+		if { !fileExists(path: runtimeO) || Dir:fileSize(path: runtimeLl) != rtText:length() || verStale || cleanCache } then {
 			local Int is rtT0: Process:clockMs();
 			local String is rtTok: "{{Process:getPid()}}_{{rtT0}}";
 			local String is tmpLl: "{{cacheDir}}/spec_runtime_macos_tmp_{{rtTok}}.ll";
@@ -499,6 +503,7 @@ Class is Driver{
 				cacheDir: "{{Uri:systemTempDir()}}/spec_cache/runtime";
 				runtimeLl: "{{cacheDir}}/spec_runtime_macos.ll";
 				runtimeO: "{{cacheDir}}/spec_runtime_macos.o";
+				runtimeVer: "{{cacheDir}}/spec_runtime_macos.minver";
 				tmpLl: "{{cacheDir}}/spec_runtime_macos_tmp_{{rtTok}}.ll";
 				Dir:makeDirAll(path: cacheDir);
 				fileWrite(path: tmpLl, content: rtText);
@@ -508,6 +513,10 @@ Class is Driver{
 				'-O2', '-Wno-override-module', '-ffunction-sections', '-fdata-sections',
 				'-x', 'ir', '-c', tmpLl, '-o', tmpO
 			]);
+			local String is minFlag: OsLinkFlags:macosMinFlag();
+			if { Process:osName() == 'macos' && minFlag != '' } then {
+				rtCcArgs:add(item: minFlag);
+			}
 			local Int is rtCc: Process:execute(command: 'clang', args: rtCcArgs);
 			if { rtCc != 0 } then {
 				fileRemove(path: tmpLl);
@@ -517,6 +526,7 @@ Class is Driver{
 			}
 			replaceFileAtomically(src: tmpLl, dst: runtimeLl);
 			replaceFileAtomically(src: tmpO, dst: runtimeO);
+			fileWrite(path: runtimeVer, content: minVer);
 			local Int is rtMs: Process:clockMs() - rtT0;
 			report:substep(label: 'runtime cache rebuilt (spec_runtime_macos.o, 0-C)', detail: "{{rtMs}}ms");
 		} else {
@@ -709,6 +719,10 @@ Class is Driver{
 			if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 			if { debugMode } then { cArgs:add(item: '-g'); }
 			if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
+			if { Process:osName() == 'macos' } then {
+				local String is minFlag: OsLinkFlags:macosMinFlag();
+				if { minFlag != '' } then { cArgs:add(item: minFlag); }
+			}
 			local >>Array of String<< is cArgsQ: ();
 			cArgsQ:push(item: cArgs);
 			local >>CompilationReport<< is repQ: ();
@@ -1121,6 +1135,10 @@ Class is Driver{
 		if { nativeCpu } then { cArgs:add(item: '-march=native'); }
 		if { debugMode } then { cArgs:add(item: '-g'); }
 		if { useThinLto } then { cArgs:add(item: '-flto=thin'); }
+		if { Process:osName() == 'macos' } then {
+			local String is minFlag: OsLinkFlags:macosMinFlag();
+			if { minFlag != '' } then { cArgs:add(item: minFlag); }
+		}
 		local Int is llStat: Process:execute(command: 'clang', args: cArgs);
 		if { emitLlvmPath == '' } then { fileRemove(path: tempLlPath); }
 		if { llStat == 0 } then {
