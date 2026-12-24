@@ -13,7 +13,7 @@ Class of Node is TableView{
 		['base', 'suit', [EffectConfig]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', [ScrollView, ParsedEvent, as Triangle()]],
-		['base', 'wardrobe', [TableBody, TextAlign]]
+		['base', 'wardrobe', [TableBody, TableRow, TextAlign]]
 	];
 
 	Array of String is columns: Array();
@@ -35,6 +35,7 @@ Class of Node is TableView{
 	Float is minWidthPt: 240.0;
 	Float is heightPt: 0.0;
 	Function is onSelect: local Function(Int is _idx){};
+	Function is onSelectKey: local Function(String is _key){};
 	Function is onSelectMod: local Function(Int is _idx, Int is _mods){};
 	Function is onDoubleClick: local Function(Int is _idx){};
 	Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){};
@@ -46,6 +47,8 @@ Class of Node is TableView{
 	local Array of Array of String is sortKeys: Array();
 	local Array of Array of Int is sortNums: Array();
 	local Array of Array of Boolean is hasSortNum: Array();
+	local Array of String is rowKeys: Array();
+	local String is selectedKey: '';
 	local TableBody is bodyNode: ();
 	local ScrollView is bodyScroll: ();
 	local Array of Int is computedColWidthsPx: Array();
@@ -66,6 +69,7 @@ Class of Node is TableView{
 		Array of Float is colWidthsPt: Array(),
 		Array of Array of String is rows: Array(),
 		ListEmitter of Array of String is rowsEmitter: (),
+		ListEmitter of TableRow is tableRowsEmitter: (),
 		Int is selectedIndex: -1,
 		Int is sortColumn: -1,
 		Boolean is sortAscending: true,
@@ -82,6 +86,7 @@ Class of Node is TableView{
 		Float is minWidthPt: 240.0,
 		Float is heightPt: 0.0,
 		Function is onSelect: local Function(Int is _idx){},
+		Function is onSelectKey: local Function(String is _key){},
 		Function is onSelectMod: local Function(Int is _idx, Int is _mods){},
 		Function is onDoubleClick: local Function(Int is _idx){},
 		Function is onRightClickRow: local Function(Int is _idx, Int is _x, Int is _y){},
@@ -108,6 +113,7 @@ Class of Node is TableView{
 		:minWidthPt: minWidthPt;
 		:heightPt: heightPt;
 		:onSelect: onSelect;
+		:onSelectKey: onSelectKey;
 		:onSelectMod: onSelectMod;
 		:onDoubleClick: onDoubleClick;
 		:onRightClickRow: onRightClickRow;
@@ -118,6 +124,11 @@ Class of Node is TableView{
 		bodyNode: TableBody(
 			onRowClick: local Function(Int is rIdx, Int is mods, Boolean is isDouble){
 				:selectedIndex: rIdx;
+				if { rIdx >= 0 && rIdx < rowKeys:length() } then {
+					selectedKey: rowKeys:get(index: rIdx, default: '');
+					local Function is kcb: :onSelectKey;
+					kcb(selectedKey);
+				}
 				local Function is cb: :onSelect;
 				cb(rIdx);
 				local Function is mcb: :onSelectMod;
@@ -145,14 +156,23 @@ Class of Node is TableView{
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
 		if { rows:length() == 0 } then {
-			local [Array of String] is initRows: rowsEmitter:current();
-			if { initRows:length() > 0 } then {
-				:rows: Array(initRows);
+			local [TableRow] is initTRows: tableRowsEmitter:current();
+			if { initTRows:length() > 0 } then {
+				setTableRows(next: Array(initTRows));
+			} else {
+				local [Array of String] is initRows: rowsEmitter:current();
+				if { initRows:length() > 0 } then {
+					:rows: Array(initRows);
+				}
+				:trackSignal(slot: 'rows', emitter: rowsEmitter, collector: rowsEmitter:collect(onEmit: local Function([Array of String] is next){
+					setRows(next: Array(next));
+					:invalidate();
+				}));
 			}
-			rowsEmitter:collect(onEmit: local Function([Array of String] is next){
-				setRows(next: Array(next));
+			:trackSignal(slot: 'tableRows', emitter: tableRowsEmitter, collector: tableRowsEmitter:collect(onEmit: local Function([TableRow] is next){
+				setTableRows(next: Array(next));
 				:invalidate();
-			});
+			}));
 		}
 		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
 			:sortByColumn(col: sortColumn, ascending: sortAscending);
@@ -193,6 +213,7 @@ Class of Node is TableView{
 		sortKeys: Array();
 		sortNums: Array();
 		hasSortNum: Array();
+		rowKeys: Array();
 		if { selectedIndex >= rows:length() } then {
 			selectedIndex: rows:length() - 1;
 		}
@@ -200,6 +221,53 @@ Class of Node is TableView{
 		bodyNode:rowTextTintKinds: Array();
 		bodyNode:cellTextTintKinds: Array();
 		bodyNode:rowMuted: Array();
+		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
+			:sortByColumn(col: sortColumn, ascending: sortAscending);
+		}
+		:syncBody();
+		bodyNode:invalidateMeasureCache();
+		bodyScroll:markLayoutDirty();
+		needsBodyArrange: true;
+		:markLayoutDirty();
+	}
+
+	## Replaces all table rows from structured [TableRow] payloads, applying numeric sort keys,
+	## row tints, and restoring selection by [TableRow:rowKey] before sorting once.
+	Function is setTableRows(Array of TableRow is next){
+		local Array of Array of String is cellRows: Array();
+		local Array of Array of Int is nextSortNums: Array();
+		local Array of Array of Boolean is nextHasSort: Array();
+		local Array of Int is nextTints: Array();
+		local Array of String is nextKeys: Array();
+		local Int is restoredIdx: -1;
+		times next:length() { (Int is i)
+			local TableRow is tr: next:get(index: i, default: TableRow());
+			cellRows:add(item: tr:cells);
+			nextSortNums:add(item: tr:sortNums);
+			nextHasSort:add(item: tr:hasSortNum);
+			nextTints:add(item: tr:rowTintKind);
+			nextKeys:add(item: tr:rowKey);
+			if { selectedKey != '' && tr:rowKey == selectedKey } then {
+				restoredIdx: i;
+			}
+		}
+		rows: cellRows;
+		cellWidgets: Array();
+		hasCellWidget: Array();
+		sortKeys: Array();
+		sortNums: nextSortNums;
+		hasSortNum: nextHasSort;
+		rowKeys: nextKeys;
+		bodyNode:rowTintKinds: nextTints;
+		bodyNode:rowTextTintKinds: Array();
+		bodyNode:cellTextTintKinds: Array();
+		bodyNode:rowMuted: Array();
+		if { selectedKey != '' } then {
+			selectedIndex: restoredIdx;
+			if { restoredIdx < 0 } then { selectedKey: ''; }
+		} else if { selectedIndex >= rows:length() } then {
+			selectedIndex: rows:length() - 1;
+		}
 		if { autoSort && sortColumn >= 0 && sortColumn < columns:length() } then {
 			:sortByColumn(col: sortColumn, ascending: sortAscending);
 		}
@@ -425,6 +493,11 @@ Class of Node is TableView{
 			bodyNode:rowTintKinds:set(index: i, item: bodyNode:rowTintKinds:get(index: j));
 			bodyNode:rowTintKinds:set(index: j, item: ti);
 		}
+		if { i < rowKeys:length() && j < rowKeys:length() } then {
+			local String is ki: rowKeys:get(index: i);
+			rowKeys:set(index: i, item: rowKeys:get(index: j));
+			rowKeys:set(index: j, item: ki);
+		}
 		if { selectedIndex == i } then { selectedIndex: j; } else {
 			if { selectedIndex == j } then { selectedIndex: i; }
 		}
@@ -448,6 +521,9 @@ Class of Node is TableView{
 			}
 			while { bodyNode:rowTintKinds:length() > 0 && bodyNode:rowTintKinds:length() < n } {
 				bodyNode:rowTintKinds:add(item: 0);
+			}
+			while { rowKeys:length() > 0 && rowKeys:length() < n } {
+				rowKeys:add(item: '');
 			}
 			local Int is i: 0;
 			while { i < n - 1 } {

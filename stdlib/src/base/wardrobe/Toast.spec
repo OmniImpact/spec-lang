@@ -6,6 +6,7 @@ Class of Node is Toast{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, EnumEmitter, TextEmitter]],
 		['base', 'fabric', [DrawContext]],
 		['base', 'suit', 'layout', [Node, Size, Rect, Constraints]],
 		['base', 'scrap', Button],
@@ -30,7 +31,10 @@ Class of Node is Toast{
 		String is title: '',
 		String is message: '',
 		ToastKind is kind: ToastKind:INFO,
-		Boolean is visible: true,
+		Boolean | BoolEmitter is visible: true,
+		TextEmitter is titleEmitter: (),
+		TextEmitter is messageEmitter: (),
+		EnumEmitter of ToastKind is kindEmitter: (initial: ToastKind:INFO),
 		Int is autoHideMs: 0,
 		Float is minWidthPt: 220.0,
 		Boolean is showCloseButton: true,
@@ -40,7 +44,7 @@ Class of Node is Toast{
 		:title: title;
 		:message: message;
 		:kind: kind;
-		:visible: visible;
+		bindVisible(prop: visible);
 		:autoHideMs: autoHideMs;
 		:minWidthPt: minWidthPt;
 		:showCloseButton: showCloseButton;
@@ -60,6 +64,22 @@ Class of Node is Toast{
 		closeBtn:tooltip: 'Dismiss';
 		closeBtn:setVisible(next: showCloseButton);
 		addChild(child: closeBtn);
+		if { titleEmitter:current() != '' } then { :title: titleEmitter:current(); }
+		if { messageEmitter:current() != '' } then { :message: messageEmitter:current(); }
+		trackSignal(slot: 'title', emitter: titleEmitter, collector: titleEmitter:collect(onEmit: local Function(String is v){
+			:title: v;
+			layoutDirty: true;
+			invalidate();
+		}));
+		trackSignal(slot: 'message', emitter: messageEmitter, collector: messageEmitter:collect(onEmit: local Function(String is v){
+			:message: v;
+			layoutDirty: true;
+			invalidate();
+		}));
+		trackSignal(slot: 'kind', emitter: kindEmitter, collector: kindEmitter:collect(onEmit: local Function(ToastKind is k){
+			:kind: k;
+			invalidate();
+		}));
 	}
 
 	## Shows or updates the toast banner and resets its auto-hide timer.

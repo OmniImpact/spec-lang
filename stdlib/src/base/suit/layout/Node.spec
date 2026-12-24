@@ -255,6 +255,11 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		markLayoutDirty();
 	}
 
+	## Tracks a reactive emitter subscription in this node's [SignalBag] so [dispose] disconnects it.
+	Function is trackSignal(String is slot, Any is emitter, Any is collector){
+		nodeSignals:track(slot: slot, emitter: emitter, collector: collector);
+	}
+
 	## Binds static or reactive [prop] to [setVisible], tracking any subscription in this node's [SignalBag].
 	Function is bindVisible(Boolean | BoolEmitter is prop){
 		local Node is selfRef: :;

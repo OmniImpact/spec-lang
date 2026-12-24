@@ -7,6 +7,7 @@ Class of Node is TreeView{
 
 	merge [[String]] is using: [
 		['base', 'sys', as Mem()],
+		['base', 'signal', ListEmitter],
 		['base', 'struct', [Array, TreeSet]],
 		['base', 'suit', [CursorKind, InputEvent, KeyCode]],
 		['base', 'fabric', DrawContext],
@@ -49,6 +50,7 @@ Class of Node is TreeView{
 	## Initializes a new [TreeView] instance with [roots].
 	replace Function is init(
 		Array of TreeNode is roots: Array(),
+		ListEmitter of TreeNode is rootsEmitter: (),
 		Array of String is columnHeaders: Array(),
 		Boolean is showColumnLeaders: true,
 		Float is firstColWidthPt: 0.0,
@@ -124,6 +126,16 @@ Class of Node is TreeView{
 		bodyNode:reorderable: reorderable;
 		bodyScroll: ScrollView(child: bodyNode, horizontal: true, compact: true, showEndCaps: true, showJumpButtons: true);
 		addChild(child: bodyScroll);
+		if { roots:length() == 0 } then {
+			local [TreeNode] is initRoots: rootsEmitter:current();
+			if { initRoots:length() > 0 } then {
+				:roots: Array(initRoots);
+			}
+			trackSignal(slot: 'roots', emitter: rootsEmitter, collector: rootsEmitter:collect(onEmit: local Function([TreeNode] is next){
+				setRoots(roots: Array(next));
+				invalidate();
+			}));
+		}
 		rebuildFlat();
 	}
 
