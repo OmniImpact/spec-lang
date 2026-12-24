@@ -38,6 +38,6 @@ Class of SectionV is SectionV{
 			onSelect,
 			onReorder
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

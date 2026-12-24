@@ -22,6 +22,6 @@ Class of Triangle is Triangle{
 			StitchBind:float(bag: signals(), prop: sizePt, onUpdate: local Function(Float is v){ :sizePt: v; invalidate(); }),
 			StitchBind:int(bag: signals(), prop: color, onUpdate: local Function(Int is v){ :color: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

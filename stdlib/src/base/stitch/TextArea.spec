@@ -34,6 +34,6 @@ Class of TextArea is TextArea{
 			StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); }),
 			onChange
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

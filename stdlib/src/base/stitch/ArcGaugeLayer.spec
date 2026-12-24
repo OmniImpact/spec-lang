@@ -1,5 +1,5 @@
 #! Package base:stitch
-#! Reactive [ArcGaugeLayer] extending `base:chart:layer:graph:ArcGaugeLayer` with tracked emitter bindings.
+#! Reactive [ArcGaugeLayer] extending `base:chart:layer:graph:ArcGaugeLayer` with `StitchBind` bindings.
 
 ## Accepts static values or emitters for visibility, value, center label, and bottom label.
 Class of ArcGaugeLayer is ArcGaugeLayer{
@@ -8,7 +8,8 @@ Class of ArcGaugeLayer is ArcGaugeLayer{
 	merge [[String]] is using: [
 		['base', 'chart', ChartColorRule],
 		['base', 'chart', 'layer', 'graph', ArcGaugeLayer],
-		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
 	local SignalBag is bag: ();
@@ -25,69 +26,17 @@ Class of ArcGaugeLayer is ArcGaugeLayer{
 		Float is strokeWidthPt: 9.0,
 		Float is cornerRadiusPt: 2.0
 	){
-		local ArcGaugeLayer is selfRef: :;
-		local Boolean is initVis: match(on: visible, when: [
-			Boolean: local Function of Boolean(Boolean is v){ return v; },
-			BoolEmitter: local Function of Boolean(BoolEmitter is em){ return em:current(); }
-		]);
-		local Float is initVal: match(on: value, when: [
-			Float: local Function of Float(Float is v){ return v; },
-			FloatEmitter: local Function of Float(FloatEmitter is em){ return em:current(); }
-		]);
-		local String is initLbl: match(on: label, when: [
-			String: local Function of String(String is v){ return v; },
-			TextEmitter: local Function of String(TextEmitter is em){ return em:current(); }
-		]);
-		local String is initBottom: match(on: bottomLabel, when: [
-			String: local Function of String(String is v){ return v; },
-			TextEmitter: local Function of String(TextEmitter is em){ return em:current(); }
-		]);
 		(
 			name: name,
-			visible: initVis,
-			value: initVal,
-			label: initLbl,
+			visible: StitchBind:bool(bag: bag, prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); }),
+			value: StitchBind:float(bag: bag, prop: value, onUpdate: local Function(Float is v){ :value: v; markDirty(); }),
+			label: StitchBind:text(bag: bag, prop: label, onUpdate: local Function(String is v){ :label: v; markDirty(); }),
 			showLabel: showLabel,
-			bottomLabel: initBottom,
+			bottomLabel: StitchBind:text(bag: bag, prop: bottomLabel, onUpdate: local Function(String is v){ :bottomLabel: v; markDirty(); }),
 			colorRule: colorRule,
 			strokeWidthPt: strokeWidthPt,
 			cornerRadiusPt: cornerRadiusPt
 		);
-		match visible when [
-			Boolean: local Function(Boolean is _v){},
-			BoolEmitter: local Function(BoolEmitter is em){
-				bag:track(slot: 'visible', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
-					selfRef:setVisible(next: next);
-				}));
-			}
-		];
-		match value when [
-			Float: local Function(Float is _v){},
-			FloatEmitter: local Function(FloatEmitter is em){
-				bag:track(slot: 'value', emitter: em, collector: em:collect(onEmit: local Function(Float is next){
-					selfRef:value: next;
-					selfRef:markDirty();
-				}));
-			}
-		];
-		match label when [
-			String: local Function(String is _v){},
-			TextEmitter: local Function(TextEmitter is em){
-				bag:track(slot: 'label', emitter: em, collector: em:collect(onEmit: local Function(String is next){
-					selfRef:label: next;
-					selfRef:markDirty();
-				}));
-			}
-		];
-		match bottomLabel when [
-			String: local Function(String is _v){},
-			TextEmitter: local Function(TextEmitter is em){
-				bag:track(slot: 'bottomLabel', emitter: em, collector: em:collect(onEmit: local Function(String is next){
-					selfRef:bottomLabel: next;
-					selfRef:markDirty();
-				}));
-			}
-		];
 	}
 
 	## Disconnects tracked signal subscriptions when the layer is disposed.

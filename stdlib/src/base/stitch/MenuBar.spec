@@ -30,6 +30,6 @@ Class of MenuBar is MenuBar{
 			StitchBind:bool(bag: signals(), prop: showTopShortcutBadges, onUpdate: local Function(Boolean is v){ :showTopShortcutBadges: v; invalidate(); }),
 			StitchBind:float(bag: signals(), prop: widthPt, onUpdate: local Function(Float is v){ :widthPt: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

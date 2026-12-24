@@ -1,5 +1,5 @@
 #! Package base:stitch
-#! Reactive [AnnotationLayer] extending `base:chart:layer:AnnotationLayer` with tracked emitter bindings.
+#! Reactive [AnnotationLayer] extending `base:chart:layer:AnnotationLayer` with `StitchBind` bindings.
 
 ## Accepts static values or emitters for visibility and annotation list.
 Class of AnnotationLayer is AnnotationLayer{
@@ -9,6 +9,7 @@ Class of AnnotationLayer is AnnotationLayer{
 		['base', 'chart', ChartAnnotation],
 		['base', 'chart', 'layer', AnnotationLayer],
 		['base', 'signal', [BoolEmitter, ListEmitter, SignalBag]],
+		['base', 'stitch', StitchBind],
 		['base', 'struct', Array]
 	];
 
@@ -20,35 +21,14 @@ Class of AnnotationLayer is AnnotationLayer{
 		Boolean | BoolEmitter is visible: true,
 		Array of ChartAnnotation | ListEmitter of ChartAnnotation is annotations: Array() as Array of ChartAnnotation
 	){
-		local AnnotationLayer is selfRef: :;
-		local Boolean is initVis: match(on: visible, when: [
-			Boolean: local Function of Boolean(Boolean is v){ return v; },
-			BoolEmitter: local Function of Boolean(BoolEmitter is em){ return em:current(); }
-		]);
-		local Array of ChartAnnotation is initAnn: match(on: annotations, when: [
-			Array: local Function of Array of ChartAnnotation(Array of ChartAnnotation is v){ return v; },
-			ListEmitter: local Function of Array of ChartAnnotation(ListEmitter of ChartAnnotation is em){
-				return Array(em:current());
-			}
-		]);
-		(name: name, visible: initVis, annotations: initAnn);
-		match visible when [
-			Boolean: local Function(Boolean is _v){},
-			BoolEmitter: local Function(BoolEmitter is em){
-				bag:track(slot: 'visible', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
-					selfRef:setVisible(next: next);
-				}));
-			}
-		];
-		match annotations when [
-			Array: local Function(Array of ChartAnnotation is _v){},
-			ListEmitter: local Function(ListEmitter of ChartAnnotation is em){
-				bag:track(slot: 'annotations', emitter: em, collector: em:collect(onEmit: local Function([ChartAnnotation] is next){
-					selfRef:annotations: Array(next);
-					selfRef:markDirty();
-				}));
-			}
-		];
+		(
+			name: name,
+			visible: StitchBind:bool(bag: bag, prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); }),
+			annotations: StitchBind:chartAnnotationList(bag: bag, prop: annotations, onUpdate: local Function(Array of ChartAnnotation is v){
+				:annotations: v;
+				markDirty();
+			})
+		);
 	}
 
 	## Disconnects tracked signal subscriptions when the layer is disposed.

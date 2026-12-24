@@ -29,7 +29,6 @@ Class of RadioGroup is RadioGroup{
 			StitchBind:float(bag: signals(), prop: gapPt, onUpdate: local Function(Float is v){ :gapPt: v; invalidate(); }),
 			onSelect
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

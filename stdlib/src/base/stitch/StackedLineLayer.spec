@@ -1,5 +1,5 @@
 #! Package base:stitch
-#! Reactive [StackedLineLayer] extending `base:chart:layer:graph:StackedLineLayer` with tracked emitter bindings.
+#! Reactive [StackedLineLayer] extending `base:chart:layer:graph:StackedLineLayer` with `StitchBind` bindings.
 
 ## Accepts static values or emitters for visibility and stacked chart series.
 Class of StackedLineLayer is StackedLineLayer{
@@ -9,6 +9,7 @@ Class of StackedLineLayer is StackedLineLayer{
 		['base', 'chart', [ChartColorRule, ChartSeries]],
 		['base', 'chart', 'layer', 'graph', [LineOverlapMode, StackedLineLayer]],
 		['base', 'signal', [BoolEmitter, ListEmitter, SignalBag]],
+		['base', 'stitch', StitchBind],
 		['base', 'struct', Array]
 	];
 
@@ -26,19 +27,10 @@ Class of StackedLineLayer is StackedLineLayer{
 		String is unitSuffix: '%',
 		LineOverlapMode is overlapMode: LineOverlapMode:OVERWRITE
 	){
-		local StackedLineLayer is selfRef: :;
-		local Boolean is initVis: match(on: visible, when: [
-			Boolean: local Function of Boolean(Boolean is v){ return v; },
-			BoolEmitter: local Function of Boolean(BoolEmitter is em){ return em:current(); }
-		]);
-		local Array of ChartSeries is initSeries: match(on: series, when: [
-			Array: local Function of Array of ChartSeries(Array of ChartSeries is v){ return v; },
-			ListEmitter: local Function of Array of ChartSeries(ListEmitter of ChartSeries is em){ return Array(em:current()); }
-		]);
 		(
 			name: name,
-			visible: initVis,
-			series: initSeries,
+			visible: StitchBind:bool(bag: bag, prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); }),
+			series: StitchBind:chartSeriesList(bag: bag, prop: series, onUpdate: local Function(Array of ChartSeries is v){ :series: v; markDirty(); }),
 			colorRule: colorRule,
 			useSeriesColor: useSeriesColor,
 			fillAlpha: fillAlpha,
@@ -46,23 +38,6 @@ Class of StackedLineLayer is StackedLineLayer{
 			unitSuffix: unitSuffix,
 			overlapMode: overlapMode
 		);
-		match visible when [
-			Boolean: local Function(Boolean is _v){},
-			BoolEmitter: local Function(BoolEmitter is em){
-				bag:track(slot: 'visible', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
-					selfRef:setVisible(next: next);
-				}));
-			}
-		];
-		match series when [
-			Array: local Function(Array of ChartSeries is _v){},
-			ListEmitter: local Function(ListEmitter of ChartSeries is em){
-				bag:track(slot: 'series', emitter: em, collector: em:collect(onEmit: local Function([ChartSeries] is next){
-					selfRef:series: Array(next);
-					selfRef:markDirty();
-				}));
-			}
-		];
 	}
 
 	## Disconnects tracked signal subscriptions when the layer is disposed.

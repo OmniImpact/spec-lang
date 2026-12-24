@@ -27,6 +27,6 @@ Class of DropTarget is DropTarget{
 			onClick,
 			StitchBind:bool(bag: signals(), prop: armed, onUpdate: local Function(Boolean is v){ :armed: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

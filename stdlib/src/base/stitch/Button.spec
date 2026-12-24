@@ -46,7 +46,6 @@ Class of Button is Button{
 			onClick,
 			onClose
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

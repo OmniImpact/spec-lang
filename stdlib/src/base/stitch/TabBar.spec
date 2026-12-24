@@ -44,6 +44,6 @@ Class of TabBar is TabBar{
 			compact: false,
 			dragPayloadPrefix: ''
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

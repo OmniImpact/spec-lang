@@ -18,6 +18,6 @@ Class of TextCursor is TextCursor{
 		(
 			StitchBind:int(bag: signals(), prop: blinkIntervalMs, onUpdate: local Function(Int is v){ :blinkIntervalMs: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

@@ -1,5 +1,5 @@
 #! Package base:stitch
-#! Reactive [BarLayer] extending `base:chart:layer:graph:BarLayer` with tracked emitter bindings.
+#! Reactive [BarLayer] extending `base:chart:layer:graph:BarLayer` with `StitchBind` bindings.
 
 ## Accepts static values or emitters for visibility and bar values.
 Class of BarLayer is BarLayer{
@@ -9,6 +9,7 @@ Class of BarLayer is BarLayer{
 		['base', 'chart', [ChartColor, ChartColorRule]],
 		['base', 'chart', 'layer', 'graph', BarLayer],
 		['base', 'signal', [BoolEmitter, ListEmitter, SignalBag]],
+		['base', 'stitch', StitchBind],
 		['base', 'struct', Array]
 	];
 
@@ -28,19 +29,10 @@ Class of BarLayer is BarLayer{
 		Boolean is showBarLabels: false,
 		Array of String is barLabels: Array()
 	){
-		local BarLayer is selfRef: :;
-		local Boolean is initVis: match(on: visible, when: [
-			Boolean: local Function of Boolean(Boolean is v){ return v; },
-			BoolEmitter: local Function of Boolean(BoolEmitter is em){ return em:current(); }
-		]);
-		local Array of Float is initVals: match(on: values, when: [
-			Array: local Function of Array of Float(Array of Float is v){ return v; },
-			ListEmitter: local Function of Array of Float(ListEmitter of Float is em){ return Array(em:current()); }
-		]);
 		(
 			name: name,
-			visible: initVis,
-			values: initVals,
+			visible: StitchBind:bool(bag: bag, prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); }),
+			values: StitchBind:floatList(bag: bag, prop: values, onUpdate: local Function(Array of Float is v){ :values: v; markDirty(); }),
 			colors: colors,
 			colorRule: colorRule,
 			fillAlpha: fillAlpha,
@@ -50,23 +42,6 @@ Class of BarLayer is BarLayer{
 			showBarLabels: showBarLabels,
 			barLabels: barLabels
 		);
-		match visible when [
-			Boolean: local Function(Boolean is _v){},
-			BoolEmitter: local Function(BoolEmitter is em){
-				bag:track(slot: 'visible', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
-					selfRef:setVisible(next: next);
-				}));
-			}
-		];
-		match values when [
-			Array: local Function(Array of Float is _v){},
-			ListEmitter: local Function(ListEmitter of Float is em){
-				bag:track(slot: 'values', emitter: em, collector: em:collect(onEmit: local Function([Float] is next){
-					selfRef:values: Array(next);
-					selfRef:markDirty();
-				}));
-			}
-		];
 	}
 
 	## Disconnects tracked signal subscriptions when the layer is disposed.

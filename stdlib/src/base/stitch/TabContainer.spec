@@ -43,7 +43,7 @@ Class of TabContainer is TabContainer{
 			onCloseTab,
 			onRightClickTab
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 		if { titles:length() == 0 } then {
 			local Array of String is initTitles: StitchBind:stringList(
 				bag: signals(),

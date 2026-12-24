@@ -5,13 +5,14 @@ Class is StitchBind{
 	replace [String] is namespace: ['base', 'stitch'];
 
 	merge [[String]] is using: [
+		['base', 'chart', [ChartAnnotation, ChartSeries]],
 		['base', 'sys', Conditional],
 		['base', 'struct', Array],
 		['base', 'fabric', [Color, StrokeStyle, TextStyle]],
 		['base', 'fabric', 'svg', SvgAsset],
 		['base', 'suit', 'layout', Axis],
 		['base', 'scrap', TabEdge],
-		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, SignalBag, StringListEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, EnumEmitter, FloatEmitter, IntEmitter, ListEmitter, SignalBag, StringListEmitter, TextEmitter]]
 	];
 
 	## No-op sentinel [SignalBag] used when a caller does not supply a tracking bag.
@@ -143,6 +144,70 @@ Class is StitchBind{
 			EnumEmitter: local Function of StrokeStyle(EnumEmitter of StrokeStyle is em){
 				bag:add(emitter: em, collector: em:collect(onEmit: local Function(StrokeStyle is next){ onUpdate(next); }));
 				return em:current();
+			}
+		]);
+	}
+
+	## Returns the initial `Array of ChartSeries` from [prop]; when [prop] is a `ListEmitter of ChartSeries`,
+	## subscribes [onUpdate] (receiving `Array of ChartSeries`) to future emissions.
+	held Function of Array of ChartSeries is chartSeriesList(
+		Array of ChartSeries | ListEmitter of ChartSeries is prop,
+		Function is onUpdate,
+		SignalBag is bag: StitchBind:UNTRACKED
+	){
+		return Conditional:match(on: prop, when: [
+			Array: local Function of Array of ChartSeries(Array of ChartSeries is arr){ return arr; },
+			ListEmitter: local Function of Array of ChartSeries(ListEmitter of ChartSeries is em){
+				bag:add(emitter: em, collector: em:collect(onEmit: local Function([ChartSeries] is next){ onUpdate(Array(next)); }));
+				return Array(em:current());
+			}
+		]);
+	}
+
+	## Returns the initial `Array of ChartAnnotation` from [prop]; when [prop] is a `ListEmitter of ChartAnnotation`,
+	## subscribes [onUpdate] (receiving `Array of ChartAnnotation`) to future emissions.
+	held Function of Array of ChartAnnotation is chartAnnotationList(
+		Array of ChartAnnotation | ListEmitter of ChartAnnotation is prop,
+		Function is onUpdate,
+		SignalBag is bag: StitchBind:UNTRACKED
+	){
+		return Conditional:match(on: prop, when: [
+			Array: local Function of Array of ChartAnnotation(Array of ChartAnnotation is arr){ return arr; },
+			ListEmitter: local Function of Array of ChartAnnotation(ListEmitter of ChartAnnotation is em){
+				bag:add(emitter: em, collector: em:collect(onEmit: local Function([ChartAnnotation] is next){ onUpdate(Array(next)); }));
+				return Array(em:current());
+			}
+		]);
+	}
+
+	## Returns the initial `Array of Float` from [prop]; when [prop] is a `ListEmitter of Float`,
+	## subscribes [onUpdate] (receiving `Array of Float`) to future emissions.
+	held Function of Array of Float is floatList(
+		Array of Float | ListEmitter of Float is prop,
+		Function is onUpdate,
+		SignalBag is bag: StitchBind:UNTRACKED
+	){
+		return Conditional:match(on: prop, when: [
+			Array: local Function of Array of Float(Array of Float is arr){ return arr; },
+			ListEmitter: local Function of Array of Float(ListEmitter of Float is em){
+				bag:add(emitter: em, collector: em:collect(onEmit: local Function([Float] is next){ onUpdate(Array(next)); }));
+				return Array(em:current());
+			}
+		]);
+	}
+
+	## Returns the initial `Array of String` from [prop]; when [prop] is a `ListEmitter of String`,
+	## subscribes [onUpdate] (receiving `Array of String`) to future emissions.
+	held Function of Array of String is stringArrayList(
+		Array of String | ListEmitter of String is prop,
+		Function is onUpdate,
+		SignalBag is bag: StitchBind:UNTRACKED
+	){
+		return Conditional:match(on: prop, when: [
+			Array: local Function of Array of String(Array of String is arr){ return arr; },
+			ListEmitter: local Function of Array of String(ListEmitter of String is em){
+				bag:add(emitter: em, collector: em:collect(onEmit: local Function([String] is next){ onUpdate(Array(next)); }));
+				return Array(em:current());
 			}
 		]);
 	}

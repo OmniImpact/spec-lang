@@ -34,7 +34,6 @@ Class of Label is Label{
 			StitchBind:bool(bag: signals(), prop: wrap, onUpdate: local Function(Boolean is v){ :wrap: v; invalidate(); }),
 			StitchBind:float(bag: signals(), prop: maxWidthPt, onUpdate: local Function(Float is v){ :maxWidthPt: v; invalidate(); })
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

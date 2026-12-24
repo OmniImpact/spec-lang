@@ -49,7 +49,7 @@ Class of TextInput is TextInput{
 			onUp,
 			onDown
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 		setFocused(next: StitchBind:bool(bag: signals(), prop: focused, onUpdate: local Function(Boolean is v){ setFocused(next: v); invalidate(); }));
 	}
 }

@@ -179,4 +179,35 @@ Class of SpecUnitTest is TestSignalEmitters{
 		ax:emit(value: Axis:HORIZONTAL);
 		Assert:areEqualInt(2, seen:length());
 	}
+
+	Function is testBoolEmitterCombinators(){
+		local BoolEmitter is a: (initial: false);
+		local BoolEmitter is b: (initial: true);
+
+		local BoolEmitter is neg: a:not();
+		local BoolEmitter is both: a:and(other: b);
+		local BoolEmitter is either: a:or(other: b);
+		local TextEmitter is lbl: a:mapText(whenTrue: 'GPU', whenFalse: 'GPU (Total)');
+
+		Assert:isTrue(neg:current());
+		Assert:isFalse(both:current());
+		Assert:isTrue(either:current());
+		Assert:areEqualString('GPU (Total)', lbl:current());
+
+		a:emit(value: true);
+		Assert:isFalse(neg:current());
+		Assert:isTrue(both:current());
+		Assert:isTrue(either:current());
+		Assert:areEqualString('GPU', lbl:current());
+
+		b:emit(value: false);
+		Assert:isFalse(both:current());
+		Assert:isTrue(either:current());
+
+		a:emit(value: false);
+		Assert:isTrue(neg:current());
+		Assert:isFalse(both:current());
+		Assert:isFalse(either:current());
+		Assert:areEqualString('GPU (Total)', lbl:current());
+	}
 }

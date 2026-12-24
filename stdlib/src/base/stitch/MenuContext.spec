@@ -6,8 +6,7 @@ Class of MenuContext is MenuContext{
 
 	merge [[String]] is using: [
 		['base', 'scrap', MenuContext],
-		['base', 'signal', BoolEmitter],
-		['base', 'stitch', StitchBind]
+		['base', 'signal', BoolEmitter]
 	];
 
 	## Initializes a reactive [MenuContext] accepting static values or emitters for every property.
@@ -15,6 +14,6 @@ Class of MenuContext is MenuContext{
 		Boolean | BoolEmitter is visible: true
 	){
 		();
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

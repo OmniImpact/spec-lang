@@ -224,10 +224,15 @@ Class of LintRule is UnusedUsingRule{
 			Statement:Return: local Function(Expression is e, Boolean is hasE){
 				if { hasE } then { markExpr(expr: e); }
 			},
+			Statement:Forward: local Function([NamedArg] is forwardArgs){
+				times forwardArgs:length() { (Int is i)
+					markExpr(expr: forwardArgs:get(index: i):value);
+				}
+			},
 			Statement:ClassDecl: local Function(ClassInfo is nc){
 				collectClassRefs(cls: nc);
 			}
-		] default {}
+		]
 	}
 
 	local Function is markExpr(Expression is expr){

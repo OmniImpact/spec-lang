@@ -49,7 +49,6 @@ Class of Clickable is Clickable{
 			padYPt: StitchBind:float(bag: signals(), prop: padYPt, onUpdate: local Function(Float is v){ :padYPt: v; markLayoutDirty(); invalidate(); }),
 			onClick: onClick
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

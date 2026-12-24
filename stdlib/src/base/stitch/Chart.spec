@@ -1,5 +1,5 @@
 #! Package base:stitch
-#! Reactive [Chart] extending `base:chart:Chart` with `nodeSignals`-tracked emitter bindings.
+#! Reactive [Chart] extending `base:chart:Chart` with `StitchBind`-tracked emitter bindings.
 
 ## Accepts static values or emitters for bounds, overlay toggle, visibility, and tooltip.
 Class of Chart is Chart{
@@ -7,7 +7,8 @@ Class of Chart is Chart{
 
 	merge [[String]] is using: [
 		['base', 'chart', Chart],
-		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]]
+		['base', 'signal', [BoolEmitter, FloatEmitter, TextEmitter]],
+		['base', 'stitch', StitchBind]
 	];
 
 	## Initializes a reactive [Chart] with [layers] and tracked emitter-backed configuration.
@@ -28,23 +29,10 @@ Class of Chart is Chart{
 		String | TextEmitter is tooltip: '',
 		Function is onHover: local Function(Int is _relX, ChartViewport is _vp){}
 	){
-		local Chart is selfRef: :;
-		local Float is initMinY: match(on: minY, when: [
-			Float: local Function of Float(Float is v){ return v; },
-			FloatEmitter: local Function of Float(FloatEmitter is em){ return em:current(); }
-		]);
-		local Float is initMaxY: match(on: maxY, when: [
-			Float: local Function of Float(Float is v){ return v; },
-			FloatEmitter: local Function of Float(FloatEmitter is em){ return em:current(); }
-		]);
-		local Boolean is initOverlay: match(on: showOverlay, when: [
-			Boolean: local Function of Boolean(Boolean is v){ return v; },
-			BoolEmitter: local Function of Boolean(BoolEmitter is em){ return em:current(); }
-		]);
 		(
 			layers: layers,
-			minY: initMinY,
-			maxY: initMaxY,
+			minY: StitchBind:float(bag: signals(), prop: minY, onUpdate: local Function(Float is v){ :minY: v; invalidate(); }),
+			maxY: StitchBind:float(bag: signals(), prop: maxY, onUpdate: local Function(Float is v){ :maxY: v; invalidate(); }),
 			plotPadLeftPt: plotPadLeftPt,
 			plotPadRightPt: plotPadRightPt,
 			plotPadTopPt: plotPadTopPt,
@@ -53,46 +41,9 @@ Class of Chart is Chart{
 			minHeightPt: minHeightPt,
 			widthPt: widthPt,
 			heightPt: heightPt,
-			showOverlay: initOverlay,
+			showOverlay: StitchBind:bool(bag: signals(), prop: showOverlay, onUpdate: local Function(Boolean is v){ :showOverlay: v; invalidate(); }),
 			onHover: onHover
 		);
-		match minY when [
-			Float: local Function(Float is _v){},
-			FloatEmitter: local Function(FloatEmitter is em){
-				selfRef:trackSignal(slot: 'chartMinY', emitter: em, collector: em:collect(onEmit: local Function(Float is next){
-					selfRef:minY: next;
-					selfRef:invalidate();
-				}));
-			}
-		];
-		match maxY when [
-			Float: local Function(Float is _v){},
-			FloatEmitter: local Function(FloatEmitter is em){
-				selfRef:trackSignal(slot: 'chartMaxY', emitter: em, collector: em:collect(onEmit: local Function(Float is next){
-					selfRef:maxY: next;
-					selfRef:invalidate();
-				}));
-			}
-		];
-		match showOverlay when [
-			Boolean: local Function(Boolean is _v){},
-			BoolEmitter: local Function(BoolEmitter is em){
-				selfRef:trackSignal(slot: 'chartOverlay', emitter: em, collector: em:collect(onEmit: local Function(Boolean is next){
-					selfRef:showOverlay: next;
-					selfRef:invalidate();
-				}));
-			}
-		];
-		bindVisible(prop: visible);
-		match tooltip when [
-			String: local Function(String is v){ :tooltip: v; },
-			TextEmitter: local Function(TextEmitter is em){
-				:tooltip: em:current();
-				selfRef:trackSignal(slot: 'chartTooltip', emitter: em, collector: em:collect(onEmit: local Function(String is next){
-					selfRef:tooltip: next;
-					selfRef:invalidate();
-				}));
-			}
-		];
+		bindCommon(visible: visible, tooltip: tooltip);
 	}
 }

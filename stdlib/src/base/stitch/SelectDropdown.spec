@@ -28,7 +28,7 @@ Class of SelectDropdown is SelectDropdown{
 			onSelect
 		);
 		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ setVisible(next: v); markLayoutDirty(); invalidate(); });
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindTooltip(prop: tooltip);
 		if { options:length() == 0 } then {
 			local Array of String is initOpts: StitchBind:stringList(
 				bag: signals(),

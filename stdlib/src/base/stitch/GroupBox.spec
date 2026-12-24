@@ -31,6 +31,6 @@ Class of GroupBox is GroupBox{
 		bindMarginPt(prop: marginPt);
 		bindVisible(prop: visible);
 		bindEnabled(prop: enabled);
-		:tooltip: StitchBind:text(bag: signals(), prop: tooltip, onUpdate: local Function(String is v){ :tooltip: v; invalidate(); });
+		bindTooltip(prop: tooltip);
 	}
 }

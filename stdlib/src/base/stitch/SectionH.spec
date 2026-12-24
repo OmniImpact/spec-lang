@@ -38,6 +38,6 @@ Class of SectionH is SectionH{
 			onSelect,
 			onReorder
 		);
-		:visible: StitchBind:bool(bag: signals(), prop: visible, onUpdate: local Function(Boolean is v){ :visible: v; invalidate(); });
+		bindVisible(prop: visible);
 	}
 }

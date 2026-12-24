@@ -10,7 +10,7 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 		['base', 'sys', as Defer()],
 		['base', 'sys', as Thread()],
 		['base', 'struct', [Array, Map]],
-		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag]],
+		['base', 'signal', [BoolEmitter, FloatEmitter, SignalBag, TextEmitter]],
 		['base', 'suit', [
 			AccessibleRole, IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessible,
 			InputEvent, Theme, ThemeEffects, EffectConfig
@@ -284,6 +284,33 @@ Class of IVisible, ILayoutable, IThemeable, IAnimatable, IInteractive, IAccessib
 				);
 			}
 		]
+	}
+
+	## Binds static or reactive [prop] to [tooltip], tracking any subscription in this node's [SignalBag].
+	Function is bindTooltip(String | TextEmitter is prop){
+		local Node is selfRef: :;
+		match prop when [
+			String: local Function(String is s){
+				tooltip: s;
+			},
+			TextEmitter: local Function(TextEmitter is em){
+				tooltip: em:current();
+				nodeSignals:track(
+					slot: 'tooltip',
+					emitter: em,
+					collector: em:collect(onEmit: local Function(String is next){
+						selfRef:tooltip: next;
+						selfRef:invalidate();
+					})
+				);
+			}
+		]
+	}
+
+	## Binds common [visible] and [tooltip] properties on this node.
+	Function is bindCommon(Boolean | BoolEmitter is visible: true, String | TextEmitter is tooltip: ''){
+		bindVisible(prop: visible);
+		bindTooltip(prop: tooltip);
 	}
 
 	## Binds static or reactive [prop] to [setEnabled], tracking any subscription in this node's [SignalBag].
