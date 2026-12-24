@@ -332,6 +332,20 @@ Class of IEditorHost is EditorHostAdapter{
 		editorBody:setFocused(next: true);
 	}
 
+	replace Function is setHighlightLine(Int is line){
+		editorBody:clearLineBackgrounds();
+		local Color is hlCol: if({ isDarkTheme() }, {
+			Color(r: 255, g: 210, b: 80, a: 48)
+		}, {
+			Color(r: 255, g: 220, b: 90, a: 72)
+		});
+		editorBody:addLineBackground(startLine: line, endLine: line, color: hlCol);
+	}
+
+	replace Function is clearHighlightLine(){
+		editorBody:clearLineBackgrounds();
+	}
+
 	replace Function is onThemeChanged(ThemePreset is preset, Float is baseTextPt, Float is uiScaleFactor, Boolean is markDirty){
 		app:setTheme(
 			theme: EditorHostAdapter:buildTheme(preset: preset, baseTextPt: baseTextPt, uiScaleFactor: uiScaleFactor),

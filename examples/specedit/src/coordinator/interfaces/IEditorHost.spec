@@ -96,6 +96,8 @@ Interface is IEditorHost{
 	Function is onPaste();
 	Function is onSelectAll();
 	Function is onJumpToLocation(Int is line, Int is col, Int is length);
+	Function is setHighlightLine(Int is line);
+	Function is clearHighlightLine();
 
 	## Theme, layout, and lifecycle callbacks driven by the Coordinator.
 	Function is onThemeChanged(ThemePreset is preset, Float is baseTextPt, Float is uiScaleFactor, Boolean is markDirty);
@@ -185,6 +187,8 @@ Class of IEditorHost is NoOpEditorHost{
 	replace Function is onPaste(){}
 	replace Function is onSelectAll(){}
 	replace Function is onJumpToLocation(Int is _line, Int is _col, Int is _length){}
+	replace Function is setHighlightLine(Int is _line){}
+	replace Function is clearHighlightLine(){}
 	replace Function is onThemeChanged(ThemePreset is _preset, Float is _baseTextPt, Float is _uiScaleFactor, Boolean is _markDirty){}
 	replace Function is onFileTreeDirtyLayout(){}
 	replace Function of String is activeFileTreeDir(){ return ''; }

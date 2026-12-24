@@ -5,11 +5,13 @@ Interface is IFileSearchCoordinator{
 	replace [String] is namespace: ['specedit', 'coordinator', 'interfaces'];
 
 	merge [[String]] is using: [
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]]
+		['base', 'struct', Array],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]]
 	];
 
 	## Reactive popover state emitters.
 	Function of BoolEmitter is getOpen();
+	Function of BoolEmitter is getSearching();
 	Function of BoolEmitter is getQueryInputFocused();
 	Function of BoolEmitter is getFilterInputFocused();
 	Function of BoolEmitter is getMatchCase();
@@ -17,9 +19,10 @@ Interface is IFileSearchCoordinator{
 	Function of TextEmitter is getStatusText();
 	Function of StringListEmitter is getLocationLabels();
 	Function of IntEmitter is getSelectedLocationIndex();
-	Function of StringListEmitter is getResultLabels();
+	Function of ListEmitter of Array of String is getResultRows();
 
 	## User commands.
+	Function is setOpen(Boolean is open);
 	Function is onQueryChanged(String is query);
 	Function is onFilterChanged(String is filter);
 	Function is onSearchSubmit(String is val);

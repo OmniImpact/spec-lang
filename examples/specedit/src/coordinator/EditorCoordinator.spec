@@ -58,6 +58,8 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	String is watchedFilePath: '';
 	Int is lastTreeMonitorMs: 0;
 	Time is monitorClock: ();
+	Int is searchHighlightLine: -1;
+	String is searchHighlightPath: '';
 
 	## Initializes Coordinator state, loads user settings defaults, builds the menu toolbar,
 	## and opens any initial [files] passed on startup.
@@ -116,6 +118,9 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		monospaceEnabled: BoolEmitter(initial: settingsVm:model:defaultMonospace);
 		fileTreeEnabled: BoolEmitter(initial: false);
 		title: TextEmitter(initial: computeTitle());
+		cursorStatus:collect(onEmit: local Function(String is status){
+			onCursorStatusChanged(status: status);
+		});
 		refreshMenuStates();
 		if { files:length() > 0 } then {
 			openFiles(paths: files);
@@ -180,6 +185,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	replace Function is bindHost(IEditorHost is host){
 		:host: host;
 		hasHost: true;
+		fileSearchVm:setIncrementalMode(enabled: true);
 		syntaxVm:bindHost(host: host);
 		undoHistoryVm:bindHost(host: host);
 		settingsVm:bindHandlers(
@@ -246,6 +252,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	## Detaches the bound [IEditorHost] and clears child coordinator host/handler bindings.
 	replace Function is unbindHost(){
 		hasHost: false;
+		fileSearchVm:setIncrementalMode(enabled: false);
 		host: NoOpEditorHost();
 		syntaxVm:unbindHost();
 		undoHistoryVm:unbindHost();
@@ -850,10 +857,6 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 	}
 
 	local Function of Boolean is closeSearchOverlays(){
-		if { fileSearchVm:open:current() } then {
-			fileSearchVm:close();
-			return true;
-		}
 		if { findReplaceVm:open:current() } then {
 			findReplaceVm:close();
 			return true;
@@ -861,11 +864,44 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 		return false;
 	}
 
+	local Function of Int is parseCursorLine(String is status){
+		if { !status:startsWith(prefix: 'Ln ') } then { return -1; }
+		local Int is comma: status:indexOf(search: ',', default: status:length());
+		local String is numStr: status:substring(start: 3, end: comma):trim();
+		if { numStr == '' } then { return -1; }
+		local Int is n: numStr as Int;
+		return if({ n > 0 }, { n - 1 }, { -1 });
+	}
+
+	local Function is clearSearchHighlight(){
+		if { searchHighlightLine < 0 } then { return; }
+		searchHighlightLine: -1;
+		searchHighlightPath: '';
+		if { hasHost } then {
+			host:clearHighlightLine();
+		}
+	}
+
+	local Function is onCursorStatusChanged(String is status){
+		if { searchHighlightLine < 0 } then { return; }
+		if { activeFilePath:current() != searchHighlightPath } then {
+			clearSearchHighlight();
+			return;
+		}
+		local Int is curLine: parseCursorLine(status: status);
+		if { curLine >= 0 && curLine != searchHighlightLine } then {
+			clearSearchHighlight();
+		}
+	}
+
 	## Opens [path] from a File Search result and jumps to ([line], [col]).
 	Function is openFileSearchResult(String is path, Int is line, Int is col, Int is length){
 		openFiles(paths: Array([path]));
+		searchHighlightLine: line;
+		searchHighlightPath: path;
 		if { hasHost } then {
 			host:onJumpToLocation(line: line, col: col, length: length);
+			host:setHighlightLine(line: line);
 		}
 	}
 
@@ -977,6 +1013,7 @@ Class of BaseCoordinator, IEditorCoordinator is EditorCoordinator{
 			return;
 		}
 		stepFileMonitor(nowMs: monitorClock:nowMs());
+		fileSearchVm:stepSearch(budgetMs: 8);
 		if { hasHost } then { host:onViewportResized(w: w, h: h); }
 	}
 

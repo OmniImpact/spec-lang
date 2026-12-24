@@ -5,8 +5,8 @@ Class of SuitView is FileSearchPopoverView{
 	replace [String] is namespace: ['specedit', 'view'];
 
 	merge [[String]] is using: [
-		['base', 'stitch', [Button, Label, SelectDropdown, SuitView, TextInput]],
-		['base', 'wardrobe', [ListView, Popover]],
+		['base', 'stitch', [Button, Label, SelectDropdown, Spinner, SuitView, TextInput]],
+		['base', 'wardrobe', [Popover, TableView, TextAlign]],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', 'interfaces', IFileSearchCoordinator]
 	];
@@ -74,10 +74,33 @@ Class of SuitView is FileSearchPopoverView{
 							)
 						])
 					),
-					Label(text: coord:getStatusText(), muted: true),
-					ListView(
-						itemsEmitter: coord:getResultLabels(),
-						minWidthPt: 460.0,
+					Row(
+						gapPt: 6.0,
+						flexFlags: Array([false, true]),
+						children: Array([
+							Spinner(
+								active: coord:getSearching(),
+								visible: coord:getSearching(),
+								indeterminate: true,
+								sizePt: 14.0
+							),
+							Label(text: coord:getStatusText(), muted: true)
+						])
+					),
+					TableView(
+						columns: Array([
+							SpecEditStrings:FILE_SEARCH_COL_LOCATION,
+							SpecEditStrings:FILE_SEARCH_COL_LINE,
+							SpecEditStrings:FILE_SEARCH_COL_PREVIEW
+						]),
+						colWidthsPt: Array([180.0, 48.0, 260.0]),
+						rowsEmitter: coord:getResultRows(),
+						sortable: false,
+						autoSort: false,
+						headerAlign: TextAlign:LEFT,
+						headerAligns: Array([TextAlign:LEFT, TextAlign:RIGHT, TextAlign:LEFT]),
+						flexCol: 2,
+						minWidthPt: 488.0,
 						heightPt: 220.0,
 						onSelect: coord:selectResult
 					)
@@ -85,10 +108,12 @@ Class of SuitView is FileSearchPopoverView{
 			),
 			scrollable: false,
 			toggleOnAnchorClick: false,
-			closeOnOutsideClick: true,
+			closeOnOutsideClick: false,
+			closeOnEscape: false,
 			resizable: true,
-			maxWidthPt: 580.0,
-			maxHeightPt: 420.0
+			maxWidthPt: 640.0,
+			maxHeightPt: 420.0,
+			onOpenChange: coord:setOpen
 		)
 	}
 }

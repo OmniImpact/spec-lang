@@ -89,6 +89,10 @@ Class is SpecEditStrings{
 	held String is FILE_SEARCH_BTN_LABEL: 'Search';
 	held String is FILE_SEARCH_EMPTY_HINT: 'Enter search text and press Enter.';
 	held String is FILE_SEARCH_NO_RESULTS: 'No matches found.';
+	held String is FILE_SEARCH_SEARCHING: 'Searching...';
+	held String is FILE_SEARCH_COL_LOCATION: 'Location';
+	held String is FILE_SEARCH_COL_LINE: 'Line';
+	held String is FILE_SEARCH_COL_PREVIEW: 'Preview';
 
 	held String is MENU_VIEW_ID: 'view';
 	held String is MENU_VIEW_LABEL: 'View';

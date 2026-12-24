@@ -21,6 +21,7 @@ Class of DropdownBase is Popover{
 	ScrollView is contentScroll: ();
 	Boolean is toggleOnAnchorClick: true;
 	Boolean is closeOnOutsideClick: false;
+	Boolean is closeOnEscape: true;
 	Float is padPt: 6.0;
 	Float is maxWidthPt: 420.0;
 	Float is maxHeightPt: 340.0;
@@ -66,6 +67,7 @@ Class of DropdownBase is Popover{
 		Boolean | BoolEmitter is open: false,
 		Boolean is toggleOnAnchorClick: true,
 		Boolean is closeOnOutsideClick: false,
+		Boolean is closeOnEscape: true,
 		Boolean is scrollable: true,
 		Float is padPt: 6.0,
 		Float is maxWidthPt: 420.0,
@@ -103,6 +105,7 @@ Class of DropdownBase is Popover{
 		]);
 		:toggleOnAnchorClick: toggleOnAnchorClick;
 		:closeOnOutsideClick: closeOnOutsideClick;
+		:closeOnEscape: closeOnEscape;
 		:padPt: padPt;
 		:maxWidthPt: maxWidthPt;
 		:maxHeightPt: maxHeightPt;
@@ -238,6 +241,28 @@ Class of DropdownBase is Popover{
 		anchor:arrange(bounds: bounds);
 	}
 
+	local Function is layoutHeaderButtons(Int is px, Int is py, Int is pw, Int is gh, Int is btnPadX, Constraints is loose){
+		if { gh <= 0 } then { return; }
+		if { hasHeaderLeft } then {
+			local Size is lsz2: headerLeft:measure(c: loose);
+			headerLeft:arrange(bounds: Rect(
+				x: px + btnPadX,
+				y: py + (gh - lsz2:height) / 2,
+				width: lsz2:width,
+				height: lsz2:height
+			));
+		}
+		if { hasHeaderRight } then {
+			local Size is rsz2: headerRight:measure(c: loose);
+			headerRight:arrange(bounds: Rect(
+				x: px + pw - btnPadX - rsz2:width,
+				y: py + (gh - rsz2:height) / 2,
+				width: rsz2:width,
+				height: rsz2:height
+			));
+		}
+	}
+
 	## Executes update popup bounds.
 	replace Function is updatePopupBounds(){
 		local Float is uiSf: activeTheme:sizes:uiScaleFactor;
@@ -305,10 +330,17 @@ Class of DropdownBase is Popover{
 			py: pinnedY + dragOffsetY;
 		} else {
 			placePopupRect(pw: pw, ph: ph);
-			px: popupBounds:x + dragOffsetX;
-			py: popupBounds:y + dragOffsetY;
-			pw: popupBounds:width;
-			ph: popupBounds:height;
+			if { popupBounds:height < ph && viewportH > 24 && ph <= viewportH - 8 } then {
+				local Int is cx: bounds:x + (bounds:width - pw) / 2;
+				local Int is cy: bounds:y + (bounds:height - ph) / 2;
+				px: cx + dragOffsetX;
+				py: cy + dragOffsetY;
+			} else {
+				px: popupBounds:x + dragOffsetX;
+				py: popupBounds:y + dragOffsetY;
+				pw: popupBounds:width;
+				ph: popupBounds:height;
+			}
 		}
 
 		if { viewportW > 0 } then {
@@ -321,26 +353,7 @@ Class of DropdownBase is Popover{
 		}
 		popupBounds: Rect(x: px, y: py, width: pw, height: ph);
 
-		if { gh > 0 } then {
-			if { hasHeaderLeft } then {
-				local Size is lsz2: headerLeft:measure(c: loose);
-				headerLeft:arrange(bounds: Rect(
-					x: px + btnPadX,
-					y: py + (gh - lsz2:height) / 2,
-					width: lsz2:width,
-					height: lsz2:height
-				));
-			}
-			if { hasHeaderRight } then {
-				local Size is rsz2: headerRight:measure(c: loose);
-				headerRight:arrange(bounds: Rect(
-					x: px + pw - btnPadX - rsz2:width,
-					y: py + (gh - rsz2:height) / 2,
-					width: rsz2:width,
-					height: rsz2:height
-				));
-			}
-		}
+		layoutHeaderButtons(px: px, py: py, pw: pw, gh: gh, btnPadX: btnPadX, loose: loose);
 
 		local Node is pr: popupRoot();
 		if { scrollable } then {
@@ -504,7 +517,7 @@ Class of DropdownBase is Popover{
 			return true;
 		}
 
-		if { pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC } then {
+		if { closeOnEscape && pe:kind == 4 && pe:pressed && pe:key == KeyCode:ESC } then {
 			setOpen(next: false);
 			return true;
 		}

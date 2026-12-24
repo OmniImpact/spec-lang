@@ -6,7 +6,8 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 
 	merge [[String]] is using: [
 		['base', 'struct', Array],
-		['base', 'signal', [BoolEmitter, IntEmitter, StringListEmitter, TextEmitter]],
+		['base', 'sys', Time],
+		['base', 'signal', [BoolEmitter, IntEmitter, ListEmitter, StringListEmitter, TextEmitter]],
 		['specedit', 'util', SpecEditStrings],
 		['specedit', 'coordinator', BaseCoordinator],
 		['specedit', 'coordinator', 'interfaces', [
@@ -15,6 +16,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	];
 
 	BoolEmitter is open: (initial: false);
+	BoolEmitter is searching: (initial: false);
 	BoolEmitter is queryInputFocused: (initial: false);
 	BoolEmitter is filterInputFocused: (initial: false);
 	BoolEmitter is matchCase: (initial: false);
@@ -22,7 +24,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	TextEmitter is statusText: (initial: SpecEditStrings:FILE_SEARCH_EMPTY_HINT);
 	StringListEmitter is locationLabels: (initial: []);
 	IntEmitter is selectedLocationIndex: (initial: 0);
-	StringListEmitter is resultLabels: (initial: []);
+	ListEmitter of Array of String is resultRows: (initial: []);
 
 	IFileStore is fileStore: NoOpFileStore();
 	IPinnedLocations is pinned: NoOpPinnedLocations();
@@ -35,6 +37,20 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	Array of Int is resultLens: Array();
 	Int is maxResults: 200;
 	Int is maxFileBytes: 1048576;
+
+	local Boolean is incrementalMode: false;
+	local Boolean is searchActive: false;
+	local String is activeBaseRoot: '';
+	local String is activeQuery: '';
+	local String is activeNeedle: '';
+	local String is activeFilter: '';
+	local Array of String is pendingDirs: Array();
+	local Array of Int is pendingDepths: Array();
+	local Array of String is pendingFiles: Array();
+	local [Array of String] is activeRows: [];
+	local Int is activeFileMatches: 0;
+	local Int is lastEmittedRowCount: 0;
+	local Time is searchClock: ();
 
 	Function of String is activeFileProvider: local Function of String(){ '' };
 	Function of String is treeRootProvider: local Function of String(){ '' };
@@ -53,6 +69,7 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	}
 
 	replace Function of BoolEmitter is getOpen(){ open }
+	replace Function of BoolEmitter is getSearching(){ searching }
 	replace Function of BoolEmitter is getQueryInputFocused(){ queryInputFocused }
 	replace Function of BoolEmitter is getFilterInputFocused(){ filterInputFocused }
 	replace Function of BoolEmitter is getMatchCase(){ matchCase }
@@ -60,7 +77,25 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	replace Function of TextEmitter is getStatusText(){ statusText }
 	replace Function of StringListEmitter is getLocationLabels(){ locationLabels }
 	replace Function of IntEmitter is getSelectedLocationIndex(){ selectedLocationIndex }
-	replace Function of StringListEmitter is getResultLabels(){ resultLabels }
+	replace Function of ListEmitter of Array of String is getResultRows(){ resultRows }
+
+	## Enables or disables frame-sliced incremental searching for live UI sessions.
+	Function is setIncrementalMode(Boolean is enabled){
+		incrementalMode: enabled;
+	}
+
+	replace Function is setOpen(Boolean is next){
+		if { next } then {
+			if { !open:current() } then {
+				syncLocations(activeFilePath: activeFileProvider(), treeRootDir: treeRootProvider());
+				open:emit(value: true);
+				queryInputFocused:emit(value: true);
+				filterInputFocused:emit(value: false);
+			}
+		} else {
+			close();
+		}
+	}
 
 	## Opens or toggles the File Search popover, syncing pinned locations on open.
 	Function is toggle(){
@@ -75,9 +110,20 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 	}
 
 	replace Function is close(){
+		cancelActiveSearch();
 		open:emit(value: false);
 		queryInputFocused:emit(value: false);
 		filterInputFocused:emit(value: false);
+	}
+
+	local Function is cancelActiveSearch(){
+		searchActive: false;
+		pendingDirs: Array();
+		pendingDepths: Array();
+		pendingFiles: Array();
+		if { searching:current() } then {
+			searching:emit(value: false);
+		}
 	}
 
 	replace Function is onQueryChanged(String is query){ queryText: query; }
@@ -206,40 +252,33 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		false
 	}
 
-	local Function is searchFile(
-		String is baseRoot,
-		String is filePath,
-		String is query,
-		String is needle,
-		[String] is displayRows,
-		Array of Int is fileMatchCounter
-	){
+	local Function is searchFileIntoRows(String is filePath){
 		if { resultPaths:length() >= maxResults } then { return; }
 		local Int is sz: fileStore:fileSize(path: filePath);
 		if { sz <= 0 || sz > maxFileBytes } then { return; }
 		local String is content: fileStore:readText(path: filePath, default: '');
 		if { content == '' || isLikelyBinary(content: content) } then { return; }
 
-		local String is rel: if({ filePath:startsWith(prefix: baseRoot) }, {
-			local String is r: filePath:substring(start: baseRoot:length(), end: filePath:length());
+		local String is rel: if({ filePath:startsWith(prefix: activeBaseRoot) }, {
+			local String is r: filePath:substring(start: activeBaseRoot:length(), end: filePath:length());
 			if({ r:startsWith(prefix: '/') }, { r:substring(start: 1, end: r:length()) }, { r })
 		}, { filePath });
 
 		local Array of String is fileLines: content:lines();
 		local Boolean is fileHadMatch: false;
-		local Int is qLen: query:length();
+		local Int is qLen: activeQuery:length();
 		local Int is li: 0;
 		while { li < fileLines:length() && resultPaths:length() < maxResults } {
 			local String is rawLine: fileLines:get(index: li);
 			local String is hay: if({ matchCase:current() }, { rawLine }, { rawLine:toLower() });
-			local Int is col: hay:indexOf(search: needle, default: -1);
+			local Int is col: hay:indexOf(search: activeNeedle, default: -1);
 			local Boolean is matched: false;
 			while { col >= 0 && !matched } {
 				if { !wholeWord:current() || isWholeWordAt(lineStr: rawLine, startCol: col, endCol: col + qLen) } then {
 					matched: true;
 				} else {
 					local Int is nextRel: if({ col + 1 < hay:length() }, {
-						hay:substring(start: col + 1, end: hay:length()):indexOf(search: needle, default: -1)
+						hay:substring(start: col + 1, end: hay:length()):indexOf(search: activeNeedle, default: -1)
 					}, { -1 });
 					col: if({ nextRel >= 0 }, { col + 1 + nextRel }, { -1 });
 				}
@@ -247,8 +286,8 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 			if { matched } then {
 				fileHadMatch: true;
 				local String is preview: rawLine:trim();
-				if { preview:length() > 72 } then { preview: "{{preview:substring(start: 0, end: 72)}}..."; }
-				displayRows:push(item: "{{rel}}:{{li + 1}}  {{preview}}");
+				if { preview:length() > 96 } then { preview: "{{preview:substring(start: 0, end: 96)}}..."; }
+				activeRows:push(item: Array([rel, "{{li + 1}}", preview]));
 				resultPaths:add(item: filePath);
 				resultLines:add(item: li);
 				resultCols:add(item: col);
@@ -257,92 +296,114 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 			li++;
 		}
 		if { fileHadMatch } then {
-			fileMatchCounter:set(index: 0, item: fileMatchCounter:get(index: 0) + 1);
+			activeFileMatches: activeFileMatches + 1;
 		}
 	}
 
-	local Function is walkDir(
-		String is baseRoot,
-		String is curDir,
-		String is filterSpec,
-		String is query,
-		String is needle,
-		[String] is displayRows,
-		Array of Int is fileMatchCounter,
-		Int is depth
-	){
-		if { depth > 12 || resultPaths:length() >= maxResults } then { return; }
+	local Function is expandNextDir(){
+		if { pendingDirs:length() == 0 } then { return; }
+		local Int is lastIdx: pendingDirs:length() - 1;
+		local String is curDir: pendingDirs:get(index: lastIdx);
+		local Int is depth: pendingDepths:get(index: lastIdx);
+		pendingDirs:removeAt(index: lastIdx);
+		pendingDepths:removeAt(index: lastIdx);
+		if { depth > 12 } then { return; }
+
 		local Array of String is entries: fileStore:listDir(path: curDir);
-		local Int is i: 0;
-		while { i < entries:length() && resultPaths:length() < maxResults } {
+		local Int is i: entries:length() - 1;
+		while { i >= 0 } {
 			local String is name: entries:get(index: i);
 			if { !isSkippedDir(name: name) } then {
 				local String is full: if({ curDir:endsWith(suffix: '/') }, { "{{curDir}}{{name}}" }, { "{{curDir}}/{{name}}" });
 				if { fileStore:isDir(path: full) } then {
-					walkDir(
-						baseRoot: baseRoot,
-						curDir: full,
-						filterSpec: filterSpec,
-						query: query,
-						needle: needle,
-						displayRows: displayRows,
-						fileMatchCounter: fileMatchCounter,
-						depth: depth + 1
-					);
-				} else if { isMatchesFilter(fileName: name, filterSpec: filterSpec) } then {
-					searchFile(
-						baseRoot: baseRoot,
-						filePath: full,
-						query: query,
-						needle: needle,
-						displayRows: displayRows,
-						fileMatchCounter: fileMatchCounter
-					);
+					pendingDirs:add(item: full);
+					pendingDepths:add(item: depth + 1);
+				} else if { isMatchesFilter(fileName: name, filterSpec: activeFilter) } then {
+					pendingFiles:add(item: full);
 				}
 			}
-			i++;
+			i--;
 		}
 	}
 
-	replace Function is runSearch(){
-		resultPaths: Array();
-		resultLines: Array();
-		resultCols: Array();
-		resultLens: Array();
-		local [String] is displayRows: [];
-
-		if { queryText == '' } then {
-			resultLabels:emit(value: displayRows);
-			statusText:emit(value: SpecEditStrings:FILE_SEARCH_EMPTY_HINT);
-			return;
-		}
-
-		local Int is selIdx: selectedLocationIndex:current();
-		local String is baseRoot: if({ selIdx >= 0 && selIdx < locationPaths:length() }, {
-			locationPaths:get(index: selIdx)
-		}, {
-			fileStore:getEnv(key: 'HOME', default: '/')
-		});
-		local String is needle: if({ matchCase:current() }, { queryText }, { queryText:toLower() });
-		local Array of Int is fileMatchCounter: Array([0]);
-		walkDir(
-			baseRoot: baseRoot,
-			curDir: baseRoot,
-			filterSpec: filterText,
-			query: queryText,
-			needle: needle,
-			displayRows: displayRows,
-			fileMatchCounter: fileMatchCounter,
-			depth: 0
-		);
-
-		resultLabels:emit(value: displayRows);
+	local Function is finishSearch(){
+		searchActive: false;
+		pendingDirs: Array();
+		pendingDepths: Array();
+		pendingFiles: Array();
+		resultRows:emit(value: activeRows);
+		lastEmittedRowCount: activeRows:length();
+		searching:emit(value: false);
 		local Int is hits: resultPaths:length();
 		if { hits == 0 } then {
 			statusText:emit(value: SpecEditStrings:FILE_SEARCH_NO_RESULTS);
 		} else {
 			local String is capNote: if({ hits >= maxResults }, { " (limit {{maxResults}})" }, { '' });
-			statusText:emit(value: "{{hits}} match(es) in {{fileMatchCounter:get(index: 0)}} file(s){{capNote}}");
+			statusText:emit(value: "{{hits}} match(es) in {{activeFileMatches}} file(s){{capNote}}");
+		}
+	}
+
+	## Advances an active incremental search for up to [budgetMs] milliseconds.
+	## Returns `true` while search work remains.
+	Function of Boolean is stepSearch(Int is budgetMs: 8){
+		if { !searchActive } then { return false; }
+		local Int is startMs: searchClock:nowMs();
+		while { resultPaths:length() < maxResults && (pendingFiles:length() > 0 || pendingDirs:length() > 0) } {
+			if { pendingFiles:length() > 0 } then {
+				local Int is lastF: pendingFiles:length() - 1;
+				local String is fp: pendingFiles:get(index: lastF);
+				pendingFiles:removeAt(index: lastF);
+				searchFileIntoRows(filePath: fp);
+			} else {
+				expandNextDir();
+			}
+			if { budgetMs > 0 && (searchClock:nowMs() - startMs) >= budgetMs } then {
+				if { activeRows:length() != lastEmittedRowCount } then {
+					resultRows:emit(value: activeRows);
+					lastEmittedRowCount: activeRows:length();
+				}
+				return true;
+			}
+		}
+		finishSearch();
+		return false;
+	}
+
+	replace Function is runSearch(){
+		cancelActiveSearch();
+		resultPaths: Array();
+		resultLines: Array();
+		resultCols: Array();
+		resultLens: Array();
+		activeRows: [];
+		activeFileMatches: 0;
+		lastEmittedRowCount: 0;
+
+		if { queryText == '' } then {
+			resultRows:emit(value: activeRows);
+			statusText:emit(value: SpecEditStrings:FILE_SEARCH_EMPTY_HINT);
+			return;
+		}
+
+		local Int is selIdx: selectedLocationIndex:current();
+		activeBaseRoot: if({ selIdx >= 0 && selIdx < locationPaths:length() }, {
+			locationPaths:get(index: selIdx)
+		}, {
+			fileStore:getEnv(key: 'HOME', default: '/')
+		});
+		activeQuery: queryText;
+		activeNeedle: if({ matchCase:current() }, { queryText }, { queryText:toLower() });
+		activeFilter: filterText;
+		pendingDirs: Array([activeBaseRoot]);
+		pendingDepths: Array([0]);
+		pendingFiles: Array();
+		searchActive: true;
+		resultRows:emit(value: activeRows);
+		searching:emit(value: true);
+		statusText:emit(value: SpecEditStrings:FILE_SEARCH_SEARCHING);
+
+		if { !incrementalMode } then {
+			stepSearch(budgetMs: 0);
 		}
 	}
 
@@ -352,7 +413,6 @@ Class of BaseCoordinator, IFileSearchCoordinator is FileSearchCoordinator{
 		local Int is ln: resultLines:get(index: idx);
 		local Int is col: resultCols:get(index: idx);
 		local Int is len: resultLens:get(index: idx);
-		close();
 		openResultHandler(p, ln, col, len);
 	}
 }

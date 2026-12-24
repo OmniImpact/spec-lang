@@ -212,7 +212,22 @@ Class of SpecUnitTest is TestSpecEdit{
 		coord:fileSearchVm:syncLocations(activeFilePath: sampleFile, treeRootDir: tmpDir);
 		coord:fileSearchVm:onQueryChanged(query: 'needle');
 		coord:fileSearchVm:runSearch();
+		coord:fileSearchVm:stepSearch(budgetMs: 0);
+		Assert:isFalse(coord:fileSearchVm:searching:current());
 		Assert:isTrue(coord:fileSearchVm:statusText:current():contains(needle: '1 match(es)'));
+		local [Array of String] is rows: coord:fileSearchVm:resultRows:current();
+		Assert:areEqualInt(expected: 1, actual: rows:length());
+		Assert:areEqualString(expected: 'hello.spec', actual: rows:get(index: 0):get(index: 0));
+		Assert:areEqualString(expected: '2', actual: rows:get(index: 0):get(index: 1));
+		Assert:areEqualString(expected: 'second needle line', actual: rows:get(index: 0):get(index: 2));
+		coord:fileSearchVm:selectResult(idx: 0);
+		Assert:isTrue(coord:fileSearchVm:open:current());
+		if { coord:findReplaceVm:open:current() } then { coord:findReplaceVm:close(); }
+		Assert:isFalse(coord:onKeyInput(key: 256, pressed: true, ctrl: false, shift: false, isEscape: true));
+		Assert:isTrue(coord:fileSearchVm:open:current());
+		Assert:areEqualInt(expected: 1, actual: coord:searchHighlightLine);
+		coord:cursorStatus:emit(value: 'Ln 1, Col 1');
+		Assert:areEqualInt(expected: -1, actual: coord:searchHighlightLine);
 		coord:fileSearchVm:close();
 		Assert:isFalse(coord:fileSearchVm:open:current());
 
@@ -224,10 +239,12 @@ Class of SpecUnitTest is TestSpecEdit{
 		local Int is frames: app:runHeadless(durationMs: 30);
 		Assert:isTrue(frames > 0);
 
-		# 4. Closing the last tab returns active route to Welcome
+		# 4. Closing all tabs returns active route to Welcome
 		Assert:areEqualString(SpecEditStrings:ROUTE_FILES, coord:activeRoute:current());
-		coord:model:dirty: false;
-		coord:closeTab(index: 0);
+		while { coord:hasOpenDocument() } {
+			coord:model:dirty: false;
+			coord:closeTab(index: coord:activeDocIdx);
+		}
 		app:runHeadless(durationMs: 30);
 		Assert:isFalse(coord:hasOpenDocument());
 		Assert:areEqualString(SpecEditStrings:ROUTE_WELCOME, coord:activeRoute:current());
